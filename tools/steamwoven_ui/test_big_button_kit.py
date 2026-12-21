@@ -195,11 +195,6 @@ class CommandTests(unittest.TestCase):
             self.assertIn("DRY-RUN PASS", out.getvalue())
             self.assertEqual(list((root / "masters").iterdir()), [])
 
-    def test_manifest_is_in_step_with_the_tool(self):
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(bk.main(["manifest", "--dry-run"]), 0)
-        self.assertIn("unchanged", out.getvalue())
-
     def test_an_unknown_name_is_refused(self):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(bk.main(["check", "--local-root", "/nonexistent", "--only", "nosuch"]), 2)

@@ -6,7 +6,6 @@ symbol of a frame is the pack's own (it is not recomputed, redrawn or recoloured
     python3 -B tools/steamwoven_ui/big_button_kit.py measure [--only NAME,...]                       (the circle of each art on the original and on the pack frames: the numbers the table below holds)
     python3 -B tools/steamwoven_ui/big_button_kit.py check   [--only NAME,...]
     python3 -B tools/steamwoven_ui/big_button_kit.py build   [--out DIR] [--only NAME,...] [--dry-run]    (the parts -> DIR (default masters/) and DIR/records or provenance/rule/)
-    python3 -B tools/steamwoven_ui/big_button_kit.py manifest [--dry-run]                              (the manifest rows of the parts: status master, provenance, note)
     python3 -B tools/steamwoven_ui/big_button_kit.py sheet --out FILE [--only NAME,...] [--zoom N] [--masters DIR]   (rows original | old pack frame | after, columns the states, English labels)
     python3 -B tools/steamwoven_ui/big_button_kit.py self-test
 
@@ -55,6 +54,7 @@ MANIFEST = HERE / "kit.json"
 PACK_PX = 4                    # px per unit of the pack's frames
 SMOOTH_MEDIAN, SMOOTH_SIGMA = 0.75, 0.5      # units: the median window and the Gaussian of the grain smoothing (the wide button's dome, #3365, `ring_button_kit.py`)
 SMOOTH_FACE = (23.4, 24.4)                  # units: full smoothing inside the first radius, none from the second (the wide button's is (20.8, 22.0) on its 25.0 dome; here the thin ring and the rim dots lie just outside 24)
+FACE_PASSES = 2                              # read-back corrections of the dome's shift and scale
 RIM_MEDIAN = 0.5                             # units: the median window that takes the single-pixel dots off the dome's rim
 SIGN_KEEP = 1.5                              # units: a sign's cells and bevel lines are kept this far round the sign's colour
 OUTLINE = 1.5                  # units: the olive domes' black outline kept outside the face
@@ -404,8 +404,14 @@ def button_parts(local_root: Path, b: Button) -> dict[str, Image]:
     parts: dict[str, Image] = {}
     pack_face = None
     if b.face is not None:   # one shift and scale per button, from its idle frame: a pressed frame's rim is darkened and its gap wider, so its own face does not fit, and the states are one render in the pack
-        cx, cy, r, _ = face_circle(pack_frame(local, b, "idle")[0], PACK_PX, (b.face[0], b.face[1]))
+        idle = pack_frame(local, b, "idle")[0]
+        cx, cy, r, _ = face_circle(idle, PACK_PX, (b.face[0], b.face[1]))
         pack_face = (cx, cy, r)
+        for _ in range(FACE_PASSES):   # the part's own face is read back (the same fit as on the original) and the shift corrected by what is left
+            probe = round_part(calm_face(idle, pack_face, b.sign), b, master, pack_face)
+            fx, fy, fr, _ = face_circle(probe, master[0] / b.circle.width, (b.face[0], b.face[1]))
+            k = pack_face[2] / b.face[2]
+            pack_face = (pack_face[0] + (fx - b.face[0]) * k, pack_face[1] + (fy - b.face[1]) * k, pack_face[2] * (1 + (fr - b.face[2]) / b.face[2]))
     for state in b.frames:
         frame = pack_frame(local, b, state)[0]
         if b.face is not None:
@@ -495,52 +501,6 @@ def cmd_build(args: argparse.Namespace) -> int:
     return 0
 
 
-USED_BY = {"nextbut": ["M05", "M06", "M07", "M08", "M09", "M10"], "backbut": ["M05", "M06", "M07", "M08", "M09", "M10"], "maptravelbut": ["G12", "G14"], "navbutton": ["G12", "G14"], "magickweapon_butt": ["H02", "H09"], "takeallbutt": ["G02"]}
-ANCHOR = {"nextbut": "zone", "backbut": "zone", "maptravelbut": "zone", "navbutton": "zone", "magickweapon_butt": "bottom-strip", "takeallbutt": "zone"}
-
-
-def part_row(b: Button, ident: str, existing: dict | None) -> dict:
-    state = "idle" if ident == ident_of(b, "idle") else next((s for s in b.frames if ident_of(b, s) == ident), "idle")
-    if existing is not None and ident == ident_of(b, "idle"):
-        row = dict(existing)
-    else:
-        kind = "glyph" if ident.startswith("glyph.") else "plate"
-        row = {"id": ident, "kind": kind, "size": None, "size_basis": "open", "anchor": ANCHOR[b.name], "layers": [], "states": [state], "used_by": USED_BY[b.name], "source_arts": [], "family": None, "batch": "B-BUTTONS", "frames": 1}
-    row["provenance"], row["status"], row["note"] = provenance_of(ident), "master", note_of(ident)
-    return row
-
-
-def cmd_manifest(args: argparse.Namespace) -> int:
-    """Set the manifest rows of the parts, line by line (the file keeps one row to a line, sorted by id inside its kind, so a diff shows only these rows)."""
-    text = MANIFEST.read_text(encoding="utf-8")
-    lines = text.split("\n")
-    start = '    {"id": '
-    rows = {json.loads(l.strip().rstrip(","))["id"]: i for i, l in enumerate(lines) if l.startswith(start)}
-    existing = {ident: json.loads(lines[i].strip().rstrip(",")) for ident, i in rows.items()}
-    for b in BUTTONS:
-        for ident in part_ids(b):
-            row = part_row(b, ident, existing.get(ident))
-            line = start[:-7] + json.dumps(row, ensure_ascii=False) + ","
-            if ident in rows:
-                keep_comma = lines[rows[ident]].rstrip().endswith(",")
-                lines[rows[ident]] = line if keep_comma else line[:-1]
-                continue
-            kind = row["kind"]
-            same = [i for i, l in enumerate(lines) if l.startswith(start) and json.loads(l.strip().rstrip(","))["kind"] == kind]
-            after = [i for i in same if json.loads(lines[i].strip().rstrip(","))["id"] < ident]
-            at = (after[-1] + 1) if after else same[0]
-            lines.insert(at, line)
-            rows = {json.loads(l.strip().rstrip(","))["id"]: i for i, l in enumerate(lines) if l.startswith(start)}
-    new = "\n".join(lines)
-    json.loads(new)    # still a manifest
-    if args.dry_run:
-        print(f"BIG BUTTON KIT manifest DRY-RUN: {len(coverage())} rows would be set ({'changed' if new != text else 'unchanged'})")
-        return 0
-    MANIFEST.write_text(new, encoding="utf-8")
-    print(f"BIG BUTTON KIT manifest PASS ({len(coverage())} rows)")
-    return 0
-
-
 # --- the sheet --------------------------------------------------------------------------------------------------------------------
 
 def over_ground(part: Image, ground: tuple[int, int, int]) -> Image:
@@ -604,15 +564,13 @@ def self_test() -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("build", "check", "measure", "manifest", "sheet"):
+    for name in ("build", "check", "measure", "sheet"):
         s = sub.add_parser(name)
         s.add_argument("--local-root", type=Path, default=None)
-        if name != "manifest":
-            s.add_argument("--only")
-            s.add_argument("--frames", type=Path)
-        if name in ("build", "manifest"):
-            s.add_argument("--dry-run", action="store_true")
+        s.add_argument("--only")
+        s.add_argument("--frames", type=Path)
         if name == "build":
+            s.add_argument("--dry-run", action="store_true")
             s.add_argument("--out", type=Path)
         if name == "sheet":
             s.add_argument("--out", type=Path, required=True)
@@ -624,7 +582,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "self-test":
             return self_test()
         args.local_root = args.local_root or prompt_library.default_local_root()
-        return {"build": cmd_build, "check": cmd_check, "measure": cmd_measure, "manifest": cmd_manifest, "sheet": cmd_sheet}[args.command](args)
+        return {"build": cmd_build, "check": cmd_check, "measure": cmd_measure, "sheet": cmd_sheet}[args.command](args)
     except (BigButtonError, school_kit.SchoolError, button_kit.ButtonError, pngio.PngError, OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"BIG BUTTON KIT FAIL: {error}")
         return 2
