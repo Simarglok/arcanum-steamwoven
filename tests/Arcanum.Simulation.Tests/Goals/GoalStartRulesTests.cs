@@ -59,8 +59,8 @@ public sealed class GoalStartRulesTests
         var defaulted = new GoalStartPlan(GoalStarterKind.Generic, default, true, false, false);
         CollectionAssert.AreEqual(new[] { 3 }, Levels(defaulted, GoalType.Talk));
         CollectionAssert.AreEqual(Array.Empty<int>(), Levels(defaulted with { InterruptsAtOwnPriority = false }, GoalType.Talk));
-        // The duplicate refusal is the attack, throw, follow and spread-out starters'.
-        CollectionAssert.AreEquivalent(new[] { GoalStarterKind.Follow, GoalStarterKind.Attack, GoalStarterKind.Throw, GoalStarterKind.SpreadOut },
+        // The duplicate refusal is the attack, throw and follow starters' (the spread-out starter tests it itself, ARC-SCRIPT-1423).
+        CollectionAssert.AreEquivalent(new[] { GoalStarterKind.Follow, GoalStarterKind.Attack, GoalStarterKind.Throw },
             new[] { GoalStarters.Walk, GoalStarters.Run, GoalStarters.Follow, GoalStarters.Attack, GoalStarters.Throw, GoalStarters.SpreadOut, GoalStarters.Stun,
                 GoalStarters.Projectile, GoalStarters.KnockDown, GoalStarters.Generic, GoalStarters.NoInterrupt }.Where(p => p.RefusesDuplicate).Select(p => p.Kind).ToArray());
         Assert.IsTrue(GoalStarters.GenericStartsAnyway.StartsOnRefusal);
@@ -159,7 +159,7 @@ public sealed class GoalStartRulesTests
         Assert.AreEqual(GoalStartOutcome.Started, Start(walking, Request(GoalStarters.Walk, GoalType.MoveToTile)).Outcome);
         Assert.AreEqual(GoalStartOutcome.Duplicate, Start(With(GoalRunTable.Empty, A, GoalType.Follow, "npc:lead"), Request(GoalStarters.Follow, GoalType.Follow, target: "npc:lead")).Outcome);
         Assert.AreEqual(GoalStartOutcome.Duplicate, Start(With(GoalRunTable.Empty, A, GoalType.ThrowItem), Request(GoalStarters.Throw, GoalType.ThrowItem)).Outcome);
-        Assert.AreEqual(GoalStartOutcome.Duplicate, Start(With(GoalRunTable.Empty, A, GoalType.RunNear), Request(GoalStarters.SpreadOut, GoalType.SpreadOut)).Outcome, "56 is in 69's list");
+        Assert.AreNotEqual(GoalStartOutcome.Duplicate, Start(With(GoalRunTable.Empty, A, GoalType.RunNear), Request(GoalStarters.SpreadOut, GoalType.SpreadOut)).Outcome, "the spread-out starter's equal-run test is its own");
     }
 
     [TestMethod]
