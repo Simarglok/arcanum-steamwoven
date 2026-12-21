@@ -128,6 +128,24 @@ public partial class ViewerToolsApp
             require(!SaveListOpen && _quickSaveStatus?.Contains("refused", StringComparison.Ordinal) != true && _mapTransfers!.Pending is not null, "the save went before the waiting teleport: " + _quickSaveStatus);
             await RequireQueuedTeleportAppliesAsync(require);
             results.Add("overwrite saves before the waiting teleport");
+
+            // ARC-SCRIPT-3642: the screens put aside for a map load stay while the transfer's load runs, though its handoff is taken (a destination that fails to publish takes it and
+            // the fallback gives it back after the await), come back over the origin map at the fallback's publication, and end only once no load runs and no handoff is held.
+            OpenMainMenu(texts, AreaMenuWindow.InPlay);
+            await OpenSaveWindowFromMenuAsync(require);
+            var (hadMenu, hadList) = (MainMenuOpen, SaveListOpen);
+            require(hadList && _mapHandoff is null, $"the save window is up for the carry check: menu={MainMenuOpen} handoff={_mapHandoff is not null}");
+            CarryMenuSurfacesAcrossLoad();
+            require(MenuSurfacesCarried && !MainMenuOpen && !SaveListOpen, "the screens were put aside");
+            _transferLoadRunning = true;
+            SyncMainMenu();
+            require(MenuSurfacesCarried, "a running transfer load keeps the screens put aside while its handoff is empty");
+            require(RestoreCarriedMenuSurfaces() && MainMenuOpen == hadMenu && SaveListOpen == hadList, "the fallback's publication brings the menu and the save window back over the origin map");
+            _transferLoadRunning = false;
+            CarryMenuSurfacesAcrossLoad();
+            SyncMainMenu();
+            require(!MenuSurfacesCarried && !MainMenuOpen && !SaveListOpen, "with no load running and no handoff the screens put aside end");
+            results.Add("carried screens survive a failed publish");
             return results;
         }
         finally

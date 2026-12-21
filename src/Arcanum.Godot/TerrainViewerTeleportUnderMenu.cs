@@ -16,7 +16,7 @@ public partial class TerrainViewerApp
     /// <summary>The hero was teleported since the open save window took its preview: the preview is taken again at the save (MT6).</summary>
     private protected bool _saveListThumbnailStale;
 
-    private bool MenuSurfacesCarried => _menuCarriedSession is not null;
+    private protected bool MenuSurfacesCarried => _menuCarriedSession is not null;
 
     /// <summary>What holds a script's teleport of the hero: the viewer's own surfaces, and a menu state in which the original runs no ping or the viewer's menu is no in-play window.</summary>
     private bool ScriptTeleportHeld => AreaHeroTeleportInterface.Held(new(
@@ -44,7 +44,7 @@ public partial class TerrainViewerApp
         && !TransitionFadePending && _mapHandoff is null && _areaTransitions?.Pending is null && _mapTransfers?.Pending is { ByTalkScript: true };
 
     /// <summary>The map is about to load for a script's teleport: the open menu and save list are put aside, not ended, and come back over the new map (MT5). Their state, the selected row and the typed name stay.</summary>
-    private void CarryMenuSurfacesAcrossLoad()
+    private protected void CarryMenuSurfacesAcrossLoad()
     {
         if (_areaSession is not { } session || !AreaHeroTeleportInterface.CarriesAcrossLoad(MainMenuOpen, SaveListOpen)) return;
         _menuCarriedSession = session;
@@ -56,7 +56,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>After a scene is published: the screens put aside come back over it. True when they did.</summary>
-    private bool RestoreCarriedMenuSurfaces()
+    private protected bool RestoreCarriedMenuSurfaces()
     {
         if (_menuCarriedSession is not { } session) return false;
         var (menu, list) = (_menuCarried, _saveListCarried);

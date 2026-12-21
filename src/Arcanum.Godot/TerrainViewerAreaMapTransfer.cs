@@ -555,7 +555,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-SCRIPT-3642: a transfer's load, with its failure fallback, is still running. The handoff is null meanwhile while a destination publishes or fails to, so the screens a script teleport put aside are not dropped then.</summary>
-    private bool _transferLoadRunning;
+    private protected bool _transferLoadRunning;
 
     private async Task LoadTransferAsync(TerrainViewerArguments next)
     {

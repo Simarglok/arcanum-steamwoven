@@ -653,7 +653,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Per frame: a session that is gone (a reset, map mode left) ends the menu.</summary>
-    private void SyncMainMenu()
+    private protected void SyncMainMenu()
     {
         if (_mainMenu is not null && !QuickKeysActive && !_menuAwaitsScene && !MenuSurfacesCarried) { DropMainMenuShop(); _mainMenu.DropEditor(); CloseCharacterEditor(); _mainMenuPanel?.CloseView(); _mainMenu = null; }
         // ARC-SCRIPT-3630: screens put aside for a map load that no longer runs (area mode left, a load that published no scene) end.
