@@ -129,7 +129,57 @@ public partial class ViewerToolsApp
         await click(AreaBarButton.FatePoints);
         await frames(1);
         Require(!FateOpen, "a second press closed it");
+        await RunFateStaysOpenSmokeAsync(frames, click, Require);
         move(Vector2.Zero);
         GD.Print($"ARC-UI-1112 native-smoke fate PASS points={start}->{Points()} arms={FateLogForSelfTest.Count(entry => entry.Arm)} undos={FateLogForSelfTest.Count(entry => !entry.Arm)}");
+    }
+
+    // ARC-UI-5101 (ledger FW5): the window stays across the other windows, the Esc menu and the stacking, and closes on the Options window, the Load and Save screens.
+    private async Task RunFateStaysOpenSmokeAsync(Func<int, Task> frames, Func<AreaBarButton, Task> click, Action<bool, string> require)
+    {
+        await click(AreaBarButton.FatePoints);
+        await frames(2);
+        require(FateOpen, "5101: the button opened the window");
+        // Another interface window opens: the Fate window stays, under it (the window opened last is on top).
+        OpenInventory();
+        await frames(3);
+        require(InventoryOpen && FateOpen, "5101: the inventory opened and the Fate window stayed");
+        require(!_fateOnTop && FateViewForSelfTest!.GetParent<CanvasLayer>().Layer == 3, "5101: the window opened after the Fate window covers it");
+        CaptureFate("stays-over-inventory-fate-below");
+        _fateOnTop = true; ApplyFateStacking(); await frames(2);
+        CaptureFate("stays-over-inventory-fate-above");
+        EndInventory();
+        await frames(3);
+        require(FateOpen, "5101: closing the inventory left the Fate window");
+        OpenSheet();
+        await frames(3);
+        require(SheetOpen && FateOpen, "5101: the sheet opened and the Fate window stayed");
+        EndSheet();
+        await frames(2);
+        // The Esc menu does not close it.
+        OpenInPlayMenuOverWindows(optionsWindow: false);
+        await frames(3);
+        require(MainMenuOpen && FateOpen, "5101: the Esc menu opened and the Fate window stayed");
+        EndMainMenu("fate smoke");
+        await frames(3);
+        require(FateOpen, "5101: closing the Esc menu left the Fate window");
+        // The Options window closes it.
+        OpenInPlayMenuOverWindows(optionsWindow: true);
+        await frames(3);
+        require(MainMenuOpen && !FateOpen, "5101: the Options window closed the Fate window");
+        EndMainMenu("fate smoke");
+        await frames(3);
+        // The Load and the Save screens close it.
+        foreach (var mode in new[] { AreaSaveListMode.Load, AreaSaveListMode.Save })
+        {
+            await click(AreaBarButton.FatePoints);
+            await frames(2);
+            require(FateOpen, "5101: reopened for " + mode);
+            OpenSaveList(mode);
+            await frames(3);
+            require(SaveListOpen && !FateOpen, "5101: the " + mode + " screen closed the Fate window");
+            EndSaveList(finished: true);
+            await frames(3);
+        }
     }
 }
