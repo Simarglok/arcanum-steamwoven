@@ -351,6 +351,53 @@ class PackFirstPlatesTest(unittest.TestCase):
             self.assertIn("pack-first", record["rule"])
 
 
+PIC_B = sk.Small("blobpic", 4, "4-blobpic", "pic", (10, 10), (36, 36), frames={"idle": 0, "pressed": 1})
+
+
+class PicFamilyTest(unittest.TestCase):
+    def test_cells_are_cut_by_equal_division_and_a_cut_out_art_takes_the_original_mask(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sheets = root / "sheets"
+            frames = root / "frames" / PIC_B.folder
+            frames.mkdir(parents=True)
+            sheet = pngio.Image(80, 40, bytearray(b"\x00" * (80 * 40 * 4)))
+            for y in range(40):
+                for x in range(80):
+                    sheet.data[(y * 80 + x) * 4:(y * 80 + x) * 4 + 4] = bytes((200, 10, 10, 255) if x < 40 else (10, 10, 200, 255))
+            sheets.mkdir()
+            pngio.write(sheets / "pic-blobpic.png", sheet)
+            original = pngio.Image(10, 10, bytearray(b"\x00" * 400))
+            for y in range(10):
+                for x in range(10):
+                    original.data[(y * 10 + x) * 4:(y * 10 + x) * 4 + 4] = bytes((9, 9, 9, 255 if x + y >= 3 else 0))
+            pngio.write(frames / "f0.png", original)
+            pngio.write(frames / "f1.png", original)
+            parts, sources = sk.pic_parts(sheets, root / "frames", [PIC_B])
+            self.assertEqual(set(parts), {"plate.blobpic", "plate.blobpic_pressed", "glyph.blobpic"})
+            first, second = parts["plate.blobpic"].pixel(35, 35), parts["plate.blobpic_pressed"].pixel(35, 35)
+            self.assertTrue(first[0] > first[2] and second[2] > second[0], "the cells keep their colours (the tone fit moves their level, not their hue order)")
+            self.assertEqual((first[3], second[3]), (255, 255))
+            self.assertEqual(parts["plate.blobpic"].pixel(0, 0)[3], 0)
+            self.assertEqual(sources["plate.blobpic"].name, "pic-blobpic.png")
+
+    def test_the_pics_are_the_packed_plates_in_the_manifest(self):
+        self.assertEqual([b.name for b in sk.PICS], [b.name for b in sk.PACKED])
+        self.assertTrue(all(b.family == "pic" for b in sk.PICS))
+
+
+class ToneMatchTest(unittest.TestCase):
+    def test_the_mean_colour_and_the_bright_end_move_to_the_originals(self):
+        picture = pngio.Image(20, 20, bytearray(b"".join(bytes((60 + (x * 4), 40, 30, 255)) for y in range(20) for x in range(20))))
+        original = pngio.Image(20, 20, bytearray(b"".join(bytes((100 + (x * 6), 70, 50, 255)) for y in range(20) for x in range(20))))
+        out = sk.tone_match(picture, original)
+        mo, lo = sk._tone_stats(original)
+        mn, ln = sk._tone_stats(out)
+        for c in range(3):
+            self.assertLess(abs(mo[c] - mn[c]), 12)
+        self.assertLess(abs(lo[int(.95 * len(lo))] - ln[int(.95 * len(ln))]), 15)
+
+
 class WedgeTest(unittest.TestCase):
     PLATE, RED = (30, 28, 0), (92, 0, 0)
 

@@ -128,6 +128,12 @@ PACKED = (
 )
 
 
+# ARC-UI-3306 (owner, 2026-12-22: the pack's frames were not accepted, Codex redraws the pictures): the same ten plates as PACKED, family `pic`: a Codex picture per look
+# (one cell of a sheet in `small-sheets/pic-<name>.png`), reduced to the master size; the cut-out ones (676, 677) take the alpha of the original's own cell mask, smoothed (`analytic_mask`)
+PICS = tuple(Small(b.name, b.art, b.folder, "pic", b.units, b.master, frames=b.frames) for b in PACKED)
+PIC_CELLS = {"totalattack": {"idle": 0, "pressed": 1, "hover": 1}, "totaldefens": {"idle": 0, "pressed": 1, "hover": 1}}   # state -> cell of the sheet (a lit look serves hover and pressed)
+
+
 # the two shift lamps of the hot key bar (ARC-UI-3305, rule F of #3206): unit lamps, one frame each; the lit one is the unlit plate lit by rule
 LAMPS = (
     Small("hktshoff", 182, "182-HKTshOFF", "lamp", (14, 14), (48, 48), frames={"idle": 0}),
@@ -136,14 +142,14 @@ LAMPS = (
 
 
 def button_named(name: str) -> Small:
-    for b in (*SMALL, *GENERATED, *LAMPS, *PACKED):
+    for b in (*SMALL, *GENERATED, *LAMPS, *PICS):
         if b.name == name:
             return b
-    raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS, *PACKED)]}")
+    raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS, *PICS)]}")
 
 
 def selected(only: str | None) -> list[Small]:
-    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED, *LAMPS, *PACKED]
+    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED, *LAMPS, *PICS]
 
 
 # --- the pack's frames -------------------------------------------------------------------------------------------------------
@@ -249,6 +255,16 @@ def analytic_alpha(frame: Image, units: tuple[int, int], master: tuple[int, int]
         solid.data[i * 4:i * 4 + 4] = bytes((*c, 255))
     out = resample(solid, *master)
     mw, mh = master
+    alpha = analytic_mask(cells, units, master)
+    for y in range(mh):
+        for x in range(mw):
+            out.data[(y * mw + x) * 4 + 3] = alpha[y][x]
+    return out
+
+
+def analytic_mask(cells: list[list[float]], units: tuple[int, int], master: tuple[int, int]) -> list[list[int]]:
+    """The alpha of a cut-out art: its cell mask (one value 0..1 per original cell) at the master size, smoothed (ARC-UI-3306)."""
+    mw, mh = master
     # the cell mask as blocks at the master size, blurred by a Gaussian of PACK_BLUR_CELLS cells (the stairs, even long ones, become a smooth curve), then cut at the level that keeps the mask's covered share
     field = [[cells[min(units[1] - 1, int((y + 0.5) * units[1] / mh))][min(units[0] - 1, int((x + 0.5) * units[0] / mw))] for x in range(mw)] for y in range(mh)]
     sig = PACK_BLUR_CELLS * mw / units[0]
@@ -270,11 +286,12 @@ def analytic_alpha(frame: Image, units: tuple[int, int], master: tuple[int, int]
         lo, hi = (mid, hi) if got > want else (lo, mid)
     level = (lo + hi) / 2
     half = PACK_EDGE_HALF
+    alpha = [[0] * mw for _ in range(mh)]
     for y in range(mh):
         for x in range(mw):
             t = min(1.0, max(0.0, (blur[y][x] - level) / (2 * half) + 0.5))
-            out.data[(y * mw + x) * 4 + 3] = int(round(255 * t * t * (3 - 2 * t)))
-    return out
+            alpha[y][x] = int(round(255 * t * t * (3 - 2 * t)))
+    return alpha
 
 
 def button_parts(pack: Path, rows: dict[tuple[str, int], str], b: Small) -> tuple[dict[str, Image], dict[str, Path]]:
@@ -1094,6 +1111,97 @@ def codex_parts(sheets: Path, buttons: list[Small], sp_variant: str = SP_VARIANT
     return parts, sources
 
 
+def pic_cell(sheet: Image, count: int, k: int, units: tuple[int, int]) -> Image:
+    """Cell `k` of `count` equal cells side by side, cut to the original's aspect about its middle (the generator's pixel size is not exact)."""
+    cw = sheet.w // count
+    want = units[0] / units[1]
+    w, h = cw, sheet.h
+    if abs(w / h - want) > 0.01 * want:
+        if w / h > want:
+            w = int(round(h * want))
+        else:
+            h = int(round(w / want))
+    x0 = k * cw + (cw - w) // 2
+    y0 = (sheet.h - h) // 2
+    out = Image(w, h, bytearray(w * h * 4))
+    for y in range(h):
+        o = ((y0 + y) * sheet.w + x0) * 4
+        out.data[y * w * 4:(y + 1) * w * 4] = sheet.data[o:o + w * 4]
+    return out
+
+
+def _tone_stats(image: Image) -> tuple[list[float], list[float]]:
+    """Mean colour and the sorted luminance of the pixels that are at least half covered."""
+    sums = [0.0, 0.0, 0.0]
+    lum: list[float] = []
+    for i in range(0, len(image.data), 4):
+        if image.data[i + 3] >= 128:
+            r, g, b = image.data[i], image.data[i + 1], image.data[i + 2]
+            sums[0] += r
+            sums[1] += g
+            sums[2] += b
+            lum.append(0.2126 * r + 0.7152 * g + 0.0722 * b)
+    n = max(1, len(lum))
+    lum.sort()
+    return [v / n for v in sums], lum
+
+
+def tone_match(image: Image, original: Image) -> Image:
+    """The picture's tone moved to the original's (the owner saw a different tone and too little metal sheen in the pack frames, 2026-12-22): a gain per channel gives the original's mean colour, then the luminance above the median is stretched so that its 95th percentile is the original's (the sheen). Shape and texture stay."""
+    mean_i, lum_i = _tone_stats(image)
+    mean_o, lum_o = _tone_stats(original)
+    gain = [min(1.8, max(0.7, mean_o[c] / max(1e-6, mean_i[c]))) for c in range(3)]
+    out = Image(image.w, image.h, bytearray(image.data))
+    for i in range(0, len(out.data), 4):
+        for c in range(3):
+            out.data[i + c] = min(255, int(round(out.data[i + c] * gain[c])))
+    mean_m, lum_m = _tone_stats(out)
+    n_m, n_o = len(lum_m), len(lum_o)
+    if not n_m or not n_o:
+        return out
+    med = lum_m[n_m // 2]
+    p95_m, p95_o = lum_m[int(0.95 * n_m)], lum_o[int(0.95 * n_o)]
+    if p95_m - med < 1e-3:
+        return out
+    f = min(2.5, max(1.0, (p95_o - med) / (p95_m - med)))
+    for i in range(0, len(out.data), 4):
+        r, g, b = out.data[i], out.data[i + 1], out.data[i + 2]
+        ll = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        if ll > med and ll > 0:
+            k = (med + (ll - med) * f) / ll
+            out.data[i], out.data[i + 1], out.data[i + 2] = min(255, int(round(r * k))), min(255, int(round(g * k))), min(255, int(round(b * k)))
+    return out
+
+
+def pic_parts(sheets: Path, frames: Path, buttons: list[Small]) -> tuple[dict[str, Image], dict[str, Path]]:
+    """`plate.<name>[_hover|_pressed]` of every picture button: a cell of its Codex sheet at the master size; a cut-out art (the original's frame has transparent cells) takes the alpha of the original's own cell mask, smoothed. The empty `glyph.<name>`."""
+    parts: dict[str, Image] = {}
+    sources: dict[str, Path] = {}
+    for b in buttons:
+        path = sheet_path(sheets, f"pic-{b.name}")
+        sheet = pngio.read(path)
+        cells = PIC_CELLS.get(b.name) or {state: i for i, state in enumerate(b.frames)}
+        count = max(cells.values()) + 1
+        for state, number in b.frames.items():
+            ident = f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"
+            image = resample(pic_cell(sheet, count, cells[state], b.units), *b.master)
+            original = read_frame(frames, b, number)
+            if any(original.data[i] < 255 for i in range(3, len(original.data), 4)):
+                mask = [[original.pixel(x, y)[3] / 255.0 for x in range(b.units[0])] for y in range(b.units[1])]
+                alpha = analytic_mask(mask, b.units, b.master)
+                for y in range(b.master[1]):
+                    for x in range(b.master[0]):
+                        image.data[(y * b.master[0] + x) * 4 + 3] = alpha[y][x]
+            else:
+                for i in range(3, len(image.data), 4):
+                    image.data[i] = 255
+            image = tone_match(image, original)
+            parts[ident] = image
+            sources[ident] = path
+        parts[f"glyph.{b.name}"] = Image.blank(*b.master)
+    return parts, sources
+
+
 # --- the lamp family (ARC-UI-3305): one Codex lens, fitted to the original's lattice and octagon; the lit lens by the original's own gain ---------------------------------
 
 LAMP_CELLS = 14                          # the original's lattice: 14 x 14 cells of one original pixel each
@@ -1299,6 +1407,11 @@ def build_parts(args: argparse.Namespace, buttons: list[Small]) -> tuple[dict[st
         p, src = lamp_parts(sheets, args.frames or args.local_root / "census" / "frames", lamps)
         parts.update(p)
         sources.update(src)
+    pics = [b for b in buttons if b.family == "pic"]
+    if pics:
+        p, src = pic_parts(sheets, args.frames or args.local_root / "census" / "frames", pics)
+        parts.update(p)
+        sources.update(src)
     codex = [b for b in buttons if b.family == "codex"]
     if codex:
         p, src = codex_parts(sheets, codex, args.sp_variant)
@@ -1311,7 +1424,7 @@ def owner_of(ident: str) -> Small:
     """The button a part id (`plate.<name>`, `plate.<name>_hover`, `plate.<name>_pressed`, `glyph.<name>`) belongs to."""
     name = ident.split(".", 1)[1]
     for suffix in ("_hover", "_pressed"):
-        if name.endswith(suffix) and any(b.name == name[:-len(suffix)] for b in (*SMALL, *GENERATED, *LAMPS, *PACKED)):
+        if name.endswith(suffix) and any(b.name == name[:-len(suffix)] for b in (*SMALL, *GENERATED, *LAMPS, *PICS)):
             name = name[:-len(suffix)]
     return button_named(name)
 
@@ -1326,6 +1439,7 @@ RULES = {
     "wedge": "by rule (owner 2026-11-26, ARC-UI-3272): the olive Codex plate of #3323 without its symbol, cut to the button's shape (pressed in by the original's own darkening), and a straight-edged triangle of the original's red cells",
     "dome": "by rule (owner 2026-11-25): the accepted round face of #3202 + the brass ring of the sockets (#2481) + the symbol by rule E from the original's own frames, states as in #3202",
     "lamp": "Codex and rules (ARC-UI-3305): the unlit lens plate is one Codex item cut to the original's 14 x 14 lattice, in the original's cell colours and octagon; the lit lens is the unlit one times the original's gain by the distance from the middle",
+    "pic": "Codex redraw (owner 2026-12-22, ARC-UI-3306): the original as the image to edit and the old HD pack's frame as a hint, the picture of each look cut from its sheet and reduced to the master size; a cut-out art has the alpha of the original's own cell mask, smoothed",
     "codex": "generated (owner 2026-11-25): a sheet of cells from Codex, original and neighbouring pack frames as input, cut and reduced to the master size",
 }
 
@@ -1358,7 +1472,7 @@ def record_of(ident: str, b: Small, source: Path | None, image_path: Path, args:
         record["source"] = {"pack": args.pack.name, "file": str(source.relative_to(args.pack)), "sha256": button_kit.sha256_file(source)}
     elif source is not None:
         record["source"] = sheet_record(source)
-        if b.family in ("paper", "ink", "wedge", "lamp"):
+        if b.family in ("paper", "ink", "wedge", "lamp", "pic"):
             record["source"]["frames"] = b.folder
         if b.family == "paper":
             for key, name in (("paper", PAPER_PIECE), ("slab", PAPER_SLAB)):
@@ -1378,13 +1492,13 @@ def cmd_plan(args: argparse.Namespace) -> int:
     manifest = {r["id"]: r for r in json.loads(MANIFEST.read_text(encoding="utf-8"))["parts"]}
     rows = pack_index(args.pack) if args.pack.joinpath("index.tsv").is_file() or any(b.family in ("rect", "pack") for b in (*SMALL, *PACKED)) else {}
     bad = 0
-    for b in (*SMALL, *GENERATED, *LAMPS, *PACKED):
+    for b in (*SMALL, *GENERATED, *LAMPS, *PICS):
         row = manifest.get(f"plate.{b.name}")
         have = [state for state, number in b.frames.items() if (b.name, number) in rows]
         ok = row is not None and row["size"] == list(b.master) and (len(have) == len(b.frames) if b.family in ("rect", "pack") else True)
         bad += 0 if ok else 1
         print(f"plate.{b.name:24s} art {b.art}  {b.family:6s} {b.units[0]:>2} x {b.units[1]:<2} -> {b.master[0]} x {b.master[1]}  states {','.join(b.frames):22s} {'ok' if ok else 'CHECK'}")
-    print(f"SMALL KIT plan {'PASS' if not bad else 'FAIL'} ({len(SMALL)} pack, rule and cut-out buttons, {len(GENERATED)} sheet buttons, {len(LAMPS)} lamps, {len(PACKED)} pack-first plates)")
+    print(f"SMALL KIT plan {'PASS' if not bad else 'FAIL'} ({len(SMALL)} pack, rule and cut-out buttons, {len(GENERATED)} sheet buttons, {len(LAMPS)} lamps, {len(PICS)} Codex pictures)")
     return 0 if not bad else 1
 
 
