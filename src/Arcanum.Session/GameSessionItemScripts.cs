@@ -1,3 +1,4 @@
+using Arcanum.Data.Fixes;
 using System.Collections.Immutable;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
@@ -459,6 +460,7 @@ public sealed partial class GameSessionOwner
             if (Failure == GameSessionFailure.None && _randomExhausted) Failure = GameSessionFailure.RandomExhausted;
             if (Failure == GameSessionFailure.None)
                 Failure = immediate.LeftoverRefusal(run.Effects) is { } left ? GameSessionOwner.ItemScriptUnsupported(run, left) : Accept(run);
+            if (Failure == GameSessionFailure.None && point == SessionScriptPoint.WieldOff && WearsHero && _host.WieldOffTakesEffectsOff(attachee)) PlanWieldOffFix();
             if (Failure == GameSessionFailure.None) FinishRun(immediate);
             return run;
         }
@@ -982,6 +984,20 @@ public sealed partial class GameSessionOwner
             if (!EffectDomain.Bounded(_entries, _definitions, innate: _owner.HeroInnateRules())) return GameSessionFailure.InvalidEffect;
             _steps.Add(new(entry, -1));
             return GameSessionFailure.None;
+        }
+
+        // ARC-SCRIPT-3787 (DF5, ledger TZ30): the take-off of item 6050 under the data fix takes off the entries its wield-on added (the slot reads empty, so no script ran): up to
+        // <see cref="ItemWieldOffFix.EffectCount"/> entries of its effect with the item cause, the latest first; fewer when the list holds fewer (a list a save of the unfixed game left).
+        private void PlanWieldOffFix()
+        {
+            if (_steps.Count == 0) ReadHeroList();
+            for (var removed = 0; removed < ItemWieldOffFix.EffectCount; removed++)
+            {
+                var index = _entries.FindLastIndex(entry => entry.Number == ItemWieldOffFix.Effect && entry.Cause == EffectCause.Item);
+                if (index < 0) return;
+                _entries.RemoveAt(index);
+                _steps.Add(new(null, index));
+            }
         }
 
         // The first entry of the number, whatever caused it (0x4EA100); none left: nothing.
