@@ -52,7 +52,7 @@ texture of the wood backgrounds).
    sheets (newspaper, letter, book page), the schematic grid as its own layer, item pictures on transparent backgrounds
    for the schematic, gauges and decor. A part used in several windows is one part at one size and style. Text is never
    baked into art; it is drawn with fonts.
-7. **All art is redrawn by Codex image generation.** The style is held by: a census of the original interface
+7. **All art is redrawn by Codex image generation.** *(Amended: since 2026-11-25 rule P "pack-first" takes a good HD pack frame as the part and rule E "repeat the original" (2026-11-26) governs signs and lamps, whatever the source; Codex draws only what neither covers, and surfaces use method A. See the TRD, "Rule pack-first" and "Rule E". The text below is the 2026-11-16 decision.)* The style is held by: a census of the original interface
    (screenshots, element extraction, reuse); whole-screen context images first (as in the current HD pack) so Codex sees
    each part's purpose; a material sheet the owner approves; prompts per part kind; a fit tool that locks every part to
    the approved materials. Original art is given to Codex as input; agents prepare the
@@ -66,7 +66,7 @@ texture of the wood backgrounds).
    layout to judge the sizes of panels and elements
    ([#2452](https://github.com/Simarglok/arcanum-steamwoven/issues/2452), done; the check of the column, [#2892](https://github.com/Simarglok/arcanum-steamwoven/issues/2892), set the 2026-11-19 verdict).
 10. ~~**Original is untouched.**~~ **Superseded 2026-11-19** (point 7 of the [amendment](#amendment-of-2026-11-19)): the Original look keeps its art and rules but uses the composition. Was: with the HD option off the output stays byte-identical. Still valid: until the Steamwoven kit covers
-    a window, that window keeps today's HD-option drawing as the fallback (TRD SWI-RUN-3).
+    a window, that window keeps the fallback of TRD SWI-RUN-3: the HD pack's frame of the original art, then the Legacy frame (the generated chrome was removed by #3143).
 
 ## Amendment of 2026-11-19
 
@@ -107,7 +107,7 @@ Work: [#2890](https://github.com/Simarglok/arcanum-steamwoven/issues/2890) alrea
   of ARC-RES-122. Each of those notes carries a dated pointer to this ADR.
 - **Still valid:** the ARC-RES-093 window census and rule readers (table A, table B), the owner decision of 2026-11-07
   that Steamwoven tests the drawn view for the out-of-sight rules (and the Original look keeps the fixed view), the Original look's art and rules, the HD pack workflow for the
-  current fallback, the relit lighting, and the generated chrome code as the placeholder.
+  current fallback and the relit lighting. (The generated chrome code, once the placeholder, was removed by #3143.)
 - **New work** (all in the [TRD work breakdown](steamwoven-interface-trd.md#work-breakdown)): a layout model, a
   proportions prototype, a census, a kit manifest, style anchors, a surface-method comparison, fit and bake tools, the
   runtime composition, fonts, and production batches per window-background family (replaced on 2026-11-19, see the amendment).
