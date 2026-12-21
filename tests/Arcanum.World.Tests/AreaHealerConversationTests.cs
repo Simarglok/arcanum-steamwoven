@@ -63,7 +63,7 @@ public sealed class AreaHealerConversationTests
         Assert.IsTrue(talk.Effects.Any(e => e.Command is HealerSpellCommand { Free: false } c && c.Spell == AreaHealerCastTests.Spell), "the cast is the companion's own, at the normal cost");
         Assert.IsNotNull(ai.RunOf(companion), "the AI host started the cast of the companion");
         Assert.AreEqual(1, talk.Effects.Count(e => e.Command is HealerSpellCommand), "one cast");
-        Assert.IsFalse(talk.Effects.Any(e => e.Command.GetType().Name.Contains("Gold", StringComparison.Ordinal)), "no payment: the hero leads the companion, so no price screen");
-        Assert.AreNotEqual(1000, talk.NpcLine?.Origin?.Number, "the price screen's quote line is not shown");
+        // A price screen would still offer [HealerStep (yes), Direct (no)]; the done screen offers the way out only.
+        CollectionAssert.AreEqual(new[] { DialogOptionTransition.Direct }, talk.Options.Select(o => o.Transition).ToArray(), "no price screen after the pick");
     }
 }
