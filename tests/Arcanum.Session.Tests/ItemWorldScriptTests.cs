@@ -1089,6 +1089,52 @@ public sealed class ItemWorldScriptTests
         Assert.AreEqual((SessionQuestState.Completed, SessionQuestState.Completed, 700), (done.QueryQuest(1004)!.Value.Effective, done.QueryGlobalQuest(1004), Points(done)), "a completion completes it for everyone and pays the quest's experience");
     }
 
+    private static SessionExperienceRules AlignmentRules() => SessionExperienceRules.Create(Arcanum.Simulation.Character.ExperienceTable.Create(Enumerable.Range(1, 51).Select(level => 1000 * (level - 1)).ToArray()),
+        new Dictionary<int, int> { [1] = 700, [5] = 1300 }, new Dictionary<int, int> { [1003] = 5 }, new Dictionary<int, int> { [1004] = 900 })!;
+
+    // ARC-SCRIPT-5100 (ledger SQ17 step 1; 0x4C4E60): a completion the item script's run makes for the hero adds the quest's alignment change in the move's own revision, clamped
+    // to the stat's range; accepting adds none, and a quest someone else completed or a botched one takes none.
+    [TestMethod]
+    public void A_quest_completion_of_an_item_script_adds_the_quests_alignment_change()
+    {
+        using var accepted = Owner(rules: AlignmentRules());
+        Assert.AreEqual(GameSessionDisposition.Changed, accepted.PickUpItem(accepted.Version, "oid:tome", Accept, new Host(SetQuest)).Disposition);
+        Assert.AreEqual(0, accepted.QueryHero()!.Alignment, "accepting changes no alignment");
+
+        using var owner = Owner(rules: AlignmentRules());
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ChangeHeroAlignment(owner.Version, -100).Disposition);
+        var before = owner.Version.Revision;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(CompleteQuest)).Disposition);
+        Assert.AreEqual((800, before + 2), (owner.QueryHero()!.Alignment, owner.Version.Revision), "the move and the quest write (alignment included), one revision each");
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())), RestoreOptions() with { Experience = AlignmentRules() });
+        Assert.AreEqual(800, restored.QueryHero()!.Alignment, "the change survives a save");
+
+        using var high = Owner(rules: AlignmentRules());
+        Assert.AreEqual(GameSessionDisposition.Changed, high.ChangeHeroAlignment(high.Version, 500).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, high.PickUpItem(high.Version, "oid:tome", Accept, new Host(CompleteQuest)).Disposition);
+        Assert.AreEqual(1000, high.QueryHero()!.Alignment, "the stat setter's clamp");
+
+        using var other = Owner(rules: AlignmentRules());
+        Assert.AreEqual(GameSessionDisposition.Changed, other.SetGlobalQuestState(other.Version, 1004, SessionQuestState.Completed).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, other.PickUpItem(other.Version, "oid:tome", Accept, new Host(CompleteQuest)).Disposition);
+        Assert.AreEqual((SessionQuestState.OtherCompleted, 0), (other.QueryQuest(1004)!.Value.Effective, other.QueryHero()!.Alignment), "someone else completed it: no change");
+
+        using var botched = Owner(rules: AlignmentRules());
+        Assert.AreEqual(GameSessionDisposition.Changed, botched.SetQuestState(botched.Version, 1004, SessionQuestState.Botched).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, botched.PickUpItem(botched.Version, "oid:tome", Accept, new Host(CompleteQuest)).Disposition);
+        Assert.AreEqual(0, botched.QueryHero()!.Alignment, "a botched quest takes no completion");
+    }
+
+    // ARC-SCRIPT-5100: a move that is refused after the completion leaves the alignment as it was.
+    [TestMethod]
+    public void A_refused_move_after_a_completion_leaves_the_alignment()
+    {
+        using var owner = Owner(rules: AlignmentRules());
+        var refused = owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(SetThenStop));
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, refused.Failure);
+        Assert.AreEqual(0, owner.QueryHero()!.Alignment);
+    }
+
     // ARC-SCRIPT-2410 (IV19): the original applies a quest write as the run goes, so a read after it in the same run (a call-ex callee's write included) answers the written state, not the one the move began with.
     [TestMethod]
     public void A_quest_read_after_a_quest_write_of_the_same_run_answers_the_written_state()

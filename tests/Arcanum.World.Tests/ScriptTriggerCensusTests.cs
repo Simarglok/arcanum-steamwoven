@@ -288,6 +288,40 @@ public sealed class ScriptTriggerCensusTests
     }
 
     /// <summary>
+    /// ARC-SCRIPT-5100 (ledger SQ17 step 1, IV21): the installed item-event scripts that set a PC quest state by a literal quest and state are the point 21 scripts 1027, 1029, 2084, 2109, 2631, 2722 and 2734
+    /// (1191 gives quest experience); three of them complete a quest (state 4: 2084 quest 1143, 2722 and 2734 quest 1103), so the item-script move's completion is reached, and the quest 1143's alignment
+    /// change is not zero. Opt-in: <c>DAT_ROOT</c>.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_item_scripts_that_complete_a_quest_reach_a_quest_with_an_alignment_change()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
+        var census = InstalledScriptRoots.Read(root).Census;
+        using var content = ConversationSessionFixture.Scripts(root);
+        var completions = new SortedSet<(int Script, int Quest)>();
+        foreach (var context in census.Walk().Where(c => ScriptContextCensus.IsItemKind(c.Kind) && c.Line == 0))
+        {
+            if (content.Script(context.Script).Program is not { } program) continue;
+            foreach (var line in program.Lines)
+                foreach (var clause in new[] { line.OnTrue, line.OnFalse })
+                    if (clause.Type == ScrCatalogue.Action.SetPcQuestState && clause.Kind(1) == (byte)ScrValueKind.Number && clause.Kind(2) == (byte)ScrValueKind.Number && clause.Value(2) == 4)
+                        completions.Add((context.Script, clause.Value(1)));
+        }
+        CollectionAssert.AreEqual(new[] { (2084, 1143), (2722, 1103), (2734, 1103) }, completions.ToArray(), "the installed item scripts that complete a quest by a literal");
+        var discovery = ContentMountPlan.Discover(root);
+        Assert.AreEqual(ContentMountStatus.Ready, discovery.Status, discovery.Detail);
+        var opened = ContentStack.Open(discovery.Plan!);
+        Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
+        using var stack = opened.Stack!;
+        var resolution = stack.Resolve("rules/gamequest.mes");
+        var read = stack.Read(resolution.Candidates[0]);
+        var parsed = Arcanum.Data.Messages.MesFile.Parse(read.Bytes);
+        var alignments = Arcanum.Data.Characters.ExperienceTables.ReadQuestAlignments(parsed.File!);
+        Assert.AreEqual(Arcanum.Data.Characters.ExperienceTableStatus.Read, alignments.Status);
+        Assert.AreNotEqual(0, alignments.Values![1143], "script 2084's quest has an alignment change");
+    }
+
+    /// <summary>
     /// ARC-SCRIPT-2375 (ledger IV31; AC2, AC3): the four installed point 21 scripts that set the story state (1094), a rumor (1103, 1566) or an item's name number (1573) are admitted whole by the item set, which is the static half of the claim that
     /// the item event runs them; the opt-in census above counts only the rows placed on the shown maps' windows (1094 is one of them). Opt-in: <c>DAT_ROOT</c>.
     /// </summary>
