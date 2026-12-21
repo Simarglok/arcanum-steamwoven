@@ -139,6 +139,29 @@ public sealed class AreaConversationMindControlTests
         using (held) Assert.AreEqual(FollowConsent.Accepted, Check(held.Host.ConsentFactsOf(held.Speaker)!));
     }
     [TestMethod]
+    public void A_hero_controller_record_is_found_and_accepted_by_the_dialog_check_where_the_baseline_refuses()
+    {
+        static FollowConsent Check(PartyConsentFacts c) => FollowConsentRules.Evaluate(new(c.MindControlledByPc, c.PcPersuasion, c.PcCharisma, c.PcAlignment, c.PcLevel, null, false,
+            -1500, c.Thresholds, c.NpcAlignment, c.NpcLevel, 0, 0, true));
+        var (f, host, caster, record) = AreaAiHeroLedMindControlTests.Open();
+        using (f)
+        {
+            AreaAiHeroLedMindControlTests.Lead(f, f.B, SessionSpellCaster.Hero);
+            using var talk = AreaReactionConversationTests.Fixture.Create(null, npc: true, hero: true, shared: f.Session, key: f.RowB.Key, companions: _ => AreaCompanionRoster.Virgil);
+            talk.Host.HealerHost = () => host;
+            Assert.AreEqual(f.B, talk.Entity, "the speaker is the AI host's NPC");
+            var baseline = talk.Host.ConsentFactsOf(talk.Speaker)!;
+            Assert.IsFalse(baseline.MindControllerFound);
+            Assert.AreNotEqual(FollowConsent.Accepted, Check(baseline), "the baseline refuses at reaction -1500");
+            AreaAiHeroLedMindControlTests.Cast(f, caster, record, SessionSpellCaster.Hero, f.B, hero: true);
+            var held = talk.Host.ConsentFactsOf(talk.Speaker)!;
+            Assert.IsTrue(held.MindControllerFound, "the controller record is the hero's cast");
+            Assert.AreEqual(FollowConsent.Accepted, Check(held));
+            Assert.IsTrue(talk.Host.WaitFactsOf(talk.Host.FactsOf(talk.Speaker)!, talk.Entity).MindControlled);
+        }
+    }
+
+    [TestMethod]
     public void The_wait_timer_of_a_mind_controlled_speaker_is_not_scheduled()
     {
         var (f, _, _) = Open(controlled: true, wire: true);
