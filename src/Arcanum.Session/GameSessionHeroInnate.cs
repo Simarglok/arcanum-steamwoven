@@ -70,6 +70,40 @@ public sealed partial class GameSessionOwner
         return Changed();
     }
 
+    /// <summary>ARC-AI-5088 (ledger PP6): whether the hero's critter flags 2 bit 0x01 ("item stolen") is set; false without a hero.</summary>
+    public bool QueryHeroItemStolen()
+    {
+        ThrowIfDisposed();
+        return _hero?.State.ItemStolen == true;
+    }
+
+    /// <summary>ARC-AI-5088 (ledger PP6): sets the hero's "item stolen" mark outside a steal (the smoke's before image). Refused as <see cref="ClearHeroItemStolen"/> is; <see cref="GameSessionDisposition.NoChange"/> when it is set.</summary>
+    public GameSessionMutationResult MarkHeroItemStolen(GameSessionVersion expected)
+    {
+        ThrowIfDisposed();
+        if (_hero is not { } hero) return Reject(GameSessionFailure.InvalidHero);
+        if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
+        if (hero.State.ItemStolen) return NoChange();
+        if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
+        hero.Apply(hero.State.WithItemStolen(true));
+        return Changed();
+    }
+
+    /// <summary>
+    /// ARC-AI-5088 (ledger PP6): the PC's own inventory open clears critter flags 2 bit 0x01 Refused without a hero (<see cref="GameSessionFailure.InvalidHero"/>), on a stale version and on an exhausted revision;
+    /// <see cref="GameSessionDisposition.NoChange"/> when the mark is not set.
+    /// </summary>
+    public GameSessionMutationResult ClearHeroItemStolen(GameSessionVersion expected)
+    {
+        ThrowIfDisposed();
+        if (_hero is not { } hero) return Reject(GameSessionFailure.InvalidHero);
+        if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
+        if (!hero.State.ItemStolen) return NoChange();
+        if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
+        hero.Apply(hero.State.WithItemStolen(false));
+        return Changed();
+    }
+
     /// <summary>The hero's gender as the stat setter stores it (0 female, 1 male), or null without a hero.</summary>
     public int? QueryHeroStoredGender()
     {

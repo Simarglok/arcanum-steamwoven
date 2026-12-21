@@ -81,6 +81,14 @@ public static partial class GameSessionSnapshotCodec
                 AddField(row, at, "itemFlags", 0);
             }
         },
+        // ARC-AI-5088 (schema 112): the hero says whether its critter flags 2 bit 0x01 ("item stolen", ledger PP6) is set; an older save kept none (false, the value a hero never robbed has). A save without a hero has nothing to add.
+        [111] = root =>
+        {
+            if (!root.TryGetPropertyValue("hero", out var node)) throw new DecodeException(SnapshotDecodeFailure.MissingField, "$.hero");
+            if (node is null) return;
+            if (node is not JsonObject hero) throw new DecodeException(SnapshotDecodeFailure.WrongType, "$.hero");
+            AddField(hero, "$.hero", "itemStolen", false);
+        },
     };
 
     /// <summary>The schemas with an upgrade step to the next one, ascending: every schema from
