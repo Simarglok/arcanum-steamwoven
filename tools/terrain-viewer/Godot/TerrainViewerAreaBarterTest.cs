@@ -128,6 +128,12 @@ public partial class ViewerToolsApp
             Require(!BarterOpen && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options && !WorldMenuPause && WindowPanelsMatchStack, "O opened the options window, which closed the barter");
             InventoryKey(Key.O);
             Require(!BarterOpen && !MainMenuOpen && !WorldModal, "O closed the options window");
+            // ARC-SCRIPT-3631 (ledger IV60, IV62): a script's teleport of another NPC to another map leaves the window; the merchant's own closes it.
+            CloseWindowsOfDeparted(["someone-else"]);
+            OpenBarterWindow(Model(owner));
+            Require(BarterOpen, "the departure of another NPC leaves the barter window open");
+            CloseWindowsOfDeparted(["someone-else", "merchant"]);
+            Require(!BarterOpen && WindowPanelsMatchStack, "the departure of the merchant closes the barter window");
             OpenBarterWindow(Model(owner));
             var replacement = AreaTransitionCoordinator.CreateSession(owner.QueryClockSnapshot().ProfileBinding, Guid.NewGuid(), Guid.NewGuid(),
                 new(actor.Cell.X, actor.Cell.Y), actor.Map.RuntimeMap).Owner!;
