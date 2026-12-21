@@ -518,7 +518,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The actor stands on the same-map arrival of <paramref name="transfer"/> (the session, when there is one, placed it).</summary>
-    private void MoveOnThisMap(AreaMapTransfer transfer, AreaGridSession session)
+    private void MoveOnThisMap(AreaMapTransfer transfer, AreaGridSession session, IReadOnlyList<string>? travelled = null)
     {
         var map = _mapTransfers!.Map;
         _areaRoofDeparture = session.Chart.ToWorld(session.State.CommittedCell);
@@ -528,6 +528,8 @@ public partial class TerrainViewerApp
         _mapEntered.Clear();
         // ARC-DEV-351 (TG9, RL21, RL24): the relocation's notification runs the arrival cell's script for the hero inside the change of place, where its requests are refused.
         _mapEntered.Enqueue(new(transfer.Arrival, transfer.Arrival, RequestsRefused: true));
+        // ARC-SCRIPT-2959 (ledger TQ8, TG9): each follower the move list took along (non-waiting, followers of followers too) stands on the same tile and runs its script in the AI step after the hero's, as an arrival after a map change does.
+        foreach (var follower in travelled ?? []) _arrivalTilePending.Add((follower, CompanionHomeMap(follower) ?? CurrentAreaMap, transfer.Arrival));
         _worldFitView = false; _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom);
         PublishWorldSelection();
         _areaUseStatus = $"moved on this map to ({transfer.Arrival.X},{transfer.Arrival.Y})";
