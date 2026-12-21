@@ -357,7 +357,7 @@ Lane C, in work order:
 | 4 | [#3633](https://github.com/Simarglok/arcanum-steamwoven/issues/3633) | Close windows of a script teleport after the request and the fade-out; read the world map cl... | none |
 | 5 | [#3642](https://github.com/Simarglok/arcanum-steamwoven/issues/3642) | Screens kept over a script teleport: failed destination publish and the retaken preview's fo... | none |
 | 6 | [#2611](https://github.com/Simarglok/arcanum-steamwoven/issues/2611) | Rest step follower tree: test the walk order with two direct followers, a waiting follower u... | none |
-| 7 | [#2021](https://github.com/Simarglok/arcanum-steamwoven/issues/2021) | Looping script eye candy sound is lost across a map change or load | none |
+| 7 | [#2021](https://github.com/Simarglok/arcanum-steamwoven/issues/2021) | Looping script eye candy sound is lost across a map change or load | none (not reached: no installed looping entry has a sound; parked in #4718, ledger WE16) |
 | 8 | [#2956](https://github.com/Simarglok/arcanum-steamwoven/issues/2956) | Quest side effects in scripts: alignment for a quest, the quest giver's reaction change and... | none |
 | 9 | [#2837](https://github.com/Simarglok/arcanum-steamwoven/issues/2837) | Census of installed examine scripts with side effects (script-trigger audit TQ2) | none |
 | 10 | [#2008](https://github.com/Simarglok/arcanum-steamwoven/issues/2008) | Healer talk of a companion: an AreaConversationHost-level test for a follower speaker | none |
