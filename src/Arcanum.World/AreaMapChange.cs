@@ -155,7 +155,7 @@ public static class AreaMapChange
     public enum NpcChangeKind { Idle, NotDone, DepartedByScript, PlacedByScript, Homecoming }
 
     /// <summary>The NPC's change of place the ping carried out: its kind, the request, whether the mover was a body of the shown group, and the AI host's placement answer of a script's teleport on this map.</summary>
-    public sealed record NpcChange(NpcChangeKind Kind, ChangeOfPlaceRequest? Request, bool GroupBody, string? Placed, ChangeOfPlaceRun? Run);
+    public sealed record NpcChange(NpcChangeKind Kind, ChangeOfPlaceRequest? Request, bool GroupBody, string? Placed, ChangeOfPlaceRun? Run, IReadOnlyList<string>? Departed = null);
 
     /// <summary>
     /// ARC-DEV-116 (MIG11 slice S5, RL21, FM10, ledger WS6): the ping of an NPC's change of place, the frame step's first thing (TM12). The host first makes the next request it holds
@@ -176,7 +176,8 @@ public static class AreaMapChange
         if (run.Status != ChangeOfPlaceRunStatus.Completed) return new(NpcChangeKind.NotDone, request, body, null, run);
         // ARC-WORLD-1837 (TT20): a script's teleport of an NPC alone to a cell of the shown map: the session's payload wrote nothing for the body, so the AI host stands it on the cell now.
         // ARC-WORLD-2039 (FM1): an NPC that left the shown scene: the session's payload recorded its place on the other map and its away change.
-        if (request.Caller == ChangeOfPlaceCaller.Script && request.DestinationMap != live.CurrentMap) return new(NpcChangeKind.DepartedByScript, request, body, null, run);
+        // ARC-SCRIPT-3631 (IV62): the mover and the followers it took along left the shown map; the host closes the windows they are a party of.
+        if (request.Caller == ChangeOfPlaceCaller.Script && request.DestinationMap != live.CurrentMap) return new(NpcChangeKind.DepartedByScript, request, body, null, run, [request.Entity, .. followers]);
         if (request.Caller == ChangeOfPlaceCaller.Script)
             return new(NpcChangeKind.PlacedByScript, request, body, string.Join("; ", new[] { request.Entity }.Concat(followers).Select(npc => host.PlaceTeleported(npc, request.Destination))), run);
         return new(NpcChangeKind.Homecoming, request, body, null, run);
