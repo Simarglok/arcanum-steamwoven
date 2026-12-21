@@ -195,7 +195,7 @@ Kinds of production, from the cheapest to the most special. Every rule keeps the
   over the top part, and **the poisoned yellow is its own liquid layer**; the alignment needle is **one needle rotated by the value
   in code** (21 steps) or one 21-frame sheet generated together; the clock is a strip plus eight moon pictures, the experience strip
   eleven pieces. The 14 unused vial frames are not made.
-- **K7 Hold** (`UNREAD`, `WAYPOINT`, unused arts): no part is made; #2977 confirmed the hold for 672, 673, 256, 334, 197, 196 and `hovercompass` (dead or editor only) and **released it for 601** (drawn in play, OF15). The kit manifest lists them as
+- **K7 Hold** (`UNREAD`, `WAYPOINT`, unused arts): no part is made; #2977 confirmed the hold for 672, 673, 256, 334, 197, 196 and `hovercompass` (dead or editor only) and **released it for 601** (drawn in play, OF15; then closed by the owner decision of 2026-12-21, #5176: no kit part). The kit manifest lists them as
   `status: unused` so a later reading cannot lose them.
 
 Ordering for production (SWI-KIT-7): the buttons and glyphs come before the icons and cursors; this census adds that **the sheet of a
