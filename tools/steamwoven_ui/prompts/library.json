@@ -429,6 +429,21 @@
       "notes": ""
     },
     {
+      "id": "kind-fixture",
+      "group": "kind",
+      "kind": "fixture",
+      "title": "Window fixture",
+      "file": "kind-fixture.txt",
+      "size": null,
+      "references": [
+        "original",
+        "sheet"
+      ],
+      "screen": null,
+      "batch": null,
+      "notes": ""
+    },
+    {
       "id": "kind-picture",
       "group": "kind",
       "kind": "picture",

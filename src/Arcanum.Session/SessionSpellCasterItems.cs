@@ -100,6 +100,9 @@ public interface ISessionItemTriggers
     /// <paramref name="holder"/>'s inventory: its runs as source end (0x457450), then the drop's withdrawal (0x4CC130) with the holder
     /// as parent.</summary>
     SessionItemTriggerResult Remove(string item, string holder);
+
+    /// <summary>ARC-UI-2570: the unwear executor of an item that has just left <paramref name="holder"/>'s wear slot with the move (a worn item sold off the doll); the item counts as the holder's while it runs.</summary>
+    SessionItemTriggerResult Unwear(string item, string holder) => Withdraw(ItemSpellTriggerRules.Unwear, item, holder);
 }
 
 public sealed partial class SessionSpellCaster
@@ -364,6 +367,12 @@ public sealed class SessionItemTriggers(SessionSpellCaster caster, ISessionComba
     {
         var (stopped, spells) = _caster.WithdrawItemSpells(eventMask, item, holder);
         return Played(stopped, spells);
+    }
+
+    public SessionItemTriggerResult Unwear(string item, string holder)
+    {
+        using var held = _caster.HeldAs(item, holder);
+        return Withdraw(ItemSpellTriggerRules.Unwear, item, holder);
     }
 
     public SessionItemTriggerResult Remove(string item, string holder)

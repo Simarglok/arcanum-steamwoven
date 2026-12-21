@@ -378,8 +378,10 @@ def marker_parts(bases: dict[str, dict]) -> list[dict]:
         base = bases.get(f"glyph.{spec.art.name}")
         if spec.frame == 0 or base is None:  # a census without the marker (a test's synthetic one)
             continue
-        note = f"{marker_kit.note_of(ident)}; a {spec.size[0]} x {spec.size[1]} canvas centred on the marker's place, so the size is open"
-        parts.append(new_part(ident, "glyph", base["anchor"], list(base["used_by"]), None, "B-BUTTONS", note, states=[], master=True, provenance=marker_kit.provenance_of(ident)))
+        note = f"{marker_kit.note_of(ident)}; a {spec.size[0]} x {spec.size[1]} canvas centred on the marker's place; the size is the rule's, checked against the master"
+        part = new_part(ident, "glyph", base["anchor"], list(base["used_by"]), None, "B-BUTTONS", note, states=[], master=True, provenance=marker_kit.provenance_of(ident))
+        part["size"], part["size_basis"] = list(spec.size), "rule"
+        parts.append(part)
     return parts
 
 
