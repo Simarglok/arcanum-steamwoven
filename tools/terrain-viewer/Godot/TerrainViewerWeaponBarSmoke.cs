@@ -168,6 +168,7 @@ public partial class ViewerToolsApp
                 $"entering slot {slot} names spell {spell}: '{_gameBarPanel!.MessageLog.PaneNameForSelfTest()}'");
             await Capture("pane");
             await CaptureWithoutCounters("pane-before");
+            await CaptureHeldIconAsync("weapon-slot", view!.SlotControlForSelfTest(slot), () => view!.SlotArtForSelfTest(slot), frames);
 
             _gameBarSoundsForSelfTest.Clear();
             await click(at);
