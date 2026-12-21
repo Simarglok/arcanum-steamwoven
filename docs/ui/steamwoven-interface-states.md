@@ -89,8 +89,8 @@ The per-art rows (frame meaning, trigger, timing, windows, ledger rows) are in t
 | `BTN4` | 4 | 0 idle, 1 pressed, 2 hover, 3 never drawn | pointer; the editor makes the four from frame 0 | none | 23, 24, 770, 771, 804, 805 | OF9 |
 | `BTN2T` | 2 | 0 up (info display on), 1 down (info display off) | a press flips it (sub-event 0 when it goes down sets the info display off, 1 when it comes up sets it on) | none | 747 `TextToggle` | MW25, GB3 |
 | `LIT` | 2 | 0 idle, 1 pressed (a lit art shows frame 0 under the pointer too) | the game lights it, a window open puts it out | none | 195, 558, 559, 560 (561 has one frame) | OF10, GB15 |
-| `TAB3` | 3 | 0 idle, 1 pressed, 2 hover; which frame the pressed (selected) college tab shows is F0 | pointer; the selection | none | 11, 38, 44, 50, 56, 62, 68, 74, 80, 86, 92, 98, 104, 110, 116, 122 | OF9, CHW F0 |
-| `ICON2` | 2 | 0 raised bevel, 1 pressed bevel, same picture inside | the pressed look on a press; whether the panes drive frame 1 is F0 | none | 12 to 127 (80 spell icons), 275 to 282 (skill icons), 129, 130 | OF9, CHW20 |
+| `TAB3` | 3 | 0 idle, 1 pressed, 2 hover; the selected college tab shows **frame 1** and never hover frame 2 (radio group, CHW26) | pointer; the selection | none | 11, 38, 44, 50, 56, 62, 68, 74, 80, 86, 92, 98, 104, 110, 116, 122 | OF9, CHW18, CHW26 |
+| `ICON2` | 2 | 0 raised bevel, 1 pressed bevel, same picture inside | **frame 1 is never drawn on the spells or skills page**: spell icons are drawn directly as frame 0 (greyed by palette when unlearned), the skills page draws no skill icon (CHW26); 0x551660 and 0x57EFA0 assign spell icons to library buttons (pieces not identified, other uses not excluded), where OF9 gives frame 1 while pressed | none | 12 to 127 (80 spell icons), 275 to 282 (skill icons), 129, 130 | OF9, CHW20, CHW26 |
 | `MARK2` | 2 | 0 the marker, 1 the same with a yellow outline (a highlight) | nothing read draws frame 1 | none | 204 to 206, 814 | WM15, WM129 |
 | `VIAL` | 15 | the liquid (frame 0 drawn; 1 to 14 never asked for) | health (poison swaps in 17) and fatigue values set the **fill height**, not the frame | none | 18 `redvial`, 19 `bluvial` | PA1 to PA3, CH7 |
 | `VALUE` | 21 | one needle angle per alignment step (-100 to +100 in tens) | frame = trunc(stat 19 / 10) / 10 + 10 | none | 254 `align` | CHW5 |
@@ -160,7 +160,7 @@ The original look is the original's frames and rules; the Steamwoven look is the
 | combat interface | action point lamps only (CH6: no turn order list) | the viewer adds a list of the round's participants (Steamwoven rule mode) | not an art; no kit part |
 | Buttons with a hover look | three frames as the original | the three frames, drawn as the original (GB4) | disabled states: **none in the original** |
 | 197, 256, 334, 672, 673, `hovercompass` | never drawn in play (dead or editor only, OF12 to OF14, OF16) | not drawn | no kit part |
-| 601 `loadindicator` | drawn at the top right while a sector loads, one frame per load step (OF15) | not drawn | **kit part needed once the owner wants it** (K7 released for 601, see below) |
+| 601 `loadindicator` | drawn at the top right while a sector loads, one frame per load step (OF15) | drawn over the black veil of every map change and saved-game load at the original place (ARC-DEV-204, ARC-UI-3504, ledger LS1), at the art's own 15 fps; **not drawn** during in-map sector window moves (loaded in the background, no veil) | the same original art is used in both interface modes; a restyled kit part is **an open owner choice** ([#5176](https://github.com/Simarglok/arcanum-steamwoven/issues/5176): drawing it at window moves, a kit part) |
 
 ## Proposal for the kit (AC3)
 
@@ -208,9 +208,8 @@ and the largest batch (their bevel pair is two parts).
    addition, or drop it. Owner decision (Steamwoven only; the original look has none).
 2. **Hover on two-frame buttons.** 49 plates have no hover look in the original (frame 0 under the pointer). The kit makes the same
    two frames; adding a third for Steamwoven is a design choice, not an original fact.
-3. **Spell and skill icons frame 1.** How the spells and skills panes drive the second frame is not read (F0): are they library
-   buttons? Needed before the 88 icons are produced; [#2978](https://github.com/Simarglok/arcanum-steamwoven/issues/2978).
-4. **College tabs: the selected frame.** CHW F0: the viewer uses the pressed frame for the selected tab; read by [#2978](https://github.com/Simarglok/arcanum-steamwoven/issues/2978) too.
+3. **Spell and skill icons frame 1.** Answered by [#2978](https://github.com/Simarglok/arcanum-steamwoven/issues/2978) (CHW26): the panes draw frame 0 only, so the 80 spell icons need no pressed bevel variant (the 8 skill icons 275 to 282 and 129, 130 are not drawn by either page; the kit needs frame 1 only for the pieces that put spell icons on buttons, 0x551660 and 0x57EFA0, which are unread).
+4. **College tabs: the selected frame.** Answered (CHW26): the selected tab shows frame 1 (pressed), no hover frame while selected; the viewer's pressed frame is right.
 5. **Do the rings and cursors move to the kit?** Today Legacy by owner decision (2026-11-07); one decision for K5 and the cursor set.
 6. **`wp_iso` and the unread arts**: answered by [#2977](https://github.com/Simarglok/arcanum-steamwoven/issues/2977) (OF12 to OF16): all dead or editor only except 601, which retail play draws during sector loads; whether and how the viewer shows it is a separate issue.
 7. **Frame differences per plate size** are measured from the original's frames when the kit manifest is built

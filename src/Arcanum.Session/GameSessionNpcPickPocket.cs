@@ -150,6 +150,8 @@ public sealed partial class GameSessionOwner
                 return RejectNpcPickPocket(move.Value.Failure) with { Move = move };
             }
             if (move.Value.Disposition != GameSessionDisposition.Changed) amount = 0;
+            // PP6: a steal that moved something sets the victim's critter flags 2 bit 0x01 (the move above made the revision); a PC victim keeps it until its own inventory opens.
+            else if (victimIsHero && _hero is { } robbed && !robbed.State.ItemStolen) robbed.Apply(robbed.State.WithItemStolen(true));
         }
         if (move is not { Disposition: GameSessionDisposition.Changed } && _revision == long.MaxValue)
         {

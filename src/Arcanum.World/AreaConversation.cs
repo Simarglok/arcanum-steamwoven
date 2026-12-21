@@ -678,9 +678,11 @@ public sealed class AreaConversationHost
         return said;
     }
 
-    // ARC-AI-2114 (0x418780): the line's listener facts when the listener is an NPC speaker of this host (its gender and race, from its written fields), else the PC's.
+    // ARC-AI-2114 (0x418780), ARC-AI-2555: the line's listener facts when the listener is an NPC of this map (its gender and race, from its written fields): a speaker of this host or any other object row of the map's
+    // snapshot (the leader NPC of the near-death line is no dialog speaker; the original reads the listener object's own stat 26), else the PC's (an object the map does not hold, such as a created critter or a visitor).
     private DialogPcFacts ListenerFacts(string? listener) => ListenerFactsOf(listener, Profile.Pc, entity =>
-        Speakers.FirstOrDefault(candidate => AreaConversationState.EntityId(candidate.Row) == entity) is { } other ? AreaWrittenCritterFields.Read(_session, other.Row) : null);
+        (Speakers.FirstOrDefault(candidate => AreaConversationState.EntityId(candidate.Row) == entity)?.Row
+            ?? _snapshot.Objects.FirstOrDefault(row => AreaConversationState.EntityId(row) == entity)) is { } other ? AreaWrittenCritterFields.Read(_session, other) : null);
 
     /// <summary>ARC-AI-2114: the facts of a line's listener: the PC's for the hero, none, or an object whose fields <paramref name="fieldsOf"/> cannot give; an NPC's own (<see cref="AreaGreeting.ListenerFacts"/>) otherwise.</summary>
     public static DialogPcFacts ListenerFactsOf(string? listener, DialogPcFacts pc, Func<string, CombatFields?> fieldsOf)
@@ -840,7 +842,7 @@ public sealed class AreaConversationHost
 
     /// <summary>ARC-WORLD-058: the module's greeting texts, read through the script content's stack at the first conversation
     /// of this host (a <see cref="Rebind"/> keeps them); null before.</summary>
-    public AreaGreetingTexts? GreetingTexts => _greetingTexts;
+    public AreaGreetingTexts? GreetingTexts { get => _greetingTexts; internal set => _greetingTexts = value; }
 
     private AreaGreetingTexts? _greetingTexts;
 
