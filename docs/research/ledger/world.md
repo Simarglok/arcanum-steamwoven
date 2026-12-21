@@ -605,13 +605,13 @@ sector reads scheme 0.
 
 ## Publish failure after a map transfer took its handoff (ARC-SCRIPT-5232)
 
-Source: [FR-SCRIPT-002](../../requirements/coverage.md), issue [#5232](https://github.com/Simarglok/arcanum-steamwoven/issues/5232), found in the review of ARC-SCRIPT-3642.
-Question: can the publication of a transfer's destination fail after `StartMapTransfers` took the handoff (so `LoadTransferAsync` has no origin fallback)? Read on 2026-12-21 on the installed game; one reader (F1, ours), no executable reading (a viewer mechanism, not an original one).
+Source: [FR-SCRIPT-002](../../requirements/story-social-ai.md), issue [#5232](https://github.com/Simarglok/arcanum-steamwoven/issues/5232), found in the review of ARC-SCRIPT-3642.
+Question: can the publication of a transfer's destination fail after `StartMapTransfers` took the handoff (so `LoadTransferCoreAsync` has no origin fallback)? Read on 2026-12-21 on the installed game; one reader (F1, ours), no executable reading (a viewer mechanism, not an original one). The failure channel is an exception inside the publish callback, which `PublishFailure` turns into `_lastPublishedFailure`; a refused arrival only sets the handoff's `Failure` and does not fail the publish.
 
 | ID | What | Evidence | Verdict |
 | --- | --- | --- | --- |
 | TF1 | The load of a destination (map reads, art, textures) | A failure there happens before the publication and before the handoff is taken; the origin fallback covers it. | Covered |
-| TF2 | The publication after the handoff is taken (session carry, the binders after `StartAreaTransitions`) | The native census stage run once over the whole catalogue instead of its three-map sample (a temporary local widening, not committed): all 81 openable maps opened through the ordinary map load and published with no failure, drew a frame and kept the frame budget. | Not reached on the installed data |
-| TF3 | A failure that depends on the carried session, not on the map | Needs a session state the game's own rules refuse to build; no installed script or map reaches one. | Not reached (nothing to build, owner rule 2026-12-02) |
+| TF2 | The map-dependent part of the publication (`PublishReadyResult`, the binders after `StartAreaTransitions`) | The native census stage run once over the whole catalogue instead of its three-map sample (a temporary local widening, not committed): all 81 openable maps opened through the ordinary map load and published with no failure, drew a frame and kept the frame budget. The census loads without a handoff, so it does not cover the carried session. | Not reached on the installed data |
+| TF3 | The session-dependent part (adopting the carried session, rebinding it) | Not map data: the same steps run for every transfer, and the transfer and roundtrip smoke stages pass them on installed maps. No installed script or map was found that makes the carried session differ; a failure would need an invariant of the session itself broken. Not searched beyond that. | Not reached (nothing to build, owner rule 2026-12-02) |
 
 Parked: the fallback for a failure after the handoff is consumed (origin map, session and carried screens) waits in the parked epic [#4718](https://github.com/Simarglok/arcanum-steamwoven/issues/4718) until a case is reached.
