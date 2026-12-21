@@ -336,7 +336,7 @@ public partial class TerrainViewerApp
         var busy = QuickBusyReason();
         if (busy is QuickBusy.NoActor or QuickBusy.Lifecycle or QuickBusy.MapLoading or QuickBusy.LoadPending) { SetQuickStatus(prefix + "quick load refused: " + Describe(busy)); return false; }
         // ARC-UI-5101 (FW5): every load closes the Fate Point window first, a failed one too (0x542200, the first line of 0x5432B0).
-        if (FateOpen) CloseFate();
+        if (FateOpen && messages != AreaLoadMessageRoute.NotesOnly) CloseFate(); // NotesOnly: F8 with no save listed returns before the loader (no load)
         // ARC-DEV-168 (B35): F8 says it is loading before it reads (0x549770, message 5061).
         if (messages is AreaLoadMessageRoute.QuickKey or AreaLoadMessageRoute.NotesOnly) PostMessage(AreaSaveMessages.Note(SaveMessageTexts(), AreaSaveMessages.Loading), "load note");
         var maps = AreaRuntimes();

@@ -148,6 +148,7 @@ public partial class ViewerToolsApp
         CaptureFate("stays-over-inventory-fate-below");
         _fateOnTop = true; ApplyFateStacking(); await frames(2); // alternative A, for the owner composite only
         CaptureFate("stays-over-inventory-fate-above");
+        _fateOnTop = false; ApplyFateStacking(); await frames(1); // back to the window's own state: the next check is the real return to the top
         EndInventory();
         await frames(3);
         require(FateOpen && _fateOnTop && FateViewForSelfTest!.GetParent<CanvasLayer>().Layer == 4, "5101: closing the inventory left the Fate window on top again");
