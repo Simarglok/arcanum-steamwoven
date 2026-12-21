@@ -548,6 +548,68 @@ stays as the original until the implementing task (E3-a, E3-d) decides under the
 
 **NPC flag 0x200 in the installed data (ARC-AI-1350, [#1350](https://github.com/Simarglok/arcanum-steamwoven/issues/1350), 2026-12-21; the same sector reader, numbers only):** no installed NPC row with a readable route carries the bit in its effective NPC flags (the instance's value, else the prototype's). Among the 1556 such rows on the main world map and those of the 80 snapshot maps, **0** have NPC flag 0x200 set (none in an instance's own flags field either), so **0** have it set with a standpoint on a bed. Rows without a readable route are not covered. The latch is therefore, for the routes read, pure session state (SWB21): the row bit that ARC-AI-1314 reads over the map row never differs from the old host's ignoring of it for retail data, no NPC in a bed changes, and the data bit's other possible meaning (map patch name WAYPOINTS_BED) is not reached. No rule task follows; the check is a one-off run of a census line over `BedCensusRealDataTests` (not kept in the test: a zero pin would only guard data the player's install never changes).
 
+**Wandering NPCs in the installed data (ARC-AI-1443, [#1443](https://github.com/Simarglok/arcanum-steamwoven/issues/1443), 2026-12-21; the same sector reader over every map, numbers only; `WandererCensusRealDataTests`, pinned, opt-in `DAT_ROOT`):** of 3792 NPC rows with a readable route on the 76 maps that hold any, **2010 carry WANDERS (0x1000)**, **248 WANDERS_IN_DARK (0x2000)** and 134 both, so 2124 wanderers (1876 plain only, 114 dark only, 134 both; goal 65 is started for plain and for both, goal 66 only for the 114 dark-only rows, `NpcRouteRules.WanderGoalOf`); 53 maps hold at least one. **Every wanderer stores a standpoint** (2124 of 2124), so the standpoint step's near branch can reach every one; **15** have a day or night standpoint on a placed bed's tile. The main world map holds 1556 of the routed rows and **555 wanderers** (473 plain only, 4 dark only, 78 both; 551 WANDERS, 82 WANDERS_IN_DARK), all with a standpoint, **9 on a bed**, spread over 128 sectors (by night standpoint; dozens in towns, the largest sectors 12 to 16 each). Besides the main map the largest holders are the Tarant sewers level 2 (226), the wheel clan (130), the Caladon sewers (157), the BMC map (121) and the Tulla interior battle maps (most rows). So the wander goals are reached by the installed data on a large scale and the smoke stage's earlier remark that the real map's NPCs carry no wander flag no longer holds. **Viewer check (native, the `npc-wander` stage with its new real pass, nothing ordered; each run followed by its handle, a run replaced by another or whose bottom became another goal is dropped, an ended run is one gone with its NPC idle):** altar sector 1452,1291: 1 natural run started, 1 plain run ended 4 tiles from its tether; sector 1606,1826 (plain and both rows, 80 NPCs in the window): 43 natural runs started, 31 plain runs ended, 2 dropped, 10 still running, every ended run within 4 tiles of its tether; sector 970,1027 (a dark-only row, 283 NPCs): 8 started, 5 plain and **2 dark (goal 66) runs ended**, all within 4 tiles; sector 1410,1313 (dark-only rows): none started in 400 frames. This confirms the radius 4 against real wanderers of both goals (WG3). The numbers say what was observed in 400 frames of one window each (known limits: a run interrupted and then idle counts as ended; a same-handle goal 7 retarget is not told apart, and fails the radius check only when it ends beyond four tiles, a nearer one passes unnoticed), not how many rows were eligible (those are the census above). The stage's synthetic order fails in sectors 970,1027 and 1410,1313 (its first idle NPC does not move there), so the stage keeps its altar sector; sector 1606,1826 passes the whole stage and is the candidate for a second real sector. No rule task follows.
+
+Per map (rows with at least one wanderer; the main world map is `arcanum1-024-fixed`):
+
+| Map | Routed NPC rows | WANDERS only | WANDERS_IN_DARK only | Both | With standpoint | On a bed |
+| --- | --- | --- | --- | --- | --- | --- |
+| arcanum1-024-fixed | 1556 | 473 | 4 | 78 | 555 | 9 |
+| tarant sewers-02 | 232 | 161 | 65 | 0 | 226 | 0 |
+| caladons sewers | 159 | 127 | 28 | 2 | 157 | 0 |
+| wheel clan | 178 | 130 | 0 | 0 | 130 | 0 |
+| bmc | 162 | 121 | 0 | 0 | 121 | 0 |
+| ashbury haunted castle | 117 | 100 | 0 | 0 | 100 | 0 |
+| void | 102 | 92 | 0 | 0 | 92 | 0 |
+| tulla interior - battle - water | 80 | 80 | 0 | 0 | 80 | 0 |
+| vendigroth underground | 77 | 67 | 2 | 0 | 69 | 0 |
+| the lair of bellerogrim | 49 | 49 | 0 | 0 | 49 | 0 |
+| k'na tha | 49 | 8 | 0 | 39 | 47 | 0 |
+| tulla interior - battle - nature | 45 | 45 | 0 | 0 | 45 | 0 |
+| tulla interior - battle - necro good | 42 | 42 | 0 | 0 | 42 | 0 |
+| tulla interior - battle - force | 33 | 31 | 0 | 0 | 31 | 0 |
+| dungeon of the dragon pool | 26 | 25 | 0 | 0 | 25 | 0 |
+| stonecutter clan | 36 | 25 | 0 | 0 | 25 | 1 |
+| tulla interior - battle - summoning | 24 | 24 | 0 | 0 | 24 | 0 |
+| tulla interior - battle - necro evil | 23 | 23 | 0 | 0 | 23 | 0 |
+| cave of the bangellian scourge | 31 | 22 | 0 | 0 | 22 | 0 |
+| dernholm pits | 28 | 21 | 0 | 0 | 21 | 0 |
+| caladon-panarrii temple-basement | 20 | 20 | 0 | 0 | 20 | 0 |
+| tulla interior - battle - temporal | 19 | 19 | 0 | 0 | 19 | 0 |
+| void - cave of kriggyrd's falchion | 25 | 18 | 0 | 0 | 18 | 0 |
+| ruins of szabo | 21 | 16 | 0 | 0 | 16 | 0 |
+| bessietoonesmine-fixed | 16 | 14 | 1 | 0 | 15 | 0 |
+| temple of the derian ka | 45 | 14 | 0 | 0 | 14 | 0 |
+| elven ruins | 17 | 11 | 2 | 0 | 13 | 0 |
+| tulla interior - battle - phantasm | 11 | 11 | 0 | 0 | 11 | 0 |
+| tulla interior - battle - air | 11 | 10 | 0 | 0 | 10 | 0 |
+| wolf-cave | 18 | 5 | 0 | 4 | 9 | 0 |
+| tulla interior - battle - earth | 25 | 8 | 0 | 0 | 8 | 0 |
+| caladon high security prison | 14 | 3 | 0 | 4 | 7 | 3 |
+| tulla interior - battle - mental | 7 | 7 | 0 | 0 | 7 | 0 |
+| crash site cave | 7 | 0 | 6 | 0 | 6 | 0 |
+| shrouded hills-panarii temple lev 1 | 9 | 0 | 6 | 0 | 6 | 0 |
+| tarant sewers-01 | 25 | 6 | 0 | 0 | 6 | 0 |
+| tulla interior - battle - divination | 6 | 6 | 0 | 0 | 6 | 0 |
+| tulla interior - battle - fire | 6 | 6 | 0 | 0 | 6 | 0 |
+| crematorium-lev 2 | 29 | 5 | 0 | 0 | 5 | 0 |
+| iron clan - music box | 5 | 5 | 0 | 0 | 5 | 0 |
+| void-kerghans castle | 76 | 5 | 0 | 0 | 5 | 0 |
+| pit of fires | 21 | 4 | 0 | 0 | 4 | 0 |
+| tulla interior - battle - meta | 4 | 4 | 0 | 0 | 4 | 0 |
+| bates mansion lev 1 | 8 | 3 | 0 | 0 | 3 | 2 |
+| caladon guardhouse basement | 3 | 0 | 0 | 3 | 3 | 0 |
+| tarant-city hall downstairs | 5 | 0 | 0 | 3 | 3 | 0 |
+| tulla interior | 34 | 3 | 0 | 0 | 3 | 0 |
+| tulla interior - battle - morph | 3 | 3 | 0 | 0 | 3 | 0 |
+| ashbury-scienticians underground | 1 | 1 | 0 | 0 | 1 | 0 |
+| castle s'nel n'fa | 9 | 0 | 0 | 1 | 1 | 0 |
+| dernholm-castle | 11 | 1 | 0 | 0 | 1 | 0 |
+| stillwater giants cave | 1 | 1 | 0 | 0 | 1 | 0 |
+| uncharted cave | 1 | 1 | 0 | 0 | 1 | 0 |
+
+
+
 **Steamwoven now, slice 2 (ARC-WORLD-1162, 2026-11-12):** the NPC's bed is built ([contract](../../world/sleep-window-runtime.md#npc-beds-arc-world-1162-slice-2-ledger-swb16swb21)): the standpoint step's near branch sets the latch once and seats the NPC in the bed on the standpoint tile (SWB21; the seat's answer is not read, the wander start is not modelled), the sleeping critter flag is a session write, the waypoint step, the far standpoint step (the hour switch) and the attack event's victim and a sleeping witness wake a sleeper through the re-seat (SWB17, SWB18a to c); the NPC day test is the one the steps already used (SWB20). Left: the attack on the bed (SWB18d); the wander start is built by ARC-AI-1313 ([WG1–WG5](npc-ai.md#wander-goals-built-arc-ai-1313)). **Slice 3 (ARC-WORLD-1162, 2026-11-12):** the seat also writes object flag 0x100 on an NPC sleeper and the unseat clears it, a sleeper on the bed's tile is moved to direction 4 (x + 1, y + 1), and a bed that holds a sleeper is drawn at the next frame of its ART (the builder decodes a bed's other frames; the frame numbers are checked, the picture is on the [owner re-check list](../../project/owner-recheck-list.md)); the hero's own flags, hidden drawing and nudge are not built (his window fades the screen over him). Census of the installed data: 41 night and 21 day standpoints (51 NPC rows in all, of 2236 with a route) are bed tiles.
 
 **Steamwoven then (ARC-WORLD-1160, 2026-11-12):** the window, the conditions and the steps of SWB1 to SWB13 are built without the bed and the random encounter ([contract](../../world/sleep-window-runtime.md)); the rest of this paragraph is the state when it was read (2026-11-12): no window, no sleep conditions and no bed: the game bar's Sleep button writes that the window is not built, the
@@ -602,3 +664,16 @@ exports of the executable; one reader (F1).
 
 Ours before ARC-RENDER-4653 (reconstruction slip): a window holding such a sector read no lighting at all. Since then the
 sector reads scheme 0.
+
+## Publish failure after a map transfer took its handoff (ARC-SCRIPT-5232)
+
+Source: [FR-SCRIPT-002](../../requirements/story-social-ai.md), issue [#5232](https://github.com/Simarglok/arcanum-steamwoven/issues/5232), found in the review of ARC-SCRIPT-3642.
+Question: can the publication of a transfer's destination fail after `StartMapTransfers` took the handoff (so `LoadTransferCoreAsync` has no origin fallback)? Read on 2026-12-21 on the installed game; one reader (F1, ours), no executable reading (a viewer mechanism, not an original one). The failure channel is an exception inside the publish callback, which `PublishFailure` turns into `_lastPublishedFailure`; a refused arrival only sets the handoff's `Failure` and does not fail the publish.
+
+| ID | What | Evidence | Verdict |
+| --- | --- | --- | --- |
+| TF1 | The load of a destination (map reads, art, textures) | A failure there happens before the publication and before the handoff is taken; the origin fallback covers it. | Covered |
+| TF2 | The map-dependent part of the publication (`PublishReadyResult`, the binders after `StartAreaTransitions`) | The native census stage run once over the whole catalogue instead of its three-map sample (a temporary local widening, not committed): all 81 openable maps opened through the ordinary map load and published with no failure, drew a frame and kept the frame budget. The census loads without a handoff, so it does not cover the carried session. | Not reached on the installed data |
+| TF3 | The session-dependent part (adopting the carried session, rebinding it) | Not map data: the same steps run for every transfer, and the transfer and roundtrip smoke stages pass them on installed maps. No installed script or map was found that makes the carried session differ; a failure would need an invariant of the session itself broken. Not searched beyond that. | Not reached (nothing to build, owner rule 2026-12-02) |
+
+Parked: the fallback for a failure after the handoff is consumed (origin map, session and carried screens) waits in the parked epic [#4718](https://github.com/Simarglok/arcanum-steamwoven/issues/4718) until a case is reached.

@@ -98,6 +98,8 @@ public sealed class RuleModeTests
         Assert.IsFalse(GameRules.Steamwoven.Navigation.NpcPlanPassesCritters);
         Assert.IsTrue(GameRules.Original.Navigation.FarNpcWalkDoesNotStart);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.FarNpcWalkDoesNotStart);
+        Assert.IsTrue(GameRules.Original.Navigation.PolymorphedPcMeetsPortalsAsWalls);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.PolymorphedPcMeetsPortalsAsWalls);
         // ARC-TECHNOLOGY-009: WRD3 and AMA5 are Steamwoven fixes with Original switches.
         Assert.IsTrue(GameRules.Original.Written.UnprefixedMessageLosesFirstCharacter);
         Assert.IsFalse(GameRules.Steamwoven.Written.UnprefixedMessageLosesFirstCharacter);

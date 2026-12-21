@@ -328,6 +328,22 @@ def dome_hud_parts(plates: dict[str, dict]) -> list[dict]:
     return parts
 
 
+def page_button_parts(plates: dict[str, dict]) -> list[dict]:
+    """ARC-UI-3310, B-BUTTONS slice 5c: the empty glyph and the hover and pressed face of each page-turn arrow and bookmark button, the pack's frames of those states in full (parchment_kit.py pages, no Codex); each part sits where its plate sits."""
+    parts = []
+    for ident, button in PAGE_PLATES.items():
+        plate = plates.get(ident)
+        if plate is None:  # a census without the art (a test's synthetic one)
+            continue
+        canvas = f"{plate['size'][0]} x {plate['size'][1]}"
+        for new, kind, states, what in ((f"glyph.{button.name}", "glyph", ["idle"], f"an EMPTY layer: the symbol of art {button.art} is in the plate (the pack's frame)"),
+                                        (f"plate.{button.name}_hover", "plate", ["hover"], f"art {button.art}'s hover frame (the pack's, in full: laid over the idle face it replaces it)"),
+                                        (f"plate.{button.name}_pressed", "plate", ["pressed"], f"art {button.art}'s pressed frame (the pack's, in full: laid over the idle face it replaces it)")):
+            parts.append(new_part(new, kind, plate["anchor"], list(plate["used_by"]), None, "B-BUTTONS",
+                                  f"{what}; parchment_kit.py pages cuts it from the HD pack's frame, no Codex, a {canvas} canvas, so the size is open", states=states, master=True, provenance=f"rule:parchment_kit:{new}"))
+    return parts
+
+
 SMALL_FAMILY_TEXT = {  # family -> (provenance prefix, the idle plate's note, the glyph's note, the overlay's note)
     "rect": ("rule", "the old HD pack's idle frame at the master size, opaque (the owner kept the stone Add / Remove and the follower arrows from the pack, ARC-UI-3206); the symbol is in the frame",
              "EMPTY: the symbol of art {art} is in the pack's frames", "the pack's {state} frame of art {art}, a full frame laid over the idle plate"),
@@ -487,6 +503,7 @@ NOTE_TAB_PLATES = {note_tab_kit.part_ids(stem)[0]: art for _key, art, stem, _off
 TAB_PLATES = {tab_kit.part_ids(name)[0]: art for name, art in tab_kit.TABS}   # ARC-UI-4331: the schematic window's discipline tabs, idle face
 BOX_PLATES = {f"plate.{b.name}": b for b in parchment_kit.BOXES}
 BOX_STATES = {f"state.{n}": b for b in parchment_kit.BOXES for n in (b.on_name, b.ill_name)}
+PAGE_PLATES = {f"plate.{b.name}": b for b in parchment_kit.PAGE_BUTTONS}   # ARC-UI-3310: the page-turn arrows (opaque patch) and the round bookmark buttons, pack first
 SQUARE_HUD_PLATES = {f"plate.{b.name}": b for b in button_kit.BUTTONS}
 SQUARE_HUD_STATES = {f"state.{b.on_name}": b for b in button_kit.BUTTONS}
 GAUGE_PARTS = frozenset(gauge_kit.coverage())
@@ -568,6 +585,11 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:parchment_kit:{ident}"
             part["note"] = (f"the idle face of art {part['source_arts'][-1]}: the old HD pack's frame (pack-first rule) resampled to the master, the alpha the ring's ellipse united with the four corner triangles (parchment_kit.py, ARC-UI-3205); the symbol is in the frame" if ident in BOX_PLATES else
                             f"the {'lit' if ident.endswith('_on') else 'refused'} face of art {part['source_arts'][-1]}: the old HD pack's frame of that state (green or red corners kept), the same alpha (parchment_kit.py, ARC-UI-3205)")
+        if ident in PAGE_PLATES:  # ARC-UI-3310: pack first (rule P, owner decision 2026-11-25 for the round buttons), no Codex
+            part["status"], part["provenance"] = "master", f"rule:parchment_kit:{ident}"
+            part["note"] = (f"the idle face of art {PAGE_PLATES[ident].art}: the old HD pack's frame resampled to the master, an opaque patch of the page with the outline arrow; the states are the pack's frames (parchment_kit.py pages, ARC-UI-3310)"
+                            if PAGE_PLATES[ident].kind == "arrow" else
+                            f"the idle face of art {PAGE_PLATES[ident].art}: the pack's own frame as it is, cut to the ring's circle by an analytic round alpha; the states are the pack's frames (parchment_kit.py pages, ARC-UI-3310, owner 2026-11-25)")
         if ident in BIG_IDLE:  # ARC-UI-3271: the large and special round buttons, pack first
             part["status"], part["provenance"] = "master", big_button_kit.provenance_of(ident)
             part["note"] = big_button_kit.note_of(ident)
@@ -619,6 +641,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         parts.append(part)
     parts.extend(new_parts())
     parts.extend(dome_hud_parts({p["id"]: p for p in parts if p["id"] in SKILL_PLATES or p["id"] in DISC_PLATES or p["id"] in SCHOOL_PLATES}))
+    parts.extend(page_button_parts({p["id"]: p for p in parts if p["id"] in PAGE_PLATES}))
     parts.extend(small_parts({p["id"]: p for p in parts if p["id"] in SMALL_PLATES}))
     parts.extend(ringed_parts({p["id"]: p for p in parts if p["id"] in RINGED_IDLE and p["id"].startswith("plate.")}))
     parts.extend(big_button_parts({p["id"]: p for p in parts if p["id"] in BIG_IDLE and p["id"].startswith("plate.")}))

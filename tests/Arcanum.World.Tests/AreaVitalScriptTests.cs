@@ -16,8 +16,8 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class AreaVitalScriptTests
 {
-    private const byte Attachee = 1, Local = 2, Number = 3, Extra = 12;
-    private const int ReadScript = 811, PcScript = 812, NegativeScript = 813, PoisonScript = 814, EatScript = 815, KeepScript = 816, EatAndCountScript = 817, CountOnlyScript = 818;
+    private const byte Triggerer = 0, Attachee = 1, Local = 2, Number = 3, Extra = 12;
+    private const int ReadScript = 811, PcScript = 812, NegativeScript = 813, PoisonScript = 814, EatScript = 815, KeepScript = 816, EatAndCountScript = 817, CountOnlyScript = 818, EatThenRatioScript = 819;
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
     private static AreaObjectRecord Row(int index, int type, int script)
@@ -99,6 +99,12 @@ public sealed class AreaVitalScriptTests
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             // 818 (ARC-SCRIPT-1594): raises counter 1 of its attachee and lets the use go on (a made item's slot write, no destroy).
             Write("scr/00818countonly.scr", Program(Do(new(ScrCatalogue.Action.Assign, (0, 1), N(2))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // 819 (ARC-DEV-1591): like the installed food script, destroys the item in use and only then takes the magick-tech adjustment of 100 for that item and its user, and heals the target by the result.
+            Write("scr/00819eatratio.scr", Program(
+                Do(new(ScrCatalogue.Action.Destroy, (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.MagickTechAdjustment, N(100), (Attachee, 0), (Triggerer, 0), (Local, 1))),
+                Do(new(ScrCatalogue.Action.HealHitPoints, (Extra, -1), (Local, 1))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -238,6 +244,23 @@ public sealed class AreaVitalScriptTests
             Assert.IsTrue(session.IsItemDestroyed(entity), "the made food left the hero's list");
             CollectionAssert.AreEqual(new[] { (Arcanum.Simulation.Ai.AiSchedulerRules.Pc, 4) }, hp);
             Assert.AreEqual(0, session.QueryItemScriptSlots().Count, "a destroyed item keeps no slot");
+        });
+    }
+
+    [TestMethod]
+    public void A_made_food_script_that_destroys_the_item_still_reads_its_power_ratio_afterwards()
+    {
+        // ARC-DEV-1591 (ledger VT8, exe 0x43CCA0 and 0x461540): the original's destroy only marks the object and takes it out of the holder; the run's later action 91 reads its complexity, so the heal after it happens.
+        WithContent(content =>
+        {
+            var (host, entity, session, hp) = MadeFoodHost(content, EatThenRatioScript);
+            using var _ = session;
+            var aptitude = session.QueryHeroScriptStat(GameSessionOwner.ScriptStatAptitude)!.Value;
+            var ratio = Arcanum.Simulation.Equipment.EquipmentRules.EffectivePowerRatio(30, Math.Clamp(aptitude, Arcanum.Simulation.Equipment.EquipmentLimits.MinAptitude, Arcanum.Simulation.Equipment.EquipmentLimits.MaxAptitude));
+            var ran = host.RunItemUse(1, entity, session.Rules.Scripts, target: AreaScriptHost.PcCode);
+            Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, ScrOutcome.SkipDefault), (ran.Outcome, ran.Run!.Outcome), ran.Detail);
+            Assert.IsTrue(session.IsItemDestroyed(entity), "the made food left the hero's list");
+            CollectionAssert.AreEqual(new[] { (Arcanum.Simulation.Ai.AiSchedulerRules.Pc, (ratio * 100 + 50) / 100) }, hp);
         });
     }
 
@@ -502,6 +525,31 @@ public sealed class AreaVitalScriptTests
         var ran = host.RunUseScript(AreaUseScriptHost.EntityId(food), host.Pc, host.Pc, session.Rules.Scripts);
         Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, ScrOutcome.SkipDefault), (ran.Outcome, ran.Run!.Outcome), ran.Detail);
         Assert.AreEqual(0, healed.Count);
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_food_script_reads_the_items_power_ratio_after_its_own_destroy_and_six_installed_foods_carry_it()
+    {
+        // ARC-DEV-1591 (ledger VT6, VT8): the pin of the smoke stage eat-food. The foods that carry script 30282 and their mode (counter 2: 0 hit points, 1 fatigue, 2 poison, 3 all three), and the order the stage depends on: the destroy of the item in use comes before action 91 on that item.
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in food pin; this is not a synthetic pass.");
+        var discovery = ContentMountPlan.Discover(root);
+        Assert.AreEqual(ContentMountStatus.Ready, discovery.Status, discovery.Detail);
+        var opened = ContentStack.Open(discovery.Plan!);
+        Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
+        var protos = ContentPrototypes.Open(opened.Stack!);
+        var modes = new List<(int Prototype, int Mode)>();
+        foreach (var number in protos.Numbers)
+        {
+            if (CombatFieldReader.ReadPrototype(protos.Read, number).Fields is not { } fields || fields.Object.Type != 9) continue;
+            foreach (var attach in fields.Object.ScriptAttachments.Where(a => a.Point == ScrPoint.Use && a.Script == 30282)) modes.Add((number, (int)(attach.Counters >> 16 & 0xFF)));
+        }
+        CollectionAssert.AreEqual(new[] { (10094, 0), (10154, 0), (10155, 1), (10156, 1), (10157, 2), (10158, 3) }, modes.OrderBy(m => m.Prototype).ToArray());
+        using var content = ScriptContent.Over(opened.Stack!);
+        var read = content.Script(30282);
+        Assert.AreEqual(ScriptContentStatus.Read, read.Status, read.Detail);
+        int Line(int type) => read.Program!.Lines.Select((line, index) => (line, index)).First(x => x.line.OnTrue.Type == type).index;
+        Assert.IsTrue(Line((int)ScrCatalogue.Action.Destroy) < Line((int)ScrCatalogue.Action.MagickTechAdjustment), "the script destroys the item in use before it reads the item's power ratio");
     }
 
     [TestMethod]

@@ -66,6 +66,8 @@ public sealed class SessionPartyState
 /// the NPC's forced flag, the PC's non-forced follower count and whether the charisma limit is ignored, and with a hero
 /// (ARC-SKILLS-002) the PC's persuasion training, effective charisma, level and max followers in place of
 /// <see cref="PcPersuasion"/>, <see cref="PcCharisma"/>, <see cref="PcLevel"/> and <see cref="MaxFollowers"/>.
+/// ARC-WORLD-2543 (0x4AD950, 0x45DFC0): <see cref="MindControlledByPc"/> is the follow check's mind-control acceptance (the controller record names the PC, or none is found
+/// and a PC leads the NPC); <see cref="MindControllerFound"/> is the controller record itself, whoever it names, which alone refuses an unforced leave.
 /// </summary>
 public sealed record PartyConsentFacts(
     bool MindControlledByPc,
@@ -78,7 +80,8 @@ public sealed record PartyConsentFacts(
     FollowThresholds Thresholds,
     int NpcAlignment,
     int NpcLevel,
-    int MaxFollowers);
+    int MaxFollowers,
+    bool MindControllerFound = false);
 
 /// <summary>
 /// ARC-WORLD-2127: the facts of the unforced unwait of a follower waiting under an NPC leader L (<see cref="GameSessionOwner.UnwaitNpcLed"/>), read by the caller where the NPCs' stats are: L's Persuasion

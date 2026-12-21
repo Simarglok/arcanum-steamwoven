@@ -81,10 +81,10 @@ public sealed class AreaMapLoadOriginalTests
     }
 
     [TestMethod, TestCategory("RealData")]
-    [DataRow("bmc", 115), DataRow("ashbury haunted castle", 76), DataRow("k'na tha", 86)]
+    [DataRow("bmc", 377), DataRow("ashbury haunted castle", 76), DataRow("k'na tha", 86)]
     public void Additive_bodies_are_drawn_unlit(string map, int additive)
     {
-        // ARC-RENDER-026: the original draws an additive body with the base palette, unlit (ledger BL2).
+        // ARC-RENDER-026: the original draws an additive body with the base palette, unlit (ledger BL2). ARC-DEV-5235 (2026-12-21): bmc counts 377 (115 when pinned 2026-10-20: 125 scenery bodies and about 250 class 14 bodies, which the plan keeps since ARC-RENDER-4881 while the view hides the unspotted ones; all distinct objects); the invariant is the second assert, no additive body is lit.
         var bodies = AreaLoadOperation.Execute(1, Arguments(Root(), map), default).Area!.Plan.Commands.Where(command => command.Identity is not null).ToArray();
         Assert.AreEqual(additive, bodies.Count(command => command.Additive && command.Unlit));
         Assert.AreEqual(0, bodies.Count(command => command.Additive && !command.Unlit));
