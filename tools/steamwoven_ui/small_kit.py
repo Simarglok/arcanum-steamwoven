@@ -2,6 +2,7 @@
 """ARC-UI-3206 and ARC-UI-3323 (batch B-BUTTONS, slice 6): the small buttons (scroll arrows, plus / minus, round skill and slider buttons, follow scrolls and arrows;
 ARC-UI-3272: the schematics skill button and arrows and the follower cycle arrows; ARC-UI-3305: the two shift lamps of the hot key bar) as kit parts, in seven families (owner 2026-11-25 and 2026-11-26).
 
+* `pack` (ARC-UI-3306, owner 2026-12-21: the HD pack's frames as they are): the hexed icons of the hot key bar (791 to 797), the trap button (289) and the two total-attack buttons (676, 677): the kit part IS the pack's frame of each state at the master size; a frame that is opaque in the pack stays opaque, a cut-out frame gets an analytic alpha (the pack's stair-stepped cell mask, smoothed: `analytic_alpha`).
 * `rect` (the owner kept these from the old HD pack, the installed `interface-redraw-4x`, 4 px per original cell): the stone Add / Remove (647, 648) and the follower arrows (501, 502): the kit part IS the pack's frame of each state at the master size, opaque.
 * `paper` (568, the schematics skill button): three layers, a Codex mottled stone, on it the Codex torn parchment and the Codex symbol, each in the original's place; the lit look has the lit symbol, the pressed look is made by rule.
 * `ink` (372, 373, the schematics page arrows): Codex draws the ink alone on white; it is cut out, put where the original has it, and the states are made by rule.
@@ -112,6 +113,21 @@ GENERATED = (
 )
 
 
+# the pack-first plates of ARC-UI-3306 (owner 2026-12-21, rule P): the pack's frames as they are, no Codex; masters are units x 3.6 rounded to the 6 px grid (the kit.json sizes)
+PACKED = (
+    Small("hexedmeleeicon", 791, "791-HexedMeleeicon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("hexedbowicon", 792, "792-hexedBowIcon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("hexedshieldicon", 793, "793-HexedShieldicon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("hexedclothesicon", 794, "794-HexedClothesIcon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("hexedmedalionicon", 795, "795-hexedMedalionIcon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("hexedringicon", 796, "796-HexedRingIcon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("hexedrobesicon", 797, "797-HexedRobesIcon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("trap_button", 289, "289-Trap_Button", "pack", (64, 64), (228, 228), frames={"idle": 0, "pressed": 1}),
+    Small("totalattack", 676, "676-TotalAttack", "pack", (54, 71), (192, 258)),
+    Small("totaldefens", 677, "677-TotalDefens", "pack", (83, 71), (300, 258)),
+)
+
+
 # the two shift lamps of the hot key bar (ARC-UI-3305, rule F of #3206): unit lamps, one frame each; the lit one is the unlit plate lit by rule
 LAMPS = (
     Small("hktshoff", 182, "182-HKTshOFF", "lamp", (14, 14), (48, 48), frames={"idle": 0}),
@@ -120,14 +136,14 @@ LAMPS = (
 
 
 def button_named(name: str) -> Small:
-    for b in (*SMALL, *GENERATED, *LAMPS):
+    for b in (*SMALL, *GENERATED, *LAMPS, *PACKED):
         if b.name == name:
             return b
-    raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS)]}")
+    raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS, *PACKED)]}")
 
 
 def selected(only: str | None) -> list[Small]:
-    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED, *LAMPS]
+    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED, *LAMPS, *PACKED]
 
 
 # --- the pack's frames -------------------------------------------------------------------------------------------------------
@@ -197,6 +213,57 @@ def resample(image: Image, w: int, h: int) -> Image:
     return out
 
 
+PACK_CUT_LOW, PACK_CUT_HIGH = 0.25, 0.75   # the smoothstep window of the analytic alpha over the bilinear cell mask
+
+
+def analytic_alpha(frame: Image, units: tuple[int, int], master: tuple[int, int]) -> Image:
+    """A pack frame at the master size with an analytic alpha (ARC-UI-3306). The pack's alpha is the original's cell mask at 4 px per cell (stair steps). It is read back to one value per cell, the cells are
+    interpolated bilinearly to the master size and passed through a smoothstep around 0.5, so the stairs become a smooth edge of about one master pixel; the colour under the cut is the nearest opaque colour of the frame (dilated) so no dark or magenta fringe is drawn there. A fully opaque frame is returned resampled and opaque."""
+    n = PACK_SCALE
+    if all(frame.data[i] == 255 for i in range(3, len(frame.data), 4)):
+        return resample(frame, *master)
+    cells = [[frame.pixel(cx * n + n // 2, cy * n + n // 2)[3] / 255.0 for cx in range(units[0])] for cy in range(units[1])]
+    # colour: dilate the opaque pixels' colour over the transparent ones (up to 3 cells), then resample as an opaque picture
+    w, h = frame.w, frame.h
+    rgb = [None] * (w * h)
+    for i in range(w * h):
+        if frame.data[i * 4 + 3] > 0:
+            rgb[i] = tuple(frame.data[i * 4:i * 4 + 3])
+    for _ in range(3 * n):
+        grow = {}
+        for y in range(h):
+            for x in range(w):
+                if rgb[y * w + x] is None:
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        if 0 <= x + dx < w and 0 <= y + dy < h and rgb[(y + dy) * w + x + dx] is not None:
+                            grow[(x, y)] = rgb[(y + dy) * w + x + dx]
+                            break
+        if not grow:
+            break
+        for (x, y), c in grow.items():
+            rgb[y * w + x] = c
+    solid = Image(w, h, bytearray(w * h * 4))
+    for i in range(w * h):
+        c = rgb[i] or (0, 0, 0)
+        solid.data[i * 4:i * 4 + 4] = bytes((*c, 255))
+    out = resample(solid, *master)
+    mw, mh = master
+    for y in range(mh):
+        fy = min(max((y + 0.5) * units[1] / mh - 0.5, 0.0), units[1] - 1.0)
+        y0 = int(fy)
+        y1 = min(y0 + 1, units[1] - 1)
+        ty = fy - y0
+        for x in range(mw):
+            fx = min(max((x + 0.5) * units[0] / mw - 0.5, 0.0), units[0] - 1.0)
+            x0 = int(fx)
+            x1 = min(x0 + 1, units[0] - 1)
+            tx = fx - x0
+            v = (cells[y0][x0] * (1 - tx) + cells[y0][x1] * tx) * (1 - ty) + (cells[y1][x0] * (1 - tx) + cells[y1][x1] * tx) * ty
+            t = min(1.0, max(0.0, (v - PACK_CUT_LOW) / (PACK_CUT_HIGH - PACK_CUT_LOW)))
+            out.data[(y * mw + x) * 4 + 3] = int(round(255 * t * t * (3 - 2 * t)))
+    return out
+
+
 def button_parts(pack: Path, rows: dict[tuple[str, int], str], b: Small) -> tuple[dict[str, Image], dict[str, Path]]:
     """`plate.<name>` (the idle frame), `plate.<name>_hover` / `_pressed` for the states the art has, the empty `glyph.<name>`; and the pack file each plate came from. A kept pack frame is opaque and at the master size as it is."""
     found = {state: pack_frame(pack, rows, b, number) for state, number in b.frames.items()}
@@ -208,7 +275,7 @@ def button_parts(pack: Path, rows: dict[tuple[str, int], str], b: Small) -> tupl
     for state in b.frames:
         frame, path = found[state]  # type: ignore[misc]
         ident = f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"
-        parts[ident] = resample(frame, *b.master)
+        parts[ident] = analytic_alpha(frame, b.units, b.master) if b.family == "pack" else resample(frame, *b.master)
         sources[ident] = path
     parts[f"glyph.{b.name}"] = Image.blank(*b.master)
     return parts, sources
@@ -1187,7 +1254,7 @@ def build_parts(args: argparse.Namespace, buttons: list[Small]) -> tuple[dict[st
     """All parts of the buttons by family: `rect` from the pack's frames, `paper` and `ink` from their Codex sheets, `wedge` by rule on the plate of the Codex sheet `ol`, `dome` by rule from the round plate of #3202, `codex` from the generated sheets. The source file of each part (None for a part made by rule)."""
     parts: dict[str, Image] = {}
     sources: dict[str, Path | None] = {}
-    rect = [b for b in buttons if b.family == "rect"]
+    rect = [b for b in buttons if b.family in ("rect", "pack")]
     if rect:
         rows = pack_index(args.pack)
         for b in rect:
@@ -1231,7 +1298,7 @@ def owner_of(ident: str) -> Small:
     """The button a part id (`plate.<name>`, `plate.<name>_hover`, `plate.<name>_pressed`, `glyph.<name>`) belongs to."""
     name = ident.split(".", 1)[1]
     for suffix in ("_hover", "_pressed"):
-        if name.endswith(suffix) and any(b.name == name[:-len(suffix)] for b in (*SMALL, *GENERATED, *LAMPS)):
+        if name.endswith(suffix) and any(b.name == name[:-len(suffix)] for b in (*SMALL, *GENERATED, *LAMPS, *PACKED)):
             name = name[:-len(suffix)]
     return button_named(name)
 
@@ -1240,6 +1307,7 @@ def owner_of(ident: str) -> Small:
 
 RULES = {
     "rect": "pack-first (owner 2026-11-25): the old HD pack's frame of this state at the master size, opaque (kept by the owner: the stone Add / Remove and the follower arrows)",
+    "pack": "pack-first (owner 2026-12-21, ARC-UI-3306): the old HD pack's frame of this state at the master size as it is, no Codex; opaque where the pack's frame is, else an analytic alpha (the pack's stair-stepped cell mask, smoothed)",
     "paper": "Codex and rules (owner 2026-11-26, ARC-UI-3272): Codex stone, on it the Codex torn parchment (cut from magenta, toned by rule) and the Codex symbol; hover = the lit symbol, solid as in the original; pressed = the hover look one original cell lower inside a black line, its top row dimmed as the original's; the visible stone has the original's mean colour",
     "ink": "Codex and rules (owner 2026-11-26, ARC-UI-3272): the arrow's ink drawn on white, the alpha taken from it, put in the place of the original's ink; each state in the colour of the original's ink cells",
     "wedge": "by rule (owner 2026-11-26, ARC-UI-3272): the olive Codex plate of #3323 without its symbol, cut to the button's shape (pressed in by the original's own darkening), and a straight-edged triangle of the original's red cells",
@@ -1273,7 +1341,7 @@ def record_of(ident: str, b: Small, source: Path | None, image_path: Path, args:
         "sha256": button_kit.sha256_file(image_path),
         "date": datetime.date.today().isoformat(),
     }
-    if source is not None and b.family == "rect":
+    if source is not None and b.family in ("rect", "pack"):
         record["source"] = {"pack": args.pack.name, "file": str(source.relative_to(args.pack)), "sha256": button_kit.sha256_file(source)}
     elif source is not None:
         record["source"] = sheet_record(source)
@@ -1295,15 +1363,15 @@ def need_magick() -> None:
 
 def cmd_plan(args: argparse.Namespace) -> int:
     manifest = {r["id"]: r for r in json.loads(MANIFEST.read_text(encoding="utf-8"))["parts"]}
-    rows = pack_index(args.pack) if args.pack.joinpath("index.tsv").is_file() or any(b.family == "rect" for b in SMALL) else {}
+    rows = pack_index(args.pack) if args.pack.joinpath("index.tsv").is_file() or any(b.family in ("rect", "pack") for b in (*SMALL, *PACKED)) else {}
     bad = 0
-    for b in (*SMALL, *GENERATED, *LAMPS):
+    for b in (*SMALL, *GENERATED, *LAMPS, *PACKED):
         row = manifest.get(f"plate.{b.name}")
         have = [state for state, number in b.frames.items() if (b.name, number) in rows]
-        ok = row is not None and row["size"] == list(b.master) and (len(have) == len(b.frames) if b.family == "rect" else True)
+        ok = row is not None and row["size"] == list(b.master) and (len(have) == len(b.frames) if b.family in ("rect", "pack") else True)
         bad += 0 if ok else 1
         print(f"plate.{b.name:24s} art {b.art}  {b.family:6s} {b.units[0]:>2} x {b.units[1]:<2} -> {b.master[0]} x {b.master[1]}  states {','.join(b.frames):22s} {'ok' if ok else 'CHECK'}")
-    print(f"SMALL KIT plan {'PASS' if not bad else 'FAIL'} ({len(SMALL)} pack, rule and cut-out buttons, {len(GENERATED)} sheet buttons, {len(LAMPS)} lamps)")
+    print(f"SMALL KIT plan {'PASS' if not bad else 'FAIL'} ({len(SMALL)} pack, rule and cut-out buttons, {len(GENERATED)} sheet buttons, {len(LAMPS)} lamps, {len(PACKED)} pack-first plates)")
     return 0 if not bad else 1
 
 

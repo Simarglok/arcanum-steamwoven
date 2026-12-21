@@ -294,6 +294,63 @@ class PackTest(unittest.TestCase):
             self.assertIsNone(glyph["source"])
 
 
+PACKED_B = sk.Small("blob", 3, "3-blob", "pack", (10, 10), (36, 36), frames={"idle": 0})
+
+
+def stair_frame(units: int) -> pngio.Image:
+    """A pack frame as the pack has it: an original cell mask (a diagonal cut corner) at 4 px per cell, opaque colour inside, dark transparent outside."""
+    n = sk.PACK_SCALE
+    w = units * n
+    image = pngio.Image(w, w, bytearray(w * w * 4))
+    for y in range(w):
+        for x in range(w):
+            cx, cy = x // n, y // n
+            inside = cx + cy >= 3
+            image.data[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((200, 100, 50, 255)) if inside else bytes((5, 5, 5, 0))
+    return image
+
+
+class PackFirstPlatesTest(unittest.TestCase):
+    def test_packed_plates_match_the_manifest_sizes_and_the_grid(self):
+        manifest = {r["id"]: r for r in json.loads(sk.MANIFEST.read_text(encoding="utf-8"))["parts"]}
+        for b in sk.PACKED:
+            row = manifest[f"plate.{b.name}"]
+            self.assertEqual(row["size"], list(b.master), b.name)
+            self.assertEqual(row["status"], "master", b.name)
+            self.assertEqual(row["frames"], len(b.frames), b.name)
+            self.assertEqual([round(u * 3.6 / 6) * 6 for u in b.units], list(b.master), b.name)
+
+    def test_an_opaque_frame_stays_opaque(self):
+        out = sk.analytic_alpha(flat_frame(40, 40, (9, 9, 9)), (10, 10), (36, 36))
+        self.assertEqual({out.data[i] for i in range(3, len(out.data), 4)}, {255})
+
+    def test_the_analytic_alpha_smooths_the_stairs_and_keeps_the_colour_under_the_cut(self):
+        out = sk.analytic_alpha(stair_frame(10), (10, 10), (36, 36))
+        alphas = [out.data[i] for i in range(3, len(out.data), 4)]
+        self.assertEqual(out.pixel(35, 35)[3], 255)
+        self.assertEqual(out.pixel(0, 0)[3], 0)
+        # a stair edge of 4 px steps becomes a ramp: more than 2 distinct partial values, no dark fringe colour
+        self.assertGreater(len({a for a in alphas if 0 < a < 255}), 2)
+        for i in range(0, len(out.data), 4):
+            if 0 < out.data[i + 3] < 255:
+                self.assertGreater(out.data[i], 150, "the edge colour is the frame's, not the transparent dark")
+
+    def test_pack_family_builds_parts_and_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = synthetic_pack(Path(tmp), PACKED_B, lambda state, w, h: stair_frame(10))
+            args = ARGS()
+            args.pack, args.local_root, args.frames, args.sheets, args.sp_variant = pack, Path(tmp), None, None, "sp-b"
+            parts, sources = sk.build_parts(args, [PACKED_B])
+            self.assertEqual(set(parts), {"plate.blob", "glyph.blob"})
+            self.assertEqual(parts["plate.blob"].pixel(0, 0)[3], 0)
+            out = Path(tmp) / "out"
+            out.mkdir()
+            pngio.write(out / "plate.blob.png", parts["plate.blob"])
+            record = sk.record_of("plate.blob", PACKED_B, sources["plate.blob"], out / "plate.blob.png", args)
+            self.assertEqual(record["source"]["file"], "interface/blob-f000.png")
+            self.assertIn("pack-first", record["rule"])
+
+
 class WedgeTest(unittest.TestCase):
     PLATE, RED = (30, 28, 0), (92, 0, 0)
 
