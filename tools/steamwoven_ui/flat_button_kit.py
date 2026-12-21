@@ -25,6 +25,7 @@ ignored `local/`. Standard library only (`pngio.py`); ImageMagick for `sheet`. E
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime
 import hashlib
 import json
@@ -73,15 +74,16 @@ class Flat:
     toned: bool = False                            # the pack's colours are moved onto the original's (`--tone matched`)
     mode: str = "pack"                             # "pack": the frame as it is; "field": the inside of the brass frame is the original's cells enlarged (Fate); "arrow": the pack's plate with the original's symbol cells laid over it (End Turn)
     region: tuple[float, float, float, float] | None = None   # units (x0, y0, x1, y1): the symbol's box that `arrow` replaces
+    tone_nudge: tuple[float, float] = (0.0, 0.0)   # units: added to the nudge when the colours are matched (the luma registration of `centres` reads the matched picture a little lower, 0.07 to 0.10 units, because the matched lighting moves the edges of the paper's shade)
     nudge: tuple[float, float] = (0.0, 0.0)        # units: the picture is moved this far right and down (the one shift of the art, from `centres`: the pack's redraw lies a little off the original's cells, so every state moves alike)
 
 
 BUTTONS = (
     Flat(293, "293-FateBut", "fatebut", (18, 13), (66, 48), {"idle": 0, "pressed": 1}, mode="field", nudge=(0.2, 0.2)),
     Flat(297, "297-EndTurn_But", "endturn_but", (31, 15), (114, 54), {"idle": 0, "pressed": 1, "hover": 2}, pill=(6.0, 9.5, 6.0, 8.5), mode="arrow", region=(10.5, 1.8, 21.5, 11.2), nudge=(0.02, 0.0)),
-    Flat(320, "320-ChoosBack", "choosback", (129, 59), (462, 210), {"idle": 0}, glyph=False, toned=True, nudge=(-0.14, 0.12)),
-    Flat(324, "324-ChoosCharRace", "chooscharrace", (129, 59), (462, 210), {"idle": 0}, glyph=False, toned=True, nudge=(-0.14, 0.11)),
-    Flat(325, "325-ChoosPortCust", "choosportcust", (129, 59), (462, 210), {"idle": 0}, glyph=False, toned=True, nudge=(-0.13, 0.38)),
+    Flat(320, "320-ChoosBack", "choosback", (129, 59), (462, 210), {"idle": 0}, glyph=False, toned=True, nudge=(-0.14, 0.12), tone_nudge=(0.0, -0.07)),
+    Flat(324, "324-ChoosCharRace", "chooscharrace", (129, 59), (462, 210), {"idle": 0}, glyph=False, toned=True, nudge=(-0.14, 0.11), tone_nudge=(0.0, -0.10)),
+    Flat(325, "325-ChoosPortCust", "choosportcust", (129, 59), (462, 210), {"idle": 0}, glyph=False, toned=True, nudge=(-0.13, 0.38), tone_nudge=(0.0, -0.10)),
 )
 
 
@@ -436,6 +438,8 @@ def arrow_part(plate: Image, original: Image, b: Flat) -> Image:
 
 
 def button_parts(local_root: Path, b: Flat, tone: str = "matched", frames: Path | None = None) -> dict[str, Image]:
+    if b.toned and tone == "matched" and b.tone_nudge != (0.0, 0.0):
+        b = dataclasses.replace(b, nudge=(b.nudge[0] + b.tone_nudge[0], b.nudge[1] + b.tone_nudge[1]))
     local = school_kit.pack_local(local_root)
     frames = frames or local_root / "census" / "frames"
     parts: dict[str, Image] = {}
