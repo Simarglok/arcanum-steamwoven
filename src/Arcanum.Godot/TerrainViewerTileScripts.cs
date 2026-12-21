@@ -77,6 +77,7 @@ public partial class TerrainViewerApp
         }
 
         // A companion carried here is the group's (its record may be unresolved for the host, which then reads as dead): its death is the session's.
+        public bool NpcGone(string npc, bool carried) => app.AreaAiHostNow() is not { } host || (!carried && host.Gone(npc));
         public bool NpcGoneOrDead(string npc, bool carried) =>
             app.AreaAiHostNow() is not { } host || (carried ? app._areaSession?.QueryNpcDead(npc) == true : host.Gone(npc) || host.DeadCritter(npc));
     }

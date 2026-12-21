@@ -147,6 +147,19 @@ public partial class TerrainViewerApp
     /// <summary>The last line 25 shown for a refused attack (the smoke reads it: a hover-kind entry is not stored in the log).</summary>
     private protected string? _bodyOfAirLine;
 
+    /// <summary>The last line 3000 shown for an Alt pull from too far (the smoke and the tests read it).</summary>
+    private protected string? _farPullLine;
+
+    /// <summary>ARC-INPUT-2563 (0x4445A0, 0x557730): the far Alt click prints line 3000 of intgame.mes in the message bar (kind 6, a hover-kind entry).</summary>
+    private void ShowFarPullMessage()
+    {
+        var line = (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).Text(AreaGameBarTexts.FarPullMessage);
+        _farPullLine = line;
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, line), "far pull");
+        GD.Print($"ARC-INPUT-2563 alt-pull too far line=\"{line}\"");
+        RefreshAreaStatus();
+    }
+
     private void ShowBodyOfAirMessage()
     {
         var line = (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).Text(AreaGameBarTexts.BodyOfAirMessage);

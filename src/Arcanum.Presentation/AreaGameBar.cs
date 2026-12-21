@@ -212,6 +212,8 @@ public sealed class AreaGameBarTexts
     public const int BodyOfAirMessage = 25;
     /// <summary>ARC-UI-4260 (ledger BU1, 0x57CB10 through 0x557670): line 2000 of <c>intgame.mes</c>, printed in place of the loot window of a dead NPC that holds no item.</summary>
     public const int EmptyBodyMessage = 2000;
+    /// <summary>ARC-INPUT-2563 (0x4445A0 → hook 0x4606C0 → 0x557730, argument 0): line 3000 of <c>intgame.mes</c>, the message bar's line (kind 6) of an Alt click on an object more than one tile away; printed only when the file holds it.</summary>
+    public const int FarPullMessage = 3000;
     /// <summary>The first skill-bar button name in <c>skill_ui.mes</c> (the skill bar init 0x579ED5..0x579F1C: 100 + button).</summary>
     public const int FirstSkillButtonName = 100;
     private const int MaxText = 64;
@@ -222,6 +224,7 @@ public sealed class AreaGameBarTexts
         // ARC-UI-1111 (GB11): the labels of the clock's time and date line.
         [AreaClockLayout.TimeMessage] = "Time", [AreaClockLayout.DateMessage] = "Date",
         [EmptyBodyMessage] = "There is nothing on the body", // the project's words until the game's file reads
+        [FarPullMessage] = "That is too far away", // the project's words until the game's file reads
         [BodyOfAirMessage] = "You cannot attack in this form", // the project's words until the game's file reads
         [CostLabel] = "Fatigue cost", [WillpowerLabel] = "Minimum willpower", [SecondLabel] = "second", [SecondsLabel] = "seconds",
         // ARC-UI-107: the lock line of a hovered portal or container (the project's words until the game's file reads).

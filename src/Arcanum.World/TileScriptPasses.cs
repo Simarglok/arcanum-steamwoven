@@ -41,6 +41,9 @@ public interface ITileScriptLive
 
     /// <summary>Whether an NPC runs no tile script now: a carried companion (<paramref name="carried"/>, its death is the session's) that is dead, or an NPC the AI host has lost or that is dead.</summary>
     bool NpcGoneOrDead(string npc, bool carried);
+
+    /// <summary>ARC-INPUT-2563: whether an NPC whose body was moved (the Alt pull, 0x4445A0) is gone; a dead body still runs the tile script (0x444270 tests the object type only).</summary>
+    bool NpcGone(string npc, bool carried) => NpcGoneOrDead(npc, carried);
 }
 
 /// <summary>
@@ -116,7 +119,7 @@ public static class CompanionTileScripts
 }
 
 /// <summary>A tile notice of an NPC waiting to run: the NPC, its home map when it is a companion carried here, the cell, and whether a save waits for it (a creation or a placement, ARC-SCRIPT-3613).</summary>
-public readonly record struct NpcTileNotice(string Npc, int? HomeMap, AreaStepCell Cell, bool Held);
+public readonly record struct NpcTileNotice(string Npc, int? HomeMap, AreaStepCell Cell, bool Held, bool Body = false);
 
 /// <summary>
 /// ARC-DEV-206 (B25, GR12): the shown map's tile script of the cell an AI-host mover was placed on runs with the NPC as the triggerer (the original runs a tile's scripts for every PC or NPC that moved, ledger TR3, RL5,
@@ -133,10 +136,10 @@ public sealed class NpcTileScripts
     public int Count => _pending.Count;
 
     /// <summary>Queues a notice; the oldest is dropped past 256.</summary>
-    public void Queue(string npc, int? homeMap, AreaStepCell cell, bool held = false)
+    public void Queue(string npc, int? homeMap, AreaStepCell cell, bool held = false, bool body = false)
     {
         if (_pending.Count >= 256) _pending.Dequeue();
-        _pending.Enqueue(new(npc, homeMap, cell, held));
+        _pending.Enqueue(new(npc, homeMap, cell, held, body));
     }
 
     /// <summary>Drops every waiting notice.</summary>
@@ -149,8 +152,8 @@ public sealed class NpcTileScripts
         var budget = 64;
         while (_pending.Count > 0 && !live.ConversationOpen && budget-- > 0)
         {
-            var (npc, homeMap, at, _) = _pending.Dequeue();
-            if (transfers is null || live.NpcGoneOrDead(npc, homeMap is not null)) continue;
+            var (npc, homeMap, at, _, body) = _pending.Dequeue();
+            if (transfers is null || (body ? live.NpcGone(npc, homeMap is not null) : live.NpcGoneOrDead(npc, homeMap is not null))) continue;
             if (transfers.EnterByCritter(at, npc, homeMap) is not { } ran) continue;
             live.NpcRan(npc, homeMap, at, ran);
             changed |= Did(ran);
