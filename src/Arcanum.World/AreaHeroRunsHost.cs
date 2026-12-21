@@ -89,6 +89,8 @@ public interface IAreaHeroRunsViewer
     void PickUpObject(string target) { }
     /// <summary>ARC-DEV-176: the door ports the opener goals 11, 12, 49 and 50 of the hero's use of a door run over; null without a door host.</summary>
     IAiDoorWorld? Doors => null;
+    /// <summary>ARC-COMBAT-5060: the closed, idle door the hero's step crosses (<see cref="IAiHeroWalkWorld.ClosedDoorOn"/>).</summary>
+    string? ClosedDoorOn(CellCoord from, CellCoord next) => null;
 
     // ---- ARC-DEV-181 (MIG13 S12a): the hero's attack (goals 18 and 19) ----
 
@@ -931,6 +933,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public void UseObject(string target) => host._viewer.UseObject(target);
         public void PickUpObject(string target) => host._viewer.PickUpObject(target);
         public IAiDoorWorld? Doors => host._viewer.Doors;
+        public string? ClosedDoorOn(CellCoord from, CellCoord next) => host._viewer.ClosedDoorOn(from, next);
         public AiHeroAttackTarget? AttackTarget(string target) => host._viewer.AttackTarget(target);
         public bool AttackPossible(string target) => host._viewer.AttackPossible(target);
         public bool InAttackReach(string target) => host._viewer.InAttackReach(target);
