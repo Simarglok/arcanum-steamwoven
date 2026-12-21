@@ -121,6 +121,34 @@ public sealed class AreaItemScriptIdentifiedTests
         });
     }
 
+    // ARC-SCRIPT-3787 (DF5): the host reads the wield-off slot of the item prototype 6050 holding script 30077 as empty under the Steamwoven rules and as the row's own under the Original rules, and tells the
+    // session to take that item's effects off; another prototype, another script or another point keeps its slot in both modes. The row is synthetic (invented fields, the installed numbers).
+    [TestMethod]
+    public void The_fixed_wield_off_slot_reads_empty_in_the_steamwoven_rules_only()
+    {
+        static AreaObjectRecord With(AreaObjectRecord row, int prototype, int script) => row with
+        {
+            PrototypeNumber = prototype,
+            EffectiveFields = [.. row.EffectiveFields.Select(f => f.Slot == 31 ? f with { Elements = [new AreaSparseElement(SessionScriptPoint.WieldOn, [0, 0, Asking]), new AreaSparseElement(SessionScriptPoint.WieldOff, [0, 0, script])] } : f)],
+        };
+        var item = new ScrObjectRef(1, Entity);
+        foreach (var (prototype, script, mode, empty) in new[]
+        {
+            (Arcanum.Data.Fixes.ItemWieldOffFix.Prototype, Arcanum.Data.Fixes.ItemWieldOffFix.WieldOffScript, RuleMode.Steamwoven, true),
+            (Arcanum.Data.Fixes.ItemWieldOffFix.Prototype, Arcanum.Data.Fixes.ItemWieldOffFix.WieldOffScript, RuleMode.Original, false),
+            (Arcanum.Data.Fixes.ItemWieldOffFix.Prototype + 1, Arcanum.Data.Fixes.ItemWieldOffFix.WieldOffScript, RuleMode.Steamwoven, false),
+            (Arcanum.Data.Fixes.ItemWieldOffFix.Prototype, Arcanum.Data.Fixes.ItemWieldOffFix.WieldOffScript + 1, RuleMode.Steamwoven, false),
+        })
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            session.SelectRules(mode);
+            var host = new AreaItemScriptHost(session, [Map(With(Row(ItemType, 0, 0), prototype, script))], null);
+            Assert.AreEqual(empty, host.Slot(item, SessionScriptPoint.WieldOff) is null, $"{prototype} {script} {mode}");
+            Assert.AreEqual(empty, host.WieldOffTakesEffectsOff(Entity), $"{prototype} {script} {mode}");
+            Assert.AreEqual(Asking, host.Slot(item, SessionScriptPoint.WieldOn)?.Script, "the wield-on slot is never touched");
+        }
+    }
+
     [TestMethod]
     public void The_host_answers_the_identified_test_for_the_pc_and_for_a_row_only()
     {
