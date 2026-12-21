@@ -234,7 +234,7 @@ public sealed partial class QuestWorld
         var caster = SpellCaster;
         Actions.Casts = HeroCasts;
         HeroCasts.SeeSession();
-        var attempt = byScript ? caster.CastByScript(SessionSpellCaster.Hero, spell, target!, free, unresistable) : caster.CastAt(SessionSpellCaster.Hero, spell, target, tile, item);
+        var attempt = byScript ? (target is null ? caster.CastByScriptAtTile(SessionSpellCaster.Hero, spell, tile, free, unresistable) : caster.CastByScript(SessionSpellCaster.Hero, spell, target, free, unresistable)) : caster.CastAt(SessionSpellCaster.Hero, spell, target, tile, item);
         if (attempt.Outcome != SpellCastAttemptOutcome.Started || attempt.RunId is not { } run)
             return new(false, null, $"{attempt.Outcome} {attempt.Message} {attempt.Run?.Creation?.Check} {attempt.Run?.Failure}");
         HeroCasts.Cast(caster, run, spell, target, tile);

@@ -1416,6 +1416,7 @@ public sealed class SteamwovenKitTests
         var ids = SteamwovenKitTable.PartsOf(SteamwovenKitWindow.Character);
         var arts = new Dictionary<string, string> { ["char_minus"] = "23", ["char_plus"] = "24", ["char_htftminus"] = "770", ["char_htftplus"] = "771" };
         CollectionAssert.AreEquivalent(arts.Keys.ToArray(), SteamwovenKitTable.SheetButtonUnits.Keys.ToArray());
+        var checkedLayers = 0;
         foreach (var (name, units) in SteamwovenKitTable.SheetButtonUnits)
         {
             var layers = SteamwovenKitTable.SheetButtonLayers(name);
@@ -1427,7 +1428,18 @@ public sealed class SteamwovenKitTests
             var plate = parts[layers.Plate];
             Assert.AreEqual(SteamwovenKitTable.MasterOf(units), plate.GetProperty("size")[0].GetInt32(), layers.Plate);
             Assert.AreEqual(arts[name], plate.GetProperty("source_arts")[0].GetString(), layers.Plate);
+            checkedLayers += 4;
+            // ARC-UI-3368: all four layers of the button are rows of kit.json; the symbol and the overlays keep their size open (the canvas of the plate) or, when a row states one, the plate's.
+            foreach (var id in new[] { layers.Plate, layers.Glyph, layers.Hover, layers.Pressed })
+            {
+                Assert.IsTrue(parts.TryGetValue(id, out var row), "kit.json has no row for " + id);
+                var size = row!.GetProperty("size");
+                if (size.ValueKind == System.Text.Json.JsonValueKind.Null) continue;
+                Assert.AreEqual(SteamwovenKitTable.MasterOf(units), size[0].GetInt32(), id + " width");
+                Assert.AreEqual(SteamwovenKitTable.MasterOf(units), size[1].GetInt32(), id + " height");
+            }
         }
+        Assert.AreEqual(16, checkedLayers, "the four sheet buttons have 16 layers in all");
         CollectionAssert.AreEquivalent(new[] { "char_htftminus", "char_htftplus", "char_minus", "char_plus" },
             Enumerable.Range(0, AreaStatsPage.Rows).SelectMany(row => new[] { SteamwovenKitTable.SheetButtonName(row, false), SteamwovenKitTable.SheetButtonName(row, true) }).Distinct().ToArray());
         Assert.AreEqual("char_htftminus", SteamwovenKitTable.SheetButtonName(1, false));

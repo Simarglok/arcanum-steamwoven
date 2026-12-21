@@ -155,7 +155,7 @@ The owner chooses; each rule that needs a tool is a follow-up issue ([below](#sc
 
 | # | Class | Proposed rule |
 | --- | --- | --- |
-| R1 | `steamwoven-ui/work/<TASK>` after the task's PR merged | capture dirs (`cap*`, `var-*`, `cent-*`, logs, loose PNGs) go to the quarantine at merge, the rest (`baked*`, `masters*`, `backup-*`) 7 days later; delete from the quarantine after 14 days with the owner's OK |
+| R1 | `steamwoven-ui/work/<TASK>` after the task's PR merged | deleted by the task worker at its end, not quarantined ([T1](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128), owner decision 2026-12-20; replaces the quarantine and the 7 day step) |
 | R2 | `work/<TASK>` of an open task | untouched |
 | R3 | `masters/`, `masters-rejected/`, `archive/*/final/` | kept forever; they are the owner record |
 | R4 | `archive/<TASK>/` other than `final/` | after merge of the task, move to the quarantine after 30 days |
@@ -186,8 +186,42 @@ Each is a GitHub issue (numbers in the PR).
 | M2 | `./arcanum local-sweep [--apply]`: moves what R1/R4/R6/R8 name into `local/trash/` with the manifest row, refuses a path that is open, named by an open issue or by a tracked doc; the only tool that writes `local/trash/` | #4431 |
 | M3 | `hd_pack.py backups prune`: R7, dry run first, refuses the backup the installed manifest names | #4432 |
 | M4 | the `steamwoven-hd` agent and the `steamwoven-kit` rule: write captures into `work/<TASK>/cap*` only, copy accepted results to `masters/` and `archive/.../final/`, run the sweep dry run before `worker_done` | #4433 |
-| M5 | `./arcanum tidy` extension or a sibling: warn at `worker_done` when `local/steamwoven-ui/work/<TASK>` of the finished task is still large | #4434 |
+| M5 | done by #5128: `./arcanum tidy --task TASK` and `--scratch` ([T1-T5](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)) | #4434 |
 | M6 | a monthly disk report of the outside places (R9): sizes only, no removal | #4435 |
+
+## Temporary files of a worker: rules T1-T5 (ARC-DEV-5128)
+
+Owner decision 2026-12-20: a finished worker leaves no temporary data behind. The cleanup of that day removed 115 GB
+(`local/steamwoven-ui/work/<TASK>` of 42 closed tasks) and 30 GB (579 Claude scratch folders of removed workspaces).
+Backups stay: `backup-pre-*` and `hd-pack-backups` are never touched by these rules.
+
+| # | Rule |
+| --- | --- |
+| T1 | A task's `local/steamwoven-ui/work/<TASK>/` (captures, renders, variants, logs) is deleted by the task worker with `./arcanum tidy --task <TASK> --apply` after its PR merged (or the task closed without a PR) and after its images are in the archive (`archive/<TASK>/`, the accepted one in `final/`). A backup of the shared kit lives in `local/steamwoven-ui/backup-pre-<TASK>/`, never inside `work/`. This replaces R1's quarantine for `work/<TASK>`. |
+| T2 | Temporary files go only to the session scratchpad or `work/<TASK>/`, never to `/tmp` or any other place of the main checkout. |
+| T3 | A Claude scratch folder (`/private/tmp/claude-<uid>/<workspace path with every non-alphanumeric character replaced by ->`) of a workspace that no longer exists is deleted by the coordinator's sweep, `./arcanum tidy --scratch --apply`. |
+| T4 | Control: after relaying a task worker's report and releasing it, the coordinator checks that `work/<TASK>` is gone (or the report says why it stays) and runs the scratch sweep; it does both again before it ends. |
+| T5 | Deleting frees nothing while Time Machine local snapshots hold the data; thinning them (`tmutil thinlocalsnapshots`) is the owner's call each time. |
+
+`./arcanum tidy --task TASK` (dry run; `--apply` deletes; runs from any worktree and acts on the main checkout's
+`local/`) refuses, and with `--strict` exits 1, when a file under the folder is open (`lsof`, a working directory
+counts; `lsof` failing also refuses), when it holds a `backup*`, `masters*` or `baked*` folder (named: move it to
+`backup-pre-<TASK>/` or the kit first), or when it holds images and `archive/<TASK>/` is no plain folder outside it holding an image file of its own. A symlink on the way to `work/<TASK>` also refuses. It prints
+the size freed.
+
+`./arcanum tidy --scratch` (dry run; `--apply` deletes) lists the folders of `/private/tmp/claude-<uid>/` whose name
+is not the name of an existing worktree of this repository, of any Orca workspace beside it (this and the other
+repositories under the same `workspaces/` folder) or of a subfolder of one (the name is computed from each existing
+path with the same character rule, one `-` per UTF-16 unit, so non-ASCII workspace names match). A folder with a file
+modified in the last 24 hours or held open is skipped and named, and the folder of the running session always matches.
+Only a folder whose name is the dashed form of a path under this repository's Orca workspace root
+(`~/orca/workspaces/<repo>/`), of one of its worktrees or of its main checkout is a candidate. A folder of another
+project's workspace, Orca's own working folder or a nested `-private-tmp-...` name is named as skipped and left alone
+(ARC-DEV-5137); the dashed form is ambiguous, so an existing sibling project folder (`workspaces/<repo>-lab/`) claims
+its names first, while the scratch folders of a removed project cannot be told apart and stay a known limit. A folder
+not named after a path (not starting with `-`), such as a hand-made `/private/tmp/claude-<uid>/shots`, is named as skipped and left for the owner (it breaks T2). Before each removal the 24 hour and open-file checks run
+again; `lsof` failing (exit above 1) refuses the whole sweep. It prints the count and size. Either mode changes nothing else and takes neither
+`artifacts/` nor the rest of `local/`.
 
 ## Owner questions
 

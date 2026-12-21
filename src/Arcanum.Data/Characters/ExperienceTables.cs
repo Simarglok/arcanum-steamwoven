@@ -75,7 +75,7 @@ public static class ExperienceTables
     /// <summary>
     /// The experience level of each quest 1000..1999 that <c>rules\gamequest.mes</c> lists: the first space-separated number of
     /// its entry. Quests without an entry are not listed (their level is <see cref="DefaultQuestLevel"/>); other entry numbers
-    /// are not read. The other 22 numbers (alignment and dialog lines) belong to other owners.
+    /// are not read. The second number (the alignment) is <see cref="ReadQuestAlignments"/>; the other 21 (dialog lines) belong to other owners.
     /// </summary>
     [OriginalFunction(0x4C4670, OriginalFunctionScope.Partial)]
     public static ExperienceTableRead ReadQuestLevels(MesFile file)
@@ -93,6 +93,39 @@ public static class ExperienceTables
             while (end < text.Length && text[end] != (byte)' ') end++;
             if (!Number(text[start..end], out var level)) return new(ExperienceTableStatus.InvalidNumber, null, message.Number);
             values[message.Number] = level;
+        }
+        return new(ExperienceTableStatus.Read, new ReadOnlyDictionary<int, int>(values));
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-2956: the alignment change of each quest 1000..1999 that <c>rules\gamequest.mes</c> lists: the second space-separated
+    /// number of its entry (cell 1 of the quest's block, added to the PC's alignment when the quest is completed). An entry
+    /// with no second number gives 0 (the original crashes there, as for <see cref="ReadQuestLevels"/>); a second token that is not a number refuses the table.
+    /// </summary>
+    public static ExperienceTableRead ReadQuestAlignments(MesFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        var values = new Dictionary<int, int>();
+        foreach (var message in file.Messages)
+        {
+            if (message.Number is < FirstQuest or > LastQuest) continue;
+            var text = message.Bytes.Span;
+            var position = 0;
+            var field = 0;
+            ReadOnlySpan<byte> token = default;
+            while (field < 2)
+            {
+                while (position < text.Length && text[position] == (byte)' ') position++;
+                if (position == text.Length) break;
+                var end = position;
+                while (end < text.Length && text[end] != (byte)' ') end++;
+                token = text[position..end];
+                position = end;
+                field++;
+            }
+            if (field < 2) continue;
+            if (!Number(token, out var alignment)) return new(ExperienceTableStatus.InvalidNumber, null, message.Number);
+            values[message.Number] = alignment;
         }
         return new(ExperienceTableStatus.Read, new ReadOnlyDictionary<int, int>(values));
     }
