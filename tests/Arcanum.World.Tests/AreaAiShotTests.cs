@@ -911,7 +911,7 @@ public sealed class AreaAiShotTests
         var (session, host, npc, _) = Open(null, mapPile: (9, new(12, 22), [PileItem(10)]), lootWindowOpen: () => open);
         Assert.AreEqual(GameSessionDisposition.Changed, session.SetAiSupportBits(session.Version, npc, DangerFlags.LookForWeapon).Disposition);
         open = true;
-        Assert.IsFalse(host.SearchItems(npc), "the switch is lowered: the starter refuses");
+        Assert.IsFalse(host.SearchItems(npc), "the open window (0x460C20) stops the search at its start");
         Assert.IsNull(host.RunOf(npc));
         open = false;
         Assert.IsTrue(session.QueryDanger(npc).Flags.HasFlag(DangerFlags.LookForWeapon), "the open window (0x460C20) stops the search before it clears a bit");
