@@ -88,6 +88,10 @@ public static class AreaHeroTeleportInterface
     /// <summary>True when the Esc menu or a save list is up as another map is about to load: they are put aside and brought back (MT5).</summary>
     public static bool CarriesAcrossLoad(bool mainMenuOpen, bool saveListOpen) => mainMenuOpen || saveListOpen;
 
+    /// <summary>ARC-SCRIPT-3642: the screens put aside end when no map load of the teleport can bring them back: no handoff is held AND no transfer load is still running. The handoff is
+    /// empty while a load publishes or recovers, so it alone does not say the load is over. A failure after the handoff was consumed has no fallback for a transfer (#5232).</summary>
+    public static bool DropsCarriedScreens(bool screensCarried, bool handoffHeld, bool transferLoadRunning) => screensCarried && !handoffHeld && !transferLoadRunning;
+
     /// <summary>After a teleport was taken: the menu and list take no input while its fades run, and an open save window's preview (taken at its open) shows the place left, so it is taken again at the save (MT6).</summary>
     public static HeroTeleportMenuNote NoteUnderMenu(bool mainMenuOpen, bool saveListOpen, bool saveListIsSaveMode) => new(mainMenuOpen || saveListOpen, saveListOpen && saveListIsSaveMode);
 }

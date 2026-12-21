@@ -96,6 +96,17 @@ public sealed class AreaHeroTeleportInterfaceTests
         Assert.AreEqual(new HeroTeleportMenuNote(true, false), AreaHeroTeleportInterface.NoteUnderMenu(false, true, false), "a load window has no preview");
     }
 
+    // ARC-SCRIPT-3642: a destination that fails to publish takes the handoff for a while; the carried screens are dropped only when no load runs and no handoff is held.
+    [TestMethod]
+    public void CarriedScreensSurviveAFailedPublishUntilTheLoadEnds()
+    {
+        Assert.IsFalse(AreaHeroTeleportInterface.DropsCarriedScreens(true, false, true), "the handoff is empty while the failed publish awaits the fallback");
+        Assert.IsFalse(AreaHeroTeleportInterface.DropsCarriedScreens(true, true, true));
+        Assert.IsFalse(AreaHeroTeleportInterface.DropsCarriedScreens(true, true, false));
+        Assert.IsTrue(AreaHeroTeleportInterface.DropsCarriedScreens(true, false, false), "a load that ended without the scene drops them");
+        Assert.IsFalse(AreaHeroTeleportInterface.DropsCarriedScreens(false, false, false));
+    }
+
     // ARC-SCRIPT-3631 (ledger IV60, IV62): an NPC moved to another map alone closes the windows it is a party of, inventory family first, then the dialog.
     [TestMethod]
     public void DepartedNpcClosesTheWindowsItIsAPartyOf()
