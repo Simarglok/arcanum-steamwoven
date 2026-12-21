@@ -100,4 +100,11 @@ public static class SessionSoundCues
     /// </summary>
     public static PlacedSoundCue? AmmunitionRefusal(AttackRefusal? refusal, ObjectSoundFields? weapon, int? attackerAptitude = null) =>
         refusal == AttackRefusal.OutOfAmmunition && weapon is not null ? SoundCueRules.AttackStart(true, Item(weapon, attackerAptitude)) : null;
+
+    /// <summary>
+    /// ARC-COMBAT-5011 (the attack dispatcher's use sound, action 2, ledger TW8): the use sound of a swing's start, the wielded weapon's sound base + 0 on the attacker, for the hero and for an NPC alike;
+    /// nothing for an unarmed attacker or a weapon without a sound base. The attacking bark is a separate cue and stays.
+    /// </summary>
+    public static PlacedSoundCue? AttackStart(ObjectSoundFields? weapon, int? attackerAptitude = null) =>
+        weapon is null ? null : SoundCueRules.AttackStart(false, Item(weapon, attackerAptitude));
 }

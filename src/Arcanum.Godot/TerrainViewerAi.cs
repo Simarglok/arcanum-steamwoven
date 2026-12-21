@@ -588,7 +588,7 @@ public partial class TerrainViewerApp
             switch (notice.Kind)
             {
                 case AreaAiNoticeKind.Swing:
-                    if (notice.AttackBark) PlayNpcAttackBark(host, notice.Npc);
+                    PlayNpcAttackStartSounds(host, notice.Npc, notice.AttackBark);
                     GD.Print($"ARC-WORLD-092 ai-swing npc={notice.Npc} target={notice.Target} action={notice.Swing.ActionFrameMs} rest={notice.Swing.RestMs}"
                         + $" animation={notice.Play?.Wanted.Animation} weapon={notice.Play?.Wanted.Weapon} shield={notice.Play?.Wanted.Shield}"
                         + $" art={(notice.Play?.Art is { } art ? $"{art.Animation}/{art.Weapon}/{art.Shield} frames={art.Frames} actionFrame={art.ActionFrame}" : "fixed")}");

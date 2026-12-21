@@ -20,7 +20,7 @@ public sealed class AreaAiHeroLedMindControlTests
     private static readonly PartyConsentFacts Roster = new(MindControlledByPc: false, PcPersuasion: PersuasionTraining.None, PcCharisma: 8, PcAlignment: 0, PcLevel: 3,
         OtherLeaderCharisma: null, Reaction: 0, Thresholds: new(-1000, 2001, 2001, 30), NpcAlignment: 0, NpcLevel: 1, MaxFollowers: 2);
 
-    private static (AreaAiHostRebindTests.Fixture F, AreaAiHost Host, SessionSpellCaster Caster, SessionSpellRecord Record) Open()
+    internal static (AreaAiHostRebindTests.Fixture F, AreaAiHost Host, SessionSpellCaster Caster, SessionSpellRecord Record) Open()
     {
         var f = AreaAiHostRebindTests.Open();
         var steps = AreaAiHostRebindTests.Sector(0, 0);
@@ -35,7 +35,7 @@ public sealed class AreaAiHeroLedMindControlTests
         return (f, host, caster, record);
     }
 
-    private static void Cast(AreaAiHostRebindTests.Fixture f, SessionSpellCaster caster, SessionSpellRecord record, string by, string target, bool hero)
+    internal static void Cast(AreaAiHostRebindTests.Fixture f, SessionSpellCaster caster, SessionSpellRecord record, string by, string target, bool hero)
     {
         var who = caster.Facts(by)!; var at = caster.Facts(target)!;
         var started = f.Session.StartSpellRun(f.Session.Version, new(new(Spell, who, who, at, at.Location, ParentIsLocalPlayer: hero)), record.Run, caster.InvocationWorld(), f.Session.SpellRolls);
@@ -43,7 +43,7 @@ public sealed class AreaAiHeroLedMindControlTests
         Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WriteObjectFlag(f.Session.Version, target, SessionObjectFlagField.Spell, MindControlled, true, dataHas: false).Disposition);
     }
 
-    private static void Lead(AreaAiHostRebindTests.Fixture f, string npc, string leader) =>
+    internal static void Lead(AreaAiHostRebindTests.Fixture f, string npc, string leader) =>
         Assert.AreNotEqual(GameSessionDisposition.Rejected, f.Session.ForceJoinLeader(f.Session.Version, npc, leader).Disposition);
 
     [TestMethod]
