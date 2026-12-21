@@ -213,12 +213,13 @@ def resample(image: Image, w: int, h: int) -> Image:
     return out
 
 
-PACK_CUT_LOW, PACK_CUT_HIGH = 0.25, 0.75   # the smoothstep window of the analytic alpha over the bilinear cell mask
+PACK_BLUR_CELLS = 1.0   # Gaussian sigma of the analytic alpha, in original cells
+PACK_EDGE_HALF = 0.12   # half width of the smoothstep around the cut level
 
 
 def analytic_alpha(frame: Image, units: tuple[int, int], master: tuple[int, int]) -> Image:
     """A pack frame at the master size with an analytic alpha (ARC-UI-3306). The pack's alpha is the original's cell mask at 4 px per cell (stair steps). It is read back to one value per cell, the cells are
-    interpolated bilinearly to the master size and passed through a smoothstep around 0.5, so the stairs become a smooth edge of about one master pixel; the colour under the cut is the nearest opaque colour of the frame (dilated) so no dark or magenta fringe is drawn there. A fully opaque frame is returned resampled and opaque."""
+    blown up to the master size, blurred by a Gaussian (1.0 cells) and cut by a smoothstep at the level that keeps the covered share, so the stairs become a smooth curve; the colour under the cut is the nearest opaque colour of the frame (dilated) so no dark or magenta fringe is drawn there. A fully opaque frame is returned resampled and opaque."""
     n = PACK_SCALE
     if all(frame.data[i] == 255 for i in range(3, len(frame.data), 4)):
         return resample(frame, *master)
@@ -248,18 +249,30 @@ def analytic_alpha(frame: Image, units: tuple[int, int], master: tuple[int, int]
         solid.data[i * 4:i * 4 + 4] = bytes((*c, 255))
     out = resample(solid, *master)
     mw, mh = master
+    # the cell mask as blocks at the master size, blurred by a Gaussian of PACK_BLUR_CELLS cells (the stairs, even long ones, become a smooth curve), then cut at the level that keeps the mask's covered share
+    field = [[cells[min(units[1] - 1, int((y + 0.5) * units[1] / mh))][min(units[0] - 1, int((x + 0.5) * units[0] / mw))] for x in range(mw)] for y in range(mh)]
+    sig = PACK_BLUR_CELLS * mw / units[0]
+    radius = int(math.ceil(3 * sig))
+    kern = [math.exp(-(k * k) / (2 * sig * sig)) for k in range(-radius, radius + 1)]
+    total = sum(kern)
+    kern = [k / total for k in kern]
+    tmp = [[sum(kern[k + radius] * row[min(mw - 1, max(0, x + k))] for k in range(-radius, radius + 1)) for x in range(mw)] for row in field]
+    blur = [[0.0] * mw for _ in range(mh)]
+    for x in range(mw):
+        col = [tmp[y][x] for y in range(mh)]
+        for y in range(mh):
+            blur[y][x] = sum(kern[k + radius] * col[min(mh - 1, max(0, y + k))] for k in range(-radius, radius + 1))
+    want = sum(sum(r) for r in field) / (mw * mh)
+    lo, hi = 0.2, 0.8
+    for _ in range(24):
+        mid = (lo + hi) / 2
+        got = sum(1 for r in blur for v in r if v >= mid) / (mw * mh)
+        lo, hi = (mid, hi) if got > want else (lo, mid)
+    level = (lo + hi) / 2
+    half = PACK_EDGE_HALF
     for y in range(mh):
-        fy = min(max((y + 0.5) * units[1] / mh - 0.5, 0.0), units[1] - 1.0)
-        y0 = int(fy)
-        y1 = min(y0 + 1, units[1] - 1)
-        ty = fy - y0
         for x in range(mw):
-            fx = min(max((x + 0.5) * units[0] / mw - 0.5, 0.0), units[0] - 1.0)
-            x0 = int(fx)
-            x1 = min(x0 + 1, units[0] - 1)
-            tx = fx - x0
-            v = (cells[y0][x0] * (1 - tx) + cells[y0][x1] * tx) * (1 - ty) + (cells[y1][x0] * (1 - tx) + cells[y1][x1] * tx) * ty
-            t = min(1.0, max(0.0, (v - PACK_CUT_LOW) / (PACK_CUT_HIGH - PACK_CUT_LOW)))
+            t = min(1.0, max(0.0, (blur[y][x] - level) / (2 * half) + 0.5))
             out.data[(y * mw + x) * 4 + 3] = int(round(255 * t * t * (3 - 2 * t)))
     return out
 
