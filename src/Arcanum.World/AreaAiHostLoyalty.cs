@@ -33,6 +33,31 @@ public sealed partial class AreaAiHost
         NpcLoyaltyStep(npc, leader, link.Forced);
     }
 
+    /// <summary>Whether the NPC carries the mind-controlled spell flag (0x8000000, the object-flag layer over the stored word); false for an NPC whose fields do not read here.</summary>
+    internal bool IsMindControlled(string npc) => Fields(npc) is { } fields && (SpellFlagsOf(npc, fields.Object.SpellFlags) & MindControlledSpell) != 0;
+
+    /// <summary>
+    /// ARC-WORLD-2543 (0x4AD950, 0x45DFC0, read in the executable, ledger NLD8): the mind-control bits of the follow facts of an NPC the hero leads, read from the controller record
+    /// (<see cref="MindController"/>) in place of the roster's fixed false. The check accepts a mind-controlled follower whose controller is the proposed leader, the hero, or, with no
+    /// controller record, whose chain of leaders reaches a PC (<see cref="MindControlAcceptance"/>: the hero leads it, so the chain does); an NPC's controller (a summon or a dominated NPC
+    /// the hero then recruited) accepts nothing here and the ordinary tests follow. Any controller record, whoever it names, refuses an unforced leave (<see cref="PartyConsentFacts.MindControllerFound"/>).
+    /// An NPC that is not mind controlled, or whose fields do not read here, keeps both bits as given.
+    /// </summary>
+    internal PartyConsentFacts WithMindControl(PartyConsentFacts facts, string npc)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        if (!IsMindControlled(npc)) return facts with { MindControlledByPc = false, MindControllerFound = false };
+        var controller = MindController(npc);
+        return facts with { MindControlledByPc = MindControlAcceptance(true, controller, Pc, () => PcLeader(npc) is not null).First, MindControllerFound = controller is not null };
+    }
+
+    /// <summary>ARC-WORLD-2543 (0x4AA7A0, ledger NLD3): the wait timer's mind-control test is the NPC's spell flag alone (no controller is read); a mind-controlled NPC gets no timer.</summary>
+    internal PartyWaitFacts WithMindControl(PartyWaitFacts facts, string npc)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        return facts with { MindControlled = IsMindControlled(npc) };
+    }
+
     /// <summary>
     /// The step itself: the follow check of <paramref name="npc"/> against the NPC <paramref name="leader"/> (<see cref="NpcLedConsent"/>); a refusal gives the unforced leave
     /// (<see cref="LeaveUnforced"/>: an extraordinary-charisma leader refuses it, and so does a mind-control controller record, <see cref="MindController"/>: any controller refuses, whoever it is, 0x45DFC0 via 0x459040; the step goes on as if accepted); a leave that went through sets JILTED

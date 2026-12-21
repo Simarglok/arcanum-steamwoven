@@ -64,7 +64,7 @@ public static class AreaMapChange
             // ARC-SCRIPT-4278: a direct follower a script's teleport left on another map is not the hero's change's to carry.
             Elsewhere = entity => session is not null && !GroupHolds(live, entity) && AreaCompanionPlacement.StandsElsewhere(session, new(live.CurrentMap), entity),
             WaitFacts = entity => session is not null && live.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion
-                ? AreaCompanionRoster.WaitFacts(companion.Facts, session.QueryHeroPartySide()) : null,
+                ? (live.Ai is { } ai ? ai.WithMindControl(AreaCompanionRoster.WaitFacts(companion.Facts, session.QueryHeroPartySide()), entity) : AreaCompanionRoster.WaitFacts(companion.Facts, session.QueryHeroPartySide())) : null,
         };
     }
 
