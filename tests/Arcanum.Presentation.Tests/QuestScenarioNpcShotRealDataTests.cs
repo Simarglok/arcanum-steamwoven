@@ -116,7 +116,24 @@ public sealed class QuestScenarioNpcShotRealDataTests
         Assert.IsNotNull(chosen, $"a door, container or scenery of {candidates.Length} stops a straight line of fire at its own cell");
         var picked = chosen.Value;
 
-        // A shot the session decided a miss (an object past the destination is struck by a missed shot only).
+        var shot = FlyMissedArrow(world, archer, from, to);
+        var after = session.QueryObject(picked.Target.Object!);
+        var strike = flights.NpcShotStrikes.FirstOrDefault(x => x.Shot == shot.Id);
+        var end = flights.Ends.FirstOrDefault(e => e.Shot.Id == shot.Id);
+        Console.WriteLine($"npc-shot object target={picked.Target.Entity} kind={picked.Target.Kind} from={from.X},{from.Y} to={to.X},{to.Y} strike={end.Strike} struck={end.Struck ?? "none"} "
+            + $"disposition={strike.Disposition} damage={strike.Damage} before={picked.State.Damage}/{picked.State.Condition} after={after.Damage}/{after.Condition}");
+        Assert.IsTrue(strike.Struck == picked.Target.Entity && strike.Disposition != GameSessionDisposition.Rejected, "the archer's arrow struck the object through the session");
+        Assert.IsTrue(after.Damage > picked.State.Damage || after.Condition != picked.State.Condition, "the arrow changed the object's damage or condition");
+    }
+
+    // A shot the session decided a miss (an object past the destination is struck by a missed shot only), launched from one cell toward the next and flown to its end.
+    private static SessionShot FlyMissedArrow(QuestWorld world, Archer archer, CellCoord from, CellCoord to)
+    {
+        var session = world.Session;
+        var runtime = world.MapNumber;
+        var combat = world.Combat.Build(session, runtime, archer.Entity).Combat;
+        var worn = world.Combat.WornItems(session, runtime, archer.Entity);
+        Assert.IsTrue(combat is not null && worn is not null, "the archer has its combat values");
         SessionAttackResult? decided = null;
         for (var attempt = 0; attempt < 800 && !(decided?.Shot is { } maybe && session.QueryNpcShot(maybe) is { Hit: false }); attempt++)
         {
@@ -126,16 +143,76 @@ public sealed class QuestScenarioNpcShotRealDataTests
         Assert.IsTrue(decided?.Shot is { } missed && session.QueryNpcShot(missed) is { Hit: false }, "the session decided a missed flying shot of the archer");
         foreach (var extra in decided!.Shots.Skip(1)) session.EndShot(extra);
         var shot = decided.Shot!.Value;
-        Assert.IsTrue(flights.AiLaunchShot(archer.Entity, AiSchedulerRules.Pc, shot, from, to), "the arrow launched toward the object's cell");
+        Assert.IsTrue(world.Flights.AiLaunchShot(archer.Entity, AiSchedulerRules.Pc, shot, from, to), "the arrow launched toward the destination");
         for (var f = 0; f < 600 && Flying(world, shot); f++) world.Frames(1);
         Assert.IsFalse(Flying(world, shot), "the arrow's flight ended and the session holds no shot");
-        var after = session.QueryObject(picked.Target.Object!);
-        var strike = flights.NpcShotStrikes.FirstOrDefault(x => x.Shot == shot.Id);
-        var end = flights.Ends.FirstOrDefault(e => e.Shot.Id == shot.Id);
-        Console.WriteLine($"npc-shot object target={picked.Target.Entity} kind={picked.Target.Kind} from={from.X},{from.Y} to={to.X},{to.Y} strike={end.Strike} struck={end.Struck ?? "none"} "
-            + $"disposition={strike.Disposition} damage={strike.Damage} before={picked.State.Damage}/{picked.State.Condition} after={after.Damage}/{after.Condition}");
-        Assert.IsTrue(strike.Struck == picked.Target.Entity && strike.Disposition != GameSessionDisposition.Rejected, "the archer's arrow struck the object through the session");
-        Assert.IsTrue(after.Damage > picked.State.Damage || after.Condition != picked.State.Condition, "the arrow changed the object's damage or condition");
+        return shot;
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    public void A_missed_arrow_flying_free_strikes_a_closed_door()
+    {
+        if (Open() is not { } world) return;
+        MissedArrowStrikesClosedPortal(world, shootThrough: false);
+    }
+
+    // The installed grates (closed portals with the shoot-through object flag) are on a few maps; the first that has an archer and a launch line is judged.
+    [TestMethod, TestCategory("RealData")]
+    public void A_missed_arrow_flying_free_strikes_a_closed_shoot_through_grate()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var notes = new List<string>();
+        foreach (var map in new[] { "bmc", "stonecutter clan", "wheel clan" })
+        {
+            var world = QuestWorld.Open(root, map, default);
+            world.StartAi();
+            try { MissedArrowStrikesClosedPortal(world, shootThrough: true); return; }
+            catch (AssertInconclusiveException e) { notes.Add(map + ": " + e.Message); }
+            catch (AssertFailedException e) when (e.Message.Contains("a free NPC with a bow")) { notes.Add(map + ": no archer"); }
+        }
+        Assert.Inconclusive(string.Join("; ", notes));
+    }
+
+    // ARC-DEV-2629 (viewer wiring of ARC-COMBAT-1725, ledger PF7, VCG4): a missed arrow flying free past its destination is stopped by a closed portal on the edge it crosses (the projectile's own step cost flag 0x1,
+    // ProjectileMap.Obstruction), a door and a shoot-through grate alike. The grate is the case that tells the flag: without it the cover test lets a shoot-through portal pass. Every portal of the shown map is tried on
+    // its own edges (the line map's pieces name the closed one); the arrow is launched two cells before the edge so it has left its destination, and must end on the portal.
+    private static void MissedArrowStrikesClosedPortal(QuestWorld world, bool shootThrough)
+    {
+        var session = world.Session;
+        var archer = Archers(world)[0];
+        world.Frames(3);
+        var targets = world.ObjectTargetsNow() ?? throw new AssertFailedException("the map has object targets");
+        var lineMap = world.LineOfFireNow() ?? throw new AssertFailedException("the map has a line-of-fire map");
+        var profile = session.Rules.Combat;
+        var tried = 0;
+        foreach (var row in world.Area.Snapshot.Objects.Where(r => r.Type == 1 && r.Scope == AreaScope.Core && r.WorldX is not null && r.WorldY is not null))
+        {
+            if (targets.Target(session, row.Key, r => world.Use.IsTrap(r) == true) is not { Refusal: null, Object: { } portal } target || session.QueryObject(portal).HitPoints <= 0) continue;
+            var cell = new CellCoord(checked((int)row.WorldX!.Value), checked((int)row.WorldY!.Value));
+            foreach (var t in new[] { cell, new(cell.X + 1, cell.Y), new(cell.X - 1, cell.Y), new(cell.X, cell.Y + 1), new(cell.X, cell.Y - 1) })
+            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) })
+            {
+                var next = new CellCoord(t.X + dx, t.Y + dy);
+                var rotation = LineOfFireRules.Rotation(t, next);
+                var pieces = lineMap.Edge(t, rotation).Where(p => p.Object.Key == row.Key && p.Kind == LineOfFirePieceKind.ClosedPortal && ((p.ObjectFlags & LineOfFireRules.ShootThrough) != 0) == shootThrough).ToArray();
+                if (pieces.Length == 0 || !lineMap.Contains(t) || !lineMap.Contains(next)) continue;
+                var viewer = LineOfFireRules.StepCost(t, rotation, false, lineMap, profile, portalsBlock: true).Blocker;
+                if (viewer is null || viewer.Key != row.Key) continue;
+                // The grate: the step cost without the flag does not stop at it; the door (not shoot-through) stops either way.
+                var without = LineOfFireRules.StepCost(t, rotation, false, lineMap, profile).Blocker;
+                Assert.AreEqual(!shootThrough, without is not null && without.Key == row.Key, $"the cover test alone {(shootThrough ? "lets" : "stops at")} the closed {(shootThrough ? "shoot-through " : "")}portal");
+                var from = new CellCoord(t.X - 2 * dx, t.Y - 2 * dy);
+                var to = new CellCoord(t.X - dx, t.Y - dy);
+                if (!lineMap.Contains(from) || !lineMap.Contains(to)) continue;
+                var shot = FlyMissedArrow(world, archer, from, to);
+                tried++;
+                var end = world.Flights.Ends.FirstOrDefault(e => e.Shot.Id == shot.Id);
+                Console.WriteLine($"portal-shot portal={target.Entity} shootThrough={shootThrough} from={from.X},{from.Y} to={to.X},{to.Y} strike={end.Strike} struck={end.Struck ?? "none"}");
+                if (end.Strike == ProjectileStrikeKind.Obstruction && end.Struck == target.Entity) return;
+                if (tried >= 12) Assert.Fail($"{tried} flights over closed portals ended elsewhere");
+            }
+        }
+        Assert.Inconclusive($"no closed {(shootThrough ? "shoot-through " : "")}portal on an edge with a launch line on this map ({tried} tried)");
     }
 
     // ARC-COMBAT-3848 (ledger BR1-BR10): the archer's weapon takes the fields of an installed boomerang (prototypes 6184-6191) and the AI host's own attack throws it: the projectile flies out, turns at its first end and
