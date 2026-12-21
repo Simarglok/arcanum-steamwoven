@@ -2728,6 +2728,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _itemUse = item;
         _itemUser = user is { } holder && !IsPc(holder) ? holder : null;
         var usedBefore = _usedItem;
+        var keptBefore = _destroyedUseComplexity; // ARC-DEV-1591: the kept complexity lives for this run only (a nested use run restores the outer one's)
         _usedItem = item;
         try
         {
@@ -2737,7 +2738,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } asked }) _world!.RequestHeroTeleport!(asked);
             return finished;
         }
-        finally { _itemUse = null; _itemUser = null; _usedItem = usedBefore; }
+        finally { _itemUse = null; _itemUser = null; _usedItem = usedBefore; _destroyedUseComplexity = keptBefore; }
     }
 
     /// <summary>
