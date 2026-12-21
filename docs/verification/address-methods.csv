@@ -938,6 +938,7 @@ src/Arcanum.World/AreaAiHostLoyalty.cs,LevelOf,exempt,host
 src/Arcanum.World/AreaAiHostLoyalty.cs,LoyaltyCheck,exempt,host
 src/Arcanum.World/AreaAiHostLoyalty.cs,NpcLedConsent,exempt,host
 src/Arcanum.World/AreaAiHostLoyalty.cs,NpcLoyaltyStep,exempt,host
+src/Arcanum.World/AreaAiHostLoyalty.cs,WithMindControl,exempt,host
 src/Arcanum.World/AreaAiHostRedirect.cs,SpellRedirect,exempt,host
 src/Arcanum.World/AreaAiHostRedirect.cs,Vicinity,exempt,host
 src/Arcanum.World/AreaAiHostRoutes.cs,PlaceBody,exempt,host

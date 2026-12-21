@@ -54,12 +54,12 @@ public static class AreaCompanionOrders
 
     /// <summary>
     /// The order facts of the group's following and waiting companions: the name the PC knows (<paramref name="name"/>), the Chebyshev
-    /// distance of its cell to the PC's, no mind control (the viewer has none), the follow facts of <see cref="AreaCompanionLoyalty.Facts"/>
+    /// distance of its cell to the PC's, its mind-controlled flag (ARC-WORLD-2543, read through <paramref name="ai"/>; false without it), the follow facts of <see cref="AreaCompanionLoyalty.Facts"/>
     /// and its wait-timer facts. A companion whose reaction the session cannot answer is left out (out of reach). ARC-WORLD-117:
     /// <paramref name="combat"/> gives a companion's combat facts (<see cref="AreaAiHost.OrderFacts"/>); none: the session's defaults.
     /// </summary>
     public static IReadOnlyList<CompanionOrderFacts> Facts(GameSessionOwner session, AreaCompanionGroup group, CellCoord pc,
-        AreaConversationState state, Func<AreaCompanion, string> name, Func<string, SessionPeaceFacts>? combat = null)
+        AreaConversationState state, Func<AreaCompanion, string> name, Func<string, SessionPeaceFacts>? combat = null, AreaAiHost? ai = null)
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(group); ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(name);
@@ -67,9 +67,10 @@ public static class AreaCompanionOrders
         foreach (var companion in group.Companions)
         {
             if (session.QueryCompanion(companion.Entity).Standing == CompanionStanding.Free) continue;
-            if (AreaCompanionLoyalty.Facts(session, companion, state) is not { } consent) continue;
-            facts.Add(new(companion.Entity, name(companion), FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc), false, consent,
-                AreaCompanionRoster.WaitFacts(companion.Facts, session.QueryHeroPartySide()), combat?.Invoke(companion.Entity)));
+            if (AreaCompanionLoyalty.Facts(session, companion, state, ai) is not { } consent) continue;
+            var wait = AreaCompanionRoster.WaitFacts(companion.Facts, session.QueryHeroPartySide());
+            facts.Add(new(companion.Entity, name(companion), FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc), ai?.IsMindControlled(companion.Entity) ?? false, consent,
+                ai is null ? wait : ai.WithMindControl(wait, companion.Entity), combat?.Invoke(companion.Entity)));
         }
         return facts;
     }

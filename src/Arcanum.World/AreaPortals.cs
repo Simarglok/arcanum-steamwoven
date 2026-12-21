@@ -198,8 +198,11 @@ public sealed class AreaPortals
     /// <summary>ARC-AI-4169 (ledger DN1, 0x45F550): whether a walker other than the hero may handle portals at all (an NPC whose AI parameter row's slot 16 is set); null admits every walker.</summary>
     public Func<string, bool>? WalkerHandlesPortals { get; set; }
 
-    /// <summary>ARC-AI-4169 (0x45F550): the hero always may; another walker as <see cref="WalkerHandlesPortals"/> answers.</summary>
-    public bool MayHandle(string walker) => walker == AreaHeroRunsHost.Hero || WalkerHandlesPortals?.Invoke(walker) != false;
+    /// <summary>ARC-AI-4169 (0x45F550): the hero always may; another walker as <see cref="WalkerHandlesPortals"/> answers. ARC-SCRIPT-5190 (UL3): in Original mode a polymorphed hero (spell flag 0x20000, no type check in the original) may not.</summary>
+    public bool MayHandle(GameSessionOwner session, string walker) =>
+        walker == AreaHeroRunsHost.Hero
+            ? !(session.Rules.Navigation.PolymorphedPcMeetsPortalsAsWalls && AreaSpellHolds.HeroForms(session).Polymorphed)
+            : WalkerHandlesPortals?.Invoke(walker) != false;
 
     /// <summary>ARC-AI-4169 (ledger DN2, 0x45DDA0): the walker's side of the open attempt. The hero and every critter whose leader chain ends at the hero obey locks and keys as the
     /// player does; any other NPC is a free one.</summary>
@@ -251,7 +254,7 @@ public sealed class AreaPortals
             session.QueryObjectCondition(Map, portal.Entity, Arcanum.Simulation.Combat.DamageableObjectKind.Portal) == SessionObjectCondition.Destroyed)
             return AreaPortalPassage.Open;
         // ARC-AI-4169 (ledger DN1): a walker that cannot handle portals meets every closed one as a wall (path flag 0x2, 0x43FE00 mode 0x1).
-        if (!MayHandle(walker)) return AreaPortalPassage.Blocked;
+        if (!MayHandle(session, walker)) return AreaPortalPassage.Blocked;
         // ARC-SCRIPT-2860 (UL3): the step test asks the unlock script for the walker before the lock test; 0 blocks the step, a run that did not finish (or no host) leaves the portal's T0 rule.
         if (portal.UnlockScript)
             switch (UnlockScripts?.Invoke(portal.Entity, walker))
