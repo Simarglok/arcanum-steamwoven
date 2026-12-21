@@ -146,11 +146,11 @@ public partial class ViewerToolsApp
         require(InventoryOpen && FateOpen, "5101: the inventory opened and the Fate window stayed");
         require(!_fateOnTop && FateViewForSelfTest!.GetParent<CanvasLayer>().Layer == 3, "5101: the window opened after the Fate window covers it");
         CaptureFate("stays-over-inventory-fate-below");
-        _fateOnTop = true; ApplyFateStacking(); await frames(2);
+        _fateOnTop = true; ApplyFateStacking(); await frames(2); // alternative A, for the owner composite only
         CaptureFate("stays-over-inventory-fate-above");
         EndInventory();
         await frames(3);
-        require(FateOpen, "5101: closing the inventory left the Fate window");
+        require(FateOpen && _fateOnTop && FateViewForSelfTest!.GetParent<CanvasLayer>().Layer == 4, "5101: closing the inventory left the Fate window on top again");
         OpenSheet();
         await frames(3);
         require(SheetOpen && FateOpen, "5101: the sheet opened and the Fate window stayed");
@@ -160,9 +160,10 @@ public partial class ViewerToolsApp
         OpenInPlayMenuOverWindows(optionsWindow: false);
         await frames(3);
         require(MainMenuOpen && FateOpen, "5101: the Esc menu opened and the Fate window stayed");
+        require(!_fateOnTop, "5101: the Esc menu opened after the Fate window covers it");
         EndMainMenu("fate smoke");
         await frames(3);
-        require(FateOpen, "5101: closing the Esc menu left the Fate window");
+        require(FateOpen && _fateOnTop, "5101: closing the Esc menu left the Fate window on top again");
         // The Options window closes it.
         OpenInPlayMenuOverWindows(optionsWindow: true);
         await frames(3);

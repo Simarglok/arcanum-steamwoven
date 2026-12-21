@@ -150,12 +150,13 @@ public partial class TerrainViewerApp
     private protected bool _fateOnTop = true;
     private bool _fateOthersWereOpen;
 
-    private bool FateOthersOpen => AnyWindowOpen || ConversationOpen || BarterOpen || ItemServiceOpen || ReadingOpen || WorldMapOpen;
+    private bool FateOthersOpen => AnyWindowOpen || MainMenuOpen || ConversationOpen || BarterOpen || ItemServiceOpen || ReadingOpen || WorldMapOpen;
 
     private void SyncFateStacking()
     {
         var others = FateOthersOpen;
         if (others && !_fateOthersWereOpen) _fateOnTop = false;
+        else if (!others) _fateOnTop = true; // nothing is above it any more
         _fateOthersWereOpen = others;
         ApplyFateStacking();
     }
