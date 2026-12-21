@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     // ARC-AI-1313 (VAG2, VA19) native observation (stage "npc-wander", only when named, map mode with --hero, AI on, the altar's window: --sector 1452,1291): the standpoint step starts the wander goal 65 for a wanderer at its
-    // standpoint, and the goal draws tiles within four of the tether and walks there (nodes 0x425930, then the walk, goal 7). The map's own NPCs carry no wander flag the stage could rely on, so it gives the first living free NPC the
+    // standpoint, and the goal draws tiles within four of the tether and walks there (nodes 0x425930, then the walk, goal 7). The altar window's own NPCs hold few wanderers (ARC-AI-1443 census), so the order part gives the first living free NPC the
     // step's start (the host's order, the same starter the step calls) with its own tile as the tether, and watches the run: it is a table run of the NPC (goal 65 at the bottom, its tether and radius), the NPC walks off its tile,
     // every tile it reaches within the run is within four of the tether, and over many cycles (a finished walk starts the next wander, as the step does at the NPC's next tick) it keeps within that radius and reaches several
     // distinct tiles. The dark wander (goal 66) gets the same, with the cell light of the shown map deciding. Numbers only in the output.
@@ -48,6 +48,24 @@ public partial class ViewerToolsApp
             }
             Frames(40);
             host = AreaAiHostNow()!;
+            // ARC-AI-1443: the real wanderers of the window. The standpoint step starts goal 65/66 itself for an NPC row that carries WANDERS/WANDERS_IN_DARK at its standpoint; nothing is ordered here. Watch the window for 400 frames and
+            // record every table run whose bottom is goal 65 or 66 (kind, tether, radius) and where its NPC stands when the run has ended: each must be within the radius of the tether. No wanderer in the window is a count of 0, not a failure.
+            {
+                var seen = new Dictionary<string, (GoalType Goal, CellCoord Tether, int Range)>(); var worst = 0; var ended = 0;
+                for (var frame = 0; frame < 400; frame++)
+                {
+                    Frames(1);
+                    foreach (var npc in host.Scene.Npcs)
+                    {
+                        var live = host.RunOf(npc.Entity);
+                        if (live is { Bottom.Goal: GoalType.Wander or GoalType.WanderSeekDarkness } && live.Bottom.Tile is { } t) seen[npc.Entity] = (live.Bottom.Goal, t, live.Bottom.Range);
+                        else if (seen.TryGetValue(npc.Entity, out var was) && live is null && host.Tile(npc.Entity) is { } at) { worst = Math.Max(worst, AiDistance(at, was.Tether)); ended++; seen.Remove(npc.Entity); }
+                    }
+                }
+                host = AreaAiHostNow()!;
+                GD.Print($"ARC-AI-1443 npc-wander real map={_readyMapName} window-npcs={host.Scene.Npcs.Count} wander-runs-seen={ended + seen.Count} plain-in-flight={seen.Values.Count(v => v.Goal == GoalType.Wander)} dark-in-flight={seen.Values.Count(v => v.Goal == GoalType.WanderSeekDarkness)} ended={ended} farthest-end={worst}");
+                Require(worst <= 4, $"a real wanderer ended a run beyond four tiles of its tether: {worst}");
+            }
             // The NPC: the first living free NPC with a tile and no run, nearest the hero is not needed; the order of the Npcs list is the window's.
             var candidates = host.Scene.Npcs.Where(n => !host.RunCompanions.Contains(n.Entity) && !host.Gone(n.Entity) && host.Tile(n.Entity) is not null && host.RunOf(n.Entity) is null && host.Active(n.Entity)).ToArray();
             if (candidates.Length == 0)
