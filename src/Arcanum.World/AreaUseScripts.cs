@@ -921,6 +921,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return stats is { Count: Arcanum.Session.SessionCritterIndexedWrites.StatCount } ? stats[AreaScriptStory.AlignmentStat] : null;
     }
 
+    /// <summary>ARC-SCRIPT-5099 (ledger SQ17 step 3, IV18; 0x4C4E60): the quest giver's reaction change of a set PC quest state in a run: the giver is the run's attachee, an NPC of the shown map; a quest now Accepted lifts
+    /// its reaction toward the hero to 41 when it is lower, one now Completed adds 10 (the dialog's QU rule). Any other giver (an item, a tile, an NPC with no AI host here) is left as it is, as the original's type test does.</summary>
+    internal bool QuestGiverReaction(ScrObjectRef giver, SessionQuestState now)
+    {
+        if (_world?.ScriptReaction is not { } react || !StandsHere(giver)) return true;
+        if (now == SessionQuestState.Accepted)
+        {
+            if (_world.StandardReaction?.Invoke(giver.Code) is not { } current || current >= Arcanum.Simulation.Reaction.ReactionRules.AcceptedQuestReaction) return true;
+            LastReaction = react(giver.Code, Arcanum.Simulation.Reaction.ReactionRules.AcceptedQuestReaction, true);
+        }
+        else LastReaction = react(giver.Code, Arcanum.Simulation.Reaction.ReactionRules.CompletedQuestBonus, false);
+        return true;
+    }
+
     // ARC-SCRIPT-1705, ARC-SCRIPT-2574 (0x4B0980 for an NPC, stat 19): the stored base alignment plus the number, clamped to -1000..1000, written as the object's base stat; the followers' re-check is the PC's only, so none is armed. A request the session refuses refuses the run.
     internal bool AdjustNpcStat(ScrObjectRef who, int stat, int delta)
     {
@@ -3134,7 +3148,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (!AreaScriptStory.BlessingRulesResolve(_session, effects, IsPc, BlessingEffects)) return ApplyFailed("a blessing the rules do not resolve");
         // ARC-SCRIPT-3587: from here a failure leaves earlier steps applied.
         if (_thrown is { } thrown) thrown.Reached = true;
-        if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat) is { } stateWhy) return ApplyFailed(stateWhy);
+        if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _awards.Add, BlessingEffects, AdjustNpcStat, QuestGiverReaction) is { } stateWhy) return ApplyFailed(stateWhy);
         // ARC-SCRIPT-3717 (WE1): the add effect and remove effect requests in action order (EffectChangeRefusal checked them).
         if (ScrEffectApplier.ApplyEffectChanges(_session, effects, IsPc, EffectDefinition, NpcEffectTarget) is { } effectWhy) return ApplyFailed(effectWhy);
         // ARC-SCRIPT-3565: ammunition units before the deferred calls, as the dialog host orders them.
@@ -3341,7 +3355,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // ARC-SCRIPT-4360 (IAT14): an add effect or a remove effect is planned by the finish's own check and applied by its applier; one the host cannot take is collected and refuses the run at its finish.
         if (fragment.EffectChanges.Count > 0 && EffectChangeRefusal(fragment.EffectChanges) is not null) { RefusedRequest = null; return false; }
         scope.Applied = true;
-        var why = ScrEffectApplier.ApplyState(_session, fragment, IsPc, addAward, BlessingEffects, AdjustNpcStat) ?? ScrEffectApplier.ApplyEffectChanges(_session, fragment, IsPc, EffectDefinition, NpcEffectTarget);
+        var why = ScrEffectApplier.ApplyState(_session, fragment, IsPc, addAward, BlessingEffects, AdjustNpcStat, QuestGiverReaction) ?? ScrEffectApplier.ApplyEffectChanges(_session, fragment, IsPc, EffectDefinition, NpcEffectTarget);
         if (why is not null && scope.Failed is null) (scope.Failed, scope.FailedWhy) = (fragment, why);
         return true;
     }
