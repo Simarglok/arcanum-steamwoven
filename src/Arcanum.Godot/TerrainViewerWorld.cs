@@ -1055,8 +1055,11 @@ public partial class TerrainViewerApp
 
     private protected void InputWorld(InputEvent input)
     {
-        // ARC-UI-1504: a load waits for its screen's first frame; nothing the player presses in between reaches the game it replaces (releases still do, so no held key stays down). ARC-SCRIPT-3633: the same while a change of place waits for its fade-out: the original's fade blocks, so the windows a script's teleport will close take no input meanwhile.
-        if (_worldInitialized && !_exiting && ((_pendingLoad is null && !TransitionFadePending) || input is InputEventKey { Pressed: false } or InputEventMouseButton { Pressed: false })) WorldObservation(() => InputWorldObserved(input));
+        // ARC-SCRIPT-3633: a press during a change of place's fade-out is consumed here, so no focused control (a save description's field) takes it either; releases still pass.
+        if (_worldInitialized && !_exiting && TransitionFadePending && input is not (InputEventKey { Pressed: false } or InputEventMouseButton { Pressed: false })
+            && input is InputEventKey or InputEventMouseButton or InputEventScreenTouch or InputEventJoypadButton) { GetViewport().SetInputAsHandled(); return; }
+        // ARC-UI-1504: a load waits for its screen's first frame; nothing the player presses in between reaches the game it replaces (releases still do, so no held key stays down).
+        if (_worldInitialized && !_exiting && (_pendingLoad is null || input is InputEventKey { Pressed: false } or InputEventMouseButton { Pressed: false })) WorldObservation(() => InputWorldObserved(input));
     }
     private void InputWorldObserved(InputEvent input)
     {

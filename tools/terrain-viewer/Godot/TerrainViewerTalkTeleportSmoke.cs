@@ -200,9 +200,9 @@ public partial class ViewerToolsApp
         for (long until = 0; !TransitionFadePending && frames < 10 && SmokeWaiting(ref until); frames++) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         require(TransitionFadePending, "the fade-out started and holds the change");
         require(WindowOpen(InterfaceMode.Inventory), "the window is still open while the fade-out runs");
-        // A key pressed during the fade-out reaches no window (the original's fade blocks).
-        InputWorld(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });
-        InputWorld(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
+        // A key pressed during the fade-out reaches no window and no focused control (the original's fade blocks); it goes through the viewport's own dispatch.
+        GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });
+        GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
         require(WindowOpen(InterfaceMode.Inventory) && !MainMenuOpen && StackText() == stack, $"a key during the fade-out reached nothing ({stack} -> {StackText()})");
         for (long until = 0; (_mapTransfers.Pending is not null || AreaTransferPending) && SmokeWaiting(ref until);) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         var after = (AreaGridSession)_worldActor.Session!;
