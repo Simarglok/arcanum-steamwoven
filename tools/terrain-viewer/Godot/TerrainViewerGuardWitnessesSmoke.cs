@@ -41,11 +41,11 @@ public partial class ViewerToolsApp
         var map = new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart);
         var guards = area.Snapshot.Objects.Where(o => o.Type == 16 && o.WorldX is not null && o.EffectiveFields.Any(f => f.Slot == 85 && f.Presence == AreaPresence.Value && f.Number == 5)).ToArray();
         bool NearGuard(AreaObjectRecord o) => guards.Any(g => Math.Abs(g.WorldX!.Value - o.WorldX!.Value) <= 8 && Math.Abs(g.WorldY!.Value - o.WorldY!.Value) <= 8);
-        var candidates = area.Snapshot.Objects.Where(o => o.Scope == AreaScope.Core && o.Type is 1 or 2 or 3 && o.WorldX is not null && NearGuard(o))
+        var candidates = area.Snapshot.Objects.Where(o => o.Scope == AreaScope.Core && o.Type is 1 or 2 && o.WorldX is not null && NearGuard(o))
             .Select(o => targets.Target(session, o.Key, AreaTrapped))
             .Where(t => t is { Refusal: null, Object: { } obj } && !obj.Baseline.Invulnerable)
             .OrderByDescending(t => session.QueryObject(t!.Object!).HitPoints).ThenBy(t => t!.Entity, StringComparer.Ordinal).Take(24).ToArray();
-        if (candidates.Length == 0) { _aiForSmoke = aiBefore; GD.Print($"{GuardWitnessesCode} native-smoke guard-witness NONE map={_readyMapName} (no attackable object within 8 tiles of a guard; guards {guards.Length})"); return; }
+        if (candidates.Length == 0) { _aiForSmoke = aiBefore; GD.Print($"{GuardWitnessesCode} native-smoke guard-witness NONE map={_readyMapName} (no door or container within 8 tiles of a guard; guards {guards.Length})"); return; }
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
         _worldFocusSimulationForSelfTest = true;
         try
@@ -65,7 +65,7 @@ public partial class ViewerToolsApp
                 if (!HeroInCombatMode) continue;
                 _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
                 PublishWorldSelection();
-                _floaters?.Bubbles.Clear(); _lastGuardWitnessesForSelfTest = null;
+                _floaters?.Bubbles.Clear(); _lastGuardWitnessesForSelfTest = null; _lastGuardWitnessAskForSelfTest = null;
                 _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
                 for (var i = 0; i < 20; i++) { _areaSmokeTime++; SmokeTickHeroRuns(); WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20)); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
                 await Capture("before");
@@ -82,10 +82,13 @@ public partial class ViewerToolsApp
                 { GD.Print($"{GuardWitnessesCode} guard-witness candidate {target.Entity} no attempt witnessed: {_lastGuardWitnessesForSelfTest}"); continue; }
                 Require(ask.Why == "damage" && ask.Entity == target.Entity && ask.Actor == AiSchedulerRules.Pc && ask.Loudness == Loudness.Loud, $"the ask of the blow: {ask}");
                 for (var i = 0; i < 6; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                var shouts = _floaters?.Bubbles.Bubbles.Where(b => b.Owner != HeroFloater && !string.IsNullOrWhiteSpace(b.Text)).ToArray() ?? [];
-                Require(shouts.Length > 0, $"a witness's line stands as a bubble over its head (witnesses {ask.Witnesses}, bubbles {_floaters?.Bubbles.Count})");
+                var reports = _lastGuardWitnessAskForSelfTest?.Reports ?? [];
+                var shouter = reports.FirstOrDefault(r => r.Shouted);
+                Require(shouter is not null && shouter.ReactionLowered, $"an awake witness lowered its reaction and shouted: {string.Join(",", reports.Select(r => $"{r.Witness}:{r.ReactionLowered}:{r.Attacked}:{r.Shouted}"))}");
+                var shouts = _floaters?.Bubbles.Bubbles.Where(b => b.Owner == shouter!.Witness && !string.IsNullOrWhiteSpace(b.Text)).ToArray() ?? [];
+                Require(shouts.Length > 0, $"the shouting witness's line stands as a bubble over its head (witnesses {ask.Witnesses}, bubbles {_floaters?.Bubbles.Count})");
                 await Capture("after");
-                GD.Print("ARC-AI-2113 native-smoke guard-witness PASS " + System.Text.Json.JsonSerializer.Serialize(new { map = _readyMapName, Object = target.Entity, Proto = row.PrototypeNumber, ask.Witnesses, Shouter = shouts[0].Owner, Line = shouts[0].Text, Tried = tried, ShouterAt = _floaters?.BubbleAnchor?.Invoke(shouts[0].Owner)?.ToString(), HeroAt = _floaters?.BubbleAnchor?.Invoke(HeroFloater)?.ToString() }));
+                GD.Print("ARC-AI-2113 native-smoke guard-witness PASS " + System.Text.Json.JsonSerializer.Serialize(new { Attacked = shouter!.Attacked, map = _readyMapName, Object = target.Entity, Proto = row.PrototypeNumber, ask.Witnesses, Shouter = shouts[0].Owner, Line = shouts[0].Text, Tried = tried, ShouterAt = _floaters?.BubbleAnchor?.Invoke(shouts[0].Owner)?.ToString(), HeroAt = _floaters?.BubbleAnchor?.Invoke(HeroFloater)?.ToString() }));
                 return;
             }
             GD.Print($"{GuardWitnessesCode} native-smoke guard-witness NONE map={_readyMapName} (no blow of {tried} objects near a guard was witnessed as an attempt)");
