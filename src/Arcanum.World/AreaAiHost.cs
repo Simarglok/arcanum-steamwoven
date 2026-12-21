@@ -2346,7 +2346,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var source = new AreaRouteSource(Steps, _scene.Chart, MovedRecords);
         var chart = ToChart(from);
         var direction = RoutePlanner.Toward(chart, ToChart(next));
-        var assessment = source.Snapshot.Assess(source.Snapshot.Request(source.Chart.ToWorld(chart), source.Chart.ToWorld(ToChart(next)), GridReplay.MapDirection(direction)), null);
+        var assessment = source.Snapshot.Assess(source.Snapshot.Request(source.Chart.ToWorld(chart), source.Chart.ToWorld(ToChart(next)), GridReplay.MapDirection(direction)), PassagesFor(AiSchedulerRules.Pc)?.Invoke());
         return assessment.Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open && assessment.WindowJump is not null;
     }
 

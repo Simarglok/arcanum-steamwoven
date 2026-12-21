@@ -463,7 +463,9 @@ public static partial class AiExecutorRules
             return ms <= 0 ? End(AiExecutorReason.StepBlocked) : new(Move.Next, 2, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = index + 1 });
         }
         // Nodes 2 and 3: the begun step has to end (the body holds a step it only queued).
-        if (index > 0 && index <= goal.Path.Length && goal.Path[index - 1] != at) return new(Move.Wait, goal.Node, Delay: HeroRoutePollMs);
+        // A step the body only queued (it begins at the end of the step under way) is waited for; one it dropped ends the run, as the walk's own step node ends it.
+        if (index > 0 && index <= goal.Path.Length && goal.Path[index - 1] != at)
+            return world.StepPending(at, goal.Path[index - 1]) ? new(Move.Wait, goal.Node, Delay: HeroRoutePollMs) : End(AiExecutorReason.StepBlocked);
         if (goal.Node == 2 && index < goal.Path.Length)
         {
             var ms = world.BeginStep(at, goal.Path[index], running);

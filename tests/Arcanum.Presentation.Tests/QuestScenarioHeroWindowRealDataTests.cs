@@ -38,6 +38,6 @@ public sealed class QuestScenarioHeroWindowRealDataTests
         Assert.IsTrue(steps.All(s => AiExecutorRules.Distance(s.From, s.To) == 1 && (s.From.X == s.To.X || s.From.Y == s.To.Y)), "a window is jumped on a cardinal step");
         // The installed windows hold a portal: the jump opens it first (goal 11), so the window goal and the door goal meet on every one of them.
         var closed = steps.Count(s => host.ClosedDoorBetween(AiSchedulerRules.Pc, s.From, s.To) is not null);
-        Assert.IsTrue(closed > 0, "a window step whose portal is closed and idle");
+        Assert.AreEqual(steps.Count, closed, "every installed window step near the town lies over a closed, idle portal");
     }
 }

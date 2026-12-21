@@ -362,6 +362,13 @@ public sealed class HeroWalkGoalsTests
         queued.At = new(11, 10); queued.Pending = null;
         Assert.AreEqual(AiExecutorReason.NoWalkStep, Drive(step.Run!, queued)[^1].Step.Reason);
 
+        // A step the body queued and then dropped (no tile entered, nothing pending) ends the run, as the walk's own step node does.
+        var dropped = new World { Facing = 5, WindowTo = new(11, 10), Queue = true };
+        var drop = AiExecutorRules.StepHeroWalk(run, dropped);
+        for (var i = 0; i < 5 && !drop.Ended && dropped.Pending is null; i++) drop = AiExecutorRules.StepHeroWalk(drop.Run!, dropped);
+        dropped.Pending = null;
+        Assert.AreEqual(AiExecutorReason.StepBlocked, Drive(drop.Run!, dropped)[^1].Step.Reason);
+
         var refused = new World { Facing = 5, WindowTo = new(11, 10), RefuseStep = true };
         Assert.AreEqual(AiExecutorReason.StepBlocked, Drive(run, refused)[^1].Step.Reason);
         Assert.AreEqual(new CellCoord(10, 10), refused.At);
