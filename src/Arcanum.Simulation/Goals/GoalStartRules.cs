@@ -16,7 +16,7 @@ public enum GoalStarterKind
     Attack,
     /// <summary>The throw starter 0x434F80 (goal 37): level 3, refuses a duplicate.</summary>
     Throw,
-    /// <summary>The spread-out starter 0x436960 (goal 69): level 3, refuses a duplicate.</summary>
+    /// <summary>The spread-out starter 0x436960 (goal 69): level 3; its equal-run test is the executor's (keeps or restarts the equal run, ARC-SCRIPT-1423).</summary>
     SpreadOut,
     /// <summary>The stun starter 0x4357B0 (goal 57): level 4, then the goal's own priority 1.</summary>
     Stun,

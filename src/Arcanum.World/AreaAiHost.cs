@@ -1892,7 +1892,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     }
 
     // The interrupt plan of the starter that builds a run with this bottom goal (GS12, GS13): level 3 for the walks, runs, follow, attack, throw and spread out (with the
-    // duplicate refusal for the last four); every other start interrupts at its goal's own priority (the cast, skill, item, pickup and flee goals are 3).
+    // duplicate refusal for the follow, attack and throw starters; spread out tests an equal run in its executor starter); every other start interrupts at its goal's own priority (the cast, skill, item, pickup and flee goals are 3).
     internal static GoalStartPlan StarterPlan(GoalType goal) => goal switch
     {
         GoalType.MoveToTile => GoalStarters.Walk,
