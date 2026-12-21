@@ -44,9 +44,9 @@ arts that change without extra frames, the differences from the original and the
 | `MARK2` | 4 | world map markers, 2 frames, frame 0 only drawn |
 | `VIAL` | 2 | health and fatigue vials, 15 frames, frame 0 only drawn |
 | `VALUE` | 1 | alignment needle, 21 frames, frame set by the value |
-| `ANIM` | 4 | cursor and hover rings animated by time |
+| `ANIM` | 5 | cursor and hover rings animated by time, and the load indicator (601) stepped by sector load steps |
 | `WAYPOINT` | 1 | waypoint diamond (`wp_iso`) |
-| `UNREAD` | 6 | multi-frame arts no code or ledger row draws |
+| `UNREAD` | 5 | multi-frame arts no code draws (dead, OF13 to OF16) |
 | **Total** | **248** | the table's rows |
 
 Besides these, [table B](#arts-that-change-without-extra-frames) lists the arts that change by being swapped, cropped or
@@ -94,31 +94,28 @@ The per-art rows (frame meaning, trigger, timing, windows, ledger rows) are in t
 | `MARK2` | 2 | 0 the marker, 1 the same with a yellow outline (a highlight) | nothing read draws frame 1 | none | 204 to 206, 814 | WM15, WM129 |
 | `VIAL` | 15 | the liquid (frame 0 drawn; 1 to 14 never asked for) | health (poison swaps in 17) and fatigue values set the **fill height**, not the frame | none | 18 `redvial`, 19 `bluvial` | PA1 to PA3, CH7 |
 | `VALUE` | 21 | one needle angle per alignment step (-100 to +100 in tens) | frame = trunc(stat 19 / 10) / 10 + 10 | none | 254 `align` | CHW5 |
-| `ANIM` | 7 / 15 / 14 | one looping animation | `spellcur` while the target cursor is up; the rings while a creature is under the pointer | 100 ms a frame (10 fps); 66 ms a frame (15 fps) | 21, 467, 468, 555 | CU1, CU5, OH2, OH4, OH21 |
+| `ANIM` | 7 / 15 / 14 / 30 | one looping animation | `spellcur` while the target cursor is up; the rings while a creature is under the pointer | 100 ms a frame (10 fps); 66 ms a frame (15 fps); 601 steps once per sector load step (OF15), no timer | 21, 467, 468, 555 | CU1, CU5, OH2, OH4, OH21 |
 | `WAYPOINT` | 16 | a diamond with the waypoint's index 0 to 15 | frame = the waypoint's index in its object list (capped at the last frame) | none | 672 `wp_iso` | export read F0, below |
-| `UNREAD` | 9 / 7 / 30 / 16 / 15 / 8 | art no code read draws | none known | none | 256, 334, 601, 197, `hovercompass`, 673 | OF11, WM64, UA2 |
+| `UNREAD` | 9 / 7 / 16 / 15 / 8 | art no code draws (dead, OF13 to OF16) | none | none | 256, 334, 197, `hovercompass`, 673 | OF13, OF14, OF16 |
 
 ### What is not drawn by anything
 
 `UNREAD` and the unused rows are listed so the kit does **not** produce them (K7):
 
-- **256 `Item_Dam`** (9 frames, black to red, 31 × 31), **334 `CharGears`** (7 near-identical frames of a 71 × 379 chain),
-  **673 `wp_td`** (8 frames of a top-down direction marker): no ledger row, and none of the 115 distinct hexadecimal immediate arguments of the
-  art builder 0x504330 in the decompiled export is 256, 334 or 673 (the builder is the only way to name an art by number, UA1; 93 of
-  the 316 calls pass a computed value, so a table or base-plus-index use is not ruled out, UA2).
-- **601 `loadindicator`** (30 frames, 15 fps): built by the indicator modules and by the combat interface init, but nothing draws
-  it (OF11, CH6); no reader that draws it was found.
-- **197 `CompassN`** (16 frames): loaded by the world map init with `Cmps_Bse` (WM64), use not read (F0).
-- **`hovercompass`** (15 frames, 114 × 78): a file with no `interface.mes` number, so the builder cannot name it (OF1).
+- **Verdicts of [#2977](https://github.com/Simarglok/arcanum-steamwoven/issues/2977)** (exe read 2026-12-21, F0, ledger [OF12 to OF16](../research/ledger/ui-audio.md#open-facts-of-the-steamwoven-interface-census-arc-res-2490)): **only 601 is drawn in play.**
+- **256 `Item_Dam`** (9 frames, black to red, 31 x 31), **334 `CharGears`** (7 near-identical frames of a 71 x 379 chain),
+  **673 `wp_td`** (8 frames of a top-down direction marker): **dead** (OF13). No immediate, no examined table entry and no bounded base-plus-index use
+  reaches them (the base-plus-index calls of the art builder 0x504330 were bounded; about 60 of the 316 calls pass a global or table value that was not traced and stay on UA2, so medium-high).
+- **601 `loadindicator`** (30 frames, 40 x 50): **drawn in play** (OF15). The load indicator module (not the combat interface copy, which
+  stays unpresented) draws it at the window's top right while a sector loads, one frame per load step (not a 15 fps timer), unless the
+  fade-out counter holds it off. This extends OF11 by tracing the presentation of the separate load indicator module (0x4BB9A0); OF11 and CH6 stay right for the combat interface copy.
+- **197 `CompassN`** (16 frames) and **196 `Cmps_Bse`**: **dead** (OF14). Loaded by the world map init into locals; the compass frame result goes to an empty function.
+- **`hovercompass`** (15 frames, 114 x 78): **dead** (OF16), never loaded (no `interface.mes` row, no string in the exe).
 - **236, 237** (`Scrll_UP`, `Scrll_DWN`): unused (OF7). **The 8 extra logbook tabs** (`tab_*`, no number) and the old labels 133
   to 136 (`intcedit`, `intinven`, `intlog`, `intmap`), 257 and 258 (`SP_Minus`, `SP_Plus`), 289 `Trap_Button`, 751 and 752
   (`BookmarkButt`, `UnBookmarkButt`), 9 and 10 (`m_dnbut`, `m_upbut`) have no window row in the census and no reader in the
   ledger (F0).
-- **672 `wp_iso`** (new read, F0, one reader): the module at 0x4BFCE0 (init), 0x4BFE00 (draw dispatch), 0x4C0140 (draw), 0x4C0280 (position helper)
-  and 0x4C00D0 (a walker that calls a callback) walks the object list 0x11F of the sector and draws one diamond at each waypoint, frame = its index capped at 15,
-  unless the module flag at 0x5FC640 is 1. **The init sets that flag to 0, so the overlay is on by default** and is off only if 0x4BFDB0 is
-  called with 1; who calls it, and whether retail sectors carry waypoint lists in that object list, is not read, so "never drawn in play" is not shown. It looks like a waypoint overlay for the editor or debugging. `wp_td` (673) sits next to it in the same art range and a
-  base-plus-1 use by the same module is plausible; both go to [#2977](https://github.com/Simarglok/arcanum-steamwoven/issues/2977) before the kit ignores them ([#2977](https://github.com/Simarglok/arcanum-steamwoven/issues/2977)).
+- **672 `wp_iso`** (F0, [OF12](../research/ledger/ui-audio.md#open-facts-of-the-steamwoven-interface-census-arc-res-2490)): **editor only, never drawn in a retail game.** The waypoint module (init 0x4BFCE0, draw dispatch 0x4BFE00, draw 0x4C0140) builds the art in the game too, but the dispatch is reached only through the render callback that the library installs when the start structure's editor flag is non-zero, and the game start clears that flag. The word 0x5FC640 is the view type, not a debug switch (the earlier "overlay is on by default" reading was wrong); what it would draw is the editor's selected objects only. `wp_td` (673) is not used by the module (OF13).
 
 ## Arts that change without extra frames
 
@@ -162,7 +159,8 @@ The original look is the original's frames and rules; the Steamwoven look is the
 | 18, 19 vial overflow | a fill above 88 (current above the maximum) draws from a lower art row; a dead PC draws the empty art over more rows (PA3) | the viewer clamps the overflow | technical drawing quirk, not kit |
 | combat interface | action point lamps only (CH6: no turn order list) | the viewer adds a list of the round's participants (Steamwoven rule mode) | not an art; no kit part |
 | Buttons with a hover look | three frames as the original | the three frames, drawn as the original (GB4) | disabled states: **none in the original** |
-| 601, 197, 256, 334, 672, 673, `hovercompass` | not drawn (or not read) | not drawn | no kit part |
+| 197, 256, 334, 672, 673, `hovercompass` | never drawn in play (dead or editor only, OF12 to OF14, OF16) | not drawn | no kit part |
+| 601 `loadindicator` | drawn at the top right while a sector loads, one frame per load step (OF15) | not drawn | **kit part needed once the owner wants it** (K7 released for 601, see below) |
 
 ## Proposal for the kit (AC3)
 
@@ -189,7 +187,7 @@ Kinds of production, from the cheapest to the most special. Every rule keeps the
   from its own crop; a lamp is one lit and one dim part per colour, the 20 lamps are one part placed 20 times, the schematic slot
   states 830 and 831 are two hardware overlays at the original coordinates (579, 181) and (579, 277), the marker pair is frame 0 only
   (frame 1 is added only if a hover highlight is ever wanted).
-- **K5 Animation sheet** (`ANIM`). One sheet of the frames in order, generated together, played by the same timer:
+- **K5 Animation sheet** (`ANIM`). One sheet of the frames in order, generated together, played by the same timer (601, the load indicator, is stepped by load steps, not by a timer):
   the hover rings (467 and 468 together, plus 555 so the three loops match) at **66 ms a frame**, 15 frames, 14 for `hoverattack`.
   The tint stays in code. The rings and the cursors are Legacy today (AC2); the sheet is only needed if the owner moves them to the kit.
 - **K6 Value layer** (`VIAL`, `VALUE`, table B gauges). The value drives the layer, not a frame sequence (SWI-KIT-6): the vial is
@@ -197,7 +195,7 @@ Kinds of production, from the cheapest to the most special. Every rule keeps the
   over the top part, and **the poisoned yellow is its own liquid layer**; the alignment needle is **one needle rotated by the value
   in code** (21 steps) or one 21-frame sheet generated together; the clock is a strip plus eight moon pictures, the experience strip
   eleven pieces. The 14 unused vial frames are not made.
-- **K7 Hold** (`UNREAD`, `WAYPOINT`, unused arts): no part is made until a reader is found. The kit manifest lists them as
+- **K7 Hold** (`UNREAD`, `WAYPOINT`, unused arts): no part is made; #2977 confirmed the hold for 672, 673, 256, 334, 197, 196 and `hovercompass` (dead or editor only) and **released it for 601** (drawn in play, OF15). The kit manifest lists them as
   `status: unused` so a later reading cannot lose them.
 
 Ordering for production (SWI-KIT-7): the buttons and glyphs come before the icons and cursors; this census adds that **the sheet of a
@@ -214,8 +212,7 @@ and the largest batch (their bevel pair is two parts).
    buttons? Needed before the 88 icons are produced; [#2978](https://github.com/Simarglok/arcanum-steamwoven/issues/2978).
 4. **College tabs: the selected frame.** CHW F0: the viewer uses the pressed frame for the selected tab; read by [#2978](https://github.com/Simarglok/arcanum-steamwoven/issues/2978) too.
 5. **Do the rings and cursors move to the kit?** Today Legacy by owner decision (2026-11-07); one decision for K5 and the cursor set.
-6. **`wp_iso` and the unread arts** (256, 334, 673, 197, `hovercompass`, 601): one exe read to decide whether any is ever drawn in
-   retail play. Filed as [#2977](https://github.com/Simarglok/arcanum-steamwoven/issues/2977); nothing blocks the kit on it.
+6. **`wp_iso` and the unread arts**: answered by [#2977](https://github.com/Simarglok/arcanum-steamwoven/issues/2977) (OF12 to OF16): all dead or editor only except 601, which retail play draws during sector loads; whether and how the viewer shows it is a separate issue.
 7. **Frame differences per plate size** are measured from the original's frames when the kit manifest is built
    ([#2454](https://github.com/Simarglok/arcanum-steamwoven/issues/2454)); this note only states the rule (no global sign).
 8. **K1 or K2 per plate size.** The threshold above (about four arts) is a proposal; the owner confirms it or asks for K1 everywhere.

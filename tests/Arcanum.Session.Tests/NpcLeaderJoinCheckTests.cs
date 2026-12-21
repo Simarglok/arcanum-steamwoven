@@ -61,4 +61,29 @@ public sealed class NpcLeaderJoinCheckTests
         Assert.AreEqual(GameSessionDisposition.NoChange, owner.StopAttacking(owner.Version, new() { Combatant = SessionCombatant.Critter(Imp) }).Disposition);
         Assert.IsFalse(owner.QueryDanger(Imp).Flags.HasFlag(DangerFlags.NoAttack));
     }
+
+    // ARC-WORLD-2611 (0x441260; ledger SWB9): the walk lists every direct follower first, then each one's own tree, not depth-first.
+    [TestMethod]
+    public void The_follower_tree_lists_the_direct_followers_first_then_each_ones_own_tree()
+    {
+        using var owner = Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Mage).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Imp).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, Summon, Mage).Disposition);
+        CollectionAssert.AreEqual(new[] { Mage, Imp, Summon }, owner.QueryFollowerTree("pc").ToArray(), "[A, B, subA]");
+    }
+
+    // ARC-WORLD-2611 (OL16, 0x4AA7A0): a follower that waits under its NPC leader has left the leader's array, so the walk skips it and the follower tree under it.
+    [TestMethod]
+    public void A_follower_waiting_under_a_companion_and_its_own_followers_are_left_out_of_the_tree()
+    {
+        using var owner = Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Mage).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, Summon, Mage).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, Imp, Summon).Disposition);
+        CollectionAssert.AreEqual(new[] { Mage, Summon, Imp }, owner.QueryFollowerTree("pc").ToArray());
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, Summon).Disposition);
+        Assert.IsTrue(owner.QueryCompanion(Summon).WaitFlag);
+        CollectionAssert.AreEqual(new[] { Mage }, owner.QueryFollowerTree("pc").ToArray(), "the waiting follower and the one under it are out");
+    }
 }

@@ -3,9 +3,7 @@
 Status: **requirements, rewritten 2026-11-19** (work item ARC-DOC-2893, [#2893](https://github.com/Simarglok/arcanum-steamwoven/issues/2893)) after the owner's verdict on the column check ([#2892](https://github.com/Simarglok/arcanum-steamwoven/issues/2892)); first written 2026-11-16 (ARC-UI-2447). The decision and its reasons are in
 the [ADR](steamwoven-interface-adr.md); this page says what to build and how it is checked. Epic:
 [#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446). Every requirement has an id `SWI-<area>-<n>`;
-issues and PRs cite the ids. Values marked *provisional* are fixed by the named owner decision. **State at 2026-11-19:** the column model of the layout is merged ([#2889](https://github.com/Simarglok/arcanum-steamwoven/issues/2889)); the viewer draws the column in
-[#2890](https://github.com/Simarglok/arcanum-steamwoven/issues/2890) (play screen and windows; by owner decision it already carries the 4:3 scale rule of SWI-LAY-1..3, and its PR lists which points of [#2925](https://github.com/Simarglok/arcanum-steamwoven/issues/2925) it covers) and [#2891](https://github.com/Simarglok/arcanum-steamwoven/issues/2891) (full-screen menus); #2925 completes the rule (the follower group at the window's edge and the points #2890 leaves);
-[#2936](https://github.com/Simarglok/arcanum-steamwoven/issues/2936) puts the Original look in the same composition; [#2926](https://github.com/Simarglok/arcanum-steamwoven/issues/2926) removed the full-width layout (the model, the viewer's side boards and backdrops, the layout option and the smoke variants; 2026-11-20). The kit's tools (manifest, bake, assembly) and the runtime composition ([ARC-UI-2461](#the-kit-runtime-arc-ui-2461)) are built; no production batch has run yet, so without a kit the viewer draws the HD pack's frames of the original art (the generated chrome was removed by [#3143](https://github.com/Simarglok/arcanum-steamwoven/issues/3143), 2026-11-25). The rules below are the target; the [superseded rules](#superseded-rules-of-2026-11-16) are what the 2026-11-16 text said.
+issues and PRs cite the ids. Values marked *provisional* are fixed by the named owner decision. **Current state (2026-12-21):** the column layout is built and the full-width layout is removed ([#2890](https://github.com/Simarglok/arcanum-steamwoven/issues/2890), [#2891](https://github.com/Simarglok/arcanum-steamwoven/issues/2891), [#2925](https://github.com/Simarglok/arcanum-steamwoven/issues/2925), [#2926](https://github.com/Simarglok/arcanum-steamwoven/issues/2926)); the kit's tools and the runtime composition ([ARC-UI-2461](#the-kit-runtime-arc-ui-2461)) are built; a missing kit part falls back to the HD pack's frame of the original art, then to the Legacy frame (the generated chrome was removed by [#3143](https://github.com/Simarglok/arcanum-steamwoven/issues/3143), 2026-11-25). Progress of the kit and its production batches is tracked in epic [#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446). The rules below are the target; the [superseded rules](#superseded-rules-of-2026-11-16) are what the 2026-11-16 text said.
 
 ## Terms
 
@@ -624,7 +622,7 @@ its issue).
 ## Work breakdown
 
 One issue is one work item ([Definition of Ready](../workflow/tasks.md#definition-of-ready)); the issues carry the
-acceptance criteria. Start any issue that is `status:ready`; the order below is the dependency order. State at 2026-11-19.
+acceptance criteria. Start any issue that is `status:ready`; the order below is the dependency order (a snapshot of 2026-11-19; the current state is in epic [#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446)).
 
 | Phase | Issue | Result | Blocked by |
 | --- | --- | --- | --- |
