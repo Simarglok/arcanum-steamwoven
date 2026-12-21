@@ -315,15 +315,19 @@ public sealed class AreaBarter
     /// <summary>ARC-WORLD-3118: the attached map whose seed lists the merchant: the shown map's, or for a companion carried here its home map (the map of its rows, wield context and restock).</summary>
     private SessionMapId HolderMap() => _session.QueryNpcHolder(Merchant.Entity)?.Map ?? _session.QueryActor().Map;
 
-    /// <summary>The hero buys a merchant's item (all units of a stack) at its quote.</summary>
+    /// <summary>
+    /// The hero buys a merchant's item at its quote: all units of a stack, or <paramref name="units"/> of it (ARC-UI-3343, ledger QW1, QW5: the barter asks the quantity of
+    /// an ammunition stack of more than one unit in both directions; 0 moves nothing and says so, a count above the stack is refused). A single item takes no count.
+    /// </summary>
     [OriginalFunction(0x575200, OriginalFunctionScope.Partial)]
-    public AreaBarterTrade Buy(string entity)
+    public AreaBarterTrade Buy(string entity, int? units = null)
     {
         var view = View();
         // ARC-UI-1926: a worn item of the merchant (its doll view) is taken from the merchant itself, never from the substitute container.
         var worn = view.WornWares.FirstOrDefault(item => item.Entity == entity);
         var line = worn ?? view.Wares.FirstOrDefault(item => item.Entity == entity);
         if (line is null) return Refused("not one of the merchant's wares");
+        if (Counted(line, units) is { } counted) line = counted; else return Refused(units == 0 ? "nothing bought: 0 units" : "not that many units");
         if (line.Quote.Price == 0 && !Merchant.Follower) return Refused($"won't sell ({line.Quote.Refusal})");
         if (_session.QueryGold() < line.Quote.Price) return Refused("not enough money");
         var result = _session.BarterBuy(_session.Version, Merchant.Entity, entity, line.Count, Merchant.Follower ? 0 : line.Quote.Price, line.Kind,
@@ -332,11 +336,12 @@ public sealed class AreaBarter
         return Settle(TradeDirection.PcBuys, line, result);
     }
 
-    /// <summary>The hero sells one of its items (all units of a stack) at its quote, at most the merchant's coins.</summary>
-    public AreaBarterTrade Sell(string entity)
+    /// <summary>The hero sells one of its items (all units of a stack, or <paramref name="units"/> of it, ARC-UI-3343) at its quote, at most the merchant's coins.</summary>
+    public AreaBarterTrade Sell(string entity, int? units = null)
     {
         var line = View().Hero.FirstOrDefault(item => item.Entity == entity);
         if (line is null) return Refused("not one of the hero's items");
+        if (Counted(line, units) is { } counted) line = counted; else return Refused(units == 0 ? "nothing sold: 0 units" : "not that many units");
         if (line.Quote.Price == 0 && !Merchant.Follower) return Refused($"won't buy ({line.Quote.Refusal})");
         var price = Merchant.Follower ? 0 : TradeRules.SalePayment(line.Quote.Price, _session.QueryNpcGold(Merchant.Entity) ?? 0);
         var result = _session.BarterSell(_session.Version, Merchant.Entity, entity, line.Count, price, line.Kind,
@@ -516,6 +521,15 @@ public sealed class AreaBarter
         }
         var verb = direction == TradeDirection.PcBuys ? "bought" : "sold";
         return new(result, line.Count, total, change, $"{verb} {line.Text} for {total}" + AreaInventoryHost.OnTileNote(result, direction == TradeDirection.PcBuys) + (change == 0 ? "" : $" (reaction {change:+0;-0})"));
+    }
+
+    /// <summary>ARC-UI-3343: the line for <paramref name="units"/> of a stack (the whole line when none is asked); null for a count of 0 (the request returns before any move, QW5) or one above
+    /// the stack, and for any count on a line that is not a stack.</summary>
+    private static AreaBarterLine? Counted(AreaBarterLine line, int? units)
+    {
+        if (units is not { } count) return line;
+        if (count < 1 || count > line.Count || !line.Stack && count != line.Count) return null;
+        return count == line.Count ? line : line with { Count = count, Text = line.Text.Replace($" ×{line.Count}", count > 1 ? $" ×{count}" : "") };
     }
 
     private AreaBarterTrade Refused(string text) =>

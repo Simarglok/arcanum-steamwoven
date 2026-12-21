@@ -334,7 +334,7 @@ dialog start), [BW6](../research/ledger/ui-audio.md#barter-window-art-arc-ui-064
   script condition `is identified` still read the stored flag.
 - **Buy-object script** (point 17): not run; a merchant that has one refuses every sale below Expert haggle. The original runs it at
   every sale quote (twice below Expert), so its side effects repeat on hover.
-- **Count dialog** for stacks: a stack trades whole. **Quote and refusal lines** (`gd_npc_*` 800–1499 and 4600, "not enough money" from
+- **Count dialog** for stacks (ARC-UI-3343, ledger QW1–QW6): a press, a drag or a release on an ammunition stack of more than one unit, bought or sold, opens the quantity window (interface mode 13 over the barter window; the bottom strip's pane, or the diagnostic row); Accept trades the count shown at the unit quote × count (`AreaBarter.Buy/Sell(entity, units)`), Cancel and a count of 0 move nothing, a stack of one unit trades at once. **Quote and refusal lines** (`gd_npc_*` 800–1499 and 4600, "not enough money" from
   `gd_cls_*`): the window prints its own text. **Gambling** (FR-ITEM-019): see [Gambling](#gambling-arc-ui-1740); the opening shop's docked window has the bet box too ([ARC-UI-1806](#gambling-in-the-opening-shop-arc-ui-1806)).
 - **Paperdoll**: the merchant's worn items are not offered (the original reaches them only through its paperdoll); the follower menu and
   follower cycling open nothing.

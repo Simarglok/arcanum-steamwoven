@@ -3351,7 +3351,7 @@ A conversation reply `b:` ends the talk and opens a diagnostic barter window wit
 effectiveness and training, the merchant's reaction, price multiplier and buy list (`Listed`, `Everything`, `None`, `Emptied`), a fence and
 a buy-object script; the left column has a `Sell:` button per hero item with its sale quote, the right column a `Buy:` button per
 merchant ware (not worn, not coins) with its buy quote; a quote of 0 shows its reason (`NotDealt`, `WontSell`, `Stolen`, ...) and its
-button is disabled; a follower's window is free. A stack trades whole at the unit price × units. A trade runs through the session,
+button is disabled; a follower's window is free. A stack of more than one unit asks the quantity first (ARC-UI-3343) and trades the count asked at the unit price × units. A trade runs through the session,
 prints `sold …`/`bought … for N` with a reaction change, or `not enough money`, `won't buy (…)`, `the merchant cannot pay`, and requests
 the trade sound 8158. Like the schematic window it is modal (gate closed, clock paused, a walk stopped) and owns every key: `Escape`, a
 controller cancel or `Close` closes it. A quick load, a map change or a dead hero closes it. The inventory sources and every item
@@ -3371,7 +3371,7 @@ flags, as the loot window's; the merchant's even when a substitute container is 
 (8, 168) scrolled by the mouse wheel (largest scroll 5, or 89 for a container), the hero's grid, counts and drop and use boxes as in its
 own window, the gamble box 345 at (703, 236), and the round view at (16, 17) with art 231 (the open centres the camera on the PC). A
 merchant's item pressed and released on the hero's grid is bought, a hero's item released on the merchant's grid sold, both through the
-trades above (trade sound, messages on the quote line; PROJECT: a bought item goes to the hero's first free cells, a stack trades whole);
+trades above (trade sound, messages on the quote line; PROJECT: a bought item goes to the hero's first free cells; ARC-UI-3343: an ammunition stack of more than one unit asks the quantity in both directions);
 a right release on an item moves it to the other side the same way (IW36); anything else goes back. A pointer resting on an item puts its quote on the quote line (PROJECT text `Buy NAME: N` / `Sell NAME: N` /
 `… no price (REASON)`; the original prints a generated phrase of the merchant's); the next quote replaces a trade message, as the
 original's hover rewrites its line. A left release in the round view closes the window. ARC-UI-1120 (HK25, BW6): a pointer resting on an item first runs the item's examine script for the hero and draws its window while the bars show (the quote follows either way), and the cycle buttons 757 / 758 of the follower background switch the window to the previous or next follower ([barter runtime](../world/barter-runtime.md#follower-cycle-and-examine-arc-ui-1120)). The debug-only `Diagnostic view` switch below the frame (ARC-UI-2764)

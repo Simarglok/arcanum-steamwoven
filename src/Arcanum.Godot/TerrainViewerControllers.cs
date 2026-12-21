@@ -128,7 +128,7 @@ public partial class TerrainViewerApp
         }
         _promptPanel.OffsetLeft = _promptPanel.OffsetRight = shift;
         _promptPanel.OffsetTop = _promptPanel.OffsetBottom = bottom;
-        _promptPanel.Modulate = inStrip && _inventoryPanel is { Quantity: not null } ? new Color(1, 1, 1, 0) : Colors.White;
+        _promptPanel.Modulate = inStrip && AskingQuantityHost is { Quantity: not null } ? new Color(1, 1, 1, 0) : Colors.White;
     }
 
     private protected void EnsurePromptStrip()
