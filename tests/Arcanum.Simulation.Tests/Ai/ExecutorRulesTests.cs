@@ -1148,6 +1148,50 @@ public sealed class ExecutorRulesTests
         CollectionAssert.AreEqual(new[] { "please move oid:b from " + Npc, "please move oid:a from " + Npc }, world.Calls.Where(c => c.StartsWith("please", StringComparison.Ordinal)).ToArray());
     }
 
+    // ARC-AI-1351 (TS9, C10, VB1-1): the follow starter's in-range branch and its kept-run branch call the step apart with the follower as source; a start does not.
+    [TestMethod]
+    public void TheFollowStarterAsksTheStepApartInRangeAndWhenAnEqualRunIsKeptButNotWhenItStarts()
+    {
+        var world = Arena(1);
+        world.State = DangerState.None;
+        world.Leaders[Npc] = Leader;
+        world.At[Npc] = new(10, 10);
+        world.Sharers.AddRange([Critter(Npc, 5), Critter("oid:a", 2), Critter("pc", 1, pc: true)]);
+        // Beyond the range the follow starts and nobody is asked.
+        world.At[Leader] = new(20, 10);
+        var follow = AiExecutorRules.Perform(world, Npc, null, null, null, null);
+        Assert.IsTrue(follow.Started);
+        Assert.AreEqual(0, world.Calls.Count(c => c.StartsWith("please", StringComparison.Ordinal)));
+        // The kept run: the follower holds its follow run, so it is busy and is not asked; the other critters on its tile are (the PC stays).
+        world.Sharers.Clear();
+        world.Sharers.AddRange([Critter(Npc, 5, busy: true), Critter("oid:a", 2), Critter("pc", 1, pc: true)]);
+        var kept = AiExecutorRules.Perform(world, Npc, null, null, null, follow.Run);
+        Assert.AreEqual(AiStartRefusal.AlreadyQueued, kept.Refusal);
+        CollectionAssert.AreEqual(new[] { "please move oid:a from pc" }, world.Calls.Where(c => c.StartsWith("please", StringComparison.Ordinal)).ToArray());
+        world.Calls.Clear();
+        world.Sharers.Clear();
+        world.Sharers.AddRange([Critter(Npc, 5), Critter("oid:a", 2), Critter("pc", 1, pc: true)]);
+        // In range: the same call.
+        world.Calls.Clear();
+        world.At[Leader] = new(14, 10);
+        Assert.AreEqual(AiStartRefusal.LeaderNear, AiExecutorRules.Perform(world, Npc, null, null, null, null).Refusal);
+        CollectionAssert.AreEqual(new[] { "please move oid:a from pc", "please move " + Npc + " from pc" }, world.Calls.Where(c => c.StartsWith("please", StringComparison.Ordinal)).ToArray());
+        // A busy follower is not counted (its run holds it), so a lone free critter asks nobody.
+        world.Calls.Clear();
+        world.Sharers.Clear();
+        world.Sharers.AddRange([Critter(Npc, 5, busy: true), Critter("oid:a", 2)]);
+        AiExecutorRules.Perform(world, Npc, null, null, null, null);
+        Assert.AreEqual(0, world.Calls.Count(c => c.StartsWith("please", StringComparison.Ordinal)));
+        // A start gate refusal (not the actor in a round) calls nothing, as in the original (the gate comes first).
+        world.Calls.Clear();
+        world.Sharers.Clear();
+        world.Sharers.AddRange([Critter(Npc, 5), Critter("oid:a", 2)]);
+        world.Round = true;
+        world.Actor = "oid:a";
+        Assert.AreEqual(AiStartRefusal.LeaderNear, AiExecutorRules.StartFollow(world, Npc, Leader, null).Refusal);
+        Assert.AreEqual(0, world.Calls.Count(c => c.StartsWith("please", StringComparison.Ordinal)));
+    }
+
     [TestMethod]
     public void TheStepApartNeedsTwoLivingIdleCrittersAndAsksNobodyOtherwise()
     {

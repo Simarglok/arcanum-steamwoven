@@ -356,7 +356,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private const uint DontDraw = 0x100, ObjectInvisible = 0x200, Invulnerable = 0x400000, OffObject = 0x2;
     private const uint Undead = 0x4, Animal = 0x8, SleepingFlag = 0x1000, NoFleeFlag = 0x8000000, NonLethal = 0x10000000, AnimalEnshrouded = 0x40000000;
     private const uint NighInvulnerable2 = 0x200, AutoAnimates2 = 0x2, DarkSight2 = 0x800;
-    private const uint InvisibleSpell = 0x1, DetectsInvisibleSpell = 0x200, StonedSpell = 0x10000, EntangledSpell = 0x1000000, MindControlledSpell = 0x8000000, EnshroudedSpell = 0x20000000;
+    private const uint InvisibleSpell = 0x1, DetectsInvisibleSpell = 0x200, StonedSpell = 0x10000, EntangledSpell = 0x1000000, MindControlledSpell = 0x8000000, EnshroudedSpell = 0x20000000, PolymorphedSpell = 0x20000;
     private const uint WaitingHereNpc = 0x8, KillOnSightNpc = 0x100, KosOverrideNpc = 0x800, GeneratorNpc = 0x80000, AloofNpc = 0x20000;
     // ARC-WORLD-102: critter flag MECHANICAL and NPC flag CAST_HIGHEST (field 0x118, read in 0x4AE720).
     private const uint MechanicalFlag = 0x20000000, CastHighestNpc = 0x40000;
@@ -4247,13 +4247,16 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public string? PcLeader(string npc) => npc == Pc ? null : _session.QueryPcLeader(npc);
     public bool Waiting(string npc) => _session.QueryCompanion(npc).WaitBit;
     /// <summary>ARC-DEV-170 (B06): the routine of a leaderless NPC (the non-combat perform's branch, 0x4AC583): the unforced waypoint step, the unforced standpoint step when it answered 0
-    /// (WS11), each starting the walk goal to the waypoint or the standpoint; when both answered 0, an auto-animator's fidget start (0x435CE0, ARC-COMBAT-4061). Left out (NOT READY): the step apart
-    /// (0x4364D0) after both answered 0 and the 1 in 100 bark (0x4A8F90).</summary>
+    /// (WS11), each starting the walk goal to the waypoint or the standpoint; when both answered 0, an auto-animator's fidget start (0x435CE0, ARC-COMBAT-4061) and then, whether or not a
+    /// fidget started, the step apart (0x4364D0, ARC-AI-1351). Left out (NOT READY): the 1 in 100 item pickup (0x4A8F90, IV92).</summary>
     public void RunRoutine(string npc)
     {
         if (RunRouteStep(npc, NpcRouteRules.UnforcedWaypoints, waypoints: true)) return;
         if (!RunRouteStep(npc, facts => NpcRouteRules.UnforcedStandpoint(facts, () => _session.AiRolls.Roll(AiRollPurpose.StandpointHourRoll, 1, NpcRouteRules.HourRollSides) == 1), waypoints: false))
+        {
             HoldAutoAnimatorFidget(npc);
+            AiTileSharerRules.StepApart(this, npc);
+        }
     }
 
     public bool StartBackOff(string npc, string? target) =>
@@ -5077,9 +5080,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         catch (ArgumentException) { return null; }
     }
 
-    /// <summary>ARC-AI-4169 (ledger DN1, 0x45F550 → 0x4AEB10): whether the NPC may handle portals: slot 16 of its AI parameter row; an NPC whose row is not readable here may.</summary>
+    /// <summary>ARC-AI-4169 (ledger DN1, 0x45F550 → 0x4AEB10): whether the NPC may handle portals: slot 16 of its AI parameter row; an NPC whose row is not readable here may. ARC-SCRIPT-2888 adds the polymorph test of the step test's own flag builder (<see cref="Polymorphed"/>), which is not part of that function.</summary>
     [OriginalFunction(0x4AEB10, OriginalFunctionScope.Partial)]
-    public bool MayHandlePortals(string npc) => Row(npc) is not { } row || row.OpensPortals != 0;
+    public bool MayHandlePortals(string npc) => (Row(npc) is not { } row || row.OpensPortals != 0) && !Polymorphed(npc);
+
+    /// <summary>ARC-SCRIPT-2888 (ledger UL3): a walker whose spell flags hold the polymorph bit (OSF_POLYMORPHED of the spell flags, set by the Polymorph spell's ObjFlag component) meets every closed portal as a wall too: the original's step flag 1, no unlock script.</summary>
+    public bool Polymorphed(string npc) => Fields(npc) is { } fields && (SpellFlagsOf(npc, fields.Object.SpellFlags) & PolymorphedSpell) != 0;
 
     /// <summary>ARC-AI-4169 (ledger LV4): whether the NPC's open attempt on the portal, from the tile it stands on, counts as leaving a building.</summary>
     public bool LeavingThrough(string npc, Arcanum.Data.Area.AreaObjectKey portal)

@@ -13,6 +13,7 @@ public partial class ViewerToolsApp
     // (0x434B00) of one of them, asked to attack the hero, meets the tile-sharer finder (0x436720) before its interrupt: the NPC with the larger handle stand-in gets goal 68 (please move,
     // 0x4363E0) and no attack starts; the goal's node 1 (0x424E00) picks a clear neighbouring tile and the run walks there, so the two stand on different, neighbouring tiles. (2) They are put on one
     // tile again and the step apart (0x4364D0), which every refused attack start ends in, separates them the same way.
+    // ARC-AI-1351 (TS9, C10): step (3) asks the follow starter's in-range branch (0x4346A0) with a follower stacked on its leader: it asks the step apart, so the stack separates with no combat.
     private async Task RunAreaPleaseMoveSmokeAsync()
     {
         static void Require(bool value, string why)
@@ -123,6 +124,21 @@ public partial class ViewerToolsApp
             Require(asked == 1 && host.RunOf(mover) is { Bottom.Goal: GoalType.PleaseMove }, $"the step apart asked {asked} critter(s); {mover}: {host.RunOf(mover)?.Bottom.Goal}");
             (frames, where, landed) = Separate(mover, stayer);
             Require(landed is { } l2 && AiDistance(l2, host.Tile(stayer)!.Value) == 1, $"the step apart separated them after {frames} frames: {where}");
+            // (3) ARC-AI-1351 (TS9, C10): the follow starter's in-range branch asks the step apart with the follower as source: a follower stacked on its leader (distance 0, within 4) starts no
+            // follow and the stack separates with no combat. The leaderless routine's call is the host unit test's (a smoke NPC with a route walks and never reaches it).
+            Settle();
+            StackOnFirst();
+            mover = Mover();
+            stayer = Stayer(mover);
+            var follow = AiExecutorRules.StartFollow(host, first.Entity, second.Entity, null);
+            Require(!follow.Started && follow.Refusal == AiStartRefusal.LeaderNear, $"the follow starter answers LeaderNear: {follow.Refusal}");
+            Require(host.RunOf(mover) is { Bottom.Goal: GoalType.PleaseMove }, $"the follow starter's step apart asked {mover}: {host.RunOf(mover)?.Bottom.Goal}");
+            // The mover's own routine may replace the short step with its walk home at the next pass (as any walk start does), so the proof is that the stack is gone, whoever walked it.
+            var shared3 = host.Tile(stayer)!.Value;
+            var followFrames = 0;
+            for (; followFrames < 1500 && host.Tile(mover) == shared3; followFrames++) Frames(1);
+            Require(host.Tile(mover) != shared3 && host.Tile(stayer) == shared3, $"the follow starter's step apart separated them after {followFrames} frames: {mover} at {host.Tile(mover)?.X},{host.Tile(mover)?.Y}, {stayer} at {host.Tile(stayer)?.X},{host.Tile(stayer)?.Y}");
+            GD.Print($"ARC-AI-1351 please-move follow in-range step apart frames={followFrames}");
             GD.Print("ARC-AI-1315 native-smoke please-move PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, First = first.Entity, Second = second.Entity, Mover = mover, FinderFrames = finderFrames, FinderWhere = finderWhere, StepApartFrames = frames, StepApartWhere = where }));
         }
         finally
