@@ -129,7 +129,9 @@ public sealed partial class GameSessionOwner
         var consent = Consent(facts, current.Forced, ignoreLimit: true);
         if (consent == FollowConsent.Accepted) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, consent, false, false, Version);
         var (_, charisma) = Leader(facts.PcPersuasion, facts.PcCharisma);
-        var left = LeaveParty(expected, entity, new PartyLeave(Force: false, LeaderCharisma: charisma, MindControlled: facts.MindControlledByPc, Jilt: true));
+        var left = LeaveParty(expected, entity, new PartyLeave(Force: false, LeaderCharisma: charisma, MindControlled: facts.MindControlledByPc, Jilt: true,
+            // ARC-SCRIPT-1492 (CF10): the leave's unwait runs the same follow check with the limit counted (0x4AD950 with 0), a superset of the refusal that sent it here.
+            UnwaitRefused: current.WaitBit && Consent(facts, current.Forced, ignoreLimit: false) != FollowConsent.Accepted));
         if (left.Disposition == GameSessionDisposition.Rejected)
             return left.Failure == GameSessionFailure.LeaveRefused
                 ? new(GameSessionDisposition.NoChange, GameSessionFailure.None, consent, false, true, Version)

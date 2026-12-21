@@ -103,7 +103,7 @@ public sealed record NpcLeaderUnwaitFacts(
 /// controlled; a forced one (dialog LV, script disband) always applies. <paramref name="Jilt"/> marks the NPC jilted
 /// (the loyalty and wait-timeout paths of the source).
 /// </summary>
-public sealed record PartyLeave(bool Force, int LeaderCharisma = 0, bool MindControlled = false, bool Jilt = false);
+public sealed record PartyLeave(bool Force, int LeaderCharisma = 0, bool MindControlled = false, bool Jilt = false, bool UnwaitRefused = false);
 
 /// <summary>
 /// Outcome of a checked party change. <see cref="Consent"/> is the follow check's result when one ran (also on a

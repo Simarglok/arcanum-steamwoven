@@ -293,7 +293,9 @@ public sealed partial class GameSessionOwner
             {
                 // FO2: a mind-controlled follower ignores it; the leave is unforced (an extraordinary leader refuses it).
                 if (facts.MindControlled) return new(entity, type, CompanionOrderEffect.MindControlled, null);
-                var leave = LeaveParty(Version, entity, new(Force: false, LeaderCharisma: facts.Consent.PcCharisma));
+                var leave = LeaveParty(Version, entity, new(Force: false, LeaderCharisma: facts.Consent.PcCharisma,
+                    // ARC-SCRIPT-1492 (CF10): a carrier of the WAIT bit keeps it when the leave's unwait follow check refuses.
+                    UnwaitRefused: _party.Get(entity).WaitBit && Consent(facts.Consent, _party.Get(entity).Forced, ignoreLimit: false) != FollowConsent.Accepted));
                 if (leave.Failure == GameSessionFailure.LeaveRefused) return new(entity, type, CompanionOrderEffect.LeaveRefused, null);
                 if (leave.Disposition == GameSessionDisposition.Rejected)
                     return new(entity, type, CompanionOrderEffect.Failed, null, Failure: leave.Failure);

@@ -203,6 +203,25 @@ public sealed class CompanionCombatOrderTests
         Assert.AreEqual(CompanionStanding.Following, owner.QueryCompanion(Virgil).Standing);
     }
 
+    // ARC-SCRIPT-1492 (CF10): the curse's unforced leave runs the unwait with force 0; a carrier of the WAIT bit keeps it when the follow check refuses (here only the follower limit does).
+    [TestMethod]
+    public void A_curse_leaves_a_carrier_of_the_wait_bit_with_the_bit_only_when_the_unwait_follow_check_refuses()
+    {
+        foreach (var (maxFollowers, kept) in new[] { (5, false), (1, true) })
+        {
+            using var owner = Owner(hero: false);
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.LeaveParty(owner.Version, Virgil, new PartyLeave(Force: true)).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, Virgil, null).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.JoinParty(owner.Version, Virgil, PartyStateTests.Facts(maxFollowers: 5), false).Disposition);
+            Assert.IsTrue(owner.QueryCompanion(Virgil).WaitFlag);
+            var facts = F(Virgil) with { Consent = PartyStateTests.Facts(maxFollowers: maxFollowers) };
+            var cursed = Order(owner, CompanionOrderType.Curse, followers: facts).Outcomes.Single();
+            Assert.AreEqual(CompanionOrderEffect.Cursed, cursed.Effect, $"max {maxFollowers}");
+            var left = owner.QueryCompanion(Virgil);
+            Assert.AreEqual((CompanionStanding.Free, kept), (left.Standing, left.WaitFlag), $"max {maxFollowers}");
+        }
+    }
+
     [TestMethod]
     public void Every_reached_follower_gets_one_ai_pass_after_its_order()
     {
