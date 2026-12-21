@@ -155,4 +155,11 @@ public sealed class AreaGameBarTests
         foreach (var number in new[] { 169, 186, 187, 193, 470, 471, 472, 473 }) Assert.AreEqual(3, content.Art[number].Frames.Count, $"{number} has idle, down and hover frames");
         Assert.AreEqual(2, content.Art[137].Frames.Count, "the round buttons have two frames");
     }
+
+    /// <summary>ARC-UI-4260 (ledger BU1): line 2000 of intgame.mes is the empty body's message; the project's words stand in until the game's file reads.</summary>
+    [TestMethod]
+    public void The_empty_body_message_is_line_2000_with_a_project_text()
+    {
+        Assert.AreNotEqual("[2000]", AreaGameBarTexts.Project("test").Text(2000));
+    }
 }
