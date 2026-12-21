@@ -104,11 +104,11 @@ The per-art rows (frame meaning, trigger, timing, windows, ledger rows) are in t
 
 - **Verdicts of [#2977](https://github.com/Simarglok/arcanum-steamwoven/issues/2977)** (exe read 2026-12-21, F0, ledger [OF12 to OF16](../research/ledger/ui-audio.md#open-facts-of-the-steamwoven-interface-census-arc-res-2490)): **only 601 is drawn in play.**
 - **256 `Item_Dam`** (9 frames, black to red, 31 x 31), **334 `CharGears`** (7 near-identical frames of a 71 x 379 chain),
-  **673 `wp_td`** (8 frames of a top-down direction marker): **dead** (OF13). No immediate, no table and no bounded base-plus-index use
+  **673 `wp_td`** (8 frames of a top-down direction marker): **dead** (OF13). No immediate, no table and no examined table entry or bounded base-plus-index use
   reaches them (the base-plus-index calls of the art builder 0x504330 were bounded; about 60 of the 316 calls pass a global or table value that was not traced and stay on UA2, so medium-high).
 - **601 `loadindicator`** (30 frames, 40 x 50): **drawn in play** (OF15). The load indicator module (not the combat interface copy, which
   stays unpresented) draws it at the window's top right while a sector loads, one frame per load step (not a 15 fps timer), unless the
-  fade-out counter holds it off. This corrects OF11 where it says the load indicator module's buffer is never presented; OF11 and CH6 stay right for the combat interface copy.
+  fade-out counter holds it off. This extends OF11 by tracing the presentation of the separate load indicator module (0x4BB9A0); OF11 and CH6 stay right for the combat interface copy.
 - **197 `CompassN`** (16 frames) and **196 `Cmps_Bse`**: **dead** (OF14). Loaded by the world map init into locals; the compass frame result goes to an empty function.
 - **`hovercompass`** (15 frames, 114 x 78): **dead** (OF16), never loaded (no `interface.mes` row, no string in the exe).
 - **236, 237** (`Scrll_UP`, `Scrll_DWN`): unused (OF7). **The 8 extra logbook tabs** (`tab_*`, no number) and the old labels 133
