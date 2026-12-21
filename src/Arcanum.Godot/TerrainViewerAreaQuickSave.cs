@@ -245,7 +245,7 @@ public partial class TerrainViewerApp
     {
         RecordEvidence(EvidenceCommand.QuickLoad); // ARC-GPAD-1376
         LoadGameShown(SaveLibrary.Latest() is { } latest ? SaveLibrary.Slot(latest.Name) : QuickSaveSlot, "F8 ", null,
-            SaveLibrary.Latest() is null ? AreaLoadMessageRoute.NotesOnly : AreaLoadMessageRoute.QuickKey, done: null);
+            SaveLibrary.Latest() is null ? AreaLoadMessageRoute.NotesOnly : AreaLoadMessageRoute.QuickKey, done: null, AreaLoadPicture.FrozenWindow); // ARC-UI-3505 (LS7): F8 fills nothing black, the old map stays
     }
 
     // ARC-UI-1504: the original shows the load screen for every successful load of a save, the map already open too (ledger LS4: every map open closes the map
