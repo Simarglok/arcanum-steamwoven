@@ -398,6 +398,46 @@ class ToneMatchTest(unittest.TestCase):
         self.assertLess(abs(lo[int(.95 * len(lo))] - ln[int(.95 * len(ln))]), 15)
 
 
+class PicFixesTest(unittest.TestCase):
+    def test_translate_moves_a_picture_by_whole_and_fractional_pixels(self):
+        img = pngio.Image(8, 8, bytearray(b"".join(bytes((x * 30, 0, 0, 255)) for y in range(8) for x in range(8))))
+        out = sk.translate(img, 2, 0)
+        self.assertEqual(out.pixel(5, 3)[0], img.pixel(3, 3)[0])
+        half = sk.translate(img, 0.5, 0)
+        self.assertEqual(half.pixel(4, 3)[0], int(round((img.pixel(3, 3)[0] + img.pixel(4, 3)[0]) / 2)))
+
+    def test_bevel_fit_gives_each_side_the_originals_band(self):
+        def slab(top, bottom):
+            data = bytearray()
+            for y in range(40):
+                for x in range(40):
+                    v = top if y < 4 else bottom if y >= 36 else 50
+                    data += bytes((v, v, v, 255))
+            return pngio.Image(40, 40, data)
+        original = slab(120, 20)
+        fitted = sk.bevel_fit(slab(60, 60), original)
+        self.assertGreater(fitted.pixel(20, 1)[0], 100)
+        self.assertLess(fitted.pixel(20, 38)[0], 35)
+        self.assertEqual(fitted.pixel(20, 20)[0], 50)
+
+    def test_split_tone_keeps_a_neutral_object_neutral_on_a_red_glow(self):
+        def art(metal):
+            data = bytearray()
+            for y in range(20):
+                for x in range(20):
+                    data += bytes(metal + (255,)) if 6 <= x < 14 and 6 <= y < 14 else bytes((90, 5, 5, 255))
+            return pngio.Image(20, 20, data)
+        out = sk.tone_match_split(art((60, 90, 110)), art((120, 118, 116)))
+        r, g, b, _ = out.pixel(10, 10)
+        self.assertLess(max(r, g, b) - min(r, g, b), 16, "the metal ends neutral like the original's")
+
+    def test_the_shifts_are_small_and_named_for_the_pictures(self):
+        names = {b.name for b in sk.PICS}
+        for key, (dx, dy) in sk.PIC_SHIFT.items():
+            self.assertIn(key if isinstance(key, str) else key[0], names)
+            self.assertLess(max(abs(dx), abs(dy)), 1.6)
+
+
 class WedgeTest(unittest.TestCase):
     PLATE, RED = (30, 28, 0), (92, 0, 0)
 

@@ -131,6 +131,14 @@ PACKED = (
 # ARC-UI-3306 (owner, 2026-12-22: the pack's frames were not accepted, Codex redraws the pictures): the same ten plates as PACKED, family `pic`: a Codex picture per look
 # (one cell of a sheet in `small-sheets/pic-<name>.png`), reduced to the master size; the cut-out ones (676, 677) take the alpha of the original's own cell mask, smoothed (`analytic_mask`)
 PICS = tuple(Small(b.name, b.art, b.folder, "pic", b.units, b.master, frames=b.frames) for b in PACKED)
+PIC_ITEM_SPLIT = ("totalattack", "totaldefens")   # an art whose glow is one colour: the tone is fitted to the object and to the glow separately (a red glow must not tint the metal)
+# the Codex picture's item, moved to the original's place (units; the shift that aligns the picture's edges with the original's, measured by `pic_centre.py` on the master and refined until its residual is within 0.05 units)
+PIC_SHIFT: dict = {
+    "hexedmeleeicon": (0.20, 0.14), "hexedbowicon": (0.17, 0.26), "hexedshieldicon": (-0.10, 0.10), "hexedclothesicon": (-0.09, 1.37),
+    "hexedmedalionicon": (0.19, 0.19), "hexedringicon": (0.74, 0.27), "hexedrobesicon": (0.06, 0.17),
+    "trap_button": (-0.07, 0.06), ("trap_button", "pressed"): (-0.13, 0.97),   # the original's pressed frame sits one unit lower
+    "totalattack": (0.33, 1.16), "totaldefens": (0.03, 0.07), ("totaldefens", "idle"): (-0.01, 0.02),
+}
 PIC_CELLS = {"totalattack": {"idle": 0, "pressed": 1, "hover": 1}, "totaldefens": {"idle": 0, "pressed": 1, "hover": 1}}   # state -> cell of the sheet (a lit look serves hover and pressed)
 
 
@@ -1130,6 +1138,60 @@ def pic_cell(sheet: Image, count: int, k: int, units: tuple[int, int]) -> Image:
     return out
 
 
+def translate(image: Image, dx: float, dy: float) -> Image:
+    """The picture moved by (dx, dy) px (bilinear, the edge pixel repeated): a whole-frame move of a picture whose frame fills the part."""
+    out = Image(image.w, image.h, bytearray(image.data))
+    for y in range(image.h):
+        fy = min(max(y - dy, 0.0), image.h - 1.0)
+        y0 = int(fy)
+        y1 = min(y0 + 1, image.h - 1)
+        ty = fy - y0
+        for x in range(image.w):
+            fx = min(max(x - dx, 0.0), image.w - 1.0)
+            x0 = int(fx)
+            x1 = min(x0 + 1, image.w - 1)
+            tx = fx - x0
+            o = (y * image.w + x) * 4
+            for c in range(4):
+                v = (image.data[(y0 * image.w + x0) * 4 + c] * (1 - tx) + image.data[(y0 * image.w + x1) * 4 + c] * tx) * (1 - ty) \
+                    + (image.data[(y1 * image.w + x0) * 4 + c] * (1 - tx) + image.data[(y1 * image.w + x1) * 4 + c] * tx) * ty
+                out.data[o + c] = int(round(v))
+    return out
+
+
+def bevel_fit(image: Image, original: Image, units: float = 2.0) -> Image:
+    """The four edge bands of a slab (`units` wide) take the original's mean luminance band by band (the original's idle slab is lit on its top and left and dark on its bottom and right), the gain fading out over the next three px; the inside stays."""
+    w, h = image.w, image.h
+    bw = max(1, int(round(units * w / original.w)))
+    def lum(img: Image, x: int, y: int) -> float:
+        o = (y * img.w + x) * 4
+        return 0.2126 * img.data[o] + 0.7152 * img.data[o + 1] + 0.0722 * img.data[o + 2]
+    def band(img: Image, side: str, width: int) -> float:
+        total, n = 0.0, 0
+        for y in range(img.h):
+            for x in range(img.w):
+                if (side == "top" and y < width) or (side == "bottom" and y >= img.h - width) or (side == "left" and x < width) or (side == "right" and x >= img.w - width):
+                    total += lum(img, x, y)
+                    n += 1
+        return total / max(1, n)
+    ow = max(1, int(round(units)))
+    gains = {side: band(original, side, ow) / max(1e-6, band(image, side, bw)) for side in ("top", "bottom", "left", "right")}
+    out = Image(w, h, bytearray(image.data))
+    fade = 3
+    for y in range(h):
+        for x in range(w):
+            k = 1.0
+            for side, d in (("top", y), ("bottom", h - 1 - y), ("left", x), ("right", w - 1 - x)):
+                if d < bw + fade:
+                    t = 1.0 if d < bw else 1.0 - (d - bw + 1) / (fade + 1)
+                    k *= 1 + (gains[side] - 1) * t
+            if k != 1.0:
+                o = (y * w + x) * 4
+                for c in range(3):
+                    out.data[o + c] = min(255, int(round(out.data[o + c] * k)))
+    return out
+
+
 def _tone_stats(image: Image) -> tuple[list[float], list[float]]:
     """Mean colour and the sorted luminance of the pixels that are at least half covered."""
     sums = [0.0, 0.0, 0.0]
@@ -1173,6 +1235,63 @@ def tone_match(image: Image, original: Image) -> Image:
     return out
 
 
+def _item_weight(r: int, g: int, b: int) -> float:
+    """1 for a pixel that is not the one-colour glow (metal, brass), 0 for a pixel of the glow (one channel dominates), a ramp between."""
+    dom = max(r, g, b) / (sorted((r, g, b))[1] + 1.0)
+    return min(1.0, max(0.0, (2.2 - dom) / 0.8))
+
+
+def tone_match_split(image: Image, original: Image) -> Image:
+    """`tone_match` for an object on a glow: the object (pixels by `_item_weight`) and the glow each get their own per-channel gain to the original's mean colour of that region, and the object's luminance above its median is stretched to the original object's 95th percentile."""
+    def region(img: Image):
+        sums = [0.0, 0.0, 0.0]
+        wsum = 0.0
+        lum = []
+        for i in range(0, len(img.data), 4):
+            if img.data[i + 3] >= 128:
+                w = _item_weight(img.data[i], img.data[i + 1], img.data[i + 2])
+                wsum += w
+                for c in range(3):
+                    sums[c] += w * img.data[i + c]
+                if w > 0.5:
+                    lum.append(0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2])
+        return [v / max(1e-6, wsum) for v in sums], sorted(lum)
+    def rest(img: Image):
+        sums = [0.0, 0.0, 0.0]
+        wsum = 0.0
+        for i in range(0, len(img.data), 4):
+            if img.data[i + 3] >= 128:
+                w = 1.0 - _item_weight(img.data[i], img.data[i + 1], img.data[i + 2])
+                wsum += w
+                for c in range(3):
+                    sums[c] += w * img.data[i + c]
+        return [v / max(1e-6, wsum) for v in sums]
+    item_i, lum_i = region(image)
+    item_o, lum_o = region(original)
+    glow_i, glow_o = rest(image), rest(original)
+    gi = [min(2.2, max(0.5, item_o[c] / max(1e-6, item_i[c]))) for c in range(3)]
+    gg = [min(2.2, max(0.5, glow_o[c] / max(1e-6, glow_i[c]))) for c in range(3)]
+    out = Image(image.w, image.h, bytearray(image.data))
+    for i in range(0, len(out.data), 4):
+        w = _item_weight(out.data[i], out.data[i + 1], out.data[i + 2])
+        for c in range(3):
+            out.data[i + c] = min(255, int(round(out.data[i + c] * (w * gi[c] + (1 - w) * gg[c]))))
+    _, lum_m = region(out)
+    if lum_m and lum_o:
+        med = lum_m[len(lum_m) // 2]
+        p_m, p_o = lum_m[int(0.95 * len(lum_m))], lum_o[int(0.95 * len(lum_o))]
+        if p_m - med > 1e-3:
+            f = min(2.5, max(1.0, (p_o - med) / (p_m - med)))
+            for i in range(0, len(out.data), 4):
+                r, g, b = out.data[i], out.data[i + 1], out.data[i + 2]
+                ll = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                w = _item_weight(r, g, b)
+                if ll > med and ll > 0 and w > 0:
+                    k = 1 + w * ((med + (ll - med) * f) / ll - 1)
+                    out.data[i], out.data[i + 1], out.data[i + 2] = min(255, int(round(r * k))), min(255, int(round(g * k))), min(255, int(round(b * k)))
+    return out
+
+
 def pic_parts(sheets: Path, frames: Path, buttons: list[Small]) -> tuple[dict[str, Image], dict[str, Path]]:
     """`plate.<name>[_hover|_pressed]` of every picture button: a cell of its Codex sheet at the master size; a cut-out art (the original's frame has transparent cells) takes the alpha of the original's own cell mask, smoothed. The empty `glyph.<name>`."""
     parts: dict[str, Image] = {}
@@ -1185,6 +1304,9 @@ def pic_parts(sheets: Path, frames: Path, buttons: list[Small]) -> tuple[dict[st
         for state, number in b.frames.items():
             ident = f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"
             image = resample(pic_cell(sheet, count, cells[state], b.units), *b.master)
+            shift = PIC_SHIFT.get((b.name, state)) or PIC_SHIFT.get(b.name)
+            if shift:
+                image = translate(image, shift[0] * b.master[0] / b.units[0], shift[1] * b.master[1] / b.units[1])
             original = read_frame(frames, b, number)
             if any(original.data[i] < 255 for i in range(3, len(original.data), 4)):
                 mask = [[original.pixel(x, y)[3] / 255.0 for x in range(b.units[0])] for y in range(b.units[1])]
@@ -1195,7 +1317,9 @@ def pic_parts(sheets: Path, frames: Path, buttons: list[Small]) -> tuple[dict[st
             else:
                 for i in range(3, len(image.data), 4):
                     image.data[i] = 255
-            image = tone_match(image, original)
+            image = tone_match_split(image, original) if b.name in PIC_ITEM_SPLIT else tone_match(image, original)
+            if b.name == "trap_button":
+                image = bevel_fit(image, original)
             parts[ident] = image
             sources[ident] = path
         parts[f"glyph.{b.name}"] = Image.blank(*b.master)
