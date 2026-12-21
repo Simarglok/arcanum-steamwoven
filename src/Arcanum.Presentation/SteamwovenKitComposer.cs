@@ -422,9 +422,9 @@ public static class SteamwovenKitTable
     };
 
     /// <summary>ARC-UI-4391: the two round buttons of the bottom strip of the two-strip screens, art 323 (Back) and 321 (Next), 61 x 61 units, their top left in units from the strip's corner (the strip starts at <see cref="TwoStripBodyBottomUnits"/>), and where
-    /// the visible dome of each stands against the middle of its art (units): the circle fitted to the edge of the dome (the olive face and its lit rim, up to the black gap) of the pack's frames, 244 px, over thresholds 10 to 24 and states idle and pressed
-    /// (the hover frame is within 0.2 unit). The two frames differ by 0.26 and 0.37 unit and by 1.2 units in radius (Back 26.4, Next 25.2): the pack's redraw, not the original's, whose two frames are the same picture.</summary>
-    public static readonly (double X, double Y) MenuBackButton = (69.0, 55.0), MenuNextButton = (675.0, 55.0), MenuBackDisc = (-1.98, -2.49), MenuNextDisc = (-2.24, -2.86);
+    /// the dome of each stands against the middle of its art (units). ARC-UI-5203: the buttons are the kit's <c>plate.backbut</c> and <c>plate.nextbut</c> (<see cref="RingFaces"/>), cut on the original's face circle (centre 28.50, 28.05 of 61, <c>big_button_kit.py</c>), so
+    /// both domes stand at -2.00, -2.45 units from the art's middle (they were -1.98, -2.49 and -2.24, -2.86 on the pack's two redraws, whose frames the viewer still draws where the set lacks the plates).</summary>
+    public static readonly (double X, double Y) MenuBackButton = (69.0, 55.0), MenuNextButton = (675.0, 55.0), MenuBackDisc = (-2.00, -2.45), MenuNextDisc = (-2.00, -2.45);
 
     /// <summary>ARC-UI-3260 (slice 2 of the hardware batch, kit.json: <c>board.charcreatetopbar</c> art 336, <c>board.charcreatebottombar</c> art 335): the hardware parts of the two strips of every two-strip screen, at the master positions of
     /// <c>tools/steamwoven_ui/hardware_build.py</c>'s placements in its draw order (the top strip's rivets are the HUD top strip's own part). A screen is drawn from the kit only with every one of them in the set.</summary>
@@ -516,6 +516,8 @@ public static class SteamwovenKitTable
         [299] = "plate.sm_rightarrow", [757] = "plate.mpcycleleftbutton", [758] = "plate.mpcyclerightbutton",
         [338] = "plate.pd_lil_butt", [339] = "plate.inven_lil_butt", [340] = "plate.tiny_butt",
         [823] = "plate.lil_accept", [824] = "plate.lil_cancel",
+        // ARC-UI-5203 (#3271, big_button_kit.py): the two round buttons of the menu screens' bottom strip, drawn over their rings (they are no socket domes: the face carries its own black outline and the round-part shadow).
+        [321] = "plate.nextbut", [323] = "plate.backbut",
     };
 
     /// <summary>
