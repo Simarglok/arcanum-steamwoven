@@ -165,6 +165,7 @@ public sealed class NpcShotFlightStateTests
         Assert.AreEqual(GameSessionFailure.None, strike.Failure);
         Assert.AreEqual(1, heard.Count);
         Assert.AreEqual((Bow, strike.Resolution!.Outcome == AttackOutcome.CriticalHit, true, false), (heard[0].Weapon, heard[0].Critical, heard[0].Projectile, heard[0].Thrown));
+        Assert.IsFalse(heard[0].Generic, "ARC-COMBAT-3028: a bow is a weapon item, not a generic parent (ARC-SCRIPT-2724)");
 
         heard.Clear();
         var shoot = Shoot(archer, flight: false) with { HitScripts = heard.Add };
