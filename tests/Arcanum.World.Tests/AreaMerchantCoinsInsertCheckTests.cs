@@ -66,6 +66,14 @@ public sealed class AreaMerchantCoinsInsertCheckTests
         return new(session, new AreaInventoryHost([]) { NpcGridInsertCheck = gridCheck is null ? null : _ => gridCheck }, data, merchant, () => 50, _ => true, (entity, _) => entity, gambling);
     }
 
+    // The refused new pile is made on the merchant's tile and stays there (0x4617F0 returns 0, the object keeps its place; ARC-SCRIPT-2911): the coins are not lost.
+    private static void AssertPileLies(GameSessionOwner session, string what)
+    {
+        var lying = session.QueryPlacedItems();
+        Assert.AreEqual(1, lying.Count, $"{what} lies on the tile");
+        Assert.AreEqual((SessionItemType.Gold, new Arcanum.Simulation.Movement.CellCoord(40, 40)), (lying[0].Kind.Type, lying[0].Cell), what);
+    }
+
     [TestMethod]
     [DataRow(SessionInsertVerdict.NoRoom)]
     [DataRow(SessionInsertVerdict.TooHeavy)]
@@ -76,6 +84,7 @@ public sealed class AreaMerchantCoinsInsertCheckTests
         Assert.IsTrue(bought.Moved, bought.Text);
         Assert.AreEqual(1000 - 720, session.QueryGold(), "the hero paid");
         Assert.IsTrue(session.QueryNpcGold("merchant") is null or 0, "the new pile was refused: the coins do not reach the merchant");
+        AssertPileLies(session, "the purchase's pile");
         using var fits = Session();
         Assert.IsTrue(Barter(fits, _ => SessionInsertVerdict.Accepted).Buy("axe").Moved);
         Assert.AreEqual(720, fits.QueryNpcGold("merchant"), "an accepted new pile holds the price");
@@ -109,6 +118,7 @@ public sealed class AreaMerchantCoinsInsertCheckTests
         var opened = Barter(refused, _ => SessionInsertVerdict.NoRoom, chest: true).Open();
         Assert.AreEqual(GameSessionDisposition.Changed, opened.Disposition, opened.Failure.ToString());
         Assert.IsTrue(refused.QueryNpcGold("merchant") is null or 0, "the merchant's new pile was refused");
+        AssertPileLies(refused, "the open's pile");
         using var accepted = Session(chestCoins: 50);
         Barter(accepted, _ => SessionInsertVerdict.Accepted, chest: true).Open();
         Assert.AreEqual(50, accepted.QueryNpcGold("merchant"));
@@ -129,6 +139,7 @@ public sealed class AreaMerchantCoinsInsertCheckTests
             Assert.IsFalse(result.Won);
             Assert.AreEqual(1000 - result.Paid, session.QueryGold(), "the loss was charged");
             Assert.IsTrue(session.QueryNpcGold("merchant") is null or 0, "the refused new pile left the coins on the ground");
+            AssertPileLies(session, "the lost bet's pile");
             checkedLoss = true;
         }
         Assert.IsTrue(checkedLoss, "a losing seed was found");
@@ -146,5 +157,6 @@ public sealed class AreaMerchantCoinsInsertCheckTests
         Assert.AreEqual(AreaItemServiceAction.Done, paid.Action, paid.Text);
         Assert.AreEqual(1000 - quoted.Quote.Value.Price, session.QueryGold());
         Assert.IsTrue(session.QueryNpcGold("merchant") is null or 0, "the fee's new pile was refused");
+        AssertPileLies(session, "the fee's pile");
     }
 }
