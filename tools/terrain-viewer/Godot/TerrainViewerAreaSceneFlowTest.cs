@@ -142,20 +142,22 @@ public partial class ViewerToolsApp
             InventoryKey(Key.Escape);
             var loads = _sceneLoadsForSelfTest;
             Letter('q');
-            // ARC-INPUT-2689: a Return echo arms nothing, the release of another key is not its release, and the press that the box saw
-            // answers nothing until its own release; Escape's release then answers no and the box can be asked again.
-            InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true });
+            // ARC-INPUT-2689: a Return echo arms nothing (its release does nothing), the keypad Return and Return are keys of their own for
+            // a release (KpEnter's press is not spent by Return's release), and Escape's release answers no, so the box can be asked again.
             InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true, Echo = true });
-            InputWorld(new InputEventKey { Keycode = Key.KpEnter, PhysicalKeycode = Key.KpEnter, Pressed = false });
-            Require(_sceneLoadsForSelfTest == loads && MainMenuOpen && _mainMenu!.QuitPending, "a Return press, its echo and the release of another key left the quit box open");
-            InputWorld(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
-            Require(!_mainMenu!.QuitPending && _sceneLoadsForSelfTest == loads, "Escape's release answered no");
-            Letter('q');
-            // ARC-INPUT-2648 + 2689 (yes/no box 0x51EBF0 answers on the release; the keypad Return is the same key): a lone release and the press do nothing, the release of the press says yes.
-            InputWorld(new InputEventKey { Keycode = Key.KpEnter, PhysicalKeycode = Key.KpEnter, Pressed = false });
+            InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false });
             InputWorld(new InputEventKey { Keycode = Key.KpEnter, PhysicalKeycode = Key.KpEnter, Pressed = true });
-            Require(_sceneLoadsForSelfTest == loads && MainMenuOpen && _mainMenu!.QuitPending, "the keypad Return press and a lone release left the quit box open");
-            InputWorld(new InputEventKey { Keycode = Key.KpEnter, PhysicalKeycode = Key.KpEnter, Pressed = false });
+            InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false });
+            Require(_sceneLoadsForSelfTest == loads && MainMenuOpen && _mainMenu!.QuitPending, "a Return echo with its release, and Return's release for a keypad press, left the quit box open");
+            InputWorld(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
+            Require(!_mainMenu.QuitPending && _sceneLoadsForSelfTest == loads, "Escape's release answered no");
+            InputWorld(new InputEventKey { Keycode = Key.KpEnter, PhysicalKeycode = Key.KpEnter, Pressed = false }); // spends the keypad press; the box is closed, nothing happens
+            Letter('q');
+            // ARC-INPUT-2648 (yes/no box 0x51EBF0 answers on the release): a lone release and the press do nothing, the release of the press says yes.
+            InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false });
+            InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true });
+            Require(_sceneLoadsForSelfTest == loads && MainMenuOpen && _mainMenu!.QuitPending, "the Return press and a lone release left the quit box open");
+            InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false });
             Require(_sceneLoadsForSelfTest == loads + 1 && !ReferenceEquals(running, _areaSession) && _areaSession!.QueryHero() is null
                 && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Main && _mainMenu.Reopened && library.List().Entries.Count == 1,
                 "Quit loaded the start scene with a fresh session and reopened the main menu, the save kept");
