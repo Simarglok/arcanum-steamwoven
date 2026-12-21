@@ -128,6 +128,17 @@ public sealed class WanderGoalTests
     }
 
     [TestMethod]
+    public void A_path_longer_than_the_radius_is_asked_again_with_the_flag_1_request_like_a_missing_one()
+    {
+        // ARC-AI-1444 (WG3): the drawn tile is six steps from the NPC, so the first path is refused; the second request (flag 1) is made, still too long here.
+        var world = WorldAt(new CellCoord(50, 70));
+        var step = AiExecutorRules.Step(Run(), world, new OffsetRolls(4, 4), CombatAnomalyProfile.Steamwoven);
+        Assert.AreEqual(2, world.Calls.Count(c => c.StartsWith("plan ")), "both requests are made");
+        Assert.AreEqual(AiExecutorReason.WanderRetry, step.Reason);
+        Assert.AreEqual(AiExecutorRules.WanderRetryMs, step.DelayMs);
+    }
+
+    [TestMethod]
     public void The_replacing_walk_takes_the_npc_to_the_drawn_tile_and_the_run_finishes()
     {
         var world = WorldAt(Tether);
