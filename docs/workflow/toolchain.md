@@ -1814,7 +1814,8 @@ The six round buttons NextBut 321, BackBut 323, MapTravelBut 813, TakeAllButt 80
 
 ```sh
 python3 -B tools/steamwoven_ui/big_button_kit.py build [--only ART] [--dry-run] [--out DIR]   # masters and provenance
-python3 -B tools/steamwoven_ui/big_button_kit.py check|measure|sheet --out FILE            # gates, centre table, review sheet
+python3 -B tools/steamwoven_ui/big_button_kit.py check|measure [--only ART]                  # gates, centre table
+python3 -B tools/steamwoven_ui/big_button_kit.py sheet --out FILE                           # review sheet
 python3 -B tools/steamwoven_ui/big_button_kit.py self-test
 ```
 
