@@ -1817,6 +1817,15 @@ python3 -B tools/steamwoven_ui/tab_kit.py rule [--pack-root DIR] [--dry-run] [--
 python3 -B tools/steamwoven_ui/tab_kit.py self-test
 ```
 
+## Steamwoven logbook note tabs as kit parts, pack first (ARC-UI-3309)
+
+The logbook's seven note tabs (arts 265 to 271; 46 x 41 units, frames 0 idle and 1 lit or selected) are the kit parts `plate.tab_<name>` and `plate.tab_<name>_pressed` (168 x 150 master px), made by `tools/steamwoven_ui/note_tab_kit.py`. Both frames of an art hold the same cover strip and shadow, so a part is the paper flag alone (the background carries the rest): the old HD pack's 4x idle frame (holes the original leaves in a symbol filled) cut by an analytic outline (right edge, slanted bottom edge, in the idle frame also the left edge of the shaded rim; the flag of tab index `i` stands out `3 (i + 1)` units) with a tent-filtered alpha and the last 8 pack px inside each cut edge mirrored from inside. The pack's own lit frame carries a ghost symbol, so the lit part is the idle flag slid to the selected place with its rim undone, the left side filled with paper (open to the page) and the paper lifted by the measured 1.10 gain. `NUDGE_U` holds the measured sub-pixel nudge of each face (its correction of the pack's placement; the symbol then lies at most 0.03 unit from the original's). The viewer does not draw these parts yet (the logbook wiring and its window background are #3310 and #2930). Output stays under the ignored `local/steamwoven-ui/`.
+
+```sh
+python3 -B tools/steamwoven_ui/note_tab_kit.py rule [--pack-root DIR] [--local-root DIR] [--dry-run] [--out DIR]   # masters/plate.tab_<name>[_pressed].png and provenance/rule/*.json (the gates run first; needs the pack and the original's frames under <local-root>/census/frames)
+python3 -B tools/steamwoven_ui/note_tab_kit.py self-test
+```
+
 
 
 ## Steamwoven brass-ringed round buttons, wide-button dome and wells (ARC-UI-3269)

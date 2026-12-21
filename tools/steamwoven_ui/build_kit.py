@@ -42,6 +42,7 @@ from tools.steamwoven_ui import round_kit  # noqa: E402
 from tools.steamwoven_ui import school_kit  # noqa: E402
 from tools.steamwoven_ui import small_kit  # noqa: E402
 from tools.steamwoven_ui import tab_kit  # noqa: E402
+from tools.steamwoven_ui import note_tab_kit  # noqa: E402
 from tools.steamwoven_ui import kit_check  # noqa: E402
 
 MANIFEST = Path(__file__).resolve().parent / "kit.json"
@@ -192,6 +193,7 @@ def new_parts() -> list[dict]:
     parts.extend(cycle_ring_parts())
     parts.append(wide_button_part())
     parts.extend(tab_pressed_parts())
+    parts.extend(note_tab_pressed_parts())
     return parts
 
 
@@ -209,6 +211,15 @@ def tab_pressed_parts() -> list[dict]:
                      f"art {art}'s pressed frame (frame 1, the selected discipline), cut the same way as the idle face; tab_kit.py, a {tab_kit.MASTER[0]} x {tab_kit.MASTER[1]} canvas, so the size is open",
                      states=["pressed"], master=True, provenance=f"rule:tab_kit:{tab_kit.part_ids(name)[1]}")
             for name, art in tab_kit.TABS]
+
+
+def note_tab_pressed_parts() -> list[dict]:
+    """ARC-UI-3309, B-BUTTONS: the lit (selected) face of each of the logbook's seven note tabs, art frame 1, made by `note_tab_kit.py` from the idle flag (the pack's own lit frame carries a ghost symbol)."""
+    return [new_part(note_tab_kit.part_ids(stem)[1], "plate", "zone", ["G11"], None, "B-BUTTONS",
+                     f"art {art}'s lit frame (selected tab): the idle flag slid, left side open to the page, lifted in tone; "
+                     f"note_tab_kit.py, {note_tab_kit.MASTER[0]} x {note_tab_kit.MASTER[1]}, size open",
+                     states=["pressed"], master=True, provenance=f"rule:note_tab_kit:{note_tab_kit.part_ids(stem)[1]}")
+            for _key, art, stem, _off in note_tab_kit.TABS]
 
 
 def hud_hardware_parts() -> list[dict]:
@@ -430,6 +441,7 @@ ROUND_HUD_PLATES = {f"plate.{b.name}": b for b in (*round_kit.ROUND_BUTTONS, rou
 SKILL_PLATES = {f"plate.{b.name}": b for b in round_kit.SKILL_BUTTONS}
 DISC_PLATES = {f"plate.{m.name}": (f, m) for f in disc_kit.FAMILIES for m in f.members}
 SCHOOL_PLATES = {f"plate.{t.name}": t for t in school_kit.TABS}
+NOTE_TAB_PLATES = {note_tab_kit.part_ids(stem)[0]: art for _key, art, stem, _off in note_tab_kit.TABS}   # ARC-UI-3309: the logbook's seven note tabs, idle face
 TAB_PLATES = {tab_kit.part_ids(name)[0]: art for name, art in tab_kit.TABS}   # ARC-UI-4331: the schematic window's discipline tabs, idle face
 BOX_PLATES = {f"plate.{b.name}": b for b in parchment_kit.BOXES}
 BOX_STATES = {f"state.{n}": b for b in parchment_kit.BOXES for n in (b.on_name, b.ill_name)}
@@ -506,6 +518,10 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:tab_kit:{ident}"
             part["note"] = (f"the {ident.removeprefix('plate.').removesuffix('_tab')} discipline tab, idle (frame 0): the old HD pack's 4x frame cut by an analytic outline "
                             "(top, right, slanted bottom edge), tent-filtered alpha, soft shadow; tab_kit.py (ARC-UI-4331)")
+        if ident in NOTE_TAB_PLATES:  # ARC-UI-3309: pack first, the old HD pack's idle frame, the flag alone with an analytic outline
+            part["status"], part["provenance"] = "master", f"rule:note_tab_kit:{ident}"
+            part["note"] = (f"the {ident.removeprefix('plate.tab_')} logbook tab, idle (frame 0): the old HD pack's 4x frame, the paper flag alone, analytic outline, tent alpha; "
+                            "cover strip and shadow are the background's; note_tab_kit.py, ARC-UI-3309)")
         if ident in BOX_PLATES or ident in BOX_STATES:  # ARC-UI-3205: pack-first (owner rule 2026-11-25): the old HD pack's frame with an analytic alpha, no Codex
             part["status"], part["provenance"] = "master", f"rule:parchment_kit:{ident}"
             part["note"] = (f"the idle face of art {part['source_arts'][-1]}: the old HD pack's frame (pack-first rule) resampled to the master, the alpha the ring's ellipse united with the four corner triangles (parchment_kit.py, ARC-UI-3205); the symbol is in the frame" if ident in BOX_PLATES else
