@@ -1,6 +1,7 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
 using Arcanum.World;
+using GamepadLab.Core;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -88,6 +89,7 @@ public partial class ViewerToolsApp
         var (flags, seconds) = AreaChangeOfPlace.Flags(null);
         var requested = ai.RequestScriptTeleport(entity, destination, new(500, 500), flags, seconds);
         // The request is queued one per frame; the frame's ping carries it out (the smoke's frames may not step the AI's frame while a dialog is open, so the ping is asked here too).
+        // frames: six AI passes are the bound of the speaker's departure, a count of the passes and not a wait
         for (var i = 0; i < 6 && ConversationOpen; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); ProcessNpcChangeOfPlace(ai); }
         var away = session.QueryMapChange(new SessionMapId(CurrentAreaMap), AreaCompanionPlacement.MapKey(entity));
         GD.Print($"ARC-SCRIPT-3631 npc-departure npc={entity} to={destination} request={requested} away={away} conversationOpen={ConversationOpen} stack={StackText()}");
@@ -159,6 +161,8 @@ public partial class ViewerToolsApp
             await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, require);
             results.Add(new { Window = window, SameMapKept = stack, OtherMapClosed = true });
         }
+        // ARC-SCRIPT-3633 (IV58-IV60): a fade-and-teleport with the inventory open: the window stays open and takes no input while the fade-out runs, and closes (on another map only) once the screen is black.
+        results.Add(await RunFadeTeleportWindowAsync(require));
         // An item on the game cursor (no window): a same-map teleport puts it back.
         var refusedLift = HoldItemOnGameCursor(plain, "talk-teleport smoke");
         require(refusedLift is null && GameCursorItemForSelfTest == plain, "an item of the hero's is on the game cursor: " + refusedLift);
@@ -176,6 +180,67 @@ public partial class ViewerToolsApp
             OpenInventory();
             need(WindowShown(window), $"the {window} window opened: {StackText()}");
         }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3633: the hero's script teleport with a fade-out and the inventory window open. On the same map the window stays whatever the fade; to another map (a Kna-Tha one, as the dialog smoke) the window is still open while the screen
+    /// fades, a key pressed meanwhile reaches nothing, and the window closes only once the change runs (the screen black). The refusal path has no smoke: nothing a script asks refuses at this point on the installed maps.
+    /// </summary>
+    private async Task<object> RunFadeTeleportWindowAsync(Action<bool, string> require)
+    {
+        OpenInventory();
+        require(WindowOpen(InterfaceMode.Inventory), $"the inventory window opened: {StackText()}");
+        // The polled path (a pad's B is a Cancel pulse, no input event): outside a fade it closes the window (the control), during the fade-out it does not.
+        static IntentFrame CancelPulse() => new(default, default, false, true, false, false, false, false, false, 0, 0, InputMethod.Gamepad, true, "ARC-SCRIPT-3633 smoke");
+        HandleWorldPulse(CancelPulse(), false);
+        require(!WindowOpen(InterfaceMode.Inventory), "control: a cancel pulse closes the inventory outside a fade");
+        OpenInventory();
+        require(WindowOpen(InterfaceMode.Inventory), $"the inventory window opened again: {StackText()}");
+        var stack = StackText();
+        var map = _mapTransfers!.Map;
+        var grid = (AreaGridSession)_worldActor.Session!;
+        var at = map.Chart.ToWorld(AreaSmokeStandable(map, grid.State.CommittedCell, 4));
+        if (at == map.Chart.ToWorld(grid.State.CommittedCell)) at = map.Chart.ToWorld(AreaSmokeStandable(map, new(grid.State.CommittedCell.X + 3, grid.State.CommittedCell.Y), 4));
+        var queued = _mapTransfers.QueueScriptTeleport(new(new(map.RuntimeMap, SessionEventKinds.PlayerEntity), 4998, checked((int)at.X), checked((int)at.Y), new(0, 0, 0)));
+        require(_mapTransfers.Pending is { ByTalkScript: true, Fade: not null }, $"a fading script teleport queued: {queued.Outcome} {queued.Reason}");
+        var arrival = _mapTransfers.Pending!.Arrival;
+        var frames = 0;
+        for (long until = 0; !TransitionFadePending && SmokeWaiting(ref until); frames++) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        require(TransitionFadePending, "the fade-out started and holds the change");
+        require(WindowOpen(InterfaceMode.Inventory), "the window is still open while the fade-out runs");
+        // A key pressed during the fade-out reaches no window and no focused control (the original's fade blocks); it goes through the viewport's own dispatch.
+        GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });
+        GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
+        HandleWorldPulse(CancelPulse(), false);
+        require(WindowOpen(InterfaceMode.Inventory) && !MainMenuOpen && StackText() == stack, $"a key during the fade-out reached nothing ({stack} -> {StackText()})");
+        for (long until = 0; (_mapTransfers.Pending is not null || AreaTransferPending) && SmokeWaiting(ref until);) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        var after = (AreaGridSession)_worldActor.Session!;
+        require(after.Chart.ToWorld(after.State.CommittedCell) == arrival, $"the hero stands on {arrival} after the fade");
+        require(WindowOpen(InterfaceMode.Inventory), "a same-map teleport keeps the window open after the fade");
+        // Another map: the window closes only once the change runs. The destination is the one script 2591 asks for; its request is dropped and asked again with the fade-out.
+        var pc = new SessionScriptRole(new SessionMapId(map.RuntimeMap), SessionEventKinds.PlayerEntity);
+        var ranCall = _conversationHost!.RunCall(new(TalkTeleportToKnaTha, 0, pc, pc), out var detail);
+        var askedOrNull = _mapTransfers.Pending;
+        require(ranCall && askedOrNull is not null, $"script {TalkTeleportToKnaTha} queued its teleport: {detail}");
+        var asked = askedOrNull!;
+        _mapTransfers.Clear();
+        var origin = _readyMapName;
+        var toOther = _mapTransfers.QueueScriptTeleport(new(new(map.RuntimeMap, SessionEventKinds.PlayerEntity), asked.To.Catalogue, checked((int)asked.Arrival.X), checked((int)asked.Arrival.Y), new(0, 0, 0)));
+        require(_mapTransfers.Pending is { ByTalkScript: true, Fade: not null }, $"a fading teleport to another map queued: {toOther.Outcome} {toOther.Reason}");
+        AreaSmokeFrame();
+        require(TransitionFadePending && WindowOpen(InterfaceMode.Inventory), "the fade-out holds the change and the window is open");
+        var fadeFrames = 0;
+        while (TransitionFadePending && fadeFrames < 40)
+        {
+            require(WindowOpen(InterfaceMode.Inventory), $"the window stays open while the screen fades (frame {fadeFrames})");
+            AreaSmokeFrame(); fadeFrames++;
+        }
+        require(!TransitionFadePending && fadeFrames is >= 15 and <= 25, $"the change ran when the screen was black, after {fadeFrames} frames (about 20)");
+        require(!AnyWindowOpen && WindowPanelsMatchStack, $"the window closed when the change ran ({StackText()})");
+        await (_lastLoad ?? Task.CompletedTask);
+        require(SameMapName(_readyMapName, asked.To.Name) && !SameMapName(_readyMapName, origin), $"the destination map is shown: {_readyMapName}");
+        await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, require);
+        return new { Window = "inventory", FadeKeptOpen = true, FadeInputBlocked = true, OtherMapClosedAfterFade = true };
     }
 
     /// <summary>ARC-SCRIPT-3603: queues <paramref name="teleport"/> as a script transfer and requires the next frames to apply it and the hero to stand on its arrival cell (a same-map one).</summary>
