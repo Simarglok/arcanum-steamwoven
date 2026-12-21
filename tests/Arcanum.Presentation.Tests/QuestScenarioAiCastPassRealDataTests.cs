@@ -306,12 +306,12 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 if (reason is null) unexplained.Add(spell);
             }
             else if (npcAtHero.Started && heroCast.Started && npcComponents && !heroComponents) { apart = "HERO-NOT-COMPARABLE (its run was freed at the release's re-check with nothing done)"; notComparable++; }
-            // ARC-MAGIC-2656 (ledger AP8): the NPC's cast at the hero meets the hero's magic resistance, the hero's cast at itself does not (0x4537B0 rolls only for a PC target other than the caster, FT6), so a resisted NPC run is the original's rule and its early end and what the
+            // ARC-MAGIC-2656 (ledger AP8): the NPC's cast at the hero meets the hero's magic resistance, the hero's cast at itself does not (0x4537B0 rolls only for a PC target other than the caster: RS2, RS3, PT10; FT6 for the fate use), so a resisted NPC run is the original's rule and its early end and what the
             // resisted target is spared (the run's later eye candy, the effect) are not differences of the cast.
             else if (npcAtHero.Started && heroCast.Started && npcAtHero.Kinds.GetValueOrDefault("Resisted") > 0 && heroCast.Kinds.GetValueOrDefault("Resisted") == 0) { apart = "RESISTED-BY-THE-HERO (a PC target other than the caster rolls its resistance, the hero's own cast at itself does not)"; resistedApart++; }
             // ARC-MAGIC-2656 (ledger AP9): an NPC pays its cast (the hero's script cast pays none, AP2) and a payment that leaves an untimed spell's caster below 0 fatigue fails after the money is taken (0x450420, PC7, PC12): BEGIN is refused, the run ends by event with no component and no message
             // (Familiar 74, cost 60, against the strongest NPC's fatigue). The NPC's run did nothing at all but pay, which no hero-side difference explains.
-            else if (npcAtHero.Started && heroCast.Started && !npcComponents && heroComponents && npcAtHero.Paid > 0) { apart = "NPC-PAYMENT-FAILED (0x450420: the NPC's fatigue cannot carry the cost, BEGIN refused after the payment)"; payFailedApart++; }
+            else if (spell == 74 && npcAtHero.Started && heroCast.Started && !npcComponents && heroComponents && npcAtHero.Paid > 0) { apart = "NPC-PAYMENT-FAILED (0x450420: the NPC's fatigue cannot carry the cost, BEGIN refused after the payment)"; payFailedApart++; }
             else if (npcAtHero.Started != heroCast.Started) differences.Add($"started npc={npcAtHero.Started} hero={heroCast.Started}");
             else if (npcAtHero.Started)
             {
@@ -321,7 +321,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                     if (byPresence.Contains(name) ? (a > 0) != (b > 0) : a != b) differences.Add($"{name} npc={a} hero={b}");
                 }
                 // ARC-MAGIC-2656 (ledger AP10): Call Fog (26) lists its eye candy on the summoned and an entry whose Summon is refused re-aims to the previous entry's creature (0x452830, 0x453D40, SUM1); an NPC parent tests the hero's object against the BEGIN tile mask (0x4564E0, IV6) and gets another tile list than the hero's own, so the entries that carry a creature differ by one (16 = 2 x 8 against 18 = 2 x 9) while the Summoned counts agree.
-                if (spell == 26 && differences.Count == 1 && differences[0].StartsWith("EyeCandyAdded", StringComparison.Ordinal) && npcAtHero.Kinds.GetValueOrDefault("Summoned") == heroCast.Kinds.GetValueOrDefault("Summoned")) { differences.Clear(); apart = "SUMMON-REAIM (the NPC's tile list differs from the hero's, one entry fewer carries a creature)"; reaimApart++; }
+                if (spell == 26 && differences.Count == 1 && differences[0] == $"EyeCandyAdded npc={heroCast.Kinds.GetValueOrDefault("EyeCandyAdded") - 2} hero={heroCast.Kinds.GetValueOrDefault("EyeCandyAdded")}" && npcAtHero.Kinds.GetValueOrDefault("Summoned") == heroCast.Kinds.GetValueOrDefault("Summoned")) { differences.Clear(); apart = "SUMMON-REAIM (the NPC's tile list differs from the hero's, one entry fewer carries a creature)"; reaimApart++; }
                 if (npcAtHero.Alive != heroCast.Alive || npcAtHero.Maintained != heroCast.Maintained) differences.Add($"after the cast alive npc={npcAtHero.Alive} hero={heroCast.Alive}, maintained npc={npcAtHero.Maintained} hero={heroCast.Maintained}");
             }
             // ARC-MAGIC-2675 (ledger AP6): a Summon pair's hero cast is comparable: it casts at an empty tile and meets the spell's willpower minimum, so its run is not freed at the re-check or the BEGIN stage with nothing done.
