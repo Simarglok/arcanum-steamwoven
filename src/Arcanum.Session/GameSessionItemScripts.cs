@@ -249,6 +249,9 @@ public sealed partial class GameSessionOwner
         // The experience each award gives, as 0x45F110 computes it under the hero's effects at its place in the move's order (the experience gain effect): the commit gives these again to the hero as it is then (a hero rewield plans the runs, then writes
         // the stat that caused it, then commits: a plan-time snapshot of the hero would revert that write; a level-free award changes experience only, which no stat write touches).
         private readonly List<int> _questGains = [];
+        // ARC-SCRIPT-5100 (SQ17 step 1): the alignment changes of the move's completions, applied after the awards at the commit.
+        private readonly List<int> _questAlignments = [];
+        private bool _alignmentReadAfterChange;
         private SessionHeroState? _questHero;
         // The quest requests are planned as the run makes them (IScrQuestWrites), so the run's later quest reads see them; the first refusal ends the move once the run is over. The awards the current run gave.
         private GameSessionFailure _questFailure;
@@ -537,7 +540,7 @@ public sealed partial class GameSessionOwner
             _reads.PendingGlobalVariables.Clear(); _reads.PendingPcVariables.Clear(); _reads.PendingPcFlags.Clear();
             _steps.Clear(); _npcOps.Clear(); _recipients.Clear(); _prepared = null; _planned = null; _plannedOver = null;
             _storyRaised = null; _rumors.Clear(); _namePending.Clear(); _offState.Clear(); _sectorBlocked.Clear(); _generatorBlocked.Clear();
-            _questRecords.Clear(); _questShared.Clear(); _questGains.Clear(); _questHero = null; _awardRaisesLevel = false; _raisedAtLine = false;
+            _questRecords.Clear(); _questShared.Clear(); _questGains.Clear(); _questAlignments.Clear(); _alignmentReadAfterChange = false; _questHero = null; _awardRaisesLevel = false; _raisedAtLine = false;
             _trialRandom = null; _fateGrants = 0; _runApplied = false;
             _blessings = _curses = null; _blessingsChanged = false; _received.Clear();
             if (_npc is null)
@@ -718,6 +721,7 @@ public sealed partial class GameSessionOwner
                 _owner.ThrowIfDisposed();
                 if (refusal is not null) return GameSessionOwner.ItemScriptUnsupported(run, "teleport: " + refusal);
             }
+            if (_alignmentReadAfterChange) return GameSessionFailure.ItemScriptUnsupported;
             // ARC-SCRIPT-2394 (IV20), a planned award of this run raises a level after a stat or power ratio read of it.
             if (_awardRaisesLevel && AwardReadHazard(run)) return GameSessionFailure.ItemScriptUnsupported;
             var aptitude = HazardOf(run, _reads.RatioReads, Arcanum.Data.Scripts.ScrCatalogue.Action.MagickTechAdjustment) ? Aptitude() : (int?)null;
@@ -840,6 +844,10 @@ public sealed partial class GameSessionOwner
                 if (GameSessionOwner.QuestStep(current, shared, requested, _owner._clock.QueryClockSnapshot().GameTimestampMs) is not { } step) return GameSessionFailure.None;
                 _questRecords[quest] = step.Next;
                 _questShared[quest] = step.Shared;
+                // ARC-SCRIPT-5100 (SQ17 step 1; 0x4C4E60): a completion the PC itself made (the stored state Completed, not the shared OtherCompleted, not botched)
+                // adds the quest's alignment change, as the session's setter does; the commit clamps it step by step and arms the followers.
+                if (step.Next.State == SessionQuestState.Completed && !step.Next.Botched && _owner._hero is not null && _owner._experience.Rules is { } alignmentRules
+                    && alignmentRules.QuestAlignment(quest) is var alignmentChange and not 0) _questAlignments.Add(alignmentChange);
                 // The source gives the experience for the request, before the shared state can turn it into OtherCompleted.
                 if (requested != SessionQuestState.Completed || _owner._hero is null || _owner._experience.Rules is not { } rules) return GameSessionFailure.None;
                 questAmount = rules.QuestExperience(rules.QuestLevel(quest));
@@ -1087,7 +1095,14 @@ public sealed partial class GameSessionOwner
         internal int? Stat(ScrObjectRef obj, int stat) =>
             obj.Map != _map ? null : obj.Code == Wearer ? WearerStat(stat) : OtherStat(obj, stat);
 
-        private int? WearerStat(int stat) => _npc is { } npc ? NpcStat(npc, stat)
+        // ARC-SCRIPT-5100: the hero's alignment after a planned quest completion's change is not laid over the read (the stored value plus the effect changes, clamped), so such a read refuses the move.
+        private int? WearerStat(int stat)
+        {
+            if (_npc is null && stat == GameSessionOwner.ScriptStatAlignment && _questAlignments.Count > 0) _alignmentReadAfterChange = true;
+            return WearerStatOf(stat);
+        }
+
+        private int? WearerStatOf(int stat) => _npc is { } npc ? NpcStat(npc, stat)
             : _steps.Count == 0 && HeroStored is null ? _owner.QueryHeroScriptStat(stat) : _owner.TrialScriptStat(stat, _entries, _definitions, HeroStored);
 
         /// <summary>WE2: an item of the move and its owner's power ratio (0x461540): the hero's aptitude for the PC, 100 for an owner that is
@@ -1195,6 +1210,9 @@ public sealed partial class GameSessionOwner
                 // ARC-SCRIPT-2394: what the host shows and passes on for an award (the level-up messages, the followers' level step).
                 if (questAward.Award.Followers is not null || questAward.Award.LevelUps is not null) _owner._itemScriptAwards.Add(questAward.Award);
             }
+            // ARC-SCRIPT-5100 (SQ17 step 1): the completions' alignment changes after the awards, the stat setter's clamp and the followers armed as every alignment change does.
+            foreach (var change in _questAlignments)
+                _owner.SetHeroAlignment((int)Math.Clamp((long)_owner._hero!.State.Alignment + change, SessionHeroLimits.MinAlignment, SessionHeroLimits.MaxAlignment));
             // ARC-SCRIPT-2377 (IV46): the fate points, over the hero as the awards left it (FT7: the stat setter clamps at 100).
             if (FateChanges)
             {

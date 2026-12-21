@@ -21,6 +21,7 @@ public sealed class ItemWorldScriptTests
         ToggleGen = 860, ToggleGenTwice = 861, ToggleGenThenRead = 862, ToggleGenOutside = 863, ToggleGenThenSector = 864, ToggleTwoSlots = 865, ToggleSectorTwice = 866, MakeObject = 867, SchemeThenAward = 868, AwardThenScheme = 869, SpendAndOpen = 872, ToggleSector = 873;
     private const int DistanceToHero = 870, DistanceItemToHero = 871;
     private const int RandomRoll = 900, RandomTwice = 901, RandomThenRefuse = 902, SocialRead = 903, OriginRead = 904, SocialOfHero = 905, GrantFate = 906, GrantFateTwice = 907, GrantFateItem = 908, DeclineAfterDraw = 909, DeclineAfterFate = 910;
+    private const int CompleteThenAlignment = 911, AlignmentThenComplete = 912;
     private const byte PlayerKind = 21;
     private const int HandedUp = 920;
     private const int StoryRaise = 880, StoryReadBack = 881, RumorOfHero = 882, RumorOfItem = 883, RumorOutOfRange = 884, RenameSelf = 885, RenameSelfTwice = 886, RenameHero = 887, ChangeLooped = 888, ChangeHero = 889, ChangeThenRead = 890, ChangeUnkept = 891, ChangeLater = 892, CallDialogOfLooped = 893, ChangedTo = 1358, RumorNumber = 1500, RenamedTo = 2805, DataName = 3100;
@@ -202,6 +203,14 @@ public sealed class ItemWorldScriptTests
     private static ScrProgram SetAndGive(int quest, int state, int level) => Program(Do(C(ScrCatalogue.Action.SetPcQuestState, (Triggerer, 0), N(quest), N(state))),
         Do(C(ScrCatalogue.Action.GiveQuestExperience, (Triggerer, 0), N(level))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
 
+    // ARC-SCRIPT-5100: the hero's alignment (get stat 19) read after / before a completion of quest 1004 in the same run.
+    private static ScrProgram AlignmentAround(bool readFirst)
+    {
+        var complete = Do(C(ScrCatalogue.Action.SetPcQuestState, (Triggerer, 0), N(1004), N(4)));
+        var read = Do(C(ScrCatalogue.Action.GetStat, (Number, GameSessionOwner.ScriptStatAlignment), (Triggerer, 0), (Counter, 0)));
+        return readFirst ? Program(read, complete, Do(C(ScrCatalogue.Action.ReturnRunDefault))) : Program(complete, read, Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+    }
+
     // ARC-SCRIPT-2394: the hero's level (get stat 17) read after / before a quest experience award of the same run.
     private static ScrProgram GiveAndStat(int level, bool statFirst)
     {
@@ -304,6 +313,7 @@ public sealed class ItemWorldScriptTests
             [ScenerySweep] = Loop(EveryScenery, Looped), [ScenerySwitch] = Program(Do(C(ScrCatalogue.Action.LoopFor, (EveryScenery, 0))), Do(C(ScrCatalogue.Action.ToggleState, (Looped, 0))), Do(C(ScrCatalogue.Action.LoopEnd)), Do(C(ScrCatalogue.Action.ReturnRunDefault))), [ScenerySweepAny] = Loop(EveryScenery, AnyScenery), [CritterCalls] = CallLoop(Everyone), [CritterCallsAny] = CallLoop(Anyone),
             [EveryFollowerScript] = Loop(EveryFollower, Looped), [AnyFollowerScript] = Loop(EveryFollower, AnyFollower),
             [SetQuest] = SetQuestOf(Triggerer, 1004, 2), [CompleteQuest] = SetQuestOf(Triggerer, 1004, 4), [GiveSmall] = Give(1), [GiveBig] = Give(5), [GiveTwice] = Give(1, 2),
+            [CompleteThenAlignment] = AlignmentAround(false), [AlignmentThenComplete] = AlignmentAround(true),
             [SetThenRead] = SetAndRead(1004, 2), [SetOnItem] = SetQuestOf(Attachee, 1004, 4), [SetInvalid] = SetQuestOf(Triggerer, 5, 2), [CompleteBig] = SetQuestOf(Triggerer, 1003, 4), [SetThenGive] = SetAndGive(1004, 4, 1), [GiveThenStat] = GiveAndStat(5, false), [StatThenGive] = GiveAndStat(5, true), [GiveThenRatio] = GiveAndRatio(5, false), [RatioThenGive] = GiveAndRatio(5, true), [SetCallRead] = SetCallAndRead(1004, 2), [GiveThenXp] = GiveThenAddXp(), [XpThenGive] = AddXpThenGive(), [SetThenStop] = SetThenCallOutsidePoints(),
             [ToggleGen] = ToggleGenerators([GeneratorSlot]), [ToggleGenTwice] = ToggleGenerators([GeneratorSlot, GeneratorSlot]), [ToggleGenThenRead] = ToggleGenerators([GeneratorSlot], read: true),
             [ToggleGenOutside] = ToggleGenerators([300, -1]), [ToggleSector] = ToggleSectors(1), [ToggleSectorTwice] = ToggleSectors(2),
@@ -1087,6 +1097,65 @@ public sealed class ItemWorldScriptTests
         using var done = Owner(withExperience: true);
         Assert.AreEqual(GameSessionDisposition.Changed, done.PickUpItem(done.Version, "oid:tome", Accept, new Host(CompleteQuest)).Disposition);
         Assert.AreEqual((SessionQuestState.Completed, SessionQuestState.Completed, 700), (done.QueryQuest(1004)!.Value.Effective, done.QueryGlobalQuest(1004), Points(done)), "a completion completes it for everyone and pays the quest's experience");
+    }
+
+    private static SessionExperienceRules AlignmentRules() => SessionExperienceRules.Create(Arcanum.Simulation.Character.ExperienceTable.Create(Enumerable.Range(1, 51).Select(level => 1000 * (level - 1)).ToArray()),
+        new Dictionary<int, int> { [1] = 700, [5] = 1300 }, new Dictionary<int, int> { [1003] = 5 }, new Dictionary<int, int> { [1004] = 900 })!;
+
+    // ARC-SCRIPT-5100 (ledger SQ17 step 1; 0x4C4E60): a completion the item script's run makes for the hero adds the quest's alignment change in the move's own revision, clamped
+    // to the stat's range; accepting adds none, and a quest someone else completed or a botched one takes none.
+    [TestMethod]
+    public void A_quest_completion_of_an_item_script_adds_the_quests_alignment_change()
+    {
+        using var accepted = Owner(rules: AlignmentRules());
+        Assert.AreEqual(GameSessionDisposition.Changed, accepted.PickUpItem(accepted.Version, "oid:tome", Accept, new Host(SetQuest)).Disposition);
+        Assert.AreEqual(0, accepted.QueryHero()!.Alignment, "accepting changes no alignment");
+
+        using var owner = Owner(rules: AlignmentRules());
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ChangeHeroAlignment(owner.Version, -100).Disposition);
+        var before = owner.Version.Revision;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(CompleteQuest)).Disposition);
+        Assert.AreEqual((800, before + 2), (owner.QueryHero()!.Alignment, owner.Version.Revision), "the move and the quest write (alignment included), one revision each");
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())), RestoreOptions() with { Experience = AlignmentRules() });
+        Assert.AreEqual(800, restored.QueryHero()!.Alignment, "the change survives a save");
+
+        using var high = Owner(rules: AlignmentRules());
+        Assert.AreEqual(GameSessionDisposition.Changed, high.ChangeHeroAlignment(high.Version, 500).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, high.PickUpItem(high.Version, "oid:tome", Accept, new Host(CompleteQuest)).Disposition);
+        Assert.AreEqual(1000, high.QueryHero()!.Alignment, "the stat setter's clamp");
+
+        using var other = Owner(rules: AlignmentRules());
+        Assert.AreEqual(GameSessionDisposition.Changed, other.SetGlobalQuestState(other.Version, 1004, SessionQuestState.Completed).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, other.PickUpItem(other.Version, "oid:tome", Accept, new Host(CompleteQuest)).Disposition);
+        Assert.AreEqual((SessionQuestState.OtherCompleted, 0), (other.QueryQuest(1004)!.Value.Effective, other.QueryHero()!.Alignment), "someone else completed it: no change");
+
+        using var botched = Owner(rules: AlignmentRules());
+        Assert.AreEqual(GameSessionDisposition.Changed, botched.SetQuestState(botched.Version, 1004, SessionQuestState.Botched).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, botched.PickUpItem(botched.Version, "oid:tome", Accept, new Host(CompleteQuest)).Disposition);
+        Assert.AreEqual(0, botched.QueryHero()!.Alignment, "a botched quest takes no completion");
+    }
+
+    // ARC-SCRIPT-5100: a read of the hero's alignment after the planned change is not modelled and refuses the move; one before the completion sees the session's value.
+    [TestMethod]
+    public void An_alignment_read_after_a_completion_refuses_the_move_and_one_before_it_passes()
+    {
+        using var after = Owner(rules: AlignmentRules());
+        var refused = after.PickUpItem(after.Version, "oid:tome", Accept, new Host(CompleteThenAlignment));
+        Assert.AreEqual((GameSessionFailure.ItemScriptUnsupported, 0), (refused.Failure, after.QueryHero()!.Alignment));
+
+        using var first = Owner(rules: AlignmentRules());
+        var passed = first.PickUpItem(first.Version, "oid:tome", Accept, new Host(AlignmentThenComplete));
+        Assert.AreEqual((GameSessionFailure.None, 900), (passed.Failure, first.QueryHero()!.Alignment));
+    }
+
+    // ARC-SCRIPT-5100: a move that is refused after the completion leaves the alignment as it was.
+    [TestMethod]
+    public void A_refused_move_after_a_completion_leaves_the_alignment()
+    {
+        using var owner = Owner(rules: AlignmentRules());
+        var refused = owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(SetThenStop));
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, refused.Failure);
+        Assert.AreEqual(0, owner.QueryHero()!.Alignment);
     }
 
     // ARC-SCRIPT-2410 (IV19): the original applies a quest write as the run goes, so a read after it in the same run (a call-ex callee's write included) answers the written state, not the one the move began with.
