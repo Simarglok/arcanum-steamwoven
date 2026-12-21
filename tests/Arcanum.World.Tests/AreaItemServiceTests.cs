@@ -136,6 +136,19 @@ public sealed class AreaItemServiceTests
     }
 
     [TestMethod]
+    public void A_repair_of_an_absent_coin_pile_is_refused_and_changes_nothing()
+    {
+        using var session = Session();
+        Assert.AreEqual(GameSessionFailure.None, session.GiveGoldToNpc(session.Version, "merchant", 1000, Data().GoldKind(), AreaInventoryHost.DiagnosticInsertCheck).Failure);
+        Assert.AreEqual(0, session.QueryGold());
+        var npc = Repairer(10, SkillTraining.Expert)!.Value;
+        var (draws, version) = (session.QueryRandom().Draws, session.Version);
+        var result = session.RepairForService(version, "merchant", npc.Item1, npc.Item2, SessionHeroGrid.GoldEntity, default);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemNotAvailable), (result.Disposition, result.Failure));
+        Assert.AreEqual((draws, version), (session.QueryRandom().Draws, session.Version));
+    }
+
+    [TestMethod]
     public void The_second_click_pays_and_identifies_and_the_item_is_then_refused()
     {
         using var session = Session();

@@ -99,7 +99,7 @@ public sealed partial class GameSessionOwner
             return RejectRepair(GameSessionFailure.RepairUnavailable);
         if (!SessionValidation.Entity(entity) || !ItemDurabilityRules.IsValid(baseline)) return RejectRepair(GameSessionFailure.InvalidItem);
         // ARC-UI-1907: the hero's coin pile is no tracked item but the original's invocation runs on it (its two draws are spent; an undamaged pile changes nothing).
-        if (_durability.Destroyed.Contains(entity) || (entity != SessionHeroGrid.GoldEntity && !_inventory.Hero.InPack(entity))) return RejectRepair(GameSessionFailure.ItemNotAvailable);
+        if (_durability.Destroyed.Contains(entity) || !(entity == SessionHeroGrid.GoldEntity ? _inventory.Gold > 0 : _inventory.Hero.InPack(entity))) return RejectRepair(GameSessionFailure.ItemNotAvailable);
         if (!IsCurrent(expected)) return RejectRepair(GameSessionFailure.StaleVersion);
 
         var sheet = _advancement.Npcs.TryGetValue(loaded.Entity, out var levelled) ? levelled.Sheet : loaded.Sheet;
