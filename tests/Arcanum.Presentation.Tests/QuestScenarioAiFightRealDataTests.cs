@@ -129,7 +129,8 @@ public sealed class QuestScenarioAiFightRealDataTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.StartBackOff(session.Version, entity).Disposition, "BACKING_OFF was set");
         // ARC-AI-1607: the line is asked before the pass, so "no line" passes only where the away path is really blocked, and a line that exists must be run (the outcome is in the output line).
         var step = host.BackOff(entity, null);
-        var expected = step.Step == BackOffRunStep.Runs ? host.AwayTile(entity, null, step.Range) : null;
+        Assert.AreEqual(BackOffRunStep.Runs, step.Step, "the NPC is short of the range, so the pass asks for an away line: " + Trace());
+        var expected = host.AwayTile(entity, null, step.Range);
         string backOff;
         host.Perform(entity);
         if (host.RunOf(entity) is not { } run)
