@@ -53,9 +53,16 @@ public sealed record NavigationRuleProfile
     /// </summary>
     public bool FarNpcWalkDoesNotStart { get; init; }
 
+    /// <summary>
+    /// ARC-SCRIPT-5190 (ledger UL3, 0x4257E0, 0x426560, 0x426A80): the original's step flag builder and walk set-up treat a walker holding the polymorph spell flag (0x20000) as one that
+    /// cannot handle portals, with no type check, so a polymorphed PC meets every closed portal as a wall and never runs its unlock script or opens it. Original keeps it (a stuck polymorphed
+    /// hero is a gameplay bug); Steamwoven keeps the hero able to open doors as before. Read at each portal step test and door-goal capability check.
+    /// </summary>
+    public bool PolymorphedPcMeetsPortalsAsWalls { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 

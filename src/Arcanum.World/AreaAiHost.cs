@@ -1215,7 +1215,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             Trace(victim).FollowerHit = $"{(deliberate ? "deliberate" : "accidental")} reaction-changed={changed} follow check: no facts";
             return;
         }
-        var result = _session.CheckFollowerAfterHit(_session.Version, victim, consent);
+        // ARC-WORLD-2543: the mind-control bits are the controller record's.
+        var result = _session.CheckFollowerAfterHit(_session.Version, victim, WithMindControl(consent, victim));
         string outcome;
         if (result.Left && result.RefusalLines is { } lines)
         {
