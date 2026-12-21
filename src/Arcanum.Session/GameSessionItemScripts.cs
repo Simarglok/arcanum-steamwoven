@@ -251,6 +251,7 @@ public sealed partial class GameSessionOwner
         private readonly List<int> _questGains = [];
         // ARC-SCRIPT-5100 (SQ17 step 1): the alignment changes of the move's completions, applied after the awards at the commit.
         private readonly List<int> _questAlignments = [];
+        private bool _alignmentReadAfterChange;
         private SessionHeroState? _questHero;
         // The quest requests are planned as the run makes them (IScrQuestWrites), so the run's later quest reads see them; the first refusal ends the move once the run is over. The awards the current run gave.
         private GameSessionFailure _questFailure;
@@ -539,7 +540,7 @@ public sealed partial class GameSessionOwner
             _reads.PendingGlobalVariables.Clear(); _reads.PendingPcVariables.Clear(); _reads.PendingPcFlags.Clear();
             _steps.Clear(); _npcOps.Clear(); _recipients.Clear(); _prepared = null; _planned = null; _plannedOver = null;
             _storyRaised = null; _rumors.Clear(); _namePending.Clear(); _offState.Clear(); _sectorBlocked.Clear(); _generatorBlocked.Clear();
-            _questRecords.Clear(); _questShared.Clear(); _questGains.Clear(); _questAlignments.Clear(); _questHero = null; _awardRaisesLevel = false; _raisedAtLine = false;
+            _questRecords.Clear(); _questShared.Clear(); _questGains.Clear(); _questAlignments.Clear(); _alignmentReadAfterChange = false; _questHero = null; _awardRaisesLevel = false; _raisedAtLine = false;
             _trialRandom = null; _fateGrants = 0; _runApplied = false;
             _blessings = _curses = null; _blessingsChanged = false; _received.Clear();
             if (_npc is null)
@@ -720,6 +721,7 @@ public sealed partial class GameSessionOwner
                 _owner.ThrowIfDisposed();
                 if (refusal is not null) return GameSessionOwner.ItemScriptUnsupported(run, "teleport: " + refusal);
             }
+            if (_alignmentReadAfterChange) return GameSessionFailure.ItemScriptUnsupported;
             // ARC-SCRIPT-2394 (IV20), a planned award of this run raises a level after a stat or power ratio read of it.
             if (_awardRaisesLevel && AwardReadHazard(run)) return GameSessionFailure.ItemScriptUnsupported;
             var aptitude = HazardOf(run, _reads.RatioReads, Arcanum.Data.Scripts.ScrCatalogue.Action.MagickTechAdjustment) ? Aptitude() : (int?)null;
@@ -1093,7 +1095,14 @@ public sealed partial class GameSessionOwner
         internal int? Stat(ScrObjectRef obj, int stat) =>
             obj.Map != _map ? null : obj.Code == Wearer ? WearerStat(stat) : OtherStat(obj, stat);
 
-        private int? WearerStat(int stat) => _npc is { } npc ? NpcStat(npc, stat)
+        // ARC-SCRIPT-5100: the hero's alignment after a planned quest completion's change is not laid over the read (the stored value plus the effect changes, clamped), so such a read refuses the move.
+        private int? WearerStat(int stat)
+        {
+            if (_npc is null && stat == GameSessionOwner.ScriptStatAlignment && _questAlignments.Count > 0) _alignmentReadAfterChange = true;
+            return WearerStatOf(stat);
+        }
+
+        private int? WearerStatOf(int stat) => _npc is { } npc ? NpcStat(npc, stat)
             : _steps.Count == 0 && HeroStored is null ? _owner.QueryHeroScriptStat(stat) : _owner.TrialScriptStat(stat, _entries, _definitions, HeroStored);
 
         /// <summary>WE2: an item of the move and its owner's power ratio (0x461540): the hero's aptitude for the PC, 100 for an owner that is

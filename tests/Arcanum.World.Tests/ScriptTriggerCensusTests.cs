@@ -290,7 +290,7 @@ public sealed class ScriptTriggerCensusTests
     /// <summary>
     /// ARC-SCRIPT-5100 (ledger SQ17 step 1, IV21): the installed item-event scripts that set a PC quest state by a literal quest and state are the point 21 scripts 1027, 1029, 2084, 2109, 2631, 2722 and 2734
     /// (1191 gives quest experience); three of them complete a quest (state 4: 2084 quest 1143, 2722 and 2734 quest 1103), so the item-script move's completion is reached, and the quest 1143's alignment
-    /// change is not zero. Opt-in: <c>DAT_ROOT</c>.
+    /// change is not zero and none of the three reads a stat (a get stat of the alignment after the completion refuses the move). Opt-in: <c>DAT_ROOT</c>.
     /// </summary>
     [TestMethod, TestCategory("RealData")]
     public void The_installed_item_scripts_that_complete_a_quest_reach_a_quest_with_an_alignment_change()
@@ -308,6 +308,9 @@ public sealed class ScriptTriggerCensusTests
                         completions.Add((context.Script, clause.Value(1)));
         }
         CollectionAssert.AreEqual(new[] { (2084, 1143), (2722, 1103), (2734, 1103) }, completions.ToArray(), "the installed item scripts that complete a quest by a literal");
+        // The move refuses a get stat of the hero's alignment after a planned completion (not laid over the read); none of the three reads a stat at all.
+        foreach (var script in completions.Select(c => c.Script).Distinct())
+            Assert.IsFalse(content.Script(script).Program!.Lines.Any(line => new[] { line.OnTrue, line.OnFalse }.Any(clause => clause.Type == ScrCatalogue.Action.GetStat)), $"script {script} reads no stat");
         var discovery = ContentMountPlan.Discover(root);
         Assert.AreEqual(ContentMountStatus.Ready, discovery.Status, discovery.Detail);
         var opened = ContentStack.Open(discovery.Plan!);

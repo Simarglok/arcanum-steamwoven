@@ -21,6 +21,7 @@ public sealed class ItemWorldScriptTests
         ToggleGen = 860, ToggleGenTwice = 861, ToggleGenThenRead = 862, ToggleGenOutside = 863, ToggleGenThenSector = 864, ToggleTwoSlots = 865, ToggleSectorTwice = 866, MakeObject = 867, SchemeThenAward = 868, AwardThenScheme = 869, SpendAndOpen = 872, ToggleSector = 873;
     private const int DistanceToHero = 870, DistanceItemToHero = 871;
     private const int RandomRoll = 900, RandomTwice = 901, RandomThenRefuse = 902, SocialRead = 903, OriginRead = 904, SocialOfHero = 905, GrantFate = 906, GrantFateTwice = 907, GrantFateItem = 908, DeclineAfterDraw = 909, DeclineAfterFate = 910;
+    private const int CompleteThenAlignment = 911, AlignmentThenComplete = 912;
     private const byte PlayerKind = 21;
     private const int HandedUp = 920;
     private const int StoryRaise = 880, StoryReadBack = 881, RumorOfHero = 882, RumorOfItem = 883, RumorOutOfRange = 884, RenameSelf = 885, RenameSelfTwice = 886, RenameHero = 887, ChangeLooped = 888, ChangeHero = 889, ChangeThenRead = 890, ChangeUnkept = 891, ChangeLater = 892, CallDialogOfLooped = 893, ChangedTo = 1358, RumorNumber = 1500, RenamedTo = 2805, DataName = 3100;
@@ -202,6 +203,14 @@ public sealed class ItemWorldScriptTests
     private static ScrProgram SetAndGive(int quest, int state, int level) => Program(Do(C(ScrCatalogue.Action.SetPcQuestState, (Triggerer, 0), N(quest), N(state))),
         Do(C(ScrCatalogue.Action.GiveQuestExperience, (Triggerer, 0), N(level))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
 
+    // ARC-SCRIPT-5100: the hero's alignment (get stat 19) read after / before a completion of quest 1004 in the same run.
+    private static ScrProgram AlignmentAround(bool readFirst)
+    {
+        var complete = Do(C(ScrCatalogue.Action.SetPcQuestState, (Triggerer, 0), N(1004), N(4)));
+        var read = Do(C(ScrCatalogue.Action.GetStat, (Number, GameSessionOwner.ScriptStatAlignment), (Triggerer, 0), (Counter, 0)));
+        return readFirst ? Program(read, complete, Do(C(ScrCatalogue.Action.ReturnRunDefault))) : Program(complete, read, Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+    }
+
     // ARC-SCRIPT-2394: the hero's level (get stat 17) read after / before a quest experience award of the same run.
     private static ScrProgram GiveAndStat(int level, bool statFirst)
     {
@@ -304,6 +313,7 @@ public sealed class ItemWorldScriptTests
             [ScenerySweep] = Loop(EveryScenery, Looped), [ScenerySwitch] = Program(Do(C(ScrCatalogue.Action.LoopFor, (EveryScenery, 0))), Do(C(ScrCatalogue.Action.ToggleState, (Looped, 0))), Do(C(ScrCatalogue.Action.LoopEnd)), Do(C(ScrCatalogue.Action.ReturnRunDefault))), [ScenerySweepAny] = Loop(EveryScenery, AnyScenery), [CritterCalls] = CallLoop(Everyone), [CritterCallsAny] = CallLoop(Anyone),
             [EveryFollowerScript] = Loop(EveryFollower, Looped), [AnyFollowerScript] = Loop(EveryFollower, AnyFollower),
             [SetQuest] = SetQuestOf(Triggerer, 1004, 2), [CompleteQuest] = SetQuestOf(Triggerer, 1004, 4), [GiveSmall] = Give(1), [GiveBig] = Give(5), [GiveTwice] = Give(1, 2),
+            [CompleteThenAlignment] = AlignmentAround(false), [AlignmentThenComplete] = AlignmentAround(true),
             [SetThenRead] = SetAndRead(1004, 2), [SetOnItem] = SetQuestOf(Attachee, 1004, 4), [SetInvalid] = SetQuestOf(Triggerer, 5, 2), [CompleteBig] = SetQuestOf(Triggerer, 1003, 4), [SetThenGive] = SetAndGive(1004, 4, 1), [GiveThenStat] = GiveAndStat(5, false), [StatThenGive] = GiveAndStat(5, true), [GiveThenRatio] = GiveAndRatio(5, false), [RatioThenGive] = GiveAndRatio(5, true), [SetCallRead] = SetCallAndRead(1004, 2), [GiveThenXp] = GiveThenAddXp(), [XpThenGive] = AddXpThenGive(), [SetThenStop] = SetThenCallOutsidePoints(),
             [ToggleGen] = ToggleGenerators([GeneratorSlot]), [ToggleGenTwice] = ToggleGenerators([GeneratorSlot, GeneratorSlot]), [ToggleGenThenRead] = ToggleGenerators([GeneratorSlot], read: true),
             [ToggleGenOutside] = ToggleGenerators([300, -1]), [ToggleSector] = ToggleSectors(1), [ToggleSectorTwice] = ToggleSectors(2),
@@ -1123,6 +1133,19 @@ public sealed class ItemWorldScriptTests
         Assert.AreEqual(GameSessionDisposition.Changed, botched.SetQuestState(botched.Version, 1004, SessionQuestState.Botched).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, botched.PickUpItem(botched.Version, "oid:tome", Accept, new Host(CompleteQuest)).Disposition);
         Assert.AreEqual(0, botched.QueryHero()!.Alignment, "a botched quest takes no completion");
+    }
+
+    // ARC-SCRIPT-5100: a read of the hero's alignment after the planned change is not modelled and refuses the move; one before the completion sees the session's value.
+    [TestMethod]
+    public void An_alignment_read_after_a_completion_refuses_the_move_and_one_before_it_passes()
+    {
+        using var after = Owner(rules: AlignmentRules());
+        var refused = after.PickUpItem(after.Version, "oid:tome", Accept, new Host(CompleteThenAlignment));
+        Assert.AreEqual((GameSessionFailure.ItemScriptUnsupported, 0), (refused.Failure, after.QueryHero()!.Alignment));
+
+        using var first = Owner(rules: AlignmentRules());
+        var passed = first.PickUpItem(first.Version, "oid:tome", Accept, new Host(AlignmentThenComplete));
+        Assert.AreEqual((GameSessionFailure.None, 900), (passed.Failure, first.QueryHero()!.Alignment));
     }
 
     // ARC-SCRIPT-5100: a move that is refused after the completion leaves the alignment as it was.
