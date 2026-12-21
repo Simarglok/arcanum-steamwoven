@@ -521,7 +521,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident in NOTE_TAB_PLATES:  # ARC-UI-3309: pack first, the old HD pack's idle frame, the flag alone with an analytic outline
             part["status"], part["provenance"] = "master", f"rule:note_tab_kit:{ident}"
             part["note"] = (f"the {ident.removeprefix('plate.tab_')} logbook tab, idle (frame 0): the old HD pack's 4x frame, the paper flag alone, analytic outline, tent alpha; "
-                            "cover strip and shadow are the background's); note_tab_kit.py (ARC-UI-3309)")
+                            "cover strip and shadow are the background's; note_tab_kit.py, ARC-UI-3309)")
         if ident in BOX_PLATES or ident in BOX_STATES:  # ARC-UI-3205: pack-first (owner rule 2026-11-25): the old HD pack's frame with an analytic alpha, no Codex
             part["status"], part["provenance"] = "master", f"rule:parchment_kit:{ident}"
             part["note"] = (f"the idle face of art {part['source_arts'][-1]}: the old HD pack's frame (pack-first rule) resampled to the master, the alpha the ring's ellipse united with the four corner triangles (parchment_kit.py, ARC-UI-3205); the symbol is in the frame" if ident in BOX_PLATES else

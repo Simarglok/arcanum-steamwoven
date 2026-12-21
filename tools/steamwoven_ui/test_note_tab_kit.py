@@ -126,11 +126,22 @@ class BuildTests(unittest.TestCase):
         for y in range(80, 100):
             for x in range(int(4 * (s + off + 17)), int(4 * (s + off + 17)) + 3):
                 pack.data[(y * w + x) * 4:(y * w + x) * 4 + 3] = bytes((45, 35, 25))
-        ink = [((x + 0.5) / 4, (y + 0.5) / 4) for y in range(32, 56) for x in range(int(4 * (s + off + 11)), int(4 * (s + off + 15)))]     # the original's symbol: the square only
-        idle, lit = nk.build_pair(pack, index, pngio.Image(46, 41, bytearray(46 * 41 * 4)))
+        orig = pngio.Image(46, 41, bytearray(46 * 41 * 4))
+        for y in range(8, 14):                      # the original's symbol: the square only, opaque dark ink
+            for x in range(int(s + off + 11), int(s + off + 15)):
+                orig.data[(y * 46 + x) * 4:(y * 46 + x) * 4 + 4] = bytes((30, 25, 20, 255))
+        ink = nk.original_ink(orig)
+        self.assertTrue(ink, "the original frame holds the symbol")
+        idle, lit = nk.build_pair(pack, index, orig)
         self.assertGreater(nk.ink_beyond(nk.render(nk.read_rgba(pack)[0], nk.flag_alpha(index, False)), index, False, ink), 20, "the ghost is there before")
+        rgb = nk.read_rgba(pack)[0]
+        self.assertGreater(nk.erase_beyond_symbol(rgb, index, ink), 0, "the ghost is erased")
         for face, is_lit in ((idle, False), (lit, True)):
             self.assertLessEqual(nk.ink_beyond(face, index, is_lit, ink), 4, "no ink beyond the symbol's extent")
+        # the real symbol survives in the idle face
+        cx, cy = int((s + off + 13) * idle.w / 46), int(11 * idle.h / 41)
+        o = (cy * idle.w + cx) * 4
+        self.assertLess(nk.lum(list(idle.data[o:o + 3])), nk.SYMBOL_INK, "the symbol's ink is still there")
 
     def test_wrong_pack_size_is_refused(self):
         with self.assertRaises(nk.KitError):
