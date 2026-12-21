@@ -240,7 +240,8 @@ public partial class ViewerToolsApp
             {
                 _inventoryPanel._area.RightReleaseAt(AreaInventoryGridArea.SlotCentre(wornSlot.Slot));
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                Require(_spellTargeting is not null && InventoryOpen && _inventoryPanel.TargetPicking, "a right release on a worn item keeps the cursor: " + StackText());
+                Require(LastItemUseForSelfTest is { Gate: AreaItemUseGate.Wearable } && _spellTargeting is not null && InventoryOpen && _inventoryPanel.TargetPicking,
+                    "a right release on a worn item reached the use gate and keeps the cursor: " + StackText());
             }
             // A right release on no item cancels the cursor, which takes the window with it (SA38; the empty spot is not read, IW44b).
             _inventoryPanel._area.RightReleaseAt(AreaInventoryGridArea.CellCentre(empty));
