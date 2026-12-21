@@ -51,7 +51,7 @@ from line 0, static.
 
 | Point | Name | Call sites (0x441980 callers) | Steamwoven host | Rows (scripts) | Admitted |
 | ---: | --- | --- | --- | ---: | ---: |
-| 0 | examine | 0x57CD93 | the description step of the world hover, hotkey bar and inventory pointer (`AreaUseScriptHost.RunExamine`, ARC-DEV-326); barter and dialog windows not | 54 (31) (all examine attachments of the 79 interiors; 44 of the module's 281 slots write state, [census](scr-census.md#examine-scripts-with-side-effects-arc-script-2837)) | under the use set |
+| 0 | examine | 0x57CD93 | the description step of the world hover, hotkey bar and inventory pointer (`AreaUseScriptHost.RunExamine`, ARC-DEV-326); barter and dialog windows not | 54 (31) (all examine attachments in the shown windows of the 79 maps; 44 of the module's 281 slots write state, [census](scr-census.md#examine-scripts-with-side-effects-arc-script-2837)) | under the use set |
 | 1 | use | 0x428C21, 0x428CAB, 0x430CE3, 0x452EEB, 0x462E0C, 0x4BC9A7, 0x572477, 0x5724E5, 0x57A558, 0x57B31F | use click, item use (`AreaUseScriptHost.Admission`) | 2467 (245) | 2448 (ARC-SCRIPT-2248: a run of the opt-in trigger census with `ARC_SCRIPT_TRIGGER_CENSUS`, not pinned by a test, 3 more than the 2445 of ARC-SCRIPT-1734, since the use set admits toggle state, 56) |
 | 2 | destroy | 0x43CD0E | **none** | 26 (7) | — |
 | 3 | unlock | 0x4AEBC5, 0x4AEDC4 | open attempts of portals and containers, shown map (`RunUnlock`, use set; ARC-SCRIPT-2860) | 0 shown (1 on the main map) | — |

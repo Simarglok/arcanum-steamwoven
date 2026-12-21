@@ -12,26 +12,35 @@ internal static partial class Program
     internal const int ExamineEffectNone = 0, ExamineEffectOutput = 1, ExamineEffectState = 2;
     private const int ExaminePoint = 0;
 
-    // Actions that read or steer only: returns, goto, loops, call script, and the getters that write nothing but a variable
-    // (those are judged by their target below).
-    private static readonly HashSet<int> ExamineNoneActions = [0, 1, 2, 3, 7, 18, 19, 20, 32, 33, 34, 37, 38, 39, 47, 70, 71, 80, 84, 89, 90, 95, 96, 97, 98, 105, 111];
+    // Actions that steer or only read: returns, goto, loops, call script, and the object-role store of assign object (15), which
+    // changes a role or an object variable of the run only.
+    private static readonly HashSet<int> ExamineNoneActions = [0, 1, 2, 3, 7, 15, 18, 19, 20];
     // Actions that only show something (a line, a window, a sound, an animation): no object, flag or counter changes.
     private static readonly HashSet<int> ExamineOutputActions = [4, 23, 24, 62, 64, 65, 82, 83, 87, 114, 120, 129];
-    // Actions that write operand 0: a counter (kind 0), a global variable (1) or a global flag (4) is state, a local variable (2) is not.
-    private static readonly HashSet<int> ExamineWriteOperandActions = [10, 11, 12, 13, 14, 42];
+    // Actions that only write a number store: the operand slots they write (ScrInterpreter). The destination decides: a counter (kind 0),
+    // a global variable (1) or a global flag (4) is state; a local variable (2) lives for the run only.
+    private static readonly Dictionary<int, int[]> ExamineStores = new()
+    {
+        [10] = [0], [11] = [0], [12] = [0], [13] = [0], [14] = [0], [42] = [0], [37] = [2], [34] = [1], [84] = [1], [47] = [2], [33] = [2], [29] = [2],
+        [80] = [4], [71] = [2], [95] = [1, 2], [108] = [1, 2], [38] = [1], [39] = [1], [89] = [1], [32] = [1], [70] = [1], [111] = [1], [90] = [0],
+        [96] = [0], [97] = [0], [98] = [0], [105] = [0],
+    };
 
     internal static int ExamineActionEffect(WorldClause clause)
     {
         if (clause.Type == 0 || ExamineNoneActions.Contains(clause.Type)) return ExamineEffectNone;
         if (ExamineOutputActions.Contains(clause.Type)) return ExamineEffectOutput;
-        if (ExamineWriteOperandActions.Contains(clause.Type) || clause.Type == 15) return clause.Kinds[0] == 2 ? ExamineEffectOutput : ExamineEffectState;
+        if (ExamineStores.TryGetValue(clause.Type, out var slots)) return slots.Any(slot => clause.Kinds[slot] is 0 or 1 or 4) ? ExamineEffectState : ExamineEffectNone;
         return ExamineEffectState;
     }
 
-    /// <summary>The action number, with the kind of the written variable for the actions that write operand 0 (counter, global variable, global flag).</summary>
-    internal static string ExamineStateKey(WorldClause clause) => ExamineWriteOperandActions.Contains(clause.Type) || clause.Type == 15
-        ? $"{clause.Type}:{clause.Kinds[0] switch { 0 => "counter", 1 => "global_var", 4 => "global_flag", var k => "kind" + k }}"
-        : clause.Type.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>The action number, with the kind of the written variable for the actions that only write a number store (counter, global variable, global flag).</summary>
+    internal static string ExamineStateKey(WorldClause clause)
+    {
+        if (!ExamineStores.TryGetValue(clause.Type, out var slots)) return clause.Type.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var kind = clause.Kinds[slots.First(slot => clause.Kinds[slot] is 0 or 1 or 4)];
+        return $"{clause.Type}:{(kind switch { 0 => "counter", 1 => "global_var", _ => "global_flag" })}";
+    }
 
     /// <summary>The strongest effect of a run from line 0 of <paramref name="root"/>, calls followed, and the action types that cause a state effect.</summary>
     internal static (int Effect, SortedSet<string> StateActions, bool Deferred) ExamineScriptEffect(IReadOnlyDictionary<int, WorldScript> scripts, int root)
@@ -116,7 +125,11 @@ internal static partial class Program
         Check(ExamineActionEffect(Clause(0, 3)) == ExamineEffectNone && ExamineActionEffect(Clause(1, 3)) == ExamineEffectNone && ExamineActionEffect(Clause(2, 3)) == ExamineEffectNone, "returns write nothing");
         Check(ExamineActionEffect(Clause(24, 3)) == ExamineEffectOutput && ExamineActionEffect(Clause(23, 3)) == ExamineEffectOutput, "print and float line are output only");
         Check(ExamineActionEffect(Clause(8, 3)) == ExamineEffectState && ExamineActionEffect(Clause(100, 3)) == ExamineEffectState && ExamineActionEffect(Clause(66, 3)) == ExamineEffectState, "flags and items are state");
-        Check(ExamineActionEffect(Clause(10, 2)) == ExamineEffectOutput && ExamineActionEffect(Clause(10, 0)) == ExamineEffectState && ExamineActionEffect(Clause(11, 1)) == ExamineEffectState, "arithmetic into a local variable is not state");
+        Check(ExamineActionEffect(Clause(10, 2)) == ExamineEffectNone && ExamineActionEffect(Clause(10, 0)) == ExamineEffectState && ExamineActionEffect(Clause(11, 1)) == ExamineEffectState, "arithmetic into a local variable is not state");
+        Check(ExamineActionEffect(Clause(37, 4)) == ExamineEffectState && ExamineActionEffect(Clause(34, 1)) == ExamineEffectState && ExamineActionEffect(Clause(34, 2)) == ExamineEffectNone, "getters are judged by the store they write");
+        var readCounter = new WorldClause(37, [0, 0, 2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0]);
+        Check(ExamineActionEffect(readCounter) == ExamineEffectNone, "a counter read as a bound is not a write");
+        Check(ExamineActionEffect(Clause(15, 0)) == ExamineEffectNone, "assign object changes a role of the run only");
         Check(ExamineStateKey(Clause(10, 0)) == "10:counter" && ExamineStateKey(Clause(10, 1)) == "10:global_var" && ExamineStateKey(Clause(8, 3)) == "8", "state keys name the written variable kind");
         Check(ExamineActionEffect(Clause(142, 3)) == ExamineEffectState, "an unknown action is counted as state, the safe side");
         Console.WriteLine("examine-census self-test: PASS (action classes, local variable writes, unknown actions)");

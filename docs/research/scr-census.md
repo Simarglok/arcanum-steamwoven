@@ -522,9 +522,10 @@ about two seconds). The report on the owner's installation has SHA-256
 `9692a13a9a74a6c81625d84e3def2f199ab6e28eee8adc3cb4a49798b97a2eab`. A script's effect is the strongest effect of the actions
 on the lines a run from line 0 reaches, calls followed (the live set above). **State**: a local or global flag, a counter,
 a global variable, an object, item or line of the world, a quest, a reputation, a map mark, a rumor, a script change; an
-arithmetic or assign action counts only when it writes a counter, a global variable or a global flag (a write into a local
-variable does not). **Output only**: print line, float line, dialog, sound, animation, window actions and the like. **None**:
-returns, goto, loops, calls and pure readings. An action the table does not name counts as state (the safe side). Call in,
+number-store action (assign, arithmetic, get story state, random and the getters) is judged by the store it writes: a counter,
+a global variable or a global flag is state, a local variable is not (it lives for the run only); assign object changes a role or
+an object variable of the run only. A counter read as an input operand is not a write. **Output only**: print line, float line, dialog, sound, animation, window actions and the like. **None**:
+returns, goto, loops, calls, local-variable stores and pure readings. An action the table does not name counts as state (the safe side). Call in,
 call at and call-ex would run a script later or on a computed object and are not followed; no installed examine script uses one.
 
 **Answer (D).** Over the whole installed module, 281 object slots (211 sector objects, 70 editor mobiles) carry an examine
@@ -546,16 +547,16 @@ scenery carries 206 of the 281 slots and 30 of the 44 state slots.
 | 16 NPC | 18 | 11 | 4 | 3 | 13 | 1 |
 | all | 281 | 77 | 44 | 32 | 234 | 3 |
 
-(The "scripts" column of a type counts distinct scripts of that type; a script used on two types is in both, so the type rows
-add to more than 77.)
+(The type rows add to 77 scripts and 281 slots: no installed examine script sits on two object types.)
 
 **Reconciling the audit's 54 rows and 31 scripts.** They are not a side-effect count. The first audit
-([script-trigger-audit](script-trigger-audit.md), `ScriptTriggerCensusTests`) counts the examine *attachments* of the 79 interior
-maps map mode opens, whatever the scripts do; it reproduces today at 54 rows and 31 scripts with no missing script. The issue
-text read them as "with side effects". Over the whole module the same attachments are 281 slots and 77 scripts (the SAP 0 row
-above), and the ones that write state are the 44 slots and 32 scripts counted here. So 54/31 was a narrower population
-(79 interiors) of all examine attachments, and the side-effect count is a different, larger-population number.
+([script-trigger-audit](script-trigger-audit.md), `ScriptTriggerCensusTests`) counts the entities with an examine attachment in
+the shown windows of the 79 maps map mode opens (the main map's window included), whatever the scripts do; it reproduces today
+at 54 rows and 31 scripts with no missing script. The issue text read them as "with side effects". Over the whole module the
+same attachments are 281 slots and 77 scripts (the SAP 0 row above), and the ones whose reachable lines write state are the 44
+slots and 32 scripts counted here. So 54/31 was a narrower population (the shown windows) of all examine attachments, and the
+side-effect count is a different, larger-population number.
 
-**What follows.** Examine runs on every hover refresh, so a state-writing examine script (44 slots) changes state on hover, at
-dialog start and in the portrait hover, as the original does (point 0 is called from the description step 0x57CCF0); the hosts
+**What follows.** Examine runs on every hover refresh, so a state-writing examine script (44 slots) can change state on hover, at
+dialog start and in the portrait hover when the writing line is reached (the census is static), as the original does (point 0 is called from the description step 0x57CCF0); the hosts
 run it ([TQ2](script-trigger-conditions.md)). The census changes no behaviour.
