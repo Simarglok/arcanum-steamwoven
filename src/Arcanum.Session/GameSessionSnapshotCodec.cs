@@ -72,7 +72,7 @@ public static partial class GameSessionSnapshotCodec
     private static readonly string[] FollowerFields = ["entity", "forced", "spreadOut", "loyalty", "waitFlag"];
     private static readonly string[] OtherFields = ["entity", "standing", "spreadOut", "jilted", "loyalty", "waitFlag"];
     private static readonly string[] HeroFields = ["prototype", "race", "gender", "stats", "level", "experience", "unspentPoints",
-        "alignment", "advancement", "raceEffect", "genderEffect", "innateSkills", "fatePoints", "armedFates", "background", "backgroundDescription", "playerName", "portrait", "scripts", "resistances", "age"];
+        "alignment", "advancement", "raceEffect", "genderEffect", "innateSkills", "fatePoints", "armedFates", "background", "backgroundDescription", "playerName", "portrait", "scripts", "resistances", "age", "itemStolen"];
     private static readonly string[] EffectFields = ["effect", "modifiers"];
     private static readonly string[] InnateSkillFields = ["cause", "skill", "operator", "value"];
     // Skill names in Skill order (ARC-SKILLS-002), the innate skill change's causes.
@@ -474,6 +474,8 @@ public static partial class GameSessionSnapshotCodec
                 WriteInts(w, "resistances", hero.Resistances);
                 if (hero.Age is { } age) w.WriteNumber("age", age);
                 else w.WriteNull("age");
+                // ARC-AI-5088 (schema 112): the PC's critter flags 2 bit 0x01, "item stolen" (ledger PP6).
+                w.WriteBoolean("itemStolen", hero.ItemStolen);
                 w.WriteEndObject();
             }
             else w.WriteNull("hero");
@@ -1944,7 +1946,8 @@ public static partial class GameSessionSnapshotCodec
                 Int(f["armedFates"], p + ".armedFates", int.MinValue, int.MaxValue)), Int(f["background"], p + ".background", int.MinValue, int.MaxValue),
             Int(f["backgroundDescription"], p + ".backgroundDescription", int.MinValue, int.MaxValue), PlayerName(f["playerName"], p + ".playerName"),
             Int(f["portrait"], p + ".portrait", int.MinValue, int.MaxValue), HeroResistances(f["resistances"], p + ".resistances"),
-            f["age"].ValueKind == JsonValueKind.Null ? null : Int(f["age"], p + ".age", int.MinValue, int.MaxValue));
+            f["age"].ValueKind == JsonValueKind.Null ? null : Int(f["age"], p + ".age", int.MinValue, int.MaxValue),
+            Bool(f["itemStolen"], p + ".itemStolen"));
     }
 
     // ARC-MAGIC-1658: exactly the five stored resistances (the range of a value is the indexed write's: any 32-bit number).

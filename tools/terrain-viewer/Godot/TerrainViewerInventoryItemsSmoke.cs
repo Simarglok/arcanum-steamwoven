@@ -58,9 +58,24 @@ public partial class ViewerToolsApp
             GD.Print($"ARC-DEV-306 inv-ui items: ground {ground.Count}, written held {session.QueryPcInventory().Count(i => i.Kind.Type == SessionItemType.Written)}, "
                 + $"holders with a written item {session.QueryMapInventory(new(CurrentAreaMap))?.Holders.Count(h => h.Items.Any(i => i.Facts.Kind.Type == SessionItemType.Written))}");
 
+            // ARC-AI-5088 (PP6): a robbed hero's own inventory open clears the "item stolen" mark. ARC_AI_5088_CAPTURE: a folder; the screen is saved before and after the open (owner graphics rule: never in git).
+            async Task Shot(string name)
+            {
+                if (System.Environment.GetEnvironmentVariable("ARC_AI_5088_CAPTURE") is not { Length: > 0 } folder) return;
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var image = GetViewport().GetTexture().GetImage();
+                Require(image.SavePng(System.IO.Path.Combine(folder, name + ".png")) == Error.Ok, "the capture was saved");
+            }
+            Require(session.MarkHeroItemStolen(session.Version).Disposition == GameSessionDisposition.Changed && session.QueryHeroItemStolen(), "the hero is marked as robbed");
+            await Frames(3);
+            await Shot("before-open");
             InventoryKey(Key.I);
             await Frames(3);
             Require(InventoryOpen && InventoryActive && _inventoryPanel is not null, "I opened the inventory");
+            Require(!session.QueryHeroItemStolen(), "the open cleared the item stolen mark (PP6)");
+            Require(_messageLog.Shown is { Kind: AreaMessageKind.Message } stolenLine && stolenLine.Title == (_inventoryArtContent?.Texts ?? AreaInventoryTexts.Project("none")).Line(AreaInventoryTexts.StolenLine), "the open posted inventory line 7 as the newest message");
+            await Shot("after-open");
             var area = _inventoryPanel!._area;
             Vector2 CellAt(SessionHeroGridItem item) => area.ScreenPointForSelfTest(AreaInventoryGridArea.CellCentre(item.Slot));
             SessionHeroGridItem[] Grid() => session.QueryHeroGrid().Items.Where(item => item.Entity != SessionHeroGrid.GoldEntity).ToArray();
