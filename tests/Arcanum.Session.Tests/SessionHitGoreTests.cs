@@ -1,3 +1,4 @@
+using Arcanum.Data.Combat;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Magic;
@@ -12,7 +13,7 @@ public sealed class SessionHitGoreTests
 {
     private const string Victim = "oid:victim";
 
-    private sealed class Map(int objectFlags, int spellFlags, int critterFlags, int critterFlags2) : ISpellCastMap
+    private sealed class Map(int objectFlags, int spellFlags, int critterFlags, int critterFlags2, CombatFields? victim = null) : ISpellCastMap
     {
         public SpellTargetObject? Object(string id) => id switch
         {
@@ -29,7 +30,7 @@ public sealed class SessionHitGoreTests
         public IReadOnlyList<SpellTargetObject> Party(SpellTargetObject source) => [];
         public SpellLineOfFire LineOfFire(SpellObjectFacts parent, SpellLocation tile) => new(0, null);
         public SpellCastCritter? Critter(string entity) => entity is Victim or SessionSpellCaster.Hero
-            ? new(SessionCritterCombat.From(entity, AttackStateTests.Npc(AttackStateTests.Stats())).Combat!, 0, objectFlags, spellFlags, critterFlags, critterFlags2) : null;
+            ? new(SessionCritterCombat.From(entity, entity == Victim && victim is not null ? victim : AttackStateTests.Npc(AttackStateTests.Stats())).Combat!, 0, objectFlags, spellFlags, critterFlags, critterFlags2) : null;
         public CombatWeapon WieldedWeapon(string entity) => CombatWeapon.Unarmed();
         public IReadOnlyList<SpellAcidItem> WornItems(string entity) => [];
         public (Combatant Combatant, AttackTargetKind Kind)? ObjectCombat(string id) => null;
@@ -38,7 +39,8 @@ public sealed class SessionHitGoreTests
 
     private sealed class Events : ISessionEventWorld
     {
-        public LifeFacts? CritterFacts(SessionMapId map, string entity) => null;
+        public Func<string, LifeFacts?> Facts { get; set; } = _ => null;
+        public LifeFacts? CritterFacts(SessionMapId map, string entity) => Facts(entity);
     }
 
     private static (GameSessionOwner Owner, SessionSpellCaster Caster) Setup(int objectFlags = 0, int spellFlags = 0, int critterFlags = 0, int critterFlags2 = 0, bool filter = false)
@@ -170,5 +172,90 @@ public sealed class SessionHitGoreTests
         owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, SessionEventKinds.PoisonDamageDelayMs - 1, ClockAdvanceReason.OrdinaryAdvance);
         Assert.AreEqual(0, caster.ProcessEvents().Life.Count);
         Assert.AreEqual(0, Asked(caster, SessionSpellCaster.Hero).Length, "not due yet");
+    }
+
+    // ARC-RENDER-2009: the NPC path of the poison tick. The event's entity code names the victim (the hero's event has none); the NPC's life facts come from the host's world port, as a map host gives them.
+    private static (GameSessionOwner Owner, SessionSpellCaster Caster) NpcSetup(CombatFields fields, bool vetoed = false)
+    {
+        var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        var events = new Events();
+        var caster = new SessionSpellCaster(owner, _ => null, new Map(0, 0, 0, 0, fields), events);
+        events.Facts = entity => entity == Victim ? caster.LifeTarget(Victim)?.Facts : null;
+        if (vetoed) owner.TakingDamageScript = _ => false;
+        return (owner, caster);
+    }
+
+    private static SessionEventPassResult NpcPoisonPass(GameSessionOwner owner, SessionSpellCaster caster, int level, int damageFirst = 0)
+    {
+        var target = caster.LifeTarget(Victim)!;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetPoisonLevel(owner.Version, target, level).Disposition);
+        if (damageFirst < 0)
+        {
+            // Leave the victim exactly |damageFirst| hit points above death.
+            var current = owner.QueryLife(target).View!.Status.HitPoints;
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyDamage(owner.Version, target, new LifeDamage { HitPoints = current + damageFirst }).Disposition);
+        }
+        owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, SessionEventKinds.PoisonDamageDelayMs, ClockAdvanceReason.OrdinaryAdvance);
+        return caster.ProcessEvents();
+    }
+
+    private static LifeFiringOf NpcTick(SessionEventPassResult pass) => new(pass.Life.Where(f => f.Event.Kind == SessionEventKinds.NpcPoisonDamage).ToArray());
+
+    private sealed record LifeFiringOf(SessionLifeFiring[] Ticks)
+    {
+        public int Damage => Ticks.Length == 1 ? Ticks[0].Life.Outcome!.HitPointDamage : -1;
+    }
+
+    [TestMethod]
+    public void A_poison_tick_that_hurt_an_npc_asks_the_poison_blood_of_the_event_entity()
+    {
+        var (owner, caster) = NpcSetup(AttackStateTests.Npc());
+        using var _ = owner;
+        var pass = NpcPoisonPass(owner, caster, 600);
+        Assert.AreEqual(3, NpcTick(pass).Damage, "one NPC tick of 3 points");
+        CollectionAssert.AreEqual(new[] { 1 }, Asked(caster).ToArray(), "the poison splotch on the victim");
+        Assert.AreEqual(0, Asked(caster, SessionSpellCaster.Hero).Length, "not on the hero");
+    }
+
+    [TestMethod]
+    public void A_poison_tick_that_dealt_no_damage_asks_no_blood_for_a_vetoed_resisted_invulnerable_or_stoned_victim()
+    {
+        // RH1: the packet's "damage dealt" flag is not set for a veto, an invulnerable victim or a stoned one; a tick resisted to 0 deals nothing either.
+        var cases = new (string Name, CombatFields Fields, bool Veto)[]
+        {
+            ("vetoed", AttackStateTests.Npc(), true),
+            ("invulnerable", AttackStateTests.Npc(objectFlags: 0x400000), false),
+            ("stoned", AttackStateTests.Npc(spellFlags: 0x10000), false),
+            ("resisted to 0", AttackStateTests.Npc(resistances: [100, 0, 0, 0, 0]), false),
+        };
+        foreach (var (name, fields, veto) in cases)
+        {
+            var (owner, caster) = NpcSetup(fields, veto);
+            using var _ = owner;
+            var pass = NpcPoisonPass(owner, caster, 600);
+            Assert.AreEqual(0, NpcTick(pass).Damage, $"{name}: the tick ran and dealt 0");
+            Assert.AreEqual(0, Asked(caster).Length, name);
+        }
+    }
+
+    [TestMethod]
+    public void A_lethal_poison_tick_still_asks_the_blood_for_the_hero_and_an_npc()
+    {
+        // RH7: the flag 0x200000 is set by the damage step before the death, so the killing tick asks kind 2 as any tick does.
+        var (owner, caster) = NpcSetup(AttackStateTests.Npc());
+        using var _ = owner;
+        var pass = NpcPoisonPass(owner, caster, 600, damageFirst: -1);
+        Assert.IsTrue(NpcTick(pass).Ticks[0].Life.Outcome!.Events.HasFlag(LifeEvents.Died), "the tick killed the NPC");
+        CollectionAssert.AreEqual(new[] { 1 }, Asked(caster).ToArray());
+
+        var (hero, heroCaster) = Setup();
+        using var _h = hero;
+        Assert.AreEqual(GameSessionDisposition.Changed, hero.SetPoisonLevel(hero.Version, SessionLifeTarget.Hero, 600).Disposition);
+        var current = hero.QueryLife(SessionLifeTarget.Hero).View!.Status.HitPoints;
+        Assert.AreEqual(GameSessionDisposition.Changed, hero.ApplyDamage(hero.Version, SessionLifeTarget.Hero, new LifeDamage { HitPoints = current - 1 }).Disposition);
+        hero.AdvanceGameTime(hero.QueryClockSnapshot().Token, SessionEventKinds.PoisonDamageDelayMs, ClockAdvanceReason.OrdinaryAdvance);
+        var heroPass = heroCaster.ProcessEvents();
+        Assert.IsTrue(heroPass.Life.Single(f => f.Event.Kind == SessionEventKinds.HeroPoisonDamage).Life.Outcome!.Events.HasFlag(LifeEvents.Died), "the tick killed the hero");
+        CollectionAssert.AreEqual(new[] { 1 }, Asked(heroCaster, SessionSpellCaster.Hero).ToArray());
     }
 }

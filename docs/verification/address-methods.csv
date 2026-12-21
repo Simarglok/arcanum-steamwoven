@@ -1220,6 +1220,7 @@ src/Arcanum.World/ScrEffectApplier.cs,ApplyTrapDestroy,exempt,host
 src/Arcanum.World/ScrEffectApplier.cs,KillHero,exempt,host
 src/Arcanum.World/WorldAssembly.cs,LinkNpcLives,exempt,reference
 tools/research/Arcanum.CrashSiteProbe/CombatCensusProbe.cs,CcEffectTokens,pending,
+tools/terrain-viewer/Godot/TerrainViewerAreaBarterTest.cs,AreaBarterWornGambleForSelfTestAsync,exempt,reference
 tools/terrain-viewer/Godot/TerrainViewerAreaInventoryTest.cs,StillPointerForSmoke,pending,
 tools/terrain-viewer/Godot/TerrainViewerAreaMapCompanionSmoke.cs,RequireCompanionAttackClick,exempt,reference
 tools/terrain-viewer/Godot/TerrainViewerAreaMapCompanionSmoke.cs,RequireCompanionOnLineOfFire,exempt,reference

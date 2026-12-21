@@ -218,6 +218,28 @@ public sealed class AreaUnlockScriptTests
         Assert.AreEqual(AreaPortalPassage.Unresolved, portals.Passages(session)[door.Key]);
     }
 
+    // ARC-SCRIPT-2888 (UL3, 0x4257E0): step flag 1 skips the open attempt, so a walker that cannot handle portals never runs the unlock script.
+    [TestMethod]
+    public void A_walker_that_cannot_handle_portals_blocks_at_a_closed_portal_without_running_its_script()
+    {
+        var scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)));
+        var portals = AreaPortals.Of(new(1), [Portal("oid:door", 10, 0)]);
+        var door = portals.All.Single();
+        var asked = new List<string>();
+        portals.UnlockScripts = (_, walker) => { asked.Add(walker); return false; };
+        portals.WalkerHandlesPortals = walker => scene.Host.MayHandlePortals(walker);
+        Assert.AreEqual(AreaPortalPassage.Open, portals.Passages(scene.Session, scene.Npc)[door.Key], "a capable walker runs the script (its answer lets the lock test pass the unlocked door)");
+        CollectionAssert.AreEqual(new[] { scene.Npc }, asked);
+        // The Polymorph spell's flag (field 0x14, bit 0x20000) makes the walker incapable: a wall, and no script.
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.WriteObjectFlag(scene.Session.Version, scene.Npc, SessionObjectFlagField.Spell, 0x20000, true, false).Disposition);
+        Assert.IsFalse(scene.Host.MayHandlePortals(scene.Npc));
+        Assert.AreEqual(AreaPortalPassage.Blocked, portals.Passages(scene.Session, scene.Npc)[door.Key]);
+        Assert.AreEqual(1, asked.Count, "the incapable walker did not ask the script");
+        portals.WalkerHandlesPortals = _ => false;
+        Assert.AreEqual(AreaPortalPassage.Blocked, portals.Passages(scene.Session, "oid:animal")[door.Key], "a walker the capability hook refuses (an AI row with slot 16 = 0) is a wall as well");
+        Assert.AreEqual(1, asked.Count);
+    }
+
     [TestMethod]
     public void An_open_portal_is_not_asked()
     {

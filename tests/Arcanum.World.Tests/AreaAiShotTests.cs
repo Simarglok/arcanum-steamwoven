@@ -44,10 +44,10 @@ public sealed class AreaAiShotTests
         ], true, true, true);
 
     // A human NPC (type 16, no monster flags) with every primary stat 20, level 1, throwing 5 points, 20 hit points, at world cell (10, 20).
-    private static AreaObjectRecord Npc(int index, CellCoord? at = null, long faction = 0, long art = 0x20000000) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, (at ?? NpcCell).X, (at ?? NpcCell).Y,
+    private static AreaObjectRecord Npc(int index, CellCoord? at = null, long faction = 0, long art = 0x20000000, (int X, int Y)? offset = null) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, (at ?? NpcCell).X, (at ?? NpcCell).Y,
         Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
-            Field(0, art), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
+            Field(0, art), .. (offset is { } o ? new[] { Field(2, o.X), Field(3, o.Y) } : []), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
             Array(30), Empty(31),
             Field(36, 0), Field(37, 0), Array(38, 20, 20, 20, 20, 20, 20, 20, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 20, 1, 0),
             Array(39, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8), Array(40), Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
@@ -150,8 +150,9 @@ public sealed class AreaAiShotTests
         Action<string, AreaObjectRecord, AreaObjectAttackTarget?, SessionObjectAttackResult>? struck = null,
         IReadOnlyList<(AreaObjectRecord Row, SessionSeedItem Seed)>? ground = null, string? junkPiles = null, long bowUseArt = 0x60000000, long faction = 0, bool bystanderOnLine = true,
         bool npcHome2 = false, int bowWeight = 15, Func<bool>? lootWindowOpen = null, ISessionItemScriptHost? itemScripts = null, (int Index, CellCoord At, IReadOnlyList<(AreaObjectRecord Row, SessionSeedItem Seed)> Items)? mapPile = null,
-        int[]? slabRows = null, long npcArt = 0x20000000, long bowToHit = 0, Action<string, string, SessionHitScriptEvent>? hitScripts = null, Func<string, string?, bool>? takingDamage = null, uint bowFlags = 0)
+        int[]? slabRows = null, long npcArt = 0x20000000, long bowToHit = 0, Action<string, string, SessionHitScriptEvent>? hitScripts = null, Func<string, string?, bool>? takingDamage = null, uint bowFlags = 0, (int X, int Y)? shooterOffset = null)
     {
+        var shooterRow = Npc(0, null, faction, npcArt, shooterOffset);
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
         var created = GameSessionOwner.Create(new(ConversationSessionFixture.Clock, AreaStartingHero.NewGameFlags(identity, new OwnerEpoch(Guid.NewGuid()), null),
@@ -164,7 +165,7 @@ public sealed class AreaAiShotTests
             session.Dispose();
             session = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, snapshot.Clock.Profile, new OwnerEpoch(Guid.NewGuid()))).Owner!;
         }
-        var rows = (bystander ? new[] { Npc(0, null, faction, npcArt), Item(1, bowFlags, useArt: bowUseArt, toHit: bowToHit), Npc(3, BystanderCell, faction) } : new[] { Npc(0, art: npcArt), Item(1, bowFlags, useArt: bowUseArt, toHit: bowToHit) }).Concat(ground?.Select(g => g.Row) ?? [])
+        var rows = (bystander ? new[] { shooterRow, Item(1, bowFlags, useArt: bowUseArt, toHit: bowToHit), Npc(3, BystanderCell, faction) } : new[] { Npc(0, art: npcArt, offset: shooterOffset), Item(1, bowFlags, useArt: bowUseArt, toHit: bowToHit) }).Concat(ground?.Select(g => g.Row) ?? [])
             .Concat(Enumerable.Range(0, slabRows?.Length ?? 0).Select(i => Item(20 + i, weight: 1, location: 0)))
             .Concat(mapPile is { } piled ? [PileRow(piled.Index, piled.At), .. piled.Items.Select(i => i.Row)] : []).ToArray();
         // ARC-AI-1486: npcHome2 lists the NPC and its bow on map 2's seed only, as a companion carried from another map is (its home map's seed; the shown map's view does not list it).
@@ -191,7 +192,7 @@ public sealed class AreaAiShotTests
             new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
         var scene = new AreaAiScene
         {
-            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST") { MinimumCell = -64, MaximumCell = 127 }, Steps = steps, Npcs = bystander ? [new(Entity(0), Npc(0, null, faction), NpcCell), new(Entity(3), Npc(3, BystanderCell, faction), BystanderCell)] : [new(Entity(0), Npc(0), NpcCell)], Combat = combat,
+            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST") { MinimumCell = -64, MaximumCell = 127 }, Steps = steps, Npcs = bystander ? [new(Entity(0), shooterRow, NpcCell), new(Entity(3), Npc(3, BystanderCell, faction), BystanderCell)] : [new(Entity(0), Npc(0, offset: shooterOffset), NpcCell)], Combat = combat,
             HeroCell = () => HeroCell, LaunchShot = launch,
             LineOfFire = blockerRow is not null ? () => new Line(blockerRow) : bystander && bystanderOnLine ? () => new Line(Npc(3, BystanderCell)) : null,
             ObjectTarget = objectTarget, LaunchShotAtObject = launchAtObject, ObjectStruck = struck, HitScripts = hitScripts, TakingDamage = takingDamage, LootWindowOpen = lootWindowOpen, ItemScripts = itemScripts is null ? null : () => itemScripts,
@@ -377,6 +378,51 @@ public sealed class AreaAiShotTests
         Assert.IsTrue(launched.Count > 0, host.TraceOf(npc)?.Hit);
         Assert.AreEqual((npc, Entity(3), NpcCell, BystanderCell), (launched[0].Shooter, launched[0].Target, launched[0].From, launched[0].To),
             "the arrow is shot at the critter that stops the line, not at the hero: " + host.TraceOf(npc)?.Hit);
+    }
+
+    // ARC-COMBAT-2743 (ARC-COMBAT-1934 review, 0x4ADE00, ledger RA7, AW18, VC56): the shooter's own pixel offset starts the line of fire of an NPC's shot. One tile to the +y side of the shooter (the projection of
+    // +y is (40, 20) on the screen) the line from the cell (10, 20) to the hero's cell (14, 20) runs beside the blocker on (12, 20), so the blocker no longer stops it.
+    private static readonly (int X, int Y) SideStep = (40, 20);
+
+    [TestMethod]
+    public void A_shooters_offset_moves_the_line_off_the_critter_that_would_take_the_shot()
+    {
+        foreach (var (offset, redirected) in new (int X, int Y)?[] { null, SideStep }.Select(o => (o, o is null)))
+        {
+            var launched = new List<(string Target, CellCoord To)>();
+            var (_, host, npc, _) = Open((_, target, _, _, to) => { launched.Add((target, to)); return true; }, bystander: true, shooterOffset: offset);
+            Assert.AreEqual(offset ?? (0, 0), host.ShooterOffset(npc));
+            for (var attempt = 0; attempt < 80 && launched.Count == 0; attempt++) { host.Hit(npc, AiSchedulerRules.Pc); host.DrainNotices(); }
+            Assert.IsTrue(launched.Count > 0, host.TraceOf(npc)?.Hit);
+            Assert.AreEqual(redirected ? Entity(3) : AiSchedulerRules.Pc, launched[0].Target,
+                redirected ? "from the tile centre the critter stands on the line and takes the shot (LineOfFireStruck)" : "a line that starts one tile to the side passes it: the hero keeps the shot");
+        }
+    }
+
+    [TestMethod]
+    public void A_shooters_offset_moves_the_line_off_the_object_that_would_take_the_shot()
+    {
+        foreach (var offset in new (int X, int Y)?[] { null, SideStep })
+        {
+            var chest = Chest();
+            var target = ChestTarget(chest);
+            var onObject = new List<AreaObjectRecord>();
+            var onHero = new List<string>();
+            var (_, host, npc, _) = Open((who, _, _, _, _) => { onHero.Add(who); return true; }, blockerRow: chest, objectTarget: row => row.Key == chest.Key ? target : null,
+                launchAtObject: (_, blocker, _, _, _) => { onObject.Add(blocker); return true; }, shooterOffset: offset);
+            for (var attempt = 0; attempt < 5 && onObject.Count + onHero.Count == 0; attempt++) host.Hit(npc, AiSchedulerRules.Pc);
+            Assert.AreEqual(offset is null ? (1, 0) : (0, 1), (onObject.Count, onHero.Count), host.TraceOf(npc)?.Hit);
+        }
+    }
+
+    [TestMethod]
+    public void A_shooters_offset_changes_the_reach_facts_clear_line()
+    {
+        foreach (var offset in new (int X, int Y)?[] { null, SideStep })
+        {
+            var (_, host, npc, _) = Open(null, bystander: true, shooterOffset: offset);
+            Assert.AreEqual(offset is not null, host.Reach(npc, AiSchedulerRules.Pc).ClearLine, offset is null ? "the critter on the line blocks the shot" : "the line beside the critter is clear");
+        }
     }
 
     // ARC-AI-1516 (EX14, VBG5, 0x4B2870/0x4B2690 → 0x4A9650): a missile that meets an object other than its aimed target raises the attack event with the accidental bit: a same-faction
