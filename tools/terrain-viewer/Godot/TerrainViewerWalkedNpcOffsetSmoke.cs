@@ -69,7 +69,7 @@ public partial class ViewerToolsApp
                 Require(Math.Abs(drawn.R - rule.R / 255f) < 0.01f && Math.Abs(drawn.G - rule.G / 255f) < 0.01f && Math.Abs(drawn.B - rule.B / 255f) < 0.01f, "the canvas draws another colour than the body rule's");
                 return true;
             });
-            GD.Print(Name + $"PASS {_readyMapName} proto={npc.Row.PrototypeNumber} offset={npc.MapOffset}");
+            GD.Print("ARC-RENDER-5144 native-smoke walked-offset PASS " + $"{_readyMapName} proto={npc.Row.PrototypeNumber} offset={npc.MapOffset}");
         }
         finally
         {
