@@ -227,7 +227,8 @@ class PackageTests(unittest.TestCase):
             self.run_package(smoke_folder=self.root)
         self.assertIn("smoke PASS", (self.root / "out" / "macos" / "BUILD.txt").read_text())
         smoke_command, smoke_environment = self.calls[-1]
-        self.assertEqual(smoke_command[1:], ["--", "--native-smoke"])
+        self.assertEqual(smoke_command[1], "--log-file")  # ARC-DEV-2285: not the player's godot.log
+        self.assertEqual(smoke_command[3:], ["--", "--native-smoke"])
         self.assertNotIn("ARC_AREA_MAP_SMOKE_ONLY", smoke_environment)
         self.assertTrue(smoke_environment["LAUNCHER_SETTINGS_TEST_PATH"].endswith("launcher.cfg"))
         # ARC-DEV-4491: the exported app's window gets the focus guard on macOS, unless the run may take the focus

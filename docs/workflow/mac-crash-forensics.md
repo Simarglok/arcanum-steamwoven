@@ -238,7 +238,7 @@ pid that does not lead its own group and the queue's own group. The viewer logs 
 when the window gets a close request (not yet seen with a real Cmd+Q, close button or Dock Quit in a built game; the first
 time one is pressed tells which arrive; since ARC-DEV-2270 an interactive window asks the quit question after it, and the line ends "the quit question follows" with `ARC-DEV-2270 quit yes` or `quit held key` when the game then exits), and the main menu Exit logs `ARC-UI-011 main menu exit`, so the next incident can be
 read from the game's own log. The packaged game logs to `~/Library/Application Support/Arcanum Steamwoven Game/logs/godot.log`
-(the profiling package: `.../Arcanum Steamwoven Profiling/logs/`); no smoke viewer writes there, and the package keeps 100 logs
+(the profiling package: `.../Arcanum Steamwoven Profiling/logs/`); no smoke viewer writes there (the package build's own native smoke passes `--log-file` into its work folder), and the package keeps 100 logs
 instead of Godot's five ([#2285](https://github.com/Simarglok/arcanum-steamwoven/issues/2285)). Only a source-run or export
 viewer uses `app_userdata/Arcanum Terrain Viewer/logs/`, shared with the smoke viewers, which keep the last five.
 
