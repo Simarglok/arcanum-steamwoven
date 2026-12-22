@@ -80,9 +80,9 @@ class Button:
     face: tuple[float, float, float] | None = None  # the dome's face circle on the ORIGINAL (cx, cy, radius, units): every pack frame is put onto it (None: the pack frame as it is)
     sign: object = None                            # the test of a sign pixel (r, g, b) -> bool on an olive dome (None: a plain dome); the dome's fine grain is smoothed off outside the sign
     excess: object = None                          # (r, g, b) -> how far the sign's colour stands over the others (None: no sign); the weight of a pixel in the sign's centre (GLYPH_FLOOR taken off)
-    fit: bool = True                               # put every pack frame onto the original's face circle (a similarity); False: the frame stays on the art's grid as the pack has it (the face circle is read only to find the dome the grain smoothing covers)
     swap: bool = False                             # the pressed frame's sign is the hover frame's moved to where the original's pressed sign stands (the pack's pressed sign carries a doubled bevel edge)
     rim: tuple = ()                                # ((state, dx, dy), ...): the state's rim and body are moved by (dx, dy) units, the sign and the alpha stay (ARC-UI-5203: the pack's pressed Next frame has its rim off the original's)
+    fit: bool = True                               # put every pack frame onto the original's face circle (a similarity); False: the frame stays on the art's grid as the pack has it (the face circle is read only to find the dome the grain smoothing covers)
 
 
 # The circles are measured on the original's frames (`measure`): the olive domes' face up to the black gap (first crossing of luma FACE_GAP, a circle fitted to 120 rays), the rings' outer gold or silver edge (checked on the pack's frames and by overlay).
