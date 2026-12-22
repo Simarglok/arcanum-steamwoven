@@ -192,6 +192,20 @@ public sealed class AreaItemScriptHostTests
         });
     }
 
+    // ARC-SCRIPT-2773 (tail of #1899): the item host answers a following test across maps: a carried follower named by its home map (7) has its leader named by that map, which is the leader the shown map (1) names by its id.
+    [TestMethod]
+    public void The_leader_of_a_carried_follower_is_the_same_object_under_the_shown_map_s_name()
+    {
+        using var session = ConversationSessionFixture.Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, Entity(1), Entity(2)).Disposition);
+        var host = new AreaItemScriptHost(session, [], null);
+        var leader = host.Leader(new(7, Entity(1)));
+        Assert.AreEqual(new ScrObjectRef(7, Entity(2)), leader);
+        Assert.IsTrue(host.SameObject(leader!.Value, new(1, Entity(2))), "the shown map names the leader by its id");
+        Assert.IsFalse(host.SameObject(leader.Value, new(1, Entity(3))), "another critter");
+        Assert.IsNull(host.Leader(new(7, Entity(2))), "the leader follows no one");
+    }
+
     private static (SessionPrintedLineStatus, string) Pair(SessionPrintedLine line) => (line.Status, line.Text);
 
     // ARC-SCRIPT-4611: with no shown map the host still applies an item event's state writes at their line (a later line and the move after it read them), not at the end of the run.
