@@ -89,6 +89,9 @@ public sealed class DialogStage : IDialogFlowLive, IDisposable
             // The holder never turns on the hero by itself (its will-KOS script would say so): the hostile check after a reply would end the talk before the reply's own transition.
             WillKos = (_, _) => false,
         }, new AreaEventWorld(() => combat, () => Host), new AreaCombatWorld(RuntimeMap, () => [], _ => null));
+        // Before the use host: the item script host it is given takes the shown map's scripts as they are linked then.
+        WorldAssembly.LinkInventoryScripts(inventory, () => _use);
+        inventory.BlessingEffects = Blessing;
         var aiHooks = WorldAssembly.ScriptAi(() => _ai);
         SessionCritterCombat? NpcCombat(string id) => combat.Build(Session, id).Combat;
         bool Kill(string npc) => WorldAssembly.KillByScript(Session, RuntimeMap, new ScrObjectRef(RuntimeMap, npc), NpcCombat) is { } killed && WorldAssembly.Killed(killed);
@@ -98,7 +101,6 @@ public sealed class DialogStage : IDialogFlowLive, IDisposable
             CanSee: aiHooks.CanSee, CanHear: aiHooks.CanHear, StandardReaction: aiHooks.StandardReaction,
             // A teleport leaves the stage: it is taken, and nothing arrives.
             NpcTeleportRefusal: _ => null, RequestNpcTeleport: _ => { })) { BlessingEffects = Blessing, ItemScripts = inventory.ItemScripts(Session) };
-        WorldAssembly.LinkInventoryScripts(inventory, () => _use);
         CanSpeak = new(() => Session, () => combat, () => _ai, _ => false);
         // The follow facts let the holder join: whether an installed NPC would follow this hero is the party rules' question, not the dialog file's.
         var facts = new AreaCompanionFacts(NpcPrototype, script, new FollowThresholds(0, 2000, 2000, 100), 1, 0, 0);
