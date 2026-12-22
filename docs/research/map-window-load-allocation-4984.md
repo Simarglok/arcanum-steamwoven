@@ -8,9 +8,9 @@ and `read` stages. Not measured here: the process memory after a long walk, fram
 
 `./arcanum smoke pr --stages soak-moves --env ARC_PERF_PROBE=1 --env ARC_SOAK_STAGE_MINUTES=4` (the same save and walk as the first slice),
 before = base `5d5bedc10`, after = this change. The probe's `load.worker.*` spans are averaged over all window loads of a run (103-121 loads).
-Two runs after and one before: a second run before was cut off by the shared launch queue's wait. The one run before agrees with the first
-slice's published "after" to 0.2 MiB in every stage it lists (`open` 26.1 against 26.3, `plan` 113.5, `lighting` 105.9, `read` 256.6
-against 256.8), which stands in for its repeats. The whole `load.worker` here also counts `stack` and `scene`, which the first slice's table
+Two runs after and one before: a second run before was cut off by the shared launch queue's wait. The one run before is the only before run; it is
+consistent with the [first slice's](map-window-load-allocation-3459.md) published "after" values to 0.2 MiB in every stage it lists (`open`
+26.1 against 26.3, `plan` 113.5, `lighting` 105.9, `read` 256.6 against 256.8). The whole `load.worker` here also counts `stack` and `scene`, which the first slice's table
 leaves out, so its total is not that table's 563.
 
 | span | before | after |
