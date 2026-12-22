@@ -15,23 +15,28 @@ unlisted extras). Nothing here contains or produces original art; it moves local
   relayout   move every entry to its place of the layout map (interface/<screen>/<kind>/<art>-f<NNN>.png, ARC-DEV-376), with backup and receipt
   index      rewrite the pack's INDEX.md and index.tsv from its manifest and layout-map.tsv
   refresh    take edited PNGs into the manifest (new size and SHA-256 of the listed files that changed, ARC-DEV-376)
+  backups prune  list the backups the owner's rule keeps and those it lets go (ARC-DEV-4432); removes only with --apply
 
-Every command that writes takes --dry-run, which prints the same plan and changes nothing.
+Every command that writes takes --dry-run, which prints the same plan and changes nothing; backups prune is a dry run unless --apply is given.
 """
 from __future__ import annotations
 
 import argparse
+import calendar
 import contextlib
+import fcntl
 import hashlib
 import json
 import os
 import re
 from pathlib import Path
 import shutil
+import stat
 import struct
 import zlib
 import subprocess
 import sys
+import tempfile
 import time
 
 try:
@@ -172,23 +177,40 @@ class Lock:
 
     def __enter__(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        for _ in range(2):
+        guard = os.open(self.path.parent, os.O_RDONLY)
+        try:
+            fcntl.flock(guard, fcntl.LOCK_EX)  # held only while the lock is taken: two takers never judge or replace a stale lock at once
+            if self._stale():
+                self.path.unlink(missing_ok=True)
+            fd, name = tempfile.mkstemp(prefix=f"{self.path.name}.", dir=self.path.parent)  # a new file of our own, never one that is there
+            tmp = Path(name)
             try:
-                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                with os.fdopen(fd, "w") as f:
+                    f.write(f"{os.getpid()} {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}\n")
+                os.link(tmp, self.path)  # the lock appears with its process number in it, never empty; fails when it exists
             except FileExistsError:
-                try:
-                    pid = int(self.path.read_text().split()[0])
-                    os.kill(pid, 0)
-                except (ValueError, IndexError, ProcessLookupError):
-                    self.path.unlink(missing_ok=True)  # stale
-                    continue
-                except PermissionError:
-                    pass
-                raise PackError(f"another hd_pack write is running ({self.path}); wait for it, never delete the lock while it runs")
-            with os.fdopen(fd, "w") as f:
-                f.write(f"{os.getpid()} {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}\n")
-            return self
-        raise PackError(f"cannot take {self.path}")
+                raise PackError(f"another hd_pack write is running ({self.path}); wait for it, never delete the lock while it runs") from None
+            finally:
+                tmp.unlink(missing_ok=True)
+        finally:
+            os.close(guard)
+        return self
+
+    def _stale(self) -> bool:
+        """The lock file is there and its process is gone. One without a process number may be just being written (an older copy of this tool): stale only after a minute."""
+        try:
+            text, age = self.path.read_text(), time.time() - self.path.stat().st_mtime
+        except FileNotFoundError:
+            return False
+        try:
+            os.kill(int(text.split()[0]), 0)
+        except (ValueError, IndexError):
+            return age > 60
+        except ProcessLookupError:
+            return True
+        except PermissionError:
+            pass
+        return False
 
     def __exit__(self, *exc):
         try:
@@ -904,6 +926,189 @@ def cmd_refresh(a) -> int:
     return 1 if problems else 0
 
 
+# ---- backups prune (ARC-DEV-4432) --------------------------------------------------------------
+
+KEEP_NEWEST = 20  # the owner's rule R7 (docs/workflow/local-data.md, 2026-12-10): the newest 20 backups
+KEEP_DAYS = 30    # and every backup of the last 30 days
+RECEIPT_KINDS = ("update", "relayout", "refresh")
+FINISHED = ("applied", "rolled-back")
+UNFINISHED = ("started", "failed", "rolling-back")
+BACKUP_MARKS = ("manifest.json", "RECEIPT.json")  # what makes a folder a backup; removed last, so an interrupted removal can be run again
+
+
+def folder_stat(folder: Path) -> tuple[int, float]:
+    """Bytes of the files and the newest mtime of anything in the folder (links are not followed)."""
+    size, newest = 0, folder.lstat().st_mtime
+    for root, dirs, files in os.walk(folder, onerror=_raise):
+        for name in dirs + files:
+            st = (Path(root) / name).lstat()
+            newest = max(newest, st.st_mtime)
+            size += st.st_size if name in files else 0
+    return size, newest
+
+
+def _raise(e: OSError) -> None:
+    raise e
+
+
+@contextlib.contextmanager
+def inside(name: str, root_fd: int):
+    """Work with the backup folder as the current directory, so every relative read is of the folder that was opened, whatever is swapped at its path."""
+    back = os.open(".", os.O_RDONLY)
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root_fd)
+        try:
+            os.fchdir(fd)
+            yield
+        finally:
+            os.fchdir(back)
+            os.close(fd)
+    finally:
+        os.close(back)
+
+
+def describe_backup(path: Path, installed: set[str], with_no_receipt: bool) -> dict:
+    """The backup in the current directory (see inside): its size and time, and the reason it must stay whatever its age (None when only the retention rule decides)."""
+    folder = Path(".")
+    size, when = folder_stat(folder)
+    st = folder.lstat()
+    b = {"path": path, "bytes": size, "when": when, "hold": None, "id": (st.st_dev, st.st_ino), "counts": False}  # counts: a real backup, one of the newest N
+    receipt_path, manifest_path = folder / "RECEIPT.json", folder / "manifest.json"
+    own = sha256(manifest_path) if manifest_path.is_file() and not manifest_path.is_symlink() else None
+    if not receipt_path.exists() and not receipt_path.is_symlink():
+        try:
+            load_manifest(folder)
+            b["counts"] = own is not None
+        except PackError:
+            pass
+        if not b["counts"]:
+            b["hold"] = "no receipt and no pack manifest"
+        elif own in installed:
+            b["hold"] = "holds the installed manifest"
+        elif not with_no_receipt:
+            b["hold"] = "no receipt (--no-receipt lets the rule decide)"
+        return b
+    try:
+        receipt = None if receipt_path.is_symlink() else json.loads(receipt_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        receipt = None
+    if not isinstance(receipt, dict):
+        b["hold"] = "unreadable receipt"
+        return b
+    try:
+        b["when"] = float(calendar.timegm(time.strptime(receipt["createdUtc"], "%Y-%m-%dT%H:%M:%SZ")))
+    except (KeyError, TypeError, ValueError):
+        pass  # a refresh receipt has no time: the newest mtime stands
+    shas = (receipt.get("oldManifestSha256"), receipt.get("newManifestSha256"))
+    b["counts"] = receipt.get("kind") in RECEIPT_KINDS and receipt.get("status") in FINISHED + UNFINISHED and own is not None and own == shas[0]
+    if receipt.get("status") in UNFINISHED:
+        b["hold"] = f"unfinished receipt ({receipt['status']})"
+    elif receipt.get("kind") not in RECEIPT_KINDS or receipt.get("status") not in FINISHED or not all(isinstance(x, str) for x in shas):
+        b["hold"] = "receipt of an unknown kind or status"
+    elif installed & {*shas, own}:
+        b["hold"] = "the installed manifest names it"
+    elif own != shas[0]:
+        b["hold"] = "its manifest does not match the receipt"
+    return b
+
+
+def prune_plan(backup_root: Path, root_fd: int, installed: set[str], now: float, with_no_receipt: bool) -> tuple[list[dict], list[str]]:
+    """Every backup, newest first, with 'keep' = the reason it stays or None; and the names that are not folders (never touched)."""
+    found, other = [], []
+    for name in sorted(os.listdir(root_fd)):
+        if name in IGNORED:
+            continue
+        if not stat.S_ISDIR(os.stat(name, dir_fd=root_fd, follow_symlinks=False).st_mode):
+            other.append(name)
+            continue
+        with inside(name, root_fd):
+            found.append(describe_backup(backup_root / name, installed, with_no_receipt))
+    found.sort(key=lambda b: (-b["when"], b["path"].name))
+    newest = [b for b in found if b["counts"]][:KEEP_NEWEST]  # a stray folder takes no place of a real backup
+    for b in found:
+        b["keep"] = b["hold"] or (f"newest {KEEP_NEWEST}" if b in newest else f"last {KEEP_DAYS} days" if now - b["when"] <= KEEP_DAYS * 86400 else None)
+    return found, other
+
+
+def remove_backup(b: dict, root_fd: int) -> None:
+    """Through directory descriptors only: a backup folder or a backup root that was swapped (for a link or another folder) around the listing is refused, and no path is followed again."""
+    folder = b["path"].name
+    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root_fd)
+    try:
+        st = os.fstat(fd)
+        if (st.st_dev, st.st_ino) != b["id"]:
+            raise OSError("the folder was replaced since the list was made")
+        names = os.listdir(fd)
+        for name in sorted(n for n in names if n not in BACKUP_MARKS) + [n for n in BACKUP_MARKS if n in names]:
+            if stat.S_ISDIR(os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode):
+                shutil.rmtree(name, dir_fd=fd)
+            else:
+                os.unlink(name, dir_fd=fd)
+    finally:
+        os.close(fd)
+    os.rmdir(folder, dir_fd=root_fd)
+
+
+@contextlib.contextmanager
+def open_folder(folder: Path):
+    try:
+        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError as e:
+        raise PackError(f"cannot open {folder} ({e}); nothing was removed") from e
+    try:
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def installed_manifests(collection: Path) -> set[str]:
+    """The manifest hash of every pack in hd-packs: they share the backup folder."""
+    return {load_manifest(p)[1] for p in sorted(collection.iterdir()) if p.is_dir() and (p / "manifest.json").exists()}
+
+
+def cmd_backups_prune(a) -> int:
+    guard_installed(a.installed, False)
+    inst = a.installed.resolve()
+    if inst.parent.name != DEFAULT_INSTALLED.parent.name:
+        raise PackError(f"{inst} is not in an {DEFAULT_INSTALLED.parent.name} folder; prune works only on the game's packs and the backups beside them")
+    root = inst.parent.parent / DEFAULT_BACKUPS.name  # bound to the pack, so another pack's lock and manifest never decide on these backups
+    if root.is_symlink():
+        raise PackError(f"{root} is a symbolic link; prune works only on a real backup folder")
+    if not root.is_dir():
+        print(f"no backup folder {root}: nothing to do")
+        return 0
+    with Lock(inst.parent) if a.apply else contextlib.nullcontext(), open_folder(root) as root_fd:  # listed under the lock that covers the removal
+        try:
+            found, other = prune_plan(root, root_fd, installed_manifests(inst.parent), time.time(), a.no_receipt)
+        except OSError as e:
+            raise PackError(f"cannot read the backups ({e}); nothing was removed") from e
+        by_name = {b["path"].name: b for b in found}
+        for name in a.names:
+            if name not in by_name:
+                raise PackError(f"{name}: no such backup in {root}; nothing was removed")
+            if by_name[name]["keep"]:
+                raise PackError(f"{name} stays: {by_name[name]['keep']}; nothing was removed")
+        go = [b for b in found if not b["keep"] and (not a.names or b["path"].name in a.names)]
+        stay = [b for b in found if b not in go]
+        print(f"backups {root}: {len(found)} folders; rule: the newest {KEEP_NEWEST} and the last {KEEP_DAYS} days stay; installed manifest {sha256(inst / 'manifest.json')[:12]}")
+        for title, rows in (("keep", stay), ("removable", go)):
+            print(f"{title}: {len(rows)} backups, {sum(b['bytes'] for b in rows) / 1e6:.1f} MB")
+            for b in rows:
+                print(f"  {time.strftime('%Y-%m-%d', time.gmtime(b['when']))} {b['bytes'] / 1e6:9.1f} MB  {b['path'].name}" + (f"  [{b['keep'] or 'not named'}]" if title == "keep" else ""))
+        for name in other:
+            print(f"  not a folder, left alone: {name}")
+        if not a.apply:
+            print("DRY-RUN: nothing removed" + ("; --apply removes the removable ones (only with the owner's OK for this list)" if go else ""))
+            return 0
+        for i, b in enumerate(reversed(go)):  # oldest first: rollback goes newest first
+            try:
+                remove_backup(b, root_fd)
+            except OSError as e:
+                raise PackError(f"cannot remove {b['path'].name} completely ({e}); {i} of {len(go)} backups removed. Run again after the cause is gone") from e
+    print(f"PASS backups prune: {len(go)} backups removed, {sum(b['bytes'] for b in go) / 1e6:.1f} MB")
+    return 0
+
+
 # ---- PNG header / mirror / stage ---------------------------------------------------------------
 
 def png_header(path: Path) -> tuple[int, int, int, int, int]:
@@ -1509,6 +1714,15 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--allow-running", action="store_true", help="relayout even when a process names the pack folder in its command line")
     s = add("index", cmd_index, "rewrite INDEX.md and index.tsv in the pack"); installed(s); s.add_argument("--dry-run", action="store_true")
     s = add("refresh", cmd_refresh, "take edited PNGs into the manifest (new size and SHA-256)"); installed(s); write(s)
+    group = sub.add_parser("backups", help="the backups of the installed pack (ARC-DEV-4432)").add_subparsers(dest="backups_cmd", required=True)
+    s = group.add_parser("prune", help=f"remove backups outside the owner's rule (the newest {KEEP_NEWEST} and the last {KEEP_DAYS} days stay); a dry run unless --apply")
+    s.set_defaults(fn=cmd_backups_prune)
+    s.add_argument("--installed", type=Path, default=DEFAULT_INSTALLED, help=f"a pack in the game's hd-packs; its backups are the {DEFAULT_BACKUPS.name} folder beside hd-packs")
+    s.add_argument("names", nargs="*", metavar="NAME", help="only these backup folders; one that must stay is refused (default: every removable one)")
+    s.add_argument("--no-receipt", action="store_true", help="let the rule also decide on whole-pack copies without a receipt (made before ARC-DEV-329)")
+    mode = s.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="list only, change nothing (the default)")
+    mode.add_argument("--apply", action="store_true", help="remove the removable backups for good; only with the owner's OK")
     s = add("fonts-plan", cmd_fonts_plan, "write the importer plan for traced font frames (tools/hd_font)")
     s.add_argument("--fonts", type=Path, required=True, help="the hd_font output folder (local/hd-font/out)")
     s.add_argument("--out", type=Path, required=True, help="the plan file, a .json under local/")
