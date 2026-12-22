@@ -81,6 +81,16 @@ class SourceTests(unittest.TestCase):
         self.assertIsNone(parts["hardware.lens_ring"].circle)  # ARC-UI-2928: the lens rings stand by the middle of their frame
         self.assertAlmostEqual(parts["hardware.lens_ring_filled"].units[0], 378 / 3.6)
 
+    def test_the_map_and_strip_buttons_are_socketed_on_their_circles(self) -> None:
+        # ARC-UI-5204: arts 813, 139 and 563 are in the viewer's round-part table; big_button_kit names them, cut on the circles it measured (808 has no circle: its alpha is the art's own).
+        parts = {p.name: p for p in socket_check.socketed()}
+        circles = school_kit.circles()
+        for name, art, units in (("plate.maptravelbut", 813, (57, 57)), ("plate.navbutton", 139, (45, 45)), ("plate.magickweapon_butt", 563, (35, 36))):
+            self.assertEqual(parts[name].circle, circles[art])
+            self.assertEqual((parts[name].art, parts[name].units, parts[name].overlay), (art, units, False))
+        self.assertNotIn(808, circles)
+        self.assertNotIn("plate.takeallbutt", parts)
+
     def test_every_socketed_part_is_in_the_manifest(self) -> None:
         ids = {p["id"] for p in kit_check.load_manifest()["parts"]}
         self.assertEqual([p.name for p in socket_check.socketed() if p.name not in ids], [])

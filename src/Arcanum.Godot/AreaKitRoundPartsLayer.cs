@@ -111,7 +111,8 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
             TextureFilter = kit ? TextureFilterEnum.Linear : TextureFilterEnum.ParentNode;
             _material.SetShaderParameter("straight", kit ? 1f : 0f);
             var ratio = new Vector2(rect.Size.X / part.Width, rect.Size.Y / part.Height);
-            _material.SetShaderParameter("disc", new Vector3(part.Cx, part.Cy, part.CutRadius));
+            // An uncut part (art 808) keeps its whole face: the cut circle reaches past the art, while its shadow keeps the real circle.
+            _material.SetShaderParameter("disc", new Vector3(part.Cx, part.Cy, part.Uncut && !_shadow ? 1e4f : part.CutRadius));
             if (_shadow)
             {
                 var reach = AreaKitRoundParts.ShadowReach;
