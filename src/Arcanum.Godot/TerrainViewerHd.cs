@@ -168,7 +168,8 @@ public partial class TerrainViewerApp
     {
         if (AutomatedVisualRun || !string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable("ARC_HD_PACK"))) return;
         var (mode, path) = (_gameSettings.HdPackSource, _gameSettings.HdPackPath);
-        _hdPackChoiceTask = Task.Run(() => ResolveHdPack(mode, path));
+        var folders = PackFolders(); // the engine's project settings are read here, on the main thread
+        _hdPackChoiceTask = Task.Run(() => HdPackSourceResolver.Resolve(mode, path, folders, new HdFileProbe()));
     }
 
     private static HdPackSourceChoice ResolveHdPack(HdPackSourceMode mode, string? customPath) =>
