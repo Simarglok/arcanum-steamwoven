@@ -175,10 +175,11 @@ The agent and model follow the [review model](tasks.md#review-model):
 | Any other diff, Codex `status` `ok` and a `weekly` value of at most 80 | `--agent codex --model gpt-6.3-astra --effort medium` |
 | Any other diff, Codex `weekly` above 80 or absent, `status` not `ok` or the check failed | `--agent claude --model opus --effort low` |
 
-Run the usage check above before every start and before sending a re-review to a
-Codex worker; when the answer is by then Claude, release the Codex worker
-(`orca orchestration worker-release --dispatch ID`) and start a new Claude
-worker with the options of the table for the re-review.
+Before every start and every re-review, run the usage check above (Codex only) and
+find the row for the current diff again. When the row now names another agent,
+model or effort (Codex over its limit, or fixes that made the diff big or risky),
+release the old worker (`orca orchestration worker-release --dispatch ID`) and
+start a new one with that row's options for the re-review.
 
 **A task worker starting its review worker never runs `orca orchestration
 run-create` or `run-use`.** Its review then joins the coordinator's Run, where
