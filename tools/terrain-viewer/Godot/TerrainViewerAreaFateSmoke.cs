@@ -161,6 +161,17 @@ public partial class ViewerToolsApp
         await frames(3);
         require(MainMenuOpen && FateOpen, "5101: the Esc menu opened and the Fate window stayed");
         require(!_fateOnTop, "5101: the Esc menu opened after the Fate window covers it");
+        // ARC-UI-5327 (AC1, AC2): with the diagnostic palette up and the Esc menu open the lens capture holds the world only: both stand outside the picture while it is taken and are back after.
+        var paletteWas = _hud!.PanelShown; _hud.ShowPanel("5327 lens capture");
+        await frames(2);
+        (bool Hud, bool Menu, bool List)? seen = null;
+        CaptureHidingProbe = (hud, menu, list) => seen = (hud, menu, list);
+        var lensTexture = CaptureSaveLens();
+        CaptureHidingProbe = null;
+        require(seen is (false, false, false), "ARC-UI-5327: the lens capture hid the palette layer, the Esc menu and the save list: " + seen);
+        require(_hud.Visible && _mainMenuPanel!.Visible, "ARC-UI-5327: the palette layer and the Esc menu are back after the capture");
+        require(lensTexture is not null || DisplayServer.GetName() == "headless", "ARC-UI-5327: the lens capture read the frame in a windowed run");
+        if (!paletteWas) _hud.TogglePanel();
         EndMainMenu("fate smoke");
         await frames(3);
         require(FateOpen && _fateOnTop, "5101: closing the Esc menu left the Fate window on top again");

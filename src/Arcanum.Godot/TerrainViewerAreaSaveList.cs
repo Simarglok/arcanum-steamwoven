@@ -115,7 +115,7 @@ public partial class TerrainViewerApp
     private Texture2D? CaptureSaveLens()
     {
         if (DisplayServer.GetName() == "headless" || InventoryHolderView() is not { } holder) return null;
-        using var hidden = HideSourceOverlayForCapture();
+        using var hidden = HideViewerOverlaysForCapture(); // ARC-UI-5327: the lens holds the world only
         using var frame = GetViewport().GetTexture()?.GetImage();
         if (frame is null || frame.IsEmpty()) return null;
         if (frame.GetFormat() != Image.Format.Rgba8) frame.Convert(Image.Format.Rgba8); // BlitRect needs equal formats
