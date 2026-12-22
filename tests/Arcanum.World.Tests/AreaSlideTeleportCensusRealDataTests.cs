@@ -44,6 +44,19 @@ public sealed class AreaSlideTeleportCensusRealDataTests
             foreach (var a in Actions(p.Program!).Where(a => Calls.Contains(a.Type) && a.Kind(0) == 3))
                 Assert.IsFalse(users.Contains(a.Value(0)) && a.Value(0) != p.Number, // a script may call itself (a deferred call of itself, 1105 and 2862)
                      $"script {p.Number} calls the action-132 script {a.Value(0)}");
+        // The slide chain: 997-999 and 2921-2928 call only each other by constant CallScript (no call-ex), and none holds action 132 or a teleport.
+        var slideSet = new[] { 997, 998, 999, 2921, 2922, 2923, 2924, 2925, 2926, 2927, 2928 };
+        foreach (var n in slideSet)
+        {
+            var actions = Actions(Read(n)!);
+            Assert.IsFalse(actions.Any(a => a.Type == End || Teleports.Contains(a.Type)), $"slide script {n} holds 132 or a teleport");
+            foreach (var a in actions.Where(a => Calls.Contains(a.Type)))
+            {
+                Assert.AreEqual(ScrCatalogue.Action.CallScript, a.Type, $"slide script {n}: a call other than call script");
+                Assert.AreEqual(3, a.Kind(0), $"slide script {n}: a call whose script is not a number");
+                CollectionAssert.Contains(slideSet, a.Value(0), $"slide script {n} calls outside the slide set");
+            }
+        }
         var edges = new List<string>();
         foreach (var n in users)
         {
@@ -51,16 +64,15 @@ public sealed class AreaSlideTeleportCensusRealDataTests
             var first = actions.FindIndex(a => a.Type == End);
             // Stronger than line order (a jump may go back): no teleport anywhere in a script that holds action 132.
             Assert.IsFalse(actions.Any(a => Teleports.Contains(a.Type)), $"script {n}: a teleport in a script that holds action 132");
-            // Only a call made after the 132 line can run a teleport after it. The census lists those calls: each must be a constant-script call (the script is operand 0) whose closure is teleport-free;
+            // A call made after the 132 line (or, after a backward jump, any call of the script) can run a teleport after it. The census lists every call: each must be a constant-script call (the script is operand 0) whose closure is teleport-free;
             // a call of another shape is recorded by action type and fails the pin until it is read.
-            var later = actions.Skip(first + 1).Where(a => Calls.Contains(a.Type)).ToList();
+            var later = actions.Where(a => Calls.Contains(a.Type)).ToList(); // every call, not only the ones after the 132 line: a jump may go back
             foreach (var a in later) edges.Add($"{n}>type{a.Type}");
             var queue = new Queue<int>(later.Where(a => a.Kind(0) == 3).Select(a => a.Value(0)));
-            // The one call whose script is not a constant: script 1105's call-ex (action 81) of the dialog point (9), line 103, of a script object held in a variable; its target is the
-            // object's own dialog script, chosen at run time, so the census states it as a limit (ledger SS8) instead of following it.
-            foreach (var a in later.Where(a => a.Kind(0) != 3)) CollectionAssert.AreEqual(new byte[] { 1, 3, 3 }, new[] { a.Kind(0), a.Kind(1), a.Kind(2) }, "the call-ex's object is a variable, its point and line are numbers");
-            var dynamic = later.Where(a => a.Kind(0) != 3).Select(a => $"{n}:type{a.Type}:point{a.Value(1)}:line{a.Value(2)}").ToArray();
-            CollectionAssert.AreEqual(n == 1105 ? new[] { "1105:type81:point9:line103" } : Array.Empty<string>(), dynamic, $"script {n}: calls after its 132 line whose script is not a constant");
+            // The calls whose script is not a constant are script 1105's five call-ex (action 81) of the dialog point (9): line 103 of the attachee (Kerghan's own dialog script) and lines 2, 2, 3 and 5 of the
+            // current looped object (each NPC of the vicinity loop). Their targets are the objects' own dialog scripts, chosen at run time, so the census states them as a limit (ledger SS8).
+            var dynamic = later.Where(a => a.Kind(0) != 3).Select(a => $"{n}:type{a.Type}:focus{a.Kind(0)}:point{a.Value(1)}:line{a.Value(2)}").OrderBy(x => x).ToArray();
+            CollectionAssert.AreEqual(n == 1105 ? new[] { "1105:type81:focus1:point9:line103", "1105:type81:focus10:point9:line2", "1105:type81:focus10:point9:line2", "1105:type81:focus10:point9:line3", "1105:type81:focus10:point9:line5" } : Array.Empty<string>(), dynamic, $"script {n}: calls whose script is not a constant: {string.Join(';', dynamic)}");
             var visited = new HashSet<int>();
             while (queue.Count > 0)
             {
@@ -70,12 +82,15 @@ public sealed class AreaSlideTeleportCensusRealDataTests
                 Assert.IsFalse(Actions(Read(cur)!).Any(a => Teleports.Contains(a.Type)), $"script {cur}: a teleport in a script called after the 132 line of {n}");
                 foreach (var a in Actions(Read(cur)!).Where(a => Calls.Contains(a.Type)))
                 {
-                    Assert.AreEqual(3, a.Kind(0), $"script {cur}: a call whose script is not a constant");
+                    if (a.Kind(0) != 3) { edges.Add($"{cur}>type{a.Type}:focus{a.Kind(0)}:point{a.Value(1)}:line{a.Value(2)}"); continue; } // a run-time target: the limit of ledger SS8
                     edges.Add($"{cur}>{a.Value(0)}");
                     queue.Enqueue(a.Value(0));
                 }
             }
         }
-        Console.WriteLine("call edges: " + string.Join(",", edges.Distinct().OrderBy(e => e)));
+        var pinned = string.Join(",", edges.Distinct().OrderBy(e => e, StringComparer.Ordinal));
+        Console.WriteLine("call edges: " + pinned);
+        Assert.AreEqual("1105>1105,1105>2719,1105>type54,1105>type7,1105>type81,1105>type81:focus1:point9:line103,1105>type81:focus10:point9:line2,1105>type81:focus10:point9:line3,1105>type81:focus10:point9:line5,"
+            + "2719>type81:focus10:point9:line54,2719>type81:focus10:point9:line55,2862>2862,2862>type54,2863>2863,2863>type54", pinned, "the calls of the 132 scripts and of the scripts they call by number");
     }
 }
