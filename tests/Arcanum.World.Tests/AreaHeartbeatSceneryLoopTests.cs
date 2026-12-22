@@ -267,6 +267,26 @@ public sealed class AreaHeartbeatSceneryLoopTests
         });
     }
 
+    // ARC-SCRIPT-2975 (ledger VL3, VL6): a row that crossed into a sector (its live cell lies in another sector than its row's) is newer there than the rows loaded in it, and the hero is newer than both.
+    [TestMethod]
+    public void A_critter_that_crossed_into_a_sector_is_listed_before_the_rows_loaded_there_and_after_the_hero()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            static AreaObjectRecord At(AreaObjectRecord row, long x, long y) => row with { WorldX = x, WorldY = y };
+            var centre = At(Npc(LoopScript), 62, 62);
+            var loadedEast = At(AreaHeartbeatScriptTests.Row(7, 16, 0), 66, 62);
+            var crossed = At(AreaHeartbeatScriptTests.Row(8, 16, 0), 62, 61);
+            var loadedLater = At(AreaHeartbeatScriptTests.Row(9, 16, 0), 67, 62);
+            var world = new AreaScriptWorld(() => new CellCoord(66, 63), _ => false, _ => null, () => null, CritterCell: obj => obj.Code == AreaUseScriptHost.EntityId(crossed) ? new CellCoord(66, 61) : null);
+            var host = new AreaUseScriptHost(session, 1, [centre, loadedEast, crossed, loadedLater], [], content, world);
+            var around = host.CrittersInVicinity(new(1, AreaUseScriptHost.EntityId(centre)));
+            CollectionAssert.AreEqual(new[] { AreaUseScriptHost.EntityId(centre), host.Pc.Code, AreaUseScriptHost.EntityId(crossed), AreaUseScriptHost.EntityId(loadedLater), AreaUseScriptHost.EntityId(loadedEast) }, around.Select(o => o.Code).ToArray(),
+                "the centre's sector (a lower x) first; then the east sector: the hero, the crossed row, the loaded rows newest first");
+        });
+    }
+
     // ARC-SCRIPT-2335 (ledger IV2, IV5): an insert-item script's vicinity is the scan around the item's own tile (a held item keeps the tile its map data gave it), not around its holder; an item without a row, or of
     // another map, has no known tile (the session then refuses the move), and a change art number of an object the host holds no row for is refused (no plan), the hero's is an empty plan.
     [TestMethod]
