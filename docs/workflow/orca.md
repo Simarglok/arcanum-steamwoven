@@ -594,9 +594,9 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   27 workspaces); the owner removed it. Do not recommend one.
 - **Claude scratch folders** of removed workspaces
   (`/private/tmp/claude-<uid>/<path with every non-alphanumeric character
-  replaced by ->`) are left to the local sweep of
-  [#4431](https://github.com/Simarglok/arcanum-steamwoven/issues/4431): remove
-  such a folder only when its workspace no longer exists.
+  replaced by ->`) are removed by `./arcanum tidy --scratch --apply`
+  ([T3](local-data.md#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)),
+  only when the workspace no longer exists.
 - The cleanup rules set in Orca's settings are the owner's and may remove a
   finished workspace. Before ending, leave nothing needed only in the workspace:
   commits pushed, images in the [archive](tasks.md#review-publication-and-merge),
