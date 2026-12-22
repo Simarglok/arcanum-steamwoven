@@ -65,7 +65,11 @@ public partial class AreaSaveListArtView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_rings);
     }
+
+    // ARC-UI-5203: the strip's two round buttons (Save / Load 321, Back 323) of the kit, through the round-part layer.
+    internal readonly AreaKitRoundPartsLayer _rings = new();
 
     /// <summary>The art's frames by number and the font; ARC-UI-067: the info display's texts and the date's order.</summary>
     public void SetArt(IReadOnlyDictionary<int, Texture2D[]> art, AreaArtFontFace font, AreaSaveInfoMessages messages, AreaSaveDateOrder dateOrder)
@@ -251,11 +255,16 @@ public partial class AreaSaveListArtView : Control
         }
         if (Art(AreaSaveListArtLayout.LensArt) is { } lens)
             DrawTextureRect(lens, new Rect2(AreaSaveListArtLayout.Lens.X, AreaSaveListArtLayout.Lens.Y, lens.GetWidth(), lens.GetHeight()), false);
+        var rings = new List<AreaKitRoundPartsLayer.Item>();
         foreach (var button in AllButtons)
         {
             var (art, x, y) = AreaSaveListArtLayout.Button(button);
-            if (Art(art, Frame(button)) is { } texture) DrawTextureRect(texture, new Rect2(x, y, texture.GetWidth(), texture.GetHeight()), false);
+            var frame = Frame(button);
+            if (Art(art, frame) is not { } texture) continue;
+            if (AreaKitRingFaces.Face(art, frame, GetViewportRect().Size) is { } face && AreaKitRoundPartsLayer.KitItem(art, face, (x, y)) is { } ring) rings.Add(ring);
+            else DrawTextureRect(texture, new Rect2(x, y, texture.GetWidth(), texture.GetHeight()), false);
         }
+        _rings.Show(rings);
         if (Art(AreaSaveListArtLayout.ToggleArt, ToggleFrame()) is { } toggle)
             DrawTextureRect(toggle, new Rect2(AreaSaveListArtLayout.Toggle.X, AreaSaveListArtLayout.Toggle.Y, toggle.GetWidth(), toggle.GetHeight()), false);
     }

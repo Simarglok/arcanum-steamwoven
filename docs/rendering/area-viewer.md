@@ -265,7 +265,7 @@ the original traversal snapshot or controlled HumanFixed catalogue.
 The opt-in `TerrainViewerAreaOwnerSeamTest` uses a second wire variant with four
 mirrored corner cells and an asymmetric tile. Columns 78/79 contain a magenta
 sentinel which must be cropped out, including after reflection. The independent
-standard-library `tools/area_owner_seam_oracle.py` enumerates the full authored
+standard-library `tools/terrain-viewer/Godot/tools/area_owner_seam_oracle.py` enumerates the full authored
 128×128 wire grid, not submitted command rectangles. Exact rational pixel
 centers and literal global cell ordering freeze nine views/297 expected samples
 before native readback at .5/1/2 zoom and three pans. Both halves of each mirrored
@@ -341,7 +341,7 @@ Unsupported movement stops at the admitted core edge: after (6,1)→(6,0) the st
 to (6,-1) lies in an absent fixture sector. Showing the area grants no cell.
 
 Moving overlap witnesses come from the independent standard-library
-`tools/area_motion_oracle.py`, which restates the projection, body center,
+`tools/terrain-viewer/Godot/tools/area_motion_oracle.py`, which restates the projection, body center,
 floor/half-even actor residual, rank and order rules on its own. The fixture
 canopy at cell 6,1 has object offsets (-74,40) and ART hotspot (-20,80) so that
 its opaque left half covers the actor in cells 6 and 7: destination
