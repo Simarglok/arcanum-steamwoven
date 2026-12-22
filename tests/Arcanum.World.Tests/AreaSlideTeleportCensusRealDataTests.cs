@@ -83,6 +83,7 @@ public sealed class AreaSlideTeleportCensusRealDataTests
                 Assert.IsFalse(Actions(Read(cur)!).Any(a => Teleports.Contains(a.Type)), $"script {cur}: a teleport in a script called after the 132 line of {n}");
                 foreach (var a in Actions(Read(cur)!).Where(a => Calls.Contains(a.Type)))
                 {
+                    if (a.Type == ScrCatalogue.Action.CallScriptEx) { Assert.AreEqual(3, a.Kind(1), $"script {cur}: call-ex point is a number"); Assert.AreEqual(3, a.Kind(2), $"script {cur}: call-ex line is a number"); }
                     if (a.Kind(0) != 3) { edges.Add($"{cur}>type{a.Type}:focus{a.Kind(0)}:point{a.Value(1)}:line{a.Value(2)}"); continue; } // a run-time target: the limit of ledger SS8
                     edges.Add($"{cur}>{a.Value(0)}");
                     queue.Enqueue(a.Value(0));
