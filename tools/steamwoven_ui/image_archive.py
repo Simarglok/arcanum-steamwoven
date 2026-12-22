@@ -768,8 +768,9 @@ def _trash_moves(local: Path) -> dict[str, list[tuple[Path, str, str]]]:
     return moves
 
 
-def _moved_to(row: dict, rel: str, moves: dict[str, list[tuple[Path, str, str]]]) -> dict | None:
-    """The note for a row whose file (`rel`, from local/ on) lies in the trash; None when it is not there."""
+def _moved_to(row: dict, rel: str, moves: dict[str, list[tuple[Path, str, str]]], seen: bool) -> dict | None:
+    """The note for a row whose file (`rel`, from local/ on) lies in the trash; None when it is not there.
+    `seen`: the row had its file right before the moves."""
     parts = rel.split("/")
     rewritten = None
     for cut in range(len(parts), 0, -1):
@@ -782,20 +783,25 @@ def _moved_to(row: dict, rel: str, moves: dict[str, list[tuple[Path, str, str]]]
             if sha256_file(path) == row["sha256"]:
                 return note
             # A pipeline row is a snapshot: the pipeline may have rewritten the file before the move. A row registered on
-            # the day of the move or later may stand for a newer file, so only its own bytes count.
-            if row.get("location") == "pipeline" and row["registered"] < day:
+            # the day of the move or later may stand for a newer file: unless it was seen before the move, only its own bytes count.
+            if row.get("location") == "pipeline" and (seen or row["registered"] < day):
                 rewritten = rewritten or note
     return rewritten
 
 
-def note_quarantined(registry: Registry) -> tuple[int, int]:
+def rows_with_files(registry: Registry) -> frozenset[tuple[str, str, str]]:
+    """The keys of the rows whose file is in place: what the sweep reads before its moves."""
+    return frozenset(key for key, row in registry.rows.items() if _row_path(registry, row).is_file())
+
+
+def note_quarantined(registry: Registry, seen: frozenset[tuple[str, str, str]] = frozenset()) -> tuple[int, int]:
     """Note on each row that its missing file lies in local/trash/, so `verify` knows it after the trash and its
     manifest left the checkout; clear the note of a file that is back. A file found in neither place gets no note.
-    Returns (rows noted, notes cleared). Call it inside `writing`."""
+    `seen`: `rows_with_files` from right before the moves. Returns (rows noted, notes cleared). Call it inside `writing`."""
     ui = registry.root.parent
     moves = _trash_moves(ui.parent)
     noted = back = 0
-    for row in registry.rows.values():
+    for key, row in registry.rows.items():
         if row.get("kind") == "directory":
             continue
         path = _row_path(registry, row)
@@ -804,7 +810,7 @@ def note_quarantined(registry: Registry) -> tuple[int, int]:
                 row[QUARANTINED] = None  # not removed: a merge keeps a key that one side lacks
                 back += 1
         elif moves and not is_quarantined(row):
-            note = _moved_to(row, f"local/{path.relative_to(ui.parent).as_posix()}", moves)
+            note = _moved_to(row, f"local/{path.relative_to(ui.parent).as_posix()}", moves, key in seen)
             if note:
                 row[QUARANTINED] = note
                 noted += 1

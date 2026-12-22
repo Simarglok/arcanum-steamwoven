@@ -12,6 +12,7 @@ import runpy
 import signal
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -344,6 +345,12 @@ class ImageVerifyTests(SweepCase):
         self.put(f"{UI}/outbox/B-KIT-2001/a.png", text="baked again")
         self.run_sweep(True)
         self.assertIn("0 problems, 2 quarantined", self.tool("verify")[1])
+
+    def test_a_batch_image_registered_on_the_day_of_the_move_and_rewritten_is_a_moved_one(self):
+        self.put(f"{UI}/outbox/B-KIT-3001/a.png")
+        self.row("ARC-UI-3001", "outbox/B-KIT-3001/a.png", "pipeline", "2" * 64, time.strftime("%Y-%m-%d", time.localtime(NOW)))
+        self.assertEqual(0, self.run_sweep(True)[0])
+        self.assertIn("0 problems, 3 quarantined", self.tool("verify")[1])
 
     def test_a_later_batch_image_is_not_covered_by_an_older_move(self):
         self.put(f"{UI}/outbox/B-KIT-3001/a.png", text="never registered")
