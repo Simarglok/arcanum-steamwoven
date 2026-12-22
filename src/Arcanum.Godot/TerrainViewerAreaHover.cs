@@ -113,6 +113,7 @@ public partial class TerrainViewerApp
         public bool OtherCursorArmed => app._spellTargeting is not null || app._itemAiming is not null || app._lockpickArmed is not null || app.PickPocketArmed || app.DisarmArmed;
         public IReadOnlySet<string> FollowerTree() => app._areaSession!.QueryFollowerTree(SessionEventKinds.PlayerEntity).ToHashSet(StringComparer.Ordinal);
         public PickHideRules.Box? DeadBox() => app.DeadPickBox();
+        public (long X, long Y) LiveCell(AreaObjectRecord row) => app.LiveWorldCell(row);
         public bool IsCompanion(AreaObjectKey key) => app.IsAreaCompanion(key);
         public AreaPickTarget? Target(AreaObjectKey key) => app.AreaTargetOf(key) is { } t ? new(t.Entity, t.Dead, t.Row) : null;
     }
@@ -179,7 +180,8 @@ public partial class TerrainViewerApp
         // transfer) keep the name but show no action, as the click would be ignored.
         var visible = overWorld && IsWorld && _worldInitialized && _worldFocused && !WorldModal;
         var open = visible && WorldClickInputOpen && !AreaTransferPending;
-        var stamp = (screen, AreaDrawItem.RasterTransform(GetViewport()), index, visible, open,
+        // ARC-INPUT-2579: the view's size is in the stamp, since the pick's hide box is cut from it (a resize at rest picks again).
+        var stamp = (screen, AreaDrawItem.RasterTransform(GetViewport()), GetViewport().GetVisibleRect().Size, index, visible, open,
             _worldActor.Session is AreaGridSession session ? session.State.CommittedCell : (Arcanum.Simulation.Movement.CellCoord?)null,
             _inventoryHidden, _areaCompanions?.Companions.FirstOrDefault()?.Grid.State, _areaCompanions,
             (HeroInCombatMode, LeftAltHeld, Godot.Input.IsKeyPressed(Key.Alt), _areaSession?.Version.Revision, _areaSession?.Rules.Mode, _gameBarPanel?.Visible == true),
