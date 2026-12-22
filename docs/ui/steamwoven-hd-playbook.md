@@ -209,11 +209,15 @@ steps, minus the card) that runs `steamwoven-hd`
     `local/steamwoven-ui/work/<TASK>/cap*` of the main checkout (`cap`, `cap-after`, ...), as an absolute path:
     never the workspace, `/tmp`, `composites/` or another task's folder. The ones worth keeping go into the
     archive with `image_archive.py add`.
-  - *Accepted results*, once the owner accepted the look and before the PR is opened (before the merge when
-    the OK comes on an open PR): the accepted masters are copied to the shared `masters/` (the replaced ones
-    first to `backup-pre-<TASK>/`) and registered with `image_archive.py pipeline <TASK> masters/NAME.png --status final`; the
-    accepted image is marked with `image_archive.py mark <TASK> composite/NAME.png final`, which puts it into
-    `archive/<TASK>/final/`. Nothing goes there before the owner's OK.
+  - *Accepted results* are placed after the owner's OK on the look and before the PR is opened: the accepted
+    masters are copied to the shared `masters/` (the replaced ones first to `backup-pre-<TASK>/`) and registered with
+    `image_archive.py pipeline <TASK> MAIN/local/steamwoven-ui/masters/NAME.png --status final` (`MAIN` is the
+    absolute path of the main checkout). `pipeline` leaves a path that already has a row unchanged, `--status`
+    included: when it counts the file as left alone, set that row with
+    `image_archive.py mark <TASK OF THE ROW> masters/NAME.png final --pipeline --note "replaced by <TASK>"`.
+    The accepted image is marked with `image_archive.py mark <TASK> composite/NAME.png final`, which puts it into
+    `archive/<TASK>/final/`. Nothing goes there before the OK; if a PR is already open and waits for the OK, do
+    this right after the OK and before the merge.
   - *Before `worker_done`*, after the end-of-task `./arcanum tidy --task <TASK> --apply --strict` when the PR
     merged, run two dry runs: `./arcanum local-sweep` and `./arcanum tidy --task <TASK>`. Report the sweep's
     last line (`LOCAL-SWEEP ...`) with every line that names the task, and the size left in `work/<TASK>` that
