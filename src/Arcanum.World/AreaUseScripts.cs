@@ -3888,7 +3888,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private ArtChange ArtPlan(ScrObjectRef obj, int number)
     {
-        // NS5: the PC's art is a critter class, whose number setter answers the id 0 (no ART file of this project's reading): nothing changes.
+        // NS5, AN13/AN15: the PC's art is a critter class, whose number setter answers the id 0, which names an indoor floor tile whose file exists (AN13); the original would turn the object into that tile, an exe bug fixed in both modes (AN15, rule modes Scripts row): a critter, a monster and the PC change nothing on purpose.
         if (IsPc(obj)) return default;
         // 0x43EB30: an object destroyed (object flag 0x1, or by a script) is left as it is, whatever its type.
         if (AlreadyDestroyed(obj)) return default;
