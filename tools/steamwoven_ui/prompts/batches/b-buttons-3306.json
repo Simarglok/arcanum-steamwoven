@@ -1,0 +1,315 @@
+{
+  "batch": "B-BUTTONS-3306",
+  "after": null,
+  "parts": [
+    {
+      "id": "pic-hexedmeleeicon",
+      "kind": "picture",
+      "size": [
+        1020,
+        1020
+      ],
+      "title": "Hexed icon 791: crossed sword and axe",
+      "note": "art 791, hexed icon: crossed sword and axe. Redraw this icon of the hot key bar: a square scrap of scorched, torn parchment with a faded red pentagram circle and red marks and an item of the Hexed kind in the middle. Keep the ORIGINAL (the image to edit, the layout truth) exactly in layout: parchment with dark burnt torn corners, pentagram circle, red marks, the item at the same place, size and silhouette. Keep the muted dusty palette and contrast of the ORIGINAL. The SHEET reference is the old HD frame of the same icon: use it only as a hint of cleaner shapes and drawing; it is paler and flatter than the ORIGINAL in tone and its metal lacks the sheen, so do not copy its tone. Paint the metal of the item with the metal sheen of the ORIGINAL: small bright specular highlights and dark reflections on steel, brass and gold, as the ORIGINAL shows, not matte. The whole square is filled, no border, no frame, no transparent area, no extra ornament, no text. ",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original",
+          "cells": [
+            {
+              "file": "census/frames/791-HexedMeleeicon/f0.png",
+              "scale": 16
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "pack-frame",
+          "file": "work/ARC-UI-3306/packrefs/hexedmeleeicon.png"
+        }
+      ]
+    },
+    {
+      "id": "pic-hexedbowicon",
+      "kind": "picture",
+      "size": [
+        1020,
+        1020
+      ],
+      "title": "Hexed icon 792: a bow with a red wrapped grip",
+      "note": "art 792, hexed icon: a bow with a red wrapped grip. Redraw this icon of the hot key bar: a square scrap of scorched, torn parchment with a faded red pentagram circle and red marks and an item of the Hexed kind in the middle. Keep the ORIGINAL (the image to edit, the layout truth) exactly in layout: parchment with dark burnt torn corners, pentagram circle, red marks, the item at the same place, size and silhouette. Keep the muted dusty palette and contrast of the ORIGINAL. The SHEET reference is the old HD frame of the same icon: use it only as a hint of cleaner shapes and drawing; it is paler and flatter than the ORIGINAL in tone and its metal lacks the sheen, so do not copy its tone. Paint the metal of the item with the metal sheen of the ORIGINAL: small bright specular highlights and dark reflections on steel, brass and gold, as the ORIGINAL shows, not matte. The whole square is filled, no border, no frame, no transparent area, no extra ornament, no text. ",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original",
+          "cells": [
+            {
+              "file": "census/frames/792-hexedBowIcon/f0.png",
+              "scale": 16
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "pack-frame",
+          "file": "work/ARC-UI-3306/packrefs/hexedbowicon.png"
+        }
+      ]
+    },
+    {
+      "id": "pic-hexedshieldicon",
+      "kind": "picture",
+      "size": [
+        1020,
+        1020
+      ],
+      "title": "Hexed icon 793: a steel shield with a copper rim",
+      "note": "art 793, hexed icon: a steel shield with a copper rim. Redraw this icon of the hot key bar: a square scrap of scorched, torn parchment with a faded red pentagram circle and red marks and an item of the Hexed kind in the middle. Keep the ORIGINAL (the image to edit, the layout truth) exactly in layout: parchment with dark burnt torn corners, pentagram circle, red marks, the item at the same place, size and silhouette. Keep the muted dusty palette and contrast of the ORIGINAL. The SHEET reference is the old HD frame of the same icon: use it only as a hint of cleaner shapes and drawing; it is paler and flatter than the ORIGINAL in tone and its metal lacks the sheen, so do not copy its tone. Paint the metal of the item with the metal sheen of the ORIGINAL: small bright specular highlights and dark reflections on steel, brass and gold, as the ORIGINAL shows, not matte. The whole square is filled, no border, no frame, no transparent area, no extra ornament, no text. ",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original",
+          "cells": [
+            {
+              "file": "census/frames/793-HexedShieldicon/f0.png",
+              "scale": 16
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "pack-frame",
+          "file": "work/ARC-UI-3306/packrefs/hexedshieldicon.png"
+        }
+      ]
+    },
+    {
+      "id": "pic-hexedclothesicon",
+      "kind": "picture",
+      "size": [
+        1020,
+        1020
+      ],
+      "title": "Hexed icon 794: a plain grey jacket on a dark collar",
+      "note": "art 794, hexed icon: a plain grey jacket on a dark collar. Redraw this icon of the hot key bar: a square scrap of scorched, torn parchment with a faded red pentagram circle and red marks and an item of the Hexed kind in the middle. Keep the ORIGINAL (the image to edit, the layout truth) exactly in layout: parchment with dark burnt torn corners, pentagram circle, red marks, the item at the same place, size and silhouette. Keep the muted dusty palette and contrast of the ORIGINAL. The SHEET reference is the old HD frame of the same icon: use it only as a hint of cleaner shapes and drawing; it is paler and flatter than the ORIGINAL in tone and its metal lacks the sheen, so do not copy its tone. Paint the metal of the item with the metal sheen of the ORIGINAL: small bright specular highlights and dark reflections on steel, brass and gold, as the ORIGINAL shows, not matte. The whole square is filled, no border, no frame, no transparent area, no extra ornament, no text. ",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original",
+          "cells": [
+            {
+              "file": "census/frames/794-HexedClothesIcon/f0.png",
+              "scale": 16
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "pack-frame",
+          "file": "work/ARC-UI-3306/packrefs/hexedclothesicon.png"
+        }
+      ]
+    },
+    {
+      "id": "pic-hexedmedalionicon",
+      "kind": "picture",
+      "size": [
+        1020,
+        1020
+      ],
+      "title": "Hexed icon 795: a brass medallion with a red gem on a chain",
+      "note": "art 795, hexed icon: a brass medallion with a red gem on a chain. Redraw this icon of the hot key bar: a square scrap of scorched, torn parchment with a faded red pentagram circle and red marks and an item of the Hexed kind in the middle. Keep the ORIGINAL (the image to edit, the layout truth) exactly in layout: parchment with dark burnt torn corners, pentagram circle, red marks, the item at the same place, size and silhouette. Keep the muted dusty palette and contrast of the ORIGINAL. The SHEET reference is the old HD frame of the same icon: use it only as a hint of cleaner shapes and drawing; it is paler and flatter than the ORIGINAL in tone and its metal lacks the sheen, so do not copy its tone. Paint the metal of the item with the metal sheen of the ORIGINAL: small bright specular highlights and dark reflections on steel, brass and gold, as the ORIGINAL shows, not matte. The whole square is filled, no border, no frame, no transparent area, no extra ornament, no text. ",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original",
+          "cells": [
+            {
+              "file": "census/frames/795-hexedMedalionIcon/f0.png",
+              "scale": 16
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "pack-frame",
+          "file": "work/ARC-UI-3306/packrefs/hexedmedalionicon.png"
+        }
+      ]
+    },
+    {
+      "id": "pic-hexedringicon",
+      "kind": "picture",
+      "size": [
+        1020,
+        1020
+      ],
+      "title": "Hexed icon 796: a brass ring",
+      "note": "art 796, hexed icon: a brass ring. Redraw this icon of the hot key bar: a square scrap of scorched, torn parchment with a faded red pentagram circle and red marks and an item of the Hexed kind in the middle. Keep the ORIGINAL (the image to edit, the layout truth) exactly in layout: parchment with dark burnt torn corners, pentagram circle, red marks, the item at the same place, size and silhouette. Keep the muted dusty palette and contrast of the ORIGINAL. The SHEET reference is the old HD frame of the same icon: use it only as a hint of cleaner shapes and drawing; it is paler and flatter than the ORIGINAL in tone and its metal lacks the sheen, so do not copy its tone. Paint the metal of the item with the metal sheen of the ORIGINAL: small bright specular highlights and dark reflections on steel, brass and gold, as the ORIGINAL shows, not matte. The whole square is filled, no border, no frame, no transparent area, no extra ornament, no text. ",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original",
+          "cells": [
+            {
+              "file": "census/frames/796-HexedRingIcon/f0.png",
+              "scale": 16
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "pack-frame",
+          "file": "work/ARC-UI-3306/packrefs/hexedringicon.png"
+        }
+      ]
+    },
+    {
+      "id": "pic-hexedrobesicon",
+      "kind": "picture",
+      "size": [
+        1020,
+        1020
+      ],
+      "title": "Hexed icon 797: a patterned brown robe",
+      "note": "art 797, hexed icon: a patterned brown robe. Redraw this icon of the hot key bar: a square scrap of scorched, torn parchment with a faded red pentagram circle and red marks and an item of the Hexed kind in the middle. Keep the ORIGINAL (the image to edit, the layout truth) exactly in layout: parchment with dark burnt torn corners, pentagram circle, red marks, the item at the same place, size and silhouette. Keep the muted dusty palette and contrast of the ORIGINAL. The SHEET reference is the old HD frame of the same icon: use it only as a hint of cleaner shapes and drawing; it is paler and flatter than the ORIGINAL in tone and its metal lacks the sheen, so do not copy its tone. Paint the metal of the item with the metal sheen of the ORIGINAL: small bright specular highlights and dark reflections on steel, brass and gold, as the ORIGINAL shows, not matte. The whole square is filled, no border, no frame, no transparent area, no extra ornament, no text. ",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original",
+          "cells": [
+            {
+              "file": "census/frames/797-HexedRobesIcon/f0.png",
+              "scale": 16
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "pack-frame",
+          "file": "work/ARC-UI-3306/packrefs/hexedrobesicon.png"
+        }
+      ]
+    },
+    {
+      "id": "pic-trap_button",
+      "kind": "plate",
+      "size": [
+        2040,
+        1020
+      ],
+      "title": "Trap button, idle | pressed (art 289)",
+      "note": "art 289, the trap button: a plain dark square stone slab with a thin lighter bevel edge and a mottled grey surface, no symbol. Two cells on one sheet, each exactly square and the same size, the left idle, the right pressed (the same slab, very slightly darker and flatter). Keep the ORIGINAL (the image to edit, layout truth) in shape, bevel, size relations and its muted dark tone. The SHEET reference is the old HD frame: a hint of cleaner shapes only. Keep the stone sheen of the ORIGINAL. Each cell is filled to its edges, no gap, no border, no frame, no ornament, no text.",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original",
+          "cells": [
+            {
+              "file": "census/frames/289-Trap_Button/f0.png",
+              "scale": 16
+            },
+            {
+              "file": "census/frames/289-Trap_Button/f1.png",
+              "scale": 16
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "pack-frame",
+          "cells": [
+            {
+              "file": "work/ARC-UI-3306/packrefs/trap_button-f0.png",
+              "scale": 4
+            },
+            {
+              "file": "work/ARC-UI-3306/packrefs/trap_button-f1.png",
+              "scale": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pic-totalattack",
+      "kind": "plate",
+      "size": [
+        1620,
+        1068
+      ],
+      "title": "totalattack idle | lit (art 676)",
+      "note": "art 676, the combat bar button: a dagger with a gold cross-guard and a dark blade, tip down to the right, on a dark crimson radial glow. Two cells on one sheet, each exactly the aspect 54 x 71 and the same size, the left the idle look (dim, dark), the right the lit look (hover and pressed: the glow brighter, the same picture). Keep the ORIGINAL (the image to edit, layout truth) in composition, the object's place, size and silhouette, and its muted saturated-dark palette. The SHEET reference is the old HD frame: a hint of cleaner shapes only; it lacks the metal sheen and its tone differs, so keep the tone and the sheen of the ORIGINAL (bright specular highlights on the metal). Fill each cell to its edges with the glow (the button's outline is cut afterwards): no border, no frame, no magenta, no transparent area, no ornament, no text.",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original",
+          "cells": [
+            {
+              "file": "census/frames/676-TotalAttack/f0.png",
+              "scale": 15
+            },
+            {
+              "file": "census/frames/676-TotalAttack/f2.png",
+              "scale": 15
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "pack-frame",
+          "cells": [
+            {
+              "file": "work/ARC-UI-3306/packrefs/totalattack-f0.png",
+              "scale": 4
+            },
+            {
+              "file": "work/ARC-UI-3306/packrefs/totalattack-f1.png",
+              "scale": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pic-totaldefens",
+      "kind": "plate",
+      "size": [
+        1992,
+        852
+      ],
+      "title": "totaldefens idle | lit (art 677)",
+      "note": "art 677, the combat bar button: a steel shield with a copper rim on a dark blue radial glow. Two cells on one sheet, each exactly the aspect 83 x 71 and the same size, the left the idle look (dim, dark), the right the lit look (hover and pressed: the glow brighter, the same picture). Keep the ORIGINAL (the image to edit, layout truth) in composition, the object's place, size and silhouette, and its muted saturated-dark palette. The SHEET reference is the old HD frame: a hint of cleaner shapes only; it lacks the metal sheen and its tone differs, so keep the tone and the sheen of the ORIGINAL (bright specular highlights on the metal). Fill each cell to its edges with the glow (the button's outline is cut afterwards): no border, no frame, no magenta, no transparent area, no ornament, no text.",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original",
+          "cells": [
+            {
+              "file": "census/frames/677-TotalDefens/f0.png",
+              "scale": 12
+            },
+            {
+              "file": "census/frames/677-TotalDefens/f2.png",
+              "scale": 12
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "pack-frame",
+          "cells": [
+            {
+              "file": "work/ARC-UI-3306/packrefs/totaldefens-f0.png",
+              "scale": 4
+            },
+            {
+              "file": "work/ARC-UI-3306/packrefs/totaldefens-f1.png",
+              "scale": 4
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
