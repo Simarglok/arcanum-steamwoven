@@ -10,6 +10,10 @@ config/icon.steamwoven_package="res://app-icon.png"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
+[debug]
+
+file_logging/max_log_files.steamwoven_package=100
+
 [dotnet]
 project/assembly_name="Arcanum.TerrainViewer.Tools"
 

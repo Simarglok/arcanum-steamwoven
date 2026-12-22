@@ -184,6 +184,21 @@ public sealed class AreaBodyMoveTests
     }
 
     [TestMethod]
+    public void AnAiMoversBodyCommandCarriesTheOffsetItsStepLeavesInsideTheCell()
+    {
+        // ARC-RENDER-4992: the step offset is the projected distance from the present (destination) cell back to the anchor: half a step from (5,5) to (6,5) is
+        // half a cell back in u, so (+20, -10) on the 40 / 20 grid; zero at the end of the step.
+        var movers = new AreaAiMovers();
+        var body = AreaCompositionFixture.Body(0);
+        var command = AreaScenePlan.Create([], [body], [AreaCompositionFixture.Visual(body, 160, 160, 40, 80)]).Commands.Single();
+        movers.Step("npc", body.Key, new(5, 5), new(6, 5), 1000, 500);
+        AreaDrawCommand At(long now) => movers.Commands(key => key == body.Key ? command : null, now).Single();
+        Assert.AreEqual((40, -20), (At(1000).StepOffsetX, At(1000).StepOffsetY));
+        Assert.AreEqual((20, -10), (At(1250).StepOffsetX, At(1250).StepOffsetY));
+        Assert.AreEqual((0, 0), (At(1500).StepOffsetX, At(1500).StepOffsetY));
+    }
+
+    [TestMethod]
     public void AnAiMoversPoseIsTheShiftItsBodyCommandCarries()
     {
         // ARC-DEV-353: the carried light of an NPC is stood by the pose, so the pose must be the shift Commands applies to the body.

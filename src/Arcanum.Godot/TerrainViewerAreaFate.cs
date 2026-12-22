@@ -76,7 +76,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The Fate Points button and the key F (0x56FBF0): closes an open window; otherwise opens it for the living hero.</summary>
-    private void ToggleFate(string source)
+    private protected void ToggleFate(string source)
     {
         var (dead, _) = HeroDownState();
         var toggle = AreaFateWindowRules.Decide(FateOpen, _areaSession?.QueryHero() is not null, dead);
