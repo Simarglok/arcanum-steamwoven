@@ -1810,7 +1810,7 @@ python3 -B tools/steamwoven_ui/wide_button_kit.py self-test
 
 ## Steamwoven large and special round buttons as kit parts, pack first (ARC-UI-3271)
 
-The six round buttons NextBut 321, BackBut 323, MapTravelBut 813, TakeAllButt 808, navbutton 139 and MagickWeapon_Butt 563 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*`, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/big_button_kit.py` PACK FIRST: the old HD pack's frames of each art, an analytic round alpha fitted to the original's face circle, the pack's symbol moved whole (no redraw) onto the original's place. No Codex plate is used. The kit rows come from `build_kit.py`; the parts are not wired into the viewer yet (follow-up issues under #3544 and #3545). Masters live in `local/steamwoven-ui/` and are never in git.
+The six round buttons NextBut 321, BackBut 323, MapTravelBut 813, TakeAllButt 808, navbutton 139 and MagickWeapon_Butt 563 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*`, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/big_button_kit.py` PACK FIRST: the old HD pack's frames of each art, an analytic round alpha fitted to the original's face circle, the pack's symbol moved whole (no redraw) onto the original's place. No Codex plate is used. The kit rows come from `build_kit.py`; `plate.nextbut` and `plate.backbut` are wired into the menu screens M05 to M10 (ARC-UI-5203); the other four are not wired into the viewer yet (follow-up issues under #3544 and #3545). Masters live in `local/steamwoven-ui/` and are never in git.
 
 ```sh
 python3 -B tools/steamwoven_ui/big_button_kit.py build [--only ART] [--dry-run] [--out DIR]   # masters and provenance
