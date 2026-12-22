@@ -60,8 +60,10 @@ and `./arcanum tidy --scratch` removes orphan Claude scratch folders (T3).
   is prose, `archive/<TASK>` or the quoted name is the folder), a link, a folder with unreadable files, the only copy of
   an image marked `final`, and `composites/<TASK>` without images in `archive/<TASK>/`.
 - **Left for the owner:** a path whose task nobody can tell, such as a batch without a number, is listed and stays.
-- `archive/<TASK>/final/` always stays. The image registry keeps the rows of moved files, so
-  `image_archive.py verify` reports them as missing while they are in the quarantine.
+- `archive/<TASK>/final/` always stays. The image registry keeps the rows of moved files and `--apply` notes on each
+  where its file went (ARC-DEV-5378). `image_archive.py verify` counts them as `quarantined`, also after `local/trash/`
+  left the checkout; a file missing without such a note still fails. When the sweep was killed before it wrote the notes,
+  run `python3 -B tools/steamwoven_ui/image_archive.py quarantine` while `local/trash/` is still there.
 - When GitHub, git or `lsof` does not answer, nothing moves and the command exits 1. `--apply` asks `lsof` and reads the
   file dates again right before each move.
 
@@ -194,7 +196,8 @@ issues use them: the kit work folders `B-BOARD`, `B-HARDWARE`, `B-BUTTONS`, `B-B
 
 Restore one item of that quarantine: ask the owner to take it out of the archive, then put it back at the `from` path
 of its manifest row. An item still in `local/trash/` goes back with `mv local/trash/<path> local/<path>` (the parent
-folder may need `mkdir -p`).
+folder may need `mkdir -p`). After a restore below `steamwoven-ui/` run `image_archive.py quarantine`: it clears the notes
+of the files that are back.
 
 ## Retention rules (accepted 2026-12-10)
 

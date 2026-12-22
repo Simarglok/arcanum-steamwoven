@@ -12,7 +12,7 @@ A pipeline file that stays where the batch pipeline wrote it (outbox, codex-work
 `final/` copy of its content (`superseded/` files are history and stay), and check every named file before they change the first one.
 `remove` deletes only what another task holds in an archive file of its own (a pipeline row or a file reached through a link does not count), a `final` row only if held as `final`.
 A `retask` that was stopped or failed part way is completed by running the same command again (ARC-DEV-3653).
-Parallel sessions share the registry: its writers (`add`, `mark`, `scan`, `pipeline`, `remove`, `retask`) take turns
+Parallel sessions share the registry: its writers (`add`, `mark`, `scan`, `pipeline`, `remove`, `retask`, `forget`, `quarantine`) take turns
 (`registry.lock`), and a write applies only what its session added, changed or removed to the rows on disk, where
 another session's newer status stays (ARC-DEV-3439).
 
@@ -28,7 +28,8 @@ another session's newer status stays (ARC-DEV-3439).
     image_archive.py forget ARC-UI-3040 composite/A.png ... [--pipeline] [--dry-run]    # drop a stale row (file moved or rewritten by hand); no file is touched
     image_archive.py show ARC-UI-3040 composite/A.png    # open a saved image as an Orca tab of the main checkout's workspace
     image_archive.py index [TASK]                    # counts per task, kind and status
-    image_archive.py verify                          # every row's file exists and still has its hash
+    image_archive.py quarantine                      # note the rows whose files `./arcanum local-sweep` moved to local/trash/, clear those that are back
+    image_archive.py verify                          # every row's file exists and still has its hash; a noted move is counted, not missing
 """
 from __future__ import annotations
 
@@ -64,6 +65,8 @@ REGISTRY_NAME = "registry.jsonl"
 SCAN_NOTE = "found in the folder by scan"
 MOVING = "retask_moving"  # basis key of a row whose move started: the task and path `retask` is taking its file to
 PIPELINE_FOLDERS = ("masters", "outbox", "codex-work")  # under local/steamwoven-ui: images registered where they are
+QUARANTINED = "quarantined"  # row key: where and when local-sweep moved the file, and the content it stood for; None: the file is back
+TRASH_MANIFEST = "trash/MANIFEST.tsv"  # under local/: one row per move, written by tools/local_dev/local_sweep.py
 ORCA_TIMEOUT_S = 30
 RETRY_RE = re.compile(r"-(attempt\d+|prewood|v\d+)$")  # an outbox batch folder of a set-aside attempt
 
@@ -737,6 +740,69 @@ def scan(registry: Registry, task: str | None = None, *, kind: str | None = None
     return new
 
 
+# ------------------------------------------------------- files local-sweep moved away
+
+def is_quarantined(row: dict) -> bool:
+    """The row notes a move of the content it stands for (a new file under the same name is another content)."""
+    note = row.get(QUARANTINED)
+    return bool(note) and note["sha256"] == row["sha256"]
+
+
+def _trash_moves(local: Path) -> dict[str, list[tuple[Path, str, str]]]:
+    """The moves of the sweep's manifest: old path (the disk ignores case) -> (new path, its name in the manifest, date)."""
+    try:
+        text = (local / TRASH_MANIFEST).read_text(encoding="utf-8", errors="surrogateescape")
+    except FileNotFoundError:  # no move yet, or the owner took local/trash/ away
+        return {}
+    moves: dict[str, list[tuple[Path, str, str]]] = {}
+    for line in text.split("\n")[1:]:
+        cells = line.split("\t")
+        if len(cells) == 6 and cells[1].startswith("local/trash/") and ".." not in cells[1].split("/"):
+            moves.setdefault(cells[0].casefold(), []).append((local / cells[1].removeprefix("local/"), cells[1], cells[5]))
+    return moves
+
+
+def _moved_to(row: dict, rel: str, moves: dict[str, list[tuple[Path, str, str]]]) -> dict | None:
+    """The note for a row whose file (`rel`, from local/ on) lies in the trash; None when it is not there."""
+    parts = rel.split("/")
+    rewritten = None
+    for cut in range(len(parts), 0, -1):
+        below = parts[cut:]
+        for target, name, day in reversed(moves.get("/".join(parts[:cut]).casefold(), [])):
+            path = target.joinpath(*below)
+            if not path.is_file():
+                continue
+            note = {"to": "/".join([name, *below]), "date": day, "sha256": row["sha256"]}
+            if sha256_file(path) == row["sha256"]:
+                return note
+            if row.get("location") == "pipeline":  # its row is a snapshot: the pipeline may have rewritten the file before the move
+                rewritten = rewritten or note
+    return rewritten
+
+
+def note_quarantined(registry: Registry) -> tuple[int, int]:
+    """Note on each row that its missing file lies in local/trash/, so `verify` knows it after the trash and its
+    manifest left the checkout; clear the note of a file that is back. A file found in neither place gets no note.
+    Returns (rows noted, notes cleared). Call it inside `writing`."""
+    ui = registry.root.parent
+    moves = _trash_moves(ui.parent)
+    noted = back = 0
+    for row in registry.rows.values():
+        if row.get("kind") == "directory":
+            continue
+        path = _row_path(registry, row)
+        if path.is_file():
+            if row.get(QUARANTINED):
+                row[QUARANTINED] = None  # not removed: a merge keeps a key that one side lacks
+                back += 1
+        elif moves and not is_quarantined(row):
+            note = _moved_to(row, f"local/{path.relative_to(ui.parent).as_posix()}", moves)
+            if note:
+                row[QUARANTINED] = note
+                noted += 1
+    return noted, back
+
+
 # ------------------------------------------------------- pipeline files (in place)
 
 def _fit_sources(ui: Path) -> set[str]:
@@ -953,24 +1019,37 @@ def cmd_pipeline(args) -> int:
     return 0
 
 
+def cmd_quarantine(args) -> int:
+    with writing() as reg:
+        noted, back = note_quarantined(reg)
+    print(f"quarantine: {noted} rows noted as moved, {back} back in place")
+    return 0
+
+
 def cmd_verify(args) -> int:
     reg = Registry()
-    bad = 0
+    bad = moved = 0
     for row in reg.rows.values():
         base = reg.root.parent if row.get("location") == "pipeline" else reg.root / row["task"]
         path = base / row["file"]
         if row.get("kind") == "directory":
             continue
         if not path.is_file():
+            if is_quarantined(row):
+                moved += 1
+                continue
             print(f"MISSING {row['task']}/{row['file']}")
             bad += 1
-        elif sha256_file(path) != row["sha256"]:
+            continue
+        if is_quarantined(row):
+            print(f"NOTE back in place, run `quarantine` to clear its note: {row['task']}/{row['file']}")
+        if sha256_file(path) != row["sha256"]:
             if row.get("location") == "pipeline":  # the pipeline rewrites its own files (a re-fit, a re-bake): the row is a snapshot
                 print(f"NOTE rewritten in place since registered: {row['file']}")
                 continue
             print(f"CHANGED {row['task']}/{row['file']}")
             bad += 1
-    print(f"verify {'FAIL' if bad else 'PASS'}: {len(reg.rows)} rows, {bad} problems")
+    print(f"verify {'FAIL' if bad else 'PASS'}: {len(reg.rows)} rows, {bad} problems, {moved} quarantined")
     return 1 if bad else 0
 
 
@@ -1012,6 +1091,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--pipeline", action="store_true", help="the task's `location: pipeline` rows")
     s.add_argument("--dry-run", action="store_true", help="check and list, change nothing")
     s.set_defaults(func=cmd_forget)
+    s = sub.add_parser("quarantine", help="note the rows whose files `./arcanum local-sweep` moved to local/trash/ and clear the note of files "
+                                          "that are back; the sweep runs it itself, run it after a restore; no file is touched")
+    s.set_defaults(func=cmd_quarantine)
     s = sub.add_parser("show", help="open a saved image as an Orca tab of the main checkout's workspace; without Orca only print its path")
     s.add_argument("task")
     s.add_argument("file", help="path inside the task folder, e.g. composite/A.png")

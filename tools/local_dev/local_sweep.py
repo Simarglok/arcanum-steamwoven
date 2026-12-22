@@ -1,7 +1,7 @@
 """ARC-DEV-4431: moves outdated local data into local/trash/ (rules R4, R5, R6 and R8 of docs/workflow/local-data.md).
 
 Dry run by default. --apply renames each listed path to local/trash/<same relative path> and adds one row to
-local/trash/MANIFEST.tsv. A rename never copies and never leaves the disk; nothing is ever deleted (R10). The end of a
+local/trash/MANIFEST.tsv; the image registry then notes the rows of moved images. A rename never copies and never leaves the disk; nothing is ever deleted (R10). The end of a
 task is the closing of its GitHub issue; a period runs from the later of that and the newest write below the path.
 A path stays when it is open in a process, named by an open issue, an open workspace or a tracked file, or cannot be
 judged. work/<TASK> is not handled here: `./arcanum tidy --task` removes it (T1, which replaced R1).
@@ -25,6 +25,7 @@ import time
 from typing import Callable
 
 from tools.local_dev import local_audit, tidy
+from tools.steamwoven_ui import image_archive
 
 DAY = 86400
 UI = "steamwoven-ui"
@@ -453,6 +454,21 @@ def apply_moves(main: Path, plan: Plan, world: World, now: float) -> tuple[list[
     return lines, failed
 
 
+def _note_images(local: Path) -> str:
+    """Has the image registry note which of its files the manifest says are in the trash; returns why it could not."""
+    if load_registry(local) is None:
+        return ""  # no archive, or an unreadable one: then no kit path moved
+    try:
+        archive = local / UI / "archive"
+        if image_archive.note_quarantined(image_archive.Registry(archive)) == (0, 0):
+            return ""  # nothing to write: the registry and its lock stay untouched
+        with image_archive.writing(archive) as registry:
+            image_archive.note_quarantined(registry)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        return f"FAILED to note the moved images ({type(error).__name__}): run tools/steamwoven_ui/image_archive.py quarantine"
+    return ""
+
+
 def sweep(main: Path, rules: local_audit.Rules, world: World, now: float, apply: bool) -> tuple[int, list[str]]:
     main = main.resolve()
     plan = make_plan(main, rules, world, now)
@@ -463,6 +479,13 @@ def sweep(main: Path, rules: local_audit.Rules, world: World, now: float, apply:
     summary = f"LOCAL-SWEEP {len(plan.moves)} moves, {total:.2f} GB; {len(plan.refused)} refused, {plan.waiting} not due, {len(plan.unknown)} without a known task"
     if not apply:
         return 0, lines + [summary + " (dry run: nothing was moved; --apply moves into local/trash/)"]
-    moved, failed = apply_moves(main, plan, world, now)
+    try:
+        moved, failed = apply_moves(main, plan, world, now)
+    except SweepError as error:
+        problem = _note_images(main / "local")  # the moves before the stop count too
+        raise SweepError(f"{error}; {problem}" if problem else str(error)) from error
+    problem = _note_images(main / "local")
+    if problem:
+        moved.append(problem)
     done = sum(line.startswith("moved ") for line in moved)
-    return (1 if failed else 0), lines + moved + [f"{summary}; moved {done}, failed {failed}; nothing was deleted"]
+    return (1 if failed or problem else 0), lines + moved + [f"{summary}; moved {done}, failed {failed}; nothing was deleted"]
