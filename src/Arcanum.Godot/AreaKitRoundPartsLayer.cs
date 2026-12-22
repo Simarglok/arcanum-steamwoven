@@ -75,7 +75,7 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
             _parts[i].Place(part, texture, rect, kit);
             _parts[i].SocketShift = shift;
             _shadows[i].Place(part, null, rect, false);
-            _shadows[i].Visible = !AreaKitRoundParts.IsSocketDome(art);
+            _shadows[i].Visible = !AreaKitRoundParts.IsSocketDome(art) && !part.Shadowless;
         }
         _shown = [.. items.Select(item => item.Art)];
     }

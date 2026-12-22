@@ -141,6 +141,21 @@ class PartTests(unittest.TestCase):
             edge = [at(idle, int((b.circle.cx + b.circle.cut) / ux) + k, int(b.circle.cy / ux))[3] for k in range(-2, 3)]
             self.assertEqual(edge, sorted(edge, reverse=True))
 
+    def test_the_travel_dome_keeps_the_packs_own_grid_and_the_ringed_faces_keep_their_symbol(self):
+        # ARC-UI-5204 (owner decision B): no face fit for 813 (the pack's frame is not moved, its face measured only to find the dome the grain smoothing covers), and no glyph is moved on 139 and 808 (the pack's own symbol stays)
+        by = {b.name: b for b in bk.BUTTONS}
+        self.assertFalse(by["maptravelbut"].fit)
+        self.assertIsNone(by["navbutton"].excess)
+        self.assertIsNone(by["takeallbutt"].excess)
+        b = by["maptravelbut"]
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder, [b], {b.name: ((28.0, 28.5), 26.0)})   # the pack's dome: 0.5 unit right and 0.45 down of the original's centre, a smaller face
+            idle = self.build(root, b)["plate.maptravelbut"]
+            cx, cy, r, _ = bk.face_circle(idle, idle.w / b.circle.width, (28.0, 28.5))
+            self.assertAlmostEqual(cx, 28.0, delta=0.15)
+            self.assertAlmostEqual(cy, 28.5, delta=0.15)
+            self.assertAlmostEqual(r, 26.0, delta=0.2)
+
     def test_no_old_background_colour_reaches_the_edge(self):
         by = {b.name: b for b in bk.BUTTONS}
         b = by["maptravelbut"]

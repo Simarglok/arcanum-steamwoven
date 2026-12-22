@@ -80,6 +80,7 @@ class Button:
     face: tuple[float, float, float] | None = None  # the dome's face circle on the ORIGINAL (cx, cy, radius, units): every pack frame is put onto it (None: the pack frame as it is)
     sign: object = None                            # the test of a sign pixel (r, g, b) -> bool on an olive dome (None: a plain dome); the dome's fine grain is smoothed off outside the sign
     excess: object = None                          # (r, g, b) -> how far the sign's colour stands over the others (None: no sign); the weight of a pixel in the sign's centre (GLYPH_FLOOR taken off)
+    fit: bool = True                               # put every pack frame onto the original's face circle (a similarity); False: the frame stays on the art's grid as the pack has it (the face circle is read only to find the dome the grain smoothing covers)
     swap: bool = False                             # the pressed frame's sign is the hover frame's moved to where the original's pressed sign stands (the pack's pressed sign carries a doubled bevel edge)
 
 
@@ -103,10 +104,10 @@ def red_sign(r: int, g: int, b: int) -> bool:
 BUTTONS = (
     Button(321, "321-NextBut", "nextbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), green_sign, _excess(1), True),
     Button(323, "323-BackBut", "backbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), red_sign, _excess(0), True),
-    Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE)),
-    Button(139, "139-navbutton", "navbutton", {"idle": 0, "pressed": 1}, Circle(45, 45, 21.45, 21.60, 21.1, 0.4), None, None, _excess(0)),
+    Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE), fit=False),
+    Button(139, "139-navbutton", "navbutton", {"idle": 0, "pressed": 1}, Circle(45, 45, 21.45, 21.60, 21.1, 0.4), None, None, None),
     Button(563, "563-MagickWeapon_Butt", "magickweapon_butt", {"idle": 0, "pressed": 1, "hover": 2}, Circle(35, 36, 17.60, 17.60, 17.6, 0.4), None, None, _excess(2)),
-    Button(808, "808-TakeAllButt", "takeallbutt", {"idle": 0, "pressed": 1, "hover": 2}, None, None, None, _excess(0)),
+    Button(808, "808-TakeAllButt", "takeallbutt", {"idle": 0, "pressed": 1, "hover": 2}, None, None, None, None),
 )
 # The glyph of every button is empty (the symbol is in the frame); the order the parts are written in
 _MANIFEST: dict | None = None
@@ -553,7 +554,7 @@ def button_parts(local_root: Path, b: Button, frames: Path | None = None) -> dic
         idle = pack_frame(local, b, "idle")[0]
         cx, cy, r, _ = face_circle(idle, PACK_PX, (b.face[0], b.face[1]))
         pack_face = (cx, cy, r)
-        for _ in range(FACE_PASSES):   # the part's own face is read back (the same fit as on the original) and the shift corrected by what is left
+        for _ in range(FACE_PASSES if b.fit else 0):   # the part's own face is read back (the same fit as on the original) and the shift corrected by what is left
             probe = round_part(calm_face(idle, pack_face, b.sign), b, master, pack_face)
             fx, fy, fr, _ = face_circle(probe, master[0] / b.circle.width, (b.face[0], b.face[1]))
             k = pack_face[2] / b.face[2]
@@ -562,7 +563,7 @@ def button_parts(local_root: Path, b: Button, frames: Path | None = None) -> dic
         frame = pack_frame(local, b, state)[0]
         if b.face is not None:
             frame = calm_face(frame, pack_face, b.sign)
-        parts[ident_of(b, state)] = alpha_part(frame, master) if b.circle is None else round_part(frame, b, master, pack_face)
+        parts[ident_of(b, state)] = alpha_part(frame, master) if b.circle is None else round_part(frame, b, master, pack_face if b.fit else None)
     if b.excess is not None:
         frames = frames or local_root / "census" / "frames"
         if all((frames / b.folder / f"f{n}.png").is_file() for n in b.frames.values()):
