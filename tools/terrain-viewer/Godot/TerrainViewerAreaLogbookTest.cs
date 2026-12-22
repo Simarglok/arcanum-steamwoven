@@ -275,7 +275,7 @@ public partial class ViewerToolsApp
                 Require(first.Start == 0 && first.Placed.Count > 8 && first.Placed[0] is { Column: 0, Y: 0 } && first.Placed.Any(p => p.Column == 1)
                     && book.HasNext && !book.HasPrevious && book.SpreadIndex == 0, "the first spread fills the left column, then the right: " + first.Placed.Count);
                 var pageSounds = new List<int>(); _logbookPanel.SoundRequested += pageSounds.Add;
-                // The next-page button at its corner (213/675, 77) turns the spread: a left press and release over it.
+                // The next-page button at its corner (213/675, 36) turns the spread: a left press and release over it.
                 static InputEventMouseButton Click(Vector2 at, bool pressed) => new() { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at };
                 var next = new Vector2(AreaLogbookArtLayout.NextCorner.X + 2, AreaLogbookArtLayout.NextCorner.Y + 2);
                 book._GuiInput(Click(next, true)); book._GuiInput(Click(next, false));
@@ -292,7 +292,7 @@ public partial class ViewerToolsApp
                 InventoryKey(Key.L); InventoryKey(Key.L);
                 Require(LogbookOpen && book.Spread.Start == keptStart && book.SpreadIndex == 1, "the spread is kept across a close and an open");
                 _logbookPanel.Turn(-1);
-                // A press on the quests tab button (696, 129) and its release switch the tab and start at the first spread.
+                // A press on the quests tab button (696, 88) and its release switch the tab and start at the first spread.
                 _logbookPanel.Turn(1);
                 var questsTab = new Vector2(AreaLogbookArtLayout.Tabs[1].X + 2, AreaLogbookArtLayout.Tabs[1].Y + 2);
                 book._GuiInput(Click(questsTab, true)); book._GuiInput(Click(questsTab, false));

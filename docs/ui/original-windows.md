@@ -167,15 +167,16 @@ icons; no header, no points line) is done by ARC-UI-077 (ledger CHW17–CHW22); 
 Entry: open 0x53F020 (`L`, LB1). Read in the create 0x53F0E0, the panel draw 0x53F490, the spread layout 0x53F8F0 and the
 window table 0x5C33F8; rows [LB14–LB17](../research/ledger/ui-audio.md#logbook-arc-ui-008). The window is the game windows' 800 × 400 at
 the screen's (0, 41); the table's rectangles are 16 bytes each (the window's, two text rectangles, the lens, the two page buttons, seven tab
-buttons, two columns, two titles, two page numbers).
+buttons, two columns, two titles, two page numbers). The records of the page and tab buttons are screen coordinates (y 77 and 83 + 46 × i): the
+button creator 0x54AA60 subtracts the window's corner (0, 41); the other rectangles are the window's. The places below are all the window's (ARC-UI-5350).
 
 | Part | Art | Place in the window | Notes |
 | --- | --- | --- | --- |
 | Side panel | 264 `LogBooks_Side` 165 × 400 | (0, 0) | the PC lens (art 198 over (25, 24, 89, 89), LB23) is registered over it: the game view's round view of the hero (IW33) |
 | Book | 260 `Book_Main` 635 × 400 | (165, 0) | |
 | Page art | 261 561 × 355 | (172, 23) | the same for every tab (259 and 262 are not called) |
-| Tab buttons | 265, 267, 271, 266, 270, 268, 269 | x 696 (695 for the fourth), y 83 + 46 × i | rumors, quests, reputation, blessings and curses, kills and injuries, background, keys; the shown tab's button is pressed |
-| Page buttons | 272 previous, 273 next | (213, 77), (675, 77) | hidden at the first / last spread |
+| Tab buttons | 265, 267, 271, 266, 270, 268, 269 | x 696 (695 for the fourth), y 42 + 46 × i | rumors, quests, reputation, blessings and curses, kills and injuries, background, keys; the shown tab's button is pressed |
+| Page buttons | 272 previous, 273 next | (213, 36), (675, 36) | hidden at the first / last spread |
 | Columns | font 229 | (222, 72, 215, 270), (468, 72, 215, 270) | entries in list order, a line between; LB15 |
 | Title | font 27, "-title-" | (236, 43, 187, 19), (482, 43, 187, 19) | `logbk_ui.mes` message = tab index |
 | Page numbers | font 229, "-N-" | (222, 346, 215, 15), (468, 346, 215, 15) | 2k + 1 and 2k + 2 |
@@ -268,7 +269,7 @@ Entry: the reading start 0x56BB60 and open 0x56BC00 (an item's use, script actio
 Read in the create 0x56BCC0, the redraw 0x56C050, the callback 0x56BFC0, the text draws 0x56C630, 0x56C750, 0x56C800 and 0x535570 and the tables 0x5CA478..0x5CA777 (rows
 WR17–WR23). The window is 800 × 399 at the screen's (0, 41): the frame art 494 at (0, 0), the background art of the kind (477 book, 489 note, 487 newspaper, 491 telegram, 633 plaque,
 817 for the alternate newspaper prototype, a picture's own art) at (132, 0), the round view's lens (art 231, 89 × 89 at (25, 24)) whose left release closes the window, a book's two page
-buttons (arts 495 and 496 at (213, 77) and (675, 77)) and the text in the original's fonts: a book's two pages of 200 × 290 at (227, 57) and (476, 57) paged by pixel height, a note in
+buttons (arts 495 and 496 at (213, 36) and (675, 36); the records 0x5CA4D8 and 0x5CA4E8 hold the screen's y 77, 0x54AA60 subtracts the window's 41) and the text in the original's fonts: a book's two pages of 200 × 290 at (227, 57) and (476, 57) paged by pixel height, a note in
 (349, 49, 215 × 300), a telegram's eleven form lines and body, a newspaper's masthead, headline and four columns, a plaque (white text) in (269, 40, 428 × 327). The viewer
 ([layout and text flow](../../src/Arcanum.Presentation/AreaReadingArt.cs), [view](../../src/Arcanum.Godot/AreaReadingArtView.cs)) draws it when the arts and fonts read and keeps the
 diagnostic panel as the fallback; every action, sound and key of the diagnostic window is unchanged. The original stretches its 800 × 600 screen to the display, so with the HD interface pack

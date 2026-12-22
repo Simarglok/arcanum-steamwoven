@@ -28,16 +28,18 @@ public static class AreaLogbookArtLayout
     public static (int X, int Y) PageCorner { get; } = (172, 23);
 
     /// <summary>The seven tab buttons' arts and corners in the table's order, which is the tab index (the radio group 0x538670 selects
-    /// the button at the current tab's index); the corner x is 696 but the fourth, 695.</summary>
+    /// the button at the current tab's index); the corner x is 696 but the fourth, 695. ARC-UI-5350: the table's button records are <b>screen</b> places (y 83 + 46 × i)
+    /// and the creator 0x54AA60 subtracts the window's corner (0, 41); the corners here are the window's (y 42 + 46 × i), beside the page art's edge.</summary>
     public static IReadOnlyList<(int Art, int X, int Y)> Tabs { get; } =
     [
-        (265, 696, 83), (267, 696, 129), (271, 696, 175), (266, 695, 221), (270, 696, 267), (268, 696, 313), (269, 696, 359),
+        (265, 696, 42), (267, 696, 88), (271, 696, 134), (266, 695, 180), (270, 696, 226), (268, 696, 272), (269, 696, 318),
     ];
 
-    /// <summary>The previous-page and next-page buttons' arts and corners (table entries 0x5C3428 and 0x5C3438).</summary>
+    /// <summary>The previous-page and next-page buttons' arts and corners in the window: the table entries 0x5C3428 and 0x5C3438 hold the screen's
+    /// (213, 77) and (675, 77), the creator 0x54AA60 subtracts the window's (0, 41). They stand beside the title line and end above the columns.</summary>
     public const int PreviousArt = 272, NextArt = 273;
-    public static (int X, int Y) PreviousCorner { get; } = (213, 77);
-    public static (int X, int Y) NextCorner { get; } = (675, 77);
+    public static (int X, int Y) PreviousCorner { get; } = (213, 36);
+    public static (int X, int Y) NextCorner { get; } = (675, 36);
 
     /// <summary>The two text columns (0x5C34B8, 0x5C34C8), the two title rectangles (0x5C34D8, 0x5C34E8) and the two page-number
     /// rectangles (0x5C34F8, 0x5C3508).</summary>
