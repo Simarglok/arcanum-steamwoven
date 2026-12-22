@@ -25,7 +25,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 23	char_minus	19x19	4	plate	B-BUTTONS	G05,M09	2	drawn	no		button body (plate + ring + glyph + states); frame 3 never drawn (ledger OF9)
 24	char_plus	19x19	4	plate	B-BUTTONS	G05,M09	2	drawn	no		button body (plate + ring + glyph + states); frame 3 never drawn (ledger OF9)
 25	rollerfont	4x20	225	font		H05	1	drawn	n/a		bitmap font, drawn text; slice #2462
-26	arial10font	2x10	225	font				font (not a kit part)	n/a		bitmap font
+26	arial10font	2x10	225	font				font (not a kit part)	n/a		bitmap font; drawn only in the multiplayer hub and player list
 27	morph15font	2x19	225	font		G05,G06,G08,G10,G11,H04,H19,H21,M04,M07,M08,M09	12	drawn	n/a		bitmap font, drawn text; slice #2462
 28	pork12font	1x18	225	font		G08,M09	2	drawn	n/a		bitmap font, drawn text; slice #2462
 29	Skills_Window	235x325	1	sheet	BD-B	G06,M09	2	drawn	no		right panel of the character sheet laid over its backdrop
@@ -208,9 +208,9 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 223	PDoll	358x400	1	backdrop	BD-A	G01,G17	2	drawn	no		window backdrop layer
 224	Drop_OFF	80x43	1	plate	B-BUTTONS	G01,G02,G03,G04,M10	5	drawn	no		button body (plate + ring + glyph + states)
 225	Drop_ON	80x43	1	state	B-BUTTONS	G01,G02,G03,G04	4	drawn	no		lit or on/refused state of a button
-226	ArialB12Font	1x14	225	font				font (not a kit part)	n/a		bitmap font
-227	Comic12Font	1x16	225	font				font (not a kit part)	n/a		bitmap font
-228	Elga12Font	2x13	225	font				font (not a kit part)	n/a		bitmap font
+226	ArialB12Font	1x14	225	font				font (not a kit part)	n/a		bitmap font, loaded nowhere in the exe (not an inventory font; those are 27, 229, 171, 486)
+227	Comic12Font	1x16	225	font				font (not a kit part)	n/a		bitmap font, loaded nowhere in the exe (not an inventory font; those are 27, 229, 171, 486)
+228	Elga12Font	2x13	225	font				font (not a kit part)	n/a		bitmap font, loaded nowhere in the exe (not an inventory font; those are 27, 229, 171, 486)
 229	Flare12Font	2x15	225	font		G05,G07,G09,G10,G11,G15,H04,H15,H16,H18,H19,H21,M04,M05,M06,M07,M08,M09,M11	19	drawn	n/a		bitmap font, drawn text; slice #2462
 230	Flare14Font	2x16	225	font		H21	1	drawn	n/a		bitmap font, drawn text; slice #2462
 231	Lns_Bart	89x89	1	hardware	B-HARDWARE	G03,G15,G16,H22,M10	5	drawn	no		lens ring or cover frame
@@ -466,9 +466,9 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 483	Garmond9Font	1x10	225	font		G07,M09	2	drawn	n/a		bitmap font, drawn text; slice #2462
 484	Georgia30Font	2x33	225	font		G16	1	drawn	n/a		bitmap font, drawn text; slice #2462
 485	Zurich20Font	2x24	225	font		G16	1	drawn	n/a		bitmap font, drawn text; slice #2462
-486	LatinXCN30Font	4x35	225	font				font (not a kit part)	n/a		bitmap font
+486	LatinXCN30Font	4x35	225	font				font (not a kit part)	n/a		bitmap font; inventory damage and armour rating numbers, font 0x681390 built by 0x572060
 487	NewsBackground	668x400	1	sheet	BD-D	G16	1	drawn	no		document laid over a backdrop
-488	NewsIconsFont	4x81	225	font				font (not a kit part)	n/a		bitmap font
+488	NewsIconsFont	4x81	225	font				font (not a kit part)	n/a		bitmap font; reachable only from reading-window markup (gamenewspaper.mes 1033)
 489	NoteBackground	668x400	1	sheet	BD-D	G16	1	drawn	no		document laid over a backdrop
 490	Swiss921Font	2x37	225	font				font (not a kit part)	n/a		bitmap font
 491	TeleBackground	668x400	1	sheet	BD-D	G16	1	drawn	no		document laid over a backdrop
@@ -698,7 +698,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 741	S_Flame_Thrower	295x225	1	picture	B-SCHEMATIC	G15	1	drawn (family)	no		schematic record picture 295x225 (item art of the record)
 742	S_Charges	295x225	1	picture	B-SCHEMATIC	G15	1	drawn (family)	no		schematic record picture 295x225 (item art of the record)
 743	s_hand_cannon	295x225	1	picture	B-SCHEMATIC	G15	1	drawn (family)	no		schematic record picture 295x225 (item art of the record)
-744	BookImagesFont	2x186	225	font				font (not a kit part)	n/a		bitmap font
+744	BookImagesFont	2x186	225	font				font (not a kit part)	n/a		bitmap font; reachable only from reading-window markup (gamebook.mes, eleven lines)
 745	SaveLoadBackground	800x400	1	backdrop	BD-G	M05,M06	2	drawn	no		window backdrop layer
 746	SaveLoadPCLens	89x89	1	hardware	B-HARDWARE	M05,M06	2	drawn	no		lens ring or cover frame
 747	TextToggle	33x33	2	hardware	B-HARDWARE	M05,M06	2	drawn	no		option control plate frame
@@ -792,7 +792,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 838	Cont_Altar_Neutral	64x64	1	picture	B-ICONS	G02,H21	2	drawn	no		icon or item/critter picture
 839	Cont_Altar_Evil	64x64	1	picture	B-ICONS	G02,H21	2	drawn	no		icon or item/critter picture
 840	NewTimes16Font	4x21	225	font		G12,G13	2	drawn	n/a		bitmap font, drawn text; slice #2462
-841	MPIconsFont	2x15	225	font				font (not a kit part)	n/a		bitmap font
+841	MPIconsFont	2x15	225	font				font (not a kit part)	n/a		bitmap font; drawn only in the multiplayer hub and player list
 842	MP_KickBanRotWindow	410x107	1	hardware	B-HARDWARE	H09	1	drawn	no		framed pop-up panel over the board or world
 843	MP_KICK	59x59	2					out of scope	no		network play windows (not built)
 844	MP_BAN	59x59	2					out of scope	no		network play windows (not built)

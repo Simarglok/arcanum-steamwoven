@@ -541,6 +541,17 @@ public static class SteamwovenKitTable
         [369] = new(SteamwovenKitWindow.Schematic, "plate.theraputics_tab", 96, 144),
     };
 
+    /// <summary>
+    /// ARC-UI-5230 (#3311, <c>tools/steamwoven_ui/flat_button_kit.py</c>): the two flat dark buttons that stand in no kit window, by the art they show: the Fate button 293 (the toggles of the Fate window and of the Sleep window, 18 x 13 units; idle and pressed, no hover
+    /// frame: the original's two-frame art shows frame 0 when hovered) and the End Turn button 297 (the combat lamp panel's, 31 x 15 units; idle, pressed, hover), each the plate part and its master size. Like <see cref="RingFaces"/> they need no kit background: they are the
+    /// kit's while the Steamwoven look is on and the set holds the idle face at that size. The choose scrolls 320, 324 and 325 are not here: no window of the game draws them (the census has no row and no function reads the arts).
+    /// </summary>
+    public static IReadOnlyDictionary<int, SteamwovenKitFlatSpec> FlatFaces { get; } = new Dictionary<int, SteamwovenKitFlatSpec>
+    {
+        [293] = new("plate.fatebut", 66, 48),
+        [297] = new("plate.endturn_but", 114, 54),
+    };
+
     /// <summary>The glyph part of the bar button <paramref name="button"/> showing <paramref name="art"/>, or null when the art has none.</summary>
     public static string? GlyphOf(AreaBarButton? button, int art) =>
         ButtonGlyphs.TryGetValue(art, out var glyph) ? glyph : button is { } b && SharedArtGlyphs.TryGetValue(b, out glyph) ? glyph : null;
@@ -891,6 +902,13 @@ public static class SteamwovenKitComposer
     public static SteamwovenKitFace? WindowFace(SteamwovenKitSet set, int art) =>
         SteamwovenKitTable.WindowFaces.TryGetValue(art, out var spec) && Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) is { } idle ? Faces(set, spec.Part, idle) : null;
 
+    /// <summary>
+    /// ARC-UI-5230: the kit faces of the flat button shown with <paramref name="art"/> (<see cref="SteamwovenKitTable.FlatFaces"/>), or null when the set has no idle face at the table's size at the step (the view keeps the art's own frame). The pressed and hover
+    /// faces count only at that size (a state that does not fit, or that the part does not have, shows the idle face).
+    /// </summary>
+    public static SteamwovenKitFace? FlatFace(SteamwovenKitSet set, int art) =>
+        SteamwovenKitTable.FlatFaces.TryGetValue(art, out var spec) && Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) is { } idle ? Faces(set, spec.Part, idle) : null;
+
     /// <summary>ARC-DEV-3475: the pressed or hover part <paramref name="id"/> at <paramref name="idle"/>'s size, else null. An absent one is no skip (not every face has both states; the idle face is the design), one of another size is logged.</summary>
     private static SteamwovenKitPart? StateOf(SteamwovenKitSet set, string id, SteamwovenKitPart idle)
     {
@@ -927,6 +945,9 @@ public static class SteamwovenKitComposer
 
 /// <summary>ARC-UI-3341: the window, the plate part and the master size of a flat control drawn whole from the kit (<see cref="SteamwovenKitTable.WindowFaces"/>).</summary>
 public sealed record SteamwovenKitFaceSpec(SteamwovenKitWindow Window, string Part, int MasterWidth, int MasterHeight);
+
+/// <summary>ARC-UI-5230: the plate part and the master size of a flat button drawn whole from the kit in no kit window (<see cref="SteamwovenKitTable.FlatFaces"/>).</summary>
+public sealed record SteamwovenKitFlatSpec(string Part, int MasterWidth, int MasterHeight);
 
 /// <summary>ARC-UI-3320: the parts of a button's three states in the set: the idle face and, where the set holds them at its size, the pressed and the hover face (a missing state shows the idle face).</summary>
 public sealed record SteamwovenKitFace(SteamwovenKitPart Idle, SteamwovenKitPart? Pressed, SteamwovenKitPart? Hover)

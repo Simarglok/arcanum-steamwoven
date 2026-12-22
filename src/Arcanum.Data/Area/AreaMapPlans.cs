@@ -167,43 +167,43 @@ public static class AreaMapPlans
 
         // Prototypes and object counts come from the catalogue's own reads of the map.
         var prototypes = new SortedSet<int>(); long objects = 0;
+        // ARC-WORLD-4984: each sector's count and prototypes, remembered against its archive member while the stack's index holds it.
         if (window is null)
             foreach (var coordinate in map.SectorFiles)
             {
-                var sector = catalog.ReadSector(map, coordinate).Sector;
-                if (sector is null) continue;
-                objects += sector.Objects.Count;
-                foreach (var item in sector.Objects) if (item.PrototypeNumber is { } number) prototypes.Add(number);
+                if (catalog.ReadSectorFacts(map, new(coordinate, WorldSectorSourceKind.Own, null, null, null)) is not { } sector) continue;
+                objects += sector.Objects;
+                foreach (var number in sector.Prototypes) prototypes.Add(number);
             }
         else
             foreach (var (source, _) in window)
             {
-                var sector = catalog.ReadResolvedSector(map, source).Sector;
-                if (sector is null) return new(AreaMapPlanStatus.Unreadable, null, source.Path);
-                objects += sector.Objects.Count;
-                foreach (var item in sector.Objects) if (item.PrototypeNumber is { } number) prototypes.Add(number);
+                if (catalog.ReadSectorFacts(map, source) is not { } sector) return new(AreaMapPlanStatus.Unreadable, null, source.Path);
+                objects += sector.Objects;
+                foreach (var number in sector.Prototypes) prototypes.Add(number);
             }
-        var mobiles = catalog.ReadMobiles(map);
+        // ARC-WORLD-4984: the mobile file's digest (its objects' locations, types, prototypes and parent links), from the process's memo when the file is unchanged.
+        var mobiles = AreaMapMobileMemo.Read(catalog, map);
         // A window keeps the mobile objects standing in its sectors; the owner still reads the whole file (ledger SS7).
         var windowSectors = window?.Select(w => w.Source.Coordinate).ToHashSet();
-        var standing = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var item in mobiles.Objects)
+        var standing = new HashSet<int>();
+        foreach (var item in mobiles.Facts)
         {
             if (windowSectors is not null && (item.Location is not { } location || !windowSectors.Contains(WorldSectorCoordinate.Containing(location)))) continue;
             objects++;
-            if (windowSectors is not null) standing.Add(item.OwnIdSha256);
-            if (item.PrototypeNumber is { } number) prototypes.Add(number);
+            if (windowSectors is not null) standing.Add(item.Id);
+            if (item.Prototype is { } number) prototypes.Add(number);
         }
         // ARC-WORLD-2036: the builder also admits, as context rows, the held items (types 5..14) whose parent is a mobile object standing in the window, wherever they
         // lie; they are counted here, with their prototypes, as the builder will meet them (ARC-DATA-4019: an upper bound, since the builder admits only those a holder's list names).
         if (windowSectors is not null)
-            foreach (var item in mobiles.Objects)
+            foreach (var item in mobiles.Facts)
             {
                 if (item.Location is { } location && windowSectors.Contains(WorldSectorCoordinate.Containing(location))) continue;
                 // ARC-WORLD-2098: a location that reads negative as a 32-bit tile (bit 31 of either half) is Unknown to the builder and never admitted, so it is no held item here either.
-                if (item.Location is null || item.Location.Value.X >= 1L << 31 || item.Location.Value.Y >= 1L << 31 || item.Type is < 5 or > 14 || !item.Fields.TryGetValue(AreaDataOwner.ItemParentSlot, out var parent) || parent.Fingerprint is not { } parentId || !standing.Contains(parentId)) continue;
+                if (item.Location is null || item.Location.Value.X >= 1L << 31 || item.Location.Value.Y >= 1L << 31 || item.Type is < 5 or > 14 || item.Parent < 0 || !standing.Contains(item.Parent)) continue;
                 objects++;
-                if (item.PrototypeNumber is { } number) prototypes.Add(number);
+                if (item.Prototype is { } number) prototypes.Add(number);
             }
 
         // Resource sources in search order: each archive that wins a name under art/, and each
@@ -331,8 +331,11 @@ public static class AreaMapPlans
         };
         var resources = identities.Count(i => i.Key.Role is AreaSourceRole.Archive or AreaSourceRole.Loose);
         return new(AreaMapPlanStatus.Ready, new(map, plan, files.AsReadOnly(),
-            Limits(window?.Count ?? map.SectorFiles.Count, objects, mobiles.Objects.Count, aggregateBytes, prototypes.Count, resources, templates.Count), startTile));
+            Limits(window?.Count ?? map.SectorFiles.Count, objects, mobiles.Count, aggregateBytes, prototypes.Count, resources, templates.Count), startTile));
     }
+
+    /// <summary>ARC-WORLD-4984: forgets the process's mobile file digests (<see cref="AreaMapMobileMemo"/>), so the next plan reads the file again.</summary>
+    public static void ForgetMobileDigests() => AreaMapMobileMemo.Forget();
 
     private const string MapPatchPath = "rules/map.patch";
 

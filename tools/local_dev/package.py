@@ -513,7 +513,8 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
                     say(f"note: {why}; the native smoke window may take the focus")
                 else:
                     smoke_environment[focus_guard.INSERT] = str(library)
-            text = step("smoke-menu", [str(executable), "--", "--native-smoke"], source, smoke_environment, logs, runner, SMOKE_MINUTES)
+            # ARC-DEV-2285: the smoke's own engine log, so it does not rotate the player's godot.log in the user folder.
+            text = step("smoke-menu", [str(executable), "--log-file", str(work / "smoke-godot.log"), "--", "--native-smoke"], source, smoke_environment, logs, runner, SMOKE_MINUTES)
             check_smoke_log(text, commit, platform.user_folder)
             say(f"renderer {check_renderer(text)}")
             smoked = f"PASS (launcher and main menu, own user folder {platform.user_folder})"
