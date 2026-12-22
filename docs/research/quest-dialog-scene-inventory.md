@@ -16,7 +16,7 @@ All numbers are for the installed 1.0.7.4 `Arcanum` module (the default module o
 - **Quests (D).** 156 quest numbers occur in installed data (the session's quest range is 1000..1999 and every one is in it; two more numbers, 10361 and 10961, occur only in dialog `qu` actions with no state operand and are not counted, see "Data anomalies"). 117 are set by a script, 155 by a dialog file, 117 by both; 1 only read. The writes carry the states 1, 2, 3, 4, 5 and 6 (see [Quest states](#quest-states)).
 - **Dialogs (D).** 709 dialog files; 38 are refused by the strict reader and read by the original-mode reader. 610 have an entry: a holder (an object, tile or sector) whose attached script bears the file's number (or the dialog-override slot names the file), on at least one map.
 - **Scripts (D).** 2399 scripts; 1809 are attached somewhere and run from line 0 on 7766 placed sites on 81 maps (the same numbers as the [script refusal census](script-refusal-census.md)). 605 scripts have at least one scene-driving action (the eight kinds under Method; not dialog, item, clock or map-mark) on a line a root reaches; 61 combine two or more kinds of scene mechanic and 2 three or more (table in "Scenes"); the other 544 have one kind.
-- **Main story (D).** The story state (script action 43, dialog operation `ss`) steps through 1..22; every value 1..22 is written by at least one script or dialog file that a holder can reach. Section "Main story chain" lists the order, the writers and the maps; the end-game action stands in script 2862 (placed on one map) and in two scripts reached only through calls.
+- **Main story (D).** The story state (script action 43, dialog operation `ss`) steps through 1..22; every value 1..22 is written by at least one script a root reaches or dialog file with an entry. Section "Main story chain" lists the order, the writers and the maps; the end-game action stands in script 2862 (placed on one map) and in two scripts reached only through calls.
 - **Risk (H).** 8 quests are ranked high, 20 medium, 128 low (section "Quest ranking"). The ranking is a heuristic of this document, not a measurement.
 - **Size (H).** Layer 2 is about 4 slices, layer 3 about 19 scenarios (12 maps plus 7 branch variants), layer 4 about 30-35 scenarios; the kit lacks time skips, the world map and a few effects (section "Size of layers 2-4").
 
@@ -57,7 +57,7 @@ The probe prints the counts and writes the id tables as JSON. The tables below a
 | Quests set by a script | 117 | actions 16 and 17 on live lines |
 | Quests set by a dialog file | 155 | dialog operation `qu` in an action field |
 | Quest state writes in scripts | 161 | (quest, state, script) triples |
-| Scripts that read or set a quest | 192 | 29 of them reached by no root |
+| Scripts that read or set a quest | 192 | on lines a root reaches (29 more name a quest and no root reaches them, listed under Data anomalies) |
 | Dialog files | 709 | `dlg/<number>*.dlg` winners |
 | Dialog files with an entry | 610 | a holder of the script of the same number, or the override slot |
 | Scene-driving scripts | 605 | at least one scene action on a live line; per kind below |
@@ -83,11 +83,11 @@ Scene-driving scripts by kind (a script can be in several):
 
 ## Quest states
 
-Quest states written by scripts and dialog files are the numbers 1..6 (the state numbers the dialog grammar admits are 0..6, [dialog runtime](../scripting/dialog-conversation-runtime.md)). Writes by value over all quests (script writes plus dialog `qu` writes): state 1: 134, state 2: 161, state 3: 29, state 4: 175, state 5: 3, state 6: 138. Two dialog writes have no literal state (variable operand).
+Quest states written by scripts and dialog files are the numbers 1..6 (the state numbers the dialog grammar admits are 0..6, [dialog runtime](../scripting/dialog-conversation-runtime.md)). Writes by value over all quests (script writes plus dialog `qu` writes): state 1: 134, state 2: 161, state 3: 29, state 4: 175, state 5: 3, state 6: 138. Counts are (quest, state, writer) triples on lines a root reaches. Every script write has a literal state. The two dialog `qu` actions with no state operand are typos and are not counted (Data anomalies).
 
 ## Main story chain
 
-The story state is the original's main-story progress counter (script action 43, dialog operation `ss`; read by 35 scripts). Installed data writes 1..22 in this order; a value with a script writer and a dialog writer is mostly one step (the dialog response, then the script), a value with two writers of one kind is a candidate branch (below).
+The story state is the original's main-story progress counter (script action 43, dialog operation `ss`; read by 35 scripts). Installed data writes 1..22 in this order; a value with a script writer and a dialog writer may be one step (a dialog response and the script it starts; inferred from the ids, not checked against the dialog trees, which layer 3 does), a value with two writers of one kind is a candidate branch (below).
 
 | Story value | Script writers (maps) | Dialog files writing it (their maps) | Quests also set by those dialog files |
 |---|---|---|---|
