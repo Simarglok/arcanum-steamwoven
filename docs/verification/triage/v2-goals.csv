@@ -9,19 +9,19 @@ address,name,score,writes,reach,smoke,slice,row
 0x44CF20,run slot free,6,2,2,0,1,VG10
 0x44D730,run start,6,2,2,0,1,VG11
 0x44E2C0,run interrupt rule,6,2,2,0,1,VG12
-0x423FF0,kill every run of an object,5,2,1,0,next,
-0x424250,interrupt every run at map end,5,2,1,0,next,
-0x424290,interrupt every run at a level,5,2,0,1,next,
-0x424310,interrupt every run at round start,5,2,1,0,next,
-0x425930,wander destination planner,5,2,1,0,next,
-0x433270,goal end action point charge,5,2,1,0,next,
-0x433440,rotate starter,5,2,1,0,next,
+0x423FF0,kill every run of an object,5,2,1,0,2,VH1
+0x424250,interrupt every run at map end,5,2,1,0,2,VH2
+0x424290,interrupt every run at a level,5,2,0,1,2,VH3
+0x424310,interrupt every run at round start,5,2,1,0,2,VH4
+0x425930,wander destination planner,5,2,1,0,2,VH5
+0x433270,goal end action point charge,5,2,1,0,2,VH6
+0x433440,rotate starter,5,2,1,0,2,VH7
 0x433A00,walk append starter,5,2,1,0,1,VG5
 0x434E80,knockback starter,5,2,1,0,1,VG7
-0x4352C0,use item with skill starter,5,2,1,0,next,
-0x435BD0,fidget starter,5,2,1,0,next,
-0x436D50,run flag setter,5,2,1,0,next,
-0x44E160,kill one run,5,2,1,0,next,
+0x4352C0,use item with skill starter,5,2,1,0,2,VH8
+0x435BD0,fidget starter,5,2,1,0,2,VH9
+0x436D50,run flag setter,5,2,1,0,2,VH10
+0x44E160,kill one run,5,2,1,0,2,VH11
 0x423470,idle test,4,1,1,1,next,
 0x425D60,wander dark destination planner,4,2,0,0,next,
 0x42C0F0,action turn to target node,4,1,2,0,next,
