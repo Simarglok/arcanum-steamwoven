@@ -19,7 +19,7 @@ sizes and measured numbers. The captures and composites stay on the owner's devi
   are generated at run time, not pack entries; they were removed by [#2926](https://github.com/Simarglok/arcanum-steamwoven/issues/2926).
 - **The column does not sample the pack with nearest anywhere.** The issue's premise is out of date: since ARC-UI-112 a direct pack frame is drawn
   trilinear with mipmaps, the strips and window frames are generated chrome whose pack pictures are area-averaged to the paint scale by
-  `InterfaceChromeRenderer.ResamplePicture` (ARC-UI-141 in the code; the fractional own scale is ARC-UI-148),
+  `InterfaceChromeRenderer.ResamplePicture` (removed with the generated chrome, #3143) (ARC-UI-141 in the code; the fractional own scale is ARC-UI-148),
   and the font glyphs are bilinear without mipmaps (ARC-UI-145). The presentation contract has no nearest rule for the interface.
 - **Two sampling changes are needed:** direct frames should be area-resampled once per scale instead of trilinear
   ([#3002](https://github.com/Simarglok/arcanum-steamwoven/issues/3002)); glyphs need the area filter below `s` = 2, where bilinear without mipmaps
@@ -48,7 +48,7 @@ directions (no 2× entry is installed). "Opaque" is the plain alpha of the frame
 | network-play arts (part of the kinds above) | 41 | 23 | opaque | not drawn (network play is out of scope) | obsolete; dropped at the next pack build ([#2362](https://github.com/Simarglok/arcanum-steamwoven/issues/2362)) |
 | `main-menu-16x9.png` (pack root) | 1 | | opaque, 1664 × 936 | not drawn under any Steamwoven plan (the column included); only with the HD option on and the generated interface off | dropped (owner, [#3003](https://github.com/Simarglok/arcanum-steamwoven/issues/3003)): no longer read; drawn again since 2026-11-28 ([#3483](https://github.com/Simarglok/arcanum-steamwoven/issues/3483)) |
 
-The recipe arts are the 45 names of `InterfaceChromeRecipes` (`tools/terrain-viewer/Core/InterfaceChrome.cs`); 44 have pack frames (63 frames).
+The recipe arts are the 45 names of `InterfaceChromeRecipes` (`tools/terrain-viewer/Core/InterfaceChrome.cs`, removed with the generated chrome, #3143); 44 have pack frames (63 frames).
 
 **Scale range.** At 4 px per unit the pack covers the composition up to `s` = 4. The sizes of the TRD run from `s` 1.2 (1280 × 720) through 1.33
 (1280 × 800), 1.8 (1920 × 1080), 2.4 (2560 × 1440), 2.67 (2560 × 1600), 3.6 (3840 × 2160) to 4.8 (5120 × 2880): the pack is minified everywhere
@@ -65,7 +65,7 @@ with the generated interface), placed at the original offsets: the pack's bottom
 
 **Filters in the code** (origin/main, 2026-11-19): a direct pack frame is a `CanvasTexture` with `LinearWithMipmaps` and generated mipmaps
 (`InterfaceHd.cs`, ARC-UI-112; the canvas texture's filter wins over the parent node's); a generated frame is painted at its draw scale (ARC-UI-141, fractional
-since ARC-UI-148) with its pack picture averaged by `InterfaceChromeRenderer.ResamplePicture` (area filter); a glyph is a `CanvasTexture` with `Linear`, no
+since ARC-UI-148) with its pack picture averaged by `InterfaceChromeRenderer.ResamplePicture` (removed with the generated chrome, #3143) (area filter); a glyph is a `CanvasTexture` with `Linear`, no
 mipmaps (`AreaArtTextDraw.cs`, ARC-UI-145, the owner's choice at scales 2.5 to 3.5). Nothing draws a pack frame with nearest at a fractional `s`.
 
 **Measurement.** The GPU filters were reproduced on the pack's own frames (nearest: the texel under each pixel centre; bilinear without mipmaps;
