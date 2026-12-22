@@ -643,28 +643,45 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private const int SceneryType = 3;
 
     /// <summary>
-    /// ARC-WORLD-081 (PG3): the shown map's scenery within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not
-    /// destroyed or switched off, in snapshot order; the PC's place is its live cell. Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
+    /// ARC-WORLD-081 (PG3), ARC-SCRIPT-2976 (ledger VL1, VL5, VL8): the shown map's scenery within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not destroyed or switched off, in the original's tile-list order
+    /// (<see cref="TileListAround"/>); the PC's place is its live cell. Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
     /// </summary>
     public IReadOnlyList<ScrObjectRef> SceneryInVicinity(ScrObjectRef centre) => VicinityCentre(centre) is not { } at ? [] : SceneryAround(at);
 
-    private IReadOnlyList<ScrObjectRef> SceneryAround(CellCoord at)
-    {
-        return _scenery.Where(s => Math.Abs(s.Row.WorldX!.Value - at.X) <= ScrWorld.VicinityReach && Math.Abs(s.Row.WorldY!.Value - at.Y) <= ScrWorld.VicinityReach
-                && _world?.Gone(s.Row) != true)
-            .Select(s => new ScrObjectRef(_shownMap, s.Entity)).ToArray();
-    }
+    private IReadOnlyList<ScrObjectRef> SceneryAround(CellCoord at) => TileListAround(_scenery, at);
 
     /// <summary>
-    /// ARC-SCRIPT-2041 (PV1–PV3): the shown map's portals within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not destroyed or switched off, open, closed or locked alike, in snapshot order
-    /// (the scenery's rule with the portal type, ledger PV1–PV3). Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
+    /// ARC-SCRIPT-2041 (PV1–PV3), ARC-SCRIPT-2976 (VL5, VL8): the shown map's portals within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not destroyed or switched off, open, closed or locked alike, in the original's
+    /// tile-list order (<see cref="TileListAround"/>). Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
     /// </summary>
-    public IReadOnlyList<ScrObjectRef> PortalsInVicinity(ScrObjectRef centre)
+    public IReadOnlyList<ScrObjectRef> PortalsInVicinity(ScrObjectRef centre) => VicinityCentre(centre) is not { } at ? [] : TileListAround(_portals, at);
+
+    private const int OffsetXSlot = 2, OffsetYSlot = 3, TypeSpecificFlagsSlot = 36;
+    private const long FlatObjectFlag = 0x4, FrontSceneryFlag = 0x200;
+
+    /// <summary>
+    /// ARC-SCRIPT-2976 (ledger VL5, SO2): the objects of the tile lists within reach in the original's walk: tile rows from the low y, the tiles of a row from the low x (a raster across the sector edges), and inside a tile the draw order: flat
+    /// objects (object flag 0x4) first in insert order, a flat scenery with scenery flag 0x200 at the very front; then ascending by the second rank (v + h) and the first (v - h) of the offsets (<see cref="AreaScenePlan.BodyRanks"/>: the offsets' ranks, a portal's fixed offset by its art rotation), an equal pair in insert order, which for map-loaded objects is the file's record order, taken as the snapshot's. Not modelled: the wall rules of the insert (a wall on the tile can reorder portals and scenery; walls are no part of these lists), sectors that fail to lock, the moves and later inserts of objects (a moved or created object counts as newest) and the order of a fold.
+    /// </summary>
+    [OriginalFunction(0x4F20A0, OriginalFunctionScope.Partial)]
+    private IReadOnlyList<ScrObjectRef> TileListAround(List<(string Entity, AreaObjectRecord Row)> list, CellCoord at)
     {
-        if (VicinityCentre(centre) is not { } at) return [];
-        return _portals.Where(s => Math.Abs(s.Row.WorldX!.Value - at.X) <= ScrWorld.VicinityReach && Math.Abs(s.Row.WorldY!.Value - at.Y) <= ScrWorld.VicinityReach
-                && _world?.Gone(s.Row) != true)
-            .Select(s => new ScrObjectRef(_shownMap, s.Entity)).ToArray();
+        return list.Select((s, index) => (s, index))
+            .Where(t => Math.Abs(t.s.Row.WorldX!.Value - at.X) <= ScrWorld.VicinityReach && Math.Abs(t.s.Row.WorldY!.Value - at.Y) <= ScrWorld.VicinityReach && _world?.Gone(t.s.Row) != true)
+            .Select(t => (t.s, t.index, Key: TileKey(t.s.Row, t.index)))
+            .OrderBy(t => t.s.Row.WorldY!.Value).ThenBy(t => t.s.Row.WorldX!.Value)
+            .ThenBy(t => t.Key.Group).ThenBy(t => t.Key.Second).ThenBy(t => t.Key.First).ThenBy(t => t.index)
+            .Select(t => new ScrObjectRef(_shownMap, t.s.Entity)).ToArray();
+    }
+
+    /// <summary>The place of an object in its tile's list: group 0 the flats (a front scenery before the rest, by the group), group 1 the upright ones with their two ranks (SO2).</summary>
+    private (int Group, int Second, int First) TileKey(AreaObjectRecord row, int index)
+    {
+        var flags = Number(row, ObjectFlagsSlot) ?? 0;
+        if ((flags & FlatObjectFlag) != 0)
+            return row.Type == SceneryType && ((Number(row, TypeSpecificFlagsSlot) ?? 0) & FrontSceneryFlag) != 0 ? (-1, -index, 0) : (0, 0, 0);
+        var (first, second) = AreaScenePlan.BodyRanks(row.Type, unchecked((uint)(Number(row, CurrentArtSlot) ?? 0)), unchecked((int)(Number(row, OffsetXSlot) ?? 0)), unchecked((int)(Number(row, OffsetYSlot) ?? 0)));
+        return (1, second, first);
     }
 
     /// <summary>
@@ -3888,7 +3905,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private ArtChange ArtPlan(ScrObjectRef obj, int number)
     {
-        // NS5: the PC's art is a critter class, whose number setter answers the id 0 (no ART file of this project's reading): nothing changes.
+        // NS5, AN13/AN15: the PC's art is a critter class, whose number setter answers the id 0, which names an indoor floor tile whose file exists (AN13); the original would turn the object into that tile, an exe bug fixed in both modes (AN15, rule modes Scripts row): a critter, a monster and the PC change nothing on purpose.
         if (IsPc(obj)) return default;
         // 0x43EB30: an object destroyed (object flag 0x1, or by a script) is left as it is, whatever its type.
         if (AlreadyDestroyed(obj)) return default;

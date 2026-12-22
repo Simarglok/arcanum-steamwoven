@@ -15,6 +15,9 @@ import zipfile
 from tools.local_dev import daily, focus_guard, package, run_queue
 
 
+METAL = "Metal 4.0 - Forward Mobile - Using Device #0: Apple - Apple M4 Pro (Apple9)\n"
+
+
 class PackageTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
@@ -156,7 +159,7 @@ class PackageTests(unittest.TestCase):
         self.assertFalse((folder / "Arcanum Steamwoven.app" / "marker").exists())
 
     def test_the_exported_app_is_not_started_while_the_owner_plays_when_asked_to_hold(self) -> None:  # ARC-DEV-4053
-        passes = "ARC-DEV-4710 start check launcher PASS\nARC-DEV-4710 start check main menu PASS\n"
+        passes = METAL + "ARC-DEV-4710 start check launcher PASS\nARC-DEV-4710 start check main menu PASS\n"
         self.smoke_text = (f"ARC-DEV-047 build Arcanum Steamwoven alpha · main {self.commit[:10]} · 2026-10-28 "
                            f"user=/u/{package.USER_FOLDER}\n" + passes)
         flags = list(daily.package_step("mac", self.commit, "PASS").command[3:])  # what `./arcanum daily` asks of the builder
@@ -220,7 +223,7 @@ class PackageTests(unittest.TestCase):
 
     def test_the_smoke_needs_the_package_line_its_own_user_folder_and_both_passes(self) -> None:
         line = f"ARC-DEV-047 build Arcanum Steamwoven alpha · main {self.commit[:10]} · 2026-10-28 user=/Users/p/Library/Application Support/"
-        passes = "ARC-DEV-4710 start check launcher PASS\nARC-DEV-4710 start check main menu PASS\n"
+        passes = METAL + "ARC-DEV-4710 start check launcher PASS\nARC-DEV-4710 start check main menu PASS\n"
         self.smoke_text = line + "Arcanum Steamwoven Game\n" + passes
         with mock.patch.object(focus_guard, "supported", return_value=True), \
                 mock.patch.object(focus_guard, "build", return_value=(Path("/x") / focus_guard.LIBRARY, "")):
@@ -236,6 +239,20 @@ class PackageTests(unittest.TestCase):
         for text, error in ((line + "Godot/app_userdata/Arcanum Terrain Viewer\n" + passes, "user folder"),
                             (line.replace("alpha · main", "alpha · main x") + "Arcanum Steamwoven Game\n" + passes, "package of"),
                             (line + "Arcanum Steamwoven Game\nARC-DEV-4710 start check launcher PASS\n", "main menu PASS")):
+            self.smoke_text = text
+            with self.assertRaisesRegex(package.PackageError, error):
+                self.run_package(smoke_folder=self.root)
+
+    def test_the_smoke_prints_the_renderer_line_and_refuses_an_opengl_fallback(self) -> None:  # ARC-DEV-3345
+        line = f"ARC-DEV-047 build Arcanum Steamwoven alpha · main {self.commit[:10]} · 2026-10-28 user=/u/{package.USER_FOLDER}\n"
+        passes = "ARC-DEV-4710 start check launcher PASS\nARC-DEV-4710 start check main menu PASS\n"
+        self.smoke_text = line + METAL + passes
+        with mock.patch.object(package, "say") as said:
+            self.run_package(smoke_folder=self.root)
+        self.assertIn("renderer Metal 4.0 - Forward Mobile", " ".join(str(call.args[0]) for call in said.call_args_list))
+        for text, error in ((line + "OpenGL API 4.1 Metal - 89.4 - Compatibility - Using Device: Apple\n" + passes, "Metal Forward Mobile"),
+                            (line + "Metal 4.0 - Forward+ - Using Device #0: Apple\n" + passes, "Metal Forward Mobile"),
+                            (line + passes, "no renderer line")):
             self.smoke_text = text
             with self.assertRaisesRegex(package.PackageError, error):
                 self.run_package(smoke_folder=self.root)
@@ -406,7 +423,7 @@ class PackageTests(unittest.TestCase):
         self.commit_viewer_files()
         head = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
         line = f"ARC-DEV-047 build Arcanum Steamwoven alpha · main {head[:10]} · 2026-10-28 user=/Users/p/Library/Application Support/"
-        passes = "ARC-DEV-4710 start check launcher PASS\nARC-DEV-4710 start check main menu PASS\n"
+        passes = METAL + "ARC-DEV-4710 start check launcher PASS\nARC-DEV-4710 start check main menu PASS\n"
         self.smoke_text = line + "Arcanum Steamwoven Game\n" + passes
         with self.assertRaisesRegex(package.PackageError, "user folder"):
             self.run_profiling(smoke_folder=self.root)
