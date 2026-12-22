@@ -56,13 +56,14 @@ public static class AreaFallenPoses
 
     /// <summary>Reads the frames of <paramref name="animation"/> for <paramref name="visual"/>'s facing from the archive at
     /// <paramref name="archivePath"/> (the source of the visual's entry); the pose is the last.</summary>
-    public static AreaFallenLoad Load(AreaVisualRecord visual, string? archivePath, int animation)
+    /// <remarks>ARC-RENDER-5117: with <paramref name="archives"/> the archive is the held one (its directory parsed once, the pose names looked up
+    /// in a table); without it the archive is opened and parsed for this call. The probe times the call (<c>fallen.load</c>).</remarks>
+    public static AreaFallenLoad Load(AreaVisualRecord visual, string? archivePath, int animation, AreaArtArchives? archives = null)
     {
-        // ARC-RENDER-5117: one archive open and directory parse per call; the probe prints the span when it is on.
-        using (PerfProbe.Span("fallen.load")) return LoadCore(visual, archivePath, animation);
+        using (PerfProbe.Span("fallen.load")) return LoadCore(visual, archivePath, animation, archives);
     }
 
-    private static AreaFallenLoad LoadCore(AreaVisualRecord visual, string? archivePath, int animation)
+    private static AreaFallenLoad LoadCore(AreaVisualRecord visual, string? archivePath, int animation, AreaArtArchives? archives)
     {
         ArgumentNullException.ThrowIfNull(visual);
         if (visual.RawArt >> 28 is not (2 or 12 or 13) || visual.Policy.Contains("badart", StringComparison.Ordinal))
@@ -71,7 +72,9 @@ public static class AreaFallenPoses
         if (archivePath is null || !File.Exists(archivePath)) return Refused(AreaFallenStatus.SourceUnavailable, visual.Entry.Source.ToString());
         try
         {
-            using var archive = DatArchive.Open(archivePath, Options);
+            using var own = archives is null ? new AreaArtArchives() : null;
+            var held = (archives ?? own!).Get(archivePath, Options);
+            var (archive, named) = (held.Archive, held.Named);
             if (StandingEntry(archive, visual) is not { } standing) return Refused(AreaFallenStatus.EntryMismatch, $"ordinal {visual.Entry.Ordinal}");
             var name = Name(standing);
             var dot = name.LastIndexOf('.');
@@ -80,8 +83,8 @@ public static class AreaFallenPoses
             {
                 // An animation from 6 to 19 drops shield and weapon ("xa" + letter); the stunned animation 23 keeps weapon 1 and no shield ("xb" + letter), N1.
                 var wanted = string.Concat(name.AsSpan(0, dot - 3), anim == Stunned ? "xb" : "xa", ((char)('a' + anim)).ToString(), name.AsSpan(dot));
-                var found = archive.Entries.Where(e => string.Equals(Name(e), wanted, StringComparison.OrdinalIgnoreCase)).ToArray();
-                return found.Length == 1 ? found[0] : null;
+                // A name held twice is ambiguous and never chosen (null in the table).
+                return named.TryGetValue(wanted, out var found) ? found : null;
             }
             var used = animation;
             var entry = Find(animation);
@@ -111,6 +114,7 @@ public static class AreaFallenPoses
         }
         catch (Exception error) when (error is DatException or ArtException or IOException or UnauthorizedAccessException or ArgumentException)
         {
+            if (error is IOException) archives?.Forget(archivePath);
             return Refused(AreaFallenStatus.PoseUnreadable, error.GetType().Name + " " + error.Message);
         }
     }

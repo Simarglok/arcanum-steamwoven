@@ -199,6 +199,15 @@ public sealed class AreaCombatTests
             var visual = Visual(Body(), Identity(0));
             var fall = AreaFallenPoses.Load(visual, path, AreaFallenPoses.FallDown);
             Assert.AreEqual(AreaFallenStatus.Ready, fall.Status, fall.Detail);
+            // ARC-RENDER-5117: a held archive gives the same frames and is parsed once for any number of loads.
+            using (var archives = new AreaArtArchives())
+            {
+                var held = AreaFallenPoses.Load(visual, path, AreaFallenPoses.FallDown, archives);
+                Assert.AreEqual(fall.Pose!.Key, held.Pose!.Key);
+                CollectionAssert.AreEqual(fall.Frames.Select(f => f.Key).ToArray(), held.Frames.Select(f => f.Key).ToArray());
+                Assert.AreEqual(AreaFallenPoses.Load(visual, path, AreaFallenPoses.Decapitation).Pose!.Key, AreaFallenPoses.Load(visual, path, AreaFallenPoses.Decapitation, archives).Pose!.Key);
+                Assert.AreEqual(1, archives.Opened);
+            }
             Assert.AreEqual((7, 2, 5, 1, 1), (fall.Pose!.Animation, fall.Pose.Key.Frame, fall.Pose.Key.Group, fall.Pose.Frame.Width, fall.Pose.Frame.Height),
                 "the last frame of the body's group");
             Assert.AreEqual(1, fall.Pose.Key.Entry.Ordinal);

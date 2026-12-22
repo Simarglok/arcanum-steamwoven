@@ -40,7 +40,7 @@ public partial class TerrainViewerApp
             if (!_wornArtLoads.TryGetValue(aid, out var load))
             {
                 if (ExtraArt() is not { } extra) { found.Remove(row.Key); continue; }
-                _wornArtLoads[aid] = load = AreaCreatedCritterArt.Load(aid, area.ArtSources, extra.MappedName);
+                _wornArtLoads[aid] = load = AreaCreatedCritterArt.Load(aid, area.ArtSources, extra.MappedName, _bodyArchives);
                 GD.Print($"ARC-RENDER-4167 worn-art art=0x{aid:X8} status={load.Status} detail={load.Detail}");
             }
             // An art that does not read keeps the body as it was drawn.
@@ -66,7 +66,7 @@ public partial class TerrainViewerApp
         _bodyCycles.Remove(key);
         foreach (var stale in _fallenPoses.Keys.Where(k => k.Map == runtimeMap && k.Entity == entity).ToArray()) _fallenPoses.Remove(stale);
         if (!_lyingShows.TryGetValue((runtimeMap, entity), out var show) || NpcT0Body(key) is not { } command || !TryBodyVisual(command.Visual, out var visual)) return;
-        var load = AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), show.Load.Pose!.Animation);
+        var load = AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), show.Load.Pose!.Animation, _bodyArchives);
         if (load.Pose is null) { GD.Print($"ARC-RENDER-4167 worn-body entity={entity} fallen pose not read, kept: {load.Detail}"); return; }
         _lyingShows[(runtimeMap, entity)] = show with { Load = load };
     }

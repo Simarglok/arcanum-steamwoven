@@ -1090,7 +1090,7 @@ public partial class TerrainViewerApp
             if (animation is not { } anim || command is null || (visual is null && !TryBodyVisual(command.Visual, out visual))) continue;
             if (!_fallenPoses.TryGetValue((runtimeMap, entity, anim), out var load))
             {
-                load = AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), anim);
+                load = AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), anim, _bodyArchives);
                 _fallenPoses[(runtimeMap, entity, anim)] = load;
                 GD.Print($"ARC-COMBAT-005 fallen-pose entity={entity} animation={anim} status={load.Status} used={load.Pose?.Animation} detail={load.Detail}");
             }
@@ -1176,7 +1176,7 @@ public partial class TerrainViewerApp
         var key = (found.Map.RuntimeMap, entity, animation);
         if (!_fallenPoses.TryGetValue(key, out var load))
         {
-            load = AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), animation);
+            load = AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), animation, _bodyArchives);
             _fallenPoses[key] = load;
             GD.Print($"ARC-COMBAT-005 fallen-pose entity={entity} animation={animation} status={load.Status} used={load.Pose?.Animation} detail={load.Detail}");
         }
