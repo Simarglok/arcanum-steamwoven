@@ -2314,3 +2314,33 @@ python3 -B tools/steamwoven_ui/reflection_meter.py --frames <frames dir>        
 The metric (brightest n x n pixel square of the arc, Rec. 601 luma) and its limits are in the header of `tools/steamwoven_ui/reflection_meter.py`. The arrows' centring reads each dome against its own ring (the kit window's stand-off is matched on the brass band), so it judges the dome inside the ring and the two arrows' agreement, not the plates' place in the window.
 
 The first run captures the play screen, the inventory, loot and barter windows, the sheet's four pages, the logbook, the schematics, and the quantity pane, map note entry and dialog box (those three as views bound with the original's arts and stood at the bars' scale); the second the new character screen and, as `creation-skills`, `creation-tech`, `creation-spells` and `creation-schemes`, the four sheet pages of the creation editor (their tabs and rings, ARC-UI-4995). The bar run needs `ARC_STEAMWOVEN_KIT_LOOK=<kit>/<step of the size>` at 1920x1080 and 1024x768 (one run per size, #4575), else its colour checks stop it before the capture. The world map has a kit background but draws no socketed part and is not captured. Each window is read twice through the source overlay's walk: over the kit (`<kit>`'s parts, flat stand-ins for the parts it lacks, in a temporary folder the smoke removes) and with no kit. The table has a second section for the rings laid over buttons (`hardware.hud_ring`, `hud_top_ring`, `menu_ring`, ARC-DEV-4295: opening centre against the button and its socket, `grid` = the half-pixel exception). A screen can be named as drawing no ring (`NO_RING_SCREENS`, result `named`, ARC-UI-5018): the new character screen's cycle buttons (arts 757 and 758) stand in the sockets of the original's backdrop (art 765), the kit has no `backdrop.createcharacterbase` master yet, so no `hardware.cycle_ring` is drawn there; the entry goes when that backdrop is in the kit and its sockets are painted out (#3373). Exit 0 = pass, 1 = a part or a ring failed, a socketed art had no kit part over it or a window or size is missing, 2 = an input could not be used. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_centring_check tools.steamwoven_ui.test_reflection_meter`. The character sheet's three tab plates (arts 34 to 36, ARC-UI-4853) stand on the socket of the ring in art 22, half a unit right of their art's middle, and are measured against that socket by the dome the eye sees (the idle face's visible dome, the dark disc rule; the hover and pressed layers only add a glow). Three sizes are read: 2560x1440, 1920x1080 and 1024x768.
+
+## Opt-in capture, probe and report switches (ARC-DEV-3383)
+
+Environment variables that tools, smoke parts and tests read and that no other page names (the dead-code audit
+[#3381](../research/dead-code-audit-2026-11-26.md) found them). All are opt-in: unset, nothing changes. They are
+debug and evidence aids for a run you start by hand (`./arcanum run -- ...`), not part of the normal checks. A name is a
+checked list as of 2026-12-22: each is read by the code named, so none is dead; grep `GetEnvironmentVariable("NAME")` for
+the exact semantics.
+
+| Switch | Value | Read in | Effect |
+| --- | --- | --- | --- |
+| `ARC_AREA_*_CAPTURE` and `ARC_*_CAPTURE` (the smoke captures listed below) | a path (file, prefix or folder as the smoke part says) | the smoke part named in its comment | the smoke part saves its screenshot there; ignored paths only, the pictures are never committed |
+| `ARC_AREA_*_PROBE` | `1` | `TerrainViewerSelfTest.cs` | an extra self-test probe: `ADMISSION`, `COMPOSITION`, `INDEX`, `NEAREST`, `OWNER`, `STABILITY`; `ARC_WORLD_MAIN_SETTINGS_PROBE` the same for the main settings |
+| `ARC_AREA_REPORT`, `ARC_AREA_GRID_REPORT`, `ARC_DEFERRED_CALL_REPORT`, `ARC_DESTROY_PATH_REPORT`, `ARC_DESTROY_POINT_REPORT`, `ARC_FOLLOWER_TELEPORT_REPORT`, `ARC_GROUP_FOCUS_REPORT`, `ARC_HELD_STATE_REPORT` | a file path | the area index/admission/grid tests and the real-data census tests (`tests/Arcanum.World.Tests`) | the test writes its census or report there |
+| `ARC_BUG_REPORT_CAPTURE` | a path | `TerrainViewerBugReportSmokeParts.cs` | the bug-report smoke saves its picture |
+| `ARC_SAVE_HD_VERIFY` | `1` (with `ARC_HD_PACK`) | save list and main menu smoke parts | the save window's part runs with the HD interface on, never persisted |
+| `ARC_SMOKE_THROW_SEED` | an unsigned integer | `TerrainViewerAttackSmoke.cs` | the throw smoke's random seed instead of its fixed one |
+| `ARC_STEAMWOVEN_FIT_WINDOW` | `0` | `TerrainViewerSteamwovenSmoke.cs` | skips the smoke's fit-the-window step |
+| `ARC_WORLD_INPUT_TRACE` | `1` | `TerrainViewerWorldLifecycleTest.cs` | traces the input of the world lifecycle test |
+| `ARC_DEV_206_LOG_ALL` | `1` | `src/Arcanum.Godot/TerrainViewerAi.cs` | the NPC tile log (ARC-DEV-206) logs every NPC, not only the watched one |
+| `ARC_DEV203_CAPTURE` | a path prefix | `TerrainViewerFireOrderSmoke.cs` | saves the fire-order smoke's frames as `PREFIX-si<source>-f<frame>.png` (ARC-DEV-203, still read) |
+| `RENDER006_CANDIDATE`, `RENDER006_HOST`, `RENDER006_TASK`, `RENDER006_HUMAN_ORACLE` | set by `tools/terrain-viewer/Godot/tools/world_validate.py`; the oracle is a private reference file you pass | the human-validation smoke parts | the candidate commit, host (`source` or `exported`) and task written into the validation record (ARC-RENDER-006, still used by `world_validate.py --kind human`) |
+| `WORLD003_GRID_VALIDATE` | `1`, set by `world_validate.py --kind grid-original` for task `ARC-WORLD-003` | the world original-grid validation smoke parts | the original-grid validation run (ARC-WORLD-003, still used) |
+| `ARC_IMAGE_ARCHIVE_QUIET` | `1` | `tools/steamwoven_ui/image_archive.py` | silences the temp-folder warning of the image archive (tests that compare stderr) |
+
+The capture switches named `ARC_AI_5088_CAPTURE`, `ARC_AREA_{BARTER_BET,BODY_STYLES,DEADVISITOR,DIALOG,FIDGET,FOLLOW_CAPTURE_WORN,HD_TEXT,HERO_DOLL,HOVER,LOGBOOK_HD,LOOT,MAP_TRANSFER,OBJECT_ART,OPENABLE_ART,READING,SCHEMATIC,SCRIPT_EYE_CANDY,SLEEP,TRAIT,WEAPON,WEAPON_PANE,WORN_ART}_CAPTURE`,
+`ARC_CRITTER_FALL_BLOOD_CAPTURE`, `ARC_EYE_LIGHT_CAPTURE`, `ARC_HD_GATE_CAPTURE`, `ARC_SAVE_QUESTION_CAPTURE`,
+`ARC_SUMMON_UNDEAD_CAPTURE`, `ARC_UI_MSGLOG_CAPTURE` and `ARC_WEAPON_HIT_CAPTURE` are each read by the one smoke or test file
+named after them (`tools/terrain-viewer/Godot/TerrainViewer*Smoke*.cs`, `*Test.cs`); a new one is added to this table in the
+PR that adds it.
