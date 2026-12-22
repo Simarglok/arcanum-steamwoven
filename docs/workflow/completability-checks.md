@@ -28,7 +28,7 @@ For each quest a script or dialog file names, the check lists every state the da
 setter counts when its file has an entry (a root some map holds reaches the script of its number, or a placed object's dialog-override point names it). A state with no such setter is the finding
 `quest-state-unreachable QUEST:STATE`, with its unreached setters.
 
-Not covered: which record of a dialog file a talk reaches (#5363), whether the conditions on the way can hold, and trap scripts as roots (left out as in the
+Not covered: which record of a dialog file a talk reaches (the [dialog walk](#dialog-walk-arc-script-5363) opens each record by itself), whether the conditions on the way can hold, and trap scripts as roots (left out as in the
 inventory).
 
 Result: 156 quests, 567 written states, 556 with a reachable setter, 11 findings.
@@ -62,3 +62,43 @@ dialog files, 1 quest only read, 2 numbers written without a state. The pinned n
 | Roots | 1809 | 1811 | `rules/map.patch` attaches 2 more scripts, which the inventory did not apply |
 | Quests set by a script, script writes | 117, 161 | 118, 168 | the same responses (6 writes) and the map patch (1 write) |
 | Quests set by a dialog file | 155 | 155 | the inventory counts every file; the check only files with an entry (154 without the responses above) |
+
+## Dialog walk (ARC-SCRIPT-5363)
+
+`DialogWalkRealDataTests`, about 30 s plus the build (four files at a time; the step limit per file bounds it); the synthetic tests are `DialogWalkTests`.
+
+```sh
+DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/Arcanum.Presentation.Tests \
+  --filter "FullyQualifiedName~DialogWalkRealDataTests" -v q --nologo --logger "console;verbosity=detailed"
+```
+
+- **Stage.** `DialogStage` opens a dialog file without a map: one invented NPC (the synthetic holder, whose dialog script bears the file's number) and the pre-made hero on an empty field, with the game's own session,
+  inventory, combat, AI and conversation hosts and dialog flow. Every file is walked this way, with or without an entry on a map.
+- **Walk.** `DialogWalk` opens every NPC record once as the file has it (its line and action run, its replies are planned) and chooses every player's response once, each on a new stage. A response is chosen whether or not its
+  gender, intelligence and condition would offer it: its record is opened as a plain line with that one reply, and the reply's own action and transition run. The next record's line and action run too, and a "return to script" resumes the installed
+  script. This is record coverage, not every combination of choices.
+- **Limit.** At most 4096 steps per file (a step is one opened record or one chosen response); a file that needs more is the finding `step-limit`. None does.
+- **Files.** All 709, with the data fixes of the Steamwoven mode; `-unnamed` marks a file no script's name leads to.
+- **Log watchdog.** The flow's log lines of each talk go to the game's `SessionWatchdog`, one per talk.
+
+Result: 709 files, 15291 records opened, 39472 responses of which 39101 were chosen, 25979 effects run and 20 refused, 20 watchdog hits. The other 371 responses are not offered as a choice that can be made: 191 are blocked, 172 lead to a
+record that stops, 8 are never shown.
+
+### Known findings
+
+| Finding | Count | Cause |
+| --- | ---: | --- |
+| `response-stops` ... `ExpertTeacherRefused` | 116 | Defect [#5409](https://github.com/Simarglok/arcanum-steamwoven/issues/5409): the refusal line of an expert teacher is not built |
+| `response-blocked` ... `jo` or `uw` as operation 0 or 1, `UnsupportedOperation` | 47 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410): the forced join and unwait are not admitted |
+| `response-blocked` ... `gf`, `lf` or `rp` as operation 2 or 3, `UnsupportedOperation` | 66 | Defect [#5411](https://github.com/Simarglok/arcanum-steamwoven/issues/5411): operations after a final line are not admitted |
+| `response-blocked` ... `TargetUnsupported` with no operation | 25 | Defect [#5412](https://github.com/Simarglok/arcanum-steamwoven/issues/5412): a final line that is a generated insult line |
+| the other `response-blocked` | 53 | Defect [#5413](https://github.com/Simarglok/arcanum-steamwoven/issues/5413): damaged operations are read strictly |
+| `record-stops` | 42 | Defect [#5413](https://github.com/Simarglok/arcanum-steamwoven/issues/5413): the same, in a condition, action or text that stops the whole record |
+| `response-target-stops`, `watchdog` | 172, 20 | Follow from `record-stops`: the responses that lead to such a record, and the talks that fail before their window (`dialog-without-node`) |
+| `response-not-shown` `U:` | 8 | As the original: the repair and pick-locks service replies are never offered (ledger DSV1, DSV4) |
+| `effect-refused` `ReputationCommand Skipped` | 20 | Data: a reputation number the session does not hold; recorded as skipped and the talk goes on ([dialog runtime](../scripting/dialog-conversation-runtime.md)) |
+| `script-refused` 1311:32, 1311:35, 1311:47 | 3 | Data: script 1311 opens dialog node 0 (line 18), which its file does not have |
+| the other `script-refused` | 30 | Limit of the stage: the resumed script asks for something only a map's hosts give (item scripts, damage and healing, a stopped spell, prone, effect rules, a transform). A map's script refusals are the [script refusal census](../research/script-refusal-census.md)'s |
+
+Not covered: whether a talk reaches a record, the female hero's lines, the steps inside a generated talk (trainer, healer, rumor, directions, newspaper) beyond its first screen, and whether an installed NPC would join, wait or attack (the holder agrees to follow, waits when a
+response unwaits it, and never turns on the hero by itself).

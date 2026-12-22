@@ -1,0 +1,36 @@
+using System.Diagnostics;
+using Arcanum.Data.Content;
+using Arcanum.Data.Fixes;
+using Arcanum.Presentation.Scenario;
+using Arcanum.Tests.Shared;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.Presentation.Tests;
+
+/// <summary>
+/// ARC-SCRIPT-5363 (epic #4341, layer 2, slice 2): opt-in (<c>DAT_ROOT</c> = the game folder) walk of every response of every record of the installed dialog files; the known findings are pinned and explained in
+/// docs/workflow/completability-checks.md. Identifiers and counts only.
+/// </summary>
+[TestClass]
+public sealed class DialogWalkRealDataTests
+{
+    private const string Pins = "tests/Arcanum.Presentation.Tests/DialogWalkRealDataTests.pins.txt";
+
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
+    public void Every_response_of_every_dialog_record_runs_but_the_pinned_ones()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in check; this is not a synthetic pass."); return; }
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var data = DialogStageData.Installed(root, stack);
+        var files = DialogWalk.Files(stack, data.Content!, DataFixProfile.Steamwoven);
+        var clock = Stopwatch.StartNew();
+        var report = DialogWalk.Check(files, data, stack: stack);
+        foreach (var line in report.Rows.Concat(report.PinLines())) Console.WriteLine(line);
+        Console.WriteLine($"walk {clock.Elapsed.TotalSeconds:F0} s");
+        RealDataPins.Verify(Pins,
+        [
+            "ARC-SCRIPT-5363: the walk of every dialog file of the installed 1.0.7.4 module; docs/workflow/completability-checks.md says what each line counts and why each finding is known.",
+            "Written by DialogWalkRealDataTests with ARC_PINS_WRITE=1; identifiers and counts only.",
+        ], report.PinLines());
+    }
+}

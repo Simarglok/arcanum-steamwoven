@@ -1,0 +1,632 @@
+# ARC-SCRIPT-5363: the walk of every dialog file of the installed 1.0.7.4 module; docs/workflow/completability-checks.md says what each line counts and why each finding is known.
+# Written by DialogWalkRealDataTests with ARC_PINS_WRITE=1; identifiers and counts only.
+count files|709
+count files-without-records|0
+count records|15291
+count responses|39472
+count records-opened|15291
+count responses-chosen|39101
+count effects-run|25979
+count script-resumes|10859
+count chosen-to-AtFrontier|116
+count chosen-to-AwaitingSelection|25300
+count chosen-to-BarterWindow|280
+count chosen-to-ItemIdentifyWindow|26
+count chosen-to-ItemRepairWindow|59
+count chosen-to-NpcFinalLine|2405
+count chosen-to-NpcSheetWindow|47
+count chosen-to-ReturnToScript|10859
+count chosen-to-SchematicWindow|8
+count chosen-to-WorldMapWindow|1
+count record-stops|42
+count response-blocked|191
+count response-target-stops|172
+count response-not-shown|8
+count response-stops|116
+count response-without-record|0
+count effect-refused|20
+count script-refused|33
+count watchdog|20
+count step-limit|0
+record-stops 1005:11|InvalidOperation at 15 Condition 0 qb
+record-stops 1005:160|UnsupportedOperation at 161 Condition 0
+record-stops 1010:170|InvalidOperation at 172 Condition 1 l9
+record-stops 1066:675|UnsupportedOperation at 676 Condition 0 st
+record-stops 1066:842|InvalidOperation at 844 Condition 0 lf
+record-stops 1068:351|UnsupportedOperation at 353 Condition 1 1l
+record-stops 1074:445|UnsupportedOperation at 448 Condition 0 lf
+record-stops 1074:451|UnsupportedOperation at 455 Condition 0 lf
+record-stops 1074:463|UnsupportedOperation at 466 Condition 0 lf
+record-stops 1074:468|UnsupportedOperation at 471 Condition 0 lf
+record-stops 1076:267|UnsupportedOperation at 270 Condition 1 be
+record-stops 1076:372|InvalidOperation at 374 Condition 0 ss
+record-stops 1076:382|InvalidOperation at 383 Condition 0 ss
+record-stops 1079:80|UnsupportedOperation at 83 Condition 2 $2
+record-stops 1089:224|InvalidOperation at 226 Condition 0 gf
+record-stops 1091:78|UnsupportedOperation at 82 Condition 0
+record-stops 1140:125|InvalidOperation at 125 Action 0 qu
+record-stops 1291:13|InvalidOperation at 15 AlternateText 0 response 15
+record-stops 1307:1|InvalidOperation at 3 Condition 0 gf
+record-stops 1471:201|UnsupportedOperation at 205 Condition 0 $5
+record-stops 1481:181|InvalidOperation at 181 Action 0 qu
+record-stops 1602:72|UnsupportedOperation at 74 Condition 0
+record-stops 1618:46|InvalidOperation at 61 Condition 2 gf
+record-stops 1620:304|InvalidOperation at 310 Condition 1 lf
+record-stops 1620:321|InvalidOperation at 327 Condition 1 lf
+record-stops 1762:417|UnsupportedOperation at 419 Condition 0
+record-stops 1823:634|UnsupportedOperation at 635 Condition 0 mm
+record-stops 1906:100|InvalidOperation at 114 Condition 1 rq
+record-stops 1928:660|WrongTargetRole response 663
+record-stops 1941:79|UnsupportedOperation at 79 Action 0 ad
+record-stops 1957:525|InvalidText
+record-stops 1970:95|InvalidOperation at 95 Action 0 lf
+record-stops 1971:95|InvalidOperation at 95 Action 0 lf
+record-stops 1972:95|InvalidOperation at 95 Action 0 lf
+record-stops 1979:150|UnsupportedOperation at 150 Action 0 lf
+record-stops 2098:330|InvalidOperation at 333 Condition 0 lf
+record-stops 2262:53|UnsupportedOperation at 56 Condition 1 22
+record-stops 2262:61|UnsupportedOperation at 64 Condition 1 22
+record-stops 2262:69|UnsupportedOperation at 72 Condition 1 22
+record-stops 2262:77|UnsupportedOperation at 80 Condition 1 22
+record-stops 2262:90|UnsupportedOperation at 92 Condition 1 22
+record-stops 2639:190|UnsupportedOperation at 192 Condition 1
+response-blocked 1000:305|TargetInvalid at 305 Text 0
+response-blocked 1009:122|InvalidOperation at 122 Action 0 re
+response-blocked 1009:171|UnsupportedOperation at 171 Action 1 re
+response-blocked 1010:134|UnsupportedOperation at 134 Action 1 re
+response-blocked 1013:314|UnsupportedOperation at 314 Action 0 uw
+response-blocked 1046:553|TargetInvalid at 553 Action 0 jo
+response-blocked 1047:1175|InvalidOperation at 1175 Action 0 re
+response-blocked 1047:1176|InvalidOperation at 1176 Action 0 re
+response-blocked 1047:1184|InvalidOperation at 1184 Action 0 re
+response-blocked 1047:1185|InvalidOperation at 1185 Action 0 re
+response-blocked 1047:252|InvalidOperation at 252 Action 0 re
+response-blocked 1047:253|InvalidOperation at 253 Action 0 re
+response-blocked 1066:184|UnsupportedOperation at 184 Action 0 jo
+response-blocked 1066:349|InvalidOperation at 349 Action 0 co
+response-blocked 1066:433|InvalidOperation at 433 Action 0 $$
+response-blocked 1066:893|UnsupportedOperation at 893 Action 0 uw
+response-blocked 1066:894|UnsupportedOperation at 894 Action 0 uw
+response-blocked 1066:909|UnsupportedOperation at 909 Action 0 jo
+response-blocked 1066:910|UnsupportedOperation at 910 Action 0 jo
+response-blocked 1066:920|UnsupportedOperation at 920 Action 0 jo
+response-blocked 1066:921|UnsupportedOperation at 921 Action 0 jo
+response-blocked 1074:900|InvalidOperation at 900 Action 0 gf
+response-blocked 1078:77|InvalidOperation at 77 Action 0 lf
+response-blocked 1078:95|InvalidOperation at 95 Action 0 lf
+response-blocked 1096:11|TargetUnsupported
+response-blocked 1096:12|TargetUnsupported
+response-blocked 1096:30|TargetUnsupported
+response-blocked 1096:31|TargetUnsupported
+response-blocked 1096:51|TargetUnsupported
+response-blocked 1096:52|TargetUnsupported
+response-blocked 1096:62|TargetUnsupported
+response-blocked 1096:63|TargetUnsupported
+response-blocked 1116:784|UnsupportedOperation at 784 Action 0 uw
+response-blocked 1116:848|UnsupportedOperation at 848 Action 0 jo
+response-blocked 1116:860|UnsupportedOperation at 860 Action 0 jo
+response-blocked 1116:861|UnsupportedOperation at 861 Action 0 jo
+response-blocked 1116:904|UnsupportedOperation at 904 Action 0 uw
+response-blocked 1166:61|UnsupportedOperation at 61 Action 0 70
+response-blocked 1270:104|UnsupportedOperation at 104 Action 0 jo
+response-blocked 1270:105|UnsupportedOperation at 105 Action 0 jo
+response-blocked 1270:77|UnsupportedOperation at 77 Action 0 uw
+response-blocked 1270:78|UnsupportedOperation at 78 Action 0 uw
+response-blocked 1270:79|InvalidOperation at 79 Action 1 fl
+response-blocked 1270:80|InvalidOperation at 80 Action 1 fl
+response-blocked 1270:93|UnsupportedOperation at 93 Action 0 jo
+response-blocked 1270:94|UnsupportedOperation at 94 Action 0 jo
+response-blocked 1352:251|UnsupportedOperation at 251 Action 1 jo
+response-blocked 1352:252|UnsupportedOperation at 252 Action 0 jo
+response-blocked 1352:263|UnsupportedOperation at 263 Action 1 jo
+response-blocked 1352:264|UnsupportedOperation at 264 Action 0 jo
+response-blocked 1352:321|UnsupportedOperation at 321 Action 0 jo
+response-blocked 1352:360|UnsupportedOperation at 360 Action 0 jo
+response-blocked 1375:101|UnsupportedOperation at 101 Action 0 jo
+response-blocked 1375:112|UnsupportedOperation at 112 Action 0 jo
+response-blocked 1375:240|UnsupportedOperation at 240 Action 0 jo
+response-blocked 1375:52|UnsupportedOperation at 52 Action 0 jo
+response-blocked 1375:79|UnsupportedOperation at 79 Action 0 jo
+response-blocked 1375:82|UnsupportedOperation at 82 Action 0 jo
+response-blocked 1381:123|InvalidOperation at 123 Action 0 lf
+response-blocked 1381:568|UnsupportedOperation at 568 Action 0 uw
+response-blocked 1412:195|UnsupportedOperation at 195 Action 2 rp
+response-blocked 1412:196|UnsupportedOperation at 196 Action 2 rp
+response-blocked 1412:213|UnsupportedOperation at 213 Action 2 rp
+response-blocked 1412:214|UnsupportedOperation at 214 Action 2 rp
+response-blocked 1412:223|UnsupportedOperation at 223 Action 2 rp
+response-blocked 1412:226|UnsupportedOperation at 226 Action 2 rp
+response-blocked 1412:227|UnsupportedOperation at 227 Action 2 rp
+response-blocked 1412:228|UnsupportedOperation at 228 Action 2 rp
+response-blocked 1412:248|UnsupportedOperation at 248 Action 2 rp
+response-blocked 1412:249|UnsupportedOperation at 249 Action 2 rp
+response-blocked 1455:50|InvalidOperation at 50 Action 0 re
+response-blocked 1455:52|InvalidOperation at 52 Action 0 re
+response-blocked 1455:63|InvalidOperation at 63 Action 0 re
+response-blocked 1456:31|UnsupportedOperation at 31 Action 0 fl
+response-blocked 1456:33|UnsupportedOperation at 33 Action 0 fl
+response-blocked 1482:213|UnsupportedOperation at 213 Action 3 lf
+response-blocked 1511:151|UnsupportedOperation at 151 Action 0 ma
+response-blocked 1511:152|UnsupportedOperation at 152 Action 0 ma
+response-blocked 1511:153|UnsupportedOperation at 153 Action 0 ma
+response-blocked 1511:154|UnsupportedOperation at 154 Action 0 ma
+response-blocked 1511:157|UnsupportedOperation at 157 Action 0 ta
+response-blocked 1511:158|UnsupportedOperation at 158 Action 0 ta
+response-blocked 1511:159|UnsupportedOperation at 159 Action 0 ta
+response-blocked 1511:160|UnsupportedOperation at 160 Action 0 ta
+response-blocked 1605:294|InvalidOperation at 294 Action 0 jo
+response-blocked 1619:157|InvalidOperation at 157 Action 1 $$
+response-blocked 1619:167|InvalidOperation at 167 Action 1 $$
+response-blocked 1620:468|InvalidOperation at 468 Action 0 re
+response-blocked 1646:327|TargetInvalid at 327 Action 0 jo
+response-blocked 1680:463|UnsupportedOperation at 463 Action 0 uw
+response-blocked 1726:127|UnsupportedOperation at 127 Action 0
+response-blocked 1726:129|UnsupportedOperation at 129 Action 0
+response-blocked 1727:139|TargetUnsupported
+response-blocked 1727:143|TargetUnsupported
+response-blocked 1727:166|TargetUnsupported
+response-blocked 1727:167|TargetUnsupported
+response-blocked 1727:17|TargetUnsupported
+response-blocked 1727:174|TargetUnsupported
+response-blocked 1727:175|TargetUnsupported
+response-blocked 1739:60|UnsupportedOperation at 60 Action 1 fl
+response-blocked 1739:62|UnsupportedOperation at 62 Action 1 fl
+response-blocked 1761:37|UnsupportedOperation at 37 Action 1
+response-blocked 1821:115|TargetUnsupported
+response-blocked 1821:117|TargetUnsupported
+response-blocked 1821:125|TargetUnsupported
+response-blocked 1821:127|TargetUnsupported
+response-blocked 1821:134|TargetUnsupported
+response-blocked 1821:136|TargetUnsupported
+response-blocked 1821:250|TargetUnsupported
+response-blocked 1821:252|TargetUnsupported
+response-blocked 1821:259|TargetUnsupported
+response-blocked 1821:261|TargetUnsupported
+response-blocked 1842:427|UnsupportedOperation at 427 Action 0 uw
+response-blocked 1842:428|UnsupportedOperation at 428 Action 0 uw
+response-blocked 1842:443|UnsupportedOperation at 443 Action 0 jo
+response-blocked 1842:444|UnsupportedOperation at 444 Action 0 jo
+response-blocked 1842:454|UnsupportedOperation at 454 Action 0 jo
+response-blocked 1842:455|UnsupportedOperation at 455 Action 0 jo
+response-blocked 1874:2|UnsupportedOperation at 2 Action 0 lf
+response-blocked 1894:37|UnsupportedOperation at 37 Action 0
+response-blocked 1928:663|WrongTargetRole response 663
+response-blocked 2188:27|UnsupportedOperation at 27 Action 0 uw
+response-blocked 2194:10|UnsupportedOperation at 10 Action 2 gf
+response-blocked 2194:111|UnsupportedOperation at 111 Action 2 gf
+response-blocked 2194:13|UnsupportedOperation at 13 Action 2 gf
+response-blocked 2194:131|UnsupportedOperation at 131 Action 2 gf
+response-blocked 2194:132|UnsupportedOperation at 132 Action 2 gf
+response-blocked 2194:133|UnsupportedOperation at 133 Action 2 gf
+response-blocked 2194:134|UnsupportedOperation at 134 Action 2 gf
+response-blocked 2194:135|UnsupportedOperation at 135 Action 2 gf
+response-blocked 2194:136|UnsupportedOperation at 136 Action 2 gf
+response-blocked 2194:14|UnsupportedOperation at 14 Action 2 gf
+response-blocked 2194:146|UnsupportedOperation at 146 Action 2 gf
+response-blocked 2194:147|UnsupportedOperation at 147 Action 2 gf
+response-blocked 2194:148|UnsupportedOperation at 148 Action 2 gf
+response-blocked 2194:149|UnsupportedOperation at 149 Action 2 gf
+response-blocked 2194:150|UnsupportedOperation at 150 Action 2 gf
+response-blocked 2194:151|UnsupportedOperation at 151 Action 2 gf
+response-blocked 2194:22|UnsupportedOperation at 22 Action 2 gf
+response-blocked 2194:24|UnsupportedOperation at 24 Action 2 gf
+response-blocked 2194:28|UnsupportedOperation at 28 Action 2 gf
+response-blocked 2194:29|UnsupportedOperation at 29 Action 2 gf
+response-blocked 2194:3|UnsupportedOperation at 3 Action 2 gf
+response-blocked 2194:32|UnsupportedOperation at 32 Action 2 gf
+response-blocked 2194:33|UnsupportedOperation at 33 Action 2 gf
+response-blocked 2194:42|UnsupportedOperation at 42 Action 2 gf
+response-blocked 2194:44|UnsupportedOperation at 44 Action 2 gf
+response-blocked 2194:48|UnsupportedOperation at 48 Action 2 gf
+response-blocked 2194:49|UnsupportedOperation at 49 Action 2 gf
+response-blocked 2194:5|UnsupportedOperation at 5 Action 2 gf
+response-blocked 2194:52|UnsupportedOperation at 52 Action 2 gf
+response-blocked 2194:53|UnsupportedOperation at 53 Action 2 gf
+response-blocked 2194:62|UnsupportedOperation at 62 Action 2 gf
+response-blocked 2194:64|UnsupportedOperation at 64 Action 2 gf
+response-blocked 2194:68|UnsupportedOperation at 68 Action 2 gf
+response-blocked 2194:69|UnsupportedOperation at 69 Action 2 gf
+response-blocked 2194:72|UnsupportedOperation at 72 Action 2 gf
+response-blocked 2194:73|UnsupportedOperation at 73 Action 2 gf
+response-blocked 2194:82|UnsupportedOperation at 82 Action 2 gf
+response-blocked 2194:84|UnsupportedOperation at 84 Action 2 gf
+response-blocked 2194:88|UnsupportedOperation at 88 Action 2 gf
+response-blocked 2194:89|UnsupportedOperation at 89 Action 2 gf
+response-blocked 2194:9|UnsupportedOperation at 9 Action 2 gf
+response-blocked 2194:92|UnsupportedOperation at 92 Action 2 gf
+response-blocked 2194:93|UnsupportedOperation at 93 Action 2 gf
+response-blocked 2343:111|UnsupportedOperation at 111 Action 0 sc
+response-blocked 2343:81|UnsupportedOperation at 81 Action 0 sc
+response-blocked 2393:2|UnsupportedOperation at 2 Action 0 jo
+response-blocked 2393:26|UnsupportedOperation at 26 Action 0 jo
+response-blocked 2393:27|UnsupportedOperation at 27 Action 0 jo
+response-blocked 2393:3|UnsupportedOperation at 3 Action 0 jo
+response-blocked 2834:158|InvalidOperation at 158 Action 0 re
+response-blocked 2834:159|InvalidOperation at 159 Action 0 re
+response-blocked 2890:122|InvalidOperation at 122 Action 1 fl
+response-blocked 2911:31|UnsupportedOperation at 31 Action 0 jo
+response-blocked 2911:5|UnsupportedOperation at 5 Action 0 jo
+response-blocked 3007:122|UnsupportedOperation at 122 Action 2 lf
+response-blocked 3007:124|UnsupportedOperation at 124 Action 2 lf
+response-blocked 3007:146|UnsupportedOperation at 146 Action 2
+response-blocked 3007:147|UnsupportedOperation at 147 Action 2
+response-blocked 3007:22|UnsupportedOperation at 22 Action 2 lf
+response-blocked 3007:24|UnsupportedOperation at 24 Action 2 lf
+response-blocked 3007:3|UnsupportedOperation at 3 Action 2 lf
+response-blocked 3007:42|UnsupportedOperation at 42 Action 2 lf
+response-blocked 3007:44|UnsupportedOperation at 44 Action 2 lf
+response-blocked 3007:5|UnsupportedOperation at 5 Action 2 lf
+response-blocked 3007:62|UnsupportedOperation at 62 Action 2 lf
+response-blocked 3007:64|UnsupportedOperation at 64 Action 2 lf
+response-blocked 3007:82|UnsupportedOperation at 82 Action 2 lf
+response-blocked 3007:84|UnsupportedOperation at 84 Action 2 lf
+response-blocked 3091:5|UnsupportedOperation at 5 Action 0 jo
+response-target-stops 1005:166|to 160
+response-target-stops 1005:2|to 11
+response-target-stops 1005:201|to 160
+response-target-stops 1005:217|to 160
+response-target-stops 1010:163|to 170
+response-target-stops 1010:164|to 170
+response-target-stops 1010:165|to 170
+response-target-stops 1010:186|to 170
+response-target-stops 1010:187|to 170
+response-target-stops 1010:188|to 170
+response-target-stops 1010:67|to 170
+response-target-stops 1010:90|to 170
+response-target-stops 1066:672|to 675
+response-target-stops 1066:834|to 842
+response-target-stops 1066:854|to 842
+response-target-stops 1068:67|to 351
+response-target-stops 1074:440|to 445
+response-target-stops 1074:446|to 451
+response-target-stops 1074:447|to 468
+response-target-stops 1074:454|to 468
+response-target-stops 1074:461|to 463
+response-target-stops 1074:465|to 468
+response-target-stops 1074:470|to 451
+response-target-stops 1076:154|to 267
+response-target-stops 1076:373|to 382
+response-target-stops 1079:70|to 80
+response-target-stops 1089:222|to 224
+response-target-stops 1091:64|to 78
+response-target-stops 1091:65|to 78
+response-target-stops 1091:74|to 78
+response-target-stops 1091:75|to 78
+response-target-stops 1140:46|to 125
+response-target-stops 1140:47|to 125
+response-target-stops 1291:4|to 13
+response-target-stops 1291:5|to 13
+response-target-stops 1471:92|to 201
+response-target-stops 1471:99|to 201
+response-target-stops 1481:54|to 181
+response-target-stops 1481:55|to 181
+response-target-stops 1602:69|to 72
+response-target-stops 1618:104|to 46
+response-target-stops 1618:107|to 46
+response-target-stops 1618:111|to 46
+response-target-stops 1618:113|to 46
+response-target-stops 1618:127|to 46
+response-target-stops 1618:128|to 46
+response-target-stops 1618:132|to 46
+response-target-stops 1618:14|to 46
+response-target-stops 1618:142|to 46
+response-target-stops 1618:23|to 46
+response-target-stops 1618:26|to 46
+response-target-stops 1618:3|to 46
+response-target-stops 1618:38|to 46
+response-target-stops 1618:41|to 46
+response-target-stops 1618:44|to 46
+response-target-stops 1620:11|to 304
+response-target-stops 1620:238|to 321
+response-target-stops 1620:245|to 304
+response-target-stops 1620:30|to 304
+response-target-stops 1620:302|to 304
+response-target-stops 1620:303|to 304
+response-target-stops 1620:308|to 321
+response-target-stops 1620:309|to 321
+response-target-stops 1620:310|to 321
+response-target-stops 1620:351|to 321
+response-target-stops 1620:355|to 321
+response-target-stops 1620:356|to 321
+response-target-stops 1620:376|to 321
+response-target-stops 1620:388|to 321
+response-target-stops 1620:4|to 304
+response-target-stops 1620:406|to 321
+response-target-stops 1620:435|to 321
+response-target-stops 1620:450|to 304
+response-target-stops 1620:451|to 304
+response-target-stops 1620:470|to 321
+response-target-stops 1620:490|to 304
+response-target-stops 1620:5|to 304
+response-target-stops 1620:509|to 321
+response-target-stops 1620:6|to 304
+response-target-stops 1762:237|to 417
+response-target-stops 1762:242|to 417
+response-target-stops 1762:365|to 417
+response-target-stops 1762:371|to 417
+response-target-stops 1823:119|to 634
+response-target-stops 1823:120|to 634
+response-target-stops 1823:126|to 634
+response-target-stops 1823:127|to 634
+response-target-stops 1823:132|to 634
+response-target-stops 1823:133|to 634
+response-target-stops 1823:139|to 634
+response-target-stops 1823:140|to 634
+response-target-stops 1823:146|to 634
+response-target-stops 1823:147|to 634
+response-target-stops 1823:175|to 634
+response-target-stops 1823:180|to 634
+response-target-stops 1823:185|to 634
+response-target-stops 1823:190|to 634
+response-target-stops 1823:195|to 634
+response-target-stops 1823:200|to 634
+response-target-stops 1823:207|to 634
+response-target-stops 1823:214|to 634
+response-target-stops 1823:224|to 634
+response-target-stops 1823:236|to 634
+response-target-stops 1823:244|to 634
+response-target-stops 1823:252|to 634
+response-target-stops 1823:260|to 634
+response-target-stops 1823:375|to 634
+response-target-stops 1823:376|to 634
+response-target-stops 1823:381|to 634
+response-target-stops 1823:382|to 634
+response-target-stops 1823:386|to 634
+response-target-stops 1823:387|to 634
+response-target-stops 1823:392|to 634
+response-target-stops 1823:393|to 634
+response-target-stops 1823:398|to 634
+response-target-stops 1823:399|to 634
+response-target-stops 1823:415|to 634
+response-target-stops 1823:416|to 634
+response-target-stops 1823:422|to 634
+response-target-stops 1823:423|to 634
+response-target-stops 1823:428|to 634
+response-target-stops 1823:429|to 634
+response-target-stops 1823:435|to 634
+response-target-stops 1823:436|to 634
+response-target-stops 1823:442|to 634
+response-target-stops 1823:443|to 634
+response-target-stops 1906:4|to 100
+response-target-stops 1941:17|to 79
+response-target-stops 1941:7|to 79
+response-target-stops 1957:521|to 525
+response-target-stops 1970:19|to 95
+response-target-stops 1970:38|to 95
+response-target-stops 1970:48|to 95
+response-target-stops 1970:79|to 95
+response-target-stops 1970:80|to 95
+response-target-stops 1970:81|to 95
+response-target-stops 1971:19|to 95
+response-target-stops 1971:38|to 95
+response-target-stops 1971:48|to 95
+response-target-stops 1971:79|to 95
+response-target-stops 1971:80|to 95
+response-target-stops 1971:81|to 95
+response-target-stops 1972:19|to 95
+response-target-stops 1972:38|to 95
+response-target-stops 1972:48|to 95
+response-target-stops 1972:79|to 95
+response-target-stops 1972:80|to 95
+response-target-stops 1972:81|to 95
+response-target-stops 1979:132|to 150
+response-target-stops 1979:134|to 150
+response-target-stops 1979:136|to 150
+response-target-stops 2262:12|to 53
+response-target-stops 2262:13|to 61
+response-target-stops 2262:16|to 77
+response-target-stops 2262:17|to 69
+response-target-stops 2262:4|to 53
+response-target-stops 2262:5|to 61
+response-target-stops 2262:54|to 90
+response-target-stops 2262:62|to 90
+response-target-stops 2262:70|to 90
+response-target-stops 2262:8|to 77
+response-target-stops 2262:9|to 69
+response-target-stops 2639:181|to 190
+response-target-stops 2639:223|to 190
+response-target-stops 2639:224|to 190
+response-target-stops 2639:238|to 190
+response-target-stops 2639:239|to 190
+response-target-stops 2639:253|to 190
+response-target-stops 2639:254|to 190
+response-target-stops 2639:52|to 190
+response-target-stops 2639:7|to 190
+response-target-stops 2639:8|to 190
+response-not-shown 1077:292|U:
+response-not-shown 1077:299|U:
+response-not-shown 1727:29|U:
+response-not-shown 1727:35|U:
+response-not-shown 1727:41|U:
+response-not-shown 1941:38|U:
+response-not-shown 1941:46|U:
+response-not-shown 1941:54|U:
+response-stops 1243:126|ExpertTeacherRefused at 126 Action 0 et
+response-stops 1243:127|ExpertTeacherRefused at 127 Action 0 et
+response-stops 1243:45|ExpertTeacherRefused at 45 Action 0 et
+response-stops 1243:52|ExpertTeacherRefused at 52 Action 0 et
+response-stops 1243:86|ExpertTeacherRefused at 86 Action 0 et
+response-stops 1243:87|ExpertTeacherRefused at 87 Action 0 et
+response-stops 1280:197|ExpertTeacherRefused at 197 Action 0 et
+response-stops 1280:211|ExpertTeacherRefused at 211 Action 0 et
+response-stops 1280:24|ExpertTeacherRefused at 24 Action 0 et
+response-stops 1280:25|ExpertTeacherRefused at 25 Action 0 et
+response-stops 1280:262|ExpertTeacherRefused at 262 Action 0 et
+response-stops 1280:263|ExpertTeacherRefused at 263 Action 0 et
+response-stops 1280:383|ExpertTeacherRefused at 383 Action 0 et
+response-stops 1280:387|ExpertTeacherRefused at 387 Action 0 et
+response-stops 1280:403|ExpertTeacherRefused at 403 Action 0 et
+response-stops 1280:406|ExpertTeacherRefused at 406 Action 0 et
+response-stops 1280:413|ExpertTeacherRefused at 413 Action 0 et
+response-stops 1280:414|ExpertTeacherRefused at 414 Action 0 et
+response-stops 1280:434|ExpertTeacherRefused at 434 Action 0 et
+response-stops 1280:435|ExpertTeacherRefused at 435 Action 0 et
+response-stops 1280:60|ExpertTeacherRefused at 60 Action 0 et
+response-stops 1280:7|ExpertTeacherRefused at 7 Action 0 et
+response-stops 1394:76|ExpertTeacherRefused at 76 Action 0 et
+response-stops 1394:83|ExpertTeacherRefused at 83 Action 0 et
+response-stops 1646:179|ExpertTeacherRefused at 179 Action 0 et
+response-stops 1646:51|ExpertTeacherRefused at 51 Action 0 et
+response-stops 1718:65|ExpertTeacherRefused at 65 Action 0 et
+response-stops 1718:66|ExpertTeacherRefused at 66 Action 0 et
+response-stops 1718:75|ExpertTeacherRefused at 75 Action 0 et
+response-stops 1718:76|ExpertTeacherRefused at 76 Action 0 et
+response-stops 1727:18|ExpertTeacherRefused at 18 Action 0 et
+response-stops 1727:19|ExpertTeacherRefused at 19 Action 0 et
+response-stops 1727:20|ExpertTeacherRefused at 20 Action 0 et
+response-stops 1727:21|ExpertTeacherRefused at 21 Action 0 et
+response-stops 1739:29|ExpertTeacherRefused at 29 Action 0 et
+response-stops 1739:30|ExpertTeacherRefused at 30 Action 0 et
+response-stops 1739:31|ExpertTeacherRefused at 31 Action 0 et
+response-stops 1739:32|ExpertTeacherRefused at 32 Action 0 et
+response-stops 1815:16|ExpertTeacherRefused at 16 Action 0 et
+response-stops 1815:17|ExpertTeacherRefused at 17 Action 0 et
+response-stops 1815:24|ExpertTeacherRefused at 24 Action 0 et
+response-stops 1815:25|ExpertTeacherRefused at 25 Action 0 et
+response-stops 1815:33|ExpertTeacherRefused at 33 Action 0 et
+response-stops 1815:34|ExpertTeacherRefused at 34 Action 0 et
+response-stops 1815:40|ExpertTeacherRefused at 40 Action 0 et
+response-stops 1815:41|ExpertTeacherRefused at 41 Action 0 et
+response-stops 1815:47|ExpertTeacherRefused at 47 Action 0 et
+response-stops 1815:48|ExpertTeacherRefused at 48 Action 0 et
+response-stops 1815:55|ExpertTeacherRefused at 55 Action 0 et
+response-stops 1815:56|ExpertTeacherRefused at 56 Action 0 et
+response-stops 1815:7|ExpertTeacherRefused at 7 Action 0 et
+response-stops 1815:8|ExpertTeacherRefused at 8 Action 0 et
+response-stops 1907:49|ExpertTeacherRefused at 49 Action 0 et
+response-stops 1907:55|ExpertTeacherRefused at 55 Action 0 et
+response-stops 1907:64|ExpertTeacherRefused at 64 Action 0 et
+response-stops 1907:65|ExpertTeacherRefused at 65 Action 0 et
+response-stops 1916:19|ExpertTeacherRefused at 19 Action 0 et
+response-stops 1916:20|ExpertTeacherRefused at 20 Action 0 et
+response-stops 1929:10|ExpertTeacherRefused at 10 Action 0 et
+response-stops 1929:15|ExpertTeacherRefused at 15 Action 0 et
+response-stops 1929:16|ExpertTeacherRefused at 16 Action 0 et
+response-stops 1929:18|ExpertTeacherRefused at 18 Action 0 et
+response-stops 1929:7|ExpertTeacherRefused at 7 Action 0 et
+response-stops 1929:8|ExpertTeacherRefused at 8 Action 0 et
+response-stops 1930:11|ExpertTeacherRefused at 11 Action 0 et
+response-stops 1930:17|ExpertTeacherRefused at 17 Action 0 et
+response-stops 1930:18|ExpertTeacherRefused at 18 Action 0 et
+response-stops 1930:20|ExpertTeacherRefused at 20 Action 0 et
+response-stops 1930:7|ExpertTeacherRefused at 7 Action 0 et
+response-stops 1930:8|ExpertTeacherRefused at 8 Action 0 et
+response-stops 1935:20|ExpertTeacherRefused at 20 Action 0 et
+response-stops 1935:21|ExpertTeacherRefused at 21 Action 0 et
+response-stops 1936:13|ExpertTeacherRefused at 13 Action 0 et
+response-stops 1936:14|ExpertTeacherRefused at 14 Action 0 et
+response-stops 1936:17|ExpertTeacherRefused at 17 Action 0 et
+response-stops 1936:18|ExpertTeacherRefused at 18 Action 0 et
+response-stops 1936:2|ExpertTeacherRefused at 2 Action 0 et
+response-stops 1936:3|ExpertTeacherRefused at 3 Action 0 et
+response-stops 1936:6|ExpertTeacherRefused at 6 Action 0 et
+response-stops 1936:7|ExpertTeacherRefused at 7 Action 0 et
+response-stops 1956:32|ExpertTeacherRefused at 32 Action 0 et
+response-stops 1956:33|ExpertTeacherRefused at 33 Action 0 et
+response-stops 1961:17|ExpertTeacherRefused at 17 Action 0 et
+response-stops 1961:18|ExpertTeacherRefused at 18 Action 0 et
+response-stops 1961:6|ExpertTeacherRefused at 6 Action 0 et
+response-stops 1961:7|ExpertTeacherRefused at 7 Action 0 et
+response-stops 1992:15|ExpertTeacherRefused at 15 Action 0 et
+response-stops 1992:16|ExpertTeacherRefused at 16 Action 0 et
+response-stops 1992:22|ExpertTeacherRefused at 22 Action 0 et
+response-stops 1992:23|ExpertTeacherRefused at 23 Action 0 et
+response-stops 1992:30|ExpertTeacherRefused at 30 Action 0 et
+response-stops 1992:31|ExpertTeacherRefused at 31 Action 0 et
+response-stops 1992:37|ExpertTeacherRefused at 37 Action 0 et
+response-stops 1992:38|ExpertTeacherRefused at 38 Action 0 et
+response-stops 1992:44|ExpertTeacherRefused at 44 Action 0 et
+response-stops 1992:45|ExpertTeacherRefused at 45 Action 0 et
+response-stops 1992:51|ExpertTeacherRefused at 51 Action 0 et
+response-stops 1992:52|ExpertTeacherRefused at 52 Action 0 et
+response-stops 1992:7|ExpertTeacherRefused at 7 Action 0 et
+response-stops 1992:8|ExpertTeacherRefused at 8 Action 0 et
+response-stops 1994:18|ExpertTeacherRefused at 18 Action 0 et
+response-stops 1994:19|ExpertTeacherRefused at 19 Action 0 et
+response-stops 1994:26|ExpertTeacherRefused at 26 Action 0 et
+response-stops 1994:27|ExpertTeacherRefused at 27 Action 0 et
+response-stops 1994:36|ExpertTeacherRefused at 36 Action 0 et
+response-stops 1994:37|ExpertTeacherRefused at 37 Action 0 et
+response-stops 1994:44|ExpertTeacherRefused at 44 Action 0 et
+response-stops 1994:45|ExpertTeacherRefused at 45 Action 0 et
+response-stops 1994:52|ExpertTeacherRefused at 52 Action 0 et
+response-stops 1994:53|ExpertTeacherRefused at 53 Action 0 et
+response-stops 1994:60|ExpertTeacherRefused at 60 Action 0 et
+response-stops 1994:61|ExpertTeacherRefused at 61 Action 0 et
+response-stops 1994:8|ExpertTeacherRefused at 8 Action 0 et
+response-stops 1994:9|ExpertTeacherRefused at 9 Action 0 et
+response-stops 2816:26|ExpertTeacherRefused at 26 Action 0 et
+response-stops 2816:27|ExpertTeacherRefused at 27 Action 0 et
+effect-refused 1395:17:2|ReputationCommand Skipped
+effect-refused 1395:18:2|ReputationCommand Skipped
+effect-refused 1395:23:1|ReputationCommand Skipped
+effect-refused 1395:24:1|ReputationCommand Skipped
+effect-refused 1395:4:1|ReputationCommand Skipped
+effect-refused 1395:7:1|ReputationCommand Skipped
+effect-refused 1396:3:1|ReputationCommand Skipped
+effect-refused 1396:6:1|ReputationCommand Skipped
+effect-refused 1408:102:0|ReputationCommand Skipped
+effect-refused 1408:103:0|ReputationCommand Skipped
+effect-refused 1408:17:0|ReputationCommand Skipped
+effect-refused 1408:18:0|ReputationCommand Skipped
+effect-refused 1408:29:0|ReputationCommand Skipped
+effect-refused 1408:30:0|ReputationCommand Skipped
+effect-refused 1408:39:0|ReputationCommand Skipped
+effect-refused 1408:40:0|ReputationCommand Skipped
+effect-refused 1408:50:0|ReputationCommand Skipped
+effect-refused 1408:51:0|ReputationCommand Skipped
+effect-refused 1408:7:0|ReputationCommand Skipped
+effect-refused 1408:8:0|ReputationCommand Skipped
+script-refused 1054:6|action 130 ScriptEffectsRejected
+script-refused 1059:4|action 60 ScriptEffectsRejected
+script-refused 1074:50|action 75 ScriptEffectsRejected
+script-refused 1105:80|action 40 ScriptEffectsRejected
+script-refused 1279:7|action 70 QuestionUnanswered
+script-refused 1299:10|action 66 ScriptEffectsRejected
+script-refused 1299:104|ScriptEffectsRejected resumed at 7
+script-refused 1299:105|ScriptEffectsRejected resumed at 7
+script-refused 1299:20|action 66 ScriptEffectsRejected
+script-refused 1311:32|DialogResourceMismatch resumed at 15
+script-refused 1311:35|DialogResourceMismatch resumed at 15
+script-refused 1311:47|DialogResourceMismatch resumed at 15
+script-refused 1483:191|ScriptEffectsRejected resumed at 20
+script-refused 1483:192|ScriptEffectsRejected resumed at 23
+script-refused 1483:44|action 93 ScriptEffectsRejected
+script-refused 1604:2|action 66 ScriptEffectsRejected
+script-refused 1626:10|action 78 ScriptEffectsRejected
+script-refused 1680:11|action 77 ScriptEffectsRejected
+script-refused 1864:22|action 138 ScriptEffectsRejected
+script-refused 2639:4|action 66 ScriptEffectsRejected
+script-refused 2639:7|action 66 ScriptEffectsRejected
+script-refused 2676:11|action 66 ScriptEffectsRejected
+script-refused 2676:14|action 66 ScriptEffectsRejected
+script-refused 2676:17|action 66 ScriptEffectsRejected
+script-refused 2676:2|action 66 ScriptEffectsRejected
+script-refused 2676:20|action 66 ScriptEffectsRejected
+script-refused 2676:23|action 66 ScriptEffectsRejected
+script-refused 2676:5|action 66 ScriptEffectsRejected
+script-refused 2676:8|action 66 ScriptEffectsRejected
+script-refused 2786:261|ScriptEffectsRejected resumed at 4
+script-refused 2789:11|action 130 ScriptEffectsRejected
+script-refused 2792:6|action 130 ScriptEffectsRejected
+script-refused 2853:5|action 60 ScriptEffectsRejected
+watchdog 1005:11:dialog-without-node|fail x1
+watchdog 1010:170:dialog-without-node|fail x1
+watchdog 1066:842:dialog-without-node|fail x1
+watchdog 1076:372:dialog-without-node|fail x1
+watchdog 1076:382:dialog-without-node|fail x1
+watchdog 1089:224:dialog-without-node|fail x1
+watchdog 1140:125:dialog-without-node|fail x1
+watchdog 1291:13:dialog-without-node|fail x1
+watchdog 1307:1:dialog-without-node|fail x1
+watchdog 1481:181:dialog-without-node|fail x1
+watchdog 1618:46:dialog-without-node|fail x1
+watchdog 1620:304:dialog-without-node|fail x1
+watchdog 1620:321:dialog-without-node|fail x1
+watchdog 1906:100:dialog-without-node|fail x1
+watchdog 1928:660:dialog-without-node|fail x1
+watchdog 1957:525:dialog-without-node|fail x1
+watchdog 1970:95:dialog-without-node|fail x1
+watchdog 1971:95:dialog-without-node|fail x1
+watchdog 1972:95:dialog-without-node|fail x1
+watchdog 2098:330:dialog-without-node|fail x1
