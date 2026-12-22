@@ -129,7 +129,10 @@ public partial class TerrainViewerApp
         long centreX = (long)Math.Floor(chart.X) - AreaGridSession.LocationOriginX + 40 * (origin.OriginY - origin.OriginX);
         long centreY = (long)Math.Floor(chart.Y) + 20 * (origin.OriginX + origin.OriginY);
         var hero = session.Chart.ToWorld(session.State.CommittedCell);
-        return PickHideRules.DeadBox(hero.X, hero.Y, centreX, centreY, (int)view.X, (int)view.Y);
+        // ARC-INPUT-2579: the map's size from map.prp, for the upper clamp and the empty-after-clamp rule of 0x4B9130 (a box that overlaps the map by one column or row is no box).
+        return _readyArea?.MapTiles is { } size
+            ? PickHideRules.DeadBox(hero.X, hero.Y, centreX, centreY, (int)view.X, (int)view.Y, size.Width, size.Height)
+            : PickHideRules.DeadBox(hero.X, hero.Y, centreX, centreY, (int)view.X, (int)view.Y);
     }
 
     /// <summary>The frontmost pickable object with an opaque drawn pixel under the screen point. A wall drawn faded
