@@ -336,7 +336,7 @@ Hypothesis tested: the hang needs **several Godot processes at once** (the owner
 the game beside agent shells. The count is the Godot processes in the stackshot's process list (the packaged game's binary is
 named `Arcanum Steamwoven`; a smoke or viewer run is named `Godot`), checked against the game logs, the unified log slice and
 the queue state. The queue itself never runs two Godot runs at once ([launch queue](toolchain.md#launch-queue-arc-dev-033)), so
-the largest possible count is two: the game (opened with `open`, outside the queue) plus one queue run.
+the largest count is two, assuming only one game (opened with `open`, outside the queue) and no other launch by hand: the game plus one queue run.
 
 | Hang | Godot at hang time | Kinds | Queue state | First stuck process | Evidence |
 |---|---|---|---|---|---|
@@ -349,18 +349,21 @@ the largest possible count is two: the game (opened with `open`, outside the que
 
 Findings:
 
-- In every incident with evidence (five of six) there was **exactly one Godot process, the owner's game, and never a second
-  one**: no smoke, viewer, headless or export run was alive at the first stuck fork. On 11-21 even the queue was idle, and on
-  11-28 the game had just begun to quit and the Godot count fell to 0 before the watchdog fired.
+- The counts above are **observed at the stackshot** (11-12, 11-15, 11-21, 11-25) or, for 11-28 only, rebuilt for the first stuck
+  fork from the game logs and the unified log. In those five incidents the Godot process seen was **exactly one, the owner's
+  game, never a second one**. For 11-12 and 11-15 a short smoke viewer that had exited before the stackshot cannot be excluded
+  at the fork onset (the context section records smoke viewers opening on 11-15), so the table limits itself to the sampled
+  moment there. Continuous evidence of a single Godot at the onset exists for 11-28 (no queue Godot run since 17:48) and 11-21
+  (queue idle).
 - The only other process kinds around were `dotnet` checks (11-12, 11-25, 11-28) or nothing (11-15, 11-21); the stuck child came
   from an agent shell or, on 11-28, from our own launcher tests, never from Godot.
 - 11-08 (the first reading had no game; the owner later said the game was open) cannot be counted: the report is gone and no
   queue log from that time is kept.
 
-Verdict: **refuted as a necessary condition** (the hang happens with one Godot, the game alone, and 11-21 shows it with no queue run
-at all). **Not decidable** whether several Godot instances raise the odds: six incidents, no hang counted with two Godots and no
+Verdict: **refuted as a necessary condition** (11-21 and 11-28 are continuous counterexamples: one Godot, the game alone, with no
+queue Godot run; the other three sampled rows agree). **Not decidable** whether several Godot instances raise the odds: six incidents, no hang counted with two Godots and no
 control sample of "two Godots, no hang" is recorded (that would need the queue's `window` run history, whose history the queue cuts at
-5000 lines, about a day). The mitigation order of #3496 therefore does not need to wait for a Godot-count rule: the common factors stay
+5000 lines, about a day). The 11-28 hang was on the Metal build, so it also answers the renderer A/B of #3145 (recorded by #3495, not here). The mitigation order of #3496 therefore does not need to wait for a Godot-count rule: the common factors stay
 a forked agent or test child plus the game open.
 
 ### Next steps (owner side unless noted)
