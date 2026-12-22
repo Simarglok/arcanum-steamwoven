@@ -37,7 +37,7 @@ public partial class AreaInventoryGridArea : Control
     public event Action<AreaInventoryHeld>? GambleEntered;
     /// <summary>ARC-MAGIC-1128: while <see cref="TargetPicking"/>, a left press on an item names it as the target (the item under the pointer, 0x575FA0 in mode 1, ledger IW44); nothing is lifted.</summary>
     public event Action<AreaInventoryHeld>? ItemPicked;
-    /// <summary>ARC-MAGIC-1128: a right release while <see cref="TargetPicking"/> cancels the cursor (the spell cursor's own cancel, SU9).</summary>
+    /// <summary>ARC-MAGIC-1128: a right release on an item acts as without the cursor (IW44b); on no item it cancels the cursor (not read).</summary>
     public event Action? PickCancelled;
     /// <summary>ARC-MAGIC-1128: a spell's cursor (mode 1) stands over this window: a press picks an item as the spell's target instead of lifting it.</summary>
     public bool TargetPicking { get; set; }
@@ -654,20 +654,25 @@ public partial class AreaInventoryGridArea : Control
         // ARC-UI-065: in the loot and steal windows the right release moves the item under it to the other side (IW36): a take, or in the
         // steal window a theft or a plant attempt; ARC-UI-064: in the barter window a buy or a sale. ARC-UI-052: it uses an item only in the
         // player's own window (mode 0, IW5).
-        if (TargetPicking) { Callable.From(() => PickCancelled?.Invoke()).CallDeferred(); return; }
+        // ARC-MAGIC-1337 (ledger IW44b): the original's right-release code (0x573850, subtype 3) never asks which interface mode is on top, so with the spell or
+        // item cursor over the window an item under the pointer is used or moved as with no cursor, and the cursor stays. A release on no item is not read
+        // (the unconsumed event may reach the game view's cancel, VC58): it keeps the project's cancel of the cursor.
+        void NoItem() { if (TargetPicking) Callable.From(() => PickCancelled?.Invoke()).CallDeferred(); }
         // ARC-UI-1765: the right release is the inventory modes' (IW36, modes 0 to 3); the service windows (5 and 6) ignore it.
-        if (ServiceLook) return;
+        if (ServiceLook) { NoItem(); return; }
         if (BarterLook)
         {
             if (AreaBarterArtLayout.RightRelease(_view, BarterHit(frame)) is { } trade) Callable.From(() => DropRequested?.Invoke(trade)).CallDeferred();
+            else NoItem();
             return;
         }
         if (LootLook)
         {
             if (AreaLootArtLayout.RightRelease(_view, LootHit(frame), Mode) is { } drop) Callable.From(() => DropRequested?.Invoke(drop)).CallDeferred();
+            else NoItem();
             return;
         }
-        if (AreaInventoryDrag.Press(_view, AreaInventoryDrag.HitTest(frame.X, frame.Y)) is not { } item) return;
+        if (AreaInventoryDrag.Press(_view, AreaInventoryDrag.HitTest(frame.X, frame.Y)) is not { } item) { NoItem(); return; }
         Callable.From(() => UseRequested?.Invoke(item)).CallDeferred();
     }
 

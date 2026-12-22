@@ -200,7 +200,10 @@ public sealed class AreaNpcStateScriptTests
             var plain = Row(1, 824);
             var talker = Row(2, 824, dialog: 1100);
             var rules = session.Rules.Scripts;
-            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, Host(session, content, null, plain).RunHeartbeat(plain, ScrPoint.Heartbeat, rules).Outcome, "no dialog element: left unapplied before anything applies");
+            // ARC-SCRIPT-3626 (TZ97): an NPC with no dialog element gets it made by the write.
+            var made = Host(session, content, null, plain);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, made.RunHeartbeat(plain, ScrPoint.Heartbeat, rules).Outcome, "no dialog element: made by the write");
+            Assert.AreEqual(1200, made.Slot(new ScrObjectRef(1, AreaUseScriptHost.EntityId(plain)), ScrPoint.Dialog)?.Script);
             var host = Host(session, content, null, talker);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(talker, ScrPoint.Heartbeat, rules).Outcome);
             Assert.AreEqual(1200, host.Slot(new ScrObjectRef(1, AreaUseScriptHost.EntityId(talker)), ScrPoint.Dialog)?.Script);

@@ -106,6 +106,8 @@ public enum AiExecutorReason
     PickedUp,
     /// <summary>ARC-DEV-209 (GT49): the walk met a closed idle door and pushed the opener goal 11.</summary>
     DoorPush,
+    /// <summary>ARC-COMBAT-5212 (0x4288A0 node 11): a no-walk hero run met a window on its step and pushed goal 14.</summary>
+    WindowPush,
 }
 
 /// <summary>
