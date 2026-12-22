@@ -57,6 +57,9 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    `./arcanum tidy --apply --strict` (removes this workspace's regenerable ignored
    caches; prints each other ignored path as `blocks Orca cleanup`, exit 1: resolve
    it or name it in the report, [cleanup](../../../docs/workflow/orca.md#cleanup)).
+   In a Claude CLI session (`claude --worktree`) run the same tidy after the merge
+   and name the worktree path in the report; the owner removes the worktree
+   ([policy](../../../docs/workflow/build-retention.md#worktree-pile-up-policy-arc-dev-3062)).
    Put its output in the report. Before `worker_done`, after taking the review report
    (and any re-review) of a review worker you started: release it with
    `orca orchestration worker-release --dispatch <review dispatch>` (Orca keeps a
