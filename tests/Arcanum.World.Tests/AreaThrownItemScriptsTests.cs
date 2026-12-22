@@ -768,14 +768,14 @@ public sealed class AreaThrownItemScriptsTests
     }
 
     [TestMethod]
-    public void A_change_script_of_the_made_critter_at_a_point_it_has_no_element_for_is_left_out_and_noted()
+    public void A_change_script_of_the_made_critter_at_a_point_it_has_no_element_for_makes_the_element()
     {
         WithRig(MadeChangeEmptyScript, (session, rig) =>
         {
             rig.CritterScript = CalleeFlagScript;
             var ran = rig.Run();
-            Assert.AreEqual(AreaThrownItemOutcome.Stopped, ran.Outcome, ran.Detail);
-            StringAssert.Contains(ran.Detail, "slot of the made critter could not be kept");
+            // ARC-SCRIPT-3626 (TZ97): the write makes the missing element of the made critter (an NPC).
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
             Assert.IsNotNull(ran.Critter);
             return 0;
         });

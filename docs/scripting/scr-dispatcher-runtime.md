@@ -570,7 +570,7 @@ pre-made heroes' heartbeat scripts 1781..1792 ([character creation evidence](../
   `AreaScriptWorld.Kill` and an NPC's toggle as the map change `obj.off`.
 - **Rewritten will-KOS slot** (ARC-SCRIPT-3716, ledger TZ22, TZ23): a slot a run writes at an NPC's will-KOS point (22) is kept as
   map changes like the other kept points, and the will-KOS run reads it. A write at the heartbeat point of an NPC that loads no
-  element there makes the element from zeros (scripts 2707 and 2706); a missing element anywhere else still leaves the run unapplied.
+  element there makes the element from zeros (scripts 2707 and 2706); a missing element of an NPC at any other point the host keeps is made the same way (#3626); another object type still leaves the run unapplied.
 
 ## Critter vicinity and the dialog point in call-ex (ARC-SCRIPT-047, set S17)
 
