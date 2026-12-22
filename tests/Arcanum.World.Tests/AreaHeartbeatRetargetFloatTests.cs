@@ -12,7 +12,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-SCRIPT-1905 (leftovers of ARC-SCRIPT-1815, ledger HPS7): assign object into the run's triggerer or attachee, and the float line of a heartbeat, dying, bust or taking-damage run, through the use-script host.
+/// ARC-SCRIPT-1905 (leftovers of ARC-SCRIPT-1815, ledger HPS7): assign object into the run's triggerer or attachee, and the float line of a dying and a taking-damage run (the heartbeat's float is HPS3's; no installed bust script floats), through the use-script host.
 /// Synthetic scripts of the shapes the installed data reaches (heartbeats 1355 and 2798 assign the triggerer, the bust script 1734 the attachee; floats at heartbeat, dying 1528 and 1961, taking damage 1811).
 /// </summary>
 [TestClass]
@@ -71,7 +71,7 @@ public sealed class AreaHeartbeatRetargetFloatTests
         new(session, 1, shown, [], content, new AreaScriptWorld(() => new CellCoord(12, 21), _ => false, _ => null, () => null));
 
     [TestMethod]
-    public void A_heartbeat_that_assigns_its_triggerer_runs_and_keeps_the_npcs_own_slot()
+    public void A_heartbeat_that_assigns_its_triggerer_runs_whole()
     {
         With((session, content) =>
         {
@@ -84,7 +84,7 @@ public sealed class AreaHeartbeatRetargetFloatTests
     }
 
     [TestMethod]
-    public void A_heartbeat_that_assigns_its_attachee_runs_and_the_slot_write_stays_the_npcs_own()
+    public void A_heartbeat_that_assigns_its_attachee_runs_whole()
     {
         With((session, content) =>
         {
@@ -97,7 +97,7 @@ public sealed class AreaHeartbeatRetargetFloatTests
     }
 
     [TestMethod]
-    public void A_bust_script_that_assigns_its_attachee_runs_and_the_slot_write_stays_the_objects_own()
+    public void A_bust_script_that_assigns_its_attachee_runs_whole()
     {
         With((session, content) =>
         {
