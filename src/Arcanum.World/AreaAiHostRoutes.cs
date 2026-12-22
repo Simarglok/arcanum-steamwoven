@@ -479,7 +479,7 @@ public sealed partial class AreaAiHost
         ArgumentException.ThrowIfNullOrEmpty(npc);
         if (!_npcs.TryGetValue(npc, out var row) || Gone(npc) || Status(npc) is not { IsDead: true } || Tile(npc) is not { } from || !PlaceHeld(cell, heroCellHeld: true)) return false;
         if (from == cell) return true;
-        Movers.Restore(npc, row.Row.Key, row.Origin, cell, Movers.FacingOf(npc, NeighborDirection.XPlus));
+        Movers.Restore(npc, row.Row.Key, row.Origin, cell, Movers.FacingOf(npc, NeighborDirection.XPlus), row.MapOffset);
         RecordPlace(npc);
         _notices.Add(new(AreaAiNoticeKind.Entered, npc, null) { Cell = cell, Body = true });
         return true;
@@ -563,7 +563,7 @@ public sealed partial class AreaAiHost
 
     private void Place(string npc, AreaAiNpc row, CellCoord cell)
     {
-        Movers.Restore(npc, row.Row.Key, row.Origin, cell, Movers.FacingOf(npc, NeighborDirection.XPlus));
+        Movers.Restore(npc, row.Row.Key, row.Origin, cell, Movers.FacingOf(npc, NeighborDirection.XPlus), row.MapOffset);
         RecordPlace(npc);
         NoteEntered(npc, cell);
     }
@@ -611,7 +611,7 @@ public sealed partial class AreaAiHost
         else
         {
             var row = _npcs[npc];
-            Movers.Restore(npc, row.Row.Key, row.Origin, last, Movers.FacingOf(npc, NeighborDirection.XPlus));
+            Movers.Restore(npc, row.Row.Key, row.Origin, last, Movers.FacingOf(npc, NeighborDirection.XPlus), row.MapOffset);
             RecordPlace(npc);
         }
         if (!scripted) foreach (var tile in tiles) _notices.Add(new(AreaAiNoticeKind.Entered, npc, null) { Cell = tile });
