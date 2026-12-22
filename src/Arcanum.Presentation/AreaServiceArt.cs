@@ -35,7 +35,7 @@ public static class AreaServiceArtLayout
     public static readonly (int X, int Y, int Width, int Height) NamePlate = (124, 25, 223, 55);
 
     /// <summary>ARC-UI-1820: whether the image of an art of <paramref name="width"/> × <paramref name="height"/> pixels, at half size and at its corner, lies inside <see cref="NamePlate"/> with a
-    /// two unit margin (the plate's bevel and ink line), so no picture cuts into the generated plate's edge.</summary>
+    /// two unit margin (the plate's bevel and ink line), so no picture cuts into the edge of the frame art's own plate.</summary>
     public static bool ImageFitsNamePlate(int width, int height)
     {
         var (x, y, w, h) = ImageRect(width, height);
