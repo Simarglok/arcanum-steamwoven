@@ -81,6 +81,32 @@ public sealed class AreaMapPlansTests
         Assert.IsTrue(report.Issues.Any(i => i.Code == AreaErrorCode.AmbiguousSource && i.Stage == AreaStage.Appearance));
     }
 
+    [TestMethod, DoNotParallelize]
+    public void A_mobile_digest_is_kept_while_the_aggregate_is_unchanged_and_made_again_after_it_changes()
+    {
+        // ARC-WORLD-4984: the plan's digest of the map-wide mobile file comes from the process's memo only for the same file identity.
+        Write("maps/mobs/map.prp", Properties());
+        var aggregate = "maps/" + WorldCatalog.AggregateName("mobs");
+        Write(aggregate, new byte[16]);
+        AreaMapPlans.ForgetMobileDigests();
+        AreaMapMobileDigest Digest(WorldLoaderOptions? options = null)
+        {
+            using var stack = Stack(); var catalog = WorldCatalog.Open(stack, options);
+            return AreaMapMobileMemo.Read(catalog, catalog.Find("mobs")!);
+        }
+        var first = Digest();
+        Assert.AreEqual((WorldMobileSource.Aggregate, 0), (first.Source, first.Count));
+        Assert.AreSame(first, Digest(), "an unchanged file is not read again");
+        Assert.AreNotSame(first, Digest(new WorldLoaderOptions()), "a catalogue under its own options reads the file");
+        Write(aggregate, Enumerable.Repeat((byte)1, 16).ToArray());
+        var changed = Digest();
+        Assert.AreNotSame(first, changed, "a rewritten file of the same size is read again");
+        Assert.AreSame(changed, Digest());
+        AreaMapPlans.ForgetMobileDigests();
+        Assert.AreNotSame(changed, Digest(), "a forgotten digest is made again");
+        AreaMapPlans.ForgetMobileDigests();
+    }
+
     private ContentStack Stack()
     {
         var discovery = ContentMountPlan.Discover(_root, "Mod");
