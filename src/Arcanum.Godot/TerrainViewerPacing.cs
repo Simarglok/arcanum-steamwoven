@@ -30,6 +30,7 @@ public partial class TerrainViewerApp
     private void PaceFrames()
     {
         if (PacingAutomated) { if (Engine.MaxFps != 0) Engine.MaxFps = 0; return; }
+        if (ProbeOwnsCap) { var fixedCap = ProbeFixedCap; if (Engine.MaxFps != fixedCap) Engine.MaxFps = fixedCap; return; } // ARC-RENDER-3413 probe
         var now = PacingNow(); var camera = _camera?.State;
         // A walking or turning actor (a click route with a still camera) is activity as well:
         // it raises the frame cap to the display rate and the status refresh to 10 Hz.

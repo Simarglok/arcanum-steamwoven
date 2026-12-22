@@ -372,6 +372,7 @@ public partial class TerrainViewerApp : Node
     private void ProcessViewerFrame(double delta)
     {
         RecordFrameCost(); // ARC-DEV-3128
+        ProbeFrame(delta);
         PaceFrames();
         SyncControllerPrompts();
         TickAudio();

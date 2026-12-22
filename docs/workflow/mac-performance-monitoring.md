@@ -12,7 +12,7 @@ tool **does**; its numbers are not a baseline. Tools marked *not run* were not p
 
 The viewer caps its own frame rate: 60 fps when idle, the display's refresh rate while input is held or recent, the
 camera moves or the hero walks (`FramePacingPolicy`). A steady 60 while standing is that cap, not the limit of the
-machine. Read **frame time p95** and **GPU time**, and compare runs doing the same actions.
+machine. Under that cap the frame-start p95 is about 19 ms by itself, not 16.7 ([intervals under the cap](../rendering/area-viewer.md)). Read **frame time p95** and **GPU time**, and compare runs doing the same actions.
 
 ## Setup
 
