@@ -9,9 +9,9 @@ public partial class TerrainViewerApp
     // ARCANUM_PACING_PROBE is set to a comma list of: "vsync-off" (vsync disabled), "cap0" (no engine cap),
     // "cap60" (a fixed engine cap of 60, no correction), "record" (only record). Every ProbeSeconds a summary
     // line "ARC-RENDER-3413 probe ..." is printed with the intervals of two clocks (the frame-start ticks and the
-    // engine's own delta), the cap in force and the vsync mode, so the limiter, vsync and the measuring clock are
-    // told apart from one run: intervals on the vblank grid with mixed 2/3/4 vblanks are the limiter against
-    // vsync; intervals off the grid are the clock; a delta that disagrees with the ticks is the clock.
+    // engine's own delta), the cap in force and the vsync mode. Compare modes run after run: the same intervals with
+    // vsync off point away from vsync; a delta that disagrees with the ticks points at the measuring clock. The
+    // bins are rounded callback-to-callback intervals, not presentation times: they bound, not prove, a cause.
     private const double ProbeSeconds = 5;
     private string[] _probeModes = Array.Empty<string>(); private bool _probeRead;
     private readonly FrameIntervalStats _probeTicks = new(), _probeDelta = new();

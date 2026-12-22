@@ -227,10 +227,11 @@ Crash Site standing still, the development build, `--kind solo`, 2026-12-22):
 Reading the table: the vblank bins are the frame-start intervals rounded to the nearest vblank (a callback-to-callback
 time, not a measured presentation time); `delta` is the engine's own frame delta. What the sweep supports: (1) the
 engine limiter's cap sets the interval, and the cap with a 60 FPS mean (the correction converges to 108-114) sits at a
-cliff between the 2-vblank and the 4-vblank plateaus: caps 80-140 move the interval 4v, 4v, 3v+4v, 3v, 3v+2v, 2v+3v. A
-sleep of the full `1/cap` on top of 4-7 ms of work fits those six rows (the sum lands in the 3rd vblank at cap 110) but
-not the fixed cap 60, which gave 3 vblanks and then 5-6, so the limiter's phase against the vblank is not understood
-there. (2) Vsync is not the cause: with vsync off the intervals, the cap in force and the p95 are the same. (3) The
+cliff between the 2-vblank and the 4-vblank plateaus: caps 80-140 move the interval 4v, 4v, 3v+4v, 3v, 3v+2v, 2v+3v. The
+limiter does not compensate the frame's work in a way these data pin down: the bins at caps 80-140 move with the cap,
+but a simple "sleep `1/cap` plus 4-7 ms of work" does not fit every row (cap 100 predicts 14-17 ms, all 3v, yet showed
+3v+4v) and not the fixed cap 60 (3 vblanks, then 5-6), so the limiter's phase against the vblank is not understood.
+(2) Vsync is not the cause: with vsync off the intervals, the cap in force and the p95 are the same. (3) The
 frame-start clock is jittery within a vblank bin: its p95 (19 ms) is 1-2 ms above the engine delta's (16.7-18.1 ms);
 the cause (sleep wake-up against vblank wake-up) is a hypothesis, no timing of the presentation itself was taken.
 (4) A cap of 120 gives p95 17 ms but 15-20 % of the frames on 2 vblanks and 62-65 FPS, so the mean rises above the
@@ -239,8 +240,8 @@ cap: no cap tried holds both 60 FPS and p95 16.7 ms. A fixed cap from the vblank
 rate correction, so the rate correction stays.
 
 Target restated (bounded to the measurements above): standing at the 60 cap, at least 94 % of the intervals are one frame period (3 vblanks at 180 Hz) and
-the engine-clock p95 is at most one vblank over it (16.7 + 5.6 = 22.2 ms; measured 16.7-18.1 ms). With this limiter the frame-start p95 stays near 16.7 ms plus about 3 ms; an exact p95 of 16.7 ms needs an
-own limiter that waits for the vblank (a larger change, not built).
+the engine-clock p95 is at most one vblank over it (16.7 + 5.6 = 22.2 ms; measured 16.7-18.1 ms). With this limiter the frame-start p95 stays near 16.7 ms plus about 3 ms; an exact p95 of 16.7 ms might be reached by an
+own limiter that waits for the vblank (a proposal, not built or tried).
 
 ## Independent synthetic checks
 
