@@ -116,6 +116,10 @@ public sealed partial class GameSessionOwner
         return alignment;
     }
 
+    // ARC-WORLD-5093: the hero's alignment as the alignment step 0x45DC90 compares it with a victim's below 0 (a theft and a kill): through the getter 0x4B0490, the stored value under the
+    // effect list, clamped. The step's change and its bound stay on the stored value. The callers hold a hero.
+    private int HeroStepAlignment() => HeroStoredStat(ScriptStatAlignment, _effects.Entries, _effects.Definitions)!.Value;
+
     // The stored base stat a script wrote into the NPC, else <paramref name="built"/>: clamped as the getter does (one set lookup when nothing is written).
     private int WrittenCritterStat(string entity, int stat, int built) =>
         QueryCritterIndexedWrites(entity).Stats.TryGetValue(stat, out var written) ? ClampStoredScriptStat(stat, written, []) : built;

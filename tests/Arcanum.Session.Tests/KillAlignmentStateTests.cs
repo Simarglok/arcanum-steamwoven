@@ -89,6 +89,22 @@ public sealed class KillAlignmentStateTests
         Assert.AreEqual(-10, Alignment(shifted), "100 written + 100 effect = 200");
     }
 
+    // ARC-WORLD-5093: for a victim below 0 the step 0x45DC90 compares the hero's alignment through the getter 0x4B0490 (under the effect list), and changes the stored one.
+    // Victim -200: change -10, bound -300.
+    [TestMethod]
+    [DataRow(-100, -150, -110, DisplayName = "effective -250 is no better than the victim: the stored -100 moves")]
+    [DataRow(-250, 100, -250, DisplayName = "effective -150 is better than the victim: the stored -250 stays")]
+    [DataRow(-295, 50, -300, DisplayName = "effective -245: the stored -295 stops at the bound")]
+    [DataRow(-300, 50, -300, DisplayName = "the bound is tested on the stored value, not on the effective -250")]
+    public void TheHerosEffectiveAlignmentIsComparedAndTheStoredOneChanged(int stored, int effect, int expected)
+    {
+        using var owner = Owner(heroAlignment: stored);
+        var rule = new SessionEffectDefinition(216, [new(EffectAttributeKind.Stat, 19, EffectChangeOperator.Add, effect)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddHeroEffect(owner.Version, rule, EffectCause.Item).Disposition);
+        KillByHero(owner, Combat(-200));
+        Assert.AreEqual(expected, Alignment(owner));
+    }
+
     [TestMethod]
     public void AHeroKillMovesTheHerosAlignmentTowardsTheVictimsWithoutTheSecondHalving()
     {
