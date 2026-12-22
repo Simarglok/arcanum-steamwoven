@@ -95,8 +95,9 @@ public sealed class SessionHeroState
         int alignment, StatEffectDefinition? raceEffect, StatEffectDefinition? genderEffect, int experience = 0,
         SessionHeroAdvancement? advancement = null, ImmutableArray<SessionInnateSkillChange> innateSkills = default, FateState fate = default,
         int background = 0, int backgroundDescription = 0, ImmutableArray<byte> playerName = default, int portrait = 0,
-        ImmutableArray<int> resistances = default, int? age = null)
+        ImmutableArray<int> resistances = default, int? age = null, bool itemStolen = false)
     {
+        ItemStolen = itemStolen;
         Resistances = resistances.IsDefault ? SessionHeroLimits.NoResistances : resistances; Age = age;
         Background = background; BackgroundDescription = backgroundDescription;
         PlayerName = playerName.IsDefault ? [] : playerName; Portrait = portrait;
@@ -141,42 +142,47 @@ public sealed class SessionHeroState
     /// <summary>ARC-MAGIC-1658: the PC's stored age (base stat 25, which only the character window shows): a pre-made hero's from its prototype; null for a hero whose age the session has not read (a save of schema 98 or before: the
     /// TraitIdx component adds to a stored value, so it is not ready for it).</summary>
     public int? Age { get; }
+    /// <summary>ARC-AI-5088 (ledger PP6): critter flags 2 bit 0x01 of the PC, "item stolen", set by an NPC thief's steal that moved something and cleared by the PC's own inventory open</summary>
+    public bool ItemStolen { get; }
+    /// <summary>The same hero with the "item stolen" mark set or cleared (ARC-AI-5088).</summary>
+    internal SessionHeroState WithItemStolen(bool itemStolen) =>
+        new(Prototype, Race, Gender, [.. Stats], Level, UnspentPoints, Alignment, RaceEffect, GenderEffect, Experience, Advancement, InnateSkills, Fate, Background, BackgroundDescription, PlayerName, Portrait, Resistances, Age, itemStolen);
 
     /// <summary>The same hero with a new level, experience and unspent points (an experience award).</summary>
     internal SessionHeroState WithExperience(int level, int experience, int unspentPoints) =>
-        new(Prototype, Race, Gender, [.. Stats], level, unspentPoints, Alignment, RaceEffect, GenderEffect, experience, Advancement, InnateSkills, Fate, Background, BackgroundDescription, PlayerName, Portrait, Resistances, Age);
+        new(Prototype, Race, Gender, [.. Stats], level, unspentPoints, Alignment, RaceEffect, GenderEffect, experience, Advancement, InnateSkills, Fate, Background, BackgroundDescription, PlayerName, Portrait, Resistances, Age, ItemStolen);
 
     /// <summary>The same hero with new stored stats, level, experience, unspent points and advancement (a scheme's purchases).</summary>
     internal SessionHeroState With(int[] stats, int level, int experience, int unspentPoints, SessionHeroAdvancement advancement) =>
-        new(Prototype, Race, Gender, stats, level, unspentPoints, Alignment, RaceEffect, GenderEffect, experience, advancement, InnateSkills, Fate, Background, BackgroundDescription, PlayerName, Portrait, Resistances, Age);
+        new(Prototype, Race, Gender, stats, level, unspentPoints, Alignment, RaceEffect, GenderEffect, experience, advancement, InnateSkills, Fate, Background, BackgroundDescription, PlayerName, Portrait, Resistances, Age, ItemStolen);
 
     /// <summary>The same hero with a new stored alignment (ARC-WORLD-067).</summary>
     internal SessionHeroState WithAlignment(int alignment) =>
-        new(Prototype, Race, Gender, [.. Stats], Level, UnspentPoints, alignment, RaceEffect, GenderEffect, Experience, Advancement, InnateSkills, Fate, Background, BackgroundDescription, PlayerName, Portrait, Resistances, Age);
+        new(Prototype, Race, Gender, [.. Stats], Level, UnspentPoints, alignment, RaceEffect, GenderEffect, Experience, Advancement, InnateSkills, Fate, Background, BackgroundDescription, PlayerName, Portrait, Resistances, Age, ItemStolen);
 
     /// <summary>The same hero with new fate points and armed fates (ARC-WORLD-054).</summary>
     internal SessionHeroState WithFate(FateState fate) =>
-        new(Prototype, Race, Gender, [.. Stats], Level, UnspentPoints, Alignment, RaceEffect, GenderEffect, Experience, Advancement, InnateSkills, fate, Background, BackgroundDescription, PlayerName, Portrait, Resistances, Age);
+        new(Prototype, Race, Gender, [.. Stats], Level, UnspentPoints, Alignment, RaceEffect, GenderEffect, Experience, Advancement, InnateSkills, fate, Background, BackgroundDescription, PlayerName, Portrait, Resistances, Age, ItemStolen);
 
     /// <summary>The same hero with a new background and description number (ARC-WORLD-097).</summary>
     internal SessionHeroState WithBackground(int background, int description) =>
-        new(Prototype, Race, Gender, [.. Stats], Level, UnspentPoints, Alignment, RaceEffect, GenderEffect, Experience, Advancement, InnateSkills, Fate, background, description, PlayerName, Portrait, Resistances, Age);
+        new(Prototype, Race, Gender, [.. Stats], Level, UnspentPoints, Alignment, RaceEffect, GenderEffect, Experience, Advancement, InnateSkills, Fate, background, description, PlayerName, Portrait, Resistances, Age, ItemStolen);
 
     /// <summary>The same hero with a new stored resistance array (ARC-MAGIC-1658).</summary>
     internal SessionHeroState WithResistances(ImmutableArray<int> resistances) =>
-        new(Prototype, Race, Gender, [.. Stats], Level, UnspentPoints, Alignment, RaceEffect, GenderEffect, Experience, Advancement, InnateSkills, Fate, Background, BackgroundDescription, PlayerName, Portrait, resistances, Age);
+        new(Prototype, Race, Gender, [.. Stats], Level, UnspentPoints, Alignment, RaceEffect, GenderEffect, Experience, Advancement, InnateSkills, Fate, Background, BackgroundDescription, PlayerName, Portrait, resistances, Age, ItemStolen);
 
     /// <summary>The same hero with a new stored age (ARC-MAGIC-1658).</summary>
     internal SessionHeroState WithAge(int age) =>
-        new(Prototype, Race, Gender, [.. Stats], Level, UnspentPoints, Alignment, RaceEffect, GenderEffect, Experience, Advancement, InnateSkills, Fate, Background, BackgroundDescription, PlayerName, Portrait, Resistances, age);
+        new(Prototype, Race, Gender, [.. Stats], Level, UnspentPoints, Alignment, RaceEffect, GenderEffect, Experience, Advancement, InnateSkills, Fate, Background, BackgroundDescription, PlayerName, Portrait, Resistances, age, ItemStolen);
 
     /// <summary>The same hero with another race, gender, their innate stat effects and their innate skill changes (ARC-MAGIC-1658: the race and gender cases of the stat setter).</summary>
     internal SessionHeroState WithInnate(CharacterRace race, CharacterGender gender, StatEffectDefinition? raceEffect, StatEffectDefinition? genderEffect, ImmutableArray<SessionInnateSkillChange> innateSkills) =>
-        new(Prototype, race, gender, [.. Stats], Level, UnspentPoints, Alignment, raceEffect, genderEffect, Experience, Advancement, innateSkills, Fate, Background, BackgroundDescription, PlayerName, Portrait, Resistances, Age);
+        new(Prototype, race, gender, [.. Stats], Level, UnspentPoints, Alignment, raceEffect, genderEffect, Experience, Advancement, innateSkills, Fate, Background, BackgroundDescription, PlayerName, Portrait, Resistances, Age, ItemStolen);
 
     /// <summary>The same hero with a new player name (ARC-UI-033).</summary>
     internal SessionHeroState WithPlayerName(ImmutableArray<byte> name) =>
-        new(Prototype, Race, Gender, [.. Stats], Level, UnspentPoints, Alignment, RaceEffect, GenderEffect, Experience, Advancement, InnateSkills, Fate, Background, BackgroundDescription, name, Portrait, Resistances, Age);
+        new(Prototype, Race, Gender, [.. Stats], Level, UnspentPoints, Alignment, RaceEffect, GenderEffect, Experience, Advancement, InnateSkills, Fate, Background, BackgroundDescription, name, Portrait, Resistances, Age, ItemStolen);
 }
 
 /// <summary>The hero domain of one owner: its saved fields and the character owner built from them.</summary>
@@ -223,7 +229,7 @@ internal sealed class HeroDomain
     /// <summary>The hero built from a state's own fields (null as <see cref="Build"/> is).</summary>
     internal static HeroDomain? BuildFrom(SessionHeroState state) =>
         Build(state.Prototype, state.Race, state.Gender, state.Stats, state.Level, state.UnspentPoints, state.Alignment, state.RaceEffect, state.GenderEffect, state.Experience,
-            state.Advancement, state.InnateSkills, state.Fate, state.Background, state.BackgroundDescription, state.PlayerName, state.Portrait, state.Resistances, state.Age);
+            state.Advancement, state.InnateSkills, state.Fate, state.Background, state.BackgroundDescription, state.PlayerName, state.Portrait, state.Resistances, state.Age, state.ItemStolen);
 
     internal static string KitEntity(int index) => KitPrefix + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -243,7 +249,7 @@ internal sealed class HeroDomain
     internal static HeroDomain? Build(int prototype, CharacterRace race, CharacterGender gender, IReadOnlyList<int>? stats,
         int level, int unspentPoints, int alignment, StatEffectDefinition? raceEffect, StatEffectDefinition? genderEffect, int experience,
         SessionHeroAdvancement? advancement, IReadOnlyList<SessionInnateSkillChange>? innateSkills, FateState fate = default, int background = 0,
-        int backgroundDescription = 0, IReadOnlyList<byte>? playerName = null, int portrait = 0, ImmutableArray<int> resistances = default, int? age = null)
+        int backgroundDescription = 0, IReadOnlyList<byte>? playerName = null, int portrait = 0, ImmutableArray<int> resistances = default, int? age = null, bool itemStolen = false)
     {
         if (!resistances.IsDefault && resistances.Length != SessionHeroLimits.ResistanceCount || age < 0) return null;
         if (background is < SessionHeroLimits.MinBackground or > SessionHeroLimits.MaxBackground) return null;
@@ -273,7 +279,7 @@ internal sealed class HeroDomain
         if (created.Owner is not { } owner) return null;
         for (var index = 0; index < values.Length; index++)
             if (owner.SetBase(SessionHeroLimits.StoredStats[index], values[index]).Disposition == CharacterStatsDisposition.Rejected) return null;
-        return new(new(prototype, race, gender, values, level, unspentPoints, alignment, raceEffect, genderEffect, experience, advancement, skills, fate, background, backgroundDescription, [.. playerName ?? []], portrait, resistances, age), owner);
+        return new(new(prototype, race, gender, values, level, unspentPoints, alignment, raceEffect, genderEffect, experience, advancement, skills, fate, background, backgroundDescription, [.. playerName ?? []], portrait, resistances, age, itemStolen), owner);
     }
 
     /// <summary>The DLG reply-eligibility facts of this hero (see <see cref="GameSessionOwner.QueryHeroDialogFacts"/>).</summary>

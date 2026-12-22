@@ -38,7 +38,7 @@ ARC-SCRIPT-006 coverage refinement ([consequences in the session state](../scrip
 |---|---|---|
 | FR-DIALOG-002 | LF/GF/RE conditions read the session state; the next conversation's answers change after the first (synthetic test) | PC facts are diagnostic; AL/IN/MM are not in the session |
 | FR-SCRIPT-003 | The AREA viewer session starts with the original GF domain 0..3199, all false (the original zeroes 100 flag words, F0); DLG writes survive a cave trip and a snapshot | Timers, SCR state and a save file are absent |
-| FR-SCRIPT-004 | Quest states 1000..1999 and rumors 1000..2999 in the session by the original's rules (F0: growth only, general completion, botched mark, time); QU raises the NPC's reaction (41 / +10); completion gives quest-level experience from `gamequest.mes` (ARC-WORLD-030) | The alignment change of a completion is applied in the session (ARC-SCRIPT-2956; the item-script move #5100 and the giver reaction of script runs #5099 are open); the journal and other quest data are absent; the viewer does not pass experience data to the session |
+| FR-SCRIPT-004 | Quest states 1000..1999 and rumors 1000..2999 in the session by the original's rules (F0: growth only, general completion, botched mark, time); QU raises the NPC's reaction (41 / +10); completion gives quest-level experience from `gamequest.mes` (ARC-WORLD-030) | The alignment change of a completion is applied in the session (ARC-SCRIPT-2956; the item-script move, ARC-SCRIPT-5100; the giver reaction of a script run's quest, ARC-SCRIPT-5099, is applied for an NPC attachee of the shown map); the journal and other quest data are absent; the viewer does not pass experience data to the session |
 
 <a id="fr-dialog-001"></a>
 

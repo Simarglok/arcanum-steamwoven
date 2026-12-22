@@ -4,6 +4,7 @@
 frame with an analytic alpha; generation (Codex, rule E, rule F) is only for parts the pack lacks. The pack's frames of these nine arts are good (a painted hand, dice with their dots, the brass ring, green and red corners): nothing is generated.
 
     python3 -B tools/steamwoven_ui/parchment_kit.py build [--out DIR] [--only NAME,...] [--dry-run] [--local-root DIR]    (the nine parts -> masters/ and provenance/rule/)
+    python3 -B tools/steamwoven_ui/parchment_kit.py pages [--out DIR] [--only NAME,...] [--dry-run] [--local-root DIR]    (ARC-UI-3310: the page-turn arrows and the bookmark buttons, 24 parts -> masters/ and provenance/rule/)
     python3 -B tools/steamwoven_ui/parchment_kit.py sheet --out FILE [--zoom N] [--local-root DIR]                       (original | the new part on a wood stand-in, English labels; needs ImageMagick)
     python3 -B tools/steamwoven_ui/parchment_kit.py self-test
 
@@ -15,6 +16,13 @@ The parts (TRD SWI-KIT-5; all at the face's size, 288 x 156 px, the 80 x 43 unit
 The alpha is analytic (no stair of old pixels, no old background): the union of the ring's ellipse and the four corner triangles. The old frame is a rectangle: between the gold ring and the four dark corners it holds old WOOD, which on the new
 wood of the window surface would be a patch (owner decision, #3101). The ring's ellipse has semi-axes `RING` px; the corners are the rectangle minus a larger ellipse (`CORNER`: the ellipse fitted on the original to the inner edges of its four dark corners, ARC-UI-3290: 160 x 98 against the ring's 141 x 78
 on the 2880 px master, here scaled to the 288 px frame); both edges are anti-aliased by `SAMPLES` x `SAMPLES` samples per pixel, the rectangle's own edges stay hard. The soft shadow of the oval on the wood is the surface's (`surface_compose.py` `disc_boxes`, #3249), not the part's.
+
+ARC-UI-3310 (slice 5c) adds the second family of this tool, `pages`: the four page-turn arrows of the logbook and the reading window (arts 272, 273, 495, 496: 18 x 22 units, an outline arrow and a ribbon on a flat patch of the page,
+three frames) and the two round bookmark buttons (751, 752: 23 x 23 units, a dark button with a blue tick or a red cross in a thin brass ring, three frames). By the same pack-first rule the part of every state is the old HD pack's frame
+(idle f000, pressed f001, hover f002; the original's and the pack's pressed and hover frames of the four arrows are the same picture): the arrows are the frame resampled to the master, opaque (the patch is a piece of the page and is
+as light as the kit page around it), the bookmark buttons the frame cut to the ring's circle by the analytic round alpha of `school_kit.round_part` (owner decision of #3204, 2026-11-25: round buttons take the pack's frames as they
+are). Per button `plate.<name>` (idle), `plate.<name>_hover` and `plate.<name>_pressed` (the pack's frame of that state in full: laid over the idle face it replaces it), and `glyph.<name>` (an EMPTY layer at the plate's size: the symbol
+is in the frame). The pack frames match the original's at the original's own pixel grid (the 4 x 4 box average of the pack frame differs from the original frame by 0.2 to 0.5 grey levels at offset 0 for the idle frames, no shift at all).
 Nothing here holds art: every picture is read from and written to the ignored `local/`. Standard library only (`pngio.py`); ImageMagick for the resampling and `sheet`.
 Exit 0 = done, 1 = a check failed, 2 = an input could not be used.
 """
@@ -33,11 +41,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import pngio, prompt_library
+    from . import pngio, prompt_library, school_kit
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE))
     import pngio  # type: ignore
     import prompt_library  # type: ignore
+    import school_kit  # type: ignore
 
 TOOL_VERSION = 2
 UNITS = (80, 43)                 # the original frame, in units
@@ -183,6 +192,259 @@ def record_of(ident: str, local: Path, image_path: Path) -> dict:
             "image_sha256": sha256_file(image_path), "image_size": list(MASTER), "run_by": "agent"}
 
 
+# --- the page buttons (ARC-UI-3310, slice 5c) ----------------------------------------------------------------------------
+
+PAGE_STATE_FRAMES = {"idle": 0, "hover": 2, "pressed": 1}   # the pack's frame of each state (the original's order: f0 idle, f1 pressed, f2 hover)
+BOOKMARK_CIRCLE = (23, 23, 11.55, 11.55, 11.4, 0.4)   # art size in units, the ring's centre and outer gold radius in units (centre: the opaque shape of the original's frames fitted by lattice, 11.55 / 11.55; radius 11.4: the cut at 11.8 keeps the brass ring's whole mass, the sum of R - B over the ring zone 10.4 to 12.2 units equal to the original's within 1 %, where 11.2 kept 85 %), the half unit of the dark outline the cut keeps
+ARROW_MASTER = (66, 78)          # 18 x 22 units at 3.6 px per unit, snapped to the 6 px grid (kit.json)
+BOOKMARK_MASTER = (84, 84)       # 23 x 23 units, the same rule
+
+
+@dataclass(frozen=True)
+class PageButton:
+    art: int
+    folder: str        # the census frame folder (`census/frames/<folder>/f<n>.png`)
+    name: str          # `plate.<name>`, the pack's art name
+    kind: str          # `arrow` (opaque patch) or `round` (cut to the ring's circle)
+    master: tuple[int, int]
+
+
+PAGE_BUTTONS = (
+    PageButton(272, "272-PageTurn_L", "pageturn_l", "arrow", ARROW_MASTER),
+    PageButton(273, "273-PageTurn_R", "pageturn_r", "arrow", ARROW_MASTER),
+    PageButton(495, "495-WrtnBookLArro", "wrtnbooklarro", "arrow", ARROW_MASTER),
+    PageButton(496, "496-WrtnBookRArro", "wrtnbookrarro", "arrow", ARROW_MASTER),
+    PageButton(751, "751-BookmarkButt", "bookmarkbutt", "round", BOOKMARK_MASTER),
+    PageButton(752, "752-UnBookmarkButt", "unbookmarkbutt", "round", BOOKMARK_MASTER),
+)
+
+
+def page_part_ids(button: PageButton) -> list[str]:
+    """The four kit parts of a page button: the idle face, the empty glyph, the hover face and the pressed face."""
+    return [f"plate.{button.name}", f"glyph.{button.name}", f"plate.{button.name}_hover", f"plate.{button.name}_pressed"]
+
+
+def all_page_part_ids() -> list[str]:
+    return [i for b in PAGE_BUTTONS for i in page_part_ids(b)]
+
+
+def bookmark_circle() -> "school_kit.Circle":
+    w, h, cx, cy, radius, trim = BOOKMARK_CIRCLE
+    return school_kit.Circle(w, h, cx, cy, radius, trim)
+
+
+def page_frame_state(ident: str) -> str:
+    return "hover" if ident.endswith("_hover") else "pressed" if ident.endswith("_pressed") else "idle"
+
+
+def page_frame(local: Path, button: PageButton, state: str) -> tuple[Path, str]:
+    """The pack's frame of a state and the sha12 its index states; all three frames must be there."""
+    try:
+        return school_kit.pack_path(local.parent, button.name, PAGE_STATE_FRAMES[state])
+    except school_kit.SchoolError as error:
+        raise ParchmentError(str(error)) from error
+
+
+def lanczos(path: Path, size: tuple[int, int], work: Path) -> Image:
+    """A pack frame at the master size (Lanczos, the way the boxes are cut)."""
+    need_magick()
+    out = work / f"{path.parent.name}-{path.stem}-master.png"
+    subprocess.run(["magick", str(path), "-filter", "Lanczos", "-resize", f"{size[0]}x{size[1]}!", f"PNG32:{out}"], check=True)
+    return pngio.read(out)
+
+
+def check_pack_frame(button: PageButton, frame: Image, state: str) -> None:
+    """The pack frame must be 4 x the art (a frame of another aspect would be stretched out of shape), the arrows' patch fully opaque, and the bookmark's disc without a hole."""
+    units = (18, 22) if button.kind == "arrow" else (23, 23)
+    if (frame.w, frame.h) != (units[0] * 4, units[1] * 4):
+        raise ParchmentError(f"{button.name} {state}: the pack frame is {frame.w} x {frame.h}, expected {units[0] * 4} x {units[1] * 4}")
+    if button.kind == "arrow":
+        if any(frame.data[i] != 255 for i in range(3, len(frame.data), 4)):
+            raise ParchmentError(f"{button.name} {state}: the pack frame of a page patch must be opaque")
+        return
+    circle = bookmark_circle()
+    for y in range(frame.h):
+        for x in range(frame.w):
+            if math_hypot((x + 0.5) / 4 - circle.cx, (y + 0.5) / 4 - circle.cy) < circle.radius - 1.0 and frame.data[(y * frame.w + x) * 4 + 3] != 255:
+                raise ParchmentError(f"{button.name} {state}: the pack frame has a hole inside the ring at {x},{y}")
+
+
+def math_hypot(a: float, b: float) -> float:
+    return (a * a + b * b) ** 0.5
+
+
+PAPER_KEEP = 0.25        # the share of the pack's paper grain that stays (the pack's 4 x redraw adds fibres and specks the flat original and the kit's own page do not have)
+PAPER_RADIUS = 3         # master px: the window of the paper's low-pass
+PAPER_INK_FROM = 12.0    # luma levels below the paper where a pixel starts to count as the symbol's ink (kept whole)
+PAPER_INK_SPAN = 22.0    # ... and the span over which it becomes fully ink
+
+
+def calm_paper(frame: Image) -> Image:
+    """The arrow patch with the paper's grain brought down to `PAPER_KEEP` of the pack's: the paper (everything that is not the symbol's ink) goes towards its own low-pass (a box mean over the paper pixels only, so the ink never bleeds
+    into it), the ink (a pixel darker than the paper by `PAPER_INK_FROM` levels, fully at `PAPER_INK_FROM + PAPER_INK_SPAN`) is kept as it is. Target (ARC-UI-3310): the paper's fine-scale RMS (5 x 5 high-pass over ink-free pixels) at most 1.5 times
+    the kit page's own (1.19 at 3.6 px per unit)."""
+    w, h = frame.w, frame.h
+    lum = [0.299 * frame.data[i * 4] + 0.587 * frame.data[i * 4 + 1] + 0.114 * frame.data[i * 4 + 2] for i in range(w * h)]
+    weight = [1.0] * (w * h)          # the paper share of each pixel, refined in two passes
+    low = [(0.0, 0.0, 0.0)] * (w * h)
+    for _ in range(2):
+        for y in range(h):
+            for x in range(w):
+                sw = sr = sg = sb = 0.0
+                for j in range(max(0, y - PAPER_RADIUS), min(h, y + PAPER_RADIUS + 1)):
+                    for i in range(max(0, x - PAPER_RADIUS), min(w, x + PAPER_RADIUS + 1)):
+                        k = j * w + i
+                        a = weight[k]
+                        sw += a
+                        sr += a * frame.data[k * 4]
+                        sg += a * frame.data[k * 4 + 1]
+                        sb += a * frame.data[k * 4 + 2]
+                low[y * w + x] = (sr / sw, sg / sw, sb / sw) if sw > 1e-6 else (frame.data[(y * w + x) * 4], frame.data[(y * w + x) * 4 + 1], frame.data[(y * w + x) * 4 + 2])
+        for k in range(w * h):
+            lp = 0.299 * low[k][0] + 0.587 * low[k][1] + 0.114 * low[k][2]
+            ink = max(0.0, min(1.0, (lp - lum[k] - PAPER_INK_FROM) / PAPER_INK_SPAN))
+            weight[k] = 1.0 - ink
+    out = Image(w, h, bytearray(frame.data))
+    for k in range(w * h):
+        paper = weight[k]
+        for c in range(3):
+            calm = low[k][c] + PAPER_KEEP * (frame.data[k * 4 + c] - low[k][c])
+            out.data[k * 4 + c] = max(0, min(255, int(round(frame.data[k * 4 + c] * (1 - paper) + calm * paper))))
+    return out
+
+
+RING_ZONE = (10.4, 11.9)   # units from the ring's centre: the brass ring of a bookmark button, where its tone is matched to the original's (the cut at 11.8 keeps the whole ring)
+RING_SOFT = 0.4            # units: the gain fades in and out over this much at the zone's edges
+
+
+def ring_mean(image: Image, size_units: float = 23.0, zone: tuple[float, float] = RING_ZONE) -> float:
+    """The mean luma of the fully opaque pixels in the brass zone (a pixel's centre in units from the ring's centre)."""
+    c = bookmark_circle()
+    ux = image.w / size_units
+    total = count = 0.0
+    for y in range(image.h):
+        for x in range(image.w):
+            i = (y * image.w + x) * 4
+            if image.data[i + 3] < 250:
+                continue
+            d = math_hypot((x + 0.5) / ux - c.cx, (y + 0.5) / ux - c.cy)
+            if zone[0] <= d < zone[1]:
+                total += 0.299 * image.data[i] + 0.587 * image.data[i + 1] + 0.114 * image.data[i + 2]
+                count += 1
+    if not count:
+        raise ParchmentError("no opaque pixel in the brass zone")
+    return total / count
+
+
+def ring_gained(part: Image, original: Image) -> tuple[Image, float]:
+    """The part with one gain on its brass ring (a soft radial window over `RING_ZONE`) that brings the zone's mean luma to the original frame's: the pack's 4 x ring is as bright as the original's, but the resampling to the master and the
+    cut take 5 to 8 % of it (the reviewer's 'thinner and duller brass'); the gain is not a recolouring (all channels alike)."""
+    gain = ring_mean(original, 23.0) / ring_mean(part)
+    c = bookmark_circle()
+    ux = part.w / 23.0
+    out = Image(part.w, part.h, bytearray(part.data))
+    lo, hi = RING_ZONE
+    for y in range(part.h):
+        for x in range(part.w):
+            i = (y * part.w + x) * 4
+            if not part.data[i + 3]:
+                continue
+            d = math_hypot((x + 0.5) / ux - c.cx, (y + 0.5) / ux - c.cy)
+            window = max(0.0, min(1.0, (d - (lo - RING_SOFT)) / RING_SOFT, (hi + RING_SOFT - d) / RING_SOFT))
+            g = 1.0 + (gain - 1.0) * window
+            for k in range(3):
+                out.data[i + k] = max(0, min(255, int(round(part.data[i + k] * g))))
+    return out, gain
+
+
+def edge_of_base(overlay: Image, base: Image) -> Image:
+    """A round state overlay with its alpha taken away where the base is not fully opaque (the anti-aliased edge): the runtime lays the overlay over the idle face, and two equal soft edges would add up (alpha 2a - a^2: a harder, darker rim in the lit
+    state); with the edge left to the base the layer over the base is the state's frame cut to the same circle, exactly inside the ring and with the base's own edge (the rim is the same brass in every state)."""
+    out = Image(overlay.w, overlay.h, bytearray(overlay.data))
+    for i in range(3, len(out.data), 4):
+        if base.data[i] != 255:
+            out.data[i - 3:i + 1] = bytes(4)
+    return out
+
+
+RING_GAINS: dict[str, float] = {}   # the gain `page_parts` applied to each round part's brass ring (for the provenance record)
+
+
+def page_parts(local: Path, only: set[str] | None = None) -> dict[str, Image]:
+    """Every part of the page buttons by id, each from the pack frame of its state."""
+    parts: dict[str, Image] = {}
+    census_frames = local / "census" / "frames"
+    RING_GAINS.clear()
+    if not census_frames.is_dir():
+        census_frames = None     # no original frames: the ring is left as the pack has it (a synthetic test pack)
+    with tempfile.TemporaryDirectory() as tmp:
+        for button in PAGE_BUTTONS:
+            if only and button.name not in only:
+                continue
+            for ident in page_part_ids(button):
+                if ident.startswith("glyph."):
+                    parts[ident] = school_kit.empty_layer(button.master)
+                    continue
+                state = page_frame_state(ident)
+                path, _ = page_frame(local, button, state)
+                frame = pngio.read(path)
+                check_pack_frame(button, frame, state)
+                parts[ident] = calm_paper(lanczos(path, button.master, Path(tmp))) if button.kind == "arrow" else school_kit.round_part(school_kit.filled(frame, bookmark_circle()), bookmark_circle(), button.master)
+            if button.kind == "round" and census_frames is not None:
+                for ident in (f"plate.{button.name}", f"plate.{button.name}_hover", f"plate.{button.name}_pressed"):
+                    if ident in parts:
+                        original = pngio.read(census_frames / button.folder / f"f{PAGE_STATE_FRAMES[page_frame_state(ident)]}.png")
+                        parts[ident], RING_GAINS[ident] = ring_gained(parts[ident], original)
+            if button.kind == "round":
+                for ident in (f"plate.{button.name}_hover", f"plate.{button.name}_pressed"):
+                    if ident in parts:
+                        parts[ident] = edge_of_base(parts[ident], parts[f"plate.{button.name}"])
+    return parts
+
+
+def page_record_of(local: Path, button: PageButton, ident: str, image_path: Path, image: Image) -> dict:
+    """The provenance record of a page part (SWI-GEN-6): no generator, the rule, and the hash of the pack frame it was cut from."""
+    sources = {}
+    if not ident.startswith("glyph."):
+        state = page_frame_state(ident)
+        path, index_sha = page_frame(local, button, state)
+        sources = {f"{school_kit.PACK_DIR}/{button.name}-f{PAGE_STATE_FRAMES[state]:03d}": {"sha256": sha256_file(path), "index_sha12": index_sha}}
+    parameters: dict = {"master": list(button.master), "kind": button.kind, "pack_size": [72, 88] if button.kind == "arrow" else [92, 92]}
+    if button.kind == "round":
+        c = bookmark_circle()
+        parameters["circle_units"] = {"cx": c.cx, "cy": c.cy, "radius": c.radius, "trim": c.trim, "art_size": [c.width, c.height]}
+        if ident in RING_GAINS:
+            parameters["ring_gain"] = {"gain": round(RING_GAINS[ident], 4), "zone_units": list(RING_ZONE), "soft_units": RING_SOFT, "target": "the original frame's mean luma of the zone"}
+    return {"part": ident, "rule": "parchment_kit", "tool_version": TOOL_VERSION, "method": "pack-first", "date": datetime.date.today().isoformat(),
+            "source": "none (empty layer)" if not sources else "pack", "sources": sources, "empty": not any(image.data[3::4]), "parameters": parameters,
+            "image_sha256": sha256_file(image_path), "image_size": [image.w, image.h], "run_by": "agent"}
+
+
+def cmd_pages(args: argparse.Namespace) -> int:
+    local = args.local_root
+    out = args.out or local / "masters"
+    records = local / "provenance" / "rule" if args.out is None else out / "records"
+    only = set(args.only.split(",")) if args.only else None
+    if only and not only <= {b.name for b in PAGE_BUTTONS}:
+        raise ParchmentError(f"--only names unknown buttons {sorted(only - {b.name for b in PAGE_BUTTONS})}; the buttons are {[b.name for b in PAGE_BUTTONS]}")
+    parts = page_parts(local, only)
+    for ident, image in parts.items():
+        covered = sum(1 for i in range(3, len(image.data), 4) if image.data[i] > 0) / (image.w * image.h)
+        print(f"{ident:34s} {image.w} x {image.h}  covered {covered * 100:5.1f} %")
+    if args.dry_run:
+        print(f"PARCHMENT KIT pages DRY-RUN PASS ({len(parts)} parts); nothing written")
+        return 0
+    out.mkdir(parents=True, exist_ok=True)
+    records.mkdir(parents=True, exist_ok=True)
+    owner = {ident: b for b in PAGE_BUTTONS for ident in page_part_ids(b)}
+    for ident, image in parts.items():
+        path = out / f"{ident}.png"
+        pngio.write(path, image)
+        (records / f"{ident}.json").write_text(json.dumps(page_record_of(local, owner[ident], ident, path, image), indent=2) + "\n", encoding="utf-8")
+    print(f"PARCHMENT KIT pages PASS ({len(parts)} parts written to {out})")
+    return 0
+
+
 # --- commands --------------------------------------------------------------------------------------------------------------
 
 def cmd_build(args: argparse.Namespace) -> int:
@@ -262,6 +524,7 @@ def self_test() -> int:
     assert coverage(w // 2, 0) == 1.0 and coverage(w // 2, h - 1) == 1.0, "the ring reaches the middle of the top and the bottom"
     assert coverage(w - 1, h // 2) == 0.0, "the ring stops short of the middle of a side: old wood there is clear"
     assert len(all_part_ids()) == 9 and len(set(all_part_ids())) == 9
+    assert len(all_page_part_ids()) == 24 and len(set(all_page_part_ids())) == 24
     print("PARCHMENT KIT self-test PASS")
     return 0
 
@@ -269,7 +532,7 @@ def self_test() -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("build", "sheet"):
+    for name in ("build", "pages", "sheet"):
         s = sub.add_parser(name)
         s.add_argument("--local-root", type=Path, default=None)
         if name == "sheet":
@@ -285,7 +548,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "self-test":
             return self_test()
         args.local_root = args.local_root or prompt_library.default_local_root()
-        return {"build": cmd_build, "sheet": cmd_sheet}[args.command](args)
+        return {"build": cmd_build, "pages": cmd_pages, "sheet": cmd_sheet}[args.command](args)
     except (ParchmentError, pngio.PngError, OSError, subprocess.CalledProcessError) as error:
         print(f"PARCHMENT KIT FAIL: {error}", file=sys.stderr)
         return 2

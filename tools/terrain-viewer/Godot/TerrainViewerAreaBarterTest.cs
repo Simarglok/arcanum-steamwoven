@@ -128,6 +128,12 @@ public partial class ViewerToolsApp
             Require(!BarterOpen && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options && !WorldMenuPause && WindowPanelsMatchStack, "O opened the options window, which closed the barter");
             InventoryKey(Key.O);
             Require(!BarterOpen && !MainMenuOpen && !WorldModal, "O closed the options window");
+            // ARC-SCRIPT-3631 (ledger IV60, IV62): a script's teleport of another NPC to another map leaves the window; the merchant's own closes it.
+            CloseWindowsOfDeparted(["someone-else"]);
+            OpenBarterWindow(Model(owner));
+            Require(BarterOpen, "the departure of another NPC leaves the barter window open");
+            CloseWindowsOfDeparted(["someone-else", "merchant"]);
+            Require(!BarterOpen && WindowPanelsMatchStack, "the departure of the merchant closes the barter window");
             OpenBarterWindow(Model(owner));
             var replacement = AreaTransitionCoordinator.CreateSession(owner.QueryClockSnapshot().ProfileBinding, Guid.NewGuid(), Guid.NewGuid(),
                 new(actor.Cell.X, actor.Cell.Y), actor.Map.RuntimeMap).Owner!;
@@ -136,18 +142,32 @@ public partial class ViewerToolsApp
             Require(!BarterOpen, "a replaced session closes the window");
             Require(!AreaBarter.HeroCanTrade(replacement), "a session without a hero cannot trade");
             // ARC-UI-1740: a gambler hero in a session of its own (the merchant's seed attached again), the bet through real pointer calls.
+            var profileBinding = replacement.QueryClockSnapshot().ProfileBinding;
+            GameSessionOwner GamblerSession(int storedGambling)
+            {
             int[] basic = new int[12];
-            basic[(int)Arcanum.Simulation.Skills.Skill.Gambling] = 5;
+            basic[(int)Arcanum.Simulation.Skills.Skill.Gambling] = storedGambling;
             var gambler = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [20, 20, 20, 20, 20, 20, 20, 20, 0, 0], 1, 5, 0,
                 null, null, 1000, [new SessionHeroKitItem(new(SessionItemType.Weapon, Sword, 4100, 34100))],
                 Advancement: SessionHeroAdvancement.None with { BasicSkills = [.. basic] });
-            var second = AreaTransitionCoordinator.CreateSession(replacement.QueryClockSnapshot().ProfileBinding, Guid.NewGuid(), Guid.NewGuid(),
+            var session = AreaTransitionCoordinator.CreateSession(profileBinding, Guid.NewGuid(), Guid.NewGuid(),
                 new(actor.Cell.X, actor.Cell.Y), actor.Map.RuntimeMap,
                 new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, gambler, 2352, 0, null, "synthetic")).Owner
                 ?? throw new InvalidOperationException("AREA barter: gambler session");
+            return session;
+            }
+            var second = GamblerSession(5);
             ReplaceAreaSession(second, AreaRuntimes(), actor.Map.RuntimeMap, _conversationHost?.Rebind(second));
             Require(second.AttachMapInventory(actor.Map, seed).Failure == GameSessionFailure.None, "the merchant's seed attached to the gambler's session");
             var gamble = await AreaBarterGambleForSelfTestAsync(second, on => new AreaBarter(on, _inventoryHost ?? new AreaInventoryHost([]), data, merchant, () => 50,
+                delta => { changes.Add(delta); return true; }, (entity, _) => entity,
+                merchantGambling: () => new(Arcanum.Simulation.Skills.Skill.Gambling, 3, 3, 0, SkillTraining.None),
+                npcLine: category => category is 4 or 8 or 1 ? $"line{category} %d" : $"line{category}"));
+            // ARC-UI-2211: the same merchant against a hero with Expert Gambling, who may stake the worn vest (the refused path above has none).
+            var expert = GamblerSession(Arcanum.Simulation.Skills.SkillRules.MinimumLevel(SkillTraining.Expert) | ((int)SkillTraining.Expert << 6));
+            ReplaceAreaSession(expert, AreaRuntimes(), actor.Map.RuntimeMap, _conversationHost?.Rebind(expert));
+            Require(expert.AttachMapInventory(actor.Map, seed).Failure == GameSessionFailure.None, "the merchant's seed attached to the Expert gambler's session");
+            var wornBet = await AreaBarterWornGambleForSelfTestAsync(expert, on => new AreaBarter(on, _inventoryHost ?? new AreaInventoryHost([]), data, merchant, () => 50,
                 delta => { changes.Add(delta); return true; }, (entity, _) => entity,
                 merchantGambling: () => new(Arcanum.Simulation.Skills.Skill.Gambling, 3, 3, 0, SkillTraining.None),
                 npcLine: category => category is 4 or 8 or 1 ? $"line{category} %d" : $"line{category}"));
@@ -157,8 +177,8 @@ public partial class ViewerToolsApp
             var merchantTorch = new AreaBarterMerchant("merchant", "Smith", 100, false, false, dataTorch.BuyList(1), false);
             AreaBarter ModelTorch(GameSessionOwner on) => new(on, _inventoryHost ?? new AreaInventoryHost([]), dataTorch, merchantTorch, () => 50,
                 delta => { changes.Add(delta); return true; }, (entity, _) => entity);
-            var slotSale = await AreaBarterSlotSaleForSelfTestAsync(second, actor, Sword, ModelTorch, seed.Items.Single(item => item.Entity == "axe"), seed.Items.Single(item => item.Entity == "coins"));
-            return "sell 55, buy 760, keys, close, " + art + ", replaced session, " + gamble + ", " + slotSale;
+            var slotSale = await AreaBarterSlotSaleForSelfTestAsync(expert, actor, Sword, ModelTorch, seed.Items.Single(item => item.Entity == "axe"), seed.Items.Single(item => item.Entity == "coins"));
+            return "sell 55, buy 760, keys, close, " + art + ", replaced session, " + gamble + ", " + wornBet + ", " + slotSale;
         }
         finally
         {
@@ -223,7 +243,7 @@ public partial class ViewerToolsApp
             var (dollButton, bagButton) = (new Vector2(AreaBarterArtLayout.DollButton.X + 5, AreaBarterArtLayout.DollButton.Y + 5), new Vector2(AreaBarterArtLayout.BagButton.X + 5, AreaBarterArtLayout.BagButton.Y + 5));
             area.PressAt(dollButton); area.ReleaseAt(dollButton);
             Require(area.BodyDoll, "the doll view is shown");
-            area.PressAt(new Vector2(150, 240));
+            area.PressAt(SlotCentre(Arcanum.Simulation.Equipment.EquipmentSlot.Armor));
             Require(area.Held is { Entity: "vest", Partner: true }, "a press on the merchant's armour slot lifts the worn vest");
             var (wornRoll, wornRevision, wornGold) = (owner.QueryGamblingRoll(), owner.Version.Revision, owner.QueryGold());
             area.TrackGambleAt(box);
@@ -262,6 +282,60 @@ public partial class ViewerToolsApp
             Require(_barterSounds.Count == sounds + 1 && owner.QueryGamblingRoll() is >= 1 and <= 100, "the trade sound was asked and the next roll is thrown");
             Require(area.BarterFrame!.Quote == (won ? "line0" : $"line1 {price}"), "the won or lost line is on the quote line: " + area.BarterFrame.Quote);
             return $"{(won ? "won" : "lost")} the axe (344 and 346 arts, confirm line, one trade sound)";
+        }
+        finally
+        {
+            if (BarterOpen) EndBarter();
+            _inventoryArtLookForSelfTest = null;
+            _inventoryHost = host;
+        }
+    }
+
+    private static Vector2 SlotCentre(Arcanum.Simulation.Equipment.EquipmentSlot slot)
+    {
+        var rect = AreaBarterArtLayout.BodySlotRects[slot];
+        return new(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f);
+    }
+
+    /// <summary>
+    /// ARC-UI-2211 (ARC-UI-2139, 0x579840 worn tier): a hero with Expert Gambling presses the merchant's worn vest on the doll (the point from the layout's slot rectangle) and releases it on the bet box:
+    /// the box shows 344, the vest is staked and, on a win, leaves the slot for the hero's pack with no coin moving (the price is 0 below Master haggle); a loss pays that price (0) and leaves the vest worn, so the bet
+    /// is repeated until a win (each bet throws the next roll). The trade sound is asked once per bet.
+    /// </summary>
+    private async Task<string> AreaBarterWornGambleForSelfTestAsync(GameSessionOwner owner, Func<GameSessionOwner, AreaBarter> model)
+    {
+        static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-2211 barter worn bet: " + why); }
+        var box = new Vector2(AreaBarterArtLayout.GambleBox.X + 4, AreaBarterArtLayout.GambleBox.Y + 4);
+        var host = _inventoryHost;
+        _inventoryHost ??= new AreaInventoryHost([]);
+        _inventoryArtLookForSelfTest = SyntheticBarterLook();
+        try
+        {
+            OpenBarterWindow(model(owner));
+            var panel = _barterPanel!;
+            var area = panel._area;
+            Require(panel.ArtMode && area.BarterLook, "the original look opened");
+            var dollButton = new Vector2(AreaBarterArtLayout.DollButton.X + 5, AreaBarterArtLayout.DollButton.Y + 5);
+            area.PressAt(dollButton); area.ReleaseAt(dollButton);
+            Require(area.BodyDoll, "the doll view is shown");
+            var vestPoint = SlotCentre(Arcanum.Simulation.Equipment.EquipmentSlot.Armor);
+            var gold = owner.QueryGold();
+            var bets = 0;
+            // frames: each bet is a counted attempt (a lost bet leaves the vest worn), not a wait on real time
+            for (; bets < 30 && panel.ArtView!.BodyDoll.Any(slot => slot.Entity == "vest"); bets++)
+            {
+                var sounds = _barterSounds.Count;
+                area.PressAt(vestPoint);
+                Require(area.Held is { Entity: "vest", Partner: true }, "a press on the merchant's armour slot lifts the worn vest");
+                area.TrackGambleAt(box);
+                Require(area.GambleArtNow == AreaBarterArtLayout.GambleOnArt, $"Expert Gambling may stake the worn vest (344): {area.GambleArtNow} '{area.BarterFrame!.Quote}'");
+                area.ReleaseAt(box);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(area.Held is null && _barterSounds.Count == sounds + 1 && owner.QueryGold() == gold, "the bet asked the trade sound and moved no coin");
+            }
+            Require(!panel.ArtView!.BodyDoll.Any(slot => slot.Entity == "vest") && panel.ArtView.Grid.Any(item => item.Entity == "vest"),
+                $"the won vest left the merchant's slot for the hero's pack (after {bets} bets)");
+            return $"worn vest bet won after {bets}";
         }
         finally
         {
@@ -498,7 +572,7 @@ public partial class ViewerToolsApp
                 "the view carries the merchant's nine slots and its worn vest in the armour slot: " + string.Join(",", worn.Select(slot => slot.Entity)));
             // ARC-UI-1926 (0x575CB0, 0x575200): the doll view hides the grid; a slot's rectangle is the location 1000 + slot and lifts the merchant's worn item, which is refused at no price
             // below Master haggle (0x462230): the hover quotes it, a release on the hero's grid and a right release buy nothing and it stays worn; an empty slot and a point off the slots lift nothing.
-            var (vestPoint, emptyPoint) = (new Vector2(150, 240), new Vector2(160, 190));
+            var (vestPoint, emptyPoint) = (SlotCentre(Arcanum.Simulation.Equipment.EquipmentSlot.Armor), new Vector2(160, 190));
             Require(area.BarterHit(Ware(sword.Location)) == AreaBarterHit.None && area.BarterHit(new(8, 380)) == AreaBarterHit.None, "the doll view hides the grid");
             Require(area.BarterHit(vestPoint).Location == (int)Arcanum.Simulation.Equipment.EquipmentSlot.Armor && area.BarterHit(emptyPoint).Location == (int)Arcanum.Simulation.Equipment.EquipmentSlot.Helmet,
                 "a slot's rectangle is the location 1000 + slot");

@@ -1,3 +1,5 @@
+using Arcanum.Data.Scripts;
+using System.Buffers.Binary;
 using Arcanum.Session;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
@@ -73,5 +75,51 @@ public sealed class AreaScriptedResumeTests
         using var plain = AreaReactionConversationTests.Fixture.Create("{1}{Hello.}{}{}{}{}{}{2}{Bye.}{}{1}{}{0}{}", dialogSlotScript: 0);
         var admitted = plain.Host.BeginScripted(plain.Speaker, Use(plain, 0));
         Assert.AreEqual(AreaConversationStartStatus.Started, admitted.Status, admitted.Detail);
+    }
+
+    // ARC-SCRIPT-3250 (ledger TG10, inferred): the talk opens inside the dialog action, so the run's end store of its changed working copy lies over what the first NPC line's action string wrote.
+    // Script: line 0 sets local flag 5, line 1 is the dialog action (node 1). The node's action clears flag 5 and sets flag 6; its reply is offered while flag 6 is set.
+    private static byte[] FlagThenDialog()
+    {
+        var bytes = new byte[64 + 2 * 132];
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(52), 2);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(56), 2);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(64 + 44), ScrCatalogue.Action.SetLocalFlag);
+        bytes[64 + 44 + 4] = 3;
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(64 + 44 + 12), 5);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(64 + 132 + 44), ScrCatalogue.Action.Dialog);
+        bytes[64 + 132 + 44 + 4] = 3;
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(64 + 132 + 44 + 12), 1);
+        return bytes;
+    }
+
+    [TestMethod]
+    public void In_Original_mode_a_point_nine_run_that_changed_its_flags_stores_them_over_the_first_npc_lines_lf_writes_and_the_replies_saw_the_lines_own()
+    {
+        using var f = AreaReactionConversationTests.Fixture.Create("{1}{Hello.}{}{}{}{}{lf 5 0, lf 6 1}{2}{Ok.}{}{1}{lf 6 1}{0}{}", program: FlagThenDialog(), rules: RuleMode.Original);
+        var start = f.Host.Begin(f.Speaker);
+        Assert.AreEqual(AreaConversationStartStatus.Started, start.Status, start.Detail);
+        CollectionAssert.AreEqual(new[] { "Ok." }, start.Conversation!.Options.Select(option => option.Text).ToArray(), "the reply's condition read the first line's own lf write");
+        // loaded flags 4, the run set bit 5 (36); the line's string cleared bit 5 and set bit 6 (68), the end store puts the run's copy back
+        Assert.AreEqual(36L, f.Session.QueryObjectChange(f.Host.State.MapOf(0), MapChangeKey.ForEntity(f.Entity, AreaConversationState.LocalFlagsProperty)));
+    }
+
+    // ARC-SCRIPT-5301 (owner decision 2026-12-22): Steamwoven keeps what the first NPC line's lf writes did.
+    [TestMethod]
+    public void In_Steamwoven_mode_the_first_npc_lines_lf_writes_stay_after_the_point_nine_run()
+    {
+        using var f = AreaReactionConversationTests.Fixture.Create("{1}{Hello.}{}{}{}{}{lf 5 0, lf 6 1}{2}{Ok.}{}{1}{lf 6 1}{0}{}", program: FlagThenDialog(), rules: RuleMode.Steamwoven);
+        var start = f.Host.Begin(f.Speaker);
+        Assert.AreEqual(AreaConversationStartStatus.Started, start.Status, start.Detail);
+        CollectionAssert.AreEqual(new[] { "Ok." }, start.Conversation!.Options.Select(option => option.Text).ToArray());
+        // the line cleared bit 5 and set bit 6 on the loaded flags 4: 68
+        Assert.AreEqual(68L, f.Session.QueryObjectChange(f.Host.State.MapOf(0), MapChangeKey.ForEntity(f.Entity, AreaConversationState.LocalFlagsProperty)));
+    }
+
+    [TestMethod]
+    public void The_dialog_end_store_switch_is_on_in_Original_and_off_in_Steamwoven()
+    {
+        Assert.IsTrue(ScrRuleProfile.Original.DialogEndStoreOverwritesFirstLine);
+        Assert.IsFalse(ScrRuleProfile.Steamwoven.DialogEndStoreOverwritesFirstLine);
     }
 }

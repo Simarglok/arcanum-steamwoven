@@ -18,7 +18,7 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class AreaBarterTests
 {
-    private const int KitSword = 4030, Axe = 4040;
+    private const int KitSword = 4030, Axe = 4040, Bolts = 7059;
 
     private static CombatFields Weapon(int prototype, int worth, uint flags = 0) =>
         new(CombatFieldOrigin.Prototype, new CombatObjectFields((int)SessionItemType.Weapon, prototype, 0, 0, 0, 0, 0, 40, 0, 0, 4, [0, 0, 0, 0, 0], 0),
@@ -30,8 +30,12 @@ public sealed class AreaBarterTests
 
     private static MesFile Mes(string text) => MesFile.Parse(Encoding.ASCII.GetBytes(text)).File!;
 
+    private static CombatFields Bolt() =>
+        new(CombatFieldOrigin.Prototype, new CombatObjectFields((int)SessionItemType.Ammo, Bolts, 0, 0, 0, 0, 0, 1, 0, 0, 4, [0, 0, 0, 0, 0], 0),
+            new CombatItemFields(0, 1, 10, 0, 0, 0, 0, [], 0, 0, 0, 0), null, null, null, null, null, null);
+
     private static AreaBarterData Data(string buy = "{1}{4010 4020}") => AreaBarterData.Create(Mes("{1}{Smith: 1,1}{2}{End: 1,1}"), Mes(buy),
-        new Dictionary<int, CombatFields> { [KitSword] = Weapon(KitSword, 100), [Axe] = Weapon(Axe, 400), [AreaBarterData.GoldPrototype] = Gold() });
+        new Dictionary<int, CombatFields> { [KitSword] = Weapon(KitSword, 100), [Axe] = Weapon(Axe, 400), [AreaBarterData.GoldPrototype] = Gold(), [Bolts] = Bolt() });
 
     // ARC-UI-1926: a hero whose haggle (skill 9 of the twelve basic skills) is Master, level 20.
     private static SessionHeroAdvancement MasterHaggleAdvancement()
@@ -41,7 +45,7 @@ public sealed class AreaBarterTests
         return new([.. basic], [.. new int[4]], [.. new int[16]], [.. new int[8]], 0, 0, 0);
     }
 
-    private static GameSessionOwner Session(bool masterHaggle = false, bool chest = false, bool vest = true)
+    private static GameSessionOwner Session(bool masterHaggle = false, bool chest = false, bool vest = true, bool bolts = false)
     {
         var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0,
             null, null, 1000, [new SessionHeroKitItem(new(SessionItemType.Weapon, KitSword, 4100, 34100))],
@@ -55,6 +59,11 @@ public sealed class AreaBarterTests
         List<SessionSeedItem> items = [new("axe", Facts(SessionItemType.Weapon, Axe), null), new("vest", Facts(SessionItemType.Weapon, Axe, location: 1006), null),
              new("coins", Facts(SessionItemType.Gold, AreaBarterData.GoldPrototype, quantity: 100), null)];
         if (!vest) items.RemoveAll(item => item.Entity == "vest");
+        if (bolts)
+        {
+            holders[0] = holders[0] with { Items = [.. holders[0].Items, "bolts"] };
+            items.Add(new("bolts", new(new(SessionItemType.Ammo, Bolts, 4200, 34200), 1, 0, 0, 20, []) { AmmoType = 1 }, null));
+        }
         if (chest)
         {
             holders.Add(new("chest", SessionHolderKind.Container, false, false, [], ["chest-axe"]));
@@ -66,8 +75,8 @@ public sealed class AreaBarterTests
     }
 
     private static AreaBarter Barter(GameSessionOwner session, AreaBarterData data, List<int> changes, int reaction = 50, bool follower = false,
-        int set = 1, bool wearer = false, SessionInsertCheck? slotCheck = null) =>
-        new(session, new AreaInventoryHost([]) { NpcWearerFacts = wearer ? (_, _) => new EquipmentWearer() : null, NpcSlotInsertCheck = slotCheck is null ? null : _ => slotCheck }, data, new AreaBarterMerchant("merchant", "Smith", 100, false, false, data.BuyList(set), follower),
+        int set = 1, bool wearer = false, SessionInsertCheck? slotCheck = null, SessionInsertCheck? gridCheck = null) =>
+        new(session, new AreaInventoryHost([]) { NpcWearerFacts = wearer ? (_, _) => new EquipmentWearer() : null, NpcSlotInsertCheck = slotCheck is null ? null : _ => slotCheck, NpcGridInsertCheck = gridCheck is null ? null : _ => gridCheck }, data, new AreaBarterMerchant("merchant", "Smith", 100, false, false, data.BuyList(set), follower),
             () => reaction, change => { changes.Add(change); return true; }, (entity, _) => entity);
 
     [TestMethod]
@@ -117,6 +126,46 @@ public sealed class AreaBarterTests
         CollectionAssert.AreEqual(Array.Empty<int>(), changes, "a neutral merchant's reaction does not move");
         var free = Barter(session, Data(), changes, follower: true).Buy("kit:1");
         Assert.AreEqual((true, 295, 805), (free.Moved, session.QueryGold(), session.QueryNpcGold("merchant")));
+    }
+
+    private static int MerchantBolts(GameSessionOwner session) =>
+        session.QueryNpcHolder("merchant")!.Value.Holder.Items.Where(item => item.Entity == "bolts").Sum(item => item.Facts.Quantity ?? 0);
+
+    // ARC-UI-3343 (ledger QW1, QW5): the barter takes a count of an ammunition stack in both directions: the units and the price are the count's, the rest stays, 0 moves nothing.
+    [TestMethod]
+    public void A_stack_trades_the_asked_count_in_both_directions()
+    {
+        using var session = Session(bolts: true);
+        var barter = Barter(session, Data("{1}{4010 4020 7039}"), []);
+        var stack = barter.View().Wares.Single(line => line.Entity == "bolts");
+        Assert.AreEqual((20, true), (stack.Count, stack.Stack));
+        var unit = stack.Quote.Price;
+        var gold = session.QueryGold();
+        Assert.IsFalse(barter.Buy("bolts", 0).Moved, "a count of 0 moves nothing (QW5)");
+        Assert.IsFalse(barter.Buy("bolts", 21).Moved, "a count above the stack is refused");
+        Assert.AreEqual((gold, 20), (session.QueryGold(), MerchantBolts(session)));
+        var bought = barter.Buy("bolts", 5);
+        Assert.IsTrue(bought.Moved, bought.Text);
+        Assert.AreEqual((5, unit * 5, gold - unit * 5, 15), (bought.Count, bought.Total, session.QueryGold(), MerchantBolts(session)));
+        var held = barter.View().Hero.Single(line => line.Stack);
+        Assert.AreEqual(5, held.Count);
+        var sold = barter.Sell(held.Entity, 2);
+        Assert.IsTrue(sold.Moved, sold.Text);
+        Assert.AreEqual((2, 3, 17), (sold.Count, session.QueryAmmo(held.Entity)!.Value.Units, MerchantBolts(session)));
+        Assert.IsFalse(barter.Sell(held.Entity, 0).Moved);
+        Assert.IsFalse(barter.Sell(held.Entity, 4).Moved, "more than the hero's stack");
+        Assert.AreEqual(3, session.QueryAmmo(held.Entity)!.Value.Units);
+    }
+
+    [TestMethod]
+    public void A_count_on_a_single_item_is_refused_and_the_whole_stack_is_the_default()
+    {
+        using var session = Session(bolts: true);
+        var barter = Barter(session, Data("{1}{4010 4020 7039}"), []);
+        Assert.IsFalse(barter.Buy("axe", 1 + 1).Moved);
+        var all = barter.Buy("bolts");
+        Assert.IsTrue(all.Moved, all.Text);
+        Assert.AreEqual(20, all.Count);
     }
 
     // ARC-UI-1926 (0x575200 on a location of 1000 and up, 0x462230): the merchant's worn items are not wares; the doll view's buy takes them, at no price below Master haggle.
@@ -304,6 +353,34 @@ public sealed class AreaBarterTests
         var spelled = session.BarterSellWorn(session.Version, "merchant", "kit:1", EquipmentSlot.Weapon, Sword with { HasItemSpells = true }, 55, default, AreaInventoryHost.DiagnosticInsertCheck);
         Assert.AreEqual(GameSessionFailure.ItemEffectUnsupported, spelled.Failure);
         Assert.AreEqual(version, session.Version, "still nothing changed");
+    }
+
+    // ARC-UI-2571 (0x466510 in 0x461CA0): a grid sale into the merchant takes the weight test (code 1) and the grid room test (code 2): the item stays with the hero, nothing is paid, the refusal is the insert refusal's text.
+    [TestMethod]
+    public void A_grid_sale_the_merchant_cannot_carry_or_has_no_room_for_is_refused()
+    {
+        using var session = Session(vest: false);
+        var version = session.Version;
+        var heavy = Barter(session, Data(), [], gridCheck: _ => SessionInsertVerdict.TooHeavy).Sell("kit:1");
+        Assert.IsFalse(heavy.Moved, heavy.Text);
+        Assert.AreEqual(GameSessionFailure.InsertRefused, heavy.Result.Failure);
+        Assert.AreEqual(SessionInsertVerdict.TooHeavy, heavy.Result.Verdict);
+        StringAssert.StartsWith(heavy.Text, "refused:");
+        var crowded = Barter(session, Data(), [], gridCheck: _ => SessionInsertVerdict.NoRoom).Sell("kit:1");
+        Assert.IsFalse(crowded.Moved, crowded.Text);
+        Assert.AreEqual(SessionInsertVerdict.NoRoom, crowded.Result.Verdict);
+        StringAssert.Contains(crowded.Text, "no free room in the grid");
+        Assert.AreEqual((version, 1000, 100), (session.Version, session.QueryGold(), session.QueryNpcGold("merchant")));
+        var fits = Barter(session, Data(), [], gridCheck: _ => SessionInsertVerdict.Accepted).Sell("kit:1");
+        Assert.IsTrue(fits.Moved, fits.Text);
+    }
+
+    // ARC-UI-2571: a merchant the AI host cannot describe (no grid check) keeps the diagnostic check.
+    [TestMethod]
+    public void A_grid_sale_into_a_merchant_the_host_cannot_describe_takes_the_diagnostic_check()
+    {
+        using var session = Session(vest: false);
+        Assert.IsTrue(Barter(session, Data(), []).Sell("kit:1").Moved);
     }
 
     // ARC-UI-2159 (0x466510 in 0x466640): the weight test of the merchant's carry weight refuses the sale onto a slot as it refuses a grid sale: the item stays with the hero, nothing is paid and no worn record is made.
@@ -517,7 +594,7 @@ public sealed class AreaBarterTests
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
         // A merchant buys through its own source or, failing that, its substitute container's (0x464200); its wares are the container's
         // list when it has one within reach (ARC-WORLD-090: no leader, 20 tiles, 0x45F650).
-        int npcs = 0, own = 0, throughContainer = 0, speakersOwn = 0, speakersContainer = 0, inReach = 0, stock = 0, stockCoins = 0, stockPiles = 0;
+        int npcs = 0, own = 0, throughContainer = 0, speakersOwn = 0, speakersContainer = 0, inReach = 0, stock = 0, stockCoins = 0, stockPiles = 0, ammoStacks = 0;
         var multipliers = new SortedDictionary<int, int>();
         var perMap = new List<(string Map, int Count)>();
         var detachedPerMap = new List<(string Map, int Count)>();
@@ -550,6 +627,8 @@ public sealed class AreaBarterTests
                     stock += items.Count;
                     stockPiles += items.Count(item => item.Type == Arcanum.Data.Inventory.AreaItemType.Gold);
                     stockCoins += items.Where(item => item.Type == Arcanum.Data.Inventory.AreaItemType.Gold).Sum(item => item.Quantity ?? 0);
+                    // ARC-UI-3343: the stacks the barter's quantity window is for (ammunition of more than one unit in a merchant's wares).
+                    ammoStacks += items.Count(item => item.Type == Arcanum.Data.Inventory.AreaItemType.Ammo && item.Quantity > 1);
                 }
                 count++;
                 if (CombatFieldReader.Read(snapshot.Objects.Single(o => o.Key == npc.Key)).Fields?.Npc is { } fields)
@@ -559,6 +638,7 @@ public sealed class AreaBarterTests
         }
         var merchants = own + throughContainer;
         Console.WriteLine($"NPCs {npcs}; merchants {merchants} on {perMap.Count} maps: own buy list {own} ({speakersOwn} dialog speakers), through the substitute container {throughContainer} ({speakersContainer} speakers)");
+        Console.WriteLine($"ammunition stacks of more than one unit in the containers in reach: {ammoStacks}");
         Console.WriteLine($"multipliers: {string.Join(", ", multipliers.Select(p => $"{p.Key}×{p.Value}"))}");
         Console.WriteLine($"containers in reach {inReach}: {stock} items, {stockPiles} gold piles of {stockCoins} coins");
         Console.WriteLine("held but unlisted (detached) items per map: " + string.Join(", ", detachedPerMap.Select(p => $"{p.Map} {p.Count}")));
@@ -571,5 +651,7 @@ public sealed class AreaBarterTests
         // ARC-WORLD-090, first observation 2026-10-28: all four containers lay in reach of a merchant without a leader; since #614 all eight do
         // (the four of qintarra with 109 items, 4 gold piles of 4,796 coins).
         Assert.AreEqual((8, 222, 8, 9881), (inReach, stock, stockPiles, stockCoins), "the census changed: update the barter contract");
+        // ARC-UI-3343: the installed merchants' wares hold ammunition stacks, so the quantity window of a purchase is reached (observation, see the ledger QW1 row).
+        Assert.IsTrue(ammoStacks > 0, "no merchant stocks an ammunition stack: the barter's quantity window would be unreached on the installed data");
     }
 }

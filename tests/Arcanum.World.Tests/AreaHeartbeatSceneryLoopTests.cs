@@ -237,8 +237,84 @@ public sealed class AreaHeartbeatSceneryLoopTests
             var portal = Portal(6);
             var host = Host(session, content, row => row.Key == gone.Key, npc, near, nearToo, gone, far, portal);
             var around = host.ContainersInVicinity(new(1, AreaUseScriptHost.EntityId(npc)));
-            CollectionAssert.AreEqual(new[] { AreaUseScriptHost.EntityId(near), AreaUseScriptHost.EntityId(nearToo) }, around.Select(o => o.Code).ToArray(), "snapshot order; no portal, NPC, gone or far container");
+            CollectionAssert.AreEqual(new[] { AreaUseScriptHost.EntityId(nearToo), AreaUseScriptHost.EntityId(near) }, around.Select(o => o.Code).ToArray(), "newest first inside the sector (ledger VL3); no portal, NPC, gone or far container");
             Assert.AreEqual(0, host.ContainersInVicinity(new(2, AreaUseScriptHost.EntityId(npc))).Count, "an object of another map has no place here");
+        });
+    }
+
+    // ARC-SCRIPT-2975 (ledger VL2, VL3): the vicinity lists the sectors by row from the low y, by column from the low x, and inside a sector newest first (the reverse of the snapshot order).
+    [TestMethod]
+    public void The_containers_and_critters_around_an_object_list_by_sector_and_newest_first()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            static AreaObjectRecord At(AreaObjectRecord row, long x, long y) => row with { WorldX = x, WorldY = y };
+            var centre = At(Npc(LoopScript), 62, 62);
+            var south = At(Container(2), 62, 66);
+            var east = At(Container(3), 66, 62);
+            var oldWest = At(Container(4), 60, 60);
+            var newWest = At(Container(5), 61, 61);
+            var host = Host(session, content, _ => false, centre, south, east, oldWest, newWest);
+            var centreRef = new ScrObjectRef(1, AreaUseScriptHost.EntityId(centre));
+            CollectionAssert.AreEqual(new[] { newWest, oldWest, east, south }.Select(AreaUseScriptHost.EntityId).ToArray(), host.ContainersInVicinity(centreRef).Select(o => o.Code).ToArray(), "row 0: sector 0 newest first, then sector 1; then row 1");
+            var southNpc = At(AreaHeartbeatScriptTests.Row(7, 16, 0), 62, 66);
+            var eastNpc = At(AreaHeartbeatScriptTests.Row(8, 16, 0), 66, 62);
+            var firstNpc = At(AreaHeartbeatScriptTests.Row(9, 16, 0), 60, 60);
+            var lastNpc = At(AreaHeartbeatScriptTests.Row(10, 16, 0), 61, 61);
+            var critters = Host(session, content, _ => false, southNpc, eastNpc, firstNpc, centre, lastNpc).CrittersInVicinity(centreRef);
+            CollectionAssert.AreEqual(new[] { lastNpc, centre, firstNpc, eastNpc, southNpc }.Select(AreaUseScriptHost.EntityId).ToArray(), critters.Where(o => o.Code != host.Pc.Code).Select(o => o.Code).ToArray(), "sector 0 newest first, sector 1, then the next row");
+        });
+    }
+
+    // ARC-SCRIPT-2976 (ledger VL5, SO2): the scenery and portal lists walk tile rows from the low y, then the low x across sector edges (not by sector); inside a tile the flats first (a flat scenery with flag 0x200 at the very front), then by the second and the first rank of the offsets,
+    // a portal by the fixed offset of its art rotation, an equal pair in snapshot order.
+    [TestMethod]
+    public void The_scenery_and_portals_around_an_object_list_by_tile_then_by_the_tile_lists_draw_order()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            static AreaObjectRecord At(AreaObjectRecord row, long x, long y) => row with { WorldX = x, WorldY = y };
+            static AreaObjectRecord With(AreaObjectRecord row, int slot, long value) => row with { EffectiveFields = [.. row.EffectiveFields.Where(f => f.Slot != slot), new AreaFieldValue(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null)] };
+            var centre = At(Npc(LoopScript), 62, 62);
+            // Tile row 62: x 66 (sector 1) comes after x 63 (sector 0) in the raster, and row 61 comes first although its sector column is higher.
+            var rowAbove = At(Scenery(2), 66, 61);
+            var west = At(Scenery(3), 63, 62);
+            var east = At(Scenery(4), 66, 62);
+            // One tile (64, 62): upright scenery at offset (0, 0), one at offset (0, 10), whose second rank is higher, a flat one, a front flat one, an equal pair in snapshot order.
+            var tile = At(Scenery(5), 64, 62);
+            var lower = With(At(Scenery(6), 64, 62), 3, 10);
+            var flat = With(At(Scenery(7), 64, 62), 18, 0x4);
+            var front = With(With(At(Scenery(8), 64, 62), 18, 0x4), 36, 0x200);
+            var twin = At(Scenery(9), 64, 62);
+            var host = Host(session, content, _ => false, centre, east, lower, flat, tile, front, twin, west, rowAbove);
+            var centreRef = new ScrObjectRef(1, AreaUseScriptHost.EntityId(centre));
+            CollectionAssert.AreEqual(new[] { rowAbove, west, front, flat, tile, twin, lower, east }.Select(AreaUseScriptHost.EntityId).ToArray(), host.SceneryInVicinity(centreRef).Select(o => o.Code).ToArray());
+            // A portal of rotation 0 (offset (0, -20)) ranks before one of rotation 2 (offset (0, 19)). Art id bits 11..13 hold the rotation (art type 1).
+            var early = With(At(Portal(11), 64, 62), 0, 0x10000000);
+            var late = With(At(Portal(10), 64, 62), 0, 0x10000000 | 2 << 11);
+            CollectionAssert.AreEqual(new[] { early, late }.Select(AreaUseScriptHost.EntityId).ToArray(), Host(session, content, _ => false, centre, late, early).PortalsInVicinity(centreRef).Select(o => o.Code).ToArray());
+        });
+    }
+
+    // ARC-SCRIPT-2975 (ledger VL3, VL6): a row that crossed into a sector (its live cell lies in another sector than its row's) is newer there than the rows loaded in it, and the hero is newer than both.
+    [TestMethod]
+    public void A_critter_that_crossed_into_a_sector_is_listed_before_the_rows_loaded_there_and_after_the_hero()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            static AreaObjectRecord At(AreaObjectRecord row, long x, long y) => row with { WorldX = x, WorldY = y };
+            var centre = At(Npc(LoopScript), 62, 62);
+            var loadedEast = At(AreaHeartbeatScriptTests.Row(7, 16, 0), 66, 62);
+            var crossed = At(AreaHeartbeatScriptTests.Row(8, 16, 0), 62, 61);
+            var loadedLater = At(AreaHeartbeatScriptTests.Row(9, 16, 0), 67, 62);
+            var world = new AreaScriptWorld(() => new CellCoord(66, 63), _ => false, _ => null, () => null, CritterCell: obj => obj.Code == AreaUseScriptHost.EntityId(crossed) ? new CellCoord(66, 61) : null);
+            var host = new AreaUseScriptHost(session, 1, [centre, loadedEast, crossed, loadedLater], [], content, world);
+            var around = host.CrittersInVicinity(new(1, AreaUseScriptHost.EntityId(centre)));
+            CollectionAssert.AreEqual(new[] { AreaUseScriptHost.EntityId(centre), host.Pc.Code, AreaUseScriptHost.EntityId(crossed), AreaUseScriptHost.EntityId(loadedLater), AreaUseScriptHost.EntityId(loadedEast) }, around.Select(o => o.Code).ToArray(),
+                "the centre's sector (a lower x) first; then the east sector: the hero, the crossed row, the loaded rows newest first");
         });
     }
 
@@ -372,7 +448,7 @@ public sealed class AreaHeartbeatSceneryLoopTests
             var host = Host(session, content, row => row.Key == gone.Key, item, near, far, gone, container, critter, farCritter);
             var at = new ScrObjectRef(1, AreaUseScriptHost.EntityId(item));
             CollectionAssert.AreEqual(new[] { AreaUseScriptHost.EntityId(near) }, host.SceneryNearItem(at)!.Select(o => o.Code).ToArray(), "no container, far or gone scenery");
-            CollectionAssert.AreEqual(new[] { AreaUseScriptHost.EntityId(critter), host.Pc.Code }, host.CrittersNearItem(at)!.Select(o => o.Code).ToArray(), "the near NPC, then the hero (the host's world puts it at (12, 21), next to the item); no far critter, no scenery");
+            CollectionAssert.AreEqual(new[] { host.Pc.Code, AreaUseScriptHost.EntityId(critter) }, host.CrittersNearItem(at)!.Select(o => o.Code).ToArray(), "the hero (the host's world puts it at (12, 21), next to the item) is newest in the sector (ledger VL3, VL4), then the near NPC; no far critter, no scenery");
             foreach (var around in new Func<ScrObjectRef, IReadOnlyList<ScrObjectRef>?>[] { host.SceneryNearItem, host.CrittersNearItem, host.ContainersNearItem })
             {
                 Assert.IsNull(around(new(1, AreaUseScriptHost.EntityId(critter))), "an NPC is no item: no centre from its map row");

@@ -1,0 +1,4 @@
+KIND: FIXTURE (a window's own fixed part, drawn at its place)
+Part: {part_id} - {part_note}. Size: {width} x {height} px. References: ORIGINAL (the window the part sits in, at the original's place and size), SHEET.
+
+Draw only this one part: a pit, field, sign, dial, ruler or gear as the original window shows it at that place, so it lines up with the game's own cells and text. Keep the original's proportions and its light direction. Transparent background outside the part, no window background, no wood, no border of the window, no text unless the part note names it.

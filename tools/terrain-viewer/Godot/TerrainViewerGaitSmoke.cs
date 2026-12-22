@@ -68,9 +68,9 @@ public partial class ViewerToolsApp
             // Frames at 1/10 s: the presentation is sampled while the route runs.
             // ARC-DEV-149: the table walks the hero, so the area clock is ticked 0.1 s a frame (a frame of this stage) while its run is on the table.
             var runHostMs = 31_000_000L;
-            (int Frames, bool RunDrawn, int RunSelector) Drive(CellCoord goal)
+            (int Frames, bool RunDrawn, int RunSelector, bool SneakDrawn, int SneakSelector) Drive(CellCoord goal)
             {
-                var frames = 0; var runDrawn = false; var selector = 0;
+                var frames = 0; var runDrawn = false; var selector = 0; var sneakDrawn = false; var sneakSelector = 0;
                 for (; frames < 400 && !(!HeroWalking && State().Phase == MovementPhase.Settled); frames++)
                 {
                     _areaSmokeTime++;
@@ -81,9 +81,12 @@ public partial class ViewerToolsApp
                     Require(held.Cell.X == world.X && held.Cell.Y == world.Y && held.Facing == walking.State.Facing, $"the session holds the committed cell at frame {frames}: {held.Cell} against {world}");
                     if (_worldActor.State.Action == ActorDiagnosticAction.Run && _readyActorPlan?.Current is { } drawn)
                     { runDrawn = true; selector = (int)drawn.TextureKey.Selector; }
+                    // ARC-RENDER-2539: the stealth walk's drawn frame (the ART's selector, or the walk's when the body has no stealth ART).
+                    if (_worldActor.State.Action == ActorDiagnosticAction.Sneak && _readyActorPlan?.Current is { } sneaking)
+                    { sneakDrawn = true; sneakSelector = (int)sneaking.TextureKey.Selector; }
                 }
                 Require(State().CommittedCell == goal, $"arrived at {goal}: {DescribeWorldRoute(Route())} at {State().CommittedCell}");
-                return (frames, runDrawn, selector);
+                return (frames, runDrawn, selector, sneakDrawn, sneakSelector);
             }
             // Smoke frames count whole seconds elsewhere; this stage uses tenths from the same counter.
             _areaSmokeTime *= 10; _worldTestTime = SimulationTime.At(_areaSmokeTime, 10);
@@ -123,6 +126,33 @@ public partial class ViewerToolsApp
             Require(lockPermits.All(p => Gait(p, MovementGait.Run)), "the Num Lock route ran");
             Require(gapsMeasured >= 3 * 16, $"the idle gaps were measured over the routes: {gapsMeasured}");
             Require(Math.Max(runGap, Math.Max(walkGap, lockGap)) <= IdleGapLimitSeconds, $"no idle gap between steps: run {runGap:F3} walk {walkGap:F3} lock {lockGap:F3} s");
+            // ARC-RENDER-2539 (#2565): a concealed hero below expert prowling walks the stealth walk: every step of the plain click's walk is a GAIT_SNEAK permit at the stealth time, the drawn action is Sneak
+            // (the stealth ART's frame; the walk's when the body has none) and the sneak is no run. An expert (or better) hero walks or runs, so nothing is observed for it.
+            {
+                var training = _areaSession!.QueryHeroSkills()![Arcanum.Simulation.Skills.Skill.Prowling].Training;
+                var below = training < Arcanum.Simulation.Combat.SkillTraining.Expert;
+                var sneakSteps = 0;
+                if (below)
+                {
+                    PaletteProwlToggle();
+                    Require(_areaSession.IsConcealed(Arcanum.Session.SessionCombatant.Hero), "the hero is concealed: " + _prowlNotice);
+                    events.Clear();
+                    _worldTestTime = SimulationTime.At(_areaSmokeTime, 10);
+                    _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = Screen(start), GlobalPosition = Screen(start) });
+                    // Num Lock is still on: the run the click wants is ignored for the stealth walk.
+                    Require(HeroWalkGoal == start && StepGait() == MovementGait.Sneak, $"a plain click of a concealed hero sneaks: wanted {_worldGait}, steps {StepGait()}");
+                    var sneaked = Drive(start);
+                    var sneakPermits = Permits(); sneakSteps = sneakPermits.Length; events.Clear();
+                    PaletteProwlToggle();
+                    Require(!_areaSession.IsConcealed(Arcanum.Session.SessionCombatant.Hero), "prowl off after the stealth walk");
+                    Require(sneakSteps > 0 && sneakPermits.All(p => p.Provenance.Contains(GaitTiming.SneakProvenance) && Gait(p, MovementGait.Sneak)), "every step of the concealed hero is a GAIT_SNEAK permit at the stealth time");
+                    Require(sneaked.SneakDrawn && !sneaked.RunDrawn, "the concealed hero's drawn action was Sneak, never Run");
+                    Require(_worldActor.Profile.Sneak is { } sneakArt ? (uint)sneaked.SneakSelector == sneakArt.Selector : (uint)sneaked.SneakSelector == _worldActor.Profile.Walk.Selector,
+                        $"the drawn frame is the stealth ART's (the walk's without one): {sneaked.SneakSelector:x}");
+                }
+                GD.Print($"ARC-RENDER-2539 hero stealth walk {(below ? "PASS" : "NONE (expert or better walks or runs)")} training={training} steps={sneakSteps} art={(_worldActor.Profile.Sneak is null ? "walk" : "stealth")}");
+                _numLockRun = false; _alwaysRunOption = false;
+            }
             // ARC-DEV-147 (MIG13 S10c): a held stick is a held walk of the table: a goal 3 run of the pc marked as a flight (a straight line), asked for again every 250 ms, stepped by the table on the hero's body in the
             // stick's direction; its release ends the run and the step under way finishes. The first of the eight directions that walks at least three cells is the one measured.
             _numLockRun = false; _alwaysRunOption = false;

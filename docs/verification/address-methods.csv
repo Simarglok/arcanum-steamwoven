@@ -102,6 +102,7 @@ src/Arcanum.Godot/TerrainViewerBloodPools.cs,LeaveBloodPoolsForNewDeaths,pending
 src/Arcanum.Godot/TerrainViewerBodyMoves.cs,ArmedWalk,exempt,host
 src/Arcanum.Godot/TerrainViewerBodyMoves.cs,UnmovedArmedBodies,exempt,host
 src/Arcanum.Godot/TerrainViewerBodyStyles.cs,SyncAreaBodyStyles,exempt,host
+src/Arcanum.Godot/TerrainViewerChangeOfPlace.cs,AfterScriptTeleportAccepted,exempt,reference
 src/Arcanum.Godot/TerrainViewerCompanionOrders.cs,FollowerAimItem,exempt,reference
 src/Arcanum.Godot/TerrainViewerCompanionOrders.cs,FollowerAimLockpick,exempt,reference
 src/Arcanum.Godot/TerrainViewerCompanionOrders.cs,FollowerAimPickPocket,exempt,reference
@@ -688,6 +689,7 @@ src/Arcanum.Simulation/Ai/ExecutorTypes.cs,TileCritters,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,Unconscious,pending,
 src/Arcanum.Simulation/Ai/FollowerRules.cs,HeroAttackTauntFacts,exempt,reference
 src/Arcanum.Simulation/Ai/FollowerRules.cs,NearDeathOfHit,pending,
+src/Arcanum.Simulation/Ai/GroundRules.cs,PickUpAnyItem,exempt,host
 src/Arcanum.Simulation/Ai/HeroAttackBackRules.cs,AttacksBack,exempt,host
 src/Arcanum.Simulation/Ai/HeroAttackBackRules.cs,Start,exempt,host
 src/Arcanum.Simulation/Ai/HeroAttackBackRules.cs,TakesDefaultThrow,exempt,host
@@ -924,8 +926,10 @@ src/Arcanum.World/AreaAiHost.cs,UseItemAtOnce,pending,
 src/Arcanum.World/AreaAiHost.cs,UseItemMagic,pending,
 src/Arcanum.World/AreaAiHost.cs,UsedItem,pending,
 src/Arcanum.World/AreaAiHostGenerators.cs,Spawn,exempt,host
+src/Arcanum.World/AreaAiHostGround.cs,GridInsertCheck,exempt,host
 src/Arcanum.World/AreaAiHostGround.cs,ItemOff,exempt,reference
 src/Arcanum.World/AreaAiHostGround.cs,LooseItems,exempt,host
+src/Arcanum.World/AreaAiHostGround.cs,RollAnyItemPickup,exempt,host
 src/Arcanum.World/AreaAiHostGround.cs,SlotInsertCheck,exempt,host
 src/Arcanum.World/AreaAiHostGround.cs,StartPickup,exempt,host
 src/Arcanum.World/AreaAiHostHealer.cs,HealerCast,exempt,host
@@ -936,6 +940,7 @@ src/Arcanum.World/AreaAiHostLoyalty.cs,LevelOf,exempt,host
 src/Arcanum.World/AreaAiHostLoyalty.cs,LoyaltyCheck,exempt,host
 src/Arcanum.World/AreaAiHostLoyalty.cs,NpcLedConsent,exempt,host
 src/Arcanum.World/AreaAiHostLoyalty.cs,NpcLoyaltyStep,exempt,host
+src/Arcanum.World/AreaAiHostLoyalty.cs,WithMindControl,exempt,host
 src/Arcanum.World/AreaAiHostRedirect.cs,SpellRedirect,exempt,host
 src/Arcanum.World/AreaAiHostRedirect.cs,Vicinity,exempt,host
 src/Arcanum.World/AreaAiHostRoutes.cs,PlaceBody,exempt,host
@@ -1165,6 +1170,7 @@ src/Arcanum.World/AreaUseScripts.cs,MagickCancelPercent,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,MakeFollowRefusal,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,MetPcBefore,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,OriginOf,exempt,host
+src/Arcanum.World/AreaUseScripts.cs,QuestGiverReaction,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,RaiseRefuses,exempt,reference
 src/Arcanum.World/AreaUseScripts.cs,RunArmourCritical,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,RunBed,exempt,host
@@ -1219,6 +1225,7 @@ src/Arcanum.World/ScrEffectApplier.cs,ApplyTrapDestroy,exempt,host
 src/Arcanum.World/ScrEffectApplier.cs,KillHero,exempt,host
 src/Arcanum.World/WorldAssembly.cs,LinkNpcLives,exempt,reference
 tools/research/Arcanum.CrashSiteProbe/CombatCensusProbe.cs,CcEffectTokens,pending,
+tools/terrain-viewer/Godot/TerrainViewerAreaBarterTest.cs,AreaBarterWornGambleForSelfTestAsync,exempt,reference
 tools/terrain-viewer/Godot/TerrainViewerAreaInventoryTest.cs,StillPointerForSmoke,pending,
 tools/terrain-viewer/Godot/TerrainViewerAreaMapCompanionSmoke.cs,RequireCompanionAttackClick,exempt,reference
 tools/terrain-viewer/Godot/TerrainViewerAreaMapCompanionSmoke.cs,RequireCompanionOnLineOfFire,exempt,reference

@@ -48,10 +48,10 @@ public sealed class AreaAiThrowTests
         ], true, true, true);
 
     // A human NPC (type 16, no monster flags) with every primary stat 20, level 1, throwing 5 points, 20 hit points, at world cell (10, 20).
-    private static AreaObjectRecord Npc(int index, CellCoord? at = null) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, (at ?? NpcCell).X, (at ?? NpcCell).Y,
+    private static AreaObjectRecord Npc(int index, CellCoord? at = null, (int X, int Y)? offset = null) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, (at ?? NpcCell).X, (at ?? NpcCell).Y,
         Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
-            Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
+            Field(0, 0x60000000), .. (offset is { } o ? new[] { Field(2, o.X), Field(3, o.Y) } : []), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
             Array(30), Empty(31),
             Field(36, 0), Field(37, 0), Array(38, 20, 20, 20, 20, 20, 20, 20, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 20, 1, 0),
             Array(39, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0), Array(40), Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
@@ -85,7 +85,7 @@ public sealed class AreaAiThrowTests
     }
 
     private static Scene Open(uint weaponFlags = 0x200, bool grenade = false, long grenadeFlags = 0x1, Func<string, SessionShot, CellCoord, CellCoord, bool>? launch = null, ulong seed = 0, long weight = 15,
-        ISessionItemScriptHost? itemScripts = null, int[]? daggerScripts = null, bool victim = false, long grenadeWeight = 3)
+        ISessionItemScriptHost? itemScripts = null, int[]? daggerScripts = null, bool victim = false, long grenadeWeight = 3, (int X, int Y)? shooterOffset = null, Func<ILineOfFireMap<AreaObjectRecord>>? lineOf = null)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -93,7 +93,8 @@ public sealed class AreaAiThrowTests
             new(new(1), HeroCell, NeighborDirection.XPlus), Hero: hero) { RandomSeed = seed });
         var session = created.Owner ?? throw new AssertFailedException($"session {created.Failure}");
         var victimRow = Npc(3, VictimCell);
-        var rows = (grenade ? new[] { Npc(0), Item(1, weaponFlags, weight), Grenade(2, grenadeFlags, grenadeWeight) } : new[] { Npc(0), Item(1, weaponFlags, weight) }).Concat(victim ? [victimRow] : []).ToArray();
+        var shooterRow = Npc(0, null, shooterOffset);
+        var rows = (grenade ? new[] { shooterRow, Item(1, weaponFlags, weight), Grenade(2, grenadeFlags, grenadeWeight) } : new[] { shooterRow, Item(1, weaponFlags, weight) }).Concat(victim ? [victimRow] : []).ToArray();
         var map = new AreaInventoryMap(1,
             new([new SessionSeedHolder(Entity(0), SessionHolderKind.Npc, false, false, [], grenade ? [Entity(1), Entity(2)] : [Entity(1)]), .. victim ? [new SessionSeedHolder(Entity(3), SessionHolderKind.Npc, false, false, [], [])] : new SessionSeedHolder[0]],
                 grenade ? [new SessionSeedItem(Entity(1), new(Dagger, 15, 0, 1004, null, daggerScripts ?? []), null), new SessionSeedItem(Entity(2), new(GrenadeKind, (int)grenadeWeight, 0, 0, null, []), null)]
@@ -109,8 +110,8 @@ public sealed class AreaAiThrowTests
             new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
         var scene = new AreaAiScene
         {
-            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = victim ? [new(Entity(0), Npc(0), NpcCell), new(Entity(3), victimRow, VictimCell)] : [new(Entity(0), Npc(0), NpcCell)], Combat = combat,
-            HeroCell = () => HeroCell, LaunchThrown = launch, LineOfFire = victim ? () => new Line(victimRow) : null,
+            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = victim ? [new(Entity(0), shooterRow, NpcCell), new(Entity(3), victimRow, VictimCell)] : [new(Entity(0), shooterRow, NpcCell)], Combat = combat,
+            HeroCell = () => HeroCell, LaunchThrown = launch, LineOfFire = lineOf ?? (victim ? () => new Line(victimRow) : null),
             NpcSheet = entity => combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, _ => null) : null,
         };
         var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null, itemScripts: () => itemScripts), new AreaCombatWorld(1, () => [], _ => null));
@@ -200,6 +201,8 @@ public sealed class AreaAiThrowTests
         var thrown = host.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Throw);
         Assert.AreEqual(((string?)null, (AttackOutcome?)AttackOutcome.Hit, (CellCoord?)tile), (thrown.Target, thrown.Throw!.Attack?.Resolution?.Outcome, thrown.Throw.Landed));
         Assert.IsNull(thrown.Throw.Attack!.Life, "a hit at a location strikes no critter");
+        // ARC-COMBAT-5012: the notice carries the thrown item's prototype read before the throw (a made item that left the list is no longer found by its holder).
+        Assert.AreEqual((int?)DaggerPrototype, thrown.ThrownPrototype, "the thrown item's prototype is read before the throw");
         Assert.IsTrue(session.QueryRandom().Draws > draws, "the location roll draws from the stream (ARC-COMBAT-2523, TW11)");
         Assert.IsNull(host.ThrowableWeapon(npc));
     }
@@ -305,6 +308,54 @@ public sealed class AreaAiThrowTests
         Assert.AreEqual(((string?)null, (AttackOutcome?)AttackOutcome.Hit, (CellCoord?)VictimCell), (thrown.Target, thrown.Throw!.Attack?.Resolution?.Outcome, thrown.Throw.Landed));
         Assert.IsNull(thrown.Throw.Attack!.Life, "the critter on the tile is not struck");
         Assert.IsTrue(session.QueryRandom().Draws > draws, "the location roll draws from the stream (ARC-COMBAT-2523, TW11)");
+    }
+
+    // ARC-COMBAT-2743 (ARC-COMBAT-1934 review, 0x4ADE00, ledger RA7, AW18, VC56): the thrower's own pixel offset starts the line of fire its throw reads. One tile to the +y side (the projection of +y is
+    // (40, 20) on the screen) the line from the thrower's cell (10, 20) to the hero's (14, 20) runs beside the victim on (12, 20).
+    private static readonly (int X, int Y) SideStep = (40, 20);
+
+    [TestMethod]
+    public void A_throwers_offset_moves_the_line_off_the_critter_the_throw_would_strike()
+    {
+        foreach (var offset in new (int X, int Y)?[] { null, SideStep })
+        {
+            var (_, host, npc, dagger) = Open(victim: true, shooterOffset: offset, launch: (_, _, _, _) => true);
+            Assert.AreEqual(offset ?? (0, 0), host.ShooterOffset(npc));
+            Assert.IsTrue(host.ThrowItem(npc, dagger, HeroCell), host.TraceOf(npc)?.Throw);
+            var thrown = host.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Throw);
+            Assert.AreEqual(offset is null ? Entity(3) : null, thrown.Target, offset is null ? "from the tile centre the victim stands on the line (StruckAt)" : "a line that starts one tile to the side names nobody");
+        }
+    }
+
+    // A line-of-fire map with one object on the victim's tile whose object flags say what it costs: 0 stops the line, ShootThrough|SeeThrough|ProvidesCover costs the provided cover and stops nothing.
+    private sealed class FlagLine(AreaObjectRecord thing, uint flags) : ILineOfFireMap<AreaObjectRecord>
+    {
+        private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
+        public bool Contains(CellCoord tile) => tile.X >= 0 && tile.Y >= 0 && tile.X < 32 && tile.Y < 32;
+        public CellCoord? Step(CellCoord from, int rotation) => new CellCoord(from.X + Offsets[rotation].X, from.Y + Offsets[rotation].Y) is var next && Contains(next) ? next : null;
+        public IEnumerable<LineOfFirePiece<AreaObjectRecord>> Edge(CellCoord tile, int edge) => [];
+        public IEnumerable<LineOfFireObject<AreaObjectRecord>> Objects(CellCoord tile) => tile == VictimCell ? [new(thing, false, flags)] : [];
+    }
+
+    private static T Private<T>(AreaAiHost host, string name, params object?[] args) =>
+        (T)typeof(AreaAiHost).GetMethod(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(host, args)!;
+
+    [TestMethod]
+    public void A_throwers_offset_changes_the_cost_and_the_block_of_the_lines_a_throw_rolls_with()
+    {
+        var thing = Npc(3, VictimCell);
+        const uint Bush = LineOfFireRules.ShootThrough | LineOfFireRules.SeeThrough | LineOfFireRules.ProvidesCover;
+        foreach (var offset in new (int X, int Y)?[] { null, SideStep })
+        {
+            var covered = new FlagLine(thing, Bush);
+            var (_, host, npc, _) = Open(shooterOffset: offset, lineOf: () => covered);
+            var walled = new FlagLine(thing, 0);
+            var centre = offset is null;
+            Assert.AreEqual(new SessionLineOfFire(centre ? LineOfFireRules.ProvidedCover : 0, false), Private<SessionLineOfFire>(host, "LineTo", npc, NpcCell, HeroCell, null, covered),
+                centre ? "the cover on the line is paid (LineTo)" : "the shifted line passes beside it");
+            Assert.AreEqual(centre, Private<SessionLineOfFire>(host, "LineTo", npc, NpcCell, HeroCell, null, walled).Blocked, "an object that stops the line blocks only the line from the tile centre (LineTo)");
+            Assert.AreEqual(new SessionLineOfFire(centre ? LineOfFireRules.ProvidedCover : 0, false), Private<SessionLineOfFire>(host, "LocationLine", npc, NpcCell, HeroCell), "a throw at a location pays the cover of the line it starts (LocationLine)");
+        }
     }
 
     // ARC-COMBAT-1717: the seed whose throw at the hero decides a hit (or a miss), found by a bounded search; the scene it opened.

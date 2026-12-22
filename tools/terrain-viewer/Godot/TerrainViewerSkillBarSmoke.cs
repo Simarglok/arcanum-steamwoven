@@ -51,6 +51,8 @@ public partial class ViewerToolsApp
         }
 
         await CaptureSkillPaneAsync(view!, centres[1], frames, hover);
+        foreach (var held in new[] { SkillBarButton.Prowling, SkillBarButton.PickPocket, SkillBarButton.DisarmTraps, SkillBarButton.Repair })
+            await CaptureHeldIconAsync($"skill-{held}", view!.ButtonControlForSelfTest((int)held), () => view!.ButtonArtForSelfTest((int)held), frames);
 
         var outcomes = new List<string>();
         foreach (var b in new[] { (int)SkillBarButton.Prowling, (int)SkillBarButton.PickPocket, (int)SkillBarButton.DisarmTraps, (int)SkillBarButton.Repair })

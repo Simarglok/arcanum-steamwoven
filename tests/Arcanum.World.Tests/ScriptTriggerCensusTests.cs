@@ -239,7 +239,7 @@ public sealed class ScriptTriggerCensusTests
             File.WriteAllLines(output, rows.OrderBy(r => r.Question, StringComparer.Ordinal).ThenBy(r => r.Context).Select(r => FormattableString.Invariant($"{r.Question}\t{r.Context.Kind}\t{r.Context.Script}\t{r.Context.Line}")));
         var counted = string.Join(", ", rows.GroupBy(r => r.Question).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}: {g.Count()}/{g.Select(r => r.Context.Script).Distinct().Count()}"));
         var total = $"{rows.Select(r => r.Context).Distinct().Count()}/{rows.Select(r => r.Context.Script).Distinct().Count()}";
-        Assert.AreEqual("230/175 | action 105: 20/9, action 107: 4/4, action 108: 26/16, action 111: 1/1, action 137: 2/2, action 29: 55/39, action 32: 9/6, action 33: 83/69, action 35: 1/1, action 38: 1/1, action 39: 2/2, action 47: 20/14, action 55: 1/1, action 70: 2/2, action 84: 18/18, action 89: 2/2, action 90: 6/6, action 96: 2/1, action 97: 22/11, after transform: 2/1, condition 1: 22/19",
+        Assert.AreEqual("234/175 | action 105: 20/9, action 107: 4/4, action 108: 26/16, action 111: 1/1, action 137: 3/2, action 29: 55/39, action 32: 9/6, action 33: 84/69, action 35: 1/1, action 38: 1/1, action 39: 2/2, action 47: 20/14, action 55: 1/1, action 70: 2/2, action 84: 18/18, action 89: 2/2, action 90: 6/6, action 96: 2/1, action 97: 22/11, after transform: 4/1, condition 1: 22/19",
             total + " | " + counted);
     }
 
@@ -285,6 +285,43 @@ public sealed class ScriptTriggerCensusTests
             Assert.IsTrue(census.Reaches(context, ScrCatalogue.Action.AdjustGold) || census.Tests(context, ScrAdmissionSet.GoldFollowerConditions.ToArray()), $"script {script} uses a command");
             Assert.IsNull(census.FailingLine(context), $"script {script}");
         }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-5100 (ledger SQ17 step 1, IV21): the installed item-event scripts that set a PC quest state by a literal quest and state are the point 21 scripts 1027, 1029, 2084, 2109, 2631, 2722 and 2734
+    /// (1191 gives quest experience); three of them complete a quest (state 4: 2084 quest 1143, 2722 and 2734 quest 1103), so the item-script move's completion is reached, and the quest 1143's alignment
+    /// change is not zero and none of the three reads a stat (a get stat of the alignment after the completion refuses the move). Opt-in: <c>DAT_ROOT</c>.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_item_scripts_that_complete_a_quest_reach_a_quest_with_an_alignment_change()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
+        var census = InstalledScriptRoots.Read(root).Census;
+        using var content = ConversationSessionFixture.Scripts(root);
+        var completions = new SortedSet<(int Script, int Quest)>();
+        foreach (var context in census.Walk().Where(c => ScriptContextCensus.IsItemKind(c.Kind) && c.Line == 0))
+        {
+            if (content.Script(context.Script).Program is not { } program) continue;
+            foreach (var line in program.Lines)
+                foreach (var clause in new[] { line.OnTrue, line.OnFalse })
+                    if (clause.Type == ScrCatalogue.Action.SetPcQuestState && clause.Kind(1) == (byte)ScrValueKind.Number && clause.Kind(2) == (byte)ScrValueKind.Number && clause.Value(2) == 4)
+                        completions.Add((context.Script, clause.Value(1)));
+        }
+        CollectionAssert.AreEqual(new[] { (2084, 1143), (2722, 1103), (2734, 1103) }, completions.ToArray(), "the installed item scripts that complete a quest by a literal");
+        // The move refuses a get stat of the hero's alignment after a planned completion (not laid over the read); none of the three reads a stat at all.
+        foreach (var script in completions.Select(c => c.Script).Distinct())
+            Assert.IsFalse(content.Script(script).Program!.Lines.Any(line => new[] { line.OnTrue, line.OnFalse }.Any(clause => clause.Type == ScrCatalogue.Action.GetStat)), $"script {script} reads no stat");
+        var discovery = ContentMountPlan.Discover(root);
+        Assert.AreEqual(ContentMountStatus.Ready, discovery.Status, discovery.Detail);
+        var opened = ContentStack.Open(discovery.Plan!);
+        Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
+        using var stack = opened.Stack!;
+        var resolution = stack.Resolve("rules/gamequest.mes");
+        var read = stack.Read(resolution.Candidates[0]);
+        var parsed = Arcanum.Data.Messages.MesFile.Parse(read.Bytes);
+        var alignments = Arcanum.Data.Characters.ExperienceTables.ReadQuestAlignments(parsed.File!);
+        Assert.AreEqual(Arcanum.Data.Characters.ExperienceTableStatus.Read, alignments.Status);
+        Assert.AreNotEqual(0, alignments.Values![1143], "script 2084's quest has an alignment change");
     }
 
     /// <summary>

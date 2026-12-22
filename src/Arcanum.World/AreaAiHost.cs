@@ -268,6 +268,8 @@ public sealed record AreaAiNotice(AreaAiNoticeKind Kind, string Npc, string? Tar
 {
     /// <summary>ARC-DEV-206 (GR12, <see cref="AreaAiNoticeKind.Entered"/>): the world cell the NPC was placed on.</summary>
     public CellCoord? Cell { get; init; }
+    /// <summary>ARC-INPUT-2563 (<see cref="AreaAiNoticeKind.Entered"/>): the NPC is a dead body the Alt pull moved; its tile script runs although it is dead (0x444270 tests the type only).</summary>
+    public bool Body { get; init; }
     /// <summary>ARC-AI-1655 (<see cref="AreaAiNoticeKind.PickUp"/>, <see cref="AreaAiNoticeKind.PickUpDeclined"/>; ARC-MAGIC-1684, <see cref="AreaAiNoticeKind.Rewield"/>): the lines the item's get or insert-item script (or the scripts of the items a re-wield moved) printed, for the message window.</summary>
     public IReadOnlyList<SessionScriptMessage> Messages { get; init; } = [];
     /// <summary>ARC-MAGIC-1830 (<see cref="AreaAiNoticeKind.Rewield"/>): the eye candy requests of the scripts of the items a re-wield moved, in order, for the viewer to play.</summary>
@@ -306,6 +308,8 @@ public sealed record AreaAiNotice(AreaAiNoticeKind Kind, string Npc, string? Tar
     /// <see cref="Target"/>, its attack in <see cref="Result"/>); ARC-WORLD-108: the used item (<see cref="AreaAiNoticeKind.ItemUse"/>).</summary>
     public string? Item { get; init; }
     public SessionNpcThrowResult? Throw { get; init; }
+    /// <summary>ARC-COMBAT-5012: the thrown item's prototype read before the throw (<see cref="AreaAiNoticeKind.Throw"/>): a made item that left the NPC's list is no longer found by its holder, so the refusal's sound fields come from it.</summary>
+    public int? ThrownPrototype { get; init; }
     /// <summary>ARC-WORLD-108: what the item use's magic branch did (<see cref="AreaAiNoticeKind.ItemUse"/>).</summary>
     public SessionItemUseResult? ItemUse { get; init; }
 }
@@ -356,7 +360,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private const uint DontDraw = 0x100, ObjectInvisible = 0x200, Invulnerable = 0x400000, OffObject = 0x2;
     private const uint Undead = 0x4, Animal = 0x8, SleepingFlag = 0x1000, NoFleeFlag = 0x8000000, NonLethal = 0x10000000, AnimalEnshrouded = 0x40000000;
     private const uint NighInvulnerable2 = 0x200, AutoAnimates2 = 0x2, DarkSight2 = 0x800;
-    private const uint InvisibleSpell = 0x1, DetectsInvisibleSpell = 0x200, StonedSpell = 0x10000, EntangledSpell = 0x1000000, MindControlledSpell = 0x8000000, EnshroudedSpell = 0x20000000;
+    private const uint InvisibleSpell = 0x1, DetectsInvisibleSpell = 0x200, StonedSpell = 0x10000, EntangledSpell = 0x1000000, MindControlledSpell = 0x8000000, EnshroudedSpell = 0x20000000, PolymorphedSpell = 0x20000;
     private const uint WaitingHereNpc = 0x8, KillOnSightNpc = 0x100, KosOverrideNpc = 0x800, GeneratorNpc = 0x80000, AloofNpc = 0x20000;
     // ARC-WORLD-102: critter flag MECHANICAL and NPC flag CAST_HIGHEST (field 0x118, read in 0x4AE720).
     private const uint MechanicalFlag = 0x20000000, CastHighestNpc = 0x40000;
@@ -1215,7 +1219,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             Trace(victim).FollowerHit = $"{(deliberate ? "deliberate" : "accidental")} reaction-changed={changed} follow check: no facts";
             return;
         }
-        var result = _session.CheckFollowerAfterHit(_session.Version, victim, consent);
+        // ARC-WORLD-2543: the mind-control bits are the controller record's.
+        var result = _session.CheckFollowerAfterHit(_session.Version, victim, WithMindControl(consent, victim));
         string outcome;
         if (result.Left && result.RefusalLines is { } lines)
         {
@@ -1737,7 +1742,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // IAiItemSearchWorld (ARC-AI-1139): the blinded condition (critter flag 0x80) and the interface object test (no window holds an object here); ARC-AI-1309: the ground, the pickup starter and the
     // goal's end are in AreaAiHostGround.cs.
     public bool Blinded(string npc) => LifeState(npc)?.Conditions.HasFlag(LifeConditions.Blinded) ?? false;
-    public bool InterfaceHoldsObject => false;
+    public bool InterfaceHoldsObject => !NpcPickupsOn; // 0x460C20: the loot window the scene reports (ARC-AI-4024), also for the three-kind search 0x4A8E70
     public bool Loading => false;
 
     /// <summary>
@@ -1804,11 +1809,18 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// the host does not hold it (<see cref="Holds"/>), so a follow the perform starts for one is not run here.</summary>
     public void Perform(string npc)
     {
+        if (PerformCore(npc) is AiPerformKind.Routine or AiPerformKind.Follow) RollAnyItemPickup(npc);
+    }
+
+    // The perform and the application of its result; the kind it performed, or null when nothing was (a created critter gone).
+    // ARC-AI-4024 (0x4AC5C7): the non-combat perform's tail roll runs after the routine's or the follow's start has been applied, as the original's tail follows its starters.
+    private AiPerformKind? PerformCore(string npc)
+    {
         // ARC-SCRIPT-3941: the enter-combat or exit-combat script the pass's danger update ran may have destroyed a created critter (a transform, a destroy), so nothing is performed for it.
         if (CreatedGone(npc))
         {
             _passChoices.Remove(npc); _passSounds.Remove(npc);
-            return;
+            return null;
         }
         ObserveLeaves();
         var danger = _session.QueryDanger(npc);
@@ -1827,11 +1839,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             // so a companion's please-move (68) goes on.
             Trace(npc).Perform = $"{result.Kind} by its own walk";
             if (current is not null && result.Refusal is not (AiStartRefusal.LeaderNear or AiStartRefusal.AlreadyQueued)) InterruptRuns(npc, GoalInterruptRules.OrdinaryActions);
-            return;
+            return result.Kind;
         }
         // ARC-AI-1512: the back-off's run starter (0x433C80) changes the destination of a run to a tile the NPC already has instead of starting another one.
-        if (result is { Kind: AiPerformKind.BackOffRun, Run.Bottom.Tile: { } away } && RetargetRunToTile(npc, result.Run.Bottom, result.Run.Flags, away)) return;
+        if (result is { Kind: AiPerformKind.BackOffRun, Run.Bottom.Tile: { } away } && RetargetRunToTile(npc, result.Run.Bottom, result.Run.Flags, away)) return result.Kind;
         Started(npc, current, result);
+        return result.Kind;
     }
 
     // 0x433C80 on an object whose first run already walks or runs to a tile (0x44E830 with goal 4 and its aliases): the movement gate, then the same destination is kept and a new one
@@ -1891,7 +1904,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     }
 
     // The interrupt plan of the starter that builds a run with this bottom goal (GS12, GS13): level 3 for the walks, runs, follow, attack, throw and spread out (with the
-    // duplicate refusal for the last four); every other start interrupts at its goal's own priority (the cast, skill, item, pickup and flee goals are 3).
+    // duplicate refusal for the follow, attack and throw starters; spread out tests an equal run in its executor starter); every other start interrupts at its goal's own priority (the cast, skill, item, pickup and flee goals are 3).
     internal static GoalStartPlan StarterPlan(GoalType goal) => goal switch
     {
         GoalType.MoveToTile => GoalStarters.Walk,
@@ -2332,6 +2345,19 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         foreach (var door in portalsOf(assessment))
             if (doors.DoorValid(door) && !doors.DoorOpen(door) && !doors.DoorBusy(door)) return door;
         return null;
+    }
+
+    // ARC-COMBAT-5212 (0x427640 node 6, 0x4288A0 node 11, GT229).
+    /// <summary>ARC-COMBAT-5212: the step from <paramref name="from"/> to the neighbour <paramref name="next"/> jumps a window piece (a cardinal step over a window wall piece, open at T0: a window's portal that
+    /// the open attempt of node 11 does not refuse is part of it; a closed one is opened by <see cref="ClosedDoorBetween(string, CellCoord, CellCoord)"/> first).</summary>
+    public bool WindowBetween(CellCoord from, CellCoord next)
+    {
+        if (AiExecutorRules.Distance(from, next) != 1) return false;
+        var source = new AreaRouteSource(Steps, _scene.Chart, MovedRecords);
+        var chart = ToChart(from);
+        var direction = RoutePlanner.Toward(chart, ToChart(next));
+        var assessment = source.Snapshot.Assess(source.Snapshot.Request(source.Chart.ToWorld(chart), source.Chart.ToWorld(ToChart(next)), GridReplay.MapDirection(direction)), PassagesFor(AiSchedulerRules.Pc)?.Invoke());
+        return assessment.Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open && assessment.WindowJump is not null;
     }
 
     public AiStepBlock StepBlocked(string id, CellCoord next, bool flight) => StepBlocked(id, next, flight, lastOfPath: true);
@@ -3969,7 +3995,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             + $" landed={(result.Landed is { } at ? $"{at.X},{at.Y}" : "-")}";
         if (result.ScriptDeclined) Trace(id).Throw += " script-declined";
         if (result.AmmunitionShort) { Trace(id).Throw += " out-of-ammunition"; NeedsAmmunition(id); }
-        _notices.Add(new(AreaAiNoticeKind.Throw, id, struck?.Who) { Item = item, Throw = result, Result = attack, Messages = result.Messages, EyeCandies = result.EyeCandies });
+        _notices.Add(new(AreaAiNoticeKind.Throw, id, struck?.Who) { Item = item, ThrownPrototype = fields.Object.Prototype, Throw = result, Result = attack, Messages = result.Messages, EyeCandies = result.EyeCandies });
         // The attack event on the struck critter comes first (the projectile's end alerts it, PF8), before a flight's strike or the at-once fallback's pass.
         // ARC-COMBAT-2523: a grenade flies to the location whatever the line names, so its roll is the location's and no critter is its victim.
         var attackedVictim = struck?.Who is { } hurt && fields.Object.Type != AreaHealingItems.GenericType && attack is { Disposition: not GameSessionDisposition.Rejected, Resolution.Refusal: AttackRefusal.None } ? hurt : null;
@@ -4247,13 +4273,16 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public string? PcLeader(string npc) => npc == Pc ? null : _session.QueryPcLeader(npc);
     public bool Waiting(string npc) => _session.QueryCompanion(npc).WaitBit;
     /// <summary>ARC-DEV-170 (B06): the routine of a leaderless NPC (the non-combat perform's branch, 0x4AC583): the unforced waypoint step, the unforced standpoint step when it answered 0
-    /// (WS11), each starting the walk goal to the waypoint or the standpoint; when both answered 0, an auto-animator's fidget start (0x435CE0, ARC-COMBAT-4061). Left out (NOT READY): the step apart
-    /// (0x4364D0) after both answered 0 and the 1 in 100 bark (0x4A8F90).</summary>
+    /// (WS11), each starting the walk goal to the waypoint or the standpoint; when both answered 0, an auto-animator's fidget start (0x435CE0, ARC-COMBAT-4061) and then, whether or not a
+    /// fidget started, the step apart (0x4364D0, ARC-AI-1351). The tail 1 in 100 pickup of any item (0x4A8F90 with mask 0x7FE0) is not in this routine: the perform makes it after the routine, <see cref="RollAnyItemPickup"/> (ARC-AI-4024, IV92).</summary>
     public void RunRoutine(string npc)
     {
         if (RunRouteStep(npc, NpcRouteRules.UnforcedWaypoints, waypoints: true)) return;
         if (!RunRouteStep(npc, facts => NpcRouteRules.UnforcedStandpoint(facts, () => _session.AiRolls.Roll(AiRollPurpose.StandpointHourRoll, 1, NpcRouteRules.HourRollSides) == 1), waypoints: false))
+        {
             HoldAutoAnimatorFidget(npc);
+            AiTileSharerRules.StepApart(this, npc);
+        }
     }
 
     public bool StartBackOff(string npc, string? target) =>
@@ -4379,13 +4408,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     /// <summary>
     /// ARC-SCRIPT-1135 (CF4): the dialog <c>so</c> action's goal start (0x436960 right after the flag, ledger OL8/CF4): the spread-out goal (69) on the follower <paramref name="npc"/> toward the hero, through the
-    /// executor's starter (gate with cost 0) and the table's own start (level 3, a duplicate refused). The answer of the starter is never seen by the action. False: not a follower this host runs, one the hero
+    /// executor's starter (gate with cost 0) and the table's own start (level 3; the equal-run test is the starter's, ARC-SCRIPT-1423). The answer of the starter is never seen by the action. False: not a follower this host runs, one the hero
     /// does not lead (no leader: the original's null-leader case is not followed), or a start the gate or the table refused (the text is in the NPC's trace).
     /// </summary>
     public bool StartSpreadOut(string npc)
     {
         ArgumentNullException.ThrowIfNull(npc);
-        if (!_followers.ContainsKey(npc) || !_session.QueryCompanion(npc).LedByPc) return false;
+        // ARC-SCRIPT-1423: a map NPC the hero led after the host was built (join then spread out in one talk) is still in the host's own NPCs until the next regroup; it is led now, so it gets the goal.
+        if (!(_followers.ContainsKey(npc) || _npcs.ContainsKey(npc)) || !_session.QueryCompanion(npc).LedByPc) return false;
         return Started(npc, RunOf(npc), AiExecutorRules.StartSpreadOut(this, npc, Pc));
     }
 
@@ -5077,9 +5107,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         catch (ArgumentException) { return null; }
     }
 
-    /// <summary>ARC-AI-4169 (ledger DN1, 0x45F550 → 0x4AEB10): whether the NPC may handle portals: slot 16 of its AI parameter row; an NPC whose row is not readable here may.</summary>
+    /// <summary>ARC-AI-4169 (ledger DN1, 0x45F550 → 0x4AEB10): whether the NPC may handle portals: slot 16 of its AI parameter row; an NPC whose row is not readable here may. ARC-SCRIPT-2888 adds the polymorph test of the step test's own flag builder (<see cref="Polymorphed"/>), which is not part of that function.</summary>
     [OriginalFunction(0x4AEB10, OriginalFunctionScope.Partial)]
-    public bool MayHandlePortals(string npc) => Row(npc) is not { } row || row.OpensPortals != 0;
+    public bool MayHandlePortals(string npc) => (Row(npc) is not { } row || row.OpensPortals != 0) && !Polymorphed(npc);
+
+    /// <summary>ARC-SCRIPT-2888 (ledger UL3): a walker whose spell flags hold the polymorph bit (OSF_POLYMORPHED of the spell flags, set by the Polymorph spell's ObjFlag component) meets every closed portal as a wall too: the original's step flag 1, no unlock script.</summary>
+    public bool Polymorphed(string npc) => Fields(npc) is { } fields && (SpellFlagsOf(npc, fields.Object.SpellFlags) & PolymorphedSpell) != 0;
 
     /// <summary>ARC-AI-4169 (ledger LV4): whether the NPC's open attempt on the portal, from the tile it stands on, counts as leaving a building.</summary>
     public bool LeavingThrough(string npc, Arcanum.Data.Area.AreaObjectKey portal)

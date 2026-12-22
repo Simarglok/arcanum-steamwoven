@@ -588,7 +588,7 @@ public partial class TerrainViewerApp
             switch (notice.Kind)
             {
                 case AreaAiNoticeKind.Swing:
-                    if (notice.AttackBark) PlayNpcAttackBark(host, notice.Npc);
+                    PlayNpcAttackStartSounds(host, notice.Npc, notice.AttackBark);
                     GD.Print($"ARC-WORLD-092 ai-swing npc={notice.Npc} target={notice.Target} action={notice.Swing.ActionFrameMs} rest={notice.Swing.RestMs}"
                         + $" animation={notice.Play?.Wanted.Animation} weapon={notice.Play?.Wanted.Weapon} shield={notice.Play?.Wanted.Shield}"
                         + $" art={(notice.Play?.Art is { } art ? $"{art.Animation}/{art.Weapon}/{art.Shield} frames={art.Frames} actionFrame={art.ActionFrame}" : "fixed")}");
@@ -706,7 +706,7 @@ public partial class TerrainViewerApp
     // The notices wait in the shared queue (ARC-SCRIPT-4322: NpcTileScripts); the oldest is dropped past 256. Held (ARC-SCRIPT-3613): the notice of a creation or a save's placement, which a save waits for.
     private protected readonly NpcTileScripts _npcTilePending = new();
 
-    private void QueueNpcTileNotice(string npc, int? homeMap, Arcanum.Data.Traversal.AreaStepCell cell, bool held = false) => _npcTilePending.Queue(npc, homeMap, cell, held);
+    private void QueueNpcTileNotice(string npc, int? homeMap, Arcanum.Data.Traversal.AreaStepCell cell, bool held = false, bool body = false) => _npcTilePending.Queue(npc, homeMap, cell, held, body);
 
     // The tile scripts AI-host movers ran, for the npc-tile smoke (npc, cell, outcome, detail).
     private protected readonly List<(string Npc, Arcanum.Data.Traversal.AreaStepCell Cell, AreaScriptedUseOutcome Outcome, string? Detail)> _npcTileRuns = [];
@@ -720,7 +720,7 @@ public partial class TerrainViewerApp
     {
         if (notice.Cell is { } cell && _mapTransfers is not null)
         {
-            QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y));
+            QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y), body: notice.Body);
         }
         return RunNpcTilePending();
     }
@@ -776,7 +776,8 @@ public partial class TerrainViewerApp
             if (_aiHost is { } throwHost && NpcOf(throwHost, notice.Npc) is { } thrower && thrower.Row.WorldX is not null && notice.Item is { } refusedItem)
             {
                 var (sx, sy) = LiveWorldCell(thrower.Row);
-                PlayAmmunitionRefusalSound(EntitySounds(refusedItem, notice.Npc), sx, sy);
+                // ARC-COMBAT-5012: a session-made item (no row) left the NPC's list with the refusal, so its sound fields come from the prototype the host read before the throw.
+                PlayAmmunitionRefusalSound(EntitySounds(refusedItem, notice.Npc) ?? (notice.ThrownPrototype is { } prototype ? PrototypeSounds(prototype) : null), sx, sy);
             }
             SyncAreaCombatBodies();
             SyncAreaInventory();

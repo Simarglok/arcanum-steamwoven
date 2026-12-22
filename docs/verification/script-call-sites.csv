@@ -82,7 +82,7 @@ site,entry,function,point,status,counterparts,issues,note
 0x004444BD,wrapper,0x004F2330,sector,partial,src/Arcanum.World/AreaMapTransfers.cs#EnterSector>RunPlaced,#2850,local PC changes sector
 0x0044738F,wrapper,0x0044B030,call,built,src/Arcanum.Scripting/Scr/ScrInterpreter.cs#Call,,action call script
 0x004493EC,wrapper,0x0044B170,operand,built,src/Arcanum.Scripting/Scr/ScrInterpreter.cs#CallEx,,action call script ex
-0x00455428,wrapper,0x004C0980,tile,partial,src/Arcanum.World/AreaMapTransfers.cs#Enter>RunPlaced,#2959,spell path walk
+0x00455428,wrapper,0x004C0980,tile,built,src/Arcanum.World/AreaMapTransfers.cs#Enter>RunPlaced;src/Arcanum.Godot/TerrainViewerMovement.cs#RelocateHeroAlongPath,,spell path walk
 0x004B46F5,wrapper,0x004BCB00,trap,built,src/Arcanum.World/AreaObjectBreakHost.cs#Run>RunTrapScript,,damage apply on a trapped object at no hit points
 0x004EF37B,wrapper,0x004F2330,sector,unreachable,,,the function has no caller in the executable
 0x004EF3F5,wrapper,0x004F2330,sector,unreachable,,,multiplayer packet only

@@ -62,7 +62,7 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
     public Func<string, AreaPortal, bool>? Leaving { get; set; }
 
     /// <inheritdoc />
-    public bool DoorOpenerCapable(string opener) => _portals.MayHandle(opener);
+    public bool DoorOpenerCapable(string opener) => _portals.MayHandle(_session, opener);
 
     /// <summary>The session this host's doors belong to.</summary>
     public GameSessionOwner Session => _session;

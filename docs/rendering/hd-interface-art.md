@@ -414,7 +414,7 @@ No model was trained; no weight is added to the repository. Generated frames are
 - The staircase of the Legacy edge at 200–300 % was not tested; the Legacy alpha keeps the original's one-texel stairs (4 HD px) at the
   silhouette. The filtered HD minification itself is in the viewer since ARC-UI-112 (an HD interface frame is drawn trilinear with
   mipmaps below 4×, whatever the parent node's filter; ARC-RENDER-3002 replaces that at a **fractional** device scale below 4: a directly drawn frame whose view
-  claims its device scale (`ScaleSource`) is area-resampled once per scale on a worker (`InterfaceChromeRenderer.ResampleStraight`, straight alpha kept,
+  claims its device scale (`ScaleSource`) is area-resampled once per scale on a worker (`InterfaceChromeRenderer.ResampleStraight` (removed with the generated chrome, #3143), straight alpha kept,
   colour weighted by alpha) and drawn 1:1 from that copy, the mip chain freed (ARC-RENDER-3045: a **whole** scale the pack's does not divide, 3 of a 4× pack, is
   resampled to exactly that scale too; the copies kept per frame are the four scales asked for last; a pack with no usable redraw for a frame costs one failed worker, not one per scale;
   until the first copy lands the trilinear mip chain draws, as before, so the Legacy pixels never show in HD mode); whole scales that divide the pack's (1 and 2), scales from 4 up, art-font canvases and textures that claim no

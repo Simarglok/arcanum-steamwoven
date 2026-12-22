@@ -505,6 +505,9 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         (LastRejection, LastRefusal) = (rejection, refusal);
     }
 
+    /// <summary>ARC-SCRIPT-3250 (ledger TG10): the end store of a point-9 run whose dialog action opened the talk, written after the first NPC line's action string ran (same write as <see cref="KeepOwnSlot"/>).</summary>
+    internal void StoreRunSlotAfterDialog(ScrWriteback writeback) => KeepOwnSlot(writeback);
+
     /// <summary>ARC-SCRIPT-3555: why the last <see cref="Apply"/> returned false (null after one that applied).</summary>
     public string? LastRejection { get; private set; }
 
@@ -617,7 +620,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         }
         _floats.AddRange(floats);
         _eyeCandies.AddRange(AreaScriptEyeCandy.Of(effects));
-        if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _state.AddAward, BlessingEffects, stateHost is null ? null : stateHost.AdjustNpcStat) is { } stateWhy) return Reject(stateWhy);
+        if (ScrEffectApplier.ApplyState(_session, effects, IsPc, _state.AddAward, BlessingEffects, stateHost is null ? null : stateHost.AdjustNpcStat, stateHost is null ? null : stateHost.QuestGiverReaction) is { } stateWhy) return Reject(stateWhy);
         // ARC-SCRIPT-040: scheme pairs are the session's request, in action order; one the session drops (sound locked, as the
         // original drops it) or refuses (a negative id, a project guard) changes nothing and stops nothing. Effect sounds wait
         // for the viewer. Like the flags, they stay applied when a later step is refused (the original applies as it goes).

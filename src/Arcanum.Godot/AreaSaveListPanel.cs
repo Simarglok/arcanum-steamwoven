@@ -335,5 +335,17 @@ public partial class AreaSaveListPanel : CanvasLayer
     }
 
     public override void _Process(double delta) { if (IsOpen) ResizePanel(); }
-    public override void _ExitTree() => GetViewport().SizeChanged -= ResizePanel;
+    public override void _EnterTree() => AreaFallbackLook.Changed += ReapplyFallbackLook;
+
+    /// <summary>ARC-UI-3174: the debug mode turned on or off with the window open; the diagnostic look is shown or hidden at once.</summary>
+    private void ReapplyFallbackLook()
+    {
+        if (_panel is not null) SetLook(_artLook);
+    }
+
+    public override void _ExitTree()
+    {
+        AreaFallbackLook.Changed -= ReapplyFallbackLook;
+        GetViewport().SizeChanged -= ResizePanel;
+    }
 }

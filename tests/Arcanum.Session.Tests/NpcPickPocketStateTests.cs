@@ -15,14 +15,14 @@ public sealed class NpcPickPocketStateTests
     private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
     private static readonly SessionItemKind GoldPile = new(SessionItemType.Gold, 9056, 3200, 33200);
 
-    private static GameSessionOwner Owner()
+    internal static GameSessionOwner Owner()
     {
         var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Seed()).Failure);
         return owner;
     }
 
-    private static SessionNpcPickPocket Steal(string victim, int points, SkillTraining training, string thief = "virgil")
+    internal static SessionNpcPickPocket Steal(string victim, int points, SkillTraining training, string thief = "virgil")
     {
         int[] basic = new int[12];
         basic[(int)Skill.PickPocket] = points | (int)training << 6;

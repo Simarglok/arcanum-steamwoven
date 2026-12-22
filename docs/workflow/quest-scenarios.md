@@ -4,6 +4,8 @@ A scenario drives a quest chain on the player's installed data through the viewe
 the trigger-timing and effect defects of the owner's play check of epic #3523 (#4142-#4146, #4165, #4187) before a human plays. Opt-in like the other real-data checks: `DAT_ROOT` = the installed game
 folder; without it the test is inconclusive. Game text never enters git: expectations are ids (dialog script, line, response and cell numbers).
 
+The inventory that sizes the epic's layers (quests, dialog files, scenes, main story chain, risk ranking) is [quest, dialog and scene inventory](../research/quest-dialog-scene-inventory.md) (ARC-RES-4342).
+
 Run (the Shrouded Hills chain takes about 15 s plus the build):
 
 ```sh
@@ -358,7 +360,7 @@ A spell whose components all name item triggers (the Wine record) applies nothin
 | `QuestScenarioAiReactRealDataTests` (town) | `ai-react` | an aggressive missile spell from range: COMBAT_FOCUS on the hero at the hit, the immediate AI pass, the reaction within 10 s of game time, the witnesses' FLEE |
 | `QuestScenarioScriptHooksRealDataTests` (town) | none (the hooks have no stage) | a lock spell near a guard calls the guard witnesses; a witness runs its catching-thief script through the AI scene's hook |
 | `QuestScenarioAiCastRealDataTests` (Crash Site) | `ai-cast` | an NPC caster chooses and plays a spell, casts a missile spell that flies from it and arrives, script casts with and without a caster, a script's damage, heal, object and ground-item damage, a healing potion drunk at the heal step, and a casting goal saved in its play that launches the same missile after a quick load (ARC-DEV-4765) |
-| `QuestScenarioAiCastPassRealDataTests` (Crash Site) | `ai-cast-pass` | every AI-list spell cast by an NPC settles, and the hero's cast through its casting goal, which ends for every spell, the release within two frames of the action frame (ARC-DEV-4421); no run or missile left; BEGIN refusals explained; maintained spells keep run and slot |
+| `QuestScenarioAiCastPassRealDataTests` (Crash Site) | `ai-cast-pass` | every AI-list spell cast by an NPC settles, and the hero's cast through its casting goal, which ends for every spell, the release within two frames of the action frame (ARC-DEV-4421); no run or missile left; BEGIN refusals explained; maintained spells keep run and slot; the Resurrect pairs run with a stood-in dead ally and the hero's cast raises it (ARC-MAGIC-2657) |
 
 ## Spell ends and a radius spell (ARC-DEV-4421, viewer rules slice S5)
 

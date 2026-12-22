@@ -68,6 +68,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
 
         // The dead ally of the Resurrect list: the nearest other NPC within eight cells of the caster; the foe of the offensive legs: the nearest other NPC of the map.
         (string Entity, SessionLifeTarget Life)? ally = null, foe = null;
+        Npc? standIn = null; var standing = false;
         {
             var best = int.MaxValue; var nearestFoe = int.MaxValue;
             foreach (var other in npcs.Where(c => c.Entity != entity))
@@ -76,6 +77,9 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 if (distance <= 8 && distance < best) { best = distance; ally = (other.Entity, other.Build.Combat!.Target); }
                 if (distance < nearestFoe) { nearestFoe = distance; foe = (other.Entity, other.Build.Combat!.Target); }
             }
+            // ARC-MAGIC-2657: the Crash Site window holds no other NPC within eight cells of the caster; the nearest other NPC is the dead ally and is stood two cells from the caster when the first Resurrect pair comes (below); the Resurrect list is the last of the lists, so every other pair has run before and keeps the crowd it always had.
+            if (ally is null)
+                standIn = npcs.Where(c => c.Entity != entity).OrderBy(c => Math.Max(Math.Abs(c.Row.WorldX!.Value - targetCell.X), Math.Abs(c.Row.WorldY!.Value - targetCell.Y))).FirstOrDefault();
         }
 
         // The pairs: every spell of an AI list with the kind of target the chooser gives it ("self", "foe", "ally": a dead ally); a spell in two lists with the same kind is run once.
@@ -117,6 +121,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             Field(SessionObjectFlagField.Blit, now.BlitSet, now.BlitCleared, was.BlitSet, was.BlitCleared);
             Field(SessionObjectFlagField.Npc, now.NpcSet, now.NpcCleared, was.NpcSet, was.NpcCleared);
         }
+        var inRangeFoeStarts = new SortedSet<int>();
         var touched = new List<string> { entity, SessionSpellCaster.Hero };
         if (ally is { } first) touched.Add(first.Entity);
         if (foe is { } far && !touched.Contains(far.Entity)) touched.Add(far.Entity);
@@ -179,16 +184,19 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             world.Frames(20);
             var kinds = new SortedDictionary<string, int>(StringComparer.Ordinal);
             var paid = 0;
+            var freed = false;
             // Run numbers are reused once a run is freed, so the run's events end with its first Freed.
             foreach (var e in caster.Log.Skip(logAt).Where(e => e.Run == id))
             {
                 kinds[e.Kind.ToString()] = kinds.GetValueOrDefault(e.Kind.ToString()) + 1;
                 if (e.Kind == SpellCastEventKind.FatiguePaid) paid += e.Value;
-                if (e.Kind == SpellCastEventKind.Freed) break;
+                if (e.Kind == SpellCastEventKind.Freed) { freed = true; break; }
             }
             // The hero's maintained run sits on its maintain bar; an NPC's holds one of the maintenance slots its intelligence gives (0x450B40).
-            var held = parent == SessionSpellCaster.Hero ? session.QueryMaintainBar().SlotOf(id) is not null : session.QuerySpellRuns()[id] is not null && caster.AiFreeMaintainSlots(parent) < freeSlotsBefore;
-            return new(true, null, frames, stuck, kinds, paid, session.QuerySpellRuns()[id] is not null, held);
+            // ARC-MAGIC-2656: a run number is reused once its run is freed, so the run is alive only when no Freed event named it and the slot still holds this caster's run of this spell (a later run with the same number is no survivor).
+            var alive = !freed && session.QuerySpellRuns()[id] is { } still && still.Spell == spell && still.Parent?.Id == parent;
+            var held = alive && (parent == SessionSpellCaster.Hero ? session.QueryMaintainBar().SlotOf(id) is not null : caster.AiFreeMaintainSlots(parent) < freeSlotsBefore);
+            return new(true, null, frames, stuck, kinds, paid, alive, held);
         }
         string? heroCastWhy = null;
         // The kinds a difference of caster or target explains by themselves (the payment, the messages for the local player, the hero-only effect and identify events, experience) are set aside; damage and heal are compared by presence.
@@ -203,11 +211,17 @@ public sealed class QuestScenarioAiCastPassRealDataTests
         var willpower = session.AddHeroEffect(session.Version, new(399, [new EffectChange(EffectAttributeKind.Stat, (int)CharacterStat.Willpower, EffectChangeOperator.Add, 30)]), EffectCause.Item);
         Require(willpower.Failure == GameSessionFailure.None, "the willpower effect is added for the hero's casts");
         var maintainedSelf = new HashSet<int> { 10, 15, 20, 25, 30, 40, 45 };
-        int ran = 0, differs = 0, notRun = 0, refused = 0, notComparable = 0, foeLegs = 0, ledLegs = 0;
+        int ran = 0, differs = 0, notRun = 0, refused = 0, notComparable = 0, resistedApart = 0, payFailedApart = 0, reaimApart = 0, foeLegs = 0, ledLegs = 0;
         var differing = new List<int>();
         var unexplained = new List<int>();
         foreach (var (spell, kind, lists) in pairs)
         {
+            // ARC-MAGIC-2657: the stand-in ally is placed two cells from the caster (the AI host's placement of a script teleport) at the first ally pair and stays there to the end of the pass.
+            if (standIn is not null)
+            {
+                if (kind == "ally" && !standing && new[] { (2, 0), (-2, 0), (0, 2), (0, -2), (2, 2), (-2, -2) }.Any(o => host.PlaceTeleported(standIn.Entity, new(targetCell.X + o.Item1, targetCell.Y + o.Item2)).Contains("->")))
+                { standing = true; ally = (standIn.Entity, standIn.Build.Combat!.Target); touched.Add(standIn.Entity); world.Frames(1); }
+            }
             // Resurrect needs a dead ally; without one nearby the pair is not run.
             if (kind == "ally" && ally is null) { notRun++; Console.WriteLine($"ai-cast-pass spell={spell} lists={lists} target={kind} NOT-RUN (no other NPC within eight cells to be the dead ally)"); continue; }
             string HeroTarget() => kind == "ally" ? ally!.Value.Entity : SessionSpellCaster.Hero;
@@ -229,7 +243,9 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 if (lists.Contains("CurePoison", StringComparison.Ordinal)) session.ApplyDamage(session.Version, life, new LifeDamage { Poison = 5 });
             }
             Reset(); Kill(); if (kind == "self") Hurt(npcLife);
+            bool? deadBefore = kind == "ally" ? session.QueryLife(ally!.Value.Life).View?.Status.IsDead : null;
             var npc = NpcCast(kind == "self" ? entity : kind == "foe" ? AiSchedulerRules.Pc : ally!.Value.Entity);
+            bool? deadAfterNpc = kind == "ally" ? session.QueryLife(ally!.Value.Life).View?.Status.IsDead : null;
             Side npcAtHero = npc;
             if (kind == "self") { Reset(); Hurt(SessionLifeTarget.Hero); npcAtHero = NpcCast(AiSchedulerRules.Pc); }
             Reset(); Kill(); if (kind == "self") Hurt(SessionLifeTarget.Hero);
@@ -271,6 +287,33 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 {
                     // The nearest other NPC of the map is the foe, whatever it is and wherever it stands, so it may still fail the range or an animal bit (the area test's other bits); what the pass pins is that the PC-excluding bit no longer refuses it.
                     Require(atFoeRefusal?.Contains("excludes PCs", StringComparison.Ordinal) != true, $"spell {spell} excludes PCs, which an NPC foe is not: {Show(atFoe)}");
+                    // ARC-MAGIC-2706: the nearest NPC may be out of range or an animal; an NPC foe in range and not an animal must start the cast. Each other NPC is stood two cells from the caster in turn (the AI host's
+                    // placement of a script teleport), the cast is made, and the NPC goes back to its own cell; the first one the cast starts at is the proof, and a refusal by an area bit the foe fails (animal) goes on to the next.
+                    if (firstRefusal.Contains("excludes PCs", StringComparison.Ordinal) && !atFoe.Started)
+                    {
+                        var tried = new List<string>(); var proven = false;
+                        foreach (var other in npcs.Where(c => c.Entity != entity && c.Entity != foeNpc.Entity && c.Entity != standIn?.Entity).OrderBy(c => Math.Max(Math.Abs(c.Row.WorldX!.Value - targetCell.X), Math.Abs(c.Row.WorldY!.Value - targetCell.Y))))
+                        {
+                            var home = new CellCoord(checked((int)other.Row.WorldX!.Value), checked((int)other.Row.WorldY!.Value));
+                            if (!new[] { (2, 0), (-2, 0), (0, 2), (0, -2), (2, 2), (-2, -2) }.Any(o => host.PlaceTeleported(other.Entity, new(targetCell.X + o.Item1, targetCell.Y + o.Item2)).Contains("->"))) continue;
+                            RestoreFlags(other.Entity); world.Frames(1);
+                            var near = NpcCast(other.Entity); foeLegs++;
+                            Reset();
+                            // The foe is hostile to the caster after a started cast: it is healed, its flags restored and its danger state cleared by hand (the shared calm requires the pass's own critters to calm clean), then it goes home.
+                            session.Heal(session.Version, other.Build.Combat!.Target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
+                            if (session.QueryDanger(other.Entity).State != DangerState.None) session.SetDangerState(session.Version, new SessionDangerRequest { Entity = other.Entity, State = DangerState.None });
+                            RestoreFlags(other.Entity);
+                            var back = host.PlaceTeleported(other.Entity, home); world.Frames(1);
+                            Require(back.Contains("->"), $"the foe {other.Entity[^6..]} went home again after spell {spell} (a foe left in the crowd would change the later pairs): {back}");
+                            var nearRefusal = !near.Started && near.Why?.Contains("check NoValidTarget", StringComparison.Ordinal) == true ? ExplainBeginRefusal(near.Why) : null;
+                            tried.Add(other.Entity[^6..] + (near.Started ? " started" : " " + (nearRefusal ?? near.Why)));
+                            Require(!near.Stuck, $"the NPC's cast of spell {spell} at an NPC foe in range never settled: {Show(near)}");
+                            if (near.Started) { proven = true; inRangeFoeStarts.Add(spell); extra += " | npc at an in-range NPC foe: " + Show(near); break; }
+                            Require(nearRefusal?.Contains("excludes PCs", StringComparison.Ordinal) != true, $"spell {spell} excludes PCs, which an NPC foe is not: {Show(near)}");
+                        }
+                        Require(proven, $"spell {spell} excludes PCs and no other NPC of the map, stood in range, let the cast start: {string.Join("; ", tried)}");
+                    }
+                    else if (firstRefusal.Contains("excludes PCs", StringComparison.Ordinal)) inRangeFoeStarts.Add(spell);
                 }
             }
             else if (kind == "self" && firstRefusal?.Contains("party-only", StringComparison.Ordinal) == true)
@@ -303,6 +346,12 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 if (reason is null) unexplained.Add(spell);
             }
             else if (npcAtHero.Started && heroCast.Started && npcComponents && !heroComponents) { apart = "HERO-NOT-COMPARABLE (its run was freed at the release's re-check with nothing done)"; notComparable++; }
+            // ARC-MAGIC-2656 (ledger AP8): the NPC's cast at the hero meets the hero's magic resistance, the hero's cast at itself does not (0x4537B0 rolls only for a PC target other than the caster: RS2, RS3, PT10; FT6 for the fate use), so a resisted NPC run is the original's rule and its early end and what the
+            // resisted target is spared (the run's later eye candy, the effect) are not differences of the cast.
+            else if (npcAtHero.Started && heroCast.Started && npcAtHero.Kinds.GetValueOrDefault("Resisted") > 0 && heroCast.Kinds.GetValueOrDefault("Resisted") == 0) { apart = "RESISTED-BY-THE-HERO (a PC target other than the caster rolls its resistance, the hero's own cast at itself does not)"; resistedApart++; }
+            // ARC-MAGIC-2656 (ledger AP9): an NPC pays its cast (the hero's script cast pays none, AP2) and a payment that leaves an untimed spell's caster below 0 fatigue fails after the money is taken (0x450420, PC7, PC12): BEGIN is refused, the run ends by event with no component and no message
+            // (Familiar 74, cost 60, against the strongest NPC's fatigue). The NPC's run did nothing at all but pay, which no hero-side difference explains.
+            else if (spell == 74 && npcAtHero.Started && heroCast.Started && !npcComponents && heroComponents && npcAtHero.Paid > 0) { apart = "NPC-PAYMENT-FAILED (0x450420: the NPC's fatigue cannot carry the cost, BEGIN refused after the payment)"; payFailedApart++; }
             else if (npcAtHero.Started != heroCast.Started) differences.Add($"started npc={npcAtHero.Started} hero={heroCast.Started}");
             else if (npcAtHero.Started)
             {
@@ -311,6 +360,8 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                     var a = npcAtHero.Kinds.GetValueOrDefault(name); var b = heroCast.Kinds.GetValueOrDefault(name);
                     if (byPresence.Contains(name) ? (a > 0) != (b > 0) : a != b) differences.Add($"{name} npc={a} hero={b}");
                 }
+                // ARC-MAGIC-2656 (ledger AP10): Call Fog (26) lists its eye candy on the summoned and an entry whose Summon is refused re-aims to the previous entry's creature (0x452830, 0x453D40, SUM1); an NPC parent tests the hero's object against the BEGIN tile mask (0x4564E0, IV6) and gets another tile list than the hero's own, so the entries that carry a creature differ by one (16 = 2 x 8 against 18 = 2 x 9) while the Summoned counts agree.
+                if (spell == 26 && differences.Count == 1 && differences[0] == $"EyeCandyAdded npc={heroCast.Kinds.GetValueOrDefault("EyeCandyAdded") - 2} hero={heroCast.Kinds.GetValueOrDefault("EyeCandyAdded")}" && npcAtHero.Kinds.GetValueOrDefault("Summoned") == heroCast.Kinds.GetValueOrDefault("Summoned")) { differences.Clear(); apart = "SUMMON-REAIM (the NPC's tile list differs from the hero's, one entry fewer carries a creature)"; reaimApart++; }
                 if (npcAtHero.Alive != heroCast.Alive || npcAtHero.Maintained != heroCast.Maintained) differences.Add($"after the cast alive npc={npcAtHero.Alive} hero={heroCast.Alive}, maintained npc={npcAtHero.Maintained} hero={heroCast.Maintained}");
             }
             // ARC-MAGIC-2675 (ledger AP6): a Summon pair's hero cast is comparable: it casts at an empty tile and meets the spell's willpower minimum, so its run is not freed at the re-check or the BEGIN stage with nothing done.
@@ -318,7 +369,10 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             ran++;
             if (differences.Count > 0) { differs++; differing.Add(spell); }
             Console.WriteLine($"ai-cast-pass spell={spell} lists={lists} target={kind} npc: {Show(npc)}" + (ReferenceEquals(npc, npcAtHero) ? "" : " | npc at the hero: " + Show(npcAtHero))
-                + " | hero: " + Show(heroCast) + (apart is not null ? " | " + apart : "") + extra + (differences.Count > 0 ? " | DIFF " + string.Join("; ", differences) : ""));
+                + " | hero: " + Show(heroCast) + (apart is not null ? " | " + apart : "") + extra + (differences.Count > 0 ? " | npc trace: " + host.TraceOf(entity)?.Cast + " | DIFF " + string.Join("; ", differences) : ""));
+            bool? deadAfterHero = kind == "ally" ? session.QueryLife(ally!.Value.Life).View?.Status.IsDead : null;
+            // ARC-MAGIC-2657 (ledger AP12): the hero's cast raises the dead ally (the pin); the NPC's forced cast does not, because the fighting NPC's next pass starts an attack on the hero over the casting goal and frees the run before its BEGIN.
+            if (kind == "ally") { Console.WriteLine($"ai-cast-pass spell={spell} RAISE dead before={deadBefore} after the NPC's cast={deadAfterNpc} after the hero's cast={deadAfterHero}"); Require(deadBefore == true && deadAfterHero == false, $"the hero's cast of Resurrect spell {spell} raises the dead ally (before {deadBefore}, after {deadAfterHero})"); }
             Require(!npcAtHero.Stuck, $"the NPC's cast of spell {spell} at the hero never settled: {Show(npcAtHero)}");
             Require(!npc.Stuck, $"the NPC's cast of spell {spell} never settled: {Show(npc)}");
             Require(!heroCast.Stuck, $"the hero's cast of spell {spell} never settled: {Show(heroCast)}");
@@ -330,6 +384,8 @@ public sealed class QuestScenarioAiCastPassRealDataTests
         var leftOver = session.QuerySpellRuns().Runs.Where(r => !baseline.Contains(r.Id)).Select(r => r.Id).ToArray();
         Require(leftOver.Length == 0, $"no run is left after the pass: {string.Join(",", leftOver)}");
         Require(ran > 0, "at least one pair ran");
+        // ARC-MAGIC-2656 (ledger AP6-AP10): every difference between the NPC's cast and the hero's is classified, so none is left.
+        Require(differing.Count == 0, $"every NPC-against-hero difference is classified (ledger AP6-AP10); left: {string.Join(',', differing)}");
         Require(unexplained.Count == 0, $"every NPC refusal by the BEGIN-area test is explained by an area bit the original tests too (ARC-MAGIC-2655); not explained: {string.Join(",", unexplained)}");
         // ARC-DEV-4421 (#4736): the casting goals that played their cast eye candy popped after it, the release within two 50 ms frames of its action frame.
         Require(world.HeroCastGoalEnds.Count > 0, "a hero casting goal played its cast eye candy to the end");
@@ -339,7 +395,10 @@ public sealed class QuestScenarioAiCastPassRealDataTests
         // ARC-WORLD-105: the NPC's and the hero's missiles left the casters' tiles and none is left in flight.
         Assert.IsTrue(world.MissileLaunches.Count > 0, "a missile flew");
         Assert.AreEqual(0, world.MissilesInFlight, "no missile is left in flight");
-        Console.WriteLine($"ai-cast-pass caster={entity[^6..]} pairs={pairs.Count} ran={ran} notRun={notRun} refused={refused} foeLegs={foeLegs} ledLegs={ledLegs} notComparable={notComparable} differs={differs} spells={string.Join(",", differing.Distinct())} missiles={world.MissileLaunches.Count}");
+        // ARC-MAGIC-2706: the installed data lists Offensive 142 and 39 (area excludes PCs); each must have started at an in-range NPC foe, whatever the nearest NPC is.
+        foreach (var excludesPcs in new[] { 142, 39 }.Where(sp => pairs.Any(pr => pr.Spell == sp)))
+            Require(inRangeFoeStarts.Contains(excludesPcs), $"spell {excludesPcs} never started at an NPC foe in range and not an animal (started: {string.Join(",", inRangeFoeStarts)})");
+        Console.WriteLine($"ai-cast-pass caster={entity[^6..]} pairs={pairs.Count} ran={ran} notRun={notRun} refused={refused} foeLegs={foeLegs} ledLegs={ledLegs} notComparable={notComparable} resistedApart={resistedApart} payFailedApart={payFailedApart} reaimApart={reaimApart} differs={differs} spells={string.Join(",", differing.Distinct())} missiles={world.MissileLaunches.Count}");
     }
 
     // ARC-MAGIC-2655: the invocation check (0x4564E0) tests a non-PC parent's target against the spell's BEGIN mask (IV6); the refusal note names the mask and the bits whose removal alone lets the target pass. The reasons below are rules of

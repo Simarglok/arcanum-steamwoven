@@ -46,6 +46,28 @@ public sealed class ScriptStatTests
         Assert.AreEqual(-120, owner.QueryHeroScriptStat(GameSessionOwner.ScriptStatAlignment));
     }
 
+    // ARC-AI-2753 (AC2): the hero's race and gender innate rules stand before the durable entries in the list the getter folds. The fold of EffectModifiers.Apply (0x4EA6C0) takes the additive changes used here in any order
+    // (only its minimum and maximum bounds, whose unset sentinel is -1, are order-sensitive), so no stat value shows the order; the list EffectDomain.StatChanges builds does, and a rule changing stats 17 and 19 is invented (no installed rule changes the level, none of the four on the alignment is a race or gender rule).
+    [TestMethod]
+    public void The_innate_rules_of_race_and_gender_come_before_the_durable_entries_in_the_stat_changes()
+    {
+        using var owner = CreateWith(HalfElf() with { Level = 7, Alignment = 100, Gender = CharacterGender.Female });
+        var race = new SessionEffectDefinition(GameSessionOwner.RaceEffectBase + (int)HeroDomain.SourceRace(CharacterRace.HalfElf), [Change(GameSessionOwner.ScriptStatAlignment, 10), Change(GameSessionOwner.ScriptStatLevel, 1)]);
+        var female = new SessionEffectDefinition(GameSessionOwner.FemaleEffectNumber, [Change(GameSessionOwner.ScriptStatAlignment, 20), Change(GameSessionOwner.ScriptStatLevel, 2)]);
+        owner.AttachInnateEffects([race, female]);
+        var durable = new SessionEffectDefinition(130, [Change(GameSessionOwner.ScriptStatAlignment, 7), Change(GameSessionOwner.ScriptStatLevel, 4)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddHeroEffect(owner.Version, durable, EffectCause.Spell).Disposition);
+
+        var entries = new[] { new SessionEffect(130, EffectCause.Spell) };
+        var definitions = new Dictionary<int, SessionEffectDefinition> { [130] = durable };
+        var innate = owner.HeroInnateRules();
+        CollectionAssert.AreEqual(new[] { race.Number, female.Number }, innate.Select(rule => rule.Number).ToArray(), "the race rule first, then the gender's");
+        CollectionAssert.AreEqual(new[] { 10, 20, 7 }, EffectDomain.StatChanges(entries, definitions, GameSessionOwner.ScriptStatAlignment, innate).Select(change => change.Value).ToArray(), "innate first, the durable entry after");
+        CollectionAssert.AreEqual(new[] { 1, 2, 4 }, EffectDomain.StatChanges(entries, definitions, GameSessionOwner.ScriptStatLevel, innate).Select(change => change.Value).ToArray());
+        Assert.AreEqual(137, owner.QueryHeroScriptStat(GameSessionOwner.ScriptStatAlignment), "the getter folds all three over the stored value");
+        Assert.AreEqual(14, owner.QueryHeroScriptStat(GameSessionOwner.ScriptStatLevel));
+    }
+
     [TestMethod]
     public void The_level_and_the_alignment_under_effects_are_clamped_to_the_stats_range()
     {

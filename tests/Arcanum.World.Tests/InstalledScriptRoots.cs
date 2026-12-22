@@ -13,9 +13,9 @@ internal sealed record InstalledScriptRoots(ScriptContextCensus Census, int Atta
 {
     private const int ScriptsField = 31;
 
-    public static InstalledScriptRoots Read(string gameRoot)
+    public static InstalledScriptRoots Read(string gameRoot, string moduleName = ContentMountPlan.DefaultModule)
     {
-        var plan = ContentMountPlan.Discover(gameRoot).Plan ?? throw new InvalidOperationException("SCRIPT_CENSUS_MOUNT");
+        var plan = ContentMountPlan.Discover(gameRoot, moduleName).Plan ?? throw new InvalidOperationException("SCRIPT_CENSUS_MOUNT");
         var opened = ContentStack.Open(plan);
         using var stack = opened.Stack ?? throw new InvalidOperationException("SCRIPT_CENSUS_STACK_" + opened.Status);
         using var content = ScriptContent.Over(stack);

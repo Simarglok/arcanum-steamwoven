@@ -129,15 +129,15 @@ public partial class TerrainViewerApp
             if (app._areaSession is not { } session || !IsInventoryTarget(target) || !app.InventoryActive || app.UseKeyOf(target) is not { } key
                 || app.AreaInventoryTargetOf(key) is not { } found || app.ActorCell() is not { } hero) return HeroImmediateResult.None;
             var heroCell = new CellCoord((int)hero.X, (int)hero.Y);
-            switch (found.Kind)
+            var result = found.Kind switch
             {
-                case AreaInventoryTargetKind.GroundItem:
-                    return AreaHeroPull.PullItem(session, found.Entity, heroCell);
-                case AreaInventoryTargetKind.DeadNpc:
-                    return AreaHeroPull.PullBody(app._aiHost, found.Entity, heroCell);
-                default:
-                    return HeroImmediateResult.None;
-            }
+                AreaInventoryTargetKind.GroundItem => AreaHeroPull.PullItem(session, found.Entity, heroCell),
+                AreaInventoryTargetKind.DeadNpc => AreaHeroPull.PullBody(app._aiHost, found.Entity, heroCell),
+                _ => HeroImmediateResult.None,
+            };
+            // ARC-INPUT-2563 (0x4445A0, the hero passes the clicker check 0x40D9F0): the far case prints line 3000.
+            if (result == HeroImmediateResult.TooFar) app.ShowFarPullMessage();
+            return result;
         }
     }
 }
