@@ -46,9 +46,10 @@ public partial class ViewerToolsApp
             }
             // The HUD is drawn by the system over the window, so only a capture of the window itself shows it. The window is raised
             // for it: a covered window presents no frames.
-            async Task WindowShot(string name)
+            // Returns the file it saved (null when no capture is asked for).
+            async Task<string?> WindowShot(string name)
             {
-                if (string.IsNullOrEmpty(capture) || !metalHud) return;
+                if (string.IsNullOrEmpty(capture) || !metalHud) return null;
                 DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, true);
                 try
                 {
@@ -57,9 +58,12 @@ public partial class ViewerToolsApp
                     while (Time.GetTicksMsec() < settled) await Frames(1);
                     var number = MetalHudSwitchProbes.WindowNumberForSelfTest(DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle));
                     System.IO.Directory.CreateDirectory(capture);
-                    using var shot = System.Diagnostics.Process.Start("/usr/sbin/screencapture",
-                        ["-x", "-o", $"-l{number}", System.IO.Path.Combine(capture, name + ".png")]);
-                    shot.WaitForExit(10000);
+                    var file = System.IO.Path.Combine(capture, name + ".png");
+                    // A stale file of an earlier run must not stand in for a capture that failed.
+                    System.IO.File.Delete(file);
+                    using var shot = System.Diagnostics.Process.Start("/usr/sbin/screencapture", ["-x", "-o", $"-l{number}", file]);
+                    Require(shot.WaitForExit(10000) && shot.ExitCode == 0 && System.IO.File.Exists(file), $"the window capture {name} was saved");
+                    return file;
                 }
                 finally { DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, false); }
             }
@@ -76,7 +80,7 @@ public partial class ViewerToolsApp
             if (_perfMode != PerfOverlayMode.Off) ShowPerf(PerfOverlayMode.Off);
             await Frames(3);
             await Shot("before");
-            await WindowShot("window-off");
+            var offShot = await WindowShot("window-off");
             var revision = _areaSession.Version.Revision;
             Chord();
             Require(_perfMeter is not null && _perfPanel is { IsShown: true }, "Ctrl+F showed the overlay");
@@ -103,7 +107,16 @@ public partial class ViewerToolsApp
             Require(_metalHudProblem is null, "the HUD was asked for without a refusal: " + _metalHudProblem);
             if (metalHud)
             {
-                await WindowShot("window-hud");
+                var hudShot = await WindowShot("window-hud");
+                // ARC-DEV-5334: a load the tool accepted (exit 0) is no proof that the HUD is on screen; the capture must differ from the one without it.
+                if (offShot is not null && hudShot is not null)
+                {
+                    // Decoded pixels, not file bytes: the same picture may be encoded with other metadata.
+                    var off = Image.LoadFromFile(offShot); var hud = Image.LoadFromFile(hudShot);
+                    Require(off is not null && hud is not null, "both window captures decode");
+                    Require(off!.GetSize() != hud!.GetSize() || !off.GetData().AsSpan().SequenceEqual(hud.GetData()),
+                        "the window capture with the HUD differs in pixels from the one without it (the HUD may not be on screen)");
+                }
                 // ARC-DEV-3412: a resize of the window moves the HUD again (the frame loop places it for the new size).
                 if (DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Windowed)
                 {
