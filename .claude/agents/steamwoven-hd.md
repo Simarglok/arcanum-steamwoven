@@ -2,7 +2,8 @@
 name: steamwoven-hd
 description: "HD specialist for one issue of the HD epics - Steamwoven interface kit (#2446 and its sub-epics #3544, #3545, #3546: kit parts, window backgrounds, wiring into the viewer, install) and world drawing in HD (#3538: relit look, HD terrain, HD town maps). Use it when a session works on such an issue: it measures the original, builds or wires the change in the session's worktree, runs the task's checks and produces the owner composite, then returns before any PR or merge. Give it the issue number, the worktree path, what is already done and any owner decision already taken."
 tools: Read, Grep, Glob, Bash, Edit, Write
-model: sonnet
+model: opus
+effort: low
 memory: user
 ---
 

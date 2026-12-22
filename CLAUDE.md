@@ -14,10 +14,10 @@ how Claude works here and what the project is.
   ([coordinator and workers](docs/workflow/orca.md#coordinator-and-workers)).
 - **Language.** Talk to the owner in Russian; repository text (docs, code,
   commits, PR titles and bodies) stays in English.
-- **Models** ([token rules](docs/workflow/tasks.md#token-rules)): Sonnet by
-  default; Opus only for executable reading, executable audits and big reviews;
-  the Orca review worker runs on Codex
-  ([review model](docs/workflow/tasks.md#review-model)).
+- **Models** ([token rules](docs/workflow/tasks.md#token-rules)): Opus with
+  effort `low` by default; Opus with effort `medium` only for executable reading,
+  executable audits and big or risky reviews, passed explicitly; the Orca review
+  worker runs on Codex ([review model](docs/workflow/tasks.md#review-model)).
 - **Lessons.** After a caught or repeated mistake or a misleading instruction or
   tool, write it to memory ([lessons](docs/workflow/tasks.md#lessons)).
 - **Claude Code configuration** (tracked): rules in `.claude/rules/`
