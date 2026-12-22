@@ -1,0 +1,28 @@
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
+using static Arcanum.World.Tests.AreaCompositionFixture;
+
+namespace Arcanum.Presentation.Tests;
+
+[TestClass]
+public sealed class AreaPlanIndexesTests
+{
+    // ARC-RENDER-5115: the worker-built indexes are the ones the publication would build, handed over once.
+    [TestMethod]
+    public void PreparedIndexesAreTakenOnceAndMatchTheOnesBuiltAtPublication()
+    {
+        foreach (var item in Cases)
+        {
+            var plan = Create(item).Plan;
+            AreaPlanIndexes.Prepare(plan); AreaPlanIndexes.Prepare(plan);
+            var prepared = AreaPlanIndexes.For(plan);
+            var built = AreaPlanIndexes.Build(plan);
+            Assert.AreNotSame(prepared, AreaPlanIndexes.For(plan), item.Name); // handed over once; a second publication builds its own
+            CollectionAssert.AreEqual(built.Flat, prepared.Flat, item.Name);
+            Assert.AreEqual(built.FlatIndex.Count, prepared.FlatIndex.Count, item.Name);
+            Assert.AreEqual(built.BodyIndex.CellCount, prepared.BodyIndex.CellCount, item.Name);
+            CollectionAssert.AreEqual(built.BodyIndex.Candidates(-1e9, -1e9, 1e9, 1e9).ToArray(), prepared.BodyIndex.Candidates(-1e9, -1e9, 1e9, 1e9).ToArray(), item.Name);
+        }
+    }
+}
