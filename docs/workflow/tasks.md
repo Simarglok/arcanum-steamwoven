@@ -287,8 +287,8 @@ not stated elsewhere; the others are
   ARC-DEV-5348; before it Claude Sonnet). Opus effort `medium`, the model's own
   default, only for reading the original executable, executable audits and big or
   risky reviews (thresholds, and the Codex review worker, in the
-  [review model](#review-model)). The wide-search subagent runs on Claude Sonnet
-  ([lean orientation](#lean-orientation)). Every start or call names the effort: a
+  [review model](#review-model)). The wide-search subagent runs on Claude Sonnet:
+  pass `model: sonnet` in the call ([lean orientation](#lean-orientation)). Every start or call names the effort: a
   subagent whose definition has none takes its caller's.
 - **One thread, one issue.** The thread ends as
   [one task per thread](#one-task-per-thread) says (merge, owner review or
