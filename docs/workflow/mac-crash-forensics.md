@@ -353,15 +353,15 @@ Findings:
   fork from the game logs and the unified log. In those five incidents the Godot process seen was **exactly one, the owner's
   game, never a second one**. For 11-12 and 11-15 a short smoke viewer that had exited before the stackshot cannot be excluded
   at the fork onset (the context section records smoke viewers opening on 11-15), so the table limits itself to the sampled
-  moment there. Continuous evidence of a single Godot at the onset exists for 11-28 (no queue Godot run since 17:48) and 11-21
-  (queue idle).
+  moment there; the same holds for 11-21 (queue idle at the stackshot, about 54 s after the onset). Continuous evidence of a
+  single Godot at the onset exists for 11-28 alone (no queue Godot run since 17:48).
 - The only other process kinds around were `dotnet` checks (11-12, 11-25, 11-28) or nothing (11-15, 11-21); the stuck child came
   from an agent shell or, on 11-28, from our own launcher tests, never from Godot.
 - 11-08 (the first reading had no game; the owner later said the game was open) cannot be counted: the report is gone and no
   queue log from that time is kept.
 
-Verdict: **refuted as a necessary condition** (11-21 and 11-28 are continuous counterexamples: one Godot, the game alone, with no
-queue Godot run; the other three sampled rows agree). **Not decidable** whether several Godot instances raise the odds: six incidents, no hang counted with two Godots and no
+Verdict: **refuted as a necessary condition** (11-28 is a continuous counterexample: one Godot, the game alone, with no queue Godot
+run; the four sampled rows agree). **Not decidable** whether several Godot instances raise the odds: six incidents, no hang counted with two Godots and no
 control sample of "two Godots, no hang" is recorded (that would need the queue's `window` run history, whose history the queue cuts at
 5000 lines, about a day). The 11-28 hang was on the Metal build, so it also answers the renderer A/B of #3145 (recorded by #3495, not here). The mitigation order of #3496 therefore does not need to wait for a Godot-count rule: the common factors stay
 a forked agent or test child plus the game open.
