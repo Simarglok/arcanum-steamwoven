@@ -180,6 +180,54 @@ public sealed class NpcEffectStateTests
         Assert.IsTrue(Strong.SameAs(owner.QueryNpcEffects(plain)!.Definitions.Single()));
     }
 
+    /// <summary>ARC-WORLD-5360 (exe 0x43D5A0 over 0x4B0490, ledger GS5: the list is the object's, no cause filter): a stored effect counts in the maxima from the start, once, and keeps its changes when a session effect joins the list.</summary>
+    [TestMethod]
+    public void A_stored_effect_counts_from_the_start_and_keeps_its_changes_after_a_session_effect_is_added()
+    {
+        using var owner = Create();
+        var race = new SessionEffectDefinition(71, [new(EffectAttributeKind.Stat, 0, EffectChangeOperator.Add, 4), Special(0, 3)]);
+        var wolf = Target(stored: [new(race.Number, EffectCause.Race)]);
+        Assert.AreEqual(30, Status(owner, wolf).MaxHitPoints, "no rules: a stored number has no changes");
+        owner.NpcEffectRules = number => number == race.Number ? race : null;
+        // Strength +4 gives 8 hit points, the effect's own change 3.
+        Assert.AreEqual((41, 41), (Status(owner, wolf).MaxHitPoints, Status(owner, wolf).HitPoints));
+        Assert.AreEqual((41, 41), (Status(owner, wolf).MaxHitPoints, Status(owner, wolf).HitPoints), "the kept answer is the same");
+        Ok(owner.AddNpcEffect(owner.Version, wolf, Weak, EffectCause.Item), 1);
+        Assert.AreEqual((36, 36), (Status(owner, wolf).MaxHitPoints, Status(owner, wolf).HitPoints), "the add moves the maximum by its own -5 only: the stored effect neither goes nor counts twice");
+        Assert.IsTrue(race.SameAs(owner.QueryNpcEffects(wolf)!.Definitions.Single(d => d.Number == race.Number)));
+        Ok(owner.RemoveNpcEffect(owner.Version, wolf, Weak.Number), 1);
+        Assert.AreEqual(41, Status(owner, wolf).MaxHitPoints);
+    }
+
+    /// <summary>ARC-WORLD-5360: the round's facts carry the stored list, so the action gate and the skip test read the same life as <see cref="GameSessionOwner.QueryLife"/>.</summary>
+    [TestMethod]
+    public void The_action_gate_reads_the_stored_effects_of_an_npc()
+    {
+        using var owner = Create();
+        var frail = new SessionEffectDefinition(83, [Special(0, -20)]);
+        var hurt = new LifeState(15, 0, 0, LifeConditions.None, 0);
+        SessionCombatantFacts Facts(params SessionEffect[] stored) => new() { Speed = 10, Life = new LifeFacts(), Loaded = hurt, LoadedEffects = stored };
+        owner.NpcEffectRules = number => number == frail.Number ? frail : null;
+        Assert.AreEqual(SessionCombatGate.Allowed, owner.QueryCombatActionGate(SessionCombatant.Critter(Wolf), 1, Facts()));
+        Assert.AreEqual(SessionCombatGate.Inactive, owner.QueryCombatActionGate(SessionCombatant.Critter(Wolf), 1, Facts(new SessionEffect(frail.Number, EffectCause.Background))));
+        Assert.IsTrue(Status(owner, Target(loaded: hurt, stored: [new(frail.Number, EffectCause.Background)])).IsDead);
+    }
+
+    /// <summary>ARC-WORLD-5360: a list adopted while no rules were set (a save from before the rules were) takes them when they are set; a number the tables do not know, and a rule the list has, stay.</summary>
+    [TestMethod]
+    public void Setting_the_rules_fills_the_empty_ones_of_a_held_list()
+    {
+        using var owner = Create();
+        var wolf = Target(stored: [new(120, EffectCause.Race), new(77, EffectCause.Background)]);
+        Ok(owner.AddNpcEffect(owner.Version, wolf, Weak, EffectCause.Item), 1);
+        Assert.AreEqual(25, Status(owner, wolf).MaxHitPoints);
+        var version = owner.Version;
+        owner.NpcEffectRules = number => number == 120 ? Strong : number == Weak.Number ? Hardy with { Number = Weak.Number } : null;
+        Assert.AreEqual(29, Status(owner, wolf).MaxHitPoints, "strength +2 gives 4; the held rule of 125 stays");
+        Assert.AreEqual(version, owner.Version);
+        Assert.AreEqual(0, owner.QueryNpcEffects(wolf)!.Definitions.Single(d => d.Number == 77).Changes.Length);
+    }
+
     [TestMethod]
     public void The_lists_survive_the_snapshot_and_a_damaged_list_is_refused()
     {

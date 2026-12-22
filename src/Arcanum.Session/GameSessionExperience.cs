@@ -336,7 +336,7 @@ public sealed partial class GameSessionOwner
         }
         SessionExperienceAward? hitAward = null, killAward = null;
         // ARC-DEV-302: a stone the spells wrote counts as the data's.
-        if (outcome.HitPointDamage > 0 && !WithWrittenHolds(victim.Entity, victim.Facts).Traits.HasFlag(LifeTraits.Stoned))
+        if (outcome.HitPointDamage > 0 && !WithWrittenHolds(victim.Entity, victim.Facts, victim.StoredEffects).Traits.HasFlag(LifeTraits.Stoned))
         {
             var hit = RecordNpcDamage(expected, victim.Experience, Math.Min(outcome.HitPointDamage, LifeLimits.MaxAmount),
                 Math.Clamp(maxHitPoints, 1, LifeLimits.MaxAmount), byHero: source.IsHero);

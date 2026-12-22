@@ -637,7 +637,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>The hero's life facts at a state, with its worn armour and durable effects.</summary>
     private LifeFacts HeroLifeFacts(LifeState state) => WithWrittenHolds(SessionEventKinds.PlayerEntity, LifeDomain.HeroFacts(_hero!.Stats, _hero.State, state, HeroNormalResistance(),
-        _effects.Maximum(EffectSpecial.MaxHitPoints, HeroInnateRules()), _effects.Maximum(EffectSpecial.MaxFatigue, HeroInnateRules())));
+        _effects.Maximum(EffectSpecial.MaxHitPoints, HeroInnateRules()), _effects.Maximum(EffectSpecial.MaxFatigue, HeroInnateRules())), []);
 
     private SessionEffectResult RejectEffect(GameSessionFailure failure) =>
         new(GameSessionDisposition.Rejected, failure, 0, null, new(_identity, _revision));

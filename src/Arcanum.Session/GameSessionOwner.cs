@@ -3140,7 +3140,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!LifeRules.IsValid(target.Loaded)) return GameSessionFailure.InvalidLifeState;
         recorded = _life.Critters.TryGetValue(target.Entity!, out record);
         if (!recorded) record = new(target.Loaded, null);
-        facts = WithWrittenHolds(target.Entity!, target.Facts!);
+        facts = WithWrittenHolds(target.Entity!, target.Facts!, target.LoadedEffects);
         return GameSessionFailure.None;
     }
 
