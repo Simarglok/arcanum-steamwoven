@@ -321,6 +321,13 @@ class PackageTests(unittest.TestCase):
         # A preset's own icon would override the project's setting.
         self.assertNotRegex(presets, r'application/(icon|liquid_glass_icon)="[^"]')
 
+    def test_the_package_keeps_many_logs_in_its_own_user_folder(self) -> None:
+        """ARC-DEV-2285: the package has its own user folder (no smoke viewer writes there) and Godot's default of five logs
+        is raised for it, so the log of an incident survives many launches."""
+        project = (package.ROOT / package.PROJECT / "project.godot").read_text()
+        self.assertEqual(project.count('config/custom_user_dir_name.steamwoven_package="Arcanum Steamwoven Game"\n'), 1)
+        self.assertEqual(project.count("file_logging/max_log_files.steamwoven_package=100\n"), 1)
+
     def test_every_text_font_and_its_licence_are_placed_together_in_the_extracted_project(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder)
