@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -237,6 +238,17 @@ class SweepTests(unittest.TestCase):
         self.assertEqual(2, len(rows))
         self.assertTrue(rows[1].startswith("local/res3000\tlocal/trash/res3000\t"))
 
+    def test_an_interrupt_waits_for_the_row(self):
+        real = local_sweep._rename
+
+        def rename(source, target):
+            real(source, target)
+            os.kill(os.getpid(), signal.SIGINT)
+        with mock.patch.object(local_sweep, "_rename", rename), self.assertRaises(KeyboardInterrupt):
+            self.run_sweep(True)
+        self.assertTrue((self.local / "trash/res3000/a.bin").is_file())
+        self.assertEqual(2, len((self.local / "trash/MANIFEST.tsv").read_text().splitlines()))
+
     def test_a_target_made_at_the_last_moment_is_not_replaced(self):
         taken = self.put("trash/taken", text="other")
         with mock.patch.object(local_sweep, "_target", return_value=taken):
@@ -311,6 +323,12 @@ class GatherTests(unittest.TestCase):
         for code, answer in ((0, {"/a"}), (1, {"/a"}), (2, None), (-9, None)):
             with mock.patch.object(tidy.subprocess, "run", return_value=subprocess.CompletedProcess([], code, "n/a\n", "")):
                 self.assertEqual(answer, tidy.open_paths(), code)
+
+    def test_an_open_non_ascii_name_is_seen_in_a_c_locale(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"LC_ALL": "C"}):
+            path = Path(folder).resolve() / "k\u00edt"
+            with path.open("w"):
+                self.assertIn(str(path), tidy.open_paths())
 
     def test_a_failed_command_stops_the_sweep(self):
         for command in (["false"], ["/no/such/tool"]):

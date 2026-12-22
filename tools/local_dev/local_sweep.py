@@ -9,6 +9,7 @@ judged. work/<TASK> is not handled here: `./arcanum tidy --task` removes it (T1,
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import ctypes
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -18,6 +19,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import time
 from typing import Callable
@@ -356,6 +358,16 @@ def _rename(source: Path, target: Path) -> None:
         raise OSError(code, os.strerror(code))
 
 
+@contextlib.contextmanager
+def _uninterrupted():
+    """Ctrl-C and a stop request wait until a move has its row."""
+    before = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM})
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, before)
+
+
 def _add_row(manifest: int, row: str) -> None:
     data = row.encode("utf-8", "surrogateescape")
     if os.write(manifest, data) != len(data):
@@ -417,22 +429,23 @@ def apply_moves(main: Path, plan: Plan, world: World, now: float) -> tuple[list[
                     or now - usage.last_write < RULE_DAYS[move.item.rule] * DAY):
                 lines.append(f"kept local/{rel}: changed or opened just before the move")
                 continue
-            try:
-                target = _target(local, rel)
-                _rename(source, target)
-            except (OSError, SweepError) as error:
-                failed += 1
-                lines.append(f"FAILED local/{rel}: {getattr(error, 'strerror', None) or error}")
-                continue
-            to = target.relative_to(local).as_posix()
-            day = time.strftime("%Y-%m-%d", time.localtime(now))
-            row = "\t".join(map(_cell, [f"local/{rel}", f"local/{to}", str(usage.size), move.item.rule, move.evidence, day])) + "\n"
-            length = os.fstat(manifest).st_size
-            try:
-                _add_row(manifest, row)
-            except OSError as error:
-                raise SweepError(f"the manifest cannot be written ({error.strerror}); {_undo(manifest, length, row, source, target, rel, to)}") from error
-            lines.append(f"moved local/{rel} -> local/{to}")
+            with _uninterrupted():
+                try:
+                    target = _target(local, rel)
+                    _rename(source, target)
+                except (OSError, SweepError) as error:
+                    failed += 1
+                    lines.append(f"FAILED local/{rel}: {getattr(error, 'strerror', None) or error}")
+                    continue
+                to = target.relative_to(local).as_posix()
+                day = time.strftime("%Y-%m-%d", time.localtime(now))
+                row = "\t".join(map(_cell, [f"local/{rel}", f"local/{to}", str(usage.size), move.item.rule, move.evidence, day])) + "\n"
+                length = os.fstat(manifest).st_size
+                try:
+                    _add_row(manifest, row)
+                except OSError as error:
+                    raise SweepError(f"the manifest cannot be written ({error.strerror}); {_undo(manifest, length, row, source, target, rel, to)}") from error
+                lines.append(f"moved local/{rel} -> local/{to}")
     except OSError as error:
         raise SweepError(f"local/trash/{MANIFEST}: {error.strerror}") from error
     finally:
