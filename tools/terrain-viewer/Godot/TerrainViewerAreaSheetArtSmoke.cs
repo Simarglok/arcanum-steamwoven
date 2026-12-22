@@ -112,8 +112,7 @@ public partial class ViewerToolsApp
             {
                 if (!WindowArtSmokeRequested) return;
                 var found = art.TexturesForSelfTest(AreaCharacterSheetArtLayout.WindowArtNumbers.Concat(numbers));
-                await WindowArtSmokeAsync("sheet-" + page, () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), art.DeviceScale, () => art.ArtSet,
-                    new Vector2I(1600, 1200)); // the bars are hidden here, so the sheet stands at the whole factor of the screen: 2 from 1600 x 1200 (1 at 1280 x 800 and 1920 x 1080)
+                await WindowArtSmokeAsync("sheet-" + page, () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), () => art.ArtSet); // the bars are hidden here, so the sheet stands at the whole factor of the screen: 2 from 1600 x 1200 (1 at 1280 x 800 and 1920 x 1080)
             }
             var pages = art.Pages;
             Require(_sheetPanel._pagesReady && pages.Visible && pages.ShownForSelfTest() == AreaSheetTab.Skills, "the pages' art read and the sheet opens on the skills page");

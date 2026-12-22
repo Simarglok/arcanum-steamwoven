@@ -39,7 +39,7 @@ public sealed class AreaInventoryTests
         new(new(Source, 7, kind, kind == AreaSourceKind.Static ? 1 : null, index, index * 1000L, Id(id), 300), 119, type, 9000 + index, Source, Source, Source, Source,
             scope, x is null ? null : x + (y << 32), x, y, AreaDisposition.BodyEligibleConditionally, [], fields.OrderBy(f => f.Slot).ToArray(), true, true, true);
 
-    private static List<AreaFieldValue> ItemFields(int type, uint flags, int? parent, int name, int location = 0, int complexity = 0, uint itemFlags = 0, int? quantity = null)
+    private static List<AreaFieldValue> ItemFields(uint flags, int? parent, int name, int location = 0, int complexity = 0, uint itemFlags = 0, int? quantity = null)
     {
         var fields = new List<AreaFieldValue>
         {
@@ -51,7 +51,7 @@ public sealed class AreaInventoryTests
     }
     private static AreaObjectRecord Item(int index, int id, int type, int? parent, int name, int location = 0, int complexity = 0, uint itemFlags = 0,
         int? quantity = null, uint? flags = null, long? x = 100, AreaSourceKind kind = AreaSourceKind.Mobile, params AreaFieldValue[] extra) =>
-        Row(index, id, type, ItemFields(type, flags ?? (parent is null ? 0u : Inventory), parent, name, location, complexity, itemFlags, quantity)
+        Row(index, id, type, ItemFields(flags ?? (parent is null ? 0u : Inventory), parent, name, location, complexity, itemFlags, quantity)
             .Where(f => !extra.Any(e => e.Slot == f.Slot)).Concat(extra), x: x, kind: kind);
 
     private static AreaObjectRecord Critter(int index, int id, int[] list, int? count = null, int? gold = null, int? leader = null, int? substitute = null,
@@ -308,7 +308,7 @@ public sealed class AreaInventoryTests
         Assert.AreEqual(AreaInventoryFailure.None, AreaInventoryReader.Read(Snapshot(World().Append(Item(62, 62, KeyRing, null, 4800, extra: List(60))))).Failure);
 
         // A missing mandatory number, a list that is a plain value, and a non-dense list key.
-        Refused(AreaInventoryFailure.FieldUnresolved, 30, With(5, Row(30, 5, Food, ItemFields(Food, 0, null, 3608).Where(f => f.Slot != 21))));
+        Refused(AreaInventoryFailure.FieldUnresolved, 30, With(5, Row(30, 5, Food, ItemFields(0, null, 3608).Where(f => f.Slot != 21))));
         Refused(AreaInventoryFailure.FieldUnresolved, 10, With(0, Row(10, 1, Npc, [Value(18, 0), Value(22, 1), Handle(50, null), Value(55, 0), Value(56, 0), Value(57, 0), Handle(70, null), Handle(83, null)])));
         var sparse = new AreaFieldValue(56, AreaPresence.Array, AreaValueOrigin.Instance, null, [new AreaSparseElement(1, Words(2))], null);
         Refused(AreaInventoryFailure.ListMalformed, 10, With(0, Row(10, 1, Npc, [Value(18, 0), Value(22, 1), Handle(50, null), Value(55, 1), sparse, Value(57, 0), Handle(70, null), Handle(83, null)])));
@@ -319,7 +319,7 @@ public sealed class AreaInventoryTests
         Refused(AreaInventoryFailure.FieldUnresolved, 30, With(5, Item(30, 5, Food, null, 3608, extra: new AreaFieldValue(37, AreaPresence.Value, AreaValueOrigin.Instance, 1, [], null))));
         Refused(AreaInventoryFailure.FieldUnresolved, 30, With(5, Item(30, 5, Food, null, 3608,
             extra: new AreaFieldValue(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new AreaSparseElement(0, [1, 2])], null))));
-        Refused(AreaInventoryFailure.FieldUnresolved, 30, With(5, Row(30, 5, Food, ItemFields(Food, 0, null, 3608).Where(f => f.Slot != 31))));
+        Refused(AreaInventoryFailure.FieldUnresolved, 30, With(5, Row(30, 5, Food, ItemFields(0, null, 3608).Where(f => f.Slot != 31))));
         var many = Enumerable.Range(1000, AreaInventoryReader.MaxListLength + 1).ToArray();
         Refused(AreaInventoryFailure.LimitExceeded, 10, With(0, Critter(10, 1, many)));
         var crowd = Enumerable.Range(0, AreaInventoryReader.MaxItems + 1).Select(i => Item(100 + i, 100 + i, Food, null, 3600));

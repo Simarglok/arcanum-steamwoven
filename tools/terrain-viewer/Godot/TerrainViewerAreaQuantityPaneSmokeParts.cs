@@ -20,5 +20,5 @@ public partial class ViewerToolsApp
             foreach (var button in QuantityPaneRules.Buttons.Where(button => button.Art is not (805 or 804)))
                 if (view?.ButtonArtForSelfTest(button.Action) is HdInterfaceTexture texture) found.Add(texture);
             return found;
-        }, [QuantityPaneRules.BackgroundArt, .. QuantityPaneRules.Buttons.Select(button => button.Art).Where(art => art is not (805 or 804))], BarDeviceScale, () => _quantityPaneView?.BackgroundForSelfTest() is not null, new Vector2I(1600, 1200));
+        }, [QuantityPaneRules.BackgroundArt, .. QuantityPaneRules.Buttons.Select(button => button.Art).Where(art => art is not (805 or 804))], () => _quantityPaneView?.BackgroundForSelfTest() is not null);
 }

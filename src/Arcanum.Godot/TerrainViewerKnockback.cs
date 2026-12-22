@@ -25,7 +25,7 @@ public partial class TerrainViewerApp
     private protected AreaKnockbackHost KnockbackHost()
     {
         if (_knockbackHost is { } host && ReferenceEquals(host.Session, _areaSession)) return host;
-        _knockbackHost?.LoseAll("the session changed");
+        _knockbackHost?.LoseAll();
         // ARC-MAGIC-1230: an item lying on the ground is pushed through the session's ground cell (Unseen Force, UO5); its bump damages it through the cast host.
         return _knockbackHost = new(_areaSession!, new AreaAiKnockbackBodies(() => _aiHost, new AreaKnockbackItems(_areaSession!, (target, left, tested) => _aiHost?.PushBlock(target, left, tested) ?? KnockbackBlock.Terrain, () => _spellCaster)), OnKnockbackFinished, end => _aiHost?.RunEndNodes(end));
     }
