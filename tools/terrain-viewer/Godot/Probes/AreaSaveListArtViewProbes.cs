@@ -27,6 +27,9 @@ internal static class AreaSaveListArtViewProbes
 
     internal static bool PortraitDrawnForSelfTest(this AreaSaveListArtView self) => self.Visible && self._infoShown && self._info is { Portrait: > 0 } && !self._unread && self._portrait is not null;
 
+    /// <summary>ARC-UI-3510 (MW34): whether the lens is filled black (no game behind the window) and whether it shows the picture of the world around the hero.</summary>
+    internal static (bool Black, bool World) LensForSelfTest(this AreaSaveListArtView self) => (self.LensBlack, self.LensView is not null);
+
     /// <summary>The window position of a screen point of the 800 × 600 screen.</summary>
     internal static Vector2 ScreenPointForSelfTest(this AreaSaveListArtView self, double x, double y) => self.GetGlobalTransform() * new Vector2((float)x, (float)y);
 }

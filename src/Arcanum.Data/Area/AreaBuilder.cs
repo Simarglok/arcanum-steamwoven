@@ -20,7 +20,8 @@ public sealed partial class AreaDataOwner
         construction.Allocate(checked(65536 + Archive(new(AreaSourceRole.Module)).Entries.Count * 16L + _limits.MaxSurvey * 2048L));
         var issues = new List<AreaIssue>();
         var moduleKey = new AreaInputKey(AreaSourceRole.Module); var module = Archive(moduleKey);
-        var candidates = module.Entries.Where(e => Name(e).StartsWith(_plan.SectorPrefix, StringComparison.Ordinal) && Name(e).EndsWith(".sec", StringComparison.Ordinal)).ToArray();
+        // ARC-WORLD-4984: the name test runs on the raw name bytes, so only the candidates get a name string (the module holds about 75 000 entries).
+        var candidates = module.Entries.Where(e => NameMatches(e, _plan.SectorPrefix, ".sec")).ToArray();
         // ARC-DATA-032: a window surveys only its own sector files, which the module archive must hold.
         var window = _plan.Window?.Sectors.ToDictionary(s => s.Coordinate.Packed);
         if (window is not null)
@@ -562,6 +563,20 @@ public sealed partial class AreaDataOwner
             }
         });
         _names.Add(entry, name); return name;
+    }
+    // Name(entry).StartsWith(prefix) && Name(entry).EndsWith(suffix), both ordinal, without making the name: the same bytes, the same mapping
+    // (a byte above 127 makes the name empty; the last byte is the terminator; a backslash reads as a slash, A-Z as a-z).
+    private bool NameMatches(DatEntry entry, string prefix, string suffix)
+    {
+        var raw = entry.RawNameBytes;
+        if (raw.Count == 0) return Name(entry).StartsWith(prefix, StringComparison.Ordinal) && Name(entry).EndsWith(suffix, StringComparison.Ordinal);
+        for (var i = 0; i < raw.Count; i++) if (raw[i] > 127) return prefix.Length == 0 && suffix.Length == 0;
+        var length = raw.Count - 1;
+        if (length < prefix.Length || length < suffix.Length) return false;
+        static char At(IReadOnlyList<byte> bytes, int index) { var c = (char)bytes[index]; return c == '\\' ? '/' : c is >= 'A' and <= 'Z' ? (char)(c + ('a' - 'A')) : c; }
+        for (var i = 0; i < prefix.Length; i++) if (At(raw, i) != prefix[i]) return false;
+        for (var i = 0; i < suffix.Length; i++) if (At(raw, length - suffix.Length + i) != suffix[i]) return false;
+        return true;
     }
     private static string Safe(string token)
     {
