@@ -5,28 +5,35 @@ player walks and scrolls a busy map ([#3421](https://github.com/Simarglok/arcanu
 server collector the package already runs ([PR #3462](https://github.com/Simarglok/arcanum-steamwoven/pull/3462),
 [the setting](../workflow/mac-performance-monitoring.md#the-games-garbage-collector-arc-render-3414)). A measurement
 only: no setting and no code changed. NOT covered: Windows, the Original look, other saves, memory-pressure behaviour
-under a loaded Mac (the free memory read 62-65 % in every run), an 8 GB Mac.
+under a loaded Mac (the free memory read 62-65 % in every run), an 8 GB Mac, the memory load .NET read (not logged).
 
 ## Result
 
-The packaged game has **no collection pause of 33 ms or more** in the #3380 scenario: three runs with the package's
-server collector had a longest pause of **5.2 ms** (no gen2 pause over 5.2 ms). The workstation collector, the
-package's state before PR #3462, had a longest pause of **32.0 ms** in three runs (one run 11.8 ms, one 8.4 ms), also
-under 33 ms: the 40-90 ms blocking collections of the issue did not recur in this session, with either collector. The
-package's setting is the fix the issue's option 2 describes; option 1 (`DOTNET_GCTotalPhysicalMemory` through
-`LSEnvironment`) is **not built**: it is not needed for the pauses and it would stop the collector reacting to real
-memory pressure on the 8 GB target of [#3377](https://github.com/Simarglok/arcanum-steamwoven/issues/3377).
+In the #3380 scenario no collection pause reached 33 ms with the package's server collector, and no **blocking gen2
+collection** was longer than 5.2 ms (three runs). The workstation collector, the package's setting before PR #3462, had
+blocking gen2 collections of at most 15.6 ms (three runs); its longest pause of any kind was 32.0 ms, a gen1 collection.
+The 40-90 ms blocking gen2 collections of the issue were **not reproduced** with either collector, so AC1 is met for
+the shipped setting (none over 33 ms) but the session shows no before/after improvement of the old failure: it did not
+occur here. Option 1 (`DOTNET_GCTotalPhysicalMemory` through `LSEnvironment`) is **not built**; nothing here needs it,
+and it would stop the collector reacting to real memory pressure, which the runs (free memory 62-65 %) did not test.
 
-| Collector (3 runs each) | Pauses per run | Longest pause per run (ms) | Gen2 pauses per run | Longest gen2 pause (ms) | Peak resident memory (MiB) |
-| --- | --- | --- | --- | --- | --- |
-| Server, 4 heaps (the package) | 465-467 | 5.2, 4.5, 4.0 | 17-18 | 5.2, 0.2, 1.5 | 1585, 1441, 1499 |
-| Workstation (`DOTNET_gcServer=0`) | 2676-2746 | 11.8, 32.0, 8.4 | 21-26 | 0.1, 15.6, 0.1 | 1459, 1113, 1116 |
+Per run (a "blocking" collection is a gen2 collection of GC type 0 or 2, a "background" one is type 1, whose two short
+suspensions are the only pause; the pause is the time from `GCSuspendEEBegin` to `GCRestartEEEnd`):
 
-The server collector paused about 6 times less often, with fewer but longer typical pauses (99th percentile 3.1 ms
-against 0.06 ms, all runs pooled); it costs about 300-400 MiB of peak resident memory over the workstation
-collector (medians 1499 against 1116 MiB), as the issue's option 2 predicted. Frame times were the same within the
-spread of identical runs: walk 164-166 fps (workstation 158-166), scroll 173-174 (164-177), walk and scroll 166-171
-(165-176), and the frame p95 about 8-9 ms in both.
+| Run | Blocking gen2: count, longest (ms) | Background gen2: suspensions, longest (ms) | Longest gen1 pause (ms) | Longest pause of any kind (ms) | Pauses in total | Peak resident memory (MiB) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Server 1 | 7, 5.17 | 10, 0.22 | 2.86 | 5.17 | 467 | 1585 |
+| Server 2 | 5, 0.16 | 12, 0.12 | 1.47 | 4.52 | 465 | 1441 |
+| Server 3 | 6, 0.16 | 12, 1.49 | 2.06 | 3.98 | 466 | 1499 |
+| Workstation 1 | 14, 0.10 | 12, 0.02 | 11.84 | 11.84 | 2746 | 1459 |
+| Workstation 2 | 13, 15.58 | 8, 0.02 | 31.97 | 31.97 | 2713 | 1113 |
+| Workstation 3 | 15, 0.10 | 8, 0.02 | 8.36 | 8.36 | 2676 | 1116 |
+
+The server collector paused about six times less often; the runs with the workstation collector held one gen1 pause of
+32 ms and one blocking gen2 pause of 15.6 ms. The server collector costs about 300-400 MiB of peak resident memory over
+the workstation one (medians 1499 against 1116 MiB). Frame times were the same within the spread of identical runs: walk
+164-166 fps (workstation 158-166), scroll 173-174 (164-177), walk and scroll 166-171 (165-176), and the frame p95 about
+8-9 ms with both.
 
 ## Method
 
@@ -42,7 +49,8 @@ spread of identical runs: walk 164-166 fps (workstation 158-166), scroll 173-174
   folder was not touched. Every run was `./arcanum run --kind solo` with the window focused, about 3 min each; the three
   server runs went first, the three workstation runs after them.
 - Before and after on one package: the "before" runs set `DOTNET_gcServer=0`, which overrides the package's
-  `runtimeconfig`; the pause count (about six times higher) confirms the workstation collector ran.
+  `runtimeconfig`; the six times higher pause count agrees with the workstation collector having run (the collector mode
+  itself was not logged).
 
 ## Limits
 
@@ -53,5 +61,7 @@ spread of identical runs: walk 164-166 fps (workstation 158-166), scroll 173-174
 - Frame maxima of 45-70 ms (server) and up to 178 ms (workstation, in the scroll phase) are not collection pauses (no
   pause over 5.2 ms with the server collector); they belong to [#3413](https://github.com/Simarglok/arcanum-steamwoven/issues/3413)
   and the stall studies.
-- Three runs per side are a small sample for a maximum; the workstation maximum of 32.0 ms shows that one long pause per
-  three runs is possible there.
+- Three runs per side are a small sample for a maximum; the workstation runs held one pause over 30 ms in three runs.
+- The measured build is `origin/main` fe96e5b66 plus the scaffold; this branch sits on a later `origin/main` (31 more
+  commits, 18 files). The client project file (the collector setting), `TerrainViewerApp.cs` and `TerrainViewerPacing.cs`
+  are identical in both; the other changed files were not compared with the scenario.

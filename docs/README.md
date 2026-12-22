@@ -25,7 +25,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [Original executable check](research/original-executable-check.md): how original behaviour and bugs of the original game are classified, and the function oracle (emulating single functions of the executable)
 - [Original oracle and reconstruction removal (ARC-RES-051)](research/original-oracle-research.md): trial results, tools and plan for checking Steamwoven against the executable and removing the source reconstruction
 - [Cost of the safe rendering thread on macOS Metal (ARC-DEV-4700)](research/render-thread-cost-4700.md): frame times and memory growth of the safe and separate rendering threads in the packaged game
-- [Blocking gen2 collections on macOS (ARC-RENDER-3421)](research/gen2-blocking-collections-3421.md): three package runs per collector: the server collector's longest pause is 5.2 ms, the workstation's 32 ms
+- [Blocking gen2 collections on macOS (ARC-RENDER-3421)](research/gen2-blocking-collections-3421.md): three package runs per collector: the server collector's longest blocking gen2 pause is 5.2 ms, the workstation's 15.6 ms
 - [Native memory in play on the safe rendering thread (ARC-DEV-4715)](research/native-memory-safe-thread-4715.md): two 21-minute package runs; the growth levels off idle and in the walk and scroll loop.
 - [Prototype extraction (ARC-RES-085)](research/prototype-extraction.md): how the original builds its prototype files at its first start, and how Steamwoven builds them from the player's own executable on an installation the original never ran
 - [Arcanum.Data](project/components/Arcanum.Data.md)
