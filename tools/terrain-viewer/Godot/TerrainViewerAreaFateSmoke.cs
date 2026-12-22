@@ -51,8 +51,7 @@ public partial class ViewerToolsApp
         if (WindowArtSmokeRequested)
         {
             var found = view.TexturesForSelfTest([AreaFateLayout.BackgroundArt, AreaFateLayout.ButtonArt]);
-            await WindowArtSmokeAsync("fate", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), view.DeviceScale, () => view.ArtSet,
-                new Vector2I(1600, 1200)); // the bars' whole factor steps to 2 only from 1200 high
+            await WindowArtSmokeAsync("fate", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), () => view.ArtSet); // the bars' whole factor steps to 2 only from 1200 high
             await frames(3);
         }
         var sounds = () => _gameBarSoundsForSelfTest.Count(sound => sound.Id == AreaGameBarLayout.PressSound && sound.Started);

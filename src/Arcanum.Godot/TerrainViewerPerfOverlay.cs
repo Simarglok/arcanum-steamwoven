@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
     /// <summary>Why the latest step to the HUD could not load it, null otherwise.</summary>
     private protected string? _metalHudProblem;
     /// <summary>The window size and top bar height the shown HUD was last placed for.</summary>
-    private (Vector2I Window, float TopInset) _metalHudPlace;
+    private protected (Vector2I Window, float TopInset) _metalHudPlace;
 
     /// <summary>Once, at the start: whether the HUD joins the cycle, and whether the start's environment already shows it.</summary>
     private void StartPerfOverlay()

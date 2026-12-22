@@ -70,11 +70,11 @@ public partial class ViewerToolsApp
         require(!AnyWindowOpen, $"the main map is shown with no window: {StackText()}");
         // The AI host the script teleport asks is off in a smoke run: on for this step only.
         _aiForSmoke = true;
-        try { return await RunNpcDepartureWithAiAsync(session, map, require); }
+        try { return await RunNpcDepartureWithAiAsync(session, require); }
         finally { _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null; }
     }
 
-    private async Task<object> RunNpcDepartureWithAiAsync(GameSessionOwner session, AreaMapRuntime map, Action<bool, string> require)
+    private async Task<object> RunNpcDepartureWithAiAsync(GameSessionOwner session, Action<bool, string> require)
     {
         for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var template = _companionTemplates.FirstOrDefault(t => t.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(t.Speaker) && session.QueryCompanion(t.Entity).Standing == CompanionStanding.Free);

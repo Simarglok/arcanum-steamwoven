@@ -44,7 +44,7 @@ public sealed class AreaBarterGambleTests
         var load = new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, hero, 2352, 0, null, "synthetic");
         var session = AreaTransitionCoordinator.CreateSession(ConversationSessionFixture.Clock, Guid.NewGuid(), Guid.NewGuid(),
             AreaGridSession.Cell(AreaGridSession.Spawn), 1, load, randomSeed: seed).Owner!;
-        SessionItemFacts Facts(SessionItemType type, int prototype, int location = 0, int? quantity = null, uint flags = 0) =>
+        SessionItemFacts Facts(SessionItemType type, int prototype, int location = 0, int? quantity = null) =>
             new(new(type, prototype, 4200, 34200), 10, 0, location, quantity, []) { };
         var seedInventory = new SessionMapInventorySeed(
             [new("merchant", SessionHolderKind.Npc, false, false, [], ["axe", "vest", "coins"])],

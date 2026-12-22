@@ -229,7 +229,7 @@ public partial class ViewerToolsApp
                 foreach (var strip in new[] { AreaBarStrip.Top, AreaBarStrip.Bottom })
                     require(panel.GetNode<Control>($"{strip}Strip").TextureFilter is CanvasItem.TextureFilterEnum.Nearest, $"[{tag}] the {strip} strip is sampled with nearest pixels");
                 // AC2: at a whole scale the picture is exactly the nearest-pixel one (every whole x whole block of the virtual screen's strips is uniform apart from the art's smooth parts).
-                if (Math.Abs(OriginalComposition.Scale(size.X, size.Y) - whole) < 1e-9) await CheckNearestBlocksAsync(tag, whole, panel, frames, require);
+                if (Math.Abs(OriginalComposition.Scale(size.X, size.Y) - whole) < 1e-9) await CheckNearestBlocksAsync(tag, whole, frames, require);
                 await CaptureHudAsync("steamwoven-" + tag, frames);
                 await CaptureBottomButtonStatesAsync(tag, panel, frames, require);
                 OpenInventory(); await frames(3); await WaitSettledAsync();
@@ -257,7 +257,7 @@ public partial class ViewerToolsApp
 
     /// <summary>AC2 (ARC-UI-2936): at a whole composition scale the virtual screen is shown as it is, so the Legacy strips are drawn with nearest pixels: each whole x whole block of the two strips is one colour. The art's smooth
     /// overlays (text, gauges, portraits) blend at a block's edge only, so the share of uniform blocks is high; a bilinear or fractional draw would leave almost none.</summary>
-    private async Task CheckNearestBlocksAsync(string tag, int whole, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
+    private async Task CheckNearestBlocksAsync(string tag, int whole, Func<int, Task> frames, Action<bool, string> require)
     {
         await frames(2);
         using var image = GetViewport().GetTexture().GetImage();

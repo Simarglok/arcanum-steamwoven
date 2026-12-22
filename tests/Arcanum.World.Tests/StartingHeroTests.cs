@@ -69,10 +69,10 @@ public sealed class StartingHeroTests
 
         // Virgil's first talk (SCR line 4 → DLG node 1) walked with each hero's facts, choosing as the viewer test does.
         CollectionAssert.AreEqual(new[] { "1:4,7", "9:10,11", "15:16,17", "19:20,21,22,23", "24:25", "30:31", "32:33", "35:36,40,48,53",
-            "57:58,59,63", "71:72,73", "120:121,122", "210:211,212", "74:75,76" }, Walk(document, snapshot, root, halfElf));
+            "57:58,59,63", "71:72,73", "120:121,122", "210:211,212", "74:75,76" }, Walk(document, snapshot, halfElf));
         CollectionAssert.AreEqual(new[] { "1:5", "9:12,13", "220:221", "222:223", "225:226,227", "228:229,230", "74:77" },
-            Walk(document, snapshot, root, halfOgre), "the low-intelligence replies");
-        var womanWalk = Walk(document, snapshot, root, woman);
+            Walk(document, snapshot, halfOgre), "the low-intelligence replies");
+        var womanWalk = Walk(document, snapshot, woman);
         CollectionAssert.Contains(womanWalk, "24:26", "a reply for women");
         CollectionAssert.Contains(womanWalk, "35:36,37,45,53", "replies for a human woman");
 
@@ -241,7 +241,7 @@ public sealed class StartingHeroTests
     }
 
     // Each node with its offered replies; the first unblocked Direct reply is chosen, else the first unblocked one.
-    private static string[] Walk(DlgDocument document, AreaSnapshot snapshot, string root, GameSessionOwner session)
+    private static string[] Walk(DlgDocument document, AreaSnapshot snapshot, GameSessionOwner session)
     {
         // ARC-WORLD-027: the host takes the PC facts from the session's hero itself.
         var host = new AreaConversationHost(snapshot, null, session);

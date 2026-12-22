@@ -67,7 +67,7 @@ public static partial class AiExecutorRules
             {
                 // The step (0x42E2D0): the start's guards (a stoned object, flag 0x40) send the goal to its tail; at the last frame of the kneel the art becomes the hands at frame 0 and the rate is kept.
                 // At the last frame of the hands the art is the kneel at its last frame and the goal is replaced by the reverse goal.
-                if (world.Stoned(owner) || world.Paralysed(owner)) return Reverse(goal, world, owner, false);
+                if (world.Stoned(owner) || world.Paralysed(owner)) return Reverse(world, owner, false);
                 var last = Math.Max((world.Clip(owner, goal.Animation)?.Frames ?? 1) - 1, 0);
                 if (goal.FrameIndex < last)
                 {
@@ -80,7 +80,7 @@ public static partial class AiExecutorRules
                     world.ShowArt(owner, MagicHandsAnimation, 0);
                     return new(Move.Restart, Delay: Math.Max(goal.RestMs, 0), Top: goal with { Animation = MagicHandsAnimation, FrameIndex = 0 });
                 }
-                return Reverse(goal, world, owner, true);
+                return Reverse(world, owner, true);
             }
             case 3:
                 return world.ShownAnimation(owner) == DyingAnimationRules.FallDown ? new(Move.Push, Frame: GetUpFrame()) : Next(4);
@@ -101,7 +101,7 @@ public static partial class AiExecutorRules
     }
 
     // The replace of goal 60 by goal 51 (delay 0): the reverse goal starts from the kneel's last frame (an animation of the hands that ended, or a guard that refused, leaves the art as it is).
-    private static Transition Reverse(GoalFrame goal, IAiGoalWorld world, string owner, bool showKneelEnd)
+    private static Transition Reverse(IAiGoalWorld world, string owner, bool showKneelEnd)
     {
         var last = Math.Max((world.Clip(owner, KneelAnimation)?.Frames ?? 1) - 1, 0);
         if (showKneelEnd) world.ShowArt(owner, KneelAnimation, last);

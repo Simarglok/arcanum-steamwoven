@@ -252,7 +252,7 @@ public sealed partial class GameSessionOwner
         if (removal || throwScript)
         {
             // ARC-COMBAT-2176: with a struck critter the scripts run only when the attack on it would not refuse the throw, judged on the hero as it is before them.
-            var scripted = RunHeroThrowScripts(expected, request, worn, points, split, kind, throwScript,
+            var scripted = RunHeroThrowScripts(expected, request, worn, points, split, throwScript,
                 struck ? ThrownHero(request, ammoSplit, weapon, combat, out _) : null);
             if (scripted.Done is { } done) return done;
             (runs, applied) = (scripted.Runs, scripted.Applied);

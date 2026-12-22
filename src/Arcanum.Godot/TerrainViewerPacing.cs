@@ -36,6 +36,7 @@ public partial class TerrainViewerApp
         (GamepadLab.Core.Vec2 Anchor, int Facing)? actor = IsWorld ? (_worldActor.FootAnchor, _worldActor.State.Facing) : null;
         if (camera != _pacingCamera || actor != _pacingActor || Godot.Input.IsAnythingPressed())
         { _pacingCamera = camera; _pacingActor = actor; _pacingLastActivity = now; }
+        if (ProbeOwnsCap) { var fixedCap = ProbeFixedCap; if (Engine.MaxFps != fixedCap) Engine.MaxFps = fixedCap; return; } // ARC-RENDER-3413 probe
         var target = FramePacingPolicy.Target(now - _pacingLastActivity, DisplayServer.ScreenGetRefreshRate(DisplayServer.WindowGetCurrentScreen()));
         if (target != _pacingTarget)
         {

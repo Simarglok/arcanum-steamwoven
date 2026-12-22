@@ -235,6 +235,7 @@ public partial class TerrainViewerApp : Node
             // scene's session and starts a new one, so it opens under the default rules.
             arguments = WithSessionDataRules(arguments, _mapHandoff?.Session);
             result = await _coordinator.LoadAsync(requestGeneration, arguments, cancellationToken);
+            await PrepareAreaPlanIndexesAsync(result);
             GD.Print($"ARC-RENDER-004 load stage=decoded generation={requestGeneration}");
             PerfProbe.Mark("load.decoded");
             // ARC-DEV-367: the main-thread publication, and the first frame drawn after it.
@@ -399,6 +400,7 @@ public partial class TerrainViewerApp : Node
     private void ProcessViewerFrame(double delta)
     {
         RecordFrameCost(); // ARC-DEV-3128
+        ProbeFrame(delta);
         PaceFrames();
         SyncControllerPrompts();
         TickAudio();
