@@ -1730,6 +1730,6 @@ The buttons were drawn 41 units too low. The original's reading window lets the 
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
-| 1 | Open the logbook (L) on a tab with more than two pages and turn to the second spread. | Both page arrows stand beside the title line, above the text; no arrow or tab is seen twice. Pointing at them and clicking works where they are drawn. | open |
+| 1 | Open the logbook (L) on a tab with more than four pages (at least three spreads) and turn to the second spread. | Both page arrows stand beside the title line, above the text; no arrow or tab is seen twice. Pointing at them and clicking works where they are drawn. | open |
 | 2 | Look at the logbook's seven tabs and click each. | They stand on the page edges, the first beside the title, the last above the book's lower edge; each opens its page. | open |
 | 3 | Read a book of more than two pages and turn it forward and back. | The arrows stand above the text at the pages' outer corners. | open |
