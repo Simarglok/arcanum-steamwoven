@@ -190,15 +190,20 @@ public partial class TerrainViewerApp
     /// </summary>
     private void RefreshVisitorBodies(GameSessionOwner session, AreaGridSession grid)
     {
+        // ARC-RENDER-5116: the steps print as visitors.NAME.
+        using var lap = PerfProbe.Lap("visitors");
+        lap.Step("led");
         _visitorFrames.Clear(); _unreadVisitors = [];
         // ARC-AI-1622: the shown map's own NPCs without a dialog that the hero leads (a Dominate Will target) are companions with a body of the shown scene.
         var led = LedMapNpcTemplates(session);
+        lap.Step("here");
         var visitors = AreaCompanionBodies.VisitorsHere(session, new(CurrentAreaMap), _ownCompanionTemplates, led, world => grid.Chart.Contains(grid.Chart.ToChart(new(world.X, world.Y))), _homes);
         foreach (var line in visitors.Log) GD.Print(line);
         var bodies = new List<AreaCompanionTemplate>(visitors.Bodies);
         foreach (var (entity, frames) in visitors.Frames) _visitorFrames[entity] = frames;
         _unreadVisitors = visitors.Unread;
         // ARC-MAGIC-050: the created critters in the party stand here with a body of their own (they have no home map).
+        lap.Step("created");
         var created = CreatedCompanionTemplates(session, grid);
         foreach (var (template, frames) in created) { bodies.Add(template); _visitorFrames[template.Entity] = frames; }
         bodies.AddRange(led);

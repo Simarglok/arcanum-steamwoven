@@ -31,24 +31,32 @@ public sealed class AreaPublishCoverage
     public static AreaPublishCoverage Build(AreaLoadResult area)
     {
         ArgumentNullException.ThrowIfNull(area);
-        var core = area.Snapshot.Terrain.Where(record => record.Scope == AreaScope.Core).Select(record => record.Key).ToHashSet();
-        var drawn = area.Plan.Commands.Where(command => command.Identity is null).Select(command => command.Visual).ToArray();
-        var suppressed = area.Plan.Coverage.Count(row => row.Disposition == AreaDisposition.Suppressed);
+        return Build(area.Snapshot.Terrain, area.Snapshot.Objects.Count, area.Plan, area.Generation);
+    }
+
+    /// <summary>The checks over the loaded terrain records, the object count of the snapshot and the plan.</summary>
+    public static AreaPublishCoverage Build(IReadOnlyList<AreaTerrainRecord> terrain, int objectCount, AreaScenePlan plan, long generation)
+    {
+        ArgumentNullException.ThrowIfNull(terrain);
+        ArgumentNullException.ThrowIfNull(plan);
+        var core = terrain.Where(record => record.Scope == AreaScope.Core).Select(record => record.Key).ToHashSet();
+        var drawn = plan.Commands.Where(command => command.Identity is null).Select(command => command.Visual).ToArray();
+        var suppressed = plan.Coverage.Count(row => row.Disposition == AreaDisposition.Suppressed);
         string? failure = null;
         if (drawn.Length != core.Count || !core.SetEquals(drawn))
         {
             var drawnSet = drawn.ToHashSet();
             // ARC-DEV-1454: the counts say which side differs, as the failure line is all a flaky run leaves.
-            failure = $"AREA_TERRAIN_COVERAGE drawn={drawn.Length} distinct={drawnSet.Count} core={core.Count} terrain={area.Snapshot.Terrain.Count} commands={area.Plan.Commands.Count} " +
-                $"drawnNotCore={drawnSet.Count(key => !core.Contains(key))} coreNotDrawn={core.Count(key => !drawnSet.Contains(key))} generation={area.Generation}";
+            failure = $"AREA_TERRAIN_COVERAGE drawn={drawn.Length} distinct={drawnSet.Count} core={core.Count} terrain={terrain.Count} commands={plan.Commands.Count} " +
+                $"drawnNotCore={drawnSet.Count(key => !core.Contains(key))} coreNotDrawn={core.Count(key => !drawnSet.Contains(key))} generation={generation}";
         }
         else
         {
-            var objectRows = area.Plan.Coverage.Where(row => row.Identity is not null).ToArray();
-            if (objectRows.Length != area.Snapshot.Objects.Count || objectRows.Select(row => row.Identity).Distinct().Count() != objectRows.Length)
+            var objectRows = plan.Coverage.Where(row => row.Identity is not null).ToArray();
+            if (objectRows.Length != objectCount || objectRows.Select(row => row.Identity).Distinct().Count() != objectRows.Length)
                 failure = "AREA_OBJECT_COVERAGE";
         }
-        return new(area.Plan.Commands, area.Plan.Coverage, drawn.Length, suppressed, failure);
+        return new(plan.Commands, plan.Coverage, drawn.Length, suppressed, failure);
     }
 
     /// <summary>Runs the checks of <paramref name="area"/> on the calling (worker) thread and keeps the verdict for its publication. A repeated call checks nothing.</summary>
