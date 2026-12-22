@@ -397,10 +397,14 @@ def tidy_command(args: argparse.Namespace) -> int:
     return code
 
 
-def local_audit_command(_: argparse.Namespace) -> int:
+def local_audit_command(args: argparse.Namespace) -> int:
     """ARC-DEV-4430: the read-only inventory of local/ and the outside project data (docs/workflow/local-data.md)."""
     try:
-        lines = local_audit.report(main_checkout(), Path.home(), local_audit.load_rules(), time.time())
+        rules = local_audit.load_rules()
+        if args.outside:
+            lines = local_audit.outside_report(Path.home(), rules, time.time())
+        else:
+            lines = local_audit.report(main_checkout(), Path.home(), rules, time.time())
     except local_audit.AuditError as error:
         print(f"LOCAL-AUDIT FAIL: {error}")
         return 1
@@ -493,6 +497,7 @@ def parser() -> argparse.ArgumentParser:
     command.add_argument("--scratch", action="store_true", help="remove the Claude scratch folders under /private/tmp/claude-<uid>/ of workspaces that no longer exist; skips a folder changed in the last 24 hours or held open (ARC-DEV-5128)")
     command.set_defaults(func=tidy_command)
     command = commands.add_parser("local-audit", help="read-only inventory of the main checkout's local/ and the project data outside it: size, 30-day growth, last write and class of each folder (ARC-DEV-4430)")
+    command.add_argument("--outside", action="store_true", help="only the places outside the checkout, the monthly report of rule R9 (ARC-DEV-4435)")
     command.set_defaults(func=local_audit_command)
     command = commands.add_parser("clean", help="show which builds and player packages are protected and which are disposable (dry run); --apply removes only the disposable payloads and outdated packages")
     command.add_argument("--apply", action="store_true", help="retire superseded builds, remove the disposable .app payloads and the outdated player packages (previous/)")

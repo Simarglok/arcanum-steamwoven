@@ -36,6 +36,11 @@ cannot read are counted in the row that holds them, which then says that its siz
 `unclassified`: give it a rule there; only a task folder directly in `local/` falls under R8. The tables below are the record of 2026-12-10 and are not
 updated.
 
+`./arcanum local-audit --outside` (ARC-DEV-4435) prints only the places outside the checkout: the monthly report of
+[R9](#retention-rules-accepted-2026-12-10). Nothing schedules it: a session runs it once a month and gives the table to the
+owner, who decides. A missing place is skipped. A place that macOS keeps closed to the terminal prints as `unreadable`,
+not as 0.
+
 ## Classes
 
 | Class | Meaning | What happens |
@@ -182,7 +187,7 @@ is a follow-up issue ([below](#scripts-and-rules-still-missing)).
 | R6 | finished Codex batches in `inbox/`, `outbox/`, `codex-work/` | after the batch is installed or rejected, 14 days, then the quarantine |
 | R7 | `hd-pack-backups` | keep the newest 20 backups and every backup of the last 30 days; older ones need the owner's OK (rollback goes newest first); the tool refuses the backup the installed manifest still names: [`hd_pack.py backups prune`](hd-pack.md#prune-old-backups-arc-dev-4432), a dry run unless `--apply` |
 | R8 | `local/<task folder>` (`arc-*`, `res3xxx`) | a task folder belongs to its issue; 14 days after the issue closes it goes to the quarantine unless a tracked doc names it |
-| R9 | `~/.codex`, `~/.claude/projects`, Profiling, Godot `app_userdata` | outside the project: report the sizes monthly; the owner decides; never touched by a script of the project |
+| R9 | `~/.codex`, `~/.claude/projects`, Profiling, Godot `app_userdata` | outside the project: report the sizes monthly (`./arcanum local-audit --outside`); the owner decides; never touched by a script of the project |
 | R10 | `local/trash` | nothing is deleted without the owner's OK; the OK names the items or the age |
 
 ## What each tool already enforces
@@ -206,7 +211,7 @@ Each is a GitHub issue (numbers in the PR).
 | M3 | done by #4432: [`hd_pack.py backups prune`](hd-pack.md#prune-old-backups-arc-dev-4432) (R7) | #4432 |
 | M4 | the `steamwoven-hd` agent and the `steamwoven-kit` rule: write captures into `work/<TASK>/cap*` only, copy accepted results to `masters/` and `archive/.../final/`, run the sweep dry run before `worker_done` | #4433 |
 | M5 | done by #5128: `./arcanum tidy --task TASK` and `--scratch` ([T1-T5](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)) | #4434 |
-| M6 | a monthly disk report of the outside places (R9): sizes only, no removal | #4435 |
+| M6 | done by #4435: [`./arcanum local-audit --outside`](#current-inventory-arcanum-local-audit), the monthly report of R9: sizes only, no removal | #4435 |
 
 ## Temporary files of a worker: rules T1-T5 (ARC-DEV-5128)
 

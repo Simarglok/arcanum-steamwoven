@@ -52,6 +52,7 @@
     {"pattern": "~/Library/Application Support/Arcanum Steamwoven Game/hd-cache", "class": "in use", "why": "regenerates"},
     {"pattern": "~/Library/Application Support/Arcanum Steamwoven Game/map-cache", "class": "in use", "why": "regenerates"},
     {"pattern": "~/Library/Application Support/Arcanum Steamwoven Game/steamwoven-ui-backups", "class": "keep", "why": "rollback of the kit"},
+    {"pattern": "~/Library/Application Support/Arcanum Steamwoven Perf*", "class": "in use", "why": "measurement home of a task, an APFS clone of the player's folder: takes little space of its own"},
     {"pattern": "~/Library/Application Support/Arcanum Steamwoven Profiling", "class": "in use", "why": "profiling runs create it again; R9"},
     {"pattern": "~/Library/Application Support/Godot/app_userdata", "class": "in use", "why": "viewer and lab user folders; R9"},
     {"pattern": "~/.codex", "class": "keep", "why": "outside the project; R9: sizes only"},
