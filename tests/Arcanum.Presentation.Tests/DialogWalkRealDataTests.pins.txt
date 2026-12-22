@@ -5,11 +5,11 @@ count files-without-records|0
 count records|15291
 count responses|39472
 count records-opened|15291
-count responses-chosen|39101
+count responses-chosen|39104
 count effects-run|25979
 count script-resumes|10859
 count chosen-to-AtFrontier|116
-count chosen-to-AwaitingSelection|25300
+count chosen-to-AwaitingSelection|25303
 count chosen-to-BarterWindow|280
 count chosen-to-ItemIdentifyWindow|26
 count chosen-to-ItemRepairWindow|59
@@ -21,11 +21,11 @@ count chosen-to-WorldMapWindow|1
 count record-stops|42
 count response-blocked|191
 count response-target-stops|172
-count response-not-shown|8
+count response-not-shown|5
 count response-stops|116
 count response-without-record|0
 count effect-refused|20
-count script-refused|33
+count script-refused|14
 count watchdog|20
 count step-limit|0
 record-stops 1005:11|InvalidOperation at 15 Condition 0 qb
@@ -433,14 +433,11 @@ response-target-stops 2639:254|to 190
 response-target-stops 2639:52|to 190
 response-target-stops 2639:7|to 190
 response-target-stops 2639:8|to 190
-response-not-shown 1077:292|U:
-response-not-shown 1077:299|U:
-response-not-shown 1727:29|U:
-response-not-shown 1727:35|U:
-response-not-shown 1727:41|U:
-response-not-shown 1941:38|U:
-response-not-shown 1941:46|U:
-response-not-shown 1941:54|U:
+response-not-shown 1077:292|u:12
+response-not-shown 1077:299|u:12
+response-not-shown 1727:29|u:12
+response-not-shown 1727:35|u:12
+response-not-shown 1727:41|u:12
 response-stops 1243:126|ExpertTeacherRefused at 126 Action 0 et
 response-stops 1243:127|ExpertTeacherRefused at 127 Action 0 et
 response-stops 1243:45|ExpertTeacherRefused at 45 Action 0 et
@@ -582,31 +579,12 @@ script-refused 1059:4|action 60 ScriptEffectsRejected
 script-refused 1074:50|action 75 ScriptEffectsRejected
 script-refused 1105:80|action 40 ScriptEffectsRejected
 script-refused 1279:7|action 70 QuestionUnanswered
-script-refused 1299:10|action 66 ScriptEffectsRejected
-script-refused 1299:104|ScriptEffectsRejected resumed at 7
-script-refused 1299:105|ScriptEffectsRejected resumed at 7
-script-refused 1299:20|action 66 ScriptEffectsRejected
 script-refused 1311:32|DialogResourceMismatch resumed at 15
 script-refused 1311:35|DialogResourceMismatch resumed at 15
 script-refused 1311:47|DialogResourceMismatch resumed at 15
-script-refused 1483:191|ScriptEffectsRejected resumed at 20
-script-refused 1483:192|ScriptEffectsRejected resumed at 23
 script-refused 1483:44|action 93 ScriptEffectsRejected
-script-refused 1604:2|action 66 ScriptEffectsRejected
 script-refused 1626:10|action 78 ScriptEffectsRejected
-script-refused 1680:11|action 77 ScriptEffectsRejected
 script-refused 1864:22|action 138 ScriptEffectsRejected
-script-refused 2639:4|action 66 ScriptEffectsRejected
-script-refused 2639:7|action 66 ScriptEffectsRejected
-script-refused 2676:11|action 66 ScriptEffectsRejected
-script-refused 2676:14|action 66 ScriptEffectsRejected
-script-refused 2676:17|action 66 ScriptEffectsRejected
-script-refused 2676:2|action 66 ScriptEffectsRejected
-script-refused 2676:20|action 66 ScriptEffectsRejected
-script-refused 2676:23|action 66 ScriptEffectsRejected
-script-refused 2676:5|action 66 ScriptEffectsRejected
-script-refused 2676:8|action 66 ScriptEffectsRejected
-script-refused 2786:261|ScriptEffectsRejected resumed at 4
 script-refused 2789:11|action 130 ScriptEffectsRejected
 script-refused 2792:6|action 130 ScriptEffectsRejected
 script-refused 2853:5|action 60 ScriptEffectsRejected

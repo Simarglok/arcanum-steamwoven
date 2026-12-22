@@ -2,6 +2,7 @@ using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Data.Content;
+using Arcanum.Data.Messages;
 using Arcanum.Data.Scripts;
 using Arcanum.Data.Traversal;
 using Arcanum.Scripting.Dialog;
@@ -19,7 +20,8 @@ namespace Arcanum.Presentation.Scenario;
 /// <param name="Texts">The generated lines, skill names, areas and quest replies.</param>
 /// <param name="Items">The item prototypes (the newspaper a vendor gives), read one caller at a time.</param>
 /// <param name="Hero">A pre-made hero with its experience rules; null: the scenario kit's invented one, with no experience tables (an <c>xp</c> action is then not admitted).</param>
-public sealed record DialogStageData(ScriptContent? Content, AreaGreetingTexts Texts, AreaPrototypeItems? Items, AreaHeroLoad? Hero)
+/// <param name="Blessings">The texts that name the effect of a script's blessing or curse.</param>
+public sealed record DialogStageData(ScriptContent? Content, AreaGreetingTexts Texts, AreaPrototypeItems? Items, AreaHeroLoad? Hero, LogbookTexts? Blessings = null)
 {
     public static DialogStageData Synthetic { get; } = new(null, new(AreaGreetingTextsStatus.StackFailed, null, [], "synthetic"), null, null);
 
@@ -31,13 +33,15 @@ public sealed record DialogStageData(ScriptContent? Content, AreaGreetingTexts T
         if (hero.Status != AreaHeroStatus.Ready) throw new InvalidOperationException("DIALOG_STAGE_HERO");
         var texts = AreaGreetingTexts.Load(content.Plan);
         if (texts.Status != AreaGreetingTextsStatus.Ready) throw new InvalidOperationException("DIALOG_STAGE_TEXTS");
-        return new(content, texts, new AreaPrototypeItems(stack), hero);
+        return new(content, texts, new AreaPrototypeItems(stack), hero, AreaLogbook.LoadTexts(Path.Combine(root, "modules", "Arcanum.dat")).Texts);
     }
 
     /// <summary>The same data with a script content of its own over <paramref name="stack"/>: a content checks every file it has read again before each script run, so a long walk takes a fresh one per file.</summary>
     public DialogStageData WithOwnContent(ContentStack stack) => this with { Content = ScriptContent.Over(stack) };
 
     internal CombatFields? PrototypeFields(int prototype) { if (Items is null) return null; lock (Items) return Items.Fields(prototype); }
+
+    internal AreaPrototypeItem? Item(int prototype) { if (Items is null) return null; lock (Items) return Items.Item(prototype); }
 
     internal AreaPrototypeItem? ScriptItem(int number) { if (Items is null) return null; lock (Items) return Items.ScriptItem(number); }
 }
@@ -48,7 +52,7 @@ public sealed record DialogStageData(ScriptContent? Content, AreaGreetingTexts T
 /// </summary>
 public sealed class DialogStage : IDialogFlowLive, IDisposable
 {
-    private const int RuntimeMap = 1, Side = 64, NpcPrototype = 28359;
+    private const int RuntimeMap = 1, Side = 64, NpcPrototype = 28359, HealingItem = 15199;
     private static readonly CellCoord HeroCell = new(14, 20), NpcCell = new(10, 20);
     private static readonly AreaObjectKey Key = new(new string('a', 64), RuntimeMap, AreaSourceKind.Mobile, 1, 0, 0, new string('a', 64), 100);
     private static readonly AreaStepSnapshot Field = OpenField();
@@ -70,9 +74,14 @@ public sealed class DialogStage : IDialogFlowLive, IDisposable
             [], [], [row], [], new AreaReconciliation(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), []);
         Session = QuestSession.Create(RuntimeMap, new(HeroCell.X, HeroCell.Y), premade: data.Hero);
         var map = new AreaInventoryMap(RuntimeMap, new([new(entity, SessionHolderKind.Npc, false, false, [], [])], []), new Dictionary<string, AreaObjectRecord> { [entity] = row });
-        var inventory = new AreaInventoryHost([map], scripts: data.Content, prototypeFields: data.PrototypeFields);
+        var inventory = new AreaInventoryHost([map], scripts: data.Content, prototypeFields: data.PrototypeFields) { EffectRules = data.Hero?.Effects };
+        Session.AttachItemScripts(prototype => data.Item(prototype)?.Scripts);
         if (inventory.Attach(Session) != GameSessionFailure.None) throw new InvalidOperationException("DIALOG_STAGE_INVENTORY");
-        var combat = new AreaCombatHost(inventory, session: () => Session);
+        // The holder has a healing item, without which its heal replies are never offered (ledger DSV4).
+        if (data.Item(HealingItem) is { } healing && Session.AddItemToNpc(Session.Version, entity, healing.Kind, inventory.InsertCheck).Disposition == GameSessionDisposition.Rejected)
+            throw new InvalidOperationException("DIALOG_STAGE_HEALING_ITEM");
+        var combat = WorldAssembly.Combat(inventory, () => Session, data.PrototypeFields);
+        SessionEffectDefinition? Blessing(SessionBlessingKind kind, int number) => AreaLogbook.BlessingEffect(data.Blessings, data.Hero?.Effects, kind, number);
         _ai = new AreaAiHost(Session, new AreaAiScene
         {
             RuntimeMap = RuntimeMap, Chart = new AreaChart(0, 0, new(0, 0), "DIALOG_STAGE") { MinimumCell = -Side, MaximumCell = 2 * Side - 1 }, Steps = Field, Npcs = [new(entity, row, NpcCell)],
@@ -88,7 +97,8 @@ public sealed class DialogStage : IDialogFlowLive, IDisposable
             ScriptAttack: (attacker, victim) => $"{_ai.ScriptAttack(attacker, victim)}", ScriptReaction: aiHooks.Reaction, ScriptCast: WorldAssembly.ScriptCast(() => _ai, (_, _, _, _) => "cast"),
             CanSee: aiHooks.CanSee, CanHear: aiHooks.CanHear, StandardReaction: aiHooks.StandardReaction,
             // A teleport leaves the stage: it is taken, and nothing arrives.
-            NpcTeleportRefusal: _ => null, RequestNpcTeleport: _ => { }));
+            NpcTeleportRefusal: _ => null, RequestNpcTeleport: _ => { })) { BlessingEffects = Blessing, ItemScripts = inventory.ItemScripts(Session) };
+        WorldAssembly.LinkInventoryScripts(inventory, () => _use);
         CanSpeak = new(() => Session, () => combat, () => _ai, _ => false);
         // The follow facts let the holder join: whether an installed NPC would follow this hero is the party rules' question, not the dialog file's.
         var facts = new AreaCompanionFacts(NpcPrototype, script, new FollowThresholds(0, 2000, 2000, 100), 1, 0, 0);
@@ -106,6 +116,7 @@ public sealed class DialogStage : IDialogFlowLive, IDisposable
             SpeakerCell = _ => (NpcCell.X, NpcCell.Y),
         };
         WorldAssembly.LinkTalkScripts(Host, () => _use);
+        Host.Scripts.BlessingEffects = Blessing;
         Host.Scripts.HeroTeleportRefusal = _ => null;
         Host.Scripts.RequestHeroTeleport = _ => { };
         Flow = new AreaDialogFlow(this);

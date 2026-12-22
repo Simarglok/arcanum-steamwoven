@@ -81,8 +81,8 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 - **Files.** All 709, with the data fixes of the Steamwoven mode; `-unnamed` marks a file no script's name leads to.
 - **Log watchdog.** The flow's log lines of each talk go to the game's `SessionWatchdog`, one per talk.
 
-Result: 709 files, 15291 records opened, 39472 responses of which 39101 were chosen, 25979 effects run and 20 refused, 20 watchdog hits. The other 371 responses are not offered as a choice that can be made: 191 are blocked, 172 lead to a
-record that stops, 8 are never shown.
+Result: 709 files, 15291 records opened, 39472 responses of which 39104 were chosen, 25979 effects tried of which 20 were refused, 20 watchdog hits. The other 368 responses cannot be chosen: 191 are blocked, 172 lead to a
+record that stops, 5 are never shown.
 
 ### Known findings
 
@@ -95,10 +95,11 @@ record that stops, 8 are never shown.
 | the other `response-blocked` | 53 | Defect [#5413](https://github.com/Simarglok/arcanum-steamwoven/issues/5413): damaged operations are read strictly |
 | `record-stops` | 42 | Defect [#5413](https://github.com/Simarglok/arcanum-steamwoven/issues/5413): the same, in a condition, action or text that stops the whole record |
 | `response-target-stops`, `watchdog` | 172, 20 | Follow from `record-stops`: the responses that lead to such a record, and the talks that fail before their window (`dialog-without-node`) |
-| `response-not-shown` `U:` | 8 | As the original: the repair and pick-locks service replies are never offered (ledger DSV1, DSV4) |
+| `response-not-shown` `u:12` | 5 | As the original: the repair service reply is never offered (ledger DSV1, DSV2) |
 | `effect-refused` `ReputationCommand Skipped` | 20 | Data: a reputation number the session does not hold; recorded as skipped and the talk goes on ([dialog runtime](../scripting/dialog-conversation-runtime.md)) |
 | `script-refused` 1311:32, 1311:35, 1311:47 | 3 | Data: script 1311 opens dialog node 0 (line 18), which its file does not have |
-| the other `script-refused` | 30 | Limit of the stage: the resumed script asks for something only a map's hosts give (item scripts, damage and healing, a stopped spell, prone, effect rules, a transform). A map's script refusals are the [script refusal census](../research/script-refusal-census.md)'s |
+| the other `script-refused` | 11 | Limit of the stage, which has no hosts for them: the resumed script stops a spell (action 130), damages or heals (60, 75, 138), makes prone (93), sets an effect on an object (78), transforms into a critter (40) or asks for a wielded weapon's type (70). A map's script refusals are the [script refusal census](../research/script-refusal-census.md)'s |
 
-Not covered: whether a talk reaches a record, the female hero's lines, the steps inside a generated talk (trainer, healer, rumor, directions, newspaper) beyond its first screen, and whether an installed NPC would join, wait or attack (the holder agrees to follow, waits when a
-response unwaits it, and never turns on the hero by itself).
+Not covered: whether a talk reaches a record, the female hero's lines, the steps inside a generated talk (trainer, healer, rumor, directions, newspaper) beyond its first screen, whether an installed NPC would join, wait or attack (the holder agrees to follow, waits when a
+response unwaits it, holds a healing item and never turns on the hero by itself), and where a teleport leads (the stage takes every one unchecked). A `record-stops` line names the first refusal of its record only: another damaged reply of the same record shows when the first is
+mended (#5413).

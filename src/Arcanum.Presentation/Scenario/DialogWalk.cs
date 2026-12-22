@@ -141,7 +141,7 @@ public static class DialogWalk
                 if (Stopped(alone, conversation) is { } unopened) { Find(ResponseBlocked, Subject(response), unopened); return; }
                 if (conversation.Options.FirstOrDefault(o => o.TextKind != DialogOptionTextKind.Fallback) is not { } option)
                 {
-                    Find(ResponseNotShown, Subject(response), response.Text.Bytes is [var letter, (byte)':', ..] ? $"{(char)letter}:" : "text");
+                    Find(ResponseNotShown, Subject(response), Marker(response));
                     return;
                 }
                 if (option.Block is { } block)
@@ -217,6 +217,10 @@ public static class DialogWalk
 
         private string Subject(DlgRecord record) => $"{file.Name}:{record.Id}";
     }
+
+    // The generated-text marker of a reply and the number after it (u:12), never its words.
+    private static string Marker(DlgRecord response) => response.Text.Bytes is [var letter, (byte)':', ..]
+        ? $"{char.ToLowerInvariant((char)letter)}:{string.Concat(response.Text.Bytes.Skip(2).SkipWhile(b => b == ' ').TakeWhile(b => char.IsAsciiDigit((char)b)).Select(b => (char)b))}" : "text";
 
     private static string[] Operations(DlgField field) => Encoding.Latin1.GetString([.. field.Bytes]).Split(',');
 
