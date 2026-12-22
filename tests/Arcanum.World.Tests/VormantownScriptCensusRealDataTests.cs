@@ -24,8 +24,7 @@ public sealed class VormantownScriptCensusRealDataTests
         var failing = contexts.Where(c => module.Census.FailingLine(c) is not null).ToArray();
         Assert.AreEqual(0, module.UnreadRecords);
         Assert.AreEqual((1693, 262, 1667, 71), (module.Attachments, module.PrototypeAttachments, contexts.Count, contexts.Count(c => !main.Contains(c))));
-        // ARC-SCRIPT-3697 (ledger TZ17): a weapon's point 7 or 8 script also runs under the thrown-item set, which refuses it at its line (the module's five are pinned; #3526 removes them).
-        Assert.IsTrue(failing.All(c => c.Kind.StartsWith("thrown ", StringComparison.Ordinal)), "a Vormantown context outside the thrown set reaches a line its set does not run");
-        Assert.AreEqual(5, failing.Length, "a Vormantown context reaches a line its set does not run: " + string.Join("; ", failing.Take(20)));
+        // ARC-SCRIPT-2835: the thrown-item set runs every line of the weapons' point 7 and 8 scripts (ledger TZ17), so no context of the module reaches a line its set does not run.
+        Assert.AreEqual(0, failing.Length, "a Vormantown context reaches a line its set does not run: " + string.Join("; ", failing.Take(20)));
     }
 }

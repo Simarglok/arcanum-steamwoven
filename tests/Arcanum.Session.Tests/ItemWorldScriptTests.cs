@@ -439,7 +439,7 @@ public sealed class ItemWorldScriptTests
         public bool IsJilted(ScrObjectRef critter) => false;
         public bool IsPc(ScrObjectRef critter) => critter.Code == SessionEventKinds.PlayerEntity;
         public SessionPrintedLine PrintedLine(int script, int line) => new(SessionPrintedLineStatus.Shown, $"line {line}", "test");
-        public SessionEffectDefinition? EffectDefinition(int number) => number == XpEffect ? XpGainEffect : number == ResistEffect ? ResistanceEffect : null;
+        public SessionEffectDefinition? EffectDefinition(int number) => number == XpEffect ? XpGainEffect : number == ResistEffect ? ResistanceEffect : number == StatsEffect ? StatsEffectRule : number == AlignmentOnlyEffect ? AlignmentOnlyRule : null;
 
         public IReadOnlyList<ScrObjectRef>? ContainersInVicinity(ScrObjectRef item)
         {
@@ -780,6 +780,76 @@ public sealed class ItemWorldScriptTests
         Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
         CollectionAssert.AreEqual(new[] { false }, held);
         Assert.IsTrue(owner.QueryHeroEffects()!.Effects.Any(effect => effect.Number == ResistEffect));
+    }
+
+    // ARC-AI-2753 (AC1): an invented rule that raises the level by 3 and the alignment by 50; no installed rule changes the level and four change the alignment (EffectRealDataTests), none is added by an item script that reads it.
+    private const int StatsEffect = 238, StatsAdded = 3, AlignmentAdded = 50;
+
+    private static SessionEffectDefinition StatsEffectRule => new(StatsEffect, [new(EffectAttributeKind.Stat, GameSessionOwner.ScriptStatLevel, EffectChangeOperator.Add, StatsAdded),
+        new(EffectAttributeKind.Stat, GameSessionOwner.ScriptStatAlignment, EffectChangeOperator.Add, AlignmentAdded)]);
+
+    // The later run of the move reads stat `stat` of the hero and changes the art of the display case when it equals `expected`.
+    private static ScrProgram ReadStatGated(int stat, int expected) => Program(Do(C(ScrCatalogue.Action.LoopFor, (EveryContainer, 0))),
+        Do(C(ScrCatalogue.Action.GetStat, (Number, stat), (Triggerer, 0), (LocalVariable, 0))),
+        If(C(ScrCatalogue.Condition.Equal, (LocalVariable, 0), N(expected)), C(ScrCatalogue.Action.ChangeArtNumber, (Looped, 0), N(NewArt))),
+        Do(C(ScrCatalogue.Action.LoopEnd)), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+
+    // ARC-AI-2753 (AC1): run 1 of a move adds the effect on the level and the alignment (written when the run ends), run 2 reads get stat 17 / 19 and sees the stored value with that change laid over it; the stored values stay as they were
+    // and a read of the unchanged value passes no gate.
+    [TestMethod]
+    public void A_later_run_reads_the_level_and_the_alignment_under_the_effect_an_earlier_run_added()
+    {
+        foreach (var (stat, added) in new[] { (GameSessionOwner.ScriptStatLevel, StatsAdded), (GameSessionOwner.ScriptStatAlignment, AlignmentAdded) })
+        {
+            using var probe = Owner();
+            var stored = stat == GameSessionOwner.ScriptStatLevel ? probe.QueryHero()!.Level : probe.QueryHero()!.Alignment;
+            foreach (var (expected, changes) in new[] { (stored + added, true), (stored, false) })
+            {
+                using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
+                var host = new Host(LaterRun) { GetScript = HandedUp, ObjectStateAnswer = null };
+                host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(StatsEffect), N(5))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+                host.Programs[LaterRun] = ReadStatGated(stat, expected);
+                var label = $"stat {stat}, expected {expected}";
+                Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure, label);
+                Assert.AreEqual(changes ? NewArt : (int?)null, (int?)Art(owner, "case"), label);
+                Assert.AreEqual(stored, stat == GameSessionOwner.ScriptStatLevel ? owner.QueryHero()!.Level : owner.QueryHero()!.Alignment, label + ": the stored value stays");
+                Assert.AreEqual(stored + added, owner.QueryHeroScriptStat(stat), label + ": the session's getter agrees after the move");
+            }
+        }
+    }
+
+    private const int AlignmentOnlyEffect = 237;
+
+    private static SessionEffectDefinition AlignmentOnlyRule => new(AlignmentOnlyEffect, [new(EffectAttributeKind.Stat, GameSessionOwner.ScriptStatAlignment, EffectChangeOperator.Add, AlignmentAdded)]);
+
+    // One run that adds effect `effect` and reads stat `stat` of the hero, in either order.
+    private static ScrProgram AddAndReadStat(int effect, int stat, bool readFirst)
+    {
+        var add = Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(effect), N(5)));
+        var read = Do(C(ScrCatalogue.Action.GetStat, (Number, stat), (Triggerer, 0), (LocalVariable, 0)));
+        var end = Do(C(ScrCatalogue.Action.ReturnRunDefault));
+        return readFirst ? Program(read, add, end) : Program(add, read, end);
+    }
+
+    // ARC-AI-2753 (AC1, trial path of ARC-AI-2750): the run reads the stat before its effect change is written (the change is collected), so the move asks the session again under the run's changes (TrialScriptStat): a stat the added effect
+    // changes (the level 17 or the alignment 19) differs from what the run read and the move is refused with nothing written; a stat it leaves alone, and a read before the change, pass.
+    [TestMethod]
+    public void A_stat_read_after_an_effect_that_changes_the_level_or_the_alignment_refuses_the_move()
+    {
+        foreach (var stat in new[] { GameSessionOwner.ScriptStatLevel, GameSessionOwner.ScriptStatAlignment })
+        {
+            foreach (var (effect, changesStat, readFirst) in new[] { (StatsEffect, true, false), (StatsEffect, true, true), (AlignmentOnlyEffect, stat == GameSessionOwner.ScriptStatAlignment, false) })
+            {
+                using var owner = Owner();
+                var host = new Host(HandedUp) { ObjectStateAnswer = null };
+                host.Programs[HandedUp] = AddAndReadStat(effect, stat, readFirst);
+                var label = $"stat {stat}, effect {effect}, {(readFirst ? "read first" : "read after")}";
+                var refused = changesStat && !readFirst;
+                var picked = owner.PickUpItem(owner.Version, "oid:tome", Accept, host);
+                Assert.AreEqual(refused ? GameSessionFailure.ItemScriptUnsupported : GameSessionFailure.None, picked.Failure, label);
+                Assert.AreEqual(!refused, owner.QueryHeroEffects()!.Effects.Any(entry => entry.Number == effect), label + ": a refused move writes no effect");
+            }
+        }
     }
 
     [TestMethod]
