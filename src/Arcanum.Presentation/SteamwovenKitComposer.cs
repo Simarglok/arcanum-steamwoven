@@ -516,6 +516,8 @@ public static class SteamwovenKitTable
         [299] = "plate.sm_rightarrow", [757] = "plate.mpcycleleftbutton", [758] = "plate.mpcyclerightbutton",
         [338] = "plate.pd_lil_butt", [339] = "plate.inven_lil_butt", [340] = "plate.tiny_butt",
         [823] = "plate.lil_accept", [824] = "plate.lil_cancel",
+        // ARC-UI-5204 (#3271, big_button_kit.py): the world map's Travel and compass buttons, the bottom strip's magick weapon button and the loot window's Take all; no socket domes (their rings are their own, or the background's), the round-part shadow.
+        [813] = "plate.maptravelbut", [139] = "plate.navbutton", [563] = "plate.magickweapon_butt", [808] = "plate.takeallbutt",
         // ARC-UI-5203 (#3271, big_button_kit.py): the two round buttons of the menu screens' bottom strip, drawn over their rings (they are no socket domes: the face carries its own black outline and the round-part shadow).
         [321] = "plate.nextbut", [323] = "plate.backbut",
     };
