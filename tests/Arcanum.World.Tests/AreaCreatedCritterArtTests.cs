@@ -52,6 +52,25 @@ public sealed class AreaCreatedCritterArtTests
     }
 
     [TestMethod]
+    public void HeldArchivesGiveTheSameBodyAndOpenEachArchiveOnce()
+    {
+        WithArchives([[("art/other/x.art", AreaBodyMoveTests.Art(1, 10, 4, 1))], [("art/critter/hmf/hmfuwxaa.art", AreaBodyMoveTests.Art(2, 10, 4, 1))]], sources =>
+        {
+            var aid = HumanFemaleStand | (4u << 11);
+            var own = AreaCreatedCritterArt.Load(aid, sources, Name);
+            using var archives = new AreaArtArchives();
+            var first = AreaCreatedCritterArt.Load(aid, sources, Name, archives);
+            var second = AreaCreatedCritterArt.Load(aid, sources, Name, archives);
+            Assert.AreEqual(AreaCreatedCritterArtStatus.Ready, first.Status, first.Detail);
+            Assert.AreEqual(own.Visual, first.Visual);
+            Assert.AreEqual(own.Visual, second.Visual);
+            Assert.AreEqual(2, archives.Opened, "each of the two archives is parsed once across both loads");
+            Assert.AreEqual(AreaCreatedCritterArtStatus.MissingFile, AreaCreatedCritterArt.Load((2u << 28) | (1u << 27), sources, Name, archives).Status);
+            Assert.AreEqual(2, archives.Opened);
+        });
+    }
+
+    [TestMethod]
     public void AMirroredFacingIsTheUnmirroredGroupFlippedWithTheHotspotMirrored()
     {
         WithArchives([[("art/critter/hmf/hmfuwxaa.art", AreaBodyMoveTests.Art(1, 10, 4, 1))]], sources =>
