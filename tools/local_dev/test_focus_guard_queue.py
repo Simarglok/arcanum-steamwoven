@@ -278,14 +278,18 @@ class UnguardedReportTests(unittest.TestCase):
 
 
 class SoloGuardNoteTest(unittest.TestCase):
-    """ARC-DEV-4504: a guarded solo run says its frame time is capped by the display rate."""
+    """ARC-DEV-4504: a guarded solo run of a game window says its frame time is capped at the display rate."""
 
-    def test_only_a_guarded_solo_run_gets_the_note(self) -> None:
+    GAME = ("/x/Arcanum Steamwoven.app/Contents/MacOS/Arcanum Steamwoven", "--audio-driver", "Dummy")
+
+    def test_only_a_guarded_solo_run_of_a_window_gets_the_note(self) -> None:
         for guard in ("queue", "smoke"):
-            self.assertIn("--take-focus", run_queue.solo_guard_note("solo", guard))
+            self.assertIn("--take-focus", run_queue.solo_guard_note("solo", guard, self.GAME, {}))
+            self.assertIn("--take-focus", run_queue.solo_guard_note("solo", guard, ("/opt/Godot", "--path", "x"), {}))
         for guard in ("take-focus", "owner", "other-os", "none", "sip", "replaced", None):
-            self.assertEqual(run_queue.solo_guard_note("solo", guard), "")
-        self.assertEqual(run_queue.solo_guard_note("window", "queue"), "")
+            self.assertEqual(run_queue.solo_guard_note("solo", guard, self.GAME, {}), "")
+        self.assertEqual(run_queue.solo_guard_note("window", "queue", self.GAME, {}), "")
+        self.assertEqual(run_queue.solo_guard_note("solo", "queue", ("dotnet", "run", "bench"), {}), "")
 
 
 if __name__ == "__main__":

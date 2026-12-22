@@ -779,10 +779,10 @@ not as an `export` and not with the lanes variable:
   (Settings > Experimental > Agent hibernation), close idle agent sessions, and see what holds the memory with
   `orca diagnostics memory`.
 - **Focus and frame time** (ARC-DEV-4504). Every solo run loads the [focus guard](#smoke-windows-and-focus-arc-dev-403),
-  which makes the game a background-only process, and macOS presents the window of such a process at no more than the
-  display's own rate (the 180 Hz display of the owner's Mac gave 180 fps, then 120 fps in the next runs, as its refresh
-  rate adapts). The game, its frame pacing and the process scheduling are not what changes (the guard keeps the App Nap
-  activity), the present rate is. Measured on a release export, the same fixed scenario (HD, the saved game `slot0014`,
+  which makes the game a background-only process, and the observed present rate of such a window stays at the
+  display's own rate (the 180 Hz display of the owner's Mac gave 180 fps, then 120 fps in the next runs; whether the display's
+  refresh rate adapted was not checked). The guard keeps the App Nap activity; the table cannot tell the present path from the scheduling, it shows what the
+  guarded window delivers. Measured on a release export, the same fixed scenario (HD, the saved game `slot0014`,
   `ARC_PERF_UNCAPPED=1`, `ARC_PERF_SCRIPT=stand:20,walk:40,scroll:30,walkscroll:30`, own user folder, the packaged app
   binary itself as the solo command), three separate `--kind solo` runs each, alternating guarded and `--take-focus`
   (the run-to-run spread of `--take-focus` is under 12 %):
@@ -797,10 +797,11 @@ not as an `export` and not with the lanes variable:
   The gap is far over the spread, so **a guarded solo run does not measure frame time or the headroom under the display
   rate**: its fps and frame-time percentiles are the display's pacing, not the game's. The rule: a measurement of fps,
   frame time or headroom (the 180 fps load scenario of #3380 included) runs as `./arcanum run --kind solo --take-focus
-  ...`; the run is alone and does not start while [the owner is playing](#owner-is-playing-mode-arc-dev-2272), so the
-  focus it takes is never the owner's work. A guarded solo run stays right for what the focus does not touch (memory,
+  ...`; the run is alone and does not start while [the owner is playing](#owner-is-playing-mode-arc-dev-2272), so it
+  never takes the focus from a game of the owner, but it does take it from whatever the owner is doing at that moment
+  (typing, reading): start it when the owner is away or has said it may start. A guarded solo run stays right for what the focus does not touch (memory,
   GC counts, allocation, a correctness or a start check), and the queue says so in its start lines
-  (`focus guard loaded: ... use --take-focus`). Never compare a guarded figure with a `--take-focus` one, nor with
+  (`focus guard loaded: ... --take-focus ...`, only for a game window as the command). Never compare a guarded figure with a `--take-focus` one, nor with
   figures from before ARC-DEV-4491 (those took the focus). A shell script as the command is `sip` (the guard is not
   loaded), and runs nested in a solo run are not in the history: run the app binary itself as the command.
 - **Owner is playing.** Like a window run, it does not start while [the mode](#owner-is-playing-mode-arc-dev-2272) is on

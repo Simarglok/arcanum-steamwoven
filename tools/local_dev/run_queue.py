@@ -32,7 +32,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from . import config, focus_guard, memory_state, menubar, run_log, sleep_state, start_check
 
@@ -1440,14 +1440,19 @@ def shutdown_build_servers(environment: dict[str, str], live: Sequence[dict[str,
 GUARDED_STATES = ("queue", "smoke")  # the guard is in the process (ARC-DEV-4491)
 
 
-def solo_guard_note(kind: str, guard: str | None) -> str:
-    """ARC-DEV-4504: the line of a guarded solo run, empty for any other. The guard makes the window a background-only one and
-    macOS presents such a window at the display's own rate (measured 120-180 fps against 340-390 for the same run with the
-    focus), so a frame-time figure of it is capped and its headroom hidden; `--take-focus` measures the foreground window."""
+def solo_guard_note(kind: str, guard: str | None, command: Sequence[str] = (), environment: Mapping[str, str] | None = None) -> str:
+    """ARC-DEV-4504: the line of a guarded solo run of a game window (a Godot or the packaged game as the command), empty for
+    any other. Observed: with the guard the window is a background-only one and its fps stayed at the display's rate (120-180
+    fps against 340-390 for the same run with the focus), so an fps or frame-time figure of it is capped. `--take-focus`
+    measures the foreground window, and takes the focus for the run."""
     if kind != "solo" or guard not in GUARDED_STATES:
         return ""
-    return ("focus guard loaded: macOS presents a background-only window at no more than the display rate, so uncapped fps "
-            "and frame time are capped; use --take-focus for such a measurement (docs/workflow/toolchain.md#solo-runs-arc-dev-3443)")
+    name = Path(command[0]).name if command else ""
+    if focus_guard.godot_binary(command, environment or {}) is None and not name.startswith("Arcanum Steamwoven"):
+        return ""
+    return ("focus guard loaded: observed, a background-only window's fps stays at the display rate, so uncapped fps and frame "
+            "time are capped; --take-focus measures the foreground window but takes the focus for the run "
+            "(docs/workflow/toolchain.md#solo-runs-arc-dev-3443)")
 
 
 def memory_note(strict: bool, read: Callable[[], memory_state.MemoryState]) -> tuple[memory_state.MemoryState, list[str], bool]:
@@ -1575,12 +1580,12 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         guard, guard_note = apply_focus_guard(kind, command, priority, environment)  # ARC-DEV-4491
         if guard in UNGUARDED_STATES:
             say(f"ticket={ticket['seq']} focus guard NOT loaded ({guard}): {guard_note}; this window may take the focus")
-        if guard_line := solo_guard_note(kind, guard):  # ARC-DEV-4504
-            say(f"ticket={ticket['seq']} {guard_line}")
         if kind == "solo":  # ARC-DEV-3681: read at the start of the run, not when it was queued
             memory, notes, refused = memory_note(strict_memory, read_memory)
             for line in notes:
                 say(f"ticket={ticket['seq']} {line}")
+            if not refused and (guard_line := solo_guard_note(kind, guard, command, environment)):  # ARC-DEV-4504
+                say(f"ticket={ticket['seq']} {guard_line}")
         # Godot kinds hand the ticket's lock to the command, so a run whose wrapper was killed keeps its place while
         # its command still runs (until its limit, see _expired); dotnet runs do not (their build servers would
         # inherit it).
