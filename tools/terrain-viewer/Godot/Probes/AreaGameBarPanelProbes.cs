@@ -74,9 +74,9 @@ internal static class AreaGameBarPanelProbes
     internal static IReadOnlyList<(bool Visible, Vector2 Position, Vector2 Size, Vector2I Pixels, CanvasItem.TextureFilterEnum Filter)> BackdropsForSelfTest(this AreaGameBarPanel self) =>
         [.. self._backdrops.Select(backdrop => (backdrop.Visible, backdrop.Position, backdrop.Size, backdrop.PixelSizeForSelfTest(), backdrop.TextureFilter))];
 
-    /// <summary>ARC-UI-2461: the kit parts drawn for the strips, the caps and the open window's background now, for the self-test (empty: the pack's art).</summary>
-    internal static (SteamwovenKitStripPlan? Top, SteamwovenKitStripPlan? Bottom, IReadOnlyList<SteamwovenKitDraw> Background, SteamwovenKitView Boards, SteamwovenKitView Caps) KitForSelfTest(this AreaGameBarPanel self) =>
-        (self._kitStrips[AreaBarStrip.Top], self._kitStrips[AreaBarStrip.Bottom], self._kitBackground, self._kitBoards, self._kitCaps);
+    /// <summary>ARC-UI-2461: the kit parts drawn for the strips and the open window's background now, for the self-test (empty: the pack's art).</summary>
+    internal static (SteamwovenKitStripPlan? Top, SteamwovenKitStripPlan? Bottom, IReadOnlyList<SteamwovenKitDraw> Background, SteamwovenKitView Boards) KitForSelfTest(this AreaGameBarPanel self) =>
+        (self._kitStrips[AreaBarStrip.Top], self._kitStrips[AreaBarStrip.Bottom], self._kitBackground, self._kitBoards);
 
     /// <summary>ARC-UI-2890: the rectangles of the world dimmed now (empty with no menu open), for the self-test.</summary>
     internal static IReadOnlyList<Rect2> DimmedWorldForSelfTest(this AreaGameBarPanel self) => [.. self._dim.Where(dim => dim.Visible).Select(dim => new Rect2(dim.Position, dim.Size))];

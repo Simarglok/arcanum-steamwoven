@@ -13,11 +13,11 @@ public partial class ViewerToolsApp
 {
     // ARC-UI-2461 (SWI-RUN-2, SWI-RUN-3, SWI-RUN-5, SWI-VER-6): the variant "kit" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS=kit, ARC_AREA_BAR_STEAMWOVEN=1 with ARC_HD_PACK). No baked kit exists yet (the production batches
     // have not run), so the smoke writes a synthetic one: every part the runtime composes, flat colours, baked at the step of each size (a manifest and the PNGs, as bake.py writes them), into a temporary folder it points the kit store at.
-    // For each size of ARC_STEAMWOVEN_SIZES (the TRD's verification sizes) it checks that the strips and their caps are the kit's parts in the plan's rectangles (read back by pixel), that a window's kit background (shown with no window
-    // over it, by the host's smoke override) tiles the zone and is the right pieces, that only that background is resident and it goes with the window, and the bar button's layers. At the first size it also removes a cap and checks the
+    // For each size of ARC_STEAMWOVEN_SIZES (the TRD's verification sizes) it checks that the strips are the kit's parts in the plan's rectangles (read back by pixel) and end with their own art, with no cap in the set and nothing drawn beyond (ARC-UI-5347), that a window's kit background (shown with no window
+    // over it, by the host's smoke override) tiles the zone and is the right pieces, that only that background is resident and it goes with the window, and the bar button's layers. At the first size it also removes a hardware layer and checks the
     // fallback (that strip is the pack's, the other the kit's), and at the end the HD option off leaves no trace of the kit. Captures: PREFIX-hud-steamwoven-kit-WxH[-window].png (local, never in git).
 
-    private static readonly Color KitTop = new(0.85f, 0.15f, 0.15f), KitBottom = new(0.15f, 0.15f, 0.85f), KitCapLeft = new(0.95f, 0.8f, 0.1f), KitCapRight = new(0.1f, 0.8f, 0.95f),
+    private static readonly Color KitTop = new(0.85f, 0.15f, 0.15f), KitBottom = new(0.15f, 0.15f, 0.85f),
         KitDoll = new(0.15f, 0.6f, 0.15f), KitInventory = new(0.6f, 0.15f, 0.6f), KitPlate = new(0.9f, 0.5f, 0.1f), KitOptionsPlate = new(0.1f, 0.5f, 0.5f), KitHover = new(0.9f, 0.9f, 0.9f), KitGlyph = new(0.05f, 0.05f, 0.05f), KitMap = new(0.8f, 0.75f, 0.1f),
         KitBarter = new(0.55f, 0.35f, 0.15f), KitBarterFollower = new(0.15f, 0.55f, 0.55f),
         KitLoot = new(0.45f, 0.35f, 0.1f), KitLootDoll = new(0.1f, 0.3f, 0.75f), KitDollCover = new(0.75f, 0.1f, 0.4f),
@@ -32,13 +32,11 @@ public partial class ViewerToolsApp
         KitLensRingColour = new(0.95f, 0.6f, 0.75f),
         KitRing = new(0.4f, 0.95f, 0.05f), KitRingPressed = new(0.95f, 0.05f, 0.2f), KitRingHover = new(0.05f, 0.95f, 0.3f);
 
-    /// <summary>The synthetic kit: part, master size and colour. The strips are the decided 150 and 570 px (SWI-LAY-10); the caps are 120 px wide.</summary>
+    /// <summary>The synthetic kit: part, master size and colour. The strips are the decided 150 and 570 px (SWI-LAY-10); there is no end cap (ARC-UI-5347: retired, no strip needs one).</summary>
     private static IReadOnlyList<(string Id, int Width, int Height, Color Colour)> SyntheticKitParts { get; } =
     [
         ("board.inttop", 2880, 150, KitTop), ("board.intbotom", 2880, 570, KitBottom),
         (AreaKitLens.RingPart, AreaKitLens.RingMaster, AreaKitLens.RingMaster, KitLensRingColour), (AreaKitLens.FilledRingPart, AreaKitLens.RingMaster, AreaKitLens.RingMaster, KitLensRingColour),
-        ("cap.top_strip_left", 120, 150, KitCapLeft), ("cap.top_strip_right", 120, 150, KitCapRight),
-        ("cap.bottom_strip_left", 120, 570, KitCapLeft), ("cap.bottom_strip_right", 120, 570, KitCapRight),
         // ARC-UI-2481: the hardware layers of the two HUD strips (master sizes of tools/steamwoven_ui/hardware_build.py; the smoke lays them at the table's places and checks they stay inside the strip).
         ("hardware.hud_plate_left", 948, 150, KitHardware), ("hardware.hud_plate_right", 948, 150, KitHardware), ("hardware.hud_top_slot", 150, 144, KitHardware),
         ("hardware.hud_top_ring", 108, 108, KitHardware), ("hardware.hud_top_clock", 486, 132, KitHardware), ("hardware.hud_top_infinity", 108, 108, KitHardware),
@@ -1542,7 +1540,7 @@ public partial class ViewerToolsApp
                 var column = plan!.Column;
                 // AC1 (SWI-LAY-4): the set of the step the layout chose is the one read; the plan's step is the smallest set at least f.
                 require(SteamwovenKitStore.SetFor(step) is { Step: var readStep } && readStep == step, $"[{tag}] the kit's {SteamwovenKitSet.FolderName(step)} set is read");
-                var (top, bottom, _, boards, caps) = panel.KitForSelfTest();
+                var (top, bottom, _, boards) = panel.KitForSelfTest();
                 require(top is not null && bottom is not null, $"[{tag}] both strips are drawn from the kit");
                 require(top!.Board.Rect == column.TopStrip && bottom!.Board.Rect == column.BottomStrip, $"[{tag}] the strips' art is the plan's rectangles {column.TopStrip} and {column.BottomStrip}");
                 require(!panel.GetNode<CanvasItem>("TopStrip/Art").Visible && !panel.GetNode<CanvasItem>("BottomStrip/Art").Visible && boards.Visible, $"[{tag}] the pack's strip art gives way to the kit's");
@@ -1563,15 +1561,18 @@ public partial class ViewerToolsApp
                     require(KitLookCapture || Near(AtMaster(tRect, 850, 75, 150), KitHardware), $"[{tag}] the top strip's plate is the hardware layer's colour (got {AtMaster(tRect, 850, 75, 150)})");
                     require(KitLookCapture || Near(AtMaster(bRect, 1440, 3, 570), KitHardware), $"[{tag}] the bottom strip's wires are the hardware layer's colour (got {AtMaster(bRect, 1440, 3, 570)})");
                     require(top!.Layers.Count == SteamwovenKitTable.Strips[AreaBarStrip.Top].Layers.Count && bottom!.Layers.Count == SteamwovenKitTable.Strips[AreaBarStrip.Bottom].Layers.Count, $"[{tag}] every hardware layer of the table is composed ({top!.Layers.Count} on the top strip, {bottom!.Layers.Count} on the bottom)");
-                    // The caps stand beside the strips on the world; at 4:3 there is no side and they are clipped away (SWI-LAY-3).
-                    foreach (var draw in caps.DrawsForSelfTest())
-                    {
-                        var clipped = draw.Clip.Width == 0;
-                        var left = draw.PartId.EndsWith("_left", StringComparison.Ordinal);
-                        if (clipped) { require(column.Column.X <= 0 && column.Column.Right >= size.X, $"[{tag}] {draw.PartId} is clipped away only where the composition has no side"); continue; }
-                        var probe = Pixel(left ? draw.Clip.Right - 1 : draw.Clip.X, draw.Clip.Y + draw.Clip.Height / 2);
-                        require(KitLookCapture || Near(probe, left ? KitCapLeft : KitCapRight), $"[{tag}] {draw.PartId}'s pixels are the kit cap's colour (got {probe})");
-                    }
+                    // ARC-UI-5347 (SWI-LAY-12): a strip ends with its own art. The kit draws nothing beyond the strips' rectangles, their first and last columns are the kit's opaque colour (no gap, no fringe) and the pixel beside them is the world's.
+                    require(boards.DrawsForSelfTest().All(draw => draw.Clip.Width <= 0 || draw.Clip.X >= t.X && draw.Clip.Right <= t.Right), $"[{tag}] no kit part of the strips is drawn beyond their ends {t.X} and {t.Right}");
+                    var sided = column.Column.X > 0 && column.Column.Right < size.X;
+                    require(sided == (size.X * 3 > size.Y * 4), $"[{tag}] the strips have the world beside them only on a screen wider than 4:3");
+                    // The rows: the middle of the top strip; the last rows of the bottom strip, below the vials.
+                    foreach (var (name, strip, y) in new[] { ("top", t, t.Y + t.Height / 2), ("bottom", b, b.Bottom - 2) })
+                        foreach (var (side, x, beside) in new[] { ("left", strip.X, strip.X - 1), ("right", strip.Right - 1, strip.Right) })
+                        {
+                            bool IsKit(Color pixel) => Near(pixel, name == "top" ? KitTop : KitBottom) || Near(pixel, KitHardware);
+                            require(KitLookCapture || IsKit(Pixel(x, y)), $"[{tag}] the {name} strip's {side}most column is the kit's own art (got {Pixel(x, y)} at {x}, {y})");
+                            if (sided) require(KitLookCapture || !IsKit(Pixel(beside, y)), $"[{tag}] beside the {name} strip's {side} end the world shows, not the kit (got {Pixel(beside, y)} at {beside}, {y})");
+                        }
                 }
                 // The bar button: the Character button is the kit's plate with its glyph over it (the buttons' look overlays need a look the smoke does not press).
                 require(panel.KitButtonForSelfTest(AreaBarButton.Character).Count >= 2, $"[{tag}] the Character button is drawn from the kit's plate and glyph");
@@ -1773,12 +1774,12 @@ public partial class ViewerToolsApp
                 {
                     first = false;
                     // SWI-RUN-3: a strip with a part missing is the pack's art, whole; the other strip is the kit's.
-                    Ensure("fallback", fallbackRoot, step, "cap.top_strip_left");
+                    Ensure("fallback", fallbackRoot, step, "hardware.hud_top_clock");
                     SteamwovenKitStore.UseRoot(fallbackRoot);
                     panel.Relayout();
                     await frames(4);
-                    var (fallbackTop, fallbackBottom, _, _, _) = panel.KitForSelfTest();
-                    require(fallbackTop is null && fallbackBottom is not null, $"[{tag}] with a top cap missing the top strip is the pack's and the bottom strip the kit's");
+                    var (fallbackTop, fallbackBottom, _, _) = panel.KitForSelfTest();
+                    require(fallbackTop is null && fallbackBottom is not null, $"[{tag}] with a top layer missing the top strip is the pack's and the bottom strip the kit's");
                     require(panel.GetNode<CanvasItem>("TopStrip/Art").Visible && !panel.GetNode<CanvasItem>("BottomStrip/Art").Visible, $"[{tag}] the fallback shows the pack's top art and the kit's bottom art");
                     SteamwovenKitStore.UseRoot(null);
                     panel.Relayout();
@@ -1811,7 +1812,7 @@ public partial class ViewerToolsApp
             SyncInterfaceHd();
             panel.Relayout();
             await frames(4);
-            require(!AreaGameBarPanel.SteamwovenOn && panel.KitForSelfTest() is { Top: null, Bottom: null } kitOff && kitOff.Background.Count == 0 && !kitOff.Boards.Visible && !kitOff.Caps.Visible
+            require(!AreaGameBarPanel.SteamwovenOn && panel.KitForSelfTest() is { Top: null, Bottom: null } kitOff && kitOff.Background.Count == 0 && !kitOff.Boards.Visible
                 && panel.GetNode<CanvasItem>("TopStrip/Art").Visible && panel.GetNode<CanvasItem>("BottomStrip/Art").Visible && panel.KitButtonForSelfTest(AreaBarButton.Character).Count == 0,
                 "[kit] with the HD option off nothing of the kit shows and the strips are the original's");
         }

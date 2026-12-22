@@ -5,7 +5,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Presentation.Tests;
 
-/// <summary>ARC-UI-2461 (SWI-RUN-2, SWI-RUN-3, SWI-LAY-4, SWI-LAY-5): the kit set, its step choice, its composition into strips, caps, window backgrounds, plates and buttons, and the fallback when a part is missing. All with a synthetic kit.</summary>
+/// <summary>ARC-UI-2461 (SWI-RUN-2, SWI-RUN-3, SWI-LAY-4, SWI-LAY-5): the kit set, its step choice, its composition into strips, window backgrounds, plates and buttons, and the fallback when a part is missing. All with a synthetic kit.</summary>
 [TestClass]
 public sealed class SteamwovenKitTests
 {
@@ -22,15 +22,13 @@ public sealed class SteamwovenKitTests
         ("hardware.menu_plate_left", 966, 150), ("hardware.menu_plate_right", 966, 150), ("hardware.menu_window", 1476, 384), ("hardware.menu_ring", 258, 258),
     ];
 
-    /// <summary>A set holding every part of the table at the step's sizes (strips at the manifest's provisional 150 / 570, caps 120 x 150 / 120 x 570).</summary>
+    /// <summary>A set holding every part of the table at the step's sizes (strips at the manifest's provisional 150 / 570).</summary>
     private static SteamwovenKitSet Full(SteamwovenStep step, params string[] without)
     {
         int B(int master) => SteamwovenGrid.BakedLength(master, step);
         var parts = new List<SteamwovenKitPart>
         {
             new("board.inttop", B(2880), B(150)), new("board.intbotom", B(2880), B(570)),
-            new("cap.top_strip_left", B(120), B(150)), new("cap.top_strip_right", B(120), B(150)),
-            new("cap.bottom_strip_left", B(120), B(570)), new("cap.bottom_strip_right", B(120), B(570)),
             new("plate.char_but", B(120), B(120)), new("plate.char_but_hover", B(120), B(120)), new("plate.char_but_pressed", B(120), B(120)), new("state.char_on", B(120), B(120)),
             new("glyph.char_but", B(120), B(120)), new("glyph.char_but_lit", B(120), B(120)), new("plate.lilgrnbut", B(84), B(84)), new("glyph.fate_but", B(84), B(84)), new("glyph.sleep_but", B(84), B(84)),
             new("backdrop.mainmenuback", B(2880), B(2160)),
@@ -73,40 +71,49 @@ public sealed class SteamwovenKitTests
     }
 
     [TestMethod]
-    public void A_strip_is_the_art_and_its_two_caps_with_exact_draws_at_the_reference_size()
+    public void A_strip_is_the_art_in_the_column_s_strip_rectangle_at_the_reference_size()
     {
         var plan = Plan(3840, 2160);
         var set = Full(SteamwovenStep.One);
         var top = SteamwovenKitComposer.Strip(plan, set, AreaBarStrip.Top).Value!;
         Assert.AreEqual(plan.Column.TopStrip, top.Board.Rect);
-        Assert.AreEqual(2, top.Caps.Count);
-        // The caps stand outside the strip, as high as it: the left one ends at the strip's left edge, the right one starts at its right edge.
-        Assert.AreEqual(plan.Column.TopStrip.X, top.Caps[0].Rect.Right);
-        Assert.AreEqual(plan.Column.TopStrip.Right, top.Caps[1].Rect.X);
-        Assert.AreEqual(plan.Column.TopStrip.Height, top.Caps[0].Rect.Height);
-        // The board is 150 px high at the step and the strip 148: not exact (the strip heights are the TRD's open exception); the cap is clipped by the window.
+        // The board is 150 px high at the step and the strip 148: not exact (the strip heights are the TRD's open exception).
         Assert.IsFalse(top.Board.Exact);
         var bottom = SteamwovenKitComposer.Strip(plan, set, AreaBarStrip.Bottom).Value!;
         Assert.AreEqual(plan.Column.BottomStrip, bottom.Board.Rect);
-        Assert.IsTrue(top.Caps.All(cap => cap.Clip.Width <= cap.Rect.Width));
     }
 
+    /// <summary>ARC-UI-5347 (SWI-LAY-12): a strip ends with its own art. The set needs no end cap, and one that still holds the retired <c>cap.*</c> parts (the installed kit does) draws the same strip: the art covers the strip from its first
+    /// column to its last and no part reaches beyond them, at 4:3 and wider.</summary>
     [TestMethod]
-    public void A_cap_beyond_the_window_is_clipped_to_it()
+    [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
+    [DataRow(1920, 1080, SteamwovenStep.Half)]
+    [DataRow(1024, 768, SteamwovenStep.Half)]
+    public void A_strip_ends_with_its_own_art_and_no_end_cap(int width, int height, SteamwovenStep step)
     {
-        // 4:3 has no side: the caps lie wholly outside the window and nothing of them is drawn.
-        var plan = Plan(1024, 768);
-        var top = SteamwovenKitComposer.Strip(plan, Full(SteamwovenStep.Half), AreaBarStrip.Top).Value!;
-        Assert.IsTrue(top.Caps.All(cap => cap.Clip.Width == 0));
-        // A wide window shows them.
-        var wide = SteamwovenKitComposer.Strip(Plan(1920, 1080), Full(SteamwovenStep.Half), AreaBarStrip.Top).Value!;
-        Assert.IsTrue(wide.Caps.All(cap => cap.Clip.Width == cap.Rect.Width));
+        var plan = Plan(width, height);
+        var without = Full(step);
+        Assert.IsFalse(without.Ids.Any(id => id.StartsWith("cap.", StringComparison.Ordinal)));
+        string[] caps = ["cap.top_strip_left", "cap.top_strip_right", "cap.bottom_strip_left", "cap.bottom_strip_right"];
+        var with = SteamwovenKitSet.FromParts(step, "/kit/" + SteamwovenKitSet.FolderName(step), without.Ids.Select(id => without.TryGet(id, out var part) ? part : default)
+            .Concat(caps.Select(id => new SteamwovenKitPart(id, SteamwovenGrid.BakedLength(72, step), SteamwovenGrid.BakedLength(id.Contains("top") ? 150 : 570, step)))));
+        foreach (var (strip, rect) in new[] { (AreaBarStrip.Top, plan.Column.TopStrip), (AreaBarStrip.Bottom, plan.Column.BottomStrip) })
+        {
+            var drawn = SteamwovenKitComposer.Strip(plan, without, strip).Value!;
+            Assert.AreEqual(rect, drawn.Board.Rect);
+            Assert.AreEqual(rect, drawn.Board.Clip);
+            Assert.IsTrue(drawn.Layers.All(layer => layer.Clip.X >= rect.X && layer.Clip.Right <= rect.Right));
+            var same = SteamwovenKitComposer.Strip(plan, with, strip).Value!;
+            Assert.AreEqual(drawn.Board, same.Board);
+            CollectionAssert.AreEqual(drawn.Layers.ToList(), same.Layers.ToList());
+        }
+        // Only a screen wider than 4:3 has the world beside the strips.
+        Assert.AreEqual(width * 3 > height * 4, plan.Column.TopStrip.X > 0);
     }
 
     [TestMethod]
     [DataRow("board.inttop")]
-    [DataRow("cap.top_strip_left")]
-    [DataRow("cap.top_strip_right")]
+    [DataRow("hardware.hud_top_clock")]
     public void A_strip_with_any_part_missing_is_not_drawn_from_the_kit_and_names_it(string missingPart)
     {
         var result = SteamwovenKitComposer.Strip(Plan(1920, 1080), Full(SteamwovenStep.Half, missingPart), AreaBarStrip.Top);
@@ -119,7 +126,7 @@ public sealed class SteamwovenKitTests
     [TestMethod]
     public void A_strip_art_of_the_wrong_width_is_missing()
     {
-        var narrow = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("board.inttop", 1000, 75), new("cap.top_strip_left", 60, 75), new("cap.top_strip_right", 60, 75)]);
+        var narrow = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("board.inttop", 1000, 75)]);
         var result = SteamwovenKitComposer.Strip(Plan(1920, 1080), narrow, AreaBarStrip.Top);
         Assert.IsFalse(result.Complete);
         Assert.IsTrue(result.Missing.Any(text => text.Contains("not 2880")));
@@ -131,7 +138,7 @@ public sealed class SteamwovenKitTests
         var plan = Plan(1920, 1080);
         var table = new Dictionary<AreaBarStrip, SteamwovenKitStripSpec>
         {
-            [AreaBarStrip.Top] = new("board.inttop", "cap.top_strip_left", "cap.top_strip_right", [new("hardware.socket", 300, 12)]),
+            [AreaBarStrip.Top] = new("board.inttop", [new("hardware.socket", 300, 12)]),
         };
         var without = SteamwovenKitComposer.Strip(plan, Full(SteamwovenStep.Half), AreaBarStrip.Top, table);
         Assert.IsFalse(without.Complete);
@@ -1165,7 +1172,7 @@ public sealed class SteamwovenKitTests
     [TestMethod]
     public void The_table_names_only_ids_that_are_safe_file_names_and_parts_of_the_manifest()
     {
-        var ids = SteamwovenKitTable.Strips.Values.SelectMany(strip => new[] { strip.Board, strip.CapLeft, strip.CapRight }.Concat(strip.Layers.Select(layer => layer.Part)))
+        var ids = SteamwovenKitTable.Strips.Values.SelectMany(strip => new[] { strip.Board }.Concat(strip.Layers.Select(layer => layer.Part)))
             .Concat(SteamwovenKitTable.Windows.Values.SelectMany(window => window.Pieces.Select(piece => piece.Part)))
             .Concat(SteamwovenKitTable.Plates.Values).Concat(SteamwovenKitTable.ButtonFaces.Values).Concat(SteamwovenKitTable.Sheets.Values.Select(sheet => sheet.Part)).Concat(SteamwovenKitTable.Covers.Values.Select(cover => cover.Part))
             .Concat(SteamwovenKitTable.Screens.Values.SelectMany(screen => new[] { screen.TopStrip, screen.Body, screen.BottomStrip }.OfType<string>()))
