@@ -706,7 +706,7 @@ public partial class TerrainViewerApp
     // The notices wait in the shared queue (ARC-SCRIPT-4322: NpcTileScripts); the oldest is dropped past 256. Held (ARC-SCRIPT-3613): the notice of a creation or a save's placement, which a save waits for.
     private protected readonly NpcTileScripts _npcTilePending = new();
 
-    private void QueueNpcTileNotice(string npc, int? homeMap, Arcanum.Data.Traversal.AreaStepCell cell, bool held = false) => _npcTilePending.Queue(npc, homeMap, cell, held);
+    private void QueueNpcTileNotice(string npc, int? homeMap, Arcanum.Data.Traversal.AreaStepCell cell, bool held = false, bool body = false) => _npcTilePending.Queue(npc, homeMap, cell, held, body);
 
     // The tile scripts AI-host movers ran, for the npc-tile smoke (npc, cell, outcome, detail).
     private protected readonly List<(string Npc, Arcanum.Data.Traversal.AreaStepCell Cell, AreaScriptedUseOutcome Outcome, string? Detail)> _npcTileRuns = [];
@@ -720,7 +720,7 @@ public partial class TerrainViewerApp
     {
         if (notice.Cell is { } cell && _mapTransfers is not null)
         {
-            QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y));
+            QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y), body: notice.Body);
         }
         return RunNpcTilePending();
     }
