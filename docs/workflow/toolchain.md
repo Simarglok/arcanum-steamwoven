@@ -1327,7 +1327,8 @@ The bar smoke's Map step waits (at most 60 s) for the world-map data and the tow
 with the hero in a town map's sector until the town maps are too. On a loaded machine the stage got to the button first
 (`Map opened the world map and the bars stayed up:` with an empty reason; the bars had stayed up, the map had not opened).
 A world-map data read held back by 8 s gave that failure and now passes; one that never ends fails with `the world-map data
-are read before the Map press: still loading`. A map that does not open for another reason fails with the opener's reason.
+are read before the Map press: still loading`. A map that does not open for another reason
+fails the check after the press, whose message gives the bar's notice or the opener's status when there is one.
 
 Not covered: the system pointer crossing the window's edge during a step still reaches the window as a window event
 (mouse enter or exit), which drops the GUI's hover; Windows and Linux were not run.
