@@ -91,6 +91,16 @@ class CopyHangReportsTests(unittest.TestCase):
         self.assertEqual((self.desktop / "f").read_text(), "keep")
         self.assertEqual(dest.name, "f.2")
 
+    def test_report_text_is_the_generated_one_when_the_name_is_taken(self):
+        def racing(cmd, **kwargs):
+            folder = next(self.desktop.glob("hang-reports-*"))
+            (folder / "COPY-REPORT.txt").write_bytes(b"\xff unrelated")
+            return subprocess.CompletedProcess(cmd, 0, "x\n", "")
+        target, text = chr_.run_with_report(self.home, self.desktop, 3, self.system, NOW, racing)
+        self.assertIn("system reports: 3", text)
+        self.assertEqual((target / "COPY-REPORT.txt.2").read_text(), text)
+        self.assertEqual((target / "COPY-REPORT.txt").read_bytes(), b"\xff unrelated")
+
 
 if __name__ == "__main__":
     unittest.main()

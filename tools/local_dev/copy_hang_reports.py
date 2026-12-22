@@ -92,7 +92,7 @@ def log_slice(hours: int, target: Path, notes: list[str], runner=subprocess.run)
     return True
 
 
-def run(home: Path, desktop: Path, hours: int, system_dir: Path = SYSTEM_REPORTS, now: datetime | None = None, runner=subprocess.run) -> Path:
+def run_with_report(home: Path, desktop: Path, hours: int, system_dir: Path = SYSTEM_REPORTS, now: datetime | None = None, runner=subprocess.run) -> tuple[Path, str]:
     target = unique_folder(desktop, now or datetime.now())
     notes: list[str] = []
     reports = find_reports(system_dir) if system_dir.is_dir() else []
@@ -108,19 +108,24 @@ def run(home: Path, desktop: Path, hours: int, system_dir: Path = SYSTEM_REPORTS
     counts["log slice"] = int(log_slice(hours, target, notes, runner))
     lines = [f"Hang evidence copied {now or datetime.now():%Y-%m-%d %H:%M:%S}; nothing was changed or deleted at the sources."]
     lines += [f"{name}: {count}" for name, count in counts.items()] + notes
+    text = "\n".join(lines) + "\n"
     dest, writer = create_new(target, "COPY-REPORT.txt")
     with writer:
-        writer.write(("\n".join(lines) + "\n").encode("utf-8"))
-    return target
+        writer.write(text.encode("utf-8"))
+    return target, text
+
+
+def run(*args, **kwargs) -> Path:
+    return run_with_report(*args, **kwargs)[0]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--hours", type=int, default=3, help="unified log slice length in hours (default 3)")
     args = parser.parse_args(argv)
-    target = run(Path.home(), Path.home() / "Desktop", args.hours)
+    target, text = run_with_report(Path.home(), Path.home() / "Desktop", args.hours)
     print(f"Copied to {target}")
-    print((target / "COPY-REPORT.txt").read_text(encoding="utf-8"))
+    print(text)
     return 0
 
 
