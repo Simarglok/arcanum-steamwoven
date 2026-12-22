@@ -11,7 +11,7 @@ read is a failure of `python3 -B tools/docs_check.py`, so a malformed row never 
   [task naming](task-naming.md), then the number), then free text. A heading without a task code may hold no step table.
 - **Step table.** Inside a section the header row is `| # | Step | Expected … | Status |` (the third title may continue, for
   example `Expected (from the original executable)`), then the separator row, then one row per step. A table ends at the
-  first line that is not a row; a later row of the same section continues it. A pipe inside a cell is written `\|`.
+  first line that is not a row; a later row of the same section needs its own header and separator. A pipe inside a cell is written `\|`.
 - **Step id.** `ARC-TYPE-NNN#k`: the section's task code, `#`, and the row number `k` (a positive integer, no leading
   zero) from the `#` column. The cell holds only `k`; a full id is accepted when its code is the section's. `k` is unique
   in a section; the id is unique in the file. Steps are only ever appended or marked, and a number is not reused, so an id
@@ -40,9 +40,6 @@ younger than 72 hours (and dated no more than 1 hour ahead of the clock) and lis
 `local/qa/results.jsonl` and sends a Ctrl+B report tagged with the step. See [the viewer](../rendering/terrain-viewer.md#owner-checks-overlay-arc-dev-2190).
 For a check of the interface's look, **Ctrl+U** shows where each element comes from: judge only kit parts
 ([source overlay](../ui/steamwoven-interface-trd.md#source-overlay-arc-ui-4215)).
-
-Known variant of 2026-11-15: a stray second row 4 of ARC-UI-1364 sits after the section's bullets; the parser reads it as
-the next free number of that section (`KNOWN_REPEATS` in the parser) until issue #2193 renumbers it.
 
 ## Triage: both channels together
 
