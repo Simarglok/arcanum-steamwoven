@@ -538,7 +538,7 @@ owner keep them per unchanged file and authenticated input. Allocation per load 
 
 ## Plan, lighting and authentication allocation per window load (ARC-WORLD-4984)
 
-A main-map window load allocates about 30 % less (606 to 423 MiB, headless measurement): the plan keeps a digest of the map-wide mobile file
+A main-map window load allocates about 30 % less (587 to 403 MiB in the soak-moves smoke): the plan keeps a digest of the map-wide mobile file
 per file identity and each sector's counts per archive member of the shared index instead of parsing them again; the ambient channels and the
 object lights look up only the records they need; input hashing uses a pooled buffer; the sector survey tests names on their raw bytes. The
 same files are admitted and verified. Numbers, retained memory of the two caches and what is left:

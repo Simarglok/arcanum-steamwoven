@@ -4,23 +4,43 @@ Issue [#4984](https://github.com/Simarglok/arcanum-steamwoven/issues/4984), foun
 ([first slice](map-window-load-allocation-3459.md)). Scope: what the load worker allocates per main-map window move in the `plan`, `lighting`
 and `read` stages. Not measured here: the process memory after a long walk, frame times.
 
-## Method
+## Result through the soak-moves smoke (the first slice's method)
 
-Same probe and spans as the first slice (`load.worker.*`, `alloc-kib`: the worker thread's allocated managed bytes per window load), run
-headless instead of through the `soak-moves` smoke (the Mac's screen was locked, and the smoke needs a window): the opt-in test
+`./arcanum smoke pr --stages soak-moves --env ARC_PERF_PROBE=1 --env ARC_SOAK_STAGE_MINUTES=4` (the same save and walk as the first slice),
+before = base `5d5bedc10`, after = this change. The probe's `load.worker.*` spans are averaged over all window loads of a run (103-121 loads).
+Two runs after and one before: a second run before was cut off by the shared launch queue's wait. The one run before agrees with the first
+slice's published "after" to 0.2 MiB in every stage it lists (`open` 26.1 against 26.3, `plan` 113.5, `lighting` 105.9, `read` 256.6
+against 256.8), which stands in for its repeats. The whole `load.worker` here also counts `stack` and `scene`, which the first slice's table
+leaves out, so its total is not that table's 563.
+
+| span | before | after |
+| --- | ---: | ---: |
+| `load.worker` (whole) | 586.6 | 403.1 (402.9 / 403.2) |
+| `plan` | 113.5 | 29.2 |
+| `lighting` | 105.9 | 38.2 |
+| `read` (strict + scene + copy) | 256.6 | 244.2 |
+| `read.strict` | 179.9 | 167.6 |
+| `read.scene` | 74.8 | 74.8 |
+| `open` | 26.1 | 13.8 |
+| `scene` | 41.5 | 41.4 |
+| `stack` | 16.4 | 16.4 |
+| `transitions` | 18.6 (the run's first load) | 12.0 |
+| `actor` | 6.4 | 6.4 |
+
+Total: -184 MiB per window load (-31 %). Every run passed the stage.
+
+## Headless harness (second measurement, with fingerprints)
+
+Same probe and spans, run headless without a window: the opt-in test
 `MapWindowLoadAllocationRealDataTests` (`DAT_ROOT` = the game folder, `ARC_LOAD_ALLOC=1`) calls the viewer's worker load
 (`AreaMapLoadOperation.Execute`) for 13 window moves of the main map around the soak's town sector (1409,1314), one sector per move, with the
 content stack's index shared as the viewer shares it (`ContentStack.EnableSharing`). The first load is cold and left out; the table is the mean
 of the 12 warm loads, three runs each before and after (the three runs agreed to 1 MiB). Allocated bytes do not depend on the build flavour.
-
-The headless total is not the smoke's: it also counts `stack` (16 MiB, the shared index's handle and catalogue) and `scene` (41 MiB), which
-the first slice's table left out, and its walk is not the smoke's walk. The stages this slice changes are measured the same way in both.
+Its walk is not the smoke's walk, so its numbers differ slightly from the table above; the stages this slice changes move the same way.
 
 Same files admitted and verified: for each of the 39 loads the test prints a fingerprint of what the load admitted (every input's key, length
 and SHA-256, the object and draw-command counts, the lighting state and object-light count) and of the window's plan (every file, every input
 identity and the limits the owner builds under). The 39 fingerprints before and after are identical.
-
-## Result (MiB allocated per window load, mean of 12 warm loads, three runs)
 
 | span | before | after |
 | --- | ---: | ---: |
