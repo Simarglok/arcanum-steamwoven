@@ -444,7 +444,7 @@ public partial class TerrainViewerApp
                     placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0, size)));
                 frames.TryAdd(CarriedLightRules.ArtNumber, lighting.CarriedFrame!);
             }
-            var poses = CritterPoses();
+            var poses = CritterPoses(_critterPosesLights);
             var absent = _areaCompanions?.Absent;
             foreach (var critter in local.CritterLights)
             {
@@ -477,13 +477,22 @@ public partial class TerrainViewerApp
     }
 
     // Where the critters of the shown map that left their T0 place stand now: the AI's walked NPCs, then the companions (a companion's own pose wins).
-    private Dictionary<AreaObjectKey, AreaCritterPose> CritterPoses()
+    // ARC-RENDER-3196: the caller's own dictionary is cleared and refilled (no map per submission or per wisp tick); each caller keeps its own, so the
+    // result of one is never changed under the other, and it is read before the next call of the same caller.
+    private readonly Dictionary<AreaObjectKey, AreaCritterPose> _critterPosesLights = [];
+    private Dictionary<AreaObjectKey, AreaCritterPose> CritterPoses(Dictionary<AreaObjectKey, AreaCritterPose> poses)
     {
-        var poses = new Dictionary<AreaObjectKey, AreaCritterPose>();
+        poses.Clear();
         if (_aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) && _areaOverlay is { } overlay && ReferenceEquals(overlay.Area, _readyArea))
-            foreach (var pose in ai.Movers.Poses(ai.NowMs)) poses[pose.Key] = pose;
+        {
+            var walked = ai.Movers.Poses(ai.NowMs);
+            for (var i = 0; i < walked.Count; i++) poses[walked[i].Key] = walked[i];
+        }
         if (_areaCompanions is { } companions)
-            foreach (var pose in companions.Poses()) poses[pose.Key] = pose;
+        {
+            var own = companions.Poses();
+            for (var i = 0; i < own.Count; i++) poses[own[i].Key] = own[i];
+        }
         return poses;
     }
 
