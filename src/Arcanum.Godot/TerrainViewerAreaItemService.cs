@@ -158,8 +158,6 @@ public partial class TerrainViewerApp
         _servicePanel!.Render(view, ServiceArt(view));
     }
 
-    /// <summary>While the window is open it owns every key (ARC-DEV-111: Escape opens the menu, which closes the window; the window has no key of its own).</summary>
-    private static void HandleItemServiceKey(InputEventKey key) { }
 
     private void HandleItemServicePulse(IntentFrame intent)
     {

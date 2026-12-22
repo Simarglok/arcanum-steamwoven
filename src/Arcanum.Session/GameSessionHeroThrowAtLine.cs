@@ -82,7 +82,7 @@ public sealed partial class GameSessionOwner
         if (!split && request.ObjectPress && HeroDeadNow()) return Ended(thrown, moved, GameSessionFailure.None, null);
         // ARC-SCRIPT-4478 (ledger IAT34; 0x54DE50, 0x575770 → 0x575930): the press on a location checks the hero after the lift (0x45D790); a hero the wield off or remove item left inactive puts the item back at the click and the throw ends, script 6 never runs.
         // A press on an object checked the hero before the lift and goes on (nothing puts the item back).
-        if (!split && !request.ObjectPress && HeroDownNow()) return new(PutBackLifted(request, worn, points, thrown, oldCell, runs, moved, scripts), null, true);
+        if (!split && !request.ObjectPress && HeroDownNow()) return new(PutBackLifted(worn, points, thrown, oldCell, runs, moved, scripts), null, true);
         if (answer?.Outcome != ScrOutcome.SkipDefault)
         {
             // The throw goes on: the scripts' own revision is taken here and the throw runs from the new version.
@@ -119,7 +119,7 @@ public sealed partial class GameSessionOwner
     /// there (wield on 24, then insert item 21: the lift's own wield off and remove item do not run again); else the item goes into its old pack cell when it is free or the first cell that fits (insert item 21 only); else it stays on the tile (the drop's junk pile and decay, no script).
     /// No get 4, no insert-check script, no throw script 6; the dead hero's 24 and 21 run as well (the original has no check there). Limits: the old location of a hotkey-bar item (2000+) is not modelled, and the original's carry-weight refusal of the first-fit insert check (0x466510) is not modelled.
     /// </summary>
-    private SessionHeroThrowResult PutBackLifted(SessionHeroThrow request, SessionWornItem? worn, IReadOnlyList<int> points, string thrown, SessionHeroGridItem? oldCell, ItemScriptRuns lift, long moved, ISessionItemScriptHost scripts)
+    private SessionHeroThrowResult PutBackLifted(SessionWornItem? worn, IReadOnlyList<int> points, string thrown, SessionHeroGridItem? oldCell, ItemScriptRuns lift, long moved, ISessionItemScriptHost scripts)
     {
         var planned = lift.Changes;
         var finished = lift.FinishAtLine();

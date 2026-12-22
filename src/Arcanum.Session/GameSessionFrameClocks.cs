@@ -103,7 +103,7 @@ public sealed partial class GameSessionOwner
         _frame.ResetReference();
     }
 
-    internal FrameFlags FrameFlagsOf(SessionFrame frame) => FrameFlagsNow();
+    internal FrameFlags FrameFlagsOf() => FrameFlagsNow();
 
     // The three clocks the event queue schedules and fires against, with the game stamp the caller already read.
     private GameEventClocks EventClocks(long gameMs) => new(_frame.RealMs, gameMs, _frame.AnimationMs);
@@ -151,7 +151,7 @@ public sealed class SessionFrame
     public FrameClocks Clocks => _owner.QueryFrameClocks();
 
     /// <summary>The flags a step taken now would run under (the pause of the game clock and the round of the session).</summary>
-    public FrameFlags Flags => _owner.FrameFlagsOf(this);
+    public FrameFlags Flags => _owner.FrameFlagsOf();
 
     /// <summary>Spends <paramref name="units"/> (1..<see cref="RemainingUnits"/>) on the three clocks together; refused with
     /// nothing moved on a closed frame, a bad length, or a clock that cannot take it.</summary>

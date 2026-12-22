@@ -13,12 +13,12 @@ public partial class ViewerToolsApp
     private static bool WindowArtSmokeRequested => System.Environment.GetEnvironmentVariable("ARC_AREA_WINDOW_ART") is { Length: > 0 };
 
     private Task WindowArtSmokeAsync(string window, AreaInventoryGridArea area, IReadOnlyList<int> arts) =>
-        WindowArtSmokeAsync(window, () => arts.Select(number => area.Look?.Art.GetValueOrDefault(number)).OfType<HdInterfaceTexture>().ToArray(), arts, area.DeviceScale,
+        WindowArtSmokeAsync(window, () => arts.Select(number => area.Look?.Art.GetValueOrDefault(number)).OfType<HdInterfaceTexture>().ToArray(), arts,
             () => area.Look is not null);
 
-    // ARC-UI-1195: the same part for any window: its textures (read when asked, after the interface setting is applied), their art numbers, the window's device scale and whether
+    // ARC-UI-1195: the same part for any window: its textures (read when asked, after the interface setting is applied), their art numbers and whether
     // it shows the original's look.
-    private async Task WindowArtSmokeAsync(string window, Func<IReadOnlyList<HdInterfaceTexture>> textures, IReadOnlyList<int> arts, Func<float> deviceScale, Func<bool> shown, Vector2I? biggerTo = null)
+    private async Task WindowArtSmokeAsync(string window, Func<IReadOnlyList<HdInterfaceTexture>> textures, IReadOnlyList<int> arts, Func<bool> shown)
     {
         var mode = System.Environment.GetEnvironmentVariable("ARC_AREA_WINDOW_ART");
         if (string.IsNullOrEmpty(mode)) return;

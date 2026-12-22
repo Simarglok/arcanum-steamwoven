@@ -21,12 +21,12 @@ public partial class ViewerToolsApp
     private protected override Task? RunToolLauncherSmokeAsync() => RunLauncherSmokeAsync();
 
     private protected override Task? RunToolSmokeAsync(TerrainViewerArguments arguments, TerrainLoadResult result) =>
-        RunNativeSmokeStagesAsync(arguments, result);
+        RunNativeSmokeStagesAsync(result);
 
     private protected override bool CensusLoadFailed(string frontier) => CensusRecordFailure(frontier);
 
     /// <summary>The native smoke of the load <paramref name="result"/> published (<c>--native-smoke</c>).</summary>
-    private async Task RunNativeSmokeStagesAsync(TerrainViewerArguments arguments, TerrainLoadResult? result)
+    private async Task RunNativeSmokeStagesAsync(TerrainLoadResult? result)
     {
         TerrainViewerSmokeStageSet? stageClock = null; // ARC-DEV-399: ends the running stage's clock when the smoke fails
         try

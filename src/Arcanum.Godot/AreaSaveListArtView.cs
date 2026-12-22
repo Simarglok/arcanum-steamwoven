@@ -140,7 +140,7 @@ public partial class AreaSaveListArtView : Control
     {
         var size = GetViewportRect().Size;
         // ARC-UI-2575: with the Steamwoven layout the screen's 800 × 400 body lies in the window zone at the layout's unit scale; ARC-UI-2891: with the column option the whole 800 × 600 screen is fitted to the window's height (SteamwovenColumnMenu.Fit).
-        if (AreaGameBarPanel.TwoStripScreen(size, AreaShopArtLayout.Window.Y) is { } zone)
+        if (AreaGameBarPanel.TwoStripScreen(size) is { } zone)
         {
             Scale = new Vector2((float)zone.Scale, (float)zone.Scale);
             Position = new Vector2((float)zone.X, (float)zone.Y);

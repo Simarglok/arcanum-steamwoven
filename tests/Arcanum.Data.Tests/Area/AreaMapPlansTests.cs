@@ -66,10 +66,7 @@ public sealed class AreaMapPlansTests
     public void Every_plan_reads_entries_up_to_sixteen_mebibytes()
     {
         // ARC-DATA-036: one entry cap for every plan, pinned profiles too.
-        foreach (var selection in Enum.GetValues<AreaSectorSelection>().Where(s => s != AreaSectorSelection.Window))
-            Assert.AreEqual(16L * 1048576, AreaDataOwner.EntryCap(new(1, 1, new(1, 1), 2, "maps/test", [], []) { Selection = selection }));
-        Assert.AreEqual(16L * 1048576, AreaDataOwner.EntryCap(CaveProfile.Plan()));
-        Assert.AreEqual(16L * 1048576, AreaDataOwner.EntryCap(OriginalProfile.Plan()));
+        Assert.AreEqual(16L * 1048576, AreaDataOwner.EntryCap());
     }
 
     [TestMethod]
