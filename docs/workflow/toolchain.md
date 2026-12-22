@@ -1822,7 +1822,7 @@ python3 -B tools/steamwoven_ui/big_button_kit.py self-test
 
 ## Steamwoven Fate, End Turn and choose-scroll parts (ARC-UI-3311)
 
-The Fate button 293, the End Turn button 297 and the choose scrolls 320, 324 and 325 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*` on the two buttons, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/flat_button_kit.py` pack first, see the [TRD](../ui/steamwoven-interface-trd.md).
+The Fate button 293, the End Turn button 297 and the choose scrolls 320, 324 and 325 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*` on the two buttons, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/flat_button_kit.py` pack first, see the [TRD](../ui/steamwoven-interface-trd.md). ARC-UI-5230 wires Fate (Fate and Sleep windows) and End Turn (combat lamp panel) from the kit (`SteamwovenKitTable.FlatFaces`, `AreaKitFlatFaces`); the three choose scrolls are drawn by no window of the game and stay unwired (the TRD's entry of the slice).
 
 ```sh
 python3 -B tools/steamwoven_ui/flat_button_kit.py build [--only NAME] [--tone matched|pack] [--dry-run] [--out DIR]   # masters and provenance
