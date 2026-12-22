@@ -45,7 +45,9 @@ public partial class TerrainViewerApp
         lap.Step("unbind");
         CompanionBodies.Unbind(); ForgetWornCompanions(); _unreadVisitors = [];
         CancelPendingOrder("the companions were rebuilt");
+        lap.Step("portraits");
         RefreshFollowerPortraits();
+        lap.Step("party");
         if (_areaSession is not { } session || _conversationHost is not { PartyWired: true } || _worldActor.Session is not AreaGridSession grid) return;
         // ARC-WORLD-037: in map mode only the NPCs the party has touched move as companions (following, waiting, or recorded
         // elsewhere than their T0 cell); every other speaker stays its T0 body until it joins.
@@ -61,12 +63,17 @@ public partial class TerrainViewerApp
             // ARC-SCRIPT-4131: a dead or destroyed NPC of another window of the shown map number is no companion, its list is attached again all the same (first, so the companions' windows are read last).
             () => _inventoryHost?.AttachFallenWindowHolders(session, CurrentAreaMap));
         lap.Step("after");
+        lap.Step("living");
         NoteLivingCompanions();
+        lap.Step("frames");
         if (_readyMapName is not null) AdoptVisitorFrames(group);
         foreach (var skipped in group.Skipped) GD.Print("ARC-WORLD-016 companion skipped " + skipped);
         // ARC-WORLD-047: a waiting follower whose map data this run can read now gets the level steps it missed.
+        lap.Step("levels");
         ApplyMissedAreaLevels();
+        lap.Step("portraits-again");
         RefreshFollowerPortraits();
+        lap.Step("print");
         GD.Print("ARC-WORLD-016 companions bound " + System.Text.Json.JsonSerializer.Serialize(group.Companions.Select(c => new {
             c.Speaker.ScriptId, Standing = c.Standing.ToString(), Cell = grid.Chart.ToWorld(c.Grid.State.CommittedCell), Visiting = c.Template.Home.RuntimeMap != CurrentAreaMap }).ToArray())
             + " map=" + CurrentAreaMap + " absent=" + group.Absent.Count);
