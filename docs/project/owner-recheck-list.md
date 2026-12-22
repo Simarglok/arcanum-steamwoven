@@ -1736,7 +1736,7 @@ The buttons were drawn 41 units too low. The original's reading window lets the 
 
 ## ARC-UI-5216 — the kit's page arrows in the logbook and reading windows (2026-12-23)
 
-With HD on, the two page arrows of the logbook and of a book are drawn from the kit. The paper patch of a book's arrow is a little lighter than the page around it, as in the original's frame.
+With HD on, the two page arrows of the logbook and of a book are drawn from the kit. A book's arrows are the arrow's ink alone on the page, with no paper patch around them.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
