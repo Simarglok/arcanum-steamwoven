@@ -737,6 +737,17 @@ public sealed class SteamwovenKitTests
         var end = SteamwovenKitComposer.FlatFace(half, 297)!;
         Assert.IsNull(end.Pressed);
         Assert.AreEqual("plate.endturn_but_hover", end.Hover!.Value.Id);
+        // ARC-UI-5253: the stat buttons show the kit in every state or in none, so a set without a state (or with one of another size) leaves the art's own frames.
+        foreach (var (art, id, width) in new[] { (676, "plate.totalattack", 96), (677, "plate.totaldefens", 150) })
+        {
+            SteamwovenKitFace? Of(params SteamwovenKitPart[] parts) => SteamwovenKitComposer.FlatFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", parts), art);
+            Assert.AreEqual(3, Of(new(id, width, 129), new(id + "_pressed", width, 129), new(id + "_hover", width, 129))!.Parts.Count());
+            Assert.IsNull(Of(new(id, width, 129), new(id + "_pressed", width, 129)), id + " without its hover");
+            Assert.IsNull(Of(new(id, width, 129), new(id + "_hover", width, 129)), id + " without its pressed");
+            Assert.IsNull(Of(new(id, width, 129), new(id + "_pressed", width, 129), new(id + "_hover", width, 128)), id + " with a hover of another size");
+        }
+        // An icon has one look and needs no other.
+        Assert.IsNotNull(SteamwovenKitComposer.FlatFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.hexedbowicon", 114, 114)]), 792));
         // Without an idle face at the table's size the button keeps its art's own frame; an art outside the table has no face.
         Assert.IsNull(SteamwovenKitComposer.FlatFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.fatebut", 33, 25)]), 293));
         Assert.IsNull(SteamwovenKitComposer.FlatFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.fatebut_pressed", 33, 24)]), 293));

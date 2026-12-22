@@ -805,6 +805,7 @@ public partial class ViewerToolsApp
                 RequireOneLensRing(tag, "loot", true, require);
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-open", frames);
                 if (BigButtonsOn && size != default) await CheckKitLootTakeAllAsync(tag, size, panel, area, frames, require);
+                if (AreaStatHotSpots.HeroShown(area.LookMode, area.HeroDoll)) await CheckKitStatButtonsAsync("loot", tag, size, panel, area, frames, require, kitFaces: true);
                 // ARC-UI-3147: the fixture and grid parts are resident while the loot window is open and gone with it.
                 require(ResidentFixtureOrGrid().Count > 0, $"[{tag}] the open loot window holds its fixture and grid parts resident");
                 EndInventory();

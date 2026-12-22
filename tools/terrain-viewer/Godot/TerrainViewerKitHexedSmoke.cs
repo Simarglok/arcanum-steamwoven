@@ -24,50 +24,17 @@ public partial class ViewerToolsApp
         var variant = kitFaces ? "-kit" : "-own";
         var from = kitFaces ? "from the kit" : "from the art's own frame";
         Texture2D? Idle(int art) => Art(art) is { Length: > 0 } shown ? shown[0] : null;
-        // The synthetic kit's flat colour at a viewport point (a look capture has the real masters, so it reads none).
-        void Colour(string what, Vector2 at, Color colour)
-        {
-            if (KitLookCapture) return;
-            using var shot = GetViewport().GetTexture().GetImage();
-            var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
-            var pixel = shot.GetPixel(Math.Clamp((int)(at.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(at.Y * ratio.Y), 0, shot.GetHeight() - 1));
-            require(Near(pixel, colour) == kitFaces, $"[{tag}] {what} is {(kitFaces ? "" : "not ")}the kit part's colour (got {pixel})");
-        }
         var looks = BigButtonsOn && kitFaces && size != default;
         if (AnyWindowOpen) { CloseOtherInterfaceWindows(); await frames(2); }
 
         OpenInventory(); await frames(6);
         require(InventoryOpen && _inventoryPanel is not null, $"[{tag}] the inventory opened for the stat buttons");
-        var area = _inventoryPanel!._area;
-        foreach (var (name, button, weapon) in new[] { ("weapon", AreaWindowButton.StatWeapon, true), ("armour", AreaWindowButton.StatArmour, false) })
-        {
-            var art = AreaInventoryGridArea.ArtOf(button);
-            var (x, y) = AreaStatHotSpots.ArtButton(area.LookMode, weapon);
-            var own = area.Look!.Art[art];
-            var units = new Rect2(x, y, own.GetWidth(), own.GetHeight());
-            var target = new BigButtonTarget("inventory", name, art, units, point => area.GetGlobalTransform() * (point * area._scale),
-                at => area._GuiInput(BigMotion(at * area._scale)), (at, on) => area._GuiInput(BigClick(at * area._scale, on)), () => area.QueueRedraw());
-            // A point of the button over its upper part, away from the rating number.
-            var (over, away) = (new Vector2(x + units.Size.X / 2, y + 20), new Vector2(x - 20, y - 60));
-            foreach (var (state, frame) in new[] { ("idle", 0), ("hover", 2), ("pressed", 1) })
-            {
-                target.Hover(state == "idle" ? away : over);
-                if (state == "pressed") target.Press(over, true);
-                target.Redraw();
-                await frames(3);
-                var faces = area._flatFaces.ShownForSelfTest().Where(item => item.Art == art).ToArray();
-                require(area.ButtonsDrawnForSelfTest()[button] == frame, $"[{tag}] the {name} stat button is on frame {frame} when {state} (got {area.ButtonsDrawnForSelfTest()[button]})");
-                require(kitFaces ? faces.Length == 1 && ReferenceEquals(faces[0].Texture, AreaKitFlatFaces.Face(art, frame, GetViewport().GetVisibleRect().Size)) : faces.Length == 0, $"[{tag}] the {name} stat button, {state}, is drawn {from}");
-                if (kitFaces) require(faces[0].Rect.IsEqualApprox(new Rect2(units.Position * area._scale, units.Size * area._scale)), $"[{tag}] the {name} stat button keeps the art's rectangle (got {faces[0].Rect})");
-                Colour($"the {name} stat button, {state},", target.Viewport(over), frame switch { 1 => KitFacePressed, 2 => KitFaceHover, _ => KitFace });
-                await CaptureHudAsync($"steamwoven-{tag}-hexed-stat-{name}-{state}{variant}", frames);
-            }
-            target.Press(away, false);
-            target.Hover(away);
-            if (looks) await CaptureBigButtonStatesAsync(tag, size, panel, target, frames, require, whole: weapon);
-        }
+        await CheckKitStatButtonsAsync("inventory", tag, size, panel, _inventoryPanel!._area, frames, require, kitFaces);
         EndInventory(); await frames(4);
 
+        // The same message under the slots in every picture.
+        _messageLog.ShowItem(AreaHoverDescriptions.ItemWindow(new AreaItemDescription(HexedIcons[0], "Hexed item", AreaMessageColour.White)));
+        panel.MessageLog.Render();
         foreach (var compact in new[] { false, true })
         {
             var view = new AreaHotkeyBarView { Compact = compact, ZIndex = 1 }; // over the game's own slots
@@ -86,11 +53,14 @@ public partial class ViewerToolsApp
                     require(view.IconForSelfTest(i) is not null && view._icons[i].SelfModulate.A == (kitFaces ? 0 : 1), $"[{tag}] slot {i} draws its icon once, {from}");
                     if (!kitFaces) continue;
                     var texture = faces[i].Texture.GetSize();
-                    require(faces[i].Rect == new Rect2(HotkeyBarRules.SlotX[i], HotkeyBarRules.SlotTop, 32, 32) && faces[i].Part is { } part && part.Position == Vector2.Zero && part.Size.IsEqualApprox(texture / 2),
+                    // Moved by less than a pixel with the slot's own control, and the picture as much the other way: it stands still.
+                    var (spare, scale) = (faces[i].Rect.Position - new Vector2(HotkeyBarRules.SlotX[i], HotkeyBarRules.SlotTop), view.GetGlobalTransformWithCanvas().Scale.X);
+                    require(faces[i].Part is { } part && part.Size.IsEqualApprox(texture / 2) && faces[i].Rect.Size == new Vector2(32, 32) && spare.Abs().X <= 1 / scale && spare.Abs().Y <= 1 / scale
+                            && part.Position.DistanceTo(spare * texture / 64) < 0.01f,
                         $"[{tag}] slot {i} shows the top-left 32 x 32 units of the picture (got {faces[i].Part} of {texture} at {faces[i].Rect})");
                 }
                 if (compact) continue;
-                for (var i = 0; i < HexedIcons.Length; i++) Colour($"slot {i}", view.SlotCentreForSelfTest(i), KitFace);
+                for (var i = 0; i < HexedIcons.Length; i++) KitHexedColour(tag, $"slot {i}", view.SlotCentreForSelfTest(i), KitFace, kitFaces, require);
                 await CaptureHudAsync($"steamwoven-{tag}-hexed-slots{variant}", frames);
                 if (!looks) continue;
                 for (var i = 0; i < HexedIcons.Length; i++)
@@ -112,7 +82,8 @@ public partial class ViewerToolsApp
             var faces = log._kitFaces.ShownForSelfTest();
             require(log.IconForSelfTest() == art, $"[{tag}] the message window shows icon {art} (got {log.IconForSelfTest()})");
             require(kitFaces ? faces.Count == 1 && faces[0].Art == art && faces[0].Part is null && faces[0].Rect == new Rect2(log._icon.Position, new Vector2(64, 64)) : faces.Count == 0, $"[{tag}] the message window draws icon {art} whole {from}");
-            Colour($"the message window's icon {art}", log.GetGlobalTransform() * (log._icon.Position + new Vector2(32, 32)), KitFace);
+            require(log._icon.SelfModulate.A == (kitFaces ? 0 : 1), $"[{tag}] the message window draws icon {art} once");
+            KitHexedColour(tag, $"the message window's icon {art}", log.GetGlobalTransform() * (log._icon.Position + new Vector2(32, 32)), KitFace, kitFaces, require);
             await CaptureHudAsync($"steamwoven-{tag}-hexed-message-{art}{variant}", frames);
             if (!looks) continue;
             var target = new BigButtonTarget("message", "art" + art, art, new Rect2(log._icon.Position, new Vector2(64, 64)), point => log.GetGlobalTransform() * point, _ => { }, (_, _) => { }, log.Render);
@@ -123,5 +94,69 @@ public partial class ViewerToolsApp
         await frames(2);
         require(log._kitFaces.ShownForSelfTest().Count == 0, $"[{tag}] the kit's icon goes with the message");
         GD.Print($"ARC-UI-5253 native-smoke hexed PASS {tag}{variant}");
+    }
+
+    /// <summary>ARC-UI-5253: the two stat buttons of the open <paramref name="window"/>, wherever its mode puts them: the inventory's own places, or beside the hero's doll in the loot window.</summary>
+    private async Task CheckKitStatButtonsAsync(string window, string tag, Vector2I size, AreaGameBarPanel panel, AreaInventoryGridArea area, Func<int, Task> frames, Action<bool, string> require, bool kitFaces)
+    {
+        var variant = kitFaces ? "-kit" : "-own";
+        var from = kitFaces ? "from the kit" : "from the art's own frame";
+        var looks = BigButtonsOn && kitFaces && size != default;
+        foreach (var (name, button, weapon) in new[] { ("weapon", AreaWindowButton.StatWeapon, true), ("armour", AreaWindowButton.StatArmour, false) })
+        {
+            var art = AreaInventoryGridArea.ArtOf(button);
+            var (x, y) = AreaStatHotSpots.ArtButton(area.LookMode, weapon);
+            var own = area.Look!.Art[art];
+            var units = new Rect2(x, y, own.GetWidth(), own.GetHeight());
+            var target = new BigButtonTarget(window, name, art, units, point => area.GetGlobalTransform() * (point * area._scale),
+                at => area._GuiInput(BigMotion(at * area._scale)), (at, on) => area._GuiInput(BigClick(at * area._scale, on)), () => area.QueueRedraw());
+            // A point of the button over its upper part, away from the rating number.
+            var (over, away) = (new Vector2(x + units.Size.X / 2, y + 20), new Vector2(x - 20, y - 60));
+            var light = new Dictionary<string, double>();
+            foreach (var (state, frame) in new[] { ("idle", 0), ("hover", 2), ("pressed", 1) })
+            {
+                target.Hover(state == "idle" ? away : over);
+                if (state == "pressed") target.Press(over, true);
+                target.Redraw();
+                await frames(3);
+                var faces = area._flatFaces.ShownForSelfTest().Where(item => item.Art == art).ToArray();
+                require(area.ButtonsDrawnForSelfTest()[button] == frame, $"[{tag}] the {name} stat button is on frame {frame} when {state} (got {area.ButtonsDrawnForSelfTest()[button]})");
+                require(kitFaces ? faces.Length == 1 && ReferenceEquals(faces[0].Texture, AreaKitFlatFaces.Face(art, frame, GetViewport().GetVisibleRect().Size)) : faces.Length == 0, $"[{tag}] the {name} stat button, {state}, is drawn {from}");
+                if (kitFaces) require(faces[0].Rect.IsEqualApprox(new Rect2(units.Position * area._scale, units.Size * area._scale)), $"[{tag}] the {name} stat button keeps the art's rectangle (got {faces[0].Rect})");
+                KitHexedColour(tag, $"the {name} stat button, {state},", target.Viewport(over), frame switch { 1 => KitFacePressed, 2 => KitFaceHover, _ => KitFace }, kitFaces, require);
+                light[state] = Light(target.Viewport(units.Position + new Vector2(4, 4)), target.Viewport(units.Position + new Vector2(units.Size.X - 4, 36)));
+                await CaptureHudAsync($"steamwoven-{tag}-hexed-{window}-stat-{name}-{state}{variant}", frames);
+            }
+            // The art's own frames really draw: something at rest, and the lit frames brighter (a blank button would pass the checks above).
+            if (!kitFaces) require(light["idle"] > 0.01 && light["hover"] > light["idle"] * 1.05 && light["pressed"] > light["idle"] * 1.05, $"[{tag}] the {name} stat button shows its own idle and lit frames (light {light["idle"]:0.000}, {light["hover"]:0.000}, {light["pressed"]:0.000})");
+            target.Press(away, false);
+            target.Hover(away);
+            if (looks) await CaptureBigButtonStatesAsync(tag, size, panel, target, frames, require, whole: weapon);
+        }
+    }
+
+    // The synthetic kit's flat colour at a viewport point (a look capture has the real masters, so it reads none).
+    private void KitHexedColour(string tag, string what, Vector2 at, Color colour, bool kitFaces, Action<bool, string> require)
+    {
+        if (KitLookCapture) return;
+        using var shot = GetViewport().GetTexture().GetImage();
+        var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+        var pixel = shot.GetPixel(Math.Clamp((int)(at.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(at.Y * ratio.Y), 0, shot.GetHeight() - 1));
+        require(Near(pixel, colour) == kitFaces, $"[{tag}] {what} is {(kitFaces ? "" : "not ")}the kit part's colour (got {pixel})");
+    }
+
+    // The mean of the brightest channel over a rectangle of the viewport.
+    private double Light(Vector2 from, Vector2 to)
+    {
+        using var shot = GetViewport().GetTexture().GetImage();
+        var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+        var (sum, count) = (0.0, 0);
+        for (var y = (int)(from.Y * ratio.Y); y < (int)(to.Y * ratio.Y); y += 2)
+            for (var x = (int)(from.X * ratio.X); x < (int)(to.X * ratio.X); x += 2)
+            {
+                var pixel = shot.GetPixel(x, y);
+                sum += Math.Max(pixel.R, Math.Max(pixel.G, pixel.B)); count++;
+            }
+        return count == 0 ? 0 : sum / count;
     }
 }

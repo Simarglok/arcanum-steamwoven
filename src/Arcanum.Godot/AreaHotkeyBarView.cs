@@ -102,6 +102,7 @@ public partial class AreaHotkeyBarView : Control
     public override void _Ready()
     {
         Name = Compact ? "HiddenHotkeys" : "HotkeyBar";
+        SetNotifyTransform(true); // the kit's pictures keep to the screen's pixels
         MouseFilter = MouseFilterEnum.Ignore;
         Size = new Vector2(AreaGameBarLayout.ScreenWidth, Compact ? HotkeyBarRules.HiddenHeight : AreaGameBarLayout.BottomHeight);
         if (Compact)
@@ -210,6 +211,7 @@ public partial class AreaHotkeyBarView : Control
     /// An item drag in progress belongs to the app (<see cref="SetDrag"/>), not to this view.</summary>
     public override void _Notification(int what)
     {
+        if (what == NotificationTransformChanged) { KitChanged(); return; }
         if (what != NotificationWMWindowFocusOut) return;
         _leftOnSlot = null;
         if (_recentHeld is null) return;
@@ -227,6 +229,14 @@ public partial class AreaHotkeyBarView : Control
     {
         InterfaceHd.Changed -= KitChanged;
         GetViewport().SizeChanged -= KitChanged;
+    }
+
+    // How far a control at (point) of the view is moved to its whole pixel, against the view's own move, in the view's units.
+    private Vector2 PixelSpare(Vector2 point)
+    {
+        var at = GetGlobalTransformWithCanvas();
+        if (at.Scale.X <= 0 || at.Scale.Y <= 0) return Vector2.Zero;
+        return ((at * point + new Vector2(.5f, .5f)).Floor() - (at.Origin + new Vector2(.5f, .5f)).Floor()) / at.Scale - point;
     }
 
     // ARC-UI-5253: the look or the window's step changed, so the kit's pictures are taken again.
@@ -318,7 +328,9 @@ public partial class AreaHotkeyBarView : Control
                 if (slot!.TypeIcon is { } art && IsInsideTree() && AreaKitFlatFaces.Item(art, 0, new Rect2(place.X, place.Y, place.Width, place.Height), this) is { } face)
                 {
                     var (width, height) = HotkeyBarRules.IconPart(place, icon.GetWidth(), icon.GetHeight(), face.Texture.GetWidth(), face.Texture.GetHeight());
-                    faces.Add(face with { Part = new Rect2(0, 0, width, height) });
+                    // The renderer moves each icon's own control to a whole pixel, and the slot's art with it; the layer's draws are not moved. The face covers the same pixels, with the picture where it belongs.
+                    var spare = PixelSpare(face.Rect.Position);
+                    faces.Add(face with { Rect = new Rect2(face.Rect.Position + spare, face.Rect.Size), Part = new Rect2(spare * new Vector2(width / place.Width, height / place.Height), width, height) });
                     _icons[i].SelfModulate = new Color(1, 1, 1, 0);
                 }
             }

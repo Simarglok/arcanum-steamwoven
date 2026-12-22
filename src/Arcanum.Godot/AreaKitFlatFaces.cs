@@ -22,7 +22,8 @@ internal static class AreaKitFlatFaces
         if (SuppressedForSelfTest.Contains(art) || !SteamwovenKitTable.FlatFaces.ContainsKey(art) || AreaGameBarPanel.ColumnMenuPlan(viewport) is not { } plan || SteamwovenKitStore.SetFor(plan.Layout.Step) is not { } set
             || SteamwovenKitComposer.FlatFace(set, art) is not { } face || SteamwovenKitStore.Texture(set, face.Idle.Id) is not { } idle) return null;
         var state = frame switch { 1 => face.Pressed, 2 => face.Hover, _ => null };
-        return state is { } held && SteamwovenKitStore.Texture(set, held.Id) is { } texture ? texture : idle;
+        return state is { } held && SteamwovenKitStore.Texture(set, held.Id) is { } texture ? texture
+            : state is not null && SteamwovenKitTable.FlatFaces[art].EveryState ? null : idle; // ARC-UI-5253: a state that did not load is the art's own frame
     }
 
     /// <summary>The item to draw for a button showing frame <paramref name="frame"/> of <paramref name="art"/> in <paramref name="rect"/> (the art's rectangle in <paramref name="canvas"/>'s own units), or null when the art's own frame stays.</summary>
