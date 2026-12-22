@@ -2146,8 +2146,7 @@ window's frame, buttons and list are the original's with the game's art (below),
   readable details: black with 5005 in red. The toggle 747 at the screen's (499, 82) is a toggle button: a press turns it on (down,
   3000) and hides the info, the next turns it off (3001) and shows it; the display's state outlives the window while the button opens
   up, as the original. The lens 746 at the screen's (84, 51) is black when the window opens with no game behind it, from the main
-  menu ([MW34](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)); from play the original shows the world around the hero there,
-  which is not drawn yet ([#3510](https://github.com/Simarglok/arcanum-steamwoven/issues/3510)). The menu stage checks it after the row press (`ARC-UI-067 native-smoke save info PASS`: the texts at their
+  menu ([MW34](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)); from play it shows the world around the hero (ARC-UI-3510: the picture of the game view's 178 × 178 square around the hero, the source of the windows' round view, taken at half size when the window opens, drawn under the ring; the Fate smoke checks both windows from play, the menu smoke the black lens; a headless run cannot read the frame). The menu stage checks it after the row press (`ARC-UI-067 native-smoke save info PASS`: the texts at their
   places, the portrait drawn, the toggle hiding and showing them; `-info` capture); the scene stage's save window checks the black
   preview of the new-save row.
 - **Message window and hints (ARC-UI-3503,** [ledger MW33](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)): the original's
