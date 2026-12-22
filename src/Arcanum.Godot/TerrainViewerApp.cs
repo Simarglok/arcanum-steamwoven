@@ -146,6 +146,7 @@ public partial class TerrainViewerApp : Node
         // ARC-DEV-350: the game settings come first, the HD pack source is one of them.
         ConfigureGameSettings();
         ConfigureAudio();
+        if (ShowsStartupMovies(arguments)) BeginHdPackResolve();
         // ARC-UI-3507 (SL1, SL6): the logos play before the heavy start-up loading, the loading runs under the loading picture, then movie 8 and the
         // menu. Only what the logos need (the settings, the audio and, in the movie code, the content stack) runs before them. Where no movies play
         // (a source run, a smoke, a self-test, a start without the menu) the loading runs at once.

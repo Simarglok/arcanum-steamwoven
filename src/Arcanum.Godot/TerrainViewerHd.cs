@@ -83,7 +83,9 @@ public partial class TerrainViewerApp
         }
         else if (!AutomatedVisualRun)
         {
-            var choice = ResolveHdPack(_gameSettings.HdPackSource, _gameSettings.HdPackPath);
+            // ARC-UI-3507: the stat of every pack file can run while the logos play (BeginHdPackResolve); a start that began none resolves it here.
+            var choice = _hdPackChoiceTask?.GetAwaiter().GetResult() ?? ResolveHdPack(_gameSettings.HdPackSource, _gameSettings.HdPackPath);
+            _hdPackChoiceTask = null;
             _hdPackChoice = choice;
             found = choice.Found;
             if (choice.Chosen is { } chosen) { pack = chosen.Result.Pack; open = chosen.Result.Status.ToString(); }
@@ -159,6 +161,16 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-DEV-350: what the pack source would choose now (a stat of every pack file, no frame read), for the startup and for the
     /// launcher screen's note.</summary>
+    private Task<HdPackSourceChoice>? _hdPackChoiceTask;
+
+    /// <summary>ARC-UI-3507: starts the pack source's choice on a worker so it overlaps the logos; <see cref="ConfigureVisualProfile"/> takes the result.</summary>
+    private void BeginHdPackResolve()
+    {
+        if (AutomatedVisualRun || !string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable("ARC_HD_PACK"))) return;
+        var (mode, path) = (_gameSettings.HdPackSource, _gameSettings.HdPackPath);
+        _hdPackChoiceTask = Task.Run(() => ResolveHdPack(mode, path));
+    }
+
     private static HdPackSourceChoice ResolveHdPack(HdPackSourceMode mode, string? customPath) =>
         HdPackSourceResolver.Resolve(mode, customPath, PackFolders(), new HdFileProbe());
 
