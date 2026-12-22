@@ -15,7 +15,7 @@ blocking gen2 collections of at most 15.6 ms (three runs); its longest pause of 
 The 40-90 ms blocking gen2 collections of the issue were **not reproduced** with either collector, so AC1 is met for
 the shipped setting (none over 33 ms) but the session shows no before/after improvement of the old failure: it did not
 occur here. Option 1 (`DOTNET_GCTotalPhysicalMemory` through `LSEnvironment`) is **not built**; nothing here needs it,
-and it would stop the collector reacting to real memory pressure, which the runs (free memory 62-65 %) did not test.
+and the issue names an untested risk of it: the collector would stop reacting to real memory pressure (the runs, with free memory at 62-65 %, did not test either).
 
 Per run (a "blocking" collection is a gen2 collection of GC type 0 or 2, a "background" one is type 1, whose two short
 suspensions are the only pause; the pause is the time from `GCSuspendEEBegin` to `GCRestartEEEnd`):
