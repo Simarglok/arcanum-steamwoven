@@ -50,7 +50,7 @@ public sealed class AreaAiHostSlot
 
     public void Rebound(AreaAiScene scene, AreaLoadResult area)
     {
-        (Host ?? throw new InvalidOperationException("AREA_AI_HOST_NOT_BUILT")).Rebind(scene);
+        using (PerfProbe.Span("ai.rebind")) (Host ?? throw new InvalidOperationException("AREA_AI_HOST_NOT_BUILT")).Rebind(scene);
         Area = area; Rebinds++;
     }
 

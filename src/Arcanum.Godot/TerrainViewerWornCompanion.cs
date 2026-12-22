@@ -39,7 +39,7 @@ public partial class TerrainViewerApp
             if (!_wornArtLoads.TryGetValue(aid, out var load))
             {
                 if (ExtraArt() is not { } extra) continue;
-                _wornArtLoads[aid] = load = AreaCreatedCritterArt.Load(aid, area.ArtSources, extra.MappedName);
+                _wornArtLoads[aid] = load = AreaCreatedCritterArt.Load(aid, area.ArtSources, extra.MappedName, _bodyArchives);
                 GD.Print($"ARC-RENDER-4174 worn-art art=0x{aid:X8} status={load.Status} detail={load.Detail}");
             }
             // An art that does not read keeps the body as the template draws it.

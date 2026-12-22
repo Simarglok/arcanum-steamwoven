@@ -24,7 +24,7 @@ public readonly record struct AreaReadingHeaderSlot(int Font, int X, int Y, int 
 /// ARC-UI-1877: the reading window in the original's look, read from the window descriptor 0x5CA478, the create 0x56BCC0, the redraw 0x56C050, the callback 0x56BFC0 and the
 /// tables 0x5CA4A8..0x5CA777 (ledger WR17–WR23). The window is the game windows' 800 × 399 at the screen's (0, 41); every coordinate below is the window's. The frame art 494 is drawn at
 /// (0, 0), the subtype's background art over it at (132, 0) (0x56C590 with the offsets 0x84 and 0), the lens art 231 over the round view of the hero at (25, 24), a book's previous and next
-/// buttons (arts 495 and 496) at (213, 77) and (675, 77). Godot-free.
+/// buttons (arts 495 and 496) at (213, 36) and (675, 36): the records hold the screen's (213, 77) and (675, 77), the creator 0x54AA60 subtracts the window's (0, 41) (ARC-UI-5350). Godot-free.
 /// </summary>
 public static class AreaReadingArtLayout
 {
@@ -40,8 +40,8 @@ public static class AreaReadingArtLayout
     /// <summary>The close hotspot and the lens (0x5CA4A8, 0x5CA4B0): 89 × 89 at (25, 24); a left release inside it closes the window (the callback 0x56BFC0 tests it with 0x551000).</summary>
     public static (int X, int Y, int Side) Lens => (AreaLensPlace.Corner((25, 24)).X, AreaLensPlace.Corner((25, 24)).Y, AreaLensPlace.Side); // ARC-UI-2714: the common place of the kit background
 
-    public static (int X, int Y) PreviousCorner { get; } = (213, 77);
-    public static (int X, int Y) NextCorner { get; } = (675, 77);
+    public static (int X, int Y) PreviousCorner { get; } = (213, 36);
+    public static (int X, int Y) NextCorner { get; } = (675, 36);
 
     /// <summary>The backgrounds by subtype (0x5CA4B8): book 477, note 489, newspaper 487, telegram 491, plaque 633; the alternate newspaper prototype's 817.</summary>
     public static IReadOnlyList<int> BackgroundArts { get; } = [477, 489, 487, 491, 633, WrittenTexts.NewspaperAlternateArt];
