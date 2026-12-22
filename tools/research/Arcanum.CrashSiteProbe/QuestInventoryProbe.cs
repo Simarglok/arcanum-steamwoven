@@ -95,27 +95,38 @@ internal static partial class Program
         var storySets = new SortedDictionary<int, SortedSet<int>>(); var storyGets = new SortedDictionary<int, SortedSet<int>>();
         var sceneScripts = new SortedDictionary<int, SortedDictionary<string, int>>(); var dialogActionScripts = new SortedSet<int>();
         var endGameScripts = new SortedSet<int>(); var questAnyScripts = new SortedSet<int>(); var unreachedQuestScripts = new SortedSet<int>();
+        var unreachedQuestNumbers = new SortedSet<int>(); var unreachedStorySets = new SortedSet<int>(); var unreachedEndGame = new SortedSet<int>();
         foreach (var (number, script) in scripts)
         {
             var reached = rootsOfScript.ContainsKey(number);
             for (var line = 0; line < script.Lines.Count; line++)
             {
                 var row = script.Lines[line];
-                if (reached && !(unionReach[number].True[line] || unionReach[number].False[line])) continue;
-                void Clause(WorldClause clause, bool condition)
+                var (lineTrue, lineFalse) = reached ? (unionReach[number].True[line], unionReach[number].False[line]) : (false, false);
+                // A line is live when a root reaches it; a script no root reaches is read only to name what stays unreachable.
+                void Clause(WorldClause clause, bool condition, bool live)
                 {
                     var type = clause.Type;
                     if (condition)
                     {
-                        if (type == ScrCatalogue.Condition.PcQuestState && clause.Literal(1)) { Add(questGets, clause.Values[1], number); questAnyScripts.Add(number); }
-                        else if (type == ScrCatalogue.Condition.GlobalQuestState && clause.Literal(0)) { Add(questGets, clause.Values[0], number); questAnyScripts.Add(number); }
+                        var quest = type == ScrCatalogue.Condition.PcQuestState && clause.Literal(1) ? clause.Values[1] : type == ScrCatalogue.Condition.GlobalQuestState && clause.Literal(0) ? clause.Values[0] : 0;
+                        if (quest == 0) return;
+                        if (live) { Add(questGets, quest, number); questAnyScripts.Add(number); } else if (!reached) { unreachedQuestNumbers.Add(quest); unreachedQuestScripts.Add(number); }
                         return;
                     }
-                    if (type == ScrCatalogue.Action.SetPcQuestState && clause.Literal(1)) { AddState(questSets, clause.Values[1], clause.Literal(2) ? clause.Values[2].ToString() : "var", number); Add(questSetScripts, clause.Values[1], number); questAnyScripts.Add(number); }
-                    else if (type == ScrCatalogue.Action.SetGlobalQuestState && clause.Literal(0)) { AddState(questSets, clause.Values[0], clause.Literal(1) ? clause.Values[1].ToString() : "var", number); Add(questSetScripts, clause.Values[0], number); questAnyScripts.Add(number); }
-                    else if (type == ScrCatalogue.Action.SetStoryState) { if (clause.Literal(0)) Add(storySets, clause.Values[0], number); else Add(storySets, -1, number); }
-                    else if (type == ScrCatalogue.Action.Dialog) dialogActionScripts.Add(number);
-                    else if (type == ScrCatalogue.Action.EndGame) endGameScripts.Add(number);
+                    var set = type == ScrCatalogue.Action.SetPcQuestState && clause.Literal(1) ? (Quest: clause.Values[1], State: clause.Literal(2) ? clause.Values[2].ToString() : "var")
+                        : type == ScrCatalogue.Action.SetGlobalQuestState && clause.Literal(0) ? (Quest: clause.Values[0], State: clause.Literal(1) ? clause.Values[1].ToString() : "var") : (Quest: 0, State: "");
+                    if (set.Quest != 0)
+                    {
+                        if (live) { AddState(questSets, set.Quest, set.State, number); Add(questSetScripts, set.Quest, number); questAnyScripts.Add(number); }
+                        else if (!reached) { unreachedQuestNumbers.Add(set.Quest); unreachedQuestScripts.Add(number); }
+                        return;
+                    }
+                    if (type == ScrCatalogue.Action.SetStoryState) { if (live) Add(storySets, clause.Literal(0) ? clause.Values[0] : -1, number); else if (!reached && clause.Literal(0)) unreachedStorySets.Add(clause.Values[0]); return; }
+                    if (type == ScrCatalogue.Action.GetStoryState && live) { Add(storyGets, 0, number); return; }
+                    if (type == ScrCatalogue.Action.EndGame) { if (live) endGameScripts.Add(number); else if (!reached) unreachedEndGame.Add(number); }
+                    if (!live) return;
+                    if (type == ScrCatalogue.Action.Dialog) dialogActionScripts.Add(number);
                     foreach (var (category, actions) in QiCategories)
                         if (actions.Contains(type))
                         {
@@ -123,19 +134,13 @@ internal static partial class Program
                             d[category] = d.GetValueOrDefault(category) + 1;
                         }
                 }
-                Clause(row.Condition, true); Clause(row.True, false); Clause(row.False, false);
+                Clause(row.Condition, true, lineTrue || lineFalse); Clause(row.True, false, lineTrue); Clause(row.False, false, lineFalse);
             }
-            if (!reached && questAnyScripts.Contains(number)) unreachedQuestScripts.Add(number);
         }
-
-        // Story state getters: action 42 (get story state) clauses are counted as readers.
-        foreach (var (number, script) in scripts)
-            foreach (var row in script.Lines)
-                if (row.True.Type == ScrCatalogue.Action.GetStoryState || row.False.Type == ScrCatalogue.Action.GetStoryState) Add(storyGets, 0, number);
 
         // Dialog files: quest and story operations, strict reader acceptance, entry sites (a root script that reaches the opening action, or the dialog-override slot).
         var dialogFiles = new SortedDictionary<int, (bool Strict, SortedSet<string> Ops)>(); var dlgQuestSets = new SortedDictionary<int, SortedSet<string>>(); var dlgQuestGets = new SortedDictionary<int, SortedSet<int>>();
-        var dlgStorySets = new SortedDictionary<int, SortedSet<int>>(); var dlgStoryGets = new SortedDictionary<int, SortedSet<int>>(); var dlgNames = 0; var shapes = new SortedSet<string>(StringComparer.Ordinal);
+        var dlgStorySets = new SortedDictionary<int, SortedSet<int>>(); var dlgStoryGets = new SortedDictionary<int, SortedSet<int>>(); var dlgNames = 0; var dlgQuestInvalid = new SortedDictionary<int, SortedSet<string>>();
         foreach (var (key, winner) in keys.Where(k => k.Key.StartsWith("dlg/", StringComparison.Ordinal) && k.Key.EndsWith(".dlg", StringComparison.Ordinal) && k.Key.Count(c => c == '/') == 1))
         {
             var digits = new string(key[4..].TakeWhile(char.IsAsciiDigit).ToArray());
@@ -147,18 +152,13 @@ internal static partial class Program
             foreach (var record in doc.Records)
             {
                 foreach (var field in new[] { record.Condition, record.Action })
-                {
-                    var fieldText = System.Text.Encoding.Latin1.GetString(field.Bytes.ToArray());
-                    if (QiDlgOperation.IsMatch(fieldText) && !ReferenceEquals(field, record.Condition)) shapes.Add(Regex.Replace(fieldText.Length > 40 ? fieldText[..40] : fieldText, @"\d+", "N"));
-                }
-                foreach (var field in new[] { record.Condition, record.Action })
                     foreach (Match m in QiDlgOperation.Matches(System.Text.Encoding.Latin1.GetString(field.Bytes.ToArray())))
                     {
                         var op = m.Groups[1].Value.ToLowerInvariant(); var first = int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
                         var second = op != "ss" && m.Groups[3].Success ? m.Groups[3].Value : "";
                         var isAction = ReferenceEquals(field, record.Action);
                         if (op == "ss") { Add(isAction ? dlgStorySets : dlgStoryGets, first, number); continue; }
-                        if (op == "qu" && isAction) { AddState(dlgQuestSets, first, second, number); }
+                        if (op == "qu" && isAction) { if (int.TryParse(second, out var state) && state is >= 0 and <= 6) AddState(dlgQuestSets, first, second, number); else AddState(dlgQuestInvalid, first, second.Length == 0 ? "none" : second, number); }
                         else Add(dlgQuestGets, first, number);
                     }
             }
@@ -196,10 +196,10 @@ internal static partial class Program
             {
                 scripts = scripts.Count, script_decode_failures = decodeFailures.Snapshot(), roots = rootNumbers.Length, placed_sites = placed.Count(h => h.Sap != CsDialogOverridePoint),
                 maps_walked = walk.Maps, maps_with_sites = placed.Select(h => h.Map).Where(m => m.Length > 0).Distinct().Count(),
-                quests = questIds.Length, quests_set_by_script = questSets.Keys.Count(q => q > 0), quests_set_by_dlg = dlgQuestSets.Keys.Count(q => q > 0),
+                quests = questIds.Length, quests_set_by_script = questSets.Keys.Count(q => q > 0), quests_set_by_dlg = dlgQuestSets.Keys.Count(q => q > 0), dlg_invalid_quest_action_quests = dlgQuestInvalid.Count,
                 quest_state_writes = questSets.Sum(p => p.Value.Count), quest_scripts = questAnyScripts.Count, quest_scripts_unreached = unreachedQuestScripts.Count,
                 dialog_files = dialogFiles.Count, dialog_files_strict_refused = dialogFiles.Count(p => !p.Value.Strict), dialog_files_other_names = dlgNames,
-                dialog_files_with_entry = entries.Count, scene_scripts = sceneScripts.Count, blocked_scripts_widest = blockedScripts.Length, blocked_roots_widest = refusedRoots.Count,
+                dialog_files_with_entry = entries.Count, scene_scripts = sceneScripts.Count(p => QiCategories.Take(8).Any(c => p.Value.ContainsKey(c.Category))), scripts_with_any_kind = sceneScripts.Count, blocked_scripts_widest = blockedScripts.Length, blocked_roots_widest = refusedRoots.Count,
                 story_setter_scripts = storySets.Values.SelectMany(x => x).Distinct().Count(), story_values_set = storySets.Keys.Count(k => k >= 0),
             },
             unreached_quest_scripts = unreachedQuestScripts.ToArray(),
@@ -219,7 +219,8 @@ internal static partial class Program
                 quests = questSets.Where(q => questSetScripts.TryGetValue(q.Key, out var set) && set.Contains(p.Key)).Select(q => q.Key).ToArray(),
             }).ToArray(),
             dialogs = dialogFiles.Select(p => new { dlg = p.Key, strict = p.Value.Strict, opens = dialogActionScripts.Contains(p.Key), sites = SitesOf(p.Key), entries = entries.TryGetValue(p.Key, out var e) ? e.ToArray() : [] }).ToArray(),
-            dlg_action_shapes = shapes.Take(60).ToArray(),
+            dlg_invalid_quest_actions = dlgQuestInvalid.Select(p => new { quest = p.Key, forms = p.Value.ToArray() }).ToArray(),
+            unreached = new { quest_numbers = unreachedQuestNumbers.ToArray(), story_values = unreachedStorySets.ToArray(), end_game = unreachedEndGame.ToArray() },
             refusals = refusals.Snapshot(),
         };
         File.WriteAllText(args[3], JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = false }));

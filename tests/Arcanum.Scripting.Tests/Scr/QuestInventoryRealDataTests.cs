@@ -80,7 +80,7 @@ public sealed class QuestInventoryRealDataTests
     {
         using var stack = Open();
         var files = stack.Keys("dlg/").Where(k => k.Count(c => c == '/') == 1 && NumberOf(k, "dlg/", ".dlg") is > 0).ToArray();
-        var setQuests = new SortedSet<int>(); var readQuests = new SortedSet<int>(); var storySet = new SortedSet<int>(); var strictRefused = 0;
+        var setQuests = new SortedSet<int>(); var readQuests = new SortedSet<int>(); var storySet = new SortedSet<int>(); var noStateQuests = new SortedSet<int>(); var strictRefused = 0;
         foreach (var key in files)
         {
             var bytes = stack.Read(stack.Resolve(key).Winner!).Bytes!;
@@ -93,17 +93,18 @@ public sealed class QuestInventoryRealDataTests
                         var op = m.Groups[1].Value.ToLowerInvariant(); var first = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
                         var isAction = ReferenceEquals(field, record.Action);
                         if (op == "ss") { if (isAction) storySet.Add(first); }
-                        else if (op == "qu" && isAction) setQuests.Add(first);
+                        else if (op == "qu" && isAction) { if (m.Groups[3].Success && int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture) is >= 0 and <= 6) setQuests.Add(first); else noStateQuests.Add(first); }
                         else readQuests.Add(first);
                     }
         }
-        Console.WriteLine($"ARC-RES-4342 dialogs={files.Length} strictRefused={strictRefused} setQuests={setQuests.Count} readQuests={readQuests.Count} storySet={storySet.Count} min={storySet.Min} max={storySet.Max}");
+        Console.WriteLine($"ARC-RES-4342 dialogs={files.Length} strictRefused={strictRefused} setQuests={setQuests.Count} readQuests={readQuests.Count} noState={string.Join(',', noStateQuests)} union={setQuests.Union(readQuests).Count()} storySet={storySet.Count} min={storySet.Min} max={storySet.Max}");
         Assert.AreEqual(709, files.Length, "dialog files");
         Assert.AreEqual(38, strictRefused, "dialog files the strict reader refuses");
         Assert.AreEqual(DlgSetQuests, setQuests.Count, "quests set by a dialog file");
         Assert.AreEqual(DlgReadQuests, readQuests.Count, "quests read by a dialog file");
+        CollectionAssert.AreEqual(new[] { 10361, 10961 }, noStateQuests.ToArray(), "quest operations with no state operand (data typos, not setters)");
         CollectionAssert.AreEqual(Enumerable.Range(1, 22).Except([3, 12, 14]).ToArray(), storySet.ToArray(), "story values set by dialog files");
     }
 
-    private const int SetQuests = 124, ReadQuests = 109, DlgSetQuests = 157, DlgReadQuests = 146;
+    private const int SetQuests = 124, ReadQuests = 109, DlgSetQuests = 155, DlgReadQuests = 146;
 }
