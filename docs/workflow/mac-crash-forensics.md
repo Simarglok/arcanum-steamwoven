@@ -277,8 +277,9 @@ three before; **the game is a victim, not the cause**.
 | 11-12 20:21 | Python <- zsh <- claude | runningboardd, sysmond, spindump, replayd | yes | 16 dotnet | 1.5 GB VM |
 | 11-15 18:00 | python3.14 <- ... <- claude | runningboardd | yes | 0 | none |
 | 11-21 14:13 | Python <- bash <- codex (ChatGPT app) | runningboardd, ArcanumQueue, docker backend, spindump | yes | **0 (queue idle)** | 4.8 + 2.5 GB VMs |
+| 11-28 17:57 | python3.14 child of a launcher test (our own root check, queue) | runningboardd (`coalition_policy_set`), ArcanumQueue, spindump | yes, **Metal** (it had quit to restart when the report was taken) | 0 Godot; dotnet check of the root set | not read |
 
-The first eight kernel frames of the stuck child are **identical in all four reports** (frame offsets 599200, 593904, 6429656,
+The first eight kernel frames of the stuck child are **identical in all four reports (and in the sixth of 11-28, below)** (frame offsets 599200, 593904, 6429656,
 6429112, 6428256, 6506048, 746152, 160372), and `runningboardd`'s are identical too (..., 746152, 339328). Process counts
 616-874; 10-39 Claude Code CLI processes each time.
 
@@ -323,18 +324,95 @@ levels on Metal where OpenGL stayed within 2 (cause not analysed); its tolerance
 **A/B protocol and result record (owner side).** Play with agents on as before, on the Metal build, for several days; record here
 the dates, whether a hang happened and the package commit. A hang with the game on Metal rules the renderer out as the co-factor
 (then the synthetic fork-load A/B of #3145 and the Feedback Assistant report with the five stackshots remain); no hang over a span
-in which the OpenGL build hung several times confirms it. Result: not yet known.
+in which the OpenGL build hung several times confirms it. Result: **the sixth hang (2026-11-28) happened on the Metal build**, so the
+renderer is ruled out as the co-factor (see the sixth incident below); the game was open at the onset of every hang (on 11-28 it had exited before the watchdog), so what the game contributes besides
+the renderer is open.
 
 **Evidence-loss note.** macOS purges `/Library/Logs/DiagnosticReports/.WindowServer-*.ips` (all four earlier reports were gone by
-11-24, probably at an update). After the reboot copy them at once: `cp /Library/Logs/DiagnosticReports/.WindowServer-*.ips ~/Desktop/`
-(and the `panic-full-*.panic` from `/Library/Logs/DiagnosticReports`), then read them with
+11-24, probably at an update). After the reboot copy them at once: double-click `tools/local_dev/Copy hang reports.command` (ARC-DEV-3495; it runs
+`tools/local_dev/copy_hang_reports.py`, see [the script](#copy-script-for-the-evidence-arc-dev-3495)), then read the copies with
 `python3 -B tools/local_dev/windowserver_report.py`.
+
+### Godot instances at hang time (ARC-DEV-3499, #3499)
+
+Hypothesis tested: the hang needs **several Godot processes at once** (the owner's game plus a smoke or queue run), not only
+the game beside agent shells. The count is the Godot processes in the stackshot's process list (the packaged game's binary is
+named `Arcanum Steamwoven`; a smoke or viewer run is named `Godot`), checked against the game logs, the unified log slice and
+the queue state. The queue itself never runs two Godot runs at once ([launch queue](toolchain.md#launch-queue-arc-dev-033)), so
+the largest count is two, assuming only one game (opened with `open`, outside the queue) and no other launch by hand: the game plus one queue run.
+
+| Hang | Godot at hang time | Kinds | Queue state | First stuck process | Evidence |
+|---|---|---|---|---|---|
+| 11-08 13:32 | not recorded (0 seen; the game was probably open, see above) | not known | 154 `dotnet` (no queue state kept) | `zsh` <- claude | evidence lost (report purged; this page's first reading only) |
+| 11-12 20:21 | 1 | the owner's packaged game | 16 `dotnet` (a build or test run), no second Godot listed | `Python` <- zsh <- claude | doc text of the first reading; report lost |
+| 11-15 18:00 | 1 | the owner's packaged game | no `dotnet`; smoke viewers had run earlier (short-lived, one at a time), none alive in the stackshot | `python3.14` <- claude | doc text; report lost |
+| 11-21 14:13 | 1 | the owner's packaged game | idle (no Godot or `dotnet` in the stackshot) | `Python` <- bash <- codex (ChatGPT app), outside the queue | stackshot read in #3115 (cross-incident table); report purged later |
+| 11-25 21:34 | 1 | the owner's packaged game (OpenGL; 2 min 47 s old) | one `dotnet` check running (16 `dotnet` processes), the queue's menu-bar app only; no Godot run | `Python` <- `Python` <- zsh <- claude | `.WindowServer` stackshot process list (918 processes, one `Arcanum Steamwoven`, no `Godot`), game crash report |
+| 11-28 17:57 | 1 at the first stuck fork (17:55:26), 0 at the stackshot | the owner's packaged game (Metal; its restart for the separate rendering thread never started a new instance) | `dotnet` check of the root set (`run_tests.py`, 4 jobs) running; no Godot run since the 17:48 viewer run ended | `python3.14` child of a launcher test (not Godot) | stackshot (806 processes, no Godot), game logs (17:48 run ended at the main menu exit, 17:55 run is the game), unified log slice (one `Arcanum Steamwoven` pid) |
+
+Findings:
+
+- The counts above are **observed at the stackshot** (11-12, 11-15, 11-21, 11-25) or, for 11-28 only, rebuilt for the first stuck
+  fork from the game logs and the unified log. In those five incidents the Godot process seen was **exactly one, the owner's
+  game, never a second one**. For 11-12 and 11-15 a short smoke viewer that had exited before the stackshot cannot be excluded
+  at the fork onset (the context section records smoke viewers opening on 11-15), so the table limits itself to the sampled
+  moment there; the same holds for 11-21 (queue idle at the stackshot, about 54 s after the onset). Continuous evidence of a
+  single Godot at the onset exists for 11-28 alone (no queue Godot run since 17:48).
+- The only other process kinds around were `dotnet` checks (11-12, 11-25, 11-28) or nothing (11-15, 11-21); the stuck child came
+  from an agent shell or, on 11-28, from our own launcher tests, never from Godot.
+- 11-08 (the first reading had no game; the owner later said the game was open) cannot be counted: the report is gone and no
+  queue log from that time is kept.
+
+Verdict: **refuted as a necessary condition** (11-28 is a continuous counterexample: one Godot, the game alone, with no queue Godot
+run; the four sampled rows agree). **Not decidable** whether several Godot instances raise the odds: six incidents, no hang counted with two Godots and no
+control sample of "two Godots, no hang" is recorded (that would need the queue's `window` run history, whose history the queue cuts at
+5000 lines, about a day). The 11-28 hang was on the Metal build, so it also answers the renderer A/B of #3145 (recorded in the sixth incident below). The mitigation order of #3496 therefore does not need to wait for a Godot-count rule: the common factors stay
+a forked agent or test child plus the game open.
+
+### Sixth incident, 2026-11-28, the first on Metal (ARC-DEV-3495, #3495)
+
+macOS 27.2.1, 26B131; local time +04:00; panic written. Read-only analysis of the `.WindowServer` stackshot, the panic file, the
+unified log, the game log and the queue log. Stackshot times come from thread and process ages, so they are good to about 0.5 s.
+
+| Time | Event |
+|---|---|
+| 17:52:47 | an agent's root check starts in the launch queue (`dotnet`, then `tools/local_dev/run_tests.py`, 4 jobs) |
+| 17:55:03 | the packaged game (main c0ed1dee14, **Metal**) is opened |
+| 17:55:15 | Play on the launcher screen; the separate rendering thread setting (ARC-RENDER-3420) is on |
+| ~17:55:26.0 | a forked `python3.14` child of a launcher test enters `TH_UNINT` before exec (rss 49200); most likely `test_run_queue`, the first result missing from the queue log, which never grows after 17:55:06 |
+| ~17:55:26.6 | `runningboardd` (`RBAssertionManagerCallOut`) blocks in `coalition_policy_set` on the same kernel wait event; `ArcanumQueue`, `spindump` and others follow |
+| 17:55:26.9 | the game quits to restart with the separate rendering thread; the launch request returns nothing, the old process exits at 17:55:47, no new instance ever starts |
+| ~17:56:36 | the WindowServer main thread, registering a new app, blocks in a synchronous XPC call to `runningboardd` |
+| 17:57:09 | watchdog report; 17:58:32 panic "no successful checkins from WindowServer (2 induced crashes) in 120 seconds"; reboot |
+
+- The first eight kernel frames of the stuck child are the same as in the earlier incidents (599200, 593904, 6429656, 6429112,
+  6428256, 6506048, 746152, 160372): the same macOS deadlock a sixth time.
+- **Metal A/B result:** the first hang with the game on Metal. By the protocol of #3145 the OpenGL renderer is **ruled out as the
+  co-factor** (the Metal build hangs the same way).
+- New detail: the stuck `runningboardd` call is `coalition_policy_set` (userspace symbols resolved on the same OS build).
+- The rendering thread restart is not shown to be a cause: `runningboardd` was already stuck when the game began to quit (small
+  margin). It explains why the hang looked like a hang at game start.
+- The stuck child came from **our own launcher tests** this time; earlier children came from other agent shell commands,
+  including ones outside the queue.
+- `windowserver_report.py` stops at the WindowServer main thread here (it waits on XPC, with no turnstile), and the report is cut
+  off at the stuck child, which is its last record (related: [#3316](https://github.com/Simarglok/arcanum-steamwoven/issues/3316)).
+- No newer macOS update was offered by `softwareupdate --list` on 2026-11-28.
+
+### Copy script for the evidence (ARC-DEV-3495)
+
+`tools/local_dev/Copy hang reports.command` (double-click in Finder; the first time use right-click, Open) runs
+`tools/local_dev/copy_hang_reports.py`. It copies the `.WindowServer-*.ips`, `panic-full-*.panic` and `ResetCounter-*` reports of
+`/Library/Logs/DiagnosticReports`, the game logs (the packaged game's and the viewer's `logs` folders) and a unified log slice
+(`--hours N`, default 3) into a **new** `~/Desktop/hang-reports-YYYY-MM-DD-HHMMSS` folder (a taken name gets `-2`, `-3`), with a
+`COPY-REPORT.txt` that counts the copies and names every source that was missing. It only reads the sources, never overwrites or
+deletes, and a clash inside the folder gets a numeric suffix. Run it before the next smoke run (the viewer log folder keeps five
+logs). Its test (`test_copy_hang_reports.py`) uses synthetic files only.
 
 ### Next steps (owner side unless noted)
 
 - At the next hang do **not** press the power button at once; wait about 3 minutes. The userspace watchdog then panics and
   writes `panic-full-*.panic` with the kernel stack (as on 11-12), which Apple needs.
-- Right after the reboot: `sudo sysdiagnose -u -b -f ~/Desktop`, then a Feedback Assistant report (macOS, "system hang / WindowServer
+- Right after the reboot: the copy script above, then `sudo sysdiagnose -u -b -f ~/Desktop`, then a Feedback Assistant report (macOS, "system hang / WindowServer
   watchdog") with the `.WindowServer-*.ips` files, the panic file and the sysdiagnose.
 - Install any macOS 27.2.x update (`softwareupdate --list` shows them, no sudo), then play with agents on and note the result here.
 - Optional: symbolicate the kernel frames with the Kernel Debug Kit for build 26B123 (free Apple developer download) to name the
