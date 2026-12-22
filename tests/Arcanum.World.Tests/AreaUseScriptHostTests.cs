@@ -287,6 +287,28 @@ public sealed class AreaUseScriptHostTests
     }
 
     [TestMethod]
+    public void A_nesting_refusal_of_a_trap_script_records_its_script_and_point()
+    {
+        // ARC-SCRIPT-3559 (review): the trap entry reaches its known-slot refusal only through the nesting guard.
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var row = RowAt(2, ScrPoint.Use, 700);
+            var host = Host(session, content, row);
+            var nesting = (ScrNestingPolicy)typeof(AreaUseScriptHost).GetField("_nesting", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(host)!;
+            // The use point has no same-object guard: only the depth bound refuses it, so the stack is filled to the bound.
+            var held = Enumerable.Range(0, ScrNestingPolicy.MaxDepth).Select(i => nesting.Enter(ScrPoint.Use, "held" + i)).ToList();
+            try
+            {
+                var ran = host.RunTrapScript(row, null, session.Rules.Scripts);
+                Assert.AreEqual(AreaScriptedUseOutcome.Refused, ran.Outcome, ran.Detail);
+                Assert.IsTrue(ScrRefusalRecord.Shared.Entries().Any(e => e.Reason == ran.Detail && e.Script == 700 && e.Point == ScrPoint.Use), "the nesting refusal names its script and point");
+            }
+            finally { for (var i = held.Count - 1; i >= 0; i--) held[i].Dispose(); }
+        });
+    }
+
+    [TestMethod]
     public void A_use_script_is_a_trap_by_its_header_flags()
     {
         // ARC-COMBAT-011 (0x4BBDD0, OD6): the point-1 script as the session holds it, flags 0x1 or 0x2; no script, a script the
