@@ -21,7 +21,6 @@ CLASSES = ("in use", "keep", "legacy")
 UNCLASSIFIED = "unclassified"
 RECENT_DAYS = 30
 SPLIT = "steamwoven-ui"  # the one folder of local/ with its own table
-UNLISTED = "(cannot be listed)"
 IGNORED_NAMES = {".DS_Store"}
 WORKERS = 4  # directory scans at once: metadata reads only, few enough to leave the disk to a running game
 
@@ -151,16 +150,16 @@ def _outside(home: Path, places: tuple[str, ...]) -> list[tuple[str, Path]]:
     return sorted(found.items())
 
 
-def audit(main: Path, home: Path, rules: Rules, now: float) -> tuple[list[Row], list[Row], list[Row]]:
-    """The rows of local/, of local/steamwoven-ui/ and of the outside places."""
+def audit(main: Path, home: Path, rules: Rules, now: float) -> tuple[list[Row], list[Row] | None, list[Row]]:
+    """The rows of local/, of local/steamwoven-ui/ (None: it cannot be listed) and of the outside places."""
     local = main / "local"
     try:
         split = [(path.name, path) for path in _entries(local / SPLIT)]
-    except AuditError:  # keep the other tables; measuring the folder itself gives a row marked unreadable
-        split = [(UNLISTED, local / SPLIT)]
+    except AuditError:  # keep the other tables; its row in local/ is marked unreadable
+        split = None
     groups = [
         ([(path.name, path) for path in _entries(local)], rules.local, ""),
-        (split, rules.local, SPLIT + "/"),
+        (split or [], rules.local, SPLIT + "/"),
         (_outside(home, rules.outside_places), rules.outside, ""),
     ]
     result = []
@@ -172,15 +171,17 @@ def audit(main: Path, home: Path, rules: Rules, now: float) -> tuple[list[Row], 
                 kind, why = classify(prefix + name, group_rules)
                 rows.append(Row(name + (" (link)" if path.is_symlink() else ""), usage.result(), kind, why))
             result.append(rows)
-    return result[0], result[1], result[2]
+    return result[0], None if split is None else result[1], result[2]
 
 
 def _gb(value: int) -> str:
     return f"{value / 1e9:.2f}"
 
 
-def _table(title: str, rows: list[Row], total: bool) -> list[str]:
+def _table(title: str, rows: list[Row] | None, total: bool) -> list[str]:
     lines = [f"## {title}", ""]
+    if rows is None:
+        return lines + ["WARNING: this folder cannot be listed; its entries are missing here", ""]
     if not rows:
         return lines + ["nothing here", ""]
     lines += ["| Folder | Size, GB | 30 d, GB | Last write | Class | Why |", "| --- | --- | --- | --- | --- | --- |"]
@@ -200,7 +201,7 @@ def report(main: Path, home: Path, rules: Rules, now: float) -> list[str]:
     lines = _table("local/", local, True) + _table(f"local/{SPLIT}/", split, True)
     lines += _table("Outside the checkout (a parent row includes its listed sub-folders)", outside, False)
     unknown = [r.name for r in local if r.kind == UNCLASSIFIED]
-    unknown += [f"{SPLIT}/{r.name}" for r in split if r.kind == UNCLASSIFIED]
+    unknown += [f"{SPLIT}/{r.name}" for r in split or () if r.kind == UNCLASSIFIED]
     unknown += [r.name for r in outside if r.kind == UNCLASSIFIED]
     lines.append(f"unclassified: {len(unknown)}" + (f" ({', '.join(unknown)})" if unknown else ""))
     lines.append("read-only report: nothing was written, moved or deleted")

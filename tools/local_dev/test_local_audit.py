@@ -55,7 +55,7 @@ class LocalAuditTests(unittest.TestCase):
         put(self.home / "Data/Game Two/a", 10, 1)
 
     def rows(self):
-        return [{row.name: row for row in rows} for rows in local_audit.audit(self.main, self.home, RULES, NOW)]
+        return [None if rows is None else {row.name: row for row in rows} for rows in local_audit.audit(self.main, self.home, RULES, NOW)]
 
     def test_every_top_level_entry_has_size_growth_and_last_write(self):
         local, split, outside = self.rows()
@@ -117,9 +117,11 @@ class LocalAuditTests(unittest.TestCase):
         local, split, outside = self.rows()
         self.assertEqual(self.old + self.new, local["used"].usage.size)
         self.assertEqual(1, local["steamwoven-ui"].usage.unreadable)
-        self.assertEqual([1], [row.usage.unreadable for row in split.values()])
+        self.assertIsNone(split)
         self.assertEqual(2, len(outside))
-        self.assertIn("(cannot be listed)", "\n".join(local_audit.report(self.main, self.home, RULES, NOW)))
+        text = "\n".join(local_audit.report(self.main, self.home, RULES, NOW))
+        self.assertIn("WARNING: this folder cannot be listed", text)
+        self.assertIn("unclassified: 3 (mystery, note.md, ~/Data/Game Two)", text)
 
     def test_a_date_in_the_future_is_no_growth(self):
         during = put(self.main / "local/edge/during", 5000, -0.01)
