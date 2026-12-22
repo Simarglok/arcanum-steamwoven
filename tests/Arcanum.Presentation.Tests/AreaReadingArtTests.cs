@@ -28,7 +28,10 @@ public sealed class AreaReadingArtTests
         Assert.AreEqual((495, 496), (AreaReadingArtLayout.PreviousArt, AreaReadingArtLayout.NextArt));
         Assert.AreEqual((132, 0), AreaReadingArtLayout.BackgroundCorner, "0x56C590 with the x offset 0x84");
         Assert.AreEqual((25, 24, 89), AreaReadingArtLayout.Lens, "0x5CA4A8, 0x5CA4B0");
-        Assert.AreEqual(((213, 77), (675, 77)), (AreaReadingArtLayout.PreviousCorner, AreaReadingArtLayout.NextCorner));
+        Assert.AreEqual(((213, 36), (675, 36)), (AreaReadingArtLayout.PreviousCorner, AreaReadingArtLayout.NextCorner), "the screen records (213, 77) and (675, 77) less the window's (0, 41), 0x54AA60");
+        // ARC-UI-5350: the arrows (18 × 22) end one row into the pages (y 57) and touch only the outer corners, 4 × 1 and 1 × 1, as in the original.
+        foreach (var (corner, page, overlap) in new[] { (AreaReadingArtLayout.PreviousCorner, AreaReadingArtLayout.BookPages[0], 4), (AreaReadingArtLayout.NextCorner, AreaReadingArtLayout.BookPages[1], 1) })
+            Assert.AreEqual((overlap, 1), (Math.Min(corner.X + 18, page.X + page.Width) - Math.Max(corner.X, page.X), corner.Y + 22 - page.Y));
         CollectionAssert.AreEqual(new[] { 477, 489, 487, 491, 633, 817 }, AreaReadingArtLayout.BackgroundArts.ToArray());
         Assert.AreEqual(new AreaReadingRect(227, 57, 200, 290), AreaReadingArtLayout.BookPages[0]);
         Assert.AreEqual(new AreaReadingRect(476, 57, 200, 290), AreaReadingArtLayout.BookPages[1]);
