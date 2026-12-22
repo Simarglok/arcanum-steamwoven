@@ -196,7 +196,7 @@ public partial class TerrainCanvas
             {
                 // Decimated chunks (zoom 2^-k with an integer origin) draw Legacy and are not candidates. The layers of a mixed chunk
                 // (ARC-RENDER-3438) ask the whole chunk's one question and take its one texture (ARC-RENDER-3452).
-                if (AreaChunkLevel != 0) continue;
+                if (_areaChunkLevel != 0) continue;
                 var chunk = part.Chunk;
                 if (dormant is { } gated) { draws[index] = gated; continue; }
                 // Without a usable pack or without chunk entries no chunk is composed for a question.
