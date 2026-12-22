@@ -106,7 +106,10 @@ class ParseTests(unittest.TestCase):
         rows = "| 1 | A. | B. | open |\n| 2 | C. | D. | open |\n\n- A note.\n\n| 2 | E. | F. | open |\n"
         parsed = oc.parse(section(rows=rows))
         self.assertEqual(1, len(parsed.problems))
-        repeat = oc.parse(section(rows="| 1 | A. | B. | open |\n| 1 | E. | F. | open |\n"))
+        fresh = oc.parse(section(rows="| 1 | A. | B. | open |\n\n- A note.\n\n| 3 | E. | F. | open |\n"))
+        self.assertEqual(1, len(fresh.problems))
+        self.assertIn("without the step table header", fresh.problems[0].message)
+        repeat = oc.parse(section("ARC-UI-1364", "| 1 | A. | B. | open |\n| 4 | C. | D. | open |\n| 4 | E. | F. | open |\n"))
         self.assertEqual(1, len(repeat.problems))
         self.assertIn("repeats the row", repeat.problems[0].message)
 

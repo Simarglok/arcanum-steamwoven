@@ -151,6 +151,7 @@ def parse(text: str) -> Parsed:
             continue
         if opener:
             fence = opener.group(1)
+            state = "none"
             continue
         heading = re.match(r"^##\s+(.*?)\s*$", raw)
         if heading and not raw.startswith("###"):
@@ -166,7 +167,6 @@ def parse(text: str) -> Parsed:
         cells = split_row(raw)
         if cells is None:
             state = "none"           # a table ends at the first line that is not a row; a row after it needs its own header
-            had_table = False
             continue
         if not code:
             # a table row outside a coded section
@@ -183,7 +183,7 @@ def parse(text: str) -> Parsed:
             else:
                 result.problems.append(Problem(index, "table separator without a step table header (# | Step | Expected | Status)"))
             continue
-        if state != "rows" and not had_table:
+        if state != "rows":
             result.problems.append(Problem(index, "table row without the step table header (# | Step | Expected | Status) and separator before it"))
             continue
         step = _read_row(cells, index, code, title, section_line, seen, result.problems)

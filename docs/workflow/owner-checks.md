@@ -11,7 +11,7 @@ read is a failure of `python3 -B tools/docs_check.py`, so a malformed row never 
   [task naming](task-naming.md), then the number), then free text. A heading without a task code may hold no step table.
 - **Step table.** Inside a section the header row is `| # | Step | Expected … | Status |` (the third title may continue, for
   example `Expected (from the original executable)`), then the separator row, then one row per step. A table ends at the
-  first line that is not a row; a later row of the same section continues it. A pipe inside a cell is written `\|`.
+  first line that is not a row; a later row of the same section needs its own header and separator. A pipe inside a cell is written `\|`.
 - **Step id.** `ARC-TYPE-NNN#k`: the section's task code, `#`, and the row number `k` (a positive integer, no leading
   zero) from the `#` column. The cell holds only `k`; a full id is accepted when its code is the section's. `k` is unique
   in a section; the id is unique in the file. Steps are only ever appended or marked, and a number is not reused, so an id
