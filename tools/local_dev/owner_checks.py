@@ -133,7 +133,6 @@ def parse(text: str) -> Parsed:
     seen: dict[int, int] = {}
     seen_by_code: dict[str, dict[int, int]] = {}   # row numbers per task code, over the whole file
     state = "none"       # none | header | rows  (inside a section: before / after the table header)
-    had_table = False    # the section already had a step table, so a row after a break continues it
     fence = ""
 
     def close() -> None:
@@ -162,7 +161,6 @@ def parse(text: str) -> Parsed:
             code = match.group(1) if match else ""
             seen = seen_by_code.setdefault(code, {}) if code else {}
             state = "none"
-            had_table = False
             continue
         cells = split_row(raw)
         if cells is None:
@@ -175,7 +173,6 @@ def parse(text: str) -> Parsed:
             continue
         if _is_header(cells):
             state = "header"
-            had_table = True
             continue
         if _is_separator(cells):
             if state == "header":
