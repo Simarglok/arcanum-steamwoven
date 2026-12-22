@@ -143,7 +143,7 @@ def note_of(ident: str) -> str:
         return f"EMPTY: the face of art {b.art} is whole in the plate (big_button_kit.py, ARC-UI-3271); the plate's canvas, size open"
     state = next(s for s in b.frames if ident_of(b, s) == ident)
     how = "round alpha" if b.circle is not None else "the pack's own alpha (the wooden ring's ragged edge is the art)"
-    aligned = ", put onto the original's dome circle" if b.face else ""
+    aligned = ", put onto the original's dome circle" if b.face and b.fit else ""
     tail = "" if state == "idle" else "; the plate's canvas, size open"
     return f"the old HD pack's {state} frame of art {b.art}{aligned}, {how} (pack-first); big_button_kit.py, ARC-UI-3271{tail}"
 
