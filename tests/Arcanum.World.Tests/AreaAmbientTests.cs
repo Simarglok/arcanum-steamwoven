@@ -43,6 +43,26 @@ public sealed class AreaAmbientTests
         Assert.ThrowsExactly<InvalidOperationException>(() => AreaAmbientPolicy.Channels(plan, [], []));
     }
 
+    [TestMethod]
+    public void A_command_takes_the_last_terrain_record_of_its_key_else_the_first_visual_record_and_other_records_are_ignored()
+    {
+        // ARC-WORLD-4984: the lookup covers only the commands' visuals; which record's ART a visual takes is unchanged.
+        var body = AreaCompositionFixture.Body(0);
+        var visual = AreaCompositionFixture.Visual(body, 160, 160, 40, 80);
+        var plan = AreaScenePlan.Create([], [body], [visual]);
+        AreaTerrainRecord Tile(AreaVisualKey key, uint art) => new(key, 0, 0, 0, 0, art, art, AreaScope.Core, key);
+        var other = visual.Key with { SourceIndex = visual.Key.SourceIndex + 1 };
+        // Visual records alone: the first of the key wins (indoor tile ART), a later one (outdoor) does not.
+        Assert.AreEqual(AreaAmbientChannel.Indoor, AreaAmbientPolicy.Channels(plan, [], [visual with { RawArt = 0x00000000 }, visual with { RawArt = 0x00000100 }])[visual.Key]);
+        // A terrain record of the key wins over its visual records, and the last terrain record of the key wins.
+        Assert.AreEqual(AreaAmbientChannel.Outdoor, AreaAmbientPolicy.Channels(plan, [Tile(visual.Key, 0x00000000), Tile(visual.Key, 0x00000100)], [visual with { RawArt = 0x00000000 }])[visual.Key]);
+        Assert.AreEqual(AreaAmbientChannel.Indoor, AreaAmbientPolicy.Channels(plan, [Tile(visual.Key, 0x00000100), Tile(visual.Key, 0x00000000)], [visual])[visual.Key]);
+        // Records of keys no command draws neither join the result nor stand in for a missing one.
+        var channels = AreaAmbientPolicy.Channels(plan, [Tile(other, 0x00000000)], [visual, visual with { Key = other }]);
+        Assert.AreEqual(1, channels.Count);
+        Assert.ThrowsExactly<InvalidOperationException>(() => AreaAmbientPolicy.Channels(plan, [Tile(other, 0x00000100)], [visual with { Key = other }]));
+    }
+
     private static string Rows(Func<int, string> row) => string.Concat(Enumerable.Range(0, 24).Select(h => $"{{{h}}}{{{row(h)}}}\n"));
     private static LightSchemeTable Table(int id, Func<int, string> row)
     {

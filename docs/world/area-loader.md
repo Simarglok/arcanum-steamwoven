@@ -535,3 +535,11 @@ implied by this data-only API or these observations.
 A window load no longer parses the module and resource archives' directories and name indexes again: `DatArchive.OpenShared` and the area
 owner keep them per unchanged file and authenticated input. Allocation per load fell from 700 to 565 MiB; numbers and what is left:
 [map window load allocation](../research/map-window-load-allocation-3459.md).
+
+## Plan, lighting and authentication allocation per window load (ARC-WORLD-4984)
+
+A main-map window load allocates about 30 % less (587 to 403 MiB in the soak-moves smoke): the plan keeps a digest of the map-wide mobile file
+per file identity and each sector's counts per archive member of the shared index instead of parsing them again; the ambient channels and the
+object lights look up only the records they need; input hashing uses a pooled buffer; the sector survey tests names on their raw bytes. The
+same files are admitted and verified. Numbers, retained memory of the two caches and what is left:
+[second slice](../research/map-window-load-allocation-4984.md).
