@@ -856,7 +856,7 @@ public sealed class AreaHeartbeatScriptTests
     {
         // The installed pair: the attachee made to follow the triggerer, then tested against it. The leader is a carried NPC named by its home map (7) and standing on the shown map (1): the join is by id, and the later test finds it.
         Assert.IsTrue(DyingRun(941, false, new(7, Entity(2)), out var detail, carried: true), "the leader named by the other map: " + detail);
-        // Not reached by the installed scripts: a make follow whose follower is a carried critter named by another map (their followers are the attachee or the looped object, which the host names by its own map).
+        // Not covered: a make follow whose follower is a carried critter named by another map (the census names the follower as the attachee or the looped object; whether a loop over a carried leader's followers reaches it was not traced).
     }
 
     [TestMethod]
