@@ -58,6 +58,12 @@ public static class AreaFallenPoses
     /// <paramref name="archivePath"/> (the source of the visual's entry); the pose is the last.</summary>
     public static AreaFallenLoad Load(AreaVisualRecord visual, string? archivePath, int animation)
     {
+        // ARC-RENDER-5117: one archive open and directory parse per call; the probe prints the span when it is on.
+        using (PerfProbe.Span("fallen.load")) return LoadCore(visual, archivePath, animation);
+    }
+
+    private static AreaFallenLoad LoadCore(AreaVisualRecord visual, string? archivePath, int animation)
+    {
         ArgumentNullException.ThrowIfNull(visual);
         if (visual.RawArt >> 28 is not (2 or 12 or 13) || visual.Policy.Contains("badart", StringComparison.Ordinal))
             return Refused(AreaFallenStatus.NotACritterArt, $"art class {visual.RawArt >> 28}");

@@ -321,17 +321,25 @@ public partial class TerrainViewerApp : Node
 
     private protected void ClearPublishedScene()
     {
+        // ARC-RENDER-5117: the steps are timed (probe on only), each named for the call that follows it.
+        using var lap = PerfProbe.Lap("clear");
+        lap.Step("lifecycle");
         RetireWorldLifecycle();
+        lap.Step("session");
         _worldActor.DisposeSession(); _worldGridInput = new();
         // A disposed session's follower must not keep its step snapshot reachable.
         _worldRoute = null; _worldRouteSession = null;
+        lap.Step("overlays");
         RetirePassabilityOverlay();
         RetireAreaOverview();
         ClearReadyMetrics();
+        lap.Step("canvas");
         _canvas!.ClearScene();
+        lap.Step("art");
         RetireHoverRing();
         RetireSceneryArt();
         RetireTraitBodies();
+        lap.Step("cache");
         _cache.Clear();
     }
 

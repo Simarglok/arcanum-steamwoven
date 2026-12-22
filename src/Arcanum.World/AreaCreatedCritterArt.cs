@@ -41,6 +41,12 @@ public static class AreaCreatedCritterArt
     /// <param name="name">The name tables of the monster and unique NPC art ids (null when a row is missing).</param>
     public static AreaCreatedCritterArtLoad Load(uint aid, IReadOnlyDictionary<AreaInputKey, string> artSources, Func<AreaMappingRole, int, string?> name)
     {
+        // ARC-RENDER-5117: one archive open and directory parse per call; the probe prints the span when it is on.
+        using (PerfProbe.Span("created-art.load")) return LoadCore(aid, artSources, name);
+    }
+
+    private static AreaCreatedCritterArtLoad LoadCore(uint aid, IReadOnlyDictionary<AreaInputKey, string> artSources, Func<AreaMappingRole, int, string?> name)
+    {
         ArgumentNullException.ThrowIfNull(artSources); ArgumentNullException.ThrowIfNull(name);
         if (aid >> 28 is not (2 or 12 or 13)) return Refused(AreaCreatedCritterArtStatus.NotACritterArt, $"art class {aid >> 28}");
         string path;
