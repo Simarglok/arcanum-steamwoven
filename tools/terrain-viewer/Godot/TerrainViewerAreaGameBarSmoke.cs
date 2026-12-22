@@ -585,9 +585,15 @@ public partial class ViewerToolsApp
             Require(!LogbookOpen && !WorldModal && !_logbookPanel.RoundViewShown, "a release in the lens closed the window");
             CloseLogbookByPlayer();
             // ARC-UI-2306: the world map window lies between the strips (800 × 400 at (0, 41)), so the bars stay up while it is open (its note entry runs on the bottom strip).
+            // ARC-DEV-5371: the world-map data load in the background from the map's start and the opener refuses until they are read; on a loaded machine
+            // the stage got here first. The town maps load beside them and hold the opener only with the hero in a town map's sector. The wait is bounded: world-map
+            // data that do not end or end badly fail the check below, a map that does not open for any other reason fails the one after the press.
+            for (long until = 0; (_worldMapData is null || _townMapTask is { IsCompleted: false }) && SmokeWaiting(ref until);) await Frames(1);
+            Require(_worldMapData is { Data: not null }, $"the world-map data are read before the Map press: {_worldMapData?.Status.ToString() ?? "still loading"} {_worldMapData?.Detail}");
             await Click(AreaBarButton.Map);
             await Frames(1);
-            Require(WorldMapOpen && _gameBarPanel!.Visible, "Map opened the world map and the bars stayed up: " + _gameBarNotice);
+            Require(WorldMapOpen, $"Map opened the world map: {_gameBarNotice ?? _worldMapStatus}");
+            Require(_gameBarPanel!.Visible, "the bars stayed up under the world map");
             CloseWorldMapByPlayer();
             await Frames(1);
             Require(!WorldMapOpen && _gameBarPanel!.Visible, "the bars are up after the map closed");
