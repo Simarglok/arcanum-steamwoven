@@ -678,3 +678,23 @@ Question: can the publication of a transfer's destination fail after `StartMapTr
 | TF3 | The session-dependent part (adopting the carried session, rebinding it) | Not map data: the same steps run for every transfer, and the transfer and roundtrip smoke stages pass them on installed maps. No installed script or map was found that makes the carried session differ; a failure would need an invariant of the session itself broken. Not searched beyond that. | Not reached (nothing to build, owner rule 2026-12-02) |
 
 Parked: the fallback for a failure after the handoff is consumed (origin map, session and carried screens) waits in the parked epic [#4718](https://github.com/Simarglok/arcanum-steamwoven/issues/4718) until a case is reached.
+
+## Pixel offsets of a walking NPC (ARC-RENDER-5144)
+
+Source: issue [#5144](https://github.com/Simarglok/arcanum-steamwoven/issues/5144). Question: what a walk leaves in object fields 3 and 4 (the pixel offsets) of an NPC whose map
+data sets them. Read on 2026-12-23 by one reader of the retail 1.0.7.4 `Arcanum.exe` exports (F1; the write sites also in the listing). Nothing was run in the oracle, patched or copied.
+
+| ID | Function | Original behaviour | Verdict |
+| --- | --- | --- | --- |
+| WO1 | step start (0x42E9B0), turn (0x42C440) | Neither touches the offsets, so a walk begins from the stored ones: no jump at the first step. | Original |
+| WO2 | walk update (0x4305D0; frame advance 0x43F7F0, normalise 0x4B9420) | Each frame adds its art's own movement to the offsets; a tile change re-bases them so that the anchor stays. The stored offset is therefore carried over every tile while the direction does not change. | Original |
+| WO3 | walk update (0x430E23, 0x430DCF) | At the tile centre before a step in another direction, and at the end of the path, both offsets are written 0. | Original |
+| WO4 | end node of the walk goals and 18 others (0x42B090, the write at 0x42B16F) | An interrupted walk, a player's or an NPC's, writes both offsets 0 too (not for a killed run). So after any walk the body stands on its tile's centre. A relocation (0x4ACBB0, 0x4ACDB0, 0x4D39A0) writes 0, 0. | Original |
+| WO5 | body rectangle (0x43DFD0), overlays (0x43B390), object colour (0x4DC210, called by 0x442520) | All read the current fields: the tile's screen point + (40, 20) + the offsets. A write clears the colour's valid bit (0x444270), so the light is sampled again at the next draw. | Original |
+| WO6 | planner of goals 3 and 4 (0x426560), other end nodes (0x42B250, 0x42B440, 0x42AFB0, 0x429CD0) | With a non-zero offset the first planned step is forced along the facing (goal 7's planner 0x427730 has no such rule). The end of an attack, cast or stun of an NPC that never walked zeroes the offsets as well; dying does not. | Original (not built, [#5384](https://github.com/Simarglok/arcanum-steamwoven/issues/5384)) |
+
+Reached: 7 of the 2,236 NPCs of the 80 maps that load whole have an offset, at most 19 px (Bates mansion 1, crematorium 3, Tarant sewers 3; `AreaNpcOffsetCensusRealDataTests`);
+the main map loads by windows and was not counted.
+
+Steamwoven: `AreaAiMover.Rest` holds what is left of the map data's offset; the body, its order, its light, its carried light and its sight and fire lines use it (WO1 to WO5). Both
+rule modes follow the original. The drop at a change of direction comes when the next step starts, and at a walk's end in the frame its run is over. Before this task the offset stayed for good.

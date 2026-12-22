@@ -52,7 +52,9 @@ public partial class TerrainViewerApp
                 if (absent?.Contains(row.Key) == true) continue;
                 if (poses.TryGetValue(row.Key, out var pose) && row.WorldX is { } baseX && row.WorldY is { } baseY)
                 {
-                    var (cx, cy, ox, oy) = AreaCritterLights.Stand(baseX, baseY, 0, 0, pose);
+                    // ARC-RENDER-5144: the pose is the shift from the body's T0 place, which has the map data's offset.
+                    var offset = new AreaAiNpc(lit.Owner, row, default).MapOffset;
+                    var (cx, cy, ox, oy) = AreaCritterLights.Stand(baseX, baseY, offset.X, offset.Y, pose);
                     stood = AreaEyeCandyLights.ToLight(lit, cx, cy, ox, oy, row.Key);
                 }
                 else if (EyeCandyCell(session, lit.Owner) is { } live)
