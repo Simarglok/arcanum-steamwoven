@@ -48,7 +48,22 @@ public static class AreaSaveListArtLayout
     /// <summary>The scroll bar's rectangle (0x5C4798, the window's (213, 111, 12 × 232)) and the rectangle its wheel acts on
     /// (0x64C274: the window's (34, 110, 195 × 232)) on the screen.</summary>
     public static (int X, int Y, int Width, int Height) ScrollBar { get; } = (213, WindowTop + 111, 12, 232);
+    public const int ArrowPressSound = AreaCharacterSheetSchemesLayout.ArrowPressSound, ArrowReleaseSound = AreaCharacterSheetSchemesLayout.ArrowReleaseSound;
     public static (int X, int Y, int Width, int Height) WheelArea { get; } = (34, WindowTop + 110, 195, 232);
+
+    /// <summary>ARC-UI-3511 (ledger OF5, ALP10, MW17a): the shared scroll bar widget's arts (the two arrows and the thumb's three parts, as the sheet's schemes bar).</summary>
+    public const int UpArrowArt = AreaCharacterSheetSchemesLayout.UpArrowArt, DownArrowArt = AreaCharacterSheetSchemesLayout.DownArrowArt,
+        ThumbTopArt = AreaCharacterSheetSchemesLayout.ThumbTopArt, ThumbMiddleArt = AreaCharacterSheetSchemesLayout.ThumbMiddleArt,
+        ThumbBottomArt = AreaCharacterSheetSchemesLayout.ThumbBottomArt;
+
+    /// <summary>The bar of both windows (0x541F20 and 0x543380 fill the descriptor at 0x64C260 and call 0x5804E0): the rectangle <see cref="ScrollBar"/>, the value
+    /// from 0 to <see cref="MaxScrollTop"/> (the descriptor's largest is the row count less eleven, at least 0, so a few saves give a full-length thumb), one step a row,
+    /// the page (5) and wheel (3) steps the widget's defaults, the wheel rectangle <see cref="WheelArea"/>; the value is the scroll top.</summary>
+    public static AreaSheetScrollBar MakeBar(int rows, int top, AreaScrollArrows arrows)
+    {
+        var (x, y, width, height) = ScrollBar;
+        return new(x, y, width, height, 0, MaxScrollTop(rows), 1, top, arrows, WheelArea);
+    }
 
     /// <summary>The bottom strip's three windows (0x5C3680; MW1), each drawn from the same part of 335.</summary>
     public static IReadOnlyList<(int X, int Y, int Width, int Height)> BottomStripParts { get; } =
@@ -68,7 +83,7 @@ public static class AreaSaveListArtLayout
     public const int TitleFontArt = AreaTextFontLayout.TitleArt;
 
     public static IReadOnlyList<int> ArtNumbers { get; } = [BackgroundArt, TopStripArt, BottomStripArt, ConfirmArt, BackArt, DeleteArt, FontArt, LensArt, ToggleArt, CoverArt,
-        TitleFontArt, .. MessageArtNumbers];
+        TitleFontArt, UpArrowArt, DownArrowArt, ThumbTopArt, ThumbMiddleArt, ThumbBottomArt, .. MessageArtNumbers];
 
     /// <summary>ARC-UI-067: the toggle's top-left (table 0x5C45D8, flag 0: the screen's point; MW25) and the lens's rectangle
     /// (0x5C4780, the window's (84, 10, 89 × 89)) on the screen.</summary>

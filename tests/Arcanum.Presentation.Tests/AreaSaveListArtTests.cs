@@ -18,7 +18,7 @@ public sealed class AreaSaveListArtTests
     [TestMethod]
     public void The_window_reads_the_originals_art()
     {
-        CollectionAssert.AreEqual(new[] { 745, 336, 335, 321, 323, 32, 229, 746, 747, 748, 27, 354, 444 }, AreaSaveListArtLayout.ArtNumbers.ToArray());
+        CollectionAssert.AreEqual(new[] { 745, 336, 335, 321, 323, 32, 229, 746, 747, 748, 27, 317, 318, 238, 787, 240, 354, 444 }, AreaSaveListArtLayout.ArtNumbers.ToArray());
         Assert.AreEqual((42, 161, 145, 213), AreaSaveListArtLayout.List, "MW13: the window's (42, 120) below the top strip");
         Assert.AreEqual((281, 96, 468, 300), AreaSaveListArtLayout.Preview);
         Assert.AreEqual((213, 152, 12, 232), AreaSaveListArtLayout.ScrollBar);
@@ -60,6 +60,34 @@ public sealed class AreaSaveListArtTests
         Assert.AreEqual(0, AreaSaveListArtLayout.ScrollTop(3, 2, 5));
         Assert.AreEqual(0, AreaSaveListArtLayout.MaxScrollTop(11));
         Assert.AreEqual(1, AreaSaveListArtLayout.MaxScrollTop(12));
+    }
+
+    [TestMethod]
+    public void The_scroll_bar_is_the_shared_widget_over_the_scroll_top()
+    {
+        var arrows = new AreaScrollArrows(11, 15, 11, 14);
+        // 0x5C4798: the window's (213, 111, 12 x 232), on the screen 41 lower; the value is the scroll top, 0 to the rows less eleven.
+        var few = AreaSaveListArtLayout.MakeBar(3, 0, arrows);
+        Assert.AreEqual((213, 152, 12, 232), (few.X, few.Y, few.Width, few.Height));
+        Assert.AreEqual((0, 0), (few.Minimum, few.Maximum), "a few saves: the bar is drawn with a thumb as long as the track");
+        Assert.AreEqual(232 - 15 - 14, few.ThumbLength);
+        var many = AreaSaveListArtLayout.MakeBar(30, 4, arrows);
+        Assert.AreEqual(19, many.Maximum);
+        Assert.AreEqual(4, many.Value);
+        Assert.AreEqual(AreaSaveListArtLayout.WheelArea, many.Wheel);
+        var changes = new List<int>();
+        many.Changed += changes.Add;
+        many.Turn(-1);
+        many.PressArrow(up: true);
+        many.PressTrack(above: false);
+        CollectionAssert.AreEqual(new[] { 7, 6, 11 }, changes, "the wheel moves three rows, an arrow one, the track five");
+        Assert.AreEqual(AreaSheetScrollBar.Part.Up, many.PartAt(218, 155));
+        Assert.AreEqual(AreaSheetScrollBar.Part.Down, many.PartAt(218, 152 + 232 - 3));
+        many.Turn(1);
+        many.Turn(1);
+        many.Turn(1);
+        many.Turn(1);
+        Assert.AreEqual(0, many.Value, "the value stays within the range");
     }
 
     [TestMethod]
