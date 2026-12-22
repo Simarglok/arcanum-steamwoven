@@ -39,7 +39,7 @@ An automated run (`--native-smoke`, every smoke) never plays the installed start
 | Per-frame times for a p95 | HUD log |
 | CPU time in macOS libraries (the game's own C# is unnamed; use `dotnet-trace` for that) | Instruments (`xctrace`) |
 | Allocations in Instruments, the Godot editor's Monitors and Visual Profiler | the [profiling package](#profiling-package-arc-dev-3379) |
-| CPU time of the game's C# methods by name | `dotnet-trace` ([below](#net-cpu-stacks-dotnet-trace-works-arc-dev-3391)) |
+| Where the game's C# methods spend (wall) time, by name | `dotnet-trace` ([below](#net-cpu-stacks-dotnet-trace-works-arc-dev-3391)) |
 | Memory of the process | `footprint`, `vmmap` |
 | .NET garbage collections | the `Resources` line of the Ctrl+B report, `ARC_PERF_PROBE=1` ([timing probe](toolchain.md#timing-probe-and-the-perf-stages-arc-dev-367)) |
 
@@ -293,13 +293,15 @@ browser, nothing is uploaded). Its frames read like
 `Arcanum.TerrainViewer!Arcanum.TerrainViewer.TerrainViewerApp.ProcessViewerFrame(float64)` under
 `GodotSharp!Godot.Node.InvokeGodotClassMethod`, with the .NET libraries named too. Limits:
 
+- The samples are **wall-clock time of managed threads**, blocked or waiting threads included: a method that waits can
+  look heavy, so a named stack alone does not prove CPU use (compare with Instruments or Activity Monitor).
 - It sees **managed threads only**: the time spent inside the Godot engine (rendering, physics, native code) is one
   `UNMANAGED_CODE_TIME` frame under the C# method that called it. For engine time use Instruments.
 - The trace grows with the time recorded (3 MB for 8 s on the launcher, more when the game is busy): keep recordings
   short.
-- `--profile gc-collect` (or `--providers Microsoft-Windows-DotNETRuntime:0x1:5`) records the collections too: the
-  runtime's own events work. They are read with PerfView or TraceEvent (Windows tools, not installed here); this page
-  has not decoded them. For collection counts on the Mac use the `Resources` line of the Ctrl+B report.
+- `--profile gc-collect` (or `--providers Microsoft-Windows-DotNETRuntime:0x1:5`) is the documented way to ask for
+  collection events; this page has **not** confirmed that collections were captured (the trace was not decoded, and the
+  launcher run has few collections). They are read with PerfView or TraceEvent (Windows tools, not installed here). For collection counts on the Mac use the `Resources` line of the Ctrl+B report.
 
 ### Why `dotnet-counters` shows nothing (does not work)
 
@@ -315,7 +317,7 @@ browser, nothing is uploaded). Its frames read like
 - The method rundown of that trace lists `NativeRuntimeEventSource` but no method of `RuntimeEventSource`, the managed
   source that publishes `System.Runtime`.
 - The runtimeconfig has no switch that turns event sources off, and the same silence appeared on the player package
-  (#3378), so the entitlements are not the cause.
+  (#3378), so `get-task-allow` (present only in the profiling package) did not change the result.
 
 **Most likely cause (not proven):** Godot starts the .NET runtime itself through the hosting API, not through a managed
 `Main`. The runtime registers its default event sources (`RuntimeEventSource`) in the startup path of a `Main`
