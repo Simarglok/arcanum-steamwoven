@@ -1441,17 +1441,16 @@ GUARDED_STATES = ("queue", "smoke")  # the guard is in the process (ARC-DEV-4491
 
 
 def solo_guard_note(kind: str, guard: str | None, command: Sequence[str] = ()) -> str:
-    """ARC-DEV-4504: the line of a guarded solo run of a game window (a Godot or the packaged game as the command), empty for
-    any other. Observed: with the guard the window is a background-only one and its fps stayed at the display's rate (120-180
-    fps against 340-390 for the same run with the focus), so an fps or frame-time figure of it is capped. `--take-focus`
-    measures the foreground window, and takes the focus for the run."""
+    """ARC-DEV-4504: the line of a guarded solo run of a game window (the executable is a Godot or the packaged game, not
+    headless), empty for any other. Observed: guarded fps stayed at 120-180 against 340-390 for the same run with the focus, so
+    guarded fps and frame times are not comparable with a `--take-focus` run's (the cause was not isolated)."""
     if kind != "solo" or guard not in GUARDED_STATES:
         return ""
     name = Path(command[0]).name if command else ""  # the executable itself, as the guard's own process-name test
     if not name.startswith(("Godot", "Arcanum Steamwoven")) or "--headless" in command:
         return ""
-    return ("focus guard loaded: observed, a background-only window's fps stays at the display rate, so uncapped fps and frame "
-            "time are capped; --take-focus measures the foreground window but takes the focus for the run "
+    return ("focus guard loaded: guarded fps and frame times were not comparable with a --take-focus run's (120-180 against "
+            "340-390 fps); --take-focus measures the foreground window but takes the focus for the run "
             "(docs/workflow/toolchain.md#solo-runs-arc-dev-3443)")
 
 

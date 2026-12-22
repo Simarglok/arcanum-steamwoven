@@ -289,7 +289,7 @@ class SoloGuardNoteTest(unittest.TestCase):
         for guard in ("take-focus", "owner", "other-os", "none", "sip", "replaced", None):
             self.assertEqual(run_queue.solo_guard_note("solo", guard, self.GAME), "")
         self.assertEqual(run_queue.solo_guard_note("window", "queue", self.GAME), "")
-        self.assertEqual(run_queue.solo_guard_note("solo", "queue", ("dotnet", "run", "bench")), "")
+        self.assertEqual(run_queue.solo_guard_note("solo", "queue", ("dotnet", "run", "bench")), "")  # not a game window
         self.assertEqual(run_queue.solo_guard_note("solo", "queue", ("/opt/Godot", "--headless", "--path", "x")), "")
 
 
