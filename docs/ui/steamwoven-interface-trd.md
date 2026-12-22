@@ -423,7 +423,8 @@ runs one inbox batch and writes the outbox. It never writes into the inbox and n
   alpha; every baked length is exactly the master length times the step; two runs give identical bytes; each set has
   a manifest with sizes and hashes. Tool and commands: [toolchain](../workflow/toolchain.md#steamwoven-kit-bake-arc-dev-2460) (`bake.py`, ARC-DEV-2460).
 - **SWI-RUN-2** The runtime takes the step from SWI-LAY-4 and composes the layers of each part (strips, hardware,
-  plates, glyphs, states) inside the composition.
+  plates, glyphs, states) inside the composition. The strips take no end cap (retired by the owner's decision of
+  2026-12-22, SWI-LAY-12).
 - **SWI-RUN-3** A missing part falls back to the HD pack's frame of the original art (the Legacy frame where the pack
   lacks it; the generated chrome that did this before is removed, [#3143](https://github.com/Simarglok/arcanum-steamwoven/issues/3143)), so the HD option always draws a complete interface. The skip is logged once per part
   ([#3475](https://github.com/Simarglok/arcanum-steamwoven/issues/3475)).
