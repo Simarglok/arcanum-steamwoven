@@ -187,6 +187,7 @@ public partial class ViewerToolsApp
         static void ForgetResidentStores()
         {
             AreaResidentFrames.Shared.Clear(); AreaResidentVisuals.Shared.Clear(); AreaResidentEditorRecords.Shared.Clear(); Arcanum.Data.DatArchive.ForgetSharedDirectories(); VerifiedFileMemo.Reset();
+            AreaMapPlans.ForgetMobileDigests(); // ARC-WORLD-4984: the plans' mobile file digests, the same kind of store
         }
         ForgetResidentStores();
         var baselineSamples = await ManagedSamples();
