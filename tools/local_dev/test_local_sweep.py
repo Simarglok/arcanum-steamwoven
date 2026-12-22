@@ -239,6 +239,8 @@ class SweepTests(unittest.TestCase):
         self.assertTrue(rows[1].startswith("local/res3000\tlocal/trash/res3000\t"))
 
     def test_an_interrupt_waits_for_the_row(self):
+        # a job started with & inherits an ignored SIGINT
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
         real = local_sweep._rename
 
         def rename(source, target):
