@@ -33,6 +33,17 @@ public sealed class ObjectWireReaderSlotFilterTests
     }
 
     [TestMethod]
+    public void A_filtered_read_makes_the_same_budget_charges_in_the_same_order_as_the_full_read()
+    {
+        var bytes = PremadeHeroTests.Prototype(6218, Weapon, new Dictionary<int, object> { [0] = 123, [18] = 4096, [63] = new Dictionary<int, int> { [3] = 7, [40] = 9 }, [64] = true });
+        var fullCharges = new List<long>(); var filteredCharges = new List<long>();
+        ObjectWireReader.Read(bytes, Limits, prototype: true, reserve: fullCharges.Add);
+        ObjectWireReader.Read(bytes, Limits, prototype: true, reserve: filteredCharges.Add, onlySlots: [18]);
+        Assert.IsGreaterThan(1, fullCharges.Count);
+        CollectionAssert.AreEqual(fullCharges, filteredCharges);
+    }
+
+    [TestMethod]
     public void A_filtered_read_refuses_what_the_full_read_refuses()
     {
         var bytes = PremadeHeroTests.Prototype(6218, Weapon).Append((byte)0).ToArray();
