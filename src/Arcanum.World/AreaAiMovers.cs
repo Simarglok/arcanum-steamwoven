@@ -24,6 +24,23 @@ public sealed record AreaAiMover(string Entity, AreaObjectKey Key, CellCoord Ori
 
     /// <summary>The step's progress 0..1 at <paramref name="nowMs"/> (1 without a step).</summary>
     public double Progress(long nowMs) => From is null || StepMs <= 0 ? 1 : Math.Clamp((nowMs - StepStartMs) / (double)StepMs, 0, 1);
+
+    /// <summary>Its continuous anchor at <paramref name="nowMs"/> in cells (an integer is a cell's centre).</summary>
+    public (double U, double V) AnchorAt(long nowMs)
+    {
+        var t = Progress(nowMs);
+        var from = From ?? Cell;
+        return (from.X + (Cell.X - from.X) * t, from.Y + (Cell.Y - from.Y) * t);
+    }
+
+    /// <summary>ARC-RENDER-5143: the cell its anchor lies in at <paramref name="nowMs"/>, the object's location in the original: the walk update re-bases a walking
+    /// object on the tile under its anchor (0x4B9420, ledger HL1), so it changes tile half way along a step. A point on the border belongs to the higher cell
+    /// (the floor of 0x4B8730). <see cref="Cell"/>, the goal machine's cell, is the step's destination from its start.</summary>
+    public CellCoord CellAt(long nowMs)
+    {
+        var (u, v) = AnchorAt(nowMs);
+        return new CellCoord((int)Math.Floor(u + 0.5), (int)Math.Floor(v + 0.5));
+    }
 }
 
 /// <summary>
@@ -127,7 +144,7 @@ public sealed class AreaAiMovers
 
     /// <summary>
     /// The movers' T0 body commands (<paramref name="body"/>: the NPC's command on its T0 cell, or null) shifted by the projected offset
-    /// of where it stands at <paramref name="nowMs"/> from its T0 cell, ordered at its cell; frame, flip and visual stay the T0 body's,
+    /// of where it stands at <paramref name="nowMs"/> from its T0 cell, ordered and lit at the cell under its anchor (<see cref="AreaAiMover.CellAt"/>); frame, flip and visual stay the T0 body's,
     /// as for the companions.
     /// </summary>
     public IReadOnlyList<AreaDrawCommand> Commands(Func<AreaObjectKey, AreaDrawCommand?> body, long nowMs)
@@ -138,20 +155,19 @@ public sealed class AreaAiMovers
         {
             if (body(mover.Key) is not { } command) continue;
             // ARC-RENDER-4992: what the walk has left inside the present cell, the offsets the original lights the object at.
-            var t = mover.Progress(nowMs);
-            var from = mover.From ?? mover.Cell;
-            var step = AreaCritterLights.StepOffset(from.X + (mover.Cell.X - from.X) * t - mover.Cell.X, from.Y + (mover.Cell.Y - from.Y) * t - mover.Cell.Y);
+            var (u, v) = mover.AnchorAt(nowMs);
+            var step = AreaCritterLights.StepOffset(u - pose.CellX, v - pose.CellY);
             moved.Add(command with
             {
                 Destination = new TerrainRect(checked(command.Destination.X + pose.ShiftX), checked(command.Destination.Y + pose.ShiftY), command.Destination.Width, command.Destination.Height),
-                MapX = mover.Cell.X, MapY = mover.Cell.Y,
+                MapX = checked((int)pose.CellX), MapY = checked((int)pose.CellY),
                 StepOffsetX = step.X, StepOffsetY = step.Y,
             });
         }
         return moved.AsReadOnly();
     }
 
-    /// <summary>ARC-DEV-353: where each mover stands at <paramref name="nowMs"/> (its cell and its projected shift from the T0 anchor), the
+    /// <summary>ARC-DEV-353: where each mover stands at <paramref name="nowMs"/> (the cell under its anchor, <see cref="AreaAiMover.CellAt"/>, and its projected shift from the T0 anchor), the
     /// pose its body command carries and its carried light (<see cref="AreaCritterLights"/>) is stood by.</summary>
     public IReadOnlyList<AreaCritterPose> Poses(long nowMs) => PosesOf(nowMs).Select(pair => pair.Pose).ToArray();
 
@@ -165,10 +181,10 @@ public sealed class AreaAiMovers
 
     private static AreaCritterPose PoseOf(AreaAiMover mover, long nowMs)
     {
-        var t = mover.Progress(nowMs);
-        var from = mover.From ?? mover.Cell;
-        double du = from.X + (mover.Cell.X - from.X) * t - mover.Origin.X, dv = from.Y + (mover.Cell.Y - from.Y) * t - mover.Origin.Y;
+        var (u, v) = mover.AnchorAt(nowMs);
+        double du = u - mover.Origin.X, dv = v - mover.Origin.Y;
         int px = (int)Math.Round(40 * (dv - du), MidpointRounding.AwayFromZero), py = (int)Math.Round(20 * (du + dv), MidpointRounding.AwayFromZero);
-        return new AreaCritterPose(mover.Key, mover.Cell.X, mover.Cell.Y, px, py);
+        var cell = mover.CellAt(nowMs);
+        return new AreaCritterPose(mover.Key, cell.X, cell.Y, px, py);
     }
 }
