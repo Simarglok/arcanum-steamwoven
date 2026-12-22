@@ -41,6 +41,30 @@ updated.
 owner, who decides. A missing place is skipped. A place that macOS keeps closed to the terminal prints as `unreadable`,
 not as 0.
 
+## Moving outdated data: `./arcanum local-sweep`
+
+`./arcanum local-sweep` (ARC-DEV-4431) lists what the [retention rules](#retention-rules-accepted-2026-12-10) R4, R5,
+R6 and R8 let go from the main checkout's `local/`: one line per move with size, rule and evidence. It is a dry run
+unless `--apply`, which renames each path to `local/trash/<same path below local/>` and adds its row (from, to, size in
+bytes, rule, evidence, date) to `local/trash/MANIFEST.tsv`. It is the only tool that writes `local/trash/`. A rename
+works on one disk only, never copies and never replaces a path; nothing is deleted (R10). A second move of the same path gets the ending `~2`.
+R1 has no part here: `./arcanum tidy --task` removes `work/<TASK>` ([T1](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)),
+and `./arcanum tidy --scratch` removes orphan Claude scratch folders (T3).
+
+- **When a period starts:** when the task's GitHub issue closed, or at the newest write below the path if that is later.
+  Codes from before 2026-11-12 are no issue numbers.
+- **Whose batch (R6):** the issue number in the batch name plus the tasks that hold its files in the image registry; all
+  of them must be closed. The closing of the issue stands for "installed or rejected".
+- **Refused, with the reason:** a path a process has open (`lsof`), one that an open issue (title, text, comments), an
+  open workspace or a tracked file on `origin/main` names (this page and the audit rules do not count; a bare task code
+  is prose, `archive/<TASK>` or the quoted name is the folder), a link, a folder with unreadable files, the only copy of
+  an image marked `final`, and `composites/<TASK>` without images in `archive/<TASK>/`.
+- **Left for the owner:** a path whose task nobody can tell, such as a batch without a number, is listed and stays.
+- `archive/<TASK>/final/` always stays. The image registry keeps the rows of moved files, so
+  `image_archive.py verify` reports them as missing while they are in the quarantine.
+- When GitHub, git or `lsof` does not answer, nothing moves and the command exits 1. `--apply` asks `lsof` and reads the
+  file dates again right before each move.
+
 ## Classes
 
 | Class | Meaning | What happens |
@@ -195,6 +219,7 @@ is a follow-up issue ([below](#scripts-and-rules-still-missing)).
 | Tool | Enforces | Does not |
 | --- | --- | --- |
 | `./arcanum clean` ([build-retention](build-retention.md)) | `artifacts/`: removes only DISPOSABLE and FAILED build payloads and outdated packages | nothing in `local/`, nothing outside `artifacts/` |
+| `./arcanum local-sweep` ([above](#moving-outdated-data-arcanum-local-sweep)) | R4, R5, R6, R8: moves into `local/trash/` with a manifest row (dry run unless `--apply`) | deletes nothing; leaves `work/` to `tidy --task` |
 | `./arcanum tidy` (#4427, [orca](orca.md)) | a worktree's regenerable ignored caches (`bin/` `obj/` `.godot/` `__pycache__/` `.pytest_cache/`, the `local/original-oracle/venv` and `local/hd-font/venv` environments, a `.claude/settings.json` equal to the main checkout's); reports every other ignored path as `blocks Orca cleanup`, `--strict` exits 1; refuses in the main checkout (#4541) | other `local/` data, captures |
 | `hd_pack.py` ([hd-pack](hd-pack.md)) | one writer, backup before every change, `rollback`, `stage` only under `pack-out/`, `backups prune` by R7 (dry run unless `--apply`) | never prunes on its own |
 | `image_archive.py` | one registry of images, `final/` marking, `remove` of one image | no age rule, no sweep of non-final images |
@@ -207,7 +232,7 @@ Each is a GitHub issue (numbers in the PR).
 | # | Missing | Issue |
 | --- | --- | --- |
 | M1 | done by #4430: [`./arcanum local-audit`](#current-inventory-arcanum-local-audit) | #4430 |
-| M2 | `./arcanum local-sweep [--apply]`: moves what R1/R4/R6/R8 name into `local/trash/` with the manifest row, refuses a path that is open, named by an open issue or by a tracked doc; the only tool that writes `local/trash/` | #4431 |
+| M2 | done by #4431: [`./arcanum local-sweep`](#moving-outdated-data-arcanum-local-sweep) (R4, R5, R6, R8) | #4431 |
 | M3 | done by #4432: [`hd_pack.py backups prune`](hd-pack.md#prune-old-backups-arc-dev-4432) (R7) | #4432 |
 | M4 | the `steamwoven-hd` agent and the `steamwoven-kit` rule: write captures into `work/<TASK>/cap*` only, copy accepted results to `masters/` and `archive/.../final/`, run the sweep dry run before `worker_done` | #4433 |
 | M5 | done by #5128: `./arcanum tidy --task TASK` and `--scratch` ([T1-T5](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)) | #4434 |

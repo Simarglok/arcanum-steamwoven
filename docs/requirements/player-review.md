@@ -37,11 +37,9 @@ Multiplayer, a full editor, import of original saves and a full HD library do no
 
 ## Implemented scope at the current snapshot
 
-Snapshot of **2026-11-11**, main `c254e84` (last merged PR #1048); this is a text update from the [matrix](coverage.md), not a new game run. Of 191 requirements, 4 are implemented, 169 partly work in the viewer, 4 are merged without a host, 11 are researched and 3 are not started ([summary](coverage.md#summary)); what is done, working and remaining per line of work is collected in the [snapshot](coverage.md#what-is-done-in-progress-and-left).
+Snapshot of **2026-12-23**, main `9e70655` (PR #5379); this is a text update from the [matrix](coverage.md), not a new game run. Of 191 requirements, 85 are implemented, 97 partly work in the viewer and 9 are researched, all of those network play ([summary](coverage.md#summary)).
 
-The game as a whole does not exist yet, but in the viewer (`./arcanum area`, `./arcanum map NAME`) the following already works: reading and showing any of the 81 maps (the main map as a window), walking, running and jumping, doors, traps, light and time of day, music, ambient sound and voice; talking to NPCs through the original's scripts, barter, the hero's journal, sheet and inventory, the schematics window and item assembly; real-time combat, the turn-based combat circle and NPC AI in the first fight; the spell host (some of the 80 college spells work fully, the rest await their components, see the [magic audit](../research/magic-audit-res-103.md)) and technology records (at least 74 of 83 by the census test, see the [technology audit](../research/technology-audit-res-125.md)); companions, transitions between maps, the main menu, the settings window, the save and load windows, the hero death screen. The player package is built with the `./arcanum package` command.
-
-Not working or unfinished: cutscenes and credits, sleep and the NPC day, random encounters, the creature generator spawner, betting and the newspaper window, some SCR actions and conditions, the fate window and the skills panel, the remaining spell components, network play (deferred in the project), checking on Windows. The detailed list with reasons is in the rows of the [matrix](coverage.md) and in the [missing systems plan](../project/missing-systems-plan.md). Modern resolutions and HiDPI were checked in labs and partly wired into the windows; there is no on-device legibility check.
+What works and what is left per line of work is the [overview](coverage.md#what-is-done-in-progress-and-left) of the matrix; the reasons are in the rows. Network play is deferred by the owner, the Windows package has not been run on Windows, and readability on a small device has not been checked.
 
 ## How to submit corrections
 
