@@ -17,7 +17,7 @@ import time
 ROOT = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True  # ARC-DEV-5019: no __pycache__ after `tidy --apply` (it keeps an Orca workspace)
 sys.path.insert(0, str(ROOT))
-from tools.local_dev import clean, config, daily, launch, local_audit, log_watchdog, main_smoke, manifests, memory_state, menubar, package, qa, run_queue, smoke, start_check, tidy  # noqa: E402
+from tools.local_dev import clean, config, daily, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, package, qa, run_queue, smoke, start_check, tidy  # noqa: E402
 
 LOCAL = ROOT / "tools" / "arcanum-local"
 DEFAULT_GAME_ROOT = Path("/Applications/Arcanum")
@@ -408,6 +408,18 @@ def local_audit_command(_: argparse.Namespace) -> int:
     return 0
 
 
+def local_sweep_command(args: argparse.Namespace) -> int:
+    """ARC-DEV-4431: outdated data of local/ goes to local/trash/ (docs/workflow/local-data.md, R4-R6 and R8)."""
+    main = main_checkout()
+    try:
+        code, lines = local_sweep.sweep(main, local_audit.load_rules(), local_sweep.gather(main, args.apply), time.time(), args.apply)
+    except (local_audit.AuditError, local_sweep.SweepError) as error:
+        print(f"LOCAL-SWEEP FAIL: {error}")
+        return 1
+    print("\n".join(lines))
+    return code
+
+
 def status(_: argparse.Namespace) -> int:
     conf = config.load_config()
     inputs = conf.get("inputs", {}) if isinstance(conf.get("inputs"), dict) else {}
@@ -494,6 +506,9 @@ def parser() -> argparse.ArgumentParser:
     command.set_defaults(func=tidy_command)
     command = commands.add_parser("local-audit", help="read-only inventory of the main checkout's local/ and the project data outside it: size, 30-day growth, last write and class of each folder (ARC-DEV-4430)")
     command.set_defaults(func=local_audit_command)
+    command = commands.add_parser("local-sweep", help="list what the retention rules R4, R5, R6 and R8 let go from the main checkout's local/ (dry run); --apply moves it into local/trash/ with a MANIFEST.tsv row each and deletes nothing (ARC-DEV-4431)")
+    command.add_argument("--apply", action="store_true", help="move the listed paths into local/trash/")
+    command.set_defaults(func=local_sweep_command)
     command = commands.add_parser("clean", help="show which builds and player packages are protected and which are disposable (dry run); --apply removes only the disposable payloads and outdated packages")
     command.add_argument("--apply", action="store_true", help="retire superseded builds, remove the disposable .app payloads and the outdated player packages (previous/)")
     command.add_argument("--json", action="store_true")

@@ -1,0 +1,288 @@
+"""ARC-DEV-4431: local-sweep moves only what the rules let go and never loses a file (synthetic folders only)."""
+from __future__ import annotations
+
+import errno
+import fcntl
+import json
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+from tools.local_dev import local_sweep
+from tools.local_dev.local_audit import Rule, Rules
+from tools.local_dev.local_sweep import Issue, SweepError, World
+
+NOW = 1_800_000_000.0
+DAY = 86400
+RULES = Rules((Rule("res2992", "keep", "a"), Rule("hd-font", "in use", "b"), Rule("steamwoven-ui", "in use", "c")), (), ())
+UI = "steamwoven-ui"
+
+
+class SweepTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.main = Path(temp.name).resolve() / "main"
+        self.local = self.main / "local"
+        self.rows: list[dict] = []
+        self.issues = {n: Issue(False, NOW - 40 * DAY, "2026-11-20") for n in (2000, 2001, 2992, 3000, 3001)}
+        self.texts: dict[int, str] = {}
+        self.workspaces: tuple[str, ...] = ()
+        self.tracked = ""
+        self.held: set[str] | None = set()
+        self.put(f"{UI}/archive/ARC-UI-2000/composite/a.png")
+        self.put(f"{UI}/archive/ARC-UI-2000/final/a.png")
+        self.put(f"{UI}/composites/ARC-UI-2000/a.png")
+        self.put(f"{UI}/outbox/B-KIT-2001/a.png")
+        self.put("res3000/a.bin")
+        self.save()
+
+    def put(self, rel: str, age: float = 50, text: str = "x" * 5000) -> Path:
+        path = self.local / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        os.utime(path, (NOW - age * DAY,) * 2)
+        return path
+
+    def save(self, *rows: dict):
+        self.rows += rows
+        self.put(f"{UI}/archive/registry.jsonl", text="".join(json.dumps(row) + "\n" for row in self.rows))
+
+    def world(self) -> World:
+        return World(self.issues, self.texts, self.workspaces, lambda needles: self.tracked, lambda: self.held)
+
+    def plan(self):
+        return local_sweep.make_plan(self.main, RULES, self.world(), NOW)
+
+    def planned(self) -> set[str]:
+        return {move.item.rel for move in self.plan().moves}
+
+    def reason(self, rel: str) -> str:
+        plan = self.plan()
+        self.assertNotIn(rel, {move.item.rel for move in plan.moves})
+        return {path: why for path, _, why in plan.refused}.get(rel, "")
+
+    def files(self) -> dict[str, str]:
+        return {p.relative_to(self.local).as_posix(): p.read_text() for p in self.local.rglob("*") if p.is_file()}
+
+    def run_sweep(self, apply: bool):
+        return local_sweep.sweep(self.main, RULES, self.world(), NOW, apply)
+
+    ALL = {f"{UI}/archive/ARC-UI-2000/composite", f"{UI}/composites/ARC-UI-2000", f"{UI}/outbox/B-KIT-2001", "res3000"}
+
+    def test_dry_run_lists_size_and_rule_and_changes_nothing(self):
+        before = self.files()
+        code, lines = self.run_sweep(False)
+        self.assertEqual((0, before, False), (code, self.files(), (self.local / "trash").exists()))
+        for rel, rule in zip(sorted(self.ALL), ("R8", "R4", "R5", "R6")):
+            self.assertTrue(any(f"MB  {rule}  local/{rel}  (" in line for line in lines), (rel, lines))
+        self.assertIn("LOCAL-SWEEP 4 moves", lines[-1])
+        self.assertNotIn(str(self.main), "\n".join(lines))
+
+    def test_apply_moves_with_a_manifest_row_and_loses_no_file(self):
+        before = self.files()
+        code, lines = self.run_sweep(True)
+        after = self.files()
+        manifest = after.pop("trash/MANIFEST.tsv").splitlines()
+        self.assertEqual(0, code)
+        self.assertEqual(before, {name.removeprefix("trash/"): text for name, text in after.items()})
+        self.assertIn(f"{UI}/archive/ARC-UI-2000/final/a.png", after)
+        self.assertEqual(local_sweep.HEADER.rstrip("\n"), manifest[0])
+        rows = [line.split("\t") for line in manifest[1:]]
+        self.assertEqual({(f"local/{rel}", f"local/trash/{rel}") for rel in self.ALL}, {(row[0], row[1]) for row in rows})
+        self.assertTrue(all(len(row) == 6 and int(row[2]) > 0 for row in rows))
+        self.assertIn("moved 4, failed 0", lines[-1])
+
+    def test_a_second_move_of_a_path_keeps_the_first(self):
+        self.run_sweep(True)
+        self.put("res3000/a.bin", text="second")
+        self.run_sweep(True)
+        self.assertEqual("second", (self.local / "trash/res3000~2/a.bin").read_text())
+        self.assertEqual("x" * 5000, (self.local / "trash/res3000/a.bin").read_text())
+        self.assertEqual(1, (self.local / "trash/MANIFEST.tsv").read_text().count("from\t"))
+
+    def test_periods_run_from_the_close_and_from_the_last_write(self):
+        self.issues[2000] = Issue(False, NOW - 29 * DAY, "2026-11-20")
+        self.issues[2001] = Issue(False, NOW - 13 * DAY, "2026-11-20")
+        self.put("res3000/new.bin", 13)
+        self.assertEqual((set(), 4), (self.planned(), self.plan().waiting))
+        self.issues[2000] = Issue(False, NOW - 30 * DAY, "2026-11-20")
+        self.issues[2001] = Issue(False, NOW - 14 * DAY, "2026-11-20")
+        self.assertEqual(self.ALL - {"res3000"}, self.planned())
+
+    def test_an_open_unknown_or_old_code_issue_keeps_its_folder(self):
+        self.issues[3000] = Issue(True, 0, "2026-11-20")
+        self.issues[2001] = Issue(False, NOW - 90 * DAY, "2026-11-11")
+        del self.issues[2000]
+        plan = self.plan()
+        self.assertEqual(([], 1), (plan.moves, plan.waiting))
+        self.assertIn(f"{UI}/outbox/B-KIT-2001", plan.unknown)
+
+    def test_a_path_open_in_a_process_is_refused(self):
+        self.held = {str(self.local / "RES3000/a.bin"), str(self.local / f"{UI}/outbox/B-KIT-2001")}
+        self.assertEqual("a process has it open", self.reason("res3000"))
+        self.assertEqual("a process has it open", self.reason(f"{UI}/outbox/B-KIT-2001"))
+        self.assertIn(f"{UI}/composites/ARC-UI-2000", self.planned())
+
+    def test_a_path_an_open_issue_names_is_refused(self):
+        self.texts = {9: "see `local/res3000/`", 10: "ARC-UI-2000 did it; keep archive/ARC-UI-2000/final/a.png", 11: "B-KIT-2001-b"}
+        self.assertEqual("open issue #9 names it", self.reason("res3000"))
+        self.assertEqual(self.ALL - {"res3000"}, self.planned())  # a task code in prose, final/ and a longer name hold nothing
+        self.texts = {10: "archive/ARC-UI-2000/composite/a.png"}
+        self.assertEqual("open issue #10 names it", self.reason(f"{UI}/archive/ARC-UI-2000/composite"))
+
+    def test_a_path_of_an_open_workspace_is_refused(self):
+        self.workspaces = ("arc-ui-3000-again", "arc-ui-20001")
+        self.assertEqual("open workspace arc-ui-3000-again", self.reason("res3000"))
+        self.assertEqual(self.ALL - {"res3000"}, self.planned())
+
+    def test_a_path_a_tracked_file_names_is_refused(self):
+        self.tracked = 'run local/res3000/tool.py\nDIR = ROOT / "ARC-UI-2000"\n'
+        for rel in ("res3000", f"{UI}/archive/ARC-UI-2000/composite", f"{UI}/composites/ARC-UI-2000"):
+            self.assertEqual("a tracked file on origin/main names it", self.reason(rel))
+
+    def test_links_are_refused(self):
+        outside = self.main / "outside"
+        outside.mkdir()
+        (self.local / "res3001").symlink_to(outside)
+        self.assertIn("link", self.reason("res3001"))
+        (self.local / f"{UI}/composites").rename(self.main / "moved")
+        (self.local / f"{UI}/composites").symlink_to(self.main / "moved")
+        self.assertIn("link", self.reason(f"{UI}/composites/ARC-UI-2000"))
+
+    def test_the_only_copy_of_a_final_image_stays(self):
+        self.save({"task": "ARC-UI-2001", "file": "outbox/B-KIT-2001/a.png", "status": "final", "sha256": "1", "location": "pipeline"},
+                  {"task": "ARC-UI-2000", "file": "composite/a.png", "status": "final", "sha256": "2", "location": "archive"})
+        self.assertIn("(R3)", self.reason(f"{UI}/outbox/B-KIT-2001"))
+        self.assertIn("(R3)", self.reason(f"{UI}/archive/ARC-UI-2000/composite"))
+        self.save({"task": "ARC-UI-2000", "file": "final/a.png", "status": "final", "sha256": "2", "location": "archive"})
+        self.assertIn(f"{UI}/archive/ARC-UI-2000/composite", self.planned())
+
+    def test_a_composite_without_an_archive_copy_stays(self):
+        self.put(f"{UI}/composites/ARC-UI-3001/a.png")
+        self.assertIn("(R5)", self.reason(f"{UI}/composites/ARC-UI-3001"))
+
+    def test_an_unreadable_registry_keeps_every_kit_path(self):
+        self.put(f"{UI}/archive/registry.jsonl", text="{broken")
+        self.assertEqual({"res3000"}, self.planned())
+
+    def test_a_batch_belongs_to_every_task_that_holds_its_files(self):
+        self.put(f"{UI}/inbox/B-PLAIN/batch.json")
+        self.assertIn(f"{UI}/inbox/B-PLAIN", self.plan().unknown)
+        self.save({"task": "ARC-UI-3001", "file": "outbox/B-PLAIN/a.png", "status": "intermediate", "sha256": "1", "location": "pipeline"})
+        self.assertIn(f"{UI}/inbox/B-PLAIN", self.planned())
+        self.issues[3001] = Issue(True, 0, "2026-11-20")
+        self.assertNotIn(f"{UI}/inbox/B-PLAIN", self.planned())
+
+    def test_kept_classes_work_folders_and_the_trash_are_no_candidates(self):
+        for rel in ("res2992/a", "hd-font/a", f"{UI}/work/ARC-UI-2000/a", f"{UI}/masters/a", "trash/res3001/a"):
+            self.put(rel)
+        plan = self.plan()
+        self.assertEqual(self.ALL, {move.item.rel for move in plan.moves})
+        self.assertEqual(([], []), (plan.refused, plan.unknown))
+
+    def test_no_lsof_answer_moves_nothing(self):
+        self.held = None
+        before = self.files()
+        with self.assertRaises(SweepError):
+            self.run_sweep(True)
+        self.assertEqual(before, self.files())
+
+    def test_a_path_opened_after_the_plan_stays(self):
+        world, answers = self.world(), [set(), {str(self.local / "res3000/a.bin")}]
+        world.open_paths = lambda: answers.pop(0)
+        _, lines = local_sweep.sweep(self.main, RULES, world, NOW, True)
+        self.assertTrue((self.local / "res3000/a.bin").is_file())
+        self.assertIn("moved 3, failed 0", lines[-1])
+
+    def test_another_disk_fails_the_move_and_keeps_the_path(self):
+        before = self.files()
+        with mock.patch.object(local_sweep.os, "rename", side_effect=OSError(errno.EXDEV, "Cross-device link")):
+            code, lines = self.run_sweep(True)
+        after = self.files()
+        self.assertEqual(local_sweep.HEADER, after.pop("trash/MANIFEST.tsv"))
+        self.assertEqual((1, before), (code, after))
+        self.assertIn("moved 0, failed 4", lines[-1])
+
+    def test_a_move_without_its_row_is_undone(self):
+        before = self.files()
+        with mock.patch.object(local_sweep.os, "fsync", side_effect=OSError(errno.ENOSPC, "No space")), self.assertRaises(SweepError):
+            self.run_sweep(True)
+        after = self.files()
+        after.pop("trash/MANIFEST.tsv")
+        self.assertEqual(before, after)
+
+    def test_a_foreign_manifest_a_linked_trash_and_a_running_sweep_stop_it(self):
+        self.put("trash/MANIFEST.tsv", text="other\n")
+        with self.assertRaises(SweepError):
+            self.run_sweep(True)
+        (self.local / "trash/MANIFEST.tsv").write_text(local_sweep.HEADER)
+        with (self.local / "trash/MANIFEST.tsv").open("a") as other:
+            fcntl.flock(other, fcntl.LOCK_EX)
+            with self.assertRaises(SweepError):
+                self.run_sweep(True)
+        (self.local / "trash").rename(self.main / "elsewhere")
+        (self.local / "trash").symlink_to(self.main / "elsewhere")
+        with self.assertRaises(SweepError):
+            self.run_sweep(True)
+        self.assertTrue((self.local / "res3000/a.bin").is_file())
+
+    def test_a_missing_local_is_a_normal_state(self):
+        code, lines = local_sweep.sweep(self.main / "none", RULES, self.world(), NOW, True)
+        self.assertEqual(0, code)
+        self.assertIn("LOCAL-SWEEP 0 moves", lines[-1])
+
+
+class GatherTests(unittest.TestCase):
+    def test_facts_come_from_github_git_and_the_tracked_files_of_main(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve() / "repo"
+            (root / "docs/workflow").mkdir(parents=True)
+            (root / "reader.txt").write_text("uses res3000\n")
+            (root / "docs/workflow/local-data.md").write_text("lists res3001\n")
+
+            def git(*args):
+                subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t", *args], check=True, capture_output=True)
+            git("init", "-q")
+            git("add", ".")
+            git("commit", "-qm", "a")
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            git("worktree", "add", "-q", "-b", "arc-ui-3000-x", str(root.parent / "space"))
+
+            def issues(state, fields):
+                if state == "open":
+                    return [{"number": 1, "title": "t", "body": None, "comments": [{"body": "res3000"}]}]
+                return [{"number": 1, "state": "OPEN", "closedAt": None, "createdAt": "2026-12-01T00:00:00Z"},
+                        {"number": 2, "state": "CLOSED", "closedAt": "1970-01-02T00:00:00Z", "createdAt": "2026-12-01T00:00:00Z"}]
+            with mock.patch.object(local_sweep, "_issues", issues):
+                world = local_sweep.gather(root, False)
+            self.assertEqual({1: Issue(True, 0.0, "2026-12-01"), 2: Issue(False, DAY, "2026-12-01")}, world.issues)
+            self.assertIn("res3000", world.open_issue_texts[1])
+            self.assertEqual(("space", "refs/heads/arc-ui-3000-x"), world.workspaces)
+            self.assertEqual("uses res3000\n", world.tracked({"res3000", "res3001"}))
+            self.assertEqual("", world.tracked({"nothing-here"}))
+
+    def test_a_failed_command_stops_the_sweep(self):
+        for command in (["false"], ["/no/such/tool"]):
+            with self.subTest(command), self.assertRaises(SweepError):
+                local_sweep._run(command)
+
+
+class LauncherTests(unittest.TestCase):
+    def test_the_launcher_is_a_dry_run_unless_apply(self):
+        project = runpy.run_path(str(Path(__file__).resolve().parents[2] / "arcanum"), run_name="arcanum")
+        for words, apply in ((["local-sweep"], False), (["local-sweep", "--apply"], True)):
+            arguments = project["parser"]().parse_args(words)
+            with mock.patch.object(local_sweep, "gather", return_value="world") as gather, \
+                    mock.patch.object(local_sweep, "sweep", return_value=(0, ["row"])) as sweep, mock.patch("builtins.print"):
+                self.assertEqual(0, arguments.func(arguments))
+            self.assertEqual((project["main_checkout"](), apply), gather.call_args.args)
+            self.assertEqual((project["main_checkout"](), "world", apply), (sweep.call_args.args[0], sweep.call_args.args[2], sweep.call_args.args[4]))
+
+
+if __name__ == "__main__":
+    unittest.main()
