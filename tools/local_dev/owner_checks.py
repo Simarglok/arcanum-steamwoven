@@ -35,11 +35,6 @@ SECTION_CODE = re.compile(r"^(ARC-[A-Z]+-\d+)(?=\s|$)")
 # the status word, then nothing or a note that starts with ( or [ (a space may come before it)
 STATUS = re.compile(r"^(" + "|".join(STATUSES) + r")(?:\s*([(\[].*))?$", re.DOTALL)
 COLUMNS = ("#", "Step", "Expected", "Status")
-# Known row variants of the list as it stands on 2026-11-15 (the existing rows are not changed by ARC-DEV-2186):
-# a row of a section that follows a break of its table (a blank line and bullets) continues that table, and a row
-# whose number the section already uses is read as the next free number. The repeat below is the only one; any other
-# repeated number is a problem, and the entry goes when the row is renumbered (issue #2193).
-KNOWN_REPEATS = frozenset({("ARC-UI-1364", 4)})
 
 
 @dataclass(frozen=True)
@@ -170,7 +165,8 @@ def parse(text: str) -> Parsed:
             continue
         cells = split_row(raw)
         if cells is None:
-            state = "none"           # a table ends at the first line that is not a row
+            state = "none"           # a table ends at the first line that is not a row; a row after it needs its own header
+            had_table = False
             continue
         if not code:
             # a table row outside a coded section
@@ -215,11 +211,8 @@ def _read_row(cells: list[str], line: int, code: str, title: str, section_line: 
             ok = False
             problems.append(Problem(line, f"bad step id: '{number_cell}' (the # cell is the row number k, giving {code}#k)"))
     if ok and number in seen:
-        if (code, number) in KNOWN_REPEATS:
-            number = max(seen) + 1
-        else:
-            ok = False
-            problems.append(Problem(line, f"step id {code}#{number} repeats the row at line {seen[number]}"))
+        ok = False
+        problems.append(Problem(line, f"step id {code}#{number} repeats the row at line {seen[number]}"))
     if not step_text:
         ok = False
         problems.append(Problem(line, "missing Step text"))

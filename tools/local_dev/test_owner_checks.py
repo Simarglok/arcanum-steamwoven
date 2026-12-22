@@ -102,18 +102,13 @@ class ParseTests(unittest.TestCase):
         self.assertEqual([], parsed.problems)
         self.assertEqual(["ARC-DEV-100#1"], [s.id for s in parsed.steps])
 
-    def test_a_row_after_a_break_continues_the_table_and_a_known_repeat_takes_the_next_number(self) -> None:
+    def test_a_row_after_a_break_needs_its_own_header_and_a_repeated_number_is_a_problem(self) -> None:
         rows = "| 1 | A. | B. | open |\n| 2 | C. | D. | open |\n\n- A note.\n\n| 2 | E. | F. | open |\n"
-        # a repeat that is not known stays a problem
         parsed = oc.parse(section(rows=rows))
         self.assertEqual(1, len(parsed.problems))
-        known = oc.parse(section("ARC-UI-1364", "| 1 | A. | B. | open |\n| 4 | C. | D. | open |\n\n- A note.\n\n| 4 | E. | F. | open |\n"))
-        self.assertEqual([], known.problems)
-        self.assertEqual(["ARC-UI-1364#1", "ARC-UI-1364#4", "ARC-UI-1364#5"], [s.id for s in known.steps])
-        # a continuation with a new number is fine
-        cont = oc.parse(section(rows="| 1 | A. | B. | open |\n\n- A note.\n\n| 2 | E. | F. | open |\n"))
-        self.assertEqual([], cont.problems)
-        self.assertEqual(2, len(cont.steps))
+        repeat = oc.parse(section(rows="| 1 | A. | B. | open |\n| 1 | E. | F. | open |\n"))
+        self.assertEqual(1, len(repeat.problems))
+        self.assertIn("repeats the row", repeat.problems[0].message)
 
     def test_the_same_number_in_two_sections_is_two_steps(self) -> None:
         parsed = oc.parse(section("ARC-DEV-1") + section("ARC-DEV-2"))
