@@ -104,6 +104,19 @@ public partial class ViewerToolsApp
             if (metalHud)
             {
                 await WindowShot("window-hud");
+                // ARC-DEV-3412: a resize of the window moves the HUD again (the frame loop places it for the new size).
+                if (DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Windowed)
+                {
+                    var size = DisplayServer.WindowGetSize();
+                    var smaller = new Vector2I(Math.Max(640, size.X * 3 / 4), Math.Max(480, size.Y * 3 / 4));
+                    DisplayServer.WindowSetSize(smaller);
+                    await Frames(10);
+                    Require(_metalHudPlace.Window == DisplayServer.WindowGetSize(), $"the HUD was placed again for the resized window: {_metalHudPlace.Window} now {DisplayServer.WindowGetSize()}");
+                    await WindowShot("window-hud-resized");
+                    DisplayServer.WindowSetSize(size);
+                    await Frames(10);
+                    Require(_metalHudPlace.Window == DisplayServer.WindowGetSize(), "the HUD was placed again for the restored window");
+                }
                 Chord();
                 Require(_perfMode == PerfOverlayMode.Off && _perfMeter is null && !panel.IsShown, "Ctrl+F on the HUD turns everything off");
             }
