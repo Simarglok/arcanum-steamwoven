@@ -285,7 +285,7 @@ public partial class TerrainCanvas
         var pack = source.Pack is { } p ? $"pack {p.Id} {p.Scale}x {p.Review.ToString().ToLowerInvariant()}" : "no pack";
         var stats = _area is not null ? AreaHdStats : WorldHdStats;
         if (!WorldSpritesFromPack) return $"visual HD (relit look on; world art Legacy): {stats.Format()}" + switching;
-        return $"visual HD {pack}: {stats.Format()}, HD textures {HdResidentCount}/{HdResidentBytes} bytes, decoding {source.PendingCount}{(_area is not null && AreaChunkLevel != 0 ? "; terrain Legacy below zoom 1" : "")}" + switching;
+        return $"visual HD {pack}: {stats.Format()}, HD textures {HdResidentCount}/{HdResidentBytes} bytes, decoding {source.PendingCount}{(_area is not null && _areaChunkLevel != 0 ? "; terrain Legacy below zoom 1" : "")}" + switching;
     }
 }
 
