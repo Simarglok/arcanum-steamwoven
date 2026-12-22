@@ -1,0 +1,30 @@
+# ARC-SCRIPT-5362: quest state reachability on the installed 1.0.7.4 module; docs/workflow/completability-checks.md says what each line counts and why each finding is a data fact.
+# Written by QuestStateReachRealDataTests with ARC_PINS_WRITE=1; identifiers and counts only.
+count scripts|2399
+count dialog-files|697
+count dialog-files-with-entry|641
+count unread|4
+count roots|1809
+count quests|156
+count quests-never-written|1
+count dialog-writes-without-state|2
+count computed-states|0
+count states-named-by-script|150
+count states-named-by-dialog|457
+count written-states|567
+count reachable-states|556
+count quests-set-by-script|118
+count script-writes|167
+count quests-set-by-dialog|155
+count dialog-writes|471
+quest-state-unreachable 1006:3|scr 1024
+quest-state-unreachable 1007:3|scr 1025
+quest-state-unreachable 1043:6|scr 2185
+quest-state-unreachable 1052:6|scr 2153
+quest-state-unreachable 1097:6|scr 1501
+quest-state-unreachable 1121:1|dlg 1737
+quest-state-unreachable 1121:2|dlg 1737
+quest-state-unreachable 1121:6|scr 2246
+quest-state-unreachable 1124:1|dlg 1735
+quest-state-unreachable 1124:2|dlg 1735
+quest-state-unreachable 1131:6|scr 2133
