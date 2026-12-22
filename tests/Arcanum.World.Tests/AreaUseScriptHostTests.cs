@@ -26,11 +26,11 @@ public sealed class AreaUseScriptHostTests
     // A row with a use slot (point 1: local flags, counters, script) and a name number; spell flags when given.
     private static AreaObjectRecord Row(int index, int type, int script, int name, uint spellFlags = 0, int map = 1) => Row(Key(index, map), type, script, name, spellFlags);
 
-    private static AreaObjectRecord Row(AreaObjectKey key, int type, int script, int name, uint spellFlags = 0)
+    private static AreaObjectRecord Row(AreaObjectKey key, int type, int script, int name, uint spellFlags = 0, int point = ScrPoint.Use)
     {
         var fields = new List<AreaFieldValue>
         {
-            new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new AreaSparseElement(ScrPoint.Use, [0, 0, script])], null),
+            new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new AreaSparseElement(point, [0, 0, script])], null),
             new(21, AreaPresence.Value, AreaValueOrigin.Instance, name, [], null),
             new(19, AreaPresence.Value, AreaValueOrigin.Instance, spellFlags, [], null),
         };
@@ -248,6 +248,43 @@ public sealed class AreaUseScriptHostTests
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent? content, params AreaObjectRecord[] shown) =>
         new(session, 1, shown, [Inventory()], content);
+
+    // ARC-SCRIPT-3559: an NPC row with a script at one attachment point.
+    private static AreaObjectRecord RowAt(int index, int point, int script) => Row(Key(index), 16, script, 9000, 0, point);
+
+    [TestMethod]
+    public void A_pre_dispatch_rejection_at_a_known_slot_records_its_script_and_point()
+    {
+        // ARC-SCRIPT-3559 (AC1): with no script content, every entry that reads the slot first rejects before the dispatch and
+        // the run-time record names the slot's script and point, not script 0 and no point.
+        using var session = ConversationSessionFixture.Create();
+        var victim = new ScrObjectRef(1, Entity(2));
+        var cases = new (string Name, int Point, Func<AreaUseScriptHost, AreaObjectRecord, AreaScriptedUse> Run)[]
+        {
+            ("CaughtThief", ScrPoint.CaughtThief, (h, r) => h.RunCaughtThief(Entity(2), victim, session.Rules.Scripts)),
+            ("WillKos", ScrPoint.WillKos, (h, r) => h.RunWillKos(r, victim, session.Rules.Scripts)),
+            ("TakingDamage", ScrPoint.TakingDamage, (h, r) => h.RunTakingDamage(Entity(2), null, session.Rules.Scripts)),
+            ("CombatPoint", ScrPoint.Drop, (h, r) => h.RunCombatPoint(ScrPoint.Drop, new(1, Entity(2)), null, null, session.Rules.Scripts)),
+            ("LeaderSleeping", ScrPoint.LeaderSleeping, (h, r) => h.RunLeaderSleeping(Entity(2), session.Rules.Scripts)),
+            ("Dying", ScrPoint.Dying, (h, r) => h.RunDying(Entity(2), null, session.Rules.Scripts)),
+            ("DangerPoint", ScrPoint.EnterCombat, (h, r) => h.RunDangerPoint(ScrPoint.EnterCombat, Entity(2), null, session.Rules.Scripts)),
+            ("CombatPassPoint", ScrPoint.StartCombat, (h, r) => h.RunCombatPassPoint(ScrPoint.StartCombat, Entity(2), null, session.Rules.Scripts)),
+            ("LeaderKilling", ScrPoint.LeaderKilling, (h, r) => h.RunLeaderKilling(Entity(2), Entity(3), victim, session.Rules.Scripts)),
+            ("Unlock", ScrPoint.Unlock, (h, r) => h.RunUnlock(Entity(2), victim, session.Rules.Scripts)),
+            ("Raise", ScrPoint.Raise, (h, r) => h.RunRaise(Entity(2), null, session.Rules.Scripts)),
+            ("Bust", ScrPoint.Bust, (h, r) => h.RunBust(Entity(2), null, session.Rules.Scripts)),
+            ("Destroy", ScrPoint.Destroy, (h, r) => h.RunDestroyPoint(Entity(2), session.Rules.Scripts)),
+            ("Examine", ScrPoint.Examine, (h, r) => h.RunExamine(r, session.Rules.Scripts)),
+            ("UseScript", ScrPoint.Use, (h, r) => h.RunUseScript(Entity(2), null, null, session.Rules.Scripts)),
+        };
+        foreach (var (name, point, run) in cases)
+        {
+            var row = RowAt(2, point, 900 + point);
+            var ran = run(Host(session, null, row), row);
+            Assert.AreEqual(AreaScriptedUseOutcome.ContentUnavailable, ran.Outcome, name);
+            Assert.IsTrue(ScrRefusalRecord.Shared.Entries().Any(e => e.Reason == ran.Detail && e.Script == 900 + point && e.Point == point), name + ": the rejection names its script and point");
+        }
+    }
 
     [TestMethod]
     public void A_use_script_is_a_trap_by_its_header_flags()
