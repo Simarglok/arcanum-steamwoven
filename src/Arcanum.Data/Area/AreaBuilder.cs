@@ -200,10 +200,10 @@ public sealed partial class AreaDataOwner
             {
                 token.ThrowIfCancellationRequested();
                 if (index >= _limits.MaxAggregateRecords) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Aggregate, offset, index);
+                using var wire = new AreaOwnership(_budget);
                 // ARC-WORLD-5149: the scan keeps only each record's location (slot 1) and holder; a record that stands in the window is read in full below.
-                // The scan's wire charge (the same amounts as a full read) is released before that full read, so one record holds one charge at a time.
-                ObjectWireRecord record;
-                using (var scan = new AreaOwnership(_budget)) record = ReadWire(bytes.AsSpan(offset), AreaStage.Aggregate, offset, index, ownership: scan, onlySlots: AggregateScanSlots);
+                // The scan makes the same charges a full read makes and this scope holds them as before, so the full read below charges nothing again.
+                var record = ReadWire(bytes.AsSpan(offset), AreaStage.Aggregate, offset, index, ownership: wire, onlySlots: AggregateScanSlots);
                 // Register the complete aggregate once, BEFORE location slicing.
                 instanceIds.Register(record, source, null, offset, AreaStage.Aggregate, index, allowNull: false);
                 construction.Allocate(512);
@@ -215,8 +215,7 @@ public sealed partial class AreaDataOwner
                 partitions[(int)scope]++;
                 if (scope is AreaScope.Core or AreaScope.Context)
                 {
-                    using var fullWire = new AreaOwnership(_budget);
-                    var full = ReadWire(bytes.AsSpan(offset), AreaStage.Aggregate, offset, index, ownership: fullWire);
+                    var full = ReadWire(bytes.AsSpan(offset), AreaStage.Aggregate, offset, index, ownership: wire, charged: true);
                     AddObject(full, source, null, index, offset, scope, null, definitions, prototypes, objects, visuals, mappings, issues, token, output,
                         patch is not null && record.Own.Entity is { Kind: 2 } entity ? patch.For(MapPatchFile.ObjectGuid(entity)) : null);
                 }
@@ -464,10 +463,12 @@ public sealed partial class AreaDataOwner
             direct || instance.Fields.ContainsKey(p.Key) ? AreaValueOrigin.Instance : AreaValueOrigin.Prototype, p.Value.Number,
             ElementsOf(p.Value, !direct && !instance.Fields.ContainsKey(p.Key)), p.Value.Fingerprint)).ToArray());
     }
-    private ObjectWireRecord ReadWire(ReadOnlySpan<byte> bytes, AreaStage stage, int offset, int index, bool prototype = false, AreaOwnership? ownership = null, int[]? onlySlots = null)
+    /// <summary>ARC-WORLD-5149: the reserve callback of a read whose charges an earlier filtered read of the same bytes already made.</summary>
+    private static readonly Action<long> NoCharge = _ => { };
+    private ObjectWireRecord ReadWire(ReadOnlySpan<byte> bytes, AreaStage stage, int offset, int index, bool prototype = false, AreaOwnership? ownership = null, int[]? onlySlots = null, bool charged = false)
     {
         _budget.Context = new(AreaBudgetCallsite.Wire, _budget.Context.Source, _budget.Context.Ordinal, offset, index);
-        try { return ObjectWireReader.Read(bytes, WireLimits, prototype, ownership is null ? _budget.Reserve : ownership.Allocate, maxRecordBytes: 1048576, onlySlots: onlySlots); }
+        try { return ObjectWireReader.Read(bytes, WireLimits, prototype, charged ? NoCharge : ownership is null ? _budget.Reserve : ownership.Allocate, maxRecordBytes: 1048576, onlySlots: onlySlots); }
         catch (StaticObjectException error) { throw Fail(error.Code == StaticObjectErrorCode.UnsupportedVersion || error.Code == StaticObjectErrorCode.UnsupportedType ? AreaErrorCode.UnsupportedVersionOrSchema : error.Code == StaticObjectErrorCode.LimitExceeded ? AreaErrorCode.BudgetExceeded : AreaErrorCode.MalformedRecord, stage, offset, index); }
         catch (OverflowException) { throw Fail(AreaErrorCode.MalformedRecord, stage, offset, index); }
     }
