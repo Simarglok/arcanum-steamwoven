@@ -779,8 +779,8 @@ not as an `export` and not with the lanes variable:
   (Settings > Experimental > Agent hibernation), close idle agent sessions, and see what holds the memory with
   `orca diagnostics memory`.
 - **Focus and frame time** (ARC-DEV-4504). Every solo run loads the [focus guard](#smoke-windows-and-focus-arc-dev-403),
-  which makes the game a background-only process, and the observed present rate of such a window stays at the
-  display's own rate (the 180 Hz display of the owner's Mac gave 180 fps, then 120 fps in the next runs; whether the display's
+  which makes the game a background-only process, and the observed rate of such a window stayed at 120-180 fps,
+  the display's own rate or below (the 180 Hz display of the owner's Mac gave 180 fps, then 120 fps in the next runs; whether the display's
   refresh rate adapted was not checked). The guard keeps the App Nap activity; the table cannot tell the present path from the scheduling, it shows what the
   guarded window delivers. Measured on a release export, the same fixed scenario (HD, the saved game `slot0014`,
   `ARC_PERF_UNCAPPED=1`, `ARC_PERF_SCRIPT=stand:20,walk:40,scroll:30,walkscroll:30`, own user folder, the packaged app
@@ -794,8 +794,9 @@ not as an `export` and not with the lanes variable:
   | scroll | 120.0 (120.0-178.8) | 9.47 | 361.3 (344.7-385.3) | 5.40 |
   | walkscroll | 120.0 (120.0-179.7) | 9.44 | 340.3 (334.2-373.2) | 5.67 |
 
-  The gap is far over the spread, so **a guarded solo run does not measure frame time or the headroom under the display
-  rate**: its fps and frame-time percentiles are the display's pacing, not the game's. The rule: a measurement of fps,
+  The gap is far over the spread, so **a guarded solo run's fps and frame-time percentiles are not comparable with a
+  `--take-focus` run's, and do not show the headroom** above 120-180 fps (the cause, the present path or the scheduling, was
+  not isolated). The rule: a measurement of fps,
   frame time or headroom (the 180 fps load scenario of #3380 included) runs as `./arcanum run --kind solo --take-focus
   ...`; the run is alone and does not start while [the owner is playing](#owner-is-playing-mode-arc-dev-2272), so it
   never takes the focus from a game of the owner, but it does take it from whatever the owner is doing at that moment

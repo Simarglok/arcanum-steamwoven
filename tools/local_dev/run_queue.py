@@ -32,7 +32,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Sequence
 
 from . import config, focus_guard, memory_state, menubar, run_log, sleep_state, start_check
 
@@ -1440,15 +1440,15 @@ def shutdown_build_servers(environment: dict[str, str], live: Sequence[dict[str,
 GUARDED_STATES = ("queue", "smoke")  # the guard is in the process (ARC-DEV-4491)
 
 
-def solo_guard_note(kind: str, guard: str | None, command: Sequence[str] = (), environment: Mapping[str, str] | None = None) -> str:
+def solo_guard_note(kind: str, guard: str | None, command: Sequence[str] = ()) -> str:
     """ARC-DEV-4504: the line of a guarded solo run of a game window (a Godot or the packaged game as the command), empty for
     any other. Observed: with the guard the window is a background-only one and its fps stayed at the display's rate (120-180
     fps against 340-390 for the same run with the focus), so an fps or frame-time figure of it is capped. `--take-focus`
     measures the foreground window, and takes the focus for the run."""
     if kind != "solo" or guard not in GUARDED_STATES:
         return ""
-    name = Path(command[0]).name if command else ""
-    if focus_guard.godot_binary(command, environment or {}) is None and not name.startswith("Arcanum Steamwoven"):
+    name = Path(command[0]).name if command else ""  # the executable itself, as the guard's own process-name test
+    if not name.startswith(("Godot", "Arcanum Steamwoven")) or "--headless" in command:
         return ""
     return ("focus guard loaded: observed, a background-only window's fps stays at the display rate, so uncapped fps and frame "
             "time are capped; --take-focus measures the foreground window but takes the focus for the run "
@@ -1584,7 +1584,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             memory, notes, refused = memory_note(strict_memory, read_memory)
             for line in notes:
                 say(f"ticket={ticket['seq']} {line}")
-            if not refused and (guard_line := solo_guard_note(kind, guard, command, environment)):  # ARC-DEV-4504
+            if not refused and (guard_line := solo_guard_note(kind, guard, command)):  # ARC-DEV-4504
                 say(f"ticket={ticket['seq']} {guard_line}")
         # Godot kinds hand the ticket's lock to the command, so a run whose wrapper was killed keeps its place while
         # its command still runs (until its limit, see _expired); dotnet runs do not (their build servers would
