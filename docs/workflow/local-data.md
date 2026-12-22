@@ -3,8 +3,9 @@
 The project keeps a lot of **untracked** data next to the checkout (`local/`, `artifacts/`, `research-private/`) and
 in the player's home (`~/Library/Application Support/...`, `~/.codex`, `~/.claude`). On 2026-12-10 the disk filled
 within days: `local/steamwoven-ui/work` and `archive` alone grew 31 GB in three days. This page is the inventory
-taken that day, the classes, the quarantine that was applied, the accepted retention rules and the scripts that are
-still missing. The current state of the same tables is printed by [`./arcanum local-audit`](#current-inventory-arcanum-local-audit). [Which builds may be deleted](build-retention.md) stays the authority for `artifacts/`
+taken that day, the classes, the quarantine that was applied, the retention rules the owner accepted and the
+scripts that are still missing. [`./arcanum local-audit`](#current-inventory-arcanum-local-audit) prints the same tables
+for today. [Which builds may be deleted](build-retention.md) stays the authority for `artifacts/`
 (`./arcanum clean`); this page does not change it.
 
 Sizes are `du` of 2026-12-10 (GB = 10^9 bytes); "30 d" is the bytes of files whose last write is within 30 days, so
@@ -15,10 +16,10 @@ two months, so "30 d" close to the size means "all of it is new".
 
 1. **Nothing is deleted** by a session. Legacy items are *moved* into `local/trash/<same relative path>` with `mv` on
    the same disk. Only the owner's OK deletes anything in `local/trash/`; the owner's words 2026-12-10: the trash is
-   a temporary quarantine so nothing important is lost now. On 2026-12-13 the owner moved the whole quarantine of
-   2026-12-10 into one archive outside the checkout, so `local/trash/` does not exist until the next move creates it.
+   a temporary quarantine so nothing important is lost now. The quarantine of 2026-12-10 is no longer in the checkout
+   ([where it is](#what-was-moved)).
 2. Nothing outside the main checkout's `local/` is moved by this task. Outside items are only listed and classed.
-3. Doubtful items are `keep` and are listed as [owner questions](#owner-questions).
+3. Doubtful items are `keep` and were listed as [owner questions](#owner-questions) (answered 2026-12-10).
 4. Before a move: no process has the path open (`lsof`), no open workspace's task or branch names it, `git grep` on
    `origin/main` finds no tracked code or doc reading it, and the HD pack coordinator confirmed the list for
    `steamwoven-ui/` and `res09*` ([evidence](#checks-before-the-moves)).
@@ -121,7 +122,7 @@ Writers: `tools/steamwoven_ui/*` and the HD kit tasks (`steamwoven-hd` agent, [H
 
 | Place | Size | 30 d | Writer | Readers | Class |
 | --- | --- | --- | --- | --- | --- |
-| `~/Library/Application Support/Arcanum Steamwoven Game/hd-pack-backups` | 10.46 | 2.63 | `hd_pack.py apply/relayout` (one folder per change) | `hd_pack.py rollback` | `keep` ([hd-pack](hd-pack.md) names them); no prune command exists, see [R7](#retention-rules-accepted-2026-12-10) |
+| `~/Library/Application Support/Arcanum Steamwoven Game/hd-pack-backups` | 10.46 | 2.63 | `hd_pack.py apply/relayout` (one folder per change) | `hd_pack.py rollback` | `keep` ([hd-pack](hd-pack.md) names them); `hd_pack.py backups prune` lists what [R7](#retention-rules-accepted-2026-12-10) lets go |
 | `.../Game/hd-cache` | 2.57 | 2.57 | the game (mip cache of the installed pack) | the game | `in use`, regenerates |
 | `.../Game/steamwoven-ui-backups` | 0.07 | | kit install | rollback of the kit | `keep` |
 | `~/Library/Application Support/Arcanum Steamwoven Profiling` | 2.57 | 2.57 | profiling runs | profiling tools | legacy-candidate: owner question |
@@ -142,8 +143,11 @@ Writers: `tools/steamwoven_ui/*` and the HD kit tasks (`steamwoven-hd` agent, [H
 
 ## What was moved
 
-See `local/trash/MANIFEST.tsv` (untracked, in the main checkout): one row per move with from, to, size, class
-evidence and date. The moves of this task:
+On 2026-12-13 the owner archived the whole quarantine of 2026-12-10, with its `MANIFEST.tsv` and `README.txt`, into
+one archive outside the checkout. So `local/trash/` does not exist in the main checkout now: a missing folder is a
+normal state for every tool and rule here, and the next move creates it again with a new manifest.
+
+`MANIFEST.tsv` holds one row per move with from, to, size, class evidence and date. The moves of this task:
 
 | Group | What | Count | Size |
 | --- | --- | --- | --- |
@@ -159,15 +163,14 @@ by nothing open (the code hits of `ARC-RENDER-3452` are task anchors in comments
 issues use them: the kit work folders `B-BOARD`, `B-HARDWARE`, `B-BUTTONS`, `B-BUTTONS-FIX`, `B-BUTTONS-3269`,
 `B-GAUGES`, and the accepted drawings and sources of `ARC-UI-3296` (`masters-final`, `ring`, `surfaces`), `ARC-UI-4226` (`masters*`, `baked`, `before-promotion`), `ARC-UI-2933` (`masters-*`, parchment). The HD pack coordinator's detailed answer later the same day confirmed this and allowed the trial `baked-*` and `masters-*` folders of `ARC-UI-3296` (12 folders, 1.2 GB), which moved too. Nothing under `res094/` or `res095/` was moved by this task.
 
-The owner archived this quarantine, with its manifest and README, outside the checkout on 2026-12-13; an item of it is
-restored from that archive, which only the owner attaches. While an item is still in `local/trash/`, restore it with
-`mv local/trash/<path> local/<path>` (the parent folder may need `mkdir -p`); the same command for
-a whole group. `local/trash/README.txt` repeats it.
+Restore one item of that quarantine: ask the owner to take it out of the archive, then put it back at the `from` path
+of its manifest row. An item still in `local/trash/` goes back with `mv local/trash/<path> local/<path>` (the parent
+folder may need `mkdir -p`).
 
 ## Retention rules (accepted 2026-12-10)
 
-The owner accepted R1-R10 on 2026-12-10 (R1 was replaced on 2026-12-20); each rule that needs a tool is a follow-up
-issue ([below](#scripts-and-rules-still-missing)).
+The owner accepted R1-R10 as proposed on 2026-12-10 (R1 was replaced by T1 on 2026-12-20). Each rule that needs a tool
+is a follow-up issue ([below](#scripts-and-rules-still-missing)).
 
 | # | Class | Rule |
 | --- | --- | --- |
@@ -177,7 +180,7 @@ issue ([below](#scripts-and-rules-still-missing)).
 | R4 | `archive/<TASK>/` other than `final/` | after merge of the task, move to the quarantine after 30 days |
 | R5 | `composites/` | the archive copy is the record; `composites/<TASK>` goes with R4 |
 | R6 | finished Codex batches in `inbox/`, `outbox/`, `codex-work/` | after the batch is installed or rejected, 14 days, then the quarantine |
-| R7 | `hd-pack-backups` | keep the newest 20 backups and every backup of the last 30 days; older ones need the owner's OK (rollback goes newest first); the tool must refuse to remove the backup an installed manifest still names |
+| R7 | `hd-pack-backups` | keep the newest 20 backups and every backup of the last 30 days; older ones need the owner's OK (rollback goes newest first); the tool refuses the backup the installed manifest still names: [`hd_pack.py backups prune`](hd-pack.md#prune-old-backups-arc-dev-4432), a dry run unless `--apply` |
 | R8 | `local/<task folder>` (`arc-*`, `res3xxx`) | a task folder belongs to its issue; 14 days after the issue closes it goes to the quarantine unless a tracked doc names it |
 | R9 | `~/.codex`, `~/.claude/projects`, Profiling, Godot `app_userdata` | outside the project: report the sizes monthly; the owner decides; never touched by a script of the project |
 | R10 | `local/trash` | nothing is deleted without the owner's OK; the OK names the items or the age |
@@ -188,7 +191,7 @@ issue ([below](#scripts-and-rules-still-missing)).
 | --- | --- | --- |
 | `./arcanum clean` ([build-retention](build-retention.md)) | `artifacts/`: removes only DISPOSABLE and FAILED build payloads and outdated packages | nothing in `local/`, nothing outside `artifacts/` |
 | `./arcanum tidy` (#4427, [orca](orca.md)) | a worktree's regenerable ignored caches (`bin/` `obj/` `.godot/` `__pycache__/` `.pytest_cache/`, the `local/original-oracle/venv` and `local/hd-font/venv` environments, a `.claude/settings.json` equal to the main checkout's); reports every other ignored path as `blocks Orca cleanup`, `--strict` exits 1; refuses in the main checkout (#4541) | other `local/` data, captures |
-| `hd_pack.py` ([hd-pack](hd-pack.md)) | one writer, backup before every change, `rollback`, `stage` only under `pack-out/` | **no prune of `hd-pack-backups`** |
+| `hd_pack.py` ([hd-pack](hd-pack.md)) | one writer, backup before every change, `rollback`, `stage` only under `pack-out/`, `backups prune` by R7 (dry run unless `--apply`) | never prunes on its own |
 | `image_archive.py` | one registry of images, `final/` marking, `remove` of one image | no age rule, no sweep of non-final images |
 | Orca "Delete merged workspaces" | removes merged workspaces once `tidy` cleared every ignored path (an Archive script blocks auto-removal of worker workspaces) | does not know `local/`, transcripts or Codex |
 
@@ -200,7 +203,7 @@ Each is a GitHub issue (numbers in the PR).
 | --- | --- | --- |
 | M1 | done by #4430: [`./arcanum local-audit`](#current-inventory-arcanum-local-audit) | #4430 |
 | M2 | `./arcanum local-sweep [--apply]`: moves what R1/R4/R6/R8 name into `local/trash/` with the manifest row, refuses a path that is open, named by an open issue or by a tracked doc; the only tool that writes `local/trash/` | #4431 |
-| M3 | `hd_pack.py backups prune`: R7, dry run first, refuses the backup the installed manifest names | #4432 |
+| M3 | done by #4432: [`hd_pack.py backups prune`](hd-pack.md#prune-old-backups-arc-dev-4432) (R7) | #4432 |
 | M4 | the `steamwoven-hd` agent and the `steamwoven-kit` rule: write captures into `work/<TASK>/cap*` only, copy accepted results to `masters/` and `archive/.../final/`, run the sweep dry run before `worker_done` | #4433 |
 | M5 | done by #5128: `./arcanum tidy --task TASK` and `--scratch` ([T1-T5](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)) | #4434 |
 | M6 | a monthly disk report of the outside places (R9): sizes only, no removal | #4435 |
@@ -241,13 +244,14 @@ again; `lsof` failing (exit above 1) refuses the whole sweep. It prints the coun
 
 ## Owner questions
 
-Answered by the owner on 2026-12-10 ([#4430](https://github.com/Simarglok/arcanum-steamwoven/issues/4430)):
+Answered by the owner on 2026-12-10 (recorded in #4432):
 
-1. `local/archive/worktree-cleanup-2026-11-21`: quarantined.
-2. `steamwoven-ui/pilot/3058`, `composites/` except the open `ARC-UI-2481` and `ARC-UI-2482`, the `hd-font` deliveries,
-   packages and `generative-comparison-*`: quarantined. `res2992` stays.
-3. `Arcanum Steamwoven Profiling`: quarantined (a profiling run creates it again). `hd-pack-backups`: the numbers of R7.
-4. The rules R1..R10: accepted as proposed; nothing is deleted from `local/trash` without a separate OK (R10).
+| # | Question | Answer |
+| --- | --- | --- |
+| 1 | `local/archive/worktree-cleanup-2026-11-21` (15 GB): keep or quarantine | quarantined |
+| 2 | `steamwoven-ui/pilot/3058`, `composites/`, the `hd-font` deliveries, packages and `generative-comparison-*`, `res2992` | quarantined, except `composites/ARC-UI-2481` and `ARC-UI-2482` (open issues then) and `res2992`, which stay |
+| 3 | `Arcanum Steamwoven Profiling` and the numbers of R7 | Profiling quarantined (as `local/trash/outside/`); R7: the newest 20 plus the last 30 days |
+| 4 | The rules R1..R10 | all accepted; nothing is deleted from `local/trash` without a separate owner OK (R10) |
 
 ## HD pack coordinator answer
 
