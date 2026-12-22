@@ -65,13 +65,21 @@ public sealed record ScrRuleProfile
     /// </summary>
     public bool CreatureRunTileNeverRuns { get; init; }
 
+    /// <summary>
+    /// ARC-SCRIPT-5301 (gameplay bug, ledger TG10, owner decision 2026-12-22): the dialog action opens the talk inside the run, so the first
+    /// NPC line's <c>lf</c> and <c>lc</c> writes are done when the run ends; a point-9 run on that same NPC that changed its local flags or
+    /// counters then stores its working copy (0x441980) over them. The original loses those writes; Steamwoven keeps them. Read from the
+    /// exports, not run: no function oracle covers 0x441980, 0x567460 or the dialog action (ledger TG10).
+    /// </summary>
+    public bool DialogEndStoreOverwritesFirstLine { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly ScrRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail behaviour.</summary>
     public static readonly ScrRuleProfile Original = new() { Name = "original", GlobalFlagWriteSpills = true, TileScriptChangesDiscarded = true, CallDelayWraps = true,
         VicinityListCapped = true, CreatedItemsUnbounded = true, HelmetUnwieldKeepsEffect = true,
-        CreatureRunTileNeverRuns = true };
+        CreatureRunTileNeverRuns = true, DialogEndStoreOverwritesFirstLine = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ScrRuleProfile> All { get; } = new[] { Steamwoven, Original };

@@ -151,6 +151,7 @@ internal static class AreaMapLoadOperation
                 .GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.First().Path),
             Lighting = lit, UnlitReason = lit is null ? lighting.Failure : null,
             // ARC-DEV-118 (MIG9 S5b): a window's map is read whole once for its residency (the session opens it from the first host on).
+            MapTiles = (mapPlan.Map.Properties.WidthTiles, mapPlan.Map.Properties.HeightTiles),
             WholeMobile = centre is null ? null : AreaWholeMobileCache.Get(stack, catalog, mapPlan.Map, data),
             UnlitLightsReason = lit is not null && lightsFailure != LightingFailure.None ? lightsFailure : null, FinalUsage = owner.Usage, ElapsedMilliseconds = elapsed };
         var mf = new InputFingerprint(moduleIdentity.Length, moduleIdentity.Sha256); var rf = new InputFingerprint(resourceIdentity.Length, resourceIdentity.Sha256);

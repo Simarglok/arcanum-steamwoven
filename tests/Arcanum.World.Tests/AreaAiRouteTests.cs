@@ -137,7 +137,7 @@ public sealed class AreaAiRouteTests
         Assert.AreEqual(HeroImmediateResult.Moved, AreaHeroPull.PullBody(scene.Host, scene.Npc, HeroCell));
         Assert.AreEqual(HeroCell, Cell(scene), "the hero's own cell holds the body");
         Assert.AreEqual(HeroCell, scene.Session.QueryNpcPlace(scene.Npc)!.Value.World, "the place is the session's");
-        Assert.IsFalse(scene.Host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Entered), "no tile script is told for a body");
+        Assert.IsTrue(scene.Host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Entered && n.Npc == scene.Npc && n.Cell == HeroCell && n.Body), "the move notification tells the hero tile's script for the dead body (0x444270, type 16, ARC-INPUT-2563)");
         Assert.AreEqual(HeroCell, scene.Rebuild().Tile(scene.Npc), "a host built again restores the body on the hero's cell");
         Assert.AreEqual(HeroImmediateResult.None, AreaHeroPull.PullBody(null, scene.Npc, HeroCell), "no AI host, no body");
     }
