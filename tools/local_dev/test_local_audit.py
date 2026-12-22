@@ -139,7 +139,7 @@ class LocalAuditTests(unittest.TestCase):
     def test_the_outside_report_has_only_the_outside_places(self):
         text = "\n".join(local_audit.outside_report(self.home, RULES, NOW))
         self.assertIn("| `~/Data/Game` | 0.00 | 0.00 |", text)
-        self.assertIn("apparent size: APFS clones", text)
+        self.assertIn("APFS clones count in full in every copy", text)
         for absent in ("missing", "mystery", "steamwoven-ui", str(self.base)):
             self.assertNotIn(absent, text)
 

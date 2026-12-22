@@ -23,7 +23,7 @@ RECENT_DAYS = 30
 SPLIT = "steamwoven-ui"  # the one folder of local/ with its own table
 IGNORED_NAMES = {".DS_Store"}
 OUTSIDE_TITLE = "Outside the checkout (a parent row includes its listed sub-folders)"
-NOTES = ("apparent size: APFS clones count in full in every copy, so deleting a folder can free less",
+NOTES = ("size as du: allocated blocks; APFS clones count in full in every copy, so deleting a folder can free less",
          "read-only report: nothing was written, moved or deleted")
 WORKERS = 4  # directory scans at once: metadata reads only, few enough to leave the disk to a running game
 
@@ -211,7 +211,7 @@ def _table(title: str, rows: list[Row] | None, total: bool) -> list[str]:
         return lines + ["WARNING: this folder cannot be listed; its entries are missing here", ""]
     if not rows:
         return lines + ["nothing here", ""]
-    lines += ["| Folder | Apparent size, GB | 30 d, GB | Last write | Class | Why |", "| --- | --- | --- | --- | --- | --- |"]
+    lines += ["| Folder | Size as du, GB | 30 d, GB | Last write | Class | Why |", "| --- | --- | --- | --- | --- | --- |"]
     for row in rows:
         used = row.usage
         why = row.why + (f"; {used.unreadable} unreadable, size incomplete" if used.unreadable else "")
