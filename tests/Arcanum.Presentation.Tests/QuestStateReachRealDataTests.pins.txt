@@ -4,7 +4,7 @@ count scripts|2399
 count dialog-files|697
 count dialog-files-with-entry|641
 count unread|4
-count roots|1809
+count roots|1811
 count quests|156
 count quests-never-written|1
 count dialog-writes-without-state|2
@@ -14,7 +14,7 @@ count states-named-by-dialog|457
 count written-states|567
 count reachable-states|556
 count quests-set-by-script|118
-count script-writes|167
+count script-writes|168
 count quests-set-by-dialog|155
 count dialog-writes|471
 quest-state-unreachable 1006:3|scr 1024

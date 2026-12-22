@@ -23,8 +23,8 @@ public sealed class QuestStateReachRealDataTests
 
         var report = QuestStateReach.Check(module);
         foreach (var line in module.Unread.Select(u => "unread: " + u).Concat(report.Rows).Concat(report.PinLines())) Console.WriteLine(line);
-        // The inventory's own reading (docs/research/quest-dialog-scene-inventory.md): no script line that only a dialog response of -N resumes at.
-        var inventory = QuestStateReach.Check(module, followResumes: false).Counts.ToDictionary(c => c.Name, c => c.Value);
+        // The inventory's own reading (docs/research/quest-dialog-scene-inventory.md): the maps without rules/map.patch, and no script line that only a dialog response of -N resumes at.
+        var inventory = QuestStateReach.Check(ModuleScripts.Read(stack, mapPatch: false), followResumes: false).Counts.ToDictionary(c => c.Name, c => c.Value);
         foreach (var (name, value) in new[] { ("scripts", 2399), ("roots", 1809), ("quests", 156), ("quests-never-written", 1), ("dialog-writes-without-state", 2), ("quests-set-by-script", 117), ("script-writes", 161),
                      ("states-named-by-script", 150), ("states-named-by-dialog", 457) })
             Assert.AreEqual(value, inventory[name], $"{name} of the inventory");

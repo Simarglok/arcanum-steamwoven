@@ -1,4 +1,5 @@
 using Arcanum.Data;
+using Arcanum.Data.Area;
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Scripts;
@@ -22,7 +23,8 @@ public sealed record ModuleScripts(IReadOnlyDictionary<int, ScrProgram> Scripts,
     private const uint TrapFlags = ScrCatalogue.FileFlag.NonmagicalTrap | ScrCatalogue.FileFlag.MagicalTrap;
 
     /// <summary>Reads every script, dialog file, prototype, sector and mobile of the module; nothing is run.</summary>
-    public static ModuleScripts Read(ContentStack stack)
+    /// <param name="mapPatch">Applies the module's <c>rules/map.patch</c> to each map's objects, as the original does when a map opens; false reads the maps as stored, as the inventory did.</param>
+    public static ModuleScripts Read(ContentStack stack, bool mapPatch = true)
     {
         ArgumentNullException.ThrowIfNull(stack);
         using var content = ScriptContent.Over(stack);
@@ -74,10 +76,13 @@ public sealed record ModuleScripts(IReadOnlyDictionary<int, ScrProgram> Scripts,
             if (sector.SectorScript is { } script) Attach(script[SectorScriptWord], onMap);
             foreach (var o in sector.Objects) Object(o, onMap);
         }
+        AreaMapPlanStatus? refusal = null;
+        var patch = mapPatch ? AreaMapPlans.ReadMapPatch(stack, null, out refusal) : null;
+        if (refusal is { } why) unread.Add($"rules/map.patch {why}");
         foreach (var map in catalog.Maps)
         {
             foreach (var coordinate in map.SectorFiles) Sector($"map {map.Name} sector {coordinate}", catalog.ReadSector(map, coordinate), onMap: true);
-            var mobiles = catalog.ReadMobiles(map);
+            var mobiles = patch is null ? catalog.ReadMobiles(map) : patch.ReadMobiles(catalog, map);
             unread.AddRange(mobiles.Issues.Select(i => $"map {map.Name} mobiles {i.Code}"));
             foreach (var o in mobiles.Objects) Object(o, onMap: true);
         }

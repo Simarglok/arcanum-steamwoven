@@ -41,6 +41,10 @@ public sealed class QuestStateReachTests
         }
     }
 
+    /// <summary>A dialog file whose NPC line, not a player's reply, holds the response number.</summary>
+    private static DlgDocument NpcResponse(int response) =>
+        DlgReader.Read(Encoding.ASCII.GetBytes($"{{1}}{{n}}{{}}{{}}{{}}{{{response}}}{{}}\n"), new DlgReaderOptions { Mode = DlgReadMode.Original });
+
     /// <summary>A dialog file: one NPC line and one reply with the given response and action.</summary>
     private static DlgDocument Dialog(int response, string action) =>
         DlgReader.Read(Encoding.ASCII.GetBytes($"{{1}}{{n}}{{}}{{}}{{}}{{}}{{}}\n{{2}}{{r}}{{}}{{1}}{{}}{{{response}}}{{{action}}}\n"), new DlgReaderOptions { Mode = DlgReadMode.Original });
@@ -92,6 +96,7 @@ public sealed class QuestStateReachTests
         Dictionary<int, DlgDocument> dialogs = new() { [10] = Dialog(-2, "qu 1500 2") };
         Assert.AreEqual("", Findings(QuestStateReach.Check(Module(scripts, [10], dialogs))));
         Assert.AreEqual("1500:4=scr 10", Findings(QuestStateReach.Check(Module(scripts, [10], dialogs), followResumes: false)), "the inventory's reading");
+        Assert.AreEqual("1500:4=scr 10", Findings(QuestStateReach.Check(Module(scripts, [10], new() { [10] = NpcResponse(-2) }))), "an NPC line's number is no reply");
         Assert.AreEqual("1500:2=dlg 10", Findings(QuestStateReach.Check(Module(scripts, [10], dialogs, placed: []))), "a root no map holds opens no dialog");
         Assert.AreEqual("1500:4=scr 10", Findings(QuestStateReach.Check(Module(scripts, [], dialogs, overrides: [10]))), "the override point names the file");
     }

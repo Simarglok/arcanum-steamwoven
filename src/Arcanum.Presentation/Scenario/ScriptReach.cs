@@ -5,8 +5,8 @@ namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-SCRIPT-5362: the script lines a run can reach from a set of root scripts, found without running anything: a root starts at line 0; literal calls (call, call in, call at) are followed to
-/// their line, and the change-script actions to line 0 of the replacement; a dialog action resumes at the next line (a response of 0) and, when the dialog files are given, at line N for a response of
-/// −N in the script's own dialog file. Both arms of a condition count as reached (no condition is evaluated), so the set is an upper bound. Call-ex runs an object's own attachment, which is a
+/// their line, and the change-script actions to line 0 of the replacement; a dialog action resumes at the next line (a response of 0) and, when the dialog files are given, at line N for a player's reply with
+/// response −N in the script's own dialog file. Both arms of a condition count as reached (no condition is evaluated), so the set is an upper bound. Call-ex runs an object's own attachment, which is a
 /// root itself, and is not followed. A computed goto or call target ends the walk there and is counted.
 /// </summary>
 public sealed class ScriptReach
@@ -70,7 +70,7 @@ public sealed class ScriptReach
                     case ScrCatalogue.Action.Dialog:
                         if (dialogs is not null && dialogs.TryGetValue(at.Script, out var dialog))
                             foreach (var record in dialog.Records)
-                                if (record.ResponseValue is { } response and < 0 and > int.MinValue) Add(at.Script, -response);
+                                if (record is { ResponseKind: DlgResponseKind.Special, ResponseValue: { } response and > int.MinValue }) Add(at.Script, -response);
                         break;
                     case ScrCatalogue.Action.CallScript or ScrCatalogue.Action.CallScriptIn or ScrCatalogue.Action.CallScriptAt:
                         // A computed line is taken as line 0, as in the inventory.
