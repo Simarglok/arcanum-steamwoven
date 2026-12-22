@@ -63,6 +63,26 @@ public sealed class AreaCompanionLoyaltyTests
         Assert.AreEqual(before.NpcAlignment, companion.Facts.Alignment, "the template itself is unchanged");
     }
 
+    // ARC-WORLD-5119: the loyalty step's consent facts of a companion already in the group (its template's facts were built before) carry the effects the session added to it.
+    [TestMethod]
+    public void An_effect_added_in_the_session_changes_the_loyalty_facts_of_a_companion_already_in_the_group()
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var template = f.Template with { Facts = f.Template.Facts with { Level = 5, StoredLevel = 5, Alignment = 100, StoredAlignment = 100 } };
+        var companion = AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0)).Companions.Single();
+        var state = new AreaConversationState(session, new(1), [companion.Entity], 50);
+        var target = SessionLifeTarget.Critter(companion.Entity, new LifeFacts(), default);
+        var effect = new SessionEffectDefinition(216, [new(Arcanum.Data.Characters.EffectAttributeKind.Stat, AreaCompanionData.AlignmentStat, Arcanum.Data.Characters.EffectChangeOperator.Add, -50),
+            new(Arcanum.Data.Characters.EffectAttributeKind.Stat, AreaCompanionData.LevelStat, Arcanum.Data.Characters.EffectChangeOperator.Add, 2)]);
+        Assert.AreEqual(GameSessionFailure.None, session.AddNpcEffect(session.Version, target, effect, Arcanum.Simulation.Character.EffectCause.Item, 4).Failure);
+        var consent = AreaCompanionLoyalty.Facts(session, companion, state)!;
+        Assert.AreEqual((-100, 13), (consent.NpcAlignment, consent.NpcLevel), "four entries over the stored values");
+        Assert.AreEqual(GameSessionFailure.None, session.RemoveNpcEffect(session.Version, target, 216, 4).Failure);
+        consent = AreaCompanionLoyalty.Facts(session, companion, state)!;
+        Assert.AreEqual((100, 5), (consent.NpcAlignment, consent.NpcLevel), "the effects gone");
+    }
+
     [TestMethod]
     public void Written_stats_go_under_the_effect_modifiers_and_the_clamp_of_the_facts()
     {
