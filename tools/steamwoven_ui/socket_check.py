@@ -9,6 +9,7 @@ The socketed parts and their centres come from the tools and the viewer that pla
 
 * the arts of `AreaKitRoundParts` (read from the viewer's source, `school_kit.circles`): the centre is the art's circle, which the run time puts on the socket (`SocketShift` moves a socket dome by socket - circle centre, so a
   face centred on its circle is centred in its socket);
+* the menu strips' NextBut and BackBut of `big_button_kit` (arts 321 and 323, ARC-UI-5203): the art's circle, as the rings;
 * the rings of `ring_kit.RINGS` the viewer's table lacks (the plus and minus, standing on the sheet's sockets, #3321);
 * the round buttons and the ball of `round_kit`: the middle of their frame, the centre that tool builds them round;
 * the two lens rings of `hardware_kit` (ARC-UI-2928): the viewer lays each by the middle of its frame on the lens circle (`AreaKitLens.RingRect`), so the middle of the frame is the expected centre.
@@ -34,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import hardware_kit, pngio, ring_kit, round_kit, school_kit  # noqa: E402
+from tools.steamwoven_ui import big_button_kit, hardware_kit, pngio, ring_kit, round_kit, school_kit  # noqa: E402
 
 CENTRE_LIMIT = 0.05      # original units (the owner's accepted bound, HD playbook "How a look is approved")
 EDGE_LOW = 16            # below this alpha nobody sees the pixel
@@ -101,6 +102,11 @@ def socketed() -> list[Socketed]:
         circle = viewer.get(art) or next(r.circle for r in ring_kit.RINGS if r.art == art)
         out[name] = Socketed(f"plate.{name}", (circle.width, circle.height), circle, False, art)
         named.add(art)
+    # ARC-UI-5203: the menu strips' NextBut 321 and BackBut 323 are round parts of the viewer's table, cut on the original's face circle (big_button_kit); their states are whole faces.
+    for button in big_button_kit.BUTTONS:
+        if button.art in viewer and button.art not in named and button.circle is not None:
+            out[button.name] = Socketed(f"plate.{button.name}", (button.circle.width, button.circle.height), viewer[button.art], False, button.art)
+            named.add(button.art)
     unnamed = sorted(set(viewer) - named)
     if unnamed:
         raise school_kit.SchoolError(f"AreaKitRoundParts has arts no kit tool names: {unnamed}")
