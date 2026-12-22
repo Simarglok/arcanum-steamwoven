@@ -114,6 +114,27 @@ public sealed class AreaLocalLightingTests
     }
 
     [TestMethod]
+    public void A_walked_npc_takes_the_tile_class_of_the_next_cell_at_the_half_step()
+    {
+        // ARC-RENDER-5143 (FR-LIGHT-009, ledger HL1): a step from the indoor cell to the outdoor one east of it is lit indoor until the anchor passes the border.
+        var body = AreaCompositionFixture.Body(0);
+        var visual = AreaCompositionFixture.Visual(body, 160, 160, 40, 80);
+        var command = AreaScenePlan.Create([], [body], [visual]).Commands.Single() with { MapX = 92928, MapY = 82560 };
+        var local = Local([visual]);
+        var movers = new AreaAiMovers();
+        AreaLitColors At(long now) => local.Body(movers.Commands(key => key == body.Key ? command : null, now).Single(), AreaAmbientChannel.Indoor, Pair);
+        AreaLitColors indoor = new(Pair.Indoor, Pair.Indoor), outdoor = new(Pair.Outdoor, Pair.Outdoor);
+        movers.Step("npc", body.Key, new(92928, 82560), new(92929, 82560), 1000, 500);
+        Assert.AreEqual(indoor, At(1000));
+        Assert.AreEqual(indoor, At(1249));
+        Assert.AreEqual(outdoor, At(1250));
+        Assert.AreEqual(outdoor, At(1500));
+        movers.Step("npc", body.Key, new(92928, 82560), new(92928, 82560), 2000, 500);
+        Assert.AreEqual(outdoor, At(2249));
+        Assert.AreEqual(indoor, At(2251));
+    }
+
+    [TestMethod]
     public void A_body_on_a_cell_without_a_tile_is_lit_by_the_plain_ambient_of_its_art_channel()
     {
         // ARC-RENDER-1831: a ground or companion body outside the loaded window (the resources stage sweeps the view) used to throw
