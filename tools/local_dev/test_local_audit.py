@@ -109,6 +109,25 @@ class LocalAuditTests(unittest.TestCase):
         self.assertEqual(1, self.rows()[0]["used"].usage.unreadable)
         self.assertIn("1 unreadable, size incomplete", "\n".join(local_audit.report(self.main, self.home, RULES, NOW)))
 
+    @unittest.skipIf(os.geteuid() == 0, "root reads every folder")
+    def test_an_unreadable_split_folder_keeps_the_other_rows(self):
+        closed = self.main / "local/steamwoven-ui"
+        closed.chmod(0)
+        self.addCleanup(closed.chmod, 0o755)
+        local, split, outside = self.rows()
+        self.assertEqual(self.old + self.new, local["used"].usage.size)
+        self.assertEqual(1, local["steamwoven-ui"].usage.unreadable)
+        self.assertEqual([1], [row.usage.unreadable for row in split.values()])
+        self.assertEqual(2, len(outside))
+        self.assertIn("(cannot be listed)", "\n".join(local_audit.report(self.main, self.home, RULES, NOW)))
+
+    def test_a_date_in_the_future_is_no_growth(self):
+        during = put(self.main / "local/edge/during", 5000, -0.01)
+        put(self.main / "local/edge/future", 5000, -400)
+        put(self.main / "local/future.bin", 5000, -400)
+        local = self.rows()[0]
+        self.assertEqual((during, 0), (local["edge"].usage.recent, local["future.bin"].usage.recent))
+
     def test_missing_folders_are_a_normal_state(self):
         empty = self.base / "empty"
         empty.mkdir()

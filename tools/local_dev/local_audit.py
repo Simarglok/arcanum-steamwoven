@@ -21,6 +21,7 @@ CLASSES = ("in use", "keep", "legacy")
 UNCLASSIFIED = "unclassified"
 RECENT_DAYS = 30
 SPLIT = "steamwoven-ui"  # the one folder of local/ with its own table
+UNLISTED = "(cannot be listed)"
 IGNORED_NAMES = {".DS_Store"}
 WORKERS = 4  # directory scans at once: metadata reads only, few enough to leave the disk to a running game
 
@@ -89,6 +90,7 @@ def classify(name: str, rules: tuple[Rule, ...]) -> tuple[str, str]:
 def measure(path: Path, now: float) -> Usage:
     """Disk use as du counts it (allocated blocks, a hard link once). Follows a link given as the path, none below it."""
     since = now - RECENT_DAYS * 86400
+    until = now + 86400  # a file written while the audit runs counts; a date in the future is no growth
     size = recent = unreadable = 0
     last = 0.0
     seen: set[tuple[int, int]] = set()
@@ -98,7 +100,7 @@ def measure(path: Path, now: float) -> Usage:
         return Usage(0, 0, 0.0, 1)
     if not stat.S_ISDIR(top.st_mode):
         used = top.st_blocks * 512
-        return Usage(used, used if top.st_mtime >= since else 0, top.st_mtime, 0)
+        return Usage(used, used if since <= top.st_mtime <= until else 0, top.st_mtime, 0)
     pending = [str(path)]
     while pending:
         try:
@@ -124,7 +126,7 @@ def measure(path: Path, now: float) -> Usage:
                 seen.add((info.st_dev, info.st_ino))
             used = info.st_blocks * 512
             size += used
-            if info.st_mtime >= since:
+            if since <= info.st_mtime <= until:
                 recent += used
             if entry.name not in IGNORED_NAMES:
                 last = max(last, info.st_mtime)
@@ -152,9 +154,13 @@ def _outside(home: Path, places: tuple[str, ...]) -> list[tuple[str, Path]]:
 def audit(main: Path, home: Path, rules: Rules, now: float) -> tuple[list[Row], list[Row], list[Row]]:
     """The rows of local/, of local/steamwoven-ui/ and of the outside places."""
     local = main / "local"
+    try:
+        split = [(path.name, path) for path in _entries(local / SPLIT)]
+    except AuditError:  # keep the other tables; measuring the folder itself gives a row marked unreadable
+        split = [(UNLISTED, local / SPLIT)]
     groups = [
         ([(path.name, path) for path in _entries(local)], rules.local, ""),
-        ([(path.name, path) for path in _entries(local / SPLIT)], rules.local, SPLIT + "/"),
+        (split, rules.local, SPLIT + "/"),
         (_outside(home, rules.outside_places), rules.outside, ""),
     ]
     result = []
