@@ -92,6 +92,28 @@ public sealed class AreaLocalLightingTests
     }
 
     [TestMethod]
+    public void A_moved_body_is_sampled_at_its_present_cell_plus_its_current_step_offsets()
+    {
+        // ARC-RENDER-4992 (FR-LIGHT-009): the original lights an object at its current offsets (fields 3 and 4, 0x4DC210). The light is a 10 x 10 square whose
+        // top left sits (5, 3) pixels from the body's anchor: the body at rest is outside it (plain indoor ambient), the same body 5, 3 into its step is inside.
+        var body = AreaCompositionFixture.Body(0);
+        var visual = AreaCompositionFixture.Visual(body, 160, 160, 40, 80);
+        var command = AreaScenePlan.Create([], [body], [visual]).Commands.Single() with { MapX = 92928, MapY = 82560 };
+        var local = Local([visual], Light(92928, 82560, visual.ObjectOffsetX + 5, visual.ObjectOffsetY + 3));
+        var plain = new AreaLitColors(Pair.Indoor, Pair.Indoor);
+        Assert.AreEqual(plain, local.Body(command, AreaAmbientChannel.Indoor, Pair), "at rest the anchor is outside the light");
+        var stepped = command with { StepOffsetX = 5, StepOffsetY = 3 };
+        var lit = local.Body(stepped, AreaAmbientChannel.Indoor, Pair);
+        Assert.IsTrue(lit.Left.R > Pair.Indoor.R, "the sample follows the step offsets into the light");
+        Assert.AreEqual(plain, local.Body(stepped, AreaAmbientChannel.Indoor, Pair, lit: false), "without lights only the tile class counts");
+        // The carried-light sample takes the same anchor.
+        var frame = AreaStationaryLightSource.Create(5000, [], [Uniform(1, 10, 10, 0, 0, 100)]).Frames[1];
+        var carried = Local([visual]).WithCarried(frame, [new CarriedLight(92928, 82560, visual.ObjectOffsetX + 5, visual.ObjectOffsetY + 3, CarriedLightSize.Large)]);
+        Assert.AreEqual(plain, carried.AddCarried(command, AreaAmbientChannel.Indoor, Pair, plain), "at rest the anchor is outside the carried light");
+        Assert.IsTrue(carried.AddCarried(stepped, AreaAmbientChannel.Indoor, Pair, plain).Left.R > plain.Left.R, "stepped into the carried light");
+    }
+
+    [TestMethod]
     public void A_body_on_a_cell_without_a_tile_is_lit_by_the_plain_ambient_of_its_art_channel()
     {
         // ARC-RENDER-1831: a ground or companion body outside the loaded window (the resources stage sweeps the view) used to throw

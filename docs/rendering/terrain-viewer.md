@@ -2126,7 +2126,7 @@ window's frame, buttons and list are the original's with the game's art (below),
   game's art both windows draw over the 800 × 600 screen (the bars' whole factor) the strips 336 and 335 and the background 745
   between them; Save or Load (321) and Previous Screen (323) on the bottom strip, Delete (32) under the list, each idle, lit under
   the pointer and down while held, acting on a release over it with 3000 / 3001; the list's eleven rows in the art font 229 from the
-  scroll top (Up/Down keep the selected row shown, the wheel over the list scrolls, a press on a row selects it; no double press),
+  scroll top (Up/Down keep the selected row shown, the wheel over the list scrolls three rows and the original's scroll bar (arrows, thumb, track; ARC-UI-3511, [MW35](../research/ledger/ui-audio.md)) stands beside it, a press on a row selects it; no double press),
   each the save's description, "..." when too wide, the selected one gold; the save window's first row "New" (MainMenu.mes 5055) or
   the description being typed into it (only spaces: "New"; a description wider than the row shows its start and "...", and
   characters the font lacks are not drawn, though they are saved). PROJECT: a notice of the viewer's stands in the bottom strip's
@@ -3579,6 +3579,12 @@ the tool goes through the HUD step too (it asks for the HUD; it does not look at
 `ARC_PERF_OVERLAY_CAPTURE=<folder>` a window run saves `before.png` and `shown.png` of the viewport and, with the HUD step,
 `window-*.png` captures of the window itself (the HUD is not in the viewport's image; the window is raised for them;
 `window-start.png` only for a start with `MTL_HUD_ENABLED=1`).
+With the HUD step the run also shrinks the window to three quarters of its size, checks that the HUD was placed again for the new
+size (`window-hud-resized.png`) and restores it (ARC-DEV-3412). Checked in a 1x window on macOS 27.2.1 (a start with
+`MTL_HUD_ENABLED=1`; the 1280x800 and the resized 960x600 window each show the HUD at the right edge under the top bar). The
+placement divides the pixels by the layer's `contentsScale`, and `HudPosition` has unit tests for scale 2 and for resizes, but the
+captures on a Retina (2x) screen and after a move between screens are **not yet made**: the Mac the work ran on has only a 1x
+display (owner check, #3412). On that Mac the Ctrl+F load itself showed no HUD in the capture (#5334).
 
 ## Verification and evidence status
 
