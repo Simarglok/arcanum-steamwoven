@@ -3,34 +3,36 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // ARC-UI-5327: a capture of the game view (the load and save window's lens picture, ARC-UI-3510) holds the world only: the viewer's diagnostic palette and its text,
-// the Esc menu and an open save list stand outside the picture for the frame it is taken.
+// the Esc menu, the save list and the other windows stand outside the picture for the frame it is taken.
 public partial class TerrainViewerApp
 {
-    /// <summary>Seam for the smoke: called inside <see cref="HideViewerOverlaysForCapture"/> with the visibility of the diagnostic layer and the two window panels after they were hidden.</summary>
-    private protected Action<bool, bool, bool>? CaptureHidingProbe { get; set; }
+    /// <summary>Seam for the smoke: called inside <see cref="HideViewerOverlaysForCapture"/> after the overlays were hidden and redrawn, before the frame is read.</summary>
+    private protected Action? CaptureHidingProbe { get; set; }
 
-    /// <summary>Takes the diagnostic layer, the Esc menu and the save list out of the frame on screen until the result is disposed, with the interface source overlay
-    /// (<see cref="HideSourceOverlayForCapture"/>). The result is never null.</summary>
+    private static bool IsShown(Node node) => node is CanvasLayer { Visible: true } || node is CanvasItem { Visible: true };
+
+    private static void SetShown(Node node, bool shown) { if (node is CanvasLayer layer) layer.Visible = shown; else if (node is CanvasItem item) item.Visible = shown; }
+
+    /// <summary>Takes the diagnostic layer, the Esc menu, the save list and the game's windows out of the frame on screen until the result is disposed, with the interface
+    /// source overlay (<see cref="HideSourceOverlayForCapture"/>). The result is never null.</summary>
     private IDisposable HideViewerOverlaysForCapture()
     {
         var source = HideSourceOverlayForCapture();
-        var hidden = new List<CanvasLayer>();
-        var hud = _hud is { Visible: true } layer ? layer : null;
-        if (hud is not null) { hud.Visible = false; }
-        foreach (var panel in new CanvasLayer?[] { _mainMenuPanel, _saveListPanel })
-            if (panel is { Visible: true }) { panel.Visible = false; hidden.Add(panel); }
-        var changed = hud is not null || hidden.Count > 0;
-        if (changed) RenderingServer.ForceDraw(false);
-        CaptureHidingProbe?.Invoke(_hud?.Visible == true, _mainMenuPanel?.Visible == true, _saveListPanel?.Visible == true);
-        return new Restore(source, hud, hidden);
+        var hidden = new List<Node>();
+        foreach (var node in new Node?[] { _hud, _mainMenuPanel, _saveListPanel, _logbookPanel, _sheetPanel, _schematicsPanel, _worldMapPanel, _readingPanel, _sleepPanel,
+                     _fateView, _conversationPanel, _inventoryPanel, _barterPanel, _servicePanel })
+            if (node is not null && IsShown(node)) { SetShown(node, false); hidden.Add(node); }
+        // Always drawn again: the Esc menu's path closes its panel just before the capture, so the last drawn frame still holds it.
+        RenderingServer.ForceDraw(false);
+        CaptureHidingProbe?.Invoke();
+        return new Restore(source, hidden);
     }
 
-    private sealed class Restore(IDisposable? source, CanvasLayer? hud, List<CanvasLayer> hidden) : IDisposable
+    private sealed class Restore(IDisposable? source, List<Node> hidden) : IDisposable
     {
         public void Dispose()
         {
-            if (hud is not null && GodotObject.IsInstanceValid(hud) && !hud.IsQueuedForDeletion()) hud.Visible = true;
-            foreach (var panel in hidden) if (GodotObject.IsInstanceValid(panel) && !panel.IsQueuedForDeletion()) panel.Visible = true;
+            foreach (var node in hidden) if (GodotObject.IsInstanceValid(node) && !node.IsQueuedForDeletion()) SetShown(node, true);
             source?.Dispose();
         }
     }
