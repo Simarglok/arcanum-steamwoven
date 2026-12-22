@@ -181,6 +181,30 @@ public sealed class AreaCombatTests
     }
 
     [TestMethod]
+    public void ANameHeldTwiceIsNeverChosenWithHeldArchivesAsWithout()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"arc-render-5117-{Guid.NewGuid():N}.dat");
+        try
+        {
+            // The decapitation art is listed twice: ambiguous, so the fall (anim h) is the repair, held archives or not.
+            File.WriteAllBytes(path, Dat([("art/critter/hmm/hmmuwxaa.art", Art(1)), ("art/critter/hmm/hmmuwxah.art", Art(3)),
+                ("art/critter/hmm/hmmuwxar.art", Art(2)), ("art/critter/hmm/hmmuwxar.art", Art(2))]));
+            using var archive = DatArchive.Open(path);
+            var entry = archive.Entries[0];
+            var identity = new AreaEntryIdentity(new(AreaSourceRole.Resource1), entry.Ordinal, entry.Flags, entry.StoredSize, entry.DeclaredOutputSize, entry.Offset,
+                Convert.ToHexString(SHA256.HashData(entry.RawNameBytes.ToArray())).ToLowerInvariant());
+            var visual = Visual(Body(), identity);
+            using var archives = new AreaArtArchives();
+            var without = AreaFallenPoses.Load(visual, path, AreaFallenPoses.Decapitation);
+            var held = AreaFallenPoses.Load(visual, path, AreaFallenPoses.Decapitation, archives);
+            Assert.AreEqual(without.Status, held.Status, held.Detail);
+            Assert.AreEqual(without.Pose?.Animation, held.Pose?.Animation);
+            Assert.AreEqual(AreaFallenPoses.FallDown, held.Pose!.Animation);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
     public void APoseIsReadFromTheBodysArchiveWithTheFallAsTheMissingArtRepair()
     {
         var path = Path.Combine(Path.GetTempPath(), $"arc-combat-005-{Guid.NewGuid():N}.dat");

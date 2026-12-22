@@ -74,7 +74,7 @@ public static class AreaFallenPoses
         {
             using var own = archives is null ? new AreaArtArchives() : null;
             var held = (archives ?? own!).Get(archivePath, Options);
-            var (archive, named) = (held.Archive, held.Named);
+            var (archive, named) = (held.Archive, held.NamedAll);
             if (StandingEntry(archive, visual) is not { } standing) return Refused(AreaFallenStatus.EntryMismatch, $"ordinal {visual.Entry.Ordinal}");
             var name = Name(standing);
             var dot = name.LastIndexOf('.');
@@ -83,7 +83,7 @@ public static class AreaFallenPoses
             {
                 // An animation from 6 to 19 drops shield and weapon ("xa" + letter); the stunned animation 23 keeps weapon 1 and no shield ("xb" + letter), N1.
                 var wanted = string.Concat(name.AsSpan(0, dot - 3), anim == Stunned ? "xb" : "xa", ((char)('a' + anim)).ToString(), name.AsSpan(dot));
-                // A name held twice is ambiguous and never chosen (null in the table).
+                // Any record counts, as the scan did; a name held twice is ambiguous and never chosen (null in the table).
                 return named.TryGetValue(wanted, out var found) ? found : null;
             }
             var used = animation;
