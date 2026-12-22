@@ -814,11 +814,13 @@ public sealed class AreaCompanionGroup
         foreach (var companion in _companions)
         {
             var pose = PoseOf(companion);
+            var step = AreaCritterLights.StepOffset(companion.Grid.State.Anchor.U, companion.Grid.State.Anchor.V, companion.Grid.State.CommittedCell);
             foreach (var command in companion.Template.Commands)
                 moved.Add(command with
                 {
                     Destination = new TerrainRect(checked(command.Destination.X + pose.ShiftX), checked(command.Destination.Y + pose.ShiftY), command.Destination.Width, command.Destination.Height),
                     MapX = checked((int)pose.CellX), MapY = checked((int)pose.CellY),
+                    StepOffsetX = step.X, StepOffsetY = step.Y,
                 });
         }
         return moved.AsReadOnly();
