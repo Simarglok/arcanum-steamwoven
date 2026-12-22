@@ -33,9 +33,16 @@ public static class AreaActionPointPreview
     /// <param name="pathSteps">ARC-UI-1950: the steps the original's path request returns for the action's move (option 0 to the tile for a walk
     /// and a pick-up, option 1 to the cell next to the target for a use and an attack; 0 for a failed path), asked of the map by
     /// <see cref="AreaHeroCombatHost"/>; null counts the straight-line distance instead (no map to ask). Capped at <see cref="PathRequestMaxSteps"/>.</param>
+    /// <param name="heroPolymorphed">ARC-RES-2599 (VC63): the hero carries spell flag 0x20000 (polymorphed); the preview then runs no check, as the click
+    /// refuses, for a container (use or Alt attack alike), an item to pick up, and the plain use of a wall, portal or scenery (an Alt attack on those stays).</param>
+    /// <param name="targetType">The object type under the pointer (2 = container), or -1 when none is known; read only with <paramref name="heroPolymorphed"/>.</param>
+    /// <param name="heroHeld">ARC-RES-2599: the hero is stoned (spell flag 0x10000) or stunned or paralysed (critter flags 0x60); the original returns before any check.</param>
     [OriginalFunction(0x557370, OriginalFunctionScope.Partial)]
-    public static int? Cost(AreaHoverAction action, int distance, int attackCost, int weaponRange, bool alwaysRun, int? pathSteps = null)
+    public static int? Cost(AreaHoverAction action, int distance, int attackCost, int weaponRange, bool alwaysRun, int? pathSteps = null,
+        bool heroPolymorphed = false, int targetType = -1, bool heroHeld = false)
     {
+        if (heroHeld) return null;
+        if (heroPolymorphed && PolymorphRefuses(action, targetType)) return null;
         ArgumentOutOfRangeException.ThrowIfNegative(distance);
         ArgumentOutOfRangeException.ThrowIfNegative(attackCost);
         // Without the map's answer: the straight-line steps. A walk and a pick-up go to the tile itself; a use and an attack to a cell next
@@ -61,6 +68,17 @@ public static class AreaActionPointPreview
             _ => null,
         };
     }
+
+    /// <summary>ARC-RES-2599: the hover actions the preview function leaves unchecked for a polymorphed hero (spell flag 0x20000 tested per target type).</summary>
+    private static bool PolymorphRefuses(AreaHoverAction action, int targetType) => action switch
+    {
+        AreaHoverAction.PickUp or AreaHoverAction.WalkToPickUp => true,
+        AreaHoverAction.Use or AreaHoverAction.WalkToUse => true,
+        AreaHoverAction.Attack or AreaHoverAction.WalkToAttack or AreaHoverAction.Loot or AreaHoverAction.WalkToLoot => targetType == ContainerType,
+        _ => false,
+    };
+
+    private const int ContainerType = 2;
 
     /// <summary>
     /// ARC-UI-1950 (VC51 to VC54): the steps the original's path request returns for the preview's move (the request is the planner's, `OriginalPathRequest`): option 0 (<paramref name="approach"/>
