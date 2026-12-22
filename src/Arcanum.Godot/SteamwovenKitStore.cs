@@ -7,7 +7,7 @@ namespace Arcanum.TerrainViewer;
 /// <summary>
 /// ARC-UI-2461 (SWI-RUN-2, SWI-RUN-3, SWI-RUN-5): the viewer's holder of the baked Steamwoven kit: it finds the folder of the baked sets (<see cref="SteamwovenKitRoot"/>), reads the set of a step once, and loads a part's PNG into a texture
 /// the first time it is drawn. A set, a part or a file that does not read gives null, never an exception, and the caller draws the pack's frame of the original art instead (SWI-RUN-3, ARC-UI-3143). Only the open window's background and the plate of the open menu stay
-/// resident: <see cref="Retain"/> drops every other background and plate, and a change of step drops the old step's textures. The strips, their caps and the buttons' faces stay loaded.
+/// resident: <see cref="Retain"/> drops every other background and plate, and a change of step drops the old step's textures. The strips and the buttons' faces stay loaded.
 /// </summary>
 internal static class SteamwovenKitStore
 {
@@ -171,8 +171,8 @@ internal static class SteamwovenKitStore
 }
 
 /// <summary>
-/// ARC-UI-2461: draws kit parts into their device rectangles: the strip art, the end caps, the hardware layers. The parts are exact when the baked pixels are the device pixels (sampled nearest, SWI-LAY-5) and scaled otherwise (linear);
-/// the whole view takes one sampling, nearest only while every part in it is exact. A part's clipped rectangle is the window's part of it: a cap beyond the window's edge is cut, not squeezed.
+/// ARC-UI-2461: draws kit parts into their device rectangles: the strip art, the hardware layers, the shadows at the strips' ends. The parts are exact when the baked pixels are the device pixels (sampled nearest, SWI-LAY-5) and scaled otherwise (linear);
+/// the whole view takes one sampling, nearest only while every part in it is exact. A part's clipped rectangle is the window's part of it: what lies beyond the clip (a layer past its strip's edge, an end cap's brass) is cut, not squeezed.
 /// </summary>
 internal sealed partial class SteamwovenKitView : Control
 {

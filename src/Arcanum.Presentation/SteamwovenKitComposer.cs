@@ -3,7 +3,7 @@ using Arcanum.World;
 
 namespace Arcanum.Presentation;
 
-/// <summary>One kit part to draw: the part, the device rectangle it fills, the part of that rectangle that lies inside the window (a cap beyond the window's edge is clipped), and whether the draw is exact (the baked pixels
+/// <summary>One kit part to draw: the part, the device rectangle it fills, the part of that rectangle that lies inside the window (a part beyond the edge is clipped), and whether the draw is exact (the baked pixels
 /// are the device pixels: sampled nearest, SWI-LAY-5) or scaled (sampled linear).</summary>
 public readonly record struct SteamwovenKitDraw(string PartId, PixelRect Rect, PixelRect Clip, bool Exact);
 
@@ -20,8 +20,9 @@ public sealed record SteamwovenKitResult<T>(T? Value, IReadOnlyList<string> Miss
 /// two buttons are the pack's frames, whose dome is up and left of their art's middle): the opening is put on the dome instead of the art's middle.</summary>
 public readonly record struct SteamwovenKitLayer(string Part, int MasterX, int MasterY, (double X, double Y)? Button = null, (double X, double Y)? Disc = null);
 
-/// <summary>The parts one strip is composed of: the strip art, its two end caps (SWI-LAY-12) and the hardware layers over it. A strip is drawn from the kit only when every one of them is in the set.</summary>
-public sealed record SteamwovenKitStripSpec(string Board, string CapLeft, string CapRight, IReadOnlyList<SteamwovenKitLayer> Layers);
+/// <summary>The parts one strip is composed of: the strip art and the hardware layers over it (SWI-LAY-12). A strip is drawn from the kit only when every one of them is in the set. ARC-UI-5347: <paramref name="ShadowLeft"/> and <paramref name="ShadowRight"/> are the end caps
+/// whose soft shadow, and nothing of their brass, falls on the world outside the strip's ends (the owner's decision); they are optional: without them the strip is drawn without the shadow.</summary>
+public sealed record SteamwovenKitStripSpec(string Board, string? ShadowLeft, string? ShadowRight, IReadOnlyList<SteamwovenKitLayer> Layers);
 
 /// <summary>The kit window backgrounds a window mode is made of, left to right: part id and master width; the master height is the zone's, 1440 px. The widths add up to the composition's 2880 px (SWI-BDR-3, SWI-BDR-5).</summary>
 public sealed record SteamwovenKitWindowSpec(IReadOnlyList<(string Part, int MasterWidth)> Pieces);
@@ -100,13 +101,16 @@ public sealed record SteamwovenKitScreenPlan(SteamwovenKitDraw Top, SteamwovenKi
 /// <summary>
 /// ARC-UI-2461: what the kit is made of at run time, keyed by the original's art numbers and the interface modes (the baked manifest names parts, the viewer knows arts and windows; the census rows are the source,
 /// <c>tools/steamwoven_ui/kit.json</c> holds the same ids and art numbers). The hardware layers of the two HUD strips are the hardware batch's ([#2481](https://github.com/Simarglok/arcanum-steamwoven/issues/2481), ARC-UI-2481)
-/// and fill <see cref="Strips"/>; the other strips of the interface have their art and caps only until their own slice.
+/// and fill <see cref="Strips"/>; the other strips of the interface have their art only until their own slice.
 /// </summary>
 public static class SteamwovenKitTable
 {
     public const int CompositionMasterWidth = 2880, ZoneMasterHeight = 1440, FullScreenMasterHeight = 2160;
 
-    /// <summary>The strip art, its end caps and the hardware layers over it (kit.json: <c>board.inttop</c> art 185, <c>board.intbotom</c> art 184; ARC-UI-2481: the layers are the <c>hardware.hud_*</c> parts at the master positions of
+    /// <summary>The master width of an end cap (<c>tools/steamwoven_ui/build_kit.py</c>, <c>CAP_WIDTH</c>) and of the soft shadow on its outer side; the rest, on the strip's side, is the brass bar the viewer does not draw (ARC-UI-5347).</summary>
+    public const int CapMasterWidth = 72, CapShadowMasterWidth = 48;
+
+    /// <summary>The strip art and the hardware layers over it (kit.json: <c>board.inttop</c> art 185, <c>board.intbotom</c> art 184; ARC-UI-2481: the layers are the <c>hardware.hud_*</c> parts at the master positions of
     /// <c>tools/steamwoven_ui/hardware_build.py</c>'s placements, in its draw order; a part that repeats is one baked file laid at several places). ARC-UI-4226: the four <c>hardware.hud_ring</c> layers are anchored to their buttons (the top left of each button's art in original units), see <see cref="SteamwovenKitLayer"/>.</summary>
     public static IReadOnlyDictionary<AreaBarStrip, SteamwovenKitStripSpec> Strips { get; } = new Dictionary<AreaBarStrip, SteamwovenKitStripSpec>
     {
@@ -613,7 +617,7 @@ public static class SteamwovenKitComposer
         return right <= left || bottom <= top ? new PixelRect(left, top, 0, 0) : PixelRect.FromEdges(left, top, right, bottom);
     }
 
-    /// <summary>The strip's art and caps and layers from the kit, or the missing parts. The art must be the composition's 2880 px wide at the set's step.</summary>
+    /// <summary>The strip's art and layers from the kit, or the missing parts. The art must be the composition's 2880 px wide at the set's step.</summary>
     public static SteamwovenKitResult<SteamwovenKitStripPlan> Strip(SteamwovenHudPlan plan, SteamwovenKitSet set, AreaBarStrip strip, IReadOnlyDictionary<AreaBarStrip, SteamwovenKitStripSpec>? table = null)
     {
         var column = plan.Column;
@@ -621,18 +625,9 @@ public static class SteamwovenKitComposer
         var missing = new List<string>();
         var board = Need(set, spec.Board, missing);
         if (board is { } b && b.Width != SteamwovenGrid.BakedLength(SteamwovenKitTable.CompositionMasterWidth, set.Step)) { missing.Add(spec.Board + " (not 2880 px wide at the step)"); board = null; }
-        var capLeft = Need(set, spec.CapLeft, missing);
-        var capRight = Need(set, spec.CapRight, missing);
         var layers = spec.Layers.Select(layer => (layer, part: Need(set, layer.Part, missing))).ToList();
-        if (missing.Count > 0 || board is not { } boardPart || capLeft is not { } left || capRight is not { } right) return new(null, Skipped(set, missing));
+        if (missing.Count > 0 || board is not { } boardPart) return new(null, Skipped(set, missing));
         var rect = strip == AreaBarStrip.Top ? column.TopStrip : column.BottomStrip;
-        var frame = new PixelRect(0, 0, plan.Layout.WindowWidth, plan.Layout.WindowHeight);
-        var caps = new List<SteamwovenKitDraw>(2);
-        // A cap is as high as its strip and as wide as its own proportion says; the left one ends at the strip's left edge, the right one starts at its right edge.
-        var leftWidth = Math.Max(1, (int)Math.Round((double)left.Width * rect.Height / left.Height, MidpointRounding.AwayFromZero));
-        var rightWidth = Math.Max(1, (int)Math.Round((double)right.Width * rect.Height / right.Height, MidpointRounding.AwayFromZero));
-        caps.Add(Draw(left, new PixelRect(rect.X - leftWidth, rect.Y, leftWidth, rect.Height), frame));
-        caps.Add(Draw(right, new PixelRect(rect.Right, rect.Y, rightWidth, rect.Height), frame));
         var placed = new List<SteamwovenKitDraw>(layers.Count);
         foreach (var (layer, part) in layers)
         {
@@ -651,7 +646,26 @@ public static class SteamwovenKitComposer
             var edges = PixelRect.FromEdges(laidLeft, laidTop, laidLeft + width, laidTop + height);
             placed.Add(Draw(p, edges, rect));
         }
-        return new(new SteamwovenKitStripPlan(Draw(boardPart, rect, rect), caps, placed), []);
+        var frame = new PixelRect(0, 0, plan.Layout.WindowWidth, plan.Layout.WindowHeight);
+        SteamwovenKitDraw?[] shadows = [EndShadow(set, spec.ShadowLeft, rect, frame, true), EndShadow(set, spec.ShadowRight, rect, frame, false)];
+        return new(new SteamwovenKitStripPlan(Draw(boardPart, rect, rect), placed, [.. shadows.OfType<SteamwovenKitDraw>()]), []);
+    }
+
+    /// <summary>
+    /// ARC-UI-5347 (SWI-LAY-12): the soft shadow outside one end of a strip: the end cap's outer columns, laid so that the shadow's darkest column touches the strip. The draw's rectangle is the whole cap, as high as the strip and as wide as its own
+    /// proportion says, moved over the strip by its brass bar; the clip keeps only what lies outside the strip and inside the window, so no brass is drawn (none at 4:3, which has no side). The clip ends at the last device column whose centre
+    /// samples shadow pixels only, with linear filtering too. Null without the part, or when it is not a cap of the known width (its shadow could not be told from its brass).
+    /// </summary>
+    private static SteamwovenKitDraw? EndShadow(SteamwovenKitSet set, string? id, PixelRect strip, PixelRect window, bool left)
+    {
+        if (id is null || !set.TryGet(id, out var cap) || cap.Height <= 0 || cap.Width != SteamwovenGrid.BakedLength(SteamwovenKitTable.CapMasterWidth, set.Step)) return null;
+        var width = Math.Max(1, (int)Math.Round((double)cap.Width * strip.Height / cap.Height, MidpointRounding.AwayFromZero));
+        var baked = SteamwovenGrid.BakedLength(SteamwovenKitTable.CapShadowMasterWidth, set.Step);
+        var shadow = (int)Math.Floor((baked - 0.5) * width / cap.Width + 0.5);
+        if (shadow <= 0) return null;
+        var rect = new PixelRect(left ? strip.X - shadow : strip.Right - (width - shadow), strip.Y, width, strip.Height);
+        var clip = Intersect(new PixelRect(left ? strip.X - shadow : strip.Right, strip.Y, shadow, strip.Height), window);
+        return clip.Width == 0 ? null : new SteamwovenKitDraw(cap.Id, rect, clip, cap.Width == rect.Width && cap.Height == rect.Height);
     }
 
     /// <summary>ARC-DEV-3475: logs each entry of a plan's missing list (<c>id</c> or <c>id (reason)</c>) once per part and returns the list.</summary>
@@ -961,5 +975,5 @@ public sealed record SteamwovenKitFace(SteamwovenKitPart Idle, SteamwovenKitPart
 /// <summary>How the barter window stands for the kit: the merchant's background art (235, or 825 with the follower's cycle buttons) and whether its frame lies in the window zone (the original look, not docked in the opening shop's screen; ARC-UI-3033).</summary>
 public readonly record struct SteamwovenKitBarterState(int Background, bool InZone);
 
-/// <summary>The parts of one strip from the kit: the strip art, its two caps and its hardware layers, each a draw in device pixels.</summary>
-public sealed record SteamwovenKitStripPlan(SteamwovenKitDraw Board, IReadOnlyList<SteamwovenKitDraw> Caps, IReadOnlyList<SteamwovenKitDraw> Layers);
+/// <summary>The parts of one strip from the kit: the strip art and its hardware layers, each a draw in device pixels inside the strip's rectangle, and the soft shadows outside its ends (ARC-UI-5347: none at 4:3 or without the caps in the set).</summary>
+public sealed record SteamwovenKitStripPlan(SteamwovenKitDraw Board, IReadOnlyList<SteamwovenKitDraw> Layers, IReadOnlyList<SteamwovenKitDraw> Shadows);
