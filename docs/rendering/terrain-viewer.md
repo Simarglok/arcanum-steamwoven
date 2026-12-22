@@ -121,8 +121,10 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   The smoke stage `hd-text` runs the layout check of every choice at its size and reads one known line back per face. Files and licences: `assets/fonts/<id>/`, [packaging](../workflow/packaging.md).
 - **Start-up loading picture (ARC-UI-3501).** Between the Troika logo and movie 8 the game build shows one of the
   installed `art\splash` pictures on the movie screen, in the original's rotation by the `splash` line of `arcanum.cfg`
-  (saved when the game closes), for 3 seconds that no key ends; it shows without a movie decoder too and when the start-up
-  movies are skipped (owner decision 2026-11-28; moving the real loading under it is #3507). HD off draws the
+  (saved when the game closes), exactly while the start-up loading runs under it (ARC-UI-3507: before the logos only the settings, the
+  audio and the content the logos need; the HD pack choice, the world, the menu's art and the first load run once the picture
+  has been drawn; no minimum time, no key ends it); it shows without a movie decoder too and when the start-up
+  movies are skipped (owner decision 2026-11-28). HD off draws the
   original's 800 × 600 screen with the picture in its play view; HD on draws the pack's 16:9 redraw
   ([rules and differences](../research/startup-loading-picture.md)). Checked by unit tests and the `movies` smoke stage.
 - **Separate rendering thread (ARC-RENDER-3420).** A checkbox, off by default, stored by Play as `separateRenderThread` of the

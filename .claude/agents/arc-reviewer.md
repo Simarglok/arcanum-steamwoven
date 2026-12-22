@@ -1,8 +1,9 @@
 ---
 name: arc-reviewer
-description: Independent review of the exact candidate diff of an Arcanum Steamwoven task before its PR or merge. Give it the worktree path, base and head commits and the task issue. Pass model opus for a diff over about 800 changed lines or one that changes original-game mechanics, the save schema or threading.
+description: Independent review of the exact candidate diff of an Arcanum Steamwoven task before its PR or merge. Give it the worktree path, base and head commits and the task issue. Pass effort medium (the default here is low) for a diff over about 800 changed lines or one that changes original-game mechanics, the save schema or threading.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: opus
+effort: low
 memory: user
 ---
 

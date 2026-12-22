@@ -99,25 +99,34 @@ public partial class ViewerToolsApp
             // ARC-UI-3501: the loading picture is the third entry; synthetic 80 x 40 bitmaps, the saved number 4 of two files picks the first.
             var drawn = SyntheticStartupBitmap(80, 40);
             _startupPictureForSelfTest = new StartupPictureCheck(["art/splash/a.bmp", "art/splash/b.bmp"], _ => drawn, 4);
-            PlayStartupMovies();
+            // ARC-UI-3507: the loading the picture waits for is a task the check holds open; nothing else ends the picture.
+            var loadRuns = 0; var prepared = 0; var loadGate = new TaskCompletionSource();
+            var loadSawPicture = false;
+            Require(PlayStartupMovies(() => { loadRuns++; loadSawPicture = _pictureShowing; return loadGate.Task; }, () => prepared++), "the start-up queue started");
             Require(MovieCovering && _movieQueue.Count == 4 && _movieQueue.Select(item => item.ToString()).SequenceEqual(["movies/SierraLogo.bik", "movies/TroikaLogo.bik", "picture", "8"]),
                 "the start-up queue is the two logos by path, the loading picture and then movie 8");
-            Require(Pump(() => _pictureLeft is not null, 30), "the loading picture came after the logos");
+            Require(loadRuns == 0 && prepared == 0, "the loading and the picture's preparation wait for the logos");
+            Require(Pump(() => _pictureShowing, 30), "the loading picture came after the logos");
+            Require(prepared == 1, "the picture's preparation (the HD pack choice) ran once, before the picture");
             Require(_moviesPlayed == playedBefore + 2 && _movieQueue.Count == 1 && _startupPictureShown == "art/splash/a.bmp" && _startupPictureNext == 1,
                 $"the picture stands between the second logo and movie 8 (played {_moviesPlayed - playedBefore}, left {_movieQueue.Count}, picture {_startupPictureShown}, next {_startupPictureNext})");
             Require(_moviePanel!.IsOpen && _moviePanel.Shown is { } still && still.GetSize() == new Vector2(800, 600) && WorldFrozenFrame, "the original 800 x 600 screen with the picture covers the game");
             Require(HandleMovieInput(new InputEventKey { Pressed = true, Keycode = Key.Space }) && HandleMovieInput(new InputEventKey { Pressed = false, Keycode = Key.Space }), "a key is taken under the picture");
+            Require(Pump(() => loadRuns == 1, 10) && loadSawPicture, $"the loading started once the picture was on the screen (runs {loadRuns})");
             TickMovies(60_000);
-            Require(_pictureLeft is { } leftNow && leftNow > 0 && _movieQueue.Count == 1, "neither a key nor one long frame ends the picture or drops movie 8");
-            Require(Pump(() => !MovieCovering, 30) && _moviesPlayed == playedBefore + 3, $"the picture ended by itself and movie 8 played (played {_moviesPlayed - playedBefore} of 3)");
-            PlayStartupMovies();
-            Require(!MovieCovering, "the start-up movies play once a run");
+            Require(_pictureShowing && _movieQueue.Count == 1, "neither a key, a long frame nor time ends the picture while the loading runs, and movie 8 is not dropped");
+            for (var wait = 0; wait < 10; wait++) TickMovies(1000);
+            Require(_pictureShowing && loadRuns == 1, "the picture has no fixed time: it stays while the loading is not done");
+            loadGate.SetResult();
+            Require(Pump(() => !MovieCovering, 30) && _moviesPlayed == playedBefore + 3 && !_pictureShowing, $"the picture ended with the loading and movie 8 played (played {_moviesPlayed - playedBefore} of 3)");
+            Require(!PlayStartupMovies() && !MovieCovering, "the start-up movies play once a run");
             // ARC-UI-3453: with the skip option no start-up movie plays, the loading picture still shows (ARC-UI-3501), and other movies still play.
             (_startupMoviesDone, playedBefore) = (false, _moviesPlayed);
             SkipStartupMovies("smoke");
-            PlayStartupMovies();
-            Require(MovieCovering && _startupMoviesDone && Pump(() => _pictureLeft is not null, 5) && _movieQueue.Count == 0 && Pump(() => !MovieCovering, 20)
-                && _moviesPlayed == playedBefore, "with the start-up movies skipped the loading picture shows alone and ends");
+            var skipLoads = 0;
+            Require(PlayStartupMovies(() => { skipLoads++; return Task.CompletedTask; }) && MovieCovering && _startupMoviesDone && Pump(() => _pictureShowing, 5) && _movieQueue.Count == 0
+                && Pump(() => !MovieCovering, 20) && _moviesPlayed == playedBefore && skipLoads == 1,
+                "with the start-up movies skipped the picture shows alone, the loading runs under it once and the picture ends with it");
             Require(PlayMovies([7], 0, () => continued++, "smoke") && Pump(() => !MovieCovering, 20) && continued == 2, "another movie still plays with the start-up ones skipped");
             (_startupMoviesSkip, continued) = (skipBefore, 1);
             // Outside the game build and this stage nothing plays: the dev viewer and every other smoke (ARC-RENDER-1242).
@@ -146,8 +155,9 @@ public partial class ViewerToolsApp
             // ARC-UI-3501: without a decoder the start-up still shows the loading picture, alone.
             var skipNow = _startupMoviesSkip;
             (_startupMoviesDone, _startupMoviesSkip) = (false, null);
-            PlayStartupMovies();
-            Require(Pump(() => _pictureLeft is not null, 5) && _movieQueue.Count == 0 && Pump(() => !MovieCovering, 20), "without a decoder the picture shows alone and ends");
+            var noDecoderLoads = 0;
+            Require(PlayStartupMovies(() => { noDecoderLoads++; return Task.CompletedTask; }) && Pump(() => _pictureShowing, 5) && _movieQueue.Count == 0 && Pump(() => !MovieCovering, 20) && noDecoderLoads == 1,
+                "without a decoder the picture shows alone, the loading runs under it and the picture ends");
             _startupMoviesSkip = skipNow;
             _startupPictureForSelfTest = pictureFor;
             // ARC-UI-3501: the installed game's three pictures are found and each can be drawn.
