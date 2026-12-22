@@ -1406,8 +1406,9 @@ on each later step, so `./arcanum run` keeps the command's output out of it by d
   Godot type's `Finalize` (the log's C# backtrace ends `Godot.StringName.Dispose` / `Godot.StringName.Finalize`, once with
   `Godot.DisposablesTracker.UnregisterDisposable` after a fatal `System.AccessViolationException`), as `handle_crash:
   Program crashed with signal 11` and exit `-6`. It was seen once in a `pr --auto` run on the cave stage (#2405 merge,
-  2026-11-16), then reproduced: the cave stage (`./arcanum smoke map "crash site cave" --stages tile-ghost,route-barrel,
-  grenade`; `route-barrel` is retired since ARC-DEV-4551, `grenade` since ARC-DEV-4754) alone passed 10 of 10, and with four such loops running at once it crashed in 5 of 16 runs, then in 3 of
+  2026-11-16), then reproduced: the cave stage (then `./arcanum smoke map "crash site cave" --stages tile-ghost,route-barrel,
+  grenade`; `route-barrel` is retired since ARC-DEV-4551, `grenade` since ARC-DEV-4754, so the stage that exists now is
+  `--stages tile-ghost,bed-blow`, whose crash rate is not measured) alone passed 10 of 10, and with four such loops running at once it crashed in 5 of 16 runs, then in 3 of
   16 and 3 of 10 in later batches (at different points of the stage, from 26 s to 80 s in; the stage's checks are not at
   fault). The line `The caller thread can't call the function propagate_notification() on this node` that precedes the
   crash comes from the engine's crash handler (the crash handler line follows it in every such log, and the backtrace of the crashing
@@ -1423,7 +1424,7 @@ on each later step, so `./arcanum run` keeps the command's output out of it by d
   `AccessViolationException`) together with a Godot type's `Finalize` in the backtrace is run once more, says so as
   `engine crash: STEP died in Godot's finalizer thread ... and ran once more: PASS|FAIL` in the summary, and a second crash
   is a failure like any other (no per-stage retry of that step follows it). A log that printed a failure of its own before the
-  crash (`FAIL`, `failure mode=`, `..._FAILED`, `frontier=`), a stopped run and a timeout are not rerun. The run summary's `note:` line also names this crash. Reproduce it with four parallel
+  crash (`FAIL`, `failure mode=`, `..._FAILED`, `frontier=`), a stopped run and a timeout are not rerun. The run summary's `note:` line also names this crash. The GC comparison (`DOTNET_GCName=libclrgc.dylib`) is the bounded batch [#5329](https://github.com/Simarglok/arcanum-steamwoven/issues/5329), waiting for the owner's go (it breaks the queue's one-Godot-run rule); no upstream report is filed yet (#2680, a draft is in its comments). Reproduce it with four parallel
   loops of the stage command above (`--no-build` after the first run), and keep the stage's own checks as the failing
   evidence: a crash without a Godot `Finalize` in its backtrace is not retried.
 - **Reading the log.** Check the start in the log (`rg -n -m 20 'stage|ERROR' PATH`, `tail -n 20 PATH`), and read
