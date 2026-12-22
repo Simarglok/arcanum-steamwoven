@@ -220,7 +220,7 @@ public sealed partial class GameSessionOwner
         if (check.Fated && FateRules.Of(SkillCheckRules.Fate(Skill.PickPocket)) is { } fate) hero.Apply(hero.State.WithFate(FateRules.Use(hero.State.Fate, fate).After));
         int? alignment = null;
         if (moved && direction == PickPocketDirection.Steal && !victim.SummonedByHero &&
-            PickPocketRules.AlignmentAfterTheft(victim.Alignment, hero.State.Alignment, hero.State.Alignment) is { } next)
+            PickPocketRules.AlignmentAfterTheft(victim.Alignment, HeroStepAlignment(), hero.State.Alignment) is { } next)
         {
             var clamped = Math.Clamp(next, SessionHeroLimits.MinAlignment, SessionHeroLimits.MaxAlignment);
             if (clamped != hero.State.Alignment) { SetHeroAlignment(clamped); alignment = clamped; }
