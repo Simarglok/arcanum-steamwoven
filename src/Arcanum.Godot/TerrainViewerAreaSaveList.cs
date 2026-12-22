@@ -118,6 +118,7 @@ public partial class TerrainViewerApp
         using var hidden = HideSourceOverlayForCapture();
         using var frame = GetViewport().GetTexture()?.GetImage();
         if (frame is null || frame.IsEmpty()) return null;
+        if (frame.GetFormat() != Image.Format.Rgba8) frame.Convert(Image.Format.Rgba8); // BlitRect needs equal formats
         var (x, y, side) = AreaInventoryHole.Source(holder.Foot.X, holder.Foot.Y, holder.Zoom);
         var size = Math.Max(1, (int)Math.Round(side));
         var square = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
