@@ -20,8 +20,14 @@ public partial class TerrainViewerApp
         var source = HideSourceOverlayForCapture();
         var hidden = new List<Node>();
         foreach (var node in new Node?[] { _hud, _mainMenuPanel, _saveListPanel, _logbookPanel, _sheetPanel, _schematicsPanel, _worldMapPanel, _readingPanel, _sleepPanel,
-                     _fateView, _conversationPanel, _inventoryPanel, _barterPanel, _servicePanel })
-            if (node is not null && IsShown(node)) { SetShown(node, false); hidden.Add(node); }
+                     _fateView, _conversationPanel, _inventoryPanel, _barterPanel, _servicePanel, _perfPanel, _gameBarPanel?._backdropLayer })
+            if (node is not null && IsShown(node))
+            {
+                // A CanvasLayer's Visible reaches no nested CanvasLayer (a window's round view, a fade layer): those are hidden on their own.
+                var nested = node.FindChildren("*", "CanvasLayer", true, false).Where(IsShown).ToList();
+                SetShown(node, false); hidden.Add(node);
+                foreach (var layer in nested) { SetShown(layer, false); hidden.Add(layer); }
+            }
         // Always drawn again: the Esc menu's path closes its panel just before the capture, so the last drawn frame still holds it.
         RenderingServer.ForceDraw(false);
         CaptureHidingProbe?.Invoke();
