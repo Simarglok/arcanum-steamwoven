@@ -140,6 +140,8 @@ public partial class ViewerToolsApp
             OpenMainMenu(texts);
             Choose(10); Choose(51);
             Require(SaveListOpen && _saveList!.Mode == AreaSaveListMode.Load && _saveList.Entries.Count == 1, "Load Game opened the load window with the auto-save");
+            // ARC-UI-3510 (AC2, MW34): from the main menu no game stands behind the window: the lens is black and shows no world.
+            Require(_saveListPanel!._art.LensForSelfTest() == (true, false), "the load window over the main menu has a black lens and no world picture: " + _saveListPanel._art.LensForSelfTest());
             await SaveListArtForSmoke(Require);
             // ARC-UI-3137: the overwrite question of a long description with the dialog art and without it (checked; ARC_SAVE_QUESTION_CAPTURE=PREFIX also saves both).
             await CaptureSaveQuestionAsync(Require, System.Environment.GetEnvironmentVariable("ARC_SAVE_QUESTION_CAPTURE"));
