@@ -94,13 +94,32 @@ public sealed class AreaScriptedResumeTests
     }
 
     [TestMethod]
-    public void A_point_nine_run_that_changed_its_flags_stores_them_over_the_first_npc_lines_lf_writes_and_the_replies_saw_the_lines_own()
+    public void In_Original_mode_a_point_nine_run_that_changed_its_flags_stores_them_over_the_first_npc_lines_lf_writes_and_the_replies_saw_the_lines_own()
     {
-        using var f = AreaReactionConversationTests.Fixture.Create("{1}{Hello.}{}{}{}{}{lf 5 0, lf 6 1}{2}{Ok.}{}{1}{lf 6 1}{0}{}", program: FlagThenDialog());
+        using var f = AreaReactionConversationTests.Fixture.Create("{1}{Hello.}{}{}{}{}{lf 5 0, lf 6 1}{2}{Ok.}{}{1}{lf 6 1}{0}{}", program: FlagThenDialog(), rules: RuleMode.Original);
         var start = f.Host.Begin(f.Speaker);
         Assert.AreEqual(AreaConversationStartStatus.Started, start.Status, start.Detail);
         CollectionAssert.AreEqual(new[] { "Ok." }, start.Conversation!.Options.Select(option => option.Text).ToArray(), "the reply's condition read the first line's own lf write");
         // loaded flags 4, the run set bit 5 (36); the line's string cleared bit 5 and set bit 6 (68), the end store puts the run's copy back
         Assert.AreEqual(36L, f.Session.QueryObjectChange(f.Host.State.MapOf(0), MapChangeKey.ForEntity(f.Entity, AreaConversationState.LocalFlagsProperty)));
+    }
+
+    // ARC-SCRIPT-5301 (owner decision 2026-12-22): Steamwoven keeps what the first NPC line's lf writes did.
+    [TestMethod]
+    public void In_Steamwoven_mode_the_first_npc_lines_lf_writes_stay_after_the_point_nine_run()
+    {
+        using var f = AreaReactionConversationTests.Fixture.Create("{1}{Hello.}{}{}{}{}{lf 5 0, lf 6 1}{2}{Ok.}{}{1}{lf 6 1}{0}{}", program: FlagThenDialog(), rules: RuleMode.Steamwoven);
+        var start = f.Host.Begin(f.Speaker);
+        Assert.AreEqual(AreaConversationStartStatus.Started, start.Status, start.Detail);
+        CollectionAssert.AreEqual(new[] { "Ok." }, start.Conversation!.Options.Select(option => option.Text).ToArray());
+        // the line cleared bit 5 and set bit 6 on the loaded flags 4: 68
+        Assert.AreEqual(68L, f.Session.QueryObjectChange(f.Host.State.MapOf(0), MapChangeKey.ForEntity(f.Entity, AreaConversationState.LocalFlagsProperty)));
+    }
+
+    [TestMethod]
+    public void The_dialog_end_store_switch_is_on_in_Original_and_off_in_Steamwoven()
+    {
+        Assert.IsTrue(ScrRuleProfile.Original.DialogEndStoreOverwritesFirstLine);
+        Assert.IsFalse(ScrRuleProfile.Steamwoven.DialogEndStoreOverwritesFirstLine);
     }
 }

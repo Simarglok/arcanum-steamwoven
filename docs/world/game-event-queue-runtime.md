@@ -360,7 +360,7 @@ and the inactive map, missing entities and handler refusals, the four uniqueness
 queries, nested passes and handler exceptions, every scheduling refusal, registry and limit errors, the checked
 real-seconds delay, detached snapshots, restore under both settings and the profile names, every restore refusal and the
 last sequence number, and relocation (only events whose entities all travel, scope and key index follow, an atomic
-collision refusal). `tests/Arcanum.Session.Tests/SessionEventTests`: hero fatigue recovery and a long wait, poison
+collision refusal). `tests/Arcanum.Session.Tests/SessionEventTests.cs`: hero fatigue recovery and a long wait, poison
 damage and recovery with one timer of each kind, NPC timers that wait for their map and followers that carry theirs,
 resting skipped for a follower and a dead NPC, a missing NPC dropped, a pass while paused, a queue that holds every
 timer the life records can need (and restores full), a dead critter's fatigue timer ending, an NPC's timers following
