@@ -406,6 +406,8 @@ public partial class TerrainViewerApp : Node
             // ARC-DEV-204 (B16): the change-of-place screen moves on the frame's real time, a map load's too; a hero change that waited
             // for the black screen runs now.
             TickMovies(delta * 1000);
+            // ARC-UI-3507: until the start-up loading has begun there is no world to update (the logos play before it).
+            if (_startupLoadAwaited) return;
             TickTransitionScreen(delta * 1000);
             try { TickAreaClock(); TickLightAnimation(); TickCarriedLight(); DrainTraitEquipment(); SyncHeroBody(); ProcessWorld(delta); SyncAreaSheet(); SyncAreaLogbook(); SyncAreaSchematics(); SyncAreaBarter(); SyncAreaItemService(); SyncReplyRelease(); SyncItemScriptHandUps(); SyncAreaReading(); SyncAreaSleep(); SyncAreaFate(); SyncScriptFades(); SyncAreaWorldMap(); SyncAreaSaveList(); SyncMainMenu(); SyncAreaAwards(); SyncInterfaceHd(); SyncRelitLook(); TickWindowArtWarm(); SyncGameBar(); SyncMessagePopup(); RefreshHeroGauges(); RefreshCombatHud(); TickFloaters(); }
             catch (Exception exception) when (exception is InvalidOperationException or GridReplayCapacityException or OverflowException)

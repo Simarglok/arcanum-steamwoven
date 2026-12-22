@@ -137,8 +137,9 @@ public partial class TerrainViewerApp
             items = [.. items.Where(item => item.Picture)];
         }
         (_startupLoad, _startupPrepare) = (load, prepare);
+        _startupLoadAwaited = load is not null;
         if (PlayMovieItems(items, 0, null, "start-up")) return true;
-        (_startupLoad, _startupPrepare) = (null, null);
+        (_startupLoad, _startupPrepare, _startupLoadAwaited) = (null, null, false);
         return false;
     }
 
@@ -148,11 +149,14 @@ public partial class TerrainViewerApp
     private Action? _startupPrepare;
     private Task? _startupLoadTask;
     private int _pictureFrames;
+    // The start-up loading has not begun: the world does not exist yet, so the frame loop only plays the movies.
+    private bool _startupLoadAwaited;
 
     /// <summary>Starts the pending start-up loading (once). A failure ends the start with its own screen, as a failure in the start did before.</summary>
     private void RunStartupLoad()
     {
         var load = _startupLoad; _startupLoad = null;
+        _startupLoadAwaited = false;
         if (load is null) return;
         try { _startupLoadTask = load(); }
         catch (Exception error) when (error is not OperationCanceledException)
