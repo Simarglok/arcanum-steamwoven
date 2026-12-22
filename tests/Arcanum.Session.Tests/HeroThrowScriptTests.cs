@@ -251,7 +251,7 @@ public sealed class HeroThrowScriptTests
     private static SessionHeroThrow AtRat(GameSessionOwner owner, Host host, params int[] points) =>
         At(owner, host, points) with { Struck = SessionCritterCombat.From("oid:rat", AttackStateTests.Npc(hpAdjustment: 5000)).Combat!, StruckCell = Here(owner, 3) };
 
-    private static void AssertRefusedBeforeScripts(GameSessionOwner owner, Host host, SessionHeroThrow request, GameSessionFailure expected, string why)
+    private static void AssertRefusedBeforeScripts(GameSessionOwner owner, SessionHeroThrow request, GameSessionFailure expected, string why)
     {
         var (version, draws) = (owner.Version, owner.QueryRandom().Draws);
         var result = owner.ThrowHeroItem(owner.Version, request);
@@ -269,10 +269,10 @@ public sealed class HeroThrowScriptTests
         var host = new Host();
         host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
         var request = AtRat(owner, host, SessionScriptPoint.Throw);
-        AssertRefusedBeforeScripts(owner, host, request with { StruckLight = 300 }, GameSessionFailure.InvalidAttack, "a light level outside 0..255");
-        AssertRefusedBeforeScripts(owner, host, request with { StruckCell = Here(owner, 200_000), Target = Here(owner, 200_000) }, GameSessionFailure.InvalidAttack, "a distance beyond the thrown range");
+        AssertRefusedBeforeScripts(owner, request with { StruckLight = 300 }, GameSessionFailure.InvalidAttack, "a light level outside 0..255");
+        AssertRefusedBeforeScripts(owner, request with { StruckCell = Here(owner, 200_000), Target = Here(owner, 200_000) }, GameSessionFailure.InvalidAttack, "a distance beyond the thrown range");
         Assert.IsTrue(owner.RestoreRandom(new(owner.QueryRandom().Seed, long.MaxValue)));
-        AssertRefusedBeforeScripts(owner, host, request, GameSessionFailure.RandomExhausted, "the rolls of the attack run out");
+        AssertRefusedBeforeScripts(owner, request, GameSessionFailure.RandomExhausted, "the rolls of the attack run out");
     }
 
     [TestMethod]

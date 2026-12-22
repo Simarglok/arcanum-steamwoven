@@ -78,7 +78,7 @@ public sealed partial class GameSessionOwner
             if (plan.Worn.TryGetValue(slot, out var current))
             {
                 // WB1 (ARC-SCRIPT-4039): an item that still passes the wear check stays on; only outside the weapon slot is its worth the bar to beat.
-                if (!plan.Eligible(current.Entity, plan.Facts[current.Entity], slot))
+                if (!plan.Eligible(plan.Facts[current.Entity], slot))
                 {
                     var stop = TakeOff(slot, current.Entity, step);
                     if (stop != GameSessionFailure.None) return stop;
@@ -91,7 +91,7 @@ public sealed partial class GameSessionOwner
             if (_revision != plan.Revision) plan = Read();
             var held = plan.Held;
             var candidates = held.Select(plan.Candidate).ToArray();
-            var best = EquipmentChoice.ChooseBest(slot, candidates, i => plan.Eligible(held[i], plan.Facts[held[i]], slot), keptWorth, plan.Wielder, target?.Distance, target?.MagneticInversion ?? false);
+            var best = EquipmentChoice.ChooseBest(slot, candidates, i => plan.Eligible(plan.Facts[held[i]], slot), keptWorth, plan.Wielder, target?.Distance, target?.MagneticInversion ?? false);
             var occupant = _equipment.Worn.GetValueOrDefault(slot);
             if (best is not { } index)
             {

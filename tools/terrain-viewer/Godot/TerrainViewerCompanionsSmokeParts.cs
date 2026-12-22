@@ -225,7 +225,7 @@ public partial class ViewerToolsApp
                 int[] arts = [AreaFollowerFrameLayout.FrameArt, AreaFollowerPanelRules.ShownArt, AreaFollowerPanelRules.MenuArt];
                 await WindowArtSmokeAsync("followers", () => arts.Select(art => panel!.TextureForSelfTest(art)
                     ?? throw new InvalidOperationException($"ARC-UI-1817 follower panel art smoke: art {art} is no interface texture")).ToArray(),
-                    arts, panel!.DeviceScale, () => panel!.Visible && panel.EntitiesForSelfTest.Count > 0, new Vector2I(1600, 1200)); // the bars' whole factor steps to 2 only from 1200 high
+                    arts, () => panel!.Visible && panel.EntitiesForSelfTest.Count > 0);
             }
             await ClickAsync(_followerPortraits!.ButtonCentreForSelfTest("toggle"), "the hide button");
             Require(_followerPortraits!.PanelForSelfTest() is { Shown: false, ToggleArt: 502 } && _followerPortraits!.EntitiesForSelfTest.Count == 0 && _followerPortraits.RightEdge == 0,

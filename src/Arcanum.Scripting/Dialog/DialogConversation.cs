@@ -1612,7 +1612,7 @@ public sealed partial class DialogConversation
             if (marker is { Letter: 'g' } && _ports.Greeting is not null && withReplies && !nested)
             {
                 // ARC-WORLD-058: the greeting's slot targets are planned now, so a slot never half-runs a node.
-                greeting = PlanGreeting(npc, raw, node, out frontier, out failure);
+                greeting = PlanGreeting(raw, node, out frontier, out failure);
                 if (greeting is null)
                 {
                     return null;
@@ -2185,7 +2185,7 @@ public sealed partial class DialogConversation
     /// replies, a floating node without. A named node that is missing, no NPC node, itself a greeting or not plannable makes the
     /// greeting node fail or stop like a reply target.
     /// </summary>
-    private GreetingPlan? PlanGreeting(DlgRecord npc, IReadOnlyList<byte> raw, DialogNodeId node, out DialogConversationFrontier? frontier,
+    private GreetingPlan? PlanGreeting(IReadOnlyList<byte> raw, DialogNodeId node, out DialogConversationFrontier? frontier,
         out DialogConversationFailure? failure)
     {
         frontier = null;

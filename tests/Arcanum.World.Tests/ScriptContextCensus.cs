@@ -82,7 +82,9 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
 
     /// <summary>An attachment of <paramref name="script"/> at <paramref name="point"/> of an object of <paramref name="objectType"/> (null when unknown) and prototype
     /// <paramref name="prototype"/>: line 0 under the host or hosts that run it.</summary>
+    #pragma warning disable IDE0060 // kept (ARC-DEV-3397): the census API takes the prototype its callers read from the data; the line-0 rows do not key on it yet
     public void Attachment(int point, int? objectType, int? prototype, int script)
+    #pragma warning restore IDE0060
     {
         if (script <= 0 || point == ScrPoint.DialogOverride) return;
         var item = objectType is >= 5 and <= 14;

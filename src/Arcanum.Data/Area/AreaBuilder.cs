@@ -150,7 +150,7 @@ public sealed partial class AreaDataOwner
                         selected = key;
                         AdmitVisual(visuals);
                         output.Allocate(2048);
-                        AddVisual(visuals, MakeVisual(key, raw, lookup, entry, group, group, frame, palette, false, 0, 0, 100, null, token));
+                        AddVisual(visuals, MakeVisual(key, raw, lookup, entry, group, group, frame, palette, false, 0, 0, 100, token));
                         terrainSelections.Add(tuple, selected);
                     }
                     terrain.Add(new(key, ordinal & 63, ordinal >> 6, checked(coordinate.OriginX + (ordinal & 63)), checked(coordinate.OriginY + (ordinal >> 6)), raw, lookup, scope, selected));
@@ -375,7 +375,7 @@ public sealed partial class AreaDataOwner
                         AdmitVisual(visuals);
                         var request = ObjectRequest(aid, maps, token);
                         output.Allocate(2048);
-                        var body = MakeVisual(vkey, aid, request.Lookup, request.Entry, request.Nominal, request.Group, request.Frame, request.Palette, request.Mirror, ox, oy, scale, record, token, request.Policy);
+                        var body = MakeVisual(vkey, aid, request.Lookup, request.Entry, request.Nominal, request.Group, request.Frame, request.Palette, request.Mirror, ox, oy, scale, token, request.Policy);
                         AddVisual(visuals, body);
                         // ARC-WORLD-051: every other frame of a door or window's ART, which its open and close steps select at
                         // runtime (ledger LK10). A portal ART has one group; its frame is ART bits 14..18.
@@ -390,7 +390,7 @@ public sealed partial class AreaDataOwner
                                 var framed = (aid & ~(31U << 14)) | ((uint)other << 14);
                                 AdmitVisual(visuals); output.Allocate(2048);
                                 AddVisual(visuals, MakeVisual(vkey with { Layer = record.Type == 1 ? AreaLayerKind.PortalFrame : AreaLayerKind.SceneryFrame, SparseIndex = other }, framed, framed, request.Entry,
-                                    request.Nominal, request.Group, other, request.Palette, request.Mirror, ox, oy, scale, record, token, request.Policy));
+                                    request.Nominal, request.Group, other, request.Palette, request.Mirror, ox, oy, scale, token, request.Policy));
                             }
                     }
                 }
@@ -657,7 +657,7 @@ public sealed partial class AreaDataOwner
                 var key = new AreaVisualKey(AreaSourceKind.Terrain, sector, index, string.Empty, AreaLayerKind.Roof);
                 AdmitVisual(visuals); output.Allocate(2048);
                 // The fill and fade bits are state, not appearance: the visual's lookup leaves them out.
-                AddVisual(visuals, MakeVisual(key, raw, raw & ~0x3000U, entry, 0, 0, frame, (int)((raw >> 4) & 3), mirrored, 0, 0, 100, null, token));
+                AddVisual(visuals, MakeVisual(key, raw, raw & ~0x3000U, entry, 0, 0, frame, (int)((raw >> 4) & 3), mirrored, 0, 0, 100, token));
                 roofs.Add(new(sector, slot, checked(coordinate.OriginX + 4 * (slot & 15)), checked(coordinate.OriginY + 4 * (slot >> 4)), raw,
                     frame + (mirrored ? 9 : 0), (raw & 0x2000) != 0, (raw & 0x1000) != 0, key));
             }

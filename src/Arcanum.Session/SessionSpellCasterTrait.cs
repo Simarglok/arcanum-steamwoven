@@ -60,7 +60,7 @@ public sealed partial class SessionSpellCaster
         var written = _owner.WriteTraitArt(_owner.Version, id, art);
         if (written.Disposition == GameSessionDisposition.Rejected) return null;
         // TR5 (MG10): the elemental bodies write the critter flags 2 and the blit flags (assigned in the original's mode, turned on in Steamwoven's).
-        if (art.IsElemental) ElementalFlags(run, id, on: true);
+        if (art.IsElemental) ElementalFlags(id, on: true);
         _log.Add(new(SpellCastEventKind.TraitApplied, run.Id, art.Species, id,
             art.Palette | (art.IsElemental ? TraitElemental : 0) | (written.Disposition == GameSessionDisposition.Changed ? TraitStateChanged : 0)));
         return SpellComponentOutcome.None;
@@ -68,7 +68,7 @@ public sealed partial class SessionSpellCaster
 
     // TR5 and TR6 (0x452B00, 0x452CD0): the critter flags 2 and the blit flags of an elemental body. With MG10's Original profile the apply assigns the two words (every other bit is lost); Steamwoven turns the
     // bits on and keeps the rest. The restore clears the two bits in both modes (a wiped word stays wiped: the original does not give the other bits back).
-    private void ElementalFlags(SpellRun run, string id, bool on)
+    private void ElementalFlags(string id, bool on)
     {
         if (on && Profile.ElementalFlagsAssigned)
         {
@@ -87,7 +87,7 @@ public sealed partial class SessionSpellCaster
         var restored = _owner.WriteTraitArt(_owner.Version, id, null);
         if (restored.Disposition == GameSessionDisposition.Rejected) return null;
         // TR6: the restore clears only the two elemental bits, and only for a body that is an elemental one (the original tests the current art; the session knows its own record).
-        if (old is { IsElemental: true }) ElementalFlags(run, id, on: false);
+        if (old is { IsElemental: true }) ElementalFlags(id, on: false);
         _log.Add(new(SpellCastEventKind.TraitRestored, run.Id, old?.Species ?? TraitRestoreValue, id,
             (old is { IsElemental: true } ? TraitElemental : 0) | (restored.Disposition == GameSessionDisposition.Changed ? TraitStateChanged : 0)));
         if (id != Hero) RewieldRestoredNpc(run, id);

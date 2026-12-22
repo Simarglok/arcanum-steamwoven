@@ -225,7 +225,7 @@ public sealed class AreaRestFade
     }
 
     /// <summary>True while the cover is not clear or a fade runs.</summary>
-    public bool Visible(long nowMs) => _running || _to > 0;
+    public bool Visible() => _running || _to > 0;
 
     /// <summary>Starts the fade-out (the overlay start, 0x57B9E0).</summary>
     [OriginalFunction(0x57B9E0, OriginalFunctionScope.Partial)]

@@ -34,7 +34,7 @@ public static partial class TerrainViewerSelfTest
         {
             app.PublishSyntheticForSelfTest(arguments, result);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-            summary = await app.AreaHoverForSelfTestAsync(host, steps);
+            summary = await app.AreaHoverForSelfTestAsync(host);
             app.ClearSyntheticForSelfTest();
             Require(app.HoverCursorForSelfTest == Godot.Input.CursorShape.Arrow && app.HoverTextForSelfTest is null, "clearing the scene gives the default cursor back");
         }
@@ -49,7 +49,7 @@ public static partial class TerrainViewerSelfTest
 
 public partial class ViewerToolsApp
 {
-    internal async Task<string> AreaHoverForSelfTestAsync(Node host, Arcanum.Data.Traversal.AreaStepSnapshot steps)
+    internal async Task<string> AreaHoverForSelfTestAsync(Node host)
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("AREA hover: " + why); }
         if (!SelfTestBootstrap || _readyArea is null || _readyMode != TerrainViewerMode.Area) throw new InvalidOperationException("AREA_HOVER_READY_REQUIRED");
@@ -60,7 +60,7 @@ public partial class ViewerToolsApp
             // The synthetic module path is not a game folder: names fall back to the object type.
             for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) { await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
             Require(_hoverNames?.Status == AreaNamesStatus.ModuleOutsideGameRoot, "synthetic names status " + _hoverNames?.Status);
-            OpenHoverGate(steps);
+            OpenHoverGate();
             var index = HoverIndex()!;
             Require(index.Bodies.Count > 0, "the synthetic owner has pickable bodies");
 
@@ -121,7 +121,7 @@ public partial class ViewerToolsApp
             }
             ToggleWorldSettings(); SyncCursorArt();
             Require(WorldModal && CursorArtForSelfTest == AreaCursorArt.Gauntlet, "a window shows the gauntlet");
-            ToggleWorldSettings(); OpenHoverGate(steps);
+            ToggleWorldSettings(); OpenHoverGate();
             _cursorContentForSelfTest = null; _cursorClockForSelfTest = null;
             SyncCursorArt();
             Require(CursorShownForSelfTest is null && CursorShapeSetForSelfTest == HoverCursorForSelfTest, "the system shapes come back without the art");
@@ -140,7 +140,7 @@ public partial class ViewerToolsApp
             Require(!WorldModal && !_worldGate.IsOpen, "closed palette quarantines");
             HoverAtForSelfTest(point);
             Require(HoverActionForSelfTest == AreaHoverAction.None && HoverTextForSelfTest == name && HoverCursorForSelfTest == Godot.Input.CursorShape.Arrow, "closed gate: name, no action");
-            OpenHoverGate(steps);
+            OpenHoverGate();
             HoverAtForSelfTest(point);
             Require(HoverActionForSelfTest == expected, "the open gate brings the action back");
 
@@ -173,7 +173,7 @@ public partial class ViewerToolsApp
     private AreaRouteSource Routes() => _worldActor.Session is AreaGridSession session
         ? new(session.Snapshot, session.Chart) : throw new InvalidOperationException("AREA hover: no area session");
 
-    private void OpenHoverGate(Arcanum.Data.Traversal.AreaStepSnapshot steps)
+    private void OpenHoverGate()
     {
         // ARC-DEV-1251: the setup's wall-clock time moves on after the actor session is made (a slow or busy machine takes over a tenth of a second);
         // the pad selection's quarantine reads that clock, so the frames below must not be stamped before it. A pause here makes the self-test show it every run.

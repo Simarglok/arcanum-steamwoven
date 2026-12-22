@@ -47,10 +47,10 @@ public sealed class CameraFollowEngine
         previous with { Mode = CameraMode.Follow, RecenterArmed = false, TrackingActor = false };
 
     public CameraFollowStep Update(CameraFollowState previous, Vec2 actorPosition, Vec2 currentCenter, Vec2 actorInput, Vec2 worldImagePan, CameraBounds bounds)
-        => Update(previous, actorPosition, currentCenter, actorInput, worldImagePan, bounds, actorInput.Length > 0, worldImagePan.Length > 0);
+        => Update(previous, actorPosition, currentCenter, worldImagePan, bounds, actorInput.Length > 0, worldImagePan.Length > 0);
 
     /// <summary>Accepted activity is independent of delta, cancellation and clamped displacement.</summary>
-    public CameraFollowStep Update(CameraFollowState previous, Vec2 actorPosition, Vec2 currentCenter, Vec2 actorInput, Vec2 worldImagePan,
+    public CameraFollowStep Update(CameraFollowState previous, Vec2 actorPosition, Vec2 currentCenter, Vec2 worldImagePan,
         CameraBounds bounds, bool actorActive, bool manualActive)
     {
         // The reducer already divides image translation by zoom. WorldRoot's Canvas
