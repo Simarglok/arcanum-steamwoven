@@ -8,7 +8,7 @@ namespace Arcanum.World;
 /// quest, area, rumor and reputation requests in action order (SS2–SS5), each for a PC only (the original's functions do nothing
 /// for any other object; the viewer's one PC is the local player), then (ARC-DEV-205) the town maps to reveal whole in action order (UF1:
 /// game-wide, no object; a number outside the session's range is skipped). The quest's alignment change of a completion is the session's (ARC-SCRIPT-2956); the quest giver's reaction changes of the original (a reaction
-/// raised to 41 at state 2, 10 more at state 4) are not applied for a script run. A request the session refuses (a number outside its ranges, where
+/// raised to 41 at state 2, 10 more at state 4) are the host's <c>questGiver</c> step (ARC-SCRIPT-5099, SQ17, IV18: the run's attachee, after the quest changed) and, without one, not applied for a script run. A request the session refuses (a number outside its ranges, where
 /// the original stores it unchecked) stops the later ones; the earlier stay, as the original applies as it goes.
 /// ARC-SCRIPT-1165 (E5-c, SQ7–SQ12): the same list carries set quest global state (game-wide), quell rumor, quest experience, the fate point, set PC quest unbotched and the blessing and curse
 /// changes in action order. A session without a hero (or without experience tables) gives nothing for the PC-only ones and the later requests go on; a blessing or curse needs
@@ -38,8 +38,10 @@ public static class AreaScriptStory
     /// as for a dialog's quest command).</param>
     /// <param name="blessingEffect">The effect rule of a blessing or curse number (<c>BlessingRules.EffectOf</c> over the tables, then the effect table); null when the host has none.</param>
     /// <param name="adjustOther">ARC-SCRIPT-1705: applies an adjust stat request (stat, number) whose object is not the PC (an NPC's alignment); false refuses the run. Without it such a request is skipped as every request for a non-PC is.</param>
+    /// <param name="questGiver">ARC-SCRIPT-5099 (SQ17 step 3, IV18): the giver's reaction change after a set PC quest state request changed the quest; takes the giver (the run's attachee) and the quest's state now (Accepted or Completed only), false refuses the run. Null: none is applied.</param>
     public static bool Apply(GameSessionOwner session, ScrEffects effects, Func<ScrObjectRef, bool> isPc, Action<SessionExperienceAward> award,
-        Func<SessionBlessingKind, int, SessionEffectDefinition?>? blessingEffect = null, Func<ScrObjectRef, int, int, bool>? adjustOther = null)
+        Func<SessionBlessingKind, int, SessionEffectDefinition?>? blessingEffect = null, Func<ScrObjectRef, int, int, bool>? adjustOther = null,
+        Func<ScrObjectRef, SessionQuestState, bool>? questGiver = null)
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(effects); ArgumentNullException.ThrowIfNull(isPc);
         ArgumentNullException.ThrowIfNull(award);
@@ -117,6 +119,9 @@ public static class AreaScriptStory
             };
             if (gained is not null) award(gained);
             if (mutation is not { Disposition: not GameSessionDisposition.Rejected }) return false;
+            // SQ17 step 3: only a quest that changed reaches the setter (a request not above the state stops earlier, as for the dialog's QU).
+            if (request.Kind == ScrStateKind.QuestState && mutation.Value.Disposition == GameSessionDisposition.Changed && request.Giver is { } giver && questGiver is not null
+                && session.QueryQuest(request.Number)?.Effective is { } now and (SessionQuestState.Accepted or SessionQuestState.Completed) && !questGiver(giver, now)) return false;
         }
         // UF1, UF2: the original does nothing for a number it holds no town map for, so a number the session cannot keep is skipped, not refused.
         foreach (var townMap in effects.TownMaps)

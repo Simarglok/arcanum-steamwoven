@@ -2,6 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
 using Arcanum.Presentation.Audio;
 using Arcanum.Session;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Sound;
 using Arcanum.World;
@@ -101,6 +102,9 @@ public partial class TerrainViewerApp
 
     // ---- footsteps of NPCs and companions (0x4305D0) ----
 
+    /// <summary>The footsteps that sounded per body while a smoke observes the stealth walk (<see cref="_observeStealthDraws"/>).</summary>
+    private protected readonly Dictionary<AreaObjectKey, int> _npcFootstepsOf = [];
+
     /// <summary>
     /// A moving body drew frame <paramref name="frame"/> of its <paramref name="action"/> cycle at the world cell <paramref name="cell"/>: on frames 3 and 8 of a
     /// walk or run its footsteps sound (SN26; the frame number is the cycle's, not the ART's action frame), once per frame change, for a critter that is not
@@ -116,7 +120,7 @@ public partial class TerrainViewerApp
         if (!SoundCueRules.FootstepFrame(frame) || SoundCueRules.IsMonstrous(CritterFlagsOf(row)) || _audio is null) return;
         if (ObjectSoundReader.Read(row).Fields is not { } fields) return;
         var cue = SoundCueRules.Critter(CritterSoundAction.Footsteps, SessionSoundCues.Critter(fields, TileSoundAt(cell.X, cell.Y)), SessionSoundCues.LocalPc(HeroSounds()));
-        if (cue is not null && PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, "npc footstep").Result?.Started == true) _npcFootsteps++;
+        if (cue is not null && PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, "npc footstep").Result?.Started == true) { _npcFootsteps++; if (_observeStealthDraws) _npcFootstepsOf[key] = _npcFootstepsOf.GetValueOrDefault(key) + 1; }
     }
 
     private const int CritterFlagsSlot = 218;
@@ -169,6 +173,21 @@ public partial class TerrainViewerApp
 
     /// <summary>An NPC's attack began and its roll for the attacking bark came up 1 (<see cref="AreaAiNotice.AttackBark"/>, 0x432700).</summary>
     private void PlayNpcAttackBark(AreaAiHost host, string entity) => PlayNpcBark(host, entity, CritterSoundAction.Attacking, "attacking bark");
+
+    /// <summary>
+    /// ARC-COMBAT-5011 (the dispatcher's use sound, action 2): an NPC's attack began: its wielded weapon's use sound on the NPC, then the attacking bark when its roll came up 1 (an NPC's arrow shot starts the same way).
+    /// </summary>
+    private void PlayNpcAttackStartSounds(AreaAiHost host, string entity, bool bark)
+    {
+        if (_audio is not null && _areaSession is { } session && _combatHost?.Worn(session, entity) is { } worn && EntityRow(entity) is { WorldX: not null } row
+            && worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon && item.Entity is not null) is { Entity: { } weapon }
+            && SessionSoundCues.AttackStart(EntitySounds(weapon, entity)) is { } start)
+        {
+            var (x, y) = LiveWorldCell(row);
+            PlayCueAt(start.Cue, x, y, PositionalSize.Large, "attack");
+        }
+        if (bark) PlayNpcAttackBark(host, entity);
+    }
 
     private void PlayNpcBark(AreaAiHost host, string entity, CritterSoundAction action, string kind)
     {

@@ -85,7 +85,7 @@ public partial class TerrainViewerApp
     /// </summary>
     private bool ClearWindowsForProgrammaticOpen(InterfaceMode mode, string who)
     {
-        var decision = AreaInterfaceRules.ProgrammaticOpen(AnyWindowOpen, FateOpen, ConversationOpen, mode, WindowRefusedForHero(mode));
+        var decision = AreaInterfaceRules.ProgrammaticOpen(AnyWindowOpen, false, ConversationOpen, mode, WindowRefusedForHero(mode));
         if (decision == AreaProgrammaticOpen.Clear) return true;
         if (decision == AreaProgrammaticOpen.DialogStays) return false;
         if (decision == AreaProgrammaticOpen.RefusedForHero)
@@ -134,7 +134,6 @@ public partial class TerrainViewerApp
             case HeroTeleportSurface.Schematics: if (SchematicsOpen) CloseSchematicsByPlayer(); break;
             case HeroTeleportSurface.Reading: if (ReadingOpen) CloseReadingByPlayer(); break;
             case HeroTeleportSurface.Sleep: if (SleepOpen) EndSleep(); break;
-            case HeroTeleportSurface.Fate: if (FateOpen) CloseFate(); break;
         }
     }
 

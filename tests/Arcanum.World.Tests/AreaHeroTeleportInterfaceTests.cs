@@ -10,7 +10,7 @@ public sealed class AreaHeroTeleportInterfaceTests
     private static readonly HeroTeleportSurface[] Windows =
     [
         HeroTeleportSurface.Inventory, HeroTeleportSurface.Loot, HeroTeleportSurface.Barter, HeroTeleportSurface.ItemService, HeroTeleportSurface.Dialog, HeroTeleportSurface.TargetMode,
-        HeroTeleportSurface.WorldMap, HeroTeleportSurface.Sheet, HeroTeleportSurface.Logbook, HeroTeleportSurface.Schematics, HeroTeleportSurface.Reading, HeroTeleportSurface.Sleep, HeroTeleportSurface.Fate,
+        HeroTeleportSurface.WorldMap, HeroTeleportSurface.Sheet, HeroTeleportSurface.Logbook, HeroTeleportSurface.Schematics, HeroTeleportSurface.Reading, HeroTeleportSurface.Sleep,
     ];
 
     [TestMethod]
@@ -25,6 +25,9 @@ public sealed class AreaHeroTeleportInterfaceTests
     public void OtherMapEveryWindowClosesAndMenusAreCarried()
     {
         foreach (var w in Windows) Assert.AreEqual(HeroTeleportFate.Closes, AreaHeroTeleportInterface.Fate(w, sameMap: false), w.ToString());
+        // ARC-UI-5101 (FW5): the Fate Point window is no window of the teleport's order; it stays on any map.
+        Assert.AreEqual(HeroTeleportFate.Stays, AreaHeroTeleportInterface.Fate(HeroTeleportSurface.Fate, sameMap: false));
+        Assert.IsFalse(AreaHeroTeleportInterface.ClosingOrder(sameMap: false).Contains(HeroTeleportSurface.Fate));
         Assert.AreEqual(HeroTeleportFate.StaysCarriedAcrossLoad, AreaHeroTeleportInterface.Fate(HeroTeleportSurface.MainMenu, sameMap: false));
         Assert.AreEqual(HeroTeleportFate.StaysCarriedAcrossLoad, AreaHeroTeleportInterface.Fate(HeroTeleportSurface.SaveList, sameMap: false));
     }
@@ -36,7 +39,7 @@ public sealed class AreaHeroTeleportInterfaceTests
         CollectionAssert.AreEqual(new[]
         {
             HeroTeleportSurface.Inventory, HeroTeleportSurface.Barter, HeroTeleportSurface.ItemService, HeroTeleportSurface.Dialog, HeroTeleportSurface.TargetMode, HeroTeleportSurface.WorldMap,
-            HeroTeleportSurface.Sheet, HeroTeleportSurface.Logbook, HeroTeleportSurface.Schematics, HeroTeleportSurface.Reading, HeroTeleportSurface.Sleep, HeroTeleportSurface.Fate,
+            HeroTeleportSurface.Sheet, HeroTeleportSurface.Logbook, HeroTeleportSurface.Schematics, HeroTeleportSurface.Reading, HeroTeleportSurface.Sleep,
         }, order.ToArray());
         // The loot window closes through the inventory step; every window kind is closed by the order (the loot one by its family).
         foreach (var w in Windows.Where(w => w != HeroTeleportSurface.Loot)) CollectionAssert.Contains(order.ToArray(), w);
@@ -91,5 +94,35 @@ public sealed class AreaHeroTeleportInterfaceTests
         Assert.AreEqual(new HeroTeleportMenuNote(true, false), AreaHeroTeleportInterface.NoteUnderMenu(true, false, false));
         Assert.AreEqual(new HeroTeleportMenuNote(true, true), AreaHeroTeleportInterface.NoteUnderMenu(false, true, true));
         Assert.AreEqual(new HeroTeleportMenuNote(true, false), AreaHeroTeleportInterface.NoteUnderMenu(false, true, false), "a load window has no preview");
+    }
+
+    // ARC-SCRIPT-3642: a destination that fails to publish takes the handoff for a while; the carried screens are dropped only when no load runs and no handoff is held.
+    [TestMethod]
+    public void CarriedScreensSurviveAFailedPublishUntilTheLoadEnds()
+    {
+        Assert.IsFalse(AreaHeroTeleportInterface.DropsCarriedScreens(true, false, true), "the handoff is empty while the failed publish awaits the fallback");
+        Assert.IsFalse(AreaHeroTeleportInterface.DropsCarriedScreens(true, true, true));
+        Assert.IsFalse(AreaHeroTeleportInterface.DropsCarriedScreens(true, true, false));
+        Assert.IsTrue(AreaHeroTeleportInterface.DropsCarriedScreens(true, false, false), "a load that ended without the scene drops them");
+        Assert.IsFalse(AreaHeroTeleportInterface.DropsCarriedScreens(false, false, false));
+    }
+
+    // ARC-SCRIPT-3631 (ledger IV60, IV62): an NPC moved to another map alone closes the windows it is a party of, inventory family first, then the dialog.
+    [TestMethod]
+    public void DepartedNpcClosesTheWindowsItIsAPartyOf()
+    {
+        var all = new NpcDeparturePartiesOpen("npc:a", "npc:a", "npc:a", "npc:a");
+        CollectionAssert.AreEqual(new[] { HeroTeleportSurface.Inventory, HeroTeleportSurface.Barter, HeroTeleportSurface.ItemService, HeroTeleportSurface.Dialog },
+            AreaNpcDepartureInterface.Closing(["npc:a"], all).ToArray());
+        CollectionAssert.AreEqual(new[] { HeroTeleportSurface.Barter }, AreaNpcDepartureInterface.Closing(["npc:a"], new(null, "npc:a", null, null)).ToArray());
+        CollectionAssert.AreEqual(new[] { HeroTeleportSurface.Dialog }, AreaNpcDepartureInterface.Closing(["npc:z", "npc:a"], new(null, null, null, "npc:a")).ToArray());
+    }
+
+    [TestMethod]
+    public void DepartedNpcLeavesWindowsOfOthersAlone()
+    {
+        Assert.AreEqual(0, AreaNpcDepartureInterface.Closing(["npc:a"], new("npc:b", "npc:b", "npc:b", "npc:b")).Count);
+        Assert.AreEqual(0, AreaNpcDepartureInterface.Closing(["npc:a"], new(null, null, null, null)).Count);
+        Assert.AreEqual(0, AreaNpcDepartureInterface.Closing([], new("npc:a", "npc:a", "npc:a", "npc:a")).Count);
     }
 }

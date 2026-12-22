@@ -24,13 +24,15 @@ public static class AreaCompanionLoyalty
     /// alignment of the conversation state, its effective reaction under that state's facts and its level now
     /// (<see cref="AreaAdvancement.Level"/>). Null when the session cannot answer its reaction.
     /// </summary>
-    public static PartyConsentFacts? Facts(GameSessionOwner session, AreaCompanion companion, AreaConversationState state)
+    public static PartyConsentFacts? Facts(GameSessionOwner session, AreaCompanion companion, AreaConversationState state, AreaAiHost? ai = null)
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(companion); ArgumentNullException.ThrowIfNull(state);
         if (session.QueryReaction(companion.Entity, state.NpcFacts(), state.PcFacts).View is not { } reaction) return null;
         var facts = AreaWrittenCritterFields.Refresh(session, companion.Speaker.Row, companion.Facts);
-        return AreaCompanionRoster.Facts(facts, state.Alignment, reaction.Effective,
+        var consent = AreaCompanionRoster.Facts(facts, state.Alignment, reaction.Effective,
             AreaAdvancement.Level(session, companion.Entity, facts.Level), session.QueryHeroPartySide());
+        // ARC-WORLD-2543: the mind-control bits are the controller record's (the roster's are fixed false); without the AI host they stay so.
+        return ai is null ? consent : ai.WithMindControl(consent, companion.Entity);
     }
 
     /// <summary>What a step showed, for the HUD and the log: the refusal line range of a follower that left or the warning line

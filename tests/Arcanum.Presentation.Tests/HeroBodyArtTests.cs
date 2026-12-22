@@ -225,7 +225,7 @@ public sealed class HeroBodyArtTests
                 .First(x => Encoding.ASCII.GetString(x.Entry.RawNameBytes.ToArray()).TrimEnd('\0').Replace('\\', '/').Equals("art/monster/monster.mes", StringComparison.OrdinalIgnoreCase));
             var names = Arcanum.Data.Area.AreaObjectArt.ReadNameTable(holder.ReadEntry(entry)) ?? throw new AssertFailedException("monster.mes did not read");
             string? Name(Arcanum.Data.Area.AreaMappingRole role, int number) => names.TryGetValue(number, out var name) ? name : null;
-            var report = new List<string>(); var failures = new List<string>();
+            var report = new List<string>(); var failures = new List<string>(); var ownSneak = new List<int>();
             for (var species = 0; species < 32; species++)
             foreach (var combat in new[] { false, true })
             foreach (var palette in new[] { 0, 1 })
@@ -235,10 +235,13 @@ public sealed class HeroBodyArtTests
                 {
                     var load = HeroBodyArt.LoadMonster(archives, body, Name);
                     var p = load.Profile;
+                    // ARC-RES-2632: the species with its own stealth walk ART (animation 3), the same in both modes and palettes.
+                    if (p.Actions.Contains(ActorDiagnosticAction.Sneak) && (p.Resource(ActorDiagnosticAction.Sneak).Selector & 0xFu) != 0xFu && ((p.Resource(ActorDiagnosticAction.Sneak).Selector >> 6) & 31) == HeroBody.SneakAnimation) ownSneak.Add(species);
                     Assert.IsNull(p.Throw, $"species {species}: the throw is not loaded");
                     Assert.IsTrue(p.Actions.All(a => p.Resource(a).Palette is 0 or 1), $"species {species}");
                     report.Add($"species={species} {Name(Arcanum.Data.Area.AreaMappingRole.MonsterNames, species)} combat={combat} palette={palette} keys={load.Textures.Count} bytes={load.RgbaBytes} "
                         + $"actions={string.Join(",", p.Actions.Select(a => a + ":" + p.Resource(a).Palette))} low={(p.LowAttack is null ? "none" : "own")} "
+                        + $"sneak={(p.Actions.Contains(ActorDiagnosticAction.Sneak) && (p.Resource(ActorDiagnosticAction.Sneak).Selector & 0xFu) != 0xFu && ((p.Resource(ActorDiagnosticAction.Sneak).Selector >> 6) & 31) == HeroBody.SneakAnimation ? "own" : "none")} "
                         + $"stunned={(p.Stunned is null ? "none" : p.Stunned.FramesPerGroup)} dying={(p.Decapitation is null ? "-" : "17")}{(p.BlownOutChunk is null ? "-" : "18")}{(p.SeveredLeg is null ? "-" : "19")}");
                 }
                 catch (TerrainViewerException error) { failures.Add($"species={species} combat={combat} palette={palette} {error.Error.Code}"); }
@@ -246,6 +249,8 @@ public sealed class HeroBodyArtTests
             Console.WriteLine(string.Join("\n", report)); Console.WriteLine("FAILURES\n" + string.Join("\n", failures));
             // The spider queen (30) does not decode in any palette (no installed spell makes it); everything else reads.
             Assert.AreEqual(0, failures.Count(f => !f.StartsWith("species=30 ")), string.Join("; ", failures));
+            // ARC-RES-2632 (ledger VBG19): only the earth, fire, water and air elementals have their own stealth walk ART; every other species draws the walk at the stealth rate.
+            CollectionAssert.AreEqual(new[] { 3, 3, 3, 3, 26, 26, 26, 26, 27, 27, 27, 27, 28, 28, 28, 28 }, ownSneak.ToArray()); // each in all four mode and palette loads
         }
         finally { foreach (var archive in archives) archive.Dispose(); }
     }

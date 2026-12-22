@@ -15,6 +15,8 @@ internal static class AreaWeaponBarViewProbes
 
     internal static Vector2? SlotPositionForSelfTest(this AreaWeaponBarView self, int slot) => slot >= 0 && slot < self._slots.Length && self._slots[slot].Visible ? self._slots[slot].Position : null;
 
+    internal static Control SlotControlForSelfTest(this AreaWeaponBarView self, int slot) => self._slots[slot];
+
     internal static Texture2D? ButtonArtForSelfTest(this AreaWeaponBarView self) => self._button.Visible ? self._button.Texture : null;
 
     internal static Texture2D? BackgroundForSelfTest(this AreaWeaponBarView self) => self._background.Visible ? self._background.Texture : null;

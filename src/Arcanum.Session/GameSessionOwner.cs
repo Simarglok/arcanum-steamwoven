@@ -1085,7 +1085,7 @@ public sealed partial class GameSessionOwner : IDisposable
     /// Leave (C6): a follower or waiting NPC becomes free, forced and waiting cleared, spread out kept; jilted when
     /// <see cref="PartyLeave.Jilt"/>. ARC-WORLD-1840: a follower of an NPC leader leaves that leader's array (<see cref="ForceJoinLeader"/>; the unforced refusals read
     /// <see cref="PartyLeave.LeaderCharisma"/> and <see cref="PartyLeave.MindControlled"/>, a jilt is written as the record a free NPC keeps, ARC-WORLD-2130). An unforced leave is <see cref="GameSessionFailure.LeaveRefused"/> under an
-    /// extraordinary-charisma leader or mind control. A free NPC is NoChange (with a wait flag too: no leader to leave, CF3, CF9). A waiting NPC's wait timer is removed (OL25); a follower that carries the flag loses it with the leave.
+    /// extraordinary-charisma leader or mind control. A free NPC is NoChange (with a wait flag too: no leader to leave, CF3, CF9). A waiting NPC's wait timer is removed (OL25); a follower that carries the flag loses it with the leave, unless the unforced leave's unwait follow check refuses (<see cref="PartyLeave.UnwaitRefused"/>, ARC-SCRIPT-1492, CF10): then the bit and the timer stay on the free NPC.
     /// </summary>
     [OriginalFunction(0x45E040, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x45DFC0, OriginalFunctionScope.Partial)]
@@ -1103,12 +1103,15 @@ public sealed partial class GameSessionOwner : IDisposable
             return Reject(GameSessionFailure.LeaveRefused);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // The NPC already has a record, so a flagged free record needs no new budget.
-        _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, Jilted = leave.Jilt, WaitFlag = false }, false);
+        // ARC-SCRIPT-1492 (CF10): the unforced leave (0x45DFC0 with 0) runs the unwait 0x4AA8C0 with force 0 for a carrier of the WAIT bit; when its follow check refuses (UnwaitRefused),
+        // nothing of the unwait runs (the bit and the pending timer stay) and the NPC still leaves (0x45E040 clears only the forced mark): free, with the bit set.
+        var keepBit = current.WaitBit && !leave.Force && leave.UnwaitRefused;
+        _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, Jilted = leave.Jilt, WaitFlag = keepBit }, false);
         // ARC-SKILLS-008 (ST2): a follower that leaves is no longer concealed.
         LeaveConcealment(entity);
         ClearNoAttackOnLeave(entity);
         ClearTempusFugitOnLeave(entity);
-        if (current.WaitBit) CancelWaitTimers(entity);
+        if (current.WaitBit && !keepBit) CancelWaitTimers(entity);
         return Changed();
     }
 
@@ -2638,7 +2641,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (saved is null) return GameSessionFailure.None;
         hero = HeroDomain.Build(saved.Prototype, saved.Race, saved.Gender, saved.Stats, saved.Level, saved.UnspentPoints, saved.Alignment,
             saved.RaceEffect, saved.GenderEffect, saved.Experience, saved.Advancement, saved.InnateSkills, saved.Fate, saved.Background,
-            saved.BackgroundDescription, saved.PlayerName, saved.Portrait, saved.Resistances, saved.Age);
+            saved.BackgroundDescription, saved.PlayerName, saved.Portrait, saved.Resistances, saved.Age, saved.ItemStolen);
         return hero is null ? GameSessionFailure.InvalidHero : GameSessionFailure.None;
     }
 

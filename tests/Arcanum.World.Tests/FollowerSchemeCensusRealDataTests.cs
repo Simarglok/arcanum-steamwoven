@@ -31,7 +31,8 @@ public sealed class FollowerSchemeCensusRealDataTests
         var join = new Regex(@"[{,]\s*jo\s*\d", RegexOptions.IgnoreCase);
         var joining = new SortedSet<string>(StringComparer.Ordinal);
         var wearing = new List<string>();
-        int maps = 0, writing = 0;
+        var lighting = new List<string>();
+        int maps = 0, writing = 0, inspected = 0;
         var first = InteriorLoads.Load(root, "crematorium-lev 1")!;
         foreach (var destination in first.Destinations!.Values)
         {
@@ -46,14 +47,20 @@ public sealed class FollowerSchemeCensusRealDataTests
                     foreach (var key in stack.Keys("dlg/").Where(k => k.StartsWith($"dlg/{dialog.Script:00000}", StringComparison.Ordinal)))
                         if (join.IsMatch(Encoding.Latin1.GetString(Bytes(key)))) joining.Add($"{key[4..^4]}:{critter.AutoLevelScheme}");
                 if (inventory?.Holders.FirstOrDefault(holder => holder.Key == row.Key) is not { } holder) continue;
+                inspected++;
+                // ARC-SCRIPT-4037: an item with light flags (item flags bits 9..12) on the NPC's list, worn or carried.
+                foreach (var lit in inventory.ListOf(holder.SourceIndex).Where(item => ((item.ItemFlags >> 9) & 0xF) != 0))
+                    lighting.Add($"{destination.Name}:{row.PrototypeNumber}:{critter.AutoLevelScheme}:{lit.Prototype}");
                 foreach (var item in inventory.ListOf(holder.SourceIndex).Where(item => item.Scripts.Any(script => script.Sap is 24 or 25)))
                     wearing.Add($"{destination.Name}:{row.PrototypeNumber}:{critter.AutoLevelScheme}:{item.Prototype}");
             }
         }
         Console.WriteLine($"ARC-SCRIPT-4021 census maps={maps} writing={writing} joining={string.Join(",", joining)} wield-script-items={string.Join(",", wearing)}");
         Assert.AreEqual((79, 54), (maps, writing));
+        Assert.AreEqual(writing, inspected, "every qualifying NPC's list was read (ARC-SCRIPT-4037: a skipped one would hide a light item)");
         CollectionAssert.AreEqual(new[] { "01074raven:103", "01324virgil:91", "01375swyft:67", "01381jormund:61", "01647tollo_underhill:104", "01649zan_alurin:105", "01650vollinger:51", "01712virgil_after_death:101" },
             joining.ToArray());
+        CollectionAssert.AreEqual(Array.Empty<string>(), lighting.ToArray(), "no placed NPC with a magick or tech scheme lists an item with light flags (ARC-SCRIPT-4037)");
         CollectionAssert.AreEqual(new[] { "roseborough inn2:17101:72:8180" }, wearing.ToArray());
     }
 }

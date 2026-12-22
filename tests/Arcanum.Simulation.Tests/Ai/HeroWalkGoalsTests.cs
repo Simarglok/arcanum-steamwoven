@@ -13,6 +13,24 @@ public sealed class HeroWalkGoalsTests
 {
     private static readonly CellCoord Start = new(10, 10);
 
+    // The door ports the test never steps (the goal is only pushed); the door goal's own nodes have their tests.
+    private sealed class DoorStub : IAiDoorWorld
+    {
+        public bool DoorValid(string door) => true;
+        public bool DoorOpen(string door) => false;
+        public bool DoorBusy(string door) => false;
+        public bool DoorRefusesOpen(string opener, string door) => false;
+        public bool DoorHeld(string door) => false;
+        public bool DoorStaysOpen(string door) => false;
+        public bool DoorRound => false;
+        public bool DoorwayOccupied(string door) => false;
+        public bool StartDoorRun(string door, GoalType goal, string opener) => true;
+        public bool DoorStep(string door, bool opening) => true;
+        public int DoorStepMs(string door) => 100;
+        public void PlayDoorSound(string door, DoorSound sound) { }
+        public void SnapDoorClosed(string door) { }
+    }
+
     private sealed class World : IAiHeroWalkWorld
     {
         public CellCoord At = Start;
@@ -20,6 +38,11 @@ public sealed class HeroWalkGoalsTests
         public bool Down, InRound, Settled = true, RefuseStep, Blocked, Far, NoPath, StraightPlan, Following, Queue, Held, HeldOnly;
         public readonly List<string> Log = [];
         public (CellCoord From, CellCoord To)? Pending;
+        public string? Door;
+        public IAiDoorWorld? Doors => Door is null ? null : new DoorStub();
+        public string? ClosedDoorOn(CellCoord from, CellCoord next) => Door;
+        public CellCoord? WindowTo;
+        public bool WindowOn(CellCoord from, CellCoord next) => WindowTo == next;
         public readonly List<(CellCoord Destination, bool Running, bool Straight)> Plans = [];
 
         public CellCoord? Tile() => At;
@@ -276,6 +299,121 @@ public sealed class HeroWalkGoalsTests
         var next = Drive(flagged, live);
         Assert.AreEqual(AiExecutorReason.NoWalkStep, next[^1].Step.Reason);
         Assert.AreEqual(new CellCoord(11, 10), live.At, "no further step");
+    }
+
+    [TestMethod]
+    public void NoWalkRunOpensTheClosedDoorOnItsFirstStepBeforeItEnds()
+    {
+        // ARC-COMBAT-5060 (0x42E9B0 nodes 7 and 8 run before the 0x100 test of node 9): goal 11 is pushed for the door, no step begins.
+        var w = new World { Facing = 5, Door = "door:1" };
+        var run = Run(new(14, 10)) with { Flags = GoalRunFlags.NoWalk };
+        var pushed = false;
+        for (var i = 0; i < 30 && !pushed; i++)
+        {
+            var step = AiExecutorRules.StepHeroWalk(run, w);
+            Assert.IsFalse(step.Ended, "the run does not end before the door goal");
+            pushed = step.Run!.Frames.Any(f => f.Goal == GoalType.OpenDoor && f.Target == "door:1");
+            run = step.Run!;
+        }
+        Assert.IsTrue(pushed, "goal 11 pushed");
+        Assert.IsFalse(w.Log.Any(l => l.StartsWith("walk") || l.StartsWith("run")), "no step began");
+
+        // The door opened (the goal popped): the next step start refuses and the run ends.
+        w.Door = null;
+        run = run.WithFrames([.. run.Frames.Where(f => f.Goal != GoalType.OpenDoor)]);
+        var after = Drive(run, w);
+        Assert.AreEqual(AiExecutorReason.NoWalkStep, after[^1].Step.Reason);
+    }
+
+    [TestMethod]
+    public void NoWalkRunJumpsTheWindowOnItsFirstStepThenEndsAtTheLastStep()
+    {
+        // ARC-COMBAT-5212 (0x427640 node 6, 0x4288A0 node 11 run before the 0x100 test of node 9): goal 14 is pushed and begins the window step; the window was the path's last step, so the run ends on the far tile.
+        var w = new World { Facing = 5, WindowTo = new(11, 10) };
+        var run = Run(new(11, 10)) with { Flags = GoalRunFlags.NoWalk };
+        var steps = Drive(run, w);
+        Assert.IsTrue(steps.Any(x => x.Step.Run?.Top.Goal == GoalType.JumpWindow), "goal 14 ran");
+        CollectionAssert.AreEqual(new[] { "walk 11,10" }, w.Log.Where(l => l.StartsWith("walk") || l.StartsWith("run")).ToArray());
+        Assert.AreEqual(new CellCoord(11, 10), w.At);
+        Assert.AreEqual(AiExecutorReason.NoWalkStep, steps[^1].Step.Reason);
+        Assert.AreEqual(AiRunEnd.EndStep, steps[^1].Step.End);
+    }
+
+    [TestMethod]
+    public void NoWalkRunThatJumpsAWindowWalksTheOneArmedTileThenEnds()
+    {
+        // ARC-COMBAT-5212 (0x42F140 node 9, F1): with path left, the jump arms the next step and it passes no 0x100 test; the run ends at the step start after it.
+        var w = new World { Facing = 5, WindowTo = new(11, 10) };
+        var steps = Drive(Run(new(14, 10)) with { Flags = GoalRunFlags.NoWalk }, w);
+        CollectionAssert.AreEqual(new[] { "walk 11,10", "walk 12,10" }, w.Log.Where(l => l.StartsWith("walk") || l.StartsWith("run")).ToArray());
+        Assert.AreEqual(new CellCoord(12, 10), w.At);
+        Assert.AreEqual(AiExecutorReason.NoWalkStep, steps[^1].Step.Reason);
+    }
+
+    [TestMethod]
+    public void NoWalkJumpWaitsForTheQueuedStepAndAnUnbeginnableJumpEndsTheRun()
+    {
+        var queued = new World { Facing = 5, WindowTo = new(11, 10), Queue = true };
+        var run = Run(new(11, 10)) with { Flags = GoalRunFlags.NoWalk };
+        var step = AiExecutorRules.StepHeroWalk(run, queued);
+        for (var i = 0; i < 5 && !step.Ended && queued.Pending is null; i++) step = AiExecutorRules.StepHeroWalk(step.Run!, queued);
+        Assert.IsNotNull(queued.Pending, "the jump was queued");
+        for (var i = 0; i < 3; i++) { step = AiExecutorRules.StepHeroWalk(step.Run!, queued); Assert.IsFalse(step.Ended, "the run waits while the body has not entered the tile"); }
+        queued.At = new(11, 10); queued.Pending = null;
+        Assert.AreEqual(AiExecutorReason.NoWalkStep, Drive(step.Run!, queued)[^1].Step.Reason);
+
+        // A step the body queued and then dropped (no tile entered, nothing pending) ends the run, as the walk's own step node does.
+        var dropped = new World { Facing = 5, WindowTo = new(11, 10), Queue = true };
+        var drop = AiExecutorRules.StepHeroWalk(run, dropped);
+        for (var i = 0; i < 5 && !drop.Ended && dropped.Pending is null; i++) drop = AiExecutorRules.StepHeroWalk(drop.Run!, dropped);
+        dropped.Pending = null;
+        Assert.AreEqual(AiExecutorReason.StepBlocked, Drive(drop.Run!, dropped)[^1].Step.Reason);
+
+        var refused = new World { Facing = 5, WindowTo = new(11, 10), RefuseStep = true };
+        Assert.AreEqual(AiExecutorReason.StepBlocked, Drive(run, refused)[^1].Step.Reason);
+        Assert.AreEqual(new CellCoord(10, 10), refused.At);
+    }
+
+    [TestMethod]
+    public void NoWalkJumpOpensTheWindowsClosedPortalFirstThenJumps()
+    {
+        // ARC-COMBAT-5212 (0x4288A0 node 11, 0x4284F0): a closed idle portal on the window is opened by goal 11 (delay 50) before the jump begins.
+        var w = new World { Facing = 5, WindowTo = new(11, 10), Door = "door:2" };
+        var run = Run(new(11, 10)) with { Flags = GoalRunFlags.NoWalk };
+        var pushed = false;
+        for (var i = 0; i < 30 && !pushed; i++)
+        {
+            var step = AiExecutorRules.StepHeroWalk(run, w);
+            Assert.IsFalse(step.Ended);
+            pushed = step.Run!.Frames.Any(f => f.Goal == GoalType.OpenDoor && f.Target == "door:2");
+            run = step.Run!;
+        }
+        Assert.IsTrue(pushed, "goal 11 pushed over goal 14");
+        Assert.AreEqual(GoalType.JumpWindow, run.Frames[^2].Goal);
+        Assert.IsFalse(w.Log.Any(l => l.StartsWith("walk")), "no step began before the portal opened");
+        w.Door = null;
+        run = run.WithFrames([.. run.Frames.Where(f => f.Goal != GoalType.OpenDoor)]);
+        var after = Drive(run, w);
+        Assert.AreEqual(new CellCoord(11, 10), w.At);
+        Assert.AreEqual(AiExecutorReason.NoWalkStep, after[^1].Step.Reason);
+    }
+
+    [TestMethod]
+    public void AWalkWithoutTheNoWalkFlagIgnoresTheWindowPort()
+    {
+        var w = new World { Facing = 5, WindowTo = new(11, 10) };
+        var steps = Drive(Run(new(12, 10)), w);
+        Assert.IsFalse(steps.Any(x => x.Step.Run?.Frames.Any(f => f.Goal == GoalType.JumpWindow) == true));
+        Assert.AreEqual(new CellCoord(12, 10), w.At);
+    }
+
+    [TestMethod]
+    public void AWalkWithoutTheNoWalkFlagIgnoresTheDoorPort()
+    {
+        var w = new World { Facing = 5, Door = "door:1" };
+        var steps = Drive(Run(new(12, 10)), w);
+        Assert.IsFalse(steps.Any(x => x.Step.Run?.Frames.Any(f => f.Goal == GoalType.OpenDoor) == true));
+        Assert.IsTrue(w.Log.Any(l => l.StartsWith("walk")), "the walk steps");
     }
 
     [TestMethod]

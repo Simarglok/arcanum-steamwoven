@@ -533,6 +533,8 @@ public sealed class AreaInventoryHost
 
     /// <summary>ARC-UI-2159: the weight test of an item put on a wear slot of an NPC (a merchant's doll in a barter window, 0x466510 of the wear 0x466640), or null when the host cannot say (the sale then takes the diagnostic check).</summary>
     public Func<string, SessionInsertCheck?>? NpcSlotInsertCheck { get; set; }
+    /// <summary>ARC-UI-2571: the NPC's insert check for an item that goes onto a grid location of it (the weight test and the grid room test of 0x466510), or null when the host cannot describe it (the diagnostic check then).</summary>
+    public Func<string, SessionInsertCheck?>? NpcGridInsertCheck { get; set; }
 
     /// <summary>The dialog's negative IN through the session (<see cref="SessionDialogInventoryPort"/>) with this insert check.</summary>
     public SessionDialogInventoryPort DialogPort(GameSessionOwner session, Func<DialogParticipantId, string?> entityOf) =>
@@ -1105,6 +1107,8 @@ public sealed class AreaInventoryHost
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
+        // ARC-MAGIC-5105: an item the hero dropped into a junk pile is the pile's (AreaCombat.ContainerItemSpells), not the hero's: its ground record stays a placed item, which the lookup below would read as a thrown one.
+        if (session.QueryJunkPiles().Any(pile => pile.Items.Any(inPile => inPile.Entity == entity))) return null;
         if (session.QueryHeroKit().Any(item => item.Entity == entity)) return kitItemSpells?.FirstOrDefault(item => item?.Entity == entity);
         // ARC-DEV-140 (B14): a thrown item lies on the map where its projectile ended and the shot's end names it (0x4CBDB0): its own spells fire with the item as their parent (0x450A50: an item on the map is its own parent).
         // ARC-DEV-305: a made item the hero holds is held, not on the map; its spells come from its prototype.

@@ -19,7 +19,7 @@ namespace Arcanum.World.Tests;
 public sealed class AreaSlideScriptsTests
 {
     private const int Map = 1, EndGame = 997, Death = 998, Credits = 999, Ending = 2921, Quest = 1010, Gadget = 15086;
-    private const byte Global = 1, Number = 3, PcVar = 5, PcFlagKind = 6;
+    private const byte Global = 1, GlobalFlagKind = 4, Number = 3, PcVar = 5, PcFlagKind = 6;
     private static readonly (byte, int) Hero = ((byte)ScrFocusKind.Player, 0);
 
     private sealed class OpenMap : IDropMap
@@ -135,6 +135,77 @@ public sealed class AreaSlideScriptsTests
             var result = AreaSlideScripts.Run(AreaSlideKind.EndGame, content, session, UseHost(session, content, []));
             CollectionAssert.AreEqual(new[] { 1, 2, 3 }, result.Slides.ToArray(), result.Detail);
             Assert.AreEqual(2, session.QueryGlobalVariable(9));
+        });
+    }
+
+    // Lines of (condition, action if it holds, action if not), each a (type, operands) clause.
+    private static byte[] Branches(params ((int Type, (byte Kind, int Value)[] Operands) Condition, (int Type, (byte Kind, int Value)[] Operands) OnTrue, (int Type, (byte Kind, int Value)[] Operands) OnFalse)[] lines)
+    {
+        var bytes = new byte[64 + lines.Length * 132];
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(52), lines.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(56), lines.Length);
+        for (var line = 0; line < lines.Length; line++)
+            foreach (var (offset, clause) in new[] { (0, lines[line].Condition), (44, lines[line].OnTrue), (88, lines[line].OnFalse) })
+            {
+                var slot = bytes.AsSpan(64 + line * 132 + offset, 44);
+                BinaryPrimitives.WriteInt32LittleEndian(slot, clause.Type);
+                for (var i = 0; i < clause.Operands.Length; i++) { slot[4 + i] = clause.Operands[i].Kind; BinaryPrimitives.WriteInt32LittleEndian(slot[(12 + 4 * i)..], clause.Operands[i].Value); }
+            }
+        return bytes;
+    }
+
+    private static ((int, (byte, int)[]) Condition, (int, (byte, int)[]) OnTrue, (int, (byte, int)[]) OnFalse) If(int condition, (byte, int)[] operands, (int, (byte, int)[]) onTrue, (int, (byte, int)[]) onFalse) =>
+        ((condition, operands), onTrue, onFalse);
+
+    private static (int, (byte, int)[]) Goto(int line) => Do(ScrCatalogue.Action.Goto, (Number, line));
+
+    /// <summary>ARC-SCRIPT-1880 (follow-up of #1171): a slide script reads the session's global flags and quest states; the shape of 997 and 2928 (a flag first, then a quest state, else the default slide).</summary>
+    private static byte[] Choosing() => Branches(
+        If(ScrCatalogue.Condition.Equal, [(GlobalFlagKind, 2632), (Number, 1)], Goto(1), Goto(3)),
+        (Do(0), Queue(1), Do(0)), (Do(0), Done, Do(0)),
+        If(ScrCatalogue.Condition.PcQuestState, [Hero, (Number, Quest), (Number, (int)SessionQuestState.Completed)], Goto(4), Goto(6)),
+        (Do(0), Queue(6), Do(0)), (Do(0), Done, Do(0)),
+        (Do(0), Queue(46), Do(0)), (Do(0), Done, Do(0)));
+
+    [TestMethod]
+    public void A_global_flag_and_a_quest_state_of_the_session_pick_the_queued_slides_with_and_without_the_use_host()
+    {
+        WithContent(new Dictionary<int, byte[]> { [EndGame] = Choosing() }, content =>
+        {
+            foreach (var withUseHost in new[] { false, true })
+                foreach (var (name, flag, quest, expected) in new (string, bool, bool, int[])[]
+                {
+                    ("nothing set", false, false, [46]), ("quest completed", false, true, [6]), ("flag", true, false, [1]), ("flag before quest", true, true, [1]),
+                })
+                {
+                    using var session = ConversationSessionFixture.CreateWithHero(Map);
+                    if (flag) Assert.AreEqual(GlobalFlagWriteDisposition.Applied, session.Flags.Write(new GlobalFlagWriteRequest(new GlobalFlagRequestId(Guid.NewGuid()), session.Flags.Version, new FlagId(2632), true)).Disposition, name);
+                    if (quest) Assert.AreEqual(GameSessionDisposition.Changed, session.SetQuestState(session.Version, Quest, SessionQuestState.Completed).Disposition, name);
+                    var result = AreaSlideScripts.Run(AreaSlideKind.EndGame, content, session, withUseHost ? UseHost(session, content, []) : null);
+                    CollectionAssert.AreEqual(expected, result.Slides.ToArray(), $"{name}, use host {withUseHost}: {result.Detail}");
+                }
+        });
+    }
+
+    [TestMethod]
+    public void A_refused_fade_after_the_end_game_request_keeps_the_request_in_the_use_host()
+    {
+        // Action 132 is inline (the original runs it at its line): the clock refuses the later fade's jump, the request made before it stays and the slides are still queued.
+        WithContent(new Dictionary<int, byte[]>
+        {
+            [EndGame] = Script(Do(ScrCatalogue.Action.EndGame), Do(ScrCatalogue.Action.Fade, (Number, 5), (Number, 0), (Number, 0), (Number, 0)), Queue(4), Done),
+        }, content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero(Map);
+            var clocks = session.QueryFrameClocks();
+            var top = new[] { clocks.RealMs, clocks.GameMs, clocks.AnimationMs, clocks.WorldEighthMs, session.QueryClockSnapshot().GameTimestampMs }.Max();
+            Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, session.JumpClocks(session.QueryClockSnapshot().Token, long.MaxValue - top).Disposition);
+            var use = UseHost(session, content, []);
+            var result = AreaSlideScripts.Run(AreaSlideKind.EndGame, content, session, use);
+            Assert.AreNotEqual(AreaScriptedUseOutcome.NoTeleport, result.Effects!.Outcome, "the fade's jump is refused: " + result.Detail);
+            Assert.IsTrue(use.TakeEndGame(), "the request stays");
+            Assert.IsFalse(use.TakeEndGame(), "taken once");
+            CollectionAssert.AreEqual(new[] { 4 }, result.Slides.ToArray());
         });
     }
 

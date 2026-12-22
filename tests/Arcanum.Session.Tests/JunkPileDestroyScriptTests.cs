@@ -87,6 +87,46 @@ public sealed class JunkPileDestroyScriptTests
         Assert.IsTrue(owner.QueryMapInventory(Exterior)!.Ground.Any(g => g.Item.Entity == "cup" && g.Cell == There), "the cup is dropped again on the pile's cell");
     }
 
+    // A one-line program: when global flag `flag` is set the `then` action runs, else the `otherwise` one (the slots at +44 and +88 of the line, the condition at +0).
+    private static ScrProgram IfFlag(int flag, (int Type, (byte Kind, int Value)[] Operands) then, (int Type, (byte Kind, int Value)[] Operands) otherwise)
+    {
+        var bytes = new byte[64 + 132];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(52), 1);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(56), 1);
+        void Slot(int at, (int Type, (byte Kind, int Value)[] Operands) action)
+        {
+            var slot = bytes.AsSpan(64 + at, 44);
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(slot, action.Type);
+            for (var i = 0; i < action.Operands.Length; i++)
+            {
+                slot[4 + i] = action.Operands[i].Kind;
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(slot[(12 + 4 * i)..], action.Operands[i].Value);
+            }
+        }
+        Slot(0, C(ScrCatalogue.Condition.GlobalFlag, (Number, flag)));
+        Slot(44, then);
+        Slot(88, otherwise);
+        var read = ScrProgram.Read(bytes);
+        Assert.AreEqual(ScrReadStatus.Read, read.Status);
+        return read.Program!;
+    }
+
+    // ARC-SCRIPT-3281 (AC1; exe read 0x463540 inside 0x467860, then 0x441980 with point 0x1C): the released item's 28 applies before the destroyed item's 28 runs, so the later run reads what the earlier one wrote.
+    [TestMethod]
+    public void The_later_script_of_a_pile_destroy_reads_the_flag_the_earlier_one_set()
+    {
+        using var owner = PileOwner();
+        var host = Hosted(owner);
+        // The cup (released by the dissolve, runs first) sets flag 3; the apple (destroyed, runs second) answers by what it reads.
+        host.Programs[CupScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnSkipDefault));
+        host.Programs[AppleScript] = IfFlag(3, C(ScrCatalogue.Action.PrintLine, (Number, 7), (Number, 0)), C(ScrCatalogue.Action.PrintLine, (Number, 8), (Number, 0)));
+        var lines = Lines(owner);
+        Advance(owner, ItemDecayRules.DelayMs);
+        Assert.AreEqual("apple", owner.ProcessEvents(new World(host)).Decays.First().Entity);
+        CollectionAssert.AreEqual(new[] { $"line 7 of {AppleScript}" }, lines, "the apple's run read the cup's flag, so the cup's effects were applied before it");
+        Assert.IsTrue(ReadFlag(owner, 3) == true);
+    }
+
     [TestMethod]
     public void Every_scripted_item_of_a_pile_that_decays_in_one_pass_runs_its_script_as_it_is_destroyed()
     {

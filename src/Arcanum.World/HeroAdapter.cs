@@ -128,6 +128,9 @@ public interface IHeroPorts
     void UseObject(string target) { }
     void PickUpObject(string target) { }
     IAiDoorWorld? Doors => null;
+    string? ClosedDoorOn(CellCoord from, CellCoord next) => null;
+    /// <summary>ARC-COMBAT-5212: <see cref="IAiHeroWalkWorld.WindowOn"/>.</summary>
+    bool WindowOn(CellCoord from, CellCoord next) => false;
     AiHeroAttackTarget? AttackTarget(string target) => null;
     bool AttackPossible(string target) => false;
     bool InAttackReach(string target) => false;
@@ -543,6 +546,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public void UseObject(string target) => Ports.UseObject(target);
     public void PickUpObject(string target) => Ports.PickUpObject(target);
     public IAiDoorWorld? Doors => Ports.Doors;
+    public string? ClosedDoorOn(CellCoord from, CellCoord next) => Ports.ClosedDoorOn(from, next);
+    public bool WindowOn(CellCoord from, CellCoord next) => Ports.WindowOn(from, next);
     public AiHeroAttackTarget? AttackTarget(string target) => Ports.AttackTarget(target);
     public bool AttackPossible(string target) => Ports.AttackPossible(target);
     public bool InAttackReach(string target) => Ports.InAttackReach(target);

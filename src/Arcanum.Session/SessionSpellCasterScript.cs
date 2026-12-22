@@ -16,11 +16,23 @@ public sealed partial class SessionSpellCaster
     public SpellCastAttempt CastByScript(string? caster, int spell, string targetObject, bool free = false, bool unresistable = false)
     {
         ArgumentNullException.ThrowIfNull(targetObject);
-        if (_records(spell) is not { } record || Facts(targetObject) is not { } target) return new(SpellCastAttemptOutcome.Nothing);
+        return Facts(targetObject) is { } target ? CastByScriptCore(caster, spell, target, SpellLocation.None, free, unresistable) : new(SpellCastAttemptOutcome.Nothing);
+    }
+
+    /// <summary>
+    /// ARC-MAGIC-2675: the same script cast at a tile (the invocation takes an object or a location; a Summon's BEGIN area asks for an empty tile, which no object target satisfies): no target object, the
+    /// location given, every other gate and flag as <see cref="CastByScript"/>'s. Nothing for a missing record or caster or for no location.
+    /// </summary>
+    public SpellCastAttempt CastByScriptAtTile(string? caster, int spell, SpellLocation targetTile, bool free = false, bool unresistable = false) =>
+        targetTile.IsNone ? new(SpellCastAttemptOutcome.Nothing) : CastByScriptCore(caster, spell, null, targetTile, free, unresistable);
+
+    private SpellCastAttempt CastByScriptCore(string? caster, int spell, SpellObjectFacts? target, SpellLocation targetTile, bool free, bool unresistable)
+    {
+        if (_records(spell) is not { } record) return new(SpellCastAttemptOutcome.Nothing);
         var facts = caster is null ? null : Facts(caster);
         if (caster is not null && facts is null) return new(SpellCastAttemptOutcome.Nothing);
         var round = _owner.QueryCombatRound();
-        var invocation = new SpellInvocation(spell, facts, facts, target, SpellLocation.None, null, TeleportAllowed: caster is null || TeleportAllowedFor(spell, caster), ParentIsLocalPlayer: caster is not null && caster == Hero,
+        var invocation = new SpellInvocation(spell, facts, facts, target, targetTile, null, TeleportAllowed: caster is null || TeleportAllowedFor(spell, caster), ParentIsLocalPlayer: caster is not null && caster == Hero,
             TurnBased: round is not null, TurnBasedActor: round is null ? null : round.Actor.Entity ?? Hero);
         var world = InvocationWorld();
         var check = SpellInvocationRules.Check(invocation, record.Run.Invocation, world, _owner.SpellRolls);

@@ -59,6 +59,8 @@ public static class AreaHeroTeleportInterface
     /// <summary>What the teleport does to <paramref name="surface"/> on the same map or on another one.</summary>
     public static HeroTeleportFate Fate(HeroTeleportSurface surface, bool sameMap) => surface switch
     {
+        // ARC-UI-5101 (ledger FW5): the map change and teleport hooks never reach the Fate window's closer (0x56FC40); it stays on any map.
+        HeroTeleportSurface.Fate => HeroTeleportFate.Stays,
         HeroTeleportSurface.MainMenu or HeroTeleportSurface.SaveList => sameMap ? HeroTeleportFate.Stays : HeroTeleportFate.StaysCarriedAcrossLoad,
         _ => sameMap ? HeroTeleportFate.Stays : HeroTeleportFate.Closes,
     };
@@ -66,7 +68,7 @@ public static class AreaHeroTeleportInterface
     private static readonly HeroTeleportSurface[] Order =
     [
         HeroTeleportSurface.Inventory, HeroTeleportSurface.Barter, HeroTeleportSurface.ItemService, HeroTeleportSurface.Dialog, HeroTeleportSurface.TargetMode, HeroTeleportSurface.WorldMap,
-        HeroTeleportSurface.Sheet, HeroTeleportSurface.Logbook, HeroTeleportSurface.Schematics, HeroTeleportSurface.Reading, HeroTeleportSurface.Sleep, HeroTeleportSurface.Fate,
+        HeroTeleportSurface.Sheet, HeroTeleportSurface.Logbook, HeroTeleportSurface.Schematics, HeroTeleportSurface.Reading, HeroTeleportSurface.Sleep,
     ];
 
     /// <summary>The surfaces an other-map teleport closes, in the order it closes them (each only when open; the target modes are always cancelled). The loot window closes with <see cref="HeroTeleportSurface.Inventory"/>; the same map closes none.</summary>
@@ -86,6 +88,35 @@ public static class AreaHeroTeleportInterface
     /// <summary>True when the Esc menu or a save list is up as another map is about to load: they are put aside and brought back (MT5).</summary>
     public static bool CarriesAcrossLoad(bool mainMenuOpen, bool saveListOpen) => mainMenuOpen || saveListOpen;
 
+    /// <summary>ARC-SCRIPT-3642: the screens put aside end when no map load of the teleport can bring them back: no handoff is held AND no transfer load is still running. The handoff is
+    /// empty while a load publishes or recovers, so it alone does not say the load is over. A failure after the handoff was consumed has no fallback for a transfer (#5232).</summary>
+    public static bool DropsCarriedScreens(bool screensCarried, bool handoffHeld, bool transferLoadRunning) => screensCarried && !handoffHeld && !transferLoadRunning;
+
     /// <summary>After a teleport was taken: the menu and list take no input while its fades run, and an open save window's preview (taken at its open) shows the place left, so it is taken again at the save (MT6).</summary>
     public static HeroTeleportMenuNote NoteUnderMenu(bool mainMenuOpen, bool saveListOpen, bool saveListIsSaveMode) => new(mainMenuOpen || saveListOpen, saveListOpen && saveListIsSaveMode);
+}
+
+/// <summary>The entities the open windows are about, read by the viewer: the holder of the inventory family window (the own list of a follower, a loot or steal victim), the merchants of the barter and of the item-service windows, and the dialog's speaker. Null for a window that is not open.</summary>
+public readonly record struct NpcDeparturePartiesOpen(string? InventoryHolder, string? BarterMerchant, string? ServiceMerchant, string? DialogSpeaker);
+
+/// <summary>
+/// ARC-SCRIPT-3631 (ledger IV60, IV62): what an object moved to another map without the player character does to the windows it is a party of. Its preparation (0x4D3E20 → 0x4601D0 → 0x57CAF0) runs without the map-open callback:
+/// the inventory family window whose viewer or other party it is closes first (0x573590; the quantity question or target over it goes with it), then the dialog record whose party it is ends (0x568830 → 0x5678D0). The original pops mode 3
+/// only for the local PC, so a non-player's dialog ends with the mode left on the stack (a possible stuck dialog, not run: inference); Steamwoven closes the window in both modes (a technical bug, owner rule 2026-10-28: fixed in both modes without a switch).
+/// A same-map move touches no window. Pure; the viewer applies the answer with its own closers. Godot-free.
+/// </summary>
+public static class AreaNpcDepartureInterface
+{
+    /// <summary>The surfaces the departure of <paramref name="departed"/> closes, in the original's order (the inventory family, then the dialog), each only when its party is among them.</summary>
+    public static IReadOnlyList<HeroTeleportSurface> Closing(IReadOnlyCollection<string> departed, NpcDeparturePartiesOpen open)
+    {
+        ArgumentNullException.ThrowIfNull(departed);
+        var closing = new List<HeroTeleportSurface>(3);
+        bool Hit(string? party) => party is not null && departed.Contains(party);
+        if (Hit(open.InventoryHolder)) closing.Add(HeroTeleportSurface.Inventory);
+        if (Hit(open.BarterMerchant)) closing.Add(HeroTeleportSurface.Barter);
+        if (Hit(open.ServiceMerchant)) closing.Add(HeroTeleportSurface.ItemService);
+        if (Hit(open.DialogSpeaker)) closing.Add(HeroTeleportSurface.Dialog);
+        return closing;
+    }
 }

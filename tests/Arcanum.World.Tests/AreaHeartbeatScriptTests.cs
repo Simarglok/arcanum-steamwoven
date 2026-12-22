@@ -168,6 +168,14 @@ public sealed class AreaHeartbeatScriptTests
                 Do(new(ScrCatalogue.Action.LoopEnd)),
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 815 destroys its attachee (a dying script's destroy, 68).
+            // ARC-SCRIPT-2773 (#1899): 940 sets the chosen flag when its attachee follows its triggerer (condition 18); 941 makes its attachee follow its triggerer (the installed pair: 14 make follows), then sets the flag when its attachee follows its triggerer.
+            Write("scr/00940followstrig.scr", Program(
+                If(new(ScrCatalogue.Condition.FollowingPc, (Attachee, -1), (0, -1)), new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag)), new(ScrCatalogue.Action.DoNothing)),
+                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00941followthentest.scr", Program(
+                Do(new(ScrCatalogue.Action.MakeFollow, (Attachee, -1), (0, -1))),
+                If(new(ScrCatalogue.Condition.FollowingPc, (Attachee, -1), (0, -1)), new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag)), new(ScrCatalogue.Action.DoNothing)),
+                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00815destroy.scr", Program(Do(new(ScrCatalogue.Action.Destroy, (Attachee, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00813followpc.scr", Program(Do(new(ScrCatalogue.Action.MakeFollow, (Attachee, -1), (Player, 0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00808stoppc.scr", Program(Do(new(ScrCatalogue.Action.StopSpellOnObject, N(12), (Player, 0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
@@ -742,7 +750,8 @@ public sealed class AreaHeartbeatScriptTests
             var follower = Row(1, 16, 812);
             var first = Row(2, 16, 0);
             var second = Row(3, 16, 0);
-            var host = HostAt(session, content, null, new CellCoord(12, 20), follower, first, second);
+            var host = HostAt(session, content, null, new CellCoord(12, 20), follower, second, first);
+            // ARC-SCRIPT-2975 (ledger VL3): the vicinity lists the newest row first, so rows 3, 2 in the snapshot make the loop visit 2, then 3.
             var run = host.RunHeartbeat(follower, ScrPoint.Heartbeat, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail + ": the self-join refusal does not stop the applied run");
             Assert.AreEqual(ScrOutcome.RunDefault, run.Run!.Outcome);
@@ -777,7 +786,7 @@ public sealed class AreaHeartbeatScriptTests
             using var session = ConversationSessionFixture.Create();
             // ARC-SCRIPT-2319 (GF2, GF5): the follower array of an NPC leader, of the PC, and nothing for a follower, a free NPC or a non-NPC row.
             var follower = Row(1, 16, 812);
-            var host = HostAt(session, content, null, new CellCoord(12, 20), follower, Row(2, 16, 0), Row(3, 16, 0));
+            var host = HostAt(session, content, null, new CellCoord(12, 20), follower, Row(3, 16, 0), Row(2, 16, 0));
             host.RunHeartbeat(follower, ScrPoint.Heartbeat, session.Rules.Scripts);
             CollectionAssert.AreEqual(new[] { Ref(1) }, host.FollowersOf(Ref(3)).ToArray(), "the NPC leader's array");
             Assert.AreEqual(0, host.FollowersOf(Ref(1)).Count, "a follower that leads no one");
@@ -786,7 +795,7 @@ public sealed class AreaHeartbeatScriptTests
             Assert.AreEqual(0, host.FollowersOf(new ScrObjectRef(1, AreaScriptHost.PcCode)).Count, "the hero has no party follower yet");
             // 813: the attachee follows the PC: the party array holds it, the NPC leader's no longer.
             var toPc = Row(1, 16, 813);
-            var pcHost = HostAt(session, content, null, new CellCoord(12, 20), toPc, Row(2, 16, 0), Row(3, 16, 0));
+            var pcHost = HostAt(session, content, null, new CellCoord(12, 20), toPc, Row(3, 16, 0), Row(2, 16, 0));
             pcHost.RunHeartbeat(toPc, ScrPoint.Heartbeat, session.Rules.Scripts);
             CollectionAssert.AreEqual(new[] { Ref(1) }, pcHost.FollowersOf(new ScrObjectRef(1, AreaScriptHost.PcCode)).ToArray());
             Assert.AreEqual(0, pcHost.FollowersOf(Ref(3)).Count);
@@ -809,6 +818,46 @@ public sealed class AreaHeartbeatScriptTests
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
             CollectionAssert.AreEqual(new[] { ((string?)Entity(2), Entity(1), 58, true, false) }, asked);
         });
+    }
+
+    // ARC-SCRIPT-2773 (tail of #1899): the use host of the shown map (1) runs a dying script whose triggerer is named by another map (7): a leader and a follower are one object by their id, not by their map. The installed
+    // scripts reach the pairs (the census in ScrLeaderQueryCensusRealDataTests). The use host joins at the make follow's line, so the session already answers a later following test; the run's own list of joins (InlineLeaders)
+    // is not told apart from it here, and the leader comparison is what these runs pin.
+    private static bool DyingRun(int script, bool led, ScrObjectRef killer, out string detail, bool carried = false)
+    {
+        var flag = false; var text = "";
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            if (led) Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, Entity(1), Entity(2)).Disposition);
+            // A carried follower: its record is a row of its home map (7) too, and the viewer says it stands on the shown map (1) by giving its live cell.
+            var homeRows = new[] { Row(1, 16, 0), Row(2, 16, 0), Row(3, 16, 0) }.ToDictionary(AreaUseScriptHost.EntityId);
+            var maps = carried ? [new AreaInventoryMap(7, new([.. homeRows.Keys.Select(id => new SessionSeedHolder(id, SessionHolderKind.Npc, false, false, [], []))], []), homeRows)] : Array.Empty<AreaInventoryMap>();
+            var host = new AreaUseScriptHost(session, 1, [Row(1, 16, script, point: ScrPoint.Dying), Row(2, 16, 0), Row(3, 16, 0)], maps, content,
+                new AreaScriptWorld(() => null, _ => false, _ => null, () => null, CritterCell: carried ? _ => new CellCoord(5, 5) : null));
+            var run = host.RunDying(Entity(1), killer, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Outcome + ": " + run.Detail);
+            flag = host.GlobalFlag(ChosenFlag); text = run.Detail ?? "";
+        });
+        detail = text;
+        return flag;
+    }
+
+    [TestMethod]
+    public void A_following_test_finds_the_leader_named_by_another_map_as_the_same_object()
+    {
+        Assert.IsTrue(DyingRun(940, true, new(7, Entity(2)), out _), "the leader named by the other map");
+        Assert.IsTrue(DyingRun(940, true, new(1, Entity(2)), out _), "the leader named by the shown map");
+        Assert.IsFalse(DyingRun(940, true, new(7, Entity(3)), out _), "another critter of the other map");
+        Assert.IsFalse(DyingRun(940, false, new(7, Entity(2)), out _), "no leader at all");
+    }
+
+    [TestMethod]
+    public void A_make_follow_under_a_carried_leader_named_by_another_map_is_read_by_the_later_following_test()
+    {
+        // The installed pair: the attachee made to follow the triggerer, then tested against it. The leader is a carried NPC named by its home map (7) and standing on the shown map (1): the join is by id, and the later test finds it.
+        Assert.IsTrue(DyingRun(941, false, new(7, Entity(2)), out var detail, carried: true), "the leader named by the other map: " + detail);
+        // Not covered: a make follow whose follower is a carried critter named by another map (the census names the follower as the attachee or the looped object; whether a loop over a carried leader's followers reaches it was not traced).
     }
 
     [TestMethod]

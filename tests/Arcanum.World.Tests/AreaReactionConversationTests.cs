@@ -115,7 +115,8 @@ public sealed class AreaReactionConversationTests
         public string Entity => AreaConversationState.EntityId(Speaker.Row);
 
         public static Fixture Create(string? dialog = null, bool npc = false, bool hero = false, bool deathSpeech = false, int dialogSlotScript = 777,
-            RuleMode? rules = null)
+            RuleMode? rules = null, GameSessionOwner? shared = null, AreaObjectKey? key = null, AreaInventoryHost? inventory = null,
+            Func<AreaSpeaker, AreaCompanionFacts?>? companions = null, byte[]? program = null)
         {
             var root = Directory.CreateTempSubdirectory("arc-world-043-");
             void Write(string relative, byte[] bytes)
@@ -125,18 +126,23 @@ public sealed class AreaReactionConversationTests
                 File.WriteAllBytes(path, bytes);
             }
             Write("tig.dat", AreaOwnerFixture.Dat());
-            Write("modules/Syn.dat", AreaOwnerFixture.Dat(("dlg\\00777talk.dlg", Encoding.Latin1.GetBytes(dialog ?? Dialog)), ("scr\\00777talk.scr", Program(deathSpeech))));
+            Write("modules/Syn.dat", AreaOwnerFixture.Dat(("dlg\\00777talk.dlg", Encoding.Latin1.GetBytes(dialog ?? Dialog)), ("scr\\00777talk.scr", program ?? Program(deathSpeech))));
             var load = AreaContentRoot.OpenScripts(Path.Combine(root.FullName, "modules", "Syn.dat"));
             Assert.AreEqual(AreaContentRootStatus.Ready, load.Status, load.Detail);
             using var source = new AreaOwnerFixture(motionBodies: true);
             var area = source.Owner.LoadStrict();
             var row = area.Objects.First(o => o.WorldX is not null && o.WorldY is not null);
+            // ARC-SCRIPT-2008: a speaker with the key of an object another test host runs (the AI host's companion), over that host's session.
+            if (key is { } own) row = row with { Key = own };
             var scripts = new AreaFieldValue(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new AreaSparseElement(ScrPoint.Dialog, [4, 0x0201, dialogSlotScript])], null);
             var speaker = new AreaSpeaker(0, row with { Type = npc ? 16 : row.Type, EffectiveFields = [.. row.EffectiveFields.Where(field => field.Slot != 31), scripts] }, 777, row.WorldX!.Value, row.WorldY!.Value);
             // ARC-WORLD-4665: a test may ask for a rule mode (a session with no hero).
-            var session = rules is { } mode ? ConversationSessionFixture.Create(area.RuntimeMap, mode)
-                : hero ? ConversationSessionFixture.CreateWithHero(area.RuntimeMap) : ConversationSessionFixture.Create(area.RuntimeMap);
-            return new(root, load.Content!, session, speaker, new AreaConversationHost(area, [speaker], load.Content, session));
+            var session = shared ?? (rules is { } mode ? ConversationSessionFixture.Create(area.RuntimeMap, mode)
+                : hero ? ConversationSessionFixture.CreateWithHero(area.RuntimeMap) : ConversationSessionFixture.Create(area.RuntimeMap));
+            if (companions is not null)
+                return new(root, load.Content!, session, speaker, new AreaConversationHost(area, new(area.RuntimeMap), [speaker], load.Content, session, true, inventory, companions: companions));
+            return new(root, load.Content!, session, speaker, inventory is null ? new AreaConversationHost(area, [speaker], load.Content, session)
+                : new AreaConversationHost(area, new(1), [speaker], load.Content, session, false, inventory));
         }
 
         // Line 0: dialog, node 1 (the DLG named after the script); line 1: return, skip default.

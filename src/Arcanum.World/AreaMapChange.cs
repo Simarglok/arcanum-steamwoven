@@ -64,7 +64,7 @@ public static class AreaMapChange
             // ARC-SCRIPT-4278: a direct follower a script's teleport left on another map is not the hero's change's to carry.
             Elsewhere = entity => session is not null && !GroupHolds(live, entity) && AreaCompanionPlacement.StandsElsewhere(session, new(live.CurrentMap), entity),
             WaitFacts = entity => session is not null && live.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion
-                ? AreaCompanionRoster.WaitFacts(companion.Facts, session.QueryHeroPartySide()) : null,
+                ? (live.Ai is { } ai ? ai.WithMindControl(AreaCompanionRoster.WaitFacts(companion.Facts, session.QueryHeroPartySide()), entity) : AreaCompanionRoster.WaitFacts(companion.Facts, session.QueryHeroPartySide())) : null,
         };
     }
 
@@ -155,7 +155,7 @@ public static class AreaMapChange
     public enum NpcChangeKind { Idle, NotDone, DepartedByScript, PlacedByScript, Homecoming }
 
     /// <summary>The NPC's change of place the ping carried out: its kind, the request, whether the mover was a body of the shown group, and the AI host's placement answer of a script's teleport on this map.</summary>
-    public sealed record NpcChange(NpcChangeKind Kind, ChangeOfPlaceRequest? Request, bool GroupBody, string? Placed, ChangeOfPlaceRun? Run);
+    public sealed record NpcChange(NpcChangeKind Kind, ChangeOfPlaceRequest? Request, bool GroupBody, string? Placed, ChangeOfPlaceRun? Run, IReadOnlyList<string>? Departed = null);
 
     /// <summary>
     /// ARC-DEV-116 (MIG11 slice S5, RL21, FM10, ledger WS6): the ping of an NPC's change of place, the frame step's first thing (TM12). The host first makes the next request it holds
@@ -176,7 +176,8 @@ public static class AreaMapChange
         if (run.Status != ChangeOfPlaceRunStatus.Completed) return new(NpcChangeKind.NotDone, request, body, null, run);
         // ARC-WORLD-1837 (TT20): a script's teleport of an NPC alone to a cell of the shown map: the session's payload wrote nothing for the body, so the AI host stands it on the cell now.
         // ARC-WORLD-2039 (FM1): an NPC that left the shown scene: the session's payload recorded its place on the other map and its away change.
-        if (request.Caller == ChangeOfPlaceCaller.Script && request.DestinationMap != live.CurrentMap) return new(NpcChangeKind.DepartedByScript, request, body, null, run);
+        // ARC-SCRIPT-3631 (IV62): the mover and the followers it took along left the shown map; the host closes the windows they are a party of.
+        if (request.Caller == ChangeOfPlaceCaller.Script && request.DestinationMap != live.CurrentMap) return new(NpcChangeKind.DepartedByScript, request, body, null, run, [request.Entity, .. followers]);
         if (request.Caller == ChangeOfPlaceCaller.Script)
             return new(NpcChangeKind.PlacedByScript, request, body, string.Join("; ", new[] { request.Entity }.Concat(followers).Select(npc => host.PlaceTeleported(npc, request.Destination))), run);
         return new(NpcChangeKind.Homecoming, request, body, null, run);
@@ -200,7 +201,11 @@ public static class AreaMapChange
     public enum SubmitStatus { Refused, Awaiting, Completed }
 
     /// <summary>What the host takes from a submitted change: its status, the request's effects (the blank screen), the run, and the session's refusal (the host's status line says it).</summary>
-    public sealed record Submitted(SubmitStatus Status, ChangeOfPlaceRequestEffects Effects, ChangeOfPlaceRun? Run, string? Refusal);
+    public sealed record Submitted(SubmitStatus Status, ChangeOfPlaceRequestEffects Effects, ChangeOfPlaceRun? Run, string? Refusal)
+    {
+        /// <summary>ARC-SCRIPT-2959 (ledger TQ8): the followers the change's move list took to the destination (the hero's non-waiting followers, recursively); empty unless the change ran to its end.</summary>
+        public IReadOnlyList<string> Travelled { get; init; } = [];
+    }
 
     /// <summary>
     /// The request of a settled map-mode transfer and this frame's ping (after the fade-out, when it has one): the session's request, then its process with
@@ -215,11 +220,12 @@ public static class AreaMapChange
             new(checked((int)transfer.Arrival.X), checked((int)transfer.Arrival.Y)), flags, seconds, listed);
         if (!submitted.Accepted) return new(SubmitStatus.Refused, default, null, $"{submitted.Status} {submitted.Failure}");
         blank(submitted.Effects);
-        var run = owner.ProcessChangeOfPlace(new ChangeHost(live, listed, facing, transfer.Fade));
+        var host = new ChangeHost(live, listed, facing, transfer.Fade);
+        var run = owner.ProcessChangeOfPlace(host);
         log(run);
         if (run.Status == ChangeOfPlaceRunStatus.AwaitingDestination) return new(SubmitStatus.Awaiting, submitted.Effects, run, null);
         if (run.Status != ChangeOfPlaceRunStatus.Completed || !transfer.SameMap) return new(SubmitStatus.Refused, submitted.Effects, run, $"{run.Status} {run.Failure} at {run.StoppedAt}");
-        return new(SubmitStatus.Completed, submitted.Effects, run, null);
+        return new(SubmitStatus.Completed, submitted.Effects, run, null) { Travelled = host.Travelled };
     }
 
     /// <summary>What the request of a landing did: <see cref="SubmitStatus.Awaiting"/> another map is being loaded (<c>elsewhere</c> was asked for it), <see cref="SubmitStatus.Completed"/> the start map is shown and
@@ -287,8 +293,12 @@ public static class AreaMapChange
         public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList) =>
             live.ReadyDestination(request, destination, moveList);
 
+        /// <summary>ARC-SCRIPT-2959: the followers the last arrival's move list took along (entity keys).</summary>
+        public IReadOnlyList<string> Travelled { get; private set; } = [];
+
         public ChangeOfPlaceArrival Arrive(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
         {
+            Travelled = moveList.Travelling;
             // ARC-WORLD-037: the companions that follow the PC are moved to the arrival with it.
             var companions = LeavingCompanions(live, moveList).SelectMany(c => AreaCompanionGroup.Arrive(c.Template, destination, destination, request.Destination, c.Facing))
                 .Concat(BodylessFollowers(live, moveList).SelectMany(f => AreaCompanionGroup.Arrive(f, destination, destination, request.Destination, NeighborDirection.XPlus)));

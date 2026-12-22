@@ -87,7 +87,7 @@ public sealed partial class GameSessionOwner
         var (persuasion, charisma) = Leader(facts.PcPersuasion, facts.PcCharisma);
         // ARC-WORLD-067: the leader check's warning reads the hero's alignment, as the follow check above does.
         var alignment = HeroPartySide()?.Alignment ?? facts.PcAlignment;
-        var step = CompanionLoyaltyRules.Step(actionGoalRunning, consent, FollowConsentRules.MayLeaveUnforced(charisma, facts.MindControlledByPc),
+        var step = CompanionLoyaltyRules.Step(actionGoalRunning, consent, FollowConsentRules.MayLeaveUnforced(charisma, facts.MindControllerFound),
             new(current.Loyalty, facts.MindControlledByPc, persuasion, current.Forced, facts.Reaction, facts.Thresholds, alignment,
                 facts.NpcAlignment));
         // OL20: the leave clears the array entry, the leader and forced, then marks it jilted; its marks stay (OL22).
@@ -129,7 +129,9 @@ public sealed partial class GameSessionOwner
         var consent = Consent(facts, current.Forced, ignoreLimit: true);
         if (consent == FollowConsent.Accepted) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, consent, false, false, Version);
         var (_, charisma) = Leader(facts.PcPersuasion, facts.PcCharisma);
-        var left = LeaveParty(expected, entity, new PartyLeave(Force: false, LeaderCharisma: charisma, MindControlled: facts.MindControlledByPc, Jilt: true));
+        var left = LeaveParty(expected, entity, new PartyLeave(Force: false, LeaderCharisma: charisma, MindControlled: facts.MindControllerFound, Jilt: true,
+            // ARC-SCRIPT-1492 (CF10): the leave's unwait runs the same follow check with the limit counted (0x4AD950 with 0), a superset of the refusal that sent it here.
+            UnwaitRefused: current.WaitBit && Consent(facts, current.Forced, ignoreLimit: false) != FollowConsent.Accepted));
         if (left.Disposition == GameSessionDisposition.Rejected)
             return left.Failure == GameSessionFailure.LeaveRefused
                 ? new(GameSessionDisposition.NoChange, GameSessionFailure.None, consent, false, true, Version)

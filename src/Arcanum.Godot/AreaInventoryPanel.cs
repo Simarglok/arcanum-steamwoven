@@ -16,7 +16,7 @@ namespace Arcanum.TerrainViewer;
 /// ARC-UI-029: the quantity window (<see cref="AskQuantity"/>, the original's interface mode 13) asks how many units of a stack move;
 /// while it is up only its buttons and keys act.
 /// </summary>
-public partial class AreaInventoryPanel : CanvasLayer
+public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
 {
     internal PanelContainer _panel = null!;
     internal Label _header = null!;
@@ -132,7 +132,7 @@ public partial class AreaInventoryPanel : CanvasLayer
     /// ARC-UI-2615: while the bars show, the quantity row stands on <paramref name="host"/>, the bottom strip's message window (where the original asks the quantity, ledger QW2), never over or around the
     /// window; null puts it back above the frame (no bars: a self-test). A focused button keeps the focus across the move.
     /// </summary>
-    internal void HostQuantityRow(Control? host)
+    public void HostQuantityRow(Control? host)
     {
         var parent = host ?? (Control)_contents;
         if (_quantity.GetParent() == parent) return;
@@ -617,5 +617,11 @@ public partial class AreaInventoryPanel : CanvasLayer
         if (IsOpen) ResizePanel();
         UpdateRoundView();
     }
-    public override void _ExitTree() => GetViewport().SizeChanged -= ResizePanel;
+    public override void _EnterTree() => AreaFallbackLook.Changed += ApplyLook;
+
+    public override void _ExitTree()
+    {
+        AreaFallbackLook.Changed -= ApplyLook;
+        GetViewport().SizeChanged -= ResizePanel;
+    }
 }

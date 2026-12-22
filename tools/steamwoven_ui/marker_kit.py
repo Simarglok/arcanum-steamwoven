@@ -483,7 +483,8 @@ def codex_marker(part: Part, frames: Path, picture: Image) -> tuple[Image, float
 
 def highlight(base: Image, size: tuple[int, int]) -> Image:
     """The highlighted frame by rule: the first frame in the middle of a larger canvas over a yellow contour of one width round its outline. A closed hole
-    of the marker (the clear inside of a ring) stays clear."""
+    of the marker (the clear inside of a ring) stays clear. No built part has such a hole today (art 814, the one ring, takes no highlight: its second frame is a
+    copy of its first, SAME_FRAMES); the branch is the guard for a ring marker that gets a distinct highlight, and the test keeps it (ARC-UI-3350)."""
     n = 3  # samples per pixel and axis
     canvas = Image.blank(*size)
     small_kit.over(canvas, base, (size[0] - base.w) // 2, (size[1] - base.h) // 2)
@@ -739,7 +740,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
         read_original(frames, part.art, part.frame)
         if part.source == "pack":
             pack_source(args.pack, rows, part.art)
-        ok = row is not None and row["size"] == (list(part.size) if part.frame == 0 else None) and row["provenance"] == provenance_of(part.ident)
+        ok = row is not None and row["size"] == list(part.size) and row["provenance"] == provenance_of(part.ident)
         bad += 0 if ok else 1
         print(f"{part.ident:26s} art {part.art.art} f{part.frame}  -> {part.size[0]} x {part.size[1]}  {part.source:5s}  {'ok' if ok else 'CHECK'}")
     print(f"MARKER KIT plan {'PASS' if not bad else 'FAIL'} ({len(PARTS)} parts)")

@@ -137,7 +137,7 @@ public sealed class AreaAiRouteTests
         Assert.AreEqual(HeroImmediateResult.Moved, AreaHeroPull.PullBody(scene.Host, scene.Npc, HeroCell));
         Assert.AreEqual(HeroCell, Cell(scene), "the hero's own cell holds the body");
         Assert.AreEqual(HeroCell, scene.Session.QueryNpcPlace(scene.Npc)!.Value.World, "the place is the session's");
-        Assert.IsFalse(scene.Host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Entered), "no tile script is told for a body");
+        Assert.IsTrue(scene.Host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Entered && n.Npc == scene.Npc && n.Cell == HeroCell && n.Body), "the move notification tells the hero tile's script for the dead body (0x444270, type 16, ARC-INPUT-2563)");
         Assert.AreEqual(HeroCell, scene.Rebuild().Tile(scene.Npc), "a host built again restores the body on the hero's cell");
         Assert.AreEqual(HeroImmediateResult.None, AreaHeroPull.PullBody(null, scene.Npc, HeroCell), "no AI host, no body");
     }
@@ -772,6 +772,19 @@ public sealed class AreaAiRouteTests
         foreach (var npc in new[] { scene.Npc, Entity(1) })
             Assert.AreEqual(9, scene.Session.QueryMapChange(new(Map), AreaCompanionPlacement.MapKey(npc)), $"{npc} stands on map 9 now");
         Assert.AreEqual(scene.Npc, scene.Session.QueryNpcLink(Entity(1))!.Value.Leader, "the link stays");
+    }
+
+    // ARC-SCRIPT-2959 (ledger TQ8, TG9): the hero's change of place records the followers its move list took along (a waiting one is left out of the list by the session), so the viewer can run
+    // each one's arrival tile on a same-map move; the host keeps the list the last arrival saw.
+    [TestMethod]
+    public void The_change_host_keeps_the_followers_the_move_list_took_along()
+    {
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)));
+        var host = new AreaMapChange.ChangeHost(new Live(scene.Session, scene.Host), _ => true, NeighborDirection.XPlus, null);
+        Assert.AreEqual(0, host.Travelled.Count);
+        var request = new ChangeOfPlaceRequest(scene.Npc, ChangeOfPlaceCaller.Script, Map, new(5, 5), ChangeOfPlaceFlags.None, 0, false, false);
+        host.Arrive(request, new SessionMapId(Map), new SessionMoveList([], [Entity(1), Entity(2)]));
+        CollectionAssert.AreEqual(new[] { Entity(1), Entity(2) }, host.Travelled.ToArray());
     }
 
     // ARC-SCRIPT-4281: a follower the host does not run here is named by the refusal (the other refusals of the mover stay).
