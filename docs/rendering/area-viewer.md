@@ -187,7 +187,8 @@ the viewer's update and therefore the frame's camera. A publication that comes a
 the canvas's update is rebuilt later in the same frame. A read of the submission
 after a publication rebuilds first, unless another input of the view changed since;
 that input may belong to a plan not yet published, so the read then answers with the
-last submission. Another plan, repository or cache is built at once, as is a
+last submission, also after a later highlight or ring change (ARC-RENDER-3444); no production code reads a rebuilding getter, only the frame's own
+update rebuilds. Another plan, repository or cache is built at once, as is a
 switch of the visual profile.
 
 The HUD separates core/context, terrain/statics/core mobiles, body submissions,

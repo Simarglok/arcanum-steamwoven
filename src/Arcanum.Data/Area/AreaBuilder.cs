@@ -20,7 +20,8 @@ public sealed partial class AreaDataOwner
         construction.Allocate(checked(65536 + Archive(new(AreaSourceRole.Module)).Entries.Count * 16L + _limits.MaxSurvey * 2048L));
         var issues = new List<AreaIssue>();
         var moduleKey = new AreaInputKey(AreaSourceRole.Module); var module = Archive(moduleKey);
-        var candidates = module.Entries.Where(e => Name(e).StartsWith(_plan.SectorPrefix, StringComparison.Ordinal) && Name(e).EndsWith(".sec", StringComparison.Ordinal)).ToArray();
+        // ARC-WORLD-4984: the name test runs on the raw name bytes, so only the candidates get a name string (the module holds about 75 000 entries).
+        var candidates = module.Entries.Where(e => NameMatches(e, _plan.SectorPrefix, ".sec")).ToArray();
         // ARC-DATA-032: a window surveys only its own sector files, which the module archive must hold.
         var window = _plan.Window?.Sectors.ToDictionary(s => s.Coordinate.Packed);
         if (window is not null)
@@ -149,7 +150,7 @@ public sealed partial class AreaDataOwner
                         selected = key;
                         AdmitVisual(visuals);
                         output.Allocate(2048);
-                        AddVisual(visuals, MakeVisual(key, raw, lookup, entry, group, group, frame, palette, false, 0, 0, 100, null, token));
+                        AddVisual(visuals, MakeVisual(key, raw, lookup, entry, group, group, frame, palette, false, 0, 0, 100, token));
                         terrainSelections.Add(tuple, selected);
                     }
                     terrain.Add(new(key, ordinal & 63, ordinal >> 6, checked(coordinate.OriginX + (ordinal & 63)), checked(coordinate.OriginY + (ordinal >> 6)), raw, lookup, scope, selected));
@@ -372,7 +373,7 @@ public sealed partial class AreaDataOwner
                         AdmitVisual(visuals);
                         var request = ObjectRequest(aid, maps, token);
                         output.Allocate(2048);
-                        var body = MakeVisual(vkey, aid, request.Lookup, request.Entry, request.Nominal, request.Group, request.Frame, request.Palette, request.Mirror, ox, oy, scale, record, token, request.Policy);
+                        var body = MakeVisual(vkey, aid, request.Lookup, request.Entry, request.Nominal, request.Group, request.Frame, request.Palette, request.Mirror, ox, oy, scale, token, request.Policy);
                         AddVisual(visuals, body);
                         // ARC-WORLD-051: every other frame of a door or window's ART, which its open and close steps select at
                         // runtime (ledger LK10). A portal ART has one group; its frame is ART bits 14..18.
@@ -387,7 +388,7 @@ public sealed partial class AreaDataOwner
                                 var framed = (aid & ~(31U << 14)) | ((uint)other << 14);
                                 AdmitVisual(visuals); output.Allocate(2048);
                                 AddVisual(visuals, MakeVisual(vkey with { Layer = record.Type == 1 ? AreaLayerKind.PortalFrame : AreaLayerKind.SceneryFrame, SparseIndex = other }, framed, framed, request.Entry,
-                                    request.Nominal, request.Group, other, request.Palette, request.Mirror, ox, oy, scale, record, token, request.Policy));
+                                    request.Nominal, request.Group, other, request.Palette, request.Mirror, ox, oy, scale, token, request.Policy));
                             }
                     }
                 }
@@ -563,6 +564,20 @@ public sealed partial class AreaDataOwner
         });
         _names.Add(entry, name); return name;
     }
+    // Name(entry).StartsWith(prefix) && Name(entry).EndsWith(suffix), both ordinal, without making the name: the same bytes, the same mapping
+    // (a byte above 127 makes the name empty; the last byte is the terminator; a backslash reads as a slash, A-Z as a-z).
+    private bool NameMatches(DatEntry entry, string prefix, string suffix)
+    {
+        var raw = entry.RawNameBytes;
+        if (raw.Count == 0) return Name(entry).StartsWith(prefix, StringComparison.Ordinal) && Name(entry).EndsWith(suffix, StringComparison.Ordinal);
+        for (var i = 0; i < raw.Count; i++) if (raw[i] > 127) return prefix.Length == 0 && suffix.Length == 0;
+        var length = raw.Count - 1;
+        if (length < prefix.Length || length < suffix.Length) return false;
+        static char At(IReadOnlyList<byte> bytes, int index) { var c = (char)bytes[index]; return c == '\\' ? '/' : c is >= 'A' and <= 'Z' ? (char)(c + ('a' - 'A')) : c; }
+        for (var i = 0; i < prefix.Length; i++) if (At(raw, i) != prefix[i]) return false;
+        for (var i = 0; i < suffix.Length; i++) if (At(raw, length - suffix.Length + i) != suffix[i]) return false;
+        return true;
+    }
     private static string Safe(string token)
     {
         if (string.IsNullOrWhiteSpace(token) || token != token.Trim() || token.Any(c => c < 32 || c >= 127 || c is '/' or '\\' or ':') || token is "." or "..")
@@ -603,7 +618,7 @@ public sealed partial class AreaDataOwner
                 var key = new AreaVisualKey(AreaSourceKind.Terrain, sector, index, string.Empty, AreaLayerKind.Roof);
                 AdmitVisual(visuals); output.Allocate(2048);
                 // The fill and fade bits are state, not appearance: the visual's lookup leaves them out.
-                AddVisual(visuals, MakeVisual(key, raw, raw & ~0x3000U, entry, 0, 0, frame, (int)((raw >> 4) & 3), mirrored, 0, 0, 100, null, token));
+                AddVisual(visuals, MakeVisual(key, raw, raw & ~0x3000U, entry, 0, 0, frame, (int)((raw >> 4) & 3), mirrored, 0, 0, 100, token));
                 roofs.Add(new(sector, slot, checked(coordinate.OriginX + 4 * (slot & 15)), checked(coordinate.OriginY + 4 * (slot >> 4)), raw,
                     frame + (mirrored ? 9 : 0), (raw & 0x2000) != 0, (raw & 0x1000) != 0, key));
             }

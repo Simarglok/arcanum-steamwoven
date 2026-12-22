@@ -212,7 +212,7 @@ public sealed class AreaKnockbackHostTests
         Assert.IsTrue(f.Host.Start(Npc, Source));
         f.Run(80);
         Assert.IsTrue(f.Bodies.Times.Count > 0 && f.Bodies.Times.All(t => t > 0), "the slide is timed on the step's world clock");
-        f.Host.LoseAll("a window moved");
+        f.Host.LoseAll();
         Assert.AreEqual(0, f.Session.QueryGoals().InUseCount, "the run is ended at level 6, not left to find its slide gone");
         Assert.AreEqual(KnockbackOutcome.Interrupted, f.Ends.Single().Outcome);
     }

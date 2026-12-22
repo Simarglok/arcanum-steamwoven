@@ -34,6 +34,8 @@ public partial class AreaCombatHud : CanvasLayer
     internal TextureRect _panelArt = null!;
     internal readonly TextureRect[] _lampArt = new TextureRect[ActionPointRules.LampCount];
     internal TextureRect _endTurn = null!;
+    // ARC-UI-5230: the end-turn button's kit face (plate.endturn_but) over its rectangle, through the face layer; the rect keeps its art frame (the hit area) and draws nothing while the face shows.
+    internal readonly AreaKitFaceLayer _kitFaces = new();
     private Func<int, Texture2D[]?>? _art;
     internal bool _artShown, _endTurnHeld;
     internal AreaActionPointGaugeView _gauge = null!;
@@ -72,6 +74,7 @@ public partial class AreaCombatHud : CanvasLayer
         _endTurn = ArtRect("EndTurn", Control.MouseFilterEnum.Stop);
         _endTurn.GuiInput += EndTurnInput;
         _panel.AddChild(_endTurn);
+        _panel.AddChild(_kitFaces);
         _list = new PanelContainer { Name = "TurnOrder", MouseFilter = Control.MouseFilterEnum.Ignore };
         _list.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0f, 0f, 0f, .68f), ContentMarginLeft = 6, ContentMarginRight = 8, ContentMarginTop = 4, ContentMarginBottom = 4 });
         _rows = new VBoxContainer { Name = "Rows", MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -134,6 +137,10 @@ public partial class AreaCombatHud : CanvasLayer
         var frame = AreaGameBarLayout.Frame(look, frames.Length);
         _endTurn.Texture = frames[frame];
         _endTurn.SetMeta("frame", frame);
+        var rect = new Rect2(AreaCombatLampLayout.EndTurnX, AreaCombatLampLayout.EndTurnY, AreaCombatLampLayout.EndTurnWidth, AreaCombatLampLayout.EndTurnHeight);
+        var face = AreaKitFlatFaces.Item(AreaCombatLampLayout.EndTurnArt, frame, rect, _panel);
+        _endTurn.SelfModulate = face is null ? Colors.White : new Color(1, 1, 1, 0);
+        _kitFaces.Show(face is { } shown ? [shown] : []);
     }
 
     /// <summary>Draws <paramref name="view"/> (null hides the HUD), over the bars of <paramref name="bars"/> when given and shown.</summary>
@@ -152,11 +159,12 @@ public partial class AreaCombatHud : CanvasLayer
         }
         else _endTurnHeld = false;
         _endTurn.Visible = _artShown;
+        if (!_artShown) _kitFaces.Show([]);
         // ARC-UI-3928: the compact gauge replaces the whole panel (no end-turn button while the bar is hidden).
         _panel.Visible = view.Gauge is null;
         _gauge.Visible = view.Gauge is not null;
         if (view.Gauge is { } gauge) _gauge.Set(gauge);
-        if (view.Gauge is not null) { _endTurn.Visible = false; _endTurnHeld = false; }
+        if (view.Gauge is not null) { _endTurn.Visible = false; _endTurnHeld = false; _kitFaces.Show([]); }
         for (var i = 0; i < _lamps.Length; i++)
         {
             var art = AreaCombatLampLayout.LampArt(view.Lamps[i]);

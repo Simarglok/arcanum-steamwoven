@@ -166,7 +166,7 @@ public partial class AreaCharacterSheetArtView : Control
             var screen = GetViewportRect().Size;
             // ARC-UI-2575: with the Steamwoven layout the screen's body lies in the window zone at the layout's unit scale; ARC-UI-2924: the editor is a two-strip screen like the shop it shares its strips with, so
             // the whole 800 × 600 screen is the fitted plate (SteamwovenColumnMenu.Fit), black beside it.
-            if (AreaGameBarPanel.TwoStripScreen(screen, AreaShopArtLayout.Window.Y) is { } zone)
+            if (AreaGameBarPanel.TwoStripScreen(screen) is { } zone)
             {
                 Scale = new Vector2((float)zone.Scale, (float)zone.Scale);
                 Position = new Vector2((float)zone.X, (float)Math.Round(zone.Y + AreaShopArtLayout.Window.Y * zone.Scale));

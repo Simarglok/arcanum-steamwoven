@@ -41,8 +41,8 @@ public interface ILineOfFireMap<TObject> where TObject : class
     /// <summary>The walls and portals of the tile whose edge (their ART rotation rounded up to odd) is <paramref name="edge"/>.</summary>
     IEnumerable<LineOfFirePiece<TObject>> Edge(CellCoord tile, int edge);
 
-    /// <summary>The tile's objects other than walls and portals that a projectile meets (critters, containers, scenery, items and
-    /// the rest of the original's mask 0x3801F), less what the session destroyed or switched off.</summary>
+    /// <summary>The tile's objects other than walls and portals that a projectile meets (critters, containers, scenery and the
+    /// rest of the original's mask 0x3801F, which has no item types: ground items are left out, VC55 and VC56), less what the session destroyed or switched off.</summary>
     IEnumerable<LineOfFireObject<TObject>> Objects(CellCoord tile);
 }
 
