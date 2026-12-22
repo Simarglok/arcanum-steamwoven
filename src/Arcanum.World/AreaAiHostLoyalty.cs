@@ -125,7 +125,7 @@ public sealed partial class AreaAiHost
     internal SessionNpcEffectsView? EffectsOf(string npc) => RawBuild(npc) is { } build ? _session.QueryNpcEffects(build.Target) : null;
 
     // The changes of one stat over an effect list in list order; an entry without a rule changes nothing.
-    private static List<EffectModifier> EffectChangesOf(SessionNpcEffectsView? view, int stat)
+    internal static List<EffectModifier> EffectChangesOf(SessionNpcEffectsView? view, int stat)
     {
         var changes = new List<EffectModifier>();
         if (view is null || view.Entries.Count == 0) return changes;

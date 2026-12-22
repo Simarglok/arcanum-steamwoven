@@ -1204,6 +1204,7 @@ src/Arcanum.World/AreaUseScripts.cs,TransformDamage,exempt,reference
 src/Arcanum.World/AreaUseScripts.cs,UseStops,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,WillKosVetoes,exempt,host
 src/Arcanum.World/AreaWorldMap.cs,Passes,exempt,host
+src/Arcanum.World/AreaWrittenCritterFields.cs,Refresh,exempt,host
 src/Arcanum.World/DiagnosticGridSession.cs,Relocate,pending,
 src/Arcanum.World/GoalStepper.cs,Step,pending,
 src/Arcanum.World/GoalStepper.cs,StepOverlay,pending,

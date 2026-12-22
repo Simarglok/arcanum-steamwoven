@@ -39,7 +39,14 @@ public static class AreaCreatedCritterArt
     /// <param name="aid">The prototype's current art id.</param>
     /// <param name="artSources">The window's art archives (<see cref="AreaLoadResult.ArtSources"/>), searched in their order.</param>
     /// <param name="name">The name tables of the monster and unique NPC art ids (null when a row is missing).</param>
-    public static AreaCreatedCritterArtLoad Load(uint aid, IReadOnlyDictionary<AreaInputKey, string> artSources, Func<AreaMappingRole, int, string?> name)
+    /// <remarks>ARC-RENDER-5117: with <paramref name="archives"/> each archive is the held one (its directory parsed once, the name looked up in a
+    /// table); without it every archive searched is opened and parsed for this call. The probe times the call (<c>created-art.load</c>).</remarks>
+    public static AreaCreatedCritterArtLoad Load(uint aid, IReadOnlyDictionary<AreaInputKey, string> artSources, Func<AreaMappingRole, int, string?> name, AreaArtArchives? archives = null)
+    {
+        using (PerfProbe.Span("created-art.load")) return LoadCore(aid, artSources, name, archives);
+    }
+
+    private static AreaCreatedCritterArtLoad LoadCore(uint aid, IReadOnlyDictionary<AreaInputKey, string> artSources, Func<AreaMappingRole, int, string?> name, AreaArtArchives? archives)
     {
         ArgumentNullException.ThrowIfNull(artSources); ArgumentNullException.ThrowIfNull(name);
         if (aid >> 28 is not (2 or 12 or 13)) return Refused(AreaCreatedCritterArtStatus.NotACritterArt, $"art class {aid >> 28}");
@@ -52,9 +59,13 @@ public static class AreaCreatedCritterArt
             if (!File.Exists(archivePath)) continue;
             try
             {
-                using var archive = DatArchive.Open(archivePath, Options);
-                var held = archive.Entries.Where(e => (e.Flags & (DirectoryRecord | IgnoredRecord)) == 0 && string.Equals(AreaFallenPoses.Name(e), path, StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (held.Length == 0) continue;
+                using var own = archives is null ? new AreaArtArchives() : null;
+                var open = (archives ?? own!).Get(archivePath, Options);
+                var archive = open.Archive;
+                // The table holds each file record's name once (null when held twice): a miss is the common case, so the scan runs only for a hit.
+                if (!open.Named.TryGetValue(path, out var single)) continue;
+                var held = single is not null ? [single]
+                    : archive.Entries.Where(e => (e.Flags & (DirectoryRecord | IgnoredRecord)) == 0 && string.Equals(AreaFallenPoses.Name(e), path, StringComparison.OrdinalIgnoreCase)).ToArray();
                 if (held.Length > 1) return Refused(AreaCreatedCritterArtStatus.Unreadable, $"{path} is held {held.Length} times by {key}");
                 var entry = held[0];
                 var identity = new AreaEntryIdentity(key, entry.Ordinal, entry.Flags, entry.StoredSize, entry.DeclaredOutputSize, entry.Offset, AreaBodyArt.Digest(entry.RawNameBytes.ToArray()));
@@ -68,6 +79,7 @@ public static class AreaCreatedCritterArt
             }
             catch (Exception error) when (error is DatException or ArtException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or OverflowException)
             {
+                if (error is IOException) archives?.Forget(archivePath);
                 return Refused(AreaCreatedCritterArtStatus.Unreadable, $"{path} {error.GetType().Name} {error.Message}");
             }
         }

@@ -161,6 +161,36 @@ public partial class ViewerToolsApp
         await frames(3);
         require(MainMenuOpen && FateOpen, "5101: the Esc menu opened and the Fate window stayed");
         require(!_fateOnTop, "5101: the Esc menu opened after the Fate window covers it");
+        // ARC-UI-5327 (AC1, AC2): with the diagnostic palette up and the Esc menu open the lens capture holds the world only (a headless run cannot read the frame). A marker colour is put over the
+        // viewport on the palette layer and one on the Esc menu's layer: no marker pixel may be in the picture, and both layers are back after the capture.
+        if (DisplayServer.GetName() != "headless")
+        {
+            var paletteWas = _hud!.PanelShown; _hud.ShowPanel("5327 lens capture");
+            var marker = new Color(1, 0, 1);
+            var hudMark = new ColorRect { Color = marker, Position = Vector2.Zero, Size = GetViewport().GetVisibleRect().Size, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _hud.AddChild(hudMark);
+            // A second marker on the Esc menu's own layer, over its content: the menu covers the palette layer's marker.
+            var menuMark = new ColorRect { Color = marker, Position = Vector2.Zero, Size = hudMark.Size, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _mainMenuPanel!.AddChild(menuMark);
+            await frames(2);
+            var shownInProbe = true;
+            CaptureHidingProbe = () => shownInProbe = _hud.Visible || _mainMenuPanel!.Visible;
+            var lensTexture = CaptureSaveLens();
+            CaptureHidingProbe = null;
+            var lensImage = lensTexture?.GetImage();
+            var markerPixels = 0;
+            if (lensImage is not null)
+                for (var py = 0; py < lensImage.GetHeight(); py++)
+                    for (var px = 0; px < lensImage.GetWidth(); px++)
+                    {
+                        var c = lensImage.GetPixel(px, py);
+                        if (c.A > .5f && c.R > .9f && c.G < .1f && c.B > .9f) markerPixels++;
+                    }
+            hudMark.QueueFree(); menuMark.QueueFree();
+            require(lensImage is not null && !shownInProbe && markerPixels == 0, $"ARC-UI-5327: the lens picture holds no palette or menu pixel (picture={lensImage is not null} stillShown={shownInProbe} markerPixels={markerPixels})");
+            require(_hud.Visible && _mainMenuPanel!.Visible, "ARC-UI-5327: the palette layer and the Esc menu are back after the capture");
+            if (!paletteWas) _hud.TogglePanel();
+        }
         EndMainMenu("fate smoke");
         await frames(3);
         require(FateOpen && _fateOnTop, "5101: closing the Esc menu left the Fate window on top again");

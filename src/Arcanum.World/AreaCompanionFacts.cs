@@ -22,4 +22,8 @@ public sealed record AreaCompanionFacts(int Prototype, int ScriptId, FollowThres
 
     /// <summary>ARC-MAGIC-1642: the effect modifiers of stat 19 the <see cref="Alignment"/> was built with, laid over a written base alignment.</summary>
     public IReadOnlyList<Arcanum.Simulation.Character.EffectModifier> AlignmentModifiers { get; init; } = [];
+
+    /// <summary>ARC-WORLD-5119: the stored level and alignment under the modifiers above, the base the session's live effect list is laid over; null for measured facts, which carry no base.</summary>
+    public int? StoredLevel { get; init; }
+    public int? StoredAlignment { get; init; }
 }

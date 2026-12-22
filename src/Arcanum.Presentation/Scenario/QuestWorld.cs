@@ -150,7 +150,8 @@ public sealed partial class QuestWorld : IDisposable
         hero.AreaStepPassesCritters = (from, to) => current.Value?.Actions.FollowedRoute?.GivenStepPassesCritters(from, to) == true;
         hero.Configure(steps, SimulationTime.At(0), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(new(arrival.X, arrival.Y)));
         var data = AreaCompanionData.Open(module);
-        var talk = new AreaConversationHost(area.Snapshot, content, session, inventory: inventory, party: true, companions: speaker => data.Data?.Facts(speaker, out _));
+        var talk = new AreaConversationHost(area.Snapshot, content, session, inventory: inventory, party: true,
+            companions: speaker => data.Data?.Facts(speaker, out _, current.Value?.Session ?? opening)); // ARC-WORLD-5119: with the session, as the viewer's: a written stat and a live effect count
         // The delegates the viewer wires from its live hosts: the hero's live cell, the cell the AI walked a critter to, the script walk of the AI host.
         var worldMap = AreaWorldMap.LoadData(module);
         var entry = MapList.Read(stack).ByRuntime(area.Snapshot.RuntimeMap);
