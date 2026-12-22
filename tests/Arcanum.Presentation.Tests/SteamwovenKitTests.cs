@@ -101,6 +101,8 @@ public sealed class SteamwovenKitTests
     [DataRow(1366, 768, SteamwovenStep.Half)]
     [DataRow(5120, 2880, SteamwovenStep.One)]
     [DataRow(1024, 768, SteamwovenStep.Half)]
+    [DataRow(1040, 768, SteamwovenStep.Half)]
+    [DataRow(1025, 768, SteamwovenStep.Half)]
     public void A_strip_s_ends_have_the_cap_s_soft_shadow_and_none_of_its_brass(int width, int height, SteamwovenStep step)
     {
         var plan = Plan(width, height);
@@ -116,18 +118,22 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(bare.Board, drawn.Board);
             CollectionAssert.AreEqual(bare.Layers.ToList(), drawn.Layers.ToList());
             if (width * 3 <= height * 4) { Assert.AreEqual(0, drawn.Shadows.Count); continue; }
-            CollectionAssert.AreEqual(new[] { $"cap.{name}_strip_left", $"cap.{name}_strip_right" }, drawn.Shadows.Select(shadow => shadow.PartId).ToArray());
-            var (left, right) = (drawn.Shadows[0], drawn.Shadows[1]);
-            Assert.AreEqual(rect.X, left.Clip.Right);
-            Assert.AreEqual(rect.Right, right.Clip.X);
-            Assert.AreEqual(left.Clip.Width, right.Clip.Width);
+            var expected = new[] { (Id: $"cap.{name}_strip_left", Margin: rect.X), (Id: $"cap.{name}_strip_right", Margin: width - rect.Right) }.Where(end => end.Margin > 0).ToArray();
+            CollectionAssert.AreEqual(expected.Select(end => end.Id).ToArray(), drawn.Shadows.Select(shadow => shadow.PartId).ToArray());
+            var left = drawn.Shadows.SingleOrDefault(shadow => shadow.PartId.EndsWith("_left", StringComparison.Ordinal));
+            foreach (var shadow in drawn.Shadows)
+            {
+                if (shadow == left) Assert.AreEqual(rect.X, shadow.Clip.Right);
+                else Assert.AreEqual(rect.Right, shadow.Clip.X);
+                Assert.IsTrue(shadow.Clip.X >= 0 && shadow.Clip.Right <= width, $"{shadow.PartId}: {shadow.Clip}");
+            }
             foreach (var shadow in drawn.Shadows)
             {
                 Assert.AreEqual((rect.Y, rect.Height), (shadow.Clip.Y, shadow.Clip.Height));
                 Assert.IsTrue(with.TryGet(shadow.PartId, out var cap));
                 var scale = (double)cap.Width / shadow.Rect.Width;
                 // The device column nearest the brass: its centre lies at least half a baked pixel inside the shadow, so the filter reads no brass; the next one would not.
-                var inner = shadow == left ? (left.Clip.Right - 0.5 - left.Rect.X) * scale : cap.Width - (right.Clip.X + 0.5 - right.Rect.X) * scale;
+                var inner = shadow == left ? (shadow.Clip.Right - 0.5 - shadow.Rect.X) * scale : cap.Width - (shadow.Clip.X + 0.5 - shadow.Rect.X) * scale;
                 Assert.IsTrue(inner <= bakedShadow - 0.5 + 1e-9 && inner + scale > bakedShadow - 0.5, $"{shadow.PartId}: {inner} of {bakedShadow}");
             }
         }

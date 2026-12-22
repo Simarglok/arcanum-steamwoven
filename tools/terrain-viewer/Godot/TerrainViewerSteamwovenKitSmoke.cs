@@ -1572,22 +1572,24 @@ public partial class ViewerToolsApp
                     require(top!.Layers.Count == SteamwovenKitTable.Strips[AreaBarStrip.Top].Layers.Count && bottom!.Layers.Count == SteamwovenKitTable.Strips[AreaBarStrip.Bottom].Layers.Count, $"[{tag}] every hardware layer of the table is composed ({top!.Layers.Count} on the top strip, {bottom!.Layers.Count} on the bottom)");
                     // ARC-UI-5347 (SWI-LAY-12): outside each end of a strip lies the end cap's soft shadow alone, touching the strip; nothing of its brass is drawn, and the strip's own first and last columns are untouched. 4:3 has no side: no shadow.
                     require(boards.DrawsForSelfTest().All(draw => draw.Clip.Width <= 0 || draw.Clip.X >= t.X && draw.Clip.Right <= t.Right), $"[{tag}] no kit art or layer of the strips is drawn beyond their ends {t.X} and {t.Right}");
-                    var sided = column.Column.X > 0 && column.Column.Right < size.X;
+                    var sided = t.Width < size.X;
                     require(sided == (size.X * 3 > size.Y * 4), $"[{tag}] the strips have the world beside them only on a screen wider than 4:3");
                     var shadows = panel.KitShadowsForSelfTest();
-                    require(shadows.Visible == sided && shadows.DrawsForSelfTest().Count() == (sided ? 4 : 0), $"[{tag}] {(sided ? "the four strip ends have" : "no strip end has")} a shadow (got {shadows.DrawsForSelfTest().Count()})");
+                    // A window barely wider than 4:3 has a margin narrower than the shadow (the window clips it) or on one side only.
+                    var ends = new[] { t.X, size.X - t.Right, b.X, size.X - b.Right }.Count(margin => margin > 0);
+                    require(shadows.Visible == sided && shadows.DrawsForSelfTest().Count() == ends, $"[{tag}] every strip end with the world beside it has a shadow, {ends} of them (got {shadows.DrawsForSelfTest().Count()})");
                     // The rows: the middle of the top strip; the last rows of the bottom strip, below the vials.
                     foreach (var (name, strip, y) in new[] { ("top", t, t.Y + t.Height / 2), ("bottom", b, b.Bottom - 2) })
                         foreach (var (side, x, beside) in new[] { ("left", strip.X, strip.X - 1), ("right", strip.Right - 1, strip.Right) })
                         {
                             bool IsKit(Color pixel) => Near(pixel, name == "top" ? KitTop : KitBottom) || Near(pixel, KitHardware);
                             require(KitLookCapture || IsKit(Pixel(x, y)), $"[{tag}] the {name} strip's {side}most column is the kit's own art (got {Pixel(x, y)} at {x}, {y})");
-                            if (!sided) continue;
+                            if ((side == "left" ? strip.X : size.X - strip.Right) <= 0) continue;
                             var shadow = shadows.DrawsForSelfTest().Single(draw => draw.PartId == $"cap.{name}_strip_{side}");
                             require(side == "left" ? shadow.Clip.Right == strip.X : shadow.Clip.X == strip.Right, $"[{tag}] the {name} strip's {side} shadow touches the strip's end (got {shadow.Clip})");
                             var (far, past) = side == "left" ? (shadow.Clip.X, shadow.Clip.X - 1) : (shadow.Clip.Right - 1, shadow.Clip.Right);
                             require(KitLookCapture || Near(Pixel(beside, y), KitCapShadow) && Near(Pixel(far, y), KitCapShadow), $"[{tag}] the {name} strip's {side} shadow is the cap's shadow and not its brass from its first column to its last (got {Pixel(beside, y)} and {Pixel(far, y)})");
-                            require(KitLookCapture || !Near(Pixel(past, y), KitCapShadow) && !Near(Pixel(past, y), KitCapBrass), $"[{tag}] past the {name} strip's {side} shadow the world shows (got {Pixel(past, y)})");
+                            require(KitLookCapture || past < 0 || past >= size.X || !Near(Pixel(past, y), KitCapShadow) && !Near(Pixel(past, y), KitCapBrass), $"[{tag}] past the {name} strip's {side} shadow the world shows (got {Pixel(past, y)})");
                         }
                 }
                 // The bar button: the Character button is the kit's plate with its glyph over it (the buttons' look overlays need a look the smoke does not press).
