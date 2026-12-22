@@ -62,7 +62,6 @@ public partial class TerrainViewerApp
             grid.Timing is null ? null : GaitTiming.HumanFixed,
             // ARC-SCRIPT-4131: a dead or destroyed NPC of another window of the shown map number is no companion, its list is attached again all the same (first, so the companions' windows are read last).
             () => _inventoryHost?.AttachFallenWindowHolders(session, CurrentAreaMap));
-        lap.Step("after");
         lap.Step("living");
         NoteLivingCompanions();
         lap.Step("frames");

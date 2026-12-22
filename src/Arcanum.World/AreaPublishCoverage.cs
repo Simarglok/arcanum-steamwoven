@@ -10,7 +10,7 @@ namespace Arcanum.World;
 /// replaced (not re-spawned) is checked again.</summary>
 public sealed class AreaPublishCoverage
 {
-    private static readonly ConditionalWeakTable<AreaSnapshot, AreaPublishCoverage> Prepared = new();
+    private static readonly ConditionalWeakTable<object, AreaPublishCoverage> Prepared = new();
 
     private readonly object _commands;
     private readonly object _coverage;
@@ -63,15 +63,29 @@ public sealed class AreaPublishCoverage
     public static void Prepare(AreaLoadResult area)
     {
         ArgumentNullException.ThrowIfNull(area);
-        if (!Prepared.TryGetValue(area.Snapshot, out var ready) || !ready.Matches(area)) Prepared.AddOrUpdate(area.Snapshot, Build(area));
+        Prepare(area.Snapshot, area.Snapshot.Terrain, area.Snapshot.Objects.Count, area.Plan, area.Generation);
+    }
+
+    /// <summary>The same for a load held by <paramref name="key"/> (the loaded snapshot): the verdict lives as long as the key.</summary>
+    public static void Prepare(object key, IReadOnlyList<AreaTerrainRecord> terrain, int objectCount, AreaScenePlan plan, long generation)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        if (!Prepared.TryGetValue(key, out var ready) || !ready.Matches(plan)) Prepared.AddOrUpdate(key, Build(terrain, objectCount, plan, generation));
     }
 
     /// <summary>The verdict of <paramref name="area"/>: the prepared one, or one made now.</summary>
     public static AreaPublishCoverage For(AreaLoadResult area)
     {
         ArgumentNullException.ThrowIfNull(area);
-        return Prepared.TryGetValue(area.Snapshot, out var ready) && ready.Matches(area) ? ready : Build(area);
+        return For(area.Snapshot, area.Snapshot.Terrain, area.Snapshot.Objects.Count, area.Plan, area.Generation);
     }
 
-    private bool Matches(AreaLoadResult area) => ReferenceEquals(_commands, area.Plan.Commands) && ReferenceEquals(_coverage, area.Plan.Coverage);
+    /// <summary>The verdict of the load held by <paramref name="key"/>: the prepared one while the plan's lists are the ones it was made for, or one made now.</summary>
+    public static AreaPublishCoverage For(object key, IReadOnlyList<AreaTerrainRecord> terrain, int objectCount, AreaScenePlan plan, long generation)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return Prepared.TryGetValue(key, out var ready) && ready.Matches(plan) ? ready : Build(terrain, objectCount, plan, generation);
+    }
+
+    private bool Matches(AreaScenePlan plan) => ReferenceEquals(_commands, plan.Commands) && ReferenceEquals(_coverage, plan.Coverage);
 }
