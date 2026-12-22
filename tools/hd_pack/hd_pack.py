@@ -951,11 +951,28 @@ def _raise(e: OSError) -> None:
     raise e
 
 
-def describe_backup(folder: Path, installed: set[str], with_no_receipt: bool) -> dict:
-    """One backup folder: its size and time, and the reason it must stay whatever its age (None when only the retention rule decides)."""
+@contextlib.contextmanager
+def inside(name: str, root_fd: int):
+    """Work with the backup folder as the current directory, so every relative read is of the folder that was opened, whatever is swapped at its path."""
+    back = os.open(".", os.O_RDONLY)
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root_fd)
+        try:
+            os.fchdir(fd)
+            yield
+        finally:
+            os.fchdir(back)
+            os.close(fd)
+    finally:
+        os.close(back)
+
+
+def describe_backup(path: Path, installed: set[str], with_no_receipt: bool) -> dict:
+    """The backup in the current directory (see inside): its size and time, and the reason it must stay whatever its age (None when only the retention rule decides)."""
+    folder = Path(".")
     size, when = folder_stat(folder)
     st = folder.lstat()
-    b = {"path": folder, "bytes": size, "when": when, "hold": None, "id": (st.st_dev, st.st_ino), "counts": False}  # counts: a real backup, one of the newest N
+    b = {"path": path, "bytes": size, "when": when, "hold": None, "id": (st.st_dev, st.st_ino), "counts": False}  # counts: a real backup, one of the newest N
     receipt_path, manifest_path = folder / "RECEIPT.json", folder / "manifest.json"
     own = sha256(manifest_path) if manifest_path.is_file() and not manifest_path.is_symlink() else None
     if not receipt_path.exists() and not receipt_path.is_symlink():
@@ -972,7 +989,7 @@ def describe_backup(folder: Path, installed: set[str], with_no_receipt: bool) ->
             b["hold"] = "no receipt (--no-receipt lets the rule decide)"
         return b
     try:
-        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        receipt = None if receipt_path.is_symlink() else json.loads(receipt_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         receipt = None
     if not isinstance(receipt, dict):
@@ -995,16 +1012,17 @@ def describe_backup(folder: Path, installed: set[str], with_no_receipt: bool) ->
     return b
 
 
-def prune_plan(backup_root: Path, installed: set[str], now: float, with_no_receipt: bool) -> tuple[list[dict], list[str]]:
+def prune_plan(backup_root: Path, root_fd: int, installed: set[str], now: float, with_no_receipt: bool) -> tuple[list[dict], list[str]]:
     """Every backup, newest first, with 'keep' = the reason it stays or None; and the names that are not folders (never touched)."""
     found, other = [], []
-    for p in sorted(backup_root.iterdir()):
-        if p.name in IGNORED:
+    for name in sorted(os.listdir(root_fd)):
+        if name in IGNORED:
             continue
-        if p.is_symlink() or not p.is_dir():
-            other.append(p.name)
+        if not stat.S_ISDIR(os.stat(name, dir_fd=root_fd, follow_symlinks=False).st_mode):
+            other.append(name)
             continue
-        found.append(describe_backup(p, installed, with_no_receipt))
+        with inside(name, root_fd):
+            found.append(describe_backup(backup_root / name, installed, with_no_receipt))
     found.sort(key=lambda b: (-b["when"], b["path"].name))
     newest = [b for b in found if b["counts"]][:KEEP_NEWEST]  # a stray folder takes no place of a real backup
     for b in found:
@@ -1061,7 +1079,7 @@ def cmd_backups_prune(a) -> int:
         return 0
     with Lock(inst.parent) if a.apply else contextlib.nullcontext(), open_folder(root) as root_fd:  # listed under the lock that covers the removal
         try:
-            found, other = prune_plan(root, installed_manifests(inst.parent), time.time(), a.no_receipt)
+            found, other = prune_plan(root, root_fd, installed_manifests(inst.parent), time.time(), a.no_receipt)
         except OSError as e:
             raise PackError(f"cannot read the backups ({e}); nothing was removed") from e
         by_name = {b["path"].name: b for b in found}

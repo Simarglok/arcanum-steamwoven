@@ -1505,7 +1505,28 @@ class BackupsPruneTests(unittest.TestCase):
             self.assertTrue((old / "f").is_file())
             old.unlink() if old.is_symlink() else shutil.rmtree(old)
 
-    def test_a_backup_root_swapped_during_the_listing_is_refused(self):
+    def test_a_root_swapped_before_a_receipt_is_read_does_not_change_the_verdict(self):
+        old = self.backup("old-1", 100, {"status": "started"})
+        second, moved = self.game / "second", self.game / "moved"
+        shutil.copytree(self.root, second)
+        receipt = second / "old-1" / "RECEIPT.json"
+        receipt.write_text(receipt.read_text().replace("started", "applied"))
+        real = hp.folder_stat
+
+        def swapped(folder):
+            result = real(folder)
+            if not moved.exists():
+                self.root.rename(moved)
+                self.root.symlink_to(second)
+            return result
+        with mock.patch.object(hp, "folder_stat", swapped):
+            rc, _, err = self.prune("--apply", old.name)
+        self.assertEqual(rc, 2)
+        self.assertIn("unfinished receipt (started)", err)
+        self.assertTrue((moved / "old-1" / "RECEIPT.json").is_file())
+        self.assertTrue(receipt.is_file())
+
+    def test_a_backup_root_swapped_during_the_listing_changes_only_the_opened_one(self):
         self.backup("old-1", 100)
         second = self.game / "second"
         shutil.copytree(self.root, second)
@@ -1516,11 +1537,9 @@ class BackupsPruneTests(unittest.TestCase):
             self.root.symlink_to(second)
             return real(collection)
         with mock.patch.object(hp, "installed_manifests", swapped):
-            rc, _, err = self.prune("--apply")
-        self.assertEqual(rc, 2)
-        self.assertIn("replaced since the list was made", err)
+            self.assertEqual(self.prune("--apply")[0], 0)
         self.assertEqual(tree(second), before)
-        self.assertTrue((self.game / "moved" / "old-1" / "RECEIPT.json").is_file())
+        self.assertFalse((self.game / "moved" / "old-1").exists())
 
 
 class LockTests(unittest.TestCase):
