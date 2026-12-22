@@ -121,6 +121,21 @@ public sealed class ScrRefusalRecordTests
         Assert.AreEqual(10, record.Dropped);
     }
 
+    /// <summary>ARC-SCRIPT-3560: documented limit (docs/research/script-trigger-conditions.md section 8): reasons that differ only in a number are one entry.</summary>
+    [TestMethod]
+    public void Reasons_that_differ_only_in_a_number_fold_into_one_entry_that_keeps_the_first_wording()
+    {
+        var record = new ScrRefusalRecord();
+        record.RejectEffects(9, ScrPoint.Use, "session-item", "global flag 12 is outside the session's domain");
+        Assert.IsNull(record.RejectEffects(9, ScrPoint.Use, "session-item", "global flag 13 is outside the session's domain"));
+        var entry = record.Entries().Single();
+        Assert.AreEqual(2, entry.Count);
+        Assert.AreEqual("global flag 12 is outside the session's domain", entry.Reason, "the first wording is kept, the second number is not shown");
+        // A different word is a different entry.
+        Assert.IsNotNull(record.RejectEffects(9, ScrPoint.Use, "session-item", "global flag 13 is read-only"));
+        Assert.AreEqual(2, record.Entries().Count);
+    }
+
     [TestMethod]
     public void A_collected_request_knows_the_line_that_made_it_a_called_scripts_included()
     {
