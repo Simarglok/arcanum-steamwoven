@@ -256,10 +256,11 @@ RECENT_SECONDS = 24 * 3600
 def open_paths() -> set[str] | None:
     """Every path any process holds open (files, cwd, mmaps), from one lsof run; None when lsof cannot answer."""
     try:
-        done = subprocess.run(["lsof", "-n", "-w", "-Fn"], capture_output=True, text=True, timeout=120)
+        done = subprocess.run(["lsof", "-n", "-w", "-Fn"], capture_output=True, encoding="utf-8", errors="surrogateescape", timeout=120,
+                              env={**os.environ, "LC_ALL": "en_US.UTF-8"})  # a C locale escapes non-ASCII names
     except (OSError, subprocess.SubprocessError):
         return None
-    if done.returncode > 1 or not done.stdout:  # 1 = some entries unreadable, normal; anything else is a failed run
+    if done.returncode not in (0, 1) or not done.stdout:  # 1 = some entries unreadable, normal; anything else (a signal is negative) is a failed run
         return None
     return {line[1:] for line in done.stdout.splitlines() if line.startswith("n")}
 
