@@ -156,6 +156,26 @@ artifact roots; it writes only the registry in the local home and the prune reco
 3. REMOVABLE worktrees and regenerable outputs from the report, with the owner's word, while no thread builds.
 4. Outside the project (snapshots, model caches) as the owner decides.
 
+## Worktree pile-up policy (ARC-DEV-3062)
+
+Each worktree is a full checkout (about 370 MB with `bin/`, `obj/`, a virtual environment and generated files); in
+2026-11 `.claude/worktrees` held 758 of them (261 GB). The policy is the chain below; it adds no automatic removal
+(owner decision: a worktree is removed only on the owner's word and never while a thread works in it).
+
+1. **At the end of every task** (Orca worker or Claude CLI session): after the PR merges, run
+   `./arcanum tidy --apply --strict` in the worktree ([Orca cleanup](orca.md#cleanup)). It removes the regenerable
+   ignored files (`bin/`, `obj/`, `.godot/`, `__pycache__/`, tool virtual environments), which is most of the size, and
+   names what is left.
+2. **Orca workspaces**: Orca's own rules may remove a merged, tidy workspace and a released worker's workspace (not
+   guaranteed: a workspace still in use or holding ignored files stays); the coordinator releases settled workers
+   ([Release](orca.md#cleanup)). A session never runs `orca worktree rm` unless the owner asks for it.
+3. **Claude CLI sessions** (`claude --worktree`, `.claude/worktrees/*`): no cleanup runs by itself. The owner reads
+   `./arcanum clean` (the Worktree rows: size, REMOVABLE or KEEP with the reason) and removes the REMOVABLE ones with
+   `git worktree remove PATH`, with no thread working in them. Archive a session first if its transcript matters.
+4. **Check size**: `du -sh .claude/worktrees` and the number of entries in it; more than about 40 Claude worktrees or
+   60 GB there is the sign to run step 3 (Orca workspaces and the main checkout do not count toward it). Reference
+   2026-12-22: `.claude/worktrees` empty, Orca workspaces 31 GB in 86 folders.
+
 If builds were already deleted by hand: `tools/arcanum-local builds repair-registry` (dry run, then `--apply`) and the
 ARC-DEV-026 first export ([local workflow](local-development.md#retention-lifecycle)).
 

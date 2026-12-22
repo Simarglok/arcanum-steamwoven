@@ -171,6 +171,9 @@ public partial class AreaSaveListPanel : CanvasLayer
     /// <summary>ARC-UI-3503 (MW34): true when the window opens with no game behind it, so its lens is black.</summary>
     public void SetLensBlack(bool black) => _art.LensBlack = black;
 
+    /// <summary>ARC-UI-3510 (MW34): the picture of the world around the hero for the lens (null: none).</summary>
+    public void SetLensView(Texture2D? view) => _art.LensView = view;
+
     /// <summary>ARC-UI-3503: the message window's background and icon art.</summary>
     public void SetMessageArt(IReadOnlyDictionary<int, Texture2D[]> art) => _messageView.Bind(_messageLog, art);
 

@@ -839,7 +839,7 @@ ones (D9); only the drawing changes. The strip pane is a texture of the bars and
 | 32 | `Cncl_Big` | the Cancel button at (545, 557) | cancel | button: recipe |
 | 805, 804 | `OldChar_Plus`, `OldChar_Minus` | 13 × 10 at (479, 547) and (479, 559) | up, down | pictures: kept (see below) |
 | item art of place 2 | `item_paper` | the stack's kind icon at (269, 534) | gold or ammunition kind | picture: kept |
-| 25 | `rollerfont` | 225 frames, 20 high | the count at (404, 545) | font: no recipe |
+| 25 | `rollerfont` | 225 frames, 20 high | the count at (404, 545); not one of the inventory window fonts (27, 229, 171, 486, exe 0x572060) | font: no recipe |
 
 - **Pane (298).** `ChromeMaterial.Slate` with a rim on every side, no holes: a sunk black recess (69, 40, 87 × 51) under the kind icon, as the icon is a picture drawn over it, and the counter's strip (204, 52, 94 × 28) kept as
   the original's pixels so the black digits keep the original's ground. No kept part cuts into the recess or into a button.
