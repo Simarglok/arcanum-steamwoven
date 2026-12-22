@@ -49,8 +49,8 @@ perception die when it is rolled. On a success the move runs through `TakeGoldFr
 `GiveAmmoToNpc` or `GiveItemToNpc`; the check, the move, the alignment and the fate share the move's revision, and an attempt that moves
 nothing takes one revision of its own. The check's draws are committed before the move (whose item scripts and pickup or removal
 triggers draw after them) and put back when the move is refused for any reason but the insert check (or throws), unless a host's call back into the owner
-committed state meanwhile. The thief's alignment `b` is the hero's stored alignment (the
-session has no effects on alignment). A move refused for any reason but the insert check (a script the session does not run, a
+committed state meanwhile. The thief's alignment `b` is the hero's effective alignment (the
+stored one under the effect list, clamped, ARC-WORLD-5093); the change and its bound apply to the stored one. A move refused for any reason but the insert check (a script the session does not run, a
 budget, the revision) refuses the attempt after the charge, with nothing rolled or moved. The answer carries the check, the amount
 moved, the move's own result, the die, whether the failure was noticed, the new alignment and whether the fate was used.
 
@@ -62,7 +62,7 @@ at once, at sight distance (ARC-DEV-186: no walk; each Steal or Plant walks the 
 hero turned toward it, as the viewer does not track the hero's facing; a press anywhere else, a walk or another click cancels it. A
 dead target is looted as any body: the click's use goal 81 walks the hero to reach 1 and opens the loot window. The steal window lists the victim's current items with **Steal:** buttons (no Take
 all, no quantity window) and the hero's with **Plant:** buttons; each press is one attempt with the AI host's victim facts
-(`AreaPickPocket.Victim`: effective perception, stored alignment, unconscious, asleep or stunned, unaware when out of combat mode and
+(`AreaPickPocket.Victim`: effective perception and alignment, unconscious, asleep or stunned, unaware when out of combat mode and
 neither seeing nor hearing the hero at normal loudness) and the round's world in a turn-based round. The status shows `skill_ui.mes`
 line 500 or 501 (the project's text when the file does not read). A noticed failure runs `AreaPickPocket.Caught`: the victim's
 catching-thief script through the use-script host (`RunCatchingThief`, its slot kept as `scr11.*` map changes), the leader test and
