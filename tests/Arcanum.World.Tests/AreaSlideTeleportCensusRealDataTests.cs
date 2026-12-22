@@ -39,12 +39,18 @@ public sealed class AreaSlideTeleportCensusRealDataTests
         var slideTeleports = programs.Where(p => (p.Number == 997 || p.Number is >= 2921 and <= 2928) && Actions(p.Program!).Any(a => Teleports.Contains(a.Type))).Select(p => p.Number).ToArray();
         Assert.AreEqual(0, slideTeleports.Length, "no slide or ending script teleports");
 
+        // No other script calls a 132 script by a constant number (so a slide script cannot run one and teleport on return); the slide roots 997-999 call none of them either.
+        foreach (var p in programs)
+            foreach (var a in Actions(p.Program!).Where(a => Calls.Contains(a.Type) && a.Kind(0) == 3))
+                Assert.IsFalse(users.Contains(a.Value(0)) && a.Value(0) != p.Number, // a script may call itself (a deferred call of itself, 1105 and 2862)
+                     $"script {p.Number} calls the action-132 script {a.Value(0)}");
         var edges = new List<string>();
         foreach (var n in users)
         {
             var actions = Actions(Read(n)!);
             var first = actions.FindIndex(a => a.Type == End);
-            Assert.IsFalse(actions.Skip(first).Any(a => Teleports.Contains(a.Type)), $"script {n}: a teleport after its 132 line");
+            // Stronger than line order (a jump may go back): no teleport anywhere in a script that holds action 132.
+            Assert.IsFalse(actions.Any(a => Teleports.Contains(a.Type)), $"script {n}: a teleport in a script that holds action 132");
             // Only a call made after the 132 line can run a teleport after it. The census lists those calls: each must be a constant-script call (the script is operand 0) whose closure is teleport-free;
             // a call of another shape is recorded by action type and fails the pin until it is read.
             var later = actions.Skip(first + 1).Where(a => Calls.Contains(a.Type)).ToList();
@@ -52,6 +58,7 @@ public sealed class AreaSlideTeleportCensusRealDataTests
             var queue = new Queue<int>(later.Where(a => a.Kind(0) == 3).Select(a => a.Value(0)));
             // The one call whose script is not a constant: script 1105's call-ex (action 81) of the dialog point (9), line 103, of a script object held in a variable; its target is the
             // object's own dialog script, chosen at run time, so the census states it as a limit (ledger SS8) instead of following it.
+            foreach (var a in later.Where(a => a.Kind(0) != 3)) CollectionAssert.AreEqual(new byte[] { 1, 3, 3 }, new[] { a.Kind(0), a.Kind(1), a.Kind(2) }, "the call-ex's object is a variable, its point and line are numbers");
             var dynamic = later.Where(a => a.Kind(0) != 3).Select(a => $"{n}:type{a.Type}:point{a.Value(1)}:line{a.Value(2)}").ToArray();
             CollectionAssert.AreEqual(n == 1105 ? new[] { "1105:type81:point9:line103" } : Array.Empty<string>(), dynamic, $"script {n}: calls after its 132 line whose script is not a constant");
             var visited = new HashSet<int>();
