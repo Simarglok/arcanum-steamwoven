@@ -166,14 +166,15 @@ Each worktree is a full checkout (about 370 MB with `bin/`, `obj/`, a virtual en
    `./arcanum tidy --apply --strict` in the worktree ([Orca cleanup](orca.md#cleanup)). It removes the regenerable
    ignored files (`bin/`, `obj/`, `.godot/`, `__pycache__/`, tool virtual environments), which is most of the size, and
    names what is left.
-2. **Orca workspaces**: Orca's own rule removes a merged, tidy workspace and a released worker's workspace; the
-   coordinator releases settled workers ([Release](orca.md#cleanup)). A session never runs `orca worktree rm`.
+2. **Orca workspaces**: Orca's own rules may remove a merged, tidy workspace and a released worker's workspace (not
+   guaranteed: a workspace still in use or holding ignored files stays); the coordinator releases settled workers
+   ([Release](orca.md#cleanup)). A session never runs `orca worktree rm` unless the owner asks for it.
 3. **Claude CLI sessions** (`claude --worktree`, `.claude/worktrees/*`): no cleanup runs by itself. The owner reads
    `./arcanum clean` (the Worktree rows: size, REMOVABLE or KEEP with the reason) and removes the REMOVABLE ones with
    `git worktree remove PATH`, with no thread working in them. Archive a session first if its transcript matters.
-4. **Check size**: `du -sh .claude/worktrees` and the worktree count of `git worktree list` in the report; more than
-   about 40 linked worktrees or 60 GB is the sign to run step 3. Reference: 2026-12-22, `.claude/worktrees` empty,
-   Orca workspaces 31 GB in 86 folders.
+4. **Check size**: `du -sh .claude/worktrees` and the number of entries in it; more than about 40 Claude worktrees or
+   60 GB there is the sign to run step 3 (Orca workspaces and the main checkout do not count toward it). Reference
+   2026-12-22: `.claude/worktrees` empty, Orca workspaces 31 GB in 86 folders.
 
 If builds were already deleted by hand: `tools/arcanum-local builds repair-registry` (dry run, then `--apply`) and the
 ARC-DEV-026 first export ([local workflow](local-development.md#retention-lifecycle)).
