@@ -162,6 +162,25 @@ public sealed class AreaCreatedCrittersTests
         CollectionAssert.DoesNotContain(host.Scene.Npcs.Select(n => n.Entity).ToArray(), critter.Entity);
     }
 
+    // ARC-INPUT-2563 (0x4445A0 tests the type only): the body of a dead created critter is pulled onto the hero's cell as a map NPC's is, and its move tells the cell's tile script.
+    [TestMethod]
+    public void The_alt_pull_moves_the_body_of_a_dead_created_critter_and_tells_its_tile_script()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var created = new AreaCreatedCritters(f.Session, Row);
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]));
+        var critter = Make(f, new(10, 12));
+        f.Inventory.Resolver.SetCreated(created.Maps(new(Map)));
+        host.SyncCreated(created.Npcs(new(Map)));
+        var hero = new CellCoord(11, 12);
+        Assert.AreEqual(HeroImmediateResult.None, AreaHeroPull.PullBody(host, critter.Entity, hero), "a living critter is not pulled");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.Kill(f.Session.Version, SessionLifeTarget.Critter(critter.Entity, new Arcanum.Simulation.Combat.LifeFacts(), default)).Disposition);
+        host.DrainNotices();
+        Assert.AreEqual(HeroImmediateResult.Moved, AreaHeroPull.PullBody(host, critter.Entity, hero));
+        Assert.AreEqual(hero, host.Tile(critter.Entity));
+        Assert.IsTrue(host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Entered && n.Npc == critter.Entity && n.Cell == hero && n.Body));
+    }
+
     // ARC-DEV-4755: a critter that joined the party, left it and was destroyed is in no standing host's NPCs. The viewer builds a new host at each party change (false; its
     // stamp holds the companions); true holds the same for a standing host that is rebound over the changed party. A retired host keeps what it held.
     [TestMethod]

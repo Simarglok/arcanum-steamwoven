@@ -247,9 +247,9 @@ public sealed class AreaUseScriptsOriginalTests
     }
 
     // ARC-SCRIPT-3622: the four start-map tiles of script 2023 run in a new game since set auto level scheme entered the use set (ARC-SCRIPT-3565, PR #3583). The script teleports Virgil (to map 5023) when he steps on a tile with
-    // global flag 2593 set at story state 15, and that path is still not applied: its change script writes the first-heartbeat slot of an object the host has no loaded element for, so the run is refused whole (#3626).
+    // global flag 2593 set at story state 15, and its departure path applies since #3626: the write onto the first-heartbeat slot of Virgil, who loads no element there, makes the element as the original does (TZ97).
     [TestMethod, TestCategory("RealData")]
-    public void The_departure_path_of_start_map_tile_script_2023_is_still_refused_on_a_missing_slot_element()
+    public void The_departure_path_of_start_map_tile_script_2023_applies_and_teleports_Virgil()
     {
         var root = Root();
         using var content = ConversationSessionFixture.Scripts(root);
@@ -269,9 +269,11 @@ public sealed class AreaUseScriptsOriginalTests
             Assert.AreEqual(GameSessionDisposition.Changed, session.RaiseStoryState(session.Version, 15).Disposition);
 
             var ran = host.RunPlaced(tile, session.Rules.Scripts, _ => "no teleport", virgil);
-            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
-            StringAssert.Contains(ran.Detail, $"the point 10 slot of {virgil.Code}");
-            Assert.AreEqual(0, teleports.Count, "nothing applied");
+            Assert.AreNotEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
+            Assert.AreEqual(1, teleports.Count, ran.Detail);
+            Assert.AreEqual(virgil, teleports[0].Object);
+            // The slot the write made is kept and read back (a missing element is made from zeros, TZ97).
+            Assert.IsNotNull(host.Slot(virgil, 10));
         }
     }
 

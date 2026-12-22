@@ -474,7 +474,7 @@ public sealed partial class QuestWorld : IDisposable
     {
         if (_ai is not { } ai || _transfers is null) return;
         foreach (var notice in ai.TakeEnteredNotices())
-            if (notice.Cell is { } at) _npcTiles.Queue(notice.Npc, CompanionHomeMap(notice.Npc), new(at.X, at.Y));
+            if (notice.Cell is { } at) _npcTiles.Queue(notice.Npc, CompanionHomeMap(notice.Npc), new(at.X, at.Y), body: notice.Body);
         _npcTiles.Run(_transfers, TileScripts);
     }
 
@@ -496,6 +496,7 @@ public sealed partial class QuestWorld : IDisposable
                 world.Note(new("tile-script", world.ScriptOf(companion.Entity), $"{cell.X},{cell.Y} {ran.Outcome}"));
         }
         public void NpcRan(string npc, int? homeMap, AreaStepCell at, AreaScriptedUse ran) => world.Note(new("tile-script", world.ScriptOf(npc), $"{at.X},{at.Y} {ran.Outcome}"));
+        public bool NpcGone(string npc, bool carried) => world._ai is not { } ai || (!carried && ai.Gone(npc));
         public bool NpcGoneOrDead(string npc, bool carried) => world._ai is not { } ai || (carried ? world.Session.QueryNpcDead(npc) : ai.Gone(npc) || ai.DeadCritter(npc));
     }
 

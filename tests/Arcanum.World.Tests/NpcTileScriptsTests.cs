@@ -21,6 +21,15 @@ public sealed class NpcTileScriptsTests
     }
 
     [TestMethod]
+    public void QueueKeepsTheBodyFlagOfAMovedCorpse()
+    {
+        var queue = new NpcTileScripts();
+        queue.Queue("a", null, new(1, 2));
+        queue.Queue("b", null, new(3, 4), body: true);
+        CollectionAssert.AreEqual(new[] { false, true }, queue.Pending.Select(n => n.Body).ToArray());
+    }
+
+    [TestMethod]
     public void QueueDropsTheOldestPast256()
     {
         var queue = new NpcTileScripts();

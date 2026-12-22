@@ -150,24 +150,21 @@ public sealed class AreaWillKosSlotTests
     }
 
     [TestMethod]
-    public void A_heartbeat_element_is_made_only_for_an_npc_that_has_none_there()
+    public void An_element_is_made_for_an_npc_that_has_none_there_but_never_replaced_when_unreadable()
     {
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.Create();
-            // An element the reader cannot take as a slot (two words) is never replaced, and an NPC without a will-KOS element still refuses a write there (no installed script writes one).
+            // An element the reader cannot take as a slot (two words) is never replaced; an NPC without a will-KOS element gets it made by the write (ARC-SCRIPT-3626, TZ97).
             var broken = Rows(1, 16, [new(ScrPoint.FirstHeartbeat, [0, 0, 940]), new(ScrPoint.WillKos, [0, 0, 944]), new(ScrPoint.Heartbeat, [0, 0])]);
             var bare = Row(2, (ScrPoint.FirstHeartbeat, 940));
             var host = Host(session, content, broken, bare);
-            foreach (var (row, point) in new[] { (broken, ScrPoint.Heartbeat), (bare, ScrPoint.WillKos) })
-            {
-                var held = session.Version;
-                var ran = host.RunHeartbeat(row, ScrPoint.FirstHeartbeat, session.Rules.Scripts);
-                Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
-                StringAssert.Contains(ran.Detail, $"point {point} slot");
-                // ARC-SCRIPT-4359: a slot write that is kept applies at its line, so only a run whose first write is the unkept one leaves the session as it was.
-                if (row == bare) Assert.AreEqual(held, session.Version);
-            }
+            var refused = host.RunHeartbeat(broken, ScrPoint.FirstHeartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, refused.Outcome, refused.Detail);
+            StringAssert.Contains(refused.Detail, $"point {ScrPoint.Heartbeat} slot");
+            var made = host.RunHeartbeat(bare, ScrPoint.FirstHeartbeat, session.Rules.Scripts);
+            Assert.AreNotEqual(AreaScriptedUseOutcome.EffectsRejected, made.Outcome, made.Detail);
+            Assert.IsNotNull(host.Slot(new ScrObjectRef(1, AreaUseScriptHost.EntityId(bare)), ScrPoint.WillKos));
         });
     }
 
