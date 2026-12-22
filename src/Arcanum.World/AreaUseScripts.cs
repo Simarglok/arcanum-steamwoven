@@ -643,28 +643,45 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private const int SceneryType = 3;
 
     /// <summary>
-    /// ARC-WORLD-081 (PG3): the shown map's scenery within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not
-    /// destroyed or switched off, in snapshot order; the PC's place is its live cell. Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
+    /// ARC-WORLD-081 (PG3), ARC-SCRIPT-2976 (ledger VL1, VL5, VL8): the shown map's scenery within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not destroyed or switched off, in the original's tile-list order
+    /// (<see cref="TileListAround"/>); the PC's place is its live cell. Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
     /// </summary>
     public IReadOnlyList<ScrObjectRef> SceneryInVicinity(ScrObjectRef centre) => VicinityCentre(centre) is not { } at ? [] : SceneryAround(at);
 
-    private IReadOnlyList<ScrObjectRef> SceneryAround(CellCoord at)
-    {
-        return _scenery.Where(s => Math.Abs(s.Row.WorldX!.Value - at.X) <= ScrWorld.VicinityReach && Math.Abs(s.Row.WorldY!.Value - at.Y) <= ScrWorld.VicinityReach
-                && _world?.Gone(s.Row) != true)
-            .Select(s => new ScrObjectRef(_shownMap, s.Entity)).ToArray();
-    }
+    private IReadOnlyList<ScrObjectRef> SceneryAround(CellCoord at) => TileListAround(_scenery, at);
 
     /// <summary>
-    /// ARC-SCRIPT-2041 (PV1–PV3): the shown map's portals within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not destroyed or switched off, open, closed or locked alike, in snapshot order
-    /// (the scenery's rule with the portal type, ledger PV1–PV3). Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
+    /// ARC-SCRIPT-2041 (PV1–PV3), ARC-SCRIPT-2976 (VL5, VL8): the shown map's portals within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not destroyed or switched off, open, closed or locked alike, in the original's
+    /// tile-list order (<see cref="TileListAround"/>). Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
     /// </summary>
-    public IReadOnlyList<ScrObjectRef> PortalsInVicinity(ScrObjectRef centre)
+    public IReadOnlyList<ScrObjectRef> PortalsInVicinity(ScrObjectRef centre) => VicinityCentre(centre) is not { } at ? [] : TileListAround(_portals, at);
+
+    private const int OffsetXSlot = 2, OffsetYSlot = 3, TypeSpecificFlagsSlot = 36;
+    private const long FlatObjectFlag = 0x4, FrontSceneryFlag = 0x200;
+
+    /// <summary>
+    /// ARC-SCRIPT-2976 (ledger VL5, SO2): the objects of the tile lists within reach in the original's walk: tile rows from the low y, the tiles of a row from the low x (a raster across the sector edges), and inside a tile the draw order: flat
+    /// objects (object flag 0x4) first in insert order, a flat scenery with scenery flag 0x200 at the very front; then ascending by the second rank (v + h) and the first (v - h) of the offsets (<see cref="AreaScenePlan.BodyRanks"/>: the offsets' ranks, a portal's fixed offset by its art rotation), an equal pair in insert order, which for map-loaded objects is the file's record order, taken as the snapshot's. Not modelled: the wall rules of the insert (a wall on the tile can reorder portals and scenery; walls are no part of these lists), sectors that fail to lock, the moves and later inserts of objects (a moved or created object counts as newest) and the order of a fold.
+    /// </summary>
+    [OriginalFunction(0x4F20A0, OriginalFunctionScope.Partial)]
+    private IReadOnlyList<ScrObjectRef> TileListAround(List<(string Entity, AreaObjectRecord Row)> list, CellCoord at)
     {
-        if (VicinityCentre(centre) is not { } at) return [];
-        return _portals.Where(s => Math.Abs(s.Row.WorldX!.Value - at.X) <= ScrWorld.VicinityReach && Math.Abs(s.Row.WorldY!.Value - at.Y) <= ScrWorld.VicinityReach
-                && _world?.Gone(s.Row) != true)
-            .Select(s => new ScrObjectRef(_shownMap, s.Entity)).ToArray();
+        return list.Select((s, index) => (s, index))
+            .Where(t => Math.Abs(t.s.Row.WorldX!.Value - at.X) <= ScrWorld.VicinityReach && Math.Abs(t.s.Row.WorldY!.Value - at.Y) <= ScrWorld.VicinityReach && _world?.Gone(t.s.Row) != true)
+            .Select(t => (t.s, t.index, Key: TileKey(t.s.Row, t.index)))
+            .OrderBy(t => t.s.Row.WorldY!.Value).ThenBy(t => t.s.Row.WorldX!.Value)
+            .ThenBy(t => t.Key.Group).ThenBy(t => t.Key.Second).ThenBy(t => t.Key.First).ThenBy(t => t.index)
+            .Select(t => new ScrObjectRef(_shownMap, t.s.Entity)).ToArray();
+    }
+
+    /// <summary>The place of an object in its tile's list: group 0 the flats (a front scenery before the rest, by the group), group 1 the upright ones with their two ranks (SO2).</summary>
+    private (int Group, int Second, int First) TileKey(AreaObjectRecord row, int index)
+    {
+        var flags = Number(row, ObjectFlagsSlot) ?? 0;
+        if ((flags & FlatObjectFlag) != 0)
+            return row.Type == SceneryType && ((Number(row, TypeSpecificFlagsSlot) ?? 0) & FrontSceneryFlag) != 0 ? (-1, -index, 0) : (0, 0, 0);
+        var (first, second) = AreaScenePlan.BodyRanks(row.Type, unchecked((uint)(Number(row, CurrentArtSlot) ?? 0)), unchecked((int)(Number(row, OffsetXSlot) ?? 0)), unchecked((int)(Number(row, OffsetYSlot) ?? 0)));
+        return (1, second, first);
     }
 
     /// <summary>
@@ -748,12 +765,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return (Row(item) ?? CarriedItemRow(item)) is { Type: >= FirstItemType and <= LastItemType, WorldX: { } x, WorldY: { } y } && x is >= int.MinValue and <= int.MaxValue && y is >= int.MinValue and <= int.MaxValue ? new CellCoord((int)x, (int)y) : null;
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-2975 (ledger VL2, VL3, VL6): the containers within reach, in the original's order: sector rows from the low y, the sectors of a row from the low x (64-tile sectors), inside a sector newest first, which for a
+    /// container (it never moves) is the reverse of its load order, read as the reverse of the snapshot order. Not modelled: a sector not loaded is skipped there, and the order of the loads of the sector's own file is taken as the snapshot's.
+    /// </summary>
     private IReadOnlyList<ScrObjectRef> ContainersAround(CellCoord at)
     {
-        return _containers.Where(s => Math.Abs(s.Row.WorldX!.Value - at.X) <= ScrWorld.VicinityReach && Math.Abs(s.Row.WorldY!.Value - at.Y) <= ScrWorld.VicinityReach
-                && _world?.Gone(s.Row) != true)
-            .Select(s => new ScrObjectRef(_shownMap, s.Entity)).ToArray();
+        return _containers.Select((s, index) => (s, index))
+            .Where(t => Math.Abs(t.s.Row.WorldX!.Value - at.X) <= ScrWorld.VicinityReach && Math.Abs(t.s.Row.WorldY!.Value - at.Y) <= ScrWorld.VicinityReach && _world?.Gone(t.s.Row) != true)
+            .OrderBy(t => t.s.Row.WorldY!.Value >> SectorShift).ThenBy(t => t.s.Row.WorldX!.Value >> SectorShift).ThenByDescending(t => t.index)
+            .Select(t => new ScrObjectRef(_shownMap, t.s.Entity)).ToArray();
     }
+
+    /// <summary>The sectors are 64 tiles wide (ledger VL1): a tile's sector is its coordinate shifted by this.</summary>
+    private const int SectorShift = 6;
 
     /// <summary>
     /// ARC-SCRIPT-1704 (CP14, IV2): the centre of a vicinity scan whose centre is <paramref name="centre"/>. The original's vicinity builder reads the object's own location field (the object field reader's field 2, ledger CP14) and scans the current map around it, so an item
@@ -765,8 +790,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>
     /// ARC-SCRIPT-047 (TG4): the shown map's PCs and NPCs within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not
-    /// destroyed or switched off, the centre itself and the dead included: the NPC rows in snapshot order at their live cells
-    /// (<see cref="AreaScriptWorld.CritterCell"/>, else the row's), then the PC at its live cell (the original's list order is not read).
+    /// destroyed or switched off, the centre itself and the dead included: the NPC rows at their live cells
+    /// (<see cref="AreaScriptWorld.CritterCell"/>, else the row's) and the PC at its live cell, listed in the original's order as far as it is read: sector rows from the low y, sectors from the low x, newest first inside a sector (ARC-SCRIPT-2975, ledger VL2-VL4, VL6).
     /// Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
     /// </summary>
     [OriginalFunction(0x440FF0, OriginalFunctionScope.Partial)]
@@ -775,20 +800,33 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private IReadOnlyList<ScrObjectRef> CrittersAround(CellCoord at)
     {
         static bool Near(CellCoord cell, CellCoord at) => Math.Abs((long)cell.X - at.X) <= ScrWorld.VicinityReach && Math.Abs((long)cell.Y - at.Y) <= ScrWorld.VicinityReach;
+        // Rank inside a sector, newest first (ledger VL3): the PC entered its sector after the shown map's rows were loaded (VL4, inferred), then the companions the party carried in, then the rows that crossed into the sector, then the rows loaded there.
+        const int PcRank = 0, CarriedRank = 1, CrossedRank = 2, LoadedRank = 3;
+        var found = new List<(ScrObjectRef Ref, CellCoord Cell, int Rank, int Index)>();
         // Off in the play mask (0x5E2F88 = 3): destroyed or switched off in the map data (object flags 0x1, 0x2) or gone in the session.
-        var list = _npcs.Where(n => ((Number(n.Row, ObjectFlagsSlot) ?? 0) & DestroyedObjectFlag) == 0 && !NpcOff(_session, _shownMap, n.Entity, Number(n.Row, ObjectFlagsSlot) ?? 0) && _world?.Gone(n.Row) != true && Place(new ScrObjectRef(_shownMap, n.Entity)) is { } cell && Near(cell, at))
-            .Select(n => new ScrObjectRef(_shownMap, n.Entity)).ToList();
+        for (var index = 0; index < _npcs.Count; index++)
+        {
+            var n = _npcs[index];
+            if (((Number(n.Row, ObjectFlagsSlot) ?? 0) & DestroyedObjectFlag) != 0 || NpcOff(_session, _shownMap, n.Entity, Number(n.Row, ObjectFlagsSlot) ?? 0) || _world?.Gone(n.Row) == true) continue;
+            var obj = new ScrObjectRef(_shownMap, n.Entity);
+            if (Place(obj) is not { } cell || !Near(cell, at)) continue;
+            var crossed = n.Row is { WorldX: { } hx, WorldY: { } hy } && (hx >> SectorShift != cell.X >> SectorShift || hy >> SectorShift != cell.Y >> SectorShift);
+            found.Add((obj, cell, crossed ? CrossedRank : LoadedRank, index));
+        }
         // ARC-SCRIPT-3530: the companions held here whose record is no row of the shown map's list.
+        var carriedIndex = 0;
         foreach (var carried in _world?.Companions?.Invoke() ?? [])
         {
             var flags = Number(carried.Row, ObjectFlagsSlot) ?? 0;
             var obj = new ScrObjectRef(_shownMap, carried.Entity);
             if (_npcs.All(n => n.Entity != carried.Entity) && (flags & DestroyedObjectFlag) == 0 && !Destroyed(_session, carried.HomeMap, carried.Entity)
                 && !NpcOff(_session, carried.HomeMap, carried.Entity, flags) && Place(obj) is { } cell && Near(cell, at))
-                list.Add(obj);
+                found.Add((obj, cell, CarriedRank, carriedIndex++));
         }
-        if (Place(Pc) is { } pc && Near(pc, at)) list.Add(Pc);
-        return list;
+        if (Place(Pc) is { } pc && Near(pc, at)) found.Add((Pc, pc, PcRank, 0));
+        // ARC-SCRIPT-2975 (VL2-VL4): sector rows from the low y, sectors from the low x, newest first inside a sector. Not modelled (VL6): the order the crossings and the carried companions' arrivals happened in (each group is listed in reverse list order), and sectors the original has not loaded.
+        return found.OrderBy(f => (long)f.Cell.Y >> SectorShift).ThenBy(f => (long)f.Cell.X >> SectorShift).ThenBy(f => f.Rank).ThenByDescending(f => f.Index)
+            .Select(f => f.Ref).ToArray();
     }
 
     /// <summary>
@@ -1852,9 +1890,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunCaughtThief");
         ArgumentNullException.ThrowIfNull(thief); ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, thief);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.CaughtThief) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
-        if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read");
+        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.CaughtThief) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.CaughtThief);
+        if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read", useSlot.Script, ScrPoint.CaughtThief);
         var previous = _clicked;
         _clicked = (thief, row);
         try
@@ -1904,8 +1942,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var entity = EntityId(row);
         if (!StandsOnShownMap(row, entity) || row.Type != NpcType) return Early(AreaScriptedUseOutcome.Refused, "not an NPC of the shown map");
         var attachee = new ScrObjectRef(_shownMap, entity);
-        if (Slot(attachee, ScrPoint.WillKos) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        if (Slot(attachee, ScrPoint.WillKos) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.WillKos);
         var previous = _clicked;
         _clicked = (entity, row);
         try
@@ -1935,12 +1973,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         using var _host = ScrRefusalRecord.ForHost("use-script RunTakingDamage");
         ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
-        if (_nesting.IsRunning(ScrPoint.TakingDamage)) return NestingBlocked(ScrNestingVerdict.DamageGuard, "taking-damage");
+        if (_nesting.IsRunning(ScrPoint.TakingDamage)) return NestingBlocked(ScrNestingVerdict.DamageGuard, "taking-damage", 0, ScrPoint.TakingDamage);
         var attachee = new ScrObjectRef(_shownMap, victim);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.TakingDamage) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.TakingDamage) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.TakingDamage);
         using var nested = _nesting.Enter(ScrPoint.TakingDamage, victim);
-        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "taking-damage");
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "taking-damage", useSlot.Script, ScrPoint.TakingDamage);
         var previous = _clicked;
         _clicked = (victim, row);
         try
@@ -1973,8 +2011,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _itemUser = null;
         try
         {
-            if (Row(attachee) is not { } row || Slot(attachee, point) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-            if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+            if (Row(attachee) is not { } row || Slot(attachee, point) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+            if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, point);
             var previous = _clicked;
             _clicked = (attachee.Code, row);
             try
@@ -2036,8 +2074,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunLeaderSleeping");
         ArgumentNullException.ThrowIfNull(follower); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, follower);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.LeaderSleeping) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.LeaderSleeping) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.LeaderSleeping);
         var previous = _clicked;
         _clicked = (follower, row);
         try
@@ -2060,7 +2098,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunNewSector");
         ArgumentNullException.ThrowIfNull(rules);
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
-        if (Row(follower) is not { } row || Slot(follower, ScrPoint.NewSector) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (Row(follower) is not { } row || Slot(follower, ScrPoint.NewSector) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         var previous = _clicked;
         _clicked = (follower.Code, row);
         try
@@ -2083,10 +2121,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunDying");
         ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, victim);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Dying) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Dying) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.Dying);
         using var nested = _nesting.Enter(ScrPoint.Dying, victim);
-        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "dying");
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "dying", useSlot.Script, ScrPoint.Dying);
         var previous = _clicked;
         _clicked = (victim, row);
         try
@@ -2109,13 +2147,13 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         ArgumentNullException.ThrowIfNull(npc); ArgumentNullException.ThrowIfNull(rules);
         if (point is not (ScrPoint.EnterCombat or ScrPoint.ExitCombat)) throw new ArgumentOutOfRangeException(nameof(point), "Not an enter-combat or exit-combat point.");
         var attachee = new ScrObjectRef(_shownMap, npc);
-        if (Row(attachee) is not { } row || Slot(attachee, point) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        if (Row(attachee) is not { } row || Slot(attachee, point) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, point);
         // ARC-AI-1634: a danger setter reached while another danger script of this host is being applied (the script's stop attacking or set-state effect, which the session commits while the outer run's effects are still
         // being applied) runs its script nested, as the original's does (the setter has no guard: the state bits written before the script keep a call from entering twice); the run is counted.
         var inDanger = _nesting.IsRunning(ScrPoint.EnterCombat) || _nesting.IsRunning(ScrPoint.ExitCombat);
         using var nested = _nesting.Enter(point, npc);
-        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "danger");
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "danger", useSlot.Script, point);
         if (inDanger) NestedDangerRuns++;
         var previous = _clicked;
         _clicked = (npc, row);
@@ -2139,11 +2177,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (point is not (ScrPoint.StartCombat or ScrPoint.EndCombat)) throw new ArgumentOutOfRangeException(nameof(point), "Not a start-combat or end-combat point.");
         var attachee = new ScrObjectRef(_shownMap, npc);
         // ARC-SCRIPT-2852: the slot test is the pass's one early-out (it runs on every AI pass of an NPC in combat mode), so it comes before the refusal record opens.
-        if (Row(attachee) is not { } row || Slot(attachee, point) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (Row(attachee) is not { } row || Slot(attachee, point) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         using var _host = ScrRefusalRecord.ForHost("use-script RunCombatPassPoint");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, point);
         using var nested = _nesting.Enter(point, npc);
-        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "combat pass");
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "combat pass", useSlot.Script, point);
         var previous = _clicked;
         _clicked = (npc, row);
         try
@@ -2166,10 +2204,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunLeaderKilling");
         ArgumentNullException.ThrowIfNull(follower); ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, follower);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.LeaderKilling) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.LeaderKilling) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.LeaderKilling);
         using var nested = _nesting.Enter(ScrPoint.LeaderKilling, follower);
-        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "leader-killing");
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "leader-killing", useSlot.Script, ScrPoint.LeaderKilling);
         var previous = _clicked;
         _clicked = (follower, row);
         try
@@ -2191,10 +2229,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunUnlock");
         ArgumentNullException.ThrowIfNull(target); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, target);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Unlock) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Unlock) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.Unlock);
         using var nested = _nesting.Enter(ScrPoint.Unlock, target);
-        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "unlock");
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "unlock", useSlot.Script, ScrPoint.Unlock);
         var previous = _clicked;
         _clicked = (target, row);
         try
@@ -2229,10 +2267,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunRaise");
         ArgumentNullException.ThrowIfNull(target); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, target);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Raise) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Raise) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.Raise);
         using var nested = _nesting.Enter(ScrPoint.Raise, target);
-        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "raise");
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "raise", useSlot.Script, ScrPoint.Raise);
         var previous = _clicked;
         _clicked = (target, row);
         try
@@ -2253,11 +2291,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // ARC-SCRIPT-3529: the one nesting policy of the triggered scripts this host runs (ledger NSC9).
     private readonly ScrNestingPolicy _nesting = new();
 
-    private AreaScriptedUse NestingBlocked(ScrNestingVerdict verdict, string kind) => verdict switch
+    private AreaScriptedUse NestingBlocked(ScrNestingVerdict verdict, string kind, int script, int point) => verdict switch
     {
         ScrNestingVerdict.DamageGuard => new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "nested damage: the guard skips the script"),
-        ScrNestingVerdict.SameObject => Early(AreaScriptedUseOutcome.Refused, $"this object's {kind} script is already running: it does not run again inside itself"),
-        _ => Early(AreaScriptedUseOutcome.Refused, $"nested {kind} scripts: the depth bound {ScrNestingPolicy.MaxDepth} is reached"),
+        ScrNestingVerdict.SameObject => Early(AreaScriptedUseOutcome.Refused, $"this object's {kind} script is already running: it does not run again inside itself", script, point),
+        _ => Early(AreaScriptedUseOutcome.Refused, $"nested {kind} scripts: the depth bound {ScrNestingPolicy.MaxDepth} is reached", script, point),
     };
 
     /// <summary>ARC-AI-1634: how many danger-script runs of this host began while another was being applied (the logged nested runs of <see cref="RunDangerPoint"/>).</summary>
@@ -2307,10 +2345,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (victim, row);
         try
         {
-            if (Slot(attachee, ScrPoint.Bust) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-            if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+            if (Slot(attachee, ScrPoint.Bust) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+            if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.Bust);
             using var nested = _nesting.Enter(ScrPoint.Bust, victim);
-            if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "bust");
+            if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "bust", useSlot.Script, ScrPoint.Bust);
             var run = ScrDispatcher.RunObject(new(ScrPoint.Bust, attachee, breaker, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             // ARC-SCRIPT-4275 (ledger BTP2): the teleport is only a request the script records (TT20), made by the next ping, after the break and the attack ended; the hero's is queued as the other hosts' are, an NPC's is recorded by Finish.
             var finished = Finish(run, HeroOnlyTeleportRefusal, writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
@@ -2363,10 +2401,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunDestroyPoint");
         ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, victim);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Destroy) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
+        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Destroy) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.Destroy);
         using var nested = _nesting.Enter(ScrPoint.Destroy, victim);
-        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "destroy");
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "destroy", useSlot.Script, ScrPoint.Destroy);
         var previous = _clicked;
         _clicked = (victim, row);
         try
@@ -2558,9 +2596,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var entity = EntityId(row);
         if (row.Key.RuntimeMap != _shownMap) return Early(AreaScriptedUseOutcome.Refused, "the object is not on the shown map");
         var attachee = new ScrObjectRef(_shownMap, entity);
-        if (Slot(attachee, ScrPoint.Use) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (Slot(attachee, ScrPoint.Use) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         using var nested = _nesting.Enter(ScrPoint.Use, entity);
-        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "trap");
+        if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "trap", useSlot.Script, ScrPoint.Use);
         var previous = _clicked;
         _clicked = (entity, row);
         try
@@ -2609,9 +2647,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (entity, row);
         try
         {
-            if (Slot(attachee, ScrPoint.Examine) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-            if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
-            if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read");
+            if (Slot(attachee, ScrPoint.Examine) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+            if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.Examine);
+            if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read", useSlot.Script, ScrPoint.Examine);
             var run = ScrDispatcher.RunObject(new(ScrPoint.Examine, attachee, Pc, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from an examine script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false, immediate: scope);
         }
@@ -2655,9 +2693,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunUseScript");
         ArgumentNullException.ThrowIfNull(target); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, target);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Use) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
-        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
-        if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read");
+        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Use) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.Use);
+        if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read", useSlot.Script, ScrPoint.Use);
         var previous = _clicked;
         _clicked = (target, row);
         try
@@ -2852,10 +2890,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>ARC-WORLD-2038 (TT20): records a script's teleport of an NPC in the session's one change-of-place slot (the object moves at the next ping), after <see cref="NpcTeleportRefusedBecause"/> answered null and the run applied.</summary>
     public void RequestNpcTeleport(ScrTeleport teleport) => _world!.RequestNpcTeleport!(teleport);
 
-    /// <summary>ARC-SCRIPT-3555: a use that ended before any dispatch (no content, a changed file, an object off the shown map, a nesting guard): the host's own rejection, noted with its reason.</summary>
-    private static AreaScriptedUse Early(AreaScriptedUseOutcome outcome, string detail)
+    /// <summary>ARC-SCRIPT-3555: a use that ended before any dispatch (no content, a changed file, an object off the shown map, a nesting guard): the host's own rejection, noted with its reason, and (ARC-SCRIPT-3559) the slot's script and point where the entry read the slot first (0 and none where unknown).</summary>
+    private static AreaScriptedUse Early(AreaScriptedUseOutcome outcome, string detail, int script = 0, int? point = null)
     {
-        ScrRefusalRecord.Shared.RejectEffects(0, null, ScrRefusalRecord.CurrentHost, detail);
+        ScrRefusalRecord.Shared.RejectEffects(script, point, ScrRefusalRecord.CurrentHost, detail);
         return new(outcome, null, [], null, detail);
     }
 
@@ -3867,7 +3905,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private ArtChange ArtPlan(ScrObjectRef obj, int number)
     {
-        // NS5: the PC's art is a critter class, whose number setter answers the id 0 (no ART file of this project's reading): nothing changes.
+        // NS5, AN13/AN15: the PC's art is a critter class, whose number setter answers the id 0, which names an indoor floor tile whose file exists (AN13); the original would turn the object into that tile, an exe bug fixed in both modes (AN15, rule modes Scripts row): a critter, a monster and the PC change nothing on purpose.
         if (IsPc(obj)) return default;
         // 0x43EB30: an object destroyed (object flag 0x1, or by a script) is left as it is, whatever its type.
         if (AlreadyDestroyed(obj)) return default;
