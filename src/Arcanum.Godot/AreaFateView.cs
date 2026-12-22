@@ -40,7 +40,11 @@ public partial class AreaFateView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_kitFaces);
     }
+
+    // ARC-UI-5230: the toggles of the kit (plate.fatebut) over the art's rectangles, through the face layer.
+    internal readonly AreaKitFaceLayer _kitFaces = new();
 
     // ARC-UI-2510: the window keeps its own whole scale; where the strips put the screen is what moves it. Subscribed on entering the tree, as _ExitTree lets go.
     public override void _EnterTree() => AreaGameBarPanel.TopScreenChanged += Place;
@@ -108,20 +112,27 @@ public partial class AreaFateView : Control
 
     public override void _Draw()
     {
-        if (_font is not { } font) return;
+        if (_font is not { } font) { _kitFaces.Show([]); return; }
         Claim.Claim(_art, AreaFateLayout.BackgroundArt, AreaFateLayout.ButtonArt);
         if (AreaCharacterArtDraw.Art(_art, AreaFateLayout.BackgroundArt) is { } window)
             DrawTextureRect(window, new Rect2(0, 0, window.GetWidth(), window.GetHeight()), false);
         var frames = ButtonFrames();
         var width = (int)Size.X;
+        var faces = new List<AreaKitFaceLayer.Item>();
         for (var kind = 0; kind < AreaFateLayout.Kinds; kind++)
         {
             var (bx, by) = AreaFateLayout.ButtonAt(kind);
-            if (AreaCharacterArtDraw.Art(_art, AreaFateLayout.ButtonArt, AreaGameBarLayout.Frame(_buttons.Look(kind), frames)) is { } button)
-                DrawTextureRect(button, new Rect2(bx, by, button.GetWidth(), button.GetHeight()), false);
+            var frame = AreaGameBarLayout.Frame(_buttons.Look(kind), frames);
+            if (AreaCharacterArtDraw.Art(_art, AreaFateLayout.ButtonArt, frame) is { } button)
+            {
+                var rect = new Rect2(bx, by, button.GetWidth(), button.GetHeight());
+                if (AreaKitFlatFaces.Item(AreaFateLayout.ButtonArt, frame, rect, this) is { } face) faces.Add(face);
+                else DrawTextureRect(button, rect, false);
+            }
             var (tx, ty) = AreaFateLayout.TextAt(kind);
             AreaCharacterArtDraw.Lines(this, (tx, ty, width - tx, AreaFateLayout.RowStep), _texts.Line(kind), font, AreaFateLayout.TextColour);
         }
+        _kitFaces.Show(faces);
     }
 
     public override void _ExitTree()

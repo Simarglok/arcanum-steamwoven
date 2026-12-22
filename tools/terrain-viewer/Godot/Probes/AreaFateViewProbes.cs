@@ -23,4 +23,7 @@ internal static class AreaFateViewProbes
 
     internal static IReadOnlyList<(int Art, HdInterfaceTexture Texture)> TexturesForSelfTest(this AreaFateView self, IEnumerable<int> arts) =>
         [.. arts.Where(self._art.ContainsKey).SelectMany(number => self._art[number].OfType<HdInterfaceTexture>().Select(texture => (number, texture)))];
+
+    /// <summary>ARC-UI-5230: the kit faces the view's face layer draws (one for each button the set holds the idle face of).</summary>
+    internal static IReadOnlyList<AreaKitFaceLayer.Item> KitFacesForSelfTest(this AreaFateView self) => self._kitFaces._items;
 }
