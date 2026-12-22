@@ -7,7 +7,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     /// <summary>Seam for the smoke: called inside <see cref="HideViewerOverlaysForCapture"/> with the visibility of the diagnostic layer and the two window panels after they were hidden.</summary>
-    internal Action<bool, bool, bool>? CaptureHidingProbe { get; set; }
+    private protected Action<bool, bool, bool>? CaptureHidingProbe { get; set; }
 
     /// <summary>Takes the diagnostic layer, the Esc menu and the save list out of the frame on screen until the result is disposed, with the interface source overlay
     /// (<see cref="HideSourceOverlayForCapture"/>). The result is never null.</summary>

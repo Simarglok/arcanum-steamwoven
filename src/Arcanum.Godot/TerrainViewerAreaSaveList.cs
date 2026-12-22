@@ -112,7 +112,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-3510 (MW34): the game view's square around the hero (the same source as the windows' round view, <see cref="AreaInventoryHole.Source"/>) taken at
     /// half size as the lens circle's picture; null when there is no hero view or the frame cannot be read (a headless run).</summary>
-    private Texture2D? CaptureSaveLens()
+    private protected Texture2D? CaptureSaveLens()
     {
         if (DisplayServer.GetName() == "headless" || InventoryHolderView() is not { } holder) return null;
         using var hidden = HideViewerOverlaysForCapture(); // ARC-UI-5327: the lens holds the world only
