@@ -203,7 +203,8 @@ class Lock:
         except FileNotFoundError:
             return False
         try:
-            os.kill(int(text.split()[0]), 0)
+            pid = int(text.split()[0])
+            os.kill(pid, 0)
         except (ValueError, IndexError):
             return age > 60
         except ProcessLookupError:
