@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Arcanum.Data.Area;
 using Arcanum.Data.Lighting;
 using Arcanum.Session;
@@ -34,21 +36,36 @@ public static class AreaAmbientPolicy
         => Channels(plan, snapshot.Terrain, snapshot.Visuals);
 
     // Value-input seam shared with synthetic tests.
+    // ARC-WORLD-4984: only the drawn commands' visuals are looked up (a main-map window holds about 106 000 terrain and visual
+    // records for about 40 000 commands), so one table sized to them replaces a table of every record; the art each visual takes is
+    // unchanged: the last terrain record of its key, else the first visual record of its key.
     public static IReadOnlyDictionary<AreaVisualKey, AreaAmbientChannel> Channels(AreaScenePlan plan,
         IEnumerable<AreaTerrainRecord> terrain, IEnumerable<AreaVisualRecord> visuals)
     {
-        var raw = new Dictionary<AreaVisualKey, uint>();
-        foreach (var tile in terrain) raw[tile.Key] = tile.RawArt;
-        foreach (var visual in visuals) raw.TryAdd(visual.Key, visual.RawArt);
-        var result = new Dictionary<AreaVisualKey, AreaAmbientChannel>();
+        var art = new Dictionary<AreaVisualKey, (uint Art, byte Found)>(plan.Commands.Count);
+        foreach (var command in plan.Commands) art.TryAdd(command.Visual, default);
+        foreach (var tile in terrain)
+        {
+            ref var slot = ref CollectionsMarshal.GetValueRefOrNullRef(art, tile.Key);
+            if (!Unsafe.IsNullRef(ref slot)) slot = (tile.RawArt, FoundTerrain);
+        }
+        foreach (var visual in visuals)
+        {
+            ref var slot = ref CollectionsMarshal.GetValueRefOrNullRef(art, visual.Key);
+            if (!Unsafe.IsNullRef(ref slot) && slot.Found == 0) slot = (visual.RawArt, FoundVisual);
+        }
+        var result = new Dictionary<AreaVisualKey, AreaAmbientChannel>(art.Count);
         foreach (var command in plan.Commands)
         {
-            if (!raw.TryGetValue(command.Visual, out var art)) throw new InvalidOperationException("AREA_AMBIENT_VISUAL_REQUIRED");
+            var (raw, found) = art[command.Visual];
+            if (found == 0) throw new InvalidOperationException("AREA_AMBIENT_VISUAL_REQUIRED");
             // ARC-RENDER-018, ARC-RENDER-026: an additive, multiply or constant-alpha body is drawn with its base palette.
-            result[command.Visual] = command.Unlit ? AreaAmbientChannel.Unlit : Channel(art);
+            result[command.Visual] = command.Unlit ? AreaAmbientChannel.Unlit : Channel(raw);
         }
         return new ReadOnlyDictionary<AreaVisualKey, AreaAmbientChannel>(result);
     }
+
+    private const byte FoundTerrain = 1, FoundVisual = 2;
 }
 
 /// <summary>Area lighting attached to one load generation: the detached source and per-command channels.</summary>

@@ -633,6 +633,50 @@ public sealed class SteamwovenKitTests
     }
 
     [TestMethod]
+    public void The_flat_faces_are_the_manifest_s_fate_and_end_turn_plates_at_their_master_sizes()
+    {
+        // ARC-UI-5230 (#3311): the Fate toggle (two frames, no hover row) and the End Turn button (idle, hover, pressed); no window of the game draws the choose scrolls 320, 324 and 325, so they have no face.
+        var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
+        CollectionAssert.AreEquivalent(new[] { 293, 297 }, SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        foreach (var (art, spec) in SteamwovenKitTable.FlatFaces)
+        {
+            Assert.IsTrue(parts.TryGetValue(spec.Part, out var part), spec.Part + " is a manifest part");
+            Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), part.GetProperty("source_arts")[0].GetString(), spec.Part);
+            Assert.AreEqual(spec.MasterWidth, part.GetProperty("size")[0].GetInt32(), spec.Part + " width");
+            Assert.AreEqual(spec.MasterHeight, part.GetProperty("size")[1].GetInt32(), spec.Part + " height");
+            Assert.IsTrue(parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row");
+        }
+        Assert.IsTrue(parts.ContainsKey("plate.endturn_but_hover"));
+        Assert.IsFalse(parts.ContainsKey("plate.fatebut_hover"));
+        foreach (var scroll in new[] { 320, 324, 325 }) Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(scroll), $"scroll {scroll}");
+        // The two arts are not drawn through another kit path as well.
+        foreach (var art in SteamwovenKitTable.FlatFaces.Keys)
+            Assert.IsFalse(SteamwovenKitTable.WindowFaces.ContainsKey(art) || SteamwovenKitTable.RingFaces.ContainsKey(art) || SteamwovenKitTable.RoundFaces.ContainsKey(art) || SteamwovenKitTable.ButtonFaces.ContainsKey(art), $"art {art}");
+    }
+
+    [TestMethod]
+    public void A_flat_face_is_its_idle_part_at_the_table_s_size_and_the_states_of_that_size()
+    {
+        var half = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.fatebut", 33, 24), new("plate.fatebut_pressed", 33, 24), new("plate.endturn_but", 57, 27), new("plate.endturn_but_hover", 57, 27), new("plate.endturn_but_pressed", 30, 30)]);
+        var fate = SteamwovenKitComposer.FlatFace(half, 293)!;
+        CollectionAssert.AreEqual(new[] { "plate.fatebut", "plate.fatebut_pressed" }, fate.Parts.Select(part => part.Id).ToArray());
+        Assert.IsNull(fate.Hover);
+        // A state of another size is left out; the button then shows its idle face in that state.
+        var end = SteamwovenKitComposer.FlatFace(half, 297)!;
+        Assert.IsNull(end.Pressed);
+        Assert.AreEqual("plate.endturn_but_hover", end.Hover!.Value.Id);
+        // Without an idle face at the table's size the button keeps its art's own frame; an art outside the table has no face.
+        Assert.IsNull(SteamwovenKitComposer.FlatFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.fatebut", 33, 25)]), 293));
+        Assert.IsNull(SteamwovenKitComposer.FlatFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.fatebut_pressed", 33, 24)]), 293));
+        Assert.IsNull(SteamwovenKitComposer.FlatFace(half, 320));
+        Assert.IsNull(SteamwovenKitComposer.FlatFace(half, 1));
+        // The master size is 3.67 px to the unit at the full step: 66 x 48 for the 18 x 13 unit toggle, 114 x 54 for the 31 x 15 unit button.
+        var full = SteamwovenKitSet.FromParts(SteamwovenStep.One, "/kit/x1", [new("plate.fatebut", 66, 48), new("plate.endturn_but", 114, 54)]);
+        Assert.IsNotNull(SteamwovenKitComposer.FlatFace(full, 293));
+        Assert.IsNotNull(SteamwovenKitComposer.FlatFace(full, 297));
+    }
+
+    [TestMethod]
     public void A_face_without_its_glyph_or_with_one_of_another_size_is_not_drawn_from_the_kit()
     {
         // ARC-UI-3096 (AC1): the plate alone would be a button without its symbol, so the whole button stays the generated or legacy art.

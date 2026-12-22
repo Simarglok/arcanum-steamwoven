@@ -584,6 +584,6 @@ public partial class TerrainViewerApp
             Paused = driver.Clock.PauseDisposition.Paused, PauseReason = driver.Clock.PauseDisposition.Reason.ToString(),
             selection.SchemeId, selection.FromMapDefault, selection.Sector, AmbientRevision = driver.Revision, driver.Enabled,
             Map = _readyArea?.Snapshot.CatalogueMap, StationaryLights = (_readyArea?.Lighting?.Local?.LightCount ?? 0) - (_readyArea?.Lighting?.Local?.ObjectLightCount ?? 0), ObjectLights = _readyArea?.Lighting?.Local?.ObjectLightCount ?? 0,
-            TerrainChunks = _canvas?.AreaChunkCount ?? 0 });
+            TerrainChunks = _canvas?.AreaStatusCounts.Chunks ?? 0 });
     }
 }
