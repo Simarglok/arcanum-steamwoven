@@ -37,7 +37,7 @@ public sealed record AreaThrownItemRun(AreaThrownItemOutcome Outcome, int Point,
 /// <summary>
 /// ARC-MAGIC-042 (T-m1, TI4–TI6): the run of the hit (7) or miss (8) script of the hero's thrown item at its landing. The original runs the weapon's point 7 on a hit and 8 on a miss with the weapon as the attachee, the attacker as
 /// the triggerer and the target as the extra object, whatever the weapon's type (0x4B3770, and the range end 0x4B2870 for a flight that ended short); a thrown item lies on the landing tile before it runs. Installed items reach it two ways (ledger TZ17, ARC-SCRIPT-3697): the six creature items (flag 0x20, prototypes 15086, 15112, 15136, 15153, 15192 and 15232), whose scripts transform the item into a critter of a basic prototype (action 40), make it follow the PC with the follow check skipped (21), or, for
-/// 29017, attack everyone in the vicinity (36); and 24 more scripts on weapons, which a thrown weapon would run too (a line the set does not run fails alone, ledger SLL5; the installed ones are pinned in the census baseline until #3526 admits one set on every host). The census counts both under this set (<c>ScriptContextCensus</c>).
+/// 29017, attack everyone in the vicinity (36); and 24 more scripts on weapons, which a thrown weapon runs too (ARC-SCRIPT-2835, ledger TZ106: the set admits their commands and the census baseline holds no row). The census counts both under this set (<c>ScriptContextCensus</c>).
 /// <para>The set is <see cref="Admission"/>. ARC-SCRIPT-3587 (slice 2i of epic #3523): the run's effects are checked and applied by the shown map's use host as a use run's (<see cref="AreaUseScriptHost.ApplyThrownRun"/>, the shared <see cref="ScrEffectApplier"/>),
 /// so no effect family the use host applies is refused here. This host keeps only what a thrown item alone needs: the transform of the attachee (<see cref="ScrObjectStateChange.Transform"/>). ARC-SCRIPT-3657 (ledger TZ2, TZ7–TZ9): the later actions of the
 /// run name the made critter (<see cref="IScrHost.RebindsTransformedAttachee"/>), also in the vicinity around it, which holds it. Its object-state requests are checked and applied one by one in action order, once it exists
@@ -65,10 +65,10 @@ public sealed class AreaThrownItemScripts
     }
 
     /// <summary>The commands a thrown item's script may use: <see cref="ScrAdmissionSet.S1"/> (control flow, the returns, local flags and counters, arithmetic, global flags and story state), transform (40), force follow (21) and
-    /// attack (36), call script (7), call script ex (81) and change script (99) (ARC-SCRIPT-3658, ledger TZ11–TZ15; a called script runs under this set too), the actions whose effects the use host applies (<see cref="ScrEffectApplier.HostEffectActions"/>), the single-object focus kinds and everyone or anyone in the vicinity.</summary>
-    public static ScrAdmissionSet Admission { get; } = new("S33-thrown-item", ScrAdmissionSet.S1.Conditions,
-        ScrAdmissionSet.S1.Actions.Append(ScrCatalogue.Action.TransformObject).Append(ScrCatalogue.Action.CallScript).Append(ScrCatalogue.Action.CallScriptEx).Append(ScrCatalogue.Action.ChangeScript).Union(ScrEffectApplier.HostEffectActions), ScrAdmissionSet.S1.ValueKinds,
-        [ScrFocusKind.Triggerer, ScrFocusKind.Attachee, ScrFocusKind.ExtraObject, ScrFocusKind.Player, ScrFocusKind.EveryoneInVicinity, ScrFocusKind.AnyoneInVicinity], counterIndexWraps: true);
+    /// attack (36), the readings of the combat hit and miss scripts of the weapons (ARC-SCRIPT-2835: get stat, is named, is undead, is animal, get object type, assign object, random, loop for, distance between, remove this script, is dead and magick/tech adjustment and its cancel chance, answered by the shown map's use host), call script (7), call script ex (81) and change script (99) (ARC-SCRIPT-3658, ledger TZ11–TZ15; a called script runs under this set too), the actions whose effects the use host applies (<see cref="ScrEffectApplier.HostEffectActions"/>), the single-object focus kinds and everyone or anyone in the vicinity.</summary>
+    public static ScrAdmissionSet Admission { get; } = new("S33-thrown-item", ScrAdmissionSet.S1.Conditions.Concat([ScrCatalogue.Condition.IsNamed, ScrCatalogue.Condition.IsUndead, ScrCatalogue.Condition.IsAnimal, ScrCatalogue.Condition.IsDead, ScrCatalogue.Condition.IsInCombat, ScrCatalogue.Condition.InfluencedBySpell, ScrCatalogue.Condition.FollowingPc]),
+        ScrAdmissionSet.S1.Actions.Concat([ScrCatalogue.Action.GetStat, ScrCatalogue.Action.GetObjectType, ScrCatalogue.Action.AssignObject, ScrCatalogue.Action.Random, ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.LoopEnd, ScrCatalogue.Action.LoopBreak, ScrCatalogue.Action.MagickTechAdjustment, ScrCatalogue.Action.GetMagickTechAdjustment, ScrCatalogue.Action.DistanceBetween, ScrCatalogue.Action.RemoveThisScript, ScrCatalogue.Action.CallScriptIn, ScrCatalogue.Action.AddEffect, ScrCatalogue.Action.AdjustStat]).Append(ScrCatalogue.Action.TransformObject).Append(ScrCatalogue.Action.CallScript).Append(ScrCatalogue.Action.CallScriptEx).Append(ScrCatalogue.Action.ChangeScript).Union(ScrEffectApplier.HostEffectActions), ScrAdmissionSet.S1.ValueKinds,
+        [ScrFocusKind.Triggerer, ScrFocusKind.Attachee, ScrFocusKind.ExtraObject, ScrFocusKind.Player, ScrFocusKind.EveryoneInVicinity, ScrFocusKind.AnyoneInVicinity, ScrFocusKind.CurrentLoopedObject, ScrFocusKind.EveryoneInGroup], counterIndexWraps: true);
 
     private readonly GameSessionOwner _session;
     private readonly AreaItemScriptHost _items;
@@ -243,8 +243,46 @@ public sealed class AreaThrownItemScripts
     }
 
     // The run's world: the item's own attachment and the game's scripts (the item script host), the PC and the shown map's NPCs around the landing tile.
-    private sealed class Host(AreaThrownItemScripts owner, ScrObjectRef item, CellCoord tile) : IScrHost, IScrWorldQueries, IScrWorldObjectQueries
+    private sealed class Host(AreaThrownItemScripts owner, ScrObjectRef item, CellCoord tile) : IScrHost, IScrWorldQueries, IScrWorldObjectQueries,
+        IScrStatQueries, IScrItemQueries, IScrObjectQueries, IScrCritterQueries, IScrCritterStateQueries, IScrMagickTechQueries, IScrObjectStateQueries, IScrSpellQueries, IScrGroupQueries, IScrStatAdjustQueries
     {
+        // ARC-SCRIPT-2835: the reading commands of the weapons' hit and miss scripts are answered as the use host answers them (a thrown run is a use run of it, ARC-SCRIPT-3587).
+        private AreaUseScriptHost Use => owner._effects;
+        public int? EffectiveStat(ScrObjectRef obj, int stat) => Use.EffectiveStat(obj, stat);
+        public bool IsDumbByBackground(ScrObjectRef obj) => Use.IsDumbByBackground(obj);
+        public bool? IsIdentified(ScrObjectRef obj) => Use.IsIdentified(obj);
+        public int? PowerRatio(ScrObjectRef it, ScrObjectRef holder) => Use.PowerRatio(it, holder);
+        public bool ItemsBeingRewielded() => Use.ItemsBeingRewielded();
+        public int QuestState(ScrObjectRef obj, int quest) => Use.QuestState(obj, quest);
+        public bool HoldsItemNamed(ScrObjectRef obj, int name) => Use.HoldsItemNamed(obj, name);
+        public int NameOf(ScrObjectRef obj) => Use.NameOf(obj);
+        public bool IsMindControlled(ScrObjectRef obj) => Use.IsMindControlled(obj);
+        public int? WieldedItemName(ScrObjectRef obj, int location) => Use.WieldedItemName(obj, location);
+        public bool HasReputation(ScrObjectRef obj, int reputation) => Use.HasReputation(obj, reputation);
+        public int? ObjectType(ScrObjectRef obj) => Use.ObjectType(obj);
+        public int? MagickCancelPercent(ScrObjectRef it, ScrObjectRef attacker, ScrObjectRef target) => Use.MagickCancelPercent(it, attacker, target);
+        public bool? IsDead(ScrObjectRef obj) => Use.IsDead(obj);
+        public bool? IsSwitchedOff(ScrObjectRef obj) => Use.IsSwitchedOff(obj);
+        public int? SpellFlags(ScrObjectRef obj) => Use.SpellFlags(obj);
+        public bool? IsInfluencedBy(ScrObjectRef obj, int spell) => Use.IsInfluencedBy(obj, spell);
+        public bool? KnowsSpell(ScrObjectRef obj, int spell) => Use.KnowsSpell(obj, spell);
+        public int? MasteredCollege(ScrObjectRef obj) => Use.MasteredCollege(obj);
+        public IReadOnlyList<ScrObjectRef> FollowersOf(ScrObjectRef leader) => Use.FollowersOf(leader);
+        public bool CanAdjustStat(ScrObjectRef obj, int stat) => Use.CanAdjustStat(obj, stat);
+        public bool? IsAnimal(ScrObjectRef obj) => Use.IsAnimal(obj);
+        public bool? IsInCombat(ScrObjectRef obj) => Use.IsInCombat(obj);
+        public bool? MetPcBefore(ScrObjectRef npc, ScrObjectRef pc) => Use.MetPcBefore(npc, pc);
+        public bool? IsInvisible(ScrObjectRef obj) => Use.IsInvisible(obj);
+        public bool? IsSurrendered(ScrObjectRef obj) => Use.IsSurrendered(obj);
+        public bool? IsInDialog(ScrObjectRef obj) => Use.IsInDialog(obj);
+        public bool? CanSee(ScrObjectRef observer, ScrObjectRef target) => Use.CanSee(observer, target);
+        public bool? CanHear(ScrObjectRef listener, ScrObjectRef source) => Use.CanHear(listener, source);
+        public bool? IsInvulnerable(ScrObjectRef obj) => Use.IsInvulnerable(obj);
+        public bool? IsUndead(ScrObjectRef obj) => Use.IsUndead(obj);
+        public bool? IsProwling(ScrObjectRef obj) => Use.IsProwling(obj);
+        public bool? HasBadAssociates(ScrObjectRef obj) => Use.HasBadAssociates(obj);
+        public bool? IsMonsterOfType(ScrObjectRef obj, int type) => Use.IsMonsterOfType(obj, type);
+
         // ARC-SCRIPT-3587: the open, sector and generator questions of the toggles are the shown map's use host's.
         private IScrWorldObjectQueries Shown => owner._effects;
         public bool? IsOpen(ScrObjectRef obj) => Shown.IsOpen(obj);

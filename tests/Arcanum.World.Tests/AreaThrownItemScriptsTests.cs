@@ -29,7 +29,7 @@ public sealed class AreaThrownItemScriptsTests
     private const int MadeCallScript = 727, MadeCallExScript = 728, MadeChangeOtherScript = 729, MadeChangeRunPointScript = 730, MadeCallExEmptyScript = 731, MadeChangeEmptyScript = 732, ChangeDestroyThenDestroyScript = 733;
     private const int MadePoint = ScrPoint.TakingDamage, MadeEmptyPoint = ScrPoint.Dying, MadeToggleScript = 734, ChangeGetScript = 735, ChangeHitScript = 736;
     // ARC-SCRIPT-4373 (ledger IAT20): the thrown run's lines apply at their line.
-    private const int KillThenStoryScript = 737, KillThenFlagScript = 738, KillStoryTransformScript = 740, KillThenBadTransformScript = 741;
+    private const int KillThenStoryScript = 737, KillThenFlagScript = 738, KillStoryTransformScript = 740, KillThenBadTransformScript = 741, ReadingsScript = 742;
     private static readonly SessionItemKind Gadget = new(SessionItemType.Generic, 15086, 7001, 15086);
     private static readonly SessionItemKind Plain = new(SessionItemType.Generic, 15087, 7002, 15087);
 
@@ -152,6 +152,9 @@ public sealed class AreaThrownItemScriptsTests
             Write($"scr/{ChangeDestroyThenDestroyScript:D5}changedestroy.scr", Script((ScrCatalogue.Action.ChangeScript, [Self, (Number, ScrPoint.Destroy), (Number, CalleeScript)]),
                 (ScrCatalogue.Action.Destroy, [Self]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             (byte, int) Extra = ((byte)ScrFocusKind.ExtraObject, 0);
+            // ARC-SCRIPT-2835: the readings of a weapon's hit script (get stat of the triggerer into a local, random, magick/tech adjustment of the item for the triggerer into a local) run, then a flag is set.
+            Write($"scr/{ReadingsScript:D5}readings.scr", Script((ScrCatalogue.Action.GetStat, [(3, 4), (0, 0), (2, 0)]), (ScrCatalogue.Action.Random, [(3, 1), (3, 1), (2, 1)]),
+                (ScrCatalogue.Action.MagickTechAdjustment, [(3, 100), (1, 0), (0, 0), (2, 2)]), (ScrCatalogue.Action.SetGlobalFlag, [(3, 3)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{KillThenStoryScript:D5}killstory.scr", Script((ScrCatalogue.Action.Kill, [Extra]), (ScrCatalogue.Action.SetStoryState, [(Number, 5)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{KillThenFlagScript:D5}killflag.scr", Script((ScrCatalogue.Action.Kill, [Extra]), (ScrCatalogue.Action.SetGlobalFlag, [(Number, 3)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{KillStoryTransformScript:D5}killstorytransform.scr", Script((ScrCatalogue.Action.Kill, [Extra]), (ScrCatalogue.Action.SetStoryState, [(Number, 5)]), (ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]),
@@ -196,7 +199,7 @@ public sealed class AreaThrownItemScriptsTests
                 prototype => prototype == GadgetScriptNumber - AreaPrototypeItems.PrototypeOffset ? new AreaPrototypeItem(Gadget, 0x1234, new(1)) : null, () => new OpenMap(),
                 HeroTeleportRefusal: _ => null, RequestHeroTeleport: Teleported.Add, Kill: obj => { Killed.Add(obj); OnKill?.Invoke(obj); return true; },
                 CreatedRow: entity => session.QueryCreatedObject(entity) is { } made ? Critter(entity, made.Cell) : null);
-            Use ??= new AreaUseScriptHost(session, Map, Npcs, [], content, items);
+            Use ??= new AreaUseScriptHost(session, Map, Npcs, [], content, items) { PrototypeComplexity = _ => 0 };
             return new AreaThrownItemScripts(session, new AreaItemScriptHost(session, [], content), world, Use).Run(point, item, cell, target);
         }
     }
@@ -204,7 +207,7 @@ public sealed class AreaThrownItemScriptsTests
     private static T WithRig<T>(int script, Func<GameSessionOwner, Rig, T> test, SessionItemKind? kind = null, int destroyScript = 0, GameSessionLimits? limits = null) =>
         WithContent(content =>
         {
-            using var session = script == WorldScript ? ConversationSessionFixture.CreateWithHero(Map) : limits is not null ? ConversationSessionFixture.Create(Map, limits) : ConversationSessionFixture.Create(Map);
+            using var session = script is WorldScript or ReadingsScript ? ConversationSessionFixture.CreateWithHero(Map) : limits is not null ? ConversationSessionFixture.Create(Map, limits) : ConversationSessionFixture.Create(Map);
             session.AttachItemScripts(prototype => prototype != Gadget.Prototype ? null
                 : destroyScript == 0 ? [new(ScrPoint.Hit, script, 0, 0), new(ScrPoint.Miss, script, 0, 0)] : [new(ScrPoint.Destroy, destroyScript, 0, 0), new(ScrPoint.Hit, script, 0, 0)]);
             var created = session.CreateGroundItem(session.Version, kind ?? Gadget, new(Map), new(300, 400), new OpenMap());
@@ -534,6 +537,30 @@ public sealed class AreaThrownItemScriptsTests
         foreach (var action in new[] { ScrCatalogue.Action.PlaySound, ScrCatalogue.Action.ShowBook, ScrCatalogue.Action.Fade, ScrCatalogue.Action.EndGame, ScrCatalogue.Action.CreateObject, ScrCatalogue.Action.ToggleSectorBlocked,
             ScrCatalogue.Action.UseAmmoUnits, ScrCatalogue.Action.SetAutoLevelScheme, ScrCatalogue.Action.StartSchematicUi, ScrCatalogue.Action.UseItemWithSkill, ScrCatalogue.Action.Teleport, ScrCatalogue.Action.Destroy })
             Assert.IsTrue(AreaThrownItemScripts.Admission.Actions.Contains(action), action.ToString());
+    }
+
+    [TestMethod]
+    public void The_thrown_set_admits_the_readings_of_the_weapons_hit_and_miss_scripts()
+    {
+        foreach (var action in new[] { ScrCatalogue.Action.GetStat, ScrCatalogue.Action.Random, ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.MagickTechAdjustment, ScrCatalogue.Action.GetMagickTechAdjustment, ScrCatalogue.Action.GetObjectType,
+            ScrCatalogue.Action.AssignObject, ScrCatalogue.Action.DistanceBetween, ScrCatalogue.Action.RemoveThisScript, ScrCatalogue.Action.AddEffect, ScrCatalogue.Action.AdjustStat, ScrCatalogue.Action.CallScriptIn })
+            Assert.IsTrue(AreaThrownItemScripts.Admission.Actions.Contains(action), action.ToString());
+        foreach (var condition in new[] { ScrCatalogue.Condition.IsNamed, ScrCatalogue.Condition.IsUndead, ScrCatalogue.Condition.IsAnimal, ScrCatalogue.Condition.IsDead, ScrCatalogue.Condition.IsInCombat,
+            ScrCatalogue.Condition.InfluencedBySpell, ScrCatalogue.Condition.FollowingPc })
+            Assert.IsTrue(AreaThrownItemScripts.Admission.Conditions.Contains(condition), condition.ToString());
+    }
+
+    [TestMethod]
+    public void A_run_of_the_readings_reads_through_the_use_host_and_goes_on_to_its_flag()
+    {
+        WithRig(ReadingsScript, (session, rig) =>
+        {
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            var flags = session.Flags;
+            Assert.AreEqual(true, flags.Read(new(new(Guid.NewGuid()), flags.Version, new(3))).Value, $"{ran.Detail} / {ran.Run?.Outcome} / {ran.Run?.Stop} line {ran.Run?.StopLine}");
+            return 0;
+        });
     }
 
     [TestMethod]
