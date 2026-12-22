@@ -26,4 +26,16 @@ public sealed class AreaPlanIndexesTests
             CollectionAssert.AreEqual(built.BodyIndex.Candidates(-1e9, -1e9, 1e9, 1e9).ToArray(), prepared.BodyIndex.Candidates(-1e9, -1e9, 1e9, 1e9).ToArray(), item.Name);
         }
     }
+
+    // A window move re-spawns the plan after the load: the prepared indexes still serve it (same commands, same chart origin).
+    [TestMethod]
+    public void PreparedIndexesServeTheRespawnedPlanOfAWindowMove()
+    {
+        var plan = Create(Cases[0]).Plan;
+        AreaPlanIndexes.Prepare(plan);
+        var moved = plan.WithSpawn(new Arcanum.Simulation.Movement.CellCoord(3, 5));
+        var taken = AreaPlanIndexes.For(moved);
+        CollectionAssert.AreEqual(AreaPlanIndexes.Build(moved).Flat, taken.Flat);
+        Assert.AreNotSame(taken, AreaPlanIndexes.For(moved)); // taken once
+    }
 }
