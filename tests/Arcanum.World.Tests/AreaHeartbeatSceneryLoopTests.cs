@@ -267,6 +267,37 @@ public sealed class AreaHeartbeatSceneryLoopTests
         });
     }
 
+    // ARC-SCRIPT-2976 (ledger VL5, SO2): the scenery and portal lists walk tile rows from the low y, then the low x across sector edges (not by sector); inside a tile the flats first (a flat scenery with flag 0x200 at the very front), then by the second and the first rank of the offsets,
+    // a portal by the fixed offset of its art rotation, an equal pair in snapshot order.
+    [TestMethod]
+    public void The_scenery_and_portals_around_an_object_list_by_tile_then_by_the_tile_lists_draw_order()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            static AreaObjectRecord At(AreaObjectRecord row, long x, long y) => row with { WorldX = x, WorldY = y };
+            static AreaObjectRecord With(AreaObjectRecord row, int slot, long value) => row with { EffectiveFields = [.. row.EffectiveFields.Where(f => f.Slot != slot), new AreaFieldValue(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null)] };
+            var centre = At(Npc(LoopScript), 62, 62);
+            // Tile row 62: x 66 (sector 1) comes after x 63 (sector 0) in the raster, and row 61 comes first although its sector column is higher.
+            var rowAbove = At(Scenery(2), 66, 61);
+            var west = At(Scenery(3), 63, 62);
+            var east = At(Scenery(4), 66, 62);
+            // One tile (64, 62): upright scenery at offset (0, 0), one at offset (0, 10), whose second rank is higher, a flat one, a front flat one, an equal pair in snapshot order.
+            var tile = At(Scenery(5), 64, 62);
+            var lower = With(At(Scenery(6), 64, 62), 3, 10);
+            var flat = With(At(Scenery(7), 64, 62), 18, 0x4);
+            var front = With(With(At(Scenery(8), 64, 62), 18, 0x4), 36, 0x200);
+            var twin = At(Scenery(9), 64, 62);
+            var host = Host(session, content, _ => false, centre, east, lower, flat, tile, front, twin, west, rowAbove);
+            var centreRef = new ScrObjectRef(1, AreaUseScriptHost.EntityId(centre));
+            CollectionAssert.AreEqual(new[] { rowAbove, west, front, flat, tile, twin, lower, east }.Select(AreaUseScriptHost.EntityId).ToArray(), host.SceneryInVicinity(centreRef).Select(o => o.Code).ToArray());
+            // A portal of rotation 0 (offset (0, -20)) ranks before one of rotation 2 (offset (0, 19)). Art id bits 11..13 hold the rotation (art type 1).
+            var early = With(At(Portal(11), 64, 62), 0, 0x10000000);
+            var late = With(At(Portal(10), 64, 62), 0, 0x10000000 | 2 << 11);
+            CollectionAssert.AreEqual(new[] { early, late }.Select(AreaUseScriptHost.EntityId).ToArray(), Host(session, content, _ => false, centre, late, early).PortalsInVicinity(centreRef).Select(o => o.Code).ToArray());
+        });
+    }
+
     // ARC-SCRIPT-2975 (ledger VL3, VL6): a row that crossed into a sector (its live cell lies in another sector than its row's) is newer there than the rows loaded in it, and the hero is newer than both.
     [TestMethod]
     public void A_critter_that_crossed_into_a_sector_is_listed_before_the_rows_loaded_there_and_after_the_hero()
