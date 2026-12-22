@@ -36,6 +36,7 @@ import struct
 import zlib
 import subprocess
 import sys
+import tempfile
 import time
 
 try:
@@ -181,9 +182,11 @@ class Lock:
             fcntl.flock(guard, fcntl.LOCK_EX)  # held only while the lock is taken: two takers never judge or replace a stale lock at once
             if self._stale():
                 self.path.unlink(missing_ok=True)
-            tmp = self.path.with_name(f"{self.path.name}.{os.getpid()}")
-            tmp.write_text(f"{os.getpid()} {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}\n")
+            fd, name = tempfile.mkstemp(prefix=f"{self.path.name}.", dir=self.path.parent)  # a new file of our own, never one that is there
+            tmp = Path(name)
             try:
+                with os.fdopen(fd, "w") as f:
+                    f.write(f"{os.getpid()} {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}\n")
                 os.link(tmp, self.path)  # the lock appears with its process number in it, never empty; fails when it exists
             except FileExistsError:
                 raise PackError(f"another hd_pack write is running ({self.path}); wait for it, never delete the lock while it runs") from None
@@ -1009,10 +1012,10 @@ def prune_plan(backup_root: Path, installed: set[str], now: float, with_no_recei
     return found, other
 
 
-def remove_backup(b: dict) -> None:
-    """Through one directory descriptor: a folder that was swapped (for a link or another folder) since the list was made is refused, and no path is followed again."""
-    folder = b["path"]
-    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+def remove_backup(b: dict, root_fd: int) -> None:
+    """Through directory descriptors only: a backup folder or a backup root that was swapped (for a link or another folder) around the listing is refused, and no path is followed again."""
+    folder = b["path"].name
+    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root_fd)
     try:
         st = os.fstat(fd)
         if (st.st_dev, st.st_ino) != b["id"]:
@@ -1025,7 +1028,19 @@ def remove_backup(b: dict) -> None:
                 os.unlink(name, dir_fd=fd)
     finally:
         os.close(fd)
-    os.rmdir(folder)
+    os.rmdir(folder, dir_fd=root_fd)
+
+
+@contextlib.contextmanager
+def open_folder(folder: Path):
+    try:
+        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError as e:
+        raise PackError(f"cannot open {folder} ({e}); nothing was removed") from e
+    try:
+        yield fd
+    finally:
+        os.close(fd)
 
 
 def installed_manifests(collection: Path) -> set[str]:
@@ -1044,7 +1059,7 @@ def cmd_backups_prune(a) -> int:
     if not root.is_dir():
         print(f"no backup folder {root}: nothing to do")
         return 0
-    with Lock(inst.parent) if a.apply else contextlib.nullcontext():  # listed under the lock that covers the removal
+    with Lock(inst.parent) if a.apply else contextlib.nullcontext(), open_folder(root) as root_fd:  # listed under the lock that covers the removal
         try:
             found, other = prune_plan(root, installed_manifests(inst.parent), time.time(), a.no_receipt)
         except OSError as e:
@@ -1069,7 +1084,7 @@ def cmd_backups_prune(a) -> int:
             return 0
         for i, b in enumerate(reversed(go)):  # oldest first: rollback goes newest first
             try:
-                remove_backup(b)
+                remove_backup(b, root_fd)
             except OSError as e:
                 raise PackError(f"cannot remove {b['path'].name} completely ({e}); {i} of {len(go)} backups removed. Run again after the cause is gone") from e
     print(f"PASS backups prune: {len(go)} backups removed, {sum(b['bytes'] for b in go) / 1e6:.1f} MB")

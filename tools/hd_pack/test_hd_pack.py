@@ -1494,16 +1494,33 @@ class BackupsPruneTests(unittest.TestCase):
             outside.mkdir()
             (outside / "f").write_bytes(b"x")
 
-            def swapped(b):
+            def swapped(b, root_fd):
                 old.rename(self.game / f"moved-{i}")
                 make(old, outside)
-                real(b)
+                real(b, root_fd)
             with mock.patch.object(hp, "remove_backup", swapped):
                 rc, _, err = self.prune("--apply")
             self.assertEqual(rc, 2)
             self.assertIn("cannot remove", err)
             self.assertTrue((old / "f").is_file())
             old.unlink() if old.is_symlink() else shutil.rmtree(old)
+
+    def test_a_backup_root_swapped_during_the_listing_is_refused(self):
+        self.backup("old-1", 100)
+        second = self.game / "second"
+        shutil.copytree(self.root, second)
+        before, real = tree(second), hp.installed_manifests
+
+        def swapped(collection):
+            self.root.rename(self.game / "moved")
+            self.root.symlink_to(second)
+            return real(collection)
+        with mock.patch.object(hp, "installed_manifests", swapped):
+            rc, _, err = self.prune("--apply")
+        self.assertEqual(rc, 2)
+        self.assertIn("replaced since the list was made", err)
+        self.assertEqual(tree(second), before)
+        self.assertTrue((self.game / "moved" / "old-1" / "RECEIPT.json").is_file())
 
 
 class LockTests(unittest.TestCase):
@@ -1526,6 +1543,15 @@ class LockTests(unittest.TestCase):
             self.assertEqual([p.name for p in self.root.iterdir()], [".hd-pack.lock"])
         self.assertEqual(seen, [str(os.getpid())])
         self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_a_file_already_there_is_never_written_through(self):
+        with tempfile.TemporaryDirectory() as other:
+            victim = Path(other) / "f"
+            victim.write_text("mine")
+            (self.root / f".hd-pack.lock.{os.getpid()}").symlink_to(victim)
+            with hp.Lock(self.root):
+                pass
+            self.assertEqual(victim.read_text(), "mine")
 
     def test_an_empty_lock_is_respected_while_young_and_taken_over_when_old(self):
         self.path.write_text("")
