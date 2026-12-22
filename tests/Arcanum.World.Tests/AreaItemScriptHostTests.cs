@@ -316,9 +316,10 @@ public sealed class AreaItemScriptHostTests
         Assert.IsTrue(back.All(edit => edit.Value is null));
         // A scenery, a critter without the element, an unknown object, a point the host does not keep and a write that is not an object's are refused.
         Assert.IsNull(host.PlanObjectSlot(new(ScrSource.Object, new ScrObjectRef(1, Entity(2)), ScrPoint.Dialog, new ScrSlot(Changed, 0, 0))), "a scenery");
-        Assert.IsNull(host.PlanObjectSlot(new(ScrSource.Object, new ScrObjectRef(1, Entity(3)), ScrPoint.Dialog, new ScrSlot(Changed, 0, 0))), "no loaded element");
+        // ARC-SCRIPT-3626 (TZ97): a critter with no loaded element at the point gets the element the write makes, from zeros.
+        Assert.IsNotNull(host.PlanObjectSlot(new(ScrSource.Object, new ScrObjectRef(1, Entity(3)), ScrPoint.Dialog, new ScrSlot(Changed, 0, 0))), "no loaded element: made by the write");
         Assert.IsNull(host.PlanObjectSlot(new(ScrSource.Object, new ScrObjectRef(1, Entity(7)), ScrPoint.Dialog, new ScrSlot(Changed, 0, 0))), "no row");
-        Assert.IsNull(host.PlanObjectSlot(new(ScrSource.Object, npc, ScrPoint.Count - 1, new ScrSlot(Changed, 0, 0))), "a point it does not keep");
+        Assert.IsNull(host.PlanObjectSlot(new(ScrSource.Object, npc, ScrPoint.DialogOverride, new ScrSlot(Changed, 0, 0))), "a point it does not keep");
         Assert.IsNull(new AreaItemScriptHost(session, [Map()], null).PlanObjectSlot(new(ScrSource.Object, npc, ScrPoint.Dialog, new ScrSlot(Changed, 0, 0))), "no shown map");
     }
 
