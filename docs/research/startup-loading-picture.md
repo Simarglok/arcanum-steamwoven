@@ -25,10 +25,13 @@ mean channel difference under 1).
 second logo and movie 8 ([terrain viewer](../rendering/terrain-viewer.md)) and writes `splash` into its own
 `arcanum.cfg` when it closes (SL4). Differences:
 
-- **Time (SL6).** This build has loaded before the first logo, so the picture stays a fixed 3 seconds
-  (`ViewerStartupMovies.PictureMilliseconds`) instead of the loading time; keys do not end it. The owner chose to move
-  the real loading under the picture as its own task
-  ([#3507](https://github.com/Simarglok/arcanum-steamwoven/issues/3507), 2026-11-28).
+- **Time (SL6, ARC-UI-3507).** Before the first logo the viewer runs only the settings, the audio and the content stack the logos
+  need. When the picture has been drawn (two frames) the start-up loading runs under it (the HD pack choice just before the picture is
+  picked, then the world, the menu's art and the first load); the picture ends when it does, with no minimum time, and no key
+  ends it. A key between two movies drops the rest of the movies, never the picture. Where no picture can be drawn the loading runs
+  at its place in the queue. The owner chose this restructure on 2026-11-28
+  ([#3507](https://github.com/Simarglok/arcanum-steamwoven/issues/3507)). Not like the original: the first map load still runs on its
+  worker behind movie 8 and the menu.
 - **Skipping.** The project's own option that skips the start-up movies
   ([ARC-UI-3453](https://github.com/Simarglok/arcanum-steamwoven/issues/3453)) does not skip the picture (owner decision
   2026-11-28).

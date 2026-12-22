@@ -119,9 +119,13 @@ public partial class TerrainViewerApp
     /// <summary>The start-up sequence, once a run, before the first menu is used: the logos, the loading picture and movie 8 (the game build
     /// only); where the movies are skipped (ARC-UI-3453) or cannot play, the picture still shows. The menu opened under them is served at
     /// once when they end.</summary>
-    private protected void PlayStartupMovies()
+    /// <remarks>ARC-UI-3507: <paramref name="load"/> is the start-up loading; it runs once the loading picture has been presented, and the
+    /// picture stays until the task it returns completes (no minimum time, no key ends it). <paramref name="prepare"/> runs just before the
+    /// picture is picked (the HD pack choice). Where the picture does not show, the loading runs when the queue reaches its place. Returns
+    /// false when nothing started: the caller then runs the loading itself.</remarks>
+    private protected bool PlayStartupMovies(Func<Task>? load = null, Action? prepare = null)
     {
-        if (_startupMoviesDone) return;
+        if (_startupMoviesDone) return false;
         _startupMoviesDone = true;
         var items = StartupMovieItems();
         string? without = null;
@@ -132,7 +136,35 @@ public partial class TerrainViewerApp
             GD.Print(without);
             items = [.. items.Where(item => item.Picture)];
         }
-        PlayMovieItems(items, 0, null, "start-up");
+        (_startupLoad, _startupPrepare) = (load, prepare);
+        _startupLoadAwaited = load is not null;
+        if (PlayMovieItems(items, 0, null, "start-up")) return true;
+        (_startupLoad, _startupPrepare, _startupLoadAwaited) = (null, null, false);
+        return false;
+    }
+
+    // ARC-UI-3507: the start-up loading the picture waits for, what runs before the picture is picked, the loading's task and the frames
+    // drawn since the picture was put on the screen.
+    private Func<Task>? _startupLoad;
+    private Action? _startupPrepare;
+    private Task? _startupLoadTask;
+    private int _pictureFrames;
+    // The start-up loading has not begun: the world does not exist yet, so the frame loop only plays the movies.
+    private bool _startupLoadAwaited;
+
+    /// <summary>Starts the pending start-up loading (once). A failure ends the start with its own screen, as a failure in the start did before.</summary>
+    private void RunStartupLoad()
+    {
+        var load = _startupLoad; _startupLoad = null;
+        _startupLoadAwaited = false;
+        if (load is null) return;
+        try { _startupLoadTask = load(); }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            GD.PrintErr($"ARC-UI-3507 start-up loading FAILED: {error.GetType().Name}: {error.Message}");
+            ShowFailure("Diagnostic mode unresolved | failure stage=StartUp code=StartFailed | terrain 0/0/0 | static census 0/admitted 0/outside-scope 0");
+            if (_nativeSmoke) GetTree().Quit(1);
+        }
     }
 
     /// <summary>ARC-UI-3604: every sound stops but combat music (SN10); the scheme player forgets its slots, so the pair the unlock
@@ -176,11 +208,19 @@ public partial class TerrainViewerApp
         try
         {
             // The movie's own time is real time; a frame that took long (a hiccup) drops frames, it does not stretch the movie.
-            if (_pictureLeft is { } left)
+            if (_pictureShowing)
             {
-                left -= Math.Min(milliseconds, ViewerStartupMovies.PictureFrameCapMilliseconds);
-                if (left > 0) { _pictureLeft = left; return; }
-                _pictureLeft = null; _moviePanel?.ClearStill();
+                // ARC-UI-3507 (SL1, SL6): the picture stays exactly while the start-up loading runs, with no minimum time and no key. The loading
+                // starts once the picture has been drawn (two frames), so the window shows it while the main thread works.
+                if (_startupLoadTask is null && _startupLoad is not null)
+                {
+                    if (++_pictureFrames < 2) return;
+                    RunStartupLoad();
+                }
+                if (_startupLoadTask is { IsCompleted: false }) return;
+                if (_startupLoadTask is { IsFaulted: true } faulted) GD.PrintErr($"ARC-UI-3507 start-up loading FAILED: {faulted.Exception?.GetBaseException().Message}");
+                (_pictureShowing, _startupLoadTask) = (false, null);
+                _moviePanel?.ClearStill();
                 GD.Print("ARC-UI-3501 start-up picture done");
             }
             if (_moviePlayback is null && !OpenNextMovie()) { EndMovies(); return; }
@@ -208,7 +248,14 @@ public partial class TerrainViewerApp
         while (_movieQueue.Count > 0)
         {
             var item = _movieQueue.Dequeue();
-            if (item.Picture) { if (ShowStartupPicture()) return true; continue; }
+            if (item.Picture)
+            {
+                _startupPrepare?.Invoke(); _startupPrepare = null;
+                if (ShowStartupPicture()) { _pictureFrames = 0; return true; }
+                // No picture to show: the loading runs now, still before movie 8.
+                RunStartupLoad();
+                continue;
+            }
             var number = item.ToString();
             var cache = _movieCache ??= System.IO.Path.Combine(System.IO.Path.GetTempPath(), "arcanum-steamwoven-movies-" + System.Environment.UserName);
             // A movie by path (the logos) does not need the table, only the content stack; a movie by number needs the table (0x40DE70).
@@ -229,7 +276,11 @@ public partial class TerrainViewerApp
     private void EndMovies()
     {
         _movieActive = false;
-        _pictureLeft = null;
+        _pictureShowing = false;
+        // A queue that ended before the picture's turn (a movie failed, a check stopped it) still owes the start its loading.
+        _startupPrepare?.Invoke(); _startupPrepare = null;
+        RunStartupLoad();
+        _startupLoadTask = null;
         _moviePlayback?.Dispose(); _moviePlayback = null;
         _movieQueue.Clear();
         _moviePanel?.Close();
@@ -294,10 +345,17 @@ public partial class TerrainViewerApp
         {
             _movieSkipKey = skip.Keycode != Key.None ? skip.Keycode : skip.PhysicalKeycode;
             // ARC-UI-3501: no key ends the loading picture (in the original it stays as long as the loading takes) or drops movie 8 behind it.
-            if (_pictureLeft is not null) return true;
+            if (_pictureShowing) return true;
             GD.Print("ARC-RENDER-1170 movie key skip");
             // Between two movies (none open yet) a key drops the rest of the queue.
-            if (_moviePlayback is { } playback) playback.Skip(); else _movieQueue.Clear();
+            if (_moviePlayback is { } playback) playback.Skip();
+            else
+            {
+                // ARC-UI-3507: the loading picture is not a movie a key drops: the start-up loading runs under it.
+                var kept = _movieQueue.Where(item => item.Picture).ToArray();
+                _movieQueue.Clear();
+                foreach (var item in kept) _movieQueue.Enqueue(item);
+            }
         }
         return true;
     }

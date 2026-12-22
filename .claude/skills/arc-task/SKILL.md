@@ -39,7 +39,7 @@ Input: `$ARGUMENTS` (an issue number or the owner's description). Rules:
 5. **Status**: set the label `status:in-progress`; in Orca also the
    [workspace card](../../../docs/workflow/orca.md#the-workspace-card).
 6. **Orient narrowly**: entry files from the issue; a wider search goes to one
-   Explore subagent on a cheaper model (at most 40 lines back); mechanics go to
-   `arc-exe-reader`.
+   Explore subagent on Opus effort `low` or Haiku (at most 40 lines back);
+   mechanics go to `arc-exe-reader`, called with `effort: medium`.
 
 Finish with `/arc-finish`.
