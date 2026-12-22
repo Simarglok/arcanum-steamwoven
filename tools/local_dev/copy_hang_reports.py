@@ -1,0 +1,112 @@
+"""ARC-DEV-3495: copy the evidence of a macOS hang into a new dated folder on the Desktop.
+
+Copies the `.WindowServer-*.ips`, `panic-full-*.panic` and `ResetCounter-*` reports of `/Library/Logs/DiagnosticReports`, the
+game logs and a unified log slice (the last hours, by default 3). It only reads the sources and writes into a NEW folder
+`~/Desktop/hang-reports-YYYY-MM-DD-HHMMSS`; it never overwrites, moves or deletes anything. A source that is missing or
+unreadable is named in `COPY-REPORT.txt` and does not stop the rest.
+
+Double-click `tools/local_dev/Copy hang reports.command` or run `python3 -B tools/local_dev/copy_hang_reports.py [--hours N]`.
+How to read the copies: docs/workflow/mac-crash-forensics.md (`python3 -B tools/local_dev/windowserver_report.py FILE`).
+"""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+SYSTEM_REPORTS = Path("/Library/Logs/DiagnosticReports")
+REPORT_PATTERNS = (".WindowServer-*.ips", "panic-full-*.panic", "ResetCounter-*")
+# The packaged game's user folder and the viewer's own (Godot's default) user folder, relative to the home folder.
+GAME_LOG_DIRS = (
+    ("game", "Library/Application Support/Arcanum Steamwoven Game/logs"),
+    ("viewer", "Library/Application Support/Godot/app_userdata/Arcanum Terrain Viewer/logs"),
+)
+LOG_PREDICATE = 'process == "WindowServer" OR process == "runningboardd" OR process == "launchservicesd" OR process == "launchd" OR process CONTAINS "Arcanum"'
+
+
+def unique_folder(desktop: Path, now: datetime) -> Path:
+    """A new folder that does not exist yet: the dated name, with -2, -3 ... when the second is taken."""
+    base = desktop / f"hang-reports-{now:%Y-%m-%d-%H%M%S}"
+    candidate, n = base, 1
+    while candidate.exists():
+        n += 1
+        candidate = Path(f"{base}-{n}")
+    candidate.mkdir(parents=True)
+    return candidate
+
+
+def copy_files(sources: list[Path], target: Path, notes: list[str]) -> int:
+    """Copy each file to target without replacing an existing name (a clash gets a numeric suffix)."""
+    target.mkdir(parents=True, exist_ok=True)
+    copied = 0
+    for source in sources:
+        dest = target / source.name
+        n = 1
+        while dest.exists():
+            n += 1
+            dest = target / f"{source.name}.{n}"
+        try:
+            shutil.copy2(source, dest)
+            copied += 1
+        except OSError as error:
+            notes.append(f"NOT COPIED {source}: {error.strerror or error}")
+    return copied
+
+
+def find_reports(system_dir: Path) -> list[Path]:
+    found: list[Path] = []
+    for pattern in REPORT_PATTERNS:
+        found.extend(sorted(p for p in system_dir.glob(pattern) if p.is_file()))
+    return found
+
+
+def log_slice(hours: int, target: Path, notes: list[str], runner=subprocess.run) -> bool:
+    """Write `log show --last Nh` of the system processes to unified-log-slice.txt; True when it was written."""
+    dest = target / "unified-log-slice.txt"
+    try:
+        result = runner(["/usr/bin/log", "show", "--last", f"{hours}h", "--style", "compact", "--info", "--predicate", LOG_PREDICATE],
+                        capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.SubprocessError) as error:
+        notes.append(f"NO LOG SLICE: {error}")
+        return False
+    dest.write_text(result.stdout, encoding="utf-8")
+    if result.returncode != 0:
+        notes.append(f"log show exited {result.returncode}: {result.stderr.strip()[:200]}")
+    return True
+
+
+def run(home: Path, desktop: Path, hours: int, system_dir: Path = SYSTEM_REPORTS, now: datetime | None = None, runner=subprocess.run) -> Path:
+    target = unique_folder(desktop, now or datetime.now())
+    notes: list[str] = []
+    reports = find_reports(system_dir) if system_dir.is_dir() else []
+    if not reports:
+        notes.append(f"no WindowServer, panic or ResetCounter report in {system_dir}")
+    counts = {"system reports": copy_files(reports, target / "reports", notes)}
+    for label, relative in GAME_LOG_DIRS:
+        folder = home / relative
+        logs = sorted(p for p in folder.glob("*") if p.is_file()) if folder.is_dir() else []
+        if not logs:
+            notes.append(f"no {label} logs in {folder}")
+        counts[f"{label} logs"] = copy_files(logs, target / f"{label}-logs", notes)
+    counts["log slice"] = int(log_slice(hours, target, notes, runner))
+    lines = [f"Hang evidence copied {now or datetime.now():%Y-%m-%d %H:%M:%S}; nothing was changed or deleted at the sources."]
+    lines += [f"{name}: {count}" for name, count in counts.items()] + notes
+    (target / "COPY-REPORT.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return target
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--hours", type=int, default=3, help="unified log slice length in hours (default 3)")
+    args = parser.parse_args(argv)
+    target = run(Path.home(), Path.home() / "Desktop", args.hours)
+    print(f"Copied to {target}")
+    print((target / "COPY-REPORT.txt").read_text(encoding="utf-8"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
