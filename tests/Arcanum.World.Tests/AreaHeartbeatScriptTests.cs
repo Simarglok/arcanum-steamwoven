@@ -168,6 +168,14 @@ public sealed class AreaHeartbeatScriptTests
                 Do(new(ScrCatalogue.Action.LoopEnd)),
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 815 destroys its attachee (a dying script's destroy, 68).
+            // ARC-SCRIPT-2773 (#1899): 940 sets the chosen flag when its attachee follows its triggerer (condition 18); 941 makes its triggerer follow the player, then sets the flag when its attachee follows the player.
+            Write("scr/00940followstrig.scr", Program(
+                If(new(ScrCatalogue.Condition.FollowingPc, (Attachee, -1), (0, -1)), new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag)), new(ScrCatalogue.Action.DoNothing)),
+                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00941followthentest.scr", Program(
+                Do(new(ScrCatalogue.Action.MakeFollow, (0, -1), (Player, 0))),
+                If(new(ScrCatalogue.Condition.FollowingPc, (Attachee, -1), (Player, 0)), new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag)), new(ScrCatalogue.Action.DoNothing)),
+                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00815destroy.scr", Program(Do(new(ScrCatalogue.Action.Destroy, (Attachee, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00813followpc.scr", Program(Do(new(ScrCatalogue.Action.MakeFollow, (Attachee, -1), (Player, 0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00808stoppc.scr", Program(Do(new(ScrCatalogue.Action.StopSpellOnObject, N(12), (Player, 0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
@@ -809,6 +817,45 @@ public sealed class AreaHeartbeatScriptTests
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
             CollectionAssert.AreEqual(new[] { ((string?)Entity(2), Entity(1), 58, true, false) }, asked);
         });
+    }
+
+    // ARC-SCRIPT-2773 (tail of #1899): the use host of the shown map (1) runs a dying script whose triggerer is named by another map (7): a leader and a follower are one object by their id, not by their map. The installed
+    // scripts reach it: 29 following tests of the attachee against the triggerer and 14 make follows of the attachee under the triggerer (the census in ScrLeaderQueryCensusRealDataTests).
+    private static bool DyingRun(int script, bool led, ScrObjectRef killer, out string detail, bool carried = false)
+    {
+        var flag = false; var text = "";
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            if (led) Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, Entity(1), Entity(2)).Disposition);
+            // A carried follower: its record is a row of its home map (7) too, and the viewer says it stands on the shown map (1) by giving its live cell.
+            var homeRows = new[] { Row(1, 16, 0), Row(3, 16, 0) }.ToDictionary(AreaUseScriptHost.EntityId);
+            var maps = carried ? [new AreaInventoryMap(7, new([.. homeRows.Keys.Select(id => new SessionSeedHolder(id, SessionHolderKind.Npc, false, false, [], []))], []), homeRows)] : Array.Empty<AreaInventoryMap>();
+            var host = new AreaUseScriptHost(session, 1, [Row(1, 16, script, point: ScrPoint.Dying), Row(2, 16, 0), Row(3, 16, 0)], maps, content,
+                new AreaScriptWorld(() => null, _ => false, _ => null, () => null, CritterCell: carried ? _ => new CellCoord(5, 5) : null));
+            var run = host.RunDying(Entity(1), killer, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Outcome + ": " + run.Detail);
+            flag = host.GlobalFlag(ChosenFlag); text = run.Detail ?? "";
+        });
+        detail = text;
+        return flag;
+    }
+
+    [TestMethod]
+    public void A_following_test_finds_the_leader_named_by_another_map_as_the_same_object()
+    {
+        Assert.IsTrue(DyingRun(940, true, new(7, Entity(2)), out _), "the leader named by the other map");
+        Assert.IsTrue(DyingRun(940, true, new(1, Entity(2)), out _), "the leader named by the shown map");
+        Assert.IsFalse(DyingRun(940, true, new(7, Entity(3)), out _), "another critter of the other map");
+        Assert.IsFalse(DyingRun(940, false, new(7, Entity(2)), out _), "no leader at all");
+    }
+
+    [TestMethod]
+    public void A_make_follow_names_its_follower_by_another_map_than_the_later_following_test()
+    {
+        // The follower is the triggerer named by map 7, the later test names the same critter as the attachee of map 1 (the run's own join, applied after it).
+        Assert.IsTrue(DyingRun(941, false, new(7, Entity(1)), out var detail, carried: true), "the same critter named by two maps: " + detail);
+        Assert.IsFalse(DyingRun(941, false, new(7, Entity(3)), out _, carried: true), "another critter of the other map");
     }
 
     [TestMethod]

@@ -138,7 +138,10 @@ while an NPC leads it.
   leaves the run going on. ARC-SCRIPT-1899: condition 18 compares the leader with the second object by the host's identity test
   (`IScrHost.SameObject`: the PC and a mobile by their id, so a carried follower named by its home map and by the shown map is one
   object), and reads the run's own earlier make follow and disband in order (the original joins and leaves inline, the host applies
-  after the run). A free Create Undead whose caster is a looped NPC (the dying scripts 30118 and 30127) reaches the cast host
+  after the run). ARC-SCRIPT-2773: tested through the shown map's use host (a dying run whose triggerer is named by another map, and a make follow of a carried follower
+  read by a later following test) and through the item host; the installed scripts test a following leader named by the triggerer in 29 places and make the attachee follow
+  the triggerer in 14 (`ScrLeaderQueryCensusRealDataTests`). The thrown-item host and the conversation host name every critter by the shown map (the world and the speakers
+  are its own), so a cross-map name does not reach them and they have no test of their own. A free Create Undead whose caster is a looped NPC (the dying scripts 30118 and 30127) reaches the cast host
   with that caster, whose join makes the risen critter its follower (ARC-MAGIC-1841).
   Condition 11 (bad associates, 0x45F460) walks the NPC leader's follower array as it walks the hero's party; the schematic
   window of a talk takes the first PC up the speaker's chain (0x45DDA0) as its viewer, so an NPC led by an NPC alone opens none.
