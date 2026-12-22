@@ -236,8 +236,8 @@ orientation does not fill the main context with search output.
 
 - Start from the entry files, types and docs the brief names (taken from the
   previous handoff).
-- A search wider than a few files goes to one subagent on a cheaper model
-  (Sonnet or Haiku, Explore type) with a narrow question; it returns at most 40
+- A search wider than a few files goes to one Explore subagent on
+  Claude Opus effort `low` or on Haiku, with a narrow question; it returns at most 40
   lines: paths, line ranges and the answer, never file dumps. Read the ranges
   yourself only where you edit or cite them.
 
@@ -250,19 +250,24 @@ the cost.
 ### Review model
 
 Owner decision 2026-12-12 (ARC-DEV-4576), amending the one of 2026-10-29
-(ARC-DEV-057, token audit of 2026-10-29, item 4):
+(ARC-DEV-057, token audit of 2026-10-29, item 4); since the owner decision of
+2026-12-22 (ARC-DEV-5348) Claude Opus effort `low` replaces Claude Sonnet:
 
 - The independent review runs on Codex, model `gpt-6.3-astra`, effort `medium`, as
   an Orca [review worker](orca.md#review-worker).
 - A diff over about 800 changed lines, or one that changes original-game
-  mechanics, the save schema or threading, is reviewed on Claude Opus. Codex
-  replaces only Sonnet.
+  mechanics, the save schema or threading, is reviewed on Claude Opus effort
+  `medium`, never on Codex or at `low`.
 - Codex is not used when less than 20 % of its weekly limit remains (more than
   80 % used) or the usage is unknown (a status other than `ok`, no weekly value
-  or a failed check): the review then runs on Claude Sonnet.
-- A session without Orca reviews with the `arc-reviewer` subagent on Sonnet, or
-  Opus for the cases above.
-- Readings of the original executable stay on Opus.
+  or a failed check): the review then runs on Claude Opus effort
+  `low`.
+- A session without Orca reviews with the `arc-reviewer` subagent, whose
+  definition sets Opus effort `low`; for the big or risky cases above the call
+  passes `effort: medium`, which overrides the definition.
+- Readings of the original executable stay on Opus, effort `medium`.
+  `arc-exe-reader` sets no effort and takes the caller's, so a session at `low`
+  passes `effort: medium` in the call.
 
 Why: in the token audit of 2026-10-29, reviews were 8 percent of the week's
 cache-read tokens (146 review subagents), all of them on Opus.
@@ -276,9 +281,12 @@ not stated elsewhere; the others are
 [fewer steps](#fewer-steps), [lean orientation](#lean-orientation) and
 [review model](#review-model).
 
-- **Model.** Sonnet by default. Opus only for reading the original executable,
-  executable audits and big reviews (thresholds, and the Codex review worker, in
-  the [review model](#review-model)).
+- **Model.** Claude Opus effort `low` by default (owner decision 2026-12-22,
+  ARC-DEV-5348; before it Claude Sonnet). Opus effort `medium`, the model's own
+  default, only for reading the original executable, executable audits and big or
+  risky reviews (thresholds, and the Codex review worker, in the
+  [review model](#review-model)). Every start or call names the effort: a
+  subagent whose definition has none takes its caller's.
 - **One thread, one issue.** The thread ends as
   [one task per thread](#one-task-per-thread) says (merge, owner review or
   cancel), at once and without further work. Anything found on the way is a new
@@ -287,8 +295,9 @@ not stated elsewhere; the others are
 - **Audit slices** of the original executable hold at most 15 to 20 functions
   each.
 - **Recon and executable reading in a subagent.** A wide code search follows
-  [lean orientation](#lean-orientation) (cheaper model, at most 40 lines back);
-  reading the exports or the executable runs in an Opus subagent. Either way
+  [lean orientation](#lean-orientation) (Opus effort `low` or Haiku, at most 40 lines back);
+  reading the exports or the executable runs in an Opus
+  subagent at effort `medium`. Either way
   only the conclusion enters the thread.
 - **Waiting.** Wait for the Mac launch queue with one blocking command (a quiet
   `./arcanum run`, or for a run already started elsewhere
