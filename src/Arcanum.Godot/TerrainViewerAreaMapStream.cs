@@ -92,9 +92,10 @@ public partial class TerrainViewerApp
             && !ReferenceEquals(session, _mapHandoff?.Previous)) session.Dispose();
     }
 
-    /// <summary>ARC-RENDER-5115: the plan's visibility indexes are built on a worker before the publication needs them (see <see cref="AreaPlanIndexes"/>).</summary>
+    /// <summary>ARC-RENDER-5115: the plan's visibility indexes are built on a worker before the publication needs them (see <see cref="AreaPlanIndexes"/>);
+    /// ARC-RENDER-5116: so are the publication's coverage checks (see <see cref="AreaPublishCoverage"/>). A failing check is kept as the verdict and thrown by the publication.</summary>
     private static Task PrepareAreaPlanIndexesAsync(TerrainLoadResult result)
-        => result.Area is { } area ? Task.Run(() => AreaPlanIndexes.Prepare(area.Plan)) : Task.CompletedTask;
+        => result.Area is { } area ? Task.Run(() => { AreaPlanIndexes.Prepare(area.Plan); AreaPublishCoverage.Prepare(area); }) : Task.CompletedTask;
 
     /// <summary>Loads the next window in the background and publishes it in place of the shown one; the shown scene stays
     /// until then. A newer load (a transfer, a reload) supersedes the stream; F7/F8 wait for it (another map is loading).</summary>
