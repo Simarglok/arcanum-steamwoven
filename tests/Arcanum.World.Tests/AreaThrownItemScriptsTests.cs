@@ -178,6 +178,7 @@ public sealed class AreaThrownItemScriptsTests
         public bool CritterPrototypes { get; set; } = true;
         public IReadOnlyList<string> Near { get; set; } = [];
         public CellCoord? PcCell { get; set; }
+        public Func<string, CellCoord?>? Tile { get; set; }
         public List<ScrTeleport> Teleported { get; } = [];
         public List<ScrObjectRef> Killed { get; } = [];
         public Action<ScrObjectRef>? OnKill { get; set; }
@@ -196,7 +197,7 @@ public sealed class AreaThrownItemScriptsTests
                 };
             }
             var world = new AreaThrownItemWorld(_ => CritterPrototypes, (_, _) => Near, () => PcCell, entity => Made.Add(entity), (attacker, victim) => { Attacks.Add((attacker, victim)); return "None"; },
-                CritterScript is null ? null : _ => Critter("oid:critter:1", cell));
+                CritterScript is null ? null : _ => Critter("oid:critter:1", cell), Tile);
             var items = new AreaScriptWorld(() => PcCell ?? new(cell.X + 1, cell.Y), _ => false,
                 prototype => prototype == GadgetScriptNumber - AreaPrototypeItems.PrototypeOffset ? new AreaPrototypeItem(Gadget, 0x1234, new(1)) : null, () => new OpenMap(),
                 HeroTeleportRefusal: _ => null, RequestHeroTeleport: Teleported.Add, Kill: obj => { Killed.Add(obj); OnKill?.Invoke(obj); return true; },
@@ -297,6 +298,25 @@ public sealed class AreaThrownItemScriptsTests
             Assert.IsFalse(ran.Followed);
             Assert.IsFalse(session.QueryCompanion("oid:critter:1").LedByPc);
             CollectionAssert.AreEqual(new[] { ("oid:critter:1", "npc.2"), ("oid:critter:1", "npc.3"), ("oid:critter:1", "pc") }, rig.Attacks, "the NPCs in list order, then the PC");
+            return 0;
+        });
+    }
+
+    // ARC-SCRIPT-2975 (ledger VL2-VL4): with the tiles of the listed critters the vicinity is in the original's order: sector rows from the low y, sectors from the low x, the hero newest of its sector, then the list newest first.
+    [TestMethod]
+    public void The_vicinity_of_a_thrown_item_lists_the_sectors_in_order_and_each_newest_first()
+    {
+        WithRig(AggressorScript, (session, rig) =>
+        {
+            var cell = session.QueryPlacedItems().Single().Cell;
+            var sectorX = cell.X >> 6 << 6;
+            rig.Near = ["npc.2", "npc.3", "npc.4"];
+            rig.PcCell = new(cell.X, cell.Y);
+            // npc.4's tile lies in the next sector to the east (the stubbed near list is not checked against the reach).
+            rig.Tile = entity => entity == "npc.4" ? new(sectorX + 64, cell.Y) : new(cell.X + 1, cell.Y);
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            CollectionAssert.AreEqual(new[] { "pc", "npc.3", "npc.2", "npc.4" }, rig.Attacks.Select(a => a.Victim).ToArray(), "sector of the item: the hero, then newest first; then the eastern sector");
             return 0;
         });
     }

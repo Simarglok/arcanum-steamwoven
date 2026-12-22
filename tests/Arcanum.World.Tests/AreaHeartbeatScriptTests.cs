@@ -750,7 +750,8 @@ public sealed class AreaHeartbeatScriptTests
             var follower = Row(1, 16, 812);
             var first = Row(2, 16, 0);
             var second = Row(3, 16, 0);
-            var host = HostAt(session, content, null, new CellCoord(12, 20), follower, first, second);
+            var host = HostAt(session, content, null, new CellCoord(12, 20), follower, second, first);
+            // ARC-SCRIPT-2975 (ledger VL3): the vicinity lists the newest row first, so rows 3, 2 in the snapshot make the loop visit 2, then 3.
             var run = host.RunHeartbeat(follower, ScrPoint.Heartbeat, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail + ": the self-join refusal does not stop the applied run");
             Assert.AreEqual(ScrOutcome.RunDefault, run.Run!.Outcome);
@@ -785,7 +786,7 @@ public sealed class AreaHeartbeatScriptTests
             using var session = ConversationSessionFixture.Create();
             // ARC-SCRIPT-2319 (GF2, GF5): the follower array of an NPC leader, of the PC, and nothing for a follower, a free NPC or a non-NPC row.
             var follower = Row(1, 16, 812);
-            var host = HostAt(session, content, null, new CellCoord(12, 20), follower, Row(2, 16, 0), Row(3, 16, 0));
+            var host = HostAt(session, content, null, new CellCoord(12, 20), follower, Row(3, 16, 0), Row(2, 16, 0));
             host.RunHeartbeat(follower, ScrPoint.Heartbeat, session.Rules.Scripts);
             CollectionAssert.AreEqual(new[] { Ref(1) }, host.FollowersOf(Ref(3)).ToArray(), "the NPC leader's array");
             Assert.AreEqual(0, host.FollowersOf(Ref(1)).Count, "a follower that leads no one");
@@ -794,7 +795,7 @@ public sealed class AreaHeartbeatScriptTests
             Assert.AreEqual(0, host.FollowersOf(new ScrObjectRef(1, AreaScriptHost.PcCode)).Count, "the hero has no party follower yet");
             // 813: the attachee follows the PC: the party array holds it, the NPC leader's no longer.
             var toPc = Row(1, 16, 813);
-            var pcHost = HostAt(session, content, null, new CellCoord(12, 20), toPc, Row(2, 16, 0), Row(3, 16, 0));
+            var pcHost = HostAt(session, content, null, new CellCoord(12, 20), toPc, Row(3, 16, 0), Row(2, 16, 0));
             pcHost.RunHeartbeat(toPc, ScrPoint.Heartbeat, session.Rules.Scripts);
             CollectionAssert.AreEqual(new[] { Ref(1) }, pcHost.FollowersOf(new ScrObjectRef(1, AreaScriptHost.PcCode)).ToArray());
             Assert.AreEqual(0, pcHost.FollowersOf(Ref(3)).Count);

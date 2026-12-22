@@ -13,10 +13,10 @@ namespace Arcanum.World;
 /// original, ledger TG4; the PC is the run's own); without it the vicinity is empty. <see cref="PcCell"/> is the PC's live cell. <see cref="CritterMade"/> is told each critter the run made at once, so the host adds it to its
 /// world before the run's later requests (an attack names it as the attacker); <see cref="Attack"/> raises the attack event of the first entity on the second (the AI host's attack event with no fan-out, 0x4A9650 flags 2) and
 /// answers what it did; without it a run with an attack is refused. <see cref="CritterRow"/> (ARC-SCRIPT-3658) answers the record a new critter of a script's basic prototype would have, whose attachments call script ex and change script read
-/// before the critter is made; without it a call script ex of the made critter refuses the run.
+/// before the critter is made; without it a call script ex of the made critter refuses the run. <see cref="CritterTile"/> (ARC-SCRIPT-2975) answers the tile of a listed critter; with it the vicinity list puts the hero and a made critter at their place of the original's sector order, without it they come last.
 /// </summary>
 public sealed record AreaThrownItemWorld(Func<int, bool>? Critter, Func<CellCoord, int, IReadOnlyList<string>>? CrittersNear, Func<CellCoord?> PcCell, Action<string>? CritterMade = null,
-    Func<string, string, string>? Attack = null, Func<int, AreaObjectRecord?>? CritterRow = null);
+    Func<string, string, string>? Attack = null, Func<int, AreaObjectRecord?>? CritterRow = null, Func<string, CellCoord?>? CritterTile = null);
 
 /// <summary>What a run of a thrown item's hit or miss script came to: the item has no script at the point (<see cref="NoScript"/>, nothing happened), the host has no script content (<see cref="ContentUnavailable"/>), the dispatcher
 /// or the host refused the run (<see cref="Refused"/>, nothing applied: a script outside the admitted set, a request the host cannot take, an effect the host does not keep), or it ran and its requests were applied in order
@@ -321,16 +321,21 @@ public sealed class AreaThrownItemScripts
 
         public IReadOnlyList<ScrObjectRef> SceneryInVicinity(ScrObjectRef centre) => [];
 
-        /// <summary>TG4: the shown map's PCs and NPCs within <see cref="ScrWorld.VicinityReach"/> tiles of the item's tile (the NPCs from the host's list, then the PC at its live cell).</summary>
+        /// <summary>TG4: the shown map's PCs and NPCs within <see cref="ScrWorld.VicinityReach"/> tiles of the item's tile, in the original's order as far as it is read (ARC-SCRIPT-2975, ledger VL2-VL4, VL6): sector rows from the low y, sectors from the low x, newest first inside a sector; the AI host's list is taken as the load order (created critters and followers come after the map's NPCs), the hero and a critter the transform made are the newest of their sector.</summary>
         public IReadOnlyList<ScrObjectRef> CrittersInVicinity(ScrObjectRef centre)
         {
             if (centre != item && !ScrTransformedObject.Is(centre) || owner._world.CrittersNear is not { } near) return [];
-            var list = near(tile, ScrWorld.VicinityReach).Select(entity => new ScrObjectRef(owner._shownMap, entity)).ToList();
+            var tileOf = owner._world.CritterTile;
+            var found = new List<(ScrObjectRef Ref, CellCoord? Cell, int Rank, int Index)>();
+            var index = 0;
+            foreach (var entity in near(tile, ScrWorld.VicinityReach)) found.Add((new ScrObjectRef(owner._shownMap, entity), tileOf?.Invoke(entity), 2, index++));
             // ARC-SCRIPT-3657 (TZ8): around the critter the transform made, the list holds that critter too (0x44B4E0 leaves the centre in).
-            if (ScrTransformedObject.Is(centre)) list.Add(centre);
+            if (ScrTransformedObject.Is(centre)) found.Add((centre, tile, 0, 0));
             if (owner._world.PcCell() is { } pc && Math.Abs((long)pc.X - tile.X) <= ScrWorld.VicinityReach && Math.Abs((long)pc.Y - tile.Y) <= ScrWorld.VicinityReach)
-                list.Add(new ScrObjectRef(owner._shownMap, AreaScriptHost.PcCode));
-            return list;
+                found.Add((new ScrObjectRef(owner._shownMap, AreaScriptHost.PcCode), pc, 1, 0));
+            // Without the tiles of the listed critters the host cannot place the others: its own list order, then the made critter and the hero.
+            if (found.Any(f => f.Cell is null)) return found.OrderBy(f => f.Rank switch { 2 => 0, 0 => 1, _ => 2 }).ThenBy(f => f.Index).Select(f => f.Ref).ToList();
+            return found.OrderBy(f => (long)f.Cell!.Value.Y >> 6).ThenBy(f => (long)f.Cell!.Value.X >> 6).ThenBy(f => f.Rank).ThenByDescending(f => f.Index).Select(f => f.Ref).ToList();
         }
 
         public int Random(int low, int high) => owner._session.Roll("script.random", low, high).Roll?.Value ?? throw new InvalidOperationException("AREA_THROWN_ITEM_RANDOM_REFUSED");
