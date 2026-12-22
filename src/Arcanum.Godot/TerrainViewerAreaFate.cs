@@ -12,9 +12,9 @@ namespace Arcanum.TerrainViewer;
 // window has twelve toggle buttons, one for each fate kind: a press that turns one on arms the kind (GameSessionOwner.ArmHeroFate: a point is spent; the
 // full heal is applied at once), turning it off undoes it (UndoHeroFate: the point comes back). The buttons follow the hero's armed kinds after each
 // answer and each frame, so a refused press pops back and a kind used by an event (or the full heal) pops up. Space closes the window (0x56FE70). The window
-// is no interface mode of the stack (the original's modes are the 21 of SA37): it stays while the world runs, and it closes when another interface window or the dialog, the barter,
-// reading, save-list, menu, palette or world-map windows take the screen (it opens in none of them), when the hero dies or the session is replaced (PROJECT: the original's
-// callers 0x541710, 0x541D40 and 0x542200 close it with the other interfaces; which events call them is not read here).
+// is no interface mode of the stack (the original's modes are the 21 of SA37): it stays while the world runs and over every other window, the dialog, the Esc menu, a map
+// change and a teleport (ARC-UI-5101, FW5). It closes on the button, F and Space, when the Options window, a Load or Save screen or the quit question comes up, five seconds
+// after the hero died (the death screen) and when the session is replaced.
 public partial class TerrainViewerApp
 {
     private CanvasLayer? _fateLayer;
@@ -76,7 +76,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The Fate Points button and the key F (0x56FBF0): closes an open window; otherwise opens it for the living hero.</summary>
-    private void ToggleFate(string source)
+    private protected void ToggleFate(string source)
     {
         var (dead, _) = HeroDownState();
         var toggle = AreaFateWindowRules.Decide(FateOpen, _areaSession?.QueryHero() is not null, dead);
@@ -95,6 +95,8 @@ public partial class TerrainViewerApp
                 _fateNotice = null;
                 _fateSession = _areaSession;
                 view.Open();
+                _fateOnTop = true; _fateOthersWereOpen = FateOthersOpen;
+                ApplyFateStacking();
                 view.Follow(_areaSession!.QueryHeroFate());
                 break;
         }
@@ -120,19 +122,50 @@ public partial class TerrainViewerApp
         RefreshAreaStatus();
     }
 
-    /// <summary>Per frame: the open window follows the hero's fate (a kind an event used pops up) and closes when its world went.</summary>
+    /// <summary>
+    /// Per frame: the open window follows the hero's fate (a kind an event used pops up) and closes only on the original's close paths (ARC-UI-5101, ledger FW5):
+    /// a replaced session or a world without the hero, the Options window, a Load or Save screen, the quit question, and the death reset (the death screen
+    /// covers the game five seconds after the PC died, UI event 10, TerrainViewerHeroDeath). Every other window, the dialog, the Esc menu, a map change and a
+    /// teleport leave it open; a dead hero keeps it for those five seconds.
+    /// </summary>
     private void SyncAreaFate()
     {
         if (!FateOpen) return;
-        // Another interface window (the sheet, the inventory, the logbook, the schematics, the sleep window ...), the dialog and the panels that take the screen close it.
-        var covered = WorldModal || ConversationOpen || BarterOpen || ItemServiceOpen || ReadingOpen || WorldMapOpen;
-        if (_areaSession is not { } session || !ReferenceEquals(session, _fateSession) || session.QueryHero() is null || HeroDownState().Dead || covered)
+        if (_areaSession is not { } session || !ReferenceEquals(session, _fateSession) || session.QueryHero() is null || FateScreenTakesOver)
         {
             CloseFate();
             return;
         }
+        SyncFateStacking();
         _fateView!.Place();
         _fateView.Follow(session.QueryHeroFate());
+    }
+
+    /// <summary>FW5: the Options, Load and Save screens, the quit question and the death screen close the window (0x541D40, 0x542200, 0x541710, 0x57D410 event 10).</summary>
+    private bool FateScreenTakesOver => SaveListOpen || QuitAsking || HeroDeathCovering || _mainMenu is { Window: AreaMenuWindow.Options };
+
+    // ARC-UI-5101 (PROJECT, owner choice pending): the original's windows stack in creation order, so a window opened while the Fate window is up covers it, and the
+    // Fate window opened over another window covers that. The viewer follows: the Fate layer is the topmost window layer when it was opened last and goes under the
+    // windows when another one opens after it. A Space press belongs to the topmost window, so it closes the Fate window only while that is it.
+    private protected bool _fateOnTop = true;
+    private bool _fateOthersWereOpen;
+
+    private bool FateOthersOpen => AnyWindowOpen || MainMenuOpen || ConversationOpen || BarterOpen || ItemServiceOpen || ReadingOpen || WorldMapOpen;
+
+    private void SyncFateStacking()
+    {
+        var others = FateOthersOpen;
+        if (others && !_fateOthersWereOpen) _fateOnTop = false;
+        else if (!others) _fateOnTop = true; // nothing is above it any more
+        _fateOthersWereOpen = others;
+        ApplyFateStacking();
+    }
+
+    private protected void ApplyFateStacking()
+    {
+        if (_fateLayer is null) return;
+        _fateLayer.Layer = _fateOnTop ? 4 : 3;
+        if (_fateOnTop && _fateLayer.GetParent() is { } parent) parent.MoveChild(_fateLayer, parent.GetChildCount() - 1);
     }
 
     /// <summary>The original key F (both cases) of the in-game key filter calls the same function as the bar's button (K3 0x54B5D0). True when the key belongs to it.</summary>
@@ -148,7 +181,7 @@ public partial class TerrainViewerApp
     /// <summary>While the window is open, a fresh press of Space closes it and the key goes no further (the window's own handler takes scan code 0x39, 0x56FE70).</summary>
     private bool HandleFateKey(InputEventKey key)
     {
-        if (!FateOpen || !key.Pressed || key.Echo) return false;
+        if (!FateOpen || !_fateOnTop || !key.Pressed || key.Echo) return false;
         var routed = key.Keycode != Key.None ? key.Keycode : key.PhysicalKeycode;
         if (routed != Key.Space) return false;
         CloseFate();

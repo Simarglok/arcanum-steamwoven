@@ -54,12 +54,12 @@ public static class AreaCompanionOrders
 
     /// <summary>
     /// The order facts of the group's following and waiting companions: the name the PC knows (<paramref name="name"/>), the Chebyshev
-    /// distance of its cell to the PC's, no mind control (the viewer has none), the follow facts of <see cref="AreaCompanionLoyalty.Facts"/>
+    /// distance of its cell to the PC's, its mind-controlled flag (ARC-WORLD-2543, read through <paramref name="ai"/>; false without it), the follow facts of <see cref="AreaCompanionLoyalty.Facts"/>
     /// and its wait-timer facts. A companion whose reaction the session cannot answer is left out (out of reach). ARC-WORLD-117:
     /// <paramref name="combat"/> gives a companion's combat facts (<see cref="AreaAiHost.OrderFacts"/>); none: the session's defaults.
     /// </summary>
     public static IReadOnlyList<CompanionOrderFacts> Facts(GameSessionOwner session, AreaCompanionGroup group, CellCoord pc,
-        AreaConversationState state, Func<AreaCompanion, string> name, Func<string, SessionPeaceFacts>? combat = null)
+        AreaConversationState state, Func<AreaCompanion, string> name, Func<string, SessionPeaceFacts>? combat = null, AreaAiHost? ai = null)
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(group); ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(name);
@@ -67,16 +67,17 @@ public static class AreaCompanionOrders
         foreach (var companion in group.Companions)
         {
             if (session.QueryCompanion(companion.Entity).Standing == CompanionStanding.Free) continue;
-            if (AreaCompanionLoyalty.Facts(session, companion, state) is not { } consent) continue;
-            facts.Add(new(companion.Entity, name(companion), FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc), false, consent,
-                AreaCompanionRoster.WaitFacts(companion.Facts, session.QueryHeroPartySide()), combat?.Invoke(companion.Entity)));
+            if (AreaCompanionLoyalty.Facts(session, companion, state, ai) is not { } consent) continue;
+            var wait = AreaCompanionRoster.WaitFacts(companion.Facts, session.QueryHeroPartySide());
+            facts.Add(new(companion.Entity, name(companion), FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc), ai?.IsMindControlled(companion.Entity) ?? false, consent,
+                ai is null ? wait : ai.WithMindControl(wait, companion.Entity), combat?.Invoke(companion.Entity)));
         }
         return facts;
     }
 
     /// <summary>
     /// Sends the order and runs its goals at <paramref name="at"/>: a walk-here outcome walks the companion to <see cref="CompanionOrderRequest.Tile"/>,
-    /// a spread-out outcome that asks for the step walks it <see cref="SpreadStep"/> cells away from the PC. Returns the session's result
+    /// a spread-out outcome that asks for the step starts goal 69 through the host (<see cref="Send"/>); without a host the project's step walks it <see cref="SpreadStep"/> cells away from the PC. Returns the session's result
     /// and the companions whose goal did not start (its cell is off the map's steps); the group's standings are read again. With
     /// <paramref name="ai"/> the order goes through <see cref="Send"/>; the goals start right after each follower's order, before its AI
     /// pass (ARC-WORLD-117: the original sets them inside 0x4C31A0, before call 0x4C389D).
@@ -91,7 +92,7 @@ public static class AreaCompanionOrders
         {
             if (group.Companions.FirstOrDefault(c => c.Entity == outcome.Entity) is not { } companion) return;
             var started = outcome.Effect == CompanionOrderEffect.WalkRequested && request.Tile is { } tile ? companion.Follow.WalkTo(tile, at)
-                : outcome.StartSpreadGoal ? companion.Follow.WalkTo(Away(companion.Grid.State.CommittedCell, pc), at)
+                : outcome.StartSpreadGoal && ai is null ? companion.Follow.WalkTo(Away(companion.Grid.State.CommittedCell, pc), at)
                 : true;
             if (!started) notStarted.Add(outcome.Entity);
         }
@@ -131,6 +132,8 @@ public static class AreaCompanionOrders
                 if (outcome.Stop is { } stop) ai.ApplyStop(stop);
                 ai.ObserveLeaves();
                 goals?.Invoke(outcome);
+                // ARC-SCRIPT-1421 (OL8, CF4): the flag newly set by the spread-out order starts goal 69 through 0x436960 (0x45F600), as the dialog action does; the starter's answer is never seen by the order.
+                if (outcome.StartSpreadGoal) ai.StartSpreadOut(outcome.Entity);
                 // ARC-UI-2085 (0x4C31A0): the curse says its race line after the leave and before its attack event; the move order says its acknowledgement or its refusal by whether goal 68 started.
                 if (outcome.Insult) speak?.Invoke(outcome, AreaOrderSpeech.CurseRace);
                 else if (outcome.Effect == CompanionOrderEffect.MoveRequested)

@@ -145,13 +145,13 @@ public sealed partial class AreaProjectileFlights
     }
 
     /// <summary>What a throw resolves at once, after the host has said what it threw: the aimed critter's attack with no flight, or a critical miss on it.</summary>
-    public void ResolveHeroThrow(AreaHeroThrow ask, AreaHeroThrowOutcome thrown)
+    public void ResolveHeroThrow(AreaHeroThrow ask, AreaHeroThrowOutcome thrown, int? weaponPrototype)
     {
         ArgumentNullException.ThrowIfNull(ask);
         ArgumentNullException.ThrowIfNull(thrown);
         var result = thrown.Result!;
         // A critical miss's result is the attack's at once (ARC-COMBAT-2979: it hurts nobody); a strike waits for the flight. ARC-AI-1639: a held throw has weapon kind none for the self-hit taunt.
-        if (thrown.Aimed is { } aimed && result.Attack is { } attack && (result.Shots.Count == 0 || attack.Life is not null)) live.CritterHit(aimed, attack, aimed: true, selfHitReachesTaunt: false, ask.Item);
+        if (thrown.Aimed is { } aimed && result.Attack is { } attack && (result.Shots.Count == 0 || attack.Life is not null)) live.CritterHit(aimed, attack, aimed: true, selfHitReachesTaunt: false, ValueTuple.Create(weaponPrototype));
     }
 
     /// <summary>The entity a save keeps for a projectile's row: the hero's <c>pc</c>, an NPC's or item's of the shown map, an attackable object's; null for a row the session names by no entity (a wall).</summary>
@@ -181,7 +181,7 @@ public sealed partial class AreaProjectileFlights
         {
             Shot = shot, Owner = owner, Map = live.Map, Target = target, Critter = critter, Object = obj, Destination = destination, Art = faced,
             Flight = new(start, start, [(0, 0)], 1, start, 0, 0, 0), State = new(hit, targetless, thrown?.Range ?? range), Thrown = thrown,
-            Targetless = targetless, Returns = owner.QueryShotReturns(shot), SizeArc = sizeArc, StepsPerTick = live.WeaponFlightSteps(weaponPrototype),
+            Targetless = targetless, Returns = owner.QueryShotReturns(shot), SizeArc = sizeArc, StepsPerTick = live.WeaponFlightSteps(weaponPrototype), Weapon = ValueTuple.Create(weaponPrototype),
             Launched = new(RowEntity(target), critter is not null, critter is null && obj is not null, null, null),
         };
         if (!live.Host().Launch(projectile, start, critter?.Target.Entity ?? obj?.Entity))
@@ -222,7 +222,9 @@ public sealed partial class AreaProjectileFlights
             // ARC-DEV-292: the attack event of the aimed NPC was raised at the shot; an NPC the arrow met on the way gets its own at the strike (as an NPC's stray shot does, AreaAiHost.LandShot), before its pass.
             // ARC-AI-1516 (EX14): the stray strike's event carries the accidental bit.
             if (result.Disposition != GameSessionDisposition.Rejected && result.Resolution?.Refusal == AttackRefusal.None && aimedCritter is null) live.AiBuilt?.HeroStrayAttacked(entity);
-            if (result.Disposition != GameSessionDisposition.Rejected) live.CritterHit(goal.Target, result, aimedCritter is not null, false, projectile.Thrown?.Item);
+            if (result.Disposition != GameSessionDisposition.Rejected) live.CritterHit(goal.Target, result, aimedCritter is not null, false,
+                // A flight restored from a save keeps no weapon: a thrown item is read again (the original keeps it on the projectile), a shot reads the wielded weapon.
+                projectile.Weapon ?? (projectile.Thrown is { } restored ? ValueTuple.Create(ThrownWeaponPrototype(owner, restored.Item)) : null));
             return end;
         }
         if (!live.IsCompanion(struck.Key) && (struck.Key == projectile.Target.Key && projectile.Object is { } aimedObject ? aimedObject

@@ -81,6 +81,62 @@ public sealed class ProjectileRulesTests
         Assert.AreEqual(ProjectileRules.ThrownScale(9, 3), ProjectileRules.ThrownScale(9, 6), "symmetric about the middle");
     }
 
+    // ARC-COMBAT-1933 (VC40, VCG12): the line's restart moves the destination by the first sample's pixel byte read as a rotation.
+    [TestMethod]
+    public void TheLineRestartMovesTheDestinationByTheFirstSamplesByte()
+    {
+        var flight = ProjectileRules.Launch(new(0, 0), new(1, 2))!;
+        Assert.AreEqual(6, flight.Samples[0].Dx, "the geometry rule: y-major, first x delta 6");
+        Assert.AreEqual(1, flight.Samples.Count % 2, "an odd tile sum gives 2k+1 samples");
+        for (var i = 0; i < flight.Samples.Count; i++)
+        {
+            Assert.IsNull(ProjectileRules.RestartDestination(flight, _ => true), "no restart before the last sample");
+            flight = ProjectileRules.Step(flight, _ => true).Flight!;
+        }
+        var moved = ProjectileRules.RestartDestination(flight, _ => true);
+        Assert.AreEqual(new CellCoord(2, 1), moved, "rotation 6 steps the tile under the projectile to (+1,-1), off the line");
+        Assert.AreEqual(flight.Tile, ProjectileRules.RestartDestination(flight, _ => false), "a step off the map leaves the tile");
+        var wide = ProjectileRules.Launch(new(0, 0), new(6, 0))!;
+        Assert.IsTrue(wide.Samples[0].Dx is < 0 or > 7, "an x-major line's first x delta is no rotation");
+        for (var i = 0; i < wide.Samples.Count; i++) wide = ProjectileRules.Step(wide, _ => true).Flight!;
+        Assert.AreEqual(wide.Tile, ProjectileRules.RestartDestination(wide, _ => true), "any other value leaves the destination on the tile under the projectile");
+    }
+
+    [TestMethod]
+    public void ATargetlessShotWithARestartedDestinationFliesPastItsTile()
+    {
+        var shot = new ProjectileShot(false, true, 20);
+        foreach (var restart in new[] { false, true })
+        {
+            var flight = ProjectileRules.Launch(new(0, 0), new(1, 2))!;
+            var destination = new CellCoord(1, 2);
+            var end = (ProjectileCrossing?)null;
+            var endedAtDestination = false;
+            for (var tick = 0; tick < 200 && !endedAtDestination && end is null; tick++)
+            {
+                var tickDestination = destination;
+                CellCoord? moved = null;
+                for (var i = 0; i < 4; i++)
+                {
+                    var (next, crossing) = ProjectileRules.Step(flight, Inside);
+                    if (next is null) return;
+                    if (crossing is { } c)
+                    {
+                        var r = ProjectileRules.Cross<string>(shot, c, tickDestination, null, Hero, new Map(), NoRolls);
+                        if (r.Strike == ProjectileStrikeKind.DestinationEnd) endedAtDestination = true;
+                        if (r.Strike == ProjectileStrikeKind.RangeEnd) end = c;
+                        if (r.Ends) break;
+                    }
+                    flight = next;
+                    if (restart && ProjectileRules.RestartDestination(next, Inside) is { } m) moved = m;
+                }
+                if (moved is { } to) destination = to;
+            }
+            if (restart) { Assert.IsFalse(endedAtDestination, "the restarted destination is not left: it ends at its range, past (1, 2)"); Assert.IsNotNull(end); }
+            else Assert.IsTrue(endedAtDestination, "without the restart the shot ends on its tile (the old reading)");
+        }
+    }
+
     [TestMethod]
     public void TheFlightCrossesTheLineOfFiresTilesThenKeepsItsLine()
     {

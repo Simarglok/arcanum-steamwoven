@@ -51,12 +51,12 @@ public partial class ViewerToolsApp
         await InventoryItemCastPathAsync(session, wand, viaItem: false);
         await InventoryItemCastPathAsync(session, wand, viaItem: true);
         await InventoryLootCastPathAsync(session, wand);
+        await InventoryPileCastPathAsync(session, wand);
     }
 
     // ARC-MAGIC-1336 (0x57BC70 keeps a loot window, IW44): with a loot window open the spell's cursor stands over it, a press on an item of the holder's grid is the cast at it, and the cancel takes the loot window with it.
     private async Task InventoryLootCastPathAsync(GameSessionOwner session, string wand)
     {
-        static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-MAGIC-1336 loot-target smoke: " + why); }
         if (_inventoryHost?.Map(CurrentAreaMap) is not { } map || SpellCasterNow() is not { } caster) { GD.Print("ARC-MAGIC-1336 native-smoke loot-target SKIP (no inventory map or cast host)"); return; }
         var identify = SpellRecordsNow()?.FirstOrDefault(r => r.Data.Number == 9 && r.Areas.Length > 0);
         // A container (else an NPC: a body's or a living one's list is a loot window too) of the map with an item the cast host resolves as a target of spell 9 (the holder is a map object, the item is not identified yet), laid out in the first eight rows the window shows.
@@ -70,13 +70,24 @@ public partial class ViewerToolsApp
             GD.Print($"ARC-MAGIC-1336 native-smoke loot-target SKIP (no holder item the cast host resolves on this map: {all.Length} holder items, {all.Count(i => caster.Item(i) is not null)} known to the host, {all.Count(session.QueryItemIdentified)} identified)");
             return;
         }
+        await LootCastAtAsync(session, wand, caster, found.Holder, found.Item, "container-or-npc");
+    }
+
+    // The shared tail of the loot casts: the window of <holder> opens, spell 9 is pressed at the grid cell of <item>, and the item must come out identified.
+    private async Task LootCastAtAsync(GameSessionOwner session, string wand, SessionSpellCaster caster, string holder, string item, string kind, bool required = false)
+    {
+        static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-MAGIC-1336 loot-target smoke: " + why); }
         if (InventoryOpen) EndInventory();
-        OpenInventory(found.Holder);
+        OpenInventory(holder);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        if (!WindowOpen(InterfaceMode.Loot) || _inventoryPanel is not { ArtMode: true }) { if (InventoryOpen) EndInventory(); GD.Print("ARC-MAGIC-1336 native-smoke loot-target SKIP (the loot window did not open in its original look)"); return; }
+        if (!WindowOpen(InterfaceMode.Loot) || _inventoryPanel is not { ArtMode: true })
+        {
+            Require(!required, $"the {kind} loot window opened in its original look: {StackText()}");
+            if (InventoryOpen) EndInventory(); GD.Print("ARC-MAGIC-1336 native-smoke loot-target SKIP (the loot window did not open in its original look)"); return;
+        }
         var view = _inventoryPanel.ViewForSelfTest!;
-        var listed = view.LootGrid.FirstOrDefault(g => g.Entity == found.Item && g.Location < AreaLootArtLayout.Columns * AreaLootArtLayout.ShownRows);
-        if (listed is null) { EndInventory(); GD.Print("ARC-MAGIC-1336 native-smoke loot-target SKIP (the item is not in the shown rows of the grid)"); return; }
+        var listed = view.LootGrid.FirstOrDefault(g => g.Entity == item && g.Location < AreaLootArtLayout.Columns * AreaLootArtLayout.ShownRows);
+        if (listed is null) { Require(!required, $"the {kind} item {item} is in the shown rows of the grid"); EndInventory(); GD.Print("ARC-MAGIC-1336 native-smoke loot-target SKIP (the item is not in the shown rows of the grid)"); return; }
         session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Fatigue = 1000 });
         ActivateSpell(9, wand);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -97,14 +108,41 @@ public partial class ViewerToolsApp
             WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
         }
         var log = caster.Log.Skip(logStart).Select(e => e.Kind).ToArray();
-        Require(session.QueryItemIdentified(found.Item), $"the container's item {found.Item} is identified: {_spellNotice} log={string.Join(",", log)}");
+        Require(session.QueryItemIdentified(item), $"the {kind} item {item} is identified: {_spellNotice} log={string.Join(",", log)}");
         Require(log.Contains(SpellCastEventKind.ItemIdentified), "the cast host logged the identification: " + string.Join(",", log));
         Require(_spellTargeting is not null && StackText() == "Game>Loot>SpellTarget", "the cursor and the loot window stay after the cast: " + StackText());
-        _inventoryPanel._area.RightReleaseAt(new(AreaLootArtLayout.GridX + 2, AreaLootArtLayout.GridY + 2));
+        _inventoryPanel._area.RightReleaseAt(new(1, 1)); // ARC-MAGIC-1337: a point on no item (a right release on an item acts as without the cursor, IW44b)
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(_spellTargeting is null && !InventoryOpen && StackText() == "Game" && TargetsMatchStack && WindowPanelsMatchStack && !_inventoryPanel.TargetPicking,
             "a right release cancelled the cursor and closed the loot window: " + StackText());
-        GD.Print($"ARC-MAGIC-1336 native-smoke loot-target PASS holder={found.Holder} item={found.Item} log={string.Join(",", log)}");
+        GD.Print($"ARC-MAGIC-1336 native-smoke loot-target PASS kind={kind} holder={holder} item={item} log={string.Join(",", log)}");
+    }
+
+    // ARC-MAGIC-5105 (tail of ARC-MAGIC-2556): the cast stage's map has no container with items, so a junk pile is made here: two items the hero drops on its cell (0x466E50, JP1) make one pile,
+    // whose loot window lists them; spell 9 pressed at one of them (ContainerItemSpells, the pile's list) identifies it.
+    private async Task InventoryPileCastPathAsync(GameSessionOwner session, string wand)
+    {
+        static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-MAGIC-5105 pile-target smoke: " + why); }
+        if (SpellCasterNow() is not { } caster || _inventoryHost is not { } host || SpellRecordsNow()?.FirstOrDefault(r => r.Data.Number == 9 && r.Areas.Length > 0) is not { } identify
+            || AreaDropMapNow() is null || !HeroLocationKnown()) { GD.Print("ARC-MAGIC-5105 native-smoke pile-target SKIP (no cast host, spell 9 or drop map)"); return; }
+        var data = await TechSmokeDataAsync();
+        if (data.Kind(15100) is null) { GD.Print("ARC-MAGIC-5105 native-smoke pile-target SKIP (no kind for the smoke's own item)"); return; }
+        if (InventoryOpen) EndInventory();
+        var first = TechSmokeGive(data, 15100);
+        var second = TechSmokeGive(data, 15100);
+        foreach (var dropping in new[] { first, second })
+        {
+            var facts = host.GridMoveItem(session, dropping, _areaKitGridMove);
+            Require(facts is not null, $"the item {dropping} has grid facts");
+            var dropped = session.DropHeroItem(session.Version, dropping, facts!, host.ItemScripts(session), ItemTriggersNow());
+            Require(dropped.Disposition == GameSessionDisposition.Changed && dropped.DeclinedBy is null, $"the drop of {dropping}: {dropped.Disposition} {dropped.Failure}");
+        }
+        var pile = session.QueryJunkPiles().FirstOrDefault(p => p.Items.Any(i => i.Entity == first) && p.Items.Any(i => i.Entity == second));
+        Require(pile is not null, "the two dropped items lie in one junk pile");
+        var pick = caster.PickTarget(SessionSpellCaster.Hero, 9, identify.Areas[0].Targets, first, null);
+        Require(!session.QueryItemIdentified(first) && pick.Test.Passes,
+            $"the cast host resolves the pile's item as a target of spell 9: holder={caster.Item(first)?.Holder} test={pick.Test}");
+        await LootCastAtAsync(session, wand, caster, pile!.Entity, first, "junk-pile", required: true);
     }
 
     private async Task InventoryItemCastPathAsync(GameSessionOwner session, string wand, bool viaItem)
@@ -197,7 +235,15 @@ public partial class ViewerToolsApp
         }
         if (!viaItem)
         {
-            // A right release in the window cancels the cursor, which takes the window with it (SA38).
+            // ARC-MAGIC-1337 (IW44b): a right release on a worn item does what it does with no cursor (nothing) and the cursor stays.
+            if (_inventoryPanel.ViewForSelfTest?.Doll.FirstOrDefault(slot => slot.Entity is not null) is { } wornSlot)
+            {
+                _inventoryPanel._area.RightReleaseAt(AreaInventoryGridArea.SlotCentre(wornSlot.Slot));
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(LastItemUseForSelfTest is { Gate: AreaItemUseGate.Wearable } && _spellTargeting is not null && InventoryOpen && _inventoryPanel.TargetPicking,
+                    "a right release on a worn item reached the use gate and keeps the cursor: " + StackText());
+            }
+            // A right release on no item cancels the cursor, which takes the window with it (SA38; the empty spot is not read, IW44b).
             _inventoryPanel._area.RightReleaseAt(AreaInventoryGridArea.CellCentre(empty));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_spellTargeting is null && !InventoryOpen && StackText() == "Game" && TargetsMatchStack && WindowPanelsMatchStack && !_inventoryPanel.TargetPicking,

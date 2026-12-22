@@ -533,6 +533,8 @@ public sealed class AreaInventoryHost
 
     /// <summary>ARC-UI-2159: the weight test of an item put on a wear slot of an NPC (a merchant's doll in a barter window, 0x466510 of the wear 0x466640), or null when the host cannot say (the sale then takes the diagnostic check).</summary>
     public Func<string, SessionInsertCheck?>? NpcSlotInsertCheck { get; set; }
+    /// <summary>ARC-UI-2571: the NPC's insert check for an item that goes onto a grid location of it (the weight test and the grid room test of 0x466510), or null when the host cannot describe it (the diagnostic check then).</summary>
+    public Func<string, SessionInsertCheck?>? NpcGridInsertCheck { get; set; }
 
     /// <summary>The dialog's negative IN through the session (<see cref="SessionDialogInventoryPort"/>) with this insert check.</summary>
     public SessionDialogInventoryPort DialogPort(GameSessionOwner session, Func<DialogParticipantId, string?> entityOf) =>
@@ -873,6 +875,33 @@ public sealed class AreaInventoryHost
             ? WeaponNoise(session, wielded, kitDurability) : Arcanum.Simulation.Ai.Loudness.Normal;
     }
 
+    /// <summary>
+    /// ARC-COMBAT-2547 (ledger VCG24): the stored weight of the hero's wielded weapon when it "default throws" (weapon flag 0x200, ledger RH2), for a kit item from <paramref name="kitThrowWeight"/> (the hero
+    /// load's, by kit number) and for a taken item or a made one from its stored fields (the same readers as <see cref="Wearable"/>); null for a weapon that stays in the hand, nothing wielded or an item that
+    /// does not read.
+    /// </summary>
+    public int? WieldedThrowWeight(GameSessionOwner session, IReadOnlyList<int?>? kitThrowWeight)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (session.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon) is not { Entity: { } wielded } || session.IsItemDestroyed(wielded)) return null;
+        if (AreaDefaultThrow.WieldedKitNumber(session) is { } number) return kitThrowWeight is not null && number <= kitThrowWeight.Count ? kitThrowWeight[number - 1] : null;
+        CombatFields? fields = MadeFacts(session, wielded) is { } made ? made.Fields
+            : session.QueryPcInventory().Any(item => item.Entity == wielded) && TakenRow(session, wielded) is { } row ? CombatFieldReader.Read(row).Fields : null;
+        return DefaultThrowWeightOf(fields);
+    }
+
+    /// <summary>ARC-COMBAT-2547: the stored weight of an item whose weapon block carries the "default throws" flag (0x200); null for any other item or no fields.</summary>
+    public static int? DefaultThrowWeightOf(CombatFields? fields) =>
+        fields is { Weapon: { } weapon, Item: { } stored } && weapon.Flags.HasFlag(CombatWeaponFlags.DefaultThrows) ? stored.Weight : null;
+
+    /// <summary>ARC-COMBAT-2547 (ledger VCG24): the script points of a spare the hero holds that is not a kit item (a taken or made one), for <see cref="SessionThrow.SpareScripts"/>: those of its stored fields,
+    /// null when the spare's facts do not read (the session then throws the wielded weapon, as it cannot judge the spare).</summary>
+    public Func<string, IReadOnlyList<int>?> SpareScripts(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return entity => Wearable(session, entity, null)?.ScriptPoints;
+    }
+
     public SessionWearableItem? Wearable(GameSessionOwner session, string entity, IReadOnlyList<SessionWearableItem?>? kitWear)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -1078,6 +1107,8 @@ public sealed class AreaInventoryHost
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
+        // ARC-MAGIC-5105: an item the hero dropped into a junk pile is the pile's (AreaCombat.ContainerItemSpells), not the hero's: its ground record stays a placed item, which the lookup below would read as a thrown one.
+        if (session.QueryJunkPiles().Any(pile => pile.Items.Any(inPile => inPile.Entity == entity))) return null;
         if (session.QueryHeroKit().Any(item => item.Entity == entity)) return kitItemSpells?.FirstOrDefault(item => item?.Entity == entity);
         // ARC-DEV-140 (B14): a thrown item lies on the map where its projectile ended and the shot's end names it (0x4CBDB0): its own spells fire with the item as their parent (0x450A50: an item on the map is its own parent).
         // ARC-DEV-305: a made item the hero holds is held, not on the map; its spells come from its prototype.
@@ -1145,6 +1176,11 @@ public sealed class AreaInventoryHost
     /// window's message (empty when none).</summary>
     public static string Printed(InventoryMutationResult result) =>
         result.Messages.Count == 0 ? string.Empty : " — " + string.Join(" ", result.Messages.Select(message => message.Text.Trim()));
+
+    /// <summary>ARC-SCRIPT-3232: the note after a move whose new stack the recipient refused and the session left on the tile where it was made (<see cref="InventoryMutationResult.OnTile"/>): the move stands, so the text still says it moved,
+    /// and names why the stack is not in the grid (the original shows the insert check's refusal for a PC, ledger NT2); empty for any other result. <paramref name="recipientHero"/> false names an NPC or a container as the recipient.</summary>
+    public static string OnTileNote(InventoryMutationResult result, bool recipientHero = true) => !result.OnTile ? string.Empty
+        : $" — {(!recipientHero ? "the recipient cannot take it" : result.DeclinedBy == SessionScriptPoint.Get ? "the item's get script declined it" : result.Failure != GameSessionFailure.None ? Refusal(result.Failure) : Refusal(GameSessionFailure.InsertRefused, result.Verdict))}: it lies on the ground";
 
     /// <summary>ARC-SCRIPT-041: whether the transfer moved the item (a gate script's skip default leaves it, maybe with flag writes).</summary>
     public static bool Moved(InventoryMutationResult result) => result.Disposition == GameSessionDisposition.Changed && result.Item is not null;

@@ -51,6 +51,44 @@ public static partial class GameSessionSnapshotCodec
                 AddField(row, at, "returning", false);
             }
         },
+        // ARC-WORLD-4191 (schema 109): a weight row says whether the item is hexed and its unknown description number; an older save kept neither (0, the value a host that does not say gives).
+        [108] = root =>
+        {
+            var inventory = Section(root, "inventory");
+            if (!inventory.TryGetPropertyValue("weights", out var node)) throw new DecodeException(SnapshotDecodeFailure.MissingField, "$.inventory.weights");
+            if (node is not JsonArray rows) throw new DecodeException(SnapshotDecodeFailure.WrongType, "$.inventory.weights");
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var at = $"$.inventory.weights[{i}]";
+                if (rows[i] is not JsonObject row) throw new DecodeException(SnapshotDecodeFailure.WrongType, at);
+                AddField(row, at, "hexed", false);
+                AddField(row, at, "unknownDescription", 0);
+            }
+        },
+        // ARC-RENDER-4176 (schema 110): the NPCs whose body art the wield hooks wrote; an older save holds none (it kept no history of the slot, the map art stood).
+        [109] = root => AddField(Section(root, "inventory"), "$.inventory", "npcBodyArt", new JsonArray()),
+        // ARC-MAGIC-1834 (schema 111): a weight row keeps the item's spell flags and item flags (the summon's mark); an older save kept none (0, no flag set).
+        [110] = root =>
+        {
+            var inventory = Section(root, "inventory");
+            if (!inventory.TryGetPropertyValue("weights", out var node)) throw new DecodeException(SnapshotDecodeFailure.MissingField, "$.inventory.weights");
+            if (node is not JsonArray rows) throw new DecodeException(SnapshotDecodeFailure.WrongType, "$.inventory.weights");
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var at = $"$.inventory.weights[{i}]";
+                if (rows[i] is not JsonObject row) throw new DecodeException(SnapshotDecodeFailure.WrongType, at);
+                AddField(row, at, "spellFlags", 0);
+                AddField(row, at, "itemFlags", 0);
+            }
+        },
+        // ARC-AI-5088 (schema 112): the hero says whether its critter flags 2 bit 0x01 ("item stolen", ledger PP6) is set; an older save kept none (false, the value a hero never robbed has). A save without a hero has nothing to add.
+        [111] = root =>
+        {
+            if (!root.TryGetPropertyValue("hero", out var node)) throw new DecodeException(SnapshotDecodeFailure.MissingField, "$.hero");
+            if (node is null) return;
+            if (node is not JsonObject hero) throw new DecodeException(SnapshotDecodeFailure.WrongType, "$.hero");
+            AddField(hero, "$.hero", "itemStolen", false);
+        },
     };
 
     /// <summary>The schemas with an upgrade step to the next one, ascending: every schema from

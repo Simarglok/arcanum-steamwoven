@@ -90,6 +90,9 @@ public sealed class AreaHoverDecisionTests
         public readonly HashSet<string> Tree = ["followed"];
         public IReadOnlySet<string> FollowerTree() => Tree;
         public PickHideRules.Box? DeadBox() => new(0, 10, 0, 10);
+        /// <summary>Where a walked NPC stands now, by its row's source index (ARC-INPUT-2579); a row not listed stands on its map cell.</summary>
+        public readonly Dictionary<int, (long X, long Y)> Walked = [];
+        public (long X, long Y) LiveCell(AreaObjectRecord row) => Walked.TryGetValue(row.Key.SourceIndex, out var cell) ? cell : (row.WorldX!.Value, row.WorldY!.Value);
         public bool IsCompanion(AreaObjectKey key) => key == Key(0);
         public AreaPickTarget? Target(AreaObjectKey key) => key.SourceIndex switch
         {
@@ -110,5 +113,16 @@ public sealed class AreaHoverDecisionTests
         Assert.IsNull(AreaPickSparing.Spared(new Pick { AttackMapActive = false }, false));
         Assert.IsNull(AreaPickSparing.Spared(new Pick { HeroInCombatMode = false }, false));
         Assert.IsNull(AreaPickSparing.Spared(new Pick { OtherCursorArmed = true }, false));
+    }
+
+    [TestMethod]
+    public void The_box_tests_a_corpse_on_the_cell_it_stands_on_now()
+    {
+        // ARC-INPUT-2579: corpse 2 has a map cell inside the box but died after walking out; corpse 3 has a map cell outside but died inside.
+        var pick = new Pick();
+        pick.Walked[2] = (11, 5); pick.Walked[3] = (10, 0);
+        var spared = AreaPickSparing.Spared(pick, altHeld: false)!;
+        Assert.IsFalse(spared(Key(2)));
+        Assert.IsTrue(spared(Key(3)));
     }
 }

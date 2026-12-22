@@ -71,4 +71,29 @@ public sealed class SoundCueTests
             .Select(c => c.Cue.Id).ToArray(), "no bark from an object; its own material, not the armour, is hit");
         Assert.AreEqual(7000 + 20 * 2 + 3 * 4, SessionSoundCues.Attack(Resolution(AttackOutcome.CriticalHit), sword, chest, armor, SoundLocalPc.Present)[1].Cue.Unresolved!.Id);
     }
+
+    [TestMethod]
+    public void An_ammunition_refusal_plays_the_weapons_out_of_ammunition_sound_on_the_attacker()
+    {
+        // ARC-COMBAT-2710 (0x4B3170 → 0x4F0BF0 code 3): sound base + 7 on the attacker; the start sound of a served attack is unchanged.
+        var bow = Weapon(7300, 3000);
+        var cue = SessionSoundCues.AmmunitionRefusal(AttackRefusal.OutOfAmmunition, bow);
+        Assert.AreEqual((7307, SoundCueSource.Attacker), (cue!.Cue.Id, cue.Source));
+        Assert.IsNull(SessionSoundCues.AmmunitionRefusal(AttackRefusal.OutOfAmmunition, Weapon(0, 3000)), "no sound base, no sound");
+        Assert.IsNull(SessionSoundCues.AmmunitionRefusal(AttackRefusal.OutOfAmmunition, null), "unarmed has no ammunition check");
+        Assert.IsNull(SessionSoundCues.AmmunitionRefusal(AttackRefusal.TargetDead, bow));
+        Assert.IsNull(SessionSoundCues.AmmunitionRefusal(AttackRefusal.None, bow));
+        Assert.IsNull(SessionSoundCues.AmmunitionRefusal(null, bow));
+        Assert.AreEqual(7300, SessionSoundCues.Attack(Resolution(AttackOutcome.Hit), bow, Object(16, 4500, 4), null, SoundLocalPc.Present)[0].Cue.Id, "the use sound of a served attack stays");
+    }
+
+    [TestMethod]
+    public void An_attack_start_plays_the_wielded_weapons_use_sound_on_the_attacker()
+    {
+        // ARC-COMBAT-5011 (0x4B3170 → 0x4F0BF0 action 2): sound base + 0, hero or NPC alike; the bark is a separate cue.
+        var cue = SessionSoundCues.AttackStart(Weapon(7300, 3000));
+        Assert.AreEqual((7300, SoundCueSource.Attacker), (cue!.Cue.Id, cue.Source));
+        Assert.IsNull(SessionSoundCues.AttackStart(Weapon(0, 3000)), "no sound base, no sound");
+        Assert.IsNull(SessionSoundCues.AttackStart(null), "unarmed plays no weapon sound");
+    }
 }

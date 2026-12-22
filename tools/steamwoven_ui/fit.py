@@ -1,7 +1,7 @@
 """ARC-DEV-2459: the fit tool of the Steamwoven kit (TRD SWI-GEN-4, SWI-KIT-2, SWI-KIT-4, SWI-VER-3): a generated image -> the kit master of a manifest part.
 
     python3 -B tools/steamwoven_ui/fit.py fit PART_ID (--batch B --prompt ID | --source FILE [--provenance FILE | --no-provenance]) [--size WxH] [--crop X,Y,W,H]
-                                             [--key none|border|#RRGGBB] [--material wood,brass] [--lock-strength S] [--force-lock] [--min-speck N] [--soft-shadow] [--halo-limits MEAN,P95]
+                                             [--key none|border|#RRGGBB] [--material wood,brass] [--lock-strength S] [--lock-reach DE] [--force-lock] [--min-speck N] [--soft-shadow] [--halo-limits MEAN,P95]
                                              [--despill] [--date D] [--local-root DIR] [--masters DIR] [--replace] [--dry-run] [--json]
     python3 -B tools/steamwoven_ui/fit.py self-test
 
@@ -20,7 +20,7 @@ The steps (each is a function below):
   5. alpha clean-up: alpha at most `ALPHA_LOW` becomes 0, at least `ALPHA_HIGH` 255; a connected group of non-transparent pixels smaller than `--min-speck` is removed.
   6. colour lock (`--material`): the low frequencies of the colour are moved to the approved material sheet (SWI-GEN-2, SWI-GEN-11): the pixels are assigned, in blocks,
      to the nearest named material (L*a*b* distance to the mean of its cut-outs in the sheet), the weights are smoothed over a few blocks, and each material's mean L*a*b* is
-     moved to the sheet's by a smooth field of additive shifts (`--lock-strength` 0 to 1 scales it), so texture and shape (the high frequencies) stay. A shift larger than `LOCK_MAX_DE` means a wrong
+     moved to the sheet's by a smooth field of additive shifts (`--lock-strength` 0 to 1 scales it), so texture and shape (the high frequencies) stay. A part with a region of a colour the sheet has no material for (a plate's olive dome beside its brass rim, ARC-DEV-3074) takes `--lock-reach DE`: a block whose mean is farther than DE from every named material is left unlocked (zero shift, blended smoothly into its neighbours; the report counts `free_blocks`, at most `LOCK_FREE_MAX_SHARE` of the blocks, else the generation is off-tone); without the option every block is locked, as before. A shift larger than `LOCK_MAX_DE` means a wrong
      generation, not a colour error: the fit stops (`--force-lock` overrides). The sheet must be the approved one (`APPROVED_SHEET_SHA256`).
   7. checks (the gates; a master is written only when every one holds): the size; the halo metric (below), measured on what the steps above made, before the safety net of step 3
      is run again on the master (the final value after it is reported as `halo_final`, it cannot fail by construction); the orphans (at most `ORPHAN_MAX_SHARE` of the edge
@@ -41,7 +41,9 @@ calls `despill(image, colour)` and then `spill_failures(key_spill(image, colour)
 
 The halo metric (`edge_halo`): in the semi-transparent edge band (alpha 1..254) the mean CIE76 colour difference to the mean of the nearest opaque pixels (the first
 ring, up to `EDGE_RADIUS`, that holds any) must be at most `HALO_MEAN_DE` and its 95th percentile at most `HALO_P95_DE`; a band pixel with no opaque pixel in reach is an
-orphan and is counted and reported, not measured. The high-frequency energy (`hf_energy`) is the standard deviation of a plane minus its 7 x 7 box blur over the interior opaque
+orphan and is counted and reported, not measured. For a keyed source (ARC-DEV-3073) only the part of the difference that points to the key colour counts: a band
+pixel whose colour moved less than `MATTE_DIRECTION` of its difference toward the key is rim shading (a bevelled rim, a thin light edge: darker or lighter by design),
+reported as `rim_pixels` and counted as 0, provided its colour lies within `RIM_PALETTE_DE` of a shade or tint ramp of the interior colour `RIM_DEEP` px inside (ARC-DEV-5158: a fringe of another colour, e.g. dark grey, is counted whole); the undirected numbers stay in `raw_mean_de` / `raw_p95_de`. A source with real alpha has no key colour and is judged undirected. The high-frequency energy (`hf_energy`) is the standard deviation of a plane minus its 7 x 7 box blur over the interior opaque
 pixels, for L*, a* and b* (an additive shift of the means, which is what the lock is, leaves it unchanged; the sRGB bytes would change its size with the brightness), on the whole image up to 1.5 MP and on four 512 x 512 windows beyond.
 
 Outputs: the master `<masters>/<part id>.png` (default `local/steamwoven-ui/masters`, the one the bake reads) and the provenance record
@@ -53,6 +55,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import functools
 import hashlib
 import json
 import math
@@ -84,6 +87,9 @@ SOURCE_EDGE_RADIUS = 6           # px: the same at the source
 KEEP_DE = 3.0                    # a band pixel closer than this to the interior colour keeps its colour
 HALO_MEAN_DE = 3.0               # gate: mean CIE76 of the edge band
 HALO_P95_DE = 6.0                # gate: 95th percentile
+RIM_PALETTE_DE = 6.0             # ARC-DEV-5158: a rim-shading band pixel farther than this from the shade/tint ramps of the part's own interior colours is a fringe (counted whole)
+RIM_DEEP = 5                     # px: the first ring radius of the palette anchor (past a 1-2 px fringe and the edge band)
+MATTE_DIRECTION = 0.7            # a band pixel counts as matte halo when at least this share of its colour difference points to the matte (key) colour
 HALO_OVERRIDE_MAX = (20.0, 45.0)   # the largest halo override --halo-limits accepts (MEAN, P95)
 HF_TOLERANCE = 0.10              # gate: high-frequency energy kept within 10 %
 HF_FLOOR = 0.25                  # grey levels: a change below this is no change (a flat part has no energy to compare by ratio)
@@ -91,6 +97,7 @@ HF_RADIUS = 3                    # 7 x 7 box
 LOCK_MAX_DE = 15.0               # the largest shift of a material mean the lock accepts
 ORPHAN_MAX_SHARE = 0.10          # gate: the share of edge pixels with no opaque pixel in reach
 MIN_OPAQUE_SHARE = 0.001         # gate: the master has at least this share of opaque pixels
+LOCK_FREE_MAX_SHARE = 0.6        # --lock-reach: at most this share of the blocks may stay unlocked (a dome, not the whole part)
 LOCK_BLOCKS = 160                # blocks along the longer side of the lock's field
 KEY_SPREAD_MAX = 40.0            # the 99th percentile of the border's distance from its median colour
 KEY_LOW_MIN, KEY_SOFT = 6.0, 36.0
@@ -221,9 +228,9 @@ def source_rect(src_w: int, src_h: int, want: tuple[int, int], crop: tuple[int, 
 
 # --- alpha: keying ---------------------------------------------------------------------------------------------------------------------
 
-def nearest_opaque(data: bytearray, w: int, h: int, x: int, y: int, opaque_min: int, rmax: int) -> tuple[float, float, float] | None:
+def nearest_opaque(data: bytearray, w: int, h: int, x: int, y: int, opaque_min: int, rmax: int, rmin: int = 1) -> tuple[float, float, float] | None:
     """The mean colour of the opaque pixels (alpha >= opaque_min) on the first ring around (x, y) that holds any, up to radius `rmax`."""
-    for r in range(1, rmax + 1):
+    for r in range(rmin, rmax + 1):
         sr = sg = sb = n = 0
         for yy in range(max(0, y - r), min(h - 1, y + r) + 1):
             xs = range(max(0, x - r), min(w - 1, x + r) + 1) if yy in (y - r, y + r) else (x - r, x + r)
@@ -238,6 +245,18 @@ def nearest_opaque(data: bytearray, w: int, h: int, x: int, y: int, opaque_min: 
         if n:
             return sr / n, sg / n, sb / n
     return None
+
+
+@functools.lru_cache(maxsize=4096)
+def ramp_labs(anchor: tuple[int, int, int], steps: int = 24) -> tuple[tuple[float, float, float], ...]:
+    """The Lab points of the shade ramp (anchor to black) and the tint ramp (anchor to white) of an anchor colour, cached per rounded anchor."""
+    return tuple(lab_of(tuple(a + (end - a) * k / steps for a in anchor)) for end in (0.0, 255.0) for k in range(steps + 1))
+
+
+def ramp_distance(colour: tuple[float, float, float], anchor: tuple[float, float, float]) -> float:
+    """ARC-DEV-5158: the smallest CIE76 distance from `colour` to the shade or tint ramp of the anchor colour."""
+    target = lab_of(colour)
+    return min(delta_e(target, point) for point in ramp_labs((round(anchor[0]), round(anchor[1]), round(anchor[2]))))
 
 
 def border_ring(image: pngio.Image) -> list[tuple[int, int, int]]:
@@ -370,14 +389,22 @@ def decontaminate(image: pngio.Image, opaque_min: int, radius: int, keep_de: flo
     return changed
 
 
-def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool = False) -> dict:
+def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool = False, matte: tuple[int, int, int] | None = None) -> dict:
     """SWI-VER-3: the colour difference of the semi-transparent edge band to the nearest opaque interior (see the module text).
 
     `soft_shadow` (ARC-UI-2927, `--soft-shadow`): the part carries a designed soft shadow (an end cap, whose art is an opaque bar): every semi-transparent pixel is the
     shadow, counted as `shadow_pixels`, neither measured nor an orphan (its colour is the shadow's by design, not a contamination of the art's edge). The edge
-    decontamination is skipped for such a part too (it would recolour the shadow to the art's colour)."""
+    decontamination is skipped for such a part too (it would recolour the shadow to the art's colour).
+
+    `matte` (ARC-DEV-3073): the colour of the generator background the cut-out was keyed from. A matte halo is the band pulled to that colour; a bevelled rim or a thin
+    light edge is darker or lighter than the interior by design, in any direction. With `matte` a band pixel counts as halo (its whole difference) only when at least
+    `MATTE_DIRECTION` of the difference points to the matte (the interior is that much farther from the matte than the pixel is), else as rim shading (`rim_pixels`, counted
+    as 0). `raw_mean_de` / `raw_p95_de` keep the undirected numbers. Without `matte` every difference counts, as before."""
     data, w, h = image.data, image.w, image.h
+    matte_lab = lab_of(matte) if matte is not None else None
     diffs: list[float] = []
+    raw: list[float] = []
+    rim = 0
     orphans = 0
     shadow = 0
     for i, a in enumerate(data[3::4]):
@@ -392,10 +419,24 @@ def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool =
             orphans += 1
             continue
         o = i * 4
-        diffs.append(delta_e(lab_of((data[o], data[o + 1], data[o + 2])), lab_of(inner)))
+        pixel_lab, inner_lab = lab_of((data[o], data[o + 1], data[o + 2])), lab_of(inner)
+        d = delta_e(pixel_lab, inner_lab)
+        raw.append(d)
+        if matte_lab is not None and delta_e(inner_lab, matte_lab) - delta_e(pixel_lab, matte_lab) < MATTE_DIRECTION * d:
+            # rim shading is darker or lighter than the interior by design, in the interior's own hue: the colour lies on a shade or tint ramp of the interior colour
+            # a few px inside; a fringe of another colour (a dark matte line, a grey fringe) does not and is gated whole (ARC-DEV-5158)
+            deep = nearest_opaque(data, w, h, x, y, 255, RIM_DEEP + radius, RIM_DEEP)
+            off = ramp_distance((data[o], data[o + 1], data[o + 2]), deep if deep is not None else inner)
+            if off <= RIM_PALETTE_DE:
+                rim += 1 if d > HALO_MEAN_DE else 0
+                d = 0.0
+            else:
+                d = max(d, off)
+        diffs.append(d)
     return {"band_pixels": len(diffs) + orphans, "measured": len(diffs), "orphans": orphans, "shadow_pixels": shadow,
             "mean_de": round(sum(diffs) / len(diffs), 3) if diffs else 0.0, "p95_de": round(percentile(diffs, 0.95), 3),
-            "max_de": round(max(diffs), 3) if diffs else 0.0}
+            "max_de": round(max(diffs), 3) if diffs else 0.0,
+            "raw_mean_de": round(sum(raw) / len(raw), 3) if raw else 0.0, "raw_p95_de": round(percentile(raw, 0.95), 3), "rim_pixels": rim}
 
 
 # --- despill and the spill gate (ARC-UI-4223) ---------------------------------------------------------------------------------------------
@@ -765,10 +806,12 @@ def sheet_reference(local_root: Path, materials: list[str]) -> dict:
     return {"sheet_sha256": digest, "materials": refs}
 
 
-def colour_lock(image: pngio.Image, reference: dict, strength: float = 1.0, force: bool = False) -> dict:
+def colour_lock(image: pngio.Image, reference: dict, strength: float = 1.0, force: bool = False, reach: float | None = None) -> dict:
     """Move the low frequencies of the colour of `image` (in place) to the sheet's material means (module text, step 6); returns the report."""
     if not 0.0 <= strength <= 1.0:
         raise FitError(f"--lock-strength {strength} must be between 0 and 1")
+    if reach is not None and not (math.isfinite(reach) and reach > 0):
+        raise FitError(f"--lock-reach {reach} must be a positive number (dE)")
     w, h, data = image.w, image.h, image.data
     names = list(reference["materials"])
     refs = [reference["materials"][n]["lab"] for n in names]
@@ -791,21 +834,35 @@ def colour_lock(image: pngio.Image, reference: dict, strength: float = 1.0, forc
         for c in range(3):
             sums[c][b] += labs[c][i]
         count[b] += 1
+    local = None
+    if reach is not None:  # the reach test reads the means over a few blocks (the weights' own smoothing), not one block's noise
+        smooth_sum = [tone_check.box_blur(plane, 2, bw, bh) for plane in sums]
+        smooth_count = tone_check.box_blur([float(n) for n in count], 2, bw, bh)
+        local = [tuple(smooth_sum[c][b] / smooth_count[b] for c in range(3)) if smooth_count[b] > 1e-6 else (0.0, 0.0, 0.0) for b in range(bw * bh)]
     assigned = [[0.0] * (bw * bh) for _ in names]
+    free = [0.0] * (bw * bh)  # blocks of a region of its own colour (reach): no shift
     totals = [[0.0, 0.0, 0.0, 0] for _ in names]  # the sums of the L*a*b* of each material's pixels and their number
     for b in range(bw * bh):
         if not count[b]:
             continue
         mean = (sums[0][b] / count[b], sums[1][b] / count[b], sums[2][b] / count[b])
         m = min(range(len(names)), key=lambda k, mean=mean: delta_e(mean, refs[k])) if len(names) > 1 else 0
+        if reach is not None and delta_e(local[b], refs[m]) > reach:
+            free[b] = 1.0
+            continue
         assigned[m][b] = 1.0
         for c in range(3):
             totals[m][c] += sums[c][b]
         totals[m][3] += count[b]
+    free_blocks = int(sum(free))
+    used_blocks = sum(1 for n in count if n)
+    if free_blocks and free_blocks > LOCK_FREE_MAX_SHARE * used_blocks:
+        raise FitError(f"--lock-reach leaves {free_blocks} of {used_blocks} blocks unlocked (limit {LOCK_FREE_MAX_SHARE:.0%}): the generation is off-tone, "
+                       "regenerate it")
     deltas = []
     for k, name in enumerate(names):
         if not totals[k][3]:
-            raise FitError(f"no part of the image is nearest to material {name!r}; check --material")
+            raise FitError(f"no part of the image is nearest to material {name!r}; check --material (or --lock-reach, which may have freed all its blocks)")
         mean = tuple(totals[k][c] / totals[k][3] for c in range(3))
         full_shift = tuple(refs[k][c] - mean[c] for c in range(3))
         shift_de = math.sqrt(sum(v * v for v in full_shift))
@@ -816,11 +873,12 @@ def colour_lock(image: pngio.Image, reference: dict, strength: float = 1.0, forc
                        "shift": [round(strength * v, 2) for v in full_shift], "shift_de": round(strength * shift_de, 2), "blocks": int(sum(assigned[k]))})
     # one smooth field of shifts: the material weights smoothed over a few blocks, normalised
     weights = [tone_check.box_blur(plane, 2, bw, bh) for plane in assigned]
+    free_weight = tone_check.box_blur(free, 2, bw, bh) if free_blocks else None  # an unlocked region blends to a zero shift
     total_pixels = sum(t[3] for t in totals)
     overall = [sum(deltas[k]["shift"][c] * totals[k][3] for k in range(len(names))) / total_pixels for c in range(3)]
     field = [[0.0] * (bw * bh) for _ in range(3)]
     for b in range(bw * bh):
-        norm = sum(wm[b] for wm in weights)
+        norm = sum(wm[b] for wm in weights) + (free_weight[b] if free_weight else 0.0)
         for c in range(3):
             field[c][b] = sum(weights[k][b] * deltas[k]["shift"][c] for k in range(len(names))) / norm if norm > 1e-6 else overall[c]
     if block == 1:
@@ -834,8 +892,8 @@ def colour_lock(image: pngio.Image, reference: dict, strength: float = 1.0, forc
             o = i * 4
             lab = pixel_lab(data[o], data[o + 1], data[o + 2])
             data[o], data[o + 1], data[o + 2] = from_lab(lab[0] + full[0][i], lab[1] + full[1][i], lab[2] + full[2][i])
-    return {"sheet_sha256": reference["sheet_sha256"], "strength": strength, "block": block, "materials": deltas,
-            "cutouts": {n: reference["materials"][n]["cutouts"] for n in names}}
+    return {"sheet_sha256": reference["sheet_sha256"], "strength": strength, "block": block, "materials": deltas, "reach": reach,
+            "free_blocks": free_blocks, "cutouts": {n: reference["materials"][n]["cutouts"] for n in names}}
 
 
 def hf_windows(w: int, h: int) -> list[tuple[int, int, int, int]]:
@@ -883,7 +941,7 @@ def hf_check(before: dict, after: dict) -> dict:
 
 def fit_image(source: pngio.Image, want: tuple[int, int], crop: tuple[int, int, int, int] | None = None, key: str = "none",
               reference: dict | None = None, strength: float = 1.0, force_lock: bool = False, min_speck: int = MIN_SPECK,
-              soft_shadow: bool = False, remove_spill: bool = False) -> tuple[pngio.Image, dict]:
+              soft_shadow: bool = False, remove_spill: bool = False, lock_reach: float | None = None) -> tuple[pngio.Image, dict]:
     """The whole pipeline on pixels; returns the master image and the report (no file is touched). Raises FitError; the gates are checked by `gates`."""
     report: dict = {}
     rect = source_rect(source.w, source.h, want, crop)
@@ -917,13 +975,14 @@ def fit_image(source: pngio.Image, want: tuple[int, int], crop: tuple[int, int, 
     report["specks_removed_px"] = remove_specks(master, min_speck)
     if reference is not None:
         before = hf_energy(master)
-        report["lock"] = colour_lock(master, reference, strength, force_lock)
+        report["lock"] = colour_lock(master, reference, strength, force_lock, lock_reach)
         report["hf"] = hf_check(before, hf_energy(master))
-    report["halo"] = edge_halo(master, soft_shadow=soft_shadow)  # what the pipeline made: the gate (the safety net below can only make the final edge better)
+    matte = tuple(report["key"]["colour"]) if "key" in report else None  # a keyed source: the background colour tells a matte halo from a rim shading
+    report["halo"] = edge_halo(master, soft_shadow=soft_shadow, matte=matte)  # what the pipeline made: the gate (the safety net below can only make the final edge better)
     report["master_decontaminated"] = 0 if soft_shadow else decontaminate(master, 255, EDGE_RADIUS)
     if spill_colour is not None:
         report["despill"] = despill(master, spill_colour)  # last: the safety net takes its colours from opaque art that may still carry the key
-    report["halo_final"] = edge_halo(master, soft_shadow=soft_shadow)
+    report["halo_final"] = edge_halo(master, soft_shadow=soft_shadow, matte=matte)
     if spill_colour is not None:
         report["spill"] = key_spill(master, spill_colour)  # of the master as written
     report["opaque_share"] = round(sum(1 for a in master.data[3::4] if a == 255) / (master.w * master.h), 5)
@@ -952,8 +1011,16 @@ def gates(report: dict, want: tuple[int, int], halo_limits: tuple[float, float] 
     if report["opaque_share"] < MIN_OPAQUE_SHARE:
         failures.append(f"the master is empty (opaque share {report['opaque_share']}, at least {MIN_OPAQUE_SHARE} needed): check the alpha or the key")
     if "hf" in report and not report["hf"]["within_tolerance"]:
-        failures.append(f"the colour lock changed the high-frequency energy by more than {HF_TOLERANCE:.0%}: {report['hf']['ratio']}")
+        failures.append(f"the colour lock changed the high-frequency energy by more than {HF_TOLERANCE:.0%}: {report['hf']['ratio']} "
+                        "(lower --lock-strength; a region of a colour of its own, such as a dome, takes --lock-reach DE)")
     return failures
+
+
+def batch_provenance_path(local_root: Path, batch: str, prompt: str) -> Path:
+    """ARC-DEV-3072: the record of an outbox image is the runner's `outbox/<batch>/<id>.provenance.json` (codex_batch) or, for an outbox filled by hand,
+    `provenance/<batch>/<id>.json` (prompt_library.py provenance); the runner's record is taken first, the hand-made layout is the fallback and the error's path."""
+    runner = local_root / "outbox" / batch / f"{prompt}.provenance.json"
+    return runner if runner.is_file() else local_root / "provenance" / batch / f"{prompt}.json"
 
 
 def load_source(args: argparse.Namespace, local_root: Path) -> tuple[Path, pngio.Image, dict | None]:
@@ -964,7 +1031,7 @@ def load_source(args: argparse.Namespace, local_root: Path) -> tuple[Path, pngio
         if not args.batch or not args.prompt:
             raise FitError("give --source FILE, or --batch B --prompt ID for an outbox image")
         path = local_root / "outbox" / args.batch / f"{args.prompt}.png"
-        provenance_path = Path(args.provenance) if args.provenance else local_root / "provenance" / args.batch / f"{args.prompt}.json"
+        provenance_path = Path(args.provenance) if args.provenance else batch_provenance_path(local_root, args.batch, args.prompt)
     if not path.is_file():
         raise FitError(f"source image {path} not found")
     try:
@@ -1014,12 +1081,15 @@ def run_fit(args: argparse.Namespace) -> dict:
         raise FitError("--crop needs X,Y,W,H")
     if not 0.0 <= args.lock_strength <= 1.0:
         raise FitError(f"--lock-strength {args.lock_strength} must be between 0 and 1")
+    lock_reach = getattr(args, "lock_reach", None)
+    if lock_reach is not None and not (math.isfinite(lock_reach) and lock_reach > 0):
+        raise FitError(f"--lock-reach {lock_reach} must be a positive number (dE)")
     materials = [m for m in args.material.split(",") if m] if args.material else []
     reference = sheet_reference(local_root, materials) if materials else None
     remove_spill = getattr(args, "despill", False)
     if remove_spill and getattr(args, "halo_limits", None):
         raise FitError("--halo-limits does not go with --despill: the spill gate replaces the halo limits")
-    master, report = fit_image(source, want, crop, args.key, reference, args.lock_strength, args.force_lock, args.min_speck, args.soft_shadow, remove_spill)  # type: ignore[arg-type]
+    master, report = fit_image(source, want, crop, args.key, reference, args.lock_strength, args.force_lock, args.min_speck, args.soft_shadow, remove_spill, getattr(args, "lock_reach", None))  # type: ignore[arg-type]
     halo_limits = tuple(float(v) for v in args.halo_limits.split(",")) if getattr(args, "halo_limits", None) else None
     if halo_limits is not None:
         if len(halo_limits) != 2 or not all(math.isfinite(v) and 0 < v for v in halo_limits):
@@ -1059,9 +1129,10 @@ def run_fit(args: argparse.Namespace) -> dict:
 
 def describe(report: dict) -> str:
     halo = report["halo"]
+    rim_note = f", rim shading {halo['rim_pixels']} px (undirected mean {halo['raw_mean_de']}, p95 {halo['raw_p95_de']})" if halo.get('rim_pixels') else ''
     lines = [f"{'DRY-RUN ' if report.get('dry_run') else ''}fit {report['part']} -> {report['size'][0]}x{report['size'][1]}  {report['gates']}",
              f"  alpha: {report['alpha']}  crop {report['crop']}  specks removed {report['specks_removed_px']} px  alpha crushed {report['alpha_crushed']}",
-             f"  halo: {halo['measured']} edge pixels, mean dE {halo['mean_de']} (limit {HALO_MEAN_DE}), p95 {halo['p95_de']} (limit {HALO_P95_DE}), orphans {halo['orphans']}; after the safety net p95 {report['halo_final']['p95_de']}"
+             f"  halo: {halo['measured']} edge pixels, mean dE {halo['mean_de']} (limit {HALO_MEAN_DE}), p95 {halo['p95_de']} (limit {HALO_P95_DE}), orphans {halo['orphans']}{rim_note}; after the safety net p95 {report['halo_final']['p95_de']}"
              + (f" (dE not gated: --despill; orphans of the master {report['halo_final']['orphans']})" if "spill" in report else "")]
     if "spill" in report:
         spill = report["spill"]
@@ -1124,6 +1195,7 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--key", default="none")
     f.add_argument("--material")
     f.add_argument("--lock-strength", type=float, default=1.0)
+    f.add_argument("--lock-reach", type=float, default=None, help="dE: a region farther than this from every named material (a dome of its own colour) is left unlocked")
     f.add_argument("--force-lock", action="store_true")
     f.add_argument("--halo-limits", help="MEAN,P95: a recorded override of the halo gate for a textured or hair-thin cut-out (capped; the safety net still recolours the band)")
     f.add_argument("--despill", action="store_true", help="a keyed cut-out of a thin or textured object: remove the key colour from the edge and gate the colour left instead of the halo dE")

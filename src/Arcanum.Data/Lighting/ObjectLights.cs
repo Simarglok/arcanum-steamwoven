@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
 
@@ -63,6 +65,7 @@ public static class ObjectLightReader
     internal const int OffsetXSlot = 2, OffsetYSlot = 3, FlagsSlot = 12, ArtSlot = 13, ColorSlot = 14, OverlayFlagsSlot = 15,
         OverlayArtSlot = 16, OverlayColorSlot = 17, ObjectFlagsSlot = 18, TypeFlagsSlot = 36;
     public const int OverlaySlots = 4;
+    private static readonly int[] OverlaySlotsChecked = [OverlayFlagsSlot, OverlayArtSlot, OverlayColorSlot];
     private const uint ObjectOffFlag = 0x2, InventoryFlag = 0x1000, NocturnalFlag = 0x4;
     private const int SceneryType = 3;
     /// <summary>The object type of an NPC (critter), the one that carries a light of its worn items.</summary>
@@ -108,20 +111,33 @@ public static class ObjectLightReader
 
     private static LightingFailure Collect(AreaSnapshot snapshot, List<ObjectLight> found, CancellationToken token)
     {
-        var tiles = new Dictionary<(long, long), uint>();
-        foreach (var tile in snapshot.Terrain) tiles[(tile.WorldX, tile.WorldY)] = tile.RawArt;
+        // ARC-WORLD-4984: the tile ART is looked up only under the core objects (a main-map window holds about 100 000 terrain records), and one
+        // field table serves every object; what each lookup returns is unchanged (the last terrain record of a cell, an object's last field of a slot).
+        var tiles = new Dictionary<(long, long), (uint Art, bool Found)>();
+        foreach (var o in snapshot.Objects)
+            if (o.Scope == AreaScope.Core && o.WorldX is { } atX && o.WorldY is { } atY) tiles.TryAdd((atX, atY), default);
+        foreach (var tile in snapshot.Terrain)
+        {
+            ref var under = ref CollectionsMarshal.GetValueRefOrNullRef(tiles, (tile.WorldX, tile.WorldY));
+            if (!Unsafe.IsNullRef(ref under)) under = (tile.RawArt, true);
+        }
         var listed = AreaDataOwner.ListedIds(snapshot.Objects);
+        var fields = new Dictionary<int, AreaFieldValue>();
         foreach (var o in snapshot.Objects)
         {
             token.ThrowIfCancellationRequested();
             if (o.Scope != AreaScope.Core || o.WorldX is not { } x || o.WorldY is not { } y) continue;
-            var fields = new Dictionary<int, AreaFieldValue>();
+            fields.Clear();
             foreach (var field in o.EffectiveFields) fields[field.Slot] = field;
             long? Number(int slot) => fields.TryGetValue(slot, out var v) && v.Presence == AreaPresence.Value ? v.Number : null;
             // An overlay array holds one word per slot 0..3; any other key or word count is refused below.
-            long? Element(int slot, int index) => fields.TryGetValue(slot, out var v) && v.Presence == AreaPresence.Array
-                ? v.Elements.FirstOrDefault(e => e.Key == index)?.Words[0] : null;
-            foreach (var slot in new[] { OverlayFlagsSlot, OverlayArtSlot, OverlayColorSlot })
+            long? Element(int slot, int index)
+            {
+                if (!fields.TryGetValue(slot, out var v) || v.Presence != AreaPresence.Array) return null;
+                foreach (var e in v.Elements) if (e.Key == index) return e.Words[0];
+                return null;
+            }
+            foreach (var slot in OverlaySlotsChecked)
                 if (fields.TryGetValue(slot, out var array) && array.Presence == AreaPresence.Array
                     && array.Elements.Any(e => e.Key is < 0 or >= OverlaySlots || e.Words.Count != 1)) return LightingFailure.LightRecordMalformed;
             var objectFlags = (uint)(Number(ObjectFlagsSlot) ?? 0);
@@ -130,7 +146,7 @@ public static class ObjectLightReader
             if (o.Type is >= 5 and <= 14 && listed.Contains(o.Key.ObjectIdSha256)) continue;
             var nocturnal = o.Type == SceneryType && ((uint)(Number(TypeFlagsSlot) ?? 0) & NocturnalFlag) != 0;
             // LT4: the ART flag of the tile under the object (0x5038C0: bit 8 of a tile ART, bit 25 of a facade), an outdoor tile.
-            var outdoor = tiles.TryGetValue((x, y), out var tileArt) && OutdoorArt(tileArt);
+            var outdoor = tiles[(x, y)] is { Found: true } under && OutdoorArt(under.Art);
             var offsetX = (int)(Number(OffsetXSlot) ?? 0); var offsetY = (int)(Number(OffsetYSlot) ?? 0);
             if (offsetX is < -StationaryLightReader.MaxOffset or > StationaryLightReader.MaxOffset || offsetY is < -StationaryLightReader.MaxOffset or > StationaryLightReader.MaxOffset)
                 return LightingFailure.LightRecordMalformed;

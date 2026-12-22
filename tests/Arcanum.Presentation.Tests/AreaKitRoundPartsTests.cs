@@ -13,7 +13,7 @@ public sealed class AreaKitRoundPartsTests
     {
         // The sixteen colleges, the four skill group buttons, the eight discipline buttons and the twelve small ringed buttons (ARC-UI-3347): nothing else, nothing twice (the lens rings are not round parts of the pages).
         var arts = AreaKitRoundParts.ArtNumbers;
-        Assert.AreEqual(16 + 4 + 8 + 12, arts.Count);
+        Assert.AreEqual(16 + 4 + 8 + 12 + 4 + 2, arts.Count);   // + Travel 813, compass 139, weapon 563, Take all 808 (ARC-UI-5204) and the menu strips' Next 321, Back 323 (ARC-UI-5203)
         foreach (var ring in new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824 }) Assert.IsNotNull(AreaKitRoundParts.Of(ring), $"ringed button {ring}");
         // The character sheet's plus and minus stand in the sheet's sockets, not as round parts.
         foreach (var socket in new[] { 23, 24, 770, 771 }) Assert.IsNull(AreaKitRoundParts.Of(socket), $"sheet button {socket}");
@@ -36,8 +36,43 @@ public sealed class AreaKitRoundPartsTests
             Assert.IsTrue(part.Cx - part.CutRadius > -slack && part.Cx + part.CutRadius < part.Width + slack, $"art {art}: the cut circle stays in the art's width");
             Assert.IsTrue(part.Cy - part.CutRadius > -slack && part.Cy + part.CutRadius < part.Height + slack, $"art {art}: the cut circle stays in the art's height");
             Assert.AreEqual(part.Radius + AreaKitRoundParts.Trim, part.CutRadius, 1e-6f);
-            Assert.IsTrue(Math.Abs(part.Cx - part.Width / 2f) < 2f && Math.Abs(part.Cy - part.Height / 2f) < 2f, $"art {art}: the ring is roughly centred");
+            // ARC-UI-5203: the menu strips' 321 and 323 keep the original's own drop shadow lower right inside the art, so their dome stands 2.00, 2.45 units up and left of the middle.
+            var roughly = art is 321 or 323 ? 2.6f : 2f;
+            Assert.IsTrue(Math.Abs(part.Cx - part.Width / 2f) < roughly && Math.Abs(part.Cy - part.Height / 2f) < roughly, $"art {art}: the ring is roughly centred");
         }
+    }
+
+    [TestMethod]
+    public void The_big_buttons_of_the_map_the_strip_and_the_loot_window_are_round_parts_with_the_big_button_kits_circles()
+    {
+        // ARC-UI-5204: the circles of big_button_kit.BUTTONS (the olive dome's face 26.63 plus the 1.5 black outline less Trim; the ringed buttons' outer circle); 808 is a ragged wooden ring cut by its own alpha.
+        var travel = AreaKitRoundParts.Of(813)!.Value;
+        Assert.AreEqual((57, 57, 27.51f, 28.05f), (travel.Width, travel.Height, travel.Cx, travel.Cy));
+        Assert.AreEqual(26.63f + 1.5f, travel.CutRadius, 1e-4f);
+        var compass = AreaKitRoundParts.Of(139)!.Value;
+        Assert.AreEqual((45, 45, 21.45f, 21.60f, 21.5f), (compass.Width, compass.Height, compass.Cx, compass.Cy, compass.CutRadius));
+        var weapon = AreaKitRoundParts.Of(563)!.Value;
+        Assert.AreEqual((35, 36, 17.60f, 17.60f, 18.0f), (weapon.Width, weapon.Height, weapon.Cx, weapon.Cy, weapon.CutRadius));
+        foreach (var art in new[] { 813, 139, 563 }) Assert.IsFalse(AreaKitRoundParts.Of(art)!.Value.Uncut, $"art {art} is cut at its circle");
+        foreach (var art in new[] { 813, 139, 563, 808 }) Assert.IsFalse(AreaKitRoundParts.IsSocketDome(art), $"art {art} is no socket dome (it is a button with its own ring)");
+    }
+
+    [TestMethod]
+    public void An_uncut_part_keeps_its_whole_face_and_casts_no_shadow_where_the_original_has_none()
+    {
+        var take = AreaKitRoundParts.Of(808)!.Value;
+        Assert.IsTrue(take.Uncut);
+        Assert.AreEqual((51, 50), (take.Width, take.Height));
+        // The ragged corner of the wooden ring lies outside the circle and is kept; the original paints no shadow beside Take all (nor the weapon button), so none is cast.
+        Assert.AreEqual(1f, AreaKitRoundParts.Coverage(take, 1, 1, .3f), "the corner of the art");
+        Assert.AreEqual(1f, AreaKitRoundParts.Coverage(take, take.Cx + take.CutRadius + 5, take.Cy, .3f), "beyond the circle");
+        Assert.IsTrue(take.Shadowless);
+        Assert.IsTrue(AreaKitRoundParts.Of(563)!.Value.Shadowless);
+        Assert.AreEqual(0f, AreaKitRoundParts.ShadowAt(take, take.Cx + take.CutRadius + 2, take.Cy + 2, .3f), "no shadow down and right of the circle");
+        foreach (var art in new[] { 813, 139 }) Assert.IsFalse(AreaKitRoundParts.Of(art)!.Value.Shadowless, $"art {art} keeps the runtime shadow beside the original's own");
+        Assert.AreEqual(0f, AreaKitRoundParts.ShadowAt(take, take.Cx, take.Cy, .3f), 1e-6f, "none on the face");
+        // A cut part loses its corner as before.
+        Assert.AreEqual(0f, AreaKitRoundParts.Coverage(AreaKitRoundParts.Of(139)!.Value, 0, 0, .3f));
     }
 
     [TestMethod]

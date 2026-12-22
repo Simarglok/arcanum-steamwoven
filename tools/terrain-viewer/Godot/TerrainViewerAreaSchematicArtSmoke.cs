@@ -154,6 +154,6 @@ public partial class ViewerToolsApp
             ? Math.Min(1, look.Frames[art].Length - 1) : 0;
         return WindowArtSmokeAsync("schematics", () => arts.Select(art => look.Frames[art][FrameOf(art)] as HdInterfaceTexture
             ?? throw new InvalidOperationException($"ARC-UI-1199 schematic window art smoke: art {art} is no interface texture")).ToArray(),
-            arts, panel.ArtView.DeviceScale, () => panel.ArtMode && panel._artView.Visible, new Vector2I(1600, 1200)); // the window's whole factor steps to 2 only from 1200 high
+            arts, () => panel.ArtMode && panel._artView.Visible);
     }
 }

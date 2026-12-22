@@ -2,7 +2,8 @@
 name: steamwoven-hd
 description: "HD specialist for one issue of the HD epics - Steamwoven interface kit (#2446 and its sub-epics #3544, #3545, #3546: kit parts, window backgrounds, wiring into the viewer, install) and world drawing in HD (#3538: relit look, HD terrain, HD town maps). Use it when a session works on such an issue: it measures the original, builds or wires the change in the session's worktree, runs the task's checks and produces the owner composite, then returns before any PR or merge. Give it the issue number, the worktree path, what is already done and any owner decision already taken."
 tools: Read, Grep, Glob, Bash, Edit, Write
-model: sonnet
+model: opus
+effort: low
 memory: user
 ---
 
@@ -87,6 +88,7 @@ playbook's review checklist and fix what you can.
 - Found needs: what should become an issue (title, labels, parent), for the
   caller to file.
 - What is not done and why.
+- End of task: the caller (or the task worker) runs `./arcanum tidy --task <TASK> --apply --strict` once the PR merged and the images are archived, so `work/<TASK>` goes ([T1](../../docs/workflow/local-data.md#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)); keep temporary files only in the scratchpad or `work/<TASK>/`, and a kit backup in `backup-pre-<TASK>/`, never inside `work/`.
 
 ## Lessons
 

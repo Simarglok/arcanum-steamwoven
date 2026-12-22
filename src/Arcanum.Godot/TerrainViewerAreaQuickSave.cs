@@ -188,7 +188,7 @@ public partial class TerrainViewerApp
         // Without a map-transfer table the notices are taken all the same, as a frame discards them.
         if (AreaAiHostNow() is { } host)
             foreach (var notice in host.TakeEnteredNotices())
-                if (notice.Cell is { } cell && _mapTransfers is not null) QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y), held: true);
+                if (notice.Cell is { } cell && _mapTransfers is not null) QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y), held: true, body: notice.Body);
         // ARC-SCRIPT-3721: the notices of the objects the map's open marked wait for the first AI frame, which a save may come before; they run here as that frame would (no load marks them again).
         if (_mapTransfers is not null)
         {
@@ -245,7 +245,7 @@ public partial class TerrainViewerApp
     {
         RecordEvidence(EvidenceCommand.QuickLoad); // ARC-GPAD-1376
         LoadGameShown(SaveLibrary.Latest() is { } latest ? SaveLibrary.Slot(latest.Name) : QuickSaveSlot, "F8 ", null,
-            SaveLibrary.Latest() is null ? AreaLoadMessageRoute.NotesOnly : AreaLoadMessageRoute.QuickKey, done: null);
+            SaveLibrary.Latest() is null ? AreaLoadMessageRoute.NotesOnly : AreaLoadMessageRoute.QuickKey, done: null, AreaLoadPicture.FrozenWindow); // ARC-UI-3505 (LS7): F8 fills nothing black, the old map stays
     }
 
     // ARC-UI-1504: the original shows the load screen for every successful load of a save, the map already open too (ledger LS4: every map open closes the map
@@ -335,6 +335,8 @@ public partial class TerrainViewerApp
         // A load supersedes a queued transfer; it waits only for a reset/reload.
         var busy = QuickBusyReason();
         if (busy is QuickBusy.NoActor or QuickBusy.Lifecycle or QuickBusy.MapLoading or QuickBusy.LoadPending) { SetQuickStatus(prefix + "quick load refused: " + Describe(busy)); return false; }
+        // ARC-UI-5101 (FW5): every load closes the Fate Point window first, a failed one too (0x542200, the first line of 0x5432B0).
+        if (FateOpen && messages != AreaLoadMessageRoute.NotesOnly) CloseFate(); // NotesOnly: F8 with no save listed returns before the loader (no load)
         // ARC-DEV-168 (B35): F8 says it is loading before it reads (0x549770, message 5061).
         if (messages is AreaLoadMessageRoute.QuickKey or AreaLoadMessageRoute.NotesOnly) PostMessage(AreaSaveMessages.Note(SaveMessageTexts(), AreaSaveMessages.Loading), "load note");
         var maps = AreaRuntimes();

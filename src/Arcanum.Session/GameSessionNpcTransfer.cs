@@ -61,6 +61,9 @@ public sealed partial class GameSessionOwner
         if (kind is not { } holderKind) return RejectItem(GameSessionFailure.UnknownHolder);
         if (_hero is null) return RejectItem(GameSessionFailure.GoldUnavailable);
         var piles = HolderPiles(npc, holderKind).ToArray();
+        // ARC-DEV-4901 (GH1): a stack named by the caller is used as given (0x464830 with the source stack passed), so a pile of the NPC's own list (the loot window, Take all) is
+        // taken even when the handle reads another stack.
+        if (pile is not null && !piles.Any(found => found.Entity == pile)) piles = HolderPiles(npc, holderKind, ownList: true).ToArray();
         if (pile is not null && !piles.Any(found => found.Entity == pile)) return RejectItem(GameSessionFailure.ItemNotAvailable);
         if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         var chosen = pile is null ? piles.Select(found => ((string Entity, int Quantity, SessionItemFacts? Facts)?)found).FirstOrDefault() : piles.First(found => found.Entity == pile);
@@ -84,8 +87,10 @@ public sealed partial class GameSessionOwner
         var (freshRefusal, fresh) = BeginFreshHeroGold(scripts, salePayment);
         if (freshRefusal is { } refusedFresh) return insert.Refused(refusedFresh);
         // ARC-WORLD-1132: a hero with no gold pile and no free grid place for one gets no coins, the new pile stays on the ground (so it does when the get script skipped the default).
+        // ARC-SCRIPT-4998 (CIM3): the insert check answers the weight first (0x466510): an already overloaded hero's first pile is refused as too heavy (101) and stays on the hero's tile.
+        var overloaded = _inventory.Gold == 0 && HeroOverloaded();
         GoldGround? ground = null;
-        if (HeroGoldNeedsGround() || fresh is { Declined: true })
+        if (overloaded || HeroGoldNeedsGround() || fresh is { Declined: true })
         {
             var failure = PlanGoldGround(pile.Facts?.Kind ?? SessionHeroGrid.GoldKind, out var planned, !emptied && !_inventory.Piles.ContainsKey(pile.Entity) ? 1 : 0);
             if (failure != GameSessionFailure.None) return insert.Refused(FreshRefused(fresh, RejectItem(failure)));
@@ -100,6 +105,7 @@ public sealed partial class GameSessionOwner
         if (ground is { } onGround) LeaveGoldOnGround(onGround, count);
         else _inventory.Gold = (int)Math.Min(int.MaxValue, (long)_inventory.Gold + count);
         Revise();
+        if (overloaded && ground is not null && fresh is not { Declined: true }) NoteItemRefused(SessionInsertVerdict.TooHeavy);
         return EndFreshHeroGold(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, pile.Entity, null, Version)), fresh, ground is null);
     }
 
@@ -108,7 +114,7 @@ public sealed partial class GameSessionOwner
     /// ARC-DEV-179, ledger GM1): the source's call credits the destination whether or not a source exists, and the hero's gold grows with no
     /// insert check when the hero already holds a gold stack; a hero without one gets a new gold object moved in through the insert path (0x4617F0), whose
     /// room test (ARC-WORLD-1132) leaves the pile on the hero's tile (<see cref="InventoryMutationResult.Item"/> names it) when the grid has no place for it, the
-    /// call still succeeding (gold weighs nothing, so only the room is checked). Refused before any effect: a negative count (<see cref="GameSessionFailure.InvalidItem"/>), the version, no hero to hold
+    /// call still succeeding (gold weighs nothing, so only the room is checked, and a first pile for an already overloaded hero is refused as too heavy, ARC-SCRIPT-3993). Refused before any effect: a negative count (<see cref="GameSessionFailure.InvalidItem"/>), the version, no hero to hold
     /// gold (<see cref="GameSessionFailure.GoldUnavailable"/>), a sum past 32 bits (<see cref="GameSessionFailure.BudgetExceeded"/>), the
     /// revision. A count of 0 changes nothing. One revision.
     /// ARC-SCRIPT-2910: the new pile's get (4) and insert-item (21) scripts run through <paramref name="scripts"/> with the hero as the triggerer (<see cref="BeginFreshHeroGold"/>): a get script that skips the default leaves the pile on the hero's tile, and a prototype with such a script and no host refuses the call (<see cref="GameSessionFailure.ItemScriptUnsupported"/>).
@@ -126,8 +132,10 @@ public sealed partial class GameSessionOwner
         var (freshRefusal, fresh) = BeginFreshHeroGold(scripts);
         if (freshRefusal is { } refusedFresh) return refusedFresh;
         // ARC-WORLD-1132: no pile and no free grid place for one: the new pile lies on the hero's tile (a plain created object) and the call succeeds (so it does when the get script skipped the default).
+        // ARC-SCRIPT-3993 (CIM3): the insert check answers the weight first (0x466510): gold weighs 0, so only an already overloaded hero is refused (101), and only for a first pile.
+        var overloaded = _inventory.Gold == 0 && HeroOverloaded();
         GoldGround? ground = null;
-        if (HeroGoldNeedsGround() || fresh is { Declined: true })
+        if (overloaded || HeroGoldNeedsGround() || fresh is { Declined: true })
         {
             var failure = PlanGoldGround(SessionHeroGrid.GoldKind, out var planned);
             if (failure != GameSessionFailure.None) return FreshRefused(fresh, RejectItem(failure));
@@ -138,7 +146,7 @@ public sealed partial class GameSessionOwner
         else _inventory.Gold += count;
         Revise();
         // ARC-SCRIPT-3957 (CIM4): a new pile with no free place has the room message; one its get script declined has none.
-        if (ground is not null && fresh is not { Declined: true }) NoteItemRefused(SessionInsertVerdict.NoRoom);
+        if (ground is not null && fresh is not { Declined: true }) NoteItemRefused(overloaded ? SessionInsertVerdict.TooHeavy : SessionInsertVerdict.NoRoom);
         return EndFreshHeroGold(new(GameSessionDisposition.Changed, GameSessionFailure.None, left, null, Version), fresh, ground is null);
     }
 
@@ -203,6 +211,8 @@ public sealed partial class GameSessionOwner
         if (NpcPile(from) is not { } source || source.Quantity < count) return RejectItem(GameSessionFailure.GoldShort);
         var emptied = source.Quantity == count;
         var target = NpcPile(to);
+        // ARC-DEV-4901: both NPCs read one shared stack: the original spends from it and adds to it again (0x464830), so it keeps its coins (a move of the whole stack would destroy it in the original and lose the coins; stated limit, GH9) and nothing is made from nothing.
+        if (target is { } same && same.Entity == source.Entity) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (target is { } grown && (long)grown.Quantity + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (emptied && !_durability.Records.ContainsKey(source.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         // The pile records after the move: the source's goes when it is destroyed or stays when it keeps coins, the target's is added unless held.
@@ -447,8 +457,8 @@ public sealed partial class GameSessionOwner
         if (scripts is null && (wornPoints.Count > 0 || wieldOff || removeOwn || insertOwn || wieldOn)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // The script host answers for the shown map's rows, so the scripts of an item whose row is another map's seed row are not run: refused, never moved with a script skipped.
         if (held.Origin is { } rowMap && rowMap != _actor.Map && carried is null && (wieldOff || removeOwn || insertOwn || wieldOn)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
-        // ARC-MAGIC-022: a worn item with the item spells mark would leave without its unwear (0x4CBFC0).
-        if (_equipment.SlotOf(item) is { } markedIn && _equipment.Worn[markedIn].ItemSpells) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
+        // ARC-MAGIC-022: a worn item with the item spells mark would leave without its unwear (0x4CBFC0). ARC-UI-2570: the sale onto a merchant's slot gives the host (its unwear step).
+        if (_equipment.SlotOf(item) is { } markedIn && _equipment.Worn[markedIn].ItemSpells && !(slotPoints is not null && triggers is not null)) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
         // ARC-MAGIC-022: the removal ends the item's runs and runs its drop (IU9) only through an item trigger host.
         if (triggers is null && HasItemRuns(item)) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
         // ARC-WORLD-085: the host's insert check for the NPC sees the item's weight facts.
@@ -754,7 +764,7 @@ public sealed partial class GameSessionOwner
         /// <summary>The result with the created object's script runs, lines and answer added after its own.</summary>
         internal InventoryMutationResult Apply(InventoryMutationResult result)
         {
-            if (OnGround) result = result with { Verdict = RefusedVerdict, DeclinedBy = Declined ? SessionScriptPoint.Get : result.DeclinedBy };
+            if (OnGround) result = result with { Verdict = RefusedVerdict, DeclinedBy = Declined ? SessionScriptPoint.Get : result.DeclinedBy, OnTile = true };
             if (Failure != GameSessionFailure.None && result.Failure == GameSessionFailure.None) result = result with { Failure = Failure };
             return Runs.Count == 0 ? result
                 : result with { Scripts = [.. result.Scripts, .. Runs], Messages = [.. result.Messages, .. Messages], InsertScript = result.InsertScript ?? Insert };
@@ -909,6 +919,8 @@ public sealed partial class GameSessionOwner
                 : CreateMadeItem(new(entity, kind, holder == SessionHolderKind.Container ? SessionCreatePlace.ContainerList : SessionCreatePlace.NpcList, weight, Holder: npc));
             if (!hero && !merging && lying is null) StoreInsertPlace(npc, made.Entity, container: holder == SessionHolderKind.Container);
             if (lying is not null) { report.OnGround = true; report.Declined = declined; report.RefusedVerdict = refusedVerdict; }
+            // ARC-SCRIPT-3232 (ledger CIM2, NT2): the hero refused at the insert check is shown the original's message (0x4673F0), as for the hero's created item and gold pile; a get script's skip default shows none.
+            if (lying is not null && hero && !declined && refusedVerdict is { } shown) NoteItemRefused(shown);
             if (runs is not null)
             {
                 // The object is listed (or lies on the tile) with its quantity: the caller's records are written, then the insert-item script of a listed object runs at its line, and a merged object is destroyed after it.
@@ -952,8 +964,11 @@ public sealed partial class GameSessionOwner
 
     // The holder's gold piles in its list order (ARC-WORLD-101: a container's too, when it did not spill, with the piles a barter or a
     // regeneration added to it).
-    private IEnumerable<(string Entity, int Quantity, SessionItemFacts? Facts)> HolderPiles(string holder, SessionHolderKind kind)
+    private IEnumerable<(string Entity, int Quantity, SessionItemFacts? Facts)> HolderPiles(string holder, SessionHolderKind kind, bool ownList = false)
     {
+        // ARC-DEV-4901 (ledger GH1..GH4, Original): the critter's gold is the stack its handle names, whoever lists it; its own list is not looked at.
+        if (!ownList && kind == SessionHolderKind.Npc && SharedGoldPile(holder) is { } named) { yield return named.Pile; yield break; }
+        if (!ownList && kind == SessionHolderKind.Npc && SharedGoldHandleActive(holder, out _)) yield break;
         foreach (var (map, seed) in _inventory.Seeds)
             if (seed.Holders.TryGetValue(holder, out var row) && row.Kind == kind && (kind == SessionHolderKind.Npc || SpillCell(map, seed, holder) is null))
                 foreach (var entity in row.Items)
@@ -962,6 +977,30 @@ public sealed partial class GameSessionOwner
         if (kind == SessionHolderKind.Npc || _inventory.Lists.IsContainer(holder))
             foreach (var item in _inventory.AddedTo(holder))
                 if (item.Kind.Type == SessionItemType.Gold) yield return (item.Entity, _inventory.Piles[item.Entity], null);
+    }
+
+    // ARC-DEV-4901: the stale gold handle of an NPC the Original setting reads through: the handle of its seed row, until a real gold insert repairs it (GH4: a gold
+    // pile the session added to the NPC; the added piles are saved, so the repair is kept without a schema step).
+    private bool SharedGoldHandleActive(string npc, out string? handle)
+    {
+        handle = null;
+        if (!_rules.Items.StaleGoldHandleSharesStack) return false;
+        foreach (var seed in _inventory.Seeds.Values)
+            if (seed.Holders.TryGetValue(npc, out var row) && row.Kind == SessionHolderKind.Npc && row.StaleGoldHandle is { } named) handle = named;
+        return handle is not null && !_inventory.AddedTo(npc).Any(item => item.Kind.Type == SessionItemType.Gold);
+    }
+
+    // The pile the handle names, with the holder that lists it (its parent). Null when no handle is active, or when the stack is gone (destroyed, taken, dropped or not in an
+    // attached seed): the original then reads a dead or released object (GH8 F0, case a: the destroyed stack's phantom amount; case b: a released slot), which is not modelled;
+    // the NPC then has no gold, and its next pile is a new one that repairs the handle (GH3, GH4).
+    private ((string Entity, int Quantity, SessionItemFacts? Facts) Pile, string Parent)? SharedGoldPile(string npc)
+    {
+        if (!SharedGoldHandleActive(npc, out var handle) || handle is null || _inventory.Taken.Contains(handle) || Dropped(handle)) return null;
+        foreach (var seed in _inventory.Seeds.Values)
+            if (seed.Items.TryGetValue(handle, out var item) && item.Facts is { Kind.Type: SessionItemType.Gold } facts &&
+                seed.Holders.Values.FirstOrDefault(row => row.Kind == SessionHolderKind.Npc && row.Items.Contains(handle)) is { } parent)
+                return ((handle, _inventory.Piles.TryGetValue(handle, out var tracked) ? tracked : facts.Quantity ?? 0, facts), parent.Entity);
+        return null;
     }
 
     // ARC-SCRIPT-2827: the script host answers for the rows of a holder the shown map's seed lists with the point. ARC-WORLD-3215: and for a companion carried here (listed with the point by its

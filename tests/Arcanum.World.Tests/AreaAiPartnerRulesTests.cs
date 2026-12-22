@@ -3,31 +3,13 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-// ARC-WORLD-4183 (ledger FG6, FG9): the follower's exchange window holds no partner, every other talk or trade keeps its one.
+// ARC-WORLD-4184 (ledger FG6, FG9, FG13, GT139): only an open dialog holds its speaker; a barter or item service holds nobody, in both rule modes.
 [TestClass]
 public sealed class AreaAiPartnerRulesTests
 {
     [TestMethod]
-    public void A_dialog_speaker_is_the_partner() => Assert.AreEqual("npc:a", AreaAiPartnerRules.Partner("npc:a", null, false, null));
+    public void A_dialog_speaker_is_the_partner() => Assert.AreEqual("npc:a", AreaAiPartnerRules.Partner("npc:a"));
 
     [TestMethod]
-    public void A_merchants_barter_holds_the_merchant_with_or_without_the_dialog_under_it()
-    {
-        Assert.AreEqual("npc:m", AreaAiPartnerRules.Partner(null, "npc:m", false, null));
-        Assert.AreEqual("npc:m", AreaAiPartnerRules.Partner("npc:m", "npc:m", false, null));
-    }
-
-    [TestMethod]
-    public void A_followers_exchange_window_holds_nobody_even_over_its_dialog()
-    {
-        Assert.IsNull(AreaAiPartnerRules.Partner(null, "npc:f", true, null));
-        Assert.IsNull(AreaAiPartnerRules.Partner("npc:f", "npc:f", true, null));
-    }
-
-    [TestMethod]
-    public void An_item_service_holds_its_merchant_and_nothing_open_holds_nobody()
-    {
-        Assert.AreEqual("npc:s", AreaAiPartnerRules.Partner(null, null, false, "npc:s"));
-        Assert.IsNull(AreaAiPartnerRules.Partner(null, null, false, null));
-    }
+    public void Nothing_open_or_only_a_barter_or_item_service_open_holds_nobody() => Assert.IsNull(AreaAiPartnerRules.Partner(null));
 }

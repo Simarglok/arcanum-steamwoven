@@ -121,7 +121,7 @@ public sealed class AreaKnockbackHost : IAiKnockbackWorld, IGoalStepHost
     }
 
     /// <summary>Every knockback is given up (a map change, a window move, a quick load, a replaced session): the runs end at level 6 and the objects stay where they stand.</summary>
-    public void LoseAll(string why)
+    public void LoseAll()
     {
         foreach (var slide in _slides.Values.ToArray())
         {

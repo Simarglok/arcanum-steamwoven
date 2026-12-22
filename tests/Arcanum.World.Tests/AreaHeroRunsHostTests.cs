@@ -103,6 +103,9 @@ public sealed class AreaHeroRunsHostTests
         public CellCoord? ApproachTile(string target, int range) => ApproachOnTarget && range == 0 ? Npc : new(Npc.X - 1, Npc.Y);
         public void OpenDialog(string target) => Dialogs.Add(target);
         public readonly List<string> Uses = [];
+        public bool UsePaid = true;
+        public readonly List<string> UseCharges = [];
+        public bool ChargeUse(string target) { UseCharges.Add(target); return UsePaid; }
         public void UseObject(string target) => Uses.Add(target);
         public readonly List<string> Pickups = [];
         public void PickUpObject(string target) => Pickups.Add(target);
@@ -1073,6 +1076,24 @@ public sealed class AreaHeroRunsHostTests
 
     // ARC-DEV-174 (MIG13 S11b): the hero's use as a run of the table.
 
+    // ARC-WORLD-3987 (GT125): the use node pays its 2 action points first; a refusal ends the run with no use.
+    [TestMethod]
+    public void TheUseNodeChargesBeforeTheUseAndAnUnpaidUseEndsTheRunWithoutIt()
+    {
+        using var f = new Fixture();
+        f.Host.Use("obj:1", container: false, run: true);
+        f.Run(5_000);
+        CollectionAssert.AreEqual(new[] { "obj:1" }, f.Feet.UseCharges, "paid: charged once");
+        CollectionAssert.AreEqual(new[] { "obj:1" }, f.Feet.Uses, "paid: the use goes on");
+        using var g = new Fixture();
+        g.Feet.UsePaid = false;
+        g.Host.Use("obj:1", container: false, run: true);
+        g.Run(5_000);
+        CollectionAssert.AreEqual(new[] { "obj:1" }, g.Feet.UseCharges);
+        Assert.AreEqual(0, g.Feet.Uses.Count, "unpaid: no use");
+        Assert.IsNull(g.Host.UseRun, "unpaid: the run ended");
+    }
+
     [TestMethod]
     public void AUseStartsGoalThirtyEightOfThePcAtPriorityThree()
     {
@@ -1286,6 +1307,20 @@ public sealed class AreaHeroRunsHostTests
         Assert.AreEqual(0, f.Feet.NoWalkEnds.Count);
     }
 
+    // ARC-COMBAT-2560: a priority-4 run (the attempt spell 27) refuses the click's level-3 interrupt; the click's Shift then sets 0x100 on that run.
+    [TestMethod]
+    public void APriorityFourRunRefusesTheClicksInterruptAndTheClicksShiftSetsNoWalkOnIt()
+    {
+        using var f = new Fixture();
+        Assert.IsTrue(f.Host.Cast(7, "npc:1"));
+        f.Run(100);
+        Assert.AreEqual(GoalType.AttemptSpell, f.Host.CastRun!.Bottom.Goal);
+        Assert.IsFalse(f.Host.Use("obj:1", container: false, run: false));
+        Assert.IsTrue(f.Host.LastStartInterruptRefused);
+        f.Host.ApplyClickFlags(shift: true, nearOccupied: true);
+        Assert.AreEqual(GoalRunFlags.NoWalk | GoalRunFlags.NearOccupied, f.Host.CastRun!.Flags & (GoalRunFlags.NoWalk | GoalRunFlags.NearOccupied));
+    }
+
     [TestMethod]
     public void TheClicksRunningFlagIsRefusedAtEncumbranceFour()
     {
@@ -1314,6 +1349,21 @@ public sealed class AreaHeroRunsHostTests
         f.Run(700);
         CollectionAssert.AreEqual(new[] { "swing", "hit" }, f.Feet.Attacks);
         Assert.IsNull(f.Host.AttackRun, "nothing repeats: the run is over");
+    }
+
+    [TestMethod]
+    public void AShiftClickThatJoinsAnAttackWalkEndsItAtTheNextStepAndTellsTheViewer()
+    {
+        // ARC-COMBAT-2633 (GT148, GT213): the attack walk's step start refuses run flag 0x100, the run ends, and the viewer hears NoWalkStep (its Shift notice) instead of a bare cleared attack.
+        using var f = new Fixture();
+        f.Feet.Npc = new(130, 100);
+        Assert.IsTrue(f.Host.Attack("atk:npc:1", run: false));
+        f.Run(60);
+        Assert.IsNotNull(f.Host.AttackRun, "the walk toward the target began");
+        f.Host.ApplyClickFlags(shift: true, nearOccupied: false);
+        f.Run(1500);
+        Assert.IsNull(f.Host.AttackRun, "the Shift flag ended the walk");
+        CollectionAssert.Contains(f.Feet.Attacks, "ends NoWalkStep");
     }
 
     [TestMethod]

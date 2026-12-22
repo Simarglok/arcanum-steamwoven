@@ -308,10 +308,16 @@ public static class SteamwovenKitTable
 
     /// <summary>The centre of the ring's opening in the part's master px: the circle fitted to the inner edge of its brass (<c>tools/steamwoven_ui/sheet_tab_kit.py measure</c>: the half rise of each ray's brightness, 73.9 px = 20.5 units in radius). The generated ring's inner shadow was thick at the lower right; <c>sheet_tab_kit.py ring</c> makes the brass edge and the opening concentric, so the circle stands within 0.2 px of the enclosed pocket's centre (98.75, 95.94).</summary>
     /// <summary>
-    /// The glyph's shift from the face's corner, in original units. The plates were made concentric (their dome in the middle of the canvas, 19.5 units), the original's dome stands at 19.83 by 19.78 in its 39-unit art, and the glyph
-    /// layers keep the art's own places: drawn with the plate they would lie 0.33 right and 0.28 below where the original has them against the dome. The shift puts the glyph where the original has it against the dome.
+    /// ARC-UI-4944 (option A): the plates are moved in their canvas so that the dome the eye sees (the dark disc with its lit rim, <c>centring_check.visible_dome</c>) stands on the middle of the canvas, where the socket is laid; the plate's alpha circle
+    /// (the cut) is then this far from the middle, in original units (<c>sheet_tab_kit.py to-socket</c> prints the move).
     /// </summary>
-    public const double SheetTabGlyphShiftX = -0.33, SheetTabGlyphShiftY = -0.28;
+    public const double SheetTabPlateMoveX = -0.16, SheetTabPlateMoveY = -0.25;
+
+    /// <summary>
+    /// The glyph's shift from the face's corner, in original units. The plates' alpha circle stands at the middle of the canvas (19.5 units) plus <see cref="SheetTabPlateMoveX"/>, the original's dome stands at 19.83 by 19.78 in its 39-unit art, and the glyph
+    /// layers keep the art's own places: drawn with the plate they would lie where the original has them against the dome plus the plate's move. The shift puts the glyph where the original has it against the dome (the plate's alpha circle).
+    /// </summary>
+    public const double SheetTabGlyphShiftX = -0.49, SheetTabGlyphShiftY = -0.53;
 
     public const double SheetTabRingOpeningX = 98.62, SheetTabRingOpeningY = 96.41;
 
@@ -416,9 +422,9 @@ public static class SteamwovenKitTable
     };
 
     /// <summary>ARC-UI-4391: the two round buttons of the bottom strip of the two-strip screens, art 323 (Back) and 321 (Next), 61 x 61 units, their top left in units from the strip's corner (the strip starts at <see cref="TwoStripBodyBottomUnits"/>), and where
-    /// the visible dome of each stands against the middle of its art (units): the circle fitted to the edge of the dome (the olive face and its lit rim, up to the black gap) of the pack's frames, 244 px, over thresholds 10 to 24 and states idle and pressed
-    /// (the hover frame is within 0.2 unit). The two frames differ by 0.26 and 0.37 unit and by 1.2 units in radius (Back 26.4, Next 25.2): the pack's redraw, not the original's, whose two frames are the same picture.</summary>
-    public static readonly (double X, double Y) MenuBackButton = (69.0, 55.0), MenuNextButton = (675.0, 55.0), MenuBackDisc = (-1.98, -2.49), MenuNextDisc = (-2.24, -2.86);
+    /// the dome of each stands against the middle of its art (units). ARC-UI-5203: the buttons are the kit's <c>plate.backbut</c> and <c>plate.nextbut</c> (<see cref="RingFaces"/>), cut on the original's face circle (centre 28.50, 28.05 of 61, <c>big_button_kit.py</c>), so
+    /// both domes stand at -2.00, -2.45 units from the art's middle (they were -1.98, -2.49 and -2.24, -2.86 on the pack's two redraws, whose frames the viewer still draws where the set lacks the plates).</summary>
+    public static readonly (double X, double Y) MenuBackButton = (69.0, 55.0), MenuNextButton = (675.0, 55.0), MenuBackDisc = (-2.00, -2.45), MenuNextDisc = (-2.00, -2.45);
 
     /// <summary>ARC-UI-3260 (slice 2 of the hardware batch, kit.json: <c>board.charcreatetopbar</c> art 336, <c>board.charcreatebottombar</c> art 335): the hardware parts of the two strips of every two-strip screen, at the master positions of
     /// <c>tools/steamwoven_ui/hardware_build.py</c>'s placements in its draw order (the top strip's rivets are the HUD top strip's own part). A screen is drawn from the kit only with every one of them in the set.</summary>
@@ -437,7 +443,7 @@ public static class SteamwovenKitTable
     /// <summary>
     /// ARC-UI-3038 (census M05, M06, BD-G): the two-strip screens' kit parts. The screen is the original's 800 × 600 plate (the column menu's fitted plate, <see cref="SteamwovenColumnMenu"/>): the top strip over the first 41 units, the body
     /// over the 400 units of its own 800 × 400 window and the bottom strip over the last 159 (the family's geometry, <see cref="TwoStripBodyTopUnits"/> and <see cref="TwoStripBodyBottomUnits"/>); the master heights 150 + 1440 + 570
-    /// make the plate's 2160. The strips are drawn scaled into their 41 and 159 units like the HUD strips (their master heights are the provisional 150 and 570, SWI-LAY-7's open exception), so the window's own content keeps the
+    /// make the plate's 2160. The strips are drawn scaled into their 41 and 159 units like the HUD strips (their master heights are the decided 150 and 570, SWI-LAY-10), so the window's own content keeps the
     /// positions of the original's body.
     /// </summary>
     public static IReadOnlyDictionary<SteamwovenKitScreen, SteamwovenKitScreenSpec> Screens { get; } = new Dictionary<SteamwovenKitScreen, SteamwovenKitScreenSpec>
@@ -510,6 +516,10 @@ public static class SteamwovenKitTable
         [299] = "plate.sm_rightarrow", [757] = "plate.mpcycleleftbutton", [758] = "plate.mpcyclerightbutton",
         [338] = "plate.pd_lil_butt", [339] = "plate.inven_lil_butt", [340] = "plate.tiny_butt",
         [823] = "plate.lil_accept", [824] = "plate.lil_cancel",
+        // ARC-UI-5204 (#3271, big_button_kit.py): the world map's Travel and compass buttons, the bottom strip's magick weapon button and the loot window's Take all; no socket domes (their rings are their own, or the background's), the round-part shadow.
+        [813] = "plate.maptravelbut", [139] = "plate.navbutton", [563] = "plate.magickweapon_butt", [808] = "plate.takeallbutt",
+        // ARC-UI-5203 (#3271, big_button_kit.py): the two round buttons of the menu screens' bottom strip, drawn over their rings (they are no socket domes: the face carries its own black outline and the round-part shadow).
+        [321] = "plate.nextbut", [323] = "plate.backbut",
     };
 
     /// <summary>
@@ -531,6 +541,17 @@ public static class SteamwovenKitTable
         [364] = new(SteamwovenKitWindow.Schematic, "plate.mechanical_tab", 96, 144),
         [368] = new(SteamwovenKitWindow.Schematic, "plate.smithy_tab", 96, 144),
         [369] = new(SteamwovenKitWindow.Schematic, "plate.theraputics_tab", 96, 144),
+    };
+
+    /// <summary>
+    /// ARC-UI-5230 (#3311, <c>tools/steamwoven_ui/flat_button_kit.py</c>): the two flat dark buttons that stand in no kit window, by the art they show: the Fate button 293 (the toggles of the Fate window and of the Sleep window, 18 x 13 units; idle and pressed, no hover
+    /// frame: the original's two-frame art shows frame 0 when hovered) and the End Turn button 297 (the combat lamp panel's, 31 x 15 units; idle, pressed, hover), each the plate part and its master size. Like <see cref="RingFaces"/> they need no kit background: they are the
+    /// kit's while the Steamwoven look is on and the set holds the idle face at that size. The choose scrolls 320, 324 and 325 are not here: no window of the game draws them (the census has no row and no function reads the arts).
+    /// </summary>
+    public static IReadOnlyDictionary<int, SteamwovenKitFlatSpec> FlatFaces { get; } = new Dictionary<int, SteamwovenKitFlatSpec>
+    {
+        [293] = new("plate.fatebut", 66, 48),
+        [297] = new("plate.endturn_but", 114, 54),
     };
 
     /// <summary>The glyph part of the bar button <paramref name="button"/> showing <paramref name="art"/>, or null when the art has none.</summary>
@@ -701,7 +722,7 @@ public static class SteamwovenKitComposer
     /// <summary>
     /// ARC-UI-3038 (census M05, M06): the kit parts of a two-strip screen on its plate in the window: the top strip, the body background and the bottom strip, each with its rectangle in device pixels. The plate is the column menu's fitted
     /// 800 × 600 (<paramref name="plan"/>: its zone and its device pixels per unit); the strips and the body meet at edges rounded from their unit positions (41 and 441, halves up) and together are exactly the plate (no gap), the strips scaled into
-    /// their rows, the body exactly its own 800 × 400. The strip arts must be the composition's 2880 px wide at the step (their heights are the provisional 150 and 570 master px and are not checked, as the HUD strips'); the body must be
+    /// their rows, the body exactly its own 800 × 400. The strip arts must be the composition's 2880 px wide at the step (their heights are the decided 150 and 570 master px and are not checked, as the HUD strips'); the body must be
     /// 2880 × 1440. A part the set lacks or holds at another size makes the whole screen missing and names it, so the viewer draws the screen's own art whole (SWI-RUN-3): a half kit, half original screen never happens.
     /// </summary>
     /// <summary>ARC-UI-3041: the device offset of a body joint at <paramref name="masterX"/> master px (3.6 an original unit) on a plate <paramref name="plateHeight"/> device px high (600 units), halves up, in exact integer arithmetic.</summary>
@@ -883,6 +904,13 @@ public static class SteamwovenKitComposer
     public static SteamwovenKitFace? WindowFace(SteamwovenKitSet set, int art) =>
         SteamwovenKitTable.WindowFaces.TryGetValue(art, out var spec) && Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) is { } idle ? Faces(set, spec.Part, idle) : null;
 
+    /// <summary>
+    /// ARC-UI-5230: the kit faces of the flat button shown with <paramref name="art"/> (<see cref="SteamwovenKitTable.FlatFaces"/>), or null when the set has no idle face at the table's size at the step (the view keeps the art's own frame). The pressed and hover
+    /// faces count only at that size (a state that does not fit, or that the part does not have, shows the idle face).
+    /// </summary>
+    public static SteamwovenKitFace? FlatFace(SteamwovenKitSet set, int art) =>
+        SteamwovenKitTable.FlatFaces.TryGetValue(art, out var spec) && Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) is { } idle ? Faces(set, spec.Part, idle) : null;
+
     /// <summary>ARC-DEV-3475: the pressed or hover part <paramref name="id"/> at <paramref name="idle"/>'s size, else null. An absent one is no skip (not every face has both states; the idle face is the design), one of another size is logged.</summary>
     private static SteamwovenKitPart? StateOf(SteamwovenKitSet set, string id, SteamwovenKitPart idle)
     {
@@ -919,6 +947,9 @@ public static class SteamwovenKitComposer
 
 /// <summary>ARC-UI-3341: the window, the plate part and the master size of a flat control drawn whole from the kit (<see cref="SteamwovenKitTable.WindowFaces"/>).</summary>
 public sealed record SteamwovenKitFaceSpec(SteamwovenKitWindow Window, string Part, int MasterWidth, int MasterHeight);
+
+/// <summary>ARC-UI-5230: the plate part and the master size of a flat button drawn whole from the kit in no kit window (<see cref="SteamwovenKitTable.FlatFaces"/>).</summary>
+public sealed record SteamwovenKitFlatSpec(string Part, int MasterWidth, int MasterHeight);
 
 /// <summary>ARC-UI-3320: the parts of a button's three states in the set: the idle face and, where the set holds them at its size, the pressed and the hover face (a missing state shows the idle face).</summary>
 public sealed record SteamwovenKitFace(SteamwovenKitPart Idle, SteamwovenKitPart? Pressed, SteamwovenKitPart? Hover)

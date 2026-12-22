@@ -34,10 +34,10 @@ public sealed class AreaDefaultThrow
 
     /// <summary>ARC-COMBAT-017, ARC-COMBAT-018 (ledger TW1, RH2): the throw of a shot of a weapon that "default throws", with its stored weight (<paramref name="weight"/>) and the goal target's tile, from which a
     /// missed throw scatters; null for a weapon that stays in the hand.</summary>
-    public static SessionThrow? OfGoal(int? weight, AreaHeroAttackGoal goal)
+    public static SessionThrow? OfGoal(int? weight, AreaHeroAttackGoal goal, Func<string, IReadOnlyList<int>?>? spareScripts = null)
     {
         ArgumentNullException.ThrowIfNull(goal);
-        return weight is { } w ? new(w) { Target = goal.Tile } : null;
+        return weight is { } w ? new(w) { Target = goal.Tile, SpareScripts = spareScripts } : null;
     }
 
     /// <summary>ARC-COMBAT-3862, ARC-COMBAT-3981 (ledger ATB5, TA2): whether an attack of the hero takes the default-throw branch (<see cref="HeroAttackBackRules.TakesDefaultThrow"/> over the wielded weapon).
@@ -51,13 +51,14 @@ public sealed class AreaDefaultThrow
     /// wielded one. <paramref name="press"/> puts it on the cursor and presses the tile (false: no throw started, then <paramref name="release"/> empties the cursor). True when a throw started or was refused;
     /// false when there was nothing to start.
     /// </summary>
-    public bool Try(GameSessionOwner owner, int? weight, bool starter, CellCoord tile, string? cursorItem, bool throwRunning, Func<string, CellCoord, bool> press, Action release)
+    public bool Try(GameSessionOwner owner, int? weight, bool starter, CellCoord tile, string? cursorItem, bool throwRunning, Func<string, CellCoord, bool> press, Action release,
+        Func<string, IReadOnlyList<int>?>? spareScripts = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(press);
         ArgumentNullException.ThrowIfNull(release);
         if (cursorItem is not null) return cursorItem == Item && throwRunning;
-        if (weight is not { } w || (starter ? owner.QueryAttackStartThrowItem(new(w)) : owner.QueryDefaultThrowItem(new(w))) is not { } item) return false;
+        if (weight is not { } w || (starter ? owner.QueryAttackStartThrowItem(new(w)) : owner.QueryDefaultThrowItem(new(w) { SpareScripts = spareScripts })) is not { } item) return false;
         Item = item;
         // A throw that did not start leaves the weapon where it is: the cursor holds it only until the throw goal's first node.
         if (!press(item, tile)) { Item = null; release(); }

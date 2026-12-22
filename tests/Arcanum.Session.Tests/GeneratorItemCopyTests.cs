@@ -48,6 +48,24 @@ public sealed class GeneratorItemCopyTests
 
     private static SessionHolderInventory View(GameSessionOwner owner, string holder) => owner.QueryMapInventory(Exterior)!.Holders.Single(candidate => candidate.Entity == holder);
 
+    // ARC-RENDER-4176: the copy carries the generator's object whole, so a generator whose body art the hooks wrote has a copy with that note (and a worn record).
+    [TestMethod]
+    public void The_copy_of_a_generator_whose_body_art_was_noted_is_noted()
+    {
+        using var first = Owner();
+        var text = GameSessionSnapshotCodec.Encode(first.Capture());
+        var noted = text.Replace("\"npcWorn\":[]", "\"npcWorn\":[{\"npc\":\"" + Generator + "\",\"worn\":[{\"slot\":1004,\"item\":\"g-sword\"}]}]", StringComparison.Ordinal)
+            .Replace("\"npcBodyArt\":[]", "\"npcBodyArt\":[\"" + Generator + "\"]", StringComparison.Ordinal);
+        using var owner = Restore(Decode(noted));
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Seed()).Failure);
+        var copy = owner.RunGenerator(owner.Version, Run()).Made.Single();
+        CollectionAssert.AreEqual(new[] { Generator, copy.Entity }.Order(StringComparer.Ordinal).ToArray(), owner.Capture().Inventory.NpcBodyArt.ToArray());
+        // An unnoted generator's copy is not.
+        using var plain = Owner();
+        plain.RunGenerator(plain.Version, Run());
+        Assert.AreEqual(0, plain.Capture().Inventory.NpcBodyArt.Count);
+    }
+
     [TestMethod]
     public void A_copy_holds_new_items_of_the_generators_kinds_in_its_order_and_the_generators_list_is_unchanged()
     {

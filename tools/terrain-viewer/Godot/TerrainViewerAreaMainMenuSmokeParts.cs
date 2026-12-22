@@ -104,6 +104,16 @@ public partial class ViewerToolsApp
                 Require(session.QuerySound().State.Slot0 == startMusic, $"the new game plays the start map's scheme {startMusic}: slots {session.QuerySound().State.Slot0}/{session.QuerySound().State.Slot1}");
                 GD.Print($"ARC-DEV-332 native-smoke new-game-sound PASS music={startMusic}");
             }
+            // ARC-SCRIPT-2850 (TQ40): the start's landing is an arrival, so the start sector's script (when the map has one) runs once, in the frame after the start.
+            if (_mapTransfers is { } startTransfers && _worldActor.Session is AreaGridSession startGrid && startGrid.Chart.ToWorld(startGrid.State.CommittedCell) is var startCell
+                && startTransfers.SectorScript(Arcanum.Data.Maps.WorldSectorCoordinate.Containing(new(startCell.X, startCell.Y))) is not null)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(startTransfers.LastScripted?.Outcome is AreaScriptedUseOutcome.NoTeleport, "the new game's start sector script ran at the landing: " + startTransfers.LastScripted?.Outcome);
+                GD.Print("ARC-SCRIPT-2850 native-smoke new-game-sector-script PASS");
+            }
+            else GD.Print($"ARC-SCRIPT-2850 native-smoke new-game-sector-script none transfers={_mapTransfers is not null} grid={_worldActor.Session is AreaGridSession}");
             // ARC-UI-069: and its player name (field 0x10E, MW21), the save info's name.
             Require(session.QueryHero()!.PlayerName.Length > 0 && session.QueryHero()!.PlayerName.SequenceEqual(first.Read!.Hero!.PlayerName),
                 $"the started hero keeps its player name: {AreaStartingHero.Name(session.QueryHero()!)}");
@@ -130,6 +140,8 @@ public partial class ViewerToolsApp
             OpenMainMenu(texts);
             Choose(10); Choose(51);
             Require(SaveListOpen && _saveList!.Mode == AreaSaveListMode.Load && _saveList.Entries.Count == 1, "Load Game opened the load window with the auto-save");
+            // ARC-UI-3510 (AC2, MW34): from the main menu no game stands behind the window: the lens is black and shows no world.
+            Require(_saveListPanel!._art.LensForSelfTest() == (true, false), "the load window over the main menu has a black lens and no world picture: " + _saveListPanel._art.LensForSelfTest());
             await SaveListArtForSmoke(Require);
             // ARC-UI-3137: the overwrite question of a long description with the dialog art and without it (checked; ARC_SAVE_QUESTION_CAPTURE=PREFIX also saves both).
             await CaptureSaveQuestionAsync(Require, System.Environment.GetEnvironmentVariable("ARC_SAVE_QUESTION_CAPTURE"));

@@ -135,4 +135,19 @@ public sealed class AreaMadeItemFactsTests
         Assert.IsNull(host.HealingItem(session, "made:3", null));
         Assert.IsNull(host.Lockpick(session, "made:3", null));
     }
+
+    // ARC-MAGIC-5105: the cast host asks the hero's lookup (thrownOnMap) first; an item the hero dropped into a junk pile is the pile's, not a thrown item that is its own holder.
+    [TestMethod]
+    public void AMadeItemInAJunkPileHasNoHeroSpellFactsEvenWithTheThrownLookup()
+    {
+        using var session = HeroWithProducts();
+        var host = new AreaInventoryHost([], prototypeFields: ProductFields);
+        foreach (var item in new[] { "made:1", "made:2" })
+        {
+            var dropped = session.DropHeroItem(session.Version, item, host.GridMoveItem(session, item, null)!);
+            Assert.AreEqual(GameSessionDisposition.Changed, dropped.Disposition, dropped.Failure.ToString());
+        }
+        Assert.IsTrue(session.QueryJunkPiles().Any(pile => pile.Items.Any(inPile => inPile.Entity == "made:1")), "the drops made a junk pile");
+        Assert.IsNull(host.ItemSpells(session, "made:1", null, thrownOnMap: true), "a pile's item is not the hero's");
+    }
 }

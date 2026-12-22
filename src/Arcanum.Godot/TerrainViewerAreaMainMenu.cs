@@ -557,6 +557,9 @@ public partial class TerrainViewerApp
         // ARC-DEV-332: the new game's teleport to the start map is a map open: every sound stops, the map's default pair plays and then the
         // start sector's pair (the adopted session starts without sound state; a load keeps the saved one).
         if (_readyArea is { } started) EnterAreaMapSound(started.Snapshot.CatalogueMap);
+        // ARC-SCRIPT-2850 (ledger TQ40): the start's teleport lands the hero on the start map as another map's arrival (0x5412E0 → 0x4D3380 → Teleported 0x43EAC0 → mode 2): the start sector's
+        // script and the tile script of the start cell run once, as at a map change (a load places nobody, so it queues nothing).
+        if (_mapTransfers is not null) _mapEntered.Enqueue(new(recipe.Spawn, recipe.Spawn));
         SetQuickStatus("new game as " + name);
         GD.Print("ARC-UI-011 new game " + System.Text.Json.JsonSerializer.Serialize(new {
             Name = name, hero.Definition!.Prototype, hero.Flag, Race = hero.Definition.Race.ToString(), Gender = hero.Definition.Gender.ToString(),
@@ -650,11 +653,11 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Per frame: a session that is gone (a reset, map mode left) ends the menu.</summary>
-    private void SyncMainMenu()
+    private protected void SyncMainMenu()
     {
         if (_mainMenu is not null && !QuickKeysActive && !_menuAwaitsScene && !MenuSurfacesCarried) { DropMainMenuShop(); _mainMenu.DropEditor(); CloseCharacterEditor(); _mainMenuPanel?.CloseView(); _mainMenu = null; }
         // ARC-SCRIPT-3630: screens put aside for a map load that no longer runs (area mode left, a load that published no scene) end.
-        if (MenuSurfacesCarried && _mapHandoff is null) DropCarriedMenuSurfaces("the map load ended without the scene");
+        if (AreaHeroTeleportInterface.DropsCarriedScreens(MenuSurfacesCarried, _mapHandoff is not null, _transferLoadRunning)) DropCarriedMenuSurfaces("the map load ended without the scene");
         SyncShopBarter();
     }
 
@@ -672,8 +675,16 @@ public partial class TerrainViewerApp
     /// focus, Left and Right change the focused control, and the O key closes the menu from play (OP7).</summary>
     private protected void HandleMainMenuKey(InputEventKey key)
     {
-        if (key.Echo || _mainMenu is null) return;
+        if (_mainMenu is null) return;
         var routed = key.Keycode != Key.None ? key.Keycode : key.PhysicalKeycode;
+        // ARC-UI-3343 (QW4): the barter's quantity window in the opening shop owns the keys (Return accepts the count, not the shop under it; Escape cancels the question first).
+        if (_barterInShop && _barterPanel?.Asking == true)
+        {
+            if (routed == Key.Escape) { if (!key.Pressed && !key.Echo) _barterPanel.CancelQuantity(); }
+            else HandleQuantityKey(key);
+            return;
+        }
+        if (key.Echo) return;
         // ARC-INPUT-2647 (menu handler 0x546EE0 and the yes/no box 0x51EBF0 act on a key event only when its key-state byte says
         // released, ledger SF6): the menu's Escape (back, Continue, the root's exit, the quit box's no) acts on the release; the press
         // does nothing, so the release of the press that opened the menu cannot reach it and a press never closes and reopens it.
@@ -727,6 +738,14 @@ public partial class TerrainViewerApp
     private protected void HandleMainMenuPulse(IntentFrame intent)
     {
         if (_mainMenu is null) return;
+        // ARC-UI-3343: the same question in the opening shop takes the pad: cancel closes it, the pad moves over its buttons.
+        if (_barterInShop && _barterPanel is { Asking: true } asking)
+        {
+            if (intent.Cancel) asking.CancelQuantity();
+            else if (intent.MenuPressedDirection != 0) asking.Navigate(intent.MenuPressedDirection);
+            else if (intent.Confirm) asking.Confirm();
+            return;
+        }
         if (intent.Cancel) MainMenuCommand(() => _mainMenu.Escape(), cancels: true);
         else if (intent.Confirm) MainMenuCommand(() => _mainMenu.Confirm());
         else if (intent.MenuPressedDirection != 0)
@@ -765,7 +784,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The in-play menu's start (0x541180), shared by Escape (the in-play window) and the O key (the options window, ARC-UI-2026).</summary>
-    private void OpenInPlayMenuOverWindows(bool optionsWindow)
+    private protected void OpenInPlayMenuOverWindows(bool optionsWindow)
     {
         var limited = AnotherHasTheTurn || ConversationOpen || WorldMapOpen || BarterOpen || ItemServiceOpen;
         // 0x573440 (the menu's start, 0x541180): the inventory window closes, with any overlay over it; barter (the inventory family) too.

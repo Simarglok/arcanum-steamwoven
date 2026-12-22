@@ -145,7 +145,9 @@ public sealed class AreaBodyUseScriptTests
         var refused = Open(session, host, 1, asked);
         Assert.AreEqual((AreaContainerOpenOutcome.UseScriptStopped, false, true), (refused.Outcome, refused.LockedSound, refused.Body));
         Assert.AreEqual(AreaContainerOpenOutcome.UseScriptStopped, AreaContainerLoot.UseScriptRefusal(host.RunPickPocketCursorUse(Rows[1], session.Rules.Scripts))!.Outcome);
-        Assert.AreEqual(AreaContainerOpenOutcome.Opened, Open(session, host, 2, asked).Outcome, "an empty body runs no script (0x57CB10)");
+        Assert.AreEqual(AreaContainerOpenOutcome.EmptyBody, Open(session, host, 2, asked).Outcome, "an empty body runs no script and opens no window (0x57CB10, ARC-UI-4260)");
+        Assert.AreEqual(AreaContainerOpenOutcome.StonedBody, AreaContainerLoot.Body(session, 1, Entity(4), Rows[4], null, stoned: true).Outcome, "a stoned body gets nothing, even before the empty test");
+        Assert.AreEqual(AreaContainerOpenOutcome.StonedBody, AreaContainerLoot.Body(session, 1, Entity(2), Rows[2], null, stoned: true).Outcome);
         Assert.AreEqual(AreaContainerOpenOutcome.Opened, Open(session, host, 4, asked).Outcome);
         Assert.AreEqual(AreaContainerOpenOutcome.Unavailable, Open(session, host, 3, asked).Outcome, "a living NPC is no body");
         CollectionAssert.AreEqual(new[] { 1 }, asked);

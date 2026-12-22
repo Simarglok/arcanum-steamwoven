@@ -25,7 +25,7 @@ owner's explicit approval first. The `--dry-run` commands show `-m gpt-6.1-sol` 
 
 ## Steps
 
-1. The batch inbox exists: `python3 -B tools/steamwoven_ui/prompt_library.py inbox BATCH` builds it from the prompt library (needs its references), or write `batch.json` yourself (below).
+1. The batch inbox exists: `python3 -B tools/steamwoven_ui/prompt_library.py inbox BATCH` builds it from the prompt library (needs its references), a part batch (plate, glyph, state sheets from original frames) from a description file: `python3 -B tools/steamwoven_ui/part_batch.py build DESC.json`; or write `batch.json` yourself (below).
 2. `python3 -B tools/steamwoven_ui/codex_batch.py run BATCH --dry-run` : the pre-check result and the exact commands; nothing is sent. Fix a failed pre-check (not logged in, feature off) by telling the owner; never switch to an API key.
 3. A real run spends the owner's subscription quota. Run a full batch only when the task or the owner asked for it; for a first look use `--only ID` (one item).
    `python3 -B tools/steamwoven_ui/codex_batch.py run BATCH [--only ID,ID] [--timeout SECONDS] [--crop-band]` (`--crop-band` crops the padded canvas the generator returns for the strips, 19.5:1 and 5:1, to its band; needs ImageMagick; a canvas Codex itself refused is not cropped); it is blocking (an item can take minutes), so run it once in the background or with a long timeout and wait; do not poll.

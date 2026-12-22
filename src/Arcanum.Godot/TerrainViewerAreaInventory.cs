@@ -1,3 +1,4 @@
+using Arcanum.Presentation;
 using Arcanum.Data.Area;
 using Arcanum.Input;
 using Arcanum.Session;
@@ -122,6 +123,7 @@ public partial class TerrainViewerApp
         host.NpcWearerFacts = (map, npc) => AreaEvents.RestockWielder(map, npc)?.Wearer;
         // ARC-UI-2159: the weight test of a sale onto a slot of a merchant's doll reads the merchant's build and life state from the shown map's AI host.
         host.NpcSlotInsertCheck = npc => _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) ? ai.SlotInsertCheck(npc) : null;
+        host.NpcGridInsertCheck = npc => _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) ? ai.GridInsertCheck(npc) : null;
         _inventoryHost = host;
         // ARC-DEV-354: the carried items whose row neither the new host's maps nor the rows handed over from the last one give (a fresh run, a load
         // into another window or map) are read by identity from their origin map.
@@ -372,10 +374,19 @@ public partial class TerrainViewerApp
             _junkPileSession = null; _contentsHolder = null;
             return;
         }
+        ClearItemStolenAtOpen();
         // ARC-WORLD-096: a loot open schedules the looted holder's restock (RK2; a junk pile is no seed holder and has none).
         if (holder is not null) ScheduleRestock(holder, "loot");
         GD.Print($"ARC-UI-004 inventory open holder={(holder is null ? "none" : SessionJunkPile.Number(holder) is not null ? "junk-pile" : ReferenceEquals(_containerLootSession, _areaSession) ? "container" : holder == _pickPocketVictim ? "steal" : "dead-npc")} pc={_areaSession!.QueryPcInventory().Count} loot={_inventoryPanel.ViewForSelfTest!.Loot.Count}");
         RefreshReadyStatus();
+    }
+
+    /// <summary>ARC-AI-5088 (ledger PP6, PP17): the end of the original's inventory window open, which the barter and the item service windows go through as well, clears the PC's "item stolen" mark and, only when it was set,
+    /// posts line 7 of the inventory message file as a message (type 4). Called after the window is built, before the caller takes the session's revision.</summary>
+    private protected void ClearItemStolenAtOpen()
+    {
+        if (_areaSession is not { } robbed || !robbed.QueryHeroItemStolen() || robbed.ClearHeroItemStolen(robbed.Version).Disposition != GameSessionDisposition.Changed) return;
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Message, (_inventoryArtContent?.Texts ?? AreaInventoryTexts.Project("no inventory texts")).Line(AreaInventoryTexts.StolenLine)), "item stolen mark");
     }
 
     /// <summary>ARC-UI-054, ARC-UI-098: a window with a round view (the inventory, the barter window, the logbook, IW33, LB23) centres the game view on its

@@ -25,7 +25,7 @@ public readonly record struct AreaRestockSeed(int InventorySource, uint Containe
 public sealed class AreaInventoryMap
 {
     // ARC-WORLD-1158: the item flag 0x20 "not droppable" (the remove check 0x466DA0 refuses its drop).
-    private const uint NoDropItemFlag = 0x20, NoDisplayItemFlag = 0x10, SummonedSpellFlag = 0x4000, InvulnerableObjectFlag = 0x400000;
+    private const uint HexedItemFlag = 0x40, NoDropItemFlag = 0x20, NoDisplayItemFlag = 0x10, SummonedSpellFlag = 0x4000, InvulnerableObjectFlag = 0x400000;
 
     private readonly Dictionary<string, AreaObjectRecord> _rows;
     private readonly Dictionary<AreaObjectKey, string> _entities;
@@ -116,11 +116,12 @@ public sealed class AreaInventoryMap
         var seed = new SessionMapInventorySeed(
             inventory.Holders.Select(holder => new SessionSeedHolder(Id(holder.Key), (SessionHolderKind)holder.Type, dead.Contains(holder.SourceIndex),
                 holder.SubstituteInventory is not null, holder.Scripts.Select(script => script.Sap).ToArray(),
-                inventory.ListOf(holder.SourceIndex).Select(item => Id(item.Key)).ToArray())).ToArray(),
+                inventory.ListOf(holder.SourceIndex).Select(item => Id(item.Key)).ToArray())
+                { StaleGoldHandle = StaleGoldStack(inventory, holder) is { } stack ? Id(stack.Key) : null }).ToArray(),
             inventory.Items.Select(item => new SessionSeedItem(Id(item.Key),
                 new(new((SessionItemType)item.Type, item.Prototype, item.Name, item.Description), item.Weight, item.Complexity,
                     item.InventoryLocation, item.Quantity, item.Scripts.Select(script => script.Sap).ToArray())
-                    { AmmoType = item.AmmoType, NoDecay = (item.ItemFlags & Arcanum.Simulation.Items.ItemDecayRules.NoDecayFlag) != 0, NoDrop = (item.ItemFlags & NoDropItemFlag) != 0, OffInData = (item.ObjectFlags & AreaUseScriptHost.OffObjectFlagBit) != 0, NoDisplay = (item.ItemFlags & NoDisplayItemFlag) != 0, Invulnerable = (item.ObjectFlags & InvulnerableObjectFlag) != 0, Summoned = (item.SpellFlags & SummonedSpellFlag) != 0, MagicWeight = item.MagicWeight,
+                    { Hexed = (item.ItemFlags & HexedItemFlag) != 0, UnknownDescription = Math.Max(item.UnknownDescription, 0), AmmoType = item.AmmoType, NoDecay = (item.ItemFlags & Arcanum.Simulation.Items.ItemDecayRules.NoDecayFlag) != 0, NoDrop = (item.ItemFlags & NoDropItemFlag) != 0, OffInData = (item.ObjectFlags & AreaUseScriptHost.OffObjectFlagBit) != 0, NoDisplay = (item.ItemFlags & NoDisplayItemFlag) != 0, Invulnerable = (item.ObjectFlags & InvulnerableObjectFlag) != 0, Summoned = (item.SpellFlags & SummonedSpellFlag) != 0, MagicWeight = item.MagicWeight,
                       KeyId = item.Type == AreaItemType.Key ? item.KeyId : null },
                 item.InInventory ? null : new CellCoord(checked((int)item.WorldX!.Value), checked((int)item.WorldY!.Value)))).ToArray())
         {
@@ -146,6 +147,10 @@ public sealed class AreaInventoryMap
             (detached.Length > 0 ? $", {detached.Length} held but unlisted (detached)" : "") +
             (staleGold > 0 ? $", {staleGold} gold handles outside their holder's list (stale)" : ""));
     }
+
+    // ARC-DEV-4901: the gold item a critter's stale gold handle names, when that item is a record of the area (a stack that is not loaded cannot be shared).
+    private static AreaInventoryItem? StaleGoldStack(AreaInventory inventory, AreaInventoryHolder holder) =>
+        holder.StaleGoldHandle?.SourceIndex is { } index && inventory.TryGetItem(index, out var item) && item.Type == AreaItemType.Gold ? item : null;
 
     /// <summary>Life from the step rules: the NPC's own evidence as the destination of a step into its cell. True for
     /// <c>CRITTER_DEAD</c>, false for other evidence or an NPC off the admitted cells (outside the core, never reached),

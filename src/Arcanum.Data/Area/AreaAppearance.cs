@@ -171,7 +171,7 @@ public sealed partial class AreaDataOwner
         {
             var key = new AreaInputKey(role);
             if (!_indexes.TryGetValue(key, out var index) || !index.TryGetValue(path.Replace('\\', '/').ToLowerInvariant(), out var entries)) continue;
-            matches.AddRange(entries.Select(e => _entryIdentities[(key, e.Ordinal)]));
+            matches.AddRange(entries.Select(e => ArchiveIdentity(key, e.Ordinal)!));
         }
         if (matches.Count != 1) throw Fail(matches.Count == 0 ? AreaErrorCode.MissingSource : AreaErrorCode.AmbiguousSource, AreaStage.Appearance);
         return matches[0];
@@ -194,12 +194,12 @@ public sealed partial class AreaDataOwner
             if (!_indexes.TryGetValue(source.Key, out var index) || !index.TryGetValue(normalized, out var entries)) continue;
             var files = entries.Where(e => (e.Flags & (DirectoryRecord | IgnoredRecord)) == 0).ToArray();
             if (files.Length > 1) throw Fail(AreaErrorCode.AmbiguousSource, AreaStage.Appearance);
-            if (files.Length == 1) return _entryIdentities[(source.Key, files[0].Ordinal)];
+            if (files.Length == 1) return ArchiveIdentity(source.Key, files[0].Ordinal)!;
         }
         throw Fail(AreaErrorCode.MissingSource, AreaStage.Appearance);
     }
     private AreaVisualRecord MakeVisual(AreaVisualKey key, uint raw, uint lookup, AreaEntryIdentity entry, int nominal, int group, int frame, int palette, bool mirrored,
-        int ox, int oy, int scale, ObjectWireRecord? record, CancellationToken token, string? fallbackPolicy = null)
+        int ox, int oy, int scale, CancellationToken token, string? fallbackPolicy = null)
     {
         token.ThrowIfCancellationRequested();
         // Each distinct frame selection is decoded once per build (ARC-DATA-024): the selection
@@ -282,7 +282,7 @@ public sealed partial class AreaDataOwner
             var strict = WireLimits.ArtOptions;
             return _lenientArt ??= new()
             {
-                MaxInputBytes = (int)EntryCap(_plan), MaxEncodedFrameBytes = (int)EntryCap(_plan), MaxFrameCount = strict.MaxFrameCount,
+                MaxInputBytes = (int)EntryCap(), MaxEncodedFrameBytes = (int)EntryCap(), MaxFrameCount = strict.MaxFrameCount,
                 MaxDimension = strict.MaxDimension, MaxFrameTableBytes = strict.MaxFrameTableBytes, MaxFramePixels = strict.MaxFramePixels,
                 MaxRgbaBytes = strict.MaxRgbaBytes, AllowTrailingBytes = true,
             };

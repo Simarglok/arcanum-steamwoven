@@ -1,0 +1,166 @@
+{
+  "batch": "kit-pilot-round-button",
+  "after": null,
+  "parts": [
+    {
+      "id": "plate-round-button",
+      "kind": "plate",
+      "size": [
+        1560,
+        780
+      ],
+      "title": "Round button plate, idle and pressed",
+      "note": "plate.round-button - the round bottom-strip button plate (brass rim, olive dome) WITHOUT a symbol. Two cells on one sheet, left idle, right pressed (pressed in: darker, the dome sunk), each cell square, same size and framing. No glyph.",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original-idle-pressed",
+          "cells": [
+            {
+              "file": "census/frames/471-Schematics_Button/f0.png",
+              "scale": 20
+            },
+            {
+              "file": "census/frames/471-Schematics_Button/f1.png",
+              "scale": 20
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "sheet-round-button-gear",
+          "file": "material-sheet/cutouts/round-button-gear.png"
+        },
+        {
+          "slot": "context",
+          "name": "context-strip-buttons",
+          "file": "material-sheet/cutouts/round-button-gear.context.png"
+        }
+      ]
+    },
+    {
+      "id": "glyph-key",
+      "kind": "glyph",
+      "size": [
+        1560,
+        780
+      ],
+      "title": "Glyph key, idle and lit",
+      "note": "glyph.key - the key symbol of a round bottom-strip button, WITHOUT any plate or ring. Two cells on one sheet, left idle (dull, dark), right lit (brighter, more saturated); same silhouette and position in both cells.",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original-key-idle-lit",
+          "cells": [
+            {
+              "file": "census/frames/472-Skills_Button/f0.png",
+              "scale": 20
+            },
+            {
+              "file": "census/frames/472-Skills_Button/f2.png",
+              "scale": 20
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "sheet-round-button-key",
+          "file": "material-sheet/cutouts/round-button-key.png"
+        }
+      ]
+    },
+    {
+      "id": "glyph-gear",
+      "kind": "glyph",
+      "size": [
+        1560,
+        780
+      ],
+      "title": "Glyph gear, idle and lit",
+      "note": "glyph.gear - the gear symbol of a round bottom-strip button (a seven-toothed cogwheel with a round hub hole), WITHOUT any plate or ring. Two cells on one sheet, left idle (dull, dark), right lit (brighter, more saturated); same silhouette and position in both cells.",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original-gear-idle-lit",
+          "cells": [
+            {
+              "file": "census/frames/471-Schematics_Button/f0.png",
+              "scale": 20
+            },
+            {
+              "file": "census/frames/471-Schematics_Button/f2.png",
+              "scale": 20
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "sheet-round-button-key",
+          "file": "material-sheet/cutouts/round-button-key.png"
+        }
+      ]
+    },
+    {
+      "id": "glyph-arrows",
+      "kind": "glyph",
+      "size": [
+        1560,
+        780
+      ],
+      "title": "Glyph arrows, idle and lit",
+      "note": "glyph.arrows - the arrows symbol of a round bottom-strip button, WITHOUT any plate or ring. Two cells on one sheet, left idle (dull, dark), right lit (brighter, more saturated); same silhouette and position in both cells.",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original-arrows-idle-lit",
+          "cells": [
+            {
+              "file": "census/frames/473-Spells_Button/f0.png",
+              "scale": 20
+            },
+            {
+              "file": "census/frames/473-Spells_Button/f2.png",
+              "scale": 20
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "sheet-round-button-key",
+          "file": "material-sheet/cutouts/round-button-key.png"
+        }
+      ]
+    },
+    {
+      "id": "glyph-shield",
+      "kind": "glyph",
+      "size": [
+        1560,
+        780
+      ],
+      "title": "Glyph shield, idle and lit",
+      "note": "glyph.shield - the shield symbol of a round bottom-strip button, WITHOUT any plate or ring. Two cells on one sheet, left idle (dull, dark), right lit (brighter, more saturated); same silhouette and position in both cells.",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original-shield-idle-lit",
+          "cells": [
+            {
+              "file": "census/frames/470-Combat_Button/f0.png",
+              "scale": 20
+            },
+            {
+              "file": "census/frames/470-Combat_Button/f2.png",
+              "scale": 20
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "sheet-round-button-key",
+          "file": "material-sheet/cutouts/round-button-key.png"
+        }
+      ]
+    }
+  ]
+}

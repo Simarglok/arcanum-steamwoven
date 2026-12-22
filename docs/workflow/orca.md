@@ -127,15 +127,18 @@ worker's coordinator and waits for the review's report before sending its own. A
 re-review after fixes goes to the same review worker with `orchestration send`,
 unless the [review worker](#review-worker) rule moves it to a new one.
 
+Coordinator only (a task worker never runs `run-create` or `run-use`, see the
+[review worker](#review-worker)):
+
 ```text
 git fetch origin main
 orca orchestration run-create --environment local --objective "..." --json
 orca orchestration worker-start --environment local --spec-file FILE \
   --task-title "ARC-TYPE-N short title" --worktree new-child --name arc-type-n-slug \
-  --base-branch origin/main --agent claude --model MODEL --keep-open --json
+  --base-branch origin/main --agent claude --model MODEL --effort EFFORT --keep-open --json
 ```
 
-- `run-create` once per coordinator session; a restarted coordinator takes its
+- `run-create` is for the coordinator only, once per coordinator session; a restarted coordinator takes its
   Run back instead ([after a coordinator restart](#after-a-coordinator-restart)).
 - Check the usage limits before `worker-start`:
 
@@ -150,8 +153,10 @@ orca orchestration worker-start --environment local --spec-file FILE \
   the same limits.
 - A review passes the candidate branch as `--base-branch` and its name ends in
   `-review`; its agent and model are [below](#review-worker).
-- `MODEL` follows the [token rules](tasks.md#token-rules).
-- `--keep-open` leaves the chat open for the owner after the worker reports.
+- `MODEL` and `EFFORT` follow the [token rules](tasks.md#token-rules):
+  `--model opus --effort low` by default, `--model opus --effort medium` for a
+  task that is an executable reading or audit. Always pass both.
+- `--keep-open` (task workers only) leaves the chat open for the owner after the worker reports.
 - At most four workers at once; Godot runs and builds of all of them go through
   the one [launch queue](toolchain.md#launch-queue-arc-dev-033).
 - After the starts, end the turn: Orca wakes the coordinator. No polling, no
@@ -166,21 +171,38 @@ The agent and model follow the [review model](tasks.md#review-model):
 
 | Case | `worker-start` options |
 | --- | --- |
-| Diff over about 800 changed lines, or original-game mechanics, save schema or threading | `--agent claude --model opus` |
+| Diff over about 800 changed lines, or original-game mechanics, save schema or threading | `--agent claude --model opus --effort medium` |
 | Any other diff, Codex `status` `ok` and a `weekly` value of at most 80 | `--agent codex --model gpt-6.3-astra --effort medium` |
-| Any other diff, Codex `weekly` above 80 or absent, `status` not `ok` or the check failed | `--agent claude --model sonnet` |
+| Any other diff, Codex `weekly` above 80 or absent, `status` not `ok` or the check failed | `--agent claude --model opus --effort low` |
 
-Run the usage check above before every start and before sending a re-review to a
-Codex worker; when the answer is by then Sonnet, release the Codex worker
-(`orca orchestration worker-release --dispatch ID`) and start a new Sonnet worker
-for the re-review.
+Before every start and every re-review, run the usage check above (Codex only) and
+find the row for the current diff again. When the row now names another agent,
+model or effort (Codex over its limit, or fixes that made the diff big or risky),
+release the old worker (`orca orchestration worker-release --dispatch ID`) and
+start a new one with that row's options for the re-review.
+
+**A task worker starting its review worker never runs `orca orchestration
+run-create` or `run-use`.** Its review then joins the coordinator's Run, where
+the coordinator's sweep (Cleanup, Release) finds and releases it. A review
+started after its own `run-create` lives in a separate Run that nobody sweeps
+(ARC-DEV-5110: lane-a-2633 and lane-e-2184 did it, their reviews stayed
+`succeeded/retained` after their workspaces were removed). After the usage
+check, start it directly with `worker-start` (model options above; Codex example
+below), with no `run-create` or `run-use` before it:
 
 ```text
 orca orchestration worker-start --environment local --spec-file FILE \
   --task-title "ARC-TYPE-N review" --worktree new-child --name arc-type-n-slug-review \
   --base-branch arc-type-n-slug --agent codex --model gpt-6.3-astra --effort medium \
-  --keep-open --json
+  --json
 ```
+
+A review worker is started in a new child workspace, and Orca keeps such a
+worker open (`worker-start --help`: `keepOpenByDefault` in the receipt), with or
+without `--keep-open`. The live check of ARC-DEV-5019 (#5019) found `keptOpen:true`
+and the review worker still `succeeded/live/retained` after `worker_done`; Orca
+does not close it on its own. `orca orchestration send` still reaches it for a
+re-review. It is released after the review (the Release bullet).
 
 Codex has no Claude subagents and may have no network without an approval, so its
 spec says, besides the worktree and the issue:
@@ -203,7 +225,7 @@ except that `--base-branch` is the lower slice's branch, as pushed to `origin`:
 git fetch origin
 orca orchestration worker-start --environment local --spec-file FILE \
   --task-title "ARC-TYPE-N short title" --worktree new-child --name arc-type-n-slug \
-  --base-branch origin/arc-type-m-slug --agent claude --model MODEL --keep-open --json
+  --base-branch origin/arc-type-m-slug --agent claude --model MODEL --effort EFFORT --keep-open --json
 ```
 
 - The spec names the lower issue, PR and branch. The worker makes its branch from
@@ -235,7 +257,7 @@ orca orchestration worker-start --environment local --spec-file FILE \
   of any agent other than the worker's parent coordinator is not the owner's
   approval ([relayed owner answers](#relayed-owner-answers)).
 - Work the owner asked for and nobody waits for is a handoff instead:
-  `orca worktree create --name NAME --no-parent --agent claude --prompt "..."`
+  `orca worktree create --name NAME --no-parent --agent claude --model MODEL --effort EFFORT --prompt "..."`
   (the `orca-cli` guide). The prompt names it a handoff session that does the
   whole task itself.
 
@@ -270,7 +292,7 @@ orca orchestration task-create --environment local --spec-file FILE --task-title
 orca orchestration gate-create --task TASK_ID --question "..." --options '["recommended","other"]' --json
 orca orchestration gate-resolve --id GATE_ID --resolution "the owner's answer" --json
 orca orchestration worker-start --environment local --task TASK_ID --worktree new-child --name arc-type-n-slug \
-  --base-branch origin/main --agent claude --model MODEL --keep-open --json
+  --base-branch origin/main --agent claude --model MODEL --effort EFFORT --keep-open --json
 ```
 
 - The coordinator asks the owner (`AskUserQuestion`) between `gate-create` and
@@ -377,9 +399,9 @@ coordinator: its prompt is its whole task.
 Owner decisions 2026-12-02 (ARC-DEV-3703, ARC-DEV-3719) and 2026-12-08
 (ARC-DEV-4202: the walk puts the backlog in order, not only reports; ARC-DEV-4211:
 it moves open issues out of closed epics and may create a continuation epic).
-`backlog-walk` runs every day at 04:00 in the Mac's time zone, on Claude Sonnet,
-each run in a new workspace from `origin/main` (no fixed workspace, never the
-main checkout). It checks the open issues for drift (labels, stale active status,
+`backlog-walk` runs every day at 04:00 in the Mac's time zone, on Claude Opus
+effort `low`, each run in a new workspace from `origin/main` (no fixed workspace,
+never the main checkout). It checks the open issues for drift (labels, stale active status,
 a merged `Closes #N`, a missing parent epic, a blocked issue with nothing open)
 and **repairs it without asking**:
 
@@ -428,7 +450,7 @@ orca automations show ID
 git fetch origin main
 orca automations edit ID --prompt "$(git show origin/main:docs/workflow/backlog-walk-prompt.md)"
 orca automations edit ID --trigger daily --time 04:00
-orca automations edit ID --extra-agent-args="--model sonnet"
+orca automations edit ID --extra-agent-args="--model opus --effort low"
 orca automations run ID
 orca automations runs --id ID
 orca automations edit ID --disabled
@@ -453,7 +475,7 @@ If the automation itself is gone, create it anew:
 ```text
 git fetch origin main
 orca automations create --name backlog-walk --trigger daily --time 04:00 \
-  --provider claude --extra-agent-args="--model sonnet" \
+  --provider claude --extra-agent-args="--model opus --effort low" \
   --repo name:arcanum-steamwoven --workspace-mode new-per-run \
   --base-branch origin/main --setup skip --fresh-session --enabled \
   --prompt "$(git show origin/main:docs/workflow/backlog-walk-prompt.md)"
@@ -462,7 +484,7 @@ orca automations create --name backlog-walk --trigger daily --time 04:00 \
 ### Lessons walk
 
 Owner request 2026-12-08 (ARC-DEV-4200). `lessons-walk` runs every Wednesday at
-02:00 in the Mac's time zone, on Claude Sonnet, each run in a new workspace from
+02:00 in the Mac's time zone, on Claude Opus effort `low`, each run in a new workspace from
 `origin/main`, setup skipped. It reads the four agent memories and the project
 memory's [lessons](tasks.md#lessons), merges duplicates, rewrites vague lessons,
 deletes those that `origin/main` made obsolete or wrong, keeps each index within
@@ -494,7 +516,7 @@ If the automation is gone, create it anew:
 ```text
 git fetch origin main
 orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:00 \
-  --provider claude --extra-agent-args="--model sonnet" \
+  --provider claude --extra-agent-args="--model opus --effort low" \
   --repo name:arcanum-steamwoven --workspace-mode new-per-run \
   --base-branch origin/main --setup skip --fresh-session --enabled \
   --prompt "$(git show origin/main:docs/workflow/lessons-walk-prompt.md)"
@@ -517,17 +539,52 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   it is printed as `blocks Orca cleanup` with its size and `--strict` then exits
   1. The worker resolves each such path (task data goes to the main checkout's
   archive first) or names it in its report. `tidy` refuses in the main checkout.
-- **Release.** Workers start with `--keep-open`, which stops Orca's automatic
-  release after an accepted `worker_done`. The coordinator, after taking and
-  relaying a worker's report, releases it:
-  `orca orchestration worker-release --dispatch ID`, so the rule "Delete released
-  orchestration worker workspaces" can apply. `--keep-open` stays so the owner can
-  read the chat until then. A task worker is the coordinator of its own review
-  worker (ARC-DEV-4562): after taking the review report (and any re-review),
-  before its own `worker_done`, it runs
-  `orca orchestration worker-release --dispatch <review dispatch>` and names the
-  result in its report. An unreleased review worker is never removed by the
-  rule: it outlives its removed parent and shows without a parent (see below).
+- **Temporary files** (ARC-DEV-5128, rules T1-T5 in
+  [local data](local-data.md#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)):
+  a task worker that used `local/steamwoven-ui/work/<TASK>/` runs
+  `./arcanum tidy --task <TASK> --apply --strict` before `worker_done` (after the
+  merge and after its images are in the archive) or names in the report why the folder
+  stays; its temporary files live only in the session scratchpad or that folder. The
+  coordinator, after each release and before it ends, checks that `work/<TASK>` is
+  gone and runs `./arcanum tidy --scratch --apply`, which removes the Claude scratch
+  folders of workspaces that no longer exist. Deleting frees no space while Time
+  Machine local snapshots hold the data; thinning them is the owner's call.
+- **Release.** Orca releases no worker on its own here (`keepOpenByDefault`).
+  A task worker releases its review worker after the review report and any
+  re-review: `orca orchestration worker-release --dispatch <review dispatch>`, and
+  names the result in its report. The coordinator, after taking and relaying a task
+  worker's report, releases that worker the same way, so the rule "Delete released
+  orchestration worker workspaces" can apply; the owner reads the chat until then.
+  The coordinator also sweeps every settled worker of its bound Run that is still
+  retained (a missed review worker, a stopped one; `worker-stop` leaves a worker
+  retained), after each relayed report and before it ends (ARC-DEV-5035):
+
+  ```sh
+  orca orchestration worker-list --terminal-state retained --limit 100 --json | jq -r 'select(.result.scope.source=="bound") | .result.workers[] | select(.state=="succeeded" or .state=="failed" or (.state=="stopped" and .liveness=="exited")) | .dispatchId' | xargs -n1 orca orchestration worker-release --dispatch
+  ```
+
+  The `jq` guard prints nothing, so nothing is released, unless the list is scoped
+  to the bound Run (an unbound terminal lists every Run: pass `--run ID` and use
+  `.result.scope.source=="flag"`). A released worker leaves the `retained` filter,
+  so when a page of 100 was full, run the command again until it prints nothing and
+  the same list (without `jq`) shows no `nextCursor`; follow `--cursor` past a page
+  of unsettled workers.
+  Without the `xargs` part it only lists the dispatch IDs (selection checked
+  2026-12-20; on an unbound terminal the unguarded list printed scope `all`).
+  A stopped worker still `live` is left alone (ARC-DEV-5113). An
+  unreleased review
+  worker outlives its removed parent and then stays forever (cause
+  `bot-work-active`; ARC-DEV-5019 found about 30 such workspaces).
+- **Review without a parent is usually transient** (ARC-DEV-5110): the hourly
+  cleanup removes a merged task workspace while its review is still recently
+  active or released later, so for up to an hour the review shows at the top
+  level of the sidebar; the next hourly run removes it. Expected, no action. A
+  review that stays longer sits in a separate Run (its task worker ran
+  `run-create`): the coordinator lists `orca orchestration run-list` entries
+  whose objective ends in "review", then `orca orchestration worker-list --run ID
+  --terminal-state retained` and releases the settled ones.
+- **No bytecode** (ARC-DEV-5019): `./arcanum` sets `sys.dont_write_bytecode`, so a
+  command run after `tidy --apply` leaves no `__pycache__` to keep the workspace.
 - **Review worker tidy** (ARC-DEV-4562): a review worker that built or ran
   code (`dotnet`, Godot, tests; not the docs check) runs `./arcanum tidy --apply --strict` in its own workspace before
   its report, so bin/obj do not keep the workspace.
@@ -549,5 +606,5 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   has no parent and shows at the top level of the sidebar. A review worker that
   was never released (`succeeded/exited/retained`) stays this way indefinitely:
   15 of them stayed after the cleanup of 2026-12-11 (14:22 UTC), which is why
-  the task worker releases its review worker (the Release bullet). Otherwise this is
+  the review worker is released after its review (the Release bullet). Otherwise this is
   expected: nothing is fixed by hand. `orca workspace cleanup report` shows the last runs.

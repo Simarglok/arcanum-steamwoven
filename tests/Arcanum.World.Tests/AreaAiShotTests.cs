@@ -44,10 +44,10 @@ public sealed class AreaAiShotTests
         ], true, true, true);
 
     // A human NPC (type 16, no monster flags) with every primary stat 20, level 1, throwing 5 points, 20 hit points, at world cell (10, 20).
-    private static AreaObjectRecord Npc(int index, CellCoord? at = null, long faction = 0, long art = 0x20000000) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, (at ?? NpcCell).X, (at ?? NpcCell).Y,
+    private static AreaObjectRecord Npc(int index, CellCoord? at = null, long faction = 0, long art = 0x20000000, (int X, int Y)? offset = null) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, (at ?? NpcCell).X, (at ?? NpcCell).Y,
         Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
-            Field(0, art), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
+            Field(0, art), .. (offset is { } o ? new[] { Field(2, o.X), Field(3, o.Y) } : []), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
             Array(30), Empty(31),
             Field(36, 0), Field(37, 0), Array(38, 20, 20, 20, 20, 20, 20, 20, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 20, 1, 0),
             Array(39, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8), Array(40), Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
@@ -150,8 +150,9 @@ public sealed class AreaAiShotTests
         Action<string, AreaObjectRecord, AreaObjectAttackTarget?, SessionObjectAttackResult>? struck = null,
         IReadOnlyList<(AreaObjectRecord Row, SessionSeedItem Seed)>? ground = null, string? junkPiles = null, long bowUseArt = 0x60000000, long faction = 0, bool bystanderOnLine = true,
         bool npcHome2 = false, int bowWeight = 15, Func<bool>? lootWindowOpen = null, ISessionItemScriptHost? itemScripts = null, (int Index, CellCoord At, IReadOnlyList<(AreaObjectRecord Row, SessionSeedItem Seed)> Items)? mapPile = null,
-        int[]? slabRows = null, long npcArt = 0x20000000, long bowToHit = 0, Action<string, string, SessionHitScriptEvent>? hitScripts = null, Func<string, string?, bool>? takingDamage = null, uint bowFlags = 0)
+        int[]? slabRows = null, long npcArt = 0x20000000, long bowToHit = 0, Action<string, string, SessionHitScriptEvent>? hitScripts = null, Func<string, string?, bool>? takingDamage = null, uint bowFlags = 0, (int X, int Y)? shooterOffset = null)
     {
+        var shooterRow = Npc(0, null, faction, npcArt, shooterOffset);
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
         var created = GameSessionOwner.Create(new(ConversationSessionFixture.Clock, AreaStartingHero.NewGameFlags(identity, new OwnerEpoch(Guid.NewGuid()), null),
@@ -164,7 +165,7 @@ public sealed class AreaAiShotTests
             session.Dispose();
             session = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, snapshot.Clock.Profile, new OwnerEpoch(Guid.NewGuid()))).Owner!;
         }
-        var rows = (bystander ? new[] { Npc(0, null, faction, npcArt), Item(1, bowFlags, useArt: bowUseArt, toHit: bowToHit), Npc(3, BystanderCell, faction) } : new[] { Npc(0, art: npcArt), Item(1, bowFlags, useArt: bowUseArt, toHit: bowToHit) }).Concat(ground?.Select(g => g.Row) ?? [])
+        var rows = (bystander ? new[] { shooterRow, Item(1, bowFlags, useArt: bowUseArt, toHit: bowToHit), Npc(3, BystanderCell, faction) } : new[] { Npc(0, art: npcArt, offset: shooterOffset), Item(1, bowFlags, useArt: bowUseArt, toHit: bowToHit) }).Concat(ground?.Select(g => g.Row) ?? [])
             .Concat(Enumerable.Range(0, slabRows?.Length ?? 0).Select(i => Item(20 + i, weight: 1, location: 0)))
             .Concat(mapPile is { } piled ? [PileRow(piled.Index, piled.At), .. piled.Items.Select(i => i.Row)] : []).ToArray();
         // ARC-AI-1486: npcHome2 lists the NPC and its bow on map 2's seed only, as a companion carried from another map is (its home map's seed; the shown map's view does not list it).
@@ -191,7 +192,7 @@ public sealed class AreaAiShotTests
             new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
         var scene = new AreaAiScene
         {
-            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST") { MinimumCell = -64, MaximumCell = 127 }, Steps = steps, Npcs = bystander ? [new(Entity(0), Npc(0, null, faction), NpcCell), new(Entity(3), Npc(3, BystanderCell, faction), BystanderCell)] : [new(Entity(0), Npc(0), NpcCell)], Combat = combat,
+            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST") { MinimumCell = -64, MaximumCell = 127 }, Steps = steps, Npcs = bystander ? [new(Entity(0), shooterRow, NpcCell), new(Entity(3), Npc(3, BystanderCell, faction), BystanderCell)] : [new(Entity(0), Npc(0, offset: shooterOffset), NpcCell)], Combat = combat,
             HeroCell = () => HeroCell, LaunchShot = launch,
             LineOfFire = blockerRow is not null ? () => new Line(blockerRow) : bystander && bystanderOnLine ? () => new Line(Npc(3, BystanderCell)) : null,
             ObjectTarget = objectTarget, LaunchShotAtObject = launchAtObject, ObjectStruck = struck, HitScripts = hitScripts, TakingDamage = takingDamage, LootWindowOpen = lootWindowOpen, ItemScripts = itemScripts is null ? null : () => itemScripts,
@@ -312,6 +313,58 @@ public sealed class AreaAiShotTests
         Assert.AreEqual(0, session.QueryShotsInFlight().Count);
     }
 
+    // ARC-COMBAT-4970 (ledger BP3): a critical miss strikes the attacker, so the critter that stops the line of fire gets no immediate pass; an ordinary hit or miss through it still does.
+    [TestMethod]
+    public void A_critical_miss_through_a_blocker_gives_the_blocker_no_pass()
+    {
+        var (_, host, npc, _) = Open(null, bystander: true);
+        var (critical, passes, selfPasses) = (0, 0, 0);
+        for (var attempt = 0; attempt < 800 && (critical < 2 || passes == 0); attempt++)
+        {
+            var before = host.TraceOf(Entity(3))?.Struck;
+            host.Hit(npc, AiSchedulerRules.Pc);
+            var result = host.DrainNotices().LastOrDefault(n => n.Kind == AreaAiNoticeKind.Hit)?.Result;
+            var outcome = result?.Resolution?.Outcome;
+            if (outcome == AttackOutcome.CriticalMiss) { critical++; if (AreaAiHost.SelfHitReached(result)) { selfPasses++; Assert.IsNotNull(host.TraceOf(npc)?.Struck, "the self-hit reached the shooter's own pass"); } Assert.AreEqual(before, host.TraceOf(Entity(3))?.Struck, "a critical miss struck the shooter: the blocker got no pass"); }
+            else if (outcome is not null && host.TraceOf(Entity(3))?.Struck is not null) passes++;
+        }
+        Assert.IsTrue(critical > 0, "some roll turned on the shooter: " + host.TraceOf(npc)?.Hit);
+        Assert.IsTrue(passes > 0, "an ordinary hit or miss through the blocker still passes to it");
+    }
+
+    // ARC-COMBAT-4970 (F1 of the review): the pass a critical miss owes the shooter, asked while its goal step is running (from the launch callback of the real step, AttemptAttack node 2 inside StepGoal), is deferred to the
+    // step's end, runs once however often it is asked, and leaves the slot empty. The result is synthetic: the session's ranged critical miss has no damage step (ARC-COMBAT-2979), a melee one is not reachable in this fixture.
+    [TestMethod]
+    public void A_pass_owed_to_the_shooter_inside_its_goal_step_waits_for_the_steps_end_and_runs_once()
+    {
+        AreaAiHost? host = null;
+        string npcId = "";
+        var asked = 0;
+        var (inside, slotInside) = (-1, (string?)null);
+        var self = new AttackDamage(DamageRecipient.Attacker, DamageByType.Zero, DamageByType.Zero, 0, 0, 0, default, false, CriticalHitEffects.None, CriticalMissEffects.None, false, DamagePrevention.None);
+        var resolution = new AttackResolution(AttackRefusal.None, AttackOutcome.CriticalMiss, AttackMissCause.None, HitLocation.Torso, false, false, null, null, null, FateUse.None, true, self, []);
+        var critical = new SessionAttackResult(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, default!);
+        var scene = Open((who, _, _, _, _) =>
+        {
+            if (asked++ > 0) return true;
+            var before = host!.PassesRun;
+            host.PassAfterHit(who, AiSchedulerRules.Pc, critical);
+            host.PassAfterHit(who, AiSchedulerRules.Pc, critical); // a second attack of the same tick does not double it
+            (inside, slotInside) = (host.PassesRun - before, host.PendingSelfPass);
+            return true;
+        });
+        (host, npcId) = (scene.Host, scene.Npc);
+        for (var attempt = 0; attempt < 60 && asked == 0; attempt++) { host.PerformAttack(npcId, AiSchedulerRules.Pc); Run(host, npcId); }
+        Assert.IsTrue(asked > 0, host.TraceOf(npcId)?.Hit);
+        Assert.AreEqual((0, npcId), (inside, slotInside), "inside the step the pass waits in the slot and none ran");
+        Assert.IsNull(host.PendingSelfPass, "the slot is empty after the step");
+        Assert.AreEqual(1, host.PassesRun, "the pass ran once, after the step, though it was asked twice");
+        // Outside any step the same ask runs at once and leaves no slot.
+        host.PassAfterHit(npcId, AiSchedulerRules.Pc, critical);
+        Assert.IsNull(host.PendingSelfPass);
+        Assert.AreEqual(2, host.PassesRun);
+    }
+
     [TestMethod]
     public void A_critter_in_the_line_of_fire_is_struck_instead_of_the_target()
     {
@@ -325,6 +378,51 @@ public sealed class AreaAiShotTests
         Assert.IsTrue(launched.Count > 0, host.TraceOf(npc)?.Hit);
         Assert.AreEqual((npc, Entity(3), NpcCell, BystanderCell), (launched[0].Shooter, launched[0].Target, launched[0].From, launched[0].To),
             "the arrow is shot at the critter that stops the line, not at the hero: " + host.TraceOf(npc)?.Hit);
+    }
+
+    // ARC-COMBAT-2743 (ARC-COMBAT-1934 review, 0x4ADE00, ledger RA7, AW18, VC56): the shooter's own pixel offset starts the line of fire of an NPC's shot. One tile to the +y side of the shooter (the projection of
+    // +y is (40, 20) on the screen) the line from the cell (10, 20) to the hero's cell (14, 20) runs beside the blocker on (12, 20), so the blocker no longer stops it.
+    private static readonly (int X, int Y) SideStep = (40, 20);
+
+    [TestMethod]
+    public void A_shooters_offset_moves_the_line_off_the_critter_that_would_take_the_shot()
+    {
+        foreach (var (offset, redirected) in new (int X, int Y)?[] { null, SideStep }.Select(o => (o, o is null)))
+        {
+            var launched = new List<(string Target, CellCoord To)>();
+            var (_, host, npc, _) = Open((_, target, _, _, to) => { launched.Add((target, to)); return true; }, bystander: true, shooterOffset: offset);
+            Assert.AreEqual(offset ?? (0, 0), host.ShooterOffset(npc));
+            for (var attempt = 0; attempt < 80 && launched.Count == 0; attempt++) { host.Hit(npc, AiSchedulerRules.Pc); host.DrainNotices(); }
+            Assert.IsTrue(launched.Count > 0, host.TraceOf(npc)?.Hit);
+            Assert.AreEqual(redirected ? Entity(3) : AiSchedulerRules.Pc, launched[0].Target,
+                redirected ? "from the tile centre the critter stands on the line and takes the shot (LineOfFireStruck)" : "a line that starts one tile to the side passes it: the hero keeps the shot");
+        }
+    }
+
+    [TestMethod]
+    public void A_shooters_offset_moves_the_line_off_the_object_that_would_take_the_shot()
+    {
+        foreach (var offset in new (int X, int Y)?[] { null, SideStep })
+        {
+            var chest = Chest();
+            var target = ChestTarget(chest);
+            var onObject = new List<AreaObjectRecord>();
+            var onHero = new List<string>();
+            var (_, host, npc, _) = Open((who, _, _, _, _) => { onHero.Add(who); return true; }, blockerRow: chest, objectTarget: row => row.Key == chest.Key ? target : null,
+                launchAtObject: (_, blocker, _, _, _) => { onObject.Add(blocker); return true; }, shooterOffset: offset);
+            for (var attempt = 0; attempt < 5 && onObject.Count + onHero.Count == 0; attempt++) host.Hit(npc, AiSchedulerRules.Pc);
+            Assert.AreEqual(offset is null ? (1, 0) : (0, 1), (onObject.Count, onHero.Count), host.TraceOf(npc)?.Hit);
+        }
+    }
+
+    [TestMethod]
+    public void A_shooters_offset_changes_the_reach_facts_clear_line()
+    {
+        foreach (var offset in new (int X, int Y)?[] { null, SideStep })
+        {
+            var (_, host, npc, _) = Open(null, bystander: true, shooterOffset: offset);
+            Assert.AreEqual(offset is not null, host.Reach(npc, AiSchedulerRules.Pc).ClearLine, offset is null ? "the critter on the line blocks the shot" : "the line beside the critter is clear");
+        }
     }
 
     // ARC-AI-1516 (EX14, VBG5, 0x4B2870/0x4B2690 → 0x4A9650): a missile that meets an object other than its aimed target raises the attack event with the accidental bit: a same-faction
@@ -573,6 +671,18 @@ public sealed class AreaAiShotTests
         Assert.AreEqual(AttackRefusal.OutOfAmmunition, notice.Result!.Resolution!.Refusal);
     }
 
+    // ARC-COMBAT-2710: a refused ordinary attack gives exactly one AmmunitionRefused notice (the viewer's out-of-ammunition sound), after the hit's own notice; a served one gives none.
+    [TestMethod]
+    public void A_refused_ordinary_attack_notices_the_ammunition_refusal_once()
+    {
+        var (session, host, npc, _) = Open(null);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition);
+        host.Hit(npc, AiSchedulerRules.Pc);
+        var notices = host.DrainNotices();
+        Assert.AreEqual(1, notices.Count(n => n.Kind == AreaAiNoticeKind.AmmunitionRefused));
+        Assert.AreEqual(npc, notices.Single(n => n.Kind == AreaAiNoticeKind.AmmunitionRefused).Npc);
+    }
+
     [TestMethod]
     public void An_npc_without_a_pc_leader_is_never_marked_as_needing_ammunition()
     {
@@ -628,6 +738,35 @@ public sealed class AreaAiShotTests
         Assert.AreEqual((0, 0), host.ShownWeapon(npc), "none out of combat mode");
         Assert.AreEqual(GameSessionDisposition.Changed, session.SetCombatMode(session.Version, SessionCombatant.Critter(npc), true, new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new LifeFacts() } }).Disposition);
         Assert.AreEqual((weapon, 0), host.ShownWeapon(npc));
+    }
+
+    // ARC-WORLD-4179 (AC2): the gate's re-wield (CHECK_WIELD and CHECK_WEAPON both call ReWield; the gate's own steps and the flag clearing are the scheduler's, SchedulerRulesTests) of a companion whose
+    // list is on its home map's seed, outside the shown window, finds its wielder: no refusal line, and the empty bow goes to the pack as it does in the shown window.
+    [TestMethod]
+    public void The_gates_rewield_of_a_follower_outside_the_shown_window_is_not_refused()
+    {
+        var (session, host, npc, bow) = Open(null, npcHome2: true);
+        var lines = new List<string>();
+        host.Log = lines.Add;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition);
+        host.ReWield(npc, allSlots: true);
+        host.ReWield(npc, allSlots: false);
+        Assert.AreEqual(0, lines.Count, string.Join("; ", lines));
+        Assert.IsTrue(host.TraceOf(npc)!.Item!.StartsWith("rewield weapon ", StringComparison.Ordinal), host.TraceOf(npc)?.Item);
+        Assert.IsNotNull(session.QueryNpcWorn(npc), "the follower was dressed from its home map's list");
+    }
+
+    // ARC-WORLD-4179 (AC1): a refused re-wield (no wielder for the NPC) prints one line with the NPC and the failure.
+    [TestMethod]
+    public void A_refused_rewield_prints_one_line_with_the_npc_and_the_failure()
+    {
+        var (_, host, _, _) = Open(null);
+        var lines = new List<string>();
+        host.Log = lines.Add;
+        host.ReWield(Entity(9), allSlots: true);
+        var line = lines.Single();
+        StringAssert.Contains(line, Entity(9));
+        StringAssert.Contains(line, "failure=");
     }
 
     [TestMethod]
@@ -772,10 +911,10 @@ public sealed class AreaAiShotTests
         var (session, host, npc, _) = Open(null, mapPile: (9, new(12, 22), [PileItem(10)]), lootWindowOpen: () => open);
         Assert.AreEqual(GameSessionDisposition.Changed, session.SetAiSupportBits(session.Version, npc, DangerFlags.LookForWeapon).Disposition);
         open = true;
-        Assert.IsFalse(host.SearchItems(npc), "the switch is lowered: the starter refuses");
+        Assert.IsFalse(host.SearchItems(npc), "the open window (0x460C20) stops the search at its start");
         Assert.IsNull(host.RunOf(npc));
         open = false;
-        Assert.AreEqual(GameSessionDisposition.Changed, session.SetAiSupportBits(session.Version, npc, DangerFlags.LookForWeapon).Disposition);
+        Assert.IsTrue(session.QueryDanger(npc).Flags.HasFlag(DangerFlags.LookForWeapon), "the open window (0x460C20) stops the search before it clears a bit");
         Assert.IsTrue(host.SearchItems(npc));
         open = true;
         var notices = Run(host, npc);
@@ -805,6 +944,48 @@ public sealed class AreaAiShotTests
         CollectionAssert.AreEquivalent(new[] { Entity(2), Entity(4) }, ground);
         Assert.AreEqual(Entity(3), notices.Single(n => n.Kind == AreaAiNoticeKind.PickUp).Item);
         Assert.IsTrue(session.QueryDanger(npc).Flags.HasFlag(DangerFlags.CheckWield), "the insert asks for a re-wield");
+    }
+
+    // ARC-AI-4024 (0x4AC5C7, 0x4A8F90 with mask 0x7FE0): the non-combat perform's 1 in 100 pickup takes a generic item the three-kind search never asks for, with no look-for bit set; a loose
+    // generic item, a pile's first item and the sleeping NPC's refusal.
+    [TestMethod]
+    public void The_roll_of_the_non_combat_perform_picks_up_a_loose_item_of_any_type_one_time_in_a_hundred()
+    {
+        var (session, host, npc, _) = Open(null, ground: [Loose(2, new(13, 20), type: SessionItemType.Generic)]);
+        Assert.IsFalse(host.SearchItems(npc), "the three kinds never take a generic item");
+        var rolls = 0;
+        while (host.RunOf(npc) is null && rolls < 3000) { host.RollAnyItemPickup(npc); rolls++; }
+        Assert.IsNotNull(host.RunOf(npc), $"no pickup in {rolls} rolls");
+        Assert.IsTrue(rolls > 1, "a hit is the rare roll");
+        Assert.AreEqual((Arcanum.Simulation.Goals.GoalType.PickupItem, Entity(2)), (host.RunOf(npc)!.Bottom.Goal, host.RunOf(npc)!.Bottom.Item));
+        Run(host, npc);
+        Assert.IsTrue(session.QueryHolderItems(npc)!.Any(item => item.Entity == Entity(2)));
+    }
+
+    // The roll is the perform's tail (after the follow or the routine was applied), so its pickup run is the one left, for a companion and for a leaderless NPC.
+    [TestMethod]
+    public void The_perform_ends_with_the_roll_and_its_pickup_run_survives_the_follow_start()
+    {
+        foreach (var companion in new[] { false, true })
+        {
+            var (session, host, npc, _) = Open(null, ground: [Loose(2, new(13, 20), type: SessionItemType.Generic)]);
+            if (companion) Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition);
+            var performs = 0;
+            while (host.RunOf(npc)?.Bottom.Goal != Arcanum.Simulation.Goals.GoalType.PickupItem && performs < 3000) { host.Perform(npc); performs++; }
+            Assert.AreEqual((Arcanum.Simulation.Goals.GoalType.PickupItem, Entity(2)), (host.RunOf(npc)?.Bottom.Goal, host.RunOf(npc)?.Bottom.Item), $"companion={companion} performs={performs}");
+        }
+    }
+
+    [TestMethod]
+    public void The_roll_of_the_non_combat_perform_takes_a_junk_piles_first_item_of_any_type()
+    {
+        var (session, host, npc, _) = Open(null, mapPile: (9, new(12, 22), [PileItem(10), PileItem(11)]));
+        var rolls = 0;
+        while (host.RunOf(npc) is null && rolls < 3000) { host.RollAnyItemPickup(npc); rolls++; }
+        Assert.IsNotNull(host.RunOf(npc), $"no pickup in {rolls} rolls");
+        Assert.AreEqual(Entity(10), host.RunOf(npc)!.Bottom.Item, "the first item of the pile");
+        Run(host, npc);
+        Assert.IsTrue(session.QueryHolderItems(npc)!.Any(item => item.Entity == Entity(10)));
     }
 
     // ARC-AI-1655 (0x466640 end, 0x461810): the item's insert-item script (21) runs when the NPC picks the item up, with the NPC as the triggerer; its printed line goes out in the pickup notice, and an item with a script is

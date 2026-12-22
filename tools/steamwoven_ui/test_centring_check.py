@@ -278,6 +278,18 @@ class RingTest(unittest.TestCase):
         self.assertEqual(["FAIL", "pass"], sorted(row.result for row in rows))
         self.assertIn("missing", next(row.note for row in rows if row.art == 471))
 
+    def test_the_new_character_cycle_buttons_are_named_as_having_no_ring_and_other_windows_are_not(self):
+        # ARC-UI-5018: the screen's sockets are the original backdrop's, so art 757 and 758 there are named, not failed; the same art elsewhere has no such reason.
+        for window, art, result in (("new-character", 757, "named"), ("new-character", 758, "named"), ("barter", 757, "FAIL"), ("play", 471, "FAIL")):
+            capture = {"schema": 1, "window": window, "size": [2560, 1440], "step": "x1", "kit": [], "art": [{"label": f"art {art}", "x": 100.0, "y": 50.0, "w": 55.2, "h": 55.2}]}
+            (self.root / "captures" / "play.json").write_text(json.dumps(capture))
+            rows, _ = self.rows()
+            (row,) = rows
+            self.assertEqual(result, row.result, (window, art))
+            self.assertEqual(result == "named", row.passed)
+            if result == "named":
+                self.assertIn("art 765", row.note)
+
     def test_a_second_button_of_the_same_art_with_no_ring_is_not_hidden_by_the_first(self):
         self.capture(1.0)
         path = self.root / "captures" / "play.json"
@@ -512,7 +524,7 @@ class SheetTabPlateTest(unittest.TestCase):
                 image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((*colour, 255))
         return image
 
-    def run_rows(self, face: pngio.Image, kit_dx_units: float, scale: float = 2.4):
+    def run_rows(self, face: pngio.Image, kit_dx_units: float, scale: float = 2.4, window: str = "sheet-skills"):
         folder = self.root / "baked" / "x1"
         pngio.write(folder / "plate.char_tech_skills.png", face)
         empty = pngio.Image(face.w, face.h, bytearray(face.w * face.h * 4))
@@ -521,9 +533,20 @@ class SheetTabPlateTest(unittest.TestCase):
         side = 39 * scale
         art = {"label": "art 35", "x": 100.0, "y": 50.0, "w": side, "h": side}
         kit = {"label": "plate.char_tech_skills", "x": 100.0 + kit_dx_units * scale, "y": 50.0, "w": side, "h": side, "shift": [0, 0]}
-        (self.root / "captures" / "sheet-skills-2560x1440.json").write_text(json.dumps({"schema": 1, "window": "sheet-skills", "size": [2560, 1440], "step": "x1", "kit": [kit], "art": [art]}))
+        (self.root / "captures" / f"{window}-2560x1440.json").write_text(json.dumps({"schema": 1, "window": window, "size": [2560, 1440], "step": "x1", "kit": [kit], "art": [art]}))
         rows, _, _ = centring_check.check(self.root / "captures", self.root / "baked")
         return {row.state: row for row in rows if row.part == self.TAB.name}
+
+    def test_the_creation_editor_pages_are_required_and_their_tabs_are_measured(self):
+        """ARC-UI-4995: the creation editor's four sheet pages are captured windows; a run without them names them, and a tab on its socket passes there, one on the art's middle fails."""
+        pages = ["creation-skills", "creation-tech", "creation-spells", "creation-schemes"]
+        self.assertLessEqual(set(pages), set(centring_check.WINDOWS))
+        self.assertEqual([f"{page} 1024x768" for page in pages], [m for m in centring_check.missing_captures([f"{w} {s}" for w in centring_check.WINDOWS if w not in pages for s in centring_check.SIZES] + [f"{p} {s}" for p in pages for s in centring_check.SIZES if s != "1024x768"]) ])
+        on = self.run_rows(self.dome_face(), kit_dx_units=0.5, window="creation-tech")
+        self.assertEqual({"idle", "hover", "pressed"}, set(on))
+        self.assertTrue(all(row.passed and row.window == "creation-tech" for row in on.values()), on)
+        off = self.run_rows(self.dome_face(), kit_dx_units=0.0, window="creation-tech")
+        self.assertTrue(all(not row.passed for row in off.values()), off)
 
     def test_the_socket_shift_is_the_sheet_tab_kits(self):
         from tools.steamwoven_ui import sheet_tab_kit

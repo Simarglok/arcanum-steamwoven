@@ -88,6 +88,32 @@ public sealed class BodyDecayStateTests
         Assert.IsTrue(owner.QueryItemDecays().Count >= 2 || owner.QueryJunkPiles().Count > 0, "the dropped items decay as any drop");
     }
 
+    private static string MarkedFor(GameSessionOwner owner, string holder, int itemFlags = SessionItemWeight.NoDropItemFlag)
+    {
+        var entity = owner.NextObjectEntity(SessionObjectOrigin.Made)!;
+        owner.CreateMadeItem(new(entity, new(SessionItemType.Food, 1000, 1, 30001), SessionCreatePlace.NpcList,
+            new SessionItemWeight(5, 0, 0, SpellFlags: SessionItemWeight.SummonedSpellFlag, ItemFlags: itemFlags), 0, holder));
+        return entity;
+    }
+
+    // ARC-MAGIC-1834 (SUM3, RK13, VP24; schema 111): an item the summon's mark flagged 0x4000 is destroyed by the corpse walk, and an item given to the critter later (no mark) is dropped.
+    [TestMethod]
+    public void AMadeItemWithTheSummonedFlagIsDestroyedWithTheBodyAndAnUnmarkedOneDrops()
+    {
+        using var owner = Create();
+        var critter = owner.CreateSummonedCritter(owner.Version, Prototype, Exterior, Body, null, null).Object!.Entity;
+        var first = MarkedFor(owner, critter);
+        var second = MarkedFor(owner, critter);
+        var later = MadeFor(owner, critter);
+        // ARC-SCRIPT-2948: a kill outside an event pass leaves the walk to the body decay (SummonedCritterEndWalkTests has the in-pass kill).
+        owner.Kill(owner.Version, Target(critter));
+        Advance(owner, BloodPoolRules.CritterDecayDelayMs);
+        var fired = owner.ProcessEvents(new World(Body)).BodyDecays.Single();
+        Assert.AreEqual((SessionBodyDecayOutcome.Removed, 1, 2), (fired.Outcome, fired.Dropped, fired.Destroyed));
+        CollectionAssert.AreEqual(new[] { later }, owner.QueryPlacedItems().Select(item => item.Entity).ToArray());
+        Assert.IsTrue(owner.IsItemDestroyed(first) && owner.IsItemDestroyed(second));
+    }
+
     // ARC-WORLD-1299 (VP24, VPG4): the walk destroys exactly an item with spell flag 0x4000 or item flag 0x10; a no-drop item (0x20) lies down like any other.
     [TestMethod]
     public void AMapNpcsSeedItemsLieOnTheGroundExceptTheSummonedAndTheHiddenOnesAndANoDropItemIsNotLost()

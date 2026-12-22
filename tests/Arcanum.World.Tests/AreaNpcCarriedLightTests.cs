@@ -1,4 +1,6 @@
 using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Character;
+using Arcanum.Data.Characters;
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Data.Lighting;
@@ -72,7 +74,7 @@ public sealed class AreaNpcCarriedLightTests
         return (session, new AreaRestockHost(session, inventory, null, new Screen()), combat);
     }
 
-    private static CarriedLightSize? Light(GameSessionOwner session, AreaRestockHost restock, AreaCombatHost combat) =>
+    private static CarriedLightSize? Light(AreaRestockHost restock, AreaCombatHost combat) =>
         restock.NpcLight(Map, Entity(0), combat);
 
     [TestMethod]
@@ -80,9 +82,9 @@ public sealed class AreaNpcCarriedLightTests
     {
         var (session, restock, combat) = Setup(0x1 | LargeLight, 0);
         using var _ = session;
-        Assert.IsNull(Light(session, restock, combat), "a guard the session did not dress or write points of keeps its saved light");
+        Assert.IsNull(Light(restock, combat), "a guard the session did not dress or write points of keeps its saved light");
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Map, Entity(0), 22, 10).Disposition);
-        Assert.AreEqual(CarriedLightSize.Large, Light(session, restock, combat), "a magick point write runs the rewield: the torch's size");
+        Assert.AreEqual(CarriedLightSize.Large, Light(restock, combat), "a magick point write runs the rewield: the torch's size");
         Assert.IsNull(restock.NpcLight(Map, Entity(2), combat), "an item is no NPC");
     }
 
@@ -97,7 +99,7 @@ public sealed class AreaNpcCarriedLightTests
         var (session, restock, combat) = Setup(0x1 | flag, 0);
         using var _ = session;
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Map, Entity(0), 23, 10).Disposition);
-        Assert.AreEqual(size, Light(session, restock, combat));
+        Assert.AreEqual(size, Light(restock, combat));
         var batch = restock.NpcLights(Map, [Entity(0), Entity(2)], combat);
         Assert.AreEqual(1, batch.Count, "the item is no NPC");
         Assert.AreEqual(size, batch[Entity(0)]);
@@ -109,12 +111,12 @@ public sealed class AreaNpcCarriedLightTests
         var (session, restock, combat) = Setup(0x1 | LargeLight, 0);
         using var _ = session;
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Map, Entity(0), 23, 10).Disposition);
-        Assert.AreEqual(CarriedLightSize.Large, Light(session, restock, combat));
+        Assert.AreEqual(CarriedLightSize.Large, Light(restock, combat));
         // Another stat is no rewield.
         var (other, otherRestock, otherCombat) = Setup(0x1 | LargeLight, 0);
         using var _2 = other;
         Assert.AreEqual(GameSessionDisposition.Changed, other.WriteCritterStat(other.Version, Map, Entity(0), 19, 10).Disposition);
-        Assert.IsNull(Light(other, otherRestock, otherCombat));
+        Assert.IsNull(Light(otherRestock, otherCombat));
     }
 
     [TestMethod]
@@ -127,8 +129,8 @@ public sealed class AreaNpcCarriedLightTests
         var torch = wielder.Items(new(Entity(1), session.QueryMapInventory(Map)!.Holders.Single(holder => holder.Entity == Entity(0)).Items.Single(item => item.Entity == Entity(1)).Facts))!.Item;
         var expected = EquipmentRules.Light([torch], wielder.Chooser.MagickTechAptitude);
         Assert.AreEqual(100, torch.MagickTechComplexity);
-        Assert.AreEqual(expected == Arcanum.Simulation.Combat.LightEmission.None ? CarriedLightSize.None : (CarriedLightSize)(int)expected, Light(session, restock, combat));
-        Assert.AreNotEqual(CarriedLightSize.Large, Light(session, restock, combat), "a magickal torch of 100 against an aptitude of an eight-stat guard is dimmer");
+        Assert.AreEqual(expected == Arcanum.Simulation.Combat.LightEmission.None ? CarriedLightSize.None : (CarriedLightSize)(int)expected, Light(restock, combat));
+        Assert.AreNotEqual(CarriedLightSize.Large, Light(restock, combat), "a magickal torch of 100 against an aptitude of an eight-stat guard is dimmer");
     }
 
     [TestMethod]
@@ -139,7 +141,7 @@ public sealed class AreaNpcCarriedLightTests
         var wear = combat.WornItems(session, 1, Entity(0))!;
         Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(1), wear[EquipmentSlot.Shield].Baseline, ItemDurabilityLimits.MaxDamageStep).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Map, Entity(0), 22, 10).Disposition);
-        Assert.AreEqual(CarriedLightSize.None, Light(session, restock, combat), "the unwielded torch's light is cleared by the recalculation");
+        Assert.AreEqual(CarriedLightSize.None, Light(restock, combat), "the unwielded torch's light is cleared by the recalculation");
     }
 
     [TestMethod]
@@ -148,10 +150,28 @@ public sealed class AreaNpcCarriedLightTests
         var (session, restock, combat) = Setup(0x1, 0);
         using var _ = session;
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Map, Entity(0), 22, 10).Disposition);
-        Assert.IsNull(Light(session, restock, combat), "no worn item has light flags now or at load: 0x467E80 returns at once, the saved light stands");
+        Assert.IsNull(Light(restock, combat), "no worn item has light flags now or at load: 0x467E80 returns at once, the saved light stands");
         var (bare, bareRestock, bareCombat) = Setup(0x1, 0, torch: false);
         using var _2 = bare;
         Assert.AreEqual(GameSessionDisposition.Changed, bare.WriteCritterStat(bare.Version, Map, Entity(0), 23, 10).Disposition);
-        Assert.IsNull(Light(bare, bareRestock, bareCombat));
+        Assert.IsNull(Light(bareRestock, bareCombat));
+    }
+    // ARC-SCRIPT-4045 (ledger IV104): the chooser the best-items walk scores with reads the NPC under its effect list (the session's, else the loaded one), not from the stored fields alone.
+    [TestMethod]
+    public void The_chooser_reads_the_npc_under_its_effect_list()
+    {
+        var (session, restock, combat) = Setup(0x1 | LargeLight, 0);
+        using var _ = session;
+        EquipmentChooser Chooser() => restock.Wielder(Map, Entity(0), combat.Critter(1, Entity(0)))!.Chooser;
+        var plain = Chooser();
+        var target = combat.Critter(1, Entity(0))!.Target;
+        var rule = new SessionEffectDefinition(150, [new(EffectAttributeKind.Stat, GameSessionOwner.ScriptStatDamageBonus, EffectChangeOperator.Add, 3),
+            new(EffectAttributeKind.Stat, GameSessionOwner.ScriptStatAptitude, EffectChangeOperator.Add, 5), new(EffectAttributeKind.Stat, 4, EffectChangeOperator.Add, 12)]);
+        Assert.AreEqual(GameSessionFailure.None, session.AddNpcEffect(session.Version, target, rule, EffectCause.Spell).Failure);
+        var effected = Chooser();
+        Assert.AreEqual((plain.DamageBonus + 3, plain.MagickTechAptitude + 5, false, true), (effected.DamageBonus, effected.MagickTechAptitude, plain.ExtraordinaryIntelligence, effected.ExtraordinaryIntelligence));
+        Assert.AreEqual(GameSessionFailure.None, session.RemoveNpcEffect(session.Version, target, 150).Failure);
+        var back = Chooser();
+        Assert.AreEqual((plain.DamageBonus, plain.MagickTechAptitude, plain.ExtraordinaryIntelligence), (back.DamageBonus, back.MagickTechAptitude, back.ExtraordinaryIntelligence), "the list gone: the stored values again");
     }
 }

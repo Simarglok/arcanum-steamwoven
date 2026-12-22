@@ -121,7 +121,7 @@ because rounding to whole pixels gave about 0.29 px rms spacing error; the raste
 size. The em is 12.4 original pixels on a 15-row cell with the original's baseline (row 12). HD off keeps the bitmap path
 bit-identical (original glyphs are exactly pixels x 16). A missing font file falls back to the bitmap font; bytes 0x80..0x9F
 map to cp1252 (`AreaHdText.Cp1252`). Layout check (AC4): `AreaHdTextCheck` and the smoke stage `hd-text` lay out the installed
-dialog, logbook, schematic and message texts with the old and new advances and report lines that newly leave their rectangle, the lines squeezed and the smallest scale.
+dialog, logbook, schematic and message texts with the old and new advances and report lines that newly leave their rectangle, the lines squeezed and the smallest scale. The bubble role runs through `TextBubbleRules.Layout` and the message roles through `AreaTextFontLayout.Place`, the windows' own code (ARC-UI-4340); a centred reading line is centred by its drawn HD width.
 
 Alegreya's file is committed with its `OFL.txt` under `assets/fonts/alegreya/`.
 

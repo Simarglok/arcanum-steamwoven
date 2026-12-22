@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from . import bake
+from . import big_button_kit as bbk
 from . import marker_kit as mk
 from . import pngio
 from . import ring_kit as rk
@@ -254,6 +256,35 @@ class PartTests(unittest.TestCase):
         self.assertEqual(rk.REFLECTION_GAIN.keys(), {"idle", "hover", "pressed"})
         self.assertGreater(rk.REFLECTION_GAIN["hover"], rk.REFLECTION_GAIN["pressed"])   # hover shines brighter than pressed, as the original's does
 
+    def test_the_cycle_arrows_take_a_gain_per_size_and_the_master_keeps_its_own(self):
+        self.assertEqual(rk.step_gain("x1", "mpcycleleftbutton", "idle"), rk.REFLECTION_GAIN["idle"])         # a step without an entry keeps the master's gain
+        self.assertEqual(rk.step_gain("x1-3", "sm_rightarrow", "pressed"), rk.REFLECTION_GAIN["pressed"])
+        for step, by_name in rk.STEP_REFLECTION_GAIN.items():
+            self.assertIn(step, bake.STEPS)
+            for name, by_state in by_name.items():
+                self.assertEqual(rk.ring_named(name).method, "wedge", name)
+                self.assertTrue(set(by_state) <= set(rk.REFLECTION_GAIN), (step, name))
+                self.assertEqual(by_state["idle"], by_state["hover"], (step, name))   # the original's idle frame shines as its hover frame
+                self.assertGreater(by_state["hover"], by_state.get("pressed", 0.0))
+
+    def test_an_arrows_step_pictures_are_the_masters_face_with_the_steps_gain(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder)
+            ring = rk.ring_named("mpcycleleftbutton")
+            frames = root / "census" / "frames"
+            saved = rk.STEP_REFLECTION_GAIN
+            rk.STEP_REFLECTION_GAIN = {"x1-3": {"mpcycleleftbutton": {"idle": 1.0, "hover": 1.0, "pressed": 1.0}}}
+            try:
+                pictures = rk.step_pictures(root, frames, ring)
+                master = rk.face_of(root, frames, ring, "idle", 1.0)
+            finally:
+                rk.STEP_REFLECTION_GAIN = saved
+        self.assertEqual(set(pictures), {"x1-3"})
+        self.assertEqual(set(pictures["x1-3"]), {"plate.mpcycleleftbutton", "plate.mpcycleleftbutton_hover", "plate.mpcycleleftbutton_pressed"})
+        reduced = bake.resample(master, "x1-3")
+        self.assertEqual((pictures["x1-3"]["plate.mpcycleleftbutton"].w, pictures["x1-3"]["plate.mpcycleleftbutton"].h), (reduced.w, reduced.h))
+        self.assertEqual(bytes(pictures["x1-3"]["plate.mpcycleleftbutton"].data), bytes(reduced.data))
+
     def test_an_arrow_is_a_shaft_and_a_head(self):
         arrow = rk.fit_arrow(ARROW_CELLS)
         self.assertEqual((arrow.left, arrow.neck), (7, 12))
@@ -466,6 +497,11 @@ class ViewerTableTests(unittest.TestCase):
         block = source[source.index("RingFaces { get; }"):]
         block = block[:block.index("};")]
         viewer = {int(art): name for art, name in re.findall(r'\[(\d+)\] = "plate\.([a-z_]+)"', block)}
+        # ARC-UI-5204: the big round buttons (big_button_kit: 813, 139, 563 and the uncut 808 of the map, the strip and the loot window; ARC-UI-5203 adds 321 and 323) are not this tool's: the two tools' tables are disjoint.
+        for button in bbk.BUTTONS:
+            if button.art in viewer:
+                self.assertEqual(viewer.pop(button.art), button.name)
+        self.assertTrue({813, 139, 563, 808, 321, 323}.isdisjoint(viewer))
         rings = {ring.art: ring for ring in rk.RINGS if ring.method != "codex"}     # 23, 24, 770, 771 stand in the sheet's sockets
         self.assertEqual({art: ring.name for art, ring in rings.items()}, viewer)
         table = sk.ROUND_PARTS_SOURCE.read_text(encoding="utf-8")

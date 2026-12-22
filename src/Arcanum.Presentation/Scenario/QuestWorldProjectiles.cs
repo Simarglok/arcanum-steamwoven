@@ -162,7 +162,7 @@ public sealed partial class QuestWorld
         public AreaCombatTarget? TargetOf(AreaObjectKey key) => world.Combat?.Target(world.Session, key)
             ?? (world._bodies?.Group?.Companions.FirstOrDefault(c => c.Key == key) is { } visitor ? world.Combat?.Target(world.Session, visitor.Entity) : null);
 
-        public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, string? thrownItem)
+        public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, ValueTuple<int?>? weapon)
         {
             if (AreaAiHost.VictimReached(result)) world._ai?.Struck(target.Entity);
             world.Note(new("hero-hit", target.Entity, $"{result.Disposition} {result.Resolution?.Outcome} {result.Life?.HitPointDamage}"));
@@ -180,7 +180,7 @@ public sealed partial class QuestWorld
         // ---- IHeroStrikeLive (ARC-DEV-4761): the kit has missile art only where a test lends it, no weapon effect entries and no break steps of a struck object ----
         public AreaProjectileFlights Flights => world.Flights;
         public (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) => AreaHeroBlows.ShotFlight(hero, AreaDefaultThrow.MissileArt(owner: world.Session, lent: world.LentMissileArt, kit: null));
-        public SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => AreaDefaultThrow.OfGoal(world.DefaultThrowWeight, goal);
+        public SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => AreaDefaultThrow.OfGoal(world.DefaultThrowWeight, goal, world.Inventory?.SpareScripts(world.Session));
         public Arcanum.Simulation.Ai.Loudness WeaponNoise(GameSessionOwner owner) => world.Inventory?.HeroWeaponNoise(owner, world._premade?.KitDurability) ?? Arcanum.Simulation.Ai.Loudness.Normal;
         public int? WeaponPrototype(GameSessionOwner owner, string? thrownItem) => null;
         public void BeforeCritterStrike(GameSessionOwner owner) { }

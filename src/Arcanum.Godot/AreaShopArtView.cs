@@ -74,7 +74,11 @@ public partial class AreaShopArtView : Control
         Visible = false;
         // ARC-UI-144: the shop shares the pre-made art's premultiplied textures (TerrainViewerAreaPremadeBrowserArt), so its canvas blends premultiplied too.
         AreaArtTextDraw.Prepare(this);
+        AddChild(_rings);
     }
+
+    // ARC-UI-5203: the strip's two round buttons (Accept 321, Back 323) of the kit, through the round-part layer.
+    internal readonly AreaKitRoundPartsLayer _rings = new();
 
     /// <summary>The art's frames by number (the strips and the buttons, <see cref="AreaShopArtLayout.ArtNumbers"/>).</summary>
     public void SetArt(IReadOnlyDictionary<int, Texture2D[]> art)
@@ -135,7 +139,7 @@ public partial class AreaShopArtView : Control
     {
         var size = GetViewportRect().Size;
         // ARC-UI-2575: with the Steamwoven layout the screen's 800 × 400 body lies in the window zone at the layout's unit scale; ARC-UI-2891: with the column option the whole 800 × 600 screen is fitted to the window's height (SteamwovenColumnMenu.Fit).
-        if (AreaGameBarPanel.TwoStripScreen(size, AreaShopArtLayout.Window.Y) is { } zone)
+        if (AreaGameBarPanel.TwoStripScreen(size) is { } zone)
         {
             Scale = new Vector2((float)zone.Scale, (float)zone.Scale);
             Position = new Vector2((float)zone.X, (float)zone.Y);
@@ -169,11 +173,16 @@ public partial class AreaShopArtView : Control
         // ARC-UI-3182: the body window's sheets, faces and fixtures go out before the frame over it is told the body shows (the frame draws them at its next redraw); the bar panel's own statics are not touched.
         PublishKitParts(kit.Active ? kit.WindowParts : null);
         PublishKitBody(kit.Active ? window : null, kit.Backdrop, kit.LensRing, kit.LensCentre);
+        var rings = new List<AreaKitRoundPartsLayer.Item>();
         foreach (var button in AllButtons)
         {
             var (art, x, y) = AreaShopArtLayout.Button(button);
-            if (AreaCharacterArtDraw.Art(_art, art, Frame(button)) is { } texture) DrawTextureRect(texture, new Rect2(x, y, texture.GetWidth(), texture.GetHeight()), false);
+            var frame = Frame(button);
+            if (AreaCharacterArtDraw.Art(_art, art, frame) is not { } texture) continue;
+            if (AreaKitRingFaces.Face(art, frame, GetViewportRect().Size) is { } face && AreaKitRoundPartsLayer.KitItem(art, face, (x, y)) is { } ring) rings.Add(ring);
+            else DrawTextureRect(texture, new Rect2(x, y, texture.GetWidth(), texture.GetHeight()), false);
         }
+        _rings.Show(rings);
     }
 
     private AreaShopArtButton? ButtonAt(Vector2 at)

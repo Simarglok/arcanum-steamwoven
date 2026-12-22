@@ -449,6 +449,8 @@ public partial class TerrainViewerApp
     {
         if (_worldInputTraceForSelfTest is not null) TraceWorldInput($"Pulse accepted={intent.Accepted} confirm={intent.Confirm}");
         if (!intent.Accepted) return;
+        // ARC-SCRIPT-3633: no pad or key pulse acts while a change of place waits for its fade-out (the original's fade blocks); the levels were reduced as ever.
+        if (TransitionFadePending) return;
         if (MovieCovering) { HandleMoviePulse(intent); return; }
         if (HeroDeathCovering) { HandleHeroDeathPulse(intent); return; }
         // ARC-DEV-111: the save list and the menu are on top of a window under them.
@@ -562,7 +564,7 @@ public partial class TerrainViewerApp
             // return. Actor/pan behavior otherwise keeps the existing contract.
             if (_camera!.TravelFollow && HeroRunsHost()?.TravelFollowing != true) _camera.TravelFollow = false; // ARC-WORLD-4875: the follow lives with the flagged walk run, so another run or the walk's end ends it
             if (actorActive || cameraActive || !triggerHeld)
-                _camera!.UpdateWorld(WorldAnchor, actor, pan, actorActive, cameraActive, WorldViewport);
+                _camera!.UpdateWorld(WorldAnchor, pan, actorActive, cameraActive, WorldViewport);
             var drive = intents.Sum(intent => intent.ZoomDrive);
             if (SteamwovenWorldZoomActive)
             {
@@ -588,7 +590,7 @@ public partial class TerrainViewerApp
         var pan = intents.Aggregate(default(Vec2), (sum, intent) => sum + intent.CameraPan);
         var cameraActive = intents.Any(intent => intent.CameraActive);
         if (!cameraActive || !double.IsFinite(pan.X) || !double.IsFinite(pan.Y) || _camera is null) return;
-        try { _camera.UpdateWorld(WorldAnchor, default, pan, false, true, WorldViewport); }
+        try { _camera.UpdateWorld(WorldAnchor, pan, false, true, WorldViewport); }
         catch (TerrainViewerException exception) { PublishFailure(_arguments?.Mode ?? _readyMode ?? TerrainViewerMode.WorldDiagnostic, exception.Error); }
     }
     // ARC-DEV-380: set by a scene publication; the next PublishWorldSelection is timed.
@@ -1055,6 +1057,9 @@ public partial class TerrainViewerApp
 
     private protected void InputWorld(InputEvent input)
     {
+        // ARC-SCRIPT-3633: a press during a change of place's fade-out is consumed here, so no focused control (a save description's field) takes it either; releases still pass.
+        if (_worldInitialized && !_exiting && TransitionFadePending && input is not (InputEventKey { Pressed: false } or InputEventMouseButton { Pressed: false } or InputEventJoypadButton { Pressed: false } or InputEventScreenTouch { Pressed: false })
+            && input is InputEventKey or InputEventMouseButton or InputEventScreenTouch or InputEventJoypadButton) { GetViewport().SetInputAsHandled(); return; }
         // ARC-UI-1504: a load waits for its screen's first frame; nothing the player presses in between reaches the game it replaces (releases still do, so no held key stays down).
         if (_worldInitialized && !_exiting && (_pendingLoad is null || input is InputEventKey { Pressed: false } or InputEventMouseButton { Pressed: false })) WorldObservation(() => InputWorldObserved(input));
     }
@@ -1183,9 +1188,9 @@ public partial class TerrainViewerApp
             return;
         }
         // ARC-UI-1731: the open item identify or repair window owns every key (Escape opens the menu, which closes it).
-        if (ItemServiceOpen && input is InputEventKey serviceKey)
+        if (ItemServiceOpen && input is InputEventKey)
         {
-            HandleItemServiceKey(serviceKey);
+            // ARC-DEV-111: the window has no key of its own (Escape opens the menu, which closes it).
             GetViewport().SetInputAsHandled();
             return;
         }

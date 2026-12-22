@@ -13,7 +13,7 @@ A pipeline file that stays where the batch pipeline wrote it (outbox, codex-work
 `remove` deletes only what another task holds in an archive file of its own (a pipeline row or a file reached through a link does not count), a `final` row only if held as `final`.
 A `retask` that was stopped or failed part way is completed by running the same command again (ARC-DEV-3653).
 Parallel sessions share the registry: its writers (`add`, `mark`, `scan`, `pipeline`, `remove`, `retask`) take turns
-(`registry.lock`), and a save applies only what its session added, changed or removed to the rows on disk, where
+(`registry.lock`), and a write applies only what its session added, changed or removed to the rows on disk, where
 another session's newer status stays (ARC-DEV-3439).
 
     image_archive.py dir ARC-UI-3040                 # create and print the task folder (use it as --out of any tool)
@@ -25,6 +25,7 @@ another session's newer status stays (ARC-DEV-3439).
     image_archive.py mark ARC-UI-3040 masters/a.png intermediate --pipeline --note TEXT    # a pipeline row; no file is touched
     image_archive.py remove ARC-UI-3040 composite/A.png ... [--dry-run]    # delete rows and files another task also holds
     image_archive.py retask ARC-UI-3040 composite/A.png ... --to ARC-UI-3041 [--dry-run]    # move rows and files to a task
+    image_archive.py forget ARC-UI-3040 composite/A.png ... [--pipeline] [--dry-run]    # drop a stale row (file moved or rewritten by hand); no file is touched
     image_archive.py show ARC-UI-3040 composite/A.png    # open a saved image as an Orca tab of the main checkout's workspace
     image_archive.py index [TASK]                    # counts per task, kind and status
     image_archive.py verify                          # every row's file exists and still has its hash
@@ -137,7 +138,7 @@ def _lock(root: Path):
 @contextlib.contextmanager
 def writing(root: Path | None = None):
     """A freshly loaded registry that no other writer touches until it is saved (also after an error), so a row
-    and the files it moves are read and changed in one step. Do not call `save` inside."""
+    and the files it moves are read and changed in one step. There is no unlocked `save`."""
     root = root or archive_root()
     with _lock(root):
         registry = Registry(root)
@@ -216,12 +217,10 @@ class Registry:
             merged[key] = {**theirs, **changed}
         return merged
 
-    def save(self) -> None:
-        """Under the lock, apply what this session added, changed or removed to the rows now on disk."""
-        with _lock(self.root):
-            self._write()
-
     def _write(self) -> None:
+        """Apply this session's changes to the rows on disk. Only `writing()` calls it, under the lock; there is no
+        public save, so no caller can write unlocked from a stale load (ARC-DEV-3500)."""
+        self.root.mkdir(parents=True, exist_ok=True)
         disk = self._read()
         merged = self._merged(self.loaded if disk is None else disk)
         body = "".join(json.dumps(r, sort_keys=True, ensure_ascii=False) + "\n" for _, r in sorted(merged.items()))
@@ -494,6 +493,44 @@ def remove(registry: Registry, task: str, rels: list[str]) -> list[tuple[list[di
             registry.drop(row)  # only after the file: a failed delete keeps the row
             _prune(registry, path.parent)
         registry._write()
+    return plan
+
+
+def _plan_forget(registry: Registry, task: str, rel: str, location: str, earlier: list[dict]) -> tuple[dict, dict]:
+    """The stale row `forget` drops for one named file and the row that still holds its bytes."""
+    row = registry.rows.get((location, task, rel))
+    if row is None:
+        raise KeyError(f"{task}/{rel} is not in the registry as a {location} row")
+    if row.get("kind") == "directory":
+        raise ValueError(f"{task}/{rel} is a folder row; nothing is forgotten")
+    if row["status"] == "final":
+        raise ValueError(f"{task}/{rel} is `final`; nothing is forgotten")
+    if _holds(registry, row):
+        raise ValueError(f"{task}/{rel} is not stale: its file exists with the registered bytes; nothing is forgotten")
+    skip = {Registry.key(r) for r in earlier} | {Registry.key(row)}
+    for key, r in sorted(registry.rows.items()):
+        if key in skip or key[0] != "archive" or r["sha256"] != row["sha256"] or r.get("kind") == "directory":
+            continue
+        if _holds(registry, r) and not _through_link(registry, r):
+            return row, r
+    raise ValueError(f"{task}/{rel}: no other archive row holds its bytes (register the moved file first: `scan`); nothing is forgotten")
+
+
+def plan_forget(registry: Registry, task: str, rels: list[str], *, pipeline: bool = False) -> list[tuple[dict, dict]]:
+    """Per named file, the stale row `forget` would drop (its file is gone or rewritten) and the archive row that still
+    holds its bytes; changes nothing. Refuses a row that is not stale, a `final` row and bytes held nowhere else."""
+    plan: list[tuple[dict, dict]] = []
+    for rel in dict.fromkeys(rels):
+        plan.append(_plan_forget(registry, task, rel, "pipeline" if pipeline else "archive", [r for r, _ in plan]))
+    return plan
+
+
+def forget(registry: Registry, task: str, rels: list[str], *, pipeline: bool = False) -> list[tuple[dict, dict]]:
+    """Drop the stale rows named by `plan_forget` (rows only: no file is deleted, moved or changed). Call it inside `writing`."""
+    plan = plan_forget(registry, task, rels, pipeline=pipeline)
+    for row, _ in plan:
+        registry.drop(row)
+    registry._write()
     return plan
 
 
@@ -846,6 +883,19 @@ def cmd_remove(args) -> int:
     return 0
 
 
+def cmd_forget(args) -> int:
+    if args.dry_run:
+        done = plan_forget(Registry(), args.task, args.files, pipeline=args.pipeline)
+    else:
+        with writing() as reg:
+            done = forget(reg, args.task, args.files, pipeline=args.pipeline)
+    word = "would forget" if args.dry_run else "forgot"
+    for row, holder in done:
+        print(f"{word} {row['task']}/{row['file']}  bytes held by {holder['task']}/{holder['file']}")
+    print(f"forget: {word} {len(done)} rows, no file touched")
+    return 0
+
+
 def cmd_retask(args) -> int:
     if args.dry_run:
         done = plan_retask(Registry(), args.task, args.files, args.to)
@@ -956,6 +1006,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--to", required=True, metavar="TASK")
     s.add_argument("--dry-run", action="store_true", help="check and list, change nothing")
     s.set_defaults(func=cmd_retask)
+    s = sub.add_parser("forget", help="drop stale rows (the file was moved or rewritten by hand) whose bytes another row holds; no file is touched")
+    s.add_argument("task")
+    s.add_argument("files", nargs="+", help="paths inside the task folder (with --pipeline the row's path under local/steamwoven-ui)")
+    s.add_argument("--pipeline", action="store_true", help="the task's `location: pipeline` rows")
+    s.add_argument("--dry-run", action="store_true", help="check and list, change nothing")
+    s.set_defaults(func=cmd_forget)
     s = sub.add_parser("show", help="open a saved image as an Orca tab of the main checkout's workspace; without Orca only print its path")
     s.add_argument("task")
     s.add_argument("file", help="path inside the task folder, e.g. composite/A.png")

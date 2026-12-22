@@ -81,7 +81,7 @@ public partial class ViewerToolsApp
         WorldSettleForSelfTest(pad);
         Require(_readyDiagnosticPlan.WorldBounds==bounds&&_cache.Count==count&&_cache.CreatedCount==created,"immutable envelope/cache");
         SetPreferredWorldZoom(2); ResetWorldScene(); Rearm();
-        _camera.UpdateWorld(WorldAnchor,default,new(12,5),false,true,WorldViewport);
+        _camera.UpdateWorld(WorldAnchor, new(12,5),false,true,WorldViewport);
         var manual=_camera.FollowState; var center=_camera.State;
         Frame(pad with {RightTrigger=1},.1);
         Require(_camera.FollowState==manual&&_camera.State.X==center.X&&_camera.State.Y==center.Y,"zoom-only manual anchor/return arm");

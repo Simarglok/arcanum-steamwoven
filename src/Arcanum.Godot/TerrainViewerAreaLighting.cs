@@ -292,9 +292,20 @@ public partial class TerrainViewerApp
             Moving = _companionLight ??= (command, carried) => _areaAmbient is { Enabled: true } current && _readyArea?.Lighting is { } shown
                 ? _areaCompanions?.Light(command, current.Effective, carried ?? LightsNow(shown.Local, current))
                     // ARC-RENDER-033: a body drawn from extra art is lit where it lies, by its own art.
-                    ?? GroundLight(command, current.Effective, carried ?? LightsNow(shown.Local, current)) : null,
+                    ?? GroundLight(command, current.Effective, carried ?? LightsNow(shown.Local, current))
+                    // ARC-RENDER-4188: an NPC the AI walked is lit where it stands now, not by the cell of its T0 body (a map's cached body colour).
+                    ?? WalkedNpcLight(command, current.Effective, carried ?? LightsNow(shown.Local, current), shown.Channels) : null,
         } : null);
     private Func<AreaDrawCommand, AreaLocalLighting?, AreaLitColors?>? _companionLight;
+
+    // ARC-RENDER-4188: the map's cached body colour is sampled at each NPC's T0 cell, so an NPC that walked out of a house (an indoor-class tile) into the open kept the
+    // indoor colour. A walked NPC (a moving command of an NPC row, only read when the view is rebuilt) takes the colour at its present cell, by the same rule.
+    private AreaLitColors? WalkedNpcLight(AreaDrawCommand command, AmbientPair pair, AreaLocalLighting? local, IReadOnlyDictionary<AreaVisualKey, AreaAmbientChannel> channels)
+    {
+        if (local is null || command.Identity is not { } key || !channels.TryGetValue(command.Visual, out var channel)) return null;
+        if (HoverIndex() is not { } index || !index.Contains(key) || index.Row(key).Type != AreaHoverIndex.NpcType) return null;
+        return local.Body(command, command.Unlit ? AreaAmbientChannel.Unlit : channel, pair);
+    }
 
     // ARC-DEV-335 (V7d, ledger EQ12, LT12): the hero's carried light. Each frame the session's worn light is read; what the canvas draws
     // changes only with it, with the shown map's lighting and with the lighting toggle. The light follows the hero because the canvas makes
@@ -433,7 +444,7 @@ public partial class TerrainViewerApp
                     placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0, size)));
                 frames.TryAdd(CarriedLightRules.ArtNumber, lighting.CarriedFrame!);
             }
-            var poses = CritterPoses();
+            var poses = CritterPoses(_critterPosesLights);
             var absent = _areaCompanions?.Absent;
             foreach (var critter in local.CritterLights)
             {
@@ -466,13 +477,22 @@ public partial class TerrainViewerApp
     }
 
     // Where the critters of the shown map that left their T0 place stand now: the AI's walked NPCs, then the companions (a companion's own pose wins).
-    private Dictionary<AreaObjectKey, AreaCritterPose> CritterPoses()
+    // ARC-RENDER-3196: the caller's own dictionary is cleared and refilled (no map per submission or per wisp tick); each caller keeps its own, so the
+    // result of one is never changed under the other, and it is read before the next call of the same caller.
+    private readonly Dictionary<AreaObjectKey, AreaCritterPose> _critterPosesLights = [];
+    private Dictionary<AreaObjectKey, AreaCritterPose> CritterPoses(Dictionary<AreaObjectKey, AreaCritterPose> poses)
     {
-        var poses = new Dictionary<AreaObjectKey, AreaCritterPose>();
+        poses.Clear();
         if (_aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) && _areaOverlay is { } overlay && ReferenceEquals(overlay.Area, _readyArea))
-            foreach (var pose in ai.Movers.Poses(ai.NowMs)) poses[pose.Key] = pose;
+        {
+            var walked = ai.Movers.Poses(ai.NowMs);
+            for (var i = 0; i < walked.Count; i++) poses[walked[i].Key] = walked[i];
+        }
         if (_areaCompanions is { } companions)
-            foreach (var pose in companions.Poses()) poses[pose.Key] = pose;
+        {
+            var own = companions.Poses();
+            for (var i = 0; i < own.Count; i++) poses[own[i].Key] = own[i];
+        }
         return poses;
     }
 
@@ -573,6 +593,6 @@ public partial class TerrainViewerApp
             Paused = driver.Clock.PauseDisposition.Paused, PauseReason = driver.Clock.PauseDisposition.Reason.ToString(),
             selection.SchemeId, selection.FromMapDefault, selection.Sector, AmbientRevision = driver.Revision, driver.Enabled,
             Map = _readyArea?.Snapshot.CatalogueMap, StationaryLights = (_readyArea?.Lighting?.Local?.LightCount ?? 0) - (_readyArea?.Lighting?.Local?.ObjectLightCount ?? 0), ObjectLights = _readyArea?.Lighting?.Local?.ObjectLightCount ?? 0,
-            TerrainChunks = _canvas?.AreaChunkCount ?? 0 });
+            TerrainChunks = _canvas?.AreaStatusCounts.Chunks ?? 0 });
     }
 }

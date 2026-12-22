@@ -21,6 +21,11 @@ reads `grid`. Lens rings (`LENS_RINGS`) have no button; the table counts them. A
 The character sheet's tab plates (`TAB_PLATES`, arts 34 to 36, ARC-UI-4853) are measured against the socket of the ring in art 22 (the art's middle plus `TAB_SOCKET_SHIFT`), by the dome the eye sees: the idle face's `visible_dome` in every state (the dark disc rule;
 the hover and pressed layers only add a glow). Three sizes are read (`SIZES`).
 
+The barter cycle arrows (`plate.mpcycleleftbutton` and `plate.mpcyclerightbutton`, arts 757 and 758, ARC-UI-4953) are not in the captures' JSON (the follower's barter window is not a window of the kit smoke), so they are read from the
+frames of the smoke's cycle states (`--cycle-frames DIR`, see `reflection_meter`): in each state (idle, hover, pressed) at `SIZES` the centre of the dome, the bounding box of the dome's body (the pixels darker than `CYCLE_DARK`, luma 0 to 255,
+connected to a seed inside it, within 14 units of the dome's place), of the kit's frame against the original's frame, after the kit frame is laid over the original's by `reflection_meter.window_shift` (the brass ring round the dome, idle frames, whole px: the kit window stands lower). So the offset is the dome's against the *ring it sits in*, in every state, and the arrow's place in the window is not judged here. Offset = kit - original, in original units and device px; the arrows pass
+under the same rule as the rings (`LIMIT` units, or half a device pixel plus `GRID_SLACK_PX` on each axis: both centres are read to half a pixel, so a real error of up to 0.6 px passes: 0.25 units at 2560 x 1440, 0.5 at 1024 x 768). The two arrows share one window, so their shifts must agree within 1 px (else both fail); the dark body is read below luma 90 (Rec. 709 here, the reflection meter's is Rec. 601), so a pale arc that crosses that level in only one variant would cut the box on its side.
+
 A part is failed when the offset's length is above `socket_check.CENTRE_LIMIT`. A drawn part with no original art to measure against is failed too (`no reference`), and so is a socketed art drawn with no kit
 where no kit part stood over the kit (state `missing`; `UNWIRED` names the known ones), so nothing is left out. A run also fails when a window of `WINDOWS` is not captured at both `SIZES`.
 """
@@ -39,7 +44,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import pngio, school_kit, socket_check  # noqa: E402
+from tools.steamwoven_ui import pngio, reflection_meter, school_kit, socket_check  # noqa: E402
 
 LIMIT = socket_check.CENTRE_LIMIT
 
@@ -48,7 +53,7 @@ LIMIT = socket_check.CENTRE_LIMIT
 CORNER_REFERENCE = {770: (23, (19, 19)), 771: (24, (19, 19))}
 
 # What a whole run holds: the windows the two smoke runs capture and the two sizes. A capture that is missing fails the run.
-WINDOWS = ("play", "inventory", "loot", "barter", "sheet-skills", "sheet-tech", "sheet-spells", "sheet-schemes", "logbook", "schematics", "quantity-note", "dialog-box", "new-character")
+WINDOWS = ("play", "inventory", "loot", "barter", "sheet-skills", "sheet-tech", "sheet-spells", "sheet-schemes", "logbook", "schematics", "quantity-note", "dialog-box", "new-character", "creation-skills", "creation-tech", "creation-spells", "creation-schemes")
 SIZES = ("2560x1440", "1920x1080", "1024x768")
 
 # Socketed arts the viewer is known to draw from the original although the kit holds a part, each with its issue.
@@ -61,12 +66,17 @@ RINGS = {"hardware.hud_ring": (470, 471, 472, 473), "hardware.hud_top_ring": (13
 # ARC-UI-4488: the ring of the character sheet's tabs is lit from the upper left like the original's, so its lower right brass is dark (red 60 to 80 where the other rings' lowest is above 80): its inner edge is read by the half-rise of each ray's own
 # brightness, not by a fixed brass colour, and it has no fallback to the pocket's centre.
 RELATIVE_RINGS = frozenset({"hardware.sheet_tab_ring"})
+# ARC-UI-5018: screens named as not drawing a ring over buttons of its group: {(window, art): reason}. The new character screen's cycle buttons (757, 758) stand in the sockets that the original's backdrop (art 765) paints; the kit has no
+# `backdrop.createcharacterbase` master yet (status planned), so the viewer draws art 765 with its sockets, and a `hardware.cycle_ring` over them would show a second ring. The capture's kit run stands a flat piece in for the missing backdrop, so it holds the buttons and no socket.
+_NEWCHAR_NO_RING = "the screen's sockets are the original backdrop's (art 765 paints each; the kit has no backdrop.createcharacterbase master yet), so no ring part is drawn"
+NO_RING_SCREENS = {("new-character", 757): _NEWCHAR_NO_RING, ("new-character", 758): _NEWCHAR_NO_RING}
 # The size in original units of each of those buttons' arts (470-473 and 137 are socketed parts' arts; the menu strips' round buttons are 61 x 61: 146.4 px at 2.4 px a unit).
 BUTTON_UNITS = {470: 39, 471: 39, 472: 39, 473: 39, 137: 23, 321: 61, 323: 61, 34: 39, 35: 39, 36: 39, 757: 23, 758: 23}
-# Buttons with no plate in the kit (#4391): the menu strips' two round buttons are the pack's frames, whose visible dome (the olive face and its lit rim, up to the black gap) stands up and left of the art's middle. {art: (the dome's centre minus the art's
-# middle, original units)}. The follower barter's cycle buttons (757, 758, ARC-UI-4716) are round parts, not socketed plates: their dome is `ring_kit.ORIGINAL_DOME` less the middle of the 23 x 23 art. The menu ones: the circle fitted to the dome of the pack's 244 px frames over thresholds 10 to 24, idle and pressed (the hover frame is within 0.2 unit); the same numbers as `SteamwovenKitTable.MenuBackDisc` and `MenuNextDisc`
-# (a unit test compares them). The art is drawn at its unsnapped place. A ring over such a button is measured against that dome, not the art's rectangle; once a kit plate is drawn there, its own dome is measured instead.
-BUTTON_DOMES = {323: (-1.98, -2.49), 321: (-2.24, -2.86), 757: (-0.08, -0.33), 758: (-0.08, -0.33)}
+# The dome of the menu strips' two round buttons (ARC-UI-5203): {art: (the dome's centre minus the art's middle, original units)}. The kit plates `plate.backbut` and `plate.nextbut` are cut on the ORIGINAL's face circle (centre 28.50, 28.05 in the
+# 61 x 61 art, `big_button_kit.BUTTONS`), so both stand -2.00, -2.45 from the middle; the same numbers as `SteamwovenKitTable.MenuBackDisc` and `MenuNextDisc` (a unit test compares them). Before #5203 the buttons were the pack's frames, whose dome stood
+# at -1.98, -2.49 (Back) and -2.24, -2.86 (Next) (#4391). The follower barter's cycle buttons (757, 758, ARC-UI-4716) are round parts, not socketed plates: their dome is `ring_kit.ORIGINAL_DOME` less the middle of the 23 x 23 art. The art is drawn at its
+# unsnapped place. A ring over such a button is measured against that dome, not the art's rectangle; where a socketed kit plate is drawn there, its own dome is measured instead.
+BUTTON_DOMES = {323: (-2.00, -2.45), 321: (-2.00, -2.45), 757: (-0.08, -0.33), 758: (-0.08, -0.33)}
 # Rings of the lens windows: the lens is in the window's surface, not in the capture, so they are counted and not measured.
 LENS_RINGS = ("hardware.lens_ring", "hardware.lens_ring_filled")
 GRID_PX = 0.5          # the layer is whole device pixels: the opening can stand up to half a pixel from the exact centre on each axis
@@ -131,6 +141,7 @@ class RingRow:
     note: str = ""
     count: int = 1
     state: str = ""                           # the plate state whose dome the offset is measured to ("" : the button's rectangle, no plate to measure)
+    named: bool = False                       # the screen is named as not drawing this ring (`NO_RING_SCREENS`); `note` holds the reason
 
     @property
     def distance(self) -> float:
@@ -143,11 +154,11 @@ class RingRow:
 
     @property
     def passed(self) -> bool:
-        return self.offset is not None and (self.distance <= LIMIT or self.grid)
+        return self.named or (self.offset is not None and (self.distance <= LIMIT or self.grid))
 
     @property
     def result(self) -> str:
-        return "FAIL" if not self.passed else "grid" if self.grid else "pass"
+        return "named" if self.named else "FAIL" if not self.passed else "grid" if self.grid else "pass"
 
 
 def _rect(element: dict) -> Rect:
@@ -452,9 +463,13 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
             continue
         used.add(_rect(element))
         key = name, int(label[1]), "missing"
+        if (window, int(label[1])) in NO_RING_SCREENS:
+            worst[key] = RingRow(window, name, int(label[1]), size, None, None, None, "not drawn: " + NO_RING_SCREENS[window, int(label[1])], named=True)
+            count[key] = count.get(key, 0) + 1
+            continue
         worst[key] = (RingRow(window, name, int(label[1]), size, None, None, None, f"missing: art {label[1]} is drawn with no kit but no {name} stands over it" + ("" if name in kit_labels else f" ({name} is not drawn at all)")))
         count[key] = count.get(key, 0) + 1
-    return [RingRow(r.window, r.part, r.art, r.size, r.offset, r.pixels, r.socket, r.note, count[key], r.state) for key, r in worst.items()]
+    return [RingRow(r.window, r.part, r.art, r.size, r.offset, r.pixels, r.socket, r.note, count[key], r.state, r.named) for key, r in worst.items()]
 
 
 def lens_rings(capture: dict) -> int:
@@ -575,6 +590,102 @@ def check_rings(captures: Path, kit_root: Path, parts: dict[str, socket_check.So
     return sorted(rows, key=lambda r: (r.window, r.part, r.art, r.size)), lens
 
 
+CYCLE_DARK = 90        # luma (Rec. 709): the dome's body is darker than this in every state (62 splits the body in the lit states), the brass round it is not
+CYCLE_SEED = (3.1, 2.5)  # units right and down of the dome's centre
+CYCLE_SIDES = {"left": "plate.mpcycleleftbutton", "right": "plate.mpcyclerightbutton"}
+
+
+@dataclass(frozen=True)
+class CycleRow:
+    part: str
+    state: str
+    size: str
+    offset: tuple[float, float] | None        # kit dome centre - original dome centre, original units
+    pixels: tuple[float, float] | None        # the same in device px
+    note: str = ""
+    shift: tuple[int, int] | None = None      # the kit window's stand-off from the original's, px (x, y)
+
+    @property
+    def distance(self) -> float:
+        return math.inf if self.offset is None else math.hypot(*self.offset)
+
+    @property
+    def passed(self) -> bool:
+        return not self.note and self.pixels is not None and (self.distance <= LIMIT or max(abs(self.pixels[0]), abs(self.pixels[1])) <= GRID_PX + GRID_SLACK_PX)
+
+
+def cycle_dome_centre(image: pngio.Image, side: str, dy: float) -> tuple[float, float] | None:
+    """(x, y) px of the middle of the bounding box of the dome's body in a cycle frame whose window stands `dy` px lower: the 4-connected pixels darker than `CYCLE_DARK` that join the seed (`CYCLE_SEED` units lower
+    right of the dome's place, where the dome is plain shading), kept within 14 units of the place. The brass round the dome is lighter, the ring's dark outline is cut off from the body by the brass; None when the seed is not dark."""
+    s, ox, oy = reflection_meter.geom(image.w, image.h)
+    corner = reflection_meter.CORNER[side]
+    gx = ox + (corner[0] + reflection_meter.DOME[0]) * s
+    gy = oy + dy + (corner[1] + reflection_meter.DOME[1]) * s
+    r = 14 * s
+    w, data = image.w, image.data
+
+    def dark(x: int, y: int) -> bool:
+        i = (y * w + x) * 4
+        return 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2] < CYCLE_DARK
+
+    seed = round(gx + CYCLE_SEED[0] * s), round(gy + CYCLE_SEED[1] * s)
+    if not (0 <= seed[0] < w and 0 <= seed[1] < image.h and dark(*seed)):
+        return None
+    seen, todo = {seed}, [seed]
+    while todo:
+        x, y = todo.pop()
+        for p in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if p not in seen and abs(p[0] - gx) < r and abs(p[1] - gy) < r and 0 <= p[0] < w and 0 <= p[1] < image.h and dark(*p):
+                seen.add(p)
+                todo.append(p)
+    xs, ys = [p[0] for p in seen], [p[1] for p in seen]
+    return (min(xs) + max(xs) + 1) / 2, (min(ys) + max(ys) + 1) / 2
+
+
+def cycle_rows(folder: Path, prefix: str = "c", sizes: tuple[str, ...] = SIZES) -> list[CycleRow]:
+    """One row per (arrow, state, size): where the kit's dome stands against the original's in the cycle frames of `folder`. Both arrows are in one window, so their window shifts must agree (within 1 px); a plate drawn off its place
+    would move its own ring and show as a disagreement, which fails both arrows of that size."""
+    rows = []
+    for size in sizes:
+        w, h = map(int, size.split("x"))
+        s = reflection_meter.geom(w, h)[0]
+        part_rows: dict[str, list[CycleRow]] = {}
+        shifts: dict[str, tuple[int, int]] = {}
+        for side, part in CYCLE_SIDES.items():
+            try:
+                frames = {tag: {state: reflection_meter.read_frame(reflection_meter.frame_path(folder, prefix, tag, size, side, state)) for state in reflection_meter.STATES} for tag in ("legacy", "kit")}
+                dx, dy = shifts[part] = reflection_meter.window_shift(frames["legacy"]["idle"], frames["kit"]["idle"], side)
+            except reflection_meter.MeterError as error:
+                part_rows[part] = [CycleRow(part, state, size, None, None, f"no frame or no match: {error}") for state in reflection_meter.STATES]
+                continue
+            part_rows[part] = []
+            for state in reflection_meter.STATES:
+                original, kit = cycle_dome_centre(frames["legacy"][state], side, 0), cycle_dome_centre(frames["kit"][state], side, dy)
+                if original is None or kit is None:
+                    part_rows[part].append(CycleRow(part, state, size, None, None, "the dome cannot be read (no dark pixel)", (dx, dy)))
+                else:
+                    px = kit[0] - dx - original[0], kit[1] - dy - original[1]
+                    part_rows[part].append(CycleRow(part, state, size, (px[0] / s, px[1] / s), px, shift=(dx, dy)))
+        if len(shifts) == 2 and max(abs(a - b) for a, b in zip(*shifts.values())) > 1:
+            note = f"the two arrows' window shifts disagree ({', '.join(f'{p[-10:-6]} {v}' for p, v in shifts.items())} px): one plate is off its ring"
+            part_rows = {part: [CycleRow(r.part, r.state, r.size, r.offset, r.pixels, note, r.shift) for r in group] for part, group in part_rows.items()}
+        for group in part_rows.values():
+            rows += group
+    return rows
+
+
+def cycle_table(rows: list[CycleRow]) -> str:
+    def pair(value: tuple[float, float] | None, digits: int) -> str:
+        return "-" if value is None else f"{value[0]:+.{digits}f}, {value[1]:+.{digits}f}"
+
+    failed = [r for r in rows if not r.passed]
+    lines = ["", f"# Barter cycle arrows (limit {LIMIT} original units, or half a device pixel on each axis: the pixel grid)", "",
+             f"{len(rows)} rows (arrow, state, size), {len(failed)} fail.", "",
+             "| part | state | size | window shift x, y (px) | kit - original dome centre x, y (units) | in device px | result |", "|---|---|---|---|---|---|---|"]
+    lines += [f"| {r.part} | {r.state} | {r.size} | {'-' if r.shift is None else f'{r.shift[0]}, {r.shift[1]}'} | {pair(r.offset, 3)} | {pair(r.pixels, 2)} | {'pass' if r.passed else 'FAIL'}{' - ' + r.note if r.note else ''} |" for r in rows]
+    return "\n".join(lines) + "\n"
+
+
 def ring_table(rings: list[RingRow], lens: int) -> str:
     def pair(value: tuple[float, float] | None, digits: int = 3) -> str:
         return "-" if value is None else f"{value[0]:+.{digits}f}, {value[1]:+.{digits}f}"
@@ -606,12 +717,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("captures", type=Path, help="the folder of ARC_STEAMWOVEN_CENTRING")
     parser.add_argument("--kit", type=Path, required=True, help="the folder ARC_STEAMWOVEN_KIT named in that run")
     parser.add_argument("--out", type=Path, help="write the whole table here")
+    parser.add_argument("--cycle-frames", type=Path, help="the folder of the smoke's cycle frames (ARC_STEAMWOVEN_CYCLE_STATES=1, variants legacy and kit): also measure plate.mpcycle*")
+    parser.add_argument("--cycle-prefix", default="c", help="the cycle frames' file prefix")
     args = parser.parse_args(argv)
     try:
         rows, undrawn, read = check(args.captures, args.kit)
         rings, lens = check_rings(args.captures, args.kit)
+        cycles = cycle_rows(args.cycle_frames, args.cycle_prefix) if args.cycle_frames else []
         if args.out:
-            args.out.write_text(table(rows, undrawn, read) + ring_table(rings, lens), encoding="utf-8")
+            args.out.write_text(table(rows, undrawn, read) + ring_table(rings, lens) + (cycle_table(cycles) if cycles else ""), encoding="utf-8")
     except (OSError, ValueError, KeyError, school_kit.SchoolError) as error:
         print(f"CENTRING CHECK: {error}")
         return 2
@@ -626,11 +740,13 @@ def main(argv: list[str] | None = None) -> int:
     for row in failed_rings:
         where = row.note or f"{row.distance:.3f} units off ({row.offset[0]:+.3f}, {row.offset[1]:+.3f}), {row.pixels[0]:+.2f}, {row.pixels[1]:+.2f} px"
         print(f"{row.window} {row.part} (button art {row.art or '-'}) {row.size}: {where}")
-    counted = f"{len(rings)} ring rows, {len(read)} captures, {len(rows)} rows, {len({r.part for r in rows})} parts drawn, {len(undrawn)} drawn nowhere"
+    for row in (r for r in cycles if not r.passed):
+        print(f"{row.part} ({row.state}) {row.size}: " + (row.note or f"{row.distance:.3f} units off ({row.offset[0]:+.3f}, {row.offset[1]:+.3f}), {row.pixels[0]:+.2f}, {row.pixels[1]:+.2f} px"))
+    counted = f"{len(cycles)} cycle rows, {len(rings)} ring rows, {len(read)} captures, {len(rows)} rows, {len({r.part for r in rows})} parts drawn, {len(undrawn)} drawn nowhere"
     if not rows:
         print(f"CENTRING CHECK: no socketed kit part in any capture; {counted}")
         return 2
-    failed += failed_rings
+    failed += failed_rings + [r for r in cycles if not r.passed]
     verdict = f"FAIL: {len(failed)} row(s), {len(missing)} capture(s) missing" if failed or missing else "PASS"
     print(f"CENTRING CHECK {verdict}; {counted}")
     return 1 if failed or missing else 0

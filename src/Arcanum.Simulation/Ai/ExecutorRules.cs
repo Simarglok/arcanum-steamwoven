@@ -85,6 +85,9 @@ public static partial class AiExecutorRules
     /// <summary>The spread-out goal moves away from a leader closer than this (<see cref="SpreadOutAwayNoFlag"/> without the NPC flag).</summary>
     public const int SpreadOutAway = 3;
 
+    /// <summary>ARC-SCRIPT-1423 (0x436960): an equal spread-out run whose top goal is 8 or 61 is restarted when the leader is this many tiles away or farther (Chebyshev, 0x4B96F0).</summary>
+    public const int EqualRunRestartRange = 8;
+
     public const int SpreadOutAwayNoFlag = 1;
 
     // ---- pure tests ----
@@ -302,7 +305,8 @@ public static partial class AiExecutorRules
     /// <summary>
     /// The follow starter (0x4346A0) of <paramref name="npc"/> toward <paramref name="leader"/>: only for an NPC; no new goal while
     /// the leader is within 4 tiles (7 with "spread out"); an existing follow, walk-near or run-near run is kept; otherwise the
-    /// start gate with cost 0 and the lower-priority animations' interrupt, then goal 24 without running.
+    /// start gate with cost 0 and the lower-priority animations' interrupt, then goal 24 without running. With the leader near and with an equal run kept it asks the step apart
+    /// (<see cref="AiTileSharerRules.StepApart"/>, ARC-AI-1351) before it answers: critters stacked on the follower's tile separate.
     /// </summary>
     [OriginalFunction(0x4346A0, OriginalFunctionScope.Partial)]
     public static AiPerformResult StartFollow(IAiPerformWorld world, string npc, string leader, GoalRun? current)
@@ -313,15 +317,26 @@ public static partial class AiExecutorRules
         var mover = world.Mover(npc);
         if (mover.Pc) return new(AiPerformKind.Follow, current, AiStartRefusal.NotNpc);
         if (world.Tile(npc) is not { } at || world.Tile(leader) is not { } there) return new(AiPerformKind.Follow, current, AiStartRefusal.NoObject);
-        if (Distance(at, there) <= (mover.SpreadOut ? SpreadOutStartRange : FollowStartRange)) return new(AiPerformKind.Follow, current, AiStartRefusal.LeaderNear);
-        if (QueuedRuns(world, npc, current).Any(r => r.Bottom.Goal is GoalType.Follow or GoalType.MoveNear or GoalType.RunNear)) return new(AiPerformKind.Follow, current, AiStartRefusal.AlreadyQueued);
+        if (Distance(at, there) <= (mover.SpreadOut ? SpreadOutStartRange : FollowStartRange)) return StepApartRefusal(world, npc, current, AiStartRefusal.LeaderNear);
+        if (QueuedRuns(world, npc, current).Any(r => r.Bottom.Goal is GoalType.Follow or GoalType.MoveNear or GoalType.RunNear)) return StepApartRefusal(world, npc, current, AiStartRefusal.AlreadyQueued);
         if (!StartGate(world, npc, 0)) return new(AiPerformKind.Follow, current, AiStartRefusal.Gate);
         if (!world.InterruptLowerAnimations(npc)) return new(AiPerformKind.Follow, current, AiStartRefusal.Interrupt);
         return new(AiPerformKind.Follow, new GoalRun(npc, default, new GoalFrame(GoalType.Follow, leader))) { Started = true };
     }
 
+    // ARC-AI-1351 (TS9, C10, VB1-1): the follow starter calls the step apart (0x4364D0, the follower as source) on its in-range branch and when an equal run is kept; it starts nothing itself.
+    private static AiPerformResult StepApartRefusal(IAiPerformWorld world, string npc, GoalRun? current, AiStartRefusal refusal)
+    {
+        // The original asks after the start gate (0x4348E0, cost 0): a gate refusal calls nothing.
+        if (StartGate(world, npc, 0)) AiTileSharerRules.StepApart(world, npc);
+        return new(AiPerformKind.Follow, current, refusal);
+    }
+
     /// <summary>The spread-out goal's starter (0x436960) of <paramref name="npc"/> toward <paramref name="leader"/>: the start gate with
-    /// cost 0 and goal 69, without the flight's flag. The order that sets the NPC flag "spread out" and calls it is slice I9's.</summary>
+    /// cost 0, the equal-goal test, and goal 69 without the flight's flag. The order that sets the NPC flag "spread out" and calls it is slice I9's.
+    /// ARC-SCRIPT-1423 (ledger VB1-4): an equal run (bottom goal 69 or an alias, 56 or 8, toward the same leader, any of the NPC's runs) is kept and nothing starts when its current top goal
+    /// is 56 or is not 8/61, and when it is 8/61 while the leader is under <see cref="EqualRunRestartRange"/> tiles away; with the leader that far or farther the starter goes on as with no
+    /// equal run (the level-3 interrupt ends the old run, the new one starts). The original reads field 0x118 there and discards it.</summary>
     [OriginalFunction(0x436960, OriginalFunctionScope.Partial)]
     public static AiPerformResult StartSpreadOut(IAiPerformWorld world, string npc, string leader)
     {
@@ -329,7 +344,15 @@ public static partial class AiExecutorRules
         ArgumentNullException.ThrowIfNull(npc);
         ArgumentNullException.ThrowIfNull(leader);
         if (!StartGate(world, npc, 0)) return new(AiPerformKind.Follow, null, AiStartRefusal.Gate);
-        return new(AiPerformKind.Follow, new GoalRun(npc, default, new GoalFrame(GoalType.SpreadOut, leader))) { Started = true };
+        var frame = new GoalFrame(GoalType.SpreadOut, leader);
+        if (QueuedRuns(world, npc, null).FirstOrDefault(r => GoalDescriptors.IsSameActivity(frame.Goal, r.Bottom.Goal)
+                && string.Equals(r.Bottom.Target, frame.Target, StringComparison.Ordinal) && string.Equals(r.Bottom.Item, frame.Item, StringComparison.Ordinal)) is { } equal)
+        {
+            var restart = equal.Top.Goal is GoalType.MoveNear or GoalType.MeleeApproach
+                && world.Tile(npc) is { } at && world.Tile(leader) is { } there && Distance(at, there) >= EqualRunRestartRange;
+            if (!restart) return new(AiPerformKind.Follow, null, AiStartRefusal.AlreadyQueued);
+        }
+        return new(AiPerformKind.Follow, new GoalRun(npc, default, frame)) { Started = true };
     }
 
     // ARC-DEV-136 (MIG13 S5b, GT3): the runs the starters' duplicate and alias tests read. The original's equal-goal test (0x44E710) walks every run of the object; a world that keeps no shared
@@ -358,7 +381,7 @@ public static partial class AiExecutorRules
     private const int BlockedNode = 10;
 
     private readonly record struct Transition(Move Move, int Node = 0, GoalFrame? Frame = null, int Delay = 0,
-        AiExecutorReason Reason = AiExecutorReason.None, GoalFrame? Top = null, GoalRunFlags? Flags = null);
+        AiExecutorReason Reason = AiExecutorReason.None, GoalFrame? Top = null, GoalRunFlags? Flags = null, GoalPathFlags? PathFlags = null);
 
     private static Transition Next(int node, int delay = 0) => new(Move.Next, node, Delay: delay);
     private static Transition End(AiExecutorReason reason) => new(Move.End, Reason: reason);
@@ -382,6 +405,7 @@ public static partial class AiExecutorRules
         ArgumentNullException.ThrowIfNull(profile);
         var frames = run.Frames.ToBuilder();
         var flags = run.Flags;
+        var pathFlags = run.PathFlags;
         var reason = carried;
         for (var nodes = 1; ; nodes++)
         {
@@ -391,9 +415,10 @@ public static partial class AiExecutorRules
                 return new(null, 0, AiRunEnd.NodeLimit, nodes - 1, reason);
             }
             var top = frames[^1];
-            var t = Node(run.Owner, top, frames, flags, world, rolls, profile);
+            var t = Node(run.Owner, top, frames, flags, pathFlags, world, rolls, profile);
             if (t.Reason != AiExecutorReason.None) reason = t.Reason;
             if (t.Flags is { } f) flags = f;
+            if (t.PathFlags is { } pf) pathFlags = pf;
             if (t.Top is { } changed) frames[^1] = top = changed;
             switch (t.Move)
             {
@@ -423,7 +448,7 @@ public static partial class AiExecutorRules
                 case Move.Restart:
                 case Move.Wait:
                     frames[^1] = top with { Node = t.Move == Move.Restart ? 1 : t.Node };
-                    return new(run.WithFrames(frames.ToImmutable()) with { Flags = flags }, Math.Max(t.Delay, 0), AiRunEnd.Running, nodes, reason);
+                    return new(run.WithFrames(frames.ToImmutable()) with { Flags = flags, PathFlags = pathFlags }, Math.Max(t.Delay, 0), AiRunEnd.Running, nodes, reason);
                 case Move.End:
                     if (profile.EndStepRechargesPendingCost && world.PendingCost > 0 && !world.Mover(run.Owner).Pc) Consume(world, run.Owner, world.PendingCost);
                     // Then the end node of every goal of the run (0x4239F9), the top first.
@@ -432,17 +457,17 @@ public static partial class AiExecutorRules
                 default:
                     return new(null, 0, AiRunEnd.Killed, nodes, reason);
             }
-            if (t.Delay > 0) return new(run.WithFrames(frames.ToImmutable()) with { Flags = flags }, t.Delay, AiRunEnd.Running, nodes, reason);
+            if (t.Delay > 0) return new(run.WithFrames(frames.ToImmutable()) with { Flags = flags, PathFlags = pathFlags }, t.Delay, AiRunEnd.Running, nodes, reason);
         }
     }
 
-    private static Transition Node(string owner, GoalFrame top, ImmutableArray<GoalFrame>.Builder frames, GoalRunFlags flags,
+    private static Transition Node(string owner, GoalFrame top, ImmutableArray<GoalFrame>.Builder frames, GoalRunFlags flags, GoalPathFlags pathFlags,
         IAiGoalWorld world, IAiRollSource rolls, CombatAnomalyProfile profile) => top.Goal switch
     {
         GoalType.Attack => AttackNode(owner, top, world),
         GoalType.AttemptAttack => AttemptAttackNode(owner, top, world),
         GoalType.CombatApproach => CombatApproachNode(owner, top, flags, world),
-        GoalType.MeleeApproach or GoalType.RangedApproach or GoalType.AttemptMove => WalkNode(owner, top, frames, flags, world, rolls, profile),
+        GoalType.MeleeApproach or GoalType.RangedApproach or GoalType.AttemptMove => WalkNode(owner, top, frames, flags, pathFlags, world, rolls, profile),
         GoalType.Flee => FleeNode(owner, top, flags, world),
         GoalType.MoveAway => MoveAwayNode(owner, top, frames, flags, world, profile),
         GoalType.RunToTile or GoalType.MoveNearTile or GoalType.RunNearTile => RunToTileNode(owner, top, flags, world),
@@ -498,7 +523,10 @@ public static partial class AiExecutorRules
         // The dark wander keeps to tiles that are not lighter than the NPC's own (0x4D9240 at both, "not lighter" is at most).
         if (goal.Goal == GoalType.WanderSeekDarkness && world.CellLight(destination) > world.CellLight(at))
             return new(Move.Restart, Delay: WanderRetryMs, Reason: AiExecutorReason.WanderRetry);
-        var path = Plan(world, owner, new(AiPathKind.ToTile, null, destination, 0, false, false));
+        var request = new AiPathRequest(AiPathKind.ToTile, null, destination, 0, false, false);
+        var path = Plan(world, owner, request);
+        // ARC-AI-1444 (WG3): the second try, request flag 1 (the tile's gate skipped, the route one step short), follows both a missing path and one longer than the radius.
+        if (path is null || path.Steps.Length > radius) path = Plan(world, owner, request with { StopsShort = true });
         if (path is not null && path.Steps.Length <= radius)
             return new(Move.Replace, Frame: new GoalFrame(GoalType.MoveNearTile, tile: destination, range: radius), Delay: WanderRetryMs, Reason: AiExecutorReason.WanderWalk);
         if (world.InRound && world.RoundActor == owner && !world.Mover(owner).Pc) world.EndSubturn(owner);
@@ -607,7 +635,8 @@ public static partial class AiExecutorRules
 
     // ---- the walk goals (5, 61, 80) ----
 
-    private static Transition WalkNode(string owner, GoalFrame goal, ImmutableArray<GoalFrame>.Builder frames, GoalRunFlags flags,
+    [OriginalFunction(0x425430, OriginalFunctionScope.Partial)]
+    private static Transition WalkNode(string owner, GoalFrame goal, ImmutableArray<GoalFrame>.Builder frames, GoalRunFlags flags, GoalPathFlags pathFlags,
         IAiGoalWorld world, IAiRollSource rolls, CombatAnomalyProfile profile)
     {
         var target = goal.Target;
@@ -616,6 +645,16 @@ public static partial class AiExecutorRules
             // Node 10: 2 action points; the plain walk and the ranged approach end the run, the melee approach re-plans (EX20).
             ChargeSmall(world, owner);
             return goal.Goal == GoalType.MeleeApproach ? new(Move.Pop, Reason: AiExecutorReason.StepBlocked) : End(AiExecutorReason.StepBlocked);
+        }
+        // ARC-WORLD-4162 (0x425430, goal 5 node 5; the hero's step node shares it): a retarget in place (GS14) set the run's replan flag; the step under way has ended (the walk reaches this node
+        // only between steps), so the walk charges one step's cost (0x430FC0, in a round for the critter whose turn it is; a refusal kills the run as an unpaid step does), clears the flag,
+        // drops the rest of the segment and pops to the plan goal (3, 4, 7, 55), which plans again from the tile the walker stands on. No wait. The charge is read in F1 only (ledger RW1).
+        if (goal.Goal == GoalType.AttemptMove && (pathFlags & GoalPathFlags.Replan) != 0)
+        {
+            var replanCost = TurnBasedRules.StepCost(Running(world, owner, flags), world.Mover(owner).Fatigue);
+            if (!Check(world, owner, replanCost)) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
+            Consume(world, owner, replanCost);
+            return new(Move.Pop, PathFlags: pathFlags & ~GoalPathFlags.Replan);
         }
         if (goal.Goal == GoalType.MeleeApproach && target is not null && world.Tile(target) != goal.PlannedTargetTile) return new(Move.Pop);
         if (goal.Goal == GoalType.RangedApproach && target is not null)

@@ -761,8 +761,10 @@ public sealed partial class GameSessionOwner : IDisposable
     /// left Accepted, the request becomes OtherCompleted (shared Completed) or Botched. Botched keeps the stored
     /// state and marks it. The change is stamped with the current session game time. A Completed request that passes these
     /// checks first gives the hero the quest's experience (ARC-WORLD-030, as 0x4C4D20 does; see
-    /// <see cref="AwardQuestExperience"/>) when the session has experience data and a hero, in the same revision. Alignment
-    /// and reaction effects of the source belong to their own owners and are not applied here.
+    /// <see cref="AwardQuestExperience"/>) when the session has experience data and a hero, in the same revision. ARC-SCRIPT-2956 (the internal setter): a
+    /// request that completes the quest for the PC (not OtherCompleted, not Botched) also adds the quest's alignment change
+    /// (<see cref="SessionExperienceRules.QuestAlignment"/>) to the hero's alignment, clamped and arming the followers as every alignment change does, in the
+    /// same revision. The giver's reaction change belongs to the host that knows the giver.
     /// </summary>
     public GameSessionMutationResult SetQuestState(GameSessionVersion expected, int quest, SessionQuestState requested) =>
         SetQuestState(expected, quest, requested, out _);
@@ -770,6 +772,7 @@ public sealed partial class GameSessionOwner : IDisposable
     /// <summary><see cref="SetQuestState(GameSessionVersion, int, SessionQuestState)"/>, also returning the experience the
     /// completion gave (null when it gave none or the request changed nothing).</summary>
     [OriginalFunction(0x4C4D20, OriginalFunctionScope.Partial)]
+    [OriginalFunction(0x4C4E60, OriginalFunctionScope.Partial)]
     public GameSessionMutationResult SetQuestState(GameSessionVersion expected, int quest, SessionQuestState requested,
         out SessionExperienceAward? experience)
     {
@@ -796,6 +799,10 @@ public sealed partial class GameSessionOwner : IDisposable
             experience = award.Award;
             RewieldHeroPointWrites(award.PointWrites);
         }
+        // 0x4C4E60: the alignment change of a completion the PC itself made (the stored state Completed, not the shared OtherCompleted), the stat setter's clamp.
+        if (next.State == SessionQuestState.Completed && !next.Botched && _hero is not null && _experience.Rules is { } alignmentRules
+            && alignmentRules.QuestAlignment(quest) is var change and not 0)
+            SetHeroAlignment((int)Math.Clamp((long)_hero.State.Alignment + change, SessionHeroLimits.MinAlignment, SessionHeroLimits.MaxAlignment));
         return Changed();
     }
 
@@ -1078,7 +1085,7 @@ public sealed partial class GameSessionOwner : IDisposable
     /// Leave (C6): a follower or waiting NPC becomes free, forced and waiting cleared, spread out kept; jilted when
     /// <see cref="PartyLeave.Jilt"/>. ARC-WORLD-1840: a follower of an NPC leader leaves that leader's array (<see cref="ForceJoinLeader"/>; the unforced refusals read
     /// <see cref="PartyLeave.LeaderCharisma"/> and <see cref="PartyLeave.MindControlled"/>, a jilt is written as the record a free NPC keeps, ARC-WORLD-2130). An unforced leave is <see cref="GameSessionFailure.LeaveRefused"/> under an
-    /// extraordinary-charisma leader or mind control. A free NPC is NoChange (with a wait flag too: no leader to leave, CF3, CF9). A waiting NPC's wait timer is removed (OL25); a follower that carries the flag loses it with the leave.
+    /// extraordinary-charisma leader or mind control. A free NPC is NoChange (with a wait flag too: no leader to leave, CF3, CF9). A waiting NPC's wait timer is removed (OL25); a follower that carries the flag loses it with the leave, unless the unforced leave's unwait follow check refuses (<see cref="PartyLeave.UnwaitRefused"/>, ARC-SCRIPT-1492, CF10): then the bit and the timer stay on the free NPC.
     /// </summary>
     [OriginalFunction(0x45E040, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x45DFC0, OriginalFunctionScope.Partial)]
@@ -1096,12 +1103,15 @@ public sealed partial class GameSessionOwner : IDisposable
             return Reject(GameSessionFailure.LeaveRefused);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // The NPC already has a record, so a flagged free record needs no new budget.
-        _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, Jilted = leave.Jilt, WaitFlag = false }, false);
+        // ARC-SCRIPT-1492 (CF10): the unforced leave (0x45DFC0 with 0) runs the unwait 0x4AA8C0 with force 0 for a carrier of the WAIT bit; when its follow check refuses (UnwaitRefused),
+        // nothing of the unwait runs (the bit and the pending timer stay) and the NPC still leaves (0x45E040 clears only the forced mark): free, with the bit set.
+        var keepBit = current.WaitBit && !leave.Force && leave.UnwaitRefused;
+        _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, Jilted = leave.Jilt, WaitFlag = keepBit }, false);
         // ARC-SKILLS-008 (ST2): a follower that leaves is no longer concealed.
         LeaveConcealment(entity);
         ClearNoAttackOnLeave(entity);
         ClearTempusFugitOnLeave(entity);
-        if (current.WaitBit) CancelWaitTimers(entity);
+        if (current.WaitBit && !keepBit) CancelWaitTimers(entity);
         return Changed();
     }
 
@@ -1367,7 +1377,7 @@ public sealed partial class GameSessionOwner : IDisposable
     /// </summary>
     public InventoryMutationResult GiveItemToPc(GameSessionVersion expected, string npc, int name, SessionInsertCheck insertCheck,
         ISessionItemScriptHost? scripts = null, ISessionItemTriggers? triggers = null, SessionNpcWieldScripts? npcWearer = null) =>
-        PickedUp(GiveToPc(expected, npc, name, insertCheck, scripts, npcWearer), triggers);
+        PickedUp(NoteHeroTransferRefusal(GiveToPc(expected, npc, name, insertCheck, scripts, npcWearer)), triggers);
 
     private InventoryMutationResult GiveToPc(GameSessionVersion expected, string npc, int name, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts,
         SessionNpcWieldScripts? npcWearer = null)
@@ -2631,7 +2641,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (saved is null) return GameSessionFailure.None;
         hero = HeroDomain.Build(saved.Prototype, saved.Race, saved.Gender, saved.Stats, saved.Level, saved.UnspentPoints, saved.Alignment,
             saved.RaceEffect, saved.GenderEffect, saved.Experience, saved.Advancement, saved.InnateSkills, saved.Fate, saved.Background,
-            saved.BackgroundDescription, saved.PlayerName, saved.Portrait, saved.Resistances, saved.Age);
+            saved.BackgroundDescription, saved.PlayerName, saved.Portrait, saved.Resistances, saved.Age, saved.ItemStolen);
         return hero is null ? GameSessionFailure.InvalidHero : GameSessionFailure.None;
     }
 
@@ -2852,6 +2862,16 @@ public sealed partial class GameSessionOwner : IDisposable
                     !record.TryAdd(worn.Slot, worn.Item) || record.Keys.Last() != worn.Slot) return GameSessionFailure.InvalidSnapshot;
             inventory.NpcWorn.Add(npc.Npc, record);
         }
+        // ARC-RENDER-4176: the NPCs whose body art the hooks wrote name a holder, in ascending order, within the dressed NPCs' bound.
+        if (saved.NpcBodyArt.Count > SessionInventoryState.MaxNpcWorn) return GameSessionFailure.BudgetExceeded;
+        string? lastBodyArt = null;
+        foreach (var npc in saved.NpcBodyArt)
+        {
+            // The session marks only an NPC it holds a worn record for (the record can be empty), so a mark without one is no save of this session.
+            if (!SessionEventKinds.RestockHolder(npc) || !inventory.NpcWorn.ContainsKey(npc) || lastBodyArt is not null && string.CompareOrdinal(lastBodyArt, npc) >= 0) return GameSessionFailure.InvalidSnapshot;
+            lastBodyArt = npc;
+            inventory.NpcBodyArt.Add(npc);
+        }
         // ARC-SCRIPT-042: the kept item script slots by entity in ordinal order and then by point, within the bound; a slot of an object
         // point (not the dialog-override one) of an item that was not deleted, with a script number 0..99999.
         if (saved.ScriptSlots.Count > SessionItemScripts.MaxStoredSlots) return GameSessionFailure.BudgetExceeded;
@@ -2884,12 +2904,12 @@ public sealed partial class GameSessionOwner : IDisposable
         foreach (var (entity, kind) in tracked)
             if ((kind.Type == SessionItemType.Ammo) != inventory.Ammo.ContainsKey(entity)) return GameSessionFailure.InvalidSnapshot;
         // ARC-WORLD-085: the weight rows by entity in ordinal order, each of an object the inventory holds (the hero's, a placed one or
-        // one in an NPC's added list) with valid facts and a non-zero weight or adjustment.
+        // one in an NPC's added list) with valid facts and a non-zero weight or adjustment (or, ARC-WORLD-4191, the item traits of a hexed or magickal item).
         string? lastWeight = null;
         foreach (var row in saved.Weights)
         {
             if (!SessionValidation.Entity(row.Entity) || lastWeight is not null && string.CompareOrdinal(lastWeight, row.Entity) >= 0 || !row.Facts.IsValid ||
-                row.Facts.Weight == 0 && row.Facts.MagicWeight == 0 || destroyed.Contains(row.Entity) || !inventory.Hero.InPack(row.Entity) &&
+                row.Facts.Weight == 0 && row.Facts.MagicWeight == 0 && !row.Facts.HasItemTraits || destroyed.Contains(row.Entity) || !inventory.Hero.InPack(row.Entity) &&
                 inventory.PlacedItem(row.Entity) is null && inventory.NpcOf(row.Entity) is null)
                 return GameSessionFailure.InvalidSnapshot;
             lastWeight = row.Entity;
@@ -3025,8 +3045,12 @@ public sealed partial class GameSessionOwner : IDisposable
         if (npcDied) ReleaseGeneratorSlot(target.Entity!);
         // ARC-WORLD-1158 (PO10, 0x45EBE0): the death queues the body's Decay Dead Bodies event one game day on, on the NPC's map.
         if (npcDied) ScheduleBodyDecay(target.Entity!, map, now, facts!);
+        // ARC-SCRIPT-2948 (0x45DA20 → 0x459740 → 0x463860): a summoned critter's death empties its inventory at once.
+        if (npcDied) EmptySummonedAtDeath(target.Entity!, new SessionMapId(map));
         // ARC-MAGIC-1146 (0x45EC80, the callers of the cancel): a body healed back to life no longer decays, so its pending Decay Dead Bodies event goes.
         if (outcome.Events.HasFlag(LifeEvents.Resurrected) && !target.IsHero) CancelBodyDecay(target.Entity!);
+        // ARC-COMBAT-3984 (BP10, 0x4B58C0 → 0x4B5E90): the raise removes the pool of blood on the raised critter's tile.
+        if (outcome.Events.HasFlag(LifeEvents.Resurrected)) RemoveRaisedPool(target.IsHero ? SessionEventKinds.PlayerEntity : target.Entity!, record.DeathTimeMs);
         Revise();
         if (npcDied && KillNotice is { } notice)
         {

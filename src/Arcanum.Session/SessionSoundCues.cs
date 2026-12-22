@@ -66,7 +66,7 @@ public static class SessionSoundCues
 
     /// <summary>
     /// The cues of a resolved attack (SN27), in order: the weapon's use sound when the attack starts, then the result's. A
-    /// refused attack, or one refused before its rolls, has none. A critical miss plays the miss sound; the sounds of the
+    /// refused attack, or one refused before its rolls, has none here (an ammunition refusal's sound is <see cref="AmmunitionRefusal"/>). A critical miss plays the miss sound; the sounds of the
     /// self-hit it can turn into are not chosen here.
     /// </summary>
     /// <param name="weapon">The attacker's weapon, null unarmed.</param>
@@ -93,4 +93,18 @@ public static class SessionSoundCues
         cues.AddRange(SoundCueRules.AttackResult(result, item, critter, HitTarget(target, targetArmor), localPc));
         return cues.AsReadOnly();
     }
+
+    /// <summary>
+    /// ARC-COMBAT-2710 (the attack dispatcher's no-ammunition branch, ledger TW8): the sound an attack the ammunition check refused (<see cref="AttackRefusal.OutOfAmmunition"/>) plays on the attacker, the weapon's sound base + 7
+    /// (<see cref="ItemSoundAction.OutOfAmmo"/>), nothing for a weapon without a sound base or for any other refusal or none; the use sound of the swing's start is not replaced.
+    /// </summary>
+    public static PlacedSoundCue? AmmunitionRefusal(AttackRefusal? refusal, ObjectSoundFields? weapon, int? attackerAptitude = null) =>
+        refusal == AttackRefusal.OutOfAmmunition && weapon is not null ? SoundCueRules.AttackStart(true, Item(weapon, attackerAptitude)) : null;
+
+    /// <summary>
+    /// ARC-COMBAT-5011 (the attack dispatcher's use sound, action 2, ledger TW8): the use sound of a swing's start, the wielded weapon's sound base + 0 on the attacker, for the hero and for an NPC alike;
+    /// nothing for an unarmed attacker or a weapon without a sound base. The attacking bark is a separate cue and stays.
+    /// </summary>
+    public static PlacedSoundCue? AttackStart(ObjectSoundFields? weapon, int? attackerAptitude = null) =>
+        weapon is null ? null : SoundCueRules.AttackStart(false, Item(weapon, attackerAptitude));
 }

@@ -353,7 +353,7 @@ with an unconditional exit stays that exit.
 A placed scenery whose use slot holds a script and that is no exit, scripted exit or bed is a use target too, as in the original, whose click tests no scenery property
 ([ledger TZ80-TZ83](../research/ledger/scripts.md#use-click-on-a-scenery-without-a-transition-arc-script-3930)): the hero's use goal walks within range, the script runs on the
 use node, a teleport it asks for is the map transfer and a conversation it asks for opens. The slot is read with the session's writes, and a click-through scenery is never
-picked. Smoke stage `scenery-use` clicks one of the installed ones on the start map.
+picked. Smoke stage `scenery-use` clicks one of the installed ones on the start map. A door whose script asks for a conversation (the installed door scripts 1459, 1523 and 1527 call an NPC's dialog point, [ledger TZ104](../research/ledger/scripts.md)) opens it the same way; smoke stage `door-talk` clicks a door of script 1459.
 
 ## Tile and sector scripts (ARC-SCRIPT-017)
 

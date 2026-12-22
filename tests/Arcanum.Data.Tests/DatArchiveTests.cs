@@ -13,6 +13,89 @@ namespace Arcanum.Data.Tests;
 [TestClass]
 public sealed class DatArchiveTests
 {
+    private static string SharedFile(byte name)
+    {
+        var path = Path.Combine(Path.GetTempPath(), "arc3459-" + Guid.NewGuid().ToString("N") + ".dat");
+        File.WriteAllBytes(path, Fixture.Create((new byte[] { name, 0 }, 1u, 1u, new byte[] { 7 }, new byte[] { 1, 2, 3, 4 })));
+        return path;
+    }
+
+    [TestMethod]
+    public void OpenShared_reuses_the_directory_of_an_unchanged_file_and_parses_a_changed_one_afresh()
+    {
+        // ARC-WORLD-3459: two opens of the same unchanged file share the parsed entries; each archive still reads through its own handle.
+        DatArchive.ForgetSharedDirectories();
+        var path = SharedFile((byte)'A');
+        try
+        {
+            using var first = DatArchive.OpenShared(path);
+            using var second = DatArchive.OpenShared(path);
+            Assert.AreSame(first.Directory, second.Directory);
+            Assert.AreSame(first.Entries[0], second.Entries[0]);
+            CollectionAssert.AreEqual(first.ReadEntry(first.Entries[0]), second.ReadEntry(second.Entries[0]));
+            second.Dispose();
+            CollectionAssert.AreEqual(new byte[] { 7 }, first.ReadEntry(first.Entries[0]));
+            // Another length is parsed again.
+            File.WriteAllBytes(path, Fixture.Create((new byte[] { (byte)'A', 0 }, 1u, 1u, new byte[] { 7 }, new byte[] { 1, 2, 3, 4 }),
+                (new byte[] { (byte)'B', 0 }, 1u, 1u, new byte[] { 8 }, new byte[] { 5, 6, 7, 8 })));
+            using var changed = DatArchive.OpenShared(path);
+            Assert.AreNotSame(first.Directory, changed.Directory);
+            Assert.AreEqual(2, changed.Entries.Count);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void OpenShared_parses_a_same_length_replacement_whose_modification_time_was_put_back()
+    {
+        if (OperatingSystem.IsWindows()) Assert.Inconclusive("The Windows stamp is the size and the write time only.");
+        DatArchive.ForgetSharedDirectories();
+        var path = SharedFile((byte)'A');
+        try
+        {
+            var written = File.GetLastWriteTimeUtc(path);
+            using var before = DatArchive.OpenShared(path);
+            File.WriteAllBytes(path, Fixture.Create((new byte[] { (byte)'B', 0 }, 1u, 1u, new byte[] { 7 }, new byte[] { 1, 2, 3, 4 })));
+            File.SetLastWriteTimeUtc(path, written);
+            using var after = DatArchive.OpenShared(path);
+            Assert.AreNotSame(before.Directory, after.Directory);
+            Assert.AreEqual((byte)'B', after.Entries[0].RawNameBytes[0]);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void OpenShared_applies_the_limits_of_each_open_to_a_shared_directory()
+    {
+        DatArchive.ForgetSharedDirectories();
+        var path = SharedFile((byte)'A');
+        try
+        {
+            using var wide = DatArchive.OpenShared(path);
+            Throws<DatLimitExceededException>(() => DatArchive.OpenShared(path, new DatReaderOptions { MaxNameBytes = 1 }).Dispose());
+            Throws<DatLimitExceededException>(() => DatArchive.OpenShared(path, new DatReaderOptions { MaxArchiveBytes = 8 }).Dispose());
+            using var again = DatArchive.OpenShared(path, new DatReaderOptions { MaxNameBytes = 2 });
+            Assert.AreSame(wide.Directory, again.Directory);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void The_shared_directory_table_keeps_at_most_sixteen_files_and_drops_the_least_recently_used()
+    {
+        DatArchive.ForgetSharedDirectories();
+        var paths = Enumerable.Range(0, 17).Select(_ => SharedFile((byte)'A')).ToArray();
+        try
+        {
+            var first = DatArchive.OpenShared(paths[0]); var firstDirectory = first.Directory; first.Dispose();
+            foreach (var path in paths.Skip(1)) DatArchive.OpenShared(path).Dispose();
+            Assert.AreEqual(16, DatDirectory.Held().Files);
+            using var again = DatArchive.OpenShared(paths[0]);
+            Assert.AreNotSame(firstDirectory, again.Directory);
+        }
+        finally { foreach (var path in paths) File.Delete(path); DatArchive.ForgetSharedDirectories(); }
+    }
+
     [TestMethod]
     public void Open_preserves_order_duplicates_and_raw_metadata()
     {

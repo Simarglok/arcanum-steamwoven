@@ -681,16 +681,29 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(npc);
         // ARC-DEV-358: the body spell its spell flags hold (the session's written flags) feeds its unarmed attacks.
+        // ARC-WORLD-3975, ARC-WORLD-5002 (AQ3, AQ5): the aptitude adjustment of the sector it stands in, first: the build's own monstrous test then clamps the resistance in every sector.
+        npc = WithNpcSector(npc);
         npc = npc.WithUnarmedBody(UnarmedBodyOf(npc.Entity, npc.DataSpellFlags));
         // ARC-COMBAT-1832: the invulnerable flag a script's toggle wrote (the written object flags over the data's) reaches the combatant the damage step reads.
         if (QueryObjectFlags(npc.Entity) is { IsEmpty: false } written)
             npc = npc.WithInvulnerable((written.Object(npc.Facts.Traits.HasFlag(LifeTraits.Invulnerable) ? InvulnerableObjectFlag : 0) & InvulnerableObjectFlag) != 0);
+        // ARC-MAGIC-1323: the undead bit (and so the monstrous test) a spell wrote over the data's critter flags.
+        if (QueryObjectFlags(npc.Entity) is { IsEmpty: false } writtenCritter)
+            npc = npc.WithWrittenMonstrousBits(unchecked((uint)writtenCritter.Critter(unchecked((int)npc.MonstrousBits))));
         // ARC-MAGIC-056 (MA-9): the speed change of Tempus Fugit, from the spell flags held now.
         npc = npc.WithSpeedShift(TempusFugitShiftOf(npc.Entity, npc.DataSpellFlags));
         // No session list and no host rules for the loaded one: its entries have no changes, nothing to apply (the common case, kept cheap).
         if (!_effects.Critters.ContainsKey(npc.Entity) && NpcEffectRules is null) return npc;
         if (QueryNpcEffects(npc.Target) is not { Entries.Count: > 0 } view) return npc;
         return npc.WithEffects(view.Entries, view.Definitions.ToDictionary(definition => definition.Number));
+    }
+
+    /// <summary>ARC-WORLD-3975 (AQ3, AQ5): the NPC with the aptitude adjustment of the sector it stands in now (<see cref="NpcSectorAptitude"/>), and no other effect: for a reader that scores the raw build without its effect list (ARC-SCRIPT-4045: the best-items chooser reads the list through <see cref="WithNpcEffects"/>).</summary>
+    public SessionCritterCombat WithNpcSector(SessionCritterCombat npc)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(npc);
+        return npc.WithSectorAptitude(NpcSectorAptitude?.Invoke(npc.Entity) ?? 0);
     }
 
     /// <summary>
@@ -704,6 +717,12 @@ public sealed partial class GameSessionOwner
         var holds = (QueryObjectFlags(entity).Spell(dataSpellFlags) & TempusFugitSpell) != 0;
         return CharacterStatRules.TempusFugitShift(holds, AnyHoldsTempusFugit());
     }
+
+    /// <summary>
+    /// ARC-WORLD-3975 (AQ3, AQ5): the viewer's answer for the aptitude adjustment of the sector an NPC of the shown map stands in now (0: unknown place); null (the default) is 0 for all. Not saved: the viewer attaches it
+    /// wherever it takes a session, as <see cref="HeroGround"/>.
+    /// </summary>
+    public Func<string, int>? NpcSectorAptitude { get; set; }
 
     /// <summary>ARC-MAGIC-056: the speed change of Tempus Fugit for the hero (<see cref="TempusFugitShiftOf"/> for the hero's written flags; the hero has no stored spell flags).</summary>
     public int HeroTempusFugitShift() => TempusFugitShiftOf(SessionSpellCaster.Hero, 0);

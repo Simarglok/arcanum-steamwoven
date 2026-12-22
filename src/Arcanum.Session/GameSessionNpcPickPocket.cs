@@ -125,6 +125,9 @@ public sealed partial class GameSessionOwner
         catch (SkillRolls.ExhaustedException) { return RejectNpcPickPocket(GameSessionFailure.RandomExhausted); }
 
         var amount = check.Success ? PickPocketRules.Amount(PickPocketItemKind.Gold, coins) : 0;
+        // ARC-DEV-4901 (ledger GH6): the transfer asks the stack's parent (0x4612A0) to be the victim, checked after the roll succeeded; a stack another critter lists
+        // (a shared one, Original) moves nothing, and the catch events and the reaction are skipped as well.
+        if (amount > 0 && !victimIsHero && SharedGoldPile(steal.Victim) is { } shared && shared.Parent != steal.Victim) { amount = 0; noticed = false; }
         // The check's draws are spent before the move, as the hero's attempt does; a refused move puts them back unless the revision moved meanwhile.
         var before = _random;
         var committed = _revision;
@@ -147,6 +150,8 @@ public sealed partial class GameSessionOwner
                 return RejectNpcPickPocket(move.Value.Failure) with { Move = move };
             }
             if (move.Value.Disposition != GameSessionDisposition.Changed) amount = 0;
+            // PP6: a steal that moved something sets the victim's critter flags 2 bit 0x01 (the move above made the revision); a PC victim keeps it until its own inventory opens.
+            else if (victimIsHero && _hero is { } robbed && !robbed.State.ItemStolen) robbed.Apply(robbed.State.WithItemStolen(true));
         }
         if (move is not { Disposition: GameSessionDisposition.Changed } && _revision == long.MaxValue)
         {

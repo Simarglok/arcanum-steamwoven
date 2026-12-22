@@ -37,7 +37,7 @@ public partial class AreaInventoryGridArea : Control
     public event Action<AreaInventoryHeld>? GambleEntered;
     /// <summary>ARC-MAGIC-1128: while <see cref="TargetPicking"/>, a left press on an item names it as the target (the item under the pointer, 0x575FA0 in mode 1, ledger IW44); nothing is lifted.</summary>
     public event Action<AreaInventoryHeld>? ItemPicked;
-    /// <summary>ARC-MAGIC-1128: a right release while <see cref="TargetPicking"/> cancels the cursor (the spell cursor's own cancel, SU9).</summary>
+    /// <summary>ARC-MAGIC-1128: a right release on an item acts as without the cursor (IW44b); on no item it cancels the cursor (not read).</summary>
     public event Action? PickCancelled;
     /// <summary>ARC-MAGIC-1128: a spell's cursor (mode 1) stands over this window: a press picks an item as the spell's target instead of lifting it.</summary>
     public bool TargetPicking { get; set; }
@@ -344,6 +344,10 @@ public partial class AreaInventoryGridArea : Control
     /// <summary>ARC-UI-029: while the quantity window asks, a press on the doll or grid does nothing (the original's mode 13, QW6).</summary>
     private bool _blocked;
     /// <summary>A modal is open: hover frames drop, so a change redraws.</summary>
+    /// <summary>ARC-UI-3343 (ledger QW2): the item the quantity window asks about is not drawn on its grid while the question is up (item flag 0x10, as the held one); null otherwise.</summary>
+    internal string? HiddenEntity { get => _hiddenEntity; set { if (_hiddenEntity == value) return; _hiddenEntity = value; QueueRedraw(); } }
+    private string? _hiddenEntity;
+
     internal bool Blocked { get => _blocked; set { if (_blocked == value) return; _blocked = value; QueueRedraw(); } }
 
     public override void _GuiInput(InputEvent @event)
@@ -650,20 +654,25 @@ public partial class AreaInventoryGridArea : Control
         // ARC-UI-065: in the loot and steal windows the right release moves the item under it to the other side (IW36): a take, or in the
         // steal window a theft or a plant attempt; ARC-UI-064: in the barter window a buy or a sale. ARC-UI-052: it uses an item only in the
         // player's own window (mode 0, IW5).
-        if (TargetPicking) { Callable.From(() => PickCancelled?.Invoke()).CallDeferred(); return; }
+        // ARC-MAGIC-1337 (ledger IW44b): the original's right-release code (0x573850, subtype 3) never asks which interface mode is on top, so with the spell or
+        // item cursor over the window an item under the pointer is used or moved as with no cursor, and the cursor stays. A release on no item is not read
+        // (the unconsumed event may reach the game view's cancel, VC58): it keeps the project's cancel of the cursor.
+        void NoItem() { if (TargetPicking) Callable.From(() => PickCancelled?.Invoke()).CallDeferred(); }
         // ARC-UI-1765: the right release is the inventory modes' (IW36, modes 0 to 3); the service windows (5 and 6) ignore it.
-        if (ServiceLook) return;
+        if (ServiceLook) { NoItem(); return; }
         if (BarterLook)
         {
             if (AreaBarterArtLayout.RightRelease(_view, BarterHit(frame)) is { } trade) Callable.From(() => DropRequested?.Invoke(trade)).CallDeferred();
+            else NoItem();
             return;
         }
         if (LootLook)
         {
             if (AreaLootArtLayout.RightRelease(_view, LootHit(frame), Mode) is { } drop) Callable.From(() => DropRequested?.Invoke(drop)).CallDeferred();
+            else NoItem();
             return;
         }
-        if (AreaInventoryDrag.Press(_view, AreaInventoryDrag.HitTest(frame.X, frame.Y)) is not { } item) return;
+        if (AreaInventoryDrag.Press(_view, AreaInventoryDrag.HitTest(frame.X, frame.Y)) is not { } item) { NoItem(); return; }
         Callable.From(() => UseRequested?.Invoke(item)).CallDeferred();
     }
 
@@ -944,7 +953,7 @@ public partial class AreaInventoryGridArea : Control
         foreach (var item in _view.Grid)
         {
             // The held item stays in its place but is not drawn there (the original's item flag 0x10, IW2).
-            if (item.Entity == Held?.Entity) continue;
+            if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
             var rect = Item(item).Grow(-2 * _scale);
             DrawRect(rect, new Color(.2f, .3f, .38f));
             DrawRect(rect, new Color(.5f, .65f, .75f), false);
@@ -1066,7 +1075,7 @@ public partial class AreaInventoryGridArea : Control
         foreach (var item in _view.Grid)
         {
             // The held item stays in its place but is not drawn there (the original's item flag 0x10, IW2).
-            if (item.Entity == Held?.Entity) continue;
+            if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
             Item(look.ItemArt(item.Entity), (AreaInventoryDrag.GridX + item.Slot % 10 * AreaInventoryDrag.CellPixels,
                 AreaInventoryDrag.GridY + item.Slot / 10 * AreaInventoryDrag.CellPixels, item.Width * AreaInventoryDrag.CellPixels, item.Height * AreaInventoryDrag.CellPixels),
                 name: item.Name);
@@ -1219,7 +1228,7 @@ public partial class AreaInventoryGridArea : Control
         // down to fit), the weapon's slot dark red first when its weapon is too heavy (IW43), and a cover, at its own size, on the top-left of every slot with no item or whose item is on the cursor.
         foreach (var item in heroDoll ? [] : view.Grid)
         {
-            if (item.Entity == Held?.Entity) continue;
+            if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
             Item(look.ItemArt(item.Entity), (AreaInventoryDrag.GridX + item.Slot % 10 * AreaInventoryDrag.CellPixels,
                 AreaInventoryDrag.GridY + item.Slot / 10 * AreaInventoryDrag.CellPixels, item.Width * AreaInventoryDrag.CellPixels, item.Height * AreaInventoryDrag.CellPixels), item.Name);
         }
@@ -1274,7 +1283,7 @@ public partial class AreaInventoryGridArea : Control
         foreach (var item in doll ? [] : view.LootGrid)
         {
             // The held item stays in its place but is not drawn there (item flag 0x10, as in the hero's grid).
-            if (item.Entity == Held?.Entity) continue;
+            if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
             if ((barter is not null ? AreaBarterArtLayout.ItemRect(item, _lootScroll) : AreaLootArtLayout.ItemRect(item, _lootScroll)) is null) continue;
             Item(look.ItemArt(item.Entity), barter is not null ? AreaBarterArtLayout.FullRect(item, _lootScroll) : AreaLootArtLayout.FullRect(item, _lootScroll),
                 item.Name, shownTop, shownBottom);

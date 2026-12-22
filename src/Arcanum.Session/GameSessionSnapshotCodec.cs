@@ -72,7 +72,7 @@ public static partial class GameSessionSnapshotCodec
     private static readonly string[] FollowerFields = ["entity", "forced", "spreadOut", "loyalty", "waitFlag"];
     private static readonly string[] OtherFields = ["entity", "standing", "spreadOut", "jilted", "loyalty", "waitFlag"];
     private static readonly string[] HeroFields = ["prototype", "race", "gender", "stats", "level", "experience", "unspentPoints",
-        "alignment", "advancement", "raceEffect", "genderEffect", "innateSkills", "fatePoints", "armedFates", "background", "backgroundDescription", "playerName", "portrait", "scripts", "resistances", "age"];
+        "alignment", "advancement", "raceEffect", "genderEffect", "innateSkills", "fatePoints", "armedFates", "background", "backgroundDescription", "playerName", "portrait", "scripts", "resistances", "age", "itemStolen"];
     private static readonly string[] EffectFields = ["effect", "modifiers"];
     private static readonly string[] InnateSkillFields = ["cause", "skill", "operator", "value"];
     // Skill names in Skill order (ARC-SKILLS-002), the innate skill change's causes.
@@ -86,7 +86,7 @@ public static partial class GameSessionSnapshotCodec
     // generated-once containers; ARC-WORLD-103 (schema 57): the dressed NPCs' worn items. The junk piles (schema 46), the pools of blood (schema 58) and the number marks (schema 60)
     // were inventory fields until schema 61 moved them to the objects section (ARC-DEV-091).
     private static readonly string[] InventoryFields = ["gold", "kit", "pc", "made", "npcs", "placed", "ammo", "given", "piles", "scriptSlots", "weights",
-        "identified", "lastDiscardedMade", "grid", "generated", "npcWorn", "itemFields", "holderSlots", "lastDrops"];
+        "identified", "lastDiscardedMade", "grid", "generated", "npcWorn", "itemFields", "holderSlots", "lastDrops", "npcBodyArt"];
     // ARC-SCRIPT-1279 (schema 94): the item fields scripts wrote.
     private static readonly string[] ItemFieldFields = ["entity", "writtenStart", "displayFlipped"];
     // ARC-RES-1441 (schema 95): the arranged slots of seed holders.
@@ -102,7 +102,7 @@ public static partial class GameSessionSnapshotCodec
     private static readonly string[] NpcWearFields = ["npc", "worn"];
     private static readonly string[] NpcWornItemFields = ["slot", "item"];
     private static readonly string[] ScriptSlotFields = ["entity", "point", "script", "localFlags", "counters"];
-    private static readonly string[] WeightFields = ["entity", "weight", "magicWeight", "complexity"];
+    private static readonly string[] WeightFields = ["entity", "weight", "magicWeight", "complexity", "hexed", "unknownDescription", "spellFlags", "itemFlags"];
     private static readonly string[] JunkPileFields = ["entity", "map", "x", "y", "items"];
     private static readonly string[] JunkPileItemFields = ["entity", "slot", "width", "height"];
     private static readonly string[] AmmoFields = ["entity", "ammoType", "units"];
@@ -474,6 +474,8 @@ public static partial class GameSessionSnapshotCodec
                 WriteInts(w, "resistances", hero.Resistances);
                 if (hero.Age is { } age) w.WriteNumber("age", age);
                 else w.WriteNull("age");
+                // ARC-AI-5088 (schema 112): the PC's critter flags 2 bit 0x01, "item stolen" (ledger PP6).
+                w.WriteBoolean("itemStolen", hero.ItemStolen);
                 w.WriteEndObject();
             }
             else w.WriteNull("hero");
@@ -592,6 +594,10 @@ public static partial class GameSessionSnapshotCodec
                 w.WriteNumber("weight", row.Facts.Weight);
                 w.WriteNumber("magicWeight", row.Facts.MagicWeight);
                 w.WriteNumber("complexity", row.Facts.Complexity);
+                w.WriteBoolean("hexed", row.Facts.Hexed);
+                w.WriteNumber("unknownDescription", row.Facts.UnknownDescription);
+                w.WriteNumber("spellFlags", row.Facts.SpellFlags);
+                w.WriteNumber("itemFlags", row.Facts.ItemFlags);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -680,6 +686,10 @@ public static partial class GameSessionSnapshotCodec
                 w.WriteNumber("y", row.Cell.Y);
                 w.WriteEndObject();
             }
+            w.WriteEndArray();
+            // ARC-RENDER-4176 (schema 110): the NPCs whose body-armour slot the session changed, in ordinal order.
+            w.WriteStartArray("npcBodyArt");
+            foreach (var npc in snapshot.Inventory.NpcBodyArt) w.WriteStringValue(npc);
             w.WriteEndArray();
             w.WriteEndObject();
 
@@ -1936,7 +1946,8 @@ public static partial class GameSessionSnapshotCodec
                 Int(f["armedFates"], p + ".armedFates", int.MinValue, int.MaxValue)), Int(f["background"], p + ".background", int.MinValue, int.MaxValue),
             Int(f["backgroundDescription"], p + ".backgroundDescription", int.MinValue, int.MaxValue), PlayerName(f["playerName"], p + ".playerName"),
             Int(f["portrait"], p + ".portrait", int.MinValue, int.MaxValue), HeroResistances(f["resistances"], p + ".resistances"),
-            f["age"].ValueKind == JsonValueKind.Null ? null : Int(f["age"], p + ".age", int.MinValue, int.MaxValue));
+            f["age"].ValueKind == JsonValueKind.Null ? null : Int(f["age"], p + ".age", int.MinValue, int.MaxValue),
+            Bool(f["itemStolen"], p + ".itemStolen"));
     }
 
     // ARC-MAGIC-1658: exactly the five stored resistances (the range of a value is the indexed write's: any 32-bit number).
@@ -2208,8 +2219,8 @@ public static partial class GameSessionSnapshotCodec
             scriptSlots[i] = new(entity, point, Int(row["script"], path + ".script", 0, Arcanum.Data.Scripts.ScrCatalogue.MaxScriptNumber),
                 UInt(row["localFlags"], path + ".localFlags"), UInt(row["counters"], path + ".counters"));
         }
-        // ARC-WORLD-085: the weight rows by entity in strictly ascending ordinal order, at most one an object the inventory can hold.
-        var weightRows = Array(f["weights"], p + ".weights", GameSessionLimits.PolicyMaxPcItems + GameSessionLimits.PolicyMaxNpcItems);
+        // ARC-WORLD-085: the weight rows by entity in strictly ascending ordinal order, at most one an object the inventory can hold: the hero's, an NPC's and (ARC-SCRIPT-4047) a created ground item (a weighted one has a row too).
+        var weightRows = Array(f["weights"], p + ".weights", GameSessionLimits.PolicyMaxPcItems + GameSessionLimits.PolicyMaxNpcItems + GameSessionLimits.PolicyMaxCreatedItems);
         var weights = new SessionItemWeightRecord[weightRows.Length];
         string? lastWeight = null;
         for (var i = 0; i < weightRows.Length; i++)
@@ -2221,7 +2232,8 @@ public static partial class GameSessionSnapshotCodec
             lastWeight = entity;
             weights[i] = new(entity, new(Int(row["weight"], path + ".weight", -Arcanum.Simulation.Items.CarryLimits.MaxWeight, Arcanum.Simulation.Items.CarryLimits.MaxWeight),
                 Int(row["magicWeight"], path + ".magicWeight", -Arcanum.Simulation.Items.CarryLimits.MaxWeight, Arcanum.Simulation.Items.CarryLimits.MaxWeight),
-                Complexity(row, path)));
+                Complexity(row, path), Bool(row["hexed"], path + ".hexed"), Int(row["unknownDescription"], path + ".unknownDescription", 0, int.MaxValue),
+                Int(row["spellFlags"], path + ".spellFlags", 0, int.MaxValue), Int(row["itemFlags"], path + ".itemFlags", 0, int.MaxValue)));
         }
         // ARC-WORLD-090: the identified items by entity in strictly ascending ordinal order.
         var identifiedRows = Array(f["identified"], p + ".identified", SessionInventoryState.MaxIdentified);
@@ -2324,8 +2336,16 @@ public static partial class GameSessionSnapshotCodec
             if (i > 0 && string.CompareOrdinal(lastDrops[i - 1].Entity, entity) >= 0) throw new DecodeException(SnapshotDecodeFailure.NotCanonical, path + ".entity");
             lastDrops[i] = new(entity, new(Int(row["x"], path + ".x", 0, (1 << 24) - 1), Int(row["y"], path + ".y", 0, (1 << 24) - 1)));
         }
+        // ARC-RENDER-4176: the NPCs whose body art the hooks wrote, by entity in strictly ascending ordinal order (which entities may carry one is the owner's restore).
+        var bodyArtRows = Array(f["npcBodyArt"], p + ".npcBodyArt", SessionInventoryState.MaxNpcWorn);
+        var npcBodyArt = new string[bodyArtRows.Length];
+        for (var i = 0; i < bodyArtRows.Length; i++)
+        {
+            npcBodyArt[i] = Entity(bodyArtRows[i], $"{p}.npcBodyArt[{i}]");
+            if (i > 0 && string.CompareOrdinal(npcBodyArt[i - 1], npcBodyArt[i]) >= 0) throw new DecodeException(SnapshotDecodeFailure.NotCanonical, $"{p}.npcBodyArt[{i}]");
+        }
         return new(gold, kit, pc, made, npcs, placed, ammo, given, piles, scriptSlots, weights, identified,
-            Int(f["lastDiscardedMade"], p + ".lastDiscardedMade", 0, int.MaxValue), grid, generated, npcWorn) { ItemFields = itemFields, HolderSlots = holderSlots, LastDrops = lastDrops };
+            Int(f["lastDiscardedMade"], p + ".lastDiscardedMade", 0, int.MaxValue), grid, generated, npcWorn) { ItemFields = itemFields, HolderSlots = holderSlots, LastDrops = lastDrops, NpcBodyArt = npcBodyArt };
     }
 
     // ARC-DEV-091 (MIG6d-3, schema 61): the created objects the directory records, in the order they were made; the owner's restore checks the rest.

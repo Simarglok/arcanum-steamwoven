@@ -28,9 +28,6 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
     public const string DialogKind = "point 9", CallKind = "call", TileKind = "tile", SectorKind = "sector", SlideKind = "slide";
     private const string ItemUseKind = "item use", ThrownPrefix = "thrown ", NpcDropKind = "npc drop";
 
-    /// <summary>The prototypes of the creature items the hero throws (ledger TI4, <see cref="AreaThrownItemScripts"/>): their hit and miss points run under the thrown-item host.</summary>
-    internal static readonly IReadOnlySet<int> ThrownPrototypes = new HashSet<int> { 15086, 15112, 15136, 15153, 15192, 15232 };
-
     private readonly SortedSet<ScriptContext> _contexts = [];
     private readonly Queue<ScriptContext> _work = new();
     private readonly Dictionary<int, Lookup> _read = [];
@@ -85,11 +82,14 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
 
     /// <summary>An attachment of <paramref name="script"/> at <paramref name="point"/> of an object of <paramref name="objectType"/> (null when unknown) and prototype
     /// <paramref name="prototype"/>: line 0 under the host or hosts that run it.</summary>
+    #pragma warning disable IDE0060 // kept (ARC-DEV-3397): the census API takes the prototype its callers read from the data; the line-0 rows do not key on it yet
     public void Attachment(int point, int? objectType, int? prototype, int script)
+    #pragma warning restore IDE0060
     {
         if (script <= 0 || point == ScrPoint.DialogOverride) return;
         var item = objectType is >= 5 and <= 14;
-        if (point is ScrPoint.Hit or ScrPoint.Miss && prototype is { } thrown && ThrownPrototypes.Contains(thrown)) { Add(new(ThrownPrefix + point, script, 0)); return; }
+        // ARC-SCRIPT-3697 (ledger TZ17): any item's hit or miss script runs under the thrown-item host when the hero throws the item, besides the combat point the weapon's own hit or miss runs.
+        if (point is ScrPoint.Hit or ScrPoint.Miss && item) Add(new(ThrownPrefix + point, script, 0));
         if (point == ScrPoint.Use && item) { Add(new(ItemUseKind, script, 0)); return; }
         if (PointSet(point) is null) { UnhostedPoints[point] = UnhostedPoints.GetValueOrDefault(point) + 1; return; }
         Add(new("point " + point, script, 0));

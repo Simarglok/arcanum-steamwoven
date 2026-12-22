@@ -8,7 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from . import big_button_kit as bbk
 from . import pngio
+from . import ring_kit as rk
 from . import school_kit as sk
 from . import socket_check
 
@@ -49,7 +51,11 @@ class CircleTests(unittest.TestCase):
             self.assertGreater(circle.radius, 10.0, tab.name)
             self.assertAlmostEqual(circle.trim, 0.4)
             self.assertAlmostEqual(circle.cx, circle.width / 2, delta=2.0, msg=tab.name)
-        self.assertEqual(len(sk.circles()), 28 + 12)     # the school tabs and (ARC-UI-3347) the ringed buttons of ring_kit
+        # The school tabs, (ARC-UI-3347) the ringed buttons of ring_kit and (ARC-UI-5204, ARC-UI-5203) the big round buttons of big_button_kit that have a circle (808's ragged alpha is no circle row).
+        extra = set(sk.circles()) - {t.art for t in sk.TABS} - {r.art for r in rk.RINGS}
+        self.assertEqual(extra, {b.art for b in bbk.BUTTONS if b.circle is not None} & set(sk.circles()))
+        self.assertTrue({813, 139, 563} <= extra)
+        self.assertEqual(len(sk.circles()), 28 + 12 + len(extra))
 
     def test_the_shadow_numbers_are_the_viewers(self):
         s = sk.shadow()

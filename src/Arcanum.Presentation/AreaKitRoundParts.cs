@@ -10,7 +10,7 @@ namespace Arcanum.Presentation;
 public static class AreaKitRoundParts
 {
     /// <summary>One round part's art: its size in original units and the circle of its ring's gold: centre and outer radius, in units from the art's top-left corner (fitted to the gold pixels of all frames, the median).</summary>
-    public readonly record struct Part(int Width, int Height, float Cx, float Cy, float Radius)
+    public readonly record struct Part(int Width, int Height, float Cx, float Cy, float Radius, bool Uncut = false, bool Shadowless = false)
     {
         /// <summary>The radius of the cut: the gold's outer radius and the half unit of its dark outline.</summary>
         public float CutRadius => Radius + Trim;
@@ -72,6 +72,17 @@ public static class AreaKitRoundParts
         [340] = new(28, 27, 13.4f, 12.1f, 12.8f),
         [823] = new(28, 29, 13.35f, 13.0f, 12.8f),
         [824] = new(28, 29, 13.35f, 13.0f, 12.8f),
+        // ARC-UI-5204 (#3271, <c>big_button_kit.BUTTONS</c>): the big round buttons of the world map (Travel 813 and the compass 139), the weapon button of the bottom strip (563) and the loot window's Take all (808). 813: an olive dome, its face circle
+        // measured on the original (26.63 units) plus the 1.5 black outline less Trim, as 321 and 323; 139 and 563: the ring's outer circle of the original less Trim. 808 is a rough wooden ring whose ragged edge is the art: its circle (the alpha's
+        // centroid and equal-area radius on the original's frames) is only its reference, and the part is <see cref="Part.Uncut"/> (the kit face's own alpha is the edge). 563 and 808 are <see cref="Part.Shadowless"/>: the original paints no drop shadow
+        // beside them (measured on its rendered window, the lower right of the ring is as bright as the upper left; the wooden ring of 808 is the art's own dark edge), where 813 and 139 have the original's own shadow and so keep the runtime's.
+        [813] = new(57, 57, 27.51f, 28.05f, 27.73f),
+        [139] = new(45, 45, 21.45f, 21.60f, 21.1f),
+        [563] = new Part(35, 36, 17.60f, 17.60f, 17.6f) with { Shadowless = true },
+        [808] = new(51, 50, 25.70f, 25.35f, 24.6f, true, true),
+        // ARC-UI-5203: NextBut 321 and BackBut 323 of the menu screens' bottom strip (one picture in the original; <c>big_button_kit.BUTTONS</c>: the dome's face circle measured on the original, 26.63 units, plus its 1.5 black outline less Trim). The face centre stands 2.00, 2.45 units up and left of the art's middle.
+        [321] = new(61, 61, 28.50f, 28.05f, 27.73f),
+        [323] = new(61, 61, 28.50f, 28.05f, 27.73f),
     };
 
     /// <summary>ARC-UI-3182: the art is a round button of a sheet page whose kit face stands in the page master's socket (<see cref="PageSockets"/>).</summary>
@@ -158,6 +169,12 @@ public static class AreaKitRoundParts
     /// </summary>
     public static float Coverage(Part part, float x, float y, float pixel)
     {
+        return part.Uncut ? 1f : CutCoverage(part, x, y, pixel);
+    }
+
+    // The circle's own share, the shadow's complement even for an uncut part (its shadow lies where the circle is not).
+    private static float CutCoverage(Part part, float x, float y, float pixel)
+    {
         var d = MathF.Sqrt((x - part.Cx) * (x - part.Cx) + (y - part.Cy) * (y - part.Cy)) - part.CutRadius;
         return Math.Clamp(.5f - d / Math.Max(pixel, 1e-4f), 0f, 1f);
     }
@@ -168,9 +185,10 @@ public static class AreaKitRoundParts
     /// </summary>
     public static float ShadowAt(Part part, float x, float y, float pixel)
     {
+        if (part.Shadowless) return 0f;
         var moved = MathF.Sqrt((x - part.Cx - ShadowOffset) * (x - part.Cx - ShadowOffset) + (y - part.Cy - ShadowOffset) * (y - part.Cy - ShadowOffset)) - part.CutRadius;
         var edge = 1f / (1f + MathF.Exp(1.702f * moved / ShadowSigma));
-        return ShadowStrength * edge * (1f - Coverage(part, x, y, pixel));
+        return ShadowStrength * edge * (1f - CutCoverage(part, x, y, pixel));
     }
 
     /// <summary>

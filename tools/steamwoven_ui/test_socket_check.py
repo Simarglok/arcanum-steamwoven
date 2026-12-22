@@ -81,6 +81,26 @@ class SourceTests(unittest.TestCase):
         self.assertIsNone(parts["hardware.lens_ring"].circle)  # ARC-UI-2928: the lens rings stand by the middle of their frame
         self.assertAlmostEqual(parts["hardware.lens_ring_filled"].units[0], 378 / 3.6)
 
+    def test_the_map_and_strip_buttons_are_socketed_on_their_circles(self) -> None:
+        # ARC-UI-5204: arts 813, 139 and 563 are in the viewer's round-part table; big_button_kit names them, cut on the circles it measured (808 has no circle: its alpha is the art's own).
+        parts = {p.name: p for p in socket_check.socketed()}
+        circles = school_kit.circles()
+        for name, art, units in (("plate.maptravelbut", 813, (57, 57)), ("plate.navbutton", 139, (45, 45)), ("plate.magickweapon_butt", 563, (35, 36))):
+            self.assertEqual(parts[name].circle, circles[art])
+            self.assertEqual((parts[name].art, parts[name].units, parts[name].overlay), (art, units, False))
+        self.assertNotIn(808, circles)
+        self.assertNotIn("plate.takeallbutt", parts)
+
+    def test_the_menu_strip_buttons_are_socketed_on_the_originals_face_circle(self) -> None:
+        # ARC-UI-5203: arts 321 and 323 are in the viewer's round-part table; big_button_kit names them, cut on the original's face circle (28.50, 28.05 of 61 units).
+        parts = {p.name: p for p in socket_check.socketed()}
+        circles = school_kit.circles()
+        for name, art in (("plate.nextbut", 321), ("plate.backbut", 323)):
+            self.assertEqual(parts[name].circle, circles[art])
+            self.assertEqual((parts[name].art, parts[name].units, parts[name].overlay), (art, (61, 61), False))
+            self.assertAlmostEqual(circles[art].cx - 30.5, -2.0)
+            self.assertAlmostEqual(circles[art].cy - 30.5, -2.45)
+
     def test_every_socketed_part_is_in_the_manifest(self) -> None:
         ids = {p["id"] for p in kit_check.load_manifest()["parts"]}
         self.assertEqual([p.name for p in socket_check.socketed() if p.name not in ids], [])
@@ -163,6 +183,29 @@ class FolderTests(unittest.TestCase):
         self.assertEqual(self.run_main(socket_check, ["--masters", str(self.folder), "--only", "mmb_note"])[0], 1)
         self.assertEqual(self.run_main(socket_check, ["--masters", str(self.folder), "--only", "nothing"])[0], 2)
         self.assertEqual(self.run_main(socket_check, ["--masters", str(self.folder), "--ground", "1,2"])[0], 2)
+
+
+class DomePlateTests(unittest.TestCase):
+    def test_the_sheet_tab_plates_are_judged_by_their_visible_dome_not_their_alpha(self) -> None:
+        """ARC-UI-4944 (option A): a tab plate whose dome stands on the canvas' middle passes with its alpha circle off the middle; one whose alpha is centred and whose dome is off fails."""
+        from tools.steamwoven_ui.test_sheet_tab_kit import plate
+        from tools.steamwoven_ui import sheet_tab_kit
+
+        def folder_of(image: pngio.Image) -> Path:
+            root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+            for name in sheet_tab_kit.NAMES:
+                pngio.write(root / f"plate.{name}.png", image)
+            return root
+
+        centred_alpha = sheet_tab_kit.clip_circle(plate(offset=0.8, size=70), 34.6)
+        ids = {f"plate.{n}" for n in sheet_tab_kit.NAMES}
+        before = [f.value for f in socket_check.check_folder(folder_of(centred_alpha), ids).findings if f.check == "centre"]
+        from tools.steamwoven_ui import round_kit
+        dx = sheet_tab_kit.dome_offset(centred_alpha)
+        moved = round_kit.translated(centred_alpha, -dx[0], -dx[1])
+        after = [f.value for f in socket_check.check_folder(folder_of(moved), ids).findings if f.check == "centre"]
+        self.assertEqual(3, len(before))     # three plates, the idle face each
+        self.assertLess(max(after, default=0.0), 0.5 * max(before))
 
 
 if __name__ == "__main__":

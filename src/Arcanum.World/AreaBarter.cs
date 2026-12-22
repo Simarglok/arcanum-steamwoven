@@ -208,7 +208,7 @@ public sealed record AreaBarterGambleResult(GambleGate Gate, SessionGambleResult
 /// quote of 0 cancels the trade outside a follower's window, a hero with less gold than a unit price is refused before the move
 /// ("not enough money"), and a sale pays at most the merchant's coins. ARC-WORLD-090: with a substitute container the window shows and
 /// fills the container (<see cref="Open"/> moves its coins onto the merchant and identifies both lists, BT4); an item counts as identified
-/// by its stored flag or the session's. Not modelled: the restock timer, the buy-object script run and the generated quote lines.
+/// by its stored flag or the session's. ARC-WORLD-4184, ARC-WORLD-5059: the open window closes when the merchant or the shown substitute container is removed (<see cref="ShownRemoved"/>), nothing else. Not modelled: the restock timer, the buy-object script run and the generated quote lines.
 /// </summary>
 public sealed class AreaBarter
 {
@@ -248,6 +248,25 @@ public sealed class AreaBarter
     public AreaBarter WithoutContainer() => new(_session, _inventory, _data, Merchant with { Container = null, ContainerBuyList = null }, _reaction,
         _adjustReaction, _name, _merchantGambling, _npcLine);
 
+    /// <summary>ARC-WORLD-4184 (ledger FG13, GT139): an open barter closes when the object of the PC, of the shown object (the substitute container when there is one) or of the merchant is removed; <see cref="MerchantRemoved"/> tests the merchant's, <see cref="ContainerRemoved"/> the container's. Distance, death, hostility and
+    /// combat close nothing, and the merchant is not held by the AI while the window is open. A follower merchant is not tested here (the group holds it).</summary>
+    public bool MerchantRemoved(int map) => !Merchant.Follower && AreaUseScriptHost.Destroyed(_session, map, Merchant.Entity);
+
+    /// <summary>ARC-WORLD-5059 (ledger FG13, GT139; the original tests the shown object, the substitute container): whether the substitute container the window shows is destroyed: a script's destroy (the removal flag) or a break that destroyed or spilled it
+    /// (the recorded condition). A window with no substitute container has nothing to test. No allocation: two map-change reads.</summary>
+    public bool ContainerRemoved(int map) => Merchant.Container is { } container
+        && (AreaUseScriptHost.Destroyed(_session, map, container)
+            || _session.QueryObjectCondition(new SessionMapId(map), container, DamageableObjectKind.Container) == SessionObjectCondition.Destroyed);
+
+    /// <summary>ARC-WORLD-4184, ARC-WORLD-5059: the window closes when the merchant or the shown substitute container is removed (the viewer's per-frame test).</summary>
+    public bool ShownRemoved(int map) => MerchantRemoved(map) || ContainerRemoved(map);
+
+    /// <summary>
+    /// ARC-UI-5163 (0x464830 → 0x4617F0 → 0x466510, ledger NT1, NL7): the insert check of the coins that reach the merchant itself as a new pile (the open's pile from the substitute container, a purchase's or a lost bet's payment, a service's fee): the weight and the room of its own 10 x 12 grid.
+    /// A merchant that already holds a pile takes the coins by a plain add and meets no check (NT1). The merchant's own list is meant also in a window with a substitute container (the sold items go there, the coins stay with the merchant); the diagnostic check stands when the AI host holds no combat build or life state of the merchant.
+    /// </summary>
+    internal SessionInsertCheck MerchantCoinsInsertCheck => _inventory.NpcGridInsertCheck?.Invoke(Merchant.Entity) ?? AreaInventoryHost.DiagnosticInsertCheck;
+
     /// <summary>Whether the window opens: a hero that is alive (the original's open refuses only a dead or missing PC, 0x572370).</summary>
     public static bool HeroCanTrade(GameSessionOwner session) =>
         session.QueryHero() is not null && session.QueryHeroLife() is { Status.IsDead: false };
@@ -257,7 +276,7 @@ public sealed class AreaBarter
     public SessionBarterOpenResult Open()
     {
         var opened = _session.OpenBarter(_session.Version, Merchant.Entity, Merchant.Container, identify: !Merchant.Follower && !Merchant.PcLeads, GoldKind(),
-            AreaInventoryHost.DiagnosticInsertCheck, _inventory.ItemScripts(_session));
+            MerchantCoinsInsertCheck, _inventory.ItemScripts(_session));
         // ARC-UI-1740: the skill module's gambling roll is thrown before anyone can bet and saved with the session (SR12).
         if (opened.Disposition != GameSessionDisposition.Rejected) _session.EnsureGamblingRoll(_session.Version);
         return opened with { Version = _session.Version };
@@ -302,31 +321,38 @@ public sealed class AreaBarter
     /// <summary>ARC-WORLD-3118: the attached map whose seed lists the merchant: the shown map's, or for a companion carried here its home map (the map of its rows, wield context and restock).</summary>
     private SessionMapId HolderMap() => _session.QueryNpcHolder(Merchant.Entity)?.Map ?? _session.QueryActor().Map;
 
-    /// <summary>The hero buys a merchant's item (all units of a stack) at its quote.</summary>
+    /// <summary>
+    /// The hero buys a merchant's item at its quote: all units of a stack, or <paramref name="units"/> of it (ARC-UI-3343, ledger QW1, QW5: the barter asks the quantity of
+    /// an ammunition stack of more than one unit in both directions; 0 moves nothing and says so, a count above the stack is refused). A single item takes no count.
+    /// </summary>
     [OriginalFunction(0x575200, OriginalFunctionScope.Partial)]
-    public AreaBarterTrade Buy(string entity)
+    public AreaBarterTrade Buy(string entity, int? units = null)
     {
         var view = View();
         // ARC-UI-1926: a worn item of the merchant (its doll view) is taken from the merchant itself, never from the substitute container.
         var worn = view.WornWares.FirstOrDefault(item => item.Entity == entity);
         var line = worn ?? view.Wares.FirstOrDefault(item => item.Entity == entity);
         if (line is null) return Refused("not one of the merchant's wares");
+        if (Counted(line, units) is { } counted) line = counted; else return Refused(units == 0 ? "nothing bought: 0 units" : "not that many units");
         if (line.Quote.Price == 0 && !Merchant.Follower) return Refused($"won't sell ({line.Quote.Refusal})");
         if (_session.QueryGold() < line.Quote.Price) return Refused("not enough money");
         var result = _session.BarterBuy(_session.Version, Merchant.Entity, entity, line.Count, Merchant.Follower ? 0 : line.Quote.Price, line.Kind,
-            GoldKind(), _inventory.InsertCheck, AreaInventoryHost.DiagnosticInsertCheck, _inventory.ItemScripts(_session), worn is null ? Merchant.Container : null,
+            GoldKind(), _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session), worn is null ? Merchant.Container : null,
             wornItem: worn is not null, npcWearer: worn is null ? null : _inventory.NpcWearer?.Invoke(HolderMap(), Merchant.Entity));
         return Settle(TradeDirection.PcBuys, line, result);
     }
 
-    /// <summary>The hero sells one of its items (all units of a stack) at its quote, at most the merchant's coins.</summary>
-    public AreaBarterTrade Sell(string entity)
+    /// <summary>The hero sells one of its items (all units of a stack, or <paramref name="units"/> of it, ARC-UI-3343) at its quote, at most the merchant's coins.</summary>
+    public AreaBarterTrade Sell(string entity, int? units = null)
     {
         var line = View().Hero.FirstOrDefault(item => item.Entity == entity);
         if (line is null) return Refused("not one of the hero's items");
+        if (Counted(line, units) is { } counted) line = counted; else return Refused(units == 0 ? "nothing sold: 0 units" : "not that many units");
         if (line.Quote.Price == 0 && !Merchant.Follower) return Refused($"won't buy ({line.Quote.Refusal})");
         var price = Merchant.Follower ? 0 : TradeRules.SalePayment(line.Quote.Price, _session.QueryNpcGold(Merchant.Entity) ?? 0);
-        var result = _session.BarterSell(_session.Version, Merchant.Entity, entity, line.Count, price, line.Kind, AreaInventoryHost.DiagnosticInsertCheck,
+        var result = _session.BarterSell(_session.Version, Merchant.Entity, entity, line.Count, price, line.Kind,
+            // ARC-UI-2571: a sale into the merchant itself takes the weight and grid room test of 0x466510 (code 1, code 2); a shown substitute container and a merchant the AI host cannot describe take the diagnostic check.
+            Merchant.Container is null ? _inventory.NpcGridInsertCheck?.Invoke(Merchant.Entity) ?? AreaInventoryHost.DiagnosticInsertCheck : AreaInventoryHost.DiagnosticInsertCheck,
             // The sale's identify step is not read separately from the window's follower flag here: it keeps the follower test (the open's chain read, 0x572640, is the only one read).
             Merchant.Container, identify: !Merchant.Follower, scripts: _inventory.ItemScripts(_session));
         return Settle(TradeDirection.PcSells, line with { Quote = line.Quote with { Price = price } }, result);
@@ -354,9 +380,9 @@ public sealed class AreaBarter
     /// <summary>
     /// ARC-UI-2138 (0x575360 with the location 1000 + slot, executor 0x578EA0 → 0x461CA0 → 0x466640; ledger IW35, BW5): the hero sells one of its items, worn or in its pack, onto a slot of the merchant's doll and the merchant wears it: the sale rules of
     /// <see cref="Sell"/> (price 0 puts it back outside a follower's window, the price is capped at the merchant's coins; the quote and its refusal phrase are the hover's), then <see cref="GameSessionOwner.BarterSellWorn"/>. The wear test comes first
-    /// (<see cref="MerchantWearRefusal"/>): a refusal is silent (empty text, nothing changes). The item goes to the merchant itself even when a substitute container is the shown object.
+    /// (<see cref="MerchantWearRefusal"/>; ARC-UI-2570: <paramref name="triggers"/> runs an item's spells, the hero's unwear and remove and the merchant's pickup and wear): a refusal is silent (empty text, nothing changes). The item goes to the merchant itself even when a substitute container is the shown object.
     /// </summary>
-    public AreaBarterTrade SellOnSlot(string entity, EquipmentSlot slot, SessionWearableItem wearable)
+    public AreaBarterTrade SellOnSlot(string entity, EquipmentSlot slot, SessionWearableItem wearable, ISessionItemTriggers? triggers = null)
     {
         var line = View().Hero.FirstOrDefault(item => item.Entity == entity);
         if (line is null) return Refused("not one of the hero's items");
@@ -370,7 +396,7 @@ public sealed class AreaBarter
         var map = HolderMap();
         var result = _session.BarterSellWorn(_session.Version, Merchant.Entity, entity, slot, wearable, price, line.Kind,
             _inventory.NpcSlotInsertCheck?.Invoke(Merchant.Entity) ?? AreaInventoryHost.DiagnosticInsertCheck,
-            identify: !Merchant.Follower, scripts: _inventory.ItemScripts(_session), npcWearer: _inventory.NpcWearer?.Invoke(map, Merchant.Entity));
+            identify: !Merchant.Follower, scripts: _inventory.ItemScripts(_session), npcWearer: _inventory.NpcWearer?.Invoke(map, Merchant.Entity), triggers: triggers);
         // A slot the merchant's list shows filled goes back silently (the original never swaps an NPC's slot); the other refusals print as a grid sale's do.
         if (result.Disposition != GameSessionDisposition.Changed && result.Item is null && result.Failure == GameSessionFailure.InvalidEquipment) return Refused("");
         return Settle(TradeDirection.PcSells, line with { Quote = line.Quote with { Price = price } }, result);
@@ -449,7 +475,7 @@ public sealed class AreaBarter
         var worn = view.WornWares.Any(item => item.Entity == entity);
         var bet = new SessionGambleBet(Merchant.Entity, _merchantGambling?.Invoke()?.Level ?? 0, entity, line.Count, price, line.Kind, GoldKind(), worn ? null : Merchant.Container,
             WornItem: worn, NpcWearer: worn ? _inventory.NpcWearer?.Invoke(HolderMap(), Merchant.Entity) : null);
-        var result = _session.Gamble(_session.Version, bet, _inventory.InsertCheck, AreaInventoryHost.DiagnosticInsertCheck, _inventory.ItemScripts(_session));
+        var result = _session.Gamble(_session.Version, bet, _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session));
         if (!result.Settled)
         {
             var text = result.Move is { } move
@@ -500,7 +526,16 @@ public sealed class AreaBarter
             if (change != 0 && !_adjustReaction(change)) change = 0;
         }
         var verb = direction == TradeDirection.PcBuys ? "bought" : "sold";
-        return new(result, line.Count, total, change, $"{verb} {line.Text} for {total}" + (change == 0 ? "" : $" (reaction {change:+0;-0})"));
+        return new(result, line.Count, total, change, $"{verb} {line.Text} for {total}" + AreaInventoryHost.OnTileNote(result, direction == TradeDirection.PcBuys) + (change == 0 ? "" : $" (reaction {change:+0;-0})"));
+    }
+
+    /// <summary>ARC-UI-3343: the line for <paramref name="units"/> of a stack (the whole line when none is asked); null for a count of 0 (the request returns before any move, QW5) or one above
+    /// the stack, and for any count on a line that is not a stack.</summary>
+    private static AreaBarterLine? Counted(AreaBarterLine line, int? units)
+    {
+        if (units is not { } count) return line;
+        if (count < 1 || count > line.Count || !line.Stack && count != line.Count) return null;
+        return count == line.Count ? line : line with { Count = count, Text = line.Text.Replace($" ×{line.Count}", count > 1 ? $" ×{count}" : "") };
     }
 
     private AreaBarterTrade Refused(string text) =>

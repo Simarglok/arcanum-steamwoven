@@ -30,7 +30,8 @@ internal static class ScrEffectApplier
 
     /// <summary>Global flags, global variables and the hero's variables and flags, story state and quest/area/rumor/reputation requests, newspaper queue, in action order.</summary>
     public static string? ApplyState(GameSessionOwner session, ScrEffects effects, Func<ScrObjectRef, bool> isPc, Action<SessionExperienceAward> award,
-        Func<SessionBlessingKind, int, SessionEffectDefinition?>? blessingEffect, Func<ScrObjectRef, int, int, bool>? adjustOther)
+        Func<SessionBlessingKind, int, SessionEffectDefinition?>? blessingEffect, Func<ScrObjectRef, int, int, bool>? adjustOther,
+        Func<ScrObjectRef, SessionQuestState, bool>? questGiver = null)
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(effects);
         foreach (var write in effects.GlobalFlags)
@@ -42,7 +43,7 @@ internal static class ScrEffectApplier
         // ARC-DEV-100: the global variables and the hero's variables and flags.
         if (!session.ApplyScriptStores(effects)) return "the session refused the stores";
         // ARC-SCRIPT-019: the story-state number and the quest, area, rumor and reputation requests, for the PC.
-        if (!AreaScriptStory.Apply(session, effects, isPc, award, blessingEffect, adjustOther)) return "the session refused the story step";
+        if (!AreaScriptStory.Apply(session, effects, isPc, award, blessingEffect, adjustOther, questGiver)) return "the session refused the story step";
         // ARC-SCRIPT-1764 (NP9): the queue newspaper requests, in action order, by the rule of the original's queue (0x4BF140).
         if (!AreaScriptNewspaper.Queue(session, effects)) return "the session refused the newspaper request";
         return null;

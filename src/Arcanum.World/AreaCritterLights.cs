@@ -40,7 +40,12 @@ public static class AreaCritterLights
     /// </summary>
     public static (int X, int Y) StepOffset(Arcanum.Simulation.Movement.ExactScalar anchorU, Arcanum.Simulation.Movement.ExactScalar anchorV, Arcanum.Simulation.Movement.CellCoord committed)
     {
-        double du = GridActorMath.Seconds(anchorU) - committed.X, dv = GridActorMath.Seconds(anchorV) - committed.Y;
+        return StepOffset(GridActorMath.Seconds(anchorU) - committed.X, GridActorMath.Seconds(anchorV) - committed.Y);
+    }
+
+    /// <summary>The same from the anchor's distance to the committed cell in cells (<paramref name="du"/>, <paramref name="dv"/>).</summary>
+    public static (int X, int Y) StepOffset(double du, double dv)
+    {
         return ((int)Math.Round(40 * (dv - du), MidpointRounding.AwayFromZero), (int)Math.Round(20 * (du + dv), MidpointRounding.AwayFromZero));
     }
 

@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Collections.Frozen;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Arcanum.Data.StaticObjects;
@@ -15,8 +17,9 @@ public sealed partial class AreaDataOwner : IDisposable
     private readonly AreaBudget _budget;
     private readonly Dictionary<AreaInputKey, BudgetStream> _streams = [];
     private readonly Dictionary<AreaInputKey, DatArchive> _archives = [];
-    private readonly Dictionary<AreaInputKey, Dictionary<string, DatEntry[]>> _indexes = [];
+    private readonly Dictionary<AreaInputKey, IReadOnlyDictionary<string, DatEntry[]>> _indexes = [];
     private readonly Dictionary<(AreaInputKey, int), AreaEntryIdentity> _entryIdentities = [];
+    private readonly Dictionary<AreaInputKey, AreaEntryIdentity[]> _archiveIdentities = [];
     private readonly Dictionary<DatEntry, string> _names = [];
     // Loose resource inputs by the virtual path each holds (ARC-DATA-018).
     private readonly Dictionary<string, AreaInputKey> _loose = new(StringComparer.Ordinal);
@@ -93,7 +96,7 @@ public sealed partial class AreaDataOwner : IDisposable
                     identity.Key.Role == AreaSourceRole.NormalGameMobile && identity.Length > limits.MaxAggregateBytes ||
                     identity.Key.Role == AreaSourceRole.MapPatch && identity.Length > Maps.MapPatchFile.MaxBytes ||
                     identity.Key.Role is AreaSourceRole.Module or AreaSourceRole.Resource1 or AreaSourceRole.Resource2 or AreaSourceRole.Archive && identity.Length > 536870912 ||
-                    identity.Key.Role is AreaSourceRole.Loose or AreaSourceRole.TerrainTemplate && identity.Length > EntryCap(plan))
+                    identity.Key.Role is AreaSourceRole.Loose or AreaSourceRole.TerrainTemplate && identity.Length > EntryCap())
                     throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Input);
                 // AreaPathStream's caller-created FileStream can lazily allocate
                 // its single 64 KiB read buffer on our first small read. It stays
@@ -111,16 +114,21 @@ public sealed partial class AreaDataOwner : IDisposable
                 if (identity.Key.Role is AreaSourceRole.Module or AreaSourceRole.Resource1 or AreaSourceRole.Resource2 or AreaSourceRole.Archive)
                 {
                     owner.ReserveArchive(stream);
-                    owner._archives.Add(identity.Key, DatArchive.Open(stream, new DatReaderOptions
+                    // ARC-WORLD-3459: the input is authenticated above and its stream is bound to the file by path and stamp, so an earlier open of
+                    // the same unchanged file lends its parsed directory, name index and entry identities instead of parsing and hashing the whole
+                    // index for every window. An archive member held in memory has no file identity and is parsed as before.
+                    var archiveOptions = new DatReaderOptions
                     {
                         MaxArchiveBytes = 536870912, MaxIndexBytes = 67108864, MaxEntryCount = 131072,
-                        MaxStoredEntryBytes = (uint)EntryCap(plan), MaxDecodedEntryBytes = (uint)EntryCap(plan),
+                        MaxStoredEntryBytes = (uint)EntryCap(), MaxDecodedEntryBytes = (uint)EntryCap(),
                         MaxNameBytes = 4096, MaxTotalNameBytes = 67108864
-                    }, leaveOpen: true));
-                    owner._indexes.Add(identity.Key, owner._archives[identity.Key].Entries.GroupBy(owner.Name, StringComparer.Ordinal)
-                        .ToDictionary(g => g.Key, g => g.ToArray(), StringComparer.Ordinal));
-                    foreach (var entry in owner._archives[identity.Key].Entries)
-                        owner._entryIdentities.Add((identity.Key, entry.Ordinal), owner.EntryIdentity(identity.Key, entry));
+                    };
+                    var archive = input.Stream is AreaPathStream bound ? DatArchive.OpenBound(stream, archiveOptions, leaveOpen: true, bound.BoundPath, bound.Stamp)
+                        : DatArchive.Open(stream, archiveOptions, leaveOpen: true);
+                    owner._archives.Add(identity.Key, archive);
+                    var derived = (ArchiveDerived)archive.Directory.Derived.GetOrAdd(identity.Key, _ => owner.Derive(identity.Key, archive));
+                    owner._indexes.Add(identity.Key, derived.Index);
+                    owner._archiveIdentities.Add(identity.Key, derived.Identities);
                 }
             }
             if (!owner._archives.ContainsKey(new(AreaSourceRole.Module))) throw Fail(AreaErrorCode.MissingSource, AreaStage.Input);
@@ -282,7 +290,7 @@ public sealed partial class AreaDataOwner : IDisposable
             _disposed = true; _lease?.Revoke(); _lease = null; _batch?.Revoke(); _batch = null; EndEntryMemo();
             _budget.Release(_leaseBytes); _leaseBytes = 0;
             foreach (var archive in _archives.Values) archive.Dispose();
-            _archives.Clear(); _indexes.Clear(); _entryIdentities.Clear(); _names.Clear(); _loose.Clear(); _streams.Clear(); _published = null;
+            _archives.Clear(); _indexes.Clear(); _entryIdentities.Clear(); _archiveIdentities.Clear(); _names.Clear(); _loose.Clear(); _streams.Clear(); _published = null;
             _budget.Release(_publishedBytes); _publishedBytes = 0;
             // Empty dictionary capacity is still owned by this disposed object;
             // don't claim GC reclamation or refund the persistent index bound.
@@ -291,7 +299,7 @@ public sealed partial class AreaDataOwner : IDisposable
     }
     /// <summary>Largest archive entry (sector, mapping or ART) the owner reads: 16 MiB, as whole maps hold larger
     /// ART (ARC-DATA-019); one rule for every plan (ARC-DATA-036).</summary>
-    internal static long EntryCap(AreaSourcePlan plan) => 16L * 1048576;
+    internal static long EntryCap() => 16L * 1048576;
     private void Alive() { if (_disposed) throw new ObjectDisposedException(nameof(AreaDataOwner)); }
     private static AreaException Fail(AreaErrorCode code, AreaStage stage, long? offset = null, int? index = null) => new(new(code, stage, offset, index));
     // ARC-DEV-383: the plan's identities by key, built once per owner (the strict build asks for one per object).
@@ -376,15 +384,26 @@ public sealed partial class AreaDataOwner : IDisposable
     private static string HashInput(Stream stream, long length, CancellationToken token)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var buffer = new byte[65536]; stream.Position = 0; long read = 0;
-        while (read < length)
-        {
-            token.ThrowIfCancellationRequested();
-            var size = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, length - read));
-            if (size == 0) throw Fail(AreaErrorCode.InputChangedDuringRead, AreaStage.Input);
-            read = checked(read + size); hash.AppendData(buffer, 0, size);
-        }
+        HashTo(hash, stream, length, token);
         return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+    }
+    // The first length bytes of the stream into the hash, 64 KiB at a time. ARC-WORLD-4984: the read buffer is pooled (every load authenticates each
+    // of about 200 inputs twice, at I0 and I7; a buffer each was about 25 MiB a main-map window); the budget still admits it per input as before.
+    private static void HashTo(IncrementalHash hash, Stream stream, long length, CancellationToken token)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(65536); long read = 0;
+        try
+        {
+            stream.Position = 0;
+            while (read < length)
+            {
+                token.ThrowIfCancellationRequested();
+                var size = stream.Read(buffer, 0, (int)Math.Min(65536, length - read));
+                if (size == 0) throw Fail(AreaErrorCode.InputChangedDuringRead, AreaStage.Input);
+                read = checked(read + size); hash.AppendData(buffer, 0, size);
+            }
+        }
+        finally { ArrayPool<byte>.Shared.Return(buffer); }
     }
     private void Authenticate(AreaInputIdentity identity, CancellationToken token)
     {
@@ -405,14 +424,7 @@ public sealed partial class AreaDataOwner : IDisposable
             return;
         }
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var buffer = new byte[65536]; stream.Position = 0; long read = 0;
-        while (read < identity.Length)
-        {
-            token.ThrowIfCancellationRequested();
-            var size = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, identity.Length - read));
-            if (size == 0) throw Fail(AreaErrorCode.InputChangedDuringRead, AreaStage.Input);
-            read = checked(read + size); hash.AppendData(buffer, 0, size);
-        }
+        HashTo(hash, stream, identity.Length, token);
         var actual = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
         if (stream.Length != identity.Length || actual != identity.Sha256)
             throw Fail(AreaErrorCode.InputIdentityMismatch, AreaStage.Input);
@@ -446,7 +458,7 @@ public sealed partial class AreaDataOwner : IDisposable
         if (identity.Ordinal < 0 || identity.Ordinal >= archive.Entries.Count) throw Fail(AreaErrorCode.InvalidSelection, AreaStage.Input);
         var entry = archive.Entries[identity.Ordinal];
         if (EntryIdentity(identity.Source, entry) != identity) throw Fail(AreaErrorCode.InputIdentityMismatch, AreaStage.Input);
-        if (entry.StoredSize > EntryCap(_plan) || entry.DeclaredOutputSize > EntryCap(_plan)) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Input);
+        if (entry.StoredSize > EntryCap() || entry.DeclaredOutputSize > EntryCap()) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Input);
         // Shared DAT admission charges the stored array before its single read,
         // then the full structure-dependent inflate envelope before decoding.
         return archive.ReadEntry(entry, (IDatEntryAdmission?)ownership ?? _budget, token);
@@ -458,7 +470,7 @@ public sealed partial class AreaDataOwner : IDisposable
         if (!_entryIdentities.TryGetValue((identity.Source, 0), out var known)) throw Fail(AreaErrorCode.MissingSource, AreaStage.Input);
         if (known != identity) throw Fail(AreaErrorCode.InputIdentityMismatch, AreaStage.Input);
         var input = Identity(identity.Source); token.ThrowIfCancellationRequested();
-        if (input.Length > EntryCap(_plan)) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Input);
+        if (input.Length > EntryCap()) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Input);
         ((IDatEntryAdmission?)ownership ?? _budget).Admit(checked(input.Length + 1024));
         var buffer = new byte[checked((int)input.Length)];
         var stream = _streams[identity.Source]; stream.Position = 0; stream.ReadExactly(buffer);
@@ -479,11 +491,26 @@ public sealed partial class AreaDataOwner : IDisposable
         if (Objects.ObjectWireReader.Hash(buffer) != identity.Sha256) throw Fail(AreaErrorCode.InputChangedDuringRead, AreaStage.Input);
         return buffer;
     }
+    /// <summary>ARC-WORLD-3459: what one archive's directory yields for every owner that opens the same content: the lower-cased name index and
+    /// the identity of each entry by ordinal. Immutable once built; it hangs on the shared directory.</summary>
+    internal sealed record ArchiveDerived(System.Collections.Frozen.FrozenDictionary<string, DatEntry[]> Index, AreaEntryIdentity[] Identities);
+    private ArchiveDerived Derive(AreaInputKey key, DatArchive archive)
+    {
+        var entries = archive.Entries;
+        var identities = new AreaEntryIdentity[entries.Count];
+        foreach (var entry in entries)
+            identities[entry.Ordinal] = new(key, entry.Ordinal, entry.Flags, entry.StoredSize, entry.DeclaredOutputSize, entry.Offset, Objects.ObjectWireReader.Hash(entry.RawNameBytes.ToArray()));
+        return new(entries.GroupBy(Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToArray(), StringComparer.Ordinal).ToFrozenDictionary(StringComparer.Ordinal), identities);
+    }
+    /// <summary>The identity of an archive entry or a loose input (ordinal 0), or null when the source has none such.</summary>
+    internal AreaEntryIdentity? ArchiveIdentity(AreaInputKey source, int ordinal) =>
+        _archiveIdentities.TryGetValue(source, out var table) ? (ordinal >= 0 && ordinal < table.Length ? table[ordinal] : null)
+        : _entryIdentities.TryGetValue((source, ordinal), out var loose) ? loose : null;
     private AreaEntryIdentity EntryIdentity(AreaInputKey source, DatEntry entry)
     {
         // Entries and their raw names are immutable archive-owned values. This
         // reuses numeric/name locators only, never payload or source authentication.
-        return _entryIdentities.TryGetValue((source, entry.Ordinal), out var identity) ? identity :
+        return ArchiveIdentity(source, entry.Ordinal) is { } identity ? identity :
             new(source, entry.Ordinal, entry.Flags, entry.StoredSize, entry.DeclaredOutputSize, entry.Offset, Objects.ObjectWireReader.Hash(entry.RawNameBytes.ToArray()));
     }
 }

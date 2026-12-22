@@ -13,9 +13,12 @@ public sealed class HeroFirstGoldPileStateTests
     private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
     private static readonly SessionItemKind GoldPile = new(SessionItemType.Gold, 9076, 3200, 33200);
 
-    private static GameSessionOwner Hero(int gold, bool full)
+    private static GameSessionOwner Hero(int gold, bool full, bool overloaded = false)
     {
-        var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf() with { Gold = gold });
+        var hero = HeroStateTests.HalfElf() with { Gold = gold };
+        // The half-elf hero carries 4 000 at most: a 5 000 kit item overloads it (ARC-SCRIPT-3993).
+        if (overloaded) hero = hero with { Kit = [new(hero.Kit[0].Kind) { Weight = new(5_000) }, .. hero.Kit.Skip(1)] };
+        var owner = HeroStateTests.CreateWith(hero);
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Seed()).Failure);
         if (full) Fill(owner);
         return owner;
@@ -26,6 +29,30 @@ public sealed class HeroFirstGoldPileStateTests
         owner.AttachItemArtSizes((entity, _) => entity == SessionHeroGrid.GoldEntity ? (32u, 32u) : (320u, 128u));
 
     private static bool HasPile(GameSessionOwner owner) => owner.QueryHeroGrid().Items.Any(item => item.Entity == SessionHeroGrid.GoldEntity);
+
+    // ARC-SCRIPT-3993 (ledger CIM3): the insert check answers the weight first (0x466510): a first pile for an already overloaded hero is refused as too
+    // heavy (101) and stays on the hero's tile, though gold weighs nothing; a hero within the carry weight gets the pile, and a held pile grows unchecked.
+    [TestMethod]
+    public void The_first_pile_for_an_overloaded_hero_lies_on_the_heros_tile_with_the_weight_message()
+    {
+        using var owner = Hero(0, full: false, overloaded: true);
+        Assert.IsTrue(owner.QueryHeroCarry()!.Weight > owner.QueryHeroCarry()!.CarryWeight, "the fixture hero is overloaded");
+        var given = owner.GiveGoldToHero(owner.Version, 40);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, "made:1"), (given.Disposition, given.Failure, given.Item));
+        Assert.AreEqual(0, owner.QueryGold(), "the coins never reached the hero");
+        CollectionAssert.AreEqual(new[] { new SessionItemRefusalReceipt(GameSessionOwner.TooHeavyMessage) }, owner.TakeItemRefusalReceipts().ToArray());
+        Assert.AreEqual(40, owner.QueryMapInventory(Exterior)!.Ground.Single(ground => ground.Item.Entity == "made:1").Item.Facts.Quantity);
+    }
+
+    [TestMethod]
+    public void A_held_pile_of_an_overloaded_hero_grows_with_no_check()
+    {
+        using var owner = Hero(7, full: false, overloaded: true);
+        Assert.IsTrue(owner.QueryHeroCarry()!.Weight > owner.QueryHeroCarry()!.CarryWeight);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveGoldToHero(owner.Version, 40).Disposition);
+        Assert.AreEqual(47, owner.QueryGold());
+        Assert.AreEqual(0, owner.TakeItemRefusalReceipts().Count);
+    }
 
     [TestMethod]
     public void The_first_pile_with_no_free_place_lies_on_the_heros_tile_and_the_call_succeeds()
@@ -79,6 +106,20 @@ public sealed class HeroFirstGoldPileStateTests
         Assert.IsFalse(HasPile(owner));
         var lying = owner.QueryMapInventory(Exterior)!.Ground.Single(ground => ground.Item.Facts.Kind.Type == SessionItemType.Gold);
         Assert.AreEqual((30, Start.Cell, SessionHeroGrid.GoldKind), (lying.Item.Facts.Quantity, lying.Cell, lying.Item.Facts.Kind), "a pile the session made has no seed row: the neutral gold kind");
+    }
+
+    // ARC-SCRIPT-4998 (ledger CIM3): the same weight test for coins an NPC hands to the hero (0x466510 answers 101 before the room test).
+    [TestMethod]
+    public void Coins_taken_from_an_npc_by_an_overloaded_hero_lie_on_the_ground_with_the_weight_message()
+    {
+        using var owner = Hero(0, full: false, overloaded: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveGoldToNpcFromNothing(owner.Version, "virgil", 30, GoldPile, Accept).Disposition);
+        var taken = owner.TakeGoldFromNpc(owner.Version, "virgil", 30);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (taken.Disposition, taken.Failure));
+        Assert.AreEqual(0, owner.QueryGold());
+        Assert.IsFalse(HasPile(owner));
+        CollectionAssert.AreEqual(new[] { new SessionItemRefusalReceipt(GameSessionOwner.TooHeavyMessage) }, owner.TakeItemRefusalReceipts().ToArray());
+        Assert.AreEqual(30, owner.QueryMapInventory(Exterior)!.Ground.Single(ground => ground.Item.Facts.Kind.Type == SessionItemType.Gold).Item.Facts.Quantity);
     }
 
     [TestMethod]

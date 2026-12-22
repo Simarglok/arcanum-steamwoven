@@ -18,18 +18,15 @@ public sealed class AreaViewerRulesTests
         Assert.IsFalse(AreaGameBarRules.BarsOn(false, false, false, false));
         Assert.IsFalse(AreaGameBarRules.BarsOn(true, true, false, false));
         Assert.IsFalse(AreaGameBarRules.BarsOn(true, false, true, false));
-        Assert.IsFalse(AreaGameBarRules.Shown(false, None, false));
-        Assert.IsTrue(AreaGameBarRules.Shown(true, new(Conversation: true, WorldMap: true, WorldModal: true), false));
+        Assert.IsFalse(AreaGameBarRules.Shown(false, None));
+        Assert.IsTrue(AreaGameBarRules.Shown(true, new(Conversation: true, WorldMap: true, WorldModal: true)));
         foreach (var hidden in new AreaBarSurfaces[] { new(MainMenu: true), new(SaveList: true), new(Palette: true) })
         {
-            Assert.IsFalse(AreaGameBarRules.Shown(true, hidden, false), hidden.ToString());
-            Assert.IsFalse(AreaGameBarRules.Shown(true, hidden, true), hidden.ToString());
+            Assert.IsFalse(AreaGameBarRules.Shown(true, hidden), hidden.ToString());
         }
-        foreach (var classic in new AreaBarSurfaces[] { new(Barter: true), new(ItemService: true), new(Reading: true) })
-        {
-            Assert.IsFalse(AreaGameBarRules.Shown(true, classic, false), classic.ToString());
-            Assert.IsTrue(AreaGameBarRules.Shown(true, classic, true), classic.ToString());
-        }
+        // ARC-UI-3344: the original keeps the bars under these windows in both looks.
+        foreach (var window in new AreaBarSurfaces[] { new(Barter: true), new(ItemService: true), new(Reading: true) })
+            Assert.IsTrue(AreaGameBarRules.Shown(true, window), window.ToString());
     }
 
     [TestMethod]

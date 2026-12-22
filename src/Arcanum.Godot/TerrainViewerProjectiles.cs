@@ -54,10 +54,13 @@ public partial class TerrainViewerApp
         ShownProjectileHost ?? (_areaSession is { } owner && AreaProjectileFlights.HoldsRestoredFlights(owner, CurrentAreaMap) ? ProjectileHost() : null);
 
     /// <summary>ARC-COMBAT-017: the throw of the wielded weapon when it "default throws" (<see cref="AreaDefaultThrow.OfGoal"/>).</summary>
-    private SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => AreaDefaultThrow.OfGoal(HeroDefaultThrowWeight(), goal);
+    private SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => AreaDefaultThrow.OfGoal(HeroDefaultThrowWeight(), goal, HeroSpareScripts());
+
+    /// <summary>ARC-COMBAT-2547: the script points of a taken or made spare of the wielded weapon's prototype (<see cref="SessionThrow.SpareScripts"/>).</summary>
+    private Func<string, IReadOnlyList<int>?>? HeroSpareScripts() => _areaSession is { } owner ? _inventoryHost?.SpareScripts(owner) : null;
 
     /// <summary>ARC-COMBAT-2524: the stored weight of the wielded weapon when it "default throws" (the wielded kit item's); null for a weapon that stays in the hand.</summary>
-    private int? HeroDefaultThrowWeight() => AreaDefaultThrow.KitWeight(_areaSession, _areaKitThrowWeight);
+    private int? HeroDefaultThrowWeight() => _areaSession is { } owner ? _inventoryHost?.WieldedThrowWeight(owner, _areaKitThrowWeight) ?? AreaDefaultThrow.KitWeight(owner, _areaKitThrowWeight) : null;
 
     /// <summary>ARC-COMBAT-016: the flight of the hero's shot (<see cref="AreaHeroBlows.ShotFlight"/> over the wielded weapon's projectile art).</summary>
     private (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) =>
@@ -109,7 +112,7 @@ public partial class TerrainViewerApp
     private protected void ClearAreaProjectiles(string why)
     {
         _projectileHost?.LoseAll(why);
-        _knockbackHost?.LoseAll(why);
+        _knockbackHost?.LoseAll();
         _projectileBodies = [];
         // ARC-MAGIC-018: the spell missiles go the same way (a map change, a quick load, a replaced session).
         ClearSpellMissiles(why);
@@ -243,8 +246,8 @@ public partial class TerrainViewerApp
         public ISessionItemTriggers? ItemTriggers() => app.ItemTriggersNow();
         public AreaLineOfFire? HeroLineOfFire() => app.AreaLineOfFireNow();
         public AreaCombatTarget? TargetOf(AreaObjectKey key) => app.AreaTargetOf(key);
-        public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, string? thrownItem) =>
-            app.FinishCritterHit(new(target, target.Build.Combat!, null), result, aimed, selfHitReachesTaunt, thrownItem);
+        public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, ValueTuple<int?>? weapon) =>
+            app.FinishCritterHit(new(target, target.Build.Combat!, null), result, aimed, selfHitReachesTaunt, weapon);
         public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result) => app.FinishObjectHit(target, result, true);
         public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result)
         {
@@ -271,6 +274,7 @@ public partial class TerrainViewerApp
         public void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result)
         {
             app.HeroWeaponWornOut(result.Wear, wall, false);
+            app.PlayHeroAmmunitionRefusalSound(result.Resolution?.Refusal);
             app.HeroOutOfAmmunition(result.Resolution?.Refusal, wall, false);
         }
         public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine) => app.FinishWallHit(wall, result, byLine);

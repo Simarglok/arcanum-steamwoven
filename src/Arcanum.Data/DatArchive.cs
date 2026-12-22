@@ -18,14 +18,20 @@ public sealed class DatArchive : IDisposable
     private readonly object _readGate = new();
     private bool _disposed;
 
-    private DatArchive(Stream stream, bool ownsStream, DatReaderOptions options, DatFooter footer, List<DatEntry> entries)
+    private readonly DatDirectory _directory;
+
+    private DatArchive(Stream stream, bool ownsStream, DatReaderOptions options, DatDirectory directory)
     {
         _stream = stream;
         _ownsStream = ownsStream;
         _options = options;
-        Footer = footer;
-        Entries = entries.AsReadOnly();
+        _directory = directory;
+        Footer = directory.Footer;
+        Entries = directory.Entries;
     }
+
+    /// <summary>The parsed directory this archive reads through; archives opened from the same unchanged file may share it (ARC-WORLD-3459).</summary>
+    internal DatDirectory Directory => _directory;
 
     public DatFooter Footer { get; }
     public IReadOnlyList<DatEntry> Entries { get; }
@@ -36,7 +42,7 @@ public sealed class DatArchive : IDisposable
         var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         try
         {
-            return OpenCore(stream, true, options ?? new DatReaderOptions());
+            return OpenCore(stream, true, options ?? new DatReaderOptions(), null);
         }
         catch
         {
@@ -44,6 +50,37 @@ public sealed class DatArchive : IDisposable
             throw;
         }
     }
+
+    /// <summary>ARC-WORLD-3459: opens a file like <see cref="Open(string, DatReaderOptions?)"/>, but a file whose platform identity (the
+    /// <see cref="Area.FileStamp"/> read from the open handle: device, inode, size, modification and change times) is the one of an earlier
+    /// shared open, and whose parsed directory the given limits admit, reuses that directory instead of parsing the index again. The entries
+    /// are immutable and the payload is still read from this archive's own handle. A file that was written, replaced or renamed over since
+    /// has another stamp and is parsed afresh; where the system gives no stamp nothing is shared.</summary>
+    public static DatArchive OpenShared(string path, DatReaderOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        try
+        {
+            var key = Area.AreaPathStream.TryStamp(stream.SafeFileHandle, out var stamp) ? DatDirectory.Key(Path.GetFullPath(path), stamp) : null;
+            return OpenCore(stream, true, options ?? new DatReaderOptions(), key);
+        }
+        catch { stream.Dispose(); throw; }
+    }
+
+    /// <summary>The same for a stream the caller holds on a bound file: <paramref name="path"/> and <paramref name="stamp"/> are its binding.</summary>
+    internal static DatArchive OpenBound(Stream stream, DatReaderOptions options, bool leaveOpen, string path, Area.FileStamp stamp)
+    {
+        try
+        {
+            if (!stream.CanRead || !stream.CanSeek) throw new ArgumentException("The DAT stream must be readable and seekable.", nameof(stream));
+            return OpenCore(stream, !leaveOpen, options, DatDirectory.Key(Path.GetFullPath(path), stamp));
+        }
+        catch { if (!leaveOpen) stream.Dispose(); throw; }
+    }
+
+    /// <summary>Drops every shared directory, so the next open parses again (a smoke that compares a cold load with a reload; a host that changed what is mounted).</summary>
+    public static void ForgetSharedDirectories() => DatDirectory.Forget();
 
     public static DatArchive Open(Stream stream, DatReaderOptions? options = null, bool leaveOpen = false)
     {
@@ -54,7 +91,7 @@ public sealed class DatArchive : IDisposable
             {
                 throw new ArgumentException("The DAT stream must be readable and seekable.", nameof(stream));
             }
-            return OpenCore(stream, !leaveOpen, options ?? new DatReaderOptions());
+            return OpenCore(stream, !leaveOpen, options ?? new DatReaderOptions(), null);
         }
         catch
         {
@@ -78,7 +115,7 @@ public sealed class DatArchive : IDisposable
             token.ThrowIfCancellationRequested();
             ThrowIfDisposed();
             ArgumentNullException.ThrowIfNull(entry);
-            if (!ReferenceEquals(entry.Owner, this))
+            if (!ReferenceEquals(entry.Owner, _directory))
             {
                 throw new ArgumentException("The entry belongs to a different archive.", nameof(entry));
             }
@@ -136,9 +173,19 @@ public sealed class DatArchive : IDisposable
         }
     }
 
-    private static DatArchive OpenCore(Stream stream, bool ownsStream, DatReaderOptions options)
+    // A shared slot holds the directory once some open has parsed it; a later open of the same file takes it without reading the index.
+    private static DatArchive OpenCore(Stream stream, bool ownsStream, DatReaderOptions options, string? sharedKey)
     {
         options.Validate();
+        if (sharedKey is not null && DatDirectory.Find(sharedKey) is { } known && known.FileLength == stream.Length && known.Admits(options))
+            return new(stream, ownsStream, options, known);
+        var directory = ParseDirectory(stream, options);
+        if (sharedKey is not null) DatDirectory.Add(sharedKey, directory);
+        return new(stream, ownsStream, options, directory);
+    }
+
+    private static DatDirectory ParseDirectory(Stream stream, DatReaderOptions options)
+    {
         var fileLength = stream.Length;
         if (fileLength < FooterSize)
         {
@@ -192,7 +239,7 @@ public sealed class DatArchive : IDisposable
 
         var footer = new DatFooter(opaque, marker, nameBytesHint, tailBytes, indexStart);
         var entries = new List<DatEntry>();
-        long totalNameBytes = 0;
+        long totalNameBytes = 0; uint longestName = 0;
         Span<byte> fixedBytes = stackalloc byte[EntryFixedSize];
         for (var ordinal = 0; ordinal < (int)count; ordinal++)
         {
@@ -204,7 +251,7 @@ public sealed class DatArchive : IDisposable
                 throw new DatFormatException("Entry name has zero length.");
             }
             CheckLimit(nameLength, options.MaxNameBytes, "Entry name size");
-            totalNameBytes = checked(totalNameBytes + nameLength);
+            totalNameBytes = checked(totalNameBytes + nameLength); if (nameLength > longestName) longestName = nameLength;
             if (totalNameBytes > options.MaxTotalNameBytes)
             {
                 throw new DatLimitExceededException("Total entry-name bytes exceed MaxTotalNameBytes.");
@@ -241,12 +288,12 @@ public sealed class DatArchive : IDisposable
             throw new DatFormatException("DAT index has trailing bytes.");
         }
 
-        var archive = new DatArchive(stream, ownsStream, options, footer, entries);
+        var directory = new DatDirectory(footer, entries.AsReadOnly(), fileLength, indexBytes, (int)count, longestName, totalNameBytes);
         foreach (var entry in entries)
         {
-            entry.Owner = archive;
+            entry.Owner = directory;
         }
-        return archive;
+        return directory;
     }
 
     // ARC-DEV-383: one inflater per archive, reset for each entry. A new Inflater allocates its 32 KiB window and code tables (about 90 KiB

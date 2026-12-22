@@ -28,7 +28,7 @@ public sealed partial class GameSessionOwner
     /// their own and the throw goes on from the new version. Refused before any effect: the hero's worn items, an inactive hero (NoChange), the shot budget, the version, the revision, a worn item the hero's list has no room for when the throw script could
     /// give it back, and the runs above. ARC-COMBAT-2176: with a struck critter the refusals of the attack on it (<see cref="StruckThrowPreflight"/>) are checked first too. ARC-COMBAT-2390: a refusal of the attack on the struck critter after the scripts ran that this check cannot foresee (the hero's values a script changed, the random sequence a host callback used) is made by <see cref="ThrowHeroItem"/>: the item is thrown at the location (the original's throw flies in any case, ledger TW8; a dead critter is thrown at itself, ARC-COMBAT-2392).
     /// </summary>
-    private HeroThrowScripted RunHeroThrowScripts(GameSessionVersion expected, SessionHeroThrow request, SessionWornItem? worn, IReadOnlyList<int> points, bool split, SessionItemKind kind, bool throwScript, SessionHeroAttack? struckHero)
+    private HeroThrowScripted RunHeroThrowScripts(GameSessionVersion expected, SessionHeroThrow request, SessionWornItem? worn, IReadOnlyList<int> points, bool split, bool throwScript, SessionHeroAttack? struckHero)
     {
         SessionHeroThrowResult Refused(GameSessionFailure failure, ItemScriptRuns? made = null) => new(GameSessionDisposition.Rejected, failure, null, Version) { Scripts = made?.Runs ?? [] };
         HeroThrowScripted Stop(SessionHeroThrowResult done) => new(done, null, false);

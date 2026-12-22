@@ -106,7 +106,7 @@ public partial class TerrainViewerApp
                 {
                     var regrouped = groupNow != _aiHostGroup;
                     _aiHostLedOut = ledOutNow; _aiHostGroup = groupNow;
-                    var now = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
+                    var now = BuildAiScene(session, area, grid, map, combat, companions, ledOut);
                     // ARC-COMBAT-4135: a follower entering or leaving the companion group changes who the host runs, and ends no run of another critter.
                     var back = regrouped ? kept.Regroup(now) : kept.Reroster(now.Npcs, now.LedOut);
                     _pcOverlay = null; _aiLineOfFire = null;
@@ -116,7 +116,7 @@ public partial class TerrainViewerApp
                 SyncCreatedCritters(session, kept); return kept;
             }
             // ARC-DEV-119: the map's window moved; the host goes on over the scene the new window gives.
-            var rebound = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
+            var rebound = BuildAiScene(session, area, grid, map, combat, companions, ledOut);
             if (groupNow != _aiHostGroup) kept.Regroup(rebound); // ARC-COMBAT-4135: the joiner's mover and rows go before the window's scene
             _aiSlot.Rebound(rebound, area);
             _aiHostLedOut = ledOutNow; _aiHostGroup = groupNow; _pcOverlay = null; _aiLineOfFire = null;
@@ -127,7 +127,7 @@ public partial class TerrainViewerApp
             return kept;
         }
         RetireAiHost();
-        var scene = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
+        var scene = BuildAiScene(session, area, grid, map, combat, companions, ledOut);
         var mapNumber = CurrentAreaMap;
         // ARC-SCRIPT-4323: the host and its death notice are the shared build (Arcanum.World); the viewer's ends and its residency follow, then the first ticks.
         var host = AreaAiAssembly.Host(session, scene, AreaEvents, AreaCombatWorldNow(), mapNumber);
@@ -191,9 +191,9 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The scene the shown window gives the AI host: its chart and evidence, the rows its map data holds (the companions and the NPCs the party leads
-    /// left out) and the viewer's live providers. <paramref name="host"/> is the host the scene belongs to, for the line of fire's frame cache.</summary>
+    /// left out) and the viewer's live providers.</summary>
     private AreaAiScene BuildAiScene(GameSessionOwner session, AreaLoadResult area, AreaGridSession grid, AreaInventoryMap map, AreaCombatHost combat,
-        IReadOnlySet<AreaObjectKey> companions, IReadOnlyCollection<string> ledOut, Func<AreaAiHost?> host)
+        IReadOnlySet<AreaObjectKey> companions, IReadOnlyCollection<string> ledOut)
     {
         var npcs = WorldAssembly.AiRoster(session, map, companions);
         var chart = grid.Chart;
@@ -213,7 +213,7 @@ public partial class TerrainViewerApp
                     ? AreaCritterLights.StepOffset(follower.Grid.State.Anchor.U, follower.Grid.State.Anchor.V, follower.Grid.State.CommittedCell) : null,
             // ARC-SCRIPT-1773 (CS5): obj can see obj with the hero as the observer reads the hero's drawn facing (the octant of the object rotation, as the knockback host reads it).
             HeroRotation = () => _worldActor.Session is AreaGridSession ? _worldActor.State.Facing : null,
-            LineOfFire = () => AiLineOfFire(host()),
+            LineOfFire = () => AiLineOfFire(),
             DropMap = AreaDropMapNow,
             // ARC-WORLD-1157 (SZ6): a generator's off-screen option reads the game window and the generator's drawn rectangle.
             Screen = () => new RestockScreen(this),
@@ -282,13 +282,11 @@ public partial class TerrainViewerApp
         };
     }
 
-    /// <summary>ARC-DEV-126: the entity of the NPC the hero is talking or bartering with, or null. The port keeps the merchant of a merchant's barter as a partner (the original's barter holds none, ledger FG6, FG13); a follower's exchange window holds nobody (ARC-WORLD-4183).</summary>
+    /// <summary>ARC-DEV-126: the entity of the NPC the hero is talking with, or null. ARC-WORLD-4184: a barter or item service window holds nobody, as in the original.</summary>
     private protected string? ConversationPartnerEntity()
     {
-        // ARC-WORLD-4183 (FG6, FG9): a follower's exchange window holds nobody, so the follower wields what it is given while the window is open.
-        var speaker = ConversationOpen && _conversationSpeaker is { } talking ? AreaConversationState.EntityId(talking.Row) : null;
-        var merchant = BarterOpen && _barter is { } barter ? barter.Merchant : null;
-        return AreaAiPartnerRules.Partner(speaker, merchant?.Entity, merchant?.Follower == true, ItemServiceOpen && _itemService is { } service ? service.Merchant.Entity : null);
+        // ARC-WORLD-4184 (FG6, FG9, FG13, GT139): only a dialog holds its speaker; the barter and item service windows hold nobody (the dialog ended before they opened).
+        return AreaAiPartnerRules.Partner(ConversationOpen && _conversationSpeaker is { } talking ? AreaConversationState.EntityId(talking.Row) : null);
     }
 
     // ARC-DEV-4746: the thief, will-KOS, item, damage, armour, hit, raise, use and leader-killing script hooks are the shared AreaScriptHooks (Arcanum.World).
@@ -370,6 +368,8 @@ public partial class TerrainViewerApp
         var ground = new AreaHeroGround(() => _readyArea is { } area && area.Snapshot.RuntimeMap == session.QueryActor().Map.RuntimeMap ? area.Snapshot : null,
             () => _worldActor.Session is AreaGridSession grid ? (grid.Chart, grid.State.CommittedCell) : null, () => CueContent().Tiles);
         session.HeroGround = ground.Read;
+        // ARC-WORLD-3975 (AQ3, AQ5): an NPC's aptitude adds the adjustment of the sector it stands in (where the AI host holds it now, a carried companion where the party holds it); 0 for an NPC of no known place.
+        session.NpcSectorAptitude = NpcSectorAptitude;
         // ARC-SKILLS-4006: the light at the hero's cell, asked only for a hero with background 68, when its stats are read. The edge scroll reads the stats at every step, so the answer is kept
         // per hero cell, carried-light size and half second of game time (the ambient follows the hour, the lights are posed by time) and recomputed only when one of them changes.
         session.HeroLight = () =>
@@ -461,6 +461,14 @@ public partial class TerrainViewerApp
     private AreaScriptNpcStats? ScriptNpcStats(string npc) =>
         _combatHost?.Critter(npc)?.Target is { } target && _combatHost.StoredStats(npc) is { } stats ? new(target, stats) : null;
 
+    /// <summary>ARC-WORLD-3975 (AQ3, AQ5): the aptitude adjustment of the sector an NPC stands in now: where the AI host holds it, else where the party holds a carried companion; 0 for an NPC of no known place.</summary>
+    private int NpcSectorAptitude(string npc)
+    {
+        var cell = _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) ? ai.NpcCell(npc) : null;
+        cell ??= ScriptCritterCell(new(CurrentAreaMap, npc));
+        return cell is { } place ? ScriptSectorAptitude(place) : 0;
+    }
+
     /// <summary>ARC-SCRIPT-3894 (AQ3): the aptitude adjustment of the sector of a world cell on the shown area (0 while no area of the session's map is shown, as for a sector the snapshot does not hold).</summary>
     private int ScriptSectorAptitude(CellCoord cell) =>
         _readyArea is { } area && _areaSession is { } session && area.Snapshot.RuntimeMap == session.QueryActor().Map.RuntimeMap ? AreaHeroGround.SectorAptitude(area.Snapshot, cell) : 0;
@@ -520,7 +528,7 @@ public partial class TerrainViewerApp
 
     // The shown map's line of fire with the moved NPCs on their cells, rebuilt once per frame. ARC-DEV-319: and per session: a quick load inside one process frame (a smoke's) must not hand the loaded session's AI the
     // map whose open-door test reads the replaced (disposed) session.
-    private AreaLineOfFire? AiLineOfFire(AreaAiHost? host)
+    private AreaLineOfFire? AiLineOfFire()
     {
         var frame = Engine.GetProcessFrames();
         if (_aiLineOfFire is { } cached && cached.Frame == frame && ReferenceEquals(cached.Owner, _areaSession)) return cached.Map;
@@ -580,10 +588,14 @@ public partial class TerrainViewerApp
             switch (notice.Kind)
             {
                 case AreaAiNoticeKind.Swing:
-                    if (notice.AttackBark) PlayNpcAttackBark(host, notice.Npc);
+                    PlayNpcAttackStartSounds(host, notice.Npc, notice.AttackBark);
                     GD.Print($"ARC-WORLD-092 ai-swing npc={notice.Npc} target={notice.Target} action={notice.Swing.ActionFrameMs} rest={notice.Swing.RestMs}"
                         + $" animation={notice.Play?.Wanted.Animation} weapon={notice.Play?.Wanted.Weapon} shield={notice.Play?.Wanted.Shield}"
                         + $" art={(notice.Play?.Art is { } art ? $"{art.Animation}/{art.Weapon}/{art.Shield} frames={art.Frames} actionFrame={art.ActionFrame}" : "fixed")}");
+                    break;
+                case AreaAiNoticeKind.AmmunitionRefused:
+                    // ARC-COMBAT-2710: an ordinary attack (critter, object or wall) the ammunition check refused.
+                    PlayNpcAmmunitionRefusalSound(notice.Npc, AttackRefusal.OutOfAmmunition);
                     break;
                 case AreaAiNoticeKind.Hit:
                     AiHit(notice);
@@ -694,7 +706,7 @@ public partial class TerrainViewerApp
     // The notices wait in the shared queue (ARC-SCRIPT-4322: NpcTileScripts); the oldest is dropped past 256. Held (ARC-SCRIPT-3613): the notice of a creation or a save's placement, which a save waits for.
     private protected readonly NpcTileScripts _npcTilePending = new();
 
-    private void QueueNpcTileNotice(string npc, int? homeMap, Arcanum.Data.Traversal.AreaStepCell cell, bool held = false) => _npcTilePending.Queue(npc, homeMap, cell, held);
+    private void QueueNpcTileNotice(string npc, int? homeMap, Arcanum.Data.Traversal.AreaStepCell cell, bool held = false, bool body = false) => _npcTilePending.Queue(npc, homeMap, cell, held, body);
 
     // The tile scripts AI-host movers ran, for the npc-tile smoke (npc, cell, outcome, detail).
     private protected readonly List<(string Npc, Arcanum.Data.Traversal.AreaStepCell Cell, AreaScriptedUseOutcome Outcome, string? Detail)> _npcTileRuns = [];
@@ -708,7 +720,7 @@ public partial class TerrainViewerApp
     {
         if (notice.Cell is { } cell && _mapTransfers is not null)
         {
-            QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y));
+            QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y), body: notice.Body);
         }
         return RunNpcTilePending();
     }
@@ -764,7 +776,8 @@ public partial class TerrainViewerApp
             if (_aiHost is { } throwHost && NpcOf(throwHost, notice.Npc) is { } thrower && thrower.Row.WorldX is not null && notice.Item is { } refusedItem)
             {
                 var (sx, sy) = LiveWorldCell(thrower.Row);
-                PlayAmmunitionRefusalSound(EntitySounds(refusedItem, notice.Npc), sx, sy);
+                // ARC-COMBAT-5012: a session-made item (no row) left the NPC's list with the refusal, so its sound fields come from the prototype the host read before the throw.
+                PlayAmmunitionRefusalSound(EntitySounds(refusedItem, notice.Npc) ?? (notice.ThrownPrototype is { } prototype ? PrototypeSounds(prototype) : null), sx, sy);
             }
             SyncAreaCombatBodies();
             SyncAreaInventory();

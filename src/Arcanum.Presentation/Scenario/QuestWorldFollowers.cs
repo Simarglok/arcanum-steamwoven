@@ -42,7 +42,7 @@ public sealed partial class QuestWorld
         var pc = (AreaGridSession)Hero.Session!;
         var ai = _ai;
         Func<string, SessionPeaceFacts>? combat = ai is not null && (request.Type is CompanionOrderType.Attack or CompanionOrderType.BackOff || request.Addressing == CompanionOrderAddressing.Text) ? ai.OrderFacts : null;
-        var facts = AreaCompanionOrders.Facts(Session, group, pc.State.CommittedCell, Talk.State, companion => companion.Entity, combat);
+        var facts = AreaCompanionOrders.Facts(Session, group, pc.State.CommittedCell, Talk.State, companion => companion.Entity, combat, ai);
         var (result, _) = AreaCompanionOrders.Issue(Session, group, request with { Followers = facts, Target = ai is null ? null : request.Target },
             pc.State.CommittedCell, Actions.Now, ai, (outcome, speech) => Bark(outcome.Entity, AreaFollowerSpeech.InOrder(speech)));
         foreach (var outcome in result.Outcomes)
@@ -72,7 +72,7 @@ public sealed partial class QuestWorld
         get
         {
             if (_knockbacks is { } held && ReferenceEquals(held.Session, Session)) return held;
-            _knockbacks?.LoseAll("the session changed");
+            _knockbacks?.LoseAll();
             return _knockbacks = new(Session, new AreaAiKnockbackBodies(() => _ai), (_, end) => KnockbackEnds.Add(end), end => _ai?.RunEndNodes(end));
         }
     }

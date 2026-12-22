@@ -1,4 +1,6 @@
+using Arcanum.Data.Characters;
 using Arcanum.Data.Combat;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
@@ -66,6 +68,25 @@ public sealed class KillAlignmentStateTests
             Assert.AreEqual((GameSessionFailure.None, GameSessionFailure.None), (result.Failure, result.StepFailure));
         }
         Assert.IsTrue(owner.QueryNpcKilled(rat.Entity));
+    }
+
+    // ARC-WORLD-5086: 0x45DC90 reads the victim's alignment through the getter 0x4B0490, as the kill log does: a script-written stored value, under the effect list, clamped.
+    [TestMethod]
+    public void TheVictimsAlignmentIsTheScriptWrittenOneUnderItsEffects()
+    {
+        using var owner = Owner();
+        var rat = Combat(-40);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteCritterStat(owner.Version, owner.QueryActor().Map, Rat, 19, 200).Disposition);
+        KillByHero(owner, rat);
+        Assert.AreEqual(-10, Alignment(owner), "the written 200 moves the hero as a built 200 does, not the build's -40");
+
+        using var shifted = Owner();
+        var other = Combat(-40);
+        Assert.AreEqual(GameSessionDisposition.Changed, shifted.WriteCritterStat(shifted.Version, shifted.QueryActor().Map, Rat, 19, 100).Disposition);
+        var lighter = new SessionEffectDefinition(157, [new(EffectAttributeKind.Stat, 19, EffectChangeOperator.Add, 100)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, shifted.AddNpcEffect(shifted.Version, other.Target, lighter, EffectCause.Spell).Disposition);
+        KillByHero(shifted, other);
+        Assert.AreEqual(-10, Alignment(shifted), "100 written + 100 effect = 200");
     }
 
     [TestMethod]
@@ -140,6 +161,24 @@ public sealed class KillAlignmentStateTests
                 var result = owner.RecordDamageExperience(owner.Version, victim, died, 10, combatant, deathStopped: stopped);
                 Assert.AreEqual(GameSessionFailure.None, result.Failure);
                 Assert.AreEqual(expected, Alignment(owner), $"{source}, stopped {stopped}, experience {experience}");
+            }
+    }
+
+    // ARC-COMBAT-2874: the kill log (0x4F5330) of a spell or trap kill, written like the attack paths' (after the award and the alignment step).
+    [TestMethod]
+    public void ASpellOrTrapKillByTheHeroOrAFollowerWritesTheKillLogAndAStrangersOrAStoppedDeathDoesNot()
+    {
+        foreach (var experience in new[] { true, false })
+            foreach (var (source, stopped, expected) in new[] { ("hero", false, 1), ("hero", true, 0), ("led", false, 1), ("stranger", false, 0) })
+            {
+                using var owner = Owner(experience);
+                var victim = Combat(200, Other);
+                if (source == "led") Assert.AreEqual(GameSessionDisposition.Changed, owner.JoinParty(owner.Version, Rat, PartyStateTests.Facts(maxFollowers: 5), false).Disposition);
+                var died = new LifeOutcome(default, default, LifeEvents.Died, 100, DeathAnimation.Plain);
+                var combatant = source == "hero" ? SessionCombatant.Hero : SessionCombatant.Critter(source == "led" ? Rat : "oid:stranger");
+                var result = owner.RecordDamageExperience(owner.Version, victim, died, 10, combatant, deathStopped: stopped);
+                Assert.AreEqual(GameSessionFailure.None, result.Failure);
+                Assert.AreEqual(expected, owner.QueryHeroKillLog()!.Total, $"{source}, stopped {stopped}, experience {experience}");
             }
     }
 

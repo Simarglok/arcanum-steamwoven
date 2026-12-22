@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.World;
 using Godot;
 
@@ -6,7 +7,7 @@ namespace Arcanum.TerrainViewer;
 
 /// <summary>
 /// ARC-UI-050 diagnostic barter window: the hero's items with their sale quotes and the merchant's wares with their buy quotes, both
-/// sides' gold, the hero's haggle and the merchant's reaction. A button per line sells or buys it (a stack trades whole); a quote of 0
+/// sides' gold, the hero's haggle and the merchant's reaction. A button per line sells or buys it (a stack asks the quantity first); a quote of 0
 /// is shown with its reason and its button is disabled outside a follower's window. It renders an <see cref="AreaBarterView"/>; the app
 /// runs every trade through the session. ARC-UI-064: with the game's art and a shown object the window draws the original barter window
 /// instead (<see cref="AreaInventoryGridArea"/> in mode 1, the round view, <see cref="AreaBarterArtLayout"/>): an item dragged from the
@@ -14,7 +15,7 @@ namespace Arcanum.TerrainViewer;
 /// ARC-UI-069: the opening shop's docked window shows the original look too, at the menu screen's (0, 41) between the shop's strips, without
 /// the round view or its release (the main menu is up, IW33, IW34) and without the switch.
 /// </summary>
-public partial class AreaBarterPanel : CanvasLayer
+public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
 {
     internal PanelContainer _panel = null!;
     private Label _header = null!;
@@ -23,6 +24,15 @@ public partial class AreaBarterPanel : CanvasLayer
     private VBoxContainer _hero = null!;
     private VBoxContainer _wares = null!;
     internal Label _message = null!;
+    // ARC-UI-3343: the quantity window's row (the diagnostic row of the inventory window's, ARC-UI-029) and its state while it asks.
+    internal VBoxContainer _quantity = null!;
+    internal Label _quantityLabel = null!;
+    internal readonly List<Button> _quantityButtons = new();
+    internal QuantityBar? _bar;
+    private string _quantityName = string.Empty;
+    private bool _quantityRowHidden;
+    private VBoxContainer _contents = null!;
+    private const int QuantityRowFontSize = 13;
     private Label _hint = null!;
     private Button _close = null!;
     private ScrollContainer _scroll = null!;
@@ -30,6 +40,10 @@ public partial class AreaBarterPanel : CanvasLayer
     internal readonly List<Button> _sellButtons = new();
     internal readonly List<Button> _buyButtons = new();
     public event Action? CloseRequested;
+    /// <summary>ARC-UI-3343: the quantity window's Accept (or Enter) with the count shown, 0 too (QW4).</summary>
+    public event Action<int>? QuantityAccepted;
+    /// <summary>ARC-UI-3343: the quantity window's Cancel: nothing moves.</summary>
+    public event Action? QuantityCancelled;
     public event Action<string>? SellRequested;
     public event Action<string>? BuyRequested;
     /// <summary>ARC-UI-064: an item held in the original look was released (a buy, a sale, or put back).</summary>
@@ -62,6 +76,94 @@ public partial class AreaBarterPanel : CanvasLayer
     private StyleBoxFlat _diagnosticStyle = null!;
     private readonly StyleBoxEmpty _originalStyle = new();
     internal (AreaInventoryView Inventory, AreaBarterFrame Frame)? _art;
+    /// <summary>ARC-UI-3343: the quantity window is up.</summary>
+    public bool Asking => _bar is not null;
+    /// <summary>ARC-UI-3343: the quantity window's count and maximum while it asks (the original's art pane draws them), null otherwise.</summary>
+    public QuantityBar? Quantity => _bar;
+
+    /// <summary>ARC-UI-3343 (as the inventory window's, ARC-UI-1884): the art pane in the bottom strip shows the question, so the diagnostic row is not drawn; its buttons stay focusable for the keyboard and the pad.</summary>
+    public void HideQuantityRow(bool hidden)
+    {
+        if (hidden == _quantityRowHidden) return;
+        _quantityRowHidden = hidden;
+        _quantity.Modulate = hidden ? new Color(1, 1, 1, 0) : Colors.White;
+        foreach (var button in _quantityButtons) button.MouseFilter = hidden ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
+    }
+
+    /// <summary>ARC-UI-3343 (ARC-UI-2615): while the bars show, the row stands on <paramref name="host"/>, the bottom strip's message window (QW2); null puts it back in the window.</summary>
+    public void HostQuantityRow(Control? host)
+    {
+        var parent = host ?? (Control)_contents;
+        if (_quantity.GetParent() == parent) return;
+        var focus = GetViewport().GuiGetFocusOwner();
+        _quantity.GetParent().RemoveChild(_quantity);
+        parent.AddChild(_quantity);
+        if (host is null) _contents.MoveChild(_quantity, 1);
+        foreach (var control in _quantityButtons.Cast<Control>().Prepend(_quantityLabel))
+            if (host is null) control.RemoveThemeFontSizeOverride("font_size");
+            else control.AddThemeFontSizeOverride("font_size", QuantityRowFontSize);
+        if (focus is not null && focus.IsVisibleInTree() && !focus.HasFocus()) focus.GrabFocus();
+    }
+
+    /// <summary>
+    /// ARC-UI-3343 (ledger QW1–QW3, QW6): opens the quantity window over a stack of <paramref name="maximum"/> units of <paramref name="name"/>, in either direction of the barter: the held item goes back
+    /// first (the put-back of the ledger), the count starts at 0, and the frame, its lines and the buttons do nothing until Accept or Cancel.
+    /// </summary>
+    public void AskQuantity(string name, int maximum, string? message = null, string? entity = null)
+    {
+        _area.Hold(null);
+        _area.HiddenEntity = entity;
+        _bar = QuantityBar.Open(maximum);
+        _quantityName = name;
+        _quantity.Show(); _area.Blocked = true;
+        SetOthersDisabled(true);
+        ShowQuantity();
+        if (message is not null) _message.Text = message;
+        _quantityButtons[0].GrabFocus();
+        ResizePanel();
+    }
+
+    /// <summary>ARC-UI-3343: one press on the quantity window (its buttons, the keypad digits, Backspace or Delete).</summary>
+    public void PressQuantity(QuantityAction action, int digit = 0)
+    {
+        if (_bar is not { } bar) return;
+        _bar = bar.Apply(action, digit);
+        ShowQuantity();
+    }
+
+    /// <summary>ARC-UI-3343: Accept (or Enter): the question ends and the count shown goes to the app.</summary>
+    public void AcceptQuantity()
+    {
+        if (_bar is not { } bar) return;
+        EndQuantity();
+        QuantityAccepted?.Invoke(bar.Count);
+    }
+
+    /// <summary>ARC-UI-3343: Cancel (or the cancel key): the question ends and nothing moves.</summary>
+    public void CancelQuantity()
+    {
+        if (_bar is null) return;
+        EndQuantity();
+        QuantityCancelled?.Invoke();
+    }
+
+    private void EndQuantity()
+    {
+        if (_bar is null) return;
+        _bar = null;
+        _quantity.Hide(); _area.Blocked = false; _area.HiddenEntity = null;
+        SetOthersDisabled(false);
+        if (View is { } view) Render(view, _message.Text, _art);
+    }
+
+    private void ShowQuantity() =>
+        _quantityLabel.Text = _bar is { } bar ? $"How many of {_quantityName}? {bar.Count.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(QuantityBar.Digits)} of {bar.Maximum}  " : string.Empty;
+
+    private void SetOthersDisabled(bool disabled)
+    {
+        foreach (var button in _sellButtons.Concat(_buyButtons).Append(_close)) button.Disabled = disabled;
+    }
+
     /// <summary>ARC-UI-1925: puts an item on the cursor (the occupant of a slot a wear move took out, as the own window's swap does).</summary>
     public void Hold(AreaInventoryHeld? held) => _area.Hold(held);
     public bool IsOpen => Visible;
@@ -128,7 +230,7 @@ public partial class AreaBarterPanel : CanvasLayer
         };
         _panel.AddThemeStyleboxOverride("panel", _diagnosticStyle);
         AddChild(_panel);
-        var contents = new VBoxContainer(); _panel.AddChild(contents);
+        var contents = new VBoxContainer(); _panel.AddChild(contents); _contents = contents;
         _header = new Label { Modulate = new Color(.7f, .75f, .8f), AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _columns = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
@@ -156,7 +258,22 @@ public partial class AreaBarterPanel : CanvasLayer
         _area.HoleReleased += () => CloseRequested?.Invoke();
         _lookToggle = new Button { Name = "LookToggle", Flat = true, FocusMode = Control.FocusModeEnum.All, Alignment = HorizontalAlignment.Left, Visible = false };
         _lookToggle.Pressed += () => Callable.From(ToggleLook).CallDeferred();
-        foreach (var control in new Control[] { _header, _area, _scroll, _message, _close, _hint, _lookToggle }) contents.AddChild(control);
+        _quantity = new VBoxContainer { Name = "Quantity", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _quantityLabel = new Label { Modulate = new Color(1f, .85f, .55f), ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+        _quantity.AddChild(_quantityLabel);
+        var quantityLine = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _quantity.AddChild(quantityLine);
+        foreach (var (name, text, action) in new (string, string, Action)[]
+        {
+            ("QuantityAll", "All", () => PressQuantity(QuantityAction.All)), ("QuantityUp", "+1", () => PressQuantity(QuantityAction.Up)),
+            ("QuantityDown", "-1", () => PressQuantity(QuantityAction.Down)), ("QuantityAccept", "Accept", AcceptQuantity), ("QuantityCancel", "Cancel", CancelQuantity),
+        })
+        {
+            var button = new Button { Name = name, Text = text, FocusMode = Control.FocusModeEnum.All };
+            button.Pressed += () => Callable.From(action).CallDeferred();
+            quantityLine.AddChild(button); _quantityButtons.Add(button);
+        }
+        foreach (var control in new Control[] { _header, _quantity, _area, _scroll, _message, _close, _hint, _lookToggle }) contents.AddChild(control);
         _roundView = new AreaRoundView(); AddChild(_roundView);
         _debugBlock = AreaDebugBlock.For(DescribeDebug, () => Callable.From(ToggleLook).CallDeferred()); AddChild(_debugBlock);
         GetViewport().SizeChanged += ResizePanel;
@@ -175,6 +292,8 @@ public partial class AreaBarterPanel : CanvasLayer
 
     public void CloseView()
     {
+        // ARC-UI-3343: a question still up when the window closes ends with it, nothing moves.
+        if (_bar is not null) { _bar = null; _quantity.Hide(); _area.Blocked = false; _area.HiddenEntity = null; SetOthersDisabled(false); }
         // ARC-UI-064: an item held on the cursor goes back first (0x575770, IW1): it never left its place.
         _area.Hold(null);
         View = null; _art = null; Hide(); _roundView.Visible = false;
@@ -203,9 +322,10 @@ public partial class AreaBarterPanel : CanvasLayer
         foreach (var line in view.Hero) _sellButtons.Add(Add(_hero, $"Sell{_sellButtons.Count + 1}", "Sell", line, view, SellRequested));
         foreach (var line in view.Wares) _buyButtons.Add(Add(_wares, $"Buy{_buyButtons.Count + 1}", "Buy", line, view, BuyRequested));
         _message.Text = message ?? string.Empty;
-        _hint.Text = "Click a line to sell or buy it (a stack trades whole; controller: D-pad, confirm) | Escape or cancel closes | "
+        _hint.Text = "Click a line to sell or buy it (a stack asks how many first; controller: D-pad, confirm) | Escape or cancel closes | "
             + "PROJECT diagnostic window: no grid, paperdoll, count dialog or quote lines; original UI parity NOT_VERIFIED";
         ApplyLook();
+        if (_bar is not null) SetOthersDisabled(true);
         var enabled = Focusable();
         if (enabled.Count > 0) enabled[Math.Clamp(focus < 0 ? 0 : focus, 0, enabled.Count - 1)].GrabFocus();
         ResizePanel(); UpdateRoundView();
@@ -281,6 +401,8 @@ public partial class AreaBarterPanel : CanvasLayer
 
     private List<Button> Focusable()
     {
+        // ARC-UI-3343: while the question is up the pad moves over its buttons only.
+        if (_bar is not null) return [.. _quantityButtons];
         // ARC-UI-064: the original look's diagnostic buttons are hidden (ARC-UI-2615: the debug switch is a key).
         if (ArtMode) return [];
         var list = _sellButtons.Concat(_buyButtons).Where(button => !button.Disabled).ToList();
@@ -313,7 +435,7 @@ public partial class AreaBarterPanel : CanvasLayer
             var screen = GetViewport().GetVisibleRect().Size;
             // ARC-UI-2575: with the Steamwoven layout the screen's body lies in the window zone at the layout's unit scale; ARC-UI-2924: the docked window is the opening shop's barter, a two-strip screen,
             // so it stands on the fitted plate with the shop's strips (AreaShopArtView).
-            if (AreaGameBarPanel.TwoStripScreen(screen, AreaShopArtLayout.Window.Y) is { } zone)
+            if (AreaGameBarPanel.TwoStripScreen(screen) is { } zone)
             {
                 var unit = (float)zone.Scale;
                 _area.FitScale(unit);
@@ -364,5 +486,11 @@ public partial class AreaBarterPanel : CanvasLayer
         if (IsOpen) ResizePanel();
         UpdateRoundView();
     }
-    public override void _ExitTree() => GetViewport().SizeChanged -= ResizePanel;
+    public override void _EnterTree() => AreaFallbackLook.Changed += ApplyLook;
+
+    public override void _ExitTree()
+    {
+        AreaFallbackLook.Changed -= ApplyLook;
+        GetViewport().SizeChanged -= ResizePanel;
+    }
 }

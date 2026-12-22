@@ -75,14 +75,14 @@ public partial class DiagnosticInputSettingsPanel : CanvasLayer
         _rows = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         scroll.AddChild(_rows);
 
-        AddNumber("Camera deadzone", .05, .45, .01, s => s.CameraDeadzone, (s, v) => s with { CameraDeadzone = v });
-        AddNumber("Actor deadzone", .05, .45, .01, s => s.ActorDeadzone, (s, v) => s with { ActorDeadzone = v });
-        AddNumber("Camera sensitivity", .5, 2, .1, s => s.CameraSensitivity, (s, v) => s with { CameraSensitivity = v });
-        AddNumber("Actor sensitivity", .5, 2, .1, s => s.ActorSensitivity, (s, v) => s with { ActorSensitivity = v });
-        AddToggle("Camera image X inversion", s => s.InvertCameraX, (s, v) => s with { InvertCameraX = v });
-        AddToggle("Camera image Y inversion", s => s.InvertCameraY, (s, v) => s with { InvertCameraY = v });
-        AddToggle("Actor screen X inversion", s => s.InvertActorX, (s, v) => s with { InvertActorX = v });
-        AddToggle("Actor screen Y inversion", s => s.InvertActorY, (s, v) => s with { InvertActorY = v });
+        AddNumber("Camera deadzone", .05, .45, .01, (s, v) => s with { CameraDeadzone = v });
+        AddNumber("Actor deadzone", .05, .45, .01, (s, v) => s with { ActorDeadzone = v });
+        AddNumber("Camera sensitivity", .5, 2, .1, (s, v) => s with { CameraSensitivity = v });
+        AddNumber("Actor sensitivity", .5, 2, .1, (s, v) => s with { ActorSensitivity = v });
+        AddToggle("Camera image X inversion", (s, v) => s with { InvertCameraX = v });
+        AddToggle("Camera image Y inversion", (s, v) => s with { InvertCameraY = v });
+        AddToggle("Actor screen X inversion", (s, v) => s with { InvertActorX = v });
+        AddToggle("Actor screen Y inversion", (s, v) => s with { InvertActorY = v });
         _rows.AddChild(new Label { Text = "World zoom (camera ratio, not UI or physical 1:1)" });
         _zoom = new SpinBox { Name = "WorldZoom", MinValue = .125, MaxValue = 8, Step = 0, CustomArrowStep = .05, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _zoom.ValueChanged += v => { if (!_binding) ZoomRequested?.Invoke(v); };
@@ -140,14 +140,14 @@ public partial class DiagnosticInputSettingsPanel : CanvasLayer
         GetViewport().SizeChanged += ResizePanel;
         ResizePanel(); Hide();
     }
-    private void AddNumber(string title, double min, double max, double step, Func<InputSettings, double> get, Func<InputSettings, double, InputSettings> set)
+    private void AddNumber(string title, double min, double max, double step, Func<InputSettings, double, InputSettings> set)
     {
         _rows.AddChild(new Label { Text = title });
         var spin = new SpinBox { MinValue = min, MaxValue = max, Step = step, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         spin.ValueChanged += v => { if (!_binding) Apply(set(Settings, v)); };
         _rows.AddChild(spin); _controls.Add(spin);
     }
-    private void AddToggle(string title, Func<InputSettings, bool> get, Func<InputSettings, bool, InputSettings> set)
+    private void AddToggle(string title, Func<InputSettings, bool, InputSettings> set)
     {
         var check = new CheckButton { Name = title.Replace(" ", ""), Text = title };
         check.Toggled += value => {

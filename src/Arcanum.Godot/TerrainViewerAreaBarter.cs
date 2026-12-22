@@ -3,6 +3,7 @@ using Arcanum.Data.Combat;
 using Arcanum.Data.Messages;
 using Arcanum.Input;
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Reaction;
@@ -153,6 +154,8 @@ public partial class TerrainViewerApp
         {
             _barterPanel = new AreaBarterPanel(); AddChild(_barterPanel); _barterPanel.DiagnosticSwitch = DebugMode;
             _barterPanel.CloseRequested += CloseBarterByPlayer;
+            _barterPanel.QuantityAccepted += AcceptQuantity;
+            _barterPanel.QuantityCancelled += CancelQuantity;
             _barterPanel.SellRequested += SellToMerchant;
             _barterPanel.BuyRequested += BuyFromMerchant;
             _barterPanel.DropRequested += BarterDrop;
@@ -192,6 +195,7 @@ public partial class TerrainViewerApp
             _barter = null; _barterSession = null; _barterInShop = false; _barterPanel.Docked = false; _mainMenuPanel?.SetDockedBelow(false);
             return;
         }
+        ClearItemStolenAtOpen();
         _barterRevision = session.Version.Revision;
         GD.Print($"ARC-UI-050 barter open merchant={merchant.Entity} follower={merchant.Follower} multiplier={merchant.Multiplier} buys={merchant.BuyList.Status} fence={merchant.Fence} script={merchant.BuyScript} hero={view.Hero.Count} wares={view.Wares.Count} gold={view.HeroGold}/{view.MerchantGold} haggle={view.Haggle} reaction={view.Reaction}");
         GD.Print($"ARC-WORLD-090 barter stock container={merchant.Container ?? "none"} containerBuys={merchant.ContainerBuyList?.Status.ToString() ?? "-"} movedCoins={opened.Coins} movedPiles={opened.Piles} identified={opened.Identified}");
@@ -215,15 +219,69 @@ public partial class TerrainViewerApp
 
     private protected void BuyFromMerchant(string entity) => Trade(entity, sell: false);
 
-    private bool Trade(string entity, bool sell)
+    private bool Trade(string entity, bool sell, int? units = null)
     {
         if (!BarterOpen || _barter is null || !BarterActive) return false;
-        var trade = sell ? _barter.Sell(entity) : _barter.Buy(entity);
+        // ARC-UI-3343 (QW1): an ammunition stack of more than one unit asks how many move, in both directions of the barter.
+        if (units is null && AskBarterQuantity(entity, sell)) return false;
+        var trade = sell ? _barter.Sell(entity, units) : _barter.Buy(entity, units);
         _barterMessage = trade.Text;
         GD.Print($"ARC-UI-050 barter {(sell ? "sell" : "buy")} item={entity} moved={trade.Moved} count={trade.Count} total={trade.Total} reaction={trade.ReactionChange} failure={trade.Result.Failure} text={trade.Text}");
         if (trade.Moved) PlayBarterTradeSound();
         SyncAreaBarter(force: true);
         return trade.Moved;
+    }
+
+    /// <summary>
+    /// ARC-UI-3343 (ledger QW1, QW2): the cross-holder move of a barter stores the request and reads the quantity: a stack of one unit trades at once, any other ammunition stack asks (the
+    /// loot window's whole-stack rule does not apply to a barter, so both directions ask). Opens the quantity window (interface mode 13, bar mode 9) over the barter window and returns true; false
+    /// when the line is no stack of more than one unit (the trade goes on at once) or the question could not open (nothing moves, the window says so).
+    /// </summary>
+    private bool AskBarterQuantity(string entity, bool sell)
+    {
+        if (_barterPanel is null || _barter is null) return false;
+        var view = _barter.View();
+        var line = (sell ? view.Hero : view.Wares).FirstOrDefault(l => l.Entity == entity);
+        if (line is not { Stack: true } || QuantityBar.Ask((int)line.Kind.Type, line.Count, intoLootedHolder: false, takeAll: false) is not null) return false;
+        var name = line.Text.Replace($" ×{line.Count}", "");
+        if (!OpenOverlayMode(InterfaceMode.QuantityPicker, _ => _quantityMove = null))
+        {
+            _barterMessage = $"not moved: the quantity window did not open for {name}";
+            SyncAreaBarter(force: true);
+            return true;
+        }
+        _quantityMove = new AreaQuantityMove(entity, name, null, line.Kind, line.Count) { BarterSell = sell, AmmoType = _areaSession?.QueryAmmo(entity)?.AmmoType };
+        _barterMessage = $"how many of {name}? (0..{line.Count})";
+        _barterPanel.AskQuantity(name, line.Count, _barterMessage, entity);
+        GD.Print($"ARC-UI-3343 quantity-ask item={entity} kind={line.Kind.Type} units={line.Count} from=barter-{(sell ? "sell" : "buy")}");
+        RefreshReadyStatus();
+        return true;
+    }
+
+    /// <summary>ARC-UI-3343 (QW4, QW5): the quantity window's Accept: the trade of the count shown; 0 moves nothing (the request returns before any move).</summary>
+    private void FinishBarterQuantity(AreaQuantityMove move, bool sell, int count)
+    {
+        if (!BarterOpen || _barter is null || !BarterActive) return;
+        GD.Print($"ARC-UI-3343 quantity-move item={move.Item} count={count} of={move.Units} from=barter-{(sell ? "sell" : "buy")}");
+        if (count == 0)
+        {
+            _barterMessage = $"nothing {(sell ? "sold" : "bought")}: 0 of {move.Name}";
+            SyncAreaBarter(force: true);
+            RefreshReadyStatus();
+            return;
+        }
+        Trade(move.Item, sell, count);
+        RefreshReadyStatus();
+    }
+
+    /// <summary>ARC-UI-3343 (QW4): the quantity window's Cancel (or the window closing under it): nothing moves.</summary>
+    private void CancelBarterQuantity(AreaQuantityMove move)
+    {
+        if (!BarterOpen || _barter is null || !BarterActive) return;
+        _barterMessage = $"nothing moved: {move.Name} stays";
+        GD.Print($"ARC-UI-3343 quantity-cancel item={move.Item}");
+        SyncAreaBarter(force: true);
+        RefreshReadyStatus();
     }
 
     private void PlayBarterTradeSound()
@@ -259,7 +317,7 @@ public partial class TerrainViewerApp
     {
         TakeDialogBarter();
         if (!BarterOpen) { AdoptBarterData(); return; }
-        if (!BarterActive || !_barterInShop && !ReferenceEquals(_barterSession, _areaSession) || !AreaBarter.HeroCanTrade(_barterSession!)) { EndBarter(); return; }
+        if (!BarterActive || !_barterInShop && !ReferenceEquals(_barterSession, _areaSession) || !AreaBarter.HeroCanTrade(_barterSession!) || !_barterInShop && _barter!.ShownRemoved(CurrentAreaMap)) { EndBarter(); return; }
         var revision = _barterSession!.Version.Revision;
         if (!force && revision == _barterRevision) return;
         _barterRevision = revision;
@@ -364,7 +422,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-064: an item released in the original look: the merchant's on the hero's grid is bought, the hero's on the merchant's grid
-    /// sold (BT5; PROJECT: a bought item goes to the hero's first free cells, a stack trades whole); anything else goes back.</summary>
+    /// sold (BT5; PROJECT: a bought item goes to the hero's first free cells; a stack asks the quantity); anything else goes back.</summary>
     private void BarterDrop(AreaInventoryDrop drop)
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
@@ -419,10 +477,11 @@ public partial class TerrainViewerApp
     /// mode 1 among its modes), which first describes the item for the window's holder, the PC (0x57CCF0: the item's examine script, then the item
     /// window in the message mode, <see cref="DescribeItem"/>), and only then, in mode 1, makes the quote; an examine that answers skip default leaves
     /// no description and the quote is made all the same.</summary>
-    private void BarterPointerStill(string? item)
+    private protected void BarterPointerStill(string? item)
     {
         if (!BarterOpen || _barterPanel?.View is not { } view || item is null) return;
-        if (_areaSession is { } session && InterfaceBarsOn)
+        if (_barterInShop) ShopDescribeItem(item);
+        else if (_areaSession is { } session && InterfaceBarsOn)
         {
             // The viewer hides the bars while the window is open (PROJECT: its message window is not there), so the examine script runs and the window
             // is drawn only when the bars show (known gap: the bars are normally hidden under the barter window, so only the script runs); the script's effects
@@ -444,6 +503,8 @@ public partial class TerrainViewerApp
     {
         // ARC-UI-038: in the opening shop the menu keeps its keys (Return accepts, Escape goes back and closes the window, OS1).
         if (_barterInShop) { HandleMainMenuKey(key); return; }
+        // ARC-UI-3343: while the quantity window asks it owns the keys (QW4).
+        if (_barterPanel?.Asking == true) { HandleQuantityKey(key); return; }
         // ARC-DEV-111: Escape opens the menu (kind 3), which closes the window; the window has no key of its own.
     }
 
@@ -451,7 +512,8 @@ public partial class TerrainViewerApp
     {
         // ARC-UI-038: in the opening shop a controller moves over the shop's Accept and Back; the wares take the pointer.
         if (_barterInShop) { HandleMainMenuPulse(intent); return; }
-        if (intent.Cancel) CloseBarterByPlayer();
+        if (intent.Cancel && _barterPanel!.Asking) _barterPanel.CancelQuantity();
+        else if (intent.Cancel) CloseBarterByPlayer();
         else if (intent.MenuPressedDirection != 0) _barterPanel!.Navigate(intent.MenuPressedDirection);
         else if (intent.Confirm) _barterPanel!.Confirm();
     }

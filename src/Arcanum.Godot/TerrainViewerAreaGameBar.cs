@@ -38,9 +38,9 @@ public partial class TerrainViewerApp
     private protected bool InterfaceBarsOn => AreaGameBarRules.BarsOn(_areaSession is not null && _readyMode == TerrainViewerMode.Area,
         _interfaceWindows.Bar.Hidden, ViewerAutomatedStorage.Automated, _gameBarForSelfTest);
 
-    // ARC-UI-2576: in the Steamwoven layout the barter, identify and repair and reading windows keep the bars (every menu window of the middle band has its family's backdrop between them, SWI-BDR-1; the original hides the
-    // bars for these three); the screens with their own strips (the main menu, the save list) and the palette still hide them.
-    private protected bool GameBarActive => AreaGameBarRules.Shown(InterfaceBarsOn, BarSurfaces(), AreaGameBarPanel.SteamwovenOn);
+    // ARC-UI-3344: the barter, identify and repair windows and a reading keep the bars in both looks (the original's windows cover only the view
+    // between the strips and show a hidden bar, ledger IB20); the screens with their own strips (the main menu, the save list) and the palette hide them.
+    private protected bool GameBarActive => AreaGameBarRules.Shown(InterfaceBarsOn, BarSurfaces());
 
     /// <summary>ARC-DEV-4737: what the bar's button rules read.</summary>
     private AreaBarSurfaces BarSurfaces() => new(PaletteOpen, ConversationOpen, SaveListOpen, MainMenuOpen, WorldMapOpen, BarterOpen, ItemServiceOpen,
@@ -264,8 +264,7 @@ public partial class TerrainViewerApp
         if (ItemServiceOpen) EndItemService();
         if (ReadingOpen) CloseReadingByPlayer();
         if (SleepOpen) EndSleep();
-        // ARC-UI-1112: the original's interface close paths close the Fate Point window with the others (0x541710, 0x541D40, 0x542200).
-        if (FateOpen) CloseFate();
+        // ARC-UI-5101 (FW5): the Fate Point window is no interface window: it stays (its closers are CloseFateForScreens, SyncAreaFate and its own key and button).
     }
 
     /// <summary>The Spells toggle changed: on shows the spell pane, off hides it. False when an on press is refused.</summary>

@@ -58,7 +58,7 @@ Two data facts of the main map's city windows refused the whole view, and with i
   gold handle (`OBJ_F_CRITTER_GOLD`) that does not name a gold item of their own list. NPC 1162 (prototype 17146) names a gold stack that NPC 5664 (the same prototype)
   lists and whose parent is 5664. The handle is kept as `AreaInventoryHolder.StaleGoldHandle` (with the source index of the named record when it is in the area) and the
   holder has no `GoldItem`; the holder's own list is read as it stands. Nothing reads the field: the seed and the hosts find gold through the list. What the original does with such a handle
-  is read in [ledger rows GH1..GH8](../research/ledger/items.md#a-critters-gold-handle-that-names-another-stack-arc-res-2088): every amount, pay and receive path goes through the handle, so the two NPCs share one stack there (a data fault of the module that the original never repairs). Steamwoven keeps the own-list reading (no shared stack); the Original-mode sharing is a separate slice, not modelled here. The viewer's `inventory-seed` line adds `N gold handles outside their holder's list (stale)`.
+  is read in [ledger rows GH1..GH8](../research/ledger/items.md#a-critters-gold-handle-that-names-another-stack-arc-res-2088): every amount, pay and receive path goes through the handle, so the two NPCs share one stack there (a data fault of the module that the original never repairs). Steamwoven keeps the own-list reading (no shared stack); the Original setting `ItemRuleProfile.StaleGoldHandleSharesStack` reads through the named stack (the seed holder's `StaleGoldHandle`, ARC-DEV-4901, ledger GH9..GH13). The viewer's `inventory-seed` line adds `N gold handles outside their holder's list (stale)`.
 - **A listed item whose own location lies outside the window.** A held item keeps the location it had when it was made or picked up, not its holder's, and a window keeps
   the mobile records that stand in its sectors, so a holder inside the window could list an item the window did not hold (Tarant: in the window at sector 969,1026 NPC 599 lists an item whose own location is in another sector, one such item; the window at 970,1026 has seven). A **window** plan now also admits every mobile item (types 5..14) whose parent field names a mobile
   object admitted by location, wherever the item lies: `AreaDataOwner` builds it after the located rows as a **context** row (no body, disposition `ContextOnly`, its own
@@ -68,6 +68,14 @@ Two data facts of the main map's city windows refused the whole view, and with i
 
 Real data (opt-in `RealData`, `CityWindowInventoryRealDataTests`): the windows 504..506,975..977 (Ashbury) and 969,1026 and 970,1026 (Tarant) read, with the stale handles above; the synthetic
 tests are `AreaInventoryTests.A_gold_handle_outside_the_holders_list_is_kept_apart_not_refused` and `AreaWindowTests.A_window_admits_the_items_its_holder_lists_wherever_they_lie_and_no_other_outside_record`.
+
+**Held items without a usable location (ARC-WORLD-2098).** A listed item with no location field, or with a location that reads negative as a 32-bit tile (bit 31 of
+either half), is not admitted by a window: the builder files it as `UnknownLocation` (as for a whole map) and the view refuses with `ListedObjectUnresolved`, which is the answer
+for data that is broken at the record. The installed game carries none (census in [HW1](../research/ledger/items.md#held-items-without-a-usable-location-in-a-window-arc-world-2098)),
+so no repair was built. The plan used to count a bit-31 location as a held item outside the window although the builder never admits it; it now counts none of these,
+so the plan's object and prototype counts equal what the builder admits (an upper bound only for items an admitted holder does not list, ARC-DATA-4019). Synthetic tests:
+`AreaWindowHeldItemPlanTests` (plan counts against the loaded window, a template window, a map patch on a held item, items without a usable location) and
+`AreaInventoryTests.A_gold_handle_naming_the_stack_of_another_holder_or_held_by_the_pc_reads_like_any_other_critter_handle`.
 
 ## Detached items (ARC-DEV-085, MIG6b)
 

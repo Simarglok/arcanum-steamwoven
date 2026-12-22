@@ -51,8 +51,7 @@ public partial class ViewerToolsApp
         if (WindowArtSmokeRequested)
         {
             var found = view.TexturesForSelfTest([AreaFateLayout.BackgroundArt, AreaFateLayout.ButtonArt]);
-            await WindowArtSmokeAsync("fate", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), view.DeviceScale, () => view.ArtSet,
-                new Vector2I(1600, 1200)); // the bars' whole factor steps to 2 only from 1200 high
+            await WindowArtSmokeAsync("fate", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), () => view.ArtSet); // the bars' whole factor steps to 2 only from 1200 high
             await frames(3);
         }
         var sounds = () => _gameBarSoundsForSelfTest.Count(sound => sound.Id == AreaGameBarLayout.PressSound && sound.Started);
@@ -129,7 +128,73 @@ public partial class ViewerToolsApp
         await click(AreaBarButton.FatePoints);
         await frames(1);
         Require(!FateOpen, "a second press closed it");
+        await RunFateStaysOpenSmokeAsync(frames, click, Require);
         move(Vector2.Zero);
         GD.Print($"ARC-UI-1112 native-smoke fate PASS points={start}->{Points()} arms={FateLogForSelfTest.Count(entry => entry.Arm)} undos={FateLogForSelfTest.Count(entry => !entry.Arm)}");
+    }
+
+    // ARC-UI-5101 (ledger FW5): the window stays across the other windows, the Esc menu and the stacking, and closes on the Options window, the Load and Save screens.
+    private async Task RunFateStaysOpenSmokeAsync(Func<int, Task> frames, Func<AreaBarButton, Task> click, Action<bool, string> require)
+    {
+        await click(AreaBarButton.FatePoints);
+        await frames(2);
+        require(FateOpen, "5101: the button opened the window");
+        // Another interface window opens: the Fate window stays, under it (the window opened last is on top).
+        OpenInventory();
+        await frames(3);
+        require(InventoryOpen && FateOpen, "5101: the inventory opened and the Fate window stayed");
+        require(!_fateOnTop && FateViewForSelfTest!.GetParent<CanvasLayer>().Layer == 3, "5101: the window opened after the Fate window covers it");
+        CaptureFate("stays-over-inventory-fate-below");
+        _fateOnTop = true; ApplyFateStacking(); await frames(2); // alternative A, for the owner composite only
+        CaptureFate("stays-over-inventory-fate-above");
+        _fateOnTop = false; ApplyFateStacking(); await frames(1); // back to the window's own state: the next check is the real return to the top
+        EndInventory();
+        await frames(3);
+        require(FateOpen && _fateOnTop && FateViewForSelfTest!.GetParent<CanvasLayer>().Layer == 4, "5101: closing the inventory left the Fate window on top again");
+        OpenSheet();
+        await frames(3);
+        require(SheetOpen && FateOpen, "5101: the sheet opened and the Fate window stayed");
+        EndSheet();
+        await frames(2);
+        // The Esc menu does not close it.
+        OpenInPlayMenuOverWindows(optionsWindow: false);
+        await frames(3);
+        require(MainMenuOpen && FateOpen, "5101: the Esc menu opened and the Fate window stayed");
+        require(!_fateOnTop, "5101: the Esc menu opened after the Fate window covers it");
+        EndMainMenu("fate smoke");
+        await frames(3);
+        require(FateOpen && _fateOnTop, "5101: closing the Esc menu left the Fate window on top again");
+        // The Options window closes it.
+        OpenInPlayMenuOverWindows(optionsWindow: true);
+        await frames(3);
+        require(MainMenuOpen && !FateOpen, "5101: the Options window closed the Fate window");
+        EndMainMenu("fate smoke");
+        await frames(3);
+        // The Load and the Save screens close it.
+        foreach (var mode in new[] { AreaSaveListMode.Load, AreaSaveListMode.Save })
+        {
+            await click(AreaBarButton.FatePoints);
+            await frames(2);
+            require(FateOpen, "5101: reopened for " + mode);
+            OpenSaveList(mode);
+            await frames(3);
+            require(SaveListOpen && !FateOpen, "5101: the " + mode + " screen closed the Fate window");
+            // ARC-UI-3510 (AC1, AC3, MW34): from play both windows show the world around the hero in the lens (a headless run cannot read the frame).
+            var lens = _saveListPanel!._art.LensForSelfTest();
+            require(!lens.Black && (lens.World || DisplayServer.GetName() == "headless"), "ARC-UI-3510: the " + mode + " window's lens shows the world from play: " + lens);
+            // ARC_SAVE_LENS_CAPTURE=PREFIX saves the window as it is and without the lens picture (the owner composite's before and after).
+            if (System.Environment.GetEnvironmentVariable("ARC_SAVE_LENS_CAPTURE") is { Length: > 0 } prefix && DisplayServer.GetName() != "headless")
+            {
+                var art = _saveListPanel._art;
+                var view = art.LensView;
+                await frames(3);
+                GetViewport().GetTexture().GetImage().SavePng($"{prefix}-{mode}-after.png");
+                art.LensView = null; await frames(3);
+                GetViewport().GetTexture().GetImage().SavePng($"{prefix}-{mode}-before.png");
+                art.LensView = view; await frames(2);
+            }
+            EndSaveList(finished: true);
+            await frames(3);
+        }
     }
 }

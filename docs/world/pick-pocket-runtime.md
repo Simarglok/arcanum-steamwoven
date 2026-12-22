@@ -80,7 +80,7 @@ debug mode's diagnostic view (ARC-UI-2764; Ctrl+Shift+J, ARC-UI-2615).
   the modal window: an exit tile transfer, a scripted dialog or an input-device change ends the run ("the attempt did not happen"), the
   camera does not follow the hero meanwhile, and a victim that steps off between the goal's range test and the attempt is still robbed
   (one cell of slack, as the smoke tolerates).
-- **The thief's own script** (point 33) is not run for the hero thief: the viewer's hero carries no scripts. An NPC thief's (script action 115, ARC-DEV-246) runs through `AreaAiScene.CaughtThief` → `AreaUseScriptHost.RunCaughtThief` (ARC-SCRIPT-2858: the thief attached, the victim the triggerer, answer ignored) before the victim's point 11. A victim's catching-thief script that the
+- **The thief's own script** (point 33) is not run for the hero thief: the viewer's hero carries no scripts. An NPC thief's (script action 115, ARC-DEV-246; its base alignment drops by the theft's step as the hero's does, ARC-AI-2624, `AreaAiHost.LowerThiefAlignment`) runs through `AreaAiScene.CaughtThief` → `AreaUseScriptHost.RunCaughtThief` (ARC-SCRIPT-2858: the thief attached, the victim the triggerer, answer ignored) before the victim's point 11. A victim's catching-thief script that the
   script host cannot run (an action outside its admission set, no content) stops the consequences as Not ready, with nothing applied.
 - **Worn items** (ARC-DEV-1338, [PP12](../research/ledger/skills.md#pick-pocket-arc-skills-010)): the original steals a worn item (its slot raises the difficulty, SC11), and so does the session. The steal's move
   is `TakeItemFromNpc` with `unwield`, as the loot of a body and the barter window's doll take one: the insert check sees the item unwielded (inventory location −1), wield-off (25) and
@@ -88,8 +88,8 @@ debug mode's diagnostic view (ARC-UI-2764; Ctrl+Shift+J, ARC-UI-2615).
   context when the viewer gives it (`AreaInventoryHost.NpcWearer`, the optional `npcWearer` argument of `PickPocket`), the victim's wear record drops the item and it is marked to re-wield (flag 0x40; the running AI
   puts on its best items again, ARC-AI-1139). A worn item with the no-drop flag fails on the remove check (`ItemNotDroppable`, quiet). Test: `PickPocketStateTests`,
   `AMasterStealsAWornItemOffTheVictimAndTheInsertCheckSeesItUnwielded`.
-- **Not modelled:** the victim's "item stolen" mark (critter flags 2 bit 0x01, PP6; its one reader found is a PC victim's inventory
-  window, and no NPC steals from the hero here), NPC thieves and script action 115 (PP8, SX5), the plant of the hero's coins, summoned
+- **Built (ARC-AI-5088, save schema 112):** the PC victim's "item stolen" mark (critter flags 2 bit 0x01, PP6): a script's NPC thief that moved coins sets `SessionHeroState.ItemStolen`, the next open of the inventory, loot, barter or item-service window clears it and posts line 7 of the inventory message file as a message; an NPC victim's mark has no reader and is not kept.
+- **Not modelled:** the plant, item and ammunition variants for an NPC thief (none is reached: script action 115, PP8, SX5, steals gold only, PP15), the plant of the hero's coins, summoned
   victims (the viewer has none), the floating text over the thief (the status line shows it), the skill bar's button and the hotkey
   bar's recent entry, the window's behaviour after a caught thief (the viewer closes it; the original's was not read), the
   multiplayer packets.

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """ARC-UI-3206 and ARC-UI-3323 (batch B-BUTTONS, slice 6): the small buttons (scroll arrows, plus / minus, round skill and slider buttons, follow scrolls and arrows;
-ARC-UI-3272: the schematics skill button and arrows and the follower cycle arrows) as kit parts, in six families (owner 2026-11-25 and 2026-11-26).
+ARC-UI-3272: the schematics skill button and arrows and the follower cycle arrows; ARC-UI-3305: the two shift lamps of the hot key bar) as kit parts, in seven families (owner 2026-11-25 and 2026-11-26).
 
+* `pack` (ARC-UI-3306, owner 2026-12-21: the HD pack's frames as they are; NOT ACCEPTED on 2026-12-22 and kept only for comparison: the kit holds the `pic` Codex redraws of the same arts, see `PICS`): the hexed icons of the hot key bar (791 to 797), the trap button (289) and the two total-attack buttons (676, 677): the kit part IS the pack's frame of each state at the master size; a frame that is opaque in the pack stays opaque, a cut-out frame gets an analytic alpha (the pack's stair-stepped cell mask, smoothed: `analytic_alpha`).
 * `rect` (the owner kept these from the old HD pack, the installed `interface-redraw-4x`, 4 px per original cell): the stone Add / Remove (647, 648) and the follower arrows (501, 502): the kit part IS the pack's frame of each state at the master size, opaque.
 * `paper` (568, the schematics skill button): three layers, a Codex mottled stone, on it the Codex torn parchment and the Codex symbol, each in the original's place; the lit look has the lit symbol, the pressed look is made by rule.
 * `ink` (372, 373, the schematics page arrows): Codex draws the ink alone on white; it is cut out, put where the original has it, and the states are made by rule.
 * `wedge` (827, 828, the follower cycle arrows): the olive Codex plate of #3323 without its symbol, cut to the button's shape, and a straight-edged triangle by rule, one full face per state.
 * `dome` (624, 625, 667, 668): by rule, no pack and no Codex: the accepted round face of the bottom strip's buttons (#3202) reduced under the brass ring of the sockets (#2481), the symbol (red checkered cells) by rule E from the original's own frames,
   the hover and pressed overlays as in `round_kit.py`; all four buttons share the plate, so every such button looks the same.
+* `lamp` (182, 183, the 14 x 14 unit shift lamps of the hot key bar, ARC-UI-3305): a lens, not a button: no glyph, no hover, no pressed. The unlit lens plate (182) is one Codex item (a dark red octagon on a flat ground, the sheet `lamp`), fitted so that its
+  lattice is exactly the original's 14 x 14 cells, its cell colours are the original's and its octagon is the original's (corner cut 4 cells); the lit lens (183) is the unlit one lit by rule: the original's own gain by the distance from the original's glow middle (rule E, a lamp is a fine lattice).
 * `codex` (804, 805, 317, 318, 506 to 509, 257, 258): generated. One sheet of cells per family (the original frames enlarged and the neighbouring pack frames as the style sample are the input; the sheet is generated large), each cell cut by equal
   division and reduced to the master size; the olive plus and minus, the follow scrolls and the skill-point buttons are opaque, the scroll arrows (a triangle on a flat magenta ground) are cut from the ground.
 
@@ -110,15 +113,53 @@ GENERATED = (
 )
 
 
+# the pack-first plates of ARC-UI-3306 (owner 2026-12-21, rule P): the pack's frames as they are, no Codex; masters are units x 3.6 rounded to the 6 px grid (the kit.json sizes)
+PACKED = (
+    Small("hexedmeleeicon", 791, "791-HexedMeleeicon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("hexedbowicon", 792, "792-hexedBowIcon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("hexedshieldicon", 793, "793-HexedShieldicon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("hexedclothesicon", 794, "794-HexedClothesIcon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("hexedmedalionicon", 795, "795-hexedMedalionIcon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("hexedringicon", 796, "796-HexedRingIcon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("hexedrobesicon", 797, "797-HexedRobesIcon", "pack", (64, 64), (228, 228), frames={"idle": 0}),
+    Small("trap_button", 289, "289-Trap_Button", "pack", (64, 64), (228, 228), frames={"idle": 0, "pressed": 1}),
+    Small("totalattack", 676, "676-TotalAttack", "pack", (54, 71), (192, 258)),
+    Small("totaldefens", 677, "677-TotalDefens", "pack", (83, 71), (300, 258)),
+)
+
+
+# ARC-UI-3306 (owner, 2026-12-22: the pack's frames were not accepted, Codex redraws the pictures): the same ten plates as PACKED, family `pic`: a Codex picture per look
+# (one cell of a sheet in `small-sheets/pic-<name>.png`), reduced to the master size; the cut-out ones (676, 677) take the alpha of the original's own cell mask, smoothed (`analytic_mask`)
+PICS = tuple(Small(b.name, b.art, b.folder, "pic", b.units, b.master, frames=b.frames) for b in PACKED)
+PIC_ITEM_SPLIT = ("totalattack", "totaldefens")   # an art whose glow is one colour: the tone is fitted to the object and to the glow separately (a red glow must not tint the metal)
+# the Codex picture's item, moved to the original's place (units; the shift that aligns the picture's edges with the original's, measured by `pic_centre.py` on the master and refined until its residual is within 0.05 units)
+PIC_SHIFT: dict = {
+    "hexedmeleeicon": (0.20, 0.14), "hexedbowicon": (0.17, 0.26), "hexedshieldicon": (0.06, 0.50), "hexedclothesicon": (-0.09, 1.37),
+    "hexedmedalionicon": (0.19, 0.19), "hexedringicon": (0.74, 0.27), "hexedrobesicon": (0.06, 0.17),
+    "trap_button": (-0.07, 0.06), ("trap_button", "pressed"): (-0.13, 0.97),   # the original's pressed frame sits one unit lower
+    "totalattack": (0.33, 1.16), "totaldefens": (0.03, 0.07), ("totaldefens", "idle"): (-0.01, 0.02),
+}
+# the item patch of an icon whose item colour is judged by the patch's mean colour: (x0, y0, x1, y1) in units; the colour inside moves to the original's patch mean (gain per channel, the edge feathered)
+PIC_PATCH = {"hexedclothesicon": (14, 8, 50, 58), "hexedshieldicon": (14, 8, 50, 58)}
+PIC_CELLS = {"totalattack": {"idle": 0, "pressed": 1, "hover": 1}, "totaldefens": {"idle": 0, "pressed": 1, "hover": 1}}   # state -> cell of the sheet (a lit look serves hover and pressed)
+
+
+# the two shift lamps of the hot key bar (ARC-UI-3305, rule F of #3206): unit lamps, one frame each; the lit one is the unlit plate lit by rule
+LAMPS = (
+    Small("hktshoff", 182, "182-HKTshOFF", "lamp", (14, 14), (48, 48), frames={"idle": 0}),
+    Small("hktshon", 183, "183-HKTshON", "lamp", (14, 14), (48, 48), frames={"idle": 0}),
+)
+
+
 def button_named(name: str) -> Small:
-    for b in (*SMALL, *GENERATED):
+    for b in (*SMALL, *GENERATED, *LAMPS, *PICS):
         if b.name == name:
             return b
-    raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED)]}")
+    raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS, *PICS)]}")
 
 
 def selected(only: str | None) -> list[Small]:
-    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED]
+    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED, *LAMPS, *PICS]
 
 
 # --- the pack's frames -------------------------------------------------------------------------------------------------------
@@ -188,6 +229,81 @@ def resample(image: Image, w: int, h: int) -> Image:
     return out
 
 
+PACK_BLUR_CELLS = 1.0   # Gaussian sigma of the analytic alpha, in original cells
+PACK_EDGE_HALF = 0.12   # half width of the smoothstep around the cut level
+
+
+def analytic_alpha(frame: Image, units: tuple[int, int], master: tuple[int, int]) -> Image:
+    """A pack frame at the master size with an analytic alpha (ARC-UI-3306). The pack's alpha is the original's cell mask at 4 px per cell (stair steps). It is read back to one value per cell, the cells are
+    blown up to the master size, blurred by a Gaussian (1.0 cells) and cut by a smoothstep at the level that keeps the covered share, so the stairs become a smooth curve; the colour under the cut is the nearest opaque colour of the frame (dilated) so no dark or magenta fringe is drawn there. A fully opaque frame is returned resampled and opaque."""
+    n = PACK_SCALE
+    if all(frame.data[i] == 255 for i in range(3, len(frame.data), 4)):
+        return resample(frame, *master)
+    cells = [[frame.pixel(cx * n + n // 2, cy * n + n // 2)[3] / 255.0 for cx in range(units[0])] for cy in range(units[1])]
+    # colour: dilate the opaque pixels' colour over the transparent ones (up to 3 cells), then resample as an opaque picture
+    w, h = frame.w, frame.h
+    rgb = [None] * (w * h)
+    for i in range(w * h):
+        if frame.data[i * 4 + 3] > 0:
+            rgb[i] = tuple(frame.data[i * 4:i * 4 + 3])
+    for _ in range(3 * n):
+        grow = {}
+        for y in range(h):
+            for x in range(w):
+                if rgb[y * w + x] is None:
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        if 0 <= x + dx < w and 0 <= y + dy < h and rgb[(y + dy) * w + x + dx] is not None:
+                            grow[(x, y)] = rgb[(y + dy) * w + x + dx]
+                            break
+        if not grow:
+            break
+        for (x, y), c in grow.items():
+            rgb[y * w + x] = c
+    solid = Image(w, h, bytearray(w * h * 4))
+    for i in range(w * h):
+        c = rgb[i] or (0, 0, 0)
+        solid.data[i * 4:i * 4 + 4] = bytes((*c, 255))
+    out = resample(solid, *master)
+    mw, mh = master
+    alpha = analytic_mask(cells, units, master)
+    for y in range(mh):
+        for x in range(mw):
+            out.data[(y * mw + x) * 4 + 3] = alpha[y][x]
+    return out
+
+
+def analytic_mask(cells: list[list[float]], units: tuple[int, int], master: tuple[int, int]) -> list[list[int]]:
+    """The alpha of a cut-out art: its cell mask (one value 0..1 per original cell) at the master size, smoothed (ARC-UI-3306)."""
+    mw, mh = master
+    # the cell mask as blocks at the master size, blurred by a Gaussian of PACK_BLUR_CELLS cells (the stairs, even long ones, become a smooth curve), then cut at the level that keeps the mask's covered share
+    field = [[cells[min(units[1] - 1, int((y + 0.5) * units[1] / mh))][min(units[0] - 1, int((x + 0.5) * units[0] / mw))] for x in range(mw)] for y in range(mh)]
+    sig = PACK_BLUR_CELLS * mw / units[0]
+    radius = int(math.ceil(3 * sig))
+    kern = [math.exp(-(k * k) / (2 * sig * sig)) for k in range(-radius, radius + 1)]
+    total = sum(kern)
+    kern = [k / total for k in kern]
+    tmp = [[sum(kern[k + radius] * row[min(mw - 1, max(0, x + k))] for k in range(-radius, radius + 1)) for x in range(mw)] for row in field]
+    blur = [[0.0] * mw for _ in range(mh)]
+    for x in range(mw):
+        col = [tmp[y][x] for y in range(mh)]
+        for y in range(mh):
+            blur[y][x] = sum(kern[k + radius] * col[min(mh - 1, max(0, y + k))] for k in range(-radius, radius + 1))
+    want = sum(sum(r) for r in field) / (mw * mh)
+    lo, hi = 0.2, 0.8
+    for _ in range(24):
+        mid = (lo + hi) / 2
+        got = sum(1 for r in blur for v in r if v >= mid) / (mw * mh)
+        lo, hi = (mid, hi) if got > want else (lo, mid)
+    level = (lo + hi) / 2
+    half = PACK_EDGE_HALF
+    alpha = [[0] * mw for _ in range(mh)]
+    for y in range(mh):
+        for x in range(mw):
+            t = min(1.0, max(0.0, (blur[y][x] - level) / (2 * half) + 0.5))
+            alpha[y][x] = int(round(255 * t * t * (3 - 2 * t)))
+    return alpha
+
+
 def button_parts(pack: Path, rows: dict[tuple[str, int], str], b: Small) -> tuple[dict[str, Image], dict[str, Path]]:
     """`plate.<name>` (the idle frame), `plate.<name>_hover` / `_pressed` for the states the art has, the empty `glyph.<name>`; and the pack file each plate came from. A kept pack frame is opaque and at the master size as it is."""
     found = {state: pack_frame(pack, rows, b, number) for state, number in b.frames.items()}
@@ -199,7 +315,7 @@ def button_parts(pack: Path, rows: dict[tuple[str, int], str], b: Small) -> tupl
     for state in b.frames:
         frame, path = found[state]  # type: ignore[misc]
         ident = f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"
-        parts[ident] = resample(frame, *b.master)
+        parts[ident] = analytic_alpha(frame, b.units, b.master) if b.family == "pack" else resample(frame, *b.master)
         sources[ident] = path
     parts[f"glyph.{b.name}"] = Image.blank(*b.master)
     return parts, sources
@@ -516,12 +632,76 @@ INK_REST = (100, 66, 24)
 INK_HOT = (0, 0, 0)
 INK_HOT_GROW = 0.4
 INK_HOT_GAIN = 1.25
+# ARC-UI-5087 (owner chose C, 2026-12-20): the original's hover and pressed ink is a black-brown core with a warm orange-brown rim on both sides, so the black stroke above (INK_HOT, INK_HOT_GROW, INK_HOT_GAIN: the ARC-UI-4386 look, still used
+# when `INK_HOT_RIM` is None) is replaced by two layers on the same path: a rim layer `rim_width` units wide in `rim_colour` at alpha `rim_alpha` (0..1) under a core layer `core_width` units wide in `core_colour`; the hot shifts, no grow and no gain.
+# The values were fitted on proxy renders to the original's pixel classes (core 3,2,1; rim 142,88,42) and measured in the game at 2560 x 1440, 1920 x 1080 and 1024 x 768: core and rim mean RGB within 4 to 15 and 3 to 24 levels of the original's
+# (the black stroke: 16 to 39 and 30 to 41); ink mass 0.90 to 1.08 of the original's (the black stroke: 1.12 to 1.38). At 2560 x 1440 it reads a little paler than the original (mass 0.90 and 0.92); the rim is one warm brown on both sides, where the original's is dark red outside and orange-yellow on the lit inside.
+INK_HOT_RIM: dict | None = {"core_width": 0.9, "core_colour": (3, 2, 1), "rim_width": 1.5, "rim_colour": (142, 88, 42), "rim_alpha": 1.0}
 # ARC-UI-4330: the arrows' place, in units of the art's box. Fitted in the game: the arrow's rendered alpha against the original art's frame drawn in the same capture (the window view's pixel snap is common to both), normalised correlation of ink darkness over
 # pixel offsets with a parabolic refinement, idle, hover and pressed, at 2560 x 1440, 1920 x 1080 and 1024 x 768. The box-placed ink stood 0.8 to 0.9 above (left) and 0.33 left of and 0.2 above (right) the original's; after the shift the residuals are 0.1 and under
 # for the left arrow and 0.2 and under for the right one (the fit's noise between states is 0.1). The left arrow's tip touches the canvas edge, so its x stays.
-# ARC-UI-4842: the shifts are per state, "idle" and "hot" (hover and pressed share one master), refitted on kit-drawn captures with the snap removed; the left idle x stays open, its master fills the whole box (#4882).
+# ARC-UI-4842: the shifts are per state, "idle" and "hot" (hover and pressed share one master), refitted on kit-drawn captures with the snap removed; the left idle x stays open, its master filled the whole box (closed by #4882: the left arrow is drawn by rule, INK_PATH, and its shifts are refitted in the game on that drawing: idle 0.16 / 0.15 and hot 0.11 / 0.06 units, the part of the reading the path's own fit at master level does not carry).
 INK_MOVE_LOSS = 0.02    # the share of the ink a shift may push past the canvas edge: the arrows' ink reaches the art's box edge, as the original's does
-INK_SHIFT = {"schm_larrow": {"idle": (0.0, 1.07), "hot": (0.081, 0.853)}, "schm_rarrow": {"idle": (0.524, 0.108), "hot": (0.484, 0.139)}}
+# ARC-UI-4882: the left arrow's sheet drawing differs from the original's in proportion (its head bar sat a unit above the original's while its ribbon reached the art box's bottom edge), so no shift could place all of it and
+# a warp of the drawing thinned its strokes. The left arrow is drawn by rule instead (simple geometry, the playbook's rule 2): one closed outline of vertical, horizontal and 45 degree lines and the bar of its head, stroked at
+# INK_PATH_WIDTH, fitted once on the original's hover and idle frames (blurred ink correlation, sigma 0.7 unit, the footprint kept inside the box). Values in the art's units: a the head's left stem x, b the ribbon's left edge x,
+# c its right edge x, step the y of the apex stem's foot, bar the y of the head's bar, drop the diagonal x - y of the head's upper right edge, up the x + y of its upper left edge, down the y - x of its lower left edge,
+# foot the y of the ribbon's lower corners, notch how far the foot's notch rises above them (2.6, a little less than the ribbon's half width: the original's V is flatter than 45 degrees, measured at 8x in the game).
+INK_PATH_WIDTH = 1.0
+INK_PATH = {"schm_larrow": {"a": 7.206, "b": 11.445, "c": 17.3, "step": 5.115, "bar": 10.883, "drop": 4.675, "up": 8.343, "down": 7.029, "foot": 20.5, "notch": 2.6},
+            "schm_rarrow": {"a": 7.406, "b": 11.445, "c": 17.45, "step": 4.915, "bar": 10.808, "drop": 4.675, "up": 8.543, "down": 6.804, "foot": 20.4, "notch": 2.6}}
+# ARC-UI-4993: the right arrow is the left one's mirror image (x -> the box width - x, the same keys), its values fitted on the original's right frames by the same blurred ink correlation with the footprint kept inside the box (in the unmirrored frame the ribbon's right edge c is at most 17.5).
+INK_PATH_MIRROR = ("schm_rarrow",)
+INK_PATH_SUPER = 4      # samples per master px side for the stroke's coverage
+# ARC-UI-4993: the right arrow is drawn by the same rule (its mirror image, INK_PATH_MIRROR) and the shifts of both arrows are refitted in the game with the correlation's parabolic vertex (a quadratic fit of the correlation within 0.4 unit of its peak, kit capture minus the original art drawn in the same capture): the idle
+# correlation of the faint rest ink is flat-topped (the peak's top varies by 0.004 over 0.3 unit), so its argmax jumps by 0.15 unit between neighbouring shifts, while the vertex follows a shift of the kit part by 0.04 unit to within 0.01 at all three sizes. Left idle y is a balance: 1920 x 1080 and 1024 x 768 draw the same baked step (x1-2) and read 0.1 apart.
+# ARC-UI-5021: the left arrow's idle y 0.195 -> 0.090 (kit minus original by idle_centre.py --frames, the stable gradient fit of ARC-UI-5008: y +0.111 / +0.103 / +0.126 -> +0.012 / -0.003 / +0.008 at 2560 x 1440, 1920 x 1080, 1024 x 768; x and the other states and the right arrow unchanged).
+# The reading depends on the fit weights (the original's idle ink has an inner hatch the kit lacks): at the defaults (reach 1.2, blur 0.7) it is within 0.05 at every size; with a wider blur (1.4) the kit still reads 0.10 to 0.25 low. The left idle x at 1024 (+0.115) is a size-wide
+# offset shared by both arrows in every state there (+0.05 to +0.11, 1920 x 1080 shares the baked step), not an idle-shift error.
+# ARC-UI-5042 (owner decision 2026-12-20: "A (now) looks better"): the idle ink stays the one stroked outline; a redrawn idle with the original's hatch (pack frame ink, B tone of the original, C tone x1.35) was built and measured on game renders at three sizes and not installed.
+# Documented limit (AC1): the left idle y spread over the fit weights (reach 0.6..1.2, blur 0.7..1.4) is -0.00 .. +0.21 (2560), -0.02 .. +0.24 (1920), +0.02 .. +0.27 (1024) for this drawing, because the original's hatch is read by the gradient fit with a deficit (a planted 0.20 shift reads back at 0.4..0.9 of itself;
+# `idle_centre.py --frames DIR --planted`, method limit 0.055 / 0.06 / 0.09 unit); the defaults read within 0.03. Hatched variants narrowed the spread to 0.01..0.10 but only 2560 stayed within 0.05 at every weight (right arrow idle y up to 0.17 at 1024). Stroke weight against the original (2560 left, original / this drawing): mass per length 80 / 80,
+# peak ink 103 / 72, equivalent width 0.78 / 1.11 unit (this drawing is about 40 % wider and 30 % paler at the peak; the hatched C came within 0.87..1.10 of the original in peak, 0.93..1.11 in width and 0.93..1.08 in mass).
+INK_SHIFT = {"schm_larrow": {"idle": (0.15, 0.09), "hot": (0.11, 0.04)}, "schm_rarrow": {"idle": (0.037, 0.013), "hot": (-0.019, 0.054)}}
+
+
+def path_vertices(q: dict, mirror_width: float | None = None) -> tuple[list[tuple[float, float]], tuple[tuple[float, float], tuple[float, float]]]:
+    """The closed outline of the left arrow (apex, down its stem, the step, the head's upper right edge, the ribbon's right edge, the ribbon's notched foot, its left edge, the head's bar and lower left edge, the tip) and the
+    bar's right half, from the `INK_PATH` values (mirrored in the box's width when `mirror_width` is given, the right arrow)."""
+    a, b, c, y1, yb, d = q["a"], q["b"], q["c"], q["step"], q["bar"], q["drop"]
+    up, down, foot = q["up"], q["down"], q["foot"]
+    outline = [(a, up - a), (a, y1), (y1 + d, y1), (c, c - d), (c, foot), ((b + c) / 2, foot - q["notch"]), (b, foot), (b, yb), (a, yb), (a, a + down), ((up - down) / 2, (up + down) / 2)]
+    bar = ((b, yb), (yb + d, yb))
+    if mirror_width is not None:
+        outline = [(mirror_width - x, y) for x, y in outline]
+        bar = tuple((mirror_width - x, y) for x, y in bar)
+    return outline, bar
+
+
+def path_alpha(q: dict, units: tuple[int, int], master: tuple[int, int], colour: tuple[int, int, int], width: float = INK_PATH_WIDTH, mirror: bool = False) -> Image:
+    """The stroked `INK_PATH` outline as a layer of one colour: each master px takes the share of its samples within half the width of the path (round joins and ends)."""
+    outline, bar = path_vertices(q, units[0] if mirror else None)
+    segments = [(outline[i], outline[(i + 1) % len(outline)]) for i in range(len(outline))] + [bar]
+    kx, ky = master[0] / units[0], master[1] / units[1]
+    n = INK_PATH_SUPER
+    half2 = (width / 2) ** 2
+    out = Image.blank(*master)
+    for y in range(master[1]):
+        for x in range(master[0]):
+            hit = 0
+            for j in range(n):
+                py = (y + (j + 0.5) / n) / ky
+                for i in range(n):
+                    px = (x + (i + 0.5) / n) / kx
+                    for (ax, ay), (bx, by) in segments:
+                        dx, dy = bx - ax, by - ay
+                        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+                        if (px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2 <= half2:
+                            hit += 1
+                            break
+            if hit:
+                out.data[(y * master[0] + x) * 4:(y * master[0] + x) * 4 + 4] = bytes((*colour, round(255 * hit / (n * n))))
+    return out
 
 
 def cells_box(frame: Image, keep) -> tuple[int, int, int, int]:
@@ -794,6 +974,37 @@ def grown(image: Image, radius: float, gain: float, colour: tuple[int, int, int]
     return out
 
 
+def over_layer(top: Image, bottom: Image) -> Image:
+    """The layer `top` over the layer `bottom` (straight alpha, same size): the colour of each pixel is the alpha-weighted mix, the alpha the usual union."""
+    out = Image.blank(top.w, top.h)
+    for i in range(0, len(top.data), 4):
+        ta, ba = top.data[i + 3] / 255.0, bottom.data[i + 3] / 255.0
+        a = ta + ba * (1 - ta)
+        if a <= 0:
+            continue
+        out.data[i:i + 4] = bytes([min(255, round((top.data[i + k] * ta + bottom.data[i + k] * ba * (1 - ta)) / a)) for k in range(3)] + [round(255 * a)])
+    return out
+
+
+def scaled_alpha(image: Image, gain: float) -> Image:
+    """The layer with its alpha times `gain` (colour as it is)."""
+    out = Image.blank(image.w, image.h)
+    out.data[:] = image.data
+    for i in range(3, len(out.data), 4):
+        out.data[i] = min(255, round(out.data[i] * gain))
+    return out
+
+
+def hot_ink(b: Small, shift: tuple[float, float], rim: dict) -> Image:
+    """The hover and pressed ink of `INK_HOT_RIM`: the rim layer under the core layer, both on the arrow's path, moved by `shift` (units)."""
+    mirror = b.name in INK_PATH_MIRROR
+    dx, dy = (shift[k] * b.master[k] / b.units[k] for k in (0, 1))
+    layers = []
+    for width, colour in ((rim["core_width"], rim["core_colour"]), (rim["rim_width"], rim["rim_colour"])):
+        layers.append(moved(path_alpha(INK_PATH[b.name], b.units, b.master, colour, width, mirror), dx, dy, colour, INK_MOVE_LOSS))
+    return over_layer(layers[0], scaled_alpha(layers[1], rim["rim_alpha"]))
+
+
 def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tuple[int, int, int] = INK_REST, shifts: dict | None = None) -> dict[str, Image]:
     """A page arrow as ink alone, an outline with alpha and no paper: one shape from the sheet in the place of the original's ink, in `rest` (INK_REST, ARC-UI-4330) in the idle state, and black and a little wider when pointed at or pressed (ARC-UI-4386)."""
     pressed = read_frame(frames, b, b.frames["pressed"])
@@ -804,7 +1015,11 @@ def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tu
     for state in b.frames:
         colour = rest if state == "idle" else INK_HOT
         shift = (shifts or INK_SHIFT)[b.name]["idle" if state == "idle" else "hot"]
-        ink = moved(placed(ink_alpha(cell, colour), box, b.units, b.master), *(shift[k] * b.master[k] / b.units[k] for k in (0, 1)), colour, INK_MOVE_LOSS)
+        shape = path_alpha(INK_PATH[b.name], b.units, b.master, colour, mirror=b.name in INK_PATH_MIRROR) if b.name in INK_PATH else placed(ink_alpha(cell, colour), box, b.units, b.master)
+        ink = moved(shape, *(shift[k] * b.master[k] / b.units[k] for k in (0, 1)), colour, INK_MOVE_LOSS)
+        if state != "idle" and INK_HOT_RIM and b.name in INK_PATH:
+            parts[f"plate.{b.name}_{state}"] = hot_ink(b, shift, INK_HOT_RIM)
+            continue
         parts[f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"] = ink if state == "idle" else grown(ink, INK_HOT_GROW, INK_HOT_GAIN, colour)
     parts[f"glyph.{b.name}"] = Image.blank(*b.master)
     return parts
@@ -906,11 +1121,423 @@ def codex_parts(sheets: Path, buttons: list[Small], sp_variant: str = SP_VARIANT
     return parts, sources
 
 
+def pic_cell(sheet: Image, count: int, k: int, units: tuple[int, int]) -> Image:
+    """Cell `k` of `count` equal cells side by side, cut to the original's aspect about its middle (the generator's pixel size is not exact)."""
+    cw = sheet.w // count
+    want = units[0] / units[1]
+    w, h = cw, sheet.h
+    if abs(w / h - want) > 0.01 * want:
+        if w / h > want:
+            w = int(round(h * want))
+        else:
+            h = int(round(w / want))
+    x0 = k * cw + (cw - w) // 2
+    y0 = (sheet.h - h) // 2
+    out = Image(w, h, bytearray(w * h * 4))
+    for y in range(h):
+        o = ((y0 + y) * sheet.w + x0) * 4
+        out.data[y * w * 4:(y + 1) * w * 4] = sheet.data[o:o + w * 4]
+    return out
+
+
+def translate(image: Image, dx: float, dy: float) -> Image:
+    """The picture moved by (dx, dy) px (bilinear, the edge pixel repeated): a whole-frame move of a picture whose frame fills the part."""
+    out = Image(image.w, image.h, bytearray(image.data))
+    for y in range(image.h):
+        fy = min(max(y - dy, 0.0), image.h - 1.0)
+        y0 = int(fy)
+        y1 = min(y0 + 1, image.h - 1)
+        ty = fy - y0
+        for x in range(image.w):
+            fx = min(max(x - dx, 0.0), image.w - 1.0)
+            x0 = int(fx)
+            x1 = min(x0 + 1, image.w - 1)
+            tx = fx - x0
+            o = (y * image.w + x) * 4
+            for c in range(4):
+                v = (image.data[(y0 * image.w + x0) * 4 + c] * (1 - tx) + image.data[(y0 * image.w + x1) * 4 + c] * tx) * (1 - ty) \
+                    + (image.data[(y1 * image.w + x0) * 4 + c] * (1 - tx) + image.data[(y1 * image.w + x1) * 4 + c] * tx) * ty
+                out.data[o + c] = int(round(v))
+    return out
+
+
+def bevel_fit(image: Image, original: Image, units: float = 2.0) -> Image:
+    """The four edge bands of a slab (`units` wide) take the original's mean luminance band by band (the original's idle slab is lit on its top and left and dark on its bottom and right), the gain fading out over the next three px; the inside stays."""
+    w, h = image.w, image.h
+    bw = max(1, int(round(units * w / original.w)))
+    def lum(img: Image, x: int, y: int) -> float:
+        o = (y * img.w + x) * 4
+        return 0.2126 * img.data[o] + 0.7152 * img.data[o + 1] + 0.0722 * img.data[o + 2]
+    def band(img: Image, side: str, width: int) -> float:
+        total, n = 0.0, 0
+        for y in range(img.h):
+            for x in range(img.w):
+                if (side == "top" and y < width) or (side == "bottom" and y >= img.h - width) or (side == "left" and x < width) or (side == "right" and x >= img.w - width):
+                    total += lum(img, x, y)
+                    n += 1
+        return total / max(1, n)
+    ow = max(1, int(round(units)))
+    gains = {side: band(original, side, ow) / max(1e-6, band(image, side, bw)) for side in ("top", "bottom", "left", "right")}
+    out = Image(w, h, bytearray(image.data))
+    fade = 3
+    for y in range(h):
+        for x in range(w):
+            k = 1.0
+            for side, d in (("top", y), ("bottom", h - 1 - y), ("left", x), ("right", w - 1 - x)):
+                if d < bw + fade:
+                    t = 1.0 if d < bw else 1.0 - (d - bw + 1) / (fade + 1)
+                    k *= 1 + (gains[side] - 1) * t
+            if k != 1.0:
+                o = (y * w + x) * 4
+                for c in range(3):
+                    out.data[o + c] = min(255, int(round(out.data[o + c] * k)))
+    return out
+
+
+def _tone_stats(image: Image) -> tuple[list[float], list[float]]:
+    """Mean colour and the sorted luminance of the pixels that are at least half covered."""
+    sums = [0.0, 0.0, 0.0]
+    lum: list[float] = []
+    for i in range(0, len(image.data), 4):
+        if image.data[i + 3] >= 128:
+            r, g, b = image.data[i], image.data[i + 1], image.data[i + 2]
+            sums[0] += r
+            sums[1] += g
+            sums[2] += b
+            lum.append(0.2126 * r + 0.7152 * g + 0.0722 * b)
+    n = max(1, len(lum))
+    lum.sort()
+    return [v / n for v in sums], lum
+
+
+def tone_match(image: Image, original: Image) -> Image:
+    """The picture's tone moved to the original's (the owner saw a different tone and too little metal sheen in the pack frames, 2026-12-22): a gain per channel gives the original's mean colour, then the luminance above the median is stretched so that its 95th percentile is the original's (the sheen). Shape and texture stay."""
+    mean_i, lum_i = _tone_stats(image)
+    mean_o, lum_o = _tone_stats(original)
+    gain = [min(1.8, max(0.7, mean_o[c] / max(1e-6, mean_i[c]))) for c in range(3)]
+    out = Image(image.w, image.h, bytearray(image.data))
+    for i in range(0, len(out.data), 4):
+        for c in range(3):
+            out.data[i + c] = min(255, int(round(out.data[i + c] * gain[c])))
+    mean_m, lum_m = _tone_stats(out)
+    n_m, n_o = len(lum_m), len(lum_o)
+    if not n_m or not n_o:
+        return out
+    med = lum_m[n_m // 2]
+    p95_m, p95_o = lum_m[int(0.95 * n_m)], lum_o[int(0.95 * n_o)]
+    if p95_m - med < 1e-3:
+        return out
+    f = min(2.5, max(1.0, (p95_o - med) / (p95_m - med)))
+    for i in range(0, len(out.data), 4):
+        r, g, b = out.data[i], out.data[i + 1], out.data[i + 2]
+        ll = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        if ll > med and ll > 0:
+            k = (med + (ll - med) * f) / ll
+            out.data[i], out.data[i + 1], out.data[i + 2] = min(255, int(round(r * k))), min(255, int(round(g * k))), min(255, int(round(b * k)))
+    return out
+
+
+def _item_weight(r: int, g: int, b: int) -> float:
+    """1 for a pixel that is not the one-colour glow (metal, brass), 0 for a pixel of the glow (one channel dominates), a ramp between."""
+    dom = max(r, g, b) / (sorted((r, g, b))[1] + 1.0)
+    return min(1.0, max(0.0, (2.2 - dom) / 0.8))
+
+
+def tone_match_split(image: Image, original: Image) -> Image:
+    """`tone_match` for an object on a glow: the object (pixels by `_item_weight`) and the glow each get their own per-channel gain to the original's mean colour of that region, and the object's luminance above its median is stretched to the original object's 95th percentile."""
+    def region(img: Image):
+        sums = [0.0, 0.0, 0.0]
+        wsum = 0.0
+        lum = []
+        for i in range(0, len(img.data), 4):
+            if img.data[i + 3] >= 128:
+                w = _item_weight(img.data[i], img.data[i + 1], img.data[i + 2])
+                wsum += w
+                for c in range(3):
+                    sums[c] += w * img.data[i + c]
+                if w > 0.5:
+                    lum.append(0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2])
+        return [v / max(1e-6, wsum) for v in sums], sorted(lum)
+    def rest(img: Image):
+        sums = [0.0, 0.0, 0.0]
+        wsum = 0.0
+        for i in range(0, len(img.data), 4):
+            if img.data[i + 3] >= 128:
+                w = 1.0 - _item_weight(img.data[i], img.data[i + 1], img.data[i + 2])
+                wsum += w
+                for c in range(3):
+                    sums[c] += w * img.data[i + c]
+        return [v / max(1e-6, wsum) for v in sums]
+    item_i, lum_i = region(image)
+    item_o, lum_o = region(original)
+    glow_i, glow_o = rest(image), rest(original)
+    gi = [min(2.2, max(0.5, item_o[c] / max(1e-6, item_i[c]))) for c in range(3)]
+    gg = [min(2.2, max(0.5, glow_o[c] / max(1e-6, glow_i[c]))) for c in range(3)]
+    out = Image(image.w, image.h, bytearray(image.data))
+    for i in range(0, len(out.data), 4):
+        w = _item_weight(out.data[i], out.data[i + 1], out.data[i + 2])
+        for c in range(3):
+            out.data[i + c] = min(255, int(round(out.data[i + c] * (w * gi[c] + (1 - w) * gg[c]))))
+    _, lum_m = region(out)
+    if lum_m and lum_o:
+        med = lum_m[len(lum_m) // 2]
+        p_m, p_o = lum_m[int(0.95 * len(lum_m))], lum_o[int(0.95 * len(lum_o))]
+        if p_m - med > 1e-3:
+            f = min(2.5, max(1.0, (p_o - med) / (p_m - med)))
+            for i in range(0, len(out.data), 4):
+                r, g, b = out.data[i], out.data[i + 1], out.data[i + 2]
+                ll = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                w = _item_weight(r, g, b)
+                if ll > med and ll > 0 and w > 0:
+                    k = 1 + w * ((med + (ll - med) * f) / ll - 1)
+                    out.data[i], out.data[i + 1], out.data[i + 2] = min(255, int(round(r * k))), min(255, int(round(g * k))), min(255, int(round(b * k)))
+    return out
+
+
+def patch_mean(image: Image, box: tuple, units: tuple) -> list[float]:
+    x0, y0, x1, y1 = (int(round(box[0] * image.w / units[0])), int(round(box[1] * image.h / units[1])), int(round(box[2] * image.w / units[0])), int(round(box[3] * image.h / units[1])))
+    sums = [0.0, 0.0, 0.0]
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            o = (y * image.w + x) * 4
+            for c in range(3):
+                sums[c] += image.data[o + c]
+    n = max(1, (x1 - x0) * (y1 - y0))
+    return [v / n for v in sums]
+
+
+def patch_tone(image: Image, original: Image, box: tuple, feather: float = 3.0) -> Image:
+    """The mean colour of the item patch moves to the original's by a gain per channel (texture, collar and lapels stay), weighted 1 inside the box and fading to 0 over `feather` units outside."""
+    units = (original.w, original.h)
+    target = patch_mean(original, box, units)
+    now = patch_mean(image, box, units)
+    gain = [target[c] / max(1e-6, now[c]) for c in range(3)]
+    out = Image(image.w, image.h, bytearray(image.data))
+    sx, sy = image.w / units[0], image.h / units[1]
+    for y in range(image.h):
+        uy = (y + 0.5) / sy
+        dy = max(box[1] - uy, uy - box[3], 0.0)
+        for x in range(image.w):
+            ux = (x + 0.5) / sx
+            d = max(max(box[0] - ux, ux - box[2], 0.0), dy)
+            w = 1.0 if d <= 0 else max(0.0, 1.0 - d / feather)
+            if w > 0:
+                o = (y * image.w + x) * 4
+                for c in range(3):
+                    out.data[o + c] = min(255, int(round(out.data[o + c] * (1 + w * (gain[c] - 1)))))
+    return out
+
+
+def pic_parts(sheets: Path, frames: Path, buttons: list[Small]) -> tuple[dict[str, Image], dict[str, Path]]:
+    """`plate.<name>[_hover|_pressed]` of every picture button: a cell of its Codex sheet at the master size; a cut-out art (the original's frame has transparent cells) takes the alpha of the original's own cell mask, smoothed. The empty `glyph.<name>`."""
+    parts: dict[str, Image] = {}
+    sources: dict[str, Path] = {}
+    for b in buttons:
+        path = sheet_path(sheets, f"pic-{b.name}")
+        sheet = pngio.read(path)
+        cells = PIC_CELLS.get(b.name) or {state: i for i, state in enumerate(b.frames)}
+        count = max(cells.values()) + 1
+        for state, number in b.frames.items():
+            ident = f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"
+            image = resample(pic_cell(sheet, count, cells[state], b.units), *b.master)
+            shift = PIC_SHIFT.get((b.name, state)) or PIC_SHIFT.get(b.name)
+            if shift:
+                image = translate(image, shift[0] * b.master[0] / b.units[0], shift[1] * b.master[1] / b.units[1])
+            original = read_frame(frames, b, number)
+            if any(original.data[i] < 255 for i in range(3, len(original.data), 4)):
+                mask = [[original.pixel(x, y)[3] / 255.0 for x in range(b.units[0])] for y in range(b.units[1])]
+                alpha = analytic_mask(mask, b.units, b.master)
+                for y in range(b.master[1]):
+                    for x in range(b.master[0]):
+                        image.data[(y * b.master[0] + x) * 4 + 3] = alpha[y][x]
+            else:
+                for i in range(3, len(image.data), 4):
+                    image.data[i] = 255
+            image = tone_match_split(image, original) if b.name in PIC_ITEM_SPLIT else tone_match(image, original)
+            if b.name == "trap_button":
+                image = bevel_fit(image, original)
+            if b.name in PIC_PATCH:
+                image = patch_tone(image, original, PIC_PATCH[b.name])
+            parts[ident] = image
+            sources[ident] = path
+        parts[f"glyph.{b.name}"] = Image.blank(*b.master)
+    return parts, sources
+
+
+# --- the lamp family (ARC-UI-3305): one Codex lens, fitted to the original's lattice and octagon; the lit lens by the original's own gain ---------------------------------
+
+LAMP_CELLS = 14                          # the original's lattice: 14 x 14 cells of one original pixel each
+LAMP_CUT = 4.0                           # cells: each corner of the octagon is cut by this much (measured on the original's lens: a flat side of 6 cells)
+LAMP_DARK = (38, 10, 11)                 # the original's two cell colours (the dark and the light one), measured on the unlit lens
+LAMP_LIGHT = (58, 10, 13)
+LAMP_GAIN = (6.8, 3.4, 1.5)              # the lit lens = the unlit one times 1 + a * exp(-(r / s) ** p), r in cells from the glow's middle, a channel clamped at 255 (fitted on the original's 183 over 182: rms 0.09)
+LAMP_GLOW = (6.25, 6.75)                 # cells: the middle of the original's glow in its 14 x 14 frame (fitted; it lies 0.75 cell left and 0.25 cell above the frame's middle, the lens's own middle is the frame's)
+LAMP_SUPER = 8                           # the plate is drawn at this many times its size and reduced, so the octagon's edge and the cells' edges are exact
+LAMP_STEP = 10                           # a lattice step of the generated lens counts when the two sums of a pixel differ by more than this
+
+
+def lattice_run(lines: list[float], cells: int) -> list[float]:
+    """The `cells + 1` consecutive boundaries of a lattice among the (collapsed) transition positions of one line: spacings within 8 % of the median spacing."""
+    gaps = sorted(b - a for a, b in zip(lines, lines[1:]))
+    if len(gaps) < cells:
+        raise SmallError(f"the lamp sheet's lattice has {len(lines)} boundaries on a line, {cells + 1} are needed")
+    pitch = gaps[len(gaps) // 2]
+    best: list[float] = []
+    run = [lines[0]]
+    for a, b in zip(lines, lines[1:]):
+        if abs((b - a) - pitch) <= 0.08 * pitch:
+            run.append(b)
+        else:
+            best, run = (run if len(run) > len(best) else best), [b]
+    best = run if len(run) > len(best) else best
+    if len(best) < cells + 1:
+        raise SmallError(f"the lamp sheet's lattice has a run of {len(best)} boundaries, {cells + 1} are needed")
+    return best[:cells + 1]
+
+
+def lattice_lines(sums: list[int]) -> list[float]:
+    """The positions where a line of luminance sums steps (a step of one or two pixels is one boundary, at its middle)."""
+    steps = [i for i in range(1, len(sums)) if abs(sums[i] - sums[i - 1]) > LAMP_STEP]
+    out: list[float] = []
+    for i in steps:
+        if out and i - out[-1][1] <= 2:
+            out[-1][1] = i
+        else:
+            out.append([i, i])
+    return [(a + b) / 2 for a, b in out]
+
+
+def lamp_box(sheet: Image) -> tuple[float, float, float, float]:
+    """The box of the generated lens that holds exactly `LAMP_CELLS` x `LAMP_CELLS` cells: x0, y0, x1, y1 in px, from the steps along the middle row and the middle column."""
+    cx, cy = sheet.w // 2, sheet.h // 2
+    xs = lattice_run(lattice_lines([sum(sheet.pixel(x, cy + 7)[:3]) for x in range(sheet.w)]), LAMP_CELLS)
+    ys = lattice_run(lattice_lines([sum(sheet.pixel(cx + 7, y)[:3]) for y in range(sheet.h)]), LAMP_CELLS)
+    return xs[0], ys[0], xs[-1], ys[-1]
+
+
+def crop_box(image: Image, box: tuple[float, float, float, float], w: int, h: int) -> Image:
+    """The box of the picture (px, fractions allowed) at w x h by area-weighted averaging of the exact box (every source pixel counts by its overlap; the magenta ground does not count)."""
+    x0, y0, x1, y1 = box
+    out = Image(w, h, bytearray(w * h * 4))
+    sx, sy = (x1 - x0) / w, (y1 - y0) / h
+    for y in range(h):
+        ya, yb = y0 + y * sy, y0 + (y + 1) * sy
+        for x in range(w):
+            xa, xb = x0 + x * sx, x0 + (x + 1) * sx
+            acc, wsum = [0.0, 0.0, 0.0], 0.0
+            for iy in range(int(ya), int(math.ceil(yb))):
+                wy = min(yb, iy + 1) - max(ya, iy)
+                for ix in range(int(xa), int(math.ceil(xb))):
+                    wt = wy * (min(xb, ix + 1) - max(xa, ix))
+                    p = image.pixel(ix, iy)
+                    if p[0] - p[1] > 40 and p[2] - p[1] > 40:      # the flat magenta ground and its pink edge are no lens
+                        continue
+                    acc[0] += p[0] * wt
+                    acc[1] += p[1] * wt
+                    acc[2] += p[2] * wt
+                    wsum += wt
+            o = (y * w + x) * 4
+            out.data[o:o + 4] = bytes([*(int(round(a / wsum)) if wsum else 0 for a in acc), 255])
+    return out
+
+
+def lamp_colours(sheet: Image, box: tuple[float, float, float, float]) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
+    """The two cell colours of the generated lens: the means of a small window at the middle of each cell of its lattice box that lies inside the octagon, the darker class and the lighter class (by the sum of the channels)."""
+    x0, y0, x1, y1 = box
+    classes: list[list[tuple]] = [[], []]
+    for cy in range(LAMP_CELLS):
+        for cx in range(LAMP_CELLS):
+            if abs(cx - (LAMP_CELLS - 1) / 2) + abs(cy - (LAMP_CELLS - 1) / 2) > LAMP_CELLS / 2 - 1:      # the corner cells lie outside the octagon (the ground)
+                continue
+            mx, my = int(x0 + (cx + 0.5) * (x1 - x0) / LAMP_CELLS), int(y0 + (cy + 0.5) * (y1 - y0) / LAMP_CELLS)
+            classes[(cx + cy) % 2].extend(tuple(sheet.pixel(mx + dx, my + dy)[:3]) for dx in range(-3, 4) for dy in range(-3, 4))
+    mean = lambda part: tuple(int(round(sum(p[c] for p in part) / len(part))) for c in range(3))
+    first, second = mean(classes[0]), mean(classes[1])
+    return (first, second) if sum(first) <= sum(second) else (second, first)
+
+
+def recoloured(lens: Image, generated: tuple, dark: tuple[int, int, int], light: tuple[int, int, int]) -> Image:
+    """The lens with the original's two cell colours: each channel is moved so that the generated dark colour becomes `dark` and, where the two generated colours differ in the channel, the light one `light` (rule E, the colours are the original's)."""
+    gd, gl = generated
+    out = Image(lens.w, lens.h, bytearray(lens.data))
+    for c in range(3):
+        k = (light[c] - dark[c]) / (gl[c] - gd[c]) if abs(gl[c] - gd[c]) >= 4 else 1.0
+        for i in range(c, len(out.data), 4):
+            out.data[i] = max(0, min(255, int(round(dark[c] + (out.data[i] - gd[c]) * k))))
+    return out
+
+
+def lamp_octagon(w: int, h: int, cut: float = LAMP_CUT, cells: int = LAMP_CELLS) -> list[float]:
+    """The coverage (0..1) of the regular-ish octagon of the lens (every side touches the plate, each corner cut by `cut` cells) at w x h, by `LAMP_SUPER` x `LAMP_SUPER` samples a pixel."""
+    half = cells / 2
+    out = [0.0] * (w * h)
+    n = LAMP_SUPER
+    for y in range(h):
+        for x in range(w):
+            hit = 0
+            for sy in range(n):
+                dy = abs(((y + (sy + 0.5) / n) / h - 0.5) * cells)
+                for sx in range(n):
+                    dx = abs(((x + (sx + 0.5) / n) / w - 0.5) * cells)
+                    if dx + dy <= 2 * half - cut:
+                        hit += 1
+            out[y * w + x] = hit / (n * n)
+    return out
+
+
+def lamp_off(sheet: Image, frame: Image, master: tuple[int, int]) -> Image:
+    """The unlit lens plate: the generated lens cut to its 14 x 14 cells, reduced to the master size, in the original's two cell colours (the dark cell at the top left as in the original's lattice: even cell sum = dark), the octagon of the original as the alpha."""
+    box = lamp_box(sheet)
+    w, h = master
+    lens = crop_box(sheet, box, w, h)
+    dark, light = (frame.pixel(4, 4)[:3], frame.pixel(5, 4)[:3])        # the original's cells: (x + y) even = dark
+    lens = recoloured(lens, lamp_colours(sheet, box), tuple(dark), tuple(light))
+    cell = [lens.pixel(int(w * (c + 0.5) / LAMP_CELLS), int(h * 6.5 / LAMP_CELLS))[:3] for c in (6, 7)]      # the cells (6, 6) and (7, 6) beside the middle: the original's (6, 6) is even, dark
+    if sum(cell[0]) > sum(cell[1]):                                   # the dark cell must be the even one (the original's (0, 0) is even); mirror otherwise
+        lens = Image(w, h, bytearray(b"".join(bytes(lens.data[(y * w + (w - 1 - x)) * 4:(y * w + (w - 1 - x)) * 4 + 4]) for y in range(h) for x in range(w))))
+    cover = lamp_octagon(w, h)
+    for i, c in enumerate(cover):
+        lens.data[i * 4 + 3] = int(round(255 * c))
+    return lens
+
+
+def lamp_gain(r: float) -> float:
+    a, s, p = LAMP_GAIN
+    return 1 + a * math.exp(-((r / s) ** p))
+
+
+def lamp_on(off: Image, units: tuple[int, int]) -> Image:
+    """The lit lens: the unlit plate times the original's gain by the distance from the middle (in cells), each channel clamped at 255; the alpha is the unlit plate's."""
+    out = Image(off.w, off.h, bytearray(off.data))
+    for y in range(off.h):
+        for x in range(off.w):
+            r = math.hypot((x + 0.5) / off.w * units[0] - LAMP_GLOW[0], (y + 0.5) / off.h * units[1] - LAMP_GLOW[1])
+            g = lamp_gain(r)
+            o = (y * off.w + x) * 4
+            for c in range(3):
+                out.data[o + c] = min(255, int(round(off.data[o + c] * g)))
+    return out
+
+
+def lamp_parts(sheets: Path, frames: Path, lamps: list[Small]) -> tuple[dict[str, Image], dict[str, Path]]:
+    """`plate.hktshoff` (the fitted lens) and `plate.hktshon` (the same lit by rule); a lamp has no glyph, hover or pressed layer."""
+    path = sheet_path(sheets, "lamp")
+    sheet = pngio.read(path)
+    parts: dict[str, Image] = {}
+    sources: dict[str, Path] = {}
+    off_b = button_named("hktshoff")
+    off = lamp_off(sheet, read_frame(frames, off_b, 0), off_b.master)
+    for b in lamps:
+        parts[f"plate.{b.name}"] = off if b.name == "hktshoff" else lamp_on(off, b.units)
+        sources[f"plate.{b.name}"] = path
+    return parts, sources
+
+
 def build_parts(args: argparse.Namespace, buttons: list[Small]) -> tuple[dict[str, Image], dict[str, Path | None]]:
     """All parts of the buttons by family: `rect` from the pack's frames, `paper` and `ink` from their Codex sheets, `wedge` by rule on the plate of the Codex sheet `ol`, `dome` by rule from the round plate of #3202, `codex` from the generated sheets. The source file of each part (None for a part made by rule)."""
     parts: dict[str, Image] = {}
     sources: dict[str, Path | None] = {}
-    rect = [b for b in buttons if b.family == "rect"]
+    rect = [b for b in buttons if b.family in ("rect", "pack")]
     if rect:
         rows = pack_index(args.pack)
         for b in rect:
@@ -937,6 +1564,16 @@ def build_parts(args: argparse.Namespace, buttons: list[Small]) -> tuple[dict[st
                 p = ink_parts(frames, sheet_image, b, ink_trim(path, b.name))
         parts.update(p)
         sources.update({ident: None if ident.startswith("glyph.") else path for ident in p})
+    lamps = [b for b in buttons if b.family == "lamp"]
+    if lamps:
+        p, src = lamp_parts(sheets, args.frames or args.local_root / "census" / "frames", lamps)
+        parts.update(p)
+        sources.update(src)
+    pics = [b for b in buttons if b.family == "pic"]
+    if pics:
+        p, src = pic_parts(sheets, args.frames or args.local_root / "census" / "frames", pics)
+        parts.update(p)
+        sources.update(src)
     codex = [b for b in buttons if b.family == "codex"]
     if codex:
         p, src = codex_parts(sheets, codex, args.sp_variant)
@@ -949,7 +1586,7 @@ def owner_of(ident: str) -> Small:
     """The button a part id (`plate.<name>`, `plate.<name>_hover`, `plate.<name>_pressed`, `glyph.<name>`) belongs to."""
     name = ident.split(".", 1)[1]
     for suffix in ("_hover", "_pressed"):
-        if name.endswith(suffix) and any(b.name == name[:-len(suffix)] for b in (*SMALL, *GENERATED)):
+        if name.endswith(suffix) and any(b.name == name[:-len(suffix)] for b in (*SMALL, *GENERATED, *LAMPS, *PICS)):
             name = name[:-len(suffix)]
     return button_named(name)
 
@@ -958,10 +1595,13 @@ def owner_of(ident: str) -> Small:
 
 RULES = {
     "rect": "pack-first (owner 2026-11-25): the old HD pack's frame of this state at the master size, opaque (kept by the owner: the stone Add / Remove and the follower arrows)",
+    "pack": "pack-first (owner 2026-12-21, ARC-UI-3306): the old HD pack's frame of this state at the master size as it is, no Codex; opaque where the pack's frame is, else an analytic alpha (the pack's stair-stepped cell mask, smoothed)",
     "paper": "Codex and rules (owner 2026-11-26, ARC-UI-3272): Codex stone, on it the Codex torn parchment (cut from magenta, toned by rule) and the Codex symbol; hover = the lit symbol, solid as in the original; pressed = the hover look one original cell lower inside a black line, its top row dimmed as the original's; the visible stone has the original's mean colour",
     "ink": "Codex and rules (owner 2026-11-26, ARC-UI-3272): the arrow's ink drawn on white, the alpha taken from it, put in the place of the original's ink; each state in the colour of the original's ink cells",
     "wedge": "by rule (owner 2026-11-26, ARC-UI-3272): the olive Codex plate of #3323 without its symbol, cut to the button's shape (pressed in by the original's own darkening), and a straight-edged triangle of the original's red cells",
     "dome": "by rule (owner 2026-11-25): the accepted round face of #3202 + the brass ring of the sockets (#2481) + the symbol by rule E from the original's own frames, states as in #3202",
+    "lamp": "Codex and rules (ARC-UI-3305): the unlit lens plate is one Codex item cut to the original's 14 x 14 lattice, in the original's cell colours and octagon; the lit lens is the unlit one times the original's gain by the distance from the middle",
+    "pic": "Codex redraw (owner 2026-12-22, ARC-UI-3306): the original as the image to edit and the old HD pack's frame as a hint, the picture of each look cut from its sheet and reduced to the master size; a cut-out art has the alpha of the original's own cell mask, smoothed",
     "codex": "generated (owner 2026-11-25): a sheet of cells from Codex, original and neighbouring pack frames as input, cut and reduced to the master size",
 }
 
@@ -990,11 +1630,11 @@ def record_of(ident: str, b: Small, source: Path | None, image_path: Path, args:
         "sha256": button_kit.sha256_file(image_path),
         "date": datetime.date.today().isoformat(),
     }
-    if source is not None and b.family == "rect":
+    if source is not None and b.family in ("rect", "pack"):
         record["source"] = {"pack": args.pack.name, "file": str(source.relative_to(args.pack)), "sha256": button_kit.sha256_file(source)}
     elif source is not None:
         record["source"] = sheet_record(source)
-        if b.family in ("paper", "ink", "wedge"):
+        if b.family in ("paper", "ink", "wedge", "lamp", "pic"):
             record["source"]["frames"] = b.folder
         if b.family == "paper":
             for key, name in (("paper", PAPER_PIECE), ("slab", PAPER_SLAB)):
@@ -1012,15 +1652,15 @@ def need_magick() -> None:
 
 def cmd_plan(args: argparse.Namespace) -> int:
     manifest = {r["id"]: r for r in json.loads(MANIFEST.read_text(encoding="utf-8"))["parts"]}
-    rows = pack_index(args.pack) if args.pack.joinpath("index.tsv").is_file() or any(b.family == "rect" for b in SMALL) else {}
+    rows = pack_index(args.pack) if args.pack.joinpath("index.tsv").is_file() or any(b.family in ("rect", "pack") for b in (*SMALL, *PACKED)) else {}
     bad = 0
-    for b in (*SMALL, *GENERATED):
+    for b in (*SMALL, *GENERATED, *LAMPS, *PICS):
         row = manifest.get(f"plate.{b.name}")
         have = [state for state, number in b.frames.items() if (b.name, number) in rows]
-        ok = row is not None and row["size"] == list(b.master) and (len(have) == len(b.frames) if b.family == "rect" else True)
+        ok = row is not None and row["size"] == list(b.master) and (len(have) == len(b.frames) if b.family in ("rect", "pack") else True)
         bad += 0 if ok else 1
         print(f"plate.{b.name:24s} art {b.art}  {b.family:6s} {b.units[0]:>2} x {b.units[1]:<2} -> {b.master[0]} x {b.master[1]}  states {','.join(b.frames):22s} {'ok' if ok else 'CHECK'}")
-    print(f"SMALL KIT plan {'PASS' if not bad else 'FAIL'} ({len(SMALL)} pack, rule and cut-out buttons, {len(GENERATED)} sheet buttons)")
+    print(f"SMALL KIT plan {'PASS' if not bad else 'FAIL'} ({len(SMALL)} pack, rule and cut-out buttons, {len(GENERATED)} sheet buttons, {len(LAMPS)} lamps, {len(PICS)} Codex pictures)")
     return 0 if not bad else 1
 
 
@@ -1062,7 +1702,8 @@ def face(parts: dict[str, Image], b: Small, state: str) -> Image:
     """The button as the runtime shows it: the plate, the glyph over it, over both the overlay of the state (a full frame of a pack or sheet part replaces the idle plate)."""
     out = Image.blank(*b.master)
     over(out, parts[f"plate.{b.name}"], 0, 0)
-    over(out, parts[f"glyph.{b.name}"], 0, 0)
+    if f"glyph.{b.name}" in parts:                       # a lamp has no glyph layer
+        over(out, parts[f"glyph.{b.name}"], 0, 0)
     if state != "idle":
         over(out, parts[f"plate.{b.name}_{state}"], 0, 0)
     return out

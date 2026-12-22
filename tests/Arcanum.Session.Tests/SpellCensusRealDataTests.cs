@@ -109,7 +109,7 @@ public sealed class SpellCensusRealDataTests
     /// <summary>ARC-MAGIC-061: the viewer wires the use-script host as the cast host's <see cref="SessionSpellCaster.UseObject"/> (ARC-MAGIC-048, <c>AreaUseScriptHost.RunUseScript</c>); the census wires the seam with a stub that answers that a script ran (the real host answers false for the hero and for an object with no use script; the answer is only logged), so the Use component is read as ready, as the wired seam makes it.</summary>
     internal static class CensusUse
     {
-        public static bool Run(string target) => true;
+        public static bool Run(string _) => true;
     }
 
     [TestMethod, TestCategory("RealData")]

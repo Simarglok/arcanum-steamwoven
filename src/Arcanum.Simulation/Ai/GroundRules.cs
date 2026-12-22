@@ -10,6 +10,8 @@ public enum AiGroundKind
     Ammunition,
     Weapon,
     Armor,
+    /// <summary>ARC-AI-4024 (mask 0x7FE0 of the non-combat perform, 0x4AC380): every item type 5..14, and in a junk pile the item in its first slot (0x462820).</summary>
+    Any,
 }
 
 /// <summary>
@@ -139,6 +141,28 @@ public static class AiGroundRules
             if (Search(world, n, kind) is { } found) return new(AiItemSearchStop.PickupStarted, cleared, kind, found.Item, found.Pile);
         }
         return new(AiItemSearchStop.NothingStarted, cleared);
+    }
+
+    /// <summary>The non-combat perform's roll chance: 1 of 1..100 (0x4CEF00(1, 100) at 0x4AC5C7).</summary>
+    public const int AnyItemRollSides = 100;
+
+    /// <summary>
+    /// ARC-AI-4024 (the tail of the non-combat perform 0x4AC380, block 0x4AC5C7): in order a sleeping NPC stops (0x45D870), the interface callback
+    /// (0x460C20, <see cref="IAiItemSearchWorld.InterfaceHoldsObject"/>) reporting a partner window stops, then a 1 of 1..100 roll calls the search 0x4A8F90 with the
+    /// mask 0x7FE0 (<see cref="AiGroundKind.Any"/>). Unlike the pipeline's search 0x4A8E70 it tests no blindness and no look-for bit, and no goal;
+    /// a monstrous NPC finds nothing. The answer is the item a started pickup is on, or null.
+    /// </summary>
+    public static AiItemSearchResult PickUpAnyItem(IAiItemSearchWorld world, IAiRollSource rolls, string npc)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(rolls);
+        var n = Get(world, npc);
+        if (n.Asleep) return new(AiItemSearchStop.Asleep, DangerFlags.None);
+        if (world.InterfaceHoldsObject) return new(AiItemSearchStop.InterfaceBusy, DangerFlags.None);
+        if (rolls.Roll(AiRollPurpose.AnyItemPickupRoll, 1, AnyItemRollSides) != 1) return new(AiItemSearchStop.NothingStarted, DangerFlags.None);
+        return Search(world, n, AiGroundKind.Any) is { } found
+            ? new(AiItemSearchStop.PickupStarted, DangerFlags.None, AiGroundKind.Any, found.Item, found.Pile)
+            : new(AiItemSearchStop.NothingStarted, DangerFlags.None);
     }
 
     /// <summary>

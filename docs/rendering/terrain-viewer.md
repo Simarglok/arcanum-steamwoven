@@ -121,8 +121,10 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   The smoke stage `hd-text` runs the layout check of every choice at its size and reads one known line back per face. Files and licences: `assets/fonts/<id>/`, [packaging](../workflow/packaging.md).
 - **Start-up loading picture (ARC-UI-3501).** Between the Troika logo and movie 8 the game build shows one of the
   installed `art\splash` pictures on the movie screen, in the original's rotation by the `splash` line of `arcanum.cfg`
-  (saved when the game closes), for 3 seconds that no key ends; it shows without a movie decoder too and when the start-up
-  movies are skipped (owner decision 2026-11-28; moving the real loading under it is #3507). HD off draws the
+  (saved when the game closes), exactly while the start-up loading runs under it (ARC-UI-3507: before the logos only the settings, the
+  audio and the content the logos need; the HD pack choice, the world, the menu's art and the first load run once the picture
+  has been drawn; no minimum time, no key ends it); it shows without a movie decoder too and when the start-up
+  movies are skipped (owner decision 2026-11-28). HD off draws the
   original's 800 × 600 screen with the picture in its play view; HD on draws the pack's 16:9 redraw
   ([rules and differences](../research/startup-loading-picture.md)). Checked by unit tests and the `movies` smoke stage.
 - **Separate rendering thread (ARC-RENDER-3420).** A checkbox, off by default, stored by Play as `separateRenderThread` of the
@@ -898,8 +900,7 @@ on the pick of ARC-UI-005.
   (`Weight: N stone`) at the left and a weapon's, armour's or flagged generic item's hit points `current/maximum` at the right
   (not for a broken one). The builder is `AreaItemWindowLines` (Godot-free); the local PC's aptitude, weapon training and key count
   come from `GameSessionOwner.QueryItemViewer`, an item's units, charges and condition from the session by its entity (the fields'
-  own for an item no map entry is held by the session for). NOT READY: a key ring's own key count (the PC's is shown for every ring), the turn-based action-point preview (0x557370, which also moves the window while a preview is
-  up) and the observer other than the local PC (an item worn by another holder reads its holder). A line longer than its
+  own for an item no map entry is held by the session for). NOT READY: a key ring's own key count (the PC's is shown for every ring) and the observer other than the local PC (an item worn by another holder reads its holder). A line longer than its
   291 × 18 rectangle is drawn as the original's 0x550A10 does with the original's font art (ARC-UI-1115, OH20; the label stand-in without the game folder is not checked): broken at the rectangle's width, only the lines
   its height holds drawn (one for a font 10 to 18 rows high), the rest not drawn, no cut of characters and no second layout; a
   right-aligned text wider than its rectangle starts at the left.
@@ -2127,7 +2128,7 @@ window's frame, buttons and list are the original's with the game's art (below),
   game's art both windows draw over the 800 × 600 screen (the bars' whole factor) the strips 336 and 335 and the background 745
   between them; Save or Load (321) and Previous Screen (323) on the bottom strip, Delete (32) under the list, each idle, lit under
   the pointer and down while held, acting on a release over it with 3000 / 3001; the list's eleven rows in the art font 229 from the
-  scroll top (Up/Down keep the selected row shown, the wheel over the list scrolls, a press on a row selects it; no double press),
+  scroll top (Up/Down keep the selected row shown, the wheel over the list scrolls three rows and the original's scroll bar (arrows, thumb, track; ARC-UI-3511, [MW35](../research/ledger/ui-audio.md)) stands beside it, a press on a row selects it; no double press),
   each the save's description, "..." when too wide, the selected one gold; the save window's first row "New" (MainMenu.mes 5055) or
   the description being typed into it (only spaces: "New"; a description wider than the row shows its start and "...", and
   characters the font lacks are not drawn, though they are saved). PROJECT: a notice of the viewer's stands in the bottom strip's
@@ -2147,8 +2148,7 @@ window's frame, buttons and list are the original's with the game's art (below),
   readable details: black with 5005 in red. The toggle 747 at the screen's (499, 82) is a toggle button: a press turns it on (down,
   3000) and hides the info, the next turns it off (3001) and shows it; the display's state outlives the window while the button opens
   up, as the original. The lens 746 at the screen's (84, 51) is black when the window opens with no game behind it, from the main
-  menu ([MW34](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)); from play the original shows the world around the hero there,
-  which is not drawn yet ([#3510](https://github.com/Simarglok/arcanum-steamwoven/issues/3510)). The menu stage checks it after the row press (`ARC-UI-067 native-smoke save info PASS`: the texts at their
+  menu ([MW34](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)); from play it shows the world around the hero (ARC-UI-3510: the picture of the game view's 178 × 178 square around the hero, the source of the windows' round view, taken at half size when the window opens, drawn under the ring; the Fate smoke checks both windows from play, the menu smoke the black lens; a headless run cannot read the frame). The menu stage checks it after the row press (`ARC-UI-067 native-smoke save info PASS`: the texts at their
   places, the portrait drawn, the toggle hiding and showing them; `-info` capture); the scene stage's save window checks the black
   preview of the new-save row.
 - **Message window and hints (ARC-UI-3503,** [ledger MW33](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)): the original's
@@ -2781,12 +2781,18 @@ snapshot every refund stops at, so the five starting points can be spent and tak
   Back writes the button's hint (`MainMenu.mes` 6999 as the title, a new line, 7003 or 7002), and a refused press writes the original's
   `charedit.mes` text (ARC-UI-078) as a stored type-4 message with its sound; the 3 s rule of the log holds (a hover right after a refusal is lost), leaving a
   region or a button shows the scroll position's entry again (the original blanks the window; PROJECT, ML7), and the menu's own log goes with the window.
-  PROJECT: the controller's focus row lights Accept or Back as in the shop. NOT READY: the spell hint's college icon, cost and description on the spells
-  page (they need the game bar's texts, which the menu has not read; the page writes the spell's name; #3231) and the barter window's item hover in the opening shop (#3230). Without the
+  PROJECT: the controller's focus row lights Accept or Back as in the shop. **Spell hint (ARC-UI-3231, exe read F2 2026-12-19):** the creation editor is the
+  ordinary character sheet opened on the hero being created (menu step 0x545DF0 through 0x5597C0), so the sheet's text-bar function 0x55AE70 runs unchanged: the
+  pointer over a spell row posts the type-8 entry through 0x550750 (not a `charedit.mes` text, not the name alone), drawn by 0x5529C0 case 8 under the 3 s rule, with the
+  college's icon, the name, the spell's own minimum willpower, the cost over the draft hero (race and mastered college change it) with the maintenance, and the
+  description. The editor's spells page writes the same `AreaHoverDescriptions.SpellHint` over the draft session, with `intgame.mes` read without the bars' art
+  (`AreaGameBarTexts.LoadModule`, once a module) and the college icon from the menu's message art; without the original look or the text file the page keeps the name
+  (Steamwoven's own fallback, the original has none). Open (F2 by inference, needs the oracle or the owner's look): that the menu's creation object is the one
+  0x40DA50 returns. NOT READY: the barter window's item hover in the opening shop (#3230). Without the
   game's art (the synthetic self-tests, a game folder whose sheet or strips art does not read) the diagnostic panel above is shown as before.
   Native smoke (`menu` stage): `ARC-UI-147 native-smoke character editor art PASS` (the draft's sheet and portrait, the window's place, a refused
   `−` written as the note, the close rectangle that does not close, the spells tab, willpower's `+` by the pointer);
-  `ARC_AREA_EDITOR_CAPTURE=PATH.png` saves readbacks of the skills and spells pages (PATH-skills.png, PATH-spells.png, ignored local paths).
+  `ARC_AREA_EDITOR_CAPTURE=PATH.png` saves readbacks of the skills and spells pages and the spells hover (PATH-skills.png, PATH-spells.png, PATH-spellhint.png, ignored local paths).
 
 Self-test inside `ARC-UI-011 self-test PASS synthetic main menu`: Accept opens the editor on the dwarf's draft, `+` on
 strength, Cancel back to a new human, then Accept again, strength, a hit point, constitution `+` and `−`, the first skill, a
@@ -3128,9 +3134,14 @@ the session calls and the key). The rules and the session calls exist since ARC-
 - **Opening.** The button and the key `F` call one function: an open window closes; otherwise it opens for a living hero (a dead hero, or none, gets
   a notice in the bar's status line). Neither opens it while another interface window (sheet, inventory, logbook, schematics, sleep), the dialog,
   barter, reading, the world map, the save list, the menu or the palette owns the screen (the key is also ignored while a UI control owns input, as `S`
-  is), and a window opened by its own button or key closes it (the original's interface close paths close it with the others, 0x541710, 0x541D40 and
-  0x542200, F0 for which events call them). Space closes it and goes no further. PROJECT: it also closes when any of those covers the screen, when
-  the hero dies and when the session is replaced.
+  is). PROJECT: the opening refusal stays as it was; the original's open decision (FW5) tests neither, and whether the key filter does is not read.
+- **Closing (ARC-UI-5101, FW5).** It closes on the button, `F` and Space (Space goes no further), when the Options window, a Load or Save screen or the
+  quit question comes up (0x541D40, 0x542200, 0x541710), five seconds after the hero died (the death screen, which is the original's UI event 10 reset
+  0x57D410; a dead hero keeps it until then) and when the session is replaced (load, new game). It stays open when any other interface window, the
+  dialog, barter, loot, reading, the world map, the rest window, the Esc menu, a map change or a teleport comes up (the original's hooks never reach 0x56FC40).
+  PROJECT, stacking: the original's windows stack in creation order, so the window opened last is on top; the Fate window opened over another window is above
+  it and goes under a window opened after it (its layer 3 under the windows' layer 4), where Space is that window's; it is on top again when nothing is open over it. Every load closes it first, a failed one too (0x542200); the quit question closes it when it comes up (the original's quit event closes it at once, 0x401F3A; the viewer's question can be cancelled, which does not bring it back). Owner choice of this look: pending
+  (composite in the PR). Not read in the original: whether the key `F` acts while another window is open (the viewer ignores it then; the button works).
 - **The buttons.** A press flips a button (sound 3000 turning on, 3001 turning off; the release does nothing) and asks the session: on arms the kind
   (`ArmHeroFate`: one point is spent, a kind already armed or no point left is refused; the full heal is applied at once) and off undoes it
   (`UndoHeroFate`: the point comes back, up to 100). After each answer and each frame the buttons are set from the hero's armed kinds, so a refused
@@ -3145,7 +3156,7 @@ Tests `AreaFateWindowTests` (layout, hit areas, the lines, the toggle sounds and
 the open decision). Native smoke, a step of `ARC_AREA_MAP_SMOKE_ONLY=bar` (prints `ARC-UI-1112 native-smoke fate PASS`): after a new game the button
 opens the window at (0, 41), every button starts idle, the pointer lights a button, a press arms critical hit and gambling (points spent, 3000), the full
 heal is used at once and pops up, a press with no point left is refused and pops back, a second press undoes (the point back, 3001), an event's use of
-an armed kind pops its button, Space closes the window and `F` opens and closes it.
+an armed kind pops its button, Space closes the window and `F` opens and closes it. ARC-UI-5101: it then stays open across the inventory, the sheet and the Esc menu (stacking checked) and closes on the Options window and the Load and Save screens.
 
 ### Message log (ARC-UI-023)
 
@@ -3346,7 +3357,7 @@ A conversation reply `b:` ends the talk and opens a diagnostic barter window wit
 effectiveness and training, the merchant's reaction, price multiplier and buy list (`Listed`, `Everything`, `None`, `Emptied`), a fence and
 a buy-object script; the left column has a `Sell:` button per hero item with its sale quote, the right column a `Buy:` button per
 merchant ware (not worn, not coins) with its buy quote; a quote of 0 shows its reason (`NotDealt`, `WontSell`, `Stolen`, ...) and its
-button is disabled; a follower's window is free. A stack trades whole at the unit price × units. A trade runs through the session,
+button is disabled; a follower's window is free. A stack of more than one unit asks the quantity first (ARC-UI-3343) and trades the count asked at the unit price × units. A trade runs through the session,
 prints `sold …`/`bought … for N` with a reaction change, or `not enough money`, `won't buy (…)`, `the merchant cannot pay`, and requests
 the trade sound 8158. Like the schematic window it is modal (gate closed, clock paused, a walk stopped) and owns every key: `Escape`, a
 controller cancel or `Close` closes it. A quick load, a map change or a dead hero closes it. The inventory sources and every item
@@ -3366,7 +3377,7 @@ flags, as the loot window's; the merchant's even when a substitute container is 
 (8, 168) scrolled by the mouse wheel (largest scroll 5, or 89 for a container), the hero's grid, counts and drop and use boxes as in its
 own window, the gamble box 345 at (703, 236), and the round view at (16, 17) with art 231 (the open centres the camera on the PC). A
 merchant's item pressed and released on the hero's grid is bought, a hero's item released on the merchant's grid sold, both through the
-trades above (trade sound, messages on the quote line; PROJECT: a bought item goes to the hero's first free cells, a stack trades whole);
+trades above (trade sound, messages on the quote line; PROJECT: a bought item goes to the hero's first free cells; ARC-UI-3343: an ammunition stack of more than one unit asks the quantity in both directions);
 a right release on an item moves it to the other side the same way (IW36); anything else goes back. A pointer resting on an item puts its quote on the quote line (PROJECT text `Buy NAME: N` / `Sell NAME: N` /
 `… no price (REASON)`; the original prints a generated phrase of the merchant's); the next quote replaces a trade message, as the
 original's hover rewrites its line. A left release in the round view closes the window. ARC-UI-1120 (HK25, BW6): a pointer resting on an item first runs the item's examine script for the hero and draws its window while the bars show (the quote follows either way), and the cycle buttons 757 / 758 of the follower background switch the window to the previous or next follower ([barter runtime](../world/barter-runtime.md#follower-cycle-and-examine-arc-ui-1120)). The debug-only `Diagnostic view` switch below the frame (ARC-UI-2764)
@@ -3570,6 +3581,12 @@ the tool goes through the HUD step too (it asks for the HUD; it does not look at
 `ARC_PERF_OVERLAY_CAPTURE=<folder>` a window run saves `before.png` and `shown.png` of the viewport and, with the HUD step,
 `window-*.png` captures of the window itself (the HUD is not in the viewport's image; the window is raised for them;
 `window-start.png` only for a start with `MTL_HUD_ENABLED=1`).
+With the HUD step the run also shrinks the window to three quarters of its size, checks that the HUD was placed again for the new
+size (`window-hud-resized.png`) and restores it (ARC-DEV-3412). Checked in a 1x window on macOS 27.2.1 (a start with
+`MTL_HUD_ENABLED=1`; the 1280x800 and the resized 960x600 window each show the HUD at the right edge under the top bar). The
+placement divides the pixels by the layer's `contentsScale`, and `HudPosition` has unit tests for scale 2 and for resizes, but the
+captures on a Retina (2x) screen and after a move between screens are **not yet made**: the Mac the work ran on has only a 1x
+display (owner check, #3412). On that Mac the Ctrl+F load itself showed no HUD in the capture (#5334).
 
 ## Verification and evidence status
 

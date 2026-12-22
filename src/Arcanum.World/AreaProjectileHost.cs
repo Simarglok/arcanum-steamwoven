@@ -37,6 +37,8 @@ public sealed class AreaProjectile
     public required ProjectileShot State { get; set; }
     /// <summary>ARC-COMBAT-017: the thrown item the projectile carries, which lands where it ends; null for a weapon kept in the hand.</summary>
     public SessionThrownShot? Thrown { get; init; }
+    /// <summary>ARC-RENDER-2013 (ledger RH8): the context's weapon of the hero's shot, fixed at the shot (the original's projectile field 0x50): the prototype number of the launcher, or of the thrown item when it is a weapon object, null for none. A null record (a flight restored from a save, which does not keep it) reads the wielded weapon at the strike.</summary>
+    public ValueTuple<int?>? Weapon { get; init; }
     /// <summary>ARC-COMBAT-018: a missed throw's scatter cleared its target: it flies free to its scattered tile and ends leaving it.</summary>
     public bool Targetless { get; init; }
     /// <summary>ARC-COMBAT-019: a boomerang's projectile, which turns back to the hero at its first end (flag 0x1000).</summary>
@@ -273,20 +275,49 @@ public sealed class AreaProjectileHost : IAiProjectileWorld, IGoalStepHost
         if (_viewer.LineMap(p) is not { } contains) { GiveUp(p, "the map or session changed"); return ProjectileTickAnswer.Ended; }
         p.Ticks++;
         var turned = false;
+        // ARC-COMBAT-1933 (VC40): the line's restart moves the destination, but the crossings of this tick read it as the tick began.
+        CellCoord? restart = null;
         for (var i = 0; i < p.StepsPerTick && Owns(p); i++)
         {
-            var (next, crossing) = ProjectileRules.Step(p.Flight, contains);
+            var old = p.Flight;
+            var (next, crossing) = ProjectileRules.Step(old, contains);
             // A point off the map fails the goal: the tick answers false and the end node places the thrown item (PF4).
             if (next is null) return ProjectileTickAnswer.Ended;
-            // The tile left is handled before the projectile moves into the next one (0x4B2870); a projectile that ended or turned back does not take this step.
+            // The tile left is handled before the projectile moves into the next one (0x4B2870); a projectile that ended does not take this step.
             if (crossing is { } c)
             {
                 var crossed = _viewer.Crossed(p, c);
                 if (crossed == ProjectileCrossResult.Ended || !Owns(p)) return ProjectileTickAnswer.Ended;
-                if (crossed == ProjectileCrossResult.Turned) { turned = true; break; }
+                if (crossed == ProjectileCrossResult.Turned)
+                {
+                    // ARC-COMBAT-2184 (PF9, 0x42F6A0): the turn rewrote the goal, but the tick tested the path flag before its sub-step loop, so it still enters the tile
+                    // and finishes its sub-steps on the old line (the crossings after the turn return at once); the return line is built from where the tick ends.
+                    turned = true;
+                    if (_session.Rules.Combat.TurningTickKeepsStepping)
+                    {
+                        // Each sub-step's line restart (VCG12) writes the goal's destination, which the turn has just set to the thrower's tile: the last restart wins.
+                        var restarts = _session.Rules.Combat.FlightRestartMovesDestination;
+                        var along = next;
+                        for (var j = i; j < p.StepsPerTick; j++)
+                        {
+                            if (j > i)
+                            {
+                                var (more, _) = ProjectileRules.Step(along, contains);
+                                // A point off the map fails the goal (PF4).
+                                if (more is null) return ProjectileTickAnswer.Ended;
+                                along = more;
+                            }
+                            if (restarts && ProjectileRules.RestartDestination(along, contains) is { } turnDest) p.Destination = turnDest;
+                        }
+                        p.Flight = along;
+                    }
+                    break;
+                }
             }
             p.Flight = next;
+            if (_session.Rules.Combat.FlightRestartMovesDestination && ProjectileRules.RestartDestination(next, contains) is { } moved) restart = moved;
         }
+        if (restart is { } to && !turned && Owns(p)) p.Destination = to;
         if (Owns(p)) Place(p);
         return turned && Owns(p) ? new(ProjectileTickResult.Turned, p.Destination) : ProjectileTickAnswer.Continue;
     }

@@ -75,7 +75,13 @@ public sealed record SessionItemFacts(SessionItemKind Kind, int Weight, int Comp
     public int MagicWeight { get; init; }
 
     /// <summary>ARC-WORLD-085: the weight facts the session keeps for the item once it tracks it.</summary>
-    public SessionItemWeight WeightFacts => new(Weight, MagicWeight, Complexity);
+    public SessionItemWeight WeightFacts => new(Weight, MagicWeight, Complexity, Hexed, UnknownDescription);
+
+    /// <summary>ARC-WORLD-4191: item flag 0x40 (hexed) of the item's map record, kept with its weight facts so the pack still knows it away from the map.</summary>
+    public bool Hexed { get; init; }
+
+    /// <summary>ARC-WORLD-4191: the item's unknown description number (field 0x62) as its map record holds it (0 when the host does not say); the name of the item while it is magickal and not identified.</summary>
+    public int UnknownDescription { get; init; }
 
     /// <summary>ARC-WORLD-063: the item's size in inventory cells (its inventory art's frame in 32-pixel cells, 0x461780), which decides
     /// whether a junk pile has room for it; 1 × 1 when the host does not know it (the original's size when the art does not read).</summary>
@@ -101,7 +107,12 @@ public sealed record SessionSeedItem(string Entity, SessionItemFacts Facts, Cell
 /// when it knows the NPC is dead); <see cref="HasSubstituteInventory"/> is a non-null substitute-inventory handle.
 /// </summary>
 public sealed record SessionSeedHolder(string Entity, SessionHolderKind Kind, bool Dead, bool HasSubstituteInventory,
-    IReadOnlyList<int> ScriptPoints, IReadOnlyList<string> Items);
+    IReadOnlyList<int> ScriptPoints, IReadOnlyList<string> Items)
+{
+    /// <summary>ARC-DEV-4901 (ledger GH1..GH8): the gold stack the critter's gold handle names when it is not in the critter's own list (the stack of another
+    /// holder of the same seed); null otherwise. Read only by the Original setting <c>ItemRuleProfile.StaleGoldHandleSharesStack</c>.</summary>
+    public string? StaleGoldHandle { get; init; }
+}
 
 /// <summary>
 /// The loaded T0 inventory of one map, built by the host from its data (for the Crash Site, the ARC-DATA-012 Area view
@@ -292,6 +303,10 @@ public sealed class SessionInventoryState
     /// <summary>ARC-SCRIPT-2594 (schema 105, ledger IV8): the tile of each item the session put on the ground and a pickup took up again, by entity in ordinal order (its location field in the original).</summary>
     public IReadOnlyList<SessionItemDrop> LastDrops { get; init; } = [];
 
+    /// <summary>ARC-RENDER-4176 (schema 110, ledger BA1, BA2, BA10): the NPCs whose body-armour slot the session changed (a record gave it another item than it held), by entity in ordinal
+    /// order: the wield hooks wrote their body art then, so it stays what the worn item (or none) gives even once the slot holds again what the map data lists. An older save holds none.</summary>
+    public IReadOnlyList<string> NpcBodyArt { get; init; } = [];
+
     /// <summary>ARC-RES-1441 (schema 95): the slots the arrangement at the open of a loot, steal or See Contents window gave the items of seed holders, by holder entity in ordinal order
     /// (<c>InventoryDomain.HolderSlots</c>); no row is empty.</summary>
     public IReadOnlyList<SessionHolderSlots> HolderSlots { get; init; } = [];
@@ -373,6 +388,10 @@ public readonly record struct InventoryMutationResult(GameSessionDisposition Dis
     /// Changed only when that run wrote global flags.</summary>
     public int? DeclinedBy { get; init; }
 
+    /// <summary>ARC-SCRIPT-3232 (ledger NT1, NT2): the move made a new pile or stack that its recipient refused (the get script skipped the default, <see cref="DeclinedBy"/>, or the insert check answered <see cref="Verdict"/>) and left on the tile where it was made (the hero's for the hero's
+    /// stack); the call still reports success (<see cref="Item"/> names it, the source is changed, a payment stands).</summary>
+    public bool OnTile { get; init; }
+
     /// <summary>ARC-WORLD-1283 (ledger NT2, VP5): the item message number the original shows to the PC when a transfer refuses at the item's remove check
     /// (0x466DA0: the no-drop flag, code 11; the message is item.mes 100 + code, <see cref="GameSessionOwner.NoDropMessage"/>, through 0x4673F0), set on that refusal
     /// whether the hero is the source or the recipient. A dialog <c>IN -name</c> that ends this way is <see cref="GameSessionDisposition.Changed"/> (the item laid at the PC's
@@ -423,6 +442,10 @@ public interface ISessionItemScriptHost : IScrHost
     /// reads no row of it: the session then keeps to the rows of its attached seeds, and refuses a script of another map's row.
     /// </summary>
     IReadOnlyList<int>? CarriedRowPoints(string item) => null;
+
+    /// <summary>ARC-SCRIPT-3787 (DF5): whether the item's wield-off slot is the installed one that undoes nothing and the data rules fix it (the host reads its slot as empty); the session then takes off
+    /// the entries <see cref="Arcanum.Data.Fixes.ItemWieldOffFix"/> names when the item is taken off.</summary>
+    bool WieldOffTakesEffectsOff(string item) => false;
 
     /// <summary>
     /// ARC-AI-1655 (ledger IS2): the same line for a run whose triggerer is an NPC, not the PC (an NPC's ground pickup runs the item's get and insert-item scripts with the NPC as the triggerer): the original picks the text or the alternate text by
@@ -665,6 +688,9 @@ internal sealed class InventoryDomain
     /// nothing). For such an NPC an item is worn only in the slot its record names, whatever its map data's inventory location.</summary>
     internal SortedDictionary<string, SortedDictionary<EquipmentSlot, string>> NpcWorn { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>ARC-RENDER-4176: the NPCs whose body-armour slot a record changed (<see cref="SessionInventoryState.NpcBodyArt"/>).</summary>
+    internal SortedSet<string> NpcBodyArt { get; } = new(StringComparer.Ordinal);
+
     /// <summary>ARC-RES-1410 (ledger XR16 (g), IW39): the slots the arrangement at the open of a loot, steal or See Contents window gave the items of a
     /// map holder's list (a container or an NPC of the map's seed), by holder entity and item entity (the arranged items only: the worn and quick-slot
     /// items stay out of it). The original writes them into the items' inventory locations (0x4670A0), which are saved; here the holder's list answers with
@@ -794,7 +820,7 @@ internal sealed class InventoryDomain
     /// <summary>Keeps an object's weight facts: a row only for a non-zero weight or adjustment.</summary>
     internal void SetWeight(string entity, SessionItemWeight facts)
     {
-        if (facts.Weight != 0 || facts.MagicWeight != 0) Weights[entity] = facts;
+        if (facts.Weight != 0 || facts.MagicWeight != 0 || facts.HasItemTraits) Weights[entity] = facts;
         else Weights.Remove(entity);
     }
 
@@ -808,6 +834,7 @@ internal sealed class InventoryDomain
         {
             ItemFields = ItemFields.Select(pair => new SessionItemFieldRecord(pair.Key, pair.Value)).ToArray(),
             LastDrops = Hero.LastDrops.Select(pair => new SessionItemDrop(pair.Key, pair.Value)).ToArray(),
+            NpcBodyArt = NpcBodyArt.ToArray(),
             HolderSlots = HolderSlots.Where(pair => pair.Value.Count > 0)
                 .Select(pair => new SessionHolderSlots(pair.Key, Array.AsReadOnly(pair.Value.Select(slot => new SessionHolderSlot(slot.Key, slot.Value)).ToArray()))).ToArray(),
         };

@@ -3,6 +3,7 @@ using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.World;
 using Godot;
 
@@ -31,7 +32,7 @@ public partial class ViewerToolsApp
         KitLensRingColour = new(0.95f, 0.6f, 0.75f),
         KitRing = new(0.4f, 0.95f, 0.05f), KitRingPressed = new(0.95f, 0.05f, 0.2f), KitRingHover = new(0.05f, 0.95f, 0.3f);
 
-    /// <summary>The synthetic kit: part, master size and colour. The strips are the manifest's provisional 150 and 570 px; the caps are 120 px wide.</summary>
+    /// <summary>The synthetic kit: part, master size and colour. The strips are the decided 150 and 570 px (SWI-LAY-10); the caps are 120 px wide.</summary>
     private static IReadOnlyList<(string Id, int Width, int Height, Color Colour)> SyntheticKitParts { get; } =
     [
         ("board.inttop", 2880, 150, KitTop), ("board.intbotom", 2880, 570, KitBottom),
@@ -61,7 +62,7 @@ public partial class ViewerToolsApp
         ("sheet.char_spells", 846, 1170, KitSpellsSheet), ("sheet.scheme_rot", 846, 1170, KitSchemesSheet),
         // ARC-UI-3037: the logbook's two pieces and the schematic window's backdrop.
         ("backdrop.logbooks_side", 594, 1440, KitLogSide), ("backdrop.book_main", 2286, 1440, KitLogBook), ("backdrop.schematic_base", 2880, 1440, KitSchematic),
-        // ARC-UI-3038: the save and load screen's two strips (the provisional 150 and 570 px) and its body.
+        // ARC-UI-3038: the save and load screen's two strips (the decided 150 and 570 px) and its body.
         ("board.charcreatetopbar", 2880, 150, KitSaveTop), ("backdrop.saveloadbackground", 2880, 1440, KitSaveBody), ("board.charcreatebottombar", 2880, 570, KitSaveBottom),
         // ARC-UI-3039: the pre-made browser's body (its strips are the save screen's).
         ("backdrop.pregencharacterbase", 2880, 1440, KitPremadeBody),
@@ -93,6 +94,9 @@ public partial class ViewerToolsApp
         }),
         // ARC-UI-3341: the schematics tab and the schematic window's page arrows: idle, pressed and hover face, flat, at the table's master sizes.
         .. SteamwovenKitTable.WindowFaces.Values.SelectMany(spec => new (string Id, int Width, int Height, Color Colour)[]
+            { (spec.Part, spec.MasterWidth, spec.MasterHeight, KitFace), (spec.Part + "_pressed", spec.MasterWidth, spec.MasterHeight, KitFacePressed), (spec.Part + "_hover", spec.MasterWidth, spec.MasterHeight, KitFaceHover) }),
+        // ARC-UI-5230: the Fate toggle and the End Turn button (no window: they take their faces from the set at the step of the window's size).
+        .. SteamwovenKitTable.FlatFaces.Values.SelectMany(spec => new (string Id, int Width, int Height, Color Colour)[]
             { (spec.Part, spec.MasterWidth, spec.MasterHeight, KitFace), (spec.Part + "_pressed", spec.MasterWidth, spec.MasterHeight, KitFacePressed), (spec.Part + "_hover", spec.MasterWidth, spec.MasterHeight, KitFaceHover) }),
     ];
 
@@ -568,6 +572,7 @@ public partial class ViewerToolsApp
             var barterDrawn = new[] { "grid.inventory_cells", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.count_pit", "fixture.count_icons", "fixture.quote_field", "fixture.panel_divider", "fixture.panel_divider_shade" };
             RequireDividerPlaces(tag, "barter frame", require);
             require(barterDrawn.All(id => AreaKitFixturesProbes.DrawnForSelfTest().Contains(id)), $"[{tag}] the barter frame drew the kit's cell wells, count pits and signs, quote field and divider (drew {string.Join(", ", AreaKitFixturesProbes.DrawnForSelfTest())})");
+            require(ResidentFixtureOrGrid().Count > 0, $"[{tag}] the open barter frame holds its fixture and grid parts resident"); // ARC-UI-3147
         }
     }
 
@@ -593,7 +598,7 @@ public partial class ViewerToolsApp
     /// under it, the window draws no frame art of its own (art 138), and the frame, the map view's hole and the lens read back by pixel: a bare piece of the frame is the kit's colour, the view's and the lens's squares are not. With the part missing
     /// (<paramref name="withoutMap"/>, at the first size) the window keeps its own art and no kit piece is resident; the window closed leaves no trace of the part (SWI-RUN-5).
     /// </summary>
-    private async Task CheckKitWorldMapAsync(string tag, SteamwovenHudPlan plan, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require, Action? withoutMap, Action restore)
+    private async Task CheckKitWorldMapAsync(string tag, SteamwovenHudPlan plan, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require, Action? withoutMap, Action restore, Vector2I size = default)
     {
         OpenWorldMap(); await frames(4);
         if (!WorldMapOpen || _worldMapPanel?._artView is not { } view) { GD.Print($"ARC-UI-3036 steamwoven {tag} the world map did not open here (not checked)"); if (WorldMapOpen) CloseWorldMapByPlayer(); return; }
@@ -632,7 +637,10 @@ public partial class ViewerToolsApp
                     }
                 require(found, $"[{tag}] the {name} writes the compass letter {letter} near ({cx}, {cy}) of the window");
             }
-            if (kind == AreaWorldMapKind.Map) await CaptureHudAsync("steamwoven-" + tag + "-kit-map", frames);
+            // ARC-UI-5204: the compass (not in the continent view) and the Travel button (the walkable map and the town map) are the kit's faces where the window shows them.
+            require(view._rings._shown.Contains(AreaWorldMapArtLayout.CompassArt) == view.Shown(AreaWorldMapArtButton.Compass) && view._rings._shown.Contains(AreaWorldMapArtLayout.TravelArt) == view.Shown(AreaWorldMapArtButton.Travel),
+                $"[{tag}] the {name}'s compass and Travel buttons are the kit's faces where shown (the layer shows {string.Join(",", view._rings._shown)}, Travel shown {view.Shown(AreaWorldMapArtButton.Travel)})");
+            if (kind == AreaWorldMapKind.Map) { await CaptureHudAsync("steamwoven-" + tag + "-kit-map", frames); if (BigButtonsOn && size != default) await CheckKitWorldMapBigButtonsAsync(tag, size, panel, view, frames, require); }
             else if (kind == AreaWorldMapKind.Continent) await CaptureHudAsync("steamwoven-" + tag + "-kit-continent", frames);
             else await CaptureHudAsync("steamwoven-" + tag + "-kit-town", frames);
         }
@@ -679,6 +687,9 @@ public partial class ViewerToolsApp
         }
     }
 
+    /// <summary>ARC-UI-3147: the resident fixture and grid parts (their textures are held only while their window is open).</summary>
+    private static IReadOnlyList<string> ResidentFixtureOrGrid() => [.. SteamwovenKitStoreProbes.ResidentForSelfTest().Select(System.IO.Path.GetFileName).OfType<string>().Where(name => name.StartsWith("fixture.", StringComparison.Ordinal) || name.StartsWith("grid.", StringComparison.Ordinal))];
+
     private static bool Near(Color a, Color b) => Math.Abs(a.R - b.R) < 0.02f && Math.Abs(a.G - b.G) < 0.02f && Math.Abs(a.B - b.B) < 0.02f;
 
     /// <summary>ARC-DEV-3300: a look capture (ARC_STEAMWOVEN_KIT_LOOK) may put a real master in place of any part's flat colour, so under it no check asks a pixel for a synthetic kit colour; the draws, places, residency and black fields are still asked.</summary>
@@ -723,7 +734,7 @@ public partial class ViewerToolsApp
     /// ARC-UI-3032 (AC2): the real loot window over the kit background: a junk pile of the hero's dropped coin is opened in the loot window and the window draws neither of its background arts (234 and 221) and takes both doll covers
     /// from the kit; with the kit background gone it draws the arts again and no cover. The step is skipped, and says so, when the smoke's hero has no coin to drop, no known tile or the original arts do not read (the loot look).
     /// </summary>
-    private async Task CheckKitLootWindowAsync(string tag, AreaGameBarPanel panel, string root, Func<int, Task> frames, Action<bool, string> require)
+    private async Task CheckKitLootWindowAsync(string tag, AreaGameBarPanel panel, string root, Func<int, Task> frames, Action<bool, string> require, Vector2I size = default)
     {
         var (pile, goldBefore, skip) = DropGoldPile();
         if (skip is null)
@@ -780,13 +791,39 @@ public partial class ViewerToolsApp
                 // ARC-UI-3347: the arrange button is the kit's in every loot window, the hero's doll and bag buttons where the window shows them.
                 require(area.RingsShownForSelfTest().Contains(340) && (!area.HeroTogglesShown || (area.RingsShownForSelfTest().Contains(338) && area.RingsShownForSelfTest().Contains(339))),
                     $"[{tag}] the loot window's ringed buttons are the kit's (from the kit {string.Join(",", area.RingsShownForSelfTest())}, hero toggles {area.HeroTogglesShown})");
+                // ARC-UI-5204: Take all is the kit's face wherever the window shows it (the steal window has none).
+                require(area.RingsShownForSelfTest().Contains(AreaLootArtLayout.TakeAllArt) == AreaLootArtLayout.TakeAllShown(area.Mode), $"[{tag}] the loot window's Take all is the kit's face (from the kit {string.Join(",", area.RingsShownForSelfTest())})");
                 // The hero's doll cover shows on a pile too (only the body's doll view needs a body), so it is asserted positively.
                 require(!area.HeroDoll || covers.Contains(341), $"[{tag}] the hero's doll cover is the kit's when its view is on (kit covers {string.Join(",", covers)})");
                 require(covers.Contains(349) == area.BodyDoll && covers.Contains(341) == area.HeroDoll, $"[{tag}] the doll covers it draws are the kit's (kit covers {string.Join(",", covers)}, body doll {area.BodyDoll}, hero doll {area.HeroDoll})");
                 RequireOneLensRing(tag, "loot", true, require);
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-open", frames);
+                if (BigButtonsOn && size != default) await CheckKitLootTakeAllAsync(tag, size, panel, area, frames, require);
+                // ARC-UI-3147: the fixture and grid parts are resident while the loot window is open and gone with it.
+                require(ResidentFixtureOrGrid().Count > 0, $"[{tag}] the open loot window holds its fixture and grid parts resident");
                 EndInventory();
                 await frames(3);
+                require(ResidentFixtureOrGrid().Count == 0, $"[{tag}] closing the loot window releases its fixture and grid parts (still resident {string.Join(",", ResidentFixtureOrGrid())})");
+                // ARC-UI-3147: the steal window is the same pile read as a pocket being picked: the same fixtures and grid are drawn over the kit background.
+                _pickPocketVictim = pile;
+                AreaKitFixturesProbes.ResetForSelfTest();
+                OpenInventory(pile);
+                await frames(4);
+                if (_inventoryPanel?._area is { LootLook: true, Mode: AreaInventoryMode.Steal } stealArea)
+                {
+                    stealArea.SetBodyDoll(false); stealArea.SetHeroDoll(false);
+                    stealArea.QueueRedraw();
+                    await frames(2);
+                    var stealDrawn = AreaKitFixturesProbes.DrawnForSelfTest();
+                    require(stealArea.KitBackgroundShown && lootFields.All(stealDrawn.Contains), $"[{tag}] over the kit background the real steal window draws the pits, grids, count pits and signs and the arrange legend (drew {string.Join(",", stealDrawn)})");
+                    require(ResidentFixtureOrGrid().Count > 0, $"[{tag}] the open steal window holds its fixture and grid parts resident");
+                }
+                else require(false, $"[{tag}] the steal window opens in the original look (mode {_inventoryPanel?._area?.Mode})");
+                EndInventory();
+                await frames(3);
+                _pickPocketVictim = null;
+                require(ResidentFixtureOrGrid().Count == 0, $"[{tag}] closing the steal window releases its fixture and grid parts (still resident {string.Join(",", ResidentFixtureOrGrid())})");
+                GD.Print($"ARC-UI-3147 {tag} loot and steal windows: fixtures drawn, parts resident while open and released on close");
             }
             _smokeKitBackdrop = override_;
             if (InventoryOpen) EndInventory();
@@ -952,6 +989,31 @@ public partial class ViewerToolsApp
                         require(KitLookCapture || Math.Abs(probe.R - kitColour.R) < .12f && Math.Abs(probe.G - kitColour.G) < .12f && Math.Abs(probe.B - kitColour.B) < .12f, $"[{tag}] the sheet's {what} is drawn from the kit part at ({wx}, {wy}) (got {probe})");
                     }
             }
+            // ARC-UI-3368: a sheet button hovered and pressed draws its overlay layer from the kit over its face, at the face's place (one + and one − button, one of each size family).
+            if (kitHere && name == "sheet" && fixtures && _sheetPanel?._artView is { } overlayView)
+            {
+                var saved = (overlayView._hovered, overlayView._pressed);
+                foreach (var hit in new[] { new AreaCharacterSheetArtView.Hit(AreaCharacterSheetArtView.Kind.Plus, 2), new(AreaCharacterSheetArtView.Kind.Minus, 0) })
+                    foreach (var pressed in new[] { false, true })
+                    {
+                        var button = SteamwovenKitTable.SheetButtonName(hit.Index, hit.Kind == AreaCharacterSheetArtView.Kind.Plus);
+                        var layers = SteamwovenKitTable.SheetButtonLayers(button);
+                        var (want, other) = pressed ? (layers.Pressed, layers.Hover) : (layers.Hover, layers.Pressed);
+                        (overlayView._hovered, overlayView._pressed) = (hit, pressed ? hit : null);
+                        AreaKitFixturesProbes.ResetForSelfTest();
+                        overlayView.QueueRedraw();
+                        await frames(3);
+                        // Rows share the button's parts, so the face is laid once for each row; the overlay is laid once, over the hovered row's face.
+                        var faces = AreaKitFixturesProbes.PlacesForSelfTest(layers.Plate);
+                        var overs = AreaKitFixturesProbes.PlacesForSelfTest(want);
+                        require(overs.Count == 1 && faces.Contains(overs.First()), $"[{tag}] the {(pressed ? "pressed" : "hovered")} sheet button {button} draws its overlay {want} over its face {layers.Plate} ({faces.Count} faces, overlay at {string.Join(";", overs)})");
+                        require(AreaKitFixturesProbes.PlaceForSelfTest(other) is null, $"[{tag}] the {(pressed ? "pressed" : "hovered")} sheet button {button} does not draw {other}");
+                    }
+                (overlayView._hovered, overlayView._pressed) = saved;
+                AreaKitFixturesProbes.ResetForSelfTest();
+                overlayView.QueueRedraw();
+                await frames(2);
+            }
             await CaptureHudAsync("steamwoven-" + tag + "-" + name + (!lensRing ? "-kit-lensless" : kit ? (fixtures ? (sheetComplete ? "-kit" : "-kit-incomplete") : "-kit-standin") : "-own"), frames);
             close();
             await frames(4);
@@ -1010,6 +1072,20 @@ public partial class ViewerToolsApp
             var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
             return shot.GetPixel(Math.Clamp((int)(at.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(at.Y * ratio.Y), 0, shot.GetHeight() - 1));
         }
+        // ARC-UI-4575: a ruling line is 1 unit wide, 1 to 2 screen pixels at the steps 1920x1080 and 1024x768 use, so the pixel at its centre may be a blend with the paper: the line's own colour is the darkest pixel within two pixels across it.
+        Color ProbeLine(Image shot, float wx, float wy, bool across)
+        {
+            var at = window.GetGlobalTransform() * new Vector2(wx, wy);
+            var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+            int cx = (int)(at.X * ratio.X), cy = (int)(at.Y * ratio.Y);
+            var darkest = shot.GetPixel(Math.Clamp(cx, 0, shot.GetWidth() - 1), Math.Clamp(cy, 0, shot.GetHeight() - 1));
+            for (var d = -2; d <= 2; d++)
+            {
+                var pixel = shot.GetPixel(Math.Clamp(cx + (across ? d : 0), 0, shot.GetWidth() - 1), Math.Clamp(cy + (across ? 0 : d), 0, shot.GetHeight() - 1));
+                if (pixel.R + pixel.G + pixel.B < darkest.R + darkest.G + darkest.B) darkest = pixel;
+            }
+            return darkest;
+        }
         bool Is(Color probe, Color expected) => Math.Abs(probe.R - expected.R) < .06f && Math.Abs(probe.G - expected.G) < .06f && Math.Abs(probe.B - expected.B) < .06f;
         Color Times(Color paper, float by) => new(paper.R * by, paper.G * by, paper.B * by);
         Color Minus(Color paper, float drop) => new(Math.Max(0, paper.R - drop), Math.Max(0, paper.G - drop), Math.Max(0, paper.B - drop));
@@ -1032,14 +1108,14 @@ public partial class ViewerToolsApp
         {
             using var shot = Shot();
             var p = KitPaper;
-            foreach (var (what, wx, wy, expected) in new (string, float, float, Color)[]
+            foreach (var (what, wx, wy, expected, line) in new (string, float, float, Color, int)[]
             {
-                ("paper outside the record", 205, 100, p), ("the record's left half over the paper (multiply)", 307, 198, Times(p, .5f)), ("the record's right half (white multiplies nothing)", 465, 198, p),
-                ("a ruling line over the bare paper (subtract)", 227.5f, 100, Minus(p, .2f)), ("a ruling line over the record's left half (the ruling lies over the ink)", 291.5f, 198, Minus(Times(p, .5f), .2f)),
-                ("a cross line over the record's left half", 307, 182.5f, Minus(Times(p, .5f), .2f)), ("a ruling line over the record's right half", 451.5f, 198, Minus(p, .2f)),
+                ("paper outside the record", 205, 100, p, 0), ("the record's left half over the paper (multiply)", 307, 198, Times(p, .5f), 0), ("the record's right half (white multiplies nothing)", 465, 198, p, 0),
+                ("a ruling line over the bare paper (subtract)", 227.5f, 100, Minus(p, .2f), 1), ("a ruling line over the record's left half (the ruling lies over the ink)", 291.5f, 198, Minus(Times(p, .5f), .2f), 1),
+                ("a cross line over the record's left half", 307, 182.5f, Minus(Times(p, .5f), .2f), 2), ("a ruling line over the record's right half", 451.5f, 198, Minus(p, .2f), 1),
             })
             {
-                var probe = Probe(shot, wx, wy);
+                var probe = line == 0 ? Probe(shot, wx, wy) : ProbeLine(shot, wx, wy, line == 1);
                 require(Is(probe, expected), $"[{tag}] the sheet's {what} reads {expected} (got {probe} at {wx}, {wy})");
             }
         }
@@ -1184,6 +1260,85 @@ public partial class ViewerToolsApp
             layer.QueueFree();
         }
         await frames(3);
+    }
+
+    /// <summary>
+    /// ARC-UI-5230: the Fate window's toggles and the combat panel's End Turn button draw the kit's face of their state (idle, pressed; hover is the idle face for the two-frame Fate art) in the art's place while the set holds the faces
+    /// (<paramref name="kitFaces"/>), and the art's own frame otherwise. The window opens as the F key opens it and the buttons are set through the view's own state (no point is spent); the End Turn button is pressed through its input handler
+    /// and released off the button (no turn ends). The captures (<c>-flat-*</c>) are the look pictures of the task; with ARC_STEAMWOVEN_KIT_LOOK the colour reads are skipped.
+    /// </summary>
+    private async Task CheckKitFlatFacesAsync(string tag, Func<int, Task> frames, Action<bool, string> require, bool kitFaces)
+    {
+        var variant = kitFaces ? "-kit" : "-own";
+        Color Pixel(Vector2 at)
+        {
+            using var shot = GetViewport().GetTexture().GetImage();
+            var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+            return shot.GetPixel(Math.Clamp((int)(at.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(at.Y * ratio.Y), 0, shot.GetHeight() - 1));
+        }
+        void Colour(string what, Vector2 at, Color colour)
+        {
+            if (KitLookCapture) return;
+            require(Near(Pixel(at), colour) == kitFaces, $"[{tag}] {what} is {(kitFaces ? "" : "not ")}the kit part's colour (got {Pixel(at)})");
+        }
+        if (AnyWindowOpen) { CloseOtherInterfaceWindows(); await frames(2); }
+        ToggleFate("kit flat faces");
+        await frames(6);
+        require(FateOpen && FateViewForSelfTest is { ArtSet: true }, $"[{tag}] the Fate window opened for the flat faces");
+        var fate = FateViewForSelfTest!;
+        // Kind 0 at rest, kind 1 down (armed by a press as the player's: a point is spent and the host keeps the button down), kind 2 under the pointer: frames 0, 1 and (two-frame art) 0.
+        var session = _areaSession ?? throw new InvalidOperationException("ARC-UI-5230 flat faces: no session");
+        require(session.GrantHeroFatePoint(session.Version).Disposition == GameSessionDisposition.Changed, $"[{tag}] a fate point was granted for the armed toggle");
+        Vector2 Toggle(int kind) { var (x, y) = AreaFateLayout.ButtonAt(kind); return new(x + 9, y + 6); }
+        fate._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = Toggle(1) });
+        fate._GuiInput(new InputEventMouseMotion { Position = Toggle(2) });
+        await frames(4);
+        require(fate.DownForSelfTest(1) && fate.HoveredForSelfTest() == 2, $"[{tag}] the press armed the second toggle and the pointer is over the third (down {fate.DownForSelfTest(1)}, hovered {fate.HoveredForSelfTest()})");
+        var kinds = fate.KitFacesForSelfTest();
+        require(kitFaces ? kinds.Count == AreaFateLayout.Kinds && kinds.All(face => face.Art == AreaFateLayout.ButtonArt) : kinds.Count == 0, $"[{tag}] the Fate window draws {(kitFaces ? "the kit's face for each of its twelve toggles" : "the art's own frames")} (got {kinds.Count})");
+        require(fate.FrameForSelfTest(1) == 1 && fate.FrameForSelfTest(0) == 0 && fate.FrameForSelfTest(2) == 0, $"[{tag}] the toggles are on frames 0, 1 and 0 (idle, armed, hovered two-frame art)");
+        if (kitFaces) require(kinds.Select(face => face.Texture).Distinct().Count() == 2, $"[{tag}] the Fate toggles show two faces, the idle one and the pressed one");
+        // The art rectangles' middles in window pixels (the task's centring read: the placement of the faces against the original's rectangle) and the window's scale.
+        GD.Print(FormattableString.Invariant($"ARC-UI-5230 flat-centre fate {tag} scale={fate.GetGlobalTransformWithCanvas().Scale.X:0.####} k0={fate.ButtonCentreForSelfTest(0).X:0.###},{fate.ButtonCentreForSelfTest(0).Y:0.###} k1={fate.ButtonCentreForSelfTest(1).X:0.###},{fate.ButtonCentreForSelfTest(1).Y:0.###} k2={fate.ButtonCentreForSelfTest(2).X:0.###},{fate.ButtonCentreForSelfTest(2).Y:0.###} kit={kitFaces}"));
+        Colour("the Fate toggle at rest", fate.ButtonCentreForSelfTest(0), KitFace);
+        Colour("the armed Fate toggle", fate.ButtonCentreForSelfTest(1), KitFacePressed);
+        Colour("the hovered Fate toggle (the idle face)", fate.ButtonCentreForSelfTest(2), KitFace);
+        await CaptureHudAsync("steamwoven-" + tag + "-flat-fate" + variant, frames);
+        // An event uses the armed kind (no point back): the hero ends with the points it had, as the fate smoke after this one expects.
+        require(session.UseHeroFate(session.Version, (FateKind)1).Disposition == GameSessionDisposition.Changed, $"[{tag}] the armed fate was used");
+        await frames(3);
+        fate._buttons.Reset(); fate.QueueRedraw();
+        ToggleFate("kit flat faces");
+        await frames(4);
+        // The End Turn button of the combat lamp panel: a lamp panel of its own over the bars (a round is not needed to draw it), with the bars' art.
+        var hud = new AreaCombatHud();
+        AddChild(hud);
+        try
+        {
+            await frames(2);
+            hud.SetArt(number => _gameBarPanel?.ArtFrames(number));
+            hud.Show(new AreaCombatHudView(ActionPointRules.Lamps(5, 0), true, 1, null, 0), _gameBarPanel);
+            await frames(8);
+            require(hud.EndTurnShownForSelfTest(), $"[{tag}] the combat panel shows its End Turn button for the flat faces");
+            if (!hud.EndTurnShownForSelfTest()) return;
+            var middle = hud.EndTurnCentreForSelfTest();
+            GD.Print(FormattableString.Invariant($"ARC-UI-5230 flat-centre endturn {tag} scale={hud._panel.GetGlobalTransformWithCanvas().Scale.X:0.####} centre={middle.X:0.###},{middle.Y:0.###} kit={kitFaces}"));
+            require(kitFaces ? hud.KitFacesForSelfTest().Count == 1 && hud.KitFacesForSelfTest()[0].Art == AreaCombatLampLayout.EndTurnArt : hud.KitFacesForSelfTest().Count == 0, $"[{tag}] the End Turn button draws {(kitFaces ? "the kit's face" : "the art's own frame")}");
+            Colour("the End Turn button at rest", middle, KitFace);
+            await CaptureHudAsync("steamwoven-" + tag + "-flat-endturn-idle" + variant, frames);
+            // Pressed and held (the probe's click releases at once).
+            hud.EndTurnInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = hud._endTurn.Size / 2 });
+            await frames(4);
+            require(hud._endTurnHeld && hud.EndTurnFrameForSelfTest() == 1, $"[{tag}] the press holds the End Turn button on its pressed frame (got {hud.EndTurnFrameForSelfTest()})");
+            Colour("the pressed End Turn button", middle, KitFacePressed);
+            await CaptureHudAsync("steamwoven-" + tag + "-flat-endturn-pressed" + variant, frames);
+            hud.EndTurnInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = new Vector2(-50, -50) });
+            await frames(3);
+            require(!hud._endTurnHeld && (!kitFaces || hud.KitFacesForSelfTest().Count == 1), $"[{tag}] a release off the End Turn button lets it go");
+            Colour("the End Turn button after the release", middle, KitFace);
+        }
+        finally { hud.Show(null, null); hud.QueueFree(); }
+        await frames(4);
     }
 
     /// <summary>
@@ -1473,7 +1628,7 @@ public partial class ViewerToolsApp
                 require(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Loot && AreaGameBarPanel.KitCover(349) is not null && AreaGameBarPanel.KitCover(341) is not null,
                     $"[{tag}] the loot window's kit background and both doll covers are published for the window over it");
                 require(SteamwovenKitStoreProbes.ResidentForSelfTest().Count(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)) == 4, $"[{tag}] the loot window holds its two pieces and its two covers");
-                await CheckKitLootWindowAsync(tag, panel, root, frames, require);
+                await CheckKitLootWindowAsync(tag, panel, root, frames, require, size);
                 _smokeKitBackdrop = null;
                 await frames(3);
                 require(AreaGameBarPanel.KitBackgroundWindow is null && AreaGameBarPanel.KitCover(349) is null && !SteamwovenKitStoreProbes.ResidentForSelfTest().Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)),
@@ -1586,11 +1741,13 @@ public partial class ViewerToolsApp
                 panel.Relayout();
                 await frames(4);
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: true);
-                Ensure("faceless", facelessRoot, step, [.. SteamwovenKitTable.WindowFaces.Values.SelectMany(spec => new[] { spec.Part, spec.Part + "_pressed", spec.Part + "_hover" })]);
+                await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: true);
+                Ensure("faceless", facelessRoot, step, [.. SteamwovenKitTable.WindowFaces.Values.Concat(SteamwovenKitTable.FlatFaces.Values.Select(flat => new SteamwovenKitFaceSpec(SteamwovenKitWindow.Character, flat.Part, flat.MasterWidth, flat.MasterHeight))).SelectMany(spec => new[] { spec.Part, spec.Part + "_pressed", spec.Part + "_hover" })]);
                 SteamwovenKitStore.UseRoot(facelessRoot);
                 panel.Relayout();
                 await frames(4);
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: false);
+                await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: false);
                 SteamwovenKitStore.UseRoot(root);
                 panel.Relayout();
                 await frames(4);
@@ -1602,7 +1759,8 @@ public partial class ViewerToolsApp
                 SteamwovenKitStore.UseRoot(root);
                 panel.Relayout();
                 await frames(4);
-                await CheckKitWorldMapAsync(tag, plan, panel, frames, require, first ? () => { Ensure("nomap", noMapRoot, step, "backdrop.mapmain"); SteamwovenKitStore.UseRoot(noMapRoot); } : null, () => SteamwovenKitStore.UseRoot(root));
+                await CheckKitWorldMapAsync(tag, plan, panel, frames, require, first ? () => { Ensure("nomap", noMapRoot, step, "backdrop.mapmain"); SteamwovenKitStore.UseRoot(noMapRoot); } : null, () => SteamwovenKitStore.UseRoot(root), size);
+                if (BigButtonsOn) await CheckKitWeaponButtonAsync(tag, size, panel, frames, require);
                 await CaptureHudAsync("steamwoven-" + tag, frames);
                 if (size == new Vector2I(2560, 1440))
                 {

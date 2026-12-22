@@ -46,7 +46,7 @@ public sealed partial class QuestWorld
     /// <summary>ARC-DEV-4777: the item waiting on the kit's game cursor for its throw goal; null when none.</summary>
     public string? CursorItem => _cursorItem;
 
-    private int? DefaultThrowWeight => LentThrowWeight ?? AreaDefaultThrow.KitWeight(Session, _premade?.KitThrowWeight);
+    private int? DefaultThrowWeight => LentThrowWeight ?? Inventory?.WieldedThrowWeight(Session, _premade?.KitThrowWeight) ?? AreaDefaultThrow.KitWeight(Session, _premade?.KitThrowWeight);
 
     private bool TakesDefaultThrow => AreaDefaultThrow.Takes(Session, DefaultThrowWeight);
 
@@ -55,7 +55,7 @@ public sealed partial class QuestWorld
     {
         if (AreaDefaultThrow.Tile(HeroPorts, Session, row, critter) is not { } tile) return false;
         return _defaultThrow.Try(Session, DefaultThrowWeight, starter, tile, _cursorItem, Actions.Runs.ThrowRun is not null,
-            (item, at) => ThrowItem(item, at), () => _cursorItem = null);
+            (item, at) => ThrowItem(item, at), () => _cursorItem = null, Inventory?.SpareScripts(Session));
     }
 
     /// <summary>The steps per tick of the hero's flights since the world opened, in launch order.</summary>
@@ -98,7 +98,7 @@ public sealed partial class QuestWorld
         Note(new("hero-throw", item, $"{tile.X},{tile.Y} {thrown.Refusal} {thrown.Result?.Disposition} {thrown.Result?.Failure}"));
         if (thrown.Result is not { Disposition: GameSessionDisposition.Changed, Failure: GameSessionFailure.None, AmmunitionShort: false, ScriptDeclined: false }) return false;
         Flights.LaunchHeroThrow(ask, thrown, (uint?)LentMissileArt, true, weapon);
-        Flights.ResolveHeroThrow(ask, thrown);
+        Flights.ResolveHeroThrow(ask, thrown, weapon);
         return true;
     }
 
@@ -138,7 +138,7 @@ public sealed partial class QuestWorld
                 CreationNotices.Add((entity, new(made.Cell.X, made.Cell.Y)));
                 _npcTiles.Queue(entity, null, new(made.Cell.X, made.Cell.Y), held: true);
             },
-            Attack: (attacker, victim) => $"{ai.ScriptAttack(attacker, victim)}", CritterRow: ScriptCritterRow);
+            Attack: (attacker, victim) => $"{ai.ScriptAttack(attacker, victim)}", CritterRow: ScriptCritterRow, CritterTile: entity => ai.Tile(entity));
         var ran = new AreaThrownItemScripts(Session, items, world, Use).Run(point, item, tile, target);
         if (ran.Outcome == AreaThrownItemOutcome.NoScript) return;
         ThrownItemRuns.Add(ran);

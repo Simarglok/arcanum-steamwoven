@@ -400,8 +400,8 @@ public interface IScrPortalQueries
 {
     /// <summary>
     /// The portals in the vicinity of <paramref name="centre"/> (focus kinds 19 and 20, 0x44B4E0 with 0x440FC0 and the type mask 2, ledger PV1): every portal object of the centre's map whose tile is within
-    /// <see cref="ScrWorld.VicinityReach"/> tiles of the centre's tile on both axes and that is not destroyed or switched off, open, closed or locked alike, in the host's list order (the original's order, the
-    /// scan of the window's sectors, is not read); empty when the host does not know the centre or its place. The interpreter keeps the first <see cref="ScrWorld.VicinityListCap"/> under
+    /// <see cref="ScrWorld.VicinityReach"/> tiles of the centre's tile on both axes and that is not destroyed or switched off, open, closed or locked alike, in the host's list order (the original's: the tile lists' walk, tile rows from the low y, tiles from the low x, then the tile's draw order,
+    /// ledger VL5; the hosts of ARC-SCRIPT-2976 follow it); empty when the host does not know the centre or its place. The interpreter keeps the first <see cref="ScrWorld.VicinityListCap"/> under
     /// <see cref="ScrRuleProfile.VicinityListCapped"/>.
     /// </summary>
     IReadOnlyList<ScrObjectRef> PortalsInVicinity(ScrObjectRef centre);
@@ -426,7 +426,7 @@ public interface IScrContainerQueries
 {
     /// <summary>
     /// The containers in the vicinity of <paramref name="centre"/> (type mask bit 2 of the same scan as the portals, ledger CV1, CV2): every container object of the centre's map whose tile is within
-    /// <see cref="ScrWorld.VicinityReach"/> tiles of the centre's tile on both axes and that is not destroyed or switched off, in the host's list order; empty when the host does not know the centre or its place.
+    /// <see cref="ScrWorld.VicinityReach"/> tiles of the centre's tile on both axes and that is not destroyed or switched off, in the original's order as far as the host reads it (sector rows from the low y, sectors from the low x, newest first inside a sector, ledger VL2, VL3, VL6); empty when the host does not know the centre or its place.
     /// The interpreter keeps the first <see cref="ScrWorld.VicinityListCap"/> under <see cref="ScrRuleProfile.VicinityListCapped"/>.
     /// </summary>
     IReadOnlyList<ScrObjectRef> ContainersInVicinity(ScrObjectRef centre);
@@ -455,7 +455,7 @@ public interface IScrWorldQueries
     /// <summary>
     /// The scenery in the vicinity of <paramref name="centre"/> (focus kind 15, 0x44B4E0 with 0x440FC0): every scenery object of the
     /// centre's map whose tile is within <see cref="ScrWorld.VicinityReach"/> tiles of the centre's tile on both axes and that is not
-    /// destroyed or switched off, in the host's list order (the original's order is not read); empty when the host does not know the
+    /// destroyed or switched off, in the host's list order (the original's order is read, ledger VL5; the area host follows it by tile, ARC-SCRIPT-2976); empty when the host does not know the
     /// centre or its place. The interpreter keeps the first <see cref="ScrWorld.VicinityListCap"/> under
     /// <see cref="ScrRuleProfile.VicinityListCapped"/>.
     /// </summary>
@@ -465,7 +465,7 @@ public interface IScrWorldQueries
     /// ARC-SCRIPT-047: everyone in the vicinity of <paramref name="centre"/> (focus kinds 8 and 9, 0x44B4E0 with 0x440FC0 and the type
     /// mask 0x18000, ledger TG4): every PC and NPC of the centre's map whose tile is within <see cref="ScrWorld.VicinityReach"/> tiles of
     /// the centre's tile on both axes and that is not destroyed or switched off (the list's flag mask), the centre itself and dead critters
-    /// included, in the host's list order (the original's order is not read); empty when the host does not know the centre or its place.
+    /// included, in the original's order as far as the host reads it (sector rows from the low y, sectors from the low x, newest first inside a sector, ledger VL2-VL4; the host's limits are VL6); empty when the host does not know the centre or its place.
     /// The interpreter keeps the first <see cref="ScrWorld.VicinityListCap"/> under <see cref="ScrRuleProfile.VicinityListCapped"/>.
     /// </summary>
     IReadOnlyList<ScrObjectRef> CrittersInVicinity(ScrObjectRef centre);

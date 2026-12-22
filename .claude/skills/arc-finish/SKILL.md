@@ -19,9 +19,12 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
 4. **Review** on the exact base and head
    ([review model](../../../docs/workflow/tasks.md#review-model)): in Orca a
    [review worker](../../../docs/workflow/orca.md#review-worker), Codex
-   `gpt-6.3-astra` effort `medium`; Claude Opus for the big or risky cases; Claude
-   Sonnet when the Codex weekly window is more than 80 % used or unknown. Without
-   Orca the `arc-reviewer` subagent on Sonnet or Opus. Fix the findings; one not
+   `gpt-6.3-astra` effort `medium`; Claude Opus effort `medium` for the big or
+   risky cases; Claude Opus effort `low` when the Codex weekly window is more than
+   80 % used or unknown; never
+   `run-create` or `run-use` for it (the review joins the coordinator's Run). Without
+   Orca the `arc-reviewer` subagent (Opus effort `low`; pass
+   `effort: medium` for the big or risky cases). Fix the findings; one not
    fixed becomes an issue.
 5. **PR** from the branch as `Simarglok`, body with `Closes #N`, the checks and,
    for docs-only, "docs-only, no checks run except docs_check". A slice of a
@@ -56,8 +59,14 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    `./arcanum tidy --apply --strict` (removes this workspace's regenerable ignored
    caches; prints each other ignored path as `blocks Orca cleanup`, exit 1: resolve
    it or name it in the report, [cleanup](../../../docs/workflow/orca.md#cleanup)).
+   In a Claude CLI session (`claude --worktree`) run the same tidy after the merge
+   and name the worktree path in the report; the owner removes the worktree
+   ([policy](../../../docs/workflow/build-retention.md#worktree-pile-up-policy-arc-dev-3062)).
    Put its output in the report. Before `worker_done`, after taking the review report
-   (and any re-review) of a review worker you started, release it:
-   `orca orchestration worker-release --dispatch <review dispatch>`, and name
-   the result in the report ([release](../../../docs/workflow/orca.md#cleanup)).
+   (and any re-review) of a review worker you started: release it with
+   `orca orchestration worker-release --dispatch <review dispatch>` (Orca keeps a
+   new-child worker open; `worker-stop` also leaves it retained) and name the
+   result in the report; a task worker is released by its own coordinator after
+   it relays the report, which also sweeps what is left
+   ([release](../../../docs/workflow/orca.md#cleanup)).
    Then stop.

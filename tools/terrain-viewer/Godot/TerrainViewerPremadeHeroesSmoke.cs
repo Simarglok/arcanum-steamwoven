@@ -78,6 +78,24 @@ public partial class ViewerToolsApp
             // The map data's dead NPCs keep their T0 bodies (their stored art is already the corpse's) and are dead NPCs to loot.
             Require(t0Dead.All(r => _areaOverlay!.Value.Bodies.ContainsKey(r.Key) && _inventoryHidden?.Contains(r.Key) != true
                 && _inventoryHost.Target(session, map.RuntimeMap, r.Key) is { Kind: AreaInventoryTargetKind.DeadNpc }), "the map data's dead NPCs stay drawn and lootable");
+            // ARC-UI-4260 (BU1, 0x57CB10): the click's open on a dead NPC with no item opens no window and shows line 2000; one with items opens the window.
+            var emptyShown = 0; var windows = 0;
+            foreach (var r in t0Dead.Concat(heroes.Where(h => h.Holder.Entity != chosen.Holder.Entity).Select(h => h.Row)))
+            {
+                if (_inventoryHost.Target(session, map.RuntimeMap, r.Key) is not { Kind: AreaInventoryTargetKind.DeadNpc } body || session.QueryMapHolder(new(map.RuntimeMap), body.Entity) is not { } held) continue;
+                ActOnInventoryTarget(body);
+                if (held.Items.Count == 0)
+                {
+                    Require(!InventoryOpen && !string.IsNullOrEmpty(_emptyBodyLine) && _lastContainerOpen?.Outcome == AreaContainerOpenOutcome.EmptyBody, $"an empty body opens no window and shows line 2000: {_emptyBodyLine} {_lastContainerOpen?.Outcome}");
+                    emptyShown++;
+                }
+                else
+                {
+                    Require(InventoryOpen && _emptyBodyLine is null, $"a body with items opens the window: {_lastContainerOpen?.Outcome}");
+                    windows++; EndInventory();
+                }
+            }
+            GD.Print($"ARC-UI-4260 premade smoke empty-body shown={emptyShown} windows={windows}");
             foreach (var r in t0Dead) GD.Print($"ARC-WORLD-114 premade smoke t0-dead cell=({r.WorldX},{r.WorldY})");
             // Two views when asked: by a killed hero, then by a map data's dead NPC (".t0.png").
             if (System.Environment.GetEnvironmentVariable("ARC_PREMADE_SMOKE_SHOT") is { Length: > 0 } shot)

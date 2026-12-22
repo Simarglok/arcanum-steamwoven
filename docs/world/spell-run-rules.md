@@ -157,7 +157,7 @@ Owner decisions 2026-10-20: every difference is documented.
 | An aptitude difference that wraps to −100 divides by zero in the time scaling. | The time is left unscaled (unreachable with aptitudes of −100..100). | both (no-crash) |
 | The cap asks the range test and ignores its answer. | Not asked. | — |
 | A network client's processing returns at once; the host sends packets for frees, ticks and maintain-bar slots. | Single player only. | — |
-| A carried run's tick events are dropped at the teleport (0x45BD70) and queued again at the map entry (0x44FC30 → 0x459500); the first list at +0x130 is tested with the others. | A carried run keeps its tick with its old deadline; only the summoned list is tested (the other is never written by the build). | — |
+| A carried run's tick events are dropped at the teleport (0x45BD70) and queued again at the map entry (0x44FC30 → 0x459500); the first list at +0x130 is tested with the others. | A carried run keeps its tick with its old deadline; only the summoned list is tested (the other is never written by the build). | No difference in the tick's deadline: 0x459500 requeues at the old absolute deadline (read for #1191, see its closing comment); the phase 2 END and phase 3 BEGIN events the teleport drops are not modelled (original, not reached by an installed script within the census bound of MX8: [MX7–MX9](../research/ledger/spell-runs.md#spell-runs-at-the-players-change-of-map-arc-magic-058), #5097 parked in #4718). |
 | An item named by a run is on the travel list when a traveller's inventory holds it (its own handle is tested). | An item source or target travels when the run's parent does: exact for an item's own spell, wrong for an item target held by someone else or lying on the ground. | — |
 | The guard of nested event removals (0x5E7604). | Not modelled: every removal is made. | — |
 | A tick that cannot be queued (a full queue) takes the scheduler's failure branches. | The session refuses an action whose events do not fit; the branches stay in the decision (oracle-checked). | — |
@@ -175,7 +175,7 @@ an action's or event's queued events do not fit; what the host's ports already d
 ## Not ready
 
 - No viewer caller: the casting UI (MT20a-2) starts runs and their BEGIN; Damage and Heal are ARC-MAGIC-012's ([spell damage and heal](spell-damage-heal.md), the host's `Apply` calls `SpellLifeComponents`), the other components MT13–MT18's; the maintain bar is MT20b's;
-  the endings' callers (fainting, rest, world-map travel, death) are MT11's and built, but for the summon's death ending (MT17); saved runs and events are MT9b's, done (ARC-DEV-210, ARC-DEV-289, ARC-MAGIC-058).
+  the endings' callers (fainting, rest, world-map travel, death) are MT11's and built, the summon's death ending (MT17) too (#1191); saved runs and events are MT9b's, done (ARC-DEV-210, ARC-DEV-289, ARC-MAGIC-058).
 - The other object (the invocation's +0xA0, copied to the run's block at +0xE8; the run's +0xA0 block is the target, ledger [DP3](../research/ledger/spell-runs.md#dispel-component-arc-magic-034)): since ARC-MAGIC-025 `SpellInvocation.Other` carries it
   and the run captures it; only the item executor sets it (the attacker global of an attack start and of attacks a location, ledger
   IC10), every other cast leaves it null.

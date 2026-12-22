@@ -465,7 +465,7 @@ public partial class ViewerToolsApp
                 if (arts.Any(art => !look.Frames.ContainsKey(art))) throw new InvalidOperationException($"ARC-UI-1201 reading window art smoke {kind}: arts {string.Join(",", arts.Where(art => !look.Frames.ContainsKey(art)))} were not read");
                 await WindowArtSmokeAsync("reading-" + kind.ToString().ToLowerInvariant(), () => arts.Select(art => look.Frames[art][0] as HdInterfaceTexture
                     ?? throw new InvalidOperationException($"ARC-UI-1201 reading window art smoke: art {art} is no interface texture")).ToArray(),
-                    arts, shown.DeviceScale, () => panel.ArtMode && shown.Visible && ReadingScaleFits(shown), new Vector2I(1600, 1200));
+                    arts, () => panel.ArtMode && shown.Visible && ReadingScaleFits(shown));
             }
         }
         finally { await SetSmokeWindowSizeAsync(before); }

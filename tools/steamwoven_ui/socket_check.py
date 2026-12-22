@@ -9,6 +9,7 @@ The socketed parts and their centres come from the tools and the viewer that pla
 
 * the arts of `AreaKitRoundParts` (read from the viewer's source, `school_kit.circles`): the centre is the art's circle, which the run time puts on the socket (`SocketShift` moves a socket dome by socket - circle centre, so a
   face centred on its circle is centred in its socket);
+* the menu strips' NextBut and BackBut of `big_button_kit` (arts 321 and 323, ARC-UI-5203): the art's circle, as the rings;
 * the rings of `ring_kit.RINGS` the viewer's table lacks (the plus and minus, standing on the sheet's sockets, #3321);
 * the round buttons and the ball of `round_kit`: the middle of their frame, the centre that tool builds them round;
 * the two lens rings of `hardware_kit` (ARC-UI-2928): the viewer lays each by the middle of its frame on the lens circle (`AreaKitLens.RingRect`), so the middle of the frame is the expected centre.
@@ -34,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import hardware_kit, pngio, ring_kit, round_kit, school_kit  # noqa: E402
+from tools.steamwoven_ui import big_button_kit, hardware_kit, pngio, ring_kit, round_kit, school_kit  # noqa: E402
 
 CENTRE_LIMIT = 0.05      # original units (the owner's accepted bound, HD playbook "How a look is approved")
 EDGE_LOW = 16            # below this alpha nobody sees the pixel
@@ -101,6 +102,11 @@ def socketed() -> list[Socketed]:
         circle = viewer.get(art) or next(r.circle for r in ring_kit.RINGS if r.art == art)
         out[name] = Socketed(f"plate.{name}", (circle.width, circle.height), circle, False, art)
         named.add(art)
+    # ARC-UI-5203: the menu strips' NextBut 321 and BackBut 323 are round parts of the viewer's table, cut on the original's face circle (big_button_kit); their states are whole faces.
+    for button in big_button_kit.BUTTONS:
+        if button.art in viewer and button.art not in named and button.circle is not None:
+            out[button.name] = Socketed(f"plate.{button.name}", (button.circle.width, button.circle.height), viewer[button.art], False, button.art)
+            named.add(button.art)
     unnamed = sorted(set(viewer) - named)
     if unnamed:
         raise school_kit.SchoolError(f"AreaKitRoundParts has arts no kit tool names: {unnamed}")
@@ -189,8 +195,20 @@ def worst_fringe(image: pngio.Image, ground: tuple[int, int, int] | None = None)
 
 # --- a part, a folder -------------------------------------------------------------------------------------------------------------
 
-def check_face(part: Socketed, state: str, image: pngio.Image, ground: tuple[int, int, int] | None = None) -> list[Finding]:
-    offset = centre_offset(part, image)
+# ARC-UI-4944 (option A): the character sheet's tab plates are moved in their canvas so that the dome the eye sees (the dark disc, `centring_check.visible_dome`) stands on the socket, which the game lays on the canvas' middle; their alpha circle is
+# then off the socket on purpose, so these are judged by the idle face's visible dome against the middle, in every state (the hover and pressed layers only add a glow, `centring_check`).
+DOME_PLATES = frozenset({"plate.char_common_skills", "plate.char_tech_skills", "plate.char_spells_skills"})
+
+
+def dome_offset(part: Socketed, idle: pngio.Image) -> tuple[float, float] | None:
+    """(dx, dy) in original units from the canvas' middle to the visible dome of the idle face, None when it cannot be fitted."""
+    from tools.steamwoven_ui import centring_check  # noqa: PLC0415  (it imports this module)
+    fit = centring_check.visible_dome(idle)
+    return None if fit is None else ((fit[0] - idle.w / 2.0) * part.units[0] / idle.w, (fit[1] - idle.h / 2.0) * part.units[1] / idle.h)
+
+
+def check_face(part: Socketed, state: str, image: pngio.Image, ground: tuple[int, int, int] | None = None, centre: tuple[float, float] | None = None) -> list[Finding]:
+    offset = centre if centre is not None else centre_offset(part, image)
     if offset is None:
         return [Finding(part.name, state, "input", 0.0, "the face has no visible pixel")]
     found = []
@@ -248,12 +266,18 @@ def check_folder(folder: Path, ids: set[str] | None = None, ground: tuple[int, i
             absent += 1
             continue
         parts += 1
+        centre = None
+        if part.name in DOME_PLATES:
+            idle = next((image for state, image in states if state == "idle" and not isinstance(image, str)), None)
+            centre = dome_offset(part, idle) if idle is not None else None
+            if centre is None:
+                findings.append(Finding(part.name, "idle", "input", 0.0, "the idle face's visible dome cannot be fitted"))
         for state, image in states:
             if isinstance(image, str):
                 findings.append(Finding(part.name, state, "input", 0.0, image))
                 continue
             seen += 1
-            findings += check_face(part, state, image, ground)
+            findings += check_face(part, state, image, ground, centre)
     return Report(findings, parts, seen, absent)
 
 

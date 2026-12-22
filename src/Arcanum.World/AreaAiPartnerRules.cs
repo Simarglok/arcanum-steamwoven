@@ -1,17 +1,14 @@
 namespace Arcanum.World;
 
 /// <summary>
-/// ARC-WORLD-4183 (ledger FG6, FG9): whom the AI gate (0x4A8570) sees as the hero's conversation partner (0x4C1110). A dialog holds its speaker. A barter
-/// opened from a dialog leaves the dialog mode first (0x551A80, 0x5678D0), whose end clears the partner, and one opened from the follower's portrait has no
-/// dialog at all, so in the original no barter holds a partner (FG6). The port keeps the merchant hold of a merchant's barter for now (a known slip, found
-/// need filed); a follower's exchange window holds nobody, so the follower wields what it is given while the window is open, and the window shows it.
+/// ARC-WORLD-4184 (ledger FG6, FG9, FG13, GT139): whom the AI gate (0x4A8570) sees as the hero's conversation partner (0x4C1110). Only an open dialog holds its
+/// speaker. A barter or an item service opened from a dialog leaves the dialog mode first (0x551A80(0)), whose end 0x5678D0 clears the partner, and one opened
+/// from the follower's portrait has no dialog at all; nothing else in the window's open or close sets a partner or any AI hold. So in the original (and, by
+/// the owner's decision of 2026-12-20, in both rule modes) the merchant of an open barter or item service is free: it keeps its heartbeat and goals, and the
+/// window stays usable at any distance and over a dead merchant.
 /// </summary>
 public static class AreaAiPartnerRules
 {
-    /// <summary>The partner's entity, or null.</summary>
-    public static string? Partner(string? dialogSpeaker, string? barterMerchant, bool barterWithFollower, string? serviceMerchant)
-    {
-        if (barterMerchant is not null && barterWithFollower) return null;
-        return dialogSpeaker ?? barterMerchant ?? serviceMerchant;
-    }
+    /// <summary>The partner's entity: the open dialog's speaker, or null (a barter or an item service holds nobody).</summary>
+    public static string? Partner(string? dialogSpeaker) => dialogSpeaker;
 }

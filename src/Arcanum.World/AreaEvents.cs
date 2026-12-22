@@ -93,7 +93,7 @@ public sealed class AreaEventWorld : ISessionScriptWorld, ISessionPartyEventWorl
     public SessionRestockSet RestockSet(int source) => Restock?.Set(source) ?? new(SessionRestockSetStatus.Unsupported, null);
     public SessionRestockItem? RestockItem(int basicPrototype) => Restock?.Item(basicPrototype);
     public SessionItemKind RestockPileKind => Restock?.PileKind ?? new(SessionItemType.Gold, AreaBarterData.GoldPrototype, 0, 0);
-    // The viewer's insert check: every item fits (carry weight and room need the created character, NOT READY).
+    // The viewer's insert check: every item fits. ARC-UI-5163 (ledger NT12): not tested on purpose; with every line taken no installed set meets a refusal of the room or the carry weight, and the new item's size and weight are not known to the check before the object exists.
     public SessionInsertCheck RestockInsertCheck(SessionMapId map, string holder) => AreaInventoryHost.DiagnosticInsertCheck;
     // ARC-WORLD-101: a generated-once container's tile x and the hero's player name.
     public SessionGeneratedOnceFacts? GeneratedOnceFacts(SessionMapId map, string container) => Restock?.GeneratedOnceFacts(map, container);

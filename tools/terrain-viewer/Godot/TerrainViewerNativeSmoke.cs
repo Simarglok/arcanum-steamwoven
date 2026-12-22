@@ -21,12 +21,12 @@ public partial class ViewerToolsApp
     private protected override Task? RunToolLauncherSmokeAsync() => RunLauncherSmokeAsync();
 
     private protected override Task? RunToolSmokeAsync(TerrainViewerArguments arguments, TerrainLoadResult result) =>
-        RunNativeSmokeStagesAsync(arguments, result);
+        RunNativeSmokeStagesAsync(result);
 
     private protected override bool CensusLoadFailed(string frontier) => CensusRecordFailure(frontier);
 
     /// <summary>The native smoke of the load <paramref name="result"/> published (<c>--native-smoke</c>).</summary>
-    private async Task RunNativeSmokeStagesAsync(TerrainViewerArguments arguments, TerrainLoadResult? result)
+    private async Task RunNativeSmokeStagesAsync(TerrainLoadResult? result)
     {
         TerrainViewerSmokeStageSet? stageClock = null; // ARC-DEV-399: ends the running stage's clock when the smoke fails
         try
@@ -105,10 +105,13 @@ public partial class ViewerToolsApp
                         if (only?.Contains("script-eye-candy") == true) await RunAreaScriptEyeCandyStageAsync(result);
                         // ARC-SCRIPT-3930: only when named, a click on a scenery of the start map that has a use script and no transition walks the hero there, runs it and opens its conversation (--hero).
                         if (only?.Contains("scenery-use") == true) await RunAreaSceneryUseSmokeAsync();
+                        // ARC-SCRIPT-3934: only when named, a click on an installed door of script 1459, 1523 or 1527 walks the hero there, runs the script and opens the conversation it asked for (--hero, the start map's window of those doors).
+                        if (only?.Contains("door-talk") == true) await RunAreaDoorTalkSmokeAsync();
                         // ARC-RENDER-1990 (FR-COMBAT-006): only when named, the attack end of a hit on the hero asks the weapon's own hit effect first: the Tesla Rod's and Bronwyck's Gun's entry of the weapon list plays instead of the blood (--hero, a map window).
                         if (only?.Contains("weapon-hit") == true) await RunAreaWeaponHitStageAsync(result);
                         // ARC-DEV-353 (V7d second part): only when named, an NPC's light is carried with the NPC (AI on, a lit map with an NPC that carries a light).
                         if (only?.Contains("critter-light") == true) await RunAreaCritterLightSmokeAsync();
+                        if (only?.Contains("critter-light") == true) await RunWalkedNpcTintSmokeAsync();
                         // ARC-DEV-362 (technology audit T-a): only when named, degrees bought on the sheet, a Herbology heal and a Gun Smithy gun assembled, used and loaded again (--hero, best on the map "crash site cave").
                         if (only?.Contains("tech-craft") == true) await RunAreaTechCraftSmokeAsync();
                         // ARC-DEV-365 (technology audit T-g): only when named, the item cursor from the use icon, a press on a tile (goal 41) and on an NPC (goal 39) with a trap device (--hero, a map with a living NPC).
@@ -117,6 +120,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("tech-products") == true) await RunAreaTechProductsSmokeAsync();
                         // ARC-SKILLS-1156: only when named, the hotkey bar's Disarm traps entry arms the skill cursor and a press disarms a trapped container (--hero, a map with a container in its window).
                         if (only?.Contains("disarm") == true) await RunAreaDisarmSmokeAsync();
+                        // ARC-DEV-1591 (FR-ITEM-009): only when named, the hero eats installed food with the use script 30282 (hit points only, then all three) through the inventory window (--hero).
+                        if (only?.Contains("eat-food") == true) await RunAreaEatFoodSmokeAsync();
                         // ARC-DEV-367 (O10): only when named, the timing probe's tables: the startup marks, six opens of each window, a map change out and back (--hero, a sector with a map exit).
                         if (only?.Contains("perf") == true) await RunAreaPerfSmokeAsync();
                         // ARC-DEV-367 (O10): only when named, the startup marks to the main menu's first frame and a new game from it (--main-menu).
@@ -173,6 +178,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("tile-ghost") == true) await RunAreaGhostTileSmokeAsync();
                         // ARC-DEV-299 (B23): only when named, every container of the window is clicked as the player does (--hero, best on --sector 1409,1314) (SM16).
                         if (only?.Contains("container-click") == true) await RunAreaContainerClickSmokeAsync();
+                        // ARC-AI-2113: only when named, a blow on an object beside a guard: the viewer's witness ask, the witness's line as a bubble (--hero, a whole map with guards).
+                        if (only?.Contains("guard-witness") == true) await RunAreaGuardWitnessSmokeAsync();
                         // ARC-WORLD-114: only when named, the pre-made heroes' heartbeat scripts at the Crash Site (AI on, start map, --hero).
                         if (only?.Contains("premade") == true) await RunAreaPremadeHeroesSmokeAsync(result);
                         // ARC-SKILLS-010: only when named, the pick-pocket skill on a living NPC (AI on for the hero's sight).

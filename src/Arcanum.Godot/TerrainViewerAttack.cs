@@ -147,6 +147,19 @@ public partial class TerrainViewerApp
     /// <summary>The last line 25 shown for a refused attack (the smoke reads it: a hover-kind entry is not stored in the log).</summary>
     private protected string? _bodyOfAirLine;
 
+    /// <summary>The last line 3000 shown for an Alt pull from too far (the smoke and the tests read it).</summary>
+    private protected string? _farPullLine;
+
+    /// <summary>ARC-INPUT-2563: the far Alt click prints line 3000 of intgame.mes in the message bar (kind 6, a hover-kind entry).</summary>
+    private void ShowFarPullMessage()
+    {
+        var line = (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).FarPullLine();
+        _farPullLine = line;
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, line), "far pull");
+        GD.Print($"ARC-INPUT-2563 alt-pull too far line=\"{line}\"");
+        RefreshAreaStatus();
+    }
+
     private void ShowBodyOfAirMessage()
     {
         var line = (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).Text(AreaGameBarTexts.BodyOfAirMessage);
@@ -313,7 +326,7 @@ public partial class TerrainViewerApp
         // ARC-COMBAT-1720: a weapon the wear broke is replaced at once (0x4B5580 → 0x4B83E0); an object has no magnetic inversion.
         if (byHero) HeroWeaponWornOut(result.Wear, target.Row, false);
         // ARC-COMBAT-1738 (0x4B3170 → 0x4B83E0): the ammunition check refused the attack, so the best weapon for the target is wielded.
-        if (byHero) HeroOutOfAmmunition(result.Resolution?.Refusal, target.Row, false);
+        if (byHero) { PlayHeroAmmunitionRefusalSound(result.Resolution?.Refusal); HeroOutOfAmmunition(result.Resolution?.Refusal, target.Row, false); }
         _attackNotice = AreaObjectTargets.Describe(result);
         FloatObjectAttack(result, target.Entity, target.Row, attacker);
         GD.Print($"ARC-COMBAT-008 object-attack-hit target={target.Entity} disposition={result.Disposition} failure={result.Failure}"
@@ -619,6 +632,8 @@ public partial class TerrainViewerApp
         var why = reason switch
         {
             Arcanum.Simulation.Ai.AiExecutorReason.AttackBlocked => _attackBlockedNotice ?? (goal.NoWalk ? $"Shift: the target is not in reach from here ({distance} cells)" : distance <= HeroReach(hero) ? "no clear shot at the target" : $"the target stays {distance} cells away"),
+            // ARC-COMBAT-2633: a Shift click that joined a walking attack run ends it at the next step (NoWalkStep): the Shift notice is the same as the attack goal's own refusal.
+            Arcanum.Simulation.Ai.AiExecutorReason.NoWalkStep => $"Shift: the target is not in reach from here ({distance} cells)",
             Arcanum.Simulation.Ai.AiExecutorReason.Unpaid => _attackBeginNotice ?? _turnBasedNotice,
             _ => null,
         };
@@ -788,19 +803,20 @@ public partial class TerrainViewerApp
 
     /// <summary>What follows an attack on an NPC (at once, or when a projectile struck it): the sounds, the status line, a stun's
     /// end, the followers' levels, the death pose and the drawn bodies and inventory.</summary>
-    private void FinishCritterHit(AreaHeroAttackGoal struck, SessionAttackResult result, bool aimed = true, bool selfHitReachesTaunt = false, string? thrownItem = null)
+    private void FinishCritterHit(AreaHeroAttackGoal struck, SessionAttackResult result, bool aimed = true, bool selfHitReachesTaunt = false, ValueTuple<int?>? weapon = null)
     {
         var owner = _areaSession!;
         _lastCritterAttackForSelfTest = result;
         // ARC-COMBAT-1720: a weapon the wear broke is replaced at once (0x4B5580 → 0x4B83E0), before anything else reads the hero's equipment.
         HeroWeaponWornOut(result.Wear, struck.Row, struck.Combat?.MagneticInversion == true);
         // ARC-COMBAT-1738 (0x4B3170 → 0x4B83E0): no ammunition for the attack, so the best weapon for the target is wielded.
+        PlayHeroAmmunitionRefusalSound(result.Resolution?.Refusal);
         HeroOutOfAmmunition(result.Resolution?.Refusal, struck.Row, struck.Combat?.MagneticInversion == true);
         // ARC-DEV-292: a hit or a miss that ran the attack event gives the NPC victim its immediate AI pass (0x4B52FC, the miss paths 0x4B30F5 and 0x4B3948): after the attack event (the victim has its focus), before the sounds and bookkeeping.
         // ARC-DEV-303 (RS10): the hit effect (0x4B6930 → 0x459A30): a hit that reached an entangled NPC asks its save again, before its pass.
         // ARC-RENDER-1794: and the damage effect of a hit with damage plays the blood of the hit (0x433020) before that.
         // ARC-RENDER-1990: the weapon's own hit effect (0x4377C0) comes first and, when it plays, replaces both: the context's weapon is the thrown item for a throw, else the wielded weapon.
-        if (AreaAiHost.HitReached(result)) AreaAiHost.AttackEnd(SpellCasterNow(), struck.Entity, result, HeroWeaponPrototype(owner, thrownItem));
+        if (AreaAiHost.HitReached(result)) AreaAiHost.AttackEnd(SpellCasterNow(), struck.Entity, result, weapon is { } atShot ? atShot.Item1 : HeroWeaponPrototype(owner, null));
         if (AreaAiHost.VictimReached(result)) _aiHost?.Struck(struck.Entity);
         PlayAttackResultSounds(result, struck.Row, struck.Entity);
         var life = owner.QueryLife(struck.Combat!.Target).View;
@@ -976,12 +992,15 @@ public partial class TerrainViewerApp
     private protected IReadOnlyList<AreaDrawCommand>? AreaMovingCommands()
     {
         var companions = AreaCompanionCommands();
+        // ARC-RENDER-4181: a knocked-out companion's fallen body (posed at its live cell) wins over its standing command; the walked NPCs below keep theirs.
+        if (companions is { Count: > 0 } && _fallenBodies.Count > 0 && FallenOf(companions) is { } standing) companions = standing;
         // ARC-WORLD-092: the NPCs the AI walked, after the companions (a fallen body where it stands).
         if (AiMoverCommands() is { Count: > 0 } walked)
             companions = [.. companions ?? [], .. walked.Where(c => companions?.Any(o => o.Identity == c.Identity) != true)];
         if ((_fallenBodies.Count == 0 && _portalBodies.Count == 0 && _groundBodies.Count == 0 && _projectileBodies.Count == 0 && _eyeCandyBodies.Count == 0
             && _spellMissileBodies.Count == 0 && _sceneryBodies.Count == 0 && _traitBodies.Count == 0 && _wornBodies.Count == 0)
             || _readyArea is null || _areaOverlay?.Area != _readyArea) return companions;
+        // ARC-RENDER-4181: a knocked-out companion's fallen body wins over its standing command.
         var moving = companions?.ToList() ?? [];
         var taken = moving.Select(c => c.Identity).ToHashSet();
         moving.AddRange(_fallenBodies.Values.Where(c => !taken.Contains(c.Identity)));
@@ -1008,6 +1027,18 @@ public partial class TerrainViewerApp
         return moving;
     }
 
+    /// <summary>ARC-RENDER-4181: the commands without those of the bodies drawn fallen (null when none is dropped).</summary>
+    private List<AreaDrawCommand>? FallenOf(IReadOnlyList<AreaDrawCommand> commands)
+    {
+        List<AreaDrawCommand>? kept = null;
+        for (var i = 0; i < commands.Count; i++)
+        {
+            if (commands[i].Identity is { } id && _fallenBodies.ContainsKey(id)) { kept ??= [.. commands.Take(i)]; continue; }
+            kept?.Add(commands[i]);
+        }
+        return kept;
+    }
+
     /// <summary>The NPCs of the shown map the session killed or knocked out are drawn fallen: the dying animation the kill chose (the
     /// fall after a reload), or the fall-down animation while unconscious, played from the moment the view sees it and then held on its
     /// last frame (ARC-RENDER-040, <see cref="ObserveLying"/>). Recomputed when the session or the map changes or a played frame does;
@@ -1020,6 +1051,7 @@ public partial class TerrainViewerApp
             if (_fallenBodies.Count > 0) _fallenBodies = [];
             return;
         }
+        RebuildGroupOnCompanionDeath(session);
         var frames = (AreaFrameOverlay)AreaFrames();
         var now = WorldMilliseconds();
         var framesStamp = LyingFramesStamp(now);
@@ -1037,8 +1069,11 @@ public partial class TerrainViewerApp
         var holders = map0.Seed.Holders.Select(h => (Map: map0, Holder: h)).Concat(CreatedCritterMaps().SelectMany(m => m.Seed.Holders.Select(h => (Map: m, Holder: h)))).ToArray();
         // ARC-RENDER-4167: first the bodies redressed for what their NPCs wear now, which the fallen poses are read from.
         SyncWornBodies(area, session, holders);
-        var poses = holders.Where(h => h.Holder.Kind == SessionHolderKind.Npc).Where(h => h.Map.TryGetRow(h.Holder.Entity, out _)).Select(h => (h.Map.RuntimeMap, h.Holder.Entity, Row: h.Map.Row(h.Holder.Entity), Dead: h.Holder.Dead, Visitor: (FallenVisitor?)null))
+        var grouped = _areaCompanions?.Companions.Select(c => c.Entity).ToHashSet() ?? [];
+        var poses = holders.Where(h => h.Holder.Kind == SessionHolderKind.Npc).Where(h => !grouped.Contains(h.Holder.Entity)).Where(h => h.Map.TryGetRow(h.Holder.Entity, out _)).Select(h => (h.Map.RuntimeMap, h.Holder.Entity, Row: h.Map.Row(h.Holder.Entity), Dead: h.Holder.Dead, Visitor: (FallenVisitor?)null))
             // ARC-SCRIPT-4864: the dead or knocked-out NPCs of another main-map window stand here with a body of their home map's data (the shown scene has none): the fallen pose is drawn at the cell they were recorded on.
+            // ARC-RENDER-4181: a companion the group still holds (knocked out) lies at the cell it stands on, in the body it is drawn with now, not at its T0 cell.
+            .Concat(GroupFallenCompanions().Select(v => (map0.RuntimeMap, v.Entity, v.Template.Speaker.Row, Dead: false, Visitor: (FallenVisitor?)v)))
             .Concat(FallenVisitors(area, session, map0).Select(v => (map0.RuntimeMap, v.Entity, v.Template.Speaker.Row, Dead: false, Visitor: (FallenVisitor?)v)));
         foreach (var (runtimeMap, entity, row, dead, visitor) in poses)
         {
@@ -1077,6 +1112,20 @@ public partial class TerrainViewerApp
         _lyingFramesDrawn = LyingFramesStamp(now);
         _fallenStamp = (area, session, session.Version.Revision, _lyingFramesDrawn);
         _fallenBodies = fallen;
+    }
+
+    /// <summary>ARC-RENDER-4181: the companions of the shown group with their current body command (live cell, worn art): a knocked-out one is posed from it, so its fallen body wins over its standing command.</summary>
+    private IEnumerable<FallenVisitor> GroupFallenCompanions()
+    {
+        if (_areaCompanions is not { } group || group.Companions.Count == 0) yield break;
+        var live = new Dictionary<AreaObjectKey, AreaDrawCommand>();
+        foreach (var command in group.Commands()) if (command.Identity is { } id) live.TryAdd(id, command);
+        foreach (var companion in group.Companions)
+        {
+            if (!live.TryGetValue(companion.Key, out var listed) || !companion.Template.Visuals.TryGetValue(listed.Visual, out var templated)) continue;
+            var (command, visual) = DressedCompanion(companion, listed, templated) ?? (listed, templated);
+            yield return new(companion.Entity, companion.Template, command, visual);
+        }
     }
 
     /// <summary>ARC-SCRIPT-4864: a dead or knocked-out NPC of another main-map window standing here with a body of its home map's data: its template, and its stand body at the cell the session recorded it on.</summary>

@@ -171,6 +171,9 @@ public partial class AreaSaveListPanel : CanvasLayer
     /// <summary>ARC-UI-3503 (MW34): true when the window opens with no game behind it, so its lens is black.</summary>
     public void SetLensBlack(bool black) => _art.LensBlack = black;
 
+    /// <summary>ARC-UI-3510 (MW34): the picture of the world around the hero for the lens (null: none).</summary>
+    public void SetLensView(Texture2D? view) => _art.LensView = view;
+
     /// <summary>ARC-UI-3503: the message window's background and icon art.</summary>
     public void SetMessageArt(IReadOnlyDictionary<int, Texture2D[]> art) => _messageView.Bind(_messageLog, art);
 
@@ -335,5 +338,17 @@ public partial class AreaSaveListPanel : CanvasLayer
     }
 
     public override void _Process(double delta) { if (IsOpen) ResizePanel(); }
-    public override void _ExitTree() => GetViewport().SizeChanged -= ResizePanel;
+    public override void _EnterTree() => AreaFallbackLook.Changed += ReapplyFallbackLook;
+
+    /// <summary>ARC-UI-3174: the debug mode turned on or off with the window open; the diagnostic look is shown or hidden at once.</summary>
+    private void ReapplyFallbackLook()
+    {
+        if (_panel is not null) SetLook(_artLook);
+    }
+
+    public override void _ExitTree()
+    {
+        AreaFallbackLook.Changed -= ReapplyFallbackLook;
+        GetViewport().SizeChanged -= ResizePanel;
+    }
 }

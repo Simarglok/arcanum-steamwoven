@@ -127,10 +127,10 @@ Lane C, in work order:
 An NPC's effective stat is one value in the original: the stat getter (0x4B0490) adds the effect list, the sector's aptitude
 adjustment and, for the PC, the background. In Steamwoven every reader builds its own context:
 
-- the combat values pass a sector adjustment of 0 (#3975);
-- the best-items chooser reads the stored stats without the effect list (#4045);
+- the combat values passed a sector adjustment of 0 (#3975, now the sector of the NPC's place through `GameSessionOwner.NpcSectorAptitude`);
+- the best-items chooser read the stored stats without the effect list (#4045, now built under the list);
 - a summon copies the summoner's base alignment, not its effective one (#2746);
-- the undead bit is read from the data flags when the life row is built (#1323);
+- the undead bit was read from the data flags when the life row was built (#1323, now laid over by the session's written critter flags);
 - companion facts are captured once (#1642);
 - the PC backgrounds 66-68 are missing (#4006).
 
@@ -175,7 +175,7 @@ runs the Teleported events, the sector light and sound and the sector script in 
 - the unwear executor before point 25 (#4286);
 - the miss script after the sound and the AI reaction (#4259);
 - the nesting of points 15 and 16 (#2852);
-- the arrival order (#2987, #2989 and #2970 are readings that feed #2850), and a held talk against a journey's map change (#3240).
+- the arrival order (#2987 and #2970 are readings that feed #2850; #2989 found no new-game party, ledger TQ38), and a held talk against a journey's map change (#3240).
 
 The item moves of layer 5 run their remove-item and insert-item scripts inside these run sets, so the order is settled before them.
 
@@ -199,9 +199,9 @@ Lane C, in work order:
 | # | Issue | Short title | Blocked by |
 | --- | --- | --- | --- |
 | 1 | [#2987](https://github.com/Simarglok/arcanum-steamwoven/issues/2987) | Read what a pending Teleported event does across a save, and the entry precheck 0x4BCB70 | none |
-| 2 | [#2989](https://github.com/Simarglok/arcanum-steamwoven/issues/2989) | Do the PC's new-game placement or a pre-made character give it followers? | none |
+| 2 | [#2989](https://github.com/Simarglok/arcanum-steamwoven/issues/2989) | Do the PC's new-game placement or a pre-made character give it followers? | none (answered: no party; parked in #4718, ledger TQ38) |
 | 3 | [#2970](https://github.com/Simarglok/arcanum-steamwoven/issues/2970) | Oracle check: run-time order of Teleported events of the PC and its followers on another-map... | none |
-| 4 | [#2850](https://github.com/Simarglok/arcanum-steamwoven/issues/2850) | Sector light and sound schemes at the hero's arrival, and sector script at new-game placement | [#2987](https://github.com/Simarglok/arcanum-steamwoven/issues/2987), [#2989](https://github.com/Simarglok/arcanum-steamwoven/issues/2989) |
+| 4 | [#2850](https://github.com/Simarglok/arcanum-steamwoven/issues/2850) | Sector light and sound schemes at the hero's arrival, and sector script at new-game placement | [#2987](https://github.com/Simarglok/arcanum-steamwoven/issues/2987) |
 | 5 | [#3240](https://github.com/Simarglok/arcanum-steamwoven/issues/3240) | A call's talk held behind a world-map journey is lost when the journey's map change applies... | none |
 
 ## Layer 5: item move core
@@ -282,7 +282,7 @@ Lane A, in work order:
 | 23 | [#3987](https://github.com/Simarglok/arcanum-steamwoven/issues/3987) | Use of a trigger object charges no action points in a turn-based round | none |
 | 24 | [#2605](https://github.com/Simarglok/arcanum-steamwoven/issues/2605) | NPC throw: insert-item script of the give-back when a throw script refuses (0x4617F0) | [#2606](https://github.com/Simarglok/arcanum-steamwoven/issues/2606) (L5, lane B) |
 | 25 | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) | AI skill attempt (0x4C7160): pick pocket plant, item and ammo variants, and the thief's caug... | none |
-| 26 | [#2869](https://github.com/Simarglok/arcanum-steamwoven/issues/2869) | Pass the attempt's item as the extra object to points 33 and 11 of an NPC pick pocket | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) |
+| 26 | [#2869](https://github.com/Simarglok/arcanum-steamwoven/issues/2869) | Pass the attempt's item as the extra object to points 33 and 11 of an NPC pick pocket | none |
 | 27 | [#2666](https://github.com/Simarglok/arcanum-steamwoven/issues/2666) | Exe check of 0x4C7160 spot trap and dodge: operand signs and the null-target read of 0x4BBDD0 | none |
 | 28 | [#2751](https://github.com/Simarglok/arcanum-steamwoven/issues/2751) | Follower lock pick: lockpicks with charges, a magical flag or no-ranged-use go to the item-u... | none |
 | 29 | [#2888](https://github.com/Simarglok/arcanum-steamwoven/issues/2888) | Portal step test: skip the unlock script and block for walkers that cannot handle portals | none |
@@ -357,7 +357,7 @@ Lane C, in work order:
 | 4 | [#3633](https://github.com/Simarglok/arcanum-steamwoven/issues/3633) | Close windows of a script teleport after the request and the fade-out; read the world map cl... | none |
 | 5 | [#3642](https://github.com/Simarglok/arcanum-steamwoven/issues/3642) | Screens kept over a script teleport: failed destination publish and the retaken preview's fo... | none |
 | 6 | [#2611](https://github.com/Simarglok/arcanum-steamwoven/issues/2611) | Rest step follower tree: test the walk order with two direct followers, a waiting follower u... | none |
-| 7 | [#2021](https://github.com/Simarglok/arcanum-steamwoven/issues/2021) | Looping script eye candy sound is lost across a map change or load | none |
+| 7 | [#2021](https://github.com/Simarglok/arcanum-steamwoven/issues/2021) | Looping script eye candy sound is lost across a map change or load | none (not reached: no installed looping entry has a sound; parked in #4718, ledger WE16) |
 | 8 | [#2956](https://github.com/Simarglok/arcanum-steamwoven/issues/2956) | Quest side effects in scripts: alignment for a quest, the quest giver's reaction change and... | none |
 | 9 | [#2837](https://github.com/Simarglok/arcanum-steamwoven/issues/2837) | Census of installed examine scripts with side effects (script-trigger audit TQ2) | none |
 | 10 | [#2008](https://github.com/Simarglok/arcanum-steamwoven/issues/2008) | Healer talk of a companion: an AreaConversationHost-level test for a follower speaker | none |
@@ -382,9 +382,8 @@ Each row is a GitHub "blocked by" relation on the first issue. The graph has no 
 | [#2583](https://github.com/Simarglok/arcanum-steamwoven/issues/2583) | [#2948](https://github.com/Simarglok/arcanum-steamwoven/issues/2948) | #2948 replaces the summon end's drop with the full inventory walk; the refused-drop policy is settled on that walk |
 | [#2974](https://github.com/Simarglok/arcanum-steamwoven/issues/2974) | [#2948](https://github.com/Simarglok/arcanum-steamwoven/issues/2948) | the encounter-creature destroy refusal by a 28 sits in the same created-critter destroy walk #2948 rewrites |
 | [#2850](https://github.com/Simarglok/arcanum-steamwoven/issues/2850) | [#2987](https://github.com/Simarglok/arcanum-steamwoven/issues/2987) | whether a pending Teleported event replays at a load decides #2850's 'a load does not run the sector script' |
-| [#2850](https://github.com/Simarglok/arcanum-steamwoven/issues/2850) | [#2989](https://github.com/Simarglok/arcanum-steamwoven/issues/2989) | if a new-game party exists, #2850 must also run the followers' sector entry at the new-game placement |
 | [#4013](https://github.com/Simarglok/arcanum-steamwoven/issues/4013) | [#4024](https://github.com/Simarglok/arcanum-steamwoven/issues/4024) | a reachability order, not a model change: PR #4025 found no built NPC pickup reaches the junk-pile take, and the owner rule builds reached cases first; #4024 builds the 1 in 100 pickup that reaches it |
-| [#2869](https://github.com/Simarglok/arcanum-steamwoven/issues/2869) | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) | Kept (set before this pass): the attempt's item exists only in the plant, item and ammo variants #2624 builds (gold has no object) |
+| [#2869](https://github.com/Simarglok/arcanum-steamwoven/issues/2869) | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) | Removed by ARC-AI-2624: the plant, item and ammo variants are not reached (script action 115 steals gold only, ledger PP15), so #2624 builds no item; the relation was false |
 | [#2948](https://github.com/Simarglok/arcanum-steamwoven/issues/2948) | [#1834](https://github.com/Simarglok/arcanum-steamwoven/issues/1834) | Kept (set before this pass): the summon's end destroys the items the summon marked; #1834 writes that mark |
 
 Removed:
@@ -425,10 +424,11 @@ The issue bodies or the code suggest that no installed script or data reaches th
 reachability as the first step of the issue and parks a confirmed case under #4718:
 
 - **No installed script or record is known:** #1713 (no installed get script), #3218 (no scripted gold prototype), #3627 (no record
-  uses `Parent_Dying`), #4271, #2869 (no known point-11 script reads the extra object) and #1642 (no installed spell writes level or
-  alignment by TraitIdx).
+  uses `Parent_Dying`), #4271, and #2869 (no known point-11 script reads the extra object). (#1642 was checked: no installed spell writes level or
+  alignment by TraitIdx, but installed scripts write an NPC's alignment by adjust stat, so it was built, ledger RM3e.)
 - **Only a future script would show the order:** #4286 (two placed armour objects, and neither script reads what its spell changes)
   and #3256 (needs a scripted emptied source and a scripted new pile together).
+- **No built case gives a party member an attack run on the party:** #2545 (the portrait release and the request port need one; ledger VCG21 names the open edges).
 - **Tiny reach:** #2583 and #2974 (only an item with flag 0x400000 that the hero gave the critter).
 - **Reachability not checked yet, by their own text:** #3720, #3722, #3972, #4037, #4076 and #4259.
 - **A refusal needs a get script that skips the default, which no installed object has (ledger IV91), so only the insert-check

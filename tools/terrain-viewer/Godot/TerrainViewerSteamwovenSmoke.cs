@@ -88,7 +88,11 @@ public partial class ViewerToolsApp
                 if (variant == "kit")
                 {
                     // ARC-UI-2461: the kit runtime on a synthetic kit, at the same sizes.
-                    await CaptureSteamwovenKitAsync(panel, window, frames, Require);
+                    // ARC-UI-4406: the diagnostic text of the automated run is hidden for the whole kit smoke, so no look capture shows it over the world or inside a window's lens; restored for the other stages.
+                    var hudWasShown = _hud?.Visible ?? false;
+                    if (_hud is not null) _hud.Visible = false;
+                    try { await CaptureSteamwovenKitAsync(panel, window, frames, Require); }
+                    finally { if (_hud is not null) _hud.Visible = hudWasShown; }
                     SteamwovenHud.Options = options;
                     continue;
                 }
@@ -98,6 +102,9 @@ public partial class ViewerToolsApp
                     SteamwovenHud.Options = options;
                     continue;
                 }
+                // ARC-DEV-4257: the column checks read the pack's own strips, so this variant runs with no kit whatever ARC_STEAMWOVEN_KIT names (the kit and legacy variants have their own).
+                SteamwovenKitStore.UseRoot(null);
+                panel.Relayout();
                 foreach (var size in SteamwovenSizes())
                 {
                     window.ContentScaleSize = size;
@@ -127,11 +134,13 @@ public partial class ViewerToolsApp
                     checkedSizes++;
                     GD.Print($"ARC-UI-2890 steamwoven {tag} scale={plan.StripScale:F4} step={layout.Step} column={plan.Column.Column} window={plan.WindowZone} worldLeft={plan.Column.WorldLeft} worldRight={plan.Column.WorldRight} bars={layout.Bars}");
                 }
+                SteamwovenKitStore.ClearOverride();
             }
         }
         finally
         {
             // The layout the viewer runs with is back for what runs after this smoke in the process.
+            SteamwovenKitStore.ClearOverride();
             SteamwovenHud.Options = SteamwovenLayoutOptions.Default;
             window.ContentScaleMode = savedMode; window.ContentScaleAspect = savedAspect; window.ContentScaleSize = savedSize; window.ContentScaleFactor = savedFactor;
             window.Size = savedWindowSize;
@@ -220,7 +229,7 @@ public partial class ViewerToolsApp
                 foreach (var strip in new[] { AreaBarStrip.Top, AreaBarStrip.Bottom })
                     require(panel.GetNode<Control>($"{strip}Strip").TextureFilter is CanvasItem.TextureFilterEnum.Nearest, $"[{tag}] the {strip} strip is sampled with nearest pixels");
                 // AC2: at a whole scale the picture is exactly the nearest-pixel one (every whole x whole block of the virtual screen's strips is uniform apart from the art's smooth parts).
-                if (Math.Abs(OriginalComposition.Scale(size.X, size.Y) - whole) < 1e-9) await CheckNearestBlocksAsync(tag, whole, panel, frames, require);
+                if (Math.Abs(OriginalComposition.Scale(size.X, size.Y) - whole) < 1e-9) await CheckNearestBlocksAsync(tag, whole, frames, require);
                 await CaptureHudAsync("steamwoven-" + tag, frames);
                 await CaptureBottomButtonStatesAsync(tag, panel, frames, require);
                 OpenInventory(); await frames(3); await WaitSettledAsync();
@@ -248,7 +257,7 @@ public partial class ViewerToolsApp
 
     /// <summary>AC2 (ARC-UI-2936): at a whole composition scale the virtual screen is shown as it is, so the Legacy strips are drawn with nearest pixels: each whole x whole block of the two strips is one colour. The art's smooth
     /// overlays (text, gauges, portraits) blend at a block's edge only, so the share of uniform blocks is high; a bilinear or fractional draw would leave almost none.</summary>
-    private async Task CheckNearestBlocksAsync(string tag, int whole, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
+    private async Task CheckNearestBlocksAsync(string tag, int whole, Func<int, Task> frames, Action<bool, string> require)
     {
         await frames(2);
         using var image = GetViewport().GetTexture().GetImage();
@@ -619,7 +628,11 @@ public partial class ViewerToolsApp
     private async Task CheckWindowRowsAsync(string tag, string name, AreaGameBarPanel panel, Func<int, Task> frames, Func<Task> waitPainted, Action<bool, string> require)
     {
         Action<bool> debug = name switch { "barter" => on => _barterPanel!.DiagnosticSwitch = on, "identify" or "repair" => on => _servicePanel!.DiagnosticSwitch = on, _ => on => _inventoryPanel!.DiagnosticSwitch = on };
-        var asks = name is "inventory" or "loot";
+        var asks = name is "inventory" or "loot" or "barter";
+        // ARC-UI-3343: the barter window holds the question as the inventory's does.
+        IAreaQuantityHost Asker() => name == "barter" ? _barterPanel! : _inventoryPanel!;
+        IReadOnlyList<Button> QuantityButtons() => name == "barter" ? _barterPanel!._quantityButtons : _inventoryPanel!.QuantityButtonsForSelfTest();
+        Control QuantityRow() => name == "barter" ? _barterPanel!._quantity : _inventoryPanel!.QuantityRowForSelfTest();
         AreaDebugBlock Block() => name switch { "barter" => _barterPanel!._debugBlock, "identify" or "repair" => _servicePanel!._debugBlock, _ => _inventoryPanel!._debugBlock };
         bool Art() => name switch { "barter" => _barterPanel!.ArtMode, "identify" or "repair" => _servicePanel!.ArtMode, _ => _inventoryPanel!.ArtMode };
         Rect2 Window() => name switch { "barter" => _barterPanel!.WindowRectForSelfTest(), "identify" or "repair" => _servicePanel!.WindowRectForSelfTest(), _ => _inventoryPanel!.WindowRectForSelfTest() };
@@ -648,6 +661,7 @@ public partial class ViewerToolsApp
         // The inventory window asks by the app's own path (a drop of the hero's gold pile), so the pane shows the kind's icon; the loot window asks the panel alone.
         var coins = _areaSession!.QueryGold();
         if (name == "inventory") DropGoldToGround("Gold");
+        else if (name == "barter") _barterPanel!.AskQuantity("Arrows", 120);
         else if (asks) _inventoryPanel!.AskQuantity("Arrows", 120);
         try
         {
@@ -678,27 +692,29 @@ public partial class ViewerToolsApp
             }
             if (asks)
             {
-                require(QuantityPaneForSelfTest is not null && _inventoryPanel!.Quantity is { Count: 0 } && _quantityRowHost is { Modulate.A: 0 },
-                    $"[{tag}] the {name} quantity is asked by the original's pane at 0, the diagnostic row unseen (pane {QuantityPaneForSelfTest is not null}, count {_inventoryPanel!.Quantity?.Count})");
+                require(QuantityPaneForSelfTest is not null && Asker().Quantity is { Count: 0 } && _quantityRowHost is { Modulate.A: 0 },
+                    $"[{tag}] the {name} quantity is asked by the original's pane at 0, the diagnostic row unseen (pane {QuantityPaneForSelfTest is not null}, count {Asker().Quantity?.Count})");
+                await frames(4);
+                await CaptureHudAsync("steamwoven-" + tag + "-" + name + "-asking", frames);
                 _quantityPaneHiddenForCapture = true;
                 await frames(4);
                 await CaptureHudAsync("steamwoven-" + tag + "-" + name + "-fallback", frames);
                 var window = MessageWindow();
-                foreach (var control in _inventoryPanel!.QuantityButtonsForSelfTest().Cast<Control>().Append(_inventoryPanel.QuantityRowForSelfTest()))
+                foreach (var control in QuantityButtons().Cast<Control>().Append(QuantityRow()))
                 {
                     var rect = control.GetGlobalTransform() * new Rect2(Vector2.Zero, control.Size);
                     require(control.IsVisibleInTree() && window.Encloses(rect), $"[{tag}] the {name} diagnostic quantity row lies in the message window {window}: {control.Name} {rect}");
                 }
-                require(_inventoryPanel.QuantityButtonsForSelfTest()[0].HasFocus(), $"[{tag}] the {name} quantity window's first button keeps the focus on the strip");
+                require(QuantityButtons()[0].HasFocus(), $"[{tag}] the {name} quantity window's first button keeps the focus on the strip");
                 _quantityPaneHiddenForCapture = false;
                 // Accept with the count 0 closes the question and moves nothing, as the original's (0x578B80 returns before any move, ledger QW5).
-                if (name == "inventory") _inventoryPanel.AcceptQuantity();
-                else _inventoryPanel.CancelQuantity();
+                if (name == "inventory") Asker().AcceptQuantity();
+                else Asker().CancelQuantity();
                 await frames(2);
-                require(_inventoryPanel.Quantity is null && !_inventoryPanel.QuantityRowForSelfTest().IsVisibleInTree() && _areaSession!.QueryGold() == coins,
+                require(Asker().Quantity is null && !QuantityRow().IsVisibleInTree() && _areaSession!.QueryGold() == coins,
                     $"[{tag}] the {name} question is gone with its row and nothing moved (gold {_areaSession!.QueryGold()} of {coins})");
                 // The message the diagnostic view's block shows below.
-                if (_inventoryPanel.CurrentView is { } view) _inventoryPanel.Render(view, "took 1 item(s)");
+                if (name != "barter" && _inventoryPanel!.CurrentView is { } view) _inventoryPanel.Render(view, "took 1 item(s)");
             }
             await Key();
             require(!Art(), $"[{tag}] {AreaDebugBlock.KeyName} changes the {name} window to the diagnostic view");
@@ -732,7 +748,7 @@ public partial class ViewerToolsApp
             if (asks)
             {
                 _quantityPaneHiddenForCapture = false;
-                _inventoryPanel!.CancelQuantity();
+                Asker().CancelQuantity();
             }
             debug(false);
             await frames(2);

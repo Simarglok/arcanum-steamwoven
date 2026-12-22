@@ -402,7 +402,7 @@ then counts as dark like the ground round it, not as already lit by its own torc
 light-channel layers of a mixed chunk (ARC-RENDER-3438): each chunk and layer texture is padded and holds the ground it does not draw at alpha 0 (ARC-RENDER-3451;
 the program is told by `relight_apron`, so no sprite reads the colour under its transparent texels). The chunks and layers give, byte for byte, the relit pixels of the same ground as one
 texture (the seam check of the owner self-test, zoom 1 and the first decimated level). Where terrain is drawn per command (a plan that admits no chunks, or textures over the cap) the
-neighbourhood is still the tile frame, and an HD pack terrain chunk, which has no apron, is flat at its own edge (dormant: no world frames are packed); the channel layers of a mixed chunk share its one HD texture (ARC-RENDER-3452), so they add no edge of their own. A companion body drawn from another map's plan (the moving-body path) keeps the weight it had: that path does not split out its carried light. The hero's carried light and the map's
+neighbourhood is still the tile frame, and an HD pack terrain chunk, which has no apron, is flat at its own edge (dormant: no world frames are packed); the channel layers of a mixed chunk share its one HD texture (ARC-RENDER-3452), so they add no edge of their own. A companion body drawn from another map's plan (the moving-body path) takes the weight of the same body without the carried lights when the view has any (ARC-RENDER-4188; before it kept no weight, so its own light counted as already lit), The hero's carried light and the map's
 lights are one list with the view-culling rule above (32 nearest the view's centre). The environment's `ARC_RELIGHT` modes stay as a developer override (when set they win over the look and use
 `ARC_RELIGHT_STRENGTH`). No gameplay luminance, clock or RNG is read or changed (FR-LIGHT-009 and FR-LIGHT-011 untouched).
 
@@ -461,6 +461,94 @@ Reproduce: `DAT_ROOT=<game folder> ./arcanum run --kind dotnet -- dotnet test te
 save, walk west to x=79088, wait for the window to load, walk back to x=79113; the building stays darker than the
 street (images in the local archive under `ARC-RENDER-4653`).
 
+## Bessie Toone's mine: ambient and the space beyond the walls (ARC-RENDER-4189)
+
+Owner reports of 2026-12-06 (package 4dbc2cd7e, map `bessietoonesmine-fixed`, runtime map 2, hours 09): the mine lit like
+day and the space beyond the walls grey stone instead of black. **Verdict: reconstruction slip, already fixed by
+ARC-RENDER-4653** ([#4653](https://github.com/Simarglok/arcanum-steamwoven/issues/4653), merged 2026-12-16, after that
+package); this task found no further difference inside the map (outside it, see the last paragraph; the [#3180](https://github.com/Simarglok/arcanum-steamwoven/issues/3180)
+row for this map predates the fix, below). Confidence: high for the rule and for the current picture (captured on
+`origin/main` 2026-12-19), high for the cause of the reports (control A below reproduces the report's picture from today's
+code with the ambient switched off). The owner's save itself was not replayed in a window (it needs the viewer's F8); the
+view was matched to the report's screenshot by its lanterns and the mine-cart row instead.
+
+Original rule (source reading, F1 for 0x4A7DA0, 0x4A7DD0, 0x4A7EB0, 0x4A8060, 0x4115D0, 0x4DE0B0, 0x5038C0, 0x57D6C0; 0x4F2330 for the
+scheme branch only): every map has an hourly scheme and no "dark" or "no daylight" flag exists. 0x4115D0 reads the map's
+`LightScheme:` key, 0x4A7DA0 keeps it as the map default when it is 1 or more, sector entry 0x4F2330 takes the sector's
+scheme value 0 (sector offset 0x4648) as the map default, 0x4A7DD0 and 0x4A8060 load the scheme's 24 hour keys (empty hours are filled by linear steps),
+0x4A7EB0 applies the hour and 0x57D6C0 repeats it each game hour. The colour callback 0x4DE0B0 gives a tile or facade
+whose outdoor bit is 0 (0x5038C0) the indoor colour; walls, critters, portals, scenery, containers, roofs, ground items
+and outdoor tiles get the outdoor colour; lights and eye candy are not tinted.
+
+What the mine holds (installed data): `LightScheme:2`, the catalogue's "Lighting Dungeon", whose only keys (hours 0 and 23)
+read outdoor (0,0,0) and indoor (74,80,98), so every hour is the same; all nine sectors carry scheme word 0 (map default).
+Of its tiles 26,541 are the Solid Rock tile and 8,229 the Black tile, both outdoor class, 604 outdoor dirt and 1,490 an
+indoor floor tile in one sector. So the outdoor ambient is black at every hour and nearly everything, rock, walls and
+objects included, is black without a light. **Beyond the walls the original draws tile art** (the Solid Rock and Black
+tiles), not the clear colour and not a void tile; the rock is pure black because its ambient is black, and grey stone shows
+only where a lantern's light reaches. That is the original's own behaviour and ours matches it: `AreaAmbientPolicy`,
+`LightSchemeParser` and `TryResolveScheme` use the same channels and the same fill of empty hours.
+
+Why the reports looked wrong: the mine's map (as the main map window in ARC-RENDER-4585) held a sector of an old version
+(no scheme word); before ARC-RENDER-4653 `AreaLightingReader` refused it, the whole map was drawn unlit and every tile
+showed its source pixels, which is the grey rock and the day-bright floor of the screenshots. `area-map-mode.md` already
+listed this map as drawn unlit for sectors without the metadata section.
+
+Current picture, same view as the owner's report (hero at cell (95,119), hour 09, window 2560 wide, camera set so the report's
+lanterns and mine-cart row fall on the same pixels, within about 30 px horizontally and 70 px vertically; `./arcanum smoke map bessietoonesmine-fixed --stages
+relight` in the shots mode with a temporary camera and window-size hook that is not committed). Four frames, in the local
+archive under `ARC-RENDER-4189/final/composite3.png`: BEFORE (the report), control A (ambient switched off, today's code),
+control B (ambient on, stationary lights removed) and AFTER (ambient on, lights on).
+- Control A reproduces BEFORE: bright floor, grey stone beyond the walls, the same speckle at the shaft supports. So the
+  report's picture is the unlit picture.
+- Control B shows only the indoor-class floor strip, dim and uniform (patch mean about 13 of 255, no fall-off; its colour
+  ratios against control A match the indoor colour (74,80,98)); walls, rock faces, figures and objects are black, as the outdoor
+  ambient (0,0,0) predicts. So the walkable floor in this view is indoor class and takes the indoor ambient.
+- AFTER shows the pools of the three lanterns that fall in the frame (BEFORE shows a fourth at its left edge, just outside
+  our frame) on floor, rock faces and objects, and pure black elsewhere, rock beyond the walls included. The floor in AFTER is
+  the indoor ambient plus the lantern light; walls, rock and objects get light only from the lanterns.
+
+The grain-like speckle round the shaft supports (the dust-like dots at the right of the frame) is in all four frames,
+BEFORE and control A included, so it is neither lighting nor this task's picture: it is the shaft sprites' own dithered
+edge (a stippled see-through fringe in the art), drawn as the art holds it. That the original shows the same fringe is
+not read (no capture of the original was compared); nothing in the lighting path produces it.
+
+Bessie Toones in the HD town-map table ([hd-world-town-map-all-towns.md](hd-world-town-map-all-towns.md), "light differs
+from the original (#3180)", error 22.2): measured 2026-11-24, when this map was drawn unlit. It is not re-measured here
+(`tools/hd_pack/town_render.py` needs numpy and the player's town-map tiles); the row should be read as measured on the
+unlit picture and re-measured on a current build before it counts against the light scheme.
+
+NOT READ: the light-add function 0x4DE900, the tile draw routine and what is drawn outside the map's 192x192 limits;
+whether a 0,0,0 ambient buffer gives exactly black pixels follows from the multiply but its combine step is unread. Open
+possible difference: our viewer fills an area with nothing to draw with void grey (76,76,76) ([hd-world-town-map.md](hd-world-town-map.md)); what
+the original draws outside the map's own cells is unread, so "ours matches" holds inside the map only.
+
 ## Open reads (F0)
 
 Not read in the executable yet (from the lights-on-all-maps research, ARC-RES-069, now ledger LT1-LT15): the lighter and darker buffers and their arithmetic (0x4DE900, which stay as the [time and lighting contract](../world/time-lighting-contract.md) reads them); what `OF_DONTLIGHT` (object flag 0x100000, carried by 3,152 sector objects) does in the object renderer; the shadow builder (0x4D9B20) and `art\light\shadowmap.bmp` (0x4DE5D0), read by the slice that draws shadows; whether a light listed twice (A2) is drawn twice; the light ART loading time.
+
+## NPCs the AI walked are lit where they stand (ARC-RENDER-4188)
+
+Owner reports of 2026-12-06 (package 4dbc2cd7e, main map, hour 09): an NPC near the hero looked shaded in open daylight. **The report does not
+reproduce on current main**: both saves, reloaded in a window at the report's view (hero centred, daylight), show the NPCs in the same daylight
+tone as the ground (the captures stay in the local archive under `ARC-RENDER-4188`; their zoom differs from the report's). The likely cause of the
+reports is the unlit-sector bug fixed by ARC-RENDER-4653 (as for ARC-RENDER-4189), after that package.
+
+A different defect was found by code reading and is fixed here: the map's cached body colours (`AreaLocalLightView.Bodies`) are sampled at each body's
+T0 cell, and only companions and ground bodies were re-sampled when moved. An NPC the AI walked kept the colour of its T0 cell (a house floor or a
+shaded cell stayed dark in the open). `TerrainViewerApp.WalkedNpcLight` re-samples a walked NPC at its present cell with the same body rule
+(`AreaLocalLighting.Body`, tile-class ambient plus the lights at the anchor); it runs when the view is rebuilt, one sample per walked NPC (about
+0.03 ms per rebuild, the same on base and branch, a smoke window run). With carried lights in the view the relit look's weight is the same body
+without them (`AreaItemLight`, ARC-RENDER-2298), as for the cached bodies.
+
+Original rule (source reading, F1, no code recorded): the object-colour function 0x4DC210 reads the object's location (field 2) and offsets (fields
+3 and 4) when it is called, takes the tile class under that cell (0x5038C0) plus the lights at the anchor (0x4D89E0); its caller 0x442520 is in the
+object-draw path. So the original lights an object at its present cell at draw time, and this fix goes the same way. NOT VERIFIED: that 0x442520 runs
+every frame. ARC-RENDER-4992 exe reading (F1, decompiled C): for every object type but wall and portal 0x4DC210 reads field 2 and the current fields 3 and 4 (generic getter 0x406CA0; the walk's location writer 0x43E770 rewrites them) and 0x4D89E0 anchors at tile screen point + (40, 20) + those offsets; whether the original re-samples at every step is settled by the review: 0x444270 clears the colour-valid bit 0x2000000 on every position or offset write (0x43E770, 0x4423E0), so the original re-samples at the first draw after every walk tick. ARC-RENDER-4992: the moved body's command carries the offset its walk has left inside the present cell (`AreaDrawCommand.StepOffsetX/Y`, the original's current
+fields 3 and 4, `AreaCritterLights.StepOffset`), and `AreaLocalLighting.Body` / `AddCarried` anchor at the visual's offsets plus it, so mid-step the sample
+follows the shift (companions and AI-walked NPCs; a body at its T0 place carries 0). The sample is still taken only when the view is rebuilt.
+
+Check: stage `critter-light`, part walked-npc-tint (main map by day and the Tulla interior; needs `--hero`): an NPC whose T0 cell is darker than a cell
+near it is stood on that cell; the colour the canvas draws must equal the body rule there, be lighter than the cached T0 colour, and carry the
+carried-light-free weight. On main it fails, on this branch it passes. `ARC_WALKED_TINT_CAPTURE` keeps the two frames, `ARC_WALKED_TINT_TIMING=1` the
+timing.

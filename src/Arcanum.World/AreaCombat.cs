@@ -89,7 +89,10 @@ public sealed class AreaCombatHost : IAreaEventObjects
     /// session's NPC wears (its normal resistance counts its armour) when the host was given the session; the map data's when that build
     /// fails (only the normal resistance depends on the worn items, and a null answer would drop the NPC's life timers).</summary>
     public LifeFacts? Facts(int runtimeMap, string entity) =>
-        (_session?.Invoke() is { } session ? Build(session, runtimeMap, entity).Combat?.Facts : null) ?? Build(runtimeMap, entity).Combat?.Facts;
+        (_session?.Invoke() is { } session ? Sector(session, Build(session, runtimeMap, entity).Combat)?.Facts : null) ?? Build(runtimeMap, entity).Combat?.Facts;
+
+    // ARC-WORLD-5002 (AQ3, AQ5): the build with the aptitude adjustment of the sector the NPC stands in now (the poison tick's normal resistance counts the worn armour's aptitude-bound part).
+    private static SessionCritterCombat? Sector(GameSessionOwner session, SessionCritterCombat? build) => build is null ? null : session.WithNpcSector(build);
 
     /// <summary>ARC-DEV-076 (MIG3): <see cref="Facts(int, string)"/> by identity: the NPC's life facts wherever it stands (a companion on a
     /// map other than its home map answers as on its home map), or null without a record. ARC-SCRIPT-4145: they are read from the rows of the
@@ -97,7 +100,7 @@ public sealed class AreaCombatHost : IAreaEventObjects
     /// its one-row map) have no row in the map held under that number, and a null answer drops their AI tick and life timers.</summary>
     public LifeFacts? Facts(string entity) =>
         Record(entity ?? throw new ArgumentNullException(nameof(entity))) is { } found
-            ? (_session?.Invoke() is { } session ? Build(session, found.Map, entity).Combat?.Facts : null) ?? Build(found.Map, entity).Combat?.Facts
+            ? (_session?.Invoke() is { } session ? Sector(session, Build(session, found.Map, entity).Combat)?.Facts : null) ?? Build(found.Map, entity).Combat?.Facts
             : null;
 
     /// <summary>ARC-DEV-076 (MIG3): whether any reachable map's stored objects hold this entity (a deferred call's role), wherever the
@@ -249,6 +252,8 @@ public sealed class AreaCombatHost : IAreaEventObjects
             if (HolderIndex(session, map.RuntimeMap).NpcItems.ContainsKey(item)) return NpcItemSpells(session, map.RuntimeMap, item);
         // ARC-DEV-262: an item its NPC threw or a critical dropped lies loose and has left the NPC's list, but its spells stay its own (a thrown
         // grenade's explosion at the end of its flight): the holder is the NPC that held it.
+        // ARC-MAGIC-2556: an item that has gone into a junk pile is the pile's (ContainerItemSpells), not its dropper's.
+        if (session.QueryJunkPiles().Any(pile => pile.Items.Any(inPile => inPile.Entity == item))) return null;
         return session.QueryDroppedItem(item) is { } dropped && Held(dropped.Map.RuntimeMap, out var lying) && ItemFields(lying, dropped.Item) is { } fields
             ? SessionItemSpells.FromCombatFields(item, dropped.Holder, fields) : null;
     }
@@ -267,7 +272,13 @@ public sealed class AreaCombatHost : IAreaEventObjects
         if (session.IsItemDestroyed(item)) return null;
         foreach (var map in _resolver.Maps)
         {
-            if (!ContainerItemIndex(session, map.RuntimeMap).TryGetValue(item, out var container) || !Held(map.RuntimeMap, out var held)) continue;
+            if (!Held(map.RuntimeMap, out var held)) continue;
+            // ARC-MAGIC-2556: a junk pile the session made is a container object on its cell (0x466E50, JP1) the map's seed does not list: its items are the pile's list, the pile their holder.
+            if (session.QueryMapInventory(new(map.RuntimeMap))?.JunkPiles is { Count: > 0 } piles)
+                foreach (var pile in piles)
+                    if (pile.Items.FirstOrDefault(listed => listed.Entity == item) is { Entity: not null } inPile && ItemFields(held, inPile) is { } pileFields)
+                        return SessionItemSpells.FromCombatFields(item, pile.Entity, pileFields);
+            if (!ContainerItemIndex(session, map.RuntimeMap).TryGetValue(item, out var container)) continue;
             var (holders, _) = HolderIndex(session, map.RuntimeMap);
             if (holders[container].Items.FirstOrDefault(listed => listed.Entity == item) is { Entity: not null } found && ItemFields(held, found) is { } fields)
                 return SessionItemSpells.FromCombatFields(item, container, fields);

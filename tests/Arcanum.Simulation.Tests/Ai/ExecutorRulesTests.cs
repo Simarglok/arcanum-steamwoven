@@ -40,6 +40,8 @@ public sealed class ExecutorRulesTests
         public readonly HashSet<string> GoneSet = [], DeadSet = [], Waits = [];
         public readonly Dictionary<string, int> Points = [];
         public readonly Dictionary<string, string> Leaders = [];
+        public readonly List<GoalRun> Queued = [];
+        public IReadOnlyList<GoalRun> RunsOf(string id) => Queued;
         public int Range = 1, Cost = 3, WalkMs = 100, RunMs = 50;
         public bool ViolenceFilter { get; set; }
         public bool Weapon, LineClosed, NoPaths, StoppedShort, Round, Grenades, BackOffStart, Throws, InterruptFails, Boomerang;
@@ -69,7 +71,7 @@ public sealed class ExecutorRulesTests
 
         public AiPath? PlanPath(string id, AiPathRequest request)
         {
-            Calls.Add($"plan {request.Kind}{(request.Straight ? " straight" : "")}");
+            Calls.Add($"plan {request.Kind}{(request.Straight ? " straight" : "")}{(request.StopsShort ? " stops-short" : "")}");
             if (NoPaths) return null;
             var to = request.Tile ?? At[request.Target!];
             var steps = new List<CellCoord>();
@@ -80,6 +82,8 @@ public sealed class ExecutorRulesTests
                 if (request.Kind is AiPathKind.Near && AiExecutorRules.Distance(cell, to) < request.Range) break;
                 steps.Add(cell);
             }
+            // ARC-AI-1444: the flag 1 request of a walk to a tile ends one step short of it (the host's approach plan).
+            if (request is { Kind: AiPathKind.ToTile, StopsShort: true } && steps.Count > 0) steps.RemoveAt(steps.Count - 1);
             return new([.. steps], StoppedShort);
         }
 
@@ -671,6 +675,41 @@ public sealed class ExecutorRulesTests
         Assert.AreEqual(AiExecutorReason.FollowInRange, steps[^1].Reason, "then it stands in range");
     }
 
+    // ---- a retargeted walk plans again (ARC-WORLD-4162, 0x425430) ----
+
+    [TestMethod]
+    public void ARetargetedNpcWalkDropsItsSegmentAndPlansAgainAtTheNextStep()
+    {
+        var world = new World();
+        world.At[Npc] = new(5, 5);
+        world.Movers[Npc] = new(Fatigue: 20, MaxFatigue: 20);
+        var run = new GoalRun(Npc, default, new GoalFrame(GoalType.RunToTile, tile: new CellCoord(12, 5)));
+        // The first step starts: the run stands on the walk goal with the planned segment.
+        var step = AiExecutorRules.Step(run, world, Rolls, Steamwoven);
+        Assert.AreEqual(AiRunEnd.Running, step.End);
+        CollectionAssert.AreEqual(new[] { "plan ToTile", "step 6,5" }, world.Calls.Take(2).ToArray());
+        world.Calls.Clear();
+        // A script retargets the walk in place: the bottom destination changes and the replan flag is set (GS14).
+        var retargeted = step.Run!.WithFrames(step.Run.Frames.SetItem(0, step.Run.Frames[0] with { Tile = new CellCoord(5, 12) })) with { PathFlags = GoalPathFlags.Replan };
+        var next = AiExecutorRules.Step(retargeted, world, Rolls, Steamwoven);
+        Assert.AreEqual(AiRunEnd.Running, next.End);
+        Assert.AreEqual("plan ToTile", world.Calls[0], "the walk plans again at once, before it takes another step toward the old tile");
+        Assert.AreEqual(GoalPathFlags.None, next.Run!.PathFlags, "the flag is consumed");
+        Assert.AreNotEqual("step 7,5", world.Calls.Skip(1).FirstOrDefault(), "no step of the old segment");
+    }
+
+    [TestMethod]
+    public void AWalkWithNoRetargetKeepsItsSegment()
+    {
+        var world = new World();
+        world.At[Npc] = new(5, 5);
+        world.Movers[Npc] = new(Fatigue: 20, MaxFatigue: 20);
+        var steps = Drive(new GoalRun(Npc, default, new GoalFrame(GoalType.RunToTile, tile: new CellCoord(8, 5))), world, Steamwoven);
+        Assert.AreEqual(1, world.Calls.Count(c => c.StartsWith("plan", StringComparison.Ordinal)));
+        Assert.AreEqual(new CellCoord(8, 5), world.At[Npc]);
+        Assert.AreEqual(AiRunEnd.Finished, steps[^1].End);
+    }
+
     // ---- the back-off run and following ----
 
     [TestMethod]
@@ -1111,6 +1150,81 @@ public sealed class ExecutorRulesTests
         world.Boomerang = true;
         Assert.AreEqual(AiStartRefusal.BoomerangInFlight, AiExecutorRules.StartAttack(world, Npc, Foe, null, null).Refusal);
         CollectionAssert.AreEqual(new[] { "please move oid:b from " + Npc, "please move oid:a from " + Npc }, world.Calls.Where(c => c.StartsWith("please", StringComparison.Ordinal)).ToArray());
+    }
+
+    // ARC-AI-1351 (TS9, C10, VB1-1): the follow starter's in-range branch and its kept-run branch call the step apart with the follower as source; a start does not.
+    [TestMethod]
+    public void TheFollowStarterAsksTheStepApartInRangeAndWhenAnEqualRunIsKeptButNotWhenItStarts()
+    {
+        var world = Arena(1);
+        world.State = DangerState.None;
+        world.Leaders[Npc] = Leader;
+        world.At[Npc] = new(10, 10);
+        world.Sharers.AddRange([Critter(Npc, 5), Critter("oid:a", 2), Critter("pc", 1, pc: true)]);
+        // Beyond the range the follow starts and nobody is asked.
+        world.At[Leader] = new(20, 10);
+        var follow = AiExecutorRules.Perform(world, Npc, null, null, null, null);
+        Assert.IsTrue(follow.Started);
+        Assert.AreEqual(0, world.Calls.Count(c => c.StartsWith("please", StringComparison.Ordinal)));
+        // The kept run: the follower holds its follow run, so it is busy and is not asked; the other critters on its tile are (the PC stays).
+        world.Sharers.Clear();
+        world.Sharers.AddRange([Critter(Npc, 5, busy: true), Critter("oid:a", 2), Critter("pc", 1, pc: true)]);
+        var kept = AiExecutorRules.Perform(world, Npc, null, null, null, follow.Run);
+        Assert.AreEqual(AiStartRefusal.AlreadyQueued, kept.Refusal);
+        CollectionAssert.AreEqual(new[] { "please move oid:a from pc" }, world.Calls.Where(c => c.StartsWith("please", StringComparison.Ordinal)).ToArray());
+        world.Calls.Clear();
+        world.Sharers.Clear();
+        world.Sharers.AddRange([Critter(Npc, 5), Critter("oid:a", 2), Critter("pc", 1, pc: true)]);
+        // In range: the same call.
+        world.Calls.Clear();
+        world.At[Leader] = new(14, 10);
+        Assert.AreEqual(AiStartRefusal.LeaderNear, AiExecutorRules.Perform(world, Npc, null, null, null, null).Refusal);
+        CollectionAssert.AreEqual(new[] { "please move oid:a from pc", "please move " + Npc + " from pc" }, world.Calls.Where(c => c.StartsWith("please", StringComparison.Ordinal)).ToArray());
+        // A busy follower is not counted (its run holds it), so a lone free critter asks nobody.
+        world.Calls.Clear();
+        world.Sharers.Clear();
+        world.Sharers.AddRange([Critter(Npc, 5, busy: true), Critter("oid:a", 2)]);
+        AiExecutorRules.Perform(world, Npc, null, null, null, null);
+        Assert.AreEqual(0, world.Calls.Count(c => c.StartsWith("please", StringComparison.Ordinal)));
+        // A start gate refusal (not the actor in a round) calls nothing, as in the original (the gate comes first).
+        world.Calls.Clear();
+        world.Sharers.Clear();
+        world.Sharers.AddRange([Critter(Npc, 5), Critter("oid:a", 2)]);
+        world.Round = true;
+        world.Actor = "oid:a";
+        Assert.AreEqual(AiStartRefusal.LeaderNear, AiExecutorRules.StartFollow(world, Npc, Leader, null).Refusal);
+        Assert.AreEqual(0, world.Calls.Count(c => c.StartsWith("please", StringComparison.Ordinal)));
+    }
+
+    // ARC-SCRIPT-1423 (0x436960, ledger VB1-4): the equal-run branch. An equal run (goal 69, or its alias 56 or 8, toward the same leader) is kept with nothing started when its top goal is 56
+    // or is not 8/61; one whose top goal is 8/61 is restarted only with the leader 8 or more tiles away (Chebyshev).
+    [TestMethod]
+    public void TheSpreadOutStarterKeepsAnEqualRunExceptATopGoalOfEightOrSixtyOneWithTheLeaderEightAway()
+    {
+        var world = Arena(1);
+        world.At[Leader] = new(10, 10);
+        Assert.IsTrue(AiExecutorRules.StartSpreadOut(world, Npc, Leader).Started, "no equal run");
+        GoalRun Run(GoalType bottom, GoalType? top = null, string target = Leader)
+        {
+            var run = new GoalRun(Npc, default, new GoalFrame(bottom, target));
+            return top is { } t ? run.WithFrames([run.Bottom, new GoalFrame(t, target)]) : run;
+        }
+
+        foreach (var (queued, far, started) in new[]
+            {
+                (Run(GoalType.SpreadOut), 20, false), (Run(GoalType.RunNear), 20, false), (Run(GoalType.SpreadOut, GoalType.RunNear), 20, false),
+                (Run(GoalType.SpreadOut, GoalType.Follow), 20, false), (Run(GoalType.SpreadOut, GoalType.MoveNear), 7, false), (Run(GoalType.SpreadOut, GoalType.MoveNear), 8, true),
+                (Run(GoalType.SpreadOut, GoalType.MeleeApproach), 7, false), (Run(GoalType.SpreadOut, GoalType.MeleeApproach), 8, true),
+                (Run(GoalType.SpreadOut, target: "oid:other"), 20, true),
+            })
+        {
+            world.Queued.Clear();
+            world.Queued.Add(queued);
+            world.At[Leader] = new(10 - far, 10);
+            var result = AiExecutorRules.StartSpreadOut(world, Npc, Leader);
+            Assert.AreEqual(started, result.Started, $"{queued.Bottom.Goal}/{queued.Top.Goal} at {far}");
+            if (!started) Assert.AreEqual(AiStartRefusal.AlreadyQueued, result.Refusal);
+        }
     }
 
     [TestMethod]

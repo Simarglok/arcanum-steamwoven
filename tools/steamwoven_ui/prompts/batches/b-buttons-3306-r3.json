@@ -1,0 +1,33 @@
+{
+  "batch": "B-BUTTONS-3306-R3",
+  "after": null,
+  "parts": [
+    {
+      "id": "pic-hexedshieldicon",
+      "kind": "picture",
+      "size": [
+        1020,
+        1020
+      ],
+      "title": "Hexed icon 793: a steel shield with a copper rim",
+      "note": "art 793, hexed icon: a steel shield with a copper rim. Redraw this icon of the hot key bar: a square scrap of scorched, torn parchment with a faded red pentagram circle and red marks and an item of the Hexed kind in the middle. Keep the ORIGINAL (the image to edit, the layout truth) exactly in layout: parchment with dark burnt torn corners, pentagram circle, red marks, the item at the same place, size and silhouette. Keep the muted dusty palette and contrast of the ORIGINAL. The SHEET reference is the old HD frame of the same icon: use it only as a hint of cleaner shapes and drawing; it is paler and flatter than the ORIGINAL in tone and its metal lacks the sheen, so do not copy its tone. Paint the metal of the item with the metal sheen of the ORIGINAL: small bright specular highlights and dark reflections on steel, brass and gold, as the ORIGINAL shows, not matte. The whole square is filled, no border, no frame, no transparent area, no extra ornament, no text.  CORRECTION (round 3): the shield is a convex heater shield with TWO clearly visible copper features as in the ORIGINAL: (1) a distinct copper-brown RIM band all round the outer edge, about one tenth of the shield width, with a thin dark line inside it; (2) a thin copper oval RING engraved on the steel face, an ellipse concentric with the shield, centred on the dome, enclosing the bright dome. The steel face itself is warm neutral grey (equal red, green and blue, slightly warm), NOT blue and not cold, with one sharp bright specular streak on the left of the dome. No other ornament.",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original",
+          "cells": [
+            {
+              "file": "census/frames/793-HexedShieldicon/f0.png",
+              "scale": 16
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "pack-frame",
+          "file": "work/ARC-UI-3306/packrefs/hexedshieldicon.png"
+        }
+      ]
+    }
+  ]
+}

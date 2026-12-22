@@ -160,7 +160,7 @@ def circles() -> dict[int, Circle]:
         trim = re.search(r"const float Trim = ([0-9.]+)f", text)
         if trim is None:
             raise SchoolError("AreaKitRoundParts: no Trim constant found")
-        rows = re.findall(r"\[(\d+)\] = new\((\d+), (\d+), ([0-9.]+)f, ([0-9.]+)f, ([0-9.]+)f\)", text)
+        rows = re.findall(r"\[(\d+)\] = new(?: Part)?\((\d+), (\d+), ([0-9.]+)f, ([0-9.]+)f, ([0-9.]+)f\)", text)
         found = {int(a): Circle(int(w), int(h), float(cx), float(cy), float(r), float(trim.group(1))) for a, w, h, cx, cy, r in rows}
         missing = [t.name for t in TABS if t.art not in found]
         if missing:

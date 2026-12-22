@@ -77,7 +77,8 @@ public sealed class AreaCompanionData
         refusal = null;
         return new(speaker.Row.PrototypeNumber, speaker.ScriptId, new FollowThresholds(row.FollowReaction, row.FollowAlignmentAbove, row.FollowAlignmentBelow, row.JoinLevelGap),
             Math.Clamp(EffectModifiers.Apply(critter.BaseStats[LevelStat], level), MinLevel, MaxLevel),
-            Math.Clamp(EffectModifiers.Apply(critter.BaseStats[AlignmentStat], alignment), MinAlignment, MaxAlignment), npc.Wait);
+            Math.Clamp(EffectModifiers.Apply(critter.BaseStats[AlignmentStat], alignment), MinAlignment, MaxAlignment), npc.Wait)
+        { LevelModifiers = level, AlignmentModifiers = alignment };
     }
 
     internal static StatModifierOperator Operator(EffectChangeOperator op) => op switch

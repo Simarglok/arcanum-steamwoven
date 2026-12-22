@@ -43,13 +43,13 @@ public sealed class AreaAiFollowerTests
 
     // A human NPC (type 16, no monster flags unless given) with every primary stat 20, level 1, 20 hit points, at the world cell; heal 5
     // points when it heals.
-    private static AreaObjectRecord Npc(int index, CellCoord cell, int heal = 0, uint critterFlags = 0, int alignment = 0, int charisma = 20, bool fleeSpell = false) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, cell.X, cell.Y,
+    private static AreaObjectRecord Npc(int index, CellCoord cell, int heal = 0, uint critterFlags = 0, int alignment = 0, int charisma = 20, bool fleeSpell = false, bool book = false) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, cell.X, cell.Y,
         Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
             Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
             Array(30), Empty(31),
             Field(36, critterFlags), Field(37, 0), Array(38, 20, 20, 20, 20, 20, 20, 20, charisma, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, alignment, 0, 0, fleeSpell ? 5 : 0, 0, 0, 20, 1, 0),
-            Array(39, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, heal, 0), Array(40), fleeSpell ? Array(41, SpellBook()) : Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
+            Array(39, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, heal, 0), Array(40), fleeSpell || book ? Array(41, SpellBook()) : Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
             Field(57, 0), Field(63, 0), Field(69, 0), Field(71, 0), Field(74, 10), Field(75, 10), Field(81, 0), Field(82, 0), Field(84, 0), Field(85, 0), Field(89, 0),
             Array(92),
         ], true, true, true);
@@ -114,13 +114,14 @@ public sealed class AreaAiFollowerTests
     private sealed record Scene(GameSessionOwner Session, AreaAiHost Host, Walks Walks, string Enemy, string Companion)
     {
         public AreaCombatHost Combat { get; init; } = null!;
+        public AreaInventoryHost Inventory { get; init; } = null!;
     }
 
     private static Scene Open(bool companionWaits = false, bool followers = true, CellCoord? companionAt = null, CellCoord? corner = null,
         CellCoord? companionHome = null, bool healer = false, uint enemyFlags = 0, bool free = false, bool visitor = false, bool onDemand = false, bool homeless = false, string? dialogPartner = null, Action<string>? dialogEnded = null, Func<string, int?>? alertedSound = null,
         PartyConsentFacts? joinFacts = null, Func<string, PartyConsentFacts?>? followFacts = null, AiParameterTable? table = null, CellCoord? enemyAt = null, bool enemyLed = false, int companionAlignment = 0, bool spells = false, int companionCharisma = 20,
         Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? attackArt = null, bool fleeSpell = false,
-        bool fleeItem = false, bool fightItem = false)
+        bool fleeItem = false, bool fightItem = false, bool healerRank = false)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -132,7 +133,7 @@ public sealed class AreaAiFollowerTests
         // A healer companion holds a healing item (2) and has heal 5 points.
         // ARC-DEV-075: a visitor is a companion of another home map (2): it has no holder or row on this map, its record is its home map's,
         // given to the resolver (visitor) or read from a source on demand with the session naming the home (onDemand).
-        var rows = healer ? new[] { Npc(0, enemy, critterFlags: enemyFlags), Npc(1, start, 5, alignment: companionAlignment, charisma: companionCharisma), Item(2) }
+        var rows = healer ? new[] { Npc(0, enemy, critterFlags: enemyFlags), Npc(1, start, 5, alignment: companionAlignment, charisma: companionCharisma, book: healerRank), Item(2) }
             : visitor ? new[] { Npc(0, enemy, critterFlags: enemyFlags) } : new[] { Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell), Npc(1, start, alignment: companionAlignment, charisma: companionCharisma) };
         // ARC-AI-3608: the enemy's item with the valid-AI-action flag (0x200000) and the AI action 0, the flee list.
         if (fleeItem) rows = [.. rows, Item(3, 0x200001)];
@@ -202,7 +203,14 @@ public sealed class AreaAiFollowerTests
         };
         var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null), new AreaCombatWorld(1, () => [], _ => null));
         built = host;
-        return new(session, host, walks, Entity(0), Entity(1)) { Combat = combat };
+        return new(session, host, walks, Entity(0), Entity(1)) { Combat = combat, Inventory = inventory };
+    }
+
+    // ARC-SCRIPT-2008: the healer companion's scene for the conversation host's test: the hero's session, the AI host that runs the companion and its record key.
+    internal static (GameSessionOwner Session, AreaAiHost Host, string Companion, AreaObjectKey Key, AreaInventoryHost Inventory) OpenHealerScene()
+    {
+        var scene = Open(healer: true, spells: true, healerRank: true);
+        return (scene.Session, scene.Host, scene.Companion, Key(1), scene.Inventory);
     }
 
     // Steps the host frame by frame (50 ms) until the run of the NPC ends (a fidget run it then holds in combat mode counts as ended, ARC-COMBAT-4061); the notices it gave.
@@ -277,6 +285,39 @@ public sealed class AreaAiFollowerTests
 
         Assert.IsFalse(scene.Host.StartSpreadOut(scene.Companion), "a second start is a duplicate");
         Assert.AreEqual(1, scene.Session.QueryGoals().RunsOf(scene.Companion).Length);
+    }
+
+    // ARC-SCRIPT-1421 (OL8, CF4): the follower order Spread out starts goal 69 through the host when the flag is newly set (0x45F600 -> 0x436960); a repeated order only keeps the flag.
+    [TestMethod]
+    public void The_spread_out_order_starts_goal_69_once_when_the_flag_is_newly_set()
+    {
+        var scene = Open();
+        var facts = new CompanionOrderFacts(scene.Companion, "Virgil", 4, false, Consent(50));
+        CompanionOrderRequest Order() => new(CompanionOrderType.SpreadOut, CompanionOrderAddressing.All, [facts]);
+
+        var first = AreaCompanionOrders.Send(scene.Session, Order(), scene.Host);
+        Assert.IsTrue(first.Outcomes.Single().StartSpreadGoal, first.Disposition.ToString());
+        Assert.IsTrue(scene.Session.QueryCompanion(scene.Companion).SpreadOut);
+        var run = scene.Session.QueryGoals().RunsOf(scene.Companion).Single();
+        Assert.AreEqual((GoalType.SpreadOut, Pc), (run.Bottom.Goal, run.Bottom.Target));
+
+        var again = AreaCompanionOrders.Send(scene.Session, Order(), scene.Host);
+        Assert.IsFalse(again.Outcomes.Single().StartSpreadGoal, "the flag was set already");
+        Assert.AreEqual(1, scene.Session.QueryGoals().RunsOf(scene.Companion).Length);
+    }
+
+    // ARC-SCRIPT-1423: a map NPC that joined the hero after the host was built (join then spread out in one talk) is the host's own NPC until the next regroup and still gets goal 69.
+    [TestMethod]
+    public void The_spread_out_start_runs_goal_69_on_a_map_npc_that_joined_after_the_host_was_built()
+    {
+        var scene = Open();
+        Assert.IsFalse(scene.Host.StartSpreadOut(scene.Enemy), "not led yet");
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.ForceJoinParty(scene.Session.Version, scene.Enemy).Disposition);
+        Assert.IsTrue(scene.Host.StartSpreadOut(scene.Enemy), scene.Host.TraceOf(scene.Enemy)?.Perform);
+        var run = scene.Session.QueryGoals().RunsOf(scene.Enemy).Single();
+        Assert.AreEqual((GoalType.SpreadOut, Pc), (run.Bottom.Goal, run.Bottom.Target));
+        Assert.IsFalse(scene.Host.StartSpreadOut(scene.Enemy), "the equal run is kept");
+        Assert.AreEqual(1, scene.Session.QueryGoals().RunsOf(scene.Enemy).Length);
     }
 
     [TestMethod]
@@ -427,6 +468,23 @@ public sealed class AreaAiFollowerTests
                 Assert.AreEqual(companion, host.Leader(enemy));
             }
         }
+    }
+
+    // ARC-AI-2624 (0x45DC90 flag 0, ledger PP5, PP13): an NPC thief's base alignment after a steal that moved coins is the hero's step: a good victim lowers it by half the twentieth, truncated; an evil
+    // victim lowers an equally evil thief only; the entry the host writes is the stored base the readers see.
+    [TestMethod]
+    public void A_steal_lowers_the_npc_thiefs_base_alignment_by_the_pick_pocket_step()
+    {
+        var scene = Open(enemyAt: new(4, 20), companionCharisma: 12, companionAlignment: 40, table: ParameterAt(8, 5));
+        var (host, enemy, companion) = (scene.Host, scene.Enemy, scene.Companion);
+        host.LowerThiefAlignment(companion, 60);
+        Assert.AreEqual(39, host.AlignmentOf(companion), "a = 60: -trunc(trunc(60 / 20) / 2) = -1");
+        host.LowerThiefAlignment(companion, 400);
+        Assert.AreEqual(29, host.AlignmentOf(companion), "a = 400: -10");
+        host.LowerThiefAlignment(companion, 10);
+        Assert.AreEqual(29, host.AlignmentOf(companion), "a = 10: the step truncates to 0, nothing changes");
+        host.LowerThiefAlignment(enemy, -30);
+        Assert.AreEqual(0, host.AlignmentOf(enemy), "an evil victim and a thief at 0, above it: no change");
     }
 
     // ARC-WORLD-2148 (0x4B0490 for stat 0x13): the alignment the follow check reads is the stat getter's: the stored base, then the changes of stat 19 in the effect list the session holds, clamped. The leader's facts carry

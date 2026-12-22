@@ -44,7 +44,7 @@ STATUSES = ("planned", "generated", "master", "baked")
 FAMILIES = ("BOARD", "BD-A", "BD-B", "BD-C", "BD-D", "BD-E", "BD-F", "BD-G", "BD-H")
 BATCHES = ("B-BOARD", "BD-A", "BD-B", "BD-C", "BD-D", "BD-E", "BD-F", "BD-G", "BD-H", "B-HARDWARE", "B-BUTTONS", "B-GAUGES",
            "B-ICONS-SPELL", "B-ICONS", "B-SCHEMATIC", "B-CURSORS")
-SIZE_BASES = ("units", "provisional", "open", "placed")  # placed: a new part whose size is the original's place of the element it stands for (a fixture, ARC-UI-3098)
+SIZE_BASES = ("units", "provisional", "open", "placed", "rule")  # rule: a new part whose size its tool fixes (the highlighted map markers, ARC-UI-3350), checked against its master file; placed: a new part whose size is the original's place of the element it stands for (a fixture, ARC-UI-3098)
 EXCLUDED_REASONS = ("font", "out-of-scope", "unused")
 GRID = 6  # SWI-LAY-7: every master length is a multiple of 6 px
 COMPOSITION = (2880, 2160)  # master px of the centred 4:3 composition
@@ -196,6 +196,8 @@ def _check_part(part: dict, where: str, known_windows: set[str], errors: list[st
         errors.append(f"{where}: a new part (no source art) has an open size until its batch fixes it")
     elif basis == "placed" and (fed or kind not in ("grid", "fixture")):
         errors.append(f"{where}: only a grid or a fixture with no source art takes the size of its place in the original")
+    elif basis == "rule" and fed:
+        errors.append(f"{where}: a part made from original art has a size from the census, not a rule size")
     if basis == "provisional" and kind != "board":
         errors.append(f"{where}: only the strips' heights are provisional (open question of the TRD)")
     if basis == "open":
@@ -428,6 +430,8 @@ def check_masters(manifest: dict, masters: Path) -> tuple[list[str], int, int]:
             errors.append(f"{part['id']}: master {path.name} cannot be read: {error}")
             continue
         checked += 1
+        if part.get("size_basis") == "rule" and [image.w, image.h] != part.get("size"):
+            errors.append(f"{part['id']}: master {path.name} is {image.w} x {image.h} px, the manifest's rule size is {part.get('size')}")
         bad = [] if part["id"] in OWN_MAGENTA else ground_pixels(image.data, image.w)
         if bad:
             first = bad[0]

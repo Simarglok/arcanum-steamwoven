@@ -265,7 +265,7 @@ public partial class TerrainViewerApp
                 GD.Print($"{(starter ? "ARC-COMBAT-3982 default-throw-start" : "ARC-COMBAT-2524 default-throw-click")} item={item} target={targetName} tile={at.X},{at.Y} started={started}");
                 return started;
             },
-            () => _gameCursorItem = null);
+            () => _gameCursorItem = null, HeroSpareScripts());
     }
 
     private readonly AreaDefaultThrow _defaultThrow = new();
@@ -498,7 +498,7 @@ public partial class TerrainViewerApp
         var hit = thrown.Hit;
         Flights.LaunchHeroThrow(ask, thrown, art, unfaced, thrownWeapon);
         SetHeldThrowNotice($"{held.Name} thrown at {tile.X},{tile.Y}" + (aimed is null ? (result.Attack?.Resolution is null ? "" : hit ? ": it lands there" : result.Destination is { } scattered ? $": it missed and flies to {scattered.X},{scattered.Y}" : ": it missed") : hit ? $": it will hit {aimed.Entity}" : ": it missed"));
-        Flights.ResolveHeroThrow(ask, thrown);
+        Flights.ResolveHeroThrow(ask, thrown, thrownWeapon);
         SyncAreaInventory(); RefreshAreaStatus();
         return result;
     }

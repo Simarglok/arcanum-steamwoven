@@ -27,6 +27,21 @@ public static partial class TerrainViewerSelfTest
         var input = synthetic.Input with { MapX=0, MapY=0, CameraOriginX=0, CameraOriginY=0 };
         var actor = synthetic.Result.ActorPlan!.Select(input);
         using var cache = new TerrainTextureCache(); cache.UploadActor(synthetic.Result.ActorTextures);
+        // ARC-UI-3174: a diagnostic window already open follows the debug mode turning on or off at once.
+        {
+            var wasAllowed = AreaFallbackLook.Allowed;
+            AreaFallbackLook.Allowed = false;
+            var box = new AreaFallbackBox(); var saves = new AreaSaveListPanel();
+            host.AddChild(box); host.AddChild(saves); saves.ClearArt();
+            var savePanel = (Control)saves.FindChild("AreaSaveList", true, false)!;
+            if (box.Modulate.A != 0 || savePanel.Modulate.A != 0) throw new InvalidOperationException("ARC-UI-3174 the fallback look is hidden without the debug mode");
+            AreaFallbackLook.Allowed = true;
+            if (box.Modulate.A != 1 || savePanel.Modulate.A != 1) throw new InvalidOperationException("ARC-UI-3174 the open diagnostic windows show when the debug mode turns on");
+            AreaFallbackLook.Allowed = false;
+            if (box.Modulate.A != 0 || savePanel.Modulate.A != 0) throw new InvalidOperationException("ARC-UI-3174 the open diagnostic windows hide when it turns off");
+            box.QueueFree(); saves.QueueFree();
+            AreaFallbackLook.Allowed = wasAllowed;
+        }
         var viewport = new SubViewport { Size=new(400,300),TransparentBg=true,RenderTargetUpdateMode=SubViewport.UpdateMode.Always };
         var canvas = new TerrainCanvas(); viewport.AddChild(canvas); host.AddChild(viewport);
         async Task Settle()
@@ -151,6 +166,10 @@ public static partial class TerrainViewerSelfTest
             input = input with { InstanceOffsetX=16 }; actor = actor.Select(input); canvas.PublishArea(crowd,frames,actor,input,cache);
             canvas.SetAreaHidden(new HashSet<AreaObjectKey> { bodies[0].Key });
             if (canvas.AreaVisibleCount != 600 || canvas.AreaRebuildCount != rebuilds) throw new InvalidOperationException("AREA read rebuilt over a changed input");
+            // ARC-RENDER-3444: a highlight or ring change after that input does not turn the next read into a rebuild either.
+            canvas.AreaHighlight = bodies[1].Key;
+            if (canvas.AreaVisibleCount != 600 || canvas.AreaRebuildCount != rebuilds) throw new InvalidOperationException("AREA read rebuilt over a changed input after a highlight change");
+            canvas.AreaHighlight = null;
             await NextFrame();
             if (canvas.AreaRebuildCount != rebuilds + 1 || canvas.AreaVisibleCount != 599) throw new InvalidOperationException("AREA changed input not in the frame's rebuild");
             canvas.SetAreaHidden(null);

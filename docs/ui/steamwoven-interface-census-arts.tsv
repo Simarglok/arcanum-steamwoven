@@ -25,7 +25,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 23	char_minus	19x19	4	plate	B-BUTTONS	G05,M09	2	drawn	no		button body (plate + ring + glyph + states); frame 3 never drawn (ledger OF9)
 24	char_plus	19x19	4	plate	B-BUTTONS	G05,M09	2	drawn	no		button body (plate + ring + glyph + states); frame 3 never drawn (ledger OF9)
 25	rollerfont	4x20	225	font		H05	1	drawn	n/a		bitmap font, drawn text; slice #2462
-26	arial10font	2x10	225	font				font (not a kit part)	n/a		bitmap font
+26	arial10font	2x10	225	font				font (not a kit part)	n/a		bitmap font; drawn only in the multiplayer hub and player list
 27	morph15font	2x19	225	font		G05,G06,G08,G10,G11,H04,H19,H21,M04,M07,M08,M09	12	drawn	n/a		bitmap font, drawn text; slice #2462
 28	pork12font	1x18	225	font		G08,M09	2	drawn	n/a		bitmap font, drawn text; slice #2462
 29	Skills_Window	235x325	1	sheet	BD-B	G06,M09	2	drawn	no		right panel of the character sheet laid over its backdrop
@@ -128,14 +128,14 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 126	s_temporal4	32x32	2	picture	B-ICONS-SPELL	H09	1	drawn	no		spell icon (2 frames: raised and pressed bevel; the grey of a not yet learned spell is a palette effect, ledger CHW20; states note)
 127	s_temporal5	32x32	2	picture	B-ICONS-SPELL	H09	1	drawn	no		spell icon (2 frames: raised and pressed bevel; the grey of a not yet learned spell is a palette effect, ledger CHW20; states note)
 128	skill_ro	410x105	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
-129	tech_sk_small	16x16	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		
-130	comm_sk_small	16x16	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		
+129	tech_sk_small	16x16	2	plate				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); the library button draws the original frames. Excluded from B-BUTTONS (#3286)
+130	comm_sk_small	16x16	2	plate				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); the library button draws the original frames. Excluded from B-BUTTONS (#3286)
 131	hotkeybk	32x32	1	hardware	B-HARDWARE	H02	1	drawn	no		slot or frame housing
 132	empty	48x48	1	picture	B-ICONS			no window row (kind proposed by name and size)	yes	Empty	
-133	intcedit	27x15	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	yes	CeD	
-134	intinven	33x15	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	yes	Inven	
-135	intlog	27x15	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	yes	Log	
-136	intmap	28x15	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	yes	Map	
+133	intcedit	27x15	2	plate				unused	yes	CeD	old debug button label with the red text baked into the frame: no window row, no reader (F0); baked text cannot be a kit plate (text is drawn live). Excluded from B-BUTTONS (#3307)
+134	intinven	33x15	2	plate				unused	yes	Inven	old debug button label with the red text baked into the frame: no window row, no reader (F0); baked text cannot be a kit plate (text is drawn live). Excluded from B-BUTTONS (#3307)
+135	intlog	27x15	2	plate				unused	yes	Log	old debug button label with the red text baked into the frame: no window row, no reader (F0); baked text cannot be a kit plate (text is drawn live). Excluded from B-BUTTONS (#3307)
+136	intmap	28x15	2	plate				unused	yes	Map	old debug button label with the red text baked into the frame: no window row, no reader (F0); baked text cannot be a kit plate (text is drawn live). Excluded from B-BUTTONS (#3307)
 137	lilgrnbut	23x23	2	plate	B-BUTTONS	H01	1	drawn	no		button body (plate + ring + glyph + states)
 138	mapmain	800x400	1	backdrop	BD-E	G12,G13,G14	3	drawn	yes	N E S W	window backdrop layer
 139	navbutton	45x45	2	plate	B-BUTTONS	G12,G14	2	drawn	no		button body (plate + ring + glyph + states)
@@ -200,17 +200,17 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 215	Clk_Moon8	128x29	1	gauge	B-GAUGES	H01	1	drawn	no		gauge or readout parts
 216	TimePnts	5x29	1	gauge	B-GAUGES	H01	1	drawn	no		gauge or readout parts
 217	Nav_Cvr	207x35	1	hardware	B-HARDWARE	G12,G13,G14	3	drawn	no		lens ring or cover frame
-218	Slp_Main	800x400	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
-219	Tmp_Day	501x365	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
-220	Tmp_Nght	501x365	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
+218	Slp_Main	800x400	1	backdrop				unused	no		unused: the sleep window of an earlier build, no window or code names it (hd-interface-density S-notes); would be a backdrop if ever drawn (#3280)
+219	Tmp_Day	501x365	1	picture				unused	no		unused: no window or code names it (ledger UA2), a landscape picture; would be a picture if ever drawn (#3280)
+220	Tmp_Nght	501x365	1	picture				unused	no		unused: no window or code names it (ledger UA2), a landscape picture; would be a picture if ever drawn (#3280)
 221	Inventor	442x400	1	backdrop	BD-A	G01,G02,G03,G04,G17,M10	6	drawn	no		window backdrop layer
 222	Char_PCC	89x89	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
 223	PDoll	358x400	1	backdrop	BD-A	G01,G17	2	drawn	no		window backdrop layer
 224	Drop_OFF	80x43	1	plate	B-BUTTONS	G01,G02,G03,G04,M10	5	drawn	no		button body (plate + ring + glyph + states)
 225	Drop_ON	80x43	1	state	B-BUTTONS	G01,G02,G03,G04	4	drawn	no		lit or on/refused state of a button
-226	ArialB12Font	1x14	225	font				font (not a kit part)	n/a		bitmap font
-227	Comic12Font	1x16	225	font				font (not a kit part)	n/a		bitmap font
-228	Elga12Font	2x13	225	font				font (not a kit part)	n/a		bitmap font
+226	ArialB12Font	1x14	225	font				font (not a kit part)	n/a		bitmap font, loaded nowhere in the exe (not an inventory font; those are 27, 229, 171, 486)
+227	Comic12Font	1x16	225	font				font (not a kit part)	n/a		bitmap font, loaded nowhere in the exe (not an inventory font; those are 27, 229, 171, 486)
+228	Elga12Font	2x13	225	font				font (not a kit part)	n/a		bitmap font, loaded nowhere in the exe (not an inventory font; those are 27, 229, 171, 486)
 229	Flare12Font	2x15	225	font		G05,G07,G09,G10,G11,G15,H04,H15,H16,H18,H19,H21,M04,M05,M06,M07,M08,M09,M11	19	drawn	n/a		bitmap font, drawn text; slice #2462
 230	Flare14Font	2x16	225	font		H21	1	drawn	n/a		bitmap font, drawn text; slice #2462
 231	Lns_Bart	89x89	1	hardware	B-HARDWARE	G03,G15,G16,H22,M10	5	drawn	no		lens ring or cover frame
@@ -218,8 +218,8 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 233	Lns_Papr	89x89	1	hardware	B-HARDWARE	G01,G17,H22	3	drawn	no		lens ring or cover frame
 234	Loot	358x400	1	backdrop	BD-A	G02,G04	2	drawn	no		window backdrop layer
 235	Barter	358x400	1	backdrop	BD-A	G03,M10	2	drawn	no		window backdrop layer
-236	Scrll_UP	17x18	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		unused: no code or window names it (ledger OF7)
-237	Scrll_DWN	17x18	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		unused: no code or window names it (ledger OF7)
+236	Scrll_UP	17x18	2	plate				unused	no		unused: no code or window names it (ledger OF7); the scroll bar chain is 317 / 318. Excluded from B-BUTTONS (#3307)
+237	Scrll_DWN	17x18	2	plate				unused	no		unused: no code or window names it (ledger OF7); the scroll bar chain is 317 / 318. Excluded from B-BUTTONS (#3307)
 238	ScrllSlideT	11x5	1	gauge	B-GAUGES	G09,M09	2	drawn	no		gauge or readout parts; scroll thumb top cap; the track has no art, the window background shows (ledger OF5)
 239	ScrllSlideM	11x5	1	gauge	B-GAUGES			no window row (kind proposed by name and size)	no		
 240	ScrllSlideB	11x7	1	gauge	B-GAUGES	G09,M09	2	drawn	no		gauge or readout parts; scroll thumb bottom cap (ledger OF5)
@@ -257,13 +257,13 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 272	PageTurn_L	18x22	3	plate	B-BUTTONS	G11	1	drawn	no		button body (plate + ring + glyph + states)
 273	PageTurn_R	18x22	3	plate	B-BUTTONS	G11	1	drawn	no		button body (plate + ring + glyph + states)
 274	Skill_Rot	410x107	1	hardware	B-HARDWARE	H09	1	drawn	no		framed pop-up panel over the board or world
-275	SKL_PickLock	32x32	2	picture	B-ICONS-SPELL			no window row (kind proposed by name and size)	no		
-276	SKL_Heal	32x32	2	picture	B-ICONS-SPELL			no window row (kind proposed by name and size)	no		
-277	SKL_Combine	32x32	2	picture	B-ICONS-SPELL			no window row (kind proposed by name and size)	no		
+275	SKL_PickLock	32x32	2	picture				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); the library button draws the original frames. Excluded from B-ICONS-SPELL (#3286)
+276	SKL_Heal	32x32	2	picture				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); the library button draws the original frames. Excluded from B-ICONS-SPELL (#3286)
+277	SKL_Combine	32x32	2	picture				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); the library button draws the original frames. Excluded from B-ICONS-SPELL (#3286)
 278	SKL_Repair	32x32	2	picture	B-ICONS-SPELL	H02,H09	2	drawn	no		icon or item/critter picture
 279	SKL_Conceal	32x32	2	picture	B-ICONS-SPELL	H02,H09	2	drawn	no		icon or item/critter picture
 280	SKL_PickPocket	32x32	2	picture	B-ICONS-SPELL	H02,H09	2	drawn	no		icon or item/critter picture
-281	SKL_SilentMove	32x32	2	picture	B-ICONS-SPELL			no window row (kind proposed by name and size)	no		
+281	SKL_SilentMove	32x32	2	picture				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); the library button draws the original frames. Excluded from B-ICONS-SPELL (#3286)
 282	SKL_Traps	32x32	2	picture	B-ICONS-SPELL	H02,H09	2	drawn	no		icon or item/critter picture
 283	Big_Grn_L	34x33	3	plate	B-BUTTONS	M07,M08	2	drawn	no		button body (plate + ring + glyph + states)
 284	Big_Grn_R	34x33	3	plate	B-BUTTONS	M07,M08	2	drawn	no		button body (plate + ring + glyph + states)
@@ -315,7 +315,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 331	SinglePlayerBack	800x600	1	backdrop	BD-H	M02	1	drawn	no		full-screen menu backdrop 800x600
 332	PortSelect	66x66	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
 333	PortName_Base	800x400	1	backdrop	BD-G			no window row (kind proposed by name and size)	no		
-334	CharGears	71x379	7	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
+334	CharGears	71x379	7	picture				unused	no		unused: no window or code names it (states doc), a seven-frame chain strip; would be a picture if ever drawn (#3280)
 335	CharCreateBottomBar	800x159	1	board	B-BOARD	M05,M06,M07,M08,M09,M10	6	drawn	no		panel strip board; hardware and controls are separate layers
 336	CharCreateTopBar	800x41	1	board	B-BOARD	M05,M06,M07,M08,M09,M10	6	drawn	no		panel strip board; hardware and controls are separate layers
 337	Barter_PD	358x243	1	backdrop	BD-A	G03,M10	2	drawn	no		window backdrop layer
@@ -466,9 +466,9 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 483	Garmond9Font	1x10	225	font		G07,M09	2	drawn	n/a		bitmap font, drawn text; slice #2462
 484	Georgia30Font	2x33	225	font		G16	1	drawn	n/a		bitmap font, drawn text; slice #2462
 485	Zurich20Font	2x24	225	font		G16	1	drawn	n/a		bitmap font, drawn text; slice #2462
-486	LatinXCN30Font	4x35	225	font				font (not a kit part)	n/a		bitmap font
+486	LatinXCN30Font	4x35	225	font				font (not a kit part)	n/a		bitmap font; inventory damage and armour rating numbers, font 0x681390 built by 0x572060
 487	NewsBackground	668x400	1	sheet	BD-D	G16	1	drawn	no		document laid over a backdrop
-488	NewsIconsFont	4x81	225	font				font (not a kit part)	n/a		bitmap font
+488	NewsIconsFont	4x81	225	font				font (not a kit part)	n/a		bitmap font; reachable only from reading-window markup (gamenewspaper.mes 1033)
 489	NoteBackground	668x400	1	sheet	BD-D	G16	1	drawn	no		document laid over a backdrop
 490	Swiss921Font	2x37	225	font				font (not a kit part)	n/a		bitmap font
 491	TeleBackground	668x400	1	sheet	BD-D	G16	1	drawn	no		document laid over a backdrop
@@ -536,7 +536,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 554	wonder_drug_scheme	295x225	1	picture	B-SCHEMATIC	G15	1	drawn (family)	no		schematic record picture 295x225 (item art of the record)
 555	hoverattack	44x34	14	picture	B-ICONS	H13	1	drawn	no		icon or item/critter picture
 556	OptionsMenuBack	800x600	1	backdrop	BD-H	M04	1	drawn	no		full-screen menu backdrop 800x600
-557	CreateYourOwn	267x361	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
+557	CreateYourOwn	267x361	1	picture				unused	no		unused: no window or code names it (no immediate argument of the art builder 0x504330), a painted card; would be a picture if ever drawn (#3280)
 558	TMap_ON	34x34	2	state	B-BUTTONS	H01	1	drawn	no		lit or on/refused state of a button; lit face of the Map button: replaces the idle art, frame 0 idle and hover, frame 1 pressed (ledger OF10)
 559	Invn_ON	34x34	2	state	B-BUTTONS	H01	1	drawn	no		lit or on/refused state of a button; lit face of the Inventory button: replaces the idle art, frame 0 idle and hover, frame 1 pressed (ledger OF10)
 560	Log_ON	34x34	2	state	B-BUTTONS	H01	1	drawn	no		lit or on/refused state of a button; lit face of the Logbook button: replaces the idle art, frame 0 idle and hover, frame 1 pressed (ledger OF10)
@@ -568,7 +568,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 598	S_eye_gear	295x225	1	picture	B-SCHEMATIC	G15	1	drawn (family)	no		schematic record picture 295x225 (item art of the record)
 599	S_spike_trap	295x225	1	picture	B-SCHEMATIC	G15	1	drawn (family)	no		schematic record picture 295x225 (item art of the record)
 600	S_trap_springer	295x225	1	picture	B-SCHEMATIC	G15	1	drawn (family)	no		schematic record picture 295x225 (item art of the record)
-601	loadindicator	40x50	30	gauge	B-GAUGES	H10	1	drawn	no		gauge or readout parts; no reader that draws it was found (H10 is the capture of #2489); the combat UI computes the place (window x + width - 42, window y + 54) but never draws it (ledger OF11)
+601	loadindicator	40x50	30	gauge	B-GAUGES	H10	1	drawn	no		drawn in play by the load indicator module (OF15) and by the viewer over the veil of map changes and saved-game loads only (owner decision 2026-12-21, #5176: no draw at window moves, no kit part); the combat UI computes the place (window x + width - 42, window y + 54) but never draws it (ledger OF11)
 614	tb_iso	78x40	1	picture	B-ICONS			no window row (kind proposed by name and size)	no		
 615	tb_td	42x42	1	picture	B-ICONS			no window row (kind proposed by name and size)	no		
 616	FollowerFrame_PO	34x3	1	gauge	B-GAUGES	H07	1	drawn	no		gauge or readout parts
@@ -698,7 +698,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 741	S_Flame_Thrower	295x225	1	picture	B-SCHEMATIC	G15	1	drawn (family)	no		schematic record picture 295x225 (item art of the record)
 742	S_Charges	295x225	1	picture	B-SCHEMATIC	G15	1	drawn (family)	no		schematic record picture 295x225 (item art of the record)
 743	s_hand_cannon	295x225	1	picture	B-SCHEMATIC	G15	1	drawn (family)	no		schematic record picture 295x225 (item art of the record)
-744	BookImagesFont	2x186	225	font				font (not a kit part)	n/a		bitmap font
+744	BookImagesFont	2x186	225	font				font (not a kit part)	n/a		bitmap font; reachable only from reading-window markup (gamebook.mes, eleven lines)
 745	SaveLoadBackground	800x400	1	backdrop	BD-G	M05,M06	2	drawn	no		window backdrop layer
 746	SaveLoadPCLens	89x89	1	hardware	B-HARDWARE	M05,M06	2	drawn	no		lens ring or cover frame
 747	TextToggle	33x33	2	hardware	B-HARDWARE	M05,M06	2	drawn	no		option control plate frame
@@ -792,7 +792,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 838	Cont_Altar_Neutral	64x64	1	picture	B-ICONS	G02,H21	2	drawn	no		icon or item/critter picture
 839	Cont_Altar_Evil	64x64	1	picture	B-ICONS	G02,H21	2	drawn	no		icon or item/critter picture
 840	NewTimes16Font	4x21	225	font		G12,G13	2	drawn	n/a		bitmap font, drawn text; slice #2462
-841	MPIconsFont	2x15	225	font				font (not a kit part)	n/a		bitmap font
+841	MPIconsFont	2x15	225	font				font (not a kit part)	n/a		bitmap font; drawn only in the multiplayer hub and player list
 842	MP_KickBanRotWindow	410x107	1	hardware	B-HARDWARE	H09	1	drawn	no		framed pop-up panel over the board or world
 843	MP_KICK	59x59	2					out of scope	no		network play windows (not built)
 844	MP_BAN	59x59	2					out of scope	no		network play windows (not built)
@@ -807,7 +807,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 	cursor-identify-item	22x23	1	cursor	B-CURSORS			no window row (kind proposed by name and size)	no		
 	followerframe_poison	34x3	1	gauge	B-GAUGES			no window row (kind proposed by name and size)	no		
 	hovercompass	114x78	15	picture	B-ICONS			no window row (kind proposed by name and size)	no		
-	mineentrancepiece	166x206	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
+	mineentrancepiece	166x206	1	picture				unused	no		unused: no reader (hd-pack gap census), a piece of the mine entrance; would be a picture if ever drawn (#3280)
 	optionminibackground	213x56	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
 	racedarkelficon	64x64	1	picture	B-ICONS			no window row (kind proposed by name and size)	no		
 	raceogreicon	64x64	1	picture	B-ICONS			no window row (kind proposed by name and size)	no		

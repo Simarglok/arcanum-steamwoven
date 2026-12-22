@@ -662,4 +662,34 @@ public sealed class CompanionLoyaltyStateTests
         Assert.AreEqual(GameSessionFailure.StaleVersion, forced.CheckFollowerAfterHit(forced.Version with { Revision = forced.Version.Revision + 5 }, Npc, Facts()).Failure);
         Assert.AreEqual(GameSessionFailure.InvalidConsentFacts, forced.CheckFollowerAfterHit(forced.Version, Npc, Facts() with { OtherLeaderCharisma = 3 }).Failure);
     }
+
+    // ARC-WORLD-2543 (0x4AD950 accepts through the mind-control branch, 0x45DFC0 refuses an unforced leave only for a controller record): the two bits are separate facts.
+    [TestMethod]
+    public void The_unforced_leave_is_refused_by_the_controller_record_alone_not_by_the_acceptance()
+    {
+        // A refused check (reaction -100) with the acceptance bit clear: a controller record refuses the leave, none lets the follower go.
+        using var recorded = Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, recorded.JoinParty(recorded.Version, Npc, Facts(), false).Disposition);
+        var stays = recorded.RunLoyaltyStep(recorded.Version, Npc, Facts(reaction: -100) with { MindControllerFound = true }, false);
+        Assert.AreEqual((LoyaltyStepKind.Stayed, true), (stays.Step!.Value.Kind, stays.Step.Value.LeaveRefused), "another controller: the check refuses, the leave is refused");
+        Assert.AreEqual(CompanionStanding.Following, recorded.QueryCompanion(Npc).Standing);
+
+        using var none = Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, none.JoinParty(none.Version, Npc, Facts(), false).Disposition);
+        var left = none.RunLoyaltyStep(none.Version, Npc, Facts(reaction: -100) with { MindControlledByPc = false, MindControllerFound = false }, false);
+        Assert.AreEqual(LoyaltyStepKind.Left, left.Step!.Value.Kind);
+
+        // Accepted by the controller record that names the PC: the follower stays, whatever the reaction; the hit check accepts too and leaves nothing to refuse.
+        using var hero = Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, hero.JoinParty(hero.Version, Npc, Facts(), false).Disposition);
+        var held = Facts(reaction: -100) with { MindControlledByPc = true, MindControllerFound = true };
+        Assert.AreEqual(FollowConsent.Accepted, hero.RunLoyaltyStep(hero.Version, Npc, held, false).Step!.Value.Consent);
+        Assert.AreEqual(FollowConsent.Accepted, hero.CheckFollowerAfterHit(hero.Version, Npc, held).Consent);
+
+        // The hit check of an NPC caster's creature (no acceptance, a record found): the refusal is there, the leave is refused.
+        using var npcCaster = Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, npcCaster.JoinParty(npcCaster.Version, Npc, Facts(), false).Disposition);
+        var hit = npcCaster.CheckFollowerAfterHit(npcCaster.Version, Npc, Facts(reaction: -100) with { MindControllerFound = true });
+        Assert.AreEqual((false, true), (hit.Left, hit.LeaveRefused));
+    }
 }
