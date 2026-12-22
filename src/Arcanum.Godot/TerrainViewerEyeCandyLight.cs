@@ -60,7 +60,8 @@ public partial class TerrainViewerApp
                 else if (EyeCandyCell(session, lit.Owner) is { } live)
                 {
                     // ARC-RENDER-4881 (EC9 for map rows): the light sits at the row's art offsets like the art.
-                    var (lightX, lightY) = EyeCandyObjectOffset(lit.Owner, live) ?? (0, 0);
+                    // ARC-RENDER-5144: a critter that never moved has its map data's offset, as with a pose.
+                    var (lightX, lightY) = EyeCandyObjectOffset(lit.Owner, live) ?? (row.Type == 16 && row.WorldX == live.X && row.WorldY == live.Y ? new AreaAiNpc(lit.Owner, row, default).MapOffset : (0, 0));
                     stood = AreaEyeCandyLights.ToLight(lit, live.X, live.Y, lightX, lightY, row.Key);
                 }
             }

@@ -514,7 +514,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
                 Trace(npc.Entity).Step = $"place {place.World.X},{place.World.Y} not restored";
                 continue;
             }
-            // ARC-RENDER-5144: the recorded place has no pixel offset. One off the map data's cell was walked or placed there (0, 0); on that cell the NPC is taken as only turned.
+            // ARC-RENDER-5144: the recorded place has no pixel offset. One off the map data's cell is taken as walked or placed there (0, 0; a push that kept the offset is not told apart, #5384); on that cell the NPC is taken as only turned.
             Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, place.World, place.Facing, npc.MapOffset, keepOffset: place.World == npc.Origin);
         }
     }
@@ -749,10 +749,13 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     }
 
     // ARC-RENDER-5144: whether the NPC's walk goes on past the cell it stands on (asked only for one that carries a pixel offset): a live run whose path holds that cell before its end.
+    // Every frame is asked: a door the walk meets pushes a goal without a path over it, and the walk goes on after it.
     private bool WalksOn(AreaAiMover mover)
     {
         foreach (var run in RunsOf(mover.Entity))
-            if (!run.Done && run.Top.Path is { IsDefaultOrEmpty: false } path && path[^1] != mover.Cell && path.Contains(mover.Cell)) return true;
+            if (!run.Done)
+                foreach (var frame in run.Frames)
+                    if (frame.Path is { IsDefaultOrEmpty: false } path && path[^1] != mover.Cell && path.Contains(mover.Cell)) return true;
         return false;
     }
 

@@ -308,7 +308,15 @@ public partial class TerrainViewerApp
     {
         if (obj != SessionSpellCaster.Hero && _spellCastMap?.Row(obj) is { } row && row.WorldX == cell.X && row.WorldY == cell.Y
             && area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && (c.Phase == 4 || row.Type is 2 or 3 or 17)) is { } body)
+        {
+            // ARC-RENDER-5144: an NPC that walked back to its map cell ranks without the map's pixel offset, so its parts do too.
+            if (AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, _areaSession) && ai.Movers.Of(obj) is { } mover && mover.Rest != mover.MapOffset)
+            {
+                var (first, second) = AreaScenePlan.SameCellRanks(mover.Rest.X, mover.Rest.Y);
+                return (body.MapX, body.MapY, first, second);
+            }
             return (body.MapX, body.MapY, body.FirstRank, body.SecondRank);
+        }
         var ranks = AreaScenePlan.SameCellRanks(0, 0);
         return (cell.X, cell.Y, ranks.First, ranks.Second);
     }

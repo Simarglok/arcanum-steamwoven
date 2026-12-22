@@ -23,7 +23,7 @@ public sealed record AreaAiMover(string Entity, AreaObjectKey Key, CellCoord Ori
     /// <summary>ARC-RENDER-5144: the pixel offset of its map data (object fields 3 and 4), which its T0 body is drawn at.</summary>
     public (int X, int Y) MapOffset { get; init; }
     /// <summary>ARC-RENDER-5144: what is left of <see cref="MapOffset"/> now. A walk starts from it and keeps it while its direction does not change; the first change of
-    /// direction and the walk's end zero it (0x4305D0, 0x42B090; ledger WO1 to WO4).</summary>
+    /// direction and the walk's end zero it (ledger WO1 to WO4).</summary>
     public (int X, int Y) Rest { get; init; }
     /// <summary>Whether a walk carries a non-zero <see cref="Rest"/>, which its end then drops.</summary>
     public bool Carrying { get; init; }
@@ -136,7 +136,8 @@ public sealed class AreaAiMovers
     }
 
     /// <summary>Ends the slides done by <paramref name="nowMs"/>: the cell a mover left is no longer held. ARC-RENDER-5144: a walk that is over (<paramref name="walksOn"/>
-    /// does not hold for the mover) zeroes the offset it carried (0x430DCF, 0x42B16F).</summary>
+    /// does not hold for the mover) zeroes the offset it carried (0x42B090, ledger WO3 and WO4).</summary>
+    [OriginalFunction(0x42B090, OriginalFunctionScope.Partial)]
     public void Settle(long nowMs, Func<AreaAiMover, bool>? walksOn = null)
     {
         foreach (var mover in _movers.Values.Where(m => (m.From is not null || m.Carrying) && m.Progress(nowMs) >= 1).ToArray())

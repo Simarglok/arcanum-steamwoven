@@ -686,7 +686,7 @@ data sets them. Read on 2026-12-23 by one reader of the retail 1.0.7.4 `Arcanum.
 
 | ID | Function | Original behaviour | Verdict |
 | --- | --- | --- | --- |
-| WO1 | step start (0x42E9B0), turn (0x42C440) | Neither touches the offsets, so a walk begins from the stored ones: no jump at the first step. | Original |
+| WO1 | step start (0x42E9B0), turn (0x42C440) | Neither touches the offsets, so a walk begins from the stored ones: no jump at the first step. Only the instant round move (0x4B8040 answers true) relocates with offsets 0, 0. | Original |
 | WO2 | walk update (0x4305D0; frame advance 0x43F7F0, normalise 0x4B9420) | Each frame adds its art's own movement to the offsets; a tile change re-bases them so that the anchor stays. The stored offset is therefore carried over every tile while the direction does not change. | Original |
 | WO3 | walk update (0x430E23, 0x430DCF) | At the tile centre before a step in another direction, and at the end of the path, both offsets are written 0. | Original |
 | WO4 | end node of the walk goals and 18 others (0x42B090, the write at 0x42B16F) | An interrupted walk, a player's or an NPC's, writes both offsets 0 too (not for a killed run). So after any walk the body stands on its tile's centre. A relocation (0x4ACBB0, 0x4ACDB0, 0x4D39A0) writes 0, 0. | Original |
@@ -697,4 +697,6 @@ Reached: 7 of the 2,236 NPCs of the 80 maps that load whole have an offset, at m
 the main map loads by windows and was not counted.
 
 Steamwoven: `AreaAiMover.Rest` holds what is left of the map data's offset; the body, its order, its light, its carried light and its sight and fire lines use it (WO1 to WO5). Both
-rule modes follow the original. The drop at a change of direction comes when the next step starts, and at a walk's end in the frame its run is over. Before this task the offset stayed for good.
+rule modes follow the original. The drop at a change of direction comes when the next step starts, and at a walk's end in the frame its run is over. **Difference left**
+([#5384](https://github.com/Simarglok/arcanum-steamwoven/issues/5384)): the original ends the last step when the anchor passes the centre along the walk (0x42EF60), so only the sideways part of the offset is
+taken back there; ours slides to the tile plus the offset and takes all of it back (at most 19 px). Before this task the offset stayed for good.
