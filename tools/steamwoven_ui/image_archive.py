@@ -46,6 +46,7 @@ import sys
 import tempfile
 from datetime import date, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 try:
     from . import prompt_library
@@ -743,6 +744,11 @@ def scan(registry: Registry, task: str | None = None, *, kind: str | None = None
 
 # ------------------------------------------------------- files local-sweep moved away
 
+class BeforeMoves(NamedTuple):
+    in_place: frozenset[tuple[str, str, str]] = frozenset()  # the rows whose file is where it belongs
+    trashed: frozenset[str] = frozenset()  # the destinations that earlier moves hold
+
+
 def is_quarantined(row: dict) -> bool:
     """The row notes a move of the content it stands for (a new file under the same name is another content)."""
     note = row.get(QUARANTINED)
@@ -768,9 +774,9 @@ def _trash_moves(local: Path) -> dict[str, list[tuple[Path, str, str]]]:
     return moves
 
 
-def _moved_to(row: dict, rel: str, moves: dict[str, list[tuple[Path, str, str]]], seen: bool) -> dict | None:
+def _moved_to(row: dict, rel: str, moves: dict[str, list[tuple[Path, str, str]]], trashed: frozenset[str] | None) -> dict | None:
     """The note for a row whose file (`rel`, from local/ on) lies in the trash; None when it is not there.
-    `seen`: the row had its file right before the moves."""
+    `trashed`: for a row that had its file right before this sweep, the moves that were older than it; else None."""
     parts = rel.split("/")
     rewritten = None
     for cut in range(len(parts), 0, -1):
@@ -783,21 +789,24 @@ def _moved_to(row: dict, rel: str, moves: dict[str, list[tuple[Path, str, str]]]
             if sha256_file(path) == row["sha256"]:
                 return note
             # A pipeline row is a snapshot: the pipeline may have rewritten the file before the move. A row registered on
-            # the day of the move or later may stand for a newer file: unless it was seen before the move, only its own bytes count.
-            if row.get("location") == "pipeline" and (seen or row["registered"] < day):
+            # the day of the move or later may stand for a newer file: only its own bytes count, unless this sweep saw
+            # its file in place and made the move.
+            if row.get("location") == "pipeline" and (row["registered"] < day or trashed is not None and name not in trashed):
                 rewritten = rewritten or note
     return rewritten
 
 
-def rows_with_files(registry: Registry) -> frozenset[tuple[str, str, str]]:
-    """The keys of the rows whose file is in place: what the sweep reads before its moves."""
-    return frozenset(key for key, row in registry.rows.items() if _row_path(registry, row).is_file())
+def before_moves(registry: Registry) -> BeforeMoves:
+    """What the sweep reads right before its moves."""
+    earlier = _trash_moves(registry.root.parent.parent)
+    return BeforeMoves(frozenset(key for key, row in registry.rows.items() if _row_path(registry, row).is_file()),
+                       frozenset(name for moves in earlier.values() for target, name, _ in moves if os.path.lexists(target)))
 
 
-def note_quarantined(registry: Registry, seen: frozenset[tuple[str, str, str]] = frozenset()) -> tuple[int, int]:
+def note_quarantined(registry: Registry, before: BeforeMoves = BeforeMoves()) -> tuple[int, int]:
     """Note on each row that its missing file lies in local/trash/, so `verify` knows it after the trash and its
     manifest left the checkout; clear the note of a file that is back. A file found in neither place gets no note.
-    `seen`: `rows_with_files` from right before the moves. Returns (rows noted, notes cleared). Call it inside `writing`."""
+    `before`: the sweep's `before_moves`. Returns (rows noted, notes cleared). Call it inside `writing`."""
     ui = registry.root.parent
     moves = _trash_moves(ui.parent)
     noted = back = 0
@@ -810,7 +819,7 @@ def note_quarantined(registry: Registry, seen: frozenset[tuple[str, str, str]] =
                 row[QUARANTINED] = None  # not removed: a merge keeps a key that one side lacks
                 back += 1
         elif moves and not is_quarantined(row):
-            note = _moved_to(row, f"local/{path.relative_to(ui.parent).as_posix()}", moves, key in seen)
+            note = _moved_to(row, f"local/{path.relative_to(ui.parent).as_posix()}", moves, before.trashed if key in before.in_place else None)
             if note:
                 row[QUARANTINED] = note
                 noted += 1

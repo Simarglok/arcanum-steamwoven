@@ -352,6 +352,29 @@ class ImageVerifyTests(SweepCase):
         self.assertEqual(0, self.run_sweep(True)[0])
         self.assertIn("0 problems, 3 quarantined", self.tool("verify")[1])
 
+    def test_a_batch_image_lost_during_a_sweep_is_not_covered_by_an_older_move(self):
+        day = time.strftime("%Y-%m-%d", time.localtime(NOW))
+        self.put(f"{UI}/outbox/B-KIT-3001/b.png", text="never registered")
+        self.run_sweep(True)
+        self.rows = [json.loads(line) for line in (self.root / "registry.jsonl").read_text().splitlines()]
+        self.put(f"{UI}/outbox/B-KIT-3001/a.png")
+        lost = self.put(f"{UI}/outbox/B-KIT-3001/b.png", text="another image")
+        self.row("ARC-UI-3001", "outbox/B-KIT-3001/b.png", "pipeline", registered=day)
+        calls = []
+
+        def held():
+            calls.append(1)
+            if len(calls) == 2:  # after the plan, right before the move
+                lost.unlink()
+                os.utime(lost.parent, (NOW - 50 * DAY,) * 2)
+            return set()
+
+        world = self.world()
+        world.open_paths = held
+        local_sweep.sweep(self.main, RULES, world, NOW, True)
+        self.assertTrue((self.local / "trash" / UI / "outbox/B-KIT-3001~2/a.png").is_file())
+        self.assertIn("MISSING ARC-UI-3001/outbox/B-KIT-3001/b.png", self.tool("verify")[1])
+
     def test_a_later_batch_image_is_not_covered_by_an_older_move(self):
         self.put(f"{UI}/outbox/B-KIT-3001/a.png", text="never registered")
         self.run_sweep(True)

@@ -454,22 +454,25 @@ def apply_moves(main: Path, plan: Plan, world: World, now: float) -> tuple[list[
     return lines, failed
 
 
-def _images_in_place(local: Path) -> frozenset[tuple[str, str, str]]:
+def _before_moves(local: Path) -> image_archive.BeforeMoves:
     if load_registry(local) is None:
-        return frozenset()
-    return image_archive.rows_with_files(image_archive.Registry(local / UI / "archive"))
+        return image_archive.BeforeMoves()
+    try:
+        return image_archive.before_moves(image_archive.Registry(local / UI / "archive"))
+    except (OSError, ValueError):  # a manifest that is no evidence: apply_moves refuses it with its own message
+        return image_archive.BeforeMoves()
 
 
-def _note_images(local: Path, seen: frozenset[tuple[str, str, str]]) -> str:
+def _note_images(local: Path, before: image_archive.BeforeMoves) -> str:
     """Has the image registry note which of its files the manifest says are in the trash; returns why it could not."""
     if load_registry(local) is None:
         return ""  # no archive, or an unreadable one: then no kit path moved
     try:
         archive = local / UI / "archive"
-        if image_archive.note_quarantined(image_archive.Registry(archive), seen) == (0, 0):
+        if image_archive.note_quarantined(image_archive.Registry(archive), before) == (0, 0):
             return ""  # nothing to write: the registry and its lock stay untouched
         with image_archive.writing(archive) as registry:
-            image_archive.note_quarantined(registry, seen)
+            image_archive.note_quarantined(registry, before)
     except (OSError, ValueError, KeyError, TypeError) as error:
         return f"FAILED to note the moved images ({type(error).__name__}): run tools/steamwoven_ui/image_archive.py quarantine"
     return ""
@@ -485,13 +488,13 @@ def sweep(main: Path, rules: local_audit.Rules, world: World, now: float, apply:
     summary = f"LOCAL-SWEEP {len(plan.moves)} moves, {total:.2f} GB; {len(plan.refused)} refused, {plan.waiting} not due, {len(plan.unknown)} without a known task"
     if not apply:
         return 0, lines + [summary + " (dry run: nothing was moved; --apply moves into local/trash/)"]
-    seen = _images_in_place(main / "local")
+    before = _before_moves(main / "local")
     try:
         moved, failed = apply_moves(main, plan, world, now)
     except SweepError as error:
-        problem = _note_images(main / "local", seen)  # the moves before the stop count too
+        problem = _note_images(main / "local", before)  # the moves before the stop count too
         raise SweepError(f"{error}; {problem}" if problem else str(error)) from error
-    problem = _note_images(main / "local", seen)
+    problem = _note_images(main / "local", before)
     if problem:
         moved.append(problem)
     done = sum(line.startswith("moved ") for line in moved)
