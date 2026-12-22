@@ -75,7 +75,7 @@ main menu, load `slot0032` again, checkpoint, 2 min idle; last 3 min at the main
   evidence.
 - The player's whole session log of 2026-12-13 had rotated away; only the reports' 120 s `log.txt` windows and their
   resource rows remain (read with the script below). The six error lines #4591 cites could not be re-read.
-- `dotnet-counters` gives no values for the package ([monitoring](../workflow/mac-performance-monitoring.md#net-counters-does-not-work));
+- `dotnet-counters` gives no values for the package ([monitoring](../workflow/mac-performance-monitoring.md#why-dotnet-counters-shows-nothing-does-not-work));
   `dotnet-gcdump` 9.0.661903 wrote a snapshot (heap 583 MiB, 3.48 million objects) whose type report adds up to far
   less than the heap, so it ranks types but does not size them.
 - The texture counter is invalid on Metal (#3333) and is never read as memory here.

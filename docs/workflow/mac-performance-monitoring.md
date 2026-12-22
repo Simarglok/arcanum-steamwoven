@@ -37,8 +37,9 @@ An automated run (`--native-smoke`, every smoke) never plays the installed start
 | Live fps, GPU time, frame graph on screen | Metal Performance HUD |
 | Numbers for a session that already happened, nothing set up before | `metalperftrace collect` |
 | Per-frame times for a p95 | HUD log |
-| CPU time in macOS libraries (the game's own code is unnamed) | Instruments (`xctrace`) |
+| CPU time in macOS libraries (the game's own C# is unnamed; use `dotnet-trace` for that) | Instruments (`xctrace`) |
 | Allocations in Instruments, the Godot editor's Monitors and Visual Profiler | the [profiling package](#profiling-package-arc-dev-3379) |
+| Where the game's C# methods spend (wall) time, by name | `dotnet-trace` ([below](#net-cpu-stacks-dotnet-trace-works-arc-dev-3391)) |
 | Memory of the process | `footprint`, `vmmap` |
 | .NET garbage collections | the `Resources` line of the Ctrl+B report, `ARC_PERF_PROBE=1` ([timing probe](toolchain.md#timing-probe-and-the-perf-stages-arc-dev-367)) |
 
@@ -131,7 +132,7 @@ System Trace 60 MB and Game Performance 30 MB for 5 s. Limits:
 
 - The game's **own code has no names** in Time Profiler: nearly every frame of the app binary (the Godot engine) was a
   bare address, and so were the frames without a binary (likely the C# just-in-time code); no C# method was named.
-  macOS frameworks and the .NET runtime libraries were named. Use `ARC_PERF_PROBE=1` for the C# side.
+  macOS frameworks and the .NET runtime libraries were named. Use [`dotnet-trace`](#net-cpu-stacks-dotnet-trace-works-arc-dev-3391) or `ARC_PERF_PROBE=1` for the C# side.
 - **Game Memory does not work** as a short attach: a 5 s recording wrote 10 GB and was still saving after 90 s, when it
   was stopped (90 s counted from the start of the command). Delete such a `.trace`.
 - **Allocations on the player package asks for an administrator password** (ARC-DEV-3379, 2026-11-26, Developer mode off,
@@ -189,7 +190,7 @@ worktree) does not see this folder, and a menu-bar app started before it must be
 The commands above, with `GAME='Arcanum Steamwoven Profiling'`. Checked on the package of this change (2026-11-26,
 Developer mode off, Mac locked, launcher screen, 5 s each): Time Profiler, **Allocations** (statistics for 348
 categories, no password asked) and Game Performance attached and saved their traces. Time Profiler still leaves most of
-the engine's and the game's own frames unnamed ([#3391](https://github.com/Simarglok/arcanum-steamwoven/issues/3391)).
+the engine's and the game's own frames unnamed; the C# side is read with [`dotnet-trace`](#net-cpu-stacks-dotnet-trace-works-arc-dev-3391).
 
     xctrace record --template 'Allocations' --attach "$(pgrep -nx 'Arcanum Steamwoven Profiling')" --time-limit 10s --no-prompt --output alloc.trace
     open alloc.trace
@@ -275,17 +276,55 @@ rendering thread leaves Metal command buffers in native memory every frame (#469
 [the memory study](../research/memory-growth-4590.md)). What the safe thread costs in frame time:
 [the measurement](../research/render-thread-cost-4700.md).
 
-## .NET counters (does not work)
+## .NET CPU stacks: `dotnet-trace` (works, ARC-DEV-3391)
 
-`dotnet-counters` 9.0.661903 listed the packaged game (`ps`) and opened a session on it, but received **no values**:
-`monitor` stayed on `Waiting for initial payload...` (8 s) and `collect` wrote only the CSV header (20 s). The same tool
-read 135 values in 5 s from a plain `dotnet fsi` process. The cause was not examined. For GC rates use the `Resources`
-line of the Ctrl+B report and `ARC_PERF_PROBE=1`. To repeat (the tool needs `DOTNET_ROOT`, or it says
-`You must install .NET`):
+`dotnet-trace` 9.0.661903 samples the managed stacks of the packaged game and names the C# methods. Checked 2026-12-22 on
+the profiling package (commit `a03c5fac95`, the launcher in a `--headless` run, Mac locked, no Developer mode): an 8 s
+sample wrote a 3 MB `.nettrace`. The tools are free (MIT, nuget.org) and live in an ignored folder, nothing system-wide:
 
     export DOTNET_ROOT="$HOME/.local/share/dotnet"
-    "$DOTNET_ROOT/dotnet" tool install dotnet-counters --version 9.0.661903 --tool-path "$HOME/.arcanum-tools"
-    "$HOME/.arcanum-tools/dotnet-counters" monitor -p "$(pgrep -nx "$GAME")" --counters System.Runtime
+    for t in dotnet-counters dotnet-trace; do "$DOTNET_ROOT/dotnet" tool install $t --version 9.0.661903 --tool-path "$HOME/.arcanum-tools"; done
+    GAME='Arcanum Steamwoven Profiling'      # or 'Arcanum Steamwoven' for the player package (not repeated on it)
+    "$HOME/.arcanum-tools/dotnet-trace" collect -p "$(pgrep -nx "$GAME")" --profile dotnet-sampled-thread-time --duration 00:00:10 -o game.nettrace
+    "$HOME/.arcanum-tools/dotnet-trace" convert game.nettrace --format speedscope -o game     # writes game.speedscope.json
+
+**You see** `Trace completed.`, then a `.speedscope.json` that opens in <https://www.speedscope.app> (a local file in a
+browser, nothing is uploaded). Its frames read like
+`Arcanum.TerrainViewer!Arcanum.TerrainViewer.TerrainViewerApp.ProcessViewerFrame(float64)` under
+`GodotSharp!Godot.Node.InvokeGodotClassMethod`, with the .NET libraries named too. Limits:
+
+- The samples are **wall-clock time of managed threads**, blocked or waiting threads included: a method that waits can
+  look heavy, so a named stack alone does not prove CPU use (compare with Instruments or Activity Monitor).
+- It sees **managed threads only**: the time spent inside the Godot engine (rendering, physics, native code) is one
+  `UNMANAGED_CODE_TIME` frame under the C# method that called it. For engine time use Instruments.
+- The trace grows with the time recorded (3 MB for 8 s on the launcher, more when the game is busy): keep recordings
+  short.
+- `--profile gc-collect` (or `--providers Microsoft-Windows-DotNETRuntime:0x1:5`) is the documented way to ask for
+  collection events; this page has **not** confirmed that collections were captured (the trace was not decoded, and the
+  launcher run has few collections). They are read with PerfView or TraceEvent (Windows tools, not installed here). For collection counts on the Mac use the `Resources` line of the Ctrl+B report.
+
+### Why `dotnet-counters` shows nothing (does not work)
+
+`dotnet-counters` 9.0.661903 opens a session on the game (`ps` lists it, the diagnostic socket
+`$TMPDIR/dotnet-diagnostic-<pid>-...-socket` exists), but `monitor` stays on `Waiting for initial payload...` and
+`collect` writes only the CSV header (repeated 2026-12-22, headless profiling package). The same tool read 135 values in
+5 s from a plain `dotnet fsi` process. What the checks show:
+
+- The diagnostics channel is fine: `dotnet-trace` attached to the same process and wrote events.
+- A trace that enables `System.Runtime:0:4:EventCounterIntervalSec=1` (the provider of the counters) holds **no counter
+  event** (no `EventCounters` record), while the same kind of trace holds events of other managed sources
+  (`System.Buffers.ArrayPoolEventSource`, `System.Threading.Tasks.TplEventSource`) and of the native runtime source.
+- The method rundown of that trace lists `NativeRuntimeEventSource` but no method of `RuntimeEventSource`, the managed
+  source that publishes `System.Runtime`.
+- The runtimeconfig has no switch that turns event sources off, and the same silence appeared on the player package
+  (#3378), so `get-task-allow` (present only in the profiling package) did not change the result.
+
+**Most likely cause (not proven):** Godot starts the .NET runtime itself through the hosting API, not through a managed
+`Main`. The runtime registers its default event sources (`RuntimeEventSource`) in the startup path of a `Main`
+executable, so in this host that source is never created and nothing answers the counters request. A plain `dotnet`
+process runs a `Main`, which is why `dotnet fsi` works. Proving it needs a build of the game that calls the runtime's
+initializer or lists `EventSource.GetSources()` (a game change, not made here); the player build is unchanged. For GC
+rates use the `Resources` line of the Ctrl+B report and `ARC_PERF_PROBE=1`.
 
 ## powermetrics (GPU works, needs your password)
 
