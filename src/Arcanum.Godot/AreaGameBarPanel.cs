@@ -237,7 +237,7 @@ public partial class AreaGameBarPanel : CanvasLayer
     /// ARC-UI-2891: the place of a two-strip screen (the save and load lists, the pre-made, new-character and shop windows: an 800 × 600 screen whose 800 × 400 body lies between its own two strips,
     /// <paramref name="bodyTopUnits"/> from its top): the fitted plate (the window's height from edge to edge, centred); null while the layout is off.
     /// </summary>
-    public static SteamwovenWindowPlace? TwoStripScreen(Vector2 size, int bodyTopUnits) =>
+    public static SteamwovenWindowPlace? TwoStripScreen(Vector2 size) =>
         ColumnMenuPlan(size) is { } plan ? SteamwovenColumnMenu.Place(plan) : null;
 
     /// <summary>The window x of the original screen's left edge, centred at <paramref name="factor"/>.</summary>

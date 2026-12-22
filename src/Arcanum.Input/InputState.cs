@@ -78,7 +78,9 @@ public sealed class InputStateReducer
         _requiresActiveNeutral = false;
     }
     public void Disconnect(int id) { _activationCandidates.Remove(id); if (_activeDevice == id) { _activeDevice = null; Quarantine(); } }
+    #pragma warning disable IDE0060 // kept (ARC-DEV-3397): the focus event keeps its shape; both focus changes quarantine for now
     public void FocusChanged(bool focused) => Quarantine();
+    #pragma warning restore IDE0060
     public void Reset() => Quarantine();
     public void Quarantine()
     {

@@ -95,7 +95,7 @@ public sealed partial class AreaDataOwner : IDisposable
                     identity.Key.Role == AreaSourceRole.NormalGameMobile && identity.Length > limits.MaxAggregateBytes ||
                     identity.Key.Role == AreaSourceRole.MapPatch && identity.Length > Maps.MapPatchFile.MaxBytes ||
                     identity.Key.Role is AreaSourceRole.Module or AreaSourceRole.Resource1 or AreaSourceRole.Resource2 or AreaSourceRole.Archive && identity.Length > 536870912 ||
-                    identity.Key.Role is AreaSourceRole.Loose or AreaSourceRole.TerrainTemplate && identity.Length > EntryCap(plan))
+                    identity.Key.Role is AreaSourceRole.Loose or AreaSourceRole.TerrainTemplate && identity.Length > EntryCap())
                     throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Input);
                 // AreaPathStream's caller-created FileStream can lazily allocate
                 // its single 64 KiB read buffer on our first small read. It stays
@@ -119,7 +119,7 @@ public sealed partial class AreaDataOwner : IDisposable
                     var archiveOptions = new DatReaderOptions
                     {
                         MaxArchiveBytes = 536870912, MaxIndexBytes = 67108864, MaxEntryCount = 131072,
-                        MaxStoredEntryBytes = (uint)EntryCap(plan), MaxDecodedEntryBytes = (uint)EntryCap(plan),
+                        MaxStoredEntryBytes = (uint)EntryCap(), MaxDecodedEntryBytes = (uint)EntryCap(),
                         MaxNameBytes = 4096, MaxTotalNameBytes = 67108864
                     };
                     var archive = input.Stream is AreaPathStream bound ? DatArchive.OpenBound(stream, archiveOptions, leaveOpen: true, bound.BoundPath, bound.Stamp)
@@ -298,7 +298,7 @@ public sealed partial class AreaDataOwner : IDisposable
     }
     /// <summary>Largest archive entry (sector, mapping or ART) the owner reads: 16 MiB, as whole maps hold larger
     /// ART (ARC-DATA-019); one rule for every plan (ARC-DATA-036).</summary>
-    internal static long EntryCap(AreaSourcePlan plan) => 16L * 1048576;
+    internal static long EntryCap() => 16L * 1048576;
     private void Alive() { if (_disposed) throw new ObjectDisposedException(nameof(AreaDataOwner)); }
     private static AreaException Fail(AreaErrorCode code, AreaStage stage, long? offset = null, int? index = null) => new(new(code, stage, offset, index));
     // ARC-DEV-383: the plan's identities by key, built once per owner (the strict build asks for one per object).
@@ -453,7 +453,7 @@ public sealed partial class AreaDataOwner : IDisposable
         if (identity.Ordinal < 0 || identity.Ordinal >= archive.Entries.Count) throw Fail(AreaErrorCode.InvalidSelection, AreaStage.Input);
         var entry = archive.Entries[identity.Ordinal];
         if (EntryIdentity(identity.Source, entry) != identity) throw Fail(AreaErrorCode.InputIdentityMismatch, AreaStage.Input);
-        if (entry.StoredSize > EntryCap(_plan) || entry.DeclaredOutputSize > EntryCap(_plan)) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Input);
+        if (entry.StoredSize > EntryCap() || entry.DeclaredOutputSize > EntryCap()) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Input);
         // Shared DAT admission charges the stored array before its single read,
         // then the full structure-dependent inflate envelope before decoding.
         return archive.ReadEntry(entry, (IDatEntryAdmission?)ownership ?? _budget, token);
@@ -465,7 +465,7 @@ public sealed partial class AreaDataOwner : IDisposable
         if (!_entryIdentities.TryGetValue((identity.Source, 0), out var known)) throw Fail(AreaErrorCode.MissingSource, AreaStage.Input);
         if (known != identity) throw Fail(AreaErrorCode.InputIdentityMismatch, AreaStage.Input);
         var input = Identity(identity.Source); token.ThrowIfCancellationRequested();
-        if (input.Length > EntryCap(_plan)) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Input);
+        if (input.Length > EntryCap()) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Input);
         ((IDatEntryAdmission?)ownership ?? _budget).Admit(checked(input.Length + 1024));
         var buffer = new byte[checked((int)input.Length)];
         var stream = _streams[identity.Source]; stream.Position = 0; stream.ReadExactly(buffer);

@@ -121,7 +121,7 @@ public static class PrototypeProvisioner
             var maps = 0;
             if (missingMaps > 0)
             {
-                var provided = ProvideMaps(own, hasPrototypes ? null : store.MountFolder, store, exe, exeSha, options, progress, cancel);
+                var provided = ProvideMaps(own, hasPrototypes ? null : store.MountFolder, store, exe, options, progress, cancel);
                 if (!provided.Succeeded)
                 {
                     // An installation that has its own prototypes started before the map aggregates were built: a failure of the map stage there
@@ -196,7 +196,7 @@ public static class PrototypeProvisioner
     /// The map aggregates (ARC-DEV-082): from the cache when it verifies, else built now from the executable's own code over the module's editor
     /// files (the prototype files come from the installation, or from the cache <paramref name="prototypeCache"/>) and stored beside the prototypes.
     /// </summary>
-    private static PrototypeProvisionResult ProvideMaps(ContentMountPlan own, string? prototypeCache, PrototypeCacheStore store, byte[] exe, string exeSha,
+    private static PrototypeProvisionResult ProvideMaps(ContentMountPlan own, string? prototypeCache, PrototypeCacheStore store, byte[] exe,
         PrototypeProvisionOptions options, Action<PrototypeProvisionProgress>? progress, CancellationToken cancel)
     {
         var guid = ModuleGuid(own);

@@ -269,7 +269,7 @@ internal sealed class ScrInterpreter
 
     private bool Condition(ScrClause c, int line) => c.Type switch
     {
-        ScrCatalogue.Condition.LocalFlag => ((_localFlags >> LocalFlag(Get(c, 0), line)) & 1) != 0,
+        ScrCatalogue.Condition.LocalFlag => ((_localFlags >> LocalFlag(Get(c, 0))) & 1) != 0,
         ScrCatalogue.Condition.Equal => Get(c, 0) == Get(c, 1),
         ScrCatalogue.Condition.LessOrEqual => Get(c, 0) <= Get(c, 1),
         ScrCatalogue.Condition.GlobalFlag => Flag(GlobalFlag(Get(c, 0), line)),
@@ -1182,8 +1182,8 @@ internal sealed class ScrInterpreter
                 _changedNumber = Get(a, 0);
                 return (Step.Next, 0);
             }
-            case ScrCatalogue.Action.SetLocalFlag: _localFlags |= 1u << LocalFlag(Get(a, 0), line); return (Step.Next, 0);
-            case ScrCatalogue.Action.ClearLocalFlag: _localFlags &= ~(1u << LocalFlag(Get(a, 0), line)); return (Step.Next, 0);
+            case ScrCatalogue.Action.SetLocalFlag: _localFlags |= 1u << LocalFlag(Get(a, 0)); return (Step.Next, 0);
+            case ScrCatalogue.Action.ClearLocalFlag: _localFlags &= ~(1u << LocalFlag(Get(a, 0))); return (Step.Next, 0);
             case ScrCatalogue.Action.Assign: Set(a, Get(a, 1), line); return (Step.Next, 0);
             case ScrCatalogue.Action.Add: Set(a, unchecked(Get(a, 1) + Get(a, 2)), line); return (Step.Next, 0);
             case ScrCatalogue.Action.Subtract: Set(a, unchecked(Get(a, 1) - Get(a, 2)), line); return (Step.Next, 0);
@@ -1940,6 +1940,6 @@ internal sealed class ScrInterpreter
     private int Story() { _storyBefore ??= _host.StoryState(); return _story ??= _storyBefore.Value; }
 
     // The original shifts by the number with x86 shl (0x4473C2, 0x4473F5), which uses its low five bits.
-    private static int LocalFlag(int index, int line) => index & (ScrCatalogue.LocalFlags - 1);
+    private static int LocalFlag(int index) => index & (ScrCatalogue.LocalFlags - 1);
     private static int GlobalFlag(int index, int line) => index is >= 0 and < ScrCatalogue.GlobalFlags ? index : throw new IndexStop(line);
 }

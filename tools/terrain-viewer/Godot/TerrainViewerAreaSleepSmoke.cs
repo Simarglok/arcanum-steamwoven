@@ -99,8 +99,7 @@ public partial class ViewerToolsApp
             if (WindowArtSmokeRequested)
             {
                 var found = view.TexturesForSelfTest([AreaSleepLayout.BackgroundArt, AreaSleepLayout.ButtonArt]);
-                await WindowArtSmokeAsync("sleep", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), view.DeviceScale, () => view.ArtSet,
-                    new Vector2I(1600, 1200)); // the bars' whole factor steps to 2 only from 1200 high
+                await WindowArtSmokeAsync("sleep", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), () => view.ArtSet); // the bars' whole factor steps to 2 only from 1200 high
                 await Frames(3);
                 Require(SleepOpenForSelfTest, "the window stays open through the generated-chrome part");
             }
@@ -135,7 +134,7 @@ public partial class ViewerToolsApp
         Require(RestLogForSelfTest.Count == 1 && RestLogForSelfTest[0].EndsWith("end=Done", StringComparison.Ordinal), "one step, ended Done: " + string.Join(" | ", RestLogForSelfTest));
         Require(_sleepPanel!.FadeForSelfTest() > 0, "the fade-in starts from the cover the short rest reached");
         Tick(host + AreaRestFade.DurationMs + 100);
-        Require(_sleepPanel!.FadeForSelfTest() == 0 && !_restFade.Visible(host), "the screen is clear again after the fade-in");
+        Require(_sleepPanel!.FadeForSelfTest() == 0 && !_restFade.Visible(), "the screen is clear again after the fade-in");
         Report("one-hour", 1);
 
         // ---- until healed (the ground window only): a step every 200 ms while hit-point damage is left; the wait window has no such button ----

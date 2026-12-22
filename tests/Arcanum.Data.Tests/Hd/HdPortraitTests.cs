@@ -150,7 +150,7 @@ public sealed class HdPortraitTests
     private static (PortraitBitmapImage Large, PortraitBitmapImage Small) Bitmaps() =>
         (PortraitBitmap.Decode(Bmp(8, 8, 24, Colour))!, PortraitBitmap.Decode(Bmp(4, 4, 24, (x, y) => Colour(y, x)))!);
 
-    private string WritePack(string name, int scale = 2, bool alsoSprite = false)
+    private string WritePack(string name, int scale = 2)
     {
         var directory = Path.Combine(_root, name);
         var (large, small) = Bitmaps();

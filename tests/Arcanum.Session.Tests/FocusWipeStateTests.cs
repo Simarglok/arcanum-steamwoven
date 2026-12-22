@@ -32,7 +32,7 @@ public sealed class FocusWipeStateTests
 
     private static string Critter(GameSessionOwner owner) => owner.CreateObject(owner.Version, SessionCreatedKind.Critter, Prototype, Exterior, Body).Object!.Entity;
 
-    private static World Placed(GameSessionOwner owner, string critter, CellCoord? orc = null)
+    private static World Placed(string critter, CellCoord? orc = null)
     {
         var cells = new Dictionary<string, CellCoord> { [critter] = Body };
         if (orc is { } at) cells[Orc] = at;
@@ -68,7 +68,7 @@ public sealed class FocusWipeStateTests
         var hero = owner.QueryActor().Cell;
         // Not due a millisecond early.
         Advance(owner, 599_999);
-        owner.ProcessEvents(Placed(owner, critter));
+        owner.ProcessEvents(Placed(critter));
         Assert.AreEqual(SessionCombatant.Hero, owner.QueryDanger(critter).Focus);
         // The hero is the focus; put the body 29 tiles from it (the larger coordinate difference): the event queues itself again.
         var near = new CellCoord(hero.X + 29, hero.Y + 5);
@@ -95,10 +95,10 @@ public sealed class FocusWipeStateTests
         owner.Kill(owner.Version, Target(critter), Orc);
         Assert.AreEqual(SessionCombatant.Critter(Orc), owner.QueryDanger(critter).Focus);
         Advance(owner, 600_000);
-        owner.ProcessEvents(Placed(owner, critter, orc: new CellCoord(Body.X + 5, Body.Y - 29)));
+        owner.ProcessEvents(Placed(critter, orc: new CellCoord(Body.X + 5, Body.Y - 29)));
         Assert.AreEqual(SessionCombatant.Critter(Orc), owner.QueryDanger(critter).Focus, "29 tiles: still watched");
         Advance(owner, 600_000);
-        owner.ProcessEvents(Placed(owner, critter));
+        owner.ProcessEvents(Placed(critter));
         Assert.IsNull(owner.QueryDanger(critter).Focus, "the orc is on no cell of this map: the reference is stale and goes");
     }
 
@@ -110,7 +110,7 @@ public sealed class FocusWipeStateTests
         owner.Kill(owner.Version, Target(critter));
         Assert.IsNull(owner.QueryDanger(critter).Focus, "no killer: nothing to forget");
         Advance(owner, 600_000);
-        owner.ProcessEvents(Placed(owner, critter));
+        owner.ProcessEvents(Placed(critter));
         Assert.AreEqual(0, owner.QueryFocusWipes().Count, "consumed without a new one");
         // A second NPC is healed back to life before the event: it finds a living critter and does nothing.
         var second = Critter(owner);

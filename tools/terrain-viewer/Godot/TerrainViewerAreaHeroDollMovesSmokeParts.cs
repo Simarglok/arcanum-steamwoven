@@ -68,7 +68,7 @@ public partial class ViewerToolsApp
     /// attempt (the plant helper allows a worn item), then stolen back and worn again; the victim's item released on an occupied slot of the hero's doll does nothing (the steal onto an occupied slot is refused). Named lines for what the
     /// hero and the victim do not offer.
     /// </summary>
-    private async Task<string> HeroDollStealMovesStepAsync(AreaInventoryGridArea grid, AreaInventoryPanel panel, GameSessionOwner session, string victim, SessionMapId mapId,
+    private async Task<string> HeroDollStealMovesStepAsync(AreaInventoryGridArea grid, AreaInventoryPanel panel, GameSessionOwner session,
         Action fated, Func<Task> attempted, Func<string, bool> heroHolds, Func<string, bool> victimHolds)
     {
         void Require(bool value, string why) { if (value) return; GD.Print("ARC-UI-1925 steal hero doll moves FAIL: " + why); throw new InvalidOperationException("ARC-UI-1925 steal hero doll moves"); }

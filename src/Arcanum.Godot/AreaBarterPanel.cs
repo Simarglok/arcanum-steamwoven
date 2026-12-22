@@ -435,7 +435,7 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
             var screen = GetViewport().GetVisibleRect().Size;
             // ARC-UI-2575: with the Steamwoven layout the screen's body lies in the window zone at the layout's unit scale; ARC-UI-2924: the docked window is the opening shop's barter, a two-strip screen,
             // so it stands on the fitted plate with the shop's strips (AreaShopArtView).
-            if (AreaGameBarPanel.TwoStripScreen(screen, AreaShopArtLayout.Window.Y) is { } zone)
+            if (AreaGameBarPanel.TwoStripScreen(screen) is { } zone)
             {
                 var unit = (float)zone.Scale;
                 _area.FitScale(unit);

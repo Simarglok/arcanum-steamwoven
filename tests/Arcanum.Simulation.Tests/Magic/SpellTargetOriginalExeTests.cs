@@ -48,7 +48,7 @@ public sealed class SpellTargetOriginalExeTests
     public void CollectionMatchesTheOriginal()
     {
         var file = OracleFile.Load("4F40B0", "spell-target-collection", TestContext);
-        string Real(Row c, MagicAnomalyProfile profile) => Digest(c, SpellTargetRules.Collect(CollectContext(c), new CollectWorld(c), profile));
+        string Real(Row c, MagicAnomalyProfile profile) => Digest(SpellTargetRules.Collect(CollectContext(c), new CollectWorld(c), profile));
         string Original(Row c) => $"{c["entries"]} {c["digest"]} {c["built"]} {c["builtDigest"]}";
         bool Mg25(Row c) => (c["hi"] & 0x4000) != 0 && ((c["lo"] & 0x40) != 0 || (c["lo"] & 0x40000) != 0 || (c["hi"] & 0x180) != 0);
         Run(file, c => Real(c, MagicAnomalyProfile.Original), Original, ("steamwoven", "MG25", Mg25, c => Real(c, MagicAnomalyProfile.Steamwoven)),
@@ -64,7 +64,7 @@ public sealed class SpellTargetOriginalExeTests
         if (change is not null) context = context with { Area = change(context.Area) };
         var result = SpellTargetRules.Collect(context, new CollectWorld(c), profile);
         if (reverseBuilt && result.BuiltRunList is { } built) result = result with { BuiltRunList = built.Reverse().ToArray() };
-        return Digest(c, result);
+        return Digest(result);
     }
 
     private const int WorldObjects = 8;
@@ -90,7 +90,7 @@ public sealed class SpellTargetOriginalExeTests
 
     // The oracle's record: the entry count, an FNV-1a digest of the entries (an object's world index; −1, x, y for a tile) and
     // of the built run list (world indices in list order).
-    private static string Digest(Row c, SpellTargetCollection collection)
+    private static string Digest(SpellTargetCollection collection)
     {
         static int Index(SpellTargetObject o) => int.Parse(o.Id.AsSpan(1));
         var entries = collection.Entries.SelectMany(e => e.Object is { } o ? new[] { Index(o) } : new[] { -1, (int)e.Tile.X, (int)e.Tile.Y }).ToList();
@@ -215,7 +215,7 @@ public sealed class SpellTargetOriginalExeTests
     private static string? Leader(Row c, int code) => code switch
     {
         0 => null,
-        1 => c["self"] != 0 ? Id(c, "self") : null,
+        1 => c["self"] != 0 ? Id("self") : null,
         2 => c["other"] != 0 ? "other" : null,
         3 => "pc-a",
         4 => "pc-b",
@@ -223,7 +223,7 @@ public sealed class SpellTargetOriginalExeTests
         _ => throw new ArgumentOutOfRangeException(nameof(code)),
     };
 
-    private static string Id(Row c, string role) => role;
+    private static string Id(string role) => role;
 
     private static string? CandidateId(Row c) => c["candidate"] switch
     {
