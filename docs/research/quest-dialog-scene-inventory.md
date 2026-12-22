@@ -83,11 +83,11 @@ Scene-driving scripts by kind (a script can be in several):
 
 ## Quest states
 
-Quest states written by scripts and dialog files are the numbers 1..6 (the state numbers the dialog grammar admits are 0..6, [dialog runtime](../scripting/dialog-conversation-runtime.md)). Writes by value over all quests (script writes plus dialog `qu` writes): state 1: 134, state 2: 161, state 3: 29, state 4: 175, state 5: 3, state 6: 138. Counts are (quest, state, writer) triples on lines a root reaches. Every script write has a literal state. The two dialog `qu` actions with no state operand are typos and are not counted (Data anomalies).
+Quest states written by scripts and dialog files are the numbers 1..6 (the state numbers the dialog grammar admits are 0..6, [dialog runtime](../scripting/dialog-conversation-runtime.md)). Writes by value over all quests (script writes plus dialog `qu` writes): state 1: 134, state 2: 161, state 3: 29, state 4: 175, state 5: 3, state 6: 138. Counts are (quest, state, writer) triples: script arms a root reaches plus every valid dialog action scanned (dialog records are not checked for reach). Every script write has a literal state. The two dialog `qu` actions with no state operand are typos and are not counted (Data anomalies).
 
 ## Main story chain
 
-The story state is the original's main-story progress counter (script action 43, dialog operation `ss`; read by 35 scripts). Installed data writes 1..22 in this order; a value with a script writer and a dialog writer may be one step (a dialog response and the script it starts; inferred from the ids, not checked against the dialog trees, which layer 3 does), a value with two writers of one kind is a candidate branch (below).
+The story state is the original's main-story progress counter (script action 43, dialog operation `ss`; read by 35 scripts). The data's writers run through 1..22 in numeric order (the order of play is pending route verification in layer 3); a value with a script writer and a dialog writer may be one step (a dialog response and the script it starts; inferred from the ids, not checked against the dialog trees, which layer 3 does), a value with two writers of one kind is a candidate branch (below).
 
 | Story value | Script writers (maps) | Dialog files writing it (their maps) | Quests also set by those dialog files |
 |---|---|---|---|
