@@ -4970,7 +4970,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         int Base(int slot) => npc.Row.EffectiveFields.FirstOrDefault(f => f.Slot == slot && f.Presence == AreaPresence.Value)?.Number is { } n && n is >= int.MinValue and <= int.MaxValue ? (int)n : 0;
         var (offsetX, offsetY) = (Base(OffsetXSlot), Base(OffsetYSlot));
         if (Movers.PoseOf(observer, _nowMs) is not { } pose) return (offsetX, offsetY);
-        var stood = AreaCritterLights.Stand(npc.Origin.X, npc.Origin.Y, offsetX, offsetY, pose);
+        // ARC-RENDER-5143: the lines start at the goal machine's cell (Tile), so the offset is taken from that cell, not from the cell under the anchor the pose names.
+        var held = Movers.CellOf(observer, npc.Origin);
+        var stood = AreaCritterLights.Stand(npc.Origin.X, npc.Origin.Y, offsetX, offsetY, pose with { CellX = held.X, CellY = held.Y });
         return (stood.OffsetX, stood.OffsetY);
     }
 

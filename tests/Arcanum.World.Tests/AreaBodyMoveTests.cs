@@ -186,16 +186,44 @@ public sealed class AreaBodyMoveTests
     [TestMethod]
     public void AnAiMoversBodyCommandCarriesTheOffsetItsStepLeavesInsideTheCell()
     {
-        // ARC-RENDER-4992: the step offset is the projected distance from the present (destination) cell back to the anchor: half a step from (5,5) to (6,5) is
-        // half a cell back in u, so (+20, -10) on the 40 / 20 grid; zero at the end of the step.
+        // ARC-RENDER-4992, ARC-RENDER-5143: the step offset is the projected distance from the present cell (the one under the anchor, 0x4B9420) to the anchor:
+        // it grows from the cell left to the border, half way from (5,5) to (6,5), and there is re-based on the cell entered; zero at both ends.
         var movers = new AreaAiMovers();
         var body = AreaCompositionFixture.Body(0);
         var command = AreaScenePlan.Create([], [body], [AreaCompositionFixture.Visual(body, 160, 160, 40, 80)]).Commands.Single();
         movers.Step("npc", body.Key, new(5, 5), new(6, 5), 1000, 500);
         AreaDrawCommand At(long now) => movers.Commands(key => key == body.Key ? command : null, now).Single();
-        Assert.AreEqual((40, -20), (At(1000).StepOffsetX, At(1000).StepOffsetY));
-        Assert.AreEqual((20, -10), (At(1250).StepOffsetX, At(1250).StepOffsetY));
-        Assert.AreEqual((0, 0), (At(1500).StepOffsetX, At(1500).StepOffsetY));
+        (int, int, int, int) Placed(long now) => At(now) is var c ? (c.MapX, c.MapY, c.StepOffsetX, c.StepOffsetY) : default;
+        Assert.AreEqual((5, 5, 0, 0), Placed(1000));
+        Assert.AreEqual((5, 5, -10, 5), Placed(1125));
+        Assert.AreEqual((5, 5, -20, 10), Placed(1249));
+        Assert.AreEqual((6, 5, 20, -10), Placed(1250));
+        Assert.AreEqual((6, 5, 10, -5), Placed(1375));
+        Assert.AreEqual((6, 5, 0, 0), Placed(1500));
+    }
+
+    [TestMethod]
+    [DataRow(1, 0, true)]
+    [DataRow(0, 1, true)]
+    [DataRow(1, 1, true)]
+    [DataRow(-1, 0, false)]
+    [DataRow(0, -1, false)]
+    [DataRow(-1, -1, false)]
+    public void AnAiMoverChangesTileAtTheHalfStepInEveryDirection(int du, int dv, bool atTheBorder)
+    {
+        // ARC-RENDER-5143 (HL1), the six directions whose two axes move the same way: the border point itself belongs to the higher cell (0x4B8730 floors), so a step down leaves its cell just after it.
+        CellCoord from = new(5, 5), to = new(5 + du, 5 + dv);
+        var movers = new AreaAiMovers();
+        movers.Step("npc", AreaCombatTests.Body().Key, from, to, 1000, 500);
+        var mover = movers.Of("npc")!;
+        Assert.AreEqual(to, mover.Cell, "the goal machine holds the destination from the start");
+        Assert.AreEqual(from, mover.CellAt(1000));
+        Assert.AreEqual(from, mover.CellAt(1249));
+        Assert.AreEqual(atTheBorder ? to : from, mover.CellAt(1250));
+        Assert.AreEqual(to, mover.CellAt(1251));
+        Assert.AreEqual(to, mover.CellAt(1500));
+        movers.Settle(1500);
+        Assert.AreEqual(to, movers.Of("npc")!.CellAt(1500));
     }
 
     [TestMethod]
