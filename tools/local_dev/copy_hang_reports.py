@@ -38,18 +38,28 @@ def unique_folder(desktop: Path, now: datetime) -> Path:
     return candidate
 
 
+def create_new(target: Path, name: str):
+    """Open `target/name` for writing with exclusive creation (a taken name gets .2, .3 ...); never truncates a file."""
+    n = 1
+    while True:
+        dest = target / (name if n == 1 else f"{name}.{n}")
+        try:
+            return dest, open(dest, "xb")
+        except FileExistsError:
+            n += 1
+
+
 def copy_files(sources: list[Path], target: Path, notes: list[str]) -> int:
-    """Copy each file to target without replacing an existing name (a clash gets a numeric suffix)."""
+    """Copy each file to a newly created name in target; an existing name is never replaced."""
     target.mkdir(parents=True, exist_ok=True)
     copied = 0
     for source in sources:
-        dest = target / source.name
-        n = 1
-        while dest.exists():
-            n += 1
-            dest = target / f"{source.name}.{n}"
         try:
-            shutil.copy2(source, dest)
+            with open(source, "rb") as reader:
+                dest, writer = create_new(target, source.name)
+                with writer:
+                    shutil.copyfileobj(reader, writer)
+            shutil.copystat(source, dest)
             copied += 1
         except OSError as error:
             notes.append(f"NOT COPIED {source}: {error.strerror or error}")
@@ -65,16 +75,20 @@ def find_reports(system_dir: Path) -> list[Path]:
 
 def log_slice(hours: int, target: Path, notes: list[str], runner=subprocess.run) -> bool:
     """Write `log show --last Nh` of the system processes to unified-log-slice.txt; True when it was written."""
-    dest = target / "unified-log-slice.txt"
     try:
         result = runner(["/usr/bin/log", "show", "--last", f"{hours}h", "--style", "compact", "--info", "--predicate", LOG_PREDICATE],
                         capture_output=True, text=True, timeout=600)
+        if result.returncode != 0 and not result.stdout:
+            notes.append(f"NO LOG SLICE: log show exited {result.returncode}: {result.stderr.strip()[:200]}")
+            return False
+        dest, writer = create_new(target, "unified-log-slice.txt")
+        with writer:
+            writer.write(result.stdout.encode("utf-8", "replace"))
     except (OSError, subprocess.SubprocessError) as error:
         notes.append(f"NO LOG SLICE: {error}")
         return False
-    dest.write_text(result.stdout, encoding="utf-8")
     if result.returncode != 0:
-        notes.append(f"log show exited {result.returncode}: {result.stderr.strip()[:200]}")
+        notes.append(f"log show exited {result.returncode} (partial slice): {result.stderr.strip()[:200]}")
     return True
 
 
@@ -94,7 +108,9 @@ def run(home: Path, desktop: Path, hours: int, system_dir: Path = SYSTEM_REPORTS
     counts["log slice"] = int(log_slice(hours, target, notes, runner))
     lines = [f"Hang evidence copied {now or datetime.now():%Y-%m-%d %H:%M:%S}; nothing was changed or deleted at the sources."]
     lines += [f"{name}: {count}" for name, count in counts.items()] + notes
-    (target / "COPY-REPORT.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    dest, writer = create_new(target, "COPY-REPORT.txt")
+    with writer:
+        writer.write(("\n".join(lines) + "\n").encode("utf-8"))
     return target
 
 

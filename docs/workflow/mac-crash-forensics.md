@@ -325,7 +325,7 @@ levels on Metal where OpenGL stayed within 2 (cause not analysed); its tolerance
 the dates, whether a hang happened and the package commit. A hang with the game on Metal rules the renderer out as the co-factor
 (then the synthetic fork-load A/B of #3145 and the Feedback Assistant report with the five stackshots remain); no hang over a span
 in which the OpenGL build hung several times confirms it. Result: **the sixth hang (2026-11-28) happened on the Metal build**, so the
-renderer is ruled out as the co-factor (see the sixth incident below); the game stays open in every hang, so what the game contributes besides
+renderer is ruled out as the co-factor (see the sixth incident below); the game was open at the onset of every hang (on 11-28 it had exited before the watchdog), so what the game contributes besides
 the renderer is open.
 
 **Evidence-loss note.** macOS purges `/Library/Logs/DiagnosticReports/.WindowServer-*.ips` (all four earlier reports were gone by
@@ -366,7 +366,7 @@ Findings:
 Verdict: **refuted as a necessary condition** (11-28 is a continuous counterexample: one Godot, the game alone, with no queue Godot
 run; the four sampled rows agree). **Not decidable** whether several Godot instances raise the odds: six incidents, no hang counted with two Godots and no
 control sample of "two Godots, no hang" is recorded (that would need the queue's `window` run history, whose history the queue cuts at
-5000 lines, about a day). The 11-28 hang was on the Metal build, so it also answers the renderer A/B of #3145 (recorded in the sixth incident above). The mitigation order of #3496 therefore does not need to wait for a Godot-count rule: the common factors stay
+5000 lines, about a day). The 11-28 hang was on the Metal build, so it also answers the renderer A/B of #3145 (recorded in the sixth incident below). The mitigation order of #3496 therefore does not need to wait for a Godot-count rule: the common factors stay
 a forked agent or test child plus the game open.
 
 ### Sixth incident, 2026-11-28, the first on Metal (ARC-DEV-3495, #3495)

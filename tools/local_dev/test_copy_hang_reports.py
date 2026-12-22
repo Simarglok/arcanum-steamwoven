@@ -74,6 +74,23 @@ class CopyHangReportsTests(unittest.TestCase):
         self.assertIn("no WindowServer", report)
         self.assertIn("NO LOG SLICE", report)
 
+    def test_failed_log_without_output_is_not_a_slice(self):
+        target = chr_.run(self.home, self.desktop, 3, self.system, NOW, _runner(code=1, out=""))
+        self.assertFalse((target / "unified-log-slice.txt").exists())
+        self.assertIn("log slice: 0", (target / "COPY-REPORT.txt").read_text())
+
+    def test_partial_slice_is_kept_and_noted(self):
+        target = chr_.run(self.home, self.desktop, 3, self.system, NOW, _runner(code=1, out="x\n"))
+        self.assertTrue((target / "unified-log-slice.txt").exists())
+        self.assertIn("partial slice", (target / "COPY-REPORT.txt").read_text())
+
+    def test_exclusive_create_never_truncates(self):
+        (self.desktop / "f").write_text("keep")
+        dest, writer = chr_.create_new(self.desktop, "f")
+        writer.close()
+        self.assertEqual((self.desktop / "f").read_text(), "keep")
+        self.assertEqual(dest.name, "f.2")
+
 
 if __name__ == "__main__":
     unittest.main()
