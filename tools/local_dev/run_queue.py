@@ -1437,6 +1437,23 @@ def shutdown_build_servers(environment: dict[str, str], live: Sequence[dict[str,
     return None
 
 
+GUARDED_STATES = ("queue", "smoke")  # the guard is in the process (ARC-DEV-4491)
+
+
+def solo_guard_note(kind: str, guard: str | None, command: Sequence[str] = ()) -> str:
+    """ARC-DEV-4504: the line of a guarded solo run of a game window (the executable is a Godot or the packaged game, not
+    headless), empty for any other. Observed: guarded fps stayed at 120-180 against 340-390 for the same run with the focus, so
+    guarded fps and frame times are not comparable with a `--take-focus` run's (the cause was not isolated)."""
+    if kind != "solo" or guard not in GUARDED_STATES:
+        return ""
+    name = Path(command[0]).name if command else ""  # the executable itself, as the guard's own process-name test
+    if not name.startswith(("Godot", "Arcanum Steamwoven")) or "--headless" in command:
+        return ""
+    return ("focus guard loaded: guarded fps and frame times were not comparable with a --take-focus run's (120-180 against "
+            "340-390 fps); --take-focus measures the foreground window but takes the focus for the run "
+            "(docs/workflow/toolchain.md#solo-runs-arc-dev-3443)")
+
+
 def memory_note(strict: bool, read: Callable[[], memory_state.MemoryState]) -> tuple[memory_state.MemoryState, list[str], bool]:
     """ARC-DEV-3681: the memory reading at the start of a solo run, the lines that say it (the state, then a warning
     when it is low) and whether `strict` refuses the run for it."""
@@ -1566,6 +1583,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             memory, notes, refused = memory_note(strict_memory, read_memory)
             for line in notes:
                 say(f"ticket={ticket['seq']} {line}")
+            if not refused and (guard_line := solo_guard_note(kind, guard, command)):  # ARC-DEV-4504
+                say(f"ticket={ticket['seq']} {guard_line}")
         # Godot kinds hand the ticket's lock to the command, so a run whose wrapper was killed keeps its place while
         # its command still runs (until its limit, see _expired); dotnet runs do not (their build servers would
         # inherit it).

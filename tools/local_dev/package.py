@@ -77,6 +77,7 @@ PROFILING_INSTRUCTION = Path("docs/workflow/mac-performance-monitoring.md")
 DEBUG_ENTITLEMENT = "com.apple.security.get-task-allow"
 # The game's own answer to --native-smoke: a start check of the launcher and the main menu (TerrainViewerStartCheck.cs).
 SMOKE_PASS = ("ARC-DEV-4710 start check launcher PASS", "ARC-DEV-4710 start check main menu PASS")
+RENDERER_LINE = re.compile(r"^(?:Metal|OpenGL|Vulkan|D3D)\S*.*$", re.MULTILINE)  # Godot's renderer banner, e.g. "Metal 4.0 - Forward Mobile - ..."
 SMOKE_MINUTES = 10.0
 HELD_EXIT = 119  # ARC-DEV-3949/4053: not installed because the owner was playing; no failure of the commit
 DROPPED_PREFIXES = ("ARC_", "ARCANUM_", "DAT_ROOT", "LAUNCHER_SETTINGS_", "WORLD_DIAGNOSTIC_")
@@ -248,6 +249,22 @@ def place_text_font(source: Path) -> None:
             if not (folder / file).is_file():
                 raise PackageError(f"the commit has {TEXT_FONT_ROOT / font} but no {TEXT_FONT_ROOT / font / file}: the licence and the font ship together")
             shutil.copyfile(folder / file, target / shipped)
+
+
+def renderer_line(text: str) -> str | None:
+    """The first renderer banner line of a game log (None: no line)."""
+    match = RENDERER_LINE.search(text)
+    return match.group(0).strip() if match else None
+
+
+def check_renderer(text: str) -> str:
+    """ARC-DEV-3345: the macOS game runs on Metal, Forward Mobile; a silent fallback to OpenGL would void the Metal A/B."""
+    line = renderer_line(text)
+    if line is None:
+        raise PackageError("the smoke log has no renderer line (expected 'Metal ... - Forward Mobile')")
+    if not line.startswith("Metal") or "Forward Mobile" not in line:
+        raise PackageError(f"the app did not run on Metal Forward Mobile: renderer line {line!r}")
+    return line
 
 
 def check_smoke_log(text: str, commit: str, user_folder: str = USER_FOLDER) -> None:
@@ -496,8 +513,10 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
                     say(f"note: {why}; the native smoke window may take the focus")
                 else:
                     smoke_environment[focus_guard.INSERT] = str(library)
-            text = step("smoke-menu", [str(executable), "--", "--native-smoke"], source, smoke_environment, logs, runner, SMOKE_MINUTES)
+            # ARC-DEV-2285: the smoke's own engine log, so it does not rotate the player's godot.log in the user folder.
+            text = step("smoke-menu", [str(executable), "--log-file", str(work / "smoke-godot.log"), "--", "--native-smoke"], source, smoke_environment, logs, runner, SMOKE_MINUTES)
             check_smoke_log(text, commit, platform.user_folder)
+            say(f"renderer {check_renderer(text)}")
             smoked = f"PASS (launcher and main menu, own user folder {platform.user_folder})"
             say(f"smoke {smoked}")
         if platform.installed != platform.product:

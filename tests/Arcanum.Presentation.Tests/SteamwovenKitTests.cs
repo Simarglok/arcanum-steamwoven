@@ -205,7 +205,7 @@ public sealed class SteamwovenKitTests
     public void TwoStripScreenRingsStandOnTheDomeOfTheirButtons(int width, int height, SteamwovenStep step)
     {
         (double X, double Y)[] buttons = [(69.0, 55.0), (675.0, 55.0)];       // Back 323, Next 321
-        (double X, double Y)[] discs = [(-1.98, -2.49), (-2.24, -2.86)];
+        (double X, double Y)[] discs = [(-2.00, -2.45), (-2.00, -2.45)];
         var plan = Screen(width, height);
         var composed = SteamwovenKitComposer.Screen(plan, Full(step), SteamwovenKitScreen.NewCharacter).Value!;
         var spec = SteamwovenKitTable.MenuBottomLayers;
@@ -523,16 +523,39 @@ public sealed class SteamwovenKitTests
     }
 
     [TestMethod]
+    public void The_menu_strip_buttons_are_round_parts_cut_on_the_originals_face_circle()
+    {
+        // ARC-UI-5203: plate.nextbut / plate.backbut are cut on the original's face circle (centre 28.50, 28.05 of 61 units); the rings stand on that dome, -2.00, -2.45 from the art's middle, for both buttons.
+        foreach (var art in new[] { 321, 323 })
+        {
+            var part = AreaKitRoundParts.Of(art)!.Value;
+            Assert.AreEqual((61, 61), (part.Width, part.Height));
+            Assert.AreEqual(-2.00, part.Cx - part.Width / 2.0, 1e-6);
+            Assert.AreEqual(-2.45, part.Cy - part.Height / 2.0, 1e-6);
+            Assert.IsFalse(AreaKitRoundParts.IsSocketDome(art), "a face with its own outline, no socket shift");
+            Assert.AreEqual((0f, 0f), AreaKitRoundParts.SocketShift(art, 69, 496));
+        }
+        Assert.AreEqual((-2.00, -2.45), SteamwovenKitTable.MenuBackDisc);
+        Assert.AreEqual((-2.00, -2.45), SteamwovenKitTable.MenuNextDisc);
+        var set = SteamwovenKitSet.FromParts(SteamwovenStep.TwoThirds, "/kit/x2-3", [new("plate.nextbut", 222, 222), new("plate.nextbut_pressed", 222, 222), new("plate.nextbut_hover", 222, 222), new("plate.backbut", 222, 222)]);
+        CollectionAssert.AreEqual(new[] { "plate.nextbut", "plate.nextbut_pressed", "plate.nextbut_hover" }, SteamwovenKitComposer.RoundFace(set, 321)!.Parts.Select(part => part.Id).ToArray());
+        Assert.IsNull(SteamwovenKitComposer.RoundFace(set, 323)!.Hover);
+    }
+
+    [TestMethod]
     public void The_ringed_buttons_are_the_plates_of_the_ring_kit_and_take_the_states_the_set_holds()
     {
         // ARC-UI-3347: the manifest rows of #3270 (tools/steamwoven_ui/ring_kit.py), plate.<name> by art; the sheet's plus and minus are not among them (#3321 draws them into the sheet's sockets).
         // ARC-UI-5204 adds the world map's Travel 813 and compass 139, the weapon button 563 and Take all 808 (big_button_kit.py, #3271).
-        CollectionAssert.AreEquivalent(new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824, 813, 139, 563, 808 }, SteamwovenKitTable.RingFaces.Keys.ToArray());
-        Assert.AreEqual(12 + 4, SteamwovenKitTable.RingFaces.Values.Distinct().Count());
+        CollectionAssert.AreEquivalent(new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824, 813, 139, 563, 808, 321, 323 }, SteamwovenKitTable.RingFaces.Keys.ToArray());
+        Assert.AreEqual(12 + 4 + 2, SteamwovenKitTable.RingFaces.Values.Distinct().Count());
         Assert.AreEqual("plate.maptravelbut", SteamwovenKitTable.RingFaces[813]);
         Assert.AreEqual("plate.navbutton", SteamwovenKitTable.RingFaces[139]);
         Assert.AreEqual("plate.magickweapon_butt", SteamwovenKitTable.RingFaces[563]);
         Assert.AreEqual("plate.takeallbutt", SteamwovenKitTable.RingFaces[808]);
+        // ARC-UI-5203: the menu strips' Next 321 and Back 323 (tools/steamwoven_ui/big_button_kit.py).
+        Assert.AreEqual("plate.nextbut", SteamwovenKitTable.RingFaces[321]);
+        Assert.AreEqual("plate.backbut", SteamwovenKitTable.RingFaces[323]);
         Assert.IsTrue(SteamwovenKitTable.RingFaces.Values.All(id => id.StartsWith("plate.", StringComparison.Ordinal) && SteamwovenKitSet.ValidId(id)));
         Assert.AreEqual("plate.tiny_butt", SteamwovenKitTable.RingFaces[340]);
         Assert.AreEqual("plate.lil_cancel", SteamwovenKitTable.RingFaces[824]);
@@ -630,6 +653,50 @@ public sealed class SteamwovenKitTests
         Assert.IsNull(tab.Hover);
         Assert.IsNull(SteamwovenKitComposer.WindowFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.char_schem_skills", 56, 57)]), 568));
         Assert.IsNull(SteamwovenKitComposer.WindowFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.char_schem_skills_hover", 57, 57)]), 568));
+    }
+
+    [TestMethod]
+    public void The_flat_faces_are_the_manifest_s_fate_and_end_turn_plates_at_their_master_sizes()
+    {
+        // ARC-UI-5230 (#3311): the Fate toggle (two frames, no hover row) and the End Turn button (idle, hover, pressed); no window of the game draws the choose scrolls 320, 324 and 325, so they have no face.
+        var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
+        CollectionAssert.AreEquivalent(new[] { 293, 297 }, SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        foreach (var (art, spec) in SteamwovenKitTable.FlatFaces)
+        {
+            Assert.IsTrue(parts.TryGetValue(spec.Part, out var part), spec.Part + " is a manifest part");
+            Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), part.GetProperty("source_arts")[0].GetString(), spec.Part);
+            Assert.AreEqual(spec.MasterWidth, part.GetProperty("size")[0].GetInt32(), spec.Part + " width");
+            Assert.AreEqual(spec.MasterHeight, part.GetProperty("size")[1].GetInt32(), spec.Part + " height");
+            Assert.IsTrue(parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row");
+        }
+        Assert.IsTrue(parts.ContainsKey("plate.endturn_but_hover"));
+        Assert.IsFalse(parts.ContainsKey("plate.fatebut_hover"));
+        foreach (var scroll in new[] { 320, 324, 325 }) Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(scroll), $"scroll {scroll}");
+        // The two arts are not drawn through another kit path as well.
+        foreach (var art in SteamwovenKitTable.FlatFaces.Keys)
+            Assert.IsFalse(SteamwovenKitTable.WindowFaces.ContainsKey(art) || SteamwovenKitTable.RingFaces.ContainsKey(art) || SteamwovenKitTable.RoundFaces.ContainsKey(art) || SteamwovenKitTable.ButtonFaces.ContainsKey(art), $"art {art}");
+    }
+
+    [TestMethod]
+    public void A_flat_face_is_its_idle_part_at_the_table_s_size_and_the_states_of_that_size()
+    {
+        var half = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.fatebut", 33, 24), new("plate.fatebut_pressed", 33, 24), new("plate.endturn_but", 57, 27), new("plate.endturn_but_hover", 57, 27), new("plate.endturn_but_pressed", 30, 30)]);
+        var fate = SteamwovenKitComposer.FlatFace(half, 293)!;
+        CollectionAssert.AreEqual(new[] { "plate.fatebut", "plate.fatebut_pressed" }, fate.Parts.Select(part => part.Id).ToArray());
+        Assert.IsNull(fate.Hover);
+        // A state of another size is left out; the button then shows its idle face in that state.
+        var end = SteamwovenKitComposer.FlatFace(half, 297)!;
+        Assert.IsNull(end.Pressed);
+        Assert.AreEqual("plate.endturn_but_hover", end.Hover!.Value.Id);
+        // Without an idle face at the table's size the button keeps its art's own frame; an art outside the table has no face.
+        Assert.IsNull(SteamwovenKitComposer.FlatFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.fatebut", 33, 25)]), 293));
+        Assert.IsNull(SteamwovenKitComposer.FlatFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.fatebut_pressed", 33, 24)]), 293));
+        Assert.IsNull(SteamwovenKitComposer.FlatFace(half, 320));
+        Assert.IsNull(SteamwovenKitComposer.FlatFace(half, 1));
+        // The master size is 3.67 px to the unit at the full step: 66 x 48 for the 18 x 13 unit toggle, 114 x 54 for the 31 x 15 unit button.
+        var full = SteamwovenKitSet.FromParts(SteamwovenStep.One, "/kit/x1", [new("plate.fatebut", 66, 48), new("plate.endturn_but", 114, 54)]);
+        Assert.IsNotNull(SteamwovenKitComposer.FlatFace(full, 293));
+        Assert.IsNotNull(SteamwovenKitComposer.FlatFace(full, 297));
     }
 
     [TestMethod]

@@ -601,7 +601,8 @@ public sealed class AreaConversationHost
             // ARC-SCRIPT-3250 (ledger TG10, inferred from 0x567460 -> 0x412FD0 and 0x441980, not run): the talk opens inside the dialog action, so the first NPC line's action string has run
             // by the time the run ends; the run's end store (a changed working copy of the point-9 attachment, the NPC's own) then lies over the flags and counters that string wrote.
             // The first replies' conditions were read before it, from the slot the line's action left.
-            if (opened.Status == AreaConversationStartStatus.Started && dialog.Point == ScrPoint.Dialog && ReferenceEquals(talker, speaker)
+            // ARC-SCRIPT-5301 (owner decision 2026-12-22): a gameplay bug, so Steamwoven keeps the line's writes (ScrRuleProfile.DialogEndStoreOverwritesFirstLine).
+            if (_session.Rules.Scripts.DialogEndStoreOverwritesFirstLine && opened.Status == AreaConversationStartStatus.Started && dialog.Point == ScrPoint.Dialog && ReferenceEquals(talker, speaker)
                 && result.Effects.Writeback is { Source: ScrSource.Object, Point: ScrPoint.Dialog, Attachee: { } own } end && own.Code == AreaConversationState.EntityId(speaker.Row))
                 Scripts.StoreRunSlotAfterDialog(end);
             return opened;
@@ -1244,8 +1245,6 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     private readonly Dictionary<int, uint> _baselineCounters = [];
     private readonly HashSet<int> _areas = [];
     private readonly List<int> _items = [];
-    private readonly Guid _stateEpoch = Guid.NewGuid();
-    private readonly Guid _attachmentEpoch = Guid.NewGuid();
     private readonly int _initialReaction;
     private readonly HashSet<int> _party;
     private readonly List<SessionExperienceAward> _awards = [];
@@ -1329,9 +1328,6 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     public static string EntityId(AreaObjectRecord row) => "oid:" + row.Key.ObjectIdSha256;
 
     public static DialogParticipantId Npc(int speaker) => new(1000 + speaker);
-    // Both versions follow the session revision: any session change makes an earlier entry query stale.
-    public NpcDialogStateVersion StateVersion => new(_stateEpoch, checked((ulong)_session.Version.Revision));
-    public NpcDialogAttachmentStateVersion AttachmentVersion => new(_attachmentEpoch, checked((ulong)_session.Version.Revision));
     /// <summary>The session's quests and rumors (detached copy).</summary>
     public SessionStoryState Story => _session.QueryStory();
     public IReadOnlySet<int> Areas => _areas;

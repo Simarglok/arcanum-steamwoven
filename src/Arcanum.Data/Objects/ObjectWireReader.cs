@@ -12,8 +12,13 @@ internal static class ObjectWireReader
 {
     [OriginalFunction(0x409AA0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x4097B0, OriginalFunctionScope.Partial)]
-    internal static ObjectWireRecord Read(ReadOnlySpan<byte> bytes, StaticObjectLoaderOptions limits, bool prototype = false, Action<long>? reserve = null, int maxRecordBytes = int.MaxValue)
+    internal static ObjectWireRecord Read(ReadOnlySpan<byte> bytes, StaticObjectLoaderOptions limits, bool prototype = false, Action<long>? reserve = null, int maxRecordBytes = int.MaxValue,
+        int[]? onlySlots = null)
     {
+        // ARC-WORLD-5149: with onlySlots the whole record is still read, validated, charged and hashed exactly as without it, but its field table
+        // holds just those slots (no value, text or element copies of the others): the aggregate scan of a window needs only a record's location and holder
+        // to know whether it stands in the window, and reads that record in full again when it does.
+        var lite = onlySlots is not null;
         // Fixed schema/map/hash envelope; variable sparse graphs reserved below
         // before constructing their arrays. Finite callers retain scalar limits.
         reserve?.Invoke(16384);
@@ -43,7 +48,9 @@ internal static class ObjectWireReader
         // Per-field sorted node/value and optional empty-array wrappers are not
         // bounded by a per-record constant. Sparse element storage is separate.
         reserve?.Invoke(checked((prototype ? kinds.Length : population) * 192L));
-        var fields = new SortedDictionary<int, ObjectWireValue>();
+        // ARC-WORLD-5149: slots are added in ascending order and never removed, so a sized plain table enumerates in the same (slot) order the
+        // sorted table did, without a tree node per field.
+        var fields = new Dictionary<int, ObjectWireValue>(lite ? 1 : prototype ? kinds.Length : population);
         using var semantic = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         semantic.AppendData(bytes[..cursor.Position]);
         Span<byte> zero = stackalloc byte[4]; zero.Clear();
@@ -53,18 +60,18 @@ internal static class ObjectWireReader
             if (!prototype && !selected[slot]) continue;
             var start = cursor.Position;
             var kind = kinds[slot];
-            ObjectWireValue value;
+            ObjectWireValue? value; var keep = !lite || Array.IndexOf(onlySlots!, slot) >= 0;
             if (kind == StaticObjectLoader.WireKind.I32)
-                value = new(ObjectWirePresence.Value, cursor.Int32(), []);
+            { var number = cursor.Int32(); value = keep ? new(ObjectWirePresence.Value, number, []) : null; }
             else if (!cursor.Present())
-                value = new(ObjectWirePresence.Null, null, []);
+                value = keep ? new(ObjectWirePresence.Null, null, []) : null;
             else if (kind == StaticObjectLoader.WireKind.OptI64)
-                value = new(ObjectWirePresence.Value, cursor.Int64(), []);
+            { var number = cursor.Int64(); value = keep ? new(ObjectWirePresence.Value, number, []) : null; }
             else if (kind == StaticObjectLoader.WireKind.OptObjectId)
             {
                 reserve?.Invoke(768); // ID object plus digest/two hexadecimal strings
-                var id = cursor.Id(false);
-                value = new(ObjectWirePresence.Value, id.Number, [], id.Sha256);
+                if (keep) { var id = cursor.Id(false); value = new(ObjectWirePresence.Value, id.Number, [], id.Sha256); }
+                else { _ = IdKind(cursor.Take(24), false); value = null; }
             }
             else if (kind == StaticObjectLoader.WireKind.OptString)
             {
@@ -73,7 +80,7 @@ internal static class ObjectWireReader
                 var text = cursor.Take(checked(length + 1));
                 if (text[^1] != 0) throw Error(StaticObjectErrorCode.InvalidRecord);
                 reserve?.Invoke(checked(768L + length)); // the fingerprint and (ARC-WORLD-101) the bytes before the terminating zero
-                value = new(ObjectWirePresence.Value, length, [], Hash(text)) { Text = text[..^1].ToArray() };
+                value = keep ? new(ObjectWirePresence.Value, length, [], Hash(text)) { Text = text[..^1].ToArray() } : null;
             }
             else
             {
@@ -99,24 +106,29 @@ internal static class ObjectWireReader
                 for (var w = 0; w < words; w++) bits = checked(bits + BitOperations.PopCount(BinaryPrimitives.ReadUInt32LittleEndian(bitset[(w * 4)..])));
                 if (bits != elements) throw Error(StaticObjectErrorCode.InvalidRecord);
                 reserve?.Invoke(checked((long)elements * (128 + width * 4L)));
-                var entries = new ObjectWireElement[elements]; var rank = 0;
-                for (var w = 0; w < words; w++)
-                {
-                    var mask = BinaryPrimitives.ReadUInt32LittleEndian(bitset[(w * 4)..]);
-                    while (mask != 0)
+                var entries = keep ? new ObjectWireElement[elements] : null; var rank = 0;
+                if (keep || kind == StaticObjectLoader.WireKind.ArrObjectId)
+                    for (var w = 0; w < words; w++)
                     {
-                        var bit = BitOperations.TrailingZeroCount(mask); var raw = values.Slice(rank * width, width);
-                        var numeric = new long[width / 4];
-                        for (var n = 0; n < numeric.Length; n++) numeric[n] = BinaryPrimitives.ReadUInt32LittleEndian(raw[(n * 4)..]);
-                        // Complete array bytes are authenticated by both record
-                        // hashes. Don't construct a discarded ID/hash per element;
-                        // retain all six copied words as the numeric evidence.
-                        if (kind == StaticObjectLoader.WireKind.ArrObjectId) _ = IdKind(raw, false);
-                        entries[rank++] = new(checked(w * 32 + bit), Array.AsReadOnly(numeric));
-                        mask &= mask - 1;
+                        var mask = BinaryPrimitives.ReadUInt32LittleEndian(bitset[(w * 4)..]);
+                        while (mask != 0)
+                        {
+                            var bit = BitOperations.TrailingZeroCount(mask); var raw = values.Slice(rank * width, width);
+                            // Complete array bytes are authenticated by both record
+                            // hashes. Don't construct a discarded ID/hash per element;
+                            // retain all six copied words as the numeric evidence.
+                            if (kind == StaticObjectLoader.WireKind.ArrObjectId) _ = IdKind(raw, false);
+                            if (entries is not null)
+                            {
+                                var numeric = new long[width / 4];
+                                for (var n = 0; n < numeric.Length; n++) numeric[n] = BinaryPrimitives.ReadUInt32LittleEndian(raw[(n * 4)..]);
+                                entries[rank] = new(checked(w * 32 + bit), Array.AsReadOnly(numeric));
+                            }
+                            rank++;
+                            mask &= mask - 1;
+                        }
                     }
-                }
-                value = new(elements == 0 ? ObjectWirePresence.Empty : ObjectWirePresence.Array, null, Array.AsReadOnly(entries));
+                value = entries is null ? null : new(elements == 0 ? ObjectWirePresence.Empty : ObjectWirePresence.Array, null, Array.AsReadOnly(entries));
                 // Only storage handle and zero suffix capacity are non-semantic.
                 semantic.AppendData(bytes.Slice(start, 9));
                 semantic.AppendData(zero);
@@ -125,13 +137,13 @@ internal static class ObjectWireReader
                 while (semanticWords > 0 && BinaryPrimitives.ReadUInt32LittleEndian(bitset[((semanticWords - 1) * 4)..]) == 0) semanticWords--;
                 BinaryPrimitives.WriteInt32LittleEndian(normalized, semanticWords);
                 semantic.AppendData(normalized); semantic.AppendData(bitset[..(semanticWords * 4)]);
-                fields.Add(slot, value); continue;
+                if (value is not null) fields.Add(slot, value); continue;
             }
-            fields.Add(slot, value);
+            if (value is not null) fields.Add(slot, value);
             semantic.AppendData(bytes.Slice(start, cursor.Position - start));
         }
         return new(type, parent, own, cursor.Position, Hash(bytes[..cursor.Position]),
-            Convert.ToHexString(semantic.GetHashAndReset()).ToLowerInvariant(), new ReadOnlyDictionary<int, ObjectWireValue>(fields));
+            HashOf(semantic), new ReadOnlyDictionary<int, ObjectWireValue>(fields));
     }
 
     private static ObjectWireId ReadId(ReadOnlySpan<byte> raw, bool blocked)
@@ -154,7 +166,16 @@ internal static class ObjectWireReader
         if (kind is < 0 or > 3 && !(blocked && kind == -1)) throw Error(StaticObjectErrorCode.InvalidRecord);
         return kind;
     }
-    internal static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+    // ARC-WORLD-5149: the digest is hashed into a stack buffer and written as lowercase hex in one string (the same text as
+    // Convert.ToHexString(...).ToLowerInvariant(), without the digest array and the upper-case string).
+    internal static string Hash(ReadOnlySpan<byte> bytes) { Span<byte> digest = stackalloc byte[32]; SHA256.HashData(bytes, digest); return LowerHex(digest); }
+    private static string HashOf(IncrementalHash hash) { Span<byte> digest = stackalloc byte[32]; hash.GetHashAndReset(digest); return LowerHex(digest); }
+    private static string LowerHex(ReadOnlySpan<byte> digest)
+    {
+        Span<char> text = stackalloc char[digest.Length * 2];
+        for (var i = 0; i < digest.Length; i++) { text[2 * i] = "0123456789abcdef"[digest[i] >> 4]; text[2 * i + 1] = "0123456789abcdef"[digest[i] & 15]; }
+        return new string(text);
+    }
     private static StaticObjectException Error(StaticObjectErrorCode code) => new(code, StaticObjectFailureStage.Record, "The v119 object record is invalid.");
     private ref struct Reader
     {

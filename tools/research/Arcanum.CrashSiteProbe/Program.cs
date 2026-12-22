@@ -80,6 +80,7 @@ internal static partial class Program
             if (args.FirstOrDefault() == "--examine-census") return ProbeExamineCensus(args[1..]);
             if (args.SequenceEqual(["--examine-census-self-test"])) { ExamineCensusSelfTest(); return 0; }
             if (args.FirstOrDefault() == "--script-refusal-census") return ProbeScriptRefusalCensus(args[1..]);
+            if (args.FirstOrDefault() == "--quest-inventory") return ProbeQuestInventory(args[1..]);
             if (args.SequenceEqual(["--script-refusal-census-self-test"])) { ScriptRefusalCensusSelfTest(); return 0; }
             if (args.FirstOrDefault() == "--lock-key-census") return ProbeLockKeyCensus(args[1..]);
             if (args.SequenceEqual(["--lock-key-census-self-test"])) { LockKeyCensusSelfTest(); return 0; }

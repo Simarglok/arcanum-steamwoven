@@ -88,7 +88,7 @@ public sealed partial class SessionSpellCaster
         if (field == SessionObjectFlagField.Spell) return (mask & MindControlledSpellFlag) != 0 ? MindControlled(run, id, parent, mask, on) : Charmed(run, id, parent, mask, on);
         if ((mask & UndeadCritterFlag) != 0) return Undead(run, id, mask, on);
         if ((mask & FleeingCritterFlag) != 0) return Fleeing(run, id, parent, on);
-        return Blinded(run, id, mask, on);
+        return Blinded(run, id, on);
     }
 
     private bool IsNpc(string id) => id != Hero;
@@ -202,7 +202,7 @@ public sealed partial class SessionSpellCaster
     }
 
     // 0x454A10 with the critter flag 0x80 (blinded): the set is 0x4B81B0 (the flag when it is not set) and returns; the clear is the plain write. Both are the session's blinded life condition.
-    private bool Blinded(SpellRun run, string id, int mask, bool on)
+    private bool Blinded(SpellRun run, string id, bool on)
     {
         GameSessionMutationResult? written = LifeTarget(id) is { } life ? _owner.SetBlinded(_owner.Version, life, on)
             : !on && IsNpc(id) ? _owner.ClearRecordedBlinded(_owner.Version, id) : null;

@@ -3,6 +3,7 @@ using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.World;
 using Godot;
 
@@ -93,6 +94,9 @@ public partial class ViewerToolsApp
         }),
         // ARC-UI-3341: the schematics tab and the schematic window's page arrows: idle, pressed and hover face, flat, at the table's master sizes.
         .. SteamwovenKitTable.WindowFaces.Values.SelectMany(spec => new (string Id, int Width, int Height, Color Colour)[]
+            { (spec.Part, spec.MasterWidth, spec.MasterHeight, KitFace), (spec.Part + "_pressed", spec.MasterWidth, spec.MasterHeight, KitFacePressed), (spec.Part + "_hover", spec.MasterWidth, spec.MasterHeight, KitFaceHover) }),
+        // ARC-UI-5230: the Fate toggle and the End Turn button (no window: they take their faces from the set at the step of the window's size).
+        .. SteamwovenKitTable.FlatFaces.Values.SelectMany(spec => new (string Id, int Width, int Height, Color Colour)[]
             { (spec.Part, spec.MasterWidth, spec.MasterHeight, KitFace), (spec.Part + "_pressed", spec.MasterWidth, spec.MasterHeight, KitFacePressed), (spec.Part + "_hover", spec.MasterWidth, spec.MasterHeight, KitFaceHover) }),
     ];
 
@@ -1259,6 +1263,85 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>
+    /// ARC-UI-5230: the Fate window's toggles and the combat panel's End Turn button draw the kit's face of their state (idle, pressed; hover is the idle face for the two-frame Fate art) in the art's place while the set holds the faces
+    /// (<paramref name="kitFaces"/>), and the art's own frame otherwise. The window opens as the F key opens it and the buttons are set through the view's own state (no point is spent); the End Turn button is pressed through its input handler
+    /// and released off the button (no turn ends). The captures (<c>-flat-*</c>) are the look pictures of the task; with ARC_STEAMWOVEN_KIT_LOOK the colour reads are skipped.
+    /// </summary>
+    private async Task CheckKitFlatFacesAsync(string tag, Func<int, Task> frames, Action<bool, string> require, bool kitFaces)
+    {
+        var variant = kitFaces ? "-kit" : "-own";
+        Color Pixel(Vector2 at)
+        {
+            using var shot = GetViewport().GetTexture().GetImage();
+            var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+            return shot.GetPixel(Math.Clamp((int)(at.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(at.Y * ratio.Y), 0, shot.GetHeight() - 1));
+        }
+        void Colour(string what, Vector2 at, Color colour)
+        {
+            if (KitLookCapture) return;
+            require(Near(Pixel(at), colour) == kitFaces, $"[{tag}] {what} is {(kitFaces ? "" : "not ")}the kit part's colour (got {Pixel(at)})");
+        }
+        if (AnyWindowOpen) { CloseOtherInterfaceWindows(); await frames(2); }
+        ToggleFate("kit flat faces");
+        await frames(6);
+        require(FateOpen && FateViewForSelfTest is { ArtSet: true }, $"[{tag}] the Fate window opened for the flat faces");
+        var fate = FateViewForSelfTest!;
+        // Kind 0 at rest, kind 1 down (armed by a press as the player's: a point is spent and the host keeps the button down), kind 2 under the pointer: frames 0, 1 and (two-frame art) 0.
+        var session = _areaSession ?? throw new InvalidOperationException("ARC-UI-5230 flat faces: no session");
+        require(session.GrantHeroFatePoint(session.Version).Disposition == GameSessionDisposition.Changed, $"[{tag}] a fate point was granted for the armed toggle");
+        Vector2 Toggle(int kind) { var (x, y) = AreaFateLayout.ButtonAt(kind); return new(x + 9, y + 6); }
+        fate._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = Toggle(1) });
+        fate._GuiInput(new InputEventMouseMotion { Position = Toggle(2) });
+        await frames(4);
+        require(fate.DownForSelfTest(1) && fate.HoveredForSelfTest() == 2, $"[{tag}] the press armed the second toggle and the pointer is over the third (down {fate.DownForSelfTest(1)}, hovered {fate.HoveredForSelfTest()})");
+        var kinds = fate.KitFacesForSelfTest();
+        require(kitFaces ? kinds.Count == AreaFateLayout.Kinds && kinds.All(face => face.Art == AreaFateLayout.ButtonArt) : kinds.Count == 0, $"[{tag}] the Fate window draws {(kitFaces ? "the kit's face for each of its twelve toggles" : "the art's own frames")} (got {kinds.Count})");
+        require(fate.FrameForSelfTest(1) == 1 && fate.FrameForSelfTest(0) == 0 && fate.FrameForSelfTest(2) == 0, $"[{tag}] the toggles are on frames 0, 1 and 0 (idle, armed, hovered two-frame art)");
+        if (kitFaces) require(kinds.Select(face => face.Texture).Distinct().Count() == 2, $"[{tag}] the Fate toggles show two faces, the idle one and the pressed one");
+        // The art rectangles' middles in window pixels (the task's centring read: the placement of the faces against the original's rectangle) and the window's scale.
+        GD.Print(FormattableString.Invariant($"ARC-UI-5230 flat-centre fate {tag} scale={fate.GetGlobalTransformWithCanvas().Scale.X:0.####} k0={fate.ButtonCentreForSelfTest(0).X:0.###},{fate.ButtonCentreForSelfTest(0).Y:0.###} k1={fate.ButtonCentreForSelfTest(1).X:0.###},{fate.ButtonCentreForSelfTest(1).Y:0.###} k2={fate.ButtonCentreForSelfTest(2).X:0.###},{fate.ButtonCentreForSelfTest(2).Y:0.###} kit={kitFaces}"));
+        Colour("the Fate toggle at rest", fate.ButtonCentreForSelfTest(0), KitFace);
+        Colour("the armed Fate toggle", fate.ButtonCentreForSelfTest(1), KitFacePressed);
+        Colour("the hovered Fate toggle (the idle face)", fate.ButtonCentreForSelfTest(2), KitFace);
+        await CaptureHudAsync("steamwoven-" + tag + "-flat-fate" + variant, frames);
+        // An event uses the armed kind (no point back): the hero ends with the points it had, as the fate smoke after this one expects.
+        require(session.UseHeroFate(session.Version, (FateKind)1).Disposition == GameSessionDisposition.Changed, $"[{tag}] the armed fate was used");
+        await frames(3);
+        fate._buttons.Reset(); fate.QueueRedraw();
+        ToggleFate("kit flat faces");
+        await frames(4);
+        // The End Turn button of the combat lamp panel: a lamp panel of its own over the bars (a round is not needed to draw it), with the bars' art.
+        var hud = new AreaCombatHud();
+        AddChild(hud);
+        try
+        {
+            await frames(2);
+            hud.SetArt(number => _gameBarPanel?.ArtFrames(number));
+            hud.Show(new AreaCombatHudView(ActionPointRules.Lamps(5, 0), true, 1, null, 0), _gameBarPanel);
+            await frames(8);
+            require(hud.EndTurnShownForSelfTest(), $"[{tag}] the combat panel shows its End Turn button for the flat faces");
+            if (!hud.EndTurnShownForSelfTest()) return;
+            var middle = hud.EndTurnCentreForSelfTest();
+            GD.Print(FormattableString.Invariant($"ARC-UI-5230 flat-centre endturn {tag} scale={hud._panel.GetGlobalTransformWithCanvas().Scale.X:0.####} centre={middle.X:0.###},{middle.Y:0.###} kit={kitFaces}"));
+            require(kitFaces ? hud.KitFacesForSelfTest().Count == 1 && hud.KitFacesForSelfTest()[0].Art == AreaCombatLampLayout.EndTurnArt : hud.KitFacesForSelfTest().Count == 0, $"[{tag}] the End Turn button draws {(kitFaces ? "the kit's face" : "the art's own frame")}");
+            Colour("the End Turn button at rest", middle, KitFace);
+            await CaptureHudAsync("steamwoven-" + tag + "-flat-endturn-idle" + variant, frames);
+            // Pressed and held (the probe's click releases at once).
+            hud.EndTurnInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = hud._endTurn.Size / 2 });
+            await frames(4);
+            require(hud._endTurnHeld && hud.EndTurnFrameForSelfTest() == 1, $"[{tag}] the press holds the End Turn button on its pressed frame (got {hud.EndTurnFrameForSelfTest()})");
+            Colour("the pressed End Turn button", middle, KitFacePressed);
+            await CaptureHudAsync("steamwoven-" + tag + "-flat-endturn-pressed" + variant, frames);
+            hud.EndTurnInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = new Vector2(-50, -50) });
+            await frames(3);
+            require(!hud._endTurnHeld && (!kitFaces || hud.KitFacesForSelfTest().Count == 1), $"[{tag}] a release off the End Turn button lets it go");
+            Colour("the End Turn button after the release", middle, KitFace);
+        }
+        finally { hud.Show(null, null); hud.QueueFree(); }
+        await frames(4);
+    }
+
+    /// <summary>
     /// ARC-UI-3341: the sheet's schematics tab and the schematic window's two page arrows draw the kit's face of their state (idle, hover, pressed; the shown tab the pressed face) in the art's place while the set holds the faces
     /// (<paramref name="kitFaces"/>), and the art's own frame otherwise. The arrows show only with more than one page, so the window is given a middle page of three to draw; the pointer is moved and pressed over each control and released
     /// beside it (no page is turned). The captures are the look pictures of the task (with ARC_STEAMWOVEN_KIT_LOOK the real masters; the colour reads are then skipped).
@@ -1658,11 +1741,13 @@ public partial class ViewerToolsApp
                 panel.Relayout();
                 await frames(4);
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: true);
-                Ensure("faceless", facelessRoot, step, [.. SteamwovenKitTable.WindowFaces.Values.SelectMany(spec => new[] { spec.Part, spec.Part + "_pressed", spec.Part + "_hover" })]);
+                await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: true);
+                Ensure("faceless", facelessRoot, step, [.. SteamwovenKitTable.WindowFaces.Values.Concat(SteamwovenKitTable.FlatFaces.Values.Select(flat => new SteamwovenKitFaceSpec(SteamwovenKitWindow.Character, flat.Part, flat.MasterWidth, flat.MasterHeight))).SelectMany(spec => new[] { spec.Part, spec.Part + "_pressed", spec.Part + "_hover" })]);
                 SteamwovenKitStore.UseRoot(facelessRoot);
                 panel.Relayout();
                 await frames(4);
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: false);
+                await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: false);
                 SteamwovenKitStore.UseRoot(root);
                 panel.Relayout();
                 await frames(4);

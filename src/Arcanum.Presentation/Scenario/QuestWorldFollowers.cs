@@ -72,7 +72,7 @@ public sealed partial class QuestWorld
         get
         {
             if (_knockbacks is { } held && ReferenceEquals(held.Session, Session)) return held;
-            _knockbacks?.LoseAll("the session changed");
+            _knockbacks?.LoseAll();
             return _knockbacks = new(Session, new AreaAiKnockbackBodies(() => _ai), (_, end) => KnockbackEnds.Add(end), end => _ai?.RunEndNodes(end));
         }
     }

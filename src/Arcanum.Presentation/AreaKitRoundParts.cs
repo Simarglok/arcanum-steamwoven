@@ -80,6 +80,9 @@ public static class AreaKitRoundParts
         [139] = new(45, 45, 21.45f, 21.60f, 21.1f),
         [563] = new Part(35, 36, 17.60f, 17.60f, 17.6f) with { Shadowless = true },
         [808] = new(51, 50, 25.70f, 25.35f, 24.6f, true, true),
+        // ARC-UI-5203: NextBut 321 and BackBut 323 of the menu screens' bottom strip (one picture in the original; <c>big_button_kit.BUTTONS</c>: the dome's face circle measured on the original, 26.63 units, plus its 1.5 black outline less Trim). The face centre stands 2.00, 2.45 units up and left of the art's middle.
+        [321] = new(61, 61, 28.50f, 28.05f, 27.73f),
+        [323] = new(61, 61, 28.50f, 28.05f, 27.73f),
     };
 
     /// <summary>ARC-UI-3182: the art is a round button of a sheet page whose kit face stands in the page master's socket (<see cref="PageSockets"/>).</summary>

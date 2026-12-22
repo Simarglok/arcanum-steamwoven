@@ -91,6 +91,16 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn(808, circles)
         self.assertNotIn("plate.takeallbutt", parts)
 
+    def test_the_menu_strip_buttons_are_socketed_on_the_originals_face_circle(self) -> None:
+        # ARC-UI-5203: arts 321 and 323 are in the viewer's round-part table; big_button_kit names them, cut on the original's face circle (28.50, 28.05 of 61 units).
+        parts = {p.name: p for p in socket_check.socketed()}
+        circles = school_kit.circles()
+        for name, art in (("plate.nextbut", 321), ("plate.backbut", 323)):
+            self.assertEqual(parts[name].circle, circles[art])
+            self.assertEqual((parts[name].art, parts[name].units, parts[name].overlay), (art, (61, 61), False))
+            self.assertAlmostEqual(circles[art].cx - 30.5, -2.0)
+            self.assertAlmostEqual(circles[art].cy - 30.5, -2.45)
+
     def test_every_socketed_part_is_in_the_manifest(self) -> None:
         ids = {p["id"] for p in kit_check.load_manifest()["parts"]}
         self.assertEqual([p.name for p in socket_check.socketed() if p.name not in ids], [])

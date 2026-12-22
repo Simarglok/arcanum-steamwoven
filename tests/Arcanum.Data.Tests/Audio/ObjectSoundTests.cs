@@ -21,14 +21,14 @@ public sealed class ObjectSoundTests
     private static readonly StaticObjectLoaderOptions Limits = new() { MaxPrototypeBytes = 65536, MaxArrayElements = 4096, MaxStringBytes = 4096 };
 
     // Common slots 0 current art, 18 flags, 29 material, 32 sound; item 38 weight, 47 unknown description; ammunition 60 quantity.
-    private static Dictionary<int, object> Values(int type) => new()
+    private static Dictionary<int, object> Values() => new()
     {
         [0] = 0x20300000, [18] = 0x2, [29] = 5, [32] = 7300, [38] = 2100, [39] = 14, [45] = 15, [47] = 9056, [60] = 30, [36] = 11, [46] = 12, [59] = 13,
     };
 
     private static Func<int, PrototypeFile> Files(params (int Number, int Type)[] prototypes)
     {
-        var files = prototypes.ToDictionary(p => p.Number, p => new PrototypeFile(PrototypeFileStatus.Found, PremadeHeroTests.Prototype(p.Number, p.Type, Values(p.Type))));
+        var files = prototypes.ToDictionary(p => p.Number, p => new PrototypeFile(PrototypeFileStatus.Found, PremadeHeroTests.Prototype(p.Number, p.Type, Values())));
         return number => files.TryGetValue(number, out var file) ? file : new(PrototypeFileStatus.Missing, null);
     }
 
@@ -37,11 +37,11 @@ public sealed class ObjectSoundTests
     {
         var plain = Files((1001, 3));
         Assert.AreEqual((0u, 0), (ObjectSoundReader.ReadPrototype(plain, 1001).Fields!.BlitFlags, ObjectSoundReader.ReadPrototype(plain, 1001).Fields!.BlitAlpha), "stored zeros are read as stored: no blend");
-        var values = Values(3); values[8] = 0x110; values[10] = 128;
+        var values = Values(); values[8] = 0x110; values[10] = 128;
         PrototypeFile File(Dictionary<int, object> fields) => new(PrototypeFileStatus.Found, PremadeHeroTests.Prototype(1002, 3, fields));
         var blended = ObjectSoundReader.ReadPrototype(_ => File(values), 1002).Fields!;
         Assert.AreEqual((0x110u, 128), (blended.BlitFlags, blended.BlitAlpha));
-        var out_of_range = Values(3); out_of_range[8] = 0x10; out_of_range[10] = 900;
+        var out_of_range = Values(); out_of_range[8] = 0x10; out_of_range[10] = 900;
         var clamped = ObjectSoundReader.ReadPrototype(_ => File(out_of_range), 1002).Fields!;
         Assert.AreEqual((0x10u, 255), (clamped.BlitFlags, clamped.BlitAlpha), "an alpha outside 0..255 is read as opaque");
     }
@@ -206,7 +206,7 @@ public sealed class ObjectSoundTests
 
     private static AreaObjectRecord Row(int prototype, int type, params AreaFieldValue[] instance)
     {
-        var record = ObjectWireReader.Read(PremadeHeroTests.Prototype(prototype, type, Values(type)), Limits, prototype: true);
+        var record = ObjectWireReader.Read(PremadeHeroTests.Prototype(prototype, type, Values()), Limits, prototype: true);
         var effective = record.Fields.Select(p => instance.FirstOrDefault(f => f.Slot == p.Key) ?? new AreaFieldValue(p.Key,
             (AreaPresence)((int)p.Value.Presence + 1), AreaValueOrigin.Prototype, p.Value.Number,
             p.Value.Elements.Select(e => new AreaSparseElement(e.Key, e.Words)).ToArray(), p.Value.Fingerprint)).ToArray();

@@ -28,6 +28,9 @@ src/Arcanum.Godot/AreaItemServicePanel.cs,PutBackHeld,exempt,reference
 src/Arcanum.Godot/AreaLogbookArtView.cs,Turn,pending,
 src/Arcanum.Godot/AreaMessageLogView.cs,ApplyArt,pending,
 src/Arcanum.Godot/AreaReadingPanel.cs,UpdateRoundView,exempt,reference
+src/Arcanum.Godot/AreaSaveListArtView.cs,ArrowFrame,exempt,reference
+src/Arcanum.Godot/AreaSaveListArtView.cs,BarButton,exempt,reference
+src/Arcanum.Godot/AreaSaveListArtView.cs,DrawBar,exempt,reference
 src/Arcanum.Godot/AreaSaveListArtView.cs,Render,pending,
 src/Arcanum.Godot/AreaSchematicWindowView.cs,LoneRelease,exempt,reference
 src/Arcanum.Godot/AreaSchematicsPanel.cs,UpdateRoundView,pending,
@@ -298,6 +301,7 @@ src/Arcanum.Presentation/AreaSaveListArt.cs,Centred,pending,
 src/Arcanum.Presentation/AreaSaveListArt.cs,Date,pending,
 src/Arcanum.Presentation/AreaSaveListArt.cs,DateOrder,pending,
 src/Arcanum.Presentation/AreaSaveListArt.cs,Fit,pending,
+src/Arcanum.Presentation/AreaSaveListArt.cs,MakeBar,exempt,reference
 src/Arcanum.Presentation/AreaSaveListArt.cs,RightOf,pending,
 src/Arcanum.Presentation/AreaSaveListArt.cs,RowAt,pending,
 src/Arcanum.Presentation/AreaSaveListArt.cs,ScrollTop,pending,

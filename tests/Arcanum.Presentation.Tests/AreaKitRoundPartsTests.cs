@@ -13,7 +13,7 @@ public sealed class AreaKitRoundPartsTests
     {
         // The sixteen colleges, the four skill group buttons, the eight discipline buttons and the twelve small ringed buttons (ARC-UI-3347): nothing else, nothing twice (the lens rings are not round parts of the pages).
         var arts = AreaKitRoundParts.ArtNumbers;
-        Assert.AreEqual(16 + 4 + 8 + 12 + 4, arts.Count);   // + the world map's Travel 813 and compass 139, the weapon button 563 and Take all 808 (ARC-UI-5204)
+        Assert.AreEqual(16 + 4 + 8 + 12 + 4 + 2, arts.Count);   // + Travel 813, compass 139, weapon 563, Take all 808 (ARC-UI-5204) and the menu strips' Next 321, Back 323 (ARC-UI-5203)
         foreach (var ring in new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824 }) Assert.IsNotNull(AreaKitRoundParts.Of(ring), $"ringed button {ring}");
         // The character sheet's plus and minus stand in the sheet's sockets, not as round parts.
         foreach (var socket in new[] { 23, 24, 770, 771 }) Assert.IsNull(AreaKitRoundParts.Of(socket), $"sheet button {socket}");
@@ -36,7 +36,9 @@ public sealed class AreaKitRoundPartsTests
             Assert.IsTrue(part.Cx - part.CutRadius > -slack && part.Cx + part.CutRadius < part.Width + slack, $"art {art}: the cut circle stays in the art's width");
             Assert.IsTrue(part.Cy - part.CutRadius > -slack && part.Cy + part.CutRadius < part.Height + slack, $"art {art}: the cut circle stays in the art's height");
             Assert.AreEqual(part.Radius + AreaKitRoundParts.Trim, part.CutRadius, 1e-6f);
-            Assert.IsTrue(Math.Abs(part.Cx - part.Width / 2f) < 2f && Math.Abs(part.Cy - part.Height / 2f) < 2f, $"art {art}: the ring is roughly centred");
+            // ARC-UI-5203: the menu strips' 321 and 323 keep the original's own drop shadow lower right inside the art, so their dome stands 2.00, 2.45 units up and left of the middle.
+            var roughly = art is 321 or 323 ? 2.6f : 2f;
+            Assert.IsTrue(Math.Abs(part.Cx - part.Width / 2f) < roughly && Math.Abs(part.Cy - part.Height / 2f) < roughly, $"art {art}: the ring is roughly centred");
         }
     }
 

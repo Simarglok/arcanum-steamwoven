@@ -501,7 +501,7 @@ class ViewerTableTests(unittest.TestCase):
         for button in bbk.BUTTONS:
             if button.art in viewer:
                 self.assertEqual(viewer.pop(button.art), button.name)
-        self.assertTrue({813, 139, 563, 808}.isdisjoint(viewer))
+        self.assertTrue({813, 139, 563, 808, 321, 323}.isdisjoint(viewer))
         rings = {ring.art: ring for ring in rk.RINGS if ring.method != "codex"}     # 23, 24, 770, 771 stand in the sheet's sockets
         self.assertEqual({art: ring.name for art, ring in rings.items()}, viewer)
         table = sk.ROUND_PARTS_SOURCE.read_text(encoding="utf-8")

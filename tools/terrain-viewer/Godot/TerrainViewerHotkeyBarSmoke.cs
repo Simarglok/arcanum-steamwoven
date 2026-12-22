@@ -73,8 +73,8 @@ public partial class ViewerToolsApp
             // ARC-UI-1821: the opt-in window-art part (ARC_AREA_WINDOW_ART): the slot art draws as the mode under test says (the strip's own device scale, again in a 1600 x 1200 window).
             if (WindowArtSmokeRequested)
             {
-                await WindowArtSmokeAsync("hotkey-slot", () => Art(HotkeyBarRules.SlotArt)?[0] is HdInterfaceTexture slot ? [slot] : [], [HotkeyBarRules.SlotArt], BarDeviceScale,
-                    () => Art(HotkeyBarRules.SlotArt) is not null, new Vector2I(1600, 1200));
+                await WindowArtSmokeAsync("hotkey-slot", () => Art(HotkeyBarRules.SlotArt)?[0] is HdInterfaceTexture slot ? [slot] : [], [HotkeyBarRules.SlotArt],
+                    () => Art(HotkeyBarRules.SlotArt) is not null);
                 await Frames(3);
             }
 

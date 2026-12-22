@@ -74,15 +74,17 @@ public partial class TerrainViewerApp
     /// <summary>The spell's missile art (the projectile entry's, 0x458B70), or null when it has none: the cast then releases.</summary>
     private protected uint? SpellMissileArt(int spell) => EyeCandyTable?.Entry(spell, SpellEyeCandyTable.Projectile) is { Art: { } art } ? art : null;
 
-    private bool LaunchSpellMissile(SessionSpellCaster caster, HeroCastGoal goal, uint art, long now) =>
+    private bool LaunchSpellMissile(SessionSpellCaster caster, HeroCastGoal goal, uint art) =>
         SpellMissiles.LaunchHero(caster, HeroWorldCell(), goal.Run, goal.Spell, goal.TargetObject, goal.TargetTile, art);
 
     /// <summary>ARC-WORLD-105: an NPC's launch, which the AI host's casting goal made (ARC-DEV-4420).</summary>
+    #pragma warning disable IDE0060 // kept (ARC-DEV-3397): tools/local_dev/test_world_clock_sync.py pins the call on the world clock
     private void LaunchNpcSpellMissile(AreaAiNotice notice, long now) => SpellMissiles.LaunchNpc(notice, SpellMissileArt);
+    #pragma warning restore IDE0060
 
     // The smoke's direct launch.
     private protected void FlySpellMissile(SessionSpellCaster caster, string casterObject, CellCoord start, int run, int spell, string? targetObject,
-        SpellLocation targetTile, uint art, long now) => SpellMissiles.Fly(caster, casterObject, start, run, spell, targetObject, targetTile, art);
+        SpellLocation targetTile, uint art) => SpellMissiles.Fly(caster, casterObject, start, run, spell, targetObject, targetTile, art);
 
     /// <summary>Per frame: the missiles' runs step in the frame step (the router hands them to the host); the draw follows a tick.</summary>
     private void ProcessSpellMissiles()

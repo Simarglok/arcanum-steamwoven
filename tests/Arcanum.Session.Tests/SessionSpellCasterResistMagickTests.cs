@@ -70,7 +70,7 @@ public sealed class SessionSpellCasterResistMagickTests
                 Areas = [new(0x4, 0, 0, 0, -1), new(0, 0, 0, 0, -1), new(0x4, 0, 0, 0, -1), new(0, 0, 0, 0, -1), new(0, 0, 0, 0, -1)] });
 
     // A run of the spell by the hero at the NPC and the resistance facts the host answers for the NPC and for the hero (ResistTarget of the run host).
-    private static (GameSessionOwner Owner, SessionSpellCaster Caster, SpellRun Run, SessionLifeTarget Npc) Session(int stored = 40, uint critterFlags = 0, GameRules? rules = null)
+    private static (GameSessionOwner Owner, SessionSpellCaster Caster, SpellRun Run, SessionLifeTarget Npc) Session(int stored = 40, uint critterFlags = 0)
     {
         var record = Plain();
         var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());

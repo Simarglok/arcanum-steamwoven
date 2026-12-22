@@ -32,6 +32,13 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
     /// beneath it; transparent pixels leave it unchanged.</summary>
     public bool Multiply { get; init; }
 
+    /// <summary>ARC-RENDER-4992: the screen offset a moved body has left inside its present cell (the object's current pixel offsets, fields 3 and 4, on top of the visual's own),
+    /// the sample point of its light (<see cref="AreaLocalLighting.Body(AreaDrawCommand, AreaAmbientChannel, AmbientPair, bool)"/>); 0 for a body at its T0 place.</summary>
+    public int StepOffsetX { get; init; }
+
+    /// <summary>The vertical part of <see cref="StepOffsetX"/>.</summary>
+    public int StepOffsetY { get; init; }
+
     /// <summary>ARC-RENDER-018: drawn with the base palette, without ambient or stationary light (the original drops
     /// every colour mode of a multiply or constant-alpha body).</summary>
     public bool Unlit { get; init; }

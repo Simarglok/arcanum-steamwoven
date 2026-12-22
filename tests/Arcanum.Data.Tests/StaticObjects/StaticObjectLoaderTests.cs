@@ -688,8 +688,10 @@ public sealed class StaticObjectLoaderTests
     {
         private readonly MemoryStream _moduleBytes; private readonly MemoryStream _resourceBytes;
         public Fixture(params byte[][] records) : this(Sector(records), isSector: true) { }
+        #pragma warning disable IDE0060 // kept (ARC-DEV-3397): isSector keeps this constructor apart from the params one for a single record
         public Fixture(byte[] sector, bool isSector, (string Name, byte[] Payload)[]? resourceEntries = null,
             string moduleEntryPath = "maps\\fixture\\object.sec")
+        #pragma warning restore IDE0060
         {
             PrototypeRoot = Path.Combine(Path.GetTempPath(), $"static-object-test-{Guid.NewGuid():N}"); Directory.CreateDirectory(PrototypeRoot);
             ModuleBuffer = Dat((moduleEntryPath, sector)); ResourceBuffer = Dat(resourceEntries ?? []);

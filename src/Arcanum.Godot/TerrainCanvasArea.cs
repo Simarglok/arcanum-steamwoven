@@ -152,21 +152,17 @@ public partial class TerrainCanvas
             if (_area is not null) ReleaseAreaHd(); // a map change releases the previous map's HD textures
         }
         lap?.Step("upright");
-        if (!ReferenceEquals(_area, plan) || _areaUpright is null)
+        // ARC-RENDER-5115: a new plan takes the indexes the load worker built (or builds them here when none were prepared).
+        if (!ReferenceEquals(_area, plan) || _areaUpright is null || _areaIndex is null)
         {
-            _areaUpright = new AreaUprightOrder(plan.Commands, plan.Chart);
-            _areaBodyIndex = new AreaVisibilityIndex(_areaUpright.BodyDestinations);
+            var indexes = AreaPlanIndexes.For(plan);
+            _areaUpright = indexes.Upright; _areaBodyIndex = indexes.BodyIndex; _areaFlat = indexes.Flat; _areaIndex = indexes.FlatIndex;
         }
         lap?.Step("index");
-        if (!ReferenceEquals(_area, plan) || _areaIndex is null)
-        {
-            _areaFlat = plan.Commands.Where(command => command.Phase < 4).ToArray();
-            _areaIndex = new AreaVisibilityIndex(_areaFlat.Select(command => command.Destination).ToArray());
-        }
         _plan = null; _staticPlan = null;
         _area = plan; _areaFrames = frames; _actorPlan = actor; _areaActorPlacement = placement; _textures = textures;
         lap?.Step("view");
-        if (replaced) UpdateAreaVisible(); else RequestAreaView();
+        if (replaced) UpdateAreaVisible(); else { _areaViewHeld = false; RequestAreaView(); }
         QueueRedraw();
     }
     /// <summary>Applies a new ambient pair to every item from the next submission (null draws source
@@ -441,12 +437,15 @@ public partial class TerrainCanvas
     // input changed since: that one may belong to a plan not yet published (a map change binds the new map's light before its plan), so
     // the read then answers with the last submission.
     private ulong _areaViewFrame = ulong.MaxValue;
-    private bool _areaViewStale, _areaViewQueued;
-    private void InvalidateAreaView() { _areaView = null; _areaViewStale = false; QueueRedraw(); }
+    private bool _areaViewStale, _areaViewQueued, _areaViewHeld;
+    // _areaViewHeld: another input changed the view since the last publication, so a read answers with the last submission until the canvas's
+    // own update rebuilds; a later highlight or ring change does not turn the read into a rebuild over a plan not yet published.
+    private void InvalidateAreaView() { _areaView = null; _areaViewStale = false; _areaViewHeld = true; QueueRedraw(); }
     /// <summary>ARC-RENDER-3417 self-test seam: the visible-view rebuilds made so far.</summary>
     internal long AreaRebuildCount { get; private set; }
     private void RequestAreaView()
     {
+        if (_areaViewHeld) return;
         _areaViewStale = true;
         if (_areaViewQueued || _areaViewFrame != Engine.GetProcessFrames()) return;
         _areaViewQueued = true;
@@ -487,6 +486,7 @@ public partial class TerrainCanvas
     private void UpdateAreaVisible()
     {
         if (!IsInsideTree() || _area is null || _areaFrames is null || _textures is null || _actorPlan is null || _areaActorPlacement is null) return;
+        _areaViewHeld = false;
         _areaViewStale = false; // first, so a read made while rebuilding (a failure's status) asks for no second one
         var view = GetViewport().GetVisibleRect(); var inverse = GetViewport().GetCanvasTransform().AffineInverse();
         var state = (view, GetViewport().GetCanvasTransform(), _actorPlan.Current, _areaActorPlacement, _showActor, _showStatics, AreaTerrainChunksEnabled, _areaMovingStamp, _areaHighlight, _areaRing, HideCritters);
@@ -629,7 +629,7 @@ public partial class TerrainCanvas
             ImageTexture texture;
             var isActor = command.Identity == ActorSentinel;
             var mask = index >= maskStart && index < maskEnd; var roof = index >= roofStart;
-            if (!mask && _areaChunkCommands.TryGetValue(command, out var chunkPart)) texture = _areaChunkTextures.Acquire(_areaChunks!, chunkPart, AreaChunkLevel);
+            if (!mask && _areaChunkCommands.TryGetValue(command, out var chunkPart)) texture = _areaChunkTextures.Acquire(_areaChunks!, chunkPart, _areaChunkLevel);
             else if (!(isActor ? _textures.TryGet(_actorPlan.Current.TextureKey, out texture!) : _textures.TryGet(command.Frame, out texture!)))
                 throw new InvalidOperationException("AREA_VISIBLE_TEXTURE_MISSING");
             // ARC-RENDER-3451: a composed chunk texture is padded; an HD one in its place is not.
@@ -724,7 +724,7 @@ public partial class TerrainCanvas
     private void ClearArea()
     {
         _area = null; _areaFrames = null; _areaActorPlacement = null; _areaIndex = null; _areaFlat = Array.Empty<AreaDrawCommand>(); _areaAmbient = null; _areaWallFades = null; _areaHidden = null; _areaMoving = null; _areaMovingKeys = new HashSet<AreaObjectKey?>(); _areaAbsent = null; _areaRoofs = null; _areaCoveredTiles = null; _areaCovered = null; DisposeAreaLattice(); DisposeAreaCarried(); _areaCarriedNow = null; _areaCarriedBinding = null;
-        _areaView = null; _areaViewStale = false; _areaUpright = null; _areaBodyIndex = null; _areaActive = 0;
+        _areaView = null; _areaViewStale = false; _areaViewHeld = false; _areaUpright = null; _areaBodyIndex = null; _areaActive = 0;
         // ARC-RENDER-1355: the hover ring's frames live in the repository of the scene just cleared; the viewer sets the ring again from the next scene's own repository.
         _areaRing = null;
         foreach (var item in _areaItems) { item.FrameTexture = null; RemoveChild(item); item.Free(); }
