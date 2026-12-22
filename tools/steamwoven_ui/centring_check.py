@@ -72,10 +72,11 @@ _NEWCHAR_NO_RING = "the screen's sockets are the original backdrop's (art 765 pa
 NO_RING_SCREENS = {("new-character", 757): _NEWCHAR_NO_RING, ("new-character", 758): _NEWCHAR_NO_RING}
 # The size in original units of each of those buttons' arts (470-473 and 137 are socketed parts' arts; the menu strips' round buttons are 61 x 61: 146.4 px at 2.4 px a unit).
 BUTTON_UNITS = {470: 39, 471: 39, 472: 39, 473: 39, 137: 23, 321: 61, 323: 61, 34: 39, 35: 39, 36: 39, 757: 23, 758: 23}
-# Buttons with no plate in the kit (#4391): the menu strips' two round buttons are the pack's frames, whose visible dome (the olive face and its lit rim, up to the black gap) stands up and left of the art's middle. {art: (the dome's centre minus the art's
-# middle, original units)}. The follower barter's cycle buttons (757, 758, ARC-UI-4716) are round parts, not socketed plates: their dome is `ring_kit.ORIGINAL_DOME` less the middle of the 23 x 23 art. The menu ones: the circle fitted to the dome of the pack's 244 px frames over thresholds 10 to 24, idle and pressed (the hover frame is within 0.2 unit); the same numbers as `SteamwovenKitTable.MenuBackDisc` and `MenuNextDisc`
-# (a unit test compares them). The art is drawn at its unsnapped place. A ring over such a button is measured against that dome, not the art's rectangle; once a kit plate is drawn there, its own dome is measured instead.
-BUTTON_DOMES = {323: (-1.98, -2.49), 321: (-2.24, -2.86), 757: (-0.08, -0.33), 758: (-0.08, -0.33)}
+# The dome of the menu strips' two round buttons (ARC-UI-5203): {art: (the dome's centre minus the art's middle, original units)}. The kit plates `plate.backbut` and `plate.nextbut` are cut on the ORIGINAL's face circle (centre 28.50, 28.05 in the
+# 61 x 61 art, `big_button_kit.BUTTONS`), so both stand -2.00, -2.45 from the middle; the same numbers as `SteamwovenKitTable.MenuBackDisc` and `MenuNextDisc` (a unit test compares them). Before #5203 the buttons were the pack's frames, whose dome stood
+# at -1.98, -2.49 (Back) and -2.24, -2.86 (Next) (#4391). The follower barter's cycle buttons (757, 758, ARC-UI-4716) are round parts, not socketed plates: their dome is `ring_kit.ORIGINAL_DOME` less the middle of the 23 x 23 art. The art is drawn at its
+# unsnapped place. A ring over such a button is measured against that dome, not the art's rectangle; where a socketed kit plate is drawn there, its own dome is measured instead.
+BUTTON_DOMES = {323: (-2.00, -2.45), 321: (-2.00, -2.45), 757: (-0.08, -0.33), 758: (-0.08, -0.33)}
 # Rings of the lens windows: the lens is in the window's surface, not in the capture, so they are counted and not measured.
 LENS_RINGS = ("hardware.lens_ring", "hardware.lens_ring_filled")
 GRID_PX = 0.5          # the layer is whole device pixels: the opening can stand up to half a pixel from the exact centre on each axis
