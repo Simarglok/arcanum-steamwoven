@@ -108,7 +108,16 @@ public partial class ViewerToolsApp
             InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true });
             InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true, Echo = true });
             Require(SaveListOpen && library.List().Entries.Count == 0, "the Return press and its echo saved nothing");
-            InventoryKey(Key.Enter);
+            // ARC-INPUT-2689: the keypad Return acts like Return, on the release of its own press; the release of another key is not its release
+            // (the Return press above is still armed, so the other key here is Down, and the armed Return is spent on the window change).
+            InputWorld(new InputEventKey { Keycode = Key.KpEnter, PhysicalKeycode = Key.KpEnter, Pressed = true });
+            InputWorld(new InputEventKey { Keycode = Key.Down, PhysicalKeycode = Key.Down, Pressed = false });
+            Require(SaveListOpen && library.List().Entries.Count == 0, "the keypad Return press and another key's release saved nothing");
+            // Backspace while the description field is typed into belongs to the field: press and release reach it, nothing is asked.
+            Require(!HandleSaveListKey(new InputEventKey { Keycode = Key.Backspace, PhysicalKeycode = Key.Backspace, Pressed = true })
+                && !HandleSaveListKey(new InputEventKey { Keycode = Key.Backspace, PhysicalKeycode = Key.Backspace, Pressed = false }), "Backspace while typing reaches the field on press and release");
+            Require(_saveList!.Prompt == AreaSavePrompt.None, "Backspace while typing asked nothing");
+            InputWorld(new InputEventKey { Keycode = Key.KpEnter, PhysicalKeycode = Key.KpEnter, Pressed = false });
             var listed = library.List().Entries;
             Require(listed is [{ Name: "slot0000", Details: GameSaveDetails.Present }] && listed[0].DisplayDescription == "Synthetic start",
                 "Return saved slot0000 with its description: " + _quickSaveStatus);
@@ -282,7 +291,21 @@ public partial class ViewerToolsApp
             // A delete asks first; Return deletes; the selection is cleared and the list keeps the auto-save.
             OpenSaveList(AreaSaveListMode.Load);
             Require(_saveListPanel.RowsForSelfTest().SequenceEqual(["[auto] Auto-Save", "Synthetic start"]), "the auto-save stays first");
-            InventoryKey(Key.Down); InventoryKey(Key.Backspace);
+            InventoryKey(Key.Down);
+            // ARC-INPUT-2689: Delete and Backspace act on the release of a press the window saw. An echo arms nothing (its release then does nothing),
+            // a release alone does nothing, and the press itself asks nothing until its own release.
+            void Key2689(Key key, bool pressed, bool echo = false) => InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed, Echo = echo });
+            Key2689(Key.Delete, true, echo: true); Key2689(Key.Delete, false); Key2689(Key.Backspace, false);
+            Require(_saveList!.Prompt == AreaSavePrompt.None, "a Delete echo with its release, and a Backspace release alone, asked nothing");
+            Key2689(Key.Delete, true);
+            Require(_saveList.Prompt == AreaSavePrompt.None, "the Delete press asked nothing before its release");
+            Key2689(Key.Delete, false);
+            Require(_saveList.Prompt == AreaSavePrompt.ConfirmDelete && library.Slot("slot0000").Exists, "the release of the Delete press asked before deleting");
+            InventoryKey(Key.Escape);
+            Require(_saveList.Prompt == AreaSavePrompt.None, "Escape answered no to the delete question");
+            Key2689(Key.Backspace, true);
+            Require(_saveList.Prompt == AreaSavePrompt.None, "the Backspace press asked nothing before its release");
+            Key2689(Key.Backspace, false);
             Require(_saveList!.Prompt == AreaSavePrompt.ConfirmDelete && library.Slot("slot0000").Exists, "Backspace asked before deleting");
             InventoryKey(Key.Enter);
             Require(!library.Slot("slot0000").Exists && _saveListPanel.RowsForSelfTest().SequenceEqual(["[auto] Auto-Save"])

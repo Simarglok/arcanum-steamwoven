@@ -1,0 +1,28 @@
+using Arcanum.Presentation;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+/// <summary>
+/// ARC-UI-5230: the kit faces of the two flat dark buttons that stand in no kit window (<see cref="SteamwovenKitTable.FlatFaces"/>: the Fate toggles of the Fate and Sleep windows, art 293, and the End Turn button of the combat lamp panel, art 297).
+/// Like <see cref="AreaKitRingFaces"/> they need no kit background: a face is the kit's while the Steamwoven look is on and the set of the window's step holds the button's idle face at the table's size (read from the set at each draw, loaded
+/// once). Null otherwise, and the view draws the art's own frame as before. The face goes through an <see cref="AreaKitFaceLayer"/> (linear, straight alpha) stretched over the art's rectangle, so the button's place and its pointer area are the original's.
+/// </summary>
+internal static class AreaKitFlatFaces
+{
+    /// <summary>
+    /// The face of <paramref name="art"/> for the original's frame <paramref name="frame"/> (0 idle, 1 pressed, 2 hover; a state the set lacks is the idle face) in a window of <paramref name="viewport"/> pixels, or null. The set is the one of the strips' step
+    /// (the kit holds one step in memory, SWI-RUN-5), as for <see cref="AreaKitRingFaces"/>, whatever the whole scale the view draws at.
+    /// </summary>
+    internal static Texture2D? Face(int art, int frame, Vector2 viewport)
+    {
+        if (!SteamwovenKitTable.FlatFaces.ContainsKey(art) || AreaGameBarPanel.ColumnMenuPlan(viewport) is not { } plan || SteamwovenKitStore.SetFor(plan.Layout.Step) is not { } set
+            || SteamwovenKitComposer.FlatFace(set, art) is not { } face || SteamwovenKitStore.Texture(set, face.Idle.Id) is not { } idle) return null;
+        var state = frame switch { 1 => face.Pressed, 2 => face.Hover, _ => null };
+        return state is { } held && SteamwovenKitStore.Texture(set, held.Id) is { } texture ? texture : idle;
+    }
+
+    /// <summary>The item to draw for a button showing frame <paramref name="frame"/> of <paramref name="art"/> in <paramref name="rect"/> (the art's rectangle in <paramref name="canvas"/>'s own units), or null when the art's own frame stays.</summary>
+    internal static AreaKitFaceLayer.Item? Item(int art, int frame, Rect2 rect, CanvasItem canvas) =>
+        Face(art, frame, canvas.GetViewportRect().Size) is { } face ? new AreaKitFaceLayer.Item(art, face, rect) : null;
+}

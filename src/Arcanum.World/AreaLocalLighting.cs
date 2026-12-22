@@ -258,7 +258,7 @@ public sealed class AreaLocalLighting
         // view sweeps) is lit by nothing here: the plain ambient of its art channel, the same colour as a body drawn without a lighting.
         if (!HasTile(command.MapX, command.MapY)) { var plain = Ambient(artChannel, pair); return new(plain, plain); }
         if (visual.RawArt >> 28 == 1) return Wall(command, visual, pair, lit);
-        var color = lit ? Point(command.MapX, command.MapY, visual.ObjectOffsetX, visual.ObjectOffsetY, pair)
+        var color = lit ? Point(command.MapX, command.MapY, visual.ObjectOffsetX + command.StepOffsetX, visual.ObjectOffsetY + command.StepOffsetY, pair)
             : Ambient(TileChannel(command.MapX, command.MapY), pair);
         return new(color, color);
     }
@@ -285,7 +285,7 @@ public sealed class AreaLocalLighting
         // ARC-RENDER-1831: a wall whose cell has no core tile in this lighting keeps the colour it has (Wall reads the tile's channel).
         if (visual.RawArt >> 28 == 1) return HasTile(command.MapX, command.MapY) ? Wall(command, visual, pair, true, basis) : basis;
         var tile = TileScreen(command.MapX, command.MapY);
-        var color = Sample(checked(tile.X + visual.ObjectOffsetX + 40L), checked(tile.Y + visual.ObjectOffsetY + 20L), basis.Left, pair, null, true);
+        var color = Sample(checked(tile.X + visual.ObjectOffsetX + command.StepOffsetX + 40L), checked(tile.Y + visual.ObjectOffsetY + command.StepOffsetY + 20L), basis.Left, pair, null, true);
         return new(color, color);
     }
 

@@ -51,4 +51,10 @@ internal static class AreaCombatHudProbes
     internal static (Rect2 Panel, Rect2 List) PlacementForSelfTest(this AreaCombatHud self) => (self._panel.GetGlobalRect(), self._list.GetGlobalRect());
 
     internal static Color LampColorForSelfTest(this AreaCombatHud self, int lamp) => self._lamps[lamp].Color;
+
+    /// <summary>ARC-UI-5230: the kit face the end-turn button shows (none: the art's own frame).</summary>
+    internal static IReadOnlyList<AreaKitFaceLayer.Item> KitFacesForSelfTest(this AreaCombatHud self) => self._kitFaces._items;
+
+    /// <summary>ARC-UI-5230: the middle of the end-turn button in window pixels (its rectangle's size is unscaled, its transform is not).</summary>
+    internal static Vector2 EndTurnCentreForSelfTest(this AreaCombatHud self) => self._endTurn.GetGlobalTransform() * (self._endTurn.Size / 2);
 }
