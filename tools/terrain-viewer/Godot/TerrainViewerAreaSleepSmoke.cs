@@ -102,7 +102,7 @@ public partial class ViewerToolsApp
                 await WindowArtSmokeAsync("sleep", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), view.DeviceScale, () => view.ArtSet,
                     new Vector2I(1600, 1200)); // the bars' whole factor steps to 2 only from 1200 high
                 await Frames(3);
-                Require(SleepOpenForSelfTest, "the window stays open through the generated-chrome part");
+                Require(SleepOpenForSelfTest, "the window stays open through the window-art part");
             }
         }
         await Shot("open");

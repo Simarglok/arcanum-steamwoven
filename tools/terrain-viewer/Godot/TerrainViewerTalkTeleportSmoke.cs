@@ -161,6 +161,8 @@ public partial class ViewerToolsApp
             await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, require);
             results.Add(new { Window = window, SameMapKept = stack, OtherMapClosed = true });
         }
+        // ARC-SCRIPT-3638: the item service window's own cursor (0x575770): the held item goes back on the same map and the window stays.
+        results.Add(await RunServiceHeldReturnAsync(require));
         // ARC-SCRIPT-3633 (IV58-IV60): a fade-and-teleport with the inventory open: the window stays open and takes no input while the fade-out runs, and closes (on another map only) once the screen is black.
         results.Add(await RunFadeTeleportWindowAsync(require));
         // An item on the game cursor (no window): a same-map teleport puts it back.
@@ -180,6 +182,35 @@ public partial class ViewerToolsApp
             OpenInventory();
             need(WindowShown(window), $"the {window} window opened: {StackText()}");
         }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3638 (ledger IV59): the item identify or repair window with an item held on its cursor, then the hero's script teleport on the same map: the item is back where it came from (none held) and the window stays open.
+    /// The held item is one the window itself lists, so a re-render of the window cannot clear the cursor on its own (the control).
+    /// </summary>
+    private async Task<object> RunServiceHeldReturnAsync(Action<bool, string> require)
+    {
+        require(!AnyWindowOpen && _conversationHost is not null, $"no window is open before the item service window: {StackText()}");
+        SteamwovenOpenService(ItemServiceKind.Repair);
+        if (!ItemServiceOpen) SteamwovenOpenService(ItemServiceKind.Identify);
+        require(ItemServiceOpen && _servicePanel?.View is not null, $"an item service window opened: {StackText()}");
+        var panel = _servicePanel!;
+        var entity = panel.View!.Items.FirstOrDefault()?.Entity;
+        require(entity is not null, "the item service window lists an item of the hero's");
+        var stack = StackText();
+        panel._area.Hold(new(entity!, null, 0));
+        require(panel._area.Held is not null, "service: an item is held on the window's cursor");
+        var map = _mapTransfers!.Map;
+        var grid = (AreaGridSession)_worldActor.Session!;
+        var target = map.Chart.ToWorld(AreaSmokeStandable(map, grid.State.CommittedCell, 4));
+        if (target == map.Chart.ToWorld(grid.State.CommittedCell)) target = map.Chart.ToWorld(AreaSmokeStandable(map, new(grid.State.CommittedCell.X + 3, grid.State.CommittedCell.Y), 4));
+        await ApplyScriptTeleportAsync(new(new(map.RuntimeMap, SessionEventKinds.PlayerEntity), 4998, checked((int)target.X), checked((int)target.Y)), require);
+        require(ItemServiceOpen && StackText() == stack && WindowPanelsMatchStack, $"service: the window stays open on the same map ({stack} -> {StackText()})");
+        require(panel._area.Held is null, "service: no item stays on the window's cursor");
+        // Leave the window as the dialog's end would, so the next case starts with none.
+        EndItemService();
+        require(!AnyWindowOpen, $"the item service window closed: {StackText()}");
+        return new { Window = "item service", PutBack = true };
     }
 
     /// <summary>

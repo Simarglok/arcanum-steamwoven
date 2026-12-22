@@ -496,6 +496,8 @@ class ViewerTableTests(unittest.TestCase):
         block = source[source.index("RingFaces { get; }"):]
         block = block[:block.index("};")]
         viewer = {int(art): name for art, name in re.findall(r'\[(\d+)\] = "plate\.([a-z_]+)"', block)}
+        # ARC-UI-5203: 321 and 323 are big_button_kit's (NextBut, BackBut), not this tool's: the two tools' tables are disjoint.
+        self.assertEqual({viewer.pop(321), viewer.pop(323)}, {"nextbut", "backbut"})
         rings = {ring.art: ring for ring in rk.RINGS if ring.method != "codex"}     # 23, 24, 770, 771 stand in the sheet's sockets
         self.assertEqual({art: ring.name for art, ring in rings.items()}, viewer)
         table = sk.ROUND_PARTS_SOURCE.read_text(encoding="utf-8")
