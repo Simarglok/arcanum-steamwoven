@@ -420,18 +420,19 @@ logs). Its test (`test_copy_hang_reports.py`) uses synthetic files only.
 
 ### Verdict per candidate conflict (ARC-DEV-3145, #3145)
 
-The four candidates of #3145 for "the game raises the odds of the fork hang", with the evidence read so far (six incidents):
+The four candidates of #3145 for "the game raises the odds of the fork hang", with the evidence read so far (six incidents). A verdict
+says what the evidence excludes: **necessary** (the hang cannot happen without it) is a different claim from **raises the odds**, which six incidents cannot settle.
 
 | # | Candidate | Verdict | Evidence |
 |---|---|---|---|
-| 1 | OpenGL compatibility renderer vs WindowServer | **Ruled out** | The sixth hang (11-28) happened on the Metal build ([sixth incident](#sixth-incident-2026-11-28-the-first-on-metal-arc-dev-3495-3495)); the renderer was changed by #3334, and the package checks the renderer line since #3345. |
-| 2 | Memory pressure slowing the fork path | **Ruled out** | 11-25 panic: `memoryPressure: false`, about 8 GB free, no Jetsam report near the hang; counters of the game stay bounded ([soak](#soak-results)). |
-| 3 | RunningBoard state churn from the game | **Not a cause found** | On 11-21 the game's lines were 873 of 134,839 in `runningboardd` (launchservicesd 4,817, MenuBarAgent 2,479, Safari 1,564); 41 visibility switches in 23 minutes is ordinary. The stuck call is `runningboardd` `coalition_policy_set` for a forked agent child (11-28), not a call made for the game. The game's threads are not in the wait chain. |
-| 4 | The game's own process starts | **Ruled out** | The game forks rarely (`/bin/ls -lO` once per HD folder, cached; `ffmpeg`/`ffprobe` for movies). In every evidenced hang the first stuck process was an agent or launcher-test child, never one of the game's; on 11-28 the game started no process ([Godot instances](#godot-instances-at-hang-time-arc-dev-3499-3499)). |
+| 1 | OpenGL compatibility renderer vs WindowServer | **Ruled out as necessary**; an effect on the odds is not shown | The sixth hang (11-28) happened on the Metal build ([sixth incident](#sixth-incident-2026-11-28-the-first-on-metal-arc-dev-3495-3495)); the renderer was changed by #3334, the package checks the renderer line since #3345. One Metal hang does not say whether OpenGL hung more often. |
+| 2 | Memory pressure slowing the fork path | **Not required; an aggravator stays possible** | 11-15 had no VM and 21 GB summed resident ([hypotheses](#hypotheses-ranked), item 2), no Jetsam report near 11-21 14:13. For 11-25 the issue comment of #3145 records `memoryPressure: false` in the panic, about 8 GB free pages and no Jetsam report near 21:34 (the panic file itself is not in git). The game's counters stay bounded ([soak](#soak-results)). |
+| 3 | RunningBoard state churn from the game | **No game-side cause found** | On 11-21 the game's lines were 873 of 134,839 in `runningboardd` for 13:50-14:13 (counted from the owner's unified log, not stored in git; launchservicesd 4,817, MenuBarAgent 2,479, Safari 1,564), 41 visibility switches in 23 minutes. The stuck `runningboardd` call-out on 11-28 is `coalition_policy_set` on the same kernel wait event as the stuck child ([sixth incident](#sixth-incident-2026-11-28-the-first-on-metal-arc-dev-3495-3495)); a shared wait event alone does not say which process the call was made for, so this row excludes only a large game share of the load. |
+| 4 | The game's own process starts | **Not the first stuck process in any evidenced hang** | Known starts by reading the code: `/bin/ls -lO` once per HD folder (cached) and `ffmpeg`/`ffprobe` for movies; no periodic start was found (a code reading, not a process trace). The first stuck process was an agent or launcher-test child each time; on 11-28 no new Godot instance started ([Godot instances](#godot-instances-at-hang-time-arc-dev-3499-3499)). That does not exclude a game start raising the odds. |
 
 What stays: the owner's observation that every hang had the game open and that the Mac is stable for days with the game closed. The game is
 therefore a co-factor in the sense of "present", but no game-side share (renderer, memory, RunningBoard load, own forks) that we could
-remove has been found. The one test that could still separate the game from the agent load is the synthetic fork-load A/B (alone, game idle, game
+remove has been found; whether the game raises the odds is open. The one test that could still separate the game from the agent load is the synthetic fork-load A/B (alone, game idle, game
 in play): not run, because it may hang the Mac and needs the owner's go ([#5326](https://github.com/Simarglok/arcanum-steamwoven/issues/5326)). The mitigation (holding process-heavy
 agent checks while the game is open) is [#3496](https://github.com/Simarglok/arcanum-steamwoven/issues/3496). The evidence-loss item is done: see the copy script above.
 
