@@ -142,7 +142,7 @@ public partial class ViewerToolsApp
         {
             QuickKey(Key.F8);
             require(_pendingLoad is not null && ReferenceEquals(before, _areaSession) && _transitionScreen.Loading && _transitionScreen.Alpha >= 1
-                && _transitionScreen.Picture == AreaLoadPicture.Black && _transitionLoads == screens + 1 && _transitionPanel is { Visible: true }, $"{what}: the load screen shows from the key, before the load runs: pending={_pendingLoad is not null} loads={_transitionLoads - screens}");
+                && _transitionScreen.Picture == AreaLoadPicture.FrozenWindow && _transitionLoads == screens + 1 && _transitionPanel is { Visible: true }, $"{what}: the load screen shows from the key, before the load runs: pending={_pendingLoad is not null} loads={_transitionLoads - screens}");
             AreaSmokeFrame();
             require(_pendingLoad is not null && ReferenceEquals(before, _areaSession) && _transitionScreen.Loading && _transitionPanel is { Visible: true },
                 $"{what}: a frame was drawn with the screen before the session was adopted");

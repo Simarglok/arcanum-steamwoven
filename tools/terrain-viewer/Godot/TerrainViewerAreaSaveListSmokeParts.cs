@@ -106,6 +106,9 @@ public partial class ViewerToolsApp
         require(shown.Count > 0 && shown.SequenceEqual(expected), $"the rows show the descriptions: {string.Join(" | ", shown)}");
         require(panel.HintForSelfTest().Length == 0, "ARC-UI-3503: the message box is blank with nothing under the pointer: " + panel.HintForSelfTest());
         require(list.Selected < 0 || (list.Selected >= art._top && list.Selected < art._top + AreaSaveListArtLayout.ShownRows), "the selected row is shown");
+        // ARC-UI-3511: both windows draw the scroll bar (also with a few saves): its rectangle, a range of the rows less eleven and the arts loaded.
+        require(art._bar is { } bar && (bar.X, bar.Y, bar.Width, bar.Height) == AreaSaveListArtLayout.ScrollBar && bar.Maximum == AreaSaveListArtLayout.MaxScrollTop(list.Rows().Count)
+            && bar.Value == art._top, "ARC-UI-3511: the save window shows the scroll bar at the scroll top");
         await SaveListArtTextsForSmoke(require, Frames);
         require(list.SelectedEntry is not null || art.InfoTextsForSelfTest().Count == 0, "ARC-UI-067: with no save selected the preview shows no info");
         await Frames(2);
