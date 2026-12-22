@@ -3586,7 +3586,11 @@ size (`window-hud-resized.png`) and restores it (ARC-DEV-3412). Checked in a 1x 
 `MTL_HUD_ENABLED=1`; the 1280x800 and the resized 960x600 window each show the HUD at the right edge under the top bar). The
 placement divides the pixels by the layer's `contentsScale`, and `HudPosition` has unit tests for scale 2 and for resizes, but the
 captures on a Retina (2x) screen and after a move between screens are **not yet made**: the Mac the work ran on has only a 1x
-display (owner check, #3412). On that Mac the Ctrl+F load itself showed no HUD in the capture (#5334).
+display (owner check, #3412). The Ctrl+F load itself showed no HUD in the capture on that Mac once (#5334); rechecked on 2026-12-22
+(macOS 27.2.1, `metalperftrace setup --enable hud --pid`, two runs, 3 s settle) it shows the HUD at the same place, so the
+cause was not reproduced. With a capture folder the smoke now fails when `window-hud.png` equals `window-off.png`, so a load
+that exits 0 and changes nothing on screen is caught (any other change of the picture also passes: it is a floor, not a
+proof that the HUD is drawn).
 
 ## Verification and evidence status
 
