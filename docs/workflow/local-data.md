@@ -30,10 +30,10 @@ two months, so "30 d" close to the size means "all of it is new".
 checkout's `local/` and `local/steamwoven-ui/` and per place outside the checkout, with size on disk (as `du`), the
 bytes of files written within 30 days, the last write and the class. It runs from any worktree, reads only names and
 file metadata, and never writes, moves or deletes; APFS clones count in full in every copy, so a size can be more than
-deleting the folder frees; a missing folder is a normal state, and a folder it cannot read is
-named in its row. The class comes from the first matching pattern of the tracked
+deleting the folder frees; a missing folder is a normal state. Folders it
+cannot read are counted in the row that holds them, which then says that its size is incomplete. The class comes from the first matching pattern of the tracked
 [`local_audit_rules.json`](../../tools/local_dev/local_audit_rules.json); an entry without a rule prints as
-`unclassified`: give it a rule there, or treat it by R8. The tables below are the record of 2026-12-10 and are not
+`unclassified`: give it a rule there; only a task folder directly in `local/` falls under R8. The tables below are the record of 2026-12-10 and are not
 updated.
 
 ## Classes
