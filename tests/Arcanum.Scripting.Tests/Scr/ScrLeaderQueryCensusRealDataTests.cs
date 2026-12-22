@@ -28,19 +28,26 @@ public sealed class ScrLeaderQueryCensusRealDataTests
             foreach (var line in program.Lines)
             {
                 if (line.Condition.Type == ScrCatalogue.Condition.FollowingPc)
-                    rows.Add($"{Path.GetFileNameWithoutExtension(key)}|line {line.Number}|following|follower {(ScrFocusKind)line.Condition.Kind(0)}|leader {(ScrFocusKind)line.Condition.Kind(1)}");
+                    rows.Add($"{ScriptNumber(key)}|line {line.Number}|following|follower {(ScrFocusKind)line.Condition.Kind(0)}|leader {(ScrFocusKind)line.Condition.Kind(1)}");
                 foreach (var (side, clause) in new[] { ("true", line.OnTrue), ("false", line.OnFalse) })
                     if (clause.Type == ScrCatalogue.Action.MakeFollow)
-                        rows.Add($"{Path.GetFileNameWithoutExtension(key)}|line {line.Number}|make follow {side}|follower {(ScrFocusKind)clause.Kind(0)}|leader {(ScrFocusKind)clause.Kind(1)}");
+                        rows.Add($"{ScriptNumber(key)}|line {line.Number}|make follow {side}|follower {(ScrFocusKind)clause.Kind(0)}|leader {(ScrFocusKind)clause.Kind(1)}");
             }
         }
         foreach (var row in rows) Console.WriteLine("LEADER-CENSUS|" + row);
         Console.WriteLine($"LEADER-CENSUS|rows {rows.Count}");
-        // 148 rows: 126 following tests (the follower is the attachee in 88, the looped object in 20, the triggerer in 19; the leader is the player in 89, the triggerer in 34, the looped object in 4) and 22 make follows
-        // (the follower is the attachee in 20, the looped object in 1; the leader is the triggerer in 14, the looped object in 5, the player in 2), so a leader named by the triggerer or the looped object (an NPC when a companion triggers) is reached.
+        // 148 rows: 127 following tests (follower, leader): attachee-player 58, attachee-triggerer 29, triggerer-player 16, looped-player 15, looped-triggerer 5, triggerer-looped 3, attachee-looped 1; and 21 make follows:
+        // attachee-triggerer 14, attachee-looped 5, looped-player 1, attachee-player 1. A leader named by the triggerer or the looped object is the player or an NPC, so a leader of another map is reached when a carried companion is it.
         var groups = rows.GroupBy(row => string.Join('|', row.Split('|')[2].Replace("make follow true", "make follow").Replace("make follow false", "make follow"), row.Split('|')[3], row.Split('|')[4])).ToDictionary(g => g.Key, g => g.Count());
         Assert.AreEqual(148, rows.Count);
-        Assert.AreEqual(14, groups["make follow|follower Attachee|leader Triggerer"]);
-        Assert.AreEqual(29, groups["following|follower Attachee|leader Triggerer"]);
+        CollectionAssert.AreEquivalent(new Dictionary<string, int>
+        {
+            ["following|follower Attachee|leader Player"] = 58, ["following|follower Attachee|leader Triggerer"] = 29, ["following|follower Triggerer|leader Player"] = 16, ["following|follower CurrentLoopedObject|leader Player"] = 15,
+            ["following|follower CurrentLoopedObject|leader Triggerer"] = 5, ["following|follower Triggerer|leader CurrentLoopedObject"] = 3, ["following|follower Attachee|leader CurrentLoopedObject"] = 1,
+            ["make follow|follower Attachee|leader Triggerer"] = 14, ["make follow|follower Attachee|leader CurrentLoopedObject"] = 5, ["make follow|follower CurrentLoopedObject|leader Player"] = 1, ["make follow|follower Attachee|leader Player"] = 1,
+        }, groups);
     }
+
+    // The script's number only (the file name's leading digits), never its name.
+    private static string ScriptNumber(string key) => new(Path.GetFileNameWithoutExtension(key).TakeWhile(char.IsDigit).ToArray());
 }

@@ -820,7 +820,8 @@ public sealed class AreaHeartbeatScriptTests
     }
 
     // ARC-SCRIPT-2773 (tail of #1899): the use host of the shown map (1) runs a dying script whose triggerer is named by another map (7): a leader and a follower are one object by their id, not by their map. The installed
-    // scripts reach it: 29 following tests of the attachee against the triggerer and 14 make follows of the attachee under the triggerer (the census in ScrLeaderQueryCensusRealDataTests).
+    // scripts reach the pairs (the census in ScrLeaderQueryCensusRealDataTests). The use host joins at the make follow's line, so the session already answers a later following test; the run's own list of joins (InlineLeaders)
+    // is not told apart from it here, and the leader comparison is what these runs pin.
     private static bool DyingRun(int script, bool led, ScrObjectRef killer, out string detail, bool carried = false)
     {
         var flag = false; var text = "";
@@ -853,7 +854,7 @@ public sealed class AreaHeartbeatScriptTests
     [TestMethod]
     public void A_make_follow_names_its_follower_by_another_map_than_the_later_following_test()
     {
-        // The follower is the triggerer named by map 7, the later test names the same critter as the attachee of map 1 (the run's own join, applied after it).
+        // The follower is the triggerer named by map 7, the later test names the same critter as the attachee of map 1; the join applied at its line, a carried follower standing on the shown map.
         Assert.IsTrue(DyingRun(941, false, new(7, Entity(1)), out var detail, carried: true), "the same critter named by two maps: " + detail);
         Assert.IsFalse(DyingRun(941, false, new(7, Entity(3)), out _, carried: true), "another critter of the other map");
     }
