@@ -175,7 +175,7 @@ public sealed class AreaRestFlowTests
         // The cover is dropped first, so the light is not applied for a session that is gone.
         Assert.AreEqual("close-window, stopped, ended", live.Take());
         Assert.AreEqual(0d, live.Fade);
-        Assert.IsFalse(flow.Fade.Visible(live.NowMs));
+        Assert.IsFalse(flow.Fade.Visible());
 
         flow.Open();
         flow.Press(3);

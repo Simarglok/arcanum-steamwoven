@@ -89,6 +89,32 @@ public sealed class MapWindowLoadAllocationRealDataTests
         text.Append(CultureInfo.InvariantCulture, $"objects={area.Snapshot.Objects.Count};commands={area.Plan.Commands.Count};lit={area.Lighting is not null};");
         text.Append(CultureInfo.InvariantCulture, $"unlit={area.UnlitReason};local={area.Lighting?.Local?.ObjectLightCount};carried={area.Lighting?.CarriedLightFailure}");
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16];
-        return $"inputs={area.Snapshot.Inputs.Count} objects={area.Snapshot.Objects.Count} commands={area.Plan.Commands.Count} lit={area.Lighting is not null} hash={hash}";
+        return $"inputs={area.Snapshot.Inputs.Count} objects={area.Snapshot.Objects.Count} commands={area.Plan.Commands.Count} lit={area.Lighting is not null} hash={hash} deep={DeepHash(result, area)}";
+    }
+
+    /// <summary>ARC-WORLD-5149: a hash of the content the load keeps: every object's key, location, disposition and its direct and effective fields (slot,
+    /// presence, origin, number, fingerprint and element words), every terrain record, and the step evidence digest, so a change to how the build reads
+    /// can be shown to keep what it reads.</summary>
+    private static string DeepHash(TerrainLoadResult result, AreaLoadResult area)
+    {
+        var text = new StringBuilder();
+        foreach (var o in area.Snapshot.Objects)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"{o.Key}|{o.Type}|{o.PrototypeNumber}|{o.RawSha256}|{o.SemanticSha256}|{o.Scope}|{o.SerializedLocation}|{o.WorldX},{o.WorldY}|{o.Disposition}|{o.SchemaReady}{o.PlacementReady}{o.RequiredLayersReady}:");
+            foreach (var list in new[] { o.DirectFields, o.EffectiveFields })
+            {
+                foreach (var f in list)
+                {
+                    text.Append(CultureInfo.InvariantCulture, $"{f.Slot},{f.Presence},{f.Origin},{f.Number},{f.Fingerprint}");
+                    foreach (var e in f.Elements) { text.Append('['); text.Append(e.Key); foreach (var w in e.Words) { text.Append(','); text.Append(w); } text.Append(']'); }
+                    text.Append(';');
+                }
+                text.Append('/');
+            }
+            text.Append('\n');
+        }
+        foreach (var t in area.Snapshot.Terrain) text.Append(CultureInfo.InvariantCulture, $"{t.Key}|{t.RawArt}|{t.LookupArt}|{t.WorldX},{t.WorldY};");
+        text.Append("steps=").Append(result.AreaStepSnapshot?.InputIdentity.EvidenceSha256);
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16];
     }
 }

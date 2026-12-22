@@ -2,7 +2,8 @@
 name: steamwoven-look-reviewer
 description: Strict read-only review of an HD look - a composite, an in-game capture or a set of kit masters of the Steamwoven interface or the world in HD - against the original and the HD playbook, before it goes to the owner and before a look change merges. Use proactively for every new composite of an HD task. Give it the image paths, the issue number, the thread's claims about the images and the owner's earlier remarks.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: opus
+effort: low
 memory: user
 ---
 

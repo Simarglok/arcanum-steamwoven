@@ -86,7 +86,7 @@ public sealed partial class GameSessionOwner
     /// <summary>ARC-DEV-098: stores a global variable (SA13, 0x444C90). An index outside 0..1999 is <see cref="GameSessionFailure.InvalidScriptIndex"/>
     /// (the original reads and writes past the array, which the project does not reproduce); the same value is NoChange.</summary>
     public GameSessionMutationResult SetGlobalVariable(GameSessionVersion expected, int index, int value) =>
-        SetScript(expected, SessionScriptLimits.IsGlobalVariable(index), false, _scripts.GlobalVariables, index, value);
+        SetScript(expected, SessionScriptLimits.IsGlobalVariable(index), _scripts.GlobalVariables, index, value);
 
     /// <summary>ARC-DEV-098: PC variable <paramref name="index"/> of the hero (SA14, 0x444DB0), 0 until written and for a session without a hero (the
     /// accessor reads 0 on any object that is not a PC).</summary>
@@ -100,7 +100,7 @@ public sealed partial class GameSessionOwner
     /// <summary>ARC-DEV-098: stores a PC variable (SA14, 0x444DF0). A session without a hero is <see cref="GameSessionFailure.PcScriptsUnavailable"/>
     /// (the original ignores a write to an object that is not a PC); an index outside 0..65535 is <see cref="GameSessionFailure.InvalidScriptIndex"/>.</summary>
     public GameSessionMutationResult SetPcVariable(GameSessionVersion expected, int index, int value) =>
-        SetScript(expected, SessionScriptLimits.IsPcIndex(index), true, _hero?.PcVariables, index, value);
+        SetScript(expected, SessionScriptLimits.IsPcIndex(index), _hero?.PcVariables, index, value);
 
     /// <summary>ARC-DEV-098: PC flag <paramref name="flag"/> of the hero (SA14, 0x444E30): bit flag mod 32 of element flag / 32; false for a session
     /// without a hero.</summary>
@@ -151,7 +151,7 @@ public sealed partial class GameSessionOwner
     }
 
     // A PC store is the hero's, null without a hero (ARC-DEV-266); the global store is never null.
-    private GameSessionMutationResult SetScript(GameSessionVersion expected, bool inRange, bool pc, Dictionary<int, int>? store, int index, int value)
+    private GameSessionMutationResult SetScript(GameSessionVersion expected, bool inRange, Dictionary<int, int>? store, int index, int value)
     {
         ThrowIfDisposed();
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);

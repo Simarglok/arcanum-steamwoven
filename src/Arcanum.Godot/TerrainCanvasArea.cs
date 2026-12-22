@@ -152,17 +152,13 @@ public partial class TerrainCanvas
             if (_area is not null) ReleaseAreaHd(); // a map change releases the previous map's HD textures
         }
         lap?.Step("upright");
-        if (!ReferenceEquals(_area, plan) || _areaUpright is null)
+        // ARC-RENDER-5115: a new plan takes the indexes the load worker built (or builds them here when none were prepared).
+        if (!ReferenceEquals(_area, plan) || _areaUpright is null || _areaIndex is null)
         {
-            _areaUpright = new AreaUprightOrder(plan.Commands, plan.Chart);
-            _areaBodyIndex = new AreaVisibilityIndex(_areaUpright.BodyDestinations);
+            var indexes = AreaPlanIndexes.For(plan);
+            _areaUpright = indexes.Upright; _areaBodyIndex = indexes.BodyIndex; _areaFlat = indexes.Flat; _areaIndex = indexes.FlatIndex;
         }
         lap?.Step("index");
-        if (!ReferenceEquals(_area, plan) || _areaIndex is null)
-        {
-            _areaFlat = plan.Commands.Where(command => command.Phase < 4).ToArray();
-            _areaIndex = new AreaVisibilityIndex(_areaFlat.Select(command => command.Destination).ToArray());
-        }
         _plan = null; _staticPlan = null;
         _area = plan; _areaFrames = frames; _actorPlan = actor; _areaActorPlacement = placement; _textures = textures;
         lap?.Step("view");

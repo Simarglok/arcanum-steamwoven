@@ -152,12 +152,12 @@ public sealed class DiagnosticWorldPolicyTests
         var closed = new InputStateReducer().Reduce(raw with { KeyboardCamera = new(1, 0) }, new InputContext(Delta: .1, Modal: true) { KeyboardCameraFixedSign = true });
         Assert.IsFalse(closed.CameraActive); Assert.AreEqual(default(Vec2), closed.CameraPan);
         var follow = new CameraFollowEngine(); var bounds = new CameraBounds(new(0, 0), new(1000, 1000), new(200, 200), 1);
-        var manual = follow.Update(new(), new(500, 500), new(440, 440), default, default, bounds, true, true);
+        var manual = follow.Update(new(), new(500, 500), new(440, 440), default, bounds, true, true);
         Assert.AreEqual(CameraMode.Manual, manual.State.Mode); Assert.AreEqual(new Vec2(440, 440), manual.Center);
-        var held = follow.Update(manual.State, new(560, 560), manual.Center, default, default, bounds, true, false);
+        var held = follow.Update(manual.State, new(560, 560), manual.Center, default, bounds, true, false);
         Assert.AreEqual(new Vec2(440, 440), held.Center); Assert.IsFalse(held.State.RecenterArmed);
-        var neutral = follow.Update(held.State, new(560, 560), held.Center, default, default, bounds, false, false);
-        var resumed = follow.Update(neutral.State, new(560, 560), neutral.Center, default, default, bounds, true, false);
+        var neutral = follow.Update(held.State, new(560, 560), held.Center, default, bounds, false, false);
+        var resumed = follow.Update(neutral.State, new(560, 560), neutral.Center, default, bounds, true, false);
         Assert.AreEqual(new Vec2(560, 560), resumed.Center);
         var gate = new DiagnosticInputSafetyGate(); gate.ObserveCompleteFrame(true, false, true, true); Assert.IsFalse(gate.IsOpen);
         gate.ObserveCompleteFrame(true, false, true, false); gate.ObserveCompleteFrame(true, false, true, true); Assert.IsFalse(gate.IsOpen);

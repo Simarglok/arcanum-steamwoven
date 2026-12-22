@@ -33,7 +33,7 @@ public partial class ViewerToolsApp
         KitLensRingColour = new(0.95f, 0.6f, 0.75f),
         KitRing = new(0.4f, 0.95f, 0.05f), KitRingPressed = new(0.95f, 0.05f, 0.2f), KitRingHover = new(0.05f, 0.95f, 0.3f);
 
-    /// <summary>The synthetic kit: part, master size and colour. The strips are the manifest's provisional 150 and 570 px; the caps are 120 px wide.</summary>
+    /// <summary>The synthetic kit: part, master size and colour. The strips are the decided 150 and 570 px (SWI-LAY-10); the caps are 120 px wide.</summary>
     private static IReadOnlyList<(string Id, int Width, int Height, Color Colour)> SyntheticKitParts { get; } =
     [
         ("board.inttop", 2880, 150, KitTop), ("board.intbotom", 2880, 570, KitBottom),
@@ -63,7 +63,7 @@ public partial class ViewerToolsApp
         ("sheet.char_spells", 846, 1170, KitSpellsSheet), ("sheet.scheme_rot", 846, 1170, KitSchemesSheet),
         // ARC-UI-3037: the logbook's two pieces and the schematic window's backdrop.
         ("backdrop.logbooks_side", 594, 1440, KitLogSide), ("backdrop.book_main", 2286, 1440, KitLogBook), ("backdrop.schematic_base", 2880, 1440, KitSchematic),
-        // ARC-UI-3038: the save and load screen's two strips (the provisional 150 and 570 px) and its body.
+        // ARC-UI-3038: the save and load screen's two strips (the decided 150 and 570 px) and its body.
         ("board.charcreatetopbar", 2880, 150, KitSaveTop), ("backdrop.saveloadbackground", 2880, 1440, KitSaveBody), ("board.charcreatebottombar", 2880, 570, KitSaveBottom),
         // ARC-UI-3039: the pre-made browser's body (its strips are the save screen's).
         ("backdrop.pregencharacterbase", 2880, 1440, KitPremadeBody),
@@ -599,7 +599,7 @@ public partial class ViewerToolsApp
     /// under it, the window draws no frame art of its own (art 138), and the frame, the map view's hole and the lens read back by pixel: a bare piece of the frame is the kit's colour, the view's and the lens's squares are not. With the part missing
     /// (<paramref name="withoutMap"/>, at the first size) the window keeps its own art and no kit piece is resident; the window closed leaves no trace of the part (SWI-RUN-5).
     /// </summary>
-    private async Task CheckKitWorldMapAsync(string tag, SteamwovenHudPlan plan, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require, Action? withoutMap, Action restore)
+    private async Task CheckKitWorldMapAsync(string tag, SteamwovenHudPlan plan, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require, Action? withoutMap, Action restore, Vector2I size = default)
     {
         OpenWorldMap(); await frames(4);
         if (!WorldMapOpen || _worldMapPanel?._artView is not { } view) { GD.Print($"ARC-UI-3036 steamwoven {tag} the world map did not open here (not checked)"); if (WorldMapOpen) CloseWorldMapByPlayer(); return; }
@@ -638,7 +638,10 @@ public partial class ViewerToolsApp
                     }
                 require(found, $"[{tag}] the {name} writes the compass letter {letter} near ({cx}, {cy}) of the window");
             }
-            if (kind == AreaWorldMapKind.Map) await CaptureHudAsync("steamwoven-" + tag + "-kit-map", frames);
+            // ARC-UI-5204: the compass (not in the continent view) and the Travel button (the walkable map and the town map) are the kit's faces where the window shows them.
+            require(view._rings._shown.Contains(AreaWorldMapArtLayout.CompassArt) == view.Shown(AreaWorldMapArtButton.Compass) && view._rings._shown.Contains(AreaWorldMapArtLayout.TravelArt) == view.Shown(AreaWorldMapArtButton.Travel),
+                $"[{tag}] the {name}'s compass and Travel buttons are the kit's faces where shown (the layer shows {string.Join(",", view._rings._shown)}, Travel shown {view.Shown(AreaWorldMapArtButton.Travel)})");
+            if (kind == AreaWorldMapKind.Map) { await CaptureHudAsync("steamwoven-" + tag + "-kit-map", frames); if (BigButtonsOn && size != default) await CheckKitWorldMapBigButtonsAsync(tag, size, panel, view, frames, require); }
             else if (kind == AreaWorldMapKind.Continent) await CaptureHudAsync("steamwoven-" + tag + "-kit-continent", frames);
             else await CaptureHudAsync("steamwoven-" + tag + "-kit-town", frames);
         }
@@ -732,7 +735,7 @@ public partial class ViewerToolsApp
     /// ARC-UI-3032 (AC2): the real loot window over the kit background: a junk pile of the hero's dropped coin is opened in the loot window and the window draws neither of its background arts (234 and 221) and takes both doll covers
     /// from the kit; with the kit background gone it draws the arts again and no cover. The step is skipped, and says so, when the smoke's hero has no coin to drop, no known tile or the original arts do not read (the loot look).
     /// </summary>
-    private async Task CheckKitLootWindowAsync(string tag, AreaGameBarPanel panel, string root, Func<int, Task> frames, Action<bool, string> require)
+    private async Task CheckKitLootWindowAsync(string tag, AreaGameBarPanel panel, string root, Func<int, Task> frames, Action<bool, string> require, Vector2I size = default)
     {
         var (pile, goldBefore, skip) = DropGoldPile();
         if (skip is null)
@@ -789,11 +792,14 @@ public partial class ViewerToolsApp
                 // ARC-UI-3347: the arrange button is the kit's in every loot window, the hero's doll and bag buttons where the window shows them.
                 require(area.RingsShownForSelfTest().Contains(340) && (!area.HeroTogglesShown || (area.RingsShownForSelfTest().Contains(338) && area.RingsShownForSelfTest().Contains(339))),
                     $"[{tag}] the loot window's ringed buttons are the kit's (from the kit {string.Join(",", area.RingsShownForSelfTest())}, hero toggles {area.HeroTogglesShown})");
+                // ARC-UI-5204: Take all is the kit's face wherever the window shows it (the steal window has none).
+                require(area.RingsShownForSelfTest().Contains(AreaLootArtLayout.TakeAllArt) == AreaLootArtLayout.TakeAllShown(area.Mode), $"[{tag}] the loot window's Take all is the kit's face (from the kit {string.Join(",", area.RingsShownForSelfTest())})");
                 // The hero's doll cover shows on a pile too (only the body's doll view needs a body), so it is asserted positively.
                 require(!area.HeroDoll || covers.Contains(341), $"[{tag}] the hero's doll cover is the kit's when its view is on (kit covers {string.Join(",", covers)})");
                 require(covers.Contains(349) == area.BodyDoll && covers.Contains(341) == area.HeroDoll, $"[{tag}] the doll covers it draws are the kit's (kit covers {string.Join(",", covers)}, body doll {area.BodyDoll}, hero doll {area.HeroDoll})");
                 RequireOneLensRing(tag, "loot", true, require);
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-open", frames);
+                if (BigButtonsOn && size != default) await CheckKitLootTakeAllAsync(tag, size, panel, area, frames, require);
                 // ARC-UI-3147: the fixture and grid parts are resident while the loot window is open and gone with it.
                 require(ResidentFixtureOrGrid().Count > 0, $"[{tag}] the open loot window holds its fixture and grid parts resident");
                 EndInventory();
@@ -1711,7 +1717,7 @@ public partial class ViewerToolsApp
                 require(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Loot && AreaGameBarPanel.KitCover(349) is not null && AreaGameBarPanel.KitCover(341) is not null,
                     $"[{tag}] the loot window's kit background and both doll covers are published for the window over it");
                 require(SteamwovenKitStoreProbes.ResidentForSelfTest().Count(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)) == 4, $"[{tag}] the loot window holds its two pieces and its two covers");
-                await CheckKitLootWindowAsync(tag, panel, root, frames, require);
+                await CheckKitLootWindowAsync(tag, panel, root, frames, require, size);
                 _smokeKitBackdrop = null;
                 await frames(3);
                 require(AreaGameBarPanel.KitBackgroundWindow is null && AreaGameBarPanel.KitCover(349) is null && !SteamwovenKitStoreProbes.ResidentForSelfTest().Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)),
@@ -1844,7 +1850,8 @@ public partial class ViewerToolsApp
                 SteamwovenKitStore.UseRoot(root);
                 panel.Relayout();
                 await frames(4);
-                await CheckKitWorldMapAsync(tag, plan, panel, frames, require, first ? () => { Ensure("nomap", noMapRoot, step, "backdrop.mapmain"); SteamwovenKitStore.UseRoot(noMapRoot); } : null, () => SteamwovenKitStore.UseRoot(root));
+                await CheckKitWorldMapAsync(tag, plan, panel, frames, require, first ? () => { Ensure("nomap", noMapRoot, step, "backdrop.mapmain"); SteamwovenKitStore.UseRoot(noMapRoot); } : null, () => SteamwovenKitStore.UseRoot(root), size);
+                if (BigButtonsOn) await CheckKitWeaponButtonAsync(tag, size, panel, frames, require);
                 await CaptureHudAsync("steamwoven-" + tag, frames);
                 if (size == new Vector2I(2560, 1440))
                 {

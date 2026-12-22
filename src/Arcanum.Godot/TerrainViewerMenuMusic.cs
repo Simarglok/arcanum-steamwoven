@@ -31,7 +31,8 @@ public partial class TerrainViewerApp
     /// <summary>Starts the menu's music (once per menu): the pair of the game init's opening map and start sector, through the scheme player.</summary>
     private void StartMenuMusic()
     {
-        if (_menuMusic is not null || _audio is null || AreaSoundCatalog() is not { } catalog) return;
+        // ARC-UI-3507: the menu opens under the start-up picture and movie 8 now; its song starts when the movies end (EndMovies).
+        if (_movieActive || _menuMusic is not null || _audio is null || AreaSoundCatalog() is not { } catalog) return;
         using var span = PerfProbe.Enabled ? PerfProbe.Span("menu.music") : default;
         var (_, maps) = SoundWorld();
         if (maps is null || MainMenuSound.Choose(maps) is not { } place) return;

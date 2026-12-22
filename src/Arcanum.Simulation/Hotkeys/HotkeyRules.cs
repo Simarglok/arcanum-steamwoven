@@ -73,7 +73,7 @@ public static class HotkeyRules
     /// <summary>The weapon slot the type-4 branch and a weapon's wear use (1004).</summary>
     public const int WeaponSlot = 1004;
 
-    /// <summary>The key handler's test before 0x57F1D0 (0x54DE50): a press (byte +0xC 0, F1), no other critter's turn in a turn-based round
+    /// <summary>The key handler's test before 0x57F1D0 (0x54DE50): the key's record byte +0xC is 0, which is the key release (F1; the original acts on the release, the viewer calls this on the key press with the same end state, VC58; <paramref name="pressed"/> is that byte test), no other critter's turn in a turn-based round
     /// and the condition 0x566EF0 false (<paramref name="blocked"/>); 0x57F1D0 then skips an entry being dragged or empty.</summary>
     [OriginalFunction(0x57F1D0, OriginalFunctionScope.Partial)]
     public static bool KeyActivates(bool pressed, bool otherCritterActs, bool blocked, HotkeyEntry entry, bool dragging) =>

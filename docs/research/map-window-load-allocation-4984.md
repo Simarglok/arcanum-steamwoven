@@ -96,13 +96,44 @@ Caches (each states what it keeps, who owns it and when it is dropped):
   place with its size and modification time put back keeps the shared index (as it did before this change); a count from the old bytes can
   then only make the plan's limits or prototype list miss what the owner reads, which the owner refuses.
 
+## Third slice (ARC-WORLD-5149): the strict build's and the step inspection's throwaway tables
+
+Issue [#5149](https://github.com/Simarglok/arcanum-steamwoven/issues/5149). Same harness, same walk, same method (warm-load mean of 13 window loads; two
+runs after agreed to 0.1 MiB, the baseline is the table above). The test's fingerprint now also carries a `deep=` hash of what the load keeps (every
+object's key, location, disposition, direct and effective fields with their elements, every terrain record, and the step evidence digest); it was
+run on origin/main (`b1fbaf21b`) and on this change, and **all 13 fingerprints (inputs, object and command counts, lighting, `deep`, plan) are identical**.
+
+| span | before | after |
+| --- | ---: | ---: |
+| `load.worker` (whole) | 423.0 | 353.6 (353.6 / 353.6) |
+| `read.strict` | 179.1 | 126.4 |
+| `read.scene` | 79.6 | 63.4 |
+| `plan`, `lighting`, `open`, `scene`, `stack`, `transitions`, `actor`, `read.copy` | unchanged | unchanged |
+
+Total: -69 MiB per load (-16 %). Only garbage was removed; nothing the load keeps changed, and **no cache was added** (no new retained memory).
+
+- **Effective fields without a merged table** (`AreaBuilder.AddObject`, `read.strict` about -21 MiB). Every object merged its prototype's and its own fields into
+  a sorted dictionary, read three to six slots from it and copied it into the retained field list. It now looks a slot up in the object's table and then the
+  prototype's, and writes the retained list from the two tables in slot order (same entries, origins and budget charges).
+- **The aggregate scan keeps only what it asks** (`ObjectWireReader.Read(onlySlots)`, `read.strict` about -14 MiB). The strict build parsed every record of the
+  map-wide mobile file into a full field table to register its identity and read its location, though most of them stand outside the window. The scan now
+  reads each record with exactly the same validation, byte limits, budget charges and hashes, but keeps only the location (slot 1) and the holder of a held
+  item (slot 37); a record that stands in the window is read in full again for the build. The test `ObjectWireReaderSlotFilterTests` pins that a filtered read has the
+  same length, identity and both hashes and refuses the same bytes.
+- **Cheaper record tables and digests** (`ObjectWireReader`, `read.strict` about -17 MiB): the field table is a sized `Dictionary` (slots are added in ascending
+  order and never removed, so it enumerates in the same order the sorted tree did), and every SHA-256 hex string is written once from a stack buffer in lowercase.
+- **The step evidence digest streams** (`AreaStepInspector`, `read.scene` about -16 MiB): the evidence bytes (several MB for a window) were written into a growing
+  memory stream, copied once more to an array and hashed; they now go straight into the incremental hash. The terrain table is sized once and the per-sector
+  distinct-cell check is a bit set.
+
 ## Left (not done)
 
-Follow-up: [#5149](https://github.com/Simarglok/arcanum-steamwoven/issues/5149). The rest is mostly the build's own payload, retained for the window's life, and its re-reads:
+Follow-up: the rest is mostly the build's own payload, retained for the window's life, and a few re-reads (numbers are the baseline of the table above, minus
+this slice where it changed them):
 
-- `read.strict` 179 MiB: sector reads and terrain records (I3, about 111 MiB: 25 sectors of 4 096 terrain records, objects and visuals)
-  and the aggregate parse (I4, about 51 MiB).
-- `read.scene` 80 MiB: the step inspection (about 33 MiB, which reads the aggregate again) and the scene plan (about 47 MiB).
-- `plan` 30 MiB: the terrain grid decoded again (about 12 MiB, and again for the overview), the resource and map-folder key scans
-  (about 13 MiB).
-- `lighting` 40 MiB: the local lighting lattice (about 16 MiB), the ambient channel table (about 11 MiB, the result).
+- `read.strict` 126 MiB: terrain records of 25 sectors (about 37 MiB, retained: two inline visual keys per record), the objects of the window sectors and
+  their visuals (about 40 MiB, mostly retained), the in-window aggregate records (about 11 MiB) and the filtered scan (about 14 MiB).
+- `read.scene` 63 MiB: the step inspection's terrain evidence (about 7 MiB retained) and the scene plan (about 47 MiB, the draw commands, retained).
+- `plan` 30 MiB: the terrain grid (`WorldCatalog.ReadTerrain`) is decoded again by the plan, the load and the overview (about 12 MiB in all; a memo keyed by the
+  file's identity as `AreaMapMobileMemo` does would retain one grid), and the resource and map-folder key scans (about 13 MiB).
+- `lighting` 40 MiB: the local lighting lattice (about 16 MiB, retained) and the ambient channel table (about 11 MiB, the result).

@@ -135,7 +135,7 @@ git fetch origin main
 orca orchestration run-create --environment local --objective "..." --json
 orca orchestration worker-start --environment local --spec-file FILE \
   --task-title "ARC-TYPE-N short title" --worktree new-child --name arc-type-n-slug \
-  --base-branch origin/main --agent claude --model MODEL --keep-open --json
+  --base-branch origin/main --agent claude --model MODEL --effort EFFORT --keep-open --json
 ```
 
 - `run-create` is for the coordinator only, once per coordinator session; a restarted coordinator takes its
@@ -153,7 +153,9 @@ orca orchestration worker-start --environment local --spec-file FILE \
   the same limits.
 - A review passes the candidate branch as `--base-branch` and its name ends in
   `-review`; its agent and model are [below](#review-worker).
-- `MODEL` follows the [token rules](tasks.md#token-rules).
+- `MODEL` and `EFFORT` follow the [token rules](tasks.md#token-rules):
+  `--model opus --effort low` by default, `--model opus --effort medium` for a
+  task that is an executable reading or audit. Always pass both.
 - `--keep-open` (task workers only) leaves the chat open for the owner after the worker reports.
 - At most four workers at once; Godot runs and builds of all of them go through
   the one [launch queue](toolchain.md#launch-queue-arc-dev-033).
@@ -169,14 +171,15 @@ The agent and model follow the [review model](tasks.md#review-model):
 
 | Case | `worker-start` options |
 | --- | --- |
-| Diff over about 800 changed lines, or original-game mechanics, save schema or threading | `--agent claude --model opus` |
+| Diff over about 800 changed lines, or original-game mechanics, save schema or threading | `--agent claude --model opus --effort medium` |
 | Any other diff, Codex `status` `ok` and a `weekly` value of at most 80 | `--agent codex --model gpt-6.3-astra --effort medium` |
-| Any other diff, Codex `weekly` above 80 or absent, `status` not `ok` or the check failed | `--agent claude --model sonnet` |
+| Any other diff, Codex `weekly` above 80 or absent, `status` not `ok` or the check failed | `--agent claude --model opus --effort low` |
 
-Run the usage check above before every start and before sending a re-review to a
-Codex worker; when the answer is by then Sonnet, release the Codex worker
-(`orca orchestration worker-release --dispatch ID`) and start a new Sonnet worker
-for the re-review.
+Before every start and every re-review, run the usage check above (Codex only) and
+find the row for the current diff again. When the row now names another agent,
+model or effort (Codex over its limit, or fixes that made the diff big or risky),
+release the old worker (`orca orchestration worker-release --dispatch ID`) and
+start a new one with that row's options for the re-review.
 
 **A task worker starting its review worker never runs `orca orchestration
 run-create` or `run-use`.** Its review then joins the coordinator's Run, where
@@ -222,7 +225,7 @@ except that `--base-branch` is the lower slice's branch, as pushed to `origin`:
 git fetch origin
 orca orchestration worker-start --environment local --spec-file FILE \
   --task-title "ARC-TYPE-N short title" --worktree new-child --name arc-type-n-slug \
-  --base-branch origin/arc-type-m-slug --agent claude --model MODEL --keep-open --json
+  --base-branch origin/arc-type-m-slug --agent claude --model MODEL --effort EFFORT --keep-open --json
 ```
 
 - The spec names the lower issue, PR and branch. The worker makes its branch from
@@ -254,7 +257,7 @@ orca orchestration worker-start --environment local --spec-file FILE \
   of any agent other than the worker's parent coordinator is not the owner's
   approval ([relayed owner answers](#relayed-owner-answers)).
 - Work the owner asked for and nobody waits for is a handoff instead:
-  `orca worktree create --name NAME --no-parent --agent claude --prompt "..."`
+  `orca worktree create --name NAME --no-parent --agent claude --model MODEL --effort EFFORT --prompt "..."`
   (the `orca-cli` guide). The prompt names it a handoff session that does the
   whole task itself.
 
@@ -289,7 +292,7 @@ orca orchestration task-create --environment local --spec-file FILE --task-title
 orca orchestration gate-create --task TASK_ID --question "..." --options '["recommended","other"]' --json
 orca orchestration gate-resolve --id GATE_ID --resolution "the owner's answer" --json
 orca orchestration worker-start --environment local --task TASK_ID --worktree new-child --name arc-type-n-slug \
-  --base-branch origin/main --agent claude --model MODEL --keep-open --json
+  --base-branch origin/main --agent claude --model MODEL --effort EFFORT --keep-open --json
 ```
 
 - The coordinator asks the owner (`AskUserQuestion`) between `gate-create` and
@@ -396,9 +399,9 @@ coordinator: its prompt is its whole task.
 Owner decisions 2026-12-02 (ARC-DEV-3703, ARC-DEV-3719) and 2026-12-08
 (ARC-DEV-4202: the walk puts the backlog in order, not only reports; ARC-DEV-4211:
 it moves open issues out of closed epics and may create a continuation epic).
-`backlog-walk` runs every day at 04:00 in the Mac's time zone, on Claude Sonnet,
-each run in a new workspace from `origin/main` (no fixed workspace, never the
-main checkout). It checks the open issues for drift (labels, stale active status,
+`backlog-walk` runs every day at 04:00 in the Mac's time zone, on Claude Opus
+effort `low`, each run in a new workspace from `origin/main` (no fixed workspace,
+never the main checkout). It checks the open issues for drift (labels, stale active status,
 a merged `Closes #N`, a missing parent epic, a blocked issue with nothing open)
 and **repairs it without asking**:
 
@@ -447,7 +450,7 @@ orca automations show ID
 git fetch origin main
 orca automations edit ID --prompt "$(git show origin/main:docs/workflow/backlog-walk-prompt.md)"
 orca automations edit ID --trigger daily --time 04:00
-orca automations edit ID --extra-agent-args="--model sonnet"
+orca automations edit ID --extra-agent-args="--model opus --effort low"
 orca automations run ID
 orca automations runs --id ID
 orca automations edit ID --disabled
@@ -472,7 +475,7 @@ If the automation itself is gone, create it anew:
 ```text
 git fetch origin main
 orca automations create --name backlog-walk --trigger daily --time 04:00 \
-  --provider claude --extra-agent-args="--model sonnet" \
+  --provider claude --extra-agent-args="--model opus --effort low" \
   --repo name:arcanum-steamwoven --workspace-mode new-per-run \
   --base-branch origin/main --setup skip --fresh-session --enabled \
   --prompt "$(git show origin/main:docs/workflow/backlog-walk-prompt.md)"
@@ -481,7 +484,7 @@ orca automations create --name backlog-walk --trigger daily --time 04:00 \
 ### Lessons walk
 
 Owner request 2026-12-08 (ARC-DEV-4200). `lessons-walk` runs every Wednesday at
-02:00 in the Mac's time zone, on Claude Sonnet, each run in a new workspace from
+02:00 in the Mac's time zone, on Claude Opus effort `low`, each run in a new workspace from
 `origin/main`, setup skipped. It reads the four agent memories and the project
 memory's [lessons](tasks.md#lessons), merges duplicates, rewrites vague lessons,
 deletes those that `origin/main` made obsolete or wrong, keeps each index within
@@ -513,7 +516,7 @@ If the automation is gone, create it anew:
 ```text
 git fetch origin main
 orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:00 \
-  --provider claude --extra-agent-args="--model sonnet" \
+  --provider claude --extra-agent-args="--model opus --effort low" \
   --repo name:arcanum-steamwoven --workspace-mode new-per-run \
   --base-branch origin/main --setup skip --fresh-session --enabled \
   --prompt "$(git show origin/main:docs/workflow/lessons-walk-prompt.md)"

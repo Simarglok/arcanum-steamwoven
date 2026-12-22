@@ -50,7 +50,7 @@ public partial class ViewerToolsApp
                 $"entering button {b} names it: '{log.PaneNameForSelfTest()}' wanted '{texts.SkillButtonName(b)}'");
         }
 
-        await CaptureSkillPaneAsync(view!, centres[1], frames, hover);
+        await CaptureSkillPaneAsync(centres[1], frames, hover);
         foreach (var held in new[] { SkillBarButton.Prowling, SkillBarButton.PickPocket, SkillBarButton.DisarmTraps, SkillBarButton.Repair })
             await CaptureHeldIconAsync($"skill-{held}", view!.ButtonControlForSelfTest((int)held), () => view!.ButtonArtForSelfTest((int)held), frames);
 
@@ -155,7 +155,7 @@ public partial class ViewerToolsApp
         GD.Print($"ARC-UI-1113 native-smoke skill-pane PASS {string.Join("; ", outcomes)}");
     }
 
-    private async Task CaptureSkillPaneAsync(AreaSkillBarView view, Vector2 pickPocket, Func<int, Task> frames, Action<Vector2, Vector2?> hover)
+    private async Task CaptureSkillPaneAsync(Vector2 pickPocket, Func<int, Task> frames, Action<Vector2, Vector2?> hover)
     {
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_SKILLPANE_CAPTURE") is not { Length: > 0 } capture) return;
         var strip = _gameBarPanel!.StripRectForSelfTest(AreaBarStrip.Bottom);

@@ -23,7 +23,7 @@ public sealed class ScrFollowerFocusTests
         public int? WieldedItemName(ScrObjectRef obj, int location) => null;
         public bool HasReputation(ScrObjectRef obj, int reputation) => false;
         public int? ObjectType(ScrObjectRef obj) => null;
-        public int? AreaOf(ScrObjectRef obj) => null;
+        public int? AreaOf(ScrObjectRef _) => null;
         public HashSet<ScrObjectRef> Dead { get; } = [];
         public bool? IsDead(ScrObjectRef obj) => Dead.Contains(obj);
         public bool? IsSwitchedOff(ScrObjectRef obj) => false;

@@ -174,7 +174,7 @@ public static class SessionEquipmentFacts
                 MaxHitPoints = checked((int)maxHp),
                 HitPoints = checked((int)(maxHp - common.HitPointDamage)),
                 UsesShieldLocation = fields.Generic is { } generic && (generic.Flags & TorchShieldFlag) != 0,
-                Weapon = fields.Weapon is { } w ? Weapon(w, item) : null,
+                Weapon = fields.Weapon is { } w ? Weapon(w) : null,
                 Armor = fields.Armor is { } a ? Armor(a, item) : null,
             };
         }
@@ -182,7 +182,7 @@ public static class SessionEquipmentFacts
         return EquipmentRules.IsValid(result) ? result : null;
     }
 
-    private static EquipmentWeapon Weapon(Arcanum.Data.Combat.CombatWeaponFields w, Arcanum.Data.Combat.CombatItemFields item)
+    private static EquipmentWeapon Weapon(Arcanum.Data.Combat.CombatWeaponFields w)
     {
         DamageRange Range(int i) => new(w.Damage[i].Minimum, w.Damage[i].Maximum);
         var flags = w.Flags;

@@ -27,7 +27,7 @@ public sealed class AreaItemScriptHandUpOrderRealDataTests
 {
     private sealed record Installed(AreaSnapshot Snapshot, AreaObjectRecord Row, string Entity, SessionItemFacts Facts);
 
-    private static Installed? Find(string root, ScriptContent content, int prototype, int point, int script)
+    private static Installed? Find(string root, int prototype, int point, int script)
     {
         (string Map, long X, long Y)? at = null;
         using (var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!)
@@ -88,7 +88,7 @@ public sealed class AreaItemScriptHandUpOrderRealDataTests
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in hand-up order check; this is not a synthetic pass."); return; }
         using var content = ConversationSessionFixture.Scripts(root);
-        var item = Find(root, content, 6050, SessionScriptPoint.WieldOff, 30077);
+        var item = Find(root, 6050, SessionScriptPoint.WieldOff, 30077);
         Assert.IsNotNull(item);
         var twin = Twin(item.Row);
         var (session, inventory, shown, damaged) = World(item, twin, item.Facts, content, Effects(root), []);
@@ -153,7 +153,7 @@ public sealed class AreaItemScriptHandUpOrderRealDataTests
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT")!;
         using var content = ConversationSessionFixture.Scripts(root);
-        var item = Find(root, content, 6050, SessionScriptPoint.WieldOff, 30077);
+        var item = Find(root, 6050, SessionScriptPoint.WieldOff, 30077);
         Assert.IsNotNull(item);
         var (session, inventory, _, damaged) = World(item, Twin(item.Row), item.Facts, content, Effects(root), []);
         using var owned = session;
@@ -200,7 +200,7 @@ public sealed class AreaItemScriptHandUpOrderRealDataTests
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in hand-up order check; this is not a synthetic pass."); return; }
         using var content = ConversationSessionFixture.Scripts(root);
-        var item = Find(root, content, 6054, SessionScriptPoint.InsertItem, 1239);
+        var item = Find(root, 6054, SessionScriptPoint.InsertItem, 1239);
         Assert.IsNotNull(item);
         var scenery = item.Snapshot.Objects.Where(o => o.Type == (int)SessionResidentKind.Scenery).ToArray();
         // The following move: a second item of the same row with the installed wield-on 30051 on point 24 in place of the insert-item script.

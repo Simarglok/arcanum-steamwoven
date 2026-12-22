@@ -154,7 +154,7 @@ public sealed class AreaRestTests
     {
         var fade = new AreaRestFade();
         Assert.AreEqual(0.0, fade.Alpha(0));
-        Assert.IsFalse(fade.Visible(0));
+        Assert.IsFalse(fade.Visible());
         fade.Out(1_000);
         Assert.AreEqual(0.0, fade.Alpha(1_000));
         Assert.AreEqual(1.0 / 48, fade.Alpha(1_000 + 2000 / 48 + 1), 1e-12);
@@ -163,12 +163,12 @@ public sealed class AreaRestTests
         Assert.AreEqual(1.0, fade.Alpha(9_999));
         fade.Tick(9_999);
         Assert.AreEqual(1.0, fade.Alpha(20_000));
-        Assert.IsTrue(fade.Visible(20_000));
+        Assert.IsTrue(fade.Visible());
         fade.In(20_000);
         Assert.AreEqual(0.5, fade.Alpha(21_000), 1e-12);
         Assert.AreEqual(0.0, fade.Alpha(22_000));
         fade.Tick(22_000);
-        Assert.IsFalse(fade.Visible(22_000));
+        Assert.IsFalse(fade.Visible());
         // A stop before the fade-out finished fades in from the cover it had reached.
         fade.Out(30_000);
         fade.In(31_000);

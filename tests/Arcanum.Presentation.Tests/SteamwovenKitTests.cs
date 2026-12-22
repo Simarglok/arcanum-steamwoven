@@ -546,8 +546,13 @@ public sealed class SteamwovenKitTests
     public void The_ringed_buttons_are_the_plates_of_the_ring_kit_and_take_the_states_the_set_holds()
     {
         // ARC-UI-3347: the manifest rows of #3270 (tools/steamwoven_ui/ring_kit.py), plate.<name> by art; the sheet's plus and minus are not among them (#3321 draws them into the sheet's sockets).
-        CollectionAssert.AreEquivalent(new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824, 321, 323 }, SteamwovenKitTable.RingFaces.Keys.ToArray());
-        Assert.AreEqual(14, SteamwovenKitTable.RingFaces.Values.Distinct().Count());
+        // ARC-UI-5204 adds the world map's Travel 813 and compass 139, the weapon button 563 and Take all 808 (big_button_kit.py, #3271).
+        CollectionAssert.AreEquivalent(new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824, 813, 139, 563, 808, 321, 323 }, SteamwovenKitTable.RingFaces.Keys.ToArray());
+        Assert.AreEqual(12 + 4 + 2, SteamwovenKitTable.RingFaces.Values.Distinct().Count());
+        Assert.AreEqual("plate.maptravelbut", SteamwovenKitTable.RingFaces[813]);
+        Assert.AreEqual("plate.navbutton", SteamwovenKitTable.RingFaces[139]);
+        Assert.AreEqual("plate.magickweapon_butt", SteamwovenKitTable.RingFaces[563]);
+        Assert.AreEqual("plate.takeallbutt", SteamwovenKitTable.RingFaces[808]);
         // ARC-UI-5203: the menu strips' Next 321 and Back 323 (tools/steamwoven_ui/big_button_kit.py).
         Assert.AreEqual("plate.nextbut", SteamwovenKitTable.RingFaces[321]);
         Assert.AreEqual("plate.backbut", SteamwovenKitTable.RingFaces[323]);
@@ -563,6 +568,24 @@ public sealed class SteamwovenKitTests
         Assert.IsNull(arrange.Hover);
         // A button the set has no idle face for keeps its own art.
         Assert.IsNull(SteamwovenKitComposer.RoundFace(set, 824));
+    }
+
+    [TestMethod]
+    public void The_big_round_buttons_take_the_states_their_art_has_frames_for()
+    {
+        // ARC-UI-5204: the parts of big_button_kit: 813 and 139 have an idle and a pressed face (two frames), 563 and 808 an idle, a pressed and a hover face (three); the glyph part is empty and never asked for.
+        var set = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.maptravelbut", 102, 102), new("plate.maptravelbut_pressed", 102, 102), new("plate.navbutton", 81, 81), new("plate.navbutton_pressed", 81, 81),
+            new("plate.magickweapon_butt", 63, 66), new("plate.magickweapon_butt_pressed", 63, 66), new("plate.magickweapon_butt_hover", 63, 66), new("plate.takeallbutt", 93, 90), new("plate.takeallbutt_pressed", 93, 90), new("plate.takeallbutt_hover", 93, 90)]);
+        foreach (var (art, hover) in new[] { (813, false), (139, false), (563, true), (808, true) })
+        {
+            var face = SteamwovenKitComposer.RoundFace(set, art)!;
+            Assert.IsNotNull(face.Pressed, $"art {art} pressed");
+            Assert.AreEqual(hover, face.Hover is not null, $"art {art} hover");
+        }
+        // The Travel button's idle face alone is a face; a pressed face of another size is not taken (the idle face shows).
+        var odd = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.maptravelbut", 102, 102), new("plate.maptravelbut_pressed", 90, 90)]);
+        Assert.IsNull(SteamwovenKitComposer.RoundFace(odd, 813)!.Pressed);
+        Assert.IsNull(SteamwovenKitComposer.RoundFace(odd, 139));
     }
 
     [TestMethod]

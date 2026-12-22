@@ -27,7 +27,9 @@ public static class SpellCostRules
     /// <summary>The character points one spell rank costs to learn and refunds when unlearned (learning, unlearning, auto-level
     /// and the spell UI ask it): 1 for every spell.</summary>
     [OriginalFunction(0x4B1650, OriginalFunctionScope.Full)]
+    #pragma warning disable IDE0060 // kept (ARC-DEV-3397): 0x4B1650 takes the spell and costs 1 for every spell; the shape is the original's
     public static int RankPointCost(int spell) => 1;
+    #pragma warning restore IDE0060
 
     /// <summary>The cost a cast is charged at BEGIN: <paramref name="cost"/> (the record's <c>Cost:</c>); for a spell 0..79 of the
     /// caster's mastered college halved toward zero and raised by 1 when <paramref name="cost"/> is odd; 1 under the cheat
