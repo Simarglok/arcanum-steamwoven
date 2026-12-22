@@ -49,7 +49,11 @@ public partial class AreaPremadeBrowserArtView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_rings);
     }
+
+    // ARC-UI-5203: the strip's two round buttons (Start 321, Back 323) of the kit, through the round-part layer.
+    internal readonly AreaKitRoundPartsLayer _rings = new();
 
     /// <summary>The art's frames by number and the two fonts.</summary>
     public void SetArt(IReadOnlyDictionary<int, Texture2D[]> art, AreaPremadeBrowserFonts fonts)
@@ -111,18 +115,23 @@ public partial class AreaPremadeBrowserArtView : Control
     {
         // ARC-UI-2575: the art is shared among the screens of the pre-made family, so the view on screen claims its frames at every draw (only while the Steamwoven layout places it).
         if (_zoned) Claim.Claim(_art.Values.SelectMany(frames => frames));
-        if (_fonts is not { } fonts || _view is not { } view) return;
+        if (_fonts is not { } fonts || _view is not { } view) { _rings.Clear(); return; }
         // ARC-UI-3039: over a complete kit the strips and the body are the kit's and the original's arts 336, 335 and 766 are not drawn.
         _kit.Compose(_zoned, GetViewportRect().Size);
         _ownBackdropDrawn = AreaCharacterArtDraw.Window(this, _art, AreaPremadeBrowserArtLayout.BackgroundArt, (_kit, Position, Scale));
         AreaCharacterArtDraw.Character(this, fonts, view, _portrait, AreaCharacterDescription.Of(view));
         // The redraw 0x5458D0: the player name over the character draw.
         AreaCharacterArtDraw.Centred(this, AreaPremadeBrowserArtLayout.Name, view.Name, fonts.Name, AreaPremadeBrowserArtLayout.Red);
+        var rings = new List<AreaKitRoundPartsLayer.Item>();
         foreach (var button in AllButtons)
         {
             var (art, x, y) = AreaPremadeBrowserArtLayout.Button(button);
-            if (Art(art, Frame(button)) is { } texture) DrawTextureRect(texture, new Rect2(x, y, texture.GetWidth(), texture.GetHeight()), false);
+            var frame = Frame(button);
+            if (Art(art, frame) is not { } texture) continue;
+            if (AreaKitRingFaces.Face(art, frame, GetViewportRect().Size) is { } face && AreaKitRoundPartsLayer.KitItem(art, face, (x, y)) is { } ring) rings.Add(ring);
+            else DrawTextureRect(texture, new Rect2(x, y, texture.GetWidth(), texture.GetHeight()), false);
         }
+        _rings.Show(rings);
     }
 
     private AreaPremadeBrowserButton? ButtonAt(Vector2 at)
