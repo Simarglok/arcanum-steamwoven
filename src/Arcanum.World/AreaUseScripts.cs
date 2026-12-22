@@ -661,10 +661,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>
     /// ARC-SCRIPT-2976 (ledger VL5, SO2): the objects of the tile lists within reach in the original's walk: tile rows from the low y, the tiles of a row from the low x (a raster across the sector edges), and inside a tile the draw order: flat
-    /// objects (object flag 0x4) first in insert order, a flat scenery with scenery flag 0x200 at the very front; then ascending by the second rank (v + h) and the first (v - h) of the offsets (h = (dx - 40) / 2, v = 2 · (dy / 2), truncated
-    /// toward zero; a portal takes the fixed offset of its art rotation), an equal pair in insert order, which for map-loaded objects is the file's record order, taken as the snapshot's. Not modelled: the wall before portal rule
-    /// (walls are no part of these lists), the moves and later inserts of objects (a moved or created object counts as newest) and the order of a fold.
+    /// objects (object flag 0x4) first in insert order, a flat scenery with scenery flag 0x200 at the very front; then ascending by the second rank (v + h) and the first (v - h) of the offsets (<see cref="AreaScenePlan.BodyRanks"/>: the offsets' ranks, a portal's fixed offset by its art rotation), an equal pair in insert order, which for map-loaded objects is the file's record order, taken as the snapshot's. Not modelled: the wall rules of the insert (a wall on the tile can reorder portals and scenery; walls are no part of these lists), sectors that fail to lock, the moves and later inserts of objects (a moved or created object counts as newest) and the order of a fold.
     /// </summary>
+    [OriginalFunction(0x4F20A0, OriginalFunctionScope.Partial)]
     private IReadOnlyList<ScrObjectRef> TileListAround(List<(string Entity, AreaObjectRecord Row)> list, CellCoord at)
     {
         return list.Select((s, index) => (s, index))
@@ -681,19 +680,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         var flags = Number(row, ObjectFlagsSlot) ?? 0;
         if ((flags & FlatObjectFlag) != 0)
             return row.Type == SceneryType && ((Number(row, TypeSpecificFlagsSlot) ?? 0) & FrontSceneryFlag) != 0 ? (-1, -index, 0) : (0, 0, 0);
-        int dx, dy;
-        if (row.Type == PortalObjectType) (dx, dy) = ArtRotation(Number(row, CurrentArtSlot)) is 0 or 1 or 6 or 7 ? (0, -20) : (0, 19);
-        else (dx, dy) = (unchecked((int)(Number(row, OffsetXSlot) ?? 0)), unchecked((int)(Number(row, OffsetYSlot) ?? 0)));
-        var h = (dx - 40) / 2;
-        var v = 2 * (dy / 2);
-        return (1, v + h, v - h);
-    }
-
-    /// <summary>The rotation of an art id (ledger VL8): 0 for the art types 0, 5, 6, 8, 10 and 11, bits 9..11 for 9 and 14, else bits 11..13.</summary>
-    private static int ArtRotation(long? art)
-    {
-        var id = unchecked((uint)(art ?? 0));
-        return (int)(id >> 28) switch { 0 or 5 or 6 or 8 or 10 or 11 => 0, 9 or 14 => (int)(id >> 9 & 7), _ => (int)(id >> 11 & 7) };
+        var (first, second) = AreaScenePlan.BodyRanks(row.Type, unchecked((uint)(Number(row, CurrentArtSlot) ?? 0)), unchecked((int)(Number(row, OffsetXSlot) ?? 0)), unchecked((int)(Number(row, OffsetYSlot) ?? 0)));
+        return (1, second, first);
     }
 
     /// <summary>

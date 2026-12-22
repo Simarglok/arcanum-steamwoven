@@ -5,7 +5,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-SCRIPT-2976 opt-in census (<c>DAT_ROOT</c>, ledger VL8): the object operands of the installed scripts that name the scenery or portal vicinity lists (focus kinds 15, 16, 19). Numbers only: script, line, action type, kind.
+/// ARC-SCRIPT-2976 opt-in census (<c>DAT_ROOT</c>, ledger VL8): the object operands of the installed scripts that name the scenery or portal vicinity lists (focus kinds 15, 16, 19, 20). Numbers only: script, line, action type, kind.
 /// </summary>
 [TestClass]
 public sealed class SceneryPortalOrderCensusRealDataTests
@@ -33,7 +33,7 @@ public sealed class SceneryPortalOrderCensusRealDataTests
                             rows.Add(FormattableString.Invariant($"{script} line {line.Number} {side} type {clause.Type} slot {slot} kind {clause.Kind(slot)}{(side != ScrClauseSide.Condition && clause.Type == LoopAction ? " LOOP" : "")}"));
                 }
         }
-        // Every use is a loop action over the list (91 lines of the installed scripts); no first-object read names these kinds, so the order decides which objects a capped or order-dependent loop meets first.
+        // Every use is a loop action over the list (91 operand rows of the installed scripts); no first-object read names these kinds, so the order decides which objects a capped or order-dependent loop meets first.
         Assert.AreEqual(91, rows.Count);
         Assert.IsTrue(rows.All(r => r.EndsWith(" LOOP", StringComparison.Ordinal)));
     }

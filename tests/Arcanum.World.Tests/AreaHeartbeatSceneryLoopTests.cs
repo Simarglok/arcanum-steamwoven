@@ -291,7 +291,7 @@ public sealed class AreaHeartbeatSceneryLoopTests
             var host = Host(session, content, _ => false, centre, east, lower, flat, tile, front, twin, west, rowAbove);
             var centreRef = new ScrObjectRef(1, AreaUseScriptHost.EntityId(centre));
             CollectionAssert.AreEqual(new[] { rowAbove, west, front, flat, tile, twin, lower, east }.Select(AreaUseScriptHost.EntityId).ToArray(), host.SceneryInVicinity(centreRef).Select(o => o.Code).ToArray());
-            // A portal of rotation 0 (offset (0, -20)) is before the scenery at (0, 0); one of rotation 2 (offset (0, 19)) after it. Art id bits 11..13 hold the rotation (art type 1).
+            // A portal of rotation 0 (offset (0, -20)) ranks before one of rotation 2 (offset (0, 19)). Art id bits 11..13 hold the rotation (art type 1).
             var early = With(At(Portal(11), 64, 62), 0, 0x10000000);
             var late = With(At(Portal(10), 64, 62), 0, 0x10000000 | 2 << 11);
             CollectionAssert.AreEqual(new[] { early, late }.Select(AreaUseScriptHost.EntityId).ToArray(), Host(session, content, _ => false, centre, late, early).PortalsInVicinity(centreRef).Select(o => o.Code).ToArray());
