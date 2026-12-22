@@ -335,6 +335,6 @@ public sealed class AreaThrownItemScripts
 
         public int Random(int low, int high) => owner._session.Roll("script.random", low, high).Roll?.Value ?? throw new InvalidOperationException("AREA_THROWN_ITEM_RANDOM_REFUSED");
 
-        public (long X, long Y)? Location(ScrObjectRef obj) => obj == item || ScrTransformedObject.Is(obj) ? (tile.X, tile.Y) : IsPc(obj) && owner._world.PcCell() is { } pc ? (pc.X, pc.Y) : null;
+        public (long X, long Y)? Location(ScrObjectRef obj) => obj == item || ScrTransformedObject.Is(obj) ? (tile.X, tile.Y) : IsPc(obj) && owner._world.PcCell() is { } pc ? (pc.X, pc.Y) : owner._effects.Location(obj);   // ARC-SCRIPT-2835: any other object (the target, a critter of the vicinity loop) is placed as the use host places it
     }
 }

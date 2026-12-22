@@ -29,7 +29,7 @@ public sealed class AreaThrownItemScriptsTests
     private const int MadeCallScript = 727, MadeCallExScript = 728, MadeChangeOtherScript = 729, MadeChangeRunPointScript = 730, MadeCallExEmptyScript = 731, MadeChangeEmptyScript = 732, ChangeDestroyThenDestroyScript = 733;
     private const int MadePoint = ScrPoint.TakingDamage, MadeEmptyPoint = ScrPoint.Dying, MadeToggleScript = 734, ChangeGetScript = 735, ChangeHitScript = 736;
     // ARC-SCRIPT-4373 (ledger IAT20): the thrown run's lines apply at their line.
-    private const int KillThenStoryScript = 737, KillThenFlagScript = 738, KillStoryTransformScript = 740, KillThenBadTransformScript = 741, ReadingsScript = 742;
+    private const int KillThenStoryScript = 737, KillThenFlagScript = 738, KillStoryTransformScript = 740, KillThenBadTransformScript = 741, ReadingsScript = 742, DistanceScript = 743;
     private static readonly SessionItemKind Gadget = new(SessionItemType.Generic, 15086, 7001, 15086);
     private static readonly SessionItemKind Plain = new(SessionItemType.Generic, 15087, 7002, 15087);
 
@@ -155,6 +155,8 @@ public sealed class AreaThrownItemScriptsTests
             // ARC-SCRIPT-2835: the readings of a weapon's hit script (get stat of the triggerer into a local, random, magick/tech adjustment of the item for the triggerer into a local) run, then a flag is set.
             Write($"scr/{ReadingsScript:D5}readings.scr", Script((ScrCatalogue.Action.GetStat, [(3, 4), (0, 0), (2, 0)]), (ScrCatalogue.Action.Random, [(3, 1), (3, 1), (2, 1)]),
                 (ScrCatalogue.Action.MagickTechAdjustment, [(3, 100), (1, 0), (0, 0), (2, 2)]), (ScrCatalogue.Action.SetGlobalFlag, [(3, 3)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            // ARC-SCRIPT-2835: the distance from the item to the throw's target (an NPC of the shown map) into a local, then a flag.
+            Write($"scr/{DistanceScript:D5}distance.scr", Script((ScrCatalogue.Action.DistanceBetween, [(1, 0), Extra, (2, 0)]), (ScrCatalogue.Action.SetGlobalFlag, [(3, 3)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{KillThenStoryScript:D5}killstory.scr", Script((ScrCatalogue.Action.Kill, [Extra]), (ScrCatalogue.Action.SetStoryState, [(Number, 5)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{KillThenFlagScript:D5}killflag.scr", Script((ScrCatalogue.Action.Kill, [Extra]), (ScrCatalogue.Action.SetGlobalFlag, [(Number, 3)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
             Write($"scr/{KillStoryTransformScript:D5}killstorytransform.scr", Script((ScrCatalogue.Action.Kill, [Extra]), (ScrCatalogue.Action.SetStoryState, [(Number, 5)]), (ScrCatalogue.Action.TransformObject, [(Number, PetPrototype)]),
@@ -556,6 +558,20 @@ public sealed class AreaThrownItemScriptsTests
         WithRig(ReadingsScript, (session, rig) =>
         {
             var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            var flags = session.Flags;
+            Assert.AreEqual(true, flags.Read(new(new(Guid.NewGuid()), flags.Version, new(3))).Value, $"{ran.Detail} / {ran.Run?.Outcome} / {ran.Run?.Stop} line {ran.Run?.StopLine}");
+            Assert.AreEqual(0, ran.Run!.LineFailures.Count, "every reading answered");
+            return 0;
+        });
+    }
+
+    [TestMethod]
+    public void The_distance_to_the_target_npc_is_answered_by_the_use_host()
+    {
+        WithRig(DistanceScript, (session, rig) =>
+        {
+            var ran = rig.Run(target: AddTarget(rig, session.QueryPlacedItems().Single().Cell));
             Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
             var flags = session.Flags;
             Assert.AreEqual(true, flags.Read(new(new(Guid.NewGuid()), flags.Version, new(3))).Value, $"{ran.Detail} / {ran.Run?.Outcome} / {ran.Run?.Stop} line {ran.Run?.StopLine}");
