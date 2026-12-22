@@ -86,7 +86,12 @@ public partial class ViewerToolsApp
             var next = new CellCoord(cell.X + 1, cell.Y);
             host.Movers.Step(made.Entity, key, npc.Origin, next, host.NowMs, 4000);
             var walked = AiMoverCommands().FirstOrDefault(c => c.Identity == key);
-            Require(walked is not null && walked.MapX == next.X && walked.MapY == next.Y, "the mover draws the critter at its next cell");
+            // ARC-RENDER-5143: the tile changes when the anchor passes the border, half way along the step.
+            Require(walked is not null && walked.MapX == cell.X && walked.MapY == cell.Y, "the mover draws the critter at the cell it leaves in the first half of the step");
+            host.Movers.Remove(made.Entity);
+            host.Movers.Step(made.Entity, key, npc.Origin, next, host.NowMs - 3000, 4000);
+            walked = AiMoverCommands().FirstOrDefault(c => c.Identity == key);
+            Require(walked is not null && walked.MapX == next.X && walked.MapY == next.Y, "the mover draws the critter at its next cell in the second half of the step");
             Require(_bodyWalkDraws > walkBefore, "the critter's step is drawn with a walk frame");
             Require(AreaMovingCommands()?.Count(c => c.Identity == key) == 1 && AreaMovingCommands()!.First(c => c.Identity == key).Frame != body.Frame, "the walk frame replaces the stand frame");
             host.Movers.Remove(made.Entity);
