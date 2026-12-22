@@ -200,10 +200,10 @@ public sealed partial class AreaDataOwner
             {
                 token.ThrowIfCancellationRequested();
                 if (index >= _limits.MaxAggregateRecords) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Aggregate, offset, index);
-                using var wire = new AreaOwnership(_budget);
-                // ARC-WORLD-5149: the scan keeps only each record's location (slot 1); a record that stands in the window is read in full below.
-                var record = ReadWire(bytes.AsSpan(offset), AreaStage.Aggregate, offset, index, ownership: wire, onlySlots: AggregateScanSlots);
-               
+                // ARC-WORLD-5149: the scan keeps only each record's location (slot 1) and holder; a record that stands in the window is read in full below.
+                // The scan's wire charge (the same amounts as a full read) is released before that full read, so one record holds one charge at a time.
+                ObjectWireRecord record;
+                using (var scan = new AreaOwnership(_budget)) record = ReadWire(bytes.AsSpan(offset), AreaStage.Aggregate, offset, index, ownership: scan, onlySlots: AggregateScanSlots);
                 // Register the complete aggregate once, BEFORE location slicing.
                 instanceIds.Register(record, source, null, offset, AreaStage.Aggregate, index, allowNull: false);
                 construction.Allocate(512);
