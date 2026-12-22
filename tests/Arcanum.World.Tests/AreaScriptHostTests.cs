@@ -115,6 +115,30 @@ public sealed class AreaScriptHostTests
         Assert.AreEqual(3, f.Host.TakeSounds().Count);
     }
 
+    // ARC-SCRIPT-1880 (follow-up of #1171, SS4): the dialog host keeps the end of the game (action 132) like the use host: taken once, asked inline, and kept when a later fade's clock jump is refused.
+    [TestMethod]
+    public void The_end_of_the_game_waits_for_the_viewer_once_and_a_refused_later_fade_keeps_the_request()
+    {
+        using var f = Create();
+        var npc = f.Host.Object(f.Speaker);
+        var slot = new ScrSlot(777, 4, 0x0201);
+        Assert.IsFalse(f.Host.TakeEndGame(), "nothing asked yet");
+        var plain = new FakeEffectsRun(f.Host, npc).Run(Program.EndGameThenFade(), slot, AreaScriptHost.Admission);
+        Assert.AreEqual(ScrOutcome.SkipDefault, plain.Outcome, plain.FirstFailure()?.Code.ToString());
+        Assert.IsTrue(f.Host.Apply(plain.Effects));
+        Assert.IsTrue(f.Host.TakeEndGame());
+        Assert.IsFalse(f.Host.TakeEndGame(), "taken once");
+
+        // The session's clocks cannot take another jump: the fade after the request is refused, the request stays.
+        var clocks = f.Session.QueryFrameClocks();
+        var top = new[] { clocks.RealMs, clocks.GameMs, clocks.AnimationMs, clocks.WorldEighthMs, f.Session.QueryClockSnapshot().GameTimestampMs }.Max();
+        Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, f.Session.JumpClocks(f.Session.QueryClockSnapshot().Token, long.MaxValue - top).Disposition);
+        var refused = new FakeEffectsRun(f.Host, npc).Run(Program.EndGameThenFade(), slot, AreaScriptHost.Admission);
+        Assert.IsFalse(f.Host.Apply(refused.Effects), "the clock refuses the fade's jump");
+        Assert.IsTrue(f.Host.TakeEndGame(), "the earlier request stays");
+        Assert.IsFalse(f.Host.TakeEndGame(), "taken once");
+    }
+
     // ARC-SCRIPT-1241 (docs/research/bink-movies.md MV5): a dialog script's fade jumps the game clock by its seconds, hands its movie with the audio track to the viewer and, with no
     // movie, plays its sound as an effect sound; a fade with only seconds just passes the time.
     [TestMethod]
@@ -441,6 +465,8 @@ public sealed class AreaScriptHostTests
             (82, [(3, 3008)]), (83, [(3, 4010), (1, 0)]), (83, [(3, 4011), (0, 0)]), (87, [(3, 15), (3, 39)]), (1, []));
 
         // ARC-SCRIPT-1241: fade (103) with seconds 30, track 1, movie 4, flag 0 (1093's own line), then seconds 0 with a sound 7 and no movie, then seconds 5 with nothing else.
+        // ARC-SCRIPT-1880: end the game (132), then a 5-second fade with no movie or sound.
+        internal static ScrProgram EndGameThenFade() => Lines((132, []), (103, [(3, 5), (3, 0), (3, 0), (3, 0)]), (1, []));
         internal static ScrProgram Fades() => Lines((103, [(3, 30), (3, 1), (3, 4), (3, 0)]), (103, [(3, 0), (3, 7), (3, 0), (3, 2)]), (103, [(3, 5), (3, 0), (3, 0), (3, 0)]), (1, []));
 
         internal static ScrProgram Lines(params (int Action, (byte Kind, int Value)[] Operands)[] lines)
