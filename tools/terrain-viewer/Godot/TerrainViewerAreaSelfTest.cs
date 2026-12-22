@@ -166,6 +166,10 @@ public static partial class TerrainViewerSelfTest
             input = input with { InstanceOffsetX=16 }; actor = actor.Select(input); canvas.PublishArea(crowd,frames,actor,input,cache);
             canvas.SetAreaHidden(new HashSet<AreaObjectKey> { bodies[0].Key });
             if (canvas.AreaVisibleCount != 600 || canvas.AreaRebuildCount != rebuilds) throw new InvalidOperationException("AREA read rebuilt over a changed input");
+            // ARC-RENDER-3444: a highlight or ring change after that input does not turn the next read into a rebuild either.
+            canvas.AreaHighlight = bodies[1].Key;
+            if (canvas.AreaVisibleCount != 600 || canvas.AreaRebuildCount != rebuilds) throw new InvalidOperationException("AREA read rebuilt over a changed input after a highlight change");
+            canvas.AreaHighlight = null;
             await NextFrame();
             if (canvas.AreaRebuildCount != rebuilds + 1 || canvas.AreaVisibleCount != 599) throw new InvalidOperationException("AREA changed input not in the frame's rebuild");
             canvas.SetAreaHidden(null);

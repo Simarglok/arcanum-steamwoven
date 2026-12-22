@@ -778,6 +778,33 @@ not as an `export` and not with the lanes variable:
   What to do when it is low: turn on Orca's [agent hibernation](https://orca.dev/docs/agents/hibernation)
   (Settings > Experimental > Agent hibernation), close idle agent sessions, and see what holds the memory with
   `orca diagnostics memory`.
+- **Focus and frame time** (ARC-DEV-4504). Every solo run loads the [focus guard](#smoke-windows-and-focus-arc-dev-403),
+  which makes the game a background-only process, and the observed rate of such a window stayed at 120-180 fps,
+  the display's own rate or below (the 180 Hz display of the owner's Mac gave 180 fps, then 120 fps in the next runs; whether the display's
+  refresh rate adapted was not checked). The guard keeps the App Nap activity; the table cannot tell the present path from the scheduling, it shows what the
+  guarded window delivers. Measured on a release export, the same fixed scenario (HD, the saved game `slot0014`,
+  `ARC_PERF_UNCAPPED=1`, `ARC_PERF_SCRIPT=stand:20,walk:40,scroll:30,walkscroll:30`, own user folder, the packaged app
+  binary itself as the solo command), three separate `--kind solo` runs each, alternating guarded and `--take-focus`
+  (the run-to-run spread of `--take-focus` is under 12 %):
+
+  | phase | guarded fps (median, range) | guarded p95 ms | `--take-focus` fps (median, range) | `--take-focus` p95 ms |
+  | --- | --- | --- | --- | --- |
+  | stand | 119.9 (119.9-179.7) | 9.51 | 386.3 (370.3-389.1) | 5.47 |
+  | walk | 119.9 (119.9-179.4) | 9.48 | 368.4 (359.0-369.9) | 5.40 |
+  | scroll | 120.0 (120.0-178.8) | 9.47 | 361.3 (344.7-385.3) | 5.40 |
+  | walkscroll | 120.0 (120.0-179.7) | 9.44 | 340.3 (334.2-373.2) | 5.67 |
+
+  The gap is far over the spread, so **a guarded solo run's fps and frame-time percentiles are not comparable with a
+  `--take-focus` run's, and do not show the headroom** above 120-180 fps (the cause, the present path or the scheduling, was
+  not isolated). The rule: a measurement of fps,
+  frame time or headroom (the 180 fps load scenario of #3380 included) runs as `./arcanum run --kind solo --take-focus
+  ...`; the run is alone and does not start while [the owner is playing](#owner-is-playing-mode-arc-dev-2272), so it
+  never takes the focus from a game of the owner, but it does take it from whatever the owner is doing at that moment
+  (typing, reading): start it when the owner is away or has said it may start. A guarded solo run stays right for what the focus does not touch (memory,
+  GC counts, allocation, a correctness or a start check), and the queue says so in its start lines
+  (`focus guard loaded: ... --take-focus ...`, only for a game window as the command). Never compare a guarded figure with a `--take-focus` one, nor with
+  figures from before ARC-DEV-4491 (those took the focus). A shell script as the command is `sip` (the guard is not
+  loaded), and runs nested in a solo run are not in the history: run the app binary itself as the command.
 - **Owner is playing.** Like a window run, it does not start while [the mode](#owner-is-playing-mode-arc-dev-2272) is on
   (the game beside it would spoil the figures, and its window would take the focus); the runs behind it go on.
 - **Older checkouts.** The ticket is published as an `export` with the extra field `solo`, so every wrapper of a checkout
@@ -1406,8 +1433,9 @@ on each later step, so `./arcanum run` keeps the command's output out of it by d
   Godot type's `Finalize` (the log's C# backtrace ends `Godot.StringName.Dispose` / `Godot.StringName.Finalize`, once with
   `Godot.DisposablesTracker.UnregisterDisposable` after a fatal `System.AccessViolationException`), as `handle_crash:
   Program crashed with signal 11` and exit `-6`. It was seen once in a `pr --auto` run on the cave stage (#2405 merge,
-  2026-11-16), then reproduced: the cave stage (`./arcanum smoke map "crash site cave" --stages tile-ghost,route-barrel,
-  grenade`; `route-barrel` is retired since ARC-DEV-4551, `grenade` since ARC-DEV-4754) alone passed 10 of 10, and with four such loops running at once it crashed in 5 of 16 runs, then in 3 of
+  2026-11-16), then reproduced: the cave stage (then `./arcanum smoke map "crash site cave" --stages tile-ghost,route-barrel,
+  grenade`; `route-barrel` is retired since ARC-DEV-4551, `grenade` since ARC-DEV-4754, so the stage that exists now is
+  `--stages tile-ghost,bed-blow`, whose crash rate is not measured) alone passed 10 of 10, and with four such loops running at once it crashed in 5 of 16 runs, then in 3 of
   16 and 3 of 10 in later batches (at different points of the stage, from 26 s to 80 s in; the stage's checks are not at
   fault). The line `The caller thread can't call the function propagate_notification() on this node` that precedes the
   crash comes from the engine's crash handler (the crash handler line follows it in every such log, and the backtrace of the crashing
@@ -1423,7 +1451,7 @@ on each later step, so `./arcanum run` keeps the command's output out of it by d
   `AccessViolationException`) together with a Godot type's `Finalize` in the backtrace is run once more, says so as
   `engine crash: STEP died in Godot's finalizer thread ... and ran once more: PASS|FAIL` in the summary, and a second crash
   is a failure like any other (no per-stage retry of that step follows it). A log that printed a failure of its own before the
-  crash (`FAIL`, `failure mode=`, `..._FAILED`, `frontier=`), a stopped run and a timeout are not rerun. The run summary's `note:` line also names this crash. Reproduce it with four parallel
+  crash (`FAIL`, `failure mode=`, `..._FAILED`, `frontier=`), a stopped run and a timeout are not rerun. The run summary's `note:` line also names this crash. The GC comparison (`DOTNET_GCName=libclrgc.dylib`) is the bounded batch [#5329](https://github.com/Simarglok/arcanum-steamwoven/issues/5329), waiting for the owner's go (it breaks the queue's one-Godot-run rule); no upstream report is filed yet (#2680, a draft is in its comments). Reproduce it with four parallel
   loops of the stage command above (`--no-build` after the first run), and keep the stage's own checks as the failing
   evidence: a crash without a Godot `Finalize` in its backtrace is not retried.
 - **Reading the log.** Check the start in the log (`rg -n -m 20 'stage|ERROR' PATH`, `tail -n 20 PATH`), and read
@@ -1821,7 +1849,7 @@ python3 -B tools/steamwoven_ui/big_button_kit.py self-test
 
 ## Steamwoven Fate, End Turn and choose-scroll parts (ARC-UI-3311)
 
-The Fate button 293, the End Turn button 297 and the choose scrolls 320, 324 and 325 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*` on the two buttons, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/flat_button_kit.py` pack first, see the [TRD](../ui/steamwoven-interface-trd.md).
+The Fate button 293, the End Turn button 297 and the choose scrolls 320, 324 and 325 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*` on the two buttons, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/flat_button_kit.py` pack first, see the [TRD](../ui/steamwoven-interface-trd.md). ARC-UI-5230 wires Fate (Fate and Sleep windows) and End Turn (combat lamp panel) from the kit (`SteamwovenKitTable.FlatFaces`, `AreaKitFlatFaces`); the three choose scrolls are drawn by no window of the game and stay unwired (the TRD's entry of the slice).
 
 ```sh
 python3 -B tools/steamwoven_ui/flat_button_kit.py build [--only NAME] [--tone matched|pack] [--dry-run] [--out DIR]   # masters and provenance

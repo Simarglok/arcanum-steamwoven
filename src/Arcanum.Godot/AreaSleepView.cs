@@ -44,7 +44,11 @@ public partial class AreaSleepView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_kitFaces);
     }
+
+    // ARC-UI-5230: the toggles of the kit (plate.fatebut) over the art's rectangles, through the face layer.
+    internal readonly AreaKitFaceLayer _kitFaces = new();
 
     // ARC-UI-2510: the window keeps its own whole scale; where the strips put the screen is what moves it. Subscribed on entering the tree, as _ExitTree lets go.
     public override void _EnterTree() => AreaGameBarPanel.TopScreenChanged += Place;
@@ -122,19 +126,26 @@ public partial class AreaSleepView : Control
 
     public override void _Draw()
     {
-        if (_font is not { } font) return;
+        if (_font is not { } font) { _kitFaces.Show([]); return; }
         Claim.Claim(_art, AreaSleepLayout.BackgroundArt, AreaSleepLayout.ButtonArt);
         if (AreaCharacterArtDraw.Art(_art, AreaSleepLayout.BackgroundArt) is { } window)
             DrawTextureRect(window, new Rect2(0, 0, window.GetWidth(), window.GetHeight()), false);
         var frames = ButtonFrames();
         var width = (int)Size.X;
+        var faces = new List<AreaKitFaceLayer.Item>();
         for (var row = 0; row < _labels.Count; row++)
         {
             var (bx, by) = AreaSleepLayout.ButtonAt(row);
-            if (AreaCharacterArtDraw.Art(_art, AreaSleepLayout.ButtonArt, AreaGameBarLayout.Frame(_buttons.Look(row), frames)) is { } button)
-                DrawTextureRect(button, new Rect2(bx, by, button.GetWidth(), button.GetHeight()), false);
+            var frame = AreaGameBarLayout.Frame(_buttons.Look(row), frames);
+            if (AreaCharacterArtDraw.Art(_art, AreaSleepLayout.ButtonArt, frame) is { } button)
+            {
+                var rect = new Rect2(bx, by, button.GetWidth(), button.GetHeight());
+                if (AreaKitFlatFaces.Item(AreaSleepLayout.ButtonArt, frame, rect, this) is { } face) faces.Add(face);
+                else DrawTextureRect(button, rect, false);
+            }
             AreaCharacterArtDraw.Lines(this, AreaSleepLayout.TextField(row, width), _labels[row], font, AreaSleepLayout.TextColour);
         }
+        _kitFaces.Show(faces);
     }
 
     public override void _ExitTree()

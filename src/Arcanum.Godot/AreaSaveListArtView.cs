@@ -226,11 +226,16 @@ public partial class AreaSaveListArtView : Control
         // MW23: the cover over the preview, whatever it shows.
         if (Art(AreaSaveListArtLayout.CoverArt) is { } cover) DrawTextureRect(cover, new Rect2(px, py, cover.GetWidth(), cover.GetHeight()), false);
         // MW25, MW34: with no game behind the window (the main menu) the lens shows black; from play the original copies the view around the PC into it
-        // (not drawn here yet: the background shows).
+        // (ARC-UI-3510: the picture taken when the window opened).
         if (LensBlack)
         {
             var (lensX, lensY, lensWidth, lensHeight) = AreaSaveListArtLayout.Lens;
             DrawCircle(new Vector2(lensX + lensWidth / 2f, lensY + lensHeight / 2f), lensWidth / 2f - 1, Colors.Black);
+        }
+        else if (_lensView is not null)
+        {
+            var (viewX, viewY, viewWidth, viewHeight) = AreaSaveListArtLayout.Lens;
+            DrawTextureRect(_lensView, new Rect2(viewX, viewY, viewWidth, viewHeight), false);
         }
         if (Art(AreaSaveListArtLayout.LensArt) is { } lens)
             DrawTextureRect(lens, new Rect2(AreaSaveListArtLayout.Lens.X, AreaSaveListArtLayout.Lens.Y, lens.GetWidth(), lens.GetHeight()), false);
@@ -266,6 +271,15 @@ public partial class AreaSaveListArtView : Control
     }
 
     private bool _lensBlack;
+
+    /// <summary>ARC-UI-3510 (MW34): the world around the player character as it stood when the window opened from play (89 × 89, the lens circle opaque); null shows the background.</summary>
+    public Texture2D? LensView
+    {
+        get => _lensView;
+        set { if (ReferenceEquals(_lensView, value)) return; _lensView = value; QueueRedraw(); }
+    }
+
+    private Texture2D? _lensView;
 
     /// <summary>ARC-UI-3503 (MW33): the pointer came over a button or the info toggle (its hint's <c>MainMenu.mes</c> number) or left it (null).</summary>
     public event Action<int?>? HintChanged;
