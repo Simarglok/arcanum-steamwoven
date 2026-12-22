@@ -472,7 +472,7 @@ public sealed partial class AreaAiHost
 
     /// <summary>
     /// ARC-INPUT-1946 (0x4445A0, the ordinary object move 0x43E770 with no offset): stands the body of the dead NPC <paramref name="npc"/> on <paramref name="cell"/>, the hero's own cell included (the hero's click pulls it there), and records the place in the session.
-    /// No tile script is told: a dead body is no walker, and the original's move notification for a corpse is not read (issue #2563). False for an NPC the host does not hold, one that is gone or not dead, or a cell the shown map does not hold.
+    /// The move notification runs the tile script of the new cell for the body (0x43E770 → 0x444270 modes 1/2, types 15 and 16 only, dead or not; ARC-INPUT-2563), told as a <see cref="AreaAiNoticeKind.Entered"/> notice marked <see cref="AreaAiNotice.Body"/>. False for an NPC the host does not hold, one that is gone or not dead, or a cell the shown map does not hold.
     /// </summary>
     public bool PlaceBody(string npc, CellCoord cell)
     {
@@ -481,6 +481,7 @@ public sealed partial class AreaAiHost
         if (from == cell) return true;
         Movers.Restore(npc, row.Row.Key, row.Origin, cell, Movers.FacingOf(npc, NeighborDirection.XPlus));
         RecordPlace(npc);
+        _notices.Add(new(AreaAiNoticeKind.Entered, npc, null) { Cell = cell, Body = true });
         return true;
     }
 

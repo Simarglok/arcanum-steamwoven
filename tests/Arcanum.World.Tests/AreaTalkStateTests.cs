@@ -178,6 +178,10 @@ public sealed class AreaTalkStateTests
             Write("scr/00815adjust.scr", Program(
                 Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Triggerer, 0), N(-200))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            // 970 (ARC-SCRIPT-3574): adjust stat 19 (alignment) of the speaker by +150, skip default.
+            Write("scr/00970adjustnpc.scr", Program(
+                Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Attachee, -1), N(150))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             // 816 (ARC-SCRIPT-3565): the speaker uses pick locks (14, modifier 5) on the triggerer (the rig's world calls every target a portal), skip default.
             Write("scr/00816pick.scr", Program(
                 Do(new(ScrCatalogue.Action.UseItemWithSkill, (Attachee, -1), (12, 0), (Triggerer, 0), N(14), N(5))),
@@ -243,10 +247,12 @@ public sealed class AreaTalkStateTests
         public bool Flag => Host.GlobalFlag(AreaFlag);
     }
 
-    private static Talk Create(ScriptContent content, int dialog, bool useHost = true, bool drops = false, Func<int, bool>? critter = null, Action<string>? made = null, Func<string, AreaScriptVitals?>? vitals = null, bool hero = false, int destroyScript = 0, Func<string, string, string>? attack = null, long spellFlags = 0, Func<string, int, int, bool>? carry = null, Func<string, NeighborDirection?>? facing = null, int type = 16, Func<int, Arcanum.Data.Characters.EffectRule?>? effects = null, (int Point, int Script)? at = null, Func<AreaScriptWorld, AreaScriptWorld>? tune = null)
+    private static Talk Create(ScriptContent content, int dialog, bool useHost = true, bool drops = false, Func<int, bool>? critter = null, Action<string>? made = null, Func<string, AreaScriptVitals?>? vitals = null, bool hero = false, int destroyScript = 0, Func<string, string, string>? attack = null, long spellFlags = 0, Func<string, int, int, bool>? carry = null, Func<string, NeighborDirection?>? facing = null, int type = 16, Func<int, Arcanum.Data.Characters.EffectRule?>? effects = null, (int Point, int Script)? at = null, Func<AreaScriptWorld, AreaScriptWorld>? tune = null, bool critterBase = false)
     {
         var session = hero ? ConversationSessionFixture.CreateWithHero(Map) : ConversationSessionFixture.Create(Map);
         var row = Row(1, dialog, destroyScript, spellFlags, type, at);
+        // ARC-SCRIPT-3574: a speaker with stored base stats (the critter record of the combat tests) keeps the dialog script of the plain row.
+        if (critterBase) { var baseRow = AreaCombatPointScriptTests.CritterRow(1, 0); row = baseRow with { EffectiveFields = [.. baseRow.EffectiveFields.Where(f => f.Slot != 31), row.EffectiveFields.Single(f => f.Slot == 31)] }; }
         var speaker = new AreaSpeaker(0, row, dialog, row.WorldX!.Value, row.WorldY!.Value);
         var map = new SessionMapId(Map);
         var state = new AreaConversationState(session, map, [AreaConversationState.EntityId(row)], 50);
@@ -446,6 +452,24 @@ public sealed class AreaTalkStateTests
             Assert.AreEqual(0, run.LineFailures.Count);
             Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
             Assert.AreEqual(Math.Clamp(before!.Value - 200, -1000, 1000), talk.Session.QueryHeroStoredStat(19));
+        });
+    }
+
+    // ARC-SCRIPT-3574: the NPC branch of the same action: the speaker is the first object (attachee) and its stored base alignment changes, the hero's does not.
+    [TestMethod]
+    public void A_talk_run_adjusts_the_alignment_of_an_NPC_through_the_use_host()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 970, hero: true, critterBase: true);
+            var hero = talk.Session.QueryHeroStoredStat(19);
+            Assert.AreEqual(0, AreaWrittenCritterFields.Read(talk.Session, talk.Speaker.Row)!.Critter!.BaseStats[19]);
+            var run = talk.Run();
+            Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
+            Assert.AreEqual(0, run.LineFailures.Count);
+            Assert.IsTrue(talk.Host.Apply(run.Effects), talk.Host.LastRejection);
+            Assert.AreEqual(150, AreaWrittenCritterFields.Read(talk.Session, talk.Speaker.Row)!.Critter!.BaseStats[19]);
+            Assert.AreEqual(hero, talk.Session.QueryHeroStoredStat(19), "the hero's alignment is untouched");
         });
     }
 

@@ -113,6 +113,7 @@ public partial class TerrainViewerApp
         public bool OtherCursorArmed => app._spellTargeting is not null || app._itemAiming is not null || app._lockpickArmed is not null || app.PickPocketArmed || app.DisarmArmed;
         public IReadOnlySet<string> FollowerTree() => app._areaSession!.QueryFollowerTree(SessionEventKinds.PlayerEntity).ToHashSet(StringComparer.Ordinal);
         public PickHideRules.Box? DeadBox() => app.DeadPickBox();
+        public (long X, long Y) LiveCell(AreaObjectRecord row) => app.LiveWorldCell(row);
         public bool IsCompanion(AreaObjectKey key) => app.IsAreaCompanion(key);
         public AreaPickTarget? Target(AreaObjectKey key) => app.AreaTargetOf(key) is { } t ? new(t.Entity, t.Dead, t.Row) : null;
     }
@@ -128,7 +129,10 @@ public partial class TerrainViewerApp
         long centreX = (long)Math.Floor(chart.X) - AreaGridSession.LocationOriginX + 40 * (origin.OriginY - origin.OriginX);
         long centreY = (long)Math.Floor(chart.Y) + 20 * (origin.OriginX + origin.OriginY);
         var hero = session.Chart.ToWorld(session.State.CommittedCell);
-        return PickHideRules.DeadBox(hero.X, hero.Y, centreX, centreY, (int)view.X, (int)view.Y);
+        // ARC-INPUT-2579: the map's size from map.prp, for the upper clamp and the empty-after-clamp rule of 0x4B9130 (a box that overlaps the map by one column or row is no box).
+        return _readyArea?.MapTiles is { } size
+            ? PickHideRules.DeadBox(hero.X, hero.Y, centreX, centreY, (int)view.X, (int)view.Y, size.Width, size.Height)
+            : PickHideRules.DeadBox(hero.X, hero.Y, centreX, centreY, (int)view.X, (int)view.Y);
     }
 
     /// <summary>The frontmost pickable object with an opaque drawn pixel under the screen point. A wall drawn faded
@@ -179,7 +183,8 @@ public partial class TerrainViewerApp
         // transfer) keep the name but show no action, as the click would be ignored.
         var visible = overWorld && IsWorld && _worldInitialized && _worldFocused && !WorldModal;
         var open = visible && WorldClickInputOpen && !AreaTransferPending;
-        var stamp = (screen, AreaDrawItem.RasterTransform(GetViewport()), index, visible, open,
+        // ARC-INPUT-2579: the view's size is in the stamp, since the pick's hide box is cut from it (a resize at rest picks again).
+        var stamp = (screen, AreaDrawItem.RasterTransform(GetViewport()), GetViewport().GetVisibleRect().Size, index, visible, open,
             _worldActor.Session is AreaGridSession session ? session.State.CommittedCell : (Arcanum.Simulation.Movement.CellCoord?)null,
             _inventoryHidden, _areaCompanions?.Companions.FirstOrDefault()?.Grid.State, _areaCompanions,
             (HeroInCombatMode, LeftAltHeld, Godot.Input.IsKeyPressed(Key.Alt), _areaSession?.Version.Revision, _areaSession?.Rules.Mode, _gameBarPanel?.Visible == true),

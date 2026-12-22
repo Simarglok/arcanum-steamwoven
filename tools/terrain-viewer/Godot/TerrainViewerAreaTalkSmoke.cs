@@ -15,6 +15,8 @@ public partial class ViewerToolsApp
 {
     private int _talkSmokeExaminesBefore;
     private bool _talkSmokeBarsOn;
+    // ARC-DEV-2838: how many started dialogs ran with the bars shown (the first started dialog is asked with them; the rest keep the smoke's bars-off look).
+    private int _talkSmokeBarsOnStarts;
 
     private bool _talkSmokeGateEnded;
 
@@ -64,6 +66,7 @@ public partial class ViewerToolsApp
             GD.Print($"ARC-WORLD-032 native-smoke talk NONE map={_readyMapName} speakers={host.Speakers.Count} dead={host.Speakers.Count(SpeakerDead)} undrawn={host.Speakers.Count(s => !commands.ContainsKey(s.Row.Key))}");
             return;
         }
+        var barForSelfTest = _gameBarForSelfTest; _talkSmokeBarsOnStarts = 0;
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
         _worldFocusSimulationForSelfTest = true;
         var tried = new List<object>(); object? passed = null, started = null; var opens = 0;
@@ -100,6 +103,8 @@ public partial class ViewerToolsApp
                     Require(hover is AreaHoverAction.Talk or AreaHoverAction.WalkToTalk, $"script {speaker.ScriptId} hover {hover}");
                     revision = session.Version.Revision;
                     _voiceStart = null;
+                    // ARC-DEV-2838: the bars are shown for the first started dialog so that the bars-on path (HK25: one examine) is pinned; the other dialogs pin the bars-off path (none).
+                    _gameBarForSelfTest = _talkSmokeBarsOnStarts == 0;
                     _talkSmokeExaminesBefore = _dialogExaminesForSelfTest; _talkSmokeBarsOn = InterfaceBarsOn;
                     var finalLineStarts = _finalLineStartsForSelfTest;
                     var faceCalls = _speakerFaceCallsForSelfTest;
@@ -138,6 +143,7 @@ public partial class ViewerToolsApp
                 if (!opened) { tried.Add(new { speaker.ScriptId, Skipped = walkStopped ?? "no standable cell or not pickable in view" }); continue; }
                 Require(WorldModal && !_worldGate.IsOpen, "the panel is modal and the actor gate is closed");
                 var conversation = _conversationPanel!.Conversation;
+                if (conversation is not null && _talkSmokeBarsOn) _talkSmokeBarsOnStarts++;
                 var offered = conversation is { Phase: DialogConversationPhase.AwaitingSelection };
                 var status = conversation is null ? _conversationPanel.OutcomeForSelfTest() : "Started";
                 // ARC-UI-1120 (HK25): the dialog start described the speaker for the hero (0x567460 → 0x57CD60): a started talk ran its examine step once with the interface on (the smoke runs with it off: none).
@@ -249,12 +255,15 @@ public partial class ViewerToolsApp
                 started ??= conversation is not null ? record : null;
             }
             if (!_finalLineCaptured && lastTalk is { } last) await CaptureFinalLineAsync(last.Speaker, last.Conversation, "Farewell, traveler.", "[dialog ended with the NPC's final line]");
+            // ARC-DEV-2838: a started dialog ran with the bars shown and examined its speaker exactly once (checked at its start above).
+            Require(started is null || _talkSmokeBarsOnStarts >= 1, "a started dialog ran with the bars shown");
             var verdict = passed is not null ? "PASS" : started is not null ? "FRONTIER" : opens > 0 ? "NOT-STARTED" : "NO-REACHABLE-SPEAKER";
             GD.Print($"ARC-WORLD-032 native-smoke talk {verdict} " + System.Text.Json.JsonSerializer.Serialize(new {
                 Map = _readyMapName, Speakers = host.Speakers.Count, Tried = tried, Parity = "NOT_VERIFIED" }));
         }
         finally
         {
+            _gameBarForSelfTest = barForSelfTest;
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
             _worldFocused = focused; RestoreWorldTestTime(testTime);
         }
