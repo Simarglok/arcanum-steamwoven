@@ -277,5 +277,16 @@ class UnguardedReportTests(unittest.TestCase):
         self.assertEqual(run_queue.unguarded_report("2026-01-01"), ["2026-01-01: no window or solo run"])
 
 
+class SoloGuardNoteTest(unittest.TestCase):
+    """ARC-DEV-4504: a guarded solo run says its frame time is capped by the display rate."""
+
+    def test_only_a_guarded_solo_run_gets_the_note(self) -> None:
+        for guard in ("queue", "smoke"):
+            self.assertIn("--take-focus", run_queue.solo_guard_note("solo", guard))
+        for guard in ("take-focus", "owner", "other-os", "none", "sip", "replaced", None):
+            self.assertEqual(run_queue.solo_guard_note("solo", guard), "")
+        self.assertEqual(run_queue.solo_guard_note("window", "queue"), "")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1437,6 +1437,19 @@ def shutdown_build_servers(environment: dict[str, str], live: Sequence[dict[str,
     return None
 
 
+GUARDED_STATES = ("queue", "smoke")  # the guard is in the process (ARC-DEV-4491)
+
+
+def solo_guard_note(kind: str, guard: str | None) -> str:
+    """ARC-DEV-4504: the line of a guarded solo run, empty for any other. The guard makes the window a background-only one and
+    macOS presents such a window at the display's own rate (measured 120-180 fps against 340-390 for the same run with the
+    focus), so a frame-time figure of it is capped and its headroom hidden; `--take-focus` measures the foreground window."""
+    if kind != "solo" or guard not in GUARDED_STATES:
+        return ""
+    return ("focus guard loaded: macOS presents a background-only window at no more than the display rate, so uncapped fps "
+            "and frame time are capped; use --take-focus for such a measurement (docs/workflow/toolchain.md#solo-runs-arc-dev-3443)")
+
+
 def memory_note(strict: bool, read: Callable[[], memory_state.MemoryState]) -> tuple[memory_state.MemoryState, list[str], bool]:
     """ARC-DEV-3681: the memory reading at the start of a solo run, the lines that say it (the state, then a warning
     when it is low) and whether `strict` refuses the run for it."""
@@ -1562,6 +1575,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         guard, guard_note = apply_focus_guard(kind, command, priority, environment)  # ARC-DEV-4491
         if guard in UNGUARDED_STATES:
             say(f"ticket={ticket['seq']} focus guard NOT loaded ({guard}): {guard_note}; this window may take the focus")
+        if guard_line := solo_guard_note(kind, guard):  # ARC-DEV-4504
+            say(f"ticket={ticket['seq']} {guard_line}")
         if kind == "solo":  # ARC-DEV-3681: read at the start of the run, not when it was queued
             memory, notes, refused = memory_note(strict_memory, read_memory)
             for line in notes:
