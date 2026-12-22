@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Terrain;
 using Arcanum.Session;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Movement;
 
 namespace Arcanum.World;
@@ -36,6 +37,7 @@ public sealed record AreaAiMover(string Entity, AreaObjectKey Key, CellCoord Ori
     /// <summary>ARC-RENDER-5143: the cell its anchor lies in at <paramref name="nowMs"/>, the object's location in the original: the walk update re-bases a walking
     /// object on the tile under its anchor (0x4B9420, ledger HL1), so it changes tile half way along a step. A point on the border belongs to the higher cell
     /// (the floor of 0x4B8730). <see cref="Cell"/>, the goal machine's cell, is the step's destination from its start.</summary>
+    [OriginalFunction(0x4B9420, OriginalFunctionScope.Partial)]
     public CellCoord CellAt(long nowMs)
     {
         var (u, v) = AnchorAt(nowMs);

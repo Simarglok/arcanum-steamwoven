@@ -211,7 +211,7 @@ public sealed class AreaBodyMoveTests
     [DataRow(-1, -1, false)]
     public void AnAiMoverChangesTileAtTheHalfStepInEveryDirection(int du, int dv, bool atTheBorder)
     {
-        // ARC-RENDER-5143 (HL1): the border point itself belongs to the higher cell (0x4B8730 floors), so a step down leaves its cell just after it.
+        // ARC-RENDER-5143 (HL1), the six directions whose two axes move the same way: the border point itself belongs to the higher cell (0x4B8730 floors), so a step down leaves its cell just after it.
         CellCoord from = new(5, 5), to = new(5 + du, 5 + dv);
         var movers = new AreaAiMovers();
         movers.Step("npc", AreaCombatTests.Body().Key, from, to, 1000, 500);

@@ -249,7 +249,10 @@ public partial class TerrainViewerApp
             foreach (var shown in draws)
             {
                 if (EyeCandyCell(owner, shown.Object) is not { } cell) continue;
-                var order = EyeCandyOrder(area, shown.Object, cell);
+                // ARC-RENDER-5143: an NPC the AI walks is ordered at the cell under its anchor, so its parts are too (in the first half of a step that is not yet its live cell).
+                var ordered = AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, owner) && ai.Movers.PoseOf(shown.Object, ai.NowMs) is { } pose
+                    ? new CellCoord(checked((int)pose.CellX), checked((int)pose.CellY)) : cell;
+                var order = EyeCandyOrder(area, shown.Object, ordered);
                 foreach (var (variant, placed, rank) in new[] { (EyeCandyVariant.Underlay, shown.Parts.Underlay, -2), (EyeCandyVariant.Background, shown.Parts.Background, -1),
                     (EyeCandyVariant.Foreground, shown.Parts.Foreground, 1) })
                 {
