@@ -5,6 +5,7 @@ using Arcanum.Data.Messages;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Scripting.Dialog;
+using Arcanum.Simulation.Character;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World.Tests;
@@ -56,6 +57,38 @@ public sealed class AreaTraitIdxReadersTests
         Assert.AreEqual((9, -40), (data.Facts(speaker, out _, f.Session)!.Level, data.Facts(speaker, out _, f.Session)!.Alignment), "the written level and alignment over the stored ones");
         var without = data.Facts(speaker, out _)!;
         Assert.AreEqual((1, 0), (without.Level, without.Alignment), "no session: the stored stats");
+    }
+
+    // ARC-WORLD-5119 (0x4AD950 through the stat getter 0x4B0490): an effect added in the session counts in the follow facts, over the stored and over a written base, in facts built before it was added too.
+    [TestMethod]
+    public void The_follow_facts_see_an_effect_the_session_added_to_the_npc()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var table = AiParameterTable.Create(MesFile.Parse(Encoding.ASCII.GetBytes("{0}{" + string.Join(' ', Enumerable.Repeat(0, 17)) + "}")).File!, null);
+        var data = new AreaCompanionData(table, _ => null);
+        var speaker = new AreaSpeaker(0, f.RowA, 1, 0, 0);
+        var early = data.Facts(speaker, out _, f.Session)!;
+        Assert.AreEqual((1, 0), (early.Level, early.Alignment));
+        var signature = AreaWrittenCritterFields.Signature(f.Session, f.RowA);
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]));
+        var target = f.Combat.Build(f.Session, f.A).Combat!.Target;
+        var effect = new SessionEffectDefinition(216, [new(EffectAttributeKind.Stat, AreaCompanionData.AlignmentStat, EffectChangeOperator.Add, -50)]);
+        Assert.AreEqual(GameSessionFailure.None, f.Session.AddNpcEffect(f.Session.Version, target, effect, EffectCause.Item, 2).Failure);
+        Assert.AreNotEqual(signature, AreaWrittenCritterFields.Signature(f.Session, f.RowA), "a cache of the facts is read again");
+        Check(-100);
+        Write(f, 19, 30);
+        Check(-70);
+        Assert.AreEqual(GameSessionFailure.None, f.Session.RemoveNpcEffect(f.Session.Version, target, 216, 2).Failure);
+        Check(30);
+
+        void Check(int alignment)
+        {
+            var built = data.Facts(speaker, out _, f.Session)!;
+            Assert.AreEqual((1, alignment), (built.Level, built.Alignment), "facts built now");
+            Assert.AreEqual(alignment, AreaWrittenCritterFields.Refresh(f.Session, f.RowA, early).Alignment, "facts built before the effect");
+            Assert.AreEqual(alignment, AreaWrittenCritterFields.Refresh(f.Session, f.RowA, built).Alignment, "refreshed facts are not changed twice");
+            Assert.AreEqual(alignment, host.AlignmentOf(f.A), "the stat getter's value");
+        }
     }
 
     [TestMethod]

@@ -55,13 +55,14 @@ public sealed class AreaCompanionData
     /// every effect of its effect list that changes it (the source's aggregation, <see cref="EffectModifiers"/>), then the
     /// clamp; an effect number without a definition changes nothing, as in the original. Null with <paramref name="refusal"/>
     /// when the fields do not read or the row is outside the table. ARC-MAGIC-1551: with a <paramref name="session"/> the level and alignment a
-    /// TraitIdx spell wrote into the NPC lie over the stored ones (<see cref="AreaWrittenCritterFields"/>).
+    /// TraitIdx spell wrote into the NPC lie over the stored ones, and (ARC-WORLD-5119) the effect list the session holds for the NPC
+    /// takes the place of the stored one (<see cref="AreaWrittenCritterFields.Refresh"/>).
     /// </summary>
     public AreaCompanionFacts? Facts(AreaSpeaker speaker, out string? refusal, GameSessionOwner? session = null)
     {
         ArgumentNullException.ThrowIfNull(speaker);
         var read = CombatFieldReader.Read(speaker.Row);
-        if (AreaWrittenCritterFields.Over(session, speaker.Row, read.Fields) is not { Critter: { } critter, Npc: { } npc }) { refusal = $"fields {read.Failure}"; return null; }
+        if (read.Fields is not { Critter: { } critter, Npc: { } npc }) { refusal = $"fields {read.Failure}"; return null; }
         if (Table.Lookup(npc) is not { Status: AiParameterLookupStatus.Found, Row: { } row }) { refusal = $"AI row {npc.AiData} outside the table"; return null; }
         var level = new List<EffectModifier>(); var alignment = new List<EffectModifier>();
         foreach (var entry in critter.Effects ?? [])
@@ -75,10 +76,11 @@ public sealed class AreaCompanionData
             }
         }
         refusal = null;
-        return new(speaker.Row.PrototypeNumber, speaker.ScriptId, new FollowThresholds(row.FollowReaction, row.FollowAlignmentAbove, row.FollowAlignmentBelow, row.JoinLevelGap),
+        var stored = new AreaCompanionFacts(speaker.Row.PrototypeNumber, speaker.ScriptId, new FollowThresholds(row.FollowReaction, row.FollowAlignmentAbove, row.FollowAlignmentBelow, row.JoinLevelGap),
             Math.Clamp(EffectModifiers.Apply(critter.BaseStats[LevelStat], level), MinLevel, MaxLevel),
             Math.Clamp(EffectModifiers.Apply(critter.BaseStats[AlignmentStat], alignment), MinAlignment, MaxAlignment), npc.Wait)
-        { LevelModifiers = level, AlignmentModifiers = alignment };
+        { LevelModifiers = level, AlignmentModifiers = alignment, StoredLevel = critter.BaseStats[LevelStat], StoredAlignment = critter.BaseStats[AlignmentStat] };
+        return AreaWrittenCritterFields.Refresh(session, speaker.Row, stored);
     }
 
     internal static StatModifierOperator Operator(EffectChangeOperator op) => op switch

@@ -1,3 +1,4 @@
+using Arcanum.Data.Characters;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Skills;
@@ -57,6 +58,20 @@ public sealed class PickPocketStateTests
         // A theft from a victim the hero summoned changes no alignment.
         var summoned = Steal(owner, "ring", Victim(alignment: 200) with { SummonedByHero = true });
         Assert.AreEqual((1, (int?)null, -5), (summoned.Moved, summoned.Alignment, owner.QueryHeroPartySide()!.Alignment));
+    }
+
+    // ARC-WORLD-5093: the theft's step (0x45DC90, flag 0) compares the hero's effective alignment with a victim's below 0 and changes the stored one. Victim -200: change -5.
+    [TestMethod]
+    [DataRow(-100, -150, -105, DisplayName = "effective -250 is no better than the victim: the stored -100 moves")]
+    [DataRow(-250, 100, -250, DisplayName = "effective -150 is better than the victim: the stored -250 stays")]
+    public void ATheftComparesTheHerosEffectiveAlignmentAndChangesTheStoredOne(int stored, int effect, int expected)
+    {
+        using var owner = Thief(20, SkillTraining.Master);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ChangeHeroAlignment(owner.Version, stored).Disposition);
+        var rule = new SessionEffectDefinition(216, [new(EffectAttributeKind.Stat, 19, EffectChangeOperator.Add, effect)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddHeroEffect(owner.Version, rule, EffectCause.Item).Disposition);
+        var result = Steal(owner, "sword", Victim(alignment: -200));
+        Assert.AreEqual((1, expected == stored ? (int?)null : expected, expected), (result.Moved, result.Alignment, owner.QueryHeroPartySide()!.Alignment));
     }
 
     // ARC-DEV-1338 (PP3, PP12): the pick-pocket case refuses no worn item (its slot only raises the difficulty); the move is the transfer 0x4617F0 → 0x461CA0, whose removal 0x466E00 → 0x467860 takes a worn

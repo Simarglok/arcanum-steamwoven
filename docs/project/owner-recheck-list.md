@@ -1723,3 +1723,13 @@ Four replies were shown refused; their final line now runs ([ledger FLM4](../res
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | In Vollinger's offer talk (the reply that asks to join, `jo`) or Stringy Pete's matching reply, pick the reply that was greyed before. | The reply is offered; one closing line is shown and the talk ends (Vollinger joins if the follow check accepts). | open |
+
+## ARC-UI-5350 — page arrows and logbook tabs at the original's places (2026-12-22)
+
+The buttons were drawn 41 units too low. The original's reading window lets the arrows touch the outer corners of the two pages by one row; that is not a defect.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Open the logbook (L) on a tab with more than four pages (at least three spreads) and turn to the second spread. | Both page arrows stand beside the title line, above the text; no arrow or tab is seen twice. Pointing at them and clicking works where they are drawn. | open |
+| 2 | Look at the logbook's seven tabs and click each. | They stand on the page edges, the first beside the title, the last above the book's lower edge; each opens its page. | open |
+| 3 | Read a book of more than two pages and turn it forward and back. | The arrows stand above the text at the pages' outer corners. | open |
