@@ -116,7 +116,7 @@ public sealed class AreaReactionConversationTests
 
         public static Fixture Create(string? dialog = null, bool npc = false, bool hero = false, bool deathSpeech = false, int dialogSlotScript = 777,
             RuleMode? rules = null, GameSessionOwner? shared = null, AreaObjectKey? key = null, AreaInventoryHost? inventory = null,
-            Func<AreaSpeaker, AreaCompanionFacts?>? companions = null)
+            Func<AreaSpeaker, AreaCompanionFacts?>? companions = null, byte[]? program = null)
         {
             var root = Directory.CreateTempSubdirectory("arc-world-043-");
             void Write(string relative, byte[] bytes)
@@ -126,7 +126,7 @@ public sealed class AreaReactionConversationTests
                 File.WriteAllBytes(path, bytes);
             }
             Write("tig.dat", AreaOwnerFixture.Dat());
-            Write("modules/Syn.dat", AreaOwnerFixture.Dat(("dlg\\00777talk.dlg", Encoding.Latin1.GetBytes(dialog ?? Dialog)), ("scr\\00777talk.scr", Program(deathSpeech))));
+            Write("modules/Syn.dat", AreaOwnerFixture.Dat(("dlg\\00777talk.dlg", Encoding.Latin1.GetBytes(dialog ?? Dialog)), ("scr\\00777talk.scr", program ?? Program(deathSpeech))));
             var load = AreaContentRoot.OpenScripts(Path.Combine(root.FullName, "modules", "Syn.dat"));
             Assert.AreEqual(AreaContentRootStatus.Ready, load.Status, load.Detail);
             using var source = new AreaOwnerFixture(motionBodies: true);
