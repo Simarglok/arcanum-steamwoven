@@ -137,10 +137,15 @@ public sealed class AreaAiMovers
         foreach (var (mover, pose) in PosesOf(nowMs))
         {
             if (body(mover.Key) is not { } command) continue;
+            // ARC-RENDER-4992: what the walk has left inside the present cell, the offsets the original lights the object at.
+            var t = mover.Progress(nowMs);
+            var from = mover.From ?? mover.Cell;
+            var step = AreaCritterLights.StepOffset(from.X + (mover.Cell.X - from.X) * t - mover.Cell.X, from.Y + (mover.Cell.Y - from.Y) * t - mover.Cell.Y);
             moved.Add(command with
             {
                 Destination = new TerrainRect(checked(command.Destination.X + pose.ShiftX), checked(command.Destination.Y + pose.ShiftY), command.Destination.Width, command.Destination.Height),
                 MapX = mover.Cell.X, MapY = mover.Cell.Y,
+                StepOffsetX = step.X, StepOffsetY = step.Y,
             });
         }
         return moved.AsReadOnly();

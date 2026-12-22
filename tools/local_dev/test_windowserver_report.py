@@ -158,7 +158,7 @@ class RenderTests(unittest.TestCase):
         self.assertIn("kernel[1101,1102,1103]", text)
         self.assertIn("ancestry: Python[-93270] <- Python[92] <- bash[91] <- codex[90] <- Codex Helper[80] <- launchd[1]; rss=49200", text)
         self.assertEqual(2, text.count("[same wait event as chain end]"))
-        self.assertIn("distinct kernel signatures (first 3 frames) among them: 2", text)
+        self.assertIn("distinct kernel signatures (first 3 frames) among them (without kernel_task): 2", text)
 
     def test_cli_reads_files_only_and_reports_unreadable_ones(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -177,6 +177,63 @@ class RenderTests(unittest.TestCase):
             out2 = io.StringIO()
             with redirect_stdout(out2):
                 self.assertEqual(0, ws.main([str(good)]))
+
+
+
+
+def per_process_body() -> dict:
+    """macOS 27.2.1 shape (ARC-DEV-3316): turnstileInfo/waitInfo are lists on the process, not on the thread."""
+    idle = {str(2000 + n): _thread("idle", ["TH_WAIT", "TH_UNINT"], [5, 5]) for n in range(30)}
+    return {"stackshot": {"processByPid": {
+        "0": _process("kernel_task", 0, 1, idle),
+        "400": {**_process("WindowServer", 1, 1, {"500": _thread("ws_main_thread", ["TH_WAIT"])}),
+                "turnstileInfo": ["thread 500: blocked on 13915700, hops: 3, owned by thread 600"]},
+        "410": {**_process("runningboardd", 1, 1, {
+            "600": _thread("client-workloop", ["TH_WAIT"]),
+            "601": _thread("RBAssertionManagerCallOut", ["TH_WAIT", "TH_UNINT"], EVENT)}),
+                "waitInfo": ["thread 600: blocked on 77, hops: 1, owned by thread 601"]},
+        "92": _process("Python", 1, 49200, {"92": _thread("", ["TH_WAIT", "TH_UNINT"], EVENT)}),
+    }}}
+
+
+class PerProcessTests(unittest.TestCase):
+    def test_per_process_lists_give_the_chain_and_victims_before_kernel_task(self) -> None:
+        report = ws.build_report(per_process_body())
+        start = ws.main_thread(report)
+        assert start is not None
+        self.assertEqual(["500", "600", "601"], [t.tid for t in ws.wait_chain(report, start)])
+        text = ws.render(report)
+        self.assertIn("ends at thread 601", text)
+        self.assertLess(text.index("RBAssertionManagerCallOut"), text.index("kernel_task: 30 idle workers"))
+        self.assertLess(text.index("Python[92]"), text.index("kernel_task: 30 idle workers"))
+        self.assertEqual(2, text.count("[same wait event as chain end]"))
+        self.assertNotIn("thread 2000 ", text)
+
+
+def panic_text() -> str:
+    body = {"panicString": "userspace watchdog timeout: no successful checkins from WindowServer in 120 seconds\nmore",
+            "memoryStatus": {"memoryPressure": False, "freePages": 1234, "compressorPages": 55, "nested": {"x": 1}},
+            "processByPid": {
+                "400": _process("WindowServer", 1, 1, {"500": _thread("ws_main_thread", ["TH_RUN"])}),
+                "-93270": _process("Python", 1, 49200, {"1": _thread("", ["TH_WAIT", "TH_UNINT"], EVENT)}),
+                "93270": _process("magick", 1, 900, {"2": _thread("", ["TH_WAIT", "TH_UNINT"], EVENT), "3": _thread("", ["TH_RUN"])}),
+            }}
+    return json.dumps({"bug_type": "210"}) + "\n" + json.dumps(body)
+
+
+class PanicTests(unittest.TestCase):
+    def test_panic_file_prints_string_memory_runnable_and_exec_target(self) -> None:
+        text = ws.render(ws.parse_ips(panic_text()))
+        self.assertIn("kernel panic file", text)
+        self.assertIn("panic string: userspace watchdog timeout", text)
+        self.assertIn("memoryPressure=False", text)
+        self.assertIn("freePages=1234", text)
+        self.assertIn("runnable (TH_RUN) threads: 2", text)
+        self.assertIn("Python[-93270] rss=49200 / magick[93270] rss=900", text)
+        self.assertIn("uninterruptible (TH_UNINT) threads: 2", text)
+
+    def test_ips_report_is_not_a_panic(self) -> None:
+        self.assertNotIn("panic string", ws.render(ws.parse_ips(fixture_text())))
 
 
 if __name__ == "__main__":
