@@ -41,7 +41,7 @@ public partial class AreaGameBarPanel : CanvasLayer
     internal readonly ColorRect[] _barRects = [new() { Name = "BarLeft" }, new() { Name = "BarRight" }, new() { Name = "BarTop" }, new() { Name = "BarBottom" }];
     internal SteamwovenBackdropFamily? _backdropFamily;
     // ARC-UI-2461: the kit's strip art (null of a kit-less strip: the pack's strip art stands, SWI-RUN-3), the window whose kit background the open menu takes, and what was composed last (for the self-test).
-    internal SteamwovenKitView _kitBoards = null!;
+    internal SteamwovenKitView _kitBoards = null!, _kitShadows = null!;
     internal readonly Dictionary<AreaBarStrip, SteamwovenKitStripPlan?> _kitStrips = new() { [AreaBarStrip.Top] = null, [AreaBarStrip.Bottom] = null };
     private SteamwovenKitWindow? _kitWindow;
     internal IReadOnlyList<SteamwovenKitDraw> _kitBackground = [];
@@ -386,6 +386,9 @@ public partial class AreaGameBarPanel : CanvasLayer
         _bars = new Control { Name = "Bars", MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
         foreach (var bar in _barRects) { bar.Color = Colors.Black; bar.MouseFilter = Control.MouseFilterEnum.Stop; _bars.AddChild(bar); }
         AddChild(_bars);
+        // ARC-UI-5347: the soft shadows outside the strips' ends, a view of their own so the strips' sampling does not depend on them.
+        _kitShadows = new SteamwovenKitView { Name = "KitShadows" };
+        AddChild(_kitShadows); MoveChild(_kitShadows, _bars.GetIndex());
         _backdropLayer = new CanvasLayer { Name = "MenuBackdrop", Layer = 3, Visible = false };
         // ARC-UI-2890: the world left and right of the column is dimmed and desaturated while a menu window is open (it reads the frame drawn so far; the pointer passes through, the clicks are the open window's as before).
         _dimMaterial = new ShaderMaterial { Shader = new Shader { Code = DimShader } };
@@ -698,13 +701,14 @@ public partial class AreaGameBarPanel : CanvasLayer
     }
 
     /// <summary>
-    /// ARC-UI-2461 (SWI-RUN-2, SWI-RUN-3): draws each strip from the baked kit set of the plan's step (the strip art with its hardware layers under the buttons; nothing beyond the strip's ends, ARC-UI-5347) when the set holds every part of it and
+    /// ARC-UI-2461 (SWI-RUN-2, SWI-RUN-3): draws each strip from the baked kit set of the plan's step (the strip art with its hardware layers under the buttons; the end caps' soft shadow alone outside the strip's ends, ARC-UI-5347) when the set holds every part of it and
     /// the textures load; a strip with a part missing keeps the pack's strip art whole (SWI-RUN-3), and the other strip is not held back. Returns which strips the kit draws.
     /// </summary>
     private (bool Top, bool Bottom) ApplyKitStrips(SteamwovenHudPlan plan)
     {
         var set = Visible ? SteamwovenKitStore.SetFor(plan.Layout.Step) : null;
         var boards = new List<(Texture2D, SteamwovenKitDraw)>();
+        var shadows = new List<(Texture2D, SteamwovenKitDraw)>();
         foreach (var strip in new[] { AreaBarStrip.Top, AreaBarStrip.Bottom })
         {
             SteamwovenKitStripPlan? kit = null;
@@ -712,6 +716,8 @@ public partial class AreaGameBarPanel : CanvasLayer
                 && LoadKit(set, [composed.Board, .. composed.Layers]) is { } boardTextures)
             {
                 kit = composed; boards.AddRange(boardTextures);
+                // A shadow that does not load is left out; the strip stands without it.
+                foreach (var shadow in composed.Shadows) if (LoadKit(set, [shadow]) is { } texture) shadows.AddRange(texture);
             }
             _kitStrips[strip] = kit;
             // The pack's strip art, its sides and its black ground give way to the kit's art.
@@ -720,6 +726,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         }
         var size = GetViewport().GetVisibleRect().Size;
         _kitBoards.Visible = boards.Count > 0; _kitBoards.Set(boards, size);
+        _kitShadows.Visible = shadows.Count > 0; _kitShadows.Set(shadows, size);
         return (_kitStrips[AreaBarStrip.Top] is not null, _kitStrips[AreaBarStrip.Bottom] is not null);
     }
 
@@ -800,7 +807,7 @@ public partial class AreaGameBarPanel : CanvasLayer
             _kitStrips[strip] = null;
             foreach (var name in new[] { "Black", "Art", "Sides" }) _strips[strip].GetNode<CanvasItem>(name).Visible = true;
         }
-        _kitBoards.Visible = false; _kitBackground = []; _kitOverlays.Clear(); _kitWindowBackdrop = null;
+        _kitBoards.Visible = false; _kitShadows.Visible = false; _kitBackground = []; _kitOverlays.Clear(); _kitWindowBackdrop = null;
         PublishKitBackground(null, null);
         AreaKitSheets.Publish(null);
         ApplyKitButtons();
@@ -809,7 +816,7 @@ public partial class AreaGameBarPanel : CanvasLayer
     /// <summary>ARC-UI-3033: the kit background of the open window while it shows under it (the window's frame draws no background art of its own then), with the overlays the kit has for the frame's content; null: no kit background shows.</summary>
     internal AreaKitBackdrop? KitWindowBackdrop => _kitWindowBackdrop;
 
-    /// <summary>ARC-UI-2890: the dimmed world at the sides while a menu window is open. The strips have no end caps (the generated ones are retired by ARC-UI-3143, the kit's by ARC-UI-5347).</summary>
+    /// <summary>ARC-UI-2890: the dimmed world at the sides while a menu window is open. The strips have no brass end caps (the generated ones are retired by ARC-UI-3143, the kit's by ARC-UI-5347, which keeps their soft shadow).</summary>
     private void UpdateColumnParts(SteamwovenHudPlan plan)
     {
         var menuOpen = _backdropLayer.Visible;

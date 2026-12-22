@@ -78,6 +78,9 @@ internal static class AreaGameBarPanelProbes
     internal static (SteamwovenKitStripPlan? Top, SteamwovenKitStripPlan? Bottom, IReadOnlyList<SteamwovenKitDraw> Background, SteamwovenKitView Boards) KitForSelfTest(this AreaGameBarPanel self) =>
         (self._kitStrips[AreaBarStrip.Top], self._kitStrips[AreaBarStrip.Bottom], self._kitBackground, self._kitBoards);
 
+    /// <summary>ARC-UI-5347: the view of the soft shadows outside the strips' ends, for the self-test.</summary>
+    internal static SteamwovenKitView KitShadowsForSelfTest(this AreaGameBarPanel self) => self._kitShadows;
+
     /// <summary>ARC-UI-2890: the rectangles of the world dimmed now (empty with no menu open), for the self-test.</summary>
     internal static IReadOnlyList<Rect2> DimmedWorldForSelfTest(this AreaGameBarPanel self) => [.. self._dim.Where(dim => dim.Visible).Select(dim => new Rect2(dim.Position, dim.Size))];
 }

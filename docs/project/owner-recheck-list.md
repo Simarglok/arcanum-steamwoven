@@ -1736,8 +1736,8 @@ The buttons were drawn 41 units too low. The original's reading window lets the 
 
 ## ARC-UI-5347 — no brass end caps on the interface strips (2026-12-23)
 
-The kit's end caps were an addition of the remake; the original has none.
+The brass of the kit's end caps was an addition of the remake; the owner chose to keep only the soft shadow (variant B).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
-| 1 | With the HD interface on, in a window wider than 4:3, look at the left and right ends of the top and bottom strips, then open the inventory. | No brass bar or shadow beside any end: each strip ends with its own art, as the original's strips do. | open |
+| 1 | With the HD interface on, in a window wider than 4:3, look at the left and right ends of the top and bottom strips, then open the inventory. | No brass bar beside any end: each strip ends with its own art and throws only a soft shadow on the world beside it. | open |
