@@ -748,12 +748,20 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return (Row(item) ?? CarriedItemRow(item)) is { Type: >= FirstItemType and <= LastItemType, WorldX: { } x, WorldY: { } y } && x is >= int.MinValue and <= int.MaxValue && y is >= int.MinValue and <= int.MaxValue ? new CellCoord((int)x, (int)y) : null;
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-2975 (ledger VL2, VL3, VL6): the containers within reach, in the original's order: sector rows from the low y, the sectors of a row from the low x (64-tile sectors), inside a sector newest first, which for a
+    /// container (it never moves) is the reverse of its load order, read as the reverse of the snapshot order. Not modelled: a sector not loaded is skipped there, and the order of the loads of the sector's own file is taken as the snapshot's.
+    /// </summary>
     private IReadOnlyList<ScrObjectRef> ContainersAround(CellCoord at)
     {
-        return _containers.Where(s => Math.Abs(s.Row.WorldX!.Value - at.X) <= ScrWorld.VicinityReach && Math.Abs(s.Row.WorldY!.Value - at.Y) <= ScrWorld.VicinityReach
-                && _world?.Gone(s.Row) != true)
-            .Select(s => new ScrObjectRef(_shownMap, s.Entity)).ToArray();
+        return _containers.Select((s, index) => (s, index))
+            .Where(t => Math.Abs(t.s.Row.WorldX!.Value - at.X) <= ScrWorld.VicinityReach && Math.Abs(t.s.Row.WorldY!.Value - at.Y) <= ScrWorld.VicinityReach && _world?.Gone(t.s.Row) != true)
+            .OrderBy(t => t.s.Row.WorldY!.Value >> SectorShift).ThenBy(t => t.s.Row.WorldX!.Value >> SectorShift).ThenByDescending(t => t.index)
+            .Select(t => new ScrObjectRef(_shownMap, t.s.Entity)).ToArray();
     }
+
+    /// <summary>The sectors are 64 tiles wide (ledger VL1): a tile's sector is its coordinate shifted by this.</summary>
+    private const int SectorShift = 6;
 
     /// <summary>
     /// ARC-SCRIPT-1704 (CP14, IV2): the centre of a vicinity scan whose centre is <paramref name="centre"/>. The original's vicinity builder reads the object's own location field (the object field reader's field 2, ledger CP14) and scans the current map around it, so an item
@@ -765,8 +773,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>
     /// ARC-SCRIPT-047 (TG4): the shown map's PCs and NPCs within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not
-    /// destroyed or switched off, the centre itself and the dead included: the NPC rows in snapshot order at their live cells
-    /// (<see cref="AreaScriptWorld.CritterCell"/>, else the row's), then the PC at its live cell (the original's list order is not read).
+    /// destroyed or switched off, the centre itself and the dead included: the NPC rows at their live cells
+    /// (<see cref="AreaScriptWorld.CritterCell"/>, else the row's) and the PC at its live cell, listed in the original's order as far as it is read: sector rows from the low y, sectors from the low x, newest first inside a sector (ARC-SCRIPT-2975, ledger VL2-VL4, VL6).
     /// Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
     /// </summary>
     [OriginalFunction(0x440FF0, OriginalFunctionScope.Partial)]
@@ -775,20 +783,33 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private IReadOnlyList<ScrObjectRef> CrittersAround(CellCoord at)
     {
         static bool Near(CellCoord cell, CellCoord at) => Math.Abs((long)cell.X - at.X) <= ScrWorld.VicinityReach && Math.Abs((long)cell.Y - at.Y) <= ScrWorld.VicinityReach;
+        // Rank inside a sector, newest first (ledger VL3): the PC entered its sector after the shown map's rows were loaded (VL4, inferred), then the companions the party carried in, then the rows that crossed into the sector, then the rows loaded there.
+        const int PcRank = 0, CarriedRank = 1, CrossedRank = 2, LoadedRank = 3;
+        var found = new List<(ScrObjectRef Ref, CellCoord Cell, int Rank, int Index)>();
         // Off in the play mask (0x5E2F88 = 3): destroyed or switched off in the map data (object flags 0x1, 0x2) or gone in the session.
-        var list = _npcs.Where(n => ((Number(n.Row, ObjectFlagsSlot) ?? 0) & DestroyedObjectFlag) == 0 && !NpcOff(_session, _shownMap, n.Entity, Number(n.Row, ObjectFlagsSlot) ?? 0) && _world?.Gone(n.Row) != true && Place(new ScrObjectRef(_shownMap, n.Entity)) is { } cell && Near(cell, at))
-            .Select(n => new ScrObjectRef(_shownMap, n.Entity)).ToList();
+        for (var index = 0; index < _npcs.Count; index++)
+        {
+            var n = _npcs[index];
+            if (((Number(n.Row, ObjectFlagsSlot) ?? 0) & DestroyedObjectFlag) != 0 || NpcOff(_session, _shownMap, n.Entity, Number(n.Row, ObjectFlagsSlot) ?? 0) || _world?.Gone(n.Row) == true) continue;
+            var obj = new ScrObjectRef(_shownMap, n.Entity);
+            if (Place(obj) is not { } cell || !Near(cell, at)) continue;
+            var crossed = n.Row is { WorldX: { } hx, WorldY: { } hy } && (hx >> SectorShift != cell.X >> SectorShift || hy >> SectorShift != cell.Y >> SectorShift);
+            found.Add((obj, cell, crossed ? CrossedRank : LoadedRank, index));
+        }
         // ARC-SCRIPT-3530: the companions held here whose record is no row of the shown map's list.
+        var carriedIndex = 0;
         foreach (var carried in _world?.Companions?.Invoke() ?? [])
         {
             var flags = Number(carried.Row, ObjectFlagsSlot) ?? 0;
             var obj = new ScrObjectRef(_shownMap, carried.Entity);
             if (_npcs.All(n => n.Entity != carried.Entity) && (flags & DestroyedObjectFlag) == 0 && !Destroyed(_session, carried.HomeMap, carried.Entity)
                 && !NpcOff(_session, carried.HomeMap, carried.Entity, flags) && Place(obj) is { } cell && Near(cell, at))
-                list.Add(obj);
+                found.Add((obj, cell, CarriedRank, carriedIndex++));
         }
-        if (Place(Pc) is { } pc && Near(pc, at)) list.Add(Pc);
-        return list;
+        if (Place(Pc) is { } pc && Near(pc, at)) found.Add((Pc, pc, PcRank, 0));
+        // ARC-SCRIPT-2975 (VL2-VL4): sector rows from the low y, sectors from the low x, newest first inside a sector. Not modelled (VL6): the order the crossings and the carried companions' arrivals happened in (each group is listed in reverse list order), and sectors the original has not loaded.
+        return found.OrderBy(f => (long)f.Cell.Y >> SectorShift).ThenBy(f => (long)f.Cell.X >> SectorShift).ThenBy(f => f.Rank).ThenByDescending(f => f.Index)
+            .Select(f => f.Ref).ToArray();
     }
 
     /// <summary>

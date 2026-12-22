@@ -182,7 +182,7 @@ The call-site table of section 2 comes from one full disassembly of `.text` into
 
 ## Unknowns
 
-- **U1** ~~The order of the vicinity list (TG4) is not read.~~ Read by ARC-SCRIPT-2960 (ledger [VL1–VL6](ledger/scripts.md#vicinity-list-order-arc-script-2960)): the critters and containers are listed sector by sector, newest first inside a sector; the scenery and portals tile by tile in each tile's draw order. Steamwoven lists in snapshot order (the NPC rows, then the PC), so a script that acts on the first object of a list (not a loop) may pick another object than the original: issues #2975 and #2976.
+- **U1** ~~The order of the vicinity list (TG4) is not read.~~ Read by ARC-SCRIPT-2960 (ledger [VL1–VL6](ledger/scripts.md#vicinity-list-order-arc-script-2960)): the critters and containers are listed sector by sector, newest first inside a sector; the scenery and portals tile by tile in each tile's draw order. Steamwoven lists the critters and containers in that order since ARC-SCRIPT-2975 (limits in VL6; installed reads VL7) and the scenery and portals still in snapshot order, so a script that acts on the first object of such a list (not a loop) may pick another object than the original: issue #2976.
 - **U2** A condition over a list focus kind (8, 9; SG6: every, or for the "any" kinds some) is not modelled; the critter vicinity
   kinds are admitted in actions only.
 - **U3** Whether mode 1 of the location change (same tile, TS2) really re-runs the tile script on every sub-tile offset change was
