@@ -81,6 +81,7 @@ class Button:
     sign: object = None                            # the test of a sign pixel (r, g, b) -> bool on an olive dome (None: a plain dome); the dome's fine grain is smoothed off outside the sign
     excess: object = None                          # (r, g, b) -> how far the sign's colour stands over the others (None: no sign); the weight of a pixel in the sign's centre (GLYPH_FLOOR taken off)
     swap: bool = False                             # the pressed frame's sign is the hover frame's moved to where the original's pressed sign stands (the pack's pressed sign carries a doubled bevel edge)
+    rim: tuple = ()                                # ((state, dx, dy), ...): the state's rim and body are moved by (dx, dy) units, the sign and the alpha stay (ARC-UI-5203: the pack's pressed Next frame has its rim off the original's)
 
 
 # The circles are measured on the original's frames (`measure`): the olive domes' face up to the black gap (first crossing of luma FACE_GAP, a circle fitted to 120 rays), the rings' outer gold or silver edge (checked on the pack's frames and by overlay).
@@ -100,8 +101,12 @@ def red_sign(r: int, g: int, b: int) -> bool:
     return r - g >= 30 and r >= 60
 
 
+# ARC-UI-5203 (owner 2026-12-22, option A): the pack's pressed NextBut frame, put on the idle frame's face circle like the other states, has its rim 0.3 to 0.46 unit right and 0.2 down of where the original's pressed frame stands relative to its idle one
+# (two estimators on the 61 px original: the face edge at the black gap and the half-rise of the rim; `plate.backbut_pressed` is within 0.05). The rim and body move by this shift; the sign (already on the original's place) and the alpha stay.
+RIM_SHIFT_NEXT_PRESSED = (("pressed", -0.50, -0.24),)
+
 BUTTONS = (
-    Button(321, "321-NextBut", "nextbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), green_sign, _excess(1), True),
+    Button(321, "321-NextBut", "nextbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), green_sign, _excess(1), True, RIM_SHIFT_NEXT_PRESSED),
     Button(323, "323-BackBut", "backbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), red_sign, _excess(0), True),
     Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE)),
     Button(139, "139-navbutton", "navbutton", {"idle": 0, "pressed": 1}, Circle(45, 45, 21.45, 21.60, 21.1, 0.4), None, None, _excess(0)),
@@ -544,6 +549,23 @@ def place_glyphs(local_root: Path, frames: Path, b: Button, parts: dict[str, Ima
     parts.update(done)
 
 
+def shift_rim(part: Image, b: Button, shift: tuple[float, float], art: tuple[int, int]) -> Image:
+    """`part` with its colour moved by `shift` units (Catmull-Rom) everywhere except the sign and what moves with it (its cells, bevel lines and glow, feathered), which stay where they are; the alpha is the part's own."""
+    scale = part.w / art[0]
+    grow = round(GLYPH_GROW["olive" if b.face is not None else "ring"] * scale)
+    keep = glyph_region(part, b.excess, grow)
+    dx, dy = shift[0] * scale, shift[1] * scale
+    out = Image(part.w, part.h, bytearray(part.data))
+    for y in range(part.h):
+        for x in range(part.w):
+            k = (y * part.w + x) * 4
+            moved = sample(part, x + 0.5 - dx, y + 0.5 - dy)
+            w = keep.get((x, y), 0.0)
+            for c in range(3):
+                out.data[k + c] = clamp8(moved[c] * (1 - w) + part.data[k + c] * w)
+    return out
+
+
 def button_parts(local_root: Path, b: Button, frames: Path | None = None) -> dict[str, Image]:
     local = school_kit.pack_local(local_root)
     master = master_of(b)
@@ -567,6 +589,8 @@ def button_parts(local_root: Path, b: Button, frames: Path | None = None) -> dic
         frames = frames or local_root / "census" / "frames"
         if all((frames / b.folder / f"f{n}.png").is_file() for n in b.frames.values()):
             place_glyphs(local_root, frames, b, parts)
+    for state, dx, dy in b.rim:
+        parts[ident_of(b, state)] = shift_rim(parts[ident_of(b, state)], b, (dx, dy), art_size(b))
     parts[f"glyph.{b.name}"] = school_kit.empty_layer(master)
     return {ident: parts[ident] for ident in part_ids(b)}
 
@@ -586,6 +610,8 @@ def record_of(local_root: Path, b: Button, ident: str, image_path: Path, image: 
         parameters["circle_units"] = {"cx": c.cx, "cy": c.cy, "radius": c.radius, "trim": c.trim, "art_size": [c.width, c.height]}
     if b.face is not None:
         parameters["original_face_circle_units"] = list(b.face)
+    if state is not None and any(entry[0] == state for entry in b.rim):
+        parameters["rim_shift_units"] = [[entry[1], entry[2]] for entry in b.rim if entry[0] == state]
     return {"part": ident, "rule": "big_button_kit", "tool_version": TOOL_VERSION, "date": datetime.date.today().isoformat(), "source": "pack" if state is not None else "none (empty layer)",
             "sources": sources, "empty": not any(image.data[3::4]), "parameters": parameters, "image_sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(), "image_size": [image.w, image.h], "run_by": "agent"}
 

@@ -204,6 +204,36 @@ class GlyphTests(unittest.TestCase):
         self.assertLess(old[0] - old[1], 30)
 
 
+class RimShiftTests(unittest.TestCase):
+    """ARC-UI-5203 (option A): the pressed NextBut's rim moves, its sign and its alpha stay."""
+
+    def test_only_the_pressed_next_plate_has_a_rim_shift(self):
+        by = {b.name: b.rim for b in bk.BUTTONS}
+        self.assertEqual(by["nextbut"], (("pressed", -0.50, -0.24),))
+        self.assertEqual([name for name, rim in by.items() if rim], ["nextbut"])
+
+    def test_the_colour_moves_by_the_shift_the_sign_and_the_alpha_stay(self):
+        b = next(x for x in bk.BUTTONS if x.name == "nextbut")
+        size = 80                                     # 80 px for the 61-unit art
+        art = (61, 61)
+        image = pngio.Image(size, size, bytearray(size * size * 4))
+        for y in range(size):                         # a vertical edge at x = 40 (dark left, olive right), an opaque alpha with a hole at the edge of the image
+            for x in range(size):
+                colour = (60, 70, 20) if x >= 40 else (10, 10, 4)
+                image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((*colour, 255 if x > 2 else 90))
+        for y in range(36, 46):                       # a green sign
+            for x in range(52, 62):
+                image.data[(y * size + x) * 4:(y * size + x) * 4 + 3] = bytes((20, 200, 60))
+        scale = size / art[0]
+        out = bk.shift_rim(image, b, (-1.0, 0.0), art)    # the colour moves one unit left
+        edge_in = next(x for x in range(size) if image.data[(20 * size + x) * 4] > 30)
+        edge_out = next(x for x in range(size) if out.data[(20 * size + x) * 4] > 30)
+        self.assertAlmostEqual(edge_in - edge_out, scale, delta=0.6)
+        self.assertEqual(bytes(out.data[3::4]), bytes(image.data[3::4]), "the alpha is the part's own")
+        k = (40 * size + 57) * 4
+        self.assertEqual(tuple(out.data[k:k + 3]), (20, 200, 60), "the sign's pixels stay")
+
+
 class CommandTests(unittest.TestCase):
     def test_build_dry_run_writes_nothing_and_check_passes(self):
         by = {b.name: b for b in bk.BUTTONS}
