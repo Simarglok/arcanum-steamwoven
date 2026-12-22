@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 import shutil
 import struct
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -1319,7 +1321,8 @@ class BackupsPruneTests(unittest.TestCase):
         d = make_pack(self.root / name, [(name, "interface", "old")])
         when = time.time() - days * 86400
         if not no_receipt:
-            r = {"kind": "update", "status": "applied", "task": "ARC-TEST-001", "oldManifestSha256": "1" * 64, "newManifestSha256": "2" * 64,
+            own = hashlib.sha256((d / "manifest.json").read_bytes()).hexdigest()
+            r = {"kind": "update", "status": "applied", "task": "ARC-TEST-001", "oldManifestSha256": own, "newManifestSha256": "2" * 64,
                  "createdUtc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(when)), **(receipt or {})}
             (d / "RECEIPT.json").write_text(json.dumps({k: v for k, v in r.items() if v is not None}))
         for p in (*d.rglob("*"), d):
@@ -1327,7 +1330,7 @@ class BackupsPruneTests(unittest.TestCase):
         return d
 
     def prune(self, *extra):
-        return run("backups", "prune", "--installed", self.inst, "--backup-root", self.root, *extra)
+        return run("backups", "prune", "--installed", self.inst, *extra)
 
     def names(self) -> set[str]:
         return {p.name for p in self.root.iterdir()}
@@ -1368,7 +1371,7 @@ class BackupsPruneTests(unittest.TestCase):
     def test_protected_backups_stay_and_are_refused_by_name(self):
         hold = {"current": {"newManifestSha256": self.sha}, "rolled-back-to": {"oldManifestSha256": self.sha}, "started": {"status": "started"},
                 "failed": {"status": "failed"}, "rolling": {"status": "rolling-back", "kind": "relayout"}, "odd-kind": {"kind": "menu"},
-                "odd-status": {"status": "done"}, "no-sha": {"newManifestSha256": None}}
+                "odd-status": {"status": "done"}, "no-sha": {"newManifestSha256": None}, "mismatch": {"oldManifestSha256": "1" * 64}}
         for name, receipt in hold.items():
             self.backup(name, 100, receipt)
         broken = self.backup("broken", 100)
@@ -1453,16 +1456,102 @@ class BackupsPruneTests(unittest.TestCase):
         self.assertFalse(old.exists())
 
     def test_wrong_backup_folders_are_refused_and_a_missing_one_is_empty(self):
-        link = self.game / "link"
-        link.symlink_to(self.root)
-        for root in (self.inst, self.inst.parent, self.game, link):
-            rc, _, err = run("backups", "prune", "--installed", self.inst, "--backup-root", root, "--apply", "--no-receipt")
-            self.assertEqual(rc, 2, root)
-            self.assertIn("FAIL", err)
-        rc, out, _ = run("backups", "prune", "--installed", self.inst, "--backup-root", self.game / "none", "--apply")
+        self.backup("old-1", 100)
+        before = self.names()
+        copy = make_pack(self.game / "copy" / "interface-redraw-4x", [("a", "interface", "v1")])
+        self.assertEqual(run("backups", "prune", "--installed", copy, "--apply")[0], 2)  # not a pack of the game: its lock and manifest decide nothing here
+        self.assertEqual(self.names(), before)
+        moved = self.root.rename(self.game / "moved")
+        rc, out, _ = self.prune("--apply")
         self.assertEqual(rc, 0)
         self.assertIn("nothing to do", out)
-        self.assertTrue(self.inst.is_dir())
+        self.root.symlink_to(moved)
+        self.assertEqual(self.prune("--apply")[0], 2)
+        self.assertEqual({p.name for p in moved.iterdir()}, before)
+
+    def test_the_manifest_of_every_pack_beside_the_named_one_protects_its_backup(self):
+        other = make_pack(self.inst.parent / "other", [("z", "interface", "v1")])
+        self.backup("others-current", 100, {"newManifestSha256": hashlib.sha256((other / "manifest.json").read_bytes()).hexdigest()})
+        self.backup("old-1", 100)
+        self.assertEqual(self.prune("--apply")[0], 0)
+        self.assertIn("others-current", self.names())
+        self.assertNotIn("old-1", self.names())
+        (other / "manifest.json").write_text("{")
+        self.assertEqual(self.prune("--apply")[0], 2)
+
+    def test_a_stray_or_damaged_folder_takes_no_place_among_the_newest(self):
+        (self.root / "unrelated").mkdir()
+        self.backup("mismatch", 1, {"oldManifestSha256": "1" * 64})
+        before = self.names()
+        self.assertEqual(self.prune("--apply")[0], 0)
+        self.assertEqual(self.names(), before)
+
+    def test_a_folder_swapped_after_the_listing_is_refused(self):
+        real = hp.remove_backup
+        for i, make in enumerate((lambda p, o: p.symlink_to(o), lambda p, o: o.rename(p))):
+            old = self.backup(f"old-{i}", 100)
+            outside = self.game / f"outside-{i}"
+            outside.mkdir()
+            (outside / "f").write_bytes(b"x")
+
+            def swapped(b):
+                old.rename(self.game / f"moved-{i}")
+                make(old, outside)
+                real(b)
+            with mock.patch.object(hp, "remove_backup", swapped):
+                rc, _, err = self.prune("--apply")
+            self.assertEqual(rc, 2)
+            self.assertIn("cannot remove", err)
+            self.assertTrue((old / "f").is_file())
+            old.unlink() if old.is_symlink() else shutil.rmtree(old)
+
+
+class LockTests(unittest.TestCase):
+    """ARC-DEV-4432: the pack lock is never seen empty and never taken twice."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.path = self.root / ".hd-pack.lock"
+
+    def test_the_lock_appears_with_its_process_number(self):
+        real, seen = os.link, []
+
+        def link(src, dst):
+            self.assertFalse(self.path.exists())
+            real(src, dst)
+            seen.append(self.path.read_text().split()[0])
+        with mock.patch.object(hp.os, "link", link), hp.Lock(self.root):
+            self.assertEqual([p.name for p in self.root.iterdir()], [".hd-pack.lock"])
+        self.assertEqual(seen, [str(os.getpid())])
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_an_empty_lock_is_respected_while_young_and_taken_over_when_old(self):
+        self.path.write_text("")
+        with self.assertRaises(hp.PackError):
+            hp.Lock(self.root).__enter__()
+        self.assertTrue(self.path.exists())
+        os.utime(self.path, (0, 0))
+        with hp.Lock(self.root):
+            self.assertEqual(self.path.read_text().split()[0], str(os.getpid()))
+
+    def test_only_one_of_many_takers_of_a_stale_lock_gets_it(self):
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        code = ("import sys, time; from pathlib import Path; from tools.hd_pack import hd_pack as hp\n"
+                "sys.stdin.readline()\n"
+                "try:\n    hp.Lock(Path(sys.argv[1])).__enter__(); print('taken', flush=True); sys.stdin.readline()\n"
+                "except hp.PackError:\n    print('refused', flush=True)")
+        self.path.write_text(f"{dead.pid} x\n")
+        takers = [subprocess.Popen([sys.executable, "-B", "-c", code, str(self.root)], cwd=hp.REPO, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for _ in range(6)]
+        for t in takers:
+            t.stdin.write("go\n")
+            t.stdin.flush()
+        said = sorted(t.stdout.readline().strip() for t in takers)
+        for t in takers:
+            t.communicate("end\n" if t.poll() is None else None)
+        self.assertEqual(said, ["refused"] * 5 + ["taken"])
 
 
 if __name__ == "__main__":

@@ -329,6 +329,10 @@ python3 -B tools/hd_pack/hd_pack.py backups prune --apply [NAME..] # removes the
   (`started`, `failed`, `rolling-back`), and one whose receipt is unreadable or of an unknown kind or status.
 - A folder without a receipt stays too: the old whole-pack copies above and the pictures `splash --replace` saves.
   `--no-receipt` lets the rule decide on those that hold a pack manifest (the whole-pack copies).
+- The command works on the `hd-pack-backups` folder beside the `hd-packs` that holds the pack, never on another one (no
+  `--backup-root`), and the manifest of every pack in that `hd-packs` protects its backup.
+- Only real backups take a place among the newest 20: a pack manifest, and with a receipt the manifest that receipt names.
+  A folder whose manifest does not match its receipt stays and is listed so.
 - The time of a backup is `createdUtc` of its receipt, else the newest write inside the folder. Links and loose files in
   the backup folder are never touched.
 - `--apply` takes the pack lock and makes its list under it, and goes oldest first; an interrupted removal is finished by running it again.
