@@ -1761,12 +1761,14 @@ public partial class ViewerToolsApp
                 await frames(4);
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: true);
                 await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: true);
+                await CheckKitHexedAsync(tag, size, panel, frames, require, kitFaces: true);
                 Ensure("faceless", facelessRoot, step, [.. SteamwovenKitTable.WindowFaces.Values.Concat(SteamwovenKitTable.FlatFaces.Values.Select(flat => new SteamwovenKitFaceSpec(SteamwovenKitWindow.Character, flat.Part, flat.MasterWidth, flat.MasterHeight))).SelectMany(spec => new[] { spec.Part, spec.Part + "_pressed", spec.Part + "_hover" })]);
                 SteamwovenKitStore.UseRoot(facelessRoot);
                 panel.Relayout();
                 await frames(4);
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: false);
                 await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: false);
+                await CheckKitHexedAsync(tag, size, panel, frames, require, kitFaces: false);
                 SteamwovenKitStore.UseRoot(root);
                 panel.Relayout();
                 await frames(4);

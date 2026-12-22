@@ -556,6 +556,17 @@ public static class SteamwovenKitTable
     {
         [293] = new("plate.fatebut", 66, 48),
         [297] = new("plate.endturn_but", 114, 54),
+        // ARC-UI-5253 (#3306, small_kit.py): the hexed items' type icons (one look; the message window draws the 64 x 64 units whole, a hotkey slot their top-left 32 x 32) and the inventory window's two stat buttons
+        // (idle, pressed, hover). Art 289 (Trap_Button) has a master too, but the original draws it nowhere.
+        [Hud.HotkeyBarRules.HexedMeleeIcon] = new("plate.hexedmeleeicon", 228, 228),
+        [Hud.HotkeyBarRules.HexedBowIcon] = new("plate.hexedbowicon", 228, 228),
+        [Hud.HotkeyBarRules.HexedShieldIcon] = new("plate.hexedshieldicon", 228, 228),
+        [Hud.HotkeyBarRules.HexedClothesIcon] = new("plate.hexedclothesicon", 228, 228),
+        [Hud.HotkeyBarRules.HexedMedallionIcon] = new("plate.hexedmedalionicon", 228, 228),
+        [Hud.HotkeyBarRules.HexedRingIcon] = new("plate.hexedringicon", 228, 228),
+        [Hud.HotkeyBarRules.HexedRobesIcon] = new("plate.hexedrobesicon", 228, 228),
+        [676] = new("plate.totalattack", 192, 258),
+        [677] = new("plate.totaldefens", 300, 258),
     };
 
     /// <summary>The glyph part of the bar button <paramref name="button"/> showing <paramref name="art"/>, or null when the art has none.</summary>

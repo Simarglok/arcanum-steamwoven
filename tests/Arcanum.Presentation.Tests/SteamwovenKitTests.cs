@@ -704,14 +704,19 @@ public sealed class SteamwovenKitTests
     {
         // ARC-UI-5230 (#3311): the Fate toggle (two frames, no hover row) and the End Turn button (idle, hover, pressed); no window of the game draws the choose scrolls 320, 324 and 325, so they have no face.
         var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
-        CollectionAssert.AreEquivalent(new[] { 293, 297 }, SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        // ARC-UI-5253 (#3306): the seven hexed icons (one look) and the inventory's stat buttons 676 and 677; the original draws the trap button 289 nowhere, so it has no face.
+        int[] icons = [791, 792, 793, 794, 795, 796, 797];
+        CollectionAssert.AreEquivalent(new[] { 293, 297, 676, 677 }.Concat(icons).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(289));
+        CollectionAssert.AreEqual(new[] { "plate.totalattack", "plate.totaldefens" }, Arcanum.World.AreaStatHotSpots.ArtNumbers.Select(art => SteamwovenKitTable.FlatFaces[art].Part).ToArray());
+        foreach (var id in new[] { "plate.totalattack_hover", "plate.totaldefens_hover" }) Assert.IsTrue(parts.ContainsKey(id), id);
         foreach (var (art, spec) in SteamwovenKitTable.FlatFaces)
         {
             Assert.IsTrue(parts.TryGetValue(spec.Part, out var part), spec.Part + " is a manifest part");
             Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), part.GetProperty("source_arts")[0].GetString(), spec.Part);
             Assert.AreEqual(spec.MasterWidth, part.GetProperty("size")[0].GetInt32(), spec.Part + " width");
             Assert.AreEqual(spec.MasterHeight, part.GetProperty("size")[1].GetInt32(), spec.Part + " height");
-            Assert.IsTrue(parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row");
+            Assert.AreEqual(!icons.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon none");
         }
         Assert.IsTrue(parts.ContainsKey("plate.endturn_but_hover"));
         Assert.IsFalse(parts.ContainsKey("plate.fatebut_hover"));
