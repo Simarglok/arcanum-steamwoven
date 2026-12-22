@@ -205,6 +205,30 @@ public sealed class AreaAiRouteTests
         Assert.AreEqual(goal, Cell(scene), scene.Host.TraceOf(scene.Npc)?.Step);
     }
 
+    // ARC-RENDER-5144 (ledger WO1 to WO4): the goal machine's own walk carries the map data's pixel offset over its straight steps, and its end drops it; a load gives the walked NPC back on the tile's centre.
+    [TestMethod]
+    public void A_walk_carries_the_map_offset_of_the_npc_to_its_end()
+    {
+        var npc = Npc(0, [], 0, (1, 1), (1, 1));
+        npc = npc with { EffectiveFields = [.. npc.EffectiveFields, Field(2, 8), Field(3, -5)] };
+        var goal = new CellCoord(NpcCell.X, NpcCell.Y + 4);
+        var scene = Open(npc);
+        Assert.AreEqual((8, -5), scene.Host.ShooterOffset(scene.Npc), "before any walk");
+        Assert.AreEqual("started", scene.Host.ScriptWalk(scene.Npc, goal, run: false));
+        var carried = new HashSet<CellCoord>();
+        Walk(scene, () =>
+        {
+            if (scene.Host.Movers.Of(scene.Npc) is { Rest: (8, -5) } mover && mover.Cell != NpcCell) carried.Add(mover.Cell);
+            return scene.Host.RunOf(scene.Npc) is null;
+        });
+        scene.Host.Frames().AdvanceHost(50);
+        Assert.AreEqual(goal, Cell(scene), scene.Host.TraceOf(scene.Npc)?.Step);
+        Assert.AreEqual(4, carried.Count, "every step of the straight walk kept it");
+        Assert.AreEqual((0, 0), scene.Host.Movers.Of(scene.Npc)!.Rest);
+        Assert.AreEqual((0, 0), scene.Host.ShooterOffset(scene.Npc), "its lines start at the tile's centre");
+        Assert.AreEqual((0, 0), scene.Rebuild().Movers.Of(scene.Npc)!.Rest, "a host built again");
+    }
+
     // ARC-SCRIPT-4159: any other walk keeps ARC-SCRIPT-4144's rule in Steamwoven: around the hero when a way around exists.
     [TestMethod]
     public void Another_walk_goes_around_the_hero_in_Steamwoven_until_a_script_commands_it()

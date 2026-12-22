@@ -548,9 +548,10 @@ every frame. ARC-RENDER-4992 exe reading (F1, decompiled C): for every object ty
 fields 3 and 4, `AreaCritterLights.StepOffset`), and `AreaLocalLighting.Body` / `AddCarried` anchor at the visual's offsets plus it, so mid-step the sample
 follows the shift (companions and AI-walked NPCs; a body at its T0 place carries 0). ARC-RENDER-5143: an AI-walked NPC's present cell is the one under its
 anchor (`AreaAiMover.CellAt`; the walk update re-bases the object there through 0x4B9420, ledger HL1), so its tile class, draw order and offsets change at the
-half-step, while the goal machine holds the destination cell from the start of the step. The sample is still taken only when the view is rebuilt.
+half-step, while the goal machine holds the destination cell from the start of the step. ARC-RENDER-5144: an AI-walked NPC
+keeps its map data's own offset only while its first walk goes straight; the first turn and the walk's end drop it (`AreaAiMover.Rest`, ledger WO1 to WO4), so it is drawn and lit at its tile's centre. The sample is still taken only when the view is rebuilt.
 
-Check: stage `critter-light`, part walked-npc-tint (main map by day and the Tulla interior; needs `--hero`): an NPC whose T0 cell is darker than a cell
+Check: stage `walked-offset` (ARC-RENDER-5144; on `crematorium-lev 1`, which has three such NPCs), and stage `critter-light`, part walked-npc-tint (main map by day and the Tulla interior; needs `--hero`): an NPC whose T0 cell is darker than a cell
 near it is stood on that cell; the colour the canvas draws must equal the body rule there, be lighter than the cached T0 colour, and carry the
 carried-light-free weight. On main it fails, on this branch it passes. `ARC_WALKED_TINT_CAPTURE` keeps the two frames, `ARC_WALKED_TINT_TIMING=1` the
 timing.
