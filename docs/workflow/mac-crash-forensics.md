@@ -330,6 +330,42 @@ in which the OpenGL build hung several times confirms it. Result: not yet known.
 (and the `panic-full-*.panic` from `/Library/Logs/DiagnosticReports`), then read them with
 `python3 -B tools/local_dev/windowserver_report.py`.
 
+### Godot instances at hang time (ARC-DEV-3499, #3499)
+
+Hypothesis tested: the hang needs **several Godot processes at once** (the owner's game plus a smoke or queue run), not only
+the game beside agent shells. The count is the Godot processes in the stackshot's process list (the packaged game's binary is
+named `Arcanum Steamwoven`; a smoke or viewer run is named `Godot`), checked against the game logs, the unified log slice and
+the queue state. The queue itself never runs two Godot runs at once ([launch queue](toolchain.md#launch-queue-arc-dev-033)), so
+the largest count is two, assuming only one game (opened with `open`, outside the queue) and no other launch by hand: the game plus one queue run.
+
+| Hang | Godot at hang time | Kinds | Queue state | First stuck process | Evidence |
+|---|---|---|---|---|---|
+| 11-08 13:32 | not recorded (0 seen; the game was probably open, see above) | not known | 154 `dotnet` (no queue state kept) | `zsh` <- claude | evidence lost (report purged; this page's first reading only) |
+| 11-12 20:21 | 1 | the owner's packaged game | 16 `dotnet` (a build or test run), no second Godot listed | `Python` <- zsh <- claude | doc text of the first reading; report lost |
+| 11-15 18:00 | 1 | the owner's packaged game | no `dotnet`; smoke viewers had run earlier (short-lived, one at a time), none alive in the stackshot | `python3.14` <- claude | doc text; report lost |
+| 11-21 14:13 | 1 | the owner's packaged game | idle (no Godot or `dotnet` in the stackshot) | `Python` <- bash <- codex (ChatGPT app), outside the queue | stackshot read in #3115 (cross-incident table); report purged later |
+| 11-25 21:34 | 1 | the owner's packaged game (OpenGL; 2 min 47 s old) | one `dotnet` check running (16 `dotnet` processes), the queue's menu-bar app only; no Godot run | `Python` <- `Python` <- zsh <- claude | `.WindowServer` stackshot process list (918 processes, one `Arcanum Steamwoven`, no `Godot`), game crash report |
+| 11-28 17:57 | 1 at the first stuck fork (17:55:26), 0 at the stackshot | the owner's packaged game (Metal; its restart for the separate rendering thread never started a new instance) | `dotnet` check of the root set (`run_tests.py`, 4 jobs) running; no Godot run since the 17:48 viewer run ended | `python3.14` child of a launcher test (not Godot) | stackshot (806 processes, no Godot), game logs (17:48 run ended at the main menu exit, 17:55 run is the game), unified log slice (one `Arcanum Steamwoven` pid) |
+
+Findings:
+
+- The counts above are **observed at the stackshot** (11-12, 11-15, 11-21, 11-25) or, for 11-28 only, rebuilt for the first stuck
+  fork from the game logs and the unified log. In those five incidents the Godot process seen was **exactly one, the owner's
+  game, never a second one**. For 11-12 and 11-15 a short smoke viewer that had exited before the stackshot cannot be excluded
+  at the fork onset (the context section records smoke viewers opening on 11-15), so the table limits itself to the sampled
+  moment there; the same holds for 11-21 (queue idle at the stackshot, about 54 s after the onset). Continuous evidence of a
+  single Godot at the onset exists for 11-28 alone (no queue Godot run since 17:48).
+- The only other process kinds around were `dotnet` checks (11-12, 11-25, 11-28) or nothing (11-15, 11-21); the stuck child came
+  from an agent shell or, on 11-28, from our own launcher tests, never from Godot.
+- 11-08 (the first reading had no game; the owner later said the game was open) cannot be counted: the report is gone and no
+  queue log from that time is kept.
+
+Verdict: **refuted as a necessary condition** (11-28 is a continuous counterexample: one Godot, the game alone, with no queue Godot
+run; the four sampled rows agree). **Not decidable** whether several Godot instances raise the odds: six incidents, no hang counted with two Godots and no
+control sample of "two Godots, no hang" is recorded (that would need the queue's `window` run history, whose history the queue cuts at
+5000 lines, about a day). The 11-28 hang was on the Metal build, so it also answers the renderer A/B of #3145 (recorded by #3495, not here). The mitigation order of #3496 therefore does not need to wait for a Godot-count rule: the common factors stay
+a forked agent or test child plus the game open.
+
 ### Next steps (owner side unless noted)
 
 - At the next hang do **not** press the power button at once; wait about 3 minutes. The userspace watchdog then panics and
