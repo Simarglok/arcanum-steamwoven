@@ -20,6 +20,26 @@ public sealed class AreaLogbookArtTests
 {
     private static MesFile Mes(string text) => MesFile.Parse(Encoding.Latin1.GetBytes(text)).File!;
 
+    /// <summary>ARC-UI-5350: the button records of 0x5C33F8 are the screen's; the creator 0x54AA60 subtracts the window's corner.</summary>
+    [TestMethod]
+    public void The_buttons_stand_at_the_records_less_the_window_and_off_the_text()
+    {
+        var window = AreaLogbookArtLayout.Window;
+        for (var i = 0; i < AreaLogbookArtLayout.Tabs.Count; i++)
+        {
+            var (_, x, y) = AreaLogbookArtLayout.Tabs[i];
+            Assert.AreEqual((i == 3 ? 695 : 696, 83 + 46 * i), (x + window.X, y + window.Y), $"tab {i}");
+        }
+        foreach (var (corner, screenX) in new[] { (AreaLogbookArtLayout.PreviousCorner, 213), (AreaLogbookArtLayout.NextCorner, 675) })
+        {
+            Assert.AreEqual((screenX, 77), (corner.X + window.X, corner.Y + window.Y));
+            const int width = 18, height = 22; // arts 272 and 273
+            foreach (var text in AreaLogbookArtLayout.Columns.Concat(AreaLogbookArtLayout.Titles))
+                Assert.IsFalse(corner.X < text.X + text.Width && text.X < corner.X + width && corner.Y < text.Y + text.Height && text.Y < corner.Y + height,
+                    $"the arrow at {corner} covers {text}");
+        }
+    }
+
     [TestMethod]
     public void The_layout_is_the_window_table_of_the_original()
     {
@@ -29,11 +49,11 @@ public sealed class AreaLogbookArtTests
         Assert.AreEqual((172, 23), AreaLogbookArtLayout.PageCorner);
         Assert.AreEqual(7, AreaLogbookArtLayout.Tabs.Count);
         CollectionAssert.AreEqual(new[] { 265, 267, 271, 266, 270, 268, 269 }, AreaLogbookArtLayout.Tabs.Select(tab => tab.Art).ToArray());
-        CollectionAssert.AreEqual(new[] { 83, 129, 175, 221, 267, 313, 359 }, AreaLogbookArtLayout.Tabs.Select(tab => tab.Y).ToArray());
-        Assert.AreEqual((695, 221), (AreaLogbookArtLayout.Tabs[3].X, AreaLogbookArtLayout.Tabs[3].Y));
+        CollectionAssert.AreEqual(new[] { 42, 88, 134, 180, 226, 272, 318 }, AreaLogbookArtLayout.Tabs.Select(tab => tab.Y).ToArray());
+        Assert.AreEqual((695, 180), (AreaLogbookArtLayout.Tabs[3].X, AreaLogbookArtLayout.Tabs[3].Y));
         Assert.AreEqual((272, 273), (AreaLogbookArtLayout.PreviousArt, AreaLogbookArtLayout.NextArt));
-        Assert.AreEqual((213, 77), AreaLogbookArtLayout.PreviousCorner);
-        Assert.AreEqual((675, 77), AreaLogbookArtLayout.NextCorner);
+        Assert.AreEqual((213, 36), AreaLogbookArtLayout.PreviousCorner);
+        Assert.AreEqual((675, 36), AreaLogbookArtLayout.NextCorner);
         Assert.AreEqual((222, 72, 215, 270), AreaLogbookArtLayout.Columns[0]);
         Assert.AreEqual((468, 72, 215, 270), AreaLogbookArtLayout.Columns[1]);
         Assert.AreEqual((236, 43, 187, 19), AreaLogbookArtLayout.Titles[0]);
