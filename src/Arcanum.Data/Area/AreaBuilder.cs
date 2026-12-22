@@ -20,7 +20,8 @@ public sealed partial class AreaDataOwner
         construction.Allocate(checked(65536 + Archive(new(AreaSourceRole.Module)).Entries.Count * 16L + _limits.MaxSurvey * 2048L));
         var issues = new List<AreaIssue>();
         var moduleKey = new AreaInputKey(AreaSourceRole.Module); var module = Archive(moduleKey);
-        var candidates = module.Entries.Where(e => Name(e).StartsWith(_plan.SectorPrefix, StringComparison.Ordinal) && Name(e).EndsWith(".sec", StringComparison.Ordinal)).ToArray();
+        // ARC-WORLD-4984: the name test runs on the raw name bytes, so only the candidates get a name string (the module holds about 75 000 entries).
+        var candidates = module.Entries.Where(e => NameMatches(e, _plan.SectorPrefix, ".sec")).ToArray();
         // ARC-DATA-032: a window surveys only its own sector files, which the module archive must hold.
         var window = _plan.Window?.Sectors.ToDictionary(s => s.Coordinate.Packed);
         if (window is not null)
@@ -149,7 +150,7 @@ public sealed partial class AreaDataOwner
                         selected = key;
                         AdmitVisual(visuals);
                         output.Allocate(2048);
-                        AddVisual(visuals, MakeVisual(key, raw, lookup, entry, group, group, frame, palette, false, 0, 0, 100, null, token));
+                        AddVisual(visuals, MakeVisual(key, raw, lookup, entry, group, group, frame, palette, false, 0, 0, 100, token));
                         terrainSelections.Add(tuple, selected);
                     }
                     terrain.Add(new(key, ordinal & 63, ordinal >> 6, checked(coordinate.OriginX + (ordinal & 63)), checked(coordinate.OriginY + (ordinal >> 6)), raw, lookup, scope, selected));
@@ -200,7 +201,9 @@ public sealed partial class AreaDataOwner
                 token.ThrowIfCancellationRequested();
                 if (index >= _limits.MaxAggregateRecords) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Aggregate, offset, index);
                 using var wire = new AreaOwnership(_budget);
-                var record = ReadWire(bytes.AsSpan(offset), AreaStage.Aggregate, offset, index, ownership: wire);
+                // ARC-WORLD-5149: the scan keeps only each record's location (slot 1) and holder; a record that stands in the window is read in full below.
+                // The scan makes the same charges a full read makes and this scope holds them as before, so the full read below charges nothing again.
+                var record = ReadWire(bytes.AsSpan(offset), AreaStage.Aggregate, offset, index, ownership: wire, onlySlots: AggregateScanSlots);
                 // Register the complete aggregate once, BEFORE location slicing.
                 instanceIds.Register(record, source, null, offset, AreaStage.Aggregate, index, allowNull: false);
                 construction.Allocate(512);
@@ -211,8 +214,11 @@ public sealed partial class AreaDataOwner
                 var scope = x is null or < 0 || y is null or < 0 ? AreaScope.Unknown : core.Contains(new AreaSectorCoordinate(x.Value / 64, y.Value / 64).Packed) ? AreaScope.Core : ring.Contains(new AreaSectorCoordinate(x.Value / 64, y.Value / 64).Packed) ? AreaScope.Context : AreaScope.Outside;
                 partitions[(int)scope]++;
                 if (scope is AreaScope.Core or AreaScope.Context)
-                    AddObject(record, source, null, index, offset, scope, null, definitions, prototypes, objects, visuals, mappings, issues, token, output,
+                {
+                    var full = ReadWire(bytes.AsSpan(offset), AreaStage.Aggregate, offset, index, ownership: wire, charged: true);
+                    AddObject(full, source, null, index, offset, scope, null, definitions, prototypes, objects, visuals, mappings, issues, token, output,
                         patch is not null && record.Own.Entity is { Kind: 2 } entity ? patch.For(MapPatchFile.ObjectGuid(entity)) : null);
+                }
                 else if (scope == AreaScope.Unknown) issues.Add(new(AreaErrorCode.UnknownLocation, AreaStage.Aggregate, offset, index));
                 // ARC-WORLD-2036: a held item (types 5..14, parent field 37 names its holder) keeps the location it had when it was made or picked up, not its
                 // holder's, so in a window it can lie outside while its holder is admitted; its record is looked at again once every holder is known.
@@ -327,9 +333,6 @@ public sealed partial class AreaDataOwner
         }
         using var temporary = new AreaOwnership(_budget);
         temporary.Allocate(checked(4096 + 160L * (prototype.Fields.Count + record.Fields.Count) + LongestMappedName(maps) * 16L));
-        var effective = new SortedDictionary<int, ObjectWireValue>();
-        foreach (var pair in prototype.Fields) effective[pair.Key] = pair.Value;
-        foreach (var pair in record.Fields) effective[pair.Key] = pair.Value;
         long? directLocation = record.Fields.TryGetValue(1, out var direct) ? direct.Number : null;
         long? x = null, y = null;
         if (directLocation.HasValue)
@@ -343,7 +346,7 @@ public sealed partial class AreaDataOwner
         var ready = true; var layersReady = true;
         try
         {
-            var flags = unchecked((uint)Number(effective, 18));
+            var flags = unchecked((uint)Number(prototype, record, 18));
             disposition = scope == AreaScope.Context ? AreaDisposition.ContextOnly : (flags & 4096) != 0 ? AreaDisposition.ExteriorSectorInsertionRefusedByInventory :
                 (flags & SuppressingFlags(record.Type)) != 0 ? AreaDisposition.BodySuppressedBySerializedState : AreaDisposition.BodyEligibleConditionally;
             if (!x.HasValue || !y.HasValue) throw Fail(AreaErrorCode.UnknownLocation, AreaStage.Appearance, offset, ordinal);
@@ -362,7 +365,7 @@ public sealed partial class AreaDataOwner
                     if (record.Type is not 2 and not 3 and not 5 and not 6 and not 7 and not 8 and not 9 and not 10 and not 11 and not 12 and not 13 and not 14 and not 16 and not 17 &&
                         !(record.Type == 0 && WallsAdmitted) && !(record.Type == 1 && PortalsAdmitted))
                         throw Fail(AreaErrorCode.UnsupportedVersionOrSchema, AreaStage.Appearance, offset, ordinal);
-                    var aid = unchecked((uint)Number(effective, 0)); var ox = checked((int)Number(effective, 2)); var oy = checked((int)Number(effective, 3)); var scale = checked((int)Number(effective, 11));
+                    var aid = unchecked((uint)Number(prototype, record, 0)); var ox = checked((int)Number(prototype, record, 2)); var oy = checked((int)Number(prototype, record, 3)); var scale = checked((int)Number(prototype, record, 11));
                     // ARC-DATA-038: an ART id that names no ART has no body to draw; the object stays (its step evidence
                     // does not read ART). Walls and portals keep the refusal.
                     if (!HasNoBody(record.Type, aid))
@@ -372,14 +375,14 @@ public sealed partial class AreaDataOwner
                         AdmitVisual(visuals);
                         var request = ObjectRequest(aid, maps, token);
                         output.Allocate(2048);
-                        var body = MakeVisual(vkey, aid, request.Lookup, request.Entry, request.Nominal, request.Group, request.Frame, request.Palette, request.Mirror, ox, oy, scale, record, token, request.Policy);
+                        var body = MakeVisual(vkey, aid, request.Lookup, request.Entry, request.Nominal, request.Group, request.Frame, request.Palette, request.Mirror, ox, oy, scale, token, request.Policy);
                         AddVisual(visuals, body);
                         // ARC-WORLD-051: every other frame of a door or window's ART, which its open and close steps select at
                         // runtime (ledger LK10). A portal ART has one group; its frame is ART bits 14..18.
                         // ARC-RENDER-035: on a whole map, every other frame of a scenery ART its animation loop plays (ledger
                         // AS1): scenery without scenery flag 0x1 (no auto-animation). Its frame is ART bits 14..18 too.
                         // ARC-WORLD-1162 (SWB15): a bed's occupied look is the next frame of its ART, so its other frames are decoded whatever its scenery flags say (a bed has flag 0x1 and never loops).
-                        if ((record.Type == 1 || record.Type == 3 && AnimatedSceneryAdmitted && ((Optional(effective, SceneryFlagsSlot) & 0x1) == 0 || AreaBedArt.IsBed(aid)))
+                        if ((record.Type == 1 || record.Type == 3 && AnimatedSceneryAdmitted && ((Optional(prototype, record, SceneryFlagsSlot) & 0x1) == 0 || AreaBedArt.IsBed(aid)))
                             && body.FrameCount is > 1 and <= 32)
                             for (var other = 0; other < body.FrameCount; other++)
                             {
@@ -387,14 +390,14 @@ public sealed partial class AreaDataOwner
                                 var framed = (aid & ~(31U << 14)) | ((uint)other << 14);
                                 AdmitVisual(visuals); output.Allocate(2048);
                                 AddVisual(visuals, MakeVisual(vkey with { Layer = record.Type == 1 ? AreaLayerKind.PortalFrame : AreaLayerKind.SceneryFrame, SparseIndex = other }, framed, framed, request.Entry,
-                                    request.Nominal, request.Group, other, request.Palette, request.Mirror, ox, oy, scale, record, token, request.Policy));
+                                    request.Nominal, request.Group, other, request.Palette, request.Mirror, ox, oy, scale, token, request.Policy));
                             }
                     }
                 }
                 if (!hidden || (flags & 0x3) == 0)
                     foreach (var (slot, bit, size) in OverlayLayers)
                     {
-                        if (!effective.TryGetValue(slot, out var array)) throw Fail(AreaErrorCode.UnsupportedVersionOrSchema, AreaStage.Appearance, offset, ordinal);
+                        if (!TryEffective(prototype, record, slot, out var array)) throw Fail(AreaErrorCode.UnsupportedVersionOrSchema, AreaStage.Appearance, offset, ordinal);
                         if ((flags & bit) == 0) continue;
                         for (var index = 0; index < size; index++)
                         {
@@ -412,7 +415,7 @@ public sealed partial class AreaDataOwner
         catch (AreaException error) { _budget.EndFrame(); ready = false; issues.Add(error.Issue with { SourceIndex = ordinal }); }
         output.Allocate(4096); // object/key/list capacity and escaped record/ID hashes
         var directFields = CopyFields(record.Fields, record, direct: true, output);
-        var effectiveFields = CopyFields(effective, record, direct: false, output);
+        var effectiveFields = CopyEffectiveFields(prototype, record, output);
         objects.Add(new(key, 119, record.Type, number, record.Parent.Sha256, prototype.Own.Sha256, record.Sha256, record.SemanticSha256, scope,
             directLocation, x, y, disposition, directFields, effectiveFields, ready, x.HasValue && y.HasValue, layersReady, patched));
     }
@@ -432,6 +435,8 @@ public sealed partial class AreaDataOwner
     /// </summary>
     public static uint SuppressingFlags(int type) => type switch { 16 => 0x101u, 17 => 0x3u, _ => 0x103u };
 
+    /// <summary>ARC-WORLD-5149: the fields the aggregate scan reads of each record before it knows whether it stands in the window: the location (1) and the holder of a held item.</summary>
+    private static readonly int[] AggregateScanSlots = [1, ItemParentSlot];
     private static readonly (int Slot, uint Bit, int Size)[] OverlayLayers = [(5, 0x8000U, 7), (6, 0x8000U, 7), (7, 0x10000U, 4)];
     // ARC-DEV-383: the snapshot's copy of a field's sparse elements, made once per wire value of a build. A prototype's fields are the same
     // wire values for every object of that prototype, so thousands of objects share one immutable copy instead of each making its own.
@@ -458,10 +463,12 @@ public sealed partial class AreaDataOwner
             direct || instance.Fields.ContainsKey(p.Key) ? AreaValueOrigin.Instance : AreaValueOrigin.Prototype, p.Value.Number,
             ElementsOf(p.Value, !direct && !instance.Fields.ContainsKey(p.Key)), p.Value.Fingerprint)).ToArray());
     }
-    private ObjectWireRecord ReadWire(ReadOnlySpan<byte> bytes, AreaStage stage, int offset, int index, bool prototype = false, AreaOwnership? ownership = null)
+    /// <summary>ARC-WORLD-5149: the reserve callback of a read whose charges an earlier filtered read of the same bytes already made.</summary>
+    private static readonly Action<long> NoCharge = _ => { };
+    private ObjectWireRecord ReadWire(ReadOnlySpan<byte> bytes, AreaStage stage, int offset, int index, bool prototype = false, AreaOwnership? ownership = null, int[]? onlySlots = null, bool charged = false)
     {
         _budget.Context = new(AreaBudgetCallsite.Wire, _budget.Context.Source, _budget.Context.Ordinal, offset, index);
-        try { return ObjectWireReader.Read(bytes, WireLimits, prototype, ownership is null ? _budget.Reserve : ownership.Allocate, maxRecordBytes: 1048576); }
+        try { return ObjectWireReader.Read(bytes, WireLimits, prototype, charged ? NoCharge : ownership is null ? _budget.Reserve : ownership.Allocate, maxRecordBytes: 1048576, onlySlots: onlySlots); }
         catch (StaticObjectException error) { throw Fail(error.Code == StaticObjectErrorCode.UnsupportedVersion || error.Code == StaticObjectErrorCode.UnsupportedType ? AreaErrorCode.UnsupportedVersionOrSchema : error.Code == StaticObjectErrorCode.LimitExceeded ? AreaErrorCode.BudgetExceeded : AreaErrorCode.MalformedRecord, stage, offset, index); }
         catch (OverflowException) { throw Fail(AreaErrorCode.MalformedRecord, stage, offset, index); }
     }
@@ -493,6 +500,39 @@ public sealed partial class AreaDataOwner
             }
         }
         return listed;
+    }
+    // ARC-WORLD-5149: the effective fields (the prototype's, each overridden by the object's own) are looked up in the two tables, not merged into a
+    // sorted table made and dropped for every object.
+    private static bool TryEffective(ObjectWireRecord prototype, ObjectWireRecord record, int slot, out ObjectWireValue value) =>
+        record.Fields.TryGetValue(slot, out value!) || prototype.Fields.TryGetValue(slot, out value!);
+    private static long Optional(ObjectWireRecord prototype, ObjectWireRecord record, int slot) =>
+        TryEffective(prototype, record, slot, out var value) && value.Presence == ObjectWirePresence.Value && value.Number is { } number ? number : 0;
+    private static long Number(ObjectWireRecord prototype, ObjectWireRecord record, int slot) =>
+        TryEffective(prototype, record, slot, out var value) && value.Presence == ObjectWirePresence.Value && value.Number.HasValue ? value.Number.Value : throw Fail(AreaErrorCode.UnsupportedVersionOrSchema, AreaStage.Appearance);
+    /// <summary>The object's effective fields in slot order, as <see cref="CopyFields"/> copies a merged table: the same entries, origins and
+    /// charges, without making the merged table.</summary>
+    private IReadOnlyList<AreaFieldValue> CopyEffectiveFields(ObjectWireRecord prototype, ObjectWireRecord record, AreaOwnership output)
+    {
+        var own = record.Fields; var inherited = prototype.Fields;
+        var rented = System.Buffers.ArrayPool<int>.Shared.Rent(own.Count + inherited.Count);
+        try
+        {
+            var count = 0; long elements = 0;
+            foreach (var key in own.Keys) rented[count++] = key;
+            foreach (var key in inherited.Keys) if (!own.ContainsKey(key)) rented[count++] = key;
+            Array.Sort(rented, 0, count);
+            for (var i = 0; i < count; i++) elements += (own.TryGetValue(rented[i], out var counted) ? counted : inherited[rented[i]]).Elements.Count * 160L;
+            output.Allocate(checked(4096 + count * 128L + elements), checked(4096 + count * 320L + elements));
+            var result = new AreaFieldValue[count];
+            for (var i = 0; i < count; i++)
+            {
+                var slot = rented[i]; var instance = own.TryGetValue(slot, out var value);
+                if (!instance) value = inherited[slot];
+                result[i] = new(slot, (AreaPresence)((int)value!.Presence + 1), instance ? AreaValueOrigin.Instance : AreaValueOrigin.Prototype, value.Number, ElementsOf(value, !instance), value.Fingerprint);
+            }
+            return Array.AsReadOnly(result);
+        }
+        finally { System.Buffers.ArrayPool<int>.Shared.Return(rented); }
     }
     private static long Optional(IReadOnlyDictionary<int, ObjectWireValue> fields, int slot) =>
         fields.TryGetValue(slot, out var value) && value.Presence == ObjectWirePresence.Value && value.Number is { } number ? number : 0;
@@ -563,6 +603,20 @@ public sealed partial class AreaDataOwner
         });
         _names.Add(entry, name); return name;
     }
+    // Name(entry).StartsWith(prefix) && Name(entry).EndsWith(suffix), both ordinal, without making the name: the same bytes, the same mapping
+    // (a byte above 127 makes the name empty; the last byte is the terminator; a backslash reads as a slash, A-Z as a-z).
+    private bool NameMatches(DatEntry entry, string prefix, string suffix)
+    {
+        var raw = entry.RawNameBytes;
+        if (raw.Count == 0) return Name(entry).StartsWith(prefix, StringComparison.Ordinal) && Name(entry).EndsWith(suffix, StringComparison.Ordinal);
+        for (var i = 0; i < raw.Count; i++) if (raw[i] > 127) return prefix.Length == 0 && suffix.Length == 0;
+        var length = raw.Count - 1;
+        if (length < prefix.Length || length < suffix.Length) return false;
+        static char At(IReadOnlyList<byte> bytes, int index) { var c = (char)bytes[index]; return c == '\\' ? '/' : c is >= 'A' and <= 'Z' ? (char)(c + ('a' - 'A')) : c; }
+        for (var i = 0; i < prefix.Length; i++) if (At(raw, i) != prefix[i]) return false;
+        for (var i = 0; i < suffix.Length; i++) if (At(raw, length - suffix.Length + i) != suffix[i]) return false;
+        return true;
+    }
     private static string Safe(string token)
     {
         if (string.IsNullOrWhiteSpace(token) || token != token.Trim() || token.Any(c => c < 32 || c >= 127 || c is '/' or '\\' or ':') || token is "." or "..")
@@ -603,7 +657,7 @@ public sealed partial class AreaDataOwner
                 var key = new AreaVisualKey(AreaSourceKind.Terrain, sector, index, string.Empty, AreaLayerKind.Roof);
                 AdmitVisual(visuals); output.Allocate(2048);
                 // The fill and fade bits are state, not appearance: the visual's lookup leaves them out.
-                AddVisual(visuals, MakeVisual(key, raw, raw & ~0x3000U, entry, 0, 0, frame, (int)((raw >> 4) & 3), mirrored, 0, 0, 100, null, token));
+                AddVisual(visuals, MakeVisual(key, raw, raw & ~0x3000U, entry, 0, 0, frame, (int)((raw >> 4) & 3), mirrored, 0, 0, 100, token));
                 roofs.Add(new(sector, slot, checked(coordinate.OriginX + 4 * (slot & 15)), checked(coordinate.OriginY + 4 * (slot >> 4)), raw,
                     frame + (mirrored ? 9 : 0), (raw & 0x2000) != 0, (raw & 0x1000) != 0, key));
             }

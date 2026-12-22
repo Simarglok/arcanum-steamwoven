@@ -2126,7 +2126,7 @@ window's frame, buttons and list are the original's with the game's art (below),
   game's art both windows draw over the 800 × 600 screen (the bars' whole factor) the strips 336 and 335 and the background 745
   between them; Save or Load (321) and Previous Screen (323) on the bottom strip, Delete (32) under the list, each idle, lit under
   the pointer and down while held, acting on a release over it with 3000 / 3001; the list's eleven rows in the art font 229 from the
-  scroll top (Up/Down keep the selected row shown, the wheel over the list scrolls, a press on a row selects it; no double press),
+  scroll top (Up/Down keep the selected row shown, the wheel over the list scrolls three rows and the original's scroll bar (arrows, thumb, track; ARC-UI-3511, [MW35](../research/ledger/ui-audio.md)) stands beside it, a press on a row selects it; no double press),
   each the save's description, "..." when too wide, the selected one gold; the save window's first row "New" (MainMenu.mes 5055) or
   the description being typed into it (only spaces: "New"; a description wider than the row shows its start and "...", and
   characters the font lacks are not drawn, though they are saved). PROJECT: a notice of the viewer's stands in the bottom strip's
@@ -2146,8 +2146,7 @@ window's frame, buttons and list are the original's with the game's art (below),
   readable details: black with 5005 in red. The toggle 747 at the screen's (499, 82) is a toggle button: a press turns it on (down,
   3000) and hides the info, the next turns it off (3001) and shows it; the display's state outlives the window while the button opens
   up, as the original. The lens 746 at the screen's (84, 51) is black when the window opens with no game behind it, from the main
-  menu ([MW34](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)); from play the original shows the world around the hero there,
-  which is not drawn yet ([#3510](https://github.com/Simarglok/arcanum-steamwoven/issues/3510)). The menu stage checks it after the row press (`ARC-UI-067 native-smoke save info PASS`: the texts at their
+  menu ([MW34](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)); from play it shows the world around the hero (ARC-UI-3510: the picture of the game view's 178 × 178 square around the hero, the source of the windows' round view, taken at half size when the window opens, drawn under the ring; the Fate smoke checks both windows from play, the menu smoke the black lens; a headless run cannot read the frame). The menu stage checks it after the row press (`ARC-UI-067 native-smoke save info PASS`: the texts at their
   places, the portrait drawn, the toggle hiding and showing them; `-info` capture); the scene stage's save window checks the black
   preview of the new-save row.
 - **Message window and hints (ARC-UI-3503,** [ledger MW33](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)): the original's
@@ -3580,6 +3579,12 @@ the tool goes through the HUD step too (it asks for the HUD; it does not look at
 `ARC_PERF_OVERLAY_CAPTURE=<folder>` a window run saves `before.png` and `shown.png` of the viewport and, with the HUD step,
 `window-*.png` captures of the window itself (the HUD is not in the viewport's image; the window is raised for them;
 `window-start.png` only for a start with `MTL_HUD_ENABLED=1`).
+With the HUD step the run also shrinks the window to three quarters of its size, checks that the HUD was placed again for the new
+size (`window-hud-resized.png`) and restores it (ARC-DEV-3412). Checked in a 1x window on macOS 27.2.1 (a start with
+`MTL_HUD_ENABLED=1`; the 1280x800 and the resized 960x600 window each show the HUD at the right edge under the top bar). The
+placement divides the pixels by the layer's `contentsScale`, and `HudPosition` has unit tests for scale 2 and for resizes, but the
+captures on a Retina (2x) screen and after a move between screens are **not yet made**: the Mac the work ran on has only a 1x
+display (owner check, #3412). On that Mac the Ctrl+F load itself showed no HUD in the capture (#5334).
 
 ## Verification and evidence status
 

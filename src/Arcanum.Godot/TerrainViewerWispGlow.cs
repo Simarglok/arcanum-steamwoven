@@ -15,6 +15,7 @@ public partial class TerrainViewerApp
     private IReadOnlyList<(AreaObjectRecord Row, WispGlow Glow)> _wispRows = [];
     private Func<IReadOnlyList<AreaRelight.Light>>? _wispSource;
     private readonly List<AreaRelight.Light> _wispLights = [];
+    private readonly Dictionary<AreaObjectKey, AreaCritterPose> _critterPosesWisps = [];
 
     /// <summary>The wisps' glow in the relit look: on (the default); <c>ARC_RELIGHT_WISPS=off</c> takes it away for a comparison (the "before" of a capture) and <see cref="SetWispGlow"/> does the same for a smoke.</summary>
     internal static bool WispGlowOn { get; private protected set; } = !string.Equals(OS.GetEnvironment("ARC_RELIGHT_WISPS"), "off", StringComparison.OrdinalIgnoreCase);
@@ -27,13 +28,14 @@ public partial class TerrainViewerApp
         if (!WispGlowOn || _readyArea is not { } area || area.Lighting?.Local is not { } local) return [];
         if (!ReferenceEquals(_wispRowsFor, area)) { _wispRows = AreaWispGlows.Rows(area.Snapshot.Objects); _wispRowsFor = area; }
         if (_wispRows.Count == 0) return [];
-        var poses = CritterPoses();
+        var poses = CritterPoses(_critterPosesWisps);
         var absent = _areaCompanions?.Absent;
         var host = _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) ? ai : null;
         var entities = host is null ? null : WispEntities(host);
         var lights = _wispLights; lights.Clear();
-        foreach (var (row, glow) in _wispRows)
+        for (var index = 0; index < _wispRows.Count; index++)
         {
+            var (row, glow) = _wispRows[index];
             if (absent?.Contains(row.Key) == true) continue;
             poses.TryGetValue(row.Key, out var pose);
             var stood = AreaWispGlows.Place(row, glow, poses.ContainsKey(row.Key) ? pose : null);

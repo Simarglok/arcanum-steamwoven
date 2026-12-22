@@ -106,7 +106,7 @@ public partial class TerrainViewerApp
                 {
                     var regrouped = groupNow != _aiHostGroup;
                     _aiHostLedOut = ledOutNow; _aiHostGroup = groupNow;
-                    var now = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
+                    var now = BuildAiScene(session, area, grid, map, combat, companions, ledOut);
                     // ARC-COMBAT-4135: a follower entering or leaving the companion group changes who the host runs, and ends no run of another critter.
                     var back = regrouped ? kept.Regroup(now) : kept.Reroster(now.Npcs, now.LedOut);
                     _pcOverlay = null; _aiLineOfFire = null;
@@ -116,7 +116,7 @@ public partial class TerrainViewerApp
                 SyncCreatedCritters(session, kept); return kept;
             }
             // ARC-DEV-119: the map's window moved; the host goes on over the scene the new window gives.
-            var rebound = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
+            var rebound = BuildAiScene(session, area, grid, map, combat, companions, ledOut);
             if (groupNow != _aiHostGroup) kept.Regroup(rebound); // ARC-COMBAT-4135: the joiner's mover and rows go before the window's scene
             _aiSlot.Rebound(rebound, area);
             _aiHostLedOut = ledOutNow; _aiHostGroup = groupNow; _pcOverlay = null; _aiLineOfFire = null;
@@ -127,7 +127,7 @@ public partial class TerrainViewerApp
             return kept;
         }
         RetireAiHost();
-        var scene = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
+        var scene = BuildAiScene(session, area, grid, map, combat, companions, ledOut);
         var mapNumber = CurrentAreaMap;
         // ARC-SCRIPT-4323: the host and its death notice are the shared build (Arcanum.World); the viewer's ends and its residency follow, then the first ticks.
         var host = AreaAiAssembly.Host(session, scene, AreaEvents, AreaCombatWorldNow(), mapNumber);
@@ -191,9 +191,9 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The scene the shown window gives the AI host: its chart and evidence, the rows its map data holds (the companions and the NPCs the party leads
-    /// left out) and the viewer's live providers. <paramref name="host"/> is the host the scene belongs to, for the line of fire's frame cache.</summary>
+    /// left out) and the viewer's live providers.</summary>
     private AreaAiScene BuildAiScene(GameSessionOwner session, AreaLoadResult area, AreaGridSession grid, AreaInventoryMap map, AreaCombatHost combat,
-        IReadOnlySet<AreaObjectKey> companions, IReadOnlyCollection<string> ledOut, Func<AreaAiHost?> host)
+        IReadOnlySet<AreaObjectKey> companions, IReadOnlyCollection<string> ledOut)
     {
         var npcs = WorldAssembly.AiRoster(session, map, companions);
         var chart = grid.Chart;
@@ -213,7 +213,7 @@ public partial class TerrainViewerApp
                     ? AreaCritterLights.StepOffset(follower.Grid.State.Anchor.U, follower.Grid.State.Anchor.V, follower.Grid.State.CommittedCell) : null,
             // ARC-SCRIPT-1773 (CS5): obj can see obj with the hero as the observer reads the hero's drawn facing (the octant of the object rotation, as the knockback host reads it).
             HeroRotation = () => _worldActor.Session is AreaGridSession ? _worldActor.State.Facing : null,
-            LineOfFire = () => AiLineOfFire(host()),
+            LineOfFire = () => AiLineOfFire(),
             DropMap = AreaDropMapNow,
             // ARC-WORLD-1157 (SZ6): a generator's off-screen option reads the game window and the generator's drawn rectangle.
             Screen = () => new RestockScreen(this),
@@ -528,7 +528,7 @@ public partial class TerrainViewerApp
 
     // The shown map's line of fire with the moved NPCs on their cells, rebuilt once per frame. ARC-DEV-319: and per session: a quick load inside one process frame (a smoke's) must not hand the loaded session's AI the
     // map whose open-door test reads the replaced (disposed) session.
-    private AreaLineOfFire? AiLineOfFire(AreaAiHost? host)
+    private AreaLineOfFire? AiLineOfFire()
     {
         var frame = Engine.GetProcessFrames();
         if (_aiLineOfFire is { } cached && cached.Frame == frame && ReferenceEquals(cached.Owner, _areaSession)) return cached.Map;

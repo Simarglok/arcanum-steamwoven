@@ -51,8 +51,7 @@ public partial class ViewerToolsApp
         if (WindowArtSmokeRequested)
         {
             var found = view.TexturesForSelfTest([AreaFateLayout.BackgroundArt, AreaFateLayout.ButtonArt]);
-            await WindowArtSmokeAsync("fate", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), view.DeviceScale, () => view.ArtSet,
-                new Vector2I(1600, 1200)); // the bars' whole factor steps to 2 only from 1200 high
+            await WindowArtSmokeAsync("fate", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), () => view.ArtSet); // the bars' whole factor steps to 2 only from 1200 high
             await frames(3);
         }
         var sounds = () => _gameBarSoundsForSelfTest.Count(sound => sound.Id == AreaGameBarLayout.PressSound && sound.Started);
@@ -180,6 +179,20 @@ public partial class ViewerToolsApp
             OpenSaveList(mode);
             await frames(3);
             require(SaveListOpen && !FateOpen, "5101: the " + mode + " screen closed the Fate window");
+            // ARC-UI-3510 (AC1, AC3, MW34): from play both windows show the world around the hero in the lens (a headless run cannot read the frame).
+            var lens = _saveListPanel!._art.LensForSelfTest();
+            require(!lens.Black && (lens.World || DisplayServer.GetName() == "headless"), "ARC-UI-3510: the " + mode + " window's lens shows the world from play: " + lens);
+            // ARC_SAVE_LENS_CAPTURE=PREFIX saves the window as it is and without the lens picture (the owner composite's before and after).
+            if (System.Environment.GetEnvironmentVariable("ARC_SAVE_LENS_CAPTURE") is { Length: > 0 } prefix && DisplayServer.GetName() != "headless")
+            {
+                var art = _saveListPanel._art;
+                var view = art.LensView;
+                await frames(3);
+                GetViewport().GetTexture().GetImage().SavePng($"{prefix}-{mode}-after.png");
+                art.LensView = null; await frames(3);
+                GetViewport().GetTexture().GetImage().SavePng($"{prefix}-{mode}-before.png");
+                art.LensView = view; await frames(2);
+            }
             EndSaveList(finished: true);
             await frames(3);
         }

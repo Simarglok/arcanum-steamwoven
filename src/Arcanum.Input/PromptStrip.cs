@@ -29,10 +29,14 @@ public sealed class PromptBindings
     }
 
     /// <summary>The bindings of a pad scheme. None are built yet: each scheme's slice (pointer, direct) adds its rows with its behaviour.</summary>
+    #pragma warning disable IDE0060 // kept (ARC-DEV-3397): the scheme is the key of the rows each scheme slice adds (epic #1371); the callers and tests already pass it
     public static PromptBindings ForPad(PadScheme scheme) => Empty;
+    #pragma warning restore IDE0060
 
     /// <summary>The bindings of the touch scheme. None are built yet (the touch slice adds them).</summary>
+    #pragma warning disable IDE0060 // kept (ARC-DEV-3397): same as ForPad: the touch slice reads the scheme
     public static PromptBindings ForTouch(TouchScheme scheme) => Empty;
+    #pragma warning restore IDE0060
 
     /// <summary>The same prompts with the pad button of each entry replaced by its remap (an id with no remap, or one with no pad button, is kept).</summary>
     public PromptBindings Remapped(IReadOnlyDictionary<string, ControllerButtons>? remap)

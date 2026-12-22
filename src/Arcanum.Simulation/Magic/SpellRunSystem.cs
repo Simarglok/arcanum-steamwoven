@@ -357,7 +357,7 @@ public sealed class SpellRunSystem
             var target = entry;
             _host.TargetStarted(run, target);
             if (!PerTarget(id, record, ref target, pass)) continue;
-            if (!TakesEffect(id, record, target, maximized))
+            if (!TakesEffect(id, target, maximized))
             {
                 _notes.Add(new(SpellRunNoteKind.Resisted, id, Target: target));
                 // MG34: the original skips the restore below for a resisted target, so a reflection's swap stays for the rest of
@@ -426,7 +426,7 @@ public sealed class SpellRunSystem
 
     // The resistance of one target (0x4537B0, MT6): the run's margin and the displayed margin, the AI's notice of a shrugged
     // aggressive spell; false when the target resisted.
-    private bool TakesEffect(int id, SpellRunRecord record, SpellRunTarget target, bool maximized)
+    private bool TakesEffect(int id, SpellRunTarget target, bool maximized)
     {
         var run = Table[id]!;
         var resistance = SpellResistanceRules.Resist(_host.ResistRecord(run.Spell), _host.ResistTarget(run, target),

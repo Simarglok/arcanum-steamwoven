@@ -81,6 +81,13 @@ public sealed class PerfOverlayTests
         Assert.AreEqual((972, 49), PerfOverlayCycle.HudPosition(1280, 41, 1));
         // A wide one: a fifth of the width; on a Retina screen the places are in points.
         Assert.AreEqual((1016, 52), PerfOverlayCycle.HudPosition(2560, 88, 2));
+        // ARC-DEV-3412: a resize moves it (the same screen), and a move to a 2x screen halves the points of the same pixels.
+        Assert.AreEqual((972, 49), PerfOverlayCycle.HudPosition(1280, 41, 1));
+        Assert.AreEqual((1272, 49), PerfOverlayCycle.HudPosition(1600, 41, 1));
+        Assert.AreEqual((482, 28), PerfOverlayCycle.HudPosition(1280, 41, 2));
+        Assert.AreEqual((632, 28), PerfOverlayCycle.HudPosition(1600, 41, 2));
+        // A 2x window of 2560 px, its bar 82 px: the places are the points of those pixels.
+        Assert.AreEqual((1016, 49), PerfOverlayCycle.HudPosition(2560, 82, 2));
         // No bar, a window narrower than the HUD, an unreadable scale.
         Assert.AreEqual((0, 8), PerfOverlayCycle.HudPosition(200, 0, 0));
     }

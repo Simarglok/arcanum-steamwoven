@@ -12,7 +12,7 @@ tool **does**; its numbers are not a baseline. Tools marked *not run* were not p
 
 The viewer caps its own frame rate: 60 fps when idle, the display's refresh rate while input is held or recent, the
 camera moves or the hero walks (`FramePacingPolicy`). A steady 60 while standing is that cap, not the limit of the
-machine. Read **frame time p95** and **GPU time**, and compare runs doing the same actions.
+machine. Under that cap the frame-start p95 is about 19 ms by itself, not 16.7 ([intervals under the cap](../rendering/area-viewer.md)). Read **frame time p95** and **GPU time**, and compare runs doing the same actions.
 
 ## Setup
 
@@ -253,6 +253,10 @@ before to after this change and the held art archives): the frame of a window sw
 a window loads about 41 to 2 per run, collection pauses about 51 to 14.5 ms per second, the window load about 1.4 to
 0.6 s; the working set at the end of the walk grew from about 1.5 to 1.7-2.0 GB. To compare another setting on one
 package, start it with `DOTNET_gcServer`, `DOTNET_GCHeapCount` or `DOTNET_GCHighMemPercent` (values in hexadecimal).
+
+Checked again for [#3421](../research/gen2-blocking-collections-3421.md) (three runs of the #3380 scenario per collector): the
+longest blocking gen2 pause with this setting was 5.2 ms (workstation collector: 15.6 ms, and a 32 ms gen1 pause); the server
+setting costs about 300-400 MiB of peak resident memory.
 
 ## Correlating stalls, collections and memory (ARC-DEV-4597)
 

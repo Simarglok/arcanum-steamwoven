@@ -115,13 +115,13 @@ public static class SpellTargetRules
         var hi = (uint)(mask >> 32);
         if ((lo & 0x15) != 0)
         {
-            if (context.Candidate is { } candidate) return TestObject(context, candidate, lo, hi, world, profile);
+            if (context.Candidate is { } candidate) return TestObject(context, candidate, lo, hi, profile);
             if ((hi & 0x80008000) == 0) return new(false);
         }
         return new(TestTile(context, hi, world));
     }
 
-    private static SpellTargetTest TestObject(SpellTargetContext c, SpellTargetObject o, uint lo, uint hi, ISpellTargetWorld world, MagicAnomalyProfile profile)
+    private static SpellTargetTest TestObject(SpellTargetContext c, SpellTargetObject o, uint lo, uint hi, MagicAnomalyProfile profile)
     {
         var fail = new SpellTargetTest(false);
         var type = o.Type;

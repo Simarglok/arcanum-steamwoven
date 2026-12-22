@@ -302,6 +302,8 @@ replaced while they played: `RESULT SKIP`);
   It is not the developer launcher's home `~/Library/Application Support/Arcanum Steamwoven`
   ([launcher research](../project/status/session.md)), and source runs and the endpoint exports keep Godot's
   default `app_userdata/Arcanum Terrain Viewer`.
+  The same feature keeps 100 logs (`debug/file_logging/max_log_files`, Godot's default is five), so the game's own
+  `logs/godot.log` of an incident survives later launches ([#2285](https://github.com/Simarglok/arcanum-steamwoven/issues/2285)).
 - **HD text fonts** (ARC-UI-4283, ARC-UI-4332): the build copies the five fonts of the launcher's "HD text font" line from
   `assets/fonts/<id>/` (`alegreya`, `cantora`, `yrsa`, `gentium`, `grenze`; each font as `<id>-....bin`, so Godot does not
   import it, and its `OFL.txt` as `<id>-OFL.txt`) into the extracted project's `hd-text/`, and both package presets export

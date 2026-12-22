@@ -187,7 +187,8 @@ the viewer's update and therefore the frame's camera. A publication that comes a
 the canvas's update is rebuilt later in the same frame. A read of the submission
 after a publication rebuilds first, unless another input of the view changed since;
 that input may belong to a plan not yet published, so the read then answers with the
-last submission. Another plan, repository or cache is built at once, as is a
+last submission, also after a later highlight or ring change (ARC-RENDER-3444); no production code reads a rebuilding getter, only the frame's own
+update rebuilds. Another plan, repository or cache is built at once, as is a
 switch of the visual profile.
 
 The HUD separates core/context, terrain/statics/core mobiles, body submissions,
@@ -209,6 +210,39 @@ status line is rebuilt at most ten times per second while active and once per
 second while idle; event-driven refreshes stay
 immediate. Self-tests and the native smoke run uncapped with per-frame status.
 These are interactive comfort policies, not frame-time guarantees.
+
+**Frame intervals under the 60 cap (ARC-RENDER-3413).** The probe `ARCANUM_PACING_PROBE` (a comma list of `record`,
+`vsync-off`, `cap0`, `cap60`, `cap=N`; unset = off) prints every 5 s one `ARC-RENDER-3413 probe` line: the
+intervals of the frame-start clock (`ticks`) and of the engine's own delta, percentiles, the cap, the vsync mode and how
+the intervals fall on the display's vblank grid (`FrameIntervalStats`). Measured on an M4 Pro (180 Hz, 1280x800, the
+Crash Site standing still, the development build, `--kind solo`, 2026-12-22):
+
+| Mode | Interval | p95 (ticks / delta) |
+| --- | --- | --- |
+| default (vsync on, cap ~111 in force) | 94-97 % on 3 vblanks (16.7 ms), 1-5 % on 4 (22.2), 1-5 % on 2 (11.1) | 19.0-19.5 / 16.7-18.1 ms |
+| vsync off, same correction | the same split | 19.4 / 18.1 ms |
+| cap 0, vsync on | 1 vblank (5.6 ms), 178 FPS | 6.3 / 6.1 ms |
+| fixed cap 60, vsync on | 3 vblanks, then episodes of 5-6 vblanks (33 FPS) | 17.9 / 16.7 ms, then 33 / 31 ms |
+| fixed cap 80 / 90 / 100 / 110 / 120 / 140 | 4v (44 FPS) / 4v (50) / 3v+4v (56) / 3v (60) / 3v+2v (62-65) / 2v+3v (75) | 25 / 22 / 22 / 19 / 17 / 14 ms |
+
+Reading the table: the vblank bins are the frame-start intervals rounded to the nearest vblank (a callback-to-callback
+time, not a measured presentation time); `delta` is the engine's own frame delta. What the sweep supports: (1) the
+engine limiter's cap sets the interval, and the cap with a 60 FPS mean (the correction converges to 108-114) sits at a
+cliff between the 2-vblank and the 4-vblank plateaus: caps 80-140 move the interval 4v, 4v, 3v+4v, 3v, 3v+2v, 2v+3v. The
+limiter does not compensate the frame's work in a way these data pin down: the bins at caps 80-140 move with the cap,
+but a simple "sleep `1/cap` plus 4-7 ms of work" does not fit every row (cap 100 predicts 14-17 ms, all 3v, yet showed
+3v+4v) and not the fixed cap 60 (3 vblanks, then 5-6), so the limiter's phase against the vblank is not understood.
+(2) Vsync is not the cause: with vsync off the intervals, the cap in force and the p95 are the same. (3) The
+frame-start clock is jittery within a vblank bin: its p95 (19 ms) is 1-2 ms above the engine delta's (16.7-18.1 ms);
+the cause (sleep wake-up against vblank wake-up) is a hypothesis, no timing of the presentation itself was taken.
+(4) A cap of 120 gives p95 17 ms but 15-20 % of the frames on 2 vblanks and 62-65 FPS, so the mean rises above the
+cap: no cap tried holds both 60 FPS and p95 16.7 ms. A fixed cap from the vblank grid (`display / (k - 0.5)`, 72) failed
+(4.5 vblanks, 40 FPS), and a controller balancing long and short intervals converged to the same cap (111-113) as the
+rate correction, so the rate correction stays.
+
+Target restated (bounded to the measurements above): standing at the 60 cap, at least 94 % of the intervals are one frame period (3 vblanks at 180 Hz) and
+the engine-clock p95 is at most one vblank over it (16.7 + 5.6 = 22.2 ms; measured 16.7-18.1 ms). With this limiter the frame-start p95 stays near 16.7 ms plus about 3 ms; an exact p95 of 16.7 ms might be reached by an
+own limiter that waits for the vblank (a proposal, not built or tried).
 
 ## Independent synthetic checks
 

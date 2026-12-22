@@ -14,7 +14,7 @@ namespace Arcanum.TerrainViewer;
 /// cover 748 over the preview, the lens 746, and the toggle 747: a toggle button (GB3) whose press turning it on hides the info and
 /// whose next press shows it again (3000 on, 3001 off, as the bar's toggles); the info display's state outlives the window while the
 /// button opens up (0x5C4790 is set only by the toggle).
-/// PROJECT: the wheel over the list scrolls it (the scroll bar widget's art is not read, F0), and while a question is open the buttons,
+/// ARC-UI-3511 (MW35): the shared scroll bar widget stands beside the list and the wheel over the list scrolls it by three rows; PROJECT: while a question is open the list and the bar are held still, and while a question is open the buttons,
 /// the toggle and the rows do nothing (the original's question box is modal, not read here).
 /// ARC-UI-3038 (census M05, M06): over a complete kit (<see cref="SteamwovenKitScreen.SaveLoad"/>: the top strip, the body background and the bottom strip of the baked set) the screen draws none of the original's arts 336, 335 and 745
 /// (<see cref="SteamwovenKitComposer.OwnBackdropArts"/>) and the kit's three parts instead, in the plate's device rectangles; the preview's field and the bottom strip's message box are plain black stand-ins until the kit has them (<see cref="AreaKitStandIns"/>), and
@@ -40,6 +40,10 @@ public partial class AreaSaveListArtView : Control
     internal int _selected = -1, _top;
     private bool _blocked;
     private AreaSaveListArtButton? _hovered, _pressed;
+    // ARC-UI-3511: the shared scroll bar widget (OF5, ALP10) beside the list; its value is the scroll top.
+    internal AreaSheetScrollBar? _bar;
+    private AreaSheetScrollBar.Part _hoverPart, _pressedPart;
+    private int _dragOffset;
     // ARC-UI-3038: the kit's three parts of the screen (the shared two-strip layer, ARC-UI-3039).
     internal readonly AreaKitTwoStripLayer _kit = new(SteamwovenKitScreen.SaveLoad, "twostrip-saveload");
     internal IReadOnlyList<int> _ownBackdropDrawn = [];
@@ -92,23 +96,39 @@ public partial class AreaSaveListArtView : Control
         if (opened) { _top = 0; _hovered = null; _overToggle = false; _pressed = null; _toggleDown = false; }
         var follow = opened || selected != _selected;
         (_mode, _rows, _selected, _preview, _blocked, _info, _portrait, _unread) = (mode, rows, selected, preview, blocked, info, portrait, unread);
-        if (blocked) _pressed = null;
-        _top = follow ? AreaSaveListArtLayout.ScrollTop(_top, selected, rows.Count) : Math.Clamp(_top, 0, AreaSaveListArtLayout.MaxScrollTop(rows.Count));
+        if (blocked) { _pressed = null; _pressedPart = AreaSheetScrollBar.Part.None; if (_bar is { Dragging: true } held) { held.EndDrag(); _dragOffset = 0; } }
+        // A drag in progress keeps the live top (the selection does not scroll the list under the thumb).
+        if (_bar is { Dragging: true }) _top = Math.Clamp(_top, 0, AreaSaveListArtLayout.MaxScrollTop(rows.Count));
+        else _top = follow ? AreaSaveListArtLayout.ScrollTop(_top, selected, rows.Count) : Math.Clamp(_top, 0, AreaSaveListArtLayout.MaxScrollTop(rows.Count));
+        MakeBar();
         Visible = true;
         Place();
         QueueRedraw();
+    }
+
+    /// <summary>ARC-UI-3511: the bar follows the rows and the scroll top (a drag in progress keeps its own).</summary>
+    private void MakeBar()
+    {
+        if (Art(AreaSaveListArtLayout.UpArrowArt) is not { } up || Art(AreaSaveListArtLayout.DownArrowArt) is not { } down) { _bar = null; return; }
+        var max = AreaSaveListArtLayout.MaxScrollTop(_rows.Count);
+        if (_bar is { Dragging: true } && _bar.Maximum == max) return;
+        if (_bar is not null && _bar.Maximum == max && _bar.Value == _top) return;
+        _bar = AreaSaveListArtLayout.MakeBar(_rows.Count, _top, new AreaScrollArrows(up.GetWidth(), up.GetHeight(), down.GetWidth(), down.GetHeight()));
+        _bar.Changed += value => { _top = value; QueueRedraw(); };
     }
 
     /// <summary>The art is dropped (a module whose art did not read): the panel's diagnostic window shows again.</summary>
     public void ClearArt()
     {
         CloseView();
+        _bar = null;
         (_art, _font, _face) = (new Dictionary<int, Texture2D[]>(), null, null);
     }
 
     public void CloseView()
     {
         Visible = false;
+        (_bar, _hoverPart, _pressedPart, _dragOffset) = (null, AreaSheetScrollBar.Part.None, AreaSheetScrollBar.Part.None, 0);
         (_hovered, _pressed, _preview, _portrait, _info) = (null, null, null, null, null);
         _overToggle = false;
         _kit.Release();
@@ -120,7 +140,7 @@ public partial class AreaSaveListArtView : Control
     {
         var size = GetViewportRect().Size;
         // ARC-UI-2575: with the Steamwoven layout the screen's 800 × 400 body lies in the window zone at the layout's unit scale; ARC-UI-2891: with the column option the whole 800 × 600 screen is fitted to the window's height (SteamwovenColumnMenu.Fit).
-        if (AreaGameBarPanel.TwoStripScreen(size, AreaShopArtLayout.Window.Y) is { } zone)
+        if (AreaGameBarPanel.TwoStripScreen(size) is { } zone)
         {
             Scale = new Vector2((float)zone.Scale, (float)zone.Scale);
             Position = new Vector2((float)zone.X, (float)zone.Y);
@@ -215,6 +235,7 @@ public partial class AreaSaveListArtView : Control
             AreaArtTextDraw.Text(this, _face, AreaSaveListArtLayout.Fit(_font, _rows[row], width), x, y,
                 row == _selected ? AreaSaveListArtLayout.SelectedColour : AreaSaveListArtLayout.RowColour);
         }
+        if (_bar is { } bar) DrawBar(bar);
         // MW24: the hero's name, then the portrait at its own size (PO3, size 0), then the other texts.
         var texts = InfoTexts();
         for (var i = 0; i < texts.Count; i++)
@@ -226,11 +247,16 @@ public partial class AreaSaveListArtView : Control
         // MW23: the cover over the preview, whatever it shows.
         if (Art(AreaSaveListArtLayout.CoverArt) is { } cover) DrawTextureRect(cover, new Rect2(px, py, cover.GetWidth(), cover.GetHeight()), false);
         // MW25, MW34: with no game behind the window (the main menu) the lens shows black; from play the original copies the view around the PC into it
-        // (not drawn here yet: the background shows).
+        // (ARC-UI-3510: the picture taken when the window opened).
         if (LensBlack)
         {
             var (lensX, lensY, lensWidth, lensHeight) = AreaSaveListArtLayout.Lens;
             DrawCircle(new Vector2(lensX + lensWidth / 2f, lensY + lensHeight / 2f), lensWidth / 2f - 1, Colors.Black);
+        }
+        else if (_lensView is not null)
+        {
+            var (viewX, viewY, viewWidth, viewHeight) = AreaSaveListArtLayout.Lens;
+            DrawTextureRect(_lensView, new Rect2(viewX, viewY, viewWidth, viewHeight), false);
         }
         if (Art(AreaSaveListArtLayout.LensArt) is { } lens)
             DrawTextureRect(lens, new Rect2(AreaSaveListArtLayout.Lens.X, AreaSaveListArtLayout.Lens.Y, lens.GetWidth(), lens.GetHeight()), false);
@@ -248,6 +274,36 @@ public partial class AreaSaveListArtView : Control
             DrawTextureRect(toggle, new Rect2(AreaSaveListArtLayout.Toggle.X, AreaSaveListArtLayout.Toggle.Y, toggle.GetWidth(), toggle.GetHeight()), false);
     }
 
+    private void DrawArt(Texture2D? texture, int x, int y, int width = -1, int height = -1)
+    {
+        if (texture is not null) DrawTextureRect(texture, new Rect2(x, y, width < 0 ? texture.GetWidth() : width, height < 0 ? texture.GetHeight() : height), false);
+    }
+
+    /// <summary>The arrow's frame: down while held over it, lit under the pointer; frame 0 for both while the thumb is dragged (0x5807F0).</summary>
+    private int ArrowFrame(int art, AreaSheetScrollBar.Part part)
+    {
+        if (_bar is { Dragging: true }) return 0;
+        return AreaCharacterArtDraw.Frame(_art.TryGetValue(art, out var frames) ? frames.Length : 1, _pressedPart != AreaSheetScrollBar.Part.None, _pressedPart == part, _hoverPart == part);
+    }
+
+    /// <summary>OF5 (0x5807F0): no track art (the window's background is the track); the thumb's cap, one-pixel middle strips and foot stretched to the bar's width, then the arrows.</summary>
+    private void DrawBar(AreaSheetScrollBar bar)
+    {
+        var top = bar.DrawnThumbTop(bar.Dragging ? _dragOffset : 0);
+        var x = bar.X;
+        var width = bar.Width;
+        const int capHeight = 5, footHeight = 7;
+        DrawArt(Art(AreaSaveListArtLayout.ThumbTopArt), x, top, width, capHeight);
+        var y = top + capHeight;
+        for (var rest = (float)bar.ThumbLength - capHeight; rest > footHeight; rest -= 1f, y++)
+            DrawArt(Art(AreaSaveListArtLayout.ThumbMiddleArt), x, y, width, 1);
+        DrawArt(Art(AreaSaveListArtLayout.ThumbBottomArt), x, y, width, footHeight);
+        var (ux, uy) = bar.UpArrow;
+        var (dx, dy) = bar.DownArrow;
+        DrawArt(Art(AreaSaveListArtLayout.UpArrowArt, ArrowFrame(AreaSaveListArtLayout.UpArrowArt, AreaSheetScrollBar.Part.Up)), ux, uy);
+        DrawArt(Art(AreaSaveListArtLayout.DownArrowArt, ArrowFrame(AreaSaveListArtLayout.DownArrowArt, AreaSheetScrollBar.Part.Down)), dx, dy);
+    }
+
     private AreaSaveListArtButton? ButtonAt(Vector2 at)
     {
         foreach (var button in AllButtons)
@@ -256,6 +312,43 @@ public partial class AreaSaveListArtView : Control
             if (Art(art) is { } texture && AreaSaveListArtLayout.Contains((x, y, texture.GetWidth(), texture.GetHeight()), at.X, at.Y)) return button;
         }
         return null;
+    }
+
+    /// <summary>ARC-UI-3511 (0x580B10): a left press or release on the bar; true when the bar took it. Arrows act on release over themselves (sounds 3014, 3015), the
+    /// thumb drags, the track pages.</summary>
+    private bool BarButton(AreaSheetScrollBar bar, InputEventMouseButton button)
+    {
+        var (x, y) = ((int)button.Position.X, (int)button.Position.Y);
+        if (button.Pressed)
+        {
+            var part = bar.PartAt(x, y);
+            switch (part)
+            {
+                case AreaSheetScrollBar.Part.Up or AreaSheetScrollBar.Part.Down:
+                    _pressedPart = part;
+                    SoundRequested?.Invoke(AreaSaveListArtLayout.ArrowPressSound);
+                    return true;
+                case AreaSheetScrollBar.Part.Thumb:
+                    bar.BeginDrag(y);
+                    _dragOffset = 0;
+                    return true;
+                case AreaSheetScrollBar.Part.AboveThumb or AreaSheetScrollBar.Part.BelowThumb:
+                    bar.PressTrack(part == AreaSheetScrollBar.Part.AboveThumb);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+        var wasDragging = bar.Dragging;
+        if (wasDragging) { bar.EndDrag(); _dragOffset = 0; }
+        var held = _pressedPart;
+        _pressedPart = AreaSheetScrollBar.Part.None;
+        if (held != AreaSheetScrollBar.Part.None && bar.PartAt(x, y) == held)
+        {
+            SoundRequested?.Invoke(AreaSaveListArtLayout.ArrowReleaseSound);
+            bar.PressArrow(held == AreaSheetScrollBar.Part.Up);
+        }
+        return wasDragging || held != AreaSheetScrollBar.Part.None;
     }
 
     /// <summary>ARC-UI-3503: the window was opened with no game behind it: the lens is black.</summary>
@@ -267,6 +360,15 @@ public partial class AreaSaveListArtView : Control
 
     private bool _lensBlack;
 
+    /// <summary>ARC-UI-3510 (MW34): the world around the player character as it stood when the window opened from play (89 × 89, the lens circle opaque); null shows the background.</summary>
+    public Texture2D? LensView
+    {
+        get => _lensView;
+        set { if (ReferenceEquals(_lensView, value)) return; _lensView = value; QueueRedraw(); }
+    }
+
+    private Texture2D? _lensView;
+
     /// <summary>ARC-UI-3503 (MW33): the pointer came over a button or the info toggle (its hint's <c>MainMenu.mes</c> number) or left it (null).</summary>
     public event Action<int?>? HintChanged;
 
@@ -277,13 +379,15 @@ public partial class AreaSaveListArtView : Control
         if (what == NotificationWMWindowFocusOut)
         {
             // ARC-UI-4794: the release never comes; the press goes, nothing is activated.
-            if (_pressed is null) return;
-            _pressed = null;
+            var dragged = _bar is { Dragging: true };
+            if (dragged) { _bar!.EndDrag(); _dragOffset = 0; }
+            if (_pressed is null && _pressedPart == AreaSheetScrollBar.Part.None && !dragged) return;
+            (_pressed, _pressedPart) = (null, AreaSheetScrollBar.Part.None);
             QueueRedraw();
             return;
         }
-        if (what != NotificationMouseExit || (_hovered is null && !_overToggle)) return;
-        (_hovered, _overToggle) = (null, false);
+        if (what != NotificationMouseExit || (_hovered is null && !_overToggle && _hoverPart == AreaSheetScrollBar.Part.None)) return;
+        (_hovered, _overToggle, _hoverPart) = (null, false, AreaSheetScrollBar.Part.None);
         QueueRedraw();
         HintChanged?.Invoke(null);
     }
@@ -293,6 +397,15 @@ public partial class AreaSaveListArtView : Control
         switch (input)
         {
             case InputEventMouseMotion motion:
+                if (_bar is { Dragging: true } dragging && !_blocked)
+                {
+                    _dragOffset = dragging.Drag((int)motion.Position.Y);
+                    QueueRedraw();
+                    break;
+                }
+                var part = _bar is { } hoverBar && !_blocked ? hoverBar.PartAt((int)motion.Position.X, (int)motion.Position.Y) : AreaSheetScrollBar.Part.None;
+                if (part is not (AreaSheetScrollBar.Part.Up or AreaSheetScrollBar.Part.Down)) part = AreaSheetScrollBar.Part.None;
+                if (part != _hoverPart) { _hoverPart = part; QueueRedraw(); }
                 var over = ButtonAt(motion.Position);
                 var overToggle = ToggleAt(motion.Position);
                 if (over == _hovered && overToggle == _overToggle) break;
@@ -301,16 +414,19 @@ public partial class AreaSaveListArtView : Control
                 HintChanged?.Invoke(HintAt(over, overToggle));
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel
-                when AreaSaveListArtLayout.Contains(AreaSaveListArtLayout.WheelArea, wheel.Position.X, wheel.Position.Y):
+                when AreaSaveListArtLayout.Contains(AreaSaveListArtLayout.WheelArea, wheel.Position.X, wheel.Position.Y)
+                    || _bar is { } wheelBar && wheelBar.InWheelRectangle((int)wheel.Position.X, (int)wheel.Position.Y):
                 // ARC-UI-3137: an open question holds the list still.
                 if (_blocked) { AcceptEvent(); break; }
-                var top = Math.Clamp(_top + (wheel.ButtonIndex == MouseButton.WheelUp ? -1 : 1), 0, AreaSaveListArtLayout.MaxScrollTop(_rows.Count));
-                if (top != _top) { _top = top; QueueRedraw(); }
+                // ARC-UI-3511 (ALP10): the widget's wheel step, three rows, a turn up shows earlier rows.
+                if (_bar is { Dragging: false } turning) turning.Turn(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
+                QueueRedraw();
                 AcceptEvent();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
                 var at = ButtonAt(button.Position);
                 if (_blocked) { AcceptEvent(); break; }
+                if (_bar is { } bar && BarButton(bar, button)) { QueueRedraw(); AcceptEvent(); break; }
                 // The press lights what is under it even when the pointer did not move since the opening (GB3: down over it), and writes its hint.
                 var pressedToggle = ToggleAt(button.Position);
                 if (at != _hovered || pressedToggle != _overToggle)
