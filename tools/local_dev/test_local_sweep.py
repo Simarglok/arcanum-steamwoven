@@ -1,8 +1,10 @@
 """ARC-DEV-4431: local-sweep moves only what the rules let go and never loses a file (synthetic folders only)."""
 from __future__ import annotations
 
+import contextlib
 import errno
 import fcntl
+import io
 import json
 import os
 from pathlib import Path
@@ -10,12 +12,14 @@ import runpy
 import signal
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest import mock
 
 from tools.local_dev import local_sweep, tidy
 from tools.local_dev.local_audit import Rule, Rules
 from tools.local_dev.local_sweep import Issue, SweepError, World
+from tools.steamwoven_ui import image_archive
 
 NOW = 1_800_000_000.0
 DAY = 86400
@@ -23,7 +27,7 @@ RULES = Rules((Rule("res2992", "keep", "a"), Rule("hd-font", "in use", "b"), Rul
 UI = "steamwoven-ui"
 
 
-class SweepTests(unittest.TestCase):
+class SweepCase(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -73,6 +77,8 @@ class SweepTests(unittest.TestCase):
     def run_sweep(self, apply: bool):
         return local_sweep.sweep(self.main, RULES, self.world(), NOW, apply)
 
+
+class SweepTests(SweepCase):
     ALL = {f"{UI}/archive/ARC-UI-2000/composite", f"{UI}/composites/ARC-UI-2000", f"{UI}/outbox/B-KIT-2001", "res3000"}
 
     def test_dry_run_lists_size_and_rule_and_changes_nothing(self):
@@ -290,6 +296,145 @@ class SweepTests(unittest.TestCase):
         code, lines = local_sweep.sweep(self.main / "none", RULES, self.world(), NOW, True)
         self.assertEqual(0, code)
         self.assertIn("LOCAL-SWEEP 0 moves", lines[-1])
+
+
+class ImageVerifyTests(SweepCase):
+    """ARC-DEV-5378: `image_archive.py verify` tells an image the sweep moved from a lost one."""
+
+    def setUp(self):
+        super().setUp()
+        self.root = self.local / UI / "archive"
+        self.row("ARC-UI-2000", "composite/a.png")
+        self.row("ARC-UI-2000", "final/a.png")
+        self.row("ARC-UI-2001", "outbox/B-KIT-2001/a.png", "pipeline")
+
+    def row(self, task: str, file: str, location: str = "archive", digest: str = "", registered: str = "2026-11-25"):
+        base = self.local / UI if location == "pipeline" else self.root / task
+        row = image_archive._row(task, file, "composite", "unknown", [], digest or image_archive.sha256_file(base / file),
+                                 5000, None, NOW, "", {}, location)
+        self.save({**row, "registered": registered})
+
+    def tool(self, command: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with mock.patch.object(image_archive, "archive_root", lambda *_: self.root), contextlib.redirect_stdout(out):
+            return image_archive.main([command]), out.getvalue()
+
+    def test_moved_images_are_counted_also_after_the_trash_left(self):
+        self.assertEqual((0, "verify PASS: 3 rows, 0 problems, 0 quarantined\n"), self.tool("verify"))
+        self.assertEqual(0, self.run_sweep(True)[0])
+        expected = (0, "verify PASS: 3 rows, 0 problems, 2 quarantined\n")
+        self.assertEqual(expected, self.tool("verify"))
+        (self.local / "trash").rename(self.main / "elsewhere")
+        self.assertEqual(expected, self.tool("verify"))
+        self.assertEqual(0, self.run_sweep(True)[0])
+        self.assertEqual(expected, self.tool("verify"))
+
+    def test_an_image_lost_before_or_without_the_move_still_fails(self):
+        self.row("ARC-UI-2000", "composite/lost.png", digest="0" * 64)  # its folder is moved, the file was gone before
+        self.put(f"{UI}/archive/ARC-UI-2000/composite/other.png", text="changed")
+        self.row("ARC-UI-2000", "composite/other.png", digest="1" * 64)  # moved with another content than registered
+        self.run_sweep(True)
+        (self.root / "ARC-UI-2000/final/a.png").unlink()
+        code, text = self.tool("verify")
+        self.assertEqual((1, 3), (code, text.count("MISSING")))
+        for name in ("composite/lost.png", "composite/other.png", "final/a.png"):
+            self.assertIn(f"MISSING ARC-UI-2000/{name}\n", text)
+        self.assertIn("3 problems, 2 quarantined", text)
+
+    def test_a_rewritten_batch_image_is_still_a_moved_one(self):
+        self.put(f"{UI}/outbox/B-KIT-2001/a.png", text="baked again")
+        self.run_sweep(True)
+        self.assertIn("0 problems, 2 quarantined", self.tool("verify")[1])
+
+    def test_a_batch_image_registered_on_the_day_of_the_move_and_rewritten_is_a_moved_one(self):
+        self.put(f"{UI}/outbox/B-KIT-3001/a.png")
+        self.row("ARC-UI-3001", "outbox/B-KIT-3001/a.png", "pipeline", "2" * 64, time.strftime("%Y-%m-%d", time.localtime(NOW)))
+        self.assertEqual(0, self.run_sweep(True)[0])
+        self.assertIn("0 problems, 3 quarantined", self.tool("verify")[1])
+
+    def test_a_batch_image_lost_during_a_sweep_is_not_covered_by_an_older_move(self):
+        day = time.strftime("%Y-%m-%d", time.localtime(NOW))
+        self.put(f"{UI}/outbox/B-KIT-3001/b.png", text="never registered")
+        self.run_sweep(True)
+        self.rows = [json.loads(line) for line in (self.root / "registry.jsonl").read_text().splitlines()]
+        self.put(f"{UI}/outbox/B-KIT-3001/a.png")
+        lost = self.put(f"{UI}/outbox/B-KIT-3001/b.png", text="another image")
+        self.row("ARC-UI-3001", "outbox/B-KIT-3001/b.png", "pipeline", registered=day)
+        calls = []
+
+        def held():
+            calls.append(1)
+            if len(calls) == 2:  # after the plan, right before the move
+                lost.unlink()
+                os.utime(lost.parent, (NOW - 50 * DAY,) * 2)
+            return set()
+
+        world = self.world()
+        world.open_paths = held
+        local_sweep.sweep(self.main, RULES, world, NOW, True)
+        self.assertTrue((self.local / "trash" / UI / "outbox/B-KIT-3001~2/a.png").is_file())
+        self.assertIn("MISSING ARC-UI-3001/outbox/B-KIT-3001/b.png", self.tool("verify")[1])
+
+    def test_a_later_batch_image_is_not_covered_by_an_older_move(self):
+        self.put(f"{UI}/outbox/B-KIT-3001/a.png", text="never registered")
+        self.run_sweep(True)
+        moved_on = (self.local / "trash/MANIFEST.tsv").read_text().split("\t")[-1].strip()
+        self.assertTrue((self.local / "trash" / UI / "outbox/B-KIT-3001/a.png").is_file())
+        self.rows = [json.loads(line) for line in (self.root / "registry.jsonl").read_text().splitlines()]
+        self.row("ARC-UI-3001", "outbox/B-KIT-3001/a.png", "pipeline", "2" * 64, moved_on)  # another file, then lost
+        self.assertIn("0 rows noted as moved", self.tool("quarantine")[1])
+        self.assertIn("MISSING ARC-UI-3001/outbox/B-KIT-3001/a.png", self.tool("verify")[1])
+
+    def test_a_linked_or_foreign_manifest_is_no_evidence(self):
+        self.run_sweep(True)
+        self.save()  # the registry again without the notes
+        manifest = self.local / "trash/MANIFEST.tsv"
+        good = manifest.read_text()
+        for text in ("other\n" + good, good.rstrip("\n")):
+            manifest.write_text(text)
+            with self.assertRaises(ValueError), image_archive.writing(self.root) as registry:
+                image_archive.note_quarantined(registry)
+        manifest.unlink()
+        manifest.symlink_to(self.put("elsewhere.tsv", text=good))
+        self.put("res3000/a.bin")
+        with self.assertRaisesRegex(SweepError, "link.*FAILED to note"):
+            self.run_sweep(True)
+        self.assertEqual(1, self.tool("verify")[0])
+
+    def test_a_restored_image_loses_its_note(self):
+        self.run_sweep(True)
+        (self.local / "trash" / UI / "archive/ARC-UI-2000/composite").rename(self.root / "ARC-UI-2000/composite")
+        self.assertIn("NOTE back in place", self.tool("verify")[1])
+        self.assertIn("0 rows noted as moved, 1 back in place", self.tool("quarantine")[1])
+        self.assertEqual((0, "verify PASS: 3 rows, 0 problems, 1 quarantined\n"), self.tool("verify"))
+        (self.root / "ARC-UI-2000/composite/a.png").unlink()
+        self.assertIn("MISSING ARC-UI-2000/composite/a.png", self.tool("verify")[1])
+
+    def test_a_new_image_under_a_moved_name_is_not_covered_by_the_old_note(self):
+        self.run_sweep(True)
+        source = self.put("new/a.png", text="new")
+        with image_archive.writing(self.root) as registry:
+            row = image_archive.add_file(registry, "ARC-UI-2000", source, kind="composite")
+        self.assertEqual("composite/a.png", row["file"])
+        (self.root / "ARC-UI-2000/composite/a.png").unlink()
+        self.assertIn("MISSING ARC-UI-2000/composite/a.png", self.tool("verify")[1])
+
+    def test_a_sweep_that_stops_part_way_notes_what_it_moved(self):
+        answers = iter([set(), set(), None])  # the plan, the first move, then no answer
+        world = self.world()
+        world.open_paths = lambda: next(answers)
+        with self.assertRaises(SweepError):
+            local_sweep.sweep(self.main, RULES, world, NOW, True)
+        self.assertEqual(0, self.tool("verify")[0])
+
+    def test_notes_that_were_not_written_fail_the_sweep_and_can_be_made_later(self):
+        with mock.patch.object(image_archive.Registry, "_write", side_effect=OSError("full")):
+            code, lines = self.run_sweep(True)
+        self.assertEqual(1, code)
+        self.assertTrue(any("image_archive.py quarantine" in line for line in lines))
+        self.assertEqual(1, self.tool("verify")[0])
+        self.assertIn("2 rows noted as moved, 0 back", self.tool("quarantine")[1])
+        self.assertEqual(0, self.tool("verify")[0])
 
 
 class GatherTests(unittest.TestCase):
