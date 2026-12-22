@@ -1,0 +1,40 @@
+address,name,score,writes,reach,smoke,slice,row
+0x423C80,goal next frame,6,2,2,0,1,VG1
+0x424070,interrupt every run of an object,6,2,2,0,1,VG2
+0x425430,walk replan trigger node,6,2,1,1,1,VG3
+0x433640,walk starter,6,2,2,0,1,VG4
+0x433C80,run starter,6,2,2,0,1,VG6
+0x435870,projectile starter,6,2,2,0,1,VG8
+0x44CCB0,run slot allocator,6,2,2,0,1,VG9
+0x44CF20,run slot free,6,2,2,0,1,VG10
+0x44D730,run start,6,2,2,0,1,VG11
+0x44E2C0,run interrupt rule,6,2,2,0,1,VG12
+0x423FF0,kill every run of an object,5,2,1,0,next,
+0x424250,interrupt every run at map end,5,2,1,0,next,
+0x424290,interrupt every run at a level,5,2,0,1,next,
+0x424310,interrupt every run at round start,5,2,1,0,next,
+0x425930,wander destination planner,5,2,1,0,next,
+0x433270,goal end action point charge,5,2,1,0,next,
+0x433440,rotate starter,5,2,1,0,next,
+0x433A00,walk append starter,5,2,1,0,1,VG5
+0x434E80,knockback starter,5,2,1,0,1,VG7
+0x4352C0,use item with skill starter,5,2,1,0,next,
+0x435BD0,fidget starter,5,2,1,0,next,
+0x436D50,run flag setter,5,2,1,0,next,
+0x44E160,kill one run,5,2,1,0,next,
+0x423470,idle test,4,1,1,1,next,
+0x425D60,wander dark destination planner,4,2,0,0,next,
+0x42C0F0,action turn to target node,4,1,2,0,next,
+0x42C390,turn to face tile,4,1,2,0,next,
+0x42C440,rotate goal node,4,1,2,0,next,
+0x433580,scenery loop starter,4,1,1,1,next,
+0x44C840,count a significant goal,4,1,2,0,next,
+0x44C8F0,uncount a significant goal,4,1,2,0,next,
+0x44D3B0,goal frame set-up,4,1,2,0,next,
+0x4FF5A0,polled mouse repeat,4,1,1,1,next,
+0x424D90,object on destination node,3,1,1,0,next,
+0x424E00,please move step choice,3,1,1,0,next,
+0x44E650,run with a bottom goal,3,1,1,0,next,
+0x44E710,equal goal queued,3,1,1,0,next,
+0x44E940,first run attacks,3,1,1,0,next,
+0x44D2F0,runs of an object,2,0,2,0,next,
