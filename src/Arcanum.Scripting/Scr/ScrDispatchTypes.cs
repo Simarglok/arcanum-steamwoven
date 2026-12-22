@@ -400,8 +400,8 @@ public interface IScrPortalQueries
 {
     /// <summary>
     /// The portals in the vicinity of <paramref name="centre"/> (focus kinds 19 and 20, 0x44B4E0 with 0x440FC0 and the type mask 2, ledger PV1): every portal object of the centre's map whose tile is within
-    /// <see cref="ScrWorld.VicinityReach"/> tiles of the centre's tile on both axes and that is not destroyed or switched off, open, closed or locked alike, in the host's list order (the original's order, the
-    /// scan of the window's sectors, is not read); empty when the host does not know the centre or its place. The interpreter keeps the first <see cref="ScrWorld.VicinityListCap"/> under
+    /// <see cref="ScrWorld.VicinityReach"/> tiles of the centre's tile on both axes and that is not destroyed or switched off, open, closed or locked alike, in the host's list order (the original's: the tile lists' walk, tile rows from the low y, tiles from the low x, then the tile's draw order,
+    /// ledger VL5; the hosts of ARC-SCRIPT-2976 follow it); empty when the host does not know the centre or its place. The interpreter keeps the first <see cref="ScrWorld.VicinityListCap"/> under
     /// <see cref="ScrRuleProfile.VicinityListCapped"/>.
     /// </summary>
     IReadOnlyList<ScrObjectRef> PortalsInVicinity(ScrObjectRef centre);
@@ -455,7 +455,7 @@ public interface IScrWorldQueries
     /// <summary>
     /// The scenery in the vicinity of <paramref name="centre"/> (focus kind 15, 0x44B4E0 with 0x440FC0): every scenery object of the
     /// centre's map whose tile is within <see cref="ScrWorld.VicinityReach"/> tiles of the centre's tile on both axes and that is not
-    /// destroyed or switched off, in the host's list order (the original's order is not read); empty when the host does not know the
+    /// destroyed or switched off, in the host's list order (the original's order is read, ledger VL5; the area host follows it by tile, ARC-SCRIPT-2976); empty when the host does not know the
     /// centre or its place. The interpreter keeps the first <see cref="ScrWorld.VicinityListCap"/> under
     /// <see cref="ScrRuleProfile.VicinityListCapped"/>.
     /// </summary>

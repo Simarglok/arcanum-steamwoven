@@ -643,28 +643,57 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private const int SceneryType = 3;
 
     /// <summary>
-    /// ARC-WORLD-081 (PG3): the shown map's scenery within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not
-    /// destroyed or switched off, in snapshot order; the PC's place is its live cell. Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
+    /// ARC-WORLD-081 (PG3), ARC-SCRIPT-2976 (ledger VL1, VL5, VL8): the shown map's scenery within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not destroyed or switched off, in the original's tile-list order
+    /// (<see cref="TileListAround"/>); the PC's place is its live cell. Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
     /// </summary>
     public IReadOnlyList<ScrObjectRef> SceneryInVicinity(ScrObjectRef centre) => VicinityCentre(centre) is not { } at ? [] : SceneryAround(at);
 
-    private IReadOnlyList<ScrObjectRef> SceneryAround(CellCoord at)
-    {
-        return _scenery.Where(s => Math.Abs(s.Row.WorldX!.Value - at.X) <= ScrWorld.VicinityReach && Math.Abs(s.Row.WorldY!.Value - at.Y) <= ScrWorld.VicinityReach
-                && _world?.Gone(s.Row) != true)
-            .Select(s => new ScrObjectRef(_shownMap, s.Entity)).ToArray();
-    }
+    private IReadOnlyList<ScrObjectRef> SceneryAround(CellCoord at) => TileListAround(_scenery, at);
 
     /// <summary>
-    /// ARC-SCRIPT-2041 (PV1–PV3): the shown map's portals within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not destroyed or switched off, open, closed or locked alike, in snapshot order
-    /// (the scenery's rule with the portal type, ledger PV1–PV3). Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
+    /// ARC-SCRIPT-2041 (PV1–PV3), ARC-SCRIPT-2976 (VL5, VL8): the shown map's portals within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not destroyed or switched off, open, closed or locked alike, in the original's
+    /// tile-list order (<see cref="TileListAround"/>). Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
     /// </summary>
-    public IReadOnlyList<ScrObjectRef> PortalsInVicinity(ScrObjectRef centre)
+    public IReadOnlyList<ScrObjectRef> PortalsInVicinity(ScrObjectRef centre) => VicinityCentre(centre) is not { } at ? [] : TileListAround(_portals, at);
+
+    private const int OffsetXSlot = 2, OffsetYSlot = 3, TypeSpecificFlagsSlot = 36;
+    private const long FlatObjectFlag = 0x4, FrontSceneryFlag = 0x200;
+
+    /// <summary>
+    /// ARC-SCRIPT-2976 (ledger VL5, SO2): the objects of the tile lists within reach in the original's walk: tile rows from the low y, the tiles of a row from the low x (a raster across the sector edges), and inside a tile the draw order: flat
+    /// objects (object flag 0x4) first in insert order, a flat scenery with scenery flag 0x200 at the very front; then ascending by the second rank (v + h) and the first (v - h) of the offsets (h = (dx - 40) / 2, v = 2 · (dy / 2), truncated
+    /// toward zero; a portal takes the fixed offset of its art rotation), an equal pair in insert order, which for map-loaded objects is the file's record order, taken as the snapshot's. Not modelled: the wall before portal rule
+    /// (walls are no part of these lists), the moves and later inserts of objects (a moved or created object counts as newest) and the order of a fold.
+    /// </summary>
+    private IReadOnlyList<ScrObjectRef> TileListAround(List<(string Entity, AreaObjectRecord Row)> list, CellCoord at)
     {
-        if (VicinityCentre(centre) is not { } at) return [];
-        return _portals.Where(s => Math.Abs(s.Row.WorldX!.Value - at.X) <= ScrWorld.VicinityReach && Math.Abs(s.Row.WorldY!.Value - at.Y) <= ScrWorld.VicinityReach
-                && _world?.Gone(s.Row) != true)
-            .Select(s => new ScrObjectRef(_shownMap, s.Entity)).ToArray();
+        return list.Select((s, index) => (s, index))
+            .Where(t => Math.Abs(t.s.Row.WorldX!.Value - at.X) <= ScrWorld.VicinityReach && Math.Abs(t.s.Row.WorldY!.Value - at.Y) <= ScrWorld.VicinityReach && _world?.Gone(t.s.Row) != true)
+            .Select(t => (t.s, t.index, Key: TileKey(t.s.Row, t.index)))
+            .OrderBy(t => t.s.Row.WorldY!.Value).ThenBy(t => t.s.Row.WorldX!.Value)
+            .ThenBy(t => t.Key.Group).ThenBy(t => t.Key.Second).ThenBy(t => t.Key.First).ThenBy(t => t.index)
+            .Select(t => new ScrObjectRef(_shownMap, t.s.Entity)).ToArray();
+    }
+
+    /// <summary>The place of an object in its tile's list: group 0 the flats (a front scenery before the rest, by the group), group 1 the upright ones with their two ranks (SO2).</summary>
+    private (int Group, int Second, int First) TileKey(AreaObjectRecord row, int index)
+    {
+        var flags = Number(row, ObjectFlagsSlot) ?? 0;
+        if ((flags & FlatObjectFlag) != 0)
+            return row.Type == SceneryType && ((Number(row, TypeSpecificFlagsSlot) ?? 0) & FrontSceneryFlag) != 0 ? (-1, -index, 0) : (0, 0, 0);
+        int dx, dy;
+        if (row.Type == PortalObjectType) (dx, dy) = ArtRotation(Number(row, CurrentArtSlot)) is 0 or 1 or 6 or 7 ? (0, -20) : (0, 19);
+        else (dx, dy) = (unchecked((int)(Number(row, OffsetXSlot) ?? 0)), unchecked((int)(Number(row, OffsetYSlot) ?? 0)));
+        var h = (dx - 40) / 2;
+        var v = 2 * (dy / 2);
+        return (1, v + h, v - h);
+    }
+
+    /// <summary>The rotation of an art id (0x502880): 0 for the art types 0, 5, 6, 8, 10 and 11, bits 9..11 for 9 and 14, else bits 11..13.</summary>
+    private static int ArtRotation(long? art)
+    {
+        var id = unchecked((uint)(art ?? 0));
+        return (int)(id >> 28) switch { 0 or 5 or 6 or 8 or 10 or 11 => 0, 9 or 14 => (int)(id >> 9 & 7), _ => (int)(id >> 11 & 7) };
     }
 
     /// <summary>
