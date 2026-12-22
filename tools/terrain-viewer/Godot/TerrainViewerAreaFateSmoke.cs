@@ -180,6 +180,9 @@ public partial class ViewerToolsApp
             OpenSaveList(mode);
             await frames(3);
             require(SaveListOpen && !FateOpen, "5101: the " + mode + " screen closed the Fate window");
+            // ARC-UI-3510 (AC1, AC3, MW34): from play both windows show the world around the hero in the lens (a headless run cannot read the frame).
+            var lens = _saveListPanel!._art.LensForSelfTest();
+            require(!lens.Black && (lens.World || DisplayServer.GetName() == "headless"), "ARC-UI-3510: the " + mode + " window's lens shows the world from play: " + lens);
             EndSaveList(finished: true);
             await frames(3);
         }

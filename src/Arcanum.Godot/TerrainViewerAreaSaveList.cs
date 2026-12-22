@@ -70,6 +70,7 @@ public partial class TerrainViewerApp
             return;
         }
         _saveListThumbnailStale = false;
+        var lensView = CaptureSaveLens(); // ARC-UI-3510: taken before the window stands over the world
         _saveListThumbnail = mode == AreaSaveListMode.Save && CaptureSaveThumbnail() is { } png ? new(png) : null;
         if (_saveListPanel is null)
         {
@@ -97,7 +98,9 @@ public partial class TerrainViewerApp
         QuarantineWorld(); _quickKeys.Reset();
         StopWorldRoute("SAVE_LIST");
         // ARC-UI-3503 (MW34): from the main menu there is no game behind the window: its lens is black.
-        _saveListPanel.SetLensBlack(_mainMenu is { Root: AreaMenuWindow.Main } || _menuAwaitsScene);
+        var lensBlack = _mainMenu is { Root: AreaMenuWindow.Main } || _menuAwaitsScene;
+        _saveListPanel.SetLensBlack(lensBlack);
+        _saveListPanel.SetLensView(lensBlack ? null : lensView);
         _saveList = new AreaSaveList(mode, list.Entries);
         // Same layer as the windows: the last child draws on top, so the list is above a window under the menu.
         if (_saveListPanel.GetParent() == this) MoveChild(_saveListPanel, GetChildCount() - 1);
@@ -105,6 +108,31 @@ public partial class TerrainViewerApp
         _saveListStatus = null;
         GD.Print($"ARC-UI-010 save list open mode={mode} saves={list.Entries.Count} truncated={list.Truncated} thumbnail={_saveListThumbnail?.Png.Length ?? 0}");
         RefreshReadyStatus();
+    }
+
+    /// <summary>ARC-UI-3510 (MW34): the game view's square around the hero (the same source as the windows' round view, <see cref="AreaInventoryHole.Source"/>) taken at
+    /// half size as the lens circle's picture; null when there is no hero view or the frame cannot be read (a headless run).</summary>
+    private Texture2D? CaptureSaveLens()
+    {
+        if (DisplayServer.GetName() == "headless" || InventoryHolderView() is not { } holder) return null;
+        using var hidden = HideSourceOverlayForCapture();
+        using var frame = GetViewport().GetTexture()?.GetImage();
+        if (frame is null || frame.IsEmpty()) return null;
+        var (x, y, side) = AreaInventoryHole.Source(holder.Foot.X, holder.Foot.Y, holder.Zoom);
+        var size = Math.Max(1, (int)Math.Round(side));
+        var square = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        square.Fill(Colors.Black);
+        var from = new Vector2I((int)Math.Round(x), (int)Math.Round(y));
+        square.BlitRect(frame, new Rect2I(from, new Vector2I(size, size)), Vector2I.Zero);
+        square.Resize(AreaInventoryHole.Side, AreaInventoryHole.Side, Image.Interpolation.Bilinear);
+        var half = AreaInventoryHole.Side / 2f;
+        for (var py = 0; py < AreaInventoryHole.Side; py++)
+            for (var px = 0; px < AreaInventoryHole.Side; px++)
+            {
+                var dx = px + .5f - half; var dy = py + .5f - half;
+                if (dx * dx + dy * dy > (half + 1) * (half + 1)) square.SetPixel(px, py, new Color(0, 0, 0, 0));
+            }
+        return ImageTexture.CreateFromImage(square);
     }
 
     /// <summary>The selected save's preview, read once per save and file date.</summary>
