@@ -128,6 +128,8 @@ public partial class AreaWorldMapArtView : Control
         }
     }
     internal double? _pixelsPerUnitForSelfTest;
+    /// <summary>ARC-UI-5204: a check shows the Travel button where the smoke's map is no start map (null: the rule of <see cref="AreaWorldMapArtLayout.TravelShown"/>).</summary>
+    internal bool? _travelShownForSelfTest;
     private double _fittedPixelsPerUnit = AreaWorldMapArtLayout.OriginalPixelsPerUnit;
     internal (int X, int Y) MapMax => _map is { } map ? AreaWorldMapArtLayout.MaxOffset(map.Data.Width, map.Data.Width, PixelsPerUnit) : AreaWorldMapArtLayout.MaxOffset();
 
@@ -183,6 +185,7 @@ public partial class AreaWorldMapArtView : Control
         AddChild(_note);
         AddChild(_chrome);
         _chrome.AddChild(_lensRing); // ARC-UI-3296: over the chrome's own draws (the frozen lens's fill)
+        AddChild(_rings); // ARC-UI-5204: the Travel and compass buttons' kit faces, over the chrome that holds their art otherwise
         GetViewport().SizeChanged += Place;
         AreaGameBarPanel.InsetsChanged += Place;
         Visible = false;
@@ -359,6 +362,8 @@ public partial class AreaWorldMapArtView : Control
     // ARC-UI-134 (WM141): the lens state the chrome was last drawn with.
     private bool _lensFrozenDrawn;
     private readonly AreaKitLensRingView _lensRing = new();
+    // ARC-UI-5204: the Travel button (art 813) and the compass (139) from the kit, through the round-part layer (their pointer areas are the buttons' own).
+    internal readonly AreaKitRoundPartsLayer _rings = new();
 
     /// <summary>ARC-UI-134 (WM141): the lens shows no game view while a journey runs: the executable's travel state (0x5615D0(2)) turns the view-window mode to its
     /// second kind (0x550DA0(2)), which fills the lens's rectangle black and draws art 198 over it; the end of the journey turns the live view on again.</summary>
@@ -497,7 +502,7 @@ public partial class AreaWorldMapArtView : Control
     // The buttons shown now: Travel only on the walkable map view, the compass not in the continent view (WM31, WM62).
     internal bool Shown(AreaWorldMapArtButton button) => button switch
     {
-        AreaWorldMapArtButton.Travel => AreaWorldMapArtLayout.TravelShown(_map?.OnStartMap == true, _teleportMode, _kind),
+        AreaWorldMapArtButton.Travel => _travelShownForSelfTest ?? AreaWorldMapArtLayout.TravelShown(_map?.OnStartMap == true, _teleportMode, _kind),
         AreaWorldMapArtButton.Compass => _kind != AreaWorldMapKind.Continent,
         _ => true,
     };
@@ -1158,14 +1163,18 @@ public partial class AreaWorldMapArtView : Control
             _lensRing.UseArt();
             canvas.DrawTexture(lens[0], new Vector2(lensX, lensY));
         }
+        var rings = new List<AreaKitRoundPartsLayer.Item>();
         foreach (var button in Enum.GetValues<AreaWorldMapArtButton>())
         {
             if (!Shown(button)) continue;
             var (art, x, y) = AreaWorldMapArtLayout.Button(button);
             if (!_look.Art.TryGetValue(art, out var frames) || frames.Length == 0) continue;
             var frame = AreaCharacterArtDraw.Frame(frames.Length, _pressed is not null, _pressed == button, _hovered == button);
+            // ARC-UI-5204: a button with a kit face (the set holds its idle plate) is drawn by the round-part layer, the art's own frame otherwise.
+            if (IsInsideTree() && AreaKitRingFaces.Face(art, frame, GetViewportRect().Size) is { } face && AreaKitRoundPartsLayer.KitItem(art, face, (x, y), 1f) is { } item) { rings.Add(item); continue; }
             canvas.DrawTexture(frames[Math.Min(frame, frames.Length - 1)], new Vector2(x, y));
         }
+        _rings.Show(rings);
         // ARC-UI-3036: the kit's frame has no compass letters (census: drawn by font on the redrawn frame), so they are written at the places of the original's.
         if (KitBackgroundShown)
             foreach (var (letter, (cx, cy)) in AreaWorldMapArtLayout.CompassLetters)

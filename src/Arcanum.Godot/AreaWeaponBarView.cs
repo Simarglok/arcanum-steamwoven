@@ -29,6 +29,26 @@ public partial class AreaWeaponBarView : Control
     // The place held down with the left button and the one under the pointer (ButtonPlace the weapon button, else a slot).
     private int? _held, _hovered;
 
+    // ARC-UI-5204: the weapon button's kit face (art 563, plate.magickweapon_butt), through the round-part layer (its rect stays for the pointer).
+    internal readonly AreaKitRoundPartsLayer _rings = new();
+
+    public override void _EnterTree()
+    {
+        InterfaceHd.Changed += KitChanged;
+        GetViewport().SizeChanged += KitChanged;
+    }
+
+    public override void _ExitTree()
+    {
+        InterfaceHd.Changed -= KitChanged;
+        GetViewport().SizeChanged -= KitChanged;
+    }
+
+    private void KitChanged()
+    {
+        if (IsNodeReady()) Render();
+    }
+
     /// <summary>A left press on the weapon button and its release (and whether over the button).</summary>
     public event Action? ButtonPressed;
     public event Action<bool>? ButtonReleased;
@@ -53,6 +73,7 @@ public partial class AreaWeaponBarView : Control
             _slots[s] = Place("Slot" + s, Local(MagickWeaponPaneRules.SlotButtonX[s], MagickWeaponPaneRules.SlotButtonY), s);
             _slots[s].Size = new Vector2(MagickWeaponPaneRules.SlotButtonSize, MagickWeaponPaneRules.SlotButtonSize);
         }
+        AddChild(_rings);
         Render();
     }
 
@@ -104,6 +125,14 @@ public partial class AreaWeaponBarView : Control
         if (place == ButtonPlace) ButtonReleased?.Invoke(false); else SlotReleased?.Invoke(place, false);
     }
 
+    /// <summary>ARC-UI-5204: a check puts the weapon button in a state without a pointer: lit (<paramref name="hover"/>) or down (<paramref name="held"/>, over the button); the view redraws.</summary>
+    internal void SetButtonStateForSelfTest(bool hover, bool held)
+    {
+        _hovered = hover || held ? ButtonPlace : null;
+        _held = held ? ButtonPlace : null;
+        if (IsNodeReady()) Render();
+    }
+
     /// <summary>Draws <paramref name="look"/>.</summary>
     public void Bind(AreaWeaponBarLook look)
     {
@@ -120,21 +149,26 @@ public partial class AreaWeaponBarView : Control
         var look = _look;
         _background.Texture = look is { PaneShown: true } ? look.Background : null;
         _background.Visible = _background.Texture is not null;
-        DrawPlace(_button, look is { ButtonShown: true } ? look.Button : null, ButtonPlace);
+        var rings = new List<AreaKitRoundPartsLayer.Item>();
+        var frame = DrawPlace(_button, look is { ButtonShown: true } ? look.Button : null, ButtonPlace);
+        AreaKitRingButtonRect.Apply(_button, MagickWeaponPaneRules.ButtonArt, frame, rings);
+        _rings.Show(rings);
         for (var s = 0; s < _slots.Length; s++)
             DrawPlace(_slots[s], look is { PaneShown: true } ? look.Slots.FirstOrDefault(slot => slot.Slot == s)?.Frames : null, s);
     }
 
     // A button's frame (GB4): down while held with the pointer over it; lit (two steps) under the pointer; else idle. A button whose art did
     // not read is not shown (no invisible area takes the pointer).
-    private void DrawPlace(TextureRect rect, Texture2D[]? frames, int place)
+    private int DrawPlace(TextureRect rect, Texture2D[]? frames, int place)
     {
         rect.Visible = frames is { Length: > 0 };
-        if (frames is not { Length: > 0 }) return;
+        if (frames is not { Length: > 0 }) return 0;
         var held = _held == place;
         var hovered = _hovered == place;
         var look = held && hovered ? AreaBarButtonLook.Down : hovered && !held ? AreaBarButtonLook.Hovered : AreaBarButtonLook.Idle;
-        rect.Texture = frames[AreaGameBarLayout.Frame(look, frames.Length)];
+        var frame = AreaGameBarLayout.Frame(look, frames.Length);
+        rect.Texture = frames[frame];
         if (place == ButtonPlace) rect.Size = rect.Texture.GetSize();
+        return frame;
     }
 }
