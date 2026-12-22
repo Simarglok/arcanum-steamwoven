@@ -530,6 +530,9 @@ public static class SteamwovenKitTable
         [568] = new(SteamwovenKitWindow.Character, "plate.char_schem_skills", 114, 114),
         [AreaSchematicWindowLayout.PreviousArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_larrow", 66, 78),
         [AreaSchematicWindowLayout.NextArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_rarrow", 66, 78),
+        // ARC-UI-5216 (#3310): the logbook's page arrows (18 x 22 units, the pack's frames cut as opaque patches of the page; idle, pressed and hover).
+        [AreaLogbookArtLayout.PreviousArt] = new(SteamwovenKitWindow.Logbook, "plate.pageturn_l", 66, 78),
+        [AreaLogbookArtLayout.NextArt] = new(SteamwovenKitWindow.Logbook, "plate.pageturn_r", 66, 78),
         // ARC-UI-4331: the eight discipline tabs of the schematic window (frame 0 idle, frame 1 the selected or pressed one; no hover frame).
         [355] = new(SteamwovenKitWindow.Schematic, "plate.anatomical_tab", 96, 144),
         [356] = new(SteamwovenKitWindow.Schematic, "plate.chemistry_tab", 96, 144),
@@ -550,6 +553,9 @@ public static class SteamwovenKitTable
     {
         [293] = new("plate.fatebut", 66, 48),
         [297] = new("plate.endturn_but", 114, 54),
+        // ARC-UI-5216 (#3310): the reading window's book arrows (art 495, 496; 18 x 22 units, idle, pressed and hover). The window's kit background (#2931) is not built, so they stand over the pack's frame like the Fate toggles.
+        [AreaReadingArtLayout.PreviousArt] = new("plate.wrtnbooklarro", 66, 78),
+        [AreaReadingArtLayout.NextArt] = new("plate.wrtnbookrarro", 66, 78),
     };
 
     /// <summary>The glyph part of the bar button <paramref name="button"/> showing <paramref name="art"/>, or null when the art has none.</summary>

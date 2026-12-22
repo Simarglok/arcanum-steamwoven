@@ -64,6 +64,9 @@ public partial class AreaReadingArtView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         ClipContents = true;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_kitFaces);
+        AddChild(_text);
+        _text.Size = Size;
         Visible = false;
     }
 
@@ -213,7 +216,7 @@ public partial class AreaReadingArtView : Control
 
     public override void _Draw()
     {
-        if (_view?.Art is not { } document) return;
+        if (_view?.Art is not { } document) { _text.Show(null); return; }
         _drawnScale = DeviceScale();
         if (Texture(AreaReadingArtLayout.FrameArt) is { } frame) Frame(frame);
         var corner = AreaReadingArtLayout.BackgroundCorner;
@@ -222,12 +225,26 @@ public partial class AreaReadingArtView : Control
         // The lens's art over the copy of the game view (the view-window mode's copy, then the art, as in the logbook).
         if (Texture(AreaReadingArtLayout.LensArt) is { } lens)
             DrawTextureRect(lens, new Rect2(AreaReadingArtLayout.Lens.X, AreaReadingArtLayout.Lens.Y, lens.GetWidth(), lens.GetHeight()), false);
-        if (HasPrevious && Texture(AreaReadingArtLayout.PreviousArt, PageFrame(-1, AreaReadingArtLayout.PreviousArt)) is { } previous)
-            DrawTextureRect(previous, new Rect2(AreaReadingArtLayout.PreviousCorner.X, AreaReadingArtLayout.PreviousCorner.Y, previous.GetWidth(), previous.GetHeight()), false);
-        if (HasNext && Texture(AreaReadingArtLayout.NextArt, PageFrame(1, AreaReadingArtLayout.NextArt)) is { } next)
-            DrawTextureRect(next, new Rect2(AreaReadingArtLayout.NextCorner.X, AreaReadingArtLayout.NextCorner.Y, next.GetWidth(), next.GetHeight()), false);
+        var faces = new List<AreaKitFaceLayer.Item>();
+        if (HasPrevious) PageArrow(AreaReadingArtLayout.PreviousArt, AreaReadingArtLayout.PreviousCorner, -1, faces);
+        if (HasNext) PageArrow(AreaReadingArtLayout.NextArt, AreaReadingArtLayout.NextCorner, 1, faces);
+        _kitFaces.Show(faces);
+        // The text stands over the arrows' faces (the original draws the buttons first): its own layer after the face layer.
         var colour = AreaReadingArtLayout.Colour(document.Subtype);
-        foreach (var line in Lines()) AreaArtTextDraw.Glyphs(this, Face(line.Font), line.Glyphs, line.X, line.Y, colour, scale: line.Scale);
+        _text.Show(canvas => { foreach (var line in Lines()) AreaArtTextDraw.Glyphs(canvas, Face(line.Font), line.Glyphs, line.X, line.Y, colour, scale: line.Scale); });
+    }
+
+    // ARC-UI-5216: the book arrows of the kit (plate.wrtnbooklarro and _rarro) over the art's rectangles, through the face layer, whatever the window's background (the kit's reading background, #2931, is not built).
+    internal readonly AreaKitFaceLayer _kitFaces = new();
+    private readonly AreaTextOverlay _text = new();
+
+    private void PageArrow(int art, (int X, int Y) corner, int page, List<AreaKitFaceLayer.Item> faces)
+    {
+        var frame = PageFrame(page, art);
+        if (Texture(art, frame) is not { } own) return;
+        var rect = new Rect2(corner.X, corner.Y, own.GetWidth(), own.GetHeight());
+        if (AreaKitFlatFaces.Item(art, frame, rect, this) is { } face) faces.Add(face);
+        else DrawTextureRect(own, rect, false);
     }
 
     // The frame art; with the round view under it the lens's square is left out.

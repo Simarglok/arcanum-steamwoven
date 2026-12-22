@@ -4,7 +4,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>
-/// ARC-UI-5230: the kit faces of the two flat dark buttons that stand in no kit window (<see cref="SteamwovenKitTable.FlatFaces"/>: the Fate toggles of the Fate and Sleep windows, art 293, and the End Turn button of the combat lamp panel, art 297).
+/// ARC-UI-5230: the kit faces of the flat buttons that stand in no kit window (<see cref="SteamwovenKitTable.FlatFaces"/>: the Fate toggles of the Fate and Sleep windows, art 293, and the End Turn button of the combat lamp panel, art 297).
 /// Like <see cref="AreaKitRingFaces"/> they need no kit background: a face is the kit's while the Steamwoven look is on and the set of the window's step holds the button's idle face at the table's size (read from the set at each draw, loaded
 /// once). Null otherwise, and the view draws the art's own frame as before. The face goes through an <see cref="AreaKitFaceLayer"/> (linear, straight alpha) stretched over the art's rectangle, so the button's place and its pointer area are the original's.
 /// </summary>

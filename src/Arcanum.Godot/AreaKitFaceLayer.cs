@@ -38,3 +38,29 @@ internal sealed partial class AreaKitFaceLayer : Control
         }
     }
 }
+
+/// <summary>
+/// ARC-UI-5216: the text of a window that stands over its kit faces. The original draws a page arrow before the page's text, so a letter that reaches into the arrow's rectangle stays over it; the faces of an <see cref="AreaKitFaceLayer"/> are a child
+/// layer, drawn after everything the view draws itself, so the view moves its text into this layer, added after the face layer. Nearest and premultiplied as the view is; the view's <c>_Draw</c> gives it the drawing and asks it to redraw.
+/// </summary>
+internal sealed partial class AreaTextOverlay : Control
+{
+    private Action<CanvasItem>? _draw;
+
+    internal AreaTextOverlay()
+    {
+        Name = "TextOverlay";
+        MouseFilter = MouseFilterEnum.Ignore;
+        TextureFilter = TextureFilterEnum.Nearest;
+        AreaArtTextDraw.Prepare(this);
+    }
+
+    /// <summary>The drawing of the text on this layer (null: nothing); the layer redraws.</summary>
+    internal void Show(Action<CanvasItem>? draw)
+    {
+        _draw = draw;
+        QueueRedraw();
+    }
+
+    public override void _Draw() => _draw?.Invoke(this);
+}
