@@ -315,7 +315,7 @@ deprecated OpenGL-over-Metal layer, flushing an `NSOpenGLContext`): a hypothesis
 
 First experiment (owner decision): the macOS game on **Metal** (Godot Mobile renderer, Metal driver; Windows unchanged). The setting
 is `renderer/rendering_method.macos="mobile"` and `rendering_device/driver.macos="metal"` in the viewer's `project.godot`;
-the run log's second line must read `Metal 4.0 - Forward Mobile`, not `OpenGL` (check it for every package build: Godot may fall back to OpenGL if the Metal device fails to start, which would void the A/B). Look check on four scenes (menu, cave night and
+the run log's second line must read `Metal 4.0 - Forward Mobile`, not `OpenGL` (Godot may fall back to OpenGL if the Metal device fails to start, which would void the A/B; `./arcanum package mac` checks it since ARC-DEV-3345: the `smoke-menu` step prints `renderer <line>` and fails the package unless the line is `Metal ... - Forward Mobile`. The line is in the package's `artifacts/packages/logs/macos/smoke-menu.log` and, for the packaged game, in `logs/godot.log` of its user folder, second line). Look check on four scenes (menu, cave night and
 day relight, map with HUD) on the owner's M4 Pro (one machine): at most 1 level of 255 a channel apart from OpenGL, apart from the digits of the
 load time in the diagnostic text. One smoke check, ARC-UI-070 (menu text blend against the original's integer blend), measures 3
 levels on Metal where OpenGL stayed within 2 (cause not analysed); its tolerance is 3 on macOS and 2 elsewhere.
