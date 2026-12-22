@@ -277,6 +277,7 @@ three before; **the game is a victim, not the cause**.
 | 11-12 20:21 | Python <- zsh <- claude | runningboardd, sysmond, spindump, replayd | yes | 16 dotnet | 1.5 GB VM |
 | 11-15 18:00 | python3.14 <- ... <- claude | runningboardd | yes | 0 | none |
 | 11-21 14:13 | Python <- bash <- codex (ChatGPT app) | runningboardd, ArcanumQueue, docker backend, spindump | yes | **0 (queue idle)** | 4.8 + 2.5 GB VMs |
+| 11-25 21:34 (27.2.1) | Python child of an agent shell, exec target `magick` (pid seen twice: dying task rss 49200, new task `magick`) | runningboardd, spindump, docker backend, Claude tokio, configd, watchdogd, sysmond, `ps` from Orca and Docker | yes (OpenGL; 2 min 47 s old) | 0 Godot windows besides the game | not read |
 | 11-28 17:57 | python3.14 child of a launcher test (our own root check, queue) | runningboardd (`coalition_policy_set`), ArcanumQueue, spindump | yes, **Metal** (it had quit to restart when the report was taken) | 0 Godot; dotnet check of the root set | not read |
 
 The first eight kernel frames of the stuck child are **identical in all four reports (and in the sixth of 11-28, below)** (frame offsets 599200, 593904, 6429656,
@@ -332,6 +333,15 @@ the renderer is open.
 11-24, probably at an update). After the reboot copy them at once: double-click `tools/local_dev/Copy hang reports.command` (ARC-DEV-3495; it runs
 `tools/local_dev/copy_hang_reports.py`, see [the script](#copy-script-for-the-evidence-arc-dev-3495)), then read the copies with
 `python3 -B tools/local_dev/windowserver_report.py`.
+
+**Fifth incident in numbers (ARC-DEV-3316, `.WindowServer-2026-11-25-213438.ips` and `panic-full-*.panic`).** macOS 27.2.1 (26B131)
+did **not** fix the hang. The stuck child was a Python process of an agent shell whose exec target was `magick`. The chain was
+WindowServer main thread -> `runningboardd` `client-workloop` -> `RBAssertionManagerCallOut`; five threads shared the last wait event.
+The game was the victim, 2 min 47 s old. Memory pressure was false and all cores were idle; no Godot window besides the game.
+In this report `turnstileInfo` and `waitInfo` are per-process lists (`"thread N: blocked on E, hops: 3"`, `"... owned by thread M"`),
+and 782 `TH_UNINT` threads were `kernel_task` idle workers that hid the victims; `windowserver_report.py` reads both since #3316,
+lists the threads on the chain's last wait event first, summarises `kernel_task`, and reads `panic-full-*.panic` (panic string,
+memory state, runnable threads, `TH_UNINT` groups, pids seen twice). The reports were copied at once this time.
 
 ### Godot instances at hang time (ARC-DEV-3499, #3499)
 
@@ -463,7 +473,8 @@ ls -At ~/Library/Logs/DiagnosticReports | head
   python3 -B tools/local_dev/windowserver_report.py /Library/Logs/DiagnosticReports/.WindowServer-DATE.ips
   ```
 
-  Its unit test uses a synthetic fixture only (`test_windowserver_report.py`); no real report is stored in git. The field names it
+  It also reads `panic-full-*.panic` and per-process `turnstileInfo`/`waitInfo` lists (27.2.1); `kernel_task` idle workers are summarised, not listed.
+  Its unit test uses synthetic fixtures only (`test_windowserver_report.py`); no real report is stored in git. The field names it
   reads were taken by hand from the four reports; a missing field prints `?`. Check the tool's output against the raw report the
   first time a new macOS version writes one.
 - By hand, in the `.WindowServer` stackshot, `stackshot.processByPid` holds each
