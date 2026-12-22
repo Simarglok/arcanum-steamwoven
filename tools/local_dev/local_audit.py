@@ -22,6 +22,9 @@ UNCLASSIFIED = "unclassified"
 RECENT_DAYS = 30
 SPLIT = "steamwoven-ui"  # the one folder of local/ with its own table
 IGNORED_NAMES = {".DS_Store"}
+OUTSIDE_TITLE = "Outside the checkout (a parent row includes its listed sub-folders)"
+NOTES = ("apparent size: APFS clones count in full in every copy, so deleting a folder can free less",
+         "read-only report: nothing was written, moved or deleted")
 WORKERS = 4  # directory scans at once: metadata reads only, few enough to leave the disk to a running game
 
 
@@ -147,7 +150,26 @@ def _outside(home: Path, places: tuple[str, ...]) -> list[tuple[str, Path]]:
     for place in places:
         for path in home.glob(place[2:]):
             found["~/" + path.relative_to(home).as_posix()] = path
+        if _closed(home, place[2:]):  # glob shows a place it may not look at as missing
+            found.setdefault(place, home / place[2:])
     return sorted(found.items())
+
+
+def _closed(home: Path, place: str) -> bool:
+    """Whether macOS or the file modes hide if the place exists. A missing place is not closed."""
+    path = home
+    try:
+        for part in place.split("/"):
+            if any(sign in part for sign in "*?["):
+                with os.scandir(path):
+                    return False
+            path = path / part
+            os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        return True
+    return False
 
 
 def audit(main: Path, home: Path, rules: Rules, now: float) -> tuple[list[Row], list[Row] | None, list[Row]]:
@@ -162,6 +184,11 @@ def audit(main: Path, home: Path, rules: Rules, now: float) -> tuple[list[Row], 
         (split or [], rules.local, SPLIT + "/"),
         (_outside(home, rules.outside_places), rules.outside, ""),
     ]
+    result = _measure_groups(groups, now)
+    return result[0], None if split is None else result[1], result[2]
+
+
+def _measure_groups(groups: list[tuple[list[tuple[str, Path]], tuple[Rule, ...], str]], now: float) -> list[list[Row]]:
     result = []
     with ThreadPoolExecutor(WORKERS) as pool:
         waiting = [[(name, path, pool.submit(measure, path, now)) for name, path in items] for items, _, _ in groups]
@@ -171,7 +198,7 @@ def audit(main: Path, home: Path, rules: Rules, now: float) -> tuple[list[Row], 
                 kind, why = classify(prefix + name, group_rules)
                 rows.append(Row(name + (" (link)" if path.is_symlink() else ""), usage.result(), kind, why))
             result.append(rows)
-    return result[0], None if split is None else result[1], result[2]
+    return result
 
 
 def _gb(value: int) -> str:
@@ -184,13 +211,15 @@ def _table(title: str, rows: list[Row] | None, total: bool) -> list[str]:
         return lines + ["WARNING: this folder cannot be listed; its entries are missing here", ""]
     if not rows:
         return lines + ["nothing here", ""]
-    lines += ["| Folder | Size, GB | 30 d, GB | Last write | Class | Why |", "| --- | --- | --- | --- | --- | --- |"]
+    lines += ["| Folder | Apparent size, GB | 30 d, GB | Last write | Class | Why |", "| --- | --- | --- | --- | --- | --- |"]
     for row in rows:
         used = row.usage
         why = row.why + (f"; {used.unreadable} unreadable, size incomplete" if used.unreadable else "")
         day = time.strftime("%Y-%m-%d", time.localtime(used.last_write)) if used.last_write else "unknown"
         name = row.name.replace("|", "\\|")
-        lines.append(f"| `{name}` | {_gb(used.size)} | {_gb(used.recent)} | {day} | {row.kind} | {why} |")
+        closed = used.unreadable and not used.size  # nothing could be read: 0.00 would be a false size
+        size, recent = ("unreadable",) * 2 if closed else (_gb(used.size), _gb(used.recent))
+        lines.append(f"| `{name}` | {size} | {recent} | {day} | {row.kind} | {why} |")
     if total:
         lines.append(f"| total | {_gb(sum(r.usage.size for r in rows))} | {_gb(sum(r.usage.recent for r in rows))} | | | |")
     return lines + [""]
@@ -199,10 +228,15 @@ def _table(title: str, rows: list[Row] | None, total: bool) -> list[str]:
 def report(main: Path, home: Path, rules: Rules, now: float) -> list[str]:
     local, split, outside = audit(main, home, rules, now)
     lines = _table("local/", local, True) + _table(f"local/{SPLIT}/", split, True)
-    lines += _table("Outside the checkout (a parent row includes its listed sub-folders)", outside, False)
+    lines += _table(OUTSIDE_TITLE, outside, False)
     unknown = [r.name for r in local if r.kind == UNCLASSIFIED]
     unknown += [f"{SPLIT}/{r.name}" for r in split or () if r.kind == UNCLASSIFIED]
     unknown += [r.name for r in outside if r.kind == UNCLASSIFIED]
     lines.append(f"unclassified: {len(unknown)}" + (f" ({', '.join(unknown)})" if unknown else ""))
-    lines.append("read-only report: nothing was written, moved or deleted")
-    return lines
+    return lines + list(NOTES)
+
+
+def outside_report(home: Path, rules: Rules, now: float) -> list[str]:
+    """ARC-DEV-4435: the monthly report of rule R9, the places outside the checkout alone."""
+    rows = _measure_groups([(_outside(home, rules.outside_places), rules.outside, "")], now)[0]
+    return _table(OUTSIDE_TITLE, rows, False) + list(NOTES)

@@ -136,8 +136,33 @@ class LocalAuditTests(unittest.TestCase):
         self.assertEqual(([], [], []), local_audit.audit(empty, empty, RULES, NOW))
         self.assertIn("unclassified: 0", local_audit.report(empty, empty, RULES, NOW))
 
+    def test_the_outside_report_has_only_the_outside_places(self):
+        text = "\n".join(local_audit.outside_report(self.home, RULES, NOW))
+        self.assertIn("| `~/Data/Game` | 0.00 | 0.00 |", text)
+        self.assertIn("apparent size: APFS clones", text)
+        for absent in ("missing", "mystery", "steamwoven-ui", str(self.base)):
+            self.assertNotIn(absent, text)
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads every folder")
+    def test_a_closed_place_is_unreadable_and_not_zero(self):
+        closed = self.home / "Data/Game"
+        closed.chmod(0)
+        self.addCleanup(closed.chmod, 0o755)
+        text = "\n".join(local_audit.outside_report(self.home, RULES, NOW))
+        self.assertIn("| `~/Data/Game` | unreadable | unreadable |", text)
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads every folder")
+    def test_a_place_below_a_closed_folder_is_unreadable_and_not_missing(self):
+        closed = self.home / "Data"
+        closed.chmod(0)
+        self.addCleanup(closed.chmod, 0o755)
+        outside = self.rows()[2]
+        self.assertEqual({"~/Data/Game*", "~/Data/missing"}, set(outside))
+        self.assertEqual([(0, 1)] * 2, [(row.usage.size, row.usage.unreadable) for row in outside.values()])
+
     def test_the_report_changes_nothing(self):
         before = snapshot(self.base)
+        local_audit.outside_report(self.home, RULES, NOW)
         local_audit.report(self.main, self.home, RULES, NOW)
         self.assertEqual(before, snapshot(self.base))
 
@@ -170,6 +195,12 @@ class LauncherTests(unittest.TestCase):
         with mock.patch.object(local_audit, "report", return_value=["row"]) as report, mock.patch("builtins.print"):
             self.assertEqual(0, arguments.func(arguments))
         self.assertEqual(project["main_checkout"](), report.call_args.args[0])
+        arguments = project["parser"]().parse_args(["local-audit", "--outside"])
+        with mock.patch.object(local_audit, "outside_report", return_value=["row"]) as outside, \
+                mock.patch.object(local_audit, "report") as report, mock.patch("builtins.print"):
+            self.assertEqual(0, arguments.func(arguments))
+        outside.assert_called_once()
+        report.assert_not_called()
 
 
 if __name__ == "__main__":
