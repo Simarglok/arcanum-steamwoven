@@ -597,7 +597,14 @@ public sealed class AreaConversationHost
             if (loaded.Status != AreaConversationStartStatus.Started) return new(loaded.Status, null, talker, loaded.Detail);
             // The new speaker's local flags and counters (its dialog slot, as the run's call left them) are the ones the DLG's LF and LC read.
             if (!ReferenceEquals(talker, speaker)) State.Bind(talker.Index, AreaScriptHost.LoadedSlot(talker)?.LocalFlags ?? 0, AreaScriptHost.LoadedSlot(talker)?.Counters ?? 0);
-            return Open(talker, dialog, loaded.Document!);
+            var opened = Open(talker, dialog, loaded.Document!);
+            // ARC-SCRIPT-3250 (ledger TG10, inferred from 0x567460 -> 0x412FD0 and 0x441980, not run): the talk opens inside the dialog action, so the first NPC line's action string has run
+            // by the time the run ends; the run's end store (a changed working copy of the point-9 attachment, the NPC's own) then lies over the flags and counters that string wrote.
+            // The first replies' conditions were read before it, from the slot the line's action left.
+            if (opened.Status == AreaConversationStartStatus.Started && dialog.Point == ScrPoint.Dialog && ReferenceEquals(talker, speaker)
+                && result.Effects.Writeback is { Source: ScrSource.Object, Point: ScrPoint.Dialog, Attachee: { } own } end && own.Code == AreaConversationState.EntityId(speaker.Row))
+                Scripts.StoreRunSlotAfterDialog(end);
+            return opened;
         }
         finally { Scripts.Abandon(talkRun, result.Effects, result.StoppedSlot); }
     }
