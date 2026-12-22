@@ -7,7 +7,7 @@ namespace Arcanum.World;
 /// <summary>
 /// ARC-INPUT-1946 (0x4445A0, ledger VC62): the Alt click's immediate action out of combat mode. Original: the target is a player character or an NPC, or an item of the types 5 to 14 that no inventory holds (base flag 0x1000 clear); the
 /// Chebyshev distance of the two locations (0x441AE0, <c>location_dist</c> 0x4B96F0) is read: more than one tile and the UI hook 0x4606C0 is told (it does nothing here, so nothing moves); otherwise, with no network (the word 0x62AC6C is
-/// clear), the object is moved onto the hero's location with zero offsets by the ordinary move 0x43E770, which sets no flag, schedules no decay and joins no junk pile. The click rules reach it for a loose item and a dead critter only.
+/// clear), the object is moved onto the hero's location with zero offsets by the ordinary move 0x43E770, which sets no flag, schedules no decay and joins no junk pile. The click rules reach it for a loose item and a dead critter only. ARC-INPUT-2563: the far case prints line 3000 (the viewer, from <see cref="HeroImmediateResult.TooFar"/>); a moved body runs the new tile's script (0x444270, type 15 or 16).
 /// </summary>
 public static class AreaHeroPull
 {

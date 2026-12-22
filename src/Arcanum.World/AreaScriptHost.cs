@@ -505,6 +505,9 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         (LastRejection, LastRefusal) = (rejection, refusal);
     }
 
+    /// <summary>ARC-SCRIPT-3250 (ledger TG10): the end store of a point-9 run whose dialog action opened the talk, written after the first NPC line's action string ran (same write as <see cref="KeepOwnSlot"/>).</summary>
+    internal void StoreRunSlotAfterDialog(ScrWriteback writeback) => KeepOwnSlot(writeback);
+
     /// <summary>ARC-SCRIPT-3555: why the last <see cref="Apply"/> returned false (null after one that applied).</summary>
     public string? LastRejection { get; private set; }
 
