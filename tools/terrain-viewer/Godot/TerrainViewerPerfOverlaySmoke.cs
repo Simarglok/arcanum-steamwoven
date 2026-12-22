@@ -109,13 +109,17 @@ public partial class ViewerToolsApp
                 {
                     var size = DisplayServer.WindowGetSize();
                     var smaller = new Vector2I(Math.Max(640, size.X * 3 / 4), Math.Max(480, size.Y * 3 / 4));
-                    DisplayServer.WindowSetSize(smaller);
+                    try
+                    {
+                        DisplayServer.WindowSetSize(smaller);
+                        await Frames(10);
+                        var now = DisplayServer.WindowGetSize();
+                        Require(now != size && _metalHudPlace.Window == now, $"the HUD was placed again for the resized window: was {size}, now {now}, placed {_metalHudPlace.Window}");
+                        await WindowShot("window-hud-resized");
+                    }
+                    finally { DisplayServer.WindowSetSize(size); }
                     await Frames(10);
-                    Require(_metalHudPlace.Window == DisplayServer.WindowGetSize(), $"the HUD was placed again for the resized window: {_metalHudPlace.Window} now {DisplayServer.WindowGetSize()}");
-                    await WindowShot("window-hud-resized");
-                    DisplayServer.WindowSetSize(size);
-                    await Frames(10);
-                    Require(_metalHudPlace.Window == DisplayServer.WindowGetSize(), "the HUD was placed again for the restored window");
+                    Require(DisplayServer.WindowGetSize() == size && _metalHudPlace.Window == size, $"the HUD was placed again for the restored window: {DisplayServer.WindowGetSize()} placed {_metalHudPlace.Window}");
                 }
                 Chord();
                 Require(_perfMode == PerfOverlayMode.Off && _perfMeter is null && !panel.IsShown, "Ctrl+F on the HUD turns everything off");
