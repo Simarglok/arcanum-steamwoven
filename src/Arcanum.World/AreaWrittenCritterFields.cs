@@ -31,6 +31,7 @@ public static class AreaWrittenCritterFields
     /// ARC-MAGIC-1642, ARC-WORLD-5119: <paramref name="facts"/> (follow facts built once, for a companion template or an admitted visitor) with the level and alignment the stat getter (0x4B0490) gives now: the base a
     /// TraitIdx write or a script's adjust stat (action 137) put into the row's NPC, else the stored one, under the changes of the effect list the session holds for the NPC (a script's or spell's added effect), else of the
     /// stored list, clamped as <see cref="AreaCompanionData.Facts"/> does. A value whose base is neither written nor known (measured facts) stays as it is; the facts themselves without a session or when both values are the same.
+    /// Not covered: the consent readers put the advancement record's level of a levelled NPC in place of this level, without the level effects (#5359; no installed effect changes stat 17).
     /// </summary>
     public static AreaCompanionFacts Refresh(GameSessionOwner? session, AreaObjectRecord row, AreaCompanionFacts facts)
     {
