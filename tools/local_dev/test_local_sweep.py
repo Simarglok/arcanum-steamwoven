@@ -307,10 +307,11 @@ class ImageVerifyTests(SweepCase):
         self.row("ARC-UI-2000", "final/a.png")
         self.row("ARC-UI-2001", "outbox/B-KIT-2001/a.png", "pipeline")
 
-    def row(self, task: str, file: str, location: str = "archive", digest: str = ""):
+    def row(self, task: str, file: str, location: str = "archive", digest: str = "", registered: str = "2026-11-25"):
         base = self.local / UI if location == "pipeline" else self.root / task
-        self.save(image_archive._row(task, file, "composite", "unknown", [], digest or image_archive.sha256_file(base / file),
-                                     5000, None, NOW, "", {}, location))
+        row = image_archive._row(task, file, "composite", "unknown", [], digest or image_archive.sha256_file(base / file),
+                                 5000, None, NOW, "", {}, location)
+        self.save({**row, "registered": registered})
 
     def tool(self, command: str) -> tuple[int, str]:
         out = io.StringIO()
@@ -343,6 +344,32 @@ class ImageVerifyTests(SweepCase):
         self.put(f"{UI}/outbox/B-KIT-2001/a.png", text="baked again")
         self.run_sweep(True)
         self.assertIn("0 problems, 2 quarantined", self.tool("verify")[1])
+
+    def test_a_later_batch_image_is_not_covered_by_an_older_move(self):
+        self.put(f"{UI}/outbox/B-KIT-3001/a.png", text="never registered")
+        self.run_sweep(True)
+        moved_on = (self.local / "trash/MANIFEST.tsv").read_text().split("\t")[-1].strip()
+        self.assertTrue((self.local / "trash" / UI / "outbox/B-KIT-3001/a.png").is_file())
+        self.rows = [json.loads(line) for line in (self.root / "registry.jsonl").read_text().splitlines()]
+        self.row("ARC-UI-3001", "outbox/B-KIT-3001/a.png", "pipeline", "2" * 64, moved_on)  # another file, then lost
+        self.assertIn("0 rows noted as moved", self.tool("quarantine")[1])
+        self.assertIn("MISSING ARC-UI-3001/outbox/B-KIT-3001/a.png", self.tool("verify")[1])
+
+    def test_a_linked_or_foreign_manifest_is_no_evidence(self):
+        self.run_sweep(True)
+        self.save()  # the registry again without the notes
+        manifest = self.local / "trash/MANIFEST.tsv"
+        good = manifest.read_text()
+        for text in ("other\n" + good, good.rstrip("\n")):
+            manifest.write_text(text)
+            with self.assertRaises(ValueError), image_archive.writing(self.root) as registry:
+                image_archive.note_quarantined(registry)
+        manifest.unlink()
+        manifest.symlink_to(self.put("elsewhere.tsv", text=good))
+        self.put("res3000/a.bin")
+        with self.assertRaisesRegex(SweepError, "link.*FAILED to note"):
+            self.run_sweep(True)
+        self.assertEqual(1, self.tool("verify")[0])
 
     def test_a_restored_image_loses_its_note(self):
         self.run_sweep(True)

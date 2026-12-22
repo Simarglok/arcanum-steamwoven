@@ -67,6 +67,7 @@ MOVING = "retask_moving"  # basis key of a row whose move started: the task and 
 PIPELINE_FOLDERS = ("masters", "outbox", "codex-work")  # under local/steamwoven-ui: images registered where they are
 QUARANTINED = "quarantined"  # row key: where and when local-sweep moved the file, and the content it stood for; None: the file is back
 TRASH_MANIFEST = "trash/MANIFEST.tsv"  # under local/: one row per move, written by tools/local_dev/local_sweep.py
+TRASH_HEADER = "from\tto\tsize_bytes\trule\tevidence\tdate\n"  # its first line, the sweep's HEADER
 ORCA_TIMEOUT_S = 30
 RETRY_RE = re.compile(r"-(attempt\d+|prewood|v\d+)$")  # an outbox batch folder of a set-aside attempt
 
@@ -750,10 +751,15 @@ def is_quarantined(row: dict) -> bool:
 
 def _trash_moves(local: Path) -> dict[str, list[tuple[Path, str, str]]]:
     """The moves of the sweep's manifest: old path (the disk ignores case) -> (new path, its name in the manifest, date)."""
+    path = local / TRASH_MANIFEST
+    if path.is_symlink() or path.parent.is_symlink():
+        raise ValueError(f"local/{TRASH_MANIFEST} is reached through a link; nothing is noted")
     try:
-        text = (local / TRASH_MANIFEST).read_text(encoding="utf-8", errors="surrogateescape")
+        text = path.read_text(encoding="utf-8", errors="surrogateescape")
     except FileNotFoundError:  # no move yet, or the owner took local/trash/ away
         return {}
+    if text and not (text.startswith(TRASH_HEADER) and text.endswith("\n")):
+        raise ValueError(f"local/{TRASH_MANIFEST} has another header or a cut last row; nothing is noted")
     moves: dict[str, list[tuple[Path, str, str]]] = {}
     for line in text.split("\n")[1:]:
         cells = line.split("\t")
@@ -775,7 +781,9 @@ def _moved_to(row: dict, rel: str, moves: dict[str, list[tuple[Path, str, str]]]
             note = {"to": "/".join([name, *below]), "date": day, "sha256": row["sha256"]}
             if sha256_file(path) == row["sha256"]:
                 return note
-            if row.get("location") == "pipeline":  # its row is a snapshot: the pipeline may have rewritten the file before the move
+            # A pipeline row is a snapshot: the pipeline may have rewritten the file before the move. A row registered on
+            # the day of the move or later may stand for a newer file, so only its own bytes count.
+            if row.get("location") == "pipeline" and row["registered"] < day:
                 rewritten = rewritten or note
     return rewritten
 
