@@ -1376,13 +1376,13 @@ public partial class ViewerToolsApp
                 var at = new Vector2(corner.X + 9, corner.Y + 11);
                 view._GuiInput(Motion(beside)); await frames(3);
                 Check($"the {window} {name} arrow at rest", view, shown(), art, corner, expected, 0, KitFace);
-                if (name == arrows[0].Name) await CaptureHudAsync($"steamwoven-{tag}-arrows-{window}-idle{variant}", frames);
+                await CaptureHudAsync($"steamwoven-{tag}-arrows-{window}-{name}-idle{variant}", frames);
                 view._GuiInput(Motion(at)); await frames(3);
                 Check($"the {window} {name} arrow hovered", view, shown(), art, corner, expected, 2, KitFaceHover);
-                if (name == arrows[0].Name) await CaptureHudAsync($"steamwoven-{tag}-arrows-{window}-hover{variant}", frames);
+                await CaptureHudAsync($"steamwoven-{tag}-arrows-{window}-{name}-hover{variant}", frames);
                 view._GuiInput(Click(at, true)); await frames(3);
                 Check($"the {window} {name} arrow pressed", view, shown(), art, corner, expected, 1, KitFacePressed);
-                if (name == arrows[0].Name) await CaptureHudAsync($"steamwoven-{tag}-arrows-{window}-pressed{variant}", frames);
+                await CaptureHudAsync($"steamwoven-{tag}-arrows-{window}-{name}-pressed{variant}", frames);
                 view._GuiInput(Motion(beside)); view._GuiInput(Click(beside, false)); await frames(3);
             }
         }

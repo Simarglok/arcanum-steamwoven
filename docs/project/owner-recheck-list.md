@@ -1733,3 +1733,12 @@ The buttons were drawn 41 units too low. The original's reading window lets the 
 | 1 | Open the logbook (L) on a tab with more than four pages (at least three spreads) and turn to the second spread. | Both page arrows stand beside the title line, above the text; no arrow or tab is seen twice. Pointing at them and clicking works where they are drawn. | open |
 | 2 | Look at the logbook's seven tabs and click each. | They stand on the page edges, the first beside the title, the last above the book's lower edge; each opens its page. | open |
 | 3 | Read a book of more than two pages and turn it forward and back. | The arrows stand above the text at the pages' outer corners. | open |
+
+## ARC-UI-5216 — the kit's page arrows in the logbook and reading windows (2026-12-23)
+
+With HD on, the two page arrows of the logbook and of a book are drawn from the kit. The paper patch of a book's arrow is a little lighter than the page around it, as in the original's frame.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the logbook (L) on a tab with at least three spreads, turn to the second spread and point at and press each arrow. | The arrows stand beside the title line with no text under them; hovering and pressing darkens the arrow and it does not move. | open |
+| 2 | With HD on, read a book of more than two pages, turn to the second spread and point at and press each arrow. | The same as in step 1, at the pages' outer corners. | open |
