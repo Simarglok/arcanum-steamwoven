@@ -774,15 +774,15 @@ public sealed class AreaUseScriptHostTests
             Assert.AreEqual((AreaScriptedUseOutcome.Refused, (ScrDialogStart?)null), (alone.Outcome, alone.Dialog), alone.Detail);
             StringAssert.Contains(alone.Detail, "no NPC");
 
-            // An NPC with no loaded use element cannot keep the stored slot: the run is not applied, before anything applies.
+            // ARC-SCRIPT-3626 (TZ97): an NPC with no loaded use element gets it made by the write, and the run applies.
             var bare = Row(10, 16, 0, 9000);
             bare = bare with { EffectiveFields = bare.EffectiveFields.Where(f => f.Slot != 31).ToArray() };
             var other = Host(session, content, Gate(0), bare);
             var held = session.Version;
             var unkept = other.RunPlaced(tile, session.Rules.Scripts, null, new ScrObjectRef(1, AreaUseScriptHost.EntityId(bare)));
-            Assert.AreEqual((AreaScriptedUseOutcome.EffectsRejected, (ScrDialogStart?)null), (unkept.Outcome, unkept.Dialog), unkept.Detail);
-            StringAssert.Contains(unkept.Detail, "point 1 slot"); StringAssert.Contains(unkept.Detail, "no loaded element");
-            Assert.AreEqual(held, session.Version);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, unkept.Outcome, unkept.Detail);
+            Assert.IsNotNull(unkept.Dialog);
+            Assert.AreNotEqual(held, session.Version);
         });
     }
 
