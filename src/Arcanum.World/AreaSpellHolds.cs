@@ -33,6 +33,14 @@ public sealed class AreaSpellHolds
             (written.Critter(0) & SessionSpellCaster.ParalysedCritterFlag) != 0);
     }
 
+    /// <summary>ARC-RES-2599: the action-point preview's early returns: the hero is stoned (spell flag 0x10000), paralysed (critter flag 0x40) or stunned (0x20, the stunned condition).</summary>
+    public static bool HeroPreviewHeld(GameSessionOwner? session)
+    {
+        if (session is null) return false;
+        var (_, stoned, paralysed) = Hero(session);
+        return stoned || paralysed || session.QueryHeroLife() is { } life && life.Record.State.Conditions.HasFlag(LifeConditions.Stunned);
+    }
+
     /// <summary>ARC-DEV-302 (GT148, D8): the hero's step start is refused: paralysed or stoned in both settings, entangled in Steamwoven.</summary>
     public static bool HeroStepsHeld(GameSessionOwner? session)
     {
