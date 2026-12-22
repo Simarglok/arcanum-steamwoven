@@ -199,7 +199,7 @@ public sealed partial class AreaDataOwner
         throw Fail(AreaErrorCode.MissingSource, AreaStage.Appearance);
     }
     private AreaVisualRecord MakeVisual(AreaVisualKey key, uint raw, uint lookup, AreaEntryIdentity entry, int nominal, int group, int frame, int palette, bool mirrored,
-        int ox, int oy, int scale, ObjectWireRecord? record, CancellationToken token, string? fallbackPolicy = null)
+        int ox, int oy, int scale, CancellationToken token, string? fallbackPolicy = null)
     {
         token.ThrowIfCancellationRequested();
         // Each distinct frame selection is decoded once per build (ARC-DATA-024): the selection
@@ -282,7 +282,7 @@ public sealed partial class AreaDataOwner
             var strict = WireLimits.ArtOptions;
             return _lenientArt ??= new()
             {
-                MaxInputBytes = (int)EntryCap(_plan), MaxEncodedFrameBytes = (int)EntryCap(_plan), MaxFrameCount = strict.MaxFrameCount,
+                MaxInputBytes = (int)EntryCap(), MaxEncodedFrameBytes = (int)EntryCap(), MaxFrameCount = strict.MaxFrameCount,
                 MaxDimension = strict.MaxDimension, MaxFrameTableBytes = strict.MaxFrameTableBytes, MaxFramePixels = strict.MaxFramePixels,
                 MaxRgbaBytes = strict.MaxRgbaBytes, AllowTrailingBytes = true,
             };

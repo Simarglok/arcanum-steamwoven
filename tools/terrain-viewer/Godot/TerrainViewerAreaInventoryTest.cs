@@ -37,7 +37,7 @@ public static partial class TerrainViewerSelfTest
         {
             app.PublishSyntheticForSelfTest(arguments, result);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-            summary = await app.AreaInventoryForSelfTestAsync(host, steps);
+            summary = await app.AreaInventoryForSelfTestAsync(host);
         }
         finally
         {
@@ -50,7 +50,7 @@ public static partial class TerrainViewerSelfTest
 
 public partial class ViewerToolsApp
 {
-    internal async Task<string> AreaInventoryForSelfTestAsync(Node host, Arcanum.Data.Traversal.AreaStepSnapshot steps)
+    internal async Task<string> AreaInventoryForSelfTestAsync(Node host)
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("AREA inventory: " + why); }
         if (!SelfTestBootstrap || _readyArea is null || _areaSession is null) throw new InvalidOperationException("AREA_INVENTORY_READY_REQUIRED");
@@ -58,7 +58,7 @@ public partial class ViewerToolsApp
         _worldFocusSimulationForSelfTest = true; _worldFocused = true;
         try
         {
-            OpenHoverGate(steps);
+            OpenHoverGate();
             var index = HoverIndex()!;
             Require(index.Bodies.Count >= 2, "two pickable synthetic bodies");
             var rows = _readyArea.Snapshot.Objects;
@@ -103,7 +103,7 @@ public partial class ViewerToolsApp
                 }
             }
             ConfigureAreaActor(AreaRuntimes()[map], farCell ?? throw new InvalidOperationException("AREA inventory: no reachable cell 2..6 from the item"), NeighborDirection.XPlus);
-            OpenHoverGate(steps); session = (AreaGridSession)_worldActor.Session!;
+            OpenHoverGate(); session = (AreaGridSession)_worldActor.Session!;
             var point = await HoverPointAsync(host, itemCommand) ?? throw new InvalidOperationException("AREA inventory: item not visible");
             HoverAtForSelfTest(point);
             Require(HoverActionForSelfTest == AreaHoverAction.WalkToPickUp && HoverCursorForSelfTest == Godot.Input.CursorShape.PointingHand,
@@ -122,7 +122,7 @@ public partial class ViewerToolsApp
 
             // Stand on the item's tile (goal 15 picks up from there, range 0): the press takes it and it leaves the world.
             var near = session.Chart.ToChart(new Arcanum.Data.Traversal.AreaStepCell(checked((int)item.WorldX!.Value), checked((int)item.WorldY!.Value)));
-            ConfigureAreaActor(AreaRuntimes()[map], near, NeighborDirection.XPlus); OpenHoverGate(steps);
+            ConfigureAreaActor(AreaRuntimes()[map], near, NeighborDirection.XPlus); OpenHoverGate();
             point = await HoverPointAsync(host, itemCommand) ?? throw new InvalidOperationException("AREA inventory: item not visible next to it");
             HoverAtForSelfTest(point);
             Require(HoverActionForSelfTest == AreaHoverAction.PickUp, "item within reach: " + HoverActionForSelfTest);
@@ -143,12 +143,12 @@ public partial class ViewerToolsApp
             Require(!InventoryOpen && !_worldGate.IsOpen, "I closed the window and quarantined the click guards");
             // ARC-DEV-111 (SA51, 0x573440): Escape is the main loop's key; the menu it opens closes the inventory family (the window here), and
             // Escape again (Continue) closes the menu.
-            OpenHoverGate(steps); InventoryKey(Key.I); InventoryKey(Key.Escape);
+            OpenHoverGate(); InventoryKey(Key.I); InventoryKey(Key.Escape);
             Require(!InventoryOpen && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.InPlay && WindowPanelsMatchStack, "Escape opened the menu, which closed the window");
             InventoryKey(Key.Escape);
             Require(!MainMenuOpen && !InventoryOpen, "Escape continued play");
             // ARC-UI-2066 (OP9): the release of O opens the options window over the inventory, which closes under it as under Escape; O closes the window again.
-            OpenHoverGate(steps); InventoryKey(Key.I); InventoryKey(Key.O);
+            OpenHoverGate(); InventoryKey(Key.I); InventoryKey(Key.O);
             Require(!InventoryOpen && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options && !WorldMenuPause && WindowPanelsMatchStack, "O opened the options window, which closed the inventory");
             InventoryKey(Key.O);
             Require(!MainMenuOpen && !InventoryOpen, "O closed the options window");
@@ -156,7 +156,7 @@ public partial class ViewerToolsApp
             // The dead NPC opens to loot; its item goes to the PC through the window's take button.
             near = ApproachCell(session = (AreaGridSession)_worldActor.Session!, body.WorldX!.Value, body.WorldY!.Value, AreaInventoryHost.Reach)
                 ?? throw new InvalidOperationException("AREA inventory: no cell next to the body");
-            ConfigureAreaActor(AreaRuntimes()[map], near, NeighborDirection.XPlus); OpenHoverGate(steps);
+            ConfigureAreaActor(AreaRuntimes()[map], near, NeighborDirection.XPlus); OpenHoverGate();
             point = await HoverPointAsync(host, bodyCommand) ?? throw new InvalidOperationException("AREA inventory: body not visible");
             HoverAtForSelfTest(point);
             Require(HoverActionForSelfTest == AreaHoverAction.Loot, "dead NPC within reach: " + HoverActionForSelfTest);

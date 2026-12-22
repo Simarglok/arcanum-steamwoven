@@ -252,7 +252,7 @@ public partial class TerrainViewerApp
     // ---- the casting goals' ports (ARC-DEV-183) ----
 
     internal AiCastGoalStart HeroStartCast(int run) => HeroCast.StartCast(run);
-    internal bool HeroFaceCast(int run) => true;
+    internal bool HeroFaceCast(int _) => true;
     internal AiCastSwing HeroBeginCast(int run) => HeroCast.BeginCast(run);
     internal bool HeroCastActionFrame(int run) => HeroCast.ActionFrame(run);
     internal bool HeroReleaseCast(int run) => HeroCast.ReleaseCast(run);

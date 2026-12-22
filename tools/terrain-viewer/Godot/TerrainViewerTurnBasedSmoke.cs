@@ -152,7 +152,7 @@ public partial class ViewerToolsApp
             {
                 IReadOnlyList<int> checkedArts = AreaCombatLampLayout.ArtNumbers;
                 await WindowArtSmokeAsync("combat-lamps", () => checkedArts.Select(number => _gameBarPanel!.ArtFrame(number)).OfType<HdInterfaceTexture>().ToArray(),
-                    checkedArts, BarDeviceScale, () => _combatHud!.ArtShownForSelfTest(), new Vector2I(1600, 1200));
+                    checkedArts, () => _combatHud!.ArtShownForSelfTest());
             }
             }
             HoverReleaseForSelfTest(); // the pointer leaves: the pending cost stays (an action that runs no check leaves it, CH4)

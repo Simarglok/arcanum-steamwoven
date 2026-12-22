@@ -82,7 +82,9 @@ public static partial class AiExecutorRules
     /// 0x2000 to a forced success (0x428E10) belongs to the use-item-with-skill goal 40, so the flag changes no run built here: it is accepted, never stored and never read, as in the original.
     /// </summary>
     [OriginalFunction(0x4350F0, OriginalFunctionScope.Partial)]
+    #pragma warning disable IDE0060 // kept (ARC-DEV-3397): requestFlags is the starter's last argument (0x4350F0); the goal run does not store its word +0x70 yet, a test pins the flag reaching the starter
     public static AiPerformResult StartUseSkill(IAiPerformWorld world, string npc, string? target, int skill, string? item, GoalRun? current, int requestFlags = 0)
+    #pragma warning restore IDE0060
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(npc);

@@ -155,7 +155,7 @@ public sealed partial class GameSessionOwner
         {
             var facts = plan.Facts[current.Entity];
             // ARC-SCRIPT-4039 (WB1, IV110): an item that still passes the wear check stays on; only outside the weapon slot is its worth the bar to beat.
-            if (!plan.Eligible(current.Entity, facts, slot))
+            if (!plan.Eligible(facts, slot))
             {
                 plan.TakeOff(slot, step);
                 // ARC-SCRIPT-4485: an at-line plan stops here, so the take-off's scripts run before the choice reads the NPC.
@@ -166,7 +166,7 @@ public sealed partial class GameSessionOwner
         }
         var held = plan.Held;
         var candidates = held.Select(plan.Candidate).ToArray();
-        var best = EquipmentChoice.ChooseBest(slot, candidates, i => plan.Eligible(held[i], plan.Facts[held[i]], slot), keptWorth, plan.Wielder, target?.Distance, target?.MagneticInversion ?? false);
+        var best = EquipmentChoice.ChooseBest(slot, candidates, i => plan.Eligible(plan.Facts[held[i]], slot), keptWorth, plan.Wielder, target?.Distance, target?.MagneticInversion ?? false);
         if (best is { } index) plan.Wield(held[index], slot, step);
         // WB5: with no weapon chosen (a worn one lacking ammunition scores nothing) the weapon slot is emptied at the end.
         else if (slot == EquipmentSlot.Weapon && plan.Worn.ContainsKey(slot)) plan.TakeOff(slot, step);
@@ -299,7 +299,7 @@ public sealed partial class GameSessionOwner
         }
 
         /// <summary>The wear check against the planned equipment, the host's art answer included.</summary>
-        internal bool Eligible(string entity, SessionWearableItem facts, EquipmentSlot slot)
+        internal bool Eligible(SessionWearableItem facts, EquipmentSlot slot)
         {
             var worn = Worn.ToDictionary(pair => pair.Key, pair => pair.Value.Item);
             if (EquipmentRules.CheckWear(facts.Item, slot, Wearer, worn) != EquipmentRefusal.None) return false;

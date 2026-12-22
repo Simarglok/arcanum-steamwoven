@@ -121,7 +121,7 @@ public sealed class TerrainCameraController
         ApplyWorld();
     }
     public void SafetyResetWorld() => _followState = _follow.SafetyReset(_followState);
-    public void UpdateWorld(Vec2 actor, Vec2 actorIntent, Vec2 pan, bool actorActive, bool manualActive, Vector2 viewport)
+    public void UpdateWorld(Vec2 actor, Vec2 pan, bool actorActive, bool manualActive, Vector2 viewport)
     {
         if (_bounds is null || viewport.X <= 0 || viewport.Y <= 0) return;
         if (Held)
@@ -139,7 +139,7 @@ public sealed class TerrainCameraController
             WantedCenter = actor; _center = Bounds(viewport).ClampCenter(actor); ApplyWorld();
             return;
         }
-        var step = _follow.Update(_followState, actor, _center, actorIntent, pan, Bounds(viewport), actorActive, manualActive);
+        var step = _follow.Update(_followState, actor, _center, pan, Bounds(viewport), actorActive, manualActive);
         WantedCenter = step.State.Mode == CameraMode.Follow && step.State.TrackingActor ? actor : _center - pan;
         _followState = step.State; _center = step.Center; ApplyWorld();
     }

@@ -1245,8 +1245,6 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     private readonly Dictionary<int, uint> _baselineCounters = [];
     private readonly HashSet<int> _areas = [];
     private readonly List<int> _items = [];
-    private readonly Guid _stateEpoch = Guid.NewGuid();
-    private readonly Guid _attachmentEpoch = Guid.NewGuid();
     private readonly int _initialReaction;
     private readonly HashSet<int> _party;
     private readonly List<SessionExperienceAward> _awards = [];
@@ -1330,9 +1328,6 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     public static string EntityId(AreaObjectRecord row) => "oid:" + row.Key.ObjectIdSha256;
 
     public static DialogParticipantId Npc(int speaker) => new(1000 + speaker);
-    // Both versions follow the session revision: any session change makes an earlier entry query stale.
-    public NpcDialogStateVersion StateVersion => new(_stateEpoch, checked((ulong)_session.Version.Revision));
-    public NpcDialogAttachmentStateVersion AttachmentVersion => new(_attachmentEpoch, checked((ulong)_session.Version.Revision));
     /// <summary>The session's quests and rumors (detached copy).</summary>
     public SessionStoryState Story => _session.QueryStory();
     public IReadOnlySet<int> Areas => _areas;

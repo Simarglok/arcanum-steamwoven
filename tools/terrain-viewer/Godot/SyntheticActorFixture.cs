@@ -32,12 +32,12 @@ internal static class SyntheticActorFixture
             Width, Height, 4, 3, 0, 0);
         var frames = new List<ActorDiagnosticFrame>(TerrainCachePolicy.MaxActorDistinctKeys);
         var textures = new Dictionary<ActorDiagnosticTextureKey, DecodedActorTexture>(TerrainCachePolicy.MaxActorDistinctKeys);
-        AddAction(ActorDiagnosticAction.Idle, 2667, 0x20000000u, 1, 6, IdleLeftPixel, IdleRightPixel, frames, textures);
-        AddAction(ActorDiagnosticAction.Walk, 2668, 0x20000040u, 10, 17, WalkLeftPixel, WalkRightPixel, frames, textures);
+        AddAction(2667, 0x20000000u, 1, 6, IdleLeftPixel, IdleRightPixel, frames, textures);
+        AddAction(2668, 0x20000040u, 10, 17, WalkLeftPixel, WalkRightPixel, frames, textures);
         if (area)
         {
-            AddAction(ActorDiagnosticAction.Run, 2671, 0x20000180u, 10, 20, RunLeftPixel, RunRightPixel, frames, textures);
-            AddAction(ActorDiagnosticAction.Vault, 2677, 0x20000340u, 9, 8, VaultLeftPixel, VaultRightPixel, frames, textures);
+            AddAction(2671, 0x20000180u, 10, 20, RunLeftPixel, RunRightPixel, frames, textures);
+            AddAction(2677, 0x20000340u, 9, 8, VaultLeftPixel, VaultRightPixel, frames, textures);
         }
         var actor = ActorDiagnosticScenePlan.CreateSynthetic(input, frames,
             area ? ActorDiagnosticProfile.HumanFixedArea : ActorDiagnosticProfile.HumanFixed);
@@ -62,7 +62,7 @@ internal static class SyntheticActorFixture
         return new SyntheticActor(input, result);
     }
 
-    private static void AddAction(ActorDiagnosticAction action, int ordinal, uint selector, int frameCount, int fps,
+    private static void AddAction(int ordinal, uint selector, int frameCount, int fps,
         (byte R, byte G, byte B) leftColor, (byte R, byte G, byte B) rightColor, ICollection<ActorDiagnosticFrame> frames,
         IDictionary<ActorDiagnosticTextureKey, DecodedActorTexture> textures)
     {

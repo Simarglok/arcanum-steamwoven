@@ -203,7 +203,7 @@ public static class AreaStepInspector
         }
 
         stage.Current = AreaStepInvocationStage.Terrain;
-        var terrain = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>();
+        var terrain = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>(sectors.Length * 4096); // ARC-WORLD-5149: sized once, not grown by doubling
         var terrainByCell = area.Terrain.GroupBy(t => t.Key.Sector).ToDictionary(g => g.Key, g => g.ToArray());
         foreach (var sector in sectors)
         {
@@ -231,7 +231,7 @@ public static class AreaStepInspector
                 selector, null, new TerrainLoaderOptions());
             var words = report.CopyTileWords(); var mask = report.CopyBlockWords();
             var records = terrainByCell.GetValueOrDefault(sector.Key, []);
-            if (records.Length != 4096 || records.Select(r => r.LocalX + 64 * r.LocalY).Distinct().Count() != 4096 ||
+            if (records.Length != 4096 || !AllCellsOnce(records) ||
                 records.Any(r => r.LocalX is < 0 or > 63 || r.LocalY is < 0 or > 63 || words[r.LocalX + 64 * r.LocalY] != r.RawArt ||
                     r.WorldX != sector.Coordinate.OriginX + r.LocalX || r.WorldY != sector.Coordinate.OriginY + r.LocalY))
                 throw Fail(AreaStepInvocationCode.FingerprintMismatch, AreaStepInvocationStage.Terrain);
@@ -351,6 +351,19 @@ public static class AreaStepInspector
     internal const string WallEdgeReason = "WALL_EDGE_COMPONENT";
     internal const string PortalEdgeReason = "PORTAL_EDGE_COMPONENT";
     internal const string LockedLeavingOnlyReason = "PORTAL_LOCKED_LEAVING_ONLY";
+    /// <summary>True when the records' local cells (x + 64 y) are 4 096 different values (ARC-WORLD-5149: a bit set, not a hash set of boxed sequence values).</summary>
+    private static bool AllCellsOnce(AreaTerrainRecord[] records)
+    {
+        Span<bool> seen = stackalloc bool[4096];
+        foreach (var r in records)
+        {
+            var cell = r.LocalX + 64 * r.LocalY;
+            // Out-of-range cells are refused by the caller's range check; here they only mean "not 4 096 different valid cells".
+            if ((uint)cell >= 4096 || seen[cell]) return false;
+            seen[cell] = true;
+        }
+        return true;
+    }
     /// <summary>A sector read for evidence is the only member of its archive with its raw name.</summary>
     private static void Unique(DatArchive archive, DatEntry entry)
     {
@@ -462,7 +475,8 @@ public static class AreaStepInspector
         IReadOnlyDictionary<AreaStepCell, AreaStepTerrainEvidence> terrain, IReadOnlyDictionary<AreaStepCell, AreaStepObjectEvaluation[]> objects,
         IReadOnlyDictionary<AreaStepCell, AreaStepWallEdge[]> walls)
     {
-        using var stream = new MemoryStream(); using var w = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        // ARC-WORLD-5149: the evidence bytes go straight into the digest, not into a growing buffer copied once more at the end.
+        using var stream = new HashingStream(); using var w = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         w.Write("AREA_STEP_EVIDENCE_V1"); w.Write(AreaStepRules.ProfileId); w.Write((int)kind); w.Write(profile);
         foreach (var s in sources.OrderBy(s => s.Role, StringComparer.Ordinal)) { w.Write(s.Role); w.Write(s.Length); w.Write(s.Sha256); }
         foreach (var (x, y) in admitted.OrderBy(s => s.Y).ThenBy(s => s.X)) { w.Write(x); w.Write(y); }
@@ -497,7 +511,29 @@ public static class AreaStepInspector
             }
         }
         w.Flush();
-        return Convert.ToHexString(SHA256.HashData(stream.ToArray())).ToLowerInvariant();
+        return stream.HexDigest();
+    }
+    /// <summary>A write-only stream that hashes what is written (SHA-256), keeping none of it.</summary>
+    private sealed class HashingStream : Stream
+    {
+        private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        internal string HexDigest()
+        {
+            Span<byte> digest = stackalloc byte[32]; _hash.GetHashAndReset(digest);
+            Span<char> text = stackalloc char[64];
+            for (var i = 0; i < 32; i++) { text[2 * i] = "0123456789abcdef"[digest[i] >> 4]; text[2 * i + 1] = "0123456789abcdef"[digest[i] & 15]; }
+            return new string(text);
+        }
+        public override void Write(byte[] buffer, int offset, int count) => _hash.AppendData(buffer, offset, count);
+        public override void Write(ReadOnlySpan<byte> buffer) => _hash.AppendData(buffer);
+        public override void WriteByte(byte value) => _hash.AppendData(new ReadOnlySpan<byte>(in value));
+        public override void Flush() { }
+        public override bool CanRead => false; public override bool CanSeek => false; public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException(); public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        protected override void Dispose(bool disposing) { if (disposing) _hash.Dispose(); base.Dispose(disposing); }
     }
 
     private static string Name(DatEntry e) => Encoding.ASCII.GetString(e.RawNameBytes.ToArray()).TrimEnd('\0').Replace('\\', '/').ToLowerInvariant();

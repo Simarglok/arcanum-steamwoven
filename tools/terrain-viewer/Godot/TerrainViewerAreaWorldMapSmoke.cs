@@ -57,7 +57,7 @@ public partial class ViewerToolsApp
             // walkable one, so after the town checks the gate is left off (a PC walked out of the town would have it).
             if (!DebugMode && artLook is not null && PcTownMapNumber() > 0)
             {
-                await RunWorldMapTownSmokeAsync(data);
+                await RunWorldMapTownSmokeAsync();
                 session = _areaSession!; // ARC-WORLD-4875: the town travel check quick-loads, so the session is a new one
                 _worldMapTownGateOffForSmoke = true;
             }
@@ -604,13 +604,13 @@ public partial class ViewerToolsApp
         if (!WindowArtSmokeRequested) return;
         // ARC-UI-1810: the frame, the Zoom, Whole map, Travel and compass buttons, the lens 198 and (ARC-UI-2194) the bottom cover 217.
         var found = view.TexturesForSelfTest([AreaWorldMapArtLayout.BackgroundArt, AreaWorldMapArtLayout.ZoomArt, AreaWorldMapArtLayout.WholeArt, AreaWorldMapArtLayout.TravelArt, AreaWorldMapArtLayout.CompassArt, AreaWorldMapArtLayout.LensArt, AreaWorldMapArtLayout.CoverArt]);
-        await WindowArtSmokeAsync(window, () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), view.DeviceScale, () => view.HasLook);
+        await WindowArtSmokeAsync(window, () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), () => view.HasLook);
     }
 
     // ARC-UI-084 native observation (stage "worldmap", the PC standing in a sector with a town map): W opens the town map centred on the party pixel;
     // the scroll clamps at both corners; Home centres; Z cycles the continent view and back; tiles were read as drawn; a whole map and a fogged one
     // are drawn and the frame holds lit pixels (and, fogged, dark ones). Prints counts only.
-    private async Task RunWorldMapTownSmokeAsync(AreaWorldMapData data)
+    private async Task RunWorldMapTownSmokeAsync()
     {
         static void Require(bool value, string why)
         {

@@ -564,7 +564,7 @@ public partial class TerrainViewerApp
             // return. Actor/pan behavior otherwise keeps the existing contract.
             if (_camera!.TravelFollow && HeroRunsHost()?.TravelFollowing != true) _camera.TravelFollow = false; // ARC-WORLD-4875: the follow lives with the flagged walk run, so another run or the walk's end ends it
             if (actorActive || cameraActive || !triggerHeld)
-                _camera!.UpdateWorld(WorldAnchor, actor, pan, actorActive, cameraActive, WorldViewport);
+                _camera!.UpdateWorld(WorldAnchor, pan, actorActive, cameraActive, WorldViewport);
             var drive = intents.Sum(intent => intent.ZoomDrive);
             if (SteamwovenWorldZoomActive)
             {
@@ -590,7 +590,7 @@ public partial class TerrainViewerApp
         var pan = intents.Aggregate(default(Vec2), (sum, intent) => sum + intent.CameraPan);
         var cameraActive = intents.Any(intent => intent.CameraActive);
         if (!cameraActive || !double.IsFinite(pan.X) || !double.IsFinite(pan.Y) || _camera is null) return;
-        try { _camera.UpdateWorld(WorldAnchor, default, pan, false, true, WorldViewport); }
+        try { _camera.UpdateWorld(WorldAnchor, pan, false, true, WorldViewport); }
         catch (TerrainViewerException exception) { PublishFailure(_arguments?.Mode ?? _readyMode ?? TerrainViewerMode.WorldDiagnostic, exception.Error); }
     }
     // ARC-DEV-380: set by a scene publication; the next PublishWorldSelection is timed.
@@ -1188,9 +1188,9 @@ public partial class TerrainViewerApp
             return;
         }
         // ARC-UI-1731: the open item identify or repair window owns every key (Escape opens the menu, which closes it).
-        if (ItemServiceOpen && input is InputEventKey serviceKey)
+        if (ItemServiceOpen && input is InputEventKey)
         {
-            HandleItemServiceKey(serviceKey);
+            // ARC-DEV-111: the window has no key of its own (Escape opens the menu, which closes it).
             GetViewport().SetInputAsHandled();
             return;
         }

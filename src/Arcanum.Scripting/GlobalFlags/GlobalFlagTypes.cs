@@ -40,19 +40,11 @@ public enum GlobalFlagReason
     OwnerDisposed,
     RevisionExhausted,
     InvalidDescriptor,
-    UnsupportedSchema,
-    UnsupportedOperation,
-    InvalidArity,
-    NonAscii,
-    InvalidOperand,
-    OperandOverflow,
-    InvalidBoolean,
-    InvalidOwnerResult,
 }
 
 public enum GlobalFlagReadStatus { Known, Unknown, Unavailable, Failed, Stale }
 public enum GlobalFlagWriteDisposition { Applied, NoChange, Rejected, Indeterminate }
-public enum GlobalFlagOperation { Read, Compare, Write }
+public enum GlobalFlagOperation { Read, Write }
 
 public readonly record struct GlobalFlagReadRequest(
     GlobalFlagRequestId RequestId, GlobalFlagVersion Expected, FlagId Flag);
