@@ -22,6 +22,7 @@ public sealed class AreaPlanIndexesTests
             CollectionAssert.AreEqual(built.Flat, prepared.Flat, item.Name);
             Assert.AreEqual(built.FlatIndex.Count, prepared.FlatIndex.Count, item.Name);
             Assert.AreEqual(built.BodyIndex.CellCount, prepared.BodyIndex.CellCount, item.Name);
+            CollectionAssert.AreEqual(built.FlatIndex.Candidates(-1e9, -1e9, 1e9, 1e9).ToArray(), prepared.FlatIndex.Candidates(-1e9, -1e9, 1e9, 1e9).ToArray(), item.Name);
             CollectionAssert.AreEqual(built.BodyIndex.Candidates(-1e9, -1e9, 1e9, 1e9).ToArray(), prepared.BodyIndex.Candidates(-1e9, -1e9, 1e9, 1e9).ToArray(), item.Name);
         }
     }
