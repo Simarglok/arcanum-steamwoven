@@ -19,10 +19,12 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
 4. **Review** on the exact base and head
    ([review model](../../../docs/workflow/tasks.md#review-model)): in Orca a
    [review worker](../../../docs/workflow/orca.md#review-worker), Codex
-   `gpt-6.3-astra` effort `medium`; Claude Opus for the big or risky cases; Claude
-   Sonnet when the Codex weekly window is more than 80 % used or unknown; never
+   `gpt-6.3-astra` effort `medium`; Claude Opus effort `medium` for the big or
+   risky cases; Claude Opus effort `low` when the Codex weekly window is more than
+   80 % used or unknown; never
    `run-create` or `run-use` for it (the review joins the coordinator's Run). Without
-   Orca the `arc-reviewer` subagent on Sonnet or Opus. Fix the findings; one not
+   Orca the `arc-reviewer` subagent (Opus effort `low`; pass
+   `effort: medium` for the big or risky cases). Fix the findings; one not
    fixed becomes an issue.
 5. **PR** from the branch as `Simarglok`, body with `Closes #N`, the checks and,
    for docs-only, "docs-only, no checks run except docs_check". A slice of a
