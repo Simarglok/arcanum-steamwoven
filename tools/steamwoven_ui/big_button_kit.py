@@ -82,6 +82,7 @@ class Button:
     excess: object = None                          # (r, g, b) -> how far the sign's colour stands over the others (None: no sign); the weight of a pixel in the sign's centre (GLYPH_FLOOR taken off)
     swap: bool = False                             # the pressed frame's sign is the hover frame's moved to where the original's pressed sign stands (the pack's pressed sign carries a doubled bevel edge)
     rim: tuple = ()                                # ((state, dx, dy), ...): the state's rim and body are moved by (dx, dy) units, the sign and the alpha stay (ARC-UI-5203: the pack's pressed Next frame has its rim off the original's)
+    fit: bool = True                               # put every pack frame onto the original's face circle (a similarity); False: the frame stays on the art's grid as the pack has it (the face circle is read only to find the dome the grain smoothing covers)
 
 
 # The circles are measured on the original's frames (`measure`): the olive domes' face up to the black gap (first crossing of luma FACE_GAP, a circle fitted to 120 rays), the rings' outer gold or silver edge (checked on the pack's frames and by overlay).
@@ -108,10 +109,10 @@ RIM_SHIFT_NEXT_PRESSED = (("pressed", -0.50, -0.24),)
 BUTTONS = (
     Button(321, "321-NextBut", "nextbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), green_sign, _excess(1), True, RIM_SHIFT_NEXT_PRESSED),
     Button(323, "323-BackBut", "backbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), red_sign, _excess(0), True),
-    Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE)),
-    Button(139, "139-navbutton", "navbutton", {"idle": 0, "pressed": 1}, Circle(45, 45, 21.45, 21.60, 21.1, 0.4), None, None, _excess(0)),
+    Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE), fit=False),
+    Button(139, "139-navbutton", "navbutton", {"idle": 0, "pressed": 1}, Circle(45, 45, 21.45, 21.60, 21.1, 0.4), None, None, None),
     Button(563, "563-MagickWeapon_Butt", "magickweapon_butt", {"idle": 0, "pressed": 1, "hover": 2}, Circle(35, 36, 17.60, 17.60, 17.6, 0.4), None, None, _excess(2)),
-    Button(808, "808-TakeAllButt", "takeallbutt", {"idle": 0, "pressed": 1, "hover": 2}, None, None, None, _excess(0)),
+    Button(808, "808-TakeAllButt", "takeallbutt", {"idle": 0, "pressed": 1, "hover": 2}, None, None, None, None),
 )
 # The glyph of every button is empty (the symbol is in the frame); the order the parts are written in
 _MANIFEST: dict | None = None
@@ -142,7 +143,7 @@ def note_of(ident: str) -> str:
         return f"EMPTY: the face of art {b.art} is whole in the plate (big_button_kit.py, ARC-UI-3271); the plate's canvas, size open"
     state = next(s for s in b.frames if ident_of(b, s) == ident)
     how = "round alpha" if b.circle is not None else "the pack's own alpha (the wooden ring's ragged edge is the art)"
-    aligned = ", put onto the original's dome circle" if b.face else ""
+    aligned = ", put onto the original's dome circle" if b.face and b.fit else ""
     tail = "" if state == "idle" else "; the plate's canvas, size open"
     return f"the old HD pack's {state} frame of art {b.art}{aligned}, {how} (pack-first); big_button_kit.py, ARC-UI-3271{tail}"
 
@@ -575,7 +576,7 @@ def button_parts(local_root: Path, b: Button, frames: Path | None = None) -> dic
         idle = pack_frame(local, b, "idle")[0]
         cx, cy, r, _ = face_circle(idle, PACK_PX, (b.face[0], b.face[1]))
         pack_face = (cx, cy, r)
-        for _ in range(FACE_PASSES):   # the part's own face is read back (the same fit as on the original) and the shift corrected by what is left
+        for _ in range(FACE_PASSES if b.fit else 0):   # the part's own face is read back (the same fit as on the original) and the shift corrected by what is left
             probe = round_part(calm_face(idle, pack_face, b.sign), b, master, pack_face)
             fx, fy, fr, _ = face_circle(probe, master[0] / b.circle.width, (b.face[0], b.face[1]))
             k = pack_face[2] / b.face[2]
@@ -584,7 +585,7 @@ def button_parts(local_root: Path, b: Button, frames: Path | None = None) -> dic
         frame = pack_frame(local, b, state)[0]
         if b.face is not None:
             frame = calm_face(frame, pack_face, b.sign)
-        parts[ident_of(b, state)] = alpha_part(frame, master) if b.circle is None else round_part(frame, b, master, pack_face)
+        parts[ident_of(b, state)] = alpha_part(frame, master) if b.circle is None else round_part(frame, b, master, pack_face if b.fit else None)
     if b.excess is not None:
         frames = frames or local_root / "census" / "frames"
         if all((frames / b.folder / f"f{n}.png").is_file() for n in b.frames.values()):

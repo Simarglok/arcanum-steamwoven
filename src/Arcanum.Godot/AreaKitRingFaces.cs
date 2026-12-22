@@ -10,9 +10,13 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 internal static class AreaKitRingFaces
 {
+    /// <summary>ARC-UI-5204: the arts a self-test draws from their own frames though the set holds their faces (the "now" look of a composite: the game before the kit's face was wired). Empty in the game.</summary>
+    internal static readonly HashSet<int> SuppressedForSelfTest = [];
+
     /// <summary>The face of <paramref name="art"/> for the original's frame <paramref name="frame"/> (0 idle, 1 pressed, 2 hover; a state the set lacks is the idle face) in a window of <paramref name="viewport"/> pixels, or null.</summary>
     internal static Texture2D? Face(int art, int frame, Vector2 viewport)
     {
+        if (SuppressedForSelfTest.Contains(art)) return null;
         if (!SteamwovenKitTable.RingFaces.ContainsKey(art) || AreaGameBarPanel.ColumnMenuPlan(viewport) is not { } plan || SteamwovenKitStore.SetFor(plan.Layout.Step) is not { } set
             || SteamwovenKitComposer.RoundFace(set, art) is not { } face || SteamwovenKitStore.Texture(set, face.Idle.Id) is not { } idle) return null;
         var state = frame switch { 1 => face.Pressed, 2 => face.Hover, _ => null };
