@@ -1572,12 +1572,12 @@ public partial class ViewerToolsApp
                     require(top!.Layers.Count == SteamwovenKitTable.Strips[AreaBarStrip.Top].Layers.Count && bottom!.Layers.Count == SteamwovenKitTable.Strips[AreaBarStrip.Bottom].Layers.Count, $"[{tag}] every hardware layer of the table is composed ({top!.Layers.Count} on the top strip, {bottom!.Layers.Count} on the bottom)");
                     // ARC-UI-5347 (SWI-LAY-12): outside each end of a strip lies the end cap's soft shadow alone, touching the strip; nothing of its brass is drawn, and the strip's own first and last columns are untouched. 4:3 has no side: no shadow.
                     require(boards.DrawsForSelfTest().All(draw => draw.Clip.Width <= 0 || draw.Clip.X >= t.X && draw.Clip.Right <= t.Right), $"[{tag}] no kit art or layer of the strips is drawn beyond their ends {t.X} and {t.Right}");
-                    var sided = t.Width < size.X;
-                    require(sided == (size.X * 3 > size.Y * 4), $"[{tag}] the strips have the world beside them only on a screen wider than 4:3");
                     var shadows = panel.KitShadowsForSelfTest();
                     // A window barely wider than 4:3 has a margin narrower than the shadow (the window clips it) or on one side only.
                     var ends = new[] { t.X, size.X - t.Right, b.X, size.X - b.Right }.Count(margin => margin > 0);
-                    require(shadows.Visible == sided && shadows.DrawsForSelfTest().Count() == ends, $"[{tag}] every strip end with the world beside it has a shadow, {ends} of them (got {shadows.DrawsForSelfTest().Count()})");
+                    // The layout rounds the column's edges, so the ends are counted from the rectangles, not from the screen's aspect: exact 4:3 has none, 16:9 all four.
+                    require((size.X * 3 != size.Y * 4 || ends == 0) && (size.X * 9 != size.Y * 16 || ends == 4), $"[{tag}] 4:3 has no side beside the strips and 16:9 has all four, got {ends}");
+                    require(shadows.Visible == (ends > 0) && shadows.DrawsForSelfTest().Count() == ends, $"[{tag}] every strip end with the world beside it has a shadow, {ends} of them (got {shadows.DrawsForSelfTest().Count()})");
                     // The rows: the middle of the top strip; the last rows of the bottom strip, below the vials.
                     foreach (var (name, strip, y) in new[] { ("top", t, t.Y + t.Height / 2), ("bottom", b, b.Bottom - 2) })
                         foreach (var (side, x, beside) in new[] { ("left", strip.X, strip.X - 1), ("right", strip.Right - 1, strip.Right) })

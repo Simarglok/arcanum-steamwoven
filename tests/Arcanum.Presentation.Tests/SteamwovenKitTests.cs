@@ -103,6 +103,7 @@ public sealed class SteamwovenKitTests
     [DataRow(1024, 768, SteamwovenStep.Half)]
     [DataRow(1040, 768, SteamwovenStep.Half)]
     [DataRow(1025, 768, SteamwovenStep.Half)]
+    [DataRow(1026, 769, SteamwovenStep.Half)]
     public void A_strip_s_ends_have_the_cap_s_soft_shadow_and_none_of_its_brass(int width, int height, SteamwovenStep step)
     {
         var plan = Plan(width, height);
