@@ -135,7 +135,7 @@ restart), and `heap -s` "All zones" read 98.61 MiB about 60 s after the start an
   so frames took the background path of the operating system's compositor. The leak was measured in both runs with
   the same rate, and the owner's foreground rate matches it.
 - `dotnet-gcdump` reports do not size types (see above); `dotnet-counters` does not work on the package
-  ([monitoring](../workflow/mac-performance-monitoring.md#net-counters-does-not-work)).
+  ([monitoring](../workflow/mac-performance-monitoring.md#why-dotnet-counters-shows-nothing-does-not-work)).
 
 ## Reproducible checks
 
