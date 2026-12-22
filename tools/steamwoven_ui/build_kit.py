@@ -347,6 +347,7 @@ def page_button_parts(plates: dict[str, dict]) -> list[dict]:
 SMALL_FAMILY_TEXT = {  # family -> (provenance prefix, the idle plate's note, the glyph's note, the overlay's note)
     "rect": ("rule", "the old HD pack's idle frame at the master size, opaque (the owner kept the stone Add / Remove and the follower arrows from the pack, ARC-UI-3206); the symbol is in the frame",
              "EMPTY: the symbol of art {art} is in the pack's frames", "the pack's {state} frame of art {art}, a full frame laid over the idle plate"),
+    # kept for comparison only: no kit.json row uses it since the owner chose the Codex `pic` redraws (2026-12-22)
     "pack": ("rule", "art {art}: the old HD pack's frame at the master size as it is (owner 2026-12-21, ARC-UI-3306, rule P, no Codex); opaque where the pack's frame is, else an analytic alpha (small_kit.py)",
              "EMPTY: the symbol of art {art} is in the pack's frames", "the pack's {state} frame of art {art}, a full frame laid over the idle plate"),
     "pic": ("codex", "art {art}: a Codex redraw of the original picture (the old HD pack's frame only a hint), cut from its sheet at the master size; alpha opaque, or the original's own cell mask smoothed for a cut-out art (small_kit.py, ARC-UI-3306)",
