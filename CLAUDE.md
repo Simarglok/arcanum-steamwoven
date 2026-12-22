@@ -16,7 +16,9 @@ how Claude works here and what the project is.
   commits, PR titles and bodies) stays in English.
 - **Models** ([token rules](docs/workflow/tasks.md#token-rules)): Opus with
   effort `low` by default; Opus with effort `medium` only for executable reading,
-  executable audits and big or risky reviews, passed explicitly; the Orca review
+  executable audits and big or risky reviews, passed explicitly; the wide-search
+  Explore subagent on Sonnet, called with `model: sonnet`
+  ([lean orientation](docs/workflow/tasks.md#lean-orientation)); the Orca review
   worker runs on Codex ([review model](docs/workflow/tasks.md#review-model)).
 - **Lessons.** After a caught or repeated mistake or a misleading instruction or
   tool, write it to memory ([lessons](docs/workflow/tasks.md#lessons)).
