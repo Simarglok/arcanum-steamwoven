@@ -142,6 +142,17 @@ public partial class ViewerToolsApp
             InventoryKey(Key.Escape);
             var loads = _sceneLoadsForSelfTest;
             Letter('q');
+            // ARC-INPUT-2689: a Return echo arms nothing (its release does nothing), the keypad Return and Return are keys of their own for
+            // a release (KpEnter's press is not spent by Return's release), and Escape's release answers no, so the box can be asked again.
+            InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true, Echo = true });
+            InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false });
+            InputWorld(new InputEventKey { Keycode = Key.KpEnter, PhysicalKeycode = Key.KpEnter, Pressed = true });
+            InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false });
+            Require(_sceneLoadsForSelfTest == loads && MainMenuOpen && _mainMenu!.QuitPending, "a Return echo with its release, and Return's release for a keypad press, left the quit box open");
+            InputWorld(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
+            Require(!_mainMenu.QuitPending && _sceneLoadsForSelfTest == loads, "Escape's release answered no");
+            InputWorld(new InputEventKey { Keycode = Key.KpEnter, PhysicalKeycode = Key.KpEnter, Pressed = false }); // spends the keypad press; the box is closed, nothing happens
+            Letter('q');
             // ARC-INPUT-2648 (yes/no box 0x51EBF0 answers on the release): a lone release and the press do nothing, the release of the press says yes.
             InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false });
             InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true });
@@ -166,7 +177,9 @@ public partial class ViewerToolsApp
             Require(!MainMenuOpen && _mainMenu is null && !WorldModal, "a later publish opened no menu");
 
             // Quit again: the reopened main menu's root Escape exits the game (MM6; here only counted).
-            InventoryKey(Key.Escape); Letter('q'); Letter('y');
+            InventoryKey(Key.Escape); Letter('q');
+            // ARC-INPUT-2689: the second quit is answered yes with the keypad Return (the first one with Return), press and release.
+            InventoryKey(Key.KpEnter);
             Require(MainMenuOpen && _mainMenu!.Reopened && _areaSession!.QueryHero() is null, "the second quit reopened the main menu");
             InventoryKey(Key.Escape);
             Require(_mainMenuExitsForSelfTest == 1, "Escape on the reopened root exited");

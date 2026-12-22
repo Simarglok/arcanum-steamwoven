@@ -55,4 +55,4 @@ baseline and after the reload. The table is not released at session end; `DatArc
 
 `read` 257, `plan` 113 and `lighting` 106 MiB are mostly real payload: members inflated, hashed and decoded for each window (the plan inflates
 every member again to hash it; the lighting readers decode their files per window). Caching those needs a content memo keyed by the same
-authentication and is a separate slice.
+authentication and is a separate slice. The second slice is ARC-WORLD-4984 ([second slice](map-window-load-allocation-4984.md)).

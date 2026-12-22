@@ -12,6 +12,10 @@ It only reads the file given on the command line and writes nothing. How to read
 
     python3 -B tools/local_dev/windowserver_report.py [--frames N] REPORT.ips [REPORT.ips ...]
 
+Per-process `turnstileInfo` / `waitInfo` lists (`"thread N: blocked on E, hops: 3"`, `"thread N: ... owned by thread M"`, macOS 27.2.1,
+ARC-DEV-3316) are read as well as per-thread ones. A `panic-full-*.panic` file (JSON after the header line) prints the panic
+string, memory state, runnable-thread count, `TH_UNINT` groups by wait event and pids that appear twice (exec target).
+
 Field names (`processByPid`, `threadById`, `turnstileInfo`, `waitInfo`, `waitEvent`, `kernelFrames`, ...) are the ones read by hand
 from the four reports of 2026-11-08..21; a few spelling variants are accepted, and a missing field is printed as `?`, never an error.
 """
@@ -29,11 +33,14 @@ DEFAULT_FRAMES = 8
 MAX_CHAIN = 32
 MAX_REPAIR_TRIES = 64
 MAX_ANCESTRY = 16
+IDLE_PROCESS = "kernel_task"  # idle workers; hundreds of them sit in TH_UNINT and bury the real victims
+MAX_GROUP_LINES = 12
 THREAD_ID_PATTERN = r"thread\s+(\d+)\b(?!x)"  # decimal ids only ("thread 0x1f" is not read as 0)
 
 NAME_KEYS = ("procname", "name", "processName")
 PARENT_KEYS = ("parentPid", "ppid", "parentpid", "parent_pid")
 RSS_KEYS = ("residentMemoryBytes", "residentSize", "residentBytes", "rss")
+TID_AT_START = re.compile(r"^\s*thread\s+(\d+)\b(?!x)")
 THREAD_NAME_KEYS = ("name", "threadName")
 STATE_KEYS = ("state", "threadState")
 FRAME_KEYS = ("kernelFrames", "kernelStack", "kernelFrame")
@@ -69,6 +76,9 @@ class Report:
     header: dict[str, Any] = field(default_factory=dict)
     repaired: bool = False
     processes: dict[str, Process] = field(default_factory=dict)
+    panic_string: str = ""
+    memory: dict[str, Any] = field(default_factory=dict)
+    is_panic: bool = False
 
     def threads(self) -> list[Thread]:
         return [thread for process in self.processes.values() for thread in process.threads]
@@ -184,11 +194,30 @@ def _wait_text(thread: dict[str, Any]) -> str:
     return " | ".join(part for part in parts if part)
 
 
+def _process_lists(raw: dict[str, Any]) -> dict[str, list[str]]:
+    """Per-process `turnstileInfo` / `waitInfo`: a list of `"thread N: ..."` strings (or one string) -> {tid: texts}."""
+    found: dict[str, list[str]] = {}
+    for key in ("turnstileInfo", "waitInfo"):
+        value = raw.get(key)
+        entries = value if isinstance(value, list) else [value] if isinstance(value, str) else []
+        for entry in entries:
+            text = _text(entry)
+            match = TID_AT_START.match(text)
+            if match:
+                found.setdefault(match.group(1), []).append(text)
+    return found
+
+
 def build_report(body: Any, header: dict[str, Any] | None = None, repaired: bool = False) -> Report:
     by_pid = _find_key(body, "processByPid")
     if not isinstance(by_pid, dict):
         raise ValueError("no stackshot.processByPid in the report")
     processes: dict[str, Process] = {}
+    pending: dict[str, list[str]] = {}
+    for raw in by_pid.values():
+        if isinstance(raw, dict):
+            for tid, texts in _process_lists(raw).items():
+                pending.setdefault(tid, []).extend(texts)
     for pid, raw in by_pid.items():
         if not isinstance(raw, dict):
             continue
@@ -200,12 +229,17 @@ def build_report(body: Any, header: dict[str, Any] | None = None, repaired: bool
                 name=str(_first(entry, THREAD_NAME_KEYS, "")),
                 states=_states(_first(entry, STATE_KEYS)),
                 wait_event=_text(entry.get("waitEvent")),
-                wait_text=_wait_text(entry),
+                wait_text=" | ".join(part for part in (_wait_text(entry), *pending.get(str(tid), ())) if part),
                 kernel_offsets=_offsets(_first(entry, FRAME_KEYS)),
             )
             for tid, entry in by_id.items() if isinstance(entry, dict))
         processes[str(pid)] = Process(str(pid), name, _text(_first(raw, PARENT_KEYS, "")), _text(_first(raw, RSS_KEYS, "?")), threads)
-    return Report(header or {}, repaired, processes)
+    memory = _find_key(body, "memoryStatus")
+    panic = _find_key(body, "panicString")
+    return Report(header or {}, repaired, processes,
+                  panic_string=panic if isinstance(panic, str) else "",
+                  memory=memory if isinstance(memory, dict) else {},
+                  is_panic=isinstance(panic, str))
 
 
 def parse_ips(text: str) -> Report:
@@ -267,12 +301,61 @@ def _describe(thread: Thread, frames: int) -> str:
             f"state={'|'.join(thread.states) or '?'} waitEvent={thread.wait_event or '?'} kernel[{offsets}]")
 
 
+def exec_targets(report: Report) -> list[list[Process]]:
+    """Groups of two or more processes with the same pid (key sign dropped): a task that is exec-ing shows as the dying task and the new one."""
+    groups: dict[str, list[Process]] = {}
+    for key, process in report.processes.items():
+        groups.setdefault(key.lstrip("-"), []).append(process)
+    return [group for group in groups.values() if len(group) > 1]
+
+
+def _render_stuck(report: Report, stuck: list[Thread], event: str, frames: int, out: list[str]) -> None:
+    out.append("")
+    out.append(f"uninterruptible (TH_UNINT) threads: {len(stuck)}")
+    idle = [thread for thread in stuck if thread.process == IDLE_PROCESS]
+    real = [thread for thread in stuck if thread.process != IDLE_PROCESS]
+    # threads on the chain's last wait event first, then the rest by wait event
+    for thread in sorted(real, key=lambda item: (not (event and item.wait_event == event), item.wait_event, item.process, item.tid)):
+        process = report.processes[thread.pid]
+        shared = " [same wait event as chain end]" if event and thread.wait_event == event else ""
+        out.append(f"  {_describe(thread, frames)}{shared}")
+        out.append(f"     ancestry: {' <- '.join(ancestry(report, thread.pid))}; rss={process.rss}")
+    if idle:
+        groups: dict[str, int] = {}
+        for thread in idle:
+            groups[thread.wait_event or "?"] = groups.get(thread.wait_event or "?", 0) + 1
+        out.append(f"  {IDLE_PROCESS}: {len(idle)} idle workers, {len(groups)} wait event(s), not listed one by one:")
+        for key, count in sorted(groups.items(), key=lambda item: -item[1])[:MAX_GROUP_LINES]:
+            out.append(f"     waitEvent={key}: {count}")
+    signatures = {thread.kernel_offsets[:frames] for thread in real if thread.kernel_offsets}
+    if real:
+        out.append("")
+        out.append(f"distinct kernel signatures (first {frames} frames) among them (without {IDLE_PROCESS}): {len(signatures)}")
+
+
+def _render_panic(report: Report, out: list[str]) -> None:
+    out.append("")
+    out.append("panic string: " + (report.panic_string.strip().splitlines()[0][:400] if report.panic_string.strip() else "?"))
+    memory = {key: value for key, value in report.memory.items() if not isinstance(value, (dict, list))}
+    out.append("memory state: " + (", ".join(f"{key}={value}" for key, value in sorted(memory.items())) or "none in the report"))
+    running = [thread for thread in report.threads() if any("TH_RUN" in state for state in thread.states)]
+    out.append(f"runnable (TH_RUN) threads: {len(running)}")
+    targets = exec_targets(report)
+    out.append(f"pids that appear twice (exec target): {len(targets)}")
+    for group in targets:
+        out.append("  " + " / ".join(f"{process.name}[{key}] rss={process.rss}" for process in group
+                                    for key in [next(k for k, v in report.processes.items() if v is process)]))
+
+
 def render(report: Report, frames: int = DEFAULT_FRAMES) -> str:
     out: list[str] = []
     header = report.header
     out.append("report: " + (", ".join(f"{key}={header[key]}" for key in ("bug_type", "os_version", "timestamp") if key in header) or "no header")
                + f"; {len(report.processes)} processes, {len(report.threads())} threads"
-               + ("; JSON was cut off and repaired" if report.repaired else ""))
+               + ("; JSON was cut off and repaired" if report.repaired else "")
+               + ("; kernel panic file" if report.is_panic else ""))
+    if report.is_panic:
+        _render_panic(report, out)
     start = main_thread(report)
     chain: list[Thread] = []
     out.append("")
@@ -296,17 +379,7 @@ def render(report: Report, frames: int = DEFAULT_FRAMES) -> str:
         out.append(f"  ends at thread {last.tid} in {last.process}[{last.pid}]{note}")
     event = chain[-1].wait_event if chain else ""
     stuck = [thread for thread in report.threads() if thread.uninterruptible]
-    out.append("")
-    out.append(f"uninterruptible (TH_UNINT) threads: {len(stuck)}")
-    for thread in sorted(stuck, key=lambda item: (item.wait_event, item.process, item.tid)):
-        process = report.processes[thread.pid]
-        shared = " [same wait event as chain end]" if event and thread.wait_event == event else ""
-        out.append(f"  {_describe(thread, frames)}{shared}")
-        out.append(f"     ancestry: {' <- '.join(ancestry(report, thread.pid))}; rss={process.rss}")
-    signatures = {thread.kernel_offsets[:frames] for thread in stuck if thread.kernel_offsets}
-    if stuck:
-        out.append("")
-        out.append(f"distinct kernel signatures (first {frames} frames) among them: {len(signatures)}")
+    _render_stuck(report, stuck, event, frames, out)
     return "\n".join(out)
 
 
@@ -316,7 +389,7 @@ def read_report(path: Path) -> Report:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("reports", nargs="+", type=Path, help=".WindowServer-*.ips file(s); read only")
+    parser.add_argument("reports", nargs="+", type=Path, help=".WindowServer-*.ips or panic-full-*.panic file(s); read only")
     parser.add_argument("--frames", type=int, default=DEFAULT_FRAMES, help="kernel frames to print per thread")
     args = parser.parse_args(argv)
     status = 0
