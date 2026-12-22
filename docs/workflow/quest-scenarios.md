@@ -4,6 +4,8 @@ A scenario drives a quest chain on the player's installed data through the viewe
 the trigger-timing and effect defects of the owner's play check of epic #3523 (#4142-#4146, #4165, #4187) before a human plays. Opt-in like the other real-data checks: `DAT_ROOT` = the installed game
 folder; without it the test is inconclusive. Game text never enters git: expectations are ids (dialog script, line, response and cell numbers).
 
+The inventory that sizes the epic's layers (quests, dialog files, scenes, main story chain, risk ranking) is [quest, dialog and scene inventory](../research/quest-dialog-scene-inventory.md) (ARC-RES-4342).
+
 Run (the Shrouded Hills chain takes about 15 s plus the build):
 
 ```sh
