@@ -254,6 +254,10 @@ a window loads about 41 to 2 per run, collection pauses about 51 to 14.5 ms per 
 0.6 s; the working set at the end of the walk grew from about 1.5 to 1.7-2.0 GB. To compare another setting on one
 package, start it with `DOTNET_gcServer`, `DOTNET_GCHeapCount` or `DOTNET_GCHighMemPercent` (values in hexadecimal).
 
+Checked again for [#3421](../research/gen2-blocking-collections-3421.md) (three runs of the #3380 scenario per collector): the
+longest pause with this setting was 5.2 ms, with the workstation collector 32 ms; the server setting costs about 300-400 MiB
+of peak resident memory.
+
 ## Correlating stalls, collections and memory (ARC-DEV-4597)
 
 `tools/local_dev/perf_correlate.py resources <godot.log or report folders>` lists the 30 s resource windows of a session
