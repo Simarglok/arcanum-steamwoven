@@ -188,7 +188,7 @@ public partial class TerrainViewerApp
         // Without a map-transfer table the notices are taken all the same, as a frame discards them.
         if (AreaAiHostNow() is { } host)
             foreach (var notice in host.TakeEnteredNotices())
-                if (notice.Cell is { } cell && _mapTransfers is not null) QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y), held: true);
+                if (notice.Cell is { } cell && _mapTransfers is not null) QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y), held: true, body: notice.Body);
         // ARC-SCRIPT-3721: the notices of the objects the map's open marked wait for the first AI frame, which a save may come before; they run here as that frame would (no load marks them again).
         if (_mapTransfers is not null)
         {

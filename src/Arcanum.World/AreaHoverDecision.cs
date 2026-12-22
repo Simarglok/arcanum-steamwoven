@@ -83,6 +83,8 @@ public interface IAreaPickLive
     IReadOnlySet<string> FollowerTree();
     /// <summary>The tile box of the dead critters the pick hides; null when the original lists none.</summary>
     PickHideRules.Box? DeadBox();
+    /// <summary>ARC-INPUT-2579: the tile the object stands on now (a walked NPC has left its map row's cell), the cell the pick's box tests a corpse on.</summary>
+    (long X, long Y) LiveCell(AreaObjectRecord row);
     bool IsCompanion(AreaObjectKey key);
     AreaPickTarget? Target(AreaObjectKey key);
 }
@@ -101,9 +103,8 @@ public static class AreaPickSparing
         var tree = live.FollowerTree();
         var box = live.DeadBox();
         return key => live.IsCompanion(key) || live.Target(key) is { } t
-            && AreaHover.PickSeesThrough(true, false, t.Dead && InBox(box, t.Row), tree.Contains(t.Entity));
+            && AreaHover.PickSeesThrough(true, false, t.Dead && InBox(box, live.LiveCell(t.Row)), tree.Contains(t.Entity));
     }
 
-    private static bool InBox(PickHideRules.Box? box, AreaObjectRecord row) =>
-        box is { } b && row.WorldX is { } x && row.WorldY is { } y && b.Contains(x, y);
+    private static bool InBox(PickHideRules.Box? box, (long X, long Y) cell) => box is { } b && b.Contains(cell.X, cell.Y);
 }
