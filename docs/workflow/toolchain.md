@@ -1322,6 +1322,12 @@ The top bar HD check prints its own failing sentence (`ARC-UI-116 top bar HD smo
 fault's `(withheld)` (ARC-DEV-3093; the kit/Steamwoven bar smoke passes with the installed `interface-redraw-4x`, which
 carries the top bar frames, 2026-11-24).
 
+The bar smoke's Map step waits (at most 60 s) for the world-map data and the town maps before it presses the button
+(ARC-DEV-5371): they load in the background from the map's start, the opener refuses until they are read, and on a loaded
+machine the stage got to the button first (`Map opened the world map and the bars stayed up:` with an empty reason; the bars
+had stayed up, the map had not opened). A data read held back by 8 s gave that failure and now passes; one that never ends
+fails with `the world-map data are read before the Map press: still loading`.
+
 Not covered: the system pointer crossing the window's edge during a step still reaches the window as a window event
 (mouse enter or exit), which drops the GUI's hover; Windows and Linux were not run.
 
