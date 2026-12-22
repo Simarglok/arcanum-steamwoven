@@ -81,17 +81,23 @@ internal sealed class AreaArtArchive
         Stamp = stamp;
         // One pass over the file records (no directory or ignored ones); a name held twice is ambiguous and never chosen.
         var named = new Dictionary<string, DatEntry?>(archive.Entries.Count, StringComparer.OrdinalIgnoreCase);
+        // ARC-RENDER-5117: the fallen poses' lookup never filtered by flags (a directory or ignored record of the same name makes it ambiguous).
+        var all = new Dictionary<string, DatEntry?>(archive.Entries.Count, StringComparer.OrdinalIgnoreCase);
         foreach (var entry in archive.Entries)
         {
-            if ((entry.Flags & (DirectoryRecord | IgnoredRecord)) != 0) continue;
             var name = AreaFallenPoses.Name(entry);
+            if (!all.TryAdd(name, entry)) all[name] = null;
+            if ((entry.Flags & (DirectoryRecord | IgnoredRecord)) != 0) continue;
             if (!named.TryAdd(name, entry)) named[name] = null;
         }
         Named = named;
+        NamedAll = all;
     }
 
     internal DatArchive Archive { get; }
     internal (long Length, DateTime Written) Stamp { get; }
     /// <summary>The file records by name; null for a name held twice.</summary>
     internal IReadOnlyDictionary<string, DatEntry?> Named { get; }
+    /// <summary>Every record by name, directory and ignored ones too; null for a name held twice.</summary>
+    internal IReadOnlyDictionary<string, DatEntry?> NamedAll { get; }
 }

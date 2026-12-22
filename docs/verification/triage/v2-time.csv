@@ -1,0 +1,26 @@
+address,name,score,writes,reach,smoke,slice,row
+0x45AA10,clock add milliseconds,6,2,2,0,1,VG13
+0x45B370,time event ping,6,2,2,0,1,VG14
+0x45B620,validate event objects,6,2,2,0,1,VG15
+0x45B8C0,add event at due time,6,2,2,0,1,VG16
+0x45BA30,add event after delay,6,2,2,0,1,VG17
+0x45BFF0,remove first event of a kind matching a test,6,2,1,1,1,VG18
+0x45C1C0,jump game time by milliseconds,5,2,1,0,next,
+0x45C200,jump game time by a day and millisecond pair,5,2,1,0,next,
+0x45C500,traveller class of an event,5,2,1,0,next,
+0x57B710,rest option click,5,2,1,0,next,
+0x57B7F0,rest step,5,2,1,0,next,
+0x57D6C0,apply hour lighting and rearm hourly event,5,2,1,0,next,
+0x45A950,duration from milliseconds,4,1,2,0,next,
+0x45AD20,set start hour and reset game clocks,4,2,0,0,next,
+0x45B300,game paused test,4,1,2,0,next,
+0x45BE40,remove first event of a kind,4,2,0,0,next,
+0x45B320,raise pause counter,3,1,1,0,next,
+0x45B340,lower pause counter,3,1,1,0,next,
+0x57B180,rest window open decision,3,1,1,0,next,
+0x45A8E0,day of month of clock pair,2,0,1,1,next,
+0x45A900,month of clock pair,2,0,1,1,next,
+0x45A920,year of clock pair,2,0,1,1,next,
+0x45AB40,game clock year,1,0,0,1,next,
+0x57B9E0,rest overlay start,1,0,1,0,next,
+0x57BA70,rest overlay end,1,0,1,0,next,

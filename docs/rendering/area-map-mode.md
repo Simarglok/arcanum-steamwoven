@@ -578,6 +578,10 @@ travels with the player. Nothing is pinned to Virgil or to a location.
   from the content stack, the original's aggregation), then the getter's clamp of
   0..51 and −1000..1000 ([ledger AP5](../research/ledger/npc-ai.md#ai-parameters-and-follow-consent-arc-data-033));
   an effect number without a definition changes nothing, as in the original.
+  A base a script or spell wrote into the NPC and the effect list the session
+  holds for it (the helmet 8224's effect on a companion that wears it) count at
+  each use (`AreaWrittenCritterFields.Refresh`, ARC-WORLD-5119). Not covered: a level effect
+  on an NPC the session has levelled (#5359, no installed effect changes the level).
   `AreaCompanionData` opens the tables once per module. The PC side is the
   session hero with `--hero` (ARC-WORLD-067, [party runtime](../world/party-runtime.md#the-session-hero-as-the-pc-side-arc-world-067)):
   its charisma, level, alignment, Persuasion and max followers; without one the

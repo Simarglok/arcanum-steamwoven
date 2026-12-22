@@ -57,11 +57,19 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(target);
         if (target.IsHero || !NpcEffectEntity(target.Entity)) return null;
-        if (_effects.Critters.TryGetValue(target.Entity!, out var list))
-            return new(target.Entity!, Array.AsReadOnly(list.Entries.ToArray()), Array.AsReadOnly(list.Definitions.OrderBy(d => d.Key).Select(d => d.Value).ToArray()), true);
+        if (QueryHeldNpcEffects(target.Entity!) is { } held) return held;
         var entries = target.LoadedEffects.ToArray();
         var definitions = entries.Select(e => e.Number).Distinct().Order().Select(number => LoadedRule(number)).ToArray();
         return new(target.Entity!, Array.AsReadOnly(entries), Array.AsReadOnly(definitions), false);
+    }
+
+    /// <summary>ARC-WORLD-5119: the effect list the session holds for an NPC, or null when nothing has changed the one its map data stores (a reader that has no life facts of the NPC then keeps its loaded list).</summary>
+    public SessionNpcEffectsView? QueryHeldNpcEffects(string entity)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(entity);
+        return _effects.Critters.TryGetValue(entity, out var list)
+            ? new(entity, Array.AsReadOnly(list.Entries.ToArray()), Array.AsReadOnly(list.Definitions.OrderBy(d => d.Key).Select(d => d.Value).ToArray()), true) : null;
     }
 
     /// <summary>

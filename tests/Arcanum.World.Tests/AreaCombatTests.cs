@@ -181,6 +181,30 @@ public sealed class AreaCombatTests
     }
 
     [TestMethod]
+    public void ANameHeldTwiceIsNeverChosenWithHeldArchivesAsWithout()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"arc-render-5117-{Guid.NewGuid():N}.dat");
+        try
+        {
+            // The decapitation art is listed twice: ambiguous, so the fall (anim h) is the repair, held archives or not.
+            File.WriteAllBytes(path, Dat([("art/critter/hmm/hmmuwxaa.art", Art(1)), ("art/critter/hmm/hmmuwxah.art", Art(3)),
+                ("art/critter/hmm/hmmuwxar.art", Art(2)), ("art/critter/hmm/hmmuwxar.art", Art(2))]));
+            using var archive = DatArchive.Open(path);
+            var entry = archive.Entries[0];
+            var identity = new AreaEntryIdentity(new(AreaSourceRole.Resource1), entry.Ordinal, entry.Flags, entry.StoredSize, entry.DeclaredOutputSize, entry.Offset,
+                Convert.ToHexString(SHA256.HashData(entry.RawNameBytes.ToArray())).ToLowerInvariant());
+            var visual = Visual(Body(), identity);
+            using var archives = new AreaArtArchives();
+            var without = AreaFallenPoses.Load(visual, path, AreaFallenPoses.Decapitation);
+            var held = AreaFallenPoses.Load(visual, path, AreaFallenPoses.Decapitation, archives);
+            Assert.AreEqual(without.Status, held.Status, held.Detail);
+            Assert.AreEqual(without.Pose?.Animation, held.Pose?.Animation);
+            Assert.AreEqual(AreaFallenPoses.FallDown, held.Pose!.Animation);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
     public void APoseIsReadFromTheBodysArchiveWithTheFallAsTheMissingArtRepair()
     {
         var path = Path.Combine(Path.GetTempPath(), $"arc-combat-005-{Guid.NewGuid():N}.dat");
@@ -199,6 +223,15 @@ public sealed class AreaCombatTests
             var visual = Visual(Body(), Identity(0));
             var fall = AreaFallenPoses.Load(visual, path, AreaFallenPoses.FallDown);
             Assert.AreEqual(AreaFallenStatus.Ready, fall.Status, fall.Detail);
+            // ARC-RENDER-5117: a held archive gives the same frames and is parsed once for any number of loads.
+            using (var archives = new AreaArtArchives())
+            {
+                var held = AreaFallenPoses.Load(visual, path, AreaFallenPoses.FallDown, archives);
+                Assert.AreEqual(fall.Pose!.Key, held.Pose!.Key);
+                CollectionAssert.AreEqual(fall.Frames.Select(f => f.Key).ToArray(), held.Frames.Select(f => f.Key).ToArray());
+                Assert.AreEqual(AreaFallenPoses.Load(visual, path, AreaFallenPoses.Decapitation).Pose!.Key, AreaFallenPoses.Load(visual, path, AreaFallenPoses.Decapitation, archives).Pose!.Key);
+                Assert.AreEqual(1, archives.Opened);
+            }
             Assert.AreEqual((7, 2, 5, 1, 1), (fall.Pose!.Animation, fall.Pose.Key.Frame, fall.Pose.Key.Group, fall.Pose.Frame.Width, fall.Pose.Frame.Height),
                 "the last frame of the body's group");
             Assert.AreEqual(1, fall.Pose.Key.Entry.Ordinal);

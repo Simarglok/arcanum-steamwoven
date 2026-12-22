@@ -2,7 +2,8 @@
 name: steamwoven-hd
 description: "HD specialist for one issue of the HD epics - Steamwoven interface kit (#2446 and its sub-epics #3544, #3545, #3546: kit parts, window backgrounds, wiring into the viewer, install) and world drawing in HD (#3538: relit look, HD terrain, HD town maps). Use it when a session works on such an issue: it measures the original, builds or wires the change in the session's worktree, runs the task's checks and produces the owner composite, then returns before any PR or merge. Give it the issue number, the worktree path, what is already done and any owner decision already taken."
 tools: Read, Grep, Glob, Bash, Edit, Write
-model: sonnet
+model: opus
+effort: low
 memory: user
 ---
 
@@ -54,6 +55,15 @@ can decide.
   from a copy of the accepted `masters/` plus the candidates), so candidates
   never reach the shared `masters/` and `baked/`. Check the `kit:` line names it
   ([playbook](../../docs/ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)).
+- **Captures** go only to the main checkout's
+  `local/steamwoven-ui/work/<TASK>/cap*` (an absolute path in the `ARC_*_CAPTURE`
+  variables), never to the worktree, `/tmp` or another folder
+  ([where files go](../../docs/ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)).
+- **Accepted results.** When the caller continues you with the owner's OK, and
+  before the PR: copy the accepted masters to the shared `masters/` (the replaced
+  ones first to `backup-pre-<TASK>/`), register them, and mark the accepted image
+  `final` (`image_archive.py mark <TASK> composite/NAME.png final`), which puts it
+  into `archive/<TASK>/final/`. Never before the OK.
 - **Runs** go through the launch queue, blocking, one command per batch of checks:
   `./arcanum run --kind ... -- COMMAND`; smoke with `./arcanum smoke pr --auto`
   (plus `--stages map` and `./arcanum smoke self-test` when click or walk handling
@@ -87,6 +97,10 @@ playbook's review checklist and fix what you can.
 - Found needs: what should become an issue (title, labels, parent), for the
   caller to file.
 - What is not done and why.
+- Order: the last line of the dry run `./arcanum local-sweep` with every line that
+  names the task, and the size left in `work/<TASK>` as the dry run
+  `./arcanum tidy --task <TASK>` prints it. The caller repeats both before its
+  `worker_done`. Never run `local-sweep --apply`: it needs the owner's OK.
 - End of task: the caller (or the task worker) runs `./arcanum tidy --task <TASK> --apply --strict` once the PR merged and the images are archived, so `work/<TASK>` goes ([T1](../../docs/workflow/local-data.md#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)); keep temporary files only in the scratchpad or `work/<TASK>/`, and a kit backup in `backup-pre-<TASK>/`, never inside `work/`.
 
 ## Lessons

@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 
 namespace Arcanum.World;
 
@@ -27,29 +28,34 @@ public static class AreaWrittenCritterFields
     }
 
     /// <summary>
-    /// ARC-MAGIC-1642: <paramref name="facts"/> (follow facts built once, for a companion template or an admitted visitor) with the level and alignment a later TraitIdx write or a script's adjust stat
-    /// (action 137, the alignment of an NPC) put into the row's NPC: the written base value takes the place of the stored one under the same effect modifiers and clamp as
-    /// <see cref="AreaCompanionData.Facts"/>. The facts themselves when nothing is written for those two stats or there is no session.
+    /// ARC-MAGIC-1642, ARC-WORLD-5119: <paramref name="facts"/> (follow facts built once, for a companion template or an admitted visitor) with the level and alignment the stat getter (0x4B0490) gives now: the base a
+    /// TraitIdx write or a script's adjust stat (action 137) put into the row's NPC, else the stored one, under the changes of the effect list the session holds for the NPC (a script's or spell's added effect), else of the
+    /// stored list, clamped as <see cref="AreaCompanionData.Facts"/> does. A value whose base is neither written nor known (measured facts) stays as it is; the facts themselves without a session or when both values are the same.
+    /// Not covered: the consent readers put the advancement record's level of a levelled NPC in place of this level, without the level effects (#5359; no installed effect changes stat 17).
     /// </summary>
     public static AreaCompanionFacts Refresh(GameSessionOwner? session, AreaObjectRecord row, AreaCompanionFacts facts)
     {
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(facts);
         if (session is null) return facts;
-        var written = session.QueryCritterIndexedWrites(AreaConversationState.EntityId(row)).Stats;
-        if (!written.ContainsKey(AreaCompanionData.LevelStat) && !written.ContainsKey(AreaCompanionData.AlignmentStat)) return facts;
-        return facts with
-        {
-            Level = written.TryGetValue(AreaCompanionData.LevelStat, out var level)
-                ? Math.Clamp(Arcanum.Simulation.Character.EffectModifiers.Apply(level, facts.LevelModifiers), AreaCompanionData.MinLevel, AreaCompanionData.MaxLevel) : facts.Level,
-            Alignment = written.TryGetValue(AreaCompanionData.AlignmentStat, out var alignment)
-                ? Math.Clamp(Arcanum.Simulation.Character.EffectModifiers.Apply(alignment, facts.AlignmentModifiers), AreaCompanionData.MinAlignment, AreaCompanionData.MaxAlignment) : facts.Alignment,
-        };
+        var entity = AreaConversationState.EntityId(row);
+        var written = session.QueryCritterIndexedWrites(entity).Stats;
+        var held = session.QueryHeldNpcEffects(entity);
+        var level = Now(AreaCompanionData.LevelStat, facts.StoredLevel, facts.LevelModifiers, AreaCompanionData.MinLevel, AreaCompanionData.MaxLevel) ?? facts.Level;
+        var alignment = Now(AreaCompanionData.AlignmentStat, facts.StoredAlignment, facts.AlignmentModifiers, AreaCompanionData.MinAlignment, AreaCompanionData.MaxAlignment) ?? facts.Alignment;
+        return level == facts.Level && alignment == facts.Alignment ? facts : facts with { Level = level, Alignment = alignment };
+
+        int? Now(int stat, int? stored, IReadOnlyList<EffectModifier> loaded, int min, int max) =>
+            (written.TryGetValue(stat, out var value) ? value : stored) is { } from
+                ? Math.Clamp(EffectModifiers.Apply(from, held is null ? loaded : AreaAiHost.EffectChangesOf(held, stat)), min, max) : null;
     }
 
-    /// <summary>A key that names the entries written into the row's NPC (empty without a session or when none is written), for a cache of values built from them.</summary>
+    /// <summary>A key that names the entries written into the row's NPC and the effect list the session holds for it (empty without a session or when there is neither), for a cache of values built from them.</summary>
     public static string Signature(GameSessionOwner? session, AreaObjectRecord row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return session?.QueryCritterIndexedWrites(AreaConversationState.EntityId(row)).Signature ?? "";
+        if (session is null) return "";
+        var entity = AreaConversationState.EntityId(row);
+        var written = session.QueryCritterIndexedWrites(entity).Signature;
+        return session.QueryHeldNpcEffects(entity) is { } held ? $"{written}|effects:{string.Join(',', held.Entries.Select(entry => entry.Number))}" : written;
     }
 }

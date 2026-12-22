@@ -5,7 +5,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Presentation.Tests;
 
-/// <summary>ARC-UI-2461 (SWI-RUN-2, SWI-RUN-3, SWI-LAY-4, SWI-LAY-5): the kit set, its step choice, its composition into strips, caps, window backgrounds, plates and buttons, and the fallback when a part is missing. All with a synthetic kit.</summary>
+/// <summary>ARC-UI-2461 (SWI-RUN-2, SWI-RUN-3, SWI-LAY-4, SWI-LAY-5): the kit set, its step choice, its composition into strips, window backgrounds, plates and buttons, and the fallback when a part is missing. All with a synthetic kit.</summary>
 [TestClass]
 public sealed class SteamwovenKitTests
 {
@@ -22,15 +22,13 @@ public sealed class SteamwovenKitTests
         ("hardware.menu_plate_left", 966, 150), ("hardware.menu_plate_right", 966, 150), ("hardware.menu_window", 1476, 384), ("hardware.menu_ring", 258, 258),
     ];
 
-    /// <summary>A set holding every part of the table at the step's sizes (strips at the manifest's provisional 150 / 570, caps 120 x 150 / 120 x 570).</summary>
+    /// <summary>A set holding every part of the table at the step's sizes (strips at the manifest's provisional 150 / 570).</summary>
     private static SteamwovenKitSet Full(SteamwovenStep step, params string[] without)
     {
         int B(int master) => SteamwovenGrid.BakedLength(master, step);
         var parts = new List<SteamwovenKitPart>
         {
             new("board.inttop", B(2880), B(150)), new("board.intbotom", B(2880), B(570)),
-            new("cap.top_strip_left", B(120), B(150)), new("cap.top_strip_right", B(120), B(150)),
-            new("cap.bottom_strip_left", B(120), B(570)), new("cap.bottom_strip_right", B(120), B(570)),
             new("plate.char_but", B(120), B(120)), new("plate.char_but_hover", B(120), B(120)), new("plate.char_but_pressed", B(120), B(120)), new("state.char_on", B(120), B(120)),
             new("glyph.char_but", B(120), B(120)), new("glyph.char_but_lit", B(120), B(120)), new("plate.lilgrnbut", B(84), B(84)), new("glyph.fate_but", B(84), B(84)), new("glyph.sleep_but", B(84), B(84)),
             new("backdrop.mainmenuback", B(2880), B(2160)),
@@ -73,40 +71,86 @@ public sealed class SteamwovenKitTests
     }
 
     [TestMethod]
-    public void A_strip_is_the_art_and_its_two_caps_with_exact_draws_at_the_reference_size()
+    public void A_strip_is_the_art_in_the_column_s_strip_rectangle_at_the_reference_size()
     {
         var plan = Plan(3840, 2160);
         var set = Full(SteamwovenStep.One);
         var top = SteamwovenKitComposer.Strip(plan, set, AreaBarStrip.Top).Value!;
         Assert.AreEqual(plan.Column.TopStrip, top.Board.Rect);
-        Assert.AreEqual(2, top.Caps.Count);
-        // The caps stand outside the strip, as high as it: the left one ends at the strip's left edge, the right one starts at its right edge.
-        Assert.AreEqual(plan.Column.TopStrip.X, top.Caps[0].Rect.Right);
-        Assert.AreEqual(plan.Column.TopStrip.Right, top.Caps[1].Rect.X);
-        Assert.AreEqual(plan.Column.TopStrip.Height, top.Caps[0].Rect.Height);
-        // The board is 150 px high at the step and the strip 148: not exact (the strip heights are the TRD's open exception); the cap is clipped by the window.
+        // The board is 150 px high at the step and the strip 148: not exact (the strip heights are the TRD's open exception).
         Assert.IsFalse(top.Board.Exact);
         var bottom = SteamwovenKitComposer.Strip(plan, set, AreaBarStrip.Bottom).Value!;
         Assert.AreEqual(plan.Column.BottomStrip, bottom.Board.Rect);
-        Assert.IsTrue(top.Caps.All(cap => cap.Clip.Width <= cap.Rect.Width));
+    }
+
+    /// <summary>The set of the table's parts at the step with the four end caps beside them (72 master px wide, as the installed kit has them).</summary>
+    private static SteamwovenKitSet WithCaps(SteamwovenStep step, int capMasterWidth = 72)
+    {
+        var full = Full(step);
+        string[] caps = ["cap.top_strip_left", "cap.top_strip_right", "cap.bottom_strip_left", "cap.bottom_strip_right"];
+        return SteamwovenKitSet.FromParts(step, "/kit/" + SteamwovenKitSet.FolderName(step), full.Ids.Select(id => full.TryGet(id, out var part) ? part : default)
+            .Concat(caps.Select(id => new SteamwovenKitPart(id, SteamwovenGrid.BakedLength(capMasterWidth, step), SteamwovenGrid.BakedLength(id.Contains("top") ? 150 : 570, step)))));
+    }
+
+    /// <summary>ARC-UI-5347 (SWI-LAY-12): outside each end of a strip lies the end cap's soft shadow alone. It touches the strip, no device column of it samples the cap's brass (linear filtering included), and the strip itself is the same with the
+    /// caps in the set and without them (then it has no shadow). 4:3 has no side and no shadow.</summary>
+    [TestMethod]
+    [DataRow(3840, 2160, SteamwovenStep.One)]
+    [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
+    [DataRow(1920, 1080, SteamwovenStep.Half)]
+    [DataRow(1366, 768, SteamwovenStep.Half)]
+    [DataRow(5120, 2880, SteamwovenStep.One)]
+    [DataRow(1024, 768, SteamwovenStep.Half)]
+    [DataRow(1040, 768, SteamwovenStep.Half)]
+    [DataRow(1025, 768, SteamwovenStep.Half)]
+    [DataRow(1026, 769, SteamwovenStep.Half)]
+    public void A_strip_s_ends_have_the_cap_s_soft_shadow_and_none_of_its_brass(int width, int height, SteamwovenStep step)
+    {
+        var plan = Plan(width, height);
+        var (without, with) = (Full(step), WithCaps(step));
+        var bakedShadow = SteamwovenGrid.BakedLength(48, step);
+        foreach (var (strip, rect, name) in new[] { (AreaBarStrip.Top, plan.Column.TopStrip, "top"), (AreaBarStrip.Bottom, plan.Column.BottomStrip, "bottom") })
+        {
+            var bare = SteamwovenKitComposer.Strip(plan, without, strip).Value!;
+            Assert.AreEqual(rect, bare.Board.Clip);
+            Assert.IsTrue(bare.Layers.All(layer => layer.Clip.X >= rect.X && layer.Clip.Right <= rect.Right));
+            Assert.AreEqual(0, bare.Shadows.Count);
+            var drawn = SteamwovenKitComposer.Strip(plan, with, strip).Value!;
+            Assert.AreEqual(bare.Board, drawn.Board);
+            CollectionAssert.AreEqual(bare.Layers.ToList(), drawn.Layers.ToList());
+            if (width * 3 <= height * 4) { Assert.AreEqual(0, drawn.Shadows.Count); continue; }
+            var expected = new[] { (Id: $"cap.{name}_strip_left", Margin: rect.X), (Id: $"cap.{name}_strip_right", Margin: width - rect.Right) }.Where(end => end.Margin > 0).ToArray();
+            CollectionAssert.AreEqual(expected.Select(end => end.Id).ToArray(), drawn.Shadows.Select(shadow => shadow.PartId).ToArray());
+            var left = drawn.Shadows.SingleOrDefault(shadow => shadow.PartId.EndsWith("_left", StringComparison.Ordinal));
+            foreach (var shadow in drawn.Shadows)
+            {
+                if (shadow == left) Assert.AreEqual(rect.X, shadow.Clip.Right);
+                else Assert.AreEqual(rect.Right, shadow.Clip.X);
+                Assert.IsTrue(shadow.Clip.X >= 0 && shadow.Clip.Right <= width, $"{shadow.PartId}: {shadow.Clip}");
+            }
+            foreach (var shadow in drawn.Shadows)
+            {
+                Assert.AreEqual((rect.Y, rect.Height), (shadow.Clip.Y, shadow.Clip.Height));
+                Assert.IsTrue(with.TryGet(shadow.PartId, out var cap));
+                var scale = (double)cap.Width / shadow.Rect.Width;
+                // The device column nearest the brass: its centre lies at least half a baked pixel inside the shadow, so the filter reads no brass; the next one would not.
+                var inner = shadow == left ? (shadow.Clip.Right - 0.5 - shadow.Rect.X) * scale : cap.Width - (shadow.Clip.X + 0.5 - shadow.Rect.X) * scale;
+                Assert.IsTrue(inner <= bakedShadow - 0.5 + 1e-9 && inner + scale > bakedShadow - 0.5, $"{shadow.PartId}: {inner} of {bakedShadow}");
+            }
+        }
     }
 
     [TestMethod]
-    public void A_cap_beyond_the_window_is_clipped_to_it()
+    public void A_cap_of_another_width_gives_no_shadow_and_does_not_hold_the_strip_back()
     {
-        // 4:3 has no side: the caps lie wholly outside the window and nothing of them is drawn.
-        var plan = Plan(1024, 768);
-        var top = SteamwovenKitComposer.Strip(plan, Full(SteamwovenStep.Half), AreaBarStrip.Top).Value!;
-        Assert.IsTrue(top.Caps.All(cap => cap.Clip.Width == 0));
-        // A wide window shows them.
-        var wide = SteamwovenKitComposer.Strip(Plan(1920, 1080), Full(SteamwovenStep.Half), AreaBarStrip.Top).Value!;
-        Assert.IsTrue(wide.Caps.All(cap => cap.Clip.Width == cap.Rect.Width));
+        var strip = SteamwovenKitComposer.Strip(Plan(1920, 1080), WithCaps(SteamwovenStep.Half, 120), AreaBarStrip.Top);
+        Assert.IsTrue(strip.Complete);
+        Assert.AreEqual(0, strip.Value!.Shadows.Count);
     }
 
     [TestMethod]
     [DataRow("board.inttop")]
-    [DataRow("cap.top_strip_left")]
-    [DataRow("cap.top_strip_right")]
+    [DataRow("hardware.hud_top_clock")]
     public void A_strip_with_any_part_missing_is_not_drawn_from_the_kit_and_names_it(string missingPart)
     {
         var result = SteamwovenKitComposer.Strip(Plan(1920, 1080), Full(SteamwovenStep.Half, missingPart), AreaBarStrip.Top);
@@ -119,7 +163,7 @@ public sealed class SteamwovenKitTests
     [TestMethod]
     public void A_strip_art_of_the_wrong_width_is_missing()
     {
-        var narrow = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("board.inttop", 1000, 75), new("cap.top_strip_left", 60, 75), new("cap.top_strip_right", 60, 75)]);
+        var narrow = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("board.inttop", 1000, 75)]);
         var result = SteamwovenKitComposer.Strip(Plan(1920, 1080), narrow, AreaBarStrip.Top);
         Assert.IsFalse(result.Complete);
         Assert.IsTrue(result.Missing.Any(text => text.Contains("not 2880")));
@@ -131,7 +175,7 @@ public sealed class SteamwovenKitTests
         var plan = Plan(1920, 1080);
         var table = new Dictionary<AreaBarStrip, SteamwovenKitStripSpec>
         {
-            [AreaBarStrip.Top] = new("board.inttop", "cap.top_strip_left", "cap.top_strip_right", [new("hardware.socket", 300, 12)]),
+            [AreaBarStrip.Top] = new("board.inttop", null, null, [new("hardware.socket", 300, 12)]),
         };
         var without = SteamwovenKitComposer.Strip(plan, Full(SteamwovenStep.Half), AreaBarStrip.Top, table);
         Assert.IsFalse(without.Complete);
@@ -546,8 +590,13 @@ public sealed class SteamwovenKitTests
     public void The_ringed_buttons_are_the_plates_of_the_ring_kit_and_take_the_states_the_set_holds()
     {
         // ARC-UI-3347: the manifest rows of #3270 (tools/steamwoven_ui/ring_kit.py), plate.<name> by art; the sheet's plus and minus are not among them (#3321 draws them into the sheet's sockets).
-        CollectionAssert.AreEquivalent(new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824, 321, 323 }, SteamwovenKitTable.RingFaces.Keys.ToArray());
-        Assert.AreEqual(14, SteamwovenKitTable.RingFaces.Values.Distinct().Count());
+        // ARC-UI-5204 adds the world map's Travel 813 and compass 139, the weapon button 563 and Take all 808 (big_button_kit.py, #3271).
+        CollectionAssert.AreEquivalent(new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824, 813, 139, 563, 808, 321, 323 }, SteamwovenKitTable.RingFaces.Keys.ToArray());
+        Assert.AreEqual(12 + 4 + 2, SteamwovenKitTable.RingFaces.Values.Distinct().Count());
+        Assert.AreEqual("plate.maptravelbut", SteamwovenKitTable.RingFaces[813]);
+        Assert.AreEqual("plate.navbutton", SteamwovenKitTable.RingFaces[139]);
+        Assert.AreEqual("plate.magickweapon_butt", SteamwovenKitTable.RingFaces[563]);
+        Assert.AreEqual("plate.takeallbutt", SteamwovenKitTable.RingFaces[808]);
         // ARC-UI-5203: the menu strips' Next 321 and Back 323 (tools/steamwoven_ui/big_button_kit.py).
         Assert.AreEqual("plate.nextbut", SteamwovenKitTable.RingFaces[321]);
         Assert.AreEqual("plate.backbut", SteamwovenKitTable.RingFaces[323]);
@@ -563,6 +612,24 @@ public sealed class SteamwovenKitTests
         Assert.IsNull(arrange.Hover);
         // A button the set has no idle face for keeps its own art.
         Assert.IsNull(SteamwovenKitComposer.RoundFace(set, 824));
+    }
+
+    [TestMethod]
+    public void The_big_round_buttons_take_the_states_their_art_has_frames_for()
+    {
+        // ARC-UI-5204: the parts of big_button_kit: 813 and 139 have an idle and a pressed face (two frames), 563 and 808 an idle, a pressed and a hover face (three); the glyph part is empty and never asked for.
+        var set = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.maptravelbut", 102, 102), new("plate.maptravelbut_pressed", 102, 102), new("plate.navbutton", 81, 81), new("plate.navbutton_pressed", 81, 81),
+            new("plate.magickweapon_butt", 63, 66), new("plate.magickweapon_butt_pressed", 63, 66), new("plate.magickweapon_butt_hover", 63, 66), new("plate.takeallbutt", 93, 90), new("plate.takeallbutt_pressed", 93, 90), new("plate.takeallbutt_hover", 93, 90)]);
+        foreach (var (art, hover) in new[] { (813, false), (139, false), (563, true), (808, true) })
+        {
+            var face = SteamwovenKitComposer.RoundFace(set, art)!;
+            Assert.IsNotNull(face.Pressed, $"art {art} pressed");
+            Assert.AreEqual(hover, face.Hover is not null, $"art {art} hover");
+        }
+        // The Travel button's idle face alone is a face; a pressed face of another size is not taken (the idle face shows).
+        var odd = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.maptravelbut", 102, 102), new("plate.maptravelbut_pressed", 90, 90)]);
+        Assert.IsNull(SteamwovenKitComposer.RoundFace(odd, 813)!.Pressed);
+        Assert.IsNull(SteamwovenKitComposer.RoundFace(odd, 139));
     }
 
     [TestMethod]
@@ -1142,7 +1209,7 @@ public sealed class SteamwovenKitTests
     [TestMethod]
     public void The_table_names_only_ids_that_are_safe_file_names_and_parts_of_the_manifest()
     {
-        var ids = SteamwovenKitTable.Strips.Values.SelectMany(strip => new[] { strip.Board, strip.CapLeft, strip.CapRight }.Concat(strip.Layers.Select(layer => layer.Part)))
+        var ids = SteamwovenKitTable.Strips.Values.SelectMany(strip => new[] { strip.Board, strip.ShadowLeft, strip.ShadowRight }.OfType<string>().Concat(strip.Layers.Select(layer => layer.Part)))
             .Concat(SteamwovenKitTable.Windows.Values.SelectMany(window => window.Pieces.Select(piece => piece.Part)))
             .Concat(SteamwovenKitTable.Plates.Values).Concat(SteamwovenKitTable.ButtonFaces.Values).Concat(SteamwovenKitTable.Sheets.Values.Select(sheet => sheet.Part)).Concat(SteamwovenKitTable.Covers.Values.Select(cover => cover.Part))
             .Concat(SteamwovenKitTable.Screens.Values.SelectMany(screen => new[] { screen.TopStrip, screen.Body, screen.BottomStrip }.OfType<string>()))

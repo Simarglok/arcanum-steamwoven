@@ -9,7 +9,10 @@ import os
 from pathlib import Path
 import shutil
 import struct
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 import zlib
@@ -1297,6 +1300,303 @@ class TownMapTests(BitmapPackFixture):
         self.assertEqual(run("townmap-plan", "--tiles", tiles, "--town", "Tarant", "--out", out, "--dry-run")[0], 2)
         (tiles / "extra.png").write_bytes(png(256, 128, ctype=2))
         self.assertEqual(run("townmap-plan", "--tiles", tiles, "--town", "Ashbury", "--out", out, "--dry-run")[0], 2)
+
+
+
+class BackupsPruneTests(unittest.TestCase):
+    """ARC-DEV-4432: backups prune on synthetic backup folders."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.game = Path(self._tmp.name) / "game"
+        self.inst = make_pack(self.game / "hd-packs" / "interface-redraw-4x", [("a", "interface", "v1")])
+        self.sha = hashlib.sha256((self.inst / "manifest.json").read_bytes()).hexdigest()
+        self.root = self.game / "hd-pack-backups"
+        self.root.mkdir()
+        for i in range(hp.KEEP_NEWEST):  # the newest 20, all older than 30 days
+            self.backup(f"new-{i:02}", 40 + i)
+
+    def backup(self, name: str, days: float, receipt: dict | None = None, no_receipt: bool = False) -> Path:
+        d = make_pack(self.root / name, [(name, "interface", "old")])
+        when = time.time() - days * 86400
+        if not no_receipt:
+            own = hashlib.sha256((d / "manifest.json").read_bytes()).hexdigest()
+            r = {"kind": "update", "status": "applied", "task": "ARC-TEST-001", "oldManifestSha256": own, "newManifestSha256": "2" * 64,
+                 "createdUtc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(when)), **(receipt or {})}
+            (d / "RECEIPT.json").write_text(json.dumps({k: v for k, v in r.items() if v is not None}))
+        for p in (*d.rglob("*"), d):
+            os.utime(p, (when, when))
+        return d
+
+    def prune(self, *extra):
+        return run("backups", "prune", "--installed", self.inst, *extra)
+
+    def names(self) -> set[str]:
+        return {p.name for p in self.root.iterdir()}
+
+    def test_dry_run_is_the_default_and_lists_both_groups_with_sizes(self):
+        self.backup("old-1", 100)
+        before = tree(self.game)
+        for extra in ((), ("--dry-run",)):
+            rc, out, err = self.prune(*extra)
+            self.assertEqual(rc, 0, err)
+            self.assertIn("keep: 20 backups, ", out)
+            self.assertIn("removable: 1 backups, ", out)
+            self.assertRegex(out, r"MB  old-1\n")
+            self.assertRegex(out, r"MB  new-00  \[newest 20\]")
+            self.assertIn("DRY-RUN: nothing removed", out)
+        self.assertEqual(tree(self.game), before)
+
+    def test_apply_removes_only_what_the_rule_lets_go(self):
+        self.backup("old-1", 100)
+        self.backup("old-2", 90)
+        kept = {n: tree(self.root / n) for n in self.names() if n.startswith("new-")}
+        installed = tree(self.inst)
+        rc, out, err = self.prune("--apply")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("PASS backups prune: 2 backups removed", out)
+        self.assertEqual({n: tree(self.root / n) for n in self.names()}, kept)
+        self.assertEqual(tree(self.inst), installed)
+        self.assertFalse((self.inst.parent / ".hd-pack.lock").exists())
+
+    def test_every_backup_of_the_last_30_days_stays(self):
+        for i in range(25):
+            self.backup(f"young-{i:02}", 29)
+        rc, out, _ = self.prune("--apply")
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.names(), {f"young-{i:02}" for i in range(25)})
+        self.assertIn("[last 30 days]", out)
+
+    def test_protected_backups_stay_and_are_refused_by_name(self):
+        hold = {"current": {"newManifestSha256": self.sha}, "rolled-back-to": {"oldManifestSha256": self.sha}, "started": {"status": "started"},
+                "failed": {"status": "failed"}, "rolling": {"status": "rolling-back", "kind": "relayout"}, "odd-kind": {"kind": "menu"},
+                "odd-status": {"status": "done"}, "no-sha": {"newManifestSha256": None}, "mismatch": {"oldManifestSha256": "1" * 64}}
+        for name, receipt in hold.items():
+            self.backup(name, 100, receipt)
+        broken = self.backup("broken", 100)
+        (broken / "RECEIPT.json").write_text("{")
+        for p in (broken / "RECEIPT.json", broken):
+            os.utime(p, (0, 0))
+        self.backup("old-1", 100)
+        before = self.names()
+        for name, why in ((*((n, "stays: ") for n in (*hold, "broken")), ("new-00", "newest 20"), ("absent", "no such backup"), ("../hd-packs", "no such backup"))):
+            rc, _, err = self.prune("--apply", "old-1", name)
+            self.assertEqual(rc, 2, name)
+            self.assertIn(why, err)
+            self.assertEqual(self.names(), before)
+        rc, out, _ = self.prune("--apply")
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.names(), before - {"old-1"})
+        self.assertIn("[unfinished receipt (started)]", out)
+        self.assertIn("[the installed manifest names it]", out)
+
+    def test_names_limit_the_removal(self):
+        self.backup("old-1", 100)
+        self.backup("old-2", 90)
+        rc, out, _ = self.prune("--apply", "old-2")
+        self.assertEqual(rc, 0)
+        self.assertIn("old-1", self.names())
+        self.assertNotIn("old-2", self.names())
+        self.assertIn("old-1  [not named]", out)
+
+    def test_backup_without_receipt_needs_the_flag_and_a_pack_manifest(self):
+        self.backup("whole", 100, no_receipt=True)
+        same = self.backup("same", 100, no_receipt=True)
+        shutil.copy2(self.inst / "manifest.json", same / "manifest.json")
+        for p in (same / "manifest.json", same):
+            os.utime(p, (0, 0))
+        (self.root / "pictures").mkdir()
+        (self.root / "pictures" / "x.png").write_bytes(b"x")
+        for p in (self.root / "pictures" / "x.png", self.root / "pictures"):
+            os.utime(p, (0, 0))
+        before = self.names()
+        self.assertEqual(self.prune("--apply")[0], 0)
+        self.assertEqual(self.names(), before)
+        self.assertEqual(self.prune("--apply", "--no-receipt")[0], 0)
+        self.assertEqual(self.names(), before - {"whole"})
+
+    def test_a_refresh_receipt_without_a_time_is_dated_by_its_files(self):
+        self.backup("refresh-old", 100, {"kind": "refresh", "createdUtc": None})
+        self.backup("refresh-young", 5, {"kind": "refresh", "createdUtc": None})
+        self.assertEqual(self.prune("--apply")[0], 0)
+        self.assertNotIn("refresh-old", self.names())
+        self.assertIn("refresh-young", self.names())
+
+    def test_a_held_lock_refuses_the_removal(self):
+        self.backup("old-1", 100)
+        with hp.Lock(self.inst.parent):
+            rc, _, err = self.prune("--apply")
+        self.assertEqual(rc, 2)
+        self.assertIn("another hd_pack write is running", err)
+        self.assertIn("old-1", self.names())
+
+    def test_links_and_files_in_the_backup_folder_are_left_alone(self):
+        outside = self.game / "outside"
+        outside.mkdir()
+        (outside / "f").write_bytes(b"x")
+        old = self.backup("old-1", 100)
+        (old / "link").symlink_to(outside)
+        (self.root / "link").symlink_to(outside)
+        (self.root / "note.txt").write_text("x")
+        rc, out, _ = self.prune("--apply")
+        self.assertEqual(rc, 0)
+        self.assertIn("left alone: note.txt", out)
+        self.assertTrue((self.root / "link").is_symlink())
+        self.assertTrue((outside / "f").is_file())
+
+    def test_an_interrupted_removal_can_be_run_again(self):
+        old = self.backup("old-1", 100)
+        with mock.patch.object(hp.shutil, "rmtree", side_effect=OSError("busy")):
+            rc, _, err = self.prune("--apply")
+        self.assertEqual(rc, 2)
+        self.assertIn("0 of 1 backups removed", err)
+        self.assertTrue((old / "RECEIPT.json").is_file())
+        self.assertEqual(self.prune("--apply")[0], 0)
+        self.assertFalse(old.exists())
+
+    def test_wrong_backup_folders_are_refused_and_a_missing_one_is_empty(self):
+        self.backup("old-1", 100)
+        before = self.names()
+        copy = make_pack(self.game / "copy" / "interface-redraw-4x", [("a", "interface", "v1")])
+        self.assertEqual(run("backups", "prune", "--installed", copy, "--apply")[0], 2)  # not a pack of the game: its lock and manifest decide nothing here
+        self.assertEqual(self.names(), before)
+        moved = self.root.rename(self.game / "moved")
+        rc, out, _ = self.prune("--apply")
+        self.assertEqual(rc, 0)
+        self.assertIn("nothing to do", out)
+        self.root.symlink_to(moved)
+        self.assertEqual(self.prune("--apply")[0], 2)
+        self.assertEqual({p.name for p in moved.iterdir()}, before)
+
+    def test_the_manifest_of_every_pack_beside_the_named_one_protects_its_backup(self):
+        other = make_pack(self.inst.parent / "other", [("z", "interface", "v1")])
+        self.backup("others-current", 100, {"newManifestSha256": hashlib.sha256((other / "manifest.json").read_bytes()).hexdigest()})
+        self.backup("old-1", 100)
+        self.assertEqual(self.prune("--apply")[0], 0)
+        self.assertIn("others-current", self.names())
+        self.assertNotIn("old-1", self.names())
+        (other / "manifest.json").write_text("{")
+        self.assertEqual(self.prune("--apply")[0], 2)
+
+    def test_a_stray_or_damaged_folder_takes_no_place_among_the_newest(self):
+        (self.root / "unrelated").mkdir()
+        self.backup("mismatch", 1, {"oldManifestSha256": "1" * 64})
+        before = self.names()
+        self.assertEqual(self.prune("--apply")[0], 0)
+        self.assertEqual(self.names(), before)
+
+    def test_a_folder_swapped_after_the_listing_is_refused(self):
+        real = hp.remove_backup
+        for i, make in enumerate((lambda p, o: p.symlink_to(o), lambda p, o: o.rename(p))):
+            old = self.backup(f"old-{i}", 100)
+            outside = self.game / f"outside-{i}"
+            outside.mkdir()
+            (outside / "f").write_bytes(b"x")
+
+            def swapped(b, root_fd):
+                old.rename(self.game / f"moved-{i}")
+                make(old, outside)
+                real(b, root_fd)
+            with mock.patch.object(hp, "remove_backup", swapped):
+                rc, _, err = self.prune("--apply")
+            self.assertEqual(rc, 2)
+            self.assertIn("cannot remove", err)
+            self.assertTrue((old / "f").is_file())
+            old.unlink() if old.is_symlink() else shutil.rmtree(old)
+
+    def test_a_root_swapped_before_a_receipt_is_read_does_not_change_the_verdict(self):
+        old = self.backup("old-1", 100, {"status": "started"})
+        second, moved = self.game / "second", self.game / "moved"
+        shutil.copytree(self.root, second)
+        receipt = second / "old-1" / "RECEIPT.json"
+        receipt.write_text(receipt.read_text().replace("started", "applied"))
+        real = hp.folder_stat
+
+        def swapped(folder):
+            result = real(folder)
+            if not moved.exists():
+                self.root.rename(moved)
+                self.root.symlink_to(second)
+            return result
+        with mock.patch.object(hp, "folder_stat", swapped):
+            rc, _, err = self.prune("--apply", old.name)
+        self.assertEqual(rc, 2)
+        self.assertIn("unfinished receipt (started)", err)
+        self.assertTrue((moved / "old-1" / "RECEIPT.json").is_file())
+        self.assertTrue(receipt.is_file())
+
+    def test_a_backup_root_swapped_during_the_listing_changes_only_the_opened_one(self):
+        self.backup("old-1", 100)
+        second = self.game / "second"
+        shutil.copytree(self.root, second)
+        before, real = tree(second), hp.installed_manifests
+
+        def swapped(collection):
+            self.root.rename(self.game / "moved")
+            self.root.symlink_to(second)
+            return real(collection)
+        with mock.patch.object(hp, "installed_manifests", swapped):
+            self.assertEqual(self.prune("--apply")[0], 0)
+        self.assertEqual(tree(second), before)
+        self.assertFalse((self.game / "moved" / "old-1").exists())
+
+
+class LockTests(unittest.TestCase):
+    """ARC-DEV-4432: the pack lock is never seen empty and never taken twice."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.path = self.root / ".hd-pack.lock"
+
+    def test_the_lock_appears_with_its_process_number(self):
+        real, seen = os.link, []
+
+        def link(src, dst):
+            self.assertFalse(self.path.exists())
+            real(src, dst)
+            seen.append(self.path.read_text().split()[0])
+        with mock.patch.object(hp.os, "link", link), hp.Lock(self.root):
+            self.assertEqual([p.name for p in self.root.iterdir()], [".hd-pack.lock"])
+        self.assertEqual(seen, [str(os.getpid())])
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_a_file_already_there_is_never_written_through(self):
+        with tempfile.TemporaryDirectory() as other:
+            victim = Path(other) / "f"
+            victim.write_text("mine")
+            (self.root / f".hd-pack.lock.{os.getpid()}").symlink_to(victim)
+            with hp.Lock(self.root):
+                pass
+            self.assertEqual(victim.read_text(), "mine")
+
+    def test_an_empty_lock_is_respected_while_young_and_taken_over_when_old(self):
+        self.path.write_text("")
+        with self.assertRaises(hp.PackError):
+            hp.Lock(self.root).__enter__()
+        self.assertTrue(self.path.exists())
+        os.utime(self.path, (0, 0))
+        with hp.Lock(self.root):
+            self.assertEqual(self.path.read_text().split()[0], str(os.getpid()))
+
+    def test_only_one_of_many_takers_of_a_stale_lock_gets_it(self):
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        code = ("import sys, time; from pathlib import Path; from tools.hd_pack import hd_pack as hp\n"
+                "sys.stdin.readline()\n"
+                "try:\n    hp.Lock(Path(sys.argv[1])).__enter__(); print('taken', flush=True); sys.stdin.readline()\n"
+                "except hp.PackError:\n    print('refused', flush=True)")
+        self.path.write_text(f"{dead.pid} x\n")
+        takers = [subprocess.Popen([sys.executable, "-B", "-c", code, str(self.root)], cwd=hp.REPO, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for _ in range(6)]
+        for t in takers:
+            t.stdin.write("go\n")
+            t.stdin.flush()
+        said = sorted(t.stdout.readline().strip() for t in takers)
+        for t in takers:
+            t.communicate("end\n" if t.poll() is None else None)
+        self.assertEqual(said, ["refused"] * 5 + ["taken"])
 
 
 if __name__ == "__main__":

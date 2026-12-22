@@ -145,11 +145,38 @@ public partial class TerrainViewerApp : Node
         Arcanum.Data.Content.ContentStack.EnableSharing(!SelfTestBootstrap);
         // ARC-DEV-350: the game settings come first, the HD pack source is one of them.
         ConfigureGameSettings();
-        ConfigureVisualProfile();
         ConfigureAudio();
+        if (ShowsStartupMovies(arguments)) BeginHdPackResolve();
+        // ARC-UI-3507 (SL1, SL6): the logos play before the heavy start-up loading, the loading runs under the loading picture, then movie 8 and the
+        // menu. Only what the logos need (the settings, the audio and, in the movie code, the content stack) runs before them. Where no movies play
+        // (a source run, a smoke, a self-test, a start without the menu) the loading runs at once.
+        if (!ShowsStartupMovies(arguments) || !PlayStartupMovies(() => { CompleteStart(arguments); return Task.CompletedTask; }, EnsureVisualProfile))
+            CompleteStart(arguments);
+    }
+
+    /// <summary>ARC-UI-3507: whether this start puts the start-up movies and the loading picture before its first menu: the menu in map mode
+    /// (the same start as the early menu's, <see cref="OpenEarlyMainMenu"/>).</summary>
+    private bool ShowsStartupMovies(TerrainViewerArguments arguments)
+        => arguments is { MainMenu: true, Mode: TerrainViewerMode.Area } && !SelfTestBootstrap && _sceneFlow is null;
+
+    private bool _visualProfileConfigured;
+
+    /// <summary>The visual profile and the HD pack choice, once: the loading picture needs them (AC5), the loading needs them too.</summary>
+    private void EnsureVisualProfile()
+    {
+        if (_visualProfileConfigured) return;
+        _visualProfileConfigured = true;
+        ConfigureVisualProfile();
+    }
+
+    /// <summary>The start-up loading proper (the original's subsystem, UI and module loads): the visual profile, the world, the
+    /// first load and the early menu. Runs under the loading picture where one shows (ARC-UI-3507), else straight after the settings.</summary>
+    private void CompleteStart(TerrainViewerArguments arguments)
+    {
+        EnsureVisualProfile();
         // ARC-DEV-350: after the first frame, so the box finds the viewport at its size.
         if (_hdPackProblem is not null) Callable.From(ShowStartupHdPackProblem).CallDeferred();
-        _hud?.SetMode(_arguments.Mode);
+        _hud?.SetMode(arguments.Mode);
         InitializeWorld();
         // ARC-DEV-387: a player's start with the menu in map mode does not load the start map yet: the menu opens at once and the map
         // loads when a new game's way begins (New Game), or the map of the save the player chooses loads instead.
@@ -160,7 +187,7 @@ public partial class TerrainViewerApp : Node
             if (_mainMenu is null) BeginStartLoad("the menu did not open");
             return;
         }
-        _lastLoad = StartLoadAsync(_arguments);
+        _lastLoad = StartLoadAsync(arguments);
         // ARC-DEV-381 (O1): the load runs on its worker; the main menu opens now, not after the whole start map is published.
         OpenEarlyMainMenu();
     }
@@ -321,17 +348,25 @@ public partial class TerrainViewerApp : Node
 
     private protected void ClearPublishedScene()
     {
+        // ARC-RENDER-5117: the steps are timed (probe on only), each named for the call that follows it.
+        using var lap = PerfProbe.Lap("clear");
+        lap.Step("lifecycle");
         RetireWorldLifecycle();
+        lap.Step("session");
         _worldActor.DisposeSession(); _worldGridInput = new();
         // A disposed session's follower must not keep its step snapshot reachable.
         _worldRoute = null; _worldRouteSession = null;
+        lap.Step("overlays");
         RetirePassabilityOverlay();
         RetireAreaOverview();
         ClearReadyMetrics();
+        lap.Step("canvas");
         _canvas!.ClearScene();
+        lap.Step("art");
         RetireHoverRing();
         RetireSceneryArt();
         RetireTraitBodies();
+        lap.Step("cache");
         _cache.Clear();
     }
 
@@ -382,6 +417,8 @@ public partial class TerrainViewerApp : Node
             // ARC-DEV-204 (B16): the change-of-place screen moves on the frame's real time, a map load's too; a hero change that waited
             // for the black screen runs now.
             TickMovies(delta * 1000);
+            // ARC-UI-3507: until the start-up loading has begun there is no world to update (the logos play before it).
+            if (_startupLoadAwaited) return;
             TickTransitionScreen(delta * 1000);
             try { TickAreaClock(); TickLightAnimation(); TickCarriedLight(); DrainTraitEquipment(); SyncHeroBody(); ProcessWorld(delta); SyncAreaSheet(); SyncAreaLogbook(); SyncAreaSchematics(); SyncAreaBarter(); SyncAreaItemService(); SyncReplyRelease(); SyncItemScriptHandUps(); SyncAreaReading(); SyncAreaSleep(); SyncAreaFate(); SyncScriptFades(); SyncAreaWorldMap(); SyncAreaSaveList(); SyncMainMenu(); SyncAreaAwards(); SyncInterfaceHd(); SyncRelitLook(); TickWindowArtWarm(); SyncGameBar(); SyncMessagePopup(); RefreshHeroGauges(); RefreshCombatHud(); TickFloaters(); }
             catch (Exception exception) when (exception is InvalidOperationException or GridReplayCapacityException or OverflowException)

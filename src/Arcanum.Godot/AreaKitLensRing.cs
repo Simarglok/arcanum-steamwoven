@@ -68,7 +68,12 @@ internal sealed partial class AreaKitLensRingView : Control
     private Vector2? _centre;
     private (Vector2 Centre, float Side) _placed;
 
-    public AreaKitLensRingView() { Name = "KitLensRing"; MouseFilter = MouseFilterEnum.Ignore; Material = _material; Visible = false; }
+    public AreaKitLensRingView()
+    {
+        Name = "KitLensRing"; MouseFilter = MouseFilterEnum.Ignore; Material = _material; Visible = false;
+        // ARC-UI-3422: the first parameter set parses the ring shader (about 9 ms in the release package); the shader's own default is set now, while the window is built, not in the frame of its first show.
+        _material.SetShaderParameter("side", 1f);
+    }
 
     /// <summary>The ring part shown, or null.</summary>
     internal string? Part { get; private set; }

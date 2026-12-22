@@ -121,8 +121,10 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   The smoke stage `hd-text` runs the layout check of every choice at its size and reads one known line back per face. Files and licences: `assets/fonts/<id>/`, [packaging](../workflow/packaging.md).
 - **Start-up loading picture (ARC-UI-3501).** Between the Troika logo and movie 8 the game build shows one of the
   installed `art\splash` pictures on the movie screen, in the original's rotation by the `splash` line of `arcanum.cfg`
-  (saved when the game closes), for 3 seconds that no key ends; it shows without a movie decoder too and when the start-up
-  movies are skipped (owner decision 2026-11-28; moving the real loading under it is #3507). HD off draws the
+  (saved when the game closes), exactly while the start-up loading runs under it (ARC-UI-3507: before the logos only the settings, the
+  audio and the content the logos need; the HD pack choice, the world, the menu's art and the first load run once the picture
+  has been drawn; no minimum time, no key ends it); it shows without a movie decoder too and when the start-up
+  movies are skipped (owner decision 2026-11-28). HD off draws the
   original's 800 × 600 screen with the picture in its play view; HD on draws the pack's 16:9 redraw
   ([rules and differences](../research/startup-loading-picture.md)). Checked by unit tests and the `movies` smoke stage.
 - **Separate rendering thread (ARC-RENDER-3420).** A checkbox, off by default, stored by Play as `separateRenderThread` of the
@@ -3584,7 +3586,11 @@ size (`window-hud-resized.png`) and restores it (ARC-DEV-3412). Checked in a 1x 
 `MTL_HUD_ENABLED=1`; the 1280x800 and the resized 960x600 window each show the HUD at the right edge under the top bar). The
 placement divides the pixels by the layer's `contentsScale`, and `HudPosition` has unit tests for scale 2 and for resizes, but the
 captures on a Retina (2x) screen and after a move between screens are **not yet made**: the Mac the work ran on has only a 1x
-display (owner check, #3412). On that Mac the Ctrl+F load itself showed no HUD in the capture (#5334).
+display (owner check, #3412). The Ctrl+F load itself showed no HUD in the capture on that Mac once (#5334); rechecked on 2026-12-22
+(macOS 27.2.1, `metalperftrace setup --enable hud --pid`, two runs, 3 s settle) it shows the HUD at the same place, so the
+cause was not reproduced. With a capture folder the smoke now fails when `window-hud.png` equals `window-off.png`, so a load
+that exits 0 and changes nothing on screen is caught (any other change of the picture also passes: it is a floor, not a
+proof that the HUD is drawn).
 
 ## Verification and evidence status
 

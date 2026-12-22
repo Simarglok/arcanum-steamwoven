@@ -204,6 +204,25 @@ steps, minus the card) that runs `steamwoven-hd`
   verbatim and counts as the owner's word
   ([relayed owner answers](../workflow/orca.md#relayed-owner-answers)); the worker
   records it as "owner, relayed by the coordinator".
+- **Where files go** (ARC-DEV-4433, [local data](../workflow/local-data.md)); `<TASK>` is the code, `ARC-UI-N`:
+  - *Captures* of the game (smoke `ARC_*_CAPTURE` paths, screenshots, frame dumps) are written only to
+    `local/steamwoven-ui/work/<TASK>/cap*` of the main checkout (`cap`, `cap-after`, ...), as an absolute path:
+    never the workspace, `/tmp`, `composites/` or another task's folder. The ones worth keeping go into the
+    archive with `image_archive.py add`.
+  - *Accepted results* are placed after the owner's OK on the look and before the PR is opened: the accepted
+    masters are copied to the shared `masters/` (the replaced ones first to `backup-pre-<TASK>/`) and registered with
+    `image_archive.py pipeline <TASK> MAIN/local/steamwoven-ui/masters/NAME.png --status final` (`MAIN` is the
+    absolute path of the main checkout). `pipeline` leaves a path that already has a row unchanged, `--status`
+    included: when it counts the file as left alone, set that row with
+    `image_archive.py mark <TASK OF THE ROW> masters/NAME.png final --pipeline --note "replaced by <TASK>"`.
+    The accepted image is marked with `image_archive.py mark <TASK> composite/NAME.png final`, which puts it into
+    `archive/<TASK>/final/`. Nothing goes there before the OK; if a PR is already open and waits for the OK, do
+    this right after the OK and before the merge.
+  - *Before `worker_done`*, after the end-of-task `./arcanum tidy --task <TASK> --apply --strict` when the PR
+    merged, run two dry runs: `./arcanum local-sweep` and `./arcanum tidy --task <TASK>`. Report the sweep's
+    last line (`LOCAL-SWEEP ...`) with every line that names the task, and the size left in `work/<TASK>` that
+    `tidy` prints (`nothing to remove` is 0; when it stays, say why). `./arcanum local-sweep --apply` runs
+    only with the owner's OK.
 - **Measuring.** `tools/steamwoven_ui/pngio.py` or ImageMagick `magick`, scratch
   output in `mktemp -d`.
 

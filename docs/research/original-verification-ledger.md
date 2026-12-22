@@ -251,6 +251,7 @@ Each section of the ledger lives in the file of its area; this index keeps one l
 | <a id="generators-encounter-creatures-and-body-decay-arc-res-1103"></a>[Generators, encounter creatures and body decay (ARC-RES-1103)](ledger/npc-ai.md#generators-encounter-creatures-and-body-decay-arc-res-1103) | [NPC AI](ledger/npc-ai.md) | PO1–PO12 |
 | <a id="partial-rows-by-risk-ai-slice-1-arc-res-1104"></a>[Partial rows by risk, AI slice 1 (ARC-RES-1104)](ledger/npc-ai.md#partial-rows-by-risk-ai-slice-1-arc-res-1104) | [NPC AI](ledger/npc-ai.md) | VA1–VA21, VAG1–VAG6 |
 | <a id="partial-rows-by-risk-ai-slice-2-arc-res-1104"></a>[Partial rows by risk, AI slice 2 (ARC-RES-1104)](ledger/npc-ai.md#partial-rows-by-risk-ai-slice-2-arc-res-1104) | [NPC AI](ledger/npc-ai.md) | VB1-1–VB4-20, VBG1–VBG18 |
+| <a id="partial-rows-by-risk-goals-and-time-slice-1-arc-res-5387"></a>[Partial rows by risk, goals and time slice 1 (ARC-RES-5387)](ledger/npc-ai.md#partial-rows-by-risk-goals-and-time-slice-1-arc-res-5387) | [NPC AI](ledger/npc-ai.md) | VG1–VG18, VGG1–VGG3 |
 | <a id="partial-rows-by-risk-combat-slice-1-arc-res-1104"></a>[Partial rows by risk, combat slice 1 (ARC-RES-1104)](ledger/combat.md#partial-rows-by-risk-combat-slice-1-arc-res-1104) | [Combat](ledger/combat.md) | VC1–VC16, VCG1–VCG4 |
 | <a id="spot-trap-roll-arc-magic-057"></a>[Spot trap roll (ARC-MAGIC-057)](ledger/technology.md#spot-trap-roll-arc-magic-057) | [Technology](ledger/technology.md) | SP1–SP3 |
 | <a id="trap-effects-arc-world-107"></a>[Trap effects (ARC-WORLD-107)](ledger/technology.md#trap-effects-arc-world-107) | [Technology](ledger/technology.md) | TT11–TT16 |
@@ -331,6 +332,7 @@ Each section of the ledger lives in the file of its area; this index keeps one l
 | <a id="function-triage-of-0x420000-0x43ffff-arc-res-118"></a>[Function triage of 0x420000-0x43FFFF (ARC-RES-118)](ledger/census-triage-b.md#function-triage-of-0x420000-0x43ffff-arc-res-118) | [Function triage, slice B](ledger/census-triage-b.md) | 364 added: 39 implemented, 169 not implemented, 156 not relevant |
 | <a id="executable-triage-of-0x40-0x41-arc-res-117"></a>[Executable triage of 0x40-0x41 (ARC-RES-117)](ledger/census-triage-a.md#executable-triage-of-0x40-0x41-arc-res-117) | [Executable triage, slice A](ledger/census-triage-a.md) | 402 added: 37 implemented, 68 not implemented, 297 not relevant |
 | <a id="light-scheme-of-an-old-version-sector-arc-render-4653"></a>[Light scheme of an old-version sector (ARC-RENDER-4653)](ledger/world.md#light-scheme-of-an-old-version-sector-arc-render-4653) | [World, maps and movement](ledger/world.md) | OLS1–OLS3 |
+| <a id="pixel-offsets-of-a-walking-npc-arc-render-5144"></a>[Pixel offsets of a walking NPC (ARC-RENDER-5144)](ledger/world.md#pixel-offsets-of-a-walking-npc-arc-render-5144) | [World, maps and movement](ledger/world.md) | WO1–WO6 |
 
 ## Decisions to revisit
 
