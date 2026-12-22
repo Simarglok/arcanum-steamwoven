@@ -71,8 +71,9 @@ public sealed class AreaSlideTeleportCensusRealDataTests
             var queue = new Queue<int>(later.Where(a => a.Kind(0) == 3).Select(a => a.Value(0)));
             // The calls whose script is not a constant are script 1105's five call-ex (action 81) of the dialog point (9): line 103 of the attachee (Kerghan's own dialog script) and lines 2, 2, 3 and 5 of the
             // current looped object (each NPC of the vicinity loop). Their targets are the objects' own dialog scripts, chosen at run time, so the census states them as a limit (ledger SS8).
-            var dynamic = later.Where(a => a.Kind(0) != 3).Select(a => $"{n}:type{a.Type}:focus{a.Kind(0)}:point{a.Value(1)}:line{a.Value(2)}").OrderBy(x => x).ToArray();
-            CollectionAssert.AreEqual(n == 1105 ? new[] { "1105:type81:focus1:point9:line103", "1105:type81:focus10:point9:line2", "1105:type81:focus10:point9:line2", "1105:type81:focus10:point9:line3", "1105:type81:focus10:point9:line5" } : Array.Empty<string>(), dynamic, $"script {n}: calls whose script is not a constant: {string.Join(';', dynamic)}");
+            foreach (var a in later.Where(a => a.Type == ScrCatalogue.Action.CallScriptEx)) { Assert.AreEqual(3, a.Kind(1), $"script {n}: call-ex point is a number"); Assert.AreEqual(3, a.Kind(2), $"script {n}: call-ex line is a number"); }
+            var dynamic = later.Where(a => a.Kind(0) != 3).Select(a => $"{n}:type{a.Type}:focus{a.Kind(0)}:point{a.Value(1)}:line{a.Value(2)}").OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            CollectionAssert.AreEqual(n == 1105 ? new[] { "1105:type81:focus10:point9:line2", "1105:type81:focus10:point9:line2", "1105:type81:focus10:point9:line3", "1105:type81:focus10:point9:line5", "1105:type81:focus1:point9:line103" } : Array.Empty<string>(), dynamic, $"script {n}: calls whose script is not a constant: {string.Join(';', dynamic)}");
             var visited = new HashSet<int>();
             while (queue.Count > 0)
             {
@@ -90,7 +91,8 @@ public sealed class AreaSlideTeleportCensusRealDataTests
         }
         var pinned = string.Join(",", edges.Distinct().OrderBy(e => e, StringComparer.Ordinal));
         Console.WriteLine("call edges: " + pinned);
-        Assert.AreEqual("1105>1105,1105>2719,1105>type54,1105>type7,1105>type81,1105>type81:focus1:point9:line103,1105>type81:focus10:point9:line2,1105>type81:focus10:point9:line3,1105>type81:focus10:point9:line5,"
-            + "2719>type81:focus10:point9:line54,2719>type81:focus10:point9:line55,2862>2862,2862>type54,2863>2863,2863>type54", pinned, "the calls of the 132 scripts and of the scripts they call by number");
+        var expected = new[] { "1105>1105", "1105>2719", "1105>type54", "1105>type7", "1105>type81", "1105>type81:focus1:point9:line103", "1105>type81:focus10:point9:line2", "1105>type81:focus10:point9:line3", "1105>type81:focus10:point9:line5",
+            "2719>type81:focus10:point9:line54", "2719>type81:focus10:point9:line55", "2862>2862", "2862>type54", "2863>2863", "2863>type54" };
+        Assert.AreEqual(string.Join(",", expected.OrderBy(e => e, StringComparer.Ordinal)), pinned, "the calls of the 132 scripts and of the scripts they call by number");
     }
 }
