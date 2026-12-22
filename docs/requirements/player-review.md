@@ -37,7 +37,7 @@ Multiplayer, a full editor, import of original saves and a full HD library do no
 
 ## Implemented scope at the current snapshot
 
-Snapshot of **2026-12-23**, main `9e70655` (PR #5379); this is a text update from the [matrix](coverage.md), not a new game run. Of 191 requirements, 93 are implemented, 89 partly work in the viewer and 9 are researched, all of those network play ([summary](coverage.md#summary)).
+Snapshot of **2026-12-23**, main `9e70655` (PR #5379); this is a text update from the [matrix](coverage.md), not a new game run. Of 191 requirements, 85 are implemented, 97 partly work in the viewer and 9 are researched, all of those network play ([summary](coverage.md#summary)).
 
 What works and what is left per line of work is the [overview](coverage.md#what-is-done-in-progress-and-left) of the matrix; the reasons are in the rows. Network play is deferred by the owner, the Windows package has not been run on Windows, and readability on a small device has not been checked.
 
