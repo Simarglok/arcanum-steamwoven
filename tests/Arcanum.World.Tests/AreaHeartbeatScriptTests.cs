@@ -168,13 +168,13 @@ public sealed class AreaHeartbeatScriptTests
                 Do(new(ScrCatalogue.Action.LoopEnd)),
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 815 destroys its attachee (a dying script's destroy, 68).
-            // ARC-SCRIPT-2773 (#1899): 940 sets the chosen flag when its attachee follows its triggerer (condition 18); 941 makes its triggerer follow the player, then sets the flag when its attachee follows the player.
+            // ARC-SCRIPT-2773 (#1899): 940 sets the chosen flag when its attachee follows its triggerer (condition 18); 941 makes its attachee follow its triggerer (the installed pair: 14 make follows), then sets the flag when its attachee follows its triggerer.
             Write("scr/00940followstrig.scr", Program(
                 If(new(ScrCatalogue.Condition.FollowingPc, (Attachee, -1), (0, -1)), new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag)), new(ScrCatalogue.Action.DoNothing)),
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00941followthentest.scr", Program(
-                Do(new(ScrCatalogue.Action.MakeFollow, (0, -1), (Player, 0))),
-                If(new(ScrCatalogue.Condition.FollowingPc, (Attachee, -1), (Player, 0)), new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag)), new(ScrCatalogue.Action.DoNothing)),
+                Do(new(ScrCatalogue.Action.MakeFollow, (Attachee, -1), (0, -1))),
+                If(new(ScrCatalogue.Condition.FollowingPc, (Attachee, -1), (0, -1)), new(ScrCatalogue.Action.SetGlobalFlag, N(ChosenFlag)), new(ScrCatalogue.Action.DoNothing)),
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00815destroy.scr", Program(Do(new(ScrCatalogue.Action.Destroy, (Attachee, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/00813followpc.scr", Program(Do(new(ScrCatalogue.Action.MakeFollow, (Attachee, -1), (Player, 0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
@@ -830,7 +830,7 @@ public sealed class AreaHeartbeatScriptTests
             using var session = ConversationSessionFixture.Create();
             if (led) Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, Entity(1), Entity(2)).Disposition);
             // A carried follower: its record is a row of its home map (7) too, and the viewer says it stands on the shown map (1) by giving its live cell.
-            var homeRows = new[] { Row(1, 16, 0), Row(3, 16, 0) }.ToDictionary(AreaUseScriptHost.EntityId);
+            var homeRows = new[] { Row(1, 16, 0), Row(2, 16, 0), Row(3, 16, 0) }.ToDictionary(AreaUseScriptHost.EntityId);
             var maps = carried ? [new AreaInventoryMap(7, new([.. homeRows.Keys.Select(id => new SessionSeedHolder(id, SessionHolderKind.Npc, false, false, [], []))], []), homeRows)] : Array.Empty<AreaInventoryMap>();
             var host = new AreaUseScriptHost(session, 1, [Row(1, 16, script, point: ScrPoint.Dying), Row(2, 16, 0), Row(3, 16, 0)], maps, content,
                 new AreaScriptWorld(() => null, _ => false, _ => null, () => null, CritterCell: carried ? _ => new CellCoord(5, 5) : null));
@@ -852,11 +852,11 @@ public sealed class AreaHeartbeatScriptTests
     }
 
     [TestMethod]
-    public void A_make_follow_names_its_follower_by_another_map_than_the_later_following_test()
+    public void A_make_follow_under_a_carried_leader_named_by_another_map_is_read_by_the_later_following_test()
     {
-        // The follower is the triggerer named by map 7, the later test names the same critter as the attachee of map 1; the join applied at its line, a carried follower standing on the shown map.
-        Assert.IsTrue(DyingRun(941, false, new(7, Entity(1)), out var detail, carried: true), "the same critter named by two maps: " + detail);
-        Assert.IsFalse(DyingRun(941, false, new(7, Entity(3)), out _, carried: true), "another critter of the other map");
+        // The installed pair: the attachee made to follow the triggerer, then tested against it. The leader is a carried NPC named by its home map (7) and standing on the shown map (1): the join is by id, and the later test finds it.
+        Assert.IsTrue(DyingRun(941, false, new(7, Entity(2)), out var detail, carried: true), "the leader named by the other map: " + detail);
+        // Not reached by the installed scripts: a make follow whose follower is a carried critter named by another map (their followers are the attachee or the looped object, which the host names by its own map).
     }
 
     [TestMethod]

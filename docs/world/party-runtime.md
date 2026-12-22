@@ -138,8 +138,8 @@ while an NPC leads it.
   leaves the run going on. ARC-SCRIPT-1899: condition 18 compares the leader with the second object by the host's identity test
   (`IScrHost.SameObject`: the PC and a mobile by their id, so a carried follower named by its home map and by the shown map is one
   object), and reads the run's own earlier make follow and disband in order (the original joins and leaves inline, the host applies
-  after the run). ARC-SCRIPT-2773: tested through the shown map's use host (a dying run whose triggerer is named by another map, and a make follow of a carried follower
-  read by a later following test; the use host joins at the line, so the run's own join list is not told apart from the session there) and through the item host's
+  after the run). ARC-SCRIPT-2773: tested through the shown map's use host (a dying run whose triggerer is named by another map, and a make follow under a carried leader
+  read by a later following test; a make follow whose follower is named by another map is not reached by the installed scripts (their followers are the attachee or the looped object); the use host joins at the line, so the run's own join list is not told apart from the session there) and through the item host's
   leader answer; the installed scripts test a following leader named by the triggerer or the looped object and make followers under them
   (`ScrLeaderQueryCensusRealDataTests`, script numbers only). The thrown-item host and the conversation host have no cross-map test; whether the installed scripts reach them was not shown. A free Create Undead whose caster is a looped NPC (the dying scripts 30118 and 30127) reaches the cast host
   with that caster, whose join makes the risen critter its follower (ARC-MAGIC-1841).

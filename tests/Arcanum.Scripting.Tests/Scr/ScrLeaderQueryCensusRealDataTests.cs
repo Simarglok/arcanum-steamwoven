@@ -37,7 +37,7 @@ public sealed class ScrLeaderQueryCensusRealDataTests
         foreach (var row in rows) Console.WriteLine("LEADER-CENSUS|" + row);
         Console.WriteLine($"LEADER-CENSUS|rows {rows.Count}");
         // 148 rows: 127 following tests (follower, leader): attachee-player 58, attachee-triggerer 29, triggerer-player 16, looped-player 15, looped-triggerer 5, triggerer-looped 3, attachee-looped 1; and 21 make follows:
-        // attachee-triggerer 14, attachee-looped 5, looped-player 1, attachee-player 1. A leader named by the triggerer or the looped object is the player or an NPC, so a leader of another map is reached when a carried companion is it.
+        // attachee-triggerer 14, attachee-looped 5, looped-player 1, attachee-player 1.
         var groups = rows.GroupBy(row => string.Join('|', row.Split('|')[2].Replace("make follow true", "make follow").Replace("make follow false", "make follow"), row.Split('|')[3], row.Split('|')[4])).ToDictionary(g => g.Key, g => g.Count());
         Assert.AreEqual(148, rows.Count);
         CollectionAssert.AreEquivalent(new Dictionary<string, int>
