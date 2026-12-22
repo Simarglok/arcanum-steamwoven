@@ -234,7 +234,7 @@ Each is a GitHub issue (numbers in the PR).
 | M1 | done by #4430: [`./arcanum local-audit`](#current-inventory-arcanum-local-audit) | #4430 |
 | M2 | done by #4431: [`./arcanum local-sweep`](#moving-outdated-data-arcanum-local-sweep) (R4, R5, R6, R8) | #4431 |
 | M3 | done by #4432: [`hd_pack.py backups prune`](hd-pack.md#prune-old-backups-arc-dev-4432) (R7) | #4432 |
-| M4 | the `steamwoven-hd` agent and the `steamwoven-kit` rule: write captures into `work/<TASK>/cap*` only, copy accepted results to `masters/` and `archive/.../final/`, run the sweep dry run before `worker_done` | #4433 |
+| M4 | done by #4433: the `steamwoven-hd` agent, the `steamwoven-kit` rule and the [HD playbook](../ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca): captures only in `work/<TASK>/cap*`, accepted results to `masters/` and `archive/<TASK>/final/` before the PR, the sweep dry run and the size left in `work/<TASK>` before `worker_done` | #4433 |
 | M5 | done by #5128: `./arcanum tidy --task TASK` and `--scratch` ([T1-T5](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)) | #4434 |
 | M6 | done by #4435: [`./arcanum local-audit --outside`](#current-inventory-arcanum-local-audit), the monthly report of R9: sizes only, no removal | #4435 |
 

@@ -30,6 +30,14 @@ of them:
   Use the main checkout's baked folder, or, in any run that shows unaccepted
   masters, the task's own `local/steamwoven-ui/work/<TASK>/baked`
   ([playbook](../../docs/ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)).
+- Captures go only to `local/steamwoven-ui/work/<TASK>/cap*` of the main checkout.
+  After the owner's OK and before the PR, the accepted masters go to `masters/` and
+  the accepted image to `archive/<TASK>/final/` (`image_archive.py mark ... final`)
+  ([where files go](../../docs/ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)).
+- Before `worker_done` run the dry runs `./arcanum local-sweep` and
+  `./arcanum tidy --task <TASK>`, and report the sweep's last line, its lines that
+  name the task and the size left in `work/<TASK>`. `local-sweep --apply` needs the
+  owner's OK.
 - End of task: after the PR merged and the images are in the archive, run
   `./arcanum tidy --task <TASK> --apply --strict`; it refuses when `work/<TASK>`
   holds `backup*`, `masters*` or `baked*` or images without `archive/<TASK>/`
