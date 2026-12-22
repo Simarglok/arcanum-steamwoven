@@ -689,7 +689,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return (1, v + h, v - h);
     }
 
-    /// <summary>The rotation of an art id (0x502880): 0 for the art types 0, 5, 6, 8, 10 and 11, bits 9..11 for 9 and 14, else bits 11..13.</summary>
+    /// <summary>The rotation of an art id (ledger VL8): 0 for the art types 0, 5, 6, 8, 10 and 11, bits 9..11 for 9 and 14, else bits 11..13.</summary>
     private static int ArtRotation(long? art)
     {
         var id = unchecked((uint)(art ?? 0));
