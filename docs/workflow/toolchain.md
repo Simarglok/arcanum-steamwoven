@@ -2328,19 +2328,19 @@ the exact semantics.
 | `ARC_AREA_*_CAPTURE` and `ARC_*_CAPTURE` (the smoke captures listed below) | a path (file, prefix or folder as the smoke part says) | the smoke part named in its comment | the smoke part saves its screenshot there; ignored paths only, the pictures are never committed |
 | `ARC_AREA_*_PROBE` | `1` | `TerrainViewerSelfTest.cs` | an extra self-test probe: `ADMISSION`, `COMPOSITION`, `INDEX`, `NEAREST`, `OWNER`, `STABILITY`; `ARC_WORLD_MAIN_SETTINGS_PROBE` the same for the main settings |
 | `ARC_AREA_REPORT`, `ARC_AREA_GRID_REPORT`, `ARC_DEFERRED_CALL_REPORT`, `ARC_DESTROY_PATH_REPORT`, `ARC_DESTROY_POINT_REPORT`, `ARC_FOLLOWER_TELEPORT_REPORT`, `ARC_GROUP_FOCUS_REPORT`, `ARC_HELD_STATE_REPORT` | a file path | the area index/admission/grid tests and the real-data census tests (`tests/Arcanum.World.Tests`) | the test writes its census or report there |
-| `ARC_BUG_REPORT_CAPTURE` | a path | `TerrainViewerBugReportSmokeParts.cs` | the bug-report smoke saves its picture |
-| `ARC_SAVE_HD_VERIFY` | `1` (with `ARC_HD_PACK`) | save list and main menu smoke parts | the save window's part runs with the HD interface on, never persisted |
+| `ARC_BUG_REPORT_CAPTURE` | a folder | `TerrainViewerBugReportSmokeParts.cs` | the bug-report smoke recursively copies the whole written report into it, overwriting files (the run's own folder is deleted at exit) |
+| `ARC_SAVE_HD_VERIFY` | `1` (with `ARC_HD_PACK`) | save list and main menu smoke parts | the save window's part runs with the HD interface on, never persisted; `tools/local_dev/smoke.py` sets it itself in the complete HD checks (`HD_SWITCHES`) |
 | `ARC_SMOKE_THROW_SEED` | an unsigned integer | `TerrainViewerAttackSmoke.cs` | the throw smoke's random seed instead of its fixed one |
 | `ARC_STEAMWOVEN_FIT_WINDOW` | `0` | `TerrainViewerSteamwovenSmoke.cs` | skips the smoke's fit-the-window step |
 | `ARC_WORLD_INPUT_TRACE` | `1` | `TerrainViewerWorldLifecycleTest.cs` | traces the input of the world lifecycle test |
-| `ARC_DEV_206_LOG_ALL` | `1` | `src/Arcanum.Godot/TerrainViewerAi.cs` | the NPC tile log (ARC-DEV-206) logs every NPC, not only the watched one |
+| `ARC_DEV_206_LOG_ALL` | `1` | `src/Arcanum.Godot/TerrainViewerAi.cs` | the NPC tile-script log (ARC-DEV-206) prints every tile-script result, not only those where a script ran |
 | `ARC_DEV203_CAPTURE` | a path prefix | `TerrainViewerFireOrderSmoke.cs` | saves the fire-order smoke's frames as `PREFIX-si<source>-f<frame>.png` (ARC-DEV-203, still read) |
 | `RENDER006_CANDIDATE`, `RENDER006_HOST`, `RENDER006_TASK`, `RENDER006_HUMAN_ORACLE` | set by `tools/terrain-viewer/Godot/tools/world_validate.py`; the oracle is a private reference file you pass | the human-validation smoke parts | the candidate commit, host (`source` or `exported`) and task written into the validation record (ARC-RENDER-006, still used by `world_validate.py --kind human`) |
 | `WORLD003_GRID_VALIDATE` | `1`, set by `world_validate.py --kind grid-original` for task `ARC-WORLD-003` | the world original-grid validation smoke parts | the original-grid validation run (ARC-WORLD-003, still used) |
 | `ARC_IMAGE_ARCHIVE_QUIET` | `1` | `tools/steamwoven_ui/image_archive.py` | silences the temp-folder warning of the image archive (tests that compare stderr) |
 
-The capture switches named `ARC_AI_5088_CAPTURE`, `ARC_AREA_{BARTER_BET,BODY_STYLES,DEADVISITOR,DIALOG,FIDGET,FOLLOW_CAPTURE_WORN,HD_TEXT,HERO_DOLL,HOVER,LOGBOOK_HD,LOOT,MAP_TRANSFER,OBJECT_ART,OPENABLE_ART,READING,SCHEMATIC,SCRIPT_EYE_CANDY,SLEEP,TRAIT,WEAPON,WEAPON_PANE,WORN_ART}_CAPTURE`,
-`ARC_CRITTER_FALL_BLOOD_CAPTURE`, `ARC_EYE_LIGHT_CAPTURE`, `ARC_HD_GATE_CAPTURE`, `ARC_SAVE_QUESTION_CAPTURE`,
-`ARC_SUMMON_UNDEAD_CAPTURE`, `ARC_UI_MSGLOG_CAPTURE` and `ARC_WEAPON_HIT_CAPTURE` are each read by the one smoke or test file
-named after them (`tools/terrain-viewer/Godot/TerrainViewer*Smoke*.cs`, `*Test.cs`); a new one is added to this table in the
+The capture switches named `ARC_AI_5088_CAPTURE` (in `TerrainViewerInventoryItemsSmoke.cs`), `ARC_AREA_FOLLOW_CAPTURE_WORN`, `ARC_AREA_{BARTER_BET,BODY_STYLES,DEADVISITOR,DIALOG,FIDGET,HD_TEXT,HERO_DOLL,HOVER,LOGBOOK_HD,LOOT,MAP_TRANSFER,OBJECT_ART,OPENABLE_ART,READING,SCHEMATIC,SCRIPT_EYE_CANDY,SLEEP,TRAIT,WEAPON,WEAPON_PANE,WORN_ART}_CAPTURE`,
+`ARC_CRITTER_FALL_BLOOD_CAPTURE`, `ARC_EYE_LIGHT_CAPTURE`, `ARC_HD_GATE_CAPTURE` (read with `OS.GetEnvironment`), `ARC_SAVE_QUESTION_CAPTURE`,
+`ARC_SUMMON_UNDEAD_CAPTURE`, `ARC_UI_MSGLOG_CAPTURE` and `ARC_WEAPON_HIT_CAPTURE` are each read by one smoke or test file (usually
+named after them; grep the name) (`tools/terrain-viewer/Godot/TerrainViewer*Smoke*.cs`, `*Test.cs`); a new one is added to this table in the
 PR that adds it.
