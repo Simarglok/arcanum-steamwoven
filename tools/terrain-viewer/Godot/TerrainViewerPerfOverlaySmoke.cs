@@ -58,10 +58,12 @@ public partial class ViewerToolsApp
                     while (Time.GetTicksMsec() < settled) await Frames(1);
                     var number = MetalHudSwitchProbes.WindowNumberForSelfTest(DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle));
                     System.IO.Directory.CreateDirectory(capture);
-                    using var shot = System.Diagnostics.Process.Start("/usr/sbin/screencapture",
-                        ["-x", "-o", $"-l{number}", System.IO.Path.Combine(capture, name + ".png")]);
-                    shot.WaitForExit(10000);
-                    return System.IO.Path.Combine(capture, name + ".png");
+                    var file = System.IO.Path.Combine(capture, name + ".png");
+                    // A stale file of an earlier run must not stand in for a capture that failed.
+                    System.IO.File.Delete(file);
+                    using var shot = System.Diagnostics.Process.Start("/usr/sbin/screencapture", ["-x", "-o", $"-l{number}", file]);
+                    Require(shot.WaitForExit(10000) && shot.ExitCode == 0 && System.IO.File.Exists(file), $"the window capture {name} was saved");
+                    return file;
                 }
                 finally { DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.AlwaysOnTop, false); }
             }
@@ -108,9 +110,13 @@ public partial class ViewerToolsApp
                 var hudShot = await WindowShot("window-hud");
                 // ARC-DEV-5334: a load the tool accepted (exit 0) is no proof that the HUD is on screen; the capture must differ from the one without it.
                 if (offShot is not null && hudShot is not null)
-                    Require(System.IO.File.Exists(offShot) && System.IO.File.Exists(hudShot)
-                        && !System.IO.File.ReadAllBytes(offShot).AsSpan().SequenceEqual(System.IO.File.ReadAllBytes(hudShot)),
-                        "the window capture with the HUD differs from the one without it (the HUD is on screen)");
+                {
+                    // Decoded pixels, not file bytes: the same picture may be encoded with other metadata.
+                    var off = Image.LoadFromFile(offShot); var hud = Image.LoadFromFile(hudShot);
+                    Require(off is not null && hud is not null, "both window captures decode");
+                    Require(off!.GetSize() != hud!.GetSize() || !off.GetData().AsSpan().SequenceEqual(hud.GetData()),
+                        "the window capture with the HUD differs in pixels from the one without it (the HUD may not be on screen)");
+                }
                 // ARC-DEV-3412: a resize of the window moves the HUD again (the frame loop places it for the new size).
                 if (DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Windowed)
                 {

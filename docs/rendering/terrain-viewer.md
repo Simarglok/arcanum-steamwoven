@@ -3587,7 +3587,8 @@ captures on a Retina (2x) screen and after a move between screens are **not yet 
 display (owner check, #3412). The Ctrl+F load itself showed no HUD in the capture on that Mac once (#5334); rechecked on 2026-12-22
 (macOS 27.2.1, `metalperftrace setup --enable hud --pid`, two runs, 3 s settle) it shows the HUD at the same place, so the
 cause was not reproduced. With a capture folder the smoke now fails when `window-hud.png` equals `window-off.png`, so a load
-that exits 0 without a visible HUD is caught.
+that exits 0 and changes nothing on screen is caught (any other change of the picture also passes: it is a floor, not a
+proof that the HUD is drawn).
 
 ## Verification and evidence status
 
