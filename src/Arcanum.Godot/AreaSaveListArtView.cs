@@ -92,8 +92,10 @@ public partial class AreaSaveListArtView : Control
         if (opened) { _top = 0; _hovered = null; _overToggle = false; _pressed = null; _toggleDown = false; }
         var follow = opened || selected != _selected;
         (_mode, _rows, _selected, _preview, _blocked, _info, _portrait, _unread) = (mode, rows, selected, preview, blocked, info, portrait, unread);
-        if (blocked) _pressed = null;
-        _top = follow ? AreaSaveListArtLayout.ScrollTop(_top, selected, rows.Count) : Math.Clamp(_top, 0, AreaSaveListArtLayout.MaxScrollTop(rows.Count));
+        if (blocked) { _pressed = null; _pressedPart = AreaSheetScrollBar.Part.None; if (_bar is { Dragging: true } held) { held.EndDrag(); _dragOffset = 0; } }
+        // A drag in progress keeps the live top (the selection does not scroll the list under the thumb).
+        if (_bar is { Dragging: true }) _top = Math.Clamp(_top, 0, AreaSaveListArtLayout.MaxScrollTop(rows.Count));
+        else _top = follow ? AreaSaveListArtLayout.ScrollTop(_top, selected, rows.Count) : Math.Clamp(_top, 0, AreaSaveListArtLayout.MaxScrollTop(rows.Count));
         MakeBar();
         Visible = true;
         Place();
@@ -372,7 +374,7 @@ public partial class AreaSaveListArtView : Control
         switch (input)
         {
             case InputEventMouseMotion motion:
-                if (_bar is { Dragging: true } dragging)
+                if (_bar is { Dragging: true } dragging && !_blocked)
                 {
                     _dragOffset = dragging.Drag((int)motion.Position.Y);
                     QueueRedraw();
@@ -389,11 +391,12 @@ public partial class AreaSaveListArtView : Control
                 HintChanged?.Invoke(HintAt(over, overToggle));
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel
-                when AreaSaveListArtLayout.Contains(AreaSaveListArtLayout.WheelArea, wheel.Position.X, wheel.Position.Y):
+                when AreaSaveListArtLayout.Contains(AreaSaveListArtLayout.WheelArea, wheel.Position.X, wheel.Position.Y)
+                    || _bar is { } wheelBar && wheelBar.InWheelRectangle((int)wheel.Position.X, (int)wheel.Position.Y):
                 // ARC-UI-3137: an open question holds the list still.
                 if (_blocked) { AcceptEvent(); break; }
                 // ARC-UI-3511 (ALP10): the widget's wheel step, three rows, a turn up shows earlier rows.
-                _bar?.Turn(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
+                if (_bar is { Dragging: false } turning) turning.Turn(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
                 QueueRedraw();
                 AcceptEvent();
                 break;
