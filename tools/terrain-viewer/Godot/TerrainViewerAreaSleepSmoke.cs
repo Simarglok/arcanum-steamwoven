@@ -101,7 +101,7 @@ public partial class ViewerToolsApp
                 var found = view.TexturesForSelfTest([AreaSleepLayout.BackgroundArt, AreaSleepLayout.ButtonArt]);
                 await WindowArtSmokeAsync("sleep", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), () => view.ArtSet); // the bars' whole factor steps to 2 only from 1200 high
                 await Frames(3);
-                Require(SleepOpenForSelfTest, "the window stays open through the generated-chrome part");
+                Require(SleepOpenForSelfTest, "the window stays open through the window-art part");
             }
         }
         await Shot("open");
