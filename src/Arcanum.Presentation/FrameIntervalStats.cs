@@ -29,13 +29,13 @@ public sealed class FrameIntervalStats
     public double Max => _ms.Count == 0 ? double.NaN : _ms.Max();
 
     /// <summary>Counts of intervals by whole vblanks (rounded) on a display of <paramref name="displayHz"/>:
-    /// key 3 at 180 Hz is an interval of about 16.7 ms. Empty when the rate is unusable.</summary>
+    /// key 3 at 180 Hz is an interval of about 16.7 ms, key 0 one shorter than half a vblank. Empty when the rate is unusable.</summary>
     public SortedDictionary<int, int> VblankHistogram(double displayHz)
     {
         var h = new SortedDictionary<int, int>();
         if (!double.IsFinite(displayHz) || displayHz < 1) return h;
         var vblankMs = 1000.0 / displayHz;
-        foreach (var v in _ms) { var k = Math.Max(1, (int)Math.Round(v / vblankMs)); h[k] = h.GetValueOrDefault(k) + 1; }
+        foreach (var v in _ms) { var k = (int)Math.Round(v / vblankMs); h[k] = h.GetValueOrDefault(k) + 1; }
         return h;
     }
 
@@ -45,7 +45,7 @@ public sealed class FrameIntervalStats
     {
         if (_ms.Count == 0 || !double.IsFinite(displayHz) || displayHz < 1) return double.NaN;
         var vblankMs = 1000.0 / displayHz;
-        return _ms.Max(v => Math.Abs(v - Math.Max(1, Math.Round(v / vblankMs)) * vblankMs));
+        return _ms.Max(v => Math.Abs(v - Math.Round(v / vblankMs) * vblankMs));
     }
 
     public string Format(double displayHz)

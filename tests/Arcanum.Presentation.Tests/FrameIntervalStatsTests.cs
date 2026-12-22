@@ -29,5 +29,7 @@ public sealed class FrameIntervalStatsTests
         var off = new FrameIntervalStats(); off.Add(14.0);
         Assert.IsTrue(off.MaxGridError(180) > 1);
         Assert.AreEqual(0, off.VblankHistogram(double.NaN).Count);
+        var tiny = new FrameIntervalStats(); tiny.Add(1.0);
+        Assert.AreEqual(1, tiny.VblankHistogram(180)[0]); Assert.IsTrue(tiny.MaxGridError(180) <= 1000.0 / 180 / 2 + 1e-9);
     }
 }

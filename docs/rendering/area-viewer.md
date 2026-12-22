@@ -224,20 +224,22 @@ Crash Site standing still, the development build, `--kind solo`, 2026-12-22):
 | fixed cap 60, vsync on | 3 vblanks, then episodes of 5-6 vblanks (33 FPS) | 17.9 / 16.7 ms, then 33 / 31 ms |
 | fixed cap 80 / 90 / 100 / 110 / 120 / 140 | 4v (44 FPS) / 4v (50) / 3v+4v (56) / 3v (60) / 3v+2v (62-65) / 2v+3v (75) | 25 / 22 / 22 / 19 / 17 / 14 ms |
 
-Findings. (1) The engine limiter sleeps its full period on top of the frame's work, so an interval is the next vblank
-after `1/cap + work` (work 4-7 ms here); the cap with a 60 FPS mean (the correction converges to 108-114) sits where
-the sum is near the 3rd vblank, and a few percent of the frames fall into the 4th or the 2nd. (2) Vsync is not the cause:
-with vsync off the intervals, the cap and the p95 are the same. (3) The measuring clock adds the rest: a frame whose start
-is woken by the limiter's sleep, not by the vblank, jitters by about 2 ms, so the tick p95 (19 ms) is 1-2 ms above the
-engine's delta p95 and above what is shown, which is on the vblank grid. (4) A cap of 120 (a margin of the sleep before the
-vblank) gives p95 17 ms but 15-20 % of the frames on 2 vblanks and 62-65 FPS, so the mean rises above the cap: no cap
-holds both an exact 60 FPS and p95 16.7 ms, because the limiter does not compensate the work. A fixed cap from the
-vblank grid (`display / (k - 0.5)`, 72) failed: 4.5 vblanks, 40 FPS; a controller balancing long and short intervals
-converged to the same cap (111-113) as the rate correction, so the rate correction stays.
+Reading the table: the vblank bins are the frame-start intervals rounded to the nearest vblank (a callback-to-callback
+time, not a measured presentation time); `delta` is the engine's own frame delta. What the sweep supports: (1) the
+engine limiter's cap sets the interval, and the cap with a 60 FPS mean (the correction converges to 108-114) sits at a
+cliff between the 2-vblank and the 4-vblank plateaus: caps 80-140 move the interval 4v, 4v, 3v+4v, 3v, 3v+2v, 2v+3v. A
+sleep of the full `1/cap` on top of 4-7 ms of work fits those six rows (the sum lands in the 3rd vblank at cap 110) but
+not the fixed cap 60, which gave 3 vblanks and then 5-6, so the limiter's phase against the vblank is not understood
+there. (2) Vsync is not the cause: with vsync off the intervals, the cap in force and the p95 are the same. (3) The
+frame-start clock is jittery within a vblank bin: its p95 (19 ms) is 1-2 ms above the engine delta's (16.7-18.1 ms);
+the cause (sleep wake-up against vblank wake-up) is a hypothesis, no timing of the presentation itself was taken.
+(4) A cap of 120 gives p95 17 ms but 15-20 % of the frames on 2 vblanks and 62-65 FPS, so the mean rises above the
+cap: no cap tried holds both 60 FPS and p95 16.7 ms. A fixed cap from the vblank grid (`display / (k - 0.5)`, 72) failed
+(4.5 vblanks, 40 FPS), and a controller balancing long and short intervals converged to the same cap (111-113) as the
+rate correction, so the rate correction stays.
 
-Target restated: standing at the 60 cap, at least 94 % of the intervals are one frame period (3 vblanks at 180 Hz) and
-the engine-clock p95 is at most one vblank over it (16.7 + 5.6 = 22.2 ms; measured 16.7-18.1 ms). A frame-start p95
-of 16.7 ms plus about 3 ms of wake-up jitter is the practical floor of this limiter; an exact p95 of 16.7 ms needs an
+Target restated (bounded to the measurements above): standing at the 60 cap, at least 94 % of the intervals are one frame period (3 vblanks at 180 Hz) and
+the engine-clock p95 is at most one vblank over it (16.7 + 5.6 = 22.2 ms; measured 16.7-18.1 ms). With this limiter the frame-start p95 stays near 16.7 ms plus about 3 ms; an exact p95 of 16.7 ms needs an
 own limiter that waits for the vblank (a larger change, not built).
 
 ## Independent synthetic checks

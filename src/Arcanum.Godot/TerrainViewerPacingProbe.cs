@@ -50,8 +50,9 @@ public partial class TerrainViewerApp
         ProbeRead();
         if (_probeModes.Length == 0) return;
         var now = PacingNow();
-        if (!double.IsNaN(_probeLastTicks)) _probeTicks.Add((now - _probeLastTicks) * 1000);
-        _probeLastTicks = now; _probeDelta.Add(delta * 1000);
+        // Both clocks start with the second frame, so their windows hold the same frames.
+        if (!double.IsNaN(_probeLastTicks)) { _probeTicks.Add((now - _probeLastTicks) * 1000); _probeDelta.Add(delta * 1000); }
+        _probeLastTicks = now;
         if (_probeWindowStart == 0) _probeWindowStart = now;
         if (now - _probeWindowStart < ProbeSeconds) return;
         var hz = DisplayServer.ScreenGetRefreshRate(DisplayServer.WindowGetCurrentScreen());
