@@ -100,7 +100,7 @@ public partial class ViewerToolsApp
             if (WindowArtSmokeRequested)
             {
                 var found = _mainMenuPanel!._dialog.TexturesForSelfTest();
-                await WindowArtSmokeAsync("dialog-box", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), 
+                await WindowArtSmokeAsync("dialog-box", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(),
                     () => _mainMenuPanel.QuitInArt);
             }
             var no = _mainMenuPanel!.QuitButtonCentreForSelfTest(false) ?? throw new InvalidOperationException("ARC-UI-012 scene flow smoke: no quit box button");
