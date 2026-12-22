@@ -46,8 +46,8 @@ public sealed class ScriptStatTests
         Assert.AreEqual(-120, owner.QueryHeroScriptStat(GameSessionOwner.ScriptStatAlignment));
     }
 
-    // ARC-AI-2753 (AC2): the hero's race and gender innate rules stand before the durable entries in the list the getter folds. The fold of EffectModifiers.Apply (0x4EA6C0) adds, multiplies and bounds without regard to the order
-    // of the changes, so no stat value shows the order; the list EffectDomain.StatChanges builds does, and a rule changing stats 17 and 19 is invented (no installed rule changes the level, none of the four on the alignment is a race or gender rule).
+    // ARC-AI-2753 (AC2): the hero's race and gender innate rules stand before the durable entries in the list the getter folds. The fold of EffectModifiers.Apply (0x4EA6C0) takes the additive changes used here in any order
+    // (only its minimum and maximum bounds, whose unset sentinel is -1, are order-sensitive), so no stat value shows the order; the list EffectDomain.StatChanges builds does, and a rule changing stats 17 and 19 is invented (no installed rule changes the level, none of the four on the alignment is a race or gender rule).
     [TestMethod]
     public void The_innate_rules_of_race_and_gender_come_before_the_durable_entries_in_the_stat_changes()
     {
