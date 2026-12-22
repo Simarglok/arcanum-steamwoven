@@ -259,7 +259,7 @@ def open_paths() -> set[str] | None:
         done = subprocess.run(["lsof", "-n", "-w", "-Fn"], capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.SubprocessError):
         return None
-    if done.returncode > 1 or not done.stdout:  # 1 = some entries unreadable, normal; anything else is a failed run
+    if done.returncode not in (0, 1) or not done.stdout:  # 1 = some entries unreadable, normal; anything else (a signal is negative) is a failed run
         return None
     return {line[1:] for line in done.stdout.splitlines() if line.startswith("n")}
 

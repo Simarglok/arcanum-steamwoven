@@ -9,8 +9,10 @@ judged. work/<TASK> is not handled here: `./arcanum tidy --task` removes it (T1,
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import ctypes
 from dataclasses import dataclass, field
 from datetime import datetime
+import errno
 import fcntl
 import json
 import os
@@ -35,7 +37,7 @@ ISSUE_IN_NAME = re.compile(r"(?<!\d)\d{4,}(?!\d)")
 CODES_ARE_ISSUES_SINCE = "2026-11-12"  # an older code is no issue number (docs/workflow/task-naming.md)
 # The inventory lists every folder it once saw and the audit rules only class them: neither reads the data.
 NOT_READERS = ("docs/workflow/local-data.md", "tools/local_dev/local_audit_rules.json")
-LSOF_FRESH_SECONDS = 5
+RENAME_EXCL = 0x4  # <sys/stdio.h> of macOS
 
 
 class SweepError(Exception):
@@ -125,7 +127,7 @@ def gather(root: Path, fetch: bool) -> World:
 
     def tracked(needles: set[str]) -> str:
         excluded = [f":(exclude){path}" for path in NOT_READERS]
-        return _run(["git", "-C", str(root), "grep", "-h", "-I", "-F", "-f", "-", "origin/main", "--", ".", *excluded],
+        return _run(["git", "-C", str(root), "grep", "-h", "-I", "-i", "-F", "-f", "-", "origin/main", "--", ".", *excluded],
                     ok=(0, 1), text="\n".join(sorted(needles)) + "\n") if needles else ""
 
     return World(issues, texts, _worktree_names(root), tracked)
@@ -143,12 +145,12 @@ def _item(rel: str, rule: str, issues: set[int], subject: str) -> Item:
     if TASK_CODE.fullmatch(name):  # a bare task code is prose about the task; only a path or a quoted name means the folder
         needles = (f"{parent.rpartition('/')[2]}/{name}", f'"{name}"', f"'{name}'")
         # archive/<TASK>/final/ stays, so naming it holds nothing back
-        after = r"(?!/final\b)" if rule == "R4" else ""
+        after = r"(?!/final(?:[/\s`\"'),;]|$))" if rule == "R4" else ""
         pattern = rf"{re.escape(needles[0])}(?![\w-]){after}|[\"']{re.escape(name)}[\"']"
     else:
         needles = (name,)
         pattern = rf"(?<![\w-]){re.escape(name)}(?![\w-])"
-    return Item(rel, rule, tuple(sorted(issues)), re.compile(pattern), needles)
+    return Item(rel, rule, tuple(sorted(issues)), re.compile(pattern, re.IGNORECASE), needles)  # the disk ignores case
 
 
 def _names(folder: Path) -> list[str]:
@@ -200,11 +202,11 @@ def candidates(local: Path, rules: local_audit.Rules, registry: list[dict] | Non
         if row.get("location") == "pipeline" and found:
             folder, _, below = row["file"].partition("/")
             if folder in BATCH_FOLDERS:  # one batch has the same name in all three
-                owners.setdefault(below.split("/")[0], set()).add(int(found[1]))
+                owners.setdefault(below.split("/")[0].casefold(), set()).add(int(found[1]))
     for folder in BATCH_FOLDERS:
         for name in _names(local / UI / folder):
             rel = f"{UI}/{folder}/{name}"
-            issues = {int(number) for number in ISSUE_IN_NAME.findall(name)} | owners.get(name, set())
+            issues = {int(number) for number in ISSUE_IN_NAME.findall(name)} | owners.get(name.casefold(), set())
             if issues:
                 items.append(_item(rel, "R6", issues, rel))
             else:
@@ -217,8 +219,8 @@ def only_accepted_copies(local: Path, registry: list[dict] | None) -> set[str]:
     rows = [row for row in registry or () if row["status"] == "final"]
     archive = local / UI / "archive"
     kept = {(row["task"], row["sha256"]) for row in rows if row.get("location") != "pipeline"
-            and row["file"].startswith("final/") and (archive / row["task"] / row["file"]).is_file()}
-    return {f"{UI}/{row['file']}" if row.get("location") == "pipeline" else f"{UI}/archive/{row['task']}/{row['file']}"
+            and row["file"].casefold().startswith("final/") and (archive / row["task"] / row["file"]).is_file()}
+    return {(f"{UI}/{row['file']}" if row.get("location") == "pipeline" else f"{UI}/archive/{row['task']}/{row['file']}").casefold()
             for row in rows if row.get("location") == "pipeline" or (row["task"], row["sha256"]) not in kept}
 
 
@@ -273,7 +275,7 @@ def _refusal(item: Item, local: Path, world: World, tracked: str, accepted: set[
     if item.named.search(tracked):
         return "a tracked file on origin/main names it"
     for path in accepted:
-        if path == item.rel or path.startswith(item.rel + "/"):
+        if (path + "/").startswith(item.rel.casefold() + "/"):
             return "holds the only copy of an image marked final (R3)"
     if item.rule == "R5" and not tidy._archive_holds_image(local.parent, local / UI / "archive" / item.rel.rpartition("/")[2], local / item.rel):
         return "archive/<TASK>/ holds no image: the archive copy is the record (R5)"
@@ -343,6 +345,42 @@ def _target(local: Path, rel: str) -> Path:
     return target
 
 
+def _rename(source: Path, target: Path) -> None:
+    """A rename that never replaces an existing path and never leaves the disk (macOS renamex_np)."""
+    call = getattr(ctypes.CDLL(None, use_errno=True), "renamex_np", None)
+    if call is None:
+        raise OSError(errno.ENOTSUP, "no exclusive rename on this system")
+    call.argtypes, call.restype = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint), ctypes.c_int
+    if call(os.fsencode(source), os.fsencode(target), RENAME_EXCL) != 0:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code))
+
+
+def _add_row(manifest: int, row: str) -> None:
+    data = row.encode("utf-8", "surrogateescape")
+    if os.write(manifest, data) != len(data):
+        raise OSError(errno.ENOSPC, "short write")
+    os.fsync(manifest)
+
+
+def _undo(manifest: int, length: int, row: str, source: Path, target: Path, rel: str, to: str) -> str:
+    """After a failed row: the path goes back and the row goes away; a path made anew at the old place keeps both."""
+    try:
+        _rename(target, source)
+    except OSError as error:
+        try:
+            os.ftruncate(manifest, length)
+            _add_row(manifest, row)
+        except OSError:
+            pass  # the message names the place
+        return f"local/{rel} could not go back ({error.strerror}) and is at local/{to}"
+    try:
+        os.ftruncate(manifest, length)
+    except OSError:
+        return f"local/{rel} is back in place, but its row may still be in the manifest"
+    return f"local/{rel} is back in place"
+
+
 def _cell(value: str) -> str:
     return re.sub(r"[\t\r\n]", " ", value)
 
@@ -357,50 +395,48 @@ def apply_moves(main: Path, plan: Plan, world: World, now: float) -> tuple[list[
         raise SweepError("local/trash or its manifest is a link")
     trash.mkdir(exist_ok=True)
     lines, failed = [], 0
-    with (trash / MANIFEST).open("a+", encoding="utf-8") as manifest:
+    manifest = os.open(trash / MANIFEST, os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o644)
+    try:
         try:
             fcntl.flock(manifest, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as error:
             raise SweepError("another sweep is running") from error
-        manifest.seek(0)
-        first = manifest.readline()
-        if not first:
-            manifest.write(HEADER)
-            manifest.flush()
-        elif first != HEADER:
-            raise SweepError(f"local/trash/{MANIFEST} has another header")
-        busy: set[str] = set()
-        asked = float("-inf")
+        length = os.fstat(manifest).st_size
+        if length == 0:
+            _add_row(manifest, HEADER)
+        elif os.pread(manifest, len(HEADER), 0) != HEADER.encode() or os.pread(manifest, 1, length - 1) != b"\n":
+            raise SweepError(f"local/trash/{MANIFEST} has another header or a cut last row")
         for move in plan.moves:
             rel = move.item.rel
             source = local / rel
-            if time.monotonic() - asked > LSOF_FRESH_SECONDS:  # the state may have changed since the plan
-                held = world.open_paths()
-                if held is None:
-                    raise SweepError("lsof cannot say which files are open; the moves so far are in the manifest")
-                busy, asked = _ancestors(held), time.monotonic()
             usage = local_audit.measure(source, now)
-            if not _plain(local, rel) or usage.unreadable or str(source).casefold() in busy or now - usage.last_write < RULE_DAYS[move.item.rule] * DAY:
+            held = world.open_paths()  # after the slow measurement and for every move: the state may have changed
+            if held is None:
+                raise SweepError("lsof cannot say which files are open; the moves so far are in the manifest")
+            if (not _plain(local, rel) or usage.unreadable or str(source).casefold() in _ancestors(held)
+                    or now - usage.last_write < RULE_DAYS[move.item.rule] * DAY):
                 lines.append(f"kept local/{rel}: changed or opened just before the move")
                 continue
-            target = None
             try:
                 target = _target(local, rel)
-                os.rename(source, target)  # one disk only: a rename across disks fails, it never copies
+                _rename(source, target)
             except (OSError, SweepError) as error:
                 failed += 1
                 lines.append(f"FAILED local/{rel}: {getattr(error, 'strerror', None) or error}")
                 continue
             to = target.relative_to(local).as_posix()
-            row = [f"local/{rel}", f"local/{to}", str(usage.size), move.item.rule, move.evidence, time.strftime("%Y-%m-%d", time.localtime(now))]
+            day = time.strftime("%Y-%m-%d", time.localtime(now))
+            row = "\t".join(map(_cell, [f"local/{rel}", f"local/{to}", str(usage.size), move.item.rule, move.evidence, day])) + "\n"
+            length = os.fstat(manifest).st_size
             try:
-                manifest.write("\t".join(map(_cell, row)) + "\n")
-                manifest.flush()
-                os.fsync(manifest.fileno())
+                _add_row(manifest, row)
             except OSError as error:
-                os.rename(target, source)  # no move without its row
-                raise SweepError(f"the manifest cannot be written ({error.strerror}); local/{rel} is back in place") from error
+                raise SweepError(f"the manifest cannot be written ({error.strerror}); {_undo(manifest, length, row, source, target, rel, to)}") from error
             lines.append(f"moved local/{rel} -> local/{to}")
+    except OSError as error:
+        raise SweepError(f"local/trash/{MANIFEST}: {error.strerror}") from error
+    finally:
+        os.close(manifest)
     return lines, failed
 
 

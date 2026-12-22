@@ -42,7 +42,7 @@ updated.
 R6 and R8 let go from the main checkout's `local/`: one line per move with size, rule and evidence. It is a dry run
 unless `--apply`, which renames each path to `local/trash/<same path below local/>` and adds its row (from, to, size in
 bytes, rule, evidence, date) to `local/trash/MANIFEST.tsv`. It is the only tool that writes `local/trash/`. A rename
-works on one disk only and never copies; nothing is deleted (R10). A second move of the same path gets the ending `~2`.
+works on one disk only, never copies and never replaces a path; nothing is deleted (R10). A second move of the same path gets the ending `~2`.
 R1 has no part here: `./arcanum tidy --task` removes `work/<TASK>` ([T1](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)),
 and `./arcanum tidy --scratch` removes orphan Claude scratch folders (T3).
 

@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import local_sweep
+from tools.local_dev import local_sweep, tidy
 from tools.local_dev.local_audit import Rule, Rules
 from tools.local_dev.local_sweep import Issue, SweepError, World
 
@@ -193,28 +193,69 @@ class SweepTests(unittest.TestCase):
         self.assertEqual(before, self.files())
 
     def test_a_path_opened_after_the_plan_stays(self):
-        world, answers = self.world(), [set(), {str(self.local / "res3000/a.bin")}]
-        world.open_paths = lambda: answers.pop(0)
+        world, answers = self.world(), [set(), set(), {str(self.local / f"{UI}/archive/ARC-UI-2000/composite/a.png")}, set(), set()]
+        world.open_paths = lambda: answers.pop(0)  # the plan, then once per move
         _, lines = local_sweep.sweep(self.main, RULES, world, NOW, True)
-        self.assertTrue((self.local / "res3000/a.bin").is_file())
+        self.assertTrue((self.local / f"{UI}/archive/ARC-UI-2000/composite/a.png").is_file())
+        self.assertEqual([], answers)
         self.assertIn("moved 3, failed 0", lines[-1])
 
     def test_another_disk_fails_the_move_and_keeps_the_path(self):
         before = self.files()
-        with mock.patch.object(local_sweep.os, "rename", side_effect=OSError(errno.EXDEV, "Cross-device link")):
+        with mock.patch.object(local_sweep, "_rename", side_effect=OSError(errno.EXDEV, "Cross-device link")):
             code, lines = self.run_sweep(True)
         after = self.files()
         self.assertEqual(local_sweep.HEADER, after.pop("trash/MANIFEST.tsv"))
         self.assertEqual((1, before), (code, after))
         self.assertIn("moved 0, failed 4", lines[-1])
 
+    def fail_fsync(self, before=lambda: None):
+        """fsync works for the header and fails for the first row, after `before` ran."""
+        calls = []
+
+        def fsync(_):
+            calls.append(1)
+            if len(calls) == 2:
+                before()
+                raise OSError(errno.ENOSPC, "No space")
+        return mock.patch.object(local_sweep.os, "fsync", fsync)
+
     def test_a_move_without_its_row_is_undone(self):
         before = self.files()
-        with mock.patch.object(local_sweep.os, "fsync", side_effect=OSError(errno.ENOSPC, "No space")), self.assertRaises(SweepError):
+        with self.fail_fsync(), self.assertRaisesRegex(SweepError, "is back in place"):
             self.run_sweep(True)
         after = self.files()
-        after.pop("trash/MANIFEST.tsv")
+        self.assertEqual(local_sweep.HEADER, after.pop("trash/MANIFEST.tsv"))
         self.assertEqual(before, after)
+
+    def test_an_undo_never_replaces_a_path_made_anew(self):
+        with self.fail_fsync(lambda: self.put("res3000/a.bin", text="anew")), self.assertRaisesRegex(SweepError, "is at local/trash/res3000"):
+            self.run_sweep(True)
+        after = self.files()
+        self.assertEqual(("anew", "x" * 5000), (after["res3000/a.bin"], after["trash/res3000/a.bin"]))
+        rows = after["trash/MANIFEST.tsv"].splitlines()
+        self.assertEqual(2, len(rows))
+        self.assertTrue(rows[1].startswith("local/res3000\tlocal/trash/res3000\t"))
+
+    def test_a_target_made_at_the_last_moment_is_not_replaced(self):
+        taken = self.put("trash/taken", text="other")
+        with mock.patch.object(local_sweep, "_target", return_value=taken):
+            code, lines = self.run_sweep(True)
+        self.assertEqual((1, "other"), (code, taken.read_text()))
+        self.assertIn("moved 0, failed 4", lines[-1])
+        empty = self.local / "trash/empty"
+        empty.mkdir()
+        with self.assertRaises(FileExistsError):
+            local_sweep._rename(self.local / "res3000", empty)
+
+    def test_names_are_compared_as_the_disk_does(self):
+        self.texts = {9: "local/RES3000/a.bin"}
+        self.tracked = "archive/ARC-UI-2000/final-old/a.png"
+        self.assertEqual("open issue #9 names it", self.reason("res3000"))
+        self.assertIn("tracked file", self.reason(f"{UI}/archive/ARC-UI-2000/composite"))
+        for text in ("archive/ARC-UI-2000/final/a.png", "archive/ARC-UI-2000/final", "`archive/ARC-UI-2000/final`"):
+            self.tracked = text
+            self.assertIn(f"{UI}/archive/ARC-UI-2000/composite", self.planned(), text)
 
     def test_a_foreign_manifest_a_linked_trash_and_a_running_sweep_stop_it(self):
         self.put("trash/MANIFEST.tsv", text="other\n")
@@ -263,8 +304,13 @@ class GatherTests(unittest.TestCase):
             self.assertEqual({1: Issue(True, 0.0, "2026-12-01"), 2: Issue(False, DAY, "2026-12-01")}, world.issues)
             self.assertIn("res3000", world.open_issue_texts[1])
             self.assertEqual(("space", "refs/heads/arc-ui-3000-x"), world.workspaces)
-            self.assertEqual("uses res3000\n", world.tracked({"res3000", "res3001"}))
+            self.assertEqual("uses res3000\n", world.tracked({"RES3000", "res3001"}))
             self.assertEqual("", world.tracked({"nothing-here"}))
+
+    def test_an_lsof_that_was_killed_is_no_answer(self):
+        for code, answer in ((0, {"/a"}), (1, {"/a"}), (2, None), (-9, None)):
+            with mock.patch.object(tidy.subprocess, "run", return_value=subprocess.CompletedProcess([], code, "n/a\n", "")):
+                self.assertEqual(answer, tidy.open_paths(), code)
 
     def test_a_failed_command_stops_the_sweep(self):
         for command in (["false"], ["/no/such/tool"]):
