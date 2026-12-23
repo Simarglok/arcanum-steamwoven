@@ -123,7 +123,7 @@ public partial class ViewerToolsApp
                 require(view._ghost.Size.IsEqualApprox(picture!.GetSize()) && view._ghost.Position.DistanceTo(pointer - hot) < 0.01f, $"the {name} picture is {picture.GetSize()} with the pointer at {hot} (got {view._ghost.Size} at {view._ghost.Position})");
                 if (name == "large") require(!ReferenceEquals(picture, icon) && picture.GetSize().X * picture.GetSize().Y > HotkeyBarRules.IconSize * HotkeyBarRules.IconSize, $"the large item's picture is not its slot's icon ({picture.GetSize()})");
                 if (!fromPane) require(view.IconForSelfTest(Slot) is null && _hotkeyDrag is not null, "the slot is empty while its entry is dragged");
-                if (item) { require(view._ghost.GetParent() == view && view._ghost.TextureFilter == CanvasItem.TextureFilterEnum.Inherit, "an item's picture is drawn in the bar with its filter"); if (_cursorShown is not null) require(_cursorAtCorner && !_cursorBlank, $"the cursor art's top-left is on the pointer for the {name} entry"); }
+                if (item) { require(view._ghost.GetParent() == view && view._ghost.TextureFilter == CanvasItem.TextureFilterEnum.ParentNode, "an item's picture is drawn in the bar with its filter"); if (_cursorShown is not null) require(_cursorAtCorner && !_cursorBlank, $"the cursor art's top-left is on the pointer for the {name} entry"); }
                 else
                 {
                     RequireIconOnPointer(view, name, require);

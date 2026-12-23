@@ -242,7 +242,7 @@ public partial class AreaHotkeyBarView : Control
         Node home = dragging && asPointer ? _ghostLayer : this;
         if (_ghost.GetParent() != home) { _ghost.GetParent().RemoveChild(_ghost); home.AddChild(_ghost); }
         // A canvas layer cuts the filter the bar's strip hands down (Linear at a fractional scale), so the icon takes it by name.
-        _ghost.TextureFilter = home == this ? TextureFilterEnum.Inherit : InheritedFilter();
+        _ghost.TextureFilter = home == this ? TextureFilterEnum.ParentNode : InheritedFilter();
         _ghost.Texture = icon;
         _ghost.Visible = dragging && icon is not null;
         if (_ghost.Visible) FollowPointer();
@@ -295,8 +295,8 @@ public partial class AreaHotkeyBarView : Control
 
     private TextureFilterEnum InheritedFilter()
     {
-        for (Node? node = this; node is CanvasItem item; node = node.GetParent()) if (item.TextureFilter != TextureFilterEnum.Inherit) return item.TextureFilter;
-        return TextureFilterEnum.Inherit;
+        for (Node? node = this; node is CanvasItem item; node = node.GetParent()) if (item.TextureFilter != TextureFilterEnum.ParentNode) return item.TextureFilter;
+        return TextureFilterEnum.ParentNode;
     }
 
     // The pointer is at the picture's hot point (HotkeyBarRules.DragPicture).
