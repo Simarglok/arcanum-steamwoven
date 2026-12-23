@@ -1414,6 +1414,23 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual(114, SteamwovenKitTable.MasterOf(32));
     }
 
+    /// <summary>ARC-UI-5414: the loot and barter windows hold the hero's doll parts, and lay them with the hero's toggle on the doll at the places art 341 paints them, none on the bag.</summary>
+    [TestMethod]
+    public void The_heros_doll_frames_belong_to_the_doll_view_of_the_loot_and_barter_windows()
+    {
+        var parts = SteamwovenKitTable.HeroDollParts(true);
+        // The original's places, each part within half a unit of its own (the part's rim against the original's).
+        var original = new[] { (Id: "fixture.name_pit", X: 404, Y: 24), (Id: "fixture.doll_pit", X: 356, Y: 101), (Id: "fixture.weapon_frame", X: 369, Y: 311), (Id: "fixture.shield_frame", X: 594, Y: 311) };
+        CollectionAssert.AreEqual(original.Select(part => part.Id).ToArray(), parts.Select(part => part.Id).ToArray());
+        foreach (var (part, at) in parts.Zip(original)) Assert.IsTrue(Math.Abs(part.X - at.X) < 0.5f && Math.Abs(part.Y - at.Y) < 0.5f, $"{part}");
+        Assert.AreEqual(0, SteamwovenKitTable.HeroDollParts(false).Count);
+        foreach (var window in new[] { SteamwovenKitWindow.Loot, SteamwovenKitWindow.Barter, SteamwovenKitWindow.BarterFollower })
+            CollectionAssert.IsSubsetOf(parts.Select(part => part.Id).ToArray(), SteamwovenKitTable.FixturesOf(window).ToArray(), window.ToString());
+        // The doll and its corner frames move with the worn slots; art 341 is 341 units wide from its place.
+        Assert.IsTrue(original.Skip(1).Zip(new[] { 8, 21, 246 }).All(pair => pair.First.X == pair.Second + AreaHeroDollToggle.Offset));
+        Assert.AreEqual((AreaHeroDollToggle.Cover.X, AreaHeroDollToggle.Cover.X + 341), (SteamwovenKitTable.HeroDollLeft, SteamwovenKitTable.HeroDollRight));
+    }
+
     [TestMethod]
     public void Each_covered_window_names_the_fixtures_it_draws_and_no_other()
     {
