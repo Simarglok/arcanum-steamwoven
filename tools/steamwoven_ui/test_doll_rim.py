@@ -101,8 +101,9 @@ class DollRimTests(unittest.TestCase):
 
     def test_a_shadow_sweeps_to_its_reach(self) -> None:
         out = doll_rim.cast_shadow([0b1000 << 4 if y == 5 else 0 for y in range(20)], 30, 20, (6.0, 6.0), 0)
-        dark = {(i % 30, i // 30) for i, a in enumerate(out) if a > 0}
-        self.assertEqual(dark, {(7 + t, 5 + t) for t in range(7)})
+        dark = {(i % 30 - 7, i // 30 - 5) for i, a in enumerate(out) if a > 0}
+        self.assertTrue(all(x >= 0 and y >= 0 and x * x + y * y <= 7 * 7 for x, y in dark), dark)
+        self.assertEqual((max(x for x, _ in dark), max(y for _, y in dark)), (6, 5))
         self.assertAlmostEqual(out[5 * 30 + 7], doll_rim.SHADOW_DARK[0])
 
     def test_the_small_part_holds_the_frames_at_0_66_with_the_longer_shadow(self) -> None:

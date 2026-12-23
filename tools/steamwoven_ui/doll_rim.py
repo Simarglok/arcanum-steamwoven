@@ -44,7 +44,8 @@ GAIN_LIMITS = (0.6, 1.8)  # the curls' gain to the original's mean colour, per c
 COLOUR_REACH = 6.0  # units along the wire over which the original's colour is averaged
 LIP = (1.0, 1.0)  # units: how far the dark brown underside shows right and down of the wire
 LIP_COLOUR = (52.0, 30.0, 8.0)
-SHADOW_CAST = (4.7, 3.9)  # units: how far the shadow reaches right and down of the brass
+SHADOW_CAST = (4.95, 4.25)  # units: how far the shadow reaches right and down of the brass, as the half axes of an ellipse...
+SHADOW_FAN = (20.0, 30.0, 40.0, 50.0, 65.0)  # ...along these angles (degrees down from the right): the original's is as deep under a slanting rim as beside an upright one
 SHADOW_DARK = (0.86, 0.62)  # its alpha next to the brass and at the end of its reach
 SHADOW_BLUR = 0.55  # units: the radius of the two box blurs that soften it
 CURL_FADE = 5.0  # units over which a curl's old rim passes into the wire
@@ -59,7 +60,7 @@ SMALL_ID = "fixture.doll_small"
 SMALL_BOX = (60, 176, 240, 205)  # in window units: x, y, width, height
 SMALL_CORNER = (62.6, 178.15)  # where the doll's box (8, 101 of art 223) stands in those copies, in window units
 SMALL_HALF = 0.88  # art units: half the wire's thickness there
-SMALL_CAST = (5.0, 7.9)  # art units: the reach of the shadow the original paints there (3.3 and 5.2 window units)
+SMALL_CAST = (5.3, 8.6)  # art units: the same for the shadow the original paints there (3.3 window units right, 5.2 down)
 
 Point = tuple[float, float]
 
@@ -274,13 +275,13 @@ def old_grain(master: pngio.Image, part: Doll, wire: Wire, kx: float, ky: float)
 
 # ---------------------------------------------------------------- the shadow
 def cast_shadow(solid: list[int], width: int, height: int, reach: tuple[float, float], blur: int) -> list[float]:
-    """The soft shadow (alpha per pixel) of a silhouette given as one integer per row (bit x = pixel x): the silhouette swept to `reach` px right and down, paler with the distance, then box-blurred twice."""
+    """The soft shadow (alpha per pixel) of a silhouette given as one integer per row (bit x = pixel x): the silhouette swept to the `reach` (px right and down) along SHADOW_FAN, paler with the distance, then box-blurred twice."""
     out = [0.0] * (width * height)
     steps = max(int(max(reach) + 0.5), 1)
     seen = [0] * height
     full = (1 << width) - 1
-    for t in range(steps + 1):
-        sx, sy = int(reach[0] * t / steps + 0.5), int(reach[1] * t / steps + 0.5)
+    for t, angle in ((t, math.radians(angle)) for t in range(steps + 1) for angle in SHADOW_FAN):
+        sx, sy = int(reach[0] * math.cos(angle) * t / steps + 0.5), int(reach[1] * math.sin(angle) * t / steps + 0.5)
         alpha = SHADOW_DARK[0] + (SHADOW_DARK[1] - SHADOW_DARK[0]) * t / steps
         for y in range(sy, height):
             bits = (solid[y - sy] << sx) & full
