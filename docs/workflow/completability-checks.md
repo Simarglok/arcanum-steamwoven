@@ -48,7 +48,7 @@ every script was searched). The scripts are among the 29 the inventory lists as 
 | 1124:1, 1124:2 | dlg 1735 | only 4 is reachable (dlg 1739): no file with an entry offers or accepts the quest |
 | 1131:6 | scr 2133 | 1, 2 and 4 are reachable |
 
-Quest 1066 is only read; the dead-end report (#5364) judges it.
+Quest 1066 is only read: see the [dead-end report](#dead-end-report-arc-script-5364).
 
 ### Differences from the inventory
 
@@ -103,3 +103,42 @@ record that stops, 5 are never shown.
 Not covered: whether a talk reaches a record, the female hero's lines, the steps inside a generated talk (trainer, healer, rumor, directions, newspaper) beyond its first screen, whether an installed NPC would join, wait or attack (the holder agrees to follow, waits when a
 response unwaits it, holds a healing item and never turns on the hero by itself), and where a teleport leads (the stage takes every one unchecked). A `record-stops` line names the first refusal of its record only: another damaged reply of the same record shows when the first is
 mended (#5413).
+
+## Dead-end report (ARC-SCRIPT-5364)
+
+`DeadEndsRealDataTests`, about 25 s plus the build (it runs the dialog walk for the blocked replies); the synthetic tests are `DeadEndsTests`.
+
+```sh
+DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/Arcanum.Presentation.Tests \
+  --filter "FullyQualifiedName~DeadEndsRealDataTests" -v q --nologo --logger "console;verbosity=detailed"
+```
+
+`DeadEnds` lists, and the test pins:
+
+- **`quest-only-read QUEST`**: a script or dialog file tests the quest and nothing in the module writes it. Verdict: data.
+- **`quest-state-never-written QUEST:STATE`**: a test a root can reach asks for a state no reachable setter gives. `+` marks a test for "at least" (`qa`); `game-wide` marks a test of the shared state (condition 7). The states the game gives by itself count as
+  given: the hero's quest starts unknown (0), the shared one accepted (2) and follows the hero's completion or botch, and a quest a script completed for everyone becomes "completed by another" (5) for the hero (ledger QL2, SQ2, SQ7, SQ17). Verdict: data.
+- **`dialog-no-way-out FILE:RECORD`**: some hero (either gender, intelligence 1 to 20; the entry names them) can never leave the talk from this record, even when every condition answers well. Ways out: a response of 0 or a script line, an operation or a window that ends
+  the talk, and the game's own farewell when no reply is offered (every reply has a condition, or none is for this hero). Only the first five replies count, and a reply may lead to a player's record, as in the original (0x416AB0, 0x414E60). Verdict: data.
+- **`dialog-no-way-out-steamwoven FILE:RECORD`**: the same, but only because Steamwoven blocks the replies that lead out (`response-blocked` and `response-target-stops` of the dialog walk). Verdict: a defect; the entry names its issue and the blocked replies.
+
+The count `dialog-records-exit-only-on-condition` is no finding: in these records some hero stays as long as the conditions of the replies answer against them. Whether they can is not checked.
+
+Result: 151 quests read, 155 written; 1 quest only read, 17 states never written, 0 records without a way out in the data, 39 without one in Steamwoven.
+
+| Finding | Verdict |
+| --- | --- |
+| 1066 (dlg 1305) | Data: one dialog file tests the quest, no script or dialog file sets it |
+| 1006:3, 1007:3, 1124:2 | Data: the setters are the unreached ones of [Known data facts](#known-data-facts) |
+| 1022:1, 1043:1, 1111:1, 1134:1 | Data: the quest is never only "mentioned"; the reachable setters start at 2 |
+| 1041:3, 1138:3 | Data: the quest has no "achieved" step; the setters give 1, 2, 4 and 6 |
+| 1118:6, 1125:6, 1126:6, 1127:6, 1129:6 | Data: no setter botches the quest |
+| 1112:5, 1114:5, 1137:5+ | Data: "completed by another" needs the shared state completed before the hero completes the quest, and no script does that for these quests |
+| 28 records of 1046, 1074, 1089, 1620, 1646, 1761 and 2343 | Defect [#5413](https://github.com/Simarglok/arcanum-steamwoven/issues/5413). In 1046:552 and 1646:326 the only reply joins the party at a node that is a player's record; the original takes it as a line |
+| 7 records of 2194 | Defect [#5411](https://github.com/Simarglok/arcanum-steamwoven/issues/5411) |
+| 4 records of 1066, 1270 and 1352 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410) |
+
+A test that never holds only keeps its own branch closed; the quest's other states are not affected.
+
+Not covered: whether a talk reaches the record, whether a condition on the only way out can hold, the nodes inside a generated talk (trainer, rumor and the like count by the reply's own response), a join, unwait or lesson the NPC refuses (the check follows the hero who is accepted), and a
+hero's intelligence above 20.
