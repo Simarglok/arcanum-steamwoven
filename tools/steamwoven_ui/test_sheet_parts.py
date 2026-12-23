@@ -1,6 +1,7 @@
 """ARC-UI-3321: the sheet's solid fixtures cut from the HD frame: places, sizes, the cut rule on a synthetic frame (no game pixel)."""
 from __future__ import annotations
 
+import functools
 import math
 import tempfile
 import unittest
@@ -10,6 +11,12 @@ from tools.steamwoven_ui import build_kit, fixtures, label_parts, pngio, sheet_p
 
 
 def frame_with_parts() -> pngio.Image:
+    """An own copy of the synthetic frame, which is drawn once."""
+    return pngio.Image(3200, 1600, bytearray(frame_bytes()))
+
+
+@functools.lru_cache(maxsize=1)
+def frame_bytes() -> bytes:
     """A 3200 x 1600 frame: dark wood with horizontal grain, and in each part's box a brass disc (a black pit in it) with a cast shadow down and to the right."""
     image = pngio.Image.blank(3200, 1600, (70, 52, 38, 255))
     for y in range(1600):
@@ -32,7 +39,7 @@ def frame_with_parts() -> pngio.Image:
                     image.data[i:i + 3] = bytes((2, 2, 2))
                 elif r < radius:
                     image.data[i:i + 3] = bytes((170, 125, 55))
-    return image
+    return bytes(image.data)
 
 
 class SheetPartTests(unittest.TestCase):
