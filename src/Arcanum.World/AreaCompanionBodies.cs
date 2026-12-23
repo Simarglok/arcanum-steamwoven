@@ -133,6 +133,7 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
         group.ProwlingTraining = live.ProwlingTraining;
         group.Extra = live.WithAiMovers;
         group.Passages = live.Passages;
+        group.PlannedStepPassesNewPieces = () => session.Rules.Navigation.PlannedStepPassesNewPieces;
         group.StepDoors = live.StepDoors;
         group.StepTrap = live.TrapSpottedOn;
         Group = group;

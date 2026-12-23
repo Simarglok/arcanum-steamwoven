@@ -1112,7 +1112,7 @@ public sealed class AreaAiRouteTests
 
     // ---- ARC-DEV-170 (B06): the unforced pass, the routine of a leaderless NPC ----
 
-    private static int Walk(Scene scene, Func<bool> done, int limit = 2000)
+    internal static int Walk(Scene scene, Func<bool> done, int limit = 2000)
     {
         var frames = new Arcanum.World.FrameStep(scene.Session, AreaAiTestSteps.NoAi).WithAi(scene.Host);
         var n = 0;
