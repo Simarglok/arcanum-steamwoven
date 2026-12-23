@@ -222,21 +222,23 @@ public sealed class NpcEffectStateTests
 
     /// <summary>ARC-WORLD-5360: the poison and resting timers read an NPC's life under the list its data stores as they do under the same list the session holds: damage near or past the bare maximum neither kills it nor stops its ticks.</summary>
     [TestMethod]
-    [DataRow(27)]
-    [DataRow(35)]
+    [DataRow(27)] // the 13 ticks pass the bare maximum (28 at this poison level)
+    [DataRow(32)] // past it from the start; the ticks leave 3 of 48
     public void The_life_timers_count_a_stored_list_the_session_does_not_hold(int damage)
     {
         var tough = new SessionEffectDefinition(80, [Special(0, 20)]);
+        var slow = new SessionEffectDefinition(158, [new(EffectAttributeKind.Stat, 11, EffectChangeOperator.Add, -2)]);
         var entry = new SessionEffect(tough.Number, EffectCause.Background);
-        (LifeState State, bool Dead) Run(bool held)
+        (LifeState Poisoned, LifeState Rested, bool Dead) Run(bool held)
         {
             using var owner = Create();
             owner.NpcEffectRules = number => number == tough.Number ? tough : null;
             var wolf = Target(stored: [entry]);
             if (held)
             {
-                Ok(owner.AddNpcEffect(owner.Version, wolf, Weak, EffectCause.Item), 1);
-                Ok(owner.RemoveNpcEffect(owner.Version, wolf, Weak.Number), 1);
+                // A speed change only: it moves no maximum, so it leaves no damage behind.
+                Ok(owner.AddNpcEffect(owner.Version, wolf, slow, EffectCause.Item), 1);
+                Ok(owner.RemoveNpcEffect(owner.Version, wolf, slow.Number), 1);
             }
             Assert.AreEqual(held, owner.QueryNpcEffects(wolf)!.Recorded);
             Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyDamage(owner.Version, wolf, new LifeDamage { HitPoints = damage, Poison = 100 }).Disposition);
@@ -251,14 +253,15 @@ public sealed class NpcEffectStateTests
             }
             Pass(5_000, 40);
             Assert.IsFalse(Status(owner, wolf).IsDead, "the poison ticks do not kill it");
-            Assert.AreNotEqual(damage, owner.QueryLife(wolf).View!.Record.State.HitPointDamage, "the ticks ran");
+            var poisoned = owner.QueryLife(wolf).View!.Record.State;
+            Assert.AreEqual(damage + 13, poisoned.HitPointDamage, "thirteen ticks of one point");
             Pass(3_600_000, 30);
             var life = owner.QueryLife(wolf).View!;
-            return (life.Record.State, life.Status.IsDead);
+            return (poisoned, life.Record.State, life.Status.IsDead);
         }
         var held = Run(held: true);
         Assert.AreEqual(held, Run(held: false));
-        Assert.AreEqual((0, false), (held.State.HitPointDamage, held.Dead), "it rested to full");
+        Assert.AreEqual((0, false), (held.Rested.HitPointDamage, held.Dead), "it rested to full");
     }
 
     /// <summary>ARC-WORLD-5360: a list adopted while no rules were set (a save from before the rules were) takes them when they are set; a number the tables do not know, and a rule the list has, stay.</summary>
