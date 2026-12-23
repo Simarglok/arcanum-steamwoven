@@ -15,7 +15,7 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class DialogItemTakeCensusRealDataTests
 {
-    private const int NameField = 21, ScriptsField = 31, ItemFlagsField = 36, FirstItemType = 5, LastItemType = 14, NoDrop = 0x20;
+    private const int NameField = 21, ScriptsField = 31, ItemFlagsField = 36, FirstItemType = 5, LastItemType = 14, NpcType = 16, NoDrop = 0x20;
 
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void The_items_the_installed_replies_take_from_the_party()
@@ -53,14 +53,29 @@ public sealed class DialogItemTakeCensusRealDataTests
             var marks = string.Join(" ", points.Concat(((Field(ItemFlagsField)?.Number ?? 0) & NoDrop) != 0 ? new[] { "no-drop" } : []));
             found[((int)name, item.Type, marks)] = found.GetValueOrDefault(((int)name, item.Type, marks)) + 1;
         }
-        foreach (var number in catalog.PrototypeNumbers.Order()) if (Prototype(number) is { } prototype) Item(prototype, null);
+        // The NPCs with a transfer script (32), which could decline the item.
+        var gates = new SortedDictionary<int, int>();
+        void Gate(WorldObject critter, WorldObject? prototype)
+        {
+            if (critter.Type != NpcType) return;
+            foreach (var slot in ((critter.Fields.GetValueOrDefault(ScriptsField) ?? prototype?.Fields.GetValueOrDefault(ScriptsField))?.Elements ?? []).Where(e => e.Words.Count == 3 && e.Words[2] > 0 && e.Key == Arcanum.Session.SessionScriptPoint.Transfer))
+                gates[(int)slot.Words[2]] = gates.GetValueOrDefault((int)slot.Words[2]) + 1;
+        }
+        foreach (var number in catalog.PrototypeNumbers.Order()) if (Prototype(number) is { } prototype) { Item(prototype, null); Gate(prototype, null); }
         foreach (var map in catalog.Maps)
-            foreach (var item in catalog.ReadMobiles(map).Objects) Item(item, item.PrototypeNumber is { } number ? Prototype(number) : null);
+            foreach (var item in catalog.ReadMobiles(map).Objects) { var own = item.PrototypeNumber is { } number ? Prototype(number) : null; Item(item, own); Gate(item, own); }
+        foreach (var (script, count) in gates) report.Add($"npc transfer script {script}: {count}");
         foreach (var ((name, type, marks), count) in found) report.Add($"item: name {name} fields {names[name]} type {type} [{marks}] objects {count}");
         foreach (var name in names.Keys.Where(n => found.Keys.All(k => k.Name != n))) report.Add($"no item: name {name} fields {names[name]}");
         foreach (var group in found.Keys.GroupBy(k => k.Type).OrderBy(g => g.Key)) report.Add($"type {group.Key}: names {group.Select(k => k.Name).Distinct().Count()}");
         if (Environment.GetEnvironmentVariable("ARC_DIALOG_TAKE_REPORT") is { Length: > 0 } output) File.WriteAllLines(output, report);
         foreach (var line in report.Where(l => !l.StartsWith("item:", StringComparison.Ordinal))) Console.WriteLine("DIALOG-TAKE-CENSUS|" + line);
+        // Ledger TK5: what a follower's hand-over has to move and run.
+        Assert.AreEqual((331, 64, 80, 102), (player, npc, files.Count, names.Count));
+        CollectionAssert.AreEqual(new[] { (5, 11), (7, 16), (9, 8), (13, 12), (14, 53) }, found.Keys.GroupBy(k => k.Type).OrderBy(g => g.Key).Select(g => (g.Key, g.Select(k => k.Name).Distinct().Count())).ToArray(), "weapons, armour, food, written and generic items: no gold, ammunition or key");
+        CollectionAssert.AreEqual(new[] { 5664, 5666 }, names.Keys.Where(n => found.Keys.All(k => k.Name != n)).ToArray(), "names no item has");
+        Assert.IsFalse(found.Keys.Any(k => k.Marks.Contains("no-drop", StringComparison.Ordinal)));
+        Assert.AreEqual(0, gates.Count, "no installed NPC has a transfer script");
     }
 
     // The original's scan (ledger DS1): what is no letter and no '$' is skipped, two characters are the code, the operand is read from right after them.

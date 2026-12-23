@@ -278,7 +278,7 @@ public sealed partial class GameSessionOwner
     // holder's carry weight is the host's to answer, and the script host's accepts), the removal from the old holder's list and the insertion at the end of the new one's, one revision. The caller planned it (PlanHolderPair), so no script runs here.
     private InventoryMutationResult MoveBetweenHolders(string from, string to, string item, SessionInsertCheck insertCheck)
     {
-        if (!NpcHolderSeed(from, out var map, out var seed, out _)) return RejectItem(UnseededHolder());
+        if (!NpcHolderSeed(from, out _, out var seed, out _)) return RejectItem(UnseededHolder());
         var kind = ListedHolderKind(to)!.Value;
         var added = _inventory.AddedTo(from).FirstOrDefault(entry => entry.Entity == item);
         var seeded = added.Entity is null;
@@ -286,8 +286,7 @@ public sealed partial class GameSessionOwner
         // The row that holds the item's flag: the giver's seed, or for an item given or moved to it the map it came from.
         var rows = !seeded && _inventory.Hero.GivenOf(item)?.Origin is { } origin && _inventory.Seeds.TryGetValue(origin, out var came) ? came : seed;
         if (HolderItemNoDrop(rows, new(item, facts))) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
-        if (_inventory.AddedTo(to).Count + SeedItemCount(to, kind) >= SessionMapInventorySeed.MaxListLength || seeded && _inventory.NpcHeld >= _limits.MaxNpcItems)
-            return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (HolderMoveBudget(from, to, kind, item, worn: false) is { } full) return RejectItem(full);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         // 0x466510 refuses a holder with no free place for the item: it stays where it is and the script goes on.
         if (!QueryHolderRoom(to, new(item, facts))) return RejectItem(GameSessionFailure.InsertRefused, SessionInsertVerdict.NoRoom);
@@ -297,20 +296,7 @@ public sealed partial class GameSessionOwner
         if (_revision != revision || _inventory.SeedGeneration != seeds) return RejectItem(GameSessionFailure.StaleVersion, verdict);
         if (verdict != SessionInsertVerdict.Accepted) return RejectItem(GameSessionFailure.InsertRefused, verdict);
         if (_transferDryRun) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, item, verdict, Version);
-        if (seeded)
-        {
-            // A seed item stays taken (no seed shows it), keeps its weight facts and remembers the map it came from, as an NPC's pickup records it.
-            _inventory.Taken.Add(item);
-            _inventory.SetWeight(item, facts.WeightFacts);
-            _inventory.Hero.SetGiven(new(item, map));
-            added = new SessionMadeItem(item, facts.Kind, 0);
-        }
-        else _inventory.RemoveFromNpc(item);
-        if (kind == SessionHolderKind.Container) _inventory.AddToContainer(to, added);
-        else _inventory.AddToNpc(to, added);
-        StoreInsertPlace(to, item, container: kind == SessionHolderKind.Container);
-        MarkCheckWield(from);
-        if (kind == SessionHolderKind.Npc) MarkCheckWield(to);
+        ApplyHolderMove(from, to, kind, item, facts, worn: false);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, item, verdict, Version);
     }

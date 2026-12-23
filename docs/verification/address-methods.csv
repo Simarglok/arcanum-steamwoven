@@ -591,6 +591,7 @@ src/Arcanum.Session/GameSessionTransformedItems.cs,TransformPlacedItem,pending,
 src/Arcanum.Session/GameSessionTraps.cs,RollHeroSpotTrap,pending,
 src/Arcanum.Session/GameSessionTraps.cs,RollNpcSpotTrap,exempt,host
 src/Arcanum.Session/GameSessionWear.cs,ApplyAttackWear,pending,
+src/Arcanum.Session/SessionDialogItemHoldPort.cs,FirstFollowerHolding,exempt,host
 src/Arcanum.Session/SessionSpellCaster.cs,ArriveMissile,pending,
 src/Arcanum.Session/SessionSpellCaster.cs,ChargeBegin,pending,
 src/Arcanum.Session/SessionSpellCaster.cs,DropQueued,pending,
