@@ -77,7 +77,9 @@ public partial class ViewerToolsApp
                 Frame(default); // a closed gate opens on a neutral frame
                 var start = grid.State.CommittedCell;
                 _camera!.ResetWorld(WorldAnchor, WorldViewport, 3);
+                // frames: the stick is held for at most four frames of the stage's own clock, then the next direction is tried
                 for (var i = 0; i < 4 && grid.State.Phase == MovementPhase.Settled; i++) { Frame(stick); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+                // frames: the frames of one step on the stage's own clock (three seconds)
                 for (var i = 0; i < 60 && grid.State.Phase != MovementPhase.Settled; i++)
                 {
                     Compare(start);
@@ -93,7 +95,7 @@ public partial class ViewerToolsApp
             }
             Require(first > 0 && second > 0, $"parts were seen in both halves of a step ({first} and {second}; at {grid.State.CommittedCell}, {grid.State.Phase}, shown {ShownEyeCandyHost?.Shown().Count()}, bodies {_eyeCandyBodies.Count}, gate open {_worldGate.IsOpen})");
             Require(failures == 0, $"{failures} parts off the hero's anchor or order in {first + second} frames: {worst}");
-            GD.Print(Name + $"PASS {_readyMapName} frames={first}+{second}");
+            GD.Print("ARC-RENDER-5421 native-smoke walked-hero-eye-candy PASS " + $"{_readyMapName} frames={first}+{second}");
         }
         finally
         {

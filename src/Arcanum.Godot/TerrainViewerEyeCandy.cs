@@ -235,7 +235,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The draw commands of the shown parts: at the object's anchor (<see cref="EyeCandyStand"/>), the
     /// background and the underlay ordered right before the object and the foreground right after it (0x43B390's lists: the
-    /// object's own place in the upright order — an NPC's T0 body, the standing hero's cell — one rank below or above); the
+    /// object's own place in the upright order — an NPC's T0 body, the hero's placement — one rank below or above); the
     /// foreground and background at the art id's draw scale (0x5A548C; the object's own scale is taken as 100 %), the underlay
     /// unscaled; translucent parts additive and unlit.</summary>
     private void SyncEyeCandyBodies(bool publish = true)
@@ -291,10 +291,12 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-RENDER-5421: the eye candy step runs before the hero and the companions take their steps in a frame, so the drawn parts are placed again where those bodies stand when the selection is published
-    /// (which gives them to the canvas); without it they trail the body by one frame.</summary>
+    /// (which gives them to the canvas); without it they trail the body by one frame. Only while the cast host is the shown map's own:
+    /// a publication inside a map change gives the parts as they are, and the next eye candy step places or clears them.</summary>
     private void FollowEyeCandyBodies()
     {
-        if (_eyeCandyBodies.Count > 0 && SpellMapActive && _spellCaster is { } caster && ReferenceEquals(caster.Owner, _areaSession)) SyncEyeCandyBodies(publish: false);
+        if (_eyeCandyBodies.Count > 0 && SpellMapActive && _spellCaster is not null && _areaSession is { } owner && _readyArea is { } area && _worldActor.Session is AreaGridSession grid
+            && Equals((owner, area, grid, (object?)_areaPortals), _spellCasterStamp)) SyncEyeCandyBodies(publish: false);
     }
 
     /// <summary>
