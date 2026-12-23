@@ -174,7 +174,8 @@ public sealed class AreaViewerRulesTests
         var current = AreaGameSettings.Defaults;
         AreaOptionPlan Plan(AreaOption option, int value) => AreaOptionChange.Plan(current, option, value);
         Assert.AreEqual(new AreaOptionPlan(AreaOptionRoute.Difficulty, Settings: current with { Difficulty = 2 }), Plan(AreaOption.Difficulty, 2));
-        Assert.AreEqual(AreaOptionRoute.CombatMode, Plan(AreaOption.DefaultCombatMode, 1).Route);
+        foreach (var mode in new[] { 0, 1, 2 }) Assert.AreEqual(AreaOptionRoute.CombatMode, Plan(AreaOption.DefaultCombatMode, mode).Route);
+        Assert.AreEqual(AreaOptionRoute.Refused, Plan(AreaOption.DefaultCombatMode, 3).Route);
         Assert.AreEqual(AreaOptionRoute.AlwaysRun, Plan(AreaOption.AlwaysRun, 1).Route);
         foreach (var volume in new[] { AreaOption.Effects, AreaOption.Voice, AreaOption.Music })
             Assert.AreEqual(AreaOptionRoute.Volume, Plan(volume, 7).Route);

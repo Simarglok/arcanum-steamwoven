@@ -26,7 +26,7 @@ public sealed class ViewerSettingsConfigTests
 
     private static readonly AreaGameSettings Chosen = new(2, true, false)
     {
-        Floats = 0, FloatSpeed = 9, CombatTaunts = false, AutoSwitchWeapons = true, FollowerSkills = false, ViolenceFilter = true, Brightness = 5, TextDuration = 3, HdInterface = true, HdPackSource = HdPackSourceMode.Custom, HdPackPath = "/Volumes/Packs/HD pack",
+        FastTurnBased = true, Floats = 0, FloatSpeed = 9, CombatTaunts = false, AutoSwitchWeapons = true, FollowerSkills = false, ViolenceFilter = true, Brightness = 5, TextDuration = 3, HdInterface = true, HdPackSource = HdPackSourceMode.Custom, HdPackPath = "/Volumes/Packs/HD pack",
         Pad = PadScheme.Pointer, Touch = TouchScheme.Off, Prompts = PromptStyle.SteamDeck,
     };
 
@@ -47,6 +47,16 @@ public sealed class ViewerSettingsConfigTests
         Assert.AreEqual(ViewerSettingsConfig.EffectsVolume, Setting(AreaOption.Effects));
         Assert.AreEqual(ViewerSettingsConfig.VoiceVolume, Setting(AreaOption.Voice));
         Assert.AreEqual(ViewerSettingsConfig.MusicVolume, Setting(AreaOption.Music));
+    }
+
+    // ARC-COMBAT-5427: a second line beside "turn-based"; a file written before it reads as plain turn-based.
+    [TestMethod]
+    public void The_fast_turn_based_line_is_read_and_an_old_file_without_it_reads_as_off()
+    {
+        var old = ViewerSettingsConfig.ReadGame(Lines("turn-based=1\n"));
+        Assert.AreEqual((true, false), (old.TurnBased, old.FastTurnBased));
+        Assert.IsTrue(ViewerSettingsConfig.ReadGame(Lines("turn-based=1\nfast turn-based=1\n")).FastTurnBased);
+        Assert.IsFalse(ViewerSettingsConfig.ReadGame(Lines("fast turn-based=2\n")).FastTurnBased, "another value reads as off");
     }
 
     [TestMethod]
@@ -83,7 +93,7 @@ public sealed class ViewerSettingsConfigTests
     public void The_game_settings_round_trip_as_lines_and_a_missing_file_reads_the_defaults()
     {
         var text = ArcanumConfig.Format(ViewerSettingsConfig.GameChanges(Chosen).Select(change => new ArcanumConfigEntry(change.Name, change.Value!)));
-        Assert.AreEqual("difficulty=2\nturn-based=1\nauto attack=0\ntext floaters=0\nfloat speed=9\ncombat taunts=0\nauto switch=1\nfollower skills=0\nviolence filter=1\nbrightness=5\ntext duration=3\nhd=1\nworld zoom=auto\nhd pack=custom\nhd pack path=/Volumes/Packs/HD pack\npad scheme=pointer\ntouch scheme=off\nprompt style=steamdeck\n", text);
+        Assert.AreEqual("difficulty=2\nturn-based=1\nfast turn-based=1\nauto attack=0\ntext floaters=0\nfloat speed=9\ncombat taunts=0\nauto switch=1\nfollower skills=0\nviolence filter=1\nbrightness=5\ntext duration=3\nhd=1\nworld zoom=auto\nhd pack=custom\nhd pack path=/Volumes/Packs/HD pack\npad scheme=pointer\ntouch scheme=off\nprompt style=steamdeck\n", text);
         var read = Lines(text);
         Assert.AreEqual(Chosen, ViewerSettingsConfig.ReadGame(read));
         Assert.IsTrue(ViewerSettingsConfig.HasGame(read));
@@ -239,7 +249,7 @@ public sealed class ViewerSettingsConfigTests
         Assert.AreEqual(ArcanumConfigSaveStatus.Saved, ArcanumConfig.Save(path, ViewerSettingsMigration.Import(legacy)));
         var read = ArcanumConfig.Read(path);
         // The old file knew no controller lines and no combat taunts line (ARC-AI-1527) and no violence filter or brightness line (ARC-UI-1737): they come in at their defaults (Off, Off, Auto; taunts on; filter off; brightness 0).
-        Assert.AreEqual(Chosen with { Pad = PadScheme.Off, Touch = TouchScheme.Off, Prompts = PromptStyle.Auto, CombatTaunts = true, ViolenceFilter = false, Brightness = 0, TextDuration = 6, AutoSwitchWeapons = false, FollowerSkills = true }, ViewerSettingsConfig.ReadGame(read));
+        Assert.AreEqual(Chosen with { FastTurnBased = false, Pad = PadScheme.Off, Touch = TouchScheme.Off, Prompts = PromptStyle.Auto, CombatTaunts = true, ViolenceFilter = false, Brightness = 0, TextDuration = 6, AutoSwitchWeapons = false, FollowerSkills = true }, ViewerSettingsConfig.ReadGame(read));
         Assert.AreEqual(new AudioVolumes(4, 0, 10), ViewerSettingsConfig.ReadAudio(read));
         Assert.IsTrue(ViewerSettingsConfig.ReadAlwaysRun(read));
         Assert.IsTrue(ViewerSettingsConfig.ReadHd(read), "the game file hdInterface is the HD value");

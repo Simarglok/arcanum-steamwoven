@@ -176,6 +176,22 @@ public sealed class TurnBasedRulesTests
             steamwoven.OverexertionKnockoutClearsNextActionPoints);
     }
 
+    // ARC-COMBAT-5427 (0x4B8040): every condition of the fast turn-based predicate, each flipped alone.
+    [TestMethod]
+    public void AFastTurnNeedsARoundAndTheCurrentActorAndTheSettingOrAnUninvolvedNpc()
+    {
+        static bool Fast(bool round = true, bool current = true, bool setting = false, bool pc = false, bool combat = false, bool attack = false, bool backing = false) =>
+            TurnBasedRules.FastTurn(round, current, setting, pc, combat, attack, backing);
+        Assert.IsTrue(Fast(), "without the setting: an NPC out of combat mode, not attacking and not backing off");
+        Assert.IsFalse(Fast(pc: true));
+        Assert.IsFalse(Fast(combat: true));
+        Assert.IsFalse(Fast(attack: true));
+        Assert.IsFalse(Fast(backing: true));
+        Assert.IsTrue(Fast(setting: true, pc: true, combat: true, attack: true, backing: true), "the setting alone decides for the current participant");
+        Assert.IsFalse(Fast(round: false) || Fast(round: false, setting: true), "never in real time");
+        Assert.IsFalse(Fast(current: false) || Fast(current: false, setting: true), "never out of turn");
+    }
+
     // ARC-COMBAT-023 (0x433270, ledger AG10, TT4): the throw goal charges 2 to anyone but the local PC.
     [TestMethod]
     public void AThrowCostsTwoAndTheOriginalLetsTheLocalPcThrowForNothing()

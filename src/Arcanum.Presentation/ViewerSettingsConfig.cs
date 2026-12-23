@@ -29,6 +29,8 @@ public static class ViewerSettingsConfig
 {
     public const string Difficulty = "difficulty";
     public const string TurnBased = "turn-based";
+    /// <summary>ARC-COMBAT-5427: the original's second line of the default combat mode; a file without it reads as off.</summary>
+    public const string FastTurnBased = "fast turn-based";
     public const string AutoAttack = "auto attack";
     public const string AlwaysRun = "always run";
     public const string TextFloaters = "text floaters";
@@ -61,7 +63,7 @@ public static class ViewerSettingsConfig
     public const string TouchSchemeLine = "touch scheme";
     public const string PromptStyleLine = "prompt style";
 
-    private static readonly string[] GameLines = [Difficulty, TurnBased, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, WorldZoom, HdPack, HdPackPath, PadSchemeLine, TouchSchemeLine, PromptStyleLine];
+    private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, WorldZoom, HdPack, HdPackPath, PadSchemeLine, TouchSchemeLine, PromptStyleLine];
     private static readonly string[] AudioLines = [EffectsVolume, VoiceVolume, MusicVolume];
 
     private static int? Int(ArcanumConfigRead read, string name, int minimum, int maximum)
@@ -111,6 +113,7 @@ public static class ViewerSettingsConfig
         return new AreaGameSettings(Int(read, Difficulty, 0, AreaGameSettings.MaxDifficulty) ?? defaults.Difficulty,
             Flag(read, TurnBased) ?? defaults.TurnBased, Flag(read, AutoAttack) ?? defaults.AutoAttack)
         {
+            FastTurnBased = Flag(read, FastTurnBased) ?? defaults.FastTurnBased,
             Floats = Int(read, TextFloaters, 0, FloaterRules.MaxLevel) ?? defaults.Floats,
             FloatSpeed = Int(read, FloatSpeed, 0, FloaterRules.MaxSpeed) ?? defaults.FloatSpeed,
             CombatTaunts = Flag(read, CombatTaunts) ?? defaults.CombatTaunts,
@@ -137,7 +140,7 @@ public static class ViewerSettingsConfig
         var path = settings.HdPackPath is { Length: <= AreaGameSettingsCodec.MaxPath } folder && ArcanumConfig.ValidValue(folder) ? folder : null;
         return
         [
-            new(Difficulty, Number(settings.Difficulty)), new(TurnBased, Flag(settings.TurnBased)), new(AutoAttack, Flag(settings.AutoAttack)),
+            new(Difficulty, Number(settings.Difficulty)), new(TurnBased, Flag(settings.TurnBased)), new(FastTurnBased, Flag(settings.FastTurnBased)), new(AutoAttack, Flag(settings.AutoAttack)),
             new(TextFloaters, Number(settings.Floats)), new(FloatSpeed, Number(settings.FloatSpeed)), new(CombatTaunts, Flag(settings.CombatTaunts)), new(AutoSwitch, Flag(settings.AutoSwitchWeapons)), new(FollowerSkills, Flag(settings.FollowerSkills)),
             new(ViolenceFilter, Flag(settings.ViolenceFilter)), new(Brightness, Number(settings.Brightness)), new(TextDuration, Number(settings.TextDuration)),
             new(Hd, Flag(settings.HdInterface)),
