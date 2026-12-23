@@ -157,6 +157,12 @@ public sealed class AreaObjectTargets
             : new(item, row, DamageableObjectKind.Item, null, null, null, "values outside the durability bounds");
     }
 
+    /// <summary>ARC-TECHNOLOGY-5471: the damage target of a trap object that is no row of the map's data (a laid marker) from its row's fields; null when they give no baseline.</summary>
+    internal static AreaObjectAttackTarget? TrapTarget(SessionMapId map, string entity, AreaObjectRecord row, bool trapped) =>
+        CombatFieldReader.ReadBreakable(row).Fields is { } fields && row is { WorldX: { } x, WorldY: { } y }
+        && SessionObjectFacts.FromCombatFields(fields, new CellCoord(checked((int)x), checked((int)y)), null, trapped) is { } baseline
+            ? new(entity, row, DamageableObjectKind.Trap, new(map, entity, baseline), null, null, null) : null;
+
     private (SessionObjectStateStamp Stamp, IReadOnlySet<AreaObjectKey> Keys)? _gone;
 
     /// <summary>

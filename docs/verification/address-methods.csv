@@ -1149,6 +1149,8 @@ src/Arcanum.World/AreaSpellTeleport.cs,Pick,exempt,host
 src/Arcanum.World/AreaSpellTeleport.cs,Portal,pending,
 src/Arcanum.World/AreaTraps.cs,Attack,pending,
 src/Arcanum.World/AreaTraps.cs,DisarmByNpc,exempt,host
+src/Arcanum.World/AreaTraps.cs,EndBroken,exempt,reference
+src/Arcanum.World/AreaTraps.cs,LaidTarget,exempt,reference
 src/Arcanum.World/AreaTraps.cs,Step,pending,
 src/Arcanum.World/AreaTraps.cs,StepEndsWalk,exempt,host
 src/Arcanum.World/AreaTraps.cs,StepNpc,exempt,host
