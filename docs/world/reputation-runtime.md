@@ -108,11 +108,12 @@ included). Two NPCs never ask the hero's reputations, the hero's companions incl
 | kill-on-sight 0x4AE120 (scan 0x4AB460, dialog reply 0x413130) | an NPC with the kill-on-sight flag attacks one of another faction | spares the hero for this reason; a bad reaction or the alignment gap still turns it on the hero |
 | protect 0x4AE3A0 (kill-on-sight's guard reason, witnesses 0x4A9F10) | whom an NPC helps | helps the hero who is attacked, or who attacks an outsider; the victim's side is asked first, so a member still defends another member against the hero |
 | protect in the grenade check 0x4AC910 | whom a thrower spares | in the Steamwoven setting also the hero (the original asks NPCs only) |
+| protect in the scan's ally help (0x4AB460) and in avenging (0x4AE450) | whose side the scanner takes | asks about an NPC, never the hero |
 | upset 0x4ADCC0 (scan, followers 0x4A9C00) | whom an NPC refuses to attack | does not join an ally's or its leader's fight against the hero |
-| attack event 0x4A9650, accidental only | a stray hit between one faction | the hero's stray shot writes no last attacker and draws no reaction; a deliberate attack always does |
+| attack event 0x4A9650, accidental only | a stray hit between one faction | the hero's stray shot writes no last attacker and the NPC answers with neither an attack nor flight (its reaction toward the hero still falls by 10); a deliberate attack always does |
 | kill notification 0x4AA1B0 | the dead NPC's side backs off | never asks the hero |
 
-Guards of a door or a chest (0x4AEE50), avenging (0x4AE450), fleeing and target validity (0x4AB990) do not ask it. Gaining
+Guards of a door or a chest (0x4AEE50), fleeing and target validity (0x4AB990) do not ask it. Gaining
 or losing a reputation (0x4C1D20, 0x4C1E10) touches no fight: a running focus on the hero stays, the next question reads the
 new list. In the Original setting two NPCs without a leader count as one party (HS9), so there a leaderless member does not
 join through the scan.
@@ -141,5 +142,3 @@ Open: the hostile check at a dialog's start ([#5477](https://github.com/Simarglo
 - The logbook's reputation tab (FR-SOCIAL-008; a later logbook task, owner decision 2026-10-21), network messages (the logbook button lights since ARC-UI-1364, from the viewer). (Greetings: ARC-WORLD-058.)
 - The AI does not read an NPC's origin yet: `OriginSame` in protect and upset never holds
   ([#5474](https://github.com/Simarglok/arcanum-steamwoven/issues/5474)) and its hostile reaction asks for origin 0 ([#5475](https://github.com/Simarglok/arcanum-steamwoven/issues/5475)).
-- NPC origins set by the dialog `OR` action and factions by scripts or summons (the viewer reads the loaded fields only).
-- Script reputation actions (add, remove) are not admitted by the SCR dispatcher.

@@ -352,6 +352,22 @@ public sealed class AreaAiFollowerTests
     }
 
     [TestMethod]
+    [DataRow(6, true)]
+    [DataRow(7, false)]
+    public void A_stray_hit_of_the_hero_provokes_only_an_npc_outside_the_granted_faction(int faction, bool member)
+    {
+        foreach (var held in new[] { false, true })
+        {
+            var (session, host, _, npc, _) = Open(free: true, enemyFaction: faction, reputations: Membership, table: CalmTable());
+            if (held) Reputation(session, 1001, true);
+            host.HeroStrayAttacked(npc);
+            var danger = session.QueryDanger(npc);
+            Assert.AreEqual(held && member, danger.State == DangerState.None, $"held={held} state={danger.State} hit-by={danger.HitBy} event={host.TraceOf(npc)?.Event} reaction={host.TraceOf(npc)?.Reaction}");
+            if (held && member) Assert.IsNull(danger.HitBy);
+        }
+    }
+
+    [TestMethod]
     public void The_reputation_of_the_hero_does_not_make_the_companion_a_member()
     {
         var (session, host, _, enemy, companion) = Open(enemyFaction: 6, reputations: Membership);
