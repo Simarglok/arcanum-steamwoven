@@ -119,7 +119,7 @@ AREA smoke passes over the stack.
   read does.
 - In three cases (six installed DLGs) the game itself loses content (data bugs);
   `Dialog(number, rules)` fixes them under the Steamwoven rules ([data fixes](../formats/data-fixes.md),
-  ARC-DATA-022) and reads them as the game does without rules or under Original (DF6, a technical bug, is fixed under both): see [the analysis of the 38 strict refusals](../formats/dlg-reader.md#the-38-strict-refusals-arc-script-012).
+  ARC-DATA-022) and reads them as the game does without rules or under Original (DF6, a technical bug, is fixed in both rule modes, not without rules): see [the analysis of the 38 strict refusals](../formats/dlg-reader.md#the-38-strict-refusals-arc-script-012).
 - Item, trap and sector scripts read through the same API, but the viewer binds
   only the dialog point of a map's speakers ([dispatcher](scr-dispatcher-runtime.md)).
 
