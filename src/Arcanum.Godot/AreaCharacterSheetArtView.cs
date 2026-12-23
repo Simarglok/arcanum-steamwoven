@@ -24,7 +24,7 @@ public sealed record AreaCharacterSheetFonts(AreaArtFontFace Label, AreaArtFontF
 /// </summary>
 public partial class AreaCharacterSheetArtView : Control
 {
-    internal enum Kind { Plus, Minus, Tab }
+    internal enum Kind { Plus, Minus, Tab, Cycle }
     internal readonly record struct Hit(Kind Kind, int Index);
 
     /// <summary>The close rectangle in the modes 1 and 2 (struct 0x5C8930: art 198 PCWinCvr; a mouse-up inside it closes the sheet).</summary>
@@ -35,10 +35,29 @@ public partial class AreaCharacterSheetArtView : Control
         .. Enumerable.Range(0, AreaStatsPage.Rows).Select(row => new Hit(Kind.Plus, row)),
         .. Enumerable.Range(0, AreaStatsPage.Rows).Select(row => new Hit(Kind.Minus, row)),
         .. Enum.GetValues<AreaSheetTab>().Select(tab => new Hit(Kind.Tab, (int)tab)),
+        new Hit(Kind.Cycle, 0), new Hit(Kind.Cycle, 1),
     ];
 
     /// <summary>ARC-UI-088: the NPC sheet of a dialog (the original's mode 2) creates no + or − button.</summary>
     public bool ReadOnly { get; set; }
+
+    /// <summary>ARC-UI-3364 (ledger CHW28): the follower cycle arrows (0 previous, 1 next) show and take the pointer: the NPC sheet of a follower with another one to switch to.</summary>
+    public bool CycleShown
+    {
+        get => _cycleShown;
+        set
+        {
+            if (_cycleShown == value) return;
+            _cycleShown = value;
+            if (!value && _hovered is { Kind: Kind.Cycle }) _hovered = null;
+            if (!value && _pressed is { Kind: Kind.Cycle }) _pressed = null;
+            QueueRedraw();
+        }
+    }
+    private bool _cycleShown;
+
+    /// <summary>Whether a control of the window exists now: the + and − not on a read-only sheet, the arrows only while <see cref="CycleShown"/>.</summary>
+    private bool Exists(Hit hit) => hit.Kind switch { Kind.Tab => true, Kind.Cycle => ReadOnly && _cycleShown, _ => !ReadOnly };
 
     /// <summary>ARC-UI-147: the character editor of the new-character flow (window 14, creation modes 0 and 3): the window stands at the menu screen's
     /// (0, 41) at the whole factor, as the opening shop's barter window does (ARC-UI-069), and the portrait's rectangle does not close it (the
@@ -61,6 +80,8 @@ public partial class AreaCharacterSheetArtView : Control
     /// <summary>A + (true) or − (false) of a row (0 hit points, 1 fatigue, 2..9 the stats) released over itself.</summary>
     public event Action<int, bool>? StatPressed;
     public event Action<AreaSheetTab>? TabSelected;
+    /// <summary>ARC-UI-3364: a follower arrow released over itself: the next follower (true) or the previous one (false).</summary>
+    public event Action<bool>? CycleRequested;
     /// <summary>The pointer entered a button or region (its message id), or left (null).</summary>
     public event Action<int?>? HoverChanged;
     public event Action? CloseRequested;
@@ -204,6 +225,7 @@ public partial class AreaCharacterSheetArtView : Control
     {
         Kind.Plus => (AreaCharacterSheetArtLayout.PlusArt, AreaCharacterSheetArtLayout.Plus(hit.Index).X, AreaCharacterSheetArtLayout.Plus(hit.Index).Y),
         Kind.Minus => (AreaCharacterSheetArtLayout.MinusArt, AreaCharacterSheetArtLayout.Minus(hit.Index).X, AreaCharacterSheetArtLayout.Minus(hit.Index).Y),
+        Kind.Cycle => AreaCharacterSheetArtLayout.Cycle(hit.Index == 1),
         _ => (AreaCharacterSheetArtLayout.Tab((AreaSheetTab)hit.Index).Art, AreaCharacterSheetArtLayout.Tab((AreaSheetTab)hit.Index).X,
             AreaCharacterSheetArtLayout.Tab((AreaSheetTab)hit.Index).Y),
     };
@@ -214,14 +236,19 @@ public partial class AreaCharacterSheetArtView : Control
         return AreaCharacterArtDraw.Frame(frames, _pressed is not null, _pressed == hit, _hovered == hit);
     }
 
-    private int MessageOf(Hit hit) => hit.Kind == Kind.Tab ? AreaCharacterSheetArtLayout.Tab((AreaSheetTab)hit.Index).Hint : AreaCharacterSheetArtLayout.RowHint(hit.Index);
+    private static int? MessageOf(Hit hit) => hit.Kind switch
+    {
+        Kind.Tab => AreaCharacterSheetArtLayout.Tab((AreaSheetTab)hit.Index).Hint,
+        Kind.Cycle => null,
+        _ => AreaCharacterSheetArtLayout.RowHint(hit.Index),
+    };
 
     /// <summary>The buttons in the exe's creation order (plus, minus, tabs): the first one under the pointer wins (0x5380F0).</summary>
     private Hit? HitAt(Vector2 at)
     {
         foreach (var hit in Hits)
         {
-            if (ReadOnly && hit.Kind != Kind.Tab) continue;
+            if (!Exists(hit)) continue;
             var (art, x, y) = Place(hit);
             if (Art(art) is { } texture && AreaPremadeBrowserArtLayout.Contains((x, y, texture.GetWidth(), texture.GetHeight()), at.X, at.Y)) return hit;
         }
@@ -375,11 +402,11 @@ public partial class AreaCharacterSheetArtView : Control
         _ownFaceArts.Clear(); _kitTabArts.Clear();
         foreach (var hit in Hits)
         {
-            if (ReadOnly && hit.Kind != Kind.Tab) continue;
+            if (!Exists(hit)) continue;
             var (number, x, y) = Place(hit);
-            if (hit.Kind == Kind.Tab && Art(number) is null) continue;
+            if (hit.Kind is Kind.Tab or Kind.Cycle && Art(number) is null) continue;
             var shown = hit.Kind == Kind.Tab && hit.Index == (int)_tab ? AreaBarButtonFrameDown(number) : Frame(hit);
-            if (hit.Kind != Kind.Tab && KitBackgroundShown && KitButton(hit, x, y, shown)) continue;
+            if (hit.Kind is Kind.Plus or Kind.Minus && KitBackgroundShown && KitButton(hit, x, y, shown)) continue;
             // ARC-UI-4488: over the kit's background the three tabs of the pages are kit faces with their one ring part, not the pack's frames.
             if (hit.Kind == Kind.Tab && KitBackgroundShown && KitTab(number, shown)) continue;
             if (Art(number, shown) is not { } texture) continue;
@@ -471,7 +498,7 @@ public partial class AreaCharacterSheetArtView : Control
                 if (button.Pressed)
                 {
                     _pressed = at;
-                    if (at is not null) SoundRequested?.Invoke(AreaGameBarLayout.PressSound);
+                    if (at is { Kind: not Kind.Cycle }) SoundRequested?.Invoke(AreaGameBarLayout.PressSound);
                 }
                 else
                 {
@@ -479,8 +506,10 @@ public partial class AreaCharacterSheetArtView : Control
                     _pressed = null;
                     if (held is { } pressed && at == pressed)
                     {
-                        SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound);
+                        // ARC-UI-3364: the arrows are silent: their descriptor carries no sound (0x559F7C, 0x55A08B).
+                        if (pressed.Kind != Kind.Cycle) SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound);
                         if (pressed.Kind == Kind.Tab) { var tab = (AreaSheetTab)pressed.Index; SelectTab(tab); TabSelected?.Invoke(tab); }
+                        else if (pressed.Kind == Kind.Cycle) CycleRequested?.Invoke(pressed.Index == 1);
                         else StatPressed?.Invoke(pressed.Index, pressed.Kind == Kind.Plus);
                     }
                     // 0x55AD8B: a mouse-up inside the close rectangle closes the sheet, whatever lies there.

@@ -353,7 +353,7 @@ public partial class TerrainViewerApp
         AreaCompanionOrders.OrderLabel(item, _followerPortraits?.MenuTexts ?? AreaFollowerMenuTexts.Project("no texts read"));
 
     /// <summary>ARC-UI-1736 (FP12, 0x56AB68, the editor 0x5597C0 with mode 2): the follower's character sheet, the NPC sheet (never greyed; the editor's own refusal for a dead hero).</summary>
-    private void OpenFollowerSheet(string entity)
+    private protected void OpenFollowerSheet(string entity)
     {
         if (_areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is not { } companion) return;
         GD.Print($"ARC-UI-1736 follower character sheet entity={entity}");
