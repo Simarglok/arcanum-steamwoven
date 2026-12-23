@@ -98,6 +98,8 @@ public partial class ViewerToolsApp
         // ARC-UI-5230: the Fate toggle and the End Turn button (no window: they take their faces from the set at the step of the window's size).
         .. SteamwovenKitTable.FlatFaces.Values.SelectMany(spec => new (string Id, int Width, int Height, Color Colour)[]
             { (spec.Part, spec.MasterWidth, spec.MasterHeight, KitFace), (spec.Part + "_pressed", spec.MasterWidth, spec.MasterHeight, KitFacePressed), (spec.Part + "_hover", spec.MasterWidth, spec.MasterHeight, KitFaceHover) }),
+        // ARC-UI-5240: the hot key bar's lamp, unlit and lit.
+        .. SteamwovenKitTable.LampFaces.Select(pair => (pair.Value.Part, pair.Value.MasterWidth, pair.Value.MasterHeight, pair.Key == HotkeyBarRules.LitLightArt ? KitRingPressed : KitRing)),
     ];
 
     /// <summary>Writes the synthetic set of <paramref name="step"/> under <paramref name="root"/> (parts named in <paramref name="without"/> left out, their records too).</summary>
@@ -1268,6 +1270,43 @@ public partial class ViewerToolsApp
         await frames(3);
     }
 
+    /// <summary>ARC-UI-5240: the hot key bar's lamp: unlit, lit while Shift is held under the Steamwoven rules, unlit with Shift held under the Original ones; from the kit on the housing's socket, or (<paramref name="kitFaces"/> false) the art's own frames at the original's place.</summary>
+    private async Task CheckKitLampAsync(string tag, Func<int, Task> frames, Action<bool, string> require, bool kitFaces)
+    {
+        if (AnyWindowOpen) { CloseOtherInterfaceWindows(); await frames(2); }
+        var session = _areaSession ?? throw new InvalidOperationException("ARC-UI-5240 lamp: no session");
+        var view = _hotkeyBarView ?? throw new InvalidOperationException("ARC-UI-5240 lamp: no hot key bar");
+        var rules = session.Rules.Mode;
+        static void Shift(bool down)
+        {
+            Godot.Input.ParseInputEvent(new InputEventKey { Keycode = Key.Shift, PhysicalKeycode = Key.Shift, Pressed = down, ShiftPressed = down });
+            Godot.Input.FlushBufferedEvents();
+        }
+        async Task State(string name, bool shift, RuleMode mode, int art)
+        {
+            session.SelectRules(mode);
+            Shift(shift);
+            await frames(4);
+            require(view.LampArtForSelfTest() == art, $"[{tag}] the lamp ({name}) shows art {art} (got {view.LampArtForSelfTest()})");
+            require(view.LampFromKitForSelfTest() == kitFaces, $"[{tag}] the lamp ({name}) is {(kitFaces ? "the kit's lens" : "the art's own frame")}");
+            var centre = view.LampCentreForSelfTest();
+            GD.Print(FormattableString.Invariant($"ARC-UI-5240 lamp-centre {tag} {name} kit={kitFaces} px={centre.X:0.###},{centre.Y:0.###} scale={view.GetGlobalTransformWithCanvas().Scale.X:0.####}"));
+            using var shot = GetViewport().GetTexture().GetImage();
+            var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+            var pixel = shot.GetPixel((int)(centre.X * ratio.X), (int)(centre.Y * ratio.Y));
+            if (!KitLookCapture) require(Near(pixel, art == HotkeyBarRules.LitLightArt ? KitRingPressed : KitRing) == kitFaces, $"[{tag}] the lamp ({name}) is {(kitFaces ? "" : "not ")}the kit part's colour (got {pixel})");
+            await CaptureHudAsync("steamwoven-" + tag + "-lamp-" + name + (kitFaces ? "-kit" : "-own"), frames);
+        }
+        try
+        {
+            await State("off", false, RuleMode.Steamwoven, HotkeyBarRules.LightArt);
+            await State("lit", true, RuleMode.Steamwoven, HotkeyBarRules.LitLightArt);
+            await State("original-rules", true, RuleMode.Original, HotkeyBarRules.LightArt);
+            await State("released", false, RuleMode.Steamwoven, HotkeyBarRules.LightArt);
+        }
+        finally { Shift(false); session.SelectRules(rules); }
+    }
+
     /// <summary>
     /// ARC-UI-5230: the Fate window's toggles and the combat panel's End Turn button draw the kit's face of their state (idle, pressed; hover is the idle face for the two-frame Fate art) in the art's place while the set holds the faces
     /// (<paramref name="kitFaces"/>), and the art's own frame otherwise. The window opens as the F key opens it and the buttons are set through the view's own state (no point is spent); the End Turn button is pressed through its input handler
@@ -1761,12 +1800,14 @@ public partial class ViewerToolsApp
                 await frames(4);
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: true);
                 await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: true);
-                Ensure("faceless", facelessRoot, step, [.. SteamwovenKitTable.WindowFaces.Values.Concat(SteamwovenKitTable.FlatFaces.Values.Select(flat => new SteamwovenKitFaceSpec(SteamwovenKitWindow.Character, flat.Part, flat.MasterWidth, flat.MasterHeight))).SelectMany(spec => new[] { spec.Part, spec.Part + "_pressed", spec.Part + "_hover" })]);
+                await CheckKitLampAsync(tag, frames, require, kitFaces: true);
+                Ensure("faceless", facelessRoot, step, [.. SteamwovenKitTable.WindowFaces.Values.Concat(SteamwovenKitTable.FlatFaces.Values.Select(flat => new SteamwovenKitFaceSpec(SteamwovenKitWindow.Character, flat.Part, flat.MasterWidth, flat.MasterHeight))).SelectMany(spec => new[] { spec.Part, spec.Part + "_pressed", spec.Part + "_hover" }), .. SteamwovenKitTable.LampFaces.Values.Select(lamp => lamp.Part)]);
                 SteamwovenKitStore.UseRoot(facelessRoot);
                 panel.Relayout();
                 await frames(4);
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: false);
                 await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: false);
+                await CheckKitLampAsync(tag, frames, require, kitFaces: false);
                 SteamwovenKitStore.UseRoot(root);
                 panel.Relayout();
                 await frames(4);

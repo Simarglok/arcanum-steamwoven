@@ -722,6 +722,50 @@ public sealed class SteamwovenKitTests
     }
 
     [TestMethod]
+    public void The_hot_key_lamp_s_two_lenses_are_the_kit_s_together_or_not_at_all()
+    {
+        // ARC-UI-5240 (#3305): arts 182 and 183 at the manifest's master size; one missing or of another size, and both keep the art's own frame.
+        var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
+        CollectionAssert.AreEquivalent(new[] { Arcanum.Presentation.Hud.HotkeyBarRules.LightArt, Arcanum.Presentation.Hud.HotkeyBarRules.LitLightArt }, SteamwovenKitTable.LampFaces.Keys.ToArray());
+        foreach (var (art, spec) in SteamwovenKitTable.LampFaces)
+        {
+            Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), parts[spec.Part].GetProperty("source_arts")[0].GetString(), spec.Part);
+            Assert.AreEqual((spec.MasterWidth, spec.MasterHeight), (parts[spec.Part].GetProperty("size")[0].GetInt32(), parts[spec.Part].GetProperty("size")[1].GetInt32()), spec.Part);
+        }
+        var both = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.hktshoff", 24, 24), new("plate.hktshon", 24, 24)]);
+        Assert.AreEqual("plate.hktshoff", SteamwovenKitComposer.LampFace(both, 182)!.Value.Id);
+        Assert.AreEqual("plate.hktshon", SteamwovenKitComposer.LampFace(both, 183)!.Value.Id);
+        Assert.IsNull(SteamwovenKitComposer.LampFace(both, 293));
+        Assert.IsNull(SteamwovenKitComposer.LampFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.hktshoff", 24, 24)]), 182));
+        Assert.IsNull(SteamwovenKitComposer.LampFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.hktshoff", 24, 24), new("plate.hktshon", 24, 25)]), 182));
+    }
+
+    [TestMethod]
+    [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
+    [DataRow(1920, 1080, SteamwovenStep.Half)]
+    [DataRow(1024, 768, SteamwovenStep.Half)]
+    public void The_hot_key_lamp_s_socket_is_in_the_housing_as_it_is_drawn(int width, int height, SteamwovenStep step)
+    {
+        // ARC-UI-5240: 1.51 units right of and 0.83 below the original's lamp (623, 21), and never more than half a pixel's rounding of the housing from it.
+        var plan = Plan(width, height);
+        var strip = SteamwovenKitComposer.Strip(plan, Full(step), AreaBarStrip.Bottom).Value!;
+        var at = SteamwovenKitComposer.LampSocketCentre(strip)!.Value;
+        var unit = strip.Board.Rect.Width / 800.0;
+        Assert.AreEqual(strip.Board.Rect.X + 624.51 * unit, at.X, 0.75);
+        Assert.AreEqual(strip.Board.Rect.Y + 21.83 * unit, at.Y, 0.75);
+        Assert.IsNull(SteamwovenKitComposer.LampSocketCentre(strip with { Layers = [] }));
+        Assert.IsNull(SteamwovenKitComposer.LampSocketCentre(null));
+    }
+
+    [TestMethod]
+    [DataRow(true, true, false, 183)]
+    [DataRow(false, true, false, 182)]
+    [DataRow(true, false, false, 182)]
+    [DataRow(true, true, true, 182)]
+    public void The_hot_key_lamp_lights_while_the_on_hero_key_is_held_unless_the_rules_never_light_it(bool held, bool takesInput, bool neverLit, int art) =>
+        Assert.AreEqual(art, Arcanum.Presentation.Hud.HotkeyBarRules.LampArt(held, takesInput, neverLit));
+
+    [TestMethod]
     public void A_flat_face_is_its_idle_part_at_the_table_s_size_and_the_states_of_that_size()
     {
         var half = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.fatebut", 33, 24), new("plate.fatebut_pressed", 33, 24), new("plate.endturn_but", 57, 27), new("plate.endturn_but_hover", 57, 27), new("plate.endturn_but_pressed", 30, 30)]);

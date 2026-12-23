@@ -25,4 +25,9 @@ internal static class AreaKitFlatFaces
     /// <summary>The item to draw for a button showing frame <paramref name="frame"/> of <paramref name="art"/> in <paramref name="rect"/> (the art's rectangle in <paramref name="canvas"/>'s own units), or null when the art's own frame stays.</summary>
     internal static AreaKitFaceLayer.Item? Item(int art, int frame, Rect2 rect, CanvasItem canvas) =>
         Face(art, frame, canvas.GetViewportRect().Size) is { } face ? new AreaKitFaceLayer.Item(art, face, rect) : null;
+
+    /// <summary>ARC-UI-5240: the kit's lens of the hot key bar's lamp for <paramref name="art"/> (182 unlit, 183 lit) in a window of <paramref name="viewport"/> pixels, or null when the art's own frame stays.</summary>
+    internal static Texture2D? Lamp(int art, Vector2 viewport) =>
+        AreaGameBarPanel.ColumnMenuPlan(viewport) is { } plan && SteamwovenKitStore.SetFor(plan.Layout.Step) is { } set && SteamwovenKitComposer.LampFace(set, art) is { } face
+            ? SteamwovenKitStore.Texture(set, face.Id) : null;
 }

@@ -42,6 +42,7 @@ public partial class TerrainViewerApp
             _gameBarPanel.AddPart(AreaBarStrip.Bottom, _hotkeyBarView);
         }
         SyncHotkeyView(_hotkeyBarView, session);
+        _hotkeyBarView.ShowLamp(HotkeyBarRules.LampArt(HotkeyOnHeroHeld, HotkeysActive && !WorldUiFocus, session.Rules.Interface.HotkeyLampNeverLit), _gameBarPanel.KitLampSocket);
     }
 
     /// <summary>ARC-UI-3928: per frame while the bars do not show: the hidden bar's window, with the bars' art and fonts, or nothing.
@@ -94,7 +95,7 @@ public partial class TerrainViewerApp
         view.RecentPressed += _ => PlayBarSound(AreaGameBarLayout.PressSound, "recent action");
         view.RecentReleased += HotkeyRecentReleased;
         view.LightPressed += () => PlayBarSound(AreaGameBarLayout.PressSound, "hotkey light");
-        // The light button has no function in 1.0.7.4 (HK14): its release over it only sounds.
+        // The light button has no function in 1.0.7.4 (HK14): its release over it only sounds. What lights it is no press (ARC-UI-5240, ShowLamp).
         view.LightReleased += over => { if (over) PlayBarSound(AreaGameBarLayout.ReleaseSound, "hotkey light"); };
         view.DragReleased += (button, point) => HotkeyDragReleased(button, point, view.Compact);
         view.ItemHeld = () => HotkeysActive && HotkeyItemHeld && !ReportModalOpen;
@@ -160,7 +161,7 @@ public partial class TerrainViewerApp
             var count = session.QueryHotkeyCount(i) is { } n ? HotkeyBarRules.CountText(n) : null;
             return new AreaHotkeySlotLook(First(HotkeyIcon(entry)), entry is { Kind: HotkeyKind.Item, Item: { } item } ? Name(item) : null, count, hidden);
         }).ToArray();
-        return new(First(Art(HotkeyBarRules.SlotArt)), slots, [.. bar.Recent.Select(HotkeyIcon)], First(Art(HotkeyBarRules.LightArt)));
+        return new(First(Art(HotkeyBarRules.SlotArt)), slots, [.. bar.Recent.Select(HotkeyIcon)], First(Art(HotkeyBarRules.LightArt)), First(Art(HotkeyBarRules.LitLightArt)));
     }
 
     private protected Texture2D[]? Art(int number) => _hotkeyBarArt.GetValueOrDefault(number);

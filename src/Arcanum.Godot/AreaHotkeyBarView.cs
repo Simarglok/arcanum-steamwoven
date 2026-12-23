@@ -9,8 +9,8 @@ namespace Arcanum.TerrainViewer;
 public sealed record AreaHotkeySlotLook(Texture2D? Icon, string? StandIn, string? Count, bool Hidden);
 
 /// <summary>What the hotkey bar shows: the slot art, the ten slots, the two recent-action buttons' frames (null: an empty action) and
-/// the light button's art.</summary>
-public sealed record AreaHotkeyBarLook(Texture2D? Slot, IReadOnlyList<AreaHotkeySlotLook> Slots, IReadOnlyList<Texture2D[]?> Recent, Texture2D? Light);
+/// the light button's art, unlit and lit.</summary>
+public sealed record AreaHotkeyBarLook(Texture2D? Slot, IReadOnlyList<AreaHotkeySlotLook> Slots, IReadOnlyList<Texture2D[]?> Recent, Texture2D? Light, Texture2D? LitLight = null);
 
 /// <summary>
 /// ARC-UI-027: the original's hotkey bar drawn on the bottom strip of <see cref="AreaGameBarPanel"/> (in the strip's frame, so it is
@@ -31,6 +31,11 @@ public partial class AreaHotkeyBarView : Control
     internal readonly AreaArtLabel[] _counts = new AreaArtLabel[HotkeyBarRules.Entries];
     internal readonly TextureRect[] _recent = new TextureRect[2];
     internal TextureRect? _light;
+    // ARC-UI-5240: the kit's lens of the light button, over the strip's housing (the button's rectangle keeps the pointer).
+    internal AreaKitFaceLayer? _lampFace;
+    internal int _lampArt = HotkeyBarRules.LightArt;
+    private Texture2D? _lampShown;
+    private Vector2 _lampCentre;
     internal TextureRect _ghost = null!;
     private AreaHotkeyBarLook? _look;
     private int? _leftOnSlot;
@@ -180,9 +185,30 @@ public partial class AreaHotkeyBarView : Control
 
     private void AddLight()
     {
-        _light = new TextureRect { Name = "Light", Position = new Vector2(HotkeyBarRules.LightX, HotkeyBarRules.LightY - HotkeyBarRules.StripTop), Size = new Vector2(14, 14), MouseFilter = MouseFilterEnum.Stop };
+        _light = new TextureRect { Name = "Light", Position = new Vector2(HotkeyBarRules.LightX, HotkeyBarRules.LightY - HotkeyBarRules.StripTop), Size = new Vector2(HotkeyBarRules.LightSize, HotkeyBarRules.LightSize), MouseFilter = MouseFilterEnum.Stop };
         _light.GuiInput += input => ButtonInput(_light, input, () => LightPressed?.Invoke(), over => LightReleased?.Invoke(over));
         AddChild(_light);
+        _lampFace = new AreaKitFaceLayer();
+        AddChild(_lampFace);
+    }
+
+    /// <summary>ARC-UI-5240, per frame: the lamp shows <paramref name="art"/> (<see cref="HotkeyBarRules.LampArt"/>): the kit's lens with its centre at <paramref name="socket"/> (window pixels) while the Steamwoven look holds it and
+    /// the kit's strip has the housing, else the art's own frame at the original's place.</summary>
+    public void ShowLamp(int art, Vector2? socket)
+    {
+        if (_light is null || _lampFace is null || !IsNodeReady()) return;
+        var face = socket is null ? null : AreaKitFlatFaces.Lamp(art, GetViewportRect().Size);
+        var centre = face is null ? Vector2.Zero : GetGlobalTransformWithCanvas().AffineInverse() * socket!.Value;
+        if (art == _lampArt && face == _lampShown && centre == _lampCentre) return;
+        (_lampArt, _lampShown, _lampCentre) = (art, face, centre);
+        RenderLamp();
+    }
+
+    private void RenderLamp()
+    {
+        if (_light is null || _lampFace is null) return;
+        _light.Texture = _lampShown is not null ? null : _lampArt == HotkeyBarRules.LitLightArt ? _look?.LitLight ?? _look?.Light : _look?.Light;
+        _lampFace.Show(_lampShown is { } lens ? [new(_lampArt, lens, new Rect2(_lampCentre - _light.Size / 2, _light.Size))] : []);
     }
 
     /// <summary>Draws <paramref name="look"/>.</summary>
@@ -301,6 +327,6 @@ public partial class AreaHotkeyBarView : Control
             // A button's frames (GB4): idle 0, down one step; the icons' two frames show frame 0 under the pointer.
             _recent[i].Texture = frames is { Length: > 0 } ? frames[AreaGameBarLayout.Frame(_recentHeld == i ? AreaBarButtonLook.Down : AreaBarButtonLook.Idle, frames.Length)] : null;
         }
-        if (_light is not null) _light.Texture = look?.Light;
+        RenderLamp();
     }
 }

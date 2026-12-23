@@ -47,6 +47,11 @@ public static class HotkeyBarRules
     public const int SlotArt = 173;
     /// <summary>The light button at (616, 455) (HKTshOFF.ART, HK14).</summary>
     public const int LightArt = 182, LightX = 616, LightY = 455;
+    /// <summary>ARC-UI-5240: the same lamp lit (HKTshON.ART), which the original never shows (HK14), and the lamp's side in units.</summary>
+    public const int LitLightArt = 183, LightSize = 14;
+
+    /// <summary>ARC-UI-5240: the lamp's art. It lights while the "use on the hero" key is held and the hot keys take input, unless the rules never light it (<paramref name="neverLit"/>, the Original mode).</summary>
+    public static int LampArt(bool onHeroHeld, bool hotkeysTakeInput, bool neverLit) => onHeroHeld && hotkeysTakeInput && !neverLit ? LitLightArt : LightArt;
     /// <summary>The count printed on an item entry is drawn while it lies in 0..9999 (HK12).</summary>
     public const int MaxCount = 9999;
     /// <summary>An item's inventory art is its icon when it fits a slot (HK12).</summary>
@@ -110,7 +115,7 @@ public static class HotkeyBarRules
 
     /// <summary>Every interface art number the bar draws: the slot art, the light button, the skill-bar arts, the spell icons and
     /// (ARC-UI-032) the items' type icons.</summary>
-    public static IReadOnlyList<int> ArtNumbers { get; } = [.. new[] { SlotArt, LightArt }.Concat(SkillArts).Concat(SpellArts).Concat(TypeIconNumbers).Distinct()];
+    public static IReadOnlyList<int> ArtNumbers { get; } = [.. new[] { SlotArt, LightArt, LitLightArt }.Concat(SkillArts).Concat(SpellArts).Concat(TypeIconNumbers).Distinct()];
 
     /// <summary>
     /// ARC-UI-032: an item's type icon (0x554C20), the icon of an item entry whose inventory art does not fit a slot. An identified hexed

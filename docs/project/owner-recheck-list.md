@@ -1741,3 +1741,13 @@ The brass of the kit's end caps was an addition of the remake; the owner chose t
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | With the HD interface on, in a window wider than 4:3, look at the left and right ends of the top and bottom strips, then open the inventory. | No brass bar beside any end: each strip ends with its own art and throws only a soft shadow on the world beside it. | open |
+
+## ARC-UI-5240 — the hot key bar's lamp lights while Shift is held (2026-12-23)
+
+A Steamwoven addition (owner decision 2026-12-22): the original never lights this lamp.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | With the HD interface on and the Steamwoven rules, look at the round lamp right of the tenth hot key slot, then hold and release Shift. | Dark red at rest, bright red while Shift is held; the lens fills its iron housing in both states, with no square patch and no bright edge. | open |
+| 2 | Switch to the Original rules and hold Shift. | The lamp stays dark. | open |
+| 3 | Click the lamp. | Only the two button sounds, in both rule modes. | open |

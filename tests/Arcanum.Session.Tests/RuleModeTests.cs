@@ -131,6 +131,8 @@ public sealed class RuleModeTests
         // ARC-UI-4072 (OH24): a written text with a word wider than its area vanishes in the original; Steamwoven breaks the word.
         Assert.IsTrue(GameRules.Original.Interface.WideWordBlanksWrittenText);
         Assert.IsFalse(GameRules.Steamwoven.Interface.WideWordBlanksWrittenText);
+        Assert.IsTrue(GameRules.Original.Interface.HotkeyLampNeverLit);
+        Assert.IsFalse(GameRules.Steamwoven.Interface.HotkeyLampNeverLit);
         // ARC-UI-2268: the dialog window's look (reply band, no diagnostic chrome, bars stay drawn) is one in both settings: no rule switch is left for it.
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => GameRules.For((RuleMode)7));
     }
