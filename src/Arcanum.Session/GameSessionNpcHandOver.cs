@@ -68,7 +68,7 @@ public sealed partial class GameSessionOwner
             if (Held() is not { } still || still.Facts.Worn != worn || _actor.Map != map || HolderMoveBudget(from, to, SessionHolderKind.Npc, item, worn) is not null) return RejectItem(GameSessionFailure.ItemNotAvailable) with { Scripts = runs.Runs };
         }
         InventoryMutationResult Refuse(GameSessionFailure failure, SessionInsertVerdict? verdict = null) => RejectItem(failure, verdict) with { Scripts = runs?.Runs ?? [] };
-        if (HolderItemNoDrop(seed, held)) return Refuse(GameSessionFailure.ItemNotDroppable);
+        if (HolderItemNoDrop(ItemRows(item, seed), held)) return Refuse(GameSessionFailure.ItemNotDroppable);
         var (revision, seeds) = (_revision, _inventory.SeedGeneration);
         var verdict = insertCheck(new SessionInventoryItem(item, facts));
         ThrowIfDisposed();
@@ -101,6 +101,62 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         return ended with { ItemSpells = [spells], Version = Version };
     }
+
+    /// <summary>
+    /// ARC-SCRIPT-5456 (ledger TK2, TK5: the fallback never looks at who gave the item): <see cref="SettleRefusedHandover"/> for the item of a follower whose hand-over did not end with the NPC: laid on <paramref name="placeAt"/> on the
+    /// actor's map, or destroyed (null). Refused before any effect: an invalid input, the version, an item not in the follower's list, one whose removal has a script or spell runs (<see cref="GameSessionFailure.ItemScriptUnsupported"/>,
+    /// <see cref="GameSessionFailure.ItemEffectUnsupported"/>), a kind the ground does not hold, a cell it cannot hold, a full store, the revision. One revision.
+    /// </summary>
+    internal InventoryMutationResult SettleRefusedHandoverOf(GameSessionVersion expected, string from, string item, Arcanum.Simulation.Movement.CellCoord? placeAt, ISessionItemScriptHost? scripts)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(from) || !SessionValidation.Entity(item)) return RejectItem(GameSessionFailure.InvalidItem);
+        if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
+        if (!NpcHolderSeed(from, out var origin, out _, out _) || QueryHolderItems(from)?.FirstOrDefault(listed => listed.Entity == item) is not { Entity: not null } held) return RejectItem(GameSessionFailure.ItemNotAvailable);
+        var facts = WithMoveScripts(item, held.Facts, scripts);
+        if (held.Facts.Worn) facts = WithWieldScripts(item, facts, scripts);
+        if (facts.HasScript(SessionScriptPoint.RemoveItem) || held.Facts.Worn && facts.HasScript(SessionScriptPoint.WieldOff)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
+        if (HasItemRuns(item)) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
+        if (held.Facts.Worn && !_inventory.NpcWorn.ContainsKey(from) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+        if (placeAt is not { } cell)
+        {
+            if (!_durability.Records.ContainsKey(item) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+            DestroyObject(item);
+            Revise();
+            return new(GameSessionDisposition.Changed, GameSessionFailure.None, item, null, Version);
+        }
+        if (!DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit);
+        // The ground record its later pickup and a save read: a map item or one the hero gave returns to the hero's lists it came from, a made one is a created item.
+        var added = _inventory.AddedTo(from).FirstOrDefault(entry => entry.Entity == item);
+        var (source, came) = added.Entity is null ? (SessionPlacedSource.Pc, origin) : _inventory.Hero.GivenOf(item) is { } given
+            ? (given.Origin is null ? SessionPlacedSource.Kit : SessionPlacedSource.Pc, given.Origin) : (SessionPlacedSource.Created, (SessionMapId?)null);
+        if (_hero is null || !InventoryDomain.Admitted(held.Facts.Kind.Type) || held.Facts.Kind.Type is SessionItemType.Gold or SessionItemType.Ammo || source == SessionPlacedSource.Created && SessionMadeItem.Number(item) is null)
+            return RejectItem(GameSessionFailure.ItemTypeUnsupported);
+        if (source == SessionPlacedSource.Created ? _inventory.Created >= _limits.MaxCreatedItems : _inventory.Held >= _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (held.Facts.Worn) UnwearNpcItem(from, item);
+        if (added.Entity is null)
+        {
+            _inventory.ForgetSlot(item);
+            _inventory.Taken.Add(item);
+            _inventory.SetWeight(item, held.Facts.WeightFacts);
+        }
+        else
+        {
+            _inventory.RemoveFromNpc(item);
+            _inventory.Hero.TakeGiven(item);
+        }
+        _inventory.Hero.AddPlaced(new(item, held.Facts.Kind, source, came, _actor.Map, cell, source == SessionPlacedSource.Created ? added.Complexity : 0));
+        SettleDrop(item, _actor.Map, cell);
+        ScheduleDecay(item, _actor.Map);
+        MarkCheckWield(from);
+        Revise();
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, item, null, Version);
+    }
+
+    // The seed whose row holds an item's own flags: for an item the hero gave or a hand-over moved, the map's it came from; else the holder's.
+    private InventoryDomain.Seed ItemRows(string item, InventoryDomain.Seed seed) =>
+        _inventory.NpcOf(item) is not null && _inventory.Hero.GivenOf(item)?.Origin is { } origin && _inventory.Seeds.TryGetValue(origin, out var came) ? came : seed;
 
     // The budgets of a move between two holders neither of which is the hero: the new holder's list, the store of added items (a seed item takes a new entry, an added one moves its own) and, for a worn item of an NPC the session never
     // dressed, the worn record its take-off needs.

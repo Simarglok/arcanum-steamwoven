@@ -7,10 +7,10 @@ namespace Arcanum.Session;
 /// Dialog item hand-over seam over a <see cref="GameSessionOwner"/> (ARC-DEV-199, ledger DAC5, TK1–TK3): the non-negative <c>IN</c> action. The hero's first item whose name field equals the
 /// command's (its starting kit, then the items it took, then the made ones) goes to the NPC through <see cref="GameSessionOwner.GiveItemToNpc"/> with the host's insert check for the NPC.
 /// Nobody holding such an item is the source's no-effect case (Applied). When the PC has none, the first follower holding it hands it over (ARC-SCRIPT-5456, ledger TK5: <see cref="GameSessionOwner.HandItemBetweenNpcs"/>); the NPC itself being
-/// that follower keeps it (Applied, nothing moves). The PC-side fallback below is built for the hero's item only: a follower's refused or declined move is Rejected with the item kept (no installed reply reaches it). A stale or impossible move, and every refusal of the move (the version, an NPC the session does not know, a script or item effect it cannot run, a full list, the host's
+/// that follower keeps it (Applied, nothing moves). Every refusal of the move (the version, an NPC the session does not know, a script or item effect it cannot run, a full list, the host's
 /// verdict), is Rejected and the conversation fails on the command. A move the host's insert check refused (<see cref="GameSessionFailure.InsertRefused"/>) or the item's remove check refused (the no-drop flag, <see cref="GameSessionFailure.ItemNotDroppable"/>, ARC-WORLD-1283, which the original tests first) is the source's transfer that did not
 /// end with the NPC (ledger TK2, ARC-DEV-238): an NPC the PC leads has the item laid on its cell (<paramref name="locationOf"/>; no cell, or one the ground cannot hold, is Rejected), any other NPC
-/// destroys it (<see cref="GameSessionOwner.SettleRefusedHandover"/>); both are Applied and the string goes on. The leader is the PC's party (an NPC following another NPC is not modelled). A PC other than <paramref name="playerCharacter"/> or an NPC without a session entity is Rejected. The last move's result is kept in <see cref="LastResult"/>. The session is read
+/// destroys it (<see cref="GameSessionOwner.SettleRefusedHandover"/>, for a follower's item <see cref="GameSessionOwner.SettleRefusedHandoverOf"/>); both are Applied and the string goes on. The leader is the PC's party (an NPC following another NPC is not modelled). A PC other than <paramref name="playerCharacter"/> or an NPC without a session entity is Rejected. The last move's result is kept in <see cref="LastResult"/>. The session is read
 /// at each call; the port must be rebuilt when the host replaces the owner.
 /// </summary>
 /// <param name="session">The owner.</param>
@@ -39,7 +39,7 @@ public sealed class SessionDialogItemTakePort(
     public InventoryMutationResult? LastResult { get; private set; }
 
     // TK2: the transfer did not end with the NPC. A leader (the PC) keeps the item on the ground at the NPC's cell, no leader destroys it.
-    private DialogCommandResult Settle(string npc, string item)
+    private DialogCommandResult Settle(string npc, string item, string? giver = null)
     {
         CellCoord? cell = null;
         if (_session.QueryCompanion(npc).LedByPc)
@@ -47,7 +47,7 @@ public sealed class SessionDialogItemTakePort(
             if (locationOf?.Invoke(npc) is not { } at) return DialogCommandResult.Rejected;
             cell = at;
         }
-        var settled = _session.SettleRefusedHandover(_session.Version, item, cell);
+        var settled = giver is null ? _session.SettleRefusedHandover(_session.Version, item, cell) : _session.SettleRefusedHandoverOf(_session.Version, giver, item, cell, scripts);
         LastResult = settled;
         return settled.Disposition == GameSessionDisposition.Rejected ? DialogCommandResult.Rejected : DialogCommandResult.Applied;
     }
@@ -76,6 +76,8 @@ public sealed class SessionDialogItemTakePort(
         if (SessionDialogItemHoldPort.FirstFollowerHolding(_session, command.ItemName, prepare) is not var (giver, item) || giver == npc) return DialogCommandResult.Applied;
         var handed = _session.HandItemBetweenNpcs(_session.Version, giver, npc, item, _insertCheck, scripts, npcWearer?.Invoke(giver));
         LastResult = handed;
-        return handed.Disposition == GameSessionDisposition.Rejected || handed.DeclinedBy is not null ? DialogCommandResult.Rejected : DialogCommandResult.Applied;
+        // TK2: the fallback does not look at who gave the item.
+        if (handed.DeclinedBy is not null || handed.Disposition == GameSessionDisposition.Rejected && handed.Failure is GameSessionFailure.InsertRefused or GameSessionFailure.ItemNotDroppable) return Settle(npc, item, giver);
+        return handed.Disposition == GameSessionDisposition.Rejected ? DialogCommandResult.Rejected : DialogCommandResult.Applied;
     }
 }

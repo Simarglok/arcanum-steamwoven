@@ -524,8 +524,11 @@ public sealed class WieldEventScriptTests
         var runs = port.LastResult!.Value.Scripts.Select(run => (run.Point, run.Attachee, run.Run.Effects.EyeCandies.Single().Object.Code)).ToArray();
         if (declines)
         {
-            Assert.AreEqual((DialogCommandResult.Rejected, (int?)SessionScriptPoint.Transfer), (result, port.LastResult.Value.DeclinedBy));
-            CollectionAssert.AreEqual(new[] { (32, "elder", "friend") }, runs);
+            // The declined worn item has a wield-off and a remove-item script, which the fallback does not run: refused, and the item stays worn.
+            Assert.AreEqual((DialogCommandResult.Rejected, GameSessionFailure.ItemScriptUnsupported), (result, port.LastResult.Value.Failure));
+            var move = owner.HandItemBetweenNpcs(owner.Version, "friend", "elder", "band", Accept, host);
+            Assert.AreEqual((int?)SessionScriptPoint.Transfer, move.DeclinedBy);
+            CollectionAssert.AreEqual(new[] { (32, "elder", "friend") }, move.Scripts.Select(run => (run.Point, run.Attachee, run.Run.Effects.EyeCandies.Single().Object.Code)).ToArray());
             Assert.IsTrue(owner.QueryHolderItems("friend")!.Single().Facts.Worn);
             return;
         }

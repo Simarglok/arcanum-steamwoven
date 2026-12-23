@@ -284,8 +284,7 @@ public sealed partial class GameSessionOwner
         var seeded = added.Entity is null;
         var facts = _inventory.Worn(from, item, seeded ? _inventory.WithAmmo(item, seed.Items[item].Facts) : _inventory.AddedFacts(added));
         // The row that holds the item's flag: the giver's seed, or for an item given or moved to it the map it came from.
-        var rows = !seeded && _inventory.Hero.GivenOf(item)?.Origin is { } origin && _inventory.Seeds.TryGetValue(origin, out var came) ? came : seed;
-        if (HolderItemNoDrop(rows, new(item, facts))) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
+        if (HolderItemNoDrop(ItemRows(item, seed), new(item, facts))) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (HolderMoveBudget(from, to, kind, item, worn: false) is { } full) return RejectItem(full);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         // 0x466510 refuses a holder with no free place for the item: it stays where it is and the script goes on.
