@@ -70,7 +70,7 @@ public sealed class DialogReputationTests
                 new DialogScriptLine(0), new DialogPcFacts(DialogPcGender.Male, 8, false, 0), new DialogSpeakerNames("Ada", "Bram")),
             new DialogConversationPorts(ports, ports, Owner(), Reputations: reputations));
 
-    private sealed class Reputations : IDialogReputationPort
+    internal sealed class Reputations : IDialogReputationPort
     {
         public HashSet<int> Held { get; } = [];
         public List<int> Queries { get; } = [];
