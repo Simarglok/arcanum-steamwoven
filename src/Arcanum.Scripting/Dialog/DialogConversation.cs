@@ -273,6 +273,9 @@ public sealed partial class DialogConversation
         }
         switch (offer.Transition)
         {
+            case DialogOptionTransition.Join when plan!.Target is null:
+                FinishJoinWithoutNode();
+                return Result();
             case DialogOptionTransition.Direct:
             case DialogOptionTransition.Join:
             case DialogOptionTransition.ExpertTeacher:
@@ -348,6 +351,13 @@ public sealed partial class DialogConversation
                 return Result();
         }
     }
+
+    /// <summary>
+    /// ARC-SCRIPT-5410: an accepted JO or UW to a node the DLG lacks. The original (0x415BA0, 0x416840, 0x414E60) then shows a blank line over the old reply rows, blank too but still clickable.
+    /// That is a technical bug, fixed in both modes (AGENTS.md, Original bugs): the talk ends at once as a reply with the response 0 ends it, so the caller script goes on. A refusal does not come here.
+    /// </summary>
+    private void FinishJoinWithoutNode() =>
+        Finish(new DialogConversationEnd(DialogEndKind.ReturnToScript, new DialogScriptLine(_request.CallerLine.Value + 1)));
 
     /// <summary>Host-initiated close of an awaiting dialog. No reply effect runs and no SCR continuation is implied.</summary>
     public bool Close()
@@ -1323,9 +1333,9 @@ public sealed partial class DialogConversation
             }
             if (operation is ConversationJoin or ConversationUnwait)
             {
-                DialogCommand join = operation is ConversationJoin
-                    ? new JoinCommand(_request.Participants.Npc, _request.Participants.PlayerCharacter)
-                    : new UnwaitCommand(_request.Participants.Npc, _request.Participants.PlayerCharacter);
+                DialogCommand join = operation is ConversationJoin asked
+                    ? new JoinCommand(_request.Participants.Npc, _request.Participants.PlayerCharacter, asked.Force)
+                    : new UnwaitCommand(_request.Participants.Npc, _request.Participants.PlayerCharacter, ((ConversationUnwait)operation).Force);
                 DialogJoinResult joined;
                 try
                 {
@@ -2030,6 +2040,13 @@ public sealed partial class DialogConversation
                 // the line lookup fails, the line stays a single space with no voice, and the string goes on (a co still runs); the dialog ends with that blank
                 // final line. The reply stays offered, with no target (the select step reads the node from the action).
                 transition = DialogOptionTransition.FinalLine;
+                target = null;
+                line = null;
+            }
+            else if (transfer is ConversationJoin or ConversationUnwait && !_document.TryGetRecord(continuation, out _))
+            {
+                // ARC-SCRIPT-5410: the join itself runs; the select step ends the talk behind it (FinishJoinWithoutNode).
+                transition = DialogOptionTransition.Join;
                 target = null;
                 line = null;
             }

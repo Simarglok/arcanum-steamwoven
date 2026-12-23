@@ -42,7 +42,12 @@ public partial class TerrainViewerApp
             _gameBarPanel.AddPart(AreaBarStrip.Bottom, _hotkeyBarView);
         }
         SyncHotkeyView(_hotkeyBarView, session);
+        _hotkeyBarView.ShowLamp(HotkeyBarRules.LampArt(HotkeyOnHeroHeld, HotkeysTakeInput, session.Rules.Interface.HotkeyLampNeverLit), _gameBarPanel.KitLampSocket);
     }
+
+    /// <summary>ARC-UI-5240: whether a hot key can be used now by its key or by a click on its slot: not under a panel that owns the input (report, note, menu, palette), the world map (ARC-UI-2306) or a text being typed. A dialog leaves the slots
+    /// their clicks (ARC-UI-2068), so it does not count.</summary>
+    private bool HotkeysTakeInput => HotkeysActive && !PanelOutsideStackOpen && !WorldMapOpen && !WorldUiFocus && !TextFieldHasFocus();
 
     /// <summary>ARC-UI-3928: per frame while the bars do not show: the hidden bar's window, with the bars' art and fonts, or nothing.
     /// A drag whose window is no longer the one shown ends with no change.</summary>
@@ -94,7 +99,7 @@ public partial class TerrainViewerApp
         view.RecentPressed += _ => PlayBarSound(AreaGameBarLayout.PressSound, "recent action");
         view.RecentReleased += HotkeyRecentReleased;
         view.LightPressed += () => PlayBarSound(AreaGameBarLayout.PressSound, "hotkey light");
-        // The light button has no function in 1.0.7.4 (HK14): its release over it only sounds.
+        // The light button has no function in 1.0.7.4 (HK14): its release over it only sounds. What lights it is no press (ARC-UI-5240, ShowLamp).
         view.LightReleased += over => { if (over) PlayBarSound(AreaGameBarLayout.ReleaseSound, "hotkey light"); };
         view.DragReleased += (button, point) => HotkeyDragReleased(button, point, view.Compact);
         view.ItemHeld = () => HotkeysActive && HotkeyItemHeld && !ReportModalOpen;
@@ -161,7 +166,7 @@ public partial class TerrainViewerApp
             return new AreaHotkeySlotLook(First(HotkeyIcon(entry)), entry is { Kind: HotkeyKind.Item, Item: { } item } ? Name(item) : null, count, hidden,
                 entry is { Kind: HotkeyKind.Item, Item: { } held } ? HotkeyItemIcon(held).TypeIcon : null);
         }).ToArray();
-        return new(First(Art(HotkeyBarRules.SlotArt)), slots, [.. bar.Recent.Select(HotkeyIcon)], First(Art(HotkeyBarRules.LightArt)));
+        return new(First(Art(HotkeyBarRules.SlotArt)), slots, [.. bar.Recent.Select(HotkeyIcon)], First(Art(HotkeyBarRules.LightArt)), First(Art(HotkeyBarRules.LitLightArt)));
     }
 
     private protected Texture2D[]? Art(int number) => _hotkeyBarArt.GetValueOrDefault(number);

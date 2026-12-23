@@ -1767,6 +1767,16 @@ With HD on, the two page arrows of the logbook and of a book are drawn from the 
 | 1 | With HD on, open the logbook (L) on a tab with at least three spreads, turn to the second spread and point at and press each arrow. | The arrows stand beside the title line with no text under them; hovering and pressing darkens the arrow and it does not move. | open |
 | 2 | With HD on, read a book of more than two pages, turn to the second spread and point at and press each arrow. | The same as in step 1, at the pages' outer corners. | open |
 
+## ARC-UI-5240 — the hot key bar's lamp lights while Shift is held (2026-12-23)
+
+A Steamwoven addition (owner decision 2026-12-22): the original never lights this lamp.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | With the HD interface on and the Steamwoven rules, look at the round lamp right of the tenth hot key slot, then hold and release Shift. | Dark red at rest, bright red while Shift is held; the lens fills its iron housing in both states, with no square patch and no bright edge. | open |
+| 2 | Switch to the Original rules and hold Shift. | The lamp stays dark. | open |
+| 3 | Click the lamp. | Only the two button sounds, in both rule modes. | open |
+
 ## ARC-UI-5414 — the hero's doll frames in the loot and barter windows (2026-12-23)
 
 With HD on, the hero's doll view of the loot, steal and barter windows has the original's brass frames again: the doll's frame on its black grid, the two corner frames of the weapon and armour ratings and the weight plate.

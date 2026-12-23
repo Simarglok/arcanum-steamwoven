@@ -117,7 +117,7 @@ public sealed class DeadEndsTests
     [TestMethod]
     public void Operations_windows_script_lines_and_players_records_lead_where_the_game_goes()
     {
-        foreach (var way in new[] { Pc(3, 1, action: "gf1 1, fl 9"), Pc(3, 1, action: "co"), Pc(3, 1, text: "b:"), Pc(3, -2), Pc(3, 1, action: "jo 0 20") + Npc(20) + Pc(21, 0) })
+        foreach (var way in new[] { Pc(3, 1, action: "gf1 1, fl 9"), Pc(3, 1, action: "co"), Pc(3, 1, action: "jo 1 99"), Pc(3, 1, action: "uw 300"), Pc(3, 1, text: "b:"), Pc(3, -2), Pc(3, 1, action: "jo 0 20") + Npc(20) + Pc(21, 0) })
             Assert.AreEqual("", Found(Dialog(Npc(1) + Pc(2, 1) + way)), way);
         Assert.AreEqual(2, Dialog(Npc(1) + Pc(3, 0, action: "jo 0 20") + Npc(20) + Pc(21, 1)).Findings.Count, "a join goes to its node, not to the response");
         Assert.AreEqual(1, Dialog(Npc(1) + Pc(2, 0, action: "et 1 1")).Findings.Count, "a teacher who agrees goes on at the node");
