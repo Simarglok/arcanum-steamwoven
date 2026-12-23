@@ -1503,6 +1503,8 @@ queue home), which is why the pool is safe; the pool takes about 170 s
 The `test_run_queue` tests that need a run to hold its place while others queue (ARC-DEV-2254, issue #2254: under load the
 fixed-length runs ended before the waiters registered) holds that run with `held()` until `release()` instead of timing it, so a
 loaded Mac cannot fail them; a new test of that kind does the same.
+A command started with `&` from a script ignores SIGINT and hands that on to every process it starts (ARC-DEV-5402), so a test that
+stops its child by a signal sets that signal to `SIG_DFL` around the `Popen` and passes in the foreground and as a background job.
 A caller's `GIT_DIR`, `GIT_WORK_TREE` and the other variables that name a repository win over `git -C` (ARC-DEV-3829: a test's
 temporary repository became the real one), so importing `tools.local_dev` drops them from the process, in the tests and in the
 launcher alike; a test module outside `tools/local_dev` that makes a repository imports `tools.local_dev` too.
