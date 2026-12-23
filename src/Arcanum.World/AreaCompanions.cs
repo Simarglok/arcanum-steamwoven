@@ -348,7 +348,9 @@ public sealed class AreaCompanionGroup
             // ARC-AI-4169: the plan and the steps ask the live passage of every door and window as this follower asks it (read at each use).
             IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages() => group!.Passages?.Invoke(template.Entity);
             var grid = new AreaGridSession(steps, time, chart: chart, start: start, facing: facing,
-                actorId: ActorPrefix + template.Speaker.Index, capabilities: Capabilities) { Occupancy = Admission, CrittersPass = Passes, Timing = timing, Portals = Passages, Dead = key => group!.Dead?.Invoke(key) == true };
+                actorId: ActorPrefix + template.Speaker.Index, capabilities: Capabilities) { Occupancy = Admission, CrittersPass = Passes, Timing = timing, Portals = Passages, Dead = key => group!.Dead?.Invoke(key) == true,
+                // ARC-WORLD-5458: it steps at its own Speed.
+                Pace = () => group!.PaceOf?.Invoke(template.Entity) ?? GaitPace.Base };
             var source = new AreaRouteSource(steps, chart, Planning, Passages, crittersPass: Passes, dead: key => group!.Dead?.Invoke(key) == true);
             var companion = new AreaCompanion(template, grid, new CompanionFollower(source, segmentEndCritterCheck: () => group!._segmentEndCritter));
             // ARC-RENDER-2564 (0x42EDC0): a concealed follower below prowling expert steps the stealth walk (a run wanted ignored), one below master never runs; the flags come from the AI host's step or, for a companion it does not hold, from the group's drive.
@@ -411,6 +413,8 @@ public sealed class AreaCompanionGroup
     /// <summary>ARC-WORLD-115: whether the AI host holds a companion (by entity) while it fights: its follow decisions are not made, its
     /// walk goes only where the host's steps send it (<see cref="StepTo"/>). Null is none held.</summary>
     public Func<string, bool>? HeldByAi { get; set; }
+    /// <summary>ARC-WORLD-5458: the pace of a companion (<see cref="WalkPaces"/>), asked at each of its steps; null is the middle rate.</summary>
+    public Func<string, GaitPace>? PaceOf { get; set; }
 
     /// <summary>ARC-RENDER-2564 (0x42EDC0, 0x4C60C0 with skill 6): the prowling training of a companion's own sheet, read for a concealed companion the AI host does not hold (its follow decision's walk is then the stealth
     /// walk below expert, and never a run below master); no sheet reads as untrained. Null: untrained for every companion.</summary>
@@ -889,7 +893,7 @@ public sealed class AreaCompanionGroup
     private AreaGridSession Rebuilt(AreaGridSession grid, SimulationTime time, CellCoord cell, NeighborDirection facing) =>
         new(_steps, time, chart: _chart, start: cell, facing: facing, actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
         {
-            Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Dead = grid.Dead, Timing = grid.Timing,
+            Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Dead = grid.Dead, Timing = grid.Timing, Pace = grid.Pace,
             Gait = grid.Gait, StepCharge = grid.StepCharge, Portals = grid.Portals,
         };
 

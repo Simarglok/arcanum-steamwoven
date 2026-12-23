@@ -109,6 +109,8 @@ public partial class ViewerToolsApp
             for (; stepWait < 200 && host.Movers.Of(entity) is { } before && (before.Cell == stepFrom || !before.Stepping(host.NowMs)); stepWait++) Frame();
             Require(host.Movers.Of(entity) is { } moved && moved.Cell != stepFrom, $"the animal began a second step within {stepWait} frames: {host.TraceOf(entity)?.Reason}");
             Frame();
+            // ARC-WORLD-5458: the animal runs at its own Speed, so a slow one is still in this step when the fixed cast kills it: the click waits until at most 100 ms of the step are left (none waited at Speed 8).
+            for (; host.Movers.Of(entity) is { } slow && slow.Stepping(host.NowMs) && slow.StepStartMs + slow.StepMs - host.NowMs > 100; stepWait++) Frame();
 
             // The cast through the pane, the cursor and the click, at the body where it is drawn now.
             InventoryKey(Key.M);

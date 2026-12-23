@@ -15,6 +15,8 @@ public sealed record AreaAiMover(string Entity, AreaObjectKey Key, CellCoord Ori
     public CellCoord? From { get; init; }
     public long StepStartMs { get; init; }
     public int StepMs { get; init; }
+    /// <summary>ARC-WORLD-5458: the milliseconds of one frame of the step's ART at the pace it was started with (the walker's Speed).</summary>
+    public int FrameMs { get; init; }
     /// <summary>ARC-WORLD-111: whether the step is run (drawn with the run ART), else walked.</summary>
     public bool Running { get; init; }
     /// <summary>ARC-RENDER-2539: whether the step is the stealth walk (drawn with the stealth ART, animation 3), a concealed NPC below prowling expert (0x42EDC0).</summary>
@@ -79,7 +81,7 @@ public sealed class AreaAiMovers
 
     /// <summary>Starts the NPC's step to <paramref name="next"/> (a neighbour of its cell), facing it unless <paramref name="keepFacing"/>, run when <paramref name="running"/>.</summary>
     public void Step(string entity, AreaObjectKey key, CellCoord origin, CellCoord next, long nowMs, int stepMs, bool running = false, bool keepFacing = false, bool sneaking = false,
-        (int X, int Y) mapOffset = default)
+        (int X, int Y) mapOffset = default, int frameMs = 0)
     {
         var from = CellOf(entity, origin);
         // ARC-DEV-141: a pushed NPC slides without turning (the knockback step moves the object and sets no rotation, GT61).
@@ -89,6 +91,7 @@ public sealed class AreaAiMovers
         var rest = before is null ? mapOffset : before.Carrying && (keepFacing || before.Facing != facing) ? (0, 0) : before.Rest;
         _movers[entity] = new AreaAiMover(entity, key, origin, next, facing)
         {
+            FrameMs = frameMs > 0 ? frameMs : GaitTiming.HumanFixed.FrameMs(running ? MovementGait.Run : sneaking ? MovementGait.Sneak : MovementGait.Walk),
             From = from, StepStartMs = nowMs, StepMs = stepMs, Running = running, Sneaking = sneaking && !running,
             MapOffset = mapOffset, Rest = rest, Carrying = !keepFacing && rest != (0, 0),
         };

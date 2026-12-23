@@ -893,7 +893,9 @@ level 4 or more whatever the chosen gait, and posts the level message to its mes
 `mes\critter.mes` too). Native smoke: `ARC-WORLD-087 native-smoke encumbrance` (in the level message stage) checks the installed
 rule of effect 158 and the seven message lines.
 
-**Not ready.** The animation speed the level sets (0x436FA0); an NPC's level and its consequences; the level's display in the
+The speed effects of the level slow the hero's walk from its next tile step ([pace by Speed](gait-runtime.md#pace-by-speed-arc-world-5458)).
+
+**Not ready.** An NPC's level and its consequences; the level's display in the
 inventory window (N6).
 
 ## Hero inventory grid (ARC-UI-019)

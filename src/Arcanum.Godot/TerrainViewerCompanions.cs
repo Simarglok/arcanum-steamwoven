@@ -300,6 +300,7 @@ public partial class TerrainViewerApp
         public IReadOnlySet<AreaObjectKey> Removed() => app.AreaRemovedObjects();
         public bool CritterDead(AreaObjectKey key) => app.AreaCritterDeadNow(key);
         public bool HeldByAi(string entity) => app._aiHost?.Holds(entity) == true;
+        public GaitPace PaceOf(string entity) => WalkPaces.Npc(app._areaSession, app._combatHost, entity);
         public Arcanum.Simulation.Combat.SkillTraining ProwlingTraining(string entity) => app._areaSession is { } session && app.AreaFollowerSheet(entity) is { } sheet
             ? session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[Arcanum.Simulation.Skills.Skill.Prowling].Training : Arcanum.Simulation.Combat.SkillTraining.None;
         public AreaOccupancy WithAiMovers(AreaOccupancy occupancy) => app.PcOverlay.ForCompanion(occupancy);

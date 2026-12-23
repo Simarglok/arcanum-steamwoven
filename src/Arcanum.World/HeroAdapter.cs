@@ -497,7 +497,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         var chartNext = Chart(grid, next);
         _live.StepUnpaid = false;
         if (!route.GiveStep(chartFrom, chartNext, _live.Now, passesCritters)) return 0;
-        var duration = _live.GaitTiming?.For(_live.StepGait, RoutePlanner.Toward(chartFrom, chartNext)) ?? DiagnosticGridSession.LiveDuration;
+        var duration = _live.GaitTiming?.Paced(grid.Pace?.Invoke() ?? GaitPace.Base).For(_live.StepGait, RoutePlanner.Toward(chartFrom, chartNext)) ?? DiagnosticGridSession.LiveDuration;
         return (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
     }
 
