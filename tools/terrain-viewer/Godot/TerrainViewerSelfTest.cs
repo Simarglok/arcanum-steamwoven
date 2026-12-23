@@ -837,6 +837,17 @@ public static partial class TerrainViewerSelfTest
         Require(cache.Count == 0 && disposals.ContainsKey(before) && !cache.TryGetActorHd(idle, out _, out _) && Balanced(), "a clear releases the kept textures too");
         cache.UploadActor(Body(0, idle)); cache.ClearForWindowMove([]);
         Require(cache.Count == 0 && Balanced(), "a texture not named is released");
+
+        // A failing upload rolls back what it took over too, each once, and leaves the rest to the clear.
+        var attempts = 0; var rolledBack = new Dictionary<ImageTexture, int>(ReferenceEqualityComparer.Instance);
+        using var failing = new TerrainTextureCache(image => ++attempts == 3 ? throw new InvalidOperationException("injected actor upload failure") : ImageTexture.CreateFromImage(image),
+            texture => { rolledBack[texture] = rolledBack.GetValueOrDefault(texture) + 1; texture.Dispose(); });
+        failing.UploadActor(Body(0, idle, walk)); failing.ClearForWindowMove([idle, walk]);
+        var refused = false;
+        try { failing.UploadActor(Body(0, idle, dyed)); } catch (InvalidOperationException) { refused = true; }
+        Require(refused && failing.Count == 1 && rolledBack.Count == 1 && !failing.TryGet(idle, out ImageTexture _), "a failed upload rolls back the kept texture it took");
+        failing.Clear();
+        Require(failing.Count == 0 && rolledBack.Count == 2 && rolledBack.Values.All(count => count == 1), "the clear releases the rest once");
     }
 
     private static void AssertReadyStateRetainsOnlyHudMetrics()
