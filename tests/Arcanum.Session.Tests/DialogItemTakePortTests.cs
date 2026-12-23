@@ -170,6 +170,27 @@ public sealed class DialogItemTakePortTests
         CollectionAssert.AreEqual(new[] { "idol" }, List(owner, "elder"));
     }
 
+    // The case the viewer reaches: a summoned follower's generated item, no-drop at run time (ledger SUM3, RK13), is a made one.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_followers_made_no_drop_item_takes_the_fallback(bool led)
+    {
+        using var owner = Hero();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "virgil").Disposition);
+        if (led) Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "merchant").Disposition);
+        var kind = Facts(SessionItemType.Weapon, 2005).Kind;
+        var made = owner.AddItemToNpc(owner.Version, "virgil", kind, Accept).Item!;
+        owner.AttachItemNoDrop(prototype => prototype == kind.Prototype);
+        Assert.AreEqual(GameSessionFailure.ItemNotDroppable, owner.HandItemBetweenNpcs(owner.Version, "virgil", "merchant", made, Accept).Failure);
+        Assert.AreEqual(DialogCommandResult.Applied, Port(owner, locationOf: _ => new(120, 210)).Execute(Take(2005)));
+        CollectionAssert.DoesNotContain(List(owner, "virgil"), made);
+        CollectionAssert.DoesNotContain(List(owner, "merchant"), made);
+        Assert.AreEqual(led ? SessionPlacedSource.Created : null, owner.QueryPlacedItems().SingleOrDefault(lying => lying.Entity == made)?.Source);
+        using var restored = Restore(owner.Capture());
+        Assert.AreEqual(led ? 1 : 0, restored.QueryPlacedItems().Count(lying => lying.Entity == made));
+    }
+
     [TestMethod]
     public void The_npc_that_is_itself_the_first_follower_holding_the_item_keeps_it()
     {
