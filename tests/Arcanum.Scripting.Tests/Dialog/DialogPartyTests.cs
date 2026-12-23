@@ -102,9 +102,9 @@ public sealed class DialogPartyTests
             ("UW 1 30", DialogOptionBlockKind.UnsupportedOperation),
             ("UW 0 30, MM 1", DialogOptionBlockKind.UnsupportedOperation),
             ("JO 0 30, UW 0 30", DialogOptionBlockKind.UnsupportedOperation),
-            ("UW 0,30", DialogOptionBlockKind.UnsupportedOperation),
+            ("UW 0,30", DialogOptionBlockKind.InvalidOperation),
             ("UW 0 99", DialogOptionBlockKind.TargetInvalid),
-            ("UW 0 11", DialogOptionBlockKind.TargetInvalid),
+            ("UW 0 11", DialogOptionBlockKind.TargetUnsupported), // the reply itself as the node: its own uw is no NPC action
             ("WA 1", DialogOptionBlockKind.UnsupportedOperation),
         })
         {
@@ -114,7 +114,7 @@ public sealed class DialogPartyTests
             Assert.AreEqual(kind, conversation.Options[0].Block?.Kind, action);
             Assert.AreEqual(0, party.Commands.Count, action);
         }
-        foreach (var condition in new[] { "WA 2", "WA -1", "WA" })
+        foreach (var condition in new[] { "WA 2", "WA -1" })
         {
             var document = Read(Record("10", "?") + Record("11", "x", iq: "1", condition: condition, response: "0"));
             Assert.AreEqual(DialogConversationFailureKind.InvalidOperation, Start(document, new Ports(), Owner(), party: new Party()).Failure!.Kind, condition);

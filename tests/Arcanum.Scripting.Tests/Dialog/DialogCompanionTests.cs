@@ -62,7 +62,7 @@ public sealed class DialogCompanionTests
     }
 
     [TestMethod]
-    public void Another_operand_a_plus_sign_and_a_missing_port_are_outside_the_subset_or_damage()
+    public void Another_operand_and_a_missing_port_are_outside_the_subset()
     {
         // The source passes any other operand without a test (valid data outside this subset), as for ME.
         foreach (var field in new[] { "fo 2", "wt -1", "wt 7" })
@@ -70,18 +70,15 @@ public sealed class DialogCompanionTests
             Assert.IsFalse(Offered(field, new Companion(), out var conversation), field);
             Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, conversation.Frontier?.Kind, field);
         }
-        foreach (var field in new[] { "fo +1", "wt" })
-        {
-            Assert.IsFalse(Offered(field, new Companion(), out var damage, expectOk: false), field);
-            Assert.AreEqual(DialogConversationFailureKind.InvalidOperation, damage.Failure?.Kind, field);
-        }
+        // A missing operand reads 0 and a plus sign is atoi's.
+        foreach (var field in new[] { "fo +0", "wt" }) Assert.IsTrue(Offered(field, new Companion(), out _), field);
         foreach (var field in new[] { "fo 1", "wt 0" })
         {
             Offered(field, null, out var conversation);
             Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, conversation.Frontier?.Kind, field + " without the port");
         }
-        // FO and WT are no actions, and WA keeps its party-port condition.
-        Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(Read(Record("10", "Hm.", action: "fo 1")), new Ports(), Owner(), companion: new Companion()).Frontier!.Kind);
+        // FO and WT are no actions: the string ends there.
+        Assert.IsNull(Start(Read(Record("10", "Hm.", action: "fo 1")), new Ports(), Owner(), companion: new Companion()).Frontier);
     }
 
     [TestMethod]
@@ -112,10 +109,11 @@ public sealed class DialogCompanionTests
     }
 
     [TestMethod]
-    public void An_operand_after_an_action_without_the_port_or_a_refusal_is_not_a_hand_over()
+    public void An_action_without_the_port_or_a_refusal_is_not_a_hand_over()
     {
+        // A number behind them is read and ignored.
         foreach (var field in new[] { "wa 1", "lv 0", "so 2", "sc -1" })
-            Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(Read(Record("10", "Hm.", action: field)), new Ports(), Owner(), companion: new Companion()).Frontier!.Kind, field);
+            Assert.AreEqual(1, Start(Read(Record("10", "Hm.", action: field)), new Ports(), Owner(), companion: new Companion()).Effects.Count, field);
         foreach (var field in new[] { "wa", "lv", "so", "sc" })
             Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(Read(Record("10", "Hm.", action: field)), new Ports(), Owner()).Frontier!.Kind, field + " without the port");
 
