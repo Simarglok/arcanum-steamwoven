@@ -208,7 +208,7 @@ public partial class TerrainViewerApp
 
     private bool MenuOverRest => MainMenuOpen || SaveListOpen || PaletteOpen;
 
-    /// <summary>ARC-UI-5434 (0x57B9E0, 0x57BA70; VJ8): the original's fade ramps the display's gamma, so it takes the bars, the rest window and the pointer with the game view; presses and keys go on. The pointer is the system's
+    /// <summary>ARC-UI-5434 (ledger VJ8, VJ9): the original's fade ramps the display's gamma, so it takes the bars, the rest window and the pointer with the game view; presses and keys go on. The pointer is the system's
     /// and cannot be dimmed: it goes when the cover is black and is back with the first step of the fade-in. PROJECT: the Esc menu, the save list and the palette stand above the cover.</summary>
     private void SyncRestCover()
     {

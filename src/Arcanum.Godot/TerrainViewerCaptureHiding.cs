@@ -34,6 +34,16 @@ public partial class TerrainViewerApp
         return new Restore(source, hidden);
     }
 
+    /// <summary>ARC-UI-5434: takes the rest's cover alone out of the frame on screen until the result is disposed (F7's preview while the picture still fades in: the original's
+    /// fade is the display's gamma, which no screen copy holds); null while it is clear.</summary>
+    private protected IDisposable? HideRestCoverForCapture()
+    {
+        if (_sleepPanel is not { Cover: > 0 } panel) return null;
+        panel._fadeLayer.Visible = false;
+        RenderingServer.ForceDraw(false);
+        return new Restore(null, [panel._fadeLayer]);
+    }
+
     private sealed class Restore(IDisposable? source, List<Node> hidden) : IDisposable
     {
         public void Dispose()

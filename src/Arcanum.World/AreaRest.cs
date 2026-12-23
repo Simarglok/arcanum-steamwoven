@@ -180,7 +180,7 @@ public sealed class AreaRestRun
         return true;
     }
 
-    /// <summary>ARC-UI-5434: the pending step waits at least until <paramref name="ms"/>. The original's fade to black is a blocking call inside the press (0x57B9E0), so no hour passes before the screen is black.</summary>
+    /// <summary>ARC-UI-5434: the pending step waits at least until <paramref name="ms"/>. The original's fade to black is a blocking call inside the press (ledger VJ8), so no hour passes before the screen is black.</summary>
     public void HoldUntil(long ms) { if (_due < ms) _due = ms; }
 
     /// <summary>Takes the pending step when it is due; the caller then jumps the clock, heals and calls <see cref="Finish"/>.</summary>

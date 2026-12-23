@@ -313,6 +313,9 @@ public partial class ViewerToolsApp
         SyncAreaSleep();
         Require(_restHidesCursor, "the pointer is gone under the black cover");
         await Shot("dark");
+        // A save's preview (F7) is taken without the cover.
+        using (HideRestCoverForCapture()) Require(!_sleepPanel!._fadeLayer.Visible, "the capture of a save's preview hides the cover");
+        Require(_sleepPanel!._fadeLayer.Visible && _sleepPanel.Cover == 1, "and the cover is back after it");
         OpenMainMenu(AreaMainMenuTexts.Project("smoke"));
         SyncAreaSleep();
         Require(MainMenuOpen && _sleepPanel!._fadeLayer.Layer < _mainMenuPanel!.Layer && _sleepPanel.Layer < _sleepPanel._fadeLayer.Layer && !_restHidesCursor && SleepOpenForSelfTest,
