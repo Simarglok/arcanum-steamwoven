@@ -22,7 +22,7 @@ numbers the checks start from are the [quest, dialog and scene inventory](../res
 ```
 
 `tools/local_dev/data_checks.py` runs the three checks of this page and every quest scenario class (`QuestScenario*RealDataTests`, [quest scenarios](quest-scenarios.md); a new file joins by its name) as
-one `dotnet` place of the launch queue: one build, then three test processes side by side.
+one `dotnet` place of the launch queue: one build, then three test processes side by side ([where the time goes](#where-the-time-goes-arc-dev-5510)).
 
 - **Data.** `DAT_ROOT` when it is set, else the installed game where the package smoke looks for it. Without one the command prints `DATA-CHECKS NOT RUN` and exits 3: not a pass. The caller's `ARC_*`
   switches (such as `ARC_PINS_WRITE`) are dropped.
@@ -31,10 +31,57 @@ one `dotnet` place of the launch queue: one build, then three test processes sid
 - **Known failures.** `tools/local_dev/data_checks_known.json` lists tests that are red on main: `test` (`Class.Method`), `symptom` (a regular expression its message shows), `task` and `since`. Such a
   failure prints `KNOWN` and does not fail the run, and every other failure still does. The entry does not apply when the message lacks the symptom, or unless GitHub says that the issue of its task is open (closed or unreadable counts as a finding). A listed
   test that passes prints `STALE`: the PR that repairs it drops its entry.
-- **Place: `./arcanum daily`** ([daily package build](packaging.md#daily-package-build-arc-dev-062)), not the merge gate. Measured on 2026-12-23 with other lanes' runs beside it: the three
-  generated checks take 57 s of test time (quest states 10 s, dialog walk 20 s, dead ends 26 s), the 47 scenario classes 27 min 40 s; the whole command, in three parts, 14 min 40 s with the build. A
+- **Place: `./arcanum daily`** ([daily package build](packaging.md#daily-package-build-arc-dev-062)), not the merge gate. Measured on 2026-12-24 with other
+  lanes' runs beside it: the whole command, with an up-to-date build, takes about 3 minutes (2:33 to 3:08). A
   merge gate may add at most about two minutes to a PR, and the zones these checks cover (Data, Scripting, Session, World and Presentation) are touched by nearly every code PR. The three generated
   checks alone would fit, but they stay with the scenarios: one command, one verdict and one known list. A PR that changes a check, or a rule one of them covers, runs that class or the whole command by hand.
+
+### Where the time goes (ARC-DEV-5510)
+
+Measured on 2026-12-24, three runs before and three after the change, alternating, at a load average of 12 to 19 on 14 cores; the 103 tests are the same.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Whole command, median (three runs) | 668 s (617, 668, 682) | 179 s (153, 179, 188) |
+| Processor time of the three test processes | 2226 and 2436 s (the third reading was lost) | 633 to 728 s |
+| Highest resident memory of the three together | 7.5 to 8.2 GB | 4.6 to 4.9 GB |
+| The three parts, first pair of runs | 397, 407, 612 s | 146, 156, 173 s |
+
+Seconds per test in the first pair of runs. The set-up is the time of the map loads (the `load.worker` span of `ARC_PERF_PROBE`) in a separate run of the old build with fewer processes beside it, so its
+seconds are lower; the rest of a test is its work: game time, scripts and assertions. Where a profile gives the share instead, the row says so.
+
+| Test | Map loads | Before | After | Set-up before |
+| --- | ---: | ---: | ---: | --- |
+| `NpcThrow.A_free_NPC_throws_its_lent_dagger_which_flies_lands_and_hurts_by_the_decided_check` | 1 | 398 | 126 | 0 % of the profiled 40 s |
+| `WindowWalk.The_hero_walks_the_full_route_to_the_town_through_every_window_move` | 73 | 153 | 42 | 69 of 89 s (78 %) |
+| `ShroudedHills.The_Shrouded_Hills_chain_with_the_original_rules_from_the_payment_talk_on` | 1 | 47 | 10 | 1 of 28 s (3 %) |
+| `MapChange.A_script_teleport_takes_the_hero_to_another_map_and_back` | 3 | 33 | 7 | 11 of 20 s (54 %) |
+| `DeadEnds.Every_dead_end_of_quests_and_dialog_records_is_a_pinned_one` | 0 | 31 | 26 | no map |
+| `ShroudedHills.The_Shrouded_Hills_chain_runs_as_the_original_does` | 1 | 31 | 8 | 1 of 25 s (4 %) |
+| `ShroudedHills.Doc_settles_at_the_day_post_from_the_reported_payment_cell` | 1 | 30 | 7 | 1 of 15 s (5 %) |
+| `DialogWalk.Every_response_of_every_dialog_record_runs_but_the_pinned_ones` | 0 | 27 | 0 | no map |
+| `MapChange.A_released_follower_carried_to_another_map_goes_home_by_the_frames_ping` | 3 | 25 | 5 | 2 of 13 s (16 %) |
+| `WindowWalk.The_hero_walks_the_sample_route_through_every_window_move` | 12 | 24 | 7 | 13 of 17 s (78 %) |
+| `Inventory.Taken_and_looted_items_stay_hidden_and_no_pickup_target_across_map_changes_and_window_moves` | 7 | 23 | 6 | 4 of 16 s (26 %) |
+| `AiCastPass.Every_AI_list_spell_cast_by_an_NPC_settles_and_leaves_no_run_behind` | 1 | 21 | 17 | not measured |
+| `ItemAim.Lockpicks_on_the_nearest_locked_container_walk_the_hero_to_it_and_the_session_picks_its_lock` | 1 | 21 | 5 | 1 of 19 s (6 %) |
+| `Inventory.The_heros_items_and_worn_slots_are_unchanged_across_a_window_move_a_save_and_a_map_change` | 6 | 21 | 6 | 9 of 21 s (44 %) |
+| `MapChange.An_exit_used_on_the_main_map_leads_out_and_an_exit_there_leads_back` | 3 | 21 | 3 | 3 of 9 s (31 %) |
+| `WindowWalk.A_window_move_keeps_the_maps_ai_host_and_the_session` | 3 | 17 | 3 | 3 of 10 s (26 %) |
+| `NpcDoor.An_npc_walks_across_a_closed_door_it_opens_and_across_a_locked_one` | 1 | 15 | 9 | not measured |
+| `CompanionCarry.Transfer_carries_the_follower_who_talks_gives_fights_and_keeps_its_body_on_the_other_map` | 5 | 15 | 11 | not measured |
+| the other 85 tests, each under 15 s before | 89 | 465 | 181 | in the profile: `HeroShot` 79 to 100 %, `Halfling` 22 to 91 % |
+| All 103 | 211 | 1418 | 478 | |
+
+What the run does about it, with no check, limit or assertion changed:
+
+- **Optimized code.** The run builds the `DataChecks` configuration (`Directory.Build.props`): optimized like the shipped game, with the `DEBUG` constant, so `Debug.Assert` still holds. It has its own `bin` and `obj` folders.
+- **One archive index per process.** `InstalledDataSharing` turns on `ContentStack` sharing, as the viewer does at its start, when `DAT_ROOT` is set. Only the immutable index and the facts kept with it are shared, never a world, a session or a host.
+- **One dialog walk.** `DialogWalkRealDataTests` and `DeadEndsRealDataTests` read one immutable report, so they go to the same part (`TOGETHER` in `data_checks.py`).
+- **Dropped worlds are collected.** The process-wide script refusal record held every `QuestWorld` a scenario did not dispose, with its map; it now holds it weakly.
+- **Balance.** `SECONDS` in `data_checks.py` holds the measured seconds of the slow classes; a class without a row counts 2 s. Update the rows when one part runs much longer than the others.
+
+The longest single test (`NpcThrow`) bounds the run. About half of its frame is `AreaObjectTargets.Gone`, which the game runs too: [#5515](https://github.com/Simarglok/arcanum-steamwoven/issues/5515).
 
 ## Quest states (ARC-SCRIPT-5362)
 
