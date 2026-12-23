@@ -43,6 +43,8 @@ public partial class AreaGameBarPanel : CanvasLayer
     // ARC-UI-2461: the kit's strip art (null of a kit-less strip: the pack's strip art stands, SWI-RUN-3), the window whose kit background the open menu takes, and what was composed last (for the self-test).
     internal SteamwovenKitView _kitBoards = null!, _kitShadows = null!;
     internal readonly Dictionary<AreaBarStrip, SteamwovenKitStripPlan?> _kitStrips = new() { [AreaBarStrip.Top] = null, [AreaBarStrip.Bottom] = null };
+    /// <summary>ARC-UI-5240: the centre of the hot key lamp's socket in window pixels, or null while the kit does not draw the bottom strip.</summary>
+    internal Vector2? KitLampSocket => SteamwovenKitComposer.LampSocketCentre(_kitStrips[AreaBarStrip.Bottom]) is { } at ? new Vector2((float)at.X, (float)at.Y) : null;
     private SteamwovenKitWindow? _kitWindow;
     internal IReadOnlyList<SteamwovenKitDraw> _kitBackground = [];
     private readonly Dictionary<string, AreaKitOverlay> _kitOverlays = [];
