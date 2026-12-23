@@ -10,6 +10,7 @@ src/Arcanum.Data/Magic/SpellEyeCandy.cs,Read,pending,
 src/Arcanum.Data/Messages/GeneratedDialogFiles.cs,NpcLineFile,pending,
 src/Arcanum.Data/Messages/GeneratedDialogFiles.cs,PcLineFile,pending,
 src/Arcanum.Data/Messages/GeneratedDialogFiles.cs,RunLength,pending,
+src/Arcanum.Data/Objects/CreatedObjectRows.cs,TrapMarker,exempt,reference
 src/Arcanum.Data/Traversal/AreaStepRules.cs,ParseEffect,pending,
 src/Arcanum.Data/Written/WrittenTexts.cs,Text,pending,
 src/Arcanum.Executable/Maps/MapAggregateBuilder.cs,ModuleGuidFromArchiveFooter,pending,
