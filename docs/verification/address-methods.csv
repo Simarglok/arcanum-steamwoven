@@ -126,6 +126,7 @@ src/Arcanum.Godot/TerrainViewerEyeCandy.cs,PlayEyeCandy,pending,
 src/Arcanum.Godot/TerrainViewerEyeCandy.cs,RemoveEyeCandy,pending,
 src/Arcanum.Godot/TerrainViewerEyeCandy.cs,StartCastEyeCandy,pending,
 src/Arcanum.Godot/TerrainViewerEyeCandy.cs,SyncEyeCandyBodies,pending,
+src/Arcanum.Godot/TerrainViewerEyeCandySounds.cs,PlaySpellMissileSound,exempt,host
 src/Arcanum.Godot/TerrainViewerFollowerComments.cs,FollowerAttackComments,exempt,host
 src/Arcanum.Godot/TerrainViewerFollowerComments.cs,FollowerHurt,exempt,host
 src/Arcanum.Godot/TerrainViewerFollowerComments.cs,SayFollowerLine,exempt,host
@@ -503,6 +504,7 @@ src/Arcanum.Session/GameSessionNpcEffects.cs,Count,pending,
 src/Arcanum.Session/GameSessionNpcEffects.cs,RemoveAllNpcEffects,pending,
 src/Arcanum.Session/GameSessionNpcEffects.cs,RemoveNpcEffect,pending,
 src/Arcanum.Session/GameSessionNpcEffects.cs,RemoveNpcEffectsCausedBy,pending,
+src/Arcanum.Session/GameSessionNpcHandOver.cs,HandItemBetweenNpcs,exempt,host
 src/Arcanum.Session/GameSessionNpcInventory.cs,AddItemToNpc,pending,
 src/Arcanum.Session/GameSessionNpcInventory.cs,RemoveItemFromNpc,pending,
 src/Arcanum.Session/GameSessionNpcObjectStrike.cs,AttackObjectByNpc,exempt,reference
@@ -592,6 +594,7 @@ src/Arcanum.Session/GameSessionTransformedItems.cs,TransformPlacedItem,pending,
 src/Arcanum.Session/GameSessionTraps.cs,RollHeroSpotTrap,pending,
 src/Arcanum.Session/GameSessionTraps.cs,RollNpcSpotTrap,exempt,host
 src/Arcanum.Session/GameSessionWear.cs,ApplyAttackWear,pending,
+src/Arcanum.Session/SessionDialogItemHoldPort.cs,FirstFollowerHolding,exempt,host
 src/Arcanum.Session/SessionSpellCaster.cs,ArriveMissile,pending,
 src/Arcanum.Session/SessionSpellCaster.cs,ChargeBegin,pending,
 src/Arcanum.Session/SessionSpellCaster.cs,DropQueued,pending,
@@ -992,9 +995,11 @@ src/Arcanum.World/AreaDropMap.cs,Path,pending,
 src/Arcanum.World/AreaDropMap.cs,Rotation,pending,
 src/Arcanum.World/AreaDropMap.cs,Step,pending,
 src/Arcanum.World/AreaEyeCandyHost.cs,EndHover,pending,
+src/Arcanum.World/AreaEyeCandyHost.cs,LoopSounds,exempt,reference
 src/Arcanum.World/AreaEyeCandyHost.cs,PlacesFree,pending,
 src/Arcanum.World/AreaEyeCandyHost.cs,Play,pending,
 src/Arcanum.World/AreaEyeCandyHost.cs,StartHover,pending,
+src/Arcanum.World/AreaEyeCandyHost.cs,TakeSoundCycles,exempt,reference
 src/Arcanum.World/AreaGreeting.cs,FactsFor,pending,
 src/Arcanum.World/AreaHeldThrow.cs,Lift,pending,
 src/Arcanum.World/AreaHeroAttackBack.cs,Respond,exempt,host

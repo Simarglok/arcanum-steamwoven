@@ -84,7 +84,7 @@ volume × channel / 127; the attack smoke requires its attacks to play their sou
   pause on a large map. A target's sounds play at its stored position (an NPC the session moved, such
   as a follower, is heard where its map data put it).
 
-- Doors, chests and windows (the viewer cannot open them), eye-candy sounds; the looping sound of a scenery with a one-frame ART (the original starts
+- Doors, chests and windows (the viewer cannot open them); the looping sound of a scenery with a one-frame ART (the original starts
   its loop for the sound alone; the host runs no loop for it) and of a created scenery (a Summon's piece); the fidget bark plays with the start of the
   fidget (the original plays it on frame 1 of the fidget animation, which is not drawn for an NPC, and an NPC with no fidget ART would not fidget at all);
   the drop sound of a release into a grid cell or a worn slot (the original's release 0x575930 plays it for every release of the held item; only the

@@ -71,7 +71,7 @@ public partial class ViewerToolsApp
             var heroCell = HeroWorldCell() ?? throw new InvalidOperationException("AREA_SCRIPT_EYE_CANDY_NO_HERO_CELL");
             Require((ShownEyeCandyHost?.Shown().Count() ?? 0) == 0, "no eye candy shows before the run");
             _scriptEyeCandyPlayedForSelfTest.Clear(); _scriptEyeCandyTurnedForSelfTest.Clear();
-            var takenBefore = _scriptEyeCandyTaken; var soundsBefore = _scriptEyeCandySounds; var facingAtPlay = _worldActor.State.Facing & 7;
+            var takenBefore = _scriptEyeCandyTaken; var soundsBefore = _eyeCandySoundsForSelfTest.Count; var facingAtPlay = _worldActor.State.Facing & 7;
             await Shot("before");
             var placed = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(0, 0), -1, new(heroCell.X, heroCell.Y), 0, 0, VoidExitScript);
             var ran = _mapTransfers!.PlacedRunner!(placed, _ => null);
@@ -93,7 +93,7 @@ public partial class ViewerToolsApp
             var turned = _scriptEyeCandyTurnedForSelfTest.First(t => t.Owner == owner);
             Require(turned.Rotation == facingAtPlay, $"the play took the hero's facing as the art modifier: {turned.Rotation} against {facingAtPlay}");
             Require(shown!.Eye.Art == EyeCandyArt.TurnTo(entry.Art!.Value, turned.Rotation), "the run holds the list entry's art turned to the facing");
-            Require(entry.Sound < 0 || _scriptEyeCandySounds > soundsBefore, $"the entry's sound {entry.Sound} was asked for");
+            Require(entry.Sound < 0 || _eyeCandySoundsForSelfTest.Count > soundsBefore, $"the entry's sound {entry.Sound} was asked for");
             var first = shown.Eye.Frame;
             // frames: each iteration steps the synthetic world clock
             for (var i = 0; i < 100 && (ShownEyeCandyHost?.Shown().FirstOrDefault(o => o.Handle.Equals(shown.Handle))?.Eye.Frame ?? first) == first; i += 2) await Frames(2);
@@ -151,20 +151,49 @@ public partial class ViewerToolsApp
             await Shot("spell-before");
             var spellRef = EyeCandyEntryRef.Make(EyeCandyList.Spell, AreaEyeCandyHost.SpellEntryOf(SmokeSpellEyeCandy))!.Value;
             _scriptSpellEyeCandyPlayedForSelfTest.Clear(); _eyeCandyDrawnForSelfTest.Clear();
-            var spellSounds = _scriptEyeCandySounds;
+            var spellSounds = _eyeCandySoundsForSelfTest.Count;
             QueueScriptEyeCandies([new ScrEyeCandy(SmokeSpellEyeCandy, heroRef, ScrEyeCandyKind.PlaySpell)]);
             await Frames(1);
             Require(_scriptSpellEyeCandyPlayedForSelfTest.SequenceEqual([(SessionSpellCaster.Hero, SmokeSpellEyeCandy)]), $"the spell play request played on the hero: {string.Join(";", _scriptSpellEyeCandyPlayedForSelfTest)}");
             // frames: each iteration steps the synthetic world clock
             for (var i = 0; i < 200 && !(ShownEyeCandyHost?.Shown().Any(o => o.Eye.Entry == spellRef) ?? false); i += 2) await Frames(2);
             Require(ShownEyeCandyHost?.Shown().Any(o => o.Owner == SessionSpellCaster.Hero && o.Eye.Entry == spellRef) ?? false, "the spell table's eye candy shows on the hero");
-            Require(_scriptEyeCandySounds > spellSounds, "the spell entry's sound was asked for");
+            Require(_eyeCandySoundsForSelfTest.Count > spellSounds, "the spell entry's sound was asked for");
             // frames: each iteration steps the synthetic world clock; a few animation frames in, so the picture holds a grown effect
             await Frames(8);
             Require(_eyeCandyDrawnForSelfTest.Contains(spellRef), "the draw placed the spell entry's parts");
             await Shot("spell");
             _hud.Visible = hudShown;
             GD.Print($"ARC-SCRIPT-3901 script-eye-candy spell PASS number={SmokeSpellEyeCandy} entry={EyeCandyEntryRef.IndexOf(spellRef)}");
+            // ARC-MAGIC-5457 (ES4, ES7): a maintained spell's looping entry (Agility of Fire's, place 2) asks for its sound once and holds one voice over its cycles; the scene's stop (a map change, a load) silences it, the run that is still shown
+            // starts it again, and the component's remove stops it for good.
+            _eyeCandyHost?.LoseAll();
+            await Frames(2);
+            Require(_eyeCandyVoices.Count == 0, $"no looping voice before the play: {_eyeCandyVoices.Count}");
+            var loopIndex = Enumerable.Range(0, 80).Select(s => SpellEyeCandyRules.EntryIndex(s, SpellEyeCandyRules.Destination)).FirstOrDefault(i => EyeCandyTable!.At(i) is { Art: not null } e
+                && (e.Flags & SpellEyeCandyFlags.Forever) != 0 && AreaSoundCatalog()?.ResolveSfx(e.Sound).Playable == true, -1);
+            var loopNote = "NONE (no playable looping spell entry, or no sound catalogue)";
+            if (loopIndex >= 0 && _audio is not null)
+            {
+                const int loopTag = 9_999;
+                var loopSound = EyeCandyTable!.At(loopIndex).Sound;
+                int Asked() => _eyeCandySoundsForSelfTest.Count(s => s == (SessionSpellCaster.Hero, loopIndex, loopSound, true));
+                _eyeCandySoundsForSelfTest.Clear();
+                Require(EyeCandyHostNow()!.Play(SessionSpellCaster.Hero, loopIndex, 0, loopTag), $"the looping entry {loopIndex} plays on the hero");
+                await Frames(60);
+                Require(Asked() == 1 && _eyeCandyVoices.Values.Single() is { } held && _audio.Volume(held) is not null, $"the sound {loopSound} was asked for once and one voice holds it: asked {Asked()}, voices {_eyeCandyVoices.Count}");
+                var before = _eyeCandyVoices.Values.Single()!.Value;
+                StopSceneSound();
+                Require(_eyeCandyVoices.Count == 0 && _audio.Volume(before) is null, "the scene's stop silences it");
+                await Frames(2);
+                Require(Asked() == 2 && _eyeCandyVoices.Values.Single() is not null, $"the run still shown starts it again: asked {Asked()}");
+                var after = _eyeCandyVoices.Values.Single()!.Value;
+                Require(_eyeCandyHost!.Remove(SessionSpellCaster.Hero, loopIndex, loopTag, anyTag: false) == 1, "the component's remove ends the run");
+                await Frames(2);
+                Require(_eyeCandyVoices.Count == 0 && _audio.Volume(after) is null && Asked() == 2, $"the sound stopped with its run: voices {_eyeCandyVoices.Count}, asked {Asked()}");
+                loopNote = $"PASS entry={loopIndex} sound={loopSound}";
+            }
+            GD.Print("ARC-MAGIC-5457 script-eye-candy looping-sound " + loopNote);
             // ARC-SCRIPT-2020: a map item's script eye candy is anchored on the item: at its row cell while it lies there, none once the hero carries it, at the placed cell after a drop.
             var itemNote = "NONE (the map has no ground item with a row, or no inventory host)";
             var lying = _inventoryHost is null || _spellCastMap is null ? null
@@ -186,7 +215,7 @@ public partial class ViewerToolsApp
                 }
             }
             GD.Print("ARC-SCRIPT-2020 script-eye-candy carried-item " + itemNote);
-            GD.Print("ARC-SCRIPT-1592 native-smoke script-eye-candy PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Script = VoidExitScript, Number = number, Entry = entryRef, Rotation = turned.Rotation, Sound = entry.Sound, SoundsAsked = _scriptEyeCandySounds, Looping = (entry.Flags & SpellEyeCandyFlags.Forever) != 0, FirstFrame = first, MovedTo = moved?.Eye.Frame, Stopped = _scriptEyeCandyStopped }));
+            GD.Print("ARC-SCRIPT-1592 native-smoke script-eye-candy PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Script = VoidExitScript, Number = number, Entry = entryRef, Rotation = turned.Rotation, Sound = entry.Sound, SoundsAsked = _eyeCandySoundsForSelfTest.Count, Looping = (entry.Flags & SpellEyeCandyFlags.Forever) != 0, FirstFrame = first, MovedTo = moved?.Eye.Frame, Stopped = _scriptEyeCandyStopped }));
         }
         finally
         {
