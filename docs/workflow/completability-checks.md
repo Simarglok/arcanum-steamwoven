@@ -102,7 +102,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 - **Files.** All 709, with the data fixes of the Steamwoven mode; `-unnamed` marks a file no script's name leads to.
 - **Log watchdog.** The flow's log lines of each talk go to the game's `SessionWatchdog`, one per talk.
 
-Result: 709 files, 15291 records opened, 39472 responses of which 39104 were chosen, 25979 effects tried of which 20 were refused, 20 watchdog hits. The other 368 responses cannot be chosen: 191 are blocked, 172 lead to a
+Result: 709 files, 15291 records opened, 39472 responses of which 39151 were chosen, 26044 effects tried of which 20 were refused, 20 watchdog hits. The other 321 responses cannot be chosen: 144 are blocked, 172 lead to a
 record that stops, 5 are never shown.
 
 ### Known findings
@@ -110,7 +110,6 @@ record that stops, 5 are never shown.
 | Finding | Count | Cause |
 | --- | ---: | --- |
 | `response-stops` 1718:66 | 1 | Data slip of the original, [#5426](https://github.com/Simarglok/arcanum-steamwoven/issues/5426): the reply asks for an expert teacher, and its own response, which the reply after the refusal follows, is a Player record (73, its twin has 72) |
-| `response-blocked` ... `jo` or `uw` as operation 0 or 1, `UnsupportedOperation` | 47 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410): the forced join and unwait are not admitted |
 | `response-blocked` ... `gf`, `lf` or `rp` as operation 2 or 3, `UnsupportedOperation` | 66 | Defect [#5411](https://github.com/Simarglok/arcanum-steamwoven/issues/5411): operations after a final line are not admitted |
 | `response-blocked` ... `TargetUnsupported` with no operation | 25 | Defect [#5412](https://github.com/Simarglok/arcanum-steamwoven/issues/5412): a final line that is a generated insult line |
 | the other `response-blocked` | 53 | Defect [#5413](https://github.com/Simarglok/arcanum-steamwoven/issues/5413): damaged operations are read strictly |
@@ -145,7 +144,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 
 The count `dialog-records-exit-only-on-condition` is no finding: in these records some hero stays as long as the conditions of the replies answer against them. Whether they can is not checked.
 
-Result: 151 quests read, 155 written; 1 quest only read, 17 states never written, 0 records without a way out in the data, 39 without one in Steamwoven.
+Result: 151 quests read, 155 written; 1 quest only read, 17 states never written, 0 records without a way out in the data, 35 without one in Steamwoven.
 
 | Finding | Verdict |
 | --- | --- |
@@ -157,7 +156,6 @@ Result: 151 quests read, 155 written; 1 quest only read, 17 states never written
 | 1112:5, 1114:5, 1137:5+ | Data: "completed by another" needs the shared state completed before the hero completes the quest, and no script does that for these quests |
 | 28 records of 1046, 1074, 1089, 1620, 1646, 1761 and 2343 | Defect [#5413](https://github.com/Simarglok/arcanum-steamwoven/issues/5413). In 1046:552 and 1646:326 the only reply joins the party at a node that is a player's record; the original takes it as a line |
 | 7 records of 2194 | Defect [#5411](https://github.com/Simarglok/arcanum-steamwoven/issues/5411) |
-| 4 records of 1066, 1270 and 1352 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410) |
 
 A test that never holds only keeps its own branch closed; the quest's other states are not affected.
 

@@ -494,11 +494,11 @@ public sealed class DialogConversationTests
             }
         }
 
-        // A join (a node of the DLG) with a missing response is offered as a join; its own bad node is still the transfer's failure.
+        // A join (a node of the DLG) with a missing response is offered as a join; so is one whose own node is missing (ARC-SCRIPT-5410).
         var join = Read(Record("10", "?") + Record("11", "Come.", iq: "1", response: "99", action: "jo 0 40") + Record("40", "Yes."));
         Assert.AreEqual(DialogOptionTransition.Join, Start(join, new Ports(), Owner(), world: new World()).Options[0].Transition);
         var badJoin = Read(Record("10", "?") + Record("11", "Come.", iq: "1", response: "99", action: "jo 0 98") + Record("40", "Yes."));
-        Assert.AreEqual(DialogOptionBlockKind.TargetInvalid, Start(badJoin, new Ports(), Owner(), world: new World()).Options[0].Block?.Kind);
+        Assert.IsNull(Start(badJoin, new Ports(), Owner(), world: new World()).Options[0].Block);
 
         // Without a transfer in the action the missing response still fails the step.
         var plain = Read(Record("10", "?") + Record("11", "Bye.", iq: "1", response: "99", action: "lf 3 1"));
