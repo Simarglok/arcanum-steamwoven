@@ -60,9 +60,16 @@ public sealed record NavigationRuleProfile
     /// </summary>
     public bool PolymorphedPcMeetsPortalsAsWalls { get; init; }
 
+    /// <summary>
+    /// ARC-MAGIC-5460 (ledger CPB2, 0x427110): the original tests no object on a step its walk has planned already (at most 8), a straight-line run (flag 0x400) excepted, so the hero, a companion or an NPC walks
+    /// through a piece of Wall of Force or Wall of Stone that came onto such a step, and only the next segment is planned around it. Original keeps it; Steamwoven stops at the piece and plans the walk again.
+    /// Read at each step a created piece holds. The coordinator's decision under the owner's rule for original bugs of 2026-10-28.
+    /// </summary>
+    public bool PlannedStepPassesNewPieces { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 

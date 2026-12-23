@@ -110,7 +110,7 @@ public sealed class QuestWindowWalk
         _followerSession = grid;
         return _follower = new RouteFollower(Source(grid), corridorLimits: new RouteCorridorLimits(), corridorAllowed: () => Session.Rules.Navigation.FarClickDoesNotMove != true, straightRetry: true,
             segmentEndCritterEndsWalk: () => Session.Rules.Navigation.SegmentEndCritterEndsWalk == true, replanOnDenial: true,
-            refusedStepEndsWalk: () => Session.Rules.Navigation.RefusedStepEndsWalk == true);
+            refusedStepEndsWalk: () => Session.Rules.Navigation.RefusedStepEndsWalk == true) { NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(grid.Occupancy?.Invoke()?.Pieces, from, direction) };
     }
 
     /// <summary>One frame (a second of the smoke's clock): the route drives the actor, the committed cell is written as the hero's location; then, as the viewer's per-frame pass does, a window move is begun and

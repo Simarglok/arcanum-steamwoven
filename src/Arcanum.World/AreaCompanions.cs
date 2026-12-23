@@ -366,6 +366,10 @@ public sealed class AreaCompanionGroup
                 return group.StepDoors?.Invoke(entityId, companion.Grid.Assess(key.From, key.To, key.Direction)) == false ? DoorRefusedReason : null;
             };
             grid.StepPassesCritters = (from, to) => companion.Follow.Route.GivenStepPassesCritters(from, to);
+            // ARC-MAGIC-5460: under Original a step it planned before a created piece came is walked through the piece.
+            grid.StepPassesPieces = (from, to) => group!.PlannedStepPassesNewPieces?.Invoke() == true && companion.Follow.Route.StepPlanned(from, to);
+            companion.Follow.Obstacles = () => Planning().Pieces;
+            companion.Follow.Route.NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(Planning().Pieces, from, direction);
             list.Add(companion);
         }
         group = new(steps, chart, map, list.ToArray(), absent, away.AsReadOnly()) { Skipped = skipped.AsReadOnly() };
@@ -407,6 +411,9 @@ public sealed class AreaCompanionGroup
     /// <summary>ARC-WORLD-115: what the host adds to every companion's overlay (the AI's moved NPCs: their T0 records away, their live
     /// cells held); null adds nothing.</summary>
     public Func<AreaOccupancy, AreaOccupancy>? Extra { get; set; }
+
+    /// <summary>ARC-MAGIC-5460: the session's rule switch <c>PlannedStepPassesNewPieces</c>, read at each step a created piece holds; null is Steamwoven's.</summary>
+    public Func<bool>? PlannedStepPassesNewPieces { get; set; }
 
     private AreaOccupancy WithExtra(AreaOccupancy occupancy) => Extra?.Invoke(occupancy) ?? occupancy;
 
@@ -893,7 +900,7 @@ public sealed class AreaCompanionGroup
     private AreaGridSession Rebuilt(AreaGridSession grid, SimulationTime time, CellCoord cell, NeighborDirection facing) =>
         new(_steps, time, chart: _chart, start: cell, facing: facing, actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
         {
-            Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Dead = grid.Dead, Timing = grid.Timing, Pace = grid.Pace,
+            Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, StepPassesPieces = grid.StepPassesPieces, Dead = grid.Dead, Timing = grid.Timing, Pace = grid.Pace,
             Gait = grid.Gait, StepCharge = grid.StepCharge, Portals = grid.Portals,
         };
 
