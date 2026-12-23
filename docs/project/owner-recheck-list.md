@@ -1816,3 +1816,12 @@ With HD on and the hero's doll shown, the wood under the doll ends where the ori
 | --- | --- | --- | --- |
 | 1 | With HD on, open a container or a body, press the hero's doll button (top right) and look at the column of signs right of the doll. | The coins, the bullets, the battery and the pot are whole up to the brass frame's curl, the quiver and the picture row lose only their leftmost edge; the brass curl of the doll's frame is whole. | open |
 | 2 | Do the same while pickpocketing and in a merchant's barter window. | The same as in step 1. | open |
+
+## ARC-UI-5452 — the lower edge of the merchant's quote field with their doll shown (2026-12-23)
+
+With HD on and the merchant's doll shown, the wood under the doll begins where the original's does and no longer hides the lower brass edge of the field with the merchant's words.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open a merchant's barter window, press the doll button under the round view (left) and look at the field with the merchant's words. | The field has its brass edge on all four sides, the lower one and both lower corners included. | open |
+| 2 | Press the bag button beside it. | The same field; the merchant's goods are back under it. | open |

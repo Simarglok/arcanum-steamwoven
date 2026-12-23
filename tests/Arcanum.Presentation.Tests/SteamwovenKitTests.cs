@@ -1450,6 +1450,16 @@ public sealed class SteamwovenKitTests
         foreach (var other in new[] { AreaLootArtLayout.DollViewArt, 337 }) Assert.AreEqual(358.3, SteamwovenKitTable.CoverWidth(other, 0, 358.3), 1e-9);
     }
 
+    /// <summary>ARC-UI-5452: the merchant's doll cover begins at y 163, below the six transparent rows of art 337: the quote field's lower rim stays in sight and the merchant's pit is covered; the other covers begin at their own top.</summary>
+    [TestMethod]
+    public void The_merchants_doll_cover_begins_where_the_originals_opaque_art_does()
+    {
+        Assert.AreEqual(163, AreaBarterArtLayout.DollView.Y + SteamwovenKitTable.CoverSkip(AreaBarterArtLayout.DollViewArt, AreaBarterArtLayout.DollView.Y), 1e-9);
+        Assert.AreEqual(0, SteamwovenKitTable.CoverSkip(AreaBarterArtLayout.DollViewArt, 170), 1e-9);
+        Assert.AreEqual(0, SteamwovenKitTable.CoverSkip(AreaLootArtLayout.DollViewArt, AreaLootArtLayout.DollView.Y), 1e-9);
+        Assert.AreEqual(0, SteamwovenKitTable.CoverSkip(AreaHeroDollToggle.CoverArt, AreaHeroDollToggle.Cover.Y), 1e-9);
+    }
+
     /// <summary>ARC-UI-5444: the loot (and steal) and barter windows lay the other party's doll frames with its toggle on the doll, at the places and the 0.66 scale of arts 349 and 337, and none on the bag; the sword and the shield are the barter window's only.</summary>
     [TestMethod]
     public void The_other_partys_doll_frames_belong_to_its_doll_view_in_the_loot_and_barter_windows()
