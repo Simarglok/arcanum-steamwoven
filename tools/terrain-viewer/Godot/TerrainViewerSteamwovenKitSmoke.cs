@@ -1377,6 +1377,8 @@ public partial class ViewerToolsApp
         }
         async Task States(string window, Control view, Func<IReadOnlyList<AreaKitFaceLayer.Item>> shown, (string Name, int Art, (int X, int Y) Corner)[] arrows, Func<int, int, Texture2D?> expected)
         {
+            // The original draws the arrows before the page's text, so the text layer stays above the face layer.
+            require(view.GetChildren().OfType<AreaKitFaceLayer>().Single().GetIndex() < view.GetChildren().OfType<AreaTextOverlay>().Single().GetIndex(), $"[{tag}] the {window} text is drawn above the kit faces");
             foreach (var (name, art, corner) in arrows)
             {
                 var at = new Vector2(corner.X + 9, corner.Y + 11);
