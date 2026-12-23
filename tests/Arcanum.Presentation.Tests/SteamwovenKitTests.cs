@@ -1438,6 +1438,33 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual((AreaHeroDollToggle.Cover.X, AreaHeroDollToggle.Cover.X + 341), (SteamwovenKitTable.HeroDollLeft, SteamwovenKitTable.HeroDollRight));
     }
 
+    /// <summary>ARC-UI-5444: the loot (and steal) and barter windows lay the other party's doll frames with its toggle on the doll, at the places and the 0.66 scale of arts 349 and 337, and none on the bag; the sword and the shield are the barter window's only.</summary>
+    [TestMethod]
+    public void The_other_partys_doll_frames_belong_to_its_doll_view_in_the_loot_and_barter_windows()
+    {
+        var parts = SteamwovenKitTable.PartnerDollParts(true);
+        var original = new[] { (Id: "fixture.doll_pit", X: 62.6f, Y: 178.1f), (Id: "fixture.weapon_frame", X: 71.2f, Y: 316.7f), (Id: "fixture.shield_frame", X: 219.6f, Y: 316.7f) };
+        CollectionAssert.AreEqual(original.Select(part => part.Id).ToArray(), parts.Select(part => part.Id).ToArray());
+        foreach (var (part, at) in parts.Zip(original)) Assert.IsTrue(Math.Abs(part.X - at.X) <= 0.5f && Math.Abs(part.Y - at.Y) <= 0.5f, $"{part}");
+        Assert.AreEqual(0, SteamwovenKitTable.PartnerDollParts(false).Count);
+        foreach (var window in new[] { SteamwovenKitWindow.Loot, SteamwovenKitWindow.Barter, SteamwovenKitWindow.BarterFollower })
+            CollectionAssert.IsSubsetOf(parts.Select(part => part.Id).ToArray(), SteamwovenKitTable.FixturesOf(window).ToArray(), window.ToString());
+        foreach (var (id, _, _, width, height) in parts)
+            Assert.IsTrue(SteamwovenKitTable.FixtureUnits[id] is var units && Math.Abs(width / units.Width - SteamwovenKitTable.PartnerDollScale) < 0.002f && Math.Abs(height / units.Height - SteamwovenKitTable.PartnerDollScale) < 0.002f, id);
+        // Every worn slot lies inside the doll's frame.
+        foreach (var rect in AreaLootArtLayout.BodySlotRects.Values)
+            Assert.IsTrue(rect.X > parts[0].X && rect.Y > parts[0].Y && rect.X + rect.Width < parts[0].X + parts[0].Width && rect.Y + rect.Height < parts[0].Y + parts[0].Height, $"{rect}");
+        CollectionAssert.AreEqual(new[] { 676, 677 }, SteamwovenKitTable.PartnerDollPictures(true, barter: true).Select(picture => picture.Art).ToArray());
+        Assert.AreEqual(0, SteamwovenKitTable.PartnerDollPictures(true, barter: false).Count + SteamwovenKitTable.PartnerDollPictures(false, barter: true).Count);
+        // Each picture lies inside its corner frame.
+        foreach (var (picture, frame) in SteamwovenKitTable.PartnerDollPictures(true, barter: true).Zip(parts.Skip(1)))
+        {
+            var spec = SteamwovenKitTable.FlatFaces[picture.Art];
+            const float k = SteamwovenKitTable.PartnerDollScale;
+            Assert.IsTrue(picture.X > frame.X && picture.Y > frame.Y && picture.X + spec.MasterWidth / 3.6f * k < frame.X + frame.Width && picture.Y + spec.MasterHeight / 3.6f * k < frame.Y + frame.Height, $"{picture}");
+        }
+    }
+
     [TestMethod]
     public void Each_covered_window_names_the_fixtures_it_draws_and_no_other()
     {
