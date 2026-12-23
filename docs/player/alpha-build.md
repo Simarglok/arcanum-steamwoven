@@ -83,9 +83,10 @@ Start Steam and sign in to the account that owns the game. On the launcher scree
 1. **Open the Steam console.** If no console tab appears, quit Steam and start it with the `-console` option (on a Mac:
    `/Applications/Steam.app/Contents/MacOS/steam_osx -console` in Terminal).
 2. **Copy command**, paste `download_depot 500810 500811` into the console and press Enter. Steam downloads about 1.2 GB.
-3. When the console says `Depot download complete`, press **Import the download…** and pick a new or empty folder. The
-   launcher finds the download in Steam's folder (if Steam is installed in an unusual place, use **Choose the downloaded
-   folder…** with the path the console printed), copies it into your folder and chooses it.
+3. Keep the launcher screen open. It notices the finished download by itself, copies it into the folder shown after
+   **Copy into** (**Change…** picks another new or empty one) and chooses it; the line under the stages says how far it is.
+   If nothing happens after the console says `Depot download complete`, press **Import the download**, or **My download is
+   somewhere else…** with the path the console printed.
 
 The launcher never asks for your Steam password. This route has not been tried with a real Steam download yet. The first
 **Play** may need the 1.0.7.4 `Arcanum.exe` (see below); if the Steam files carry another executable, the screen says so.

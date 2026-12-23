@@ -530,6 +530,7 @@ public partial class TerrainViewerApp : Node
         _walkPlanCancellation?.Cancel(); // ARC-WORLD-042: the walk smoke's background route plan
         HdOptimizedStore.Stop(); // ARC-DEV-376: the background texture conversion must not be inside an engine call at shutdown
         _installCancel?.Cancel(); // ARC-DEV-074: closing the window stops a running innoextract (it would write on after the app)
+        _steamWatchCancel?.Cancel(); // ARC-DEV-3519
         DropSectorChart(); // ARC-DEV-118: its task may be reading a sector, and its fallback port holds the game folder's stack open
         ExitWorld();
         GetViewport().SizeChanged -= HandleViewportSizeChanged;

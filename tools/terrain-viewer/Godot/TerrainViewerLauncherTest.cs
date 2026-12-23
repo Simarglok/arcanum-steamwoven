@@ -315,7 +315,7 @@ public partial class ViewerToolsApp
                     "the second H over the launcher came back: " + string.Join(" | ", Lines()));
                 GD.Print("ARC-UI-4919 H over the launcher: toggled both ways, open, lines unchanged");
             }
-            Require(Lines().Length == 16 && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
+            Require(Lines().Length == 19 && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
                 "the launcher has one HD row, no HD graphics, HD interface or HD lighting line: " + Lines().Length);
             Require(Lines()[15] == "HD text font: hidden", "the HD text font row is hidden while HD is Off: " + Lines()[15]);
             if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } offShot)
