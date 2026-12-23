@@ -177,8 +177,9 @@ public partial class TerrainViewerApp
     {
         _ownCompanionTemplates = [];
         if (MapCompanionData(arguments.ModulePath) is null) return [];
-        return _ownCompanionTemplates = AreaCompanionTemplate.From(AreaConversationHost.FindSpeakers(area.Snapshot), area.Plan, area.Snapshot.Visuals, area.Plan.Chart,
-            new(area.Snapshot.RuntimeMap), MapCompanionFacts);
+        var prepared = PreparedFor(area);
+        return _ownCompanionTemplates = AreaCompanionTemplate.From(prepared?.Speakers ?? AreaConversationHost.FindSpeakers(area.Snapshot), area.Plan, area.Snapshot.Visuals, area.Plan.Chart,
+            new(area.Snapshot.RuntimeMap), MapCompanionFacts, lookups: prepared?.Bodies);
     }
 
     /// <summary>
