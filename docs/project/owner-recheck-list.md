@@ -1766,3 +1766,13 @@ With HD on, the two page arrows of the logbook and of a book are drawn from the 
 | --- | --- | --- | --- |
 | 1 | With HD on, open the logbook (L) on a tab with at least three spreads, turn to the second spread and point at and press each arrow. | The arrows stand beside the title line with no text under them; hovering and pressing darkens the arrow and it does not move. | open |
 | 2 | With HD on, read a book of more than two pages, turn to the second spread and point at and press each arrow. | The same as in step 1, at the pages' outer corners. | open |
+
+## ARC-UI-5414 — the hero's doll frames in the loot and barter windows (2026-12-23)
+
+With HD on, the hero's doll view of the loot, steal and barter windows has the original's brass frames again: the doll's frame on its black grid, the two corner frames of the weapon and armour ratings and the weight plate.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open a container or a body and press the hero's doll button (top right). | The worn items lie on the black grid inside the brass frame, the weight lines on their plate, the two rating buttons inside the corner frames. | open |
+| 2 | Press the bag button beside it. | The hero's grid is back and none of the four frames is left. | open |
+| 3 | Do the same in a merchant's barter window. | The same as in steps 1 and 2. | open |

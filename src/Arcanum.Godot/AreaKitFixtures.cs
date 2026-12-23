@@ -111,6 +111,17 @@ internal static class AreaKitFixtures
         return true;
     }
 
+    /// <summary>ARC-UI-5414: <see cref="Draw"/> with the part cut to the columns from <paramref name="left"/> to <paramref name="right"/> (units); its whole place is what the self-test reads.</summary>
+    internal static bool DrawBetween(CanvasItem canvas, float scale, string id, float x, float y, float left, float right)
+    {
+        if (SteamwovenKitTable.PartUnits(id) is not { } units) return false;
+        if (x >= left && x + units.Width <= right) return Draw(canvas, scale, id, x, y);
+        float from = MathF.Max(x, left), to = MathF.Min(x + units.Width, right);
+        if (to <= from || !DrawRegion(canvas, scale, id, from, y, from - x, 0, to - from, units.Height)) return false;
+        Keep(id, new Rect2(x, y, units.Width, units.Height));
+        return true;
+    }
+
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture2D, CanvasTexture> LinearCopies = new();
 
     /// <summary>ARC-UI-3146: the texture to draw on <paramref name="canvas"/>: itself when the draw is exact (the canvas's own filter, nearest, is then a copy), else a copy that samples linear, so a fixture on a nearest-filtered, node-scaled canvas (the sheet and the schematic) does not alias its ticks and teeth. SWI-LAY-5.</summary>
