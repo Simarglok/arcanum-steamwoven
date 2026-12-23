@@ -115,7 +115,7 @@ deadline (decision GI5) and the result does not depend on how the host splits ti
 at every step: behind the pause only real time moves, in a round game time stands and animation and real time go on (TL38), where the
 old pump's game advance stopped. The bound (`FrameStepLimits`: 64 steps a frame, 8 passes a step) folds the rest of a frame into one
 step and reports `Coalesced` (late firing). `FrameStep.Jump(ms)` is a time jump (TL26): not a frame, ignoring pause and rounds, followed by
-the passes; `FrameStepReport.HourChanged` tells the host the clock hour changed (the lighting hour event), jumps included. A frozen frame
+the passes (the rest step hands its heal and end tests as `beforeEvents`, which run between the jump and the passes, ARC-WORLD-5400); `FrameStepReport.HourChanged` tells the host the clock hour changed (the lighting hour event), jumps included. A frozen frame
 (TL25) observes no stamp, moves nothing and runs one pass and the participants. Only one frame is open at a time and a refused frame
 throws without leaving one open. Tests: `tests/Arcanum.World.Tests/FrameStepTests.cs` (participants, deadlines whatever the frames are,
 bound, pause, frozen, ping order, jump), `FrameClockStateTests` (the frame handle), `FrameClocksTests` (`Admit`, `Step`, `UnitsUntil`),

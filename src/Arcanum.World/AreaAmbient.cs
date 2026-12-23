@@ -185,13 +185,14 @@ public sealed class AreaAmbientDriver
     }
 
     /// <summary>A jump of game time in milliseconds (ARC-UI-048, a world-map travel step), also while paused: as
-    /// <see cref="AdvanceHours"/>, with the events that came due fired once, late; the selection follows the new hour.</summary>
-    public bool AdvanceMilliseconds(long gameMs, long activeSector)
+    /// <see cref="AdvanceHours"/>, with the events that came due fired once, late; the selection follows the new hour. ARC-WORLD-5400: <paramref name="beforeEvents"/> runs
+    /// after the jump and before those events (<see cref="FrameStep.Jump"/>), with the new hour's selection made; the answer then tells whether the selection changed after it.</summary>
+    public bool AdvanceMilliseconds(long gameMs, long activeSector, Action? beforeEvents = null)
     {
         if (gameMs <= 0) throw new ArgumentOutOfRangeException(nameof(gameMs));
         var resolve = _source.TryResolveScheme(activeSector, out _, out _);
         if (resolve != LightingFailure.None) throw new InvalidOperationException("AREA_AMBIENT_" + resolve);
-        Frame.Jump(gameMs);
+        Frame.Jump(gameMs, beforeEvents is null ? null : () => { Apply(activeSector); beforeEvents(); });
         return Apply(activeSector);
     }
 
