@@ -122,6 +122,22 @@ class DollRimTests(unittest.TestCase):
         self.assertLess(at(200, 408)[3], 20)
         self.assertEqual(at(12, 250)[3], 0)
 
+    def test_a_slanting_rim_takes_the_original_s_thickness_and_place(self) -> None:
+        wire = doll_rim.Wire(doll_rim.WIRES["fixture.weapon_frame"][0])
+        thick = pngio.Image.blank(358, 400, (*WOOD, 255))
+        for i, (_, _, side, _) in wire.near(0.0, 0.0, 1.0, 1.0, 358, 400, 2.5).items():
+            if -1.0 < side < 2.0:  # three units, half a unit to one side
+                thick.data[i * 4:i * 4 + 3] = bytes(BRASS)
+        shape = doll_rim.original_shape(thick, wire)
+        for s in range(0, int(wire.length)):
+            x, y, dx, dy = wire.at(s + 0.5)
+            if min(abs(dx), abs(dy)) < 0.02 and all(min(abs(c) for c in wire.at(s + k)[2:]) < 0.02 for k in (-14, 14)):
+                self.assertAlmostEqual(shape[s][0], 1.0, delta=0.02)
+                self.assertAlmostEqual(shape[s][1], 0.0, delta=0.02)
+            elif min(abs(dx), abs(dy)) > 0.4 and all(min(abs(c) for c in wire.at(s + k)[2:]) > 0.3 for k in (-14, 14)):
+                self.assertAlmostEqual(shape[s][0], 1.5, delta=0.12, msg=str((x, y)))
+                self.assertAlmostEqual(shape[s][1], 0.5, delta=0.15, msg=str((x, y)))
+
     def test_a_frame_without_the_brass_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "no brass"):
             doll_rim.build_part(cut_master(SHIELD), SHIELD, pngio.Image.blank(358, 400, (*WOOD, 255)))

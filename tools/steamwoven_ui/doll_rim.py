@@ -7,7 +7,7 @@
 `window_parts.py` cuts `fixture.doll_pit`, `fixture.weapon_frame` and `fixture.shield_frame` from the player's old HD frame, whose rims are about 3 units thick (grown inward on the right side), duller than the original's, and whose cast
 shadow ends in hard black notches. Like `pit_rim.py` for the item grids, this tool re-rules the cut masters to what the original's own frame shows (`local/steamwoven-ui/census/frames/223-PDoll/f0.png`):
 
-  - **rim**: a wire 2 units thick along the original's line (`WIRES`: straight runs, the two arches and the corner frames' long curves as ellipse arcs, all fitted on the art; the left half is the mirror of the right), in the original's
+  - **rim**: a wire along the original's line, 2 units thick on the straight sides and as thick and as far to a side as the original's on the slanting ones (the left arches are up to 3 units) (`WIRES`: straight runs, the two arches and the corner frames' long curves as ellipse arcs, all fitted on the art; the left half is the mirror of the right), in the original's
     colour along its length, with the old HD rim's own grain; the original's dark brown lip on the side away from the light;
   - **curls**: the doll frame's two top corners stay the old HD frame's own pixels, brought to the original's mean colour, and pass into the wire over a few units;
   - **shadow**: one soft shadow of all the brass, cast right and down as the original's is; nothing of the old one is kept;
@@ -35,14 +35,16 @@ except ImportError:  # run as a script
     import pngio  # type: ignore
 
 FRAME = "223-PDoll"  # the census folder of the original's art
-HALF = 0.95  # units: half the wire's thickness (the original's is two pixels of its art, the outer one a little darker)
+HALF = 0.95  # units: half the wire's thickness on the straight sides (the original's is two pixels of its art, the outer one a little darker)
 MIRROR = 365.0  # the left half of the art is the right half at 365 - x
 SLOPE = 0.08  # the wire's side to the light is this much brighter than its middle, the other this much darker
 GRAIN = 0.8  # how much of the old HD rim's grain stays
 GRAIN_LIMITS = (0.65, 1.4)
 GAIN_LIMITS = (0.6, 1.8)  # the curls' gain to the original's mean colour, per channel
-COLOUR_REACH = 6.0  # units along the wire over which the original's colour is averaged
-LIP = (1.0, 1.0)  # units: how far the dark brown underside shows right and down of the wire
+HALF_ART = 1.0  # units: half the two pixels of the original's straight rims
+COLOUR_REACH = 6.0  # units along the wire over which the original's colour and shape are averaged
+LIP = (1.0, 0.6)  # units: how wide the dark brown underside shows on the side away from the light, at a straight side and at a slanting one
+LIP_FADE = 0.4  # units: half the width over which it passes into the shadow
 LIP_COLOUR = (52.0, 30.0, 8.0)
 SHADOW_CAST = (4.95, 4.25)  # units: how far the shadow reaches right and down of the brass, as the half axes of an ellipse...
 SHADOW_FAN = (20.0, 30.0, 40.0, 50.0, 65.0)  # ...along these angles (degrees down from the right): the original's is as deep under a slanting rim as beside an upright one
@@ -59,7 +61,8 @@ SMALL_SCALE = 0.66  # the copies of arts 337 and 349
 SMALL_ID = "fixture.doll_small"
 SMALL_BOX = (60, 176, 240, 205)  # in window units: x, y, width, height
 SMALL_CORNER = (62.6, 178.15)  # where the doll's box (8, 101 of art 223) stands in those copies, in window units
-SMALL_HALF = 0.88  # art units: half the wire's thickness there
+SMALL_GRID_LEFT = 23.5  # art units: the rows of the grid begin here in the small part; the slots' own lines begin a little higher there and the short piece beside the rim would show as a second line
+SMALL_HALF = 0.88  # art units: the same there
 SMALL_CAST = (5.3, 8.6)  # art units: the same for the shadow the original paints there (3.3 window units right, 5.2 down)
 
 Point = tuple[float, float]
@@ -201,10 +204,50 @@ class Wire:
         return found
 
 
-def original_colours(original: pngio.Image, wire: Wire) -> list[tuple[float, float, float]]:
+def original_shape(original: pngio.Image, wire: Wire) -> list[tuple[float, float]]:
+    """The original's thickness against a straight side's two units, and how far its middle lies to a side of the wire, at each whole unit of its length: (1, 0) on the straight sides, counted from its brass pixels on the slanting ones."""
+    count = int(wire.length) + (1 if wire.closed else 2)
+    bins = [[0.0, 0.0] for _ in range(count)]
+    for i, (_, s, side, _) in wire.near(0.0, 0.0, 1.0, 1.0, original.w, original.h, 3.0).items():
+        p = original.data[i * 4:i * 4 + 3]
+        if p[0] - p[2] > 38 and luma(p) > 50:
+            bins[int(s)][0] += 1.0
+            bins[int(s)][1] += side
+    for i, cell in enumerate(bins):
+        _, _, dx, dy = wire.at(i + 0.5)
+        if min(abs(dx), abs(dy)) < 0.02:
+            cell[0], cell[1] = 2.0 * HALF_ART, 0.0
+        elif wire.closed and i == count - 1:  # the last unit is a part of one
+            cell[0], cell[1] = bins[i - 1]
+    out = []
+    for cells in _along(bins, wire.closed):
+        out.append((_clamp(cells[0] / (2.0 * HALF_ART), 0.8, 1.6), _clamp(cells[1] / max(cells[0], 1e-6), -0.8, 0.8)))
+    return out
+
+
+def _along(bins: list[list[float]], closed: bool) -> list[list[float]]:
+    """The values of each unit averaged along the wire over COLOUR_REACH units."""
+    span = int(COLOUR_REACH * 2)
+    weights = [math.exp(-0.5 * (k / COLOUR_REACH) ** 2) for k in range(-span, span + 1)]
+    count = len(bins)
+    out = []
+    for i in range(count):
+        total = [0.0] * len(bins[0])
+        sum_w = 0.0
+        for k, weight in zip(range(-span, span + 1), weights):
+            j = (i + k) % count if closed else i + k
+            if 0 <= j < count:
+                sum_w += weight
+                for c, value in enumerate(bins[j]):
+                    total[c] += value * weight
+        out.append([v / sum_w for v in total])
+    return out
+
+
+def original_colours(original: pngio.Image, wire: Wire, shape: list[tuple[float, float]]) -> list[tuple[float, float, float]]:
     """The original's colour of the wire at each whole unit of its length: the mean of its pixels whose middle lies on the wire, weighted over COLOUR_REACH units."""
-    on = [(s, original.data[i * 4], original.data[i * 4 + 1], original.data[i * 4 + 2]) for i, (d, s, _, _) in wire.near(0.0, 0.0, 1.0, 1.0, original.w, original.h, 0.72).items()]
-    count = int(wire.length) + 2
+    on = [(s, original.data[i * 4], original.data[i * 4 + 1], original.data[i * 4 + 2]) for i, (_, s, side, _) in wire.near(0.0, 0.0, 1.0, 1.0, original.w, original.h, 2.0).items() if abs(side - shape[int(s)][1]) < 0.72]
+    count = int(wire.length) + (1 if wire.closed else 2)
     bins = [[0.0] * 4 for _ in range(count)]
     for s, r, g, b in on:
         if r - b > 30 and luma((r, g, b)) > 55:  # the curves' half-covered pixels, wood or black, say nothing of the brass
@@ -213,21 +256,10 @@ def original_colours(original: pngio.Image, wire: Wire) -> list[tuple[float, flo
                 cell[c] += v
     if sum(cell[3] for cell in bins) < wire.length:
         raise ValueError("the original shows no brass along the wire: the wire's table or the frame is wrong")
-    span = int(COLOUR_REACH * 2)
-    weights = [math.exp(-0.5 * (k / COLOUR_REACH) ** 2) for k in range(span + 1)]
-    out = []
-    for i in range(count):
-        total = [0.0] * 4
-        for k in range(-span, span + 1):
-            j = i + k
-            if wire.closed:
-                j %= count
-            elif not 0 <= j < count:
-                continue
-            for c in range(4):
-                total[c] += bins[j][c] * weights[abs(k)]
-        out.append(tuple(total[c] / total[3] for c in range(3)) if total[3] > 0 else out[-1])
-    return out  # type: ignore[return-value]
+    out: list[tuple[float, float, float]] = []
+    for total in _along(bins, wire.closed):
+        out.append(tuple(total[c] / total[3] for c in range(3)) if total[3] > 1e-6 else out[-1])  # type: ignore[arg-type]
+    return out
 
 
 GRAIN_BANDS = 6  # the old rim's grain is read in this many bands across it
@@ -352,28 +384,35 @@ def curl_gain(master: pngio.Image, part: Doll, original: pngio.Image, box: tuple
 
 
 def brass(view: Doll, w: int, h: int, masters: dict[str, pngio.Image], original: pngio.Image, half: float) -> tuple[list[float], list[tuple[float, float, float] | None], list[float]]:
-    """The coverage and the colour of the brass of the parts of `masters` per pixel of a w x h raster of the box `view` (the wires and the curls), and the wires' coverage alone."""
+    """The coverage and the colour of the brass of the parts of `masters` per pixel of a w x h raster of the box `view` (the wires and the curls), and the coverage of the wires' dark lip."""
     kx, ky = w / view.width, h / view.height
-    cover = [0.0] * (w * h)
+    cover, lip = [0.0] * (w * h), [0.0] * (w * h)
     colour: list[tuple[float, float, float] | None] = [None] * (w * h)
     for ident, master in masters.items():
         part = BY_ID[ident]
         mx = master.w / part.width
         for points in WIRES[ident]:
             wire = Wire(points)
-            tones = original_colours(original, wire)
+            shape = original_shape(original, wire)
+            tones = original_colours(original, wire, shape)
             grain = old_grain(master, part, wire, mx, master.h / part.height)
-            for i, (d, s, side, away) in wire.near(view.x, view.y, kx, ky, w, h, half + 1.0 / kx).items():
-                a = _clamp((half - d) * kx + 0.5)
+            for i, (_, s, side, away) in wire.near(view.x, view.y, kx, ky, w, h, 1.6 * half + 0.8 + LIP[0] + LIP_FADE).items():
+                k = min(int(s), len(tones) - 1)
+                n = (k + 1) % len(tones) if wire.closed else min(k + 1, len(tones) - 1)
+                t = _clamp(s - k)
+                own = half * (shape[k][0] * (1 - t) + shape[n][0] * t)
+                off = side - (shape[k][1] * (1 - t) + shape[n][1] * t)
+                if away > 0.0:
+                    turned = away / max(abs(side), 1e-6)  # 0 along the light, 0.71 at a straight side, 1 across the light
+                    reach = LIP[0] + (LIP[1] - LIP[0]) * _clamp((turned - 0.7071) / 0.2929)
+                    lip[i] = max(lip[i], _smooth(turned / 0.6) * (1.0 - _smooth((abs(off) - own - reach + LIP_FADE) / (2.0 * LIP_FADE))))
+                a = _clamp((own - abs(off)) * kx + 0.5)
                 if a <= cover[i]:
                     continue
-                k = min(int(s), len(tones) - 2)
-                t = _clamp(s - k)
                 row = grain[min(int(s * mx), len(grain) - 1)]
-                factor = (1.0 - SLOPE * _clamp(away / half, -1.0, 1.0)) * row[min(max(int((side / half + 1.0) / 2.0 * GRAIN_BANDS), 0), GRAIN_BANDS - 1)]
+                factor = (1.0 - SLOPE * _clamp(away / own, -1.0, 1.0)) * row[min(max(int((off / own + 1.0) / 2.0 * GRAIN_BANDS), 0), GRAIN_BANDS - 1)]
                 cover[i] = a
-                colour[i] = tuple(_clamp((tones[k][c] * (1 - t) + tones[k + 1][c] * t) * factor, 0.0, 255.0) for c in range(3))  # type: ignore[assignment]
-    wires = list(cover)
+                colour[i] = tuple(_clamp((tones[k][c] * (1 - t) + tones[n][c] * t) * factor, 0.0, 255.0) for c in range(3))  # type: ignore[assignment]
     for ident, master in masters.items():
         part = BY_ID[ident]
         mx, my = master.w / part.width, master.h / part.height
@@ -395,7 +434,7 @@ def brass(view: Doll, w: int, h: int, masters: dict[str, pngio.Image], original:
                         now = colour[i]
                         colour[i] = tuple(old[c] * a + now[c] * (1 - a) for c in range(3))  # type: ignore[index,assignment]
                         cover[i] = max(cover[i], a)
-    return cover, colour, wires
+    return cover, colour, lip
 
 
 def _shrunk(image: pngio.Image, x: float, y: float, step: float) -> tuple[float, float, float, float]:
@@ -469,27 +508,16 @@ def build_small(masters: dict[str, pngio.Image], original: pngio.Image) -> pngio
 
 def draw(part: Doll, w: int, h: int, masters: dict[str, pngio.Image], original: pngio.Image, half: float, cast: tuple[float, float]) -> pngio.Image:
     """The frames of the cut `masters` on a w x h raster of the box `part`: wires of `half` the thickness, a shadow that reaches `cast` units."""
-    cover, colour, wires = brass(part, w, h, masters, original, half)
+    cover, colour, lip = brass(part, w, h, masters, original, half)
     kx, ky = w / part.width, h / part.height
     solid = rows_of(cover, w, h)
     wood = outside(cover, w, h)
     shadow = cast_shadow(solid, w, h, (cast[0] * kx, cast[1] * ky), max(int(SHADOW_BLUR * kx + 0.5), 1))
-    lip = [0.0] * (w * h)
-    drop = (LIP[0] * kx, LIP[1] * ky)
-    steps = max(int(max(drop)), 1)
     curls = [box for ident in masters for box in CURLS.get(ident, ())]
-    for y in range(h):
-        for x in range(w):
-            i = y * w + x
-            if cover[i] >= 1.0:
-                continue
-            for t in range(1, steps + 1):
-                sx, sy = x - int(drop[0] * t / steps + 0.5), y - int(drop[1] * t / steps + 0.5)
-                if sx >= 0 and sy >= 0 and wires[sy * w + sx] > lip[i]:
-                    lip[i] = wires[sy * w + sx]
-            if lip[i] > 0.0 and curls:  # the curls' own HD pixels hold their dark edge
-                u, v = (x + 0.5) / kx + part.x, (y + 0.5) / ky + part.y
-                lip[i] *= 1.0 - max(_curl_weight(box, u, v) for box in curls)
+    for box in curls:  # the curls' own HD pixels hold their dark edge
+        for y in range(max(int((box[1] - part.y) * ky), 0), min(int((box[3] - part.y) * ky) + 1, h)):
+            for x in range(max(int((box[0] - part.x) * kx), 0), min(int((box[2] - part.x) * kx) + 1, w)):
+                lip[y * w + x] *= 1.0 - _curl_weight(box, (x + 0.5) / kx + part.x, (y + 0.5) / ky + part.y)
     data = bytearray(w * h * 4)
     for y in range(h):
         for x in range(w):
@@ -502,7 +530,8 @@ def draw(part: Doll, w: int, h: int, masters: dict[str, pngio.Image], original: 
                 if "fixture.doll_pit" in masters:
                     for lines, tone in ((GRID, GRID_COLOUR), (GRID_EDGE, GRID_EDGE_COLOUR)):
                         line = grid_cover(x, y, part, kx, ky, lines)
-                        if line and in_corner((x + 0.5) / kx + part.x, (y + 0.5) / ky + part.y):
+                        u, v = (x + 0.5) / kx + part.x, (y + 0.5) / ky + part.y
+                        if line and (in_corner(u, v) or part is SMALL and u < SMALL_GRID_LEFT):
                             line = 0.0
                         under = [under[c] * (1.0 - line) + tone[c] * line for c in range(3)]
             for a, ink in ((lip[i], LIP_COLOUR), (cover[i], colour[i])):
