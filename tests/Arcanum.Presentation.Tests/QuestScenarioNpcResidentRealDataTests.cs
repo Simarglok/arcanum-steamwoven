@@ -56,13 +56,17 @@ public sealed class QuestScenarioNpcResidentRealDataTests
         {
             var slot = world.QuickSave(directory);
             var saved = routed.ToDictionary(e => e, e => world.Ai.Tile(e)!.Value);
+            var walking = routed.Where(e => world.Ai.RunOf(e) is not null).ToHashSet(StringComparer.Ordinal);
             Run(20, 2000);
             world.Load(slot);
             world.UseResidency();
             world.StartAi();
-            world.Frames(5);
             var wrong = routed.Where(e => world.Ai.Tile(e) != saved[e]).ToArray();
             Assert.AreEqual(0, wrong.Length, "after the load every recorded NPC stands on its saved cell; off: " + string.Join(" ", wrong.Select(e => $"{world.Ai.Tile(e)} not {saved[e]}")));
+            // ARC-WORLD-5416: the first ticks after the load relocate nobody; a saved walk goes on (ARC-DEV-288), so an NPC with a run may have ended the step it was on and stands at most one cell on.
+            world.Frames(5);
+            var strayed = routed.Where(e => AiExecutorRules.Distance(world.Ai.Tile(e)!.Value, saved[e]) > (walking.Contains(e) ? 1 : 0)).ToArray();
+            Assert.AreEqual(0, strayed.Length, "after five frames an NPC stands on its saved cell, a walking one at most a cell on; off: " + string.Join(" ", strayed.Select(e => $"{world.Ai.Tile(e)} not {saved[e]}")));
         }
         finally { Directory.Delete(directory, true); }
     }
