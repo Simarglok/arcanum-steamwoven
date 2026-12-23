@@ -702,5 +702,5 @@ rule modes follow the original. The drop at a change of direction comes when the
 taken back there; ours slides to the tile plus the offset and takes all of it back (at most 19 px). Before this task the offset stayed for good.
 
 ARC-RENDER-5382 (2026-12-23, 0x43B390 read again for WO5, F1): the draw computes one anchor per object, the tile's screen point plus (40, 20) plus fields 3 and 4, and gives it to
-the underlays (field 8), the background and foreground lists (fields 7 and 6) and the object's overlay lights alike, so eye candy slides with a walking body. Steamwoven: `AreaAiMovers.StandOf` is that anchor for an NPC
+the underlays (field 8) and the background and foreground lists (fields 7 and 6) alike, so eye candy slides with a walking body. Steamwoven: `AreaAiMovers.StandOf` is that anchor for an NPC
 the AI walks, a companion's is its committed cell with what its step has left. The walking hero's parts still stand on its committed cell ([#5421](https://github.com/Simarglok/arcanum-steamwoven/issues/5421)).
