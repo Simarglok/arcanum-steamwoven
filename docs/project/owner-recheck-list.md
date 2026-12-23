@@ -1757,3 +1757,12 @@ The brass of the kit's end caps was an addition of the remake; the owner chose t
 | 1 | With the HD interface on, open the inventory; look at the weapon and armour buttons under the doll, move the pointer over each and press each. | The buttons are the accepted redraws in the original's place: at rest, lit under the pointer, pressed while held. The damage and armour numbers stay readable over them. | open |
 | 2 | With the HD interface on, hold an identified cursed (hexed) weapon or armour whose picture is larger than a hotkey slot, and point at it in the inventory. | The message window shows its hexed icon whole, as the accepted redraw. | open |
 | 3 | Put the same item on a hotkey slot. | The slot shows the top-left quarter of the same icon, as the original does. | open |
+
+## ARC-UI-5216 — the kit's page arrows in the logbook and reading windows (2026-12-23)
+
+With HD on, the two page arrows of the logbook and of a book are drawn from the kit. A book's arrows are the arrow's ink alone on the page, with no paper patch around them.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the logbook (L) on a tab with at least three spreads, turn to the second spread and point at and press each arrow. | The arrows stand beside the title line with no text under them; hovering and pressing darkens the arrow and it does not move. | open |
+| 2 | With HD on, read a book of more than two pages, turn to the second spread and point at and press each arrow. | The same as in step 1, at the pages' outer corners. | open |
