@@ -1,7 +1,8 @@
 using System.Text.RegularExpressions;
 using Arcanum.Data;
 using Arcanum.Data.Area;
-using Arcanum.Data.Content;
+using Arcanum.Data.Traversal;
+using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -126,6 +127,50 @@ public sealed class AreaBodyStrideTests
         });
     }
 
+    [TestMethod]
+    public void TheCompanionBodiesAndTheAiSceneAskTheirLiveSideForTheBodysTiming()
+    {
+        WithBody(Art(20, 10, 40), null, null, DwarfArt, (moves, raw, _, _) =>
+        {
+            var own = moves.Timing(raw);
+            var (steps, template) = AreaCompanionOrderTests.Load();
+            using var session = ConversationSessionFixture.Create();
+            var hero = new AreaGridSession(steps, SimulationTime.At(0), chart: AreaChart.Exterior);
+            var live = new Live { Timing = own };
+            var group = new AreaCompanionBodies(live).Bind([template], session, hero, new(1), Human);
+            var companion = group.Companions.Single();
+            Assert.AreSame(own, Step(companion.Grid), "its own body's");
+            Assert.AreEqual(companion.Entity, live.Asked);
+            // The actor stood anew after a jump asks too, and a body that does not answer steps as the human.
+            Assert.IsTrue(group.JumpTo(companion.Entity, new(9, 5)));
+            live.Asked = null;
+            Assert.AreSame(own, Step(companion.Grid), "after a jump");
+            Assert.AreEqual(companion.Entity, live.Asked);
+            live.Timing = null;
+            var plain = new AreaCompanionBodies(live).Bind([template], session, hero, new(1), Human).Companions.Single();
+            Assert.AreSame(Human, Step(plain.Grid), "no body to read");
+
+            live.Timing = own;
+            var scene = AreaAiAssembly.Scene(live, session, 1, AreaChart.Exterior, steps, [], [], new AreaCombatHost(new AreaInventoryHost([])));
+            Assert.AreSame(own, scene.BodyTiming!("npc"));
+            Assert.AreSame(Human, scene.Timing);
+        });
+
+        static GaitTiming? Step(AreaGridSession grid)
+        {
+            var at = grid.State.Time;
+            foreach (var direction in Enum.GetValues<NeighborDirection>())
+            {
+                var start = new AreaGridSession(grid.Snapshot, at, chart: grid.Chart, start: grid.State.CommittedCell) { Timing = grid.Timing, BodyTiming = grid.BodyTiming };
+                start.Advance(SimulationTime.At(1), [new InputBatch(SimulationTime.At(1, 2), [MovementInput.Set(1, ActorIntent.Toward(direction))])]);
+                if (start.State.Segment is not { } segment) continue;
+                Assert.AreEqual(start.Timing!.For(MovementGait.Walk, direction), segment.Assessment.Duration);
+                return start.Timing;
+            }
+            throw new AssertFailedException("no open step");
+        }
+    }
+
     /// <summary>Opt-in (DAT_ROOT = the game folder): the walk, run and stealth ARTs of every installed critter, monster and unique NPC body: which carry a stride, and how the walk's tile time compares with the human's.</summary>
     [TestMethod, TestCategory("RealData")]
     public void InstalledWalkArtsAndTheirTileTimesAgainstTheHumans()
@@ -169,5 +214,36 @@ public sealed class AreaBodyStrideTests
         Assert.AreEqual(("1.26", "1.25"), (Ratio('b', MovementGait.Walk, "dfmuwxab.art"), Ratio('g', MovementGait.Run, "dfmuwxag.art")), "a dwarf's shorter stride outweighs its faster frames");
 
         static int Ms(GaitTiming timing, MovementGait gait, NeighborDirection direction) { var value = timing.For(gait, direction).Value; return (int)(value.Numerator * 1000 / value.Denominator); }
+    }
+
+    // Every live question answered neutrally, but the body's timing.
+    private sealed class Live : ICompanionBodiesLive, IAiSceneLive
+    {
+        public GaitTiming? Timing { get; set; }
+        public string? Asked { get; set; }
+        public GaitTiming? TimingOf(string entity) { Asked = entity; return Timing; }
+        public GaitTiming? BodyTiming(string entity) => Timing;
+        public bool HumanTiming => true;
+        public IReadOnlySet<AreaObjectKey> Removed() => new HashSet<AreaObjectKey>();
+        public IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart) => null;
+        public bool CritterDead(AreaObjectKey key) => false;
+        public bool HeldByAi(string entity) => false;
+        public GaitPace PaceOf(string entity) => GaitPace.Base;
+        public Arcanum.Simulation.Combat.SkillTraining ProwlingTraining(string entity) => Arcanum.Simulation.Combat.SkillTraining.None;
+        public AreaOccupancy WithAiMovers(AreaOccupancy occupancy) => occupancy;
+        public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages(string entity) => null;
+        public bool StepDoors(string entity, AreaStepAssessment step) => true;
+        public bool TrapSpottedOn(string entity, CellCoord cell) => false;
+        public void AttachHome(GameSessionOwner session, string entity, int homeMap) { }
+        public GameSessionOwner? Session => null;
+        public AreaDoorHost? Doors => null;
+        public AreaPortals? Portals => null;
+        public AreaCompanionGroup? Group => null;
+        public AreaConversationState? TalkState => null;
+        public CellCoord? HeroCell() => null;
+        public AreaPcOverlay Overlay => throw new InvalidOperationException("not asked");
+        public Arcanum.Data.Characters.AiParameterTable? Parameters => null;
+        public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? NpcSheet => null;
+        public AreaScriptHooks Hooks { get; } = new(null!);
     }
 }
