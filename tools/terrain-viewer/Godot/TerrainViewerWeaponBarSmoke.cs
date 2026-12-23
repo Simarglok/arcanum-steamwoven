@@ -170,6 +170,17 @@ public partial class ViewerToolsApp
             await CaptureWithoutCounters("pane-before");
             await CaptureHeldIconAsync("weapon-slot", view!.SlotControlForSelfTest(slot), () => view!.SlotArtForSelfTest(slot), frames);
 
+            // ARC-UI-5488: a right drag from the slot shows the spell's icon alone on the pointer; released off the bar it ends with no change.
+            void RightButton(bool pressed) => GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Right : 0 });
+            hover(at, at + new Vector2(0, 40));
+            RightButton(true);
+            Require(_hotkeyDrag is { Kind: Arcanum.Presentation.Hud.HotkeyDragSourceKind.ItemSpell }, "a right press on the weapon's slot starts a drag");
+            await frames(2);
+            RequireIconOnPointer(_hotkeyBarView!, "weapon pane's slot", Require);
+            RightButton(false);
+            await frames(2);
+            Require(_hotkeyDrag is null && !_cursorBlank, "the release off the bar ended the drag and the cursor art is back: " + _hotkeyNotice);
+
             _gameBarSoundsForSelfTest.Clear();
             await click(at);
             Require(_spellTargeting is { Item: { } source } && source == wielded.Entity && _spellTargeting.Spell == spell,

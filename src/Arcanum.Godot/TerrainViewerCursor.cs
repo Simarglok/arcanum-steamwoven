@@ -27,6 +27,9 @@ public partial class TerrainViewerApp
     private protected string? _cursorHeldShown;
     // ARC-UI-5392: the art shown with its top-left on the pointer (an item dragged off a hotkey slot).
     private protected bool _cursorAtCorner;
+    // ARC-UI-5488: nothing drawn as the cursor (a dragged spell, skill or item-spell icon stands in for it).
+    private protected bool _cursorBlank;
+    private ImageTexture? _cursorBlankTexture;
     private (string Item, int Art, int Frame, AreaCursorContent Content, ImageTexture? Texture, Vector2 Hot)? _heldCursorImage;
 
     private protected int _cursorReleases;
@@ -86,9 +89,10 @@ public partial class TerrainViewerApp
         // ARC-UI-063: an item held on the game cursor is the cursor's image (CU7).
         var held = HeldCursorImage(art, frame, content, load.Frames[frame]);
         var atCorner = HotkeyItemDragged;
+        var blank = held is null && HotkeyIconDragged;
         // After a window swap the art is handed to Godot again, whatever the display server did with the scene's controls meanwhile.
         var reapply = _cursorReapply; _cursorReapply = false;
-        if (!reapply && _cursorShown == (art, frame) && _cursorHeldShown == held?.Item && _cursorAtCorner == atCorner && ReferenceEquals(_cursorTexturesOf, content)) return;
+        if (!reapply && _cursorShown == (art, frame) && _cursorHeldShown == held?.Item && _cursorAtCorner == atCorner && _cursorBlank == blank && ReferenceEquals(_cursorTexturesOf, content)) return;
         if (!ReferenceEquals(_cursorTexturesOf, content)) { _cursorTextures.Clear(); _cursorTexturesOf = content; }
         if (!_cursorTextures.TryGetValue(art, out var textures))
             _cursorTextures[art] = textures = load.Frames
@@ -96,10 +100,11 @@ public partial class TerrainViewerApp
         var shown = load.Frames[frame];
         // The frame's hot point goes on the pointer (the mouse library, 0x4FFEC0).
         if (held is { } image) Godot.Input.SetCustomMouseCursor(image.Texture, Godot.Input.CursorShape.Arrow, image.Hot);
+        else if (blank) Godot.Input.SetCustomMouseCursor(_cursorBlankTexture ??= ImageTexture.CreateFromImage(Image.CreateEmpty(16, 16, false, Image.Format.Rgba8)), Godot.Input.CursorShape.Arrow);
         else Godot.Input.SetCustomMouseCursor(textures[frame], Godot.Input.CursorShape.Arrow, atCorner ? Vector2.Zero : new Vector2(shown.HotX, shown.HotY));
         if (_cursorShown is null) SetCursorShape(Godot.Input.CursorShape.Arrow);
         if (_cursorHeldShown != held?.Item) GD.Print($"ARC-UI-063 cursor held={held?.Item ?? "none"} art={art}");
-        _cursorShown = (art, frame); _cursorHeldShown = held?.Item; _cursorAtCorner = atCorner;
+        _cursorShown = (art, frame); _cursorHeldShown = held?.Item; _cursorAtCorner = atCorner; _cursorBlank = blank;
         if (reapply) CursorReappliesForSelfTest++;
     }
 
@@ -111,7 +116,7 @@ public partial class TerrainViewerApp
         if (_cursorShown is null) return;
         _cursorReleases++;
         GD.Print($"ARC-UI-056 cursor released exiting={_exiting} mode={_readyMode} ready={CursorContent()?.Ready}");
-        _cursorShown = null; _cursorHeldShown = null;
+        _cursorShown = null; _cursorHeldShown = null; _cursorBlank = false; _cursorBlankTexture = null;
         Godot.Input.SetCustomMouseCursor(null);
     }
 
