@@ -625,6 +625,7 @@ public partial class TerrainViewerApp
             lap?.Step("moving");
             SyncTraitBodies();
             SyncAreaBodyStyles();
+            FollowEyeCandyBodies();
             _canvas!.SetAreaMovingBodies(AreaMovingCommands()); _canvas.SetAreaAbsent(_areaCompanions?.Absent);
             lap?.Step("canvas");
             _canvas.PublishArea(_readyArea.Plan, AreaFrames(), actor, input, _cache); return;
