@@ -101,19 +101,21 @@ public sealed record AreaCompanionTemplate(AreaSpeaker Speaker, AreaCompanionFac
     /// <param name="facts">ARC-WORLD-037: the follow facts of a speaker that can join (null skips it); by default the roster.</param>
     /// <param name="undrawn">ARC-WORLD-2177: keep a speaker the plan draws nothing for as a template with no body command (it stands, walks and follows in the group like a drawn one and shows nothing);
     /// false (a dialog NPC's roster) skips it, as before.</param>
+    /// <param name="lookups">ARC-RENDER-3458: the plan's commands and the visuals by key, made ahead for this plan and these visuals; null scans both lists here.</param>
     public static IReadOnlyList<AreaCompanionTemplate> From(IEnumerable<AreaSpeaker> speakers, AreaScenePlan plan,
-        IEnumerable<AreaVisualRecord> visuals, AreaChart chart, SessionMapId home, Func<AreaSpeaker, AreaCompanionFacts?>? facts = null, bool undrawn = false)
+        IEnumerable<AreaVisualRecord> visuals, AreaChart chart, SessionMapId home, Func<AreaSpeaker, AreaCompanionFacts?>? facts = null, bool undrawn = false,
+        AreaBodyLookups? lookups = null)
     {
         facts ??= AreaCompanionRoster.For;
         ArgumentNullException.ThrowIfNull(speakers); ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(visuals); ArgumentNullException.ThrowIfNull(chart);
-        var catalog = new Dictionary<AreaVisualKey, AreaVisualRecord>();
-        foreach (var visual in visuals) catalog.TryAdd(visual.Key, visual);
+        var catalog = lookups?.Visuals ?? new Dictionary<AreaVisualKey, AreaVisualRecord>();
+        if (lookups is null) foreach (var visual in visuals) catalog.TryAdd(visual.Key, visual);
         var templates = new List<AreaCompanionTemplate>();
         foreach (var speaker in speakers)
         {
             if (facts(speaker) is not { } known) continue;
-            var commands = plan.Commands.Where(command => command.Identity == speaker.Row.Key).ToArray();
+            var commands = lookups is null ? plan.Commands.Where(command => command.Identity == speaker.Row.Key).ToArray() : lookups.Commands[speaker.Row.Key].ToArray();
             // A dialog speaker the plan does not draw has no body to follow with; an undrawn led NPC (ARC-WORLD-2177) follows without one.
             if (commands.Length == 0 && !undrawn) continue;
             var drawn = new Dictionary<AreaVisualKey, AreaVisualRecord>();

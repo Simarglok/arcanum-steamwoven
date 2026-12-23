@@ -22,7 +22,7 @@ public partial class TerrainViewerApp
     {
         // ARC-WORLD-2177: a dialog speaker the plan draws nothing for is not a led map NPC (its body is its own, and the destination's home read leaves speakers out too): it stays on the body-less path.
         var covered = _ownCompanionTemplates.Select(t => t.Entity);
-        if (_readyArea is { } shown) covered = covered.Concat(AreaConversationHost.FindSpeakers(shown.Snapshot).Select(s => AreaConversationState.EntityId(s.Row)));
+        if (_readyArea is { } shown) covered = covered.Concat((PreparedFor(shown)?.Speakers ?? AreaConversationHost.FindSpeakers(shown.Snapshot)).Select(s => AreaConversationState.EntityId(s.Row)));
         return _ledMapNpcBodies.Entities(session, CurrentAreaMap, _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap), covered);
     }
 

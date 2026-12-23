@@ -173,11 +173,11 @@ public sealed partial class GameSessionOwner
     /// ARC-WORLD-2148: <paramref name="outer"/> is the dialog UW's own check (0x415BA0 case 0x15 calls 0x4AD950(NPC, dialog PC, argument) before 0x4AA8C0): the follow check with the HERO as the player, run
     /// unchanged for a speaker an NPC leads. Its facts are the hero-side ones of the dialog host; the session fills in the hero's own values as for every hero check, and sets the other leader to L, whatever the facts name (the dialog host names the same charisma since ARC-WORLD-2135; the direct
     /// leader 0x45DE00 is L, whose charisma <see cref="NpcLeaderUnwaitFacts.LeaderCharisma"/> compares with the hero's: not greater, and the speaker is refused as already in a group, unless the check
-    /// exits earlier through the charm step or the hero's Persuasion Master). The speaker is not forced (the wait's leave cleared the bit), the hero's follower limit applies (the UW argument, the ignore flag,
-    /// is not parsed yet: 0). A refusal changes nothing and is the same <see cref="GameSessionFailure.ConsentRefused"/> (the dialog says the refusal line and does not unwait). Null: no outer check (a caller that is
+    /// exits earlier through the charm step or the hero's Persuasion Master). The speaker is not forced (the wait's leave cleared the bit), the hero's follower limit applies unless
+    /// <paramref name="force"/> (the UW argument is not 0, ARC-SCRIPT-5410): then 0x4AA8C0 and the join under L check nothing more and the follower is L's forced one. A refusal changes nothing and is the same <see cref="GameSessionFailure.ConsentRefused"/> (the dialog says the refusal line and does not unwait). Null: no outer check (a caller that is
     /// no dialog).
     /// </summary>
-    public PartyMutationResult UnwaitNpcLed(GameSessionVersion expected, string entity, NpcLeaderUnwaitFacts facts, PartyConsentFacts? outer = null)
+    public PartyMutationResult UnwaitNpcLed(GameSessionVersion expected, string entity, NpcLeaderUnwaitFacts facts, PartyConsentFacts? outer = null, bool force = false)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(facts);
@@ -189,9 +189,10 @@ public sealed partial class GameSessionOwner
         if (outer is not null)
         {
             if (!ValidFacts(outer)) return RejectParty(GameSessionFailure.InvalidConsentFacts);
-            var hero = Consent(outer with { OtherLeaderCharisma = facts.LeaderCharisma }, false, false);
+            var hero = Consent(outer with { OtherLeaderCharisma = facts.LeaderCharisma }, false, force);
             if (hero != FollowConsent.Accepted) return RejectParty(GameSessionFailure.ConsentRefused, hero);
         }
+        if (force) return UnwaitUnderNpcLeader(entity);
         var first = NpcLeaderConsent(entity, leader, facts, facts.MindControlAccepted);
         if (first != FollowConsent.Accepted) return RejectParty(GameSessionFailure.ConsentRefused, first);
         var second = NpcLeaderConsent(entity, leader, facts, facts.MindControlAcceptedAfterUnlink);

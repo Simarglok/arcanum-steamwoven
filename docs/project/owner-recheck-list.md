@@ -1786,3 +1786,13 @@ A Steamwoven addition (owner decision 2026-12-22): the original never lights thi
 | 1 | With the HD interface on and the Steamwoven rules, look at the round lamp right of the tenth hot key slot, then hold and release Shift. | Dark red at rest, bright red while Shift is held; the lens fills its iron housing in both states, with no square patch and no bright edge. | open |
 | 2 | Switch to the Original rules and hold Shift. | The lamp stays dark. | open |
 | 3 | Click the lamp. | Only the two button sounds, in both rule modes. | open |
+
+## ARC-UI-5414 — the hero's doll frames in the loot and barter windows (2026-12-23)
+
+With HD on, the hero's doll view of the loot, steal and barter windows has the original's brass frames again: the doll's frame on its black grid, the two corner frames of the weapon and armour ratings and the weight plate.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open a container or a body and press the hero's doll button (top right). | The worn items lie on the black grid inside the brass frame, the weight lines on their plate, the two rating buttons inside the corner frames. | open |
+| 2 | Press the bag button beside it. | The hero's grid is back and none of the four frames is left. | open |
+| 3 | Do the same in a merchant's barter window. | The same as in steps 1 and 2. | open |

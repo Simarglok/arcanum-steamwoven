@@ -1216,6 +1216,8 @@ public partial class AreaInventoryGridArea : Control
         {
             if (barterKit?.HeroDollCover is { } kitCover) { Overlay(kitCover, AreaHeroDollToggle.Cover.X, AreaHeroDollToggle.Cover.Y); _kitDraw.KitCover = true; }
             else Art(AreaHeroDollToggle.CoverArt, AreaHeroDollToggle.Cover.X, AreaHeroDollToggle.Cover.Y);
+            // ARC-UI-5414: the kit's cover is plain wood; the original's (drawn where the set lacks it) holds the frames itself.
+            if (_kitDraw.KitCover || coversFromKit.Contains(AreaHeroDollToggle.CoverArt)) AreaKitStandIns.HeroDoll(this, _scale);
             var lines = look.Texts.Lines(view.Carry, view.Speed);
             for (var i = 0; i < lines.Count && lines[i].Length > 0; i++)
             {

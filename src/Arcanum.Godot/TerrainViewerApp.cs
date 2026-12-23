@@ -234,8 +234,7 @@ public partial class TerrainViewerApp : Node
             // ARC-DATA-037: a map opens under the data rules of the session the load carries; a load that carries none ends the
             // scene's session and starts a new one, so it opens under the default rules.
             arguments = WithSessionDataRules(arguments, _mapHandoff?.Session);
-            result = await _coordinator.LoadAsync(requestGeneration, arguments, cancellationToken);
-            await PrepareAreaPlanIndexesAsync(result);
+            result = await PrepareAreaPlanIndexesAsync(await _coordinator.LoadAsync(requestGeneration, arguments, cancellationToken));
             GD.Print($"ARC-RENDER-004 load stage=decoded generation={requestGeneration}");
             PerfProbe.Mark("load.decoded");
             // ARC-DEV-367: the main-thread publication, and the first frame drawn after it.

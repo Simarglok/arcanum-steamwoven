@@ -10,7 +10,20 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private int _readyAreaNotApplicable;
+    // ARC-RENDER-3458: what the load worker made ahead of the publication in progress (null outside one, so nothing of a load outlives its publication here).
+    private AreaPublishPrepared? _publishPrepared;
+
+    /// <summary>The parts made ahead for <paramref name="area"/>'s publication in progress, or null: the caller then makes its own.</summary>
+    private AreaPublishPrepared? PreparedFor(AreaLoadResult area) => _publishPrepared is { } prepared && prepared.Of(area.Snapshot) ? prepared : null;
+
     private void PublishAreaReady(TerrainViewerArguments arguments, TerrainLoadResult result)
+    {
+        _publishPrepared = result.Prepared;
+        try { PublishAreaReadyParts(arguments, result); }
+        finally { _publishPrepared = null; }
+    }
+
+    private void PublishAreaReadyParts(TerrainViewerArguments arguments, TerrainLoadResult result)
     {
         // ARC-DEV-367: where the main thread's publication goes (steps print as publish.NAME).
         using var lap = PerfProbe.Lap("publish");

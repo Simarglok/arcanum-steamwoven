@@ -205,6 +205,26 @@ internal static class AreaKitStandIns
         Divider(canvas, scale); // over the doll and name pits, which reach x 358
     }
 
+    /// <summary>ARC-UI-5414: the hero's doll in the loot, steal, See Contents and barter windows, over the kit's plain doll cover: the weight plate, the doll's pit and the two corner frames at the places art 341 paints them (<see cref="SteamwovenKitTable.HeroDollParts"/>), cut where that art ends; else the own window's stand-ins there.</summary>
+    internal static void HeroDoll(CanvasItem canvas, float scale)
+    {
+        foreach (var (id, x, y) in SteamwovenKitTable.HeroDollParts(true))
+        {
+            if (AreaKitFixtures.DrawBetween(canvas, scale, id, x, y, SteamwovenKitTable.HeroDollLeft, SteamwovenKitTable.HeroDollRight)) continue;
+            switch (id)
+            {
+                case "fixture.name_pit": Field(canvas, scale, 415, 28, 223, 55); break;
+                case "fixture.doll_pit":
+                    Field(canvas, scale, 366, 100, 330, 300);
+                    Cells(canvas, scale, 371, 107, 10, 9, farEdges: false);
+                    break;
+                case "fixture.weapon_frame": QuarterFrame(canvas, scale, 358, 400, 97, true); break;
+                case "fixture.shield_frame": QuarterFrame(canvas, scale, 706, 400, 97, false); break;
+            }
+            if (AreaSourceProbe.On) Missing(canvas, scale, id, x, y);
+        }
+    }
+
     /// <summary>
     /// ARC-UI-4632, ARC-UI-4701: where the left piece meets the inventory piece: the thin light line (the right edge of arts 223, 234, 235 and 825, at 356) and the dark column art 221 paints at its own left edge (358), shading the kit's wood.
     /// Drawn once per redraw (the column is translucent) and after the doll covers, which reach x 358 while their originals hold the line too. No stand-in: a set without the parts shows the plain wood.

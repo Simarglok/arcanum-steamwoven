@@ -791,6 +791,7 @@ public partial class ViewerToolsApp
                 require(!area.BodyDoll && !area.HeroDoll && area.KitBackgroundShown && lootFields.All(lootDrawn.Contains),
                     $"[{tag}] over the kit background the real loot window, doll views off, draws the pits, grids, count pits and signs and the arrange legend (drew {string.Join(",", lootDrawn)})");
                 RequireDividerPlaces(tag, "loot window", require);
+                await CheckKitHeroDollAsync("loot", tag, area, frames, require); // ARC-UI-5414
                 // Both doll views on (a pile has no body doll, so these show only where the object allows them): the covers drawn are the kit's.
                 area.SetBodyDoll(true); area.SetHeroDoll(true);
                 area.QueueRedraw();
@@ -1807,6 +1808,7 @@ public partial class ViewerToolsApp
                     RequireDividerPlaces(tag, "barter window", require);
                     RequireBarterHolderPlaces(tag, "barter window", follower: AreaBarterArtLayout.CycleShown(frame!.BarterFrame?.Background ?? AreaBarterArtLayout.BarterArt), require);
                     await CaptureHudAsync("steamwoven-" + tag + "-barter-window", frames);
+                    await CheckKitHeroDollAsync("barter", tag, frame!, frames, require); // ARC-UI-5414
                     await CaptureBarterCycleStatesAsync(tag, frames, require); // ARC-UI-4801
                     await CheckKitOvalBoxesAsync("barter", tag, size, panel, frame!, frames, require, kitFaces: true);
                     // ARC-UI-4716: the follower's art 825 keeps the name's studs, takes no flat frame and draws its own plate with the two socket rings. The window is drawn again as the follower's, so the kit window and its parts follow.

@@ -269,9 +269,25 @@ public static class SteamwovenKitTable
     /// <summary>The master pixels of a length in original units: units x 3.6 on the 6 px grid, halves up (the census' rule, <c>kit_check.snap</c>).</summary>
     public static int MasterOf(int units) => 6 * ((6 * units + 5) / 10);
 
+    /// <summary>ARC-UI-5414: the parts of the hero's doll that the original's doll cover (art 341) paints into itself; the kit's cover is plain wood.</summary>
+    private static readonly string[] HeroDollIds = ["fixture.name_pit", "fixture.doll_pit", "fixture.weapon_frame", "fixture.shield_frame"];
+
+    /// <summary>ARC-UI-5414: the left and right edge, in window units, between which the doll cover's parts are drawn: the original's art 341 starts at 361 and is 341 wide, and cuts the doll frame's left curl there.</summary>
+    public const int HeroDollLeft = 361, HeroDollRight = 702;
+
+    /// <summary>
+    /// ARC-UI-5414: the hero's doll parts of the loot, steal, See Contents and barter windows and their corners in window units, in draw order: with the hero's toggle on the doll the four parts of the own window at the places art 341 paints them
+    /// (measured against art 223: the doll and its corner frames 348 units right, the weight plate 291 right and 3 down: 404, 24; 356, 101; 369, 311; 594, 311); with it on the bag none. The fractions take back how far each accepted part's own
+    /// brass rim stands from the original's inside its box (measured on renders at 2560 x 1440, 1920 x 1080 and 1024 x 768; the shield's rim stands 0.43 unit right).
+    /// </summary>
+    public static IReadOnlyList<(string Id, float X, float Y)> HeroDollParts(bool heroDoll) => heroDoll ? HeroDollPlaces : [];
+
+    private static readonly (string Id, float X, float Y)[] HeroDollPlaces =
+        [("fixture.name_pit", 403.8f, 24.2f), ("fixture.doll_pit", 356f, 100.95f), ("fixture.weapon_frame", 368.9f, 311.1f), ("fixture.shield_frame", 593.57f, 311.1f)];
+
     private static readonly string[] InventoryFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.doll_pit", "fixture.name_pit", "fixture.count_pit", "fixture.count_icons", "fixture.weapon_frame", "fixture.shield_frame", "fixture.arrange_legend", "fixture.panel_divider", "fixture.panel_divider_shade"],
-        LootFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.panel_divider_shade", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"],
-        BarterFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_barter", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.quote_field", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend", "fixture.panel_divider", "fixture.panel_divider_shade"],
+        LootFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.panel_divider_shade", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend", .. HeroDollIds],
+        BarterFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_barter", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.quote_field", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend", "fixture.panel_divider", "fixture.panel_divider_shade", .. HeroDollIds],
         CharacterFixtures = ["fixture.sheet_name_box", "fixture.sheet_derived_box", "fixture.stat_oval", "fixture.align_dial", "fixture.align_needle", "fixture.health_disc", "fixture.fatigue_disc", "fixture.mt_ruler", "fixture.sheet_stat_names_l", "fixture.sheet_stat_names_r", "fixture.sheet_dial_letters"],
         SchematicFixtures = [SchematicPaper, SchematicGrid, "fixture.schem_channel", "fixture.gear_hat", "fixture.gear_scroll"];
 
