@@ -1816,3 +1816,13 @@ With HD on and the hero's doll shown, the wood under the doll ends where the ori
 | --- | --- | --- | --- |
 | 1 | With HD on, open a container or a body, press the hero's doll button (top right) and look at the column of signs right of the doll. | The coins, the bullets, the battery and the pot are whole up to the brass frame's curl, the quiver and the picture row lose only their leftmost edge; the brass curl of the doll's frame is whole. | open |
 | 2 | Do the same while pickpocketing and in a merchant's barter window. | The same as in step 1. | open |
+
+## ARC-UI-5443 — the doll's brass frames and their shadow as in the original (2026-12-23)
+
+With HD on, the frame round the doll and the two corner frames have the original's thin bright rims on every side, its soft shadow right and down of them, and the grid's lines on the original's places.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the inventory and look at the doll's frame. | The rim is equally thin all round, also beside the shield slot; the shadow right of the arches and under the frames is soft, with no black notches. | open |
+| 2 | Open a body or steal from someone and press both doll buttons. | The same on the hero's side and, smaller, on the other side; the groove between the arches and the corner frames is dark there. | open |
+| 3 | Do the same in a merchant's barter window. | The same as in step 2. | open |
