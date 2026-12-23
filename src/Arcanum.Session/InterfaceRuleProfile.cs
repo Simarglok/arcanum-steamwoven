@@ -47,11 +47,18 @@ public sealed record InterfaceRuleProfile
     /// </summary>
     public bool WideWordBlanksWrittenText { get; init; }
 
+    /// <summary>
+    /// Ledger HK14 (ARC-UI-5240): the hot key bar's small lamp (art 182) is a button nothing reads, and its lit art 183 is never shown.
+    /// Steamwoven lights it while the key that makes a hot key use its item on the hero (Shift, ledger HK1) is held (a Steamwoven addition,
+    /// owner decision 2026-12-22); Original keeps it unlit.
+    /// </summary>
+    public bool HotkeyLampNeverLit { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly InterfaceRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true };
+    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<InterfaceRuleProfile> All { get; } = new[] { Steamwoven, Original };

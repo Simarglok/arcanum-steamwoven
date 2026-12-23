@@ -25,5 +25,13 @@ internal static class AreaHotkeyBarViewProbes
 
     internal static bool GhostShownForSelfTest(this AreaHotkeyBarView self) => self._ghost.Visible;
 
+    internal static int LampArtForSelfTest(this AreaHotkeyBarView self) => self._lampArt;
+
+    internal static bool LampFromKitForSelfTest(this AreaHotkeyBarView self) => self._lampFace is { _items.Length: 1 } && self._light!.Texture is null;
+
+    /// <summary>ARC-UI-5240: the drawn lamp's centre in window pixels: the kit lens's rectangle, else the art's.</summary>
+    internal static Vector2 LampCentreForSelfTest(this AreaHotkeyBarView self) => self._lampFace is { _items: [var item] } face
+        ? face.GetGlobalTransformWithCanvas() * item.Rect.GetCenter() : self._light!.GetGlobalTransformWithCanvas() * (self._light.Size / 2);
+
     internal static int RecentButtonsForSelfTest(this AreaHotkeyBarView self) => self._recent.Count(button => button is not null) + (self._light is null ? 0 : 1);
 }
