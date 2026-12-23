@@ -67,6 +67,8 @@ public sealed class CompanionFollower
     private readonly IRouteStepSource _source;
     private (CellCoord Follower, CellCoord Leader)? _unreachable;
     private object? _unreachableObstacles;
+    // ARC-WORLD-5470: the traps known then: one disarmed, fired or spotted since may open a way within the walk's budget.
+    private IReadOnlySet<CellCoord>? _unreachableTraps;
     private bool _trapSpotted;
 
     /// <summary>ARC-MAGIC-5460: the set of created blocking scenery on the map now (one instance while none came or went): a leader found unreachable is tried again when it changed (a wall that is gone). Null: no such set.</summary>
@@ -148,7 +150,7 @@ public sealed class CompanionFollower
         {
             // A walk ended on a trap's tile is not unreachable either: the follow goal plans again from where the follower stands (TT17).
             // ARC-WORLD-5470: neither is one that stopped before a trap the follower spotted: the new plan knows it and goes round.
-            if (!_trapSpotted && Route.StopReason is not (SegmentEndCritterReason or TrapEndedReason)) (_unreachable, _unreachableObstacles) = ((cell, Route.Target ?? leader), Obstacles?.Invoke());
+            if (!_trapSpotted && Route.StopReason is not (SegmentEndCritterReason or TrapEndedReason)) (_unreachable, _unreachableObstacles, _unreachableTraps) = ((cell, Route.Target ?? leader), Obstacles?.Invoke(), _source.KnownTraps);
             else resume = Route.Range > 0;
             _stopSeen = true; _trapSpotted = false;
         }
@@ -179,7 +181,7 @@ public sealed class CompanionFollower
                 }
                 return Done(FollowAction.Hold);
             case FollowAction.Walk or FollowAction.Run:
-                if (_unreachable == (cell, leader) && ReferenceEquals(_unreachableObstacles, Obstacles?.Invoke())) return Done(FollowAction.Hold);
+                if (_unreachable == (cell, leader) && ReferenceEquals(_unreachableObstacles, Obstacles?.Invoke()) && ReferenceEquals(_unreachableTraps, _source.KnownTraps)) return Done(FollowAction.Hold);
                 _unreachable = null;
                 Retarget(leader, observedAt, range);
                 return Done(decision);

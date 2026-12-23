@@ -1,5 +1,4 @@
 using Arcanum.Session;
-using Arcanum.Simulation;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Traps;
 
@@ -18,7 +17,6 @@ public sealed record AreaTrapCells(IReadOnlySet<CellCoord> PcSide, IReadOnlySet<
     public IReadOnlySet<CellCoord> For(bool pcSide) => pcSide ? PcSide : FreeNpc;
 
     /// <param name="standing">The standing trap objects with their object flags now, in the order the tile lists them.</param>
-    [OriginalFunction(0x4BCAB0, OriginalFunctionScope.Partial)]
     public static AreaTrapCells Of(IEnumerable<(CellCoord Cell, int ObjectFlags)> standing)
     {
         ArgumentNullException.ThrowIfNull(standing);

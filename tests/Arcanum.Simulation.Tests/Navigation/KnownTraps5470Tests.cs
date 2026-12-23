@@ -128,4 +128,47 @@ public sealed class KnownTraps5470Tests
             Assert.AreEqual(told ? 16 : 3, host.State.CommittedCell.X, "without the word the leader reads as unreachable");
         }
     }
+
+    [TestMethod]
+    public void A_follower_shut_off_by_the_budget_follows_again_when_a_trap_is_gone()
+    {
+        var source = new GridSource("##########", "#........#", "##########") { Traps = [new(2, 1), new(3, 1), new(4, 1)] };
+        var host = new RouteHost(source, new(1, 1), StepDuration.Of(4));
+        var follow = new CompanionFollower(source);
+        var t = 0;
+        void Frames(int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                follow.Update(host.State, new(6, 1), spreadOut: false, following: true, SimulationTime.At(++t));
+                follow.Drive(host.State, SimulationTime.At(t), host.Advance);
+            }
+        }
+        Frames(20);
+        Assert.AreEqual(new CellCoord(1, 1), host.State.CommittedCell);
+        Assert.IsNotNull(follow.Unreachable, "held: no new plan each frame");
+        source.Traps = [new(2, 1), new(3, 1)];
+        Frames(40);
+        Assert.AreEqual(new CellCoord(4, 1), host.State.CommittedCell);
+    }
+
+    [TestMethod]
+    public void A_far_walk_chooses_its_waypoints_again_when_a_trap_on_one_becomes_known()
+    {
+        var source = GridSource.Open(120, 9);
+        var host = new RouteHost(source, new(2, 4), StepDuration.Of(2));
+        var route = new RouteFollower(source, corridorLimits: new RouteCorridorLimits());
+        route.SetTarget(new(110, 4), host.State.Time);
+        CellCoord? trap = null;
+        var seen = new HashSet<CellCoord>();
+        for (var t = 1; t <= 400 && route.Status != RouteFollowStatus.Arrived; t++)
+        {
+            route.Drive(host.State, SimulationTime.At(t), host.Advance);
+            if (trap is null && route.Corridor is { } corridor) { trap = corridor.Waypoints[1]; source.Traps = [trap.Value]; }
+            seen.Add(host.State.CommittedCell);
+        }
+        Assert.IsNotNull(trap);
+        Assert.AreEqual(new CellCoord(110, 4), host.State.CommittedCell);
+        Assert.IsFalse(seen.Contains(trap.Value));
+    }
 }
