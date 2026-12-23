@@ -262,8 +262,9 @@ critical, discarded by the next regeneration) leaves its record, so it is not wo
 
 The viewer's host (`AreaRestockHost.Wielder`, through `AreaEventWorld`) reads the NPC's combat values from the area's combat fields
 (`SessionCritterCombat.Wearer`, `Chooser`; its life state the session's, else the map data's), an item's wear facts from its object row
-on that map or, for an item the session made, from its prototype's stored fields, and answers the art lookup with yes (one diagnostic
-body art, as at the hero's start). Since ARC-WORLD-106 the NPC fights with what it was dressed in
+on that map or, for an item the session made, from its prototype's stored fields, and answers the art lookup from the NPC's
+current art and the installed critter art files (`AreaRestockHost.ArtHolds`, ARC-RENDER-5123, ARC-RENDER-5131; yes for an NPC without a stored art
+and one with a Trait body). Since ARC-WORLD-106 the NPC fights with what it was dressed in
 ([NPC wear in combat](equipment-runtime.md#npc-wear-in-combat-arc-world-106)). Native observation: stage `barter`, marker `ARC-WORLD-103 native-smoke redress PASS` (the first
 living NPC of the shown map with a source of its own whose set the project admits, scheduled through the window open's path; SKIP on a map without one).
 
