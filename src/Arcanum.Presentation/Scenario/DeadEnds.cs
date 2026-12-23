@@ -191,7 +191,7 @@ public static partial class DeadEnds
     }
 
     // Where a chosen reply leads. An attack and a window of the game (barter, sheet, schematics, identify, repair) end the talk whatever the response number says; else the last transfer of the action counts: a final line ends the talk, a join,
-    // an unwait and an expert teacher who agrees go on at their node (a refusal ends the talk, but the hero who is accepted has to get out too).
+    // an unwait and an expert teacher who agrees go on at their node (only the hero who is accepted is followed, not the talk after a refusal).
     private static int? Node(DlgRecord reply, string text)
     {
         int? node = null; var transferred = false;

@@ -140,5 +140,5 @@ Result: 151 quests read, 155 written; 1 quest only read, 17 states never written
 
 A test that never holds only keeps its own branch closed; the quest's other states are not affected.
 
-Not covered: whether a talk reaches the record, whether a condition on the only way out can hold, the nodes inside a generated talk (trainer, rumor and the like count by the reply's own response), a join, unwait or lesson the NPC refuses (it ends the talk; the check follows the hero who is accepted), and a
+Not covered: whether a talk reaches the record, whether a condition on the only way out can hold, the nodes inside a generated talk (trainer, rumor and the like count by the reply's own response), a join, unwait or lesson the NPC refuses (the check follows the hero who is accepted), and a
 hero's intelligence above 20.
