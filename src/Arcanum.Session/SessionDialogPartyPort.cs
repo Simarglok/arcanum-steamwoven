@@ -5,7 +5,7 @@ namespace Arcanum.Session;
 
 /// <summary>
 /// Dialog party seam over a <see cref="GameSessionOwner"/> (ARC-WORLD-013): WA reads the NPC's WAIT bit, JO and
-/// UW run the session's checked join and unwait (first operand 0: charisma limit applies, not forced). The host maps
+/// UW run the session's checked join and unwait (a first operand other than 0 ignores the follower limit alone and makes a forced follower, ARC-SCRIPT-5410). The host maps
 /// each NPC participant to its session entity id and supplies the follow-check facts (with a session hero the session
 /// supplies the PC's persuasion, charisma, level and max followers itself, ARC-SKILLS-002); a participant it cannot map, a
 /// PC other than <paramref name="playerCharacter"/> or missing facts is Rejected with no effect. A refusal is Refused and
@@ -42,7 +42,7 @@ public sealed class SessionDialogPartyPort(
     public DialogJoinResult Execute(JoinCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
-        return Run(command.Npc, command.PlayerCharacter, (entity, facts) => _session.JoinParty(_session.Version, entity, facts, false));
+        return Run(command.Npc, command.PlayerCharacter, (entity, facts) => _session.JoinParty(_session.Version, entity, facts, command.Force));
     }
 
     public DialogJoinResult Execute(UnwaitCommand command)
@@ -50,15 +50,16 @@ public sealed class SessionDialogPartyPort(
         ArgumentNullException.ThrowIfNull(command);
         // ARC-WORLD-2127: a follower waiting under an NPC leader is unwaited by the follow check against that leader (UnwaitNpcLed, the leader's facts); when those facts cannot be read (no map host, a leader
         // without a sheet or on another map) the command goes the old way: the hero-side facts say nothing of such a follower and the unwait changes nothing.
-        if (command.PlayerCharacter == playerCharacter && _entityOf(command.Npc) is { } waiting && SessionValidation.Entity(waiting)
-            && _session.QueryLeader(waiting) is { } leader && leader != SessionEventKinds.PlayerEntity && npcLeaderFactsOf?.Invoke(command.Npc) is { } leaderFacts)
+        var npcLed = command.PlayerCharacter == playerCharacter && _entityOf(command.Npc) is { } speaker && SessionValidation.Entity(speaker)
+            && _session.QueryLeader(speaker) is { } leader && leader != SessionEventKinds.PlayerEntity ? speaker : null;
+        if (npcLed is { } waiting && npcLeaderFactsOf?.Invoke(command.Npc) is { } leaderFacts)
         {
             LastRefusal = null;
             // ARC-WORLD-2148 (0x415BA0 case 0x15): the dialog's own check with the hero as the player runs first; without the host's facts of the speaker nothing is unwaited.
             if (_factsOf(command.Npc) is not { } heroFacts) return DialogJoinResult.Rejected;
-            return Result(_session.UnwaitNpcLed(_session.Version, waiting, leaderFacts, heroFacts));
+            return Result(_session.UnwaitNpcLed(_session.Version, waiting, leaderFacts, heroFacts, command.Force));
         }
-        return Run(command.Npc, command.PlayerCharacter, (entity, facts) => _session.UnwaitParty(_session.Version, entity, facts, false));
+        return Run(command.Npc, command.PlayerCharacter, (entity, facts) => _session.UnwaitParty(_session.Version, entity, facts, command.Force && npcLed is null));
     }
 
     private DialogJoinResult Run(DialogParticipantId npc, DialogParticipantId pc,

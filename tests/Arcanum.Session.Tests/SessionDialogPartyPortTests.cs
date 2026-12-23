@@ -99,6 +99,60 @@ public sealed class SessionDialogPartyPortTests
         Assert.AreEqual(DialogJoinResult.Rejected, new SessionDialogPartyPort(owner, Pc, npc => npc == Virgil ? "virgil" : null, _ => null, _ => Leader(1)).Execute(new UnwaitCommand(Virgil, Pc)));
     }
 
+    // ARC-SCRIPT-5410 (0x4AD950, 0x45DE90): the forced join ignores the follower limit alone and makes a forced follower.
+    [TestMethod]
+    public void AForcedJoinPassesTheFollowerLimitAndNothingElse()
+    {
+        using var owner = Create();
+        var port = Port(owner, maxFollowers: 1);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.JoinParty(owner.Version, "sogg", PartyStateTests.Facts(), false).Disposition);
+        Assert.AreEqual(DialogJoinResult.Refused, port.Execute(new JoinCommand(Virgil, Pc)));
+        Assert.AreEqual(DialogJoinResult.Accepted, port.Execute(new JoinCommand(Virgil, Pc, Force: true)));
+        Assert.IsTrue(owner.QueryParty().Followers.Single(follower => follower.Entity == "virgil").Forced);
+
+        using var disliked = Create();
+        var hates = new SessionDialogPartyPort(disliked, Pc, _ => "virgil", _ => PartyStateTests.Facts(reaction: -20));
+        Assert.AreEqual(DialogJoinResult.Refused, hates.Execute(new JoinCommand(Virgil, Pc, Force: true)));
+        Assert.AreEqual(FollowConsent.Dislike, hates.LastRefusal);
+        Assert.AreEqual(CompanionStanding.Free, disliked.QueryCompanion("virgil").Standing);
+    }
+
+    // ARC-SCRIPT-5410 (0x4AA8C0): the same for the unwait.
+    [TestMethod]
+    public void AForcedUnwaitPassesTheFollowerLimit()
+    {
+        using var owner = Create();
+        var port = Port(owner, maxFollowers: 1);
+        Assert.AreEqual(DialogJoinResult.Accepted, port.Execute(new JoinCommand(Virgil, Pc)));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, "virgil").Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.JoinParty(owner.Version, "sogg", PartyStateTests.Facts(maxFollowers: 1), false).Disposition);
+        Assert.AreEqual(DialogJoinResult.Refused, port.Execute(new UnwaitCommand(Virgil, Pc)));
+        Assert.IsTrue(owner.QueryCompanion("virgil").WaitBit);
+        Assert.AreEqual(DialogJoinResult.Accepted, port.Execute(new UnwaitCommand(Virgil, Pc, Force: true)));
+        CollectionAssert.AreEqual(new[] { "sogg", "virgil" }, owner.QueryParty().Followers.Select(follower => follower.Entity).ToArray());
+        Assert.IsTrue(owner.QueryParty().Followers[1].Forced);
+    }
+
+    // ARC-SCRIPT-5410: under an NPC leader the dialog's check with the hero still refuses; past it nothing is checked again and the speaker is its leader's forced follower.
+    [TestMethod]
+    public void AForcedUnwaitUnderAnNpcLeaderRunsTheHerosCheckOnly()
+    {
+        using var owner = Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, "virgil", "oid:mage").Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, "virgil", new PartyWaitFacts(2, PersuasionTraining.None, 10, false)).Disposition);
+        var heroCharisma = PartyStateTests.Facts().PcCharisma;
+        // The leader may lead nobody (0 followers) by its own facts: only an unforced unwait asks.
+        SessionDialogPartyPort PortWith(int? charisma) => new(owner, Pc, _ => "virgil", _ => PartyStateTests.Facts(maxFollowers: 1),
+            _ => charisma is { } value ? new(PersuasionTraining.None, 0, 5, 0, new(-1000, 2001, 2001, 30), 0, 1, false, false, value) : null);
+        Assert.AreEqual(DialogJoinResult.Refused, PortWith(heroCharisma).Execute(new UnwaitCommand(Virgil, Pc, Force: true)));
+        Assert.AreEqual(DialogJoinResult.Accepted, PortWith(null).Execute(new UnwaitCommand(Virgil, Pc, Force: true)));
+        Assert.IsTrue(owner.QueryCompanion("virgil").WaitFlag, "without the leader's facts nothing is unwaited");
+        Assert.AreEqual(DialogJoinResult.Refused, PortWith(heroCharisma - 1).Execute(new UnwaitCommand(Virgil, Pc)));
+        Assert.AreEqual(DialogJoinResult.Accepted, PortWith(heroCharisma - 1).Execute(new UnwaitCommand(Virgil, Pc, Force: true)));
+        Assert.IsFalse(owner.QueryCompanion("virgil").WaitFlag);
+        Assert.AreEqual("oid:mage", owner.QueryLeader("virgil"));
+    }
+
     private static SessionDialogPartyPort Port(GameSessionOwner owner, int maxFollowers) => new(owner, Pc,
         npc => npc == Virgil ? "virgil" : null,
         npc => npc == Virgil ? PartyStateTests.Facts(maxFollowers) : null);
