@@ -75,4 +75,27 @@ public sealed class DataFixRealDataTests
                         CollectionAssert.AreEqual(before.Fields[field].Bytes.ToArray(), after.Fields[field].Bytes.ToArray(), $"{before.Id} field {field}");
         }
     }
+
+    // ARC-SCRIPT-5437 (DF7)
+    [TestMethod, TestCategory("RealData")]
+    public void Reply_294_of_dialog_1605_names_the_acceptance_line_in_both_modes()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in data fix check; this is not a synthetic pass.");
+        using var content = ScriptContent.Open(ContentMountPlan.Discover(root).Plan!).Content!;
+        var stored = content.Dialog(1605).Document!;
+        string Action(DlgDocument document) => System.Text.Encoding.Latin1.GetString(document.Records.Single(r => r.Id == 294).Action.Bytes.ToArray());
+        Assert.AreEqual("jo 300", Action(stored), "the installed file still holds the slip");
+        foreach (var profile in DataFixProfile.All)
+        {
+            var read = content.Dialog(1605, profile);
+            Assert.AreEqual(("DF7", DlgFixOutcome.Applied), (read.Fixes.Single().Fix.LedgerId, read.Fixes.Single().Outcome), profile.Name);
+            Assert.AreEqual("jo 1 300", Action(read.Document!), profile.Name);
+            Assert.AreEqual(stored.Records.Count, read.Document!.Records.Count);
+            foreach (var (before, after) in stored.Records.Zip(read.Document.Records))
+                for (var field = 0; field < before.Fields.Count; field++)
+                    if ((before.Id, field) != (294, (int)DlgFieldKind.Action))
+                        CollectionAssert.AreEqual(before.Fields[field].Bytes.ToArray(), after.Fields[field].Bytes.ToArray(), $"{before.Id} field {field}");
+        }
+    }
 }

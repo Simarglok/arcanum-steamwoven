@@ -1,5 +1,6 @@
 using System.Text;
 using Arcanum.Data;
+using Arcanum.Data.Fixes;
 using Arcanum.Data.Messages;
 using Arcanum.Scripting.Dialog;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -121,7 +122,7 @@ public sealed class DialogPartyTests
     [TestMethod]
     [DataRow("JO 1 99", true)]
     [DataRow("JO 300 0", true)]
-    [DataRow("JO 300", true)] // the installed 1605:294: no node, which reads 0
+    [DataRow("JO 300", true)] // no node, which reads 0; the installed 1605:294 as stored, before data fix DF7
     [DataRow("UW 0 99", false)]
     [DataRow("UW 0,30", false)] // the comma hides the node
     public void An_accepted_join_or_unwait_to_a_missing_node_ends_the_talk(string action, bool join)
@@ -147,6 +148,30 @@ public sealed class DialogPartyTests
         Assert.AreEqual((DialogNodeId?)new DialogNodeId(40), conversation.Options.Single().Target);
         Assert.AreEqual(DialogConversationSelectStatus.Continued, conversation.Select(conversation.Options.Single().Token).Status);
         Assert.AreEqual("As you wish.", conversation.NpcLine!.Text);
+    }
+
+    /// <summary>ARC-SCRIPT-5437 (data fix DF7, owner decision 2026-12-23): a join that lost its first operand is read with its node in both rule modes: the accepted one says the node's line and shows its replies,
+    /// the refused one is unchanged.</summary>
+    [TestMethod]
+    public void A_join_given_its_node_by_the_data_fix_says_the_acceptance_or_the_refusal()
+    {
+        var stored = Encoding.Latin1.GetBytes(Record("10", "?") + Record("11", "Come.", iq: "1", response: "40", action: "jo 30") + Record("30", "Together.") + Record("31", "Good.", iq: "1", response: "0")
+            + Record("40", "As you wish.") + Record("41", "x", iq: "1", response: "0"));
+        var catalogue = new DlgDataFixCatalogue([new("DF7", "dlg/00001a.dlg", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stored)).ToLowerInvariant(), DlgFixOperation.NameJoinNode, 11)]);
+        foreach (var profile in DataFixProfile.All)
+        {
+            var replies = Encoding.Latin1.GetString(catalogue.Apply("dlg/00001a.dlg", stored, profile).Bytes)[Record("10", "?").Length..];
+            var accepted = RefusedTalk(replies, new Party(), new Ports());
+            Assert.AreEqual(DialogConversationSelectStatus.Continued, accepted.Select(accepted.Options.Single().Token).Status, profile.Name);
+            Assert.AreEqual(new JoinCommand(Npc, Pc, Force: true), accepted.Effects.Single().Command, "the join stays the forced one");
+            Assert.AreEqual(((DialogNodeId?)new DialogNodeId(30), "Together.", "Good."), (accepted.CurrentNode, accepted.NpcLine!.Text, accepted.Options.Single().Text), profile.Name);
+
+            var refused = RefusedTalk(replies, new Party { Result = DialogJoinResult.Refused, RefusalLines = (2100, 2199) }, new Ports());
+            Assert.AreEqual(DialogConversationSelectStatus.Continued, refused.Select(refused.Options.Single().Token).Status, profile.Name);
+            Assert.AreEqual((DialogNodeId?)new DialogNodeId(40), refused.Options.Single().Target, "the reply's own response");
+            Assert.AreEqual(DialogConversationSelectStatus.Continued, refused.Select(refused.Options.Single().Token).Status, profile.Name);
+            Assert.AreEqual("As you wish.", refused.NpcLine!.Text, profile.Name);
+        }
     }
 
     [TestMethod]
