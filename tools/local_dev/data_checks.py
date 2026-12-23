@@ -32,46 +32,48 @@ from . import package, run_queue, viewer_tests
 STEP = "data-checks"
 PREFIX = "DATA-CHECKS "
 PROJECT = "tests/Arcanum.Presentation.Tests"
+CONFIGURATION = "DataChecks"  # optimized code with the Debug.Assert checks of a Debug build (Directory.Build.props)
 NAMESPACE = "Arcanum.Presentation.Tests."
 GENERATED = ("QuestStateReachRealDataTests", "DialogWalkRealDataTests", "DeadEndsRealDataTests")
 SCENARIOS = "QuestScenario*RealDataTests.cs"
 REPO = Path(__file__).resolve().parents[2]
 KNOWN = Path(__file__).with_name("data_checks_known.json")
 PASS, FAIL, NOT_RUN_EXIT = 0, 1, 3
-PARTS = 3  # test processes side by side; each held up to 1.8 GB on 2026-12-23
-# Seconds of the slow classes (2026-12-23), only to balance the parts; a class without a row counts DEFAULT_SECONDS.
+PARTS = 3  # test processes side by side; each held up to 2.2 GB on 2026-12-24
+# Seconds of the slow classes (2026-12-24, ARC-DEV-5510), only to balance the parts; a class without a row counts DEFAULT_SECONDS.
 SECONDS: dict[str, float] = {
-    "QuestScenarioWindowWalkRealDataTests": 375,
-    "QuestScenarioNpcThrowRealDataTests": 272,
-    "QuestScenarioShroudedHillsRealDataTests": 172,
-    "QuestScenarioInventoryRealDataTests": 92,
-    "QuestScenarioMapChangeRealDataTests": 92,
-    "QuestScenarioNpcShotRealDataTests": 63,
-    "QuestScenarioItemAimRealDataTests": 51,
-    "QuestScenarioTalkRealDataTests": 46,
-    "QuestScenarioCompanionCarryRealDataTests": 34,
-    "QuestScenarioSavedRunsRealDataTests": 33,
-    "QuestScenarioFidgetRealDataTests": 32,
-    "QuestScenarioHeroShotRealDataTests": 30,
-    "QuestScenarioTurnBasedRealDataTests": 27,
-    "QuestScenarioHalflingRealDataTests": 26,
-    "QuestScenarioHeroKnockdownRealDataTests": 23,
-    "QuestScenarioCastRealDataTests": 22,
-    "QuestScenarioOpeningTalkRealDataTests": 21,
-    "QuestScenarioAiCastPassRealDataTests": 20,
-    "QuestScenarioHerbalistRealDataTests": 18,
-    "QuestScenarioNpcDoorRealDataTests": 18,
-    "QuestScenarioScriptHooksRealDataTests": 17,
-    "DeadEndsRealDataTests": 26,
-    "DialogWalkRealDataTests": 20,
+    "QuestScenarioNpcThrowRealDataTests": 110,
+    "QuestScenarioWindowWalkRealDataTests": 48,
+    "QuestScenarioShroudedHillsRealDataTests": 22,
+    "QuestScenarioMapChangeRealDataTests": 15,
+    "QuestScenarioAiCastPassRealDataTests": 15,
+    "QuestScenarioCompanionCarryRealDataTests": 15,
+    "QuestScenarioInventoryRealDataTests": 12,
+    "QuestScenarioItemAimRealDataTests": 11,
+    "QuestScenarioHalflingRealDataTests": 10,
+    "QuestScenarioCastRealDataTests": 8,
+    "QuestScenarioHeroShotRealDataTests": 8,
+    "QuestScenarioNpcShotRealDataTests": 7,
+    "QuestScenarioHerbalistRealDataTests": 7,
+    "QuestScenarioFidgetRealDataTests": 7,
+    "QuestScenarioSavedRunsRealDataTests": 7,
+    "QuestScenarioHeroKnockdownRealDataTests": 7,
+    "QuestScenarioWallsBlockRealDataTests": 5,
+    "QuestScenarioAiReactRealDataTests": 5,
+    "QuestScenarioTalkRealDataTests": 5,
+    "QuestScenarioNpcDoorRealDataTests": 5,
+    "DialogWalkRealDataTests": 18,
+    "DeadEndsRealDataTests": 2,
 }
-DEFAULT_SECONDS = 8.0
+DEFAULT_SECONDS = 2.0
+# Classes that share a result inside one test process: apart, each would make it again.
+TOGETHER = (("DialogWalkRealDataTests", "DeadEndsRealDataTests"),)  # the walk of every dialog file
 DETAIL_CHARACTERS = 300
 TASK = re.compile(r"^ARC-[A-Z]+-(\d+)$")
 RUN = ('dotnet="$1"; out="$2"; shift 2; '
-       f'"$dotnet" build {PROJECT} -v q --nologo || exit $?; '
+       f'"$dotnet" build {PROJECT} -c {CONFIGURATION} -v q --nologo || exit $?; '
        'n=0; pids=""; for filter in "$@"; do n=$((n+1)); '
-       f'( "$dotnet" test {PROJECT} --no-build --filter "$filter" -v q --nologo --results-directory "$out" '
+       f'( "$dotnet" test {PROJECT} -c {CONFIGURATION} --no-build --filter "$filter" -v q --nologo --results-directory "$out" '
        '--logger "trx;LogFileName=part$n.trx" --logger "console;verbosity=minimal" > "$out/part$n.log" 2>&1; '
        'code=$?; echo "$code" > "$out/part$n.exit"; exit "$code" ) & pids="$pids $!"; done; '
        'code=0; for pid in $pids; do wait "$pid"; ended=$?; [ "$ended" -le "$code" ] || code=$ended; done; cat "$out"/part*.log; exit $code')
@@ -120,14 +122,17 @@ def classes(root: Path = REPO) -> tuple[str, ...]:
     return (*GENERATED, *sorted(path.stem for path in (root / PROJECT).glob(SCENARIOS)))
 
 
+def seconds(names: Sequence[str]) -> float:
+    return sum(SECONDS.get(name, DEFAULT_SECONDS) for name in names)
+
+
 def parts(names: Sequence[str], count: int = PARTS) -> list[list[str]]:
-    """The classes over `count` processes, the slowest first, each to the part with the least work so far."""
+    """The classes over `count` processes, the slowest first, each to the part with the least work so far; the classes of a TOGETHER row go as one."""
+    joined = [[name for name in row if name in names] for row in TOGETHER]
+    alone = [[name] for name in names if not any(name in row for row in joined)]
     groups: list[list[str]] = [[] for _ in range(count)]
-    load = [0.0] * count
-    for name in sorted(names, key=lambda name: (-SECONDS.get(name, DEFAULT_SECONDS), name)):
-        index = load.index(min(load))
-        groups[index].append(name)
-        load[index] += SECONDS.get(name, DEFAULT_SECONDS)
+    for unit in sorted((unit for unit in (*joined, *alone) if unit), key=lambda unit: (-seconds(unit), unit)):
+        min(groups, key=seconds).extend(unit)
     return [group for group in groups if group]
 
 
