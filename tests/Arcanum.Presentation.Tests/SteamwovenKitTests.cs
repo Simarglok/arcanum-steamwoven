@@ -1445,7 +1445,7 @@ public sealed class SteamwovenKitTests
     {
         // ARC-UI-5443: one part in the window's own units holds the doll's frame and its two corner frames at 0.66; these are the original's boxes of the three.
         var part = SteamwovenKitTable.PartnerDollParts(true).Single();
-        Assert.AreEqual((SteamwovenKitTable.PartnerDoll, 60f, 176f, 240f, 205f), part);
+        Assert.AreEqual((SteamwovenKitTable.PartnerDoll, 60f, 176.1f, 240f, 205f), part);
         Assert.AreEqual((240, 205), SteamwovenKitTable.FixtureUnits[SteamwovenKitTable.PartnerDoll]);
         var frames = new[] { (X: 62.6f, Y: 178.1f, Width: 350 * SteamwovenKitTable.PartnerDollScale, Height: 299 * SteamwovenKitTable.PartnerDollScale), (X: 71.2f, Y: 316.7f, Width: 66.7f, Height: 58.7f), (X: 219.6f, Y: 316.7f, Width: 66.7f, Height: 58.7f) };
         foreach (var frame in frames) // each with room for its shadow below it

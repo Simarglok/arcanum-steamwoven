@@ -301,7 +301,7 @@ public static class SteamwovenKitTable
     /// </summary>
     public static IReadOnlyList<(string Id, float X, float Y, float Width, float Height)> PartnerDollParts(bool partnerDoll) => partnerDoll ? PartnerDollPlaces : [];
 
-    private static readonly (string Id, float X, float Y, float Width, float Height)[] PartnerDollPlaces = [(PartnerDoll, 60f, 176f, 240f, 205f)];
+    private static readonly (string Id, float X, float Y, float Width, float Height)[] PartnerDollPlaces = [(PartnerDoll, 60f, 176.1f, 240f, 205f)];
 
     /// <summary>
     /// ARC-UI-5444: the pictures art 337 paints into the corner frames, the sword on its red ground and the shield on its blue: the hover faces of the hero's stat buttons (arts 676 and 677, frame 2), which are the same pictures, at

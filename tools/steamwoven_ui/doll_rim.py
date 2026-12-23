@@ -109,6 +109,7 @@ CORNER = (_arc(348.4, 423.9, 107.0, 111.5, 206.5, 256.0)
           + _curve([(324.0, 315.4), (328.0, 315.0), (332.5, 315.2), (336.0, 316.6), (338.5, 319.2), (339.7, 322.8), (340.0, 327.0)])
           + _curve([(340.0, 380.0), (339.7, 383.8), (338.4, 387.4), (335.9, 390.4), (332.2, 392.3), (328.0, 393.0)])
           + _curve([(262.5, 393.0), (258.2, 392.5), (254.6, 391.1), (252.0, 389.1), (250.4, 386.9), (249.9, 384.2), (250.2, 381.2)]))
+CORNER = [(x, y + 0.1) for x, y in CORNER]  # the best fit over the whole outline on arts 223 and 341
 CORNER.append(CORNER[0])
 FOOT_Y = 396.0
 # The doll's wires: the top between the curls, then the sides from under the curls down the arches, and the foot.
