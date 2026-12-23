@@ -967,7 +967,7 @@ public partial class ViewerToolsApp
             if (name == "inventory" && kitHere && fixtures) RequireDividerPlaces(tag, "inventory window", require);
             require(AreaKitFixturesProbes.ShownForSelfTest().SequenceEqual(expectedFixtures), $"[{tag}] the {name} window shows {(expectedFixtures.Length > 0 ? "its fixtures" : "no fixture")} from the kit (got {string.Join(", ", AreaKitFixturesProbes.ShownForSelfTest())})");
             require(expectedFixtures.Where(id => !id.EndsWith("_hover", StringComparison.Ordinal) && !id.EndsWith("_pressed", StringComparison.Ordinal) && !SteamwovenKitTable.SlotCoverUnits.ContainsKey(id)).All(id => AreaKitFixturesProbes.DrawnForSelfTest().Contains(id)) && (expectedFixtures.Length > 0 || AreaKitFixturesProbes.DrawnForSelfTest().Count == 0), $"[{tag}] the {name} window draws every fixture the kit has (drawn {string.Join(", ", AreaKitFixturesProbes.DrawnForSelfTest())})");
-            if (name == "inventory" && _inventoryPanel?._area is { _view: { } own } ownArea)
+            if (name == "inventory" && _inventoryPanel?._area is { _view: { } own })
                 RequireSlotCovers(tag, "inventory window", AreaInventoryDrag.SlotRects.ToDictionary(pair => pair.Key, pair => (pair.Value.X, pair.Value.Y, (float?)null, (float?)null)),
                     slot => own.Doll.FirstOrDefault(entry => entry.Slot == slot)?.Entity, kitHere && fixtures, require);
             // ARC-UI-3101, ARC-UI-3296: a composed surface puts the lens at its own place; the lens is 89 units either way, and its ring is drawn once.
