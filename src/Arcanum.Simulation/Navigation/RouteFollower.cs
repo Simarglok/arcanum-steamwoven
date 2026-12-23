@@ -90,6 +90,8 @@ public sealed class RouteFollower
     private readonly HashSet<CellCoord> _avoid = [];
     private int _waypointNext;
     private bool _corridorRebuilt;
+    // ARC-WORLD-5470: the traps known when the corridor was built.
+    private IReadOnlySet<CellCoord>? _corridorTraps;
     /// <summary>The corridor followed toward the current goal (ARC-WORLD-042), null while the local planner reaches it.</summary>
     public RouteCorridor? Corridor { get; private set; }
 
@@ -292,6 +294,12 @@ public sealed class RouteFollower
         }
         if (_segmentCell != cell || _segmentNext == _segment.Length)
         {
+            // ARC-WORLD-5470: a waypoint chosen before a trap became known (or was gone) is chosen again from here; with no corridor from here the old one stands.
+            if (Corridor is not null && _corridorLimits is { } known && !ReferenceEquals(_corridorTraps, _source.KnownTraps))
+            {
+                _corridorTraps = _source.KnownTraps;
+                if (RouteCorridor.Plan(_source, cell, goal, known) is { Outcome: RouteCorridorOutcome.Found or RouteCorridorOutcome.Partial } again) { Corridor = again; _waypointNext = 0; }
+            }
             var local = LocalGoal(cell, goal);
             if (local is null) { Finish(RouteFollowStatus.Stopped, "ROUTE_PARTIAL"); return ActorIntent.Neutral; }
             var plan = _retried ? RoutePlanner.StraightRetry(_source, cell, local.Value, _limits) : Plan(cell, local.Value, Corridor is not null);
@@ -302,7 +310,7 @@ public sealed class RouteFollower
                 && (Corridor is null ? CorridorReasons.Contains(plan.ReasonCode) : !_corridorRebuilt))
             {
                 _corridorRebuilt = Corridor is not null;
-                Corridor = RouteCorridor.Plan(_source, cell, goal, corridorLimits); _waypointNext = 0;
+                Corridor = RouteCorridor.Plan(_source, cell, goal, corridorLimits); _waypointNext = 0; _corridorTraps = _source.KnownTraps;
                 if (Corridor.Outcome is RouteCorridorOutcome.NoRoute or RouteCorridorOutcome.Refused) corridorStop = Corridor.ReasonCode;
                 else if (LocalGoal(cell, goal) is not { } waypoint) { Finish(RouteFollowStatus.Stopped, "ROUTE_PARTIAL"); return ActorIntent.Neutral; }
                 else { local = waypoint; plan = Plan(cell, waypoint, corridor: true); }

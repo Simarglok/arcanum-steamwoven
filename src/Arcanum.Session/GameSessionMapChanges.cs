@@ -120,6 +120,9 @@ internal sealed class SessionMapChanges
     /// <summary>ARC-RENDER-3362: counts the writes and removals; while it stands, every read of the records answers as before.</summary>
     internal long Writes { get; private set; }
 
+    /// <summary>ARC-WORLD-5470: counts the writes and removals of what makes an object a standing trap somebody knows: its trap state, its condition and its placed use script.</summary>
+    internal long TrapWrites { get; private set; }
+
     /// <summary>The recorded value of the key on this map, or null at the loaded baseline.</summary>
     internal long? Get(SessionMapId map, MapChangeKey key)
     {
@@ -264,6 +267,7 @@ internal sealed class SessionMapChanges
     {
         Writes++;
         if (key.Property == SessionObjectArt.Property) _artWrites++;
+        if (key.Property is GameSessionOwner.TrapStateProperty or GameSessionOwner.ObjectConditionProperty or GameSessionOwner.UseScriptProperty) TrapWrites++;
     }
 
     /// <summary>The per-map changes the maps section saves (the object fields are not among them), one state per map, ascending.</summary>
