@@ -258,6 +258,10 @@ internal sealed class EffectDomain
         _ => null,
     };
 
+    /// <summary>The skill changes of one collection (<see cref="EffectAttributeKind.BasicSkill"/> or <see cref="EffectAttributeKind.TechSkill"/>), in the entries' order.</summary>
+    internal static IEnumerable<SkillModifier> Skills(IEnumerable<EffectChange> changes, EffectAttributeKind kind) =>
+        changes.Where(c => c.Kind == kind).Select(c => new SkillModifier(c.Attribute, Operator(c.Operator), c.Value));
+
     internal static StatModifierOperator Operator(EffectChangeOperator op) => op switch
     {
         EffectChangeOperator.Add => StatModifierOperator.Add,
