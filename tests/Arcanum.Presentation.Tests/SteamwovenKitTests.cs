@@ -665,7 +665,7 @@ public sealed class SteamwovenKitTests
         var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
         // ARC-UI-4331: and the eight discipline tabs of the schematic window (two frames: idle and pressed, no hover row).
         int[] tabs = [355, 356, 361, 362, 363, 364, 368, 369];
-        int[] expected = [568, 372, 373, 272, 273, .. tabs];
+        int[] expected = [568, 827, 828, 372, 373, 272, 273, .. tabs];
         CollectionAssert.AreEquivalent(expected, SteamwovenKitTable.WindowFaces.Keys.ToArray());
         foreach (var (art, spec) in SteamwovenKitTable.WindowFaces)
         {
@@ -676,6 +676,9 @@ public sealed class SteamwovenKitTests
             Assert.IsTrue((tabs.Contains(art) || parts.ContainsKey(spec.Part + "_hover")) && parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its state rows");
         }
         Assert.AreEqual(SteamwovenKitWindow.Character, SteamwovenKitTable.WindowFaces[568].Window);
+        // ARC-UI-3364: the NPC sheet's follower arrows.
+        Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.followercycleleft", 42, 66), SteamwovenKitTable.WindowFaces[827]);
+        Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.followercycleright", 42, 66), SteamwovenKitTable.WindowFaces[828]);
         Assert.AreEqual(SteamwovenKitWindow.Schematic, SteamwovenKitTable.WindowFaces[372].Window);
         Assert.AreEqual(SteamwovenKitWindow.Schematic, SteamwovenKitTable.WindowFaces[373].Window);
         // ARC-UI-5216: the logbook's page arrows.

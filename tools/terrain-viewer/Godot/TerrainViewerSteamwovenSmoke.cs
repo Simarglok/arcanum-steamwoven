@@ -37,8 +37,8 @@ public partial class ViewerToolsApp
         foreach (var name in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             // ARC-UI-2890: "column" is the fitted column mode; "legacy" is the Original look (its pass takes no layout checks). ARC-UI-3143: the unfitted variant "column-wood" went with the generated wood.
-            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
-            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy or hotkeydrag");
+            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" or "sheetcycle" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
+            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy, hotkeydrag or sheetcycle");
             list.Add((name, options));
         }
         return list;
@@ -93,6 +93,13 @@ public partial class ViewerToolsApp
                     if (_hud is not null) _hud.Visible = false;
                     try { await CaptureSteamwovenKitAsync(panel, window, frames, Require); }
                     finally { if (_hud is not null) _hud.Visible = hudWasShown; }
+                    SteamwovenHud.Options = options;
+                    continue;
+                }
+                if (variant == "sheetcycle")
+                {
+                    // ARC-UI-3364: only the pictures of the NPC sheet's follower arrows, over the kit the run was given.
+                    await CaptureSheetCycleLooksAsync(panel, window, frames, Require);
                     SteamwovenHud.Options = options;
                     continue;
                 }

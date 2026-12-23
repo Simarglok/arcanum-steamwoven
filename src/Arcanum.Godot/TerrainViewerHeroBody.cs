@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-UI-039: the AREA hero is drawn with its own body (race and gender, HeroBody), not the fixed human woman every map load
 // publishes. Each frame the session hero's body is compared with the drawn one; on a change (a new game, a loaded save, a map
 // publication that brought the fixed human back) the body's ARTs are read from the actor archive once a run, uploaded, and the
-// actor, its gait timing and its plan are swapped (NPCs and companions keep the human timing). A body that cannot be read or
+// actor, its gait timing and its plan are swapped (NPCs and companions step with their own bodies' timing, ARC-WORLD-5468). A body that cannot be read or
 // swapped is drawn as the fixed human, with its reason in the log, and is not tried again that run. ARC-WORLD-112: the body wears
 // the hero's worn body armour (its use art's armour part and palette, ledger BA1–BA2); a worn body whose ARTs do not read is drawn bare.
 // ARC-RENDER-037: in combat mode the body shows the wielded weapon and the shield (0x465020, ledger WA1): it stands and attacks with

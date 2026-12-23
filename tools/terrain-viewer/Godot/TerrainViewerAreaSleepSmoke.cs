@@ -188,6 +188,23 @@ public partial class ViewerToolsApp
             Tick(host + AreaRestFade.DurationMs + 100);
         }
 
+        // ---- ARC-WORLD-5400 (0x45B370, ledger VH16): the hour's poison tick fires after the heal and the end tests, in the frame of the step ----
+        if (!wait)
+        {
+            if (HpDamage() == 0) Wound(1, 0);
+            Require(session.SetPoisonLevel(session.Version, SessionLifeTarget.Hero, 600).Disposition == GameSessionDisposition.Changed, "the hero is poisoned");
+            var poisonedDamage = HpDamage();
+            OpenSleepForSelfTest();
+            Tick(host + 10);
+            SleepPressedForSelfTest(7);
+            RunUntilClosed(400);
+            var restLeft = HpDamage();
+            Require(RestLogForSelfTest[^1].Contains("damage=False", StringComparison.Ordinal) && restLeft > 0, $"until healed ended with no damage and the hour's tick hurt the hero after it (damage {restLeft}, {RestLogForSelfTest[^1]})");
+            session.SetPoisonLevel(session.Version, SessionLifeTarget.Hero, 0);
+            Tick(host + AreaRestFade.DurationMs + 100);
+            GD.Print($"ARC-WORLD-5400 sleep poison-after-heal PASS damage {poisonedDamage} -> 0 -> {restLeft}");
+        }
+
         // ---- until morning: stops at the hour 7 ----
         OpenSleepForSelfTest();
         Require(SleepOpenForSelfTest, "the window opens for the last rests");

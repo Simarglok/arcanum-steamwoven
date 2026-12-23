@@ -1,0 +1,46 @@
+using Arcanum.Data.Area;
+using Arcanum.World;
+
+namespace Arcanum.Presentation.Scenario;
+
+/// <summary>
+/// ARC-WORLD-5468: the timing an NPC or a companion of a headless scenario steps with: its own body's (<see cref="AreaBodyMoves.Timing"/>), from the ARTs the viewer would draw its steps with. The body is the map data's:
+/// the kit draws nothing, so a body changed since (a polymorph, other armour) and a created critter's keep the map's or the human timing.
+/// </summary>
+public sealed partial class QuestWorld
+{
+    private readonly AreaArtArchives _bodyArchives = new();
+    private readonly Dictionary<(AreaEntryIdentity Entry, int Palette), AreaBodyMoves> _bodyMoves = [];
+    private readonly Dictionary<(AreaEntryIdentity Entry, int Palette, int Weapon), AreaBodyArt?> _armedWalks = [];
+
+    private AreaBodyMoves BodyMovesOf(AreaVisualRecord visual)
+    {
+        if (_bodyMoves.TryGetValue((visual.Entry, visual.RequestedPalette), out var moves)) return moves;
+        return _bodyMoves[(visual.Entry, visual.RequestedPalette)] = AreaBodyMoveArt.Load(visual, Area.ArtSources.GetValueOrDefault(visual.Entry.Source), _bodyArchives);
+    }
+
+    /// <summary>The timing of the body of <paramref name="entity"/> as it walks now; null when the shown map has no body for it.</summary>
+    public GaitTiming? BodyTiming(string entity)
+    {
+        if (BodyVisualOf(entity) is not { } visual) return null;
+        AreaBodyArt? armed = null;
+        if (_ai is { } ai)
+        {
+            // The viewer's ArmedWalkArt: the walk with the weapon the critter shows now, its own walk when that very ART does not read.
+            var weapon = ai.ShownWeapon(entity).Weapon;
+            var key = (visual.Entry, visual.RequestedPalette, weapon);
+            if (!_armedWalks.TryGetValue(key, out armed))
+                _armedWalks[key] = armed = AreaBodyMoveArt.LoadArmed(visual, Area.ArtSources.GetValueOrDefault(visual.Entry.Source), AreaBodyMoveArt.Walk, weapon, 0, _bodyArchives)
+                    is { Art: { } art, Animation: AreaBodyMoveArt.Walk } load && load.Weapon == weapon ? art : null;
+        }
+        return BodyMovesOf(visual).Timing(visual.RawArt, armed);
+    }
+
+    private AreaVisualRecord? BodyVisualOf(string entity)
+    {
+        if (_bodies.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion)
+            return companion.Template.Commands.FirstOrDefault(c => c.Identity == companion.Key) is { } body ? companion.Template.Visuals.GetValueOrDefault(body.Visual) : null;
+        return Map.TryGetRow(entity, out var row) && Area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && c.Visual.Layer == AreaLayerKind.Body) is { } command
+            ? Area.Snapshot.Visuals.FirstOrDefault(v => v.Key == command.Visual) : null;
+    }
+}
