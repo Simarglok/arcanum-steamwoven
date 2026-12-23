@@ -298,6 +298,7 @@ public partial class TerrainViewerApp
     private sealed class CompanionLive(TerrainViewerApp app) : ICompanionBodiesLive
     {
         public IReadOnlySet<AreaObjectKey> Removed() => app.AreaRemovedObjects();
+        public IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart) => app.PcOverlay.KnownTraps(chart).PcSide;
         public bool CritterDead(AreaObjectKey key) => app.AreaCritterDeadNow(key);
         public bool HeldByAi(string entity) => app._aiHost?.Holds(entity) == true;
         public GaitPace PaceOf(string entity) => WalkPaces.Npc(app._areaSession, app._combatHost, entity);

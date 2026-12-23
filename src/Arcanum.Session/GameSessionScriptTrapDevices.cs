@@ -14,7 +14,8 @@ public sealed record SessionScriptTrapPlacement(GameSessionDisposition Dispositi
 public sealed partial class GameSessionOwner
 {
     /// <summary>The map-change properties of a use slot's parts (the use point's <c>use.*</c> keys the objects' script writes use) and the trap state's.</summary>
-    private const string UseScriptProperty = "use.script", UseFlagsProperty = "use.lf", UseCountersProperty = "use.counters";
+    internal const string UseScriptProperty = "use.script";
+    private const string UseFlagsProperty = "use.lf", UseCountersProperty = "use.counters";
 
     /// <summary>The bits <c>trap.state</c> writes for a trap the hero placed: spotted (1, the mark 0x4BC090 sets) and placed by the PC (4, object flag 0x1000000).</summary>
     private const long ScriptTrapPlacedBits = TrapSpottedBit | TrapPlacedBit;
@@ -65,10 +66,15 @@ public sealed partial class GameSessionOwner
     /// ARC-WORLD-125: the script trap markers made on <paramref name="cell"/> of <paramref name="map"/> that still stand (created sceneries carrying a placed use script), oldest first. A trap object on the tile
     /// refuses another script trap there (<see cref="TrapDeviceRules.ScriptOnTile"/>, 0x4BCAB0); the host adds the map data's own trap objects.
     /// </summary>
-    public IReadOnlyList<SessionCreatedObject> QueryScriptTrapMarkers(SessionMapId map, CellCoord cell)
+    public IReadOnlyList<SessionCreatedObject> QueryScriptTrapMarkers(SessionMapId map, CellCoord cell) => ScriptTrapMarkers(map, cell);
+
+    /// <summary>ARC-WORLD-5470: every script trap marker that still stands on <paramref name="map"/>, oldest first.</summary>
+    public IReadOnlyList<SessionCreatedObject> QueryScriptTrapMarkers(SessionMapId map) => ScriptTrapMarkers(map, null);
+
+    private IReadOnlyList<SessionCreatedObject> ScriptTrapMarkers(SessionMapId map, CellCoord? cell)
     {
         ThrowIfDisposed();
-        return Array.AsReadOnly(_inventory.Objects.Created.Where(made => made.Kind == SessionCreatedKind.Scenery && made.Map == map && made.Cell == cell &&
+        return Array.AsReadOnly(_inventory.Objects.Created.Where(made => made.Kind == SessionCreatedKind.Scenery && made.Map == map && (cell is null || made.Cell == cell) &&
             _maps.Get(map, MapChangeKey.ForEntity(made.Entity, UseScriptProperty)) is not null &&
             // A marker whose trap was removed (a disarm, or a native script that removes itself) is a destroyed trap object: the tile is free again.
             ((_maps.Get(map, MapChangeKey.ForEntity(made.Entity, TrapStateProperty)) ?? 0) & TrapRemovedBit) == 0 &&

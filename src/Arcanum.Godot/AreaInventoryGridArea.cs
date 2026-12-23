@@ -1141,15 +1141,20 @@ public partial class AreaInventoryGridArea : Control
         // ARC-UI-3032: over the kit's background the loot window draws no background art of its own and the doll covers come from the kit when the set has them (the original art otherwise).
         var kit = KitBackgroundShown;
         var coversFromKit = new List<int>();
-        // ARC-UI-5442: a kit cover, cut on the right where the original's art ends (the texture keeps its scale).
+        // ARC-UI-5442, ARC-UI-5452: a kit cover, cut on the right and at the top where the original's art ends (the texture keeps its scale and its place).
         void Cover(int number, Texture2D texture, float x, float y, double width, double height)
         {
-            var shown = SteamwovenKitTable.CoverWidth(number, x, width);
-            var place = Scaled(x, y, (float)shown, (float)height);
-            if (shown >= width) DrawTextureRect(texture, place, false);
-            else DrawTextureRectRegion(texture, place, new Rect2(0, 0, (float)(texture.GetWidth() * shown / width), texture.GetHeight()));
+            var (shown, skip) = (SteamwovenKitTable.CoverWidth(number, x, width), SteamwovenKitTable.CoverSkip(number, y));
+            var box = new Rect2(x, (float)(y + skip), (float)shown, (float)(height - skip));
+            var place = Scaled(box.Position.X, box.Position.Y, box.Size.X, box.Size.Y);
+            if (shown >= width && skip <= 0) DrawTextureRect(texture, place, false);
+            else
+            {
+                var top = texture.GetHeight() * skip / height;
+                DrawTextureRectRegion(texture, place, new Rect2(0, (float)top, (float)(texture.GetWidth() * shown / width), (float)(texture.GetHeight() - top)));
+            }
             if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, place, texture);
-            CoversForSelfTest[number] = new Rect2(x, y, (float)shown, (float)height);
+            CoversForSelfTest[number] = box;
         }
         void Art(int number, float x, float y)
         {
