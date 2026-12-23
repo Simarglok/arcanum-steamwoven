@@ -77,14 +77,16 @@ public partial class LauncherPanel : CanvasLayer
     /// <summary>The installer file and the empty folder to unpack into were picked.</summary>
     public event Action<string, string>? InstallChosen;
     public event Action? CancelInstallRequested;
-    /// <summary>ARC-DEV-3515: "Install from Steam…" shows or hides its steps.</summary>
+    /// <summary>ARC-DEV-3515: "Install from Steam…" shows or hides its panel.</summary>
     public event Action? SteamGuideRequested;
     public event Action? SteamConsoleRequested;
     public event Action? SteamCopyRequested;
-    /// <summary>"Import the download…" pressed; the host finds the downloaded depot, then calls <see cref="PickSteamTarget"/>.</summary>
+    /// <summary>"Import the download" pressed; the host finds the downloaded depot and copies it.</summary>
     public event Action? SteamImportRequested;
-    /// <summary>The downloaded folder and the new or empty folder to copy it into were picked.</summary>
-    public event Action<string, string>? SteamImportChosen;
+    /// <summary>The downloaded folder was picked ("My download is somewhere else…").</summary>
+    public event Action<string>? SteamSourceChosen;
+    /// <summary>ARC-DEV-3519: the new or empty folder to copy into was picked.</summary>
+    public event Action<string>? SteamTargetChosen;
     public event Action? PlayRequested;
     public event Action? ResetRequested;
     public event Action? QuitRequested;
@@ -129,7 +131,7 @@ public partial class LauncherPanel : CanvasLayer
         contents.AddChild(new Label { Text = "Arcanum Steamwoven", HorizontalAlignment = HorizontalAlignment.Center, Modulate = dark });
         _reason = Line(dark); _file = Line(new Color(.3f, .3f, .3f)); _folder = Line(new Color(.1f, .1f, .1f));
         _candidates = new VBoxContainer { Name = "Candidates" };
-        _choose = MakeButton("ChooseFolder", "Choose folder…", () => _dialog.PopupCentered(new Vector2I(720, 480)));
+        _choose = MakeButton("ChooseFolder", "Choose folder…", () => OpenDialog(_dialog));
         // ARC-DEV-074: the GOG offline installer, unpacked with innoextract into a folder the player picks; Cancel shows while it runs.
         _install = MakeButton("InstallFromInstaller", "Install from GOG installer…", () => InstallRequested?.Invoke());
         _install.CustomMinimumSize = new Vector2(220, 30);
@@ -210,7 +212,8 @@ public partial class LauncherPanel : CanvasLayer
             Name = "ChooseGameFolder", FileMode = FileDialog.FileModeEnum.OpenDir, Access = FileDialog.AccessEnum.Filesystem, UseNativeDialog = true,
             Title = "Choose the folder of the installed game",
         };
-        _dialog.DirSelected += path => FolderChosen?.Invoke(path);
+        _dialog.DirSelected += path => { DialogOpen = false; FolderChosen?.Invoke(path); };
+        _dialog.Canceled += () => DialogOpen = false;
         AddChild(_dialog);
         _installerDialog = new FileDialog
         {
@@ -227,19 +230,30 @@ public partial class LauncherPanel : CanvasLayer
         {
             _installerPath = path;
             // Deferred: the next native dialog opens after this one has closed.
-            Callable.From(() => _targetDialog.PopupCentered(new Vector2I(720, 480))).CallDeferred();
+            Callable.From(() => OpenDialog(_targetDialog)).CallDeferred();
         };
-        _targetDialog.DirSelected += path => { if (_installerPath is { } installer) InstallChosen?.Invoke(installer, path); _installerPath = null; };
+        _installerDialog.Canceled += () => DialogOpen = false; // a picked file leaves it set: the folder dialog follows
+        _targetDialog.Canceled += () => DialogOpen = false;
+        _targetDialog.DirSelected += path => { DialogOpen = false; if (_installerPath is { } installer) InstallChosen?.Invoke(installer, path); _installerPath = null; };
         AddChild(_installerDialog); AddChild(_targetDialog);
         GetViewport().SizeChanged += ResizePanel;
         ResizePanel(); Hide();
+    }
+
+    /// <summary>A file or folder dialog of the screen is open: no Steam import starts by itself behind it (ARC-DEV-3519).</summary>
+    public bool DialogOpen { get; internal set; }
+
+    private void OpenDialog(FileDialog dialog)
+    {
+        DialogOpen = true;
+        dialog.PopupCentered(new Vector2I(720, 480));
     }
 
     /// <summary>Opens the installer file dialog, then the folder dialog; <see cref="InstallChosen"/> follows both choices.</summary>
     public void PickInstaller()
     {
         _installerPath = null;
-        _installerDialog.PopupCentered(new Vector2I(720, 480));
+        OpenDialog(_installerDialog);
     }
 
     /// <summary>A label and one toggle button for each choice (like the Rules row); pressing one asks for its index.</summary>
@@ -325,9 +339,7 @@ public partial class LauncherPanel : CanvasLayer
             _cancelInstall.Visible = screen.Busy;
             _cancelInstall.Text = screen.CancelText;
             foreach (var button in _candidates.GetChildren().OfType<Button>()) button.Disabled = screen.Busy;
-            _notice.Text = screen.Notice ?? "";
-            _notice.Visible = _notice.Text.Length > 0;
-            RenderSteam(screen);
+            RenderSteam(screen); // the notice too
             RenderHd();
         }
         finally { _rendering = false; }

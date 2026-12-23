@@ -286,6 +286,8 @@ public partial class TerrainViewerApp
         // ARC-RENDER-3420: the restarted game reads the setting from the file, so a start that could not save it goes on in this process.
         _renderThreadWanted = settings.SeparateRenderThread && saved == LauncherSettingsSaveStatus.Saved;
         // ARC-DEV-069: the screen stays open (busy) while the game data is checked and, on a first start, prepared; it closes when the game starts.
+        _steamWatchAtPlay = _steamWatchCancel is { IsCancellationRequested: false };
+        _steamWatchCancel?.Cancel(); // ARC-DEV-3519: its archive check must not go on behind the game
         _ = PrepareAndStartAsync(launcher.Folder!, launcher, null);
     }
 
@@ -405,6 +407,7 @@ public partial class TerrainViewerApp
             }
             launcher.PrototypesDone(result);
             _launcherPanel?.Render(launcher);
+            if (_steamWatchAtPlay) StartSteamWatch(resume: true); // the start failed: the watch Play ended goes on
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
