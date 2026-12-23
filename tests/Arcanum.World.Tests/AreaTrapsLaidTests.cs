@@ -110,7 +110,9 @@ public sealed partial class AreaTrapsTests
     }
 
     [TestMethod]
-    public void Disarming_a_laid_trap_ends_its_marker_when_it_is_removed_or_sprung_and_keeps_it_when_the_attempt_fails()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Disarming_a_laid_trap_ends_its_marker_when_it_is_removed_or_sprung_and_keeps_it_when_the_attempt_fails(bool byFollower)
     {
         WithContent(content =>
         {
@@ -123,11 +125,17 @@ public sealed partial class AreaTrapsTests
                 for (var draw = 0; draw < attempt; draw++) session.CombatRolls.Roll(Arcanum.Simulation.Combat.CombatRollPurpose.HitLocation, 1, 100);
                 var effects = new Effects();
                 var (_, traps) = Hosts(session, content, () => effects.Side, null);
-                var disarm = traps.Disarm(traps.KnownTrapObjectsOn(LaidCell).Single(), null, new SessionInsertCheck(_ => SessionInsertVerdict.Accepted))!;
+                var row = traps.KnownTrapObjectsOn(LaidCell).Single();
+                var insert = new SessionInsertCheck(_ => SessionInsertVerdict.Accepted);
+                var sheet = MasterSheet("oid:companion")!.Value;
+                var disarm = (byFollower
+                    ? traps.DisarmByNpc(row, new(SessionLifeTarget.Critter("oid:companion", new LifeFacts(), LifeState.Unharmed), sheet.Loaded, sheet.Modifiers, true), insert)
+                    : traps.Disarm(row, null, insert))!;
                 Assert.IsFalse(disarm.Rejected, disarm.Describe());
                 seen.Add(disarm.Outcome);
                 Assert.AreEqual(disarm.Outcome == TrapDisarm.Failed, session.QueryCreatedObject(marker.Entity) is not null, disarm.Describe());
-                Assert.AreEqual(disarm.Outcome == TrapDisarm.Sprung ? 1 : 0, effects.Calls.Count, "a critical failure sets it off on the hero");
+                Assert.AreEqual(disarm.Outcome == TrapDisarm.Sprung ? 1 : 0, effects.Calls.Count, "a critical failure sets it off on the disarmer");
+                CollectionAssert.AreEqual(byFollower && disarm.Outcome == TrapDisarm.Sprung ? new[] { "oid:companion" } : [], effects.Triggerers);
                 Assert.AreEqual(disarm.Outcome == TrapDisarm.Failed ? 1 : 0, traps.TrapObjectsOn(LaidCell).Count);
             }
             CollectionAssert.AreEquivalent(new[] { TrapDisarm.Removed, TrapDisarm.Failed, TrapDisarm.Sprung }, seen.ToArray());

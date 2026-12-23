@@ -143,7 +143,8 @@ public sealed class QuestScenarioItemAimRealDataTests
         Assert.IsTrue(aim.LastScriptTrapUse is { Outcome: SessionScriptTrapOutcome.TileRefused, Plan.RefusalLine: 3 } && world.Held().Contains(second), $"the second device was refused with line 3 and stays: {aim.LastScriptTrapUse?.Outcome}");
 
         // 6. ARC-TECHNOLOGY-5459: an NPC steps onto the marker: the installed script (15..25 normal damage, the one who stepped only) hurts it with the hero as the damage source, and the marker is gone.
-        if (session.QueryScriptTrapMarkers(mapId, new(spot.X + 1, spot.Y)) is not [var laid]) return;
+        Assert.AreEqual(SessionScriptTrapOutcome.Armed, armed.Outcome, "the tile next to the hero takes the first device on this map");
+        var laid = session.QueryScriptTrapMarkers(mapId, new(spot.X + 1, spot.Y)).Single();
         var (_, victim) = NearestNpc(world, hurtable: true);
         SessionTrapEffectResult? effect = null;
         var traps = new AreaTraps(session, world.Use, world.Area.Snapshot.Objects, _ => false, () => new((_, _, _, _) => SessionTrapEffectResult.None, 0)
