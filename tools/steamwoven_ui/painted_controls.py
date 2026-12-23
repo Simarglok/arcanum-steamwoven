@@ -3,7 +3,7 @@
     python3 -B tools/steamwoven_ui/painted_controls.py [--masters DIR] [--faces DIR] [--frames DIR] [--backdrop ID ...]
 
 Runs in the private venv of `schematic.py` (numpy, scipy, Pillow; made on first use); `kit_check.py` runs it over the masters it checks. `--masters` holds the backgrounds to judge and `--faces` the kit's parts (default for both: `masters/` of
-the main checkout's `local/steamwoven-ui`; without `--faces` a part that lies beside the judged backgrounds is taken from there first); `--frames` holds the original's frames as `<art>-<name>/f<n>.png` at one pixel a unit (default `census/frames` there, left out when absent). Nothing is
+the main checkout's `local/steamwoven-ui`; without `--faces` a part that lies beside the judged backgrounds is compared as well); `--frames` holds the original's frames as `<art>-<name>/f<n>.png` at one pixel a unit (default `census/frames` there, left out when absent). Nothing is
 written. Exit 0 = pass, 1 = a painted control or an input finding, 2 = no folder or background to look at.
 
 How: `WINDOWS` names each window's controls and their places in window units, `BACKGROUNDS` the windows a background serves and where it lies in them. Each face of a control (the kit's plate, alone and
@@ -19,9 +19,10 @@ controls of a panel over the background (the sheet's pages) and controls without
 
 Hardware (ARC-UI-4407): the brass fittings the kit lays over a background (`_fittings` rows) are compared like controls, by the kit's own picture. A ring (`RINGS`) is not: its part has been redrawn several times, and the picture of today's
 part misses yesterday's ring. It is looked for by its shape alone, so no part on disk is needed: a flat band of the ring's radii (at each of `RING_SIZES`) is correlated with the luma of the band and `RING_MARGIN` units on both sides of it
-(`RING_WHOLE`), and at the best places the share of the rays on which the band is `RING_STEP` luma brighter than the ground on both sides is taken (`RING_SHARE`).
+(`RING_WHOLE`), and at the best places the share of the rays on which the band is `RING_STEP` luma brighter than the ground on both sides is taken (`RING_SHARE`). The kit's own ring, when on disk, is compared like a fitting as well: over the sheet's sockets the band of
+today's tab ring stands out no more than their own rims do.
 Measured 2026-12-24: the lens ring pasted into the schematic background of #4338 correlates 0.51 to 0.60 with 0.74 to 0.79 of the rays, the rings of the composed surfaces before #2928, #2929 and #2933 0.46 to 0.65 with 0.79 to 0.99; the
-rings' places on the 13 installed backgrounds read at most 0.63 of the limit.
+rings' places on the 13 installed backgrounds read at most 0.63 of the limit by either test, the sheet's black sockets 0.88.
 
 To cover another window or a new background add its rows to `WINDOWS` and `BACKGROUNDS`: a background master on disk with no row is a finding, not a skip. A row is a set of part names and a place, so a hardware
 part can be listed like a control. `KNOWN` holds the findings that have an open issue: they are printed and do not fail.
@@ -418,10 +419,10 @@ def check_backdrop(backdrop: str, picture, looks_of) -> tuple[list[Finding], int
     hits: list[tuple[Match, Control]] = []
     notes, compared, clean = [], 0, 0.0
     for control in controls_on(backdrop):
+        looks = looks_of(control)
         if control.band:
-            match = best_ring(picture, control)
+            match = max(best_ring(picture, control), best_match(picture, control, looks), key=lambda found: found.reading)
         else:
-            looks = looks_of(control)
             if not looks:
                 notes.append(f"{backdrop}: {control.title} not compared: no face of it on disk")
                 continue
@@ -439,12 +440,12 @@ def check_backdrop(backdrop: str, picture, looks_of) -> tuple[list[Finding], int
             continue      # the same painted picture, already named by a face that fits it better (a ring is named beside the control it stands round)
         taken.append((*middle, bool(control.band)))
         findings.append(Finding(backdrop, f"{control.title} is painted in at {match.x:.0f}, {match.y:.0f} units ({match.x - control.x:+.0f}, {match.y - control.y:+.0f} from the control's place), "
-                                          f"correlation {match.whole:.2f}, {'share of rays' if control.band else 'fine'} {match.fine:.2f} with {match.face}", control.key, KNOWN.get((backdrop, control.key))))
+                                          f"correlation {match.whole:.2f}, {'share of rays' if match.limits == (RING_WHOLE, RING_SHARE) else 'fine'} {match.fine:.2f} with {match.face}", control.key, KNOWN.get((backdrop, control.key))))
     return findings, compared, clean, notes
 
 
 def check_folder(masters: Path, folder: Path | list[Path], frames: Path | None = None, only: list[str] | None = None) -> Report:
-    """Every background master in `masters` (or those named) against the faces in `folder` (of several: the first that holds the part) and the original's frames."""
+    """Every background master in `masters` (or those named) against the faces in `folder` (of several: the parts of all of them) and the original's frames."""
     report = Report()
     folders = folder if isinstance(folder, list) else [folder]
     cache: dict[Control, list] = {}
@@ -452,7 +453,7 @@ def check_folder(masters: Path, folder: Path | list[Path], frames: Path | None =
     def looks_of(control: Control) -> list:
         key = replace(control, x=0, y=0)
         if key not in cache:
-            cache[key] = next((found for each in folders if (found := faces(key, each, None))), []) + faces(key, None, frames)
+            cache[key] = [face for each in folders for face in faces(key, each, None)] + faces(key, None, frames)
         return cache[key]
 
     on_disk = {path.stem: path for path in sorted(masters.glob("backdrop.*.png"))}
