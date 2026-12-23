@@ -109,6 +109,7 @@ ARC-SCRIPT-5413 no record stops: damaged operations are read as the original's s
 
 | Finding | Count | Cause |
 | --- | ---: | --- |
+| `response-stops` 1718:66 | 1 | Data slip of the original, [#5426](https://github.com/Simarglok/arcanum-steamwoven/issues/5426): the reply asks for an expert teacher, and its own response, which the reply after the refusal follows, is a Player record (73, its twin has 72) |
 | `response-blocked` ... `jo` or `uw`, `UnsupportedOperation` or `InvalidOperation` | 48 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410): the forced join and unwait are not admitted |
 | `response-blocked` ... `gf`, `lf`, `re` or `rp` as operation 1 to 3, `UnsupportedOperation` | 73 | Defect [#5411](https://github.com/Simarglok/arcanum-steamwoven/issues/5411): operations after a final line are not admitted |
 | `response-blocked` ... `TargetUnsupported` with no operation | 25 | Defect [#5412](https://github.com/Simarglok/arcanum-steamwoven/issues/5412): a final line that is a generated insult line |

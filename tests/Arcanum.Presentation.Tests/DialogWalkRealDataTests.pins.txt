@@ -8,8 +8,7 @@ count records-opened|15291
 count responses-chosen|39320
 count effects-run|26097
 count script-resumes|10868
-count chosen-to-AtFrontier|118
-count chosen-to-AwaitingSelection|25500
+count chosen-to-AwaitingSelection|25617
 count chosen-to-BarterWindow|280
 count chosen-to-Failed|1
 count chosen-to-ItemIdentifyWindow|26
@@ -23,7 +22,7 @@ count record-stops|0
 count response-blocked|147
 count response-target-stops|0
 count response-not-shown|5
-count response-stops|118
+count response-stops|1
 count response-without-record|0
 count effect-refused|20
 count script-refused|14
@@ -181,124 +180,7 @@ response-not-shown 1077:299|u:12
 response-not-shown 1727:29|u:12
 response-not-shown 1727:35|u:12
 response-not-shown 1727:41|u:12
-response-stops 1243:126|ExpertTeacherRefused at 126 Action 0 et
-response-stops 1243:127|ExpertTeacherRefused at 127 Action 0 et
-response-stops 1243:45|ExpertTeacherRefused at 45 Action 0 et
-response-stops 1243:52|ExpertTeacherRefused at 52 Action 0 et
-response-stops 1243:86|ExpertTeacherRefused at 86 Action 0 et
-response-stops 1243:87|ExpertTeacherRefused at 87 Action 0 et
-response-stops 1280:197|ExpertTeacherRefused at 197 Action 0 et
-response-stops 1280:211|ExpertTeacherRefused at 211 Action 0 et
-response-stops 1280:24|ExpertTeacherRefused at 24 Action 0 et
-response-stops 1280:25|ExpertTeacherRefused at 25 Action 0 et
-response-stops 1280:262|ExpertTeacherRefused at 262 Action 0 et
-response-stops 1280:263|ExpertTeacherRefused at 263 Action 0 et
-response-stops 1280:383|ExpertTeacherRefused at 383 Action 0 et
-response-stops 1280:387|ExpertTeacherRefused at 387 Action 0 et
-response-stops 1280:403|ExpertTeacherRefused at 403 Action 0 et
-response-stops 1280:406|ExpertTeacherRefused at 406 Action 0 et
-response-stops 1280:413|ExpertTeacherRefused at 413 Action 0 et
-response-stops 1280:414|ExpertTeacherRefused at 414 Action 0 et
-response-stops 1280:434|ExpertTeacherRefused at 434 Action 0 et
-response-stops 1280:435|ExpertTeacherRefused at 435 Action 0 et
-response-stops 1280:60|ExpertTeacherRefused at 60 Action 0 et
-response-stops 1280:7|ExpertTeacherRefused at 7 Action 0 et
-response-stops 1394:76|ExpertTeacherRefused at 76 Action 0 et
-response-stops 1394:83|ExpertTeacherRefused at 83 Action 0 et
-response-stops 1471:92|ExpertTeacherRefused at 92 Action 0 et
-response-stops 1471:99|ExpertTeacherRefused at 99 Action 0 et
-response-stops 1646:179|ExpertTeacherRefused at 179 Action 0 et
-response-stops 1646:51|ExpertTeacherRefused at 51 Action 0 et
-response-stops 1718:65|ExpertTeacherRefused at 65 Action 0 et
-response-stops 1718:66|ExpertTeacherRefused at 66 Action 0 et
-response-stops 1718:75|ExpertTeacherRefused at 75 Action 0 et
-response-stops 1718:76|ExpertTeacherRefused at 76 Action 0 et
-response-stops 1727:18|ExpertTeacherRefused at 18 Action 0 et
-response-stops 1727:19|ExpertTeacherRefused at 19 Action 0 et
-response-stops 1727:20|ExpertTeacherRefused at 20 Action 0 et
-response-stops 1727:21|ExpertTeacherRefused at 21 Action 0 et
-response-stops 1739:29|ExpertTeacherRefused at 29 Action 0 et
-response-stops 1739:30|ExpertTeacherRefused at 30 Action 0 et
-response-stops 1739:31|ExpertTeacherRefused at 31 Action 0 et
-response-stops 1739:32|ExpertTeacherRefused at 32 Action 0 et
-response-stops 1815:16|ExpertTeacherRefused at 16 Action 0 et
-response-stops 1815:17|ExpertTeacherRefused at 17 Action 0 et
-response-stops 1815:24|ExpertTeacherRefused at 24 Action 0 et
-response-stops 1815:25|ExpertTeacherRefused at 25 Action 0 et
-response-stops 1815:33|ExpertTeacherRefused at 33 Action 0 et
-response-stops 1815:34|ExpertTeacherRefused at 34 Action 0 et
-response-stops 1815:40|ExpertTeacherRefused at 40 Action 0 et
-response-stops 1815:41|ExpertTeacherRefused at 41 Action 0 et
-response-stops 1815:47|ExpertTeacherRefused at 47 Action 0 et
-response-stops 1815:48|ExpertTeacherRefused at 48 Action 0 et
-response-stops 1815:55|ExpertTeacherRefused at 55 Action 0 et
-response-stops 1815:56|ExpertTeacherRefused at 56 Action 0 et
-response-stops 1815:7|ExpertTeacherRefused at 7 Action 0 et
-response-stops 1815:8|ExpertTeacherRefused at 8 Action 0 et
-response-stops 1907:49|ExpertTeacherRefused at 49 Action 0 et
-response-stops 1907:55|ExpertTeacherRefused at 55 Action 0 et
-response-stops 1907:64|ExpertTeacherRefused at 64 Action 0 et
-response-stops 1907:65|ExpertTeacherRefused at 65 Action 0 et
-response-stops 1916:19|ExpertTeacherRefused at 19 Action 0 et
-response-stops 1916:20|ExpertTeacherRefused at 20 Action 0 et
-response-stops 1929:10|ExpertTeacherRefused at 10 Action 0 et
-response-stops 1929:15|ExpertTeacherRefused at 15 Action 0 et
-response-stops 1929:16|ExpertTeacherRefused at 16 Action 0 et
-response-stops 1929:18|ExpertTeacherRefused at 18 Action 0 et
-response-stops 1929:7|ExpertTeacherRefused at 7 Action 0 et
-response-stops 1929:8|ExpertTeacherRefused at 8 Action 0 et
-response-stops 1930:11|ExpertTeacherRefused at 11 Action 0 et
-response-stops 1930:17|ExpertTeacherRefused at 17 Action 0 et
-response-stops 1930:18|ExpertTeacherRefused at 18 Action 0 et
-response-stops 1930:20|ExpertTeacherRefused at 20 Action 0 et
-response-stops 1930:7|ExpertTeacherRefused at 7 Action 0 et
-response-stops 1930:8|ExpertTeacherRefused at 8 Action 0 et
-response-stops 1935:20|ExpertTeacherRefused at 20 Action 0 et
-response-stops 1935:21|ExpertTeacherRefused at 21 Action 0 et
-response-stops 1936:13|ExpertTeacherRefused at 13 Action 0 et
-response-stops 1936:14|ExpertTeacherRefused at 14 Action 0 et
-response-stops 1936:17|ExpertTeacherRefused at 17 Action 0 et
-response-stops 1936:18|ExpertTeacherRefused at 18 Action 0 et
-response-stops 1936:2|ExpertTeacherRefused at 2 Action 0 et
-response-stops 1936:3|ExpertTeacherRefused at 3 Action 0 et
-response-stops 1936:6|ExpertTeacherRefused at 6 Action 0 et
-response-stops 1936:7|ExpertTeacherRefused at 7 Action 0 et
-response-stops 1956:32|ExpertTeacherRefused at 32 Action 0 et
-response-stops 1956:33|ExpertTeacherRefused at 33 Action 0 et
-response-stops 1961:17|ExpertTeacherRefused at 17 Action 0 et
-response-stops 1961:18|ExpertTeacherRefused at 18 Action 0 et
-response-stops 1961:6|ExpertTeacherRefused at 6 Action 0 et
-response-stops 1961:7|ExpertTeacherRefused at 7 Action 0 et
-response-stops 1992:15|ExpertTeacherRefused at 15 Action 0 et
-response-stops 1992:16|ExpertTeacherRefused at 16 Action 0 et
-response-stops 1992:22|ExpertTeacherRefused at 22 Action 0 et
-response-stops 1992:23|ExpertTeacherRefused at 23 Action 0 et
-response-stops 1992:30|ExpertTeacherRefused at 30 Action 0 et
-response-stops 1992:31|ExpertTeacherRefused at 31 Action 0 et
-response-stops 1992:37|ExpertTeacherRefused at 37 Action 0 et
-response-stops 1992:38|ExpertTeacherRefused at 38 Action 0 et
-response-stops 1992:44|ExpertTeacherRefused at 44 Action 0 et
-response-stops 1992:45|ExpertTeacherRefused at 45 Action 0 et
-response-stops 1992:51|ExpertTeacherRefused at 51 Action 0 et
-response-stops 1992:52|ExpertTeacherRefused at 52 Action 0 et
-response-stops 1992:7|ExpertTeacherRefused at 7 Action 0 et
-response-stops 1992:8|ExpertTeacherRefused at 8 Action 0 et
-response-stops 1994:18|ExpertTeacherRefused at 18 Action 0 et
-response-stops 1994:19|ExpertTeacherRefused at 19 Action 0 et
-response-stops 1994:26|ExpertTeacherRefused at 26 Action 0 et
-response-stops 1994:27|ExpertTeacherRefused at 27 Action 0 et
-response-stops 1994:36|ExpertTeacherRefused at 36 Action 0 et
-response-stops 1994:37|ExpertTeacherRefused at 37 Action 0 et
-response-stops 1994:44|ExpertTeacherRefused at 44 Action 0 et
-response-stops 1994:45|ExpertTeacherRefused at 45 Action 0 et
-response-stops 1994:52|ExpertTeacherRefused at 52 Action 0 et
-response-stops 1994:53|ExpertTeacherRefused at 53 Action 0 et
-response-stops 1994:60|ExpertTeacherRefused at 60 Action 0 et
-response-stops 1994:61|ExpertTeacherRefused at 61 Action 0 et
-response-stops 1994:8|ExpertTeacherRefused at 8 Action 0 et
-response-stops 1994:9|ExpertTeacherRefused at 9 Action 0 et
-response-stops 2816:26|ExpertTeacherRefused at 26 Action 0 et
-response-stops 2816:27|ExpertTeacherRefused at 27 Action 0 et
+response-stops 1718:66|WrongTargetRole
 effect-refused 1395:17:2|ReputationCommand Skipped
 effect-refused 1395:18:2|ReputationCommand Skipped
 effect-refused 1395:23:1|ReputationCommand Skipped
