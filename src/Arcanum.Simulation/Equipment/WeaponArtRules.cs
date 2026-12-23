@@ -76,6 +76,19 @@ public static class WeaponArtRules
     public static uint WieldedArt(uint currentArt, bool combatMode, uint? weaponUseArt, int? shieldItemType) =>
         WithShield(WithWeapon(currentArt, WeaponPart(combatMode, weaponUseArt)), ShieldPart(combatMode, shieldItemType));
 
+    /// <summary>
+    /// The art a critter would attack with (0x4650D0, WA7), which the wear check asks a file for (WA8): <paramref name="currentArt"/> with the attack animation (20), the weapon part of the
+    /// wielded weapon's use art (its subtype as it stands, 0 too; 1 bare-handed) and the shield bit of an armour item in the shield slot. Another art type is returned unchanged.
+    /// </summary>
+    /// <param name="weaponUseArt">The weapon slot's item's use art (item field 0x5F), or null for an empty slot.</param>
+    /// <param name="shieldItemType">The shield slot's item's type (object field 0x14F), or null for an empty slot.</param>
+    [OriginalFunction(0x4650D0, OriginalFunctionScope.Full)]
+    public static uint AttackArt(uint currentArt, uint? weaponUseArt, int? shieldItemType)
+    {
+        var attack = HoldsWeapon(currentArt) ? (currentArt & ~(31u << 6)) | ((uint)AttackAnimation << 6) : currentArt;
+        return WithShield(WithWeapon(attack, weaponUseArt is { } use ? BodyArmorArtRules.ItemArmor(use) : Unarmed), shieldItemType == ArmorItemType ? 1 : 0);
+    }
+
     /// <summary>A target art's height (0x503F60): a critter's is 1 (the body table's first entry: the body lookup 0x502710 answers 0 for
     /// every critter art), a monster's its species' (bits 23..27) in the species table (0 short, 1 middle, 2 tall), any other art 1.</summary>
     [OriginalFunction(0x503F60, OriginalFunctionScope.Full)]

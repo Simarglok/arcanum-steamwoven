@@ -24,7 +24,13 @@ using Arcanum.Simulation.Items;
 namespace Arcanum.World;
 
 /// <summary>ARC-WORLD-092: one NPC of the shown map the AI host runs: its session entity, its map row and its map data's world cell.</summary>
-public sealed record AreaAiNpc(string Entity, AreaObjectRecord Row, CellCoord Origin);
+public sealed record AreaAiNpc(string Entity, AreaObjectRecord Row, CellCoord Origin)
+{
+    /// <summary>ARC-RENDER-5144: the pixel offset of its map data (object fields 3 and 4, slots 2 and 3; 0 without a value).</summary>
+    public (int X, int Y) MapOffset => (Slot(2), Slot(3));
+
+    private int Slot(int slot) => Row.EffectiveFields.FirstOrDefault(f => f.Slot == slot && f.Presence == AreaPresence.Value)?.Number is { } n && n is >= int.MinValue and <= int.MaxValue ? (int)n : 0;
+}
 
 /// <summary>
 /// ARC-WORLD-092: the shown map as the AI host sees it, supplied by the viewer. Cells are world cells (the line of fire's and the
@@ -508,7 +514,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
                 Trace(npc.Entity).Step = $"place {place.World.X},{place.World.Y} not restored";
                 continue;
             }
-            Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, place.World, place.Facing);
+            // ARC-RENDER-5144: the recorded place has no pixel offset. One off the map data's cell is taken as walked or placed there (0, 0; a push that kept the offset is not told apart, #5384); on that cell the NPC is taken as only turned.
+            Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, place.World, place.Facing, npc.MapOffset, keepOffset: place.World == npc.Origin);
         }
     }
 
@@ -733,12 +740,23 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         _nowMs = Math.Max(_nowMs, nowMs);
         ClaimSessionEnds();
         DrainFleeInterrupts();
-        Movers.Settle(_nowMs);
+        Movers.Settle(_nowMs, WalksOn);
         ObserveLeaves();
         ObserveRound();
         GoalStepClosed();
         ObserveHeroMode();
         ObserveInserts();
+    }
+
+    // ARC-RENDER-5144: whether the NPC's walk goes on past the cell it stands on (asked only for one that carries a pixel offset): a live run whose path holds that cell before its end.
+    // Every frame is asked: a door the walk meets pushes a goal without a path over it, and the walk goes on after it.
+    private bool WalksOn(AreaAiMover mover)
+    {
+        foreach (var run in RunsOf(mover.Entity))
+            if (!run.Done)
+                foreach (var frame in run.Frames)
+                    if (frame.Path is { IsDefaultOrEmpty: false } path && path[^1] != mover.Cell && path.Contains(mover.Cell)) return true;
+        return false;
     }
 
     // ARC-DEV-134: the runs the session ended by itself (a map's close, a departure, a lost step, a refused step close: GameSessionOwner.DrainGoalEnds) are run
@@ -789,7 +807,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         ArgumentNullException.ThrowIfNull(run);
         _nowMs = Math.Max(_nowMs, clocks.WorldMs);
         ClaimSessionEnds();
-        Movers.Settle(_nowMs);
+        Movers.Settle(_nowMs, WalksOn);
         ObserveLeaves();
         ObserveRound();
         if (Ended(run.Handle)) return SessionGoalStepAnswer.End;
@@ -2508,7 +2526,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             return true;
         }
         _nowMs = Math.Max(_nowMs, nowMs);
-        Movers.Step(id, npc.Row.Key, npc.Origin, tile, _nowMs, ms, keepFacing: true);
+        Movers.Step(id, npc.Row.Key, npc.Origin, tile, _nowMs, ms, keepFacing: true, mapOffset: npc.MapOffset);
         RecordPlace(id);
         NoteEntered(id, tile);
         return true;
@@ -2632,7 +2650,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var duration = _scene.Timing?.For(gait, direction) ?? DiagnosticGridSession.LiveDuration;
         var ms = (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
         if (_followers.ContainsKey(id)) { if (_scene.Followers!.Step(id, next, running, sneaking, passesCritters)) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
-        else { Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
+        else { Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
         return ms;
     }
@@ -4955,8 +4973,6 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return (prowler is null ? _session.HeroProwlingMargin(perception, observerFacts, seeing) : _session.NpcProwlingMargin(prowler, perception, observerFacts, seeing)).Margin;
     }
 
-    private const int OffsetXSlot = 2, OffsetYSlot = 3;
-
     /// <summary>
     /// ARC-AI-1520 (ledger AW18, VBG9): the observer's pixel offset (object fields 3 and 4) that the original adds to the start of the sight line
     /// and the sound line (ledger RA7, VB3-16, VB3-18): the offset of its map data plus, for an NPC the host walked, the screen shift its
@@ -4967,8 +4983,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         // ARC-AI-1605: the hero and a companion have no map-data offset here (the hero has no row; a companion's template does not carry its own): their offset is the rest of the step they are walking.
         if (!_npcs.TryGetValue(observer, out var npc)) return _scene.ObserverStep?.Invoke(observer) ?? (0, 0);
-        int Base(int slot) => npc.Row.EffectiveFields.FirstOrDefault(f => f.Slot == slot && f.Presence == AreaPresence.Value)?.Number is { } n && n is >= int.MinValue and <= int.MaxValue ? (int)n : 0;
-        var (offsetX, offsetY) = (Base(OffsetXSlot), Base(OffsetYSlot));
+        var (offsetX, offsetY) = npc.MapOffset;
         if (Movers.PoseOf(observer, _nowMs) is not { } pose) return (offsetX, offsetY);
         // ARC-RENDER-5143: the lines start at the goal machine's cell (Tile), so the offset is taken from that cell, not from the cell under the anchor the pose names.
         var held = Movers.CellOf(observer, npc.Origin);
@@ -5024,6 +5039,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ---- the event world's questions (forwarded) ----
 
     public LifeFacts? CritterFacts(SessionMapId map, string entity) => _events.CritterFacts(map, entity);
+    public IReadOnlyList<SessionEffect> CritterStoredEffects(SessionMapId map, string entity) => _events.CritterStoredEffects(map, entity);
     public bool ObjectExists(SessionMapId map, string entity) => _events.ObjectExists(map, entity);
     public bool RunScriptCall(SessionScriptCall call) => _events.RunScriptCall(call);
     public ReactionNpcFacts? ReactionNpcFacts(SessionMapId map, string entity) => (_events as ISessionPartyEventWorld)?.ReactionNpcFacts(map, entity);
@@ -5076,7 +5092,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (_followers.ContainsKey(npc.Entity)) _scene.Followers!.Face(npc.Entity, there);
         // ARC-DEV-281: the host's turn cuts the step the NPC is in the middle of (the mover snaps to its cell). The victim's turn of an attack event (0x4A9650 step 9) leaves a step in progress alone
         // (the turn is skipped for that step and the next step faces its own way), so that an aggressive spell, which now runs the attack event on its target, does not snap a running animal; a goal's or an action's turn still cuts.
-        else if (!keepStep || Movers.Of(npc.Entity)?.From is null) { Movers.Face(npc.Entity, npc.Row.Key, npc.Origin, there); RecordPlace(npc.Entity); }
+        else if (!keepStep || Movers.Of(npc.Entity)?.From is null) { Movers.Face(npc.Entity, npc.Row.Key, npc.Origin, there, npc.MapOffset); RecordPlace(npc.Entity); }
     }
 
     private CombatFields? Fields(string id) => id == Pc ? null : _scene.Combat.Fields(id);

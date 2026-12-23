@@ -20,13 +20,21 @@ public sealed record AreaAiMover(string Entity, AreaObjectKey Key, CellCoord Ori
     /// <summary>ARC-RENDER-2539: whether the step is the stealth walk (drawn with the stealth ART, animation 3), a concealed NPC below prowling expert (0x42EDC0).</summary>
     public bool Sneaking { get; init; }
 
+    /// <summary>ARC-RENDER-5144: the pixel offset of its map data (object fields 3 and 4), which its T0 body is drawn at.</summary>
+    public (int X, int Y) MapOffset { get; init; }
+    /// <summary>ARC-RENDER-5144: what is left of <see cref="MapOffset"/> now. A walk starts from it and keeps it while its direction does not change; the first change of
+    /// direction and the walk's end zero it (ledger WO1 to WO4).</summary>
+    public (int X, int Y) Rest { get; init; }
+    /// <summary>Whether a walk carries a non-zero <see cref="Rest"/>, which its end then drops.</summary>
+    public bool Carrying { get; init; }
+
     /// <summary>ARC-WORLD-111: whether the NPC is on its way at <paramref name="nowMs"/> (drawn walking or running).</summary>
     public bool Stepping(long nowMs) => From is not null && Progress(nowMs) < 1;
 
     /// <summary>The step's progress 0..1 at <paramref name="nowMs"/> (1 without a step).</summary>
     public double Progress(long nowMs) => From is null || StepMs <= 0 ? 1 : Math.Clamp((nowMs - StepStartMs) / (double)StepMs, 0, 1);
 
-    /// <summary>Its continuous anchor at <paramref name="nowMs"/> in cells (an integer is a cell's centre).</summary>
+    /// <summary>Its continuous anchor at <paramref name="nowMs"/> in cells (an integer is a cell's centre), without <see cref="Rest"/>.</summary>
     public (double U, double V) AnchorAt(long nowMs)
     {
         var t = Progress(nowMs);
@@ -41,6 +49,8 @@ public sealed record AreaAiMover(string Entity, AreaObjectKey Key, CellCoord Ori
     public CellCoord CellAt(long nowMs)
     {
         var (u, v) = AnchorAt(nowMs);
+        // ARC-RENDER-5144: the pixel offset is a part of the anchor (the inverse of the 40 and 20 pixel projection).
+        if (Rest != (0, 0)) { u += Rest.Y / 40d - Rest.X / 80d; v += Rest.Y / 40d + Rest.X / 80d; }
         return new CellCoord((int)Math.Floor(u + 0.5), (int)Math.Floor(v + 0.5));
     }
 }
@@ -68,22 +78,31 @@ public sealed class AreaAiMovers
     public NeighborDirection FacingOf(string entity, NeighborDirection facing) => _movers.TryGetValue(entity, out var mover) ? mover.Facing : facing;
 
     /// <summary>Starts the NPC's step to <paramref name="next"/> (a neighbour of its cell), facing it unless <paramref name="keepFacing"/>, run when <paramref name="running"/>.</summary>
-    public void Step(string entity, AreaObjectKey key, CellCoord origin, CellCoord next, long nowMs, int stepMs, bool running = false, bool keepFacing = false, bool sneaking = false)
+    public void Step(string entity, AreaObjectKey key, CellCoord origin, CellCoord next, long nowMs, int stepMs, bool running = false, bool keepFacing = false, bool sneaking = false,
+        (int X, int Y) mapOffset = default)
     {
         var from = CellOf(entity, origin);
         // ARC-DEV-141: a pushed NPC slides without turning (the knockback step moves the object and sets no rotation, GT61).
         var facing = keepFacing ? FacingOf(entity, NeighborDirection.XPlus) : AreaCombatHost.Facing(from, next) ?? FacingOf(entity, NeighborDirection.XPlus);
-        _movers[entity] = new AreaAiMover(entity, key, origin, next, facing) { From = from, StepStartMs = nowMs, StepMs = stepMs, Running = running, Sneaking = sneaking && !running };
+        // ARC-RENDER-5144: the walk goes on from the offset the NPC has; a step in another direction than the one before drops it (0x430E23), and so does a push of a walking NPC (the walk's end).
+        var before = _movers.GetValueOrDefault(entity);
+        var rest = before is null ? mapOffset : before.Carrying && (keepFacing || before.Facing != facing) ? (0, 0) : before.Rest;
+        _movers[entity] = new AreaAiMover(entity, key, origin, next, facing)
+        {
+            From = from, StepStartMs = nowMs, StepMs = stepMs, Running = running, Sneaking = sneaking && !running,
+            MapOffset = mapOffset, Rest = rest, Carrying = !keepFacing && rest != (0, 0),
+        };
         Version++;
     }
 
     /// <summary>
     /// ARC-DEV-094 (MIG7c): stands the NPC where the session recorded it (<see cref="GameSessionOwner.QueryNpcPlaces"/>), with no step under way: what a
-    /// load, a map change or a window move gives back to a mover the host had before.
+    /// load, a map change or a window move gives back to a mover the host had before. ARC-RENDER-5144: it stands at its cell's centre (a relocation writes the
+    /// offsets 0, 0) unless <paramref name="keepOffset"/> says it still has the offset of its map data, <paramref name="mapOffset"/>.
     /// </summary>
-    public void Restore(string entity, AreaObjectKey key, CellCoord origin, CellCoord cell, NeighborDirection facing)
+    public void Restore(string entity, AreaObjectKey key, CellCoord origin, CellCoord cell, NeighborDirection facing, (int X, int Y) mapOffset = default, bool keepOffset = false)
     {
-        _movers[entity] = new AreaAiMover(entity, key, origin, cell, facing);
+        _movers[entity] = new AreaAiMover(entity, key, origin, cell, facing) { MapOffset = mapOffset, Rest = keepOffset ? mapOffset : (0, 0) };
         Version++;
     }
 
@@ -98,13 +117,13 @@ public sealed class AreaAiMovers
         Version++;
     }
 
-    /// <summary>Turns the NPC toward <paramref name="toward"/> where it stands (no turn on the same cell).</summary>
-    public void Face(string entity, AreaObjectKey key, CellCoord origin, CellCoord toward)
+    /// <summary>Turns the NPC toward <paramref name="toward"/> where it stands (no turn on the same cell). A turn in place keeps its pixel offset; one that cuts a walk ends it.</summary>
+    public void Face(string entity, AreaObjectKey key, CellCoord origin, CellCoord toward, (int X, int Y) mapOffset = default)
     {
         var at = CellOf(entity, origin);
         if (AreaCombatHost.Facing(at, toward) is not { } facing) return;
-        _movers[entity] = _movers.TryGetValue(entity, out var mover) ? mover with { Facing = facing, From = null, StepMs = 0 }
-            : new AreaAiMover(entity, key, origin, at, facing);
+        _movers[entity] = _movers.TryGetValue(entity, out var mover) ? mover with { Facing = facing, From = null, StepMs = 0, Rest = mover.Carrying ? (0, 0) : mover.Rest, Carrying = false }
+            : new AreaAiMover(entity, key, origin, at, facing) { MapOffset = mapOffset, Rest = mapOffset };
         Version++;
     }
 
@@ -116,18 +135,22 @@ public sealed class AreaAiMovers
         if (_movers.Remove(entity)) Version++;
     }
 
-    /// <summary>Ends the slides done by <paramref name="nowMs"/>: the cell a mover left is no longer held.</summary>
-    public void Settle(long nowMs)
+    /// <summary>Ends the slides done by <paramref name="nowMs"/>: the cell a mover left is no longer held. ARC-RENDER-5144: a walk that is over (<paramref name="walksOn"/>
+    /// does not hold for the mover) zeroes the offset it carried (0x42B090, ledger WO3 and WO4).</summary>
+    [OriginalFunction(0x42B090, OriginalFunctionScope.Partial)]
+    public void Settle(long nowMs, Func<AreaAiMover, bool>? walksOn = null)
     {
-        foreach (var mover in _movers.Values.Where(m => m.From is not null && m.Progress(nowMs) >= 1).ToArray())
+        foreach (var mover in _movers.Values.Where(m => (m.From is not null || m.Carrying) && m.Progress(nowMs) >= 1).ToArray())
         {
-            _movers[mover.Entity] = mover with { From = null, StepMs = 0 };
+            var on = mover.Carrying && walksOn?.Invoke(mover) == true;
+            if (on && mover.From is null) continue;
+            _movers[mover.Entity] = mover with { From = null, StepMs = 0, Rest = mover.Carrying && !on ? (0, 0) : mover.Rest, Carrying = on };
             Version++;
         }
     }
 
-    /// <summary>Whether the NPC stands off its map data's cell, or is on its way (its T0 record is moved).</summary>
-    public bool IsMoved(string entity) => _movers.TryGetValue(entity, out var mover) && (mover.Cell != mover.Origin || mover.From is not null);
+    /// <summary>Whether the NPC stands off its map data's cell or pixel offset, or is on its way (its T0 record is moved).</summary>
+    public bool IsMoved(string entity) => _movers.TryGetValue(entity, out var mover) && (mover.Cell != mover.Origin || mover.From is not null || mover.Rest != mover.MapOffset);
 
     /// <summary>The T0 records the movers left (their body is drawn where they stand now).</summary>
     public IEnumerable<AreaObjectKey> Moved => _movers.Values.Where(m => IsMoved(m.Entity)).Select(m => m.Key);
@@ -159,11 +182,15 @@ public sealed class AreaAiMovers
             // ARC-RENDER-4992: what the walk has left inside the present cell, the offsets the original lights the object at.
             var (u, v) = mover.AnchorAt(nowMs);
             var step = AreaCritterLights.StepOffset(u - pose.CellX, v - pose.CellY);
+            // ARC-RENDER-5144: the visual still carries the map data's offset, so the step's part takes it out once the walk dropped it, and the body ranks by the offset it has (SO3).
+            var dropped = mover.Rest != mover.MapOffset;
+            var ranks = dropped ? AreaScenePlan.SameCellRanks(mover.Rest.X, mover.Rest.Y) : (command.FirstRank, command.SecondRank);
             moved.Add(command with
             {
                 Destination = new TerrainRect(checked(command.Destination.X + pose.ShiftX), checked(command.Destination.Y + pose.ShiftY), command.Destination.Width, command.Destination.Height),
                 MapX = checked((int)pose.CellX), MapY = checked((int)pose.CellY),
-                StepOffsetX = step.X, StepOffsetY = step.Y,
+                StepOffsetX = step.X + mover.Rest.X - mover.MapOffset.X, StepOffsetY = step.Y + mover.Rest.Y - mover.MapOffset.Y,
+                FirstRank = ranks.Item1, SecondRank = ranks.Item2,
             });
         }
         return moved.AsReadOnly();
@@ -176,6 +203,13 @@ public sealed class AreaAiMovers
     /// <summary>ARC-AI-1520: where one mover stands at <paramref name="nowMs"/> (null for an NPC that never moved: it stands at its T0 place).</summary>
     public AreaCritterPose? PoseOf(string entity, long nowMs) => _movers.TryGetValue(entity, out var mover) ? PoseOf(mover, nowMs) : null;
 
+    /// <summary>
+    /// ARC-RENDER-5382: the anchor what is drawn on one mover's body shares with it at <paramref name="nowMs"/>: the cell under the body's anchor and the pixel offsets there (the map data's offset with the pose's shift from
+    /// the T0 place). The original's object draw computes one anchor from the object's tile and its offsets (fields 3 and 4) for the body, the underlays and the overlays (0x43B390, ledger WO5). Null for an NPC that never moved.
+    /// </summary>
+    public (long CellX, long CellY, int OffsetX, int OffsetY)? StandOf(string entity, long nowMs) => _movers.TryGetValue(entity, out var mover)
+        ? AreaCritterLights.Stand(mover.Origin.X, mover.Origin.Y, mover.MapOffset.X, mover.MapOffset.Y, PoseOf(mover, nowMs)) : null;
+
     private IEnumerable<(AreaAiMover Mover, AreaCritterPose Pose)> PosesOf(long nowMs)
     {
         foreach (var mover in _movers.Values) yield return (mover, PoseOf(mover, nowMs));
@@ -187,6 +221,6 @@ public sealed class AreaAiMovers
         double du = u - mover.Origin.X, dv = v - mover.Origin.Y;
         int px = (int)Math.Round(40 * (dv - du), MidpointRounding.AwayFromZero), py = (int)Math.Round(20 * (du + dv), MidpointRounding.AwayFromZero);
         var cell = mover.CellAt(nowMs);
-        return new AreaCritterPose(mover.Key, cell.X, cell.Y, px, py);
+        return new AreaCritterPose(mover.Key, cell.X, cell.Y, px + mover.Rest.X - mover.MapOffset.X, py + mover.Rest.Y - mover.MapOffset.Y);
     }
 }

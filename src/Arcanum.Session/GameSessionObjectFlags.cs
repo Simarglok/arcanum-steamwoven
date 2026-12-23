@@ -154,9 +154,9 @@ public sealed partial class GameSessionOwner
 
     // ARC-DEV-302: a critter's life facts with the hold flags the session wrote: stoned (spell flag 0x10000) and paralysed (critter flag 0x40) on or off over the traits its data gives, so
     // the life's activity (0x45D790), its damage and its stun read them.
-    // ARC-DEV-348: and the maxima of the effect list the session holds for the NPC (WithWrittenEffects), which replace the host's.
+    // ARC-DEV-348: and the maxima of the NPC's effect list (WithWrittenEffects: the session's, else <paramref name="loaded"/>, the one its data stores), which replace the host's.
     // ARC-MAGIC-5047: the monstrous test's flip comes first, so the effect list is laid over the normal resistance with the clamp the layered critter flags give.
-    private LifeFacts WithWrittenHolds(string entity, LifeFacts facts) => WithHoldFlags(entity, WithWrittenEffects(entity, WithWrittenMonstrous(entity, facts)));
+    private LifeFacts WithWrittenHolds(string entity, LifeFacts facts, IReadOnlyList<SessionEffect> loaded) => WithHoldFlags(entity, WithWrittenEffects(entity, WithWrittenMonstrous(entity, facts), loaded));
 
     private const uint MonstrousTestMask = 0x2000800C;
 

@@ -592,7 +592,7 @@ ledger [DA1–DA6](../research/ledger/combat.md#dying-animation-arc-render-040))
   attack shape is an OS cursor, not the original's.
 - The turn-based round in the viewer is [ARC-COMBAT-020](turn-based-round-runtime.md) (Space and the options window's
   Default Combat Mode set it).
-- NPC stored effects (race, items, spells) in its effective stats; skill and resistance effects of the hero.
+- The skill changes of an NPC's stored effects (their stat, maximum and resistance changes apply since [ARC-WORLD-5360](durable-effects-runtime.md#stored-npc-effects-arc-world-5360)).
 - Since ARC-COMBAT-008 part 2 the viewer passes the hero's kit and the NPC's worn items with their durability values, so wear
   happens in play; it shows no item condition. Attacking objects is in the [object damage runtime](object-damage-runtime.md#viewer-arc-combat-008-part-2).
 - Original-runtime parity: NOT_VERIFIED (static reading only).

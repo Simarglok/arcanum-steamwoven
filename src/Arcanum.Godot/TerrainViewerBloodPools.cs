@@ -90,8 +90,10 @@ public partial class TerrainViewerApp
         if (!map.TryGetRow(entity, out var row) || row.WorldX is not { } x || row.WorldY is not { } y || _combatHost?.Fields(map.RuntimeMap, entity) is not { } fields) return null;
         var moved = AreaCompanionCommands()?.FirstOrDefault(c => c.Identity == row.Key) ?? AiMoverCommands().FirstOrDefault(c => c.Identity == row.Key);
         var cell = moved is not null ? new CellCoord(moved.MapX, moved.MapY) : new CellCoord(checked((int)x), checked((int)y));
-        var offsetX = moved is null ? (int)(Number(row, OffsetXSlot) ?? 0) : 0;
-        var offsetY = moved is null ? (int)(Number(row, OffsetYSlot) ?? 0) : 0;
+        // ARC-RENDER-5144: an NPC only turned still has its map data's offset; one that walked has none.
+        (int X, int Y) rest = _aiHost?.Movers.Of(entity) is { } mover && mover.Key == row.Key ? mover.Rest : (0, 0);
+        var offsetX = moved is null ? (int)(Number(row, OffsetXSlot) ?? 0) : rest.X;
+        var offsetY = moved is null ? (int)(Number(row, OffsetYSlot) ?? 0) : rest.Y;
         return (cell, offsetX, offsetY, new BloodPoolFacts(fields.Critter?.Flags ?? 0, fields.Critter?.Flags2 ?? 0, fields.Object.SpellFlags, TileBlocks(cell), _gameSettings.ViolenceFilter));
     }
 

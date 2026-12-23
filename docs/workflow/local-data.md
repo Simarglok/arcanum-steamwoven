@@ -60,8 +60,10 @@ and `./arcanum tidy --scratch` removes orphan Claude scratch folders (T3).
   is prose, `archive/<TASK>` or the quoted name is the folder), a link, a folder with unreadable files, the only copy of
   an image marked `final`, and `composites/<TASK>` without images in `archive/<TASK>/`.
 - **Left for the owner:** a path whose task nobody can tell, such as a batch without a number, is listed and stays.
-- `archive/<TASK>/final/` always stays. The image registry keeps the rows of moved files, so
-  `image_archive.py verify` reports them as missing while they are in the quarantine.
+- `archive/<TASK>/final/` always stays. The image registry keeps the rows of moved files and `--apply` notes on each
+  where its file went (ARC-DEV-5378). `image_archive.py verify` counts them as `quarantined`, also after `local/trash/`
+  left the checkout; a file missing without such a note still fails. When the sweep was killed before it wrote the notes,
+  run `python3 -B tools/steamwoven_ui/image_archive.py quarantine` while `local/trash/` is still there.
 - When GitHub, git or `lsof` does not answer, nothing moves and the command exits 1. `--apply` asks `lsof` and reads the
   file dates again right before each move.
 
@@ -194,7 +196,8 @@ issues use them: the kit work folders `B-BOARD`, `B-HARDWARE`, `B-BUTTONS`, `B-B
 
 Restore one item of that quarantine: ask the owner to take it out of the archive, then put it back at the `from` path
 of its manifest row. An item still in `local/trash/` goes back with `mv local/trash/<path> local/<path>` (the parent
-folder may need `mkdir -p`).
+folder may need `mkdir -p`). After a restore below `steamwoven-ui/` run `image_archive.py quarantine`: it clears the notes
+of the files that are back.
 
 ## Retention rules (accepted 2026-12-10)
 
@@ -234,7 +237,7 @@ Each is a GitHub issue (numbers in the PR).
 | M1 | done by #4430: [`./arcanum local-audit`](#current-inventory-arcanum-local-audit) | #4430 |
 | M2 | done by #4431: [`./arcanum local-sweep`](#moving-outdated-data-arcanum-local-sweep) (R4, R5, R6, R8) | #4431 |
 | M3 | done by #4432: [`hd_pack.py backups prune`](hd-pack.md#prune-old-backups-arc-dev-4432) (R7) | #4432 |
-| M4 | the `steamwoven-hd` agent and the `steamwoven-kit` rule: write captures into `work/<TASK>/cap*` only, copy accepted results to `masters/` and `archive/.../final/`, run the sweep dry run before `worker_done` | #4433 |
+| M4 | done by #4433: the `steamwoven-hd` agent, the `steamwoven-kit` rule and the [HD playbook](../ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca): captures only in `work/<TASK>/cap*`, accepted results to `masters/` and `archive/<TASK>/final/` before the PR, the sweep dry run and the size left in `work/<TASK>` before `worker_done` | #4433 |
 | M5 | done by #5128: `./arcanum tidy --task TASK` and `--scratch` ([T1-T5](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)) | #4434 |
 | M6 | done by #4435: [`./arcanum local-audit --outside`](#current-inventory-arcanum-local-audit), the monthly report of R9: sizes only, no removal | #4435 |
 

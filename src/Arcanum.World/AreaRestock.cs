@@ -47,8 +47,12 @@ public sealed class AreaRestockHost
     // ARC-RENDER-3418: a map row's combat fields are read once; the row never changes, and the viewer asks for worn items often.
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Arcanum.Data.Area.AreaObjectRecord, CombatFieldRead> _rowFields = new();
 
-    public AreaRestockHost(GameSessionOwner session, AreaInventoryHost inventory, AreaBarterData? data, IAreaRestockScreen screen)
+    private readonly Func<uint, bool>? _artExists;
+
+    /// <param name="artExists">ARC-RENDER-5131: whether a critter art id's file exists (<see cref="AreaCritterArtFiles.Exists"/>); null: the wield does not ask.</param>
+    public AreaRestockHost(GameSessionOwner session, AreaInventoryHost inventory, AreaBarterData? data, IAreaRestockScreen screen, Func<uint, bool>? artExists = null)
     {
+        _artExists = artExists;
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _inventory = inventory ?? throw new ArgumentNullException(nameof(inventory));
         _data = data;
@@ -156,7 +160,7 @@ public sealed class AreaRestockHost
     /// ARC-WORLD-103: the facts of an NPC's best-items wield after its regeneration (0x4654F0, RK15): the NPC as a wearer and as the choice
     /// scores it from its combat values (<paramref name="combat"/>, its fields on that map) in its session life state (the map data's when
     /// the session has none); an item's wear facts from its object row on that map, or (an item the session made, a kit item the hero gave)
-    /// from its prototype's stored fields. The art lookup is the NPC's own art against the armour's part (<see cref="ArmorPartHolds"/>, ARC-RENDER-5123). Null for an object that is no NPC of that map's seed or without combat values.
+    /// from its prototype's stored fields. The art lookup is the NPC's own art against the item (<see cref="ArtHolds"/>, ARC-RENDER-5123, ARC-RENDER-5131). Null for an object that is no NPC of that map's seed or without combat values.
     /// </summary>
     public SessionNpcWielder? Wielder(SessionMapId map, string npc, SessionCritterCombat? combat)
     {
@@ -172,24 +176,53 @@ public sealed class AreaRestockHost
                 return _rowFields.GetValue(row, static data => CombatFieldReader.Read(data)).Fields is { } fields ? SessionEquipmentFacts.Wearable(item.Facts.Kind, fields) : null;
             return _data?.Prototype(item.Facts.Kind.Prototype) is { } prototype ? SessionEquipmentFacts.Wearable(item.Facts.Kind, prototype) : null;
         }
-        // ARC-RENDER-5123 (ledger BA6, BA11, BA12): the wear check's art test against the NPC's current art, read once here (a wield is rare; nothing runs per frame).
+        // ARC-RENDER-5123, ARC-RENDER-5131 (ledger BA6, BA11, BA12, WA8): the wear check's art test against the NPC's current art, read once here (a wield is rare; nothing runs per frame).
         uint? currentArt = null, baseArt = null;
-        if (inventoryMap.TryGetRow(npc, out var npcRow) && _session.QueryTraitArt(npc) is null)
+        if (inventoryMap.TryGetRow(npc, out var npcRow) && _session.QueryTraitArt(npc) is null && FieldNumber(npcRow, 0) is { } stored)
         {
-            currentArt = FieldNumber(npcRow, 0);
-            baseArt = FieldNumber(npcRow, 23) ?? currentArt;
+            baseArt = FieldNumber(npcRow, 23) ?? stored;
+            // The art its worn body armour left (BA1, BA2), when that is no longer the armour of its map data.
+            currentArt = AreaNpcWornArt.Changed(npcRow, npc, _session, entity => WornUseArt(map, npc, entity, Item)) ?? stored;
         }
-        return new(combat.Wearer(state.Conditions), combat.Chooser(state), Item, (slot, item) => ArmorPartHolds(slot, item, currentArt, baseArt));
+        return new(combat.Wearer(state.Conditions), combat.Chooser(state), Item, (slot, item, worn) => ArtHolds(slot, item, worn, currentArt, baseArt, _artExists));
     }
 
+    private uint? WornUseArt(SessionMapId map, string npc, string entity, Func<SessionInventoryItem, SessionWearableItem?> facts) =>
+        _session.QueryMapHolder(map, npc)?.Items.FirstOrDefault(item => item.Entity == entity) is { } held ? facts(held)?.UseArt : null;
+
     /// <summary>
-    /// ARC-RENDER-5123: the wear check's art test of a body armour (0x464D20 → 0x465AE0, BA6): false when the armour part of the item's use art does not stand in the
-    /// NPC's art (<see cref="BodyArmorArtRules.WornArt"/> returns null), so the wield refuses it (BA11, BA12: a worn armour that now fails is taken off, a pack one is
-    /// no candidate). The art's type decides, and no hook changes it, so the art stored on the NPC's row answers for the derived one (<see cref="AreaNpcWornArt"/>). Yes for
-    /// another slot, an NPC without a stored art (a created critter has no map row; not read) and one with a Trait body (EQ1 refuses it when the no-wear spell flags are set). Not tested: BA6's file-exists test of the built art (0x502220), which the port still answers yes to.
+    /// The wear check's art test (0x464D20, ledger BA6, WA8): false refuses the item as not wieldable, so the wield skips it and takes a worn one off (BA11, BA12). Body armour (ARC-RENDER-5123): the
+    /// armour part of the item's use art must stand in the NPC's art (<see cref="BodyArmorArtRules.WornArt"/>), and the art so built must have a file. Weapon (ARC-RENDER-5131): the art
+    /// the NPC would attack with (<see cref="WeaponArtRules.AttackArt"/>, with the shield it holds) must hold the weapon's part and have a file. Shield: that art with the shield bit
+    /// and the weapon it holds must have a file. An art type that holds no weapon refuses a weapon with a part and takes a shield (its art stays the drawn one). The body armour's file is asked
+    /// for the unarmed stand: the original asks for the art as drawn at that moment (its animation and, in combat mode, its weapon part). Yes for another slot, an NPC without a stored art and one
+    /// with a Trait body (EQ1 refuses it when the no-wear spell flags are set).
     /// </summary>
-    public static bool ArmorPartHolds(EquipmentSlot slot, SessionWearableItem item, uint? currentArt, uint? baseArt) =>
-        slot != EquipmentSlot.Armor || currentArt is not { } art || BodyArmorArtRules.WornArt(art, baseArt ?? art, item.UseArt) is not null;
+    /// <param name="worn">What the NPC wears at that moment, by slot.</param>
+    /// <param name="exists">Whether a critter art id's file exists (<see cref="AreaCritterArtFiles.Exists"/>); null when the host has no art files: then only the parts are tested.</param>
+    public static bool ArtHolds(EquipmentSlot slot, SessionWearableItem item, IReadOnlyDictionary<EquipmentSlot, SessionWearableItem> worn, uint? currentArt, uint? baseArt, Func<uint, bool>? exists)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(worn);
+        if (currentArt is not { } art) return true;
+        var critter = (art >> 28) is BodyArmorArtRules.CritterArt or BodyArmorArtRules.MonsterArt or BodyArmorArtRules.UniqueNpcArt;
+        bool Exists(uint built) => !critter || exists is null || exists(built);
+        switch (slot)
+        {
+            case EquipmentSlot.Armor:
+                // The original refuses a unique NPC's art before it builds one (0x464D20).
+                return art >> 28 != BodyArmorArtRules.UniqueNpcArt && BodyArmorArtRules.WornArt(art, baseArt ?? art, item.UseArt) is { } dressed &&
+                    Exists(WeaponArtRules.WithShield(WeaponArtRules.WithWeapon(dressed, 0), 0) & ~(critter ? 31u << 6 : 0));
+            case EquipmentSlot.Weapon:
+                var part = BodyArmorArtRules.ItemArmor(item.UseArt);
+                var armed = WeaponArtRules.AttackArt(art, item.UseArt, worn.TryGetValue(EquipmentSlot.Shield, out var shield) ? (int)shield.Kind.Type : null);
+                return WeaponArtRules.ShownParts(armed).Weapon == part && Exists(armed);
+            case EquipmentSlot.Shield:
+                return Exists(WeaponArtRules.AttackArt(art, worn.TryGetValue(EquipmentSlot.Weapon, out var weapon) ? weapon.UseArt : null, WeaponArtRules.ArmorItemType));
+            default:
+                return true;
+        }
+    }
 
     private static uint? FieldNumber(AreaObjectRecord row, int slot) =>
         row.EffectiveFields.FirstOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number is { } value ? unchecked((uint)value) : null;

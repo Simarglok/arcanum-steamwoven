@@ -92,7 +92,7 @@ public sealed class AreaNpcSessionWearTests
         public SessionItemKind RestockPileKind => Pile;
         public SessionInsertCheck RestockInsertCheck(SessionMapId map, string holder) => _ => SessionInsertVerdict.Accepted;
         public SessionNpcWielder? RestockWielder(SessionMapId map, string npc) => new(new EquipmentWearer(), new EquipmentChooser { IsPc = false },
-            item => item.Facts.Kind == Torch ? new SessionWearableItem(Torch, [], false, TorchItem) { Worth = 5 } : null, (_, _) => true);
+            item => item.Facts.Kind == Torch ? new SessionWearableItem(Torch, [], false, TorchItem) { Worth = 5 } : null, (_, _, _) => true);
     }
 
     [TestMethod]
@@ -173,7 +173,7 @@ public sealed class AreaNpcSessionWearTests
         public SessionItemKind RestockPileKind => Pile;
         public SessionInsertCheck RestockInsertCheck(SessionMapId map, string holder) => _ => SessionInsertVerdict.Accepted;
         public SessionNpcWielder? RestockWielder(SessionMapId map, string npc) => new(new EquipmentWearer(), new EquipmentChooser { IsPc = false },
-            item => item.Facts.Kind == ArmourKind ? new SessionWearableItem(ArmourKind, [], false, MadeArmour) { Worth = 5 } : null, (_, _) => true);
+            item => item.Facts.Kind == ArmourKind ? new SessionWearableItem(ArmourKind, [], false, MadeArmour) { Worth = 5 } : null, (_, _, _) => true);
     }
 
     [TestMethod]

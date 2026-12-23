@@ -202,6 +202,131 @@ public sealed class AreaBodyMoveTests
         Assert.AreEqual((6, 5, 0, 0), Placed(1500));
     }
 
+    // ARC-RENDER-5144 (ledger WO1 to WO4): an NPC whose map data stands it off its tile's centre.
+    private static readonly (int X, int Y) MapOffset = (8, -5);
+
+    private static AreaDrawCommand Shifted(AreaAiMovers movers, long now, out (int X, int Y) shift)
+    {
+        var body = AreaCompositionFixture.Body(0);
+        var visual = AreaCompositionFixture.Visual(body, 160, 160, 40, 80) with { ObjectOffsetX = MapOffset.X, ObjectOffsetY = MapOffset.Y };
+        var command = AreaScenePlan.Create([], [body], [visual]).Commands.Single();
+        var moved = movers.Commands(key => key == body.Key ? command : null, now).Single();
+        shift = (moved.Destination.X - command.Destination.X, moved.Destination.Y - command.Destination.Y);
+        var pose = movers.Poses(now).Single();
+        Assert.AreEqual(shift, (pose.ShiftX, pose.ShiftY), "the pose is the body's shift");
+        return moved;
+    }
+
+    [TestMethod]
+    [DataRow(1, 0)]
+    [DataRow(-1, 0)]
+    [DataRow(1, 1)]
+    [DataRow(0, -1)]
+    public void WhatIsDrawnOnAWalkingNpcStandsAtItsBodysAnchorInEveryFrameOfAStep(int dx, int dy)
+    {
+        // ARC-RENDER-5382 (0x43B390, ledger WO5): the body and its eye candy share one anchor, the present cell with the pixel offsets there.
+        var movers = new AreaAiMovers();
+        var body = AreaCompositionFixture.Body(0);
+        Assert.IsNull(movers.StandOf("npc", 0), "never moved");
+        var home = Arcanum.Data.Terrain.TerrainGeometry.Project(5, 5);
+        movers.Step("npc", body.Key, new(5, 5), new(5 + dx, 5 + dy), 1000, 500, mapOffset: MapOffset);
+        for (var now = 1000L; now <= 1500; now += 25)
+        {
+            var command = Shifted(movers, now, out var shift);
+            var stand = movers.StandOf("npc", now)!.Value;
+            Assert.AreEqual((command.MapX, command.MapY), ((int)stand.CellX, (int)stand.CellY), $"the body's cell at {now}");
+            var tile = Arcanum.Data.Terrain.TerrainGeometry.Project((int)stand.CellX, (int)stand.CellY);
+            Assert.AreEqual((home.X + MapOffset.X + shift.X, home.Y + MapOffset.Y + shift.Y), (tile.X + stand.OffsetX, tile.Y + stand.OffsetY), $"the body's anchor at {now}");
+        }
+        movers.Settle(1500);
+        Assert.AreEqual((5L + dx, 5L + dy, 0, 0), movers.StandOf("npc", 1500), "the walk is over: the tile's centre");
+    }
+
+    [TestMethod]
+    public void AWalkKeepsTheMapOffsetWhileItGoesStraightAndDropsItAtItsEnd()
+    {
+        var movers = new AreaAiMovers();
+        var key = AreaCompositionFixture.Body(0).Key;
+        movers.Step("npc", key, new(5, 5), new(6, 5), 1000, 500, mapOffset: MapOffset);
+        Shifted(movers, 1000, out var shift);
+        Assert.AreEqual((0, 0), shift, "no jump at the first step");
+        movers.Settle(1500, _ => true);
+        Shifted(movers, 1500, out shift);
+        Assert.AreEqual((-40, 20), shift, "between two steps of the walk the offset stays");
+        movers.Step("npc", key, new(5, 5), new(7, 5), 1500, 500, mapOffset: MapOffset);
+        Shifted(movers, 2000, out shift);
+        Assert.AreEqual((-80, 40), shift, "the same direction keeps it");
+        movers.Settle(2000, _ => true);
+        var version = movers.Version;
+        movers.Settle(2010, _ => true);
+        Assert.AreEqual(version, movers.Version, "a waiting walk changes nothing");
+        movers.Settle(2020, _ => false);
+        var ended = Shifted(movers, 2020, out shift);
+        Assert.AreEqual((-80 - MapOffset.X, 40 - MapOffset.Y), shift, "the walk's end puts it on the tile's centre");
+        Assert.AreEqual((-MapOffset.X, -MapOffset.Y), (ended.StepOffsetX, ended.StepOffsetY), "so the light's anchor (visual offset plus step offset) is the centre too");
+        Assert.AreEqual(AreaScenePlan.SameCellRanks(0, 0), (ended.FirstRank, ended.SecondRank));
+        movers.Step("npc", key, new(5, 5), new(8, 5), 3000, 500, mapOffset: MapOffset);
+        Shifted(movers, 3000, out shift);
+        Assert.AreEqual((-80 - MapOffset.X, 40 - MapOffset.Y), shift, "a later walk does not bring it back");
+    }
+
+    [TestMethod]
+    public void AWalkDropsTheMapOffsetAtItsFirstChangeOfDirection()
+    {
+        var movers = new AreaAiMovers();
+        var key = AreaCompositionFixture.Body(0).Key;
+        movers.Step("npc", key, new(5, 5), new(6, 5), 1000, 500, mapOffset: MapOffset);
+        movers.Settle(1500, _ => true);
+        movers.Step("npc", key, new(5, 5), new(6, 6), 1500, 500, mapOffset: MapOffset);
+        Assert.AreEqual((0, 0), movers.Of("npc")!.Rest);
+    }
+
+    [TestMethod]
+    public void AnNpcThatWalkedBackToItsMapCellIsStillMovedByItsDroppedOffset()
+    {
+        var movers = new AreaAiMovers();
+        var key = AreaCompositionFixture.Body(0).Key;
+        movers.Step("npc", key, new(5, 5), new(6, 5), 1000, 500, mapOffset: MapOffset);
+        movers.Settle(1500);
+        movers.Step("npc", key, new(5, 5), new(5, 5), 1500, 500, mapOffset: MapOffset);
+        movers.Settle(2000);
+        Assert.IsTrue(movers.IsMoved("npc"), "its T0 body is not where it stands");
+        Shifted(movers, 2000, out var shift);
+        Assert.AreEqual((-MapOffset.X, -MapOffset.Y), shift);
+    }
+
+    [TestMethod]
+    public void ATurnInPlaceKeepsTheMapOffsetAndARelocationDropsIt()
+    {
+        var movers = new AreaAiMovers();
+        var key = AreaCompositionFixture.Body(0).Key;
+        movers.Face("npc", key, new(5, 5), new(5, 6), MapOffset);
+        movers.Settle(1000);
+        Assert.IsFalse(movers.IsMoved("npc"));
+        Shifted(movers, 1000, out var shift);
+        Assert.AreEqual((0, 0), shift);
+        movers.Restore("npc", key, new(5, 5), new(5, 5), NeighborDirection.XPlus, MapOffset, keepOffset: true);
+        Assert.IsFalse(movers.IsMoved("npc"));
+        movers.Restore("npc", key, new(5, 5), new(6, 5), NeighborDirection.XPlus, MapOffset);
+        Shifted(movers, 1000, out shift);
+        Assert.AreEqual((-40 - MapOffset.X, 20 - MapOffset.Y), shift);
+        movers.Step("npc", key, new(5, 5), new(7, 5), 1000, 500, mapOffset: MapOffset);
+        movers.Clear();
+        movers.Step("npc", key, new(5, 5), new(6, 5), 1000, 500, mapOffset: MapOffset);
+        movers.Face("npc", key, new(5, 5), new(6, 6), MapOffset);
+        Assert.AreEqual((0, 0), movers.Of("npc")!.Rest, "a turn that cuts a walk ends it");
+    }
+
+    [TestMethod]
+    public void TheTileUnderAWalkingNpcCountsItsMapOffset()
+    {
+        // 0x4B9420 looks the tile up at the anchor with the pixel offsets: (-19, 10) is almost half a tile toward +X, so the tile changes at once.
+        var movers = new AreaAiMovers();
+        movers.Step("npc", AreaCombatTests.Body().Key, new(5, 5), new(6, 5), 1000, 500, mapOffset: (-19, 10));
+        Assert.AreEqual(new CellCoord(5, 5), movers.Of("npc")!.CellAt(1000));
+        Assert.AreEqual(new CellCoord(6, 5), movers.Of("npc")!.CellAt(1050));
+    }
+
     [TestMethod]
     [DataRow(1, 0, true)]
     [DataRow(0, 1, true)]

@@ -135,7 +135,7 @@ public partial class TerrainViewerApp
     private protected AreaEyeCandyHost? ShownEyeCandyHost => _eyeCandyHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
 
     /// <summary>The overlay host of the shown session: a new session (a reload, a carried session) gives up the old host's runs first.</summary>
-    private AreaEyeCandyHost? EyeCandyHostNow()
+    private protected AreaEyeCandyHost? EyeCandyHostNow()
     {
         if (_areaSession is not { } session) return null;
         if (_eyeCandyHost is { } host && ReferenceEquals(host.Session, session)) return host;
@@ -233,7 +233,7 @@ public partial class TerrainViewerApp
         SyncEyeCandyBodies();
     }
 
-    /// <summary>The draw commands of the shown parts: at the object's tile (the hero's committed cell, an NPC's live cell), the
+    /// <summary>The draw commands of the shown parts: at the object's anchor (<see cref="EyeCandyStand"/>), the
     /// background and the underlay ordered right before the object and the foreground right after it (0x43B390's lists: the
     /// object's own place in the upright order — an NPC's T0 body, the standing hero's cell — one rank below or above); the
     /// foreground and background at the art id's draw scale (0x5A548C; the object's own scale is taken as 100 %), the underlay
@@ -249,10 +249,9 @@ public partial class TerrainViewerApp
             foreach (var shown in draws)
             {
                 if (EyeCandyCell(owner, shown.Object) is not { } cell) continue;
-                // ARC-RENDER-5143: an NPC the AI walks is ordered at the cell under its anchor, so its parts are too (in the first half of a step that is not yet its live cell).
-                var ordered = AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, owner) && ai.Movers.PoseOf(shown.Object, ai.NowMs) is { } pose
-                    ? new CellCoord(checked((int)pose.CellX), checked((int)pose.CellY)) : cell;
-                var order = EyeCandyOrder(area, shown.Object, ordered);
+                // ARC-RENDER-5382: the parts stand at the body's own anchor (its cell and pixel offsets), so they slide with it and are ordered at its cell.
+                var (stand, offsetX, offsetY, rest) = EyeCandyStand(owner, shown.Object, cell);
+                var order = EyeCandyOrder(area, shown.Object, stand, rest);
                 foreach (var (variant, placed, rank) in new[] { (EyeCandyVariant.Underlay, shown.Parts.Underlay, -2), (EyeCandyVariant.Background, shown.Parts.Background, -1),
                     (EyeCandyVariant.Foreground, shown.Parts.Foreground, 1) })
                 {
@@ -272,11 +271,11 @@ public partial class TerrainViewerApp
                     _extraVisuals[art.Visual.Key] = art.Visual;
                     var key = new AreaObjectKey("eye-candy", area.Snapshot.RuntimeMap, AreaSourceKind.Mobile, null, 0, 0,
                         $"{shown.Label}:{(int)variant}", 0);
-                    var command = AreaScenePlan.Place(area.Plan.Chart, key, art.Visual, cell.X, cell.Y, flat: false);
+                    var command = AreaScenePlan.Place(area.Plan.Chart, key, art.Visual, stand.X, stand.Y, flat: false);
                     var percent = variant == EyeCandyVariant.Underlay ? 100 : EyeCandyArt.DrawScales[EyeCandyArt.Scale(aid)];
                     var translucent = EyeCandyArt.Translucent(aid);
                     var at = command.Destination;
-                    if (EyeCandyObjectOffset(shown.Object, cell) is { } offset) at = new(at.X + offset.X, at.Y + offset.Y, at.Width, at.Height);
+                    at = new(at.X + offsetX, at.Y + offsetY, at.Width, at.Height);
                     var anchorX = at.X + art.Visual.HotX; var anchorY = at.Y + art.Visual.HotY;
                     var destination = percent == 100 ? at : new Arcanum.Data.Terrain.TerrainRect(anchorX - art.Visual.HotX * percent / 100,
                         anchorY - art.Visual.HotY * percent / 100, Math.Max(1, art.Visual.Width * percent / 100), Math.Max(1, art.Visual.Height * percent / 100));
@@ -292,8 +291,28 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
+    /// ARC-RENDER-5382 (0x43B390, ledger WO5): the anchor an eye candy shares with its object's body: the cell and the pixel offsets there. A companion's is its pose's (<see cref="AreaCompanionGroup.StandOf"/>), an NPC's the AI
+    /// moved its mover's (<see cref="AreaAiMovers.StandOf"/>), both with the map data's offset the body is drawn at; an NPC that never moved has that offset alone, a container, scenery or trap its art offsets
+    /// (<see cref="EyeCandyObjectOffset"/>). The hero's parts stand on its committed cell. <c>Carried</c> is the offset a critter's body
+    /// is ranked by away from its map cell (without what a step has left).
+    /// </summary>
+    private (CellCoord Cell, int X, int Y, (int X, int Y) Carried) EyeCandyStand(GameSessionOwner owner, string obj, CellCoord cell)
+    {
+        if (obj == SessionSpellCaster.Hero) return (cell, 0, 0, (0, 0));
+        var row = _spellCastMap?.Row(obj);
+        var map = row is { Type: 16 } ? new AreaAiNpc(obj, row, default).MapOffset : (X: 0, Y: 0);
+        if (row is not null && _areaCompanions?.StandOf(row.Key, map) is { } led)
+            return (new CellCoord(checked((int)led.CellX), checked((int)led.CellY)), led.OffsetX, led.OffsetY, map);
+        if (AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, owner) && ai.Movers.StandOf(obj, ai.NowMs) is { } moved)
+            return (new CellCoord(checked((int)moved.CellX), checked((int)moved.CellY)), moved.OffsetX, moved.OffsetY, ai.Movers.Of(obj)!.Rest);
+        if (row is { Type: 16 } && row.WorldX == cell.X && row.WorldY == cell.Y) return (cell, map.X, map.Y, map);
+        var (x, y) = EyeCandyObjectOffset(obj, cell) ?? (0, 0);
+        return (cell, x, y, (0, 0));
+    }
+
+    /// <summary>
     /// ARC-RENDER-4881 (EC9 for map rows): an eye candy sits at its object's own art offsets (slots 2 and 3), as the body does. Only a static container, scenery or trap row standing on its map cell is moved by them (a critter's
-    /// and the hero's stay as before); null otherwise.
+    /// are in <see cref="EyeCandyStand"/>); null otherwise.
     /// </summary>
     private (int X, int Y)? EyeCandyObjectOffset(string obj, CellCoord cell)
     {
@@ -303,13 +322,21 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The object's place in the upright order: an NPC's T0 body (its own offset ranks) while it stands at its map cell,
-    /// else the cell with the ranks of no offset (the hero stands still on its cell while it casts).</summary>
-    private (int MapX, int MapY, int First, int Second) EyeCandyOrder(AreaLoadResult area, string obj, CellCoord cell)
+    /// else the cell with the ranks of the offset a walk still carries (<paramref name="rest"/>; none for the hero, which stands still on its cell while it casts).</summary>
+    private (int MapX, int MapY, int First, int Second) EyeCandyOrder(AreaLoadResult area, string obj, CellCoord cell, (int X, int Y) rest)
     {
         if (obj != SessionSpellCaster.Hero && _spellCastMap?.Row(obj) is { } row && row.WorldX == cell.X && row.WorldY == cell.Y
             && area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && (c.Phase == 4 || row.Type is 2 or 3 or 17)) is { } body)
+        {
+            // ARC-RENDER-5144: an NPC that walked back to its map cell ranks without the map's pixel offset, so its parts do too.
+            if (AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, _areaSession) && ai.Movers.Of(obj) is { } mover && mover.Rest != mover.MapOffset)
+            {
+                var (first, second) = AreaScenePlan.SameCellRanks(mover.Rest.X, mover.Rest.Y);
+                return (body.MapX, body.MapY, first, second);
+            }
             return (body.MapX, body.MapY, body.FirstRank, body.SecondRank);
-        var ranks = AreaScenePlan.SameCellRanks(0, 0);
+        }
+        var ranks = AreaScenePlan.SameCellRanks(rest.X, rest.Y);
         return (cell.X, cell.Y, ranks.First, ranks.Second);
     }
 

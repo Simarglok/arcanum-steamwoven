@@ -1,5 +1,6 @@
 using Arcanum.Data.Traversal;
 using Arcanum.Presentation.Scenario;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.World;
@@ -25,6 +26,9 @@ public sealed class QuestScenarioRouteBarrelRealDataTests
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
         var world = QuestWorld.Open(root, Cave, Arrival);
         world.StartAi(); // the viewer runs the map with its AI host, which also steps the hero's goal runs
+        // ARC-WORLD-5416: the cave's hostile critters attack and kill a hero who only walks, by the luck of the rolls. The scenario measures the route and the open, so they are dead before it (a dead critter holds no step).
+        foreach (var critter in world.Ai.Scene.Npcs)
+            if (world.Combat.Build(world.Session, world.MapNumber, critter.Entity).Combat is { } life) world.Session.ApplyDamage(world.Session.Version, life.Target, new LifeDamage { HitPoints = 1_000_000 });
         var names = AreaHover.LoadNames(Path.Combine(root, "modules", "Arcanum.dat"));
         Assert.AreEqual(AreaNamesStatus.Ready, names.Status, "the object names load");
         var barrels = world.Containers().Where(t => (AreaHoverIndex.Text(t.Row, names.Catalog) ?? "").Contains("barrel", StringComparison.OrdinalIgnoreCase))

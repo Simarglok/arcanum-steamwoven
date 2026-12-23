@@ -25,7 +25,7 @@ public partial class TerrainViewerApp
         var data = loaded.Data;
         if (_restockHost is { } host && ReferenceEquals(host.Session, session) && ReferenceEquals(host.Inventory, inventory) && ReferenceEquals(host.Data, data))
             return host;
-        return _restockHost = new AreaRestockHost(session, inventory, data, new RestockScreen(this));
+        return _restockHost = new AreaRestockHost(session, inventory, data, new RestockScreen(this), art => ExtraArt()?.CritterArtExists(art) ?? true);
     }
 
     /// <summary>The restock schedule of a window open on <paramref name="shown"/> (0x5733A9): logged; nothing for an object that is no
