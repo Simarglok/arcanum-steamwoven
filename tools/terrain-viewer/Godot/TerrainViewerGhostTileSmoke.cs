@@ -30,7 +30,7 @@ public partial class ViewerToolsApp
         _worldFocusSimulationForSelfTest = true; _smokeTakesScriptedConversations = true;
         _aiForSmoke = true;
         var ghostRun = -1;
-        ClearEyeCandy("tile-ghost start"); _eyeCandyDrawnForSelfTest.Clear();
+        _eyeCandyHost?.LoseAll(); ClearEyeCandy("tile-ghost start"); _eyeCandyDrawnForSelfTest.Clear();
         try
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();

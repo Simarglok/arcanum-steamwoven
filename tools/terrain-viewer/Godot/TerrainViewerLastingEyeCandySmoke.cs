@@ -25,6 +25,7 @@ public partial class ViewerToolsApp
         if (_areaSession is not { } session || session.QueryHero() is null) return null;
         for (long until = 0; (SpellCasterNow() is null || EyeCandyTable is null || ExtraArt() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         LastingRequire(SpellCasterNow() is not null && EyeCandyTable is not null, "the cast host and the eye candy table are built");
+        LastingPlace();
         bool Lasts(int spell, out int entry)
         {
             entry = -1;
@@ -49,8 +50,8 @@ public partial class ViewerToolsApp
             _eyeCandySoundsForSelfTest.Clear();
             var lasting = new LastingEyeCandy(stage, spell, hero.Run, hero.Handle, entry, other?.Id, other?.Handle);
             var voices = _eyeCandyVoices.ToArray();
-            // A door change: the cast host is built anew over the same map.
-            _spellCaster = null;
+            // A door change: the host's stamp is another one, so it is built anew over the same map and session.
+            _spellCasterStamp = null;
             LastingRequire(SpellCasterNow() is not null, "the cast host is built again");
             LastingFrame(lasting);
             LastingRequire(lasting.Broken is null, "after a rebuilt cast host: " + lasting.Broken);
@@ -61,6 +62,13 @@ public partial class ViewerToolsApp
         }
         LastingRequire(false, "no spell with a lasting, sounding eye candy starts on the hero");
         return null;
+    }
+
+    // The hero where it stands, with the smoke's own clock from its start.
+    private void LastingPlace()
+    {
+        var grid = (AreaGridSession)_worldActor.Session!;
+        AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, grid.Snapshot, grid.Chart), grid.State.CommittedCell);
     }
 
     private async Task<(int Run, GoalHandle Handle)?> LastingCastAsync(int spell, int entry, string target)
@@ -114,6 +122,7 @@ public partial class ViewerToolsApp
         if (lasting is null) return;
         _eyeCandySoundsForSelfTest.Clear();
         for (long until = 0; SpellCasterNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        LastingPlace();
         // frames: the first steps on the new map, on the smoke's own clock
         for (var i = 0; i < 3; i++) { TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); }
         LastingCheck(lasting);
@@ -144,12 +153,15 @@ public partial class ViewerToolsApp
     {
         var folder = OS.GetEnvironment("ARC_LASTING_EYE_CANDY_CAPTURE");
         if (folder.Length == 0) return;
+        var hudWas = _hud is not null && _hud.Visible;
+        if (_hud is not null) _hud.Visible = false;
         _camera!.ResetWorld(WorldAnchor, WorldViewport, 2); PublishWorldSelection();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         System.IO.Directory.CreateDirectory(folder);
         using var image = GetViewport().GetTexture().GetImage();
         image.SavePng(System.IO.Path.Combine(folder, name + ".png"));
+        if (_hud is not null) _hud.Visible = hudWas;
         _camera.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom); PublishWorldSelection();
     }
 

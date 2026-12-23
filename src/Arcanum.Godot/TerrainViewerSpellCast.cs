@@ -34,7 +34,7 @@ public partial class TerrainViewerApp
     private protected SessionSpellRecord[]? _spellRecords;
     private protected SessionSpellCaster? _spellCaster;
     private protected AreaSpellCastMap? _spellCastMap;
-    private object? _spellCasterStamp;
+    private protected object? _spellCasterStamp;
     private protected AreaSpellPane? _spellPane;
     private protected SpellTargeting? _spellTargeting;
     // ARC-UI-016: the item whose spell pane is open (bar mode 8), or null for the spell list.
