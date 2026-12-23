@@ -361,7 +361,7 @@ no oracle run (F1); the installed data read in memory.
 | ES4 | a run's sound (the end of every begin 0x4315B0 and 0x431E50: 0x431960; 0x431550, 0x4319F0, 0x431B20) | Without the looping frame flag 0x80 the begin plays the sound once and keeps no handle, so the run's end does not cut it. With it the sound loops endlessly and its handle is held (goal slot 20): a later cycle's begin does not start it again but moves its source to the object's location (not on every frame). The end node stops it at once, for a pop, an end, an interrupt or a component's Remove. A play that fails is not tried again. A frame queued under another run (play flag 0x2) sounds at its own begin. The same for goals 45 to 48, 58, 59, 75 and 76. | Original |
 | ES5 | missile (0x4248A0 → 0x458C00) | The projectile entry's sound plays once on the missile as it is made, on the caster's tile. It does not follow the missile, is not played again on a new leg and is not stopped by the arrival or a loss. There is no arrival sound: the hit is the run's BEGIN eye candies. | Original |
 | ES6 | place and volume (0x41B930, 0x41B980, 0x41C6D0) | The location is read once at the play; the size is large for all but scenery. Every positional voice is set again when the listener (the view's centre) moves. | Original |
-| ES7 | save, load, map change (0x422350, 0x422B10, 0x4106D0, 0x41B060) | The save writes no handle, so after a load the next step of a looping run starts its sound again (0x431550); a one-shot stays silent. A map change interrupts the runs and the map's close stops every voice; the loops of the carried runs start again on the new map. | Original |
+| ES7 | save, load, map change (0x422350, 0x422B10, 0x4106D0, 0x41B060) | The save writes no handle, so after a load the next step of a looping run starts its sound again (0x431550); a one-shot stays silent. A map change interrupts the runs and the map's close stops every voice; the loops of the carried runs start again on the new map (ES10). | Original |
 | ES8 | other sounds of a cast | The magic-tech code makes no other sound call: a failure, an interruption and the end of a maintained spell are silent but for their eye candies. Spell damage plays the blood entry on the victim (its sound 24105 is in no table) and no hurt cry; a death has the ordinary death cry. | Original |
 | ES9 | two technical slips | A looping sound queued under a one-shot with a sound would never be stopped (no installed play does it), and a looping sound of a destroyed object plays on until the map closes, because a killed run skips its end node. | Original bugs, technical: absent in both modes (the sound stops when the run is gone) |
 
@@ -371,7 +371,20 @@ inherited ids have an empty record (Jolt's hit 15025) and are silent.
 
 Built: `AreaEyeCandyHost` asks for the one-shots (`TakeSounds`, `CastSound`) and names the looping runs that hold a sound (`LoopSounds`, `TakeSoundCycles`), the shared missile lifecycle asks for the missile's
 (`IAreaSpellMissileLive.PlayMissileSound`), and the viewer plays them (`TerrainViewerEyeCandySounds.cs`) for every list: a script's, a weapon's and a trap's eye candy sound at the run's begin now, loop and start again
-after a load like a spell's. Limit: a map change, a main-map window move and a door change end the looping runs themselves (`LoseAll`), so nothing starts again there as ES7 does (#5467).
+after a load like a spell's. Across a window move, a door change and a map change: [ES10 and ES11](#lasting-eye-candy-across-a-window-a-door-and-a-map-change-arc-magic-5467).
+
+### Lasting eye candy across a window, a door and a map change (ARC-MAGIC-5467)
+
+Read on 2026-12-23 in the exports of the 1.0.7.4 executable (decompiled C), one reader, no oracle run (F1; "inferred" marks a conclusion from read nodes).
+
+| Row | Function | What it does | Verdict |
+| --- | --- | --- | --- |
+| ES10 | a player's change of map (0x45C720 → 0x44F7A0, 0x422B10; 0x40FC70; 0x4230A0) | After the spells (MX2) 0x422B10 writes each run whose owner is on the travel list and whose bottom goal has the carry flag (44 to 48, 58, 59, 75 and 76 have it) to the destination's file, then interrupts every run at level 6: the end node 0x431B20 takes picture and light off and stops the held sound. The map entry reads the runs into their old slots when free (0x4230A0), the sound handle written as −1. A begun loop's first step finds its overlay empty (0x431340 false), the finish 0x431A40 answers "again" and the begin 0x4315B0 follows at once: frame 0, the same places, the light and the sound once (0x431960), not 0x431550 as after a load (corrects ES7's reason). A begun one-shot is popped by the same steps, unseen and silent (inferred); one that has not begun plays in full. The hover 44 goes on from its counter without a new raise, its offset set to 0 by the move (0x4D39A0). The runs of everything left behind end for good. | Original |
+| ES11 | the same map: streaming, doors, a same-map teleport (0x423560, 0x44DD80, 0x4D3D60) | The stepper has no view or sector test, a door's nodes touch the door alone (the frame path 0x4F08F0 not traced: inferred) and a same-map teleport interrupts at level 5, which a no-interrupt goal outlives: picture, light and sound go on, the sound's source follows at the next cycle. | Original |
+
+Built: the overlay runs belong to the session, so a window move and a rebuilt cast host leave them and their voice alone (`ClearEyeCandy`, `KeepAreaSoundAcrossWindowMove`). A map change keeps those of the hero, of the travellers and of
+the items they hold in their slots (`GoalRunTable.ClearAllBut`, `AiExecutorRules.CarriedOverlay`) and queues their first step on the new map as a new run's; the saved step time is not used. No save schema change: the runs were in the save already.
+The other goals with the carry flag still end with the map (goal-table.md §3.9). A spell's log entries nobody posted before the host is replaced still take their eye candy off (`TakeUnpostedEyeCandy`).
 
 
 ## Queued cast (ARC-MAGIC-019)
