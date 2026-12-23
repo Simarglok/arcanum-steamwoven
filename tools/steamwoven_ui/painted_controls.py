@@ -109,7 +109,9 @@ WINDOWS: dict[str, list[Control]] = {
                + _controls((23, 23), (757, "mpcycleleftbutton", 155, 55), (758, "mpcyclerightbutton", 253, 55))),
     "character": (_controls((39, 39), (34, "char_common_skills", 527, 11), (35, "char_tech_skills", 595, 11), (36, "char_spells_skills", 663, 11)) + _controls((32, 32), (568, "char_schem_skills", 754, 21))
                   + _controls((19, 19), *[(23, "char_minus oldchar_minus", 409 if row < 2 else 170 if row < 6 else 313, y) for row, y in enumerate(_SHEET_ROWS)],
-                              *[(24, "char_plus oldchar_plus", 465 if row < 2 else 224 if row < 6 else 367, y) for row, y in enumerate(_SHEET_ROWS)])),
+                              *[(24, "char_plus oldchar_plus", 465 if row < 2 else 224 if row < 6 else 367, y) for row, y in enumerate(_SHEET_ROWS)])
+                  # the health and fatigue discs: the kit draws the 21 x 21 pair at the same corners
+                  + _controls((21, 21), *[(770, "char_htftminus", 409, y) for y in _SHEET_ROWS[:2]], *[(771, "char_htftplus", 465, y) for y in _SHEET_ROWS[:2]])),
     "logbook": (_controls((46, 41), (265, "tab_note", 696, 42), (267, "tab_quest", 696, 88), (271, "tab_rep", 696, 134), (266, "tab_blesscurse", 695, 180), (270, "tab_egoinjure", 696, 226),
                           (268, "tab_backgrnd", 696, 272), (269, "tab_keys", 696, 318)) + _controls((18, 22), (272, "pageturn_l", 213, 36), (273, "pageturn_r", 675, 36))),
     "world map": (_controls((111, 56), (811, "mapzoombut", 20, 165)) + _controls((106, 56), (812, "mapwholebut", 19, 267)) + _controls((57, 57), (813, "maptravelbut", 698, 312))
@@ -120,7 +122,7 @@ WINDOWS: dict[str, list[Control]] = {
 }
 
 # background -> (size in units, [(window, the background's corner in it)]): the pieces of `SteamwovenKitTable.Windows` and the doll views and covers laid over them.
-# A control belongs to the background its middle lies on, so a background no control stands on (pdoll's upper part, logbooks_side) has nothing to look for.
+# A background is searched for every control whose search area reaches it (`controls_on`), so also for those that stand beside it or above it.
 BACKGROUNDS: dict[str, tuple[tuple[float, float], list[tuple[str, float, float]]]] = {
     "backdrop.pdoll": ((358, 400), [("inventory", 0, 0)]),
     "backdrop.inventor": ((442, 400), [("inventory", 358, 0), ("loot", 358, 0), ("barter", 358, 0)]),
@@ -251,13 +253,14 @@ def peaks(scores, apart: tuple[int, int]):
 
 
 def controls_on(backdrop: str) -> list[Control]:
-    """The controls whose middle lies on the background, places in units from its corner, each once."""
+    """The controls that fit whole on the background within `REACH` of their place, places in units from its corner, each once."""
     (width, height), windows = BACKGROUNDS[backdrop]
     out: list[Control] = []
     for window, left, top in windows:
         for c in WINDOWS[window]:
             moved = Control(c.art, c.names, c.x - left, c.y - top, c.size)
-            if 0 <= moved.x + c.size[0] / 2 < width and 0 <= moved.y + c.size[1] / 2 < height and moved not in out:
+            if (max(0, moved.x - REACH) + c.size[0] <= min(width, moved.x + c.size[0] + REACH) and max(0, moved.y - REACH) + c.size[1] <= min(height, moved.y + c.size[1] + REACH)
+                    and moved not in out):
                 out.append(moved)
     return out
 
@@ -356,6 +359,8 @@ def check_folder(masters: Path, folder: Path, frames: Path | None = None, only: 
         report.findings += findings
         report.looked[name] = (compared, clean)
         report.notes += notes
+        if controls_on(name) and not compared:
+            report.findings.append(Finding(name, "no control of it could be compared: no face on disk"))
         report.notes += [f"{name}: art {art} is no longer painted in, drop its row in KNOWN ({issue})"
                          for (backdrop, art), issue in KNOWN.items() if backdrop == name and all(f.art != art for f in findings)]
     return report

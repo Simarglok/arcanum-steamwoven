@@ -52,6 +52,17 @@ class TableTests(unittest.TestCase):
             self.assertEqual({c.art for c in controls} - arts, set(), window)
 
 
+    def test_the_sheets_discs_have_the_buttons_the_kit_draws_there(self) -> None:
+        source = (pc.ROOT / COMPOSER).read_text(encoding="utf-8")
+        self.assertIn('(row < 2 ? "char_htft" : "char_") + (plus ? "plus" : "minus")', source)
+        discs = {(c.names[0], c.x, c.y) for c in pc.controls_on("backdrop.char_maint") if c.size == (21, 21)}
+        self.assertEqual(discs, {("char_htftminus", 409, 144), ("char_htftminus", 409, 214), ("char_htftplus", 465, 144), ("char_htftplus", 465, 214)})
+
+    def test_a_doll_view_is_searched_for_the_toggles_above_it(self) -> None:
+        for name in ("backdrop.loot_pd", "backdrop.barter_pd"):
+            self.assertLessEqual({338, 339}, {c.art for c in pc.controls_on(name) if c.y < 0}, name)
+
+
 @unittest.skipIf(np is None, "numpy, scipy and Pillow are needed (private venv)")
 class PaintedTests(unittest.TestCase):
     @classmethod
@@ -132,6 +143,23 @@ class PaintedTests(unittest.TestCase):
         self.assertEqual([f.art for f in report.findings], [271])
         self.assertIn("original 271-Tab_Rep f0", report.findings[0].detail)
         self.assertEqual(sum("not compared: no face" in note for note in report.notes), 8)
+
+    def test_a_toggle_painted_low_on_the_doll_view_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as masters:
+            toggle = next(c for c in pc.controls_on("backdrop.loot_pd") if c.art == 338)
+            face = self.face(toggle, 50)
+            Image.fromarray(face).save(Path(folder) / "plate.pd_lil_butt.png")
+            picture = np.full((960, 1290, 4), 255, np.uint8)
+            picture[..., :3] = np.random.default_rng(3).integers(30, 70, (960, 1290, 1))
+            x, y = round(toggle.x * pc.UNIT), round((toggle.y + 40) * pc.UNIT)
+            picture[y:y + face.shape[0], x:x + face.shape[1]] = face
+            Image.fromarray(picture).save(Path(masters) / "backdrop.loot_pd.png")
+            self.assertEqual([f.art for f in pc.check_folder(Path(masters), Path(folder)).findings], [338])
+
+    def test_no_face_on_disk_is_a_finding_not_a_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as empty, tempfile.TemporaryDirectory() as masters:
+            Image.fromarray(self.clean).save(Path(masters) / f"{BOOK}.png")
+            self.assertIn("no control of it could be compared", pc.check_folder(Path(masters), Path(empty)).failed[0].detail)
 
     def test_a_known_finding_does_not_fail_and_a_stale_row_is_noted(self) -> None:
         with mock.patch.dict(pc.KNOWN, {(BOOK, 271): "#1"}):
