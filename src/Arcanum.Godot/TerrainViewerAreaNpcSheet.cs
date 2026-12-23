@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.World;
@@ -134,7 +135,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The NPC's sheet pages from the stored fields of its map row (null with the reason in <see cref="_sheetNpcStatus"/>).</summary>
-    private AreaNpcSheetPages? BuildNpcSheet(AreaObjectRecord row, string entity)
+    private protected AreaNpcSheetPages? BuildNpcSheet(AreaObjectRecord row, string entity)
     {
         AreaNpcSheetPages? Refuse(string why) { _sheetNpcStatus = why; GD.Print($"ARC-UI-088 npc sheet refused: {why}"); return null; }
         var session = _areaSession!;
@@ -159,7 +160,7 @@ public partial class TerrainViewerApp
     private void OpenNpcSheet(AreaConversationHost host, string entity, int speaker) =>
         OpenNpcSheet(() => BuildNpcSheet(host, entity, speaker), entity);
 
-    private void OpenNpcSheet(Func<AreaNpcSheetPages?> build, string entity)
+    private protected void OpenNpcSheet(Func<AreaNpcSheetPages?> build, string entity)
     {
         if (!SheetActive || !WindowCanOpen(InterfaceMode.Character)) return;
         // The original's open refuses for a dead local PC (0x45D8D0 on the PC, CHW24).
@@ -172,6 +173,8 @@ public partial class TerrainViewerApp
         _sheetPanel!.SetPortrait(_sheetNpcPortrait is { } shown ? PortraitTexture(shown) : null);
         QuarantineWorld(); _quickKeys.Reset();
         _sheetNpc = npc; _sheetPanel.ReadOnly = true;
+        // ARC-UI-3364 (CHW28): tested once, at the open.
+        _sheetPanel.CycleShown = SheetCycleTarget(entity, next: true) is not null;
         if (!OpenWindowMode(InterfaceMode.Character, () => _sheetPanel!.Open(npc.View, npc.Skills, NpcSpells(), npc.Stats, npc.Tech, NpcSchemes()), () => { _sheetPanel!.CloseView(); ResetNpcSheet(); }))
         {
             ResetNpcSheet();
@@ -186,6 +189,24 @@ public partial class TerrainViewerApp
     private void ResetNpcSheet()
     {
         _sheetNpc = null;
-        if (_sheetPanel is not null) _sheetPanel.ReadOnly = false;
+        if (_sheetPanel is not null) { _sheetPanel.ReadOnly = false; _sheetPanel.CycleShown = false; }
+    }
+
+    /// <summary>ARC-UI-3364 (ledger CHW28): the follower an arrow of <paramref name="entity"/>'s sheet switches to, or null (no arrows). PROJECT: a follower with no body on the shown map has no sheet here and is passed by.</summary>
+    private protected string? SheetCycleTarget(string entity, bool next) =>
+        _areaSession is { } session ? AreaNpcSheetCycle.Step(session.QueryParty(), entity, next, candidate => SheetFollower(candidate) is { } speaker && !SpeakerDead(speaker)) : null;
+
+    private protected AreaSpeaker? SheetFollower(string entity) => _areaCompanions?.Companions.FirstOrDefault(companion => companion.Entity == entity)?.Speaker;
+
+    /// <summary>ARC-UI-3364 (0x55B0E0): an arrow was released: the sheet closes and opens for the previous or next follower, on the skills page. PROJECT: a follower whose sheet does not build leaves the sheet as it is
+    /// (the original closes before it opens).</summary>
+    private void SheetCycle(bool next)
+    {
+        if (!SheetOpen || _sheetNpc is not { } shown || SheetCycleTarget(shown.Entity, next) is not { } entity || SheetFollower(entity) is not { } speaker) return;
+        GD.Print($"ARC-UI-3364 sheet cycle next={next} from={shown.Entity} to={entity}");
+        var portrait = _sheetNpcPortrait;
+        if (BuildNpcSheet(speaker.Row, entity) is not { } pages) { _sheetNpcPortrait = portrait; RefreshAreaStatus(); return; }
+        EndSheet();
+        OpenNpcSheet(() => pages, entity);
     }
 }

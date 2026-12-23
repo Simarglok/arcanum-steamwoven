@@ -1,6 +1,7 @@
 using System.Text;
 using Arcanum.Data.Messages;
 using Arcanum.Presentation;
+using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -54,6 +55,36 @@ public sealed class AreaCharacterSheetArtTests
         Assert.AreEqual((255, 210, 0), AreaCharacterSheetArtLayout.Rgb(AreaSheetColour.Gold));
         Assert.AreEqual((0, 255, 0), AreaCharacterSheetArtLayout.Rgb(AreaSheetColour.Green));
         Assert.AreEqual((255, 0, 0), AreaCharacterSheetArtLayout.Rgb(AreaSheetColour.Red));
+    }
+
+    // ARC-UI-3364 (ledger CHW28): the follower arrows of the NPC sheet.
+    [TestMethod]
+    public void The_follower_arrows_stand_beside_the_portrait_clear_of_every_region_and_do_not_hold_the_look_back()
+    {
+        Assert.AreEqual((827, 126, 44), AreaCharacterSheetArtLayout.Cycle(next: false));
+        Assert.AreEqual((828, 461, 44), AreaCharacterSheetArtLayout.Cycle(next: true));
+        foreach (var next in new[] { false, true })
+        {
+            var (art, x, y) = AreaCharacterSheetArtLayout.Cycle(next);
+            CollectionAssert.Contains(AreaCharacterSheetArtLayout.AllArtNumbers.ToArray(), art);
+            CollectionAssert.DoesNotContain(AreaCharacterSheetArtLayout.ArtNumbers.ToArray(), art);
+            for (var dx = 0; dx < 12; dx++) for (var dy = 0; dy < 19; dy++) Assert.IsNull(AreaCharacterSheetArtLayout.RegionAt(x + dx, y + dy));
+        }
+    }
+
+    [TestMethod]
+    public void The_follower_cycle_takes_one_step_in_the_array_and_a_waiting_or_dead_follower_is_outside_it()
+    {
+        SessionCompanion Led(string entity, CompanionStanding standing = CompanionStanding.Following) => new(entity, standing, false, false, false);
+        var party = new SessionPartyState([Led("a"), Led("b"), Led("c")], [Led("w", CompanionStanding.Waiting)]);
+        string? Step(string shown, bool next, string? dead = null) => AreaNpcSheetCycle.Step(party, shown, next, entity => entity != dead);
+        CollectionAssert.AreEqual(new[] { "b", "c", "a" }, new[] { Step("a", true), Step("b", true), Step("c", true) });
+        CollectionAssert.AreEqual(new[] { "c", "a", "b" }, new[] { Step("a", false), Step("b", false), Step("c", false) });
+        Assert.AreEqual("c", Step("a", true, dead: "b"));
+        Assert.IsNull(Step("b", true, dead: "b"), "a dead follower's sheet has no arrows");
+        Assert.IsNull(Step("w", true), "a waiting follower's sheet has no arrows");
+        Assert.IsNull(Step("stranger", true));
+        Assert.IsNull(AreaNpcSheetCycle.Step(new([Led("a")], [Led("w", CompanionStanding.Waiting)]), "a", true, _ => true), "one follower in the array: no arrows");
     }
 
     [TestMethod]

@@ -1837,3 +1837,14 @@ With HD on, the frame round the doll and the two corner frames have the original
 | 1 | With HD on, open the inventory and look at the doll's frame. | The rim is equally thin all round, also beside the shield slot; the shadow right of the arches and under the frames is soft, with no black notches. | open |
 | 2 | Open a body or steal from someone and press both doll buttons. | The same on the hero's side and, smaller, on the other side; the groove between the arches and the corner frames is dark there. | open |
 | 3 | Do the same in a merchant's barter window. | The same as in step 2. | open |
+
+## ARC-UI-3364 — follower arrows on the NPC sheet (2026-12-23)
+
+Travel with at least two followers.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Open a follower's character sheet (right click on the portrait, Character Sheet) and press the arrows left and right of the portrait and name. | The sheet of the previous or next follower opens on the skills page, without a click sound; past the last one it starts again from the first. | open |
+| 2 | Point at an arrow and hold it pressed. | The arrow lights up under the pointer and goes in while pressed. | open |
+| 3 | Tell one follower to wait and open its sheet, or travel with one follower only. | The sheet has no arrows. | open |
+| 4 | Turn the HD interface off and repeat step 1. | The same with the original's arrows. | open |
