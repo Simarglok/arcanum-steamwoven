@@ -14,6 +14,8 @@ public sealed class Knockback
     public required string Target { get; init; }
     public required CellCoord From { get; init; }
     public required CellCoord Destination { get; init; }
+    /// <summary>ARC-MAGIC-5394: the object the push came from (slot 3 of the original's goal frame: the magic-tech run's parent), whom the collision damage credits; null for a push from a bare location.</summary>
+    public string? Source { get; init; }
     /// <summary>The table's handle of the push's run: an end or a step of another run of the same object is not this push's.</summary>
     public GoalHandle? Handle { get; init; }
     /// <summary>The 10-pixel line from the pushed object's tile to the destination, built at the goal's third node; null before it.</summary>
@@ -52,8 +54,8 @@ public interface IAreaKnockbackViewer
     /// <summary>Puts the object on <paramref name="tile"/>, its body sliding there over <paramref name="ms"/> milliseconds from <paramref name="nowMs"/> on the world clock of the step.</summary>
     /// <remarks>False when the body could not be put there (a companion's walk refused the jump): the push ends where the object stands (<see cref="KnockbackOutcome.Interrupted"/>, no collision damage).</remarks>
     bool Slide(string target, CellCoord tile, int ms, long nowMs);
-    /// <summary>The collision damage of a blocked step (normal and fatigue, each rolled 1 to <paramref name="maximum"/>, GT61), applied to the object with no attacker.</summary>
-    void Bump(string target, int maximum);
+    /// <summary>The collision damage of a blocked step (normal and fatigue, each rolled 1 to <paramref name="maximum"/>, GT61), applied to the object with no attacker; <paramref name="credit"/> is the damage's credit object (experience and killer, ARC-MAGIC-5394), the push's source or null.</summary>
+    void Bump(string target, int maximum, string? credit);
 }
 
 /// <summary>
@@ -102,9 +104,11 @@ public sealed class AreaKnockbackHost : IAiKnockbackWorld, IGoalStepHost
     /// <summary>
     /// The starter 0x434E80 for the AGoal component 43 (0x4514E0): the object <paramref name="target"/> is pushed away from the <paramref name="source"/> tile. Nothing starts, and false answers, when the object cannot be
     /// pushed here, the push leaves the map, or the table refuses (dying, a knockback underway, the table full). The run's first step is 5 animation milliseconds later.
+    /// ARC-MAGIC-5394: <paramref name="credit"/> is the source object the original keeps in the goal frame (the hero is <see cref="SessionSpellCaster.Hero"/>), whom the collision damage credits; null for a push from a bare location.
+    /// The push is not saved while it slides, so neither is its source.
     /// </summary>
     [OriginalFunction(0x434E80, OriginalFunctionScope.Partial)]
-    public bool Start(string target, CellCoord source)
+    public bool Start(string target, CellCoord source, string? credit = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (_viewer.Tile(target) is not { } from) return false;
@@ -116,7 +120,7 @@ public sealed class AreaKnockbackHost : IAiKnockbackWorld, IGoalStepHost
         if (_slides.TryGetValue(target, out var old) && (started.Started || old.Handle is not { } oldHandle || !_session.QueryGoals().TryGet(oldHandle, out var oldRun) || oldRun.Done))
             Finish(old, KnockbackOutcome.Interrupted, 0);
         if (!started.Started) return false;
-        _slides[target] = new Knockback { Target = target, From = from, Destination = destination, Handle = started.Handle };
+        _slides[target] = new Knockback { Target = target, From = from, Destination = destination, Source = credit, Handle = started.Handle };
         return true;
     }
 
@@ -202,7 +206,7 @@ public sealed class AreaKnockbackHost : IAiKnockbackWorld, IGoalStepHost
             case KnockbackTickKind.Blocked:
                 _outcome[target] = (KnockbackOutcome.Blocked, tick.StepsLeft);
                 // The collision damage runs the damage path, which can stun, knock down or kill; their starts end this very run (GT62), the step's close sees it done.
-                _viewer.Bump(target, KnockbackRules.BumpMaximum(tick.StepsLeft));
+                _viewer.Bump(target, KnockbackRules.BumpMaximum(tick.StepsLeft), slide.Source);
                 return false;
             case KnockbackTickKind.OffMap:
                 _outcome[target] = (KnockbackOutcome.OffMap, 0);

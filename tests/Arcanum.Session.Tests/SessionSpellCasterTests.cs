@@ -164,6 +164,7 @@ public sealed partial class SessionSpellCasterTests
         Assert.AreEqual(SessionSpellCaster.Hero, push.Object);
         var hero = caster.Facts(SessionSpellCaster.Hero)!.Location;
         Assert.AreEqual((unchecked((int)hero.X), unchecked((int)hero.Y)), (push.Value, push.Detail), "the source object's location");
+        Assert.AreEqual(SessionSpellCaster.Hero, push.Actor, "the run's parent, whom the push's collision damage credits (0x434E80)");
         Assert.AreEqual(1, caster.Log.Count(e => e.Kind == SpellCastEventKind.ComponentNotReady), "knock-down 62 is still not ready");
     }
 
