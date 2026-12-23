@@ -1,4 +1,5 @@
 using Arcanum.Data.Content;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.World;
 using Arcanum.Session.Launcher;
@@ -16,12 +17,20 @@ public partial class ViewerToolsApp
         string[] Lines() => [.. _launcherPanel!.LinesForSelfTest()];
         var home = System.IO.Path.Combine(directory, "steam-home");
         var platform = new SteamPlatform(GameFolderPlatformKind.MacOS, home, null, () => null);
-        string? opened = null, copied = null, picked = null;
+        string? opened = null, copied = null;
+        System.Threading.ManualResetEventSlim? holdImport = null;
+        var imports = 0;
         _launcherSteamPlatformForSelfTest = platform;
         _launcherOpenUriForSelfTest = uri => { opened = uri; return true; };
         _launcherClipboardForSelfTest = text => copied = text;
-        _launcherSteamPickForSelfTest = source => picked = source;
-        _launcherImporterForSelfTest = () => new SteamDepotImporter(new SteamImportOptions { MinimumBytes = 1, FreeSpace = _ => long.MaxValue, VerifyArchives = (_, _, _) => null, OpenContent = _ => null });
+        _launcherSteamWatchForSelfTest = new SteamWatchOptions { PollInterval = TimeSpan.FromMilliseconds(20), SettlePeriod = TimeSpan.FromMilliseconds(200) };
+        _launcherImporterForSelfTest = () => new SteamDepotImporter(new SteamImportOptions { MinimumBytes = 1, FreeSpace = _ => long.MaxValue, 
+            VerifyArchives = (_, progress, cancel) =>
+            {
+                // Only the import passes a progress callback; it is held so the busy screen can be looked at.
+                if (progress is not null && holdImport is { } wait) { System.Threading.Interlocked.Increment(ref imports); progress(0, 1); wait.Wait(cancel); }
+                return null;
+            }, OpenContent = _ => null });
         try
         {
             await start(true);
@@ -32,30 +41,72 @@ public partial class ViewerToolsApp
             _launcherPanel.SteamConsoleForSelfTest();
             require(opened == "steam://open/console" && Lines()[5] == "Asked Steam to open its console.", "the console is asked for: " + Lines()[5]);
             _launcherPanel.SteamCopyForSelfTest();
+            var shots = System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_STEAM_SHOTS");
+            await SteamShot(shots, "waiting", require);
             require(copied == "download_depot 500810 500811" && Lines()[5].StartsWith("Copied", StringComparison.Ordinal), "the command is copied: " + copied);
             _launcherPanel.SteamImportRequestForSelfTest();
-            require(picked is null && Lines()[5].StartsWith("No downloaded depot was found", StringComparison.Ordinal), "no download is said: " + Lines()[5]);
+            require(!_launcher!.Busy && Lines()[5].StartsWith("No downloaded depot was found", StringComparison.Ordinal), "no download is said: " + Lines()[5]);
+            require(Lines()[17] == "Copy into: " + SteamDepot.DefaultTarget(platform), "the usual folder is named: " + Lines()[17]);
+            async Task Until(Func<bool> done, string what)
+            {
+                for (var frames = 0; !done(); frames++)
+                {
+                    require(frames < 1200, what + ": " + string.Join(" | ", Lines()));
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+            }
+            await Until(() => Lines()[16] == "Steam status: Waiting for the download to start in Steam.", "the watch waits");
 
+            // Steam writes the depot while the watch looks; the player presses nothing more (ARC-DEV-3519).
             var depot = SteamDepot.Candidates(platform)[0];
-            foreach (var name in new[] { "tig.dat", "arcanum1.dat", "arcanum2.dat", "modules/Arcanum.dat" })
+            var game = System.IO.Path.Combine(depot, "Arcanum");
+            System.IO.Directory.CreateDirectory(System.IO.Path.Combine(game, "modules"));
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(game, "tig.dat"), [1, 2, 3]);
+            await Until(() => _launcher.SteamStage == SteamInstallStage.Downloading, "the download is seen");
+            require(Lines()[5].Length == 0, "the remark that nothing was found is gone: " + Lines()[5]);
+            if (!string.IsNullOrEmpty(shots))
             {
-                var path = System.IO.Path.Combine(depot, name);
-                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-                System.IO.File.WriteAllBytes(path, [1, 2, 3]);
+                // A sparse file, so the picture shows a size like a real download's; it is gone before the import.
+                var part = System.IO.Path.Combine(game, "part.tmp");
+                using (var big = System.IO.File.Create(part)) big.SetLength(412L * 1024 * 1024);
+                await Until(() => Lines()[16].Contains(" 412 of", StringComparison.Ordinal), "the size is shown");
+                await SteamShot(shots, "downloading", require);
+                System.IO.File.Delete(part);
             }
-            _launcherPanel.SteamImportRequestForSelfTest();
-            require(picked == depot, "the downloaded depot is found: " + picked);
+            for (var frame = 0; frame < 60; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(!_launcher.Busy && _launcher.SteamStage == SteamInstallStage.Downloading, "an unfinished download is not imported: " + Lines()[16]);
             var target = System.IO.Path.Combine(directory, "from-steam");
-            _launcherPanel.SteamImportForSelfTest(depot, target);
-            require(_launcher is { Busy: true, CanPlay: false } && !_launcherPanel.PlayEnabledForSelfTest && _launcherPanel.CancelTextForSelfTest() == "Cancel copying",
-                "while copying Play is off and Cancel shows: " + string.Join(" | ", Lines()));
-            for (var frames = 0; _launcher!.Busy; frames++)
+            _launcherPanel.SteamTargetForSelfTest(target);
+            require(Lines()[17] == "Copy into: " + target, "another folder is chosen: " + Lines()[17]);
+            var hold = new System.Threading.ManualResetEventSlim();
+            var seen = new List<SteamInstallStage>();
+            holdImport = hold;
+            foreach (var name in new[] { "arcanum1.dat", "arcanum2.dat", "modules/Arcanum.dat" }) System.IO.File.WriteAllBytes(System.IO.Path.Combine(game, name), [1, 2, 3]);
+            try
             {
-                require(frames < 1200, "the copy did not end: " + string.Join(" | ", Lines()));
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await Until(() => { if (seen.Count == 0 || seen[^1] != _launcher.SteamStage) seen.Add(_launcher.SteamStage); return _launcher.Busy; }, "the finished download is imported by itself");
+                require(seen.Contains(SteamInstallStage.Found), "the finished download was shown as found: " + string.Join(", ", seen));
+                require(_launcher is { Busy: true, CanPlay: false } && !_launcherPanel.PlayEnabledForSelfTest && _launcherPanel.CancelTextForSelfTest() == "Cancel copying",
+                    "while copying Play is off and Cancel shows: " + string.Join(" | ", Lines()));
+                await Until(() => System.Threading.Volatile.Read(ref imports) == 1, "the import runs");
+                _launcherPanel.SteamImportRequestForSelfTest();
+                _launcherPanel.SteamSourceForSelfTest(depot);
+                require(_launcher.Import?.Target == target && imports == 1, $"the button starts no second import: {imports}");
+                await SteamShot(shots, "importing", require);
             }
-            require(_launcher is { CanPlay: true } && _launcher.Folder?.Path == target && Lines()[14] == "Steam steps: hidden"
-                    && Lines()[5].StartsWith("Copied the Steam download into", StringComparison.Ordinal), "the copied folder is chosen: " + string.Join(" | ", Lines()));
+            finally { hold.Set(); }
+            await Until(() => !_launcher.Busy, "the copy did not end");
+            require(_launcher is { CanPlay: true, SteamStage: SteamInstallStage.Done } && _launcher.Folder?.Path == target && Lines()[14] == "Steam steps: shown"
+                    && Lines()[16].StartsWith("Steam status: The game folder is now " + target, StringComparison.Ordinal), "the copied folder is chosen: " + string.Join(" | ", Lines()));
+            await SteamShot(shots, "done", require);
+            require(System.IO.File.Exists(System.IO.Path.Combine(game, "tig.dat")), "the download is left as it was");
+            for (var frame = 0; frame < 60; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(imports == 1 && _launcher.SteamStage == SteamInstallStage.Done, "the watch ended with the import");
+            // Copying the command again watches again; the same download is one from before now and waits for the button.
+            _launcherPanel.SteamCopyForSelfTest();
+            await Until(() => Lines()[16].StartsWith("Steam status: A download from before", StringComparison.Ordinal), "the earlier download is offered");
+            await SteamShot(shots, "found", require);
+            require(imports == 1, "an earlier download is not imported unasked");
             await play();
             require(started()?.GameRoot is { } root && System.IO.Path.GetFullPath(root) == target && LauncherSettingsFile.Load(settingsPath).Settings.GameRoot == root,
                 "Play opens and stores the copied folder: " + started()?.GameRoot);
@@ -63,8 +114,22 @@ public partial class ViewerToolsApp
         finally
         {
             (_launcherSteamPlatformForSelfTest, _launcherOpenUriForSelfTest, _launcherClipboardForSelfTest) = (null, null, null);
-            (_launcherSteamPickForSelfTest, _launcherImporterForSelfTest) = (null, null);
+            (_launcherSteamWatchForSelfTest, _launcherImporterForSelfTest) = (null, null);
         }
+    }
+
+    /// <summary>With <c>ARC_LAUNCHER_STEAM_SHOTS</c> (a folder) writes the screen at 1280x800, for the owner's composite.</summary>
+    private async Task SteamShot(string? folder, string name, Action<bool, string> require)
+    {
+        if (string.IsNullOrEmpty(folder)) return;
+        var window = (SubViewport)GetViewport();
+        var was = window.Size;
+        window.Size = new(1280, 800);
+        for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        using var image = window.GetTexture().GetImage();
+        require(image.SavePng(System.IO.Path.Combine(folder, name + ".png")) == Error.Ok, "the Steam panel screenshot was not written");
+        window.Size = was;
     }
 
     /// <summary>The steps take the help text's place, so the whole screen still fits 1280x800 (ARC-UI-3432).</summary>

@@ -2,7 +2,7 @@ using Arcanum.Data.Content;
 
 namespace Arcanum.Session.Launcher;
 
-/// <summary>The machine facts <see cref="SteamDepot"/> reads: the platform, the home folder (macOS), the Windows 32-bit program folder
+/// <summary>The machine facts <see cref="SteamDepot"/> reads: the platform, the player's home folder, the Windows 32-bit program folder
 /// and the reader of Steam's install folder in the Windows registry (null when absent). Tests pass a synthetic one.</summary>
 public sealed record SteamPlatform(GameFolderPlatformKind Kind, string? Home, string? ProgramFilesX86, Func<string?> InstallPath)
 {
@@ -10,7 +10,7 @@ public sealed record SteamPlatform(GameFolderPlatformKind Kind, string? Home, st
     public static SteamPlatform Current()
     {
         if (OperatingSystem.IsWindows())
-            return new(GameFolderPlatformKind.Windows, null, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), SteamLibraries.WindowsInstallPath);
+            return new(GameFolderPlatformKind.Windows, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), SteamLibraries.WindowsInstallPath);
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         return new(OperatingSystem.IsMacOS() ? GameFolderPlatformKind.MacOS : GameFolderPlatformKind.Other,
             string.IsNullOrEmpty(home) ? null : home, null, static () => null);
@@ -21,8 +21,8 @@ public sealed record SteamPlatform(GameFolderPlatformKind Kind, string? Home, st
 /// ARC-DEV-3515: the player's own Steam copy of Arcanum (app 500810, a Windows release with one depot, 500811). The player downloads
 /// that depot with the Steam client's console (<see cref="ConsoleCommand"/>); Steam writes it to
 /// <c>steamapps/content/app_500810/depot_500811</c> under its own folder (on macOS inside the client's <c>Steam.AppBundle</c>). This
-/// class only names the command and looks at that fixed list of folders; it reads no Steam settings or account file and never asks
-/// for or holds a credential.
+/// class only names the command and looks at that list of folders and at the same place in each library folder Steam's list names
+/// (<see cref="SteamLibraries"/>, the only Steam file read); it reads no Steam account file and never asks for or holds a credential.
 /// </summary>
 public static class SteamDepot
 {
@@ -40,20 +40,22 @@ public static class SteamDepot
     private static readonly string[] MacBundle = ["Library", "Application Support", "Steam", "Steam.AppBundle", "Steam", "Contents", "MacOS"];
     private static readonly string[] MacPlain = ["Library", "Application Support", "Steam"];
 
-    /// <summary>The fixed folders the downloaded depot may be in, in the order they are tried, each once. Windows: under the Steam
+    /// <summary>The folders the downloaded depot may be in, in the order they are tried, each once; each Steam folder is followed by its
+    /// libraries. Windows: under the Steam
     /// folder of the registry, then under <c>Program Files (x86)\Steam</c>. macOS: under the client's bundle, under the Steam data
     /// folder, then under a Windows Steam in each CrossOver bottle. Elsewhere none.</summary>
     public static IReadOnlyList<string> Candidates(SteamPlatform platform)
     {
         ArgumentNullException.ThrowIfNull(platform);
         var candidates = new List<string>();
-        void Add(string? steamFolder)
+        void Add(string? steamFolder, string? bottle = null)
         {
-            if (!Admissible(steamFolder)) return;
             // A relative folder (a damaged registry value) would resolve against the working folder, so it is not looked at.
-            if (!Path.IsPathFullyQualified(steamFolder!)) return;
-            var full = Path.GetFullPath(Path.Combine([steamFolder!, .. ContentParts]));
-            if (!candidates.Contains(full, StringComparer.OrdinalIgnoreCase)) candidates.Add(full);
+            foreach (var library in SteamLibraries.Folders(steamFolder, bottle))
+            {
+                var full = Path.GetFullPath(Path.Combine([library, .. ContentParts]));
+                if (!candidates.Contains(full, StringComparer.OrdinalIgnoreCase)) candidates.Add(full);
+            }
         }
         try
         {
@@ -70,7 +72,7 @@ public static class SteamDepot
                     var bottles = Path.Combine(platform.Home!, "Library", "Application Support", "CrossOver", "Bottles");
                     if (!Directory.Exists(bottles)) break;
                     foreach (var bottle in Directory.EnumerateDirectories(bottles).Order(StringComparer.Ordinal).Take(GameFolderLocator.MaxBottles))
-                        Add(Path.Combine(bottle, "drive_c", "Program Files (x86)", "Steam"));
+                        Add(Path.Combine(bottle, "drive_c", "Program Files (x86)", "Steam"), bottle);
                     break;
             }
         }
@@ -88,6 +90,28 @@ public static class SteamDepot
         var ready = existing.Where(folder => GameFolderLocator.Check(folder).Ready).ToArray();
         return ready.Length > 1 ? ready.OrderByDescending(Bytes).First() : ready.FirstOrDefault() ?? existing.FirstOrDefault();
     }
+
+    /// <summary>Where a download is copied when the player names no folder: <c>Applications/Arcanum</c> (macOS) or <c>Games/Arcanum</c> in
+    /// the player's home folder, or the first of <c>Arcanum Steam</c>, <c>Arcanum Steam 2</c>… beside it when that holds files (another
+    /// installation is never written into). Null without a home folder or a free name.</summary>
+    public static string? DefaultTarget(SteamPlatform platform)
+    {
+        ArgumentNullException.ThrowIfNull(platform);
+        if (!Admissible(platform.Home) || !Path.IsPathFullyQualified(platform.Home!)) return null;
+        var parent = Path.Combine(platform.Home!, platform.Kind == GameFolderPlatformKind.MacOS ? "Applications" : "Games");
+        try
+        {
+            for (var i = 0; i < MaxTargetNames; i++)
+            {
+                var folder = Path.Combine(parent, i == 0 ? "Arcanum" : i == 1 ? "Arcanum Steam" : "Arcanum Steam " + i);
+                if (!File.Exists(folder) && (!Directory.Exists(folder) || !Directory.EnumerateFileSystemEntries(folder).Any())) return folder;
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+        return null;
+    }
+
+    private const int MaxTargetNames = 10;
 
     private static long Bytes(string folder)
     {

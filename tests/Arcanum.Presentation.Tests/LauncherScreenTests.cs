@@ -189,7 +189,8 @@ public sealed class LauncherScreenTests
         Assert.IsFalse(screen.SteamGuideOpen);
         screen.ToggleSteamGuide();
         Assert.IsTrue(screen.SteamGuideOpen);
-        StringAssert.Contains(LauncherScreen.SteamGuideText, "Depot download complete");
+        StringAssert.Contains(LauncherScreen.SteamGuideText, "Keep this screen open");
+        Assert.AreEqual((SteamInstallStage.Waiting, false), (screen.SteamStage, screen.SteamFailed));
         screen.SteamCommandCopied();
         StringAssert.Contains(screen.Notice!, "download_depot 500810 500811");
         screen.SteamConsoleOpened(false);
@@ -207,24 +208,50 @@ public sealed class LauncherScreenTests
         screen.ToggleSteamGuide();
         Assert.IsTrue(screen.SteamGuideOpen, "the steps stay while copying");
         screen.SteamImportProgress(new(SteamImportStage.Copying, 3, 74, 5 * 1024 * 1024, 100 * 1024 * 1024, "arcanum1.dat"));
-        Assert.AreEqual("Copying the game files… 3/74 files, 5/100 MB", screen.Notice);
+        Assert.AreEqual("Copying the game files… 3/74 files, 5/100 MB", screen.SteamStatus);
 
         screen.SteamImportDone(new(SteamImportStatus.Incomplete, "5 of about 100 MB are there"));
         Assert.AreEqual(detected, screen.Folder!.Path, "an unfinished download leaves the folder as it was");
-        StringAssert.Contains(screen.Notice!, "The download is not complete (5 of about 100 MB are there)");
-        Assert.IsFalse(screen.Notice!.Contains("Files may be left", StringComparison.Ordinal), "nothing was written");
+        Assert.IsTrue(screen.SteamFailed);
+        StringAssert.Contains(screen.SteamStatus, "The download is not complete (5 of about 100 MB are there)");
+        Assert.IsFalse(screen.SteamStatus.Contains("Files may be left", StringComparison.Ordinal), "nothing was written");
         screen.BeginSteamImport("depot", "partly");
         screen.SteamImportDone(new(SteamImportStatus.Cancelled, Partial: true));
-        StringAssert.Contains(screen.Notice!, "Files may be left in partly");
+        StringAssert.Contains(screen.SteamStatus, "Files may be left in partly");
         Assert.IsTrue(screen.SteamGuideOpen && screen.CanPlay);
 
         var copied = Game(Path.Combine(_root, "copied"));
         screen.BeginSteamImport("depot", copied);
         screen.SteamImportDone(new(SteamImportStatus.Imported, null, GameFolderLocator.Check(copied)));
         Assert.IsFalse(screen.Busy);
-        Assert.IsFalse(screen.SteamGuideOpen);
-        Assert.AreEqual($"Copied the Steam download into {copied}; the folder is chosen. Press Play to start.", screen.Notice);
+        Assert.AreEqual((SteamInstallStage.Done, false), (screen.SteamStage, screen.SteamFailed));
+        Assert.AreEqual($"The game folder is now {copied} (not the verified 1.0.7.4 executable; the game may differ). Press Play to start.", screen.SteamStatus);
         Assert.AreEqual(copied, screen.Play()!.GameRoot);
+    }
+
+    /// <summary>ARC-DEV-3519: what the watch of Steam's folders sees, in words; it says nothing while the panel is hidden or a copy runs.</summary>
+    [TestMethod]
+    public void The_watch_of_the_Steam_download_is_a_status_line()
+    {
+        var screen = new LauncherScreen(Read(LauncherSettings.Defaults), GameFolderStartup.Resolve(LauncherSettings.Defaults, Mac()), LauncherShowReason.FirstRun);
+        var downloading = new SteamWatchReport(SteamWatchState.Downloading, "depot", 300L * 1024 * 1024);
+        Assert.IsFalse(screen.SteamWatched(downloading), "the panel is hidden");
+        screen.ToggleSteamGuide();
+        Assert.IsFalse(screen.SteamWatched(new(SteamWatchState.Waiting)), "nothing new to draw");
+        screen.SteamDownloadNotFound(["first"]);
+        Assert.IsTrue(screen.SteamWatched(downloading));
+        Assert.IsNull(screen.Notice, "the remark that nothing was found is out of date");
+        Assert.AreEqual((SteamInstallStage.Downloading, "Steam is downloading: 300 of about 1144 MB."), (screen.SteamStage, screen.SteamStatus));
+        Assert.IsFalse(screen.SteamWatched(downloading));
+        Assert.IsTrue(screen.SteamWatched(downloading with { Quiet = true }));
+        StringAssert.Contains(screen.SteamStatus, "Nothing has changed for a while");
+        screen.SteamWatched(new(SteamWatchState.Earlier, "old depot", 1));
+        StringAssert.Contains(screen.SteamStatus, "A download from before is in old depot.");
+        screen.SteamWatched(new(SteamWatchState.Settled, "depot", 1));
+        Assert.AreEqual((SteamInstallStage.Found, "Found the finished download. Checking it…"), (screen.SteamStage, screen.SteamStatus));
+        Assert.IsTrue(screen.BeginSteamImport("depot", "target"));
+        Assert.IsFalse(screen.SteamWatched(downloading), "the copy's own progress stands");
+        Assert.AreEqual(SteamInstallStage.Importing, screen.SteamStage);
     }
 
     /// <summary>ARC-DEV-069: the game data (prototype files) being prepared on the first Play: the screen is busy like during an unpack, shows the

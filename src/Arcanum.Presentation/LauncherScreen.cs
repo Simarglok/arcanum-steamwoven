@@ -7,6 +7,9 @@ namespace Arcanum.Presentation;
 /// <summary>Why the launcher screen shows before the main menu (owner decision 2026-10-28, ARC-RES-074 question 2 A).</summary>
 public enum LauncherShowReason { None, Requested, FirstRun, FolderGone, InstallationChanged, ShowAtStart }
 
+/// <summary>ARC-DEV-3519: the stages of the installation from Steam, in order.</summary>
+public enum SteamInstallStage { Waiting, Downloading, Found, Importing, Done }
+
 /// <summary>
 /// ARC-UI-014: the launcher screen of a start without command-line inputs (research ARC-RES-074 task 2), Godot-free. It shows on the
 /// first run (no stored folder, or a settings file this build cannot use), when the stored folder is no longer a game folder, when the
@@ -55,7 +58,7 @@ public sealed class LauncherScreen
     public (string Installer, string Target)? Install { get; private set; }
     /// <summary>ARC-DEV-3515: the Steam download being copied and its target folder; null when none is.</summary>
     public (string Source, string Target)? Import { get; private set; }
-    /// <summary>ARC-DEV-3515: the steps of "Install from Steam…" are shown (instead of the help text).</summary>
+    /// <summary>ARC-DEV-3515: the panel of "Install from Steam…" is shown (instead of the help text).</summary>
     public bool SteamGuideOpen { get; private set; }
     public bool FileUsable => FileStatus is LauncherSettingsReadStatus.Missing or LauncherSettingsReadStatus.Read or LauncherSettingsReadStatus.Invalid;
     public string? Notice { get; private set; }
@@ -183,19 +186,74 @@ public sealed class LauncherScreen
         else Notice = Describe(result, target);
     }
 
-    /// <summary>ARC-DEV-3515: the steps of "Install from Steam…" in order; they name nothing of the player's account.</summary>
+    /// <summary>ARC-DEV-3515, ARC-DEV-3519: what the player does for "Install from Steam…"; it names nothing of the player's account.</summary>
     public static string SteamGuideText =>
         "Install from your own Steam copy (Steam running, signed in to the account that owns Arcanum):\n"
-        + "1. Press \"Open the Steam console\". If no console shows, quit Steam and start it with the -console option.\n"
-        + "2. Press \"Copy command\", paste it into the console and press Enter. Steam downloads about 1.2 GB.\n"
-        + "3. Wait for \"Depot download complete\", then press \"Import the download…\" and pick a new or empty folder.";
+        + "1. Open the Steam console. If no console shows, quit Steam and start it with the -console option.\n"
+        + "2. Copy the command, paste it into the console and press Enter. Steam downloads about 1.2 GB.\n"
+        + "Keep this screen open: it notices the finished download, copies it into the folder below and chooses it.";
 
-    /// <summary>"Install from Steam…" shows the steps, or hides them.</summary>
+    /// <summary>ARC-DEV-3519: where the installation from Steam is (the marked stage of the panel).</summary>
+    public SteamInstallStage SteamStage { get; private set; }
+    /// <summary>The status line of the Steam panel: the stage in words, or why an import was refused.</summary>
+    public string SteamStatus { get; private set; } = "";
+    /// <summary>The status line names a refusal or a failure.</summary>
+    public bool SteamFailed { get; private set; }
+    /// <summary>The folder a download is copied into; null when none could be named (the player is asked then).</summary>
+    public string? SteamTarget { get; private set; }
+
+    /// <summary>"Install from Steam…" shows the panel, or hides it.</summary>
     public void ToggleSteamGuide()
     {
         if (Busy) return;
         SteamGuideOpen = !SteamGuideOpen;
         Notice = null;
+        SteamSay(SteamInstallStage.Waiting, SteamWaiting);
+    }
+
+    private const string SteamWaiting = "Waiting for the download to start in Steam.";
+
+    /// <summary>The status line; true when it changed.</summary>
+    private bool SteamSay(SteamInstallStage stage, string status, bool failed = false)
+    {
+        var changed = (SteamStage, SteamStatus, SteamFailed) != (stage, status, failed);
+        (SteamStage, SteamStatus, SteamFailed) = (stage, status, failed);
+        return changed;
+    }
+
+    public void SetSteamTarget(string? target) { if (!Busy) SteamTarget = target; }
+
+    /// <summary>There is no folder to copy into: the player has to name one.</summary>
+    public void SteamTargetMissing()
+    {
+        if (Busy) return;
+        SteamSay(SteamInstallStage.Found, "Found the finished download.");
+        Notice = "Press \"Change…\" and pick a new or empty folder to copy the game into, then \"Import the download\".";
+    }
+
+    /// <summary>ARC-DEV-3519: a look at Steam's download folders in words; true when the screen changed.</summary>
+    public bool SteamWatched(SteamWatchReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        if (Busy || !SteamGuideOpen) return false;
+        var stage = SteamStage;
+        var changed = report.State switch
+        {
+            SteamWatchState.Waiting => SteamSay(SteamInstallStage.Waiting, SteamWaiting),
+            SteamWatchState.Earlier => SteamSay(SteamInstallStage.Found, $"A download from before is in {report.Depot}. Press \"Import the download\" to use it."),
+            SteamWatchState.Downloading => SteamSay(SteamInstallStage.Downloading,
+                $"Steam is downloading: {report.Bytes / (1024 * 1024)} of about {SteamDepot.ManifestBytes / (1024 * 1024)} MB."
+                + (report.Quiet ? " Nothing has changed for a while; look at the Steam console." : "")),
+            _ => SteamSay(SteamInstallStage.Found, "Found the finished download. Checking it…"),
+        };
+        if (stage != SteamStage) Notice = null; // an older remark (a download not found, a copied command) is out of date
+        return changed;
+    }
+
+    /// <summary>The watch ended by an error; the button still works.</summary>
+    public void SteamWatchFailed()
+    {
+        if (!Busy) SteamSay(SteamInstallStage.Waiting, "The download cannot be watched. When the console says \"Depot download complete\", press \"Import the download\".", failed: true);
     }
 
     public void SteamConsoleOpened(bool opened)
@@ -217,7 +275,7 @@ public sealed class LauncherScreen
         ArgumentNullException.ThrowIfNull(looked);
         if (Busy) return;
         Notice = "No downloaded depot was found" + (looked.Count > 0 ? " (looked in " + string.Join("; ", looked) + ")" : "")
-                 + ". Finish the download first, or press \"Choose the downloaded folder…\" and pick the folder the console names.";
+                 + ". Finish the download first, or press \"My download is somewhere else…\" and pick the folder the console names.";
     }
 
     /// <summary>ARC-DEV-3515: the copy of the download <paramref name="source"/> into <paramref name="target"/> starts; false (and nothing
@@ -229,7 +287,8 @@ public sealed class LauncherScreen
         if (Busy) return false;
         Busy = true;
         Import = (source, target);
-        Notice = "Checking the download…";
+        Notice = null;
+        SteamSay(SteamInstallStage.Importing, "Checking the download…");
         return true;
     }
 
@@ -237,11 +296,11 @@ public sealed class LauncherScreen
     {
         ArgumentNullException.ThrowIfNull(progress);
         if (!Busy || Import is null) return;
-        Notice = Describe(progress);
+        SteamSay(SteamInstallStage.Importing, Describe(progress));
     }
 
-    /// <summary>The copy ended: a checked folder becomes the folder Play opens (the steps close); anything else is named in words and
-    /// leaves the folder as it was.</summary>
+    /// <summary>The copy ended: a checked folder becomes the folder Play opens, and the status line names it and its executable; anything
+    /// else is named in words and leaves the folder as it was.</summary>
     public void SteamImportDone(SteamImportResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -251,10 +310,11 @@ public sealed class LauncherScreen
         if (result.Succeeded && result.Folder is { Ready: true } folder)
         {
             UseFolder(folder);
-            SteamGuideOpen = false;
-            Notice = $"Copied the Steam download into {folder.Path}; the folder is chosen. Press Play to start.";
+            SteamSay(SteamInstallStage.Done, $"The game folder is now {folder.Path} ("
+                + (folder.Identity is { VerifiedRelease: true } ? "the verified 1.0.7.4 executable" : "not the verified 1.0.7.4 executable; the game may differ")
+                + "). Press Play to start.");
         }
-        else Notice = Describe(result, target);
+        else SteamSay(SteamInstallStage.Importing, Describe(result, target) + " \"Copy command\" waits for the download again.", failed: true);
     }
 
     /// <summary>ARC-DEV-069: Play found no prototype files in the folder and the game data starts to be prepared from the player's own

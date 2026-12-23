@@ -77,14 +77,16 @@ public partial class LauncherPanel : CanvasLayer
     /// <summary>The installer file and the empty folder to unpack into were picked.</summary>
     public event Action<string, string>? InstallChosen;
     public event Action? CancelInstallRequested;
-    /// <summary>ARC-DEV-3515: "Install from Steam…" shows or hides its steps.</summary>
+    /// <summary>ARC-DEV-3515: "Install from Steam…" shows or hides its panel.</summary>
     public event Action? SteamGuideRequested;
     public event Action? SteamConsoleRequested;
     public event Action? SteamCopyRequested;
-    /// <summary>"Import the download…" pressed; the host finds the downloaded depot, then calls <see cref="PickSteamTarget"/>.</summary>
+    /// <summary>"Import the download" pressed; the host finds the downloaded depot and copies it.</summary>
     public event Action? SteamImportRequested;
-    /// <summary>The downloaded folder and the new or empty folder to copy it into were picked.</summary>
-    public event Action<string, string>? SteamImportChosen;
+    /// <summary>The downloaded folder was picked ("My download is somewhere else…").</summary>
+    public event Action<string>? SteamSourceChosen;
+    /// <summary>ARC-DEV-3519: the new or empty folder to copy into was picked.</summary>
+    public event Action<string>? SteamTargetChosen;
     public event Action? PlayRequested;
     public event Action? ResetRequested;
     public event Action? QuitRequested;
@@ -325,9 +327,7 @@ public partial class LauncherPanel : CanvasLayer
             _cancelInstall.Visible = screen.Busy;
             _cancelInstall.Text = screen.CancelText;
             foreach (var button in _candidates.GetChildren().OfType<Button>()) button.Disabled = screen.Busy;
-            _notice.Text = screen.Notice ?? "";
-            _notice.Visible = _notice.Text.Length > 0;
-            RenderSteam(screen);
+            RenderSteam(screen); // the notice too
             RenderHd();
         }
         finally { _rendering = false; }
