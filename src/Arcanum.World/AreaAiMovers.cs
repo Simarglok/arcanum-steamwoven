@@ -203,6 +203,13 @@ public sealed class AreaAiMovers
     /// <summary>ARC-AI-1520: where one mover stands at <paramref name="nowMs"/> (null for an NPC that never moved: it stands at its T0 place).</summary>
     public AreaCritterPose? PoseOf(string entity, long nowMs) => _movers.TryGetValue(entity, out var mover) ? PoseOf(mover, nowMs) : null;
 
+    /// <summary>
+    /// ARC-RENDER-5382: the anchor what is drawn on one mover's body shares with it at <paramref name="nowMs"/>: the cell under the body's anchor and the pixel offsets there (the map data's offset with the pose's shift from
+    /// the T0 place). The original's object draw computes one anchor from the object's tile and its offsets (fields 3 and 4) for the body, the underlays and the overlays (0x43B390, ledger WO5). Null for an NPC that never moved.
+    /// </summary>
+    public (long CellX, long CellY, int OffsetX, int OffsetY)? StandOf(string entity, long nowMs) => _movers.TryGetValue(entity, out var mover)
+        ? AreaCritterLights.Stand(mover.Origin.X, mover.Origin.Y, mover.MapOffset.X, mover.MapOffset.Y, PoseOf(mover, nowMs)) : null;
+
     private IEnumerable<(AreaAiMover Mover, AreaCritterPose Pose)> PosesOf(long nowMs)
     {
         foreach (var mover in _movers.Values) yield return (mover, PoseOf(mover, nowMs));

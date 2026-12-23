@@ -124,6 +124,7 @@ public sealed class AreaCombatWorld : ISessionCombatWorld
             Speed = combat.EffectiveStat(CharacterStat.Speed, state),
             Life = combat.Facts,
             Loaded = combat.Loaded,
+            LoadedEffects = combat.StoredEffects,
             Hidden = (fields.Object.Flags & DontDraw) != 0,
             Sleeping = ((fields.Critter?.Flags ?? 0) & Sleeping) != 0,
         };

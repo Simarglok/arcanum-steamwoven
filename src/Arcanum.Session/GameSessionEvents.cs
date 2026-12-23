@@ -13,6 +13,10 @@ public interface ISessionEventWorld
 {
     LifeFacts? CritterFacts(SessionMapId map, string entity);
 
+    /// <summary>ARC-WORLD-5360: the effect list the NPC's data stores (<see cref="SessionLifeTarget.LoadedEffects"/>), which the timers' maxima count while the session holds none of its own: the facts carry none.
+    /// Empty by default (an NPC without one); a world that wraps another must pass its answer on.</summary>
+    IReadOnlyList<SessionEffect> CritterStoredEffects(SessionMapId map, string entity) => [];
+
     /// <summary>ARC-SCRIPT-2879: the shown map's item script host, which the remove-item scripts (point 28) of the pass's removals (a restock's clear, a body's inventory walk, the item a dissolving junk pile releases, ARC-SCRIPT-2899) run through; null: none run (counted as skipped).</summary>
     ISessionItemScriptHost? ItemScriptHost => null;
 }

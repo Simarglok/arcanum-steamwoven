@@ -513,6 +513,11 @@ and the known-failure list does not apply). The cost per PR is that one run, onl
 failed on main after a change to `AreaScriptFloat` because their project was then outside the root solution (#4301, #4303; ARC-DEV-4426 moved
 most of them into the root solution's World and Presentation test projects).
 
+#### Checks on the installed data (ARC-DEV-5365)
+
+`./arcanum smoke data-checks` (`tools/local_dev/data_checks.py`) runs the generated quest and dialog checks and the headless quest scenarios on the installed game through the `dotnet` queue; `./arcanum daily` runs it, `verify-pr`
+does not ask for it. Verdict, known failures and run times: [the regular run](completability-checks.md#the-regular-run-arc-dev-5365). Tests: `tools.local_dev.test_data_checks`.
+
 Tests: `python3 -B -m unittest tools.local_dev.test_smoke` (the stage names from the viewer, the per-PR and full plans,
 the settings folders and dropped variables, the start lines, the chain going on after a failure and ending on a failed
 build or a stopped run, the stage table, the grouping and the early error, the known failures file, the launcher command) and
@@ -1322,6 +1327,14 @@ motion again (nudged by a pixel and back), and prints `ARC-UI-3108 bar smoke Cha
 The top bar HD check prints its own failing sentence (`ARC-UI-116 top bar HD smoke FAIL ...`) instead of the frontier
 fault's `(withheld)` (ARC-DEV-3093; the kit/Steamwoven bar smoke passes with the installed `interface-redraw-4x`, which
 carries the top bar frames, 2026-11-24).
+
+The bar smoke's Map step waits (at most 60 s) for the world-map data and the town maps before it presses the button
+(ARC-DEV-5371). They load in the background from the map's start; the opener refuses until the world-map data are read, and
+with the hero in a town map's sector until the town maps are too. On a loaded machine the stage got to the button first
+(`Map opened the world map and the bars stayed up:` with an empty reason; the bars had stayed up, the map had not opened).
+A world-map data read held back by 8 s gave that failure and now passes; one that never ends fails with `the world-map data
+are read before the Map press: still loading`. A map that does not open for another reason
+fails the check after the press, whose message gives the bar's notice or the opener's status when there is one.
 
 Not covered: the system pointer crossing the window's edge during a step still reaches the window as a window event
 (mouse enter or exit), which drops the GUI's hover; Windows and Linux were not run.

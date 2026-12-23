@@ -118,6 +118,15 @@ public sealed class AreaExtraArt : IDisposable
     /// <summary>ARC-DEV-370: the name a mapping table holds for <paramref name="key"/> (the monster and unique NPC tables name the critter art of a created critter), null when the table or the row is missing.</summary>
     public string? MappedName(AreaMappingRole role, int key) => Table(role) is { } table && table.TryGetValue(key, out var name) ? name : null;
 
+    private AreaCritterArtFiles? _critterFiles;
+
+    /// <summary>ARC-RENDER-5131: whether the file a critter, monster or unique NPC art id names is in the content (<see cref="AreaCritterArtFiles"/>); yes for a monster or unique NPC while its name table does not read (nothing is known then).</summary>
+    public bool CritterArtExists(uint aid) =>
+        (aid >> 28) switch { 12 => Table(AreaMappingRole.MonsterNames), 13 => Table(AreaMappingRole.UniqueNpcNames), _ => _noTable } is null
+        || (_critterFiles ??= new(MappedName, path => _stack.Resolve(path).Winner is not null)).Exists(aid);
+
+    private static readonly IReadOnlyDictionary<int, string> _noTable = new Dictionary<int, string>();
+
     private IReadOnlyDictionary<int, string>? Table(AreaMappingRole role)
     {
         if (_tables.TryGetValue(role, out var table)) return table;

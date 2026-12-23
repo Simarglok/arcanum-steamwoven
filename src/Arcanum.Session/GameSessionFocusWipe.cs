@@ -43,7 +43,7 @@ public sealed partial class GameSessionOwner
         var at = firing.Event.Payload.Entities[0];
         var map = new SessionMapId(at.Map);
         if (_passWorld?.CritterFacts(map, at.Code) is not { } lifeFacts || !_life.Critters.TryGetValue(at.Code, out var saved)) return GameEventHandlerOutcome.Refused;
-        var target = SessionLifeTarget.Critter(at.Code, lifeFacts, saved.State);
+        var target = SessionLifeTarget.Critter(at.Code, lifeFacts, saved.State, _passWorld.CritterStoredEffects(map, at.Code));
         if (Resolve(target, out var record, out var facts, out _) != GameSessionFailure.None) return GameEventHandlerOutcome.Refused;
         // 0x45D8D0: only a dead one (a missing object counts as dead too, and has no focus to read); a revived one is left.
         if (!LifeRules.Evaluate(record.State, facts!).IsDead) return GameEventHandlerOutcome.Completed;

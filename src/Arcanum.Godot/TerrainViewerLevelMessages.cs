@@ -122,6 +122,7 @@ public partial class TerrainViewerApp
     {
         if (_areaSession is not { } session) return;
         AttachAreaInnateEffects(session);
+        AreaSpellCasterHost.AttachNpcEffectRules(session, _areaEffectRules);
         var rule = _areaEffectRules?.Invoke(Arcanum.Simulation.Items.CarryRules.EffectNumber);
         try { session.AttachEncumbranceEffect(rule is null ? null : SessionEffectDefinition.FromRule(rule)); }
         catch (ArgumentException) { session.AttachEncumbranceEffect(null); GD.Print("ARC-WORLD-087 effect 158 refused: no encumbrance entries"); return; }

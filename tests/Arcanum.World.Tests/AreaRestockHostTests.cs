@@ -287,13 +287,13 @@ public sealed class AreaRestockHostTests
         var wielder = host.Wielder(map, Entity(0), combat)!;
         Assert.AreEqual(combat.Wearer(Arcanum.Simulation.Combat.LifeConditions.CrippledArmOne), wielder.Wearer, "its crippled arm from the map data's life state");
         Assert.AreEqual((false, combat.Chooser(combat.Loaded).MeleeLevel), (wielder.Chooser.IsPc, wielder.Chooser.MeleeLevel));
-        Assert.IsTrue(wielder.ArtCheck(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, null!), "the art test is for the body armour slot only");
+        var bare = new Dictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearableItem>();
         // ARC-RENDER-5123: the body armour's part against the NPC's own art (row field 0); a part a critter art cannot hold (9) is refused.
         SessionWearableItem Part(int part) => new(new(SessionItemType.Armor, 2805, 4200, 34200), [], false,
             new Arcanum.Simulation.Equipment.EquipmentItem { Kind = Arcanum.Simulation.Equipment.EquipmentItemKind.Armor }) { UseArt = (6u << 28) | ((uint)part << 6) };
-        Assert.IsTrue(wielder.ArtCheck(Arcanum.Simulation.Equipment.EquipmentSlot.Armor, Part(8)));
-        Assert.IsFalse(wielder.ArtCheck(Arcanum.Simulation.Equipment.EquipmentSlot.Armor, Part(9)));
-        Assert.IsTrue(host.Wielder(map, Entity(4), combat)!.ArtCheck(Arcanum.Simulation.Equipment.EquipmentSlot.Armor, Part(9)), "an NPC row without a stored art answers yes");
+        Assert.IsTrue(wielder.ArtCheck(Arcanum.Simulation.Equipment.EquipmentSlot.Armor, Part(8), bare));
+        Assert.IsFalse(wielder.ArtCheck(Arcanum.Simulation.Equipment.EquipmentSlot.Armor, Part(9), bare));
+        Assert.IsTrue(host.Wielder(map, Entity(4), combat)!.ArtCheck(Arcanum.Simulation.Equipment.EquipmentSlot.Armor, Part(9), bare), "an NPC row without a stored art answers yes");
         var axe = new SessionItemKind(SessionItemType.Weapon, Axe, 3005, 33005);
         Assert.AreEqual(SessionEquipmentFacts.Wearable(axe, Data().Prototype(Axe)!), wielder.Items(new("made:1", Facts(SessionItemType.Weapon, Axe) with { Kind = axe })),
             "an item without a row reads its prototype");

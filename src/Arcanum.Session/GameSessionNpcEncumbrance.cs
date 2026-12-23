@@ -82,7 +82,7 @@ public sealed partial class GameSessionOwner
         var at = firing.Event.Payload.Entities[0];
         var map = new SessionMapId(at.Map);
         if (_passWorld?.CritterFacts(map, at.Code) is not { } facts || !_life.Critters.TryGetValue(at.Code, out var saved)) return GameEventHandlerOutcome.Refused;
-        var target = SessionLifeTarget.Critter(at.Code, facts, saved.State);
+        var target = SessionLifeTarget.Critter(at.Code, facts, saved.State, _passWorld.CritterStoredEffects(map, at.Code));
         if (Resolve(target, out var record, out var lifeFacts, out _) != GameSessionFailure.None) return GameEventHandlerOutcome.Refused;
         var status = LifeRules.Evaluate(record.State, lifeFacts!);
         if (status.IsDead) return GameEventHandlerOutcome.Completed;

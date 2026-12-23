@@ -8,8 +8,8 @@ namespace Arcanum.TerrainViewer;
 
 // ARC-MAGIC-1229 (FR-LIGHT-011, ledger IW2–IW5, LT10, LT14): the live light a lit eye candy (Illuminate, 65) keeps on its object while its run is shown. The light is not an object light of
 // the map: the overlay host answers it from the shown runs (AreaEyeCandyHost.Lights), and the carried-light source of the lighting (TerrainViewerAreaLighting.cs, the lights that move with
-// a creature) stands it where the object stands now, so the drawn glow and the darkness sampler (AreaCellLightLevel) see the same light and it follows its object. Not ready: the light on an
-// object with an offset of its own (the eye candy parts do not use the object's offsets either), a light ART number whose frame the map's lighting did not load (counted, logged once).
+// a creature) stands it where the object stands now, so the drawn glow and the darkness sampler (AreaCellLightLevel) see the same light and it follows its object. Not ready:
+// a light ART number whose frame the map's lighting did not load (counted, logged once).
 public partial class TerrainViewerApp
 {
     private readonly HashSet<int> _eyeCandyLightMissing = [];

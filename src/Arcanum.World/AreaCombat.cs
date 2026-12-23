@@ -103,6 +103,11 @@ public sealed class AreaCombatHost : IAreaEventObjects
             ? (_session?.Invoke() is { } session ? Sector(session, Build(session, found.Map, entity).Combat)?.Facts : null) ?? Build(found.Map, entity).Combat?.Facts
             : null;
 
+    /// <summary>ARC-WORLD-5360: the effect list the NPC's data stores, by identity as <see cref="Facts(string)"/> (its facts carry none); empty without a record or a build.</summary>
+    public IReadOnlyList<SessionEffect> StoredEffects(string entity) =>
+        Record(entity ?? throw new ArgumentNullException(nameof(entity))) is { } found
+            ? ((_session?.Invoke() is { } session ? Build(session, found.Map, entity).Combat : null) ?? Build(found.Map, entity).Combat)?.StoredEffects ?? [] : [];
+
     /// <summary>ARC-DEV-076 (MIG3): whether any reachable map's stored objects hold this entity (a deferred call's role), wherever the
     /// object stands now; <see cref="HasObject(int, string)"/> asks one map's rows.</summary>
     public bool HasObject(string entity) => Record(entity ?? throw new ArgumentNullException(nameof(entity))) is not null;

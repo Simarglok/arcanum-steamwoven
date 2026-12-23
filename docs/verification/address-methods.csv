@@ -120,6 +120,7 @@ src/Arcanum.Godot/TerrainViewerDyingAnimation.cs,DyingPending,pending,
 src/Arcanum.Godot/TerrainViewerDyingAnimation.cs,ObserveLying,pending,
 src/Arcanum.Godot/TerrainViewerEdgeScroll.cs,ScrollLimitDistance,pending,
 src/Arcanum.Godot/TerrainViewerEyeCandy.cs,EyeCandySlotsFree,pending,
+src/Arcanum.Godot/TerrainViewerEyeCandy.cs,EyeCandyStand,exempt,host
 src/Arcanum.Godot/TerrainViewerEyeCandy.cs,PlayEyeCandy,pending,
 src/Arcanum.Godot/TerrainViewerEyeCandy.cs,RemoveEyeCandy,pending,
 src/Arcanum.Godot/TerrainViewerEyeCandy.cs,StartCastEyeCandy,pending,
@@ -952,6 +953,7 @@ src/Arcanum.World/AreaAiHostRoutes.cs,RelocateAlongPath,pending,
 src/Arcanum.World/AreaAiHostRoutes.cs,RelocateToRandomTile,pending,
 src/Arcanum.World/AreaAiHostRoutes.cs,ScriptProne,pending,
 src/Arcanum.World/AreaAiHostRoutes.cs,ScriptSteal,pending,
+src/Arcanum.World/AreaAiMovers.cs,StandOf,exempt,host
 src/Arcanum.World/AreaBarter.cs,CheckGamble,exempt,host
 src/Arcanum.World/AreaBarter.cs,Deals,pending,
 src/Arcanum.World/AreaBarter.cs,Gamble,exempt,host
@@ -971,6 +973,7 @@ src/Arcanum.World/AreaCombatRound.cs,Step,pending,
 src/Arcanum.World/AreaCompanionOrders.cs,Issue,pending,
 src/Arcanum.World/AreaCompanionRoster.cs,Facts,exempt,host
 src/Arcanum.World/AreaCompanions.cs,JumpTo,pending,
+src/Arcanum.World/AreaCompanions.cs,StandOf,exempt,host
 src/Arcanum.World/AreaContainerLoot.cs,Close,pending,
 src/Arcanum.World/AreaContainerOpening.cs,UnlockScript,exempt,host
 src/Arcanum.World/AreaConversation.cs,PickClassLine,exempt,host
@@ -1093,7 +1096,7 @@ src/Arcanum.World/AreaProjectileHero.cs,HeroStrike,exempt,host
 src/Arcanum.World/AreaProjectileHero.cs,RespondToHeroReturn,exempt,host
 src/Arcanum.World/AreaProjectileHost.cs,Finish,pending,
 src/Arcanum.World/AreaRest.cs,BedScriptRefusal,exempt,reference
-src/Arcanum.World/AreaRestock.cs,ArmorPartHolds,exempt,host
+src/Arcanum.World/AreaRestock.cs,ArtHolds,exempt,host
 src/Arcanum.World/AreaRestock.cs,GeneratedOnceFacts,pending,
 src/Arcanum.World/AreaRestock.cs,GeneratesAtCreation,pending,
 src/Arcanum.World/AreaRestock.cs,Item,pending,

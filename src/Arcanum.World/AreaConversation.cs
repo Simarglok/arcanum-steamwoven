@@ -751,6 +751,18 @@ public sealed class AreaConversationHost
         return Open(speaker, dialog, loaded.Document!);
     }
 
+    /// <summary>ARC-SCRIPT-5363: a scripted start over a DLG the caller holds instead of the content's file, for the generated dialog walk (docs/workflow/completability-checks.md); everything after the read is
+    /// <see cref="BeginScripted"/>'s. The start node must be an NPC record of <paramref name="document"/>, or the conversation fails at its entry.</summary>
+    internal AreaConversationStart BeginDocument(AreaSpeaker speaker, ScrDialogStart dialog, DlgDocument document)
+    {
+        SchematicCrafter = null;
+        ArgumentNullException.ThrowIfNull(speaker); ArgumentNullException.ThrowIfNull(dialog); ArgumentNullException.ThrowIfNull(document);
+        EndReaction();
+        var slot = AreaScriptHost.LoadedSlot(speaker);
+        State.Bind(speaker.Index, slot?.LocalFlags ?? 0, slot?.Counters ?? 0);
+        return Open(speaker, dialog, document);
+    }
+
     // ARC-SCRIPT-046: whether any condition or action field of the DLG holds an LF operation (operations are comma-separated, the
     // opcode their first two letters, case-insensitive, as the conversation grammar reads them).
     private static bool UsesLocalFlags(DlgDocument document) => document.Records.Any(record => new[] { record.Condition, record.Action }

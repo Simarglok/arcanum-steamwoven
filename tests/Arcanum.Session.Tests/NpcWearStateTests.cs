@@ -58,6 +58,8 @@ public sealed class NpcWearStateTests
         public bool Wields { get; set; } = true;
         public int Lookups { get; private set; }
         public Func<EquipmentSlot, SessionWearableItem, bool> ArtCheck { get; set; } = (_, _) => true;
+        /// <summary>The slots worn at each art question (ARC-RENDER-5131).</summary>
+        public List<(EquipmentSlot Slot, string Worn)> WornAsked { get; } = [];
         public SessionInsertCheck Insert { get; set; } = _ => SessionInsertVerdict.Accepted;
 
         public LifeFacts? CritterFacts(SessionMapId map, string entity) => null;
@@ -74,7 +76,7 @@ public sealed class NpcWearStateTests
                 Lookups++;
                 var key = SessionMadeItem.Number(item.Entity) is null ? item.Entity : item.Facts.Kind.Prototype.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 return Wear.GetValueOrDefault(key);
-            }, (slot, item) => ArtCheck(slot, item));
+            }, (slot, item, worn) => { WornAsked.Add((slot, string.Join(",", worn.Keys))); return ArtCheck(slot, item); });
     }
 
     // ARC-MAGIC-1684: a world that also gives the item script context of the guard's wield.
@@ -130,6 +132,15 @@ public sealed class NpcWearStateTests
         Assert.AreEqual(GameSessionFailure.None, done.Wield!.Failure);
         Assert.IsFalse(Worn(owner).Any(worn => worn.Item1 == EquipmentSlot.Armor), "the refused coat stays in the pack");
         Assert.IsTrue(Worn(owner).Contains((EquipmentSlot.Weapon, "made:2")), "other slots are not touched");
+    }
+
+    [TestMethod]
+    public void The_art_check_reads_what_the_npc_wears_at_that_moment_of_the_wield()
+    {
+        using var owner = Owner();
+        var world = new World();
+        Fire(owner, world);
+        StringAssert.Contains(world.WornAsked.First(asked => asked.Slot == EquipmentSlot.Armor).Worn, nameof(EquipmentSlot.Weapon), "ARC-RENDER-5131: the weapon chosen before is held when the coat is asked");
     }
 
     [TestMethod]

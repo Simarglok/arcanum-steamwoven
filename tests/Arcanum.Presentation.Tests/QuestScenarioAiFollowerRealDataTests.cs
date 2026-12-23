@@ -140,7 +140,9 @@ public sealed class QuestScenarioAiFollowerRealDataTests
         Assert.IsTrue(world.BarkTextsReady, "the generated NPC files loaded");
         Assert.AreEqual(said + 1, world.Barks.Count, "the back-off order's acknowledgement line was said once");
         Assert.IsTrue(backOff is { Effect: CompanionOrderEffect.Stopped, Stop.Interrupted: true, Pass: { Failure: GameSessionFailure.None, Pass.Gate.Passed: true } }
-            && session.QueryDanger(follower).State == DangerState.None && host.RunOf(follower) is null, $"back off stopped the fight and ran the pass: {(backOff is null ? "none" : AreaCompanionOrders.Describe(backOff))}");
+            // ARC-WORLD-5416: a follower at peace on the tile of its leader is asked to step apart by the pass's follow start (0x4346A0, 0x4364D0; ledger TS9, ARC-AI-1351); no other run is left.
+            && session.QueryDanger(follower).State == DangerState.None
+            && (host.RunOf(follower) is null || host.RunOf(follower) is { Bottom.Goal: GoalType.PleaseMove } && host.Tile(follower) == host.Tile(AiSchedulerRules.Pc)), $"back off stopped the fight and ran the pass: {(backOff is null ? "none" : AreaCompanionOrders.Describe(backOff))}");
         var ordered = world.Order(new(CompanionOrderType.Attack, CompanionOrderAddressing.All, []) { Target = AreaCompanionOrders.Target(world.Combat, world.MapNumber, victim.Row.Key) })
             .Outcomes.SingleOrDefault(o => o.Entity == follower);
         Assert.IsTrue(ordered is { Effect: CompanionOrderEffect.AttackLocked, Locked: true, Pass.Pass.Performed: true }, $"the attack order locked the follower: {(ordered is null ? "none" : AreaCompanionOrders.Describe(ordered))}");

@@ -240,7 +240,20 @@ public sealed class AreaCompanionTests
         // Joined: it follows and stops within 2 of the PC.
         Assert.AreEqual(GameSessionDisposition.Changed, session.JoinParty(session.Version, companion.Entity,
             AreaCompanionRoster.Facts(AreaCompanionRoster.Virgil, 0, 50), false).Disposition);
-        Frames(4 * 14);
+        // ARC-RENDER-5382 (ledger WO5): in every sixteenth of its steps (11/16 is a rounding tie) what is drawn on it stands at its body's anchor.
+        var body = AreaScenePlan.Create(f.Area).Commands.Single(c => c.Identity == f.Scenery); var home = Arcanum.Data.Terrain.TerrainGeometry.Project(5, 1); var sliding = 0;
+        for (var i = 1; i <= 16 * 14; i++)
+        {
+            var frontier = SimulationTime.At(time * 4 + i, 16);
+            pc.Advance(frontier, []); group.Drive(session, pc.State, frontier);
+            var now = group.Commands().Single(); var stand = group.StandOf(companion.Key, (3, -2))!.Value; var at = companion.Grid.State.CommittedCell;
+            var tile = Arcanum.Data.Terrain.TerrainGeometry.Project(at.X, at.Y);
+            Assert.AreEqual((now.MapX, now.MapY), ((int)stand.CellX, (int)stand.CellY));
+            Assert.AreEqual((home.X + 3 + now.Destination.X - body.Destination.X, home.Y - 2 + now.Destination.Y - body.Destination.Y), (tile.X + stand.OffsetX, tile.Y + stand.OffsetY), $"frame {i}");
+            if ((stand.OffsetX, stand.OffsetY) != (3, -2)) sliding++;
+        }
+        time += 4 * 14;
+        Assert.IsTrue(sliding > 16, $"it was seen inside its steps ({sliding})");
         Assert.AreEqual(CompanionStanding.Following, companion.Standing);
         var cell = companion.Grid.State.CommittedCell;
         Assert.AreEqual(MovementPhase.Settled, companion.Grid.State.Phase);

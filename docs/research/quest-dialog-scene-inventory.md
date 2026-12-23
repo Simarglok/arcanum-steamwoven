@@ -379,6 +379,8 @@ A single-kind script that sets a quest is covered by that quest's row in "Quest 
 
 ## Size of layers 2-4
 
+Slice 1 of layer 2 is built: [completability checks](../workflow/completability-checks.md) (ARC-SCRIPT-5362), which also explains where its counts differ from this note. Slice 2, the dialog walk, is there too (ARC-SCRIPT-5363), and so is slice 3, the dead-end report (ARC-SCRIPT-5364). Slice 4 runs them, with the quest scenarios, every day ([the regular run](../workflow/completability-checks.md#the-regular-run-arc-dev-5365), ARC-DEV-5365).
+
 The kit ([quest scenarios](../workflow/quest-scenarios.md)) already has: map change by jump point or teleport, window moves on the main map, companions (join, carry, follow, leave), AI fights, hero attacks, shots, spells and throws, turn-based rounds, encounters, traps, containers, save and load, conversation and a heartbeat talk. It has no clock jump (the kit advances frames only), no world-map travel, no rest or wait, no newspaper or slide display and no game end.
 
 - **Layer 2, generated breadth (H): 4 slices.** (1) Quest state reachability: for each of the 156 quests, each written state is set by a setter that a root can reach (generated from this inventory: the table above is the expected list; no hand-written expectations). (2) Dialog walk: all 709 files, every response of every record followed with the dialog host on installed data, reporting refused effects and log watchdog hits; the 99 files without an entry are walked through a synthetic holder. (3) Dead-end report: quests that are only read, states never written, dialog records with no way out. (4) The merge-gate or scheduled run. Kit features needed: none for 1 and 3, a dialog host that takes a file without a map for 2.

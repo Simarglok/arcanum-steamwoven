@@ -105,4 +105,15 @@ public sealed class WeaponArtRulesTests
         Assert.AreEqual(0, WeaponArtRules.AnimationOf(0x50000000u | 7u << 6), "a scenery art has no animation");
         Assert.AreEqual(0, WeaponArtRules.AnimationOf(0x10000000u | 9u << 6), "a wall art has no animation");
     }
+
+    // ARC-RENDER-5131 (ledger WA7): the art a critter would attack with, whatever its mode and animation.
+    [TestMethod]
+    public void The_attack_art_sets_the_attack_animation_the_weapon_part_and_the_shield()
+    {
+        const uint critter = (2u << 28) | (1u << 6) | 5u, sword = (6u << 28) | (3u << 6);
+        Assert.AreEqual((2u << 28) | (20u << 6) | 1u, WeaponArtRules.AttackArt(critter, null, null), "bare hands");
+        Assert.AreEqual((2u << 28) | (20u << 6) | 3u | (1u << 19), WeaponArtRules.AttackArt(critter, sword, WeaponArtRules.ArmorItemType));
+        Assert.AreEqual((2u << 28) | (20u << 6), WeaponArtRules.AttackArt(critter, 6u << 28, 14), "a subtype of 0 stays 0; a torch is no shield");
+        Assert.AreEqual(4u << 28, WeaponArtRules.AttackArt(4u << 28, sword, WeaponArtRules.ArmorItemType), "another art type is unchanged");
+    }
 }

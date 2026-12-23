@@ -32,7 +32,7 @@ public sealed partial class AreaWorldObjectScriptTests
         public SessionInsertCheck RestockInsertCheck(SessionMapId map, string holder) => insert;
         public ISessionItemScriptHost? ItemScripts(SessionMapId map) => items;
         public SessionNpcWielder? RestockWielder(SessionMapId map, string npc) =>
-            new(new EquipmentWearer(), new EquipmentChooser { MeleeLevel = 10, BowLevel = 10 }, item => wear(item.Entity), art);
+            new(new EquipmentWearer(), new EquipmentChooser { MeleeLevel = 10, BowLevel = 10 }, item => wear(item.Entity), (slot, item, _) => art(slot, item));
         public SessionNpcWieldScripts? NpcWieldScripts(SessionMapId map, string npc) => wearer;
     }
 
