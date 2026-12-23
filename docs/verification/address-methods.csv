@@ -341,6 +341,7 @@ src/Arcanum.Presentation/Hud/StripTextEntry.cs,Replace,exempt,host
 src/Arcanum.Presentation/Scenario/QuestWorldSpells.cs,MissileArt,exempt,reference
 src/Arcanum.Presentation/Scenario/QuestWorldThrows.cs,ThrowNow,exempt,host
 src/Arcanum.Scripting/Dialog/DialogConversation.cs,OpensWindow,pending,
+src/Arcanum.Scripting/Dialog/DialogConversation.cs,ParseGender,exempt,reference
 src/Arcanum.Scripting/Dialog/DialogConversation.cs,ReadCollege,pending,
 src/Arcanum.Scripting/Dialog/DialogConversation.cs,ReadCompanion,pending,
 src/Arcanum.Scripting/Dialog/DialogConversation.cs,ReadCounter,pending,
@@ -355,6 +356,7 @@ src/Arcanum.Scripting/Dialog/DialogConversation.cs,ReadStore,pending,
 src/Arcanum.Scripting/Dialog/DialogConversation.cs,ReadWorldFact,pending,
 src/Arcanum.Scripting/Dialog/DialogConversation.cs,SchematicsCommand,pending,
 src/Arcanum.Scripting/Dialog/DialogConversation.cs,Store,pending,
+src/Arcanum.Scripting/Dialog/DialogConversationGrammar.cs,ReadNumber,exempt,reference
 src/Arcanum.Scripting/Dialog/DialogConversationHealer.cs,FormatName,exempt,reference
 src/Arcanum.Scripting/Dialog/DialogConversationNewspaper.cs,PunctuatedHeadline,exempt,host
 src/Arcanum.Scripting/Dialog/DialogConversationServiceReply.cs,OpenService,exempt,host
