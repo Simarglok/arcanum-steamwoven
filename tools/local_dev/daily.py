@@ -4,7 +4,7 @@ Fetches origin main and stops at once (SKIP) when both player packages were alre
 BUILD.txt), unless --force. Otherwise it checks the commit out into a fresh detached worktree in a temporary folder (never
 the owner's checkout or working tree), and from there runs the commit's own commands: the root checks (AGENTS.md: the
 solution's restore, build and tests through the launch queue, the dat probe and oracle self-tests, the tools/local_dev
-unit tests, docs_check and the headless smoke self-test), the complete map smoke
+unit tests, docs_check, the headless smoke self-test and the quest and dialog checks on the installed data, ARC-DEV-5365), the complete map smoke
 run (`./arcanum smoke complete`), the universal ARC-DEV-015 export gates in a second fresh worktree (ARC-DEV-3648: gates
 only, nothing registered; ARC-DEV-3805: a gate that fails while the owner played is not held against the commit), then `./arcanum package mac` and `win` of that same commit, each told the chain's result
 for its BUILD.txt. The profiling package is not built here: after packaging, a WARNING line says when it holds
@@ -40,7 +40,7 @@ import threading
 import time
 from typing import IO, Callable, Iterator, Sequence
 
-from . import package, run_queue, sleep_state, smoke
+from . import data_checks, package, run_queue, sleep_state, smoke
 
 DOTNET_CHECKS = ('dotnet restore Arcanum.Steamwoven.sln --locked-mode && dotnet build --no-restore && '
                  'dotnet test --no-build --filter "TestCategory!=RealData"')
@@ -247,6 +247,12 @@ def check_steps(python: str) -> list[Step]:
     ]
 
 
+def data_step() -> Step:
+    """ARC-DEV-5365: the quest and dialog checks on the installed data, which the command finds itself. Too long for a PR, so
+    it is a check of the daily only and not one of the root checks of AGENTS.md."""
+    return Step(data_checks.STEP, ("./arcanum", "smoke", data_checks.STEP), "checks")
+
+
 def smoke_step() -> Step:
     return Step("smoke", ("./arcanum", "smoke", "complete"))  # ARC-DEV-396: every stage, not the batteries only
 
@@ -433,7 +439,10 @@ class Daily:
         self.note(f"{step.name} {'PASS' if code == 0 else 'HELD owner is playing' if held else 'FAIL'} exit={code} log={log}")
         if code == run_queue.TIMEOUT_EXIT:
             self.note(f"  {timeout_reason(text)}")
-        if code != 0 and not held and step.name != "smoke":  # the smoke chain's failures are shown per smoke
+        lines = [line for line in text.splitlines() if line.startswith(data_checks.PREFIX)] if step.name == data_checks.STEP else []
+        for line in lines:  # ARC-DEV-5365: every finding, and the known failures of a passing run too
+            self.note(f"  {line}")
+        if code != 0 and not held and step.name != "smoke" and not lines:  # the smoke chain's failures are shown per smoke
             for line in failure_lines([line for line in text.splitlines() if not line.startswith("ARCANUM_QUEUE ")]):
                 self.note(f"  {line}")
         return code, text
@@ -583,7 +592,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
             f"nothing is recorded; it builds when the mode has ended ({run_queue.playing_hint(playing)})")
         return PASS
     if dry_run:
-        for step in [*check_steps(python), smoke_step(), export_step(Path("<new folder>"), Path("<temporary folder>")),
+        for step in [*check_steps(python), data_step(), smoke_step(), export_step(Path("<new folder>"), Path("<temporary folder>")),
                      *(package_step(key, commit, "<map smoke result>") for key in package.PLATFORMS)]:
             print(f"{step.name} [{step.environment} environment] {smoke.shown(step.command)}")
         say(f"dry run: would check out {commit[:10]} into a fresh worktree and run the steps above there; logs and "
@@ -617,7 +626,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
             package.git(root, "worktree", "add", "--detach", str(checkout), commit)
             added.append(checkout)
         day.note(f"checkout {checkout}")
-        codes = {step.name: day.run(step)[0] for step in check_steps(python)}
+        codes = {step.name: day.run(step)[0] for step in [*check_steps(python), data_step()]}
         failed = [name for name, value in codes.items() if value != 0]
         if any(value >= smoke.STOPPED for value in codes.values()):
             # A check that was stopped (a signal, not a red or slow check) says the day was cut short: no smoke is started.

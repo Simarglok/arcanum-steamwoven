@@ -15,6 +15,24 @@ numbers the checks start from are the [quest, dialog and scene inventory](../res
 - A finding is checked against the original data first. A fact of the data is pinned and explained here; a defect of Steamwoven gets an issue. To rewrite a pins file after that check, run the test once with
   `ARC_PINS_WRITE=1` (it ends inconclusive) and review the diff.
 
+## The regular run (ARC-DEV-5365)
+
+```sh
+./arcanum smoke data-checks
+```
+
+`tools/local_dev/data_checks.py` runs the three checks of this page and every quest scenario class (`QuestScenario*RealDataTests`, [quest scenarios](quest-scenarios.md); a new file joins by its name) as
+one `dotnet` place of the launch queue: one build, then three test processes side by side.
+
+- **Data.** `DAT_ROOT` when it is set, else the installed game where the package smoke looks for it. Without one the command prints `DATA-CHECKS NOT RUN` and exits 3: not a pass. The caller's `ARC_*`
+  switches (such as `ARC_PINS_WRITE`) are dropped.
+- **Verdict.** Read from the result files: a failed test, a skipped (inconclusive) test, a class without a result and an aborted test process each print `DATA-CHECKS FINDING ...` with the test and its
+  message and fail the run (exit 1). For a pinned check the message names the added, lost or changed pin line.
+- **Known failures.** `tools/local_dev/data_checks_known.json` lists tests that are red on main: `test` (`Class.Method`), `symptom` (a regular expression its message shows), `task` and `since`. Such a
+  failure prints `KNOWN` and does not fail the run, and every other failure still does. The entry does not apply when the message lacks the symptom or when the issue of its task is closed. A listed
+  test that passes prints `STALE`: the PR that repairs it drops its entry.
+- **Place: `./arcanum daily`** ([daily package build](packaging.md#daily-package-build-arc-dev-062)), not the merge gate. @@TIMES@@
+
 ## Quest states (ARC-SCRIPT-5362)
 
 `QuestStateReachRealDataTests`, about 4 s plus the build; the synthetic tests are `QuestStateReachTests`.
