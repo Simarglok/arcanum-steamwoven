@@ -100,8 +100,12 @@ public partial class TerrainViewerApp
         => result.Area is { } area
             ? Task.Run(() =>
             {
-                AreaPlanIndexes.Prepare(area.Plan); AreaPublishCoverage.Prepare(area); AreaHeroGround.Prepare(area.Snapshot);
-                using (PerfProbe.Span("load.prepared")) return result with { Prepared = AreaPublishPrepared.TryBuild(result) };
+                AreaPlanIndexes.Prepare(area.Plan); AreaPublishCoverage.Prepare(area);
+                using (PerfProbe.Span("load.prepared"))
+                {
+                    AreaHeroGround.Prepare(area.Snapshot);
+                    return result with { Prepared = AreaPublishPrepared.TryBuild(result) };
+                }
             })
             : Task.FromResult(result);
 
