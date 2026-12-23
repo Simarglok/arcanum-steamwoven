@@ -205,7 +205,7 @@ facing selects the ART rotation; a stand is animation 0 frame 0 (ST1, and the en
   turn in place is drawn at once); until it first moves, standing with its T0 facing keeps its T0 frame. Once moved, a
   body always stands on its stand ART: the T0 frame of a mirrored critter is placed by its unmirrored hotspot (the T0
   plan's rule), and going back to it would shift the body sideways.
-- **Bounded.** The frame rate is the ART's own (the Speed table's middle rate, as the PC at Speed 8); the sprite moves
+- **Bounded.** The frame rate follows the walker's Speed ([pace by Speed](gait-runtime.md#pace-by-speed-arc-world-5458)); the sprite moves
   linearly across the step, not by the ART's frame offsets; the vault, stealth walk, attack, cast and other NPC
   animations are not drawn (a follower's window step shows the walk); no footstep sounds for NPCs. The move ARTs are
   looked up in the standing art's archive only, not through the resource order (a loose file or a later archive that

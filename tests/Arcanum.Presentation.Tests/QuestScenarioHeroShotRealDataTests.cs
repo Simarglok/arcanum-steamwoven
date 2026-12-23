@@ -180,7 +180,8 @@ public sealed class QuestScenarioHeroShotRealDataTests
             var walked = ShootOnce(scene, goal);
             Assert.AreEqual(GameSessionFailure.None, walked!.Failure);
             Assert.AreEqual(AttackRefusal.None, walked.Resolution!.Refusal);
-            var shotFrom = Chebyshev(at, world.HeroCell);
+            // ARC-WORLD-5458: the target the first shot angered walks up to the hero at its own Speed, so the range is to where it stands now.
+            var shotFrom = Chebyshev(world.CellOf(target.Entity) ?? at, world.HeroCell);
             Assert.IsTrue(goal.ClearShotStop && shotFrom is >= 2 and <= BowRange, $"the walk stopped at a clear shot and the hit ran from {shotFrom} cells");
             approached = true;
             break;

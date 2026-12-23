@@ -57,7 +57,7 @@ public sealed class AreaBodyArt
     public int Animation { get; }
     public string Name { get; }
     public int FramesPerGroup { get; }
-    /// <summary>The ART's own frame rate (the middle rate of the original's Speed table, research ARC-RES-047 L6/L7).</summary>
+    /// <summary>The ART's own frame rate. A walk, run or stealth walk does not play at it but at its walker's pace (<see cref="GaitTiming"/>, ARC-WORLD-5458).</summary>
     public int FramesPerSecond { get; }
     /// <summary>ARC-RENDER-038: the ART's action frame (an attack's hit).</summary>
     public int ActionFrame { get; }
@@ -185,27 +185,22 @@ public static class AreaBodyMoveArt
         }
     }
 
-    /// <summary>The frame of a cycle of <paramref name="frames"/> frames at <paramref name="fps"/> after <paramref name="elapsedMs"/>
-    /// milliseconds of the gait (0 without a rate).</summary>
-    public static int CycleFrame(long elapsedMs, int fps, int frames) =>
-        fps <= 0 || frames <= 0 || elapsedMs <= 0 ? 0 : (int)(elapsedMs * fps / 1000 % frames);
-
     /// <summary>
     /// <paramref name="command"/> (the body of <paramref name="body"/> drawn from <paramref name="visual"/>, moved where it stands)
-    /// with the frame of <paramref name="action"/> facing <paramref name="octant"/> after <paramref name="elapsedMs"/> of the gait: a
+    /// with the frame of <paramref name="action"/> facing <paramref name="octant"/> on frame <paramref name="frame"/> of the gait's cycle (<see cref="AreaBodyCycle"/>): a
     /// walk or run cycle frame, or frame 0 of the stand ART. A body that has not <paramref name="moved"/> standing with its T0 facing,
     /// or one without the ART, keeps its command (once moved it stands on its stand ART whatever its facing, so a stop never shifts it
     /// to the T0 frame's placement). Placed by <see cref="AreaScenePlan.Repose"/> at the same anchor; the object's own flip stays.
     /// </summary>
     public static (AreaDrawCommand Command, AreaBodyPose? Pose) Animate(AreaDrawCommand command, AreaObjectRecord body, AreaVisualRecord visual,
-        AreaBodyMoves moves, ActorDiagnosticAction action, int octant, long elapsedMs, bool moved = false)
+        AreaBodyMoves moves, ActorDiagnosticAction action, int octant, long frame, bool moved = false)
     {
         ArgumentNullException.ThrowIfNull(command); ArgumentNullException.ThrowIfNull(body); ArgumentNullException.ThrowIfNull(visual);
         ArgumentNullException.ThrowIfNull(moves);
         if (command.Visual != visual.Key || moves.Status != AreaBodyMoveStatus.Ready) return (command, null);
         if (action == ActorDiagnosticAction.Idle && octant == visual.NominalFacing && !moved) return (command, null);
         if (moves.For(action) is not { } art) return (command, null);
-        return Place(command, body, visual, art.Pose(octant, action == ActorDiagnosticAction.Idle ? 0 : CycleFrame(elapsedMs, art.FramesPerSecond, art.FramesPerGroup)));
+        return Place(command, body, visual, art.Pose(octant, action == ActorDiagnosticAction.Idle ? 0 : (int)(frame % art.FramesPerGroup)));
     }
 
     /// <summary>
@@ -300,17 +295,24 @@ public static class AreaBodyMoveArt
 public sealed class AreaBodyCycle
 {
     private long _startMs;
+    // ARC-WORLD-5458: the frames run before the pace last changed (at _startMs), and the pause of a frame since.
+    private double _frames, _frameMs;
 
     public ActorDiagnosticAction Action { get; private set; } = ActorDiagnosticAction.Idle;
     /// <summary>Whether the walker has moved since the clock began (until then a standing companion keeps its T0 frame).</summary>
     public bool Moved { get; private set; }
 
-    /// <summary>Observes the walker's action at <paramref name="nowMs"/>; returns the milliseconds its gait has run.</summary>
-    public long Observe(ActorDiagnosticAction action, long nowMs)
+    /// <summary>Observes the walker's action at <paramref name="nowMs"/>, one frame of which takes <paramref name="frameMs"/> (its pace, ARC-WORLD-5458); returns the frames its gait has run.
+    /// A changed pace goes on from the frame the cycle is on, as the original's (the frame is not reset, ledger WP6).</summary>
+    public long Observe(ActorDiagnosticAction action, long nowMs, double frameMs = 0)
     {
         // A clock set back (a load, a test run) restarts the cycle too.
-        if (action != Action || nowMs < _startMs) { Action = action; _startMs = nowMs; }
-        if (action != ActorDiagnosticAction.Idle) Moved = true;
-        return action == ActorDiagnosticAction.Idle ? 0 : Math.Max(0, nowMs - _startMs);
+        if (action != Action || nowMs < _startMs) { Action = action; _startMs = nowMs; _frames = 0; _frameMs = frameMs; }
+        if (action == ActorDiagnosticAction.Idle) return 0;
+        Moved = true;
+        if (frameMs != _frameMs) { _frames = Run(nowMs); _startMs = nowMs; _frameMs = frameMs; }
+        return (long)(Run(nowMs) + 1e-6);
     }
+
+    private double Run(long nowMs) => _frames + (_frameMs > 0 ? (nowMs - _startMs) / _frameMs : 0);
 }
