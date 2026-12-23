@@ -129,7 +129,7 @@ public partial class TerrainViewerApp
     // its T0 body (commands, visuals and frames) is read from its home map's data (AreaHomeDirectory, by identity: the home map the session's
     // away change names and the stored cell it recorded), on any map and after a quick load or a fresh run; the viewer keeps no body of its own.
     private protected (string Module, AreaCompanionData? Data, string Detail)? _companionData;
-    // ARC-MAGIC-1551: kept with the entries a TraitIdx spell wrote into the NPC (their signature), read again when one is written.
+    // ARC-MAGIC-1551: kept with the entries a TraitIdx spell wrote into the NPC (their signature) and the effect list the session holds for it (ARC-WORLD-5119), read again when one changes.
     private readonly Dictionary<AreaObjectKey, (string Written, AreaCompanionFacts? Facts)> _companionFacts = new();
     // The bodies of the shown map's own speakers (its templates), and the frames of the visitors' bodies this scene adds.
     private IReadOnlyList<AreaCompanionTemplate> _ownCompanionTemplates = [];

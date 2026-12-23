@@ -1734,6 +1734,14 @@ The buttons were drawn 41 units too low. The original's reading window lets the 
 | 2 | Look at the logbook's seven tabs and click each. | They stand on the page edges, the first beside the title, the last above the book's lower edge; each opens its page. | open |
 | 3 | Read a book of more than two pages and turn it forward and back. | The arrows stand above the text at the pages' outer corners. | open |
 
+## ARC-UI-5347 — no brass end caps on the interface strips (2026-12-23)
+
+The brass of the kit's end caps was an addition of the remake; the owner chose to keep only the soft shadow (variant B).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | With the HD interface on, in a window wider than 4:3, look at the left and right ends of the top and bottom strips, then open the inventory. | No brass bar beside any end: each strip ends with its own art and throws only a soft shadow on the world beside it. | open |
+
 ## ARC-UI-5216 — the kit's page arrows in the logbook and reading windows (2026-12-23)
 
 With HD on, the two page arrows of the logbook and of a book are drawn from the kit. A book's arrows are the arrow's ink alone on the page, with no paper patch around them.

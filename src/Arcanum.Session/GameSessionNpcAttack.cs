@@ -693,7 +693,16 @@ public sealed partial class GameSessionOwner
         // ARC-MAGIC-056 (MA-9): the speed change of Tempus Fugit, from the spell flags held now.
         npc = npc.WithSpeedShift(TempusFugitShiftOf(npc.Entity, npc.DataSpellFlags));
         // No session list and no host rules for the loaded one: its entries have no changes, nothing to apply (the common case, kept cheap).
-        if (!_effects.Critters.ContainsKey(npc.Entity) && NpcEffectRules is null) return npc;
+        if (!_effects.Critters.ContainsKey(npc.Entity))
+        {
+            if (npc.StoredEffects.Count == 0 || NpcEffectRules is null) return npc;
+            // ARC-WORLD-5360: the stored list's result is kept for the build it came from (every AI tick asks).
+            var kept = Loaded(npc.StoredEffects);
+            if (kept.Combat is { } known && ReferenceEquals(known.Bare, npc)) return known.Laid;
+            var laid = npc.WithEffects(npc.StoredEffects, kept.Definitions);
+            kept.Combat = (npc, laid);
+            return laid;
+        }
         if (QueryNpcEffects(npc.Target) is not { Entries.Count: > 0 } view) return npc;
         return npc.WithEffects(view.Entries, view.Definitions.ToDictionary(definition => definition.Number));
     }

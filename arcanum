@@ -12,11 +12,12 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True  # ARC-DEV-5019: no __pycache__ after `tidy --apply` (it keeps an Orca workspace)
 sys.path.insert(0, str(ROOT))
-from tools.local_dev import clean, config, daily, launch, log_watchdog, main_smoke, manifests, memory_state, menubar, package, qa, run_queue, smoke, start_check, tidy  # noqa: E402
+from tools.local_dev import clean, config, daily, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, package, qa, run_queue, smoke, start_check, tidy  # noqa: E402
 
 LOCAL = ROOT / "tools" / "arcanum-local"
 DEFAULT_GAME_ROOT = Path("/Applications/Arcanum")
@@ -396,6 +397,33 @@ def tidy_command(args: argparse.Namespace) -> int:
     return code
 
 
+def local_audit_command(args: argparse.Namespace) -> int:
+    """ARC-DEV-4430: the read-only inventory of local/ and the outside project data (docs/workflow/local-data.md)."""
+    try:
+        rules = local_audit.load_rules()
+        if args.outside:
+            lines = local_audit.outside_report(Path.home(), rules, time.time())
+        else:
+            lines = local_audit.report(main_checkout(), Path.home(), rules, time.time())
+    except local_audit.AuditError as error:
+        print(f"LOCAL-AUDIT FAIL: {error}")
+        return 1
+    print("\n".join(lines))
+    return 0
+
+
+def local_sweep_command(args: argparse.Namespace) -> int:
+    """ARC-DEV-4431: outdated data of local/ goes to local/trash/ (docs/workflow/local-data.md, R4-R6 and R8)."""
+    main = main_checkout()
+    try:
+        code, lines = local_sweep.sweep(main, local_audit.load_rules(), local_sweep.gather(main, args.apply), time.time(), args.apply)
+    except (local_audit.AuditError, local_sweep.SweepError) as error:
+        print(f"LOCAL-SWEEP FAIL: {error}")
+        return 1
+    print("\n".join(lines))
+    return code
+
+
 def status(_: argparse.Namespace) -> int:
     conf = config.load_config()
     inputs = conf.get("inputs", {}) if isinstance(conf.get("inputs"), dict) else {}
@@ -480,6 +508,12 @@ def parser() -> argparse.ArgumentParser:
     command.add_argument("--task", metavar="TASK", help="remove the main checkout's local/steamwoven-ui/work/TASK/ of a finished task (dry run without --apply); refuses when a file is open, backup*/masters*/baked* is inside or images lack archive/TASK/ (exit 1 with --strict) (ARC-DEV-5128)")
     command.add_argument("--scratch", action="store_true", help="remove the Claude scratch folders under /private/tmp/claude-<uid>/ of workspaces that no longer exist; skips a folder changed in the last 24 hours or held open (ARC-DEV-5128)")
     command.set_defaults(func=tidy_command)
+    command = commands.add_parser("local-audit", help="read-only inventory of the main checkout's local/ and the project data outside it: size, 30-day growth, last write and class of each folder (ARC-DEV-4430)")
+    command.add_argument("--outside", action="store_true", help="only the places outside the checkout, the monthly report of rule R9 (ARC-DEV-4435)")
+    command.set_defaults(func=local_audit_command)
+    command = commands.add_parser("local-sweep", help="list what the retention rules R4, R5, R6 and R8 let go from the main checkout's local/ (dry run); --apply moves it into local/trash/ with a MANIFEST.tsv row each and deletes nothing (ARC-DEV-4431)")
+    command.add_argument("--apply", action="store_true", help="move the listed paths into local/trash/")
+    command.set_defaults(func=local_sweep_command)
     command = commands.add_parser("clean", help="show which builds and player packages are protected and which are disposable (dry run); --apply removes only the disposable payloads and outdated packages")
     command.add_argument("--apply", action="store_true", help="retire superseded builds, remove the disposable .app payloads and the outdated player packages (previous/)")
     command.add_argument("--json", action="store_true")
@@ -532,7 +566,8 @@ def parser() -> argparse.ArgumentParser:
     command = commands.add_parser("smoke", help="run the viewer's smokes from this checkout through the launch queue, each "
                                   "with its own settings folder and start check: pr (touched stages or zones, --auto from the diff), "
                                   "full (the full map smoke chain), complete (the nightly run: every stage), map NAME, "
-                                  "crash-site, self-test (ARC-DEV-061, ARC-DEV-396); verify-pr checks before a merge that the "
+                                  "crash-site, self-test (ARC-DEV-061, ARC-DEV-396); data-checks runs the quest and dialog "
+                                  "checks on the installed data (ARC-DEV-5365); verify-pr checks before a merge that the "
                                   "stages --auto selects have a passing run on these files (ARC-DEV-2223)")
     smoke.configure(command)
     command.set_defaults(func=smoke.run)

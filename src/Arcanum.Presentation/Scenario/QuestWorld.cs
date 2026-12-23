@@ -150,7 +150,8 @@ public sealed partial class QuestWorld : IDisposable
         hero.AreaStepPassesCritters = (from, to) => current.Value?.Actions.FollowedRoute?.GivenStepPassesCritters(from, to) == true;
         hero.Configure(steps, SimulationTime.At(0), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(new(arrival.X, arrival.Y)));
         var data = AreaCompanionData.Open(module);
-        var talk = new AreaConversationHost(area.Snapshot, content, session, inventory: inventory, party: true, companions: speaker => data.Data?.Facts(speaker, out _));
+        var talk = new AreaConversationHost(area.Snapshot, content, session, inventory: inventory, party: true,
+            companions: speaker => data.Data?.Facts(speaker, out _, current.Value?.Session ?? opening)); // ARC-WORLD-5119: with the session, as the viewer's: a written stat and a live effect count
         // The delegates the viewer wires from its live hosts: the hero's live cell, the cell the AI walked a critter to, the script walk of the AI host.
         var worldMap = AreaWorldMap.LoadData(module);
         var entry = MapList.Read(stack).ByRuntime(area.Snapshot.RuntimeMap);
@@ -168,6 +169,7 @@ public sealed partial class QuestWorld : IDisposable
         // The viewer's NPC sheet (AreaFollowerSheet): an NPC's advancement from its fields and the module's effect rules, which the heal and the plain skills of the AI host need (the invented hero keeps its own definition).
         var effects = AreaStartingHero.Load(module, AreaStartingHero.Find("half-elf-male")!).Effects;
         made._effects = effects;
+        AreaSpellCasterHost.AttachNpcEffectRules(session, effects);
         made._npcSheet = entity => effects is not null && combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, effects) : null;
         made._companions = data.Data; made._near = near; made._module = module; made._root = root;
         // The viewer's companion templates and home directory (MapCompanionTemplates, AreaHomeDirectory): the shown map's own speakers with follow facts, the other windows' bodies read from their home data.
@@ -193,6 +195,7 @@ public sealed partial class QuestWorld : IDisposable
     private void BindSession()
     {
         var session = Session; var map = Area.Snapshot.RuntimeMap;
+        if (_effects is { } rules) AreaSpellCasterHost.AttachNpcEffectRules(session, rules); // a loaded session; the first one gets them when the tables are read
         var aiHooks = WorldAssembly.ScriptAi(() => _ai); // ARC-SCRIPT-4292: the viewer's own AI-forwarding hooks
         var world = new AreaScriptWorld(() => HeroCell, _ => false, _ => null, () => null,
             // ARC-WORLD-114: a heartbeat script's kill, checked before the run applies anything (the viewer's KillByScript, CanKillByScript): a death with no killer through the session's life domain.

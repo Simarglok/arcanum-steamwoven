@@ -30,7 +30,7 @@ reopens it, and the build/import tooling ARC-DEV-003 stays deferred ([decision](
    `local/**/pack-out/` path, and wipes (`--fresh`) only a folder that holds a pack manifest.
 5. **Back up outside `hd-packs`.** The game discovers every folder inside `hd-packs/` as a pack; a backup there is
    a second pack. Backups live in `~/Library/Application Support/Arcanum Steamwoven Game/hd-pack-backups/`.
-6. **One writer at a time.** `apply`, `relayout`, `refresh`, `index`, `rollback` and `mirror` take the lock `hd-packs/.hd-pack.lock` next to
+6. **One writer at a time.** `apply`, `relayout`, `refresh`, `index`, `rollback`, `mirror` and `backups prune --apply` take the lock `hd-packs/.hd-pack.lock` next to
    the installed pack (a file there is not a pack); a lock of a dead process is taken over, one held by a live process
    means wait. Do not start a second agent on the same pack: check with `status` and the backup folder first.
 7. If something is missing or the same failure repeats twice, stop and ask the owner with options. Do not edit a
@@ -308,8 +308,34 @@ python3 -B tools/hd_pack/hd_pack.py rollback <the same folder>
 produced (a later update followed): roll back newest first. An `apply` that was interrupted after copying files (receipt
 `failed`/`started`, manifest still the old one) is rolled back the same way; the tool prints the command. The older backups
 (`ARC-UI-114-…` .. `ARC-UI-120-…`) are whole-pack copies of about 680 MB each (some 6.8 GB together) with no receipt:
-restore from one only by hand and only with the owner. Do not delete backups to save space; the owner decides
-(`./arcanum clean` covers `artifacts/` only). New backups are diff-only and small.
+restore from one only by hand and only with the owner. Do not delete backups by hand to save space; the owner decides
+(`./arcanum clean` covers `artifacts/` only), and the only way is [`backups prune`](#prune-old-backups-arc-dev-4432).
+New backups are diff-only and small.
+
+### Prune old backups (ARC-DEV-4432)
+
+The owner's rule ([R7](local-data.md#retention-rules-accepted-2026-12-10), 2026-12-10): the newest 20 backups and every
+backup of the last 30 days stay; older ones go only with the owner's OK. The numbers are fixed in the tool.
+
+```sh
+python3 -B tools/hd_pack/hd_pack.py backups prune                  # dry run: kept (with the reason) and removable, with sizes
+python3 -B tools/hd_pack/hd_pack.py backups prune --apply [NAME..] # removes them for good; only with the owner's OK for that list
+```
+
+- It is a dry run unless `--apply` is given (`--dry-run` says the same explicitly). There is no undo: an agent shows the
+  owner the dry run and runs `--apply` only on the owner's word. With names it removes only those.
+- These stay whatever their age, and naming one refuses the whole run (exit 2): a backup whose receipt or own manifest is
+  the installed manifest (what `rollback` would undo now, or was just rolled back to), one with an unfinished receipt
+  (`started`, `failed`, `rolling-back`), and one whose receipt is unreadable or of an unknown kind or status.
+- A folder without a receipt stays too: the old whole-pack copies above and the pictures `splash --replace` saves.
+  `--no-receipt` lets the rule decide on those that hold a pack manifest (the whole-pack copies).
+- The command works on the `hd-pack-backups` folder beside the `hd-packs` that holds the pack, never on another one (no
+  `--backup-root`), and the manifest of every pack in that `hd-packs` protects its backup.
+- Only real backups take a place among the newest 20: a pack manifest, and with a receipt the manifest that receipt names.
+  A folder whose manifest does not match its receipt stays and is listed so.
+- The time of a backup is `createdUtc` of its receipt, else the newest write inside the folder. Links and loose files in
+  the backup folder are never touched.
+- `--apply` takes the pack lock and makes its list under it, and goes oldest first; an interrupted removal is finished by running it again.
 
 ### iCloud copy (ARC-DEV-349)
 

@@ -222,8 +222,8 @@ and writes the slot back as no light when the run ends ([IW2–IW5](../research/
   Steamwoven saves the overlay runs ([saved runs](../architecture/saved-runs.md#overlay-runs-arc-magic-1280): the goals section holds the maintained Illuminate's looping eye candy
   with its tag, the spell run is saved as before), so a loaded game shows the glow again with no second cast: the overlay host of the loaded session is built by the first step of a
   restored run, and `AreaEyeCandyHost.AdoptRestored` gives each lit run its first free overlay slot of its owner again, so the four-slot rule holds from the first frame.
-- **Not ready.** The object's own offsets and scale (the eye candy parts
-  ignore them too); a light art number whose frame the map's lighting did not load (counted and logged once; number 1 is always there).
+- **Not ready.** The object's own scale (the eye candy parts
+  ignore it too); a light art number whose frame the map's lighting did not load (counted and logged once; number 1 is always there).
 - **Native smoke** (named stage `eye-light`, `--hero`, a lit map with a living NPC): Illuminate cast on the hero and on the nearest living NPC gives one
   light (art 1, 226 60 236, an overlay slot), the canvas holds one carried light more, the level at the target's cell rises at night, and the forced END takes
   all of it away again; then (ARC-MAGIC-1280) Illuminate held on the hero and the NPC is saved by F7 and loaded by F8, and the same lights, the canvas count and the darkness level are there with no second cast, and the forced END after the load takes them away.
@@ -546,9 +546,12 @@ Original rule (source reading, F1, no code recorded): the object-colour function
 object-draw path. So the original lights an object at its present cell at draw time, and this fix goes the same way. NOT VERIFIED: that 0x442520 runs
 every frame. ARC-RENDER-4992 exe reading (F1, decompiled C): for every object type but wall and portal 0x4DC210 reads field 2 and the current fields 3 and 4 (generic getter 0x406CA0; the walk's location writer 0x43E770 rewrites them) and 0x4D89E0 anchors at tile screen point + (40, 20) + those offsets; whether the original re-samples at every step is settled by the review: 0x444270 clears the colour-valid bit 0x2000000 on every position or offset write (0x43E770, 0x4423E0), so the original re-samples at the first draw after every walk tick. ARC-RENDER-4992: the moved body's command carries the offset its walk has left inside the present cell (`AreaDrawCommand.StepOffsetX/Y`, the original's current
 fields 3 and 4, `AreaCritterLights.StepOffset`), and `AreaLocalLighting.Body` / `AddCarried` anchor at the visual's offsets plus it, so mid-step the sample
-follows the shift (companions and AI-walked NPCs; a body at its T0 place carries 0). The sample is still taken only when the view is rebuilt.
+follows the shift (companions and AI-walked NPCs; a body at its T0 place carries 0). ARC-RENDER-5143: an AI-walked NPC's present cell is the one under its
+anchor (`AreaAiMover.CellAt`; the walk update re-bases the object there through 0x4B9420, ledger HL1), so its tile class, draw order and offsets change at the
+half-step, while the goal machine holds the destination cell from the start of the step. ARC-RENDER-5144: an AI-walked NPC
+keeps its map data's own offset only while its first walk goes straight; the first turn and the walk's end drop it (`AreaAiMover.Rest`, ledger WO1 to WO4), so it is drawn and lit at its tile's centre. The sample is still taken only when the view is rebuilt.
 
-Check: stage `critter-light`, part walked-npc-tint (main map by day and the Tulla interior; needs `--hero`): an NPC whose T0 cell is darker than a cell
+Check: stage `walked-offset` (ARC-RENDER-5144; on `crematorium-lev 1`, which has three such NPCs; its second part, ARC-RENDER-5382, compares the blood on a stepping NPC with the body's anchor and order in every frame), and stage `critter-light`, part walked-npc-tint (main map by day and the Tulla interior; needs `--hero`): an NPC whose T0 cell is darker than a cell
 near it is stood on that cell; the colour the canvas draws must equal the body rule there, be lighter than the cached T0 colour, and carry the
 carried-light-free weight. On main it fails, on this branch it passes. `ARC_WALKED_TINT_CAPTURE` keeps the two frames, `ARC_WALKED_TINT_TIMING=1` the
 timing.

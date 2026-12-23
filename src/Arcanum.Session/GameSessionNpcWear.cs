@@ -18,12 +18,18 @@ public sealed record SessionNpcBodyArmorChange(string? Item);
 public delegate SessionWearableItem? SessionNpcWearableLookup(SessionInventoryItem item);
 
 /// <summary>
+/// ARC-RENDER-5131: the host's answer to the wear check's art lookup for an NPC (as <see cref="SessionWearArtCheck"/>), given what the NPC wears at that moment of the wield
+/// (<paramref name="worn"/>): the original builds the attack art from the weapon and the shield it holds then (0x4650D0, ledger WA7, WA8). The answer must not call back into the owner.
+/// </summary>
+public delegate bool SessionNpcWearArtCheck(EquipmentSlot slot, SessionWearableItem item, IReadOnlyDictionary<EquipmentSlot, SessionWearableItem> worn);
+
+/// <summary>
 /// ARC-WORLD-103: what the host gives for an NPC's best-items wield after a regeneration (0x4654F0, ledger RK15): the NPC as a wearer
 /// (race, gender, crippled arms in its current life state) and as the choice scores it (<see cref="EquipmentChooser"/>: its damage bonus,
 /// aptitude, weapon skill levels, extraordinary intelligence; the session sets <see cref="EquipmentChooser.IsPc"/> false and the carried
-/// ammunition from the NPC's stacks), the wear facts of the items of its list and the art lookup of a weapon slot.
+/// ammunition from the NPC's stacks), the wear facts of the items of its list and the art lookup of the weapon, shield and body-armour slots.
 /// </summary>
-public sealed record SessionNpcWielder(EquipmentWearer Wearer, EquipmentChooser Chooser, SessionNpcWearableLookup Items, SessionWearArtCheck ArtCheck);
+public sealed record SessionNpcWielder(EquipmentWearer Wearer, EquipmentChooser Chooser, SessionNpcWearableLookup Items, SessionNpcWearArtCheck ArtCheck);
 
 /// <summary>
 /// ARC-WORLD-103: what an NPC's best-items wield after a regeneration did: <see cref="GameSessionFailure.None"/> with the steps in slot
@@ -223,7 +229,8 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-4612 (EQ1, 0x464D20): a critter a spell polymorphed or gave a "body of" form wears nothing (GrandFix's End order restores the art with the flag still set).
         var wearer = (QueryObjectFlags(npc).Spell(0) & NoWearSpellFlags) != 0 ? wielder.Wearer with { Transformed = true } : wielder.Wearer;
         // An item a step takes off goes to the NPC's pack (the original's unwield to the grid).
-        var plan = new BestPlan(this, [], wearer, chooser, wielder.ArtCheck,
+        BestPlan plan = null!;
+        plan = new BestPlan(this, [], wearer, chooser, (slot, item) => wielder.ArtCheck(slot, item, plan.WornFacts()),
             worn => insert(new(worn.Entity, listed[worn.Entity].Facts with { InventoryLocation = -1 })));
         var before = new SortedDictionary<EquipmentSlot, string>();
         foreach (var item in current)

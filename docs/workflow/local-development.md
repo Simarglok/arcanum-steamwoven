@@ -14,10 +14,13 @@ every identity, artifact-authority and ordinary-launch check stays there.
     ./arcanum oracle [--function ADDR|--all] [--exe PATH] # function oracle on the installed Arcanum.exe, then the OriginalExe tests (ARC-DEV-007)
     ./arcanum status                                      # which modes have every input configured
     ./arcanum tidy [--apply] [--strict] [--task TASK] [--scratch]  # --task TASK: remove local/steamwoven-ui/work/TASK of a finished task; --scratch: orphan Claude scratch folders (ARC-DEV-5128); this worktree's regenerable git-ignored caches (dry run); --apply removes only those, other ignored paths print as 'blocks Orca cleanup' (--strict: exit 1); refuses in the main checkout (ARC-DEV-4427, 4541)
+    ./arcanum local-audit [--outside]                     # --outside: only the places outside the checkout, monthly (ARC-DEV-4435); read-only inventory of the main checkout's local/ and the project data outside it: size, 30-day growth, last write, class (ARC-DEV-4430, local-data.md)
+    ./arcanum local-sweep [--apply]                       # what the retention rules R4, R5, R6, R8 let go from the main checkout's local/ (dry run); --apply moves it into local/trash/ with a manifest row, deletes nothing (ARC-DEV-4431, local-data.md)
     ./arcanum clean [--apply] [--json] [--finalize-failed ID]  # which builds are protected and which disposable (dry run); --apply removes only disposable payloads (ARC-DEV-028)
     ./arcanum run --kind KIND [--timeout MIN] [--label TEXT] [--expect REGEX] [--start-within SEC] [--verbose] -- COMMAND  # run COMMAND through the launch queue (ARC-DEV-033), quiet unless --verbose (ARC-DEV-037), start checked (ARC-DEV-059)
     ./arcanum queue [--history N]                         # the launch queue: runs holding a place and the waiters in order
     ./arcanum smoke pr|full|map NAME|crash-site|self-test [--dry-run]  # the viewer's smokes from this checkout, each queued with its own settings folder and start check (ARC-DEV-061, toolchain.md#smoke-runner-arc-dev-061)
+    ./arcanum smoke data-checks         # the generated quest and dialog checks and the headless quest scenarios on the installed game (ARC-DEV-5365, completability-checks.md#the-regular-run-arc-dev-5365)
     ./arcanum package mac|win [--ref COMMIT] [--no-smoke] # the packaged alpha for a player from a fresh origin/main into artifacts/packages/macos|windows (ARC-DEV-047/048, docs/workflow/packaging.md)
     ./arcanum package mac --profiling                     # the local profiling package for Instruments and the Godot remote debugger (ARC-DEV-3379, never distributed)
 

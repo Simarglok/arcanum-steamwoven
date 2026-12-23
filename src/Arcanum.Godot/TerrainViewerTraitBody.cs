@@ -67,7 +67,7 @@ public partial class TerrainViewerApp
             var aid = TraitArtId(own, record.Art);
             if (!_traitArtLoads.TryGetValue(aid, out var load))
             {
-                _traitArtLoads[aid] = load = AreaCreatedCritterArt.Load(aid, shown.ArtSources, extra.MappedName);
+                _traitArtLoads[aid] = load = AreaCreatedCritterArt.Load(aid, shown.ArtSources, extra.MappedName, _bodyArchives);
                 GD.Print($"ARC-MAGIC-046 trait-art art=0x{aid:X8} species={record.Art.Species} palette={record.Art.Palette} status={load.Status} detail={load.Detail}");
             }
             if (load.Visual is not { } visual || load.Pose is not { } pose) continue;

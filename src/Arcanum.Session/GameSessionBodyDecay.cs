@@ -92,7 +92,7 @@ public sealed partial class GameSessionOwner
         SessionBodyDecayFiring Report(SessionBodyDecayOutcome outcome, int dropped = 0, int destroyed = 0) =>
             new(firing.Event, map, at.Code, outcome) { Dropped = dropped, Destroyed = destroyed };
 
-        var target = SessionLifeTarget.Critter(at.Code, lifeFacts, saved.State);
+        var target = SessionLifeTarget.Critter(at.Code, lifeFacts, saved.State, _passWorld.CritterStoredEffects(map, at.Code));
         if (Resolve(target, out var record, out var facts, out _) != GameSessionFailure.None) return GameEventHandlerOutcome.Refused;
         if (BodyDecayRules.Fire(LifeRules.Evaluate(record.State, facts!).IsDead) == BodyDecayStep.NotDead)
         {

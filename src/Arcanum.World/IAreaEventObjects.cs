@@ -18,4 +18,6 @@ public interface IAreaEventObjects
     IReadOnlyList<AreaNpcWornItem>? Worn(GameSessionOwner session, int runtimeMap, string entity) => null;
     /// <summary>ARC-MAGIC-1568: the NPC's stored base stats (the 28 entries) with the entries a spell wrote laid over them, or null: the strength an NPC's encumbrance timer reads when it fires.</summary>
     IReadOnlyList<int>? StoredStats(string entity) => null;
+    /// <summary>ARC-WORLD-5360: the effect list the NPC's data stores (its <see cref="Facts"/> carry none); empty for an NPC without one.</summary>
+    IReadOnlyList<SessionEffect> StoredEffects(string entity) => [];
 }

@@ -170,14 +170,14 @@ public partial class ViewerToolsApp
             Require(BloodShows() || _eyeCandyDrawnForSelfTest.Contains(gore[0].Value), "the blood eye candy of the hit runs on the animal");
             if (BloodShows()) await BloodShot("blood");
             // Three seconds of game time from the first frame the session says it is dead.
-            var samples = new List<(int Frame, CellCoord Mover, int DrawX, int DrawY, bool Stepping, CellCoord? Place)>();
+            var samples = new List<(int Frame, CellCoord Mover, CellCoord Under, int DrawX, int DrawY, bool Stepping, CellCoord? Place)>();
             string? cause = null;
             for (var f = 0; f < 60; f++)
             {
                 var drawn = AiMoverCommands().FirstOrDefault(c => c.Identity == target.Row.Key);
                 var at = host.Movers.Of(entity);
                 if (drawn is null || at is null) { cause = $"frame {f}: no drawn body or no mover ({drawn is null}/{at is null})"; break; }
-                samples.Add((f, at.Cell, drawn.MapX, drawn.MapY, at.Stepping(host.NowMs), session.QueryNpcPlace(entity)?.World));
+                samples.Add((f, at.Cell, at.CellAt(host.NowMs), drawn.MapX, drawn.MapY, at.Stepping(host.NowMs), session.QueryNpcPlace(entity)?.World));
                 Frame();
             }
             Require(cause is null, cause ?? "");
@@ -185,7 +185,8 @@ public partial class ViewerToolsApp
                 + string.Join(" ", samples.Where((_, i) => i % 6 == 0).Select(s => $"{s.Frame}:{s.Mover.X},{s.Mover.Y}/{s.DrawX},{s.DrawY}{(s.Stepping ? "*" : "")}")));
             var first = samples[0];
             var final = samples[^1];
-            Require(samples.All(s => s.DrawX == s.Mover.X && s.DrawY == s.Mover.Y), "the drawn cell is the mover's cell in every sample");
+            // ARC-RENDER-5143: during the step the body is drawn at the cell under its anchor; once settled that is the mover's cell.
+            Require(samples.All(s => s.DrawX == s.Under.X && s.DrawY == s.Under.Y && (s.Stepping || s.Under == s.Mover)), "the drawn cell is the cell under the mover's anchor in every sample");
             Require(samples.Select(s => s.Mover).Distinct().Count() <= 2, $"the body lay on at most the cell it was entering and the cell it stood on: {string.Join(">", samples.Select(s => s.Mover).Distinct())}");
             var settledAt = samples.FindIndex(s => !s.Stepping);
             Require(settledAt >= 0 && samples.Skip(settledAt).All(s => !s.Stepping && s.Mover == final.Mover && s.DrawX == final.DrawX && s.DrawY == final.DrawY),
