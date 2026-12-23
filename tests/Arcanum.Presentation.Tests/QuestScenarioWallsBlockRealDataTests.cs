@@ -124,7 +124,7 @@ public sealed class QuestScenarioWallsBlockRealDataTests
     }
 
     // The first cell near the arrival with nine open tiles in a row along an axis and four open tiles to both sides of each.
-    private static (CellCoord From, CellCoord Step) OpenWay(QuestWorld world)
+    internal static (CellCoord From, CellCoord Step) OpenWay(QuestWorld world)
     {
         var grid = (AreaGridSession)world.Hero.Session!;
         var source = new AreaRouteSource(grid.Snapshot, grid.Chart, grid.Occupancy);

@@ -54,6 +54,9 @@ public enum SessionTrapOutcome
     Fired,
 }
 
+/// <summary>ARC-WORLD-5470: the identity of a session's recorded trap state (<see cref="GameSessionOwner.TrapStamp"/>). Equality is all it offers.</summary>
+public readonly record struct SessionTrapStamp(long Writes, long Created);
+
 /// <summary>One trap meeting: the session's mutation, the outcome, the native run (null for an ordinary trap script), the
 /// trap's state after it, and whether the player gets the spotted line (<c>mes\trap.mes</c> line 0, ledger TT4). A rejected
 /// mutation carries outcome NoTrap and no run: nothing happened.</summary>
@@ -111,12 +114,35 @@ public sealed partial class GameSessionOwner
     public bool TrapSpotRecorded(SessionTrapped trapped)
     {
         ThrowIfDisposed();
-        if (_maps.Get(trapped.Map, MapChangeKey.ForEntity(trapped.Entity, TrapStateProperty)) is not { } value || value < 0) return false;
-        // The validity of RecordedTrap without a baseline: bits within the three, a script within the catalogue and none beside a record that is not a removal. (A removal of another script than the
-        // baseline's keeps the spotted bit, so the baseline's script does not change this answer.)
+        return (TrapMarkBits(trapped) & TrapSpottedBit) != 0;
+    }
+
+    /// <summary>ARC-WORLD-5470: a trap object's object flags now, for who knows it (<see cref="TrapRules.Known"/>; 0x4BBFE0 reads the flags alone, never the script): <paramref name="objectFlags"/> of its data with
+    /// the recorded spotted and PC-placed marks.</summary>
+    public int TrapFlags(SessionTrapped trapped, int objectFlags)
+    {
+        ThrowIfDisposed();
+        var bits = TrapMarkBits(trapped);
+        return objectFlags | ((bits & TrapSpottedBit) != 0 ? TrapRules.SpottedFlag : 0) | ((bits & TrapPlacedBit) != 0 ? TrapRules.PlacedByPcFlag : 0);
+    }
+
+    /// <summary>ARC-WORLD-5470: a stamp that changes when a trap of any map is laid, spotted, fired, disarmed or removed, or a created object comes, moves or goes (it means nothing across two sessions and is not saved).</summary>
+    public SessionTrapStamp TrapStamp
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return new(_maps.TrapWrites, _inventory.Objects.CreatedGeneration);
+        }
+    }
+
+    // The validity of RecordedTrap without a baseline: bits within the three, a script within the catalogue and none beside a record that is not a removal; 0 otherwise. (A removal of another script than the
+    // baseline's keeps the marks, so the baseline's script does not change them.)
+    private long TrapMarkBits(SessionTrapped trapped)
+    {
+        if (_maps.Get(trapped.Map, MapChangeKey.ForEntity(trapped.Entity, TrapStateProperty)) is not { } value || value < 0) return 0;
         var bits = value & ((1L << TrapScriptShift) - 1); var script = value >> TrapScriptShift;
-        if (bits > (TrapSpottedBit | TrapRemovedBit | TrapPlacedBit) || script > Arcanum.Data.Scripts.ScrCatalogue.MaxScriptNumber || (bits & TrapRemovedBit) == 0 && script != 0) return false;
-        return (bits & TrapSpottedBit) != 0;
+        return bits > (TrapSpottedBit | TrapRemovedBit | TrapPlacedBit) || script > Arcanum.Data.Scripts.ScrCatalogue.MaxScriptNumber || (bits & TrapRemovedBit) == 0 && script != 0 ? 0 : bits;
     }
 
     /// <summary>Whether the observer knows the object's trap (ledger TT2); false when it carries none.</summary>

@@ -108,8 +108,8 @@ executable's object form (0x4BC2E0) and tile form (0x4BC480) do ([ledger IA13](.
 ### Limits
 
 - A marker laid before ARC-TECHNOLOGY-5471 keeps its old prototype number (26000..26007) in the save: that names no file, so it stays undrawn, unnamed and without hit points; it still goes off under a step. The timed bombs' markers and the
-  items of a critical disarm still use the basic number as the file ([#5494](https://github.com/Simarglok/arcanum-steamwoven/issues/5494)). A spell wall's or another created scenery's piece takes no damage. The headless quest kit damages a marker but runs no break steps. Routes do not
-  avoid it, as they avoid no trap ([#5470](https://github.com/Simarglok/arcanum-steamwoven/issues/5470)). An object armed by a device does meet a use (a container's open, a portal's use), an attack that breaks it and the disarm rules.
+  items of a critical disarm still use the basic number as the file ([#5494](https://github.com/Simarglok/arcanum-steamwoven/issues/5494)). A spell wall's or another created scenery's piece takes no damage. The headless quest kit damages a marker but runs no break steps. Routes of the hero and
+  the companions go round it, a free NPC's do not ([trap state](trap-state-runtime.md#routes-round-known-traps-arc-world-5470)). An object armed by a device does meet a use (a container's open, a portal's use), an attack that breaks it and the disarm rules.
 - The player gets lines 2 and 3 of `mes\trap.mes` in the viewer's status text, not in a message window, and no sound is read (IA13).
 - The tile check counts the shown map's trap objects (the rows of its data) and the session's script trap markers that still stand (a disarmed or self-removed one is gone); the timed-bomb markers of
   ARC-WORLD-124 (prototypes 4047 and 4049) are not counted, because their object type is not read here (the original counts only objects of type 17); a trap object of another map is not asked (the hero uses a device where the hero stands).

@@ -90,6 +90,7 @@ public static class AreaAiAssembly
             IsRemoved = key => live.Overlay.IsRemoved(key),
             SwitchedOn = () => live.Overlay.SwitchedOnNpcs(),
             Pieces = () => live.Overlay.Pieces(),
+            KnownTraps = () => live.Overlay.KnownTraps(chart),
             Parameters = live.Parameters,
             // ARC-UI-039: NPCs keep the human timing, not the hero body's.
             Timing = live.HumanTiming ? GaitTiming.HumanFixed : null,

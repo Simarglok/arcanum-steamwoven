@@ -20,5 +20,5 @@ public sealed partial class QuestWorld
 
     /// <summary>The shown map as a drop reads it now (the hero's, the companions' and the created critters' cells are live).</summary>
     public AreaDropMap DropMap() => AreaDropMap.Now((AreaGridSession)Hero.Session!, Area.Snapshot.Objects, Session, MapNumber, PcOverlay.Pc() ?? AreaOccupancy.None,
-        Targets()?.Gone(Session) ?? new HashSet<AreaObjectKey>(), row => AreaPcOverlay.CritterDead(Combat, Session, MapNumber, row.Key));
+        Targets()?.Gone(Session) ?? new HashSet<AreaObjectKey>(), row => AreaPcOverlay.CritterDead(Combat, Session, MapNumber, row.Key), PcOverlay.KnownTraps());
 }

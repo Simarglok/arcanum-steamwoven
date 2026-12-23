@@ -187,6 +187,8 @@ public partial class TerrainViewerApp
         _worldStoredZoom = _worldZoomStore.Load();
         // ARC-WORLD-016: the PC's AREA steps are admitted against the shown map's companions.
         _worldActor.AreaOccupancy = AreaPcOccupancy;
+        // ARC-WORLD-5470: its routes go round the traps it knows.
+        _worldActor.AreaKnownTraps = () => PcOverlay.HeroKnownTraps();
         // ARC-WORLD-074: outside combat mode the PC steps through living NPCs and companions (the owner's decision 2026-10-21).
         _worldActor.AreaCrittersPass = () => !HeroInCombatMode;
         // ARC-WORLD-3897: the walk's step given to pass living critters (a middle step in combat under the Original rule mode).
@@ -829,7 +831,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The same live occupancy, portals, critter rule and death state for route planning and object approach selection.</summary>
     private protected AreaRouteSource RouteSourceFor(AreaGridSession area) => new(area.Snapshot, area.Chart, area.Occupancy,
-        () => area.Portals?.Invoke(), () => !HeroInCombatMode, AreaCritterDeadNow);
+        () => area.Portals?.Invoke(), () => !HeroInCombatMode, AreaCritterDeadNow, area.KnownTraps);
 
     // ARC-DEV-323: set while the steal window's close quarantines the input gate: the route stops, the hero's goal runs (a walking theft) are not interrupted.
     private bool _quarantineKeepsRuns;
