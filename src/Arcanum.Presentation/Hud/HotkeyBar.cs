@@ -250,6 +250,7 @@ public static class HotkeyBarRules
     /// <summary>ARC-UI-5392 (HK15): the picture a drag shows on the pointer and the pointer's place in it. An item entry's is its item's inventory art (field 0x5D, 0x57E5D0 → 0x573630)
     /// at its own size with the pointer at (2, 2), whatever icon its slot shows (<see cref="ItemShowsInventoryArt"/>); <paramref name="icon"/> stands in when the art does not read. Every other entry
     /// keeps its slot's icon, centred on the pointer (PROJECT: the original's places are HK15's).</summary>
+    [OriginalFunction(0x573630, OriginalFunctionScope.Partial)]
     public static (T? Picture, (float X, float Y) Hot) DragPicture<T>(HotkeyEntry entry, T? icon, Func<string, T?> inventoryArt, Func<T, (float Width, float Height)> size) where T : class
     {
         ArgumentNullException.ThrowIfNull(entry);

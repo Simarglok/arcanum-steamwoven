@@ -144,6 +144,8 @@ public partial class ViewerToolsApp
                 require(!view._ghost.Visible, "the picture goes with the drag");
                 if (_cursorShown is not null) require(!_cursorAtCorner, "the cursor's own hot point is back on the pointer");
             }
+            session.ClearHotkey(session.Version, Slot);
+            foreach (var piece in lent) require(WearFromHotkey(session, piece, worn[piece]) is null, $"{piece} worn again");
             GD.Print($"ARC-UI-5392 native-smoke hotkey-drag PASS {tag} large={large} small={small ?? "-"} entries={string.Join(",", entries.Select(entry => entry.Name))}");
         }
         finally
@@ -152,7 +154,6 @@ public partial class ViewerToolsApp
             cursor.QueueFree();
             if (_hotkeyDrag is not null) HideHotkeyBar();
             session.ClearHotkey(session.Version, Slot);
-            foreach (var piece in lent) if (WearFromHotkey(session, piece, worn[piece]) is { } why) GD.Print($"ARC-UI-5392 hotkey-drag smoke: {piece} not worn again: {why}");
             if (!before.IsEmpty) session.AssignHotkey(session.Version, Slot, before);
             // The items made for the pictures lit the bar's Inventory button; the window's opening puts it out.
             if (looks) { OpenInventory(); await frames(2); EndInventory(); }

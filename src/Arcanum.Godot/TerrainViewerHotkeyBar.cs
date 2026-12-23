@@ -222,7 +222,8 @@ public partial class TerrainViewerApp
         : session.QueryMadeItems().FirstOrDefault(held => held.Entity == item) is { Entity: not null } made ? made.Kind : null;
 
     /// <summary>ARC-UI-5392: a slot's item is dragged now: the cursor art's top-left is then on the pointer (CU7), not its own hot point.</summary>
-    private bool HotkeyItemDragged => _hotkeyDrag is { Kind: HotkeyDragSourceKind.Entry } drag && _areaSession?.QueryHotkeys().Entries[drag.Entry] is { Kind: HotkeyKind.Item };
+    private bool HotkeyItemDragged => _hotkeyDrag is not null && _hotkeyDragsItem;
+    private bool _hotkeyDragsItem;
 
     private bool HotkeyItemHeld => _inventoryPanel?.Held is not null && InventoryOpen;
 
@@ -236,6 +237,7 @@ public partial class TerrainViewerApp
         if (!HotkeyBarRules.StartsDrag(_hotkeyDrag is not null, HotkeyItemHeld, kind, empty)) return;
         _hotkeyDrag = (kind, entry, payload);
         var shown = kind == HotkeyDragSourceKind.Entry ? session.QueryHotkeys().Entries[entry] : payload!;
+        _hotkeyDragsItem = shown.Kind == HotkeyKind.Item;
         var (picture, hot) = HotkeyBarRules.DragPicture(shown, First(HotkeyIcon(shown)), InventoryItemArt, texture => (texture.GetWidth(), texture.GetHeight()));
         view.SetDrag(true, picture, new Vector2(hot.X, hot.Y));
         GD.Print($"ARC-UI-027 hotkey-drag start {kind} entry={entry} {Describe(shown)}");

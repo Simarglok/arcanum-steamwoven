@@ -391,7 +391,7 @@ marker `ARC-UI-027 native-smoke hotkey-bar PASS`. The dragged pictures of an ite
 ## The hotkey bar's item icons (ARC-UI-032)
 
 An item entry shows its item's inventory art when the art fits a slot, else its type icon (ledger
-[HK17–HK18](../research/ledger/spell-runs.md#hotkey-bar-item-icons-arc-ui-032)); the dragged entry's icon follows the pointer as well.
+[HK17–HK18](../research/ledger/spell-runs.md#hotkey-bar-item-icons-arc-ui-032)); while the entry is dragged the pointer carries the inventory art, whichever the slot shows (ARC-UI-5392).
 
 1. **Fields.** The item's stored fields are its object row's when a map of the run holds it (instance over prototype), else its kind's
    prototype's (`AreaItemIcons`, Core). Identified is the original's test (0x464370): complexity 0 or less, the stored item flag 0x1, or
