@@ -13,7 +13,7 @@
   },
   {
     "test": "QuestScenarioHeroShotRealDataTests.The_arrow_flies_and_a_hit_strikes_on_arrival",
-    "symptom": "the hit struck its target on arrival \\(Obstruction wall:243, ",
+    "symptom": "on arrival \\(Obstruction wall:243, hp 47 -> 47\\) hero 90270,84170 target 90271,84173 oid:0d99cf80\\w+ outcome Hit shot 2\\s",
     "task": "ARC-WORLD-5416",
     "since": "2026-12-23"
   },

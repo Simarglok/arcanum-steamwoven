@@ -65,6 +65,17 @@ class ScriptTests(unittest.TestCase):
             self.assertIn("red", done.stdout)
             self.assertEqual([data_checks.part_exit(Path(folder) / f"part{n}.exit") for n in (1, 2, 3)], ["0", "1", "none"])
 
+    def test_a_killed_build_or_test_process_ends_the_script_with_its_signal_after_every_part(self) -> None:
+        for killed, wanted in (("build", 137), ("Broken", 137)):
+            with self.subTest(killed), tempfile.TemporaryDirectory() as folder:
+                fake = Path(folder) / "dotnet"
+                fake.write_text(f'#!/bin/sh\ncase "$*" in *{killed}*) kill -9 $$;; *Red*) sleep 0.2; exit 1;; esac\n')
+                fake.chmod(0o755)
+                done = subprocess.run(["/bin/sh", "-c", data_checks.RUN, "x", str(fake), folder, "Broken", "Red"], capture_output=True, text=True)
+                self.assertEqual(done.returncode, wanted)
+                if killed == "Broken":
+                    self.assertEqual([data_checks.part_exit(Path(folder) / f"part{n}.exit") for n in (1, 2)], ["137", "1"])
+
 
 class VerdictTests(unittest.TestCase):
     def go(self, change: dict[str, tuple[str, str]] | None = None, *, known=(), is_open=lambda number: True, drop: str = "",

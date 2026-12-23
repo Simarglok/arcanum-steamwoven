@@ -69,12 +69,12 @@ DEFAULT_SECONDS = 8.0
 DETAIL_CHARACTERS = 300
 TASK = re.compile(r"^ARC-[A-Z]+-(\d+)$")
 RUN = ('dotnet="$1"; out="$2"; shift 2; '
-       f'"$dotnet" build {PROJECT} -v q --nologo || exit 1; '
+       f'"$dotnet" build {PROJECT} -v q --nologo || exit $?; '
        'n=0; pids=""; for filter in "$@"; do n=$((n+1)); '
        f'( "$dotnet" test {PROJECT} --no-build --filter "$filter" -v q --nologo --results-directory "$out" '
        '--logger "trx;LogFileName=part$n.trx" --logger "console;verbosity=minimal" > "$out/part$n.log" 2>&1; '
        'code=$?; echo "$code" > "$out/part$n.exit"; exit "$code" ) & pids="$pids $!"; done; '
-       'code=0; for pid in $pids; do wait "$pid" || code=1; done; cat "$out"/part*.log; exit $code')
+       'code=0; for pid in $pids; do wait "$pid"; ended=$?; [ "$ended" -le "$code" ] || code=$ended; done; cat "$out"/part*.log; exit $code')
 
 
 @dataclass(frozen=True)
@@ -249,7 +249,7 @@ def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], Non
     out = Path(tempfile.mkdtemp(prefix="arcanum-data-checks-"))
     try:
         code = runner("dotnet", command(root, out, groups, environ), label=STEP, quiet=True)
-        if code not in (0, 1):  # the script ends with 0 or 1; anything else is a stop, a timeout or the queue's own refusal
+        if code not in (0, 1):  # the script ends with its worst child's exit, 0 or 1; anything else is a stop, a timeout or the queue's own refusal
             code = 128 - code if code < 0 else code  # a shell killed by signal N comes back as -N
             say(f"FAIL the run was cut off (exit {code}); nothing is judged")
             return code
