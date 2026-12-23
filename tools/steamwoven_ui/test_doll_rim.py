@@ -118,7 +118,7 @@ class DollRimTests(unittest.TestCase):
             self.assertGreater(at(*place)[0], 100, place)
         self.assertEqual({at(310.5, v / 2) for v in range(660, 780)}, {(*BLACK, 255)})  # none in the corner frame
         self.assertGreater(at(200, 402.5)[3], 100)  # the shadow under the foot reaches further than at full size
-        self.assertLess(at(200, 409)[3], 20)
+        self.assertLess(at(200, 408)[3], 20)
         self.assertEqual(at(12, 250)[3], 0)
 
     def test_a_frame_without_the_brass_is_refused(self) -> None:
