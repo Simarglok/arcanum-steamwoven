@@ -38,7 +38,9 @@ public partial class AreaHotkeyBarView : Control
     private Texture2D? _lampShown;
     private Vector2 _lampCentre;
     internal TextureRect _ghost = null!;
-    private Vector2 _ghostHot;
+    internal Vector2 _ghostHot;
+    /// <summary>A drag's picture is drawn now.</summary>
+    internal bool PictureShown => _ghost is { } ghost && ghost.IsVisibleInTree();
     /// <summary>A smoke's pointer in window pixels (a pushed motion does not move the system's); null: the real one.</summary>
     internal Vector2? _pointerForSelfTest;
     private AreaHotkeyBarLook? _look;

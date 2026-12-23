@@ -225,11 +225,16 @@ public partial class TerrainViewerApp
     private bool HotkeyItemDragged => _hotkeyDrag is not null && _hotkeyDragsItem;
     private bool _hotkeyDragsItem;
 
+    /// <summary>ARC-UI-5488 (HK15): a spell's, a skill's or an item spell's icon is on the pointer now and stands in for the cursor art. The cursor stays when the icon is not drawn or something may cover it
+    /// (a panel outside the stack; a window over the hidden bar's slots, which lie below the windows), so the pointer is never lost.</summary>
+    private bool HotkeyIconDragged => _hotkeyDrag is not null && !_hotkeyDragsItem && !PanelOutsideStackOpen
+        && ActiveHotkeyView is { PictureShown: true } view && !(view.Compact && AnyWindowOpen);
+
     private bool HotkeyItemHeld => _inventoryPanel?.Held is not null && InventoryOpen;
 
     /// <summary>A right press on a slot or a pane's button: the drag starts when nothing is dragged or held and the source holds something
     /// (0x57E5D0); the dragged entry's icon hides in its slot and its picture (<see cref="HotkeyBarRules.DragPicture"/>) follows the pointer.</summary>
-    private void StartHotkeyDrag(HotkeyDragSourceKind kind, int entry, HotkeyEntry? payload)
+    private protected void StartHotkeyDrag(HotkeyDragSourceKind kind, int entry, HotkeyEntry? payload)
     {
         // Only a shown bar can take the release that ends the drag.
         if (!HotkeysActive || _areaSession is not { } session || ActiveHotkeyView is not { } view || !view.IsVisibleInTree()) return;
