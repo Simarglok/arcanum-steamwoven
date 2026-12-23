@@ -257,18 +257,20 @@ Backups stay: `backup-pre-*` and `hd-pack-backups` are never touched by these ru
 
 `./arcanum tidy --task TASK` (dry run; `--apply` deletes; runs from any worktree and acts on the main checkout's
 `local/`) refuses, and with `--strict` exits 1, when a file under the folder is open (`lsof`, a working directory
-counts; `lsof` failing also refuses), when it holds a `backup*` folder (named: move it to `backup-pre-<TASK>/`), when
+counts; `lsof` failing also refuses), when it holds a `backup*` folder or file (named: move it to `backup-pre-<TASK>/`), when
 a candidate set in it is not safe to delete (below), or when it holds images and `archive/<TASK>/` is no plain folder outside it holding an image file of its own. A symlink on the way to `work/<TASK>` also refuses. It prints
 the size freed.
 
 **Candidate sets** (ARC-DEV-5388, owner decision 2026-12-23): the `masters*` and `baked*` folders a task made for
 itself inside `work/<TASK>` are deleted with it, only when every accepted picture is already in the shared
 `masters/`. The tool compares SHA-256 of the content, never the name. A master passes when a file of the shared
-`masters/` has its content, or when the task's own archive holds that content with the status `rejected` or
-`intermediate` (and no `final` row). A baked picture passes when it is the one its step's `manifest.json` names and
-the master (and step picture) named there passes. One picture that is missing or different, or one file the tool does
+`masters/` has its content, when the task's own archive holds that content with the status `rejected` (and no `final` row;
+`intermediate` proves nothing, the merge step gives it to everything not final), or when it is an old copy of a shared
+master of the same name that another task replaced (its `backup-pre-<TASK>/` holds that content). A baked
+picture passes when it is the one its step's `manifest.json` names and the master (and step picture) named there passes. One picture that is missing or different, or one file the tool does
 not recognise (another file type, a baked picture no manifest names, a symlink), is named and nothing of the folder
-is deleted. The dry run lists each set that goes and why. What to do with a named picture:
+is deleted. The dry run lists each set that goes and why, and each
+picture that goes without being in the shared `masters/`. What to do with a named picture:
 [playbook, the candidate set after the merge](../ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca).
 `backup*` folders and every folder outside `work/<TASK>` are never touched.
 

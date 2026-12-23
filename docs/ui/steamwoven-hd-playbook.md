@@ -222,12 +222,13 @@ steps, minus the card) that runs `steamwoven-hd`
     delete nothing by hand; `./arcanum tidy --task <TASK> --apply --strict` deletes it with the folder when every
     picture in it is, by content, in the shared `masters/` (a baked picture counts by its master). First run it without
     `--apply`: it names each picture that is not there. For each named picture: the owner accepted it, then place it as
-    under *Accepted results* (that step was missed); the owner did not accept it, or it is an old copy of a shared master
-    another task has replaced since, then keep it in the archive with
-    `image_archive.py add <TASK> FILE --kind master --status rejected` (`intermediate` for the old copy); when only a
-    baked picture is named, `FILE` is that master, taken from where it was made. Never mark an accepted picture
-    `rejected` or `intermediate` to pass the check. A file it calls "not recognised" is moved out of the set to
-    where it belongs, or the folder stays and the report says why. A `backup*` folder inside `work/<TASK>` is moved to
+    under *Accepted results* (that step was missed); the owner did not accept it, then keep it in the archive with
+    `image_archive.py add <TASK> FILE --kind master --status rejected` (`intermediate` does not pass); it is an old copy
+    of a shared master another task has replaced since, then leave the shared one alone (the tool finds the old one in that task's
+    `backup-pre-*` by itself; when it is named all the same, add it as `rejected` too with `--note "replaced by <TASK>"`).
+    When only a baked picture is named, `FILE` is that master, taken from where it was made. Never mark an accepted
+    picture `rejected` to pass the check. A file it calls "not recognised" is moved out of the set to
+    where it belongs, or the folder stays and the report says why. A `backup*` folder or file inside `work/<TASK>` is moved to
     `local/steamwoven-ui/backup-pre-<TASK>/`, never deleted.
   - *Before `worker_done`*, after the end-of-task `./arcanum tidy --task <TASK> --apply --strict` when the PR
     merged, run two dry runs: `./arcanum local-sweep` and `./arcanum tidy --task <TASK>`. Report the sweep's

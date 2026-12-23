@@ -226,6 +226,10 @@ class TaskAndScratchTests(unittest.TestCase):
             self.assertTrue((self.work / "T1" / name / "a.png").exists())
             shutil_rm(self.work / "T1")
 
+    def test_task_refuses_a_loose_backup_file(self):
+        put(self.work / "T1/backup-kit.zip")
+        self.refused("holds backup-kit.zip (a backup is never deleted)")
+
     # candidate sets (ARC-DEV-5388) -----------------------------------------------------------------------------------
     @property
     def shared(self):
@@ -263,6 +267,8 @@ class TaskAndScratchTests(unittest.TestCase):
         put(self.shared / "plate.a.png", "A")
         put(self.shared / "renamed.png", "B")  # the content counts, not the name
         put(self.shared / "steps/x1-3/plate.a.png", "A3")
+        self.refused("masters/steps/x1-3/plate.a.json, the record")
+        put(self.shared / "steps/x1-3/plate.a.json", "{}")
         code, lines = self.task(strict=True)
         self.assertEqual(code, 0, lines)
         self.assertIn("candidate set baked/", lines[0])
@@ -307,7 +313,9 @@ class TaskAndScratchTests(unittest.TestCase):
         self.candidate({"plate.a.png": "A", "plate.b.png": "B"})
         put(self.shared / "plate.a.png", "A")
         self.row("B", "rejected", "master/plate.b.png")
-        self.assertEqual(self.task(strict=True)[0], 0)
+        code, lines = self.task(strict=True)
+        self.assertEqual(code, 0)
+        self.assertIn("masters/plate.b.png goes: the task's archive holds it as rejected", lines)
         self.row("B", "final", "final/plate.b.png")  # accepted after all
         self.refused("masters/plate.b.png is not in")
 
@@ -326,11 +334,26 @@ class TaskAndScratchTests(unittest.TestCase):
         self.assertEqual(code, 0, lines)
         self.assertFalse((self.work / task).exists())
 
+    def test_old_copy_of_a_replaced_master_goes(self):
+        self.candidate({"plate.c.png": "old"})
+        put(self.shared / "plate.c.png", "new")
+        ui = self.main / "local/steamwoven-ui"
+        put(ui / "backup-pre-T1/plate.c.png", "old")  # the task's own backup proves nothing
+        put(ui / "backup-pre-T2/masters/other.png", "old")
+        put(ui / "backup-pre-T2/masters/plate.c.png", "older")
+        self.refused("masters/plate.c.png differs from")
+        put(ui / "backup-pre-T3/masters/plate.c.png", "old")
+        code, lines = self.task(apply=True, strict=True)
+        self.assertEqual(code, 0, lines)
+        self.assertIn("(kept in backup-pre-T3/)", "\n".join(lines))
+        self.assertTrue((ui / "backup-pre-T3/masters/plate.c.png").exists())
+
     def test_archive_rows_that_prove_nothing(self):
         self.candidate({"plate.b.png": "B"})
         self.row("B", "unknown", "master/u.png")
         self.row("B", "rejected", "master/other.png", task="T2")
-        self.row("B", "intermediate", "masters/plate.b.png", location="pipeline")
+        self.row("B", "rejected", "masters/plate.b.png", location="pipeline")
+        self.row("B", "intermediate", "master/plate.b.png")  # what the merge step gives a forgotten accepted master too
         self.row("B", "rejected", "master/changed.png")
         put(self.archive / "T1/master/changed.png", "rewritten")
         self.refused("masters/plate.b.png is not in")

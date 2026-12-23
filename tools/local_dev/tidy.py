@@ -252,7 +252,6 @@ ARCHIVE_REL = "local/steamwoven-ui/archive"
 MASTERS_REL = "local/steamwoven-ui/masters"
 KEEP_PREFIXES = ("backup",)
 CANDIDATE_PREFIXES = ("masters", "baked")  # a task's own candidate set (ARC-DEV-5388)
-NOT_ACCEPTED = {"rejected", "intermediate"}  # archive statuses that say a picture is not an accepted one
 SHOWN_REFUSALS = 20
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
 TASK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -312,8 +311,10 @@ def _shared_masters(main: Path) -> dict[str, str]:
     return {_sha256(f): f.relative_to(root).as_posix() for f in _walk_files(root) if f.suffix.lower() in IMAGE_SUFFIXES and _plain_file(f)}
 
 
-def _archived_not_accepted(main: Path, task: str) -> set[str]:
-    """Content hashes the task's archive holds, in a file that still has that content, as rejected or intermediate and not as final."""
+def _archived_rejected(main: Path, task: str) -> set[str]:
+    """Content hashes the task's archive holds, in a file that still has that content, as rejected and not as final.
+
+    `intermediate` proves nothing: at the merge a task marks everything that is not final so, a forgotten master too."""
     archive = main / ARCHIVE_REL
     if archive.is_symlink() or (archive / task).is_symlink():
         return set()
@@ -326,12 +327,23 @@ def _archived_not_accepted(main: Path, task: str) -> set[str]:
     home = (archive / task).resolve()
     held = set()
     for row in rows:
-        if row.get("location", "archive") != "archive" or row.get("status") not in NOT_ACCEPTED or row["sha256"] in final or not isinstance(row.get("file"), str):
+        if row.get("location", "archive") != "archive" or row.get("status") != "rejected" or row["sha256"] in final or not isinstance(row.get("file"), str):
             continue
         stored = home / row["file"]
         if _plain_file(stored) and home in stored.resolve().parents and _sha256(stored) == row["sha256"]:
             held.add(row["sha256"])
     return held
+
+
+def _replaced_backup(main: Path, task: str, digest: str, name: str) -> str | None:
+    """The backup-pre-<OTHER TASK>/ that holds this content under this file name: a shared master that task replaced."""
+    for folder in sorted((main / "local/steamwoven-ui").glob("backup-pre-*")):
+        if folder.is_symlink() or not folder.is_dir() or folder.name == f"backup-pre-{task}":
+            continue
+        for f in _walk_files(folder):
+            if f.name == name and _plain_file(f) and _sha256(f) == digest:
+                return folder.name
+    return None
 
 
 def _manifest_parts(folder: Path) -> dict[str, dict] | None:
@@ -345,20 +357,30 @@ def _manifest_parts(folder: Path) -> dict[str, dict] | None:
     return rows if good else None
 
 
-def candidate_refusals(main: Path, task: str, target: Path, sets: list[Path]) -> list[str]:
-    """ARC-DEV-5388: why the candidate sets of a task may not go; empty when nothing accepted would be lost.
+def judge_candidates(main: Path, task: str, target: Path, sets: list[Path]) -> tuple[list[str], list[str]]:
+    """ARC-DEV-5388: (why the candidate sets of a task may not go, the pictures that go without being in the shared masters/).
+    No refusal means nothing accepted would be lost.
 
-    Compared by content, never by name. A master passes when the shared masters/ holds it, or when the task's archive
-    holds it as rejected or intermediate. A baked picture passes when it is the one its step manifest names and its
+    Compared by content, never by name. A master passes when the shared masters/ holds it, when the task's archive
+    holds it as rejected, or when it is the old copy of a shared master that another task replaced (_replaced_backup). A baked picture passes when it is the one its step manifest names and its
     master (and step picture) passes. Any other file is not recognised and refuses."""
     shared = _shared_masters(main)
     names = set(shared.values())
-    not_accepted = _archived_not_accepted(main, task)
+    shared_records = {_sha256(f) for f in _walk_files(main / MASTERS_REL / "steps") if f.suffix == ".json" and _plain_file(f)} if shared else set()
+    rejected = _archived_rejected(main, task)
     problems: list[str] = []
+    notes: dict[str, str] = {}
     missing: set[str] = set()
 
     def judge(digest: str, rel: str, name: str) -> None:
-        if digest in shared or digest in not_accepted or digest in missing:
+        if digest in shared or digest in notes or digest in missing:
+            return
+        if digest in rejected:
+            notes[digest] = f"{rel} goes: the task's archive holds it as rejected"
+            return
+        backup = _replaced_backup(main, task, digest, Path(name).name) if name in names else None
+        if backup:
+            notes[digest] = f"{rel} goes: an old copy of {MASTERS_REL}/{name}, replaced since (kept in {backup}/)"
             return
         missing.add(digest)
         why = f"differs from {MASTERS_REL}/{name}" if name in names else f"is not in {MASTERS_REL}/"
@@ -399,11 +421,13 @@ def candidate_refusals(main: Path, task: str, target: Path, sets: list[Path]) ->
                     judge(_sha256(path), rel, path.relative_to(folder).as_posix())
                 elif not (path.suffix == ".json" and here.parent.name == "steps" and _plain_file(path.with_suffix(".png"))):
                     problems.append(f"{rel} is not a picture of a kit set: not recognised")
+                elif _sha256(path.with_suffix(".png")) in shared and _sha256(path) not in shared_records:
+                    problems.append(f"{rel}, the record of a shared step picture, is not in {MASTERS_REL}/steps/")
     if len(problems) > SHOWN_REFUSALS:
         problems[SHOWN_REFUSALS:] = [f"... and {len(problems) - SHOWN_REFUSALS} more"]
     if problems:
         problems.append("what to do with a named picture: docs/ui/steamwoven-hd-playbook.md, 'The candidate set after the merge'")
-    return problems
+    return problems, list(notes.values())
 
 
 def _candidate_sets(target: Path) -> list[Path]:
@@ -418,7 +442,7 @@ def _candidate_sets(target: Path) -> list[Path]:
 
 def tidy_task(start: Path, task: str, apply: bool, strict: bool = False, held: set[str] | None | bool = False) -> tuple[int, list[str]]:
     """T1: remove the main checkout's local/steamwoven-ui/work/<TASK>/ of a finished task. Refuses when a file is open, a
-    backup* folder is inside, a masters*/baked* candidate set is not safe to delete (candidate_refusals), or images are
+    backup* folder or file is inside, a masters*/baked* candidate set is not safe to delete (judge_candidates), or images are
     inside and archive/<TASK>/ is missing or empty."""
     if not TASK_NAME.fullmatch(task):
         return 2, [f"REFUSED: {task!r} is not a task folder name"]
@@ -433,12 +457,13 @@ def tidy_task(start: Path, task: str, apply: bool, strict: bool = False, held: s
         return 1 if strict else 0, [f"REFUSED task {task}: {WORK_REL}/{task} is not a plain folder of work/ (a symlink on the way or no folder)"]
     refusals: list[str] = []
     keep = sorted(
-        Path(base, d).relative_to(target).as_posix()
-        for base, dirs, _ in os.walk(target) for d in dirs if d.lower().startswith(KEEP_PREFIXES))
+        Path(base, d).relative_to(target).as_posix() + ("/" if d in dirs else "")
+        for base, dirs, files in os.walk(target) for d in dirs + files if d.lower().startswith(KEEP_PREFIXES))
     for rel in keep:
-        refusals.append(f"holds {rel}/ (a backup is never deleted): move it to local/steamwoven-ui/backup-pre-{task}/ first")
+        refusals.append(f"holds {rel} (a backup is never deleted): move it to local/steamwoven-ui/backup-pre-{task}/ first")
     sets = _candidate_sets(target)
-    refusals += candidate_refusals(main, task, target, sets) if sets else []
+    problems, notes = judge_candidates(main, task, target, sets) if sets else ([], [])
+    refusals += problems
     has_images = any(f.suffix.lower() in IMAGE_SUFFIXES for f in _walk_files(target))
     archive = main / ARCHIVE_REL / task
     if has_images and not _archive_holds_image(main, archive, target):
@@ -452,7 +477,7 @@ def tidy_task(start: Path, task: str, apply: bool, strict: bool = False, held: s
             refusals.append(f"a file is open: {Path(hit).relative_to(target).as_posix() if hit != str(target) else '.'}")
     size = size_of(target)
     why = [f"candidate set {item.relative_to(target).as_posix()}/ ({size_of(item) / 1e6:.1f} MB) {'goes' if not apply else 'went'} too: every "
-           f"picture is in {MASTERS_REL}/ or in the task's archive as not accepted" for item in sets]
+           f"accepted picture is in {MASTERS_REL}/" for item in sets] + notes
     if refusals:
         lines = [f"REFUSED task {task} ({size / 1e6:.1f} MB stays): {item}" for item in refusals]
         return (1 if strict else 0), lines
