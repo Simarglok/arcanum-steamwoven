@@ -185,6 +185,11 @@ CHILD = textwrap.dedent("""
     if sys.argv[4] == 'sleeps': time.sleep(40)
     raise SystemExit(int(sys.argv[4]))
 """)
+RUNNER = textwrap.dedent("""
+    from tools.local_dev import gamepad_export_gates as gates
+    gates.GATE_GRACE_SECONDS = 60.0
+    raise SystemExit(gates.main())
+""")
 
 
 class GamepadGateProcessGroupTests(unittest.TestCase):
@@ -230,28 +235,31 @@ class GamepadGateProcessGroupTests(unittest.TestCase):
         self.stop_runner(signal.SIGTERM, 'plain')
 
     def test_interrupted_runner_kills_a_deaf_grandchild_without_the_grace(self):
-        self.assertLess(self.stop_runner(signal.SIGINT, 'stubborn'), 3)
+        # ARC-DEV-5402: a job started with & ignores SIGINT and hands that on, so the runner is always started from that state here.
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.SIG_IGN))
+        self.stop_runner(signal.SIGINT, 'stubborn')
 
     def stop_runner(self, number, grandchild):
-        """Signal a runner process during its gate; the seconds until it ended."""
-        runner = subprocess.Popen([sys.executable, '-B', '-m', 'tools.local_dev.gamepad_export_gates',
-                                   '--evidence', str(self.evidence), '--head', HEAD, '--log', 'sdk-info.log', '--',
-                                   *self.command('sleeps', grandchild)], cwd=Path(__file__).resolve().parents[2])
+        """Signal a runner process during its gate. Its grace is longer than the wait, so a runner that spends it on a deaf group fails."""
+        inherited = signal.signal(number, signal.SIG_DFL)  # an ignored signal stays ignored in a child, a default one does not
+        try:
+            runner = subprocess.Popen([sys.executable, '-B', '-c', RUNNER,
+                                       '--evidence', str(self.evidence), '--head', HEAD, '--log', 'sdk-info.log', '--',
+                                       *self.command('sleeps', grandchild)], cwd=Path(__file__).resolve().parents[2])
+        finally:
+            signal.signal(number, inherited)
         try:
             deadline = time.monotonic() + 20
             while not self.marker.exists() and time.monotonic() < deadline:
                 time.sleep(0.01)
             self.assertTrue(self.marker.exists())
-            sent = time.monotonic()
             runner.send_signal(number)
             self.assertEqual(runner.wait(30), -number)
-            took = time.monotonic() - sent
         finally:
             if runner.poll() is None:
                 runner.kill(); runner.wait()
         self.assert_ended()
         self.assertFalse((self.evidence / 'sdk-info.log.result.json').exists())
-        return took
 
 
 if __name__ == '__main__': unittest.main()
