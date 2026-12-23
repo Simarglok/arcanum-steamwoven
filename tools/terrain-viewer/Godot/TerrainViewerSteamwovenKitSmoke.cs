@@ -836,6 +836,9 @@ public partial class ViewerToolsApp
                 require(ResidentFixtureOrGrid().Count == 0, $"[{tag}] closing the steal window releases its fixture and grid parts (still resident {string.Join(",", ResidentFixtureOrGrid())})");
                 GD.Print($"ARC-UI-3147 {tag} loot and steal windows: fixtures drawn, parts resident while open and released on close");
             }
+            // ARC-UI-5444: the doll view of the other party needs a body, which the pile is not.
+            if (skip is null && !await WithPartnerWindowsAsync(frames, require, (window, partner) => CheckKitPartnerDollAsync(window, barter: false, tag, partner, frames, require)))
+                GD.Print($"ARC-UI-5444 kit loot and steal windows {tag} SKIP no NPC of the map wears an item");
             _smokeKitBackdrop = override_;
             if (InventoryOpen) EndInventory();
             ReturnGoldPile(pile);
@@ -1808,6 +1811,7 @@ public partial class ViewerToolsApp
                     RequireBarterHolderPlaces(tag, "barter window", follower: AreaBarterArtLayout.CycleShown(frame!.BarterFrame?.Background ?? AreaBarterArtLayout.BarterArt), require);
                     await CaptureHudAsync("steamwoven-" + tag + "-barter-window", frames);
                     await CheckKitHeroDollAsync("barter", tag, frame!, frames, require); // ARC-UI-5414
+                    await CheckKitPartnerDollAsync("barter", barter: true, tag, frame!, frames, require); // ARC-UI-5444
                     await CaptureBarterCycleStatesAsync(tag, frames, require); // ARC-UI-4801
                     // ARC-UI-4716: the follower's art 825 keeps the name's studs, takes no flat frame and draws its own plate with the two socket rings. The window is drawn again as the follower's, so the kit window and its parts follow.
                     if (_barterPanel!.ArtForSelfTest() is { Frame.Background: AreaBarterArtLayout.BarterArt } plain && _barterPanel!.View is { } barterShown)
