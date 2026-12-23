@@ -100,6 +100,9 @@ public sealed class RuleModeTests
         Assert.IsFalse(GameRules.Steamwoven.Navigation.FarNpcWalkDoesNotStart);
         Assert.IsTrue(GameRules.Original.Navigation.PolymorphedPcMeetsPortalsAsWalls);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.PolymorphedPcMeetsPortalsAsWalls);
+        // ARC-MAGIC-5460: CPB2, a planned step passes a created piece that came since under Original only.
+        Assert.IsTrue(GameRules.Original.Navigation.PlannedStepPassesNewPieces);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.PlannedStepPassesNewPieces);
         // ARC-TECHNOLOGY-009: WRD3 and AMA5 are Steamwoven fixes with Original switches.
         Assert.IsTrue(GameRules.Original.Written.UnprefixedMessageLosesFirstCharacter);
         Assert.IsFalse(GameRules.Steamwoven.Written.UnprefixedMessageLosesFirstCharacter);

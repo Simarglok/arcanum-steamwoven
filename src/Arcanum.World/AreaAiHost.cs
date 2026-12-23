@@ -110,6 +110,8 @@ public sealed record AreaAiScene
     /// <summary>ARC-WORLD-1436: the NPCs the map data stores off that the session switched on, with the world cell of their map data (<see cref="AreaObjectTargets.SwitchedOn"/>): the T0
     /// evidence lists no blocker for them, so the planners hold their cells while the host has not walked them off (a companion, which the host does not run, is not held).</summary>
     public Func<IReadOnlyList<(AreaObjectKey Key, string Entity, CellCoord World)>>? SwitchedOn { get; init; }
+    /// <summary>ARC-MAGIC-5460: the world cells of created blocking scenery (<see cref="AreaPcOverlay.Pieces"/>; the same set while no piece came or went): every plan and step test meets them. Null: none.</summary>
+    public Func<IReadOnlySet<CellCoord>>? Pieces { get; init; }
     /// <summary>The shown map's line of fire now (walls, doors, objects, the companions on their cells), or null.</summary>
     public Func<ILineOfFireMap<AreaObjectRecord>?>? LineOfFire { get; init; }
     /// <summary>The shown map as the drop's placement reads it, or null.</summary>
@@ -2403,9 +2405,13 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var direction = RoutePlanner.Toward(chart, ToChart(next));
         // ARC-AI-3997: a walker whose plan passes critters has the terrain test pass them too (a corner of a diagonal step; the cell stepped onto is LivingCritterOn's), or a route it plans is refused step by step.
         var passing = untested || PlansPastCritters(id, scripted);
-        var open = new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => passing, dead: DeadRecord).Assess(chart, direction) == RouteStepVerdict.Open;
+        // ARC-MAGIC-5460 (0x427110): the original tests no object on a step planned already, a piece that came since is walked through (Original); Steamwoven has the walk planned again from here.
+        var piece = !flight && PieceOnStep(from, next);
+        if (piece && !_session.Rules.Navigation.PlannedStepPassesNewPieces) return AiStepBlock.Replan;
+        AreaOccupancy Tested() => MovedRecords(piece ? AreaOccupancy.None.Pieces : Pieces());
+        var open = new AreaRouteSource(Steps, _scene.Chart, Tested, PassagesFor(id), crittersPass: () => passing, dead: DeadRecord).Assess(chart, direction) == RouteStepVerdict.Open;
         // ARC-SCRIPT-4144: a stranded walk's terrain test passes the critters of the map data too, as the plan past them does; the route question is asked only where passing them would open the step.
-        if (!open && !passing && MayPassWithoutWayAround(id) && new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => true).Assess(chart, direction) == RouteStepVerdict.Open)
+        if (!open && !passing && MayPassWithoutWayAround(id) && new AreaRouteSource(Steps, _scene.Chart, Tested, PassagesFor(id), crittersPass: () => true).Assess(chart, direction) == RouteStepVerdict.Open)
             open = Stranded();
         // ARC-MAGIC-1189 (TT10): on a step that can start, a trap the walker spots on the next tile blocks it, which ends the walk as a step that cannot start does (EX20);
         // a step that cannot start anyway rolls nothing, as the hero's step gate (asked for an open step only).
@@ -2576,16 +2582,34 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ARC-WORLD-115: the step's terrain test with the T0 records the planner moves too (the moved NPCs' and the companions'; the ones
     // the session removed), no live cells (the destination's critter is LivingCritterOn's): a route through a companion's home cell or
     // a walked NPC's origin is then not refused step by step while its planner keeps planning it.
-    private AreaOccupancy MovedRecords()
+    private AreaOccupancy MovedRecords() => MovedRecords(Pieces());
+
+    private AreaOccupancy MovedRecords(IReadOnlySet<CellCoord> pieces)
     {
         var occupancy = new AreaOccupancy(Movers.Moved.Concat(_followers.Values.Select(n => n.Row.Key))
-            .Concat((_scene.Companions?.Invoke() ?? []).Select(c => c.Key)), []);
+            .Concat((_scene.Companions?.Invoke() ?? []).Select(c => c.Key)), []).WithPieces(pieces);
         return _scene.Removed?.Invoke() is { Count: > 0 } removed ? occupancy.WithRemoved(removed) : occupancy;
     }
 
     /// <summary>ARC-DEV-124: the steps a run began while a round ran and the round's actor was another participant (a diagnostic: the executor pays a step with the
     /// round's action points, so a step off its turn is a defect; the ai-turn-based smoke requires none).</summary>
     public int OffTurnSteps { get; private set; }
+
+    // ARC-MAGIC-5460: the created pieces' cells on this host's chart (the same set while the scene gives the same one).
+    private (IReadOnlySet<CellCoord> World, IReadOnlySet<CellCoord> Chart)? _pieces;
+
+    private IReadOnlySet<CellCoord> Pieces()
+    {
+        if (_scene.Pieces?.Invoke() is not { Count: > 0 } world) return AreaOccupancy.None.Pieces;
+        if (_pieces is { } known && ReferenceEquals(known.World, world)) return known.Chart;
+        var cells = world.Select(ToChart).ToHashSet();
+        _pieces = (world, cells);
+        return cells;
+    }
+
+    // ARC-MAGIC-5460 (0x427110, ledger CPB2): a piece on a step the walk planned before the piece came. A flight tests every step in both modes.
+    private bool PieceOnStep(CellCoord from, CellCoord next) =>
+        Pieces() is { Count: > 0 } pieces && AiExecutorRules.Distance(from, next) == 1 && AreaOccupancyRules.PieceHolds(pieces, ToChart(from), RoutePlanner.Toward(ToChart(from), ToChart(next)));
 
     // ARC-SCRIPT-4159: a script's walk takes the original's side of both NPC walk switches (owner decision 2026-12-05).
     private bool PassesMiddleCritters(bool scripted) => scripted || _session.Rules.Navigation.MiddleStepPassesCritters;
@@ -2653,7 +2677,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var timing = _scene.Timing?.Paced(Build(id) is { } build ? WalkPaces.Npc(_session, build) : GaitPace.Base);
         var duration = timing?.For(gait, direction) ?? DiagnosticGridSession.LiveDuration;
         var ms = (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
-        if (_followers.ContainsKey(id)) { if (_scene.Followers!.Step(id, next, running, sneaking, passesCritters)) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
+        // ARC-MAGIC-5460: a follower's step StepBlocked let onto a new piece (Original) is given to its walk as it is, since a goal it plans itself onto a piece is refused.
+        if (_followers.ContainsKey(id)) { if (_scene.Followers!.Step(id, next, running, sneaking, passesCritters || PieceOnStep(from, next))) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
         else { Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset, frameMs: timing?.FrameMs(gait) ?? 0); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
         return ms;
@@ -5406,7 +5431,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // ARC-WORLD-1436: an NPC switched on from the map data's off flag stands where the data has it and holds that cell (the T0 evidence lists none for it).
         foreach (var (_, entity, world) in _scene.SwitchedOn?.Invoke() ?? [])
             if (entity != mover && entity != target && _npcs.ContainsKey(entity) && !Movers.IsMoved(entity) && !Gone(entity) && !MoverDead(entity)) held.Add(ToChart(world));
-        var occupancy = new AreaOccupancy(moved, held);
+        var occupancy = new AreaOccupancy(moved, held).WithPieces(Pieces());
         return _scene.Removed?.Invoke() is { Count: > 0 } removed ? occupancy.WithRemoved(removed) : occupancy;
     }
 

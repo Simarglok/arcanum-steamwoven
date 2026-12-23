@@ -44,8 +44,15 @@ public sealed class AreaDropMap : IDropMap
         static CellCoord World(AreaGridSession s, CellCoord chart) { var w = s.Chart.ToWorld(chart); return new(checked((int)w.X), checked((int)w.Y)); }
         var live = occupancy.Occupied.Select(c => World(grid, c)).Append(World(grid, grid.State.CommittedCell)).ToHashSet();
         foreach (var made in owner.QueryCreatedObjects(new SessionMapId(map))) if (made.Kind == SessionCreatedKind.Critter) live.Add(made.Cell);
-        return new(grid.Snapshot, rows, occupancy.Moved, live, row => gone.Contains(row.Key), dead, grid.Portals);
+        return new(grid.Snapshot, rows, occupancy.Moved, live, row => gone.Contains(row.Key), dead, grid.Portals)
+        {
+            // ARC-MAGIC-5460: a created piece without the no-block flag is scenery on its tile for the gate and the step tests.
+            Pieces = occupancy.Pieces.Count == 0 ? occupancy.Pieces : occupancy.Pieces.Select(c => World(grid, c)).ToHashSet(),
+        };
     }
+
+    /// <summary>ARC-MAGIC-5460: the world cells of created blocking scenery (<see cref="AreaCreatedPieces"/>).</summary>
+    public IReadOnlySet<CellCoord> Pieces { get; init; } = AreaOccupancy.None.Pieces;
 
     /// <param name="rows">The map's object rows; their world cells place them.</param>
     /// <param name="moved">T0 records the live overlay moved (companions; since ARC-WORLD-065 removed objects too, which
@@ -112,7 +119,7 @@ public sealed class AreaDropMap : IDropMap
     private bool DestinationOpen(CellCoord to)
     {
         if (TileBlocked(to)) return false;
-        if (_liveActors.Contains(to)) return false;
+        if (_liveActors.Contains(to) || Pieces.Contains(to)) return false;
         return !Rows(to).Any(row => !_gone(row) && (Flags(row, ObjectFlagsSlot) & NoBlockObject) == 0 && (row.Type is ContainerType or SceneryType
             || row.Type is PcType or NpcType && !_moved.Contains(row.Key) && !_dead(row)));
     }
@@ -137,6 +144,7 @@ public sealed class AreaDropMap : IDropMap
         var blocker = assessment.Objects.FirstOrDefault(o => o.Disposition == CardinalTraversalDisposition.Blocked && o.ObjectType is not (PcType or NpcType) &&
             !(_byKey.TryGetValue(o.Key, out var row) && _gone(row)));
         if (blocker is not null) return new(true, false, blocker.ObjectType);
+        if (AreaOccupancyRules.PieceHolds(Pieces, from, (NeighborDirection)rotation)) return new(true, false, SceneryType);
         // Evidence the step rules could not settle, about anything but a critter or a removed object, is not passed.
         if (assessment.Gaps.Any(gap => gap.Object is not { } key || !_byKey.TryGetValue(key, out var row) || row.Type is not (PcType or NpcType) && !_gone(row)))
             return new(true, false, null);

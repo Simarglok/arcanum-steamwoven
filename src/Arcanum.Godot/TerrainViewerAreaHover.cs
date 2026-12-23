@@ -246,7 +246,7 @@ public partial class TerrainViewerApp
         {
             var chart = app._canvas!.GetGlobalTransformWithCanvas().AffineInverse() * screen;
             if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell) return AreaHoverAction.None;
-            if (!ReferenceEquals(app._hoverRoutesSession, session)) { app._hoverRoutes = new AreaRouteSource(session.Snapshot, session.Chart); app._hoverRoutesSession = session; }
+            if (!ReferenceEquals(app._hoverRoutesSession, session)) { app._hoverRoutes = new AreaRouteSource(session.Snapshot, session.Chart, app.PcOverlay.PiecesOnly); app._hoverRoutesSession = session; }
             // As WorldRoute's follower: a goal beyond the local reach is a walk (its corridor, ARC-WORLD-042), not under the
             // Original rule mode (ARC-WORLD-072).
             return AreaHover.Ground(app._hoverRoutes!, session.State.CommittedCell, cell, app._areaSession?.Rules.Navigation.FarClickDoesNotMove == true);
