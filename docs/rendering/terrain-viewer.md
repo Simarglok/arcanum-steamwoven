@@ -58,9 +58,10 @@ archive bytes, and sampled colours are deliberately not shown.
 Started with no viewer arguments (a player's build; `--native-smoke`, its screenshot option and `--launcher` alone also count), the
 viewer reads the launcher settings, the `launcher` line of `user://arcanum.cfg` (the one settings file, [below](#the-one-settings-file-arc-ui-1130); research (deleted);
 `LAUNCHER_SETTINGS_TEST_PATH` names another file, and an automated run without it has no file). It opens the stored
-game folder while `GameFolderLocator.Check` finds it ready, else the first ready fixed candidate (Windows: the GOG
+game folder while `GameFolderLocator.Check` finds it ready, else the first ready candidate (Windows: the GOG
 registry key `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\1207658829` and its 64-bit twin, `C:\GOG Games\Arcanum`, the GOG
-Galaxy folder; macOS: `/Applications/Arcanum`, `~/Applications/Arcanum`, the GOG folders of each CrossOver bottle) for
+Galaxy folder; macOS: `/Applications/Arcanum`, `~/Applications/Arcanum`, the GOG folders of each CrossOver bottle;
+last, on both, an installed [Steam copy](#installed-steam-copy-arc-dev-3517)) for
 that start only. It writes nothing but the identity of a stored folder that had none: a detected folder, a changed
 installation and a stored folder that is gone are left for the launcher screen to confirm, so the player's stored folder
 is never replaced and each such start says so again. A folder is ready when the content stack mounts the
@@ -71,6 +72,21 @@ folder's own inputs, the same as `./arcanum area` (`test_launcher_sync.py` keeps
 1.0.7.4 executable, changed identity, whether the launcher screen shows). Not built: applying the stored display's
 monitor and UI scale (stored, not edited or applied); the window mode applies at start (below); the candidate paths are F0 until a
 packaging task checks them on Windows and in Wine wrappers.
+
+### Installed Steam copy (ARC-DEV-3517)
+
+`SteamLibraries` (`src/Arcanum.Data/Content`) finds a normally installed Steam copy: `steamapps/common/Arcanum`, or its
+`Arcanum/` subfolder when the game is there, of the Steam folder and of every library folder Steam's list
+`steamapps/libraryfolders.vdf` names. The Steam folder is the registry's and `Program Files (x86)\Steam` on Windows, and
+`drive_c/Program Files (x86)/Steam` of each CrossOver bottle on macOS, where a library on `C:` is in `drive_c` and one on
+another drive is behind the bottle's `dosdevices` link. That list is the only Steam file opened, only library paths are
+taken from it, and none of its text is logged (the `ARC-DEV-046` lines name the game folders found, as for GOG). It is
+untrusted: at most 1 MB, 8 nested blocks, 32,768 entries and 64 libraries; a damaged list or one over a limit is a typed
+`SteamLibraryListStatus` that gives no library, and the Steam folder's own copy is still looked for. A network, relative
+or `..` path is passed over. A copy is offered on the launcher screen only when `GameFolderLocator.Check` finds it ready,
+under the labels the GOG folders have ("default folder", "CrossOver bottle"), after them; it is opened where it is and
+never copied. Synthetic tests only: not run on Windows or with a real Steam library
+([#3516](https://github.com/Simarglok/arcanum-steamwoven/issues/3516)).
 
 ### Launcher screen (ARC-UI-014)
 
