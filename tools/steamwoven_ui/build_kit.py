@@ -27,7 +27,7 @@ if str(ROOT) not in sys.path:
 
 from tools.steamwoven_ui import button_kit  # noqa: E402
 from tools.steamwoven_ui import census as census_mod  # noqa: E402
-from tools.steamwoven_ui import fixtures, follower_plate, label_parts, sheet_parts, window_parts  # noqa: E402
+from tools.steamwoven_ui import doll_rim, fixtures, follower_plate, label_parts, sheet_parts, window_parts  # noqa: E402
 from tools.steamwoven_ui import gauge_kit  # noqa: E402
 from tools.steamwoven_ui import hardware_build  # noqa: E402
 from tools.steamwoven_ui import hardware_kit  # noqa: E402
@@ -116,7 +116,7 @@ STRIP_HEIGHT = {"top": 150, "bottom": 570}
 FIXTURE_BATCH = {"G05": "BD-B", "G15": "BD-F"}  # the window family of a fixture's first window; every other fixture is the inventory family's (BD-A)
 
 
-CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-4716"}  # the tools that cut a fixture, and their tasks
+CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-4716", "doll_rim": "ARC-UI-5443"}  # the tools that cut a fixture, and their tasks
 
 
 def fixture_tool(fixture: fixtures.Fixture) -> str:
@@ -126,6 +126,8 @@ def fixture_tool(fixture: fixtures.Fixture) -> str:
     for module in (label_parts, sheet_parts, window_parts, follower_plate):
         if fixture.ident in module.BY_ID or module is sheet_parts and fixture.ident == sheet_parts.NEEDLE:
             return module.__name__.rsplit(".", 1)[-1]
+    if fixture.ident == doll_rim.SMALL_ID:
+        return "doll_rim"
     raise ValueError(f"fixture {fixture.ident}: marked cut, but no cutting tool makes it")
 
 
@@ -139,6 +141,8 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
     if tool == "window_parts" and window_parts.BY_ID[fixture.ident].find == "rule":
         task = "ARC-UI-4632" if fixture.ident == "fixture.panel_divider_shade" else "ARC-UI-4613"
         how = f"drawn by rule from numbers measured on the original, by window_parts.py ({task})"
+    if tool == "doll_rim":
+        how = "drawn by rule from the shadow measured on the original, by doll_rim.py (ARC-UI-5443)"
     part = new_part(fixture.ident, kind, "zone" if kind == "grid" else "window", list(fixture.windows), batch, batch, f"{fixture.note}; {how}",
                     master=True, provenance=f"rule:{tool}:{fixture.ident}")
     part["size"], part["size_basis"] = list(fixture.master), "placed"

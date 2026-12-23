@@ -1426,10 +1426,11 @@ public sealed class SteamwovenKitTests
     public void The_heros_doll_frames_belong_to_the_doll_view_of_the_loot_and_barter_windows()
     {
         var parts = SteamwovenKitTable.HeroDollParts(true);
-        // The original's places, each part within half a unit of its own (the part's rim against the original's).
+        // The original's places; the weight plate's takes back a fraction of a unit, the frames stand on theirs exactly (ARC-UI-5443).
         var original = new[] { (Id: "fixture.name_pit", X: 404, Y: 24), (Id: "fixture.doll_pit", X: 356, Y: 101), (Id: "fixture.weapon_frame", X: 369, Y: 311), (Id: "fixture.shield_frame", X: 594, Y: 311) };
         CollectionAssert.AreEqual(original.Select(part => part.Id).ToArray(), parts.Select(part => part.Id).ToArray());
         foreach (var (part, at) in parts.Zip(original)) Assert.IsTrue(Math.Abs(part.X - at.X) < 0.5f && Math.Abs(part.Y - at.Y) < 0.5f, $"{part}");
+        foreach (var (part, at) in parts.Zip(original).Skip(1)) Assert.AreEqual(((float)at.X, (float)at.Y), (part.X, part.Y), part.Id);
         Assert.AreEqual(0, SteamwovenKitTable.HeroDollParts(false).Count);
         foreach (var window in new[] { SteamwovenKitWindow.Loot, SteamwovenKitWindow.Barter, SteamwovenKitWindow.BarterFollower })
             CollectionAssert.IsSubsetOf(parts.Select(part => part.Id).ToArray(), SteamwovenKitTable.FixturesOf(window).ToArray(), window.ToString());
@@ -1442,13 +1443,18 @@ public sealed class SteamwovenKitTests
     [TestMethod]
     public void The_other_partys_doll_frames_belong_to_its_doll_view_in_the_loot_and_barter_windows()
     {
-        var parts = SteamwovenKitTable.PartnerDollParts(true);
+        var all = SteamwovenKitTable.PartnerDollParts(true);
+        // ARC-UI-5443: the shadow of the frames at 0.66 lies under them, in the window's own units, and reaches past each frame's box right and down.
+        Assert.AreEqual((SteamwovenKitTable.PartnerDollShadow, SteamwovenKitTable.FixtureUnits[SteamwovenKitTable.PartnerDollShadow]), (all[0].Id, ((int)all[0].Width, (int)all[0].Height)));
+        var parts = all.Skip(1).ToArray();
+        foreach (var part in parts)
+            Assert.IsTrue(all[0].X < part.X && all[0].Y < part.Y && all[0].X + all[0].Width > part.X + part.Width && all[0].Y + all[0].Height > part.Y + part.Height + 4, part.Id);
         var original = new[] { (Id: "fixture.doll_pit", X: 62.6f, Y: 178.1f), (Id: "fixture.weapon_frame", X: 71.2f, Y: 316.7f), (Id: "fixture.shield_frame", X: 219.6f, Y: 316.7f) };
         CollectionAssert.AreEqual(original.Select(part => part.Id).ToArray(), parts.Select(part => part.Id).ToArray());
         foreach (var (part, at) in parts.Zip(original)) Assert.IsTrue(Math.Abs(part.X - at.X) <= 0.5f && Math.Abs(part.Y - at.Y) <= 0.5f, $"{part}");
         Assert.AreEqual(0, SteamwovenKitTable.PartnerDollParts(false).Count);
         foreach (var window in new[] { SteamwovenKitWindow.Loot, SteamwovenKitWindow.Barter, SteamwovenKitWindow.BarterFollower })
-            CollectionAssert.IsSubsetOf(parts.Select(part => part.Id).ToArray(), SteamwovenKitTable.FixturesOf(window).ToArray(), window.ToString());
+            CollectionAssert.IsSubsetOf(all.Select(part => part.Id).ToArray(), SteamwovenKitTable.FixturesOf(window).ToArray(), window.ToString());
         foreach (var (id, _, _, width, height) in parts)
             Assert.IsTrue(SteamwovenKitTable.FixtureUnits[id] is var units && Math.Abs(width / units.Width - SteamwovenKitTable.PartnerDollScale) < 0.002f && Math.Abs(height / units.Height - SteamwovenKitTable.PartnerDollScale) < 0.002f, id);
         // Every worn slot lies inside the doll's frame.

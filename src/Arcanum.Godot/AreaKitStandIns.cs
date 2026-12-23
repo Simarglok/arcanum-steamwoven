@@ -211,7 +211,7 @@ internal static class AreaKitStandIns
     {
         foreach (var (id, x, y, width, height) in SteamwovenKitTable.PartnerDollParts(true))
         {
-            if (AreaKitFixtures.Draw(canvas, scale, id, x, y, (width, height))) continue;
+            if (AreaKitFixtures.Draw(canvas, scale, id, x, y, (width, height)) || id == SteamwovenKitTable.PartnerDollShadow) continue; // a set without the shadow shows the frames' own
             switch (id)
             {
                 case "fixture.doll_pit":
