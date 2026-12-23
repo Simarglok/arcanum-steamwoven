@@ -172,6 +172,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("summon-undead") == true) await RunAreaSummonUndeadSmokeAsync();
                         // ARC-DEV-263 (B33, SM24): only when named, the buttons on a joined companion's portrait and body (start map, --hero).
                         if (only?.Contains("companion-click") == true) await RunAreaCompanionClickSmokeAsync(result);
+                        // ARC-UI-3364: only when named, the follower arrows of the NPC sheet with joined speakers (town sector, --hero).
+                        if (only?.Contains("sheet-cycle") == true) await RunAreaSheetCycleSmokeAsync();
                         // ARC-WORLD-115: only when named, a joined speaker fights beside the hero (AI on, start map, --hero).
                         if (only?.Contains("ai-follower") == true) await RunAreaAiFollowerSmokeAsync(result);
                         // ARC-DEV-203 (B46, SM19): only when named, the fire of an animated scenery is drawn over its background.

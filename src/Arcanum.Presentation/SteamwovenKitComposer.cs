@@ -591,11 +591,14 @@ public static class SteamwovenKitTable
     /// <summary>
     /// ARC-UI-3341 (#3272, <c>tools/steamwoven_ui/small_kit.py</c>): the flat small controls a window draws whole from the kit, by the art the window shows: the window, the plate part and its master size. <c>plate.&lt;name&gt;</c> is the idle face,
     /// <c>plate.&lt;name&gt;_pressed</c> and <c>plate.&lt;name&gt;_hover</c> the other two; each face takes the art's place alone (never over the idle face: the ink of the schematic arrows has a soft edge that would double). The arts are the schematics
-    /// tab of the character sheet (568), the schematic window's page arrows (372, 373) and its eight discipline tabs (ARC-UI-4331).
+    /// tab of the character sheet (568), the NPC sheet's follower arrows (827, 828, ARC-UI-3364), the schematic window's page arrows (372, 373) and its eight discipline tabs (ARC-UI-4331).
     /// </summary>
     public static IReadOnlyDictionary<int, SteamwovenKitFaceSpec> WindowFaces { get; } = new Dictionary<int, SteamwovenKitFaceSpec>
     {
         [568] = new(SteamwovenKitWindow.Character, "plate.char_schem_skills", 114, 114),
+        // ARC-UI-3364 (#3272): the follower cycle arrows of the NPC sheet, 12 x 19 units (idle, pressed and hover).
+        [AreaCharacterSheetArtLayout.CycleLeftArt] = new(SteamwovenKitWindow.Character, "plate.followercycleleft", 42, 66),
+        [AreaCharacterSheetArtLayout.CycleRightArt] = new(SteamwovenKitWindow.Character, "plate.followercycleright", 42, 66),
         [AreaSchematicWindowLayout.PreviousArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_larrow", 66, 78),
         [AreaSchematicWindowLayout.NextArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_rarrow", 66, 78),
         // ARC-UI-5216 (#3310): the logbook's page arrows (18 x 22 units, the pack's frames cut as opaque patches of the page; idle, pressed and hover).
