@@ -18,10 +18,16 @@ public partial class ViewerToolsApp
     private static InputEventMouseButton BigClick(Vector2 at, bool pressed) => new() { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0 };
 
     /// <summary>One big button in one window: its art, its art box in the window's units, where a unit point is in the viewport, and how the pointer reaches it (<paramref name="at"/> takes viewport points).</summary>
-    private sealed record BigButtonTarget(string Window, string Name, int Art, Rect2 Units, Func<Vector2, Vector2> Viewport, Action<Vector2> Hover, Action<Vector2, bool> Press, Action Redraw);
+    private sealed record BigButtonTarget(string Window, string Name, int Art, Rect2 Units, Func<Vector2, Vector2> Viewport, Action<Vector2> Hover, Action<Vector2, bool> Press, Action Redraw)
+    {
+        /// <summary>ARC-UI-5368: other arts the "now" look leaves to their own frames too (a box shows another art in each state).</summary>
+        internal IReadOnlyList<int> OtherArts { get; init; } = [];
+    }
 
     private async Task CaptureBigButtonStatesAsync(string tag, Vector2I size, AreaGameBarPanel panel, BigButtonTarget target, Func<int, Task> frames, Action<bool, string> require, string[]? states = null, bool whole = false)
     {
+        // ARC-UI-5368: ARC_STEAMWOVEN_BIGBUTTONS_ONLY=REGEX captures only the buttons whose WINDOW-NAME matches.
+        if (System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_BIGBUTTONS_ONLY") is { Length: > 0 } only && !System.Text.RegularExpressions.Regex.IsMatch($"{target.Window}-{target.Name}", only)) return;
         var capture = System.IO.Path.GetFullPath(System.Environment.GetEnvironmentVariable("ARC_AREA_BAR_CAPTURE")!);
         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(capture)!);
         var window = GetWindow();
@@ -33,7 +39,7 @@ public partial class ViewerToolsApp
             var original = look == "original";
             AreaKitRingFaces.SuppressedForSelfTest.Clear();
             AreaKitFlatFaces.SuppressedForSelfTest.Clear();
-            if (look == "now") { AreaKitRingFaces.SuppressedForSelfTest.Add(target.Art); AreaKitFlatFaces.SuppressedForSelfTest.Add(target.Art); }
+            if (look == "now") { AreaKitRingFaces.SuppressedForSelfTest.Add(target.Art); AreaKitFlatFaces.SuppressedForSelfTest.UnionWith([target.Art, .. target.OtherArts]); }
             _gameSettings = _gameSettings with { HdInterface = !original };
             SteamwovenHud.Suspended = original ? false : savedSuspended;
             SyncInterfaceHd();
