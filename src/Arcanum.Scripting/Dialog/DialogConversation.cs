@@ -238,10 +238,14 @@ public sealed partial class DialogConversation
         // The token is consumed before the first effect; nothing below can offer it again.
         _offers = Array.Empty<DialogOption>();
         DialogOperationSource? replyCombat = null;
+        IReadOnlyList<ConversationOperation> finalTail = [];
         _talkRefusal = null;
         if (plan is not null)
         {
-            var ran = ExecuteOperations(plan.Reply.Action!, out replyCombat);
+            // The operations behind an FL wait for its line (0x415BA0 case 3 speaks it at its place in the string, ARC-SCRIPT-5411).
+            var (head, tail) = offer.Transition == DialogOptionTransition.FinalLine ? SplitAtFinalLine(plan.Reply.Action!) : (plan.Reply.Action!, []);
+            finalTail = tail;
+            var ran = ExecuteOperations(head, out replyCombat);
             // The attack event of a co ends the string; an FL in it speaks its final line first (below, CA2).
             if (ran && offer.Transition != DialogOptionTransition.FinalLine && replyCombat is { } combatSource)
             {
@@ -285,7 +289,7 @@ public sealed partial class DialogConversation
                     // ARC-SCRIPT-2790 (FLM1): the node is not in the DLG; the blank final line has no text and no action (the original shows a single space and ends the talk). The talk ends here, so the turn limit (which Admit tests only for a next step) is not checked.
                     CurrentNode = new DialogNodeId(plan.Reply.Action!.OfType<ConversationFinalLine>().Last().Node);
                     NpcLine = new DialogNpcLine(CurrentNode, string.Empty);
-                    if (replyCombat is not { } missingCombat || StartCombat(missingCombat))
+                    if (EndFinalString(finalTail, replyCombat))
                     {
                         Finish(new DialogConversationEnd(DialogEndKind.NpcFinalLine, null));
                     }
@@ -293,7 +297,7 @@ public sealed partial class DialogConversation
                 }
                 CurrentNode = new DialogNodeId(plan.Target.Npc.Id);
                 NpcLine = new DialogNpcLine(CurrentNode, plan.Target.NpcText);
-                if (RunFinalLine(plan.Target) && SpeakInsultLine(plan.Target) && (replyCombat is not { } finalCombat || StartCombat(finalCombat)))
+                if (RunFinalLine(plan.Target) && SpeakInsultLine(plan.Target) && EndFinalString(finalTail, replyCombat))
                 {
                     Finish(new DialogConversationEnd(DialogEndKind.NpcFinalLine, null));
                 }
@@ -1281,6 +1285,18 @@ public sealed partial class DialogConversation
     private bool Execute(IReadOnlyList<ConversationOperation> operations) =>
         ExecuteOperations(operations, out var combat) && (combat is not { } source || StartCombat(source));
 
+    /// <summary>An action string cut behind its last <c>fl</c> (the grammar admits one): what runs before the final line and what runs after it.</summary>
+    private static (IReadOnlyList<ConversationOperation> Head, IReadOnlyList<ConversationOperation> Tail) SplitAtFinalLine(IReadOnlyList<ConversationOperation> operations)
+    {
+        var cut = operations.Count;
+        while (cut > 0 && operations[cut - 1] is not ConversationFinalLine) cut--;
+        return (operations.Take(cut).ToArray(), operations.Skip(cut).ToArray());
+    }
+
+    /// <summary>The rest of a reply's string behind its spoken final line, then the attack event of a <c>co</c> on either side of the <c>fl</c> (ledger CA2).</summary>
+    private bool EndFinalString(IReadOnlyList<ConversationOperation> tail, DialogOperationSource? combat) =>
+        ExecuteOperations(tail, out var tailCombat) && ((combat ?? tailCombat) is not { } source || StartCombat(source));
+
     /// <summary>The operations of an action string without the string's end: <paramref name="combat"/> is the first <c>co</c>, whose attack
     /// event the caller runs at the string's end (a final line in the same string runs before it).</summary>
     private bool ExecuteOperations(IReadOnlyList<ConversationOperation> operations, out DialogOperationSource? combat,
@@ -1986,7 +2002,7 @@ public sealed partial class DialogConversation
                     exception.OperationSource);
             }
         }
-        // The dialog transfer of the action, if any: the grammar lets only a co follow it, after an FL (ARC-DEV-190).
+        // The dialog transfer of the action, if any: the grammar lets co, gf, lf, rp and re follow an FL (ARC-DEV-190, ARC-SCRIPT-5411).
         var transfer = action?.LastOrDefault(operation => operation is ConversationJoin or ConversationUnwait or ConversationFinalLine or ConversationExpertTeacher);
         if (targetFailure is not null)
         {

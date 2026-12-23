@@ -10,7 +10,7 @@ count dialog-records-exit-only-on-condition|542
 count quest-only-read|1
 count quest-state-never-written|17
 count dialog-no-way-out|0
-count dialog-no-way-out-steamwoven|12
+count dialog-no-way-out-steamwoven|4
 quest-only-read 1066|dlg 1305
 quest-state-never-written 1006:3|scr 1010
 quest-state-never-written 1007:3|scr 1010
@@ -33,11 +33,3 @@ dialog-no-way-out-steamwoven 1066:919|all; #5410 blocks 920/921
 dialog-no-way-out-steamwoven 1270:103|all; #5410 blocks 104/105
 dialog-no-way-out-steamwoven 1352:250|IQ 5-20; #5410 blocks 251/252
 dialog-no-way-out-steamwoven 1352:262|IQ 5-20; #5410 blocks 263/264
-dialog-no-way-out-steamwoven 1761:35|IQ 1-4; #5411 blocks 37
-dialog-no-way-out-steamwoven 2194:1|all; #5411 blocks 3/5/9/10/13/14/131/132/133/134/135/136/146/147/148/149/150/151
-dialog-no-way-out-steamwoven 2194:20|all; #5411 blocks 22/24/28/29/32/33/131/132/133/134/135/136/146/147/148/149/150/151
-dialog-no-way-out-steamwoven 2194:40|all; #5411 blocks 42/44/48/49/52/53/131/132/133/134/135/136/146/147/148/149/150/151
-dialog-no-way-out-steamwoven 2194:60|all; #5411 blocks 62/64/68/69/72/73/131/132/133/134/135/136/146/147/148/149/150/151
-dialog-no-way-out-steamwoven 2194:80|all; #5411 blocks 82/84/88/89/92/93/131/132/133/134/135/136/146/147/148/149/150/151
-dialog-no-way-out-steamwoven 2194:130|all; #5411 blocks 131/132/133/134/135/136
-dialog-no-way-out-steamwoven 2194:145|all; #5411 blocks 146/147/148/149/150/151

@@ -205,8 +205,8 @@ internal static class DialogConversationGrammar
                 throw Failure(DialogFailureKind.UnsupportedOperation, record, field, start, 2, operations.Count);
             }
             if (operations.Count > 0 && operations.Any(operation => operation is ConversationJoin or ConversationUnwait or ConversationFinalLine or ConversationExpertTeacher)
-                // ARC-DEV-190: CO after an FL is the one tail the subset keeps ("fl 12, co": the attack event runs after the final line, CA2).
-                && !(opcode == "CO" && operations.Last(operation => operation is ConversationJoin or ConversationUnwait or ConversationFinalLine or ConversationExpertTeacher) is ConversationFinalLine)
+                // ARC-DEV-190, ARC-SCRIPT-5411: the tails of an FL that installed replies have ("fl 12, co, gf 1700 1"): they run after the final line, and the attack event of a CO last (CA2).
+                && !(opcode is "CO" or "GF" or "LF" or "RP" or "RE" && operations.Last(operation => operation is ConversationJoin or ConversationUnwait or ConversationFinalLine or ConversationExpertTeacher) is ConversationFinalLine)
                 // ARC-SCRIPT-4639: the local flag after a JO or UW ("jo 0 10 lf30 1", the resurrect dialogs) runs as the rest of the string does; no installed condition reads it.
                 && !(opcode == "LF" && operations.Last(operation => operation is ConversationJoin or ConversationUnwait or ConversationFinalLine or ConversationExpertTeacher) is ConversationJoin or ConversationUnwait))
             {

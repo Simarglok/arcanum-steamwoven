@@ -5,21 +5,21 @@ count files-without-records|0
 count records|15291
 count responses|39472
 count records-opened|15291
-count responses-chosen|39345
-count effects-run|26122
+count responses-chosen|39418
+count effects-run|26298
 count script-resumes|10868
 count chosen-to-AwaitingSelection|25617
 count chosen-to-BarterWindow|280
 count chosen-to-Failed|1
 count chosen-to-ItemIdentifyWindow|26
 count chosen-to-ItemRepairWindow|59
-count chosen-to-NpcFinalLine|2438
+count chosen-to-NpcFinalLine|2511
 count chosen-to-NpcSheetWindow|47
 count chosen-to-ReturnToScript|10868
 count chosen-to-SchematicWindow|8
 count chosen-to-WorldMapWindow|1
 count record-stops|0
-count response-blocked|122
+count response-blocked|49
 count response-target-stops|0
 count response-not-shown|5
 count response-stops|1
@@ -29,8 +29,6 @@ count script-refused|14
 count watchdog|0
 count step-limit|0
 response-blocked 1000:305|TargetInvalid at 305 Text 0
-response-blocked 1009:171|UnsupportedOperation at 171 Action 1 re
-response-blocked 1010:134|UnsupportedOperation at 134 Action 1 re
 response-blocked 1013:314|UnsupportedOperation at 314 Action 0 uw
 response-blocked 1066:184|UnsupportedOperation at 184 Action 0 jo
 response-blocked 1066:893|UnsupportedOperation at 893 Action 0 uw
@@ -63,22 +61,8 @@ response-blocked 1375:52|UnsupportedOperation at 52 Action 0 jo
 response-blocked 1375:79|UnsupportedOperation at 79 Action 0 jo
 response-blocked 1375:82|UnsupportedOperation at 82 Action 0 jo
 response-blocked 1381:568|UnsupportedOperation at 568 Action 0 uw
-response-blocked 1412:195|UnsupportedOperation at 195 Action 2 rp
-response-blocked 1412:196|UnsupportedOperation at 196 Action 2 rp
-response-blocked 1412:213|UnsupportedOperation at 213 Action 2 rp
-response-blocked 1412:214|UnsupportedOperation at 214 Action 2 rp
-response-blocked 1412:223|UnsupportedOperation at 223 Action 2 rp
-response-blocked 1412:226|UnsupportedOperation at 226 Action 2 rp
-response-blocked 1412:227|UnsupportedOperation at 227 Action 2 rp
-response-blocked 1412:228|UnsupportedOperation at 228 Action 2 rp
-response-blocked 1412:248|UnsupportedOperation at 248 Action 2 rp
-response-blocked 1412:249|UnsupportedOperation at 249 Action 2 rp
-response-blocked 1482:213|UnsupportedOperation at 213 Action 3 lf
 response-blocked 1605:294|InvalidOperation at 294 Action 0 jo
 response-blocked 1680:463|UnsupportedOperation at 463 Action 0 uw
-response-blocked 1739:60|UnsupportedOperation at 60 Action 2 re
-response-blocked 1739:62|UnsupportedOperation at 62 Action 2 re
-response-blocked 1761:37|UnsupportedOperation at 37 Action 1 lf
 response-blocked 1842:427|UnsupportedOperation at 427 Action 0 uw
 response-blocked 1842:428|UnsupportedOperation at 428 Action 0 uw
 response-blocked 1842:443|UnsupportedOperation at 443 Action 0 jo
@@ -86,69 +70,12 @@ response-blocked 1842:444|UnsupportedOperation at 444 Action 0 jo
 response-blocked 1842:454|UnsupportedOperation at 454 Action 0 jo
 response-blocked 1842:455|UnsupportedOperation at 455 Action 0 jo
 response-blocked 2188:27|UnsupportedOperation at 27 Action 0 uw
-response-blocked 2194:10|UnsupportedOperation at 10 Action 2 gf
-response-blocked 2194:111|UnsupportedOperation at 111 Action 2 gf
-response-blocked 2194:13|UnsupportedOperation at 13 Action 2 gf
-response-blocked 2194:131|UnsupportedOperation at 131 Action 2 gf
-response-blocked 2194:132|UnsupportedOperation at 132 Action 2 gf
-response-blocked 2194:133|UnsupportedOperation at 133 Action 2 gf
-response-blocked 2194:134|UnsupportedOperation at 134 Action 2 gf
-response-blocked 2194:135|UnsupportedOperation at 135 Action 2 gf
-response-blocked 2194:136|UnsupportedOperation at 136 Action 2 gf
-response-blocked 2194:14|UnsupportedOperation at 14 Action 2 gf
-response-blocked 2194:146|UnsupportedOperation at 146 Action 2 gf
-response-blocked 2194:147|UnsupportedOperation at 147 Action 2 gf
-response-blocked 2194:148|UnsupportedOperation at 148 Action 2 gf
-response-blocked 2194:149|UnsupportedOperation at 149 Action 2 gf
-response-blocked 2194:150|UnsupportedOperation at 150 Action 2 gf
-response-blocked 2194:151|UnsupportedOperation at 151 Action 2 gf
-response-blocked 2194:22|UnsupportedOperation at 22 Action 2 gf
-response-blocked 2194:24|UnsupportedOperation at 24 Action 2 gf
-response-blocked 2194:28|UnsupportedOperation at 28 Action 2 gf
-response-blocked 2194:29|UnsupportedOperation at 29 Action 2 gf
-response-blocked 2194:3|UnsupportedOperation at 3 Action 2 gf
-response-blocked 2194:32|UnsupportedOperation at 32 Action 2 gf
-response-blocked 2194:33|UnsupportedOperation at 33 Action 2 gf
-response-blocked 2194:42|UnsupportedOperation at 42 Action 2 gf
-response-blocked 2194:44|UnsupportedOperation at 44 Action 2 gf
-response-blocked 2194:48|UnsupportedOperation at 48 Action 2 gf
-response-blocked 2194:49|UnsupportedOperation at 49 Action 2 gf
-response-blocked 2194:5|UnsupportedOperation at 5 Action 2 gf
-response-blocked 2194:52|UnsupportedOperation at 52 Action 2 gf
-response-blocked 2194:53|UnsupportedOperation at 53 Action 2 gf
-response-blocked 2194:62|UnsupportedOperation at 62 Action 2 gf
-response-blocked 2194:64|UnsupportedOperation at 64 Action 2 gf
-response-blocked 2194:68|UnsupportedOperation at 68 Action 2 gf
-response-blocked 2194:69|UnsupportedOperation at 69 Action 2 gf
-response-blocked 2194:72|UnsupportedOperation at 72 Action 2 gf
-response-blocked 2194:73|UnsupportedOperation at 73 Action 2 gf
-response-blocked 2194:82|UnsupportedOperation at 82 Action 2 gf
-response-blocked 2194:84|UnsupportedOperation at 84 Action 2 gf
-response-blocked 2194:88|UnsupportedOperation at 88 Action 2 gf
-response-blocked 2194:89|UnsupportedOperation at 89 Action 2 gf
-response-blocked 2194:9|UnsupportedOperation at 9 Action 2 gf
-response-blocked 2194:92|UnsupportedOperation at 92 Action 2 gf
-response-blocked 2194:93|UnsupportedOperation at 93 Action 2 gf
 response-blocked 2393:2|UnsupportedOperation at 2 Action 0 jo
 response-blocked 2393:26|UnsupportedOperation at 26 Action 0 jo
 response-blocked 2393:27|UnsupportedOperation at 27 Action 0 jo
 response-blocked 2393:3|UnsupportedOperation at 3 Action 0 jo
 response-blocked 2911:31|UnsupportedOperation at 31 Action 0 jo
 response-blocked 2911:5|UnsupportedOperation at 5 Action 0 jo
-response-blocked 3007:122|UnsupportedOperation at 122 Action 2 lf
-response-blocked 3007:124|UnsupportedOperation at 124 Action 2 lf
-response-blocked 3007:146|UnsupportedOperation at 146 Action 2 lf
-response-blocked 3007:147|UnsupportedOperation at 147 Action 2 lf
-response-blocked 3007:22|UnsupportedOperation at 22 Action 2 lf
-response-blocked 3007:24|UnsupportedOperation at 24 Action 2 lf
-response-blocked 3007:3|UnsupportedOperation at 3 Action 2 lf
-response-blocked 3007:42|UnsupportedOperation at 42 Action 2 lf
-response-blocked 3007:44|UnsupportedOperation at 44 Action 2 lf
-response-blocked 3007:5|UnsupportedOperation at 5 Action 2 lf
-response-blocked 3007:62|UnsupportedOperation at 62 Action 2 lf
-response-blocked 3007:64|UnsupportedOperation at 64 Action 2 lf
-response-blocked 3007:82|UnsupportedOperation at 82 Action 2 lf
-response-blocked 3007:84|UnsupportedOperation at 84 Action 2 lf
 response-blocked 3091:5|UnsupportedOperation at 5 Action 0 jo
 response-not-shown 1077:292|u:12
 response-not-shown 1077:299|u:12
