@@ -218,6 +218,31 @@ public sealed class AreaBodyMoveTests
     }
 
     [TestMethod]
+    [DataRow(1, 0)]
+    [DataRow(-1, 0)]
+    [DataRow(1, 1)]
+    [DataRow(0, -1)]
+    public void WhatIsDrawnOnAWalkingNpcStandsAtItsBodysAnchorInEveryFrameOfAStep(int dx, int dy)
+    {
+        // ARC-RENDER-5382 (0x43B390, ledger WO5): the body and its eye candy share one anchor, the present cell with the pixel offsets there.
+        var movers = new AreaAiMovers();
+        var body = AreaCompositionFixture.Body(0);
+        Assert.IsNull(movers.StandOf("npc", 0), "never moved");
+        var home = Arcanum.Data.Terrain.TerrainGeometry.Project(5, 5);
+        movers.Step("npc", body.Key, new(5, 5), new(5 + dx, 5 + dy), 1000, 500, mapOffset: MapOffset);
+        for (var now = 1000L; now <= 1500; now += 25)
+        {
+            var command = Shifted(movers, now, out var shift);
+            var stand = movers.StandOf("npc", now)!.Value;
+            Assert.AreEqual((command.MapX, command.MapY), ((int)stand.CellX, (int)stand.CellY), $"the body's cell at {now}");
+            var tile = Arcanum.Data.Terrain.TerrainGeometry.Project((int)stand.CellX, (int)stand.CellY);
+            Assert.AreEqual((home.X + MapOffset.X + shift.X, home.Y + MapOffset.Y + shift.Y), (tile.X + stand.OffsetX, tile.Y + stand.OffsetY), $"the body's anchor at {now}");
+        }
+        movers.Settle(1500);
+        Assert.AreEqual((5L + dx, 5L + dy, 0, 0), movers.StandOf("npc", 1500), "the walk is over: the tile's centre");
+    }
+
+    [TestMethod]
     public void AWalkKeepsTheMapOffsetWhileItGoesStraightAndDropsItAtItsEnd()
     {
         var movers = new AreaAiMovers();
