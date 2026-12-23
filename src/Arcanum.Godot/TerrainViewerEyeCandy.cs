@@ -219,16 +219,22 @@ public partial class TerrainViewerApp
         _canvas?.SetAreaMovingBodies(AreaMovingCommands());
     }
 
-    /// <summary>ARC-MAGIC-5467: the eye candy entries of the cast host's log nobody posted yet, before the host is replaced or its map left: a spell that ended just then still takes its looping eye candy off (an entry is taken once, <see cref="TakeEyeCandyEvent"/>).</summary>
+    /// <summary>ARC-MAGIC-5467: the eye candy entries of the cast host's log nobody posted yet, before the host is replaced or its map left: a spell that ended just then still takes its looping eye candy off (an entry is taken once).</summary>
     private void TakeUnpostedEyeCandy()
     {
         if (_spellCaster is not { } caster || !ReferenceEquals(caster.Owner, _areaSession)) return;
+        // Only this log's entries can come again.
+        _eyeCandyTakenEarly.IntersectWith(caster.Log);
         foreach (var entry in caster.Log.Skip(_spellLogSeen).ToArray())
         {
+            if (!_eyeCandyTakenEarly.Add(entry)) continue;
             TakeEyeCandyEvent(entry);
             if (entry.Kind == SpellCastEventKind.Freed) ShownEyeCandyHost?.ForgetRun(entry.Run);
         }
     }
+
+    // ARC-MAGIC-5467: the entries TakeUnpostedEyeCandy took before their post: the post leaves out their eye candy and their freed run (a run started since may hold its slot).
+    private readonly HashSet<SpellCastEvent> _eyeCandyTakenEarly = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Per frame: the cast eye candies' own timing steps with their goal; the overlay runs step on the animation clock inside the frame step. Here the ended cast ones go and the parts of both are drawn.</summary>
     private protected void ProcessAreaEyeCandy()

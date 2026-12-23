@@ -660,8 +660,9 @@ public partial class TerrainViewerApp
         foreach (var entry in taken)
         {
             GD.Print($"ARC-MAGIC-015 log kind={entry.Kind} run={entry.Run} value={entry.Value} object={entry.Object} detail={entry.Detail}");
-            TakeEyeCandyEvent(entry);
-            TakeSummonEvent(entry);
+            var early = _eyeCandyTakenEarly.Remove(entry);
+            if (!early) TakeEyeCandyEvent(entry);
+            if (!early || entry.Kind != SpellCastEventKind.Freed) TakeSummonEvent(entry);
             TakeKnockbackEvent(entry);
             TakeMovementEvent(entry);
             TakeTeleportEvent(entry);

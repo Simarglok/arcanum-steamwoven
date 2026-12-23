@@ -166,8 +166,10 @@ public sealed partial class SessionSpellRunTests
         GoalHandle Run(GoalFrame frame) => owner.StartGoal(new GoalStartRequest("pc", GoalStarters.NoInterrupt, frame), new OverlayPorts()).Handle!.Value;
         var begun = Run(Shot(5, true)); var fresh = Run(Shot(6, false)); var stacked = Run(Shot(8, true)); var hover = Run(AiExecutorRules.HoverFrame() with { Flags = GoalFrameFlags.Raised, Count = 3 });
         Assert.AreEqual(SessionGoalFailure.None, owner.ReplaceGoalFrames(stacked, [Shot(7, false), Shot(8, true)]));
+        var ending = Glow(owner, "pc", -1, entry: 9, goal: GoalType.EyeCandyEndCallback);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, new(Cave, new(5, 5), SessionFixtures.Start.Facing)).Disposition);
         Assert.IsFalse(owner.QueryGoals().TryGet(begun, out _), "a begun one-shot ends unseen");
+        Assert.IsFalse(owner.QueryGoals().TryGet(ending, out _), "goal 58 never loops, so a begun one ends too");
         Assert.AreEqual(6, owner.QueryGoals()[fresh.Slot]!.Top.EyeCandy!.Entry, "one that has not begun plays on the new map");
         Assert.AreEqual((1, 7), (owner.QueryGoals()[stacked.Slot]!.Frames.Length, owner.QueryGoals()[stacked.Slot]!.Top.EyeCandy!.Entry));
         Assert.AreEqual((GoalFrameFlags.Raised, 3), (owner.QueryGoals()[hover.Slot]!.Top.Flags, owner.QueryGoals()[hover.Slot]!.Top.Count), "the hover goes on from its counter");
