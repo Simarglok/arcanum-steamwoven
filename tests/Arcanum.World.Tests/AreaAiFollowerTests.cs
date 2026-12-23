@@ -43,14 +43,14 @@ public sealed class AreaAiFollowerTests
 
     // A human NPC (type 16, no monster flags unless given) with every primary stat 20, level 1, 20 hit points, at the world cell; heal 5
     // points when it heals.
-    private static AreaObjectRecord Npc(int index, CellCoord cell, int heal = 0, uint critterFlags = 0, int alignment = 0, int charisma = 20, bool fleeSpell = false, bool book = false) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, cell.X, cell.Y,
+    private static AreaObjectRecord Npc(int index, CellCoord cell, int heal = 0, uint critterFlags = 0, int alignment = 0, int charisma = 20, bool fleeSpell = false, bool book = false, uint npcFlags = 0, int faction = 0) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, cell.X, cell.Y,
         Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
             Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
             Array(30), Empty(31),
             Field(36, critterFlags), Field(37, 0), Array(38, 20, 20, 20, 20, 20, 20, 20, charisma, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, alignment, 0, 0, fleeSpell ? 5 : 0, 0, 0, 20, 1, 0),
             Array(39, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, heal, 0), Array(40), fleeSpell || book ? Array(41, SpellBook()) : Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
-            Field(57, 0), Field(63, 0), Field(69, 0), Field(71, 0), Field(74, 10), Field(75, 10), Field(81, 0), Field(82, 0), Field(84, 0), Field(85, 0), Field(89, 0),
+            Field(57, 0), Field(63, 0), Field(69, npcFlags), Field(71, 0), Field(74, 10), Field(75, 10), Field(81, faction), Field(82, 0), Field(84, 0), Field(85, 0), Field(89, 0),
             Array(92),
         ], true, true, true);
 
@@ -121,12 +121,13 @@ public sealed class AreaAiFollowerTests
         CellCoord? companionHome = null, bool healer = false, uint enemyFlags = 0, bool free = false, bool visitor = false, bool onDemand = false, bool homeless = false, string? dialogPartner = null, Action<string>? dialogEnded = null, Func<string, int?>? alertedSound = null,
         PartyConsentFacts? joinFacts = null, Func<string, PartyConsentFacts?>? followFacts = null, AiParameterTable? table = null, CellCoord? enemyAt = null, bool enemyLed = false, int companionAlignment = 0, bool spells = false, int companionCharisma = 20,
         Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? attackArt = null, bool fleeSpell = false,
-        bool fleeItem = false, bool fightItem = false, bool healerRank = false)
+        bool fleeItem = false, bool fightItem = false, bool healerRank = false,
+        uint enemyNpcFlags = 0, int enemyFaction = 0, Arcanum.Simulation.Reputation.ReputationCatalog? reputations = null, bool openLine = false)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
         var created = GameSessionOwner.Create(new(ConversationSessionFixture.Clock, AreaStartingHero.NewGameFlags(identity, new OwnerEpoch(Guid.NewGuid()), null),
-            new(new(1), HeroCell, NeighborDirection.XPlus), Hero: hero));
+            new(new(1), HeroCell, NeighborDirection.XPlus), Hero: hero) { Reputations = reputations });
         var session = created.Owner ?? throw new AssertFailedException($"session {created.Failure}");
         var start = companionAt ?? CompanionCell;
         var enemy = enemyAt ?? EnemyCell;
@@ -134,7 +135,7 @@ public sealed class AreaAiFollowerTests
         // ARC-DEV-075: a visitor is a companion of another home map (2): it has no holder or row on this map, its record is its home map's,
         // given to the resolver (visitor) or read from a source on demand with the session naming the home (onDemand).
         var rows = healer ? new[] { Npc(0, enemy, critterFlags: enemyFlags), Npc(1, start, 5, alignment: companionAlignment, charisma: companionCharisma, book: healerRank), Item(2) }
-            : visitor ? new[] { Npc(0, enemy, critterFlags: enemyFlags) } : new[] { Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell), Npc(1, start, alignment: companionAlignment, charisma: companionCharisma) };
+            : visitor ? new[] { Npc(0, enemy, critterFlags: enemyFlags) } : new[] { Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction), Npc(1, start, alignment: companionAlignment, charisma: companionCharisma) };
         // ARC-AI-3608: the enemy's item with the valid-AI-action flag (0x200000) and the AI action 0, the flee list.
         if (fleeItem) rows = [.. rows, Item(3, 0x200001)];
         // ARC-AI-3663: the same item with the AI action 3, the offensive list.
@@ -191,8 +192,8 @@ public sealed class AreaAiFollowerTests
         }
         var scene = new AreaAiScene
         {
-            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = [new(Entity(0), Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell), enemy)], Combat = combat,
-            HeroCell = () => HeroCell,
+            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = [new(Entity(0), Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction), enemy)], Combat = combat,
+            HeroCell = () => HeroCell, LineOfFire = openLine ? () => new ClearLine() : null,
             Companions = () => [(Entity(1), Key(1), walks.Cells[Entity(1)])],
             Followers = followers ? walks : null,
             ConversationPartner = dialogPartner is null ? null : () => dialogPartner, ConversationEnded = dialogEnded,
@@ -267,6 +268,112 @@ public sealed class AreaAiFollowerTests
         var target = scene.Combat.Build(scene.Session, scene.Enemy).Combat?.Target ?? throw new AssertFailedException("the enemy has no combat build");
         Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.Kill(scene.Session.Version, target).Disposition);
         Assert.IsFalse(scene.Host.HostileToHero(scene.Enemy), "a dead NPC is not asked");
+    }
+
+    // ARC-AI-5461 (0x45D110, 0x4C21E0): 1001 makes the hero a member of faction 6 and lifts the reaction, so only the kill-on-sight flag can turn an NPC on the hero; 1002 grants nothing.
+    private static readonly Arcanum.Simulation.Reputation.ReputationCatalog Membership =
+        Arcanum.Simulation.Reputation.ReputationCatalog.Create([new(1001, [0, 6, 0], [new(100, 0, 0)]), new(1002, [], [new(100, 0, 0)])])!;
+    private const uint KillOnSightFlag = 0x100;
+
+    // An AI parameter row 0 whose alignment gap (field 11) never makes an NPC hostile.
+    private static AiParameterTable CalmTable() =>
+        AiParameterTable.Create(Arcanum.Data.Messages.MesFile.Parse(System.Text.Encoding.ASCII.GetBytes("{0}{0 0 0 0 0 0 0 0 0 0 0 5000 5000 0 0 0 0}")).File!, null);
+
+    // Nothing stands in the way of a look or a sound.
+    private sealed class ClearLine : ILineOfFireMap<AreaObjectRecord>
+    {
+        private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
+        public bool Contains(CellCoord tile) => tile.X is >= 0 and < 32 && tile.Y is >= 0 and < 32;
+        public CellCoord? Step(CellCoord from, int rotation) => new CellCoord(from.X + Offsets[rotation].X, from.Y + Offsets[rotation].Y) is var next && Contains(next) ? next : null;
+        public IEnumerable<LineOfFirePiece<AreaObjectRecord>> Edge(CellCoord tile, int edge) => [];
+        public IEnumerable<LineOfFireObject<AreaObjectRecord>> Objects(CellCoord tile) => [];
+    }
+
+    private static void Reputation(GameSessionOwner session, int number, bool held) => Assert.AreEqual(GameSessionDisposition.Changed,
+        (held ? session.AddReputation(session.Version, number) : session.RemoveReputation(session.Version, number)).Disposition);
+
+    [TestMethod]
+    public void A_kill_on_sight_npc_spares_the_hero_only_while_a_reputation_grants_its_faction()
+    {
+        var (session, host, _, enemy, _) = Open(enemyNpcFlags: KillOnSightFlag, enemyFaction: 6, reputations: Membership, table: CalmTable());
+        Assert.IsTrue(host.HostileToHero(enemy), "before");
+        Reputation(session, 1002, true);
+        Assert.IsTrue(host.HostileToHero(enemy), "a reputation that grants no faction changes nothing");
+        Reputation(session, 1001, true);
+        Assert.IsFalse(host.HostileToHero(enemy), "a member of its faction");
+        Reputation(session, 1001, false);
+        Assert.IsTrue(host.HostileToHero(enemy), "after the loss");
+
+        Reputation(session, 1001, true);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, new(1), MapChangeKey.ForEntity(enemy, AreaUseScriptHost.FactionProperty), 7).Disposition);
+        Assert.IsTrue(host.HostileToHero(enemy), "a script moved the NPC to another faction");
+    }
+
+    [TestMethod]
+    [DataRow(7)]
+    [DataRow(0)]
+    public void A_kill_on_sight_npc_of_another_faction_or_none_attacks_the_hero_with_the_reputation(int faction)
+    {
+        var (session, host, _, enemy, _) = Open(enemyNpcFlags: KillOnSightFlag, enemyFaction: faction, reputations: Membership, table: CalmTable());
+        Assert.IsTrue(host.HostileToHero(enemy));
+        Reputation(session, 1001, true);
+        Assert.IsTrue(host.HostileToHero(enemy));
+        Reputation(session, 1001, false);
+        Assert.IsTrue(host.HostileToHero(enemy));
+    }
+
+    [TestMethod]
+    [DataRow(6, true)]
+    [DataRow(7, false)]
+    public void An_npc_of_the_granted_faction_protects_the_hero_and_refuses_to_attack_the_hero(int faction, bool member)
+    {
+        // The freed companion (1) is the stranger who fights the hero.
+        var (session, host, _, npc, stranger) = Open(free: true, enemyFaction: faction, reputations: Membership, openLine: true);
+        var rules = session.Rules.Combat;
+        void Outsider(string when)
+        {
+            Assert.AreEqual(Protection.No, HostilityRules.Protect(host, npc, Pc), when);
+            Assert.AreEqual(UpsetReason.None, HostilityRules.Upset(host, npc, Pc, stranger, rules), when);
+            Assert.AreNotEqual(WitnessResponse.ReactToAttacker, HostilityRules.Witness(host, npc, stranger, Pc, Loudness.Loud).Response, when);
+            Assert.AreNotEqual(WitnessResponse.ReactToVictim, HostilityRules.Witness(host, npc, Pc, stranger, Loudness.Loud).Response, when);
+        }
+        Outsider("before");
+        Reputation(session, 1001, true);
+        if (member)
+        {
+            Assert.AreEqual(Protection.Faction, HostilityRules.Protect(host, npc, Pc));
+            Assert.AreEqual(UpsetReason.Faction, HostilityRules.Upset(host, npc, Pc, stranger, rules));
+            Assert.AreEqual(WitnessResponse.ReactToAttacker, HostilityRules.Witness(host, npc, stranger, Pc, Loudness.Loud).Response, "the hero is attacked");
+            Assert.AreEqual(WitnessResponse.ReactToVictim, HostilityRules.Witness(host, npc, Pc, stranger, Loudness.Loud).Response, "the hero attacks a stranger");
+        }
+        else Outsider("with the reputation of another faction");
+        Reputation(session, 1001, false);
+        Outsider("after");
+    }
+
+    [TestMethod]
+    [DataRow(6, true)]
+    [DataRow(7, false)]
+    public void A_stray_hit_of_the_hero_provokes_only_an_npc_outside_the_granted_faction(int faction, bool member)
+    {
+        foreach (var held in new[] { false, true })
+        {
+            var (session, host, _, npc, _) = Open(free: true, enemyFaction: faction, reputations: Membership, table: CalmTable());
+            if (held) Reputation(session, 1001, true);
+            host.HeroStrayAttacked(npc);
+            var danger = session.QueryDanger(npc);
+            Assert.AreEqual(held && member, danger.State == DangerState.None, $"held={held} state={danger.State} hit-by={danger.HitBy} event={host.TraceOf(npc)?.Event} reaction={host.TraceOf(npc)?.Reaction}");
+            if (held && member) Assert.IsNull(danger.HitBy);
+        }
+    }
+
+    [TestMethod]
+    public void The_reputation_of_the_hero_does_not_make_the_companion_a_member()
+    {
+        var (session, host, _, enemy, companion) = Open(enemyFaction: 6, reputations: Membership);
+        Reputation(session, 1001, true);
+        Assert.IsTrue(host.FactionSame(enemy, Pc) && host.FactionSame(Pc, enemy));
+        Assert.IsFalse(host.FactionSame(enemy, companion) || host.FactionSame(companion, enemy), "two NPCs never ask the hero's reputations");
     }
 
     // ARC-SCRIPT-1135 (CF4): the dialog so action's goal start: goal 69 toward the hero on a led follower, a duplicate and a not-led or foreign NPC start nothing.

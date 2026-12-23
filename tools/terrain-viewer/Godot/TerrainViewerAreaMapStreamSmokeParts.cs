@@ -141,6 +141,8 @@ public partial class ViewerToolsApp
                 Require(EnvCell("ARC_AREA_STREAM_START") is null || start.Chart.Contains(begin), "START_OUTSIDE_WINDOW");
                 AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, start.Snapshot, start.Chart), begin);
             }
+            // ARC-MAGIC-5467: a maintained spell's looping eye candy on the hero, watched over every window move.
+            var lasting = await BeginLastingEyeCandyAsync("stream", npc: false);
             _mapStreamLog.Clear();
             var swapsAtStart = _streamSwaps.Count;
             var releasesAtStart = _cursorReleases; var reappliesAtStart = CursorReappliesForSelfTest;
@@ -202,7 +204,7 @@ public partial class ViewerToolsApp
                     }
                     // The bound is one load's: a first move given up starts the next one's bound afresh.
                     firstMove = 0;
-                    AreaSmokeFrame(); Steer(); frames++;
+                    AreaSmokeFrame(); LastingCheck(lasting); Steer(); frames++;
                     if (MapStreamInFlight) await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
                     else if (frames % 2 == 0) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     Require(_readyMapName is not null && _mapStreamFailedAt is null, "WINDOW_NOT_LOADED " + _mapStreamStatus);
@@ -244,6 +246,7 @@ public partial class ViewerToolsApp
                 // ARC-RENDER-5451: nothing changes the walking hero's body here, so no swap uploads its textures again.
                 Require(swaps.All(w => w.ActorsUploaded == 0 && w.ActorsKept > 0), "HERO_TEXTURES_UPLOADED_AGAIN");
             }
+            await EndLastingWindowMoveAsync(lasting, _mapStreamLog.Count);
             GD.Print("ARC-RENDER-024 native-smoke stream PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName,
                 Moves = _mapStreamLog.Select(m => new { From = new { m.From.X, m.From.Y }, To = new { m.To.X, m.To.Y }, m.Actor, m.Walking, m.LoadMs }).ToArray(),
                 Walks = walks, Session = _areaSession?.Version.Revision, ManagedBytes = GC.GetTotalMemory(true) }));
@@ -269,10 +272,13 @@ public partial class ViewerToolsApp
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
             var home = _readyMapName!; var homeRuntime = CurrentAreaMap; var session = _areaSession;
+            // ARC-MAGIC-5467: the hero takes its maintained spell's eye candy along, an NPC's ends with the map left.
+            var lasting = await BeginLastingEyeCandyAsync("roundtrip", npc: true);
             // ARC-RENDER-036: a window without a usable exit to another map (the generated wilderness) has no round trip.
             if (await UseMapExitAsync(site => site.DestinationRuntime != homeRuntime) is not { } there)
             { GD.Print($"ARC-RENDER-024 native-smoke round-trip NONE map={home} objects={_mapTransfers?.Triggers.Count ?? -1} (no usable exit to another map in the window)"); return; }
             Require(_mapWindowCentre is null && SameMapName(_readyMapName, there.To), $"NOT_ARRIVED {_readyMapName}");
+            await ArrivedLastingEyeCandyAsync(lasting, "out");
             var back = await UseMapExitAsync(site => site.DestinationRuntime == homeRuntime) ?? throw new InvalidOperationException("AREA_ROUND_TRIP_NO_EXIT_BACK");
             // ARC-DEV-4446: the window centred on the arrival is the headless test's (QuestScenarioMapChangeRealDataTests); here the drive is back on the window, drawn, with the viewer's session.
             Require(SameMapName(_readyMapName, home) && _mapWindowCentre is not null, $"NOT_BACK {_readyMapName}");
@@ -280,6 +286,8 @@ public partial class ViewerToolsApp
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             Require(_canvas!.AreaVisibleCount > 0, $"NOTHING_DRAWN view={_camera!.KeepView(WorldAnchor)} state={_camera.State} anchor={WorldAnchor} swaps={string.Join(';', _streamSwaps.Select(w => $"{w.SwapMs}/{w.SoundKept}/{w.ViewKept}"))}");
+            await ArrivedLastingEyeCandyAsync(lasting, "back");
+            EndLastingRoundTrip(lasting);
             GD.Print("ARC-RENDER-024 native-smoke round-trip PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Home = home, Out = there, Back = back, Window = new { _mapWindowCentre!.Value.X, _mapWindowCentre.Value.Y }, Session = _areaSession?.Version.Revision }));
         }

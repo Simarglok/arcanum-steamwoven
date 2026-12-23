@@ -65,7 +65,10 @@ public partial class TerrainViewerApp
 
     private AreaObjectRecord? TrapTargetAt(Vector2 screen, AreaLoadResult area, AreaTraps traps)
     {
-        if (AreaObjectAtScreen(screen) is { } key && area.Snapshot.Objects.FirstOrDefault(o => o.Key == key) is { } hit && traps.KnownTrap(hit)) return hit;
+        var pressed = AreaObjectAtScreen(screen);
+        // ARC-TECHNOLOGY-5459: a laid trap marker is drawn as the created object it is; its picture is a target as its tile is (0x4F28A0 tries the pixel first).
+        if (pressed is { } drawn && _groundOnly.TryGetValue(drawn, out var laid) && traps.LaidMarker(laid.Entity) is { } marker && traps.KnownTrap(marker)) return marker;
+        if (pressed is { } key && area.Snapshot.Objects.FirstOrDefault(o => o.Key == key) is { } hit && traps.KnownTrap(hit)) return hit;
         // A trap object is not drawn until spotted and then has no pixels of its own: the pressed tile's known trap objects are the target.
         var chart = _canvas!.GetGlobalTransformWithCanvas().AffineInverse() * screen;
         return AreaCellPicking.Pick(new(chart.X, chart.Y)) is { } cell ? traps.KnownTrapObjectsOn(cell).FirstOrDefault() : null;

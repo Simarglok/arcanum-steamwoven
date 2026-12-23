@@ -16,7 +16,7 @@ namespace Arcanum.World.Tests;
 /// invented): the trap baseline of a row, a use that meets a trap before the use script, the walk's check of the next tile, the step onto a
 /// trap object, the use-script host's slot after a removal, and a container's loot open stopped by a trap.</summary>
 [TestClass]
-public sealed class AreaTrapsTests
+public sealed partial class AreaTrapsTests
 {
     private const int TrapObject = 17, Scenery = 3, Detect = TrapRules.DetectTrapsSpellFlag;
 

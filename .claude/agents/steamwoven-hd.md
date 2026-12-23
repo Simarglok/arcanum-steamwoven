@@ -63,7 +63,9 @@ can decide.
   before the PR: copy the accepted masters to the shared `masters/` (the replaced
   ones first to `backup-pre-<TASK>/`), register them, and mark the accepted image
   `final` (`image_archive.py mark <TASK> composite/NAME.png final`), which puts it
-  into `archive/<TASK>/final/`. Never before the OK.
+  into `archive/<TASK>/final/`. Never before the OK. Leave the candidate set in
+  `work/<TASK>` in place: the caller's `./arcanum tidy --task` deletes it after the
+  merge ([playbook](../../docs/ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)).
 - **Runs** go through the launch queue, blocking, one command per batch of checks:
   `./arcanum run --kind ... -- COMMAND`; smoke with `./arcanum smoke pr --auto`
   (plus `--stages map` and `./arcanum smoke self-test` when click or walk handling

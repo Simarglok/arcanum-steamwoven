@@ -397,7 +397,7 @@ public sealed partial class GameSessionOwner : IDisposable
         var mapOpens = placement.Map != _actor.Map;
         _actor = placement;
         // ARC-DEV-103 (K1 §3.1): the map the hero left closes, and its residency with it.
-        if (mapOpens) { _residency = null; _sectors = null; _pendingHistory = null; CloseGoalMap(); }
+        if (mapOpens) { _residency = null; _sectors = null; _pendingHistory = null; CloseGoalMap(_party.Order); }
         // GQ7 B (GR36): a placement on another map opens it too (ARC-DEV-095); the party arrives with the hero.
         if (mapOpens) ApplyOpenMapLinkRule(placement.Map, _party.Order.ToArray());
         return Changed();
@@ -678,7 +678,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (actorChanged) _actor = actor!.Value;
         // ARC-MAGIC-050 (FM1, FM3): the followers that travel are whole objects of the destination now, a created critter among them.
         if (mapOpens && transfer is not null) RehomeCreatedCritters(transfer.Travelling, _actor.Map, _actor.Cell);
-        if (mapOpens) { _residency = null; _sectors = null; _pendingHistory = null; CloseGoalMap(); }
+        if (mapOpens) { _residency = null; _sectors = null; _pendingHistory = null; CloseGoalMap(transfer?.Travelling ?? _party.Order); }
         foreach (var change in effective)
         {
             if (change.Value is { } value) _maps.Set(change.Map, change.Key, value);

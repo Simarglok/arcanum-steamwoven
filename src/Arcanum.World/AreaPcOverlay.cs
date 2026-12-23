@@ -27,6 +27,8 @@ public interface IPcOccupancyLive
     AreaCompanionGroup? Companions { get; }
     /// <summary>The combat host of the shown map (null without one: nobody then reads as dead by a body).</summary>
     AreaCombatHost? Combat { get; }
+    /// <summary>ARC-MAGIC-5460: the type and flags of a prototype file by its number, which say whether a created scenery blocks; null while the module's prototypes cannot be read yet.</summary>
+    Func<int, SessionSummonPrototype?>? CreatedPrototypes => null;
 }
 
 /// <summary>
@@ -47,16 +49,40 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
     private readonly Dictionary<object, AreaOccupancy?> _switchedOnOccupancy = new(ReferenceEqualityComparer.Instance);
     private (object List, object? Host, long Moved, object? Free)? _switchedOnStamp;
     private static readonly object NoBase = new();
+    private readonly AreaCreatedPieces _pieces = new();
+    private readonly Dictionary<object, AreaOccupancy> _piecesOver = new(ReferenceEqualityComparer.Instance);
+    private (object? World, AreaChart? Chart, IReadOnlySet<CellCoord> Cells) _piecesStamp = (null, null, new HashSet<CellCoord>());
 
     /// <summary>The PC's live overlay: the companions' (which moves the removed objects too), or with no companions the removed objects alone
     /// (null when there are none), with the AI host's movers and the switched-on NPCs laid over it.</summary>
-    public AreaOccupancy? Pc() => WithSwitchedOn(WithAiMovers(CompanionPc()));
+    public AreaOccupancy? Pc() => WithPieces(WithSwitchedOn(WithAiMovers(CompanionPc())));
+
+    /// <summary>ARC-MAGIC-5460: the world cells of the shown map that created scenery holds against every walk (the same set while no piece came or went).</summary>
+    public IReadOnlySet<CellCoord> Pieces() => _pieces.Cells(live.Session, live.Map, live.CreatedPrototypes);
+
+    /// <summary>ARC-MAGIC-5460: the overlay of <see cref="Pieces"/> alone, for a reader that asks no live actor (the pointer over the ground); null without a piece.</summary>
+    public AreaOccupancy? PiecesOnly() => WithPieces(null);
+
+    // The pieces are the outermost layer, so no cache of the layers below has to know them; its own is keyed by the layer below and emptied when the set or the chart changed.
+    private AreaOccupancy? WithPieces(AreaOccupancy? occupancy)
+    {
+        if (Pieces() is not { Count: > 0 } world || live.Grid is not { } grid) return occupancy;
+        if (!ReferenceEquals(_piecesStamp.World, world) || _piecesStamp.Chart != grid.Chart)
+        {
+            _piecesOver.Clear();
+            _piecesStamp = (world, grid.Chart, world.Select(cell => grid.Chart.ToChart(new(cell.X, cell.Y))).ToHashSet());
+        }
+        if (_piecesOver.Count > 64) _piecesOver.Clear();
+        var key = (object?)occupancy ?? NoBase;
+        if (_piecesOver.TryGetValue(key, out var known)) return known;
+        return _piecesOver[key] = (occupancy ?? AreaOccupancy.None).WithPieces(_piecesStamp.Cells);
+    }
 
     /// <summary>Whether the AI movers' overlay of the PC is held (the resources probe's check that a full clear dropped it).</summary>
     public bool HoldsMovers => _pcMovers is not null;
 
     /// <summary>The overlay of a companion's step: the AI host's movers and the switched-on NPCs laid over <paramref name="occupancy"/> (identity without either).</summary>
-    public AreaOccupancy ForCompanion(AreaOccupancy occupancy) => WithSwitchedOn(AiMoversMoved(occupancy)) ?? occupancy;
+    public AreaOccupancy ForCompanion(AreaOccupancy occupancy) => WithPieces(WithSwitchedOn(AiMoversMoved(occupancy)) ?? occupancy)!;
 
     /// <summary>The shown map's objects the session destroyed or switched off (the same set while nothing changed); they block no step.</summary>
     public IReadOnlySet<AreaObjectKey> Removed() =>

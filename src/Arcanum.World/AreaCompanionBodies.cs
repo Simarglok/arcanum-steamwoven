@@ -22,6 +22,8 @@ public interface ICompanionBodiesLive
     bool CritterDead(AreaObjectKey key);
     /// <summary>ARC-WORLD-115: the AI host holds this companion while it fights: it walks only the host's steps.</summary>
     bool HeldByAi(string entity);
+    /// <summary>ARC-WORLD-5458: the pace the companion walks at now, by its Speed (<see cref="WalkPaces"/>).</summary>
+    GaitPace PaceOf(string entity);
     /// <summary>ARC-RENDER-2564 (0x42EDC0): a concealed follower the host does not hold steps the stealth walk below prowling expert; its training is its own sheet's, none reads as untrained.</summary>
     SkillTraining ProwlingTraining(string entity);
     /// <summary>The AI host's movers laid over a companion's overlay (identity without a host).</summary>
@@ -127,9 +129,11 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
         group.Removed = live.Removed;
         group.Dead = live.CritterDead;
         group.HeldByAi = live.HeldByAi;
+        group.PaceOf = live.PaceOf;
         group.ProwlingTraining = live.ProwlingTraining;
         group.Extra = live.WithAiMovers;
         group.Passages = live.Passages;
+        group.PlannedStepPassesNewPieces = () => session.Rules.Navigation.PlannedStepPassesNewPieces;
         group.StepDoors = live.StepDoors;
         group.StepTrap = live.TrapSpottedOn;
         Group = group;

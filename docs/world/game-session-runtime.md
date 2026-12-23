@@ -162,7 +162,7 @@ as the source's shared state is not owned by one PC.
 These read seams of the session owner have no caller in `src` or `tools` (compiler probe, ARC-DEV-3408;
 [ADR](../architecture/disputed-code-adr.md), decision 4). They are `internal`, seen by the Session, World and
 terrain-viewer test projects; one that gains a production caller becomes public in that change. They are:
-`CellSource`, `ContainerCellSource`, `HeroGrantedFaction`, `HeroRewieldReady`, `QueryAllItemFieldWrites`,
+`CellSource`, `ContainerCellSource`, `HeroRewieldReady`, `QueryAllItemFieldWrites`,
 `QueryAttackStartItemEvents`, `QueryBlockedSectors`, `QueryCombatModes`, `QueryCreatedItemRoom`, `QueryDangerRecords`,
 `QueryDurability`, `QueryFocusWipes`, `QueryGeneratorMade`, `QueryGoalStep`, `QueryHeldBy`, `QueryHeroCellPayer`,
 `QueryHeroDeviceUse`, `QueryHeroItemCellPayer`, `QueryItemScriptSlots`, `QueryManaRechargeMaps`, `QueryManaRecharges`,

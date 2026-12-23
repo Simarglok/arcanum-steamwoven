@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 
@@ -14,25 +15,38 @@ namespace Arcanum.World;
 /// </summary>
 public sealed class AreaOccupancy
 {
+    // Before None, whose constructor reads it.
+    private static readonly IReadOnlySet<CellCoord> NoPieces = new HashSet<CellCoord>();
     public static AreaOccupancy None { get; } = new([], []);
 
     public AreaOccupancy(IEnumerable<AreaObjectKey> moved, IEnumerable<CellCoord> occupied)
     {
         ArgumentNullException.ThrowIfNull(moved);
         ArgumentNullException.ThrowIfNull(occupied);
-        Moved = moved.ToHashSet(); Occupied = occupied.ToHashSet();
+        Moved = moved.ToHashSet(); Occupied = occupied.ToHashSet(); Pieces = NoPieces;
     }
+
+    private AreaOccupancy(IReadOnlySet<AreaObjectKey> moved, IReadOnlySet<CellCoord> occupied, IReadOnlySet<CellCoord> pieces) { Moved = moved; Occupied = occupied; Pieces = pieces; }
 
     public IReadOnlySet<AreaObjectKey> Moved { get; }
     public IReadOnlySet<CellCoord> Occupied { get; }
-    public bool IsEmpty => Moved.Count == 0 && Occupied.Count == 0;
+    /// <summary>ARC-MAGIC-5460: the chart cells that blocking scenery the session created holds (<see cref="AreaCreatedPieces"/>). They block as an object of the map does, also a mover that passes living critters.</summary>
+    public IReadOnlySet<CellCoord> Pieces { get; }
+    public bool IsEmpty => Moved.Count == 0 && Occupied.Count == 0 && Pieces.Count == 0;
+
+    /// <summary>ARC-MAGIC-5460: this overlay with exactly <paramref name="pieces"/> (chart cells) as its created blocking scenery; the same overlay when it holds that very set already or both are empty.</summary>
+    public AreaOccupancy WithPieces(IReadOnlySet<CellCoord> pieces)
+    {
+        ArgumentNullException.ThrowIfNull(pieces);
+        return ReferenceEquals(pieces, Pieces) || pieces.Count == 0 && Pieces.Count == 0 ? this : new(Moved, Occupied, pieces);
+    }
 
     /// <summary>ARC-WORLD-065: this overlay with <paramref name="removed"/> T0 records moved too (objects the session destroyed or
     /// switched off); the same overlay when there are none.</summary>
     public AreaOccupancy WithRemoved(IReadOnlySet<AreaObjectKey> removed)
     {
         ArgumentNullException.ThrowIfNull(removed);
-        return removed.Count == 0 || removed.IsSubsetOf(Moved) ? this : new(Moved.Concat(removed), Occupied);
+        return removed.Count == 0 || removed.IsSubsetOf(Moved) ? this : new(Moved.Concat(removed).ToHashSet(), Occupied, Pieces);
     }
 
     /// <summary>ARC-WORLD-1436: this overlay with <paramref name="cells"/> (chart cells) held too, the cells of NPCs the map data stores off that the session switched on (the
@@ -40,7 +54,7 @@ public sealed class AreaOccupancy
     public AreaOccupancy WithHeld(IReadOnlyCollection<CellCoord> cells)
     {
         ArgumentNullException.ThrowIfNull(cells);
-        return cells.Count == 0 || cells.All(Occupied.Contains) ? this : new(Moved, Occupied.Concat(cells));
+        return cells.Count == 0 || cells.All(Occupied.Contains) ? this : new(Moved, Occupied.Concat(cells).ToHashSet(), Pieces);
     }
 }
 
@@ -63,20 +77,32 @@ public static class AreaOccupancyRules
     /// <summary>The step's verdict after <paramref name="occupancy"/>; <paramref name="dead"/> (ARC-WORLD-4594) names the T0 PC and NPC
     /// records that are dead now, which then block nothing (null: none is).</summary>
     public static AreaStepVerdict Apply(AreaStepAssessment assessment, CellCoord from, NeighborDirection direction, AreaOccupancy? occupancy,
-        Func<AreaObjectKey, bool>? dead = null)
+        Func<AreaObjectKey, bool>? dead = null, bool passesPieces = false)
     {
         ArgumentNullException.ThrowIfNull(assessment);
-        return Overlay(assessment, from, direction, occupancy?.Moved, occupancy?.Occupied, passing: false, dead);
+        return Overlay(assessment, from, direction, occupancy?.Moved, occupancy?.Occupied, passesPieces ? null : occupancy?.Pieces, passing: false, dead);
+    }
+
+    /// <summary>ARC-MAGIC-5460 (0x43FD70): whether a piece of <paramref name="pieces"/> refuses the step from <paramref name="from"/>: it stands on the cell stepped onto or, for a diagonal step, on either shoulder.
+    /// The cell stepped off is not asked, so a body on a piece's cell can leave it.</summary>
+    [OriginalFunction(0x43FD70, OriginalFunctionScope.Partial)]
+    public static bool PieceHolds(IReadOnlySet<CellCoord>? pieces, CellCoord from, NeighborDirection direction) =>
+        pieces is { Count: > 0 } && (pieces.Contains(RoutePlanner.Neighbor(from, direction)) || ShoulderHeld(pieces, from, direction));
+
+    private static bool ShoulderHeld(IReadOnlySet<CellCoord> cells, CellCoord from, NeighborDirection direction)
+    {
+        var d = (int)direction;
+        return (d & 1) == 0 && (cells.Contains(RoutePlanner.Neighbor(from, (NeighborDirection)((d + 7) % 8))) || cells.Contains(RoutePlanner.Neighbor(from, (NeighborDirection)(d + 1))));
     }
 
     // The overlay: the moved records, the held cells and, for a passing mover, the step's PC and NPC records moved too; a dead PC or
     // NPC record moved for every mover (ARC-WORLD-4594).
     // ARC-RENDER-3418: every step a path search looks at comes through here, so no set is copied for it.
     private static AreaStepVerdict Overlay(AreaStepAssessment assessment, CellCoord from, NeighborDirection direction,
-        IReadOnlySet<AreaObjectKey>? moved, IReadOnlySet<CellCoord>? occupied, bool passing, Func<AreaObjectKey, bool>? dead)
+        IReadOnlySet<AreaObjectKey>? moved, IReadOnlySet<CellCoord>? occupied, IReadOnlySet<CellCoord>? pieces, bool passing, Func<AreaObjectKey, bool>? dead)
     {
         var raw = new AreaStepVerdict(assessment.Coverage, assessment.Disposition, assessment.ReasonCode, false);
-        var empty = (moved?.Count ?? 0) == 0 && (occupied?.Count ?? 0) == 0 && !((passing || dead is not null) && AnyCritter(assessment));
+        var empty = (moved?.Count ?? 0) == 0 && (occupied?.Count ?? 0) == 0 && (pieces?.Count ?? 0) == 0 && !((passing || dead is not null) && AnyCritter(assessment));
         if (empty || assessment.Coverage == CardinalTraversalCoverage.Unsupported ||
             assessment.ReasonCode is "DESTINATION_TERRAIN_BLOCKED" or "WALL_EDGE_BLOCKED" or "PATH_BRANCH_UNAVAILABLE") return raw;
         AreaStepVerdict Verdict(CardinalTraversalCoverage coverage, CardinalTraversalDisposition? disposition, string reason) =>
@@ -89,13 +115,15 @@ public static class AreaOccupancyRules
                 return Verdict(CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Blocked,
                     blocker.Role == AreaStepObjectRole.Destination ? "DESTINATION_OBJECT_BLOCKER" : "SHOULDER_OBJECT_BLOCKER");
         }
+        // ARC-MAGIC-5460: a created piece is an object of the tile like a map object, so it answers with the same reasons.
+        if (PieceHolds(pieces, from, direction))
+            return Verdict(CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Blocked,
+                pieces!.Contains(RoutePlanner.Neighbor(from, direction)) ? "DESTINATION_OBJECT_BLOCKER" : "SHOULDER_OBJECT_BLOCKER");
         if (occupied is { Count: > 0 })
         {
             if (occupied.Contains(RoutePlanner.Neighbor(from, direction)))
                 return Verdict(CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Blocked, DestinationActor);
-            var d = (int)direction;
-            if ((d & 1) == 0 && (occupied.Contains(RoutePlanner.Neighbor(from, (NeighborDirection)((d + 7) % 8))) ||
-                occupied.Contains(RoutePlanner.Neighbor(from, (NeighborDirection)(d + 1)))))
+            if (ShoulderHeld(occupied, from, direction))
                 return Verdict(CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Blocked, ShoulderActor);
         }
         for (var index = 0; index < assessment.Gaps.Count; index++)
@@ -126,21 +154,21 @@ public static class AreaOccupancyRules
     /// <summary>
     /// ARC-WORLD-073/074: the overlay of a mover that passes living critters (a walk outside combat mode, the request's flag 0x10 and the
     /// traversal mode 4 of the original, ledger LR2 and DC5; the owner's decision of 2026-10-21 that outside combat NPCs do not block
-    /// the way): the step's T0 PC and NPC records count as moved, and no live actor holds a cell; removed objects stay moved. The
+    /// the way): the step's T0 PC and NPC records count as moved, and no live actor holds a cell; created pieces still block (ARC-MAGIC-5460); removed objects stay moved. The
     /// click route plans with it and the PC's steps are admitted with it.
     /// </summary>
     public static AreaOccupancy PassingCritters(AreaStepAssessment assessment, AreaOccupancy? occupancy)
     {
         ArgumentNullException.ThrowIfNull(assessment);
         var critters = assessment.Objects.Where(o => o.ObjectType is PcType or NpcType).Select(o => o.Key);
-        return new AreaOccupancy((occupancy?.Moved ?? (IEnumerable<AreaObjectKey>)[]).Concat(critters), []);
+        return new AreaOccupancy((occupancy?.Moved ?? (IEnumerable<AreaObjectKey>)[]).Concat(critters), []).WithPieces(occupancy?.Pieces ?? AreaOccupancy.None.Pieces);
     }
 
     /// <summary><see cref="Apply"/> for a mover that passes living critters, with the overlay of <see cref="PassingCritters"/>.</summary>
-    public static AreaStepVerdict ApplyPassingCritters(AreaStepAssessment assessment, CellCoord from, NeighborDirection direction, AreaOccupancy? occupancy)
+    public static AreaStepVerdict ApplyPassingCritters(AreaStepAssessment assessment, CellCoord from, NeighborDirection direction, AreaOccupancy? occupancy, bool passesPieces = false)
     {
         ArgumentNullException.ThrowIfNull(assessment);
-        return Overlay(assessment, from, direction, occupancy?.Moved, occupied: null, passing: true, dead: null);
+        return Overlay(assessment, from, direction, occupancy?.Moved, occupied: null, passesPieces ? null : occupancy?.Pieces, passing: true, dead: null);
     }
 
     /// <summary>The route verdict of an overlaid step: only Supported Open is Open.</summary>

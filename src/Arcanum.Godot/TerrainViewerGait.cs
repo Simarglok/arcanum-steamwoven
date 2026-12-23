@@ -29,6 +29,8 @@ public partial class TerrainViewerApp
         _worldActor.AreaGaitTiming = GaitTiming.HumanFixed;
         // ARC-COMBAT-004: a hero out of fatigue walks whatever the chosen gait.
         _worldActor.AreaGait = StepGait;
+        // ARC-WORLD-5458: the hero steps at its Speed.
+        _worldActor.AreaPace = () => WalkPaces.Hero(_areaSession);
     }
 
     /// <summary>Gait controls act only in the AREA game view.</summary>

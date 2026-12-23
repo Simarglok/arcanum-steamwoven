@@ -139,6 +139,9 @@ public sealed class AreaGridSession : IGridSession
     /// <summary>ARC-WORLD-3897: asked for each step's admission; yes admits that one step past living critters, as <see cref="CrittersPass"/> does for all of them (the PC's
     /// middle walk step in combat under the Original rule mode, ledger LR12). Null or false changes nothing.</summary>
     public Func<CellCoord, CellCoord, bool>? StepPassesCritters { get; set; }
+    /// <summary>ARC-MAGIC-5460: asked for the admission of a step a created piece holds; yes admits it past the pieces (a step planned before the piece came, under the Original rule mode, ledger CPB2). Null or
+    /// false: the piece refuses it.</summary>
+    public Func<CellCoord, CellCoord, bool>? StepPassesPieces { get; set; }
     /// <summary>ARC-WORLD-4594: whether a T0 PC or NPC record is dead now (read for each step a critter record blocks); a dead one blocks no
     /// step, in both rule modes, as in the original's tile test (<see cref="AreaOccupancyRules.Apply"/>). Null: nobody reads as dead.</summary>
     public Func<Arcanum.Data.Area.AreaObjectKey, bool>? Dead { get; set; }
@@ -148,6 +151,8 @@ public sealed class AreaGridSession : IGridSession
     /// <summary>ARC-WORLD-020: per-gait step durations. Null keeps the fixed <see cref="Duration"/> for every step. ARC-UI-039: set again
     /// when the hero's body changes; a step already admitted keeps its duration.</summary>
     public GaitTiming? Timing { get; set; }
+    /// <summary>ARC-WORLD-5458: the pace of the actor (its Speed), read when a step is admitted; null is the middle rate. The step under way keeps its duration.</summary>
+    public Func<GaitPace>? Pace { get; set; }
     /// <summary>ARC-WORLD-020: the gait a step starts with, read when it is admitted; null walks.</summary>
     public Func<MovementGait>? Gait { get; set; }
     /// <summary>ARC-COMBAT-020: asked once when an open step starts, with the gait it starts with (the original charges a step's
@@ -205,14 +210,15 @@ public sealed class AreaGridSession : IGridSession
         var (result, evidence) = GridReplay.Run(State, target, batches, key =>
         {
             var assessment = Assess(key.From, key.To, key.Direction);
-            var live = pass || StepPassesCritters?.Invoke(key.From, key.To) == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, key.From, key.Direction, occupancy)
-                : AreaOccupancyRules.Apply(assessment, key.From, key.Direction, occupancy, dead);
+            var pieces = AreaOccupancyRules.PieceHolds(occupancy?.Pieces, key.From, key.Direction) && StepPassesPieces?.Invoke(key.From, key.To) == true;
+            var live = pass || StepPassesCritters?.Invoke(key.From, key.To) == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, key.From, key.Direction, occupancy, pieces)
+                : AreaOccupancyRules.Apply(assessment, key.From, key.Direction, occupancy, dead, pieces);
             var gait = Gait?.Invoke() ?? MovementGait.Walk;
             if (live.Disposition == CardinalTraversalDisposition.Open && StepCharge?.Invoke(key, gait) is { } refusal)
                 live = new AreaStepVerdict(live.Coverage, CardinalTraversalDisposition.Blocked, refusal, true);
             // ARC-WORLD-021: an Open window jump is the vault (its own time and ART), whatever the gait.
             var vault = Timing?.Vault is { } vaultTime && assessment.WindowJump is not null ? vaultTime : (StepDuration?)null;
-            var duration = vault ?? Timing?.For(gait, key.Direction) ?? Duration;
+            var duration = vault ?? Timing?.Paced(Pace?.Invoke() ?? GaitPace.Base).For(gait, key.Direction) ?? Duration;
             return (GridReplay.Permit(key, live.Coverage, live.Disposition, live.ReasonCode, assessment.EvidenceSha256, duration,
                     Timing is null ? null : vault is not null ? GaitTiming.VaultProvenance : GaitTiming.Provenance(gait)),
                 new AreaGridStepEvidence(key, assessment) { Live = live.Overlaid ? live : null, Gait = gait });

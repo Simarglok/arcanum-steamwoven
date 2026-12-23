@@ -86,11 +86,26 @@ executable's object form (0x4BC2E0) and tile form (0x4BC480) do ([ledger IA13](.
   object on the tile. A map object with no use slot in its data still takes the trap: the host reads a written use script as an empty slot under it. Smoke: the stage `item-aim` arms the
   device on a tile (marker 26001 for the script 30001), refuses a second one on the same tile with line 3 and an NPC target with line 2, the device staying.
 
+### The laid marker as a trap object (ARC-TECHNOLOGY-5459)
+
+`AreaTraps.TrapObjectsOn` lists the marker standing on a tile after the map's own trap objects, so every rule of [trap state](trap-state-runtime.md) meets it (ledger
+[LT1–LT5](../research/ledger/technology.md#laid-trap-markers-arc-technology-5459)); there is no second kind of trap.
+
+- **Row.** `CreatedObjectRows.TrapMarker` builds the marker's row: type 17, its prototype's fields (the trap difficulty; 0 when it has none) and don't-draw, which the placement's spotted mark clears. Its key names the session entity
+  (`scenery:N`), the script is the one the placement wrote.
+- **Step.** The hero, a companion and any NPC set it off with themselves as the triggerer; a trap the walker knows fires too, so the hero's own trap hurts the hero and its companions. The installed scripts remove themselves (file flag 0x4),
+  so it goes off once, on the one who stepped (no radius flag). The player is the damage source: experience, the kill and its consequences are the player's, and nobody turns hostile for the damage.
+- **Spot.** The hero and its companions know it. A free NPC does not and rolls before the step and on it; a spotted one stops that walk, is not marked and stays in place.
+- **Disarm.** The press on its picture or its tile runs the ordinary disarm. A success gives nothing back; an expert's critical success gives item 6047, or 15101 when the counters' top byte is set (15120's trap); a critical failure sets it off on the
+  disarmer.
+- **End.** A removed trap's marker is destroyed (`DestroyCreatedObject`) after its effect was applied. No snapshot change: the marker, its slot and its marks were saved already, on its own map.
+- **Tests.** `AreaTrapsLaidTests` (each kind of walker, spot, disarm, save and load, another map) and the opt-in `QuestScenarioItemAimRealDataTests` (an NPC steps on a real 15100 trap).
+
 ### Limits
 
-- A **marker does not fire**: the walk and the step of the hero meet the shown map's trap objects only (`AreaTraps`), so the hero stepping on a marker, spotting it by a roll, disarming it, or a free NPC meeting
-  it is a later slice; the session already holds its state (placed, spotted, script, counters), so the slice needs no new state. A marker is drawn as the created scenery of its prototype,
-  whatever its spotted state. An object armed by a device does meet a use (a container's open, a portal's use), an attack that breaks it and the disarm rules.
+- A marker is drawn as the created scenery of its prototype; the hover shows no trap name for it. Damage to an area (a spell, an explosion) does not reach a marker: it is no row of the object damage domain
+  ([#5471](https://github.com/Simarglok/arcanum-steamwoven/issues/5471), the name too). Routes do not
+  avoid it, as they avoid no trap ([#5470](https://github.com/Simarglok/arcanum-steamwoven/issues/5470)). An object armed by a device does meet a use (a container's open, a portal's use), an attack that breaks it and the disarm rules.
 - The player gets lines 2 and 3 of `mes\trap.mes` in the viewer's status text, not in a message window, and no sound is read (IA13).
 - The tile check counts the shown map's trap objects (the rows of its data) and the session's script trap markers that still stand (a disarmed or self-removed one is gone); the timed-bomb markers of
   ARC-WORLD-124 (prototypes 4047 and 4049) are not counted, because their object type is not read here (the original counts only objects of type 17); a trap object of another map is not asked (the hero uses a device where the hero stands).

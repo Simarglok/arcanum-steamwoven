@@ -141,6 +141,20 @@ public sealed class QuestScenarioItemAimRealDataTests
         var second = world.Give(15100);
         aim.PlaceTrapDeviceUse(second, null, free);
         Assert.IsTrue(aim.LastScriptTrapUse is { Outcome: SessionScriptTrapOutcome.TileRefused, Plan.RefusalLine: 3 } && world.Held().Contains(second), $"the second device was refused with line 3 and stays: {aim.LastScriptTrapUse?.Outcome}");
+
+        // 6. ARC-TECHNOLOGY-5459: an NPC steps onto the marker: the installed script (15..25 normal damage, the one who stepped only) hurts it with the hero as the damage source, and the marker is gone.
+        Assert.AreEqual(SessionScriptTrapOutcome.Armed, armed.Outcome, "the tile next to the hero takes the first device on this map");
+        var laid = session.QueryScriptTrapMarkers(mapId, new(spot.X + 1, spot.Y)).Single();
+        var (_, victim) = NearestNpc(world, hurtable: true);
+        SessionTrapEffectResult? effect = null;
+        var traps = new AreaTraps(session, world.Use, world.Area.Snapshot.Objects, _ => false, () => new((_, _, _, _) => SessionTrapEffectResult.None, 0)
+        {
+            ApplyByCritter = (who, row, run, counters, flags) => effect = caster.ApplyTrapEffect(new(world.AimLive.CastMap!.Id(row), who, run, counters, flags)),
+        });
+        var met = traps.StepNpc(new(victim, false, null), laid.Cell);
+        Assert.IsTrue(met is { Outcome: SessionTrapOutcome.Fired, Result.State.Removed: true }, met?.Describe());
+        Assert.IsTrue(effect is { Killer: SessionSpellCaster.Hero, Victims: [{ Amount: >= 15 and <= 25 } hurt] } && hurt.Entity == victim, met!.Describe());
+        Assert.IsTrue(session.QueryCreatedObject(laid.Entity) is null && traps.StepNpc(new(victim, false, null), laid.Cell) is null, "the marker is gone and the trap does not go off again");
     }
 
     [TestMethod, TestCategory("RealData")]

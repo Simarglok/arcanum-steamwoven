@@ -10,6 +10,7 @@ src/Arcanum.Data/Magic/SpellEyeCandy.cs,Read,pending,
 src/Arcanum.Data/Messages/GeneratedDialogFiles.cs,NpcLineFile,pending,
 src/Arcanum.Data/Messages/GeneratedDialogFiles.cs,PcLineFile,pending,
 src/Arcanum.Data/Messages/GeneratedDialogFiles.cs,RunLength,pending,
+src/Arcanum.Data/Objects/CreatedObjectRows.cs,TrapMarker,exempt,reference
 src/Arcanum.Data/Traversal/AreaStepRules.cs,ParseEffect,pending,
 src/Arcanum.Data/Written/WrittenTexts.cs,Text,pending,
 src/Arcanum.Executable/Maps/MapAggregateBuilder.cs,ModuleGuidFromArchiveFooter,pending,
@@ -661,6 +662,7 @@ src/Arcanum.Simulation/Ai/ExecutorEyeCandyGoals.cs,HoverFrame,pending,
 src/Arcanum.Simulation/Ai/ExecutorEyeCandyGoals.cs,StepOverlay,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,AttackPossible,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,AttackTarget,pending,
+src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,BeginTestedStep,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,HeroAttackHit,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,HeroAttackRepeats,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,HeroBeginAttack,pending,
@@ -787,6 +789,7 @@ src/Arcanum.Simulation/Magic/SpellUiRules.cs,TargetsInventory,pending,
 src/Arcanum.Simulation/Navigation/OriginalPathRequest.cs,Neighbor,pending,
 src/Arcanum.Simulation/Navigation/OriginalPathRequest.cs,Rotation,pending,
 src/Arcanum.Simulation/Navigation/RouteFollower.cs,PlanWalk,pending,
+src/Arcanum.Simulation/Navigation/RouteFollower.cs,StepPlanned,exempt,host
 src/Arcanum.Simulation/Navigation/RoutePlanner.cs,AwayTile,exempt,host
 src/Arcanum.Simulation/Navigation/RoutePlanner.cs,Toward,pending,
 src/Arcanum.Simulation/Navigation/RouteTypes.cs,StepEntersCritter,pending,
@@ -983,6 +986,7 @@ src/Arcanum.World/AreaContainerOpening.cs,UnlockScript,exempt,host
 src/Arcanum.World/AreaConversation.cs,PickClassLine,exempt,host
 src/Arcanum.World/AreaConversation.cs,PickLine,exempt,host
 src/Arcanum.World/AreaConversation.cs,SayFollowerLine,exempt,host
+src/Arcanum.World/AreaCreatedPieces.cs,Blocks,exempt,host
 src/Arcanum.World/AreaDialogFlow.cs,BeginConversation,exempt,host
 src/Arcanum.World/AreaDialogFlow.cs,BeginDeadTalk,exempt,host
 src/Arcanum.World/AreaDialogFlow.cs,CannotSpeak,exempt,host

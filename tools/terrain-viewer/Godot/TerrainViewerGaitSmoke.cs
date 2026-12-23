@@ -48,7 +48,7 @@ public partial class ViewerToolsApp
             }
             StepAssessmentTiming[] Permits() => events.Where(e => e.Kind == MovementEventKind.StepStarted).Select(e => e.Assessment!).ToArray();
             bool Gait(StepAssessmentTiming permit, MovementGait gait) => permit.Provenance.Contains(GaitTiming.Provenance(gait))
-                && permit.Duration == _worldActor.AreaGaitTiming!.For(gait, permit.Key.Direction);
+                && permit.Duration == _worldActor.AreaGaitTiming!.Paced(_worldActor.AreaPace?.Invoke() ?? GaitPace.Base).For(gait, permit.Key.Direction);
             // ARC-DEV-150: a walk that goes on stands idle for no time between two steps: the longest time from a step's arrival at its centre to the start of the next one.
             var gapsMeasured = 0;
             double IdleGap()

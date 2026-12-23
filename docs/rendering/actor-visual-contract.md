@@ -185,8 +185,8 @@ the fixed human is drawn. A body that does not read or swap is drawn as the fixe
 body reads the archive on the frame (about 0.05 s per body on the owner's Mac); the archive is the same file the map load
 authenticated, read again after that check.
 
-Not implemented: the worn armour, shield and weapon art (ARC-WORLD-112 and later), NPC walk animations, the PC's
-Speed (the timing stays at Speed 8).
+Not implemented: the worn armour, shield and weapon art (ARC-WORLD-112 and later), NPC walk animations. The PC's Speed sets the
+pace of its walk ([pace by Speed](../world/gait-runtime.md#pace-by-speed-arc-world-5458)).
 
 ## Support matrix
 

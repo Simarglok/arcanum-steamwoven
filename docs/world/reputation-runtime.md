@@ -62,7 +62,7 @@ The story domain holds the PC's reputations in the order gained, each with the g
 | `AddReputation(version, n)` | 0x4C1D20: appends `n` at the current game time; held already: NoChange (the first time stays). |
 | `RemoveReputation(version, n)` | 0x4C1E10: removes `n`, the later entries move up with their times; not held: NoChange. |
 | `QueryReputations()` | 0x4C1C30: the list in order with times (the logbook's order). |
-| `QueryReputationReaction(origin, faction)`, `HeroGrantedFaction(faction)` (test seam), `HeldReputations()` | The rules above over the session's list and table. |
+| `QueryReputationReaction(origin, faction)`, `HeroGrantedFaction(faction)`, `HeldReputations()` | The rules above over the session's list and table. |
 | `QueryHeroReactionFacts(origin, faction)` | The hero's reaction facts with the reputation sum for that NPC; the parameterless form is origin 0, faction 0. A sum beyond ±1,000,000 makes every reaction query and change refuse the facts. |
 
 Refusals in order: the number (`InvalidReputation` outside 1000..1999), the version (`StaleVersion`), then NoChange, then
@@ -96,6 +96,35 @@ refused, so a quick save of schema 29 loads as written by an incompatible versio
   diagnostic PC without a hero reads the same sum. The viewer loads the module's table when it creates the area session
   (`AreaReputations.Load`, `ARC-WORLD-044 reputations status=… detail=…` in the log); a quick load keeps it.
 
+## Faction membership in the AI (ARC-AI-5461)
+
+The same-faction test 0x45D110 has six call sites in five functions, and the grant 0x4C21E0 is called only by it (read in the
+exports, one reading, 2026-12-23). `AreaAiHost.FactionSame` answers it for every decision; the hero and an NPC are of one
+faction when the NPC's player leader is the hero or a held reputation grants the NPC's faction now (a script's set faction
+included). Two NPCs never ask the hero's reputations, the hero's companions included.
+
+| Original | Decision | With the hero a member |
+| --- | --- | --- |
+| kill-on-sight 0x4AE120 (scan 0x4AB460, dialog reply 0x413130) | an NPC with the kill-on-sight flag attacks one of another faction | spares the hero for this reason; a bad reaction or the alignment gap still turns it on the hero |
+| protect 0x4AE3A0 (kill-on-sight's guard reason, witnesses 0x4A9F10) | whom an NPC helps | helps the hero who is attacked, or who attacks an outsider; the victim's side is asked first, so a member still defends another member against the hero |
+| protect in the grenade check 0x4AC910 | whom a thrower spares | in the Steamwoven setting also the hero (the original asks NPCs only) |
+| protect in the scan's ally help (0x4AB460) and in avenging (0x4AE450) | whose side the scanner takes | asks about an NPC, never the hero |
+| upset 0x4ADCC0 (scan, followers 0x4A9C00) | whom an NPC refuses to attack | does not join an ally's or its leader's fight against the hero |
+| attack event 0x4A9650, accidental only | a stray hit between one faction | the hero's stray shot writes no last attacker and the NPC answers with neither an attack nor flight (its reaction toward the hero still falls by 10); a deliberate attack always does |
+| kill notification 0x4AA1B0 | the dead NPC's side backs off | never asks the hero |
+
+Guards of a door or a chest (0x4AEE50), fleeing and target validity (0x4AB990) do not ask it. Gaining
+or losing a reputation (0x4C1D20, 0x4C1E10) touches no fight: a running focus on the hero stays, the next question reads the
+new list. In the Original setting two NPCs without a leader count as one party (HS9), so there a leaderless member does not
+join through the scan.
+
+Installed (opt-in `ReputationFactionCensusRealDataTests`): five reputations grant a faction (1024: 7, 1068 and 1073: 51,
+1070: 53, 1071: 54). Placed NPCs of these factions: two of 7 on the main map and three of 53 in one map, all with the
+kill-on-sight flag, one of 51 without it, none of 54 (one prototype).
+
+Open: the hostile check at a dialog's start ([#5477](https://github.com/Simarglok/arcanum-steamwoven/issues/5477)) and followers told of a stray hit
+([#5476](https://github.com/Simarglok/arcanum-steamwoven/issues/5476)).
+
 ## Tests
 
 - `Arcanum.Data.Tests/Reputations/ReputationTableTests`: entries, signed scopes, the number scan (empty pieces, trailing
@@ -111,7 +140,5 @@ refused, so a quick save of schema 29 loads as written by an incompatible versio
 ## Not ready
 
 - The logbook's reputation tab (FR-SOCIAL-008; a later logbook task, owner decision 2026-10-21), network messages (the logbook button lights since ARC-UI-1364, from the viewer). (Greetings: ARC-WORLD-058.)
-- The AI consumers of `FactionSame`, `GrantsFaction` and `OriginSame` (kill-on-sight, protect, upset, last hitter): their
-  slices call these functions.
-- NPC origins set by the dialog `OR` action and factions by scripts or summons (the viewer reads the loaded fields only).
-- Script reputation actions (add, remove) are not admitted by the SCR dispatcher.
+- The AI does not read an NPC's origin yet: `OriginSame` in protect and upset never holds
+  ([#5474](https://github.com/Simarglok/arcanum-steamwoven/issues/5474)) and its hostile reaction asks for origin 0 ([#5475](https://github.com/Simarglok/arcanum-steamwoven/issues/5475)).

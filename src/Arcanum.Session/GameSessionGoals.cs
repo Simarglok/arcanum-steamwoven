@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Events;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
@@ -459,14 +460,19 @@ public sealed partial class GameSessionOwner
 
     // GS19: the map closes (the actor moved to another map): every run ends at level 6 and loses its step, wherever a relocation carried it. The run being stepped is
     // marked and its step's close ends it. The end nodes of the ended runs are unclaimed ends (`DrainGoalEnds`): the owners' host runs them.
-    private void CloseGoalMap()
+    // ARC-MAGIC-5467 (ledger ES10, 0x422B10, 0x4230A0): the overlay runs (eye candy, hover) of the hero, of the travellers and of the items they hold stay in their slots and take their first step on the new map; those of
+    // everything left behind end. The other goals with the carry flag (GS10) still end.
+    private void CloseGoalMap(IEnumerable<string> travelling)
     {
         // ARC-DEV-139: a spell missile belongs to the map it flew on; the runs end below, and the missile objects go with the map (a save keeps those of the map it is made on, ARC-DEV-289).
         _missileObjects.Clear();
         // ARC-DEV-140: a projectile belongs to the map it flew on the same way.
         _projectileObjects.Clear();
         if (_goals.InUseCount == 0) return;
-        var swept = _goals.ClearAll();
+        var travellers = travelling.ToHashSet(StringComparer.Ordinal);
+        bool Carried(GoalRun run) => AiExecutorRules.IsOverlayRunGoal(run.Bottom.Goal) && AiExecutorRules.CarriedOverlay(run) is not null
+            && (string.Equals(run.Owner, AiSchedulerRules.Pc, StringComparison.Ordinal) || travellers.Contains(run.Owner) || HeldByTravellers(run.Owner, travellers));
+        var swept = _goals.ClearAllBut(Carried);
         // ARC-DEV-135: the table-full flag is not touched: the original writes it only in the allocator and clears it only at the stepper's head (GT22), so a map change keeps it
         // and the next step of any run, on the next map, sweeps once.
         _goals = swept.Table;
@@ -474,6 +480,13 @@ public sealed partial class GameSessionOwner
         Unclaimed(swept.Ended);
         MarkedBySession(swept.Steps);
         FreedRuns(swept.Ended);
+        foreach (var run in _goals.Runs.Where(r => !r.Done && r.Handle.Slot != _goals.SteppingSlot).ToArray())
+        {
+            // The step waits on the map left (a follower's was relocated): it is queued again on the new one, as a started run's first.
+            RemoveGoalStep(run.Handle);
+            if (_goals.TryReplace(AiExecutorRules.CarriedOverlay(run)!, out var table)) _goals = table;
+            if (ScheduleGoalStep(run.Handle, run.Owner, FirstStepDelay(run.Owner)) is null) Unclaimed([Finish(run, GoalEndKind.Interrupted, endNodes: true)]);
+        }
     }
 
     // For the tests: a run's step lost the way a stray relocation or a dropped firing would lose it.
