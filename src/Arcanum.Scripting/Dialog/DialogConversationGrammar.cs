@@ -368,7 +368,7 @@ internal static class DialogConversationGrammar
         return operations.AsReadOnly();
     }
 
-    /// <summary>The original's <c>atoi</c> (0x589CAD): white space, one sign, digits; no digits read 0, an overflow wraps. <c>End</c> is behind the last digit, or <paramref name="index"/> without one.</summary>
+    /// <summary>A number read as C's <c>atoi</c> reads it (ledger DSC3): white space, one sign, digits; no digits read 0, an overflow wraps. <c>End</c> is behind the last digit, or <paramref name="index"/> without one.</summary>
     internal static (int Value, int End) ReadNumber(IReadOnlyList<byte> bytes, int index)
     {
         var at = index;

@@ -2106,7 +2106,7 @@ public sealed partial class DialogConversation
         return tokenFailure == DialogTextFailureKind.None;
     }
 
-    /// <summary>Player gender selector (0x417860, ledger DSC4): an empty field is any (−1), else the field's <c>atoi</c>: 0 female, 1 male, a text without a number 0 too, another number nobody.</summary>
+    /// <summary>Player gender selector (ledger DSC4): an empty field is any (−1), else the field's <c>atoi</c>: 0 female, 1 male, a text without a number 0 too, another number nobody.</summary>
     private static int ParseGender(DlgRecord record) => record.AlternateText.Bytes.Count == 0 ? -1 : DialogConversationGrammar.ReadNumber(record.AlternateText.Bytes, 0).Value;
 
     private DialogOperationSource? MissingCapability(IReadOnlyList<ConversationOperation> operations) => operations.FirstOrDefault(operation => operation switch

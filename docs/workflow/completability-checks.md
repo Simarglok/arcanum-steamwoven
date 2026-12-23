@@ -102,7 +102,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 - **Files.** All 709, with the data fixes of the Steamwoven mode; `-unnamed` marks a file no script's name leads to.
 - **Log watchdog.** The flow's log lines of each talk go to the game's `SessionWatchdog`, one per talk.
 
-Result: 709 files, 15291 records opened, 39472 responses of which 39345 were chosen, 26097 effects tried of which 20 were refused, no watchdog hit. The other 127 responses cannot be chosen: 122 are blocked and 5 are never shown. Since
+Result: 709 files, 15291 records opened, 39472 responses of which 39345 were chosen, 26122 effects tried of which 20 were refused, no watchdog hit. The other 127 responses cannot be chosen: 122 are blocked and 5 are never shown. Since
 ARC-SCRIPT-5413 no record stops: damaged operations are read as the original's scanner reads them ([DSC1–DSC7](../research/ledger/scripts.md#damaged-dialog-operations-arc-script-5413)).
 
 ### Known findings
