@@ -61,7 +61,7 @@ public partial class TerrainViewerApp
             {
                 portals.UnlockScripts = PortalUnlockScript;
                 doors.HeroUse = HeroDoorUse; doors.HeroScript = HeroDoorScript; doors.HeroNotice = HeroDoorNotice; doors.OpenerScript = OpenerDoorScript;
-            });
+            }, PreparedFor(area)?.TakePortals());
             _areaPortals = builtPortals;
             _areaPortalsStamp = stamp; _portalBodies = []; _lockpickPending = null; _lockpickTrying = false;
             if (_areaDoors is not null) { _retiredDoors = _areaDoors; _retiredDoorsAge = 0; }

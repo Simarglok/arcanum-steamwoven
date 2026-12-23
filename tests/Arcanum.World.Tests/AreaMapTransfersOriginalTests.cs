@@ -101,14 +101,14 @@ public sealed class AreaMapTransfersOriginalTests
         }
     }
 
-    private static string Root()
+    internal static string Root()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is { Length: > 0 } root) return root;
         Assert.Inconclusive("DAT_ROOT is required for the opt-in map transfer check; this is not a synthetic pass.");
         return string.Empty;
     }
 
-    private static TerrainViewerArguments Arguments(string root, string map) => TerrainViewerArguments.Parse(["--mode", "crash-site-area",
+    internal static TerrainViewerArguments Arguments(string root, string map) => TerrainViewerArguments.Parse(["--mode", "crash-site-area",
         "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
         "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", map]);
 }
