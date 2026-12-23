@@ -94,6 +94,8 @@ public partial class ViewerToolsApp
             await CaptureHeldIconAsync("spell-pane", _spellBarView!.SpellControlForSelfTest(spell), () => _spellBarView!.SpellArtForSelfTest(spell % SpellPaneRules.Ranks), Frames);
             Button(paneButton!.Value, MouseButton.Right, true);
             Require(_hotkeyDrag is { Kind: HotkeyDragSourceKind.Spell } && view.GhostShownForSelfTest(), "a right press on the pane's spell starts a drag with its icon");
+            await Frames(2);
+            RequireIconOnPointer(view, "spell pane's spell", Require);
             Button(view.SlotCentreForSelfTest(2), MouseButton.Right, false);
             Require(_hotkeyDrag is null && session.QueryHotkeys().Entries[2] == HotkeyEntry.ForSpell(spell), "the release over slot 2 put the spell there: " + _hotkeyNotice);
             await Frames(1);
