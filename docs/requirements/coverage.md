@@ -36,7 +36,7 @@ A status is raised to Implemented only with evidence named in the row (a test cl
 | <a id="world-and-transitions"></a>[World and transitions](coverage/world.md) | 8 | 8 | 0 | 0 | 0 | 16 |
 | <a id="objects-buildings-and-roofs"></a>[Objects, buildings and roofs](coverage/scene.md) | 8 | 8 | 0 | 0 | 0 | 16 |
 | <a id="lighting-and-time"></a>[Lighting and time](coverage/lighting-time.md) | 6 | 7 | 0 | 0 | 0 | 13 |
-| <a id="character-and-skills"></a>[Character and skills](coverage/characters-skills.md) | 15 | 11 | 0 | 0 | 0 | 26 |
+| <a id="character-and-skills"></a>[Character and skills](coverage/characters-skills.md) | 17 | 9 | 0 | 0 | 0 | 26 |
 | <a id="combat-magic-and-technology"></a>[Combat, magic and technology](coverage/combat-magic-tech.md) | 12 | 13 | 0 | 0 | 0 | 25 |
 | <a id="items-and-economy"></a>[Items and economy](coverage/items-economy.md) | 7 | 12 | 0 | 0 | 0 | 19 |
 | <a id="dialogue-story-social-systems-and-ai"></a>[Dialogs, story, social systems and AI](coverage/story-social-ai.md) | 12 | 8 | 0 | 1 | 0 | 21 |
@@ -44,7 +44,7 @@ A status is raised to Implemented only with evidence named in the row (a test cl
 | <a id="ui-media-and-lifecycle"></a>[UI, media and lifecycle](coverage/ui-media-lifecycle.md) | 8 | 8 | 0 | 0 | 0 | 16 |
 | <a id="data-compatibility-and-modern-goals"></a>[Data, compatibility and modern goals](coverage/content-product.md) | 4 | 11 | 0 | 0 | 0 | 15 |
 | <a id="network-play"></a>[Network play](coverage/network.md) | 0 | 0 | 0 | 8 | 0 | 8 |
-| **Total** | **85** | **97** | **0** | **9** | **0** | **191** |
+| **Total** | **87** | **95** | **0** | **9** | **0** | **191** |
 
 This is the number of requirements by status, not a percentage of game completeness: the requirements differ in size.
 

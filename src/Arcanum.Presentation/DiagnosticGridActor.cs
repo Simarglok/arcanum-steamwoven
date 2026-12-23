@@ -27,7 +27,7 @@ public sealed class DiagnosticGridActor
         if (Session is AreaGridSession { Timing: not null } area) area.Timing = timing;
         if (ReferenceEquals(profile, Profile)) return;
         Profile = profile; AttackPose = null; DownPose = null;
-        _timeline = Timeline(Session is { } session ? RenderState(session.State).Action : ActorDiagnosticAction.Idle);
+        _timeline = Timeline(Session is { } session ? RenderState(session.State).Action : ActorDiagnosticAction.Idle, Session?.State.Segment?.Assessment);
     }
     public int CurrentFrame => Pose is { } pose ? pose.Frame : _timeline.CurrentFrame;
     public bool IsPlaying => _timeline.IsPlaying;
@@ -77,12 +77,14 @@ public sealed class DiagnosticGridActor
     /// when no explicit step duration is given; null timing, or an explicit duration, keeps the fixed duration.</summary>
     public GaitTiming? AreaGaitTiming { get; set; }
     public Func<MovementGait>? AreaGait { get; set; }
+    /// <summary>ARC-WORLD-5458: the pace (the hero's Speed) every AREA session this actor configures steps at (<see cref="AreaGridSession.Pace"/>).</summary>
+    public Func<GaitPace>? AreaPace { get; set; }
     /// <summary>ARC-COMBAT-020: the step charge every AREA session this actor configures asks (<see cref="AreaGridSession.StepCharge"/>).</summary>
     public Func<AdmissionKey, MovementGait, string?>? AreaStepCharge { get; set; }
     public void Configure(AreaStepSnapshot snapshot, SimulationTime time, StepDuration? duration = null, MovementLimits? limits = null,
         AreaChart? chart = null, CellCoord? start = null, NeighborDirection facing = NeighborDirection.XPlus)
     {
-        var session = new AreaGridSession(snapshot, time, duration, limits, chart, start, facing) { Occupancy = AreaOccupancy, CrittersPass = AreaCrittersPass, StepPassesCritters = AreaStepPassesCritters, Dead = AreaDead, Timing = duration is null ? AreaGaitTiming : null, Gait = AreaGait, StepCharge = AreaStepCharge };
+        var session = new AreaGridSession(snapshot, time, duration, limits, chart, start, facing) { Occupancy = AreaOccupancy, CrittersPass = AreaCrittersPass, StepPassesCritters = AreaStepPassesCritters, Dead = AreaDead, Timing = duration is null ? AreaGaitTiming : null, Gait = AreaGait, Pace = AreaPace, StepCharge = AreaStepCharge };
         Session = session; AttackPose = null; DownPose = null; TurnedFacing = null; _timeline = Timeline(ActorDiagnosticAction.Idle);
     }
     public void DisposeSession() { Session = null; AttackPose = null; DownPose = null; TurnedFacing = null; _timeline = Timeline(ActorDiagnosticAction.Idle); }
@@ -117,7 +119,9 @@ public sealed class DiagnosticGridActor
                 if (item.Kind == MovementEventKind.StepStarted) stepping = StepAction(item.Assessment);
                 var next = Action(moving, stepping);
                 // A vault plays once per window step, so a vault right after a vault restarts it too.
-                if (next != action || (item.Kind == MovementEventKind.StepStarted && next == ActorDiagnosticAction.Vault)) { action = next; trial = Timeline(action); }
+                if (next != action || (item.Kind == MovementEventKind.StepStarted && next == ActorDiagnosticAction.Vault)) { action = next; trial = Timeline(action, item.Assessment ?? previous.Segment?.Assessment); }
+                // ARC-WORLD-5458: a step at another Speed goes on from the frame shown, at its own pause.
+                else if (item.Kind == MovementEventKind.StepStarted && FrameMs(action, item.Assessment) is { } pause) trial.SetFrameMilliseconds(pause);
                 // Facing changes select another physical row at the same frame.
                 // The action clock stays continuous for Walk->Walk, Run->Run and turns.
             }
@@ -160,19 +164,18 @@ public sealed class DiagnosticGridActor
     public static int Octant(NeighborDirection facing) => GridActorMath.Octant(facing);
     public static ActorDiagnosticPlacementInput Placement(MovementState state, int frame) =>
         DiagnosticActorMotion.ToPlacement(RenderState(state), frame); // pure geometry ONLY
-    // ARC-UI-039: a walk or run plays at the gait's rate (research L6, equal to the human's ART rate at Speed 8).
-    private AnimationTimeline Timeline(ActorDiagnosticAction action) => Timeline(Profile, action, action switch
-    {
-        ActorDiagnosticAction.Walk => AreaGaitTiming?.ArtRate(MovementGait.Walk),
-        ActorDiagnosticAction.Run => AreaGaitTiming?.ArtRate(MovementGait.Run),
-        // ARC-RENDER-2539: the stealth walk plays at the stealth rate (10 at Speed 8, research L6).
-        ActorDiagnosticAction.Sneak => AreaGaitTiming?.ArtRate(MovementGait.Sneak),
-        _ => null,
-    });
-    private static AnimationTimeline Timeline(ActorDiagnosticProfile profile, ActorDiagnosticAction action, int? rate = null)
+    // ARC-UI-039, ARC-WORLD-5458: a walk, run or stealth walk plays at the pause the step was admitted at (the actor's Speed), so its frames and its slide stay in step.
+    private AnimationTimeline Timeline(ActorDiagnosticAction action, StepAssessmentTiming? step = null) => Timeline(Profile, action, FrameMs(action, step));
+    private double? FrameMs(ActorDiagnosticAction action, StepAssessmentTiming? step) =>
+        action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak && AreaGaitTiming is { } timing
+            ? step is not null && Session is AreaGridSession { Timing: not null } ? timing.FrameMs(step)
+                : timing.FrameMs(action switch { ActorDiagnosticAction.Run => MovementGait.Run, ActorDiagnosticAction.Sneak => MovementGait.Sneak, _ => MovementGait.Walk })
+            : null;
+    private static AnimationTimeline Timeline(ActorDiagnosticProfile profile, ActorDiagnosticAction action, double? frameMs = null)
     {
         var resource = profile.Resource(action);
-        var timeline = new AnimationTimeline(resource.FramesPerGroup, rate ?? resource.RawFramesPerSecond);
+        var timeline = new AnimationTimeline(resource.FramesPerGroup, resource.RawFramesPerSecond);
+        if (frameMs is { } pause) timeline.SetFrameMilliseconds(pause);
         // The vault plays once over its step (it stops on the last frame); walk and run cycles loop.
         timeline.SetMode(action == ActorDiagnosticAction.Vault ? PlaybackMode.Once : PlaybackMode.Loop);
         if (action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak or ActorDiagnosticAction.Vault) timeline.Play();

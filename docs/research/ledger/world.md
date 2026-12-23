@@ -706,3 +706,18 @@ ARC-RENDER-5382 (2026-12-23, 0x43B390 read again for WO5, F1): the draw computes
 the underlays (field 8) and the background and foreground lists (fields 7 and 6) alike, so eye candy slides with a walking body. Steamwoven: `AreaAiMovers.StandOf` is that anchor for an NPC
 the AI walks, `AreaCompanionGroup.StandOf` for a companion. For the walking hero it is the grid actor's placement
 (ARC-RENDER-5421): the hero is an object like any other in 0x43B390, so its parts take the placement's cell, offsets and ranks, and are placed again after the frame's step, which follows the eye candy step.
+
+## Walking pace by Speed (ARC-WORLD-5458)
+
+Read on 2026-12-23 in the decompiled text and the disassembly listing (F1; not run in the oracle). It settles two notes that disagreed: the coverage rows (overload slows the walk) were right,
+[XR8](spell-runs.md) (walking reads no speed) was a misreading.
+
+| ID | Function (address) | Original 1.0.7.4 | Steamwoven |
+| --- | --- | --- | --- |
+| WP1 | rate 0x437990, pause 0x42EE90 | By the animation shown, low / middle / high: walk 6 / 17 / 30, stealth walk 4 / 10 / 16, run 8 / 20 / 30; a critter art of body 1 or 2 adds 4 to each; monster and unique NPC arts take the table without it. Below Speed 8 `low + S * (middle - low) / 8`, at 8 the middle, below 30 `middle + S * (high - middle) / 30` (S, not S - 8: a jump from 8 to 9), from 30 the high. The pause is `1000 / rate` in whole milliseconds, kept within 30..800. | `GaitTiming.FramesPerSecond`, `FramePause`; NPCs without the +4 (#5468) |
+| WP2 | callers of 0x42EE90 | The walk's start (0x42E9B0) and step (0x4305D0), the attack's start (0x432700) and step (0x432990). The Speed is the effective one (0x4B0490, stat 11), for a PC and an NPC alike; no test of the player, combat or turn-based mode. | `WalkPaces` for the hero, companions and NPCs |
+| WP3 | the exceptions in 0x42EE90 and 0x437990 | A shrunk critter (spell flag 0x80000) waits twice the pause, after the limits. Under a spell flag of 0x3C (the elemental bodies) the ART's own rate is taken, whatever the Speed. | the same |
+| WP4 | encumbrance 0x45F820 | Overload reaches the walk only through effect 158 (-2 Speed an entry: 2, 4, 6, 8, 10 for levels 1 to 5, 16 for level 6; Speed at least 1). Running ends at level 4 (0x436AB0). | the same (ARC-WORLD-087) |
+| WP5 | walk step 0x4305D0 | Each step shows the next frame and moves the body by that frame's own offset; the Speed changes only the wait. | the tile's time is the frames' average (locomotion L8) |
+| WP6 | refresh 0x436FA0, 0x436F30 | Sets run flag 0x80 on the walk or attack run; the step then takes a new pause at the end of its present frame, the frame index kept. Called at an effect added or removed by number, a change of level, an inventory change, a medallion worn, a follower joining or leaving. Without it (Tempus Fugit's flag, crippled legs, shrunk and body flags, effects removed by cause) the old pause lasts until the next path. | the pace is read at every tile step, so any change shows at the next tile; a pause left over from before a change is not kept |
+| WP7 | the rest | Knockdown, get up, dying, stun and the window jump play the ART's rate; the slide of a knockback ticks at 35 ms. | unchanged |

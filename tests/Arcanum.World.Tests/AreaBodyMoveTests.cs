@@ -98,8 +98,7 @@ public sealed class AreaBodyMoveTests
             Assert.AreSame(command, standing, "standing with its T0 facing it keeps its T0 frame");
             Assert.IsNull(none);
 
-            // 10 fps: 250 ms in is frame 2.
-            var (walking, pose) = AreaBodyMoveArt.Animate(command, body, visual, moves, ActorDiagnosticAction.Walk, 5, 250);
+            var (walking, pose) = AreaBodyMoveArt.Animate(command, body, visual, moves, ActorDiagnosticAction.Walk, 5, 6);
             Assert.AreEqual((2, 5), (pose!.Key.Frame, pose.Key.Group));
             Assert.AreEqual(pose.Key, walking.Frame);
             Assert.AreEqual((anchorX - 2, anchorY - 1, 6, 2), (walking.Destination.X, walking.Destination.Y, walking.Destination.Width, walking.Destination.Height));
@@ -114,7 +113,7 @@ public sealed class AreaBodyMoveTests
             Assert.AreEqual((0, 0, 7, true), (stand!.Key.Entry.Ordinal, stand.Key.Frame, stand.Key.Group, stood.FlipX), "turned, it stands on frame 0 of its stand ART");
 
             var refused = moves with { Status = AreaBodyMoveStatus.Unreadable };
-            Assert.AreSame(command, AreaBodyMoveArt.Animate(command, body, visual, refused, ActorDiagnosticAction.Walk, 5, 250).Command);
+            Assert.AreSame(command, AreaBodyMoveArt.Animate(command, body, visual, refused, ActorDiagnosticAction.Walk, 5, 6).Command);
 
             var (back, again) = AreaBodyMoveArt.Animate(command, body, visual, moves, ActorDiagnosticAction.Idle, visual.NominalFacing, 0, moved: true);
             Assert.AreEqual((0, 5), (again!.Key.Frame, again.Key.Group), "once moved it stands on its stand ART with its T0 facing too");
@@ -149,21 +148,22 @@ public sealed class AreaBodyMoveTests
     [TestMethod]
     public void TheGaitClockRunsThroughAWalkAndRestartsOnAChange()
     {
-        Assert.AreEqual(0, AreaBodyMoveArt.CycleFrame(0, 17, 10));
-        Assert.AreEqual(1, AreaBodyMoveArt.CycleFrame(59, 17, 10));
-        Assert.AreEqual(7, AreaBodyMoveArt.CycleFrame(1000, 17, 10), "17 frames a second, a 10-frame cycle");
-        Assert.AreEqual(0, AreaBodyMoveArt.CycleFrame(500, 0, 10));
         var cycle = new AreaBodyCycle();
         Assert.AreEqual(0, cycle.Observe(ActorDiagnosticAction.Idle, 100));
         Assert.IsFalse(cycle.Moved);
-        Assert.AreEqual(0, cycle.Observe(ActorDiagnosticAction.Walk, 200));
-        Assert.AreEqual(350, cycle.Observe(ActorDiagnosticAction.Walk, 550), "the walk's steps share one cycle");
-        Assert.AreEqual(0, cycle.Observe(ActorDiagnosticAction.Run, 600), "a new gait restarts it");
-        Assert.AreEqual(0, cycle.Observe(ActorDiagnosticAction.Idle, 700));
-        Assert.AreEqual(0, cycle.Observe(ActorDiagnosticAction.Run, 800), "a new walk restarts it");
-        Assert.AreEqual(0, cycle.Observe(ActorDiagnosticAction.Run, 100), "a clock set back restarts it");
-        Assert.AreEqual(50, cycle.Observe(ActorDiagnosticAction.Run, 150));
+        Assert.AreEqual(0, cycle.Observe(ActorDiagnosticAction.Walk, 200, 50));
         Assert.IsTrue(cycle.Moved);
+        Assert.AreEqual(0, cycle.Observe(ActorDiagnosticAction.Walk, 249, 50));
+        Assert.AreEqual(7, cycle.Observe(ActorDiagnosticAction.Walk, 550, 50), "the walk's steps share one cycle");
+        // ARC-WORLD-5458: another pace goes on from the frame shown.
+        Assert.AreEqual(7, cycle.Observe(ActorDiagnosticAction.Walk, 575, 100));
+        Assert.AreEqual(7, cycle.Observe(ActorDiagnosticAction.Walk, 610, 100), "7.5 frames and 0.35 of one");
+        Assert.AreEqual(8, cycle.Observe(ActorDiagnosticAction.Walk, 630, 100));
+        Assert.AreEqual(0, cycle.Observe(ActorDiagnosticAction.Run, 700, 50), "a new gait restarts it");
+        Assert.AreEqual(0, cycle.Observe(ActorDiagnosticAction.Idle, 750));
+        Assert.AreEqual(0, cycle.Observe(ActorDiagnosticAction.Run, 800, 50), "a new walk restarts it");
+        Assert.AreEqual(0, cycle.Observe(ActorDiagnosticAction.Run, 100, 50), "a clock set back restarts it");
+        Assert.AreEqual(1, cycle.Observe(ActorDiagnosticAction.Run, 150, 50));
     }
 
     [TestMethod]

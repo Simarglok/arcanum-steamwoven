@@ -2647,10 +2647,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (sneaking) running = false;
         var gait = running ? MovementGait.Run : sneaking ? MovementGait.Sneak : MovementGait.Walk;
         var direction = AreaCombatHost.Facing(from, next) ?? NeighborDirection.XPlus;
-        var duration = _scene.Timing?.For(gait, direction) ?? DiagnosticGridSession.LiveDuration;
+        // ARC-WORLD-5458: a follower's own grid asks the same pace when it admits the step.
+        var timing = _scene.Timing?.Paced(Build(id) is { } build ? WalkPaces.Npc(_session, build) : GaitPace.Base);
+        var duration = timing?.For(gait, direction) ?? DiagnosticGridSession.LiveDuration;
         var ms = (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
         if (_followers.ContainsKey(id)) { if (_scene.Followers!.Step(id, next, running, sneaking, passesCritters)) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
-        else { Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
+        else { Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset, frameMs: timing?.FrameMs(gait) ?? 0); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
         return ms;
     }

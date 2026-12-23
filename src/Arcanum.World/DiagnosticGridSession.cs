@@ -148,6 +148,8 @@ public sealed class AreaGridSession : IGridSession
     /// <summary>ARC-WORLD-020: per-gait step durations. Null keeps the fixed <see cref="Duration"/> for every step. ARC-UI-039: set again
     /// when the hero's body changes; a step already admitted keeps its duration.</summary>
     public GaitTiming? Timing { get; set; }
+    /// <summary>ARC-WORLD-5458: the pace of the actor (its Speed), read when a step is admitted; null is the middle rate. The step under way keeps its duration.</summary>
+    public Func<GaitPace>? Pace { get; set; }
     /// <summary>ARC-WORLD-020: the gait a step starts with, read when it is admitted; null walks.</summary>
     public Func<MovementGait>? Gait { get; set; }
     /// <summary>ARC-COMBAT-020: asked once when an open step starts, with the gait it starts with (the original charges a step's
@@ -212,7 +214,7 @@ public sealed class AreaGridSession : IGridSession
                 live = new AreaStepVerdict(live.Coverage, CardinalTraversalDisposition.Blocked, refusal, true);
             // ARC-WORLD-021: an Open window jump is the vault (its own time and ART), whatever the gait.
             var vault = Timing?.Vault is { } vaultTime && assessment.WindowJump is not null ? vaultTime : (StepDuration?)null;
-            var duration = vault ?? Timing?.For(gait, key.Direction) ?? Duration;
+            var duration = vault ?? Timing?.Paced(Pace?.Invoke() ?? GaitPace.Base).For(gait, key.Direction) ?? Duration;
             return (GridReplay.Permit(key, live.Coverage, live.Disposition, live.ReasonCode, assessment.EvidenceSha256, duration,
                     Timing is null ? null : vault is not null ? GaitTiming.VaultProvenance : GaitTiming.Provenance(gait)),
                 new AreaGridStepEvidence(key, assessment) { Live = live.Overlaid ? live : null, Gait = gait });

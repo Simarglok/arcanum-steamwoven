@@ -715,6 +715,14 @@ public sealed partial class GameSessionOwner
         return npc.WithSectorAptitude(NpcSectorAptitude?.Invoke(npc.Entity) ?? 0);
     }
 
+    /// <summary>ARC-WORLD-5458: the spell flags the NPC holds now: its map data's with the session's written ones over them.</summary>
+    public int QuerySpellFlags(SessionCritterCombat npc)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(npc);
+        return QueryObjectFlags(npc.Entity).Spell(npc.DataSpellFlags);
+    }
+
     /// <summary>
     /// ARC-MAGIC-056 (MA-9, ledger XR6, XR14 (a)): the speed change of Tempus Fugit for a critter, over <paramref name="dataSpellFlags"/> (the flags its map data stores, 0 when unknown) with the
     /// session's written flags: +10 when the critter holds the spell, -10 when it does not but some critter's written flags hold it, else 0 (a bit that only a critter's map data stores starts nothing) (<see cref="CharacterStatRules.TempusFugitShift"/>).

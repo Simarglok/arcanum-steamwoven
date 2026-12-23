@@ -95,6 +95,59 @@ public sealed class ActorGaitTests
         Assert.Throws<ArgumentException>(() => new GaitTiming(timing.Walk with { AxisDx = 0, AxisDy = 0 }, timing.Run, 8));
     }
 
+    // ARC-WORLD-5458 (0x42EE90, 0x437990): the pause of a frame by the critter's Speed; the frames a step takes stay the same.
+    [TestMethod]
+    [DataRow(1, 142, 111, 250)]
+    [DataRow(5, 83, 66, 142)]
+    [DataRow(8, 58, 50, 100)]
+    [DataRow(9, 50, 43, 90)]
+    [DataRow(16, 43, 40, 76)]
+    [DataRow(18, 41, 38, 76)]
+    [DataRow(20, 40, 38, 71)]
+    [DataRow(30, 33, 33, 62)]
+    [DataRow(100, 33, 33, 62)]
+    public void AStepLastsItsFramesAtThePauseOfTheSpeed(int speed, int walk, int run, int sneak)
+    {
+        var human = GaitTiming.HumanFixed;
+        var paced = human.Paced(new(speed));
+        Assert.AreEqual((walk, run, sneak), (paced.FrameMs(MovementGait.Walk), paced.FrameMs(MovementGait.Run), paced.FrameMs(MovementGait.Sneak)));
+        Assert.AreSame(paced, human.Paced(new(speed)));
+        Assert.AreEqual(human.Vault, paced.Vault, "a window jump reads no Speed");
+        // Shrunk doubles the pause after its limits; an elemental body plays the ART's own rate (17 and 20 here) at any Speed.
+        Assert.AreEqual((walk * 2, run * 2), (human.Paced(new(speed, Shrunk: true)).FrameMs(MovementGait.Walk), human.Paced(new(speed, Shrunk: true)).FrameMs(MovementGait.Run)));
+        Assert.AreEqual((58, 50), (human.Paced(new(speed, ArtPaced: true)).FrameMs(MovementGait.Walk), human.Paced(new(speed, ArtPaced: true)).FrameMs(MovementGait.Run)));
+        foreach (var direction in Enum.GetValues<NeighborDirection>())
+        foreach (var (gait, pause) in new[] { (MovementGait.Walk, walk), (MovementGait.Run, run), (MovementGait.Sneak, sneak) })
+        {
+            var (at, middle) = (paced.For(gait, direction).Value, human.For(gait, direction).Value);
+            Assert.AreEqual(StepDuration.Of(middle.Numerator * pause, middle.Denominator * human.FrameMs(gait)).Value, at);
+            // The pause worked back from the admitted step, whatever pace asks.
+            var permit = new StepAssessmentTiming(default(AdmissionKey) with { Direction = direction }, AssessmentCoverage.Supported, AssessmentDisposition.Open, paced.For(gait, direction), [], [GaitTiming.Provenance(gait)]);
+            Assert.AreEqual(pause, human.FrameMs(permit), 1e-9);
+        }
+    }
+
+    [TestMethod]
+    public void AHeroWhoseSpeedChangesInAWalkTakesItAtTheNextTileAndKeepsItsFrame()
+    {
+        var speed = 8;
+        var actor = new DiagnosticGridActor { AreaGaitTiming = GaitTiming.HumanFixed, AreaGait = () => MovementGait.Walk, AreaPace = () => new(speed) };
+        actor.Configure(Steps(), SimulationTime.At(0));
+        actor.Advance(SimulationTime.At(0), [Input(0, 1, NeighborDirection.XPlus)]);
+        var first = actor.Session!.State.Segment!.Assessment;
+        Assert.AreEqual(GaitTiming.HumanFixed.For(MovementGait.Walk, NeighborDirection.XPlus), first.Duration);
+        speed = 1;
+        actor.Advance(SimulationTime.At(1, 2), []);
+        Assert.AreEqual(first.Duration, actor.Session.State.Segment!.Assessment.Duration, "the step under way keeps its pace");
+        Assert.AreEqual(8, actor.CurrentFrame, "500 ms of 58 ms frames");
+        actor.Advance(SimulationTime.At(6, 10), []);
+        Assert.AreEqual(GaitTiming.HumanFixed.Paced(new(1)).For(MovementGait.Walk, NeighborDirection.XPlus), actor.Session.State.Segment!.Assessment.Duration);
+        // The step ends at 547 ms on frame 9.43; from there a frame takes 142 ms.
+        Assert.AreEqual(9, actor.CurrentFrame);
+        actor.Advance(SimulationTime.At(64, 100), []);
+        Assert.AreEqual(0, actor.CurrentFrame);
+    }
+
     [TestMethod]
     public void HumanRunResourceIsTheAreaProfileOnly()
     {
