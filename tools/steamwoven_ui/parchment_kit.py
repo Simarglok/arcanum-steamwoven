@@ -19,8 +19,9 @@ on the 2880 px master, here scaled to the 288 px frame); both edges are anti-ali
 
 ARC-UI-3310 (slice 5c) adds the second family of this tool, `pages`: the four page-turn arrows of the logbook and the reading window (arts 272, 273, 495, 496: 18 x 22 units, an outline arrow and a ribbon on a flat patch of the page,
 three frames) and the two round bookmark buttons (751, 752: 23 x 23 units, a dark button with a blue tick or a red cross in a thin brass ring, three frames). By the same pack-first rule the part of every state is the old HD pack's frame
-(idle f000, pressed f001, hover f002; the original's and the pack's pressed and hover frames of the four arrows are the same picture): the arrows are the frame resampled to the master, opaque (the patch is a piece of the page and is
-as light as the kit page around it), the bookmark buttons the frame cut to the ring's circle by the analytic round alpha of `school_kit.round_part` (owner decision of #3204, 2026-11-25: round buttons take the pack's frames as they
+(idle f000, pressed f001, hover f002; the original's and the pack's pressed and hover frames of the four arrows are the same picture): the logbook's arrows (272, 273) are the frame resampled to the master, opaque (the patch is a piece of the page and is
+as light as the kit page around it); the reading window's (495, 496) are the arrow's ink alone, cut from that frame to alpha by difference, because no kit page lies under them and an opaque patch shows as a lighter square
+(ARC-UI-5216); the bookmark buttons the frame cut to the ring's circle by the analytic round alpha of `school_kit.round_part` (owner decision of #3204, 2026-11-25: round buttons take the pack's frames as they
 are). Per button `plate.<name>` (idle), `plate.<name>_hover` and `plate.<name>_pressed` (the pack's frame of that state in full: laid over the idle face it replaces it), and `glyph.<name>` (an EMPTY layer at the plate's size: the symbol
 is in the frame). The pack frames match the original's at the original's own pixel grid (the 4 x 4 box average of the pack frame differs from the original frame by 0.2 to 0.5 grey levels at offset 0 for the idle frames, no shift at all).
 Nothing here holds art: every picture is read from and written to the ignored `local/`. Standard library only (`pngio.py`); ImageMagick for the resampling and `sheet`.
