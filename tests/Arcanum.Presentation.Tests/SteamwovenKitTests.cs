@@ -1421,6 +1421,30 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual(114, SteamwovenKitTable.MasterOf(32));
     }
 
+    /// <summary>ARC-UI-5480: each worn slot's cover art has its kit part, at the art's size on the manifest, held by every window with a doll and by no other.</summary>
+    [TestMethod]
+    public void Every_empty_worn_slot_has_a_kit_cover_in_the_windows_with_a_doll()
+    {
+        var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
+        CollectionAssert.AreEquivalent(AreaInventoryArtLayout.Covers.Values.ToArray(), SteamwovenKitTable.SlotCovers.Keys.ToArray());
+        CollectionAssert.AreEquivalent(SteamwovenKitTable.SlotCovers.Values.ToArray(), SteamwovenKitTable.SlotCoverUnits.Keys.ToArray());
+        foreach (var (art, id) in SteamwovenKitTable.SlotCovers)
+        {
+            var units = SteamwovenKitTable.SlotCoverUnits[id];
+            Assert.AreEqual(units, SteamwovenKitTable.PartUnits(id), id);
+            Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), parts[id].GetProperty("source_arts")[0].GetString(), id);
+            Assert.AreEqual((SteamwovenKitTable.MasterOf(units.Width), SteamwovenKitTable.MasterOf(units.Height)), (parts[id].GetProperty("size")[0].GetInt32(), parts[id].GetProperty("size")[1].GetInt32()), id);
+            // The art is the slot's own size, a unit or two apart at most.
+            var rect = AreaInventoryDrag.SlotRects[AreaInventoryArtLayout.Covers.Single(pair => pair.Value == art).Key];
+            Assert.IsTrue(Math.Abs(units.Width - rect.Width) <= 2 && Math.Abs(units.Height - rect.Height) <= 2, id);
+        }
+        foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
+        {
+            var doll = window is SteamwovenKitWindow.Inventory or SteamwovenKitWindow.Loot or SteamwovenKitWindow.Barter or SteamwovenKitWindow.BarterFollower;
+            Assert.AreEqual(doll ? 9 : 0, SteamwovenKitTable.PartsOf(window).Count(SteamwovenKitTable.SlotCoverUnits.ContainsKey), window.ToString());
+        }
+    }
+
     /// <summary>ARC-UI-5414: the loot and barter windows hold the hero's doll parts, and lay them with the hero's toggle on the doll at the places art 341 paints them, none on the bag.</summary>
     [TestMethod]
     public void The_heros_doll_frames_belong_to_the_doll_view_of_the_loot_and_barter_windows()
@@ -1500,7 +1524,7 @@ public sealed class SteamwovenKitTests
         }
         // ARC-UI-4716: the follower's window draws the merchant's fixtures and its brass plate, and holds the sockets' ring beside them.
         CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Barter).Append(SteamwovenKitTable.FollowerPlate).ToArray(), SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.BarterFollower).ToArray());
-        CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.BarterFollower).Append(SteamwovenKitTable.CycleRing).ToArray(), SteamwovenKitTable.PartsOf(SteamwovenKitWindow.BarterFollower).ToArray());
+        CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.BarterFollower).Append(SteamwovenKitTable.CycleRing).Concat(SteamwovenKitTable.SlotCoverUnits.Keys).ToArray(), SteamwovenKitTable.PartsOf(SteamwovenKitWindow.BarterFollower).ToArray());
         Assert.AreEqual((SteamwovenKitTable.CycleRingUnits, SteamwovenKitTable.CycleRingUnits), SteamwovenKitTable.PartUnits(SteamwovenKitTable.CycleRing));
         Assert.IsTrue(KitManifest().GetProperty("parts").EnumerateArray().Any(part => part.GetProperty("id").GetString() == SteamwovenKitTable.CycleRing), "the ring is a row of kit.json");
         Assert.AreEqual(0, SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Logbook).Count);
@@ -1726,7 +1750,7 @@ public sealed class SteamwovenKitTests
         foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
         {
             Assert.AreEqual(window == SteamwovenKitWindow.Character, SteamwovenKitTable.NeedsEveryPart(window), window.ToString());
-            if (window is not (SteamwovenKitWindow.Character or SteamwovenKitWindow.BarterFollower)) CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(window).ToArray(), SteamwovenKitTable.PartsOf(window).ToArray(), window.ToString());
+            if (window is not (SteamwovenKitWindow.Character or SteamwovenKitWindow.BarterFollower)) CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(window).ToArray(), SteamwovenKitTable.PartsOf(window).Except(SteamwovenKitTable.SlotCoverUnits.Keys).ToArray(), window.ToString());
         }
         var step = SteamwovenStep.Half;
         int B(int units) => SteamwovenGrid.BakedLength(SteamwovenKitTable.MasterOf(units), step);

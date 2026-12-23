@@ -71,6 +71,8 @@ public partial class ViewerToolsApp
         ("backdrop.createcharacterbase", 2880, 1440, KitNewCharBody),
         // ARC-UI-3098: the fixtures, flat (a part the windows draw at its place is the one colour; ARC_STEAMWOVEN_KIT_FIXTURES=DIR takes the real ones of tools/steamwoven_ui/fixtures.py from a baked root for a look capture).
         .. SteamwovenKitTable.FixtureUnits.Select(pair => (pair.Key, SteamwovenKitTable.MasterOf(pair.Value.Width), SteamwovenKitTable.MasterOf(pair.Value.Height), KitFixture)),
+        // ARC-UI-5480: the covers of the empty worn slots.
+        .. SteamwovenKitTable.SlotCoverUnits.Select(pair => (pair.Key, SteamwovenKitTable.MasterOf(pair.Value.Width), SteamwovenKitTable.MasterOf(pair.Value.Height), KitGlyph)),
         // ARC-UI-4716: the follower barter's socket ring (the plate is one of the fixtures).
         (SteamwovenKitTable.CycleRing, SteamwovenKitTable.MasterOf(SteamwovenKitTable.CycleRingUnits), SteamwovenKitTable.MasterOf(SteamwovenKitTable.CycleRingUnits), KitFixture),
         // ARC-UI-4230: a record's picture (art 514's), 295 x 225 units; with ARC_STEAMWOVEN_KIT_LOOK every record part the look folder holds.
@@ -117,8 +119,8 @@ public partial class ViewerToolsApp
             var real = System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_FIXTURES") is { Length: > 0 } fixtureRoot && SteamwovenKitTable.PartUnits(id) is not null ? System.IO.Path.Combine(fixtureRoot, SteamwovenKitSet.FolderName(step), id + ".png") : null;
             // ARC-UI-3165: ARC_STEAMWOVEN_KIT_LOOK=DIR puts a composed window surface (DIR/<part id>.png, the master of the part, e.g. backdrop.char_maint.png) in place of the part's flat colour, resized to the step's baked size, for a look capture of the real window text over it.
             var look = System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_LOOK") is { Length: > 0 } lookRoot ? System.IO.Path.Combine(lookRoot, id + ".png") : null;
-            // ARC-UI-4230: a look capture lays only the record parts the look folder holds (a record without one is drawn from its original art).
-            if (id.StartsWith("picture.", StringComparison.Ordinal) && KitLookCapture && (look is null || !System.IO.File.Exists(look))) continue;
+            // ARC-UI-4230, ARC-UI-5480: a look capture lays only the record parts and slot covers the look folder holds (one without is drawn from its original art).
+            if ((id.StartsWith("picture.", StringComparison.Ordinal) || SteamwovenKitTable.SlotCoverUnits.ContainsKey(id)) && KitLookCapture && (look is null || !System.IO.File.Exists(look))) continue;
             if (real is not null && System.IO.File.Exists(real)) System.IO.File.Copy(real, System.IO.Path.Combine(directory, id + ".png"), true);
             else if (look is not null && System.IO.File.Exists(look))
             {
@@ -511,7 +513,7 @@ public partial class ViewerToolsApp
         AreaKitFixturesProbes.ResetForSelfTest();
         art.QueueRedraw(); art.ResetFrame();
         await frames(4);
-        var expected = SteamwovenKitTable.PartsOf(body).Where(id => id != lackingFixture).Order().ToArray();
+        var expected = SteamwovenKitTable.PartsOf(body).Where(id => id != lackingFixture && LookHolds(id)).Order().ToArray();
         require(AreaKitFixturesProbes.MenuShownForSelfTest().SequenceEqual(expected), $"[{tag}] the {art.Name} screen publishes the {body} window's fixtures the set holds (got {string.Join(", ", AreaKitFixturesProbes.MenuShownForSelfTest())}, expected {expected.Length})");
         var bar = AreaKitSheetsProbes.BarShownForSelfTest();
         require(AreaKitFixturesProbes.BarShownForSelfTest().Count == 0 && bar.Sheets.Count == 0 && bar.Rounds.Count == 0 && bar.Faces.Count == 0, $"[{tag}] nothing is published into the bar panel's statics from the {art.Name} screen");
@@ -703,6 +705,10 @@ public partial class ViewerToolsApp
 
     /// <summary>ARC-DEV-3300: a look capture (ARC_STEAMWOVEN_KIT_LOOK) may put a real master in place of any part's flat colour, so under it no check asks a pixel for a synthetic kit colour; the draws, places, residency and black fields are still asked.</summary>
     private static bool KitLookCapture => System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_LOOK") is { Length: > 0 };
+
+    /// <summary>ARC-UI-5480: false for a slot cover the look capture's folder lacks: the written set has none and the art is drawn (<see cref="WriteSyntheticKitSet"/>).</summary>
+    private static bool LookHolds(string id) => !KitLookCapture || !SteamwovenKitTable.SlotCoverUnits.ContainsKey(id)
+        || System.IO.File.Exists(System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_LOOK")!, id + ".png"));
 
     /// <summary>The smoke's junk pile of the hero's dropped coin (two coins dropped one after the other lie on the hero's tile as a pile; a single dropped item stays a plain ground item): the pile, the hero's gold before, and why there is none (null when there is one).</summary>
     private (string? Pile, int GoldBefore, string? Skip) DropGoldPile()
@@ -957,10 +963,13 @@ public partial class ViewerToolsApp
             // The window's own draw took the kit branch (it drew its stand-ins for the elements the old art held) exactly when the kit's background shows.
             require(AreaKitStandInsProbes.DrawnForSelfTest().Contains(window) == kitHere, $"[{tag}] the {name} window {(kitHere ? "drew its stand-in fields over the kit's background" : "drew its own art, no stand-in fields")}");
             // ARC-UI-3098: the window's fixtures that the set holds are the ones published and drawn from the kit; with the set lacking them none is, and the stand-ins are (the pixel probes of the sheet below say which).
-            var expectedFixtures = kitHere && fixtures ? SteamwovenKitTable.PartsOf(window).Order().ToArray() : [];
+            var expectedFixtures = kitHere && fixtures ? SteamwovenKitTable.PartsOf(window).Where(LookHolds).Order().ToArray() : [];
             if (name == "inventory" && kitHere && fixtures) RequireDividerPlaces(tag, "inventory window", require);
             require(AreaKitFixturesProbes.ShownForSelfTest().SequenceEqual(expectedFixtures), $"[{tag}] the {name} window shows {(expectedFixtures.Length > 0 ? "its fixtures" : "no fixture")} from the kit (got {string.Join(", ", AreaKitFixturesProbes.ShownForSelfTest())})");
-            require(expectedFixtures.Where(id => !id.EndsWith("_hover", StringComparison.Ordinal) && !id.EndsWith("_pressed", StringComparison.Ordinal)).All(id => AreaKitFixturesProbes.DrawnForSelfTest().Contains(id)) && (expectedFixtures.Length > 0 || AreaKitFixturesProbes.DrawnForSelfTest().Count == 0), $"[{tag}] the {name} window draws every fixture the kit has (drawn {string.Join(", ", AreaKitFixturesProbes.DrawnForSelfTest())})");
+            require(expectedFixtures.Where(id => !id.EndsWith("_hover", StringComparison.Ordinal) && !id.EndsWith("_pressed", StringComparison.Ordinal) && !SteamwovenKitTable.SlotCoverUnits.ContainsKey(id)).All(id => AreaKitFixturesProbes.DrawnForSelfTest().Contains(id)) && (expectedFixtures.Length > 0 || AreaKitFixturesProbes.DrawnForSelfTest().Count == 0), $"[{tag}] the {name} window draws every fixture the kit has (drawn {string.Join(", ", AreaKitFixturesProbes.DrawnForSelfTest())})");
+            if (name == "inventory" && _inventoryPanel?._area is { _view: { } own } ownArea)
+                RequireSlotCovers(tag, "inventory window", AreaInventoryDrag.SlotRects.ToDictionary(pair => pair.Key, pair => (pair.Value.X, pair.Value.Y, (float?)null, (float?)null)),
+                    slot => own.Doll.FirstOrDefault(entry => entry.Slot == slot)?.Entity, kitHere && fixtures, require);
             // ARC-UI-3101, ARC-UI-3296: a composed surface puts the lens at its own place; the lens is 89 units either way, and its ring is drawn once.
             require(AreaLensPlace.Surface == (kitHere ? AreaKitLens.CornerOf(window) : null), $"[{tag}] the {name} window's lens place is {(kitHere ? "the surface's" : "its own")} (got {AreaLensPlace.Surface})");
             var lensUnit = SteamwovenWindowZone.UnitScale(plan);
@@ -1888,7 +1897,7 @@ public partial class ViewerToolsApp
                 await frames(4);
                 await CheckKitWindowBackgroundsAsync(panel, plan, tag, frames, require, kit: true, lensRing: false);
                 // ARC-UI-3098: a set without the fixtures keeps the kit's background and every window draws its stand-ins for them (no fixture shown); ARC-UI-3321: the character window keeps its own art instead.
-                Ensure("fixtureless", fixturelessRoot, step, [.. SteamwovenKitTable.FixtureUnits.Keys]);
+                Ensure("fixtureless", fixturelessRoot, step, [.. SteamwovenKitTable.FixtureUnits.Keys, .. SteamwovenKitTable.SlotCoverUnits.Keys]);
                 SteamwovenKitStore.UseRoot(fixturelessRoot);
                 panel.Relayout();
                 await frames(4);

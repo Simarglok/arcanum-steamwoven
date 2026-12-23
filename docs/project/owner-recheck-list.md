@@ -1857,3 +1857,13 @@ With HD on and the merchant's doll shown, the wood under the doll begins where t
 | --- | --- | --- | --- |
 | 1 | With HD on, open a merchant's barter window, press the doll button under the round view (left) and look at the field with the merchant's words. | The field has its brass edge on all four sides, the lower one and both lower corners included. | open |
 | 2 | Press the bag button beside it. | The same field; the merchant's goods are back under it. | open |
+
+## ARC-UI-5480 — the grid's lines run straight through the empty slots of the doll (2026-12-24)
+
+With HD on, an empty slot of the doll shows the same grey silhouette as the original over the doll's own grid. Before, the slot's picture had grid lines of its own, a pixel or two off the doll's.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the inventory with some slots of the doll empty. | The grid's lines go through every empty slot without a step at its edge; the armour, shield and weapon slots show plain grey silhouettes. | open |
+| 2 | Take a worn item onto the cursor. | Its slot shows the silhouette over the grid. | open |
+| 3 | Open a body or steal from someone, then a merchant, and press both doll buttons. | The same on both sides, smaller on the other party's. | open |
