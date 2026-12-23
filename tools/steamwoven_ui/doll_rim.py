@@ -2,9 +2,7 @@
 """ARC-UI-5443: the brass rims, the shadow and the grid of the paper doll's three frames, measured on the original's art 223.
 
     python3 -B tools/steamwoven_ui/doll_rim.py list
-    python3 -B tools/steamwoven_ui/doll_rim.py measure --frames CENSUS_FRAMES_DIR [--masters DIR]
     python3 -B tools/steamwoven_ui/doll_rim.py build --masters DIR --frames CENSUS_FRAMES_DIR [--out DIR] [--only ID,...]
-    python3 -B tools/steamwoven_ui/doll_rim.py self-test
 
 `window_parts.py` cuts `fixture.doll_pit`, `fixture.weapon_frame` and `fixture.shield_frame` from the player's old HD frame, whose rims are about 3 units thick (grown inward on the right side), duller than the original's, and whose cast
 shadow ends in hard black notches. Like `pit_rim.py` for the item grids, this tool re-rules the cut masters to what the original's own frame shows (`local/steamwoven-ui/census/frames/223-PDoll/f0.png`):
@@ -45,7 +43,7 @@ GAIN_LIMITS = (0.6, 1.8)  # the curls' gain to the original's mean colour, per c
 COLOUR_REACH = 6.0  # units along the wire over which the original's colour is averaged
 LIP = (1.0, 1.0)  # units: how far the dark brown underside shows right and down of the wire
 LIP_COLOUR = (52.0, 30.0, 8.0)
-SHADOW_CAST = (5.0, 3.9)  # units: how far the shadow reaches right and down of the brass
+SHADOW_CAST = (4.7, 3.9)  # units: how far the shadow reaches right and down of the brass
 SHADOW_DARK = (0.86, 0.62)  # its alpha next to the brass and at the end of its reach
 SHADOW_BLUR = 0.55  # units: the radius of the two box blurs that soften it
 CURL_FADE = 5.0  # units over which a curl's old rim passes into the wire
@@ -59,7 +57,7 @@ SMALL_SCALE = 0.66  # the copies of arts 337 and 349
 SMALL_ID = "fixture.doll_shadow_small"
 SMALL_BOX = (60, 176, 240, 205)  # in window units: x, y, width, height
 SMALL_CORNER = (62.5, 178.12)  # where the doll's box (8, 101 of art 223) stands in those copies, in window units
-SMALL_CAST = (4.6, 5.6)  # window units: the reach of the shadow the original paints there
+SMALL_CAST = (3.3, 5.2)  # window units: the reach of the shadow the original paints there
 
 Point = tuple[float, float]
 
@@ -536,12 +534,30 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list")
-    b = sub.add_parser("build")
-    b.add_argument("--masters", type=Path, required=True)
-    b.add_argument("--frames", type=Path, required=True)
-    b.add_argument("--out", type=Path)
+    build_parser = sub.add_parser("build")
+    build_parser.add_argument("--masters", type=Path, required=True, help="the folder of the masters window_parts.py cut (never this tool's own: a rim is re-ruled once)")
+    build_parser.add_argument("--frames", type=Path, required=True, help="the original's frames (local/steamwoven-ui/census/frames)")
+    build_parser.add_argument("--out", type=Path, default=None, help="default: local/steamwoven-ui/masters of the main checkout")
+    build_parser.add_argument("--only", default="")
     args = parser.parse_args(argv)
-    print(build(args.masters, args.frames, args.out))
+    if args.command == "list":
+        for part in PARTS:
+            print(f"{part.ident}  art 223 at {part.x}, {part.y}  {part.width} x {part.height} units  wires {sum(Wire(points).length for points in WIRES[part.ident]):.0f} units  curls {len(CURLS.get(part.ident, ()))}")
+        print(f"{SMALL_ID}  window {SMALL_BOX[0]}, {SMALL_BOX[1]}  {SMALL_BOX[2]} x {SMALL_BOX[3]} units  the shadow at {SMALL_SCALE}")
+        return 0
+    only = {item for item in args.only.split(",") if item}
+    unknown = only - set(BY_ID) - {SMALL_ID}
+    if unknown:
+        print("unknown part:", ", ".join(sorted(unknown)), file=sys.stderr)
+        return 2
+    out = args.out or fixtures.default_out()
+    image_archive.warn_if_ephemeral(out, "doll_rim.py build")
+    try:
+        done = build(args.masters, args.frames, out, only or None)
+    except (ValueError, pngio.PngError, OSError) as error:
+        print("DOLL RIM FAIL:", error, file=sys.stderr)
+        return 2
+    print("DOLL RIM wrote", ", ".join(done))
     return 0
 
 
