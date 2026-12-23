@@ -115,7 +115,7 @@ public partial class ViewerToolsApp
             Require(hover == AreaHoverAction.Cast && _hoverCursor == Godot.Input.CursorShape.Cross, $"cast hover {hover} cursor {_hoverCursor}");
 
             var casts = _spellCasts;
-            _eyeCandyDrawnForSelfTest.Clear(); _spellMissilesDrawnForSelfTest.Clear();
+            _eyeCandyDrawnForSelfTest.Clear(); _spellMissilesDrawnForSelfTest.Clear(); _eyeCandySoundsForSelfTest.Clear();
             var logStart = _spellCaster!.Log.Count;
             if (!scaled) { _areaSmokeTime *= 20; scaled = true; }
             _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
@@ -134,6 +134,14 @@ public partial class ViewerToolsApp
             // The cast eye candy was drawn on the hero, and a component's on its target.
             var castEntry = SpellEyeCandyRules.EntryIndex(spell.Data.Number, SpellEyeCandyRules.Cast);
             Require(_eyeCandyDrawnForSelfTest.Contains(castEntry), "the cast eye candy was drawn on the hero");
+            // ARC-MAGIC-5457 (ES1, ES5): the cast entry's sound was asked for once on the hero, and the missile's once.
+            var castSound = EyeCandyTable!.At(castEntry).Sound;
+            Require(_eyeCandySoundsForSelfTest.Count(s => s == (SessionSpellCaster.Hero, castEntry, castSound, false)) == (castSound < 0 ? 0 : 1),
+                $"the cast sound {castSound} was asked for once: {string.Join(";", _eyeCandySoundsForSelfTest)}");
+            var missileSound = SpellMissileArt(spell.Data.Number) is null ? -1 : EyeCandyTable.Entry(spell.Data.Number, SpellEyeCandyTable.Projectile).Sound;
+            Require(_eyeCandySoundsForSelfTest.Count(s => s.Owner == "missile") == (missileSound < 0 ? 0 : 1) && (missileSound < 0 || _eyeCandySoundsForSelfTest.Contains(("missile", -1, missileSound, false))),
+                $"the missile sound {missileSound} was asked for once: {string.Join(";", _eyeCandySoundsForSelfTest)}");
+            GD.Print($"ARC-MAGIC-5457 cast-sounds spell={spell.Data.Number} cast={castSound} missile={missileSound} asked={string.Join(";", _eyeCandySoundsForSelfTest)}");
             foreach (var added in _spellCaster!.Log.Skip(logStart).Where(e => e.Kind == SpellCastEventKind.EyeCandyAdded))
                 if (EyeCandyTable?.At(added.Value) is { Art: { } } shown && SpellEyeCandyRules.Plays((shown.Flags & SpellEyeCandyFlags.Animates) != 0, PartsOf(shown.Flags)))
                     Require(_eyeCandyDrawnForSelfTest.Contains(added.Value), $"the component's eye candy {added.Value} was drawn on {added.Object}");

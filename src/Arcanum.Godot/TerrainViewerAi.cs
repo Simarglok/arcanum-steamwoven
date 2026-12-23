@@ -606,6 +606,8 @@ public partial class TerrainViewerApp
                     redraw = true;
                     break;
                 case AreaAiNoticeKind.Cast:
+                    // ARC-MAGIC-5457: the cast eye candy's sound on the NPC.
+                    if (notice.CastSounds) EyeCandyHostNow()?.CastSound(notice.Npc, notice.Spell);
                     _aiNotice = $"{AiName(notice.Npc)} casts spell {notice.Spell}";
                     GD.Print($"ARC-WORLD-102 ai-cast npc={notice.Npc} spell={notice.Spell} run={notice.Run} target={notice.Target} plays={notice.CastSwing.Plays}"
                         + $" action={notice.CastSwing.ActionFrameMs} rest={notice.CastSwing.RestMs}");

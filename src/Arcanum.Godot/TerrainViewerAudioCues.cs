@@ -51,7 +51,7 @@ public partial class TerrainViewerApp
         _cueContent = null; _tileArt = null; _prototypeSounds.Clear(); _cuePayloads.Clear();
     }
 
-    private void StopPositionalSound() { _positionalVoices.Clear(); _sceneryVoices.Clear(); _gaitFrames.Clear(); _soundListener = null; _viewListenerTile = null; _stepFrame = null; }
+    private void StopPositionalSound() { _positionalVoices.Clear(); _sceneryVoices.Clear(); _eyeCandyVoices.Clear(); _gaitFrames.Clear(); _soundListener = null; _viewListenerTile = null; _stepFrame = null; }
 
     private protected static PositionalProfile Positional(SoundPositionalProfile profile)
     {

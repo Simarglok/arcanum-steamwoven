@@ -48,6 +48,7 @@ public partial class TerrainViewerApp
         public SpellEyeCandyEntry ProjectileEntry(int spell) => app.EyeCandyTable!.Entry(spell, SpellEyeCandyTable.Projectile);
         public int? FramesPerSecond(uint art) => app.ExtraArt()?.Load(art).Frame?.FramesPerSecond;
         public void PlayLaunchEyeCandy(string casterObject, int spell, int run) => app.PlayEyeCandy(casterObject, SpellEyeCandyRules.EntryIndex(spell, SpellEyeCandyRules.SecondaryCast), run);
+        public void PlayMissileSound(int sound, CellCoord at) => app.PlaySpellMissileSound(sound, at);
         public void Log(string line) => GD.Print(line);
         public void Changed() => app.SyncSpellMissileBodies();
 
