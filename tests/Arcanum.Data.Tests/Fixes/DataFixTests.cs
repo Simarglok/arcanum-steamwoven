@@ -27,8 +27,8 @@ public sealed class DataFixTests
             Assert.IsFalse(DataFixProfile.Original.Applies(id), id);
         }
         Assert.IsFalse(DataFixProfile.Steamwoven.Applies("DF9"));
-        Assert.IsTrue(DataFixProfile.All.All(profile => profile.Applies("DF6")), "a technical bug is fixed in both modes");
-        CollectionAssert.AreEqual(new[] { "DF6" }, DataFixProfile.BothModesRows.ToArray());
+        foreach (var id in new[] { "DF6", "DF7" }) Assert.IsTrue(DataFixProfile.All.All(profile => profile.Applies(id)), $"{id} has no switch");
+        CollectionAssert.AreEquivalent(new[] { "DF6", "DF7" }, DataFixProfile.BothModesRows.ToArray());
         CollectionAssert.AreEquivalent(new[] { "DF1", "DF2", "DF3", "DF4", "DF5", "MP7" }, DataFixProfile.Rows.ToArray(), "every switch row, and only those");
         Assert.IsFalse((DataFixProfile.Steamwoven with { Name = "mix", NpcLineEffectsInResponseLost = true }).Applies("DF2"));
         Assert.IsFalse((DataFixProfile.Steamwoven with { Name = "mix", MapPatchScriptZeroIgnored = true }).Applies("MP7"));
@@ -107,6 +107,28 @@ public sealed class DataFixTests
         }
     }
 
+    // ARC-SCRIPT-5437
+    [TestMethod]
+    public void A_join_without_its_node_gets_it_in_both_modes()
+    {
+        var bytes = Encoding.Latin1.GetBytes("{10}{Npc.}{}{}{}{}{}\r\n{11}{A.}{}{5}{}{610}{jo 30}\r\n{12}{B.}{}{1}{}{610}{jo 0 30}\r\n{13}{C.}{}{1}{}{610}{jo 99}\r\n"
+            + "{14}{D.}{}{1}{}{610}{jo 11}\r\n{15}{E.}{}{1}{}{610}{fl 30}\r\n{16}{F.}{}{1}{}{610}{jo 30, lf 5 1}\r\n{17}{G.}{}{1}{}{610}{}\r\n{30}{Yes.}{}{}{}{}{jo 30}\r\n");
+        DlgDataFix Fix(int record) => new("DF7", "dlg/00001a.dlg", Sha(bytes), DlgFixOperation.NameJoinNode, record);
+        foreach (var profile in DataFixProfile.All)
+        {
+            var result = new DlgDataFixCatalogue([Fix(11)]).Apply("dlg/00001a.dlg", bytes, profile);
+            Assert.AreEqual(DlgFixOutcome.Applied, result.Attempts.Single().Outcome, profile.Name);
+            Assert.AreEqual(Encoding.Latin1.GetString(bytes).Replace("{5}{}{610}{jo 30}", "{5}{}{610}{jo 1 30}"), Encoding.Latin1.GetString(result.Bytes), "only the action changes");
+        }
+        // Both operands, no such node, a player's node, another operation, more than the join, no action, an NPC line, no such record.
+        foreach (var record in new[] { 12, 13, 14, 15, 16, 17, 30, 77 })
+        {
+            var result = new DlgDataFixCatalogue([Fix(record)]).Apply("dlg/00001a.dlg", bytes, DataFixProfile.Steamwoven);
+            Assert.AreEqual(DlgFixOutcome.Refused, result.Attempts.Single().Outcome, $"{record}");
+            Assert.AreSame(bytes, result.Bytes, $"{record}");
+        }
+    }
+
     [TestMethod]
     public void Completing_a_record_refuses_a_file_without_that_defect()
     {
@@ -133,6 +155,7 @@ public sealed class DataFixTests
             new("DF1", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord, 3),
             new("DF2", "dlg/00001a.dlg", sha, DlgFixOperation.MoveResponseToActions),
             new("DF6", "dlg/00001a.dlg", sha, DlgFixOperation.LowerResponseToNpcRecord),
+            new("DF7", "dlg/00001a.dlg", sha, DlgFixOperation.NameJoinNode),
             new("DF2", "dlg/00001a.dlg", sha, (DlgFixOperation)9, 1),
             new("", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord),
             new("DF4", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord), // the spell reader's fix, not a DLG entry
@@ -143,7 +166,7 @@ public sealed class DataFixTests
             Assert.ThrowsExactly<ArgumentException>(() => new DlgDataFixCatalogue([bad]), bad.ToString());
         var fix = new DlgDataFix("DF1", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord);
         Assert.ThrowsExactly<ArgumentException>(() => new DlgDataFixCatalogue([fix, fix]));
-        Assert.AreEqual(7, DlgDataFixCatalogue.Installed.Fixes.Count);
+        Assert.AreEqual(8, DlgDataFixCatalogue.Installed.Fixes.Count);
     }
 
     [TestMethod]
