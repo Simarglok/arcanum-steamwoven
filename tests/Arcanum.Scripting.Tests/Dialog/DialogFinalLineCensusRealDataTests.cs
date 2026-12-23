@@ -108,7 +108,7 @@ public sealed class DialogFinalLineCensusRealDataTests
         foreach (var row in rows) Console.WriteLine($"RESPONSE-CENSUS-ROW|{row}");
         Assert.AreEqual(3076, withTransfer, "replies whose action holds fl, jo, uw or et with a number");
         Assert.AreEqual(2, badResponseAll, "replies of all kinds whose response number names no NPC record");
-        CollectionAssert.AreEqual(new[] { "01718theo_brightstart.dlg|reply 66|response 73 not an NPC record|et" }, rows, "the only installed transfer reply with a bad response record (an expert teacher reply; no fl reply has one)");
+        CollectionAssert.AreEqual(new[] { "01718theo_brightstart.dlg|reply 66|response 73 not an NPC record|et" }, rows, "the only installed transfer reply with a bad response record (an expert teacher reply, read as 72 in the game by data fix DF6; no fl reply has one)");
     }
 
     [TestMethod, TestCategory("RealData"), TestCategory("DlgRealData")]
