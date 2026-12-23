@@ -133,8 +133,6 @@ public sealed class DialogSkillTests
             ("ET 2 0", DialogOptionBlockKind.InvalidOperation),
             ("ET -2 30", DialogOptionBlockKind.InvalidOperation),
             ("ET 2 99", DialogOptionBlockKind.TargetInvalid),
-            ("TR +2 1", DialogOptionBlockKind.InvalidOperation),
-            ("TR 2 +1", DialogOptionBlockKind.InvalidOperation),
         })
         {
             var document = Read(Record("10", "?") + Record("11", "x", iq: "1", response: "0", action: action) + Record("30", "!"));
@@ -142,10 +140,10 @@ public sealed class DialogSkillTests
         }
         var npcTeacher = Start(Read(Record("10", "?", action: "ET 2 10") + Record("11", "x", iq: "1", response: "0")), new Ports(), Owner(), skills: new Skills());
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, npcTeacher.Frontier!.Kind, "ET only ends a player action");
-        // A stray number where an operation should start is outside the subset, as the source's scanner skips it.
+        // A stray number where an operation should start is skipped.
         var stray = Read(Record("10", "?") + Record("11", "x", iq: "1", condition: "ha4, -4, lf1 1", response: "0"));
-        Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(stray, new Ports(), Owner(), skills: new Skills()).Frontier!.Kind);
-        foreach (var condition in new[] { "PS +3", "SK -1 3", "SK 2 x", "SK 2 -", "tr4-" })
+        Assert.AreEqual(DialogConversationPhase.AwaitingSelection, Start(stray, new Ports(), Owner(), skills: new Skills()).Phase);
+        foreach (var condition in new[] { "SK -1 3" })
         {
             var document = Read(Record("10", "?") + Record("11", "x", iq: "1", condition: condition, response: "0"));
             Assert.AreEqual(DialogConversationFailureKind.InvalidOperation, Start(document, new Ports(), Owner(), skills: new Skills()).Failure!.Kind, condition);

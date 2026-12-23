@@ -98,13 +98,13 @@ public sealed class DialogStatTests
         Assert.IsNull(action.Failure);
         Assert.IsNull(action.Frontier);
         foreach (var code in new[] { "ch 5", "na 5" })
-            Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(Read(Record("10", "Hm.", action: code)), new Ports(), Owner(), stats: new Stats([])).Frontier!.Kind, code);
+            Assert.IsNull(Start(Read(Record("10", "Hm.", action: code)), new Ports(), Owner(), stats: new Stats([])).Frontier, code);
     }
 
     [TestMethod]
-    public void A_plus_sign_and_the_most_negative_operand_are_damage_and_never_an_action()
+    public void The_most_negative_operand_is_damage_and_never_an_action()
     {
-        foreach (var field in new[] { "ch +5", "al +5", "ch -2147483648", "al -2147483648", "na -2147483648", "ta -2147483648" })
+        foreach (var field in new[] { "ch -2147483648", "al -2147483648", "na -2147483648", "ta -2147483648" })
         {
             var gate = Read(Record("10", "?") + Record("11", "Yes.", iq: "1", condition: field, response: "0"));
             var conversation = Start(gate, new Ports(), Owner(), world: new World(), stats: new Stats(new() { [7] = 9, [19] = 9, [16] = 9 }));

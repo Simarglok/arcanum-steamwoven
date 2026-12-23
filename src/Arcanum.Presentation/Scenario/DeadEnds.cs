@@ -185,7 +185,7 @@ public static partial class DeadEnds
             if (record.Role == DlgRecordRole.Npc) { replies.Clear(); continue; }
             var text = Text(record.Text).TrimStart();
             var service = text.StartsWith("u:", StringComparison.OrdinalIgnoreCase) && Leading(text[2..]) is 12 or 14;
-            replies.Insert(0, new(record.Id, Node(document, record, text), Leading(Text(record.AlternateText)) ?? -1, record.IqValue ?? 0, Text(record.Condition).Trim().Length > 0, service));
+            replies.Insert(0, new(record.Id, Node(document, record, text), record.AlternateText.Length == 0 ? -1 : Leading(Text(record.AlternateText)) ?? 0, record.IqValue ?? 0, Text(record.Condition).Trim().Length > 0, service));
         }
         return talk;
     }

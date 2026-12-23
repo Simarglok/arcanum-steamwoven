@@ -102,7 +102,7 @@ public sealed class DialogWindowTests
         // Not an NPC line's action and not a condition.
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(Read(Record("10", "?", action: "ii")), new Ports(), Owner(), windows: new Windows(All)).Frontier!.Kind);
         var condition = Start(Read(Record("10", "?") + Record("11", "Go.", iq: "1", condition: "ri", response: "0")), new Ports(), Owner(), windows: new Windows(All));
-        Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, condition.Frontier?.Kind);
+        Assert.AreEqual((null, DialogOptionTextKind.Fallback), (condition.Frontier, condition.Options.Single().TextKind));
         // A dialog transfer in the same field.
         var transfer = Start(Read(Document("ri, fl 20")), new Ports(), Owner(), windows: new Windows(All));
         Assert.AreEqual(DialogOptionBlockKind.UnsupportedInteraction, transfer.Options[0].Block?.Kind);

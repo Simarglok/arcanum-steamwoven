@@ -194,7 +194,7 @@ public sealed class DialogConversationTests
     [TestMethod]
     public void Unsupported_operations_stop_before_effects_or_block_only_their_reply()
     {
-        var entry = Read(Record("10", "?", action: "QU 1 1, ZZ 801") + Record("11", "x", iq: "1", response: "0"));
+        var entry = Read(Record("10", "?", action: "QU 1 1, IN 801") + Record("11", "x", iq: "1", response: "0"));
         var ports = new Ports();
         var stopped = Start(entry, ports, Owner());
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, stopped.Frontier!.Kind);
@@ -224,12 +224,12 @@ public sealed class DialogConversationTests
     }
 
     [TestMethod]
-    public void Grammar_admits_separator_only_fields_and_rejects_malformed_operations()
+    public void Grammar_admits_separator_only_fields_and_rejects_values_outside_the_domains()
     {
         var blank = Read(Record("10", "?", action: " , ") + Record("11", "x", iq: "1", condition: " ", response: "0", action: "\t"));
         Assert.AreEqual(DialogConversationPhase.AwaitingSelection, Start(blank, new Ports(), Owner()).Phase);
 
-        foreach (var action in new[] { "GF 3 2", "GF -1 1", "LF 32 1", "QU 1 7", "QU -3 1", "QU 0 1", "RU 999", "GF 3", "GF 3 +1", "GF3 1QU 1 1" })
+        foreach (var action in new[] { "GF -1 1", "LF 3 2", "QU 1 7", "QU -3 1", "QU 0 1", "RU 999", "RU:1000" })
         {
             var ports = new Ports();
             var failed = Start(Read(Record("10", "?", action: action) + Record("11", "x", iq: "1", response: "0")), ports, Owner());
@@ -240,14 +240,13 @@ public sealed class DialogConversationTests
         var attached = Start(Read(Record("10", "?", action: "gf3 1;qu 5\t6,") + Record("11", "x", iq: "1", response: "0")), new Ports(), Owner());
         Assert.AreEqual(2, attached.Effects.Count);
 
-        // The source reads operands with whitespace-skipping atoi: a non-space separator inside one
-        // operation would read a different value there, so these forms are unsupported, never reinterpreted.
-        foreach (var action in new[] { "GF 3,1", "LF 3;1", "qu(5,6)", "RU:1000", "RE,+5" })
+        // The operands are atoi right behind the code (ARC-SCRIPT-5413): another character before a number makes it 0.
+        foreach (var action in new[] { "GF 3,1", "LF 3;1", "RE,+5", "GF 3", "GF 3 +1", "LF 32 1" })
         {
             var ports = new Ports();
             var stopped = Start(Read(Record("10", "?", action: action) + Record("11", "x", iq: "1", response: "0")), ports, Owner(), world: new World());
-            Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, stopped.Frontier?.Kind, action);
-            Assert.AreEqual(0, ports.Commands.Count, action);
+            Assert.IsNull(stopped.Frontier, action);
+            Assert.AreEqual(1, stopped.Effects.Count, action);
         }
     }
 
@@ -262,7 +261,7 @@ public sealed class DialogConversationTests
         var control = Start(Read(Record("10", "a\x01") + Record("11", "x", iq: "1", response: "0")), new Ports(), Owner());
         Assert.AreEqual(DialogTextFailureKind.ControlCharacter, control.Failure!.TextFailure);
         var open = Start(Read(Record("10", "@pcname") + Record("11", "x", iq: "1", response: "0")), new Ports(), Owner());
-        Assert.AreEqual(DialogTextFailureKind.UnterminatedToken, open.Failure!.TextFailure);
+        Assert.IsNull(open.Failure);
         var unknown = Start(Read(Record("10", "?") + Record("11", "@gold@", iq: "1", response: "0")), new Ports(), Owner());
         Assert.AreEqual(DialogFrontierKind.UnsupportedTextToken, unknown.Frontier!.Kind);
         var limited = Start(Read(Record("10", "abcdef") + Record("11", "x", iq: "1", response: "0")), new Ports(), Owner(),
@@ -302,7 +301,7 @@ public sealed class DialogConversationTests
         var missing = Read(Record("10", "?") + Record("11", "x", iq: "1", response: "99"));
         Assert.AreEqual(DialogConversationFailureKind.MissingTarget, Start(missing, new Ports(), Owner()).Failure!.Kind);
         var player = Read(Record("10", "?") + Record("11", "x", iq: "1", response: "11"));
-        Assert.AreEqual(DialogConversationFailureKind.WrongTargetRole, Start(player, new Ports(), Owner()).Failure!.Kind);
+        Assert.IsNull(Start(player, new Ports(), Owner()).Failure, "a player's record is a node like another");
         Assert.AreEqual(DialogConversationFailureKind.WrongEntryRole, Start(player, new Ports(), Owner(), entry: 11).Failure!.Kind);
         Assert.AreEqual(DialogConversationFailureKind.InvalidEntry, Start(player, new Ports(), Owner(), entry: 12).Failure!.Kind);
     }
@@ -526,10 +525,10 @@ public sealed class DialogConversationTests
             CollectionAssert.AreEqual(new[] { "LF:3:1:900", "LF:4:1:900" }, ports.Commands, gender.ToString());
         }
 
-        // A join still needs an NPC node (only the final line takes any record).
+        // A join takes any record too (DSC5).
         var join = Start(Read(Record("10", "?") + Record("11", "Go.", iq: "1", response: "20", action: "jo 0 31") + Record("20", "unused") + Record("30", "?") + Record("31", "Words.", iq: "2", response: "20")),
             new Ports(), Owner(), world: new World());
-        Assert.AreEqual(DialogOptionBlockKind.TargetInvalid, join.Options[0].Block?.Kind);
+        Assert.AreEqual((DialogOptionTransition.Join, (DialogOptionBlock?)null), (join.Options[0].Transition, join.Options[0].Block));
     }
 
     [TestMethod]
@@ -597,8 +596,6 @@ public sealed class DialogConversationTests
             ("IN 0", DialogOptionBlockKind.UnsupportedOperation),
             ("FL 11", DialogOptionBlockKind.TargetUnsupported), // the Player record itself: its own action "FL 11" is a transfer, which an NPC line does not run (#2804)
             ("MM -1", DialogOptionBlockKind.InvalidOperation),
-            ("FL 0", DialogOptionBlockKind.InvalidOperation),
-            ("JO 0,30", DialogOptionBlockKind.UnsupportedOperation),
         })
         {
             var document = Read(Record("10", "?") + Record("11", "x", iq: "1", response: "0", action: action) + Record("30", "!") + Record("40", "!"));
@@ -611,7 +608,7 @@ public sealed class DialogConversationTests
         var npcJoin = Start(Read(Record("10", "?", action: "JO 0 10") + Record("11", "x", iq: "1", response: "0")), new Ports(), Owner(), world: new World());
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, npcJoin.Frontier!.Kind);
         var signed = Start(Read(Record("10", "?") + Record("11", "x", iq: "1", condition: "RE +5", response: "0")), new Ports(), Owner(), world: new World());
-        Assert.AreEqual(DialogConversationFailureKind.InvalidOperation, signed.Failure!.Kind);
+        Assert.IsNull(signed.Failure, "a plus sign is atoi's");
     }
 
     // The field caps and operand bounds below were pinned only by the retired bounded runtime's tests; here they hold the live grammar to them.
@@ -655,12 +652,11 @@ public sealed class DialogConversationTests
     }
 
     [TestMethod]
-    public void Operand_overflow_signs_and_trailing_bytes_are_invalid_before_commands()
+    public void Operands_outside_the_domains_are_invalid_before_commands()
     {
         foreach (var action in new[]
         {
-            "QU 2147483648 0", "QU -2147483649 0", "QU 1 2147483648", "RU 2147483648",
-            "LF -1 0", "LF 1 2", "QU 1 -1", "LF 1", "LF 1 0\x01", "LF 1 0\x80",
+            "QU 2147483648 1", "RU 2147483648", "LF 1 2", "LF 1 -1", "QU 1 7",
         })
         {
             var ports = new Ports();
@@ -677,7 +673,8 @@ public sealed class DialogConversationTests
         foreach (var (action, commands) in new[]
         {
             ("lF 31 0; qU 2147483647 6; rU 2147483647", new[] { "LF:31:0:900", "QU:2147483647:6:900", "RU:2147483647" }),
-            ("LF00 -0; qu 01 00; RU01000", new[] { "LF:0:0:900", "QU:1:0:900", "RU:1000" }),
+            // State 0 of a number that is no quest raises nothing.
+            ("LF00 -0; qu 01 00; RU01000", new[] { "LF:0:0:900", "RU:1000" }),
         })
         {
             var ports = new Ports();

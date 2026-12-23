@@ -121,7 +121,9 @@ public sealed class DialogPartyTests
     [TestMethod]
     [DataRow("JO 1 99", true)]
     [DataRow("JO 300 0", true)]
+    [DataRow("JO 300", true)] // the installed 1605:294: no node, which reads 0
     [DataRow("UW 0 99", false)]
+    [DataRow("UW 0,30", false)] // the comma hides the node
     public void An_accepted_join_or_unwait_to_a_missing_node_ends_the_talk(string action, bool join)
     {
         var document = Read(Record("10", "?") + Record("11", "x", iq: "1", response: "30", action: action + " lf 5 1") + Record("30", "Not after a join."));
@@ -154,8 +156,7 @@ public sealed class DialogPartyTests
         {
             ("UW 0 30, MM 1", DialogOptionBlockKind.UnsupportedOperation),
             ("JO 0 30, UW 0 30", DialogOptionBlockKind.UnsupportedOperation),
-            ("UW 0,30", DialogOptionBlockKind.UnsupportedOperation),
-            ("UW 0 11", DialogOptionBlockKind.TargetInvalid),
+            ("UW 0 11", DialogOptionBlockKind.TargetUnsupported), // the reply itself as the node: its own uw is no NPC action
             ("WA 1", DialogOptionBlockKind.UnsupportedOperation),
         })
         {
@@ -165,7 +166,7 @@ public sealed class DialogPartyTests
             Assert.AreEqual(kind, conversation.Options[0].Block?.Kind, action);
             Assert.AreEqual(0, party.Commands.Count, action);
         }
-        foreach (var condition in new[] { "WA 2", "WA -1", "WA" })
+        foreach (var condition in new[] { "WA 2", "WA -1" })
         {
             var document = Read(Record("10", "?") + Record("11", "x", iq: "1", condition: condition, response: "0"));
             Assert.AreEqual(DialogConversationFailureKind.InvalidOperation, Start(document, new Ports(), Owner(), party: new Party()).Failure!.Kind, condition);

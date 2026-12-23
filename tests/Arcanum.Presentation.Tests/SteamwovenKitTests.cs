@@ -665,7 +665,7 @@ public sealed class SteamwovenKitTests
         var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
         // ARC-UI-4331: and the eight discipline tabs of the schematic window (two frames: idle and pressed, no hover row).
         int[] tabs = [355, 356, 361, 362, 363, 364, 368, 369];
-        int[] expected = [568, 372, 373, .. tabs];
+        int[] expected = [568, 372, 373, 272, 273, .. tabs];
         CollectionAssert.AreEquivalent(expected, SteamwovenKitTable.WindowFaces.Keys.ToArray());
         foreach (var (art, spec) in SteamwovenKitTable.WindowFaces)
         {
@@ -678,6 +678,10 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual(SteamwovenKitWindow.Character, SteamwovenKitTable.WindowFaces[568].Window);
         Assert.AreEqual(SteamwovenKitWindow.Schematic, SteamwovenKitTable.WindowFaces[372].Window);
         Assert.AreEqual(SteamwovenKitWindow.Schematic, SteamwovenKitTable.WindowFaces[373].Window);
+        // ARC-UI-5216: the logbook's page arrows.
+        Assert.AreEqual(SteamwovenKitWindow.Logbook, SteamwovenKitTable.WindowFaces[272].Window);
+        Assert.AreEqual(SteamwovenKitWindow.Logbook, SteamwovenKitTable.WindowFaces[273].Window);
+        Assert.AreEqual(("plate.pageturn_l", "plate.pageturn_r"), (SteamwovenKitTable.WindowFaces[272].Part, SteamwovenKitTable.WindowFaces[273].Part));
     }
 
     [TestMethod]
@@ -706,7 +710,7 @@ public sealed class SteamwovenKitTests
         var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
         // ARC-UI-5253 (#3306): the seven hexed icons (one look) and the inventory's stat buttons 676 and 677; the original draws the trap button 289 nowhere, so it has no face.
         int[] icons = [791, 792, 793, 794, 795, 796, 797];
-        CollectionAssert.AreEquivalent(new[] { 293, 297, 676, 677 }.Concat(icons).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(289));
         CollectionAssert.AreEqual(new[] { "plate.totalattack", "plate.totaldefens" }, Arcanum.World.AreaStatHotSpots.ArtNumbers.Select(art => SteamwovenKitTable.FlatFaces[art].Part).ToArray());
         foreach (var id in new[] { "plate.totalattack_hover", "plate.totaldefens_hover" }) Assert.IsTrue(parts.ContainsKey(id), id);
@@ -720,6 +724,9 @@ public sealed class SteamwovenKitTests
         }
         Assert.IsTrue(parts.ContainsKey("plate.endturn_but_hover"));
         Assert.IsFalse(parts.ContainsKey("plate.fatebut_hover"));
+        // ARC-UI-5216: the reading window's book arrows have three states.
+        foreach (var arrow in new[] { "plate.wrtnbooklarro", "plate.wrtnbookrarro" }) Assert.IsTrue(parts.ContainsKey(arrow + "_hover"), arrow);
+        Assert.AreEqual(("plate.wrtnbooklarro", "plate.wrtnbookrarro"), (SteamwovenKitTable.FlatFaces[495].Part, SteamwovenKitTable.FlatFaces[496].Part));
         foreach (var scroll in new[] { 320, 324, 325 }) Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(scroll), $"scroll {scroll}");
         // The two arts are not drawn through another kit path as well.
         foreach (var art in SteamwovenKitTable.FlatFaces.Keys)

@@ -36,8 +36,7 @@ public sealed class DeadEndsRealDataTests
     {
         var words = finding.Detail.Split(' ');
         if (finding.Kind != DialogWalk.ResponseBlocked) return "#5413";
-        if (finding.Detail == "TargetUnsupported") return "#5412";
         return words is ["UnsupportedOperation", "at", _, "Action", var place, var code]
-            ? (place, code) switch { ("2" or "3", "gf" or "lf" or "rp") => "#5411", _ => "#5413" } : "#5413";
+            ? (place, code) switch { (not "0", "gf" or "lf" or "rp" or "re") => "#5411", _ => "#5413" } : "#5413";
     }
 }

@@ -60,7 +60,7 @@ public sealed class DialogReputationTests
         var throwing = StartWith(Read(Record("10", "?") + Record("11", "x", iq: "1", condition: "RP 1001", response: "0")), new Ports(), new Reputations { Throw = true });
         Assert.AreEqual(DialogConversationFailureKind.QueryException, throwing.Failure!.Kind);
         var signed = StartWith(Read(Record("10", "?", action: "RP +1001") + Record("11", "x", iq: "1", response: "0")), new Ports(), new Reputations());
-        Assert.AreEqual(DialogConversationFailureKind.InvalidOperation, signed.Failure!.Kind);
+        Assert.AreEqual(1, signed.Effects.Count, "a plus sign is atoi's");
     }
 
     private static DialogConversation StartWith(DlgDocument document, Ports ports, IDialogReputationPort? reputations) =>
