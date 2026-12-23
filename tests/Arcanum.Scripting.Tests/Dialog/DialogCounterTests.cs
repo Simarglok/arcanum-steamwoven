@@ -78,7 +78,8 @@ public sealed class DialogCounterTests
         foreach (var (index, counter) in new[] { (4, 0), (5, 1), (7, 3), (36, 0), (-1, 3), (-4, 0), (-5, 3), (int.MaxValue, 3), (int.MinValue, 0) })
         {
             port.Asked.Clear();
-            Assert.IsTrue(Offered($"lc {index} {10 + counter}", port, out _), $"lc {index}");
+            // Behind a signed index the second operand reads the same number again (DSC3), so a negative one compares with itself.
+            Assert.AreEqual(index >= 0, Offered($"lc {index} {10 + counter}", port, out _), $"lc {index}");
             Assert.AreEqual(counter, port.Asked[0].Index, $"lc {index}");
         }
         Assert.IsFalse(Offered("lc 4 11", port, out _), "index 4 is counter 0, not counter 1");
@@ -86,7 +87,7 @@ public sealed class DialogCounterTests
         var ports = new Ports();
         var line = Start(Read(Record("10", "Hm.", action: "lc 4 5, lc -1 6, lc 21 7") + Record("11", "Ok.", iq: "1", response: "0")), ports, Owner(), counters: port);
         Assert.IsNull(line.Failure);
-        CollectionAssert.AreEqual(new[] { new CounterWriteCommand(new(900), 0, 5), new CounterWriteCommand(new(900), 3, 6), new CounterWriteCommand(new(900), 1, 7) },
+        CollectionAssert.AreEqual(new[] { new CounterWriteCommand(new(900), 0, 5), new CounterWriteCommand(new(900), 3, -1), new CounterWriteCommand(new(900), 1, 7) },
             port.Commands.TakeLast(3).ToArray());
     }
 
@@ -104,14 +105,11 @@ public sealed class DialogCounterTests
     }
 
     [TestMethod]
-    public void A_plus_sign_and_a_missing_port_are_damage_or_outside_the_subset()
+    public void Missing_operands_read_0_and_a_missing_port_is_outside_the_subset()
     {
         var port = new Counters([0, 0, 0, 0]);
-        foreach (var field in new[] { "lc +1 0", "lc 1 +0", "lc" })
-        {
-            Assert.IsFalse(Offered(field, port, out var damage, expectOk: false), field);
-            Assert.AreEqual(DialogConversationFailureKind.InvalidOperation, damage.Failure?.Kind, field);
-        }
+        foreach (var field in new[] { "lc +0 0", "lc 1 +0", "lc" })
+            Assert.IsTrue(Offered(field, port, out _), field);
         Offered("lc 0 0", null, out var without);
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, without.Frontier?.Kind);
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(Read(Record("10", "Hm.", action: "lc 0 1")), new Ports(), Owner()).Frontier!.Kind);

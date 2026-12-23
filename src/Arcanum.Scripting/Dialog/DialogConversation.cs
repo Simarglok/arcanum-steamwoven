@@ -717,6 +717,7 @@ public sealed partial class DialogConversation
         {
             var result = operation switch
             {
+                ConversationNever => false,
                 ConversationLocalFlag local => ReadLocal(local),
                 ConversationCounter counter => ReadCounter(counter),
                 ConversationCollegeGate college => ReadCollege(college),
@@ -1593,7 +1594,7 @@ public sealed partial class DialogConversation
                 return null;
             }
             // The NPC line addresses the PC: the alternate field is its female-PC variant.
-            // A Player record used as a final line has no female-PC text: its slot holds a gender number, which the original takes as the text (ARC-SCRIPT-2804, FLM2), so its own text is shown.
+            // A Player record used as a node or a final line has no female-PC text: its slot holds a gender number, which the original takes as the text (ARC-SCRIPT-2804, FLM2), so its own text is shown.
             var bytes = _request.Pc.Gender == DialogPcGender.Male || npc.Role == DlgRecordRole.Player ? npc.Text : npc.AlternateText;
             var textFailure = DialogText.Decode(bytes.Bytes, _request.Encoding, _options.MaxTextBytes, out var text);
             if (textFailure != DialogTextFailureKind.None)
@@ -1733,13 +1734,6 @@ public sealed partial class DialogConversation
         var gate = gates ?? record;
         var response = new DialogResponseId(record.Id);
         var gender = ParseGender(gate);
-        if (gender is null)
-        {
-            failure = new DialogConversationFailure(DialogConversationFailureKind.InvalidOperation, node,
-                new DialogOperationSource(new DialogNodeId(gate.Id), gate.SerializedIndex, DlgFieldKind.AlternateText,
-                    gate.AlternateText.PayloadOffset, 0, gate.AlternateText.Length, 0), response);
-            return null;
-        }
         var condition = ParseField(gate, gate.Condition, ConversationField.PlayerCondition);
         if (MissingCapability(condition) is { } missing)
         {
@@ -1776,14 +1770,14 @@ public sealed partial class DialogConversation
         if (found is { Letter: 'q' } && !nestedQuest && QuestReplyAvailable && ParseQuestReply(text) is { } questReply)
         {
             // ARC-SCRIPT-1532 (ledger DQR1): the reply is chosen when the offers are built (BuildOffers → ResolveQuestReply): the record it shows depends on the PC's quest state.
-            return new ReplyPlan(record, gender.Value, record.IqValue!.Value, condition, DialogOptionTextKind.Record, string.Empty, null, DialogOptionTransition.Exit, null, null, null, null,
+            return new ReplyPlan(record, gender, record.IqValue!.Value, condition, DialogOptionTextKind.Record, string.Empty, null, DialogOptionTransition.Exit, null, null, null, null,
                 null, QuestReply: questReply);
         }
         if (found is { Letter: 'u' } && IsUnreachableServiceReply(text))
         {
             // ARC-SCRIPT-1534 (ledger DSV1), ARC-SCRIPT-1798 (DSV4): the repair service reply "u:12" and the pick-locks reply "u:14" are never offered by the original (0x416C10 → 0x4AE570 cases 12
             // and 14 refuse a target that is no item (portal or container for 14), and the target is the PC): it is planned as a reply that is counted among the five eligible ones and then left out, as a directions reply with nothing to ask for.
-            return new ReplyPlan(record, gender.Value, record.IqValue!.Value, condition, DialogOptionTextKind.Record, string.Empty, null, DialogOptionTransition.Exit, null, null, null, null,
+            return new ReplyPlan(record, gender, record.IqValue!.Value, condition, DialogOptionTextKind.Record, string.Empty, null, DialogOptionTransition.Exit, null, null, null, null,
                 null, NeverOffered: true);
         }
         if (found is { Letter: 'q' } || found is { Letter: 'u' } && !ServiceAvailable || found is { Letter: 'd' or 'x' } && directions is null)
@@ -1937,15 +1931,12 @@ public sealed partial class DialogConversation
         else if (value > 0)
         {
             transition = DialogOptionTransition.Direct;
-            // A missing or non-NPC target fails the step, unless the reply's action holds SU, whose reply never enters it (checked
+            // A Player record as the target is entered as the NPC's node (0x416840 has no role test, ledger DSC5): its text is the line and the replies are the records behind it.
+            // A missing target fails the step, unless the reply's action holds SU, whose reply never enters it (checked
             // after the action is parsed below).
             if (!_document.TryGetRecord(value, out target) || target is null)
             {
                 targetFailure = new DialogConversationFailure(DialogConversationFailureKind.MissingTarget, node, Response: response);
-            }
-            else if (target.Role != DlgRecordRole.Npc)
-            {
-                targetFailure = new DialogConversationFailure(DialogConversationFailureKind.WrongTargetRole, node, Response: response);
             }
         }
         else if (value < 0)
@@ -1982,7 +1973,7 @@ public sealed partial class DialogConversation
         if (targetFailure is not null)
         {
             // ARC-SCRIPT-2807 (ledger FLM3, 0x413130): a dialog transfer in the action (JO/UW/FL/ET) makes the source skip the response transition, so the reply's own
-            // response record is never looked up for it; a missing or non-NPC response record is no failure then (the transfer's own node check follows below).
+            // response record is never looked up for it; a missing response record is no failure then (the transfer's own node check follows below).
             if (block is not null || action?.Any(OpensWindow) != true && transfer is null)
             {
                 failure = targetFailure;
@@ -2024,9 +2015,9 @@ public sealed partial class DialogConversation
                 target = null;
                 line = null;
             }
-            else if (!_document.TryGetRecord(continuation, out var next) || next is null || next.Role != DlgRecordRole.Npc && transfer is not ConversationFinalLine)
+            else if (!_document.TryGetRecord(continuation, out var next) || next is null)
             {
-                // A final line takes any record of the DLG, a Player record too (ARC-SCRIPT-2804, ledger FLM2); a join, an unwait and an expert teacher still need an NPC node.
+                // Any record of the DLG is taken, a Player record too (ledger FLM2, DSC5).
                 block = new DialogOptionBlock(DialogOptionBlockKind.TargetInvalid, transfer.Source);
             }
             else
@@ -2076,7 +2067,7 @@ public sealed partial class DialogConversation
                 line = null;
             }
         }
-        return new ReplyPlan(record, gender.Value, gate.IqValue!.Value, condition, kind, text, marker, transition, target, line, action, block,
+        return new ReplyPlan(record, gender, gate.IqValue!.Value, condition, kind, text, marker, transition, target, line, action, block,
             block is null ? insult : null, block is null ? barter : null, block is null ? worldMap : null, phrase, block is null ? trainer : null, block is null ? rumor : null, block is null && story,
             Directions: block is null ? directions : null, DirectionsFilter: directions, Newspaper: block is null && newspaper, Healer: block is null && healer, Service: block is null ? service : null, ServiceFilter: service);
     }
@@ -2097,18 +2088,8 @@ public sealed partial class DialogConversation
         return tokenFailure == DialogTextFailureKind.None;
     }
 
-    /// <summary>Player gender selector: blank is any, otherwise exactly 0 (female) or 1 (male).</summary>
-    private static int? ParseGender(DlgRecord record)
-    {
-        var bytes = record.AlternateText.Bytes;
-        var start = 0;
-        var end = bytes.Count;
-        while (start < end && bytes[start] is (byte)' ' or (byte)'\t') start++;
-        while (end > start && bytes[end - 1] is (byte)' ' or (byte)'\t') end--;
-        if (start == end) return -1;
-        if (end - start == 1 && bytes[start] is (byte)'0' or (byte)'1') return bytes[start] - (byte)'0';
-        return null;
-    }
+    /// <summary>Player gender selector (0x417860, ledger DSC4): an empty field is any (−1), else the field's <c>atoi</c>: 0 female, 1 male, a text without a number 0 too, another number nobody.</summary>
+    private static int ParseGender(DlgRecord record) => record.AlternateText.Bytes.Count == 0 ? -1 : DialogConversationGrammar.ReadNumber(record.AlternateText.Bytes, 0).Value;
 
     private DialogOperationSource? MissingCapability(IReadOnlyList<ConversationOperation> operations) => operations.FirstOrDefault(operation => operation switch
     {

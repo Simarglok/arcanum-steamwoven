@@ -111,34 +111,37 @@ transfer alone, with no reaction change and no world port needed. Without a worl
 
 ## conversation-grammar-v1
 
-```text
-separator = SP | HTAB | ',' | ';' | ':' | '(' | ')'      field = separator* (op (separator+ op)*)? separator*
-space     = SP | HTAB
-op        = LETTER LETTER space* int (space+ int)?          int = ('-' | '+')? DIGIT+
-          | ('SK' | 'TR' | 'ET') space* int (space* int)?   (ARC-SKILLS-004: digits are read greedily, so a second int
-                                                            without a space before it starts with '-': "tr4-1")
-```
+Since ARC-SCRIPT-5413 a field is scanned as the original scans it ([DSC1–DSC7](../research/ledger/scripts.md#damaged-dialog-operations-arc-script-5413)): every character that is no letter and no `$` is skipped, that one
+and the next are the code (either case), the first operand is `atoi` right behind the code and the second `atoi` behind the white space and digits there; the scan goes on right behind the code.
+
+| Damaged form (installed example) | Reading |
+| --- | --- |
+| sign apart from its number (`re - 5`, `$$ - 500`) | 0; for `re` and `al` an adjustment of 0 |
+| missing or glued operand (`lf61`, `qu10361`) | 0 |
+| stray number (`0`, `22-13`) or stray character (`8.ss`, `gf????`) | skipped |
+| code glued to an operand (`qb1001 1ch -14`) | read |
+| unknown code, a code of the other table or a lone letter (`st 15`, `mm10` in a condition, `l9 1`, `$500`) | the condition is false; an action string ends there without its `co` |
+| flag number or value out of range (`lf61`, `gf1046 2`) | a local flag wraps onto 32; a global flag's value spreads over the bits above it; a condition on a value a flag cannot have is false |
+| `fl` without a node | the blank final line of a missing node |
+| a word longer than two letters in an action (`script-walk away`) | a remark, skipped: a departure from the original in both modes (it opens the repair window there; owner decision 2026-12-23, DSC7) |
+| text in a player's gender field (`lf1 1`) | `atoi`: 0, female only |
+| a reply or join to a player's record | entered as the NPC's node: its text is the line, the records behind it the replies |
+| a lone `@` in a text | text |
 
 | Field | Admitted operations (domains) |
 | --- | --- |
 | Player condition | `LF b v` (b 0..31, v 0/1, attachment flag equals v; Missing is false), `GF f v` (f ≥ 0, v 0/1; Known only), `RE t` (t ≥ 0: reaction ≥ t; t < 0: reaction ≤ −t), `RA n` (n > 0: PC race index n−1; n ≤ 0: race ≠ −n−1), `ME v` (ARC-WORLD-043; v 1: the NPC has met the PC before, 0: it has not; the original passes any other operand untested; here it is an `UnsupportedOperation` frontier); with a reputation port `RP n` (n > 0: the PC holds n; n ≤ 0: it lacks −n); with a party port `WA v` (v 1: the NPC waits for the PC, 0: it does not); with a skill port `PS n`, `HA n`, `SK s n`, `TR s t` ([skill gates](#skill-gates-arc-skills-004)); with a rumor port `RU n` and `RQ n` (any n; outside 1000..2999 never known or quelled; [rumor conditions](#rumor-conditions-arc-dev-171)). |
 | NPC / Player action | `LF b v`, `GF f v`, `QU q s` (q > 0, s 0..6), `RU r` (r ≥ 1000), `RQ r` (r ≥ 1000: quell the rumor, rumor port), `RE`/`AL` unsigned = target, `+n`/`-n` = adjust, negative `IN -n` (NPC gives item name n), `MM a` (a ≥ 0); with a skill port `TR s t` (set the PC's training); with a reputation port `RP n` (n > 0: add n; n ≤ 0: remove −n). |
 | Quest log (quest port) | `QU q v`, `QA q v`, `QB q v` as Player conditions (q 1000..1999; the PC's state of the quest equals, is at least, is at most v; v read as for `SK`) |
-| Money (gold port) | `$$ n` (n any 32-bit signed integer but −2³¹, no `+`) as a Player condition (the gold of the PC and its direct followers is ≥ n for n ≥ 0, ≤ −n for n < 0) and as an NPC or Player action (n > 0 the PC gets n coins; n < 0 the PC and its followers pay −n to the NPC) |
+| Money (gold port) | `$$ n` (n any 32-bit signed integer but −2³¹) as a Player condition (the gold of the PC and its direct followers is ≥ n for n ≥ 0, ≤ −n for n < 0) and as an NPC or Player action (n > 0 the PC gets n coins; n < 0 the PC and its followers pay −n to the NPC) |
 | Story and areas (story, area and map-area ports) | `SS n` as a Player condition (the signed rule on the game's story state) and as an NPC or Player action (the story state rises to n); `AR n` (n in ±1..4095: the PC knows area n, n < 0: does not know area −n) and `IA n` (the PC's map is in area n, n ≤ 0: not in area −n) as Player conditions |
-| PC stats (stat port) | `CH n`, `PE n`, `LE n`, `AL n`, `MA n` (the signed rule on charisma, perception, level, alignment, aptitude), `TA n` (on the negated aptitude), `NA n` (alignment ≥ −n for n ≥ 0, ≤ n for n < 0) as Player conditions; n is signed, no `+` |
-| Item holdings (item-hold port) | `IN n`, `NI n` as Player conditions (n ≥ 0: the PC or a follower holds an item named n; n < 0: the NPC or its substitute container holds an item named −n; `NI` the negation); n is signed, no `+`, not −2³¹ |
+| PC stats (stat port) | `CH n`, `PE n`, `LE n`, `AL n`, `MA n` (the signed rule on charisma, perception, level, alignment, aptitude), `TA n` (on the negated aptitude), `NA n` (alignment ≥ −n for n ≥ 0, ≤ n for n < 0) as Player conditions; n is signed |
+| Item holdings (item-hold port) | `IN n`, `NI n` as Player conditions (n ≥ 0: the PC or a follower holds an item named n; n < 0: the NPC or its substitute container holds an item named −n; `NI` the negation); n is signed, not −2³¹ |
 | Combat (combat port) | `CO` as an NPC or Player action (any number after it is read and ignored, as the original does): the attack event of the PC on the NPC runs once at the end of the action string ([below](#combat-action-arc-dev-190)) |
 | Player action tail | one `JO 0 node` or `FL node` (with a party port also `UW 0 node`, with a skill port also `ET s node`) as the last operation (NPC node checked statically; after `JO` or `UW` only a local flag `LF` may follow, ARC-SCRIPT-4639); after an `FL node` only a `CO` may follow (ARC-DEV-190). An `FL node` whose node is missing from the DLG is offered with no target: blank final line, the other operations and the `CO` event run, the talk ends (ARC-SCRIPT-2790, FLM1); a node that is a Player record is used the same way (ARC-SCRIPT-2804, FLM2): its text is the line, its action runs after the reply's (the NPC action grammar plus `jo`/`fl`, whose named node's action runs, one level, no `co` in it: ARC-SCRIPT-2981, FLM4) and the talk ends; a reply whose action holds any of these transfers ignores its own response number, so a response naming no NPC record is no failure for it (ARC-SCRIPT-2807, FLM3); a join, an unwait and an expert teacher still need an NPC node. |
 
-Unknown opcodes, `$` (other than the money code `$$` with a gold port, [ARC-DEV-179](#money-code-arc-dev-179)), combinators, `RE`/`AL` with `>`/`<`, non-negative `IN` as an action, `JO`/`UW` with a non-zero
-first operand, `JO`/`UW`/`FL` in NPC actions or not last, `WA`/`UW` without a party port, and a non-space separator inside one
-operation (`GF 5,1`, `qu(5,6)`: the source's whitespace-skipping `atoi` would read 0 there)
-→ `UnsupportedOperation`; such forms are never reinterpreted. A missing operand (except the optional second operand of
-`SK`/`TR`/`ET`/`LC` and the Player conditions `QU`/`QA`/`QB`/`SC`, which reads 0), missing separators, out-of-domain values, non-ASCII, `+` outside `RE`/`AL` actions,
-overflow → `InvalidOperation`. Since ARC-SKILLS-004 a number where an operation should start, an extra operand (`LF 1 1 1`,
-`JO 0 30 5`) or a stray one (`ha4, -4, lf1 1`), which the source's scanner skips (DS1), is `UnsupportedOperation` (a frontier,
-not a failure). A field of separators only is empty. GF reads/writes use the
+A code of the original's tables that needs a port the conversation lacks, `RE`/`AL` with `>`/`<`, `JO`/`UW` with a non-zero first operand, `JO`/`UW`/`FL` in NPC actions and an operation after them (but the tails above) are
+`UnsupportedOperation`; an operand outside its domain above is `InvalidOperation`. No installed Player condition or NPC action is either (`DialogDamagedOperationTests`). GF reads/writes use the
 owner's current version; `Unknown`/`Unavailable` is a frontier, `Failed`/`Stale` a failure,
 `NoChange` a successful receipt.
 
@@ -175,7 +178,7 @@ operation outside this subset (money `$$` 121, rumors 84, quests 47, …), never
 With the optional `IDialogFatePort` (`DialogConversationPorts.Fate`) the NPC and Player actions admit `FP`: the PC gets one fate
 point (the source's dialog action `fp`, code 29 of its action table, [FT8](../research/ledger/skills.md#fate-points-arc-world-054)).
 The receipt is a `FatePointCommand`; Applied also covers a PC already at 100 points. Every installed `fp` is written without an
-operand, so `FP` takes none here; a number after it is an `UnsupportedOperation` frontier (the source reads it and ignores it).
+operand; a number after it is read and ignored, as in the source.
 Without the port `FP` stays unadmitted. The session's port is `SessionDialogFatePort` over the hero
 ([fate points](../world/fate-points-runtime.md)); the AREA viewer passes it when the session has a hero.
 
@@ -185,7 +188,7 @@ With the optional `IDialogScriptStorePort` (`DialogConversationPorts.Stores`) Pl
 `GV i v`, `PV i v` and `PF i v`, the source's condition codes 6, 30, 31 and action codes 5, 22, 23
 ([DG1–DG4](../research/ledger/scripts.md#dialog-script-stores-arc-dev-152)): a condition holds when the global variable *i*, the
 dialog PC's variable *i* or the dialog PC's flag *i* (0 or 1) equals *v*; an action stores *v* there, in field order, as a
-`ScriptStoreCommand` receipt. Both operands are read as the LF/GF pair (spaces before the second, no `+`). A global index outside
+`ScriptStoreCommand` receipt. Both operands are read as the LF/GF pair (DSC3). A global index outside
 0..1999 is an `InvalidOperation` (the source reads and writes past its 2000-word array), and so is a negative PC index; a PC index
 above 65535 (the session's 16-bit stores; the source's PC arrays are sparse object fields) and a PF value
 other than 0 and 1 are valid data outside the subset (`UnsupportedOperation`: the source's condition never passes it and its action
@@ -206,7 +209,7 @@ and `RQ -n` hold and `RU n` and `RQ n` do not (ARC-SCRIPT-4578, F1); a throwing
 port fails the conversation (`QueryException`). Without the port both are a `CapabilityUnavailable` frontier. The source treats a stored
 time of 0 as unknown; a rumor learned at game time 0 counts as known here (an edge not modelled). The installed dialogs hold 223 Player
 condition fields with `ru` or `rq` in 21 files. 19 fields of dialog 1934 read rumor 4180 (`ru -4180`, true for every hero, as in the original: ARC-SCRIPT-4578); one `rq - 1143` of dialog 1906 has a space after the sign
-(damaged data: the source's `atoi` reads 0, here an `InvalidOperation`).
+(damaged data: `atoi` reads 0, which is never quelled).
 
 Bug B17 (the plane-wreck dialog, DLG 1696): its replies 6 to 9 hold `ru 2015` and `ru -2015`. Until this task the condition was not
 admitted, so the reply group of node 5 was a frontier and the reply to the first remark was blocked for every hero. The reply gate by
@@ -227,7 +230,7 @@ subset (10,384 stop first on one); admitting gold `$$` freed 2,857 of them (C1, 
 
 With the optional `IDialogGoldPort` (`DialogConversationPorts.Gold`) Player conditions admit `$$ n` and NPC and Player actions admit `$$ n`, the source's
 condition code 10 and action code 0 ([GM1–GM6](../research/ledger/scripts.md#dialog-money-code-arc-dev-179)). The scanner takes `$` as a code letter, so
-`$$` is a two-character code like the others; the operand is any signed 32-bit integer but −2³¹ and a `+` sign, read as for `RP`.
+`$$` is a two-character code like the others; the operand is any signed 32-bit integer but −2³¹, read as for `RP`.
 
 - **Condition.** The signed rule on `Total`, the gold of the PC plus every direct follower of the PC as a signed 32-bit sum that wraps: n ≥ 0 holds at total ≥ n,
   n < 0 at total ≤ −n, both inclusive. A throwing port fails the conversation (`QueryException`).
@@ -245,8 +248,7 @@ condition code 10 and action code 0 ([GM1–GM6](../research/ledger/scripts.md#d
   revision. The talking NPC as its own follower pays itself nothing (GM4).
 - **Viewer.** The AREA conversation host passes the port when the session has a hero and the inventory host covers the shown map; otherwise `$$` stays unadmitted
   (a condition is a frontier, an action blocks its reply). A new pile of an NPC without one is of the gold prototype with the stored name once the barter data has loaded.
-- **Installed data.** 1,576 Player condition fields (81 files) and 1,388 action fields (139 files) parse, but three action fields: `$$ - 500` twice (a space after
-  the sign, which the source reads as 0) and `$$-500qu1042 2` (the operand run into the next code), forms outside the strict operand grammar (`InvalidOperation`).
+- **Installed data.** 1,576 Player condition fields (81 files) and 1,388 action fields (139 files) parse; `$$ - 500` (two fields) reads 0, as in the source.
 - **Not modelled.** The event the source fires on the destination before a transfer from a pile (0x441980; a source pile with an insert-item script is refused),
   a follower whose list the session does not hold, a gold pile of a dead follower, and the global mode byte that makes the transfer do nothing (0x62AC6C, not identified).
 
@@ -257,7 +259,7 @@ With the optional `IDialogQuestPort` (`DialogConversationPorts.Quests`) Player c
 no port and is unchanged).
 
 - **Operands.** The quest number `q` is 1000..1999 (another number is valid data with no state to answer: outside the subset, `UnsupportedOperation`). The second operand
-  `v` is read as `SK`, `TR` and `ET` read theirs (0x4167C0, DS3): spaces before it are optional (`qa1005 4`, `qa 1005 4`) and a missing one is 0; a `+` sign is invalid, a
+  `v` is read as `SK`, `TR` and `ET` read theirs (0x4167C0, DS3): spaces before it are optional (`qa1005 4`, `qa 1005 4`) and a missing one is 0; a
   negative `v` is legal (`qb q −1` never holds, `qa q −1` always does).
 - **Condition.** The port answers `State(pc, q)`; `QU` holds at state = v, `QA` at state ≥ v, `QB` at state ≤ v, signed compares. The state is the source's
   getter (0x4C4CB0): 0 Unknown (a quest the PC never changed), 1 Mentioned, 2 Accepted, 3 Achieved, 4 Completed, 5 OtherCompleted, 6 Botched (6 also for a quest botched
@@ -312,7 +314,7 @@ With the optional `IDialogStatPort` (`DialogConversationPorts.Stats`) Player con
 
 - **Rules.** `CH`, `PE`, `LE`, `AL`, `MA` (stats 7, 5, 17, 19, 16): the signed rule, n ≥ 0 holds at value ≥ n, n < 0 at value ≤ −n. `TA` (stat 16): the same on the aptitude negated. `NA`
   (stat 19): n ≥ 0 holds at alignment ≥ −n, n < 0 at alignment ≤ n (not the signed rule; the installed pairs `na 799` / `na −800` split the scale cleanly, so it is the designed form).
-  `int.MinValue` and a `+` sign are damage here.
+  `int.MinValue` is damage here.
 - **Port.** `Stat(pc, stat number)` answers the PC's stat as the original's getter does (null when the owner does not hold the stat: the conversation fails with `InvalidQueryResult`; a
   throwing port fails it with `QueryException`). `SessionDialogStatPort` over `QueryHeroScriptStat` (strength to charisma and the aptitude with the life's poison and crippled
   legs, the level and alignment with the hero's effect list laid over the stored values); the AREA viewer offers it only with a session hero (the diagnostic PC has no stats), like the skill gates.
@@ -347,7 +349,7 @@ world port; the non-negative form is the item hand-over action below), and `NI` 
 
 - **Rules.** `IN n` with n ≥ 0 holds when the PC or, failing that, one of its followers holds an item whose name field equals n; `IN −n` holds when the NPC or, failing that, its substitute container
   holds an item named n. `NI` is the exact negation of both (`NI −n` with no substitute container holds when the NPC does not hold the item). A field is a conjunction, as for every condition.
-  `int.MinValue` and a `+` sign are damage here.
+  `int.MinValue` is damage here.
 - **Port.** `PartyHolds(query)` and `NpcHolds(query)` (the NPC, the PC and the item name) answer bool; a throwing port fails the conversation (`QueryException`). `SessionDialogItemHoldPort` over the hero's lists (starting kit,
   taken items, made items), `GameSessionOwner.QueryHolderItems` (an NPC's or container's current list, a carried follower's home map attached first) and the viewer's substitute container
   (`AreaInventoryHost.SubstituteContainer`: BT11, within 20 tiles of the NPC's map row, no leader). The AREA viewer offers the port with a session hero and the inventory wiring.
@@ -380,7 +382,7 @@ With the optional `IDialogCompanionPort` (`DialogConversationPorts.Companion`) P
 port, `IsWaiting`) and `WT` is the only one here without an installed field.
 
 - **Conditions.** `FO 1` holds when the PC is the NPC's leader (also while it waits), `FO 0` when it is not; `WT 1` when the NPC is jilted, `WT 0` when it is not. Another operand is outside the subset
-  (the source passes it untested), a `+` sign is damage; a field is a conjunction, as for every condition. A throwing port fails the conversation (`QueryException`).
+  (the source passes it untested); a field is a conjunction, as for every condition. A throwing port fails the conversation (`QueryException`).
 - **Actions.** `WA` makes a following NPC wait, `LV` forces it out of the party (not jilted), `SO` and `SC` set and clear its spread-out flag (`SO` that newly sets the flag also starts the spread-out goal 69 toward the hero on a follower the shown map's AI host runs, as the original does right after the bit through 0x436960: the port's `spreadOutStarted` callback, the viewer's `SpreadOutStart` hook; a flag already set starts nothing; ARC-SCRIPT-1135, CF4, CF6). They take no operand: a number after the code is outside
   the subset (the rule of `FP`). Each is recorded as a `CompanionCommand` in field order; none ends the string early, so the reply's hostile check still follows (HR2). A rejection fails the
   conversation (`CommandRejected`), a thrown exception is `CommandIndeterminate`.
@@ -396,7 +398,7 @@ With the optional `IDialogCounterPort` (`DialogConversationPorts.Counters`) Play
 `UnsupportedOperation`.
 
 - **Rules.** The NPC's dialog attachment holds four byte counters. As a condition `LC i v` holds when counter i equals v (so a v outside 0..255 never holds); as an action it stores the low eight bits of v
-  in counter i, keeping the others. The index wraps onto counter i modulo 4 as the source's shift count does (index 4 is counter 0, a negative index counts from the end; ARC-DEV-228); a second operand left out reads 0; a `+` sign is damage. A field is a
+  in counter i, keeping the others. The index wraps onto counter i modulo 4 as the source's shift count does (index 4 is counter 0, a negative index counts from the end; ARC-DEV-228); a second operand left out reads 0. A field is a
   conjunction; the action is recorded as a `CounterWriteCommand` in field order and does not end the string.
 - **Port.** `Read(query)` answers 0..255 (anything else is `InvalidQueryResult`; a throwing query is `QueryException`); `Execute(command)` as for every action port. The AREA conversation state is the port: its
   counters are the speaker's dialog counters in the session (`AreaScriptHost.CountersProperty`, beside the local flags), the loaded attachment's when the session holds none; a value equal to the loaded
@@ -409,7 +411,7 @@ With the optional `IDialogCollegePort` (`DialogConversationPorts.Colleges`) Play
 `UnsupportedOperation`. `SC` as an action is the companion port's (spread-out clear) and is not touched.
 
 - **Rule.** The PC's rank in college n (0..5) against v: above 0 the rank must be at least v, at 0 or below at most −v, so `SC n 0` holds only at rank 0 (unlike the stat conditions, whose threshold 0 always holds).
-  The second operand is optional and reads 0. A college beyond 0..15 is outside the subset; a negative college, a `+` sign and the most negative number are damage.
+  The second operand is optional and reads 0. A college beyond 0..15 is outside the subset; a negative college and the most negative number are damage.
 - **Port.** `Rank(query)` answers the rank or null (then `InvalidQueryResult`; a throwing port is `QueryException`). `SessionDialogCollegePort` reads the session hero's spell book (`QueryHeroSpellBook`); the AREA
   conversation host offers it with a session hero.
 - **Installed data.** `SC` appears in 158 Player condition fields; all parse. Both rule settings behave the same.
@@ -419,7 +421,7 @@ With the optional `IDialogCollegePort` (`DialogConversationPorts.Colleges`) Play
 With the optional `IDialogFollowerNamePort` (`DialogConversationPorts.FollowerNames`) Player conditions admit `PA n` and with the optional `IDialogKillPort` (`DialogConversationPorts.Kill`) the actions admit `NK`
 ([PN1–PN5](../research/ledger/scripts.md#dialog-follower-name-and-kill-arc-dev-227)); without a port the code is `UnsupportedOperation`.
 
-- **`PA n`.** Holds when some direct follower of the PC that is not mind-controlled has the name number |n|; a negative n holds when none has (`-0` is 0). The operand is required, a `+` sign and the most
+- **`PA n`.** Holds when some direct follower of the PC that is not mind-controlled has the name number |n|; a negative n holds when none has (`-0` is 0). A missing operand reads 0; the most
   negative number are damage. `HasFollowerNamed(query)` answers the whole search; a throwing port is `QueryException`. `SessionDialogFollowerNamePort` walks `QueryParty().Followers` and asks the host for each follower's
   name number and mind-controlled flag, stopping at the first match; the viewer reads them from the stored record (`AreaInventoryHost.FollowerNameFacts`), and a follower it cannot read throws.
 - **`NK`.** A `KillNpcCommand` on the dialog's NPC, in field order, in replies and NPC lines; the talk is not ended and the later fields run. No operand (a number after it is outside the subset). `Applied` or `Rejected`
@@ -884,8 +886,8 @@ instance identities of the selected Virgil chain are in the
   (`randomize=true`) skips the entry effects in the source; it is not a retry
   recipe for a failed command.
 - Operand scans (0x4167C0 second operand, 0x415BA0 action integers): permissive
-  `atoi` plus a digit/whitespace scan, not a safe expression grammar; strict
-  byte admission is project policy.
+  `atoi` plus a digit/whitespace scan; followed byte for byte since
+  ARC-SCRIPT-5413 (DSC1–DSC3).
 - GF (query 0x4150D0, action 0x415BA0, owner 0x444CF0/0x444D20): two operands,
   bit index and compare/write value; a world-global bit, not PC- or
   attachment-local. The source setter does not itself validate boolean or bounds.

@@ -118,11 +118,11 @@ public sealed class DialogRumorConditionTests
             StartWith(document, 8, false, rumors).Options.Select(o => o.Text).ToArray());
         Assert.AreEqual(0, rumors.Queries.Count, "an out-of-range number never reaches the port");
         Assert.AreEqual(0, rumors.QuelledQueries.Count);
-        // A '+' sign is invalid (the grammar's policy); a stray second operand is outside the subset (ARC-SKILLS-004).
-        Assert.AreEqual(DialogConversationFailureKind.InvalidOperation,
-            StartWith(Read(Record("10", "?") + Record("11", "x", iq: "1", condition: "RU +1500", response: "0")), 8, false, new Rumors()).Failure!.Kind);
-        Assert.AreEqual(DialogFrontierKind.UnsupportedOperation,
-            StartWith(Read(Record("10", "?") + Record("11", "x", iq: "1", condition: "RQ 1500 1", response: "0")), 8, false, new Rumors()).Frontier!.Kind);
+        // A '+' sign is atoi's and a stray second number is skipped.
+        Assert.IsNull(
+            StartWith(Read(Record("10", "?") + Record("11", "x", iq: "1", condition: "RU +1500", response: "0")), 8, false, new Rumors()).Failure);
+        Assert.IsNull(
+            StartWith(Read(Record("10", "?") + Record("11", "x", iq: "1", condition: "RQ 1500 1", response: "0")), 8, false, new Rumors()).Frontier);
         foreach (var condition in new[] { "RU 1500", "RQ 1500" })
         {
             var conversation = StartWith(Read(Record("10", "?") + Record("11", "x", iq: "1", condition: condition, response: "0")), 8, false, new Rumors { Throw = true });
