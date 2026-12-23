@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 from tools.local_dev import tidy
+from tools.steamwoven_ui import image_archive
 
 
 def git(cwd, *args):
@@ -309,6 +310,21 @@ class TaskAndScratchTests(unittest.TestCase):
         self.assertEqual(self.task(strict=True)[0], 0)
         self.row("B", "final", "final/plate.b.png")  # accepted after all
         self.refused("masters/plate.b.png is not in")
+
+    def test_playbook_step_with_the_archive_tool(self):
+        """The rows image_archive.py really writes: the accepted master placed and registered, the rejected one archived."""
+        self.candidate({"plate.a.png": "A", "plate.b.png": "B"})
+        self.refused("masters/plate.a.png is not in", "masters/plate.b.png is not in")
+        put(self.shared / "plate.a.png", "A")
+        task = "ARC-UI-1"
+        (self.work / "T1").rename(self.work / task)
+        mine = self.work / task / "masters"
+        with image_archive.writing(self.archive) as registry:
+            image_archive.register_pipeline(registry, task, [self.shared / "plate.a.png"], status="final")
+            image_archive.add_file(registry, task, mine / "plate.b.png", kind="master", status="rejected")
+        code, lines = self.task(task, apply=True, strict=True)
+        self.assertEqual(code, 0, lines)
+        self.assertFalse((self.work / task).exists())
 
     def test_archive_rows_that_prove_nothing(self):
         self.candidate({"plate.b.png": "B"})
