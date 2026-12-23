@@ -184,7 +184,7 @@ public static class SteamLibraries
     /// <c>dosdevices</c>; null for anything else (a network or relative path, a parent segment, no such drive).</summary>
     private static string? InBottle(string bottle, string path)
     {
-        if (path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] is not ('\\' or '/')) return null;
+        if (!OnDrive(path)) return null;
         var parts = path[3..].Split('\\', '/').Where(part => part.Length > 0).ToArray();
         if (parts.Any(part => part is "." or ".." || part.Contains(':'))) return null;
         try
@@ -200,8 +200,12 @@ public static class SteamLibraries
     /// <summary>A full path on this machine without a parent segment; a network path is none, since asking for it can stall the start.</summary>
     private static bool Local(string? path)
         => !string.IsNullOrWhiteSpace(path) && path.Length <= GameFolderLocator.MaxPathLength && !path.Any(char.IsControl)
-           && Path.IsPathFullyQualified(path) && !path.StartsWith("//", StringComparison.Ordinal) && !path.StartsWith(@"\\", StringComparison.Ordinal)
+           && Path.IsPathFullyQualified(path) && (OperatingSystem.IsWindows() ? OnDrive(path) : !path.StartsWith("//", StringComparison.Ordinal))
            && !path.Split('\\', '/').Contains("..");
+
+    /// <summary>A Windows path from a drive's root (<c>C:\</c> or <c>c:/</c>); a network or device path in any spelling is none.</summary>
+    internal static bool OnDrive(string path)
+        => path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is ('\\' or '/');
 
     private static bool PathFailure(Exception error)
         => error is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException or NotSupportedException;

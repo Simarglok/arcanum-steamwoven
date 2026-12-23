@@ -121,6 +121,14 @@ public sealed class SteamLibrariesTests
     }
 
     [TestMethod]
+    public void Only_a_path_from_a_drive_root_is_a_local_windows_path()
+    {
+        foreach (var path in new[] { "c:/program files (x86)/steam", @"D:\", @"E:\Games" }) Assert.IsTrue(SteamLibraries.OnDrive(path), path);
+        foreach (var path in new[] { @"\\server\share", @"\/server\share", @"/\server\share", @"\??\UNC\server\share", @"\\?\C:\x", "C:", "C:x", "1:/x", "" })
+            Assert.IsFalse(SteamLibraries.OnDrive(path), path);
+    }
+
+    [TestMethod]
     public void A_bottle_maps_its_drives_to_this_machine()
     {
         if (OperatingSystem.IsWindows()) Assert.Inconclusive("bottles are a macOS layout");
