@@ -132,7 +132,7 @@ public sealed class AreaRestFlow(IAreaRestLive live, AreaBedOccupancy occupancy)
         live.PressedButton(button, run, spellsEnded);
     }
 
-    /// <summary>One frame on the host clock: a due step jumps an hour, heals and tests the end (SWB9), and only then the events of that hour fire, also when the step ended the rest (0x45B370, ledger VH16); the cover follows the fade.</summary>
+    /// <summary>One frame on the host clock: a due step jumps an hour, heals and tests the end (SWB9), and only then the events of that hour fire, also when the step ended the rest (ledger VH16); the cover follows the fade.</summary>
     public void Tick()
     {
         var now = live.NowMs;
