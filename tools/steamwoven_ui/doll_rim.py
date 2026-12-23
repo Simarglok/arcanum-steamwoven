@@ -552,8 +552,12 @@ def read_original(frames: Path) -> pngio.Image:
 
 
 def build(masters: Path, frames: Path, out: Path, only: set[str] | None = None) -> list[str]:
-    out.mkdir(parents=True, exist_ok=True)
+    if out.resolve() == masters.resolve():
+        raise ValueError("--out is the folder of the cut masters: give another one, the cut masters are needed for every later run")
+    if (masters / f"{SMALL_ID}.png").exists():
+        raise ValueError(f"--masters holds {SMALL_ID}, so its frames are this tool's own output: a rim is re-ruled once; cut them again with window_parts.py into an empty folder")
     original = read_original(frames)
+    out.mkdir(parents=True, exist_ok=True)
     done: dict[str, pngio.Image] = {}
     cut: dict[str, pngio.Image] = {}
     for part in PARTS:

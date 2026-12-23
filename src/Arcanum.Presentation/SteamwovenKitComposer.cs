@@ -289,7 +289,7 @@ public static class SteamwovenKitTable
     /// </summary>
     public static IReadOnlyList<(string Id, float X, float Y)> HeroDollParts(bool heroDoll) => heroDoll ? HeroDollPlaces : [];
 
-    /// <summary>ARC-UI-5443: the top of the full-size doll's frame and of its corner frames in window units, in the own inventory too: the original's 101 and 311 and the hair (under half a device pixel) by which the kit's windows, whose corner
+    /// <summary>ARC-UI-5443: the top of the full-size doll's frame and of its corner frames in window units, in the own inventory too: the original's 101 and 311 and the hair (0.15 and 0.04 unit, about half a device pixel at most, at 3840 x 2160) by which the kit's windows, whose corner
     /// is rounded to a whole device pixel, would draw their rims off the original's rows at 2560 x 1440 and 1024 x 768.</summary>
     public const float DollFrameY = 101.15f, DollCornerY = 311.04f;
 

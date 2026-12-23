@@ -147,6 +147,16 @@ class DollRimTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "358 x 400"):
                 doll_rim.read_original(Path(folder))
 
+    def test_the_tool_s_own_output_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            masters = Path(folder, "masters")
+            masters.mkdir()
+            with self.assertRaisesRegex(ValueError, "folder of the cut masters"):
+                doll_rim.build(masters, Path(folder), masters)
+            pngio.write(masters / f"{doll_rim.SMALL_ID}.png", pngio.Image.blank(6, 6))
+            with self.assertRaisesRegex(ValueError, "re-ruled once"):
+                doll_rim.build(masters, Path(folder), Path(folder, "out"))
+
 
 if __name__ == "__main__":
     unittest.main()
