@@ -21,7 +21,8 @@ def trx(results: list[tuple[str, str, str]], error: str = "") -> str:
                     for i, (name, *_) in enumerate(results))
     rows = "".join(f'<UnitTestResult testId="{i}" testName="M" outcome="{outcome}"><Output><ErrorInfo><Message>{message}</Message>'
                    f'</ErrorInfo></Output></UnitTestResult>' for i, (_, outcome, message) in enumerate(results))
-    info = f'<ResultSummary><RunInfos><RunInfo outcome="Error"><Text>{error}</Text></RunInfo></RunInfos></ResultSummary>' if error else ""
+    info = f'<RunInfos><RunInfo outcome="Error"><Text>{error}</Text></RunInfo></RunInfos>' if error else ""
+    info = f'<ResultSummary outcome="Completed">{info}</ResultSummary>'
     return f'<TestRun xmlns="{TRX}"><Results>{rows}</Results><TestDefinitions>{tests}</TestDefinitions>{info}</TestRun>'
 
 
@@ -62,13 +63,12 @@ class ScriptTests(unittest.TestCase):
             done = subprocess.run(["/bin/sh", "-c", data_checks.RUN, "x", str(fake), folder, "Good", "Broken"], capture_output=True, text=True)
             self.assertEqual(done.returncode, 1)
             self.assertIn("red", done.stdout)
-            self.assertTrue(data_checks.part_passed(Path(folder) / "part1.exit"))
-            self.assertFalse(data_checks.part_passed(Path(folder) / "part2.exit"))
+            self.assertEqual([data_checks.part_exit(Path(folder) / f"part{n}.exit") for n in (1, 2, 3)], ["0", "1", "none"])
 
 
 class VerdictTests(unittest.TestCase):
     def go(self, change: dict[str, tuple[str, str]] | None = None, *, known=(), is_open=lambda number: True, drop: str = "",
-           error: str = "", code: int | None = None, game: bool = True) -> tuple[int, str]:
+           error: str = "", code: int | None = None, ends: str | None = None, game: bool = True) -> tuple[int, str]:
         """Runs `execute` over fake result files: every class passes but the ones `change` names."""
         change = change or {}
         said: list[str] = []
@@ -82,7 +82,8 @@ class VerdictTests(unittest.TestCase):
                 rows = [(name, *change.get(name, ("Passed", ""))) for name in names]
                 (out / f"part{number}.trx").write_text(trx(rows, error if number == 1 else ""))
                 red = any(outcome == "Failed" for _, outcome, _ in rows)
-                (out / f"part{number}.exit").write_text(str(code if code is not None else int(red)))
+                if ends != "":
+                    (out / f"part{number}.exit").write_text(ends or str(code if code is not None else int(red)))
             return code if code is not None else int(any(outcome == "Failed" for outcome, _ in change.values()))
 
         with tempfile.TemporaryDirectory() as folder:
@@ -126,10 +127,17 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(code, data_checks.FAIL)
         self.assertIn("#5416 is closed", text)
 
-    def test_an_unreadable_issue_state_keeps_the_entry_and_says_so(self) -> None:
+    def test_an_unreadable_issue_state_is_not_a_known_failure(self) -> None:
         code, text = self.go({"DeadEndsRealDataTests": ("Failed", "two cells")}, known=[RED], is_open=lambda number: None)
-        self.assertEqual(code, data_checks.PASS)
-        self.assertIn("state could not be read", text)
+        self.assertEqual(code, data_checks.FAIL)
+        self.assertIn("the state of #5416 could not be read", text)
+
+    def test_a_part_killed_after_its_results_is_not_hidden_by_a_known_failure(self) -> None:
+        red = {name: ("Failed", "two cells") for name in ("DeadEndsRealDataTests",)}
+        for ends in ("137", ""):
+            code, text = self.go(red, known=[RED], ends=ends)
+            self.assertEqual(code, data_checks.FAIL, text)
+            self.assertIn(f"exit {ends or 'none'}, its results say 1", text)
 
     def test_a_known_test_that_passes_asks_for_its_entry_to_be_dropped(self) -> None:
         code, text = self.go(known=[RED])
@@ -139,16 +147,16 @@ class VerdictTests(unittest.TestCase):
     def test_skipped_missing_and_broken_runs_are_not_passes(self) -> None:
         for name, options, part in (("skipped", {"change": {"DeadEndsRealDataTests": ("NotExecuted", "DAT_ROOT")}}, "not checked (NotExecuted)"),
                                     ("missing", {"drop": "DeadEndsRealDataTests"}, "DeadEndsRealDataTests: no result"),
-                                    ("aborted", {"error": "The active test run was aborted. Test host process crashed"}, "is not complete"),
-                                    ("unexplained", {"code": 1}, "no result says why")):
+                                    ("aborted", {"error": "Der Testlauf wurde abgebrochen."}, "is not complete"),
+                                    ("unexplained", {"code": 1}, "its results say 0")):
             with self.subTest(name):
                 code, text = self.go(**options)
                 self.assertEqual(code, data_checks.FAIL, text)
                 self.assertIn(part, text)
 
     def test_a_cut_off_run_keeps_its_exit(self) -> None:
-        for code in (run_queue.TIMEOUT_EXIT, 143):
-            self.assertEqual(self.go(code=code)[0], code)
+        for code, shown in ((run_queue.TIMEOUT_EXIT, run_queue.TIMEOUT_EXIT), (143, 143), (-9, 137), (125, 125)):
+            self.assertEqual(self.go(code=code)[0], shown)
 
 
 class KnownFileTests(unittest.TestCase):

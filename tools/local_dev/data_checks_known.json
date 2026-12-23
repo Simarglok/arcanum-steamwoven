@@ -13,19 +13,19 @@
   },
   {
     "test": "QuestScenarioHeroShotRealDataTests.The_arrow_flies_and_a_hit_strikes_on_arrival",
-    "symptom": "the hit struck its target on arrival \\(Obstruction ",
+    "symptom": "the hit struck its target on arrival \\(Obstruction wall:243, ",
     "task": "ARC-WORLD-5416",
     "since": "2026-12-23"
   },
   {
     "test": "QuestScenarioNpcResidentRealDataTests.Route_npcs_of_the_town_start_walks_and_keep_their_cells_over_a_load",
-    "symptom": "after the load every recorded NPC stands on its saved cell",
+    "symptom": "stands on its saved cell; off: CellCoord \\{ X = 90234, Y = 84127 \\} not CellCoord \\{ X = 90233, Y = 84126 \\} CellCoord \\{ X = 90223, Y = 84114 \\} not CellCoord \\{ X = 90224, Y = 84115 \\}\\s+expected: 0\\s",
     "task": "ARC-WORLD-5416",
     "since": "2026-12-23"
   },
   {
     "test": "QuestScenarioRouteBarrelRealDataTests.A_click_on_a_barrel_walks_next_to_it_and_opens_the_search_from_any_start",
-    "symptom": "ended at CellCoord \\{ X = 28, Y = 32 \\}",
+    "symptom": "the search of the barrel at CellCoord \\{ X = 18, Y = 26 \\} opened from CellCoord \\{ X = 44, Y = 37 \\}, the hero ended at CellCoord \\{ X = 28, Y = 32 \\}",
     "task": "ARC-WORLD-5416",
     "since": "2026-12-23"
   },

@@ -8,7 +8,7 @@ merge gate: docs/workflow/completability-checks.md#the-regular-run-arc-dev-5365)
 One place in the dotnet queue: the test project is built once, then PARTS test processes run side by side, each with its own classes.
 The verdict is read from the tests' result files, never from the exit code alone. It is a FAIL when a test fails, when a selected class or
 part left no result, or when a test was skipped. A failure listed in data_checks_known.json (test, symptom, task) is reported as KNOWN
-and does not fail the run, but only while the issue of its task is open and the message shows the symptom. Without an installed game the
+and does not fail the run, but only while GitHub says the issue of its task is open and the message shows the symptom. Without an installed game the
 command prints NOT RUN and exits NOT_RUN_EXIT: never a pass.
 
     ./arcanum smoke data-checks
@@ -69,7 +69,7 @@ DEFAULT_SECONDS = 8.0
 DETAIL_CHARACTERS = 300
 TASK = re.compile(r"^ARC-[A-Z]+-(\d+)$")
 RUN = ('dotnet="$1"; out="$2"; shift 2; '
-       f'"$dotnet" build {PROJECT} -v q --nologo || exit $?; '
+       f'"$dotnet" build {PROJECT} -v q --nologo || exit 1; '
        'n=0; pids=""; for filter in "$@"; do n=$((n+1)); '
        f'( "$dotnet" test {PROJECT} --no-build --filter "$filter" -v q --nologo --results-directory "$out" '
        '--logger "trx;LogFileName=part$n.trx" --logger "console;verbosity=minimal" > "$out/part$n.log" 2>&1; '
@@ -165,16 +165,21 @@ def read_results(path: Path) -> tuple[list[Result], str | None]:
     for entry in tree.iterfind(".//t:UnitTestResult", space):
         message = entry.findtext(".//t:ErrorInfo/t:Message", "", space)
         results.append(Result(f"{owner.get(entry.get('testId'), '?')}.{entry.get('testName', '?')}", entry.get("outcome", "?"), message))
-    errors = [info.findtext("t:Text", "", space) for info in tree.iterfind(".//t:RunInfo", space) if info.get("outcome") == "Error"]
-    aborted = next((text for text in errors if "abort" in text.lower() or "crash" in text.lower()), None)
-    return results, short(aborted) if aborted else None
+    # A failed assertion leaves no run error, so any (an abort, a crash, a lost adapter), in whatever language, means a cut-off part.
+    for info in tree.iterfind(".//t:RunInfo", space):
+        if info.get("outcome") == "Error":
+            return results, "the test run reports an error: " + short(info.findtext("t:Text", "", space))
+    summary = tree.find("t:ResultSummary", space)
+    ended = summary.get("outcome", "none") if summary is not None else "none"
+    return results, None if ended in ("Completed", "Failed") else f"the result file's summary is {ended}"
 
 
-def part_passed(path: Path) -> bool:
+def part_exit(path: Path) -> str:
+    """The exit the part's shell wrote, "none" when it was cut off before it could."""
     try:
-        return path.read_text(encoding="utf-8").strip() == "0"
+        return path.read_text(encoding="utf-8").strip() or "none"
     except OSError:
-        return False
+        return "none"
 
 
 def short(text: str) -> str:
@@ -215,9 +220,11 @@ def judge(results: Sequence[Result], wanted: Sequence[str], known: Sequence[Know
                 states[entry.issue] = is_open(entry.issue)
             if states[entry.issue] is False:
                 findings.append(f"{result.test}: #{entry.issue} is closed but the test still fails: {short(result.message)}")
+            elif states[entry.issue] is None:
+                findings.append(f"{result.test}: the state of #{entry.issue} could not be read, so the failure is not taken as known: "
+                                + short(result.message))
             else:
-                notes.append(f"KNOWN {result.test}: {entry.task} (since {entry.since}"
-                             + ("" if states[entry.issue] else "; its state could not be read") + ")")
+                notes.append(f"KNOWN {result.test}: {entry.task} (since {entry.since})")
     seen = {result.test.split(".", 1)[0] for result in results}
     findings += [f"{name}: no result, the class did not run" for name in wanted if name not in seen]
     ran = {re.split(r"[ (]", result.test, maxsplit=1)[0] for result in results}
@@ -242,15 +249,18 @@ def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], Non
     out = Path(tempfile.mkdtemp(prefix="arcanum-data-checks-"))
     try:
         code = runner("dotnet", command(root, out, groups, environ), label=STEP, quiet=True)
-        if code == run_queue.TIMEOUT_EXIT or code >= 128:
+        if code not in (0, 1):  # the script ends with 0 or 1; anything else is a stop, a timeout or the queue's own refusal
+            code = 128 - code if code < 0 else code  # a shell killed by signal N comes back as -N
             say(f"FAIL the run was cut off (exit {code}); nothing is judged")
             return code
         results, findings = [], []
         for number, group in enumerate(groups, 1):
             found, broken = read_results(out / f"part{number}.trx")
             results += found
-            if not broken and not part_passed(out / f"part{number}.exit") and not any(result.outcome == "Failed" for result in found):
-                broken = "its test process failed but no result says why"
+            ended = part_exit(out / f"part{number}.exit")
+            expected = "1" if any(result.outcome == "Failed" for result in found) else "0"  # `dotnet test`: 1 only for failed tests
+            if not broken and ended != expected:
+                broken = f"its test process ended with exit {ended}, its results say {expected}"
             if broken:
                 findings.append(f"part {number} ({len(group)} classes) is not complete: {broken}")
     finally:

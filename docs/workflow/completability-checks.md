@@ -26,10 +26,10 @@ one `dotnet` place of the launch queue: one build, then three test processes sid
 
 - **Data.** `DAT_ROOT` when it is set, else the installed game where the package smoke looks for it. Without one the command prints `DATA-CHECKS NOT RUN` and exits 3: not a pass. The caller's `ARC_*`
   switches (such as `ARC_PINS_WRITE`) are dropped.
-- **Verdict.** Read from the result files: a failed test, a skipped (inconclusive) test, a class without a result and an aborted test process each print `DATA-CHECKS FINDING ...` with the test and its
+- **Verdict.** Read from the result files: a failed test, a skipped (inconclusive) test, a class without a result and a test process whose exit does not fit its results (a crash, a kill) each print `DATA-CHECKS FINDING ...` with the test and its
   message and fail the run (exit 1). For a pinned check the message names the added, lost or changed pin line.
 - **Known failures.** `tools/local_dev/data_checks_known.json` lists tests that are red on main: `test` (`Class.Method`), `symptom` (a regular expression its message shows), `task` and `since`. Such a
-  failure prints `KNOWN` and does not fail the run, and every other failure still does. The entry does not apply when the message lacks the symptom or when the issue of its task is closed. A listed
+  failure prints `KNOWN` and does not fail the run, and every other failure still does. The entry does not apply when the message lacks the symptom, or unless GitHub says that the issue of its task is open (closed or unreadable counts as a finding). A listed
   test that passes prints `STALE`: the PR that repairs it drops its entry.
 - **Place: `./arcanum daily`** ([daily package build](packaging.md#daily-package-build-arc-dev-062)), not the merge gate. Measured on 2026-12-23 with other lanes' runs beside it: the three
   generated checks take 57 s of test time (quest states 10 s, dialog walk 20 s, dead ends 26 s), the 47 scenario classes 27 min 40 s; the whole command, in three parts, 14 min 40 s with the build. A
