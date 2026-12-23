@@ -224,8 +224,8 @@ steps, minus the card) that runs `steamwoven-hd`
     `--apply`: it names each picture that is not there. For each named picture: the owner accepted it, then place it as
     under *Accepted results* (that step was missed); the owner did not accept it, then keep it in the archive with
     `image_archive.py add <TASK> FILE --kind master --status rejected` (`intermediate` does not pass); it is an old copy
-    of a shared master another task has replaced since, then leave the shared one alone (the tool finds the old one in that task's
-    `backup-pre-*` by itself; when it is named all the same, add it as `rejected` too with `--note "replaced by <TASK>"`).
+    of a shared master another task has replaced since, then leave the shared one alone and add the
+    old copy as `rejected` too, with `--note "replaced by <THAT TASK>"`.
     When only a baked picture is named, `FILE` is that master, taken from where it was made. Never mark an accepted
     picture `rejected` to pass the check. A file it calls "not recognised" is moved out of the set to
     where it belongs, or the folder stays and the report says why. A `backup*` folder or file inside `work/<TASK>` is moved to

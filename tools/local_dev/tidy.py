@@ -303,6 +303,10 @@ def _plain_file(path: Path) -> bool:
     return path.is_file() and not path.is_symlink()
 
 
+def _same_file(path: Path, other: Path) -> bool:
+    return _plain_file(other) and _sha256(path) == _sha256(other)
+
+
 def _shared_masters(main: Path) -> dict[str, str]:
     """Content hash -> name of every picture of the shared masters/; empty when the folder is not a plain one."""
     root = main / MASTERS_REL
@@ -335,17 +339,6 @@ def _archived_rejected(main: Path, task: str) -> set[str]:
     return held
 
 
-def _replaced_backup(main: Path, task: str, digest: str, name: str) -> str | None:
-    """The backup-pre-<OTHER TASK>/ that holds this content under this file name: a shared master that task replaced."""
-    for folder in sorted((main / "local/steamwoven-ui").glob("backup-pre-*")):
-        if folder.is_symlink() or not folder.is_dir() or folder.name == f"backup-pre-{task}":
-            continue
-        for f in _walk_files(folder):
-            if f.name == name and _plain_file(f) and _sha256(f) == digest:
-                return folder.name
-    return None
-
-
 def _manifest_parts(folder: Path) -> dict[str, dict] | None:
     """File name -> part row of a baked step folder's manifest.json; None when it is no manifest of bake.py."""
     try:
@@ -361,12 +354,11 @@ def judge_candidates(main: Path, task: str, target: Path, sets: list[Path]) -> t
     """ARC-DEV-5388: (why the candidate sets of a task may not go, the pictures that go without being in the shared masters/).
     No refusal means nothing accepted would be lost.
 
-    Compared by content, never by name. A master passes when the shared masters/ holds it, when the task's archive
-    holds it as rejected, or when it is the old copy of a shared master that another task replaced (_replaced_backup). A baked picture passes when it is the one its step manifest names and its
+    Compared by content, never by name. A master passes when the shared masters/ holds it, or when the task's archive
+    holds it as rejected. A baked picture passes when it is the one its step manifest names and its
     master (and step picture) passes. Any other file is not recognised and refuses."""
     shared = _shared_masters(main)
     names = set(shared.values())
-    shared_records = {_sha256(f) for f in _walk_files(main / MASTERS_REL / "steps") if f.suffix == ".json" and _plain_file(f)} if shared else set()
     rejected = _archived_rejected(main, task)
     problems: list[str] = []
     notes: dict[str, str] = {}
@@ -377,10 +369,6 @@ def judge_candidates(main: Path, task: str, target: Path, sets: list[Path]) -> t
             return
         if digest in rejected:
             notes[digest] = f"{rel} goes: the task's archive holds it as rejected"
-            return
-        backup = _replaced_backup(main, task, digest, Path(name).name) if name in names else None
-        if backup:
-            notes[digest] = f"{rel} goes: an old copy of {MASTERS_REL}/{name}, replaced since (kept in {backup}/)"
             return
         missing.add(digest)
         why = f"differs from {MASTERS_REL}/{name}" if name in names else f"is not in {MASTERS_REL}/"
@@ -421,8 +409,8 @@ def judge_candidates(main: Path, task: str, target: Path, sets: list[Path]) -> t
                     judge(_sha256(path), rel, path.relative_to(folder).as_posix())
                 elif not (path.suffix == ".json" and here.parent.name == "steps" and _plain_file(path.with_suffix(".png"))):
                     problems.append(f"{rel} is not a picture of a kit set: not recognised")
-                elif _sha256(path.with_suffix(".png")) in shared and _sha256(path) not in shared_records:
-                    problems.append(f"{rel}, the record of a shared step picture, is not in {MASTERS_REL}/steps/")
+                elif _sha256(path.with_suffix(".png")) in shared and not _same_file(path, main / MASTERS_REL / "steps" / here.name / name):
+                    problems.append(f"{rel}, the record of a shared step picture, is not {MASTERS_REL}/steps/{here.name}/{name}")
     if len(problems) > SHOWN_REFUSALS:
         problems[SHOWN_REFUSALS:] = [f"... and {len(problems) - SHOWN_REFUSALS} more"]
     if problems:

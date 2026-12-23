@@ -267,6 +267,7 @@ class TaskAndScratchTests(unittest.TestCase):
         put(self.shared / "plate.a.png", "A")
         put(self.shared / "renamed.png", "B")  # the content counts, not the name
         put(self.shared / "steps/x1-3/plate.a.png", "A3")
+        put(self.shared / "steps/x2-3/plate.a.json", "{}")  # the records of one part are alike in every step
         self.refused("masters/steps/x1-3/plate.a.json, the record")
         put(self.shared / "steps/x1-3/plate.a.json", "{}")
         code, lines = self.task(strict=True)
@@ -334,19 +335,13 @@ class TaskAndScratchTests(unittest.TestCase):
         self.assertEqual(code, 0, lines)
         self.assertFalse((self.work / task).exists())
 
-    def test_old_copy_of_a_replaced_master_goes(self):
+    def test_old_copy_of_a_replaced_master_needs_an_archive_row(self):
         self.candidate({"plate.c.png": "old"})
         put(self.shared / "plate.c.png", "new")
-        ui = self.main / "local/steamwoven-ui"
-        put(ui / "backup-pre-T1/plate.c.png", "old")  # the task's own backup proves nothing
-        put(ui / "backup-pre-T2/masters/other.png", "old")
-        put(ui / "backup-pre-T2/masters/plate.c.png", "older")
+        put(self.main / "local/steamwoven-ui/backup-pre-T2/masters/plate.c.png", "old")  # shared once; it may be accepted again
         self.refused("masters/plate.c.png differs from")
-        put(ui / "backup-pre-T3/masters/plate.c.png", "old")
-        code, lines = self.task(apply=True, strict=True)
-        self.assertEqual(code, 0, lines)
-        self.assertIn("(kept in backup-pre-T3/)", "\n".join(lines))
-        self.assertTrue((ui / "backup-pre-T3/masters/plate.c.png").exists())
+        self.row("old", "rejected", "master/plate.c.png")
+        self.assertEqual(self.task(apply=True, strict=True)[0], 0)
 
     def test_archive_rows_that_prove_nothing(self):
         self.candidate({"plate.b.png": "B"})
