@@ -165,6 +165,13 @@ public sealed class AreaAmbientTests
         Assert.AreEqual(new FrameClocks(1 + 13_000, 54_000_000 + 13_000 * 8 + 3_600_000, 54_000_000 + 13_000 * 8 + 3_600_000, 13_000 * 8),
             session.QueryFrameClocks());
         Assert.IsNull(AreaAmbientDriver.Create(Source(15), session, West).Events);
+        // ARC-WORLD-5400: the rest step's work runs before the events and finds the new hour's light selected (the stop applies it, SWB11).
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleScriptCall(session.Version, call, 60_000).Disposition);
+        var hour = driver.Selection.Hour;
+        var seen = (Hour: -1, Fired: -1);
+        Assert.IsFalse(driver.AdvanceMilliseconds(3_600_000, West, () => seen = (driver.Selection.Hour, world.At.Count)), "nothing changed the selection after it");
+        Assert.AreEqual((hour + 1, 2), seen);
+        Assert.AreEqual(3, world.At.Count);
     }
 
     [TestMethod]

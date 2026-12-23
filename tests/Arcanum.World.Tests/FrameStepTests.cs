@@ -208,6 +208,26 @@ public sealed class FrameStepTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => step.Run(-1));
     }
 
+    // ARC-WORLD-5400 (0x45B370, ledger VH16): only a caller that hands the rest of its real-time handler gets it run between the jump and the due events; a plain jump fires them at once.
+    [TestMethod]
+    public void A_jump_runs_the_handlers_rest_with_the_clocks_moved_and_before_the_due_events()
+    {
+        using var session = Create();
+        var world = new Calls(session);
+        var step = new FrameStep(session, world);
+        Call(session, 600_000);
+        var seen = -1L;
+        var report = step.Jump(3_600_000, () => { Assert.AreEqual(0, world.Ran.Count); seen = session.QueryFrameClocks().GameMs - Start; });
+        Assert.AreEqual((3_600_000L, 1, true), (seen, report.ScriptCallsRun, report.HourChanged));
+        Call(session, 600_000);
+        Assert.AreEqual(1, step.Jump(3_600_000).ScriptCallsRun, "a jump without one fires the event in the same call");
+
+        Call(session, 600_000);
+        Assert.ThrowsExactly<InvalidOperationException>(() => step.Jump(3_600_000, () => throw new InvalidOperationException()));
+        Assert.AreEqual(2, world.Ran.Count);
+        Assert.AreEqual(1, step.Run(1).ScriptCallsRun, "the events of a handler that threw stay due for the next frame");
+    }
+
     [TestMethod]
     public void A_refused_frame_throws_and_leaves_no_frame_open()
     {

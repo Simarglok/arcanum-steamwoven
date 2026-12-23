@@ -238,7 +238,9 @@ public sealed class FrameStep
     /// <summary>A time jump (TL26: the world-map step, a timed teleport, a wait; also while paused or in a round): one jump of
     /// <paramref name="gameMs"/> on game and animation time together (<see cref="GameSessionOwner.JumpClocks"/>), then the passes. Events
     /// that came due inside the jump fire once, late, as the original's time jump lets them. No frame is open and no participant runs.</summary>
-    public FrameStepReport Jump(long gameMs)
+    /// <param name="beforeEvents">ARC-WORLD-5400: the rest of the real-time handler that jumped (the rest step, 0x57B7F0): it runs with the clocks moved and before the passes, as the ping (0x45B370)
+    /// finishes a real-time handler before it walks the game and animation lists (TL20). Null: the passes follow the jump at once.</param>
+    public FrameStepReport Jump(long gameMs, Action? beforeEvents = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(gameMs);
         var hour = _session.QueryClockSnapshot().Hour;
@@ -246,6 +248,7 @@ public sealed class FrameStep
         var result = _session.JumpClocks(_session.QueryClockSnapshot().Token, gameMs);
         if (result.Disposition == ClockMutationDisposition.Rejected) throw new InvalidOperationException("FRAME_JUMP_" + result.Failure);
         if (result.Disposition == ClockMutationDisposition.Changed) tally.Steps++;
+        beforeEvents?.Invoke();
         Drain(tally);
         return Last = tally.Report(this, hour, 0);
     }
