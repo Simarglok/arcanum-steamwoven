@@ -513,6 +513,11 @@ and the known-failure list does not apply). The cost per PR is that one run, onl
 failed on main after a change to `AreaScriptFloat` because their project was then outside the root solution (#4301, #4303; ARC-DEV-4426 moved
 most of them into the root solution's World and Presentation test projects).
 
+#### Checks on the installed data (ARC-DEV-5365)
+
+`./arcanum smoke data-checks` (`tools/local_dev/data_checks.py`) runs the generated quest and dialog checks and the headless quest scenarios on the installed game through the `dotnet` queue; `./arcanum daily` runs it, `verify-pr`
+does not ask for it. Verdict, known failures and run times: [the regular run](completability-checks.md#the-regular-run-arc-dev-5365). Tests: `tools.local_dev.test_data_checks`.
+
 Tests: `python3 -B -m unittest tools.local_dev.test_smoke` (the stage names from the viewer, the per-PR and full plans,
 the settings folders and dropped variables, the start lines, the chain going on after a failure and ending on a failed
 build or a stopped run, the stage table, the grouping and the early error, the known failures file, the launcher command) and

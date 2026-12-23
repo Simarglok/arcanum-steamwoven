@@ -201,6 +201,10 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    queue's limit (the dotnet step's 45 minutes, counted from the start of the run, with the seconds it waited for its
    place first; in the smoke chain's log the last timeout and its own ticket), the daily's own limit of an unqueued step
    (30 minutes), or, with no queue line in the log, "cause unknown" (queue wait cannot be told from run time).
+   After them, `./arcanum smoke data-checks` ([the regular run](completability-checks.md#the-regular-run-arc-dev-5365),
+   ARC-DEV-5365): the generated quest and dialog checks and the headless quest scenarios on the installed game, which the
+   command finds itself. It is a check of the daily only, not a root check of a PR; a new finding, or no installed game, is
+   a failed check. The report lists its findings and its known failures.
 4. `./arcanum smoke complete` ([smoke runner](toolchain.md#smoke-runner-arc-dev-061), ARC-DEV-396): its viewer build
    (and the import, unless step 3's self-test left the project imported), the Crash Site smoke, the map batteries and
    then every stage the viewer accepts (about twenty processes; about 35 minutes of slot with the two long stages), and with
