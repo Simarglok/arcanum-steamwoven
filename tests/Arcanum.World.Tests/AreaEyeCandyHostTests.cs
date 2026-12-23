@@ -326,6 +326,36 @@ public sealed class AreaEyeCandyHostTests
         Assert.AreEqual(0, f.Host.LoopSounds().Count(), "a map change stops it");
     }
 
+    // ARC-MAGIC-5467 (ledger ES10): the hero's lasting eye candy on the next map: hidden and silent until its first step there, then the whole begin again, once, in the same slots.
+    [TestMethod]
+    public void A_lasting_eye_candy_begins_again_once_on_the_next_map_and_still_ends_with_its_spell()
+    {
+        using var f = new Fixture();
+        f.Entries[11] = new(0x1100, Fore | SpellEyeCandyFlags.Forever, 13015, 1, (1, 2, 3), 0);
+        f.Entries[10] = Sounding(0x1000, Fore, 100);
+        Assert.IsTrue(f.Host.Play(Hero, 11, 0, 7));
+        Assert.IsTrue(f.Host.Play("npc:left", 11, 0, 8));
+        f.Run(300);
+        f.Host.Play(Hero, 10, 0, 7);
+        f.Run(20);
+        var (held, light) = (f.Host.LoopSounds().Single(l => l.Owner == Hero), f.Host.Lights().Single(l => l.Owner == Hero));
+        Assert.IsTrue(f.Host.Shown().First(s => s.Owner == Hero).Eye.Frame > 0);
+        f.Host.LeaveMap();
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.PlaceActor(f.Session.Version, new(new(2), new(5, 5), Arcanum.Simulation.Movement.NeighborDirection.XPlus)).Disposition);
+        Assert.AreEqual((0, 0, 0), (f.Host.Shown().Count(), f.Host.LoopSounds().Count(), f.Host.Lights().Count()), "taken off with the old map");
+        Assert.AreEqual(0, f.Host.TakeSounds().Count, "a one-shot of the old map stays silent");
+        f.Run(40);
+        var shown = f.Host.Shown().Single();
+        Assert.AreEqual((Hero, held.Run, 11, 0, 7), (shown.Owner, shown.Handle, shown.Eye.Entry, shown.Eye.Frame, shown.Eye.Tag), "picture from its first frame, once");
+        Assert.AreEqual(held, f.Host.LoopSounds().Single());
+        Assert.AreEqual(light, f.Host.Lights().Single());
+        CollectionAssert.AreEqual(new[] { held.Run }, f.Host.TakeSoundCycles().ToArray(), "one begin");
+        f.Run(1000);
+        Assert.AreEqual(1, f.Host.Shown().Count());
+        Assert.AreEqual(1, f.Host.Remove(Hero, 11, 7, anyTag: false), "the spell's end finds it by its tag");
+        Assert.AreEqual((0, 0, 0, 0), (f.Runs, f.Host.Shown().Count(), f.Host.LoopSounds().Count(), f.Host.Lights().Count()));
+    }
+
     [TestMethod]
     public void A_one_shot_nobody_took_is_lost_with_the_runs()
     {

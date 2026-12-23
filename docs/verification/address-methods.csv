@@ -68,6 +68,7 @@ src/Arcanum.Godot/TerrainViewerAreaMainMenu.cs,RouteOptionsKey,exempt,host
 src/Arcanum.Godot/TerrainViewerAreaMapTransfer.cs,NoteScriptCreations,pending,
 src/Arcanum.Godot/TerrainViewerAreaMapTransfer.cs,QueueCreationNotice,pending,
 src/Arcanum.Godot/TerrainViewerAreaMapTransfer.cs,RunMapEnteredSteps,pending,
+src/Arcanum.Godot/TerrainViewerAreaNpcSheet.cs,SheetCycle,exempt,reference
 src/Arcanum.Godot/TerrainViewerAreaPanelArt.cs,HoverPortrait,pending,
 src/Arcanum.Godot/TerrainViewerAreaPanelArt.cs,ShownPortrait,exempt,host
 src/Arcanum.Godot/TerrainViewerAreaPickPocket.cs,ArmPickPocketFromBar,exempt,host

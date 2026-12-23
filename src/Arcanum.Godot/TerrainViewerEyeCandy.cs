@@ -206,17 +206,35 @@ public partial class TerrainViewerApp
         }
     }
 
-    /// <summary>The cast eye candies and the overlay runs go (a map change, a replaced session); a hovering object keeps its offset.</summary>
-    private protected void ClearEyeCandy(string why, bool keepRestoredOverlays = false)
+    /// <summary>
+    /// The casting goal's own eye candies go, and the drawn parts until the next step draws them again. ARC-MAGIC-5467 (ledger ES10): the overlay runs belong to the session, not to the window or the cast host: they go on across a window move and a
+    /// door change, and at a map change the session keeps the travellers' and ends the others; only a replaced session's are given up here.
+    /// </summary>
+    private protected void ClearEyeCandy(string why)
     {
-        var overlays = ShownEyeCandyHost?.Shown().Count() ?? 0;
-        // ARC-MAGIC-1280: the cast host of a loaded session is built after its first goal step, which built the overlay host for the runs the load restored: those runs are the session's own, not a replaced session's.
-        if (!(keepRestoredOverlays && ShownEyeCandyHost is not null)) _eyeCandyHost?.LoseAll();
-        if (_eyeCandies.Count == 0 && _eyeCandyBodies.Count == 0 && overlays == 0) return;
-        GD.Print($"ARC-MAGIC-017 eye-candy-clear count={_eyeCandies.Count + overlays} why={why}");
+        if (ShownEyeCandyHost is null) _eyeCandyHost?.LoseAll();
+        if (_eyeCandies.Count == 0 && _eyeCandyBodies.Count == 0) return;
+        GD.Print($"ARC-MAGIC-017 eye-candy-clear count={_eyeCandies.Count} why={why}");
         _eyeCandies.Clear(); _eyeCandyBodies = [];
         _canvas?.SetAreaMovingBodies(AreaMovingCommands());
     }
+
+    /// <summary>ARC-MAGIC-5467: the eye candy entries of the cast host's log nobody posted yet, before the host is replaced or its map left: a spell that ended just then still takes its looping eye candy off (an entry is taken once).</summary>
+    private void TakeUnpostedEyeCandy()
+    {
+        if (_spellCaster is not { } caster || !ReferenceEquals(caster.Owner, _areaSession)) return;
+        // Only this log's entries can come again.
+        _eyeCandyTakenEarly.IntersectWith(caster.Log);
+        foreach (var entry in caster.Log.Skip(_spellLogSeen).ToArray())
+        {
+            if (!_eyeCandyTakenEarly.Add(entry)) continue;
+            TakeEyeCandyEvent(entry);
+            if (entry.Kind == SpellCastEventKind.Freed) ShownEyeCandyHost?.ForgetRun(entry.Run);
+        }
+    }
+
+    // ARC-MAGIC-5467: the entries TakeUnpostedEyeCandy took before their post: the post leaves out their eye candy and their freed run (a run started since may hold its slot).
+    private readonly HashSet<SpellCastEvent> _eyeCandyTakenEarly = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Per frame: the cast eye candies' own timing steps with their goal; the overlay runs step on the animation clock inside the frame step. Here the ended cast ones go and the parts of both are drawn.</summary>
     private protected void ProcessAreaEyeCandy()
