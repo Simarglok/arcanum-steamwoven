@@ -54,23 +54,176 @@ public sealed class DialogItemTakePortTests
         Assert.AreEqual(3, owner.QueryHeroKit().Count);
     }
 
+    // ARC-SCRIPT-5456 (ledger TK5): the hero without the item, a follower with it.
     [TestMethod]
-    public void A_follower_holding_the_item_is_rejected_because_the_session_has_no_move_between_npcs()
+    public void The_first_item_of_the_first_follower_that_holds_one_goes_to_the_npc()
     {
         using var owner = Hero();
         Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "virgil").Disposition);
+        var hold = new SessionDialogItemHoldPort(owner, Pc, participant => participant == Npc ? "merchant" : null, _ => null);
+        Assert.IsTrue(hold.PartyHolds(new(Npc, Pc, 2804)));
         var prepared = new List<string>();
+        var port = Port(owner, prepare: prepared.Add);
         var revision = owner.Version.Revision;
-        Assert.AreEqual(DialogCommandResult.Rejected, Port(owner, prepare: prepared.Add).Execute(Take(2804)));
+        Assert.AreEqual(DialogCommandResult.Applied, port.Execute(Take(2804)));
         CollectionAssert.Contains(prepared, "virgil");
-        Assert.AreEqual(revision, owner.Version.Revision);
-        // The NPC itself being the first follower holding it: the item is with it already.
+        Assert.AreEqual((GameSessionDisposition.Changed, "ring", revision + 1), (port.LastResult!.Value.Disposition, port.LastResult.Value.Item, owner.Version.Revision));
+        CollectionAssert.AreEqual(new[] { "sword", "vest", "ring-copy" }, List(owner, "virgil"));
+        CollectionAssert.AreEqual(new[] { "coins", "ring" }, List(owner, "merchant"));
+        foreach (var npc in new[] { "virgil", "merchant" })
+            Assert.IsTrue(owner.QueryDanger(npc).Flags.HasFlag(Arcanum.Simulation.Ai.DangerFlags.CheckWield), $"{npc} re-wields at its next AI gate");
+        // The condition and the action agree: they go on to the second ring, and then neither finds one.
+        Assert.IsTrue(hold.PartyHolds(new(Npc, Pc, 2804)));
+        Assert.AreEqual(DialogCommandResult.Applied, port.Execute(Take(2804)));
+        CollectionAssert.AreEqual(new[] { "coins", "ring", "ring-copy" }, List(owner, "merchant"));
+        Assert.IsFalse(hold.PartyHolds(new(Npc, Pc, 2804)));
+        Assert.AreEqual(DialogCommandResult.Applied, port.Execute(Take(2804)));
+        Assert.IsNull(port.LastResult);
+        // The state survives a save.
+        using var restored = Restore(owner.Capture());
+        Assert.AreEqual(GameSessionFailure.None, restored.AttachMapInventory(Exterior, Seed()).Failure);
+        CollectionAssert.AreEqual(new[] { "coins", "ring", "ring-copy" }, List(restored, "merchant"));
+        CollectionAssert.AreEqual(new[] { "sword", "vest" }, List(restored, "virgil"));
+    }
+
+    [TestMethod]
+    public void The_hero_gives_its_own_item_before_a_follower_is_asked()
+    {
+        using var owner = Hero();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "virgil").Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.TakeItemFromNpc(owner.Version, "virgil", "ring", Accept).Disposition);
+        Assert.AreEqual(DialogCommandResult.Applied, Port(owner).Execute(Take(2804)));
+        CollectionAssert.AreEqual(new[] { "coins", "ring" }, List(owner, "merchant"), "the hero's ring went");
+        CollectionAssert.Contains(List(owner, "virgil"), "ring-copy");
+    }
+
+    [TestMethod]
+    public void A_follower_hands_over_an_item_it_wears()
+    {
+        using var owner = Hero();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "virgil").Disposition);
+        Assert.IsTrue(owner.QueryHolderItems("virgil")!.Single(item => item.Entity == "vest").Facts.Worn);
+        Assert.AreEqual(DialogCommandResult.Applied, Port(owner).Execute(Take(2800)));
+        CollectionAssert.DoesNotContain(List(owner, "virgil"), "vest");
+        Assert.IsFalse(owner.QueryHolderItems("merchant")!.Single(item => item.Entity == "vest").Facts.Worn, "it lies in the npc's pack");
+        Assert.AreEqual(0, owner.QueryNpcWorn("virgil")?.Worn.Count ?? 0);
+    }
+
+    // TK2 for a follower's item, worn or not: an npc with no leader destroys it, one the PC leads has it on its cell; the talk goes on.
+    [TestMethod]
+    [DataRow(2804, "ring", false)]
+    [DataRow(2800, "vest", false)]
+    [DataRow(2804, "ring", true)]
+    [DataRow(2800, "vest", true)]
+    public void A_refused_follower_hand_over_takes_the_fallback(int name, string item, bool led)
+    {
+        using var owner = Hero();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "virgil").Disposition);
+        if (led) Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "merchant").Disposition);
+        var cell = new Arcanum.Simulation.Movement.CellCoord(120, 210);
+        var port = Port(owner, check: _ => SessionInsertVerdict.NoRoom, locationOf: _ => cell);
+        var revision = owner.Version.Revision;
+        Assert.AreEqual(DialogCommandResult.Applied, port.Execute(Take(name)));
+        Assert.AreEqual((GameSessionDisposition.Changed, revision + 1), (port.LastResult!.Value.Disposition, owner.Version.Revision));
+        CollectionAssert.DoesNotContain(List(owner, "virgil"), item);
+        CollectionAssert.AreEqual(new[] { "coins" }, List(owner, "merchant"));
+        Assert.AreEqual(!led, owner.IsItemDestroyed(item));
+        var placed = owner.QueryPlacedItems().SingleOrDefault(lying => lying.Entity == item);
+        Assert.AreEqual(led, placed is not null);
+        if (placed is not null) Assert.AreEqual((cell, SessionPlacedSource.Pc, Exterior), (placed.Cell, placed.Source, placed.Origin!.Value));
+        using var restored = Restore(owner.Capture());
+        Assert.AreEqual(GameSessionFailure.None, restored.AttachMapInventory(Exterior, Seed()).Failure);
+        CollectionAssert.DoesNotContain(List(restored, "virgil"), item);
+        if (led) Assert.AreEqual(GameSessionDisposition.Changed, restored.PickUpItem(restored.Version, item, Accept).Disposition, "the hero can pick it up");
+    }
+
+    private sealed class Steps(Func<string, bool> worn) : ISessionItemTriggers
+    {
+        public List<string> Calls { get; } = [];
+        public bool Supports(string item) => true;
+        public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, Arcanum.Simulation.Magic.SpellLocation tile = default, string? runOther = null) => SessionItemTriggerResult.None;
+        public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) { Calls.Add($"unwear {item} {holder} worn={worn(item)}"); return SessionItemTriggerResult.None; }
+        public SessionItemTriggerResult Remove(string item, string holder) { Calls.Add($"remove {item} {holder} worn={worn(item)}"); return SessionItemTriggerResult.None; }
+    }
+
+    [TestMethod]
+    public void The_spell_steps_of_a_handed_over_item_are_the_followers()
+    {
+        using var owner = Hero();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "virgil").Disposition);
+        var steps = new Steps(item => owner.QueryHolderItems("virgil")!.Any(held => held.Entity == item && held.Facts.Worn));
+        owner.StandingItemTriggers = () => steps;
+        Assert.AreEqual(DialogCommandResult.Applied, Port(owner).Execute(Take(2804)));
+        Assert.AreEqual(DialogCommandResult.Applied, Port(owner).Execute(Take(2800)));
+        CollectionAssert.AreEqual(new[] { "remove ring virgil worn=False", "unwear vest virgil worn=True", "remove vest virgil worn=False" }, steps.Calls);
+    }
+
+    [TestMethod]
+    public void A_follower_carried_from_another_map_hands_over_its_item()
+    {
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new([new("elder", SessionHolderKind.Npc, false, false, [], [])], [])).Failure);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Cave, new([new("friend", SessionHolderKind.Npc, false, false, [], ["idol"])], [new("idol", Facts(SessionItemType.Generic, 5700), null)])).Failure);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "friend").Disposition);
+        Assert.AreEqual(DialogCommandResult.Applied, Port(owner, npc: "elder").Execute(Take(5700)));
+        Assert.AreEqual(0, List(owner, "friend").Length);
+        CollectionAssert.AreEqual(new[] { "idol" }, List(owner, "elder"));
+    }
+
+    // The case the viewer reaches: a summoned follower's generated item, no-drop at run time (ledger SUM3, RK13), is a made one.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_followers_made_no_drop_item_takes_the_fallback(bool led)
+    {
+        using var owner = Hero();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "virgil").Disposition);
+        if (led) Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "merchant").Disposition);
+        var kind = Facts(SessionItemType.Weapon, 2005).Kind;
+        var made = owner.AddItemToNpc(owner.Version, "virgil", kind, Accept).Item!;
+        owner.AttachItemNoDrop(prototype => prototype == kind.Prototype);
+        Assert.AreEqual(GameSessionFailure.ItemNotDroppable, owner.HandItemBetweenNpcs(owner.Version, "virgil", "merchant", made, Accept).Failure);
+        Assert.AreEqual(DialogCommandResult.Applied, Port(owner, locationOf: _ => new(120, 210)).Execute(Take(2005)));
+        CollectionAssert.DoesNotContain(List(owner, "virgil"), made);
+        CollectionAssert.DoesNotContain(List(owner, "merchant"), made);
+        Assert.AreEqual(led ? SessionPlacedSource.Created : null, owner.QueryPlacedItems().SingleOrDefault(lying => lying.Entity == made)?.Source);
+        using var restored = Restore(owner.Capture());
+        Assert.AreEqual(led ? 1 : 0, restored.QueryPlacedItems().Count(lying => lying.Entity == made));
+    }
+
+    [TestMethod]
+    public void The_npc_that_is_itself_the_first_follower_holding_the_item_keeps_it()
+    {
+        using var owner = Hero();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "virgil").Disposition);
+        var revision = owner.Version.Revision;
         var self = Port(owner, npc: "virgil");
         Assert.AreEqual(DialogCommandResult.Applied, self.Execute(Take(2804)));
         Assert.IsNull(self.LastResult);
         Assert.AreEqual(revision, owner.Version.Revision);
-        // The hero's own item wins over a follower's.
-        Assert.AreEqual(DialogCommandResult.Applied, Port(owner).Execute(Take(2850)));
+    }
+
+    [TestMethod]
+    public void A_follower_move_the_session_cannot_make_is_rejected_and_changes_nothing()
+    {
+        using var owner = Hero();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "virgil").Disposition);
+        var before = owner.Version;
+        var port = Port(owner, check: _ => SessionInsertVerdict.NoRoom);
+        // An npc led by the PC with no cell the host knows: neither the move nor its fallback is made.
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "merchant").Disposition);
+        before = owner.Version;
+        Assert.AreEqual(DialogCommandResult.Rejected, port.Execute(Take(2804)));
+        Assert.AreEqual((GameSessionFailure.InsertRefused, before), (port.LastResult!.Value.Failure, owner.Version));
+        CollectionAssert.Contains(List(owner, "virgil"), "ring");
+        Assert.AreEqual(GameSessionFailure.InvalidItem, owner.HandItemBetweenNpcs(owner.Version, "virgil", "virgil", "ring", Accept).Failure);
+        Assert.AreEqual(GameSessionFailure.UnknownHolder, owner.HandItemBetweenNpcs(owner.Version, "virgil", "nobody", "ring", Accept).Failure);
+        Assert.AreEqual(GameSessionFailure.UnknownHolder, owner.HandItemBetweenNpcs(owner.Version, "chest", "virgil", "ring", Accept).Failure);
+        Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.HandItemBetweenNpcs(owner.Version, "virgil", "merchant", "note", Accept).Failure);
+        Assert.AreEqual(GameSessionFailure.ItemTypeUnsupported, owner.HandItemBetweenNpcs(owner.Version, "merchant", "virgil", "coins", Accept).Failure);
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.HandItemBetweenNpcs(owner.Version, "corpse", "virgil", "torn", Accept).Failure);
+        Assert.AreEqual(GameSessionFailure.StaleVersion, owner.HandItemBetweenNpcs(new(owner.Identity, before.Revision + 1), "virgil", "merchant", "ring", Accept).Failure);
+        Assert.AreEqual(before, owner.Version);
     }
 
     [TestMethod]
