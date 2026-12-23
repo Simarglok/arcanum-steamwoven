@@ -216,12 +216,36 @@ public partial class TerrainViewerApp
     /// </summary>
     private AreaBodyArt? ArmedWalk(AreaAiHost host, string entity, AreaVisualRecord visual)
     {
-        if (_readyArea is not { } area) return null;
-        var weapon = host.ShownWeapon(entity).Weapon;
-        var load = ArmedArt(area, visual, entity, AreaBodyMoveArt.Walk, weapon, 0);
-        if (load is not { Art: { } art, Animation: AreaBodyMoveArt.Walk } || load.Weapon != weapon) return null;
+        if (_readyArea is not { } area || ArmedWalkArt(area, host, entity, visual) is not { } art) return null;
         _npcArmedWalkDraws++; // any weapon part, none included: the path is the one that draws the weapon a re-wield gives
         return art;
+    }
+
+    private AreaBodyArt? ArmedWalkArt(AreaLoadResult area, AreaAiHost host, string entity, AreaVisualRecord visual)
+    {
+        var weapon = host.ShownWeapon(entity).Weapon;
+        var load = ArmedArt(area, visual, entity, AreaBodyMoveArt.Walk, weapon, 0);
+        return load is { Art: { } art, Animation: AreaBodyMoveArt.Walk } && load.Weapon == weapon ? art : null;
+    }
+
+    /// <summary>ARC-WORLD-5468: the timing of the body an NPC or a companion is drawn with now (its polymorph, body armour and shown weapon in it), from the ARTs <see cref="AnimateBody"/> draws its steps with; null
+    /// when the shown map has no body for it.</summary>
+    private protected GaitTiming? NpcBodyTiming(string entity)
+    {
+        if (_readyArea is not { } area) return null;
+        AreaFrames();
+        if (BodyVisualOf(area, entity) is not { } visual) return null;
+        var armed = !_weaponArtOldDrawing && _aiHost is { } host && ReferenceEquals(host.Session, _areaSession) ? ArmedWalkArt(area, host, entity, visual) : null;
+        return BodyMovesOf(area, visual).Timing(visual.RawArt, armed);
+    }
+
+    // A companion's body is its template's or the redressed one, as AnimateCompanions draws it; any other NPC's the shown map's.
+    private AreaVisualRecord? BodyVisualOf(AreaLoadResult area, string entity)
+    {
+        if (_areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion)
+            return companion.Template.Commands.FirstOrDefault(c => c.Identity == companion.Key) is { } body && companion.Template.Visuals.TryGetValue(body.Visual, out var templated)
+                ? CompanionBodyVisual(companion, templated) : null;
+        return NpcRowOf(area, entity) is { } found && NpcT0Body(found.Row.Key) is { } command && TryBodyVisual(command.Visual, out var own) ? own : null;
     }
 
     /// <summary>ARC-RENDER-038: the body's armed ART for an animation, weapon part and shield (read once; the load names the file the

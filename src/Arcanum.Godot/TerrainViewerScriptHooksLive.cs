@@ -127,6 +127,7 @@ public partial class TerrainViewerApp
         public AreaPcOverlay Overlay => app.PcOverlay;
         public AiParameterTable? Parameters => app._companionData?.Data?.Table ?? (app._arguments is { } arguments ? app.MapCompanionData(arguments.ModulePath)?.Table : null);
         public bool HumanTiming => app._worldActor.Session is AreaGridSession grid && grid.Timing is not null;
+        public GaitTiming? BodyTiming(string entity) => app.NpcBodyTiming(entity);
         public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? NpcSheet => app.AreaFollowerSheet;
         public AreaScriptHooks Hooks => app.ScriptHooks;
     }
