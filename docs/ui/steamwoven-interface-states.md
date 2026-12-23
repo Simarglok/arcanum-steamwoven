@@ -112,9 +112,9 @@ The per-art rows (frame meaning, trigger, timing, windows, ledger rows) are in t
 - **197 `CompassN`** (16 frames) and **196 `Cmps_Bse`**: **dead** (OF14). Loaded by the world map init into locals; the compass frame result goes to an empty function.
 - **`hovercompass`** (15 frames, 114 x 78): **dead** (OF16), never loaded (no `interface.mes` row, no string in the exe).
 - **236, 237** (`Scrll_UP`, `Scrll_DWN`): unused (OF7). **The 8 extra logbook tabs** (`tab_*`, no number) and the old labels 133
-  to 136 (`intcedit`, `intinven`, `intlog`, `intmap`), 257 and 258 (`SP_Minus`, `SP_Plus`), 289 `Trap_Button`, 751 and 752
-  (`BookmarkButt`, `UnBookmarkButt`), 9 and 10 (`m_dnbut`, `m_upbut`) have no window row in the census and no reader in the
+  to 136 (`intcedit`, `intinven`, `intlog`, `intmap`), 257 and 258 (`SP_Minus`, `SP_Plus`), 289 `Trap_Button`, 9 and 10 (`m_dnbut`, `m_upbut`) have no window row in the census and no reader in the
   ledger (F0).
+- **751, 752** (`BookmarkButt`, `UnBookmarkButt`): the multiplayer server list window's bookmark buttons (button table rows at 0x5CCBB8 and 0x5CCBE8, callback 0x588F10); network play, not built. Their census rows still say no window.
 - **672 `wp_iso`** (F0, [OF12](../research/ledger/ui-audio.md#open-facts-of-the-steamwoven-interface-census-arc-res-2490)): **editor only, never drawn in a retail game.** The waypoint module (init 0x4BFCE0, draw dispatch 0x4BFE00, draw 0x4C0140) builds the art in the game too, but the dispatch is reached only through the render callback that the library installs when the start structure's editor flag is non-zero, and the game start clears that flag. The word 0x5FC640 is the view type, not a debug switch (the earlier "overlay is on by default" reading was wrong); what it would draw is the editor's selected objects only. `wp_td` (673) is not used by the module (OF13).
 
 ## Arts that change without extra frames
