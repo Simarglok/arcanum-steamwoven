@@ -1817,6 +1817,17 @@ With HD on and the hero's doll shown, the wood under the doll ends where the ori
 | 1 | With HD on, open a container or a body, press the hero's doll button (top right) and look at the column of signs right of the doll. | The coins, the bullets, the battery and the pot are whole up to the brass frame's curl, the quiver and the picture row lose only their leftmost edge; the brass curl of the doll's frame is whole. | open |
 | 2 | Do the same while pickpocketing and in a merchant's barter window. | The same as in step 1. | open |
 
+## ARC-UI-5392 — an item dragged off a hotkey slot (2026-12-23)
+
+An item dragged off a hotkey slot is shown under the cursor as the item itself, not as its slot's type icon. The picture hangs right and below the pointer with the arrow over its top-left corner. Spells and skills are as before.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Put an armour or a large weapon on a hotkey slot, press the right button on the slot and move the pointer. | The slot is empty and the item's own inventory picture, at its inventory size, hangs from the arrow's tip. | open |
+| 2 | Release the button over another slot. | The item is in that slot, shown there by its type icon again. | open |
+| 3 | Drag a small item, such as a ring, the same way. | The same small picture as in the slot, hanging from the arrow's tip. | open |
+| 4 | Drag a spell and a skill. | Their icons are centred on the pointer, as before. | open |
+
 ## ARC-UI-5443 — the doll's brass frames and their shadow as in the original (2026-12-23)
 
 With HD on, the frame round the doll and the two corner frames have the original's thin bright rims on every side, its soft shadow right and down of them, and the grid's lines on the original's places.
