@@ -83,6 +83,17 @@ internal static class AreaKitFixtures
         return true;
     }
 
+    /// <summary>ARC-UI-5444: draws the face <paramref name="face"/> of the flat button part <paramref name="id"/> as a still picture of the window at <see cref="SteamwovenKitTable.PartnerDollScale"/> of its art's size, its corner at (<paramref name="x"/>, <paramref name="y"/>) units.</summary>
+    internal static void DrawPicture(CanvasItem canvas, float scale, string id, Texture2D face, float x, float y)
+    {
+        const float unit = SteamwovenKitTable.PartnerDollScale / SteamwovenKitTable.FlatFaceMaster;
+        var spec = SteamwovenKitTable.FlatFaces.Values.First(spec => spec.Part == id);
+        float width = spec.MasterWidth * unit, height = spec.MasterHeight * unit;
+        canvas.DrawTextureRect(Sampled(canvas, face, width * scale), new Rect2(x * scale, y * scale, width * scale, height * scale), false);
+        if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2(x * scale, y * scale, width * scale, height * scale), id);
+        Keep(id, new Rect2(x, y, width, height));
+    }
+
     /// <summary>ARC-UI-4632: draws the fixture <paramref name="id"/>, an even shade one unit wide, as the divider's dark column: pixel column by pixel column (<see cref="SteamwovenKitTable.DividerShadeColumns"/>), its corner at (358, <paramref name="y"/>) units; false when the kit has none.</summary>
     internal static bool DrawDividerShade(CanvasItem canvas, float scale, string id, float x, float y)
     {

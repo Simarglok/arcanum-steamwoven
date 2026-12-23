@@ -205,6 +205,28 @@ internal static class AreaKitStandIns
         Divider(canvas, scale); // over the doll and name pits, which reach x 358
     }
 
+    /// <summary>ARC-UI-5444: the other party's doll view over the kit's plain cover: the doll's pit and the two corner frames of the hero's doll at the original's 0.66 (<see cref="SteamwovenKitTable.PartnerDollParts"/>), and in the barter window the
+    /// sword and the shield the original paints into the corners; else the stand-ins there. <paramref name="picture"/> gives the kit's face of a stat button's art, null where the set lacks it (the corner stays black).</summary>
+    internal static void PartnerDoll(CanvasItem canvas, float scale, bool barter, Func<int, Texture2D?> picture)
+    {
+        foreach (var (id, x, y, width, height) in SteamwovenKitTable.PartnerDollParts(true))
+        {
+            if (AreaKitFixtures.Draw(canvas, scale, id, x, y, (width, height))) continue;
+            switch (id)
+            {
+                case "fixture.doll_pit":
+                    Field(canvas, scale, 69, 180, 218, 195);
+                    Lines(canvas, scale, 72, 182, 10, 9, 32 * SteamwovenKitTable.PartnerDollScale, Edge, farEdges: false);
+                    break;
+                case "fixture.weapon_frame": QuarterFrame(canvas, scale, 64, 375, 64, true); break;
+                case "fixture.shield_frame": QuarterFrame(canvas, scale, 293, 375, 64, false); break;
+            }
+            if (AreaSourceProbe.On) AreaSourceProbe.StandIn(canvas, new Rect2(x * scale, y * scale, width * scale, height * scale), id);
+        }
+        foreach (var (art, x, y) in SteamwovenKitTable.PartnerDollPictures(true, barter))
+            if (picture(art) is { } face) AreaKitFixtures.DrawPicture(canvas, scale, SteamwovenKitTable.FlatFaces[art].Part, face, x, y);
+    }
+
     /// <summary>ARC-UI-5414: the hero's doll in the loot, steal, See Contents and barter windows, over the kit's plain doll cover: the weight plate, the doll's pit and the two corner frames at the places art 341 paints them (<see cref="SteamwovenKitTable.HeroDollParts"/>), cut where that art ends; else the own window's stand-ins there.</summary>
     internal static void HeroDoll(CanvasItem canvas, float scale)
     {
