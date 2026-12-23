@@ -4725,11 +4725,16 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public int Distance(string from, string to) => Tile(from) is { } a && Tile(to) is { } b ? AiExecutorRules.Distance(a, b) : int.MaxValue;
 
     /// <summary>One faction (0x45D110) as far as this host knows: the hero and every critter whose chain of leaders reaches it; two NPCs under the same player character, one the other's leader,
-    /// or two followers of one leader (ARC-WORLD-1840: NPC leaders too); else one non-zero faction. The PC's reputations granting a faction are not read here.</summary>
+    /// or two followers of one leader (ARC-WORLD-1840: NPC leaders too); else one non-zero faction. ARC-AI-5461: the hero and an NPC also when a reputation the hero
+    /// holds now grants the NPC's faction (0x4C21E0); two NPCs never ask it, the hero's companions included.</summary>
     public bool FactionSame(string a, string b)
     {
         if (a == b) return a != Pc;
-        if (a == Pc || b == Pc) return PcLeader(a == Pc ? b : a) == Pc;
+        if (a == Pc || b == Pc)
+        {
+            var other = a == Pc ? b : a;
+            return PcLeader(other) == Pc || Faction(other) is { } granted && _session.HeroGrantedFaction(granted);
+        }
         if (PcLeader(a) is { } pa && pa == PcLeader(b)) return true;
         var la = Leader(a);
         var lb = Leader(b);
