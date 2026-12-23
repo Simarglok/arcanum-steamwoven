@@ -22,7 +22,7 @@ public sealed class AreaMapTransfersTests
         return (new(snapshot, steps, AreaChart.Exterior), target);
     }
 
-    private static MapTransitionSite Use(AreaObjectRecord row, int runtime, WorldLocation arrival) => new(MapTransitionTrigger.Use,
+    internal static MapTransitionSite Use(AreaObjectRecord row, int runtime, WorldLocation arrival) => new(MapTransitionTrigger.Use,
         new(row.WorldX!.Value, row.WorldY!.Value), new(WorldSectorCoordinate.TryFromId(row.Key.Sector!.Value, out var sector) ? sector : default, row.Key.SourceIndex,
         row.Key.ObjectIdSha256, row.Type, row.PrototypeNumber), 10, [10], 0, false, false, runtime + 4999, runtime, arrival, MapTransitionGuard.None);
 
