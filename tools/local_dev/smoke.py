@@ -1073,6 +1073,9 @@ def run(args: argparse.Namespace) -> int:
     if args.target == "viewer-tests":  # ARC-DEV-4303: the terrain viewer unit tests, recorded for verify-pr
         from . import viewer_tests
         return viewer_tests.run(args)
+    if args.target == "data-checks":  # ARC-DEV-5365: the quest and dialog checks on the installed data
+        from . import data_checks
+        return data_checks.run(args)
     note = red_on_main_note(args)
     if note:
         print(note, flush=True)
@@ -1202,6 +1205,9 @@ def configure(command: argparse.ArgumentParser) -> None:
     targets.add_parser("viewer-tests", help="the unit tests of the client's code (World, Presentation and tool test projects, no real data, about 2 min) "
                        "through the dotnet queue, recorded so verify-pr can require them for a diff that touches Arcanum.World, "
                        "Arcanum.Session or the viewer (ARC-DEV-4303)")
+    targets.add_parser("data-checks", help="the generated quest and dialog checks and the headless quest scenarios on the installed game's data "
+                       "(ARC-DEV-5365) through the dotnet queue; without an installed game it says NOT RUN and exits 3, never a pass; "
+                       "run by ./arcanum daily")
     test = targets.add_parser("self-test", help="the viewer's synthetic --self-test (no game data)")
     test.add_argument("--headless", action="store_true", help="Godot --headless (default: with a window)")
     test.add_argument("--env", action="append", metavar="NAME=VALUE", help="one more variable for the viewer; repeatable")

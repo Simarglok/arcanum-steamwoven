@@ -5,6 +5,7 @@ the trigger-timing and effect defects of the owner's play check of epic #3523 (#
 folder; without it the test is inconclusive. Game text never enters git: expectations are ids (dialog script, line, response and cell numbers).
 
 The inventory that sizes the epic's layers (quests, dialog files, scenes, main story chain, risk ranking) is [quest, dialog and scene inventory](../research/quest-dialog-scene-inventory.md) (ARC-RES-4342).
+All scenarios run every day with `./arcanum smoke data-checks` ([the regular run](completability-checks.md#the-regular-run-arc-dev-5365), ARC-DEV-5365).
 The checks generated from that data, without playing (quest states, the walk of every dialog response), are [completability checks](completability-checks.md) (ARC-SCRIPT-5362, ARC-SCRIPT-5363).
 
 Run (the Shrouded Hills chain takes about 15 s plus the build):

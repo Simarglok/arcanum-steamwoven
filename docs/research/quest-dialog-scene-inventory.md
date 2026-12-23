@@ -379,7 +379,7 @@ A single-kind script that sets a quest is covered by that quest's row in "Quest 
 
 ## Size of layers 2-4
 
-Slice 1 of layer 2 is built: [completability checks](../workflow/completability-checks.md) (ARC-SCRIPT-5362), which also explains where its counts differ from this note. Slice 2, the dialog walk, is there too (ARC-SCRIPT-5363), and so is slice 3, the dead-end report (ARC-SCRIPT-5364).
+Slice 1 of layer 2 is built: [completability checks](../workflow/completability-checks.md) (ARC-SCRIPT-5362), which also explains where its counts differ from this note. Slice 2, the dialog walk, is there too (ARC-SCRIPT-5363), and so is slice 3, the dead-end report (ARC-SCRIPT-5364). Slice 4 runs them, with the quest scenarios, every day ([the regular run](../workflow/completability-checks.md#the-regular-run-arc-dev-5365), ARC-DEV-5365).
 
 The kit ([quest scenarios](../workflow/quest-scenarios.md)) already has: map change by jump point or teleport, window moves on the main map, companions (join, carry, follow, leave), AI fights, hero attacks, shots, spells and throws, turn-based rounds, encounters, traps, containers, save and load, conversation and a heartbeat talk. It has no clock jump (the kit advances frames only), no world-map travel, no rest or wait, no newspaper or slide display and no game end.
 

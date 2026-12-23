@@ -1,0 +1,50 @@
+[
+  {
+    "test": "QuestScenarioAiCastPassRealDataTests.Every_AI_list_spell_cast_by_an_NPC_settles_and_leaves_no_run_behind",
+    "symptom": "left: 26,66,189\\s",
+    "task": "ARC-WORLD-5416",
+    "since": "2026-12-23"
+  },
+  {
+    "test": "QuestScenarioAiFollowerRealDataTests.The_follower_heals_fights_takes_orders_comments_is_cursed_free_and_a_led_npc_follows",
+    "symptom": "back off stopped the fight and ran the pass: \\S+ BackOff -> Stopped",
+    "task": "ARC-WORLD-5416",
+    "since": "2026-12-23"
+  },
+  {
+    "test": "QuestScenarioHeroShotRealDataTests.The_arrow_flies_and_a_hit_strikes_on_arrival",
+    "symptom": "on arrival \\(Obstruction wall:243, hp 47 -> 47\\) hero 90270,84170 target 90271,84173 oid:0d99cf80\\w+ outcome Hit shot 2\\s",
+    "task": "ARC-WORLD-5416",
+    "since": "2026-12-23"
+  },
+  {
+    "test": "QuestScenarioNpcResidentRealDataTests.Route_npcs_of_the_town_start_walks_and_keep_their_cells_over_a_load",
+    "symptom": "stands on its saved cell; off: CellCoord \\{ X = 90234, Y = 84127 \\} not CellCoord \\{ X = 90233, Y = 84126 \\} CellCoord \\{ X = 90223, Y = 84114 \\} not CellCoord \\{ X = 90224, Y = 84115 \\}\\s+expected: 0\\s",
+    "task": "ARC-WORLD-5416",
+    "since": "2026-12-23"
+  },
+  {
+    "test": "QuestScenarioRouteBarrelRealDataTests.A_click_on_a_barrel_walks_next_to_it_and_opens_the_search_from_any_start",
+    "symptom": "the search of the barrel at CellCoord \\{ X = 18, Y = 26 \\} opened from CellCoord \\{ X = 44, Y = 37 \\}, the hero ended at CellCoord \\{ X = 28, Y = 32 \\}",
+    "task": "ARC-WORLD-5416",
+    "since": "2026-12-23"
+  },
+  {
+    "test": "QuestScenarioShroudedHillsRealDataTests.Doc_settles_at_the_day_post_from_the_reported_payment_cell",
+    "symptom": "actual:\\s+AreaRouteLocation \\{ X = 90240, Y = 84183 \\}",
+    "task": "ARC-WORLD-5416",
+    "since": "2026-12-23"
+  },
+  {
+    "test": "QuestScenarioShroudedHillsRealDataTests.The_Shrouded_Hills_chain_runs_as_the_original_does",
+    "symptom": "actual:\\s+AreaRouteLocation \\{ X = 90240, Y = 84183 \\}",
+    "task": "ARC-WORLD-5416",
+    "since": "2026-12-23"
+  },
+  {
+    "test": "QuestScenarioShroudedHillsRealDataTests.The_Shrouded_Hills_chain_with_the_original_rules_from_the_payment_talk_on",
+    "symptom": "heartbeat-talk 1280 1280:2; flag 2108 set[\\s\\S]*actual:\\s+5\\s",
+    "task": "ARC-WORLD-5416",
+    "since": "2026-12-23"
+  }
+]
