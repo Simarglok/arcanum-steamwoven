@@ -1500,8 +1500,15 @@ install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with 
 a few single tests of other modules that need packages no lock holds (`skimage` in `test_fit_guard`) skip themselves; `test_run_tests` fails for a `tools/**/test_*.py` that has neither a runner nor a
 reasoned row in `MANUAL_TESTS`. It is quiet: one line per module, the whole output of a failing one, the last line
 `LOCAL_DEV TESTS PASS|FAIL`, exit 1 when any module failed. The modules are independent (each makes its own temp folders and
-queue home), which is why the pool is safe; the pool takes about 170 s
-(measured with 99 modules; the slowest module, `test_run_queue`, is the limit, and the slow modules start first). The per-module commands above stay the quick way to run one.
+queue home), which is why the pool is safe; the slow modules start first. The per-module commands above stay the quick way to run one.
+A module that mostly waits runs as several processes side by side inside one of the four jobs (`SPLIT_MODULES`, ARC-DEV-5511:
+`test_run_queue`, six parts, printed as `test_run_queue[1/6]`; about 40 s instead of 194 s). The parts are dealt from the tests unittest
+finds, so a new class or test joins by itself; a part that ran fewer tests than it was given fails, and `test_run_tests` compares the parts
+with the tests written in the file. A test of a split module makes all it uses in `setUp` (no `setUpClass`, `setUpModule` or `load_tests`).
+`SLOW_TESTS` only balances the parts. The whole run takes about 190 s where it took 217 s (126 modules, medians of three pairs,
+2026-12-24); what is left is processor work, mostly the pixel loops of the kit image tests ([#5517](https://github.com/Simarglok/arcanum-steamwoven/issues/5517)), so more parts do not help.
+It keeps its `dotnet` place in the launch queue: it uses about 3.7 cores for its whole length (the last line prints its processor
+seconds), and the load average was already 10 to 28 on the Mac's 14 cores in these measurements, with both places taken.
 The `test_run_queue` tests that need a run to hold its place while others queue (ARC-DEV-2254, issue #2254: under load the
 fixed-length runs ended before the waiters registered) holds that run with `held()` until `release()` instead of timing it, so a
 loaded Mac cannot fail them; a new test of that kind does the same.
