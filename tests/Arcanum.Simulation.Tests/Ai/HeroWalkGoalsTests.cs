@@ -58,6 +58,7 @@ public sealed class HeroWalkGoalsTests
         {
             Plans.Add((destination, running, straight));
             Log.Add("plan");
+            Piece = null; // the new plan goes around it
             if (Far) return new(AiHeroPlanOutcome.Far);
             if (NoPath) return new(AiHeroPlanOutcome.NoPath);
             var cells = new List<CellCoord>();
@@ -65,7 +66,7 @@ public sealed class HeroWalkGoalsTests
             return new(AiHeroPlanOutcome.Found, [.. cells], StraightPlan);
         }
 
-        public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => Held ? AiStepBlock.Held : Blocked && lastOfSegment ? AiStepBlock.Occupied : AiStepBlock.Clear;
+        public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => Held ? AiStepBlock.Held : Piece == next ? AiStepBlock.Replan : Blocked && lastOfSegment ? AiStepBlock.Occupied : AiStepBlock.Clear;
 
         public int BeginStep(CellCoord from, CellCoord next, bool running)
         {
@@ -76,6 +77,10 @@ public sealed class HeroWalkGoalsTests
             return running ? 250 : 500;
         }
 
+        // ARC-MAGIC-5460: a created piece on a cell, and the steps given as a straight-line run's.
+        public CellCoord? Piece;
+        public readonly List<CellCoord> Tested = [];
+        public int BeginTestedStep(CellCoord from, CellCoord next, bool running) { Tested.Add(next); return BeginStep(from, next, running); }
         // ARC-WORLD-3897: the cells given as steps the original's check tests no living critter on.
         public readonly List<CellCoord> Untested = [];
         public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) { Untested.Add(next); return BeginStep(from, next, running); }
@@ -110,6 +115,23 @@ public sealed class HeroWalkGoalsTests
             at += step.DelayMs; run = step.Run!;
         }
         throw new InvalidOperationException("the walk did not end");
+    }
+
+    // ARC-MAGIC-5460 (Steamwoven): a piece on the planned step has the walk planned again from the hero's cell, once; a straight-line run gives its step as a tested one and is not planned again.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void APieceOnThePlannedStepPlansTheWalkAgain(bool straight)
+    {
+        var w = new World { StraightPlan = straight };
+        var run = Run(new(14, 10));
+        while (w.At == Start) run = AiExecutorRules.StepHeroWalk(run, w).Run!;
+        w.Piece = new(w.At.X + 1, w.At.Y);
+        var plans = w.Plans.Count;
+        Drive(run, w);
+        Assert.AreEqual(straight ? plans : plans + 1, w.Plans.Count);
+        Assert.AreEqual(straight, w.Tested.Count > 0);
+        Assert.AreEqual(new CellCoord(14, 10), w.At);
     }
 
     [TestMethod]

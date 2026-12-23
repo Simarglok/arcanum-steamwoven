@@ -75,6 +75,9 @@ public sealed class RouteFollower
     /// <summary>ARC-DEV-302 (GT148, D8): the walker is held (a paralysis or stone, or an entangle under Steamwoven) when this answers true: the route stays following and asks for no
     /// step (a neutral intent at the step end), and goes on when the hold ends. Null: never held.</summary>
     public Func<bool>? Held { get; set; }
+
+    /// <summary>ARC-MAGIC-5460: whether a created piece holds the refused step (from a cell in a direction): the walk of this follower's own goal is then planned again from there. Null: such a step is refused as any other.</summary>
+    public Func<CellCoord, NeighborDirection, bool>? NewPieceOn { get; set; }
     private readonly bool _straightRetry;
     // Whether the current goal may follow a corridor: the host's answer when the goal was set.
     private bool _farCorridorForGoal;
@@ -143,8 +146,9 @@ public sealed class RouteFollower
     /// the step's refusal ends the goal (<c>ROUTE_STEP_DENIED</c>, no replan around it: the original's walk does not re-route a refused step of a PC), and reaching <paramref name="to"/> arrives. The critter test before a
     /// segment's last step (ledger LR5) is the table's, not asked here. False for cells that are not neighbours.
     /// </summary>
-    /// <remarks>With <paramref name="passesCritters"/> (ARC-WORLD-3897) the host admits this one step past living critters (<see cref="GivenStepPassesCritters"/>).</remarks>
-    public bool GiveStep(CellCoord from, CellCoord to, SimulationTime observedAt, bool passesCritters = false)
+    /// <remarks>With <paramref name="passesCritters"/> (ARC-WORLD-3897) the host admits this one step past living critters (<see cref="GivenStepPassesCritters"/>).
+    /// With <paramref name="tested"/> (ARC-MAGIC-5460) the step belongs to a straight-line run (flag 0x400), whose every step the original tests (<see cref="StepPlanned"/>).</remarks>
+    public bool GiveStep(CellCoord from, CellCoord to, SimulationTime observedAt, bool passesCritters = false, bool tested = false)
     {
         if (!observedAt.IsValid) throw new ArgumentException("ROUTE_TIME_INVALID", nameof(observedAt));
         if (from == to || Math.Max(Math.Abs((long)to.X - from.X), Math.Abs((long)to.Y - from.Y)) != 1) return false;
@@ -153,7 +157,7 @@ public sealed class RouteFollower
         Target = to; Range = 0; Status = RouteFollowStatus.Following; StopReason = null; LastPlan = null; PlannedSegments = 0;
         _requestedAt = observedAt; Corridor = null; _waypointNext = 0; _corridorRebuilt = false;
         _farCorridorForGoal = false; _retried = false; _avoid.Clear();
-        _segment = [direction]; _segmentNext = 0; _segmentCell = from; Given = true; _givenPassesCritters = passesCritters;
+        _segment = [direction]; _segmentNext = 0; _segmentCell = from; Given = true; _givenPassesCritters = passesCritters; _givenTested = tested;
         return true;
     }
 
@@ -169,6 +173,12 @@ public sealed class RouteFollower
     /// asks it when it admits the step.</summary>
     public bool GivenStepPassesCritters(CellCoord from, CellCoord to) => _givenPassesCritters && GivenStepPending(from, to);
     private bool _givenPassesCritters;
+    private bool _givenTested;
+
+    /// <summary>ARC-MAGIC-5460 (0x427110): whether the step <paramref name="from"/> → <paramref name="to"/> is the next one of the segment planned before (its own or the given step) and the original tests no
+    /// object on it: every such step but those of a straight-line retry (run flag 0x400).</summary>
+    public bool StepPlanned(CellCoord from, CellCoord to) => Status == RouteFollowStatus.Following && _segmentCell == from && _segmentNext < _segment.Length
+        && RoutePlanner.Neighbor(from, _segment[_segmentNext]) == to && !(Given ? _givenTested : _retried);
 
     /// <summary>ARC-WORLD-016: sets the goal of a walk that a refused step stopped (<c>ROUTE_STEP_DENIED</c>) again, so it is planned from where
     /// the actor stands. False for any other state, and when a refused step ends the walk (<c>refusedStepEndsWalk</c>, ARC-WORLD-3694).</summary>
@@ -240,6 +250,8 @@ public sealed class RouteFollower
             {
                 // Until the walker steps through critters (ARC-WORLD-074) a refused step of a normal plan plans again around its cell.
                 var refused = RoutePlanner.Neighbor(e.Key.From, e.Key.Direction);
+                // ARC-MAGIC-5460: a piece that came after the plan; the next plan sees it (and ends the goal when there is no way), so the cell needs no avoiding.
+                if (!Given && !_retried && NewPieceOn?.Invoke(e.Key.From, e.Key.Direction) == true) { ResetSegment(); continue; }
                 if (_replanOnDenial && _refusedStepEndsWalk?.Invoke() != true && !_retried && Target is { } goal && refused != goal && _avoid.Count < DenialReplanMaximum && _avoid.Add(refused)) ResetSegment();
                 else Finish(RouteFollowStatus.Stopped, "ROUTE_STEP_DENIED");
             }

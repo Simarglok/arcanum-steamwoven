@@ -89,6 +89,8 @@ internal sealed class ObjectRecords
     internal IReadOnlyList<SessionBloodPool> Pools => _pools;
     /// <summary>ARC-DEV-347: the created scenery and eye-candy objects in the order they were created.</summary>
     internal IReadOnlyList<SessionCreatedObject> Created => _created;
+    /// <summary>ARC-MAGIC-5460: counts the created objects that came, moved or went (not saved): the set derived from them is read again only when it changed.</summary>
+    internal long CreatedGeneration { get; private set; }
     /// <summary>The items all junk piles hold (the bound of <see cref="SessionJunkPile.MaxItems"/>).</summary>
     internal int PileItems => _pileOfItem.Count;
 
@@ -165,6 +167,7 @@ internal sealed class ObjectRecords
     {
         if (!_createdByEntity.TryAdd(made.Entity, made)) throw new InvalidOperationException("CREATED_OBJECT_TWICE");
         _created.Add(made);
+        CreatedGeneration++;
     }
 
     /// <summary>ARC-MAGIC-050: puts the record of created object <paramref name="entity"/> on <paramref name="map"/> at <paramref name="cell"/>, keeping its place in the creation order; false when there is none.</summary>
@@ -174,6 +177,7 @@ internal sealed class ObjectRecords
         var moved = held with { Map = map, Cell = cell };
         _createdByEntity[entity] = moved;
         _created[_created.FindIndex(made => made.Entity == entity)] = moved;
+        CreatedGeneration++;
         return true;
     }
 
@@ -182,6 +186,7 @@ internal sealed class ObjectRecords
     {
         if (!_createdByEntity.Remove(entity)) return false;
         _created.RemoveAll(held => held.Entity == entity);
+        CreatedGeneration++;
         return true;
     }
 

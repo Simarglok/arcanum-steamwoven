@@ -60,6 +60,8 @@ public interface IAreaHeroRunsViewer
     bool ChargeReplanStep(CellCoord at, bool running) => true;
     /// <summary>ARC-WORLD-3897: <see cref="BeginStep"/> for a step the original's check tests no living critter on (<see cref="IAiHeroWalkWorld.BeginCritterUntestedStep"/>); the Original rule switch gives it to pass them.</summary>
     int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) => BeginStep(from, next, running);
+    /// <summary>ARC-MAGIC-5460: <see cref="BeginStep"/> for a step of a straight-line run (<see cref="IAiHeroWalkWorld.BeginTestedStep"/>).</summary>
+    int BeginTestedStep(CellCoord from, CellCoord next, bool running) => BeginStep(from, next, running);
     /// <summary>ARC-DEV-163: the step <paramref name="from"/> → <paramref name="to"/> the walk gave is queued on the hero's body and has not begun (the route follower issues it at the exact end of the step under way); false once taken, refused or lost.</summary>
     bool StepPending(CellCoord from, CellCoord to);
     /// <summary>ARC-DEV-149: hands the whole walk to the route follower (a far goal beyond the planner's reach); false when it refuses.</summary>
@@ -921,6 +923,13 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running)
         {
             var ms = host._viewer.BeginCritterUntestedStep(from, next, running);
+            if (ms > 0) host.WalkSteps++;
+            return ms;
+        }
+
+        public int BeginTestedStep(CellCoord from, CellCoord next, bool running)
+        {
+            var ms = host._viewer.BeginTestedStep(from, next, running);
             if (ms > 0) host.WalkSteps++;
             return ms;
         }

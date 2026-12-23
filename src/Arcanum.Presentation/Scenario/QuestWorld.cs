@@ -148,6 +148,7 @@ public sealed partial class QuestWorld : IDisposable
         // ARC-DEV-4551: and, as the viewer's (ARC-WORLD-073, ARC-WORLD-3897), its steps pass living critters outside combat mode (a kit hero is never in it).
         hero.AreaCrittersPass = () => true;
         hero.AreaStepPassesCritters = (from, to) => current.Value?.Actions.FollowedRoute?.GivenStepPassesCritters(from, to) == true;
+        hero.AreaStepPassesPieces = (from, to) => current.Value is { } shown && shown.Session.Rules.Navigation.PlannedStepPassesNewPieces && shown.Actions.FollowedRoute?.StepPlanned(from, to) == true;
         hero.Configure(steps, SimulationTime.At(0), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(new(arrival.X, arrival.Y)));
         var data = AreaCompanionData.Open(module);
         var talk = new AreaConversationHost(area.Snapshot, content, session, inventory: inventory, party: true,
@@ -334,7 +335,9 @@ public sealed partial class QuestWorld : IDisposable
         public AreaAiHost? Ai => world._ai;
         public AreaCompanionGroup? Companions => world._bodies?.Group;
         public AreaCombatHost? Combat => world.Combat;
+        public Func<int, SessionSummonPrototype?>? CreatedPrototypes => world._summonPrototypeOf ??= world.SummonPrototype;
     }
+    private Func<int, SessionSummonPrototype?>? _summonPrototypeOf;
     internal AreaPortals Portals => _portals;
     internal AreaDoorHost Doors => _doors;
 

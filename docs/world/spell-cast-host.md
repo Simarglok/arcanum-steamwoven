@@ -760,9 +760,15 @@ Slice E1-b of the [missing-systems plan](../project/missing-systems-plan.md#e1-s
   with CALLBACK components and neither maintenance nor duration) that no callback goal will call is called back by the viewer after two frames, so a flash never outlives its run; a freed run's overlay
   runs call nobody back (the run that takes the slot next is not theirs).
 
+- **The pieces that block (ARC-MAGIC-5460, ledger [CPB1–CPB4](../research/ledger/spell-runs.md#created-pieces-that-block-arc-magic-5460)).** `AreaCreatedPieces` gives the cells of the shown map that created
+  scenery holds against a walk, by its prototype's flags and never by its number (`OF_NO_BLOCK` lets pass: Wall of Fire, clouds, fog). It reads the session only when a created object came, moved or went
+  (`QueryCreatedObjectsStamp`), so a path query tests one set. `AreaPcOverlay.Pieces` is the one owner; the set is the layer `AreaOccupancy.Pieces` of the overlay the hero, the companions and the AI host plan and
+  step with, and of the drop map. A mover that passes living critters is still blocked by it. A piece that comes onto a step planned already is walked through in Original and has the walk planned again in
+  Steamwoven (`PlannedStepPassesNewPieces`); a walk with no way around ends as any without a path. The set is derived, not saved: a load reads it from the saved objects.
+
 **Not ready.** Critter summons (E1-e), a Dispel on a summoned scenery object (SUM8: it ends the run that made it and so that run's END, which is done by [Dispel](#dispel-arc-magic-034)), the summon branch of the object-gone endings (DS4: an active run whose summoned list holds a destroyed object ends by event;
-today only the run that destroys its own objects does so, and it is the one being processed), the network paths, the burn's experience, blame and witnesses, the blocking pieces of Wall of Stone and Wall of
-Force in the path and passability queries (they are created; nothing blocks on them yet), a lost callback of a timed or maintained run (it is not called back; its CALLBACK line does not run). A creation or
+today only the run that destroys its own objects does so, and it is the one being processed), the network paths, the burn's experience, blame and witnesses, damage to the pieces of
+Wall of Stone ([#5489](https://github.com/Simarglok/arcanum-steamwoven/issues/5489)), the cover of created scenery in the line of fire ([#5490](https://github.com/Simarglok/arcanum-steamwoven/issues/5490)), a lost callback of a timed or maintained run (it is not called back; its CALLBACK line does not run). A creation or
 destroy is a session change inside the run pass: a pass the session then refuses (a full event budget) leaves the object made or gone with the run unchanged.
 
 

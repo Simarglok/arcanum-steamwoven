@@ -414,6 +414,14 @@ public sealed partial class GameSessionOwner
         return Array.AsReadOnly(_inventory.Objects.Created.Where(made => made.Map == map).ToArray());
     }
 
+    /// <summary>ARC-MAGIC-5460: a stamp that changes when a created object of any map comes, moves or goes, so a reader keeps what it derived from <see cref="QueryCreatedObjects"/> while the stamp stays
+    /// (it means nothing across two sessions and is not saved).</summary>
+    public long QueryCreatedObjectsStamp()
+    {
+        ThrowIfDisposed();
+        return _inventory.Objects.CreatedGeneration;
+    }
+
     /// <summary>ARC-DEV-347: a created object of the session by its entity, or null.</summary>
     public SessionCreatedObject? QueryCreatedObject(string entity)
     {

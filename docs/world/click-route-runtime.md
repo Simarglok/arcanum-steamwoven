@@ -152,6 +152,9 @@ RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime
   `HeroTalkGoalsTests.AFollowerThatMakesProgressBetweenItsStopsIsNotCutOffAndStartsTheCountOver`.
   A closed door on the way is not such a refusal: the viewer's admitted step opens a
   crossed closed portal, as the original opens it before the step, and a locked one refuses (LR5). Test: `RouteWalkTests.A_refused_step_ends_the_walk_under_Original_and_plans_around_it_under_Steamwoven`.
+- ARC-MAGIC-5460, a created piece (Wall of Stone, Wall of Force) on a planned step is a rule-mode switch
+  (`NavigationRuleProfile.PlannedStepPassesNewPieces`, ledger [CPB2](../research/ledger/spell-runs.md#created-pieces-that-block-arc-magic-5460)):
+  Original walks through it (`RouteFollower.StepPlanned`, not on a straight-line retry), Steamwoven plans the walk again from there.
 - ARC-WORLD-3897, a critter on a middle step in combat is a rule-mode switch (`NavigationRuleProfile.MiddleStepPassesCritters`,
   ledger LR12; [rule modes](rule-modes.md#registry)): the hero's walk goal marks each step before a segment's last, outside the
   straight-line retry, as one the original tests no critter on (`BeginCritterUntestedStep`), and under Original the viewer gives it
