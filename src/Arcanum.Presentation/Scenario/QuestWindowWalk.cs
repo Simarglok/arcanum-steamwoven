@@ -101,7 +101,7 @@ public sealed class QuestWindowWalk
         if (Session.QueryActor() != placement) Session.PlaceActor(Session.Version, placement);
     }
 
-    private AreaRouteSource Source(AreaGridSession grid) => new(grid.Snapshot, grid.Chart, grid.Occupancy, () => grid.Portals?.Invoke(), () => true);
+    private AreaRouteSource Source(AreaGridSession grid) => new(grid.Snapshot, grid.Chart, grid.Occupancy, () => grid.Portals?.Invoke(), () => true, knownTraps: grid.KnownTraps);
 
     /// <summary>The follower of the shown window's actor (made again for each window, as the viewer's WorldRoute is for a new session).</summary>
     public RouteFollower FollowerFor(AreaGridSession grid)

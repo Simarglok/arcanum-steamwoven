@@ -351,7 +351,8 @@ public sealed class AreaCompanionGroup
                 actorId: ActorPrefix + template.Speaker.Index, capabilities: Capabilities) { Occupancy = Admission, CrittersPass = Passes, Timing = timing, Portals = Passages, Dead = key => group!.Dead?.Invoke(key) == true,
                 // ARC-WORLD-5458: it steps at its own Speed.
                 Pace = () => group!.PaceOf?.Invoke(template.Entity) ?? GaitPace.Base };
-            var source = new AreaRouteSource(steps, chart, Planning, Passages, crittersPass: Passes, dead: key => group!.Dead?.Invoke(key) == true);
+            var source = new AreaRouteSource(steps, chart, Planning, Passages, crittersPass: Passes, dead: key => group!.Dead?.Invoke(key) == true,
+                knownTraps: () => group!.KnownTraps?.Invoke());
             var companion = new AreaCompanion(template, grid, new CompanionFollower(source, segmentEndCritterCheck: () => group!._segmentEndCritter));
             // ARC-RENDER-2564 (0x42EDC0): a concealed follower below prowling expert steps the stealth walk (a run wanted ignored), one below master never runs; the flags come from the AI host's step or, for a companion it does not hold, from the group's drive.
             grid.Gait = () => companion.AiSneaking ? MovementGait.Sneak : companion.LastUpdate.Action == FollowAction.Run && !companion.RunRefused ? MovementGait.Run : MovementGait.Walk;
@@ -361,7 +362,7 @@ public sealed class AreaCompanionGroup
             grid.StepCharge = (key, _) =>
             {
                 if (group!.HeldByAi?.Invoke(entityId) == true) return null;
-                if (group.StepTrap?.Invoke(entityId, WorldCell(chart, key.To)) == true) return TrapSpottedReason;
+                if (group.StepTrap?.Invoke(entityId, WorldCell(chart, key.To)) == true) { companion.Follow.TrapSpotted(); return TrapSpottedReason; }
                 // ARC-AI-4169 (ledger DN3, 0x440700): then the closed door on the step's way is opened by this follower, or refuses the step.
                 return group.StepDoors?.Invoke(entityId, companion.Grid.Assess(key.From, key.To, key.Direction)) == false ? DoorRefusedReason : null;
             };
@@ -380,6 +381,9 @@ public sealed class AreaCompanionGroup
     /// <summary>ARC-WORLD-065: the T0 records of the objects the session destroyed or switched off (read at every overlay; the same
     /// set while nothing changed); every overlay moves them. Null is none.</summary>
     public Func<IReadOnlySet<AreaObjectKey>>? Removed { get; set; }
+
+    /// <summary>ARC-WORLD-5470: the chart cells whose trap the followers know (the PC's side, <see cref="AreaTrapCells.PcSide"/>), read by each plan. Null: none.</summary>
+    public Func<IReadOnlySet<CellCoord>?>? KnownTraps { get; set; }
 
     /// <summary>ARC-AI-4169: the live passage of the shown map's doors and windows as the follower (its session entity) asks it; null, or a null answer, keeps their T0 rules.</summary>
     public Func<string, IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>?>? Passages { get; set; }
