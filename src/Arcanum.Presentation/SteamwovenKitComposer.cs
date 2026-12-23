@@ -285,6 +285,36 @@ public static class SteamwovenKitTable
     private static readonly (string Id, float X, float Y)[] HeroDollPlaces =
         [("fixture.name_pit", 403.8f, 24.2f), ("fixture.doll_pit", 356f, 100.95f), ("fixture.weapon_frame", 368.9f, 311.1f), ("fixture.shield_frame", 593.57f, 311.1f)];
 
+    /// <summary>ARC-UI-5444: the other party's doll parts, the same frames without the weight plate.</summary>
+    private static readonly string[] PartnerDollIds = ["fixture.doll_pit", "fixture.weapon_frame", "fixture.shield_frame"];
+
+    /// <summary>ARC-UI-5444: the scale at which arts 337 and 349 paint the other party's doll against the hero's.</summary>
+    public const float PartnerDollScale = 0.66f;
+
+    /// <summary>
+    /// ARC-UI-5444: the frames of the other party's doll view (the body's in the loot and steal windows, the merchant's or follower's in the barter window) and their boxes in window units, in draw order, each part at
+    /// <see cref="PartnerDollScale"/> of its units (the doll's frame 0.2 % wider, so that both its side rims stand on the original's): with that party's toggle on the doll the doll's frame and the two corner frames where the original's covers (art 349 at y 134, art 337 at y 157) paint them, the same places in both; with it on
+    /// the bag none. The corners take back how far each accepted part's own rim stands from the original's inside its box (measured on renders at 2560 x 1440, 1920 x 1080 and 1024 x 768).
+    /// </summary>
+    public static IReadOnlyList<(string Id, float X, float Y, float Width, float Height)> PartnerDollParts(bool partnerDoll) => partnerDoll ? PartnerDollPlaces : [];
+
+    private static readonly (string Id, float X, float Y, float Width, float Height)[] PartnerDollPlaces =
+        [("fixture.doll_pit", 62.38f, 178.1f, 231.5f, 299 * PartnerDollScale), ("fixture.weapon_frame", 70.9f, 316.75f, 101 * PartnerDollScale, 89 * PartnerDollScale), ("fixture.shield_frame", 219.32f, 316.75f, 101 * PartnerDollScale, 89 * PartnerDollScale)];
+
+    /// <summary>
+    /// ARC-UI-5444: the pictures art 337 paints into the corner frames, the sword on its red ground and the shield on its blue: the hover faces of the hero's stat buttons (arts 676 and 677, frame 2), which are the same pictures, at
+    /// <see cref="PartnerDollScale"/>; corners in window units. Only the barter window has them (art 349's corners are black), only with the doll shown.
+    /// </summary>
+    public static IReadOnlyList<(int Art, float X, float Y)> PartnerDollPictures(bool partnerDoll, bool barter) => partnerDoll && barter ? PartnerDollPicturePlaces : [];
+
+    private static readonly (int Art, float X, float Y)[] PartnerDollPicturePlaces = [(AreaStatHotSpots.WeaponArt, 75.57f, 321.55f), (AreaStatHotSpots.ArmourArt, 223.75f, 322f)];
+
+    /// <summary>The master pixels of one original unit.</summary>
+    public const float FlatFaceMaster = 3.6f;
+
+    /// <summary>ARC-UI-5444: the frame of arts 676 and 677 whose ground is as bright as art 337's: the hover.</summary>
+    public const int PartnerDollPictureFrame = 2;
+
     private static readonly string[] InventoryFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.doll_pit", "fixture.name_pit", "fixture.count_pit", "fixture.count_icons", "fixture.weapon_frame", "fixture.shield_frame", "fixture.arrange_legend", "fixture.panel_divider", "fixture.panel_divider_shade"],
         LootFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.panel_divider_shade", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend", .. HeroDollIds],
         BarterFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_barter", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.quote_field", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend", "fixture.panel_divider", "fixture.panel_divider_shade", .. HeroDollIds],
