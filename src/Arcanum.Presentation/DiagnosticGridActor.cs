@@ -71,6 +71,8 @@ public sealed class DiagnosticGridActor
     public Func<bool>? AreaCrittersPass { get; set; }
     /// <summary>ARC-WORLD-3897: the single steps every AREA session this actor configures passes living critters on (<see cref="AreaGridSession.StepPassesCritters"/>).</summary>
     public Func<CellCoord, CellCoord, bool>? AreaStepPassesCritters { get; set; }
+    /// <summary>ARC-MAGIC-5460: the single steps every AREA session this actor configures passes created pieces on (<see cref="AreaGridSession.StepPassesPieces"/>).</summary>
+    public Func<CellCoord, CellCoord, bool>? AreaStepPassesPieces { get; set; }
     /// <summary>ARC-WORLD-4594: the dead test of the T0 PC and NPC records every AREA session this actor configures admits past (<see cref="AreaGridSession.Dead"/>).</summary>
     public Func<Arcanum.Data.Area.AreaObjectKey, bool>? AreaDead { get; set; }
     /// <summary>ARC-WORLD-020: the gait timing and the current gait every AREA session this actor configures uses
@@ -84,7 +86,7 @@ public sealed class DiagnosticGridActor
     public void Configure(AreaStepSnapshot snapshot, SimulationTime time, StepDuration? duration = null, MovementLimits? limits = null,
         AreaChart? chart = null, CellCoord? start = null, NeighborDirection facing = NeighborDirection.XPlus)
     {
-        var session = new AreaGridSession(snapshot, time, duration, limits, chart, start, facing) { Occupancy = AreaOccupancy, CrittersPass = AreaCrittersPass, StepPassesCritters = AreaStepPassesCritters, Dead = AreaDead, Timing = duration is null ? AreaGaitTiming : null, Gait = AreaGait, Pace = AreaPace, StepCharge = AreaStepCharge };
+        var session = new AreaGridSession(snapshot, time, duration, limits, chart, start, facing) { Occupancy = AreaOccupancy, CrittersPass = AreaCrittersPass, StepPassesCritters = AreaStepPassesCritters, StepPassesPieces = AreaStepPassesPieces, Dead = AreaDead, Timing = duration is null ? AreaGaitTiming : null, Gait = AreaGait, Pace = AreaPace, StepCharge = AreaStepCharge };
         Session = session; AttackPose = null; DownPose = null; TurnedFacing = null; _timeline = Timeline(ActorDiagnosticAction.Idle);
     }
     public void DisposeSession() { Session = null; AttackPose = null; DownPose = null; TurnedFacing = null; _timeline = Timeline(ActorDiagnosticAction.Idle); }

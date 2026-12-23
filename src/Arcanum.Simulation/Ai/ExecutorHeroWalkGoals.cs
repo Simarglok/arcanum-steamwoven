@@ -46,6 +46,8 @@ public interface IAiHeroWalkWorld
     /// <summary>ARC-WORLD-3897 (ledger LR12): <see cref="BeginStep(CellCoord, CellCoord, bool)"/> for a step of a hero's walk on which the original's step check tests no living critter:
     /// not the segment's last and not of a straight-line run (flag 0x400), whichever goal pushed the walk (its goals 5, 61 and 80 hold the same nodes). Whether the movement then passes one is the host's rule switch; by default the step is given as any other.</summary>
     int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) => BeginStep(from, next, running);
+    /// <summary>ARC-MAGIC-5460 (0x427110): <see cref="BeginStep"/> for a step of a straight-line run (flag 0x400), whose every step the original tests; by default the step is given as any other.</summary>
+    int BeginTestedStep(CellCoord from, CellCoord next, bool running) => BeginStep(from, next, running);
     /// <summary>
     /// ARC-DEV-163: the step <paramref name="from"/> → <paramref name="to"/> that <see cref="BeginStep"/> gave is queued on the hero's body and has not begun: the body takes it at the exact end of the step under way (or at its next advance
     /// when it stands), and the table's call can come before that (in a frame the table ticks first and the body advances after, so the body is up to a frame behind the table's due time). False once the body took it, refused it or lost it.
@@ -410,10 +412,16 @@ public static partial class AiExecutorRules
             return (state.PathFlags & GoalPathFlags.LoadReplan) != 0 || world.ChargeReplanStep(at, HeroRunning(state, world)) ? new(Move.Pop) : new(Move.Kill, Reason: AiExecutorReason.Unpaid);
         var from = index == 0 ? at : goal.Path[index - 1];
         var next = index < goal.Path.Length ? goal.Path[index] : from;
+        var straightRun = (state.Flags & GoalRunFlags.Flight) != 0;
         // The last step must have entered its cell (its refusal leaves the hero behind: a refused step ends the walk of a PC, nothing re-routes it).
         // A step the body only queued (it begins at the end of the step under way) is no refusal: the goal looks again in a frame (ARC-DEV-163).
         if (index > 0 && index <= goal.Path.Length && goal.Path[index - 1] != at)
-            return world.StepPending(at, goal.Path[index - 1]) ? new(Move.Restart, Delay: HeroRoutePollMs) : BlockedWalk(goal, state, world.StepUnpaid);
+        {
+            if (world.StepPending(at, goal.Path[index - 1])) return new(Move.Restart, Delay: HeroRoutePollMs);
+            // ARC-MAGIC-5460: a created piece that came between the step's order and its start refused it.
+            if (!world.StepUnpaid && !straightRun && world.StepBlocked(at, goal.Path[index - 1], lastOfSegment: false) == AiStepBlock.Replan) return ReplanWalk(state);
+            return BlockedWalk(goal, state, world.StepUnpaid);
+        }
         // The segment's end: back to goal 3, which plans again.
         if (index >= goal.Path.Length) return new(Move.Pop);
         // ARC-DEV-181: an attack's walk ends at the first cell it commits to from which the reach test passes (the step under way has ended: the hero stands on the cell).
@@ -433,13 +441,15 @@ public static partial class AiExecutorRules
         // ARC-COMBAT-2633 (0x42E9B0, one reader): the step start tests run flag 0x100 before the held test (a door or window on the step is handled before both, which StepBlocked covers), so a no-walk run with a held hero ends at once instead of waiting.
         if (block == AiStepBlock.Held && (state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
         if (block == AiStepBlock.Held) return new(Move.Restart, Delay: HeroRoutePollMs, Reason: AiExecutorReason.StepHeld);
-        if (block != AiStepBlock.Clear) return BlockedWalk(goal, state);
+        // ARC-MAGIC-5460 (Steamwoven): a created piece on the planned step has the walk planned again; a straight-line run's step is given and the body refuses it.
+        if (block == AiStepBlock.Replan && !straightRun) return ReplanWalk(state);
+        if (block is not (AiStepBlock.Clear or AiStepBlock.Replan)) return BlockedWalk(goal, state);
         // ARC-COMBAT-2561 (GT148, GT213): the step start 0x42E9B0 answers false at once while run flag 0x100 (no-walk, a Shift click) is set, and a refusal ends the whole run (a click that added the flag to a walk run in a round stops it at its next step).
         if ((state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
         // ARC-WORLD-3897, ARC-WORLD-3899, ARC-WORLD-3991 (ledger LR12): every walk of the hero's table. The original walks it with goals 5, 61 or 80 (own walk, skill and tile use: 5; goal 8's approaches: 61; attack: 61 or 80), which hold the same step nodes; a cast has no walk (EX13).
-        var untested = index < goal.Path.Length - 1 && (state.Flags & GoalRunFlags.Flight) == 0;
+        var untested = index < goal.Path.Length - 1 && !straightRun;
         var running = HeroRunning(state, world);
-        var ms = untested ? world.BeginCritterUntestedStep(from, next, running) : world.BeginStep(from, next, running);
+        var ms = straightRun ? world.BeginTestedStep(from, next, running) : untested ? world.BeginCritterUntestedStep(from, next, running) : world.BeginStep(from, next, running);
         if (ms <= 0) return BlockedWalk(goal, state);
         return new(Move.Next, 1, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = index + 1 });
     }
@@ -476,6 +486,13 @@ public static partial class AiExecutorRules
 
     // A walk that cannot go on: a goal 8 approach plans again (ARC-WORLD-3899), any other run ends (a walk's refused step re-routes nothing); an attack's walk (its frame names the target) ends alone, so the
     // attack goal plans another approach, which its cap bounds (ARC-DEV-181).
+    // ARC-MAGIC-5460: back to the goal that planned the segment, which plans again from where the hero stands.
+    private static Transition ReplanWalk(HeroWalkState state)
+    {
+        state.PathFlags |= GoalPathFlags.Replan;
+        return new(Move.Pop, Reason: AiExecutorReason.StepBlocked);
+    }
+
     private static Transition BlockedWalk(GoalFrame goal, HeroWalkState state, bool unpaid = false) =>
         state.GoalEightWalk && !unpaid ? new(Move.Refused, Delay: HeroApproachReplanWaitMs, Reason: AiExecutorReason.StepBlocked)
         : goal.Target is null ? End(AiExecutorReason.StepBlocked) : new(Move.PopTwo, Reason: AiExecutorReason.StepBlocked);

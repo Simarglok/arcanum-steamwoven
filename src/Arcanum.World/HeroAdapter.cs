@@ -475,6 +475,9 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment)
     {
         if (_live.StepsHeld) return AiStepBlock.Held;
+        // ARC-MAGIC-5460 (ledger CPB2): a created piece that came onto the planned step; Original walks on through it (the grid's StepPassesPieces).
+        if (Grid is { } body && _live.Session?.Rules.Navigation.PlannedStepPassesNewPieces != true && AiExecutorRules.Distance(from, next) == 1 && body.Occupancy?.Invoke()?.Pieces is { Count: > 0 } pieces
+            && AreaOccupancyRules.PieceHolds(pieces, Chart(body, from), RoutePlanner.Toward(Chart(body, from), Chart(body, next)))) return AiStepBlock.Replan;
         if (!lastOfSegment || Grid is not { } grid || _live.Session?.Rules.Navigation.SegmentEndCritterEndsWalk != true) return AiStepBlock.Clear;
         var chartFrom = Chart(grid, from);
         var chartNext = Chart(grid, next);
@@ -488,7 +491,10 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) =>
         GiveStep(from, next, _live.Session?.Rules.Navigation.MiddleStepPassesCritters == true);
 
-    private int GiveStep(CellCoord from, CellCoord next, bool passesCritters)
+    // ARC-MAGIC-5460: a straight-line run's step is tested whole in both settings.
+    public int BeginTestedStep(CellCoord from, CellCoord next, bool running) => GiveStep(from, next, passesCritters: false, tested: true);
+
+    private int GiveStep(CellCoord from, CellCoord next, bool passesCritters, bool tested = false)
     {
         if (Grid is not { } grid || _live.RouteOf(grid) is not { } route) return 0;
         // A route that follows a goal of its own (an approach to an object that replaced the walk) is not the walk's feet: no step is given over it.
@@ -496,7 +502,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         var chartFrom = Chart(grid, from);
         var chartNext = Chart(grid, next);
         _live.StepUnpaid = false;
-        if (!route.GiveStep(chartFrom, chartNext, _live.Now, passesCritters)) return 0;
+        if (!route.GiveStep(chartFrom, chartNext, _live.Now, passesCritters, tested)) return 0;
         var duration = _live.GaitTiming?.Paced(grid.Pace?.Invoke() ?? GaitPace.Base).For(_live.StepGait, RoutePlanner.Toward(chartFrom, chartNext)) ?? DiagnosticGridSession.LiveDuration;
         return (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
     }

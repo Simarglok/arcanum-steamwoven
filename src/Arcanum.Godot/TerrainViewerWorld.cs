@@ -191,6 +191,7 @@ public partial class TerrainViewerApp
         _worldActor.AreaCrittersPass = () => !HeroInCombatMode;
         // ARC-WORLD-3897: the walk's step given to pass living critters (a middle step in combat under the Original rule mode).
         _worldActor.AreaStepPassesCritters = (from, to) => _worldRoute?.GivenStepPassesCritters(from, to) == true;
+        _worldActor.AreaStepPassesPieces = (from, to) => _areaSession?.Rules.Navigation.PlannedStepPassesNewPieces == true && _worldRoute?.StepPlanned(from, to) == true;
         // ARC-WORLD-4594: a dead PC or NPC blocks none of the PC's steps, in both rule modes (the route source plans with the same test).
         _worldActor.AreaDead = AreaCritterDeadNow;
         // ARC-COMBAT-020: in a turn-based round each step the PC starts charges its action points; ARC-WORLD-110: the walk's trap check
@@ -819,6 +820,7 @@ public partial class TerrainViewerApp
             {
                 // ARC-DEV-302 (GT148, D8): a held hero's route (a far goal the follower walks itself) asks for no step while the hold lasts.
                 Held = HeroStepsHeld,
+                NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(area.Occupancy?.Invoke()?.Pieces, from, direction),
             };
             _worldRouteSession = session; _worldRouteDiagnostic = "no click yet"; _worldRouteClick = "none";
         }
