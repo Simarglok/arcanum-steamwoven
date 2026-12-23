@@ -102,7 +102,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 - **Files.** All 709, with the data fixes of the Steamwoven mode; `-unnamed` marks a file no script's name leads to.
 - **Log watchdog.** The flow's log lines of each talk go to the game's `SessionWatchdog`, one per talk.
 
-Result: 709 files, 15291 records opened, 39472 responses of which 39104 were chosen, 25979 effects tried of which 20 were refused, 20 watchdog hits. The other 368 responses cannot be chosen: 191 are blocked, 172 lead to a
+Result: 709 files, 15291 records opened, 39472 responses of which 39129 were chosen, 26004 effects tried of which 20 were refused, 20 watchdog hits. The other 343 responses cannot be chosen: 166 are blocked, 172 lead to a
 record that stops, 5 are never shown.
 
 ### Known findings
@@ -112,7 +112,6 @@ record that stops, 5 are never shown.
 | `response-stops` 1718:66 | 1 | Data slip of the original, [#5426](https://github.com/Simarglok/arcanum-steamwoven/issues/5426): the reply asks for an expert teacher, and its own response, which the reply after the refusal follows, is a Player record (73, its twin has 72) |
 | `response-blocked` ... `jo` or `uw` as operation 0 or 1, `UnsupportedOperation` | 47 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410): the forced join and unwait are not admitted |
 | `response-blocked` ... `gf`, `lf` or `rp` as operation 2 or 3, `UnsupportedOperation` | 66 | Defect [#5411](https://github.com/Simarglok/arcanum-steamwoven/issues/5411): operations after a final line are not admitted |
-| `response-blocked` ... `TargetUnsupported` with no operation | 25 | Defect [#5412](https://github.com/Simarglok/arcanum-steamwoven/issues/5412): a final line that is a generated insult line |
 | the other `response-blocked` | 53 | Defect [#5413](https://github.com/Simarglok/arcanum-steamwoven/issues/5413): damaged operations are read strictly |
 | `record-stops` | 42 | Defect [#5413](https://github.com/Simarglok/arcanum-steamwoven/issues/5413): the same, in a condition, action or text that stops the whole record |
 | `response-target-stops`, `watchdog` | 172, 20 | Follow from `record-stops`: the responses that lead to such a record, and the talks that fail before their window (`dialog-without-node`) |

@@ -35,6 +35,6 @@ address,name,score,writes,reach,smoke,slice,row
 0x424D90,object on destination node,3,1,1,0,3,VI11
 0x424E00,please move step choice,3,1,1,0,3,VI12
 0x44E650,run with a bottom goal,3,1,1,0,3,VI13
-0x44E710,equal goal queued,3,1,1,0,next,
-0x44E940,first run attacks,3,1,1,0,next,
-0x44D2F0,runs of an object,2,0,2,0,next,
+0x44E710,equal goal queued,3,1,1,0,4,VJ1
+0x44E940,first run attacks,3,1,1,0,4,VJ2
+0x44D2F0,runs of an object,2,0,2,0,4,VJ3
