@@ -371,7 +371,7 @@ inherited ids have an empty record (Jolt's hit 15025) and are silent.
 
 Built: `AreaEyeCandyHost` asks for the one-shots (`TakeSounds`, `CastSound`) and names the looping runs that hold a sound (`LoopSounds`, `TakeSoundCycles`), the shared missile lifecycle asks for the missile's
 (`IAreaSpellMissileLive.PlayMissileSound`), and the viewer plays them (`TerrainViewerEyeCandySounds.cs`) for every list: a script's, a weapon's and a trap's eye candy sound at the run's begin now, loop and start again
-after a load like a spell's.
+after a load like a spell's. Limit: a map change, a main-map window move and a door change end the looping runs themselves (`LoseAll`), so nothing starts again there as ES7 does (#5467).
 
 
 ## Queued cast (ARC-MAGIC-019)

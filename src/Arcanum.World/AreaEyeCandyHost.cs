@@ -321,6 +321,9 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     /// <summary>The overlay runs are given up (a map change, a quick load, a replaced session): they end at level 6 and the hovering objects keep their offsets.</summary>
     public void LoseAll()
     {
+        // ARC-MAGIC-5457: a one-shot nobody took yet belongs to the scene that ends (the map's close stops every voice, 0x41B060).
+        _sounds.Clear();
+        _soundCycles.Clear();
         try
         {
             foreach (var run in _session.QueryGoals().Runs.Where(r => !r.Done && AiExecutorRules.IsOverlayRunGoal(r.Bottom.Goal)).ToArray())

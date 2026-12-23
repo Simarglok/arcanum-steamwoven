@@ -327,6 +327,20 @@ public sealed class AreaEyeCandyHostTests
     }
 
     [TestMethod]
+    public void A_one_shot_nobody_took_is_lost_with_the_runs()
+    {
+        using var f = new Fixture();
+        f.Entries[10] = Sounding(0x1000, Fore, 13035);
+        f.Entries[11] = Sounding(0x1100, Fore | SpellEyeCandyFlags.Forever, 13015);
+        f.Host.Play(Hero, 10, 0, 7);
+        f.Host.Play(Hero, 11, 0, 7);
+        f.Run(100);
+        f.Host.LoseAll();
+        Assert.AreEqual(0, f.Host.TakeSounds().Count, "it does not sound on the next map");
+        Assert.AreEqual(0, f.Host.TakeSoundCycles().Count);
+    }
+
+    [TestMethod]
     public void A_queued_eye_candy_sounds_at_its_own_begin()
     {
         using var f = new Fixture();

@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 
 // ARC-MAGIC-5457 (ledger ES rows): the sounds of the eye candies (every list: a spell's, a script's, a weapon's, a trap's, the blood) and of the spells' missiles. The overlay host decides them: a cast's sound at its play's start and a run's at its
 // begin play once at the owner's cell and are never cut by the run's end; an anim_forever run's sound loops while the run is shown, moves to its owner at each cycle and stops with the run. The voices belong to the scene (a map change, a load and a window
-// move stop them, StopPositionalSound); a looping run that is still shown afterwards, a restored or carried one too, starts its sound again. A missile's sound plays once where it leaves. Volume, pan and size (large) are the positional cues'.
+// move stop them, StopPositionalSound); a looping run that is still shown afterwards (a restored one) starts its sound again; a map change and a window move end the runs themselves (AreaEyeCandyHost.LoseAll), and their sounds with them. A missile's sound plays once where it leaves. Volume, pan and size (large) are the positional cues'.
 public partial class TerrainViewerApp
 {
     // The looping voices by run and entry; a null voice is a sound that could not play (an id without a file: not asked again while the run lasts).
