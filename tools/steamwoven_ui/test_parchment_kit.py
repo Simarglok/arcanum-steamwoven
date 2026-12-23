@@ -163,7 +163,7 @@ def make_pages_local(root: Path, holes: bool = False, translucent: bool = False)
     pack = root / "hd-packs" / "interface-redraw-4x"
     rows = []
     for b in pk.PAGE_BUTTONS:
-        arrow = b.kind == "arrow"
+        arrow = b.kind != "round"
         w, h = (72, 88) if arrow else (92, 92)
         folder = pack / "interface" / "logbook" / ("panels" if arrow else "buttons")
         folder.mkdir(parents=True, exist_ok=True)
@@ -174,6 +174,8 @@ def make_pages_local(root: Path, holes: bool = False, translucent: bool = False)
                     d = pk.math_hypot((x + 0.5) / 4 - 11.55, (y + 0.5) / 4 - 11.55)
                     if arrow:
                         rgb, a = (140 + frame * 4, 130, 110), 254 if translucent and x == 3 and y == 3 else 255
+                        if b.kind == "ink" and 32 <= x < 44 and 20 <= y < 70:
+                            rgb = (40 + frame * 20, 30, 20)   # the symbol: one stroke, the paper around it
                     elif d > 11.6:
                         rgb, a = (0, 0, 0), 0
                     elif d > 10.2:
@@ -221,7 +223,7 @@ class PageButtonTests(unittest.TestCase):
                         (source, entry), = record["sources"].items()
                         state = pk.page_frame_state(ident)
                         self.assertTrue(source.endswith(f"{b.name}-f{pk.PAGE_STATE_FRAMES[state]:03d}"), source)
-                        self.assertEqual(entry["sha256"], pk.sha256_file(root / "hd-packs" / "interface-redraw-4x" / "interface" / "logbook" / ("panels" if b.kind == "arrow" else "buttons") / f"{b.name}-f{pk.PAGE_STATE_FRAMES[state]:03d}.png"))
+                        self.assertEqual(entry["sha256"], pk.sha256_file(root / "hd-packs" / "interface-redraw-4x" / "interface" / "logbook" / ("buttons" if b.kind == "round" else "panels") / f"{b.name}-f{pk.PAGE_STATE_FRAMES[state]:03d}.png"))
 
     def test_the_arrows_are_opaque_patches_and_the_bookmarks_round(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -234,6 +236,21 @@ class PageButtonTests(unittest.TestCase):
             self.assertEqual(at(disc, 42, 1)[3] > 0 and at(disc, 1, 1)[3] == 0, True)
             covered = sum(disc.data[3::4]) / 255 / (disc.w * disc.h)
             self.assertAlmostEqual(covered, 3.14159 * 11.8 ** 2 / 529 - 0.03, delta=0.03)   # the cut circle of the art, in the 23 x 23 frame
+
+    def test_the_reading_arrows_keep_the_ink_and_lose_the_paper(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _, out = self.build(Path(tmp))
+            for suffix, red in (("", 40), ("_pressed", 60), ("_hover", 80)):
+                part = pngio.read(out / f"plate.wrtnbooklarro{suffix}.png")
+                for x, y in ((0, 0), (65, 77), (10, 40), (55, 40)):
+                    self.assertEqual(at(part, x, y)[3], 0, (suffix, x, y))     # the paper is clear
+                inside = at(part, 35, 40)                                      # the stroke of the 72 x 88 frame, at the master size
+                self.assertEqual(inside[3], 255, suffix)
+                self.assertLessEqual(abs(inside[0] - red), 3, suffix)
+
+    def test_a_reading_arrow_frame_without_ink_is_refused(self) -> None:
+        with self.assertRaises(pk.ParchmentError):
+            pk.cut_ink(pngio.Image(8, 8, bytearray((140, 130, 110, 255) * 64)))
 
     def test_the_states_are_the_packs_frames_idle_0_pressed_1_hover_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -248,7 +265,7 @@ class PageButtonTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             local, out = self.build(Path(tmp))
             ground = (70, 60, 50)
-            for b in pk.PAGE_BUTTONS:
+            for b in (b for b in pk.PAGE_BUTTONS if b.kind != "ink"):   # an ink face is drawn alone, never over the idle face
                 idle = pngio.read(out / f"plate.{b.name}.png")
                 for suffix in ("_hover", "_pressed"):
                     state = pngio.read(out / f"plate.{b.name}{suffix}.png")

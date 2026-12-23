@@ -35,30 +35,44 @@ public partial class TerrainViewerApp
     /// <summary>Rebuilds the companions of the shown map from the session (placement and standing), at the PC's time.</summary>
     private protected void BindAreaCompanions()
     {
+        // ARC-RENDER-5116: the steps print as companions.NAME next to the publication's own laps.
+        using var lap = PerfProbe.Lap("companions");
+        lap.Step("portals");
         // ARC-WORLD-051: the portals are bound with the same session and grid.
         BindAreaPortals();
+        lap.Step("fallen");
         NoteFallenCompanions();
+        lap.Step("unbind");
         CompanionBodies.Unbind(); ForgetWornCompanions(); _unreadVisitors = [];
         CancelPendingOrder("the companions were rebuilt");
+        lap.Step("portraits");
         RefreshFollowerPortraits();
+        lap.Step("party");
         if (_areaSession is not { } session || _conversationHost is not { PartyWired: true } || _worldActor.Session is not AreaGridSession grid) return;
         // ARC-WORLD-037: in map mode only the NPCs the party has touched move as companions (following, waiting, or recorded
         // elsewhere than their T0 cell); every other speaker stays its T0 body until it joins.
         // ARC-WORLD-049: a dead NPC is a corpse where it lies, never a moving companion.
         // ARC-DEV-079 (MIG4): a companion standing here whose body the shown scene does not draw is read from its home map's data.
+        lap.Step("visitors");
         if (_readyMapName is not null) RefreshVisitorBodies(session, grid);
+        lap.Step("bind");
         var templates = _readyMapName is null ? _companionTemplates : AreaCompanionBodies.Included(session, _companionTemplates, SpeakerDead);
         var group = CompanionBodies.Bind(templates, session, grid, new(CurrentAreaMap),
             // ARC-UI-039: the companions keep the human timing, not the hero body's.
             grid.Timing is null ? null : GaitTiming.HumanFixed,
             // ARC-SCRIPT-4131: a dead or destroyed NPC of another window of the shown map number is no companion, its list is attached again all the same (first, so the companions' windows are read last).
             () => _inventoryHost?.AttachFallenWindowHolders(session, CurrentAreaMap));
+        lap.Step("living");
         NoteLivingCompanions();
+        lap.Step("frames");
         if (_readyMapName is not null) AdoptVisitorFrames(group);
         foreach (var skipped in group.Skipped) GD.Print("ARC-WORLD-016 companion skipped " + skipped);
         // ARC-WORLD-047: a waiting follower whose map data this run can read now gets the level steps it missed.
+        lap.Step("levels");
         ApplyMissedAreaLevels();
+        lap.Step("portraits-again");
         RefreshFollowerPortraits();
+        lap.Step("print");
         GD.Print("ARC-WORLD-016 companions bound " + System.Text.Json.JsonSerializer.Serialize(group.Companions.Select(c => new {
             c.Speaker.ScriptId, Standing = c.Standing.ToString(), Cell = grid.Chart.ToWorld(c.Grid.State.CommittedCell), Visiting = c.Template.Home.RuntimeMap != CurrentAreaMap }).ToArray())
             + " map=" + CurrentAreaMap + " absent=" + group.Absent.Count);
@@ -175,15 +189,20 @@ public partial class TerrainViewerApp
     /// </summary>
     private void RefreshVisitorBodies(GameSessionOwner session, AreaGridSession grid)
     {
+        // ARC-RENDER-5116: the steps print as visitors.NAME.
+        using var lap = PerfProbe.Lap("visitors");
+        lap.Step("led");
         _visitorFrames.Clear(); _unreadVisitors = [];
         // ARC-AI-1622: the shown map's own NPCs without a dialog that the hero leads (a Dominate Will target) are companions with a body of the shown scene.
         var led = LedMapNpcTemplates(session);
+        lap.Step("here");
         var visitors = AreaCompanionBodies.VisitorsHere(session, new(CurrentAreaMap), _ownCompanionTemplates, led, world => grid.Chart.Contains(grid.Chart.ToChart(new(world.X, world.Y))), _homes);
         foreach (var line in visitors.Log) GD.Print(line);
         var bodies = new List<AreaCompanionTemplate>(visitors.Bodies);
         foreach (var (entity, frames) in visitors.Frames) _visitorFrames[entity] = frames;
         _unreadVisitors = visitors.Unread;
         // ARC-MAGIC-050: the created critters in the party stand here with a body of their own (they have no home map).
+        lap.Step("created");
         var created = CreatedCompanionTemplates(session, grid);
         foreach (var (template, frames) in created) { bodies.Add(template); _visitorFrames[template.Entity] = frames; }
         bodies.AddRange(led);
