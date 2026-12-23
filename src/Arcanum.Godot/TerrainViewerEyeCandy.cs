@@ -238,7 +238,7 @@ public partial class TerrainViewerApp
     /// object's own place in the upright order — an NPC's T0 body, the standing hero's cell — one rank below or above); the
     /// foreground and background at the art id's draw scale (0x5A548C; the object's own scale is taken as 100 %), the underlay
     /// unscaled; translucent parts additive and unlit.</summary>
-    private void SyncEyeCandyBodies()
+    private void SyncEyeCandyBodies(bool publish = true)
     {
         var bodies = new Dictionary<AreaObjectKey, AreaDrawCommand>();
         if (_readyArea is { } area && _areaSession is { } owner && ExtraArt() is { } extra)
@@ -287,18 +287,32 @@ public partial class TerrainViewerApp
         }
         if (bodies.Count == 0 && _eyeCandyBodies.Count == 0) return;
         _eyeCandyBodies = bodies;
-        _canvas?.SetAreaMovingBodies(AreaMovingCommands());
+        if (publish) _canvas?.SetAreaMovingBodies(AreaMovingCommands());
+    }
+
+    /// <summary>ARC-RENDER-5421: the eye candy step runs before the hero and the companions take their steps in a frame, so the drawn parts are placed again where those bodies stand when the selection is published
+    /// (which gives them to the canvas); without it they trail the body by one frame.</summary>
+    private void FollowEyeCandyBodies()
+    {
+        if (_eyeCandyBodies.Count > 0 && SpellMapActive && _spellCaster is { } caster && ReferenceEquals(caster.Owner, _areaSession)) SyncEyeCandyBodies(publish: false);
     }
 
     /// <summary>
     /// ARC-RENDER-5382 (0x43B390, ledger WO5): the anchor an eye candy shares with its object's body: the cell and the pixel offsets there. A companion's is its pose's (<see cref="AreaCompanionGroup.StandOf"/>), an NPC's the AI
     /// moved its mover's (<see cref="AreaAiMovers.StandOf"/>), both with the map data's offset the body is drawn at; an NPC that never moved has that offset alone, a container, scenery or trap its art offsets
-    /// (<see cref="EyeCandyObjectOffset"/>). The hero's parts stand on its committed cell. <c>Carried</c> is the offset a critter's body
+    /// (<see cref="EyeCandyObjectOffset"/>). The hero's is its drawn placement's (ARC-RENDER-5421), whose offsets rank its body too
+    /// (<see cref="AreaScenePlan.ActorMarker"/>). <c>Carried</c> is the offset a critter's body
     /// is ranked by away from its map cell (without what a step has left).
     /// </summary>
     private (CellCoord Cell, int X, int Y, (int X, int Y) Carried) EyeCandyStand(GameSessionOwner owner, string obj, CellCoord cell)
     {
-        if (obj == SessionSpellCaster.Hero) return (cell, 0, 0, (0, 0));
+        if (obj == SessionSpellCaster.Hero)
+        {
+            // The placement's cell is the committed one, which HeroWorldCell gives in world cells.
+            var placement = _worldActor.Placement();
+            var (heroX, heroY) = (placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0);
+            return (cell, heroX, heroY, (heroX, heroY));
+        }
         var row = _spellCastMap?.Row(obj);
         var map = row is { Type: 16 } ? new AreaAiNpc(obj, row, default).MapOffset : (X: 0, Y: 0);
         if (row is not null && _areaCompanions?.StandOf(row.Key, map) is { } led)
@@ -322,7 +336,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The object's place in the upright order: an NPC's T0 body (its own offset ranks) while it stands at its map cell,
-    /// else the cell with the ranks of the offset a walk still carries (<paramref name="rest"/>; none for the hero, which stands still on its cell while it casts).</summary>
+    /// else the cell with the ranks of the offset a walk still carries (<paramref name="rest"/>; for the hero the step's own offset).</summary>
     private (int MapX, int MapY, int First, int Second) EyeCandyOrder(AreaLoadResult area, string obj, CellCoord cell, (int X, int Y) rest)
     {
         if (obj != SessionSpellCaster.Hero && _spellCastMap?.Row(obj) is { } row && row.WorldX == cell.X && row.WorldY == cell.Y
