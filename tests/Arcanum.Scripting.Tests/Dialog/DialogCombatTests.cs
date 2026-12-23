@@ -128,13 +128,13 @@ public sealed class DialogCombatTests
     }
 
     [TestMethod]
-    public void Co_needs_the_port_and_nothing_else_follows_a_dialog_transfer()
+    public void Co_needs_the_port_and_few_operations_follow_a_dialog_transfer()
     {
         // Unadmitted without a port.
         var plain = Start(Read(Record("10", "?") + Record("11", "Attack.", iq: "1", response: "0", action: "co")), new Ports(), Owner());
         Assert.AreEqual(DialogOptionBlockKind.UnsupportedOperation, plain.Options[0].Block!.Kind);
-        // After a final line only a co is kept (the original goes on with any operation; the tail is outside the subset).
-        foreach (var action in new[] { "fl 40, lf 3 1", "fl 40, co, lf 3 1", "fl 40, fl 40, co", "jo 0 30, co", "uw 0 30, co", "co, jo 0 30", "co, uw 0 30" })
+        // After a final line co, gf, lf, rp and re run (DialogFinalTailTests); the original goes on with any operation, the others are outside the subset.
+        foreach (var action in new[] { "fl 40, qu 1005 2", "fl 40, co, mm 3", "fl 40, fl 40, co", "jo 0 30, co", "uw 0 30, co", "co, jo 0 30", "co, uw 0 30" })
         {
             var document = Read(Record("10", "?") + Record("11", "Attack.", iq: "1", response: "0", action: action) + Record("30", "Hm.") + Record("40", "Bye."));
             var conversation = Start(document, new Ports(), Owner(), world: new World(), party: new Party(), combat: new Combat());

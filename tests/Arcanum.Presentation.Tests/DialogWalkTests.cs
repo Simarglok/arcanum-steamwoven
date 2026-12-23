@@ -88,4 +88,18 @@ public sealed class DialogWalkTests
         Assert.AreEqual(DialogConversationSelectStatus.Ended, stage.Choose(conversation.Options.Single()));
         Assert.IsFalse(stage.ConversationOpen);
     }
+
+    // ARC-SCRIPT-5411 (ledger FLT1, FLT2): on the game's own session the operations on both sides of a final line happen once.
+    [TestMethod]
+    public void A_payment_before_and_a_reaction_behind_a_final_line_happen_once()
+    {
+        using var stage = new DialogStage(1500, DialogStageData.Synthetic, _ => { });
+        var conversation = stage.Begin(Read("{1}{n}{n}{}{}{}{}{2}{a}{}{1}{}{0}{$$ 50, fl 10, re +5, lf 3 1}{10}{m}{m}{}{}{}{$$ 7}"), 1);
+        var gold = stage.Session.QueryGold();
+        Assert.AreEqual(DialogConversationSelectStatus.Ended, stage.Choose(conversation.Options.Single()));
+        Assert.AreEqual("m", conversation.NpcLine!.Text);
+        Assert.AreEqual(gold + 57, stage.Session.QueryGold());
+        CollectionAssert.AreEqual(new[] { "GoldCommand", "GoldCommand", "ReactionCommand", "LocalFlagWriteCommand" }, conversation.Effects.Select(effect => effect.Command.GetType().Name).ToArray());
+        Assert.IsTrue(conversation.Effects.All(effect => effect.Outcome == DialogCommandAttemptOutcome.Applied));
+    }
 }
