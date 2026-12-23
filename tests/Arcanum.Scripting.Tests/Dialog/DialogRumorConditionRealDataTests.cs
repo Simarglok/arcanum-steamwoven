@@ -86,10 +86,11 @@ public sealed partial class DialogRumorConditionRealDataTests
         // dialog 1934 that read rumor 4180 (past the session's rumors 1000..2999, valid data outside the subset) and one "rq - 1143" of
         // dialog 1906 (a space after the sign: the source's atoi reads 0, damaged data). The rest stop at another code (ch, in, ia, ...).
         // ARC-SCRIPT-4578 (PR #4633) reads a rumor outside 1000..2999 as never known, as the original does: the 19 conditions of dialog 1934
-        // parse whole, so 53 fields stop and only the damaged one of dialog 1906 stops at a rumor operation.
-        CollectionAssert.AreEqual(new[] { "dlg/01906 InvalidOperation 1" },
+        // parse whole, so 53 fields stop and only the damaged one of dialog 1906 stops at a rumor operation;
+        // ARC-SCRIPT-5413 reads that one as 0 too.
+        CollectionAssert.AreEqual(Array.Empty<string>(),
             atRumor.Select(p => $"{p.Key.File} {p.Key.Kind} {p.Value}").ToArray());
-        Assert.AreEqual((21, 223, 170, 53), (files.Count, fields, whole, stopped));
+        Assert.AreEqual((21, 223, 171, 52), (files.Count, fields, whole, stopped));
     }
 
     private static ContentStack Open()

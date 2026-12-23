@@ -43,7 +43,7 @@ public sealed class DialogItemTakeTests
     }
 
     [TestMethod]
-    public void A_player_reply_action_hands_the_item_over_when_the_reply_is_picked_and_a_plus_sign_or_the_most_negative_operand_is_not_a_hand_over()
+    public void A_player_reply_action_hands_the_item_over_when_the_reply_is_picked_and_the_most_negative_operand_is_not_a_hand_over()
     {
         var take = new Take();
         var document = Read(Record("10", "?") + Record("11", "Here you are.", iq: "1", response: "0", action: "IN 77"));
@@ -52,11 +52,7 @@ public sealed class DialogItemTakeTests
         conversation.Select(conversation.Options[0].Token);
         CollectionAssert.AreEqual(new[] { new TakeItemCommand(new(900), new(800), 77) }, take.Commands);
 
-        foreach (var field in new[] { "IN +5", "IN -2147483648" })
-        {
-            var refused = Start(Doc(field), new Ports(), Owner(), itemTake: new Take());
-            Assert.IsTrue(refused.Failure is not null || refused.Frontier is not null, field);
-        }
+        Assert.IsNotNull(Start(Doc("IN -2147483648"), new Ports(), Owner(), itemTake: new Take()).Frontier);
     }
 
     [TestMethod]

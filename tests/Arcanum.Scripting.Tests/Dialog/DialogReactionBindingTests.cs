@@ -49,11 +49,11 @@ public sealed class DialogReactionBindingTests
         }
         foreach (var condition in new[] { "ME +1", "ME" })
         {
-            var invalid = StartWith(Read(Record("10", "?") + Record("11", "x", iq: "1", condition: condition, response: "0")), new Ports(), new World(), new Memory());
-            Assert.AreEqual(DialogConversationFailureKind.InvalidOperation, invalid.Failure!.Kind, condition);
+            var read = StartWith(Read(Record("10", "?") + Record("11", "x", iq: "1", condition: condition, response: "0")), new Ports(), new World(), new Memory());
+            Assert.AreEqual(DialogConversationPhase.AwaitingSelection, read.Phase, condition);
         }
         var action = StartWith(Read(Record("10", "?", action: "ME 1") + Record("11", "x", iq: "1", response: "0")), new Ports(), new World(), new Memory());
-        Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, action.Frontier!.Kind, "ME is a condition only");
+        Assert.IsNull(action.Frontier, "ME is a condition only: an action string ends there");
     }
 
     [TestMethod]
