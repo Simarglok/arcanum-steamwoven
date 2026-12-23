@@ -31,9 +31,19 @@ public sealed class SessionDialogItemHoldPort(
         if (query.PlayerCharacter != playerCharacter) return false;
         if (_session.QueryHeroKit().Any(item => _session.QueryItemName(item.Entity, item.Kind.Name) == query.ItemName) || _session.QueryPcInventory().Any(item => _session.QueryItemName(item.Entity, item.Kind.Name) == query.ItemName)
             || _session.QueryMadeItems().Any(item => _session.QueryItemName(item.Entity, item.Kind.Name) == query.ItemName)) return true;
-        foreach (var follower in _session.QueryParty().Followers)
-            if (Holds(follower.Entity, query.ItemName)) return true;
-        return false;
+        return FirstFollowerHolding(_session, query.ItemName, prepare) is not null;
+    }
+
+    /// <summary>ARC-SCRIPT-5456 (ledger TK1, TK5): the first direct follower, in the follower array's order (0x4411C0), whose list has an item of that name, and the first such item of its list (0x462480: worn ones too); null when none has.
+    /// The condition and the hand-over action both ask it, so they agree on who holds the item.</summary>
+    internal static (string Follower, string Item)? FirstFollowerHolding(GameSessionOwner session, int name, Action<string>? prepare)
+    {
+        foreach (var follower in session.QueryParty().Followers)
+        {
+            prepare?.Invoke(follower.Entity);
+            if (session.QueryHolderItems(follower.Entity)?.FirstOrDefault(item => session.QueryItemName(item.Entity, item.Facts.Kind.Name) == name) is { Entity: not null } held) return (follower.Entity, held.Entity);
+        }
+        return null;
     }
 
     [OriginalFunction(0x462480, OriginalFunctionScope.Partial)]

@@ -497,6 +497,46 @@ public sealed class WieldEventScriptTests
         Assert.IsTrue(owner.QueryMapInventory(Exterior)!.Holders.Single(holder => holder.Entity == "virgil").Items.Any(listed => listed.Entity == "kit:3"));
     }
 
+    // ARC-SCRIPT-5456 (ledger TK5, IE2-IE4): the follower's worn scripted item goes to the talking NPC under the recipient's transfer script, then 25 and 28 with the follower as the triggerer and 21 with the NPC.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_follower_hand_over_runs_the_transfer_removal_and_insertion_scripts_in_order(bool declines)
+    {
+        var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
+        using var _ = owner;
+        var ring = InventoryStateTests.Facts(SessionItemType.Armor, 2900, location: 1001, scripts: [SessionScriptPoint.InsertItem, SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem]);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new(
+            [new("friend", SessionHolderKind.Npc, false, false, [], ["band"]), new("elder", SessionHolderKind.Npc, false, false, [SessionScriptPoint.Transfer], [])], [new("band", ring, null)])).Failure);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "friend").Disposition);
+        const int Decline = 706, Told = 707;
+        var host = new Host(owner);
+        // The script shows its triggerer: an eye candy on it.
+        host.Programs[Told] = Program(Do(C(ScrCatalogue.Action.PlayScriptEyeCandy, N(1), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        host.Programs[Decline] = Program(Do(C(ScrCatalogue.Action.PlayScriptEyeCandy, N(1), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnSkipDefault)));
+        foreach (var point in new[] { SessionScriptPoint.InsertItem, SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem }) host.Slots[("band", point)] = Told;
+        host.Slots[("elder", SessionScriptPoint.Transfer)] = declines ? Decline : Told;
+        DialogParticipantId pc = new(1), npc = new(2);
+        string? Entity(DialogParticipantId who) => who == npc ? "elder" : null;
+        Assert.AreEqual(DialogCommandResult.Rejected, new SessionDialogItemTakePort(owner, pc, Entity, Accept).Execute(new(npc, pc, 2900)), "no script host");
+        var port = new SessionDialogItemTakePort(owner, pc, Entity, Accept, scripts: host);
+        var result = port.Execute(new TakeItemCommand(npc, pc, 2900));
+        var runs = port.LastResult!.Value.Scripts.Select(run => (run.Point, run.Attachee, run.Run.Effects.EyeCandies.Single().Object.Code)).ToArray();
+        if (declines)
+        {
+            // The declined worn item has a wield-off and a remove-item script, which the fallback does not run: refused, and the item stays worn.
+            Assert.AreEqual((DialogCommandResult.Rejected, GameSessionFailure.ItemScriptUnsupported), (result, port.LastResult.Value.Failure));
+            var move = owner.HandItemBetweenNpcs(owner.Version, "friend", "elder", "band", Accept, host);
+            Assert.AreEqual((int?)SessionScriptPoint.Transfer, move.DeclinedBy);
+            CollectionAssert.AreEqual(new[] { (32, "elder", "friend") }, move.Scripts.Select(run => (run.Point, run.Attachee, run.Run.Effects.EyeCandies.Single().Object.Code)).ToArray());
+            Assert.IsTrue(owner.QueryHolderItems("friend")!.Single().Facts.Worn);
+            return;
+        }
+        Assert.AreEqual((DialogCommandResult.Applied, GameSessionFailure.None), (result, port.LastResult.Value.Failure));
+        CollectionAssert.AreEqual(new[] { (32, "elder", "friend"), (25, "band", "friend"), (28, "band", "friend"), (21, "band", "elder") }, runs);
+        Assert.AreEqual((0, "band", false), (owner.QueryHolderItems("friend")!.Count, owner.QueryHolderItems("elder")!.Single().Entity, owner.QueryHolderItems("elder")!.Single().Facts.Worn));
+    }
+
     // A plant is the hero's give: a master thief's plant of the scripted ring runs the same scripts, and without a host the attempt is refused with nothing rolled.
     [TestMethod]
     public void A_pick_pocket_plant_runs_the_item_scripts_of_the_planted_item()
