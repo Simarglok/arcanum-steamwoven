@@ -42,7 +42,14 @@ class DollRimTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.original = original()
-        cls.shield = doll_rim.build_part(cut_master(SHIELD), SHIELD, cls.original)
+        cut = {part.ident: cut_master(part) for part in doll_rim.PARTS}
+        for x0, y0, _, _ in doll_rim.CURLS["fixture.doll_pit"]:  # a brass block in each curl's box
+            image = cut["fixture.doll_pit"]
+            for y in range(int((y0 + 10 - 101) * 3.6), int((y0 + 20 - 101) * 3.6)):
+                for x in range(int((x0 + 12 - 8) * 3.6), int((x0 + 22 - 8) * 3.6)):
+                    image.data[(y * image.w + x) * 4:(y * image.w + x) * 4 + 4] = bytes((110, 84, 40, 255))
+        cls.shield = doll_rim.build_part(cut[SHIELD.ident], SHIELD, cls.original)
+        cls.small = doll_rim.build_small(cut, cls.original)
 
     def at(self, u: float, v: float) -> tuple[int, int, int, int]:
         """The shield master's pixel at a place of the art."""
@@ -98,18 +105,21 @@ class DollRimTests(unittest.TestCase):
         self.assertEqual(dark, {(7 + t, 5 + t) for t in range(7)})
         self.assertAlmostEqual(out[5 * 30 + 7], doll_rim.SHADOW_DARK[0])
 
-    def test_the_small_shadow_is_black_and_lies_off_the_brass(self) -> None:
-        masters = {part.ident: self.shield if part is SHIELD else pngio.Image.blank(*fixtures.BY_ID[part.ident].master) for part in doll_rim.PARTS}
-        small = doll_rim.small_shadow(masters)
-        self.assertEqual((small.w, small.h), fixtures.BY_ID[doll_rim.SMALL_ID].master)
-        self.assertEqual(max(max(small.data[c::4]) for c in range(3)), 0)
-        x0, y0 = doll_rim.SMALL_BOX[:2]
-        place = lambda u, v: small.pixel(int((u - x0) * 3.6), int((v - y0) * 3.6))[3]
-        corner = lambda u, v: (doll_rim.SMALL_CORNER[0] + (u - 8) * 0.66, doll_rim.SMALL_CORNER[1] + (v - 101) * 0.66)
-        self.assertEqual(place(*corner(320, 360)), 0)
-        u, v = corner(300, 394)
-        self.assertGreater(place(u, v + 3.5), 60)
-        self.assertLess(place(u, v + 8.0), 10)
+    def test_the_small_part_holds_the_frames_at_0_66_with_the_longer_shadow(self) -> None:
+        self.assertEqual((self.small.w, self.small.h), fixtures.BY_ID[doll_rim.SMALL_ID].master)
+
+        def at(u: float, v: float) -> tuple[int, int, int, int]:
+            """The pixel at a place of art 223."""
+            x = doll_rim.SMALL_CORNER[0] + (u - 8) * doll_rim.SMALL_SCALE - doll_rim.SMALL_BOX[0]
+            y = doll_rim.SMALL_CORNER[1] + (v - 101) * doll_rim.SMALL_SCALE - doll_rim.SMALL_BOX[1]
+            return self.small.pixel(int(x * 3.6), int(y * 3.6))
+
+        for place in ((344.0, 250.0), (340.0, 350.0), (25.0, 350.0), (300.0, 393.0)):
+            self.assertGreater(at(*place)[0], 100, place)
+        self.assertEqual({at(310.5, v / 2) for v in range(660, 780)}, {(*BLACK, 255)})  # none in the corner frame
+        self.assertGreater(at(200, 402.5)[3], 100)  # the shadow under the foot reaches further than at full size
+        self.assertLess(at(200, 409)[3], 20)
+        self.assertEqual(at(12, 250)[3], 0)
 
     def test_a_frame_without_the_brass_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "no brass"):

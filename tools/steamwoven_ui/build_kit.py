@@ -142,7 +142,7 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
         task = "ARC-UI-4632" if fixture.ident == "fixture.panel_divider_shade" else "ARC-UI-4613"
         how = f"drawn by rule from numbers measured on the original, by window_parts.py ({task})"
     if tool == "doll_rim":
-        how = "drawn by rule from the shadow measured on the original, by doll_rim.py (ARC-UI-5443)"
+        how = "rims, shadow and grid drawn by rule from numbers measured on the original, curls and grain from the player's own HD frame, by doll_rim.py (ARC-UI-5443)"
     part = new_part(fixture.ident, kind, "zone" if kind == "grid" else "window", list(fixture.windows), batch, batch, f"{fixture.note}; {how}",
                     master=True, provenance=f"rule:{tool}:{fixture.ident}")
     part["size"], part["size_basis"] = list(fixture.master), "placed"

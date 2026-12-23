@@ -176,7 +176,7 @@ public static class SteamwovenKitTable
     {
         ["grid.inventory_cells"] = (32, 32), ["fixture.pack_pit"] = (332, 396), ["fixture.follower_plate"] = (140, 80), ["fixture.doll_pit"] = (350, 299), ["fixture.holder_pit_loot"] = (354, 270), ["fixture.holder_frame_loot"] = (68, 68), ["fixture.holder_dot_loot"] = (20, 20), ["fixture.panel_divider"] = (2, 400), ["fixture.panel_divider_shade"] = (1, 400), ["fixture.holder_pit_barter"] = (353, 236),
         ["fixture.name_pit"] = (245, 66), ["fixture.quote_field"] = (272, 43), ["fixture.count_pit"] = (64, 20), ["fixture.count_icons"] = (38, 118), ["fixture.weapon_frame"] = (101, 89),
-        ["fixture.shield_frame"] = (101, 89), ["fixture.doll_shadow_small"] = (240, 205), ["fixture.arrange_legend"] = (68, 34), ["fixture.sheet_name_box"] = (390, 102), ["fixture.sheet_derived_box"] = (488, 128), ["fixture.align_needle"] = (245, 105), ["fixture.stat_oval"] = (80, 44),
+        ["fixture.shield_frame"] = (101, 89), ["fixture.doll_small"] = (240, 205), ["fixture.arrange_legend"] = (68, 34), ["fixture.sheet_name_box"] = (390, 102), ["fixture.sheet_derived_box"] = (488, 128), ["fixture.align_needle"] = (245, 105), ["fixture.stat_oval"] = (80, 44),
         ["fixture.align_dial"] = (109, 111), ["fixture.health_disc"] = (87, 68), ["fixture.fatigue_disc"] = (87, 67), ["fixture.mt_ruler"] = (60, 332), ["fixture.sheet_stat_names_l"] = (50, 160), ["fixture.sheet_stat_names_r"] = (55, 160), ["fixture.sheet_dial_letters"] = (65, 25), ["fixture.schem_page"] = (533, 381),
         ["fixture.schem_channel"] = (137, 70), ["fixture.gear_hat"] = (94, 80), ["fixture.gear_scroll"] = (109, 82),
         // ARC-UI-2933, ARC-UI-4230: the schematic window's unruled sheet and its subtracting ruling, drawn by the window's layers; the old `fixture.schem_page` (the sheet with its ruling baked in) stays a manifest part (the source of the sheet's
@@ -282,28 +282,26 @@ public static class SteamwovenKitTable
     /// </summary>
     public static IReadOnlyList<(string Id, float X, float Y)> HeroDollParts(bool heroDoll) => heroDoll ? HeroDollPlaces : [];
 
+    /// <summary>ARC-UI-5443: the top of the full-size doll's frame and of its corner frames in window units, in the own inventory too: the original's 101 and 311 and the hair (under half a device pixel) by which the kit's windows, whose corner
+    /// is rounded to a whole device pixel, would draw their rims off the original's rows at 2560 x 1440 and 1024 x 768.</summary>
+    public const float DollFrameY = 101.15f, DollCornerY = 311.04f;
+
     private static readonly (string Id, float X, float Y)[] HeroDollPlaces =
-        [("fixture.name_pit", 403.8f, 24.2f), ("fixture.doll_pit", 356f, 101f), ("fixture.weapon_frame", 369f, 311f), ("fixture.shield_frame", 594f, 311f)];
+        [("fixture.name_pit", 403.8f, 24.2f), ("fixture.doll_pit", 356f, DollFrameY), ("fixture.weapon_frame", 369f, DollCornerY), ("fixture.shield_frame", 594f, DollCornerY)];
 
-    /// <summary>ARC-UI-5444: the other party's doll parts, the same frames without the weight plate, under them the shadow the original gives them there beyond their own (ARC-UI-5443).</summary>
-    private static readonly string[] PartnerDollIds = [PartnerDollShadow, "fixture.doll_pit", "fixture.weapon_frame", "fixture.shield_frame"];
-
-    /// <summary>ARC-UI-5443: the shadow of the frames at <see cref="PartnerDollScale"/>: the original's is as long in units there as at full size, the scaled parts' own is not. In the window's own units, one part for the three.</summary>
-    public const string PartnerDollShadow = "fixture.doll_shadow_small";
+    /// <summary>ARC-UI-5443: the other party's doll as one part: the doll's frame with its grid and the two corner frames, with the thinner rims and the longer shadow the original's copies at 0.66 have against the hero's.</summary>
+    public const string PartnerDoll = "fixture.doll_small";
 
     /// <summary>ARC-UI-5444: the scale at which arts 337 and 349 paint the other party's doll against the hero's.</summary>
     public const float PartnerDollScale = 0.66f;
 
     /// <summary>
-    /// ARC-UI-5444: the frames of the other party's doll view (the body's in the loot and steal windows, the merchant's or follower's in the barter window) and their boxes in window units, in draw order, each part at
-    /// <see cref="PartnerDollScale"/> of its units: with that party's toggle on the doll the doll's frame and the two corner frames where the original's covers (art 349 at y 134, art 337 at y 157) paint them, the same places in both; with it on
-    /// the bag none. The corners take back how far each accepted part's own rim stands from the original's inside its box (measured on renders at 2560 x 1440, 1920 x 1080 and 1024 x 768).
+    /// ARC-UI-5444, ARC-UI-5443: the part of the other party's doll view (the body's in the loot and steal windows, the merchant's or follower's in the barter window) and its box in window units: with that party's toggle on the doll
+    /// <see cref="PartnerDoll"/>, whose frames stand where the original's covers (art 349 at y 134, art 337 at y 157) paint them, the same places in both; with it on the bag none.
     /// </summary>
     public static IReadOnlyList<(string Id, float X, float Y, float Width, float Height)> PartnerDollParts(bool partnerDoll) => partnerDoll ? PartnerDollPlaces : [];
 
-    private static readonly (string Id, float X, float Y, float Width, float Height)[] PartnerDollPlaces =
-        [(PartnerDollShadow, 60f, 176f, 240f, 205f), ("fixture.doll_pit", 62.5f, 178.12f, 350 * PartnerDollScale, 299 * PartnerDollScale), ("fixture.weapon_frame", 71.1f, 316.72f, 101 * PartnerDollScale, 89 * PartnerDollScale),
-         ("fixture.shield_frame", 219.46f, 316.72f, 101 * PartnerDollScale, 89 * PartnerDollScale)];
+    private static readonly (string Id, float X, float Y, float Width, float Height)[] PartnerDollPlaces = [(PartnerDoll, 60f, 176f, 240f, 205f)];
 
     /// <summary>
     /// ARC-UI-5444: the pictures art 337 paints into the corner frames, the sword on its red ground and the shield on its blue: the hover faces of the hero's stat buttons (arts 676 and 677, frame 2), which are the same pictures, at
@@ -320,8 +318,8 @@ public static class SteamwovenKitTable
     public const int PartnerDollPictureFrame = 2;
 
     private static readonly string[] InventoryFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.doll_pit", "fixture.name_pit", "fixture.count_pit", "fixture.count_icons", "fixture.weapon_frame", "fixture.shield_frame", "fixture.arrange_legend", "fixture.panel_divider", "fixture.panel_divider_shade"],
-        LootFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.panel_divider_shade", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend", .. HeroDollIds],
-        BarterFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_barter", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.quote_field", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend", "fixture.panel_divider", "fixture.panel_divider_shade", .. HeroDollIds],
+        LootFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.panel_divider_shade", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend", .. HeroDollIds, PartnerDoll],
+        BarterFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_barter", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.quote_field", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend", "fixture.panel_divider", "fixture.panel_divider_shade", .. HeroDollIds, PartnerDoll],
         CharacterFixtures = ["fixture.sheet_name_box", "fixture.sheet_derived_box", "fixture.stat_oval", "fixture.align_dial", "fixture.align_needle", "fixture.health_disc", "fixture.fatigue_disc", "fixture.mt_ruler", "fixture.sheet_stat_names_l", "fixture.sheet_stat_names_r", "fixture.sheet_dial_letters"],
         SchematicFixtures = [SchematicPaper, SchematicGrid, "fixture.schem_channel", "fixture.gear_hat", "fixture.gear_scroll"];
 
