@@ -12,7 +12,8 @@ public sealed class AreaPublishCoverage
 {
     private static readonly ConditionalWeakTable<object, AreaPublishCoverage> Prepared = new();
 
-    // Weak: the verdict must never keep the lists of a retired generation alive (the resources smoke stage's RETIRED_GENERATION_ALIVE).
+    // Weak, on purpose: the plan's Commands list is also the key of AreaTerrainChunks.Prepared, whose value holds the frames, so a strong reference from here
+    // (key: the snapshot) kept a retired generation alive (the resources smoke stage's RETIRED_GENERATION_ALIVE). Do not make these strong because the lists look small.
     private readonly WeakReference _commands;
     private readonly WeakReference _coverage;
 

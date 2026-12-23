@@ -68,4 +68,24 @@ public sealed class AreaPublishCoverageTests
         var notCore = AreaPublishCoverage.Build([Tile(tile, AreaScope.Context)], 0, drawing, 1);
         Assert.AreEqual("AREA_TERRAIN_COVERAGE drawn=1 distinct=1 core=0 terrain=1 commands=1 drawnNotCore=1 coreNotDrawn=0 generation=1", notCore.Failure);
     }
+
+    // The verdict must not keep a plan's lists alive (the resources smoke stage's RETIRED_GENERATION_ALIVE): once the plan is gone, so are its lists.
+    [TestMethod]
+    public void The_prepared_verdict_does_not_keep_the_plans_lists_alive()
+    {
+        var key = new object();
+        var lists = PrepareAndDrop(key);
+        for (var i = 0; i < 3; i++) { GC.Collect(); GC.WaitForPendingFinalizers(); }
+        Assert.IsFalse(lists.Commands.IsAlive, "commands");
+        Assert.IsFalse(lists.Coverage.IsAlive, "coverage");
+        GC.KeepAlive(key);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static (WeakReference Commands, WeakReference Coverage) PrepareAndDrop(object key)
+    {
+        var plan = AreaCompositionFixture.Create(AreaCompositionFixture.Cases[0]).Plan;
+        AreaPublishCoverage.Prepare(key, [], 2, plan, 7);
+        return (new WeakReference(plan.Commands), new WeakReference(plan.Coverage));
+    }
 }
