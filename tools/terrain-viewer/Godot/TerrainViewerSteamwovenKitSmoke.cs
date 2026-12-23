@@ -805,6 +805,7 @@ public partial class ViewerToolsApp
                 RequireOneLensRing(tag, "loot", true, require);
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-open", frames);
                 if (BigButtonsOn && size != default) await CheckKitLootTakeAllAsync(tag, size, panel, area, frames, require);
+                if (AreaStatHotSpots.HeroShown(area.LookMode, area.HeroDoll)) await CheckKitStatButtonsAsync("loot", tag, size, panel, area, frames, require, kitFaces: true);
                 // ARC-UI-3147: the fixture and grid parts are resident while the loot window is open and gone with it.
                 require(ResidentFixtureOrGrid().Count > 0, $"[{tag}] the open loot window holds its fixture and grid parts resident");
                 EndInventory();
@@ -1761,12 +1762,14 @@ public partial class ViewerToolsApp
                 await frames(4);
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: true);
                 await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: true);
+                await CheckKitHexedAsync(tag, size, panel, frames, require, kitFaces: true);
                 Ensure("faceless", facelessRoot, step, [.. SteamwovenKitTable.WindowFaces.Values.Concat(SteamwovenKitTable.FlatFaces.Values.Select(flat => new SteamwovenKitFaceSpec(SteamwovenKitWindow.Character, flat.Part, flat.MasterWidth, flat.MasterHeight))).SelectMany(spec => new[] { spec.Part, spec.Part + "_pressed", spec.Part + "_hover" })]);
                 SteamwovenKitStore.UseRoot(facelessRoot);
                 panel.Relayout();
                 await frames(4);
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: false);
                 await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: false);
+                await CheckKitHexedAsync(tag, size, panel, frames, require, kitFaces: false);
                 SteamwovenKitStore.UseRoot(root);
                 panel.Relayout();
                 await frames(4);

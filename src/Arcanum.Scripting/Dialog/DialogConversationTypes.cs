@@ -916,8 +916,8 @@ public enum DialogFrontierKind
     /// <summary>ARC-WORLD-058: the greeting port gave no facts for the NPC.</summary>
     GreetingFactsUnknown,
     JoinRefused,
-    /// <summary>ET refused (ARC-SKILLS-004): the PC's skill is below level 9 or untrained; the source then speaks a generated
-    /// "won't teach" line this runtime cannot produce.</summary>
+    /// <summary>ET refused (ARC-SKILLS-004): the PC's skill is below level 9 or untrained and the conversation has no greeting port
+    /// to speak the source's generated "won't teach" line (with one the talk goes on, ARC-SCRIPT-5409).</summary>
     ExpertTeacherRefused,
     TurnLimit,
     EffectLimit,

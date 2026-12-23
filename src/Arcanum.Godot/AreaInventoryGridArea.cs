@@ -226,6 +226,7 @@ public partial class AreaInventoryGridArea : Control
     {
         MouseFilter = MouseFilterEnum.Stop;
         FocusMode = FocusModeEnum.None;
+        AddChild(_flatFaces);
         AddChild(_rings);
         AddChild(_lensRing);
         AddChild(_heldLayer);
@@ -498,8 +499,10 @@ public partial class AreaInventoryGridArea : Control
         var frame = ButtonFrame(button);
         _buttonsDrawn[button] = frame;
         if (Ring(art, x, y, frame)) return;
+        var place = new Rect2(x * _scale, y * _scale, texture.GetWidth() * _scale, texture.GetHeight() * _scale);
+        if (IsInsideTree() && AreaKitFlatFaces.Item(art, frame, place, this) is { } flat) { _flatItems.Add(flat); return; }
         if (frame > 0 && look.ButtonFrames.GetValueOrDefault(art) is { } frames && frame < frames.Count) texture = frames[frame];
-        DrawTextureRect(texture, new Rect2(x * _scale, y * _scale, texture.GetWidth() * _scale, texture.GetHeight() * _scale), false);
+        DrawTextureRect(texture, place, false);
     }
 
     /// <summary>ARC-UI-072: the doll or bag button was pressed (0x573986 sets the toggle, 0x57393B clears it).</summary>
@@ -849,9 +852,10 @@ public partial class AreaInventoryGridArea : Control
     public override void _Draw()
     {
         _runs.Clear();
-        _ringItems.Clear(); _heldPaints.Clear(); _holding = false;
+        _ringItems.Clear(); _flatItems.Clear(); _heldPaints.Clear(); _holding = false;
         _lensRing.Clear();
         DrawFrame();
+        _flatFaces.Show(_flatItems);
         _rings.Show(_ringItems);
         _heldLayer.Set(_heldPaints);
         if (_textLayer is null) return;
@@ -865,6 +869,9 @@ public partial class AreaInventoryGridArea : Control
     private readonly AreaKitLensRingView _lensRing = new();
     private readonly PaintLayer _heldLayer = new() { Name = "Held" };
     private readonly List<AreaKitRoundPartsLayer.Item> _ringItems = [];
+    // ARC-UI-5253: the stat buttons 676 and 677 draw from the kit in a layer of their own, under the texts (the two ratings overlap them) and the held item.
+    internal readonly AreaKitFaceLayer _flatFaces = new();
+    private readonly List<AreaKitFaceLayer.Item> _flatItems = [];
     private readonly List<Action<CanvasItem>> _heldPaints = [];
     private bool _holding;
 
@@ -887,7 +894,7 @@ public partial class AreaInventoryGridArea : Control
     // A draw of the frame, or of the held item over the ringed buttons while any of them is the kit's.
     private void Paint(Action<CanvasItem> paint)
     {
-        if (_holding && (_ringItems.Count > 0 || _lensRing.Part is not null)) _heldPaints.Add(paint);
+        if (_holding && (_ringItems.Count > 0 || _flatItems.Count > 0 || _lensRing.Part is not null)) _heldPaints.Add(paint);
         else paint(this);
     }
 

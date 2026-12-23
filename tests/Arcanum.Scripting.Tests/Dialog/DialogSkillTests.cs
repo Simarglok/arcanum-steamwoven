@@ -109,6 +109,7 @@ public sealed class DialogSkillTests
 
         foreach (var (level, training) in new[] { (8, 3), (20, 0) })
         {
+            // Without a greeting port there is no line to speak (with one: DialogPartyTests, ARC-SCRIPT-5409).
             var refused = Start(document, new Ports(), Owner(), skills: new Skills { Levels = { [2] = level }, Trainings = { [2] = training } });
             Assert.AreEqual(DialogConversationSelectStatus.AtFrontier, refused.Select(refused.Options[0].Token).Status, $"{level} {training}");
             Assert.AreEqual(DialogFrontierKind.ExpertTeacherRefused, refused.Frontier!.Kind);
