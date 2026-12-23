@@ -20,6 +20,8 @@ public sealed class EyeCandyGoalsTests
 
         public EyeCandyFacts? EyeCandyFactsOf(string owner, GoalFrame goal) => Facts;
         public bool EyeCandyPlace(string owner, GoalFrame goal) { Log.Add("place"); return Place; }
+        public int Begun;
+        public void EyeCandyBegun(string owner, GoalFrame goal) => Begun++;
         public int EyeCandyRandom(int low, int high) { Log.Add($"random{low}-{high}"); return RandomAnswer; }
         public int? Round;
         public readonly List<(bool Normal, bool Doubled)> BurnLog = [];

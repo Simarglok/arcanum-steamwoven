@@ -18,10 +18,9 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // Smoke seams and the log: the requests taken, and those the host started.
-    private protected int _scriptEyeCandyTaken, _scriptEyeCandyPlayed, _scriptEyeCandySounds, _scriptEyeCandyStopTaken, _scriptEyeCandyStopped;
-    // ARC-SCRIPT-1829: the rotation the last plays turned their art to, and the looping voices of the runs still shown (stopped when their run ends).
+    private protected int _scriptEyeCandyTaken, _scriptEyeCandyPlayed, _scriptEyeCandyStopTaken, _scriptEyeCandyStopped;
+    // ARC-SCRIPT-1829: the rotation the last plays turned their art to.
     private protected readonly List<(string Owner, int Number, int Rotation, int Sound)> _scriptEyeCandyTurnedForSelfTest = [];
-    private readonly Dictionary<Arcanum.Simulation.Goals.GoalHandle, ViewerAudioHandle> _scriptEyeCandyVoices = [];
     private protected readonly List<(string Owner, int Number)> _scriptEyeCandyPlayedForSelfTest = [];
     private protected readonly List<(string Owner, int Number)> _scriptEyeCandyStoppedForSelfTest = [];
     private protected readonly List<(string Owner, int Number)> _scriptSpellEyeCandyPlayedForSelfTest = [];
@@ -34,7 +33,6 @@ public partial class TerrainViewerApp
     /// <summary>The play requests the script hosts collected, played now on the shown map (the viewer asks for them every frame, before the eye candies are drawn); a request that cannot play (no cast host, another map, an entry without a run) is logged and dropped.</summary>
     private void SyncScriptEyeCandies()
     {
-        StopEndedScriptEyeCandyVoices();
         PlaySpottedCarrierEyeCandies();
         var requests = new List<AreaScriptEyeCandy>();
         if (_conversationHost?.Scripts is { } talk) requests.AddRange(talk.TakeEyeCandies());
@@ -55,7 +53,7 @@ public partial class TerrainViewerApp
             else if (request.Object.Map == CurrentAreaMap || ScriptCarriedHere(request.Object)) owner = caster.CastIdOf(request.Object.Code);
             else { GD.Print($"ARC-SCRIPT-1592 script-eye-candy dropped number={request.Number} object={request.Object.Code} (map {request.Object.Map} is not the shown map)"); continue; }
             // An object the draw has no cell for (an item that is neither a map row nor on the ground, or an object an earlier action of the run destroyed) would hold a run nobody sees: not played (ledger VT9; ARC-SCRIPT-2020: a map item the hero carries or an NPC, a container or a pile holds has none, a moved one plays at its ground cell).
-            if (_areaSession is not { } session || EyeCandyCell(session, owner) is not { } cell) { GD.Print($"ARC-SCRIPT-1592 script-eye-candy dropped number={request.Number} object={owner} (no cell to draw on)"); continue; }
+            if (_areaSession is not { } session || EyeCandyCell(session, owner) is null) { GD.Print($"ARC-SCRIPT-1592 script-eye-candy dropped number={request.Number} object={owner} (no cell to draw on)"); continue; }
             if (EyeCandyHostNow() is not { } host) continue;
             // ARC-SCRIPT-1829: the entry's art turns to the object's facing (0x502880 into 0x502930) and its sound plays at the object's cell (0x41B930; a looping one is held until the run ends). ARC-SCRIPT-3901 (WE14): play spell
             // eye candy (104) takes the spell table's entry and does not turn the art.
@@ -67,7 +65,6 @@ public partial class TerrainViewerApp
                 if (request.Spell) _scriptSpellEyeCandyPlayedForSelfTest.Add((owner, request.Number));
                 else { _scriptEyeCandyPlayedForSelfTest.Add((owner, request.Number)); _scriptEyeCandyTurnedForSelfTest.Add((owner, request.Number, rotation, play.Sound)); }
             }
-            PlayScriptEyeCandySound(play, cell);
             GD.Print($"{(request.Spell ? "ARC-SCRIPT-3901 script-spell-eye-candy" : "ARC-SCRIPT-1592 script-eye-candy")} object={owner} number={request.Number} played={play.Started} rotation={rotation} sound={play.Sound}{(play.Loops ? " loop" : "")}");
         }
     }
@@ -112,9 +109,8 @@ public partial class TerrainViewerApp
             if (trapped.Map.RuntimeMap != CurrentAreaMap || Arcanum.Simulation.Traps.TrapRules.SpottedEyeCandyEntry(script) is not { } entry) continue;
             // The run's owner is the object's id on the shown map's cast list (a script's object handle names it the same way).
             if (ObjectTargets()?.KeyOfEntity(trapped.Entity) is not { } key || _spellCastMap?.IdOf(key) is not { } owner) continue;
-            if (EyeCandyCell(session, owner) is not { } cell || EyeCandyHostNow() is not { } host) continue;
+            if (EyeCandyCell(session, owner) is null || EyeCandyHostNow() is not { } host) continue;
             var play = host.PlayTrapSounded(owner, entry);
-            PlayScriptEyeCandySound(play, cell);
             GD.Print($"ARC-RENDER-4881 spotted-eye-candy object={owner} script={script} entry={entry} played={play.Started} sound={play.Sound} art={EyeCandyEntryOf(EyeCandyEntryRef.Make(EyeCandyList.Trap, entry)!.Value)?.Art:x} flags={EyeCandyEntryOf(EyeCandyEntryRef.Make(EyeCandyList.Trap, entry)!.Value)?.Flags}");
         }
     }
@@ -127,33 +123,9 @@ public partial class TerrainViewerApp
         return _spellCastMap?.Row(owner) is { } row && row.EffectiveFields.FirstOrDefault(f => f.Slot == 0)?.Number is { } art ? AreaScenePlan.ArtRotation(unchecked((uint)art)) : 0;
     }
 
-    /// <summary>ARC-SCRIPT-1829: the entry's sound at the object's cell, the size class of any object but scenery (large); a looping one keeps its voice for the run.</summary>
-    private void PlayScriptEyeCandySound(ScriptEyeCandyPlay play, CellCoord cell)
-    {
-        if (play.Sound < 0) return;
-        _scriptEyeCandySounds++;
-        var played = PlayCueAt(new Arcanum.Simulation.Sound.SoundCue(play.Sound), cell.X, cell.Y, Arcanum.Presentation.Audio.PositionalSize.Large, "script eye candy", loop: play.Loops);
-        if (play.Loops && play.Run is { } run && played.Result is { Started: true, Handle: { } voice }) _scriptEyeCandyVoices[run] = voice;
-    }
-
-    /// <summary>ARC-SCRIPT-1829 (the run's end node stops the sound handle): a looping eye candy's voice stops when its run is over (a run a map change or a load carries on keeps drawing without it: a recorded limit, ledger VT9) (ended, taken off, or the map changed: the goal is done or gone).</summary>
-    private void StopEndedScriptEyeCandyVoices()
-    {
-        if (_scriptEyeCandyVoices.Count == 0) return;
-        // The run shows only after its begin, so it is alive while the goal table holds it undone (not while it is shown).
-        var goals = ShownEyeCandyHost is { } host ? host.Session.QueryGoals() : null;
-        foreach (var run in _scriptEyeCandyVoices.Keys.Where(r => goals is null || !goals.TryGet(r, out var held) || held.Done).ToArray())
-        {
-            var voice = _scriptEyeCandyVoices[run];
-            _scriptEyeCandyVoices.Remove(run);
-            _audio?.Stop(voice);
-            _positionalVoices.RemoveAll(v => v.Handle == voice);
-        }
-    }
-
     /// <summary>
     /// ARC-SCRIPT-1828 (WE12): a stop request (action 124) takes the owner's run of the script-list entry off at once, in the order the requests came (<see cref="AreaEyeCandyHost.StopScript"/>; the first matching run only, as the original's walk 0x4243E0 does).
-    /// An object nothing played on (a play with no cell to draw on is dropped) has no run, so its stop ends nothing and says nothing: the main map's heartbeats stop the entry on every scenery around an NPC each time they run. The voice of a looping entry stops when its run is over (<see cref="StopEndedScriptEyeCandyVoices"/>), a stopped one included.
+    /// An object nothing played on (a play with no cell to draw on is dropped) has no run, so its stop ends nothing and says nothing: the main map's heartbeats stop the entry on every scenery around an NPC each time they run. The voice of a looping entry stops when its run is over (<see cref="ProcessEyeCandySounds"/>), a stopped one included.
     /// </summary>
     private void StopScriptEyeCandy(AreaScriptEyeCandy request, SessionSpellCaster? caster)
     {

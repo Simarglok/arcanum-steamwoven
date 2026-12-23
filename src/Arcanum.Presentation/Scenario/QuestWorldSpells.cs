@@ -180,6 +180,12 @@ public sealed partial class QuestWorld
     // ARC-DEV-4766: the missiles' lifecycle is the viewer's too (AreaSpellMissiles); here is the kit's side of it.
     private AreaSpellMissiles SpellMissiles => _missiles ??= new(new KitSpellMissileLive(this));
 
+    /// <summary>ARC-MAGIC-5457: the spells whose cast sound a play's start of the hero asked for, in order.</summary>
+    public List<int> CastSounds { get; } = [];
+
+    /// <summary>ARC-MAGIC-5457: the missile sounds asked for (the id and the cell), in order.</summary>
+    public List<(int Sound, CellCoord At)> MissileSounds { get; } = [];
+
     private sealed class KitSpellMissileLive(QuestWorld world) : IAreaSpellMissileLive
     {
         public GameSessionOwner? Session => world.Session;
@@ -191,6 +197,7 @@ public sealed partial class QuestWorld
         public SpellEyeCandyEntry ProjectileEntry(int spell) => world._spellData!.EyeCandy!.Entry(spell, SpellEyeCandyTable.Projectile);
         public int? FramesPerSecond(uint art) => (world._extraArt ??= new(world._stack)).Load(art).Frame?.FramesPerSecond;
         public void PlayLaunchEyeCandy(string casterObject, int spell, int run) { } // nothing is drawn
+        public void PlayMissileSound(int sound, CellCoord at) => world.MissileSounds.Add((sound, at));
         public void Log(string line) { }
         public void Changed() { }
         public void Finished(MissileFinished end) => world.MissileEnds.Add(end);

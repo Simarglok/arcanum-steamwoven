@@ -294,6 +294,8 @@ public sealed record AreaAiNotice(AreaAiNoticeKind Kind, string Npc, string? Tar
     public int Spell { get; init; } = -1;
     public int Run { get; init; } = -1;
     public AiCastSwing CastSwing { get; init; }
+    /// <summary>ARC-MAGIC-5457 (<see cref="AreaAiNoticeKind.Cast"/>, ledger ES1): the target re-check passed, so the cast eye candy was added and its sound plays, whether or not it times the goal.</summary>
+    public bool CastSounds { get; init; }
     public bool Released { get; init; }
     public SessionSpellRunResult? SpellRun { get; init; }
     /// <summary>ARC-WORLD-105: the cast host that launched the missile (its arrival and loss go through it).</summary>
@@ -3536,9 +3538,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public AiCastSwing BeginCast(string id, int run, bool castAnimation)
     {
         if (_scene.Spells?.Invoke() is not { } caster || _session.QuerySpellRuns()[run] is not { } r) return new(false);
-        if (!caster.TargetStillValid(r) || castAnimation || _scene.CastEyeCandy?.Invoke(id, r.Spell) is not { Immediate: false } play)
+        var valid = caster.TargetStillValid(r);
+        if (!valid || castAnimation || _scene.CastEyeCandy?.Invoke(id, r.Spell) is not { Immediate: false } play)
         {
-            _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = new(false) });
+            _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = new(false), CastSounds = valid });
             return new(false);
         }
         // ARC-WORLD-105: a release that launches a missile restarts the goal one pace later (0x4246E0, SM1), as the hero's does.
@@ -3555,7 +3558,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             : new AiCastSwing(true, (int)Math.Clamp(end - play.StartMs, 1, int.MaxValue));
         if (release is null) _noRelease.Add(run);
         _playedCasts.Add(run);
-        _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = swing });
+        _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = swing, CastSounds = true });
         return swing;
     }
 
