@@ -187,6 +187,16 @@ public sealed class AreaTraps
         return _session.QueryScriptTrapMarker(new SessionMapId(_host.ShownMap), entity) is { } marker && TrapObjectsOn(marker.Cell).FirstOrDefault(row => AreaUseScriptHost.EntityId(row) == entity) is { } row ? row : null;
     }
 
+    /// <summary>
+    /// ARC-TECHNOLOGY-5471 (ledger LT6, 0x4B4390): the damage target of the laid marker <paramref name="entity"/>: a trap object with its prototype's hit points, material and resistances, whose script goes off when they reach 0. Null for any other
+    /// entity, a marker that no longer stands, or while the module's prototypes are not there to read its hit points from.
+    /// </summary>
+    public AreaObjectAttackTarget? LaidTarget(string entity) =>
+        _prototypes?.Invoke() is not null && LaidMarker(entity) is { } row ? AreaObjectTargets.TrapTarget(new SessionMapId(_host.ShownMap), entity, row, _host.IsTrap(row) == true) : null;
+
+    /// <summary>ARC-TECHNOLOGY-5471 (0x43F1C0, 0x43CCA0): the break of a laid marker by damage destroyed it: the created object goes, after its trap ran where it stood. Nothing for any other row.</summary>
+    internal void EndBroken(AreaObjectRecord row) => EndMarker(row, true);
+
     private AreaObjectRecord MarkerRow(SessionCreatedObject marker)
     {
         if (_markers.TryGetValue(marker.Entity, out var known)) return known;

@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Content;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
@@ -36,7 +37,7 @@ public sealed partial class QuestWorld
     {
         if (Use is null) return null;
         if (_kitTraps is { } known && ReferenceEquals(known.Use, Use)) return known.Traps;
-        var traps = new AreaTraps(Session, Use, Area.Snapshot.Objects, row => Targets()?.Gone(Session).Contains(row.Key) ?? false, () => null);
+        var traps = new AreaTraps(Session, Use, Area.Snapshot.Objects, row => Targets()?.Gone(Session).Contains(row.Key) ?? false, () => null, prototypes: () => (_createdPrototypes ??= ContentPrototypes.Open(_stack)).Read);
         _kitTraps = (Use, traps);
         return traps;
     }
@@ -117,6 +118,7 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
         var map = new AreaSpellCastMap(owner, runtimeMap, grid.Snapshot, world.Area.Snapshot.Objects, world.Combat, () => world.HeroCell, () => null, key => world.PcOverlay.IsRemoved(key),
             placed: () => CompanionPlaces(runtimeMap), visitors: () => Companions(runtimeMap)?.CastVisitors() ?? [],
             held: Holds, objects: row => world.ObjectTargetsOrNull()?.Target(owner, row.Key, trapped => world.Use.IsTrap(trapped) == true), dropMap: () => world.DropMap());
+        map.LaidTrap = entity => world.TrapsOrNull()?.LaidTarget(entity);
         var caster = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, world.Events,
             id => ItemSpells(id, true) ?? world.Combat.NpcItemSpells(owner, id) ?? world.Combat.ContainerItemSpells(owner, id));
         // The shown map's combat world as the kit knows it: the hero alone (no NPC is scanned), no NPC facts.
