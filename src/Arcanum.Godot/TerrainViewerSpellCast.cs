@@ -1,6 +1,7 @@
 using Arcanum.Presentation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Data.Area;
+using Arcanum.Data.Objects;
 using Arcanum.Input;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
@@ -93,6 +94,9 @@ public partial class TerrainViewerApp
             AreaDropMapNow);
         // ARC-AI-2124 (GW9): a spell's damage on an object runs its hit steps (damage line, break, guard witnesses) inside that damage step, as the original's damage end does, not when the cast log is flushed.
         map.ObjectHitMade = LogObjectHits;
+        // ARC-TECHNOLOGY-5471 (ledger LT6): a trap marker the hero laid takes damage and is picked as the map's own trap objects are.
+        map.LaidTrap = entity => AreaTrapsNow()?.LaidTarget(entity);
+        map.LaidTrapOfKey = key => _groundOnly.TryGetValue(key, out var laid) && laid.Row.Type == CreatedObjectRows.TrapType ? laid.Entity : null;
         // ARC-COMBAT-1934 (0x4ADE00): an NPC caster's line of fire starts at its pixel offset, as the AI host reads it for sight.
         map.ParentOffset = id => _aiHost?.ShooterOffset(id) ?? (0, 0);
         var runtimeMap = area.Snapshot.RuntimeMap;

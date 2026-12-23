@@ -107,7 +107,7 @@ public static class CreatedObjectRows
     public const string MarkerSource = "created-trap";
 
     /// <summary>
-    /// ARC-TECHNOLOGY-5459 (ledger TP2, LT1): the row of a script trap marker the hero laid on a tile (0x4BC480: a trap object, type 17, of prototype 26000..26007), so the trap host reads it as it reads a trap object of the map's
+    /// ARC-TECHNOLOGY-5459 (ledger TP2, LT1): the row of a script trap marker the hero laid on a tile (0x4BC480: a trap object, type 17, of the prototype files 26020..26027), so the trap host reads it as it reads a trap object of the map's
     /// data. Its fields are its prototype's (none when <paramref name="lookup"/> is null or has no readable file: the trap difficulty is then 0) with its location and the object flags of a trap object, don't-draw
     /// (0x100), which its spotted mark clears. Its script is the one the session placed on it, not the prototype's.
     /// </summary>

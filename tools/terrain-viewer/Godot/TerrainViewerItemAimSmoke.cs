@@ -329,6 +329,9 @@ public partial class ViewerToolsApp
                 GD.Print($"ARC-UI-1458 item-aim npc-held description item={held} texts={ItemWindowTextsForSelfTest}");
             }
             else GD.Print($"{ItemAimCode} item-aim npc-held description step NONE (a pane mode, or no NPC entity)");
+            // 12. ARC-TECHNOLOGY-5471: a laid trap marker is hovered as a trap object and takes damage.
+            var laidTrap = await LaidTrapStepAsync(session, () => TechSmokeGive(data, 15100), HeroCell()!.Value, Screen, Require);
+            GD.Print($"ARC-TECHNOLOGY-5471 item-aim laid-trap name='{laidTrap}'");
             GD.Print("ARC-DEV-365 native-smoke item-aim PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Tile = tileGoal, Npc = npc.Id, Notice = _itemAimLast, Sheet = sheet, ContainerPick = pickResult, Contents = contents, Description = description, GroundDescription = groundDescription, DroppedDescription = droppedDescription, HeldDescription = heldDescription, ObjectWindow = objectWindows.Count == 0 ? "NONE" : string.Join(" ", objectWindows) }));
         }
         finally

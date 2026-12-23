@@ -9,7 +9,7 @@ using static Arcanum.Session.Tests.SessionFixtures;
 
 namespace Arcanum.Session.Tests;
 
-// ARC-WORLD-125 (E6-c; ledger IA13, TP2): the script trap device (slot 1 empty) armed by the hero on a portal, a container or a tile. Invented scripts and entities; the marker prototypes 26000..26001 and the
+// ARC-WORLD-125 (E6-c; ledger IA13, TP2): the script trap device (slot 1 empty) armed by the hero on a portal, a container or a tile. Invented scripts and entities; the marker prototypes 26020..26021 and the
 // native script numbers 30000..30007 are the ledger's.
 [TestClass]
 public sealed class ScriptTrapDeviceStateTests
@@ -145,7 +145,7 @@ public sealed class ScriptTrapDeviceStateTests
     [TestMethod]
     public void A_non_native_script_takes_the_marker_of_its_class()
     {
-        foreach (var (kind, marker) in new[] { (TrapClass.Magical, 26000), (TrapClass.Nonmagical, 26001), (TrapClass.None, 26001) })
+        foreach (var (kind, marker) in new[] { (TrapClass.Magical, 26020), (TrapClass.Nonmagical, 26021), (TrapClass.None, 26021) })
         {
             var (owner, caster) = Session();
             using var _ = owner;
@@ -176,15 +176,15 @@ public sealed class ScriptTrapDeviceStateTests
         using var _ = owner;
         var map = owner.QueryActor().Map;
         var v = owner.Version;
-        Assert.AreEqual(GameSessionFailure.StaleVersion, owner.PlaceScriptTrapDevice(v with { Revision = 5 }, Device, map, new(1, 1), null, Native, 26001).Failure);
+        Assert.AreEqual(GameSessionFailure.StaleVersion, owner.PlaceScriptTrapDevice(v with { Revision = 5 }, Device, map, new(1, 1), null, Native, 26021).Failure);
         Assert.AreEqual(GameSessionFailure.InvalidTrap, owner.PlaceScriptTrapDevice(v, Device, map, new(1, 1), null, Native, 0).Failure, "neither a target nor a marker");
-        Assert.AreEqual(GameSessionFailure.InvalidTrap, owner.PlaceScriptTrapDevice(v, Device, map, new(1, 1), "oid:static:x", Native, 26001).Failure, "both");
+        Assert.AreEqual(GameSessionFailure.InvalidTrap, owner.PlaceScriptTrapDevice(v, Device, map, new(1, 1), "oid:static:x", Native, 26021).Failure, "both");
         Assert.AreEqual(GameSessionFailure.InvalidTrap, owner.PlaceScriptTrapDevice(v, Device, map, new(1, 1), "oid:static:x", new(0, 0, 0), 0).Failure, "script 0 is nothing to run");
         Assert.AreEqual(GameSessionFailure.InvalidTrap, owner.PlaceScriptTrapDevice(v, Device, map, new(1, 1), "oid:static:x", new(100_000, 0, 0), 0).Failure);
-        Assert.AreEqual(GameSessionFailure.InvalidTrap, owner.PlaceScriptTrapDevice(v, Device, map, new(-1, 1), null, Native, 26001).Failure);
+        Assert.AreEqual(GameSessionFailure.InvalidTrap, owner.PlaceScriptTrapDevice(v, Device, map, new(-1, 1), null, Native, 26021).Failure);
         Assert.AreEqual(GameSessionFailure.InvalidTrap, owner.PlaceScriptTrapDevice(v, Device, map, new(1, 1), Device, Native, 0).Failure, "the device is not its own target");
-        Assert.AreEqual(GameSessionFailure.InvalidItem, owner.PlaceScriptTrapDevice(v, "", map, new(1, 1), null, Native, 26001).Failure);
-        Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.PlaceScriptTrapDevice(v, "kit:9", map, new(1, 1), null, Native, 26001).Failure);
+        Assert.AreEqual(GameSessionFailure.InvalidItem, owner.PlaceScriptTrapDevice(v, "", map, new(1, 1), null, Native, 26021).Failure);
+        Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.PlaceScriptTrapDevice(v, "kit:9", map, new(1, 1), null, Native, 26021).Failure);
         Assert.AreEqual(0, owner.Version.Revision);
         Assert.IsFalse(owner.IsItemDestroyed(Device));
         Assert.AreEqual(0, owner.QueryCreatedObjects(map).Count);
@@ -260,7 +260,7 @@ public sealed class ScriptTrapDeviceStateTests
         for (var i = 0; i < SessionCreatedObject.MaxObjects; i++)
             Assert.AreEqual(GameSessionDisposition.Changed, owner.CreateObject(owner.Version, SessionCreatedKind.Scenery, 4047, map, new(1, 1)).Disposition);
         var revision = owner.Version.Revision;
-        var full = owner.PlaceScriptTrapDevice(owner.Version, Device, map, new(2, 2), null, Native, 26001);
+        var full = owner.PlaceScriptTrapDevice(owner.Version, Device, map, new(2, 2), null, Native, 26021);
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded), (full.Disposition, full.Failure));
         Assert.AreEqual(revision, owner.Version.Revision);
         Assert.IsFalse(owner.IsItemDestroyed(Device));
