@@ -144,6 +144,13 @@ Before a composite run `python3 -B tools/steamwoven_ui/socket_check.py --masters
 (ARC-DEV-4214, [TRD SWI-VER-8 and 9](steamwoven-interface-trd.md#verification)); it measures the faces of
 socketed parts only (the two lens rings' painted circle, in the masters, step folders and baked steps, is `ring_centre.py`, TRD SWI-VER-11, run by `kit_check.py`), so (a) for other layers (a `round_kit` overlay among them) and (b) stay by hand.
 
+Before the composite of a new or changed window background run
+`python3 -B tools/steamwoven_ui/painted_controls.py --masters <the candidate masters> --backdrop <its id>`
+(ARC-DEV-5356, [TRD SWI-VER-12](steamwoven-interface-trd.md#verification),
+[command](../workflow/toolchain.md#steamwoven-controls-painted-into-a-background-arc-dev-5356)): it names every button, arrow
+and tab painted into the background, which the live ones hide until they move (#5350). An empty ring, plate or
+socket is not seen by it.
+
 ## Judge only kit parts, with the overlay
 
 Before judging a look in the game, turn on the [source overlay](steamwoven-interface-trd.md#source-overlay-arc-ui-4215)
