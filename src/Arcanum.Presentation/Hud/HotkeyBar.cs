@@ -249,7 +249,8 @@ public static class HotkeyBarRules
 
     /// <summary>ARC-UI-5392 (HK15): the picture a drag shows on the pointer and the pointer's place in it. An item entry's is its item's inventory art (field 0x5D, 0x57E5D0 → 0x573630)
     /// at its own size with the pointer at (2, 2), whatever icon its slot shows (<see cref="ItemShowsInventoryArt"/>); <paramref name="icon"/> stands in when the art does not read. Every other entry
-    /// keeps its slot's icon, centred on the pointer (PROJECT: the original's places are HK15's).</summary>
+    /// (a spell, a skill, an item's spell) keeps its slot's icon with the pointer at the middle of its bottom edge, (16, 31) of 32 x 32: the original's own place from the cursor animation's first step (0x4FF5A0);
+    /// ARC-UI-5488, owner decision: no cursor art over it, one steady frame.</summary>
     [OriginalFunction(0x573630, OriginalFunctionScope.Partial)]
     public static (T? Picture, (float X, float Y) Hot) DragPicture<T>(HotkeyEntry entry, T? icon, Func<string, T?> inventoryArt, Func<T, (float Width, float Height)> size) where T : class
     {
@@ -259,7 +260,7 @@ public static class HotkeyBarRules
         if (entry is { Kind: HotkeyKind.Item, Item: { } item }) return (inventoryArt(item) ?? icon, (HeldItemHotPoint, HeldItemHotPoint));
         if (icon is null) return (null, (0, 0));
         var (width, height) = size(icon);
-        return (icon, (width / 2, height / 2));
+        return (icon, (width / 2, height - 1));
     }
 
     /// <summary>

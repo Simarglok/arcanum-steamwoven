@@ -93,6 +93,8 @@ public partial class ViewerToolsApp
         hover(centres[2], centres[2] + new Vector2(0, 40));
         button(centres[2], MouseButton.Right, true);
         Require(_hotkeyDrag is { Kind: HotkeyDragSourceKind.SkillButton }, "a right press on the pane's button starts a drag");
+        await frames(2);
+        RequireIconOnPointer(_hotkeyBarView!, "skill pane's button", Require);
         button(_hotkeyBarView!.SlotCentreForSelfTest(5), MouseButton.Right, false);
         Require(_hotkeyDrag is null && session.QueryHotkeys().Entries[5] == HotkeyEntry.ForSkill(SkillBarButton.DisarmTraps), "the release over slot 5 put the button there: " + _hotkeyNotice);
         session.ClearHotkey(session.Version, 5);

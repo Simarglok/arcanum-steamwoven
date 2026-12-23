@@ -64,6 +64,8 @@ public partial class ViewerToolsApp
             // A right drag to slot 6, released on its band above the slot art (the hidden window's hit band).
             Button(view.SlotCentreForSelfTest(4), MouseButton.Right, true);
             Require(_hotkeyDrag is { Kind: HotkeyDragSourceKind.Entry, Entry: 4 }, "a right press on slot 4 starts a drag");
+            await frames(2);
+            RequireIconOnPointer(view, "hidden bar's slot", Require);
             Button(At(HotkeyBarRules.SlotX[6] + 16, HotkeyBarRules.HiddenY + 1), MouseButton.Right, false);
             await frames(2);
             Require(_hotkeyDrag is null && session.QueryHotkeys().Entries[4].IsEmpty && session.QueryHotkeys().Entries[6] == HotkeyEntry.ForSkill(SkillBarButton.Prowling),
