@@ -2,8 +2,8 @@
 
     python3 -B tools/steamwoven_ui/painted_controls.py [--masters DIR] [--faces DIR] [--frames DIR] [--backdrop ID ...]
 
-Runs in the private venv of `schematic.py` (numpy, scipy, Pillow; made on first use); `kit_check.py` runs it over the masters it checks. `--masters` holds the backgrounds to judge and `--faces` the kit's control parts (default for both: `masters/` of
-the main checkout's `local/steamwoven-ui`); `--frames` holds the original's frames as `<art>-<name>/f<n>.png` at one pixel a unit (default `census/frames` there, left out when absent). Nothing is
+Runs in the private venv of `schematic.py` (numpy, scipy, Pillow; made on first use); `kit_check.py` runs it over the masters it checks. `--masters` holds the backgrounds to judge and `--faces` the kit's parts (default for both: `masters/` of
+the main checkout's `local/steamwoven-ui`; without `--faces` a part that lies beside the judged backgrounds is taken from there first); `--frames` holds the original's frames as `<art>-<name>/f<n>.png` at one pixel a unit (default `census/frames` there, left out when absent). Nothing is
 written. Exit 0 = pass, 1 = a painted control or an input finding, 2 = no folder or background to look at.
 
 How: `WINDOWS` names each window's controls and their places in window units, `BACKGROUNDS` the windows a background serves and where it lies in them. Each face of a control (the kit's plate, alone and
@@ -147,6 +147,7 @@ SOURCES: dict[str, tuple[str, ...]] = {
 
 _BOXES = _controls((80, 43), (224, "drop_off drop_on drop_ill", 703, 344), (342, "use_box_off use_box_on use_box_ill", 703, 290))
 _ARRANGE = _controls((28, 27), (340, "tiny_butt", 763, 197))
+
 def _doll(x: float, name: tuple[float, float], y: float = 311) -> list[Control]:
     """The brass of a paper doll: the name plate and the weapon's and shield's frames."""
     return _fittings(("fixture", "name_pit", *name, (245, 66)), ("fixture", "weapon_frame", x, y, (101, 89)), ("fixture", "shield_frame", x + 225, y, (101, 89)))
@@ -253,10 +254,10 @@ def over(top, ground):
     return np.concatenate([rgb, alpha * 255], axis=2)
 
 
-def faces(control: Control, folder: Path, frames: Path | None) -> list[tuple[str, object]]:
+def faces(control: Control, folder: Path | None, frames: Path | None) -> list[tuple[str, object]]:
     """Every look of a control or fitting that is on disk and holds a picture: (its name, RGBA)."""
     found = []
-    for name in control.names:
+    for name in control.names if folder else ():
         base = None
         for kind in control.kinds:
             for look in LOOKS:
@@ -431,26 +432,27 @@ def check_backdrop(backdrop: str, picture, looks_of) -> tuple[list[Finding], int
         else:
             clean = max(clean, match.reading)
     findings: list[Finding] = []
-    taken: list[tuple[float, float]] = []
+    taken: list[tuple[float, float, bool]] = []
     for match, control in sorted(hits, key=lambda hit: -hit[0].reading):
         middle = (match.x + control.size[0] / 2, match.y + control.size[1] / 2)
-        if any(abs(middle[0] - a) < control.size[0] / 2 and abs(middle[1] - b) < control.size[1] / 2 for a, b in taken):
-            continue      # the same painted picture, already named by a face that fits it better
-        taken.append(middle)
+        if any(abs(middle[0] - a) < control.size[0] / 2 and abs(middle[1] - b) < control.size[1] / 2 and ring == bool(control.band) for a, b, ring in taken):
+            continue      # the same painted picture, already named by a face that fits it better (a ring is named beside the control it stands round)
+        taken.append((*middle, bool(control.band)))
         findings.append(Finding(backdrop, f"{control.title} is painted in at {match.x:.0f}, {match.y:.0f} units ({match.x - control.x:+.0f}, {match.y - control.y:+.0f} from the control's place), "
                                           f"correlation {match.whole:.2f}, {'share of rays' if control.band else 'fine'} {match.fine:.2f} with {match.face}", control.key, KNOWN.get((backdrop, control.key))))
     return findings, compared, clean, notes
 
 
-def check_folder(masters: Path, folder: Path, frames: Path | None = None, only: list[str] | None = None) -> Report:
-    """Every background master in `masters` (or those named) against the faces in `folder` and the original's frames."""
+def check_folder(masters: Path, folder: Path | list[Path], frames: Path | None = None, only: list[str] | None = None) -> Report:
+    """Every background master in `masters` (or those named) against the faces in `folder` (of several: the first that holds the part) and the original's frames."""
     report = Report()
+    folders = folder if isinstance(folder, list) else [folder]
     cache: dict[Control, list] = {}
 
     def looks_of(control: Control) -> list:
         key = replace(control, x=0, y=0)
         if key not in cache:
-            cache[key] = faces(key, folder, frames)
+            cache[key] = next((found for each in folders if (found := faces(key, each, None))), []) + faces(key, None, frames)
         return cache[key]
 
     on_disk = {path.stem: path for path in sorted(masters.glob("backdrop.*.png"))}
@@ -493,14 +495,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     from tools.steamwoven_ui import fit  # noqa: PLC0415
     root = fit.default_local_root()
-    masters, folder, frames = args.masters or root / "masters", args.faces or root / "masters", args.frames or root / "census" / "frames"
+    masters, frames = args.masters or root / "masters", args.frames or root / "census" / "frames"
     if not frames.is_dir() and not args.frames:
         print(f"note: no folder {frames}: only the kit's own faces are compared")
-    for path in (masters, folder, *([args.frames] if args.frames else [])):
+    folders = [args.faces] if args.faces else [masters] if masters == root / "masters" else [masters, root / "masters"]
+    for path in (masters, *([args.faces] if args.faces else []), *([args.frames] if args.frames else [])):
         if not path.is_dir():
             print(f"PAINTED CONTROLS: no folder {path}")
             return 2
-    report = check_folder(masters, folder, frames if frames.is_dir() else None, args.backdrop)
+    report = check_folder(masters, folders, frames if frames.is_dir() else None, args.backdrop)
     for name, (compared, clean) in report.looked.items():
         print(f"{name}: {compared} controls compared, best clean reading {clean:.2f} (limit 1)")
     for note in report.notes:

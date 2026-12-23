@@ -456,7 +456,7 @@ def check_lens_rings(masters: Path):
 
 
 def check_backgrounds(masters: Path) -> tuple[int, list[str]]:
-    """ARC-UI-4407: (window backgrounds looked at, what is painted into them), by `painted_controls.py` in its private venv. The kit's own faces come from the same folder when it holds a set."""
+    """ARC-UI-4407: (window backgrounds looked at, what is painted into them), by `painted_controls.py` in its private venv. What it could not compare is printed."""
     from tools.steamwoven_ui import painted_controls, schematic  # noqa: PLC0415
     count = len(list(masters.glob("backdrop.*.png")))
     if not count:
@@ -466,10 +466,11 @@ def check_backgrounds(masters: Path) -> tuple[int, list[str]]:
     except SystemExit as error:
         return count, [f"the check of the window backgrounds did not run: {error}"]
     command = [str(python), "-B", str(Path(painted_controls.__file__).resolve()), "--masters", str(masters)]
-    if any(masters.glob("plate.*.png")):
-        command += ["--faces", str(masters)]
     done = subprocess.run(command, capture_output=True, text=True, check=False)
     lines = done.stdout.splitlines()
+    for line in lines:
+        if " not compared: " in line:
+            print(line)
     found = [line for line in lines if line.startswith("backdrop.") and " controls compared, " not in line and "[known, " not in line]
     if done.returncode == 0 or (done.returncode == 1 and found):
         return count, found

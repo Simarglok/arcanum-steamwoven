@@ -260,6 +260,22 @@ class HardwareTests(unittest.TestCase):
             picture[y:y + face.shape[0], x:x + face.shape[1]][shape] = face[shape]
             self.assertEqual([f.art for f in self.report(picture, faces=Path(folder)).findings], ["gear_hat"])
             self.assertEqual(self.report(self.wood, faces=Path(folder)).findings, [])
+            with tempfile.TemporaryDirectory() as candidate:       # a candidate folder that holds another part: this one comes from the kit
+                Image.fromarray(PaintedTests.face(pc.WINDOWS["schematic"][0], 3)).save(Path(candidate) / "plate.schm_larrow.png")
+                Image.fromarray(picture).save(Path(candidate) / f"{WOOD}.png")
+                self.assertEqual([f.art for f in pc.check_folder(Path(candidate), [Path(candidate), Path(folder)]).findings], ["gear_hat"])
+
+    def test_a_ring_is_named_beside_the_control_it_stands_round(self) -> None:
+        tab = next(c for c in pc.WINDOWS["character"] if c.art == 34)
+        ys, xs = np.mgrid[0:140, 0:140] - 69.5
+        plate = np.dstack([np.where(np.hypot(xs, ys) < 60, 90 + 60 * (xs * ys > 0), 20)] * 3 + [np.where(np.hypot(xs, ys) < 66, 255, 0)]).astype(np.uint8)
+        with tempfile.TemporaryDirectory() as folder:
+            Image.fromarray(plate).save(Path(folder) / f"plate.{tab.names[0]}.png")
+            picture = self.ringed(self.wood, 547, 30.5, 20.4, 24.6)
+            x, y = round(tab.x * pc.UNIT), round(tab.y * pc.UNIT)
+            shape = plate[..., 3] > 0
+            picture[y:y + 140, x:x + 140][shape] = plate[shape]
+            self.assertEqual({f.art for f in self.report(picture, "backdrop.char_maint", Path(folder)).findings}, {34, "sheet_tab_ring"})
 
     def test_kit_check_fails_on_a_baked_ring_and_passes_without_it(self) -> None:
         gear = next(c for c in pc.WINDOWS["schematic"] if c.key == "gear_hat")
