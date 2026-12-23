@@ -270,7 +270,7 @@ The hero's disarm traps press (E6-a second half; ledger [SP3](../research/ledger
 - **Limits.** The press's 4 action points are not refunded when the roll then fails to run or the removal cannot be written (a full change budget, an exhausted generator); a critical failure on a trap with an ordinary (non-native) script runs that script as a use with the hero as the triggerer. A pack at its item limit leaves the device on the hero's tile.
 - **An NPC as the disarmer (ARC-COMBAT-1776).** `GameSessionOwner.RollNpcDisarmTrap(version, user, trapped, baseline, difficulty, light)` ([`GameSessionFollowerSkills.cs`](../../src/Arcanum.Session/GameSessionFollowerSkills.cs)) is the same check, master's second roll, removal, device and critical-failure outcomes (they share `DisarmStep`), with the NPC's own disarm-traps level and training, its own effectiveness facts (**no local-PC term**), its injuries and **no fate** (SC12, SC14). The trap must be known to it by the observer rules of an NPC (TT2, `TrapRules.Known`): `SessionNpcSkillUser.LedByPc` picks `LedNpc` (what the PC spotted or placed) or `FreeNpc` (what the PC did not place); an unknown or absent trap is NoChange with nothing rolled. No action points are charged (the PC's press paid, or the AI's goal does) and no hero is needed. The device an expert's critical success yields and a sprung trap's effect are the caller's (`AreaTraps.Disarm` gives the device to the hero's pack: the follower-hosted press is slice 2 of Follower Skills, #1738). Refused: a user that is the hero, whose sheet or modifiers do not hold or that is dead (`SkillsUnavailable`), an invalid object, difficulty or light (`InvalidTrap`), the version.
 - **The chooser of the follower (ARC-COMBAT-1777, 0x57A620 → 0x4C9050).** `GameSessionOwner.QueryDisarmScore(user, trapped, baseline, difficulty, light)` is a user's score for a disarm: `SkillCheckRules.Score` (effectiveness minus difficulty) of the request the disarm would run, the same light and trap-object difficulty terms as `DisarmStep` (they share `WithTrapFacts`), the hero's with its local-PC term (`user` null), an NPC's without; nothing is rolled, charged or written. The viewer's press (`DisarmByFollower`) charges the hero's 4 action points, then `AreaTraps.DisarmByNpc` runs `RollNpcDisarmTrap` for the best follower, a sprung native trap's effect with the follower as the triggerer (`ApplyByCritter`) and an ordinary trap script with it as the triggerer; an expert's device is made in the follower's own pack (the original gives it to the user, TT5; `AreaUseScriptHost.GiveNpcPrototypeItem`, ARC-COMBAT-1878).
-- **Not modelled.** The reach of the press (the original's skill-bar press builds the invocation at once; no walk is read for it), the interface hooks' messages, a PC-placed script trap marker as the target.
+- **Not modelled.** The reach of the press (the original's skill-bar press builds the invocation at once; no walk is read for it), the interface hooks' messages. A script trap marker the hero laid is a target since ARC-TECHNOLOGY-5459 ([placed devices](trap-device-runtime.md#the-laid-marker-as-a-trap-object-arc-technology-5459)).
 
 ## Not modelled here
 
@@ -283,8 +283,7 @@ The hero's disarm traps press (E6-a second half; ledger [SP3](../research/ledger
   object yet).
 - The shooter list's exact rectangle around the triggerer (TT12); the floating line and the eye candy of a fired run, and the damage effect (TT14),
   are the host's presentation.
-- Trap devices placed by the player (ARC-TECHNOLOGY-011/012, ledger TP1–TP8) and the
-  multiplayer per-player lists.
+- The multiplayer per-player lists. (Trap devices the player places: [placed devices](trap-device-runtime.md).)
 
 ## Census of Bessie Toone's mine (ARC-WORLD-4190)
 

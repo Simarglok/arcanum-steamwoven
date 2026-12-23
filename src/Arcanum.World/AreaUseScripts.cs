@@ -527,6 +527,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public static string EntityId(AreaObjectRecord row)
     {
         ArgumentNullException.ThrowIfNull(row);
+        // ARC-TECHNOLOGY-5459: a laid trap marker's key carries its whole session entity (it is no oid: entity).
+        if (row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.MarkerSource) return row.Key.ObjectIdSha256;
         // A static row without a sector is not a use site here (the transfers match statics by sector and ordinal).
         return row.Key.Kind == AreaSourceKind.Static && row.Key.Sector is { } sector ? $"sector:{sector}:{row.Key.SourceIndex}" : AreaConversationState.EntityId(row);
     }

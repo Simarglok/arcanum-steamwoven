@@ -109,6 +109,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     public string Id(AreaObjectRecord row)
     {
         ArgumentNullException.ThrowIfNull(row);
+        // ARC-TECHNOLOGY-5459: a laid trap marker is no row of the map: the cast names it by its session entity.
+        if (row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.MarkerSource) return AreaUseScriptHost.EntityId(row);
         // ARC-DEV-255: a static row of a sector is told by its sector (the entity a script names it by, AreaUseScriptHost.EntityId): the source
         // index alone repeats from sector to sector, so two statics shared one id and a damage hit the wrong one.
         return _combat.Entity(_map, row.Key) ?? _visitorKeys.GetValueOrDefault(row.Key)
@@ -181,8 +183,13 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         SyncVisitors();
         // ARC-UI-031: a carried item (object flag 0x1000) is no map object either: the cast host's item lookup places it at its holder.
         return !_held(id) && _rows.TryGetValue(id, out var row) && (Flags(row, ObjectFlagsSlot) & SpellTargetObject.Inventory) == 0
-            && Cell(row, _placed()) is { } cell ? RowObject(id, row, cell) : DroppedItem(id) ?? JunkPile(id);
+            && Cell(row, _placed()) is { } cell ? RowObject(id, row, cell) : DroppedItem(id) ?? JunkPile(id) ?? TrapMarker(id);
     }
+
+    // ARC-TECHNOLOGY-5459: a laid trap marker by its session entity (the trapped object of a firing): a trap object on its cell.
+    private SpellTargetObject? TrapMarker(string id) =>
+        _session.QueryScriptTrapMarker(new SessionMapId(_map), id) is { } marker
+            ? new(id, Arcanum.Simulation.Traps.TrapDeviceRules.ObjectTypeTrap, Location(marker.Cell), HitPoints: 1) : null;
 
     // ARC-MAGIC-2556: a junk pile the session made is a container object on its cell (JP1: created from prototype 3043 on the tile), no row of the map's data: the cast host's item lookup
     // places an item of its loot window at it (the item is an object in its holder's inventory, at the holder's location).
