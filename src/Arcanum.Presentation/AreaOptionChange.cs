@@ -35,7 +35,7 @@ public static class AreaOptionChange
         switch (option)
         {
             case AreaOption.Difficulty: return new(AreaOptionRoute.Difficulty, Settings: current with { Difficulty = value });
-            case AreaOption.DefaultCombatMode: return new(AreaOptionRoute.CombatMode);
+            case AreaOption.DefaultCombatMode: return value < 0 || value > AreaOptionTable.Of(option).Limit ? OutOfRange : new(AreaOptionRoute.CombatMode);
             case AreaOption.AutoAttack: return Save(current with { AutoAttack = value == 1 });
             // ARC-UI-021: the floating text's level and speed (CH10); lines in flight keep moving at the new speed.
             case AreaOption.Floats or AreaOption.FloatSpeed:

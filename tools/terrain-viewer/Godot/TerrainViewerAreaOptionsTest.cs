@@ -83,7 +83,7 @@ public partial class ViewerToolsApp
             Require(panel.ButtonsForSelfTest().SequenceEqual(["Game  (G)", "Video  (V)", "Sound  (S)", "Done  (D)"]), "page buttons: " + string.Join("|", panel.ButtonsForSelfTest()));
             Require(Controls().SequenceEqual(["Difficulty: Moderate", "Violence Filter: Off", "Default Combat Mode: Real Time", "Auto Attack: On", "Auto Switch Weapons: Off", "Always Run: Off", "Follower Skills: On", "Rules: Steamwoven"]),
                 "Game page: " + string.Join("|", Controls()));
-            Require(!panel.NoteForSelfTest().Contains("Video: ", StringComparison.Ordinal) && !panel.NoteForSelfTest().Contains("Violence Filter: ", StringComparison.Ordinal) && panel.NoteForSelfTest().Contains("Default Combat Mode: ", StringComparison.Ordinal),
+            Require(!panel.NoteForSelfTest().Contains("Video: ", StringComparison.Ordinal) && !panel.NoteForSelfTest().Contains("Violence Filter: ", StringComparison.Ordinal) && !panel.NoteForSelfTest().Contains("Default Combat Mode: ", StringComparison.Ordinal) && panel.NoteForSelfTest().Contains("Module: ", StringComparison.Ordinal),
                 "hidden controls are named: " + panel.NoteForSelfTest());
 
             // Each arrow applies at once: the difficulty on the session, the turn-based setting, auto attack, Always Run.
@@ -101,7 +101,9 @@ public partial class ViewerToolsApp
             panel.ChangeForSelfTest(2, 1);
             Require(_turnBasedSetting && _gameSettings.TurnBased && Controls()[2] == "Default Combat Mode: Turn Based", "turn-based on: " + _mainMenu!.Notice);
             panel.ChangeForSelfTest(2, 1);
-            Require(!_turnBasedSetting && !_gameSettings.TurnBased, "fast turn-based is skipped: back to real time");
+            Require(_turnBasedSetting && _gameSettings is { TurnBased: true, FastTurnBased: true } && Controls()[2] == "Default Combat Mode: Fast Turn Based", "ARC-COMBAT-5427: fast turn-based: " + _mainMenu!.Notice);
+            panel.ChangeForSelfTest(2, 1);
+            Require(!_turnBasedSetting && _gameSettings is { TurnBased: false, FastTurnBased: false } && Controls()[2] == "Default Combat Mode: Real Time", "back to real time");
             panel.ChangeForSelfTest(3, -1);
             panel.ChangeForSelfTest(5, 1);
             Require(!_gameSettings.AutoAttack && _alwaysRunOption && Controls()[3] == "Auto Attack: Off" && Controls()[5] == "Always Run: On", "auto attack off, Always Run on");

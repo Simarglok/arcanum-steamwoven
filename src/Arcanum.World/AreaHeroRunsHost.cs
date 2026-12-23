@@ -2,6 +2,7 @@ using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Clock;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 
@@ -70,6 +71,8 @@ public interface IAreaHeroRunsViewer
     int HeroFacing { get; }
     /// <summary>ARC-DEV-148: the hero still stands where its turn began (settled on that cell, able to act): goal 53's step goes on; a hero that walked, fell or changed map ends the turn.</summary>
     bool TurnHolds { get; }
+    /// <summary>ARC-COMBAT-5427: the player's "fast turn-based" setting (0x5FC228), read at every question; it acts only in a round (<see cref="Arcanum.Simulation.Combat.TurnBasedRules.FastTurn"/>).</summary>
+    bool FastTurnBased => false;
     /// <summary>ARC-DEV-148: goal 53's step (0x42C440) sets the art's rotation: the viewer draws it (a settled hero turned in place).</summary>
     void ShowFacing(int rotation);
     /// <summary>The rotate goal's end node (0x42C650): the art's rotation snaps to <paramref name="rotation"/>, the goal's target, when it differs.</summary>
@@ -879,7 +882,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// <summary>
     /// ARC-DEV-148 (MIG13 S10b-2, GT102): one step of goal 53, node 0x42C440. A hero that no longer stands where the turn began (it walked, fell, or the map changed) ends the run, as does an art already facing the target (the step
     /// answers false: the run ends one tick after the step that reached it); in a round the hero is not the current participant for, nothing changes and the step comes again in 30 ms; otherwise the art turns one
-    /// 45-degree step the short way (<see cref="HeroInputRules.RotateStep"/>) and the step comes again in <see cref="HeroInputRules.RotateStepMs"/>. The fast turn (0x4B8040, GT102) is not modelled. An end by interrupt runs the end node
+    /// 45-degree step the short way (<see cref="HeroInputRules.RotateStep"/>) and the step comes again in <see cref="HeroInputRules.RotateStepMs"/>. A fast turn (<see cref="HeroFastTurn"/>, ARC-COMBAT-5427) shows the target
+    /// at once and ends the run. An end by interrupt runs the end node
     /// (<see cref="EndNodes"/>), which snaps the facing to the target.
     /// </summary>
     private SessionGoalStepAnswer StepTurn(GoalRun run)
@@ -889,10 +893,15 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         var facing = _viewer.HeroFacing;
         if (facing == target) return SessionGoalStepAnswer.End;
         if (_session.QueryCombatRound() is { } round && !round.Actor.IsHero) return SessionGoalStepAnswer.After(HeroInputRules.RotateStepMs);
+        if (HeroFastTurn()) { _viewer.ShowFacing(target); return SessionGoalStepAnswer.End; }
         _viewer.ShowFacing(HeroInputRules.RotateStep(facing, target));
         TurnSteps++;
         return SessionGoalStepAnswer.After(HeroInputRules.RotateStepMs);
     }
+
+    // ARC-COMBAT-5427 (0x4B8040): the hero is a PC, so only the setting makes its turn fast; the predicate's last three tests are asked of a non-PC alone.
+    private bool HeroFastTurn() => _session.QueryCombatRound() is { } round
+        && TurnBasedRules.FastTurn(roundActive: true, round.Actor.IsHero, _viewer.FastTurnBased, pc: true, inCombatMode: false, attackGoal: false, backingOff: false);
 
     /// <summary>The 45-degree steps goal 53's runs took (a test and the diagnostic line read it).</summary>
     public int TurnSteps { get; private set; }
@@ -980,6 +989,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
             var facing = host._viewer.HeroFacing;
             if (facing == (rotation & 7)) return 0;
             if (host._session.QueryCombatRound() is { } round && !round.Actor.IsHero) return HeroInputRules.RotateStepMs;
+            if (host.HeroFastTurn()) { host._viewer.ShowFacing(rotation & 7); return 0; }
             host._viewer.ShowFacing(HeroInputRules.RotateStep(facing, rotation & 7));
             host.TurnSteps++;
             return HeroInputRules.RotateStepMs;
