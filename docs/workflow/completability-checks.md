@@ -119,7 +119,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 - **`quest-state-never-written QUEST:STATE`**: a test a root can reach asks for a state no reachable setter gives. `+` marks a test for "at least" (`qa`); `game-wide` marks a test of the shared state (condition 7). The states the game gives by itself count as
   given: the hero's quest starts unknown (0), the shared one accepted (2) and follows the hero's completion or botch, and a quest a script completed for everyone becomes "completed by another" (5) for the hero (ledger QL2, SQ2, SQ7, SQ17). Verdict: data.
 - **`dialog-no-way-out FILE:RECORD`**: some hero (either gender, intelligence 1 to 20; the entry names them) can never leave the talk from this record, even when every condition answers well. Ways out: a response of 0 or a script line, an operation or a window that ends
-  the talk, and the game's own farewell when no reply can be offered. Only the first five replies count, and a reply may lead to a player's record, as in the original (0x416AB0, 0x414E60). Verdict: data.
+  the talk, and the game's own farewell when no reply is offered (every reply has a condition, or none is for this hero). Only the first five replies count, and a reply may lead to a player's record, as in the original (0x416AB0, 0x414E60). Verdict: data.
 - **`dialog-no-way-out-steamwoven FILE:RECORD`**: the same, but only because Steamwoven blocks the replies that lead out (`response-blocked` and `response-target-stops` of the dialog walk). Verdict: a defect; the entry names its issue and the blocked replies.
 
 The count `dialog-records-exit-only-on-condition` is no finding: in these records some hero stays as long as the conditions of the replies answer against them. Whether they can is not checked.
@@ -140,5 +140,5 @@ Result: 151 quests read, 155 written; 1 quest only read, 17 states never written
 
 A test that never holds only keeps its own branch closed; the quest's other states are not affected.
 
-Not covered: whether a talk reaches the record, whether a condition on the only way out can hold, the nodes inside a generated talk (trainer, rumor and the like count by the reply's own response), a join or unwait the NPC refuses, and a
+Not covered: whether a talk reaches the record, whether a condition on the only way out can hold, the nodes inside a generated talk (trainer, rumor and the like count by the reply's own response), a join, unwait or lesson the NPC refuses (it ends the talk; the check follows the hero who is accepted), and a
 hero's intelligence above 20.

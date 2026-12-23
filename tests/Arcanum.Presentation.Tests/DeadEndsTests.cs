@@ -78,6 +78,7 @@ public sealed class DeadEndsTests
         Assert.AreEqual("", Test("qa1500 1, qa1500 2, qb1500 1, qu1500"));
         Assert.AreEqual("quest-state-never-written 1500:3+=dlg 10", Test("qa1500 3"));
         Assert.AreEqual("quest-state-never-written 1500:1=dlg 10", Test("qu1500 1"));
+        Assert.AreEqual("quest-state-never-written 1500:-1=dlg 10", Test("qb1500 -1"), "nothing is below unknown");
     }
 
     [TestMethod]
@@ -107,6 +108,9 @@ public sealed class DeadEndsTests
         var five = Npc(1) + string.Concat(Enumerable.Range(2, 5).Select(id => Pc(id, 1)));
         Assert.AreEqual(1, Dialog(five + Pc(7, 0)).Findings.Count, "the sixth reply is never shown");
         Assert.AreEqual("", Found(Dialog(Npc(1) + Pc(2, 1, condition: "gf2 1") + Pc(3, 1, condition: "gf1 1"))), "with no reply to offer the talk ends by the game's farewell");
+        var conditional = Npc(1) + string.Concat(Enumerable.Range(2, 5).Select(id => Pc(id, 1, condition: "gf1 1")));
+        Assert.AreEqual(1, Dialog(conditional + Pc(7, 1)).Findings.Count, "the sixth reply stands when the five conditions fail, so there is no farewell");
+        Assert.AreEqual("", Found(Dialog(conditional + Pc(7, 0))));
         Assert.AreEqual(1, Dialog(Npc(1) + Pc(2, 1) + Pc(3, 0, text: "u: 12")).Findings.Count, "the repair service is never offered");
     }
 
@@ -116,6 +120,8 @@ public sealed class DeadEndsTests
         foreach (var way in new[] { Pc(3, 1, action: "gf1 1, fl 9"), Pc(3, 1, action: "co"), Pc(3, 1, text: "b:"), Pc(3, -2), Pc(3, 1, action: "jo 0 20") + Npc(20) + Pc(21, 0) })
             Assert.AreEqual("", Found(Dialog(Npc(1) + Pc(2, 1) + way)), way);
         Assert.AreEqual(2, Dialog(Npc(1) + Pc(3, 0, action: "jo 0 20") + Npc(20) + Pc(21, 1)).Findings.Count, "a join goes to its node, not to the response");
+        Assert.AreEqual(1, Dialog(Npc(1) + Pc(2, 0, action: "et 1 1")).Findings.Count, "a teacher who agrees goes on at the node");
+        Assert.AreEqual("", Found(Dialog(Npc(1) + Pc(2, 1, action: "jo 0 1, fl 9"))), "the last transfer counts");
         Assert.AreEqual("", Found(Dialog(Npc(1) + Pc(2, 21) + Npc(20) + Pc(21, 1))), "a player's record is said as a line and nothing is left to offer");
     }
 

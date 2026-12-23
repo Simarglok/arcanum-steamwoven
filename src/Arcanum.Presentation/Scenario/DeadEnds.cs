@@ -22,8 +22,8 @@ public static partial class DeadEnds
     [GeneratedRegex(@"^\s*([+-]?\d{1,9})", RegexOptions.CultureInvariant)]
     private static partial Regex LeadingNumber();
 
-    /// <summary>A dialog transfer that goes on at a node: join or stop waiting, the way (0 asks, 1 forces) and the node.</summary>
-    [GeneratedRegex(@"^\s*(?:jo|uw)\s*-?\d+\s+(-?\d{1,9})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>A dialog transfer that goes on at a node: join or stop waiting with the way (0 asks, 1 forces), or an expert teacher with the skill; then the node.</summary>
+    [GeneratedRegex(@"^\s*(?:jo|uw|et)\s*-?\d+\s+(-?\d{1,9})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Transfer();
 
     /// <param name="files">The dialog files whose records are checked (<see cref="DialogWalk.Files"/>).</param>
@@ -107,8 +107,8 @@ public static partial class DeadEnds
                     // A missing state is read as 0.
                     int quest = QuestStateReach.Number(m.Groups[2]), state = m.Groups[3].Success ? QuestStateReach.Number(m.Groups[3]) : 0;
                     var code = m.Groups[1].Value.ToLowerInvariant();
-                    // "At most" holds for a quest the hero never heard of.
-                    Read(new(quest, code == "qb" ? Unknown : state, Shared: false, AtLeast: code == "qa"), entries.Contains(number), dialog: true, number);
+                    // "At most" holds for a quest the hero never heard of, unless the number is below 0: then nothing passes (ledger QL1).
+                    Read(new(quest, code == "qb" ? Math.Min(Unknown, state) : state, Shared: false, AtLeast: code == "qa"), entries.Contains(number), dialog: true, number);
                 }
                 foreach (Match m in QuestStateReach.Operations(record.Action))
                     if (m.Groups[1].Value.Equals("qu", StringComparison.OrdinalIgnoreCase) && m.Groups[3].Success)
@@ -190,15 +190,22 @@ public static partial class DeadEnds
         return talk;
     }
 
-    // Where a chosen reply leads. A final line, an expert teacher, an attack and a window of the game (barter, sheet, schematics, identify, repair, world map) end the talk whatever the response number says.
+    // Where a chosen reply leads. An attack and a window of the game (barter, sheet, schematics, identify, repair) end the talk whatever the response number says; else the last transfer of the action counts: a final line ends the talk, a join,
+    // an unwait and an expert teacher who agrees go on at their node (a refusal ends the talk, but the hero who is accepted has to get out too).
     private static int? Node(DlgRecord reply, string text)
     {
+        int? node = null; var transferred = false;
         foreach (var operation in Text(reply.Action).Split(','))
         {
-            if (Transfer().Match(operation) is { Success: true } transfer) return QuestStateReach.Number(transfer.Groups[1]);
             var code = operation.TrimStart();
-            if (code.Length >= 2 && code[..2].ToLowerInvariant() is "fl" or "et" or "co" or "ce" or "su" or "ii" or "ri") return null;
+            switch (code.Length >= 2 ? code[..2].ToLowerInvariant() : "")
+            {
+                case "co" or "ce" or "su" or "ii" or "ri": return null;
+                case "fl": (node, transferred) = (null, true); break;
+                case "jo" or "uw" or "et" when Transfer().Match(operation) is { Success: true } transfer: (node, transferred) = (QuestStateReach.Number(transfer.Groups[1]), true); break;
+            }
         }
+        if (transferred) return node;
         return text.StartsWith("b:", StringComparison.OrdinalIgnoreCase) || reply.ResponseValue is not > 0 ? null : reply.ResponseValue;
     }
 
@@ -217,7 +224,8 @@ public static partial class DeadEnds
                 bool Leads(Reply reply) => usable(reply) && (reply.Node is not { } node || left.Contains(node));
                 bool Out((List<Reply> Can, List<Reply> Must) at) => sure
                     ? at.Must.Any(Leads) || at.Can.All(Leads)
-                    : at.Must.Count == 0 || at.Can.Any(Leads);
+                    // The farewell needs every condition to fail and no reply without one.
+                    : at.Can.All(r => r.Conditional) || at.Can.Any(Leads);
                 for (var grew = true; grew;)
                 {
                     grew = false;
