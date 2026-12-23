@@ -92,9 +92,14 @@ public partial class TerrainViewerApp
     /// </summary>
     private void KeepAreaSoundAcrossWindowMove()
     {
-        foreach (var voice in _positionalVoices.ToArray()) _audio?.Stop(voice.Handle);
+        // ARC-MAGIC-5467 (ledger ES10): a looping eye candy's run goes on across the move, and so does the one voice it holds (its point is a world cell).
+        var held = _eyeCandyVoices.ToArray();
+        var kept = _positionalVoices.Where(v => held.Any(h => h.Value == v.Handle)).ToArray();
+        foreach (var voice in _positionalVoices.Except(kept).ToArray()) _audio?.Stop(voice.Handle);
         foreach (var voice in _sceneryVoices.Values.ToArray()) _audio?.Stop(voice);
         StopPositionalSound();
+        _positionalVoices.AddRange(kept);
+        foreach (var (key, voice) in held) _eyeCandyVoices[key] = voice;
     }
 
     private protected void StopSceneSound()

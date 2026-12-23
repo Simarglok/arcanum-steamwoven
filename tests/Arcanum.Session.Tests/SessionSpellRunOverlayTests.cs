@@ -130,4 +130,46 @@ public sealed partial class SessionSpellRunTests
         Assert.AreEqual(0, restored.QueryGoals().InUseCount);
         Assert.AreEqual(GameSessionSnapshot.CurrentSchemaVersion, restored.Capture().SchemaVersion, "no schema step: a save before this change is read as it is");
     }
+
+    // ARC-MAGIC-5467 (ledger ES10): a player's change of map keeps the overlay runs of the hero and of the travellers in their slots, begun again on the new map; everything left behind loses its.
+    [TestMethod]
+    public void A_map_change_carries_the_looping_eye_candies_of_the_hero_and_its_travellers_and_ends_the_others()
+    {
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        foreach (var entity in new[] { "npc:a", "npc:b" }) Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, entity).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, "npc:b").Disposition);
+        var hero = Glow(owner, "pc", 3); var follower = Glow(owner, "npc:a", 4); var waiting = Glow(owner, "npc:b", 5); var stranger = Glow(owner, "npc:c", 6);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, SessionFixtures.Start with { Cell = new(101, 200) }, [], owner.QueryTransferMoveList(new())).Disposition);
+        Assert.AreEqual(4, owner.QueryGoals().InUseCount, "a move on the same map ends nothing");
+        Assert.AreEqual(3, owner.QueryGoals()[hero.Slot]!.Top.EyeCandy!.Frame, "and starts nothing again");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, new(Cave, new(5, 5), SessionFixtures.Start.Facing), [], owner.QueryTransferMoveList(new())).Disposition);
+        foreach (var (handle, tag) in new[] { (hero, 3), (follower, 4) })
+        {
+            Assert.IsTrue(owner.QueryGoals().TryGet(handle, out var run), "the same run in the same slot");
+            Assert.AreEqual((tag, 0, 0), (run.Top.EyeCandy!.Tag, run.Top.EyeCandy.Frame, run.Top.EyeCandy.BackgroundFrame));
+            Assert.AreEqual(GoalFrameFlags.NotCounted, run.Top.Flags & (GoalFrameFlags.NotCounted | GoalFrameFlags.Begun), "it begins again, still looping");
+        }
+        Assert.IsFalse(owner.QueryGoals().TryGet(waiting, out _), "a follower told to wait stays behind");
+        Assert.IsFalse(owner.QueryGoals().TryGet(stranger, out _));
+        var steps = owner.QueryEvents().Where(e => e.Kind == SessionEventKinds.GoalStep).ToArray();
+        Assert.AreEqual(2, steps.Length, "one step a run");
+        Assert.IsTrue(steps.All(e => e.ScopeMap == Cave.RuntimeMap), "on the new map");
+        using var restored = Reloaded(owner);
+        Assert.AreEqual(2, restored.QueryGoals().Runs.Count(r => r.Top.EyeCandy is not null), "a save made before the first step holds them");
+    }
+
+    [TestMethod]
+    public void A_map_change_drops_a_begun_one_shot_plays_what_is_queued_under_it_and_keeps_one_that_has_not_begun()
+    {
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        GoalFrame Shot(int entry, bool begun) => new(GoalType.EyeCandy) { Flags = begun ? GoalFrameFlags.Begun : GoalFrameFlags.None, EyeCandy = new(1u, entry, -1, null, 0, 0) };
+        GoalHandle Run(GoalFrame frame) => owner.StartGoal(new GoalStartRequest("pc", GoalStarters.NoInterrupt, frame), new OverlayPorts()).Handle!.Value;
+        var begun = Run(Shot(5, true)); var fresh = Run(Shot(6, false)); var stacked = Run(Shot(8, true)); var hover = Run(AiExecutorRules.HoverFrame() with { Flags = GoalFrameFlags.Raised, Count = 3 });
+        Assert.AreEqual(SessionGoalFailure.None, owner.ReplaceGoalFrames(stacked, [Shot(7, false), Shot(8, true)]));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, new(Cave, new(5, 5), SessionFixtures.Start.Facing)).Disposition);
+        Assert.IsFalse(owner.QueryGoals().TryGet(begun, out _), "a begun one-shot ends unseen");
+        Assert.AreEqual(6, owner.QueryGoals()[fresh.Slot]!.Top.EyeCandy!.Entry, "one that has not begun plays on the new map");
+        Assert.AreEqual((1, 7), (owner.QueryGoals()[stacked.Slot]!.Frames.Length, owner.QueryGoals()[stacked.Slot]!.Top.EyeCandy!.Entry));
+        Assert.AreEqual((GoalFrameFlags.Raised, 3), (owner.QueryGoals()[hover.Slot]!.Top.Flags, owner.QueryGoals()[hover.Slot]!.Top.Count), "the hover goes on from its counter");
+    }
 }

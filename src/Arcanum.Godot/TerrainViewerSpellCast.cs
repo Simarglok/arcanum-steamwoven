@@ -81,8 +81,9 @@ public partial class TerrainViewerApp
         var stamp = (owner, area, grid, (object?)_areaPortals);
         if (Equals(stamp, _spellCasterStamp) && _spellCaster is not null) return _spellCaster;
         CancelSpellCast("the map changed");
-        // ARC-MAGIC-1280: a session's first cast host keeps the overlay runs its load restored (their host was built by their first step); a rebuild for a map or its portals does not.
-        ClearEyeCandy("the map changed", keepRestoredOverlays: _spellCaster is null || !ReferenceEquals(_spellCaster.Owner, owner));
+        // ARC-MAGIC-5467: the overlay runs are the session's and go on under the new host (a window move, a door change, a load's restored runs, ARC-MAGIC-1280, the travellers' at a map change).
+        TakeUnpostedEyeCandy();
+        ClearEyeCandy("the map changed");
         var map = new AreaSpellCastMap(owner, area.Snapshot.RuntimeMap, grid.Snapshot, area.Snapshot.Objects, _combatHost!, HeroWorldCell, AreaLineOfFireNow,
             AreaIsRemoved, SpellPlacedCompanions, HeroHolds, SpellVisitingCompanions,
             // ARC-DEV-255: damage to a door, window, container, scenery or trap goes through the object-attack host's baselines.
