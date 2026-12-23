@@ -134,7 +134,17 @@ An NPC and a companion step with the ARTs they are drawn with, as the hero does 
 
 | Installed body, Speed 8 | walk, part of the human's time a tile | run |
 | --- | --- | --- |
-@@TABLE@@
+| human, elf | 1.00 | 1.00 |
+| dwarf, gnome, halfling (Magnus) | 1.26 | 1.25 |
+| the same bodies as unique NPC arts (no 4 frames) | 1.56 | 1.53 |
+| `rat` | 0.47 | within a third |
+| `air` | 0.45 | the walk's stride |
+| `bun` | 0.59 | 1.66 |
+| `pig` | 1.71 | 2.82 |
+| `spq` | 2.18 | 3.43 |
+| `chk` | 2.83 | 7.98 |
+
+(The other bodies beyond a third: `AreaBodyStrideTests.InstalledWalkArtsAndTheirTileTimesAgainstTheHumans`, opt-in.)
 
 **Bounded.** A companion's window jump keeps the human's time. The headless quest kit reads the body of the map data, not a polymorph or other armour.
 
