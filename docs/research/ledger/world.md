@@ -696,7 +696,11 @@ data sets them. Read on 2026-12-23 by one reader of the retail 1.0.7.4 `Arcanum.
 Reached: 7 of the 2,236 NPCs of the 80 maps that load whole have an offset, at most 19 px (Bates mansion 1, crematorium 3, Tarant sewers 3; `AreaNpcOffsetCensusRealDataTests`);
 the main map loads by windows and was not counted.
 
-Steamwoven: `AreaAiMover.Rest` holds what is left of the map data's offset; the body, its order, its light, its carried light and its sight and fire lines use it (WO1 to WO5). Both
+Steamwoven: `AreaAiMover.Rest` holds what is left of the map data's offset; the body, its order, its light, its carried light and its sight and fire lines use it (WO1 to WO5), and since ARC-RENDER-5382 the eye candy on it. Both
 rule modes follow the original. The drop at a change of direction comes when the next step starts, and at a walk's end in the frame its run is over. **Difference left**
 ([#5384](https://github.com/Simarglok/arcanum-steamwoven/issues/5384)): the original ends the last step when the anchor passes the centre along the walk (0x42EF60), so only the sideways part of the offset is
 taken back there; ours slides to the tile plus the offset and takes all of it back (at most 19 px). Before this task the offset stayed for good.
+
+ARC-RENDER-5382 (2026-12-23, 0x43B390 read again for WO5, F1): the draw computes one anchor per object, the tile's screen point plus (40, 20) plus fields 3 and 4, and gives it to
+the underlays (field 8) and the background and foreground lists (fields 7 and 6) alike, so eye candy slides with a walking body. Steamwoven: `AreaAiMovers.StandOf` is that anchor for an NPC
+the AI walks, `AreaCompanionGroup.StandOf` for a companion. The walking hero's parts still stand on its committed cell ([#5421](https://github.com/Simarglok/arcanum-steamwoven/issues/5421)).

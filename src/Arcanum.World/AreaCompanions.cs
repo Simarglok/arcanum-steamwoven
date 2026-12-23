@@ -830,6 +830,20 @@ public sealed class AreaCompanionGroup
     /// anchor from the home T0 chart cell), the pose its body command carries and its carried light is stood by.</summary>
     public IReadOnlyList<AreaCritterPose> Poses() => _companions.Select(PoseOf).ToArray();
 
+    /// <summary>
+    /// ARC-RENDER-5382: the anchor what is drawn on a companion's body shares with it (0x43B390, ledger WO5), as <see cref="AreaAiMovers.StandOf"/>: its committed world cell and the pixel offsets there, with
+    /// <paramref name="mapOffset"/> (the map data's offset its T0 body is drawn at). Taken from the body's own pose, so both round alike. Null for a key that is no companion of this group.
+    /// </summary>
+    public (long CellX, long CellY, int OffsetX, int OffsetY)? StandOf(AreaObjectKey key, (int X, int Y) mapOffset = default)
+    {
+        if (_companions.FirstOrDefault(c => c.Key == key) is not { } companion) return null;
+        var pose = PoseOf(companion);
+        var cell = companion.Grid.State.CommittedCell;
+        // The pose's shift is from the home cell in chart cells, also for a visitor whose map has another chart.
+        var (_, _, x, y) = AreaCritterLights.Stand(companion.Origin.X, companion.Origin.Y, mapOffset.X, mapOffset.Y, pose with { CellX = cell.X, CellY = cell.Y });
+        return (pose.CellX, pose.CellY, x, y);
+    }
+
     private AreaCritterPose PoseOf(AreaCompanion companion)
     {
         var state = companion.Grid.State;
