@@ -30,12 +30,15 @@ Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger SWB1–SWB13](.
   ([`AreaUseScriptHost.RunLeaderSleeping`](../../src/Arcanum.World/AreaUseScripts.cs), the heartbeat admission set, its answer decides nothing); then **the sleeper's maintained spells end**
   (ARC-MAGIC-1161, ledger UE6; the ending is queued by the press and told by the next frame pass of the cast host, before the first step is due: `SessionSpellCaster.EndMaintainedSpells` for the hero, 0x457450, so every run the hero is the source of ends but technology runs and item-trigger runs with no maintenance period; the
   followers' spells go on; no interrupt of the hero's actions is asked, unlike the world-map start; the same in the wait window; nothing ends when the window only opens, and a close without a press ends nothing).
-- **Step** (SWB9, TL27): the game clock jumps an hour (due events fire once and late, as in a world-map step), the hero and every follower of the hero's tree the
+- **Step** (SWB9, TL27): the game clock jumps an hour, the hero and every follower of the hero's tree the
   AI host runs (followers of followers too) are healed ([`AreaRestParty.Step`](../../src/Arcanum.World/AreaRest.cs), `LifeRules.RestHeal`: hit-point damage drops by the
   healing rate, fatigue damage by three times that; nothing in the wait window), then the end tests
   ([`AreaRestRules.AfterStep`](../../src/Arcanum.World/AreaRest.cs)): the hero's death ends the rest; a length counts down to its last hour;
   until 07:00 and until 20:00 stop at the first step whose hour matches; until healed stops when hit-point damage is gone (fatigue damage is
-  not looked at, and the unconscious state is not tested). A step that goes on is due 200 ms later.
+  not looked at, and the unconscious state is not tested). A step that goes on is due 200 ms later. **Only then do the events the hour made due fire**, once and late, in the
+  same frame, also after the step that ended the rest and lit the screen again (ARC-WORLD-5400, ledger VH16: the ping 0x45B370 finishes the real-time step before it walks the
+  game list and then the animation list; `FrameStep.Jump` with the step's work as `beforeEvents`). So a poisoned sleeper is healed before the hour's poison tick, "until healed" can end
+  with a tick's damage left, and a sleeper whom an event kills ends the rest at the next step's test, one more hour later on the clock.
 - **Stop** (SWB11, SWB12): the key, another window's key, a changed session or the end of the rest removes the pending step, applies the current
   hour's light at once, fades the screen in and closes the window. Only the Esc menu pauses; the steps go on behind it.
   A rest closed during the fade-out passes no hour and fades in from the cover it had reached. Nothing in the window
