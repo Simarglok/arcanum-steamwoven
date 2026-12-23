@@ -294,6 +294,8 @@ public sealed record AreaAiNotice(AreaAiNoticeKind Kind, string Npc, string? Tar
     public int Spell { get; init; } = -1;
     public int Run { get; init; } = -1;
     public AiCastSwing CastSwing { get; init; }
+    /// <summary>ARC-MAGIC-5457 (<see cref="AreaAiNoticeKind.Cast"/>, ledger ES1): the target re-check passed, so the cast eye candy was added and its sound plays, whether or not it times the goal.</summary>
+    public bool CastSounds { get; init; }
     public bool Released { get; init; }
     public SessionSpellRunResult? SpellRun { get; init; }
     /// <summary>ARC-WORLD-105: the cast host that launched the missile (its arrival and loss go through it).</summary>
@@ -3538,9 +3540,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public AiCastSwing BeginCast(string id, int run, bool castAnimation)
     {
         if (_scene.Spells?.Invoke() is not { } caster || _session.QuerySpellRuns()[run] is not { } r) return new(false);
-        if (!caster.TargetStillValid(r) || castAnimation || _scene.CastEyeCandy?.Invoke(id, r.Spell) is not { Immediate: false } play)
+        var valid = caster.TargetStillValid(r);
+        if (!valid || castAnimation || _scene.CastEyeCandy?.Invoke(id, r.Spell) is not { Immediate: false } play)
         {
-            _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = new(false) });
+            _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = new(false), CastSounds = valid });
             return new(false);
         }
         // ARC-WORLD-105: a release that launches a missile restarts the goal one pace later (0x4246E0, SM1), as the hero's does.
@@ -3557,7 +3560,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             : new AiCastSwing(true, (int)Math.Clamp(end - play.StartMs, 1, int.MaxValue));
         if (release is null) _noRelease.Add(run);
         _playedCasts.Add(run);
-        _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = swing });
+        _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = swing, CastSounds = true });
         return swing;
     }
 
@@ -4727,11 +4730,16 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public int Distance(string from, string to) => Tile(from) is { } a && Tile(to) is { } b ? AiExecutorRules.Distance(a, b) : int.MaxValue;
 
     /// <summary>One faction (0x45D110) as far as this host knows: the hero and every critter whose chain of leaders reaches it; two NPCs under the same player character, one the other's leader,
-    /// or two followers of one leader (ARC-WORLD-1840: NPC leaders too); else one non-zero faction. The PC's reputations granting a faction are not read here.</summary>
+    /// or two followers of one leader (ARC-WORLD-1840: NPC leaders too); else one non-zero faction. ARC-AI-5461: the hero and an NPC also when a reputation the hero
+    /// holds now grants the NPC's faction (0x4C21E0); two NPCs never ask it, the hero's companions included.</summary>
     public bool FactionSame(string a, string b)
     {
         if (a == b) return a != Pc;
-        if (a == Pc || b == Pc) return PcLeader(a == Pc ? b : a) == Pc;
+        if (a == Pc || b == Pc)
+        {
+            var other = a == Pc ? b : a;
+            return PcLeader(other) == Pc || Faction(other) is { } granted && _session.HeroGrantedFaction(granted);
+        }
         if (PcLeader(a) is { } pa && pa == PcLeader(b)) return true;
         var la = Leader(a);
         var lb = Leader(b);

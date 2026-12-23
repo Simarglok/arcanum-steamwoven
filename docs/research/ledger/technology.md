@@ -326,6 +326,19 @@ nigh-invulnerable critter takes no trap damage, as the trapped object is a weapo
 is around the triggerer and spans half the window, so in the original it depends on the screen size (TT12; the host of the shot
 slice chooses its rectangle).
 
+## Laid trap markers (ARC-TECHNOLOGY-5459)
+
+What the original does with a script trap the PC laid on a tile (0x4BC480), read on 2026-12-23 in the exports of the retail 1.0.7.4 `Arcanum.exe` (one reader, F1; the devices' slots and the script headers read in the installed files, F2). It adds the
+PC-placed case to [TT1–TT17](#trap-state-arc-world-076) and [TP2](#trap-devices-arc-technology-010); no slip was found in them.
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| LT1 | step (0x4305D0), entry point (0x441980), run (0x4BCB70, 0x4BCDC0) | No test of the PC-placed flag 0x1000000, of the owner, a leader or the mover's type: whoever steps sets it off, the PC and its followers too. A mover that knows the trap (0x4BBFE0: the PC and its followers) makes no spot attempt and the script runs on it. The tile's list (0x4407C0) skips destroyed and off objects only, not don't-draw ones. | Original |
+| LT2 | next-tile check (0x427110), spotted mark (0x4BC090) | A free NPC does not know a PC-placed trap: it rolls before each such step and again on arrival; a success blocks or cancels, nothing is marked or remembered and the trap stays. No rule keeps the NPC from being held up again. | Original |
+| LT3 | marker (0x4BC480), one shot | The marker takes the whole slot, 0x1000000 and 0x2000000, and loses 0x100, quietly; a type 17 object plays no spotted eye candy and shows its prototype's art. The script files 30001..30006 carry flags 0x5 and 30000 0x6: the run clears the number, the entry point destroys the object (0x43CCA0), and with no radius flag only the one who stepped is hit. | Original; data |
+| LT4 | blame (0x4BD950, 0x4B4390) | The trap is the attacker, the local player the damage source. The damage step raises no attack event (0x4A9650), and the witness rule there (0x4AEE50) takes no critter victim: neither the victim, its group nor guards turn on the PC. The PC gets the experience, the kill (0x45DA20), its alignment change and the kill log. | Original |
+| LT5 | disarm (0x4BC7B0, 0x4BC9C0), devices 15100 and 15120 | The PC may disarm its own trap; a success returns nothing, an expert's critical success 6047, or 15101 when the counters' top byte is not 0. A critical failure hits the disarmer. 15100: script 30001, 15 to 25 normal damage. 15120: script 30001, 5 to 10, then record 140 cast at the victim. Both make marker 26001. Open: the default of field 0x134 (the difficulty) on 26001, taken as 0. | Original; data |
+
 ## Technology item scripts and generic item flags (ARC-RES-112)
 
 Source: the [technology audit](../technology-audit-res-104.md#8-the-reads-this-audit-needs-mac-docs-only-each-ends-in-ledger-rows) read T-r1 and its

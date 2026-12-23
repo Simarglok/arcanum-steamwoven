@@ -133,7 +133,7 @@ public partial class ViewerToolsApp
                 await Frames(2);
                 Require(!AnyWeaponShows(), "and nothing of the weapon list shows");
                 await Shot("swing-before");
-                var soundsBefore = _weaponEyeCandySoundsForSelfTest.Count;
+                var soundsBefore = _eyeCandySoundsForSelfTest.Count;
                 var octant = 5;
                 Require(caster.WeaponAttackEffect(SessionSpellCaster.Hero, WeaponHitEffectRules.Swing, swingPrototype, octant), $"the swing entry {swingEntry} of prototype {swingPrototype} plays on the hero: {swingShape}");
                 // frames: each iteration steps the synthetic world clock
@@ -141,7 +141,7 @@ public partial class ViewerToolsApp
                 var swing = ShownEyeCandyHost?.Shown().FirstOrDefault(o => o.Owner == SessionSpellCaster.Hero && o.Eye.Entry == swingEntry);
                 Require(swing is not null, "the swing entry shows on the attacker");
                 Require(EyeCandyArt.Rotation(swing!.Eye.Art) == octant && EyeCandyArt.Number(swing.Eye.Art) == EyeCandyArt.Number(swingShape.Art!.Value), $"its art is the entry's turned to the facing {octant}: 0x{swing.Eye.Art:X8}");
-                Require(swingShape.Sound < 0 || _weaponEyeCandySoundsForSelfTest.Count == soundsBefore + 1, "the entry's sound was played with the add");
+                Require(swingShape.Sound < 0 || _eyeCandySoundsForSelfTest.Count == soundsBefore + 1, "the entry's sound was played with the add");
                 Require(!BloodShows(), "a swing asks no blood");
                 // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 100 && !_eyeCandyDrawnForSelfTest.Contains(swingEntry); i += 2) await Frames(2);

@@ -100,6 +100,39 @@ public static class CreatedObjectRows
         return new(CreatedRowFailure.None, row);
     }
 
+    /// <summary>The object type of a trap object in the original's numbering.</summary>
+    public const int TrapType = 17;
+
+    /// <summary>The source id the key of a laid trap marker's row carries: its key's id is the whole session entity, which is no <c>oid:</c> entity.</summary>
+    public const string MarkerSource = "created-trap";
+
+    /// <summary>
+    /// ARC-TECHNOLOGY-5459 (ledger TP2, LT1): the row of a script trap marker the hero laid on a tile (0x4BC480: a trap object, type 17, of prototype 26000..26007), so the trap host reads it as it reads a trap object of the map's
+    /// data. Its fields are its prototype's (none when <paramref name="lookup"/> is null or has no readable file: the trap difficulty is then 0) with its location and the object flags of a trap object, don't-draw
+    /// (0x100), which its spotted mark clears. Its script is the one the session placed on it, not the prototype's.
+    /// </summary>
+    public static AreaObjectRecord TrapMarker(Func<int, PrototypeFile>? lookup, int prototype, string entity, int runtimeMap, int cellX, int cellY)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(entity);
+        var effective = new SortedDictionary<int, AreaFieldValue>();
+        if (lookup is not null && PrototypeRecords.Read(lookup, prototype, out var record) == PrototypeFileStatus.Found && record!.Type == TrapType)
+            foreach (var (slot, value) in record.Fields)
+                effective[slot] = new AreaFieldValue(slot, (AreaPresence)((int)value.Presence + 1), AreaValueOrigin.Prototype, value.Number,
+                    Array.AsReadOnly(value.Elements.Select(element => new AreaSparseElement(element.Key, Array.AsReadOnly(element.Words.ToArray()))).ToArray()), value.Fingerprint);
+        var location = (long)(uint)cellX | ((long)(uint)cellY << 32);
+        var flags = effective.TryGetValue(FlagsSlot, out var held) && held.Presence == AreaPresence.Value ? held.Number ?? 0 : 0;
+        AreaFieldValue[] direct =
+        [
+            new(LocationSlot, AreaPresence.Value, AreaValueOrigin.Instance, location, [], null),
+            new(FlagsSlot, AreaPresence.Value, AreaValueOrigin.Instance, flags | DynamicFlag | DontDrawFlag, [], null),
+        ];
+        foreach (var own in direct) effective[own.Slot] = own;
+        return new(new AreaObjectKey(MarkerSource, runtimeMap, AreaSourceKind.Mobile, null, 0, 0, entity, 0), 119, TrapType, prototype, "", "", "", "", AreaScope.Core, location, cellX, cellY,
+            AreaDisposition.BodyEligibleConditionally, Array.AsReadOnly(direct), Array.AsReadOnly(effective.Values.ToArray()), true, true, true);
+    }
+
+    private const long DontDrawFlag = 0x100;
+
     /// <summary>
     /// ARC-WORLD-1526 (ledger GS5, PO4, VB4-9): the row of a critter that is a COPY of the object <paramref name="template"/> (a monster generator's copy: the original duplicates the whole object, all its instance fields, scripts,
     /// name, stats, flags and held items, where <see cref="Critter"/> reads the prototype only). The copy's fields are the template's: the direct fields stay direct (the instance's own over its prototype's), the effective fields are

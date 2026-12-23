@@ -24,6 +24,8 @@ public interface IAreaSpellMissileLive
     int? FramesPerSecond(uint art);
     /// <summary>The secondary cast eye candy on the caster (0x456E00).</summary>
     void PlayLaunchEyeCandy(string casterObject, int spell, int run);
+    /// <summary>ARC-MAGIC-5457 (0x458C00, ledger ES5): the projectile entry's sound (−1: none), once, where the missile leaves; it neither follows the missile nor stops with it.</summary>
+    void PlayMissileSound(int sound, CellCoord at);
     void Log(string line);
     /// <summary>The missiles in flight changed (the viewer draws them again).</summary>
     void Changed();
@@ -162,8 +164,10 @@ public sealed class AreaSpellMissiles
         _live.Log($"ARC-MAGIC-018 missile-launch run={run} spell={spell} caster={casterObject} from={start.X},{start.Y} to={flight.Destination.X},{flight.Destination.Y}"
             + $" target={targetObject ?? "tile"} direction={flight.Direction} art=0x{flight.Art:X8} speed={entry.ProjectileSpeed} leg={flight.Leg.Kind}");
         var launched = Host().Launch(caster, casterObject, _live.Map, start, flight.Destination, run, spell, targetObject, flight.Art, flight.StepsPerTick, flight.PaceMs);
-        if (launched) _live.Changed();
-        return launched;
+        if (!launched) return false;
+        if (entry.Sound >= 0) _live.PlayMissileSound(entry.Sound, start);
+        _live.Changed();
+        return true;
     }
 
     /// <summary>Per frame: what an arrival does to the world (the AI's notice, the status line) waits for here, because the end came inside a goal step, which must not be
