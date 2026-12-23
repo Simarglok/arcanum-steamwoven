@@ -60,6 +60,17 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
     /// <summary>ARC-MAGIC-5460: the world cells of the shown map that created scenery holds against every walk (the same set while no piece came or went).</summary>
     public IReadOnlySet<CellCoord> Pieces() => _pieces.Cells(live.Session, live.Map, live.CreatedPrototypes);
 
+    private readonly AreaKnownTraps _traps = new();
+
+    /// <summary>ARC-WORLD-5470: the cells of the shown map's traps that the PC's side and a free NPC know, in world cells (the same sets while no trap was laid, spotted, fired, disarmed or removed).</summary>
+    public AreaTrapCells KnownTraps() => _traps.World(live.Session, live.Map, live.ObjectTargets());
+
+    /// <summary><see cref="KnownTraps()"/> in the cells of <paramref name="chart"/>, for the routes planned on it.</summary>
+    public AreaTrapCells KnownTraps(AreaChart chart) => _traps.On(chart, live.Session, live.Map, live.ObjectTargets());
+
+    /// <summary>ARC-WORLD-5470: the cells whose trap the hero knows, on its grid's chart (<see cref="AreaGridSession.KnownTraps"/>); null without a grid.</summary>
+    public IReadOnlySet<CellCoord>? HeroKnownTraps() => live.Grid is { } grid ? KnownTraps(grid.Chart).PcSide : null;
+
     /// <summary>ARC-MAGIC-5460: the overlay of <see cref="Pieces"/> alone, for a reader that asks no live actor (the pointer over the ground); null without a piece.</summary>
     public AreaOccupancy? PiecesOnly() => WithPieces(null);
 

@@ -18,6 +18,8 @@ public interface ICompanionBodiesLive
 {
     /// <summary>ARC-WORLD-065: the shown map's objects the session destroyed or switched off (the companions step over them as the PC does).</summary>
     IReadOnlySet<AreaObjectKey> Removed();
+    /// <summary>ARC-WORLD-5470: the cells of the chart whose trap the PC's side knows (<see cref="AreaPcOverlay.KnownTraps(AreaChart)"/>).</summary>
+    IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart);
     /// <summary>ARC-WORLD-075: whether a T0 critter record is dead now (outside combat mode they walk through living critters; the dead are not checked on a goal or a segment end).</summary>
     bool CritterDead(AreaObjectKey key);
     /// <summary>ARC-WORLD-115: the AI host holds this companion while it fights: it walks only the host's steps.</summary>
@@ -127,6 +129,8 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
         beforeHomes?.Invoke();
         foreach (var companion in group.Companions) live.AttachHome(session, companion.Entity, companion.Template.Home.RuntimeMap);
         group.Removed = live.Removed;
+        var chart = grid.Chart;
+        group.KnownTraps = () => live.KnownTraps(chart);
         group.Dead = live.CritterDead;
         group.HeldByAi = live.HeldByAi;
         group.PaceOf = live.PaceOf;

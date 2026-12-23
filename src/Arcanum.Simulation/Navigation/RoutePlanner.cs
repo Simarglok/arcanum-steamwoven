@@ -138,7 +138,7 @@ public static class RoutePlanner
     /// <summary>
     /// The caller's step evidence as the request's map: a step leaves the area outside it; no tile is blocked by itself (the step's
     /// verdict decides); an Open step passes, across a window piece when it has extra cost; a refused cardinal step the source says an
-    /// object refused drops its tile; every step costs 10; the goal's gate is an admitted neighbour entering it by an Open step. Each
+    /// object refused drops its tile; every step costs 10, or 90 onto a trap the walker knows (ARC-WORLD-5470, ledger DC8); the goal's gate is an admitted neighbour entering it by an Open step. Each
     /// directed step is asked at most once per plan. ARC-AI-4687: the steps asked are one table (verdict and extra cost) the thread lends
     /// to one plan at a time and gets back empty when the map is disposed; a plan that starts while another holds it (a source that plans
     /// again inside a step) gets a table of its own.
@@ -193,7 +193,10 @@ public static class RoutePlanner
             return new(false, Extra(from, direction) > 0, null);
         }
 
-        public int EnterCost(CellCoord to) => OriginalPathRequest.BaseCost;
+        // Read once: the walker's knowledge does not change within a plan.
+        private readonly IReadOnlySet<CellCoord>? _traps = source.KnownTraps is { Count: > 0 } traps ? traps : null;
+
+        public int EnterCost(CellCoord to) => _traps?.Contains(to) == true ? OriginalPathRequest.TrapCost : OriginalPathRequest.BaseCost;
 
         public bool DestinationOpen(CellCoord to)
         {
