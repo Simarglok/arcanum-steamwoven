@@ -44,6 +44,13 @@ public static class AreaSpellCasterHost
         catch (ArgumentException) { return null; }
     }
 
+    /// <summary>ARC-WORLD-5360: gives the session the rules of the effects its NPCs' data stores (<see cref="GameSessionOwner.NpcEffectRules"/>), from the same tables; none without them. Not saved: every new, loaded or carried session gets it before its first change.</summary>
+    public static void AttachNpcEffectRules(GameSessionOwner session, Func<int, Arcanum.Data.Characters.EffectRule?>? rules)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        session.NpcEffectRules = rules is null ? null : number => EffectDefinition(rules, number);
+    }
+
     public static void Wire(SessionSpellCaster caster, AreaSpellCasterHooks hooks)
     {
         ArgumentNullException.ThrowIfNull(caster);

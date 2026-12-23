@@ -47,9 +47,47 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// The rule of an effect number the lists loaded from map data name (the effect tables read as <see cref="SessionEffectDefinition.FromRule"/>), set by the host that reads them.
     /// Without it, or for a number it does not know, a loaded entry has no changes (the source reads a number with no table entry as none), and a later add of that number
-    /// with a rule replaces it.
+    /// with a rule replaces it. Not state: never saved, set again after a restore. ARC-WORLD-5360: setting it drops the values kept from the rules before it, and gives a number the session's lists
+    /// hold without changes (a list adopted, or saved, while no rules were set) the rule the tables have for it.
     /// </summary>
-    public Func<int, SessionEffectDefinition?>? NpcEffectRules { get; set; }
+    public Func<int, SessionEffectDefinition?>? NpcEffectRules
+    {
+        get => _npcEffectRules;
+        set
+        {
+            ThrowIfDisposed();
+            _npcEffectRules = value;
+            _loadedLists = new();
+            _deadByLife.Clear();
+            if (value is null) return;
+            foreach (var (entity, list) in _effects.Critters.ToArray())
+            {
+                var found = list.Definitions.Values.Where(rule => rule.Changes.IsEmpty).Select(rule => LoadedRule(rule.Number)).Where(rule => !rule.Changes.IsEmpty).ToArray();
+                if (found.Length == 0) continue;
+                // A new list object: the life stamp (QueryNpcLifeStamp) tells a changed list by its reference.
+                var filled = new CritterEffectList();
+                filled.Entries.AddRange(list.Entries);
+                foreach (var pair in list.Definitions) filled.Definitions[pair.Key] = pair.Value;
+                foreach (var rule in found) filled.Definitions[rule.Number] = rule;
+                _effects.Critters[entity] = filled;
+            }
+        }
+    }
+
+    private Func<int, SessionEffectDefinition?>? _npcEffectRules;
+
+    // ARC-WORLD-5360: what a loaded list gives under the rules set now, kept per list object (the one the NPC's combat build carries): the rules are read and the stats worked out once, not at every AI tick.
+    private sealed class LoadedList
+    {
+        public required Dictionary<int, SessionEffectDefinition> Definitions { get; init; }
+        public (LifeFacts Bare, LifeFacts Laid)? Life { get; set; }
+        public (SessionCritterCombat Bare, SessionCritterCombat Laid)? Combat { get; set; }
+    }
+
+    private System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<SessionEffect>, LoadedList> _loadedLists = new();
+
+    private LoadedList Loaded(IReadOnlyList<SessionEffect> entries) =>
+        _loadedLists.GetValue(entries, list => new() { Definitions = list.Select(e => e.Number).Distinct().ToDictionary(number => number, LoadedRule) });
 
     /// <summary>An NPC's effect list (the session's, else the loaded one), or null for the hero or an entity that is no mobile NPC.</summary>
     public SessionNpcEffectsView? QueryNpcEffects(SessionLifeTarget target)
@@ -59,7 +97,7 @@ public sealed partial class GameSessionOwner
         if (target.IsHero || !NpcEffectEntity(target.Entity)) return null;
         if (QueryHeldNpcEffects(target.Entity!) is { } held) return held;
         var entries = target.LoadedEffects.ToArray();
-        var definitions = entries.Select(e => e.Number).Distinct().Order().Select(number => LoadedRule(number)).ToArray();
+        var definitions = entries.Length == 0 ? [] : Loaded(target.LoadedEffects).Definitions.OrderBy(d => d.Key).Select(d => d.Value).ToArray();
         return new(target.Entity!, Array.AsReadOnly(entries), Array.AsReadOnly(definitions), false);
     }
 
@@ -183,13 +221,24 @@ public sealed partial class GameSessionOwner
         return Math.Max(0L, Math.Max(LifeRules.MaxHitPoints(top, 0), LifeRules.MaxFatigue(top)));
     }
 
-    // The session's list laid over the host's facts, when it holds one for the NPC (the hold flags are WithWrittenHolds').
+    // The NPC's list laid over the host's facts (the hold flags are WithWrittenHolds'): the session's when it holds one, else the loaded one (ARC-WORLD-5360: the original's maxima read the
+    // effective stats, and the list is a field of the object, so a stored effect counts from the start and not from the list's first change).
     // Facts the life rules refuse with the list laid over them (a level-up or a stronger stat after the add) keep the host's maxima: the life API never throws for a list.
-    private LifeFacts WithWrittenEffects(string entity, LifeFacts facts)
+    private LifeFacts WithWrittenEffects(string entity, LifeFacts facts, IReadOnlyList<SessionEffect> loaded)
     {
-        if (!_effects.Critters.TryGetValue(entity, out var list)) return facts;
-        var combined = WithCritterEffects(facts, list.Entries, list.Definitions);
-        return LifeRules.IsValid(combined) ? combined : facts;
+        if (_effects.Critters.TryGetValue(entity, out var list)) return Laid(list.Entries, list.Definitions);
+        if (loaded.Count == 0 || _npcEffectRules is null) return facts;
+        var kept = Loaded(loaded);
+        if (kept.Life is { } known && ReferenceEquals(known.Bare, facts)) return known.Laid;
+        var laid = Laid(loaded, kept.Definitions);
+        kept.Life = (facts, laid);
+        return laid;
+
+        LifeFacts Laid(IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions)
+        {
+            var combined = WithCritterEffects(facts, entries, definitions);
+            return LifeRules.IsValid(combined) ? combined : facts;
+        }
     }
 
     // One add or one removal run (the steps the hero's Commit takes), on a trial list: each step moves the damage by the change of the maxima, the life rules must admit

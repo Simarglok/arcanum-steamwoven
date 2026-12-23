@@ -243,9 +243,23 @@ Slice E1-d of the [missing-systems plan](../project/missing-systems-plan.md) (ma
   the largest base maximum the NPC's own facts give, so no removal of them is refused for the maxima; a removal is still refused when the loaded list itself is not admitted (more than 1024
   entries, an undefined cause, a rule the session refuses). A restore does not know the NPC's facts, so it does not check that bound: where the list laid over the facts is refused by the life
   rules (a level-up after the add), the host's maxima stand instead of the list's. An NPC's timers stay on one map: a change on another map takes its pending timers along, and is refused during an event pass.
-- **Not ready.** The maxima of a loaded list apply from the first session change of that list (before it the host's facts stand), and then without moving the damage, which the data stores relative to them; no timed NPC effect (an END event of its own) and no
-  cleanup of the list of a destroyed NPC; the ObjFlag component's other bits on an NPC (`SessionSpellCaster*`) and a host that sets `NpcEffectRules` and fills the loaded list are the next slices (E4-a).
+- **Not ready.** No timed NPC effect (an END event of its own) and no
+  cleanup of the list of a destroyed NPC; the ObjFlag component's other bits on an NPC (`SessionSpellCaster*`) are the next slices (E4-a).
   What the stat and resistance changes of an NPC's list reach, and what not, is [below](#consumers-of-resistance-and-stat-changes-arc-magic-027).
+
+## Stored NPC effects (ARC-WORLD-5360)
+
+- **Rules.** `AreaSpellCasterHost.AttachNpcEffectRules` sets `GameSessionOwner.NpcEffectRules` from the hero's effect tables (`effect.mes`, the module's `gameeffect.mes`): the viewer wherever it takes a session
+  (beside the encumbrance and innate rules), the quest kit at its start and after a load. Not saved.
+- **From the start.** A stored effect counts before the session holds the list, as in the original, where the list is a field of the critter and the stat getter (0x4B0490, ledger GS5) and the maxima (0x43D5A0, 0x43D630, 0x45D670) read it
+  with no cause filter. The life facts take the loaded list (`WithWrittenEffects`; the round's facts carry it as `SessionCombatantFacts.LoadedEffects`, an event pass gets it for the life, decay, focus and encumbrance timers from `ISessionEventWorld.CritterStoredEffects`), so the first add or removal moves the maxima only by its own change and nothing
+  counts twice.
+- **Cost.** What a loaded list gives is worked out once per list and build and kept outside the saved state.
+- **Older saves.** A list a session adopted without rules saved its stored numbers with no changes; setting the rules fills those (a number the tables do not know, or one that has changes, stays). No schema change. The recorded damage is not moved: an NPC wounded to within the loss
+  of a maximum its stored effects lower reads as dead after such a load, without the steps of a death.
+- **Census** (`NpcStoredEffectCensusRealDataTests`, installed 1.0.7.4 data): 255 of 497 NPC prototypes store a list, every one with an effect that changes something; of 3792 placed NPCs on the 81 maps 1939 have a list and 1278 one that
+  changes something. The numbers are the races (64 to 74, the human's 64 without changes), the backgrounds 75 to 85, the woman's 330 and encumbrance 158; they change stats, skills, resistances and reaction.
+- **Not covered.** The skill changes of the list in an NPC's combat skills ([#5408](https://github.com/Simarglok/arcanum-steamwoven/issues/5408)). Tests: `NpcEffectStateTests`, `QuestScenarioNpcStoredEffectsRealDataTests`.
 
 ## Consumers of resistance and stat changes (ARC-MAGIC-027)
 
@@ -278,8 +292,7 @@ Magic audit slice MA-2 ([audit](../research/magic-audit-res-103.md)): what the c
   resistance lines now read the effects: the hero's (`QueryHeroSheetResistances`: worn armour, the poison bonus of the effective constitution and the durable effects' changes, the Magick line the worn magic resistance under the `resistmagic` changes; the
   doll's armour rating reads the same) and an NPC's (`SessionCritterCombat.SheetResistances` over `WithNpcEffects`: stored resistances, the poison bonus of the sheet's own effective constitution (the one its Constitution row shows, which reads the map data's list and the session's advancement, not the session's list), the resistance changes of its list, the session's else the map data's one when the host gave `NpcEffectRules`; the Magick line the stored value under
   `resistmagic`, which the save still does not read, RE2 above; the NPC sheet reads no worn armour, CHW24). Tests: `NpcEffectStateTests` (the poison tick), `AreaCharacterSheetTests`, `AreaNpcSheetTests`.
-- **Not done.** A list the map data stores and the session has not adopted gives no maxima, no stat changes and no normal-resistance change to its life facts (as before: the list becomes the session's with the first add or removal),
-    the spell host's own NPC combatant (`SessionSpellCaster.Combatant`, line 550) and its stat getter (line 1182) still read the NPC without its list until ARC-DEV-352 (#941) is merged, since that
+- **Not done.** The spell host's own NPC combatant (`SessionSpellCaster.Combatant`, line 550) and its stat getter (line 1182) still read the NPC without its list until ARC-DEV-352 (#941) is merged, since that
   file is that slice's; encumbrance and walking speed stay as they were (the original's walking does not read the speed stat, ledger XR rows of the audit).
 - **Tests.** `EffectConsumerStateTests` (resistances of the hero and of an NPC, the clamp, monstrous NPCs, stat changes of an NPC's list, a loaded list with a host rule), `CombatSkillRulesTests.ResistanceEffectsAreAggregatedOverTheSumAndUnderTheClamp`,
   `SessionSpellEntangleTests` (the component on an NPC victim), the spell census `SpellCensusRealDataTests`, and for the magic save `SessionSpellCasterResistMagickTests` and `SpellResistanceRulesTests` (ARC-MAGIC-033).

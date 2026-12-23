@@ -288,6 +288,9 @@ public sealed partial class GameSessionOwner
             }
         }
 
+        /// <summary>The host's facts of what is worn now in the plan, by slot (ARC-RENDER-5131: the art check of an NPC reads the weapon and the shield it holds).</summary>
+        internal IReadOnlyDictionary<EquipmentSlot, SessionWearableItem> WornFacts() => Worn.ToDictionary(pair => pair.Key, pair => Facts[pair.Value.Entity]);
+
         internal EquipmentCandidate Candidate(string entity)
         {
             var facts = Facts[entity];

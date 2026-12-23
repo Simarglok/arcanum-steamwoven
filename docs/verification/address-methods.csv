@@ -1093,7 +1093,7 @@ src/Arcanum.World/AreaProjectileHero.cs,HeroStrike,exempt,host
 src/Arcanum.World/AreaProjectileHero.cs,RespondToHeroReturn,exempt,host
 src/Arcanum.World/AreaProjectileHost.cs,Finish,pending,
 src/Arcanum.World/AreaRest.cs,BedScriptRefusal,exempt,reference
-src/Arcanum.World/AreaRestock.cs,ArmorPartHolds,exempt,host
+src/Arcanum.World/AreaRestock.cs,ArtHolds,exempt,host
 src/Arcanum.World/AreaRestock.cs,GeneratedOnceFacts,pending,
 src/Arcanum.World/AreaRestock.cs,GeneratesAtCreation,pending,
 src/Arcanum.World/AreaRestock.cs,Item,pending,

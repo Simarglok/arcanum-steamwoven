@@ -46,6 +46,8 @@ public sealed record SessionCombatantFacts
     public required int Speed { get; init; }
     public required LifeFacts Life { get; init; }
     public LifeState Loaded { get; init; }
+    /// <summary>ARC-WORLD-5360: the effect list the NPC's data stores (<see cref="SessionCritterCombat.StoredEffects"/>), which counts in its maxima until the session holds its own.</summary>
+    public IReadOnlyList<SessionEffect> LoadedEffects { get; init; } = [];
     public bool Hidden { get; init; }
     public bool Sleeping { get; init; }
 }
@@ -234,7 +236,7 @@ public sealed partial class GameSessionOwner
         else
         {
             if (!ValidFacts(facts)) throw new ArgumentException("Invalid combatant facts.", nameof(facts));
-            status = LifeRules.Evaluate(NpcState(combatant.Entity!, facts), facts.Life);
+            status = LifeRules.Evaluate(NpcState(combatant.Entity!, facts), WithWrittenEffects(combatant.Entity!, facts.Life, facts.LoadedEffects));
         }
         if (!status.IsActive) return SessionCombatGate.Inactive;
         if (_combat.Round is not { } round) return SessionCombatGate.Allowed;
@@ -662,7 +664,7 @@ public sealed partial class GameSessionOwner
             return !heroActive;
         }
         if (Facts(plan, participant.Entity!) is not { } facts) return true;
-        var active = LifeRules.Evaluate(NpcState(participant.Entity!, facts), facts.Life).IsActive;
+        var active = LifeRules.Evaluate(NpcState(participant.Entity!, facts), WithWrittenEffects(participant.Entity!, facts.Life, facts.LoadedEffects)).IsActive;
         var skipped = TurnBasedRules.IsSkipped(active, facts.Hidden, facts.Sleeping);
         if (skipped && !active) plan.SkippedNpcs.Add(participant.Entity!);
         return skipped;
@@ -679,7 +681,7 @@ public sealed partial class GameSessionOwner
     }
 
     private static bool ValidFacts(SessionCombatantFacts facts) =>
-        facts.Life is not null && Math.Abs(facts.Speed) <= TurnBasedRules.MaxStat && LifeRules.IsValid(facts.Life) && LifeRules.IsValid(facts.Loaded);
+        facts.Life is not null && facts.LoadedEffects is not null && Math.Abs(facts.Speed) <= TurnBasedRules.MaxStat && LifeRules.IsValid(facts.Life) && LifeRules.IsValid(facts.Loaded);
 
     private LifeState NpcState(string entity, SessionCombatantFacts facts) =>
         _life.Critters.TryGetValue(entity, out var record) ? record.State : facts.Loaded;

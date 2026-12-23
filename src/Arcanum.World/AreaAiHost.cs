@@ -5039,6 +5039,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ---- the event world's questions (forwarded) ----
 
     public LifeFacts? CritterFacts(SessionMapId map, string entity) => _events.CritterFacts(map, entity);
+    public IReadOnlyList<SessionEffect> CritterStoredEffects(SessionMapId map, string entity) => _events.CritterStoredEffects(map, entity);
     public bool ObjectExists(SessionMapId map, string entity) => _events.ObjectExists(map, entity);
     public bool RunScriptCall(SessionScriptCall call) => _events.RunScriptCall(call);
     public ReactionNpcFacts? ReactionNpcFacts(SessionMapId map, string entity) => (_events as ISessionPartyEventWorld)?.ReactionNpcFacts(map, entity);
