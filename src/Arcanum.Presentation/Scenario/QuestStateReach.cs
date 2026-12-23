@@ -25,7 +25,6 @@ public static partial class QuestStateReach
         ArgumentNullException.ThrowIfNull(module);
         var dialogs = followResumes ? module.Dialogs : null;
         var reach = ScriptReach.From(module.Scripts, module.Roots, dialogs);
-        var onMaps = ScriptReach.From(module.Scripts, module.PlacedRoots, dialogs).Scripts.ToHashSet();
         var quests = new SortedSet<int>();
         var states = new SortedDictionary<(int Quest, int State), Setters>();
         var computedStates = 0;
@@ -51,7 +50,7 @@ public static partial class QuestStateReach
                 }
             }
 
-        var entries = module.Dialogs.Keys.Where(n => onMaps.Contains(n) || module.DialogOverrides.Contains(n)).ToHashSet();
+        var entries = Entries(module, followResumes);
         var stateless = new SortedSet<int>();
         foreach (var (number, dialog) in module.Dialogs)
             foreach (var record in dialog.Records)
@@ -84,10 +83,17 @@ public static partial class QuestStateReach
         return new(counts, rows, findings);
     }
 
-    private static int? Literal(ScrClause clause, int slot) => slot >= 0 && clause.Kind(slot) == (byte)ScrValueKind.Number ? clause.Value(slot) : null;
-    private static MatchCollection Operations(DlgField field) => DialogOperation().Matches(Encoding.Latin1.GetString([.. field.Bytes]));
-    private static int Number(Group group) => int.Parse(group.ValueSpan, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
-    private static string Names(IEnumerable<int> scripts, IEnumerable<int> dialogs) => string.Join(',', scripts.Select(n => $"scr {n}").Concat(dialogs.Select(n => $"dlg {n}")));
+    /// <summary>The dialog files a talk can open: a root a map holds reaches the script of the file's number, or a placed object's dialog-override point names it.</summary>
+    internal static IReadOnlySet<int> Entries(ModuleScripts module, bool followResumes = true)
+    {
+        var onMaps = ScriptReach.From(module.Scripts, module.PlacedRoots, followResumes ? module.Dialogs : null).Scripts.ToHashSet();
+        return module.Dialogs.Keys.Where(n => onMaps.Contains(n) || module.DialogOverrides.Contains(n)).ToHashSet();
+    }
+
+    internal static int? Literal(ScrClause clause, int slot) => slot >= 0 && clause.Kind(slot) == (byte)ScrValueKind.Number ? clause.Value(slot) : null;
+    internal static MatchCollection Operations(DlgField field) => DialogOperation().Matches(Encoding.Latin1.GetString([.. field.Bytes]));
+    internal static int Number(Group group) => int.Parse(group.ValueSpan, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+    internal static string Names(IEnumerable<int> scripts, IEnumerable<int> dialogs) => string.Join(',', scripts.Select(n => $"scr {n}").Concat(dialogs.Select(n => $"dlg {n}")));
 
     private sealed class Setters
     {

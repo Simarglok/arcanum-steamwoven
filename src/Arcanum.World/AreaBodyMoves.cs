@@ -214,7 +214,7 @@ public static class AreaBodyMoveArt
     /// shield letter is <c>S</c> or <c>X</c>, the weapon letter <see cref="HeroBody.WeaponCode"/>'s (a two-handed sword with a shield is
     /// written as the sword). Tried in order: the missing-art repair turns a missing low attack into the attack for bare hands and weapons
     /// 2..8, 10 and 13 (MA1, WA10; another weapon's low attack is not repaired); then, as for the
-    /// hero (the session's wear check does not test the art, WA8: NOT READY), without the shield, then bare-handed. The first readable one
+    /// hero (its wear check does not test the art, WA8; an NPC's does since ARC-RENDER-5131, so this is for a weapon its map data wears before the first wield), without the shield, then bare-handed. The first readable one
     /// is the load's, with the animation, weapon and shield it names.
     /// </summary>
     public static AreaBodyArmedLoad LoadArmed(AreaVisualRecord visual, string? archivePath, int animation, int weapon, int shield, AreaArtArchives? archives = null)

@@ -42,7 +42,7 @@ public sealed class NpcRewieldStateTests
         public SessionItemKind RestockPileKind => new(SessionItemType.Gold, 9056, 3200, 33200);
         public SessionInsertCheck RestockInsertCheck(SessionMapId map, string holder) => _ => SessionInsertVerdict.Accepted;
         public SessionNpcWielder? RestockWielder(SessionMapId map, string npc) => !Wields ? null
-            : new(new EquipmentWearer(), new EquipmentChooser { MeleeLevel = 10, BowLevel = 10, IsPc = true }, item => Wear.GetValueOrDefault(item.Entity), (_, _) => true);
+            : new(new EquipmentWearer(), new EquipmentChooser { MeleeLevel = 10, BowLevel = 10, IsPc = true }, item => Wear.GetValueOrDefault(item.Entity), (_, _, _) => true);
     }
 
     // The archer wields its bow (1004) and carries arrows (units), a club and a coat in its pack.
