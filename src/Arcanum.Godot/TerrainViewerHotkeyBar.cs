@@ -181,7 +181,7 @@ public partial class TerrainViewerApp
     private static Texture2D? First(Texture2D[]? frames) => frames is { Length: > 0 } ? frames[0] : null;
 
     // An entry's icon (HK12): a spell's (also an item's spell), a skill-bar button's, an item's (ARC-UI-032).
-    private Texture2D[]? HotkeyIcon(HotkeyEntry entry) => entry.Kind switch
+    private protected Texture2D[]? HotkeyIcon(HotkeyEntry entry) => entry.Kind switch
     {
         HotkeyKind.Spell or HotkeyKind.ItemSpell => HotkeyBarRules.SpellIcon(entry.Index) is { } spell ? Art(spell) : null,
         HotkeyKind.Skill => Art(HotkeyBarRules.SkillIcon(entry.Index)),
@@ -221,10 +221,13 @@ public partial class TerrainViewerApp
         : session.QueryPcInventory().FirstOrDefault(held => held.Entity == item) is { Entity: not null } taken ? taken.Kind
         : session.QueryMadeItems().FirstOrDefault(held => held.Entity == item) is { Entity: not null } made ? made.Kind : null;
 
+    /// <summary>ARC-UI-5392: a slot's item is dragged now: the cursor art's top-left is then on the pointer (CU7), not its own hot point.</summary>
+    private bool HotkeyItemDragged => _hotkeyDrag is { Kind: HotkeyDragSourceKind.Entry } drag && _areaSession?.QueryHotkeys().Entries[drag.Entry] is { Kind: HotkeyKind.Item };
+
     private bool HotkeyItemHeld => _inventoryPanel?.Held is not null && InventoryOpen;
 
     /// <summary>A right press on a slot or a pane's button: the drag starts when nothing is dragged or held and the source holds something
-    /// (0x57E5D0); the dragged entry's icon hides in its slot and follows the pointer.</summary>
+    /// (0x57E5D0); the dragged entry's icon hides in its slot and its picture (<see cref="HotkeyBarRules.DragPicture"/>) follows the pointer.</summary>
     private void StartHotkeyDrag(HotkeyDragSourceKind kind, int entry, HotkeyEntry? payload)
     {
         // Only a shown bar can take the release that ends the drag.
@@ -233,7 +236,8 @@ public partial class TerrainViewerApp
         if (!HotkeyBarRules.StartsDrag(_hotkeyDrag is not null, HotkeyItemHeld, kind, empty)) return;
         _hotkeyDrag = (kind, entry, payload);
         var shown = kind == HotkeyDragSourceKind.Entry ? session.QueryHotkeys().Entries[entry] : payload!;
-        view.SetDrag(true, First(HotkeyIcon(shown)));
+        var (picture, hot) = HotkeyBarRules.DragPicture(shown, First(HotkeyIcon(shown)), InventoryItemArt, texture => (texture.GetWidth(), texture.GetHeight()));
+        view.SetDrag(true, picture, new Vector2(hot.X, hot.Y));
         GD.Print($"ARC-UI-027 hotkey-drag start {kind} entry={entry} {Describe(shown)}");
     }
 

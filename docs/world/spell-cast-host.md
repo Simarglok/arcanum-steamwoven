@@ -377,7 +377,8 @@ The bar is drawn on the bottom strip of the [interface bars](../rendering/terrai
    action, with the bar buttons' sounds 3000 and 3001, whatever is dragged or held (HK13). The light button (182) at (616, 455) sounds and does nothing, as in the original;
    under the Steamwoven rules it is lit (183) while Shift is held, the key that uses an item's hot key on the hero (`HotkeyBarRules.LampArt`, ARC-UI-5240).
 4. **Drag** (HK15). A right press in a slot's hit band (from y 440) starts a drag (`StartsDrag`) from a slot that holds an entry, from a spell of the spell pane or from a
-   slot of the weapon's pane (an item and its spell); the icon follows the pointer. The right release decides (`Drop`): on another slot a
+   slot of the weapon's pane (an item and its spell); its picture follows the pointer (`DragPicture`, ARC-UI-5392): an item entry's item as its inventory art at its own size with the
+   pointer at (2, 2) and the cursor art's top-left on the pointer, whatever icon its slot shows, any other entry's icon centred on the pointer (PROJECT, [#5488](https://github.com/Simarglok/arcanum-steamwoven/issues/5488)). The right release decides (`Drop`): on another slot a
    dragged entry trades places with it and anything else is put there (HK5's refusals apply); on its own slot nothing changes; off the bar a
    dragged entry is emptied and anything else ends with no change; ARC-UI-087: an item entry's item stays on the game cursor then (HK15, 0x573630),
    thrown from there by a left press in the game view ([terrain viewer](../rendering/terrain-viewer.md#inventory-throw-from-the-game-cursor-arc-ui-063)). A left release goes on with the drag. While an entry is dragged its key skips it and the stand-in keys leave it alone.
@@ -385,7 +386,7 @@ The bar is drawn on the bottom strip of the [interface bars](../rendering/terrai
 A skill-bar button reaches the bar by a right drag from the skill pane (ARC-UI-1113) or through `Ctrl`+`1`..`0`. The cast smoke checks the bar after the
 hotkey keys: the slot art, a right drag of the pane's spell onto slot 2 and its icon, its key 3 skipping it while it is dragged and a drop on its own slot, a click on slot 2 opening the spell's cursor, a drag
 from slot 2 to slot 6 and one off the bar, an item entry's name and count, and the latest recent action's button (icon, click, sounds);
-marker `ARC-UI-027 native-smoke hotkey-bar PASS`.
+marker `ARC-UI-027 native-smoke hotkey-bar PASS`. The dragged pictures of an item larger than a slot, one that fits it (when the hero holds one) and a skill are checked there too: marker `ARC-UI-5392 native-smoke hotkey-drag PASS`.
 
 ## The hotkey bar's item icons (ARC-UI-032)
 

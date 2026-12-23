@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Hotkeys;
 namespace Arcanum.Presentation.Hud;
 
 /// <summary>What a drag on the hotkey bar carries (0x57E5D0): an entry of the bar, a spell of the spell pane, a skill-bar button, a
@@ -242,6 +243,23 @@ public static class HotkeyBarRules
     [OriginalFunction(0x57E5D0, OriginalFunctionScope.Partial)]
     public static bool StartsDrag(bool dragging, bool itemHeld, HotkeyDragSourceKind source, bool entryEmpty) =>
         !dragging && !itemHeld && source != HotkeyDragSourceKind.HeldItem && !(source == HotkeyDragSourceKind.Entry && entryEmpty);
+
+    /// <summary>The hot point of a held item's art: its top-left corner is this many units left of and above the pointer (0x5736E0, CU7).</summary>
+    public const int HeldItemHotPoint = 2;
+
+    /// <summary>ARC-UI-5392 (HK15): the picture a drag shows on the pointer and the pointer's place in it. An item entry's is its item's inventory art (field 0x5D, 0x57E5D0 → 0x573630)
+    /// at its own size with the pointer at (2, 2), whatever icon its slot shows (<see cref="ItemShowsInventoryArt"/>); <paramref name="icon"/> stands in when the art does not read. Every other entry
+    /// keeps its slot's icon, centred on the pointer (PROJECT: the original's places are HK15's).</summary>
+    public static (T? Picture, (float X, float Y) Hot) DragPicture<T>(HotkeyEntry entry, T? icon, Func<string, T?> inventoryArt, Func<T, (float Width, float Height)> size) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(inventoryArt);
+        ArgumentNullException.ThrowIfNull(size);
+        if (entry is { Kind: HotkeyKind.Item, Item: { } item }) return (inventoryArt(item) ?? icon, (HeldItemHotPoint, HeldItemHotPoint));
+        if (icon is null) return (null, (0, 0));
+        var (width, height) = size(icon);
+        return (icon, (width / 2, height / 2));
+    }
 
     /// <summary>
     /// A release while a drag goes on (0x57E8D0): a left release goes on with the drag unless an item is held; otherwise the entry under
