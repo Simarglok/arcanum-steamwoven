@@ -10,6 +10,7 @@ public static class SpellEyeCandyRules
     public static int EntryIndex(int spell, int number) => checked(spell * PerSpell + number);
 
     /// <summary>ARC-MAGIC-5457 (0x4CCF70, ledger ES3): the sound a reverse run of a spell-list entry asks for: the 8 of its sound's decade, when a sound table holds that id (<paramref name="known"/>); else the entry's own.</summary>
+    [OriginalFunction(0x4CCF70, OriginalFunctionScope.Partial)]
     public static int ReverseSound(int sound, Func<int, bool> known)
     {
         ArgumentNullException.ThrowIfNull(known);
