@@ -93,7 +93,7 @@ response-blocked 1727:174|TargetUnsupported
 response-blocked 1727:175|TargetUnsupported
 response-blocked 1739:60|UnsupportedOperation at 60 Action 2 re
 response-blocked 1739:62|UnsupportedOperation at 62 Action 2 re
-response-blocked 1761:37|UnsupportedOperation at 37 Action 1
+response-blocked 1761:37|UnsupportedOperation at 37 Action 1 lf
 response-blocked 1821:115|TargetUnsupported
 response-blocked 1821:117|TargetUnsupported
 response-blocked 1821:125|TargetUnsupported
@@ -162,8 +162,8 @@ response-blocked 2911:31|UnsupportedOperation at 31 Action 0 jo
 response-blocked 2911:5|UnsupportedOperation at 5 Action 0 jo
 response-blocked 3007:122|UnsupportedOperation at 122 Action 2 lf
 response-blocked 3007:124|UnsupportedOperation at 124 Action 2 lf
-response-blocked 3007:146|UnsupportedOperation at 146 Action 2
-response-blocked 3007:147|UnsupportedOperation at 147 Action 2
+response-blocked 3007:146|UnsupportedOperation at 146 Action 2 lf
+response-blocked 3007:147|UnsupportedOperation at 147 Action 2 lf
 response-blocked 3007:22|UnsupportedOperation at 22 Action 2 lf
 response-blocked 3007:24|UnsupportedOperation at 24 Action 2 lf
 response-blocked 3007:3|UnsupportedOperation at 3 Action 2 lf

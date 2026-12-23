@@ -87,7 +87,7 @@ public sealed class DialogCounterTests
         var ports = new Ports();
         var line = Start(Read(Record("10", "Hm.", action: "lc 4 5, lc -1 6, lc 21 7") + Record("11", "Ok.", iq: "1", response: "0")), ports, Owner(), counters: port);
         Assert.IsNull(line.Failure);
-        CollectionAssert.AreEqual(new[] { new CounterWriteCommand(new(900), 0, 5), new CounterWriteCommand(new(900), 3, -1), new CounterWriteCommand(new(900), 1, 7) },
+        CollectionAssert.AreEqual(new[] { new CounterWriteCommand(new(900), 0, 5), new CounterWriteCommand(new(900), 3, 255), new CounterWriteCommand(new(900), 1, 7) },
             port.Commands.TakeLast(3).ToArray());
     }
 

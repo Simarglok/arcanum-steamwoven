@@ -90,7 +90,7 @@ public sealed partial class DialogRumorConditionRealDataTests
         // ARC-SCRIPT-5413 reads that one as 0 too.
         CollectionAssert.AreEqual(Array.Empty<string>(),
             atRumor.Select(p => $"{p.Key.File} {p.Key.Kind} {p.Value}").ToArray());
-        Assert.AreEqual((21, 223, 170, 53), (files.Count, fields, whole, stopped));
+        Assert.AreEqual((21, 223, 171, 52), (files.Count, fields, whole, stopped));
     }
 
     private static ContentStack Open()

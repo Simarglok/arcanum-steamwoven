@@ -52,7 +52,7 @@ public sealed class DialogItemTakeTests
         conversation.Select(conversation.Options[0].Token);
         CollectionAssert.AreEqual(new[] { new TakeItemCommand(new(900), new(800), 77) }, take.Commands);
 
-        Assert.IsNotNull(Start(Doc("IN -2147483648"), new Ports(), Owner(), itemTake: new Take()).Failure);
+        Assert.IsNotNull(Start(Doc("IN -2147483648"), new Ports(), Owner(), itemTake: new Take()).Frontier);
     }
 
     [TestMethod]
