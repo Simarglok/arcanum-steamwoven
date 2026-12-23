@@ -1269,6 +1269,9 @@ public partial class AreaInventoryGridArea : Control
             var (dollX, dollY) = barter is not null ? AreaBarterArtLayout.DollView : AreaLootArtLayout.DollView;
             if (barterKit?.Doll is { } kitDoll) { Overlay(kitDoll, dollX, dollY); _kitDraw.KitDoll = true; }
             else Art(DollArt, dollX, dollY);
+            // ARC-UI-5444: the kit's cover is plain wood here too; the original's holds the frames itself.
+            if (_kitDraw.KitDoll || coversFromKit.Contains(DollArt))
+                AreaKitStandIns.PartnerDoll(this, _scale, barter is not null, art => AreaKitFlatFaces.Face(art, SteamwovenKitTable.PartnerDollPictureFrame, GetViewportRect().Size));
             foreach (var (slot, rect) in AreaLootArtLayout.BodySlotRects)
             {
                 var entry = view.BodyDoll.FirstOrDefault(entry => entry.Slot == slot);
