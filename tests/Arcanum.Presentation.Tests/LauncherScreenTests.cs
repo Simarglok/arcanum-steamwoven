@@ -192,9 +192,11 @@ public sealed class LauncherScreenTests
         StringAssert.Contains(LauncherScreen.SteamGuideText, "Keep this screen open");
         Assert.AreEqual((SteamInstallStage.Waiting, false), (screen.SteamStage, screen.SteamFailed));
         screen.SteamCommandCopied();
-        StringAssert.Contains(screen.Notice!, "download_depot 500810 500811");
+        StringAssert.Contains(screen.SteamRemark, "download_depot 500810 500811");
+        Assert.IsFalse(screen.SteamRemarkFailed);
         screen.SteamConsoleOpened(false);
-        StringAssert.Contains(screen.Notice!, "steam://open/console");
+        StringAssert.Contains(screen.SteamRemark, "steam://open/console");
+        Assert.IsTrue(screen.SteamRemarkFailed);
         screen.SteamDownloadNotFound(["first", "second"]);
         StringAssert.Contains(screen.Notice!, "first; second");
 
@@ -207,6 +209,9 @@ public sealed class LauncherScreenTests
         Assert.AreEqual("Wait for the copy to finish, or cancel it.", screen.Notice);
         screen.ToggleSteamGuide();
         Assert.IsTrue(screen.SteamGuideOpen, "the steps stay while copying");
+        Assert.AreEqual("", screen.SteamRemark);
+        screen.SteamImportProgress(new(SteamImportStage.Verifying, 0, 74, 0, 0, null));
+        Assert.AreEqual("Checking the downloaded archives…", screen.SteamStatus, "no numbers while the total is unknown");
         screen.SteamImportProgress(new(SteamImportStage.Copying, 3, 74, 5 * 1024 * 1024, 100 * 1024 * 1024, "arcanum1.dat"));
         Assert.AreEqual("Copying the game files… 3/74 files, 5/100 MB", screen.SteamStatus);
 
@@ -218,6 +223,9 @@ public sealed class LauncherScreenTests
         screen.BeginSteamImport("depot", "partly");
         screen.SteamImportDone(new(SteamImportStatus.Cancelled, Partial: true));
         StringAssert.Contains(screen.SteamStatus, "Files may be left in partly");
+        StringAssert.EndsWith(screen.SteamStatus, "press \"Import the download\" again.");
+        screen.SteamTargetMissing();
+        StringAssert.Contains(screen.Notice!, "Change…");
         Assert.IsTrue(screen.SteamGuideOpen && screen.CanPlay);
 
         var copied = Game(Path.Combine(_root, "copied"));
@@ -245,6 +253,15 @@ public sealed class LauncherScreenTests
         Assert.IsFalse(screen.SteamWatched(downloading));
         Assert.IsTrue(screen.SteamWatched(downloading with { Quiet = true }));
         StringAssert.Contains(screen.SteamStatus, "Nothing has changed for a while");
+        // A refusal while the download goes on stands beside the watch's line and goes with the stage.
+        screen.BeginSteamImport("depot", "target");
+        screen.SteamImportDone(new(SteamImportStatus.Incomplete, "early"), watching: true);
+        Assert.AreEqual((SteamInstallStage.Downloading, false), (screen.SteamStage, screen.SteamFailed));
+        StringAssert.Contains(screen.SteamRemark, "The download is not complete (early)");
+        screen.SteamWatched(downloading);
+        Assert.IsTrue(screen.SteamRemarkFailed && screen.SteamRemark.Length > 0);
+        screen.SteamWatched(new(SteamWatchState.Short, "depot", 1140L * 1024 * 1024));
+        StringAssert.Contains(screen.SteamStatus, "stopped at 1140 of about 1144 MB");
         screen.SteamWatched(new(SteamWatchState.Earlier, "old depot", 1));
         StringAssert.Contains(screen.SteamStatus, "A download from before is in old depot.");
         screen.SteamWatched(new(SteamWatchState.Settled, "depot", 1));

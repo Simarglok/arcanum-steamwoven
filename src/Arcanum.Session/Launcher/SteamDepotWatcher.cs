@@ -4,9 +4,10 @@ namespace Arcanum.Session.Launcher;
 
 /// <summary>What the watched folders hold: <see cref="Waiting"/> nothing (or an unfinished download nobody touched since the watch began),
 /// <see cref="Earlier"/> a download that looked finished before the watch began and has not changed (it is offered, never imported
-/// unasked), <see cref="Downloading"/> a download that changed during the watch, <see cref="Settled"/> such a download that stopped changing
+/// unasked), <see cref="Downloading"/> a download that changed during the watch, <see cref="Short"/> one that stopped changing and could be imported but holds fewer bytes than the whole depot (offered, never imported
+/// unasked: Steam may only have stalled), <see cref="Settled"/> a whole one that stopped changing
 /// and is about to be checked as the import checks it, <see cref="Finished"/> it is ready for the import.</summary>
-public enum SteamWatchState { Waiting, Earlier, Downloading, Settled, Finished }
+public enum SteamWatchState { Waiting, Earlier, Downloading, Short, Settled, Finished }
 
 /// <param name="Depot">The downloaded depot's folder; null while <see cref="SteamWatchState.Waiting"/>.</param>
 /// <param name="Bytes">The bytes of its files.</param>
@@ -20,14 +21,17 @@ public sealed record SteamWatchOptions
     /// <summary>How long a download must stay unchanged before it is checked.</summary>
     public TimeSpan SettlePeriod { get; init; } = TimeSpan.FromSeconds(15);
     public TimeSpan QuietAfter { get; init; } = TimeSpan.FromSeconds(60);
+    /// <summary>The bytes of the whole depot. The import itself is content with one percent less, which a player who read "Depot download
+    /// complete" may ask for; without that word only a whole download is taken.</summary>
+    public long FullBytes { get; init; } = SteamDepot.ManifestBytes;
     public int MaxFiles { get; init; } = 20_000;
 }
 
 /// <summary>
 /// ARC-DEV-3519: notices that the player's <c>download_depot</c> has finished, by looking at the depot folders of
 /// <see cref="SteamDepot.Candidates"/> again and again (<see cref="Poll"/>; the host owns the loop and the clock). A download is finished
-/// when it changed during the watch, then kept every file's name, size and write time for <see cref="SteamWatchOptions.SettlePeriod"/>, and
-/// <see cref="SteamDepotImporter.CheckDownload"/> accepts it; a folder that check refuses for a reason waiting cannot change is
+/// when it changed during the watch, then kept every file's name, size and write time for <see cref="SteamWatchOptions.SettlePeriod"/>, holds
+/// <see cref="SteamWatchOptions.FullBytes"/>, and <see cref="SteamDepotImporter.CheckDownload"/> accepts it; a folder that check refuses for a reason waiting cannot change is
 /// finished too, so the import names the reason. It only lists and reads files; no Steam call, no network. Not thread-safe: one poll at a
 /// time. Godot-independent.
 /// </summary>
@@ -101,6 +105,7 @@ public sealed class SteamDepotWatcher
             return Finished(watched.Fast ??= Accepts(folder, archives: false, cancel)) ? new(SteamWatchState.Earlier, folder, now.Bytes) : new(SteamWatchState.Waiting);
         var unfinished = new SteamWatchReport(SteamWatchState.Downloading, folder, now.Bytes, watched.Still >= _options.QuietAfter);
         if (watched.Still < _options.SettlePeriod || !Finished(watched.Fast ??= Accepts(folder, archives: false, cancel))) return unfinished;
+        if (now.Bytes < _options.FullBytes) return new(SteamWatchState.Short, folder, now.Bytes);
         if (!watched.Announced)
         {
             watched.Announced = true;

@@ -199,6 +199,10 @@ public sealed class LauncherScreen
     public string SteamStatus { get; private set; } = "";
     /// <summary>The status line names a refusal or a failure.</summary>
     public bool SteamFailed { get; private set; }
+    /// <summary>What the console and copy buttons did, shown under them; empty when there is nothing to say.</summary>
+    public string SteamRemark { get; private set; } = "";
+    /// <summary>The remark names a failure (Steam could not be opened).</summary>
+    public bool SteamRemarkFailed { get; private set; }
     /// <summary>The folder a download is copied into; null when none could be named (the player is asked then).</summary>
     public string? SteamTarget { get; private set; }
 
@@ -208,6 +212,7 @@ public sealed class LauncherScreen
         if (Busy) return;
         SteamGuideOpen = !SteamGuideOpen;
         Notice = null;
+        SteamRemark = "";
         SteamSay(SteamInstallStage.Waiting, SteamWaiting);
     }
 
@@ -244,9 +249,17 @@ public sealed class LauncherScreen
             SteamWatchState.Downloading => SteamSay(SteamInstallStage.Downloading,
                 $"Steam is downloading: {report.Bytes / (1024 * 1024)} of about {SteamDepot.ManifestBytes / (1024 * 1024)} MB."
                 + (report.Quiet ? " Nothing has changed for a while; look at the Steam console." : "")),
+            SteamWatchState.Short => SteamSay(SteamInstallStage.Downloading,
+                $"The download stopped at {report.Bytes / (1024 * 1024)} of about {SteamDepot.ManifestBytes / (1024 * 1024)} MB. "
+                + "If the console says \"Depot download complete\", press \"Import the download\"."),
             _ => SteamSay(SteamInstallStage.Found, "Found the finished download. Checking it…"),
         };
-        if (stage != SteamStage) Notice = null; // an older remark (a download not found, a copied command) is out of date
+        if (stage != SteamStage)
+        {
+            // An older remark (a download not found, a copied command) is out of date.
+            changed |= Notice is not null || SteamRemark.Length > 0;
+            (Notice, SteamRemark) = (null, "");
+        }
         return changed;
     }
 
@@ -259,14 +272,18 @@ public sealed class LauncherScreen
     public void SteamConsoleOpened(bool opened)
     {
         if (Busy) return;
-        Notice = opened ? "Asked Steam to open its console."
+        Notice = null;
+        SteamRemarkFailed = !opened;
+        SteamRemark = opened ? "Asked Steam to open its console."
             : "Steam could not be opened from here. Start Steam with the -console option, or open " + SteamDepot.ConsoleUri + " in a browser.";
     }
 
     public void SteamCommandCopied()
     {
         if (Busy) return;
-        Notice = "Copied \"" + SteamDepot.ConsoleCommand + "\". Paste it into the Steam console and press Enter.";
+        Notice = null;
+        SteamRemarkFailed = false;
+        SteamRemark = "Copied \"" + SteamDepot.ConsoleCommand + "\". Paste it into the Steam console and press Enter.";
     }
 
     /// <summary>No downloaded depot in the usual folders (<paramref name="looked"/>).</summary>
@@ -287,7 +304,8 @@ public sealed class LauncherScreen
         if (Busy) return false;
         Busy = true;
         Import = (source, target);
-        Notice = null;
+        (Notice, SteamRemark) = (null, "");
+        _steamBefore = (SteamStage, SteamStatus);
         SteamSay(SteamInstallStage.Importing, "Checking the download…");
         return true;
     }
@@ -299,9 +317,16 @@ public sealed class LauncherScreen
         SteamSay(SteamInstallStage.Importing, Describe(progress));
     }
 
+    private (SteamInstallStage Stage, string Status) _steamBefore;
+
+    /// <summary>The refusal may pass when Steam goes on downloading, so the watch goes on too.</summary>
+    public static bool Unfinished(SteamImportStatus status)
+        => status is SteamImportStatus.Incomplete or SteamImportStatus.SourceMissing or SteamImportStatus.SourceChanged;
+
     /// <summary>The copy ended: a checked folder becomes the folder Play opens, and the status line names it and its executable; anything
     /// else is named in words and leaves the folder as it was.</summary>
-    public void SteamImportDone(SteamImportResult result)
+    /// <param name="watching">The watch of Steam's folders goes on: the refusal stands beside its status line.</param>
+    public void SteamImportDone(SteamImportResult result, bool watching = false)
     {
         ArgumentNullException.ThrowIfNull(result);
         var target = Import?.Target;
@@ -314,7 +339,13 @@ public sealed class LauncherScreen
                 + (folder.Identity is { VerifiedRelease: true } ? "the verified 1.0.7.4 executable" : "not the verified 1.0.7.4 executable; the game may differ")
                 + "). Press Play to start.");
         }
-        else SteamSay(SteamInstallStage.Importing, Describe(result, target) + " \"Copy command\" waits for the download again.", failed: true);
+        else if (watching)
+        {
+            SteamSay(_steamBefore.Stage, _steamBefore.Status);
+            (SteamRemark, SteamRemarkFailed) = (Describe(result, target), true);
+        }
+        else SteamSay(SteamInstallStage.Importing, Describe(result, target)
+            + (Unfinished(result.Status) || result.Status == SteamImportStatus.UnsupportedSource ? "" : " Then press \"Import the download\" again."), failed: true);
     }
 
     /// <summary>ARC-DEV-069: Play found no prototype files in the folder and the game data starts to be prepared from the player's own
@@ -483,7 +514,7 @@ public sealed class LauncherScreen
         {
             SteamImportStage.Checking => "Checking the download…",
             SteamImportStage.Verifying => "Checking the downloaded archives…"
-                + (progress.BytesTotal > 0 ? $" {progress.BytesDone / (1024 * 1024)}/{progress.BytesTotal / (1024 * 1024)} MB" : ""),
+                + (progress.BytesTotal >= 1024 * 1024 ? $" {progress.BytesDone / (1024 * 1024)}/{progress.BytesTotal / (1024 * 1024)} MB" : ""),
             SteamImportStage.Copying => $"Copying the game files… {progress.FilesDone}/{progress.FilesTotal} files, "
                 + $"{progress.BytesDone / (1024 * 1024)}/{progress.BytesTotal / (1024 * 1024)} MB",
             _ => "Checking the copied game folder…",

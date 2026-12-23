@@ -12,6 +12,7 @@ public partial class LauncherPanel
     private static readonly Color SteamDim = new(.55f, .5f, .42f), SteamMarked = new(.1f, .35f, .1f), SteamRefused = new(.45f, .1f, .05f);
     internal VBoxContainer _steamGuide = null!;
     internal Label _steamStatus = null!;
+    internal Label _steamRemark = null!;
     internal Label _steamTargetLabel = null!;
     private readonly List<Label> _steamStages = [];
     private Button _steam = null!;
@@ -21,9 +22,6 @@ public partial class LauncherPanel
     private HBoxContainer _steamTargetRow = null!;
     private FileDialog _steamSourceDialog = null!;
     private FileDialog _steamTargetDialog = null!;
-
-    /// <summary>A folder dialog of the panel is open: no import starts by itself behind it.</summary>
-    public bool SteamDialogOpen { get; private set; }
 
     private Button MakeSteamButton()
     {
@@ -42,6 +40,8 @@ public partial class LauncherPanel
         console.AddChild(MakeButton("SteamCopy", "Copy command", () => SteamCopyRequested?.Invoke()));
         console.AddThemeConstantOverride("separation", 16);
         _steamGuide.AddChild(console);
+        _steamRemark = new Label { Name = "SteamRemark", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _steamGuide.AddChild(_steamRemark);
 
         var stages = new HBoxContainer { Name = "SteamStages" };
         stages.AddThemeConstantOverride("separation", 12);
@@ -62,12 +62,12 @@ public partial class LauncherPanel
             Name = "SteamTarget", Modulate = dark, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClipText = true,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = Control.MouseFilterEnum.Pass,
         };
-        _steamChooseTarget = MakeButton("SteamChooseTarget", "Change…", () => OpenSteamDialog(_steamTargetDialog));
+        _steamChooseTarget = MakeButton("SteamChooseTarget", "Change…", () => OpenDialog(_steamTargetDialog));
         target.AddChild(_steamTargetLabel); target.AddChild(_steamChooseTarget);
         _steamGuide.AddChild(target);
         var import = new HBoxContainer { Name = "SteamImportRow" };
         _steamImport = MakeButton("SteamImport", "Import the download", () => SteamImportRequested?.Invoke());
-        _steamChooseSource = MakeButton("SteamChooseSource", "My download is somewhere else…", () => OpenSteamDialog(_steamSourceDialog));
+        _steamChooseSource = MakeButton("SteamChooseSource", "My download is somewhere else…", () => OpenDialog(_steamSourceDialog));
         import.AddChild(_steamImport); import.AddChild(_steamChooseSource);
         _steamGuide.AddChild(import);
 
@@ -81,16 +81,10 @@ public partial class LauncherPanel
         {
             Name = name, FileMode = FileDialog.FileModeEnum.OpenDir, Access = FileDialog.AccessEnum.Filesystem, UseNativeDialog = true, Title = title,
         };
-        dialog.DirSelected += path => { SteamDialogOpen = false; chosen(path); };
-        dialog.Canceled += () => SteamDialogOpen = false;
+        dialog.DirSelected += path => { DialogOpen = false; chosen(path); };
+        dialog.Canceled += () => DialogOpen = false;
         AddChild(dialog);
         return dialog;
-    }
-
-    private void OpenSteamDialog(FileDialog dialog)
-    {
-        SteamDialogOpen = true;
-        dialog.PopupCentered(new Vector2I(720, 480));
     }
 
     /// <summary>Draws the Steam panel alone: the other lines (the candidate buttons are made anew by <see cref="Render"/>) stay as they are.</summary>
@@ -105,6 +99,9 @@ public partial class LauncherPanel
             _steamStages[i].Modulate = i != (int)screen.SteamStage ? SteamDim : screen.SteamFailed ? SteamRefused : SteamMarked;
         _notice.Text = screen.Notice ?? "";
         _notice.Visible = _notice.Text.Length > 0;
+        _steamRemark.Text = screen.SteamRemark;
+        _steamRemark.Visible = screen.SteamRemark.Length > 0;
+        _steamRemark.Modulate = screen.SteamRemarkFailed ? SteamRefused : SteamMarked;
         _steamStatus.Text = screen.SteamStatus;
         _steamStatus.Modulate = screen.SteamFailed ? SteamRefused : SteamMarked;
         _steamTargetRow.Visible = screen.SteamStage != SteamInstallStage.Done; // the status line names the folder then

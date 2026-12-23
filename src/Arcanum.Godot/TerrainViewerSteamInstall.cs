@@ -18,7 +18,10 @@ public partial class TerrainViewerApp
     private protected Action<string>? _launcherClipboardForSelfTest;
     private protected SteamWatchOptions? _launcherSteamWatchForSelfTest;
     /// <summary>The running watch of Steam's download folders; null when none runs.</summary>
-    private CancellationTokenSource? _steamWatchCancel;
+    private protected CancellationTokenSource? _steamWatchCancel;
+    /// <summary>The last watch: what it knows of the folders and its clock (a resumed watch goes on with them), and its task.</summary>
+    private (SteamDepotWatcher Watcher, System.Diagnostics.Stopwatch Clock, SteamWatchOptions Options)? _steamWatch;
+    private Task _steamWatchTask = Task.CompletedTask;
 
     private SteamPlatform SteamMachine() => _launcherSteamPlatformForSelfTest ?? SteamPlatform.Current();
     private SteamDepotImporter SteamImporter() => _launcherImporterForSelfTest?.Invoke() ?? new SteamDepotImporter();
@@ -56,31 +59,35 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-DEV-3519: starts the watch unless one runs. An automated run without synthetic folders has none: it never looks at the
-    /// player's Steam.</summary>
-    private void StartSteamWatch()
+    /// player's Steam. With <paramref name="resume"/> the last watch goes on, so a download it saw changing still counts as new.</summary>
+    private void StartSteamWatch(bool resume = false)
     {
         if (_steamWatchCancel is { IsCancellationRequested: false } || _launcher is not { SteamGuideOpen: true, Busy: false } launcher) return;
         if (ViewerAutomatedStorage.Automated && _launcherSteamPlatformForSelfTest is null) return;
-        _ = SteamWatchAsync(launcher);
+        if (!resume || _steamWatch is null)
+        {
+            var platform = SteamMachine();
+            var options = _launcherSteamWatchForSelfTest ?? new SteamWatchOptions();
+            _steamWatch = (new SteamDepotWatcher(() => SteamDepot.Candidates(platform), SteamImporter(), options), System.Diagnostics.Stopwatch.StartNew(), options);
+        }
+        _steamWatchTask = SteamWatchAsync(launcher, _steamWatchTask);
     }
 
     /// <summary>Looks at Steam's download folders off the main thread, with a pause between two looks, until the panel or the screen closes,
     /// an import starts, or a finished download is found and imported. Local files only.</summary>
-    private async Task SteamWatchAsync(LauncherScreen launcher)
+    private async Task SteamWatchAsync(LauncherScreen launcher, Task before)
     {
         using var cancel = new CancellationTokenSource();
         _steamWatchCancel = cancel;
         var token = cancel.Token;
-        var options = _launcherSteamWatchForSelfTest ?? new SteamWatchOptions();
-        var platform = SteamMachine();
-        var watcher = new SteamDepotWatcher(() => SteamDepot.Candidates(platform), SteamImporter(), options);
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var (watcher, clock, options) = _steamWatch!.Value;
         var state = (SteamWatchState?)null;
         GD.Print("ARC-DEV-3519 steam watch start");
         string? finished = null;
         try
         {
-            while (finished is null && _launcher == launcher && launcher.SteamGuideOpen && !_exiting)
+            await before; // a cancelled watch may still be inside its last look, and a watcher takes one look at a time
+            while (finished is null && !token.IsCancellationRequested && _launcher == launcher && launcher.SteamGuideOpen && !_exiting)
             {
                 if (!launcher.Busy)
                 {
@@ -89,7 +96,7 @@ public partial class TerrainViewerApp
                     if (state != report.State) { state = report.State; GD.Print($"ARC-DEV-3519 steam watch state={report.State} bytes={report.Bytes} folder={report.Depot ?? "none"}"); }
                     if (launcher.SteamWatched(report)) _launcherPanel?.RenderSteam(launcher);
                     // A folder dialog in front, or another job, holds the import back until it is gone.
-                    if (report.State == SteamWatchState.Finished && !launcher.Busy && _launcherPanel is { SteamDialogOpen: false }) { finished = report.Depot; break; }
+                    if (report.State == SteamWatchState.Finished && !launcher.Busy && _launcherPanel is { DialogOpen: false }) { finished = report.Depot; break; }
                 }
                 await Task.Delay(options.PollInterval, token);
             }
@@ -102,7 +109,7 @@ public partial class TerrainViewerApp
         }
         finally { if (_steamWatchCancel == cancel) _steamWatchCancel = null; }
         GD.Print($"ARC-DEV-3519 steam watch end found={finished is not null}");
-        if (finished is not null) LauncherSteamImport(finished);
+        if (finished is not null) LauncherSteamImport(finished, automatic: true);
     }
 
     /// <summary>"Import the download": the downloaded depot at its usual folders is copied; without one the screen names where it looked.</summary>
@@ -123,7 +130,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Copies <paramref name="source"/> into the panel's folder. The one way into an import, from the watch and from the buttons; on
     /// the main thread, so the busy screen refuses a second one.</summary>
-    private void LauncherSteamImport(string source)
+    private void LauncherSteamImport(string source, bool automatic = false)
     {
         if (_launcher is not { Busy: false } launcher) return;
         var usual = SteamDepot.DefaultTarget(SteamMachine());
@@ -139,16 +146,18 @@ public partial class TerrainViewerApp
             try { System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!); }
             catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException) { GD.Print("ARC-DEV-3519 steam target parent not created: " + error.Message); }
         }
-        _ = LauncherSteamImportAsync(source, target);
+        _ = LauncherSteamImportAsync(source, target, automatic);
     }
 
     /// <summary>Copies the download <paramref name="source"/> into <paramref name="target"/> off the main thread, shows its progress, and on
-    /// success chooses the checked folder like a folder the player picked. The watch ends here.</summary>
-    private async Task LauncherSteamImportAsync(string source, string target)
+    /// success chooses the checked folder like a folder the player picked. The watch ends
+    /// here; it goes on after a refusal that more downloading can cure, or when the player picked a folder that is no game.</summary>
+    private async Task LauncherSteamImportAsync(string source, string target, bool automatic)
     {
         if (_launcher is not { } launcher || launcher.Busy) return;
         _steamWatchCancel?.Cancel();
         var importer = SteamImporter();
+        var usual = SteamDepot.DefaultTarget(SteamMachine()); // before the copy puts files there
         launcher.BeginSteamImport(source, target);
         _launcherPanel?.Render(launcher);
         GD.Print($"ARC-DEV-3515 steam import start source={source} target={target}");
@@ -178,9 +187,12 @@ public partial class TerrainViewerApp
         finally { _installCancel = null; }
         GD.Print($"ARC-DEV-3515 steam import result status={result.Status} detail={result.Detail ?? "none"} folder={result.Folder?.Path ?? "none"}");
         if (_exiting || _launcher != launcher) return; // the screen closed (Play cannot run while busy, so this is a quit)
-        launcher.SteamImportDone(result);
-        if (result.Succeeded || result.Partial) launcher.SetSteamTarget(SteamDepot.DefaultTarget(SteamMachine())); // that folder holds files now
+        var watching = LauncherScreen.Unfinished(result.Status) || !automatic && result is { Status: SteamImportStatus.UnsupportedSource, Partial: false };
+        launcher.SteamImportDone(result, watching);
+        // The used folder holds files now. A folder the player chose stays named after a failure (it may be on the disk with room).
+        if (result.Succeeded || result.Partial && target == usual) launcher.SetSteamTarget(SteamDepot.DefaultTarget(SteamMachine()));
         if (result.Folder is { } folder) PrintGameFolder("imported", folder);
         _launcherPanel?.Render(launcher);
+        if (watching) StartSteamWatch(resume: true);
     }
 }

@@ -23,7 +23,7 @@ public partial class ViewerToolsApp
         _launcherSteamPlatformForSelfTest = platform;
         _launcherOpenUriForSelfTest = uri => { opened = uri; return true; };
         _launcherClipboardForSelfTest = text => copied = text;
-        _launcherSteamWatchForSelfTest = new SteamWatchOptions { PollInterval = TimeSpan.FromMilliseconds(20), SettlePeriod = TimeSpan.FromMilliseconds(200) };
+        _launcherSteamWatchForSelfTest = new SteamWatchOptions { PollInterval = TimeSpan.FromMilliseconds(20), SettlePeriod = TimeSpan.FromMilliseconds(200), FullBytes = 1 };
         _launcherImporterForSelfTest = () => new SteamDepotImporter(new SteamImportOptions { MinimumBytes = 1, FreeSpace = _ => long.MaxValue, 
             VerifyArchives = (_, progress, cancel) =>
             {
@@ -39,11 +39,11 @@ public partial class ViewerToolsApp
             require(Lines()[14] == "Steam steps: shown", "Install from Steam shows the steps: " + Lines()[14]);
             await SteamStepsFit("HD Off", require);
             _launcherPanel.SteamConsoleForSelfTest();
-            require(opened == "steam://open/console" && Lines()[5] == "Asked Steam to open its console.", "the console is asked for: " + Lines()[5]);
+            require(opened == "steam://open/console" && Lines()[18] == "Steam remark: Asked Steam to open its console.", "the console is asked for: " + Lines()[18]);
             _launcherPanel.SteamCopyForSelfTest();
             var shots = System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_STEAM_SHOTS");
             await SteamShot(shots, "waiting", require);
-            require(copied == "download_depot 500810 500811" && Lines()[5].StartsWith("Copied", StringComparison.Ordinal), "the command is copied: " + copied);
+            require(copied == "download_depot 500810 500811" && Lines()[18].StartsWith("Steam remark: Copied", StringComparison.Ordinal), "the command is copied: " + copied);
             _launcherPanel.SteamImportRequestForSelfTest();
             require(!_launcher!.Busy && Lines()[5].StartsWith("No downloaded depot was found", StringComparison.Ordinal), "no download is said: " + Lines()[5]);
             require(Lines()[17] == "Copy into: " + SteamDepot.DefaultTarget(platform), "the usual folder is named: " + Lines()[17]);
@@ -75,6 +75,11 @@ public partial class ViewerToolsApp
             }
             for (var frame = 0; frame < 60; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             require(!_launcher.Busy && _launcher.SteamStage == SteamInstallStage.Downloading, "an unfinished download is not imported: " + Lines()[16]);
+            // The button pressed too early: refused, and the watch goes on.
+            _launcherPanel.SteamImportRequestForSelfTest();
+            await Until(() => !_launcher.Busy, "the early import did not end");
+            require(Lines()[18].Contains("The download is not complete", StringComparison.Ordinal) && _launcher.SteamStage == SteamInstallStage.Downloading
+                    && _steamWatchCancel is { IsCancellationRequested: false }, "an early import is refused and the watch goes on: " + string.Join(" | ", Lines()));
             var target = System.IO.Path.Combine(directory, "from-steam");
             _launcherPanel.SteamTargetForSelfTest(target);
             require(Lines()[17] == "Copy into: " + target, "another folder is chosen: " + Lines()[17]);
@@ -82,6 +87,12 @@ public partial class ViewerToolsApp
             var seen = new List<SteamInstallStage>();
             holdImport = hold;
             foreach (var name in new[] { "arcanum1.dat", "arcanum2.dat", "modules/Arcanum.dat" }) System.IO.File.WriteAllBytes(System.IO.Path.Combine(game, name), [1, 2, 3]);
+            // An open dialog of the screen holds the import back.
+            _launcherPanel.DialogOpen = true;
+            await Until(() => _launcher.SteamStage == SteamInstallStage.Found, "the finished download is found");
+            for (var frame = 0; frame < 60; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(!_launcher.Busy, "no import starts behind an open dialog");
+            _launcherPanel.DialogOpen = false;
             try
             {
                 await Until(() => { if (seen.Count == 0 || seen[^1] != _launcher.SteamStage) seen.Add(_launcher.SteamStage); return _launcher.Busy; }, "the finished download is imported by itself");
@@ -96,6 +107,7 @@ public partial class ViewerToolsApp
             }
             finally { hold.Set(); }
             await Until(() => !_launcher.Busy, "the copy did not end");
+            holdImport = null;
             require(_launcher is { CanPlay: true, SteamStage: SteamInstallStage.Done } && _launcher.Folder?.Path == target && Lines()[14] == "Steam steps: shown"
                     && Lines()[16].StartsWith("Steam status: The game folder is now " + target, StringComparison.Ordinal), "the copied folder is chosen: " + string.Join(" | ", Lines()));
             await SteamShot(shots, "done", require);
@@ -107,7 +119,13 @@ public partial class ViewerToolsApp
             await Until(() => Lines()[16].StartsWith("Steam status: A download from before", StringComparison.Ordinal), "the earlier download is offered");
             await SteamShot(shots, "found", require);
             require(imports == 1, "an earlier download is not imported unasked");
+            // Hiding the panel ends the watch, showing it starts one, and Play ends it.
+            _launcherPanel.SteamGuideForSelfTest();
+            require(_steamWatchCancel is null or { IsCancellationRequested: true }, "the hidden panel has no watch");
+            _launcherPanel.SteamGuideForSelfTest();
+            require(_steamWatchCancel is { IsCancellationRequested: false }, "the shown panel has a watch");
             await play();
+            require(_steamWatchCancel is null or { IsCancellationRequested: true }, "Play ends the watch");
             require(started()?.GameRoot is { } root && System.IO.Path.GetFullPath(root) == target && LauncherSettingsFile.Load(settingsPath).Settings.GameRoot == root,
                 "Play opens and stores the copied folder: " + started()?.GameRoot);
         }

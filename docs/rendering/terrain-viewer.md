@@ -191,10 +191,11 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
     `Arcanum/` subfolder (ARC-DEV-3522); it is taken from there.
   - **The watch.** While the panel is open `SteamDepotWatcher` lists those folders every 2 s off the main thread: local files
     only, no network. A download is finished when it changed during the watch, then kept every file's name, size and write time
-    for 15 s, and `SteamDepotImporter.CheckDownload`, the import's own check, accepts it. A folder it refuses for a reason
+    for 15 s, holds all the manifest's 1,199,679,598 bytes, and `SteamDepotImporter.CheckDownload`, the import's own check, accepts it. A folder it refuses for a reason
     waiting cannot change is handed to the import, which names the reason. A finished download from before the watch is offered
-    ("A download from before…") and imported only by the button. The watch ends when the panel or the screen closes, when an
-    import starts, or by an error; **Copy command** starts it again. An open folder dialog holds the import back. An automated
+    ("A download from before…") and imported only by the button, and so is one that stopped a little short of the whole. The watch ends when the panel or the
+    screen closes, at Play, when an import starts, or by an error; it goes on after an import refused as unfinished, and
+    **Copy command** starts a new one. An open file or folder dialog of the screen holds the import back. An automated
     run without synthetic folders has no watch.
   - **The target** is shown in the panel: `~/Applications/Arcanum` on macOS, `Games\Arcanum` in the user folder on Windows, or
     `Arcanum Steam`, `Arcanum Steam 2`… beside it when that holds files; **Change…** picks another new or empty folder.

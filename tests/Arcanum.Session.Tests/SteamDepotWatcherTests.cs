@@ -16,6 +16,7 @@ public sealed class SteamDepotWatcherTests
     private TimeSpan _now;
     private int _fullChecks;
     private string? _damaged;
+    private long _full = Total;
 
     [TestInitialize]
     public void Create() => Directory.CreateDirectory(_root = Path.Combine(Path.GetTempPath(), "arc-steam-watch-" + Guid.NewGuid().ToString("N")));
@@ -38,7 +39,7 @@ public sealed class SteamDepotWatcherTests
     {
         MinimumBytes = Total, FreeSpace = _ => long.MaxValue, OpenContent = _ => null,
         VerifyArchives = (_, _, _) => { _fullChecks++; return _damaged; },
-    }));
+    }), new SteamWatchOptions { FullBytes = _full });
 
     /// <summary>One look two seconds after the last one.</summary>
     private SteamWatchReport Next(SteamDepotWatcher watcher) => watcher.Poll(_now += TimeSpan.FromSeconds(2));
@@ -98,6 +99,20 @@ public sealed class SteamDepotWatcherTests
         File.SetLastWriteTimeUtc(Path.Combine(Depot(), "Arcanum", "arcanum1.dat"), new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         Assert.IsTrue(Looks(watcher, 8).All(state => state == SteamWatchState.Downloading));
         Assert.AreEqual(SteamWatchState.Settled, Next(watcher).State);
+    }
+
+    [TestMethod]
+    public void ADownloadThatStalledJustShortOfTheWholeDepotIsOnlyOffered()
+    {
+        _full = Total + 1; // the import would accept it; the last loose file is not there
+        var watcher = Watcher(Depot());
+        Next(watcher);
+        WriteAll(Depot());
+        var states = Looks(watcher, 20);
+        Assert.AreEqual(SteamWatchState.Short, states[^1]);
+        Assert.IsFalse(states.Contains(SteamWatchState.Finished));
+        Write(Depot(), "readme.txt", 1);
+        Assert.IsTrue(Looks(watcher, 10).Contains(SteamWatchState.Finished));
     }
 
     [TestMethod]

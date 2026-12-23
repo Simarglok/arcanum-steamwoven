@@ -29,7 +29,7 @@ internal static class LauncherPanelProbes
         // ARC-UI-4332: appended, so the numbers above stay; shown only with HD On.
         "HD text font: " + (self._hdTextFont.Visible ? self._hdTextFont.GetItemText(self._hdTextFont.Selected) : "hidden"),
         // ARC-DEV-3519: appended, so the numbers above stay.
-        "Steam status: " + self._steamStatus.Text, self._steamTargetLabel.Text,
+        "Steam status: " + self._steamStatus.Text, self._steamTargetLabel.Text, "Steam remark: " + self._steamRemark.Text,
     ];
 
     internal static void OpenHdTextFontForSelfTest(this LauncherPanel self) => self._hdTextFont.ShowPopup();
