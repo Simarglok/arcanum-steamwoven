@@ -55,7 +55,7 @@ stepped. A run that was mid-step at the save (the stepping slot is set only insi
 | Store (viewer) | After a load |
 |---|---|
 | `AreaAiHost._arts` (animation and frame of an NPC) | rebuilt from `GoalFrame.Animation` / `FrameIndex`; an NPC with no animation run takes the art of its life state |
-| `AreaAiMovers._movers` cell and facing | already saved as `npc.pos` (MIG7c); a slide in progress is lost: the NPC stands on the cell its step committed (the original writes the location at the step's start, 0x4305D0) and the run continues from its path index |
+| `AreaAiMovers._movers` cell and facing | already saved as `npc.pos` (MIG7c); a slide in progress is lost: the NPC stands on the cell its step committed (the goal machine's cell; the original writes the location half way along the step, 0x4305D0, ledger HL1) and the run continues from its path index |
 | `_routeIndex`, `_routes`, `_ownHomecomings` | recovered from the saved place (`RouteIndexOf`) |
 | `_attackPlays` (start on the world clock) | restarted from the frame: the attack animation replays from its start |
 | `_castFacing`, `_noRelease`, `_queuedCasts`, `_launched` | S8: `_castFacing` is set and read in the same step (never across a save); `_queuedCasts` is rebuilt from the casting goals 26/82 below a run's top that never started (node 1); `_noRelease` is asked again of the play at the action frame of a goal the host did not start (`_playedCasts`); `_launched` is not needed: the cast host's release and missile marks are rebuilt from the saved missiles; a cast whose spell run is not saved is cut |
