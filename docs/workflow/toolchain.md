@@ -2368,15 +2368,17 @@ The first run captures the play screen, the inventory, loot and barter windows, 
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 
-No window background of the kit may have a button, an arrow or a tab painted in ([TRD SWI-VER-12](../ui/steamwoven-interface-trd.md#verification)). The check lays every face of a window's controls (the kit's parts and the original's
-frames of the local census) over the background at and up to 60 units round the control's place and names each one it finds. It reads only the local kit, writes nothing, and takes about 10 seconds:
+No window background of the kit may have a button, an arrow, a tab, a lens or socket ring or another brass fitting painted in ([TRD SWI-VER-12](../ui/steamwoven-interface-trd.md#verification)). The check lays every face of a window's controls (the kit's parts and the original's
+frames of the local census) over the background at and up to 60 units round the control's place and names each one it finds. A ring is found by its shape (a band brighter than the ground on both sides of it), a fitting by the kit's own part (ARC-UI-4407). It reads only the local kit, writes nothing, and takes 10 to 20 seconds;
+`kit_check.py` runs it over the masters folder it checks, so a painted-in part fails the kit check too:
 
 ```sh
 python3 -B tools/steamwoven_ui/painted_controls.py                                                          # the installed kit's masters
 python3 -B tools/steamwoven_ui/painted_controls.py --masters <candidate masters> --backdrop backdrop.NAME   # a new background before its composite
 ```
 
-It runs in the schematic tools' private venv. A new background or window needs a row in `BACKGROUNDS` and `WINDOWS` of the tool (a background with none fails, and so does one of whose controls no face is on disk; `backdrop.logbooks_side` has no control within reach, its line says 0); a finding with an open issue has a row in `KNOWN` and does not fail.
+It runs in the schematic tools' private venv. A new background or window needs a row in `BACKGROUNDS` and `WINDOWS` of the tool (a background with none fails, and so does one of whose controls no face is on disk; `backdrop.logbooks_side` has only the lens ring within reach); a finding with an open issue has a row in `KNOWN` and does not fail.
+Result of 2026-12-24 (rings): the schematic background of #4338, rebuilt with the lens ring that had been pasted into it for a capture, fails with `hardware.lens_ring`; the installed one passes.
 Result of 2026-12-23: the logbook's master from before #5350 fails with the right page arrow and all seven tabs, 40 to 41 units low; the installed 13 backgrounds pass, with one known finding, the world map's Travel button
 ([#5491](https://github.com/Simarglok/arcanum-steamwoven/issues/5491)).
 

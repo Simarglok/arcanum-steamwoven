@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import re
 import sys
 import tempfile
@@ -18,10 +19,13 @@ except ImportError:  # the system python has none
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.steamwoven_ui import painted_controls as pc  # noqa: E402
+from tools.steamwoven_ui import kit_check, painted_controls as pc, schematic  # noqa: E402
 
 BOOK = "backdrop.book_main"
 COMPOSER = "src/Arcanum.Presentation/SteamwovenKitComposer.cs"
+
+
+WOOD = "backdrop.schematic_base"
 
 
 class TableTests(unittest.TestCase):
@@ -48,8 +52,16 @@ class TableTests(unittest.TestCase):
 
     def test_every_control_lies_on_a_background(self) -> None:
         for window, controls in pc.WINDOWS.items():
-            arts = {c.art for name, (_, uses) in pc.BACKGROUNDS.items() if window in {use[0] for use in uses} for c in pc.controls_on(name)}
-            self.assertEqual({c.art for c in controls} - arts, set(), window)
+            keys = {c.key for name, (_, uses) in pc.BACKGROUNDS.items() if window in {use[0] for use in uses} for c in pc.controls_on(name)}
+            self.assertEqual({c.key for c in controls} - keys, set(), window)
+
+    def test_every_window_has_its_lens_ring_and_the_kits_parts_exist(self) -> None:
+        parts = {part["id"] for part in json.loads((pc.ROOT / "tools/steamwoven_ui/kit.json").read_text(encoding="utf-8"))["parts"]}
+        for window, controls in pc.WINDOWS.items():
+            self.assertEqual(sum(c.names == ("lens_ring",) for c in controls), 1, window)
+            for control in controls:
+                if not control.art:
+                    self.assertIn(control.title, parts)
 
 
     def test_the_sheets_discs_have_the_buttons_the_kit_draws_there(self) -> None:
@@ -182,6 +194,94 @@ class PaintedTests(unittest.TestCase):
         self.assertIn("PAINTED CONTROLS PASS: 1 backgrounds", self.out.getvalue())
         self.assertEqual(run(self.book(41, (273,))), 1)
         self.assertEqual(run(None), 2)
+
+
+@unittest.skipIf(np is None, "numpy, scipy and Pillow are needed (private venv)")
+class HardwareTests(unittest.TestCase):
+    """ARC-UI-4407: rings and fittings painted into a synthetic wood."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        rng = np.random.default_rng(7)
+        grain = np.repeat(rng.normal(0, 7, (1440, 1)), 2880, axis=1) + rng.normal(0, 5, (1440, 2880))
+        cls.wood = np.dstack([np.clip(48 + grain, 0, 255).astype(np.uint8)] * 3 + [np.full(grain.shape, 255, np.uint8)])
+
+    @staticmethod
+    def ringed(picture, x: float, y: float, inner: float, outer: float, light: float = 90, dark: float = 0):
+        """A brass band round (x, y) units, lit from the upper left, with a shadow inside when `dark`."""
+        picture = picture.copy()
+        ys, xs = np.mgrid[0:picture.shape[0], 0:picture.shape[1]] / pc.UNIT
+        radius = np.hypot(xs - x, ys - y)
+        shade = 1 - 0.3 * ((xs - x) + (ys - y)) / np.maximum(radius, 1)
+        band = (radius >= inner) & (radius <= outer)
+        picture[..., :3][band] = np.clip(light * shade, 0, 255)[band][:, None]
+        if dark:
+            picture[..., :3][radius < inner] = dark
+        return picture
+
+    def report(self, picture, name: str = WOOD, faces: Path | None = None) -> pc.Report:
+        with tempfile.TemporaryDirectory() as folder:
+            Image.fromarray(picture).save(Path(folder) / f"{name}.png")
+            return pc.check_folder(Path(folder), faces or Path(folder))
+
+    def test_a_lens_ring_baked_near_its_place_is_named_without_any_part_on_disk(self) -> None:
+        for x, y, inner, outer in ((95, 69, 44.2, 47.6), (94.5, 95, 45.5, 48.2), (120, 69.5, 44, 49)):
+            report = self.report(self.ringed(self.wood, x, y, inner, outer))
+            named = [f for f in report.failed if f.art == "lens_ring"]
+            self.assertEqual(len(named), 1, (x, y))
+            self.assertIn("hardware.lens_ring is painted in", named[0].detail)
+            corner = re.search(r"at (\d+), (\d+) units", named[0].detail)
+            self.assertLessEqual(max(abs(int(corner[1]) + 48 - x), abs(int(corner[2]) + 48 - y)), 2)
+
+    def test_bare_wood_a_dark_disc_a_bright_disc_and_half_a_ring_are_no_ring(self) -> None:
+        half = self.ringed(self.wood, 94.5, 69.5, 45.5, 48.2)
+        half[250:] = self.wood[250:]
+        for picture in (self.wood, self.ringed(self.wood, 94.5, 69.5, 0, 0, dark=5), self.ringed(self.wood, 94.5, 69.5, 0, 47), half):
+            self.assertEqual([f for f in self.report(picture).findings if f.art == "lens_ring"], [])
+
+    def test_the_rings_of_the_sheets_tabs_are_named_and_empty_sockets_are_not(self) -> None:
+        sockets = self.wood
+        for x in (547, 615, 683):
+            sockets = self.ringed(sockets, x, 30.5, 19.5, 19.5, dark=6)
+        self.assertEqual([f for f in self.report(sockets, "backdrop.char_maint").findings if f.art], [])
+        ringed = sockets
+        for x in (547, 615, 683):
+            ringed = self.ringed(ringed, x, 30.5, 20.4, 24.6)
+        self.assertEqual([f.art for f in self.report(ringed, "backdrop.char_maint").findings if f.art], ["sheet_tab_ring"] * 3)
+
+    def test_a_brass_fitting_is_compared_by_its_own_part(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            gear = next(c for c in pc.WINDOWS["schematic"] if c.key == "gear_hat")
+            face = PaintedTests.face(gear, 9)
+            Image.fromarray(face).save(Path(folder) / "fixture.gear_hat.png")
+            picture = self.wood.copy()
+            x, y = round(gear.x * pc.UNIT), round((gear.y + 20) * pc.UNIT)
+            shape = face[..., 3] > 0
+            picture[y:y + face.shape[0], x:x + face.shape[1]][shape] = face[shape]
+            self.assertEqual([f.art for f in self.report(picture, faces=Path(folder)).findings], ["gear_hat"])
+            self.assertEqual(self.report(self.wood, faces=Path(folder)).findings, [])
+
+    def test_kit_check_fails_on_a_baked_ring_and_passes_without_it(self) -> None:
+        gear = next(c for c in pc.WINDOWS["schematic"] if c.key == "gear_hat")
+        for picture, code in ((self.wood, 0), (self.ringed(self.wood, 95, 71, 44.2, 47.6), 1)):
+            with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:
+                Image.fromarray(PaintedTests.face(gear, 9)).save(Path(folder) / "fixture.gear_hat.png")
+                Image.fromarray(PaintedTests.face(pc.WINDOWS["schematic"][0], 3)).save(Path(folder) / "plate.schm_larrow.png")
+                Image.fromarray(picture).save(Path(folder) / f"{WOOD}.png")
+                self.assertEqual(kit_check.main(["--masters", folder]), code, out.getvalue())
+            self.assertEqual("hardware.lens_ring is painted in" in out.getvalue(), code == 1)
+            self.assertIn("1 finding(s) of something painted into a window background" if code else "1 window backgrounds with no control or hardware painted in", out.getvalue())
+
+    def test_kit_check_reports_a_background_check_that_did_not_run(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / f"{WOOD}.png").write_bytes(b"")
+            no_venv = mock.patch.object(schematic, "venv_python", side_effect=SystemExit("no network"))
+            for code, text in ((2, "no folder"), (1, ""), (-9, ""), (None, "")):
+                process = mock.Mock(run=mock.Mock(return_value=mock.Mock(returncode=code, stdout=text, stderr="")))
+                with mock.patch.object(kit_check, "subprocess", process), no_venv if code is None else mock.patch.object(schematic, "venv_python", return_value=Path("python")):
+                    count, found = kit_check.check_backgrounds(Path(folder))
+                self.assertEqual((count, len(found)), (1, 1))
+                self.assertIn("did not run", found[0])
 
 
 if __name__ == "__main__":
