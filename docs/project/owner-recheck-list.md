@@ -1749,3 +1749,11 @@ The brass of the kit's end caps was an addition of the remake; the owner chose t
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | With the HD interface on, in a window wider than 4:3, look at the left and right ends of the top and bottom strips, then open the inventory. | No brass bar beside any end: each strip ends with its own art and throws only a soft shadow on the world beside it. | open |
+
+## ARC-UI-5253 — hexed item icons and the inventory's stat buttons from the kit (2026-12-23)
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | With the HD interface on, open the inventory; look at the weapon and armour buttons under the doll, move the pointer over each and press each. | The buttons are the accepted redraws in the original's place: at rest, lit under the pointer, pressed while held. The damage and armour numbers stay readable over them. | open |
+| 2 | With the HD interface on, hold an identified cursed (hexed) weapon or armour whose picture is larger than a hotkey slot, and point at it in the inventory. | The message window shows its hexed icon whole, as the accepted redraw. | open |
+| 3 | Put the same item on a hotkey slot. | The slot shows the top-left quarter of the same icon, as the original does. | open |

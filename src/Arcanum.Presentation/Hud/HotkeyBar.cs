@@ -215,6 +215,15 @@ public static class HotkeyBarRules
         return new(x, y, width, height);
     }
 
+    /// <summary>ARC-UI-5253: the part of a picture of <paramref name="pictureWidth"/> × <paramref name="pictureHeight"/> pixels, drawn for an art of
+    /// <paramref name="width"/> × <paramref name="height"/>, that <paramref name="place"/> shows: from its top-left, at the art's own scale.</summary>
+    public static (float Width, float Height) IconPart(HotkeyIconPlace place, int width, int height, float pictureWidth, float pictureHeight)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        return (pictureWidth * place.Width / width, pictureHeight * place.Height / height);
+    }
+
     /// <summary>An item entry's count as printed at the slot's left + 2 and the strip's top (HK12); null outside 0..9999 or for no
     /// count (−1, every other entry kind).</summary>
     public static string? CountText(int count) => count is >= 0 and <= MaxCount ? count.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
