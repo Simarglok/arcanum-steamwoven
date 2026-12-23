@@ -58,6 +58,23 @@ public sealed class LauncherScreenTests
     }
 
     [TestMethod]
+    public void An_installed_Steam_copy_is_a_candidate_once_it_is_complete()
+    {
+        var steam = Path.Combine(_root, "home", "Library", "Application Support", "CrossOver", "Bottles", "b", "drive_c", "Program Files (x86)", "Steam");
+        var copy = Path.Combine(steam, "steamapps", "common", "Arcanum");
+        Directory.CreateDirectory(copy);
+        LauncherScreen Screen() => new(Read(LauncherSettings.Defaults), GameFolderStartup.Resolve(LauncherSettings.Defaults, Mac()), LauncherShowReason.FirstRun);
+        Assert.AreEqual(0, Screen().Candidates.Count, "a copy that is not complete is not offered");
+        Game(copy);
+        var other = Game(Path.Combine(_root, "Applications", "Arcanum"));
+        var screen = Screen();
+        CollectionAssert.AreEqual(new[] { other, copy }, screen.Candidates.Select(c => c.Path).ToArray());
+        Assert.AreEqual("CrossOver bottle", LauncherScreen.Origin(screen.Candidates[1].Origin));
+        Assert.IsTrue(screen.UseCandidate(1));
+        Assert.AreEqual((copy, true), (screen.Folder!.Path, screen.CanPlay));
+    }
+
+    [TestMethod]
     public void Play_confirms_the_detected_folder_with_the_rules_and_show_at_start()
     {
         var detected = Game(Path.Combine(_root, "Applications", "Arcanum"));

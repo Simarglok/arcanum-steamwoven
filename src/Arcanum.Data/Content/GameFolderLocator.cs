@@ -10,16 +10,17 @@ public enum GameFolderPlatformKind { MacOS, Windows, Other }
 
 /// <summary>The machine facts <see cref="GameFolderLocator"/> reads: the platform, the home and system applications folders (macOS),
 /// the Windows system drive and 32-bit program folder, and the reader of the GOG install path in the Windows registry (a key under
-/// <c>HKEY_LOCAL_MACHINE</c> to its <c>path</c> value, null when absent). Tests pass a synthetic one.</summary>
+/// <c>HKEY_LOCAL_MACHINE</c> to its <c>path</c> value, null when absent) and of Steam's install folder there (ARC-DEV-3517). Tests pass
+/// a synthetic one.</summary>
 public sealed record GameFolderPlatform(GameFolderPlatformKind Kind, string? Home, string? Applications, string? SystemDrive,
-    string? ProgramFilesX86, Func<string, string?> RegistryPath)
+    string? ProgramFilesX86, Func<string, string?> RegistryPath, Func<string?>? SteamPath = null)
 {
     /// <summary>This machine: the Windows registry is read only on Windows (a failed read is no path).</summary>
     public static GameFolderPlatform Current()
     {
         if (OperatingSystem.IsWindows())
             return new(GameFolderPlatformKind.Windows, null, null, Path.GetPathRoot(Environment.SystemDirectory),
-                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), WindowsRegistryPath);
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), WindowsRegistryPath, SteamLibraries.WindowsInstallPath);
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         return OperatingSystem.IsMacOS()
             ? new(GameFolderPlatformKind.MacOS, string.IsNullOrEmpty(home) ? null : home, "/Applications", null, null, static _ => null)
@@ -38,7 +39,7 @@ public sealed record GameFolderPlatform(GameFolderPlatformKind Kind, string? Hom
     }
 }
 
-/// <summary>Where a candidate folder came from: the GOG registry key, a default install folder, a CrossOver bottle, inside a Wine
+/// <summary>Where a candidate folder came from: the GOG registry key, a default install folder (or a Steam library's), a CrossOver bottle, inside a Wine
 /// wrapper or bottle the player chose, or the player's own choice.</summary>
 public enum GameFolderOrigin { Registry, DefaultFolder, CrossOverBottle, Wrapper, Chosen }
 
@@ -92,7 +93,7 @@ public sealed record GameFolderDetection(IReadOnlyList<GameFolderCheck> Checked)
 }
 
 /// <summary>ARC-DEV-046: finds and checks the player's original game folder (research ARC-RES-074, "Finding the game folder").
-/// It looks only at a short fixed list of candidates and at the folder the player chooses, never scans a disk, and only reads:
+/// It looks only at a short list of candidates (fixed folders and Steam's library folders) and at the folder the player chooses, never scans a disk, and only reads:
 /// the installation stays read-only. Each candidate is checked with <see cref="ContentMountPlan.Discover"/> plus the map inputs,
 /// then identified. The candidate paths (GOG registry key, default folders, wrapper layouts) are common layouts and public
 /// reports, not yet checked on a machine (level F0); the packaging task checks the ones it supports.</summary>
@@ -125,7 +126,8 @@ public static class GameFolderLocator
 
     /// <summary>The fixed candidates of <paramref name="platform"/>, in the order they are tried, each path once. Windows: the GOG
     /// registry path, then <c>C:\GOG Games\Arcanum</c> and the GOG Galaxy folder. macOS: <c>/Applications/Arcanum</c>,
-    /// <c>~/Applications/Arcanum</c>, then the GOG folders inside each CrossOver bottle. Whisky bottles live in another app's
+    /// <c>~/Applications/Arcanum</c>, then the GOG folders inside each CrossOver bottle. Last, on both, the existing installed copies of
+    /// the Windows Steam (on macOS of each bottle) in its library folders (<see cref="SteamLibraries"/>, ARC-DEV-3517). Whisky bottles live in another app's
     /// container (macOS would ask the player for access), so they are only looked at when chosen.</summary>
     public static IReadOnlyList<GameFolderCandidate> Candidates(GameFolderPlatform platform)
     {
@@ -145,6 +147,9 @@ public static class GameFolderLocator
                     foreach (var key in GogRegistryKeys) Add(platform.RegistryPath(key), GameFolderOrigin.Registry);
                     if (Admissible(platform.SystemDrive)) Add(Path.Combine(platform.SystemDrive!, "GOG Games", "Arcanum"), GameFolderOrigin.DefaultFolder);
                     if (Admissible(platform.ProgramFilesX86)) Add(Path.Combine(platform.ProgramFilesX86!, "GOG Galaxy", "Games", "Arcanum"), GameFolderOrigin.DefaultFolder);
+                    foreach (var folder in SteamLibraries.GameFolders(platform.SteamPath?.Invoke())) Add(folder, GameFolderOrigin.DefaultFolder);
+                    if (Admissible(platform.ProgramFilesX86))
+                        foreach (var folder in SteamLibraries.GameFolders(Path.Combine(platform.ProgramFilesX86!, "Steam"))) Add(folder, GameFolderOrigin.DefaultFolder);
                     break;
                 case GameFolderPlatformKind.MacOS:
                     if (Admissible(platform.Applications)) Add(Path.Combine(platform.Applications!, "Arcanum"), GameFolderOrigin.DefaultFolder);
@@ -152,8 +157,12 @@ public static class GameFolderLocator
                     Add(Path.Combine(platform.Home!, "Applications", "Arcanum"), GameFolderOrigin.DefaultFolder);
                     var bottles = Path.Combine(platform.Home!, "Library", "Application Support", "CrossOver", "Bottles");
                     if (!Directory.Exists(bottles)) break;
-                    foreach (var bottle in Directory.EnumerateDirectories(bottles).Order(StringComparer.Ordinal).Take(MaxBottles))
+                    var looked = Directory.EnumerateDirectories(bottles).Order(StringComparer.Ordinal).Take(MaxBottles).ToArray();
+                    foreach (var bottle in looked)
                         foreach (var folder in InstallFolders) Add(Path.Combine([bottle, "drive_c", .. folder]), GameFolderOrigin.CrossOverBottle);
+                    foreach (var bottle in looked)
+                        foreach (var folder in SteamLibraries.GameFolders(Path.Combine(bottle, "drive_c", "Program Files (x86)", "Steam"), bottle))
+                            Add(folder, GameFolderOrigin.CrossOverBottle);
                     break;
             }
         }

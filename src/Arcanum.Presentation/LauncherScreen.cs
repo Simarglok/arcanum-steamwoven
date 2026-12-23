@@ -39,7 +39,7 @@ public sealed class LauncherScreen
     public LauncherSettings Settings { get; private set; }
     /// <summary>The folder Play opens, with its check; null when none was stored, found or chosen.</summary>
     public GameFolderCheck? Folder { get; private set; }
-    /// <summary>The ready fixed candidates the start found (GOG registry, default folders, CrossOver bottles).</summary>
+    /// <summary>The ready fixed candidates the start found (GOG registry, default folders, CrossOver bottles, Steam libraries).</summary>
     public IReadOnlyList<GameFolderCheck> Candidates => _candidates;
     public bool CanPlay => !Busy && Folder is { Ready: true, Identity: not null };
     /// <summary>ARC-DEV-074: a GOG installer is being unpacked, (ARC-DEV-3515) a Steam download is being copied, or (ARC-DEV-069) the game
