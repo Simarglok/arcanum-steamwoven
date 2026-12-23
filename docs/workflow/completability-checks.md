@@ -31,7 +31,10 @@ one `dotnet` place of the launch queue: one build, then three test processes sid
 - **Known failures.** `tools/local_dev/data_checks_known.json` lists tests that are red on main: `test` (`Class.Method`), `symptom` (a regular expression its message shows), `task` and `since`. Such a
   failure prints `KNOWN` and does not fail the run, and every other failure still does. The entry does not apply when the message lacks the symptom or when the issue of its task is closed. A listed
   test that passes prints `STALE`: the PR that repairs it drops its entry.
-- **Place: `./arcanum daily`** ([daily package build](packaging.md#daily-package-build-arc-dev-062)), not the merge gate. @@TIMES@@
+- **Place: `./arcanum daily`** ([daily package build](packaging.md#daily-package-build-arc-dev-062)), not the merge gate. Measured on 2026-12-23 with other lanes' runs beside it: the three
+  generated checks take 57 s of test time (quest states 10 s, dialog walk 20 s, dead ends 26 s), the 47 scenario classes 27 min 40 s; the whole command, in three parts, 14 min 40 s with the build. A
+  merge gate may add at most about two minutes to a PR, and the zones these checks cover (Data, Scripting, Session, World and Presentation) are touched by nearly every code PR. The three generated
+  checks alone would fit, but they stay with the scenarios: one command, one verdict and one known list. A PR that changes a check, or a rule one of them covers, runs that class or the whole command by hand.
 
 ## Quest states (ARC-SCRIPT-5362)
 
