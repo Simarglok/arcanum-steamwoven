@@ -838,7 +838,11 @@ public partial class ViewerToolsApp
                 GD.Print($"ARC-UI-3147 {tag} loot and steal windows: fixtures drawn, parts resident while open and released on close");
             }
             // ARC-UI-5444: the doll view of the other party needs a body, which the pile is not.
-            if (skip is null && !await WithPartnerWindowsAsync(frames, require, (window, partner) => CheckKitPartnerDollAsync(window, barter: false, tag, partner, frames, require)))
+            if (skip is null && !await WithPartnerWindowsAsync(frames, require, async (window, partner) =>
+            {
+                await CheckKitPartnerDollAsync(window, barter: false, tag, partner, frames, require);
+                if (window == "steal") await CheckKitHeroDollAsync(window, tag, partner, frames, require); // ARC-UI-5442: the loot window's is checked above, over the gold pile
+            }))
                 GD.Print($"ARC-UI-5444 kit loot and steal windows {tag} SKIP no NPC of the map wears an item");
             _smokeKitBackdrop = override_;
             if (InventoryOpen) EndInventory();
