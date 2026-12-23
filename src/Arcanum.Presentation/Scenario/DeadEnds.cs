@@ -185,14 +185,14 @@ public static partial class DeadEnds
             if (record.Role == DlgRecordRole.Npc) { replies.Clear(); continue; }
             var text = Text(record.Text).TrimStart();
             var service = text.StartsWith("u:", StringComparison.OrdinalIgnoreCase) && Leading(text[2..]) is 12 or 14;
-            replies.Insert(0, new(record.Id, Node(record, text), Leading(Text(record.AlternateText)) ?? -1, record.IqValue ?? 0, Text(record.Condition).Trim().Length > 0, service));
+            replies.Insert(0, new(record.Id, Node(document, record, text), Leading(Text(record.AlternateText)) ?? -1, record.IqValue ?? 0, Text(record.Condition).Trim().Length > 0, service));
         }
         return talk;
     }
 
     // Where a chosen reply leads. An attack and a window of the game (barter, sheet, schematics, identify, repair) end the talk whatever the response number says; else the last transfer of the action counts: a final line ends the talk, a join,
     // an unwait and an expert teacher who agrees go on at their node (only the hero who is accepted is followed, not the talk after a refusal).
-    private static int? Node(DlgRecord reply, string text)
+    private static int? Node(DlgDocument document, DlgRecord reply, string text)
     {
         int? node = null; var transferred = false;
         foreach (var operation in Text(reply.Action).Split(','))
@@ -203,11 +203,12 @@ public static partial class DeadEnds
                 case "co" or "ce" or "su" or "ii" or "ri": return null;
                 case "fl": (node, transferred) = (null, true); break;
                 case "jo" or "uw" or "et" when Transfer().Match(operation) is { Success: true } transfer: (node, transferred) = (QuestStateReach.Number(transfer.Groups[1]), true); break;
-                // Without a node the talk ends behind the accepted join or unwait (ARC-SCRIPT-5410).
+                // Without a node of the file the talk ends behind the accepted join or unwait (ARC-SCRIPT-5410).
                 case "jo" or "uw": (node, transferred) = (null, true); break;
             }
         }
-        if (transferred) return node;
+        // A join or an unwait to a node the file lacks ends the talk (ARC-SCRIPT-5410); a lesson to one is blocked, a finding of the dialog walk.
+        if (transferred) return node is { } next && document.TryGetRecord(next, out _) ? next : null;
         return text.StartsWith("b:", StringComparison.OrdinalIgnoreCase) || reply.ResponseValue is not > 0 ? null : reply.ResponseValue;
     }
 

@@ -101,8 +101,8 @@ internal enum ConversationField
 /// waiting for the PC); with a skill port also PS n and HA n (persuasion and haggle level gates), SK skill n (a level gate)
 /// and TR skill n (a training gate), ARC-SKILLS-004.</item>
 /// <item>Actions: LF, GF, QU, RU, RQ (quell a rumor, ARC-UI-008), RE and AL (unsigned target or lexically signed delta),
-/// negative IN (NPC gives an item), MM; a Player action may end with one JO 0 node or FL node, and with a party port with
-/// one UW 0 node; with a skill port TR skill tier (also in an NPC action), and a Player action may end with one ET skill node;
+/// negative IN (NPC gives an item), MM; a Player action may end with one JO n node or FL node, and with a party port with
+/// one UW n node; with a skill port TR skill tier (also in an NPC action), and a Player action may end with one ET skill node;
 /// with an experience port XP n (the experience of quest experience level n, ARC-DEV-178) in NPC and Player actions,
 /// with a gold port the money code $$ n (ARC-DEV-179) as a condition (the gold of the PC and its followers, signed rule) and as an action (n &gt; 0
 /// gives the PC n gold, n &lt; 0 makes the PC and its followers pay −n to the NPC),
