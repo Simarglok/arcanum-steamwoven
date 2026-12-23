@@ -663,7 +663,8 @@ the node's line after the node's action ran, and the node's replies are offered 
 the `Line` roll of the greeting port: the race group 1000 + 50 × (0 when the PC's race is the NPC's, else the PC's race + 1), the dumb file for a dumb NPC, the override record 10999 + 1, names substituted; the race generator, not the class one); and the NPC's last
 words when a Player `i:` reply ends the talk (the reaction at most 20) or when the hostile check turns the NPC on the PC, which replace the NPC's line before the talk ends as
 `Ended(Insulted)` or `Ended(HostileRefusal)` (no replies, no SCR continuation). Without the greeting port a node `i:` stays a frontier (`UnsupportedGeneratedText`) and the last words
-are not changed. An `i:` node that is planned without its replies (the target of a final line, a greeting slot's node) stays a frontier, as the line is picked at the node's entry. The NPC lines `m:` and `r:` are the
+are not changed. A final line (`fl`) to a record that is exactly `i:` says the same line after the record's own action ran and ends the talk as
+`Ended(NpcFinalLine)`, with no reaction change (ARC-SCRIPT-5412, [ledger INS6](../research/ledger/social.md#insult-line-arc-script-1505); 25 installed responses in 3 files). An `i:` node a greeting slot names stays a frontier. The NPC lines `m:` and `r:` are the
 [next section](#npc-price-and-rumor-lines-arc-script-1535). The dialog's item hand-over to the PC (`IN -n`) runs the hero's room test and lays a refused item on the hero's tile since
 ARC-WORLD-1131, so it is not open any more. Tests: `DialogInsultLineTests` (synthetic) and the opt-in `DialogInsultLineRealDataTests` (`DAT_ROOT`: 15 nodes in 9 files, and no node starts with `m:` or `r:`).
 

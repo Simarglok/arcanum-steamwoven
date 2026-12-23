@@ -293,7 +293,7 @@ public sealed partial class DialogConversation
                 }
                 CurrentNode = new DialogNodeId(plan.Target.Npc.Id);
                 NpcLine = new DialogNpcLine(CurrentNode, plan.Target.NpcText);
-                if (RunFinalLine(plan.Target) && (replyCombat is not { } finalCombat || StartCombat(finalCombat)))
+                if (RunFinalLine(plan.Target) && SpeakInsultLine(plan.Target) && (replyCombat is not { } finalCombat || StartCombat(finalCombat)))
                 {
                     Finish(new DialogConversationEnd(DialogEndKind.NpcFinalLine, null));
                 }
@@ -411,14 +411,9 @@ public sealed partial class DialogConversation
             Greet(plan, greeting, previous);
             return;
         }
-        if (plan.InsultLine)
+        if (!SpeakInsultLine(plan))
         {
-            // ARC-SCRIPT-1505 (ledger INS1): the insulted line, the NPC's race line 1000; the node's replies follow as for a plain line.
-            if (!NpcRaceTalkLine(InsultGroup, out var insulted))
-            {
-                return;
-            }
-            NpcLine = insulted;
+            return;
         }
         if (plan.Talk is { } talk)
         {
@@ -427,6 +422,24 @@ public sealed partial class DialogConversation
             return;
         }
         BuildOffers(plan);
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-1505, ARC-SCRIPT-5412 (ledger INS1): the insulted line of a record that is exactly <c>i:</c>, the NPC's race line 1000, picked after the record's action ran;
+    /// an entered node's replies follow as for a plain line, a final line ends the talk. Nothing for another record. False when the line could not be picked (the conversation failed).
+    /// </summary>
+    private bool SpeakInsultLine(StepPlan plan)
+    {
+        if (!plan.InsultLine)
+        {
+            return true;
+        }
+        if (!NpcRaceTalkLine(InsultGroup, out var insulted))
+        {
+            return false;
+        }
+        NpcLine = insulted;
+        return true;
     }
 
     /// <summary>
@@ -1624,9 +1637,9 @@ public sealed partial class DialogConversation
                 }
                 text = string.Empty;
             }
-            else if (marker is { Letter: 'i' } && exact && _ports.Greeting is not null && withReplies && !nested)
+            else if (marker is { Letter: 'i' } && exact && _ports.Greeting is not null && (withReplies || finalLine) && !nested)
             {
-                // ARC-SCRIPT-1505 (ledger INS1): an NPC node that is exactly "i:" says the NPC's race line 1000 (0x416840 → 0x4185F0), picked when the node is entered.
+                // ARC-SCRIPT-1505, ARC-SCRIPT-5412 (ledger INS1): a record that is exactly "i:" says the NPC's race line 1000 (0x416840 → 0x4185F0), picked when the node is entered or spoken as a final line (0x413A30).
                 insultLine = true;
                 text = string.Empty;
             }
@@ -1652,7 +1665,7 @@ public sealed partial class DialogConversation
 
             if (!withReplies)
             {
-                return new StepPlan(npc, action, DialogText.Substitute(text, _request.Names), Array.Empty<ReplyPlan>(), NestedAction: nestedAction);
+                return new StepPlan(npc, action, DialogText.Substitute(text, _request.Names), Array.Empty<ReplyPlan>(), InsultLine: insultLine, NestedAction: nestedAction);
             }
             var group = Group(npc, out var orderMatches);
             if (group.Count > _options.MaxStructuralReplies)
