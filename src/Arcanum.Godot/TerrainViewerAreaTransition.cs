@@ -154,7 +154,7 @@ public partial class TerrainViewerApp
         EndSchematics(); _schematicsStatus = null; _schematicScriptOpen = null;
         EndBarter(); EndItemService(); _serviceStatus = null; _servicePending = null; _barterStatus = null; _barterPending = null; _npcSheetPending = null; _identifySheetPending = null;
         EndReading(); _readingStatus = null; _readingScriptOpen = null;
-        _restFlow?.ResetCover(); EndSleep(); _sleepStatus = null; _sleepPanel?.SetFade(0);
+        _restFlow?.ResetCover(); EndSleep(); _sleepStatus = null; _sleepPanel?.SetFade(0); SyncRestCover();
         EndWorldMap(); _worldMapStatus = null;
         EndMainMenuForTeardown();
         EndSaveList();

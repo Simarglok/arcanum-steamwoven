@@ -104,7 +104,12 @@ public partial class ViewerToolsApp
         Require(SleepOpenForSelfTest && occupancy.Occupant(good.Item1) == Arcanum.World.AreaScriptHost.PcCode, "and lying down again seats him again");
         Tick(hostMs + 10);
         SleepPressedForSelfTest(0);
-        Tick(hostMs + AreaRestRun.FirstStepMs);
+        SyncAreaSleep();
+        // ARC-UI-5434: a bed's rest has the same cover, and its first hour waits for the black screen.
+        Require(_sleepPanel!._fadeLayer.Layer > _sleepPanel.Layer && _sleepPanel._fadeLayer.Layer == AreaSleepPanel.CoverLayer, $"the bed's cover (layer {_sleepPanel._fadeLayer.Layer}) is over the window ({_sleepPanel.Layer})");
+        Tick(hostMs + AreaRestFade.DurationMs - 1);
+        Require(SleepOpenForSelfTest && RestLogForSelfTest.Count == 0, "no hour in the bed before the screen is black");
+        Tick(hostMs + 1);
         Require(!SleepOpenForSelfTest && occupancy.Occupant(good.Item1) is null && _restBed is null, "a one-hour rest in the bed ends and empties it");
         var bedDrop = hpBefore - HpDamage();
         GD.Print($"ARC-WORLD-1162 bed heal ground hp={groundDrop} bed hp={bedDrop}");

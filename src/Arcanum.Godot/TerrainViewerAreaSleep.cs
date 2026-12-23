@@ -197,6 +197,26 @@ public partial class TerrainViewerApp
     {
         _sleepPanel?.PlaceView();
         _restFlow?.Sync();
+        SyncRestCover();
+    }
+
+    // ARC-UI-5434: the cover hid the pointer (nothing else in the viewer changes the mouse mode).
+    private protected bool _restHidesCursor;
+
+    /// <summary>How far the rest's cover hides the picture under it (0 clear, 1 black); 0 under an open menu, which stands above the cover.</summary>
+    private float RestCover => _sleepPanel is null || MenuOverRest ? 0 : _sleepPanel.Cover;
+
+    private bool MenuOverRest => MainMenuOpen || SaveListOpen || PaletteOpen;
+
+    /// <summary>ARC-UI-5434 (ledger VJ8, VJ9): the original's fade ramps the display's gamma, so it takes the bars, the rest window and the pointer with the game view; presses and keys go on. The pointer is the system's
+    /// and cannot be dimmed: it goes when the cover is black and is back with the first step of the fade-in. PROJECT: the Esc menu, the save list and the palette stand above the cover.</summary>
+    private void SyncRestCover()
+    {
+        _sleepPanel?.SetUnderMenu(MenuOverRest);
+        var hide = RestCover >= 1 && !PanelOutsideStackOpen;
+        if (hide == _restHidesCursor) return;
+        _restHidesCursor = hide;
+        Godot.Input.MouseMode = hide ? Godot.Input.MouseModeEnum.Hidden : Godot.Input.MouseModeEnum.Visible;
     }
 
     private sealed class RestLive(TerrainViewerApp app) : IAreaRestLive
