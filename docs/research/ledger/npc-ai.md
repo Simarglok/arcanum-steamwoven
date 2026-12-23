@@ -1407,7 +1407,7 @@ the purpose of the global 0x5E3508 (VG11, Q4); the network branches (N).
 
 Source: V2 of the [function audit plan](../function-audit-plan.md#5-recommendation), after [slice 1](#partial-rows-by-risk-goals-and-time-slice-1-arc-res-5387),
 whose question, ranking files, score and classes of a difference (**N**, **S**, **H**, **A**, **G**) hold here. This slice reads the 17 rows scored 5
-(11 goals, 6 time). The other 29 rows are left to [slice 3](#partial-rows-by-risk-goals-and-time-slice-3-arc-res-5399) (20) and issue [#5425](https://github.com/Simarglok/arcanum-steamwoven/issues/5425) (9). No requirement changes its status.
+(11 goals, 6 time). The other 29 rows are left to [slice 3](#partial-rows-by-risk-goals-and-time-slice-3-arc-res-5399) (20) and [slice 4](#partial-rows-by-risk-goals-and-time-slice-4-arc-res-5425) (9). No requirement changes its status.
 
 Read on 2026-12-23. First reading: the existing rows and the sections they cite ([goal table](../../architecture/goal-table.md),
 [time loop](../../architecture/original-time-loop.md), the sleep rows SWB8 and SWB9 of the [world ledger](world.md)), checked against the exports by this
@@ -1452,7 +1452,7 @@ F2 with this section as evidence (0x433270, 0x433440, 0x435BD0, 0x436D50, and 0x
 Source: V2 of the [function audit plan](../function-audit-plan.md#5-recommendation), after [slice 1](#partial-rows-by-risk-goals-and-time-slice-1-arc-res-5387)
 and [slice 2](#partial-rows-by-risk-goals-and-time-slice-2-arc-res-5396). The question, the ranking files, the score and the classes of a difference
 (**N**, **S**, **H**, **A**, **G**) are slice 1's. This slice reads the 20 rows with the highest score left (14 scored 4, six scored 3; 13 goals, 7 time).
-The last 9 rows (`slice` next) are issue [#5425](https://github.com/Simarglok/arcanum-steamwoven/issues/5425). No requirement changes its status.
+The last 9 rows are [slice 4](#partial-rows-by-risk-goals-and-time-slice-4-arc-res-5425). No requirement changes its status.
 
 Read on 2026-12-23. First reading: the existing rows and the sections they cite ([goal table](../../architecture/goal-table.md),
 [time loop](../../architecture/original-time-loop.md), the sleep rows of the [world ledger](world.md)), checked against the exports by this task.
@@ -1499,3 +1499,39 @@ evidence (0x424D90, 0x424E00, 0x42C0F0, 0x42C390, 0x42C440, 0x433580, 0x45AD20, 
 
 **Not read.** What the second pass of 0x424E00 does with the unset entries of neighbours off the map (VI12); how many installed NPCs carry object flag
 0x10000 (VIG2); the tiles a fast step takes and pays for in 0x42E9B0 (VIG1); which other windows act on a repeated press (VIG3); the network branches (N).
+
+## Partial rows by risk, goals and time slice 4 (ARC-RES-5425)
+
+Source: V2 of the [function audit plan](../function-audit-plan.md#5-recommendation), after [slice 3](#partial-rows-by-risk-goals-and-time-slice-3-arc-res-5399).
+The question, the ranking files, the score and the classes of a difference (**N**, **S**, **H**, **A**, **G**) are
+[slice 1](#partial-rows-by-risk-goals-and-time-slice-1-arc-res-5387)'s. This slice reads the last 9 rows (scored 3 or less; 3 goals, 6 time): all 64 rows of
+the two domains are read. No requirement changes its status.
+
+Read on 2026-12-23. First reading: this task, in the exports, with the existing rows and the sections they cite. Second reading: one fresh agent, given only
+the addresses and neutral questions, that read only the exports of the retail 1.0.7.4 executable (not their `names/` folder) and saw no registry reason,
+ledger verdict or Steamwoven code. Then each function was compared with its implementing method, and its callers with ours: who asks, how often and what
+the answer decides. The readings agree on every branch both describe unless a row says otherwise.
+
+| ID | Function | Readings | Steamwoven against the original | Verdict |
+| --- | --- | --- | --- | --- |
+| VJ1 | equal goal queued 0x44E710 (forwarder 0x44E6F0) | Agree (GT3, VA4, VA5, VB1). The second reading adds: numbers and later parameters are never compared (the aim of an attack among them), and the sixth pair, which is ignored, is the **location**: a throw of the same item at another tile is an equal throw. Checked in the export: the bottom frame's scratch slot 3 is written while a goal runs only by the walkers' nodes 0x427110, 0x4272E0 and 0x427640 (frames above the bottom), the throw 0x42AB90 (clears the item) and node 5 of the use goals 0x42BE50, whose next node replaces the goal. | `EqualGoalQueued` for the hero's click, throw and attack-back; the AI's starters walk the runs themselves. The typed frame's target and item are the slots the callers fill (A). `StartThrow` compares the tile too, and `StartAttack` keeps a swing (19) at another target; neither is reached, since a pass acts only while the main run's priority is 2 or less and both goals have 3 (A). A held button asks again every 251 ms in both ([GT106](../../architecture/goal-table.md#the-s10c-read-of-the-executable), VCG17): with auto attack off attacks are queued up to five goals deep, with it on the repeat is swallowed. | F2; partial |
+| VJ2 | first run attacks 0x44E940 | Agree (GT3, VC62). The second reading adds: one caller, the object click 0x54ED30, with no type filter; an attack on the hero's follower counts as one on the hero, through the leader chain 0x45DDA0. **Both readings: the party-wide branch runs only with bit 0x1 of the multiplayer flags 0x62AC6C set**, so in single player two different leaders always answer 0. | `FirstRunAttacks` with the session's leader query, asked by `AreaHeroAttackerClick` at a press on a living NPC. The party branch is N, not a gap. The other types never have an attack as their first run (A). The portrait release does not ask (#2545, not reached). | F2; partial |
+| VJ3 | runs of an object 0x44D2F0 (next run 0x44D340) | Agree (GT4). The second reading adds: no null guard; a run freed during the walk does no harm, one created during it is seen only in a higher slot; the callers' "same slot again" checks can never fire. | `RunsOf` gives the same runs in slot order as a list taken once, so a run made during a walk is not seen (S). An empty stack cannot exist in the table (A). | F2; partial |
+| VJ4 | day of month 0x45A8E0 | Agree (TL rows). The second reading adds: unsigned, the day word alone, no pair test; used for display only: the clock's hover date and the save list's preview (0x45AC70), the logbook's headings (0x5403C0) and the debug event dump (0x45AB70). | `TryDerive` has the same arithmetic. A pair at exactly 86,400,000 ms shows the old date with the hour 0 until the next add, and for good in a logbook or save stamp taken then; ours shows the new day (A, as VG13). A negative time is refused (S). | F2 (was F1); partial |
+| VJ5 | month 0x45A900 | Agree. As VJ4: (day / 30) modulo 12, plus 1. | As VJ4 (A). | F2 (was F1); partial |
+| VJ6 | year 0x45A920 | Agree. The second reading adds: the base year 0x5B278C is 1885 in the file and written by one setter, 0x45AD10 (a negative year is ignored), from entry 4 of `rules\gameinit.mes` at start-up; a missing file sets 1885 and hour 15, a missing entry leaves 1885 and hour 10. | The base year is the clock profile's, taken from the player's own file; an unreadable file or entry is the profile's refusal, not a default (S). The full-day pair as VJ4 (A). | F2 (was F1); partial |
+| VJ7 | game clock year 0x45AB40 | Agree: VJ6 on the current game clock. **No call and no pointer to it anywhere in the exports: dead code.** | `TryDerive` serves the clock's year as VJ6 (S, A). No caller to compare. | F2 (was F1); partial |
+| VJ8 | rest overlay start 0x57B9E0 | Agree (SWB11). Settled in the export: the colour is entry 0 of the three channel tables, black; the fade 0x4BDFA0 is a blocking call; **with gamma support it ramps the display's gamma, so it covers the whole screen**, bars, windows and cursor. **Disagreement:** the second reading has 41 ms per step (2.0 s in all); the listing divides 2.0 by 48 with no factor 1000, so a step waits 0 ms and the fade flashes by, as [PD9](ui-audio.md#hero-death-arc-ui-026) has it. The light switch goes off after the fade. A second press on a length does not fade again. | `AreaRestFade.Out`, once per rest, 2 s (PD9, S) and without stopping the steps (S). The hourly light goes on behind the cover (S, VH17). **The cover lies over the game view only, under the bars and the windows** (G, VJG1). | F2; partial; gap VJG1 |
+| VJ9 | rest overlay end 0x57BA70 | Agree (SWB11, SWB12). The second reading adds: the current hour's light is applied before the picture returns; closing a window that never faded does nothing; every way out of mode 6 ends here once. | `AreaRestFade.In` from the cover it had reached, then the light in the same frame (S); `AreaRestFlow.Stop` runs once, also when another window or a load takes the mode (H). The cover's extent as VJ8. | F2; partial; gap VJG1 |
+
+**Gaps (class G) as issues.** None went to the parked epic.
+
+- **VJG1.** The rest's cover hides the game view only, where the original blackens the whole screen with the rest window in it. The picture differs, no state; it is
+  counted as a gap because every rest and wait reaches it and the present extent was the project's stand-in while the original's was unread. Issue [#5434](https://github.com/Simarglok/arcanum-steamwoven/issues/5434) (VJ8, VJ9).
+
+Corrections to earlier rows: VA5 calls the throw starter's equal test a match, but the original ignores the tile that ours compares (VJ1, no effect); GT3's
+"party-wide branch" is multiplayer's alone (VJ2); SWB11's open question of the fade's colour, and whether input is blocked, is answered (VJ8). Four rows read once
+(F1) move to F2 with this section as evidence (0x45A8E0, 0x45A900, 0x45A920, 0x45AB40). No row became `full`.
+
+**Not read.** What the display shows after the fade's fallback without gamma support, whose redraw callback 0x5FC4B0 was not followed (VJ8); the network branches (N).
+**The goals and time domains are done:** 39 goals and 25 time rows in four slices.

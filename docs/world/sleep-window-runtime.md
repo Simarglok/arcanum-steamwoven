@@ -146,7 +146,7 @@ switch wakes a sleeper only when it is farther than its radius from the *current
 - **The window's look (ARC-UI-1363)** is the original's: art 565 at (573, 42) of its own size, a push button of art 293 and a line of `sleepUI.mes` (font art 229, white) for each length, as the build
   0x57B4F0 lays them out (below). Not compared with the original's picture yet ([owner re-check list](../project/owner-recheck-list.md#arc-ui-1363--the-sleep-and-wait-window-in-the-originals-look-2026-11-13)).
   PROJECT: a button takes the pointer on its art's rectangle, not its opaque pixels; the controller's focus row is drawn lit; a press hides nothing, as the handler 0x57B710 (ARC-UI-1511, [issue #1511](https://github.com/Simarglok/arcanum-steamwoven/issues/1511)): the buttons and their lines stay, and a second press restarts the rest; the fade
-  covers the game view under the windows and the bars, its extent in the original is not checked. Until the window's art has read (in the background after the map opens) and in a run with no game
+  covers the game view under the windows and the bars, where the original blackens the whole screen ([VJ8](../research/ledger/npc-ai.md#partial-rows-by-risk-goals-and-time-slice-4-arc-res-5425), [issue #5434](https://github.com/Simarglok/arcanum-steamwoven/issues/5434)). Until the window's art has read (in the background after the map opens) and in a run with no game
   folder, the plain project panel stands in with the same buttons.
 
 ## The window's look (ARC-UI-1363, ledger SZ13, SWB6, SWB7)
