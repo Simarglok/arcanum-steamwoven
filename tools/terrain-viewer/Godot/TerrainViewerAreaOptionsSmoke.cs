@@ -165,7 +165,7 @@ public partial class ViewerToolsApp
                 Require(image.SavePng(path) == Error.Ok, "the fast turn-based capture saved to " + path);
             }
             panel.ChangeForSelfTest(2, 1);
-            Require(!_turnBasedSetting && _gameSettingsStore.Load() is { TurnBased: false, FastTurnBased: false } && Controls()[2] == "Default Combat Mode: Real Time", "and real time again: " + Controls()[2]);
+            Require(!_turnBasedSetting && _gameSettingsStore?.Load() is { TurnBased: false, FastTurnBased: false } && Controls()[2] == "Default Combat Mode: Real Time", "and real time again: " + Controls()[2]);
             // ARC-UI-014: Original chosen in the main menu is the rule mode the new game begins in.
             panel.ChangeForSelfTest(7, 1);
             Require(_ruleMode == RuleMode.Original && Controls()[7] == "Rules: Original", "Original chosen before the game");
