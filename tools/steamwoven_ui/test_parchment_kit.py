@@ -47,7 +47,7 @@ class AlphaTests(unittest.TestCase):
         self.assertEqual(pk.coverage(W - 1, H // 2), 0.0)              # beside the ring at the middle of a side: old wood, clear
         self.assertEqual(pk.coverage(0, H // 2), 0.0)
 
-    def test_the_outermost_unit_of_the_frame_is_old_wood_and_clear(self) -> None:
+    def test_the_outermost_unit_of_the_frame_is_clear(self) -> None:
         """ARC-UI-5368: opaque, it drew a dark rectangle around the oval; the ring alone may reach into it."""
         def in_ring(x: int, y: int) -> bool:
             return ((x + 0.5 - pk.RING_CENTRE[0]) / (pk.RING[0] + 1)) ** 2 + ((y + 0.5 - pk.RING_CENTRE[1]) / (pk.RING[1] + 1)) ** 2 <= 1.0
@@ -119,7 +119,7 @@ class BuildTests(unittest.TestCase):
                 for got, want in zip((r, g, b), colour_of(pk.pack_name(ident))):
                     self.assertAlmostEqual(got, want, delta=2, msg=ident)   # the frame's colour (a flat frame stays flat through the resampling)
                 self.assertEqual(at(image, 5, 5)[3], 255, ident)
-                self.assertEqual(at(image, 0, 0), (0, 0, 0, 0), ident)            # the outermost unit: old wood too
+                self.assertEqual(at(image, 0, 0), (0, 0, 0, 0), ident)            # the outermost unit: clear too
                 self.assertEqual(at(image, W - 1, H // 2), (0, 0, 0, 0), ident)   # old wood: clear, stored as 0 0 0 0
 
     def test_only_builds_one_box(self) -> None:

@@ -17,7 +17,8 @@ The alpha is analytic (no stair of old pixels, no old background): the union of 
 wood of the window surface would be a patch (owner decision, #3101). The ring's ellipse has semi-axes `RING` px about `RING_CENTRE`, and the ring itself, which the pack drew up to
 0.4 unit off the original's place (another way in each frame), is moved onto the original's ellipse (`ring_to_place`, ARC-UI-5368; the symbol and the corners stay); the corners are the rectangle minus a larger ellipse (`CORNER`: the ellipse fitted on the original to the inner edges of its four dark corners, ARC-UI-3290, refitted to 157 x 92.5 by ARC-UI-5368, against the ring's 141 x 78
 on the 2880 px master, here scaled to the 288 px frame); all edges are anti-aliased by `SAMPLES` x `SAMPLES` samples per pixel. The corners are lamps (dark at rest, green when lit, red when refused) that stand
-one unit inside the frame (`LAMP_BOX`); the outermost unit is old wood in the original's frames too and is clear (ARC-UI-5368: opaque, its near-black strip drew a rectangle on the new wood). The soft shadow of the oval on the wood is the surface's (`surface_compose.py` `disc_boxes`, #3249), not the part's.
+one unit inside the frame (`LAMP_BOX`); the outermost unit is clear: between the lamps it is old wood, beside them the original has the
+lamp's own thin dark rim, which is left out on purpose (ARC-UI-5368: opaque, the pack's near-black strip drew a rectangle on the new wood). The soft shadow of the oval on the wood is the surface's (`surface_compose.py` `disc_boxes`, #3249), not the part's.
 
 ARC-UI-3310 (slice 5c) adds the second family of this tool, `pages`: the four page-turn arrows of the logbook and the reading window (arts 272, 273, 495, 496: 18 x 22 units, an outline arrow and a ribbon on a flat patch of the page,
 three frames) and the two round bookmark buttons (751, 752: 23 x 23 units, a dark button with a blue tick or a red cross in a thin brass ring, three frames). By the same pack-first rule the part of every state is the old HD pack's frame
@@ -58,7 +59,7 @@ CENTRE = (142.5, 78.0)           # the corner ellipse's centre in master px (the
 RING = (141.5, 78.5)             # the ring's ellipse: semi-axes in master px, measured on the pack frame's brass (141 x 78 on the 2880 px master of ARC-UI-3290) with its dark outline
 RING_CENTRE = (143.0, 77.3)      # the ring cut's centre: the original's ridge centre (`RING_AT`) in master px
 CORNER = (157.0, 92.5)           # the corner ellipse: semi-axes in master px, fitted to the inner edges of the original's lamps (12 units along the top row, 8.5 down the side; ARC-UI-5368: the 160 x 98 of ARC-UI-3290 cut into them); the lamps are `LAMP_BOX` outside it
-LAMP_BOX = (1.0, 1.0, 79.0, 42.0)  # units: the rectangle the four corner lamps stand in (x0, y0, x1, y1). The outermost unit of the frame is the old window's WOOD, not lamp: opaque, it drew a dark rectangle on the new wood (ARC-UI-5368)
+LAMP_BOX = (1.0, 1.0, 79.0, 42.0)  # units: the rectangle the four corner lamps stand in (x0, y0, x1, y1). The frame's outermost unit is left out: old wood between the lamps, the lamps' own thin dark rim beside them; opaque, the pack's near-black strip drew a rectangle on the new wood (ARC-UI-5368)
 RING_AT = (39.73, 21.31, 37.32, 20.75)  # units: the gold ridge of the ring in the original's nine frames (one ellipse: centre x, y, semi-axes; ARC-UI-5368)
 PACK_RING_AT = {                 # units: the same ridge in each of the pack's frames (4 x 4 box average to the original's grid, the same ellipse fit): up to 0.4 off the original's, so `ring_to_place` moves the ring band
     "drop_off": (39.87, 21.15, 37.25, 21.06), "drop_on": (39.65, 21.42, 37.37, 20.69), "drop_ill": (39.69, 21.30, 37.27, 20.89),
@@ -636,7 +637,7 @@ def self_test() -> int:
     """Checks that need no art: the analytic alpha's geometry and the part table."""
     w, h = MASTER
     assert coverage(5, 5) == 1.0, "a corner lamp starts one unit inside the frame"
-    assert coverage(0, 0) == 0.0 and coverage(w - 1, h - 1) == 0.0, "the frame's outermost unit is old wood: clear"
+    assert coverage(0, 0) == 0.0 and coverage(w - 1, h - 1) == 0.0, "the frame's outermost unit is clear"
     assert coverage(w // 2, h // 2) == 1.0, "the middle of the ring is part"
     assert coverage(w // 2, 0) == 1.0 and coverage(w // 2, h - 2) == 1.0, "the ring reaches the middle of the top and the bottom"
     assert coverage(w - 1, h // 2) == 0.0, "the ring stops short of the middle of a side: old wood there is clear"

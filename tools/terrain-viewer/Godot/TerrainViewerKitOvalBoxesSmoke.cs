@@ -6,6 +6,30 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
+    /// <summary>ARC-UI-5368: a box has no hover and no pressed look: with nothing held, pointing at it and pressing the button on it leave its rest face, pixel for pixel.</summary>
+    private async Task CheckKitOvalBoxPointedAsync(string window, string tag, string name, int art, Rect2 units, AreaInventoryGridArea area, Func<int, Task> frames, Action<bool, string> require, bool kitFaces)
+    {
+        area.Hold(null);
+        Image Crop()
+        {
+            using var shot = GetViewport().GetTexture().GetImage();
+            var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+            Vector2 Pixel(Vector2 at) => area.GetGlobalTransform() * (at * area._scale) * ratio;
+            var (from, to) = (Pixel(units.Position), Pixel(units.End));
+            return shot.GetRegion(new Rect2I((int)from.X, (int)from.Y, (int)(to.X - from.X), (int)(to.Y - from.Y)));
+        }
+        async Task<byte[]> Pixels(Vector2 at) { area.MoveAt(at); area.QueueRedraw(); await frames(3); using var crop = Crop(); return crop.GetData(); }
+        var rest = await Pixels(units.Position - new Vector2(40, 40));
+        var pointed = await Pixels(units.GetCenter());
+        area._GuiInput(BigClick(units.GetCenter() * area._scale, true));
+        var pressed = await Pixels(units.GetCenter());
+        area._GuiInput(BigClick(units.GetCenter() * area._scale, false));
+        var faces = area._flatFaces.ShownForSelfTest().Where(item => item.Art == art).ToArray();
+        require(faces.Length == (kitFaces ? 1 : 0), $"[{tag}] the {window} window's {name} box shows its rest art {art} under the pointer");
+        require(rest.Length > 0 && rest.AsSpan().SequenceEqual(pointed) && rest.AsSpan().SequenceEqual(pressed), $"[{tag}] the {window} window's {name} box looks the same at rest, pointed at and pressed with nothing held");
+        GD.Print($"ARC-UI-5368 {tag} {window} {name}: rest = pointed at = pressed, {rest.Length} bytes");
+    }
+
     /// <summary>
     /// ARC-UI-5368: the parchment boxes Use, Drop and (barter) Gamble of the open <paramref name="window"/>: at rest, with an item the box takes over them (lit) and, in the loot and barter windows, with one it refuses, each drawn once from the kit's
     /// part in the art's own rectangle while the set holds it (<paramref name="kitFaces"/>) and from the art's own frame otherwise. The kit's colour (synthetic set) or its clear rim is read at the box's middle. The item is held far from the box (its
@@ -25,6 +49,7 @@ public partial class ViewerToolsApp
         foreach (var box in boxes)
         {
             var units = new Rect2(box.At.X, box.At.Y, 80, 43);
+            await CheckKitOvalBoxPointedAsync(window, tag, box.Name, box.Off, units, area, frames, require, kitFaces);
             foreach (var (state, art) in partner ? new[] { ("lit", box.On), ("refused", box.Refused) } : [("lit", box.On)])
             {
                 void Move(Vector2 at)
