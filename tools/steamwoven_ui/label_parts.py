@@ -27,6 +27,7 @@ import argparse
 import math
 import sys
 from dataclasses import dataclass
+from operator import mul
 from pathlib import Path
 
 try:
@@ -79,41 +80,44 @@ def gauss_kernel(sigma: float) -> list[float]:
     return [w / total for w in weights]
 
 
-def blur(rows: list[list[float]], sigma: float) -> list[list[float]]:
-    """Separable Gaussian, edges replicated."""
-    kernel = gauss_kernel(sigma)
-    radius = len(kernel) // 2
-    height, width = len(rows), len(rows[0])
-    horizontal = []
-    for row in rows:
-        padded = [row[0]] * radius + row + [row[-1]] * radius
-        horizontal.append([sum(kernel[k] * padded[x + k] for k in range(len(kernel))) for x in range(width)])
-    out = [[0.0] * width for _ in range(height)]
-    for x in range(width):
-        column = [horizontal[0][x]] * radius + [horizontal[y][x] for y in range(height)] + [horizontal[-1][x]] * radius
-        for y in range(height):
-            out[y][x] = sum(kernel[k] * column[y + k] for k in range(len(kernel)))
+def _convolved(kernel: list[float], lines: list) -> list[list[float]]:
+    """Every line under the kernel, edges replicated. A line of one value is one sum, and a line equal to the one before it is not summed again."""
+    size, radius = len(kernel), len(kernel) // 2
+    out: list[list[float]] = []
+    before = None
+    for line in lines:
+        width = len(line)
+        if line == before:
+            out.append(out[-1][:])
+        elif line.count(line[0]) == width:
+            out.append([sum(map(mul, kernel, [line[0]] * size))] * width)
+        else:
+            padded = [line[0]] * radius + list(line) + [line[-1]] * radius
+            out.append([sum(map(mul, kernel, padded[x:x + size])) for x in range(width)])
+        before = line
     return out
 
 
+def blur(rows: list[list[float]], sigma: float) -> list[list[float]]:
+    """Separable Gaussian, edges replicated."""
+    kernel = gauss_kernel(sigma)
+    columns = _convolved(kernel, list(zip(*_convolved(kernel, rows))))
+    return [list(row) for row in zip(*columns)]
+
+
 def dilate(mask: list[list[bool]], steps: int) -> list[list[bool]]:
-    """Cross-shaped dilation by `steps` pixels (L1 distance), exact, by a two-pass distance transform."""
+    """Cross-shaped dilation by `steps` pixels (L1 distance), exact."""
     height, width = len(mask), len(mask[0])
-    far = height + width + steps + 1
-    dist = [[0 if mask[y][x] else far for x in range(width)] for y in range(height)]
-    for y in range(height):
-        for x in range(width):
-            d = dist[y][x]
-            if y and dist[y - 1][x] + 1 < d: d = dist[y - 1][x] + 1
-            if x and dist[y][x - 1] + 1 < d: d = dist[y][x - 1] + 1
-            dist[y][x] = d
-    for y in range(height - 1, -1, -1):
-        for x in range(width - 1, -1, -1):
-            d = dist[y][x]
-            if y < height - 1 and dist[y + 1][x] + 1 < d: d = dist[y + 1][x] + 1
-            if x < width - 1 and dist[y][x + 1] + 1 < d: d = dist[y][x + 1] + 1
-            dist[y][x] = d
-    return [[dist[y][x] <= steps for x in range(width)] for y in range(height)]
+    if steps < 0:
+        return [[False] * width for _ in range(height)]
+    # the whole mask as one number, a bit per pixel, every row followed by one always empty bit: a step is five shifts
+    stride = width + 1
+    bits = int("".join("".join(["1" if v else "0" for v in row]) + "0" for row in mask), 2)
+    inside = int(("1" * width + "0") * height, 2)
+    for _ in range(min(steps, height + width)):
+        bits = (bits | bits << 1 | bits >> 1 | bits << stride | bits >> stride) & inside
+    digits = format(bits, f"0{stride * height}b")
+    return [[v == "1" for v in digits[y * stride:y * stride + width]] for y in range(height)]
 
 
 def drop_specks(alpha: list[list[float]], least: int) -> None:
@@ -259,14 +263,8 @@ def recompose(cut: Cut) -> list[list[list[float]]]:
 
 def read_box(image: pngio.Image, box: tuple[int, int, int, int]) -> list[list[list[float]]]:
     x0, y0, x1, y1 = (v * HD for v in box)
-    rows = [[[0.0] * (x1 - x0) for _ in range(y1 - y0)] for _ in range(3)]
-    for y in range(y0, y1):
-        base = (y * image.w + x0) * 4
-        for x in range(x1 - x0):
-            i = base + x * 4
-            for c in range(3):
-                rows[c][y - y0][x] = float(image.data[i + c])
-    return rows
+    lines = [image.data[(y * image.w + x0) * 4:(y * image.w + x1) * 4] for y in range(y0, y1)]
+    return [[list(map(float, line[c::4])) for line in lines] for c in range(3)]
 
 
 def area_resample(planes: list[list[list[float]]], width: int, height: int, window: tuple[float, float, float, float] | None = None) -> list[list[list[float]]]:
@@ -274,7 +272,7 @@ def area_resample(planes: list[list[list[float]]], width: int, height: int, wind
     src_h, src_w = len(planes[0]), len(planes[0][0])
     x0, x1, y0, y1 = window if window is not None else (0.0, float(src_w), 0.0, float(src_h))
 
-    def weights(src: int, dst: int, first: float, last: float) -> list[list[tuple[int, float]]]:
+    def weights(src: int, dst: int, first: float, last: float) -> list[tuple[int, int, list[float]]]:  # per output px: the source span [a, b) and its weights
         scale = (last - first) / dst
         table = []
         for d in range(dst):
@@ -284,14 +282,14 @@ def area_resample(planes: list[list[list[float]]], width: int, height: int, wind
                 overlap = min(hi, s + 1) - max(lo, s)
                 if overlap > 0:
                     cells.append((s, overlap / scale))
-            table.append(cells)
+            table.append((cells[0][0], cells[-1][0] + 1, [w for _, w in cells]) if cells else (0, 0, []))
         return table
 
     wx, wy = weights(src_w, width, x0, x1), weights(src_h, height, y0, y1)
     out = []
     for plane in planes:
-        mid = [[sum(plane[y][s] * w for s, w in cells) for cells in wx] for y in range(src_h)]
-        out.append([[sum(mid[s][x] * w for s, w in cells) for x in range(width)] for cells in wy])
+        mid = [[sum(map(mul, row[a:b], share)) for a, b, share in wx] if any(row) else [0.0] * width for row in plane]
+        out.append([[sum(map(mul, column, share)) for column in zip(*mid[a:b])] if a < b else [0] * width for a, b, share in wy])
     return out
 
 
