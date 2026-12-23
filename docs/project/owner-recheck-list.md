@@ -1857,3 +1857,14 @@ With HD on and the merchant's doll shown, the wood under the doll begins where t
 | --- | --- | --- | --- |
 | 1 | With HD on, open a merchant's barter window, press the doll button under the round view (left) and look at the field with the merchant's words. | The field has its brass edge on all four sides, the lower one and both lower corners included. | open |
 | 2 | Press the bag button beside it. | The same field; the merchant's goods are back under it. | open |
+
+## ARC-UI-3364 — follower arrows on the NPC sheet (2026-12-23)
+
+Travel with at least two followers.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Open a follower's character sheet (right click on the portrait, Character Sheet) and press the arrows left and right of the portrait and name. | The sheet of the previous or next follower opens on the skills page, without a click sound; past the last one it starts again from the first. | open |
+| 2 | Point at an arrow and hold it pressed. | The arrow lights up under the pointer and goes in while pressed. | open |
+| 3 | Tell one follower to wait and open its sheet, or travel with one follower only. | The sheet has no arrows. | open |
+| 4 | Turn the HD interface off and repeat step 1. | The same with the original's arrows. | open |

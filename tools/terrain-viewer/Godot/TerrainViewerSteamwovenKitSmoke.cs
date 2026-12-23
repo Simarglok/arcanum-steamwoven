@@ -1557,8 +1557,8 @@ public partial class ViewerToolsApp
         }
 
         OpenSheet(); await frames(6);
-        int[] sheetFaces = kitFaces ? [568] : [];
-        require(SheetOpen && AreaKitSheetsProbes.FacesShownForSelfTest().SequenceEqual(sheetFaces), $"[{tag}] the open sheet publishes {(kitFaces ? "the schematics tab's kit face" : "no kit face")} (got {string.Join(",", AreaKitSheetsProbes.FacesShownForSelfTest())})");
+        int[] sheetFaces = kitFaces ? [568, AreaCharacterSheetArtLayout.CycleLeftArt, AreaCharacterSheetArtLayout.CycleRightArt] : [];
+        require(SheetOpen && AreaKitSheetsProbes.FacesShownForSelfTest().SequenceEqual(sheetFaces), $"[{tag}] the open sheet publishes {(kitFaces ? "the kit faces of the schematics tab and the follower arrows" : "no kit face")} (got {string.Join(",", AreaKitSheetsProbes.FacesShownForSelfTest())})");
         var sheet = _sheetPanel!._artView!;
         var tab = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Schemes);
         var tabMiddle = sheet.GetGlobalTransform() * new Vector2(tab.X + 16, tab.Y + 16);
@@ -1607,8 +1607,37 @@ public partial class ViewerToolsApp
         // The page's own tab keeps the pressed look.
         _sheetPanel.SelectTabForSelfTest(AreaSheetTab.Tech); await frames(4);
         await CaptureHudAsync("steamwoven-" + tag + "-faces-tabs-selected-tech" + variant, frames);
+        // ARC-UI-3364 (ledger CHW28): the follower arrows are not on the hero's sheet; the NPC sheet's view (read-only, a follower with another one) draws them in every look. The smoke `sheet-cycle` checks the rule and the switch.
+        foreach (var next in new[] { false, true })
+        {
+            var (art, x, y) = AreaCharacterSheetArtLayout.Cycle(next);
+            var middle = sheet.GetGlobalTransform() * new Vector2(x + 6, y + 9.5f);
+            var side = next ? "right" : "left";
+            Move(sheet, middle);
+            require(sheet.PointerArtsForSelfTest() == (null, null) && sheet.KitFacesForSelfTest().All(face => face.Art != art) && !sheet.OwnFaceArtsForSelfTest().Contains(art), $"[{tag}] the hero's sheet has no {side} follower arrow");
+            sheet.ReadOnly = true; sheet.CycleShown = true;
+            await frames(2);
+            GuiRoutes($"the {side} follower arrow", sheet, () => sheet.PointerArtsForSelfTest(), art, middle);
+            Move(sheet, beside);
+            await Outlive();
+            Check($"the {side} follower arrow at rest", sheet.KitFacesForSelfTest(), sheet.OwnFaceArtsForSelfTest(), art, 0, middle, KitFace);
+            await CaptureHudAsync("steamwoven-" + tag + "-faces-follower-" + side + "-idle" + variant, frames);
+            Move(sheet, middle);
+            await Outlive();
+            Check($"the hovered {side} follower arrow", sheet.KitFacesForSelfTest(), sheet.OwnFaceArtsForSelfTest(), art, 2, middle, KitFaceHover);
+            await CaptureHudAsync("steamwoven-" + tag + "-faces-follower-" + side + "-hover" + variant, frames);
+            Button(sheet, middle, true);
+            await Outlive(true);
+            Check($"the pressed {side} follower arrow", sheet.KitFacesForSelfTest(), sheet.OwnFaceArtsForSelfTest(), art, 1, middle, KitFacePressed);
+            await CaptureHudAsync("steamwoven-" + tag + "-faces-follower-" + side + "-pressed" + variant, frames);
+            Move(sheet, beside);
+            Button(sheet, beside, false);
+            sheet.CycleShown = false; sheet.ReadOnly = false;
+            await frames(2);
+            require(sheet.PointerArtsForSelfTest() == (null, null), $"[{tag}] the release beside the {side} follower arrow ends its press: {sheet.PointerArtsForSelfTest()}");
+        }
         EndSheet(); await frames(4);
-        require(!SheetOpen && AreaKitSheetsProbes.FacesShownForSelfTest().Count == 0, $"[{tag}] the tab's kit face goes with the sheet");
+        require(!SheetOpen && AreaKitSheetsProbes.FacesShownForSelfTest().Count == 0, $"[{tag}] the sheet's kit faces go with the sheet");
 
         OpenSchematics(); await frames(6);
         int[] windowFaces = kitFaces ? [.. Enumerable.Range(0, AreaSchematicWindowLayout.Disciplines).Select(AreaSchematicWindowLayout.DisciplineArt).Order(), AreaSchematicWindowLayout.PreviousArt, AreaSchematicWindowLayout.NextArt] : [];

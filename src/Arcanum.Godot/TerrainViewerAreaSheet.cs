@@ -61,6 +61,7 @@ public partial class TerrainViewerApp
             _sheetPanel = new AreaCharacterSheetPanel(); AddChild(_sheetPanel);
             _sheetPanel.HolderView = InventoryHolderView;
             _sheetPanel.CloseRequested += EndSheet;
+            _sheetPanel.CycleRequested += SheetCycle;
             _sheetPanel.SkillSpendRequested += row => PressSkill(row, spend: true);
             _sheetPanel.SkillRefundRequested += row => PressSkill(row, spend: false);
             _sheetPanel.CollegeSelected += SelectCollege;
