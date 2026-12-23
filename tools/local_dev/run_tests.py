@@ -6,8 +6,8 @@ Those that need numpy, scipy and Pillow run in the private venv of `tools/steamw
 through its own `hd_font.py self-test` (its locked venv) and font_pilot in its own locked venv (the main checkout's `local/font-pilot/venvs/<lock hash>`), each made once.
 
 The root check "all launcher tests" (docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225): one serial
-`unittest discover` took about 250 s, the modules are independent (each builds its own temp folders), so a small pool runs them in
-about a third of that. A module that mostly waits runs as several processes (`SPLIT_MODULES`, ARC-DEV-5511). Quiet: a passing module prints one line, a failing one its whole output; exit 0 only when every module passed.
+`unittest discover` took about 250 s, the modules are independent (each builds its own temp folders), so a small pool runs them
+side by side (the measured time is on that page). A module that mostly waits runs as several processes (`SPLIT_MODULES`, ARC-DEV-5511). Quiet: a passing module prints one line, a failing one its whole output; exit 0 only when every module passed.
 
     python3 -B tools/local_dev/run_tests.py [--jobs N] [MODULE ...]    (MODULE: test_run_queue or tools.local_dev.test_run_queue)
 """
@@ -87,7 +87,10 @@ def test_ids(name: str) -> list[str]:
 
     def flat(suite: unittest.TestSuite) -> list[str]:
         return [found for item in suite for found in (flat(item) if isinstance(item, unittest.TestSuite) else [item.id()])]
-    found = flat(loader.loadTestsFromName(name))
+    try:
+        found = flat(loader.loadTestsFromName(name))
+    except Exception:  # noqa: BLE001  the loader keeps an ImportError only; a syntax or name error in the module comes out here
+        return []
     return [] if loader.errors else found
 
 

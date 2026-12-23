@@ -76,6 +76,7 @@ class RunTestsTests(unittest.TestCase):
 
     # ARC-DEV-5511: a module that runs as several processes
     def test_every_test_of_a_split_module_is_in_exactly_one_part(self) -> None:
+        names: set[str] = set()
         for name, parts in run_tests.SPLIT_MODULES.items():
             # counted in the source, not by the loader the runner uses: a test it does not find would be left out silently
             tree = ast.parse((run_tests.ROOT / f"{name.replace('.', '/')}.py").read_text(encoding="utf-8"))
@@ -84,8 +85,8 @@ class RunTestsTests(unittest.TestCase):
             dealt = run_tests.parts_of(name)
             self.assertEqual(sorted(written), sorted(test for _, tests in dealt for test in tests), name)
             self.assertEqual(len(dealt), parts)
-            stale = set(run_tests.SLOW_TESTS) - {test.rsplit(".", 1)[1] for test in written}
-            self.assertEqual(stale, set(), "SLOW_TESTS names tests that are gone")
+            names |= {test.rsplit(".", 1)[1] for test in written}
+        self.assertEqual(set(run_tests.SLOW_TESTS) - names, set(), "SLOW_TESTS names tests that are gone")
 
     def test_a_split_module_shares_nothing_between_its_tests(self) -> None:
         for name in run_tests.SPLIT_MODULES:
@@ -105,6 +106,9 @@ class RunTestsTests(unittest.TestCase):
     def test_a_split_module_that_does_not_load_runs_whole(self) -> None:
         with mock.patch.dict(run_tests.SPLIT_MODULES, {"tools.local_dev.test_no_such_module": 3}):
             self.assertEqual(run_tests.parts_of("tools.local_dev.test_no_such_module"), [("tools.local_dev.test_no_such_module", [])])
+        for error in (NameError("x"), SyntaxError("x"), unittest.SkipTest("x")):  # the loader lets these through
+            with self.subTest(error=error), mock.patch.object(unittest.TestLoader, "loadTestsFromName", side_effect=error):
+                self.assertEqual(run_tests.parts_of("tools.local_dev.test_run_queue"), [("tools.local_dev.test_run_queue", [])])
 
     def test_the_parts_of_a_module_count_as_one_and_each_must_run_all_its_tests(self) -> None:
         with mock.patch.dict(run_tests.SPLIT_MODULES, {"tools.local_dev.test_menubar": 2}):
