@@ -23,6 +23,9 @@ public partial class TerrainViewerApp
 
     private bool HotkeysActive => SpellMapActive && _areaSession?.QueryHero() is not null;
 
+    /// <summary>ARC-UI-5240: whether the key that makes an item's hot key use it on the hero is held (Shift, ledger HK1); the bar's lamp shows it, so both read it here.</summary>
+    private protected bool HotkeyOnHeroHeld => Godot.Input.IsKeyPressed(Key.Shift);
+
     /// <summary>The keys 1..0 and A while the AREA session has a hero. Returns true when the key belongs to the bar, so it is not reported as
     /// a reserved, unimplemented original key.</summary>
     private bool RouteHotkeyKey(WorldKeyDecision decision, WorldKeyModifiers modifiers)
@@ -173,7 +176,7 @@ public partial class TerrainViewerApp
         int Wear(string entity) => _inventoryHost?.Wearable(session, entity, _areaKitWear) is { } wearable && EquipmentRules.WearSlot(wearable.Item) is { } at ? (int)at : -1;
         HotkeyItemFacts Facts(string entity, SessionItemSpells spells) => new(entity, spells.Type, spells.Flags, Wear(entity));
         var other = session.QueryHotkeySameKind(item) is { } same && caster.Item(same) is { } sameFacts ? Facts(same, sameFacts) : (HotkeyItemFacts?)null;
-        var plan = HotkeyRules.PlanItem(Facts(item, facts), other, true, Godot.Input.IsKeyPressed(Key.Shift), _gameCursorItem?.Item ?? _inventoryPanel?.Held?.Entity);
+        var plan = HotkeyRules.PlanItem(Facts(item, facts), other, true, HotkeyOnHeroHeld, _gameCursorItem?.Item ?? _inventoryPanel?.Held?.Entity);
         return plan.Action switch
         {
             HotkeyItemAction.Wear => WearFromHotkey(session, plan.Item!, (EquipmentSlot)plan.WearSlot) ?? $"{plan.Item} worn",

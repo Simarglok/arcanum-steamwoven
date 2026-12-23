@@ -3,7 +3,7 @@
 Status: **Implemented bounded component**, ARC-WORLD-013 (slices 1 and 2 of the
 [companion research](../research/companion-follow-evidence.md#proposed-implementation-slices-project-policy-not-accepted),
 ARC-RES-024). Godot-free C# in `Arcanum.Simulation` (the follow check) and `Arcanum.Session`
-(party state, snapshot schema 4, the dialog party port), plus `WA` / `UW 0 node` admission in
+(party state, snapshot schema 4, the dialog party port), plus `WA` / `UW n node` admission in
 the [conversation runtime](../scripting/dialog-conversation-runtime.md). It covers the state
 and consent part of [FR-SOCIAL-003](../requirements/story-social-ai.md#fr-social-003) and
 [FR-SOCIAL-005](../requirements/story-social-ai.md#fr-social-005).
@@ -169,7 +169,7 @@ while an NPC leads it.
   array; the flag is this encoding's wait), and the hero's join of a follower waiting under an NPC clears it (the join's leave runs the forced unwait). A save written before ARC-WORLD-2116 that
   holds an NPC link on a record with the wait flag (such a join kept the flag) now reads as a wait under that leader: the follower is out of the array and its leaderless timer jilts it and frees it.
   ARC-WORLD-2148 (0x415BA0 case 0x15, read in the executable): the dialog's UW calls the follow check 0x4AD950(speaker, dialog PC, argument) first, with the HERO as the player, unchanged for a speaker an NPC leads (the dispatcher has no
-  leader branch). Its argument is the action's own first operand (always 0 here: a non-zero one is refused by the grammar), which only skips the last step, the follower limit. The check's step "another leader" reads the direct leader (the NPC leader L,
+  leader branch). Its argument is the action's own first operand (any number but 0 counts as 1, ARC-SCRIPT-5410), which only skips the last step, the follower limit; a forced unwait runs no check of the leader's own (0x4AA8C0, 0x45DE90) and makes the speaker the leader's forced follower. The check's step "another leader" reads the direct leader (the NPC leader L,
   kept by the wait): L's charisma not below the hero's refuses with "already in group" (skipped on the charm exits and for a hero of Persuasion Master); then the reaction toward the hero, the alignment gap, the level and the hero's follower limit are the hero's.
   `UnwaitNpcLed(…, outer)` runs it before the leader's own check (`NpcLeaderUnwaitFacts.LeaderCharisma`, the hero-side facts of the dialog host); a refusal changes nothing and the dialog says the refusal line. A speaker without the host's facts is
   Rejected. The alignment of both NPCs in the follow checks of the host (`AreaAiHost.AlignmentOf`) is the stat getter's value (0x4B0490: the stored base with a spell's written value over it, then the changes of stat 19 in the effect list, clamped
@@ -287,12 +287,13 @@ schema 3 was the diagnostic `follow.pc` key, which schema 4 still carries unchan
 
 `IDialogPartyPort` (Scripting) answers `WA` (`IsWaiting`), `JO` and `UW` (`DialogJoinResult`).
 When a host passes it in `DialogConversationPorts.Party`, the conversation admits `WA 0/1`
-conditions and a trailing `UW 0 node`, and sends `JO` there instead of the world port; without
+conditions and a trailing `UW n node`, and sends `JO` there instead of the world port; without
 it nothing changes (see the [conversation grammar](../scripting/dialog-conversation-runtime.md#conversation-grammar-v1)).
 
 `SessionDialogPartyPort` (Session) implements it over a `GameSessionOwner`: the host maps each
 NPC participant to its entity id and supplies `PartyConsentFacts` (the PC's and NPC's effective
-values and the NPC's AI fields). `JO 0` / `UW 0` run `JoinParty` / `UnwaitParty` unforced; a
+values and the NPC's AI fields). `JO 0` / `UW 0` run `JoinParty` / `UnwaitParty` unforced, any other first operand runs them with `force`
+(ARC-SCRIPT-5410: the follower limit alone is ignored, and the follower is a forced one); a
 refusal returns `Refused` (the conversation's `JoinRefused` frontier) and keeps the reason in
 `LastRefusal` for the host's refusal line. An unmapped NPC, another PC or missing facts is
 `Rejected` with no effect. The port reads the session at every call; a host that replaces the
