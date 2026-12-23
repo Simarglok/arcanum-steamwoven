@@ -38,13 +38,13 @@ A status is raised to Implemented only with evidence named in the row (a test cl
 | <a id="lighting-and-time"></a>[Lighting and time](coverage/lighting-time.md) | 6 | 7 | 0 | 0 | 0 | 13 |
 | <a id="character-and-skills"></a>[Character and skills](coverage/characters-skills.md) | 15 | 11 | 0 | 0 | 0 | 26 |
 | <a id="combat-magic-and-technology"></a>[Combat, magic and technology](coverage/combat-magic-tech.md) | 12 | 13 | 0 | 0 | 0 | 25 |
-| <a id="items-and-economy"></a>[Items and economy](coverage/items-economy.md) | 7 | 12 | 0 | 0 | 0 | 19 |
+| <a id="items-and-economy"></a>[Items and economy](coverage/items-economy.md) | 8 | 11 | 0 | 0 | 0 | 19 |
 | <a id="dialogue-story-social-systems-and-ai"></a>[Dialogs, story, social systems and AI](coverage/story-social-ai.md) | 13 | 7 | 0 | 1 | 0 | 21 |
 | <a id="navigation-travel-and-runtime"></a>[Navigation, travel and runtime](coverage/world-travel-runtime.md) | 5 | 11 | 0 | 0 | 0 | 16 |
 | <a id="ui-media-and-lifecycle"></a>[UI, media and lifecycle](coverage/ui-media-lifecycle.md) | 8 | 8 | 0 | 0 | 0 | 16 |
 | <a id="data-compatibility-and-modern-goals"></a>[Data, compatibility and modern goals](coverage/content-product.md) | 4 | 11 | 0 | 0 | 0 | 15 |
 | <a id="network-play"></a>[Network play](coverage/network.md) | 0 | 0 | 0 | 8 | 0 | 8 |
-| **Total** | **86** | **96** | **0** | **9** | **0** | **191** |
+| **Total** | **87** | **95** | **0** | **9** | **0** | **191** |
 
 This is the number of requirements by status, not a percentage of game completeness: the requirements differ in size.
 
@@ -58,7 +58,7 @@ As of **2026-12-23**, main `9e70655`. This is an overview by line of work, not a
 | Character (FR-CHAR-*) | Creation, pre-made heroes, sheet, advancement, auto-level schemes, all skills, backgrounds, Fate Points | epic [#4048](https://github.com/Simarglok/arcanum-steamwoven/issues/4048) | Speed and overload do not change the walk; no body animation for skills, lock-picking, stealing, pickup and healing; the background effects "speaks like an idiot", dark sight and the Educator's teaching |
 | Combat (FR-COMBAT-*) | Real-time and turn-based combat, melee, shots, throws, boomerangs, grenades, critical effects, death, blood, decay, the kill log | epic [#3532](https://github.com/Simarglok/arcanum-steamwoven/issues/3532) | Fast Turn Based; a gun or bow does not repeat its shot; the hero's wounds from spells, fire and traps are not in the log |
 | Magic and technology (FR-MAGIC-*) | All spell component types the data uses, summons, teleport, item spells, mana stores, saved spells, schematics and the assembled products | epic [#3533](https://github.com/Simarglok/arcanum-steamwoven/issues/3533) | Spells make no sound; the casting effect of an NPC is not drawn; a refused teleport answers with an English project text |
-| Items and economy (FR-ITEM-*) | Inventory, containers, piles, keys, barter, gambling, repair, identify, restock, theft, trap devices | epic [#3534](https://github.com/Simarglok/arcanum-steamwoven/issues/3534) | Ground traps the hero lays never fire; a merchant does not speak its own trade lines; a follower's keys do not open a door for the hero; the hero's coins cannot be planted or dragged to a loot holder; the "Read" button is free in a round |
+| Items and economy (FR-ITEM-*) | Inventory, containers, piles, keys, barter, gambling, repair, identify, restock, theft, trap devices | epic [#3534](https://github.com/Simarglok/arcanum-steamwoven/issues/3534) | A merchant does not speak its own trade lines; a follower's keys do not open a door for the hero; the hero's coins cannot be planted or dragged to a loot holder; the "Read" button is free in a round |
 | Dialogs and scripts (FR-DIALOG-*, FR-SCRIPT-*) | All dialog codes and reply markers; no installed script line is outside its host's set; quests, rumours, journal, newspaper | epics [#4147](https://github.com/Simarglok/arcanum-steamwoven/issues/4147), [#4210](https://github.com/Simarglok/arcanum-steamwoven/issues/4210), [#4341](https://github.com/Simarglok/arcanum-steamwoven/issues/4341); unreached cases parked in [#4718](https://github.com/Simarglok/arcanum-steamwoven/issues/4718) | A reply that takes an item a follower holds does nothing |
 | NPCs and party (FR-AI-*, FR-SOCIAL-*) | Day and night, beds, wandering, generators, encounters, combat AI, guards, companions with orders, menu and loyalty | epic [#3531](https://github.com/Simarglok/arcanum-steamwoven/issues/3531) | A reputation that opens a faction does not change who attacks the hero; an NPC does not jump through a window or heal another with an item; an attack order on a door does nothing |
 | Travel and movement (FR-NAV-*, FR-TRAVEL-*, FR-RUNTIME-*) | Pathfinding, approaches, map transitions, the world map, sleep and random encounters | epic [#4049](https://github.com/Simarglok/arcanum-steamwoven/issues/4049) | No music on a journey |

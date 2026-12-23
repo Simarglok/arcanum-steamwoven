@@ -52,6 +52,8 @@ public interface IHeroCastLive
     uint? MissileArt(int spell);
     /// <summary>The cast eye candy added on the hero at <paramref name="now"/> and a second animation of the same clips from 0 ms for the dry run that gives the table its waits.</summary>
     (CastEyeCandyAnimation Shown, CastEyeCandyAnimation Probe) StartEyeCandy(int run, int spell, long now);
+    /// <summary>ARC-MAGIC-5457 (0x429F00, ledger ES1): the play's start asks for the cast eye candy's sound on the hero (not a restored goal's).</summary>
+    void PlayCastSound(int spell);
     /// <summary>The missile launch from the hero's tile (false: not launched, the run not taken).</summary>
     bool LaunchMissile(SessionSpellCaster caster, HeroCastGoal goal, uint art, long now);
     void PlaySecondaryEyeCandy(int spell, int run);
@@ -261,6 +263,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
         goal.StartMs = now;
         // ARC-MAGIC-019: before the cast eye candy is added the target is checked again (0x429F00 → 0x456A90); a failure releases at once (nothing begins, MG41) and the goal ends through the end step.
         if (owner.QuerySpellRuns()[run] is { } awaiting && !goal.Caster.TargetStillValid(awaiting)) { goal.TargetFailedAtStart = true; TargetFailedAtStart++; return new(false); }
+        live.PlayCastSound(goal.Spell);
         var (animation, probe) = live.StartEyeCandy(run, goal.Spell, now);
         goal.Animation = animation;
         if (animation.Immediate) return new(false);

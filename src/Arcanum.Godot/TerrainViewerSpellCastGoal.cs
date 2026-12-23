@@ -36,6 +36,7 @@ public partial class TerrainViewerApp
         }
 
         public bool LaunchMissile(SessionSpellCaster caster, HeroCastGoal goal, uint art, long now) => app.LaunchSpellMissile(caster, goal, art);
+        public void PlayCastSound(int spell) => app.EyeCandyHostNow()?.CastSound(SessionSpellCaster.Hero, spell);
         public void PlaySecondaryEyeCandy(int spell, int run) =>
             app.PlayEyeCandy(SessionSpellCaster.Hero, SpellEyeCandyRules.EntryIndex(spell, SpellEyeCandyRules.SecondaryCast), run);
         public void RemoveCastEyeCandy(int run) => app._eyeCandies.RemoveAll(e => e.Run == run);

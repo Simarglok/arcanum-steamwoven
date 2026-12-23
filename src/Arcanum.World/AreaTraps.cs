@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Objects;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
@@ -142,14 +143,19 @@ public sealed class AreaTraps
     private readonly Func<AreaTrapEffects?> _effects;
     private readonly Func<AreaObjectRecord, int>? _light;
     private readonly Dictionary<(long X, long Y), List<AreaObjectRecord>> _trapObjects = [];
+    private readonly Func<Func<int, Arcanum.Data.Characters.PrototypeFile>?>? _prototypes;
+    // The rows of the laid markers met so far, by entity (a marker never changes its cell or its prototype).
+    private readonly Dictionary<string, AreaObjectRecord> _markers = new(StringComparer.Ordinal);
 
     /// <param name="shown">The shown map's rows (its snapshot's): its trap objects (type 17) in snapshot order are the ones a step meets.</param>
     /// <param name="gone">Whether the session destroyed or switched off a row (a removed trap object is destroyed).</param>
     /// <param name="effects">The cast host's side now, or null while there is none.</param>
     /// <param name="light">ARC-WORLD-1149 (FR-LIGHT-011): the light level 0..255 at a trap object's cell for the spot roll's darkness term; null: full light.</param>
+    /// <param name="prototypes">ARC-TECHNOLOGY-5459: the module's prototype reader now (null while there is none), which a laid marker's row takes its fields from (its trap difficulty).</param>
     public AreaTraps(GameSessionOwner session, AreaUseScriptHost host, IEnumerable<AreaObjectRecord> shown, Func<AreaObjectRecord, bool> gone,
-        Func<AreaTrapEffects?> effects, Func<AreaObjectRecord, int>? light = null)
+        Func<AreaTrapEffects?> effects, Func<AreaObjectRecord, int>? light = null, Func<Func<int, Arcanum.Data.Characters.PrototypeFile>?>? prototypes = null)
     {
+        _prototypes = prototypes;
         _light = light;
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _host = host ?? throw new ArgumentNullException(nameof(host));
@@ -164,9 +170,41 @@ public sealed class AreaTraps
             }
     }
 
-    /// <summary>The shown map's trap objects on the tile that the session has not destroyed or switched off, in snapshot order.</summary>
-    public IReadOnlyList<AreaObjectRecord> TrapObjectsOn(CellCoord cell) =>
-        _trapObjects.TryGetValue((cell.X, cell.Y), out var list) ? list.Where(row => !_gone(row)).ToArray() : [];
+    /// <summary>The shown map's trap objects on the tile that the session has not destroyed or switched off, in snapshot order, then the script trap marker the hero laid there (ARC-TECHNOLOGY-5459, ledger LT1:
+    /// it is a trap object like the map's own, so every walker, spot and disarm rule meets it; a tile with a trap object takes no marker, IA13).</summary>
+    public IReadOnlyList<AreaObjectRecord> TrapObjectsOn(CellCoord cell)
+    {
+        var map = new SessionMapId(_host.ShownMap);
+        var laid = _session.QueryScriptTrapMarkers(map, cell);
+        AreaObjectRecord[] own = _trapObjects.TryGetValue((cell.X, cell.Y), out var list) ? list.Where(row => !_gone(row)).ToArray() : [];
+        return laid.Count == 0 ? own : [.. own, .. laid.Select(MarkerRow)];
+    }
+
+    /// <summary>ARC-TECHNOLOGY-5459: the row of the laid script trap marker <paramref name="entity"/> that still stands on the shown map, or null for any other entity.</summary>
+    public AreaObjectRecord? LaidMarker(string entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        return _session.QueryScriptTrapMarker(new SessionMapId(_host.ShownMap), entity) is { } marker && TrapObjectsOn(marker.Cell).FirstOrDefault(row => AreaUseScriptHost.EntityId(row) == entity) is { } row ? row : null;
+    }
+
+    private AreaObjectRecord MarkerRow(SessionCreatedObject marker)
+    {
+        if (_markers.TryGetValue(marker.Entity, out var known)) return known;
+        var read = _prototypes?.Invoke();
+        var row = CreatedObjectRows.TrapMarker(read, marker.Prototype, marker.Entity, marker.Map.RuntimeMap, marker.Cell.X, marker.Cell.Y);
+        // Kept once the prototype could be read (the module's reader may come after the first question).
+        if (read is not null || _prototypes is null) _markers[marker.Entity] = row;
+        return row;
+    }
+
+    // ARC-TECHNOLOGY-5459 (0x4BC220, 0x43CCA0): a marker whose trap is removed is a destroyed object: the created scenery goes, after the effect that may still ask where it stood.
+    private void EndMarker(AreaObjectRecord row, bool removed)
+    {
+        if (!removed || row.Key.SourceSha256 != CreatedObjectRows.MarkerSource) return;
+        var entity = AreaUseScriptHost.EntityId(row);
+        _session.DestroyCreatedObject(_session.Version, entity);
+        _markers.Remove(entity);
+    }
 
     /// <summary>
     /// The PC uses the object (0x441980 through the object entry point, TT7): null when it carries no trap now or no cast host is there;
@@ -361,6 +399,7 @@ public sealed class AreaTraps
         AreaScriptedUse? script = null;
         if (roll.Disarm is { Outcome: TrapDisarm.Sprung, Run: null })
             script = _host.RunTrapScript(row, _host.Pc, _session.Rules.Scripts);
+        EndMarker(row, roll.Disarm?.State.Removed == true);
         return new(row, roll, effect, device) { Script = script };
     }
 
@@ -401,6 +440,7 @@ public sealed class AreaTraps
         AreaScriptedUse? script = null;
         if (roll.Disarm is { Outcome: TrapDisarm.Sprung, Run: null })
             script = _host.RunTrapScript(row, new ScrObjectRef(row.Key.RuntimeMap, follower), _session.Rules.Scripts);
+        EndMarker(row, roll.Disarm?.State.Removed == true);
         return new(row, roll, effect, device) { Script = script };
     }
 
@@ -428,7 +468,8 @@ public sealed class AreaTraps
             ? _session.RollHeroSpotTrap(_session.Version, trapped, baseline, effects.PlayerSpellFlags, LightAt(row)).Spotted
             : walker.Spot is { } spot && _session.RollNpcSpotTrap(_session.Version, spot, trapped, baseline, effects.PlayerSpellFlags, LightAt(row)).Spotted);
         var result = _session.TriggerTrap(_session.Version, trapped, baseline, observer, cause, spotted, cause == SessionTrapCause.Step ? moverFlags : 0);
-        if (result.Outcome != SessionTrapOutcome.Fired || result.Run is not { Effect: not NativeTrapEffect.None } run) return new(row, cause, result, null);
-        return new(row, cause, result, apply(row, run, baseline.Counters, result.State.ObjectFlags));
+        var effect = result.Outcome == SessionTrapOutcome.Fired && result.Run is { Effect: not NativeTrapEffect.None } run ? apply(row, run, baseline.Counters, result.State.ObjectFlags) : null;
+        EndMarker(row, result.State.Removed);
+        return new(row, cause, result, effect);
     }
 }

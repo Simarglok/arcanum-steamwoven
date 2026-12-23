@@ -10,6 +10,7 @@ src/Arcanum.Data/Magic/SpellEyeCandy.cs,Read,pending,
 src/Arcanum.Data/Messages/GeneratedDialogFiles.cs,NpcLineFile,pending,
 src/Arcanum.Data/Messages/GeneratedDialogFiles.cs,PcLineFile,pending,
 src/Arcanum.Data/Messages/GeneratedDialogFiles.cs,RunLength,pending,
+src/Arcanum.Data/Objects/CreatedObjectRows.cs,TrapMarker,exempt,reference
 src/Arcanum.Data/Traversal/AreaStepRules.cs,ParseEffect,pending,
 src/Arcanum.Data/Written/WrittenTexts.cs,Text,pending,
 src/Arcanum.Executable/Maps/MapAggregateBuilder.cs,ModuleGuidFromArchiveFooter,pending,
@@ -125,6 +126,7 @@ src/Arcanum.Godot/TerrainViewerEyeCandy.cs,PlayEyeCandy,pending,
 src/Arcanum.Godot/TerrainViewerEyeCandy.cs,RemoveEyeCandy,pending,
 src/Arcanum.Godot/TerrainViewerEyeCandy.cs,StartCastEyeCandy,pending,
 src/Arcanum.Godot/TerrainViewerEyeCandy.cs,SyncEyeCandyBodies,pending,
+src/Arcanum.Godot/TerrainViewerEyeCandySounds.cs,PlaySpellMissileSound,exempt,host
 src/Arcanum.Godot/TerrainViewerFollowerComments.cs,FollowerAttackComments,exempt,host
 src/Arcanum.Godot/TerrainViewerFollowerComments.cs,FollowerHurt,exempt,host
 src/Arcanum.Godot/TerrainViewerFollowerComments.cs,SayFollowerLine,exempt,host
@@ -993,9 +995,11 @@ src/Arcanum.World/AreaDropMap.cs,Path,pending,
 src/Arcanum.World/AreaDropMap.cs,Rotation,pending,
 src/Arcanum.World/AreaDropMap.cs,Step,pending,
 src/Arcanum.World/AreaEyeCandyHost.cs,EndHover,pending,
+src/Arcanum.World/AreaEyeCandyHost.cs,LoopSounds,exempt,reference
 src/Arcanum.World/AreaEyeCandyHost.cs,PlacesFree,pending,
 src/Arcanum.World/AreaEyeCandyHost.cs,Play,pending,
 src/Arcanum.World/AreaEyeCandyHost.cs,StartHover,pending,
+src/Arcanum.World/AreaEyeCandyHost.cs,TakeSoundCycles,exempt,reference
 src/Arcanum.World/AreaGreeting.cs,FactsFor,pending,
 src/Arcanum.World/AreaHeldThrow.cs,Lift,pending,
 src/Arcanum.World/AreaHeroAttackBack.cs,Respond,exempt,host

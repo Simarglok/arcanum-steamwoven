@@ -17,7 +17,7 @@ namespace Arcanum.TerrainViewer;
 // entries on their targets, each as an overlay goal run of its own (goals 45-48, 58, 59, 75, 76, ARC-DEV-143, AreaEyeCandyHost). Each part (foreground, background, underlay) is drawn as an
 // extra-art body at its object's tile: the background and the underlay right before the object, the foreground right after it
 // (the object's own draw order), additive when translucent, at the art id's scale. A play needs a free slot of each list it places
-// in (7 foreground, 7 background, 4 underlay per object, 0x4CCF70). A lit entry (Illuminate) also keeps a live light on its object while its run is shown (ARC-MAGIC-1229, TerrainViewerEyeCandyLight.cs). Not ready: sounds, tinting, turning a multi-rotation eye
+// in (7 foreground, 7 background, 4 underlay per object, 0x4CCF70). A lit entry (Illuminate) also keeps a live light on its object while its run is shown (ARC-MAGIC-1229, TerrainViewerEyeCandyLight.cs). The sounds are in TerrainViewerEyeCandySounds.cs (ARC-MAGIC-5457). Not ready: tinting, turning a multi-rotation eye
 // candy to its object's facing, the object's scale and offsets, the eye-candy callbacks into the spell run (the host counts them), the AGoal hover's raised body (the host keeps its offset).
 public partial class TerrainViewerApp
 {
@@ -142,6 +142,7 @@ public partial class TerrainViewerApp
         _eyeCandyHost?.LoseAll();
         _eyeCandyFacts.Clear();
         _eyeCandyHost = new(session, EyeCandyEntryOf, EyeCandyFactsOf, null, owner => _eyeCandies.Where(e => e.Object == owner && e.Shown).Select(e => e.Parts), FireBurnerFor(session), SavedOverlayLightSlots);
+        _eyeCandyHost.SoundKnown = EyeCandySoundKnown;
         // ARC-MAGIC-1280: the overlay runs a load restored (a maintained Illuminate) are the new host's own from its first step: their lights take their slots again.
         _eyeCandyHost.AdoptRestored();
         return _eyeCandyHost;
@@ -356,27 +357,12 @@ public partial class TerrainViewerApp
         return (cell.X, cell.Y, ranks.First, ranks.Second);
     }
 
-    // The weapon eye-candy entries whose sound the add played, for the self-test (entry, owner).
-    private protected readonly List<(int Entry, string Owner)> _weaponEyeCandySoundsForSelfTest = [];
-
     /// <summary>
     /// ARC-RENDER-1990, ARC-RENDER-2011 (the weapon effect's add): an entry of the weapon list added to <paramref name="owner"/> (the victim of a hit, the attacker of a begin or a swing), its art turned to <paramref name="rotation"/> (the attacker's
-    /// facing). The entry's sound plays on the owner's tile when the add took (the run started: the goal's begin plays it once) and also for an entry with no art (the add plays it before it answers 0); a refused add (no place, a duplicate past the limit)
-    /// plays none. A looping entry's sound loops in the original; here it plays once. True when a run holds the eye candy now.
+    /// facing). The entry's sound is the host's (<see cref="ProcessEyeCandySounds"/>): at the run's begin, or at once for an entry with no art; a refused add (no place, a duplicate past the limit) sounds nothing.
+    /// True when a run holds the eye candy now.
     /// </summary>
-    private bool WeaponEyeCandyAddNow(string owner, int entry, int limit, int rotation)
-    {
-        if (EyeCandyHostNow() is not { } host) return false;
-        var played = host.Play(owner, entry, 0, -1, null, limit, rotation);
-        if (_spellData?.WeaponEyeCandy?.At(EyeCandyEntryRef.IndexOf(entry)) is { Sound: >= 0 } shape && (played || shape.Art is null)
-            && _areaSession is { } session && EyeCandyCell(session, owner) is { } cell)
-        {
-            _weaponEyeCandySoundsForSelfTest.Add((entry, owner));
-            if (_weaponEyeCandySoundsForSelfTest.Count > 64) _weaponEyeCandySoundsForSelfTest.RemoveAt(0);
-            PlayCueAt(new Arcanum.Simulation.Sound.SoundCue(shape.Sound), cell.X, cell.Y, Arcanum.Presentation.Audio.PositionalSize.Large, "weapon eye candy");
-        }
-        return played;
-    }
+    private bool WeaponEyeCandyAddNow(string owner, int entry, int limit, int rotation) => EyeCandyHostNow()?.Play(owner, entry, 0, -1, null, limit, rotation) ?? false;
 
     /// <summary>Where an eye candy's object stands: the hero at its committed cell, an NPC or companion at its live cell.</summary>
     private protected CellCoord? EyeCandyCell(GameSessionOwner owner, string obj)

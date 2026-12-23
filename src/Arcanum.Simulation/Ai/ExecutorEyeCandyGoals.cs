@@ -10,7 +10,7 @@ public readonly record struct EyeCandyFacts(int Frames, int ActionFrame, int Pac
 
 /// <summary>
 /// ARC-DEV-143: what the overlay goals need of the world. An eye candy (goals 45–48, 58, 59, 75, 76) is an overlay run that any object owns beside its main run (priority 5, no interrupt, carried, GT67); the parts it shows are drawn from the run (the frame
-/// is on the goal, <see cref="GoalEyeCandy"/>), so placing and clearing the original's overlay fields is the run's presence. The hover (goal 44) raises and bobs the object's own pixel offset. The sound, the light, the tinting and the draw are the host's.
+/// is on the goal, <see cref="GoalEyeCandy"/>), so placing and clearing the original's overlay fields is the run's presence. The hover (goal 44) raises and bobs the object's own pixel offset. The light, the tinting and the draw are the host's.
 /// </summary>
 public interface IAiOverlayWorld : IAiFireWorld
 {
@@ -20,6 +20,8 @@ public interface IAiOverlayWorld : IAiFireWorld
     bool EyeCandyPlace(string owner, GoalFrame goal);
     /// <summary>A random number in <paramref name="low"/>..<paramref name="high"/>, both inclusive (0x4CEF00): the random start frame.</summary>
     int EyeCandyRandom(int low, int high);
+    /// <summary>ARC-MAGIC-5457 (0x431960, the end of every begin node): the parts were placed, so the entry's sound plays: once for a run that does not loop; a looping run's sound is started at its first begin, held, and its source moved to the owner at each later begin.</summary>
+    void EyeCandyBegun(string owner, GoalFrame goal);
     /// <summary>The callbacks of goals 47/48 (phase 3, Callback) and 58/59 (phase 4, EndCallback): 0x457000 resumes the magic-tech run named by <paramref name="tag"/>; nothing for tag −1 or a run that is gone.</summary>
     void EyeCandyCallback(string owner, int tag, int phase);
     /// <summary>The hover's step on the owner's pixel offset y (0x43EAF0): added to the object's own offset, so the offset stays when the run is ended from outside.</summary>
@@ -157,6 +159,7 @@ public static partial class AiExecutorRules
                     back = Math.Max(facts.BackgroundFrames - 1, 0);
                 }
                 var top = goal with { Flags = goal.Flags | GoalFrameFlags.Begun | GoalFrameFlags.OverlaysFound, RestMs = facts.PaceMs, EyeCandy = eye with { Frame = frame, BackgroundFrame = back } };
+                world.EyeCandyBegun(owner, top);
                 if (fire) return new(Move.Next, 5, Top: top);
                 return new(Move.Restart, Delay: endCallback ? 0 : facts.PaceMs, Top: top);
             }
