@@ -109,11 +109,10 @@ ARC-SCRIPT-5413 no record stops: damaged operations are read as the original's s
 
 | Finding | Count | Cause |
 | --- | ---: | --- |
-| `response-stops` ... `ExpertTeacherRefused` | 118 | Defect [#5409](https://github.com/Simarglok/arcanum-steamwoven/issues/5409): the refusal line of an expert teacher is not built |
 | `response-blocked` ... `jo` or `uw`, `UnsupportedOperation` or `InvalidOperation` | 48 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410): the forced join and unwait are not admitted |
 | `response-blocked` ... `gf`, `lf`, `re` or `rp` as operation 1 to 3, `UnsupportedOperation` | 73 | Defect [#5411](https://github.com/Simarglok/arcanum-steamwoven/issues/5411): operations after a final line are not admitted |
 | `response-blocked` ... `TargetUnsupported` with no operation | 25 | Defect [#5412](https://github.com/Simarglok/arcanum-steamwoven/issues/5412): a final line that is a generated insult line |
-| `response-blocked` 1000:305 | 1 | Data: the quest reply `Q:1001` names a record its file does not have; the original reads an unset record there (0x416C10 ignores the lookup's answer), so it stays blocked |
+| `response-blocked` 1000:305 | 1 | Limit of the walk: the quest reply `Q:1001` shows the record 306 behind it, which the walk leaves out when it opens a response alone; the talk itself offers it |
 | `response-not-shown` `u:12` | 5 | As the original: the repair service reply is never offered (ledger DSV1, DSV2) |
 | `effect-refused` `ReputationCommand Skipped` | 20 | Data: a reputation number the session does not hold; recorded as skipped and the talk goes on ([dialog runtime](../scripting/dialog-conversation-runtime.md)) |
 | `script-refused` 1311:32, 1311:35, 1311:47 | 3 | Data: script 1311 opens dialog node 0 (line 18), which its file does not have |

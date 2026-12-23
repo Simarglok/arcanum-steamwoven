@@ -11,6 +11,7 @@ count script-resumes|10868
 count chosen-to-AtFrontier|118
 count chosen-to-AwaitingSelection|25500
 count chosen-to-BarterWindow|280
+count chosen-to-Failed|1
 count chosen-to-ItemIdentifyWindow|26
 count chosen-to-ItemRepairWindow|59
 count chosen-to-NpcFinalLine|2413
