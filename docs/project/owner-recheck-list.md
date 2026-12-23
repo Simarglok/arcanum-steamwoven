@@ -1800,9 +1800,9 @@ With HD on, the doll view of the body, the victim or the merchant has the origin
 
 ## ARC-UI-5442 — the counter signs beside the hero's doll in the loot, steal and barter windows (2026-12-23)
 
-With HD on and the hero's doll shown, the wood under the doll no longer covers the left edge of the five signs (gold and ammunition) and of the arrange button's picture row.
+With HD on and the hero's doll shown, the wood under the doll ends where the original's does and no longer covers four more columns of the five signs (gold and ammunition) and of the arrange button's picture row. The original's doll also hides the outermost left columns of some signs, so they are not as wide as with the bag shown.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
-| 1 | With HD on, open a container or a body, press the hero's doll button (top right) and look at the column of signs right of the doll. | Every sign and the picture row below them stand whole, as with the bag shown; the brass curl of the doll's frame is whole too. | open |
+| 1 | With HD on, open a container or a body, press the hero's doll button (top right) and look at the column of signs right of the doll. | The coins, the bullets, the battery and the pot are whole up to the brass frame's curl, the quiver and the picture row lose only their leftmost edge; the brass curl of the doll's frame is whole. | open |
 | 2 | Do the same while pickpocketing and in a merchant's barter window. | The same as in step 1. | open |

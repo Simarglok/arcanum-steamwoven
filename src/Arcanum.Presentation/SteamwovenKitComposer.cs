@@ -276,7 +276,7 @@ public static class SteamwovenKitTable
     public const int HeroDollLeft = 361, HeroDollRight = 702;
 
     /// <summary>ARC-UI-5442: the window unit where the hero's doll cover ends: art 341 is opaque in every row up to column 697, and its last four columns (698 to 701) hold only the doll frame's right curl. The kit's cover is
-    /// plain wood 341.7 units wide, so it is cut here and leaves the left edge of the counter signs and of the arrange legend; the curl is the doll frame's own part (to <see cref="HeroDollRight"/>).</summary>
+    /// plain wood 341.7 units wide, so it is cut here and the counter signs and the arrange legend show the original's columns; the curl is the doll frame's own part (to <see cref="HeroDollRight"/>).</summary>
     public const int HeroDollCoverRight = 698;
 
     /// <summary>ARC-UI-5442: the width in units at which a kit cover laid for art <paramref name="art"/> at <paramref name="x"/> is drawn: the hero's doll cover ends at <see cref="HeroDollCoverRight"/>, every other one keeps its own width.</summary>

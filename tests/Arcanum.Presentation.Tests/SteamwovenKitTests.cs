@@ -1431,7 +1431,7 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual((AreaHeroDollToggle.Cover.X, AreaHeroDollToggle.Cover.X + 341), (SteamwovenKitTable.HeroDollLeft, SteamwovenKitTable.HeroDollRight));
     }
 
-    /// <summary>ARC-UI-5442: the kit's doll cover ends at x 698, where art 341's opaque columns end, so the counter signs and the arrange legend keep their left edge; the doll frame's curl and every other cover keep their width.</summary>
+    /// <summary>ARC-UI-5442: the kit's doll cover ends at x 698, where art 341's opaque columns end, so the counter signs and the arrange legend show the original's columns; the doll frame's curl and every other cover keep their width.</summary>
     [TestMethod]
     public void The_heros_doll_cover_ends_where_the_originals_opaque_art_does()
     {
