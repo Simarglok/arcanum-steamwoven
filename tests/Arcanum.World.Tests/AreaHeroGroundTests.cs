@@ -69,6 +69,26 @@ public sealed class AreaHeroGroundTests
         Assert.AreEqual(default, new AreaHeroGround(() => snapshot, () => (new AreaChart(1L << 40, 0, new(0, 0), "FAR"), new CellCoord(1, 1)), () => null).Read());
     }
 
+    // ARC-RENDER-3458: the load worker's indexes are the ones the read takes, and they do not keep their window alive either (they are held by the snapshot, in a static table).
+    [TestMethod]
+    public void The_indexes_made_ahead_belong_to_their_window_and_do_not_keep_it_alive()
+    {
+        var snapshot = PrepareAndForget();
+        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+        Assert.IsFalse(snapshot.IsAlive);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference PrepareAndForget()
+    {
+        using var fixture = new AreaOwnerFixture();
+        var snapshot = fixture.Owner.LoadStrict();
+        Assert.IsFalse(AreaHeroGround.IsPrepared(snapshot));
+        AreaHeroGround.Prepare(snapshot);
+        Assert.IsTrue(AreaHeroGround.IsPrepared(snapshot));
+        return new(snapshot);
+    }
+
     // ARC-DEV-398: the ground a session keeps across area reloads must not keep the window it last read: its indexes are the size of the whole terrain.
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static (AreaHeroGround Ground, WeakReference Snapshot) ReadOnceAndForget()

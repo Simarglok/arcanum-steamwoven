@@ -94,12 +94,13 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-RENDER-5115: the plan's visibility indexes are built on a worker before the publication needs them (see <see cref="AreaPlanIndexes"/>);
     /// ARC-RENDER-5116: so are the publication's coverage checks (see <see cref="AreaPublishCoverage"/>). A failing check is kept as the verdict and thrown by the publication.
-    /// ARC-RENDER-3458: and the parts the publication derives from the load alone (see <see cref="AreaPublishPrepared"/>), which come back with the result.</summary>
+    /// ARC-RENDER-3458: and the parts the publication derives from the load alone (see <see cref="AreaPublishPrepared"/>), which come back with the result,
+    /// and the hero's ground indexes (<see cref="AreaHeroGround"/>), which the first read of the hero's life asks for.</summary>
     private static Task<TerrainLoadResult> PrepareAreaPlanIndexesAsync(TerrainLoadResult result)
         => result.Area is { } area
             ? Task.Run(() =>
             {
-                AreaPlanIndexes.Prepare(area.Plan); AreaPublishCoverage.Prepare(area);
+                AreaPlanIndexes.Prepare(area.Plan); AreaPublishCoverage.Prepare(area); AreaHeroGround.Prepare(area.Snapshot);
                 using (PerfProbe.Span("load.prepared")) return result with { Prepared = AreaPublishPrepared.TryBuild(result) };
             })
             : Task.FromResult(result);
