@@ -349,6 +349,8 @@ public partial class TerrainViewerApp : Node
     {
         // ARC-RENDER-5117: the steps are timed (probe on only), each named for the call that follows it.
         using var lap = PerfProbe.Lap("clear");
+        // ARC-RENDER-5451: a window move draws the same hero on, so the textures of its body and of the fixed human (which every publication brings) stay uploaded.
+        var heroTextures = _streamSwapActive ? (_readyActorPlan?.Catalog.Values ?? []).Concat(_humanActorFrames ?? []).Select(frame => frame.TextureKey).ToArray() : null;
         lap.Step("lifecycle");
         RetireWorldLifecycle();
         lap.Step("session");
@@ -366,7 +368,7 @@ public partial class TerrainViewerApp : Node
         RetireSceneryArt();
         RetireTraitBodies();
         lap.Step("cache");
-        _cache.Clear();
+        if (heroTextures is null) _cache.Clear(); else _cache.ClearForWindowMove(heroTextures);
     }
 
     /// <summary>Sole failure publication route for normal loads and self-test injection.</summary>
