@@ -100,7 +100,7 @@ public partial class ViewerToolsApp
         finally
         {
             if (_hud is not null) _hud.Visible = hudWas;
-            ClearEyeCandy("the smoke stage ended");
+            _eyeCandyHost?.LoseAll(); ClearEyeCandy("the smoke stage ended");
             HeroRunsHost()?.LoseAll("SMOKE_WALKED_HERO_EYE_CANDY_END");
             _areaSmokeTime = (_areaSmokeTime + 19) / 20;
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; RestoreWorldTestTime(testTime);

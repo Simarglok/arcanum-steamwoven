@@ -65,6 +65,8 @@ public static class AreaObjectBreakHost
         }
         if (Interrupts(steps)) interrupt?.Invoke();
         if (steps.HasFlag(SessionObjectHostSteps.BustScript)) bust = host.RunBust(entity, byHero ? host.Pc : breaker is null ? null : host.BreakerRef(breaker), rules);
+        // ARC-TECHNOLOGY-5471: a laid trap marker the break destroyed is no object any more (the trap above still asked where it stood).
+        if (EndsRuns(steps)) traps?.EndBroken(row);
         return new(entity, trap, trapScript, bust);
     }
 }

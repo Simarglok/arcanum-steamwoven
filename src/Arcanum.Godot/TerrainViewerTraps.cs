@@ -78,7 +78,8 @@ public partial class TerrainViewerApp
 
     private void RunObjectBreakScripts(AreaObjectRecord row, SessionObjectHostSteps steps, bool byHero, bool ranged, string? breaker = null, Action? interrupt = null)
     {
-        if ((steps & (SessionObjectHostSteps.TrapFires | SessionObjectHostSteps.BustScript)) == 0) return;
+        // ARC-TECHNOLOGY-5471: a destroyed object goes through the break host too: a laid marker's created object ends there, its script a trap or not.
+        if ((steps & (SessionObjectHostSteps.TrapFires | SessionObjectHostSteps.BustScript | SessionObjectHostSteps.ObjectDestroyed)) == 0) return;
         if (_areaSession is not { } owner || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return;
         // While a trap or a script runs, the damage it deals only queues its hits (LogObjectHits stands off): the outer loop takes them, so the
         // depth stays one however a window and its BUST script chain (ODA3).

@@ -45,8 +45,8 @@ public static class AreaHeldThrow
 /// ARC-UI-063: the cursor while an item is held (ledger CU7): the lift and the refresh (0x573740, 0x5736E0) set the cursor art to the
 /// held item's inventory art (field 0x5D), lay the cursor art shown before it over that art (0x500160 with (2, 2)) and put the hot point
 /// at (2, 2) of the item art (0x5000F0); the cursor refresh 0x553990 leaves it while the item is held (CU1). The viewer draws the item art
-/// with its top-left corner <see cref="Offset"/> pixels up and left of the pointer and the cursor art over it with its own hot point on
-/// the pointer (PROJECT: the overlay's exact placement in 0x500160 was not read). Godot-free.
+/// with its top-left corner <see cref="Offset"/> pixels up and left of the pointer and the cursor art over it with its own top-left on the
+/// pointer (ARC-UI-5392: the overlay's place is (2, 2) of the item art, and the cursor art's own hot point is not used). Godot-free.
 /// </summary>
 public static class AreaHeldCursor
 {
@@ -57,7 +57,7 @@ public static class AreaHeldCursor
 
     /// <summary>
     /// The held cursor's image: the item art (<paramref name="itemRgba"/>, <paramref name="itemWidth"/> × <paramref name="itemHeight"/>,
-    /// RGBA8) at (−<see cref="Offset"/>, −<see cref="Offset"/>) from the pointer and <paramref name="cursor"/> over it with its hot point on
+    /// RGBA8) at (−<see cref="Offset"/>, −<see cref="Offset"/>) from the pointer and <paramref name="cursor"/> over it with its top-left on
     /// the pointer, in one image grown to hold both; its hot point is the pointer's place in it. Null when either is empty or the image
     /// would exceed <see cref="MaxSide"/>.
     /// </summary>
@@ -70,7 +70,7 @@ public static class AreaHeldCursor
         if (cursor.Width <= 0 || cursor.Height <= 0 || cursor.Rgba.Length != cursor.Width * cursor.Height * 4) return null;
         // Both corners relative to the pointer.
         var (itemX, itemY) = (-Offset, -Offset);
-        var (cursorX, cursorY) = (-cursor.HotX, -cursor.HotY);
+        var (cursorX, cursorY) = (0, 0);
         var left = Math.Min(itemX, cursorX);
         var top = Math.Min(itemY, cursorY);
         var right = Math.Max(itemX + itemWidth, cursorX + cursor.Width);

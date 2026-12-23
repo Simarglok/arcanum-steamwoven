@@ -99,7 +99,7 @@ public partial class TerrainViewerApp
     {
         if (_areaSession is not { } session || _readyMode != TerrainViewerMode.Area || _readyArea is null) return;
         if (SpellCasterNow() is null) return;
-        // ARC-RENDER-4885: a cast host built anew (map open, load) has lost the runs, so the carriers whose mark is recorded play again, once per host: a reference compare per frame.
+        // ARC-RENDER-4885: the runs of a map left have ended, so with a cast host built anew (map open, load) the carriers whose mark is recorded play again, once per host (a mark that still plays is not doubled): a reference compare per frame.
         if (!ReferenceEquals(_spottedRecalledFor, _spellCastMap)) { _spottedRecalledFor = _spellCastMap; RecallSpottedCarriers(session); }
         if (session.HasUnspottedCarriers) StopUnspottedCarrierEyeCandies(session);
         if (!session.HasSpottedCarriers) return; // the caster builds the cast list the object ids come from; a carrier waits for it

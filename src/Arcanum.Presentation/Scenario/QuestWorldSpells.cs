@@ -84,6 +84,8 @@ public sealed partial class QuestWorld
             placed: () => AreaSpellCasterHost.Placed(_ai, runtimeMap, CreatedCrittersForCast(), _bodies.Group),
             visitors: () => [.. _bodies.Group?.CastVisitors() ?? [], .. CreatedCrittersForCast().Select(made => (made.Made.Entity, made.Row))], held: id => Held().Contains(id),
             objects: row => ObjectTargetsNow()?.Target(owner, row.Key, trapped => Use.IsTrap(trapped) == true), dropMap: () => DropMap());
+        // ARC-TECHNOLOGY-5471: a laid trap marker takes damage as in the viewer; the kit runs no break steps (a hit's trap and the marker's end are the caller's, AreaObjectBreakHost).
+        map.LaidTrap = entity => TrapsOrNull()?.LaidTarget(entity);
         map.ParentOffset = id => _ai?.ShooterOffset(id) ?? (0, 0);
         var caster = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, Events,
             id => LentItemSpells.GetValueOrDefault(id) ?? Inventory.ItemSpells(owner, id, null, true) ?? Combat.NpcItemSpells(owner, id) ?? Combat.ContainerItemSpells(owner, id));

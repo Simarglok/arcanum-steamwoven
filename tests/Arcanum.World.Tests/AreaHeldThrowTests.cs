@@ -63,15 +63,15 @@ public sealed class AreaHeldThrowTests
     [TestMethod]
     public void TheCursorArtLiesOverTheItemArtTwoPixelsInside()
     {
-        // The gauntlet's hot point (0, 3): its top-left is 3 pixels above the pointer, one above the item art's top-left (2 up, 2 left).
+        // The cursor art's own hot point (the gauntlet's (0, 3)) is not used: its top-left is on the pointer, at (2, 2) of the item art.
         var cursor = new AreaInterfaceFrame(4, 5, Solid(4, 5, 200), 0, 3);
         var held = AreaHeldCursor.Compose(10, 8, Solid(10, 8, 50), cursor)!;
-        Assert.AreEqual((10, 9, 2, 3), (held.Width, held.Height, held.HotX, held.HotY));
-        CollectionAssert.AreEqual(new byte[] { 0, 0, 0, 0 }, Pixel(held, 0, 0), "above the item art, left of the cursor art: transparent");
-        CollectionAssert.AreEqual(new byte[] { 200, 0, 0, 255 }, Pixel(held, 2, 0), "the cursor art's top-left");
-        CollectionAssert.AreEqual(new byte[] { 50, 0, 0, 255 }, Pixel(held, 0, 1), "the item art's top-left");
-        CollectionAssert.AreEqual(new byte[] { 200, 0, 0, 255 }, Pixel(held, 5, 4), "the cursor art over the item art");
-        CollectionAssert.AreEqual(new byte[] { 50, 0, 0, 255 }, Pixel(held, 9, 8), "the item art's bottom-right");
+        Assert.AreEqual((10, 8, 2, 2), (held.Width, held.Height, held.HotX, held.HotY));
+        CollectionAssert.AreEqual(new byte[] { 50, 0, 0, 255 }, Pixel(held, 0, 0), "the item art's top-left");
+        CollectionAssert.AreEqual(new byte[] { 50, 0, 0, 255 }, Pixel(held, 1, 2), "left of the cursor art");
+        CollectionAssert.AreEqual(new byte[] { 200, 0, 0, 255 }, Pixel(held, 2, 2), "the cursor art's top-left, over the item art");
+        CollectionAssert.AreEqual(new byte[] { 200, 0, 0, 255 }, Pixel(held, 5, 6), "the cursor art's bottom-right");
+        CollectionAssert.AreEqual(new byte[] { 50, 0, 0, 255 }, Pixel(held, 9, 7), "the item art's bottom-right");
     }
 
     [TestMethod]

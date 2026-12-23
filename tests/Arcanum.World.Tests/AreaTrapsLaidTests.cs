@@ -29,7 +29,7 @@ public sealed partial class AreaTrapsTests
 
     private static SessionCreatedObject Lay(GameSessionOwner session, int script = 30004)
     {
-        var placed = session.PlaceScriptTrapDevice(session.Version, LaidDevice, new SessionMapId(1), LaidCell, null, new(script, 0, LaidCounters), 26001);
+        var placed = session.PlaceScriptTrapDevice(session.Version, LaidDevice, new SessionMapId(1), LaidCell, null, new(script, 0, LaidCounters), 26021);
         Assert.AreEqual(GameSessionDisposition.Changed, placed.Disposition, placed.Failure.ToString());
         return placed.Marker!;
     }
@@ -168,9 +168,9 @@ public sealed partial class AreaTrapsTests
     [TestMethod]
     public void A_marker_s_row_is_a_hidden_trap_object_named_by_its_session_entity()
     {
-        var row = CreatedObjectRows.TrapMarker(null, 26001, "scenery:7", 1, 50, 20);
+        var row = CreatedObjectRows.TrapMarker(null, 26021, "scenery:7", 1, 50, 20);
         Assert.AreEqual("scenery:7", AreaUseScriptHost.EntityId(row));
-        Assert.AreEqual((17, 26001, 50L, 20L), (row.Type, row.PrototypeNumber, row.WorldX, row.WorldY));
+        Assert.AreEqual((17, 26021, 50L, 20L), (row.Type, row.PrototypeNumber, row.WorldX, row.WorldY));
         Assert.AreEqual(TrapRules.DontDrawFlag, (int)row.EffectiveFields.Single(f => f.Slot == 18).Number! & TrapRules.DontDrawFlag);
         Assert.AreEqual(0, AreaTraps.TrapDifficulty(row));
     }

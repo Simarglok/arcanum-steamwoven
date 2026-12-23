@@ -125,7 +125,7 @@ public sealed class QuestScenarioItemAimRealDataTests
         Assert.IsTrue(session.QueryTrapDevices().Count == 0 && session.QueryCreatedObjects(mapId).Count == markers, "the fuse is spent and the marker destroyed");
         Assert.AreEqual(SpellCastAttemptOutcome.Started, casts[0].Outcome, "the record's cast at the tile started");
 
-        // 5. Two script trap devices on the same tile: the first arms a marker of its script's prototype (26000..26007), the second is refused with line 3 and stays.
+        // 5. Two script trap devices on the same tile: the first arms a marker of its script's prototype (26020..26027), the second is refused with line 3 and stays.
         var free = new SpellLocation(checked((uint)(spot.X + 1)), checked((uint)spot.Y));
         var first = world.Give(15100);
         aim.PlaceTrapDeviceUse(first, null, free);
@@ -134,7 +134,7 @@ public sealed class QuestScenarioItemAimRealDataTests
         if (armed!.Outcome == SessionScriptTrapOutcome.Armed)
         {
             var marker = armed.Marker!;
-            Assert.IsTrue(marker.Prototype is >= 26000 and <= 26007 && !world.Held().Contains(first), $"a marker of the script's prototype was made and the device spent: {marker.Prototype}");
+            Assert.IsTrue(marker.Prototype is >= 26020 and <= 26027 && !world.Held().Contains(first), $"a marker of the script's prototype was made and the device spent: {marker.Prototype}");
             Assert.IsTrue(session.QueryPlacedTrapScript(marker.Map, marker.Entity) is { Script: not 0 }, "the marker carries the script");
             Assert.AreEqual(1, session.QueryScriptTrapMarkers(marker.Map, new(spot.X + 1, spot.Y)).Count, "the session lists the marker on its tile");
         }
@@ -155,6 +155,56 @@ public sealed class QuestScenarioItemAimRealDataTests
         Assert.IsTrue(met is { Outcome: SessionTrapOutcome.Fired, Result.State.Removed: true }, met?.Describe());
         Assert.IsTrue(effect is { Killer: SessionSpellCaster.Hero, Victims: [{ Amount: >= 15 and <= 25 } hurt] } && hurt.Entity == victim, met!.Describe());
         Assert.IsTrue(session.QueryCreatedObject(laid.Entity) is null && traps.StepNpc(new(victim, false, null), laid.Cell) is null, "the marker is gone and the trap does not go off again");
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    public void Explosions_damage_a_laid_trap_until_it_goes_off_with_no_victim_and_is_gone()
+    {
+        if (Root() is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        using var world = QuestWorld.Open(root, Map, Town);
+        var session = world.Session;
+        var mapId = new SessionMapId(world.MapNumber);
+        world.StartAi();
+        world.UseSpells();
+        var caster = world.SpellCaster!;
+        var map = world.SpellCastMap;
+        // A tile no critter stands near, so the blasts reach the marker and the objects of the map only.
+        var spot = new CellCoord(world.HeroCell.X + 6, world.HeroCell.Y);
+        var device = world.Give(15100);
+        var placed = session.PlaceScriptTrapDevice(session.Version, device, mapId, spot, null, new(30001, 0, 0x0000_190F), 26021);
+        Assert.AreEqual(GameSessionDisposition.Changed, placed.Disposition, placed.Failure.ToString());
+        var marker = placed.Marker!.Entity;
+        var effects = new List<SessionTrapEffectResult>();
+        var traps = new AreaTraps(session, world.Use, world.Area.Snapshot.Objects, _ => false, () => new((_, _, _, _) => throw new InvalidOperationException("no triggerer"), 0)
+        {
+            ApplyWithoutTriggerer = (row, run, counters, flags) => { var effect = caster.ApplyTrapEffect(new(map.Id(row), null, run, counters, flags)); effects.Add(effect); return effect; },
+        });
+        var target = map.LaidTrap!(marker)!.Object!;
+        Assert.AreEqual((100, true, false), (target.Baseline.Points + target.Baseline.Adjustment, target.Baseline.Trapped, target.Baseline.HasDestroyedArt), "prototype 26021");
+
+        AreaObjectHit Blast(int record, bool breaks)
+        {
+            // Two tiles away: the marker is inside the radius of 2.
+            var (outcome, _) = caster.CastAtTileWithoutCaster(record, new((uint)spot.X + 2, (uint)spot.Y));
+            Assert.AreEqual(SpellCastAttemptOutcome.Started, outcome, $"record {record}");
+            AreaObjectHit? reached = null;
+            Assert.IsTrue(world.WaitUntil(() => { caster.ProcessEvents(); reached ??= map.TakeObjectHits().FirstOrDefault(hit => hit.Id == marker && hit.Hit.Broken == breaks); return reached is not null; }, 6000), $"record {record} reached the marker");
+            return reached!;
+        }
+
+        // Fireflash (15..45 fire, scaled; no resistance and no material reduction): the damage stays and the trap stays armed.
+        var fireflash = Blast(22, breaks: false);
+        Assert.IsTrue(fireflash.Hit is { Broken: false, Damage: > 0 and < 100 }, $"{fireflash.Hit}");
+        Assert.AreEqual(100 - fireflash.Hit.Damage, session.QueryObject(target).HitPoints);
+        Assert.AreEqual(1, session.QueryScriptTrapMarkers(mapId, spot).Count);
+        // Dynamite (5 to 20 fire, then 100 to 200 normal) breaks it: the script runs with no triggerer, and 30001 has no radius, so it hurts nobody; the marker is destroyed.
+        var dynamite = Blast(176, breaks: true);
+        Assert.AreEqual(ObjectBreak.Destroyed, dynamite.Hit.Break);
+        var ran = AreaObjectBreakHost.Run(world.Use, traps, map.Row(marker)!, dynamite.Host, false, false, session.Rules.Scripts, dynamite.Breaker);
+        Assert.IsTrue(ran is { Trap.Outcome: SessionTrapOutcome.Fired, Bust: null }, ran.Describe());
+        Assert.AreEqual(0, effects.Single().Victims.Count, "no triggerer, no victim");
+        Assert.IsNull(session.QueryCreatedObject(marker));
+        Assert.IsNull(traps.Step(spot));
     }
 
     [TestMethod, TestCategory("RealData")]
