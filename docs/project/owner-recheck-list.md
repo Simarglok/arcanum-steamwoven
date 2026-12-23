@@ -1716,6 +1716,14 @@ A refused join used to close the dialog window ([ledger RF1–RF3](../research/l
 | --- | --- | --- | --- |
 | 1 | At level 8 with charisma 8, take Vollinger's offer to join (with or without Virgil). | He says a line refusing, one reply is offered, and the talk goes on after it; he does not join. | open |
 
+## ARC-SCRIPT-5409 — a refused expert teacher keeps the talk going (2026-12-23)
+
+Asking a teacher for expert training with too low a skill used to stop the dialog ([ledger DS5](../research/ledger/skills.md#dialog-skill-gates-arc-skills-004)).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | With an apprentice skill below level 9, ask an expert teacher of that skill to teach you. | A line refusing is said, one reply is offered, and the talk goes on after it. | open |
+
 ## ARC-SCRIPT-2981 — a final line that joins or speaks another line (2026-12-16)
 
 Four replies were shown refused; their final line now runs ([ledger FLM4](../research/ledger/scripts.md#final-line-to-a-node-the-dlg-lacks-arc-script-2790)).

@@ -3,21 +3,21 @@ using Arcanum.Data;
 namespace Arcanum.Scripting.Dialog;
 
 /// <summary>
-/// ARC-SCRIPT-4639 (0x415BA0 cases 0xF and 0x15, 0x413A90, 0x4182D0): a refused JO or UW does not end the talk. The NPC says a line of the reason (its override
+/// ARC-SCRIPT-4639, ARC-SCRIPT-5409 (0x415BA0 cases 0xF, 0x15 and 0x22, 0x413A90, 0x4182D0): a refused JO, UW or ET does not end the talk. The NPC says a line of the reason (its override
 /// record 11999 + first / 100 first, else a pick of its generated file) and one generic PC reply (600..699) is offered, carrying the clicked reply's own response; the
-/// JO or UW node is not entered. The screen is a talk screen like the trainer's (<see cref="TrainerTalk"/>).
+/// JO, UW or ET node is not entered. The screen is a talk screen like the trainer's (<see cref="TrainerTalk"/>).
 /// </summary>
 public sealed partial class DialogConversation
 {
-    private sealed record JoinRefusal(int First, int Last, DialogOperationSource Source);
+    private sealed record TalkRefusal(int First, int Last, DialogOperationSource Source);
 
-    private JoinRefusal? _joinRefusal;
+    private TalkRefusal? _talkRefusal;
 
-    private void OpenRefusal(OfferPlan plan, JoinRefusal refusal)
+    private void OpenRefusal(OfferPlan plan, TalkRefusal refusal)
     {
         var record = plan.Reply.Record;
         var value = record.ResponseValue ?? 0;
-        // The reply's response was overwritten by the JO or UW node in the offer plan: it is planned again from the record.
+        // The reply's response was overwritten by the JO, UW or ET node in the offer plan: it is planned again from the record.
         var own = PlanFollow(value, CurrentNode, out var frontier, out var failure);
         if (own is null)
         {
