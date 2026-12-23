@@ -237,7 +237,7 @@ internal sealed class AdvancementDomain(SessionAutoLevelRules? rules)
         [
             .. hero.State.InnateSkills.Where(c => SkillRules.IsTech(c.Skill) == tech)
                 .Select(c => new SkillModifier(SkillRules.FamilyIndex(c.Skill), c.Operator, c.Value)),
-            .. changes.Where(c => c.Kind == kind).Select(c => new SkillModifier(c.Attribute, EffectDomain.Operator(c.Operator), c.Value)),
+            .. EffectDomain.Skills(changes, kind),
         ];
         return new([.. applied.SelectMany(effect => effect.Definition.Modifiers)], [.. Skills(EffectAttributeKind.BasicSkill, false)],
             [.. Skills(EffectAttributeKind.TechSkill, true)], effects.Maximum(EffectSpecial.MaxHitPoints, innate), effects.Maximum(EffectSpecial.MaxFatigue, innate),
