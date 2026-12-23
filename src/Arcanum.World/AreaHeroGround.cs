@@ -19,7 +19,9 @@ public sealed class AreaHeroGround
     // ARC-DEV-398: the two indexes live as long as their snapshot and no longer: they are the size of the window's terrain (tens of megabytes on a large map),
     // and a field holding the last indexed snapshot and its indexes kept a retired generation's whole window alive after a reload until the next hero read.
     private sealed record Index(Dictionary<(long X, long Y), uint> Art, Dictionary<(long X, long Y), int> Aptitude);
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<AreaSnapshot, Index> _indexes = new();
+    // ARC-RENDER-3458: shared by snapshot, so the load worker makes them before the publication's first read of the hero's life. An index holds numbers only, never a part of the snapshot:
+    // a value that reached the key's generation would keep it alive.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AreaSnapshot, Index> Indexes = new();
 
     /// <param name="snapshot">The shown area's snapshot now (null: none shown).</param>
     /// <param name="hero">The hero's committed chart cell with the chart that places it in the world now (null: none): a chart cell is relative to the map's chart origin, the snapshot's tiles and
@@ -32,11 +34,21 @@ public sealed class AreaHeroGround
         _tiles = tiles ?? throw new ArgumentNullException(nameof(tiles));
     }
 
+    /// <summary>Makes the indexes of <paramref name="snapshot"/> on the calling (worker) thread; a repeated call makes nothing.</summary>
+    public static void Prepare(AreaSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        _ = Indexes.GetValue(snapshot, Build);
+    }
+
+    /// <summary>Whether the indexes of <paramref name="snapshot"/> are made (tests).</summary>
+    internal static bool IsPrepared(AreaSnapshot snapshot) => Indexes.TryGetValue(snapshot, out _);
+
     /// <summary>The ground at the hero's cell now (the session's <see cref="GameSessionOwner.HeroGround"/>).</summary>
     public SessionHeroGround Read()
     {
         if (_snapshot() is not { } snapshot || _hero() is not { } hero || WorldCell(hero.Chart, hero.Cell) is not { } cell) return default;
-        var index = _indexes.GetValue(snapshot, Build);
+        var index = Indexes.GetValue(snapshot, Build);
         return Resolve(cell, index.Aptitude, index.Art, _tiles());
     }
 

@@ -71,7 +71,7 @@ public partial class TerrainViewerApp
         var maps = new List<AreaInventoryMap>();
         foreach (var (name, snapshot, mapSteps) in sources)
         {
-            var build = AreaInventoryMap.Build(snapshot, mapSteps);
+            var build = (ReferenceEquals(snapshot, area.Snapshot) ? PreparedFor(area)?.TakeInventory() : null) ?? AreaInventoryMap.Build(snapshot, mapSteps);
             GD.Print($"ARC-UI-004 inventory-seed map={snapshot.RuntimeMap} status={build.Status} detail={build.Detail}");
             if (build.Map is null) { _inventoryStatus = $"inventory: unavailable ({name} {build.Status})"; return; }
             maps.Add(build.Map);

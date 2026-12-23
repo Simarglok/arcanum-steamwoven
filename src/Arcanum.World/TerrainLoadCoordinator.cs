@@ -35,6 +35,8 @@ public sealed record TerrainLoadResult(long Generation, TerrainScenePlan Plan, I
     /// <summary>Whole-core T0 step evidence of a crash-site-area load; the bounded cardinal snapshot stays WORLD-only.</summary>
     public AreaStepSnapshot? AreaStepSnapshot { get; init; }
     public AreaLoadResult? Area { get; init; }
+    /// <summary>ARC-RENDER-3458: the parts of the area's publication the load worker made ahead (<see cref="AreaPublishPrepared"/>); null when none were, and the publication makes them.</summary>
+    public AreaPublishPrepared? Prepared { get; init; }
     /// <summary>ARC-WORLD-009: the cave map loaded with the area when its object file is given.</summary>
     public AreaCaveLoad? Cave { get; init; }
     /// <summary>ARC-WORLD-027: the pre-made hero the session starts as (ready), when <c>--hero</c> is given.</summary>
