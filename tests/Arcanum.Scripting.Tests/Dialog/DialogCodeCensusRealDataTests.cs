@@ -173,12 +173,11 @@ public sealed class DialogCodeCensusRealDataTests
         // 13210 / 3434 / 3047 and 4825 / 386 / 348, 10431 blocked fields). A later slice that admits a code lowers
         // its stops; it then updates these numbers and the DCX1 row in docs/research/ledger/scripts.md in the same change.
         // ARC-SCRIPT-4639: a local flag after JO or UW is admitted (Player actions 16463 / 181 before). The Player conditions read 15467 / 45 on main before that change (15448 / 64 was stale).
-        // ARC-SCRIPT-5413: damaged operations read as the original scans them, so every condition and NPC action parses; the 121 Player actions left stop at a form that is no
-        // damage: jo or uw with a first operand (#5410) and an operation after a transfer (#5411).
-        // ARC-SCRIPT-5411: gf, lf, rp and re behind a final line are admitted (73 fields); the 48 left are the jo and uw of #5410.
+        // ARC-SCRIPT-5413: damaged operations read as the original scans them, so every condition and NPC action parses; the Player actions all parse too since
+        // ARC-SCRIPT-5410 (48 with a forced jo or uw) and ARC-SCRIPT-5411 (73 with gf, lf, rp or re behind a final line).
         Assert.AreEqual(709, dlgFiles);
         CollectionAssert.AreEqual(
-            new[] { (15512, 15512, 0, 0), (2716, 0, 0, 0), (16644, 16596, 48, 0), (5211, 5211, 0, 0) },
+            new[] { (15512, 15512, 0, 0), (2716, 0, 0, 0), (16644, 16644, 0, 0), (5211, 5211, 0, 0) },
             FieldKinds.Select(k => (tallies[k].Fields, tallies[k].Whole, tallies[k].Stopped, tallies[k].StopOutside.Values.Sum())).ToArray());
         Assert.AreEqual((2715, 1), (tallies["NpcCondition"].Numeric, tallies["NpcCondition"].Textual));
         // ARC-DEV-230: no code of the original's tables is outside the subset any more, and a code the tables do not have stops nothing (DSC2).

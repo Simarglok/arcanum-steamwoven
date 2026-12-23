@@ -46,11 +46,11 @@ public sealed class DialogWalkTests
     public void A_record_that_stops_is_told_apart_from_the_responses_that_lead_to_it_and_the_watchdog_names_it()
     {
         // Record 10's reply has a condition outside the grammar's domains; the talk opened there fails before its window.
-        var report = Walk("{1}{n}{n}{}{}{}{}{2}{a}{}{1}{}{10}{}{3}{b}{}{1}{}{0}{jo 1 1}{10}{m}{m}{}{}{}{}{11}{c}{}{1}{in -2147483648}{0}{}");
+        var report = Walk("{1}{n}{n}{}{}{}{}{2}{a}{}{1}{}{10}{}{3}{b}{}{1}{}{0}{re >5}{10}{m}{m}{}{}{}{}{11}{c}{}{1}{in -2147483648}{0}{}");
 
         CollectionAssert.AreEqual(new[] { "1500:10 InvalidOperation at 11 Condition 0 in" }, Findings(report, "record-stops"));
         CollectionAssert.AreEqual(new[] { "1500:2 to 10" }, Findings(report, "response-target-stops"));
-        CollectionAssert.AreEqual(new[] { "1500:3 UnsupportedOperation at 3 Action 0 jo" }, Findings(report, "response-blocked"));
+        CollectionAssert.AreEqual(new[] { "1500:3 UnsupportedOperation at 3 Action 0 re" }, Findings(report, "response-blocked"));
         CollectionAssert.AreEqual(new[] { "1500:10:dialog-without-node fail x1" }, Findings(report, "watchdog"));
     }
 

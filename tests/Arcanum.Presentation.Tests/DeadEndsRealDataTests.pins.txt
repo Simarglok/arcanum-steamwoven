@@ -10,7 +10,7 @@ count dialog-records-exit-only-on-condition|542
 count quest-only-read|1
 count quest-state-never-written|17
 count dialog-no-way-out|0
-count dialog-no-way-out-steamwoven|4
+count dialog-no-way-out-steamwoven|0
 quest-only-read 1066|dlg 1305
 quest-state-never-written 1006:3|scr 1010
 quest-state-never-written 1007:3|scr 1010
@@ -29,7 +29,3 @@ quest-state-never-written 1129:6|dlg 1762
 quest-state-never-written 1134:1|dlg 1894
 quest-state-never-written 1137:5+|dlg 1941
 quest-state-never-written 1138:3|scr 2340
-dialog-no-way-out-steamwoven 1066:919|all; #5410 blocks 920/921
-dialog-no-way-out-steamwoven 1270:103|all; #5410 blocks 104/105
-dialog-no-way-out-steamwoven 1352:250|IQ 5-20; #5410 blocks 251/252
-dialog-no-way-out-steamwoven 1352:262|IQ 5-20; #5410 blocks 263/264

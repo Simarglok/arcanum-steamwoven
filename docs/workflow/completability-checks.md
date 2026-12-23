@@ -102,7 +102,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 - **Files.** All 709, with the data fixes of the Steamwoven mode; `-unnamed` marks a file no script's name leads to.
 - **Log watchdog.** The flow's log lines of each talk go to the game's `SessionWatchdog`, one per talk.
 
-Result: 709 files, 15291 records opened, 39472 responses of which 39418 were chosen, 26298 effects tried of which 20 were refused, no watchdog hit. The other 54 responses cannot be chosen: 49 are blocked and 5 are never shown. Since
+Result: 709 files, 15291 records opened, 39472 responses of which 39466 were chosen, 26364 effects tried of which 20 were refused, no watchdog hit. The other 6 responses cannot be chosen: 1 is blocked and 5 are never shown. Since
 ARC-SCRIPT-5413 no record stops: damaged operations are read as the original's scanner reads them ([DSC1–DSC7](../research/ledger/scripts.md#damaged-dialog-operations-arc-script-5413)). Since
 ARC-SCRIPT-5411 the operations behind a final line run ([FLT1–FLT3](../research/ledger/scripts.md#operations-behind-a-final-line-arc-script-5411)).
 
@@ -111,7 +111,6 @@ ARC-SCRIPT-5411 the operations behind a final line run ([FLT1–FLT3](../researc
 | Finding | Count | Cause |
 | --- | ---: | --- |
 | `response-stops` 1718:66 | 1 | Data slip of the original, [#5426](https://github.com/Simarglok/arcanum-steamwoven/issues/5426): the reply asks for an expert teacher, and its own response, which the reply after the refusal follows, is a Player record (73, its twin has 72) |
-| `response-blocked` ... `jo` or `uw`, `UnsupportedOperation` or `InvalidOperation` | 48 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410): the forced join and unwait are not admitted |
 | `response-blocked` 1000:305 | 1 | Limit of the walk: the quest reply `Q:1001` shows the record 306 behind it, which the walk leaves out when it opens a response alone; the talk itself offers it |
 | `response-not-shown` `u:12` | 5 | As the original: the repair service reply is never offered (ledger DSV1, DSV2) |
 | `effect-refused` `ReputationCommand Skipped` | 20 | Data: a reputation number the session does not hold; recorded as skipped and the talk goes on ([dialog runtime](../scripting/dialog-conversation-runtime.md)) |
@@ -141,7 +140,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 
 The count `dialog-records-exit-only-on-condition` is no finding: in these records some hero stays as long as the conditions of the replies answer against them. Whether they can is not checked.
 
-Result: 151 quests read, 155 written; 1 quest only read, 17 states never written, 0 records without a way out in the data, 4 without one in Steamwoven.
+Result: 151 quests read, 155 written; 1 quest only read, 17 states never written, 0 records without a way out in the data and none without one in Steamwoven.
 
 | Finding | Verdict |
 | --- | --- |
@@ -151,7 +150,6 @@ Result: 151 quests read, 155 written; 1 quest only read, 17 states never written
 | 1041:3, 1138:3 | Data: the quest has no "achieved" step; the setters give 1, 2, 4 and 6 |
 | 1118:6, 1125:6, 1126:6, 1127:6, 1129:6 | Data: no setter botches the quest |
 | 1112:5, 1114:5, 1137:5+ | Data: "completed by another" needs the shared state completed before the hero completes the quest, and no script does that for these quests |
-| 4 records of 1066, 1270 and 1352 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410) |
 
 A test that never holds only keeps its own branch closed; the quest's other states are not affected.
 
