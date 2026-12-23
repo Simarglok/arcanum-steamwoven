@@ -103,7 +103,7 @@ public static class HeroBodyArt
                 }
                 var descriptor = new ActorDiagnosticResource(action, selector, entries[0].Ordinal, palette, 8, h.FramesPerGroup, h.FramesPerSecond)
                 {
-                    Stride = action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? Stride(metadata) : null,
+                    Stride = action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? GaitStride.Of(metadata) : null,
                     ActionFrame = Attacks(action) ? h.ActionFrame : 0,
                 };
                 if (descriptor.Stride is { IsValid: false }) throw Failure(TerrainViewerErrorCode.ActorMetadata, TerrainViewerFailureStage.ActorMetadata);
@@ -246,7 +246,7 @@ public static class HeroBodyArt
                         || (Attacks(action) && real && (h.ActionFrame < 0 || h.ActionFrame >= h.FramesPerGroup))) continue;
                     var descriptor = new ActorDiagnosticResource(action, real ? selector : own | 0xFu, entries[0].Ordinal, palette, 8, h.FramesPerGroup, h.FramesPerSecond)
                     {
-                        Stride = action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? Stride(metadata) : null,
+                        Stride = action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? GaitStride.Of(metadata) : null,
                         ActionFrame = Attacks(action) && real ? h.ActionFrame : 0,
                     };
                     if (descriptor.Stride is { IsValid: false }) continue;
@@ -268,23 +268,6 @@ public static class HeroBodyArt
     }
 
     private static bool Holds(ArtHeader header, int palette) => header.PalettePresenceWords.Count > palette && header.PalettePresenceWords[palette] != 0;
-
-    /// <summary>
-    /// The stride of a walk or run ART (research L7): the offsets of one cycle on an axis rotation (group 1) and on a diagonal
-    /// rotation (group 2), as positive pixels; <see cref="ActorDiagnosticProfile.HumanFixedArea"/>'s strides restate the same sums.
-    /// </summary>
-    public static GaitStride Stride(ArtMetadata metadata)
-    {
-        ArgumentNullException.ThrowIfNull(metadata);
-        (int X, int Y) Sum(int group)
-        {
-            var (x, y) = (0, 0);
-            for (var frame = 0; frame < metadata.Header.FramesPerGroup; frame++) { var row = metadata.GetFrame(group, frame); x += row.OffsetX; y += row.OffsetY; }
-            return (x, y);
-        }
-        var (axisX, axisY) = Sum(1); var (diagonal, _) = Sum(2);
-        return new(metadata.Header.FramesPerGroup, metadata.Header.FramesPerSecond, Math.Abs(axisX), Math.Abs(axisY), Math.Abs(diagonal));
-    }
 
     private static bool Attacks(ActorDiagnosticAction action) =>
         action is ActorDiagnosticAction.Attack or ActorDiagnosticAction.LowAttack or ActorDiagnosticAction.Throw;

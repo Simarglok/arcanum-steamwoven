@@ -135,6 +135,9 @@ public readonly record struct HeroBody(int Body, int Gender, int Armor = 0, int 
     /// body, 0x503EA0, for 1 or 2).</summary>
     public int GaitRateBonus => Body is 1 or 2 ? 4 : 0;
 
+    /// <summary>ARC-WORLD-5468: the same bonus of the body an art id names: a critter art's (class 2) body field; every other class has none (ledger HB2).</summary>
+    public static int RateBonusOf(uint art) => art >> 28 == 2 && ((art >> 24) & 7) is 1 or 2 ? 4 : 0;
+
     /// <summary>ARC-COMBAT-1741: the stunned animation (goal 57).</summary>
     public const uint StunnedAnimation = 23;
     /// <summary>ARC-RENDER-2539: the stealth walk's animation number (the gait function 0x42EDC0 picks it for a concealed critter below prowling expert).</summary>

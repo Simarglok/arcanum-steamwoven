@@ -50,6 +50,8 @@ public sealed class AreaBodyArt
         Animation = animation; Name = name; _bytes = bytes; _identity = identity; _palette = palette; _groups = header.PhysicalGroupCount;
         _view = bytes.Length - metadata.TrailingBytes;
         FramesPerGroup = header.FramesPerGroup; FramesPerSecond = header.FramesPerSecond; ActionFrame = header.ActionFrame;
+        // ARC-WORLD-5468: read once with the ART, so a step sums no offsets. The original adds only the offsets the frames have (0x43F7F0, 0x5031C0), so an ART without any walks on the spot there.
+        Stride = header.PhysicalGroupCount > 2 && GaitStride.Of(metadata) is { IsValid: true } stride ? stride : null;
         _digest = Digest(bytes);
     }
 
@@ -61,6 +63,8 @@ public sealed class AreaBodyArt
     public int FramesPerSecond { get; }
     /// <summary>ARC-RENDER-038: the ART's action frame (an attack's hit).</summary>
     public int ActionFrame { get; }
+    /// <summary>ARC-WORLD-5468: the way one cycle of this ART covers (research L7); null when its frames carry no offsets on an axis or a diagonal, or it has no such rotation.</summary>
+    public GaitStride? Stride { get; }
 
     /// <summary>The frame <paramref name="frame"/> (taken modulo the cycle) of facing <paramref name="octant"/>.</summary>
     public AreaBodyPose Pose(int octant, int frame)
@@ -104,6 +108,27 @@ public sealed record AreaBodyMoves(AreaBodyMoveStatus Status, AreaBodyArt? Stand
         ActorDiagnosticAction.Idle => Stand,
         _ => null,
     };
+
+    // One timing per set of strides and rate bonus, shared by every body that has them: a timing keeps its paces, so a step builds nothing.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(GaitStride Walk, GaitStride Run, GaitStride Sneak, int RateBonus), GaitTiming> Timings = new();
+
+    /// <summary>
+    /// ARC-WORLD-5468 (ledger WP1, WP5, HB2): the timing of a body drawn with these ARTs: the strides of its own walk, run and stealth walk, and 4 more frames a second for a dwarf or
+    /// halfling body (a critter art, class 2, of body 1 or 2; monster and unique NPC arts have no such bonus). A run or stealth ART the body lacks is the walk's at the gait's own rate, as it is drawn (MA1).
+    /// ARTs that did not read keep the human timing whole; an ART without a stride keeps the human's stride for its gait. The window jump keeps the human's time.
+    /// </summary>
+    /// <param name="rawArt">The art id the body is drawn from (<see cref="AreaVisualRecord.RawArt"/>).</param>
+    /// <param name="armedWalk">The walk ART with the weapon the critter shows now, drawn in place of <see cref="Walk"/>; null draws that.</param>
+    public GaitTiming Timing(uint rawArt, AreaBodyArt? armedWalk = null)
+    {
+        var human = GaitTiming.HumanFixed;
+        if (Status != AreaBodyMoveStatus.Ready || (armedWalk ?? Walk) is not { } drawn) return human;
+        var walk = drawn.Stride ?? human.Walk;
+        var run = Run is null ? walk : Run.Stride ?? human.Run;
+        var sneak = Sneak is null ? walk : Sneak.Stride ?? human.Sneak;
+        return Timings.GetOrAdd((walk, run, sneak, HeroBody.RateBonusOf(rawArt)), static key =>
+            new(key.Walk, key.Run, GaitTiming.BaseSpeed, ActorDiagnosticProfile.HumanFixedArea.Vault!.FramesPerGroup, ActorDiagnosticProfile.HumanFixedArea.Vault.RawFramesPerSecond, key.RateBonus, key.Sneak));
+    }
 }
 
 /// <summary>

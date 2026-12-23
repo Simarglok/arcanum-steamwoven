@@ -16,7 +16,6 @@ namespace Arcanum.Presentation.Scenario;
 public sealed partial class QuestWorld
 {
     private AreaTimedFidget? _fidgets;
-    private readonly Dictionary<(AreaEntryIdentity Entry, int Palette), AreaBodyMoves> _fidgetStands = [];
 
     /// <summary>
     /// Arms the fidgets. Call before <see cref="StartAi"/>; a load keeps them (only the AI host is built again, by StartAi). The hero gets its knockdown's ARTs, whose stand and stunned
@@ -77,11 +76,7 @@ public sealed partial class QuestWorld
         var shown = ai.ShownWeapon(entity);
         var stand = AreaBodyMoveArt.FidgetStand(ai.Movers.Of(entity) is not null || ai.InCombatMode(entity), shown.Weapon,
             () => AreaBodyMoveArt.LoadArmed(visual, path, AreaBodyMoveArt.Stand, shown.Weapon, shown.Shield),
-            () =>
-            {
-                if (!_fidgetStands.TryGetValue((visual.Entry, visual.RequestedPalette), out var moves)) _fidgetStands[(visual.Entry, visual.RequestedPalette)] = moves = AreaBodyMoveArt.Load(visual, path);
-                return moves.Stand;
-            });
+            () => BodyMovesOf(visual).Stand);
         return stand is null ? null : new(stand.FramesPerGroup, stand.FramesPerSecond);
     }
 

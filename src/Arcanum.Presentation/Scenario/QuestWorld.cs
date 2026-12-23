@@ -405,6 +405,7 @@ public sealed partial class QuestWorld : IDisposable
         public AreaPcOverlay Overlay => world.PcOverlay;
         public Arcanum.Data.Characters.AiParameterTable? Parameters => world._companions?.Table;
         public bool HumanTiming => true;
+        public GaitTiming? BodyTiming(string entity) => world.BodyTiming(entity);
         public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? NpcSheet => world._npcSheet;
         public AreaScriptHooks Hooks => world.ScriptHooks;
     }
@@ -606,5 +607,5 @@ public sealed partial class QuestWorld : IDisposable
         return outcome;
     }
 
-    public void Dispose() { ScrRefusalRecord.Shared.Added -= _refused; _extraArt?.Dispose(); _stack.Dispose(); }
+    public void Dispose() { ScrRefusalRecord.Shared.Added -= _refused; _extraArt?.Dispose(); _bodyArchives.Dispose(); _stack.Dispose(); }
 }
