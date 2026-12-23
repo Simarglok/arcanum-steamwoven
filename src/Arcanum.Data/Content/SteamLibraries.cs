@@ -60,24 +60,29 @@ public static class SteamLibraries
     /// full local path is passed over. The folders are not checked to be game folders.</summary>
     public static IReadOnlyList<string> GameFolders(string? steamFolder, string? bottle = null)
     {
-        if (!Local(steamFolder)) return [];
         var found = new List<string>();
-        Add(steamFolder);
-        foreach (var path in ReadList(Path.Combine(steamFolder!, "steamapps", ListFile)).Paths)
-            Add(bottle is null ? path : InBottle(bottle, path));
-        return found.AsReadOnly();
-
-        void Add(string? library)
+        foreach (var library in Folders(steamFolder, bottle))
         {
-            if (!Local(library)) return;
             try
             {
-                var game = Path.Combine([library!, .. GameParts]);
+                var game = Path.Combine([library, .. GameParts]);
                 // The depot keeps the game in its own Arcanum subfolder (ARC-DEV-3522).
                 if (Directory.Exists(game)) found.Add(GameFolderLocator.GameSubfolder(game));
             }
             catch (Exception error) when (PathFailure(error)) { }
         }
+        return found.AsReadOnly();
+    }
+
+    /// <summary>The Steam folder itself, then the libraries its list names, as paths of this machine (existing or not), under the same
+    /// rules as <see cref="GameFolders"/>; empty when <paramref name="steamFolder"/> is no full local path.</summary>
+    public static IReadOnlyList<string> Folders(string? steamFolder, string? bottle = null)
+    {
+        if (!Local(steamFolder)) return [];
+        var folders = new List<string> { steamFolder! };
+        foreach (var path in ReadList(Path.Combine(steamFolder!, "steamapps", ListFile)).Paths)
+            if ((bottle is null ? path : InBottle(bottle, path)) is { } library && Local(library)) folders.Add(library);
+        return folders.AsReadOnly();
     }
 
     /// <summary>Reads the library list <paramref name="file"/>.</summary>
