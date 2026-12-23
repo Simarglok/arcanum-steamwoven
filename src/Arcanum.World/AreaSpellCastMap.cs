@@ -6,6 +6,7 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Traps;
 using Arcanum.Simulation;
 
 namespace Arcanum.World;
@@ -144,7 +145,23 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     public string? IdOf(AreaObjectKey key)
     {
         SyncVisitors();
-        return _keys.GetValueOrDefault(key);
+        return _keys.GetValueOrDefault(key) ?? LaidTrapOfKey?.Invoke(key);
+    }
+
+    /// <summary>ARC-TECHNOLOGY-5471 (ledger LT6): the damage target of a laid trap marker that still stands, by its session entity (<see cref="AreaTraps.LaidTarget"/>), or null for any other object. Null: no marker takes damage.</summary>
+    public Func<string, AreaObjectAttackTarget?>? LaidTrap { get; set; }
+
+    /// <summary>ARC-TECHNOLOGY-5471: the session entity of the laid trap marker drawn under a key of the view's own, so a cast's pixel pick finds it; null for any other key.</summary>
+    public Func<AreaObjectKey, string?>? LaidTrapOfKey { get; set; }
+
+    // The rows of the markers a damage reached: the host reads the row of a hit after the break destroyed its marker.
+    private readonly Dictionary<string, AreaObjectRecord> _laidRows = new(StringComparer.Ordinal);
+
+    private AreaObjectAttackTarget? Laid(string id)
+    {
+        if (SessionCreatedObject.KindOf(id) != SessionCreatedKind.Scenery || LaidTrap?.Invoke(id) is not { } laid) return null;
+        _laidRows[id] = laid.Row;
+        return laid;
     }
 
     /// <summary>
@@ -165,7 +182,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     public AreaObjectRecord? Row(string id)
     {
         SyncVisitors();
-        return _rows.GetValueOrDefault(id ?? throw new ArgumentNullException(nameof(id)));
+        return _rows.GetValueOrDefault(id ?? throw new ArgumentNullException(nameof(id))) ?? Laid(id)?.Row ?? _laidRows.GetValueOrDefault(id);
     }
 
     /// <summary>The map location of a cell.</summary>
@@ -189,7 +206,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     // ARC-TECHNOLOGY-5459: a laid trap marker by its session entity (the trapped object of a firing): a trap object on its cell.
     private SpellTargetObject? TrapMarker(string id) =>
         _session.QueryScriptTrapMarker(new SessionMapId(_map), id) is { } marker
-            ? new(id, Arcanum.Simulation.Traps.TrapDeviceRules.ObjectTypeTrap, Location(marker.Cell), HitPoints: 1) : null;
+            ? new(id, TrapDeviceRules.ObjectTypeTrap, Location(marker.Cell), HitPoints: 1) : null;
 
     // ARC-MAGIC-2556: a junk pile the session made is a container object on its cell (JP1: created from prototype 3043 on the tile), no row of the map's data: the cast host's item lookup
     // places an item of its loot window at it (the item is an object in its holder's inventory, at the holder's location).
@@ -575,7 +592,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     private int LockFlagsNow(string id) => Openable(id) is { } openable ? _session.QueryOpenable(openable.Openable, openable.Baseline).Flags : 0;
 
     private SessionObjectTarget? ObjectTarget(string id) =>
-        _objects is not null && _rows.TryGetValue(id, out var row) && row.Type is not (NpcType or PcType) ? _objects(row)?.Object : null;
+        _objects is not null && _rows.TryGetValue(id, out var row) && row.Type is not (NpcType or PcType) ? _objects(row)?.Object : Laid(id)?.Object;
 
     // ---- facts ----
 
@@ -598,6 +615,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         var location = new SpellLocation(checked((uint)cell.X), checked((uint)cell.Y));
         // ARC-SCRIPT-1360: an NPC the data stores off and a heartbeat switched on is no longer off; the gone set (the session's change over the data's) names the NPCs that are.
         var objectFlags = (row.Type == NpcType ? Flags(row, ObjectFlagsSlot) & ~OffFlag : Flags(row, ObjectFlagsSlot)) | (_gone(row.Key) ? DestroyedOrOff : 0);
+        // ARC-TECHNOLOGY-5471 (0x4BC090, 0x4F2D20, ledger LT6): a trap object's spotted mark clears the don't-draw flag its data stores, so a spell or an explosion reaches it like any drawn object.
+        if (row.Type == TrapDeviceRules.ObjectTypeTrap && _session.TrapSpotRecorded(AreaUseScriptHost.Trapped(row))) objectFlags &= ~SpellTargetObject.DontDraw;
         if (row.Type == NpcType && Critter(id) is { } npc && _session.QueryLife(npc.Combat.Target).View is { } life)
             return new(id, NpcType, location, objectFlags, npc.SpellFlags, npc.CritterFlags, npc.CritterFlags2, life.Status.HitPoints,
                 life.Record.State.HitPointDamage, Poison: life.Record.State.PoisonLevel,
