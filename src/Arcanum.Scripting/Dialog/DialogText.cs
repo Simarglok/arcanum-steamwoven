@@ -16,7 +16,6 @@ public enum DialogTextFailureKind
     None,
     ControlCharacter,
     UndefinedByte,
-    UnterminatedToken,
     UnsupportedToken,
     TextLimitExceeded,
 }
@@ -106,7 +105,8 @@ internal static class DialogText
             var end = text.IndexOf('@', start + 1);
             if (end < 0)
             {
-                return DialogTextFailureKind.UnterminatedToken;
+                // A lone '@' (an e-mail address) is text; the original's substitution (0x416B00) writes through a null pointer there, a crash fixed in both modes (DSC6).
+                return DialogTextFailureKind.None;
             }
             var token = text.AsSpan(start + 1, end - start - 1);
             if (!token.Equals("pcname", StringComparison.OrdinalIgnoreCase) &&
@@ -152,12 +152,12 @@ internal static class DialogText
         while (true)
         {
             var start = text.IndexOf('@', index);
-            if (start < 0)
+            var end = start < 0 ? -1 : text.IndexOf('@', start + 1);
+            if (end < 0)
             {
                 builder.Append(text, index, text.Length - index);
                 return builder.ToString();
             }
-            var end = text.IndexOf('@', start + 1);
             builder.Append(text, index, start - index);
             var token = text.AsSpan(start + 1, end - start - 1);
             builder.Append(token.Equals("pcname", StringComparison.OrdinalIgnoreCase) ? names.PcName : names.NpcName);

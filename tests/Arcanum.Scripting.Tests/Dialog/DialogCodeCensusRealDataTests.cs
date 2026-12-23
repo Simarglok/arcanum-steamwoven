@@ -173,15 +173,15 @@ public sealed class DialogCodeCensusRealDataTests
         // 13210 / 3434 / 3047 and 4825 / 386 / 348, 10431 blocked fields). A later slice that admits a code lowers
         // its stops; it then updates these numbers and the DCX1 row in docs/research/ledger/scripts.md in the same change.
         // ARC-SCRIPT-4639: a local flag after JO or UW is admitted (Player actions 16463 / 181 before). The Player conditions read 15467 / 45 on main before that change (15448 / 64 was stale).
+        // ARC-SCRIPT-5413: damaged operations read as the original scans them, so every condition and NPC action parses; the 121 Player actions left stop at a form that is no
+        // damage: jo or uw with a first operand (#5410) and an operation after a transfer (#5411).
         Assert.AreEqual(709, dlgFiles);
         CollectionAssert.AreEqual(
-            new[] { (15512, 15467, 45, 11), (2716, 0, 0, 0), (16644, 16481, 163, 8), (5211, 5204, 7, 1) },
+            new[] { (15512, 15512, 0, 0), (2716, 0, 0, 0), (16644, 16523, 121, 0), (5211, 5211, 0, 0) },
             FieldKinds.Select(k => (tallies[k].Fields, tallies[k].Whole, tallies[k].Stopped, tallies[k].StopOutside.Values.Sum())).ToArray());
         Assert.AreEqual((2715, 1), (tallies["NpcCondition"].Numeric, tallies["NpcCondition"].Textual));
-        // ARC-DEV-230: no code of the original's tables is outside the subset any more; the 23 fields that still stop on a code are held by codes the tables do not have ($2 $5 BE MM ST in
-        // conditions, MA TA in a Player action, AD in an NPC line: damaged data the original fails or ends on, DS1).
-        Assert.AreEqual((23, 23), (remaining.Count, remaining.Count - released));
-        Assert.AreEqual(0, tallies.Values.SelectMany(t => t.StopOutside.Keys).Count(code => code is not ("$2" or "$5" or "BE" or "MM" or "ST" or "MA" or "TA" or "AD")), "an outside stop is a code of the tables");
+        // ARC-DEV-230: no code of the original's tables is outside the subset any more, and a code the tables do not have stops nothing (DSC2).
+        Assert.AreEqual((0, 0), (remaining.Count, released));
         // ARC-DEV-230: every installed np (17 Player replies, 4 NPC lines, 6 files; one is written without an operand) and or action (4 NPC lines, 1 file) parses; none stops at a form or outside the subset.
         Assert.AreEqual((17, 4, 4, 0, 0), (tallies["PlayerAction"].FieldsWith["NP"], tallies["NpcAction"].FieldsWith["NP"], tallies["NpcAction"].FieldsWith["OR"],
             new[] { "NP", "OR" }.Sum(code => tallies["PlayerAction"].StopOutside.GetValueOrDefault(code) + tallies["NpcAction"].StopOutside.GetValueOrDefault(code)),
@@ -198,11 +198,11 @@ public sealed class DialogCodeCensusRealDataTests
         Assert.AreEqual((0, 0), (new[] { "PlayerCondition", "PlayerAction", "NpcAction" }.Sum(kind => tallies[kind].StopOutside.GetValueOrDefault("LC")),
             new[] { "PlayerCondition", "PlayerAction", "NpcAction" }.Sum(kind => tallies[kind].StopForm.GetValueOrDefault("LC"))));
         // ARC-DEV-195: the companion conditions and actions. Only two fo condition fields exist (wt appears in no installed condition); the wa, lv, so and sc actions (49, 83, 47 and 49
-        // fields, in replies and NPC lines) stop on nothing outside the subset; two sc fields stop at a form of the strict operand grammar.
+        // fields, in replies and NPC lines) stop on nothing outside the subset.
         Assert.AreEqual((2, 0, 0), (tallies["PlayerCondition"].FieldsWith["FO"], tallies["PlayerCondition"].StopOutside.GetValueOrDefault("FO"), tallies["PlayerCondition"].StopForm.GetValueOrDefault("FO")));
         Assert.IsFalse(tallies["PlayerCondition"].FieldsWith.ContainsKey("WT"));
         CollectionAssert.AreEqual(new[] { 49, 83, 47, 49 }, new[] { "WA", "LV", "SO", "SC" }.Select(code => tallies["PlayerAction"].FieldsWith.GetValueOrDefault(code) + tallies["NpcAction"].FieldsWith.GetValueOrDefault(code)).ToArray());
-        Assert.AreEqual((0, 2), (new[] { "WA", "LV", "SO", "SC" }.Sum(code => tallies["PlayerAction"].StopOutside.GetValueOrDefault(code) + tallies["NpcAction"].StopOutside.GetValueOrDefault(code)),
+        Assert.AreEqual((0, 0), (new[] { "WA", "LV", "SO", "SC" }.Sum(code => tallies["PlayerAction"].StopOutside.GetValueOrDefault(code) + tallies["NpcAction"].StopOutside.GetValueOrDefault(code)),
             new[] { "WA", "LV", "SO", "SC" }.Sum(code => tallies["PlayerAction"].StopForm.GetValueOrDefault(code) + tallies["NpcAction"].StopForm.GetValueOrDefault(code))));
         // ARC-DEV-199: every installed in action parses (the 383 Player and 223 NPC action fields; 328 Player action fields stopped at the non-negative form before); none stops at a form or outside the subset.
         Assert.AreEqual((383, 223, 0), (tallies["PlayerAction"].FieldsWith["IN"], tallies["NpcAction"].FieldsWith["IN"],
@@ -214,29 +214,25 @@ public sealed class DialogCodeCensusRealDataTests
         CollectionAssert.AreEqual(new[] { 478, 11, 31, 418, 88, 44, 69 },
             new[] { "CH", "PE", "AL", "MA", "TA", "LE", "NA" }.Select(code => tallies["PlayerCondition"].FieldsWith[code]).ToArray());
         Assert.AreEqual(0, new[] { "CH", "PE", "AL", "MA", "TA", "LE", "NA" }.Sum(code => tallies["PlayerCondition"].StopOutside.GetValueOrDefault(code) + tallies["PlayerCondition"].StopForm.GetValueOrDefault(code)));
-        // ARC-DEV-191: every installed ss, ar and ia parses but two ss fields, which stop at a form unrelated to the story state (a stray number and a second operand
-        // missing before a comma).
+        // ARC-DEV-191: every installed ss, ar and ia parses.
         Assert.AreEqual((703, 37, 238), (tallies["PlayerCondition"].FieldsWith["SS"], tallies["PlayerCondition"].FieldsWith["AR"], tallies["PlayerCondition"].FieldsWith["IA"]));
         Assert.AreEqual(0, new[] { "SS", "AR", "IA" }.Sum(code => tallies["PlayerCondition"].StopOutside.GetValueOrDefault(code)));
-        Assert.AreEqual(2, new[] { "SS", "AR", "IA" }.Sum(code => tallies["PlayerCondition"].StopForm.GetValueOrDefault(code)));
+        Assert.AreEqual(0, new[] { "SS", "AR", "IA" }.Sum(code => tallies["PlayerCondition"].StopForm.GetValueOrDefault(code)));
         Assert.AreEqual((102, 0, 0), (tallies["PlayerAction"].FieldsWith["SS"] + tallies["NpcAction"].FieldsWith["SS"],
             tallies["PlayerAction"].StopOutside.GetValueOrDefault("SS") + tallies["NpcAction"].StopOutside.GetValueOrDefault("SS"),
             tallies["PlayerAction"].StopForm.GetValueOrDefault("SS") + tallies["NpcAction"].StopForm.GetValueOrDefault("SS")));
-        // ARC-DEV-190: all 1,329 fields are Player replies (none in an NPC line); every installed combat action parses but one field, "co.fl N", whose "." is not a separator of the strict operand grammar
-        // (the source reads it as the end of the number and goes on).
+        // ARC-DEV-190: all 1,329 fields are Player replies (none in an NPC line); every installed combat action parses.
         Assert.AreEqual(0, tallies["NpcAction"].FieldsWith.GetValueOrDefault("CO"));
-        Assert.AreEqual((1329, 0, 1), (tallies["PlayerAction"].FieldsWith["CO"] + tallies["NpcAction"].FieldsWith.GetValueOrDefault("CO"),
+        Assert.AreEqual((1329, 0, 0), (tallies["PlayerAction"].FieldsWith["CO"] + tallies["NpcAction"].FieldsWith.GetValueOrDefault("CO"),
             tallies["PlayerAction"].StopOutside.GetValueOrDefault("CO") + tallies["NpcAction"].StopOutside.GetValueOrDefault("CO"),
             tallies["PlayerAction"].StopForm.GetValueOrDefault("CO") + tallies["NpcAction"].StopForm.GetValueOrDefault("CO")));
-        // ARC-DEV-180: every installed quest log condition parses but two fields, which stop at a form outside the strict operand grammar: a
-        // second operand missing before a stray number ("qa1043, 1lf3 0") and a "lf81 ," before the qb ("lf81 , lf9 1, lf10 1, qb1046 1").
+        // ARC-DEV-180: every installed quest log condition parses.
         Assert.AreEqual((1303, 528, 468), (tallies["PlayerCondition"].FieldsWith["QU"], tallies["PlayerCondition"].FieldsWith["QA"], tallies["PlayerCondition"].FieldsWith["QB"]));
         Assert.AreEqual(0, new[] { "QU", "QA", "QB" }.Sum(code => tallies["PlayerCondition"].StopOutside.GetValueOrDefault(code)));
-        Assert.AreEqual(1, new[] { "QU", "QA", "QB" }.Sum(code => tallies["PlayerCondition"].StopForm.GetValueOrDefault(code)));
-        // ARC-DEV-179: every installed money field parses but three: two fields with a sign cut off from its digits ("$$ - 500", which the source
-        // reads as 0) or an operand run into the next code ("$$-500qu1042 2"), forms outside the strict operand grammar.
+        Assert.AreEqual(0, new[] { "QU", "QA", "QB" }.Sum(code => tallies["PlayerCondition"].StopForm.GetValueOrDefault(code)));
+        // ARC-DEV-179: every installed money field parses.
         Assert.AreEqual((1576, 0, 0), (tallies["PlayerCondition"].FieldsWith["$$"], tallies["PlayerCondition"].StopOutside.GetValueOrDefault("$$"), tallies["PlayerCondition"].StopForm.GetValueOrDefault("$$")));
-        Assert.AreEqual((1388, 0, 3), (tallies["PlayerAction"].FieldsWith["$$"] + tallies["NpcAction"].FieldsWith["$$"],
+        Assert.AreEqual((1388, 0, 0), (tallies["PlayerAction"].FieldsWith["$$"] + tallies["NpcAction"].FieldsWith["$$"],
             tallies["PlayerAction"].StopOutside.GetValueOrDefault("$$") + tallies["NpcAction"].StopOutside.GetValueOrDefault("$$"),
             tallies["PlayerAction"].StopForm.GetValueOrDefault("$$") + tallies["NpcAction"].StopForm.GetValueOrDefault("$$")));
         foreach (var kind in FieldKinds)
