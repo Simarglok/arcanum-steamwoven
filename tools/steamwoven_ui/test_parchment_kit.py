@@ -39,13 +39,23 @@ def at(image: pngio.Image, x: int, y: int) -> tuple[int, int, int, int]:
 
 class AlphaTests(unittest.TestCase):
     def test_the_alpha_is_the_ring_united_with_the_corner_triangles(self) -> None:
-        self.assertEqual(pk.coverage(0, 0), 1.0)                       # the very corner: a triangle
-        self.assertEqual(pk.coverage(W - 1, H - 1), 1.0)
+        self.assertEqual(pk.coverage(5, 5), 1.0)                       # a corner lamp, a unit and a half in
+        self.assertEqual(pk.coverage(W - 6, H - 6), 1.0)
         self.assertEqual(pk.coverage(W // 2, H // 2), 1.0)             # inside the ring
         self.assertEqual(pk.coverage(W // 2, 1), 1.0)                  # the ring reaches the middle of the top ...
         self.assertEqual(pk.coverage(W // 2, H - 2), 1.0)              # ... and of the bottom
         self.assertEqual(pk.coverage(W - 1, H // 2), 0.0)              # beside the ring at the middle of a side: old wood, clear
         self.assertEqual(pk.coverage(0, H // 2), 0.0)
+
+    def test_the_outermost_unit_of_the_frame_is_old_wood_and_clear(self) -> None:
+        """ARC-UI-5368: opaque, it drew a dark rectangle around the oval; the ring alone may reach into it."""
+        def in_ring(x: int, y: int) -> bool:
+            return ((x + 0.5 - pk.CENTRE[0]) / (pk.RING[0] + 1)) ** 2 + ((y + 0.5 - pk.CENTRE[1]) / (pk.RING[1] + 1)) ** 2 <= 1.0
+        rim = [(x, y) for y in range(H) for x in range(W) if (x < 3 or y < 3 or x >= W - 3 or y >= H - 3) and not in_ring(x, y)]
+        self.assertGreater(len(rim), 1000)
+        self.assertEqual({pk.coverage(x, y) for x, y in rim}, {0.0})
+        for x, y in ((5, 5), (W - 6, 5), (5, H - 6), (W - 6, H - 6)):  # and the four lamps inside it stay
+            self.assertEqual(pk.coverage(x, y), 1.0)
 
     def test_between_the_ring_and_a_corner_there_is_old_wood_that_is_clear(self) -> None:
         gaps = [(x, y) for y in range(H) for x in range(W) if pk.coverage(x, y) == 0.0]
@@ -53,7 +63,9 @@ class AlphaTests(unittest.TestCase):
         for x, y in gaps:                                              # a clear pixel is clear of both: outside the ring, inside the corner ellipse
             px, py = x + 0.5 - pk.CENTRE[0], y + 0.5 - pk.CENTRE[1]
             self.assertGreater((px / pk.RING[0]) ** 2 + (py / pk.RING[1]) ** 2, 0.97)
-            self.assertLess((px / pk.CORNER[0]) ** 2 + (py / pk.CORNER[1]) ** 2, 1.03)
+            x0, y0, x1, y1 = (v * pk.MASTER[i % 2] / pk.UNITS[i % 2] for i, v in enumerate(pk.LAMP_BOX))
+            if x0 + 1 <= x < x1 - 1 and y0 + 1 <= y < y1 - 1:           # ... or in the frame's outermost unit
+                self.assertLess((px / pk.CORNER[0]) ** 2 + (py / pk.CORNER[1]) ** 2, 1.03)
 
     def test_the_edges_are_anti_aliased_and_the_plane_has_one_value_per_pixel(self) -> None:
         plane = pk.alpha_plane()
@@ -80,7 +92,8 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(a, 255, ident)
                 for got, want in zip((r, g, b), colour_of(pk.pack_name(ident))):
                     self.assertAlmostEqual(got, want, delta=2, msg=ident)   # the frame's colour (a flat frame stays flat through the resampling)
-                self.assertEqual(at(image, 0, 0)[3], 255, ident)
+                self.assertEqual(at(image, 5, 5)[3], 255, ident)
+                self.assertEqual(at(image, 0, 0), (0, 0, 0, 0), ident)            # the outermost unit: old wood too
                 self.assertEqual(at(image, W - 1, H // 2), (0, 0, 0, 0), ident)   # old wood: clear, stored as 0 0 0 0
 
     def test_only_builds_one_box(self) -> None:

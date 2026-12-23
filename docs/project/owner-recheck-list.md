@@ -1767,6 +1767,16 @@ With HD on, the two page arrows of the logbook and of a book are drawn from the 
 | 1 | With HD on, open the logbook (L) on a tab with at least three spreads, turn to the second spread and point at and press each arrow. | The arrows stand beside the title line with no text under them; hovering and pressing darkens the arrow and it does not move. | open |
 | 2 | With HD on, read a book of more than two pages, turn to the second spread and point at and press each arrow. | The same as in step 1, at the pages' outer corners. | open |
 
+## ARC-UI-5368 — the parchment boxes of the inventory, loot and barter windows (2026-12-23)
+
+With HD on, the oval Use, Drop and Gamble boxes are drawn from the kit: the window's wood shows between the brass ring and the four corner lamps and around them.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the inventory (I) and look at the hand and arrow ovals at the lower right. | No dark rectangle around an oval; four small unlit corner lamps stand on the wood. | open |
+| 2 | Drag an item of your own over each oval. | The parchment brightens and the four corners turn green; the dragged item stays over the oval. | open |
+| 3 | Barter with a merchant: look at the three ovals, then drag an item of the merchant's over the hand and the arrow. | No rectangle at rest; the corners turn red over the hand and the arrow. | open |
+
 ## ARC-UI-5240 — the hot key bar's lamp lights while Shift is held (2026-12-23)
 
 A Steamwoven addition (owner decision 2026-12-22): the original never lights this lamp.

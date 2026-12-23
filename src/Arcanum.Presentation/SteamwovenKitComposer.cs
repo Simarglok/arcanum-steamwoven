@@ -573,6 +573,17 @@ public static class SteamwovenKitTable
         [Hud.HotkeyBarRules.HexedRobesIcon] = new("plate.hexedrobesicon", 228, 228),
         [676] = new("plate.totalattack", 192, 258, EveryState: true),
         [677] = new("plate.totaldefens", 300, 258, EveryState: true),
+        // ARC-UI-5368 (#3205, parchment_kit.py): the parchment oval boxes of the inventory, loot and barter windows, 80 x 43 units: Use, Drop and Gamble at rest, lit under an item the box takes and refused. Each state is an art of
+        // its own, with one look. Outside the ring and the four corner lamps they are clear, so the window's own wood shows there; the art's frames are opaque and carry the old wood.
+        [AreaInventoryArtLayout.UseOffArt] = new("plate.use_box_off", 288, 156),
+        [AreaInventoryArtLayout.UseOnArt] = new("state.use_box_on", 288, 156),
+        [AreaLootArtLayout.UseRefusedArt] = new("state.use_box_ill", 288, 156),
+        [AreaInventoryArtLayout.DropOffArt] = new("plate.drop_off", 288, 156),
+        [AreaInventoryArtLayout.DropOnArt] = new("state.drop_on", 288, 156),
+        [AreaLootArtLayout.DropRefusedArt] = new("state.drop_ill", 288, 156),
+        [AreaBarterArtLayout.GambleOffArt] = new("plate.gamble_box_off", 288, 156),
+        [AreaBarterArtLayout.GambleOnArt] = new("state.gamble_box_on", 288, 156),
+        [AreaBarterArtLayout.GambleRefusedArt] = new("state.gamble_box_ill", 288, 156),
     };
 
     /// <summary>

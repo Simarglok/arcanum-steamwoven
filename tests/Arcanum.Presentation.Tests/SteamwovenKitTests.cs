@@ -710,7 +710,9 @@ public sealed class SteamwovenKitTests
         var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
         // ARC-UI-5253 (#3306): the seven hexed icons (one look) and the inventory's stat buttons 676 and 677; the original draws the trap button 289 nowhere, so it has no face.
         int[] icons = [791, 792, 793, 794, 795, 796, 797];
-        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        // ARC-UI-5368 (#3205): the parchment boxes, an art (and a part) for each state.
+        int[] boxes = [224, 225, 348, 342, 343, 347, 345, 344, 346];
+        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).Concat(boxes).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(289));
         CollectionAssert.AreEqual(new[] { "plate.totalattack", "plate.totaldefens" }, Arcanum.World.AreaStatHotSpots.ArtNumbers.Select(art => SteamwovenKitTable.FlatFaces[art].Part).ToArray());
         foreach (var id in new[] { "plate.totalattack_hover", "plate.totaldefens_hover" }) Assert.IsTrue(parts.ContainsKey(id), id);
@@ -720,7 +722,7 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), part.GetProperty("source_arts")[0].GetString(), spec.Part);
             Assert.AreEqual(spec.MasterWidth, part.GetProperty("size")[0].GetInt32(), spec.Part + " width");
             Assert.AreEqual(spec.MasterHeight, part.GetProperty("size")[1].GetInt32(), spec.Part + " height");
-            Assert.AreEqual(!icons.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon none");
+            Assert.AreEqual(!icons.Contains(art) && !boxes.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon or a box none");
         }
         Assert.IsTrue(parts.ContainsKey("plate.endturn_but_hover"));
         Assert.IsFalse(parts.ContainsKey("plate.fatebut_hover"));
@@ -799,6 +801,11 @@ public sealed class SteamwovenKitTests
         }
         // An icon has one look and needs no other.
         Assert.IsNotNull(SteamwovenKitComposer.FlatFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.hexedbowicon", 114, 114)]), 792));
+        // ARC-UI-5368: a box's three states are three arts, each drawn from its own part; one that is missing leaves that state on its art's own frame.
+        var boxes = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.use_box_off", 144, 78), new("state.use_box_on", 144, 78)]);
+        Assert.AreEqual("plate.use_box_off", SteamwovenKitComposer.FlatFace(boxes, 342)!.Idle.Id);
+        Assert.AreEqual("state.use_box_on", SteamwovenKitComposer.FlatFace(boxes, 343)!.Idle.Id);
+        Assert.IsNull(SteamwovenKitComposer.FlatFace(boxes, 347));
         // Without an idle face at the table's size the button keeps its art's own frame; an art outside the table has no face.
         Assert.IsNull(SteamwovenKitComposer.FlatFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.fatebut", 33, 25)]), 293));
         Assert.IsNull(SteamwovenKitComposer.FlatFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.fatebut_pressed", 33, 24)]), 293));

@@ -30,6 +30,7 @@ public partial class ViewerToolsApp
         OpenInventory(); await frames(6);
         require(InventoryOpen && _inventoryPanel is not null, $"[{tag}] the inventory opened for the stat buttons");
         await CheckKitStatButtonsAsync("inventory", tag, size, panel, _inventoryPanel!._area, frames, require, kitFaces);
+        await CheckKitOvalBoxesAsync("inventory", tag, size, panel, _inventoryPanel!._area, frames, require, kitFaces);
         EndInventory(); await frames(4);
 
         // The same message under the slots in every picture.

@@ -809,6 +809,7 @@ public partial class ViewerToolsApp
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-open", frames);
                 if (BigButtonsOn && size != default) await CheckKitLootTakeAllAsync(tag, size, panel, area, frames, require);
                 if (AreaStatHotSpots.HeroShown(area.LookMode, area.HeroDoll)) await CheckKitStatButtonsAsync("loot", tag, size, panel, area, frames, require, kitFaces: true);
+                await CheckKitOvalBoxesAsync("loot", tag, size, panel, area, frames, require, kitFaces: true);
                 // ARC-UI-3147: the fixture and grid parts are resident while the loot window is open and gone with it.
                 require(ResidentFixtureOrGrid().Count > 0, $"[{tag}] the open loot window holds its fixture and grid parts resident");
                 EndInventory();
@@ -1807,6 +1808,7 @@ public partial class ViewerToolsApp
                     RequireBarterHolderPlaces(tag, "barter window", follower: AreaBarterArtLayout.CycleShown(frame!.BarterFrame?.Background ?? AreaBarterArtLayout.BarterArt), require);
                     await CaptureHudAsync("steamwoven-" + tag + "-barter-window", frames);
                     await CaptureBarterCycleStatesAsync(tag, frames, require); // ARC-UI-4801
+                    await CheckKitOvalBoxesAsync("barter", tag, size, panel, frame!, frames, require, kitFaces: true);
                     // ARC-UI-4716: the follower's art 825 keeps the name's studs, takes no flat frame and draws its own plate with the two socket rings. The window is drawn again as the follower's, so the kit window and its parts follow.
                     if (_barterPanel!.ArtForSelfTest() is { Frame.Background: AreaBarterArtLayout.BarterArt } plain && _barterPanel!.View is { } barterShown)
                     {
