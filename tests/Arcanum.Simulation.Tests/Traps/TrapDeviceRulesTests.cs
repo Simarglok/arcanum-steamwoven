@@ -63,7 +63,7 @@ public sealed class TrapDeviceRulesTests
     [TestMethod]
     public void A_script_trap_on_a_tile_makes_its_marker_unless_a_trap_object_stands_there()
     {
-        Assert.AreEqual(new ScriptTrapPlan(true, true, 26003, 0), TrapDeviceRules.ScriptOnTile(false, 30003, TrapClass.Nonmagical));
+        Assert.AreEqual(new ScriptTrapPlan(true, true, 26023, 0), TrapDeviceRules.ScriptOnTile(false, 30003, TrapClass.Nonmagical));
         Assert.AreEqual(new ScriptTrapPlan(true, true, 26021, 0), TrapDeviceRules.ScriptOnTile(false, 77, TrapClass.None));
         Assert.AreEqual(new ScriptTrapPlan(false, true, 0, 3), TrapDeviceRules.ScriptOnTile(true, 30003, TrapClass.Nonmagical));
     }

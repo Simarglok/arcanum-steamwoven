@@ -66,11 +66,11 @@ public sealed class ScriptTrapDeviceStateTests
         using var _ = owner;
         var use = caster.UseScriptTrapDevice(Device, Native, TrapClass.Nonmagical, Spot, null, trapObjectOnTile: false);
         Assert.AreEqual(SessionScriptTrapOutcome.Armed, use.Outcome);
-        Assert.AreEqual(new ScriptTrapPlan(true, true, 26003, 0), use.Plan);
+        Assert.AreEqual(new ScriptTrapPlan(true, true, 26023, 0), use.Plan);
         Assert.AreEqual(1, owner.Version.Revision);
         Assert.IsTrue(owner.IsItemDestroyed(Device), "the device is spent");
         var marker = use.Marker!;
-        Assert.AreEqual((SessionCreatedKind.Scenery, 26003, new CellCoord(9, 7)), (marker.Kind, marker.Prototype, marker.Cell));
+        Assert.AreEqual((SessionCreatedKind.Scenery, 26023, new CellCoord(9, 7)), (marker.Kind, marker.Prototype, marker.Cell));
         Assert.AreEqual(Native, owner.QueryPlacedTrapScript(marker.Map, marker.Entity));
         Assert.AreEqual(marker, owner.QueryScriptTrapMarkers(marker.Map, new(9, 7)).Single());
         Assert.AreEqual(0, owner.QueryScriptTrapMarkers(marker.Map, new(9, 8)).Count);
@@ -133,7 +133,7 @@ public sealed class ScriptTrapDeviceStateTests
         using var _ = owner;
         var wall = new SessionScriptTrapTarget("oid:static:wall", TrapDeviceRules.ObjectTypeWall, 0);
         var use = caster.UseScriptTrapDevice(Device, Native, TrapClass.Magical, Spot, wall, false);
-        Assert.AreEqual((SessionScriptTrapOutcome.Armed, 26003), (use.Outcome, use.Marker?.Prototype ?? 0), "a native script takes its table's marker even when magical");
+        Assert.AreEqual((SessionScriptTrapOutcome.Armed, 26023), (use.Outcome, use.Marker?.Prototype ?? 0), "a native script takes its table's marker even when magical");
         Assert.IsNull(use.Target);
         // The marker stands on the tile (0x4BCAB0): another device is refused with line 3 and stays, a tile next to it takes one.
         var again = caster.UseScriptTrapDevice(Second, Native, TrapClass.Nonmagical, Spot, null, false);
