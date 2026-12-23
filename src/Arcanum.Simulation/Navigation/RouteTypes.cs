@@ -29,6 +29,11 @@ public interface IRouteStepSource
     /// pass critters (outside combat mode). Default no.</summary>
     bool GoalHoldsCritter(CellCoord goal) => false;
 
+    /// <summary>ARC-WORLD-5470 (ledger DC3, DC4, DC8): the cells whose trap this walker knows, read once per plan: a step onto one costs
+    /// <see cref="OriginalPathRequest.TrapCost"/> instead of 10 and ends the straight attempt, and is never refused. Null: none known.
+    /// A wrapping source must forward it.</summary>
+    IReadOnlySet<CellCoord>? KnownTraps => null;
+
     /// <summary>ARC-WORLD-073 (ledger LR5, 0x427110): whether the cell this step enters holds a living PC or NPC (the dead skipped),
     /// asked before a segment's last step. Default no.</summary>
     bool StepEntersCritter(CellCoord from, NeighborDirection direction) => false;

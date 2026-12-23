@@ -15,10 +15,10 @@ public sealed class AreaDropMapTests
 
     private static AreaObjectKey Key(int n) => new("s", 1, AreaSourceKind.Static, 0, 0, n, "x", 1);
 
-    private sealed record Thing(int N, int Type, int X, int Y, bool Blocks, uint Flags = 0, uint TrapFlags = 0)
+    private sealed record Thing(int N, int Type, int X, int Y, bool Blocks, uint Flags = 0)
     {
         public AreaObjectRecord Row => new(Key(N), 1, Type, 0, "", "", "", "", AreaScope.Core, null, X, Y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
-            [new(18, AreaPresence.Value, AreaValueOrigin.Instance, Flags, [], null), new(36, AreaPresence.Value, AreaValueOrigin.Instance, TrapFlags, [], null)],
+            [new(18, AreaPresence.Value, AreaValueOrigin.Instance, Flags, [], null)],
             true, true, true);
     }
 
@@ -36,7 +36,10 @@ public sealed class AreaDropMapTests
         var walls = (windows ?? []).ToDictionary(w => new AreaStepCell(w.X, w.Y),
             w => new[] { new AreaStepWallEdge(Window, new(w.X, w.Y), 5, true, AreaStepEdgeRule.WindowJump, "WINDOW_PIECE_JUMP") });
         var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain, objects, walls);
-        return new(steps, things.Select(t => t.Row), moved ?? [], live ?? [], row => gone?.Contains(row.Key) == true, row => dead?.Contains(row.Key) == true);
+        return new(steps, things.Select(t => t.Row), moved ?? [], live ?? [], row => gone?.Contains(row.Key) == true, row => dead?.Contains(row.Key) == true)
+        {
+            Traps = AreaTrapCells.Of(things.Where(t => t.Type == Trap && gone?.Contains(Key(t.N)) != true).Select(t => (new CellCoord(t.X, t.Y), unchecked((int)t.Flags)))),
+        };
     }
 
     private static CellCoord Walk(AreaDropMap map, CellCoord from, DropPath path, int count)
@@ -114,8 +117,10 @@ public sealed class AreaDropMapTests
         Assert.IsTrue(Avoids([hidden], DropOwner.Npc), "an NPC on its own avoids every trap");
         Assert.AreEqual((3, 0), (Map([hidden]).Path(from, to, DropOwner.PcSide).Result, Map([hidden]).Path(from, to, DropOwner.PcSide).Partial),
             "the PC side avoids only a spotted trap");
-        Assert.IsTrue(Avoids([hidden with { TrapFlags = 0x1000000 }], DropOwner.PcSide), "spotted");
-        Assert.AreEqual(3, Map([hidden with { TrapFlags = 0x1000000 }]).Path(from, to, DropOwner.Npc).Result, "a trap marked for NPCs to ignore");
+        Assert.IsTrue(Avoids([hidden with { Flags = 0x2000000 }], DropOwner.PcSide), "spotted");
+        Assert.IsTrue(Avoids([hidden with { Flags = 0x2000000 }], DropOwner.Npc), "spotted by the PC: a free NPC still knows it");
+        Assert.IsTrue(Avoids([hidden with { Flags = 0x1000000 }], DropOwner.PcSide), "placed by the PC");
+        Assert.AreEqual(3, Map([hidden with { Flags = 0x1000000 }]).Path(from, to, DropOwner.Npc).Result, "a trap marked for NPCs to ignore");
         Assert.AreEqual(3, Map([hidden]).Path(from, to, DropOwner.Object).Result, "an object avoids none");
         // The search pays 90 for the trap tile and walks round it.
         var map = Map([hidden]);

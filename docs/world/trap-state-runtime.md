@@ -272,12 +272,23 @@ The hero's disarm traps press (E6-a second half; ledger [SP3](../research/ledger
 - **The chooser of the follower (ARC-COMBAT-1777, 0x57A620 → 0x4C9050).** `GameSessionOwner.QueryDisarmScore(user, trapped, baseline, difficulty, light)` is a user's score for a disarm: `SkillCheckRules.Score` (effectiveness minus difficulty) of the request the disarm would run, the same light and trap-object difficulty terms as `DisarmStep` (they share `WithTrapFacts`), the hero's with its local-PC term (`user` null), an NPC's without; nothing is rolled, charged or written. The viewer's press (`DisarmByFollower`) charges the hero's 4 action points, then `AreaTraps.DisarmByNpc` runs `RollNpcDisarmTrap` for the best follower, a sprung native trap's effect with the follower as the triggerer (`ApplyByCritter`) and an ordinary trap script with it as the triggerer; an expert's device is made in the follower's own pack (the original gives it to the user, TT5; `AreaUseScriptHost.GiveNpcPrototypeItem`, ARC-COMBAT-1878).
 - **Not modelled.** The reach of the press (the original's skill-bar press builds the invocation at once; no walk is read for it), the interface hooks' messages. A script trap marker the hero laid is a target since ARC-TECHNOLOGY-5459 ([placed devices](trap-device-runtime.md#the-laid-marker-as-a-trap-object-arc-technology-5459)).
 
+## Routes round known traps (ARC-WORLD-5470)
+
+A plan goes round a trap its walker knows when the detour costs less: a step onto the trap's tile costs 90 instead of 10 and ends the straight attempt, and is never refused
+([DC3, DC4, DC8 to DC11](../research/ledger/combat.md#drop-cell-arc-combat-010)). The hero and an NPC a PC leads know spotted and PC-placed traps, a free NPC every trap the PC did not place. Both rule modes.
+
+- `AreaKnownTraps` (one for a shown map, in `AreaPcOverlay`) holds the two sets of cells (`AreaTrapCells`): the map's standing trap objects (`AreaObjectTargets.StandingTraps`), then the markers the hero laid. It reads
+  the traps again only when `GameSessionOwner.TrapStamp` changed (a trap laid, spotted, fired, disarmed or removed, a created object come or gone) or another map or window is shown; nothing scans traps for a plan or a tile.
+- Every planner reads its set once at the start of a plan (`IRouteStepSource.KnownTraps`): the hero's click, use and attack routes, the companions' follow, every path of the AI host with its back-off lines, and the drop map.
+- A walk under way goes on over a trap that became known on its planned steps (at most 8), as in the original; the next plan goes round. A follower that spotted the trap itself plans again from there; the hero's walk stops, and the next click goes round.
+- No save schema change: the sets are derived.
+- Tests: `KnownTraps5470Tests`, `AreaKnownTraps5470Tests`, `AreaTrapsTests`, `AreaDropMapTests`, and the opt-in `QuestScenarioKnownTrapsRealDataTests` (a laid 15100 on the Crash Site; the mine's trap objects).
+
 ## Not modelled here
 
 - The chooser that hands the Disarm Traps press to a better follower (SP3, 0x57A620; the NPC's own check is built, ARC-COMBAT-1776).
 - An NPC's or a companion's use of a trapped object other than a door is **not a gap**: the original has no such use (ledger [TT19](../research/ledger/technology.md#trap-state-arc-world-076), ARC-WORLD-1688). The use goals 38 and 81 are built only by the hero's click, and goal 12, the one use goal an NPC runs, ends unless its target is a portal, so the use node's container, creature and bed branches have no NPC caller; what an NPC does with a container is the pickup goal 15/16 (junk piles, [NPC pickup](../research/ledger/npc-ai.md#npc-ground-pickup-built-arc-ai-1309)). The door's own use script and its trap are run by the node since ARC-WORLD-1668. The hero's teleport and the absent conversation of a door's use script are settled by ARC-WORLD-1805 ([Door use node](#door-use-node-arc-world-1581-arc-world-1668), ledger TT20); an NPC opener's teleport is built since ARC-WORLD-1837 (same map, free NPC) and ARC-WORLD-2039 (another map: its record moves, ledger TT20); the dialog, deferred-call and heartbeat hosts admit teleport (44) and fade-and-teleport (102) since ARC-WORLD-2038: the hero's is queued as the map transfer (`AreaMapTransfers.QueueScriptTeleport`), an NPC's is the same #1837 request, both recorded after the run applied (viewer line `ARC-WORLD-2038 script-teleport`).
-- The 30002 trap in the viewer (with its shot), an ordinary trap script on a step, and the
-  route cost of a known trap (DC8) on the PC's route (the drop map's route has it), the
+- The 30002 trap in the viewer (with its shot), an ordinary trap script on a step, the
   attack's trap trigger in the viewer,
   and the drawing of a spotted trap object (the area data resolves no body for a don't-draw
   object yet).
