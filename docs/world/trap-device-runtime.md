@@ -64,7 +64,7 @@ executable's object form (0x4BC2E0) and tile form (0x4BC480) do ([ledger IA13](.
   line 2 of `mes\trap.mes`. A wall (type 0) takes the tile form.
 - Tile form: a tile on which a trap object (type 17) stands already (0x4BCAB0) refuses it with line 3 and the device stays. Otherwise a marker is made at the tile.
 - The marker prototype follows the script: for the native scripts 30000..30007 the table at 0x5B5F60 (the decompiler's `0x598AA0 + number * 4`) holds 26000..26007 in order; any other script takes
-  26000 when its file header says magical (0x4BBE00 answers 2) and 26001 otherwise.
+  26000 when its file header says magical (0x4BBE00 answers 2) and 26001 otherwise. These are basic numbers: the marker is made from the file 20 higher (26020..26027, ledger LT6, ARC-TECHNOLOGY-5471); `ScriptMarkerPrototype` returns the file number.
 
 ### Session (`GameSessionOwner.PlaceScriptTrapDevice`)
 
@@ -84,12 +84,12 @@ executable's object form (0x4BC2E0) and tile form (0x4BC480) do ([ledger IA13](.
 - The AREA viewer's item use (`TerrainViewerApp.PlaceScriptTrapUse`) reads the device's slot (the session's own for a made item, else the carried map item's data through `AreaUseScriptHost.ItemUseSlot`), its trap
   class from the script file header (`TrapHeaderFlags`), the target's type from the cast host and its use script as the trap state reads it (`UseScriptOf`), and whether the shown map's data holds a trap
   object on the tile. A map object with no use slot in its data still takes the trap: the host reads a written use script as an empty slot under it. Smoke: the stage `item-aim` arms the
-  device on a tile (marker 26001 for the script 30001), refuses a second one on the same tile with line 3 and an NPC target with line 2, the device staying.
+  device on a tile (marker file 26021 for the script 30001), refuses a second one on the same tile with line 3 and an NPC target with line 2, the device staying.
 
 ### The laid marker as a trap object (ARC-TECHNOLOGY-5459)
 
 `AreaTraps.TrapObjectsOn` lists the marker standing on a tile after the map's own trap objects, so every rule of [trap state](trap-state-runtime.md) meets it (ledger
-[LT1–LT5](../research/ledger/technology.md#laid-trap-markers-arc-technology-5459)); there is no second kind of trap.
+[LT1–LT7](../research/ledger/technology.md#laid-trap-markers-arc-technology-5459)); there is no second kind of trap.
 
 - **Row.** `CreatedObjectRows.TrapMarker` builds the marker's row: type 17, its prototype's fields (the trap difficulty; 0 when it has none) and don't-draw, which the placement's spotted mark clears. Its key names the session entity
   (`scenery:N`), the script is the one the placement wrote.
@@ -98,13 +98,17 @@ executable's object form (0x4BC2E0) and tile form (0x4BC480) do ([ledger IA13](.
 - **Spot.** The hero and its companions know it. A free NPC does not and rolls before the step and on it; a spotted one stops that walk, is not marked and stays in place.
 - **Disarm.** The press on its picture or its tile runs the ordinary disarm. A success gives nothing back; an expert's critical success gives item 6047, or 15101 when the counters' top byte is set (15120's trap); a critical failure sets it off on the
   disarmer.
+- **Damage** (ARC-TECHNOLOGY-5471, ledger LT6). `AreaTraps.LaidTarget` gives the marker the object-damage baseline of its prototype (100 hit points), which the cast map asks through `AreaSpellCastMap.LaidTrap`; its damage is the map change
+  `object.damage` of its entity, as any object's ([object damage](object-damage-runtime.md#damage-that-is-no-hero-attack-arc-dev-255)). A spell, a grenade or dynamite whose area takes any object reaches it, and the damage adds up; at 0 `AreaObjectBreakHost`
+  runs its script with no triggerer (an installed one then hurts nobody) and destroys the created object. A spotted trap of the map's data loses don't-draw for the area test too, so an explosion reaches it as well; an unspotted one is never reached.
+- **Hover** (ARC-TECHNOLOGY-5471, ledger LT7). The marker's picture carries a trap object's row, so it has the name of its prototype ("Mechanical Trap"), the trap's window (the name only) and the white trap rings.
 - **End.** A removed trap's marker is destroyed (`DestroyCreatedObject`) after its effect was applied. No snapshot change: the marker, its slot and its marks were saved already, on its own map.
-- **Tests.** `AreaTrapsLaidTests` (each kind of walker, spot, disarm, save and load, another map) and the opt-in `QuestScenarioItemAimRealDataTests` (an NPC steps on a real 15100 trap).
+- **Tests.** `AreaTrapsLaidTests` (each kind of walker, spot, disarm, save and load, another map), `AreaTrapsLaidDamageTests` (damage, the break, the target test, the name) and the opt-in `QuestScenarioItemAimRealDataTests` (an NPC steps on a real 15100 trap; Fireflash damages one and dynamite breaks it). The stage `item-aim` hovers a laid marker and breaks it by damage.
 
 ### Limits
 
-- A marker is drawn as the created scenery of its prototype; the hover shows no trap name for it. Damage to an area (a spell, an explosion) does not reach a marker: it is no row of the object damage domain
-  ([#5471](https://github.com/Simarglok/arcanum-steamwoven/issues/5471), the name too). Routes do not
+- A marker laid before ARC-TECHNOLOGY-5471 keeps its old prototype number (26000..26007) in the save: that names no file, so it stays undrawn, unnamed and without hit points; it still goes off under a step. The timed bombs' markers and the
+  items of a critical disarm still use the basic number as the file ([#5494](https://github.com/Simarglok/arcanum-steamwoven/issues/5494)). A spell wall's or another created scenery's piece takes no damage. The headless quest kit damages a marker but runs no break steps. Routes do not
   avoid it, as they avoid no trap ([#5470](https://github.com/Simarglok/arcanum-steamwoven/issues/5470)). An object armed by a device does meet a use (a container's open, a portal's use), an attack that breaks it and the disarm rules.
 - The player gets lines 2 and 3 of `mes\trap.mes` in the viewer's status text, not in a message window, and no sound is read (IA13).
 - The tile check counts the shown map's trap objects (the rows of its data) and the session's script trap markers that still stand (a disarmed or self-removed one is gone); the timed-bomb markers of

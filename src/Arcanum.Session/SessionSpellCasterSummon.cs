@@ -187,8 +187,17 @@ public sealed partial class SessionSpellCaster
     {
         private SpellTargetObject? Of(SessionCreatedObject made) =>
             made.Kind == SessionCreatedKind.Scenery && host.SummonPrototypes?.Invoke(made.Prototype) is { } facts
-                ? new(made.Entity, facts.Type, new((uint)made.Cell.X, (uint)made.Cell.Y), facts.ObjectFlags, unchecked((int)made.SpellFlags), HitPoints: facts.HitPoints)
+                ? new(made.Entity, facts.Type, new((uint)made.Cell.X, (uint)made.Cell.Y), ObjectFlags(made, facts), unchecked((int)made.SpellFlags), HitPoints: facts.HitPoints)
                 : null;
+
+        // ARC-TECHNOLOGY-5471 (0x4BC090, 0x4F2D20, ledger LT6): the spotted mark of a laid trap marker clears its prototype's don't-draw flag, so an area reaches it; one a damage destroyed is a destroyed object until its record goes.
+        private int ObjectFlags(SessionCreatedObject made, SessionSummonPrototype facts) =>
+            facts.Type != Arcanum.Simulation.Traps.TrapDeviceRules.ObjectTypeTrap ? facts.ObjectFlags
+            : (host._owner.TrapSpotRecorded(new(made.Map, made.Entity)) ? facts.ObjectFlags & ~SpellTargetObject.DontDraw : facts.ObjectFlags)
+                | (host._owner.QueryObjectCondition(made.Map, made.Entity, DamageableObjectKind.Trap) == SessionObjectCondition.Destroyed ? SpellTargetObject.Destroyed : 0);
+
+        // ARC-TECHNOLOGY-5471: a created scenery takes damage when the map names it as a damage target (a laid trap marker); a critter's damage is its life's.
+        private static bool Damageable(string id) => SessionCreatedObject.KindOf(id) is null or SessionCreatedKind.Scenery;
 
         private IEnumerable<SpellTargetObject> Here(Func<SpellTargetObject, bool> where, int typeMask)
         {
@@ -228,9 +237,9 @@ public sealed partial class SessionSpellCaster
         public SpellCastCritter? Critter(string entity) => map.Critter(entity);
         public CombatWeapon WieldedWeapon(string entity) => map.WieldedWeapon(entity);
         public IReadOnlyList<SpellAcidItem> WornItems(string entity) => map.WornItems(entity);
-        public (Combatant Combatant, AttackTargetKind Kind)? ObjectCombat(string id) => SessionCreatedObject.KindOf(id) is null ? map.ObjectCombat(id) : null;
-        public bool DamageObject(string id, AttackDamage damage) => SessionCreatedObject.KindOf(id) is null && map.DamageObject(id, damage);
-        public bool DamageObject(string id, AttackDamage damage, string? attacker, string? source) => SessionCreatedObject.KindOf(id) is null && map.DamageObject(id, damage, attacker, source);
+        public (Combatant Combatant, AttackTargetKind Kind)? ObjectCombat(string id) => Damageable(id) ? map.ObjectCombat(id) : null;
+        public bool DamageObject(string id, AttackDamage damage) => Damageable(id) && map.DamageObject(id, damage);
+        public bool DamageObject(string id, AttackDamage damage, string? attacker, string? source) => Damageable(id) && map.DamageObject(id, damage, attacker, source);
         public SpellOpenable? Openable(string id) => SessionCreatedObject.KindOf(id) is null ? map.Openable(id) : null;
         public int ObjectMagicResistance(string id) => SessionCreatedObject.KindOf(id) is null ? map.ObjectMagicResistance(id) : 0;
         public IReadOnlyDictionary<EquipmentSlot, SessionWearItem>? WornBySlot(string entity) => map.WornBySlot(entity);

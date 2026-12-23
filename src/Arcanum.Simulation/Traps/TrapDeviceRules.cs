@@ -72,11 +72,12 @@ public static class TrapDeviceRules
     /// <summary>The lines of <c>mes\trap.mes</c> a refused script trap shows the player (ledger IA13): the target takes none, the tile holds a trap object.</summary>
     public const int TargetRefusedLine = 2, TileRefusedLine = 3;
 
-    /// <summary>The first prototype of the native scripts' markers (the dwords 26000..26007 of the table at 0x5B5F60, one for each of 30000..30007) and the two the other scripts take.</summary>
-    public const int MarkerOfFirstNative = 26000, MarkerOfMagicalScript = 26000, MarkerOfOtherScript = 26001;
+    /// <summary>The prototype file of the first native script's marker and the two the other scripts take. The table at 0x5B5F60 (the dwords 26000..26007, one for each of 30000..30007) and the two literals are basic numbers,
+    /// which the maker (0x4685A0 → 0x468860) looks up as the file 20 higher; a created object keeps its file number (ARC-TECHNOLOGY-5471).</summary>
+    public const int MarkerOfFirstNative = 26020, MarkerOfMagicalScript = 26020, MarkerOfOtherScript = 26021;
 
     /// <summary>
-    /// The marker prototype a script trap on a tile makes (0x4BC480): the table 0x5B5F60 for a native script 30000..30007, otherwise prototype 26000 when the script's kind (0x4BBE00) is magical and 26001
+    /// The marker prototype a script trap on a tile makes (0x4BC480): the table 0x5B5F60 for a native script 30000..30007, otherwise basic prototype 26000 when the script's kind (0x4BBE00) is magical and 26001 (files 26020 and 26021)
     /// for every other kind, also for a script with no trap flag.
     /// </summary>
     public static int ScriptMarkerPrototype(int script, TrapClass kind) =>

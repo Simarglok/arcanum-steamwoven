@@ -39,13 +39,13 @@ public sealed class TrapDeviceRulesTests
     public void A_native_script_picks_its_own_marker_and_another_script_the_marker_of_its_class()
     {
         for (var native = 30000; native <= 30007; native++)
-            Assert.AreEqual(26000 + native - 30000, TrapDeviceRules.ScriptMarkerPrototype(native, TrapClass.Nonmagical), native.ToString());
-        Assert.AreEqual(26000, TrapDeviceRules.ScriptMarkerPrototype(30000, TrapClass.Magical), "the table decides for a native script, whatever its class");
-        Assert.AreEqual(26000, TrapDeviceRules.ScriptMarkerPrototype(1234, TrapClass.Magical));
-        Assert.AreEqual(26001, TrapDeviceRules.ScriptMarkerPrototype(1234, TrapClass.Nonmagical));
-        Assert.AreEqual(26001, TrapDeviceRules.ScriptMarkerPrototype(1234, TrapClass.None), "a script with no trap flag takes the second marker");
-        Assert.AreEqual(26001, TrapDeviceRules.ScriptMarkerPrototype(29999, TrapClass.Nonmagical), "just below the native range");
-        Assert.AreEqual(26001, TrapDeviceRules.ScriptMarkerPrototype(30008, TrapClass.Nonmagical), "just above it");
+            Assert.AreEqual(26020 + native - 30000, TrapDeviceRules.ScriptMarkerPrototype(native, TrapClass.Nonmagical), native.ToString());
+        Assert.AreEqual(26020, TrapDeviceRules.ScriptMarkerPrototype(30000, TrapClass.Magical), "the table decides for a native script, whatever its class");
+        Assert.AreEqual(26020, TrapDeviceRules.ScriptMarkerPrototype(1234, TrapClass.Magical));
+        Assert.AreEqual(26021, TrapDeviceRules.ScriptMarkerPrototype(1234, TrapClass.Nonmagical));
+        Assert.AreEqual(26021, TrapDeviceRules.ScriptMarkerPrototype(1234, TrapClass.None), "a script with no trap flag takes the second marker");
+        Assert.AreEqual(26021, TrapDeviceRules.ScriptMarkerPrototype(29999, TrapClass.Nonmagical), "just below the native range");
+        Assert.AreEqual(26021, TrapDeviceRules.ScriptMarkerPrototype(30008, TrapClass.Nonmagical), "just above it");
     }
 
     [TestMethod]
@@ -63,8 +63,8 @@ public sealed class TrapDeviceRulesTests
     [TestMethod]
     public void A_script_trap_on_a_tile_makes_its_marker_unless_a_trap_object_stands_there()
     {
-        Assert.AreEqual(new ScriptTrapPlan(true, true, 26003, 0), TrapDeviceRules.ScriptOnTile(false, 30003, TrapClass.Nonmagical));
-        Assert.AreEqual(new ScriptTrapPlan(true, true, 26001, 0), TrapDeviceRules.ScriptOnTile(false, 77, TrapClass.None));
+        Assert.AreEqual(new ScriptTrapPlan(true, true, 26023, 0), TrapDeviceRules.ScriptOnTile(false, 30003, TrapClass.Nonmagical));
+        Assert.AreEqual(new ScriptTrapPlan(true, true, 26021, 0), TrapDeviceRules.ScriptOnTile(false, 77, TrapClass.None));
         Assert.AreEqual(new ScriptTrapPlan(false, true, 0, 3), TrapDeviceRules.ScriptOnTile(true, 30003, TrapClass.Nonmagical));
     }
 }
