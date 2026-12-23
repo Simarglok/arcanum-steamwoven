@@ -1807,3 +1807,13 @@ With HD on, the doll view of the body, the victim or the merchant has the origin
 | 2 | Press the bag button beside it. | The body's grid is back and none of the three frames is left. | open |
 | 3 | Do the same while pickpocketing. | The same as in steps 1 and 2. | open |
 | 4 | Do the same in a merchant's barter window. | The same frames, with a sword on a red ground in the left corner and a shield on a blue ground in the right one. | open |
+
+## ARC-UI-5443 — the doll's brass frames and their shadow as in the original (2026-12-23)
+
+With HD on, the frame round the doll and the two corner frames have the original's thin bright rims on every side, its soft shadow right and down of them, and grid lines that meet the slots' own.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the inventory and look at the doll's frame. | The rim is equally thin all round, also beside the shield slot; the shadow right of the arches and under the frames is soft, with no black notches. | open |
+| 2 | Open a body or steal from someone and press both doll buttons. | The same on the hero's side and, smaller, on the other side; the groove between the arches and the corner frames is dark there. | open |
+| 3 | Do the same in a merchant's barter window. | The same as in step 2. | open |
