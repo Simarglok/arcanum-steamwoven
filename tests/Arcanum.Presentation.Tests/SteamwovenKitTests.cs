@@ -1442,9 +1442,9 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual(0, SteamwovenKitTable.PartnerDollParts(false).Count);
         foreach (var window in new[] { SteamwovenKitWindow.Loot, SteamwovenKitWindow.Barter, SteamwovenKitWindow.BarterFollower })
             CollectionAssert.IsSubsetOf(parts.Select(part => part.Id).ToArray(), SteamwovenKitTable.FixturesOf(window).ToArray(), window.ToString());
-        // Every worn slot lies inside the doll's frame.
         foreach (var (id, _, _, width, height) in parts)
             Assert.IsTrue(SteamwovenKitTable.FixtureUnits[id] is var units && Math.Abs(width / units.Width - SteamwovenKitTable.PartnerDollScale) < 0.002f && Math.Abs(height / units.Height - SteamwovenKitTable.PartnerDollScale) < 0.002f, id);
+        // Every worn slot lies inside the doll's frame.
         foreach (var rect in AreaLootArtLayout.BodySlotRects.Values)
             Assert.IsTrue(rect.X > parts[0].X && rect.Y > parts[0].Y && rect.X + rect.Width < parts[0].X + parts[0].Width && rect.Y + rect.Height < parts[0].Y + parts[0].Height, $"{rect}");
         CollectionAssert.AreEqual(new[] { 676, 677 }, SteamwovenKitTable.PartnerDollPictures(true, barter: true).Select(picture => picture.Art).ToArray());
