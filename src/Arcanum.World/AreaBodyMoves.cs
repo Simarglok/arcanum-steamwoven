@@ -113,7 +113,7 @@ public sealed record AreaBodyMoves(AreaBodyMoveStatus Status, AreaBodyArt? Stand
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(GaitStride Walk, GaitStride Run, GaitStride Sneak, int RateBonus), GaitTiming> Timings = new();
 
     /// <summary>
-    /// ARC-WORLD-5468 (0x437990, 0x4305D0; ledger WP1, WP5, HB2): the timing of a body drawn with these ARTs: the strides of its own walk, run and stealth walk, and 4 more frames a second for a dwarf or
+    /// ARC-WORLD-5468 (ledger WP1, WP5, HB2): the timing of a body drawn with these ARTs: the strides of its own walk, run and stealth walk, and 4 more frames a second for a dwarf or
     /// halfling body (a critter art, class 2, of body 1 or 2; monster and unique NPC arts have no such bonus). A run or stealth ART the body lacks is the walk's at the gait's own rate, as it is drawn (MA1).
     /// ARTs that did not read keep the human timing whole; an ART without a stride keeps the human's stride for its gait. The window jump keeps the human's time.
     /// </summary>
