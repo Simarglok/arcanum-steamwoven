@@ -1291,6 +1291,10 @@ public partial class ViewerToolsApp
             require(view.LampArtForSelfTest() == art, $"[{tag}] the lamp ({name}) shows art {art} (got {view.LampArtForSelfTest()})");
             require(view.LampFromKitForSelfTest() == kitFaces, $"[{tag}] the lamp ({name}) is {(kitFaces ? "the kit's lens" : "the art's own frame")}");
             var centre = view.LampCentreForSelfTest();
+            // The drawn centre against the housing's socket (the kit), or the middle of art 182's rectangle at (616, 14) of the strip: within 0.05 unit.
+            var unit = view.GetGlobalTransformWithCanvas().Scale.X;
+            var wanted = kitFaces ? _gameBarPanel!.KitLampSocket : view.GetGlobalTransformWithCanvas() * new Vector2(623, 21);
+            require(wanted is { } at && centre.DistanceTo(at) <= 0.05f * unit, $"[{tag}] the lamp ({name}) stands on {(kitFaces ? "the housing's socket" : "the original's place")} (centre {centre}, wanted {wanted})");
             GD.Print(FormattableString.Invariant($"ARC-UI-5240 lamp-centre {tag} {name} kit={kitFaces} px={centre.X:0.###},{centre.Y:0.###} scale={view.GetGlobalTransformWithCanvas().Scale.X:0.####}"));
             using var shot = GetViewport().GetTexture().GetImage();
             var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;

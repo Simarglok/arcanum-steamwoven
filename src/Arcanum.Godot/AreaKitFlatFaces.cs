@@ -30,8 +30,17 @@ internal static class AreaKitFlatFaces
     internal static AreaKitFaceLayer.Item? Item(int art, int frame, Rect2 rect, CanvasItem canvas) =>
         Face(art, frame, canvas.GetViewportRect().Size) is { } face ? new AreaKitFaceLayer.Item(art, face, rect) : null;
 
-    /// <summary>ARC-UI-5240: the kit's lens of the hot key bar's lamp for <paramref name="art"/> (182 unlit, 183 lit) in a window of <paramref name="viewport"/> pixels, or null when the art's own frame stays.</summary>
-    internal static Texture2D? Lamp(int art, Vector2 viewport) =>
-        AreaGameBarPanel.ColumnMenuPlan(viewport) is { } plan && SteamwovenKitStore.SetFor(plan.Layout.Step) is { } set && SteamwovenKitComposer.LampFace(set, art) is { } face
-            ? SteamwovenKitStore.Texture(set, face.Id) : null;
+    /// <summary>ARC-UI-5240: the kit's lens of the hot key bar's lamp for <paramref name="art"/> (182 unlit, 183 lit) in a window of <paramref name="viewport"/> pixels, or null when the art's own frame stays: also when either lens did not load, so
+    /// the lamp never moves between the socket and the original's place as it lights.</summary>
+    internal static Texture2D? Lamp(int art, Vector2 viewport)
+    {
+        if (AreaGameBarPanel.ColumnMenuPlan(viewport) is not { } plan || SteamwovenKitStore.SetFor(plan.Layout.Step) is not { } set) return null;
+        Texture2D? shown = null;
+        foreach (var lamp in SteamwovenKitTable.LampFaces.Keys)
+        {
+            if (SteamwovenKitComposer.LampFace(set, lamp) is not { } face || SteamwovenKitStore.Texture(set, face.Id) is not { } texture) return null;
+            if (lamp == art) shown = texture;
+        }
+        return shown;
+    }
 }
