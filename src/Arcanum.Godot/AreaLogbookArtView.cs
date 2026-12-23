@@ -61,9 +61,23 @@ public partial class AreaLogbookArtView : Control
     public bool HasPrevious => _spreadIndex > 0;
     public bool HasNext => _spread.End < _wrapped.Count - 1 && _starts.Count > _spreadIndex + 1;
 
-    public override void _EnterTree() => AreaGameBarPanel.KitBackgroundChanged += QueueRedraw;
+    public override void _EnterTree()
+    {
+        AreaGameBarPanel.KitBackgroundChanged += QueueRedraw;
+        AreaKitSheets.Changed += QueueRedraw;
+    }
 
-    public override void _ExitTree() => AreaGameBarPanel.KitBackgroundChanged -= QueueRedraw;
+    public override void _ExitTree()
+    {
+        AreaGameBarPanel.KitBackgroundChanged -= QueueRedraw;
+        AreaKitSheets.Changed -= QueueRedraw;
+    }
+
+    // ARC-UI-5216: the page arrows of the kit (plate.pageturn_l and _r) over the art's rectangles, through the face layer; the arts whose own frame was drawn instead are kept for the self-test.
+    internal readonly AreaKitFaceLayer _kitFaces = new();
+    internal readonly List<int> _ownFaceArts = [];
+    // The title, the page numbers and the entries stand over the arrows' faces (the original draws the arrows first): their own layer after the face layer.
+    private readonly AreaTextOverlay _text = new();
 
     private static bool KitBackgroundShown => AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Logbook;
 
@@ -77,6 +91,9 @@ public partial class AreaLogbookArtView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         AreaArtTextDraw.Prepare(this);
         AddChild(_lensRing);
+        AddChild(_kitFaces);
+        AddChild(_text);
+        _text.Size = Size;
         Visible = false;
     }
 
@@ -218,7 +235,7 @@ public partial class AreaLogbookArtView : Control
 
     public override void _Draw()
     {
-        if (_fonts is null || _view is null) return;
+        if (_fonts is null || _view is null) { _text.Show(null); return; }
         // ARC-UI-3037: over the kit's logbook background (594 + 2286 master px) the side panel 264 and the book 260 are not drawn; the page art 261 (the cloth frame round the text), the tabs, the lens art and the text stay.
         var kit = KitBackgroundShown;
         if (kit) AreaKitStandIns.Logbook();
@@ -237,16 +254,24 @@ public partial class AreaLogbookArtView : Control
             _lensRing.UseArt();
             DrawTextureRect(lens, new Rect2(AreaLogbookArtLayout.Lens.X, AreaLogbookArtLayout.Lens.Y, lens.GetWidth(), lens.GetHeight()), false);
         }
-        if (HasPrevious && Texture(AreaLogbookArtLayout.PreviousArt, PageFrame(-1, AreaLogbookArtLayout.PreviousArt)) is { } previous)
-            DrawTextureRect(previous, new Rect2(AreaLogbookArtLayout.PreviousCorner.X, AreaLogbookArtLayout.PreviousCorner.Y, previous.GetWidth(), previous.GetHeight()), false);
-        if (HasNext && Texture(AreaLogbookArtLayout.NextArt, PageFrame(1, AreaLogbookArtLayout.NextArt)) is { } next)
-            DrawTextureRect(next, new Rect2(AreaLogbookArtLayout.NextCorner.X, AreaLogbookArtLayout.NextCorner.Y, next.GetWidth(), next.GetHeight()), false);
+        var faces = new List<AreaKitFaceLayer.Item>();
+        _ownFaceArts.Clear();
+        if (HasPrevious) PageArrow(AreaLogbookArtLayout.PreviousArt, AreaLogbookArtLayout.PreviousCorner, -1, faces);
+        if (HasNext) PageArrow(AreaLogbookArtLayout.NextArt, AreaLogbookArtLayout.NextCorner, 1, faces);
+        _kitFaces.Show(faces);
 
+        var view = _view;
+        _text.Show(canvas => DrawText(canvas, view));
+    }
+
+    private void DrawText(CanvasItem canvas, AreaLogbookView view)
+    {
+        if (_fonts is null) return;
         // The title in both halves and the two page numbers (0x53F6E0): centred in their rectangles.
-        var title = AreaLogbookArtLayout.TitleText(_view.Title ?? AreaLogbook.TabName(_view.Tab));
-        foreach (var rect in AreaLogbookArtLayout.Titles) Centred(_fonts.Title, rect, title);
+        var title = AreaLogbookArtLayout.TitleText(view.Title ?? AreaLogbook.TabName(view.Tab));
+        foreach (var rect in AreaLogbookArtLayout.Titles) Centred(canvas, _fonts.Title, rect, title);
         for (var half = 0; half < 2; half++)
-            Centred(_fonts.Text, AreaLogbookArtLayout.PageNumbers[half], AreaLogbookArtLayout.PageNumberText(AreaLogbookArtLayout.LeftPage(_spreadIndex) + half));
+            Centred(canvas, _fonts.Text, AreaLogbookArtLayout.PageNumbers[half], AreaLogbookArtLayout.PageNumberText(AreaLogbookArtLayout.LeftPage(_spreadIndex) + half));
 
         var lineHeight = _fonts.TextLineHeight;
         foreach (var placed in _spread.Placed)
@@ -257,11 +282,21 @@ public partial class AreaLogbookArtView : Control
             {
                 var glyphs = _wrapped[placed.Entry][line];
                 var y = column.Y + placed.Y + line * lineHeight;
-                AreaArtTextDraw.Glyphs(this, _fonts.Text, glyphs, column.X, y, colour);
+                AreaArtTextDraw.Glyphs(canvas, _fonts.Text, glyphs, column.X, y, colour);
                 if (struck && glyphs.Count > 0)
-                    DrawRect(new Rect2(column.X, y + lineHeight / 2, glyphs[^1].Glyph.Right(glyphs[^1].X), 1), new Color(colour.R / 255f, colour.G / 255f, colour.B / 255f));
+                    canvas.DrawRect(new Rect2(column.X, y + lineHeight / 2, glyphs[^1].Glyph.Right(glyphs[^1].X), 1), new Color(colour.R / 255f, colour.G / 255f, colour.B / 255f));
             }
         }
+    }
+
+    /// <summary>A page arrow: over the kit's background the kit's face of its state in the art's place (ARC-UI-5216), else the art's own frame.</summary>
+    private void PageArrow(int art, (int X, int Y) corner, int page, List<AreaKitFaceLayer.Item> faces)
+    {
+        var frame = PageFrame(page, art);
+        if (Texture(art, frame) is not { } own) return;
+        var rect = new Rect2(corner.X, corner.Y, own.GetWidth(), own.GetHeight());
+        if (KitBackgroundShown && AreaKitSheets.Face(art, frame) is { } face) faces.Add(new(art, face, rect));
+        else { DrawTextureRect(own, rect, false); _ownFaceArts.Add(art); }
     }
 
     // The side panel; with the round view under it the lens's square is left out.
@@ -275,8 +310,8 @@ public partial class AreaLogbookArtView : Control
             if (pw > 0 && ph > 0) DrawTextureRectRegion(side, new Rect2(px, py, pw, ph), new Rect2(px, py, pw, ph));
     }
 
-    private void Centred(AreaArtFontFace face, (int X, int Y, int Width, int Height) rect, string text) =>
-        AreaArtTextDraw.Text(this, face, text, AreaPremadeBrowserArtLayout.Centred(rect, face.Font.Measure(text).Width), rect.Y, AreaLogbookArtLayout.Black);
+    private void Centred(CanvasItem canvas, AreaArtFontFace face, (int X, int Y, int Width, int Height) rect, string text) =>
+        AreaArtTextDraw.Text(canvas, face, text, AreaPremadeBrowserArtLayout.Centred(rect, face.Font.Measure(text).Width), rect.Y, AreaLogbookArtLayout.Black);
 
     private int TabAt(Vector2 at)
     {

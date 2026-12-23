@@ -19,8 +19,9 @@ on the 2880 px master, here scaled to the 288 px frame); both edges are anti-ali
 
 ARC-UI-3310 (slice 5c) adds the second family of this tool, `pages`: the four page-turn arrows of the logbook and the reading window (arts 272, 273, 495, 496: 18 x 22 units, an outline arrow and a ribbon on a flat patch of the page,
 three frames) and the two round bookmark buttons (751, 752: 23 x 23 units, a dark button with a blue tick or a red cross in a thin brass ring, three frames). By the same pack-first rule the part of every state is the old HD pack's frame
-(idle f000, pressed f001, hover f002; the original's and the pack's pressed and hover frames of the four arrows are the same picture): the arrows are the frame resampled to the master, opaque (the patch is a piece of the page and is
-as light as the kit page around it), the bookmark buttons the frame cut to the ring's circle by the analytic round alpha of `school_kit.round_part` (owner decision of #3204, 2026-11-25: round buttons take the pack's frames as they
+(idle f000, pressed f001, hover f002; the original's and the pack's pressed and hover frames of the four arrows are the same picture): the logbook's arrows (272, 273) are the frame resampled to the master, opaque (the patch is a piece of the page and is
+as light as the kit page around it); the reading window's (495, 496) are the arrow's ink alone, cut from that frame to alpha by difference, because no kit page lies under them and an opaque patch shows as a lighter square
+(ARC-UI-5216); the bookmark buttons the frame cut to the ring's circle by the analytic round alpha of `school_kit.round_part` (owner decision of #3204, 2026-11-25: round buttons take the pack's frames as they
 are). Per button `plate.<name>` (idle), `plate.<name>_hover` and `plate.<name>_pressed` (the pack's frame of that state in full: laid over the idle face it replaces it), and `glyph.<name>` (an EMPTY layer at the plate's size: the symbol
 is in the frame). The pack frames match the original's at the original's own pixel grid (the 4 x 4 box average of the pack frame differs from the original frame by 0.2 to 0.5 grey levels at offset 0 for the idle frames, no shift at all).
 Nothing here holds art: every picture is read from and written to the ignored `local/`. Standard library only (`pngio.py`); ImageMagick for the resampling and `sheet`.
@@ -205,15 +206,15 @@ class PageButton:
     art: int
     folder: str        # the census frame folder (`census/frames/<folder>/f<n>.png`)
     name: str          # `plate.<name>`, the pack's art name
-    kind: str          # `arrow` (opaque patch) or `round` (cut to the ring's circle)
+    kind: str          # `arrow` (opaque patch), `ink` (the arrow's ink alone over alpha) or `round` (cut to the ring's circle)
     master: tuple[int, int]
 
 
 PAGE_BUTTONS = (
     PageButton(272, "272-PageTurn_L", "pageturn_l", "arrow", ARROW_MASTER),
     PageButton(273, "273-PageTurn_R", "pageturn_r", "arrow", ARROW_MASTER),
-    PageButton(495, "495-WrtnBookLArro", "wrtnbooklarro", "arrow", ARROW_MASTER),
-    PageButton(496, "496-WrtnBookRArro", "wrtnbookrarro", "arrow", ARROW_MASTER),
+    PageButton(495, "495-WrtnBookLArro", "wrtnbooklarro", "ink", ARROW_MASTER),
+    PageButton(496, "496-WrtnBookRArro", "wrtnbookrarro", "ink", ARROW_MASTER),
     PageButton(751, "751-BookmarkButt", "bookmarkbutt", "round", BOOKMARK_MASTER),
     PageButton(752, "752-UnBookmarkButt", "unbookmarkbutt", "round", BOOKMARK_MASTER),
 )
@@ -255,10 +256,10 @@ def lanczos(path: Path, size: tuple[int, int], work: Path) -> Image:
 
 def check_pack_frame(button: PageButton, frame: Image, state: str) -> None:
     """The pack frame must be 4 x the art (a frame of another aspect would be stretched out of shape), the arrows' patch fully opaque, and the bookmark's disc without a hole."""
-    units = (18, 22) if button.kind == "arrow" else (23, 23)
+    units = (23, 23) if button.kind == "round" else (18, 22)
     if (frame.w, frame.h) != (units[0] * 4, units[1] * 4):
         raise ParchmentError(f"{button.name} {state}: the pack frame is {frame.w} x {frame.h}, expected {units[0] * 4} x {units[1] * 4}")
-    if button.kind == "arrow":
+    if button.kind != "round":
         if any(frame.data[i] != 255 for i in range(3, len(frame.data), 4)):
             raise ParchmentError(f"{button.name} {state}: the pack frame of a page patch must be opaque")
         return
@@ -310,6 +311,67 @@ def calm_paper(frame: Image) -> Image:
         for c in range(3):
             calm = low[k][c] + PAPER_KEEP * (frame.data[k * 4 + c] - low[k][c])
             out.data[k * 4 + c] = max(0, min(255, int(round(frame.data[k * 4 + c] * (1 - paper) + calm * paper))))
+    return out
+
+
+CUT_FROM = 12.0          # luma levels below the paper where a pixel joins the ink of the symbol
+CUT_SEED = 34.0          # ... and the darkness at which the ink starts: a weaker pixel counts only next to such a one (the pack's paper fibres and specks stay out)
+CUT_GROW = 2             # master px the ink's mask grows from its seeds through the weaker pixels (the anti-aliased fringe)
+CUT_PAPER_RADIUS = 6     # master px: the window of the paper's colour under the ink (the mean of the pixels outside the mask)
+CUT_MIN_ALPHA = 0.12     # a coverage below this is paper grain, cleared
+CUT_FULL = 0.9           # the share of the way to the ink colour that already is solid: a stroke's middle is not the darkest fifth, and must not let the page through
+CUT_SOLID = 0.6          # from this coverage the pixel's own unmixed colour is used; below it the unmixed colour is too noisy and fades into the state's ink colour
+
+
+def cut_ink(frame: Image) -> Image:
+    """The arrow of a reading-window patch without its paper (ARC-UI-5216, playbook rule 5, difference cut): the window's page is the player's own background, lighter or darker than the pack's patch, so an opaque patch shows as a square.
+    The paper under the symbol is the mean of the pixels around it, a pixel's coverage is how far it goes from that paper towards the state's ink colour (the mean of its darkest fifth), and the colour is the pixel with the paper taken out.
+    Every pixel outside the ink's mask is clear."""
+    w, h = frame.w, frame.h
+    rgb = [tuple(frame.data[i * 4:i * 4 + 3]) for i in range(w * h)]
+    lum = [0.299 * r + 0.587 * g + 0.114 * b for r, g, b in rgb]
+    paper_lum = sorted(lum)[int(len(lum) * 0.7)]
+
+    def around(k: int, radius: int):
+        x, y = k % w, k // w
+        for j in range(max(0, y - radius), min(h, y + radius + 1)):
+            for i in range(max(0, x - radius), min(w, x + radius + 1)):
+                yield j * w + i
+
+    mask = [paper_lum - v >= CUT_SEED for v in lum]
+    for _ in range(CUT_GROW):
+        mask = [mask[k] or (paper_lum - lum[k] >= CUT_FROM and any(mask[n] for n in around(k, 1))) for k in range(w * h)]
+    if not any(mask) or all(mask):
+        raise ParchmentError("no ink to cut: the pack frame holds no symbol darker than its paper")
+    clean = [not any(mask[n] for n in around(k, 1)) for k in range(w * h)]
+
+    def paper(k: int) -> tuple[float, float, float]:
+        radius = CUT_PAPER_RADIUS
+        while True:
+            near = [rgb[n] for n in around(k, radius) if clean[n]]
+            if near or radius > max(w, h):
+                break
+            radius *= 2
+        if not near:
+            raise ParchmentError("no clean paper around the symbol")
+        return tuple(sum(p[c] for p in near) / len(near) for c in range(3))
+
+    dark = sorted((k for k in range(w * h) if mask[k]), key=lambda k: lum[k])
+    core = dark[:max(1, len(dark) // 5)]
+    ink = tuple(sum(rgb[k][c] for k in core) / len(core) for c in range(3))
+    out = Image.blank(w, h)
+    for k in dark:
+        under = paper(k)
+        span = [under[c] - ink[c] for c in range(3)]
+        norm = sum(v * v for v in span)
+        alpha = max(0.0, min(1.0, sum((under[c] - rgb[k][c]) * span[c] for c in range(3)) / norm / CUT_FULL)) if norm else 0.0
+        if alpha < CUT_MIN_ALPHA:
+            continue
+        own = max(0.0, min(1.0, (alpha - 0.25) / (CUT_SOLID - 0.25)))
+        for c in range(3):
+            unmixed = max(0.0, min(255.0, (rgb[k][c] - (1.0 - alpha) * under[c]) / alpha))
+            out.data[k * 4 + c] = int(round(ink[c] + own * (unmixed - ink[c])))
+        out.data[k * 4 + 3] = int(round(alpha * 255))
     return out
 
 
@@ -389,7 +451,12 @@ def page_parts(local: Path, only: set[str] | None = None) -> dict[str, Image]:
                 path, _ = page_frame(local, button, state)
                 frame = pngio.read(path)
                 check_pack_frame(button, frame, state)
-                parts[ident] = calm_paper(lanczos(path, button.master, Path(tmp))) if button.kind == "arrow" else school_kit.round_part(school_kit.filled(frame, bookmark_circle()), bookmark_circle(), button.master)
+                if button.kind == "arrow":
+                    parts[ident] = calm_paper(lanczos(path, button.master, Path(tmp)))
+                elif button.kind == "ink":
+                    parts[ident] = cut_ink(lanczos(path, button.master, Path(tmp)))
+                else:
+                    parts[ident] = school_kit.round_part(school_kit.filled(frame, bookmark_circle()), bookmark_circle(), button.master)
             if button.kind == "round" and census_frames is not None:
                 for ident in (f"plate.{button.name}", f"plate.{button.name}_hover", f"plate.{button.name}_pressed"):
                     if ident in parts:
@@ -409,7 +476,9 @@ def page_record_of(local: Path, button: PageButton, ident: str, image_path: Path
         state = page_frame_state(ident)
         path, index_sha = page_frame(local, button, state)
         sources = {f"{school_kit.PACK_DIR}/{button.name}-f{PAGE_STATE_FRAMES[state]:03d}": {"sha256": sha256_file(path), "index_sha12": index_sha}}
-    parameters: dict = {"master": list(button.master), "kind": button.kind, "pack_size": [72, 88] if button.kind == "arrow" else [92, 92]}
+    parameters: dict = {"master": list(button.master), "kind": button.kind, "pack_size": [92, 92] if button.kind == "round" else [72, 88]}
+    if button.kind == "ink":
+        parameters["ink_cut"] = {"from": CUT_FROM, "seed": CUT_SEED, "grow_px": CUT_GROW, "paper_radius_px": CUT_PAPER_RADIUS, "min_alpha": CUT_MIN_ALPHA, "solid_alpha": CUT_SOLID, "full_at": CUT_FULL}
     if button.kind == "round":
         c = bookmark_circle()
         parameters["circle_units"] = {"cx": c.cx, "cy": c.cy, "radius": c.radius, "trim": c.trim, "art_size": [c.width, c.height]}

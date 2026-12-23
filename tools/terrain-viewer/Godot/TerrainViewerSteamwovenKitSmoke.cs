@@ -1,3 +1,4 @@
+using Arcanum.Data.Written;
 using System.Text.Json;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
@@ -1392,6 +1393,96 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>
+    /// ARC-UI-5216 (#3310): the logbook's page arrows (272, 273; over the kit's logbook background) and the reading window's book arrows (495, 496; over the pack's frame, the kit's reading background is not built) draw the kit's face of their state
+    /// (idle, hover, pressed) in the art's place while the set holds the faces (<paramref name="kitFaces"/>), and the art's own frame otherwise. Each window is turned to a middle spread so that both arrows show; the pointer is moved and pressed over each
+    /// arrow through the view's own input and released beside it (no page is turned). The captures (<c>-arrows-*</c>) are the look pictures of the task; with ARC_STEAMWOVEN_KIT_LOOK the colour reads are skipped.
+    /// </summary>
+    private async Task CheckKitPageArrowsAsync(string tag, Func<int, Task> frames, Action<bool, string> require, bool kitFaces)
+    {
+        var variant = kitFaces ? "-kit" : "-own";
+        static InputEventMouseMotion Motion(Vector2 at) => new() { Position = at, GlobalPosition = at };
+        static InputEventMouseButton Click(Vector2 at, bool pressed) => new() { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0 };
+        var beside = new Vector2(400, 380);
+        Color Pixel(Vector2 at)
+        {
+            using var shot = GetViewport().GetTexture().GetImage();
+            var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+            return shot.GetPixel(Math.Clamp((int)(at.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(at.Y * ratio.Y), 0, shot.GetHeight() - 1));
+        }
+        // One arrow in one state: the face the layer holds for it (or none, with the art's own frame) and the pixel in its middle.
+        void Check(string what, Control view, IReadOnlyList<AreaKitFaceLayer.Item> shown, int art, (int X, int Y) corner, Func<int, int, Texture2D?> expected, int frame, Color colour)
+        {
+            var item = shown.Where(face => face.Art == art).ToList();
+            require(kitFaces ? item.Count == 1 && ReferenceEquals(item[0].Texture, expected(art, frame)) : item.Count == 0, $"[{tag}] {what} {(kitFaces ? "draws the kit's face of frame " + frame : "draws the art's own frame")} (faces {item.Count})");
+            var middle = view.GetGlobalTransform() * new Vector2(corner.X + 9, corner.Y + 11);
+            GD.Print(FormattableString.Invariant($"ARC-UI-5216 arrows-centre {tag} {what} scale={view.GetGlobalTransformWithCanvas().Scale.X:0.####} corner={(view.GetGlobalTransform() * new Vector2(corner.X, corner.Y)).X:0.###},{(view.GetGlobalTransform() * new Vector2(corner.X, corner.Y)).Y:0.###} rect={(kitFaces && item.Count == 1 ? item[0].Rect.Position.X.ToString("0.###") + "," + item[0].Rect.Position.Y.ToString("0.###") + "," + item[0].Rect.Size.X.ToString("0.###") + "," + item[0].Rect.Size.Y.ToString("0.###") : "own")} kit={kitFaces}"));
+            if (KitLookCapture) return;
+            require(Near(Pixel(middle), colour) == kitFaces, $"[{tag}] {what} is {(kitFaces ? "" : "not ")}the kit part's colour (got {Pixel(middle)})");
+        }
+        async Task States(string window, Control view, Func<IReadOnlyList<AreaKitFaceLayer.Item>> shown, (string Name, int Art, (int X, int Y) Corner)[] arrows, Func<int, int, Texture2D?> expected)
+        {
+            // The original draws the arrows before the page's text, so the text layer stays above the face layer.
+            require(view.GetChildren().OfType<AreaKitFaceLayer>().Single().GetIndex() < view.GetChildren().OfType<AreaTextOverlay>().Single().GetIndex(), $"[{tag}] the {window} text is drawn above the kit faces");
+            foreach (var (name, art, corner) in arrows)
+            {
+                var at = new Vector2(corner.X + 9, corner.Y + 11);
+                view._GuiInput(Motion(beside)); await frames(3);
+                Check($"the {window} {name} arrow at rest", view, shown(), art, corner, expected, 0, KitFace);
+                await CaptureHudAsync($"steamwoven-{tag}-arrows-{window}-{name}-idle{variant}", frames);
+                view._GuiInput(Motion(at)); await frames(3);
+                Check($"the {window} {name} arrow hovered", view, shown(), art, corner, expected, 2, KitFaceHover);
+                await CaptureHudAsync($"steamwoven-{tag}-arrows-{window}-{name}-hover{variant}", frames);
+                view._GuiInput(Click(at, true)); await frames(3);
+                Check($"the {window} {name} arrow pressed", view, shown(), art, corner, expected, 1, KitFacePressed);
+                await CaptureHudAsync($"steamwoven-{tag}-arrows-{window}-{name}-pressed{variant}", frames);
+                view._GuiInput(Motion(beside)); view._GuiInput(Click(beside, false)); await frames(3);
+            }
+        }
+
+        // The logbook: seventy rumors fill several spreads; the second spread has both arrows.
+        if (AnyWindowOpen) { CloseOtherInterfaceWindows(); await frames(2); }
+        var session = _areaSession ?? throw new InvalidOperationException("ARC-UI-5216 page arrows: no session");
+        for (var rumor = 1100; rumor < 1170; rumor++) session.LearnRumor(session.Version, rumor);
+        _logbookTab = AreaLogbookTab.Rumors;
+        OpenLogbook(); await frames(6);
+        require(LogbookOpen && _logbookPanel?._artView is { ArtSet: true, Visible: true }, $"[{tag}] the logbook opened in the original's look for the page arrows");
+        if (LogbookOpen && _logbookPanel?._artView is { } book)
+        {
+            // The book keeps its spread across a close and an open (LB3): go back to the first, then to the second, so that every variant shows the same spread.
+            while (_logbookPanel.Turn(-1)) await frames(1);
+            _logbookPanel.Turn(1); await frames(4);
+            require(book.HasPrevious && book.HasNext, $"[{tag}] the logbook's second spread shows both arrows (previous {book.HasPrevious}, next {book.HasNext})");
+            await States("logbook", book, () => book.KitFacesForSelfTest(), [("previous", AreaLogbookArtLayout.PreviousArt, AreaLogbookArtLayout.PreviousCorner), ("next", AreaLogbookArtLayout.NextArt, AreaLogbookArtLayout.NextCorner)],
+                (art, frame) => AreaKitSheets.Face(art, frame));
+        }
+        if (LogbookOpen) CloseLogbookByPlayer();
+        await frames(3);
+
+        // The reading window: a book of the game's data turned to its second spread (both arrows), drawn over the pack's frame.
+        for (long until = 0; _readingData is null && SmokeWaiting(ref until);) { AdoptReadingData(); await frames(1); }
+        // The longest book of the data (the page arrows show only in a book of three pages or more): every start line is asked once.
+        WrittenDocument? longest = null;
+        if (_areaSession is { } readerSession && _readingData?.Data is { } readerData)
+            for (var line = 0; line < 4000; line++)
+                if (readerSession.QueryWrittenDocument(new((int)WrittenSubtype.Book, line), readerData.Texts) is { Readable: true, Body.Count: > 0 } candidate
+                    && (longest is null || candidate.Body.Sum(message => message.Text.Length) > longest.Body.Sum(message => message.Text.Length))) longest = candidate;
+        if ((longest ?? SteamwovenReading(WrittenSubtype.Book)) is not { } document) { GD.Print($"ARC-UI-5216 page arrows [{tag}]: the map's data has no readable book for the reading window"); return; }
+        OpenReading(document, "page arrows", replaceWindows: true); await frames(6);
+        require(ReadingOpen && _readingPanel?._artView is { ArtSet: true, Visible: true }, $"[{tag}] the reading window opened in the original's look for the book arrows");
+        if (ReadingOpen && _readingPanel?._artView is { } reading)
+        {
+            _readingPanel!.TurnArt(1); await frames(4);
+            if (!(reading.HasPrevious && reading.HasNext)) GD.Print($"ARC-UI-5216 page arrows [{tag}]: the book has {reading.Spreads} spreads, no middle spread: the next arrow only is checked");
+            var arrows = new List<(string, int, (int, int))>();
+            if (reading.HasPrevious) arrows.Add(("previous", AreaReadingArtLayout.PreviousArt, AreaReadingArtLayout.PreviousCorner));
+            if (reading.HasNext) arrows.Add(("next", AreaReadingArtLayout.NextArt, AreaReadingArtLayout.NextCorner));
+            await States("reading", reading, () => reading.KitFacesForSelfTest(), [.. arrows], (art, frame) => AreaKitFlatFaces.Face(art, frame, GetViewport().GetVisibleRect().Size));
+        }
+        if (ReadingOpen) CloseReadingByPlayer();
+        await frames(3);
+    }
+
+    /// <summary>
     /// ARC-UI-3341: the sheet's schematics tab and the schematic window's two page arrows draw the kit's face of their state (idle, hover, pressed; the shown tab the pressed face) in the art's place while the set holds the faces
     /// (<paramref name="kitFaces"/>), and the art's own frame otherwise. The arrows show only with more than one page, so the window is given a middle page of three to draw; the pointer is moved and pressed over each control and released
     /// beside it (no page is turned). The captures are the look pictures of the task (with ARC_STEAMWOVEN_KIT_LOOK the real masters; the colour reads are then skipped).
@@ -1806,6 +1897,7 @@ public partial class ViewerToolsApp
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: true);
                 await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: true);
                 await CheckKitLampAsync(tag, frames, require, kitFaces: true);
+                await CheckKitPageArrowsAsync(tag, frames, require, kitFaces: true);
                 await CheckKitHexedAsync(tag, size, panel, frames, require, kitFaces: true);
                 Ensure("faceless", facelessRoot, step, [.. SteamwovenKitTable.WindowFaces.Values.Concat(SteamwovenKitTable.FlatFaces.Values.Select(flat => new SteamwovenKitFaceSpec(SteamwovenKitWindow.Character, flat.Part, flat.MasterWidth, flat.MasterHeight))).SelectMany(spec => new[] { spec.Part, spec.Part + "_pressed", spec.Part + "_hover" }), .. SteamwovenKitTable.LampFaces.Values.Select(lamp => lamp.Part)]);
                 SteamwovenKitStore.UseRoot(facelessRoot);
@@ -1814,6 +1906,7 @@ public partial class ViewerToolsApp
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: false);
                 await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: false);
                 await CheckKitLampAsync(tag, frames, require, kitFaces: false);
+                await CheckKitPageArrowsAsync(tag, frames, require, kitFaces: false);
                 await CheckKitHexedAsync(tag, size, panel, frames, require, kitFaces: false);
                 SteamwovenKitStore.UseRoot(root);
                 panel.Relayout();

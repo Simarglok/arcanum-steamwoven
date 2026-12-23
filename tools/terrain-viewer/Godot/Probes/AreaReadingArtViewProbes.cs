@@ -9,4 +9,7 @@ namespace Arcanum.TerrainViewer;
 internal static class AreaReadingArtViewProbes
 {
     internal static IReadOnlyList<AreaReadingLine> LinesForSelfTest(this AreaReadingArtView self) => self.Lines();
+
+    /// <summary>ARC-UI-5216: the kit faces the view's face layer draws (the book arrows).</summary>
+    internal static IReadOnlyList<AreaKitFaceLayer.Item> KitFacesForSelfTest(this AreaReadingArtView self) => self._kitFaces._items;
 }

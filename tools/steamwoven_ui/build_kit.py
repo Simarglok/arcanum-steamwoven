@@ -336,9 +336,10 @@ def page_button_parts(plates: dict[str, dict]) -> list[dict]:
         if plate is None:  # a census without the art (a test's synthetic one)
             continue
         canvas = f"{plate['size'][0]} x {plate['size'][1]}"
+        state_text = "the pack's ink alone over alpha, no paper; it replaces the idle face" if button.kind == "ink" else "the pack's, in full: laid over the idle face it replaces it"
         for new, kind, states, what in ((f"glyph.{button.name}", "glyph", ["idle"], f"an EMPTY layer: the symbol of art {button.art} is in the plate (the pack's frame)"),
-                                        (f"plate.{button.name}_hover", "plate", ["hover"], f"art {button.art}'s hover frame (the pack's, in full: laid over the idle face it replaces it)"),
-                                        (f"plate.{button.name}_pressed", "plate", ["pressed"], f"art {button.art}'s pressed frame (the pack's, in full: laid over the idle face it replaces it)")):
+                                        (f"plate.{button.name}_hover", "plate", ["hover"], f"art {button.art}'s hover frame ({state_text})"),
+                                        (f"plate.{button.name}_pressed", "plate", ["pressed"], f"art {button.art}'s pressed frame ({state_text})")):
             parts.append(new_part(new, kind, plate["anchor"], list(plate["used_by"]), None, "B-BUTTONS",
                                   f"{what}; parchment_kit.py pages cuts it from the HD pack's frame, no Codex, a {canvas} canvas, so the size is open", states=states, master=True, provenance=f"rule:parchment_kit:{new}"))
     return parts
@@ -594,6 +595,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:parchment_kit:{ident}"
             part["note"] = (f"the idle face of art {PAGE_PLATES[ident].art}: the old HD pack's frame resampled to the master, an opaque patch of the page with the outline arrow; the states are the pack's frames (parchment_kit.py pages, ARC-UI-3310)"
                             if PAGE_PLATES[ident].kind == "arrow" else
+                            f"the idle face of art {PAGE_PLATES[ident].art}: the HD pack frame's arrow alone over alpha, its paper cut out (parchment_kit.py pages, ARC-UI-3310, ARC-UI-5216); the states alike"
+                            if PAGE_PLATES[ident].kind == "ink" else
                             f"the idle face of art {PAGE_PLATES[ident].art}: the pack's own frame as it is, cut to the ring's circle by an analytic round alpha; the states are the pack's frames (parchment_kit.py pages, ARC-UI-3310, owner 2026-11-25)")
         if ident in BIG_IDLE:  # ARC-UI-3271: the large and special round buttons, pack first
             part["status"], part["provenance"] = "master", big_button_kit.provenance_of(ident)
