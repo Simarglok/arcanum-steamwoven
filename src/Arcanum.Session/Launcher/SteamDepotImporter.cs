@@ -151,29 +151,10 @@ public sealed class SteamDepotImporter
 
             progress?.Invoke(new(SteamImportStage.Checking, 0, 0, 0, 0, null));
             // 1. Is the download finished, and a game?
-            var downloaded = GameFolderLocator.Check(source);
-            if (!downloaded.Ready)
-            {
-                // A file that is not there yet, or cannot be read yet, is an unfinished download; anything else would not change by waiting.
-                var missing = downloaded.Status is GameFolderStatus.MissingTig or GameFolderStatus.MissingModule or GameFolderStatus.MissingModuleArchive
-                    or GameFolderStatus.MissingActorArchive or GameFolderStatus.MissingTerrainArchive or GameFolderStatus.Unreadable;
-                // Where it looked: the picked folder's subfolder too, when that could have held the game.
-                var looked = downloaded.Status == GameFolderStatus.MissingTig && source == picked
-                             && !string.Equals(Path.GetFileName(picked), GameFolderLocator.GameSubfolderName, StringComparison.OrdinalIgnoreCase)
-                    ? picked + " and its " + GameFolderLocator.GameSubfolderName + " folder" : source;
-                return new(missing ? SteamImportStatus.Incomplete : SteamImportStatus.UnsupportedSource,
-                    downloaded.Status + (downloaded.Detail is { Length: > 0 } detail ? " " + detail : "") + "; looked in " + looked);
-            }
-            var (files, listRefusal) = List(source, cancel);
-            if (listRefusal is not null) return listRefusal;
-            var total = files.Sum(file => file.Bytes);
-            if (total < _options.MinimumBytes)
-                return new(SteamImportStatus.Incomplete, $"{Megabytes(total)} of about {Megabytes(_options.MinimumBytes)} MB are there in {source}");
-            Action<long, long>? verified = progress is null ? null
-                : (bytes, of) => progress(new(SteamImportStage.Verifying, 0, files.Count, bytes, of, null));
-            progress?.Invoke(new(SteamImportStage.Verifying, 0, files.Count, 0, 0, null));
-            if (_options.VerifyArchives(downloaded, verified, cancel) is { } damaged) return new(SteamImportStatus.Incomplete, damaged);
-            if (_options.OpenContent(downloaded) is { } closed) return new(SteamImportStatus.UnsupportedSource, closed);
+            Action<int, long, long>? verified = progress is null ? null
+                : (count, bytes, of) => progress(new(SteamImportStage.Verifying, 0, count, bytes, of, null));
+            var (files, total, unusable) = Examine(picked, source, archives: true, verified, cancel);
+            if (unusable is not null) return unusable;
 
             // 2. Is there room?
             var existing = target;
@@ -203,6 +184,47 @@ public sealed class SteamDepotImporter
         {
             return new(copying ? SteamImportStatus.CopyFailed : SteamImportStatus.UnsupportedSource, error.Message, Partial: writing);
         }
+    }
+
+    /// <summary>ARC-DEV-3519: the import's own check of the downloaded folder without copying: null when an import would accept it, else its
+    /// refusal. Without <paramref name="archives"/> the slow part (unpacking every compressed entry, opening the content) is left out.
+    /// Never throws for the folder; cancelling throws.</summary>
+    public SteamImportResult? CheckDownload(string depot, bool archives, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(depot);
+        try { return Examine(depot, GameFolderLocator.GameSubfolder(depot), archives, null, cancel).Refused; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException or NotSupportedException)
+        {
+            return new(SteamImportStatus.Incomplete, error.Message); // a file Steam still holds
+        }
+    }
+
+    private (List<Entry> Files, long Total, SteamImportResult? Refused) Examine(string picked, string source, bool archives,
+        Action<int, long, long>? verified, CancellationToken cancel)
+    {
+        var downloaded = GameFolderLocator.Check(source);
+        if (!downloaded.Ready)
+        {
+            // A file that is not there yet, or cannot be read yet, is an unfinished download; anything else would not change by waiting.
+            var missing = downloaded.Status is GameFolderStatus.MissingTig or GameFolderStatus.MissingModule or GameFolderStatus.MissingModuleArchive
+                or GameFolderStatus.MissingActorArchive or GameFolderStatus.MissingTerrainArchive or GameFolderStatus.Unreadable;
+            // Where it looked: the picked folder's subfolder too, when that could have held the game.
+            var looked = downloaded.Status == GameFolderStatus.MissingTig && source == picked
+                         && !string.Equals(Path.GetFileName(picked), GameFolderLocator.GameSubfolderName, StringComparison.OrdinalIgnoreCase)
+                ? picked + " and its " + GameFolderLocator.GameSubfolderName + " folder" : source;
+            return ([], 0, new(missing ? SteamImportStatus.Incomplete : SteamImportStatus.UnsupportedSource,
+                downloaded.Status + (downloaded.Detail is { Length: > 0 } detail ? " " + detail : "") + "; looked in " + looked));
+        }
+        var (files, listRefusal) = List(source, cancel);
+        if (listRefusal is not null) return (files, 0, listRefusal);
+        var total = files.Sum(file => file.Bytes);
+        if (total < _options.MinimumBytes)
+            return (files, total, new(SteamImportStatus.Incomplete, $"{Megabytes(total)} of about {Megabytes(_options.MinimumBytes)} MB are there in {source}"));
+        if (!archives) return (files, total, null);
+        verified?.Invoke(files.Count, 0, 0);
+        if (_options.VerifyArchives(downloaded, verified is null ? null : (bytes, of) => verified(files.Count, bytes, of), cancel) is { } damaged)
+            return (files, total, new(SteamImportStatus.Incomplete, damaged));
+        return (files, total, _options.OpenContent(downloaded) is { } closed ? new(SteamImportStatus.UnsupportedSource, closed) : null);
     }
 
     /// <summary>The whole download <paramref name="source"/> (links resolved) belongs to: the depot's folder for its game subfolder
