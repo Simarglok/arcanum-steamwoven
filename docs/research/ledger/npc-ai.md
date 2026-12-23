@@ -1533,7 +1533,7 @@ the answer decides. The readings agree on every branch both describe unless a ro
 
 Corrections to earlier rows: VA5 calls the throw starter's equal test a match, but the original ignores the tile that ours compares (VJ1, no effect); GT3's
 "party-wide branch" is multiplayer's alone (VJ2); SWB11's open question of the fade's colour, and whether input is blocked, is answered (VJ8). Four rows read once
-(F1) move to F2 with this section as evidence (0x45A8E0, 0x45A900, 0x45A920, 0x45AB40). No row became `full`.
+(F1) move to F2 with this section as evidence (0x45A8E0, 0x45A900, 0x45A920, and 0x45AB40, whose registry row keeps its wave 3 section and names VJ7). No row became `full`.
 
 **Not read.** What the display shows after the fade's fallback without gamma support, whose redraw callback 0x5FC4B0 was not followed (VJ8); the network branches (N).
 **The goals and time domains are done:** 39 goals and 25 time rows in four slices.
