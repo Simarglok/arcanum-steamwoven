@@ -720,7 +720,7 @@ frontiers). A port `Rejected` result records `Rejected` and fails; a thrown exce
 `Indeterminate` and fails; earlier `Applied` receipts stay. A `JO` or `UW` refused by a party port that names the reason
 (`IDialogPartyPort.RefusalLines`), with a greeting port for the lines, does not end the talk: the rest of the string runs, the NPC says
 a refusal line of the reason (its override record 11999 + first / 100 first) and one generic reply (600 to 699) carries the clicked
-reply's own response; the `JO`/`UW` node is not entered (ARC-SCRIPT-4639, ledger RF1 to RF3). Without the reason or the line source
+reply's own response; the `JO`/`UW` node is not entered (ARC-SCRIPT-4639, ledger RF1 to RF3). An `ET` refused by the skill does the same (ARC-SCRIPT-5409, ledger DS5). Without the reason or the line source
 (the world port, a port without `RefusalLines`) it stays a `JoinRefused` frontier. No rollback is claimed.
 
 ## AREA viewer integration (PROJECT diagnostic)
