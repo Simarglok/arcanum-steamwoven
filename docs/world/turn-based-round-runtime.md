@@ -196,4 +196,5 @@ which passes the turn on; Space off ends the round and the event pump recovers t
   after a load.
 - **Map changes.** A round is on the actor's map; the host ends it before a map change. The session does not refuse a
   map change during a round.
-- **Fast turn-based mode** (several steps per goal) and the turn-based UI callbacks are not modelled.
+- **Fast turn-based mode**: the predicate (`TurnBasedRules.FastTurn`, 0x4B8040) and the hero's instant turn are built (ARC-COMBAT-5427); the step over
+  several tiles is not ([#5524](https://github.com/Simarglok/arcanum-steamwoven/issues/5524)). The turn-based UI callbacks are not modelled.

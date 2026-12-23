@@ -2614,15 +2614,18 @@ project's, except as below.
   Float Speed, the [floating text](#floating-text-arc-ui-021)'s level and speed, and Combat Taunts (ARC-AI-1527, default on, the settings file's `combat taunts` line: the followers' comment lines); ARC-UI-1737 adds Brightness first (0–9, default 0, the `brightness` line; the final colour multiply 1.0 + 0.1 × the value over the whole picture, interface and fades included, drawn by `AreaBrightnessLayer` and hidden at 0 so the picture is today's byte for byte; ledger OH1) and the Game page's Violence Filter (off/on, default off, the `violence filter` line; ledger OH2: no pool of blood, a dying critter falls down plainly, the hit's blood effect index is the clean one); ARC-UI-1797 shows Text Duration as the page's second line (a slider 0–10, default 6, the `text duration` line, the original's setting; the text bubbles that would live that many seconds are not built, so nothing reads it yet).
 - **Controls.** Each control shows its `options_ui.mes` label (message 100 + 100 × page + slot) and its value: a
   list's text from its value file (`OptionsDifficulty.mes`, `OptionsCombatMode.mes`, `OptionsOffOn.mes`), a slider as
-  `N/10`. Game: Difficulty (Easy, Moderate, Hard), Violence Filter, Default Combat Mode (Real Time, Turn Based), Auto Attack, Auto Switch Weapons (Off, On; default Off, ARC-COMBAT-1738), Always
+  `N/10`. Game: Difficulty (Easy, Moderate, Hard), Violence Filter, Default Combat Mode (Real Time, Turn Based, Fast Turn Based), Auto Attack, Auto Switch Weapons (Off, On; default Off, ARC-COMBAT-1738), Always
   Run, Follower Skills (Off, On; default On, ARC-COMBAT-1777: the lockpick use and the skill bar's Disarm Traps go to the best follower, [below](#follower-skills-arc-combat-1777)) and the project's Rules line (ARC-UI-014, below). Video: Brightness (0–9), Floats (Never, Minimal, Verbose) and Float Speed (0–10). Sound: Effects, Voice and Music (0–10). The arrows (or Left and Right on the focused control, which Up and Down or
   a click on an arrow choose, or a controller's confirm) change the value at once, as the original's setters run on each step: a list wraps around at either end, a
-  slider stops there. Hidden with their reasons: Module (one module) and the third combat mode Fast Turn Based (the list cycles Real Time and Turn Based).
+  slider stops there. Hidden with its reason: Module (one module).
 - **What each setting does.** Difficulty is the session's difficulty (its skill and experience readers, ARC-WORLD-030;
   a new game or a load takes the setting). Default Combat Mode is the turn-based setting Space also toggles: with a
   hero it goes through the hero's turn-based switch (a hero in combat mode starts or ends a round; a refusal keeps the
   value and names why, where the original's setting keeps the new value, OP5), without one the setting changes alone;
-  a quick load that brings a round turns it on and saves it. Auto Attack is the real-time attack repeat's setting
+  a quick load that brings a round turns it on and saves it. Fast Turn Based (ARC-COMBAT-5427) sets turn-based and the
+  second setting `fast turn-based`, which acts at the next question, also in a running round: in its own turn the hero turns
+  in place at once (0x4B8040, 0x42C440); its step over several tiles is not built ([#5524](https://github.com/Simarglok/arcanum-steamwoven/issues/5524)). Space leaves the second
+  setting, so turn-based switched on again is fast again, as in the original. Auto Attack is the real-time attack repeat's setting
   (ARC-COMBAT-005). Floats and Float Speed are the floating text's level and step (ARC-UI-021). Always Run and the three
   volumes are the palette's settings (ARC-WORLD-020, ARC-UI-044).
 - **Rules (ARC-UI-014).** A line the original's table does not have, after its eight Game slots, with project texts
@@ -2633,7 +2636,7 @@ project's, except as below.
   together with the difficulty. It is stored in the launcher's settings (the `launcher` line of `arcanum.cfg`, `rules.active`),
   which the [launcher screen](#launcher-screen-arc-ui-014) writes too, and every ordinary run starts in it.
 - **Storage.** User preferences, never part of a save, as lines of the one settings file `user://arcanum.cfg`
-  ([below](#the-one-settings-file-arc-ui-1130)): `difficulty` 0–2 (default 1), `turn-based` (0), `auto attack` (1), `text floaters` 0–2 (1) and `float speed` 0–10 (2)
+  ([below](#the-one-settings-file-arc-ui-1130)): `difficulty` 0–2 (default 1), `turn-based` (0), `fast turn-based` (0), `auto attack` (1), `text floaters` 0–2 (1) and `float speed` 0–10 (2)
   with the original's names and defaults, and the project's `hd`, `generated interface`, `hd pack` (`auto`, `game`, `custom`) and
   `hd pack path`; Always Run and the volumes are lines of the same file. A missing line or a value out of its range reads as that setting's
   default and no other setting changes. Each change is saved at
@@ -2657,7 +2660,7 @@ while a control has the focus, the pointer lighting Sound and a click on it show
 saves the Video page's picture to an ignored path (the Game page's next to it with `-game`); ARC-UI-061: the controls at the first slots on the Game and Sound pages, the
 pointer lighting Music's left arrow, a press showing it down with 3000 and the release over it playing 3001 and lowering the music, a release away from it changing nothing;
 the capture also saves the Sound page next to it with `-sound` before the extension). ARC-UI-1737: the Violence Filter line is saved at once, and the Brightness pixel check reads the same frame at 0, 5 and 9 and requires every steady sample to equal the original's ramp (`BrightnessRules.Apply`) and the frame at 0 again to be the first one; the `critter-fall` stage checks no pool and the fall-down with `ARC_CRITTER_FALL_FILTER=1` (and `ARC_CRITTER_FALL_BRIGHTNESS=N`, `ARC_CRITTER_FALL_CAPTURE=PATH` for the capture series). Not done: Text Duration,
-Module and Fast Turn Based (no function yet).
+Module (no function yet).
 
 ### New-character window (ARC-UI-030)
 
