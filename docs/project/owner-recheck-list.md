@@ -1837,3 +1837,12 @@ With HD on, the frame round the doll and the two corner frames have the original
 | 1 | With HD on, open the inventory and look at the doll's frame. | The rim is equally thin all round, also beside the shield slot; the shadow right of the arches and under the frames is soft, with no black notches. | open |
 | 2 | Open a body or steal from someone and press both doll buttons. | The same on the hero's side and, smaller, on the other side; the groove between the arches and the corner frames is dark there. | open |
 | 3 | Do the same in a merchant's barter window. | The same as in step 2. | open |
+
+## ARC-UI-5452 — the lower edge of the merchant's quote field with their doll shown (2026-12-23)
+
+With HD on and the merchant's doll shown, the wood under the doll begins where the original's does and no longer hides the lower brass edge of the field with the merchant's words.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open a merchant's barter window, press the doll button under the round view (left) and look at the field with the merchant's words. | The field has its brass edge on all four sides, the lower one and both lower corners included. | open |
+| 2 | Press the bag button beside it. | The same field; the merchant's goods are back under it. | open |
