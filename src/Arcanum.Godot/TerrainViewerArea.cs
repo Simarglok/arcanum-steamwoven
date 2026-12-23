@@ -22,22 +22,13 @@ public partial class TerrainViewerApp
             result.ActorPlan?.Profile.Id != ActorDiagnosticProfileId.HumanFixed || result.ActorPlan.Profile.Run is null || result.ActorPlan.Profile.Vault is null ||
             result.TraversalSnapshot is not null || result.AreaStepSnapshot?.EvidenceEpoch != result.Generation)
             throw new InvalidOperationException("AREA_GENERATION_MISMATCH");
-        var core = area.Snapshot.Terrain.Where(record => record.Scope == AreaScope.Core).Select(record => record.Key).ToHashSet();
-        var drawn = area.Plan.Commands.Where(command => command.Identity is null).Select(command => command.Visual).ToArray();
-        if (drawn.Length != core.Count || !core.SetEquals(drawn))
-        {
-            var drawnSet = drawn.ToHashSet();
-            // ARC-DEV-1454: the counts say which side differs, as the failure line is all a flaky run leaves.
-            throw new InvalidOperationException($"AREA_TERRAIN_COVERAGE drawn={drawn.Length} distinct={drawnSet.Count} core={core.Count} terrain={area.Snapshot.Terrain.Count} commands={area.Plan.Commands.Count} " +
-                $"drawnNotCore={drawnSet.Count(key => !core.Contains(key))} coreNotDrawn={core.Count(key => !drawnSet.Contains(key))} generation={area.Generation}");
-        }
-        var objectRows = area.Plan.Coverage.Where(row => row.Identity is not null).ToArray();
-        if (objectRows.Length != area.Snapshot.Objects.Count || objectRows.Select(row => row.Identity).Distinct().Count() != objectRows.Length)
-            throw new InvalidOperationException("AREA_OBJECT_COVERAGE");
+        // ARC-RENDER-5116: the coverage checks ran on the load worker (AreaPublishCoverage.Prepare); the verdict is read here.
+        var coverage = AreaPublishCoverage.For(area);
+        if (coverage.Failure is { } coverageFailure) throw new InvalidOperationException(coverageFailure);
         lap.Step("state");
         _cache.UploadActor(result.ActorTextures);
         // Counted once per publication; the status line is rebuilt every frame.
-        _readyAreaNotApplicable = area.Plan.Coverage.Count(row => row.Disposition == Arcanum.World.AreaDisposition.Suppressed);
+        _readyAreaNotApplicable = coverage.Suppressed;
         _readyArea = area; _readyMapName = arguments.AreaMapName; _readySourceId = arguments.SourceId; _readyMode = arguments.Mode;
         _readyActorPlan = result.ActorPlan; _readyActor = result.ActorPlan.Current; _readyActorInput = arguments.ActorInput;
         // ARC-UI-039: the fixed human's frames, which the hero body swaps back to when the session has no hero of another body.
@@ -95,7 +86,7 @@ public partial class TerrainViewerApp
         _worldFitView = false; FrameAreaCamera();
         RefreshAreaStatus();
         GD.Print("ARC-RENDER-007 source-ready " + System.Text.Json.JsonSerializer.Serialize(new {
-            area.Generation, area.Snapshot.Reconciliation, DrawnTerrain = drawn.Length, DrawnBodies = area.Plan.DrawableBodies,
+            area.Generation, area.Snapshot.Reconciliation, DrawnTerrain = coverage.DrawnTerrain, DrawnBodies = area.Plan.DrawableBodies,
             NotApplicable = _readyAreaNotApplicable,
             CpuFrames = area.Frames.Count, area.CpuRgbaBytes, area.InitialUsage, area.FinalUsage, area.ElapsedMilliseconds,
             area.AllocatedBytes, area.ManagedBytes, area.ProcessBytes, Parity = "NOT_VERIFIED" }));
