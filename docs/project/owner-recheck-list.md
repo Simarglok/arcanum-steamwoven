@@ -1827,3 +1827,13 @@ An item dragged off a hotkey slot is shown under the cursor as the item itself, 
 | 2 | Release the button over another slot. | The item is in that slot, shown there by its type icon again. | open |
 | 3 | Drag a small item, such as a ring, the same way. | The same small picture as in the slot, hanging from the arrow's tip. | open |
 | 4 | Drag a spell and a skill. | Their icons are centred on the pointer, as before. | open |
+
+## ARC-UI-5443 — the doll's brass frames and their shadow as in the original (2026-12-23)
+
+With HD on, the frame round the doll and the two corner frames have the original's thin bright rims on every side, its soft shadow right and down of them, and the grid's lines on the original's places.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the inventory and look at the doll's frame. | The rim is equally thin all round, also beside the shield slot; the shadow right of the arches and under the frames is soft, with no black notches. | open |
+| 2 | Open a body or steal from someone and press both doll buttons. | The same on the hero's side and, smaller, on the other side; the groove between the arches and the corner frames is dark there. | open |
+| 3 | Do the same in a merchant's barter window. | The same as in step 2. | open |
