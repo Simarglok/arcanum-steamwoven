@@ -94,6 +94,7 @@ public partial class TerrainViewerApp
         lap.Step("hero-body");
         _perfFirstSelection = true;
         SyncHeroBody();
+        _cache.ReleaseCarriedActors(); // ARC-RENDER-5451: what this window's hero does not draw (its body changed at the move)
         lap.Step("selection");
         QuarantineWorld(); PublishWorldSelection();
         _worldFitView = false; FrameAreaCamera();

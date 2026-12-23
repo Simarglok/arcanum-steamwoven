@@ -68,6 +68,11 @@ public partial class ViewerToolsApp
                 require(doll && barter && held ? places.Count == 1 && places.Single().Position == new Vector2(x, y) : places.Count == 0,
                     $"[{tag}] the {window} window with the other party's {(doll ? "doll" : "bag")} shown draws the corner picture of art {art} only in the barter window's doll view (drew it at {string.Join(" ", places)})");
             }
+            // ARC-UI-5452: the merchant's plain cover begins below the quote field's rim, where art 337's opaque rows do; the loot and steal windows' one (art 349) at its own top.
+            var (coverArt, top) = barter ? (AreaBarterArtLayout.DollViewArt, SteamwovenKitTable.BarterDollCoverTop) : (AreaLootArtLayout.DollViewArt, AreaLootArtLayout.DollView.Y);
+            var cover = area.CoversForSelfTest.TryGetValue(coverArt, out var laid) ? laid : (Rect2?)null;
+            require(doll ? cover is { } at && at.Position == new Vector2(0, top) && at.End.Y >= 400 : cover is null,
+                $"[{tag}] the {window} window with the other party's {(doll ? "doll" : "bag")} shown lays the kit's doll cover {(doll ? $"from y {top} to the window's foot" : "nowhere")} (laid {cover?.ToString() ?? "none"})");
             await CaptureHudAsync($"steamwoven-{tag}-{window}-partner-{(doll ? "doll" : "bag")}", frames);
         }
         area.SetBodyDoll(before); area.SetHeroDoll(hero);

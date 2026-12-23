@@ -240,9 +240,11 @@ public partial class ViewerToolsApp
             // ARC-RENDER-3129: a window move restarts no song and recentres no view; the main-thread time of the swaps is in the log.
             {
                 var swaps = _streamSwaps.Skip(swapsAtStart).ToArray(); var times = swaps.Select(w => w.SwapMs).Order().ToArray();
-                GD.Print($"ARC-RENDER-3129 window swaps={swaps.Length} median={(times.Length > 0 ? times[times.Length / 2] : 0)} ms max={(times.Length > 0 ? times[^1] : 0)} ms voices={_schemeVoices.Count} soundKept={swaps.Count(w => w.SoundKept)} viewKept={swaps.Count(w => w.ViewKept)}");
+                GD.Print($"ARC-RENDER-3129 window swaps={swaps.Length} median={(times.Length > 0 ? times[times.Length / 2] : 0)} ms max={(times.Length > 0 ? times[^1] : 0)} ms voices={_schemeVoices.Count} soundKept={swaps.Count(w => w.SoundKept)} viewKept={swaps.Count(w => w.ViewKept)} actorsUploaded={swaps.Sum(w => w.ActorsUploaded)} actorsKept={swaps.Sum(w => w.ActorsKept)}");
                 Require(swaps.Length >= StreamSmokeMoves && swaps.All(w => w.SoundKept), "SOUND_RESTARTED");
                 Require(swaps.All(w => w.ViewKept), "VIEW_RECENTRED");
+                // ARC-RENDER-5451: nothing changes the walking hero's body here, so no swap uploads its textures again.
+                Require(swaps.All(w => w.ActorsUploaded == 0 && w.ActorsKept > 0), "HERO_TEXTURES_UPLOADED_AGAIN");
             }
             await EndLastingWindowMoveAsync(lasting, _mapStreamLog.Count);
             GD.Print("ARC-RENDER-024 native-smoke stream PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName,

@@ -282,6 +282,13 @@ public static class SteamwovenKitTable
     /// <summary>ARC-UI-5442: the width in units at which a kit cover laid for art <paramref name="art"/> at <paramref name="x"/> is drawn: the hero's doll cover ends at <see cref="HeroDollCoverRight"/>, every other one keeps its own width.</summary>
     public static double CoverWidth(int art, double x, double width) => art == AreaHeroDollToggle.CoverArt ? Math.Min(width, HeroDollCoverRight - x) : width;
 
+    /// <summary>ARC-UI-5452: the window unit where the merchant's doll cover begins: the first six rows of art 337 (laid at y 157) are transparent, so the quote field's lower rim, which arts 235 and 825 paint there, stays in sight. The kit's cover is
+    /// plain wood from its first row, so it is cut here; the merchant's pit (<c>fixture.holder_pit_barter</c>, from y 163) stays covered. Art 349, the loot and steal windows' cover, is opaque from its first row and is not cut.</summary>
+    public const int BarterDollCoverTop = 163;
+
+    /// <summary>ARC-UI-5452: how many units at the top of a kit cover laid for art <paramref name="art"/> at <paramref name="y"/> are left out: the merchant's doll cover begins at <see cref="BarterDollCoverTop"/>, every other one at its own top.</summary>
+    public static double CoverSkip(int art, double y) => art == AreaBarterArtLayout.DollViewArt ? Math.Max(0, BarterDollCoverTop - y) : 0;
+
     /// <summary>
     /// ARC-UI-5414: the hero's doll parts of the loot, steal, See Contents and barter windows and their corners in window units, in draw order: with the hero's toggle on the doll the four parts of the own window at the places art 341 paints them
     /// (measured against art 223: the doll and its corner frames 348 units right, the weight plate 291 right and 3 down: 404, 24; 356, 101; 369, 311; 594, 311); with it on the bag none. The fractions of the weight
