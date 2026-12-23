@@ -16,7 +16,7 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class AreaCompanionOrderTests
 {
-    private static (AreaStepSnapshot Steps, AreaCompanionTemplate Template) Load()
+    internal static (AreaStepSnapshot Steps, AreaCompanionTemplate Template) Load()
     {
         using var source = new AreaOwnerFixture(motionBodies: true);
         var area = source.Owner.LoadStrict();

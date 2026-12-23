@@ -124,7 +124,8 @@ public sealed class QuestScenarioAiReactRealDataTests
         var notice = fleeing.Keys.ToDictionary(k => k, k => host.TraceOf(k)?.Setter, StringComparer.Ordinal);
         var gameStart = session.QueryClockSnapshot().GameTimestampMs;
         var reacted = false;
-        for (var frame = 0; frame < 6000 && session.QueryClockSnapshot().GameTimestampMs - gameStart < 10_000 && !reacted; frame++)
+        // ARC-WORLD-5468: the animal is a chicken, which runs a tile in about a second of its own (short) stride; the game clock runs eight times the real one, so two tiles take some 18 game seconds.
+        for (var frame = 0; frame < 6000 && session.QueryClockSnapshot().GameTimestampMs - gameStart < 40_000 && !reacted; frame++)
         {
             world.Frames(1);
             reacted = host.RunOf(entity)?.Top.Goal == GoalType.AttemptAttack || host.TraceOf(entity)?.Hit is not null
@@ -136,6 +137,6 @@ public sealed class QuestScenarioAiReactRealDataTests
             "every bystander of the witness rule's flight reached the setter with FLEE: " + string.Join(",", notice.Select(n => n.Value)));
         Assert.IsTrue(danger.State == DangerState.CombatFocus && danger.Focus == SessionCombatant.Hero, $"the animal took COMBAT_FOCUS on the hero at the hit from {castDistance} cells: {danger.State} on {danger.Focus}");
         Assert.IsNotNull(struck, "the damage step ran the animal's AI pass at once (0x4B52FC)");
-        Assert.IsTrue(reacted, "the animal came two or more cells toward the hero or attacked within ten seconds of game time");
+        Assert.IsTrue(reacted, "the animal came two or more cells toward the hero or attacked within forty seconds of game time");
     }
 }

@@ -140,6 +140,8 @@ public sealed record AreaAiScene
     public AiParameterTable? Parameters { get; init; }
     /// <summary>The per-gait step durations; null: the live step of <see cref="DiagnosticGridSession.LiveDuration"/>.</summary>
     public GaitTiming? Timing { get; init; }
+    /// <summary>ARC-WORLD-5468: the timing of the body an NPC is drawn with now, asked at each of its steps; null (or a null answer) is <see cref="Timing"/>. Not asked while that is null.</summary>
+    public Func<string, GaitTiming?>? BodyTiming { get; init; }
     /// <summary>ARC-RENDER-038: the attack ART an NPC's body has for a request (its animation, weapon part and shield), or null when it
     /// has none the viewer can read: the attack then plays with the fixed human attack ART's timing and is not drawn. Null: always so.</summary>
     public Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? AttackArt { get; init; }
@@ -2684,7 +2686,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var gait = running ? MovementGait.Run : sneaking ? MovementGait.Sneak : MovementGait.Walk;
         var direction = AreaCombatHost.Facing(from, next) ?? NeighborDirection.XPlus;
         // ARC-WORLD-5458: a follower's own grid asks the same pace when it admits the step.
-        var timing = _scene.Timing?.Paced(Build(id) is { } build ? WalkPaces.Npc(_session, build) : GaitPace.Base);
+        // ARC-WORLD-5468: and the same body's timing (the group's TimingOf).
+        var timing = (_scene.Timing is null ? null : _scene.BodyTiming?.Invoke(id) ?? _scene.Timing)?.Paced(Build(id) is { } build ? WalkPaces.Npc(_session, build) : GaitPace.Base);
         var duration = timing?.For(gait, direction) ?? DiagnosticGridSession.LiveDuration;
         var ms = (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
         // ARC-MAGIC-5460: a follower's step StepBlocked let onto a new piece (Original) is given to its walk as it is, since a goal it plans itself onto a piece is refused.

@@ -475,7 +475,7 @@ public sealed class AreaBodyMoveTests
         Assert.IsNull(play.Frame(play.EndMs));
     }
 
-    private static AreaVisualRecord Visual(AreaEntryIdentity entry) =>
+    internal static AreaVisualRecord Visual(AreaEntryIdentity entry) =>
         AreaCombatTests.Visual(AreaCombatTests.Body(), entry, width: 6, height: 2, hotX: 2, hotY: 1);
 
     // ARC-RENDER-3414: the loads of one owner share an open archive; a changed file is opened again, and the results are those of a
@@ -525,7 +525,7 @@ public sealed class AreaBodyMoveTests
         });
     }
 
-    private static void WithArchive(IReadOnlyList<(string Name, byte[] Payload)> entries, Action<string, Func<int, AreaEntryIdentity>> test)
+    internal static void WithArchive(IReadOnlyList<(string Name, byte[] Payload)> entries, Action<string, Func<int, AreaEntryIdentity>> test)
     {
         var path = Path.Combine(Path.GetTempPath(), $"arc-world-111-{Guid.NewGuid():N}.dat");
         try
@@ -545,7 +545,7 @@ public sealed class AreaBodyMoveTests
 
     // A minimal 8-bit ART: `groups` (8, or 1 with the one-rotation flag) groups of `frames` width×height frames with hotspot
     // (hotX, height − 1), palette 0 white.
-    internal static byte[] Art(int frames, int fps, int width, int hotX, int groups = 8, int action = 0)
+    internal static byte[] Art(int frames, int fps, int width, int hotX, int groups = 8, int action = 0, Func<int, (int X, int Y)>? offset = null)
     {
         const int headerBytes = 132, paletteBytes = 1024, frameHeaderBytes = 28, height = 2;
         var total = groups * frames; var size = width * height;
@@ -567,6 +567,9 @@ public sealed class AreaBodyMoveTests
             BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(frame + 8), size);
             BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(frame + 12), hotX);
             BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(frame + 16), height - 1);
+            var (offsetX, offsetY) = offset?.Invoke(index / frames) ?? (0, 0);
+            BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(frame + 20), offsetX);
+            BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(frame + 24), offsetY);
             bytes.AsSpan(payload + index * size, size).Fill(1);
         }
         return bytes;
