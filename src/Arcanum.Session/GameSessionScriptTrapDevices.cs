@@ -76,6 +76,12 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
+    /// ARC-TECHNOLOGY-5459: the created scenery <paramref name="entity"/> when it is a script trap marker the hero laid on <paramref name="map"/> (it carries a placed use script), its trap removed or not; null otherwise.
+    /// </summary>
+    public SessionCreatedObject? QueryScriptTrapMarker(SessionMapId map, string entity) =>
+        QueryPlacedTrapScript(map, entity) is not null && QueryCreatedObject(entity) is { Kind: SessionCreatedKind.Scenery } made && made.Map == map ? made : null;
+
+    /// <summary>
     /// ARC-WORLD-125: a placed script trap's use slot as the session holds it (<see cref="PlaceScriptTrapDevice"/>), for an object that has no data row (a marker): null when none was written. A written slot is
     /// read back as the same numbers; the host reads the object's slot from its data until a write.
     /// </summary>
