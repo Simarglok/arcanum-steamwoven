@@ -2,6 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
 using Arcanum.World;
@@ -87,9 +88,18 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
             // Inside the bank the hero steps on the tile of script 1303, which sets flag 2124 (the robbery has begun) before script 1301's timer ends the quest.
             world.WalkTo(InTheBank, 600);
             // Doc's heartbeat (script 1759) disbands him once the flag is set and asks for the payment talk, which opens the frame after.
-            world.WaitUntil(() => world.Flag(2108) && world.Dialog.Open is not null, 4000);
+            // ARC-WORLD-5416: the kit's hero does not fight back, so whether the robbers kill it, and whether Virgil or another lands the first blow, is the luck of the rolls (any change of the roll stream turned this
+            // step red). The step is about the scripts, so the hero is kept whole, and Virgil's blow is asked without its place among the deaths.
+            var fight = world.Log.Events.Count;
+            world.WaitUntil(() =>
+            {
+                if (world.Session.QueryHeroLife()!.Status is { IsDead: false } life && life.HitPoints * 2 < life.MaxHitPoints)
+                    world.Session.Heal(world.Session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+                return world.Flag(2108) && world.Dialog.Open is not null;
+            }, 4000);
+            Assert.IsTrue(world.Log.Events.Skip(fight).Any(e => e.Event is { Kind: "first-hit", Subject: "1324", Detail: "robber" }), "Virgil fought the robbers");
             world.ProbeFlag(2108);
-        }, [new("tile-script", "pc", "90248,84177 ScriptEnded"), new("danger-hook", "1324", "13 RunDefault"), new("first-hit", "1324", "robber"), new("dying", "robber", "1323 RunDefault"),
+        }, [new("tile-script", "pc", "90248,84177 ScriptEnded"), new("danger-hook", "1324", "13 RunDefault"), new("dying", "robber", "1323 RunDefault"),
             new("dying", "robber", "1323 RunDefault"), new("dying", "robber", "1323 RunDefault"), new("heartbeat-talk", "1280", "1280:2"), new("dialog-open", "1280"), new("flag", "2108", "set")]),
     ];
 

@@ -2,6 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
@@ -198,22 +199,33 @@ public sealed class QuestScenarioHeroShotRealDataTests
         var life = target.Build.Combat!.Target;
         int Hp() => session.QueryLife(life).View!.Status.HitPoints;
         var hits = 0; var misses = 0; var steps = 0L; var bowLost = false;
+        var post = world.Ai.Tile(target.Entity)!.Value;
         for (var shots = 0; shots < MaxShots && (hits == 0 || misses == 0); shots++)
         {
             if (session.QueryHeroAttack() is not { Skill: CombatSkill.Bow }) { bowLost = true; break; }
             Heal(scene);
             Stand(scene, hero);
+            // ARC-WORLD-5416: the NPC an earlier shot attacked walks up to the hero; each shot starts with it at peace on its own cell.
+            if (session.QueryDanger(target.Entity).State != DangerState.None) session.SetDangerState(session.Version, new SessionDangerRequest { Entity = target.Entity, State = DangerState.None });
+            if (world.Ai.Tile(target.Entity) != post) world.Ai.PlaceTeleported(target.Entity, post);
             world.Flights.Ends.Clear(); world.Flights.ShotEndScripts.Clear();
             var unlaunched = world.Flights.Unlaunched;
             var result = ShootOnce(scene)!;
-            Assert.IsTrue(result.Shot is { } && world.ProjectilesInFlight == 1, $"the shot flies ({result.Failure} {result.Resolution?.Outcome}, {world.ProjectilesInFlight} in flight)");
+            // ARC-WORLD-5416: at a target that came up beside the hero during the aim the flight may already have ended in the frame of the shot.
+            Assert.IsTrue(result.Shot is { } && world.ProjectilesInFlight + world.Flights.Ends.Count == 1, $"the shot flies ({result.Failure} {result.Resolution?.Outcome}, {world.ProjectilesInFlight} in flight)");
             var hit = Hit(result);
             var before = Hp();
+            // The flight goes to the tile the target stood on at the shot; the target's own goals (it answers an earlier hit with an attack) may take it off that tile before the arrow leaves it.
+            CellCoord? aimedAt = world.ProjectilesInFlight > 0 ? world.ProjectileHostNow().Projectiles[0].Flight.Destination : null;
+            var (passed, leftInTime) = (false, aimedAt is { } to && world.Ai.Tile(target.Entity) != to);
             Assert.IsTrue(!hit || result.Life is null, "a hit deals nothing at the shot");
             for (var frames = 0; frames < 400 && world.ProjectilesInFlight > 0; frames++)
             {
                 steps = Math.Max(steps, world.ProjectileHostNow().Projectiles[0].Flight.Steps);
                 world.Frames(1);
+                // Watched until the frame in which the arrow leaves its destination (the shot flies free from there).
+                if (!passed && world.Ai.Tile(target.Entity) != aimedAt) leftInTime = true;
+                passed |= world.ProjectilesInFlight == 0 || world.ProjectileHostNow().Projectiles[0].State.FreeFlight;
             }
             Assert.AreEqual(0, world.ProjectilesInFlight);
             var end = world.Flights.Ends.Single();
@@ -226,7 +238,13 @@ public sealed class QuestScenarioHeroShotRealDataTests
                 Assert.AreEqual(end.Strike == ProjectileStrikeKind.DestinationEnd, asked.Destination);
                 Assert.AreEqual(asked.Destination ? ScrPoint.Hit : ScrPoint.Miss, asked.Points[0]);
             }
-            if (hit)
+            if (hit && end.Strike != ProjectileStrikeKind.Target && leftInTime)
+            {
+                // ARC-WORLD-5416 (0x4B2870, ProjectileRules.Cross): a target that left the line is not struck; the shot flies on past its destination as a miss.
+                Assert.AreNotEqual(ProjectileStrikeKind.DestinationEnd, end.Strike, "a shot with a target does not end at its destination");
+                Assert.AreEqual(before, Hp(), "a hit whose target left the line deals nothing");
+            }
+            else if (hit)
             {
                 Assert.IsTrue(end.Strike == ProjectileStrikeKind.Target && end.Struck == target.Entity && Hp() <= before, $"the hit struck its target on arrival ({end.Strike} {end.Struck}, hp {before} -> {Hp()}) hero {hero.X},{hero.Y} target {At(target.Row).X},{At(target.Row).Y} {target.Entity} outcome {result.Resolution!.Outcome} shot {shots}");
                 hits++;
