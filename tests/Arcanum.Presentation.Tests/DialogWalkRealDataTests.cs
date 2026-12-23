@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Arcanum.Data;
 using Arcanum.Data.Content;
@@ -18,15 +19,23 @@ public sealed class DialogWalkRealDataTests
 {
     private const string Pins = "tests/Arcanum.Presentation.Tests/DialogWalkRealDataTests.pins.txt";
 
+    private static readonly ConcurrentDictionary<string, Lazy<CompletabilityReport>> Walks = new();
+
+    /// <summary>ARC-DEV-5510: the one walk of the dialog files installed in <paramref name="root"/> of this test process, which the dead-end report reads too: the report is immutable, every talk of the walk has its own stage, and a walk
+    /// that throws throws for both.</summary>
+    internal static CompletabilityReport InstalledWalk(string root) => Walks.GetOrAdd(root, _ => new(() =>
+    {
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var data = DialogStageData.Installed(root, stack);
+        return DialogWalk.Check(DialogWalk.Files(stack, data.Content!, DataFixProfile.Steamwoven), data, stack: stack);
+    })).Value;
+
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Every_response_of_every_dialog_record_runs_but_the_pinned_ones()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in check; this is not a synthetic pass."); return; }
-        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
-        var data = DialogStageData.Installed(root, stack);
-        var files = DialogWalk.Files(stack, data.Content!, DataFixProfile.Steamwoven);
         var clock = Stopwatch.StartNew();
-        var report = DialogWalk.Check(files, data, stack: stack);
+        var report = InstalledWalk(root);
         foreach (var line in report.Rows.Concat(report.PinLines())) Console.WriteLine(line);
         Console.WriteLine($"walk {clock.Elapsed.TotalSeconds:F0} s");
         RealDataPins.Verify(Pins,
