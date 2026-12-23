@@ -345,7 +345,7 @@ public sealed class LauncherScreen
             (SteamRemark, SteamRemarkFailed) = (Describe(result, target), true);
         }
         else SteamSay(SteamInstallStage.Importing, Describe(result, target)
-            + (Unfinished(result.Status) || result.Status == SteamImportStatus.UnsupportedSource ? "" : " Then press \"Import the download\" again."), failed: true);
+            + (Unfinished(result.Status) || result.Status == SteamImportStatus.UnsupportedSource ? "" : " Press \"Import the download\" to try again."), failed: true);
     }
 
     /// <summary>ARC-DEV-069: Play found no prototype files in the folder and the game data starts to be prepared from the player's own

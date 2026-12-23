@@ -114,11 +114,34 @@ public partial class ViewerToolsApp
             require(System.IO.File.Exists(System.IO.Path.Combine(game, "tig.dat")), "the download is left as it was");
             for (var frame = 0; frame < 60; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             require(imports == 1 && _launcher.SteamStage == SteamInstallStage.Done, "the watch ended with the import");
+            // A Play that fails starts no second import of the same download.
+            var provision = _launcherProvisionForSelfTest;
+            _launcherProvisionForSelfTest = (_, _, _) => new(PrototypeProvisionStatus.BuildFailed, Detail: "synthetic");
+            _launcherPanel.PlayForSelfTest();
+            await Until(() => !_launcher.Busy, "the failed start did not end");
+            _launcherProvisionForSelfTest = provision;
+            for (var frame = 0; frame < 60; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(imports == 1 && !_launcher.Busy && _launcher.SteamStage == SteamInstallStage.Done && _launcher.Folder?.Path == target, "a failed Play imports nothing again: " + string.Join(" | ", Lines()));
             // Copying the command again watches again; the same download is one from before now and waits for the button.
             _launcherPanel.SteamCopyForSelfTest();
             await Until(() => Lines()[16].StartsWith("Steam status: A download from before", StringComparison.Ordinal), "the earlier download is offered");
             await SteamShot(shots, "found", require);
             require(imports == 1, "an earlier download is not imported unasked");
+            // A cancelled import stays cancelled, also when a wrong folder is picked after it (that refusal resumes the watch).
+            _launcherPanel.SteamTargetForSelfTest(System.IO.Path.Combine(directory, "from-steam-2"));
+            holdImport = hold = new System.Threading.ManualResetEventSlim();
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(game, "arcanum1.dat"), [1, 2, 3, 4]);
+            await Until(() => System.Threading.Volatile.Read(ref imports) == 2, "the changed download is imported by itself");
+            _launcherPanel.CancelInstallForSelfTest();
+            await Until(() => !_launcher.Busy, "the cancel did not end the import");
+            holdImport = null;
+            require(Lines()[16].Contains("Copying was cancelled.", StringComparison.Ordinal), "the cancel is said: " + Lines()[16]);
+            var wrong = System.IO.Path.Combine(directory, "no-game");
+            System.IO.Directory.CreateDirectory(wrong);
+            _launcherPanel.SteamSourceForSelfTest(wrong);
+            await Until(() => !_launcher.Busy && Lines()[16].StartsWith("Steam status: A download from before", StringComparison.Ordinal), "the watch goes on and offers the download");
+            for (var frame = 0; frame < 60; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(!_launcher.Busy && !System.IO.Directory.Exists(System.IO.Path.Combine(directory, "from-steam-2")), "the cancelled import did not start again");
             // Hiding the panel ends the watch, showing it starts one, and Play ends it.
             _launcherPanel.SteamGuideForSelfTest();
             require(_steamWatchCancel is null or { IsCancellationRequested: true }, "the hidden panel has no watch");

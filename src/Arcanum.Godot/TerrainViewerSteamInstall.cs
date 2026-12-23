@@ -21,6 +21,8 @@ public partial class TerrainViewerApp
     private protected CancellationTokenSource? _steamWatchCancel;
     /// <summary>The last watch: what it knows of the folders and its clock (a resumed watch goes on with them), and its task.</summary>
     private (SteamDepotWatcher Watcher, System.Diagnostics.Stopwatch Clock, SteamWatchOptions Options)? _steamWatch;
+    /// <summary>A watch ran when Play was pressed.</summary>
+    private bool _steamWatchAtPlay;
     private Task _steamWatchTask = Task.CompletedTask;
 
     private SteamPlatform SteamMachine() => _launcherSteamPlatformForSelfTest ?? SteamPlatform.Current();
@@ -188,6 +190,8 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-DEV-3515 steam import result status={result.Status} detail={result.Detail ?? "none"} folder={result.Folder?.Path ?? "none"}");
         if (_exiting || _launcher != launcher) return; // the screen closed (Play cannot run while busy, so this is a quit)
         var watching = LauncherScreen.Unfinished(result.Status) || !automatic && result is { Status: SteamImportStatus.UnsupportedSource, Partial: false };
+        // An import that ended for good: what the watch knew of that download is dropped, so a later watch only offers it.
+        if (!watching) _steamWatch = null;
         launcher.SteamImportDone(result, watching);
         // The used folder holds files now. A folder the player chose stays named after a failure (it may be on the disk with room).
         if (result.Succeeded || result.Partial && target == usual) launcher.SetSteamTarget(SteamDepot.DefaultTarget(SteamMachine()));
