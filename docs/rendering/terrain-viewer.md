@@ -1449,8 +1449,8 @@ throw is ARC-COMBAT-023's `ThrowHeroItem` ([hero attack runtime](../world/hero-a
   keeps the item posts "its throw script kept it" and the item stays in the pack). Steamwoven keeps
   the item in the hero's pack or slot until the throw (the original removes it at the lift), so a put back only empties the cursor.
 - **Cursor.** While an item is on the game cursor, the cursor's image is the item's inventory art with its top-left corner 2 pixels
-  up and left of the pointer and the cursor art over it on its own hot point (`AreaHeldCursor.Compose`, CU7; the original sets the
-  hot point at (2, 2) of the item art, the overlay's exact pixel place was not read). Without the item's art the cursor stays the
+  up and left of the pointer and the cursor art over it with its top-left on the pointer (`AreaHeldCursor.Compose`, CU7; the original sets the
+  hot point at (2, 2) of the item art and lays the cursor art there, ARC-UI-5392). Without the item's art the cursor stays the
   plain art. PROJECT: the inventory window keeps its own drag image (the original's cursor there is the same CU7 image), drawn at the
   window's scale with the grab offset its drop rule reads (IW10–IW13). The status line shows the item and its thrown range
   (`QueryHeroThrowRange`).

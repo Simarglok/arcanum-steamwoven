@@ -72,6 +72,22 @@ public static partial class AiExecutorRules
     /// <summary>The frame of a hover run (the AGoal component, 0x4514E0 → 0x44D500).</summary>
     public static GoalFrame HoverFrame() => new(GoalType.Floating);
 
+    /// <summary>
+    /// ARC-MAGIC-5467 (ledger ES10, 0x422B10 → 0x4230A0): an overlay run as it goes on after its owner's change of map, or null when nothing of it is left. The interrupt on the old map took the overlay off, so the first step on the new one fails
+    /// and the finish follows: a begun looping eye candy begins again from its first frame (picture, light and sound together), a begun one-shot pops unseen and what is queued under it plays; one that has not begun plays in full. The
+    /// hover keeps its counter and is not raised again. Goals 58 and 59 never loop: a begun one is popped, and the callback the original makes at that step (0x42A280) is the cast host's for a run nothing will call back.
+    /// </summary>
+    [OriginalFunction(0x4230A0, OriginalFunctionScope.Partial)]
+    public static GoalRun? CarriedOverlay(GoalRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        var top = run.Top;
+        if (!IsEyeCandyGoal(top.Goal) || top.EyeCandy is not { } eye || (top.Flags & GoalFrameFlags.Begun) == 0) return run;
+        if ((top.Flags & GoalFrameFlags.NotCounted) != 0 && top.Goal is not (GoalType.EyeCandyEndCallback or GoalType.EyeCandyReverseEndCallback))
+            return run.WithFrames(run.Frames.SetItem(run.Frames.Length - 1, top with { Node = 1, Flags = top.Flags & ~GoalFrameFlags.Begun, EyeCandy = eye with { Frame = 0, BackgroundFrame = 0 } }));
+        return run.Frames.Length > 1 ? run.WithFrames(run.Frames.RemoveAt(run.Frames.Length - 1)) : null;
+    }
+
     // One bob step (0x431150): a positive counter counts up and moves the offset by +2 (past 5 it becomes −1, the move stays +2); a non-positive one counts down and moves by −2 (past −5 it becomes 1).
     private static (int Counter, int Offset) HoverBob(int counter, int offset)
     {

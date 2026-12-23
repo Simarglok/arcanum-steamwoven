@@ -106,7 +106,7 @@ public partial class ViewerToolsApp
         finally
         {
             if (_hud is not null) _hud.Visible = hudWas;
-            ClearEyeCandy("the smoke stage ended");
+            _eyeCandyHost?.LoseAll(); ClearEyeCandy("the smoke stage ended");
             if (npc is not null)
             {
                 if (before is { } was) host.Movers.Restore(npc.Entity, npc.Row.Key, was.Origin, was.Cell, was.Facing, was.MapOffset, was.Rest == was.MapOffset);

@@ -38,6 +38,9 @@ public partial class AreaHotkeyBarView : Control
     private Texture2D? _lampShown;
     private Vector2 _lampCentre;
     internal TextureRect _ghost = null!;
+    private Vector2 _ghostHot;
+    /// <summary>A smoke's pointer in window pixels (a pushed motion does not move the system's); null: the real one.</summary>
+    internal Vector2? _pointerForSelfTest;
     private AreaHotkeyBarLook? _look;
     // ARC-UI-5253: the kit's pictures of the slots' type icons, over the icons and under the names and counts.
     internal readonly AreaKitFaceLayer _kitFaces = new();
@@ -224,10 +227,11 @@ public partial class AreaHotkeyBarView : Control
         if (IsNodeReady()) Render();
     }
 
-    /// <summary>The app started (<paramref name="icon"/> follows the pointer; null none) or ended (<paramref name="dragging"/> false) a drag.</summary>
-    public void SetDrag(bool dragging, Texture2D? icon)
+    /// <summary>The app started (<paramref name="icon"/> follows the pointer, which is at <paramref name="hot"/> in it; null none) or ended (<paramref name="dragging"/> false) a drag.</summary>
+    public void SetDrag(bool dragging, Texture2D? icon, Vector2 hot = default)
     {
         _dragging = dragging;
+        _ghostHot = hot;
         _ghost.Texture = icon;
         _ghost.Visible = dragging && icon is not null;
         if (_ghost.Visible) FollowPointer();
@@ -276,12 +280,11 @@ public partial class AreaHotkeyBarView : Control
         if (_ghost.Visible) FollowPointer();
     }
 
-    // The dragged icon is centred on the pointer.
+    // The pointer is at the picture's hot point (HotkeyBarRules.DragPicture).
     private void FollowPointer()
     {
-        var size = _ghost.Texture?.GetSize() ?? Vector2.Zero;
-        _ghost.Size = size;
-        _ghost.Position = GetLocalMousePosition() - size / 2;
+        _ghost.Size = _ghost.Texture?.GetSize() ?? Vector2.Zero;
+        _ghost.Position = (_pointerForSelfTest is { } at ? GetGlobalTransformWithCanvas().AffineInverse() * at : GetLocalMousePosition()) - _ghostHot;
     }
 
     /// <summary>ARC-INPUT-1400: asks the viewer whether a mouse button event repeats its button's state (the platform's duplicate); the bar's own _Input runs before the app's.</summary>
