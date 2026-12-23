@@ -203,6 +203,8 @@ public static partial class DeadEnds
                 case "co" or "ce" or "su" or "ii" or "ri": return null;
                 case "fl": (node, transferred) = (null, true); break;
                 case "jo" or "uw" or "et" when Transfer().Match(operation) is { Success: true } transfer: (node, transferred) = (QuestStateReach.Number(transfer.Groups[1]), true); break;
+                // Without a node the talk ends behind the accepted join or unwait (ARC-SCRIPT-5410).
+                case "jo" or "uw": (node, transferred) = (null, true); break;
             }
         }
         if (transferred) return node;

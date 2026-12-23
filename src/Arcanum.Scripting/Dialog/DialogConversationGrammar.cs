@@ -33,14 +33,14 @@ internal sealed record ConversationAlignment(DialogOperationSource Source, Dialo
 internal sealed record ConversationGiveItem(DialogOperationSource Source, int ItemName) : ConversationOperation(Source);
 internal sealed record ConversationTakeItem(DialogOperationSource Source, int ItemName) : ConversationOperation(Source);
 internal sealed record ConversationMarkArea(DialogOperationSource Source, int Area) : ConversationOperation(Source);
-internal sealed record ConversationJoin(DialogOperationSource Source, int Node) : ConversationOperation(Source);
+internal sealed record ConversationJoin(DialogOperationSource Source, int Node, bool Force) : ConversationOperation(Source);
 internal sealed record ConversationFinalLine(DialogOperationSource Source, int Node) : ConversationOperation(Source);
 /// <summary>FO and WT (ARC-DEV-195): the NPC's leader is the PC, or the NPC is jilted; <c>Value</c> is the asked state.</summary>
 internal sealed record ConversationCompanionGate(DialogOperationSource Source, DialogCompanionFact Fact, bool Value) : ConversationOperation(Source);
 /// <summary>WA, LV, SO and SC as actions (ARC-DEV-195): they read no operand.</summary>
 internal sealed record ConversationCompanionAction(DialogOperationSource Source, DialogCompanionAction Action) : ConversationOperation(Source);
 internal sealed record ConversationWaiting(DialogOperationSource Source, bool Value) : ConversationOperation(Source);
-internal sealed record ConversationUnwait(DialogOperationSource Source, int Node) : ConversationOperation(Source);
+internal sealed record ConversationUnwait(DialogOperationSource Source, int Node, bool Force) : ConversationOperation(Source);
 /// <summary>PS, HA, SK (a level gate) and TR (a training gate): a non-negative threshold is a minimum, a negative one a maximum
 /// of its absolute value (both inclusive).</summary>
 internal sealed record ConversationSkillGate(DialogOperationSource Source, int Skill, int Threshold, bool Training) : ConversationOperation(Source);
@@ -358,10 +358,9 @@ internal static class DialogConversationGrammar
                 "NP" => new ConversationNewspaper(source, first, second != 0),
                 // or (case 31 → 0x45D2D0, NQ6): the NPC's origin field takes the first operand as read; the second is not read.
                 "OR" => new ConversationOrigin(source, first),
-                "JO" when first == 0 && second > 0 => new ConversationJoin(source, second),
-                "JO" when second > 0 => throw new DialogOperationParseException(DialogFailureKind.UnsupportedOperation, source),
-                "UW" when first == 0 && second > 0 => new ConversationUnwait(source, second),
-                "UW" when second > 0 => throw new DialogOperationParseException(DialogFailureKind.UnsupportedOperation, source),
+                // ARC-SCRIPT-5410: any first operand but 0 forces the join or unwait; the node may be one no file has (a missing one is 0).
+                "JO" => new ConversationJoin(source, second, first != 0),
+                "UW" => new ConversationUnwait(source, second, first != 0),
                 "WA" when first is 0 or 1 => new ConversationWaiting(source, first == 1),
                 // FO and WT (0x4150D0 cases 19 and 29, DCC8): the source passes any other operand without a test (valid data outside this subset), as it does for ME.
                 "FO" or "WT" when role == ConversationField.PlayerCondition && first is 0 or 1 => new ConversationCompanionGate(source, opcode == "FO" ? DialogCompanionFact.LedByPc : DialogCompanionFact.Jilted, first == 1),

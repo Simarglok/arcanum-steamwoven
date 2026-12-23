@@ -142,11 +142,12 @@ public sealed record MarkAreaCommand(DialogParticipantId PlayerCharacter, int Ar
 /// ledger LB12).</summary>
 public sealed record QuellRumorCommand(int RumorId) : DialogCommand;
 
-/// <summary>JO 0 node: the NPC asks to follow the PC; on acceptance the dialog continues at the node.</summary>
-public sealed record JoinCommand(DialogParticipantId Npc, DialogParticipantId PlayerCharacter) : DialogCommand;
+/// <summary>JO n node: the NPC asks to follow the PC; on acceptance the dialog continues at the node. <paramref name="Force"/> (n is not 0) ignores the PC's follower limit
+/// and makes the NPC a forced follower (0x4AD950, 0x45DE90; ARC-SCRIPT-5410).</summary>
+public sealed record JoinCommand(DialogParticipantId Npc, DialogParticipantId PlayerCharacter, bool Force = false) : DialogCommand;
 
-/// <summary>UW 0 node: a waiting NPC asks to follow the PC again; on acceptance the dialog continues at the node.</summary>
-public sealed record UnwaitCommand(DialogParticipantId Npc, DialogParticipantId PlayerCharacter) : DialogCommand;
+/// <summary>UW n node: a waiting NPC asks to follow the PC again; on acceptance the dialog continues at the node. <paramref name="Force"/> as for <see cref="JoinCommand"/>.</summary>
+public sealed record UnwaitCommand(DialogParticipantId Npc, DialogParticipantId PlayerCharacter, bool Force = false) : DialogCommand;
 
 public readonly record struct DialogPartyQuery(DialogParticipantId Npc, DialogParticipantId PlayerCharacter);
 

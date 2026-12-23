@@ -94,16 +94,67 @@ public sealed class DialogPartyTests
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(wa, new Ports(), Owner(), world: new World()).Frontier!.Kind);
     }
 
+    /// <summary>ARC-SCRIPT-5410 (0x415BA0): the first operand of JO and UW is tested for 0 only; any other number forces. The node is entered as for the unforced form.</summary>
+    [TestMethod]
+    public void Any_first_operand_but_0_forces_the_join_or_the_unwait()
+    {
+        foreach (var (action, command) in new (string, DialogCommand)[]
+        {
+            ("JO 0 30", new JoinCommand(Npc, Pc)),
+            ("JO 1 30", new JoinCommand(Npc, Pc, Force: true)),
+            ("JO 300 30", new JoinCommand(Npc, Pc, Force: true)),
+            ("UW 0 30", new UnwaitCommand(Npc, Pc)),
+            ("UW 1 30", new UnwaitCommand(Npc, Pc, Force: true)),
+            ("uw1 30", new UnwaitCommand(Npc, Pc, Force: true)),
+        })
+        {
+            var document = Read(Record("10", "?") + Record("11", "x", iq: "1", response: "0", action: action) + Record("30", "!") + Record("31", "Bye.", iq: "1", response: "0"));
+            var conversation = Start(document, new Ports(), Owner(), world: new World(), party: new Party());
+            Assert.IsNull(conversation.Options[0].Block, action);
+            Assert.AreEqual(DialogConversationSelectStatus.Continued, conversation.Select(conversation.Options[0].Token).Status, action);
+            Assert.AreEqual(command, conversation.Effects.Single().Command, action);
+            Assert.AreEqual(new DialogNodeId(30), conversation.CurrentNode, action);
+        }
+    }
+
+    /// <summary>ARC-SCRIPT-5410: the original leaves blank reply rows behind a join whose node the DLG lacks; here the accepted join (and what follows it in the string) runs and the talk ends as a response of 0 ends it.</summary>
+    [TestMethod]
+    [DataRow("JO 1 99", true)]
+    [DataRow("JO 300 0", true)]
+    [DataRow("UW 0 99", false)]
+    public void An_accepted_join_or_unwait_to_a_missing_node_ends_the_talk(string action, bool join)
+    {
+        var document = Read(Record("10", "?") + Record("11", "x", iq: "1", response: "30", action: action + " lf 5 1") + Record("30", "Not after a join."));
+        var ports = new Ports();
+        var conversation = Start(document, ports, Owner(), world: new World(), party: new Party());
+        Assert.IsNull(conversation.Options[0].Block);
+        Assert.AreEqual(DialogConversationSelectStatus.Ended, conversation.Select(conversation.Options[0].Token).Status);
+        var exit = Start(Read(Record("10", "?") + Record("11", "x", iq: "1", response: "0")), new Ports(), Owner());
+        exit.Select(exit.Options[0].Token);
+        Assert.AreEqual(exit.End, conversation.End);
+        Assert.AreEqual(join ? new JoinCommand(Npc, Pc, Force: true) : new UnwaitCommand(Npc, Pc), conversation.Effects[0].Command);
+        CollectionAssert.AreEqual(new[] { "LF:5:1:900" }, ports.Commands);
+    }
+
+    /// <summary>ARC-SCRIPT-5410: a refused join to a missing node is an ordinary refusal: its line, then the reply's own response.</summary>
+    [TestMethod]
+    public void A_refused_join_to_a_missing_node_goes_on_at_the_replys_own_response()
+    {
+        var conversation = RefusedTalk(Refusable("40", "JO 300 0"), new Party { Result = DialogJoinResult.Refused, RefusalLines = (2100, 2199) }, new Ports());
+        Assert.AreEqual(DialogConversationSelectStatus.Continued, conversation.Select(conversation.Options.Single().Token).Status);
+        Assert.AreEqual((DialogNodeId?)new DialogNodeId(40), conversation.Options.Single().Target);
+        Assert.AreEqual(DialogConversationSelectStatus.Continued, conversation.Select(conversation.Options.Single().Token).Status);
+        Assert.AreEqual("As you wish.", conversation.NpcLine!.Text);
+    }
+
     [TestMethod]
     public void Unadmitted_party_forms_are_blocked_or_invalid()
     {
         foreach (var (action, kind) in new[]
         {
-            ("UW 1 30", DialogOptionBlockKind.UnsupportedOperation),
             ("UW 0 30, MM 1", DialogOptionBlockKind.UnsupportedOperation),
             ("JO 0 30, UW 0 30", DialogOptionBlockKind.UnsupportedOperation),
             ("UW 0,30", DialogOptionBlockKind.UnsupportedOperation),
-            ("UW 0 99", DialogOptionBlockKind.TargetInvalid),
             ("UW 0 11", DialogOptionBlockKind.TargetInvalid),
             ("WA 1", DialogOptionBlockKind.UnsupportedOperation),
         })

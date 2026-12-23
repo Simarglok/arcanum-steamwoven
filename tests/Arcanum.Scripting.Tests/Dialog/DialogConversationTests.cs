@@ -595,7 +595,6 @@ public sealed class DialogConversationTests
             ("AL <5", DialogOptionBlockKind.UnsupportedOperation),
             ("IN 801", DialogOptionBlockKind.UnsupportedOperation),
             ("IN 0", DialogOptionBlockKind.UnsupportedOperation),
-            ("JO 2 30", DialogOptionBlockKind.UnsupportedOperation),
             ("FL 11", DialogOptionBlockKind.TargetUnsupported), // the Player record itself: its own action "FL 11" is a transfer, which an NPC line does not run (#2804)
             ("MM -1", DialogOptionBlockKind.InvalidOperation),
             ("FL 0", DialogOptionBlockKind.InvalidOperation),
