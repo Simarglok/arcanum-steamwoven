@@ -50,7 +50,7 @@ class AlphaTests(unittest.TestCase):
     def test_the_outermost_unit_of_the_frame_is_old_wood_and_clear(self) -> None:
         """ARC-UI-5368: opaque, it drew a dark rectangle around the oval; the ring alone may reach into it."""
         def in_ring(x: int, y: int) -> bool:
-            return ((x + 0.5 - pk.CENTRE[0]) / (pk.RING[0] + 1)) ** 2 + ((y + 0.5 - pk.CENTRE[1]) / (pk.RING[1] + 1)) ** 2 <= 1.0
+            return ((x + 0.5 - pk.RING_CENTRE[0]) / (pk.RING[0] + 1)) ** 2 + ((y + 0.5 - pk.RING_CENTRE[1]) / (pk.RING[1] + 1)) ** 2 <= 1.0
         rim = [(x, y) for y in range(H) for x in range(W) if (x < 3 or y < 3 or x >= W - 3 or y >= H - 3) and not in_ring(x, y)]
         self.assertGreater(len(rim), 1000)
         self.assertEqual({pk.coverage(x, y) for x, y in rim}, {0.0})
@@ -62,7 +62,7 @@ class AlphaTests(unittest.TestCase):
         self.assertGreater(len(gaps), 200)
         for x, y in gaps:                                              # a clear pixel is clear of both: outside the ring, inside the corner ellipse
             px, py = x + 0.5 - pk.CENTRE[0], y + 0.5 - pk.CENTRE[1]
-            self.assertGreater((px / pk.RING[0]) ** 2 + (py / pk.RING[1]) ** 2, 0.97)
+            self.assertGreater(((x + 0.5 - pk.RING_CENTRE[0]) / pk.RING[0]) ** 2 + ((y + 0.5 - pk.RING_CENTRE[1]) / pk.RING[1]) ** 2, 0.97)
             x0, y0, x1, y1 = (v * pk.MASTER[i % 2] / pk.UNITS[i % 2] for i, v in enumerate(pk.LAMP_BOX))
             if x0 + 1 <= x < x1 - 1 and y0 + 1 <= y < y1 - 1:           # ... or in the frame's outermost unit
                 self.assertLess((px / pk.CORNER[0]) ** 2 + (py / pk.CORNER[1]) ** 2, 1.03)
@@ -79,6 +79,32 @@ class AlphaTests(unittest.TestCase):
         left = sum(pk.coverage(x, y) for y in range(H) for x in range(20))
         right = sum(pk.coverage(W - 1 - x, y) for y in range(H) for x in range(20))
         self.assertAlmostEqual(left, right, delta=left * 0.15)         # the ring is a pixel and a half off the middle: nearly the same
+
+
+class RingPlaceTests(unittest.TestCase):
+    """ARC-UI-5368: the ring band of a pack frame moves onto the original's ellipse, the middle and the lamps stay."""
+
+    def test_a_ring_drawn_where_the_pack_has_it_lands_on_the_originals_ellipse(self) -> None:
+        ux, uy = W / pk.UNITS[0], H / pk.UNITS[1]
+
+        def radius(x: int, y: int, at: tuple[float, float, float, float]) -> float:
+            return (((x + 0.5) / ux - at[0]) / at[2]) ** 2 + (((y + 0.5) / uy - at[1]) / at[3]) ** 2
+        for name in ("use_box_off", "gamble_box_ill"):
+            here = pk.PACK_RING_AT[name]
+            frame = pngio.Image(W, H, bytearray(b"".join(bytes((200, 160, 60, 255)) if 0.94 <= radius(x, y, here) <= 1.06 else bytes((40, 30, 20, 255)) for y in range(H) for x in range(W))))
+            moved = pk.ring_to_place(frame, name)
+            wrong = [(x, y) for y in range(3, H - 3) for x in range(W) for r in [radius(x, y, pk.RING_AT)]
+                     if (0.96 <= r <= 1.04 and at(moved, x, y)[0] < 120) or ((r < 0.91 or r > 1.09) and at(moved, x, y)[0] > 120)]
+            self.assertEqual(wrong, [], name)
+
+    def test_the_middle_and_the_lamps_do_not_move(self) -> None:
+        frame = pngio.Image(W, H, bytearray(b"".join(bytes((x % 256, y, (x * y) % 256, 255)) for y in range(H) for x in range(W))))
+        moved = pk.ring_to_place(frame, "use_box_off")
+        for x, y in ((W // 2, H // 2), (W // 2 - 60, H // 2 + 30), (5, 5), (W - 6, 5), (5, H - 6), (W - 6, H - 6)):
+            self.assertEqual(at(moved, x, y), at(frame, x, y))
+
+    def test_every_frame_has_its_measured_ring(self) -> None:
+        self.assertEqual(sorted(pk.PACK_RING_AT), sorted(pk.pack_name(i) for i in pk.all_part_ids()))
 
 
 class BuildTests(unittest.TestCase):

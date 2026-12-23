@@ -14,7 +14,8 @@ The parts (TRD SWI-KIT-5; all at the face's size, 288 x 156 px, the 80 x 43 unit
 * `state.<on_name>`, `state.<ill_name>` the lit and the refused face: the pack's frames of those states, the same way (the green and the red corners are kept).
 
 The alpha is analytic (no stair of old pixels, no old background): the union of the ring's ellipse and the four corner triangles. The old frame is a rectangle: between the gold ring and the four dark corners it holds old WOOD, which on the new
-wood of the window surface would be a patch (owner decision, #3101). The ring's ellipse has semi-axes `RING` px; the corners are the rectangle minus a larger ellipse (`CORNER`: the ellipse fitted on the original to the inner edges of its four dark corners, ARC-UI-3290, refitted to 157 x 92.5 by ARC-UI-5368, against the ring's 141 x 78
+wood of the window surface would be a patch (owner decision, #3101). The ring's ellipse has semi-axes `RING` px about `RING_CENTRE`, and the ring itself, which the pack drew up to
+0.4 unit off the original's place (another way in each frame), is moved onto the original's ellipse (`ring_to_place`, ARC-UI-5368; the symbol and the corners stay); the corners are the rectangle minus a larger ellipse (`CORNER`: the ellipse fitted on the original to the inner edges of its four dark corners, ARC-UI-3290, refitted to 157 x 92.5 by ARC-UI-5368, against the ring's 141 x 78
 on the 2880 px master, here scaled to the 288 px frame); all edges are anti-aliased by `SAMPLES` x `SAMPLES` samples per pixel. The corners are lamps (dark at rest, green when lit, red when refused) that stand
 one unit inside the frame (`LAMP_BOX`); the outermost unit is old wood in the original's frames too and is clear (ARC-UI-5368: opaque, its near-black strip drew a rectangle on the new wood). The soft shadow of the oval on the wood is the surface's (`surface_compose.py` `disc_boxes`, #3249), not the part's.
 
@@ -53,10 +54,18 @@ except ImportError:  # run as a script
 TOOL_VERSION = 3
 UNITS = (80, 43)                 # the original frame, in units
 MASTER = (288, 156)              # 80 x 3.6 = 288, 43 x 3.6 = 154.8 snapped to the 6 px grid (kit.json)
-CENTRE = (142.5, 78.0)           # the ring's and the corner ellipse's common centre in master px (the pack's ring is a pixel and a half left of the frame's middle, as the original's: ring box 2532 to 2814 in a plate 2531 to 2817)
+CENTRE = (142.5, 78.0)           # the corner ellipse's centre in master px (the pack's ring is a pixel and a half left of the frame's middle, as the original's: ring box 2532 to 2814 in a plate 2531 to 2817)
 RING = (141.5, 78.5)             # the ring's ellipse: semi-axes in master px, measured on the pack frame's brass (141 x 78 on the 2880 px master of ARC-UI-3290) with its dark outline
+RING_CENTRE = (143.0, 77.3)      # the ring cut's centre: the original's ridge centre (`RING_AT`) in master px
 CORNER = (157.0, 92.5)           # the corner ellipse: semi-axes in master px, fitted to the inner edges of the original's lamps (12 units along the top row, 8.5 down the side; ARC-UI-5368: the 160 x 98 of ARC-UI-3290 cut into them); the lamps are `LAMP_BOX` outside it
 LAMP_BOX = (1.0, 1.0, 79.0, 42.0)  # units: the rectangle the four corner lamps stand in (x0, y0, x1, y1). The outermost unit of the frame is the old window's WOOD, not lamp: opaque, it drew a dark rectangle on the new wood (ARC-UI-5368)
+RING_AT = (39.73, 21.31, 37.32, 20.75)  # units: the gold ridge of the ring in the original's nine frames (one ellipse: centre x, y, semi-axes; ARC-UI-5368)
+PACK_RING_AT = {                 # units: the same ridge in each of the pack's frames (4 x 4 box average to the original's grid, the same ellipse fit): up to 0.4 off the original's, so `ring_to_place` moves the ring band
+    "drop_off": (39.87, 21.15, 37.25, 21.06), "drop_on": (39.65, 21.42, 37.37, 20.69), "drop_ill": (39.69, 21.30, 37.27, 20.89),
+    "use_box_off": (39.92, 21.61, 37.19, 20.66), "use_box_on": (39.77, 21.62, 37.21, 20.70), "use_box_ill": (39.93, 21.56, 37.14, 20.70),
+    "gamble_box_off": (39.94, 21.68, 37.17, 20.68), "gamble_box_on": (39.67, 21.44, 37.30, 20.90), "gamble_box_ill": (39.84, 21.68, 37.14, 20.76),
+}
+RING_BAND = (0.80, 0.93, 1.07, 1.12)    # of the ridge ellipse's radius: the move grows from 0 to full between the first two and fades between the last two (the parchment's middle with the symbol and the lamps stay)
 SAMPLES = 4                      # anti-aliasing samples per pixel side
 PACK_SIZE = (320, 172)           # the pack's frames, 4 x the original's units
 PACK_DIR = ("hd-packs", "interface-redraw-4x")
@@ -111,6 +120,7 @@ def coverage(x: int, y: int, size: tuple[int, int] = MASTER) -> float:
     """The share of pixel (x, y) that is part: inside the ring's ellipse, or in `LAMP_BOX` outside the corner ellipse (the four corner lamps), by SAMPLES x SAMPLES samples. The ellipses are concentric with the frame."""
     w, h = size
     cx, cy = CENTRE[0] * w / MASTER[0], CENTRE[1] * h / MASTER[1]
+    rx, ry = RING_CENTRE[0] * w / MASTER[0], RING_CENTRE[1] * h / MASTER[1]
     ra, rb = RING[0] * w / MASTER[0], RING[1] * h / MASTER[1]
     ca, cb = CORNER[0] * w / MASTER[0], CORNER[1] * h / MASTER[1]
     x0, y0, x1, y1 = LAMP_BOX[0] * w / UNITS[0], LAMP_BOX[1] * h / UNITS[1], LAMP_BOX[2] * w / UNITS[0], LAMP_BOX[3] * h / UNITS[1]
@@ -119,7 +129,7 @@ def coverage(x: int, y: int, size: tuple[int, int] = MASTER) -> float:
         for i in range(SAMPLES):
             sx, sy = x + (i + 0.5) / SAMPLES, y + (j + 0.5) / SAMPLES
             px, py = sx - cx, sy - cy
-            inside_ring = (px / ra) ** 2 + (py / rb) ** 2 <= 1.0
+            inside_ring = ((sx - rx) / ra) ** 2 + ((sy - ry) / rb) ** 2 <= 1.0
             outside_corner = (px / ca) ** 2 + (py / cb) ** 2 > 1.0 and x0 <= sx < x1 and y0 <= sy < y1
             hit += inside_ring or outside_corner
     return hit / (SAMPLES * SAMPLES)
@@ -161,6 +171,39 @@ def resampled(path: Path, work: Path) -> Image:
     return pngio.read(out)
 
 
+def band_weight(r: float) -> float:
+    """How much of the ring's move a point at radius `r` of the ridge ellipse takes (`RING_BAND`, smooth steps)."""
+    a, b, c, d = RING_BAND
+    t = (r - a) / (b - a) if r < b else (d - r) / (d - c)
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def ring_to_place(frame: Image, name: str) -> Image:
+    """The frame with its ring moved onto the original's ellipse (ARC-UI-5368): each point of the ring band is read (bilinear) where the pack's own ring has it, the symbol and the lamps stay where they are."""
+    cx, cy, a, b = RING_AT
+    px, py, pa, pb = PACK_RING_AT[name]
+    ux, uy = frame.w / UNITS[0], frame.h / UNITS[1]
+    out = Image(frame.w, frame.h, bytearray(frame.data))
+    for y in range(frame.h):
+        for x in range(frame.w):
+            gx, gy = (x + 0.5) / ux, (y + 0.5) / uy
+            u, v = (gx - cx) / a, (gy - cy) / b
+            weight = band_weight(math_hypot(u, v))
+            if weight <= 0.0:
+                continue
+            sx = max(0.0, min(frame.w - 1.0, (gx + weight * (px + pa * u - gx)) * ux - 0.5))
+            sy = max(0.0, min(frame.h - 1.0, (gy + weight * (py + pb * v - gy)) * uy - 0.5))
+            i, j = min(int(sx), frame.w - 2), min(int(sy), frame.h - 2)
+            fx, fy = sx - i, sy - j
+            o, at = (y * frame.w + x) * 4, (j * frame.w + i) * 4
+            for c in range(4):
+                top = frame.data[at + c] * (1 - fx) + frame.data[at + 4 + c] * fx
+                low = frame.data[at + frame.w * 4 + c] * (1 - fx) + frame.data[at + frame.w * 4 + 4 + c] * fx
+                out.data[o + c] = int(round(top * (1 - fy) + low * fy))
+    return out
+
+
 def with_alpha(frame: Image, plane: list[float]) -> Image:
     """The frame with the analytic alpha (the frame's own alpha, opaque in the pack, times the coverage); the colour of a clear pixel is stored as 0 0 0 0."""
     out = Image(frame.w, frame.h, bytearray(frame.data))
@@ -180,7 +223,7 @@ def build_parts(local: Path, only: set[str] | None = None) -> dict[str, Image]:
             if only and box.name not in only:
                 continue
             for ident in part_ids(box):
-                parts[ident] = with_alpha(resampled(pack_frame(local, pack_name(ident)), Path(tmp)), plane)
+                parts[ident] = with_alpha(ring_to_place(resampled(pack_frame(local, pack_name(ident)), Path(tmp)), pack_name(ident)), plane)
     return parts
 
 
@@ -193,7 +236,7 @@ def record_of(ident: str, local: Path, image_path: Path) -> dict:
     source = pack_frame(local, pack_name(ident))
     return {"part": ident, "rule": "parchment_kit", "tool_version": TOOL_VERSION, "method": "pack-first", "date": datetime.date.today().isoformat(),
             "sources": {str(source.relative_to(local.parent)): sha256_file(source)},
-            "parameters": {"centre": list(CENTRE), "ring": list(RING), "corner": list(CORNER), "samples": SAMPLES, "master": list(MASTER), "pack_size": list(PACK_SIZE)},
+            "parameters": {"centre": list(CENTRE), "ring": list(RING), "ring_centre": list(RING_CENTRE), "ring_at": list(RING_AT), "pack_ring_at": list(PACK_RING_AT[pack_name(ident)]), "corner": list(CORNER), "samples": SAMPLES, "master": list(MASTER), "pack_size": list(PACK_SIZE)},
             "image_sha256": sha256_file(image_path), "image_size": list(MASTER), "run_by": "agent"}
 
 
@@ -595,7 +638,7 @@ def self_test() -> int:
     assert coverage(5, 5) == 1.0, "a corner lamp starts one unit inside the frame"
     assert coverage(0, 0) == 0.0 and coverage(w - 1, h - 1) == 0.0, "the frame's outermost unit is old wood: clear"
     assert coverage(w // 2, h // 2) == 1.0, "the middle of the ring is part"
-    assert coverage(w // 2, 0) == 1.0 and coverage(w // 2, h - 1) == 1.0, "the ring reaches the middle of the top and the bottom"
+    assert coverage(w // 2, 0) == 1.0 and coverage(w // 2, h - 2) == 1.0, "the ring reaches the middle of the top and the bottom"
     assert coverage(w - 1, h // 2) == 0.0, "the ring stops short of the middle of a side: old wood there is clear"
     assert len(all_part_ids()) == 9 and len(set(all_part_ids())) == 9
     assert len(all_page_part_ids()) == 24 and len(set(all_page_part_ids())) == 24
