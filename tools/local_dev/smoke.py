@@ -1073,6 +1073,8 @@ def run_two(pair: smoke_pair.Pair, waiting: list[tuple[int, Step]], finish: Call
     lock = threading.Lock()
 
     def work(hand: int) -> None:
+        if hand > 0:
+            pair.queued.wait()  # the first hand's step is queued first: a long one may not start as the second step
         while True:
             with lock:
                 if not waiting:

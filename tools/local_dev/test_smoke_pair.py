@@ -137,6 +137,13 @@ class SecondStepTests(QueueCase):
         run_queue.write_settings({"smokeSteps": None})
         self.assertIsNone(self.waits_for(second, first))
 
+    def test_a_waiting_long_step_becomes_the_first_one_before_a_step_queued_after_it(self) -> None:
+        long, short = run(2, "a", LONG, pair="p", second=True), run(3, "a", pair="p")
+        self.assertTrue(run_queue._is_second(short, [long, short]))  # the first step just ended: the new step does not pass the long one
+        self.assertFalse(run_queue._is_second(long, [long, {**short, "second": True}]))
+        self.assertFalse(run_queue._is_second(short, [run(2, "a", started=True, pair="p", second=True), short]))
+        self.assertTrue(run_queue._is_second(long, [run(1, "a", started=True, pair="p"), long]))
+
     def test_the_playing_mode_holds_a_second_step(self) -> None:
         playing = {**run(0, "x", started=True, lane="single"), "playing": True, "since": time.time(), "until": None}
         self.assertEqual(self.waits_for(run(2, "a", pair="p", second=True), playing, run(1, "a", started=True, pair="p")), 0)
@@ -152,11 +159,11 @@ class SecondStepTests(QueueCase):
                     pair = f"pair-{checkout}" if kind == "window" and rng.random() < 0.8 else None
                     if pair is None or sum(item.get("pair") == pair for item in live) < 2:
                         item = run(seq, checkout, rng.choice([5.0, 20.0, 60.0, 120.0]), kind=kind, pair=pair)
-                        if pair and run_queue._has_first(item, live):
+                        if pair and run_queue._is_second(item, live):
                             item.update({"second": True, "priority": run_queue.LAST})
                         live.append(item)
                 for item in live:
-                    if not item["startedAt"] and item.get("second") and not run_queue._has_first(item, live):
+                    if not item["startedAt"] and item.get("second") and not run_queue._is_second(item, live):
                         del item["second"]
                         item.update({"priority": run_queue.NORMAL, "enqueuedAt": float(seq)})
                 waiting = [item for item in live if not item["startedAt"]]
@@ -240,6 +247,26 @@ class PairRunTests(QueueCase):
         history = [json.loads(line) for line in (run_queue.folder() / "history.jsonl").read_text().splitlines()]
         self.assertTrue(any(entry.get("second") for entry in history))
         self.assertEqual({entry["step"]: entry["exit"] for entry in smoke.smoke_history.recent(9)}, {"one": 0, "two": 3, "three": 0})
+
+    def test_a_crashed_viewer_is_a_failure_and_not_a_stop(self) -> None:
+        crash = smoke.Step("crash", "window", (sys.executable, "-c", "import os; print('go', flush=True); os.abort()"), expect="^go", estimate=50.0)
+        said: list[str] = []
+        with patch.object(smoke.smoke_history, "work_tree", return_value="tree"):
+            code = smoke.execute([crash, *(self.step(name, 0.1) for name in ("one", "two", "three"))], say=said.append, known=(),
+                                 pair=smoke_pair.Pair(said.append))
+        self.assertEqual(code, 1, said)
+        self.assertEqual(sorted(self.events()), ["one", "three", "two"])
+        self.assertIn("  crash  FAIL exit=-6", said)
+        self.assertFalse(any("not run" in line for line in said))
+
+    def test_the_long_steps_run_first_beside_the_short_ones(self) -> None:
+        steps = [*(self.step(f"short{n}", 0.4) for n in range(4)), self.step("long1", 0.8, estimate=LONG), self.step("long2", 0.8, estimate=LONG)]
+        with patch.object(smoke.smoke_history, "work_tree", return_value="tree"):
+            self.assertEqual(smoke.execute(steps, say=lambda line: None, known=(), pair=smoke_pair.Pair(lambda line: None)), 0)
+        events = self.events()
+        self.assertEqual(min(events, key=lambda name: events[name]["start"]), "long1")
+        history = [json.loads(line) for line in (run_queue.folder() / "history.jsonl").read_text().splitlines()]
+        self.assertFalse(any(entry.get("second") for entry in history if "long" in entry["label"]))
 
     def test_a_step_that_waits_as_second_becomes_the_first_when_the_first_ends(self) -> None:
         run_queue.write_settings({"smokeSteps": 1})

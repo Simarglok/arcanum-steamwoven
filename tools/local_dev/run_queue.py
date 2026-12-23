@@ -1212,7 +1212,7 @@ def _enqueue(kind: str, label: str, command: Sequence[str], priority: int, timeo
             ticket["lane"] = lane  # ARC-DEV-400: what the other wrappers read; a ticket with none is a single-slot run
         if pair is not None:
             ticket["pair"] = pair
-            if _has_first(ticket, [item for _, item in tickets(prune=False)]):
+            if _is_second(ticket, [item for _, item in tickets(prune=False)]):
                 ticket.update({"second": True, "priority": LAST})
         hidden = base / f".new-{seq}-{os.getpid()}"
         fd = os.open(hidden, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
@@ -1230,9 +1230,14 @@ def _enqueue(kind: str, label: str, command: Sequence[str], priority: int, timeo
     return fd, path, ticket
 
 
-def _has_first(ticket: dict[str, Any], live: Sequence[dict[str, Any]]) -> bool:
-    """Whether the smoke run of this step has another step queued or running that is not a second one."""
-    return any(item["seq"] != ticket["seq"] and paired(item, ticket) and not item.get("second") for item in live)
+def _is_second(ticket: dict[str, Any], live: Sequence[dict[str, Any]]) -> bool:
+    """Whether another step of this ticket's smoke run is its first one: one queued or running that is not a second step, else the
+    waiting one that becomes it, a long one before a short one (it may not start as a second step), then the one queued earlier."""
+    others = [item for item in live if item["seq"] != ticket["seq"] and paired(item, ticket)]
+    if any(not item.get("second") for item in others):
+        return True
+    turn = lambda item: (nature_of(item) != HEAVY, item["seq"])  # noqa: E731
+    return any(not item.get("startedAt") and turn(item) < turn(ticket) for item in others)
 
 
 def open_log(seq: int, kind: str) -> Path:
@@ -1279,7 +1284,7 @@ def _wait_turn(fd: int, ticket: dict[str, Any], sleep: Callable[[float], None], 
                 if shape != published:  # the lane text changes length; _write pads, so a lock-free reader never sees a cut file
                     _write(fd, {**ticket, "kind": shape[0], "lane": shape[1]})
                     published = shape
-            if ticket.get("second") and not _has_first(ticket, live):
+            if ticket.get("second") and not _is_second(ticket, live):
                 # ARC-DEV-5512: the first step ended before this one started: this is now the checkout's one step, queued now, as
                 # it would have been without a second one
                 del ticket["second"]
