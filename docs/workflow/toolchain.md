@@ -112,6 +112,7 @@ history held about 500 runs of such copies of one template).
     ./arcanum smoke pr --zones core,walk,...   # named zones: core, walk, container-click, crash-site, census, complete
     ./arcanum smoke full                       # the full map smoke chain (the batteries)
     ./arcanum smoke complete                   # the nightly run: the chain, then every stage
+    ./arcanum smoke pr --one-at-a-time ...     # no second step beside the first (ARC-DEV-5512)
     # pr and complete also take --retry / --no-retry (default: off for pr, on for complete)
     ./arcanum smoke map NAME [--stages S,...] [--hero H] [--sector X,Y] [--main-menu] [--env NAME=VALUE] [--all]
     ./arcanum smoke crash-site [--hero H] [--env NAME=VALUE]   # the Crash Site smoke alone
@@ -1087,7 +1088,7 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
 - **An export runs alone.** It waits for every running Godot run of every lane (and those ahead of it in the order),
   and Godot runs that are later in the order wait for it, as before; it still waits for running `dotnet` and `quick`
   runs. Exports are one at a time.
-- **One checkout, one run.** Two Godot runs of one checkout (the folder holding `.git` above the folder the run was queued
+- **One checkout, one run** (except the [two steps of one `smoke pr`](#two-steps-at-once-arc-dev-5512)). Two Godot runs of one checkout (the folder holding `.git` above the folder the run was queued
   from) never run at once, in any lane, and neither do a Godot run and a `quick` run of it: they share the checkout's
   project folder. A run held back by its own checkout's run takes no place of another checkout's run in its lane.
   So the lanes run the threads of different checkouts side by side; they do not speed up one thread's own chain.
@@ -1117,6 +1118,41 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
   (the measurement had one self-test red at load 37 that was never explained) is compared with the same lane's
   red rate alone. Runs from before the lanes are put in the lane their length would take, without a peer count, as the baseline.
   Stages and timings are not recorded here (ARC-DEV-399).
+
+### Two steps at once (ARC-DEV-5512)
+
+`./arcanum smoke pr` runs its viewer steps up to two at once, the longest first (the build and the import stay one after the
+other before them). Every step is the same queued run with the same checks, records and summary; its lines carry the step's
+name in front (`[stages-main] FAIL ...`), and the summary keeps the plan's order.
+
+- **What two viewers of one checkout share.** Nothing they write, so no copy of the project folder is made (disk: 0). Read from
+  the code and a trial of 2026-12-24 (`stages-main` beside five other steps, open files by `lsof`, changed files by `find -newer`):
+
+  | Shared | During a run |
+  | --- | --- |
+  | project folder, `.godot`, built assemblies | read only: no file or folder of the checkout changed; the build and the import, which write them, end before the first viewer starts |
+  | settings, saves, evidence, bug reports | a folder per step (`*_TEST_PATH`) or per process (`ViewerAutomatedStorage`) |
+  | `user://` (`logs/godot.log`), Metal shader cache, movie cache in the temp folder | shared by every checkout's viewers since the lanes (ARC-DEV-400); no smoke reads `godot.log`, each run's log is its own `run-logs` file |
+  | focus guard library | built before the first step, then read only |
+  | captures | only where `--env` names a file, so a run with `--env` goes one step at a time |
+
+- **The Mac's limit is the same.** The second step takes a place that is free, never one more: at most the short lanes plus one
+  heavy run ([Godot lanes](#godot-lanes-arc-dev-400)). `solo`, `export` and the playing mode hold it like any window run, and it
+  also waits for a `solo` or `export` run that is queued later.
+- **Other checkouts first.** A waiting second step stands behind every other run. It starts only when no other Godot run could
+  start instead, no second step runs anywhere on the Mac, and one more place stays free after it (3 short lanes: at most two
+  runs go on when it starts). So the next run that arrives starts at once. A run declared over `HEAVY_SECONDS` never
+  starts as a second step. With three short lanes, two full sets and a single step therefore start as they would without second
+  steps; only when all four places are wanted does the last run wait, for the rest of one short step.
+- **Mechanics.** The two tickets carry the same `pair`; the later one is `second` with priority `LAST`. When the first step ends
+  before the second has started, the waiting one becomes the first and counts as queued at that moment (its `waited` starts there).
+  `lane` is the place a run holds; when that is not the lane of its length, `nature` names the latter. A checkout from before
+  this change counts the places right and may let a long run wait for a second step. `history.jsonl` marks a second step (`second`).
+- **Stop.** Each step runs in a worker process of the smoke (`tools/local_dev/smoke_pair.py`). A stop is passed to those workers by
+  process id, and each stops its own run; a worker whose smoke was killed stops while it waits for its turn.
+- **Back to one step at a time.** `./arcanum smoke pr --one-at-a-time ...` for one run; `./arcanum queue --set-smoke-steps 1` for
+  every checkout at once, also for a smoke that is running (`2` turns it on again). `--low-priority` (the rolling smoke), `--env`
+  and `--take-focus` runs, and `complete`, `full` and `map`, go one step at a time.
 
 ### dotnet memory limits (ARC-DEV-300)
 
