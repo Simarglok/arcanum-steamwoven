@@ -35,6 +35,23 @@ public static partial class TerrainViewerSelfTest
 
 public partial class ViewerToolsApp
 {
+    /// <summary>ARC-DEV-5484: how long the launcher self-test waits for work of another thread (the Steam watch, an unpack, a copy). Wall time,
+    /// not frames: a headless run draws about five frames in a millisecond, so 1200 frames were over in about 220 ms, while the watch
+    /// needs ten looks and its 200 ms settle period. A good run needs a quarter of a second; the rest is room for a loaded machine.</summary>
+    private static readonly TimeSpan LauncherWaitLimit = TimeSpan.FromSeconds(30);
+
+    /// <summary>Lets frames pass until <paramref name="done"/>; after <see cref="LauncherWaitLimit"/> it fails and names <paramref name="what"/>
+    /// and the screen's lines.</summary>
+    private async Task LauncherWaitForSelfTest(Func<bool> done, string what, Action<bool, string> require)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!done())
+        {
+            require(clock.Elapsed < LauncherWaitLimit, $"{what} (waited {LauncherWaitLimit.TotalSeconds:0} s): {string.Join(" | ", _launcherPanel!.LinesForSelfTest())}");
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+    }
+
     internal async Task<string> LauncherForSelfTest(string directory)
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("launcher: " + why); }
@@ -186,14 +203,7 @@ public partial class ViewerToolsApp
         };
         var options = new GogInstallOptions { ExpectedExeSha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(exe)).ToLowerInvariant(), FreeSpace = _ => long.MaxValue };
         _launcherUnpackerForSelfTest = () => new GogInstallerUnpacker("/stub/innoextract", stand, options);
-        async Task Idle()
-        {
-            for (var frames = 0; _launcher!.Busy; frames++)
-            {
-                Require(frames < 1200, "the unpack did not end: " + string.Join(" | ", Lines()));
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            }
-        }
+        Task Idle() => LauncherWaitForSelfTest(() => !_launcher!.Busy, "the unpack did not end", Require);
         var folderBefore = _launcher!.Folder?.Path;
         _launcherPanel.InstallForSelfTest(installer, unpacked);
         Require(_launcher is { Busy: true, CanPlay: false } && Lines()[7] == "Installer: unpacking, install off, cancel shown" && !_launcherPanel.PlayEnabledForSelfTest,
@@ -239,11 +249,7 @@ public partial class ViewerToolsApp
         };
         started = null; _prepareTask = null;
         _launcherPanel.PlayForSelfTest();
-        for (var frames = 0; !(_launcher?.Notice?.Contains("312/1423", StringComparison.Ordinal) ?? false); frames++)
-        {
-            Require(frames < 1200, "the preparation's progress did not arrive: " + string.Join(" | ", Lines()));
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        }
+        await LauncherWaitForSelfTest(() => _launcher?.Notice?.Contains("312/1423", StringComparison.Ordinal) ?? false, "the preparation's progress did not arrive", Require);
         Require(_launcher is { Busy: true, Preparing: true, CanPlay: false } && !_launcherPanel.PlayEnabledForSelfTest && started is null && _launcherPanel.IsOpen
                 && Lines()[5].StartsWith("Preparing the game data from your Arcanum.exe (first start only", StringComparison.Ordinal)
                 && Lines()[7] == "Installer: unpacking, install off, cancel shown" && _launcherPanel.CancelTextForSelfTest() == "Cancel",

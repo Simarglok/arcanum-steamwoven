@@ -47,14 +47,7 @@ public partial class ViewerToolsApp
             _launcherPanel.SteamImportRequestForSelfTest();
             require(!_launcher!.Busy && Lines()[5].StartsWith("No downloaded depot was found", StringComparison.Ordinal), "no download is said: " + Lines()[5]);
             require(Lines()[17] == "Copy into: " + SteamDepot.DefaultTarget(platform), "the usual folder is named: " + Lines()[17]);
-            async Task Until(Func<bool> done, string what)
-            {
-                for (var frames = 0; !done(); frames++)
-                {
-                    require(frames < 1200, what + ": " + string.Join(" | ", Lines()));
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                }
-            }
+            Task Until(Func<bool> done, string what) => LauncherWaitForSelfTest(done, what, require);
             await Until(() => Lines()[16] == "Steam status: Waiting for the download to start in Steam.", "the watch waits");
 
             // Steam writes the depot while the watch looks; the player presses nothing more (ARC-DEV-3519).
