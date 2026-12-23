@@ -225,10 +225,9 @@ public partial class TerrainViewerApp
     private bool HotkeyItemDragged => _hotkeyDrag is not null && _hotkeyDragsItem;
     private bool _hotkeyDragsItem;
 
-    /// <summary>ARC-UI-5488 (HK15): a spell's, a skill's or an item spell's icon is on the pointer now and stands in for the cursor art. The cursor stays when the icon is not drawn or something may cover it
-    /// (a panel outside the stack; a window over the hidden bar's slots, which lie below the windows), so the pointer is never lost.</summary>
-    private bool HotkeyIconDragged => _hotkeyDrag is not null && !_hotkeyDragsItem && !PanelOutsideStackOpen
-        && ActiveHotkeyView is { PictureShown: true } view && !(view.Compact && AnyWindowOpen);
+    /// <summary>ARC-UI-5488 (HK15): a spell's, a skill's or an item spell's icon is on the pointer now and stands in for the cursor art. The icon is then over everything the game draws
+    /// (<see cref="AreaHotkeyBarView.PointerIconLayer"/>); the cursor stays when the icon is not drawn and over a panel outside the stack, so the pointer is never lost.</summary>
+    private bool HotkeyIconDragged => _hotkeyDrag is not null && !_hotkeyDragsItem && !PanelOutsideStackOpen && ActiveHotkeyView is { PictureShown: true };
 
     private bool HotkeyItemHeld => _inventoryPanel?.Held is not null && InventoryOpen;
 
@@ -244,7 +243,7 @@ public partial class TerrainViewerApp
         var shown = kind == HotkeyDragSourceKind.Entry ? session.QueryHotkeys().Entries[entry] : payload!;
         _hotkeyDragsItem = shown.Kind == HotkeyKind.Item;
         var (picture, hot) = HotkeyBarRules.DragPicture(shown, First(HotkeyIcon(shown)), InventoryItemArt, texture => (texture.GetWidth(), texture.GetHeight()));
-        view.SetDrag(true, picture, new Vector2(hot.X, hot.Y));
+        view.SetDrag(true, picture, new Vector2(hot.X, hot.Y), asPointer: !_hotkeyDragsItem);
         GD.Print($"ARC-UI-027 hotkey-drag start {kind} entry={entry} {Describe(shown)}");
     }
 

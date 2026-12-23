@@ -40,7 +40,10 @@ public partial class AreaHotkeyBarView : Control
     internal TextureRect _ghost = null!;
     internal Vector2 _ghostHot;
     /// <summary>A drag's picture is drawn now.</summary>
-    internal bool PictureShown => _ghost is { } ghost && ghost.IsVisibleInTree();
+    internal bool PictureShown => _ghost is { Visible: true } && IsVisibleInTree();
+    /// <summary>ARC-UI-5488: the canvas layer of an icon that stands in for the cursor: over the bars, the portraits, the gauges, the windows and the change of place's veil (8), under the panels outside the stack that own the input (19 and up).</summary>
+    internal const int PointerIconLayer = 9;
+    internal CanvasLayer _ghostLayer = null!;
     /// <summary>A smoke's pointer in window pixels (a pushed motion does not move the system's); null: the real one.</summary>
     internal Vector2? _pointerForSelfTest;
     private AreaHotkeyBarLook? _look;
@@ -190,7 +193,9 @@ public partial class AreaHotkeyBarView : Control
         }
         if (!Compact) AddLight();
         _ghost = new TextureRect { Name = "Dragged", MouseFilter = MouseFilterEnum.Ignore, Visible = false, ZIndex = 1 };
-        AddChild(_ghost);
+        _ghostLayer = new CanvasLayer { Name = "DraggedLayer" };
+        _ghostLayer.AddChild(_ghost);
+        AddChild(_ghostLayer);
         Render();
     }
 
@@ -229,11 +234,12 @@ public partial class AreaHotkeyBarView : Control
         if (IsNodeReady()) Render();
     }
 
-    /// <summary>The app started (<paramref name="icon"/> follows the pointer, which is at <paramref name="hot"/> in it; null none) or ended (<paramref name="dragging"/> false) a drag.</summary>
-    public void SetDrag(bool dragging, Texture2D? icon, Vector2 hot = default)
+    /// <summary>The app started (<paramref name="icon"/> follows the pointer, which is at <paramref name="hot"/> in it; null none; <paramref name="asPointer"/>: it stands in for the cursor art, so nothing of the game covers it) or ended (<paramref name="dragging"/> false) a drag.</summary>
+    public void SetDrag(bool dragging, Texture2D? icon, Vector2 hot = default, bool asPointer = false)
     {
         _dragging = dragging;
         _ghostHot = hot;
+        _ghostLayer.Layer = asPointer ? PointerIconLayer : GetCanvasLayerNode()?.Layer ?? 0;
         _ghost.Texture = icon;
         _ghost.Visible = dragging && icon is not null;
         if (_ghost.Visible) FollowPointer();
@@ -279,12 +285,15 @@ public partial class AreaHotkeyBarView : Control
 
     public override void _Process(double delta)
     {
+        // A canvas layer does not hide with the control above it.
+        _ghostLayer.Visible = IsVisibleInTree();
         if (_ghost.Visible) FollowPointer();
     }
 
     // The pointer is at the picture's hot point (HotkeyBarRules.DragPicture).
     private void FollowPointer()
     {
+        _ghostLayer.Transform = GetGlobalTransformWithCanvas();
         _ghost.Size = _ghost.Texture?.GetSize() ?? Vector2.Zero;
         _ghost.Position = (_pointerForSelfTest is { } at ? GetGlobalTransformWithCanvas().AffineInverse() * at : GetLocalMousePosition()) - _ghostHot;
     }

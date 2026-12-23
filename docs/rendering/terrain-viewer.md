@@ -978,8 +978,8 @@ game's state, never the object under the pointer: what a click would do there st
   controls with a cursor shape of their own (a text field's I-beam) keep it. The log prints `ARC-UI-056 cursor art ready=…`
   once and `ARC-UI-056 cursor art=N mode=M` at each change.
 - **Hidden under a dragged hotkey icon** (ARC-UI-5488, HK15). While a spell's, a skill's or an item spell's icon is dragged to or off a hotkey slot the custom
-  cursor is an empty image and the icon stands in for it, the pointer at (16, 31) of its 32 × 32. The cursor art stays when the icon is not drawn, over a
-  panel outside the stack, and with a window open over the hidden bar's slots.
+  cursor is an empty image and the icon stands in for it, the pointer at (16, 31) of its 32 × 32. The icon is then on a canvas layer of its own over
+  everything the game draws (`AreaHotkeyBarView.PointerIconLayer`). The cursor art stays when the icon is not drawn and over a panel outside the stack.
 - **At exit** (ARC-DEV-1473). The app's `_ExitTree` gives the system cursor back (`ARC-UI-056 cursor released exiting=True`).
   Godot's display server keeps a reference to the custom cursor's texture and is destroyed after the rendering server; a
   cursor left set ends the log with a leaked-texture error and `RenderingServer::get_singleton()` is null (`~ImageTexture`).

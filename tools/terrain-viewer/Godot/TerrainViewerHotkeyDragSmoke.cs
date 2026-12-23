@@ -35,6 +35,11 @@ public partial class ViewerToolsApp
     private void RequireIconOnPointer(AreaHotkeyBarView view, string name, Action<bool, string> require)
     {
         require(view.PictureShown && view._ghost.Size == new Vector2(32, 32) && view._ghostHot == new Vector2(16, 31), $"the {name}'s icon is 32 x 32 with the pointer at (16, 31): {view._ghost.Size} {view._ghostHot}");
+        // Nothing the game draws may cover the icon: the followers' portraits and their menu, the gauges, a change of place's veil, a window.
+        require(view._ghostLayer.Visible && view._ghostLayer.Layer == AreaHotkeyBarView.PointerIconLayer, $"the {name}'s icon is on its own layer (shown {view._ghostLayer.Visible}, layer {view._ghostLayer.Layer})");
+        var above = GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).OfType<CanvasLayer>().Where(layer => layer.Visible && layer != view._ghostLayer
+            && layer.Layer >= AreaHotkeyBarView.PointerIconLayer && layer is (AreaFollowerPortraits or AreaHeroGauges or AreaMessagePopupView or AreaTransitionPanel or AreaInventoryPanel or AreaGameBarPanel)).ToArray();
+        require(above.Length == 0, $"no layer of the game is over the {name}'s icon: {string.Join(",", above.Select(layer => layer.Name))}");
         require(_cursorShown is not null && _cursorBlank && !_cursorAtCorner, $"no cursor art is over the {name}'s icon (shown {_cursorShown}, blank {_cursorBlank})");
     }
 
@@ -90,7 +95,7 @@ public partial class ViewerToolsApp
         // The pointer over the play view, left of the slot's middle.
         var pointer = new Vector2(HotkeyBarRules.SlotX[Slot], -110);
         var cursor = new TextureRect { Name = "SmokeCursor", MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 2, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Visible = false };
-        view.AddChild(cursor);
+        view._ghostLayer.AddChild(cursor);
         var lent = new List<string>();
         try
         {
@@ -136,7 +141,7 @@ public partial class ViewerToolsApp
                         var now = AreaKitFlatFaces.SuppressedForSelfTest.Contains(HotkeyBarRules.SlotArt);
                         view._pointerForSelfTest = view.GetGlobalTransformWithCanvas() * pointer;
                         var centred = now && !item;
-                        view.SetDrag(true, picture, centred ? picture.GetSize() / 2 : hot);
+                        view.SetDrag(true, picture, centred ? picture.GetSize() / 2 : hot, asPointer: !item);
                         var unit = original ? 1 : 1 / view.GetGlobalTransformWithCanvas().Scale.X;
                         cursor.Size = new Vector2(frame.Width, frame.Height) * unit;
                         cursor.Position = pointer - (item ? Vector2.Zero : new Vector2(frame.HotX, frame.HotY) * unit);
