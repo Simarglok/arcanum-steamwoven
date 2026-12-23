@@ -111,7 +111,7 @@ public sealed class NpcWieldItemScriptTests
         /// <summary>Whether the host cannot read the NPC now (it was left in another window of the map).</summary>
         public bool CannotReadNpc { get; set; }
         public SessionNpcWielder? RestockWielder(SessionMapId map, string npc) =>
-            CannotReadNpc ? null : new(new EquipmentWearer(), Chooser with { DamageBonus = DamageBonus }, item => Wear.GetValueOrDefault(item.Entity), (_, _) => true);
+            CannotReadNpc ? null : new(new EquipmentWearer(), Chooser with { DamageBonus = DamageBonus }, item => Wear.GetValueOrDefault(item.Entity), (_, _, _) => true);
         public SessionNpcWieldScripts? NpcWieldScripts(SessionMapId map, string npc) => GivesScripts ? new(Scripts, Target, Stored) : null;
 
         // The armour's worth is its armour class here (the better one is chosen).
