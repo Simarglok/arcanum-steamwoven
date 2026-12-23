@@ -178,28 +178,40 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   error line, the wrong executable, a cancel) is named in words and leaves the chosen folder as it was; files a failed or cancelled
   run wrote stay in the target (the player empties it or picks another). It builds no prototypes: they come at the first Play
   (ARC-DEV-069, next bullet).
-- **Install from Steam…** (ARC-DEV-3515) is for a player who owns Arcanum on Steam (app 500810, a Windows release with one
-  content depot, 500811). The button shows three steps in place of the help text: **Open the Steam console**
-  (`steam://open/console`), **Copy command** (`download_depot 500810 500811`, pasted into the console by the player) and, once
-  the console says `Depot download complete`, **Import the download…**. `SteamDepot` (Godot-free, `src/Arcanum.Session/Launcher`)
-  looks for `steamapps/content/app_500810/depot_500811` at fixed folders only: on Windows under the Steam folder named in the
-  registry (`SteamPath`, `InstallPath`) and `Program Files (x86)\Steam`; on macOS under
-  `~/Library/Application Support/Steam/Steam.AppBundle/Steam/Contents/MacOS`, `~/Library/Application Support/Steam` and a Windows
-  Steam in each CrossOver bottle; **Choose the downloaded folder…** picks it elsewhere. The depot keeps the game in its
-  `Arcanum/` subfolder (ARC-DEV-3522): the search, the import and the folder choice take it from there, so the player may pick
-  `depot_500811` or that subfolder. The folder dialog then asks for a new or
-  empty folder, and `SteamDepotImporter` copies the download into it off the main thread (Steam owns its content folder and may
-  clear it). It refuses an unfinished download (a game file missing, fewer than 99 % of the manifest's 1,199,679,598 bytes, an
-  archive that does not open or holds a compressed entry that does not unpack, files that change during the copy; zeros left in
-  uncompressed entries or loose files are not detected, so the console's `Depot download complete` is what to wait for), content
-  the game cannot open, a link,
-  a used target and too little free space, then checks
-  the copy with `GameFolderLocator.Check` and chooses it. It does not require the verified `Arcanum.exe`: the folder line says
-  which executable it is, and Play prepares missing first-start files only from the verified one. The launcher asks for no Steam
-  credential or API key and reads no Steam account or settings file (on Windows only the two install folder registry values).
-  Log lines start with `ARC-DEV-3515`. Checked with synthetic folders (Session tests, launcher self-test); the depot id was read
-  from a public mirror of Steam's app information (2026-11-28). The owner's real download showed the `Arcanum/` layout
-  (#3522); repeating that import is the owner's check (#3516).
+- **Install from Steam…** (ARC-DEV-3515, ARC-DEV-3519) is for a player who owns Arcanum on Steam (app 500810, a Windows release
+  with one content depot, 500811). The button shows one panel in place of the help text and of three rarely changed options.
+  The player presses **Open the Steam console** (`steam://open/console`) and **Copy command**
+  (`download_depot 500810 500811`), and pastes it into the console; Steam cannot be driven further from outside. The rest needs
+  no click: the panel marks its stage (Waiting, Downloading, Found, Importing, Done) with a status line under it.
+  - **Where it looks.** `SteamDepot` (Godot-free, `src/Arcanum.Session/Launcher`) names `steamapps/content/app_500810/depot_500811`
+    under each Steam folder and each library folder of its list (`SteamLibraries`, the only Steam file read, paths only). The
+    Steam folders are the registry's (`SteamPath`, `InstallPath`) and `Program Files (x86)\Steam` on Windows; on macOS
+    `~/Library/Application Support/Steam/Steam.AppBundle/Steam/Contents/MacOS` (where the owner's client put it),
+    `~/Library/Application Support/Steam` and a Windows Steam in each CrossOver bottle. The depot keeps the game in its
+    `Arcanum/` subfolder (ARC-DEV-3522); it is taken from there.
+  - **The watch.** While the panel is open `SteamDepotWatcher` lists those folders every 2 s off the main thread: local files
+    only, no network. A download is finished when it changed during the watch, then kept every file's name, size and write time
+    for 15 s, holds all the manifest's 1,199,679,598 bytes, and `SteamDepotImporter.CheckDownload`, the import's own check, accepts it. A folder it refuses for a reason
+    waiting cannot change is handed to the import, which names the reason. A finished download from before the watch is offered
+    ("A download from before…") and imported only by the button, and so is one that stopped a little short of the whole. The watch ends when the panel or the
+    screen closes, at Play, when an import starts, or by an error; it goes on after an import refused as unfinished, and
+    **Copy command** starts a new one. An open file or folder dialog of the screen holds the import back. An automated
+    run without synthetic folders has no watch.
+  - **The target** is shown in the panel: `~/Applications/Arcanum` on macOS, `Games\Arcanum` in the user folder on Windows, or
+    `Arcanum Steam`, `Arcanum Steam 2`… beside it when that holds files; **Change…** picks another new or empty folder.
+  - **The fallbacks.** **Import the download** imports what is there now; **My download is somewhere else…** takes
+    `depot_500811` or its `Arcanum` folder from another place. Every import goes through one method on the main thread that
+    refuses a second one.
+  - **The import.** `SteamDepotImporter` copies the download off the main thread (Steam owns its content folder and may clear
+    it; it is only read). It refuses an unfinished download (a game file missing, fewer than 99 % of the manifest's
+    1,199,679,598 bytes, an archive that does not open or holds a compressed entry that does not unpack, files that change
+    during the copy; zeros left in uncompressed entries or loose files are not detected), content the game cannot open, a link,
+    a used target and too little free space, then checks the copy with `GameFolderLocator.Check` and chooses it. The status
+    line names the game folder now used and whether its `Arcanum.exe` is the verified one, which is not required; Play prepares
+    missing first-start files only from the verified one.
+  - The launcher asks for no Steam credential or API key and reads no Steam account file. Log lines start with `ARC-DEV-3515`
+    or `ARC-DEV-3519`. Checked with synthetic folders (Session tests, launcher self-test); the depot id was read from a public
+    mirror of Steam's app information (2026-11-28). A real download is the owner's check (#3516).
 - **The game data at Play (ARC-DEV-069, [research](../research/prototype-extraction.md#e4-results-arc-dev-069)).** Before the game
   starts on a folder (Play, or the start from a stored folder) `PrototypeProvisioner` checks that the folder has its prototype
   files: an installation the original ran has them (nothing is done); otherwise the files are built once from the player's own
