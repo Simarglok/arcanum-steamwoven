@@ -244,7 +244,7 @@ public static class DialogWalk
     };
 
     /// <summary>The file with <paramref name="owner"/> as a plain line whose one reply is <paramref name="response"/>, open to every hero (no gender, intelligence or condition); every other record stays as it is.</summary>
-    private static DlgDocument Alone(DlgDocument document, DlgRecord owner, DlgRecord response)
+    internal static DlgDocument Alone(DlgDocument document, DlgRecord owner, DlgRecord response)
     {
         var dropped = new HashSet<DlgRecord>();
         var sorted = document.Records.OrderBy(r => r.Id).ToArray();

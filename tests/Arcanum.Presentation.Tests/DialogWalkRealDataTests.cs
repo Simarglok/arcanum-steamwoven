@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using Arcanum.Data;
 using Arcanum.Data.Content;
 using Arcanum.Data.Fixes;
 using Arcanum.Presentation.Scenario;
+using Arcanum.Scripting.Dialog;
 using Arcanum.Tests.Shared;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -32,5 +34,50 @@ public sealed class DialogWalkRealDataTests
             "ARC-SCRIPT-5363: the walk of every dialog file of the installed 1.0.7.4 module; docs/workflow/completability-checks.md says what each line counts and why each finding is known.",
             "Written by DialogWalkRealDataTests with ARC_PINS_WRITE=1; identifiers and counts only.",
         ], report.PinLines());
+    }
+
+    // ARC-SCRIPT-5426 (data fix DF6)
+    [TestMethod, TestCategory("RealData")]
+    public void The_talk_goes_on_after_the_refused_expert_teacher_of_reply_66_in_both_modes()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in check; this is not a synthetic pass."); return; }
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var data = DialogStageData.Installed(root, stack);
+        foreach (var profile in DataFixProfile.All)
+        {
+            var document = data.Content!.Dialog(1718, profile).Document!;
+            Assert.IsTrue(document.TryGetRecord(66, out var reply));
+            var owner = document.Records.Where(r => r.Id < 66 && r.Role == DlgRecordRole.Npc).MaxBy(r => r.Id)!;
+            using var stage = new DialogStage(1718, data, _ => { });
+            var conversation = stage.Begin(DialogWalk.Alone(document, owner, reply!), owner.Id);
+            stage.Choose(conversation.Options.Single());
+            Assert.AreEqual(DialogConversationPhase.AwaitingSelection, conversation.Phase, profile.Name);
+            Assert.AreEqual(new DialogNodeId(owner.Id), conversation.CurrentNode, "the refusal line; the teacher's node is not entered");
+            Assert.AreEqual(new DialogNodeId(72), conversation.Options.Single().Target, profile.Name);
+            stage.Choose(conversation.Options.Single());
+            Assert.AreEqual((DialogConversationPhase.AwaitingSelection, (DialogNodeId?)new DialogNodeId(72)), (conversation.Phase, conversation.CurrentNode), profile.Name);
+            Assert.IsTrue(conversation.NpcLine!.Text.Length > 0 && conversation.Options.Count > 0, profile.Name);
+        }
+    }
+
+    // ARC-SCRIPT-5437 (data fix DF7)
+    [TestMethod, TestCategory("RealData")]
+    public void The_accepted_join_of_reply_294_enters_the_acceptance_line_in_both_modes()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in check; this is not a synthetic pass."); return; }
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var data = DialogStageData.Installed(root, stack);
+        foreach (var profile in DataFixProfile.All)
+        {
+            var document = data.Content!.Dialog(1605, profile).Document!;
+            Assert.IsTrue(document.TryGetRecord(294, out var reply));
+            var owner = document.Records.Where(r => r.Id < 294 && r.Role == DlgRecordRole.Npc).MaxBy(r => r.Id)!;
+            using var stage = new DialogStage(1605, data, _ => { });
+            var conversation = stage.Begin(DialogWalk.Alone(document, owner, reply!), owner.Id);
+            stage.Choose(conversation.Options.Single());
+            Assert.IsTrue(conversation.Effects.Any(effect => effect.Command is JoinCommand { Force: true } && effect.Outcome == DialogCommandAttemptOutcome.Applied), profile.Name);
+            Assert.AreEqual((DialogConversationPhase.AwaitingSelection, (DialogNodeId?)new DialogNodeId(300)), (conversation.Phase, conversation.CurrentNode), profile.Name);
+            Assert.IsTrue(conversation.NpcLine!.Text.Length > 0 && conversation.Options.Count > 0, profile.Name);
+        }
     }
 }

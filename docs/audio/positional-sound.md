@@ -57,7 +57,9 @@ weapons hit silently; **Steamwoven** lets an empty record fall back to the mater
   (`BustSound`) or destroying sound (`DestroySound`) of `SoundCueRules.Misc` on its tile after the break's trap and BUST script (OD15); none for a
   portal (a door or window), none without a sound base, and nothing when the id has no file.
 - **NPC footsteps (0x4305D0, ARC-RENDER-1126)**: an NPC the AI host walks, or a companion, plays the footsteps cue (tile class, armour of its art) on frames 3
-  and 8 of the walk or run cycle the viewer draws, once per frame change, at its tile; silent for a monstrous critter (critter flags undead, animal, monster
+  and 8 of the walk or run cycle the viewer draws, once per frame change, at the tile under its body
+  (an AI-walked NPC changes it at the half-step, ARC-RENDER-5383, ledger [HL3](../research/ledger/world.md); a footstep of the very frame that crosses the border sounds the new
+  tile here, the old one in the original); silent for a monstrous critter (critter flags undead, animal, monster
   or mechanical, mask 0x2000800C, 0x45F730) and while the local PC is absent or off.
 - **Item drop (the release 0x575930, ARC-RENDER-1126)**: an item, an ammunition stack or the coins dropped from the inventory window onto the ground play the
   drop sound (5960 + material class, gold 5968) not positionally, as the interface sounds do (the original's release of a held item, 0x41B780).

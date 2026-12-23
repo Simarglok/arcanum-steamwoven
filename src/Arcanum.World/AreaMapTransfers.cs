@@ -39,17 +39,17 @@ public sealed record AreaMapUseResult(AreaUseOutcome Outcome, MapTransitionSite?
 /// </summary>
 public sealed class AreaMapTransfers
 {
-    private readonly Dictionary<AreaObjectKey, (MapTransitionSite Site, AreaObjectRecord Object)> _uses = new();
-    private readonly Dictionary<AreaStepCell, MapTransitionSite> _cells = new();
+    private readonly Dictionary<AreaObjectKey, (MapTransitionSite Site, AreaObjectRecord Object)> _uses;
+    private readonly Dictionary<AreaStepCell, MapTransitionSite> _cells;
     // ARC-SCRIPT-015: use sites whose teleport stands behind guards or a computed destination; their script decides.
-    private readonly Dictionary<AreaObjectKey, (MapTransitionSite Site, AreaObjectRecord Object)> _scripted = new();
+    private readonly Dictionary<AreaObjectKey, (MapTransitionSite Site, AreaObjectRecord Object)> _scripted;
     // ARC-WORLD-1162 (SWB14): the beds of the shown map (scenery of art type 4, sub-type 0x16) by key; a click on one is a use, which the rest hook decides (AreaBeds).
-    private readonly Dictionary<AreaObjectKey, AreaObjectRecord> _beds = new();
+    private readonly Dictionary<AreaObjectKey, AreaObjectRecord> _beds;
     // ARC-SCRIPT-3930: every placed scenery of the shown map by key; one with a use script that is no exit, scripted exit or bed is used for its script alone (ScriptScenery).
-    private readonly Dictionary<AreaObjectKey, AreaObjectRecord> _sceneries = new();
+    private readonly Dictionary<AreaObjectKey, AreaObjectRecord> _sceneries;
     // ARC-SCRIPT-017: every tile script by its tile and every sector script by its sector, teleport or not.
-    private readonly Dictionary<AreaStepCell, MapPlacedScript> _tiles = new();
-    private readonly Dictionary<WorldSectorCoordinate, MapPlacedScript> _sectors = new();
+    private readonly Dictionary<AreaStepCell, MapPlacedScript> _tiles;
+    private readonly Dictionary<WorldSectorCoordinate, MapPlacedScript> _sectors;
     private readonly IReadOnlyDictionary<int, AreaMapDestination> _destinations;
     /// <summary>ARC-SCRIPT-050: the shown map's transitions with its map-list row (get area reads its area).</summary>
     public MapTransitionSet Transitions { get; }
@@ -58,49 +58,19 @@ public sealed class AreaMapTransfers
 
     /// <param name="templateScripts">ARC-WORLD-081: the sector scripts of a window's template sectors
     /// (<see cref="MapTransitions.TemplateSectorScripts"/>), which run on entry as an own sector's does.</param>
+    /// <param name="tables">ARC-RENDER-3458: the lookups made ahead for this snapshot, transitions and scripts (<see cref="AreaMapTransferTables.Build"/>, on the load worker);
+    /// null, or tables made for other inputs, are built here.</param>
     public AreaMapTransfers(AreaMapRuntime map, MapTransitionSet transitions, IReadOnlyDictionary<int, AreaMapDestination> destinations,
-        IEnumerable<MapPlacedScript>? templateScripts = null)
+        IEnumerable<MapPlacedScript>? templateScripts = null, AreaMapTransferTables? tables = null)
     {
         ArgumentNullException.ThrowIfNull(map); ArgumentNullException.ThrowIfNull(transitions); ArgumentNullException.ThrowIfNull(destinations);
         if (transitions.Entry is not { } entry || entry.Runtime != map.RuntimeMap) throw new ArgumentException("AREA_MAP_TRANSFERS_MAP_MISMATCH");
         Map = map; _destinations = destinations;
         Destinations = destinations;
         Transitions = transitions;
-        var statics = map.Snapshot.Objects.Where(o => o.Key.Kind == AreaSourceKind.Static && o.Key.Sector is not null)
-            .ToDictionary(o => (o.Key.Sector!.Value, o.Key.SourceIndex));
-        // A mobile has its own unique id; its record ordinal depends on the source (aggregate or editor files).
-        var mobiles = map.Snapshot.Objects.Where(o => o.Key.Kind == AreaSourceKind.Mobile).GroupBy(o => o.Key.ObjectIdSha256).ToDictionary(g => g.Key, g => g.First());
-        // Per trigger the first site in chain length then line order; jump points before tile scripts, as the original
-        // runs them on a tile change (TR3).
-        foreach (var site in transitions.Unconditional.OrderBy(s => s.Trigger == MapTransitionTrigger.JumpPoint ? 0 : 1).ThenBy(s => s.Chain.Count).ThenBy(s => s.Line))
-        {
-            if (site.Trigger is MapTransitionTrigger.JumpPoint or MapTransitionTrigger.TileEntry)
-            {
-                _cells.TryAdd(new(site.Location.X, site.Location.Y), site);
-                continue;
-            }
-            if (site.Trigger != MapTransitionTrigger.Use || site.Object is not { } owner || owner.Type == PortalObjectType) continue;
-            var row = owner.Sector is { } sector ? statics.GetValueOrDefault((sector.Id, owner.Index)) : mobiles.GetValueOrDefault(owner.OwnIdSha256);
-            // The owner's own id digest must agree (sector objects with a null id share one digest, so the sector and ordinal decide).
-            if (row is null || row.Key.ObjectIdSha256 != owner.OwnIdSha256 || row.WorldX is null || row.WorldY is null) { Unmatched++; continue; }
-            _uses.TryAdd(row.Key, (site, row));
-        }
-        Exits = transitions.Unconditional.Count();
-        foreach (var bed in AreaBeds.Beds(map.Snapshot.Objects))
-            if (bed.WorldX is not null && bed.WorldY is not null) _beds.TryAdd(bed.Key, bed);
-        foreach (var site in transitions.Sites.Where(s => !s.Unconditional && s.Trigger == MapTransitionTrigger.Use && (s.Guards & ~ScriptDecides) == 0)
-            .OrderBy(s => s.Chain.Count).ThenBy(s => s.Line))
-        {
-            if (site.Object is not { } owner || owner.Type == PortalObjectType) continue;
-            var row = owner.Sector is { } sector ? statics.GetValueOrDefault((sector.Id, owner.Index)) : mobiles.GetValueOrDefault(owner.OwnIdSha256);
-            if (row is null || row.Key.ObjectIdSha256 != owner.OwnIdSha256 || row.WorldX is null || row.WorldY is null || _uses.ContainsKey(row.Key)) continue;
-            _scripted.TryAdd(row.Key, (site, row));
-        }
-        foreach (var row in map.Snapshot.Objects)
-            if (row.Type == SceneryObjectType && row.WorldX is not null && row.WorldY is not null) _sceneries.TryAdd(row.Key, row);
-        foreach (var placed in transitions.Placed.Concat(templateScripts ?? []))
-            if (placed.Trigger == MapTransitionTrigger.TileEntry) _tiles.TryAdd(new(placed.Location.X, placed.Location.Y), placed);
-            else if (placed.Trigger == MapTransitionTrigger.SectorEntry) _sectors.TryAdd(placed.Sector, placed);
+        var made = tables is not null && tables.MadeFor(map.Snapshot, transitions, templateScripts) ? tables : AreaMapTransferTables.Build(map.Snapshot, transitions, templateScripts);
+        (_uses, _cells, _scripted, _beds, _sceneries, _tiles, _sectors) = (made.Uses, made.Cells, made.Scripted, made.Beds, made.Sceneries, made.Tiles, made.Sectors);
+        Exits = made.Exits; Unmatched = made.Unmatched;
     }
 
     /// <summary>ARC-SCRIPT-017: runs a tile or sector script of this map for the player and returns what it asked for; set

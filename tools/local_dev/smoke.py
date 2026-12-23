@@ -142,6 +142,7 @@ STAGE_PASS = {
 # counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
 STAGE_ALSO_PASS = {"transfer": ("ARC-WORLD-037 native-smoke carry PASS",),
                    "report": ("ARC-DEV-2190 native-smoke owner-qa PASS", "ARC-DEV-3389 native-smoke perf-overlay PASS"),
+                   "walked-offset": ("ARC-RENDER-5382 native-smoke walked-eye-candy PASS", "ARC-RENDER-5383 native-smoke walked-footstep PASS"),
                    "launcher": ("ARC-UI-011 native-smoke main menu PASS",)}
 BATTERY_STAGES = ("map", "resources")
 # The stages a hero must play: without a session hero the viewer skips them (the AI stages silently). The map battery

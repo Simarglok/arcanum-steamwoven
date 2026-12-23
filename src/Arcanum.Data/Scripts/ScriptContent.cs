@@ -123,7 +123,7 @@ public sealed class ScriptContent : IDisposable
     /// <summary>The dialog of script <paramref name="number"/>: the script's name with <c>dlg</c> folder and extension. A
     /// document whose original read stopped early keeps the records before the stop, as the game does
     /// (<see cref="DlgDocument.StopReason"/>). <paramref name="rules"/> chooses the data fixes (ARC-DATA-022) by rule mode;
-    /// without it the file is read as the retail game reads it (<see cref="DataFixProfile.Original"/>). A caller in a game
+    /// without it the file is read as the retail game reads it, with no fix (<see cref="DataFixProfile.Original"/> still has the fixes of <see cref="DataFixProfile.BothModesRows"/>). A caller in a game
     /// session passes the session's current rules at each read.</summary>
     [OriginalFunction(0x412E10, OriginalFunctionScope.Partial)]
     public DialogRead Dialog(int number, DataFixProfile? rules = null)
@@ -132,7 +132,7 @@ public sealed class ScriptContent : IDisposable
         var (status, bytes, detail) = ReadWinner(name.DialogPath);
         if (status != ScriptContentStatus.Read) return new(status, name, null, detail);
         // Change detection is on the file as stored; the fixes edit a copy.
-        var fixedBytes = _fixes.Apply(name.DialogPath, bytes, rules ?? DataFixProfile.Original);
+        var fixedBytes = rules is null ? new DlgFixResult(bytes, []) : _fixes.Apply(name.DialogPath, bytes, rules);
         DlgDocument document;
         try { document = DlgReader.Read(fixedBytes.Bytes, _dialogs); }
         catch (DlgException exception) { return new(ScriptContentStatus.Invalid, name, null, $"{name.DialogPath}: {exception.GetType().Name}") { Fixes = fixedBytes.Attempts }; }

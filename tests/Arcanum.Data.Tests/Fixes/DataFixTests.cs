@@ -27,6 +27,8 @@ public sealed class DataFixTests
             Assert.IsFalse(DataFixProfile.Original.Applies(id), id);
         }
         Assert.IsFalse(DataFixProfile.Steamwoven.Applies("DF9"));
+        foreach (var id in new[] { "DF6", "DF7" }) Assert.IsTrue(DataFixProfile.All.All(profile => profile.Applies(id)), $"{id} has no switch");
+        CollectionAssert.AreEquivalent(new[] { "DF6", "DF7" }, DataFixProfile.BothModesRows.ToArray());
         CollectionAssert.AreEquivalent(new[] { "DF1", "DF2", "DF3", "DF4", "DF5", "MP7" }, DataFixProfile.Rows.ToArray(), "every switch row, and only those");
         Assert.IsFalse((DataFixProfile.Steamwoven with { Name = "mix", NpcLineEffectsInResponseLost = true }).Applies("DF2"));
         Assert.IsFalse((DataFixProfile.Steamwoven with { Name = "mix", MapPatchScriptZeroIgnored = true }).Applies("MP7"));
@@ -83,6 +85,50 @@ public sealed class DataFixTests
         Assert.AreEqual("DF2", mixed.Applied.Single().LedgerId);
     }
 
+    // ARC-SCRIPT-5426
+    [TestMethod]
+    public void A_response_one_past_its_npc_line_is_lowered_in_both_modes()
+    {
+        var bytes = Encoding.Latin1.GetBytes("{9}{Npc.}{}{}{}{}{}\r\n{10}{A.}{}{1}{}{9}{}\r\n{11}{B.}{}{-4}{tr 3 -1}{10}{et 3 9}\r\n{12}{C.}{}{1}{}{11}{}\r\n"
+            + "{13}{D.}{}{1}{}{10 x}{}\r\n{14}{E.}{}{1}{}{99}{}\r\n{15}{F.}{}{1}{}{0}{}\r\n{16}{Npc.}{}{}{}{10}{}\r\n");
+        DlgDataFix Fix(int record) => new("DF6", "dlg/00001a.dlg", Sha(bytes), DlgFixOperation.LowerResponseToNpcRecord, record);
+        foreach (var profile in DataFixProfile.All)
+        {
+            var result = new DlgDataFixCatalogue([Fix(11)]).Apply("dlg/00001a.dlg", bytes, profile);
+            Assert.AreEqual(DlgFixOutcome.Applied, result.Attempts.Single().Outcome, profile.Name);
+            Assert.AreEqual(Encoding.Latin1.GetString(bytes).Replace("{10}{et", "{9}{et"), Encoding.Latin1.GetString(result.Bytes), "only the response changes");
+        }
+        // Right already, the number before is no NPC line, not a plain number, a missing record, an exit, an NPC line, no such record.
+        foreach (var record in new[] { 10, 12, 13, 14, 15, 16, 77 })
+        {
+            var result = new DlgDataFixCatalogue([Fix(record)]).Apply("dlg/00001a.dlg", bytes, DataFixProfile.Steamwoven);
+            Assert.AreEqual(DlgFixOutcome.Refused, result.Attempts.Single().Outcome, $"{record}");
+            Assert.AreSame(bytes, result.Bytes, $"{record}");
+        }
+    }
+
+    // ARC-SCRIPT-5437
+    [TestMethod]
+    public void A_join_without_its_node_gets_it_in_both_modes()
+    {
+        var bytes = Encoding.Latin1.GetBytes("{10}{Npc.}{}{}{}{}{}\r\n{11}{A.}{}{5}{}{610}{jo 30}\r\n{12}{B.}{}{1}{}{610}{jo 0 30}\r\n{13}{C.}{}{1}{}{610}{jo 99}\r\n"
+            + "{14}{D.}{}{1}{}{610}{jo 11}\r\n{15}{E.}{}{1}{}{610}{fl 30}\r\n{16}{F.}{}{1}{}{610}{jo 30, lf 5 1}\r\n{17}{G.}{}{1}{}{610}{}\r\n{30}{Yes.}{}{}{}{}{jo 30}\r\n");
+        DlgDataFix Fix(int record) => new("DF7", "dlg/00001a.dlg", Sha(bytes), DlgFixOperation.NameJoinNode, record);
+        foreach (var profile in DataFixProfile.All)
+        {
+            var result = new DlgDataFixCatalogue([Fix(11)]).Apply("dlg/00001a.dlg", bytes, profile);
+            Assert.AreEqual(DlgFixOutcome.Applied, result.Attempts.Single().Outcome, profile.Name);
+            Assert.AreEqual(Encoding.Latin1.GetString(bytes).Replace("{5}{}{610}{jo 30}", "{5}{}{610}{jo 1 30}"), Encoding.Latin1.GetString(result.Bytes), "only the action changes");
+        }
+        // Both operands, no such node, a player's node, another operation, more than the join, no action, an NPC line, no such record.
+        foreach (var record in new[] { 12, 13, 14, 15, 16, 17, 30, 77 })
+        {
+            var result = new DlgDataFixCatalogue([Fix(record)]).Apply("dlg/00001a.dlg", bytes, DataFixProfile.Steamwoven);
+            Assert.AreEqual(DlgFixOutcome.Refused, result.Attempts.Single().Outcome, $"{record}");
+            Assert.AreSame(bytes, result.Bytes, $"{record}");
+        }
+    }
+
     [TestMethod]
     public void Completing_a_record_refuses_a_file_without_that_defect()
     {
@@ -108,6 +154,8 @@ public sealed class DataFixTests
             new("DF1", "dlg/00001a.dlg", sha[1..], DlgFixOperation.CompleteLastRecord),
             new("DF1", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord, 3),
             new("DF2", "dlg/00001a.dlg", sha, DlgFixOperation.MoveResponseToActions),
+            new("DF6", "dlg/00001a.dlg", sha, DlgFixOperation.LowerResponseToNpcRecord),
+            new("DF7", "dlg/00001a.dlg", sha, DlgFixOperation.NameJoinNode),
             new("DF2", "dlg/00001a.dlg", sha, (DlgFixOperation)9, 1),
             new("", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord),
             new("DF4", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord), // the spell reader's fix, not a DLG entry
@@ -118,7 +166,7 @@ public sealed class DataFixTests
             Assert.ThrowsExactly<ArgumentException>(() => new DlgDataFixCatalogue([bad]), bad.ToString());
         var fix = new DlgDataFix("DF1", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord);
         Assert.ThrowsExactly<ArgumentException>(() => new DlgDataFixCatalogue([fix, fix]));
-        Assert.AreEqual(6, DlgDataFixCatalogue.Installed.Fixes.Count);
+        Assert.AreEqual(8, DlgDataFixCatalogue.Installed.Fixes.Count);
     }
 
     [TestMethod]
@@ -136,8 +184,12 @@ public sealed class DataFixTests
             var nul = Encoding.Latin1.GetBytes("{1}{nul\0}{}{}{}{}");
             File.WriteAllBytes(Path.Combine(root.FullName, "scr", "00002b.scr"), new byte[64]);
             File.WriteAllBytes(Path.Combine(root.FullName, "dlg", "00002b.dlg"), nul);
+            var slip = Encoding.Latin1.GetBytes("{1}{Npc.}{}{}{}{}{}{2}{A.}{}{1}{}{2}{}");
+            File.WriteAllBytes(Path.Combine(root.FullName, "scr", "00003c.scr"), new byte[64]);
+            File.WriteAllBytes(Path.Combine(root.FullName, "dlg", "00003c.dlg"), slip);
             var catalogue = new DlgDataFixCatalogue([new("DF1", "dlg/00001a.dlg", Sha(SixFields), DlgFixOperation.CompleteLastRecord),
-                new("DF1", "dlg/00002b.dlg", Sha(nul), DlgFixOperation.CompleteLastRecord)]);
+                new("DF1", "dlg/00002b.dlg", Sha(nul), DlgFixOperation.CompleteLastRecord),
+                new("DF6", "dlg/00003c.dlg", Sha(slip), DlgFixOperation.LowerResponseToNpcRecord, 2)]);
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Mod").Plan!, fixes: catalogue).Content!;
             var raw = content.Dialog(1);
             Assert.AreEqual((ScriptContentStatus.Empty, 0), (raw.Status, raw.Fixes.Count), "no rules: the retail read");
@@ -145,6 +197,8 @@ public sealed class DataFixTests
             var fixedRead = content.Dialog(1, DataFixProfile.Steamwoven);
             Assert.AreEqual(ScriptContentStatus.Read, fixedRead.Status, fixedRead.Detail);
             Assert.AreEqual("DF1", fixedRead.Fixes.Single().Fix.LedgerId);
+            Assert.AreEqual((2, 0), (content.Dialog(3).Document!.Records[1].ResponseValue, content.Dialog(3).Fixes.Count), "no rules: no fix of both modes either");
+            foreach (var profile in DataFixProfile.All) Assert.AreEqual(1, content.Dialog(3, profile).Document!.Records[1].ResponseValue, profile.Name);
             Assert.IsTrue(content.VerifySeen(), "change detection is on the stored file");
             // A read the reader refuses still reports the fixes that matched.
             var refused = content.Dialog(2, DataFixProfile.Steamwoven);

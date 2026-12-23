@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using Arcanum.Data.Content;
 
 namespace Arcanum.Session.Launcher;
@@ -11,32 +10,10 @@ public sealed record SteamPlatform(GameFolderPlatformKind Kind, string? Home, st
     public static SteamPlatform Current()
     {
         if (OperatingSystem.IsWindows())
-            return new(GameFolderPlatformKind.Windows, null, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), WindowsInstallPath);
+            return new(GameFolderPlatformKind.Windows, null, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), SteamLibraries.WindowsInstallPath);
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         return new(OperatingSystem.IsMacOS() ? GameFolderPlatformKind.MacOS : GameFolderPlatformKind.Other,
             string.IsNullOrEmpty(home) ? null : home, null, static () => null);
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static string? WindowsInstallPath()
-    {
-        // Only the install folder values are read: the user's own key first, then the machine's 32-bit and plain views.
-        (Microsoft.Win32.RegistryKey Hive, string Key, string Value)[] places =
-        [
-            (Microsoft.Win32.Registry.CurrentUser, @"Software\Valve\Steam", "SteamPath"),
-            (Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
-            (Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\Valve\Steam", "InstallPath"),
-        ];
-        foreach (var (hive, key, value) in places)
-        {
-            try
-            {
-                using var opened = hive.OpenSubKey(key);
-                if (opened?.GetValue(value) is string path && path.Length > 0) return path;
-            }
-            catch (Exception error) when (error is System.Security.SecurityException or IOException or UnauthorizedAccessException) { }
-        }
-        return null;
     }
 }
 
