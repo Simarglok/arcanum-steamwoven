@@ -205,7 +205,7 @@ public sealed class AreaKnockbackHost : IAiKnockbackWorld, IGoalStepHost
             case KnockbackTickKind.Continue: return true;
             case KnockbackTickKind.Blocked:
                 _outcome[target] = (KnockbackOutcome.Blocked, tick.StepsLeft);
-                // The collision damage runs the damage path, which can stun, knock down or kill; their starts end this very run (GT62), the step's close sees it done.
+                // The collision damage runs the damage path, which can make the object fall unconscious or kill it (never a stun or knock-down of its own); their starts end this very run (GT62), the step's close sees it done.
                 _viewer.Bump(target, KnockbackRules.BumpMaximum(tick.StepsLeft), slide.Source);
                 return false;
             case KnockbackTickKind.OffMap:
