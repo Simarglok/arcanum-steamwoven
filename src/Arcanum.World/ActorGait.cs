@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Movement;
 
 namespace Arcanum.World;
@@ -17,6 +19,17 @@ public sealed record GaitStride(int FramesPerCycle, int ArtFramesPerSecond, int 
     internal const int AxisAlong = 40, AxisAcross = 20, DiagonalStep = 80;
 }
 
+/// <summary>
+/// ARC-WORLD-5458 (ledger WP1 to WP4): what the original's frame pause of a walk, a run and a stealth walk reads from the critter: its effective Speed (stat 11, 1..100, with
+/// haste, slowing, overload, crippled legs and Tempus Fugit in it), whether it is shrunk (spell flag 0x80000: the pause is doubled after its limits) and whether one of the four elemental
+/// body spells (spell flags 0x3C) is on it, which plays the ART's own rate instead of the Speed's.
+/// </summary>
+public readonly record struct GaitPace(int Speed, bool Shrunk = false, bool ArtPaced = false)
+{
+    /// <summary>The pace of an actor nobody answers for (no hero, no sheet): the middle rate.</summary>
+    public static GaitPace Base => new(GaitTiming.BaseSpeed);
+}
+
 /// <summary>Exact step durations per gait for one actor: the original's ART-driven stride at a frame rate chosen by
 /// Speed. Time per tile = frames × frame time ÷ tiles per cycle, where the tiles per cycle are the cycle's offsets
 /// projected on the step (research L6–L8). This is a per-tile average, not per-frame parity (research U1).</summary>
@@ -31,7 +44,12 @@ public sealed class GaitTiming
     public const string VaultProvenance = "GAIT_VAULT";
     private readonly StepDuration _walkAxis, _walkDiagonal, _runAxis, _runDiagonal, _sneakAxis, _sneakDiagonal;
 
-    /// <summary>The Speed the viewer's hero walks and runs at (the middle rate, research L6).</summary>
+    // ARC-WORLD-5458: the frame pause of each gait (walk, run, sneak), and the timings of the same body at other paces, built once each and shared by them all.
+    private readonly int[] _pauses;
+    private readonly GaitTiming _body;
+    private readonly ConcurrentDictionary<GaitPace, GaitTiming> _paces;
+
+    /// <summary>The Speed of an actor whose own is not known (the middle rate, research L6).</summary>
     public const int BaseSpeed = 8;
 
     /// <param name="vaultFrames">The vault ART's frames; with <paramref name="vaultFramesPerSecond"/> it gives the
@@ -50,10 +68,56 @@ public sealed class GaitTiming
         // The vault frame time is the ART rate alone (1000 / fps ms, the source's set-animation pause, research W4); the
         // 30..800 ms clamp belongs to the Speed-scaled move rate (L6) and does not apply.
         Vault = vaultFrames == 0 ? null : StepDuration.Of(vaultFrames * (long)(1000 / vaultFramesPerSecond), 1000);
-        (_walkAxis, _walkDiagonal) = Durations(walk, FramesPerSecond(MovementGait.Walk, speed, rateBonus));
-        (_runAxis, _runDiagonal) = Durations(run, FramesPerSecond(MovementGait.Run, speed, rateBonus));
-        (_sneakAxis, _sneakDiagonal) = Durations(Sneak, FramesPerSecond(MovementGait.Sneak, speed, rateBonus));
+        (_body, _paces) = (this, new());
+        _pauses = [Pause(MovementGait.Walk), Pause(MovementGait.Run), Pause(MovementGait.Sneak)];
+        (_walkAxis, _walkDiagonal) = Durations(Walk, _pauses[0]);
+        (_runAxis, _runDiagonal) = Durations(Run, _pauses[1]);
+        (_sneakAxis, _sneakDiagonal) = Durations(Sneak, _pauses[2]);
+
+        int Pause(MovementGait gait) => FrameMilliseconds(FramesPerSecond(gait, speed, rateBonus));
     }
+
+    // The same body at another pace (Paced): the strides and the vault stay, only the pauses change.
+    private GaitTiming(GaitTiming body, GaitPace pace)
+    {
+        (Walk, Run, Sneak, Vault, RateBonus, Speed, _body, _paces) = (body.Walk, body.Run, body.Sneak, body.Vault, body.RateBonus, pace.Speed, body, body._paces);
+        _pauses = [Pause(MovementGait.Walk), Pause(MovementGait.Run), Pause(MovementGait.Sneak)];
+        (_walkAxis, _walkDiagonal) = Durations(Walk, _pauses[0]);
+        (_runAxis, _runDiagonal) = Durations(Run, _pauses[1]);
+        (_sneakAxis, _sneakDiagonal) = Durations(Sneak, _pauses[2]);
+
+        int Pause(MovementGait gait) => FramePause(pace.ArtPaced ? Stride(gait).ArtFramesPerSecond : FramesPerSecond(gait, pace.Speed, body.RateBonus), pace.Shrunk);
+    }
+
+    /// <summary>ARC-WORLD-5458: this body's timing at <paramref name="pace"/>: only the time of a frame changes, never the way a frame covers (the original's walk step moves
+    /// one frame's offset whatever the pause). Kept per pace, so a step allocates nothing.</summary>
+    public GaitTiming Paced(GaitPace pace)
+    {
+        // From 30 the rate is the high one, and an ART's own rate reads no Speed: one timing each.
+        pace = pace with { Speed = pace.ArtPaced ? BaseSpeed : Math.Clamp(pace.Speed, 1, 30) };
+        return _paces.GetOrAdd(pace, static (wanted, body) => new(body, wanted), _body);
+    }
+
+    /// <summary>ARC-WORLD-5458: the milliseconds of one frame of a gait at this timing's pace.</summary>
+    public int FrameMs(MovementGait gait) => _pauses[(int)gait];
+
+    /// <summary>ARC-WORLD-5458: the milliseconds of one frame of the step <paramref name="permit"/> admitted, worked back from its duration, so the frames of a step keep the pace it was
+    /// admitted at while the critter's Speed changes. The walk's pause for no step, a window jump and a step of a fixed duration.</summary>
+    public double FrameMs(StepAssessmentTiming? permit)
+    {
+        if (permit?.Duration is not { } duration) return FrameMs(MovementGait.Walk);
+        MovementGait gait;
+        if (permit.Provenance.Contains(RunProvenance)) gait = MovementGait.Run;
+        else if (permit.Provenance.Contains(SneakProvenance)) gait = MovementGait.Sneak;
+        else if (permit.Provenance.Contains(WalkProvenance)) gait = MovementGait.Walk;
+        else return FrameMs(MovementGait.Walk);
+        var mine = For(gait, permit.Key.Direction).Value;
+        var step = duration.Value;
+        // The durations of one gait and direction differ by the pause alone.
+        return (double)step.Numerator / (double)step.Denominator * (double)mine.Denominator / (double)mine.Numerator * FrameMs(gait);
+    }
+
+    private GaitStride Stride(MovementGait gait) => gait switch { MovementGait.Run => Run, MovementGait.Sneak => Sneak, _ => Walk };
 
     public GaitStride Walk { get; }
     public GaitStride Run { get; }
@@ -88,10 +152,15 @@ public sealed class GaitTiming
 
     public static string Provenance(MovementGait gait) => gait switch { MovementGait.Run => RunProvenance, MovementGait.Sneak => SneakProvenance, _ => WalkProvenance };
 
+    /// <summary>ARC-WORLD-5458 (0x42EE90, ledger WP1, WP3): the wait between two frames of a walk at <paramref name="fps"/>, doubled for a shrunk critter after the limits.</summary>
+    [OriginalFunction(0x42EE90, OriginalFunctionScope.Partial)]
+    public static int FramePause(int fps, bool shrunk) => FrameMilliseconds(fps) * (shrunk ? 2 : 1);
+
     /// <summary>Frames per second of a human (not dwarf or halfling) walking or running at a Speed: below 8 from the
     /// low value, 8 the middle value (the original, ledger LA1), above 8 Speed/30 of the upper
     /// span, 30 and more the high value (research L6; ARC-RENDER-2539: the stealth walk's values are 10, 4 and 16). ARC-UI-039: <paramref name="rateBonus"/> (4 for a dwarf or halfling
     /// body) is added to the low, middle and high values first.</summary>
+    [OriginalFunction(0x437990, OriginalFunctionScope.Partial)]
     public static int FramesPerSecond(MovementGait gait, int speed, int rateBonus = 0)
     {
         var (middle, low, high) = gait switch
@@ -108,10 +177,10 @@ public sealed class GaitTiming
     /// <summary>Real milliseconds per frame: 1000 / fps, clamped to 30..800.</summary>
     public static int FrameMilliseconds(int fps) => fps <= 0 ? throw new ArgumentOutOfRangeException(nameof(fps)) : Math.Clamp(1000 / fps, 30, 800);
 
-    private static (StepDuration Axis, StepDuration Diagonal) Durations(GaitStride stride, int fps)
+    private static (StepDuration Axis, StepDuration Diagonal) Durations(GaitStride stride, int frameMs)
     {
         // seconds = frames × ms × |step|² ÷ (1000 × cycle·step)
-        var cycleMs = (long)stride.FramesPerCycle * FrameMilliseconds(fps);
+        var cycleMs = (long)stride.FramesPerCycle * frameMs;
         const long axisSquared = GaitStride.AxisAlong * GaitStride.AxisAlong + GaitStride.AxisAcross * GaitStride.AxisAcross;
         var axisDot = (long)stride.AxisDx * GaitStride.AxisAlong + (long)stride.AxisDy * GaitStride.AxisAcross;
         var axis = StepDuration.Of(cycleMs * axisSquared, 1000L * axisDot);
