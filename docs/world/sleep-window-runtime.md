@@ -152,7 +152,7 @@ switch wakes a sleeper only when it is farther than its radius from the *current
 ## The cover (ARC-UI-5434)
 
 The original's fade (0x57B9E0, 0x57BA70 with 0x4BDFA0) ramps the display's gamma, so the whole screen goes black: the game view, the bars, the rest window with its buttons and the pointer
-([VJ8](../research/ledger/npc-ai.md#partial-rows-by-risk-goals-and-time-slice-4-arc-res-5425)). Here a black cover on canvas layer 6 lies over the windows (4) and the bars (5) and under the death screen (7). It takes no pointer:
+([VJ8](../research/ledger/npc-ai.md#partial-rows-by-risk-goals-and-time-slice-4-arc-res-5425)). Here a black cover on canvas layer 7 lies over the windows (4), the bars (5) and their gauges and combat display (6), and under the death screen (7 as well, drawn later). It takes no pointer:
 a press on a length and the closing keys work under it. The cover is black before the first hour passes and until the rest ends; the current hour's light is applied in the frame the fade-in starts, so its jump is not seen.
 The gamepad's prompt line dims with the cover, and a save's picture is taken without it.
 

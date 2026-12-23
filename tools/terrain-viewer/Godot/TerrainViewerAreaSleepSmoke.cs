@@ -313,6 +313,18 @@ public partial class ViewerToolsApp
         SyncAreaSleep();
         Require(_restHidesCursor, "the pointer is gone under the black cover");
         await Shot("dark");
+        // The drawn frame itself: whatever layer a part of the interface is on, nothing shows through the cover (the gauges are on a layer of their own above the bars).
+        Require(_heroGauges is { Visible: true }, "the gauges show under the cover");
+        if (DisplayServer.GetName() != "headless")
+        {
+            await Frames(2);
+            using var black = GetViewport().GetTexture().GetImage();
+            var lit = 0; Vector2I? first = null;
+            for (var y = 0; y < black.GetHeight(); y += 3)
+                for (var x = 0; x < black.GetWidth(); x += 3)
+                    if (black.GetPixel(x, y) is var pixel && pixel.R + pixel.G + pixel.B > .02f) { lit++; first ??= new(x, y); }
+            Require(lit == 0, $"the whole screen is black: {lit} lit samples, the first at {first}");
+        }
         // A save's preview (F7) is taken without the cover.
         using (HideRestCoverForCapture()) Require(!_sleepPanel!._fadeLayer.Visible, "the capture of a save's preview hides the cover");
         Require(_sleepPanel!._fadeLayer.Visible && _sleepPanel.Cover == 1, "and the cover is back after it");

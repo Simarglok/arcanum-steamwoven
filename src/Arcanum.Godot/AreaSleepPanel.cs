@@ -11,8 +11,9 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaSleepPanel : CanvasLayer
 {
-    /// <summary>The window's layer, and the cover's: over the windows (4) and the bars (5), as the original's display gamma (0x57B9E0) blackens them, and under the death screen (7).</summary>
-    internal const int WindowLayer = 4, CoverLayer = 6;
+    /// <summary>The window's layer, and the cover's: over the windows (4), the bars (5) and their gauges and combat display (6), as the original's display gamma (0x57B9E0)
+    /// blackens them, and under the death screen: that is on 7 too, and of two equal layers the one with the higher index in its parent is drawn later (the cover is this panel's first child).</summary>
+    internal const int WindowLayer = 4, CoverLayer = 7;
     /// <summary>PROJECT: while the Esc menu, the save list or the palette is up, the window and its cover stand under it (the menu and the list are on layer 4).</summary>
     internal const int WindowLayerUnderMenu = 2, CoverLayerUnderMenu = 3;
 
