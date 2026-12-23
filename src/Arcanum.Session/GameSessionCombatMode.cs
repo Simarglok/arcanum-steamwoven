@@ -308,7 +308,7 @@ public sealed partial class GameSessionOwner
         {
             var facts = context.Facts!;
             // ARC-DEV-302: with the hold flags the spells wrote.
-            lifeFacts = WithWrittenHolds(combatant.Entity!, facts.Life);
+            lifeFacts = WithWrittenHolds(combatant.Entity!, facts.Life, facts.LoadedEffects);
             status = LifeRules.Evaluate(NpcState(combatant.Entity!, facts), lifeFacts);
         }
         var traits = lifeFacts.Traits;
