@@ -99,7 +99,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
   gender, intelligence and condition would offer it: its record is opened as a plain line with that one reply, and the reply's own action and transition run. The next record's line and action run too, and a "return to script" resumes the installed
   script. This is record coverage, not every combination of choices.
 - **Limit.** At most 4096 steps per file (a step is one opened record or one chosen response); a file that needs more is the finding `step-limit`. None does.
-- **Files.** All 709, with the data fixes of the Steamwoven mode; `-unnamed` marks a file no script's name leads to.
+- **Files.** All 709, with the [data fixes](../formats/data-fixes.md) of the Steamwoven mode (DF6 mended the last `response-stops`, 1718:66); `-unnamed` marks a file no script's name leads to.
 - **Log watchdog.** The flow's log lines of each talk go to the game's `SessionWatchdog`, one per talk.
 
 Result: 709 files, 15291 records opened, 39472 responses of which 39129 were chosen, 26004 effects tried of which 20 were refused, 20 watchdog hits. The other 343 responses cannot be chosen: 166 are blocked, 172 lead to a
@@ -109,7 +109,6 @@ record that stops, 5 are never shown.
 
 | Finding | Count | Cause |
 | --- | ---: | --- |
-| `response-stops` 1718:66 | 1 | Data slip of the original, [#5426](https://github.com/Simarglok/arcanum-steamwoven/issues/5426): the reply asks for an expert teacher, and its own response, which the reply after the refusal follows, is a Player record (73, its twin has 72) |
 | `response-blocked` ... `jo` or `uw` as operation 0 or 1, `UnsupportedOperation` | 47 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410): the forced join and unwait are not admitted |
 | `response-blocked` ... `gf`, `lf` or `rp` as operation 2 or 3, `UnsupportedOperation` | 66 | Defect [#5411](https://github.com/Simarglok/arcanum-steamwoven/issues/5411): operations after a final line are not admitted |
 | the other `response-blocked` | 53 | Defect [#5413](https://github.com/Simarglok/arcanum-steamwoven/issues/5413): damaged operations are read strictly |

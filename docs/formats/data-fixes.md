@@ -3,7 +3,7 @@
 Scope: how Steamwoven fixes defects in the installed game data that make the
 retail 1.0.7.4 game lose content, without editing the player's files and without
 storing game text in this repository. Status: mechanism for DLG files and the
-three fixes found by ARC-SCRIPT-012. Godot-independent (`Arcanum.Data.Fixes`).
+three fixes found by ARC-SCRIPT-012, and DF6 (ARC-SCRIPT-5426). Godot-independent (`Arcanum.Data.Fixes`).
 
 Owner decision (2026-10-17, option B of the
 [analysis of the 38 strict DLG refusals](dlg-reader.md#the-38-strict-refusals-arc-script-012)):
@@ -35,7 +35,8 @@ the item script runs apply (`ItemWieldOffFix` names the installed numbers; the r
   characters that `atoi` also reads as 0, such as `$`, are refused too until an entry needs them). The moved text is copied
   verbatim (a line break inside it would stay, which the conversation grammar
   refuses; no installed case has one). It goes after `, ` when
-  the effects field is not empty, and the response is left empty. Each operation
+  the effects field is not empty, and the response is left empty. `LowerResponseToNpcRecord` lowers by
+  one the response of a player reply that names a Player record, when the number before it names an NPC record. Each operation
   first checks that the file has the defect it expects and that the edit keeps
   every record; otherwise the attempt is `Refused` and the bytes stay as they
   were. The fixes of one file are matched against its unedited digest and
@@ -43,10 +44,11 @@ the item script runs apply (`ItemWieldOffFix` names the installed numbers; the r
 - **Rule modes.** `DataFixProfile` (Arcanum.Data) is the data domain's profile in
   `GameRules.Data`: one boolean per ledger row, named after the original's
   behaviour, `true` in Original. `Applies(ledgerId)` says whether a row's fixes
-  apply.
+  apply. A row in `BothModesRows` (DF6) has no switch: it is a technical bug, fixed in both modes
+  ([owner rule](../world/rule-modes.md#what-is-a-mode-difference)).
 - **Where it applies.** `ScriptContent.Dialog(number, rules)` applies the fixes
   of the given profile after reading the winning copy; without a profile it reads
-  the file as the retail game does (a tool's view), so a caller in a game session
+  the file as the retail game does, with no fix at all (a tool's view), so a caller in a game session
   must pass the session's rules; `AreaScriptHost.LoadDialog` takes them as a
   required argument. Change detection (`Changed`, `VerifySeen`)
   stays on the stored bytes. `DialogRead.Fixes` lists every attempt. The AREA
@@ -60,8 +62,10 @@ the item script runs apply (`ItemWieldOffFix` names the installed numbers; the r
 | DF1 | `StoneExamineTextLost` | `dlg/03042blue_stone_exa.dlg`, `dlg/03043red_stone_exa.dlg`, `dlg/03044green_stone_exa.dlg`, `dlg/03045yellow_stone_exa.dlg` (`CompleteLastRecord`) | The only record lacks its effects field, the dialog load (0x412E10) opens nothing, and examining the stone (print line) shows nothing. | The record is read with an empty effects field and the print line shows its text. |
 | DF2 | `NpcLineEffectsInResponseLost` | `dlg/01306benjamin_gershwin.dlg` record 315 (`MoveResponseToActions`) | The NPC line's effects (give item 5629, quest experience of level 2, local flag 6) are written in its response field, which is never read for an NPC line, so nothing happens. | The effects apply when the line is shown. |
 | DF3 | `ReplyFinalLineInResponseLost` | `dlg/01009mayor_blackroot.dlg` record 361 (`MoveResponseToActions`) | A low-intelligence reply holds its final-line action (`fl 370`) in the response field; `atoi` reads 0 and the reply ends the talk after its reaction change. | The final-line action follows the reaction change, as in the 1,197 installed player replies whose response is empty and whose effects end with an `fl N` operation that starts the field or follows a comma. |
+| DF6 | none (both modes) | `dlg/01718theo_brightstart.dlg` reply 66 (`LowerResponseToNpcRecord`) | The reply asks for an expert teacher and its response is 73, a Player record; its twin 65 and the copies 75 and 76 have 72, the NPC line before it. After the teacher's refusal the talk follows 73: a male hero gets the raw marker as the NPC's line, for a female hero the game very likely crashes (inferred, [FLM3](../research/ledger/scripts.md#final-line-to-a-node-the-dlg-lacks-arc-script-2790)). | The response is 72 (ARC-SCRIPT-5426). |
 
-The digests are in the catalogue; every file has one copy in the installed game.
+The digests are in the catalogue; every file has one copy in the installed game, except DF6's: the fix names the winning copy
+(`arcanum4.dat`), and the one it replaces (`arcanum3.dat`) holds the same slip.
 `01957game_of_witt` (IQ fields `N, -N`) is not a fix: the game reads the first
 number and the second one's meaning is unknown.
 
@@ -69,12 +73,12 @@ number and the second one's meaning is unknown.
 
 - [`DataFixTests`](../../tests/Arcanum.Data.Tests/Fixes/DataFixTests.cs)
   (synthetic): profiles, exact-copy matching (other copy, other path, Original),
-  both operations (empty and non-empty effects field, refusal on a plain number
+  every operation (empty and non-empty effects field, refusal on a plain number
   and a missing record), catalogue validation, `ScriptContent` with and without
   rules and change detection on the stored file.
 - [`DataFixRealDataTests`](../../tests/Arcanum.Data.Tests/Fixes/DataFixRealDataTests.cs)
   (`RealData`, `DAT_ROOT`): every installed fix matches its file and applies in
-  Steamwoven only; DF1 turns an empty file into one record, DF2 and DF3 keep
+  Steamwoven only, DF6 in both modes with no other field changed; DF1 turns an empty file into one record, DF2 and DF3 keep
   every record and move exactly the response bytes. Structure only.
 
 ## Limits and NOT READY
