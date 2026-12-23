@@ -154,7 +154,7 @@ source's getters answer 0 for it. Codes match case-insensitively.
 | `PS n`, `HA n` (condition) | Persuasion (skill 11) and haggle (skill 9) level shortcuts: n ≥ 0 passes at level ≥ n, n < 0 at level ≤ −n. |
 | `SK s n`, `TR s n` (condition) | The PC's effective level (`SK`) or training tier (`TR`, 0 none .. 3 master) in skill s against n, as above. |
 | `TR s t` (NPC or player action) | The PC's training in skill s is set to tier t through the source's training setter (one tier up at a time, any down, the tier's minimum level); a tier the rules refuse, an unknown skill or tier changes nothing and the dialog goes on. |
-| `ET s node` (player action tail) | The expert-teacher gate: a level of at least 9 (the expert minimum) and any training continue the dialog at the node; otherwise the source speaks a generated "won't teach" line (message ranges 6200..6299 for a low level, 6300..6399 for an untrained skill) with generated player options, which is the frontier `ExpertTeacherRefused` here. |
+| `ET s node` (player action tail) | The expert-teacher gate: a level of at least 9 (the expert minimum) and any training continue the dialog at the node; otherwise the source speaks a generated "won't teach" line (message ranges 6200..6299 for a low level, 6300..6399 for an untrained skill) and the talk goes on as after a refused `JO`: one generic reply (600..699) carries the clicked reply's own response, the `ET` node is not entered and the insult and the hostile check of the clicked reply are skipped (ARC-SCRIPT-5409). Without a greeting port for the lines it is the frontier `ExpertTeacherRefused`. |
 
 The second operand of `SK`, `TR` and `ET` is read as the source reads it: the C library's `atoi` after the first operand's
 digits, so `tr4-1` is skill 4, tier ≤ 1, and a missing one (`tr41,`) is 0. A negative first operand is refused
@@ -657,13 +657,14 @@ state-6 choice that names a record the file lacks is blocked; a picked reply run
 
 ## Insult line (ARC-SCRIPT-1505)
 
-With the greeting port (the lines and files, as for the [generated phrases](#generated-phrases-arc-script-043)) the NPC's race line 1000 is spoken in two places
-([ledger INS1–INS4](../research/ledger/social.md#insult-line-arc-script-1505)): an NPC node whose whole text is `i:` (either case; 15 installed nodes in 9 files) says it as
+With the greeting port (the lines and files, as for the [generated phrases](#generated-phrases-arc-script-043)) the NPC's race line 1000 is spoken in three places
+([ledger INS1–INS6](../research/ledger/social.md#insult-line-arc-script-1505)): an NPC node whose whole text is `i:` (either case; 15 installed nodes in 9 files) says it as
 the node's line after the node's action ran, and the node's replies are offered as for a plain line (`StepPlan.InsultLine`, the line is picked when the node is entered with
 the `Line` roll of the greeting port: the race group 1000 + 50 × (0 when the PC's race is the NPC's, else the PC's race + 1), the dumb file for a dumb NPC, the override record 10999 + 1, names substituted; the race generator, not the class one); and the NPC's last
 words when a Player `i:` reply ends the talk (the reaction at most 20) or when the hostile check turns the NPC on the PC, which replace the NPC's line before the talk ends as
 `Ended(Insulted)` or `Ended(HostileRefusal)` (no replies, no SCR continuation). Without the greeting port a node `i:` stays a frontier (`UnsupportedGeneratedText`) and the last words
-are not changed. An `i:` node that is planned without its replies (the target of a final line, a greeting slot's node) stays a frontier, as the line is picked at the node's entry. The NPC lines `m:` and `r:` are the
+are not changed. A final line (`fl`) to a record that is exactly `i:` says the same line after the record's own action ran and ends the talk as
+`Ended(NpcFinalLine)`, with no reaction change (ARC-SCRIPT-5412, [ledger INS6](../research/ledger/social.md#insult-line-arc-script-1505); 25 installed responses in 3 files). An `i:` node a greeting slot names stays a frontier. The NPC lines `m:` and `r:` are the
 [next section](#npc-price-and-rumor-lines-arc-script-1535). The dialog's item hand-over to the PC (`IN -n`) runs the hero's room test and lays a refused item on the hero's tile since
 ARC-WORLD-1131, so it is not open any more. Tests: `DialogInsultLineTests` (synthetic) and the opt-in `DialogInsultLineRealDataTests` (`DAT_ROOT`: 15 nodes in 9 files, and no node starts with `m:` or `r:`).
 
@@ -720,7 +721,7 @@ frontiers). A port `Rejected` result records `Rejected` and fails; a thrown exce
 `Indeterminate` and fails; earlier `Applied` receipts stay. A `JO` or `UW` refused by a party port that names the reason
 (`IDialogPartyPort.RefusalLines`), with a greeting port for the lines, does not end the talk: the rest of the string runs, the NPC says
 a refusal line of the reason (its override record 11999 + first / 100 first) and one generic reply (600 to 699) carries the clicked
-reply's own response; the `JO`/`UW` node is not entered (ARC-SCRIPT-4639, ledger RF1 to RF3). Without the reason or the line source
+reply's own response; the `JO`/`UW` node is not entered (ARC-SCRIPT-4639, ledger RF1 to RF3). An `ET` refused by the skill does the same (ARC-SCRIPT-5409, ledger DS5). Without the reason or the line source
 (the world port, a port without `RefusalLines`) it stays a `JoinRefused` frontier. No rollback is claimed.
 
 ## AREA viewer integration (PROJECT diagnostic)

@@ -25,7 +25,7 @@ public partial class TerrainViewerApp
     private string? _hotkeyBarModule;
     private IReadOnlyDictionary<int, Texture2D[]> _hotkeyBarArt = new Dictionary<int, Texture2D[]>();
     private AreaItemIcons? _hotkeyItemIcons;
-    private readonly Dictionary<string, (Texture2D[]? Icon, string Detail)> _hotkeyItemIconCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (Texture2D[]? Icon, string Detail, int? TypeIcon)> _hotkeyItemIconCache = new(StringComparer.Ordinal);
     // The session the cache was filled for: kit:n and made:n name other items in another session (a load, a new game).
     private GameSessionOwner? _hotkeyItemIconSession;
     private protected (HotkeyDragSourceKind Kind, int Entry, HotkeyEntry? Payload)? _hotkeyDrag;
@@ -159,7 +159,8 @@ public partial class TerrainViewerApp
             var entry = bar.Entries[i];
             var hidden = _hotkeyDrag is { Kind: HotkeyDragSourceKind.Entry } drag && drag.Entry == i;
             var count = session.QueryHotkeyCount(i) is { } n ? HotkeyBarRules.CountText(n) : null;
-            return new AreaHotkeySlotLook(First(HotkeyIcon(entry)), entry is { Kind: HotkeyKind.Item, Item: { } item } ? Name(item) : null, count, hidden);
+            return new AreaHotkeySlotLook(First(HotkeyIcon(entry)), entry is { Kind: HotkeyKind.Item, Item: { } item } ? Name(item) : null, count, hidden,
+                entry is { Kind: HotkeyKind.Item, Item: { } held } ? HotkeyItemIcon(held).TypeIcon : null);
         }).ToArray();
         return new(First(Art(HotkeyBarRules.SlotArt)), slots, [.. bar.Recent.Select(HotkeyIcon)], First(Art(HotkeyBarRules.LightArt)), First(Art(HotkeyBarRules.LitLightArt)));
     }
@@ -186,10 +187,10 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-032: an item entry's icon (its inventory art up to 32 × 32, else its type icon, HK17, HK18), read once per item and
     /// redrawn when the session identifies it; null when the item's fields or art do not read.</summary>
-    private protected (Texture2D[]? Icon, string Detail) HotkeyItemIcon(string item)
+    private protected (Texture2D[]? Icon, string Detail, int? TypeIcon) HotkeyItemIcon(string item)
     {
         if (_areaSession is not { } session || _hotkeyItemIcons is not { } icons || HeroItemKind(session, item) is not { } kind)
-            return (null, "no item icons");
+            return (null, "no item icons", null);
         if (!ReferenceEquals(_hotkeyItemIconSession, session)) { _hotkeyItemIconCache.Clear(); _hotkeyItemIconSession = session; }
         var identified = session.QueryItemIdentified(item);
         var key = item + (identified ? "|identified" : "");
@@ -198,11 +199,11 @@ public partial class TerrainViewerApp
         foreach (var map in _inventoryHost?.Maps ?? [])
             if (map.TryGetRow(item, out var found)) { row = CombatFieldReader.Read(found).Fields; break; }
         var icon = icons.Icon(kind, row, identified, session.QueryItemWeight(item));
-        (Texture2D[]? Icon, string Detail) shown = icon.Status switch
+        (Texture2D[]? Icon, string Detail, int? TypeIcon) shown = icon.Status switch
         {
-            AreaItemIconStatus.InventoryArt => ([HotkeyTexture(icon.Art!)], icon.Detail),
-            AreaItemIconStatus.TypeIcon => (Art(icon.TypeIcon!.Value), icon.Detail),
-            _ => (null, icon.Detail),
+            AreaItemIconStatus.InventoryArt => ([HotkeyTexture(icon.Art!)], icon.Detail, null),
+            AreaItemIconStatus.TypeIcon => (Art(icon.TypeIcon!.Value), icon.Detail, icon.TypeIcon),
+            _ => (null, icon.Detail, null),
         };
         GD.Print($"ARC-UI-032 hotkey item-icon item={item} {icon.Status} {icon.Detail}");
         _hotkeyItemIconCache[key] = shown;

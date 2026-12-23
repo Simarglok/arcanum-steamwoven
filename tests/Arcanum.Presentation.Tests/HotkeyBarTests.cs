@@ -58,6 +58,11 @@ public sealed class HotkeyBarTests
         Assert.AreEqual(new HotkeyIconPlace(198 + 7, 4 + 8, 17, 16), HotkeyBarRules.IconPlace(0, 17, 16), "(32 − 17) / 2 = 7, (32 − 16) / 2 = 8");
         Assert.AreEqual(new HotkeyIconPlace(573, 4, 32, 32), HotkeyBarRules.IconPlace(9, 64, 96), "a large art is clipped from its top-left");
         Assert.AreEqual(new HotkeyIconPlace(418 + 4, 4, 24, 32), HotkeyBarRules.IconPlace(5, 24, 40));
+        // ARC-UI-5253: the same part of a larger picture of the art: a quarter of a 64 × 64 icon's, the whole of one that fits.
+        Assert.AreEqual((114f, 114f), HotkeyBarRules.IconPart(HotkeyBarRules.IconPlace(9, 64, 64), 64, 64, 228, 228));
+        Assert.AreEqual((57f, 76f), HotkeyBarRules.IconPart(HotkeyBarRules.IconPlace(0, 64, 48), 64, 48, 114, 114));
+        Assert.AreEqual((60f, 60f), HotkeyBarRules.IconPart(HotkeyBarRules.IconPlace(0, 17, 16), 17, 16, 60, 60));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => HotkeyBarRules.IconPart(new(0, 0, 32, 32), 0, 64, 228, 228));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => HotkeyBarRules.IconPlace(10, 1, 1));
     }
 

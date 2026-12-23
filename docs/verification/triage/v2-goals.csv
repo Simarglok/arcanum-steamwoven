@@ -22,19 +22,19 @@ address,name,score,writes,reach,smoke,slice,row
 0x435BD0,fidget starter,5,2,1,0,2,VH9
 0x436D50,run flag setter,5,2,1,0,2,VH10
 0x44E160,kill one run,5,2,1,0,2,VH11
-0x423470,idle test,4,1,1,1,next,
-0x425D60,wander dark destination planner,4,2,0,0,next,
-0x42C0F0,action turn to target node,4,1,2,0,next,
-0x42C390,turn to face tile,4,1,2,0,next,
-0x42C440,rotate goal node,4,1,2,0,next,
-0x433580,scenery loop starter,4,1,1,1,next,
-0x44C840,count a significant goal,4,1,2,0,next,
-0x44C8F0,uncount a significant goal,4,1,2,0,next,
-0x44D3B0,goal frame set-up,4,1,2,0,next,
-0x4FF5A0,polled mouse repeat,4,1,1,1,next,
-0x424D90,object on destination node,3,1,1,0,next,
-0x424E00,please move step choice,3,1,1,0,next,
-0x44E650,run with a bottom goal,3,1,1,0,next,
-0x44E710,equal goal queued,3,1,1,0,next,
-0x44E940,first run attacks,3,1,1,0,next,
-0x44D2F0,runs of an object,2,0,2,0,next,
+0x423470,idle test,4,1,1,1,3,VI1
+0x425D60,wander dark destination planner,4,2,0,0,3,VI2
+0x42C0F0,action turn to target node,4,1,2,0,3,VI3
+0x42C390,turn to face tile,4,1,2,0,3,VI4
+0x42C440,rotate goal node,4,1,2,0,3,VI5
+0x433580,scenery loop starter,4,1,1,1,3,VI6
+0x44C840,count a significant goal,4,1,2,0,3,VI7
+0x44C8F0,uncount a significant goal,4,1,2,0,3,VI8
+0x44D3B0,goal frame set-up,4,1,2,0,3,VI9
+0x4FF5A0,polled mouse repeat,4,1,1,1,3,VI10
+0x424D90,object on destination node,3,1,1,0,3,VI11
+0x424E00,please move step choice,3,1,1,0,3,VI12
+0x44E650,run with a bottom goal,3,1,1,0,3,VI13
+0x44E710,equal goal queued,3,1,1,0,4,VJ1
+0x44E940,first run attacks,3,1,1,0,4,VJ2
+0x44D2F0,runs of an object,2,0,2,0,4,VJ3

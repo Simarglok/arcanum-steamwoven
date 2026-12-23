@@ -45,6 +45,31 @@ public partial class AreaMessageLogView : Control
     private static bool Drawn(Label label) => label.Visible && label.Text.Length > 0 && label.GetVisibleLineCount() > 0;
     internal int? _iconNumber;
 
+    // ARC-UI-5253: the kit's picture of a hexed item's icon, in the icon's place and under the texts.
+    internal readonly AreaKitFaceLayer _kitFaces = new();
+
+    public override void _EnterTree()
+    {
+        InterfaceHd.Changed += ShowIconFace;
+        GetViewport().SizeChanged += ShowIconFace;
+    }
+
+    public override void _ExitTree()
+    {
+        InterfaceHd.Changed -= ShowIconFace;
+        GetViewport().SizeChanged -= ShowIconFace;
+    }
+
+    // The icon's rect keeps its texture and draws nothing while the kit holds the picture.
+    private void ShowIconFace()
+    {
+        if (!IsNodeReady()) return;
+        var face = _icon.Visible && _icon.Texture is { } art && _iconNumber is { } number && IsInsideTree()
+            ? AreaKitFlatFaces.Item(number, 0, new Rect2(_icon.Position, art.GetSize()), this) : null;
+        _icon.SelfModulate = face is null ? Colors.White : new Color(1, 1, 1, 0);
+        _kitFaces.Show(face is { } shown ? [shown] : []);
+    }
+
     public override void _Ready()
     {
         Name = "MessageLog";
@@ -56,6 +81,7 @@ public partial class AreaMessageLogView : Control
         AddChild(_clear);
         _icon = new TextureRect { Name = "Icon", Position = Local(AreaMessageLayout.IconX, AreaMessageLayout.IconY), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_icon);
+        AddChild(_kitFaces);
         for (var i = 0; i < 1 + AreaCombatPanelLayout.Slots.Count; i++)
         {
             var art = new TextureRect { Name = $"PanelArt{i}", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
@@ -193,6 +219,7 @@ public partial class AreaMessageLogView : Control
         if (_log.PaneMode || _log.Shown is not { } entry)
         {
             _clear.Visible = _icon.Visible = false;
+            ShowIconFace();
             ApplyPanelArts(null);
             foreach (var label in _labels) label.Visible = false;
             _text.Set(items);
@@ -210,6 +237,7 @@ public partial class AreaMessageLogView : Control
         _icon.Texture = draw.Icon is { } icon ? Art(icon) : null;
         _iconNumber = draw.Icon;
         _icon.Visible = _icon.Texture is not null;
+        ShowIconFace();
         ApplyPanelArts(draw.Arts);
         if (_fonts is { } fonts) return ApplyArt(draw, fonts, items);
         var fits = true;

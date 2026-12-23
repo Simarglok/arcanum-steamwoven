@@ -140,16 +140,16 @@ public sealed class DialogPartyTests
     }
 
     // ARC-SCRIPT-4639: the generated refusal is one NPC line of the reason (2900: low level) and one PC line 600..699.
-    private static DialogConversation RefusedTalk(string replies, Party party, Ports ports, string overrides = "", IDialogHostilePort? hostile = null)
+    private static DialogConversation RefusedTalk(string replies, Party party, Ports ports, string overrides = "", IDialogHostilePort? hostile = null, IDialogSkillPort? skills = null)
     {
-        var mes = MesFile.Parse(Encoding.ASCII.GetBytes("{600}{Fine.}{2900}{You are too green.}")).File!;
+        var mes = MesFile.Parse(Encoding.ASCII.GetBytes("{600}{Fine.}{2900}{You are too green.}{6200}{Practise first.}{6300}{Find a teacher first.}")).File!;
         var files = GeneratedDialogFiles.Create(Enumerable.Repeat(mes, GeneratedDialogFiles.Count).ToArray()!);
         var greeter = new DialogGreetingTests.FakeGreeter(DialogGreetingTests.Facts(),
             new DialogGreetingSources(files, new MesFile?[4], overrides.Length == 0 ? null : Read(overrides)), [], DialogRuleProfile.Steamwoven, []);
         return DialogConversation.Start(Read(Record("10", "?") + replies),
             new DialogConversationRequest(new DialogNodeId(10), new DialogParticipants(new DialogId(700), Pc, Npc),
                 new DialogScriptLine(0), new DialogPcFacts(DialogPcGender.Male, 8, false, 0), new DialogSpeakerNames("Ada", "Bram")),
-            new DialogConversationPorts(ports, ports, Owner(), new World(), Greeting: greeter, Party: party, Hostile: hostile));
+            new DialogConversationPorts(ports, ports, Owner(), new World(), Greeting: greeter, Party: party, Hostile: hostile, Skills: skills));
     }
 
     private static string Refusable(string response, string action) =>
@@ -221,6 +221,41 @@ public sealed class DialogPartyTests
         Assert.AreEqual(DialogConversationSelectStatus.Continued, conversation.Select(conversation.Options.First().Token).Status);
         Assert.AreEqual(new DialogNodeId(30), conversation.CurrentNode);
         Assert.AreEqual(1, party.Commands.Count);
+    }
+
+    // ARC-SCRIPT-5409 (ledger DS5): the level's refusal comes first, then the training's; the ET node is not entered.
+    [TestMethod]
+    [DataRow(8, 3, "", "Practise first.")]
+    [DataRow(8, 0, "", "Practise first.")]
+    [DataRow(9, 0, "", "Find a teacher first.")]
+    [DataRow(8, 1, "12061", "Not you.")]
+    [DataRow(20, 0, "12062", "Not you.")]
+    public void A_refused_expert_teacher_says_the_reason_and_one_reply_follows_the_replys_own_response(int level, int training, string overrideRecord, string line)
+    {
+        var ports = new Ports();
+        var skills = new DialogSkillTests.Skills { Levels = { [2] = level }, Trainings = { [2] = training } };
+        var conversation = RefusedTalk(Refusable("40", "LF 1 1, ET 2 30"), new Party(), ports,
+            overrides: overrideRecord.Length == 0 ? "" : Record(overrideRecord, "Not you."), skills: skills);
+
+        Assert.AreEqual(DialogConversationSelectStatus.Continued, conversation.Select(conversation.Options.Single().Token).Status);
+        Assert.AreEqual(line, conversation.NpcLine!.Text);
+        var reply = conversation.Options.Single();
+        Assert.AreEqual(("Fine.", DialogOptionTransition.Direct, (DialogNodeId?)new DialogNodeId(40)), (reply.Text, reply.Transition, reply.Target));
+        CollectionAssert.AreEqual(new[] { "LF:1:1:900" }, ports.Commands);
+
+        Assert.AreEqual(DialogConversationSelectStatus.Continued, conversation.Select(reply.Token).Status);
+        Assert.AreEqual("As you wish.", conversation.NpcLine!.Text);
+    }
+
+    [TestMethod]
+    [DataRow("0", 1)]
+    [DataRow("-7", 7)]
+    public void The_reply_after_a_refused_expert_teacher_ends_as_the_clicked_reply_would(string response, int line)
+    {
+        var conversation = RefusedTalk(Refusable(response, "ET 2 30"), new Party(), new Ports(), skills: new DialogSkillTests.Skills());
+        conversation.Select(conversation.Options.Single().Token);
+        conversation.Select(conversation.Options.Single().Token);
+        Assert.AreEqual((DialogEndKind.ReturnToScript, line), (conversation.End!.Kind, conversation.End.ScriptLine!.Value.Value));
     }
 
     internal sealed class Party : IDialogPartyPort

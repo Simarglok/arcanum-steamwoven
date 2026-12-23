@@ -238,7 +238,7 @@ public sealed partial class DialogConversation
         // The token is consumed before the first effect; nothing below can offer it again.
         _offers = Array.Empty<DialogOption>();
         DialogOperationSource? replyCombat = null;
-        _joinRefusal = null;
+        _talkRefusal = null;
         if (plan is not null)
         {
             var ran = ExecuteOperations(plan.Reply.Action!, out replyCombat);
@@ -251,8 +251,8 @@ public sealed partial class DialogConversation
             {
                 return Result();
             }
-            // ARC-SCRIPT-4639 (0x415BA0 cases 0xF and 0x15 return 0): after a refused JO or UW neither the hostile check, the insult nor the reply's transition runs.
-            if (_joinRefusal is { } refusal)
+            // ARC-SCRIPT-4639, ARC-SCRIPT-5409 (0x415BA0 cases 0xF, 0x15 and 0x22 return 0): after a refused JO, UW or ET neither the hostile check, the insult nor the reply's transition runs.
+            if (_talkRefusal is { } refusal)
             {
                 OpenRefusal(plan, refusal);
                 return Result();
@@ -293,7 +293,7 @@ public sealed partial class DialogConversation
                 }
                 CurrentNode = new DialogNodeId(plan.Target.Npc.Id);
                 NpcLine = new DialogNpcLine(CurrentNode, plan.Target.NpcText);
-                if (RunFinalLine(plan.Target) && (replyCombat is not { } finalCombat || StartCombat(finalCombat)))
+                if (RunFinalLine(plan.Target) && SpeakInsultLine(plan.Target) && (replyCombat is not { } finalCombat || StartCombat(finalCombat)))
                 {
                     Finish(new DialogConversationEnd(DialogEndKind.NpcFinalLine, null));
                 }
@@ -411,14 +411,9 @@ public sealed partial class DialogConversation
             Greet(plan, greeting, previous);
             return;
         }
-        if (plan.InsultLine)
+        if (!SpeakInsultLine(plan))
         {
-            // ARC-SCRIPT-1505 (ledger INS1): the insulted line, the NPC's race line 1000; the node's replies follow as for a plain line.
-            if (!NpcRaceTalkLine(InsultGroup, out var insulted))
-            {
-                return;
-            }
-            NpcLine = insulted;
+            return;
         }
         if (plan.Talk is { } talk)
         {
@@ -427,6 +422,24 @@ public sealed partial class DialogConversation
             return;
         }
         BuildOffers(plan);
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-1505, ARC-SCRIPT-5412 (ledger INS1): the insulted line of a record that is exactly <c>i:</c>, the NPC's race line 1000, picked after the record's action ran;
+    /// an entered node's replies follow as for a plain line, a final line ends the talk. Nothing for another record. False when the line could not be picked (the conversation failed).
+    /// </summary>
+    private bool SpeakInsultLine(StepPlan plan)
+    {
+        if (!plan.InsultLine)
+        {
+            return true;
+        }
+        if (!NpcRaceTalkLine(InsultGroup, out var insulted))
+        {
+            return false;
+        }
+        NpcLine = insulted;
+        return true;
     }
 
     /// <summary>
@@ -1284,13 +1297,18 @@ public sealed partial class DialogConversation
             if (operation is ConversationExpertTeacher teacher)
             {
                 // ET (0x415BA0): a level of at least the expert minimum (9) and any training let the dialog continue at the
-                // node; otherwise the source speaks a generated refusal.
+                // node; otherwise the source speaks a generated refusal, the level's first (ledger DS5), and the rest of the string runs.
                 if (ReadSkill(teacher.Skill, false, operation.Source) is not { } level || ReadSkill(teacher.Skill, true, operation.Source) is not { } trained)
                 {
                     return false;
                 }
                 if (level < ExpertMinimumLevel || trained < 1)
                 {
+                    if (_ports.Greeting is not null)
+                    {
+                        _talkRefusal = level < ExpertMinimumLevel ? new TalkRefusal(6200, 6299, operation.Source) : new TalkRefusal(6300, 6399, operation.Source);
+                        continue;
+                    }
                     Stop(new DialogConversationFrontier(DialogFrontierKind.ExpertTeacherRefused, CurrentNode, operation.Source), null);
                     return false;
                 }
@@ -1327,7 +1345,7 @@ public sealed partial class DialogConversation
                 if (joined == DialogJoinResult.Accepted)
                 {
                     Record(join, operation.Source, DialogCommandAttemptOutcome.Applied);
-                    _joinRefusal = null;
+                    _talkRefusal = null;
                     if (finalLine && nestedAction is not null && !Execute(nestedAction)) return false;
                     continue;
                 }
@@ -1337,7 +1355,7 @@ public sealed partial class DialogConversation
                 // A refusal the port can name and a line source can speak leaves the rest of the string running (ARC-SCRIPT-4639); JO and UW are admitted only in Player replies.
                 if (joined == DialogJoinResult.Refused && _ports.Greeting is not null && _ports.Party?.RefusalLines is { } lines)
                 {
-                    _joinRefusal = new JoinRefusal(lines.First, lines.Last, operation.Source);
+                    _talkRefusal = new TalkRefusal(lines.First, lines.Last, operation.Source);
                     continue;
                 }
                 if (joined == DialogJoinResult.Refused)
@@ -1619,9 +1637,9 @@ public sealed partial class DialogConversation
                 }
                 text = string.Empty;
             }
-            else if (marker is { Letter: 'i' } && exact && _ports.Greeting is not null && withReplies && !nested)
+            else if (marker is { Letter: 'i' } && exact && _ports.Greeting is not null && (withReplies || finalLine) && !nested)
             {
-                // ARC-SCRIPT-1505 (ledger INS1): an NPC node that is exactly "i:" says the NPC's race line 1000 (0x416840 → 0x4185F0), picked when the node is entered.
+                // ARC-SCRIPT-1505, ARC-SCRIPT-5412 (ledger INS1): a record that is exactly "i:" says the NPC's race line 1000 (0x416840 → 0x4185F0), picked when the node is entered or spoken as a final line (0x413A30).
                 insultLine = true;
                 text = string.Empty;
             }
@@ -1647,7 +1665,7 @@ public sealed partial class DialogConversation
 
             if (!withReplies)
             {
-                return new StepPlan(npc, action, DialogText.Substitute(text, _request.Names), Array.Empty<ReplyPlan>(), NestedAction: nestedAction);
+                return new StepPlan(npc, action, DialogText.Substitute(text, _request.Names), Array.Empty<ReplyPlan>(), InsultLine: insultLine, NestedAction: nestedAction);
             }
             var group = Group(npc, out var orderMatches);
             if (group.Count > _options.MaxStructuralReplies)

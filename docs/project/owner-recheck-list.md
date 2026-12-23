@@ -1716,6 +1716,14 @@ A refused join used to close the dialog window ([ledger RF1–RF3](../research/l
 | --- | --- | --- | --- |
 | 1 | At level 8 with charisma 8, take Vollinger's offer to join (with or without Virgil). | He says a line refusing, one reply is offered, and the talk goes on after it; he does not join. | open |
 
+## ARC-SCRIPT-5409 — a refused expert teacher keeps the talk going (2026-12-23)
+
+Asking a teacher for expert training with too low a skill used to stop the dialog ([ledger DS5](../research/ledger/skills.md#dialog-skill-gates-arc-skills-004)).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | With an apprentice skill below level 9, ask an expert teacher of that skill to teach you. | A line refusing is said, one reply is offered, and the talk goes on after it. | open |
+
 ## ARC-SCRIPT-2981 — a final line that joins or speaks another line (2026-12-16)
 
 Four replies were shown refused; their final line now runs ([ledger FLM4](../research/ledger/scripts.md#final-line-to-a-node-the-dlg-lacks-arc-script-2790)).
@@ -1741,6 +1749,14 @@ The brass of the kit's end caps was an addition of the remake; the owner chose t
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | With the HD interface on, in a window wider than 4:3, look at the left and right ends of the top and bottom strips, then open the inventory. | No brass bar beside any end: each strip ends with its own art and throws only a soft shadow on the world beside it. | open |
+
+## ARC-UI-5253 — hexed item icons and the inventory's stat buttons from the kit (2026-12-23)
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | With the HD interface on, open the inventory; look at the weapon and armour buttons under the doll, move the pointer over each and press each. | The buttons are the accepted redraws in the original's place: at rest, lit under the pointer, pressed while held. The damage and armour numbers stay readable over them. | open |
+| 2 | With the HD interface on, hold an identified cursed (hexed) weapon or armour whose picture is larger than a hotkey slot, and point at it in the inventory. | The message window shows its hexed icon whole, as the accepted redraw. | open |
+| 3 | Put the same item on a hotkey slot. | The slot shows the top-left quarter of the same icon, as the original does. | open |
 
 ## ARC-UI-5240 — the hot key bar's lamp lights while Shift is held (2026-12-23)
 
