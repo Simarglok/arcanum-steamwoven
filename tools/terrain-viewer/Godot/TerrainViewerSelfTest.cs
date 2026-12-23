@@ -148,6 +148,7 @@ public static partial class TerrainViewerSelfTest
             AssertActorUploadOwnership(frame);
             AssertAreaRetentionOrder();
             AssertReloadAndExitTextureOwnership(frame);
+            AssertWindowMoveKeepsActorTextures(frame);
             AssertReadyStateRetainsOnlyHudMetrics();
             Stage("HiddenHudDefault");
             await AssertHiddenHudDefaultAsync(host);
@@ -805,6 +806,48 @@ public static partial class TerrainViewerSelfTest
             if (exitCache.Count != 0 || exitGeneration.Length != 4 || exitGeneration.Any(texture => disposals[texture] != 1))
                 throw new InvalidOperationException("Exit did not dispose each live texture exactly once.");
         }
+    }
+
+    // ARC-RENDER-5451: a window move keeps the drawn body's textures for an upload of the same pixels; a changed body, changed pixels, a load and the exit own theirs as before.
+    private static void AssertWindowMoveKeepsActorTextures(ArtFrame frame)
+    {
+        static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("Window move actor textures: " + why); }
+        var idle = ActorKey(ActorDiagnosticProfile.HumanFixed.Idle, 0); var walk = ActorKey(ActorDiagnosticProfile.HumanFixed.Walk, 0); var dyed = idle with { Palette = idle.Palette + 1 };
+        var disposals = new Dictionary<ImageTexture, int>(ReferenceEqualityComparer.Instance);
+        using var cache = new TerrainTextureCache(null, texture => { disposals[texture] = disposals.GetValueOrDefault(texture) + 1; texture.Dispose(); });
+        var query = HdFrameQueries.FromArt(HdFrameQueries.Sha256("synthetic-actor-art"u8), 19, HdFrameQueries.Sha256("synthetic-actor-name"u8), 0, 0, 0, frame.Width, frame.Height, frame.Rgba.ToArray());
+        Dictionary<ActorDiagnosticTextureKey, DecodedActorTexture> Body(byte change, params ActorDiagnosticTextureKey[] keys) => keys.ToDictionary(key => key, key =>
+        { var rgba = frame.Rgba.ToArray(); rgba[0] ^= change; return new DecodedActorTexture(key, frame.Width, frame.Height, rgba) { HdQuery = query }; });
+        ImageTexture Held(ActorDiagnosticTextureKey key) => cache.TryGet(key, out ImageTexture texture) ? texture : throw new InvalidOperationException("Window move actor textures: missing");
+        bool Balanced() => cache.CreatedCount - cache.DisposedCount == cache.Count && disposals.Values.All(count => count == 1);
+
+        cache.UploadActor(Body(0, idle, walk)); var (first, second) = (Held(idle), Held(walk));
+        cache.ClearForWindowMove([idle, walk, idle]);
+        Require(!cache.TryGet(idle, out ImageTexture _) && cache.Count == 2 && Balanced(), "a kept texture is not drawn before its upload");
+        var next = Body(0, idle, walk); cache.UploadActor(next); cache.ReleaseCarriedActors();
+        Require(ReferenceEquals(Held(idle), first) && ReferenceEquals(Held(walk), second) && cache.ActorCreatedCount == 2 && cache.ActorReusedCount == 2 && Balanced(), "the same body is not uploaded again");
+        Require(cache.TryGetActorHd(idle, out _, out var held) && ReferenceEquals(held, next[idle].Rgba), "the new load's pixels are the ones held");
+
+        cache.ClearForWindowMove([idle, walk]); cache.UploadActor(Body(1, idle));
+        Require(!ReferenceEquals(Held(idle), first) && disposals.ContainsKey(first), "other pixels of the same key are uploaded");
+        cache.UploadActor(Body(0, dyed)); cache.ReleaseCarriedActors();
+        Require(disposals.ContainsKey(second) && !cache.TryGet(walk, out ImageTexture _) && !cache.TryGetActorHd(walk, out _, out _) && cache.Count == 2 && Balanced(), "a changed body's old textures go");
+
+        var before = Held(idle); cache.ClearForWindowMove([idle]); cache.Clear();
+        Require(cache.Count == 0 && disposals.ContainsKey(before) && !cache.TryGetActorHd(idle, out _, out _) && Balanced(), "a clear releases the kept textures too");
+        cache.UploadActor(Body(0, idle)); cache.ClearForWindowMove([]);
+        Require(cache.Count == 0 && Balanced(), "a texture not named is released");
+
+        // A failing upload rolls back what it took over too, each once, and leaves the rest to the clear.
+        var attempts = 0; var rolledBack = new Dictionary<ImageTexture, int>(ReferenceEqualityComparer.Instance);
+        using var failing = new TerrainTextureCache(image => ++attempts == 3 ? throw new InvalidOperationException("injected actor upload failure") : ImageTexture.CreateFromImage(image),
+            texture => { rolledBack[texture] = rolledBack.GetValueOrDefault(texture) + 1; texture.Dispose(); });
+        failing.UploadActor(Body(0, idle, walk)); failing.ClearForWindowMove([idle, walk]);
+        var refused = false;
+        try { failing.UploadActor(Body(0, idle, dyed)); } catch (InvalidOperationException) { refused = true; }
+        Require(refused && failing.Count == 1 && rolledBack.Count == 1 && !failing.TryGet(idle, out ImageTexture _), "a failed upload rolls back the kept texture it took");
+        failing.Clear();
+        Require(failing.Count == 0 && rolledBack.Count == 2 && rolledBack.Values.All(count => count == 1), "the clear releases the rest once");
     }
 
     private static void AssertReadyStateRetainsOnlyHudMetrics()
