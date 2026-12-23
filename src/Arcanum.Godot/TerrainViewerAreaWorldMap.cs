@@ -30,7 +30,7 @@ public partial class TerrainViewerApp
     private protected AreaWorldMap? _worldMap;
     private protected string? _worldMapStatus;
     private string? _worldMapMessage;
-    private Task<AreaWorldMapDataLoad>? _worldMapDataTask;
+    private protected Task<AreaWorldMapDataLoad>? _worldMapDataTask;
     private string? _worldMapDataModule;
     private protected AreaWorldMapDataLoad? _worldMapData;
     // ARC-UI-073: the original look's art and tiles, read once a module beside the data (null without a game folder or when they did not read).
@@ -69,6 +69,28 @@ public partial class TerrainViewerApp
         OpenWorldMap();
         GD.Print($"ARC-SCRIPT-1358 dialog world map open={WorldMapOpen} status={_worldMapStatus}");
     }
+
+    // ARC-UI-5405: the player's one press of Map or W the opener refused only because the files are still read.
+    private WorldMapPress? _worldMapPress;
+
+    private WorldMapPress? WorldMapPressNow() => WorldMapActive && _readyArea is not null
+        ? new(_areaSession!, CurrentAreaMap, HeroInCombatMode, FateOpen, _interfaceWindows.Stack.Current) : null;
+
+    /// <summary>ARC-UI-5405: opens the map for the kept press once the files are read, or forgets the press (<see cref="WorldMapPress.Next"/>). It waits for the
+    /// art too, so the window opens in its final look and a hero in a town gets the town map.</summary>
+    private void TakeWorldMapPress()
+    {
+        if (_worldMapPress is not { } press) return;
+        AdoptWorldMapData();
+        var reading = _worldMapDataTask is not null || _worldMapArtTask is { IsCompleted: false } || PcTownMapNumber() > 0 && _townMapTask is { IsCompleted: false };
+        var step = press.Next(WorldMapPressNow(), WorldModal || AreaTransferPending || WindowRefusedForHero(InterfaceMode.WorldMap), reading, HeroSettledForWorldMap);
+        if (step == WorldMapPressStep.Wait) return;
+        _worldMapPress = null;
+        if (step == WorldMapPressStep.Open) OpenWorldMap();
+        GD.Print($"ARC-UI-5405 kept map press {step} open={WorldMapOpen} status={_worldMapStatus}");
+    }
+
+    private bool HeroSettledForWorldMap => _worldActor.Session is AreaGridSession { State.Phase: Arcanum.Simulation.Movement.MovementPhase.Settled };
 
     /// <summary>Starts loading the world-map data for this module once; a reload or a map transfer reuses them.</summary>
     private void BindAreaWorldMap(TerrainViewerArguments arguments)
@@ -167,16 +189,20 @@ public partial class TerrainViewerApp
         var townNumber = artLook is not null && !_worldMapTownGateOffForSmoke && !teleport ? PcTownMapNumber() : 0;
         var townLoading = townNumber > 0 && _townMapSource is null && _townMapTask is { IsCompleted: false };
         var townShow = townLoading ? null : TownMapShowFor(townNumber, PcCell().X, PcCell().Y);
+        // ARC-UI-5405: a hero in a town off the start map is refused below only while the art, which the town map needs, is still read.
+        var artLoading = !DebugMode && !teleport && !_worldMapTownGateOffForSmoke && _worldMapArtTask is { IsCompleted: false } && PcTownMapNumber() > 0;
         string? refused = _worldMapData is not { Data: { } data } ? $"world-map data {(_worldMapData is null ? "loading" : _worldMapData.Status.ToString())}"
-            : townLoading ? "the town maps are still loading"
+            : townLoading || artLoading ? "the town maps are still loading"
             : _readyArea!.Snapshot.RuntimeMap != data.StartRuntime && !DebugMode && !teleport && townShow is null ? $"only on the start map ({data.StartMap})"
             : AreaTransferPending ? "a transfer is pending"
-            : _worldActor.Session is not AreaGridSession { State.Phase: Arcanum.Simulation.Movement.MovementPhase.Settled } ? "the actor is moving"
+            : !HeroSettledForWorldMap ? "the actor is moving"
             : null;
         if (refused is not null)
         {
             _worldMapStatus = refused;
             GD.Print("ARC-UI-048 world map refused " + refused);
+            // ARC-UI-5405: the press waits for the files (TakeWorldMapPress); the teleport spell's own open does not.
+            if (!teleport && (_worldMapData is null || townLoading || artLoading)) _worldMapPress = WorldMapPressNow();
             RefreshAreaStatus();
             return;
         }
@@ -506,6 +532,7 @@ public partial class TerrainViewerApp
     private void SyncAreaWorldMap()
     {
         TakeDialogWorldMap();
+        TakeWorldMapPress();
         RevealWalkedTownMapCell();
         if (!WorldMapOpen) { AdoptWorldMapData(); return; }
         if (!WorldMapActive || _worldMap is null || !ReferenceEquals(_worldMap.Session, _areaSession)) { EndWorldMap(); return; }
