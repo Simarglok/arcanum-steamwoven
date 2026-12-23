@@ -1868,3 +1868,13 @@ Travel with at least two followers.
 | 2 | Point at an arrow and hold it pressed. | The arrow lights up under the pointer and goes in while pressed. | open |
 | 3 | Tell one follower to wait and open its sheet, or travel with one follower only. | The sheet has no arrows. | open |
 | 4 | Turn the HD interface off and repeat step 1. | The same with the original's arrows. | open |
+
+## ARC-UI-5500 — plain domes on the NPC sheet's skills page (2026-12-24)
+
+With HD on, an NPC's sheet has no + and − at the skill gauges; the original shows a dome without a sign there, and no black holes.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open a follower's character sheet (right click on the portrait, Character Sheet) and look at both ends of the four skill gauges on each of the four skill group tabs. | A dark olive dome in a brass ring, without a sign, stands at each end; nothing lights up under the pointer. | open |
+| 2 | Open the technology and the spells page of the same sheet. | The slots left of the names are plain empty wells (or the learned degree's icon), as in the original. | open |
+| 3 | Open the hero's own sheet. | The + and − stand at the gauges as before. | open |
