@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 
@@ -84,6 +85,7 @@ public static class AreaOccupancyRules
 
     /// <summary>ARC-MAGIC-5460 (0x43FD70): whether a piece of <paramref name="pieces"/> refuses the step from <paramref name="from"/>: it stands on the cell stepped onto or, for a diagonal step, on either shoulder.
     /// The cell stepped off is not asked, so a body on a piece's cell can leave it.</summary>
+    [OriginalFunction(0x43FD70, OriginalFunctionScope.Partial)]
     public static bool PieceHolds(IReadOnlySet<CellCoord>? pieces, CellCoord from, NeighborDirection direction) =>
         pieces is { Count: > 0 } && (pieces.Contains(RoutePlanner.Neighbor(from, direction)) || ShoulderHeld(pieces, from, direction));
 
