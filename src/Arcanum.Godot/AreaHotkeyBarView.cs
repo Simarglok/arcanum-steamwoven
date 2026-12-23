@@ -193,8 +193,8 @@ public partial class AreaHotkeyBarView : Control
         }
         if (!Compact) AddLight();
         _ghost = new TextureRect { Name = "Dragged", MouseFilter = MouseFilterEnum.Ignore, Visible = false, ZIndex = 1 };
-        _ghostLayer = new CanvasLayer { Name = "DraggedLayer" };
-        _ghostLayer.AddChild(_ghost);
+        AddChild(_ghost);
+        _ghostLayer = new CanvasLayer { Name = "DraggedLayer", Layer = PointerIconLayer };
         AddChild(_ghostLayer);
         Render();
     }
@@ -239,7 +239,10 @@ public partial class AreaHotkeyBarView : Control
     {
         _dragging = dragging;
         _ghostHot = hot;
-        _ghostLayer.Layer = asPointer ? PointerIconLayer : GetCanvasLayerNode()?.Layer ?? 0;
+        Node home = dragging && asPointer ? _ghostLayer : this;
+        if (_ghost.GetParent() != home) { _ghost.GetParent().RemoveChild(_ghost); home.AddChild(_ghost); }
+        // A canvas layer cuts the filter the bar's strip hands down (Linear at a fractional scale), so the icon takes it by name.
+        _ghost.TextureFilter = home == this ? TextureFilterEnum.Inherit : InheritedFilter();
         _ghost.Texture = icon;
         _ghost.Visible = dragging && icon is not null;
         if (_ghost.Visible) FollowPointer();
@@ -288,6 +291,12 @@ public partial class AreaHotkeyBarView : Control
         // A canvas layer does not hide with the control above it.
         _ghostLayer.Visible = IsVisibleInTree();
         if (_ghost.Visible) FollowPointer();
+    }
+
+    private TextureFilterEnum InheritedFilter()
+    {
+        for (Node? node = this; node is CanvasItem item; node = node.GetParent()) if (item.TextureFilter != TextureFilterEnum.Inherit) return item.TextureFilter;
+        return TextureFilterEnum.Inherit;
     }
 
     // The pointer is at the picture's hot point (HotkeyBarRules.DragPicture).

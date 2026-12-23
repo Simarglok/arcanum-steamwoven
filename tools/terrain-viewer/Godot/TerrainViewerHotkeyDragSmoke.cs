@@ -36,7 +36,7 @@ public partial class ViewerToolsApp
     {
         require(view.PictureShown && view._ghost.Size == new Vector2(32, 32) && view._ghostHot == new Vector2(16, 31), $"the {name}'s icon is 32 x 32 with the pointer at (16, 31): {view._ghost.Size} {view._ghostHot}");
         // Nothing the game draws may cover the icon: the followers' portraits and their menu, the gauges, a change of place's veil, a window.
-        require(view._ghostLayer.Visible && view._ghostLayer.Layer == AreaHotkeyBarView.PointerIconLayer, $"the {name}'s icon is on its own layer (shown {view._ghostLayer.Visible}, layer {view._ghostLayer.Layer})");
+        require(view._ghost.GetParent() == view._ghostLayer && view._ghostLayer.Visible && view._ghostLayer.Layer == AreaHotkeyBarView.PointerIconLayer, $"the {name}'s icon is on its own layer (shown {view._ghostLayer.Visible}, layer {view._ghostLayer.Layer})");
         var above = GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).OfType<CanvasLayer>().Where(layer => layer.Visible && layer != view._ghostLayer
             && layer.Layer >= AreaHotkeyBarView.PointerIconLayer && layer is (AreaFollowerPortraits or AreaHeroGauges or AreaMessagePopupView or AreaTransitionPanel or AreaInventoryPanel or AreaGameBarPanel)).ToArray();
         require(above.Length == 0, $"no layer of the game is over the {name}'s icon: {string.Join(",", above.Select(layer => layer.Name))}");
@@ -95,7 +95,7 @@ public partial class ViewerToolsApp
         // The pointer over the play view, left of the slot's middle.
         var pointer = new Vector2(HotkeyBarRules.SlotX[Slot], -110);
         var cursor = new TextureRect { Name = "SmokeCursor", MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 2, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Visible = false };
-        view._ghostLayer.AddChild(cursor);
+        view.AddChild(cursor);
         var lent = new List<string>();
         try
         {
@@ -123,7 +123,7 @@ public partial class ViewerToolsApp
                 require(view._ghost.Size.IsEqualApprox(picture!.GetSize()) && view._ghost.Position.DistanceTo(pointer - hot) < 0.01f, $"the {name} picture is {picture.GetSize()} with the pointer at {hot} (got {view._ghost.Size} at {view._ghost.Position})");
                 if (name == "large") require(!ReferenceEquals(picture, icon) && picture.GetSize().X * picture.GetSize().Y > HotkeyBarRules.IconSize * HotkeyBarRules.IconSize, $"the large item's picture is not its slot's icon ({picture.GetSize()})");
                 if (!fromPane) require(view.IconForSelfTest(Slot) is null && _hotkeyDrag is not null, "the slot is empty while its entry is dragged");
-                if (item) { if (_cursorShown is not null) require(_cursorAtCorner && !_cursorBlank, $"the cursor art's top-left is on the pointer for the {name} entry"); }
+                if (item) { require(view._ghost.GetParent() == view && view._ghost.TextureFilter == CanvasItem.TextureFilterEnum.Inherit, "an item's picture is drawn in the bar with its filter"); if (_cursorShown is not null) require(_cursorAtCorner && !_cursorBlank, $"the cursor art's top-left is on the pointer for the {name} entry"); }
                 else
                 {
                     RequireIconOnPointer(view, name, require);
@@ -145,6 +145,7 @@ public partial class ViewerToolsApp
                         var unit = original ? 1 : 1 / view.GetGlobalTransformWithCanvas().Scale.X;
                         cursor.Size = new Vector2(frame.Width, frame.Height) * unit;
                         cursor.Position = pointer - (item ? Vector2.Zero : new Vector2(frame.HotX, frame.HotY) * unit);
+                        if (cursor.GetParent() != view._ghost.GetParent()) cursor.Reparent(view._ghost.GetParent(), false);
                         cursor.Visible = item || centred;
                     }
                     var target = new BigButtonTarget("hotkeydrag", name, HotkeyBarRules.SlotArt, new Rect2(pointer.X - 36, pointer.Y - 36, 150, 160), point => view.GetGlobalTransformWithCanvas() * point, _ => { }, (_, _) => { }, Pose);
