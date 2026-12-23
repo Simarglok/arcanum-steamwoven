@@ -1856,7 +1856,7 @@ public sealed partial class GameSessionOwner : IDisposable
             map = entity.Map;
             if (_passWorld?.CritterFacts(new(entity.Map), entity.Code) is not { } facts ||
                 !_life.Critters.TryGetValue(entity.Code, out var saved)) return GameEventHandlerOutcome.Refused;
-            target = SessionLifeTarget.Critter(entity.Code, facts, saved.State);
+            target = SessionLifeTarget.Critter(entity.Code, facts, saved.State, _passWorld.CritterStoredEffects(new(entity.Map), entity.Code));
         }
         if (Resolve(target, out var record, out var lifeFacts, out _) != GameSessionFailure.None) return GameEventHandlerOutcome.Refused;
         var state = record.State;

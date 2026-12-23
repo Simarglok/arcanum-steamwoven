@@ -252,10 +252,11 @@ Slice E1-d of the [missing-systems plan](../project/missing-systems-plan.md) (ma
 - **Rules.** `AreaSpellCasterHost.AttachNpcEffectRules` sets `GameSessionOwner.NpcEffectRules` from the hero's effect tables (`effect.mes`, the module's `gameeffect.mes`): the viewer wherever it takes a session
   (beside the encumbrance and innate rules), the quest kit at its start and after a load. Not saved.
 - **From the start.** A stored effect counts before the session holds the list, as in the original, where the list is a field of the critter and the stat getter (0x4B0490, ledger GS5) and the maxima (0x43D5A0, 0x43D630, 0x45D670) read it
-  with no cause filter. The life facts take the loaded list (`WithWrittenEffects`; the round's facts carry it as `SessionCombatantFacts.LoadedEffects`), so the first add or removal moves the maxima only by its own change and nothing
+  with no cause filter. The life facts take the loaded list (`WithWrittenEffects`; the round's facts carry it as `SessionCombatantFacts.LoadedEffects`, an event pass gets it for the life, decay, focus and encumbrance timers from `ISessionEventWorld.CritterStoredEffects`), so the first add or removal moves the maxima only by its own change and nothing
   counts twice.
 - **Cost.** What a loaded list gives is worked out once per list and build and kept outside the saved state.
-- **Older saves.** A list a session adopted without rules saved its stored numbers with no changes; setting the rules fills those (a number the tables do not know, or one that has changes, stays). No schema change.
+- **Older saves.** A list a session adopted without rules saved its stored numbers with no changes; setting the rules fills those (a number the tables do not know, or one that has changes, stays). No schema change. The recorded damage is not moved: an NPC wounded to within the loss
+  of a maximum its stored effects lower reads as dead after such a load, without the steps of a death.
 - **Census** (`NpcStoredEffectCensusRealDataTests`, installed 1.0.7.4 data): 255 of 497 NPC prototypes store a list, every one with an effect that changes something; of 3792 placed NPCs on the 81 maps 1939 have a list and 1278 one that
   changes something. The numbers are the races (64 to 74, the human's 64 without changes), the backgrounds 75 to 85, the woman's 330 and encumbrance 158; they change stats, skills, resistances and reaction.
 - **Not covered.** The skill changes of the list in an NPC's combat skills ([#5408](https://github.com/Simarglok/arcanum-steamwoven/issues/5408)). Tests: `NpcEffectStateTests`, `QuestScenarioNpcStoredEffectsRealDataTests`.
