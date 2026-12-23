@@ -654,6 +654,8 @@ public partial class TerrainViewerApp
         ProcessSpellMissiles();
         // ARC-SCRIPT-1592: the scripts' eye candy (action 120) starts before the eye candies are drawn.
         SyncScriptEyeCandies();
+        // ARC-MAGIC-5457: the sounds the eye candies asked for in this frame, and the looping ones that go on.
+        ProcessEyeCandySounds();
         ProcessAreaEyeCandy();
         // ARC-DEV-352: the eye candies' callbacks call their spell runs back.
         ProcessEyeCandyCallbacks();

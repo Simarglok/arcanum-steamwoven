@@ -14,12 +14,18 @@ public sealed record ShownOverlay(string Owner, GoalHandle Handle, GoalEyeCandy 
 /// <summary>ARC-SCRIPT-1829: what <see cref="AreaEyeCandyHost.PlayScriptSounded"/> or <see cref="AreaEyeCandyHost.PlaySpellSounded"/> did: whether a run started (and its handle), the entry's sound (−1 none) and whether that sound loops until the run ends.</summary>
 public readonly record struct ScriptEyeCandyPlay(bool Started, GoalHandle? Run, int Sound, bool Loops);
 
+/// <summary>ARC-MAGIC-5457: a sound an eye candy asks for once, on its owner where it stands now: the owner, the entry (<see cref="EyeCandyEntryRef"/>) and the sound id.</summary>
+public readonly record struct EyeCandySound(string Owner, int Entry, int Sound);
+
+/// <summary>ARC-MAGIC-5457: the sound a begun looping (<c>anim_forever</c>) eye candy holds while its run shows it.</summary>
+public readonly record struct EyeCandyLoopSound(GoalHandle Run, string Owner, int Entry, int Sound);
+
 /// <summary>
 /// ARC-DEV-143 (MIG13 S9b, docs/architecture/goal-table.md §3.5, the S9b read GT83–GT93): the host of the shown map's overlay runs: the eye candy of any object (goals 45–48, 58, 59, 75, 76) and the hover of the objects the floating spell raises (goal 44). An eye
 /// candy is a run beside the owner's main run (priority 5, no interrupt, carried): the cast host's EyeCandy components start it through <see cref="Play"/> (the add 0x4CCF70: the goal is chosen by the play flags, the duplicate test, the places in the owner's
 /// overlay lists, the queue under the previous run) and take it off through <see cref="Remove"/> (0x4243E0: a level-6 interrupt of the goal-45 runs of the same entry and tag). The run steps on the animation clock inside the frame step (<see cref="IGoalStepHost"/>),
 /// so the parts stop with the Esc pause; the frame lives on the goal, and the viewer draws <see cref="Shown"/>. The host answers the overlay ports (<see cref="IAiOverlayWorld"/>) from the ART facts the viewer reads.
-/// The live light of a lit entry (Illuminate, ARC-MAGIC-1229) is <see cref="Lights"/>. <b>Not ready:</b> the sound of a spell's eye candy and the tinting of an eye candy (ARC-SCRIPT-1829 plays a script's, <see cref="PlayScriptSounded"/>), the light's follow of the object's own offsets and its light art number other than the frames the viewer has loaded, the destroy flag (goal 32 queued under the run), the source's bonus and hostility (S9c burns the critters and, since ARC-COMBAT-025, the loose items of the tile, <see cref="AreaFireBurner"/>), the sites that are not an EyeCandy component (struck critters, weapons, scripts, traps) and the draw of the hover's raised body.
+/// The live light of a lit entry (Illuminate, ARC-MAGIC-1229) is <see cref="Lights"/>. ARC-MAGIC-5457: the sounds of every list's eye candy are <see cref="TakeSounds"/> (once) and <see cref="LoopSounds"/> (held). <b>Not ready:</b> the tinting of an eye candy, the light's follow of the object's own offsets and its light art number other than the frames the viewer has loaded, the destroy flag (goal 32 queued under the run), the source's bonus and hostility (S9c burns the critters and, since ARC-COMBAT-025, the loose items of the tile, <see cref="AreaFireBurner"/>), the sites that are not an EyeCandy component (struck critters, weapons, scripts, traps) and the draw of the hover's raised body.
 /// </summary>
 public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
 {
@@ -170,8 +176,9 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     /// </summary>
     public bool Play(string owner, int entryIndex, uint play, int tag, string? source = null, int limit = -1, int artModifier = 0)
     {
-        if (_entry(entryIndex) is not { Art: { } art } entry || PartsOf(entryIndex) is not { } parts) return false;
-        if (!SpellEyeCandyRules.Plays((entry.Flags & SpellEyeCandyFlags.Animates) != 0, parts)) return false;
+        if (_entry(entryIndex) is not { } entry || PartsOf(entryIndex) is not { } parts) return false;
+        // ARC-MAGIC-5457 (ES2): an entry without art only sounds, at once and before the add's list tests.
+        if (entry.Art is not { } art) { Sound(owner, entryIndex, entry.Sound); return false; }
         if (!PlacesFree(owner, parts)) { Skipped++; return false; }
         // ARC-RENDER-1794 (0x4CCF70, the request's limit word +0x20; the damage effect 0x433020 asks 3): with a limit above 0 an entry with a foreground part is refused once more than that many eye candies with the same art
         // number (0x502710) already stand in the owner's foreground list: the loop counts them and gives up at the first that goes past the limit, so a fourth one still plays and a fifth does not. The cast animations the
@@ -181,6 +188,8 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
         if (entry.Light is not null && !LightSlotFree(owner)) { Skipped++; return false; }
         if ((play & AiExecutorRules.PlayCheckAlready) != 0
             && _session.QueryGoals().RunsOf(owner).Any(r => !r.Done && r.Bottom.Goal == GoalType.EyeCandy && r.Top.EyeCandy is { } e && e.Tag == tag && e.Art == EyeCandyArt.TurnTo(art, artModifier))) { Skipped++; return false; }
+        // ARC-MAGIC-5457 (ES2): an entry that starts no run sounds at once after the add's tests; a run's sound waits for its begin (EyeCandyBegun).
+        if (!SpellEyeCandyRules.Plays((entry.Flags & SpellEyeCandyFlags.Animates) != 0, parts)) { Sound(owner, entryIndex, entry.Sound); return false; }
         // ARC-SCRIPT-1829 (0x44C7A0): a script's play hands the add the object's art rotation (the art modifier 0x502880); the add turns the entry's art to it (0x502930) before it builds the frame.
         var frame = AiExecutorRules.EyeCandyFrame(play, EyeCandyArt.TurnTo(art, artModifier), entryIndex, tag, (entry.Flags & SpellEyeCandyFlags.Forever) != 0, source);
         // Play flag 0x2: the frame goes under the previous eye-candy run (0x44DBE0, the bottom insert), which then plays it after its own.
@@ -242,10 +251,11 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
 
     private ScriptEyeCandyPlay PlaySounded(string owner, int? reference, int artModifier)
     {
-        if (reference is not { } index || _entry(index) is not { Art: not null } entry) return new(false, null, -1, false);
+        if (reference is not { } index || _entry(index) is not { } entry) return new(false, null, -1, false);
         // The add's list and light checks come before it asks whether the entry animates, so they hold for every entry with art.
-        if (PartsOf(index) is { } parts && !PlacesFree(owner, parts) || entry.Light is not null && !LightSlotFree(owner)) { Skipped++; return new(false, null, -1, false); }
+        var (skipped, refused) = (Skipped, Refused);
         var started = Play(owner, index, 0, -1, artModifier: artModifier);
+        if (Skipped != skipped || Refused != refused) return new(false, null, -1, false);
         var run = started ? _last : null;
         return new(started, run, entry.Sound, started && (entry.Flags & SpellEyeCandyFlags.Forever) != 0);
     }
@@ -345,6 +355,79 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
         try { stepped = GoalStepper.StepOverlay(run, this); }
         finally { _stepping = null; }
         return !_session.QueryGoals().TryGet(run.Handle, out var now) || now.Done ? SessionGoalStepAnswer.End : stepped.Answer;
+    }
+
+    // ---- the sounds (ARC-MAGIC-5457, ledger ES rows) ----
+
+    // The one-shots nobody took yet are dropped past this many (a host nobody listens to).
+    private const int MaxSounds = 256;
+    private readonly List<EyeCandySound> _sounds = [];
+    private readonly HashSet<GoalHandle> _soundCycles = [];
+
+    /// <summary>Whether a sound table holds an id (0x41A940), for a reverse run's sound (<see cref="SpellEyeCandyRules.ReverseSound"/>); none does until the viewer sets it.</summary>
+    public Func<int, bool> SoundKnown { get; set; } = _ => false;
+
+    private void Sound(string owner, int entry, int sound)
+    {
+        if (sound < 0) return;
+        if (_sounds.Count >= MaxSounds) _sounds.RemoveAt(0);
+        _sounds.Add(new(owner, entry, sound));
+    }
+
+    // The sound the add gives a run (goal slot 9): a reverse run of the spell list takes the reverse sound, the other lists have none.
+    private int RunSound(GoalFrame goal)
+    {
+        if (goal.EyeCandy is not { } eye || _entry(eye.Entry) is not { } entry) return -1;
+        return AiExecutorRules.IsReverseEyeCandy(goal.Goal) && EyeCandyEntryRef.ListOf(eye.Entry) == EyeCandyList.Spell ? SpellEyeCandyRules.ReverseSound(entry.Sound, SoundKnown) : entry.Sound;
+    }
+
+    /// <inheritdoc />
+    [OriginalFunction(0x431960, OriginalFunctionScope.Partial)]
+    public void EyeCandyBegun(string owner, GoalFrame goal)
+    {
+        ArgumentNullException.ThrowIfNull(goal);
+        if ((goal.Flags & GoalFrameFlags.NotCounted) == 0) Sound(owner, goal.EyeCandy!.Entry, RunSound(goal));
+        else if (_stepping is { } run && RunSound(goal) >= 0) _soundCycles.Add(run);
+    }
+
+    /// <summary>The casting goal's own eye candy (goal 27, 0x429F00 → 0x456D20, ES1): the cast entry sounds once at the add on the caster, unless a list its parts go to or the lights are full; an entry without art sounds too. Ask before the animation is shown. Whether it sounded.</summary>
+    [OriginalFunction(0x456D20, OriginalFunctionScope.Partial)]
+    public bool CastSound(string caster, int spell)
+    {
+        var index = SpellEyeCandyRules.EntryIndex(spell, SpellEyeCandyRules.Cast);
+        if (_entry(index) is not { Sound: >= 0 } entry) return false;
+        if (entry.Art is not null && (PartsOf(index) is { } parts && !PlacesFree(caster, parts) || entry.Light is not null && !LightSlotFree(caster))) return false;
+        Sound(caster, index, entry.Sound);
+        return true;
+    }
+
+    /// <summary>The one-shot sounds asked for since the last call, in order. They are not tied to their runs: none is cut by a run's end.</summary>
+    public IReadOnlyList<EyeCandySound> TakeSounds()
+    {
+        if (_sounds.Count == 0) return [];
+        EyeCandySound[] taken = [.. _sounds];
+        _sounds.Clear();
+        return taken;
+    }
+
+    /// <summary>The sounds the looping eye candies hold now: each is started when it is first seen here (a loaded or carried run's too, 0x431550) and stopped once it is no longer (the end node 0x431B20).</summary>
+    public IEnumerable<EyeCandyLoopSound> LoopSounds()
+    {
+        foreach (var run in _session.QueryGoals().Runs)
+        {
+            var top = run.Top;
+            if (run.Done || !AiExecutorRules.IsEyeCandyGoal(top.Goal) || (top.Flags & (GoalFrameFlags.Begun | GoalFrameFlags.NotCounted)) != (GoalFrameFlags.Begun | GoalFrameFlags.NotCounted)) continue;
+            if (RunSound(top) is >= 0 and var sound) yield return new(run.Handle, run.Owner, top.EyeCandy!.Entry, sound);
+        }
+    }
+
+    /// <summary>The looping runs that began a new cycle since the last call: their sounds' sources move to their owners now (0x4319F0).</summary>
+    public IReadOnlyCollection<GoalHandle> TakeSoundCycles()
+    {
+        if (_soundCycles.Count == 0) return [];
+        GoalHandle[] taken = [.. _soundCycles];
+        _soundCycles.Clear();
+        return taken;
     }
 
     // ---- the overlay ports ----

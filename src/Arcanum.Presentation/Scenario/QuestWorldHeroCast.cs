@@ -66,6 +66,7 @@ public sealed partial class QuestWorld
             return true;
         }
 
+        public void PlayCastSound(int spell) => world.CastSounds.Add(spell);
         public void PlaySecondaryEyeCandy(int spell, int run) { }
         public void RemoveCastEyeCandy(int run) { }
         public bool StartGoalRun(int run, string? target) => world.Actions.Requests.Apply(new CastRequest(run, target)).Outcome == HeroRequestOutcome.Done;

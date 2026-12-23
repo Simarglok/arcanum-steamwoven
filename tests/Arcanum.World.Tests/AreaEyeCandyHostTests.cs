@@ -280,4 +280,110 @@ public sealed class AreaEyeCandyHostTests
         Assert.AreEqual(1, router.OverlaysLost);
         Assert.IsTrue(AiExecutorRules.IsObjectRunGoal(run.Bottom.Goal));
     }
+
+    // ---- ARC-MAGIC-5457: the sounds (ledger ES rows) ----
+
+    private static SpellEyeCandyEntry Sounding(uint? art, SpellEyeCandyFlags flags, int sound) => new(art, flags, sound, null, (0, 0, 0), 0);
+
+    [TestMethod]
+    public void A_runs_sound_is_asked_once_at_its_begin_and_the_end_cuts_nothing()
+    {
+        using var f = new Fixture();
+        f.Entries[10] = Sounding(0x1000, Fore, 13035);
+        Assert.IsTrue(f.Host.Play(Hero, 10, 0, 7));
+        Assert.AreEqual(0, f.Host.TakeSounds().Count, "the add of a run only schedules it");
+        f.Run(100);
+        CollectionAssert.AreEqual(new[] { new EyeCandySound(Hero, 10, 13035) }, f.Host.TakeSounds().ToArray());
+        f.Run(2000);
+        Assert.AreEqual(0, f.Host.TakeSounds().Count, "once");
+        Assert.AreEqual(0, f.Host.LoopSounds().Count());
+        Assert.AreEqual(0, f.Host.Shown().Count());
+    }
+
+    [TestMethod]
+    public void A_looping_entrys_sound_is_held_while_its_run_shows_and_another_host_of_the_session_finds_it_again()
+    {
+        using var f = new Fixture();
+        f.Entries[11] = Sounding(0x1100, Fore | SpellEyeCandyFlags.Forever, 13015);
+        Assert.IsTrue(f.Host.Play(Hero, 11, 0, 7));
+        Assert.AreEqual(0, f.Host.LoopSounds().Count(), "not before the begin");
+        f.Run(100);
+        var held = f.Host.LoopSounds().Single();
+        Assert.AreEqual((Hero, 11, 13015), (held.Owner, held.Entry, held.Sound));
+        CollectionAssert.AreEqual(new[] { held.Run }, f.Host.TakeSoundCycles().ToArray(), "the first begin");
+        f.Run(1000);
+        Assert.AreEqual(held, f.Host.LoopSounds().Single(), "the same sound over the cycles, not started again");
+        CollectionAssert.AreEqual(new[] { held.Run }, f.Host.TakeSoundCycles().ToArray(), "its source moves at a cycle");
+        Assert.AreEqual(0, f.Host.TakeSounds().Count, "never a one-shot");
+        var loaded = new AreaEyeCandyHost(f.Session, i => f.Entries.GetValueOrDefault(i), (art, parts) => f.Facts);
+        Assert.AreEqual(held, loaded.LoopSounds().Single(), "a restored run's sound goes on without a new begin");
+        Assert.AreEqual(1, f.Host.Remove(Hero, 11, 7, anyTag: false));
+        Assert.AreEqual(0, f.Host.LoopSounds().Count(), "the remove stops it");
+        f.Host.Play(Hero, 11, 0, 7);
+        f.Run(100);
+        Assert.AreEqual(1, f.Host.LoopSounds().Count());
+        f.Host.LoseAll();
+        Assert.AreEqual(0, f.Host.LoopSounds().Count(), "a map change stops it");
+    }
+
+    [TestMethod]
+    public void A_queued_eye_candy_sounds_at_its_own_begin()
+    {
+        using var f = new Fixture();
+        f.Entries[10] = Sounding(0x1000, Fore, 100);
+        f.Entries[14] = Sounding(0x1400, SpellEyeCandyFlags.Underlay | SpellEyeCandyFlags.Animates, 200);
+        Assert.IsTrue(f.Host.Play(Hero, 10, 0, 7));
+        Assert.IsTrue(f.Host.Play(Hero, 14, AiExecutorRules.PlayStack, 7));
+        f.Run(100);
+        CollectionAssert.AreEqual(new[] { 100 }, f.Host.TakeSounds().Select(s => s.Sound).ToArray());
+        f.Run(1000);
+        CollectionAssert.AreEqual(new[] { 200 }, f.Host.TakeSounds().Select(s => s.Sound).ToArray());
+    }
+
+    [TestMethod]
+    public void An_entry_without_a_run_sounds_at_once_and_a_refused_add_does_not()
+    {
+        using var f = new Fixture();
+        f.Entries[12] = Sounding(0x1200, SpellEyeCandyFlags.Foreground, 300);
+        f.Entries[15] = Sounding(null, SpellEyeCandyFlags.None, 400);
+        Assert.IsFalse(f.Host.Play(Hero, 12, 0, 7));
+        Assert.IsFalse(f.Host.Play(Hero, 15, 0, 7));
+        CollectionAssert.AreEqual(new[] { 300, 400 }, f.Host.TakeSounds().Select(s => s.Sound).ToArray());
+        for (var i = 0; i < AreaEyeCandyHost.ForegroundPlaces; i++) f.Host.Play(Hero, 11, 0, i);
+        f.Run(100);
+        f.Host.TakeSounds();
+        Assert.IsFalse(f.Host.Play(Hero, 12, 0, 7), "the foreground list is full");
+        Assert.IsFalse(f.Host.CastSound(Hero, 2), "and so for a cast: entry 12 is spell 2's");
+        Assert.AreEqual(0, f.Host.TakeSounds().Count);
+        Assert.IsFalse(f.Host.Play(Hero, 15, 0, 7));
+        Assert.AreEqual(1, f.Host.TakeSounds().Count, "an entry without art is not refused");
+    }
+
+    [TestMethod]
+    public void A_cast_sounds_at_once_and_only_once_even_for_a_looping_entry()
+    {
+        using var f = new Fixture();
+        f.Entries[12] = Sounding(0x1200, Fore | SpellEyeCandyFlags.Forever, 13030);
+        Assert.IsTrue(f.Host.CastSound(Hero, 2));
+        CollectionAssert.AreEqual(new[] { new EyeCandySound(Hero, 12, 13030) }, f.Host.TakeSounds().ToArray());
+        Assert.AreEqual(0, f.Host.LoopSounds().Count());
+        Assert.IsFalse(f.Host.CastSound(Hero, 90), "no entry");
+    }
+
+    [TestMethod]
+    public void A_reverse_run_of_the_spell_list_takes_the_eight_of_its_decade_when_a_table_holds_it()
+    {
+        using var f = new Fixture();
+        var script = EyeCandyEntryRef.Make(EyeCandyList.Script, 1)!.Value;
+        f.Entries[10] = Sounding(0x1000, Fore, 15015);
+        f.Entries[script] = Sounding(0x1000, Fore, 15015);
+        int[] Reverse(int entry) { f.Host.Play(Hero, entry, AiExecutorRules.PlayReverse, 7); f.Run(2000); return [.. f.Host.TakeSounds().Select(s => s.Sound)]; }
+        CollectionAssert.AreEqual(new[] { 15015 }, Reverse(10), "no table holds 15018");
+        f.Host.SoundKnown = id => id == 15018;
+        CollectionAssert.AreEqual(new[] { 15018 }, Reverse(10));
+        CollectionAssert.AreEqual(new[] { 15015 }, Reverse(script), "the other lists have no such sound");
+        f.Host.Play(Hero, 10, 0, 7); f.Run(100);
+        Assert.AreEqual(15015, f.Host.TakeSounds().Single().Sound, "a forward run keeps its own");
+        Assert.AreEqual(-1, SpellEyeCandyRules.ReverseSound(-1, _ => true));
+    }
 }

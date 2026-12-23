@@ -9,6 +9,15 @@ public static class SpellEyeCandyRules
 
     public static int EntryIndex(int spell, int number) => checked(spell * PerSpell + number);
 
+    /// <summary>ARC-MAGIC-5457 (0x4CCF70, ledger ES3): the sound a reverse run of a spell-list entry asks for: the 8 of its sound's decade, when a sound table holds that id (<paramref name="known"/>); else the entry's own.</summary>
+    public static int ReverseSound(int sound, Func<int, bool> known)
+    {
+        ArgumentNullException.ThrowIfNull(known);
+        if (sound < 0) return sound;
+        var reverse = sound - sound % 10 + 8;
+        return known(reverse) ? reverse : sound;
+    }
+
     /// <summary>Whether an entry plays as its own goal: it animates and has a foreground or an underlay part (0x4CD49D: the slot the goal is given is the foreground's or the underlay's). ARC-DEV-143: the goal itself is
     /// an overlay run now (<c>AiExecutorRules.EyeCandyFrame</c>); the former timer class <c>EyeCandyAnimation</c> is gone.</summary>
     public static bool Plays(bool animates, EyeCandyParts parts) => animates && (parts.Foreground || parts.Underlay);
