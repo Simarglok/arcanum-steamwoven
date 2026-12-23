@@ -118,7 +118,7 @@ def all_part_ids() -> list[str]:
 # --- the analytic alpha --------------------------------------------------------------------------------------------------
 
 def coverage(x: int, y: int, size: tuple[int, int] = MASTER) -> float:
-    """The share of pixel (x, y) that is part: inside the ring's ellipse, or in `LAMP_BOX` outside the corner ellipse (the four corner lamps), by SAMPLES x SAMPLES samples. The ellipses are concentric with the frame."""
+    """The share of pixel (x, y) that is part: inside the ring's ellipse, or in `LAMP_BOX` outside the corner ellipse (the four corner lamps), by SAMPLES x SAMPLES samples. The ring's ellipse stands on `RING_CENTRE`, the corner ellipse on `CENTRE`."""
     w, h = size
     cx, cy = CENTRE[0] * w / MASTER[0], CENTRE[1] * h / MASTER[1]
     rx, ry = RING_CENTRE[0] * w / MASTER[0], RING_CENTRE[1] * h / MASTER[1]
@@ -237,7 +237,7 @@ def record_of(ident: str, local: Path, image_path: Path) -> dict:
     source = pack_frame(local, pack_name(ident))
     return {"part": ident, "rule": "parchment_kit", "tool_version": TOOL_VERSION, "method": "pack-first", "date": datetime.date.today().isoformat(),
             "sources": {str(source.relative_to(local.parent)): sha256_file(source)},
-            "parameters": {"centre": list(CENTRE), "ring": list(RING), "ring_centre": list(RING_CENTRE), "ring_at": list(RING_AT), "pack_ring_at": list(PACK_RING_AT[pack_name(ident)]), "corner": list(CORNER), "samples": SAMPLES, "master": list(MASTER), "pack_size": list(PACK_SIZE)},
+            "parameters": {"centre": list(CENTRE), "ring": list(RING), "ring_centre": list(RING_CENTRE), "ring_at": list(RING_AT), "pack_ring_at": list(PACK_RING_AT[pack_name(ident)]), "ring_band": list(RING_BAND), "corner": list(CORNER), "lamp_box": list(LAMP_BOX), "samples": SAMPLES, "master": list(MASTER), "pack_size": list(PACK_SIZE)},
             "image_sha256": sha256_file(image_path), "image_size": list(MASTER), "run_by": "agent"}
 
 

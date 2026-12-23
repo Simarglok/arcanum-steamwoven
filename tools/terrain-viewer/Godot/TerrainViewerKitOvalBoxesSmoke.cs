@@ -32,7 +32,7 @@ public partial class ViewerToolsApp
 
     /// <summary>
     /// ARC-UI-5368: the parchment boxes Use, Drop and (barter) Gamble of the open <paramref name="window"/>: at rest, with an item the box takes over them (lit) and, in the loot and barter windows, with one it refuses, each drawn once from the kit's
-    /// part in the art's own rectangle while the set holds it (<paramref name="kitFaces"/>) and from the art's own frame otherwise. The kit's colour (synthetic set) or its clear rim is read at the box's middle. The item is held far from the box (its
+    /// part in the art's own rectangle while the set holds it (<paramref name="kitFaces"/>) and from the art's own frame otherwise. The kit's colour (synthetic set) is read at the box's middle; the held item's layer stands over the boxes'. The item is held far from the box (its
     /// offset in the item), so the pictures show the box alone. With ARC_STEAMWOVEN_BIGBUTTONS=1 every state is captured in the three looks (<see cref="CaptureBigButtonStatesAsync"/>).
     /// </summary>
     private async Task CheckKitOvalBoxesAsync(string window, string tag, Vector2I size, AreaGameBarPanel panel, AreaInventoryGridArea area, Func<int, Task> frames, Action<bool, string> require, bool kitFaces)
@@ -77,6 +77,7 @@ public partial class ViewerToolsApp
                 if (BigButtonsOn && kitFaces && size != default) await CaptureBigButtonStatesAsync(tag, size, panel, target, frames, require, ["idle", "hover"], whole: box.Name == "use" && state == "lit");
             }
         }
+        require(area.GetNode<Control>("Held").GetIndex() > area._flatFaces.GetIndex(), $"[{tag}] the {window} window draws the held item over its boxes");
         area.Hold(null);
         await frames(2);
         GD.Print($"ARC-UI-5368 native-smoke oval boxes PASS {tag} {window} {(kitFaces ? "kit" : "own")}");
