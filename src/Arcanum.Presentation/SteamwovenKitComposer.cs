@@ -275,6 +275,13 @@ public static class SteamwovenKitTable
     /// <summary>ARC-UI-5414: the left and right edge, in window units, between which the doll cover's parts are drawn: the original's art 341 starts at 361 and is 341 wide, and cuts the doll frame's left curl there.</summary>
     public const int HeroDollLeft = 361, HeroDollRight = 702;
 
+    /// <summary>ARC-UI-5442: the window unit where the hero's doll cover ends: art 341 is opaque in every row up to column 697, and its last four columns (698 to 701) hold only the doll frame's right curl. The kit's cover is
+    /// plain wood 341.7 units wide, so it is cut here and the counter signs and the arrange legend show the original's columns; the curl is the doll frame's own part (to <see cref="HeroDollRight"/>).</summary>
+    public const int HeroDollCoverRight = 698;
+
+    /// <summary>ARC-UI-5442: the width in units at which a kit cover laid for art <paramref name="art"/> at <paramref name="x"/> is drawn: the hero's doll cover ends at <see cref="HeroDollCoverRight"/>, every other one keeps its own width.</summary>
+    public static double CoverWidth(int art, double x, double width) => art == AreaHeroDollToggle.CoverArt ? Math.Min(width, HeroDollCoverRight - x) : width;
+
     /// <summary>
     /// ARC-UI-5414: the hero's doll parts of the loot, steal, See Contents and barter windows and their corners in window units, in draw order: with the hero's toggle on the doll the four parts of the own window at the places art 341 paints them
     /// (measured against art 223: the doll and its corner frames 348 units right, the weight plate 291 right and 3 down: 404, 24; 356, 101; 369, 311; 594, 311); with it on the bag none. The fractions take back how far each accepted part's own

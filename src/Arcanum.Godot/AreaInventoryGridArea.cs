@@ -315,6 +315,9 @@ public partial class AreaInventoryGridArea : Control
     /// <summary>ARC-UI-3032: for the self-test: the background arts this window drew at its last loot-mode redraw (the loot art 234 and pack art 221, or none), and the arts it drew from a kit cover instead.</summary>
     internal (IReadOnlyList<int> Backgrounds, IReadOnlyList<int> KitCovers) LootDrawForSelfTest { get; private set; } = ([], []);
 
+    /// <summary>ARC-UI-5442: the kit covers the last draw laid, by the art each replaces, and their boxes in window units.</summary>
+    internal readonly Dictionary<int, Rect2> CoversForSelfTest = [];
+
     public override void _ExitTree()
     {
         AreaGameBarPanel.KitBackgroundChanged -= RedrawForKit;
@@ -1138,12 +1141,21 @@ public partial class AreaInventoryGridArea : Control
         // ARC-UI-3032: over the kit's background the loot window draws no background art of its own and the doll covers come from the kit when the set has them (the original art otherwise).
         var kit = KitBackgroundShown;
         var coversFromKit = new List<int>();
+        // ARC-UI-5442: a kit cover, cut on the right where the original's art ends (the texture keeps its scale).
+        void Cover(int number, Texture2D texture, float x, float y, double width, double height)
+        {
+            var shown = SteamwovenKitTable.CoverWidth(number, x, width);
+            var place = Scaled(x, y, (float)shown, (float)height);
+            if (shown >= width) DrawTextureRect(texture, place, false);
+            else DrawTextureRectRegion(texture, place, new Rect2(0, 0, (float)(texture.GetWidth() * shown / width), texture.GetHeight()));
+            if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, place, texture);
+            CoversForSelfTest[number] = new Rect2(x, y, (float)shown, (float)height);
+        }
         void Art(int number, float x, float y)
         {
             if (kit && AreaGameBarPanel.KitCover(number) is { } cover)
             {
-                DrawTextureRect(cover.Texture, Scaled(x, y, (float)cover.Width, (float)cover.Height), false);
-                if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, Scaled(x, y, (float)cover.Width, (float)cover.Height), cover.Texture);
+                Cover(number, cover.Texture, x, y, cover.Width, cover.Height);
                 coversFromKit.Add(number);
                 return;
             }
@@ -1178,11 +1190,8 @@ public partial class AreaInventoryGridArea : Control
         }
         // ARC-UI-3033: over a complete kit background of the barter window the frame's own background art (the merchant's side, and the hero's inventory below) is not drawn; the loot window's kit (ARC-UI-3032) is the bool above.
         var barterKit = _kit;
-        void Overlay(AreaKitOverlay overlay, float x, float y)
-        {
-            DrawTextureRect(overlay.Texture, Scaled(x, y, (float)overlay.UnitWidth, (float)overlay.UnitHeight), false);
-            if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, Scaled(x, y, (float)overlay.UnitWidth, (float)overlay.UnitHeight), overlay.Texture);
-        }
+        void Overlay(int number, AreaKitOverlay overlay, float x, float y) => Cover(number, overlay.Texture, x, y, overlay.UnitWidth, overlay.UnitHeight);
+        CoversForSelfTest.Clear();
         _kitDraw = (barterKit is null, barterKit is null, false, false);
         IReadOnlyList<int>? backgrounds = barterKit is not null ? [] : barter is not null ? null : SteamwovenKitComposer.LootBackgroundArts(kit);
         LootDrawForSelfTest = (backgrounds ?? [barter!.Background, AreaInventoryArtLayout.PackArt], coversFromKit);
@@ -1214,7 +1223,7 @@ public partial class AreaInventoryGridArea : Control
         var heroDoll = HeroDoll;
         if (heroDoll)
         {
-            if (barterKit?.HeroDollCover is { } kitCover) { Overlay(kitCover, AreaHeroDollToggle.Cover.X, AreaHeroDollToggle.Cover.Y); _kitDraw.KitCover = true; }
+            if (barterKit?.HeroDollCover is { } kitCover) { Overlay(AreaHeroDollToggle.CoverArt, kitCover, AreaHeroDollToggle.Cover.X, AreaHeroDollToggle.Cover.Y); _kitDraw.KitCover = true; }
             else Art(AreaHeroDollToggle.CoverArt, AreaHeroDollToggle.Cover.X, AreaHeroDollToggle.Cover.Y);
             // ARC-UI-5414: the kit's cover is plain wood; the original's (drawn where the set lacks it) holds the frames itself.
             if (_kitDraw.KitCover || coversFromKit.Contains(AreaHeroDollToggle.CoverArt)) AreaKitStandIns.HeroDoll(this, _scale);
@@ -1279,7 +1288,7 @@ public partial class AreaInventoryGridArea : Control
         if (doll)
         {
             var (dollX, dollY) = barter is not null ? AreaBarterArtLayout.DollView : AreaLootArtLayout.DollView;
-            if (barterKit?.Doll is { } kitDoll) { Overlay(kitDoll, dollX, dollY); _kitDraw.KitDoll = true; }
+            if (barterKit?.Doll is { } kitDoll) { Overlay(DollArt, kitDoll, dollX, dollY); _kitDraw.KitDoll = true; }
             else Art(DollArt, dollX, dollY);
             // ARC-UI-5444: the kit's cover is plain wood here too; the original's holds the frames itself.
             if (_kitDraw.KitDoll || coversFromKit.Contains(DollArt))
