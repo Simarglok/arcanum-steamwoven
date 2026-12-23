@@ -58,12 +58,13 @@ public sealed record DataFixProfile
     /// <summary>The ledger rows this profile has a switch for.</summary>
     public static IReadOnlySet<string> Rows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF4", "DF5", "MP7" };
 
-    /// <summary>The rows of technical bugs, fixed in both rule modes without a switch (owner rule 2026-10-28). DF6 (ARC-SCRIPT-5426): the response of
-    /// reply 66 of dialog 1718 names a Player record, one past the NPC line its twin names, so the talk after the refused expert teacher has no NPC line.</summary>
-    public static IReadOnlySet<string> BothModesRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF6" };
+    /// <summary>The rows fixed in both rule modes without a switch: a technical bug (owner rule 2026-10-28) or an owner decision for that row. DF6 (ARC-SCRIPT-5426): the response of
+    /// reply 66 of dialog 1718 names a Player record, one past the NPC line its twin names, so the talk after the refused expert teacher has no NPC line.
+    /// DF7 (ARC-SCRIPT-5437, owner decision 2026-12-23): reply 294 of dialog 1605 joins with <c>jo 300</c>, one operand short, so the join names no node and the NPC's acceptance, record 300, is never said.</summary>
+    public static IReadOnlySet<string> BothModesRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF6", "DF7" };
 
     /// <summary>The rows whose fixes are DLG catalogue entries (MP7 is applied by the map patch, not by a catalogue entry).</summary>
-    public static IReadOnlySet<string> DialogRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF6" };
+    public static IReadOnlySet<string> DialogRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF6", "DF7" };
 
     /// <summary>Whether the fixes of a ledger row apply under this profile (a row of <see cref="BothModesRows"/> under every one); an unknown row never does.</summary>
     public bool Applies(string ledgerId) => ledgerId switch
@@ -102,6 +103,9 @@ public enum DlgFixOperation
     MoveResponseToActions,
     /// <summary>A player reply's response names a Player record: it is lowered by one, to the NPC record there.</summary>
     LowerResponseToNpcRecord,
+    /// <summary>A player reply's whole action is <c>jo n</c>, where n names an NPC record: it becomes <c>jo 1 n</c>. The original reads n as the first operand, and any but 0 forces
+    /// the join (ledger DFJ1), so the join stays the forced one and only gets its node.</summary>
+    NameJoinNode,
 }
 
 /// <summary>One fix: the file it was written for (content-stack key and SHA-256 of that exact copy), the operation, the
@@ -163,6 +167,7 @@ public sealed class DlgDataFixCatalogue
         new("DF2", "dlg/01306benjamin_gershwin.dlg", "d4f2fa3aac3ce797a97902660bcb8f67b8628b4f8ce8d5cf975c8ca90fabde89", DlgFixOperation.MoveResponseToActions, 315),
         new("DF3", "dlg/01009mayor_blackroot.dlg", "fc3acfae557c1de492d63de44aae066fac9d8542b50cfc49785a7d06120eee43", DlgFixOperation.MoveResponseToActions, 361),
         new("DF6", "dlg/01718theo_brightstart.dlg", "32494da8dd0e0727ba665d3c5c0dc13c1add2f57a221732a19d063d8ab5499a0", DlgFixOperation.LowerResponseToNpcRecord, 66),
+        new("DF7", "dlg/01605gar.dlg", "d911b1b01d8e0d4f0b857a1ae98ac4a3271138b35c39ab862853deb852110c7c", DlgFixOperation.NameJoinNode, 294),
     ]);
 
     /// <summary>Applies the fixes the profile enables to one file read through the content stack; a file no fix names
@@ -183,7 +188,8 @@ public sealed class DlgDataFixCatalogue
             {
                 DlgFixOperation.CompleteLastRecord => CompleteLastRecord(current),
                 DlgFixOperation.MoveResponseToActions => MoveResponseToActions(current, fix.RecordId),
-                _ => LowerResponseToNpcRecord(current, fix.RecordId),
+                DlgFixOperation.LowerResponseToNpcRecord => LowerResponseToNpcRecord(current, fix.RecordId),
+                _ => NameJoinNode(current, fix.RecordId),
             };
             attempts.Add(new(fix, edited is null ? DlgFixOutcome.Refused : DlgFixOutcome.Applied));
             current = edited ?? current;
@@ -238,6 +244,20 @@ public sealed class DlgDataFixCatalogue
             || !document.TryGetRecord(value - 1, out var before) || before!.Role != DlgRecordRole.Npc) return null;
         var text = System.Text.Encoding.Latin1.GetBytes((value - 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
         var edited = bytes[..response.PayloadOffset].Concat(text).Concat(bytes[(response.PayloadOffset + response.Length)..]).ToArray();
+        return TryRead(edited) is { } after && after.Records.Count == document.Records.Count && after.StopReason == document.StopReason ? edited : null;
+    }
+
+    // The defect: one player reply with this id, whose whole action is "jo" and one plain number that names an NPC record.
+    private static byte[]? NameJoinNode(byte[] bytes, int recordId)
+    {
+        if (TryRead(bytes) is not { } document || document.Records.Count(r => r.Id == recordId) != 1) return null;
+        var record = document.Records.Single(r => r.Id == recordId);
+        var text = System.Text.Encoding.Latin1.GetString(record.Action.Bytes.ToArray());
+        if (record.Role != DlgRecordRole.Player || !text.StartsWith("jo ", StringComparison.Ordinal)
+            || !int.TryParse(text.AsSpan(3), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var node) || node <= 0
+            || !document.TryGetRecord(node, out var named) || named!.Role != DlgRecordRole.Npc) return null;
+        var operand = record.Action.PayloadOffset + "jo ".Length;
+        var edited = bytes[..operand].Concat("1 "u8.ToArray()).Concat(bytes[operand..]).ToArray();
         return TryRead(edited) is { } after && after.Records.Count == document.Records.Count && after.StopReason == document.StopReason ? edited : null;
     }
 }
