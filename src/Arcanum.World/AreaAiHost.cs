@@ -112,6 +112,8 @@ public sealed record AreaAiScene
     public Func<IReadOnlyList<(AreaObjectKey Key, string Entity, CellCoord World)>>? SwitchedOn { get; init; }
     /// <summary>ARC-MAGIC-5460: the world cells of created blocking scenery (<see cref="AreaPcOverlay.Pieces"/>; the same set while no piece came or went): every plan and step test meets them. Null: none.</summary>
     public Func<IReadOnlySet<CellCoord>>? Pieces { get; init; }
+    /// <summary>ARC-WORLD-5470: the chart cells of the shown map's traps by who knows them (<see cref="AreaPcOverlay.KnownTraps(AreaChart)"/>), read by each plan. Null: none.</summary>
+    public Func<AreaTrapCells>? KnownTraps { get; init; }
     /// <summary>The shown map's line of fire now (walls, doors, objects, the companions on their cells), or null.</summary>
     public Func<ILineOfFireMap<AreaObjectRecord>?>? LineOfFire { get; init; }
     /// <summary>The shown map as the drop's placement reads it, or null.</summary>
@@ -2259,7 +2261,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     private AiPath? PlanRoute(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes)
     {
-        var source = new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, request.Target), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord);
+        var source = new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, request.Target), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord, knownTraps: () => KnownTrapCells(id));
         RoutePlan plan;
         switch (request.Kind)
         {
@@ -2293,7 +2295,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public const long FarWalkRetryMs = 30_000;
 
     // ARC-SCRIPT-4165: the far searches that found nothing (not saved: a rebuilt or rebound host asks again).
-    private readonly Dictionary<(string Id, bool Passes), (CellCoord From, CellCoord To, long Until)> _noFarWalk = [];
+    private readonly Dictionary<(string Id, bool Passes), (CellCoord From, CellCoord To, IReadOnlySet<CellCoord>? Traps, long Until)> _noFarWalk = [];
     private IReadOnlySet<CellCoord>? _noFarWalkPieces;
 
     /// <summary>How many corridor searches the far walk made since the host was built.</summary>
@@ -2307,10 +2309,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)) < OriginalPathRequest.DirectLimit) return null;
         // ARC-MAGIC-5460: a wall that came or went changes what a search finds.
         if (Pieces() is var pieces && !ReferenceEquals(pieces, _noFarWalkPieces)) { _noFarWalk.Clear(); _noFarWalkPieces = pieces; }
-        if (_noFarWalk.TryGetValue((id, passes), out var failed) && failed.From == from && failed.To == to && _nowMs < failed.Until) return null;
+        // ARC-WORLD-5470: and so may a trap the walker came to know or that is gone (the search is bounded).
+        var traps = source.KnownTraps;
+        if (_noFarWalk.TryGetValue((id, passes), out var failed) && failed.From == from && failed.To == to && ReferenceEquals(failed.Traps, traps) && _nowMs < failed.Until) return null;
         FarWalkSearches++;
         var plan = RouteCorridor.FarWalk(source, ToChart(from), ToChart(to));
-        if (plan is null) _noFarWalk[(id, passes)] = (from, to, _nowMs + FarWalkRetryMs);
+        if (plan is null) _noFarWalk[(id, passes)] = (from, to, traps, _nowMs + FarWalkRetryMs);
         else _noFarWalk.Remove((id, passes));
         return plan;
     }
@@ -2609,6 +2613,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         _pieces = (world, _scene.Chart, cells);
         return cells;
     }
+
+    // ARC-WORLD-5470 (0x4BBFE0): the trap cells the walker's plans go round: the PC's side's for the hero and an NPC with a PC at the top of its chain, else a free NPC's.
+    private IReadOnlySet<CellCoord>? KnownTrapCells(string id) => _scene.KnownTraps?.Invoke().For(id == Pc || PcLeader(id) == Pc);
 
     // ARC-MAGIC-5460 (0x427110, ledger CPB2): a piece on a step the walk planned before the piece came. A flight tests every step in both modes.
     private bool PieceOnStep(CellCoord from, CellCoord next) =>
@@ -4246,8 +4253,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public CellCoord? AwayTile(string npc, string? target, int range)
     {
         if (Tile(npc) is not { } from || Tile(target ?? Pc) is not { } to) return null;
-        // The target is no exception: the direct attempt treats it as any other blocker of a line through its cell.
-        var source = new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(npc, null), PassagesFor(npc), dead: DeadRecord);
+        // The target is no exception: the direct attempt treats it as any other blocker of a line through its cell. A trap the NPC knows ends a line too (ARC-WORLD-5470).
+        var source = new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(npc, null), PassagesFor(npc), dead: DeadRecord, knownTraps: () => KnownTrapCells(npc));
         return RoutePlanner.AwayTile(source, ToChart(from), ToChart(to), range) is { } tile ? ToWorld(tile) : null;
     }
     public void EndBackOff(string npc) => _session.EndBackOff(_session.Version, npc);

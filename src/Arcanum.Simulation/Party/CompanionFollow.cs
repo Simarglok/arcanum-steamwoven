@@ -67,6 +67,9 @@ public sealed class CompanionFollower
     private readonly IRouteStepSource _source;
     private (CellCoord Follower, CellCoord Leader)? _unreachable;
     private object? _unreachableObstacles;
+    // ARC-WORLD-5470: the traps known then: one disarmed, fired or spotted since may open a way within the walk's budget.
+    private IReadOnlySet<CellCoord>? _unreachableTraps;
+    private bool _trapSpotted;
 
     /// <summary>ARC-MAGIC-5460: the set of created blocking scenery on the map now (one instance while none came or went): a leader found unreachable is tried again when it changed (a wall that is gone). Null: no such set.</summary>
     public Func<object?>? Obstacles { get; set; }
@@ -146,9 +149,10 @@ public sealed class CompanionFollower
         if (!_stopSeen && Route.Status == RouteFollowStatus.Stopped && settled)
         {
             // A walk ended on a trap's tile is not unreachable either: the follow goal plans again from where the follower stands (TT17).
-            if (Route.StopReason is not (SegmentEndCritterReason or TrapEndedReason)) (_unreachable, _unreachableObstacles) = ((cell, Route.Target ?? leader), Obstacles?.Invoke());
+            // ARC-WORLD-5470: neither is one that stopped before a trap the follower spotted: the new plan knows it and goes round.
+            if (!_trapSpotted && Route.StopReason is not (SegmentEndCritterReason or TrapEndedReason)) (_unreachable, _unreachableObstacles, _unreachableTraps) = ((cell, Route.Target ?? leader), Obstacles?.Invoke(), _source.KnownTraps);
             else resume = Route.Range > 0;
-            _stopSeen = true;
+            _stopSeen = true; _trapSpotted = false;
         }
         var range = FollowDistanceRules.RangeOf(spreadOut);
         if (Route.Status == RouteFollowStatus.Following)
@@ -177,7 +181,7 @@ public sealed class CompanionFollower
                 }
                 return Done(FollowAction.Hold);
             case FollowAction.Walk or FollowAction.Run:
-                if (_unreachable == (cell, leader) && ReferenceEquals(_unreachableObstacles, Obstacles?.Invoke())) return Done(FollowAction.Hold);
+                if (_unreachable == (cell, leader) && ReferenceEquals(_unreachableObstacles, Obstacles?.Invoke()) && ReferenceEquals(_unreachableTraps, _source.KnownTraps)) return Done(FollowAction.Hold);
                 _unreachable = null;
                 Retarget(leader, observedAt, range);
                 return Done(decision);
@@ -192,8 +196,12 @@ public sealed class CompanionFollower
 
     private void Retarget(CellCoord target, SimulationTime observedAt, int range)
     {
-        if (Route.SetTarget(target, observedAt, range)) _stopSeen = false;
+        if (Route.SetTarget(target, observedAt, range)) { _stopSeen = false; _trapSpotted = false; }
     }
+
+    /// <summary>ARC-WORLD-5470 (ledger TT10): the walk check refused the step the follower was about to take because it spotted a trap on the next tile: the stop that follows does not make the leader unreachable, the
+    /// follow goal plans again from where the follower stands (the parent goal 8 at once, the run's owner at its next pass).</summary>
+    public void TrapSpotted() => _trapSpotted = true;
 
     /// <summary>
     /// ARC-DEV-105: the AI host moves the follower itself (the catch-up 0x4AD4D0 interrupts its goals at priority 4 before the move 0x43E770):
