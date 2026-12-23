@@ -40,7 +40,9 @@ of them:
   owner's OK.
 - End of task: after the PR merged and the images are in the archive, run
   `./arcanum tidy --task <TASK> --apply --strict`; it refuses when `work/<TASK>`
-  holds `backup*`, `masters*` or `baked*` or images without `archive/<TASK>/`
+  holds `backup*`, images without `archive/<TASK>/`, or a candidate `masters*` or
+  `baked*` picture that is not in the shared `masters/`; what to do with a named one:
+  [playbook, the candidate set after the merge](../../docs/ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)
   ([T1-T5](../../docs/workflow/local-data.md#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)).
   Temporary files go only to the scratchpad or `work/<TASK>/`; a kit backup to
   `backup-pre-<TASK>/`.
