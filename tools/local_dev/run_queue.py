@@ -88,6 +88,7 @@ LINGER_SECONDS = 2.0
 TIMEOUT_EXIT = 124
 LOW_MEMORY_EXIT = 121  # ARC-DEV-3681: --strict-memory refused a solo run on low memory; its command did not start
 FRONT, NORMAL, LOW = 0, 1, 2  # ticket priority: FRONT for the owner's ./arcanum area|world|map launches and ./arcanum package (ARC-DEV-400); LOW for ./arcanum main-smoke (ARC-DEV-2226): every ordinary run goes first
+LAST = 3  # ARC-DEV-5512: a waiting second step of a smoke run, behind every other run, so none (of an older wrapper either) ever waits for it
 TICKET_ENV, KIND_ENV = "ARCANUM_QUEUE_TICKET", "ARCANUM_QUEUE_KIND"
 MAX_LABEL, MAX_COMMAND = 120, 400
 
@@ -957,6 +958,66 @@ def lane_of(ticket: dict[str, Any]) -> str | None:
     return lane if lane in (HEAVY, SHORT, SINGLE) else SINGLE
 
 
+def nature_of(ticket: dict[str, Any]) -> str | None:
+    """The lane a run's declared length gives it. `lane` is the place it holds, which differs only for a run started beside a
+    second step (place_for), and is what a wrapper from before ARC-DEV-5512 counts."""
+    nature = ticket.get("nature")
+    return nature if nature in (HEAVY, SHORT) else lane_of(ticket)
+
+
+def paired(one: dict[str, Any], other: dict[str, Any]) -> bool:
+    """Two steps of one `./arcanum smoke pr` (ARC-DEV-5512): the only runs of one checkout that may open its project folder at once."""
+    return bool(one.get("pair")) and one.get("pair") == other.get("pair")
+
+
+def shares_project(one: dict[str, Any], other: dict[str, Any]) -> bool:
+    """Two runs of one checkout that may not run at once."""
+    checkout = checkout_of(one)
+    return checkout is not None and checkout_of(other) == checkout and not paired(one, other)
+
+
+def smoke_steps() -> int:
+    """How many steps a smoke run may have at once: 2, or 1 when the queue folder's settings say so (./arcanum queue --set-smoke-steps 1)."""
+    return 1 if read_settings().get("smokeSteps") == 1 else 2
+
+
+def place_for(mine: dict[str, Any], live: Sequence[dict[str, Any]]) -> str | None:
+    """The free place a lane run takes, None when all are taken. A second step prefers the heavy place, any other run the place of
+    its own lane; the published places never pass the short lanes plus one heavy, so the Mac's limit holds for old wrappers too."""
+    taken = [lane_of(ticket) for ticket in live if ticket["seq"] != mine["seq"] and ticket.get("startedAt")]
+    first = HEAVY if mine.get("second") else nature_of(mine)
+    for place in (first, SHORT if first == HEAVY else HEAVY):
+        if taken.count(place) < (1 if place == HEAVY else max(1, short_lanes())):
+            return place
+    return None
+
+
+def _second_blocker(mine: dict[str, Any], running: Sequence[dict[str, Any]], ahead: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
+    """ARC-DEV-5512: what a second step waits for. It only ever takes a place that is over: one second step on the whole Mac, a short
+    one, started when no other run could use the place and one more place stays free after it, so the next run of another checkout
+    starts at once, as it would without it. `ahead` holds every other waiting run (LAST)."""
+    godot = [ticket for ticket in running if ticket["kind"] in GODOT_KINDS]
+    waiting = [ticket for ticket in ahead if ticket["kind"] in GODOT_KINDS]
+    for ticket in [*godot, *waiting]:
+        if lane_of(ticket) in EXCLUSIVE_LANES or shares_project(mine, ticket):
+            return ticket
+    first = next((ticket for ticket in [*godot, *waiting] if paired(mine, ticket) and not ticket.get("second")), None)
+    if first is not None and (nature_of(mine) == HEAVY or smoke_steps() < 2):
+        return first  # it starts when the first step ends and it becomes the first one (_wait_turn)
+    for ticket in godot:
+        if ticket.get("second"):
+            return ticket
+    heavy = any(nature_of(ticket) == HEAVY for ticket in godot)
+    for ticket in waiting:
+        held = any(shares_project(ticket, other) for other in godot)
+        if ticket.get("second"):
+            if nature_of(ticket) != HEAVY:
+                return ticket  # second steps of several checkouts take turns
+        elif not held and not (heavy and nature_of(ticket) == HEAVY):
+            return ticket
+    return godot[0] if len(godot) >= max(1, short_lanes()) else None
+
+
 def blocker(mine: dict[str, Any], live: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
     """The ticket this one waits for, or None when it may start now (the admission rule)."""
     now = time.time()
@@ -978,7 +1039,9 @@ def blocker(mine: dict[str, Any], live: Sequence[dict[str, Any]]) -> dict[str, A
             if ticket["kind"] == "quick" and mine_checkout is not None and checkout_of(ticket) == mine_checkout:
                 return ticket
         godot = [ticket for ticket in running + ahead if ticket["kind"] in GODOT_KINDS]
-        lane = lane_of(mine)
+        lane = nature_of(mine)
+        if mine.get("second") and lane not in EXCLUSIVE_LANES:
+            return _second_blocker(mine, running, ahead)
         if lane in EXCLUSIVE_LANES:
             # an export (or a run of the rollback, or of an old wrapper) runs alone: it waits for every Godot run of every
             # lane that is running or earlier in the order
@@ -993,21 +1056,21 @@ def blocker(mine: dict[str, Any], live: Sequence[dict[str, Any]]) -> dict[str, A
             if lane_of(ticket) in EXCLUSIVE_LANES:
                 return ticket
         for ticket in godot:
-            if mine_checkout is not None and checkout_of(ticket) == mine_checkout:
+            if shares_project(mine, ticket):
                 return ticket
         # then for a free place of its lane: the running runs of the lane and those of it ahead fill its places; a run
         # ahead that waits only for the checkout of another run of the lane fills none
-        holders, busy = [], set()
+        holders, before = [], []
         for ticket in godot:  # the running runs first, then the runs ahead in order, of every lane
-            checkout = checkout_of(ticket)
-            held = not ticket.get("startedAt") and checkout is not None and checkout in busy
-            if lane_of(ticket) == lane and not held:
+            held = not ticket.get("startedAt") and any(shares_project(ticket, other) for other in before)
+            if nature_of(ticket) == lane and not held and not ticket.get("second"):
                 holders.append(ticket)
-            if checkout is not None:
-                busy.add(checkout)
+            before.append(ticket)
         slots = 1 if lane == HEAVY else max(1, short_lanes())
         if len(holders) >= slots:
             return holders[len(holders) - slots]
+        if place_for(mine, live) is None:  # ARC-DEV-5512: a second step holds the place this run would have had
+            return next((ticket for ticket in running if ticket.get("second")), godot[0])
         return None
     # dotnet and quick runs wait for a running export or one that is draining (next for the Godot slot), then for a free
     # place of their own kind: the running runs of the kind and those of it ahead fill its slots (ARC-DEV-300, 390).
@@ -1081,9 +1144,9 @@ def _describe(ticket: dict[str, Any]) -> str:
     if ticket.get("playing"):
         return (f"owner playing ({playing_text(ticket)}; no window or solo run starts, headless/quick/dotnet go on; "
                 f"{playing_hint(ticket)})")
-    lane = None if ticket.get("solo") else lane_of(ticket)
+    lane = None if ticket.get("solo") else nature_of(ticket)
     code = task_code(ticket)
-    return (f"#{ticket['seq']} {kind_of(ticket)}{'/' + lane if lane else ''} {Path(ticket.get('cwd', '?')).name}"
+    return (f"#{ticket['seq']} {kind_of(ticket)}{'/' + lane if lane else ''}{' second-step' if ticket.get('second') else ''} {Path(ticket.get('cwd', '?')).name}"
             f"{' ' + code if code else ''} \"{ticket.get('label', '')}\"")
 
 
@@ -1117,8 +1180,9 @@ def _history(entry: dict[str, Any]) -> None:
 
 
 def _enqueue(kind: str, label: str, command: Sequence[str], priority: int, timeout: float,
-             estimate: float, published: Callable[[], None] | None = None) -> tuple[int, Path, dict[str, Any]]:
-    """Publish a ticket. `published` (ARC-DEV-3762) is called at the moment the ticket becomes visible, with the stop
+             estimate: float, published: Callable[[], None] | None = None,
+             pair: str | None = None) -> tuple[int, Path, dict[str, Any]]:
+    """Publish a ticket (`pair`: see run). `published` (ARC-DEV-3762) is called at the moment the ticket becomes visible, with the stop
     signals blocked, so a signal comes either before it (nothing to give up) or after it (recorded by the caller)."""
     with _QueueLock():
         base = _open_folder()
@@ -1146,6 +1210,10 @@ def _enqueue(kind: str, label: str, command: Sequence[str], priority: int, timeo
         lane = lane_for(kind, estimate)
         if lane is not None:
             ticket["lane"] = lane  # ARC-DEV-400: what the other wrappers read; a ticket with none is a single-slot run
+        if pair is not None:
+            ticket["pair"] = pair
+            if _has_first(ticket, [item for _, item in tickets(prune=False)]):
+                ticket.update({"second": True, "priority": LAST})
         hidden = base / f".new-{seq}-{os.getpid()}"
         fd = os.open(hidden, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         fcntl.flock(fd, fcntl.LOCK_EX)
@@ -1160,6 +1228,11 @@ def _enqueue(kind: str, label: str, command: Sequence[str], priority: int, timeo
         finally:
             signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
     return fd, path, ticket
+
+
+def _has_first(ticket: dict[str, Any], live: Sequence[dict[str, Any]]) -> bool:
+    """Whether the smoke run of this step has another step queued or running that is not a second one."""
+    return any(item["seq"] != ticket["seq"] and paired(item, ticket) and not item.get("second") for item in live)
 
 
 def open_log(seq: int, kind: str) -> Path:
@@ -1191,7 +1264,7 @@ def _peers_now(own_seq: int) -> int | None:
         return None
 
 
-def _wait_turn(fd: int, ticket: dict[str, Any], sleep: Callable[[float], None]) -> None:
+def _wait_turn(fd: int, ticket: dict[str, Any], sleep: Callable[[float], None], priority: int = NORMAL) -> None:
     last = None
     published = (ticket["kind"], ticket.get("lane"))
     while True:
@@ -1206,6 +1279,13 @@ def _wait_turn(fd: int, ticket: dict[str, Any], sleep: Callable[[float], None]) 
                 if shape != published:  # the lane text changes length; _write pads, so a lock-free reader never sees a cut file
                     _write(fd, {**ticket, "kind": shape[0], "lane": shape[1]})
                     published = shape
+            if ticket.get("second") and not _has_first(ticket, live):
+                # ARC-DEV-5512: the first step ended before this one started: this is now the checkout's one step, queued now, as
+                # it would have been without a second one
+                del ticket["second"]
+                ticket.update({"priority": priority, "enqueuedAt": time.time()})
+                _write(fd, ticket)
+                live = [ticket if item["seq"] == ticket["seq"] else item for item in live]
             waiting_for = blocker(ticket, live)
             # the guard holds the runs with a window or headless (GODOT_KINDS) behind running ones of those kinds only: a
             # `quick` run (an import, a self-test) never waits for a long viewer window because of the load
@@ -1214,6 +1294,9 @@ def _wait_turn(fd: int, ticket: dict[str, Any], sleep: Callable[[float], None]) 
                 limit = too_loaded(sum(1 for item in live if item["seq"] != ticket["seq"] and item.get("startedAt")
                                        and item["kind"] in GODOT_KINDS and not item.get("playing")))
             if waiting_for is None and limit is None:
+                place = place_for(ticket, live) if lane_of(ticket) in (HEAVY, SHORT) and ticket["kind"] in GODOT_KINDS else None
+                if place is not None and place != ticket["lane"]:
+                    ticket.update({"nature": ticket["lane"], "lane": place})
                 ticket["startedAt"] = time.time()
                 if ticket["kind"] in HOLD_KINDS:  # ARC-DEV-400: the conditions it starts under, for the lane accounting
                     ticket["peers"] = _peers(live, ticket["seq"])
@@ -1473,7 +1556,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         start: start_check.StartCheck | None = None, log_sink: Callable[[Path], None] | None = None,
         estimate: float | None = None, strict_memory: bool = False,
         read_memory: Callable[[], memory_state.MemoryState] = memory_state.read,
-        watch_sleep: Callable[[], sleep_state.Watch] | None = None) -> int:
+        watch_sleep: Callable[[], sleep_state.Watch] | None = None, pair: str | None = None) -> int:
     """Wait for this run's turn, run the command, give the place to the next run. Returns the command's exit code,
     TIMEOUT_EXIT when it ran out of time, or 128+N when this wrapper was stopped by signal N. `hold`, called after the
     command succeeded, keeps the place while something the command left running is still open (the detached viewer).
@@ -1486,7 +1569,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     before it. A `solo` run (ARC-DEV-3681) says the memory state when it starts, in its log and on its PASS/FAIL line,
     and warns when it is low; `strict_memory` then refuses it (LOW_MEMORY_EXIT). A run that overlapped system sleep or
     dark wake says so (ARC-DEV-3777, sleep_state.Watch): on its own line, on the PASS/FAIL line, in a quiet run's log
-    and in the history; its exit code is unchanged."""
+    and in the history; its exit code is unchanged. Runs with the same `pair` (the two steps one `./arcanum smoke pr` runs at
+    once, ARC-DEV-5512) may share their checkout; the one queued while another of them lives is a second step (_second_blocker)."""
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {', '.join(KINDS)}")
     if not command:
@@ -1542,7 +1626,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         critical[0] = False  # the ticket does not exist yet: a stop ends the wrapper at once
         if stopped:  # one that was only recorded while the handlers were installed
             raise KeyboardInterrupt
-        fd, path, ticket = _enqueue(kind, label, command, priority, minutes, seconds, ticket_is_visible)
+        fd, path, ticket = _enqueue(kind, label, command, priority, minutes, seconds, ticket_is_visible, pair)
     except KeyboardInterrupt:  # a stop before the ticket existed: nothing to give up
         _release_queue_lock()
         restore()
@@ -1571,7 +1655,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         critical[0] = False
         if stopped:  # a stop that was only recorded until now
             raise KeyboardInterrupt
-        _wait_turn(fd, ticket, sleep)
+        _wait_turn(fd, ticket, sleep, priority)
         waited = ticket["startedAt"] - ticket["enqueuedAt"]
         say(f"start ticket={ticket['seq']} kind={kind} waited={waited:.0f}s")
         environment = command_environment(kind, ticket["seq"])
@@ -1655,7 +1739,9 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
                  "startedAt": None if kind == "solo" and child is None else ticket.get("startedAt"),
                  "endedAt": ended, "exit": exit_code}
         if entry["startedAt"] and kind in HOLD_KINDS:  # ARC-DEV-400: what a red run is compared by, per lane
-            entry.update({"lane": ticket.get("lane", kind), "peersStart": ticket.get("peers"),
+            if ticket.get("second"):
+                entry["second"] = True
+            entry.update({"lane": ticket.get("nature") or ticket.get("lane", kind), "peersStart": ticket.get("peers"),
                           "peersEnd": _peers_now(ticket["seq"]), "loadStart": ticket.get("loadStart"), "loadEnd": _load()})
         if guard is not None:
             entry["focusGuard"] = guard
@@ -2043,7 +2129,8 @@ def settings_line() -> str:
     limit = max_load()
     guard = f"load guard {limit:g} (now {_load()})" if limit else "load guard off"
     most = "1 Godot run at a time" if lanes <= 0 else f"up to {lanes} short + 1 heavy Godot run at once"
-    return f"limits: short lanes {lanes} from {source} ({most}); {guard}"
+    steps = "two smoke steps of a checkout at once" if smoke_steps() == 2 else "one smoke step of a checkout at a time"
+    return f"limits: short lanes {lanes} from {source} ({most}); {guard}; {steps}"
 
 
 def is_red(exit_code: Any) -> bool:

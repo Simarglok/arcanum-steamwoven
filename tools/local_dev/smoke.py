@@ -25,9 +25,10 @@ import re
 import shutil
 import sys
 import tempfile
+import threading
 from typing import Callable, Mapping, Sequence
 
-from . import config, focus_guard, launch, log_watchdog, red_flag, run_log, run_queue, smoke_history, smoke_zones, start_check
+from . import config, focus_guard, launch, log_watchdog, red_flag, run_log, run_queue, smoke_history, smoke_pair, smoke_zones, start_check
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEWER = Path("tools/terrain-viewer/Godot")
@@ -870,10 +871,11 @@ def sleep_warning(log: Path | None) -> str | None:
 
 def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             say: Callable[[str], None] = lambda line: print(line, flush=True),
-            known: Sequence[KnownFailure] | None = None) -> int:
+            known: Sequence[KnownFailure] | None = None, pair: smoke_pair.Pair | None = None) -> int:
     """Run the steps through the queue (each quiet, start checked); 0 when every one passed and printed the PASS line
     of each stage it was asked for. A failed step whose log shows a failure listed in smoke_known_failures.json says so
-    (known on main, not this PR); it still fails, and the exit code is the same."""
+    (known on main, not this PR); it still fails, and the exit code is the same. With `pair` (ARC-DEV-5512) the steps after the
+    build and the import run up to two at once, the longest first; every step is checked and reported by the same code."""
     known = load_known_failures() if known is None else known
     results: list[tuple[str, int]] = []
     only_known: list[str] = []
@@ -882,7 +884,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
     slept: list[tuple[str, str]] = []  # ARC-DEV-3777: (step, warning) of each step run that overlapped sleep or dark wake
     watched: list[tuple[str, log_watchdog.Hit]] = []  # ARC-DEV-4150: (step, hit) of each log watchdog hit, for the summary
 
-    def run_step(step: Step) -> tuple[int, Path | None]:
+    def run_one(step: Step, runner: Callable[..., int]) -> tuple[int, Path | None]:
         say(f"SMOKE step {step.name} kind={step.kind}")
         if step.kind == "window":  # ARC-DEV-2272: the queue holds a window run while the owner plays; say so where the smoke is read
             playing = run_queue.playing_state()
@@ -962,16 +964,22 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
 
     order_dependent: dict[str, list[str]] = {}  # ARC-DEV-396: a failed group whose every unfinished stage passed alone
     engine_retried: list[tuple[str, int, int]] = []  # ARC-DEV-2412: (step, first exit, exit of the one more run)
-    done = 0
-    for step in steps:
+    place: dict[str, int] = {}  # the plan's place of each step that ran, a retry's is its step's
+    done: set[int] = set()
+
+    def finish(index: int, step: Step, runner: Callable[..., int] = runner) -> bool:
+        """Run one step of the plan with its retries; False when the chain ends here."""
+        def run_step(step: Step) -> tuple[int, Path | None]:
+            place[step.name] = index
+            return run_one(step, runner)
         code, log = run_step(step)
-        done += 1
+        done.add(index)
         # ARC-DEV-2412: a step that died in the finalizer thread of Godot's .NET runtime (an engine crash under load, none of
         # its stages failed) runs once more; the summary names it, and a second crash is a failure like any other.
         crashed_twice = False
         if 0 != code < STOPPED and code != run_queue.TIMEOUT_EXIT and log is not None and run_log_crash(log):
             say(f"  {step.name}: Godot crashed in a type's Finalize on the .NET finalizer thread (ARC-DEV-2412, exit={code}); running the step once more")
-            results.pop()  # the first run's result is replaced by the second's (its record stays in the history and the times)
+            results.remove((step.name, code))  # the first run's result is replaced by the second's (its record stays in the history and the times)
             if step.name in only_known:
                 only_known.remove(step.name)
             first = code
@@ -979,7 +987,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             engine_retried.append((step.name, first, code))
             crashed_twice = code != 0 and log is not None and run_log_crash(log)  # a second crash is the step's result: no per-stage retry hides it as order dependence
         if code >= STOPPED or (code != 0 and step.gate):
-            break
+            return False
         # ARC-DEV-396: a smoke process ends at its first failing stage, so the stages after it never ran, and a stage that
         # passes alone may fail only after the others (state it leaves behind). The unfinished stages run one to a process.
         if code == start_check.FAILED_START_EXIT and step.again is not None:
@@ -998,10 +1006,21 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
                 say(f"  {stage}: " + (f"passes alone, so it fails only after the other stages of {step.name}"
                                 if retry_code == 0 else f"fails alone too (exit {retry_code})"))
             if code >= STOPPED:
-                break
+                return False
             # a timeout is not a sign of order: the hung stage would pass alone only by luck (and the retry is not counted then)
             if unfinished and not alone_failed and code != run_queue.TIMEOUT_EXIT:
                 order_dependent[step.name] = list(unfinished)
+        return True
+
+    plan_order = list(enumerate(steps))
+    gates = [item for item in plan_order if pair is None or item[1].kind != "window"]
+    if all(finish(index, step) for index, step in gates) and pair is not None:
+        run_two(pair, [item for item in plan_order if item[1].kind == "window"], lambda index, step: finish(index, step, pair))
+    results.sort(key=lambda result: place[result[0]])  # stable: a step's retries stay behind it
+    slept.sort(key=lambda item: place[item[0]])
+    watched.sort(key=lambda item: place[item[0]])
+    engine_retried.sort(key=lambda item: place[item[0]])
+    timed.sort(key=lambda record: place[record["step"]])
     width = max(len(name) for name, _ in results) if results else 0
     say("SMOKE summary")
     for name, code in results:
@@ -1018,7 +1037,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             say(f"  {step.skipped}")
     for name, stages in order_dependent.items():  # a warning, not a failure: every stage passed alone (owner decision 2026-11-12)
         say(f"  order-dependent: {name} (fails only after other stages of its process; each of {', '.join(stages)} passes alone)")
-    skipped = [step.name for step in steps[done:]]
+    skipped = [step.name for index, step in enumerate(steps) if index not in done]
     if skipped:
         say("  not run: " + ", ".join(skipped))
     if timed:
@@ -1038,6 +1057,44 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
         + (f" - {blamed}: {' | '.join(reasons_by_step[blamed])}" if blamed in reasons_by_step else ""))
     stopped = [code for _, code in results if code >= STOPPED]
     return stopped[0] if stopped else (1 if failed or skipped else 0)
+
+
+def next_step(waiting: Sequence[tuple[int, Step]], hand: int) -> tuple[int, Step]:
+    """The step a hand of a two-step run takes: the longest one. The queue runs one heavy step at a time and never a heavy one as
+    the second (run_queue._second_blocker), so hand 0 takes the heavy ones first and hand 1 leaves them until nothing else is left."""
+    def key(item: tuple[int, Step]) -> tuple[bool, float, int]:
+        seconds = item[1].estimate or 0.0
+        return (seconds > run_queue.HEAVY_SECONDS) != (hand == 0), -seconds, item[0]
+    return min(waiting, key=key)
+
+
+def run_two(pair: smoke_pair.Pair, waiting: list[tuple[int, Step]], finish: Callable[[int, Step], bool]) -> None:
+    """Two hands take the waiting steps until none is left or one of them says that the chain ends."""
+    lock = threading.Lock()
+
+    def work(hand: int) -> None:
+        while True:
+            with lock:
+                if not waiting:
+                    return
+                item = next_step(waiting, hand)
+                waiting.remove(item)
+            if not finish(*item):
+                with lock:
+                    waiting.clear()
+                return
+
+    if waiting:
+        smoke_pair.drive(pair, work, min(2, len(waiting)))
+
+
+def steps_at_once(args: argparse.Namespace) -> int:
+    """ARC-DEV-5512: 2 for a plain `smoke pr`; 1 with --one-at-a-time or the setting of the whole Mac (./arcanum queue
+    --set-smoke-steps 1), for the rolling smoke (--low-priority), and with --env (a capture file named there would be written
+    by two viewers at once) or --take-focus."""
+    if args.target != "pr" or any(getattr(args, name, None) for name in ("one_at_a_time", "low_priority", "env", "take_focus")):
+        return 1
+    return run_queue.smoke_steps()
 
 
 def focus_guard_target(args: argparse.Namespace, prefs_root: Path) -> Path | None:
@@ -1125,8 +1182,12 @@ def run_smoke(args: argparse.Namespace) -> int:
             if step.settings:
                 (prefs_root / step.settings).mkdir()
         print(f"SMOKE settings folder {prefs_root}", flush=True)
-        code = (execute(steps, runner=functools.partial(run_queue.run, priority=run_queue.LOW))
-                if getattr(args, "low_priority", False) else execute(steps))
+        how: dict = {}
+        if getattr(args, "low_priority", False):
+            how["runner"] = functools.partial(run_queue.run, priority=run_queue.LOW)
+        elif steps_at_once(args) == 2:
+            how["pair"] = smoke_pair.Pair(lambda line: print(line, flush=True))
+        code = execute(steps, **how)
         if zones:
             print(f"SMOKE zones: {', '.join(zones)}", flush=True)  # the PR report names them
         keep = args.keep_settings or code != 0
@@ -1177,6 +1238,8 @@ def configure(command: argparse.ArgumentParser) -> None:
                     "a process, so no stage after the failing one goes unchecked and a stage that fails only after the "
                     "others is named (default: off for pr, on for complete)")
     pr.add_argument("--map", help=f"the map the stages run on (default: the map each stage needs, {MAIN_MAP} for most)")
+    pr.add_argument("--one-at-a-time", action="store_true", help="run the steps one after another as before ARC-DEV-5512 (by "
+                    "default up to two at once; ./arcanum queue --set-smoke-steps 1 does it for every checkout)")
     map_options(pr)
     pr.add_argument("--crash-site", action="store_true", help="also the Crash Site smoke first, when the change is related "
                     "to it (the pinned exterior, the cave, their inputs)")
