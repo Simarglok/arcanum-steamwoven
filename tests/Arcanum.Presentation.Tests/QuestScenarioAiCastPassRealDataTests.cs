@@ -58,6 +58,11 @@ public sealed class QuestScenarioAiCastPassRealDataTests
         Assert.IsTrue(new[] { (4, 0), (-4, 0), (0, 4), (0, -4), (3, 0), (-3, 0), (0, 3), (0, -3), (5, 0), (-5, 0), (0, 5), (0, -5) }
             .Any(o => world.Actions.Place(new(targetCell.X + o.Item1, targetCell.Y + o.Item2))), "a standable cell a few cells from the NPC");
         world.Frames(1);
+        var heroCell = world.HeroCell;
+        var npcAway = world.Ai.Tile(entity)!.Value;
+        // ARC-WORLD-5416: the caster stands beside the hero for every cast (Reset), within the shortest spell range of the lists.
+        var npcCell = new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) }.Select(o => new CellCoord(heroCell.X + o.Item1, heroCell.Y + o.Item2))
+            .First(cell => { world.Ai.PlaceTeleported(entity, cell); return world.Ai.Tile(entity) == cell; });
         var caster = world.SpellCaster;
         caster.RefusalDiagnostics = true;
         var host = world.Ai;
@@ -157,18 +162,22 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             // ARC-COMBAT-4061: a held fidget run is idle (it never ends by itself).
             for (var idle = 0; idle < 900 && (host.RunOf(entity) is { Bottom.Goal: not GoalType.Fidget } || world.MissilesInFlight > 0); idle++) world.Frames(1);
             EndRuns();
+            world.Actions.Runs.LoseAll("TEST_STUN_CUT"); // ARC-WORLD-5416: a critical blow of the NPC stuns the hero, and a stunned hero's cast is freed at its BEGIN (this world has no knock-down host, which clears the bit in the game)
+            session.ClearStun(session.Version, SessionLifeTarget.Hero);
             foreach (var id in named.Append(SessionSpellCaster.Hero)) RestoreFlags(id);
             session.Heal(session.Version, npcLife, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
             if (ally is { } friend) session.Heal(session.Version, friend.Life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
             if (foe is { } hurtFoe) session.Heal(session.Version, hurtFoe.Life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
             session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
             CalmWithoutDemaintain(named);
+            // ARC-WORLD-5416: the two casts compared start from the same two cells: the NPC walks up to the hero or away between them, which changes the range and the tiles a spell's area finds.
+            if (host.Tile(entity) != npcCell) host.PlaceTeleported(entity, npcCell);
+            if (world.HeroCell != heroCell) world.Actions.Place(heroCell);
         }
         Side Observe(string parent, int spell, Action cast, Func<bool> goalPlaying, Func<string?> why)
         {
             var before = session.QuerySpellRuns().Runs.Select(r => r.Id).ToHashSet();
             var logAt = caster.Log.Count;
-            var freeSlotsBefore = parent == SessionSpellCaster.Hero ? 0 : caster.AiFreeMaintainSlots(parent);
             cast();
             // A run that begins and is freed at once (a resisted cast) is no longer in the table, but its events name it.
             var run = session.QuerySpellRuns().Runs.Where(r => !before.Contains(r.Id) && r.Parent?.Id == parent && r.Spell == spell).Select(r => (int?)r.Id).FirstOrDefault()
@@ -181,21 +190,24 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 world.Frames(1);
             }
             var stuck = frames >= 1500;
+            // ARC-WORLD-5416: the components are counted to here: in the frames after it the NPC's own blow at a shielded hero adds an eye candy to the shield's run (spell 30), which is no part of the cast.
+            var settledAt = caster.Log.Count;
             world.Frames(20);
             var kinds = new SortedDictionary<string, int>(StringComparer.Ordinal);
             var paid = 0;
             var freed = false;
             // Run numbers are reused once a run is freed, so the run's events end with its first Freed.
-            foreach (var e in caster.Log.Skip(logAt).Where(e => e.Run == id))
+            foreach (var (e, at) in caster.Log.Select((e, at) => (e, at)).Skip(logAt).Where(x => x.e.Run == id))
             {
-                kinds[e.Kind.ToString()] = kinds.GetValueOrDefault(e.Kind.ToString()) + 1;
+                if (at < settledAt || e.Kind == SpellCastEventKind.Freed) kinds[e.Kind.ToString()] = kinds.GetValueOrDefault(e.Kind.ToString()) + 1;
                 if (e.Kind == SpellCastEventKind.FatiguePaid) paid += e.Value;
                 if (e.Kind == SpellCastEventKind.Freed) { freed = true; break; }
             }
-            // The hero's maintained run sits on its maintain bar; an NPC's holds one of the maintenance slots its intelligence gives (0x450B40).
+            // The hero's maintained run sits on its maintain bar; an NPC's holds one of the maintenance slots its intelligence gives (0x450B40, counted by 0x450AC0: an active, processed run of a magic record with a period).
+            // ARC-WORLD-5416: the run itself is asked: a count of the NPC's free slots also falls when its own next pass casts another maintained spell while this one settles.
             // ARC-MAGIC-2656: a run number is reused once its run is freed, so the run is alive only when no Freed event named it and the slot still holds this caster's run of this spell (a later run with the same number is no survivor).
             var alive = !freed && session.QuerySpellRuns()[id] is { } still && still.Spell == spell && still.Parent?.Id == parent;
-            var held = alive && (parent == SessionSpellCaster.Hero ? session.QueryMaintainBar().SlotOf(id) is not null : caster.AiFreeMaintainSlots(parent) < freeSlotsBefore);
+            var held = alive && (parent == SessionSpellCaster.Hero ? session.QueryMaintainBar().SlotOf(id) is not null : session.QuerySpellRuns()[id]!.Flags.HasFlag(SpellRunFlags.Active | SpellRunFlags.Processed) && caster.Record(spell) is { Technology: false, MaintainPeriod: > 0 });
             return new(true, null, frames, stuck, kinds, paid, alive, held);
         }
         string? heroCastWhy = null;
@@ -219,7 +231,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             // ARC-MAGIC-2657: the stand-in ally is placed two cells from the caster (the AI host's placement of a script teleport) at the first ally pair and stays there to the end of the pass.
             if (standIn is not null)
             {
-                if (kind == "ally" && !standing && new[] { (2, 0), (-2, 0), (0, 2), (0, -2), (2, 2), (-2, -2) }.Any(o => host.PlaceTeleported(standIn.Entity, new(targetCell.X + o.Item1, targetCell.Y + o.Item2)).Contains("->")))
+                if (kind == "ally" && !standing && new[] { (2, 0), (-2, 0), (0, 2), (0, -2), (2, 2), (-2, -2) }.Any(o => host.PlaceTeleported(standIn.Entity, new(npcCell.X + o.Item1, npcCell.Y + o.Item2)).Contains("->")))
                 { standing = true; ally = (standIn.Entity, standIn.Build.Combat!.Target); touched.Add(standIn.Entity); world.Frames(1); }
             }
             // Resurrect needs a dead ally; without one nearby the pair is not run.
@@ -251,6 +263,8 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             Reset(); Kill(); if (kind == "self") Hurt(SessionLifeTarget.Hero);
             var heroCast = Observe(SessionSpellCaster.Hero, spell, () =>
                 {
+                    // ARC-WORLD-5416: the NPC's own area spell does not strike its caster, so the hero's at itself is cast with the NPC out of the area: each strikes the hero alone.
+                    host.PlaceTeleported(entity, npcAway);
                     // ARC-MAGIC-2675: a Summon's BEGIN area asks for an empty tile (Tgt_Tile_Empty, high 0x40000), so its release re-check refuses the hero's own object as a target; the NPC's cast finds the empty tile by
                     // the invocation check's radius-2 fallback, so the hero casts at an empty tile beside itself, the first of a few that the invocation accepts.
                     if (kind == "self" && lists.Contains("Summon", StringComparison.Ordinal))
@@ -287,7 +301,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 {
                     // The nearest other NPC of the map is the foe, whatever it is and wherever it stands, so it may still fail the range or an animal bit (the area test's other bits); what the pass pins is that the PC-excluding bit no longer refuses it.
                     Require(atFoeRefusal?.Contains("excludes PCs", StringComparison.Ordinal) != true, $"spell {spell} excludes PCs, which an NPC foe is not: {Show(atFoe)}");
-                    // ARC-MAGIC-2706: the nearest NPC may be out of range or an animal; an NPC foe in range and not an animal must start the cast. Each other NPC is stood two cells from the caster in turn (the AI host's
+                    // ARC-MAGIC-2706: the nearest NPC may be out of range or an animal; an NPC foe in range and not an animal must start the cast. Each other NPC is stood beside the caster in turn (the AI host's
                     // placement of a script teleport), the cast is made, and the NPC goes back to its own cell; the first one the cast starts at is the proof, and a refusal by an area bit the foe fails (animal) goes on to the next.
                     if (firstRefusal.Contains("excludes PCs", StringComparison.Ordinal) && !atFoe.Started)
                     {
@@ -295,7 +309,8 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                         foreach (var other in npcs.Where(c => c.Entity != entity && c.Entity != foeNpc.Entity && c.Entity != standIn?.Entity).OrderBy(c => Math.Max(Math.Abs(c.Row.WorldX!.Value - targetCell.X), Math.Abs(c.Row.WorldY!.Value - targetCell.Y))))
                         {
                             var home = new CellCoord(checked((int)other.Row.WorldX!.Value), checked((int)other.Row.WorldY!.Value));
-                            if (!new[] { (2, 0), (-2, 0), (0, 2), (0, -2), (2, 2), (-2, -2) }.Any(o => host.PlaceTeleported(other.Entity, new(targetCell.X + o.Item1, targetCell.Y + o.Item2)).Contains("->"))) continue;
+                            if (!new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) }.Select(o => new CellCoord(npcCell.X + o.Item1, npcCell.Y + o.Item2)).Where(c => c != heroCell)
+                                .Any(c => host.PlaceTeleported(other.Entity, c).Contains("->"))) continue;
                             RestoreFlags(other.Entity); world.Frames(1);
                             var near = NpcCast(other.Entity); foeLegs++;
                             Reset();
