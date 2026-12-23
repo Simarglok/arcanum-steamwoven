@@ -12,11 +12,12 @@ public sealed class AreaPublishCoverage
 {
     private static readonly ConditionalWeakTable<object, AreaPublishCoverage> Prepared = new();
 
-    private readonly object _commands;
-    private readonly object _coverage;
+    // Weak: the verdict must never keep the lists of a retired generation alive (the resources smoke stage's RETIRED_GENERATION_ALIVE).
+    private readonly WeakReference _commands;
+    private readonly WeakReference _coverage;
 
     private AreaPublishCoverage(object commands, object coverage, int drawnTerrain, int suppressed, string? failure)
-        => (_commands, _coverage, DrawnTerrain, Suppressed, Failure) = (commands, coverage, drawnTerrain, suppressed, failure);
+        => (_commands, _coverage, DrawnTerrain, Suppressed, Failure) = (new WeakReference(commands), new WeakReference(coverage), drawnTerrain, suppressed, failure);
 
     /// <summary>The number of drawn terrain commands (the ones that carry no object identity).</summary>
     public int DrawnTerrain { get; }
@@ -87,5 +88,5 @@ public sealed class AreaPublishCoverage
         return Prepared.TryGetValue(key, out var ready) && ready.Matches(plan) ? ready : Build(terrain, objectCount, plan, generation);
     }
 
-    private bool Matches(AreaScenePlan plan) => ReferenceEquals(_commands, plan.Commands) && ReferenceEquals(_coverage, plan.Coverage);
+    private bool Matches(AreaScenePlan plan) => ReferenceEquals(_commands.Target, plan.Commands) && ReferenceEquals(_coverage.Target, plan.Coverage);
 }
