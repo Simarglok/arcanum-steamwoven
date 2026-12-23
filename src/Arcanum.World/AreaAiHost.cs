@@ -2294,6 +2294,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     // ARC-SCRIPT-4165: the far searches that found nothing (not saved: a rebuilt or rebound host asks again).
     private readonly Dictionary<(string Id, bool Passes), (CellCoord From, CellCoord To, long Until)> _noFarWalk = [];
+    private IReadOnlySet<CellCoord>? _noFarWalkPieces;
 
     /// <summary>How many corridor searches the far walk made since the host was built.</summary>
     public int FarWalkSearches { get; private set; }
@@ -2304,6 +2305,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private RoutePlan? FarWalk(AreaRouteSource source, string id, CellCoord from, CellCoord to, bool passes)
     {
         if (Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)) < OriginalPathRequest.DirectLimit) return null;
+        // ARC-MAGIC-5460: a wall that came or went changes what a search finds.
+        if (Pieces() is var pieces && !ReferenceEquals(pieces, _noFarWalkPieces)) { _noFarWalk.Clear(); _noFarWalkPieces = pieces; }
         if (_noFarWalk.TryGetValue((id, passes), out var failed) && failed.From == from && failed.To == to && _nowMs < failed.Until) return null;
         FarWalkSearches++;
         var plan = RouteCorridor.FarWalk(source, ToChart(from), ToChart(to));
@@ -2596,14 +2599,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public int OffTurnSteps { get; private set; }
 
     // ARC-MAGIC-5460: the created pieces' cells on this host's chart (the same set while the scene gives the same one).
-    private (IReadOnlySet<CellCoord> World, IReadOnlySet<CellCoord> Chart)? _pieces;
+    private (IReadOnlySet<CellCoord> World, AreaChart Chart, IReadOnlySet<CellCoord> Cells)? _pieces;
 
     private IReadOnlySet<CellCoord> Pieces()
     {
         if (_scene.Pieces?.Invoke() is not { Count: > 0 } world) return AreaOccupancy.None.Pieces;
-        if (_pieces is { } known && ReferenceEquals(known.World, world)) return known.Chart;
+        if (_pieces is { } known && ReferenceEquals(known.World, world) && known.Chart == _scene.Chart) return known.Cells;
         var cells = world.Select(ToChart).ToHashSet();
-        _pieces = (world, cells);
+        _pieces = (world, _scene.Chart, cells);
         return cells;
     }
 

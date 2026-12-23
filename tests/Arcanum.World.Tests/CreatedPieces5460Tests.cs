@@ -38,8 +38,8 @@ public sealed class CreatedPieces5460Tests
         public Func<int, SessionSummonPrototype?>? CreatedPrototypes => Unread ? null : Prototype;
     }
 
-    private static AreaAiRouteTests.Scene Open(RuleMode rules, AreaCreatedPieces pieces, bool companion = false, bool corridor = false) =>
-        AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1)), hero: () => new(30, 30), rules: rules, companion: companion, corridor: corridor,
+    private static AreaAiRouteTests.Scene Open(RuleMode rules, AreaCreatedPieces pieces, bool companion = false, bool corridor = false, int size = 32) =>
+        AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1)), hero: () => new(30, 30), rules: rules, companion: companion, corridor: corridor, size: size,
             adjust: (session, scene) => scene with { Pieces = () => pieces.Cells(session, AreaAiRouteTests.Map, Prototype) });
 
     private static string Put(GameSessionOwner session, int prototype, CellCoord cell)
@@ -202,6 +202,7 @@ public sealed class CreatedPieces5460Tests
         grid.Occupancy = overlay.Pc;
         var follow = new Arcanum.Simulation.Party.CompanionFollower(new AreaRouteSource(scene.Steps!, Chart, overlay.Pc));
         grid.StepPassesPieces = (from, to) => original && follow.Route.StepPlanned(from, to);
+        follow.Obstacles = () => overlay.Pc()?.Pieces;
         follow.Route.NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(overlay.Pc()?.Pieces, from, direction);
         var seen = new HashSet<CellCoord>();
         for (var t = 1; t <= 40; t++)
@@ -213,6 +214,50 @@ public sealed class CreatedPieces5460Tests
         }
         Assert.IsTrue(FollowDistance(grid.State.CommittedCell, East(14)) <= 2, $"it reached its leader: {grid.State.CommittedCell} {follow.Route.Status} {follow.Route.StopReason}");
         Assert.AreEqual(original, seen.Contains(East(4)), string.Join(" ", seen));
+    }
+
+    [TestMethod]
+    public void A_companion_shut_off_by_a_wall_follows_again_when_it_is_gone_though_its_leader_stands_still()
+    {
+        var scene = Open(RuleMode.Steamwoven, new(), corridor: true);
+        using var session = scene.Session;
+        var wall = Put(session, Wall, East(3));
+        var grid = new AreaGridSession(scene.Steps!, SimulationTime.At(0), StepDuration.Of(1), chart: Chart, start: Start);
+        var overlay = new AreaPcOverlay(new Live(session, grid));
+        grid.Occupancy = overlay.Pc;
+        var follow = new Arcanum.Simulation.Party.CompanionFollower(new AreaRouteSource(scene.Steps!, Chart, overlay.Pc)) { Obstacles = () => overlay.Pc()?.Pieces };
+        var t = 0;
+        void Frames(int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                follow.Update(grid.State, East(14), spreadOut: false, following: true, SimulationTime.At(++t));
+                follow.Drive(grid.State, SimulationTime.At(t), (until, batches) => grid.Advance(until, batches.ToArray()).Movement);
+            }
+        }
+        Frames(10);
+        Assert.AreEqual(Start, grid.State.CommittedCell);
+        Assert.IsNotNull(follow.Unreachable, "held: no new plan each frame");
+        Remove(session, wall);
+        Frames(30);
+        Assert.IsTrue(FollowDistance(grid.State.CommittedCell, East(14)) <= 2);
+    }
+
+    // The far search's memory of a failure (30 s) does not outlive the wall that caused it.
+    [TestMethod]
+    public void A_far_walk_shut_off_by_a_wall_is_planned_as_soon_as_the_wall_is_gone()
+    {
+        var scene = Open(RuleMode.Steamwoven, new(), corridor: true, size: 64);
+        using var session = scene.Session;
+        var request = new AiPathRequest(AiPathKind.ToTile, null, East(40), 0, false, false) { Scripted = true };
+        var wall = Put(session, Wall, East(20));
+        Assert.IsNull(scene.Host.PlanPath(scene.Npc, request));
+        var searches = scene.Host.FarWalkSearches;
+        Assert.IsTrue(searches > 0, "the far search ran");
+        Assert.IsNull(scene.Host.PlanPath(scene.Npc, request));
+        Assert.AreEqual(searches, scene.Host.FarWalkSearches, "the failure is kept while the wall stands");
+        Remove(session, wall);
+        Assert.IsNotNull(scene.Host.PlanPath(scene.Npc, request));
     }
 
     private static int FollowDistance(CellCoord a, CellCoord b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));

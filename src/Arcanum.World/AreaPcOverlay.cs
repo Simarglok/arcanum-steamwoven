@@ -67,11 +67,12 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
     private AreaOccupancy? WithPieces(AreaOccupancy? occupancy)
     {
         if (Pieces() is not { Count: > 0 } world || live.Grid is not { } grid) return occupancy;
-        if (!ReferenceEquals(_piecesStamp.World, world) || _piecesStamp.Chart != grid.Chart || _piecesOver.Count > 64)
+        if (!ReferenceEquals(_piecesStamp.World, world) || _piecesStamp.Chart != grid.Chart)
         {
             _piecesOver.Clear();
             _piecesStamp = (world, grid.Chart, world.Select(cell => grid.Chart.ToChart(new(cell.X, cell.Y))).ToHashSet());
         }
+        if (_piecesOver.Count > 64) _piecesOver.Clear();
         var key = (object?)occupancy ?? NoBase;
         if (_piecesOver.TryGetValue(key, out var known)) return known;
         return _piecesOver[key] = (occupancy ?? AreaOccupancy.None).WithPieces(_piecesStamp.Cells);

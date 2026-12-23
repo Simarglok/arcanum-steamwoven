@@ -368,6 +368,7 @@ public sealed class AreaCompanionGroup
             grid.StepPassesCritters = (from, to) => companion.Follow.Route.GivenStepPassesCritters(from, to);
             // ARC-MAGIC-5460: under Original a step it planned before a created piece came is walked through the piece.
             grid.StepPassesPieces = (from, to) => group!.PlannedStepPassesNewPieces?.Invoke() == true && companion.Follow.Route.StepPlanned(from, to);
+            companion.Follow.Obstacles = () => Planning().Pieces;
             companion.Follow.Route.NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(Planning().Pieces, from, direction);
             list.Add(companion);
         }

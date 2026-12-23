@@ -820,6 +820,7 @@ public partial class TerrainViewerApp
             {
                 // ARC-DEV-302 (GT148, D8): a held hero's route (a far goal the follower walks itself) asks for no step while the hold lasts.
                 Held = HeroStepsHeld,
+                NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(area.Occupancy?.Invoke()?.Pieces, from, direction),
             };
             _worldRouteSession = session; _worldRouteDiagnostic = "no click yet"; _worldRouteClick = "none";
         }
