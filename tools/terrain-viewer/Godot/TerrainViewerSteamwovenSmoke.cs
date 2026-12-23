@@ -37,8 +37,8 @@ public partial class ViewerToolsApp
         foreach (var name in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             // ARC-UI-2890: "column" is the fitted column mode; "legacy" is the Original look (its pass takes no layout checks). ARC-UI-3143: the unfitted variant "column-wood" went with the generated wood.
-            var options = name switch { "column" or "kit" or "legacy" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
-            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit or legacy");
+            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
+            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy or hotkeydrag");
             list.Add((name, options));
         }
         return list;
@@ -93,6 +93,13 @@ public partial class ViewerToolsApp
                     if (_hud is not null) _hud.Visible = false;
                     try { await CaptureSteamwovenKitAsync(panel, window, frames, Require); }
                     finally { if (_hud is not null) _hud.Visible = hudWasShown; }
+                    SteamwovenHud.Options = options;
+                    continue;
+                }
+                if (variant == "hotkeydrag")
+                {
+                    // ARC-UI-5392: only the pictures of a dragged hotkey entry, over the kit the run was given.
+                    await CaptureHotkeyDragLooksAsync(panel, window, frames, Require);
                     SteamwovenHud.Options = options;
                     continue;
                 }
