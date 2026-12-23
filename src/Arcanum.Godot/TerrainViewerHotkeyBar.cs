@@ -47,7 +47,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-5240: whether a hot key can be used now by its key or by a click on its slot: not under a panel that owns the input (report, note, menu, palette), the world map (ARC-UI-2306) or a text being typed. A dialog leaves the slots
     /// their clicks (ARC-UI-2068), so it does not count.</summary>
-    private bool HotkeysTakeInput => HotkeysActive && !PanelOutsideStackOpen && !WorldMapOpen && !WorldUiFocus && GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit);
+    private bool HotkeysTakeInput => HotkeysActive && !PanelOutsideStackOpen && !WorldMapOpen && !WorldUiFocus && !TextFieldHasFocus();
 
     /// <summary>ARC-UI-3928: per frame while the bars do not show: the hidden bar's window, with the bars' art and fonts, or nothing.
     /// A drag whose window is no longer the one shown ends with no change.</summary>
