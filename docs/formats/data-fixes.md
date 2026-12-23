@@ -18,14 +18,14 @@ the item script runs apply (`ItemWieldOffFix` names the installed numbers; the r
 
 ## Mechanism
 
-- **A fix names an exact copy.** `DlgDataFix` holds the ledger row whose switch
-  enables it, the content-stack key of the file, the SHA-256 of the copy it was
+- **A fix names an exact copy.** `DlgDataFix` holds its ledger row
+  (whose switch, if it has one, enables it), the content-stack key of the file, the SHA-256 of the copy it was
   written for, an operation and, for operations on one record, the record id.
   A fix applies only when the path and the digest of the file as read both
   match, so a changed file, a patch or a mod that replaces the file is never
   edited. `DlgDataFixCatalogue` validates its entries (normalized key, lower-case
-  digest, record exactly when the operation edits one, a ledger row the profile
-  has a switch for, no repeats);
+  digest, record exactly when the operation edits one, a ledger row
+  of a dialog fix, no repeats);
   `DlgDataFixCatalogue.Installed` is the catalogue for the installed game.
 - **Operations name fields, never carry text.** `CompleteLastRecord` appends an
   empty field to a file whose only record lacks its effects field.

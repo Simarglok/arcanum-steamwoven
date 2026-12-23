@@ -55,7 +55,7 @@ public sealed record DataFixProfile
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<DataFixProfile> All { get; } = new[] { Steamwoven, Original };
 
-    /// <summary>The ledger rows this profile has a switch for; a catalogue refuses a fix for any other row.</summary>
+    /// <summary>The ledger rows this profile has a switch for.</summary>
     public static IReadOnlySet<string> Rows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF4", "DF5", "MP7" };
 
     /// <summary>The rows of technical bugs, fixed in both rule modes without a switch (owner rule 2026-10-28). DF6 (ARC-SCRIPT-5426): the response of
