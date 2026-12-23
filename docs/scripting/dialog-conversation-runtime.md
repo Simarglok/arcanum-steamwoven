@@ -657,8 +657,8 @@ state-6 choice that names a record the file lacks is blocked; a picked reply run
 
 ## Insult line (ARC-SCRIPT-1505)
 
-With the greeting port (the lines and files, as for the [generated phrases](#generated-phrases-arc-script-043)) the NPC's race line 1000 is spoken in two places
-([ledger INS1–INS4](../research/ledger/social.md#insult-line-arc-script-1505)): an NPC node whose whole text is `i:` (either case; 15 installed nodes in 9 files) says it as
+With the greeting port (the lines and files, as for the [generated phrases](#generated-phrases-arc-script-043)) the NPC's race line 1000 is spoken in three places
+([ledger INS1–INS6](../research/ledger/social.md#insult-line-arc-script-1505)): an NPC node whose whole text is `i:` (either case; 15 installed nodes in 9 files) says it as
 the node's line after the node's action ran, and the node's replies are offered as for a plain line (`StepPlan.InsultLine`, the line is picked when the node is entered with
 the `Line` roll of the greeting port: the race group 1000 + 50 × (0 when the PC's race is the NPC's, else the PC's race + 1), the dumb file for a dumb NPC, the override record 10999 + 1, names substituted; the race generator, not the class one); and the NPC's last
 words when a Player `i:` reply ends the talk (the reaction at most 20) or when the hostile check turns the NPC on the PC, which replace the NPC's line before the talk ends as
