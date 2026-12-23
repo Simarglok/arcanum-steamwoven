@@ -45,7 +45,7 @@ public sealed record OriginalPath(int Result, int Partial, IReadOnlyList<int> Ro
 /// </summary>
 public static class OriginalPathRequest
 {
-    public const int DirectLimit = 32, Window = 64, ResultCap = 8, BufferRotations = 200, BaseCost = 10, WindowCost = 50, TurnCost = 1;
+    public const int DirectLimit = 32, Window = 64, ResultCap = 8, BufferRotations = 200, BaseCost = 10, TrapCost = 90, WindowCost = 50, TurnCost = 1;
     private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
 
     /// <summary>The neighbour of a tile in rotation 0..7, any other value the tile itself (0x4B8FF0's table), before the map's bounds.</summary>

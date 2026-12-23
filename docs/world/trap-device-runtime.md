@@ -104,8 +104,8 @@ executable's object form (0x4BC2E0) and tile form (0x4BC480) do ([ledger IA13](.
 ### Limits
 
 - A marker is drawn as the created scenery of its prototype; the hover shows no trap name for it. Damage to an area (a spell, an explosion) does not reach a marker: it is no row of the object damage domain
-  ([#5471](https://github.com/Simarglok/arcanum-steamwoven/issues/5471), the name too). Routes do not
-  avoid it, as they avoid no trap ([#5470](https://github.com/Simarglok/arcanum-steamwoven/issues/5470)). An object armed by a device does meet a use (a container's open, a portal's use), an attack that breaks it and the disarm rules.
+  ([#5471](https://github.com/Simarglok/arcanum-steamwoven/issues/5471), the name too). Routes of the hero and
+  the companions go round it, a free NPC's do not ([trap state](trap-state-runtime.md#routes-round-known-traps-arc-world-5470)). An object armed by a device does meet a use (a container's open, a portal's use), an attack that breaks it and the disarm rules.
 - The player gets lines 2 and 3 of `mes\trap.mes` in the viewer's status text, not in a message window, and no sound is read (IA13).
 - The tile check counts the shown map's trap objects (the rows of its data) and the session's script trap markers that still stand (a disarmed or self-removed one is gone); the timed-bomb markers of
   ARC-WORLD-124 (prototypes 4047 and 4049) are not counted, because their object type is not read here (the original counts only objects of type 17); a trap object of another map is not asked (the hero uses a device where the hero stands).

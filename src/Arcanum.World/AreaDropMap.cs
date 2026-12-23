@@ -21,9 +21,8 @@ public sealed class AreaDropMap : IDropMap
     /// <summary>The drop's path request: at most 200 rotations, the direct attempt up to 32 tiles, the search window 64 × 64.</summary>
     public const int MaxRotations = OriginalPathRequest.BufferRotations, DirectLimit = OriginalPathRequest.DirectLimit, Window = OriginalPathRequest.Window,
         ResultCap = OriginalPathRequest.ResultCap;
-    private const int TrapCost = 90;
-    private const uint NoBlockObject = 0x400, TrapNpcIgnores = 0x1000000, TrapSpotted = 0x3000000;
-    private const int ContainerType = 2, SceneryType = 3, PcType = 15, NpcType = 16, TrapType = 17, ObjectFlagsSlot = 18, TrapFlagsSlot = 36;
+    private const uint NoBlockObject = 0x400;
+    private const int ContainerType = 2, SceneryType = 3, PcType = 15, NpcType = 16, ObjectFlagsSlot = 18;
 
     private readonly AreaStepSnapshot _steps;
     private readonly Func<IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>?>? _portals;
@@ -39,7 +38,7 @@ public sealed class AreaDropMap : IDropMap
     /// (ARC-DEV-371). The viewer's <c>AreaDropMapNow</c> and the headless scenarios call this one composition.
     /// </summary>
     public static AreaDropMap Now(AreaGridSession grid, IEnumerable<AreaObjectRecord> rows, GameSessionOwner owner, int map, AreaOccupancy occupancy, IReadOnlySet<AreaObjectKey> gone,
-        Func<AreaObjectRecord, bool> dead)
+        Func<AreaObjectRecord, bool> dead, AreaTrapCells traps)
     {
         static CellCoord World(AreaGridSession s, CellCoord chart) { var w = s.Chart.ToWorld(chart); return new(checked((int)w.X), checked((int)w.Y)); }
         var live = occupancy.Occupied.Select(c => World(grid, c)).Append(World(grid, grid.State.CommittedCell)).ToHashSet();
@@ -48,11 +47,15 @@ public sealed class AreaDropMap : IDropMap
         {
             // ARC-MAGIC-5460: a created piece without the no-block flag is scenery on its tile for the gate and the step tests.
             Pieces = occupancy.Pieces.Count == 0 ? occupancy.Pieces : occupancy.Pieces.Select(c => World(grid, c)).ToHashSet(),
+            Traps = traps ?? throw new ArgumentNullException(nameof(traps)),
         };
     }
 
     /// <summary>ARC-MAGIC-5460: the world cells of created blocking scenery (<see cref="AreaCreatedPieces"/>).</summary>
     public IReadOnlySet<CellCoord> Pieces { get; init; } = AreaOccupancy.None.Pieces;
+
+    /// <summary>ARC-WORLD-5470 (DC8): the world cells whose trap each kind of owner avoids, the laid traps among them (<see cref="AreaPcOverlay.KnownTraps()"/>).</summary>
+    public AreaTrapCells Traps { get; init; } = AreaTrapCells.None;
 
     /// <param name="rows">The map's object rows; their world cells place them.</param>
     /// <param name="moved">T0 records the live overlay moved (companions; since ARC-WORLD-065 removed objects too, which
@@ -74,7 +77,7 @@ public sealed class AreaDropMap : IDropMap
         foreach (var row in rows)
         {
             _byKey.TryAdd(row.Key, row);
-            if (row.Type is ContainerType or SceneryType or PcType or NpcType or TrapType && row.WorldX is { } x && row.WorldY is { } y)
+            if (row.Type is ContainerType or SceneryType or PcType or NpcType && row.WorldX is { } x && row.WorldY is { } y)
             {
                 var cell = new CellCoord(checked((int)x), checked((int)y));
                 if (!_rows.TryGetValue(cell, out var list)) _rows[cell] = list = [];
@@ -111,7 +114,7 @@ public sealed class AreaDropMap : IDropMap
         public CellCoord? Step(CellCoord from, int rotation) => map.Step(from, rotation);
         public bool TileBlocked(CellCoord cell) => map.TileBlocked(cell);
         public OriginalPathTraversal Traverse(CellCoord from, int rotation) => map.Traverse(from, rotation);
-        public int EnterCost(CellCoord to) => map.TrapAvoided(to, owner) ? TrapCost : OriginalPathRequest.BaseCost;
+        public int EnterCost(CellCoord to) => map.TrapAvoided(to, owner) ? OriginalPathRequest.TrapCost : OriginalPathRequest.BaseCost;
         public bool DestinationOpen(CellCoord to) => map.DestinationOpen(to);
     }
 
@@ -151,14 +154,8 @@ public sealed class AreaDropMap : IDropMap
         return new(false, assessment.WindowJump is not null, null);
     }
 
-    // 0x4BCAB0 and 0x4BBFE0: the first trap on the tile, and whether the owner avoids it: an object never; an NPC without a PC
-    // leader every trap unless its flag 0x1000000 is set; a PC or an NPC led by one only a spotted trap (flags 0x3000000).
-    private bool TrapAvoided(CellCoord cell, DropOwner owner)
-    {
-        if (owner == DropOwner.Object || Rows(cell).FirstOrDefault(row => row.Type == TrapType && !_gone(row)) is not { } trap) return false;
-        var flags = Flags(trap, TrapFlagsSlot);
-        return owner == DropOwner.PcSide ? (flags & TrapSpotted) != 0 : (flags & TrapNpcIgnores) == 0;
-    }
+    // 0x4BCAB0 and 0x4BBFE0: an object avoids no trap, an NPC without a PC leader and the PC's side the ones they know.
+    private bool TrapAvoided(CellCoord cell, DropOwner owner) => owner != DropOwner.Object && Traps.For(owner == DropOwner.PcSide).Contains(cell);
 
     private IEnumerable<AreaObjectRecord> Rows(CellCoord cell) => _rows.TryGetValue(cell, out var list) ? list : [];
 

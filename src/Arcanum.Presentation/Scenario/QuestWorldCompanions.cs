@@ -46,6 +46,7 @@ public sealed partial class QuestWorld
     private sealed class CompanionLive(QuestWorld world) : ICompanionBodiesLive
     {
         public IReadOnlySet<AreaObjectKey> Removed() => world.PcOverlay.Removed();
+        public IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart) => world.PcOverlay.KnownTraps(chart).PcSide;
         public bool CritterDead(AreaObjectKey key) => world.PcOverlay.CritterDead(key);
         public bool HeldByAi(string entity) => world._ai?.Holds(entity) == true;
         public GaitPace PaceOf(string entity) => WalkPaces.Npc(world.Session, world.Combat, entity);

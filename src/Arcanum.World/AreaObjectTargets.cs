@@ -43,6 +43,7 @@ public sealed class AreaObjectTargets
     // ARC-RENDER-3126: the sceneries the map data stores off (object flag 0x2), read once: the data does not change, and the removed-object test runs for every row.
     private readonly HashSet<AreaObjectKey> _dataOff = [];
     private readonly List<AreaObjectKey> _dontDrawTraps = [];
+    private readonly List<(AreaObjectKey Key, string Entity, CellCoord Cell, int Flags)> _traps = [];
     // ARC-WORLD-114: the NPC rows by key, with their session entity, which a script can switch off.
     // ARC-SCRIPT-1360: with the map data's object flags, since a toggle state switches an NPC the data stores off on.
     private readonly Dictionary<AreaObjectKey, (string Entity, long Flags, CellCoord Cell)> _npcs = [];
@@ -90,10 +91,20 @@ public sealed class AreaObjectTargets
             _objects[row.Key] = (row, entity, k);
             if (k == DamageableObjectKind.Scenery && DataOff(row)) _dataOff.Add(row.Key); else _dataOff.Remove(row.Key);
             if (k == DamageableObjectKind.Trap && DataFlag(row, TrapRules.DontDrawFlag)) _dontDrawTraps.Add(row.Key);
+            // The tile's list leaves out what the data stores destroyed or off (0x4407C0).
+            if (k == DamageableObjectKind.Trap && !DataFlag(row, 0x3))
+                _traps.Add((row.Key, entity, new(checked((int)row.WorldX.Value), checked((int)row.WorldY.Value)), unchecked((int)(row.EffectiveFields.FirstOrDefault(f => f.Slot == ObjectFlagsSlot)?.Number ?? 0))));
         }
     }
 
     public int Count => _objects.Count;
+
+    /// <summary>ARC-WORLD-5470: the map's trap objects (type 17) that the session has not destroyed or switched off, in row order, with their object flags now (the recorded spotted and PC-placed marks over the data's).</summary>
+    public IEnumerable<(CellCoord Cell, int ObjectFlags)> StandingTraps(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return _traps.Where(trap => !IsGone(session, trap.Key)).Select(trap => (trap.Cell, session.TrapFlags(new(_map, trap.Entity), trap.Flags)));
+    }
 
     /// <summary>ARC-DEV-255: the keys of the shown map's attackable portals, containers, scenery and traps, in row order (a smoke picks one).</summary>
     public IReadOnlyCollection<AreaObjectKey> Keys => _objects.Keys;

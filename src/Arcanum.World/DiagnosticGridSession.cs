@@ -145,6 +145,8 @@ public sealed class AreaGridSession : IGridSession
     /// <summary>ARC-WORLD-4594: whether a T0 PC or NPC record is dead now (read for each step a critter record blocks); a dead one blocks no
     /// step, in both rule modes, as in the original's tile test (<see cref="AreaOccupancyRules.Apply"/>). Null: nobody reads as dead.</summary>
     public Func<Arcanum.Data.Area.AreaObjectKey, bool>? Dead { get; set; }
+    /// <summary>ARC-WORLD-5470: the chart cells whose trap this session's actor knows, for the routes planned for it (<see cref="AreaRouteSource.KnownTraps"/>); no step reads it. Null: none.</summary>
+    public Func<IReadOnlySet<CellCoord>?>? KnownTraps { get; set; }
     /// <summary>ARC-WORLD-051: the runtime passage of the map's doors and windows (read at every assessment); null keeps
     /// their T0 rules.</summary>
     public Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?>? Portals { get; set; }

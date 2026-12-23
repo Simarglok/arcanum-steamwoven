@@ -20,6 +20,9 @@ internal sealed class GridSource(params string[] rows) : IRouteStepSource
     public HashSet<CellCoord> Critters { get; } = [];
     public bool GoalHoldsCritter(CellCoord goal) => Critters.Contains(goal);
     public bool StepEntersCritter(CellCoord from, NeighborDirection direction) => Critters.Contains(RoutePlanner.Neighbor(from, direction));
+    /// <summary>ARC-WORLD-5470: cells whose trap the walker knows.</summary>
+    public HashSet<CellCoord> Traps { get; } = [];
+    public IReadOnlySet<CellCoord>? KnownTraps => Traps;
     public int OriginX { get; init; }
     public int OriginY { get; init; }
     private char At(CellCoord c)
