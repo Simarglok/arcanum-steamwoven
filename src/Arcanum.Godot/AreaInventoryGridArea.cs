@@ -500,7 +500,7 @@ public partial class AreaInventoryGridArea : Control
         _buttonsDrawn[button] = frame;
         if (Ring(art, x, y, frame)) return;
         var place = new Rect2(x * _scale, y * _scale, texture.GetWidth() * _scale, texture.GetHeight() * _scale);
-        if (IsInsideTree() && AreaKitFlatFaces.Item(art, frame, place, this) is { } flat) { _flatItems.Add(flat); return; }
+        if (Flat(art, frame, place)) return;
         if (frame > 0 && look.ButtonFrames.GetValueOrDefault(art) is { } frames && frame < frames.Count) texture = frames[frame];
         DrawTextureRect(texture, place, false);
     }
@@ -869,7 +869,7 @@ public partial class AreaInventoryGridArea : Control
     private readonly AreaKitLensRingView _lensRing = new();
     private readonly PaintLayer _heldLayer = new() { Name = "Held" };
     private readonly List<AreaKitRoundPartsLayer.Item> _ringItems = [];
-    // ARC-UI-5253: the stat buttons 676 and 677 draw from the kit in a layer of their own, under the texts (the two ratings overlap them) and the held item.
+    // ARC-UI-5253: the stat buttons 676 and 677 (ARC-UI-5368: and the parchment boxes) draw from the kit in a layer of their own, under the texts (the two ratings overlap them) and the held item.
     internal readonly AreaKitFaceLayer _flatFaces = new();
     private readonly List<AreaKitFaceLayer.Item> _flatItems = [];
     private readonly List<Action<CanvasItem>> _heldPaints = [];
@@ -880,6 +880,14 @@ public partial class AreaInventoryGridArea : Control
     {
         if (!IsInsideTree() || AreaKitRingFaces.Face(art, frame, GetViewportRect().Size) is not { } face || AreaKitRoundPartsLayer.KitItem(art, face, (x, y), _scale) is not { } item) return false;
         _ringItems.Add(item);
+        return true;
+    }
+
+    /// <summary>ARC-UI-5253: true when the picture <paramref name="art"/> in <paramref name="place"/> takes its flat kit face (the stat buttons; ARC-UI-5368: the parchment Use, Drop and Gamble boxes).</summary>
+    private bool Flat(int art, int frame, Rect2 place)
+    {
+        if (!IsInsideTree() || AreaKitFlatFaces.Item(art, frame, place, this) is not { } item) return false;
+        _flatItems.Add(item);
         return true;
     }
 
@@ -991,7 +999,9 @@ public partial class AreaInventoryGridArea : Control
         Rect2 Scaled(float x, float y, float w, float h) => new(x * _scale, y * _scale, w * _scale, h * _scale);
         void Art(int number, float x, float y)
         {
-            if (look.Art.GetValueOrDefault(number) is { } texture && !Ring(number, x, y)) DrawTextureRect(texture, Scaled(x, y, texture.GetWidth(), texture.GetHeight()), false);
+            if (look.Art.GetValueOrDefault(number) is not { } texture || Ring(number, x, y)) return;
+            var place = Scaled(x, y, texture.GetWidth(), texture.GetHeight());
+            if (!Flat(number, 0, place)) DrawTextureRect(texture, place, false);
         }
         void Item(Texture2D? texture, (float X, float Y, float Width, float Height) rect, Vector2? origin = null, string? name = null)
         {
@@ -1137,7 +1147,9 @@ public partial class AreaInventoryGridArea : Control
                 coversFromKit.Add(number);
                 return;
             }
-            if (look.Art.GetValueOrDefault(number) is { } texture && !Ring(number, x, y)) DrawTextureRect(texture, Scaled(x, y, texture.GetWidth(), texture.GetHeight()), false);
+            if (look.Art.GetValueOrDefault(number) is not { } texture || Ring(number, x, y)) return;
+            var place = Scaled(x, y, texture.GetWidth(), texture.GetHeight());
+            if (!Flat(number, 0, place)) DrawTextureRect(texture, place, false);
         }
         // An item's art centred in its rectangle (scaled down when larger) and cut to the band from clipTop to clipBottom of the frame.
         void Item(Texture2D? texture, (float X, float Y, float Width, float Height) rect, string name, float clipTop = float.MinValue, float clipBottom = float.MaxValue)
