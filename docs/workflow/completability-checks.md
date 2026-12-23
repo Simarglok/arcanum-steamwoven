@@ -102,7 +102,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 - **Files.** All 709, with the data fixes of the Steamwoven mode; `-unnamed` marks a file no script's name leads to.
 - **Log watchdog.** The flow's log lines of each talk go to the game's `SessionWatchdog`, one per talk.
 
-Result: 709 files, 15291 records opened, 39472 responses of which 39320 were chosen, 26097 effects tried of which 20 were refused, no watchdog hit. The other 152 responses cannot be chosen: 147 are blocked and 5 are never shown. Since
+Result: 709 files, 15291 records opened, 39472 responses of which 39345 were chosen, 26097 effects tried of which 20 were refused, no watchdog hit. The other 127 responses cannot be chosen: 122 are blocked and 5 are never shown. Since
 ARC-SCRIPT-5413 no record stops: damaged operations are read as the original's scanner reads them ([DSC1–DSC7](../research/ledger/scripts.md#damaged-dialog-operations-arc-script-5413)).
 
 ### Known findings
@@ -112,7 +112,6 @@ ARC-SCRIPT-5413 no record stops: damaged operations are read as the original's s
 | `response-stops` 1718:66 | 1 | Data slip of the original, [#5426](https://github.com/Simarglok/arcanum-steamwoven/issues/5426): the reply asks for an expert teacher, and its own response, which the reply after the refusal follows, is a Player record (73, its twin has 72) |
 | `response-blocked` ... `jo` or `uw`, `UnsupportedOperation` or `InvalidOperation` | 48 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410): the forced join and unwait are not admitted |
 | `response-blocked` ... `gf`, `lf`, `re` or `rp` as operation 1 to 3, `UnsupportedOperation` | 73 | Defect [#5411](https://github.com/Simarglok/arcanum-steamwoven/issues/5411): operations after a final line are not admitted |
-| `response-blocked` ... `TargetUnsupported` with no operation | 25 | Defect [#5412](https://github.com/Simarglok/arcanum-steamwoven/issues/5412): a final line that is a generated insult line |
 | `response-blocked` 1000:305 | 1 | Limit of the walk: the quest reply `Q:1001` shows the record 306 behind it, which the walk leaves out when it opens a response alone; the talk itself offers it |
 | `response-not-shown` `u:12` | 5 | As the original: the repair service reply is never offered (ledger DSV1, DSV2) |
 | `effect-refused` `ReputationCommand Skipped` | 20 | Data: a reputation number the session does not hold; recorded as skipped and the talk goes on ([dialog runtime](../scripting/dialog-conversation-runtime.md)) |
