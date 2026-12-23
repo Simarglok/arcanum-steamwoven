@@ -703,4 +703,5 @@ taken back there; ours slides to the tile plus the offset and takes all of it ba
 
 ARC-RENDER-5382 (2026-12-23, 0x43B390 read again for WO5, F1): the draw computes one anchor per object, the tile's screen point plus (40, 20) plus fields 3 and 4, and gives it to
 the underlays (field 8) and the background and foreground lists (fields 7 and 6) alike, so eye candy slides with a walking body. Steamwoven: `AreaAiMovers.StandOf` is that anchor for an NPC
-the AI walks, `AreaCompanionGroup.StandOf` for a companion. The walking hero's parts still stand on its committed cell ([#5421](https://github.com/Simarglok/arcanum-steamwoven/issues/5421)).
+the AI walks, `AreaCompanionGroup.StandOf` for a companion. For the walking hero it is the grid actor's placement
+(ARC-RENDER-5421): the hero is an object like any other in 0x43B390, so its parts take the placement's cell, offsets and ranks, and are placed again after the frame's step, which follows the eye candy step.

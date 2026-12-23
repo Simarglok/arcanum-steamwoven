@@ -551,7 +551,7 @@ anchor (`AreaAiMover.CellAt`; the walk update re-bases the object there through 
 half-step, while the goal machine holds the destination cell from the start of the step. ARC-RENDER-5144: an AI-walked NPC
 keeps its map data's own offset only while its first walk goes straight; the first turn and the walk's end drop it (`AreaAiMover.Rest`, ledger WO1 to WO4), so it is drawn and lit at its tile's centre. The sample is still taken only when the view is rebuilt.
 
-Check: stage `walked-offset` (ARC-RENDER-5144; on `crematorium-lev 1`, which has three such NPCs; its second part, ARC-RENDER-5382, compares the blood on a stepping NPC with the body's anchor and order in every frame), and stage `critter-light`, part walked-npc-tint (main map by day and the Tulla interior; needs `--hero`): an NPC whose T0 cell is darker than a cell
+Check: stage `walked-offset` (ARC-RENDER-5144; on `crematorium-lev 1`, which has three such NPCs; its second part, ARC-RENDER-5382, compares the blood on a stepping NPC with the body's anchor and order in every frame, its third, ARC-RENDER-5421, the blood on the walking hero with the placement the canvas draws it at), and stage `critter-light`, part walked-npc-tint (main map by day and the Tulla interior; needs `--hero`): an NPC whose T0 cell is darker than a cell
 near it is stood on that cell; the colour the canvas draws must equal the body rule there, be lighter than the cached T0 colour, and carry the
 carried-light-free weight. On main it fails, on this branch it passes. `ARC_WALKED_TINT_CAPTURE` keeps the two frames, `ARC_WALKED_TINT_TIMING=1` the
 timing.
