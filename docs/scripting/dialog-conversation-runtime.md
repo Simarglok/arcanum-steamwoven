@@ -367,8 +367,11 @@ the PC and the item name) recorded in field order, so the field's other actions 
 - **Port.** `Execute(TakeItemCommand)` answers Applied or Rejected; a rejection fails the conversation (`CommandRejected`) and a throwing port is `CommandIndeterminate`. `SessionDialogItemTakePort` finds the
   first hero item of that name (starting kit, then taken items, then made items) and moves it with `GameSessionOwner.GiveItemToNpc` and the host's insert check; the viewer accepts every item for the NPC
   (`AreaInventoryHost.TakeItemDialogPort`, wired with a session hero and the inventory wiring).
-- **Nobody holds it.** The action does nothing and is Applied, as in the source (an item the story promised, or one the PC already gave). A follower holding it (and the PC not) is Rejected, because the
-  session has no move from one NPC's list to another's; when the NPC is itself the first follower holding it, nothing moves and the result is Applied.
+- **Nobody holds it.** The action does nothing and is Applied, as in the source (an item the story promised, or one the PC already gave).
+- **A follower holds it (ARC-SCRIPT-5456, [TK5](../research/ledger/scripts.md#dialog-item-hand-over-arc-dev-199)).** When the PC has none, the first direct follower that holds one hands over the first such item of its list,
+  worn or not, through `GameSessionOwner.HandItemBetweenNpcs`: the recipient's transfer script, the no-drop and insert checks, the move into the NPC's pack, then wield off, remove item and insert item. The `IN` and `NI`
+  conditions and the action ask one search (`SessionDialogItemHoldPort.FirstFollowerHolding`), so they agree on the holder. When the NPC is itself that follower, nothing moves and the result is Applied. A follower's
+  move that is refused or declined takes the same fallback as the hero's (next item): a summoned follower's items carry the no-drop flag (ledger SUM3), so talks can reach it.
 - **Refused hand-over (ARC-DEV-238).** When the host's insert check refuses the move, the source's fallback runs (TK2, in both rule modes): an NPC the PC leads has the item laid on its cell, any other NPC destroys it (`GameSessionOwner.SettleRefusedHandover`); both are Applied. A leader cell the host cannot give, or an item whose removal needs an event the session does not run, is Rejected. The viewer's NPC insert check accepts everything, so its talks do not reach it.
 - **Limits.** The three hero lists
   stand for the original's single one, so the order of the search is an approximation. A refusal of the move (an unknown NPC, a script or item effect the session cannot run, a full list) is a

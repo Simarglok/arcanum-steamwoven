@@ -502,6 +502,7 @@ src/Arcanum.Session/GameSessionNpcEffects.cs,Count,pending,
 src/Arcanum.Session/GameSessionNpcEffects.cs,RemoveAllNpcEffects,pending,
 src/Arcanum.Session/GameSessionNpcEffects.cs,RemoveNpcEffect,pending,
 src/Arcanum.Session/GameSessionNpcEffects.cs,RemoveNpcEffectsCausedBy,pending,
+src/Arcanum.Session/GameSessionNpcHandOver.cs,HandItemBetweenNpcs,exempt,host
 src/Arcanum.Session/GameSessionNpcInventory.cs,AddItemToNpc,pending,
 src/Arcanum.Session/GameSessionNpcInventory.cs,RemoveItemFromNpc,pending,
 src/Arcanum.Session/GameSessionNpcObjectStrike.cs,AttackObjectByNpc,exempt,reference
@@ -591,6 +592,7 @@ src/Arcanum.Session/GameSessionTransformedItems.cs,TransformPlacedItem,pending,
 src/Arcanum.Session/GameSessionTraps.cs,RollHeroSpotTrap,pending,
 src/Arcanum.Session/GameSessionTraps.cs,RollNpcSpotTrap,exempt,host
 src/Arcanum.Session/GameSessionWear.cs,ApplyAttackWear,pending,
+src/Arcanum.Session/SessionDialogItemHoldPort.cs,FirstFollowerHolding,exempt,host
 src/Arcanum.Session/SessionSpellCaster.cs,ArriveMissile,pending,
 src/Arcanum.Session/SessionSpellCaster.cs,ChargeBegin,pending,
 src/Arcanum.Session/SessionSpellCaster.cs,DropQueued,pending,
