@@ -129,7 +129,8 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
         beforeHomes?.Invoke();
         foreach (var companion in group.Companions) live.AttachHome(session, companion.Entity, companion.Template.Home.RuntimeMap);
         group.Removed = live.Removed;
-        group.KnownTraps = () => live.KnownTraps(grid.Chart);
+        var chart = grid.Chart;
+        group.KnownTraps = () => live.KnownTraps(chart);
         group.Dead = live.CritterDead;
         group.HeldByAi = live.HeldByAi;
         group.PaceOf = live.PaceOf;

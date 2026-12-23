@@ -42,7 +42,10 @@ public sealed record AreaTrapCells(IReadOnlySet<CellCoord> PcSide, IReadOnlySet<
 /// </summary>
 public sealed class AreaKnownTraps
 {
-    private (GameSessionOwner Session, SessionTrapStamp Stamp, AreaObjectTargets? Targets, int Map, AreaTrapCells Cells)? _known;
+    // Whose traps were read is held weakly: this cache must not keep a replaced session or a retired map (its rows and portals) alive.
+    private readonly WeakReference<GameSessionOwner?> _session = new(null);
+    private readonly WeakReference<AreaObjectTargets?> _targets = new(null);
+    private (SessionTrapStamp Stamp, bool Targets, int Map, AreaTrapCells Cells)? _known;
     private (AreaTrapCells World, AreaChart Chart, AreaTrapCells Cells)? _charted;
 
     /// <summary>How often the traps were read from the session (a test counts it).</summary>
@@ -54,14 +57,17 @@ public sealed class AreaKnownTraps
     {
         if (session is null || map < 1) return AreaTrapCells.None;
         var stamp = session.TrapStamp;
-        if (_known is { } known && ReferenceEquals(known.Session, session) && known.Stamp == stamp && ReferenceEquals(known.Targets, targets) && known.Map == map) return known.Cells;
+        if (_known is { } known && known.Stamp == stamp && known.Map == map && _session.TryGetTarget(out var of) && ReferenceEquals(of, session)
+            && known.Targets == (targets is not null) && (targets is null || _targets.TryGetTarget(out var from) && ReferenceEquals(from, targets))) return known.Cells;
         Reads++;
         var id = new SessionMapId(map);
         // A tile with a trap object of the map takes no marker (IA13), so the map's own come first.
         var cells = AreaTrapCells.Of((targets?.StandingTraps(session) ?? [])
             .Concat(session.QueryScriptTrapMarkers(id).Select(marker => (marker.Cell, session.TrapFlags(new(id, marker.Entity), 0)))));
         if (_known is { } before && before.Map == map && before.Cells.Same(cells)) cells = before.Cells;
-        _known = (session, stamp, targets, map, cells);
+        _session.SetTarget(session);
+        _targets.SetTarget(targets);
+        _known = (stamp, targets is not null, map, cells);
         return cells;
     }
 
