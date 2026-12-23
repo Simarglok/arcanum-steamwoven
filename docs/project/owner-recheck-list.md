@@ -1786,3 +1786,14 @@ With HD on, the hero's doll view of the loot, steal and barter windows has the o
 | 1 | With HD on, open a container or a body and press the hero's doll button (top right). | The worn items lie on the black grid inside the brass frame, the weight lines on their plate, the two rating buttons inside the corner frames. | open |
 | 2 | Press the bag button beside it. | The hero's grid is back and none of the four frames is left. | open |
 | 3 | Do the same in a merchant's barter window. | The same as in steps 1 and 2. | open |
+
+## ARC-UI-5444 — the other party's doll frames in the loot, steal and barter windows (2026-12-23)
+
+With HD on, the doll view of the body, the victim or the merchant has the original's brass frames again: the doll's frame on its black grid and the two corner frames, black in the loot and steal windows, with the sword on red and the shield on blue in the barter window.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open a body and press the doll button under the round view. | The worn items lie on the black grid inside the brass frame; the two ratings stand in black corner frames without pictures. | open |
+| 2 | Press the bag button beside it. | The body's grid is back and none of the three frames is left. | open |
+| 3 | Do the same while pickpocketing. | The same as in steps 1 and 2. | open |
+| 4 | Do the same in a merchant's barter window. | The same frames, with a sword on a red ground in the left corner and a shield on a blue ground in the right one. | open |
