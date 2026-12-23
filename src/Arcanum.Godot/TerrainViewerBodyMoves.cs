@@ -74,7 +74,7 @@ public partial class TerrainViewerApp
             {
                 companion.Cycle.Observe(state.Action, now); drawn.Add(armed); continue;
             }
-            drawn.Add(AnimateBody(command, companion.Speaker.Row, visual, state.Action, state.Facing, now, companion.Cycle, keepT0Until: true,
+            drawn.Add(AnimateBody(command, companion.Speaker.Row, visual, state.Action, state.Facing, now, companion.Cycle, companion.Grid.Timing?.FrameMs(companion.Grid.State.Segment?.Assessment) ?? GaitTiming.HumanFixed.FrameMs(MovementGait.Walk), keepT0Until: true,
                 gait: (k, r, a, f) => NoteGaitFrame(k, r, a, f, WorldCellCoord(companionGrid)),
                 walkArt: host is not null && state.Action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? ArmedWalk(host, companion.Entity, visual) : null));
         }
@@ -144,7 +144,7 @@ public partial class TerrainViewerApp
             if (action == ActorDiagnosticAction.Idle && ArmedBody(host, npc.Entity, npc.Row, command, visual, octant, now) is { } armed) { cycle.Observe(action, now); drawn.Add(armed); continue; }
             // ARC-RENDER-5383: the original's footstep reads the object's location (0x4F0ED0, 0x41B930), the tile under the anchor (HL1), not the step's destination.
             var cell = mover.CellAt(now);
-            drawn.Add(AnimateBody(command, npc.Row, visual, action, octant, now, cycle, keepT0Until: false, gait: (k, r, a, f) => NoteGaitFrame(k, r, a, f, cell),
+            drawn.Add(AnimateBody(command, npc.Row, visual, action, octant, now, cycle, mover.FrameMs, keepT0Until: false, gait: (k, r, a, f) => NoteGaitFrame(k, r, a, f, cell),
                 walkArt: action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? ArmedWalk(host, npc.Entity, visual) : null));
         }
         return drawn.AsReadOnly();
@@ -271,10 +271,10 @@ public partial class TerrainViewerApp
 
     // One body: its gait clock, then its pose (a companion that has not moved yet keeps its T0 frame and facing, as before it joined).
     private AreaDrawCommand AnimateBody(AreaDrawCommand command, AreaObjectRecord row, AreaVisualRecord visual, ActorDiagnosticAction action,
-        int octant, long now, AreaBodyCycle cycle, bool keepT0Until, Action<AreaObjectKey, AreaObjectRecord, ActorDiagnosticAction, int>? gait = null, AreaBodyArt? walkArt = null)
+        int octant, long now, AreaBodyCycle cycle, double frameMs, bool keepT0Until, Action<AreaObjectKey, AreaObjectRecord, ActorDiagnosticAction, int>? gait = null, AreaBodyArt? walkArt = null)
     {
         if (command.Identity is not { } key || _readyArea is not { } area) return command;
-        var elapsed = cycle.Observe(action, now);
+        var frame = cycle.Observe(action, now, frameMs);
         if (keepT0Until && !cycle.Moved) return command;
         var moves = BodyMovesOf(area, visual);
         // ARC-RENDER-1485: the walk of the weapon the NPC shows (the move ARTs kept are the body's own).
@@ -283,10 +283,10 @@ public partial class TerrainViewerApp
             ? moves with { Walk = walkArt } : moves;
         // ARC-RENDER-1126 (0x4305D0): the walk or run frame the cycle is on, for the footsteps (frames 3 and 8).
         if (gait is not null && moves.Status == AreaBodyMoveStatus.Ready && drawnMoves.For(action) is { } gaitArt)
-            gait(key, row, action, AreaBodyMoveArt.CycleFrame(action == ActorDiagnosticAction.Idle ? 0 : elapsed, gaitArt.FramesPerSecond, gaitArt.FramesPerGroup));
+            gait(key, row, action, (int)(frame % gaitArt.FramesPerGroup));
         try
         {
-            var (moved, pose) = AreaBodyMoveArt.Animate(command, row, visual, drawnMoves, action, octant, elapsed, cycle.Moved);
+            var (moved, pose) = AreaBodyMoveArt.Animate(command, row, visual, drawnMoves, action, octant, frame, cycle.Moved);
             if (pose is null) return command;
             ((AreaFrameOverlay)AreaFrames()).Add(pose.Key, pose.Frame);
             if (action != ActorDiagnosticAction.Idle) { _bodyWalkDraws++; _bodyWalkFrames.Add(pose.Key); }
@@ -301,7 +301,7 @@ public partial class TerrainViewerApp
                 foreach (var known in _armedArts.Where(entry => ReferenceEquals(entry.Value.Art, walkArt)).Select(entry => entry.Key).ToArray())
                     _armedArts[known] = _armedArts[known] with { Status = AreaBodyMoveStatus.Unreadable, Art = null, Detail = error.Message };
                 GD.Print($"ARC-RENDER-1485 npc-armed-walk object={key.SourceIndex} status=Unreadable detail={error.GetType().Name} {error.Message}");
-                return AnimateBody(command, row, visual, action, octant, now, cycle, keepT0Until, gait: null, walkArt: null);
+                return AnimateBody(command, row, visual, action, octant, now, cycle, frameMs, keepT0Until, gait: null, walkArt: null);
             }
             // An ART that decodes no frame for this facing: the body keeps its T0 frame from now on.
             _bodyMoves[(visual.Entry, visual.RequestedPalette)] = moves with { Status = AreaBodyMoveStatus.Unreadable, Detail = error.Message };

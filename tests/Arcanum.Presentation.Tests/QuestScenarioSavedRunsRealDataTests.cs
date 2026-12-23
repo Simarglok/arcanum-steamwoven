@@ -186,7 +186,8 @@ public sealed class QuestScenarioSavedRunsRealDataTests
     // Plays until the talk's dialog opens (or the hero's runs end), leaves it, and answers with whom it opened.
     private static string? PlayToDialog(QuestWorld world)
     {
-        world.WaitUntil(() => world.Dialog.ConversationOpen || !world.Session.QueryGoals().RunsOf(AiSchedulerRules.Pc).Any(), 600);
+        // ARC-WORLD-5458: a speaker on its way walks at its own Speed, faster than the kit's hero (a fixed half second a tile; the viewer's runs to an object), who reaches it only where it turns: 31 s here.
+        world.WaitUntil(() => world.Dialog.ConversationOpen || !world.Session.QueryGoals().RunsOf(AiSchedulerRules.Pc).Any(), 1800);
         world.Wait(1);
         var opened = world.Dialog.ConversationOpen && world.Dialog.Flow.Speaker is { } speaker ? AreaConversationState.EntityId(speaker.Row) : null;
         if (opened is not null) Leave(world);

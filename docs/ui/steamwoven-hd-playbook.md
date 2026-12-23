@@ -144,6 +144,13 @@ Before a composite run `python3 -B tools/steamwoven_ui/socket_check.py --masters
 (ARC-DEV-4214, [TRD SWI-VER-8 and 9](steamwoven-interface-trd.md#verification)); it measures the faces of
 socketed parts only (the two lens rings' painted circle, in the masters, step folders and baked steps, is `ring_centre.py`, TRD SWI-VER-11, run by `kit_check.py`), so (a) for other layers (a `round_kit` overlay among them) and (b) stay by hand.
 
+Before the composite of a new or changed window background run
+`python3 -B tools/steamwoven_ui/painted_controls.py --masters <the candidate masters> --backdrop <its id>`
+(ARC-DEV-5356, [TRD SWI-VER-12](steamwoven-interface-trd.md#verification),
+[command](../workflow/toolchain.md#steamwoven-controls-painted-into-a-background-arc-dev-5356)): it names every button, arrow
+and tab painted into the background, which the live ones hide until they move (#5350). An empty ring, plate or
+socket is not seen by it.
+
 ## Judge only kit parts, with the overlay
 
 Before judging a look in the game, turn on the [source overlay](steamwoven-interface-trd.md#source-overlay-arc-ui-4215)
@@ -218,6 +225,18 @@ steps, minus the card) that runs `steamwoven-hd`
     The accepted image is marked with `image_archive.py mark <TASK> composite/NAME.png final`, which puts it into
     `archive/<TASK>/final/`. Nothing goes there before the OK; if a PR is already open and waits for the OK, do
     this right after the OK and before the merge.
+  - *The candidate set after the merge* (`work/<TASK>/masters*` and `baked*`, ARC-DEV-5388): leave it where it is and
+    delete nothing by hand; `./arcanum tidy --task <TASK> --apply --strict` deletes it with the folder when every
+    picture in it is, by content, in the shared `masters/` (a baked picture counts by its master). First run it without
+    `--apply`: it names each picture that is not there. For each named picture: the owner accepted it, then place it as
+    under *Accepted results* (that step was missed); the owner did not accept it, then keep it in the archive with
+    `image_archive.py add <TASK> FILE --kind master --status rejected` (`intermediate` does not pass); it is an old copy
+    of a shared master another task has replaced since, then leave the shared one alone and add the
+    old copy as `rejected` too, with `--note "replaced by <THAT TASK>"`.
+    When only a baked picture is named, `FILE` is that master, taken from where it was made. Never mark an accepted
+    picture `rejected` to pass the check. A file it calls "not recognised" is moved out of the set to
+    where it belongs, or the folder stays and the report says why. A `backup*` folder or file inside `work/<TASK>` is moved to
+    `local/steamwoven-ui/backup-pre-<TASK>/`, never deleted.
   - *Before `worker_done`*, after the end-of-task `./arcanum tidy --task <TASK> --apply --strict` when the PR
     merged, run two dry runs: `./arcanum local-sweep` and `./arcanum tidy --task <TASK>`. Report the sweep's
     last line (`LOCAL-SWEEP ...`) with every line that names the task, and the size left in `work/<TASK>` that
