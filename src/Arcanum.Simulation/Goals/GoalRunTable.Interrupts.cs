@@ -89,6 +89,19 @@ public sealed partial class GoalRunTable
     }
 
     /// <summary>
+    /// ARC-MAGIC-5467 (ledger ES10): the sweep of a player's change of map (<see cref="ClearAll"/>) that leaves the runs <paramref name="carried"/> names in the table: the original writes them to the destination's file, ends every
+    /// run and reads them back into their slots (0x422B10, 0x4230A0). The run being stepped is never carried.
+    /// </summary>
+    [OriginalFunction(0x422B10, OriginalFunctionScope.Partial)]
+    public GoalSweepResult ClearAllBut(Func<GoalRun, bool> carried)
+    {
+        ArgumentNullException.ThrowIfNull(carried);
+        if (InUseCount <= 0) return new(this, []);
+        var (table, steps) = Sweep(GoalInterruptRules.MaxLevel, run => run.Done || run.Handle.Slot == SteppingSlot || !carried(run), gameReset: false, stopAtFailure: true);
+        return new(table, steps);
+    }
+
+    /// <summary>
     /// The stepper's table-exhaustion check (its head, 0x423566, ledger GS2): when a start found no free slot, the next step interrupts every run at level 3 and clears
     /// the flag; with the flag clear nothing happens. The original's log message names the situation "ran out of animation slots": a warning with a designed recovery,
     /// so both rule settings follow it (S2's reading, goal-table.md).

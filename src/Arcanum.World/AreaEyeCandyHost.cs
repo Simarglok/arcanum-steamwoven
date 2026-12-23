@@ -318,7 +318,19 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
         return ended;
     }
 
-    /// <summary>The overlay runs are given up (a map change, a quick load, a replaced session): they end at level 6 and the hovering objects keep their offsets.</summary>
+    /// <summary>
+    /// ARC-MAGIC-5467 (ledger ES10): the hero leaves the map under the same session. The session ends the runs of everything left behind and starts the travellers' again; here only what belongs to the map goes: the one-shot sounds nobody
+    /// took (the map's close stops every voice) and the hovers' offsets (the move across maps sets both offsets of every traveller to 0).
+    /// </summary>
+    public void LeaveMap()
+    {
+        _sounds.Clear();
+        _soundCycles.Clear();
+        _hover.Clear();
+        _last = null;
+    }
+
+    /// <summary>The overlay runs are given up (a quick load, a replaced session): they end at level 6 and the hovering objects keep their offsets.</summary>
     public void LoseAll()
     {
         // ARC-MAGIC-5457: a one-shot nobody took yet belongs to the scene that ends (the map's close stops every voice, 0x41B060).

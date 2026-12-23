@@ -261,6 +261,9 @@ public partial class ViewerToolsApp
             await Drag(view.SlotCentreForSelfTest(6), new Vector2(40, 120));
             Require(session.QueryHotkeys().Entries[6].IsEmpty && !view.GhostShownForSelfTest(), "the drag off the bar emptied slot 6: " + _hotkeyNotice);
 
+            // ARC-UI-5392: the picture a drag shows on the pointer.
+            await CheckHotkeyDragPictureAsync(session, view, Frames, Require);
+
             // An item entry: its name stands in for the icon (not ready) and its count is printed.
             // A hero whose kit is all worn lends a worn piece other than the weapon for the check and wears it again after.
             var worn = session.QueryEquipment().Worn.ToDictionary(w => w.Entity, w => w.Slot, StringComparer.Ordinal);

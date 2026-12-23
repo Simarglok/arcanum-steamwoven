@@ -58,6 +58,13 @@ class WindowPartTests(unittest.TestCase):
                 self.assertTrue(any(abs(a - x) < 1.5 and abs(b - y) < 1.5 for a, b in corners), corners)
                 self.assertIn(f'foreach (var (dx, dy) in HolderDotCorners) AreaKitFixtures.Draw(canvas, scale, "{part.ident}"', source)
                 continue
+            if part.ident in ("fixture.doll_pit", "fixture.weapon_frame", "fixture.shield_frame"):  # ARC-UI-5443: drawn within a quarter unit of its cut, at the row measured on the original
+                name = "DollFrameY" if part.ident == "fixture.doll_pit" else "DollCornerY"
+                self.assertEqual(re.findall(rf'"{part.ident}", (\d+), SteamwovenKitTable\.(\w+)', source), [(str(x), name)], part.ident)
+                composer = (VIEWER.parents[1] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+                (row,) = re.findall(rf"\b{name} = ([\d.]+)f", composer)
+                self.assertLess(abs(float(row) - y), 0.25, part.ident)
+                continue
             found = re.findall(rf'"{re.escape(part.ident)}", (\d+), (\d+)', source)
             if part.ident == "fixture.schem_page":  # ARC-UI-4230: not drawn any more; the unruled sheet and its ruling are laid at its corner instead
                 self.assertEqual(found, [])

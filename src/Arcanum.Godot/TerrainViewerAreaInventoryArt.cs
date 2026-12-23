@@ -57,7 +57,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The item art reader of the current module (ARC-UI-051 drawing, ARC-UI-055 sizes), opened on first use; null without a game
     /// folder (the synthetic self-tests) or when its content stack does not open.</summary>
-    private AreaItemIcons? InventoryItemIcons()
+    private protected AreaItemIcons? InventoryItemIcons()
     {
         var module = _arguments?.ModulePath;
         if (_inventoryItemIconsRead && module == _inventoryItemIconsModule) return _inventoryItemIcons;
@@ -112,7 +112,7 @@ public partial class TerrainViewerApp
     /// <summary>An item's inventory art (field 0x5D, IW22), read once per item and session; null when its fields or art do not read.
     /// ARC-UI-052: a looted holder's item too (its kind from the open window's grid). ARC-UI-069: the opening shop's barter window's items are
     /// its session's.</summary>
-    private Texture2D? InventoryItemArt(string item)
+    private protected Texture2D? InventoryItemArt(string item)
     {
         var shown = _barterInShop && BarterOpen ? _barterSession : _areaSession;
         if (shown is not { } session || InventoryItemIcons() is not { } icons) return null;

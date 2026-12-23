@@ -1,4 +1,5 @@
 using Arcanum.Presentation.Hud;
+using Arcanum.Simulation.Hotkeys;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Presentation.Tests;
@@ -24,6 +25,22 @@ public sealed class HotkeyBarTests
         Assert.IsNull(HotkeyBarRules.EntryAt(198, 477), "below the band");
         Assert.IsNull(HotkeyBarRules.EntryAt(192, 460), "left of the band");
         Assert.AreEqual(10, HotkeyBarRules.SlotX.Count);
+    }
+
+    // ARC-UI-5392 (HK15, 0x57E5D0 -> 0x573630): the picture on the pointer, by hand from the ledger.
+    [TestMethod]
+    public void A_dragged_item_shows_its_inventory_art_at_2_2_and_other_entries_their_icon()
+    {
+        var sizes = new Dictionary<string, (float, float)> { ["type icon"] = (64, 64), ["armour art"] = (92, 124), ["ring art"] = (28, 30), ["skill icon"] = (32, 32) };
+        (string?, (float, float)) Drag(HotkeyEntry entry, string? icon, string? art) => HotkeyBarRules.DragPicture(entry, icon, item => item == "armour" ? art : null, picture => sizes[picture]);
+        Assert.IsFalse(HotkeyBarRules.ItemShowsInventoryArt(92, 124), "the slot shows the armour's type icon");
+        Assert.AreEqual(("armour art", (2f, 2f)), Drag(HotkeyEntry.ForItem("armour"), "type icon", "armour art"), "an item larger than a slot");
+        Assert.AreEqual(("ring art", (2f, 2f)), Drag(HotkeyEntry.ForItem("armour"), "ring art", "ring art"), "an item that fits the slot");
+        Assert.AreEqual(("type icon", (2f, 2f)), Drag(HotkeyEntry.ForItem("armour"), "type icon", null), "its art does not read");
+        Assert.AreEqual(("skill icon", (16f, 16f)), Drag(HotkeyEntry.ForSkill(SkillBarButton.Prowling), "skill icon", "armour art"));
+        Assert.AreEqual(("skill icon", (16f, 16f)), Drag(HotkeyEntry.ForSpell(3), "skill icon", "armour art"));
+        Assert.AreEqual(("skill icon", (16f, 16f)), Drag(HotkeyEntry.ForItemSpell("armour", 3), "skill icon", "armour art"), "an item's spell shows the spell's icon");
+        Assert.IsNull(Drag(HotkeyEntry.ForSpell(3), null, null).Item1);
     }
 
     [TestMethod]
