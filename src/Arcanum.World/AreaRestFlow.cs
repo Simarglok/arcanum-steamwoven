@@ -118,13 +118,14 @@ public sealed class AreaRestFlow(IAreaRestLive live, AreaBedOccupancy occupancy)
         live.Opened(run, bed);
     }
 
-    /// <summary>A click on a length (SWB8): the first step is due 50 ms later; the screen fades out once per rest; event 29 runs on the followers, then the sleeper's maintained spells end (UE6).</summary>
+    /// <summary>A click on a length (SWB8): the first step is due 50 ms later, but not before the screen is black (ARC-UI-5434, VJ8); the screen fades out once per rest; event 29 runs on the followers, then the sleeper's maintained spells end (UE6).</summary>
     public void Press(int button)
     {
         if (!live.WindowOpen || Run is not { } run || live.Session is not { } session || !ReferenceEquals(Session, session)) return;
         if (!run.Press(button, live.NowMs)) return;
         Presses++;
         if (!Dark) { Dark = true; Fade.Out(live.NowMs); }
+        if (Fade.EndMs is { } black) run.HoldUntil(black);
         live.LeaderSleeping();
         var spellsEnded = live.EndMaintainedSpells();
         live.PressedButton(button, run, spellsEnded);

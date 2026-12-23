@@ -25,7 +25,7 @@ Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger SWB1–SWB13](.
   `mes\sleepUI.mes` (entries 0..7, the wait window's 12..18, the messages 9, 11 and 20; the project's English text when the file does not read,
   [`AreaRestTexts`](../../src/Arcanum.World/AreaRest.cs)).
 - **Press** (SWB8, [`AreaRestRun.Press`](../../src/Arcanum.World/AreaRest.cs)): the pending step is removed and the first is due 50 ms of real time
-  later; the buttons **stay** (the handler hides nothing) and a press during a rest restarts it: the pending step is removed and re-added, event 29 and the maintained-spell ending run again; once per rest the screen fades to black (2.0 s in 48 steps, `AreaRestFade`) and the hourly light apply is held
+  later, but not before the screen is black (`AreaRestRun.HoldUntil`, ARC-UI-5434: the original's fade is a blocking call inside the press, VJ8), so a second press during the fade waits for its end too and one under the black screen its 50 ms; the buttons **stay** (the handler hides nothing) and a press during a rest restarts it: the pending step is removed and re-added, event 29 and the maintained-spell ending run again; once per rest the screen fades to black (2.0 s in 48 steps, `AreaRestFade`) and the hourly light apply is held
   until the stop; script event 29 (leader sleeping) runs on the hero's followers
   ([`AreaUseScriptHost.RunLeaderSleeping`](../../src/Arcanum.World/AreaUseScripts.cs), the heartbeat admission set, its answer decides nothing); then **the sleeper's maintained spells end**
   (ARC-MAGIC-1161, ledger UE6; the ending is queued by the press and told by the next frame pass of the cast host, before the first step is due: `SessionSpellCaster.EndMaintainedSpells` for the hero, 0x457450, so every run the hero is the source of ends but technology runs and item-trigger runs with no maintenance period; the
@@ -37,7 +37,8 @@ Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger SWB1–SWB13](.
   until 07:00 and until 20:00 stop at the first step whose hour matches; until healed stops when hit-point damage is gone (fatigue damage is
   not looked at, and the unconscious state is not tested). A step that goes on is due 200 ms later.
 - **Stop** (SWB11, SWB12): the key, another window's key, a changed session or the end of the rest removes the pending step, applies the current
-  hour's light at once, fades the screen in and closes the window. Only the Esc menu pauses; the steps go on behind it. Nothing in the window
+  hour's light at once, fades the screen in and closes the window. Only the Esc menu pauses; the steps go on behind it.
+  A rest closed during the fade-out passes no hour and fades in from the cover it had reached. Nothing in the window
   reads damage or hostile arrivals (SWB13).
   PROJECT (ARC-UI-1548, [issue #1548](https://github.com/Simarglok/arcanum-steamwoven/issues/1548)): the sleep mode's leave step on the interface stack
   stops the rest itself (pending step, bed, fade, light), so any leave of the mode, not only the viewer's close routine, ends a running rest.
@@ -142,12 +143,22 @@ switch wakes a sleeper only when it is farther than its radius from the *current
 - The exit gate's NPC scan uses an approximated view rectangle (`AreaAiHost.CombatThreats`); the original's is the game view's size.
 - A town-map sector whose town-map files are not read yet (or cannot be) gets a notice, not message 20; the viewer cannot decide it (SWB3).
 - No step runs under the death cover (the frame is frozen); the pending step waits. The animated-light push is also held during a rest.
-- The chain is the window's own deadline (50 ms, then 200 ms), not an entry of the session's event queue, which has no real-time kind.
+- The chain is the window's own deadline (50 ms or the end of the fade-out, then 200 ms), not an entry of the session's event queue, which has no real-time kind.
 - **The window's look (ARC-UI-1363)** is the original's: art 565 at (573, 42) of its own size, a push button of art 293 and a line of `sleepUI.mes` (font art 229, white) for each length, as the build
   0x57B4F0 lays them out (below). Not compared with the original's picture yet ([owner re-check list](../project/owner-recheck-list.md#arc-ui-1363--the-sleep-and-wait-window-in-the-originals-look-2026-11-13)).
-  PROJECT: a button takes the pointer on its art's rectangle, not its opaque pixels; the controller's focus row is drawn lit; a press hides nothing, as the handler 0x57B710 (ARC-UI-1511, [issue #1511](https://github.com/Simarglok/arcanum-steamwoven/issues/1511)): the buttons and their lines stay, and a second press restarts the rest; the fade
-  covers the game view under the windows and the bars, where the original blackens the whole screen ([VJ8](../research/ledger/npc-ai.md#partial-rows-by-risk-goals-and-time-slice-4-arc-res-5425), [issue #5434](https://github.com/Simarglok/arcanum-steamwoven/issues/5434)); the first step (50 ms) also comes before the 2 s fade is done, so a rest of up to 8 hours never gets black, where the original is black before the first hour (VJG2, same issue). Until the window's art has read (in the background after the map opens) and in a run with no game
+  PROJECT: a button takes the pointer on its art's rectangle, not its opaque pixels; the controller's focus row is drawn lit; a press hides nothing, as the handler 0x57B710 (ARC-UI-1511, [issue #1511](https://github.com/Simarglok/arcanum-steamwoven/issues/1511)): the buttons and their lines stay, and a second press restarts the rest. Until the window's art has read (in the background after the map opens) and in a run with no game
   folder, the plain project panel stands in with the same buttons.
+
+## The cover (ARC-UI-5434)
+
+The original's fade (0x57B9E0, 0x57BA70 with 0x4BDFA0) ramps the display's gamma, so the whole screen goes black: the game view, the bars, the rest window with its buttons and the pointer
+([VJ8](../research/ledger/npc-ai.md#partial-rows-by-risk-goals-and-time-slice-4-arc-res-5425)). Here a black cover on canvas layer 6 lies over the windows (4) and the bars (5) and under the death screen (7). It takes no pointer:
+a press on a length and the closing keys work under it. The cover is black before the first hour passes and until the rest ends; the current hour's light is applied in the frame the fade-in starts, so its jump is not seen.
+The gamepad's prompt line dims with the cover, and a save's picture is taken without it.
+
+PROJECT: the fades last 2 s in both modes (PD9), where the original's flash by; the game's clock runs at its usual rate during the fade-out. The pointer is the system's and cannot be dimmed: it goes when the cover is
+black and is back with the first step of the fade-in. The Esc menu, the save list and the palette stand above the cover: while one is up, the rest window is on layer 2 and the cover on 3. Diagnostic overlays, the bug
+report, the quit question and movies are above it as well.
 
 ## The window's look (ARC-UI-1363, ledger SZ13, SWB6, SWB7)
 
@@ -165,5 +176,5 @@ Code: [`AreaRest`](../../src/Arcanum.World/AreaRest.cs) (rules, run, fade, texts
 [`TerrainViewerAreaSleep`](../../src/Arcanum.Godot/TerrainViewerAreaSleep.cs) (opening, keys, steps, the light hold, the bar button).
 Tests: [`AreaRestTests`](../../tests/Arcanum.World.Tests/AreaRestTests.cs); the native smoke `ARC-WORLD-1160 native-smoke sleep PASS` (stage
 `sleep`, [`TerrainViewerAreaSleepSmoke`](../../tools/terrain-viewer/Godot/TerrainViewerAreaSleepSmoke.cs)): in the wilderness sector 1384,239 the
-sleep window and its eight game-text labels, the exact hour jump and heal of a one-hour rest, until healed 200 ms apart, until morning at hour 7, the
+sleep window and its eight game-text labels, the cover over the window and the bars and under the Esc menu, the exact hour jump and heal of a one-hour rest once the screen is black, until healed 200 ms apart, until morning at hour 7, the
 toggle and the cover; at the Crash Site start (a town-map sector with the marker) the wait window with no heal.

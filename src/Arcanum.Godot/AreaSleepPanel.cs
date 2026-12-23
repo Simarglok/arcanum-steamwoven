@@ -4,14 +4,19 @@ namespace Arcanum.TerrainViewer;
 
 /// <summary>
 /// The sleep and wait window (mode 6, <see cref="Arcanum.World.AreaRestRules"/>): one button for each length of the rest (eight, seven in the wait window) with the
-/// labels of the game's <c>sleepUI.mes</c> (the project's English text when it does not read), and the screen fade the rest starts (a black cover under the windows and the bars). ARC-UI-1363: the window is
+/// labels of the game's <c>sleepUI.mes</c> (the project's English text when it does not read), and the screen fade the rest starts (a black cover over the game view, the windows and the bars, ARC-UI-5434). ARC-UI-1363: the window is
 /// drawn in the original's look (<see cref="AreaSleepView"/>: art 565 at (573, 42), buttons of art 293, font art 229) once its art has read; until then (and in the self-test, which has no game folder)
 /// a plain project panel stands in with the same buttons. The window takes no keys of its own (S, a window key or Escape come through the game's global keys). A press hides nothing (the original's
 /// handler, 0x57B710): the buttons stay, a second press restarts the rest, and the window stays until the rest ends.
 /// </summary>
 public partial class AreaSleepPanel : CanvasLayer
 {
-    private CanvasLayer _fadeLayer = null!;
+    /// <summary>The window's layer, and the cover's: over the windows (4) and the bars (5), as the original's display gamma (0x57B9E0) blackens them, and under the death screen (7).</summary>
+    internal const int WindowLayer = 4, CoverLayer = 6;
+    /// <summary>PROJECT: while the Esc menu, the save list or the palette is up, the window and its cover stand under it (the menu and the list are on layer 4).</summary>
+    internal const int WindowLayerUnderMenu = 2, CoverLayerUnderMenu = 3;
+
+    internal CanvasLayer _fadeLayer = null!;
     internal ColorRect _fade = null!;
     private PanelContainer _panel = null!;
     private Label _title = null!;
@@ -32,9 +37,8 @@ public partial class AreaSleepPanel : CanvasLayer
 
     public override void _Ready()
     {
-        Layer = 4;
-        // The cover sits under the windows (4) and the bars (5): it darkens the game view only.
-        _fadeLayer = new CanvasLayer { Layer = 3 };
+        Layer = WindowLayer;
+        _fadeLayer = new CanvasLayer { Name = "SleepCover", Layer = CoverLayer };
         _fade = new ColorRect { Color = new Color(0, 0, 0, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
         _fade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _fadeLayer.AddChild(_fade);
@@ -106,6 +110,16 @@ public partial class AreaSleepPanel : CanvasLayer
     {
         _fade.Color = new Color(0, 0, 0, (float)Math.Clamp(alpha, 0, 1));
         _fadeLayer.Visible = alpha > 0;
+    }
+
+    /// <summary>The cover's alpha as drawn: 0 clear, 1 black.</summary>
+    public float Cover => _fadeLayer.Visible ? _fade.Color.A : 0;
+
+    /// <summary>Puts the window and its cover under an open menu, or back.</summary>
+    public void SetUnderMenu(bool under)
+    {
+        Layer = under ? WindowLayerUnderMenu : WindowLayer;
+        _fadeLayer.Layer = under ? CoverLayerUnderMenu : CoverLayer;
     }
 
     /// <summary>Controller confirm: the focused button.</summary>
