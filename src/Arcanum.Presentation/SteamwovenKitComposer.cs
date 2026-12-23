@@ -575,6 +575,21 @@ public static class SteamwovenKitTable
         [677] = new("plate.totaldefens", 300, 258, EveryState: true),
     };
 
+    /// <summary>
+    /// ARC-UI-5240 (#3305): the hot key bar's lamp, unlit (182) and lit (183): the plate part and its master size. A lamp has no pressed or hover look.
+    /// The lens stands on the centre of the socket of the round housing <see cref="LampHousing"/> (<see cref="SteamwovenKitComposer.LampSocketCentre"/>).
+    /// </summary>
+    public static IReadOnlyDictionary<int, SteamwovenKitFlatSpec> LampFaces { get; } = new Dictionary<int, SteamwovenKitFlatSpec>
+    {
+        [182] = new("plate.hktshoff", 48, 48),
+        [183] = new("plate.hktshon", 48, 48),
+    };
+
+    /// <summary>ARC-UI-5240: the lamp's housing, a layer of the bottom strip, its master size and the centre of its socket in master px (the circle of the metal's inner edge, <c>tools/steamwoven_ui/lamp_socket.py measure</c>):
+    /// 1.51 units right of and 0.83 below the centre of the original's lamp.</summary>
+    public const string LampHousing = "hardware.hud_gem";
+    public const double LampHousingWidth = 138, LampHousingHeight = 144, LampSocketX = 64.23, LampSocketY = 72.58;
+
     /// <summary>The glyph part of the bar button <paramref name="button"/> showing <paramref name="art"/>, or null when the art has none.</summary>
     public static string? GlyphOf(AreaBarButton? button, int art) =>
         ButtonGlyphs.TryGetValue(art, out var glyph) ? glyph : button is { } b && SharedArtGlyphs.TryGetValue(b, out glyph) ? glyph : null;
@@ -942,6 +957,29 @@ public static class SteamwovenKitComposer
     public static SteamwovenKitFace? FlatFace(SteamwovenKitSet set, int art) =>
         SteamwovenKitTable.FlatFaces.TryGetValue(art, out var spec) && Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) is { } idle && Faces(set, spec.Part, idle) is var faces
         && (!spec.EveryState || faces is { Pressed: not null, Hover: not null }) ? faces : null;
+
+    /// <summary>ARC-UI-5240: the centre of the lamp's socket in window pixels, in the housing as the kit's bottom strip draws it (its rectangle is rounded to whole pixels, so the units alone would miss it by up to half a pixel), or null without
+    /// a housing in <paramref name="strip"/>.</summary>
+    public static (double X, double Y)? LampSocketCentre(SteamwovenKitStripPlan? strip)
+    {
+        foreach (var layer in strip?.Layers ?? [])
+            if (layer.PartId == SteamwovenKitTable.LampHousing)
+                return (layer.Rect.X + SteamwovenKitTable.LampSocketX / SteamwovenKitTable.LampHousingWidth * layer.Rect.Width, layer.Rect.Y + SteamwovenKitTable.LampSocketY / SteamwovenKitTable.LampHousingHeight * layer.Rect.Height);
+        return null;
+    }
+
+    /// <summary>ARC-UI-5240: the lamp's face for <paramref name="art"/> (<see cref="SteamwovenKitTable.LampFaces"/>), or null when the set lacks either lens at its size: the two stand at one place, so they are the kit's together or not at all.</summary>
+    public static SteamwovenKitPart? LampFace(SteamwovenKitSet set, int art)
+    {
+        if (!SteamwovenKitTable.LampFaces.TryGetValue(art, out var wanted)) return null;
+        SteamwovenKitPart? shown = null;
+        foreach (var spec in SteamwovenKitTable.LampFaces.Values)
+        {
+            if (Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) is not { } part) return null;
+            if (spec == wanted) shown = part;
+        }
+        return shown;
+    }
 
     /// <summary>ARC-DEV-3475: the pressed or hover part <paramref name="id"/> at <paramref name="idle"/>'s size, else null. An absent one is no skip (not every face has both states; the idle face is the design), one of another size is logged.</summary>
     private static SteamwovenKitPart? StateOf(SteamwovenKitSet set, string id, SteamwovenKitPart idle)
