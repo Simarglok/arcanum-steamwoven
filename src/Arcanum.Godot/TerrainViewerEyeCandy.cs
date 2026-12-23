@@ -291,7 +291,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// ARC-RENDER-5382 (0x43B390, ledger WO5): the anchor an eye candy shares with its object's body: the cell and the pixel offsets there. A companion's is what its walk has left inside its committed cell, an NPC's the AI
+    /// ARC-RENDER-5382 (0x43B390, ledger WO5): the anchor an eye candy shares with its object's body: the cell and the pixel offsets there. A companion's is its pose's (<see cref="AreaCompanionGroup.StandOf"/>), an NPC's the AI
     /// moved its mover's (<see cref="AreaAiMovers.StandOf"/>), both with the map data's offset the body is drawn at; an NPC that never moved has that offset alone, a container, scenery or trap its art offsets
     /// (<see cref="EyeCandyObjectOffset"/>). The hero's parts stand on its committed cell. <c>Carried</c> is the offset a critter's body
     /// is ranked by away from its map cell (without what a step has left).
@@ -301,12 +301,8 @@ public partial class TerrainViewerApp
         if (obj == SessionSpellCaster.Hero) return (cell, 0, 0, (0, 0));
         var row = _spellCastMap?.Row(obj);
         var map = row is { Type: 16 } ? new AreaAiNpc(obj, row, default).MapOffset : (X: 0, Y: 0);
-        if (row is not null && _areaCompanions?.Companions.FirstOrDefault(c => c.Key == row.Key) is { } companion)
-        {
-            var state = companion.Grid.State;
-            var step = AreaCritterLights.StepOffset(state.Anchor.U, state.Anchor.V, state.CommittedCell);
-            return (cell, step.X + map.X, step.Y + map.Y, map);
-        }
+        if (row is not null && _areaCompanions?.StandOf(row.Key, map) is { } led)
+            return (new CellCoord(checked((int)led.CellX), checked((int)led.CellY)), led.OffsetX, led.OffsetY, map);
         if (AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, owner) && ai.Movers.StandOf(obj, ai.NowMs) is { } moved)
             return (new CellCoord(checked((int)moved.CellX), checked((int)moved.CellY)), moved.OffsetX, moved.OffsetY, ai.Movers.Of(obj)!.Rest);
         if (row is { Type: 16 } && row.WorldX == cell.X && row.WorldY == cell.Y) return (cell, map.X, map.Y, map);
