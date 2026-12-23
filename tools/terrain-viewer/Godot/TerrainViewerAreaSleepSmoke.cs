@@ -12,7 +12,7 @@ public partial class ViewerToolsApp
     // opens the ground window (eight buttons, texts from sleepUI.mes when it reads); a press keeps the buttons and fades the screen out (a second press restarts the chain, the fade goes on); the first step comes when the screen is black (ARC-UI-5434) and jumps the clock by exactly an hour; the
     // one-hour rest ends there and the screen fades back in. Until healed goes on step by step (200 ms apart) while the hero has hit-point damage and stops when it is gone; until morning stops at the hour 7 after the
     // number of steps the clock's hour says; the key toggles the window (a second open closes it); a refused open (the dead hero) leaves nothing. ARC_AREA_SLEEP_CAPTURE names a folder for screenshots of the window
-    // (open, after the press with the fade half way) for the graphics report. The clock and the hero's damage stay where the rests leave them (the stage runs in its own process).
+    // (open, after the press, with the fade half way, at the end of a one-hour rest, black, and under the Esc menu) for the graphics report. The clock and the hero's damage stay where the rests leave them (the stage runs in its own process).
     private async Task RunAreaSleepSmokeAsync()
     {
         if (_areaSession is not { } session || session.QueryHero() is null || !SleepActive || session.QueryHeroLife() is null)
@@ -145,6 +145,7 @@ public partial class ViewerToolsApp
         Require(wait ? HpDamage() == hpBefore && FatigueDamage() <= fatigueBefore : HpDamage() < hpBefore && FatigueDamage() < fatigueBefore, $"the step {(wait ? "left the hit points alone in the wait window (the game's own fatigue recovery fires inside the jump)" : "healed the hero")}: hit-point damage {hpBefore} -> {HpDamage()}, fatigue {fatigueBefore} -> {FatigueDamage()}");
         Require(!SleepOpenForSelfTest && RestForSelfTest is null, "a one-hour rest ends at its first step and the window closes");
         Require(RestLogForSelfTest.Count == 1 && RestLogForSelfTest[0].EndsWith("end=Done", StringComparison.Ordinal), "one step, ended Done: " + string.Join(" | ", RestLogForSelfTest));
+        await Shot("one-hour-end");
         Require(_sleepPanel!.FadeForSelfTest() == 1, "a one-hour rest ends in black and fades in from there");
         Tick(host + AreaRestFade.DurationMs + 100);
         Require(_sleepPanel!.FadeForSelfTest() == 0 && !_restFade.Visible(), "the screen is clear again after the fade-in");
