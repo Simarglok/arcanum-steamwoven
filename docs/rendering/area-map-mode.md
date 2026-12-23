@@ -1057,7 +1057,7 @@ On the start map (runtime map 1, `arcanum1-024-fixed` installed, the map the wor
   It refuses on another map ("only on the start map"; in [debug mode](#debug-mode-arc-dev-050) it opens there too), in
   combat mode, while the actor is between cells, and until the module's world-map data have loaded (in the background,
   once per module). A press of W or the Map button during that read is kept, one at a time, and opens the map when the read
-  ends (ARC-UI-5405, `WorldMapPress`); another window, a dialog, the menu, a target mode, combat mode or a change of session
+  has ended and the hero stands (a walk under way or begun meanwhile ends first; ARC-UI-5405, `WorldMapPress`); another window, a dialog, the menu, a target mode, combat mode or a change of session
   or map forgets it, and a read that ended badly refuses as before.
 - **What it shows.** It shows the project's own 500 × 500 picture of the start map. The picture is drawn from its terrain:
   one pixel for 4 × 4 sectors, coloured by terrain type, darker where travel is blocked, and brighter where a blocked type
