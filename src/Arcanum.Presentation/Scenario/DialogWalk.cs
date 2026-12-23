@@ -58,7 +58,8 @@ public static class DialogWalk
         ], totals.Rows, findings);
     }
 
-    private const string RecordStops = "record-stops", ResponseBlocked = "response-blocked", ResponseTargetStops = "response-target-stops", ResponseNotShown = "response-not-shown", ResponseStops = "response-stops", ResponseAlone = "response-without-record",
+    internal const string ResponseBlocked = "response-blocked", ResponseTargetStops = "response-target-stops";
+    private const string RecordStops = "record-stops", ResponseNotShown = "response-not-shown", ResponseStops = "response-stops", ResponseAlone = "response-without-record",
         EffectRefused = "effect-refused", ScriptRefused = "script-refused", Watchdog = "watchdog", StepLimit = "step-limit";
     private static readonly string[] Kinds = [RecordStops, ResponseBlocked, ResponseTargetStops, ResponseNotShown, ResponseStops, ResponseAlone, EffectRefused, ScriptRefused, Watchdog, StepLimit];
 
