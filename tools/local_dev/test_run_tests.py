@@ -81,7 +81,7 @@ class RunTestsTests(unittest.TestCase):
             tree = ast.parse((run_tests.ROOT / f"{name.replace('.', '/')}.py").read_text(encoding="utf-8"))
             written = [f"{name}.{group.name}.{test.name}" for group in tree.body if isinstance(group, ast.ClassDef)
                        for test in group.body if isinstance(test, ast.FunctionDef) and test.name.startswith("test")]
-            dealt = run_tests.units([name])
+            dealt = run_tests.parts_of(name)
             self.assertEqual(sorted(written), sorted(test for _, tests in dealt for test in tests), name)
             self.assertEqual(len(dealt), parts)
             stale = set(run_tests.SLOW_TESTS) - {test.rsplit(".", 1)[1] for test in written}
@@ -104,7 +104,7 @@ class RunTestsTests(unittest.TestCase):
 
     def test_a_split_module_that_does_not_load_runs_whole(self) -> None:
         with mock.patch.dict(run_tests.SPLIT_MODULES, {"tools.local_dev.test_no_such_module": 3}):
-            self.assertEqual(run_tests.units(["tools.local_dev.test_no_such_module"]), [("tools.local_dev.test_no_such_module", [])])
+            self.assertEqual(run_tests.parts_of("tools.local_dev.test_no_such_module"), [("tools.local_dev.test_no_such_module", [])])
 
     def test_the_parts_of_a_module_count_as_one_and_each_must_run_all_its_tests(self) -> None:
         with mock.patch.dict(run_tests.SPLIT_MODULES, {"tools.local_dev.test_menubar": 2}):

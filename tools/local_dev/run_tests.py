@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
 import hashlib
+from itertools import chain
 import os
 from pathlib import Path
 import re
@@ -57,10 +58,11 @@ HD_FONT_MODULE = "tools.hd_font.test_hd_font"
 FONT_PILOT_MODULE = "tools.font_pilot.test_font_pilot"
 OWN_VENV_MODULES = frozenset((HD_FONT_MODULE, FONT_PILOT_MODULE))
 # The slowest modules start first, so none of them is left to run alone at the end.
-SLOW_FIRST = ("tools.steamwoven_ui.test_sheet_parts", "tools.local_dev.test_run_queue", "tools.steamwoven_ui.test_tone_check",
+SLOW_FIRST = ("tools.steamwoven_ui.test_idle_centre", "tools.steamwoven_ui.test_sheet_parts", "tools.local_dev.test_run_queue", "tools.steamwoven_ui.test_tone_check",
               "tools.steamwoven_ui.test_ring_button_kit")
 
-# ARC-DEV-5511: modules that run as several processes, so their waiting overlaps: the number of parts. Every test of such a module must build
+# ARC-DEV-5511: modules that mostly wait run as several processes at once inside ONE job, so their waiting overlaps: the number of parts.
+# test_run_queue uses about a third of a core per part, so its parts together load the Mac about as one or two image modules do. Every test of such a module must build
 # all it uses (its queue folder, its processes) itself, in setUp and not per class or module. Any other module runs whole.
 SPLIT_MODULES = {"tools.local_dev.test_run_queue": 6}
 # The seconds of the slowest tests of the split modules, only to deal the parts evenly (a test that is not named here joins by itself).
@@ -98,13 +100,10 @@ def split(tests: list[str], parts: int) -> list[list[str]]:
     return sorted((group for group in groups if group), key=lambda group: -sum(map(weight, group)))
 
 
-def units(names: list[str]) -> list[tuple[str, list[str]]]:
-    """What the pool runs: (label, tests); no tests: the whole module."""
-    result: list[tuple[str, list[str]]] = []
-    for name in names:
-        groups = split(test_ids(name), SPLIT_MODULES[name]) if name in SPLIT_MODULES else []
-        result += [(f"{name}[{index}/{len(groups)}]", group) for index, group in enumerate(groups, 1)] or [(name, [])]
-    return result
+def parts_of(name: str) -> list[tuple[str, list[str]]]:
+    """The processes of one module: (label, tests); no tests: the whole module."""
+    groups = split(test_ids(name), SPLIT_MODULES[name]) if name in SPLIT_MODULES else []
+    return [(f"{name}[{index}/{len(groups)}]", group) for index, group in enumerate(groups, 1)] or [(name, [])]
 
 
 def modules() -> list[str]:
@@ -162,6 +161,13 @@ def run_module(name: str, python: str, tests: Sequence[str] = ()) -> tuple[int, 
     return code, time.monotonic() - started, output
 
 
+def run_job(name: str, python: str) -> list[tuple[str, int, float, str]]:
+    """One job of the pool: a module, its parts side by side; (label, exit code, seconds, output) of each."""
+    parts = parts_of(name)
+    with ThreadPoolExecutor(max_workers=len(parts)) as pool:
+        return [(label, *result) for (label, _), result in zip(parts, pool.map(lambda part: run_module(name, python, part[1]), parts))]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--jobs", type=int, default=min(DEFAULT_JOBS, os.cpu_count() or 1))
@@ -173,10 +179,8 @@ def main(argv: list[str] | None = None) -> int:
     venv_python = str(schematic.venv_python()) if VENV_MODULES.intersection(names) else ""  # once, before the pool
     python_of = lambda n: venv_python if n in VENV_MODULES else sys.executable  # noqa: E731
     names.sort(key=lambda n: SLOW_FIRST.index(n) if n in SLOW_FIRST else len(SLOW_FIRST))
-    work = units(names)
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        results = pool.map(lambda unit: run_module(unit[0].split("[")[0], python_of(unit[0].split("[")[0]), unit[1]), work)
-        for (label, _), (code, seconds, output) in zip(work, results):
+        for label, code, seconds, output in chain.from_iterable(pool.map(lambda n: run_job(n, python_of(n)), names)):
             tail = output.strip().splitlines()[-1] if output.strip() else ""
             print(f"{'ok  ' if code == 0 else 'FAIL'} {label} {seconds:.1f}s {tail if code == 0 else ''}".rstrip(), flush=True)
             if code != 0:
