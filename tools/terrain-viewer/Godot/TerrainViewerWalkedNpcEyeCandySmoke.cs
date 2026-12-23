@@ -101,7 +101,7 @@ public partial class ViewerToolsApp
             });
             Require(first > 0 && second > 0, $"parts were seen in both halves of the step ({first} and {second} of {frames} frames; mover {host.Movers.Of(npc.Entity)}, clock {host.NowMs}, shown {ShownEyeCandyHost?.Shown().Count()}, bodies {_eyeCandyBodies.Count}, same host {ReferenceEquals(AreaAiHostNow(), host)})");
             Require(failures == 0, $"{failures} parts off the body's anchor or order in {first + second} frames: {worst}");
-            GD.Print(Name + $"PASS {_readyMapName} proto={npc.Row.PrototypeNumber} offset={npc.MapOffset} frames={first}+{second}");
+            GD.Print("ARC-RENDER-5382 native-smoke walked-eye-candy PASS " + $"{_readyMapName} proto={npc.Row.PrototypeNumber} offset={npc.MapOffset} frames={first}+{second}");
         }
         finally
         {
