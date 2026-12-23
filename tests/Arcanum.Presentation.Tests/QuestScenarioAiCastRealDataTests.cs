@@ -107,6 +107,9 @@ public sealed class QuestScenarioAiCastRealDataTests
         var end = world.MissileEnds.LastOrDefault(e => e.Missile.Run == missileRun);
         Console.WriteLine($"ai-cast missile spell={missileSpell} run={missileRun} frames={missileFrames} end={end?.Outcome} {end?.Why}");
         Assert.IsTrue(world.MissileLaunches.Contains(missileRun), $"the play's action frame launched a missile: {host.TraceOf(entity)?.Cast}");
+        // ARC-MAGIC-5457 (ES5): every launch asked for its projectile entry's sound at most once, where the missile left.
+        Console.WriteLine($"missile sounds {string.Join(";", world.MissileSounds)}");
+        Assert.IsTrue(world.MissileSounds.Count <= world.MissileLaunches.Count && world.MissileSounds.All(m => m.Sound >= 0), "one sound a launch");
         Assert.AreEqual(entity, end?.Missile.CasterObject, "the missile flew from the NPC");
         Assert.AreEqual(MissileOutcome.Arrived, end?.Outcome, "the missile arrived");
         Assert.IsNotNull(end?.Begun, "the arrival released the cast (the target was still valid)");
