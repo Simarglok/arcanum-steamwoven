@@ -92,12 +92,35 @@ keyboards have no Num Lock key; the palette option works everywhere.
 
 Fatigue and encumbrance are not modelled, so running is never refused (L5) and costs
 nothing; turn-based AP and the combat-mode fatigue counter (L9) wait for the combat
-round. No stealth walk, no Speed from the session hero (the profile is fixed at Speed
-8), no Shift-click flag. Parity NOT_VERIFIED.
+round. No Shift-click flag. Parity NOT_VERIFIED.
 
 Since ARC-UI-039 the timing is the hero's body's ([hero body](../rendering/actor-visual-contract.md#hero-body-arc-ui-039)):
 its walk and run strides, and 4 more frames per second for a dwarf or halfling body (ledger HB2, 0x437990 asks the art id's body).
-The walk and run animations play at that gait rate (`GaitTiming.ArtRate`), which equals the human ART's own rate at Speed 8.
+
+## Pace by Speed (ARC-WORLD-5458)
+
+The pause between two frames of a walk, a run or a stealth walk follows the walker's effective Speed, for the hero, the companions
+and the NPCs alike (0x42EE90 and 0x437990, ledger [WP1 to WP7](../research/ledger/world.md#walking-pace-by-speed-arc-world-5458)). A frame covers the same way at any pace.
+
+- `WalkPaces` (Arcanum.World) reads the pace: the effective Speed with haste, slowing, the overload effects 158, crippled legs and
+  Tempus Fugit in it; the shrunk spell flag, which doubles the pause after its limits; the four elemental body flags, which play the ART's
+  own rate. `GaitTiming.Paced` gives the body's timing at it, built once per pace.
+- The pace is read when a tile step is admitted (`AreaGridSession.Pace`, `AreaAiHost.BeginStep`), so a frame without a new step reads nothing.
+- The drawn frames take the pause of the step under way (`GaitTiming.FrameMs`, `AreaAiMover.FrameMs`), so they stay in step with the slide,
+  and a step at another pace goes on from the frame shown.
+
+| Speed | walk frame, ms | run frame, ms | stealth frame, ms | ten tiles walking, s | ten tiles running, s |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 142 | 111 | 250 | 13.4 | 3.7 |
+| 8 | 58 | 50 | 100 | 5.5 | 1.7 |
+| 20 | 40 | 38 | 71 | 3.8 | 1.3 |
+| 30 and more | 33 | 33 | 62 | 3.1 | 1.1 |
+
+(The human's stride along an axis; a diagonal tile takes 1.41 times as long.)
+
+**Bounded.** A changed Speed shows at the next tile step: the original recomputes the pause at the end of the present frame after a change
+that refreshes it, and only at the next path after Tempus Fugit, crippled legs or a body flag (WP6). Turn-based steps cost the same action points. NPCs and companions keep
+the human's stride and no dwarf rate ([#5468](https://github.com/Simarglok/arcanum-steamwoven/issues/5468)). The headless quest kit's hero keeps its fixed step.
 
 ## Checks
 

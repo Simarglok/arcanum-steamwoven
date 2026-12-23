@@ -338,6 +338,7 @@ Each section of the ledger lives in the file of its area; this index keeps one l
 | <a id="executable-triage-of-0x40-0x41-arc-res-117"></a>[Executable triage of 0x40-0x41 (ARC-RES-117)](ledger/census-triage-a.md#executable-triage-of-0x40-0x41-arc-res-117) | [Executable triage, slice A](ledger/census-triage-a.md) | 402 added: 37 implemented, 68 not implemented, 297 not relevant |
 | <a id="light-scheme-of-an-old-version-sector-arc-render-4653"></a>[Light scheme of an old-version sector (ARC-RENDER-4653)](ledger/world.md#light-scheme-of-an-old-version-sector-arc-render-4653) | [World, maps and movement](ledger/world.md) | OLS1–OLS3 |
 | <a id="pixel-offsets-of-a-walking-npc-arc-render-5144"></a>[Pixel offsets of a walking NPC (ARC-RENDER-5144)](ledger/world.md#pixel-offsets-of-a-walking-npc-arc-render-5144) | [World, maps and movement](ledger/world.md) | WO1–WO6 |
+| <a id="walking-pace-by-speed-arc-world-5458"></a>[Walking pace by Speed (ARC-WORLD-5458)](ledger/world.md#walking-pace-by-speed-arc-world-5458) | [World, maps and movement](ledger/world.md) | WP1–WP7 |
 
 ## Decisions to revisit
 

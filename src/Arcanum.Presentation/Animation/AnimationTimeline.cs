@@ -116,6 +116,18 @@ public sealed class AnimationTimeline
         }
     }
 
+    /// <summary>ARC-WORLD-5458: the explicit time of one frame in milliseconds, which wins over both rates (a walk's pause is whole milliseconds, not a whole rate); null without one.</summary>
+    public double? FrameMilliseconds { get; private set; }
+
+    /// <summary>Sets the time of one frame (1000/120 to 10000 ms). The frame and the part of it already shown are kept, so a walk that changes its pace goes on where it is.</summary>
+    public void SetFrameMilliseconds(double milliseconds)
+    {
+        if (!(milliseconds is >= 1000d / 120 and <= 10_000)) throw new ArgumentOutOfRangeException(nameof(milliseconds));
+        if (FrameMilliseconds == milliseconds) return;
+        if (EffectiveFramesPerSecond is { } before) _intervalElapsedSeconds *= before * milliseconds / 1000 / SpeedMultiplier;
+        FrameMilliseconds = milliseconds;
+    }
+
     /// <summary>Sets a closed-set speed choice while retaining the frame and restarting its interval.</summary>
     public void SetSpeed(PlaybackSpeed speed)
     {
@@ -291,6 +303,12 @@ public sealed class AnimationTimeline
 
     private bool TryGetPlaybackFramesPerSecond(out double framesPerSecond)
     {
+        if (FrameMilliseconds is { } pause)
+        {
+            framesPerSecond = 1000 / pause * Speed.ToMultiplier();
+            return true;
+        }
+
         var source = ManualFramesPerSecond ?? SourceFramesPerSecond;
         if (!IsValidFramesPerSecond(source))
         {
