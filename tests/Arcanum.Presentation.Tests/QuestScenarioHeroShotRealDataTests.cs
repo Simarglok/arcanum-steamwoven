@@ -217,11 +217,15 @@ public sealed class QuestScenarioHeroShotRealDataTests
             var before = Hp();
             // The flight goes to the tile the target stood on at the shot; the target's own goals (it answers an earlier hit with an attack) may take it off that tile before the arrow leaves it.
             CellCoord? aimedAt = world.ProjectilesInFlight > 0 ? world.ProjectileHostNow().Projectiles[0].Flight.Destination : null;
+            var (passed, leftInTime) = (false, aimedAt is { } to && world.Ai.Tile(target.Entity) != to);
             Assert.IsTrue(!hit || result.Life is null, "a hit deals nothing at the shot");
             for (var frames = 0; frames < 400 && world.ProjectilesInFlight > 0; frames++)
             {
                 steps = Math.Max(steps, world.ProjectileHostNow().Projectiles[0].Flight.Steps);
                 world.Frames(1);
+                // Watched until the frame in which the arrow leaves its destination (the shot flies free from there).
+                if (!passed && world.Ai.Tile(target.Entity) != aimedAt) leftInTime = true;
+                passed |= world.ProjectilesInFlight == 0 || world.ProjectileHostNow().Projectiles[0].State.FreeFlight;
             }
             Assert.AreEqual(0, world.ProjectilesInFlight);
             var end = world.Flights.Ends.Single();
@@ -234,9 +238,10 @@ public sealed class QuestScenarioHeroShotRealDataTests
                 Assert.AreEqual(end.Strike == ProjectileStrikeKind.DestinationEnd, asked.Destination);
                 Assert.AreEqual(asked.Destination ? ScrPoint.Hit : ScrPoint.Miss, asked.Points[0]);
             }
-            if (hit && end.Strike != ProjectileStrikeKind.Target && aimedAt is not null && world.Ai.Tile(target.Entity) != aimedAt)
+            if (hit && end.Strike != ProjectileStrikeKind.Target && leftInTime)
             {
                 // ARC-WORLD-5416 (0x4B2870, ProjectileRules.Cross): a target that left the line is not struck; the shot flies on past its destination as a miss.
+                Assert.AreNotEqual(ProjectileStrikeKind.DestinationEnd, end.Strike, "a shot with a target does not end at its destination");
                 Assert.AreEqual(before, Hp(), "a hit whose target left the line deals nothing");
             }
             else if (hit)

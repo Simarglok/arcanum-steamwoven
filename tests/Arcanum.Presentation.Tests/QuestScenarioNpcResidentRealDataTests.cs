@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Presentation.Scenario;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -56,17 +57,22 @@ public sealed class QuestScenarioNpcResidentRealDataTests
         {
             var slot = world.QuickSave(directory);
             var saved = routed.ToDictionary(e => e, e => world.Ai.Tile(e)!.Value);
-            var walking = routed.Where(e => world.Ai.RunOf(e) is not null).ToHashSet(StringComparer.Ordinal);
+            // The walks under way at the save: the goal's tile and, between two plans of the walk empty, the cell being stepped to and the next one of its path.
+            var walks = routed.Where(e => world.Ai.RunOf(e) is { } run && run.Bottom.Goal is GoalType.MoveToTile or GoalType.RunToTile or GoalType.MoveNearTile or GoalType.RunNearTile).ToDictionary(e => e, e => (Run: world.Ai.RunOf(e)!.Bottom,
+                Ahead: world.Ai.RunOf(e)!.Top is { Goal: GoalType.AttemptMove } step ? step.Path.Skip(Math.Max(step.PathIndex - 1, 0)).Take(2).ToArray() : []));
             Run(20, 2000);
             world.Load(slot);
             world.UseResidency();
             world.StartAi();
             var wrong = routed.Where(e => world.Ai.Tile(e) != saved[e]).ToArray();
             Assert.AreEqual(0, wrong.Length, "after the load every recorded NPC stands on its saved cell; off: " + string.Join(" ", wrong.Select(e => $"{world.Ai.Tile(e)} not {saved[e]}")));
-            // ARC-WORLD-5416: the first ticks after the load relocate nobody; a saved walk goes on (ARC-DEV-288), so an NPC with a run may have ended the step it was on and stands at most one cell on.
+            // ARC-WORLD-5416: the first ticks after the load relocate nobody; a saved walk goes on (ARC-DEV-288), so a walker may stand on the cell its saved path steps to, or, saved between two plans, on the first cell of the path
+            // the same walk planned after the load. Every other NPC stands still.
             world.Frames(5);
-            var strayed = routed.Where(e => AiExecutorRules.Distance(world.Ai.Tile(e)!.Value, saved[e]) > (walking.Contains(e) ? 1 : 0)).ToArray();
-            Assert.AreEqual(0, strayed.Length, "after five frames an NPC stands on its saved cell, a walking one at most a cell on; off: " + string.Join(" ", strayed.Select(e => $"{world.Ai.Tile(e)} not {saved[e]}")));
+            bool WalkedOn(string e, CellCoord at) => walks.TryGetValue(e, out var walk) && (walk.Ahead.Length > 0 ? walk.Ahead.Contains(at)
+                : world.Ai.RunOf(e) is { Top: { Goal: GoalType.AttemptMove, Path.Length: > 0 } step } now && now.Bottom.Goal == walk.Run.Goal && now.Bottom.Tile == walk.Run.Tile && step.Path[0] == at);
+            var strayed = routed.Where(e => world.Ai.Tile(e)!.Value is var at && at != saved[e] && !WalkedOn(e, at)).ToArray();
+            Assert.AreEqual(0, strayed.Length, "after five frames an NPC stands on its saved cell or on the next of its saved walk; off: " + string.Join(" ", strayed.Select(e => $"{world.Ai.Tile(e)} not {saved[e]}")));
         }
         finally { Directory.Delete(directory, true); }
     }

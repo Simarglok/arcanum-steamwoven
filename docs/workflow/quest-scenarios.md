@@ -49,9 +49,18 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
   (`AreaScriptFloat.Script`/`Line`), the can-speak test of the talk start (`AreaCanSpeak`, ARC-SCRIPT-4308: `AreaDialogFlow` passes it as the start's and the greeting's refusal for both, so a follower stuck in a
   combat focus refuses the talk silently here too; ARC-SCRIPT-4327 brought the viewer's other start refusals into the kit: the hero's death, a second open dialog and the combat-mode leave, answered by `QuestDialogLive`: a kit hero is never down and has no combat mode), the door steps and follower adapter of the frame (`AreaPortalSteps`, `AreaAiFollowers`, `AreaCompanionFrame`; unit tests in `AreaLiftedPartsTests`), and every rule of the hosts above.
 
-**A scenario may not depend on the luck of the rolls (ARC-WORLD-5416).** All rules draw from one session generator, so a rule that rolls once more (the 1 in 100 pickup of ARC-AI-4024) or walks another path (the second
-wander try of ARC-AI-1444) changes every later fight, wander and hit. Eight scenarios turned red that way in December 2026 with the game right, and most of them failed on other seeds before those changes too. So a step that is about scripts keeps
-the hero whole in a fight and does not fix the order of blows; a step that measures a route has no living enemies; two casts that are compared start from the same cells; an NPC with a run may be a cell on after a few frames.
+**A scenario may not depend on the luck of the rolls (ARC-WORLD-5416).** All rules draw from one session generator, so a rule that rolls once more or walks another path changes every later fight, wander and hit.
+Eight scenarios turned red in December 2026 with the game right:
+
+| Change | Scenarios | Why the expectation was wrong |
+| --- | --- | --- |
+| ARC-AI-1444, the second wander try (WG3) | the three Shrouded Hills runs | luck: whether the robbers kill the kit's hero, who does not fight, and who strikes first |
+| ARC-AI-4024, the 1 in 100 pickup roll | the AI cast pass, the hero's arrow, the barrel walk | luck: where the NPC walked between two compared casts, a target that leaves the arrow's line, cave critters that kill the hero |
+| ARC-AI-1351, the step apart (TS9) | the follower's back off | a rule, not luck: a follower on its leader's tile starts a please-move run |
+| ARC-WORLD-4162, a retargeted walk plans again | the route NPCs over a load | a rule, not luck: a saved walk goes on after the load and may end its step within the frames the test waited |
+
+So a step that is about scripts keeps the hero whole in a fight and does not fix the order of blows, and a step that measures a route has no living enemies. In the AI cast pass both casters start from fixed cells; for the hero's cast the
+NPC stands out of the area, because an area spell spares its own caster only. A tolerance names the one transition the rule allows (the next cell of the saved path), never a distance.
 `QuestWorld.NpcsAct = false` holds the AI frame pass only: queued AI ticks and running goals go on. To check a new scenario, run it with several seeds (`Session.RestoreRandom(new(seed, 0))` before `StartAi`, not committed).
 
 ## Shrouded Hills (`QuestScenarioShroudedHillsRealDataTests`)
