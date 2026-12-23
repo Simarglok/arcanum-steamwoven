@@ -84,7 +84,26 @@ public sealed class AreaCharacterSheetArtTests
         Assert.IsNull(Step("b", true, dead: "b"), "a dead follower's sheet has no arrows");
         Assert.IsNull(Step("w", true), "a waiting follower's sheet has no arrows");
         Assert.IsNull(Step("stranger", true));
-        Assert.IsNull(AreaNpcSheetCycle.Step(new([Led("a")], [Led("w", CompanionStanding.Waiting)]), "a", true, _ => true), "one follower in the array: no arrows");
+        Assert.IsNull(AreaNpcSheetCycle.Step(new SessionPartyState([Led("a")], [Led("w", CompanionStanding.Waiting)]), "a", true, _ => true), "one follower in the array: no arrows");
+    }
+
+    [TestMethod]
+    public void A_follower_the_session_killed_is_passed_by_wherever_its_home_is()
+    {
+        var flags = AreaStartingHero.NewGameFlags(new(new(Guid.NewGuid()), new(Guid.NewGuid())), new(Guid.NewGuid()), null);
+        using var session = GameSessionOwner.Create(new(Arcanum.World.Tests.ConversationSessionFixture.Clock, flags,
+            new(new(1), new(1, 1), Arcanum.Simulation.Movement.NeighborDirection.XPlus))).Owner!;
+        foreach (var entity in new[] { "a", "b", "c" }) Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, entity).Disposition);
+        string? Step(string shown, bool next = true) => AreaNpcSheetCycle.Step(session, shown, next, _ => true);
+        void Kill(string entity) => Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(entity, new Arcanum.Simulation.Combat.LifeFacts(), default)).Disposition);
+        Assert.AreEqual("b", Step("a"));
+        Kill("b");
+        Assert.IsTrue(session.QueryParty().Followers.Any(follower => follower.Entity == "b"), "the session keeps the dead follower in its order");
+        Assert.AreEqual(("c", "a"), (Step("a"), Step("c")));
+        Assert.IsNull(Step("b"));
+        Kill("c");
+        Assert.IsNull(Step("a"), "the last living follower's sheet has no arrows");
+        Assert.IsNull(Step("a", next: false));
     }
 
     [TestMethod]

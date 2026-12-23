@@ -194,7 +194,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-3364 (ledger CHW28): the follower an arrow of <paramref name="entity"/>'s sheet switches to, or null (no arrows). PROJECT: a follower with no body on the shown map has no sheet here and is passed by.</summary>
     private protected string? SheetCycleTarget(string entity, bool next) =>
-        _areaSession is { } session ? AreaNpcSheetCycle.Step(session.QueryParty(), entity, next, candidate => SheetFollower(candidate) is { } speaker && !SpeakerDead(speaker)) : null;
+        _areaSession is { } session ? AreaNpcSheetCycle.Step(session, entity, next, candidate => SheetFollower(candidate) is not null) : null;
 
     private protected AreaSpeaker? SheetFollower(string entity) => _areaCompanions?.Companions.FirstOrDefault(companion => companion.Entity == entity)?.Speaker;
 

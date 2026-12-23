@@ -43,10 +43,10 @@ public static class AreaCharacterSheetArtLayout
     /// <summary>The lens's square: left, top and side in window units (the close rectangle).</summary>
     public static (int X, int Y, int Side) Lens => (AreaLensPlace.Corner((12, 10)).X, AreaLensPlace.Corner((12, 10)).Y, AreaLensPlace.Side); // ARC-UI-2714: the common place of the kit background
 
-    /// <summary>ARC-UI-3364 (ledger CHW24): the follower cycle arrows of the NPC sheet (<c>FollowerCycleLeft</c>, <c>FollowerCycleRight</c>, 12 × 19, three frames), beside the portrait and name block.</summary>
+    /// <summary>ARC-UI-3364 (ledger CHW28): the follower cycle arrows of the NPC sheet (<c>FollowerCycleLeft</c>, <c>FollowerCycleRight</c>, 12 × 19, three frames), beside the portrait and name block.</summary>
     public const int CycleLeftArt = 827, CycleRightArt = 828;
 
-    /// <summary>A follower cycle arrow's art and top-left (window mode 2 alone, ledger CHW24).</summary>
+    /// <summary>A follower cycle arrow's art and top-left (window mode 2 alone, ledger CHW28).</summary>
     public static (int Art, int X, int Y) Cycle(bool next) => next ? (CycleRightArt, 461, 44) : (CycleLeftArt, 126, 44);
 
     /// <summary>The right-hand panel's place and size (the four panel windows at the screen's (503, 104), 0x55BAF5; art 29..31, 567: 235 × 325).</summary>
