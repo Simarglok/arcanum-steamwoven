@@ -259,7 +259,12 @@ Slice E1-d of the [missing-systems plan](../project/missing-systems-plan.md) (ma
   of a maximum its stored effects lower reads as dead after such a load, without the steps of a death.
 - **Census** (`NpcStoredEffectCensusRealDataTests`, installed 1.0.7.4 data): 255 of 497 NPC prototypes store a list, every one with an effect that changes something; of 3792 placed NPCs on the 81 maps 1939 have a list and 1278 one that
   changes something. The numbers are the races (64 to 74, the human's 64 without changes), the backgrounds 75 to 85, the woman's 330 and encumbrance 158; they change stats, skills, resistances and reaction.
-- **Not covered.** The skill changes of the list in an NPC's combat skills ([#5408](https://github.com/Simarglok/arcanum-steamwoven/issues/5408)). Tests: `NpcEffectStateTests`, `QuestScenarioNpcStoredEffectsRealDataTests`.
+- **Combat skills (ARC-COMBAT-5408).** `WithNpcEffects` lays the skill changes of the list too: the bow, melee, throwing, firearms, dodge and backstab levels of an NPC, and a monstrous one's melee tier, read them through `SkillRules.Level` as the
+  hero's do (the start value, the changes, the clamp, the cap of the effective key stat; ledger [SR15](../research/ledger/skills.md#skill-rules-arc-skills-001)). A levelled follower's sheet reads them the same way, under its own stats and poison. A list laid again replaces the one before, so nothing counts twice.
+  Census (`The_combat_skills_the_stored_effects_change_are_counted`, unharmed, no gear): 457 of 3792 placed NPCs (77 prototypes) read another level, 278 of them on the main map. Most rise by 1 or 2 (melee 126, dodge 125, bow 123 and throwing 106 NPCs go from 19 to 20; firearms from 0 to 2 for 140);
+  the largest are +4 (one NPC, melee and dodge 7 to 11) and +3 (two, melee 11 to 14); firearms fall by 1 or 2 for 7. One level is 5 % of attack effectiveness (throwing 7 %, dodge 2 %).
+- **Not covered.** The AI host's combat values and the best-items choice read a levelled companion's recruit skills ([#5508](https://github.com/Simarglok/arcanum-steamwoven/issues/5508)); the sheet of an animal, undead or mechanical NPC is not
+  monstrous ([#5507](https://github.com/Simarglok/arcanum-steamwoven/issues/5507)). Tests: `NpcEffectStateTests`, `EffectConsumerStateTests`, `QuestScenarioNpcStoredEffectsRealDataTests`.
 
 ## Consumers of resistance and stat changes (ARC-MAGIC-027)
 

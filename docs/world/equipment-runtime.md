@@ -162,7 +162,7 @@ keeps the map data's worn items for the regeneration's wearer and chooser, which
 An NPC's firearms level is its stored tech skill (index 1), read as the original's tech level reads it for a PC or an NPC alike
 (0x4C65E0, ledger [NF1](../research/ledger/skills.md#npc-firearms-level-arc-world-106)): four per point, 0..20, capped by its effective
 perception; the training is the stored bits. The best-items choice scores a firearm by it (WB3: a level of 0 scores −1) and the AI's
-attack values report it (NPC ranged attacks stay refused). The skill changes of the NPC's stored effects are not applied, as for its basic skills (its perception reads them, ARC-WORLD-5360). Tests:
+attack values report it (NPC ranged attacks stay refused). The skill changes of its effect list count, as for its basic skills (ARC-COMBAT-5408). Tests:
 `AreaNpcSessionWearTests`, `NpcAttackStateTests`.
 
 ## Body armour art (ARC-WORLD-112)

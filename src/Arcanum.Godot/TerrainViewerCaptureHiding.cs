@@ -19,7 +19,7 @@ public partial class TerrainViewerApp
     {
         var source = HideSourceOverlayForCapture();
         var hidden = new List<Node>();
-        foreach (var node in new Node?[] { _hud, _mainMenuPanel, _saveListPanel, _logbookPanel, _sheetPanel, _schematicsPanel, _worldMapPanel, _readingPanel, _sleepPanel,
+        foreach (var node in new Node?[] { _hud, _mainMenuPanel, _saveListPanel, _logbookPanel, _sheetPanel, _schematicsPanel, _worldMapPanel, _readingPanel, _sleepPanel, _sleepPanel?._fadeLayer, // the cover outlives the closed window while it fades in
                      _fateView, _conversationPanel, _inventoryPanel, _barterPanel, _servicePanel, _perfPanel, _gameBarPanel?._backdropLayer })
             if (node is not null && IsShown(node))
             {
@@ -32,6 +32,16 @@ public partial class TerrainViewerApp
         RenderingServer.ForceDraw(false);
         CaptureHidingProbe?.Invoke();
         return new Restore(source, hidden);
+    }
+
+    /// <summary>ARC-UI-5434: takes the rest's cover alone out of the frame on screen until the result is disposed (F7's preview while the picture still fades in: the original's
+    /// fade is the display's gamma, which no screen copy holds); null while it is clear.</summary>
+    private protected IDisposable? HideRestCoverForCapture()
+    {
+        if (_sleepPanel is not { Cover: > 0 } panel) return null;
+        panel._fadeLayer.Visible = false;
+        RenderingServer.ForceDraw(false);
+        return new Restore(null, [panel._fadeLayer]);
     }
 
     private sealed class Restore(IDisposable? source, List<Node> hidden) : IDisposable

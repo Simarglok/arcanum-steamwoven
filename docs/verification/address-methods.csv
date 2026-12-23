@@ -377,7 +377,6 @@ src/Arcanum.Session/GameSessionAttack.cs,AttackValues,pending,
 src/Arcanum.Session/GameSessionAttack.cs,BackstabOf,exempt,host
 src/Arcanum.Session/GameSessionAttack.cs,CriticalAndWearSteps,pending,
 src/Arcanum.Session/GameSessionAttack.cs,DollValues,exempt,host
-src/Arcanum.Session/GameSessionAttack.cs,FirearmsLevel,pending,
 src/Arcanum.Session/GameSessionAttack.cs,LandShot,pending,
 src/Arcanum.Session/GameSessionAttack.cs,MaxFollowers,exempt,host
 src/Arcanum.Session/GameSessionAttack.cs,QueryHeroAttackChance,pending,

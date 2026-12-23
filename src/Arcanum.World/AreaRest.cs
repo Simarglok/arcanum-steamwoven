@@ -180,6 +180,9 @@ public sealed class AreaRestRun
         return true;
     }
 
+    /// <summary>ARC-UI-5434: the pending step waits at least until <paramref name="ms"/>. The original's fade to black is a blocking call inside the press (ledger VJ8), so no hour passes before the screen is black.</summary>
+    public void HoldUntil(long ms) { if (_due < ms) _due = ms; }
+
     /// <summary>Takes the pending step when it is due; the caller then jumps the clock, heals and calls <see cref="Finish"/>.</summary>
     public bool TakeDue(long nowMs)
     {
@@ -226,6 +229,9 @@ public sealed class AreaRestFade
 
     /// <summary>True while the cover is not clear or a fade runs.</summary>
     public bool Visible() => _running || _to > 0;
+
+    /// <summary>When the running fade ends, in real milliseconds; null while none runs.</summary>
+    public long? EndMs => _running ? checked(_startedMs + DurationMs) : null;
 
     /// <summary>Starts the fade-out (the overlay start, 0x57B9E0).</summary>
     [OriginalFunction(0x57B9E0, OriginalFunctionScope.Partial)]
