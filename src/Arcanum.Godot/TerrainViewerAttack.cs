@@ -976,9 +976,8 @@ public partial class TerrainViewerApp
         if (_areaOverlay is not { } overlay || !ReferenceEquals(overlay.Area, area))
         {
             _groundBodies = []; _groundOnly = []; _groundStamp = null; _extraVisuals = [];
-            _areaOverlay = overlay = (area, new AreaFrameOverlay(area.Frames),
-                area.Plan.Commands.Where(c => c.Identity is not null).GroupBy(c => c.Identity!.Value).ToDictionary(g => g.Key, g => g.First()),
-                area.Snapshot.Visuals.ToDictionary(v => v.Key));
+            var lookups = PreparedFor(area)?.Bodies ?? AreaBodyLookups.Build(area.Plan, area.Snapshot.Visuals);
+            _areaOverlay = overlay = (area, new AreaFrameOverlay(area.Frames), lookups.Bodies, lookups.Visuals);
             _fallenBodies = []; _fallenStamp = null;
             RetireWornBodies();
             // ARC-WORLD-111: the move ARTs drawn into the old overlay go with it.

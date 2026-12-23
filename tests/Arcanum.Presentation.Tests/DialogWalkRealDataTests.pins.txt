@@ -8,9 +8,8 @@ count records-opened|15291
 count responses-chosen|39466
 count effects-run|26364
 count script-resumes|10869
-count chosen-to-AwaitingSelection|25664
+count chosen-to-AwaitingSelection|25665
 count chosen-to-BarterWindow|280
-count chosen-to-Failed|1
 count chosen-to-ItemIdentifyWindow|26
 count chosen-to-ItemRepairWindow|59
 count chosen-to-NpcFinalLine|2511
@@ -22,7 +21,7 @@ count record-stops|0
 count response-blocked|1
 count response-target-stops|0
 count response-not-shown|5
-count response-stops|1
+count response-stops|0
 count response-without-record|0
 count effect-refused|20
 count script-refused|14
@@ -34,7 +33,6 @@ response-not-shown 1077:299|u:12
 response-not-shown 1727:29|u:12
 response-not-shown 1727:35|u:12
 response-not-shown 1727:41|u:12
-response-stops 1718:66|WrongTargetRole
 effect-refused 1395:17:2|ReputationCommand Skipped
 effect-refused 1395:18:2|ReputationCommand Skipped
 effect-refused 1395:23:1|ReputationCommand Skipped
