@@ -1,6 +1,8 @@
 """ARC-DEV-4427: tidy removes only ignored bin/ and obj/ of a task worktree."""
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -212,15 +214,148 @@ class TaskAndScratchTests(unittest.TestCase):
     def test_task_missing_is_fine(self):
         self.assertEqual(self.task("nothing")[0], 0)
 
-    def test_task_refuses_keep_folders(self):
-        for name in ["backup-x", "masters", "baked-1"]:
-            put(self.work / "T1" / name / "f.txt")
-            code, lines = self.task(strict=True)
+    def test_task_refuses_backup_folders(self):
+        for name in ["backup-x", "Backup", "masters/backup-1"]:
+            put(self.work / "T1" / name / "a.png")
+            put(self.shared / "a.png")
+            put(self.archive / "T1/a.png")
+            code, lines = self.task(strict=True, apply=True)
             self.assertEqual(code, 1, name)
-            self.assertIn(name, "\n".join(lines))
-            code, _ = self.task(apply=True)
-            self.assertTrue((self.work / "T1" / name).exists())
-            shutil_rm(self.work / "T1" / name)
+            self.assertIn(f"holds {name}/ (a backup is never deleted)", "\n".join(lines))
+            self.assertTrue((self.work / "T1" / name / "a.png").exists())
+            shutil_rm(self.work / "T1")
+
+    # candidate sets (ARC-DEV-5388) -----------------------------------------------------------------------------------
+    @property
+    def shared(self):
+        return self.main / "local/steamwoven-ui/masters"
+
+    def candidate(self, masters, folder="masters", baked="baked"):
+        """work/T1 with the candidate masters {name: content} and a baked set of them, and an archived composite."""
+        for name, text in masters.items():
+            put(self.work / "T1" / folder / name, text)
+        if baked:
+            parts = []
+            for name, text in masters.items():
+                put(self.work / "T1" / baked / "x1-2" / name, "half " + text)
+                parts.append({"id": name[:-4], "master": {"sha256": sha(text)}, "sha256": sha("half " + text)})
+            put(self.work / "T1" / baked / "x1-2/manifest.json", json.dumps({"schema": 1, "parts": parts}))
+        put(self.archive / "T1/composite/look.png", "look")
+
+    def row(self, text, status, file, task="T1", location="archive"):
+        put(self.archive / task / file, text)
+        with (self.archive / "registry.jsonl").open("a") as out:
+            out.write(json.dumps({"task": task, "file": file, "location": location, "status": status, "sha256": sha(text)}) + "\n")
+
+    def refused(self, *texts):
+        code, lines = self.task(apply=True, strict=True)
+        self.assertEqual(code, 1)
+        for text in texts:
+            self.assertIn(text, "\n".join(lines))
+        self.assertTrue((self.work / "T1").exists())
+        return lines
+
+    def test_candidate_set_goes_when_shared_holds_every_picture(self):
+        self.candidate({"plate.a.png": "A", "plate.b.png": "B"})
+        put(self.work / "T1/masters/steps/x1-3/plate.a.png", "A3")
+        put(self.work / "T1/masters/steps/x1-3/plate.a.json", "{}")
+        put(self.shared / "plate.a.png", "A")
+        put(self.shared / "renamed.png", "B")  # the content counts, not the name
+        put(self.shared / "steps/x1-3/plate.a.png", "A3")
+        code, lines = self.task(strict=True)
+        self.assertEqual(code, 0, lines)
+        self.assertIn("candidate set baked/", lines[0])
+        self.assertIn("candidate set masters/", lines[1])
+        self.assertTrue((self.work / "T1/masters").exists())
+        self.assertEqual(self.task(apply=True, strict=True)[0], 0)
+        self.assertFalse((self.work / "T1").exists())
+        self.assertTrue((self.shared / "plate.a.png").exists())
+
+    def test_one_missing_accepted_master_stops_everything(self):
+        self.candidate({"plate.a.png": "A", "plate.b.png": "B"})
+        put(self.shared / "plate.a.png", "A")
+        lines = self.refused("masters/plate.b.png is not in")
+        self.assertEqual(len(lines), 2)  # the picture and the pointer to the playbook; its baked picture does not repeat it
+        self.assertTrue((self.work / "T1/masters/plate.a.png").exists())
+        self.assertTrue((self.work / "T1/baked/x1-2/plate.a.png").exists())
+
+    def test_same_name_with_other_content_stops(self):
+        self.candidate({"plate.a.png": "A"})
+        put(self.shared / "plate.a.png", "older")
+        self.refused("masters/plate.a.png differs from")
+
+    def test_baked_alone_is_judged_by_its_master(self):
+        self.candidate({"plate.a.png": "A"})
+        shutil_rm(self.work / "T1/masters")
+        self.refused("the master of baked/x1-2/plate.a.png is not in")
+        put(self.shared / "plate.a.png", "A")
+        self.assertEqual(self.task(apply=True, strict=True)[0], 0)
+
+    def test_baked_step_picture_must_be_shared(self):
+        self.candidate({"plate.a.png": "A"})
+        put(self.shared / "plate.a.png", "A")
+        manifest = self.work / "T1/baked/x1-2/manifest.json"
+        data = json.loads(manifest.read_text())
+        data["parts"][0]["step_picture_sha256"] = sha("half A")
+        manifest.write_text(json.dumps(data))
+        self.refused("the step picture of baked/x1-2/plate.a.png is not in")
+        put(self.shared / "steps/x1-2/plate.a.png", "half A")
+        self.assertEqual(self.task(strict=True)[0], 0)
+
+    def test_archived_rejected_picture_does_not_stop(self):
+        self.candidate({"plate.a.png": "A", "plate.b.png": "B"})
+        put(self.shared / "plate.a.png", "A")
+        self.row("B", "rejected", "master/plate.b.png")
+        self.assertEqual(self.task(strict=True)[0], 0)
+        self.row("B", "final", "final/plate.b.png")  # accepted after all
+        self.refused("masters/plate.b.png is not in")
+
+    def test_archive_rows_that_prove_nothing(self):
+        self.candidate({"plate.b.png": "B"})
+        self.row("B", "unknown", "master/u.png")
+        self.row("B", "rejected", "master/other.png", task="T2")
+        self.row("B", "intermediate", "masters/plate.b.png", location="pipeline")
+        self.row("B", "rejected", "master/changed.png")
+        put(self.archive / "T1/master/changed.png", "rewritten")
+        self.refused("masters/plate.b.png is not in")
+
+    def test_unrecognised_files_in_a_set_stop(self):
+        for rel in ["masters/notes.txt", "masters/plate.a.json", "baked/x1-2/extra.png", "baked/loose.png", "baked/x1-3/manifest.json"]:
+            self.candidate({"plate.a.png": "A"})
+            put(self.shared / "plate.a.png", "A")
+            put(self.work / "T1" / rel, "A")
+            self.refused(f"{rel} is not a picture")
+            shutil_rm(self.work / "T1")
+
+    def test_changed_baked_picture_and_symlinks_stop(self):
+        self.candidate({"plate.a.png": "A"})
+        put(self.shared / "plate.a.png", "A")
+        put(self.work / "T1/baked/x1-2/plate.a.png", "edited")
+        self.refused("baked/x1-2/plate.a.png is not a picture")
+        shutil_rm(self.work / "T1/baked")
+        (self.work / "T1/baked").symlink_to(self.shared)
+        (self.work / "T1/masters/link.png").symlink_to(self.shared / "plate.a.png")
+        (self.work / "T1/masters/dir").symlink_to(self.shared)
+        self.refused("baked is a symlink", "masters/link.png is not a plain file", "masters/dir is a symlink")
+
+    def test_shared_masters_linked_to_the_candidates_prove_nothing(self):
+        self.candidate({"plate.a.png": "A"})
+        self.shared.symlink_to(self.work / "T1/masters")
+        self.refused("masters/plate.a.png is not in")
+        self.shared.unlink()
+        self.shared.mkdir()
+        (self.shared / "plate.a.png").symlink_to(self.work / "T1/masters/plate.a.png")
+        self.refused("masters/plate.a.png is not in")
+
+    def test_nested_and_suffixed_sets_are_judged(self):
+        self.candidate({"plate.a.png": "A"}, folder="v2/Masters-final", baked="v2/baked-b")
+        self.refused("v2/Masters-final/plate.a.png is not in")
+        put(self.shared / "plate.a.png", "A")
+        self.assertEqual(self.task(apply=True, strict=True)[0], 0)
+
+    def test_many_missing_pictures_are_counted(self):
+        self.candidate({f"p{i:02}.png": f"P{i}" for i in range(25)})
+        self.assertIn("and 5 more", self.refused()[-2])
 
     def test_task_refuses_images_without_archive(self):
         put(self.work / "T1/cap1/a.png")
@@ -384,6 +519,10 @@ class TaskAndScratchTests(unittest.TestCase):
         self.scratch(apply=True)
         self.assertTrue((target / "f.txt").exists())
         self.assertTrue((self.base / "claude-501/loose.txt").exists())
+
+
+def sha(text):
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def shutil_rm(path):
