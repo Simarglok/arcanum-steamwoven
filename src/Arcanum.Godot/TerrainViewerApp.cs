@@ -345,10 +345,13 @@ public partial class TerrainViewerApp : Node
         GD.Print($"ARC-WORLD-003 ready terrain={result.ResolvedCount}/{result.TileCount}/{result.FacadeCount} static={_readyStaticAdmittedCount} actor-textures={result.ActorTextures.Count} viewport={WorldViewport.X}x{WorldViewport.Y} display={DisplayServer.GetName()} test={SelfTestBootstrap || _nativeSmoke} cardinal-profile={result.TraversalSnapshot?.ProfileId} parity=NOT_VERIFIED");
     }
 
-    private protected void ClearPublishedScene()
+    /// <param name="windowMove">The clear of a map window's swap, whose publication follows at once; every other clear (a load, a failure, also one inside a swap, the exit) keeps nothing.</param>
+    private protected void ClearPublishedScene(bool windowMove = false)
     {
         // ARC-RENDER-5117: the steps are timed (probe on only), each named for the call that follows it.
         using var lap = PerfProbe.Lap("clear");
+        // ARC-RENDER-5451: a window move draws the same hero on, so the textures of its body and of the fixed human (which every publication brings) stay uploaded.
+        var heroTextures = windowMove ? (_readyActorPlan?.Catalog.Values ?? []).Concat(_humanActorFrames ?? []).Select(frame => frame.TextureKey).ToArray() : null;
         lap.Step("lifecycle");
         RetireWorldLifecycle();
         lap.Step("session");
@@ -366,7 +369,7 @@ public partial class TerrainViewerApp : Node
         RetireSceneryArt();
         RetireTraitBodies();
         lap.Step("cache");
-        _cache.Clear();
+        if (heroTextures is null) _cache.Clear(); else _cache.ClearForWindowMove(heroTextures);
     }
 
     /// <summary>Sole failure publication route for normal loads and self-test injection.</summary>
