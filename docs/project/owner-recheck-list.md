@@ -1826,7 +1826,18 @@ An item dragged off a hotkey slot is shown under the cursor as the item itself, 
 | 1 | Put an armour or a large weapon on a hotkey slot, press the right button on the slot and move the pointer. | The slot is empty and the item's own inventory picture, at its inventory size, hangs from the arrow's tip. | open |
 | 2 | Release the button over another slot. | The item is in that slot, shown there by its type icon again. | open |
 | 3 | Drag a small item, such as a ring, the same way. | The same small picture as in the slot, hanging from the arrow's tip. | open |
-| 4 | Drag a spell and a skill. | Their icons are centred on the pointer, as before. | open |
+| 4 | Drag a spell and a skill. | As in [ARC-UI-5488](#arc-ui-5488--a-dragged-spell-or-skill-icon-2026-12-23). | open |
+
+## ARC-UI-5488 — a dragged spell or skill icon (2026-12-23)
+
+A spell, a skill or an item's spell dragged to a hotkey slot or off it is shown as its icon alone: no arrow over it, and the pointer is at the middle of the icon's bottom edge. The icon does not flicker (your choice, option 3).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Press the right button on a spell in the spell list and move the pointer to a hotkey slot. | The icon stands above the pointer, the arrow is gone, and the icon is steady. | open |
+| 2 | Release the button over the slot. | The spell is in the slot whose number the icon's bottom edge pointed at; the arrow is back. | open |
+| 3 | Do the same with a skill from the skill list, a spell of a magick weapon from its window, and a filled slot. | The same as in steps 1 and 2. | open |
+| 4 | Drag an item off a slot. | As before: the item's picture hangs from the arrow's tip. | open |
 
 ## ARC-UI-5443 — the doll's brass frames and their shadow as in the original (2026-12-23)
 
@@ -1846,3 +1857,14 @@ With HD on and the merchant's doll shown, the wood under the doll begins where t
 | --- | --- | --- | --- |
 | 1 | With HD on, open a merchant's barter window, press the doll button under the round view (left) and look at the field with the merchant's words. | The field has its brass edge on all four sides, the lower one and both lower corners included. | open |
 | 2 | Press the bag button beside it. | The same field; the merchant's goods are back under it. | open |
+
+## ARC-UI-3364 — follower arrows on the NPC sheet (2026-12-23)
+
+Travel with at least two followers.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Open a follower's character sheet (right click on the portrait, Character Sheet) and press the arrows left and right of the portrait and name. | The sheet of the previous or next follower opens on the skills page, without a click sound; past the last one it starts again from the first. | open |
+| 2 | Point at an arrow and hold it pressed. | The arrow lights up under the pointer and goes in while pressed. | open |
+| 3 | Tell one follower to wait and open its sheet, or travel with one follower only. | The sheet has no arrows. | open |
+| 4 | Turn the HD interface off and repeat step 1. | The same with the original's arrows. | open |

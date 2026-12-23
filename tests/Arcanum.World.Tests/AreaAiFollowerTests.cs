@@ -43,12 +43,12 @@ public sealed class AreaAiFollowerTests
 
     // A human NPC (type 16, no monster flags unless given) with every primary stat 20, level 1, 20 hit points, at the world cell; heal 5
     // points when it heals.
-    private static AreaObjectRecord Npc(int index, CellCoord cell, int heal = 0, uint critterFlags = 0, int alignment = 0, int charisma = 20, bool fleeSpell = false, bool book = false, uint npcFlags = 0, int faction = 0) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, cell.X, cell.Y,
+    private static AreaObjectRecord Npc(int index, CellCoord cell, int heal = 0, uint critterFlags = 0, int alignment = 0, int charisma = 20, bool fleeSpell = false, bool book = false, uint npcFlags = 0, int faction = 0, int constitution = 20) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, cell.X, cell.Y,
         Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
             Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
             Array(30), Empty(31),
-            Field(36, critterFlags), Field(37, 0), Array(38, 20, 20, 20, 20, 20, 20, 20, charisma, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, alignment, 0, 0, fleeSpell ? 5 : 0, 0, 0, 20, 1, 0),
+            Field(36, critterFlags), Field(37, 0), Array(38, 20, 20, constitution, 20, 20, 20, 20, charisma, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, alignment, 0, 0, fleeSpell ? 5 : 0, 0, 0, 20, 1, 0),
             Array(39, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, heal, 0), Array(40), fleeSpell || book ? Array(41, SpellBook()) : Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
             Field(57, 0), Field(63, 0), Field(69, npcFlags), Field(71, 0), Field(74, 10), Field(75, 10), Field(81, faction), Field(82, 0), Field(84, 0), Field(85, 0), Field(89, 0),
             Array(92),
@@ -119,7 +119,7 @@ public sealed class AreaAiFollowerTests
 
     private static Scene Open(bool companionWaits = false, bool followers = true, CellCoord? companionAt = null, CellCoord? corner = null,
         CellCoord? companionHome = null, bool healer = false, uint enemyFlags = 0, bool free = false, bool visitor = false, bool onDemand = false, bool homeless = false, string? dialogPartner = null, Action<string>? dialogEnded = null, Func<string, int?>? alertedSound = null,
-        PartyConsentFacts? joinFacts = null, Func<string, PartyConsentFacts?>? followFacts = null, AiParameterTable? table = null, CellCoord? enemyAt = null, bool enemyLed = false, int companionAlignment = 0, bool spells = false, int companionCharisma = 20,
+        PartyConsentFacts? joinFacts = null, Func<string, PartyConsentFacts?>? followFacts = null, AiParameterTable? table = null, CellCoord? enemyAt = null, bool enemyLed = false, int companionAlignment = 0, bool spells = false, int companionCharisma = 20, int companionConstitution = 20,
         Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? attackArt = null, bool fleeSpell = false,
         bool fleeItem = false, bool fightItem = false, bool healerRank = false,
         uint enemyNpcFlags = 0, int enemyFaction = 0, Arcanum.Simulation.Reputation.ReputationCatalog? reputations = null, bool openLine = false)
@@ -135,7 +135,7 @@ public sealed class AreaAiFollowerTests
         // ARC-DEV-075: a visitor is a companion of another home map (2): it has no holder or row on this map, its record is its home map's,
         // given to the resolver (visitor) or read from a source on demand with the session naming the home (onDemand).
         var rows = healer ? new[] { Npc(0, enemy, critterFlags: enemyFlags), Npc(1, start, 5, alignment: companionAlignment, charisma: companionCharisma, book: healerRank), Item(2) }
-            : visitor ? new[] { Npc(0, enemy, critterFlags: enemyFlags) } : new[] { Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction), Npc(1, start, alignment: companionAlignment, charisma: companionCharisma) };
+            : visitor ? new[] { Npc(0, enemy, critterFlags: enemyFlags) } : new[] { Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction), Npc(1, start, alignment: companionAlignment, charisma: companionCharisma, constitution: companionConstitution) };
         // ARC-AI-3608: the enemy's item with the valid-AI-action flag (0x200000) and the AI action 0, the flee list.
         if (fleeItem) rows = [.. rows, Item(3, 0x200001)];
         // ARC-AI-3663: the same item with the AI action 3, the offensive list.
@@ -470,6 +470,78 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual(3, healed.Healed, "the hero, the companion and the NPC under it");
         Assert.IsTrue(Damage(companion) < hurt.Item1 && Damage(enemy) < hurt.Item2, "both followers lost hit-point damage");
         Assert.IsTrue(session.QueryHeroLife()!.Record.State.HitPointDamage < hurt.Item3);
+    }
+
+    // ARC-WORLD-5400 (0x57B7F0 in the ping 0x45B370; ledger VH16): the hour's poison ticks act after the heal and the end tests, also after the step that ended the rest.
+    [TestMethod]
+    public void A_poisoned_sleeper_and_follower_are_healed_before_the_hours_tick_and_the_last_tick_follows_the_end()
+    {
+        var rest = PoisonedRest(wait: false);
+        var (scene, live, flow, tested) = rest;
+        int Left(SessionLifeTarget target) => scene.Session.QueryLife(target).View!.Status.HitPoints;
+        var follower = scene.Host.FollowerLifeTargets().Single();
+        Assert.AreEqual((1, 1), (Left(SessionLifeTarget.Hero), Left(follower)), "a tick of 2 before the heal would kill both");
+        flow.Press(1);
+        live.NowMs += AreaRestFade.DurationMs;
+        flow.Tick();
+        Assert.HasCount(1, tested);
+        Assert.IsGreaterThan(2, tested[0].Hero);
+        Assert.AreEqual((tested[0].Hero - 2, tested[0].Follower - 2), (Left(SessionLifeTarget.Hero), Left(follower)), "one late tick each, after the heal");
+        Assert.IsNotNull(flow.Run);
+
+        live.NowMs += AreaRestRun.StepGapMs;
+        flow.Tick();
+        Assert.IsNull(flow.Run);
+        Assert.EndsWith($"end={AreaRestEnd.Done}", flow.Log[^1]);
+        Assert.HasCount(2, tested);
+        Assert.AreEqual((tested[1].Hero - 2, tested[1].Follower - 2), (Left(SessionLifeTarget.Hero), Left(follower)), "the last hour's tick fired in the same frame, after the rest ended");
+    }
+
+    // The wait window heals nothing: the tick after the first step's tests kills the hero, and the next step's test ends the rest (0x45D8D0), 200 ms later.
+    [TestMethod]
+    public void A_sleeper_killed_by_the_hours_tick_ends_the_rest_at_the_next_step()
+    {
+        var (scene, live, flow, _) = PoisonedRest(wait: true);
+        flow.Press(4);
+        live.NowMs += AreaRestFade.DurationMs;
+        flow.Tick();
+        Assert.IsTrue(scene.Session.QueryHeroLife()!.Status.IsDead);
+        Assert.EndsWith($"end={AreaRestEnd.Continue}", flow.Log[^1]);
+        Assert.IsTrue(flow.Dark);
+        live.NowMs += AreaRestRun.StepGapMs;
+        flow.Tick();
+        Assert.EndsWith($"end={AreaRestEnd.Died}", flow.Log[^1]);
+        Assert.IsNull(flow.Run);
+        Assert.IsFalse(flow.Dark, "the cover fades in long before the death's 5 s are over");
+    }
+
+    // An open rest window over the scene's session: the hero and the companion have 1 hit point left and poison of 250 (2 hit points a tick). `Tested` holds the hit points the end tests saw.
+    private static (Scene Scene, AreaRestFlowTests.Live Live, AreaRestFlow Flow, List<(int Hero, int Follower)> Tested) PoisonedRest(bool wait)
+    {
+        var scene = Open(enemyAt: new(4, 20), companionConstitution: 8); // a constitution of 20 takes no poison
+        var session = scene.Session;
+        var follower = scene.Host.FollowerLifeTargets().Single();
+        foreach (var target in new[] { SessionLifeTarget.Hero, follower })
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, session.SetPoisonLevel(session.Version, target, 250).Disposition);
+            var left = session.QueryLife(target).View!.Status.HitPoints;
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, target, new LifeDamage { HitPoints = left - 1 }).Disposition);
+        }
+        var tested = new List<(int, int)>();
+        var live = new AreaRestFlowTests.Live
+        {
+            Session = session, WaitTown = wait,
+            SessionJump = (ms, step) => scene.Host.Frames().Jump(ms, step),
+            SessionHeal = heal =>
+            {
+                var healed = AreaRestParty.Step(session, scene.Host, AreaRestRules.GroundHealKind, heal);
+                tested.Add((session.QueryHeroLife()!.Status.HitPoints, session.QueryLife(follower).View!.Status.HitPoints));
+                return healed;
+            },
+        };
+        var flow = new AreaRestFlow(live, new());
+        flow.Open();
+        return (scene, live, flow, tested);
     }
 
     // ARC-WORLD-2117: the leader read is the direct one, never the chain: an NPC led by a companion that is led by the hero reads the companion's charisma, a leaderless NPC reads none.

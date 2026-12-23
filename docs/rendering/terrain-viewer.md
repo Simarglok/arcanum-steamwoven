@@ -977,6 +977,9 @@ game's state, never the object under the pointer: what a click would do there st
   wrapping; the others have one frame. The same cursor serves the world, the bars and the windows, as in the original;
   controls with a cursor shape of their own (a text field's I-beam) keep it. The log prints `ARC-UI-056 cursor art ready=…`
   once and `ARC-UI-056 cursor art=N mode=M` at each change.
+- **Hidden under a dragged hotkey icon** (ARC-UI-5488, HK15). While a spell's, a skill's or an item spell's icon is dragged to or off a hotkey slot the custom
+  cursor is an empty image and the icon stands in for it, the pointer at (16, 31) of its 32 × 32. The icon is then on a canvas layer of its own over
+  everything the game draws (`AreaHotkeyBarView.PointerIconLayer`). The cursor art stays when the icon is not drawn and over a panel outside the stack.
 - **At exit** (ARC-DEV-1473). The app's `_ExitTree` gives the system cursor back (`ARC-UI-056 cursor released exiting=True`).
   Godot's display server keeps a reference to the custom cursor's texture and is destroyed after the rendering server; a
   cursor left set ends the log with a leaked-texture error and `RenderingServer::get_singleton()` is null (`~ImageTexture`).
@@ -2044,7 +2047,9 @@ values (name, level, points, experience to the next level from its stored experi
 `AutoLevelRules.DerivedStat`, stored resistances with the constitution bonus under the NPC's effect list (the session's, else the map data's; the Magick line shows the `resistmagic` changes too, ARC-UI-1145), hit points and fatigue from its life, skills, spell book and tech degrees), no +
 or − on any page (`ReadOnly` of the art view and pages), the next spell grey, no editor snapshot, no pause; a monstrous NPC shows no race or gender. The sheet is the
 talk's moment: the session's later changes do not rebuild it. A release in the close rectangle or `C` closes it, the dialog does not resume, and the next `C`
-opens the hero's sheet. The scheme page is built (ARC-UI-1742, below): the NPC's scheme name shows and the list scrolls, the rows answer nothing (ALP7). The portrait slot is built (ARC-UI-1791, CHW25): a follower the hero leads shows its stored portrait, any other NPC its icon (critter flags, else its race), the hero's slot is its portrait and the age line stands under the race and gender for the hero only. Not built: the follower arrows, the NPC's worn
+opens the hero's sheet. The scheme page is built (ARC-UI-1742, below): the NPC's scheme name shows and the list scrolls, the rows answer nothing (ALP7). The portrait slot is built (ARC-UI-1791, CHW25): a follower the hero leads shows its stored portrait, any other NPC its icon (critter flags, else its race), the hero's slot is its portrait and the age line stands under the race and gender for the hero only. The follower arrows are built
+(ARC-UI-3364, ledger CHW28): arts 827 and 828 beside the portrait and name block when the hero leads the shown NPC and has another follower in his array; a release opens the sheet of the previous or next one on the skills page,
+without a sound; over the kit's background they are the kit faces `plate.followercycleleft` / `plate.followercycleright` (the arts' own frames when a face is missing). Not built: the NPC's worn
 armour in its resistances; the item windows `ii` and `ri` of the same reply family stay blocked. Known gaps: a stat's colour counts every effect of the NPC (the
 hero's excludes its innate race, background, class and gender causes, which the session's NPC record does not keep); the experience to the next level uses the
 experience stored in the map file against the session's level (a follower the session levelled after the file was written shows an inflated figure); the

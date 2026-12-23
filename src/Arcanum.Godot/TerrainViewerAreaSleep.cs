@@ -171,13 +171,26 @@ public partial class TerrainViewerApp
         }
     }
 
-    /// <summary>The game's jump of an hour (SWB9, step a): the clock moves, the due events fire once and late, and the ambient light is not applied (SWB11: it is switched off until the stop).</summary>
-    private void RestJump(long gameMs)
+    /// <summary>The game's jump of an hour (SWB9, step a): the clock moves, <paramref name="step"/> heals and tests the end, then the due events fire once and late (ARC-WORLD-5400). The ambient light is not applied
+    /// while the rest is dark (SWB11: it is switched off until the stop).</summary>
+    private void RestJump(long gameMs, Action step)
     {
-        if (_areaAmbient is { } driver) { driver.AdvanceMilliseconds(gameMs, AmbientSector()); LogAreaEvents(driver); return; }
+        if (_areaAmbient is { } driver)
+        {
+            // The stop applied the light before the events; one of them that moved the hour on (a script's time action) applies it again.
+            if (driver.AdvanceMilliseconds(gameMs, AmbientSector(), step) && !_restDark && ReferenceEquals(_areaAmbient, driver)) ApplyRestLight();
+            LogAreaEvents(driver);
+            return;
+        }
         // A map drawn unlit has the frame driver of its session instead (a new driver's first frame admits nothing).
         if (_unlitFrame is null) TickUnlitFrame(_clockHostMs);
-        if (_unlitFrame is { } held) { held.Driver.Frame.Jump(gameMs); LogAreaEvents(held.Driver.Frame); }
+        if (_unlitFrame is { } held) { held.Driver.Frame.Jump(gameMs, step); LogAreaEvents(held.Driver.Frame); }
+    }
+
+    private void ApplyRestLight()
+    {
+        if (_areaAmbient is null) return;
+        PushAreaAmbient(); BindAreaAmbientPalette();
     }
 
     /// <summary>Per frame on the host clock (<see cref="TickAreaClock(long)"/>): <see cref="AreaRestFlow.Tick"/>.</summary>
@@ -197,6 +210,26 @@ public partial class TerrainViewerApp
     {
         _sleepPanel?.PlaceView();
         _restFlow?.Sync();
+        SyncRestCover();
+    }
+
+    // ARC-UI-5434: the cover hid the pointer (nothing else in the viewer changes the mouse mode).
+    private protected bool _restHidesCursor;
+
+    /// <summary>How far the rest's cover hides the picture under it (0 clear, 1 black); 0 under an open menu, which stands above the cover.</summary>
+    private float RestCover => _sleepPanel is null || MenuOverRest ? 0 : _sleepPanel.Cover;
+
+    private bool MenuOverRest => MainMenuOpen || SaveListOpen || PaletteOpen;
+
+    /// <summary>ARC-UI-5434 (ledger VJ8, VJ9): the original's fade ramps the display's gamma, so it takes the bars, the rest window and the pointer with the game view; presses and keys go on. The pointer is the system's
+    /// and cannot be dimmed: it goes when the cover is black and is back with the first step of the fade-in. PROJECT: the Esc menu, the save list and the palette stand above the cover.</summary>
+    private void SyncRestCover()
+    {
+        _sleepPanel?.SetUnderMenu(MenuOverRest);
+        var hide = RestCover >= 1 && !PanelOutsideStackOpen;
+        if (hide == _restHidesCursor) return;
+        _restHidesCursor = hide;
+        Godot.Input.MouseMode = hide ? Godot.Input.MouseModeEnum.Hidden : Godot.Input.MouseModeEnum.Visible;
     }
 
     private sealed class RestLive(TerrainViewerApp app) : IAreaRestLive
@@ -276,7 +309,7 @@ public partial class TerrainViewerApp
             app.RefreshReadyStatus();
         }
 
-        public void Jump(long gameMs) => app.RestJump(gameMs);
+        public void Jump(long gameMs, Action beforeEvents) => app.RestJump(gameMs, beforeEvents);
         public AreaRestHealed Heal(object session, int kind, bool heal) =>
             AreaRestParty.Step((GameSessionOwner)session, app._aiHost is { } ai && ReferenceEquals(ai.Session, session) ? ai : null, kind, heal);
 
@@ -285,11 +318,7 @@ public partial class TerrainViewerApp
         public void Stepped(int code, int hour, AreaRestHealed healed, AreaRestEnd end) =>
             GD.Print($"ARC-WORLD-1160 sleep step code={code} hour={hour:00} healed={healed.Healed} hp-damage={healed.SleeperHasHitPointDamage} dead={healed.SleeperDead} end={end}");
 
-        public void ApplyLight()
-        {
-            if (app._areaAmbient is null) return;
-            app.PushAreaAmbient(); app.BindAreaAmbientPalette();
-        }
+        public void ApplyLight() => app.ApplyRestLight();
 
         public void SetFade(double alpha) => app._sleepPanel?.SetFade(alpha);
         public void RestStopped() => GD.Print("ARC-WORLD-1160 sleep closed");

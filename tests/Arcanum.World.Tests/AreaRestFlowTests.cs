@@ -10,7 +10,7 @@ public sealed class AreaRestFlowTests
 {
     private static readonly AreaObjectKey BedKey = new("map", 0, AreaSourceKind.Static, null, 1, 0, "bed", 1);
 
-    private sealed class Live : IAreaRestLive
+    internal sealed class Live : IAreaRestLive
     {
         public readonly List<string> Calls = [];
         public bool Active { get; set; } = true;
@@ -26,7 +26,7 @@ public sealed class AreaRestFlowTests
         public double Fade;
 
         public SessionCombatExit CombatExit() => new();
-        public AreaRestFacts Facts(SessionCombatExit exit, bool bed) => new(false, WindowOpen, false, AreaRestTownMap.None, InCombat, true, bed);
+        public AreaRestFacts Facts(SessionCombatExit exit, bool bed) => new(false, WindowOpen, false, WaitTown ? AreaRestTownMap.WaitAllowed : AreaRestTownMap.None, InCombat, true, bed);
         public bool TryLeaveCombatMode(SessionCombatExit exit) { Calls.Add("leave-combat"); return !LeaveRefused; }
         public AreaBedRefusal? BedScript(AreaObjectKey bed) { Calls.Add("bed-script"); return Refusal; }
         public void Decided(AreaRestOpening opening, bool bed) { }
@@ -39,9 +39,21 @@ public sealed class AreaRestFlowTests
         public void LeaderSleeping() => Calls.Add("leader-sleeping");
         public bool EndMaintainedSpells() { Calls.Add("end-spells"); return true; }
         public void PressedButton(int button, AreaRestRun run, bool spellsEnded) => Calls.Add($"pressed {run.Code}");
-        public void Jump(long gameMs) { Calls.Add($"jump {gameMs}"); if (JumpThrows) throw new InvalidOperationException(); Clock = (Clock + 1) % 24; }
+        /// <summary>A test over a real session: its frame step's jump and its heal, in place of the recorded ones.</summary>
+        public Action<long, Action>? SessionJump;
+        public Func<bool, AreaRestHealed>? SessionHeal;
+        public bool WaitTown;
+        public void Jump(long gameMs, Action beforeEvents)
+        {
+            Calls.Add($"jump {gameMs}");
+            if (JumpThrows) throw new InvalidOperationException();
+            Clock = (Clock + 1) % 24;
+            if (SessionJump is { } jump) { jump(gameMs, beforeEvents); return; }
+            beforeEvents();
+            Calls.Add("events");
+        }
         public int Hour(object session) => Clock;
-        public AreaRestHealed Heal(object session, int kind, bool heal) { Calls.Add($"heal {kind} {heal}"); return new(1, false, false); }
+        public AreaRestHealed Heal(object session, int kind, bool heal) { Calls.Add($"heal {kind} {heal}"); return SessionHeal?.Invoke(heal) ?? new(1, false, false); }
         public void Stepped(int code, int hour, AreaRestHealed healed, AreaRestEnd end) => Calls.Add($"step {code} {end}");
         public void ApplyLight() => Calls.Add("light");
         public void SetFade(double alpha) => Fade = alpha;
@@ -135,13 +147,23 @@ public sealed class AreaRestFlowTests
         Assert.AreEqual("leader-sleeping, end-spells, pressed 2", live.Take());
         Assert.AreEqual(2, flow.Presses);
 
-        live.NowMs = 1_010 + AreaRestRun.FirstStepMs - 1;
+        // ARC-UI-5434 (VJ8): both presses' steps wait for the end of the fade the first one started.
+        live.NowMs = 1_000 + AreaRestFade.DurationMs - 1;
         flow.Tick();
         Assert.AreEqual("", live.Take());
+        Assert.IsLessThan(1d, live.Fade);
         live.NowMs++;
         flow.Tick();
-        Assert.AreEqual($"jump {AreaRestRules.StepGameMs}, heal {AreaRestRules.GroundHealKind} True, step 2 {AreaRestEnd.Continue}", live.Take());
-        Assert.IsGreaterThan(0, flow.Fade.Alpha(live.NowMs + AreaRestFade.DurationMs));
+        Assert.AreEqual(1d, live.Fade);
+        Assert.AreEqual($"jump {AreaRestRules.StepGameMs}, heal {AreaRestRules.GroundHealKind} True, step 2 {AreaRestEnd.Continue}, events", live.Take());
+
+        // Under the black screen a press waits its 50 ms only.
+        flow.Press(1);
+        Assert.AreEqual(live.NowMs + AreaRestRun.FirstStepMs, flow.Run!.DueMs);
+        live.Take();
+        live.NowMs += AreaRestRun.FirstStepMs;
+        flow.Tick();
+        Assert.AreEqual($"jump {AreaRestRules.StepGameMs}, heal {AreaRestRules.GroundHealKind} True, step 2 {AreaRestEnd.Continue}, events", live.Take());
 
         live.FrozenFrame = true;
         live.NowMs += AreaRestRun.StepGapMs;
@@ -149,10 +171,12 @@ public sealed class AreaRestFlowTests
         Assert.AreEqual("", live.Take());
         live.FrozenFrame = false;
         flow.Tick();
-        Assert.AreEqual($"jump {AreaRestRules.StepGameMs}, heal {AreaRestRules.GroundHealKind} True, step 1 {AreaRestEnd.Done}, close-window, light, stopped, ended", live.Take());
+        Assert.AreEqual($"jump {AreaRestRules.StepGameMs}, heal {AreaRestRules.GroundHealKind} True, step 1 {AreaRestEnd.Done}, close-window, light, stopped, ended, events", live.Take(), "the hour's events fire after the end tests, and after the stop when the step was the last");
         Assert.IsNull(flow.Run);
         Assert.IsFalse(flow.Dark);
-        Assert.HasCount(2, flow.Log);
+        // The picture comes back from black, not from a part of the fade.
+        Assert.AreEqual(1d, live.Fade);
+        Assert.HasCount(3, flow.Log);
     }
 
     [TestMethod]
@@ -162,7 +186,7 @@ public sealed class AreaRestFlowTests
         flow.Open(BedKey);
         flow.Press(0);
         live.Take();
-        live.NowMs = AreaRestRun.FirstStepMs;
+        live.NowMs = AreaRestFade.DurationMs;
         flow.Tick();
         Assert.Contains($"heal {AreaRestRules.BedHealKind} True", live.Take());
         Assert.IsNull(beds.Occupant(BedKey));
@@ -181,10 +205,34 @@ public sealed class AreaRestFlowTests
         flow.Press(3);
         live.Take();
         live.JumpThrows = true;
-        live.NowMs += AreaRestRun.FirstStepMs;
+        live.NowMs += AreaRestFade.DurationMs;
         Assert.ThrowsExactly<InvalidOperationException>(flow.Tick);
         Assert.IsNull(flow.Run);
         Assert.IsFalse(live.WindowOpen);
+    }
+
+    [TestMethod]
+    public void A_rest_closed_during_the_fade_out_passes_no_hour_and_fades_in_from_there()
+    {
+        var (live, _, flow) = Make();
+        flow.Open();
+        flow.Press(4);
+        live.NowMs = AreaRestFade.DurationMs / 2;
+        flow.Tick();
+        live.Take();
+        flow.Open();
+        Assert.AreEqual("close-window, light, stopped, ended", live.Take());
+        flow.Tick();
+        Assert.AreEqual(.5, live.Fade);
+        live.NowMs += AreaRestFade.DurationMs;
+        flow.Tick();
+        Assert.AreEqual(0d, live.Fade);
+        Assert.AreEqual("", live.Take());
+
+        // A new rest pressed while the picture still fades in darkens it from there and waits for its own black.
+        flow.Open();
+        flow.Press(0);
+        Assert.AreEqual(live.NowMs + AreaRestFade.DurationMs, flow.Run!.DueMs);
     }
 
     private sealed class Clock : IAreaClockLive

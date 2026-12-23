@@ -97,6 +97,10 @@ public partial class AreaCharacterSheetPanel : CanvasLayer
         get => _artView?.ReadOnly ?? false;
         set { if (_artView is not null) _artView.ReadOnly = _artView.Pages.ReadOnly = _artView.Spells.ReadOnly = _artView.Schemes.ReadOnly = value; }
     }
+    /// <summary>ARC-UI-3364: the follower cycle arrows of the NPC sheet show (the original look alone).</summary>
+    public bool CycleShown { get => _artView?.CycleShown ?? false; set { if (_artView is not null) _artView.CycleShown = value; } }
+    /// <summary>ARC-UI-3364: a follower arrow was released: the next follower (true) or the previous one (false).</summary>
+    public event Action<bool>? CycleRequested;
     public bool ArtMode => _artView?.ArtSet == true;
 
     /// <summary>ARC-UI-2071 (ledger DH10): the lone left release after the reply that opened the sheet (screen point); only the original look takes it (a release in its close
@@ -375,6 +379,7 @@ public partial class AreaCharacterSheetPanel : CanvasLayer
             Text = "NOT READY: this page is built by ARC-UI-076 (tech); the auto-level scheme page is built by ARC-UI-1742 and ARC-UI-1792 (only in the original look, when its art reads)." };
         _artView.AddChild(_host); _artView.AddChild(_notBuilt);
         _artView.StatPressed += (row, plus) => { if (plus) StatSpendRequested?.Invoke(row); else StatRefundRequested?.Invoke(row); };
+        _artView.CycleRequested += next => CycleRequested?.Invoke(next);
         _artView.CloseRequested += () => CloseRequested?.Invoke();
         _artView.SoundRequested += id => SoundRequested?.Invoke(id);
         _artView.HoverChanged += id => HoverTextRequested?.Invoke(id is { } value ? HoverText(value) : null);

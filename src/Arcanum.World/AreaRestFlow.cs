@@ -40,7 +40,8 @@ public interface IAreaRestLive
     bool EndMaintainedSpells();
     void PressedButton(int button, AreaRestRun run, bool spellsEnded);
 
-    void Jump(long gameMs);
+    /// <summary>Jumps the clocks, runs <paramref name="beforeEvents"/> (the rest of the step), then fires the events the jump made due (ARC-WORLD-5400).</summary>
+    void Jump(long gameMs, Action beforeEvents);
     /// <summary>Heals in the session the step jumped, and reads its hour.</summary>
     AreaRestHealed Heal(object session, int kind, bool heal);
     int Hour(object session);
@@ -118,19 +119,20 @@ public sealed class AreaRestFlow(IAreaRestLive live, AreaBedOccupancy occupancy)
         live.Opened(run, bed);
     }
 
-    /// <summary>A click on a length (SWB8): the first step is due 50 ms later; the screen fades out once per rest; event 29 runs on the followers, then the sleeper's maintained spells end (UE6).</summary>
+    /// <summary>A click on a length (SWB8): the first step is due 50 ms later, but not before the screen is black (ARC-UI-5434, VJ8); the screen fades out once per rest; event 29 runs on the followers, then the sleeper's maintained spells end (UE6).</summary>
     public void Press(int button)
     {
         if (!live.WindowOpen || Run is not { } run || live.Session is not { } session || !ReferenceEquals(Session, session)) return;
         if (!run.Press(button, live.NowMs)) return;
         Presses++;
         if (!Dark) { Dark = true; Fade.Out(live.NowMs); }
+        if (Fade.EndMs is { } black) run.HoldUntil(black);
         live.LeaderSleeping();
         var spellsEnded = live.EndMaintainedSpells();
         live.PressedButton(button, run, spellsEnded);
     }
 
-    /// <summary>One frame on the host clock: a due step jumps an hour, heals and tests the end (SWB9); the cover follows the fade.</summary>
+    /// <summary>One frame on the host clock: a due step jumps an hour, heals and tests the end (SWB9), and only then the events of that hour fire, also when the step ended the rest (ledger VH16); the cover follows the fade.</summary>
     public void Tick()
     {
         var now = live.NowMs;
@@ -138,17 +140,22 @@ public sealed class AreaRestFlow(IAreaRestLive live, AreaBedOccupancy occupancy)
         // The death cover freezes the frame (TL25): no hour is jumped under it; the pending step waits.
         if (Run is { } run && !live.FrozenFrame && run.TakeDue(now) && live.Session is { } session && ReferenceEquals(Session, session))
         {
-            try { live.Jump(AreaRestRules.StepGameMs); }
+            try { live.Jump(AreaRestRules.StepGameMs, () => Step(run, session, now)); }
             catch { End(); throw; } // a rejected jump must not leave the window dark and stuck
-            var healed = live.Heal(session, AreaRestRules.HealKind(Bed is not null), !run.Wait);
-            var hour = live.Hour(session);
-            var code = run.Code;
-            var end = run.Finish(now, hour, healed.SleeperDead, healed.SleeperHasHitPointDamage);
-            if (_log.Count < LogLimit) _log.Add($"code={code} hour={hour} healed={healed.Healed} damage={healed.SleeperHasHitPointDamage} end={end}");
-            live.Stepped(code, hour, healed, end);
-            if (end != AreaRestEnd.Continue) End();
         }
         live.SetFade(Fade.Alpha(now));
+    }
+
+    // The step's work between the jump and the hour's events: the heal, the end tests and the stop or the next step.
+    private void Step(AreaRestRun run, object session, long now)
+    {
+        var healed = live.Heal(session, AreaRestRules.HealKind(Bed is not null), !run.Wait);
+        var hour = live.Hour(session);
+        var code = run.Code;
+        var end = run.Finish(now, hour, healed.SleeperDead, healed.SleeperHasHitPointDamage);
+        if (_log.Count < LogLimit) _log.Add($"code={code} hour={hour} healed={healed.Healed} damage={healed.SleeperHasHitPointDamage} end={end}");
+        live.Stepped(code, hour, healed, end);
+        if (end != AreaRestEnd.Continue) End();
     }
 
     /// <summary>The stop (SWB11) and the close (SWB12).</summary>

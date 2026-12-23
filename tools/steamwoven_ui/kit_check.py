@@ -14,6 +14,9 @@ masters are local files); a folder that does not exist skips the check and says 
 
 Socketed parts (ARC-DEV-4214, `socket_check.py`): in the same folder every face that stands in a socket must have its alpha centred on that socket and no light or dark fringe on its alpha edge; each failing face is a line with its id, state and number.
 
+Window backgrounds (ARC-UI-4407, `painted_controls.py`, TRD SWI-VER-12): no window background of the folder may have a control, a lens or socket ring or another brass fitting painted in. That check runs in the private venv of `schematic.py`
+when the folder holds a window background; one that cannot run is a failure.
+
 Lens rings (ARC-UI-4795, `ring_centre.py`, TRD SWI-VER-11): the painted circle of `hardware.lens_ring` and `hardware.lens_ring_filled` is centred in the picture, in the masters, `masters/steps/<step>/` and the baked steps.
 """
 from __future__ import annotations
@@ -22,6 +25,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -451,6 +455,28 @@ def check_lens_rings(masters: Path):
     return ring_centre.check_masters(masters)
 
 
+def check_backgrounds(masters: Path) -> tuple[int, list[str]]:
+    """ARC-UI-4407: (window backgrounds looked at, what is painted into them), by `painted_controls.py` in its private venv. What it could not compare is printed."""
+    from tools.steamwoven_ui import painted_controls, schematic  # noqa: PLC0415
+    count = len(list(masters.glob("backdrop.*.png")))
+    if not count:
+        return 0, []
+    try:
+        python = schematic.venv_python()
+    except SystemExit as error:
+        return count, [f"the check of the window backgrounds did not run: {error}"]
+    command = [str(python), "-B", str(Path(painted_controls.__file__).resolve()), "--masters", str(masters)]
+    done = subprocess.run(command, capture_output=True, text=True, check=False)
+    lines = done.stdout.splitlines()
+    for line in lines:
+        if " not compared: " in line:
+            print(line)
+    found = [line for line in lines if line.startswith("backdrop.") and " controls compared, " not in line and "[known, " not in line]
+    if done.returncode == 0 or (done.returncode == 1 and found):
+        return count, found
+    return count, [f"the check of the window backgrounds did not run (exit {done.returncode}): {(done.stderr.strip().splitlines() or lines or ['no output'])[-1]}"]
+
+
 def load_manifest(path: Path = MANIFEST) -> object:
     with open(path, encoding="utf-8") as handle:
         return json.load(handle)
@@ -495,6 +521,9 @@ def main(argv: list[str] | None = None) -> int:
             rings = check_lens_rings(masters)
             for finding in rings.findings:
                 print(finding.line())
+            backgrounds, painted = check_backgrounds(masters)
+            for line in painted[:60]:
+                print(line)
             failed = []
             if problems:
                 failed.append(f"{len(problems)} master(s) with a leaked ground colour" + (" (first 60 shown)" if len(problems) > 60 else ""))
@@ -502,14 +531,16 @@ def main(argv: list[str] | None = None) -> int:
                 failed.append(f"{len(sockets.findings)} centring or edge finding(s) on {len({f.part for f in sockets.findings})} socketed part(s)")
             if rings.findings:
                 failed.append(f"{len(rings.findings)} lens ring picture(s) not centred")
+            if painted:
+                failed.append(f"{len(painted)} finding(s) of something painted into a window background" + (" (first 60 shown)" if len(painted) > 60 else ""))
             if failed:
                 print("KIT CHECK FAIL: " + "; ".join(failed))
                 return 1
             note = (f", masters {checked} looked at for ground colour ({absent} not on disk), "
                     f"{sockets.parts} socketed parts ({sockets.faces} faces) centred with clean edges, "
-                    f"{rings.pictures} lens ring pictures centred")
+                    f"{rings.pictures} lens ring pictures centred, {backgrounds} window backgrounds with no control or hardware painted in")
         else:
-            note = f", masters folder {masters} not found: ground colour not checked, centring and edges not checked"
+            note = f", masters folder {masters} not found: ground colour not checked, centring and edges not checked, backgrounds not checked"
     parts = manifest["parts"]
     kinds: dict[str, int] = {}
     for part in parts:

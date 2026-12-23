@@ -597,6 +597,7 @@ public partial class ViewerToolsApp
             CloseWorldMapByPlayer();
             await Frames(1);
             Require(!WorldMapOpen && _gameBarPanel!.Visible, "the bars are up after the map closed");
+            await RunWorldMapPressSmokeAsync(Click, Frames);
             // ARC-UI-120: route a same-frame click through the GUI, then compare its rendered pixels to a held press.
             var combatControl = panel.GetNode<TextureRect>("BottomStrip/Combat");
             var combatRect = combatControl.GetGlobalRect();

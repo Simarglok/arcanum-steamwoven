@@ -147,9 +147,10 @@ socketed parts only (the two lens rings' painted circle, in the masters, step fo
 Before the composite of a new or changed window background run
 `python3 -B tools/steamwoven_ui/painted_controls.py --masters <the candidate masters> --backdrop <its id>`
 (ARC-DEV-5356, [TRD SWI-VER-12](steamwoven-interface-trd.md#verification),
-[command](../workflow/toolchain.md#steamwoven-controls-painted-into-a-background-arc-dev-5356)): it names every button, arrow
-and tab painted into the background, which the live ones hide until they move (#5350). An empty ring, plate or
-socket is not seen by it.
+[command](../workflow/toolchain.md#steamwoven-controls-painted-into-a-background-arc-dev-5356)): it names every button, arrow,
+tab, ring and brass fitting painted into the background, which the live ones hide until they move (#5350, #4407). An empty
+dark socket is not seen by it. A part pasted into a background for a capture stays in the capture's own set: only the
+tool's clean output goes to the archive and to the shared `masters/`, never a file of a capture set (`masters-A`, #4407).
 
 ## Judge only kit parts, with the overlay
 
