@@ -169,6 +169,7 @@ public sealed partial class QuestWorld : IDisposable
         // The viewer's NPC sheet (AreaFollowerSheet): an NPC's advancement from its fields and the module's effect rules, which the heal and the plain skills of the AI host need (the invented hero keeps its own definition).
         var effects = AreaStartingHero.Load(module, AreaStartingHero.Find("half-elf-male")!).Effects;
         made._effects = effects;
+        AreaSpellCasterHost.AttachNpcEffectRules(session, effects);
         made._npcSheet = entity => effects is not null && combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, effects) : null;
         made._companions = data.Data; made._near = near; made._module = module; made._root = root;
         // The viewer's companion templates and home directory (MapCompanionTemplates, AreaHomeDirectory): the shown map's own speakers with follow facts, the other windows' bodies read from their home data.
@@ -194,6 +195,7 @@ public sealed partial class QuestWorld : IDisposable
     private void BindSession()
     {
         var session = Session; var map = Area.Snapshot.RuntimeMap;
+        if (_effects is { } rules) AreaSpellCasterHost.AttachNpcEffectRules(session, rules); // a loaded session; the first one gets them when the tables are read
         var aiHooks = WorldAssembly.ScriptAi(() => _ai); // ARC-SCRIPT-4292: the viewer's own AI-forwarding hooks
         var world = new AreaScriptWorld(() => HeroCell, _ => false, _ => null, () => null,
             // ARC-WORLD-114: a heartbeat script's kill, checked before the run applies anything (the viewer's KillByScript, CanKillByScript): a death with no killer through the session's life domain.

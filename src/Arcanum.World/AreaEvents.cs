@@ -133,6 +133,8 @@ public sealed class AreaEventWorld : ISessionScriptWorld, ISessionPartyEventWorl
         return _combat()?.Facts(entity);
     }
 
+    public IReadOnlyList<SessionEffect> CritterStoredEffects(SessionMapId map, string entity) => _combat()?.StoredEffects(entity) ?? [];
+
     /// <summary>ARC-MAGIC-1568: the NPC's stored base stats by identity, from the shown map's combat host (null without one).</summary>
     public IReadOnlyList<int>? StoredStats(SessionMapId map, string entity) => _combat()?.StoredStats(entity);
 

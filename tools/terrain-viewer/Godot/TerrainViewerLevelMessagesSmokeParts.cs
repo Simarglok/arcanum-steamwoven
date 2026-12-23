@@ -56,6 +56,8 @@ public partial class ViewerToolsApp
         var definition = SessionEffectDefinition.FromRule(rule!);
         Require(definition.Changes.Any(c => c.Kind == Arcanum.Data.Characters.EffectAttributeKind.Stat && c.Attribute == 11), "effect 158 changes the speed");
         _areaSession!.AttachEncumbranceEffect(definition);
+        // ARC-WORLD-5360: the session has the tables' rules for the effects NPCs store.
+        Require(_areaSession.NpcEffectRules?.Invoke(definition.Number) is { } stored && stored.SameAs(definition), "the session holds the rules of the NPCs' stored effects");
         var lines = Enumerable.Range(0, Arcanum.Simulation.Items.CarryRules.Levels).Count(level => texts.Text(AreaLevelTexts.CritterPath, AreaLevelMessages.EncumbranceMessage + level) is not null);
         Require(lines == Arcanum.Simulation.Items.CarryRules.Levels, $"critter.mes level lines {lines}/7");
         var played = _interfaceSoundsPlayed;
