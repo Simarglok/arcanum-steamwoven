@@ -197,30 +197,25 @@ internal static class AreaKitStandIns
         Pack(canvas, scale);
         Part(canvas, scale, "fixture.name_pit", 113, 21, () => Field(canvas, scale, 124, 25, 223, 55));
         // ARC-UI-3474: the kit's doll part holds its own grid inside the curved frame (cell wells would cover the wood between it and the weapon and shield panels).
-        if (!Part(canvas, scale, "fixture.doll_pit", 8, 101, () => Field(canvas, scale, 18, 100, 330, 300)))
+        if (!Part(canvas, scale, "fixture.doll_pit", 8, SteamwovenKitTable.DollFrameY, () => Field(canvas, scale, 18, 100, 330, 300)))
             Cells(canvas, scale, 23, 107, 10, 9, farEdges: false);
-        Part(canvas, scale, "fixture.weapon_frame", 21, 311, () => QuarterFrame(canvas, scale, 10, 400, 97, true));
-        Part(canvas, scale, "fixture.shield_frame", 246, 311, () => QuarterFrame(canvas, scale, 358, 400, 97, false));
+        Part(canvas, scale, "fixture.weapon_frame", 21, SteamwovenKitTable.DollCornerY, () => QuarterFrame(canvas, scale, 10, 400, 97, true));
+        Part(canvas, scale, "fixture.shield_frame", 246, SteamwovenKitTable.DollCornerY, () => QuarterFrame(canvas, scale, 358, 400, 97, false));
         ArrangeLegend(canvas, scale);
         Divider(canvas, scale); // over the doll and name pits, which reach x 358
     }
 
-    /// <summary>ARC-UI-5444: the other party's doll view over the kit's plain cover: the doll's pit and the two corner frames of the hero's doll at the original's 0.66 (<see cref="SteamwovenKitTable.PartnerDollParts"/>), and in the barter window the
+    /// <summary>ARC-UI-5444: the other party's doll view over the kit's plain cover: the doll's pit and the two corner frames at the original's 0.66, one part (<see cref="SteamwovenKitTable.PartnerDollParts"/>), and in the barter window the
     /// sword and the shield the original paints into the corners; else the stand-ins there. <paramref name="picture"/> gives the kit's face of a stat button's art, null where the set lacks it (the corner stays black).</summary>
     internal static void PartnerDoll(CanvasItem canvas, float scale, bool barter, Func<int, Texture2D?> picture)
     {
         foreach (var (id, x, y, width, height) in SteamwovenKitTable.PartnerDollParts(true))
         {
             if (AreaKitFixtures.Draw(canvas, scale, id, x, y, (width, height))) continue;
-            switch (id)
-            {
-                case "fixture.doll_pit":
-                    Field(canvas, scale, 69, 180, 218, 195);
-                    Lines(canvas, scale, 72, 182, 10, 9, 32 * SteamwovenKitTable.PartnerDollScale, Edge, farEdges: false);
-                    break;
-                case "fixture.weapon_frame": QuarterFrame(canvas, scale, 64, 375, 64, true); break;
-                case "fixture.shield_frame": QuarterFrame(canvas, scale, 293, 375, 64, false); break;
-            }
+            Field(canvas, scale, 69, 180, 218, 195);
+            Lines(canvas, scale, 72, 182, 10, 9, 32 * SteamwovenKitTable.PartnerDollScale, Edge, farEdges: false);
+            QuarterFrame(canvas, scale, 64, 375, 64, true);
+            QuarterFrame(canvas, scale, 293, 375, 64, false);
             if (AreaSourceProbe.On) AreaSourceProbe.StandIn(canvas, new Rect2(x * scale, y * scale, width * scale, height * scale), id);
         }
         foreach (var (art, x, y) in SteamwovenKitTable.PartnerDollPictures(true, barter))
