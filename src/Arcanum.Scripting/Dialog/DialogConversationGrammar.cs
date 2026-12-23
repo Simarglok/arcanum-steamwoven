@@ -18,6 +18,8 @@ internal sealed record ConversationKill(DialogOperationSource Source) : Conversa
 /// <summary>SC as a condition (ARC-DEV-197): the PC's rank in a college against the threshold: above 0 it is a minimum, 0 or below a maximum of its negation (both inclusive).</summary>
 internal sealed record ConversationCollegeGate(DialogOperationSource Source, int College, int Threshold) : ConversationOperation(Source);
 internal sealed record ConversationLocalFlag(DialogOperationSource Source, int Index, int Value) : ConversationOperation(Source);
+/// <summary>A condition that never holds: a code the original's table does not have (0x4150D0), or a flag asked for a value it cannot have.</summary>
+internal sealed record ConversationNever(DialogOperationSource Source) : ConversationOperation(Source);
 internal sealed record ConversationGlobalFlag(DialogOperationSource Source, int Flag, bool Value) : ConversationOperation(Source);
 internal sealed record ConversationQuest(DialogOperationSource Source, int QuestId, int State) : ConversationOperation(Source);
 internal sealed record ConversationRumor(DialogOperationSource Source, int RumorId) : ConversationOperation(Source);
@@ -137,6 +139,18 @@ internal static class DialogConversationGrammar
     // The spell colleges of the original (SpellBookRules.Colleges; the rank getter 0x4B1AB0 indexes the PC's rank array).
     private const int Colleges = 16;
 
+    // The original's code tables (0x5A06BC, 0x5A0750): a code outside its field's table fails a condition and ends an action string.
+    private static readonly HashSet<string> ConditionCodes = new(StringComparer.Ordinal)
+    {
+        "PS", "CH", "PE", "AL", "MA", "TA", "GV", "GF", "QU", "RE", "$$", "IN", "HA", "LF", "LC", "TR", "SK", "RU", "RQ", "FO", "LE", "QB", "ME", "NI", "QA", "RA", "PA", "SS", "WA", "WT", "PV", "PF",
+        "NA", "AR", "RP", "IA", "SC",
+    };
+    private static readonly HashSet<string> ActionCodes = new(StringComparer.Ordinal)
+    {
+        "$$", "RE", "QU", "FL", "CO", "GV", "GF", "MM", "AL", "IN", "LF", "LC", "TR", "RU", "RQ", "JO", "WA", "LV", "SS", "SC", "SO", "UW", "PV", "PF", "XP", "NK", "RP", "NP", NpcSheetCode, "FP", "SU",
+        "OR", "II", "RI", "ET",
+    };
+
     // The NPC sheet action's code, spelled in two parts: a guard test refuses that two-letter token in tracked files (FunctionRegistryTests).
     private const string NpcSheetCode = "C" + "E";
     private const int StatPerception = 5, StatCharisma = 7, StatAptitude = 16, StatLevel = 17, StatAlignment = 19;
@@ -151,22 +165,29 @@ internal static class DialogConversationGrammar
         var bytes = field.Bytes;
         var index = 0;
         var operations = new List<ConversationOperation>();
-        SkipSeparators(bytes, ref index);
-        while (index < bytes.Count)
+        while (true)
         {
+            // The scan of the original (0x4150D0, 0x415BA0, ledger DSC1): every character that is no letter and no '$' is skipped, a stray number, sign or
+            // point too, and the two characters from there are the code, whatever the second one is. Operands are never consumed: the next round skips them.
+            while (index < bytes.Count && !IsAsciiLetter(bytes[index]) && bytes[index] != (byte)'$') index++;
+            if (index >= bytes.Count) break;
             var start = index;
-            // The money code (ARC-DEV-179): the source's scanner takes '$' as a code letter (DS1), so "$$" is a two-character code.
-            var money = index + 2 <= bytes.Count && bytes[index] == (byte)'$' && bytes[index + 1] == (byte)'$';
-            if (!money && (index + 2 > bytes.Count || !IsAsciiLetter(bytes[index]) || !IsAsciiLetter(bytes[index + 1])))
+            if (role != ConversationField.PlayerCondition && WordEnd(bytes, index) is var word && word - index > 2)
             {
-                // A number where an operation should start (an extra operand, or "ha4, -4, lf1 1") is one the source's scanner
-                // skips: outside this subset, not damage (ARC-SKILLS-004).
-                var kind = bytes[index] is (byte)'$' or (byte)'&' or (byte)'|' or (byte)'!' or (byte)'~' or (byte)'-' or (byte)'+' or (>= (byte)'0' and <= (byte)'9')
-                    ? DialogFailureKind.UnsupportedOperation
-                    : DialogFailureKind.InvalidOperation;
-                throw Failure(kind, record, field, start, 1, operations.Count);
+                // DSC7: an action word longer than two letters is a remark, no codes. The original reads the farewell "script-walk away" of dialog 2343 as sc, ri (the repair
+                // window opens, the reply's own response is lost) and an unknown code; both modes depart from it (owner decision 2026-12-23).
+                index = word;
+                continue;
             }
-            var opcode = money ? "$$" : new string([(char)ToUpper(bytes[index]), (char)ToUpper(bytes[index + 1])]);
+            var opcode = index + 1 < bytes.Count ? new string([(char)ToUpper(bytes[index]), (char)ToUpper(bytes[index + 1])]) : string.Empty;
+            if (!(role == ConversationField.PlayerCondition ? ConditionCodes : ActionCodes).Contains(opcode))
+            {
+                // A code outside the table, or one character left at the end (DSC2): the condition is false; the action string ends here, what ran before stays,
+                // and a co before it starts no fight (0x41671F lies behind the attack call).
+                if (role == ConversationField.PlayerCondition) operations.Add(new ConversationNever(Source(record, field, start, Math.Min(2, bytes.Count - start), operations.Count)));
+                else operations.RemoveAll(operation => operation is ConversationCombat);
+                break;
+            }
             index += 2;
             var admitted = role == ConversationField.PlayerCondition
                 ? opcode is "LF" or "GF" or "RE" or "RA" or "ME" or "RU" or "RQ" || party && opcode == "WA" || skills && opcode is "PS" or "HA" or "SK" or "TR"
@@ -198,106 +219,61 @@ internal static class DialogConversationGrammar
                 // ARC-DEV-190: a co before a join, an unwait or an expert teacher is outside the subset (their node may be spoken inside the string, only FL was read).
                 throw Failure(DialogFailureKind.UnsupportedOperation, record, field, start, 2, operations.Count);
             }
-            if (opcode is "SU" or "CO" || opcode == NpcSheetCode || opcode is "II" or "RI")
-            {
-                // The source's scanner reads a number after every code and the SU and CO cases ignore it (0x415BA0).
-                var afterCode = index;
-                while (index < bytes.Count && bytes[index] is (byte)' ' or (byte)'\t') index++;
-                // atoi: an optional sign and any digits (none reads 0, an overflow is ignored like every value); nothing is checked.
-                if (index < bytes.Count && bytes[index] is (byte)'-' or (byte)'+' or (>= (byte)'0' and <= (byte)'9'))
-                {
-                    if (bytes[index] is (byte)'-' or (byte)'+') index++;
-                    while (index < bytes.Count && bytes[index] is >= (byte)'0' and <= (byte)'9') index++;
-                }
-                else
-                    index = afterCode;
-                if (index < bytes.Count && !IsSeparator(bytes[index]))
-                    throw Failure(DialogFailureKind.InvalidOperation, record, field, start, index - start, operations.Count);
-                var operationSource = Source(record, field, start, index - start, operations.Count);
-                operations.Add(opcode switch
-                {
-                    "SU" => new ConversationSchematics(operationSource),
-                    "CO" => new ConversationCombat(operationSource),
-                    "II" => new ConversationWindow(operationSource, DialogWindowKind.ItemIdentify),
-                    "RI" => new ConversationWindow(operationSource, DialogWindowKind.ItemRepair),
-                    _ => new ConversationWindow(operationSource, DialogWindowKind.NpcSheet),
-                });
-                if (operations.Count > options.MaxOperationsPerField)
-                    throw new DialogOperationParseException(DialogFailureKind.OperationLimitExceeded, operations[^1].Source);
-                SkipSeparators(bytes, ref index);
-                continue;
-            }
-            if (opcode == "FP" || role != ConversationField.PlayerCondition && opcode is "WA" or "LV" or "SO" or "SC" or "NK")
-            {
-                // No operand: a number after it is outside the subset (the stray-number rule below, or this check).
-                if (index < bytes.Count && !IsSeparator(bytes[index]))
-                    throw Failure(DialogFailureKind.UnsupportedOperation, record, field, start, index - start + 1, operations.Count);
-                var noOperand = Source(record, field, start, 2, operations.Count);
-                operations.Add(opcode switch
-                {
-                    "FP" => new ConversationFatePoint(noOperand),
-                    "WA" => new ConversationCompanionAction(noOperand, DialogCompanionAction.Wait),
-                    "LV" => new ConversationCompanionAction(noOperand, DialogCompanionAction.Leave),
-                    "SO" => new ConversationCompanionAction(noOperand, DialogCompanionAction.SpreadOut),
-                    "NK" => new ConversationKill(noOperand),
-                    _ => new ConversationCompanionAction(noOperand, DialogCompanionAction.SpreadClear),
-                });
-                if (operations.Count > options.MaxOperationsPerField)
-                    throw new DialogOperationParseException(DialogFailureKind.OperationLimitExceeded, operations[^1].Source);
-                SkipSeparators(bytes, ref index);
-                continue;
-            }
-            SkipOperandSpace(bytes, ref index, record, field, start, operations.Count, required: false);
-            if (opcode is "RE" or "AL" && index < bytes.Count && bytes[index] is (byte)'>' or (byte)'<')
+            var mark = index;
+            while (mark < bytes.Count && IsSpace(bytes[mark])) mark++;
+            if (opcode is "RE" or "AL" && mark < bytes.Count && bytes[mark] is (byte)'>' or (byte)'<')
             {
                 // Source tests these markers after atoi already consumed the value; their intent is not established.
-                throw Failure(DialogFailureKind.UnsupportedOperation, record, field, start, index - start + 1, operations.Count);
+                throw Failure(DialogFailureKind.UnsupportedOperation, record, field, start, mark - start + 1, operations.Count);
             }
-            // np and or: the source's scanner reads a number after every code and a missing one is 0 (atoi of nothing); an installed dialog writes a bare np (dialog 1894, record 136).
-            var (first, sign) = opcode is "NP" or "OR" && (index >= bytes.Count || IsSeparator(bytes[index])) ? (0, '\0')
-                : ParseInteger(bytes, ref index, record, field, start, operations.Count);
+            // The first operand is atoi right behind the code, the second (0x4167C0, DS3) atoi behind the white space and digits there: a missing one is 0, a
+            // comma or a sign apart from its number too, and after a signed first operand the second reads the same number again.
+            var (first, end) = ReadNumber(bytes, index);
+            var sign = mark < bytes.Count && bytes[mark] is (byte)'-' or (byte)'+' ? (char)bytes[mark] : '\0';
             var second = 0;
-            if (opcode is "SK" or "TR" or "ET" or "LC" or "NP" || opcode is "QU" or "QA" or "QB" or "SC" && role == ConversationField.PlayerCondition)
+            if (opcode is "SK" or "TR" or "ET" or "LC" or "NP" or "LF" or "GF" or "QU" or "QA" or "QB" or "JO" or "UW" or "GV" or "PV" or "PF" || opcode == "SC" && role == ConversationField.PlayerCondition)
             {
-                // lc takes any first operand (a negative one wraps like a large one, ARC-DEV-228); the others, np included, have no negative first operand (the source's second-operand reader would read the sign as its own).
-                if (sign == '-' && opcode != "LC") throw Failure(DialogFailureKind.InvalidOperation, record, field, start, index - start, operations.Count);
-                // The source's second operand (0x4167C0): atoi after the first operand's digits, so the spaces are optional and
-                // a missing operand reads 0.
-                var afterFirst = index;
-                while (index < bytes.Count && bytes[index] is (byte)' ' or (byte)'\t') index++;
-                if (!(index < bytes.Count && bytes[index] is (byte)'-' or (byte)'+' or (>= (byte)'0' and <= (byte)'9')))
-                {
-                    // No second operand: the spaces belong to the separator before the next operation.
-                    index = afterFirst;
-                }
-                else
-                {
-                    (second, var secondSign) = ParseInteger(bytes, ref index, record, field, start, operations.Count);
-                    if (secondSign == '+') throw Failure(DialogFailureKind.InvalidOperation, record, field, start, index - start, operations.Count);
-                }
+                var digits = mark;
+                while (digits < bytes.Count && bytes[digits] is >= (byte)'0' and <= (byte)'9') digits++;
+                (second, var secondEnd) = ReadNumber(bytes, digits);
+                end = Math.Max(end, secondEnd);
+                // A negative skill, quest, college or newspaper number is outside this subset (no installed string has one); lc takes any (it wraps, ARC-DEV-228).
+                if (first < 0 && opcode is "SK" or "TR" or "ET" or "NP" or "QU" or "QA" or "QB" or "SC")
+                    throw Failure(DialogFailureKind.InvalidOperation, record, field, start, end - start, operations.Count);
             }
-            else if (opcode is "LF" or "GF" or "QU" or "JO" or "UW" or "GV" or "PV" or "PF")
-            {
-                SkipOperandSpace(bytes, ref index, record, field, start, operations.Count, required: true);
-                (second, var secondSign) = ParseInteger(bytes, ref index, record, field, start, operations.Count);
-                if (secondSign == '+')
-                {
-                    throw Failure(DialogFailureKind.InvalidOperation, record, field, start, index - start, operations.Count);
-                }
-            }
-            if (index < bytes.Count && !IsSeparator(bytes[index]))
-            {
-                throw Failure(DialogFailureKind.InvalidOperation, record, field, start, index - start, operations.Count);
-            }
-            var source = Source(record, field, start, index - start, operations.Count);
+            var source = Source(record, field, start, end - start, operations.Count);
             var reactionAction = opcode == "RE" && role != ConversationField.PlayerCondition;
-            if (sign == '+' && !reactionAction && opcode != "AL")
+            if (role != ConversationField.PlayerCondition && opcode == "QU" && second <= 0 && first is < FirstQuest or > LastQuest)
             {
-                throw new DialogOperationParseException(DialogFailureKind.InvalidOperation, source);
+                // The setter (0x4C4D20) only raises a state, so 0 changes nothing, also for a number that is no quest ("qu10361", its state glued to the number).
+                continue;
+            }
+            if (role != ConversationField.PlayerCondition && opcode == "GF" && first >= 0 && second is not (0 or 1))
+            {
+                // The setter (0x444D20) clears the flag's bit and ors the value shifted onto it: a value beyond 1 sets the flags above it in the same word.
+                for (var bit = 0; bit < 32 - (first & 31); bit++)
+                    if (bit == 0 || (second >> bit & 1) != 0) operations.Add(new ConversationGlobalFlag(source, first + bit, (second >> bit & 1) != 0));
+                if (operations.Count > options.MaxOperationsPerField) throw new DialogOperationParseException(DialogFailureKind.OperationLimitExceeded, source);
+                continue;
             }
             ConversationOperation operation = opcode switch
             {
-                "LF" when first is >= 0 and <= 31 && second is 0 or 1 => new ConversationLocalFlag(source, first, second),
+                // Codes without an operand: the number behind them is read and ignored (0x415BA0).
+                "SU" => new ConversationSchematics(source),
+                "CO" => new ConversationCombat(source),
+                "II" => new ConversationWindow(source, DialogWindowKind.ItemIdentify),
+                "RI" => new ConversationWindow(source, DialogWindowKind.ItemRepair),
+                NpcSheetCode => new ConversationWindow(source, DialogWindowKind.NpcSheet),
+                "FP" => new ConversationFatePoint(source),
+                "NK" => new ConversationKill(source),
+                "WA" when role != ConversationField.PlayerCondition => new ConversationCompanionAction(source, DialogCompanionAction.Wait),
+                "LV" => new ConversationCompanionAction(source, DialogCompanionAction.Leave),
+                "SO" => new ConversationCompanionAction(source, DialogCompanionAction.SpreadOut),
+                "SC" when role != ConversationField.PlayerCondition => new ConversationCompanionAction(source, DialogCompanionAction.SpreadClear),
+                // The local flags are 32 bits and the number wraps onto them (0x444F10): "lf61", its value glued to the number, is flag 29 and value 0.
+                "LF" when second is 0 or 1 => new ConversationLocalFlag(source, first & 31, second),
+                // A flag reads 0 or 1, so another value never holds.
+                "LF" or "GF" when role == ConversationField.PlayerCondition && second is not (0 or 1) => new ConversationNever(source),
                 // The college rank condition (0x4150D0 case 36, CK1): the college is one of the sixteen; a number beyond is valid data outside this subset. The second operand reads 0 when missing, as sk's does.
                 "SC" when role == ConversationField.PlayerCondition && first is >= 0 and < Colleges && second != int.MinValue => new ConversationCollegeGate(source, first, second),
                 "SC" when role == ConversationField.PlayerCondition && second != int.MinValue => throw new DialogOperationParseException(DialogFailureKind.UnsupportedOperation, source),
@@ -319,8 +295,6 @@ internal static class DialogConversationGrammar
                 "AR" when role == ConversationField.PlayerCondition => throw new DialogOperationParseException(DialogFailureKind.UnsupportedOperation, source),
                 "IA" when role == ConversationField.PlayerCondition && first != int.MinValue => new ConversationMapAreaGate(source, Math.Abs(first), first > 0),
                 // The PC stat conditions (0x4150D0 cases 1-5, 20, 32; stat getter 0x4B0490): int.MinValue has no negation (the source's neg keeps it) and is damage here.
-                "CH" or "PE" or "LE" or "AL" or "MA" or "TA" or "NA" when role == ConversationField.PlayerCondition && first != int.MinValue && sign == '+'
-                    => throw new DialogOperationParseException(DialogFailureKind.InvalidOperation, source),
                 "CH" or "PE" or "LE" or "AL" or "MA" or "TA" or "NA" when role == ConversationField.PlayerCondition && first != int.MinValue => new ConversationStatGate(source,
                     opcode switch { "CH" => StatCharisma, "PE" => StatPerception, "LE" => StatLevel, "AL" or "NA" => StatAlignment, _ => StatAptitude }, first,
                     opcode == "TA" ? ConversationStatRule.Negated : opcode == "NA" ? ConversationStatRule.AlignmentNegatedOperand : ConversationStatRule.Signed),
@@ -343,8 +317,8 @@ internal static class DialogConversationGrammar
                 // keeps it) and is damage here.
                 "$$" when first != int.MinValue && role == ConversationField.PlayerCondition => new ConversationGoldGate(source, first),
                 "$$" when first != int.MinValue => new ConversationGold(source, first),
-                // The item conditions (0x4150D0 cases 11 and 23): int.MinValue has no negation (the source's neg keeps it) and is damage here, as a '+' sign is.
-                "IN" or "NI" when role == ConversationField.PlayerCondition && (first == int.MinValue || sign == '+')
+                // The item conditions (0x4150D0 cases 11 and 23): int.MinValue has no negation (the source's neg keeps it) and is damage here.
+                "IN" or "NI" when role == ConversationField.PlayerCondition && first == int.MinValue
                     => throw new DialogOperationParseException(DialogFailureKind.InvalidOperation, source),
                 "IN" or "NI" when role == ConversationField.PlayerCondition => new ConversationItemGate(source, Math.Abs(first), first < 0, opcode == "NI"),
                 "IN" when first < 0 && first != int.MinValue => new ConversationGiveItem(source, -first),
@@ -369,7 +343,8 @@ internal static class DialogConversationGrammar
                 // The original passes any other ME operand without a test (0x4150D0): valid data outside this subset.
                 "ME" when first is 0 or 1 => new ConversationMetBefore(source, first == 1),
                 "ME" => throw new DialogOperationParseException(DialogFailureKind.UnsupportedOperation, source),
-                "FL" when first > 0 => new ConversationFinalLine(source, first),
+                // A bare fl names node 0, which no file has: a blank final line (FLM1).
+                "FL" => new ConversationFinalLine(source, first),
                 "GV" when first is >= 0 and < Arcanum.Data.Scripts.ScrCatalogue.GlobalVariables => new ConversationScriptStore(source, DialogScriptStore.GlobalVariable, first, second),
                 "PV" when first is >= 0 and < PcIndexes => new ConversationScriptStore(source, DialogScriptStore.PcVariable, first, second),
                 "PF" when first is >= 0 and < PcIndexes && second is 0 or 1 => new ConversationScriptStore(source, DialogScriptStore.PcFlag, first, second),
@@ -389,68 +364,31 @@ internal static class DialogConversationGrammar
             {
                 throw new DialogOperationParseException(DialogFailureKind.OperationLimitExceeded, source);
             }
-            SkipSeparators(bytes, ref index);
         }
         return operations.AsReadOnly();
     }
 
-    /// <summary>Signed ASCII decimal; the returned sign is the lexical one ('\0' when absent) so RE can tell target from delta.</summary>
-    private static (int Value, char Sign) ParseInteger(IReadOnlyList<byte> bytes, ref int index, DlgRecord record, DlgField field, int start, int ordinal)
+    /// <summary>A number read as C's <c>atoi</c> reads it (ledger DSC3): white space, one sign, digits; no digits read 0, an overflow wraps. <c>End</c> is behind the last digit, or <paramref name="index"/> without one.</summary>
+    internal static (int Value, int End) ReadNumber(IReadOnlyList<byte> bytes, int index)
     {
-        var sign = index < bytes.Count && bytes[index] is (byte)'-' or (byte)'+' ? (char)bytes[index] : '\0';
-        if (sign != '\0')
-        {
-            index++;
-        }
-        var digits = index;
-        long magnitude = 0;
-        var maximum = sign == '-' ? 2_147_483_648L : int.MaxValue;
-        while (index < bytes.Count && bytes[index] is >= (byte)'0' and <= (byte)'9')
-        {
-            magnitude = (magnitude * 10) + bytes[index] - (byte)'0';
-            if (magnitude > maximum)
-            {
-                throw Failure(DialogFailureKind.InvalidOperation, record, field, start, index - start + 1, ordinal);
-            }
-            index++;
-        }
-        if (digits == index)
-        {
-            throw Failure(DialogFailureKind.InvalidOperation, record, field, start, Math.Max(1, index - start), ordinal);
-        }
-        var value = sign == '-' ? magnitude == 2_147_483_648L ? int.MinValue : checked(-(int)magnitude) : (int)magnitude;
-        return (value, sign);
+        var at = index;
+        while (at < bytes.Count && IsSpace(bytes[at])) at++;
+        var negative = at < bytes.Count && bytes[at] == (byte)'-';
+        if (at < bytes.Count && bytes[at] is (byte)'-' or (byte)'+') at++;
+        var digits = at;
+        var value = 0;
+        for (; at < bytes.Count && bytes[at] is >= (byte)'0' and <= (byte)'9'; at++) value = unchecked(value * 10 + bytes[at] - (byte)'0');
+        return (negative ? unchecked(-value) : value, at == digits ? index : at);
     }
 
-    /// <summary>
-    /// Inside one operation only SP/HTAB may precede an operand: the source scanner reads each operand with
-    /// whitespace-skipping atoi, so `GF 5,1` would read 0 there. Such forms are unsupported, never reinterpreted.
-    /// </summary>
-    private static void SkipOperandSpace(IReadOnlyList<byte> bytes, ref int index, DlgRecord record, DlgField field, int start, int ordinal, bool required)
+    /// <summary>The end of the run of letters at <paramref name="index"/>.</summary>
+    internal static int WordEnd(IReadOnlyList<byte> bytes, int index)
     {
-        var before = index;
-        while (index < bytes.Count && bytes[index] is (byte)' ' or (byte)'\t')
-        {
-            index++;
-        }
-        if (index < bytes.Count && IsSeparator(bytes[index]))
-        {
-            throw Failure(DialogFailureKind.UnsupportedOperation, record, field, start, index - start + 1, ordinal);
-        }
-        if (required && before == index)
-        {
-            throw Failure(DialogFailureKind.InvalidOperation, record, field, start, Math.Max(1, index - start), ordinal);
-        }
+        while (index < bytes.Count && IsAsciiLetter(bytes[index])) index++;
+        return index;
     }
 
-    private static void SkipSeparators(IReadOnlyList<byte> bytes, ref int index)
-    {
-        while (index < bytes.Count && IsSeparator(bytes[index]))
-        {
-            index++;
-        }
-    }
-
+    private static bool IsSpace(byte value) => value is (byte)' ' or >= 9 and <= 13;
     internal static bool IsSeparator(byte value) => value is (byte)' ' or (byte)'\t' or (byte)',' or (byte)';' or (byte)':' or (byte)'(' or (byte)')';
     private static bool IsAsciiLetter(byte value) => value is >= (byte)'A' and <= (byte)'Z' or >= (byte)'a' and <= (byte)'z';
     private static byte ToUpper(byte value) => value is >= (byte)'a' and <= (byte)'z' ? (byte)(value - 32) : value;

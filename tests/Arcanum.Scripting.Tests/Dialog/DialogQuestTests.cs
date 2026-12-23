@@ -91,7 +91,7 @@ public sealed class DialogQuestTests
         Assert.IsNull(action.Failure);
         Assert.IsNull(action.Frontier);
         var notAction = Start(Read(Record("10", "?", action: "qa 1005 2")), new Ports(), Owner(), quests: new Quests([]));
-        Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, notAction.Frontier!.Kind);
+        Assert.AreEqual((null, 0), (notAction.Frontier, notAction.Effects.Count));
     }
 
     [TestMethod]

@@ -53,7 +53,7 @@ public sealed class DialogCollegeTests
     }
 
     [TestMethod]
-    public void A_college_beyond_the_sixteen_a_plus_sign_and_the_most_negative_operand_are_outside_the_subset_or_damage()
+    public void A_college_beyond_the_sixteen_and_the_most_negative_operand_are_outside_the_subset_or_damage()
     {
         var port = new Colleges(new() { [4] = 1 });
         foreach (var field in new[] { "sc 16 1", "sc 99 0" })
@@ -61,11 +61,12 @@ public sealed class DialogCollegeTests
             Assert.IsFalse(Offered(field, port, out var conversation), field);
             Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, conversation.Frontier?.Kind, field);
         }
-        foreach (var field in new[] { "sc -1 1", "sc +4 1", "sc 4 +1", "sc 4 -2147483648" })
+        foreach (var field in new[] { "sc -1 1", "sc 4 -2147483648" })
         {
             Assert.IsFalse(Offered(field, port, out var damage, expectOk: false), field);
             Assert.AreEqual(DialogConversationFailureKind.InvalidOperation, damage.Failure?.Kind, field);
         }
+        Assert.IsTrue(Offered("sc 4 +1", port, out _), "a plus sign is atoi's");
         Offered("sc 4 1", null, out var without);
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, without.Frontier?.Kind, "without the port");
         // The companion port alone does not admit the condition sc (it admits the action of that name).

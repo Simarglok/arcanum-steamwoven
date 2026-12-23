@@ -78,9 +78,9 @@ public sealed class DialogItemHoldTests
     }
 
     [TestMethod]
-    public void A_plus_sign_and_the_most_negative_operand_are_damage()
+    public void The_most_negative_operand_is_damage()
     {
-        foreach (var condition in new[] { "in +5", "ni +5", "in -2147483648", "ni -2147483648" })
+        foreach (var condition in new[] { "in -2147483648", "ni -2147483648" })
         {
             var document = Read(Record("10", "?") + Record("11", "Ask.", iq: "1", condition: condition, response: "0"));
             var conversation = Start(document, new Ports(), Owner(), itemHolds: new Holds());
@@ -102,7 +102,7 @@ public sealed class DialogItemHoldTests
         var give = Start(Read(Record("10", "Hm.", action: "in -5")), new Ports(), Owner(), world: new World(), itemHolds: new Holds());
         Assert.IsNull(give.Failure);
         Assert.IsNull(give.Frontier);
-        foreach (var action in new[] { "in 5", "ni 5" })
-            Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(Read(Record("10", "Hm.", action: action)), new Ports(), Owner(), world: new World(), itemHolds: new Holds()).Frontier!.Kind, action);
+        Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(Read(Record("10", "Hm.", action: "in 5")), new Ports(), Owner(), world: new World(), itemHolds: new Holds()).Frontier!.Kind);
+        Assert.IsNull(Start(Read(Record("10", "Hm.", action: "ni 5")), new Ports(), Owner(), world: new World(), itemHolds: new Holds()).Frontier);
     }
 }

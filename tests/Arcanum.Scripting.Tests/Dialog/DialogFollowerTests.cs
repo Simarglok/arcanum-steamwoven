@@ -58,10 +58,10 @@ public sealed class DialogFollowerTests
     }
 
     [TestMethod]
-    public void A_plus_sign_the_most_negative_operand_a_missing_operand_and_a_missing_port_are_damage_or_outside_the_subset()
+    public void The_most_negative_operand_and_a_missing_port_are_damage_or_outside_the_subset()
     {
         var port = new Followers(1);
-        foreach (var field in new[] { "pa +1", "pa -2147483648", "pa" })
+        foreach (var field in new[] { "pa -2147483648" })
         {
             Assert.IsFalse(Offered(field, port, out var damage, expectOk: false), field);
             Assert.AreEqual(DialogConversationFailureKind.InvalidOperation, damage.Failure?.Kind, field);
@@ -69,7 +69,7 @@ public sealed class DialogFollowerTests
         Offered("pa 1", null, out var without);
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, without.Frontier?.Kind);
         // PA is no action, and the kill port alone does not admit it.
-        Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(Read(Record("10", "Hm.", action: "pa 1")), new Ports(), Owner(), followerNames: port).Frontier!.Kind);
+        Assert.IsNull(Start(Read(Record("10", "Hm.", action: "pa 1")), new Ports(), Owner(), followerNames: port).Frontier);
         var killOnly = Start(Read(Record("10", "?") + Record("11", "Ask.", iq: "1", condition: "pa 1", response: "0")), new Ports(), Owner(), kill: new Killer());
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, killOnly.Frontier?.Kind);
     }
@@ -99,11 +99,11 @@ public sealed class DialogFollowerTests
     }
 
     [TestMethod]
-    public void Nk_takes_no_operand_needs_its_port_and_a_refusal_or_exception_fails_the_conversation()
+    public void Nk_ignores_an_operand_needs_its_port_and_a_refusal_or_exception_fails_the_conversation()
     {
-        Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(Read(Record("10", "Hm.", action: "nk 1")), new Ports(), Owner(), kill: new Killer()).Frontier!.Kind, "a stray operand");
+        Assert.AreEqual(1, Start(Read(Record("10", "Hm.", action: "nk 1")), new Ports(), Owner(), kill: new Killer()).Effects.Count, "a stray operand");
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(Read(Record("10", "Hm.", action: "nk")), new Ports(), Owner()).Frontier!.Kind, "without the port");
-        Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Start(Read(Record("10", "?") + Record("11", "Ask.", iq: "1", condition: "nk", response: "0")), new Ports(), Owner(), kill: new Killer()).Frontier?.Kind, "no condition");
+        Assert.AreEqual(DialogOptionTextKind.Fallback, Start(Read(Record("10", "?") + Record("11", "Ask.", iq: "1", condition: "nk", response: "0")), new Ports(), Owner(), kill: new Killer()).Options.Single().TextKind, "no condition: false");
 
         var rejected = Start(Read(Record("10", "Hm.", action: "nk")), new Ports(), Owner(), kill: new Killer { Result = DialogCommandResult.Rejected });
         Assert.AreEqual(DialogConversationFailureKind.CommandRejected, rejected.Failure!.Kind);

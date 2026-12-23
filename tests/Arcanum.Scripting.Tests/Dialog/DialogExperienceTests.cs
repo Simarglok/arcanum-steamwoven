@@ -60,8 +60,6 @@ public sealed class DialogExperienceTests
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, plain.Frontier!.Kind, "unadmitted without an experience port");
         var condition = Read(Record("10", "?") + Record("11", "Yes.", iq: "1", condition: "xp 3", response: "0"));
         var gate = Start(condition, new Ports(), Owner(), experience: new Experience());
-        Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, gate.Frontier!.Kind, "not a condition");
-        var overflow = Start(Read(Record("10", "?", action: "xp 99999999999")), new Ports(), Owner(), experience: new Experience());
-        Assert.IsTrue(overflow.Frontier is not null || overflow.Failure is not null, "an operand outside 32 bits is outside the subset");
+        Assert.AreEqual((null, DialogOptionTextKind.Fallback), (gate.Frontier, gate.Options.Single().TextKind), "not a condition: false");
     }
 }
