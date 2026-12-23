@@ -65,13 +65,36 @@ public sealed class DialogInsultLineTests
     }
 
     [TestMethod]
-    public void A_target_planned_without_replies_keeps_the_frontier()
+    public void A_final_line_that_is_exactly_i_says_the_race_line_1000_and_ends_the_talk()
     {
-        // A final-line target is spoken from its plan alone, which cannot hold a line picked when the node is entered.
-        var rig = new Rig();
-        var conversation = rig.Start(Nodes("Hello.", reply: "{11}{Last.}{}{1}{}{20}{fl 30}") + "{30}{I:}{}{}{}{}{}");
-        Assert.AreEqual(DialogOptionTransition.FinalLine, conversation.Options.Single().Transition);
-        Assert.AreEqual(DialogOptionBlockKind.TargetUnsupported, conversation.Options.Single().Block!.Kind);
+        // ARC-SCRIPT-5412: 0x413A30 calls the same line builder (0x416840) as an entered node: the record's action, then the race line; the talk ends whatever replies follow the record.
+        foreach (var marker in new[] { "i:", "I:" })
+        {
+            var rig = new Rig();
+            var conversation = rig.Start(Nodes("Hello.", reply: "{11}{Last.}{}{1}{}{20}{fl 30}") + $"{{30}}{{{marker}}}{{}}{{}}{{}}{{}}{{LF 3 1}}{{31}}{{Never.}}{{}}{{1}}{{}}{{20}}{{}}");
+            var option = conversation.Options.Single();
+            Assert.AreEqual((DialogOptionTransition.FinalLine, null), (option.Transition, option.Block), marker);
+            Assert.AreEqual("Hello.", conversation.NpcLine!.Text, "nothing is picked before the choice");
+            Assert.AreEqual(DialogConversationSelectStatus.Ended, conversation.Select(option.Token).Status);
+            Assert.AreEqual(new DialogConversationEnd(DialogEndKind.NpcFinalLine, null), conversation.End, "an ordinary final line, not an insult's end");
+            Assert.AreEqual("1000 rce_m2m costs %d", conversation.NpcLine!.Text);
+            Assert.AreEqual((DialogLineOriginKind.Generated, 1000), (conversation.NpcLine.Origin!.Kind, conversation.NpcLine.Origin.Number));
+            Assert.AreEqual(new DialogNodeId(30), conversation.NpcLine.Node);
+            CollectionAssert.AreEqual(new[] { "LF:3:1:900" }, rig.Ports.Commands, "the record's own action ran");
+            Assert.AreEqual(0, conversation.Options.Count);
+        }
+    }
+
+    [TestMethod]
+    public void A_final_line_i_without_the_greeting_port_stays_blocked_and_with_more_text_is_literal()
+    {
+        const string Reply = "{11}{Last.}{}{1}{}{20}{fl 30}";
+        var bare = new Rig(withGreeter: false).Start(Nodes("Hello.", reply: Reply) + "{30}{I:}{}{}{}{}{}");
+        Assert.AreEqual(DialogOptionBlockKind.TargetUnsupported, bare.Options.Single().Block!.Kind, "no line source");
+
+        var literal = new Rig().Start(Nodes("Hello.", reply: Reply) + "{30}{i: more}{}{}{}{}{}");
+        Assert.AreEqual(DialogConversationSelectStatus.Ended, literal.Select(literal.Options.Single().Token).Status);
+        Assert.AreEqual("i: more", literal.NpcLine!.Text);
     }
 
     [TestMethod]
