@@ -77,6 +77,13 @@ public sealed record AdvancementModifiers(ImmutableArray<StatModifier> Stats, Im
     int PoisonLevel = 0)
 {
     public static AdvancementModifiers None { get; } = new([], [], [], [], []);
+
+    /// <summary>The changes of one skill's level, in the effect list's order, as <see cref="SkillRules.Level"/> takes them.</summary>
+    public IReadOnlyList<EffectModifier> Of(Skill skill)
+    {
+        var (family, index) = (SkillRules.IsTech(skill) ? TechSkills : BasicSkills, SkillRules.FamilyIndex(skill));
+        return family.IsEmpty ? [] : family.Where(m => m.Skill == index).Select(m => new EffectModifier(m.Operator, m.Value)).ToArray();
+    }
 }
 
 /// <summary>One purchase: what was bought and the value the source logs for it (a stat's effective value, a skill's points, a
@@ -585,22 +592,22 @@ public static class AutoLevelRules
         internal int BasicLevel(int skill)
         {
             var id = SkillRules.Basic(skill);
-            return SkillRules.Level(id, Basic[skill], Effective(SkillRules.KeyStat(id)), _sheet.Monstrous, Skill(_modifiers.BasicSkills, skill));
+            return SkillRules.Level(id, Basic[skill], Effective(SkillRules.KeyStat(id)), _sheet.Monstrous, _modifiers.Of(id));
         }
 
         // A tech skill's level (SkillRules.Level, 0x4C65E0): as the basic level, without the monstrous case.
         internal int TechLevel(int skill)
         {
             var id = SkillRules.Tech(skill);
-            return SkillRules.Level(id, Tech[skill], Effective(SkillRules.KeyStat(id)), false, Skill(_modifiers.TechSkills, skill));
+            return SkillRules.Level(id, Tech[skill], Effective(SkillRules.KeyStat(id)), false, _modifiers.Of(id));
         }
 
         internal int UncappedLevel(Skill skill)
         {
             var index = SkillRules.FamilyIndex(skill);
             return SkillRules.IsTech(skill)
-                ? SkillRules.UncappedLevel(skill, Tech[index], false, Skill(_modifiers.TechSkills, index))
-                : SkillRules.UncappedLevel(skill, Basic[index], _sheet.Monstrous, Skill(_modifiers.BasicSkills, index));
+                ? SkillRules.UncappedLevel(skill, Tech[index], false, _modifiers.Of(skill))
+                : SkillRules.UncappedLevel(skill, Basic[index], _sheet.Monstrous, _modifiers.Of(skill));
         }
 
         // The basic points setter (SkillRules.SetPoints, 0x4C6000): refused (the stored points returned) when 4 × points is
@@ -683,9 +690,6 @@ public static class AutoLevelRules
             MaxHitPointEffects = _modifiers.MaxHitPoints,
             MaxFatigueEffects = _modifiers.MaxFatigue,
         };
-
-        private static EffectModifier[] Skill(ImmutableArray<SkillModifier> modifiers, int skill) =>
-            modifiers.Where(m => m.Skill == skill).Select(m => new EffectModifier(m.Operator, m.Value)).ToArray();
 
         internal AdvancementSheet Sheet() => _sheet with
         {

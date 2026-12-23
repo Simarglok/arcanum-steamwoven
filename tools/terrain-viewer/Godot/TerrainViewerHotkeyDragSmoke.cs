@@ -31,12 +31,25 @@ public partial class ViewerToolsApp
         finally { if (_hud is not null) _hud.Visible = hudWasShown; }
     }
 
+    /// <summary>ARC-UI-5488 (HK15): the icon a drag shows has the pointer at the middle of its bottom edge, and no cursor art is over it.</summary>
+    private void RequireIconOnPointer(AreaHotkeyBarView view, string name, Action<bool, string> require)
+    {
+        require(view.PictureShown && view._ghost.Size == new Vector2(32, 32) && view._ghostHot == new Vector2(16, 31), $"the {name}'s icon is 32 x 32 with the pointer at (16, 31): {view._ghost.Size} {view._ghostHot}");
+        // Nothing the game draws may cover the icon: the followers' portraits and their menu, the gauges, a change of place's veil, a window.
+        require(view._ghost.GetParent() == view._ghostLayer && view._ghostLayer.Visible && view._ghostLayer.Layer == AreaHotkeyBarView.PointerIconLayer, $"the {name}'s icon is on its own layer (shown {view._ghostLayer.Visible}, layer {view._ghostLayer.Layer})");
+        var above = GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).OfType<CanvasLayer>().Where(layer => layer.Visible && layer != view._ghostLayer
+            && layer.Layer >= AreaHotkeyBarView.PointerIconLayer && layer is (AreaFollowerPortraits or AreaHeroGauges or AreaMessagePopupView or AreaTransitionPanel or AreaInventoryPanel or AreaGameBarPanel)).ToArray();
+        require(above.Length == 0, $"no layer of the game is over the {name}'s icon: {string.Join(",", above.Select(layer => layer.Name))}");
+        require(_cursorShown is not null && _cursorBlank && !_cursorAtCorner, $"no cursor art is over the {name}'s icon (shown {_cursorShown}, blank {_cursorBlank})");
+    }
+
     /// <summary>
     /// ARC-UI-5392 (HK15, CU7): a right press on a slot shows on the pointer the item's inventory art with its top-left (2, 2) units left of and above the pointer, whatever icon the slot shows, and the
-    /// cursor art's top-left on the pointer; a skill entry keeps its slot's icon, centred. Checked for an item larger than a slot and one that fits it (what the hero holds), and a skill; every drag ends on its own slot.
-    /// With <paramref name="size"/> and ARC_STEAMWOVEN_BIGBUTTONS=1 each is captured in the three looks (<see cref="CaptureBigButtonStatesAsync"/>), <paramref name="spell"/> too.
+    /// cursor art's top-left on the pointer; ARC-UI-5488: a skill's, a spell's and an item spell's drag shows its icon with the pointer at (16, 31), steady and without the cursor art. Checked for an item larger than a slot and one that fits it
+    /// (what the hero holds) and a skill, whose drags end on their own slot, and for a spell and an item's spell as the panes start them.
+    /// With <paramref name="size"/> and ARC_STEAMWOVEN_BIGBUTTONS=1 each is captured in the three looks (<see cref="CaptureBigButtonStatesAsync"/>).
     /// </summary>
-    private async Task CheckHotkeyDragPictureAsync(GameSessionOwner session, AreaHotkeyBarView view, Func<int, Task> frames, Action<bool, string> require, string tag = "", Vector2I size = default, AreaGameBarPanel? panel = null, int spell = 0)
+    private async Task CheckHotkeyDragPictureAsync(GameSessionOwner session, AreaHotkeyBarView view, Func<int, Task> frames, Action<bool, string> require, string tag = "", Vector2I size = default, AreaGameBarPanel? panel = null)
     {
         const int Slot = 3;
         var looks = panel is not null && BigButtonsOn && size != default;
@@ -70,7 +83,8 @@ public partial class ViewerToolsApp
         var entries = new List<(string Name, HotkeyEntry Entry)> { ("large", HotkeyEntry.ForItem(large!)) };
         if (small is not null) entries.Add(("small", HotkeyEntry.ForItem(small)));
         entries.Add(("skill", HotkeyEntry.ForSkill(SkillBarButton.Prowling)));
-        if (looks) entries.Add(("spell", HotkeyEntry.ForSpell(spell)));
+        entries.Add(("spell", HotkeyEntry.ForSpell(0)));
+        entries.Add(("itemspell", HotkeyEntry.ForItemSpell(large!, 5)));
 
         void Button(bool pressed)
         {
@@ -92,49 +106,54 @@ public partial class ViewerToolsApp
                     require(session.Unequip(session.Version, place, _ => SessionInsertVerdict.Accepted).Disposition == GameSessionDisposition.Changed, $"{piece} taken off for the {name} entry");
                     lent.Add(piece);
                 }
-                if (name == "spell") require(HotkeyIcon(entry) is { Length: > 0 }, "the spell has an icon");
+                // The panes' own drags: the hero may know no such spell, so no slot takes the entry.
+                var fromPane = entry.Kind is HotkeyKind.Spell or HotkeyKind.ItemSpell;
+                if (fromPane) require(HotkeyIcon(entry) is { Length: > 0 }, $"the {name} has an icon");
                 else require(session.AssignHotkey(session.Version, Slot, entry).Disposition == GameSessionDisposition.Changed, $"the {name} entry goes on slot {Slot}");
                 await frames(2);
                 var icon = HotkeyIcon(entry) is { Length: > 0 } drawn ? drawn[0] : null;
                 view._pointerForSelfTest = view.GetGlobalTransformWithCanvas() * pointer;
-                if (name == "spell")
-                {
-                    // The picture alone: the hero knows no spell here, so the session takes no such entry.
-                    view.SetDrag(true, icon, icon!.GetSize() / 2);
-                }
+                if (fromPane) StartHotkeyDrag(entry.Kind == HotkeyKind.Spell ? HotkeyDragSourceKind.Spell : HotkeyDragSourceKind.ItemSpell, -1, entry);
                 else Button(true);
                 await frames(3);
                 var item = entry.Kind == HotkeyKind.Item;
                 var picture = item ? InventoryItemArt(entry.Item!) : icon;
-                var hot = item ? new Vector2(2, 2) : picture!.GetSize() / 2;
+                var hot = item ? new Vector2(2, 2) : new Vector2(16, 31);
                 require(picture is not null && view._ghost.Visible && ReferenceEquals(view._ghost.Texture, picture), $"the {name} entry's drag shows its {(item ? "inventory art" : "icon")} (picture {picture is not null}, shown {view._ghost.Visible}, dragging {_hotkeyDrag is not null})");
                 require(view._ghost.Size.IsEqualApprox(picture!.GetSize()) && view._ghost.Position.DistanceTo(pointer - hot) < 0.01f, $"the {name} picture is {picture.GetSize()} with the pointer at {hot} (got {view._ghost.Size} at {view._ghost.Position})");
                 if (name == "large") require(!ReferenceEquals(picture, icon) && picture.GetSize().X * picture.GetSize().Y > HotkeyBarRules.IconSize * HotkeyBarRules.IconSize, $"the large item's picture is not its slot's icon ({picture.GetSize()})");
-                if (name != "spell") require(view.IconForSelfTest(Slot) is null && _hotkeyDrag is not null, "the slot is empty while its entry is dragged");
-                if (_cursorShown is not null) require(_cursorAtCorner == item, $"the cursor art's {(item ? "top-left" : "hot point")} is on the pointer for the {name} entry");
+                if (!fromPane) require(view.IconForSelfTest(Slot) is null && _hotkeyDrag is not null, "the slot is empty while its entry is dragged");
+                if (item) { require(view._ghost.GetParent() == view && view._ghost.TextureFilter == CanvasItem.TextureFilterEnum.ParentNode, "an item's picture is drawn in the bar with its filter"); if (_cursorShown is not null) require(_cursorAtCorner && !_cursorBlank, $"the cursor art's top-left is on the pointer for the {name} entry"); }
+                else
+                {
+                    RequireIconOnPointer(view, name, require);
+                    await frames(12);
+                    require(ReferenceEquals(view._ghost.Texture, picture), $"the {name} icon stays on its one frame");
+                }
                 if (looks)
                 {
                     var frame = CursorContent()!.Art[AreaCursorArt.Gauntlet].Frames[0];
                     cursor.Texture = ImageTexture.CreateFromImage(Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, frame.Rgba));
-                    // The looks: as built, as it was (the slot's icon centred, the cursor's own hot point) and the original's reading of 0x57E5D0 (one 800 x 600 surface, so the cursor scales with it).
+                    // The looks: as built, as it was (a spell's or skill's icon centred under the cursor art; an item the same as built) and the original's reading of 0x57E5D0 (one 800 x 600 surface, so the cursor scales with it).
                     void Pose()
                     {
                         var original = _originalCompositionForced == true;
                         var now = AreaKitFlatFaces.SuppressedForSelfTest.Contains(HotkeyBarRules.SlotArt);
                         view._pointerForSelfTest = view.GetGlobalTransformWithCanvas() * pointer;
-                        if (now) view.SetDrag(true, icon, icon!.GetSize() / 2);
-                        else view.SetDrag(true, picture, original && !item ? new Vector2(16, 31) : hot);
+                        var centred = now && !item;
+                        view.SetDrag(true, picture, centred ? picture.GetSize() / 2 : hot, asPointer: !item);
                         var unit = original ? 1 : 1 / view.GetGlobalTransformWithCanvas().Scale.X;
                         cursor.Size = new Vector2(frame.Width, frame.Height) * unit;
-                        cursor.Position = pointer - (item && !now ? Vector2.Zero : new Vector2(frame.HotX, frame.HotY) * unit);
-                        cursor.Visible = !original || item;
+                        cursor.Position = pointer - (item ? Vector2.Zero : new Vector2(frame.HotX, frame.HotY) * unit);
+                        if (cursor.GetParent() != view._ghost.GetParent()) cursor.Reparent(view._ghost.GetParent(), false);
+                        cursor.Visible = item || centred;
                     }
                     var target = new BigButtonTarget("hotkeydrag", name, HotkeyBarRules.SlotArt, new Rect2(pointer.X - 36, pointer.Y - 36, 150, 160), point => view.GetGlobalTransformWithCanvas() * point, _ => { }, (_, _) => { }, Pose);
                     await CaptureBigButtonStatesAsync(tag, size, panel!, target, frames, require, ["idle"], whole: name == "large");
                     cursor.Visible = false;
                 }
                 view._pointerForSelfTest = null;
-                if (name == "spell") view.SetDrag(false, null);
+                if (fromPane) HideHotkeyBar();
                 else
                 {
                     Button(false);
@@ -142,7 +161,7 @@ public partial class ViewerToolsApp
                 }
                 await frames(2);
                 require(!view._ghost.Visible, "the picture goes with the drag");
-                if (_cursorShown is not null) require(!_cursorAtCorner, "the cursor's own hot point is back on the pointer");
+                if (_cursorShown is not null) require(!_cursorAtCorner && !_cursorBlank, "the cursor's own hot point is back on the pointer");
             }
             session.ClearHotkey(session.Version, Slot);
             foreach (var piece in lent) require(WearFromHotkey(session, piece, worn[piece]) is null, $"{piece} worn again");

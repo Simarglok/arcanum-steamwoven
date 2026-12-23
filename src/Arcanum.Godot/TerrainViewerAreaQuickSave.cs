@@ -225,6 +225,7 @@ public partial class TerrainViewerApp
     {
         if (DisplayServer.GetName() == "headless") return null;
         using var hidden = HideSourceOverlayForCapture(); // ARC-UI-4215: the debug overlay is not part of a save's preview
+        using var clear = HideRestCoverForCapture();
         var image = GetViewport().GetTexture()?.GetImage();
         return image is null || image.IsEmpty() ? null : SaveThumbnail(image);
     }

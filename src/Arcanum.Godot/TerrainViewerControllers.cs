@@ -128,7 +128,8 @@ public partial class TerrainViewerApp
         }
         _promptPanel.OffsetLeft = _promptPanel.OffsetRight = shift;
         _promptPanel.OffsetTop = _promptPanel.OffsetBottom = bottom;
-        _promptPanel.Modulate = inStrip && AskingQuantityHost is { Quantity: not null } ? new Color(1, 1, 1, 0) : Colors.White;
+        _promptPanel.Modulate = inStrip && AskingQuantityHost is { Quantity: not null } ? new Color(1, 1, 1, 0)
+            : new Color(1, 1, 1, 1 - RestCover); // ARC-UI-5434: the line stands on layer 90, above the rest's cover
     }
 
     private protected void EnsurePromptStrip()

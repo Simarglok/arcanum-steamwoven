@@ -1,3 +1,4 @@
+using Arcanum.Data.Characters;
 using Arcanum.Data.Combat;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
@@ -39,7 +40,7 @@ public sealed record SessionCritterCombatBuild(SessionCritterCombatFailure Failu
 /// its life facts and loaded life state (<see cref="SessionLifeTarget.Critter"/>), its experience worth and pool, and what
 /// <see cref="Arcanum.Simulation.Combat.Combatant"/> it defends as under a life state. Effective stats are the character owner's
 /// for the NPC's race and gender over its stored base stats, each clamped to the race's range first (monsters store values
-/// beyond it); the NPC's stored effects are not applied (no reader yet). Skills follow <see cref="CombatSkillRules"/>
+/// beyond it); its effect list is laid over the build by <see cref="GameSessionOwner.WithNpcEffects"/>. Skills follow <see cref="CombatSkillRules"/>
 /// (melee 20 for a monstrous critter); the worn armour gives armour class, resistances and light through the wear rules; its stored
 /// material is what a melee hit on it wears the attacker's weapon or hands by (ARC-COMBAT-007; a value outside the fourteen
 /// materials defends as flesh, which wears nothing, as in the original).
@@ -63,7 +64,7 @@ public sealed class SessionCritterCombat
     private readonly IReadOnlyDictionary<EquipmentSlot, EquipmentItem> _worn;
     private readonly IReadOnlyList<int> _basicSkills;
     private readonly IReadOnlyList<int> _techSkills;
-    private readonly SessionSkills? _sheetSkills;
+    private readonly AdvancementSheet? _sheet;
     private readonly int _baseArmorClass;
     private readonly DamageResistances _storedResistances;
     private readonly LightEmission _ownLight;
@@ -74,18 +75,18 @@ public sealed class SessionCritterCombat
     private readonly CharacterRace _race;
     private readonly CharacterGender _gender;
     private readonly DamageRanges _natural;
-    private readonly EffectResistances _effectResistances;
+    private readonly LaidEffects _laid;
 
     private SessionCritterCombat(string entity, CharacterStatsOwner stats, IReadOnlyDictionary<EquipmentSlot, EquipmentItem> worn,
         IReadOnlyList<int> basicSkills, IReadOnlyList<int> techSkills, int baseArmorClass, DamageResistances storedResistances, LightEmission ownLight,
         CombatantFlags flags, ObjectMaterial material, int criticalBody, CharacterRace race, CharacterGender gender, LifeFacts facts, LifeState loaded,
-        SessionNpcExperience experience, bool monstrous, int level, DamageRanges natural, SessionKillFacts killFacts, SessionSkills? sheetSkills = null,
-        IReadOnlyList<SessionEffect>? storedEffects = null, EffectResistances? effectResistances = null)
+        SessionNpcExperience experience, bool monstrous, int level, DamageRanges natural, SessionKillFacts killFacts, AdvancementSheet? sheet = null,
+        IReadOnlyList<SessionEffect>? storedEffects = null, LaidEffects? laid = null)
     {
         StoredEffects = storedEffects ?? [];
-        _effectResistances = effectResistances ?? EffectResistances.None;
+        _laid = laid ?? LaidEffects.None;
         _natural = natural; KillFacts = killFacts;
-        Entity = entity; _stats = stats; _worn = worn; _basicSkills = basicSkills; _techSkills = techSkills; _sheetSkills = sheetSkills; _baseArmorClass = baseArmorClass;
+        Entity = entity; _stats = stats; _worn = worn; _basicSkills = basicSkills; _techSkills = techSkills; _sheet = sheet; _baseArmorClass = baseArmorClass;
         _storedResistances = storedResistances; _ownLight = ownLight; _flags = flags; _material = material; _criticalBody = criticalBody;
         _race = race; _gender = gender; _constitutionMaximum = CharacterStatRules.Range(race, CharacterStat.Constitution).Maximum; Facts = facts; Loaded = loaded; Experience = experience; Monstrous = monstrous; Level = level;
         Target = SessionLifeTarget.Critter(entity, facts, loaded, StoredEffects);
@@ -109,12 +110,12 @@ public sealed class SessionCritterCombat
     /// <summary>ARC-UI-097: what the PC's kill and injury log reads of this NPC (description numbers, stored alignment; the aptitude is read through the stat getter at the kill, ARC-WORLD-5056).</summary>
     public SessionKillFacts KillFacts { get; }
 
-    /// <summary>The same NPC defending with the dodge and backstab of the sheet the session levelled it to (ARC-SKILLS-002, a
-    /// follower's saved advancement record, read under the sheet's own stats as <see cref="GameSessionOwner.QueryNpcSkills"/>
+    /// <summary>The same NPC with the skills of the sheet the session levelled it to (ARC-SKILLS-002, a follower's saved advancement
+    /// record, read under the sheet's own stats and the effect list laid over the build, as <see cref="GameSessionOwner.QueryNpcSkills"/>
     /// reads it) and that sheet's level; its other values stay the map data's.</summary>
     internal SessionCritterCombat WithSheet(AdvancementSheet sheet) => new(Entity, _stats, _worn, sheet.BasicSkills, sheet.TechSkills, _baseArmorClass,
         _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, sheet.Level,
-        _natural, KillFacts, SessionSkills.Of(sheet, AdvancementModifiers.None), StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
+        _natural, KillFacts, sheet, StoredEffects, _laid) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
 
     /// <summary>
     /// ARC-DEV-358 (MA-1): the body spell its unarmed attacks add damage for, read from the spell flags it holds (<see cref="GameSessionOwner.UnarmedBodyOf"/>): Body of Earth, Fire or Water,
@@ -157,7 +158,7 @@ public sealed class SessionCritterCombat
         var traits = undead ? Facts.Traits | LifeTraits.Undead : Facts.Traits & ~LifeTraits.Undead;
         return new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
             _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts with { Traits = traits, NormalResistanceUnclamped = monstrous, MonstrousBits = layered, NormalResistance = Facts.NormalResistanceBase is { } baseResistance ? CombatantRules.NormalResistance(baseResistance, monstrous, []) : Facts.NormalResistance }, Loaded, Experience, monstrous, Level,
-            _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = layered };
+            _natural, KillFacts, _sheet, StoredEffects, _laid) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = layered };
     }
 
     private const uint MonstrousMask = Undead | Animal | Monster | Mechanical;
@@ -177,7 +178,7 @@ public sealed class SessionCritterCombat
         var facts = Facts with { NormalResistance = values.Normal, NormalResistanceBase = values.NormalBase };
         var made = new SessionCritterCombat(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
             _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, facts, Loaded, Experience, Monstrous, Level,
-            _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = adjustment, MonstrousBits = MonstrousBits };
+            _natural, KillFacts, _sheet, StoredEffects, _laid) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = adjustment, MonstrousBits = MonstrousBits };
         _sectorVariant = (adjustment, made);
         return made;
     }
@@ -203,7 +204,7 @@ public sealed class SessionCritterCombat
 
     internal SessionCritterCombat WithSpeedShift(int shift) => shift == SpeedShift ? this : new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
         _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, Level,
-        _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = shift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
+        _natural, KillFacts, _sheet, StoredEffects, _laid) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = shift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
 
     // The stat context of a query under this life state: the sector's aptitude adjustment, poison, crippled legs and the Tempus Fugit speed change.
     private CharacterStatContext StatContext(LifeState state) => new(Math.Clamp(SectorAptitude, -CharacterStatRules.MaxSectorAptitudeAdjustment, CharacterStatRules.MaxSectorAptitudeAdjustment), Math.Clamp(state.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel),
@@ -212,11 +213,11 @@ public sealed class SessionCritterCombat
     /// <summary>ARC-COMBAT-1832: the same NPC with the invulnerable trait (object flag 0x400000) set or cleared as the session's written flags have it over the map data's.</summary>
     internal SessionCritterCombat WithInvulnerable(bool on) => on == Facts.Traits.HasFlag(LifeTraits.Invulnerable) ? this : new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
         _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts with { Traits = on ? Facts.Traits | LifeTraits.Invulnerable : Facts.Traits & ~LifeTraits.Invulnerable },
-        Loaded, Experience, Monstrous, Level, _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
+        Loaded, Experience, Monstrous, Level, _natural, KillFacts, _sheet, StoredEffects, _laid) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
 
     internal SessionCritterCombat WithUnarmedBody(UnarmedBodySpell body) => body == UnarmedBody ? this : new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
         _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, Level,
-        _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = body, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
+        _natural, KillFacts, _sheet, StoredEffects, _laid) { UnarmedBody = body, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
 
     // A throwaway owner of the same race and gender over the same base values with the entries applied (the shared one is never touched; the cause is of no consequence there,
     // the race and gender causes of a loaded list belong to the owner's setters and are applied as spell entries); null when the owner refuses anything.
@@ -236,8 +237,8 @@ public sealed class SessionCritterCombat
     /// <summary>
     /// ARC-MAGIC-027 (MA-2): the same NPC under an effect list (the session's, else the loaded one: <see cref="GameSessionOwner.QueryNpcEffects"/>): the stat changes of the entries are
     /// applied to its stats (so its speed, strength, armour class adjustment and the rest read through them: the turn-based action points, the attack pause, the combat values) and
-    /// its resistance changes to the effective resistances (0x43D6D0) it defends with. The numbers of the loaded list the host gave no rule for have none. The skills of a levelled
-    /// sheet and the NPC's life facts (maximum hit points under its strength, the normal resistance a poison tick meets) are not re-read here: the session lays its own list over the life facts (ARC-WORLD-1144, ARC-UI-1145), ledger EF1 consequences stay with the life record.
+    /// its resistance changes to the effective resistances (0x43D6D0) it defends with. The numbers of the loaded list the host gave no rule for have none. Its skill changes reach
+    /// every skill the build reads, a levelled sheet's too (ARC-COMBAT-5408, 0x4C5EB0 and 0x4C65E0: before the clamp and the key stat's cap); a list laid again replaces the one before. The NPC's life facts (maximum hit points under its strength, the normal resistance a poison tick meets) are not re-read here: the session lays its own list over the life facts (ARC-WORLD-1144, ARC-UI-1145), ledger EF1 consequences stay with the life record.
     /// </summary>
     internal SessionCritterCombat WithEffects(IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions)
     {
@@ -249,15 +250,22 @@ public sealed class SessionCritterCombat
         // A stat refusal (more applied entries than the owner admits) keeps the base stats but not the resistances' loss: the resistance changes still apply.
         var stats = _stats;
         if (modifiers.Length > 0 && ClonedStats(modifiers) is { } cloned) stats = cloned;
+        var rules = entries.Select(entry => definitions.GetValueOrDefault(entry.Number)).OfType<SessionEffectDefinition>().SelectMany(rule => rule.Changes).ToArray();
+        var changes = AdvancementModifiers.None with
+        {
+            Stats = ReferenceEquals(stats, _stats) ? [] : [.. modifiers.SelectMany(modifier => modifier.Modifiers)],
+            BasicSkills = [.. EffectDomain.Skills(rules, EffectAttributeKind.BasicSkill)],
+            TechSkills = [.. EffectDomain.Skills(rules, EffectAttributeKind.TechSkill)],
+        };
         return new(Entity, stats, _worn, _basicSkills, _techSkills, _baseArmorClass, _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded,
-            Experience, Monstrous, Level, _natural, KillFacts, _sheetSkills, StoredEffects, resistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
+            Experience, Monstrous, Level, _natural, KillFacts, _sheet, StoredEffects, new(resistances, changes)) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
     }
 
     /// <summary>
     /// ARC-MAGIC-033 (D6c): the magic resistance a spell's save reads for this NPC: <paramref name="stored"/> (its stored resistance 4) under the <c>resistmagic</c> changes of the effect list
     /// it was handed out with (<see cref="WithEffects"/>), both modes (<see cref="SpellResistanceRules.ResistanceUnderEffects"/>). The stored value itself for an NPC with no such change.
     /// </summary>
-    public int SaveMagicResistance(int stored) => SpellResistanceRules.ResistanceUnderEffects(stored, _effectResistances.Magic, Monstrous);
+    public int SaveMagicResistance(int stored) => SpellResistanceRules.ResistanceUnderEffects(stored, _laid.Resistances.Magic, Monstrous);
 
     /// <summary>
     /// ARC-UI-1145 (ledger CHW24): the five resistance lines of the NPC's character sheet (the resistance function as the sheet reads it): the stored resistances, the poison bonus of <paramref name="constitution"/> (the sheet's own effective constitution, so the lines agree with the Constitution row)
@@ -265,8 +273,8 @@ public sealed class SessionCritterCombat
     /// <paramref name="storedMagic"/> (the fifth stored resistance) under the <c>resistmagic</c> changes (the sheet shows them; the save reads the stored value, <see cref="SaveMagicResistance"/>).
     /// </summary>
     public (DamageResistances Damage, int Magic) SheetResistances(int constitution, int storedMagic) =>
-        (CombatantRules.Resistances(_storedResistances, EquipmentResistances.None, constitution, Monstrous, _effectResistances),
-            CombatantRules.MagicResistance(storedMagic, 0, Monstrous, _effectResistances.Magic));
+        (CombatantRules.Resistances(_storedResistances, EquipmentResistances.None, constitution, Monstrous, _laid.Resistances),
+            CombatantRules.MagicResistance(storedMagic, 0, Monstrous, _laid.Resistances.Magic));
 
     /// <summary>
     /// Builds the values of the NPC <paramref name="entity"/> from its fields and the fields of the items it carries
@@ -393,7 +401,7 @@ public sealed class SessionCritterCombat
         return new(SessionCritterCombatFailure.None, new(entity, owner, worn, critter.BasicSkills, Array.AsReadOnly(tech), fields.Object.ArmorClass,
             StoredResistances(fields.Object.Resistances), lightEmission, combatFlags, Material(fields.Object.Material), critter.CriticalHitChart,
             race, gender, facts, loaded, experience, monstrous, level, Natural(npc.Damage),
-            new(fields.Object.Description, npc.UnknownDescription, Math.Clamp(stats[AlignmentStat], SessionHeroLimits.MinAlignment, SessionHeroLimits.MaxAlignment)), sheetSkills: null,
+            new(fields.Object.Description, npc.UnknownDescription, Math.Clamp(stats[AlignmentStat], SessionHeroLimits.MinAlignment, SessionHeroLimits.MaxAlignment)), sheet: null,
             storedEffects: Array.AsReadOnly((critter.Effects ?? []).Select(e => new SessionEffect(e.Number, (EffectCause)e.Cause)).ToArray())) { DataSpellFlags = unchecked((int)spell), MonstrousBits = flags & MonstrousMask });
 
         static SessionCritterCombatBuild Fail(SessionCritterCombatFailure failure) => new(failure, null);
@@ -421,26 +429,21 @@ public sealed class SessionCritterCombat
     /// ARC-WORLD-103: the NPC as its best-items choice scores it (<see cref="EquipmentChoice"/>) in this life state: its effective damage
     /// bonus, aptitude and intelligence under its poison and crippled legs, and the melee, bow and throwing levels of its stored basic skills
     /// (or of the sheet it was levelled to), as <see cref="AttackValues"/> reads them; firearms from its stored tech skill (ARC-WORLD-106,
-    /// <see cref="FirearmsLevel"/>). An NPC chooser (<see cref="EquipmentChooser.IsPc"/> false), with no ammunition: the session adds its stacks.
+    /// <see cref="SkillReader"/>). An NPC chooser (<see cref="EquipmentChooser.IsPc"/> false), with no ammunition: the session adds its stacks.
     /// </summary>
     public EquipmentChooser Chooser(LifeState state)
     {
         var snapshot = _stats.Query(StatContext(state)).Snapshot!;
-        var dexterity = snapshot.GetEffective(CharacterStat.Dexterity);
-        int Level(BasicCombatSkill skill, Skill sheet) =>
-            _sheetSkills?[sheet].Level ?? CombatSkillRules.Level(skill, _basicSkills[(int)skill], dexterity, Monstrous);
-        int Uncapped(Skill sheet, int stored) =>
-            _sheetSkills?.Uncapped(sheet) ?? SkillRules.UncappedLevel(sheet, stored, !SkillRules.IsTech(sheet) && Monstrous);
+        var skills = Skills(snapshot, state);
         return new EquipmentChooser
         {
             DamageBonus = snapshot.GetEffective(CharacterStat.DamageBonus),
             MagickTechAptitude = Math.Clamp(snapshot.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude),
-            MeleeLevel = Level(BasicCombatSkill.Melee, Skill.Melee),
-            BowLevel = Level(BasicCombatSkill.Bow, Skill.Bow),
-            ThrowingLevel = Level(BasicCombatSkill.Throwing, Skill.Throwing),
-            FirearmsLevel = _sheetSkills?[Skill.Firearms].Level ?? FirearmsLevel(snapshot),
-            Uncapped = new(Uncapped(Skill.Melee, _basicSkills[(int)BasicCombatSkill.Melee]), Uncapped(Skill.Bow, _basicSkills[(int)BasicCombatSkill.Bow]),
-                Uncapped(Skill.Throwing, _basicSkills[(int)BasicCombatSkill.Throwing]), Uncapped(Skill.Firearms, _techSkills[FirearmsTech])),
+            MeleeLevel = skills.Level(Skill.Melee),
+            BowLevel = skills.Level(Skill.Bow),
+            ThrowingLevel = skills.Level(Skill.Throwing),
+            FirearmsLevel = skills.Level(Skill.Firearms),
+            Uncapped = new(skills.Uncapped(Skill.Melee), skills.Uncapped(Skill.Bow), skills.Uncapped(Skill.Throwing), skills.Uncapped(Skill.Firearms)),
             ExtraordinaryIntelligence = snapshot.GetEffective(CharacterStat.Intelligence) >= CharacterStatRules.ExtraordinaryThreshold,
             IsPc = false,
         };
@@ -481,10 +484,9 @@ public sealed class SessionCritterCombat
         ArgumentNullException.ThrowIfNull(status);
         ArgumentNullException.ThrowIfNull(profile);
         var snapshot = _stats.Query(StatContext(state)).Snapshot!;
-        var dexterity = snapshot.GetEffective(CharacterStat.Dexterity);
         var aptitude = Math.Clamp(snapshot.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
         var equipment = EquipmentRules.Evaluate(_worn, aptitude, SkillTraining.None);
-        int SkillLevel(BasicCombatSkill skill) => CombatSkillRules.Level(skill, _basicSkills[(int)skill], dexterity, Monstrous);
+        var skills = Skills(snapshot, state);
         return new Combatant
         {
             IsPc = false,
@@ -496,16 +498,14 @@ public sealed class SessionCritterCombat
             MagickTechAptitude = aptitude,
             ArmorClass = AttackRules.ArmorClass(_baseArmorClass, equipment.ArmorClassAdjustment, snapshot.GetEffective(CharacterStat.AcAdjustment),
                 value => snapshot.ApplyEffects(CharacterStat.AcAdjustment, value), profile),
-            Resistances = CombatantRules.Resistances(_storedResistances, equipment.Resistances, snapshot.GetEffective(CharacterStat.Constitution), Monstrous, _effectResistances),
+            Resistances = CombatantRules.Resistances(_storedResistances, equipment.Resistances, snapshot.GetEffective(CharacterStat.Constitution), Monstrous, _laid.Resistances),
             Conditions = CombatantRules.Conditions(status, state, Facts.Traits, _flags),
             LightEmission = _ownLight,
             Material = _material,
-            DodgeLevel = _sheetSkills?[Skill.Dodge].Level ?? SkillLevel(BasicCombatSkill.Dodge),
-            DodgeTraining = _sheetSkills?[Skill.Dodge].Training
-                ?? CombatSkillRules.Training(BasicCombatSkill.Dodge, _basicSkills[(int)BasicCombatSkill.Dodge], Monstrous, 0, Level),
-            BackstabLevel = _sheetSkills?[Skill.Backstab].Level ?? SkillLevel(BasicCombatSkill.Backstab),
-            BackstabTraining = _sheetSkills?[Skill.Backstab].Training
-                ?? CombatSkillRules.Training(BasicCombatSkill.Backstab, _basicSkills[(int)BasicCombatSkill.Backstab], Monstrous, 0, Level),
+            DodgeLevel = skills.Level(Skill.Dodge),
+            DodgeTraining = skills.Training(Skill.Dodge),
+            BackstabLevel = skills.Level(Skill.Backstab),
+            BackstabTraining = skills.Training(Skill.Backstab),
             CriticalBody = _criticalBody,
             Constitution = snapshot.GetEffective(CharacterStat.Constitution),
             ConstitutionMaximum = _constitutionMaximum,
@@ -535,7 +535,7 @@ public sealed class SessionCritterCombat
         var aptitude = Math.Clamp(snapshot.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
         var wielded = worn.TryGetValue(EquipmentSlot.Weapon, out var item) ? item : null;
         var skill = wielded?.Weapon?.Skill ?? CombatSkill.Melee;
-        var (level, training) = SkillOf(skill, snapshot);
+        var (level, training) = SkillOf(skill, snapshot, state);
         var equipment = EquipmentRules.Evaluate(worn, aptitude, training);
         var weapon = wielded is null && Monstrous ? CombatWeapon.Natural(_natural) : equipment.Weapon;
         var range = weapon.Kind == WeaponKind.Unarmed ? 1 : Math.Max(1, weapon.Range);
@@ -568,8 +568,8 @@ public sealed class SessionCritterCombat
         var equipment = EquipmentRules.Evaluate(worn.ToDictionary(pair => pair.Key, pair => Shown(pair.Value, identified(pair.Key))), aptitude, SkillTraining.None);
         var armorClass = AttackRules.ArmorClass(_baseArmorClass, equipment.ArmorClassAdjustment, snapshot.GetEffective(CharacterStat.AcAdjustment),
             value => snapshot.ApplyEffects(CharacterStat.AcAdjustment, value), profile);
-        var resistances = CombatantRules.Resistances(_storedResistances, equipment.Resistances, snapshot.GetEffective(CharacterStat.Constitution), Monstrous, _effectResistances);
-        var magic = CombatantRules.MagicResistance(storedMagicResistance, equipment.Resistances.Magic, Monstrous, _effectResistances.Magic);
+        var resistances = CombatantRules.Resistances(_storedResistances, equipment.Resistances, snapshot.GetEffective(CharacterStat.Constitution), Monstrous, _laid.Resistances);
+        var magic = CombatantRules.MagicResistance(storedMagicResistance, equipment.Resistances.Magic, Monstrous, _laid.Resistances.Magic);
         var armour = DollRatings.Armour(armorClass, resistances.Normal, resistances.Fire, resistances.Electrical, resistances.Poison, magic);
         return new(damage, armour, worn.ContainsKey(EquipmentSlot.Weapon) && DollRatings.TooHeavy(values.Weapon.MinimumStrength, values.Combatant.Strength))
         {
@@ -586,38 +586,40 @@ public sealed class SessionCritterCombat
     public (int Level, SkillTraining Training) SkillValues(CombatSkill skill, LifeState state)
     {
         if (!Enum.IsDefined(skill)) throw new ArgumentOutOfRangeException(nameof(skill));
-        return SkillOf(skill, _stats.Query(StatContext(state)).Snapshot!);
+        return SkillOf(skill, _stats.Query(StatContext(state)).Snapshot!, state);
     }
 
-    private (int Level, SkillTraining Training) SkillOf(CombatSkill skill, CharacterStatsSnapshot snapshot)
+    private (int Level, SkillTraining Training) SkillOf(CombatSkill skill, CharacterStatsSnapshot snapshot, LifeState state)
     {
-        BasicCombatSkill? basic = skill switch
-        {
-            CombatSkill.Melee => BasicCombatSkill.Melee,
-            CombatSkill.Bow => BasicCombatSkill.Bow,
-            CombatSkill.Throwing => BasicCombatSkill.Throwing,
-            _ => null,
-        };
-        if (_sheetSkills is { } sheet) return (sheet[SkillRules.Of(skill)].Level, sheet[SkillRules.Of(skill)].Training);
-        if (basic is { } stored)
-        {
-            var level = CombatSkillRules.Level(stored, _basicSkills[(int)stored], snapshot.GetEffective(CharacterStat.Dexterity), Monstrous);
-            return (level, CombatSkillRules.Training(stored, _basicSkills[(int)stored], Monstrous, level, Level));
-        }
-        // ARC-WORLD-106: the firearms skill is the NPC's stored tech skill (0x4C65E0, 0x4C67F0).
-        return (FirearmsLevel(snapshot), SkillRules.Training(Skill.Firearms, _techSkills[FirearmsTech], false, 0, Level));
+        var skills = Skills(snapshot, state);
+        return (skills.Level(SkillRules.Of(skill)), skills.Training(SkillRules.Of(skill)));
     }
 
-    // The tech index of firearms (repair 0, firearms 1, pick locks 2, disarm traps 3).
-    private static readonly int FirearmsTech = SkillRules.FamilyIndex(Skill.Firearms);
+    private SkillReader Skills(CharacterStatsSnapshot snapshot, LifeState state) => new(this, snapshot,
+        _sheet is null ? null : SessionSkills.Of(_sheet, _laid.Changes with { PoisonLevel = Math.Clamp(state.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel) }));
 
     /// <summary>
-    /// ARC-WORLD-106: the NPC's firearms level from its stored tech skill, as the original's tech level (0x4C65E0, ledger SX2, AL5) reads it
-    /// for a PC or an NPC alike: four per stored point, clamped to 0..20, capped by the key stat's table (perception, effective under the
-    /// life state's <paramref name="snapshot"/>). The NPC's stored effects are not applied (no reader yet), as for its basic skills.
+    /// ARC-COMBAT-5408: the one reader of the NPC's skills (0x4C5EB0, 0x4C65E0, 0x4C60C0, 0x4C67F0): four per stored point (20 for a monstrous critter's melee), the skill changes of the effect list laid over the
+    /// build, the clamp to 0..20, then the cap of the effective key stat under the life state. A levelled follower's come from its sheet under the same changes (<see cref="SessionSkills.Of"/>).
     /// </summary>
-    private int FirearmsLevel(CharacterStatsSnapshot snapshot) =>
-        SkillRules.Level(Skill.Firearms, _techSkills[FirearmsTech], snapshot.GetEffective(SkillRules.KeyStat(Skill.Firearms)), false);
+    private readonly struct SkillReader(SessionCritterCombat npc, CharacterStatsSnapshot snapshot, SessionSkills? sheet)
+    {
+        public int Level(Skill skill) => sheet?[skill].Level
+            ?? SkillRules.Level(skill, npc.Stored(skill), snapshot.GetEffective(SkillRules.KeyStat(skill)), npc.Monstrous, npc._laid.Changes.Of(skill));
+
+        public int Uncapped(Skill skill) => sheet?.Uncapped(skill) ?? SkillRules.UncappedLevel(skill, npc.Stored(skill), npc.Monstrous, npc._laid.Changes.Of(skill));
+
+        public SkillTraining Training(Skill skill) => sheet?[skill].Training
+            ?? SkillRules.Training(skill, npc.Stored(skill), npc.Monstrous, skill == Skill.Melee ? Level(skill) : 0, npc.Level);
+    }
+
+    private int Stored(Skill skill) => (SkillRules.IsTech(skill) ? _techSkills : _basicSkills)[SkillRules.FamilyIndex(skill)];
+
+    // What an effect list changes in the build: its resistances, and its stat and skill changes as a levelled sheet reads them.
+    private sealed record LaidEffects(EffectResistances Resistances, AdvancementModifiers Changes)
+    {
+        public static readonly LaidEffects None = new(EffectResistances.None, AdvancementModifiers.None);
+    }
 
     // The monster damage table in the damage order (normal, poison, electrical, fire, fatigue); a missing entry is 0.
     private static DamageRanges Natural(IReadOnlyList<CombatDamageRange> stored)

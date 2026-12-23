@@ -1,8 +1,13 @@
 using System.Globalization;
+using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
+using Arcanum.Data.Combat;
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Messages;
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Tests.Shared;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
@@ -15,6 +20,9 @@ public sealed class NpcStoredEffectCensusRealDataTests
 {
     /// <summary>The pinned result of the installed 1.0.7.4 data (2026-12-23): NPC prototypes, those with a list, placed NPC rows of all 81 maps, those with a list of their own or their prototype's, and those of which at least one effect changes something.</summary>
     private const int Prototypes = 497, PrototypesWithList = 255, Placed = 3792, PlacedWithList = 1939, PlacedChanged = 1278;
+
+    /// <summary>ARC-COMBAT-5408: the placed NPCs of the same data (2026-12-23) with at least one combat skill level their stored list changes, unharmed.</summary>
+    private const int SkillChanged = 457;
 
     private const int NpcType = 16, EffectSlot = 46, CauseSlot = 47;
 
@@ -77,5 +85,68 @@ public sealed class NpcStoredEffectCensusRealDataTests
         foreach (var number in named)
             Console.WriteLine($"ARC-WORLD-5360 effect {number}: {string.Join("; ", (EffectRules.ReadLoaded(effects, module, number)?.Changes ?? []).Select(c => $"{c.Kind} {c.Attribute} {c.Operator} {c.Value}"))}");
         Assert.AreEqual((Prototypes, PrototypesWithList, PrototypesWithList, Placed, PlacedWithList, PlacedChanged, 0), (prototypes, prototypesWith, prototypesChanged, placed, effective, placedChanged, refused), "the installed data's stored NPC effects changed");
+    }
+
+    /// <summary>ARC-COMBAT-5408: the placed NPCs whose six combat skill levels their stored list changes, and the changes by skill (level before and after). Numbers only.</summary>
+    [TestMethod, TestCategory("RealData")] // one placed NPC gives no combat values (refused)
+    public void The_combat_skills_the_stored_effects_change_are_counted()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var catalog = WorldCatalog.Open(stack);
+        MesFile? Table(string path, ContentLoadPhase phase) => ContentPhase.Candidate(stack.Resolve(path), phase) is { } winner ? MesFile.Parse(stack.Read(winner).Bytes!).File : null;
+        var effects = Table("rules/effect.mes", ContentLoadPhase.GameStart)!;
+        var module = Table("rules/gameeffect.mes", ContentLoadPhase.ModuleLoaded);
+        var rules = new Dictionary<int, EffectRule?>();
+        using var session = ConversationSessionFixture.Create(1);
+        AreaSpellCasterHost.AttachNpcEffectRules(session, number => rules.TryGetValue(number, out var known) ? known : rules[number] = EffectRules.ReadLoaded(effects, module, number));
+        int npcs = 0, refused = 0, changed = 0;
+        var bySkill = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var byPrototype = new SortedDictionary<int, int>();
+        var byMap = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var map in catalog.Maps)
+        {
+            var objects = catalog.ReadMobiles(map).Objects.ToList();
+            foreach (var coordinate in map.SectorFiles)
+                if (catalog.ReadSector(map, coordinate).Sector is { ObjectIssue: null } sector) objects.AddRange(sector.Objects); else refused++;
+            foreach (var npc in objects.Where(o => o.Type == NpcType))
+            {
+                npcs++;
+                if (CombatFieldReader.Read(Effective(npc, npc.PrototypeNumber is { } number ? catalog.ReadPrototype(number).Prototype : null)).Fields is not { } fields) { refused++; continue; }
+                if (SessionCritterCombat.FromWorn("oid:census", fields, []).Combat is not { } build) { refused++; continue; }
+                var (before, after) = (Levels(build), Levels(session.WithNpcEffects(build)));
+                if (before.SequenceEqual(after)) continue;
+                changed++;
+                byPrototype[fields.Object.Prototype] = byPrototype.GetValueOrDefault(fields.Object.Prototype) + 1;
+                byMap[map.Name] = byMap.GetValueOrDefault(map.Name) + 1;
+                for (var i = 0; i < before.Length; i++)
+                    if (before[i] != after[i]) { var key = $"{Skills[i]} {before[i]}->{after[i]}"; bySkill[key] = bySkill.GetValueOrDefault(key) + 1; }
+            }
+        }
+        Console.WriteLine($"ARC-COMBAT-5408 npcs={npcs} refused={refused} changed={changed} prototypes={byPrototype.Count}");
+        foreach (var pair in bySkill) Console.WriteLine($"ARC-COMBAT-5408 {pair.Key} x{pair.Value}");
+        Console.WriteLine("ARC-COMBAT-5408 prototypes " + string.Join(' ', byPrototype.Select(p => $"{p.Key}x{p.Value}")));
+        Console.WriteLine("ARC-COMBAT-5408 maps " + string.Join(' ', byMap.Select(p => $"{p.Key}x{p.Value}")));
+        Assert.AreEqual((Placed, 1, SkillChanged), (npcs, refused, changed), "the installed data's NPCs whose combat skills their stored effects change");
+    }
+
+    private static readonly string[] Skills = ["bow", "melee", "throwing", "firearms", "dodge", "backstab"];
+
+    // The object with its own fields over its prototype's, as the field reader takes an Area object.
+    private static AreaObjectRecord Effective(WorldObject npc, WorldObject? prototype)
+    {
+        var fields = new Dictionary<int, WorldFieldValue>(prototype?.Fields ?? new Dictionary<int, WorldFieldValue>());
+        foreach (var (slot, value) in npc.Fields) fields[slot] = value;
+        return new AreaObjectRecord(default, 0, npc.Type, npc.PrototypeNumber ?? 0, "", "", "", "", AreaScope.Core, null, null, null, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [.. fields.Select(f => new AreaFieldValue(f.Key, (AreaPresence)((int)f.Value.Presence + 1),
+            AreaValueOrigin.Instance, f.Value.Number, [.. f.Value.Elements.Select(e => new AreaSparseElement(e.Key, e.Words))], null))], true, true, true);
+    }
+
+    private static int[] Levels(SessionCritterCombat npc)
+    {
+        var state = LifeState.Unharmed;
+        int Of(CombatSkill skill) => npc.SkillValues(skill, state).Level;
+        var body = npc.Combatant(LifeRules.Evaluate(state, npc.Facts), state, CombatAnomalyProfile.Steamwoven);
+        return [Of(CombatSkill.Bow), Of(CombatSkill.Melee), Of(CombatSkill.Throwing), Of(CombatSkill.Firearms), body.DodgeLevel, body.BackstabLevel];
     }
 }
