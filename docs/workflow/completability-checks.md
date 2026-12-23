@@ -47,20 +47,31 @@ Measured on 2026-12-24, three runs before and three after the change, alternatin
 | Highest resident memory of the three together | 7.5 to 8.2 GB | 4.6 to 4.9 GB |
 | The three parts, first pair of runs | 397, 407, 612 s | 146, 156, 173 s |
 
-Seconds per class in the first pair of runs. Set-up (opening a world: reading the archives, building the map and the session) is counted in opened map windows; its share comes from a profile of the old build.
+Seconds per test in the first pair of runs. The set-up is the time of the map loads (the `load.worker` span of `ARC_PERF_PROBE`) in a separate run of the old build with fewer processes beside it, so its
+seconds are lower; the rest of a test is its work: game time, scripts and assertions. Where a profile gives the share instead, the row says so.
 
-| Class (tests) | Map windows opened | Before | After | Set-up and work |
+| Test | Map loads | Before | After | Set-up before |
 | --- | ---: | ---: | ---: | --- |
-| `NpcThrow` (1) | 1 | 398 | 126 | Work: 0 % set-up in the profiled 40 s; thousands of frames of a busy map |
-| `WindowWalk` (3) | 88 | 194 | 52 | Nearly all map windows; the profiler broke on it, so no share |
-| `ShroudedHills` (3) | 3 | 107 | 24 | Work: game time of a long chain |
-| `MapChange` (3) | 9 | 79 | 15 | Not profiled |
-| `Inventory` (2) | 13 | 44 | 12 | Not profiled |
-| `ItemAim` (4) | 4 | 39 | 11 | Not profiled |
-| `Halfling` (3) | 3 | 27 | 10 | 22 to 37 % set-up, 91 % in the test of the load |
-| `HeroShot` (6) | 6 | 25 | 8 | 79 to 100 % set-up |
-| `DialogWalk` and `DeadEnds` (4) | 0 | 60 | 26 | The same walk of every dialog file, made twice |
-| All (103) | 211 | 1418 | 478 | |
+| `NpcThrow.A_free_NPC_throws_its_lent_dagger_which_flies_lands_and_hurts_by_the_decided_check` | 1 | 398 | 126 | 0 % of the profiled 40 s |
+| `WindowWalk.The_hero_walks_the_full_route_to_the_town_through_every_window_move` | 73 | 153 | 42 | 69 of 89 s (78 %) |
+| `ShroudedHills.The_Shrouded_Hills_chain_with_the_original_rules_from_the_payment_talk_on` | 1 | 47 | 10 | 1 of 28 s (3 %) |
+| `MapChange.A_script_teleport_takes_the_hero_to_another_map_and_back` | 3 | 33 | 7 | 11 of 20 s (54 %) |
+| `DeadEnds.Every_dead_end_of_quests_and_dialog_records_is_a_pinned_one` | 0 | 31 | 26 | no map |
+| `ShroudedHills.The_Shrouded_Hills_chain_runs_as_the_original_does` | 1 | 31 | 8 | 1 of 25 s (4 %) |
+| `ShroudedHills.Doc_settles_at_the_day_post_from_the_reported_payment_cell` | 1 | 30 | 7 | 1 of 15 s (5 %) |
+| `DialogWalk.Every_response_of_every_dialog_record_runs_but_the_pinned_ones` | 0 | 27 | 0 | no map |
+| `MapChange.A_released_follower_carried_to_another_map_goes_home_by_the_frames_ping` | 3 | 25 | 5 | 2 of 13 s (16 %) |
+| `WindowWalk.The_hero_walks_the_sample_route_through_every_window_move` | 12 | 24 | 7 | 13 of 17 s (78 %) |
+| `Inventory.Taken_and_looted_items_stay_hidden_and_no_pickup_target_across_map_changes_and_window_moves` | 7 | 23 | 6 | 4 of 16 s (26 %) |
+| `AiCastPass.Every_AI_list_spell_cast_by_an_NPC_settles_and_leaves_no_run_behind` | 1 | 21 | 17 | not measured |
+| `ItemAim.Lockpicks_on_the_nearest_locked_container_walk_the_hero_to_it_and_the_session_picks_its_lock` | 1 | 21 | 5 | 1 of 19 s (6 %) |
+| `Inventory.The_heros_items_and_worn_slots_are_unchanged_across_a_window_move_a_save_and_a_map_change` | 6 | 21 | 6 | 9 of 21 s (44 %) |
+| `MapChange.An_exit_used_on_the_main_map_leads_out_and_an_exit_there_leads_back` | 3 | 21 | 3 | 3 of 9 s (31 %) |
+| `WindowWalk.A_window_move_keeps_the_maps_ai_host_and_the_session` | 3 | 17 | 3 | 3 of 10 s (26 %) |
+| `NpcDoor.An_npc_walks_across_a_closed_door_it_opens_and_across_a_locked_one` | 1 | 15 | 9 | not measured |
+| `CompanionCarry.Transfer_carries_the_follower_who_talks_gives_fights_and_keeps_its_body_on_the_other_map` | 5 | 15 | 11 | not measured |
+| the other 85 tests, each under 15 s before | 89 | 465 | 181 | in the profile: `HeroShot` 79 to 100 %, `Halfling` 22 to 91 % |
+| All 103 | 211 | 1418 | 478 | |
 
 What the run does about it, with no check, limit or assertion changed:
 
