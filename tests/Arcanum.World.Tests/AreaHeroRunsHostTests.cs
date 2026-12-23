@@ -1,5 +1,6 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -44,6 +45,8 @@ public sealed class AreaHeroRunsHostTests
         public readonly List<int> Snaps = [];
         public int HeroFacing => Facing;
         public bool TurnHolds => Holds;
+        public bool Fast;
+        public bool FastTurnBased => Fast;
         public void ShowFacing(int rotation) { Facing = rotation; Shown.Add(rotation); }
         public void SnapFacing(int rotation) { Facing = rotation; Snaps.Add(rotation); }
 
@@ -755,6 +758,46 @@ public sealed class AreaHeroRunsHostTests
         Assert.IsTrue(f.Host.Interrupt(GoalInterruptRules.OrdinaryActions, "right release"));
         CollectionAssert.AreEqual(new[] { 2 }, f.Feet.Snaps, "an interrupt runs the end node: the facing snaps to the target");
         Assert.AreEqual(0, f.Session.QueryGoals().InUseCount);
+    }
+
+    // ARC-COMBAT-5427 (0x4B8040 at the rotate node 0x42C440): the fast setting makes the hero's turn instant in its own turn of a round, and only there.
+    [TestMethod]
+    [DataRow(true, true, true, DisplayName = "fast, the hero's turn in a round: at once")]
+    [DataRow(false, true, true, DisplayName = "no fast setting: step by step")]
+    [DataRow(true, false, false, DisplayName = "fast, no round: step by step")]
+    [DataRow(true, true, false, DisplayName = "fast, another's turn: nothing changes")]
+    public void TheFastSettingTurnsTheHeroAtOnceInItsOwnTurnOfARoundOnly(bool fast, bool round, bool heroTurn)
+    {
+        using var f = new Fixture(ConversationSessionFixture.CreateWithHero());
+        if (round) BeginRound(f.Session, heroTurn);
+        f.Feet.Fast = fast; f.Feet.Facing = 1; f.Feet.Round = round;
+        Assert.IsTrue(f.Host.Turn(5));
+        f.Run(200);
+        int[] shown = round && !heroTurn ? [] : fast && round ? [5] : [2, 3, 4, 5];
+        CollectionAssert.AreEqual(shown, f.Feet.Shown);
+
+        if (round && !heroTurn) return;
+        // The turn a walk pushes before its first step (goal 3 node 6) asks the same predicate.
+        f.Feet.Facing = 1; f.Feet.Shown.Clear();
+        Assert.AreEqual(HeroWalkRunResult.Started, f.Host.Walk(new CellCoord(103, 100), false));
+        f.Run(600);
+        var octants = Math.Min((f.Feet.Facing - 1) & 7, (1 - f.Feet.Facing) & 7);
+        Assert.IsTrue(octants > 1, "the walk turns farther than one step");
+        Assert.AreEqual(fast && round ? 1 : octants, f.Feet.Shown.Count);
+        Assert.IsTrue(f.Feet.Steps.Count > 0, "the walk goes on after the turn");
+    }
+
+    // The hero and a wolf two cells away; the critter acts first, so the hero's turn begins when the wolf's ends.
+    private static void BeginRound(GameSessionOwner session, bool heroTurn)
+    {
+        var wolf = SessionCombatant.Critter("oid:wolf");
+        var hero = session.QueryActor().Cell;
+        var world = new AreaCombatWorld(1, () => AreaCombatScan.Order([new(SessionCombatant.Hero, hero, 0, null),
+            new(wolf, new(hero.X + 2, hero.Y), 0, new("src", 1, Arcanum.Data.Area.AreaSourceKind.Mobile, 0, 1, 16, "id1", 16))]),
+            entity => entity == wolf.Entity ? new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() } : null);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.StartCombatRound(session.Version, world).Disposition);
+        if (heroTurn && !session.QueryCombatRound()!.Actor.IsHero) session.EndCombatTurn(session.Version, wolf, world);
+        Assert.AreEqual(heroTurn, session.QueryCombatRound()!.Actor.IsHero, "the round stands at the wanted actor");
     }
 
     [TestMethod]

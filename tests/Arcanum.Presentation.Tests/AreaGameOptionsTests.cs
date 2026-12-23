@@ -79,13 +79,29 @@ public sealed class AreaGameOptionsTests
         Assert.AreEqual(2, difficulty.Step(0, -1), "and back to its last");
         var mode = AreaOptionTable.Of(AreaOption.DefaultCombatMode);
         Assert.AreEqual(2, mode.Max);
-        Assert.AreEqual(0, mode.Step(1, 1), "fast turn-based (2) is not offered: turn-based wraps to real time");
+        Assert.AreEqual(2, mode.Step(1, 1), "ARC-COMBAT-5427: turn-based to fast turn-based");
+        Assert.AreEqual(0, mode.Step(2, 1), "and round to real time");
         var music = AreaOptionTable.Of(AreaOption.Music);
         Assert.AreEqual(10, music.Step(9, 1));
         Assert.IsNull(music.Step(10, 1), "a slider stops at its top");
         Assert.IsNull(music.Step(0, -1), "and at 0");
         Assert.IsNull(music.Step(5, 0));
         Assert.IsNull(music.Step(11, -1), "a value out of range changes nothing");
+    }
+
+    // ARC-COMBAT-5427 (0x589610, 0x5896A0): the three values write two settings; the shown value asks turn-based first, so a fast setting left on by Space's switch-off shows real time and is fast again when turn-based returns.
+    [TestMethod]
+    public void The_default_combat_mode_writes_two_settings_and_reads_them_back()
+    {
+        foreach (var (mode, turnBased, fast) in new[] { (0, false, false), (1, true, false), (2, true, true) })
+        {
+            var set = (AreaGameSettings.Defaults with { TurnBased = true, FastTurnBased = true }).WithCombatMode(mode);
+            Assert.AreEqual((turnBased, fast), (set.TurnBased, set.FastTurnBased));
+            Assert.AreEqual(mode, AreaGameSettings.CombatMode(set.TurnBased, set.FastTurnBased));
+        }
+        Assert.AreEqual(0, AreaGameSettings.CombatMode(false, true));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AreaGameSettings.Defaults.WithCombatMode(3));
+        Assert.IsFalse(AreaGameSettings.Defaults.FastTurnBased, "the original registers it off");
     }
 
     [TestMethod]
@@ -100,7 +116,6 @@ public sealed class AreaGameOptionsTests
         CollectionAssert.AreEqual(new[]
         {
             "Module: " + AreaOptionTable.NoModules,
-            "Default Combat Mode: " + AreaOptionTable.NoFastTurnBased,
         }, main.HiddenNotes.ToArray());
         Assert.AreEqual(0, main.OptionsFocus);
         var play = Options(AreaMenuWindow.InPlay);
@@ -143,7 +158,7 @@ public sealed class AreaGameOptionsTests
         Assert.AreEqual(AreaMenuCommand.Nothing, menu.Change(0, 1), "the slider's top");
         menu.Type('g');
         Assert.AreEqual(new AreaMenuCommand(AreaMenuCommandKind.ChangeOption, Option: AreaOption.AutoAttack, Value: 0), menu.Change(3, 1), "On wraps to Off");
-        Assert.AreEqual(new AreaMenuCommand(AreaMenuCommandKind.ChangeOption, Option: AreaOption.DefaultCombatMode, Value: 1), menu.Change(2, -1), "real time back to turn-based");
+        Assert.AreEqual(new AreaMenuCommand(AreaMenuCommandKind.ChangeOption, Option: AreaOption.DefaultCombatMode, Value: 2), menu.Change(2, -1), "real time back to fast turn-based");
         Assert.AreEqual(new AreaMenuCommand(AreaMenuCommandKind.ChangeOption, Option: AreaOption.ViolenceFilter, Value: 1), menu.Change(1, 1), "ARC-UI-1737: the Violence Filter is the Game page's second line, off to on");
         var unknown = new AreaMainMenu(AreaMainMenuTexts.Project("test"), null);
         unknown.Type('o');

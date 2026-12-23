@@ -154,6 +154,18 @@ public partial class ViewerToolsApp
                 var path = System.IO.Path.ChangeExtension(gameCapture, null) + "-game" + System.IO.Path.GetExtension(gameCapture);
                 Require(image.SavePng(path) == Error.Ok, "the Game page's capture saved to " + path);
             }
+            // ARC-COMBAT-5427: the default combat mode's third value, with the game's own text, is offered (real time wraps back to it) and saved as the original's two lines.
+            panel.ChangeForSelfTest(2, -1);
+            Require(_turnBasedSetting && Controls()[2] == "Default Combat Mode: Fast Turn Based" && _gameSettingsStore?.Load() is { TurnBased: true, FastTurnBased: true }, "fast turn-based is offered and saved: " + Controls()[2]);
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } fastCapture)
+            {
+                await Frames(2);
+                using var image = GetViewport().GetTexture().GetImage();
+                var path = System.IO.Path.ChangeExtension(fastCapture, null) + "-fast" + System.IO.Path.GetExtension(fastCapture);
+                Require(image.SavePng(path) == Error.Ok, "the fast turn-based capture saved to " + path);
+            }
+            panel.ChangeForSelfTest(2, 1);
+            Require(!_turnBasedSetting && _gameSettingsStore.Load() is { TurnBased: false, FastTurnBased: false } && Controls()[2] == "Default Combat Mode: Real Time", "and real time again: " + Controls()[2]);
             // ARC-UI-014: Original chosen in the main menu is the rule mode the new game begins in.
             panel.ChangeForSelfTest(7, 1);
             Require(_ruleMode == RuleMode.Original && Controls()[7] == "Rules: Original", "Original chosen before the game");
@@ -340,7 +352,9 @@ public partial class ViewerToolsApp
             panel.ChangeForSelfTest(2, 1);
             Require(_turnBasedSetting && Controls()[2] == "Default Combat Mode: Turn Based", "the hero's turn-based switch took it: " + _mainMenu!.Notice + " " + _turnBasedNotice);
             panel.ChangeForSelfTest(2, 1);
-            Require(!_turnBasedSetting && Controls()[2] == "Default Combat Mode: Real Time", "back to real time");
+            Require(_turnBasedSetting && _gameSettings.FastTurnBased && Controls()[2] == "Default Combat Mode: Fast Turn Based", "ARC-COMBAT-5427: fast turn-based with a hero: " + _mainMenu!.Notice);
+            panel.ChangeForSelfTest(2, 1);
+            Require(!_turnBasedSetting && !_gameSettings.FastTurnBased && Controls()[2] == "Default Combat Mode: Real Time", "back to real time");
             panel.ChangeForSelfTest(7, -1);
             Require(_areaSession!.Rules.Mode == RuleMode.Steamwoven && Controls()[7] == "Rules: Steamwoven", "Steamwoven again in play");
             Key(Godot.Key.O);
