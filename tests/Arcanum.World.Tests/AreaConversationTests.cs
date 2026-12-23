@@ -168,7 +168,7 @@ public sealed class AreaConversationTests
     [TestMethod]
     public void Text_formatting_marks_generated_blocked_and_frontier_states()
     {
-        var document = DlgReader.Read(Encoding.Latin1.GetBytes("{1}{?}{}{}{}{}{}{2}{b:}{}{1}{}{0}{}{3}{k:}{}{1}{}{0}{}{4}{x}{}{1}{}{0}{zz 1}"));
+        var document = DlgReader.Read(Encoding.Latin1.GetBytes("{1}{?}{}{}{}{}{}{2}{b:}{}{1}{}{0}{}{3}{k:}{}{1}{}{0}{}{4}{x}{}{1}{}{0}{co}"));
         using var session = ConversationSessionFixture.Create();
         var state = State(session, 50);
         var conversation = DialogConversation.Start(document, Request(), new DialogConversationPorts(state, state, session.Flags, state));

@@ -65,8 +65,8 @@ public sealed class DialogScriptStoreTests
         // Without the port GV, PV and PF stay unadmitted on both sides.
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Action("GV 1 1", null).Frontier!.Kind);
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, Condition("PV 1 1", null).Frontier!.Kind);
-        // A global index outside 0..1999, a negative PC index, a missing second operand, a '+' sign: invalid here.
-        foreach (var invalid in new[] { "GV 2000 1", "GV -1 1", "PV -1 1", "PF -2 0", "PV 3", "GV 3 +4" })
+        // A global index outside 0..1999, a negative PC index: invalid here.
+        foreach (var invalid in new[] { "GV 2000 1", "GV -1 1", "PV -1 1", "PF -2 0" })
             Assert.AreEqual(DialogConversationFailureKind.InvalidOperation, Action(invalid, new Stores()).Failure!.Kind, invalid);
     }
 

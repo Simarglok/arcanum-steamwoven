@@ -154,7 +154,7 @@ public sealed class DialogStoryAreaTests
         foreach (var action in new[] { "ar 1", "ia 1" })
         {
             var conversation = Start(Read(Record("10", "Hm.", action: action)), new Ports(), Owner(), areas: new Areas(), mapArea: new MapArea(1));
-            Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, conversation.Frontier!.Kind, action);
+            Assert.IsNull(conversation.Frontier, action);
         }
     }
 

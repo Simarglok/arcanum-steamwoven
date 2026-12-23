@@ -102,26 +102,23 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 - **Files.** All 709, with the [data fixes](../formats/data-fixes.md) of the Steamwoven mode (DF6 mended the last `response-stops`, 1718:66); `-unnamed` marks a file no script's name leads to.
 - **Log watchdog.** The flow's log lines of each talk go to the game's `SessionWatchdog`, one per talk.
 
-Result: 709 files, 15291 records opened, 39472 responses of which 39129 were chosen, 26004 effects tried of which 20 were refused, 20 watchdog hits. The other 343 responses cannot be chosen: 166 are blocked, 172 lead to a
-record that stops, 5 are never shown.
+Result: 709 files, 15291 records opened, 39472 responses of which 39345 were chosen, 26122 effects tried of which 20 were refused, no watchdog hit. The other 127 responses cannot be chosen: 122 are blocked and 5 are never shown. Since
+ARC-SCRIPT-5413 no record stops: damaged operations are read as the original's scanner reads them ([DSC1–DSC7](../research/ledger/scripts.md#damaged-dialog-operations-arc-script-5413)).
 
 ### Known findings
 
 | Finding | Count | Cause |
 | --- | ---: | --- |
-| `response-blocked` ... `jo` or `uw` as operation 0 or 1, `UnsupportedOperation` | 47 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410): the forced join and unwait are not admitted |
-| `response-blocked` ... `gf`, `lf` or `rp` as operation 2 or 3, `UnsupportedOperation` | 66 | Defect [#5411](https://github.com/Simarglok/arcanum-steamwoven/issues/5411): operations after a final line are not admitted |
-| the other `response-blocked` | 53 | Defect [#5413](https://github.com/Simarglok/arcanum-steamwoven/issues/5413): damaged operations are read strictly |
-| `record-stops` | 42 | Defect [#5413](https://github.com/Simarglok/arcanum-steamwoven/issues/5413): the same, in a condition, action or text that stops the whole record |
-| `response-target-stops`, `watchdog` | 172, 20 | Follow from `record-stops`: the responses that lead to such a record, and the talks that fail before their window (`dialog-without-node`) |
+| `response-blocked` ... `jo` or `uw`, `UnsupportedOperation` or `InvalidOperation` | 48 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410): the forced join and unwait are not admitted |
+| `response-blocked` ... `gf`, `lf`, `re` or `rp` as operation 1 to 3, `UnsupportedOperation` | 73 | Defect [#5411](https://github.com/Simarglok/arcanum-steamwoven/issues/5411): operations after a final line are not admitted |
+| `response-blocked` 1000:305 | 1 | Limit of the walk: the quest reply `Q:1001` shows the record 306 behind it, which the walk leaves out when it opens a response alone; the talk itself offers it |
 | `response-not-shown` `u:12` | 5 | As the original: the repair service reply is never offered (ledger DSV1, DSV2) |
 | `effect-refused` `ReputationCommand Skipped` | 20 | Data: a reputation number the session does not hold; recorded as skipped and the talk goes on ([dialog runtime](../scripting/dialog-conversation-runtime.md)) |
 | `script-refused` 1311:32, 1311:35, 1311:47 | 3 | Data: script 1311 opens dialog node 0 (line 18), which its file does not have |
 | the other `script-refused` | 11 | Limit of the stage, which has no hosts for them: the resumed script stops a spell (action 130), damages or heals (60, 75, 138), makes prone (93), removes an effect from an object (78), transforms into a critter (40) or asks for a wielded weapon's type (70). A map's script refusals are the [script refusal census](../research/script-refusal-census.md)'s |
 
 Not covered: whether a talk reaches a record, the female hero's lines, the steps inside a generated talk (trainer, healer, rumor, directions, newspaper) beyond its first screen, whether an installed NPC would join, wait or attack (the holder agrees to follow, waits when a
-response unwaits it, holds a healing item and never turns on the hero by itself), and where a teleport leads (the stage takes every one unchecked). A `record-stops` line names the first refusal of its record only: another damaged reply of the same record shows when the first is
-mended (#5413).
+response unwaits it, holds a healing item and never turns on the hero by itself), and where a teleport leads (the stage takes every one unchecked).
 
 ## Dead-end report (ARC-SCRIPT-5364)
 
@@ -143,7 +140,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 
 The count `dialog-records-exit-only-on-condition` is no finding: in these records some hero stays as long as the conditions of the replies answer against them. Whether they can is not checked.
 
-Result: 151 quests read, 155 written; 1 quest only read, 17 states never written, 0 records without a way out in the data, 39 without one in Steamwoven.
+Result: 151 quests read, 155 written; 1 quest only read, 17 states never written, 0 records without a way out in the data, 12 without one in Steamwoven.
 
 | Finding | Verdict |
 | --- | --- |
@@ -153,8 +150,7 @@ Result: 151 quests read, 155 written; 1 quest only read, 17 states never written
 | 1041:3, 1138:3 | Data: the quest has no "achieved" step; the setters give 1, 2, 4 and 6 |
 | 1118:6, 1125:6, 1126:6, 1127:6, 1129:6 | Data: no setter botches the quest |
 | 1112:5, 1114:5, 1137:5+ | Data: "completed by another" needs the shared state completed before the hero completes the quest, and no script does that for these quests |
-| 28 records of 1046, 1074, 1089, 1620, 1646, 1761 and 2343 | Defect [#5413](https://github.com/Simarglok/arcanum-steamwoven/issues/5413). In 1046:552 and 1646:326 the only reply joins the party at a node that is a player's record; the original takes it as a line |
-| 7 records of 2194 | Defect [#5411](https://github.com/Simarglok/arcanum-steamwoven/issues/5411) |
+| 8 records of 1761 and 2194 | Defect [#5411](https://github.com/Simarglok/arcanum-steamwoven/issues/5411) |
 | 4 records of 1066, 1270 and 1352 | Defect [#5410](https://github.com/Simarglok/arcanum-steamwoven/issues/5410) |
 
 A test that never holds only keeps its own branch closed; the quest's other states are not affected.

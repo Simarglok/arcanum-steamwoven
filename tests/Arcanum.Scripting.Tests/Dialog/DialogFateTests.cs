@@ -43,17 +43,17 @@ public sealed class DialogFateTests
     }
 
     [TestMethod]
-    public void Fp_needs_the_fate_port_and_takes_no_operand()
+    public void Fp_needs_the_fate_port_and_ignores_an_operand()
     {
         var plain = Start(Read(Record("10", "?", action: "fp")), new Ports(), Owner());
         Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, plain.Frontier!.Kind, "unadmitted without a fate port");
         foreach (var action in new[] { "fp 1", "fp1", "fp-1" })
         {
-            var refused = Start(Read(Record("10", "?", action: action)), new Ports(), Owner(), fate: new Fate());
-            Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, refused.Frontier!.Kind, action);
+            var numbered = Start(Read(Record("10", "?", action: action)), new Ports(), Owner(), fate: new Fate());
+            Assert.AreEqual(1, numbered.Effects.Count, action);
         }
         var condition = Read(Record("10", "?") + Record("11", "Yes.", iq: "1", condition: "fp", response: "0"));
         var gate = Start(condition, new Ports(), Owner(), fate: new Fate());
-        Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, gate.Frontier!.Kind, "not a condition");
+        Assert.AreEqual((null, DialogOptionTextKind.Fallback), (gate.Frontier, gate.Options.Single().TextKind), "not a condition: false");
     }
 }

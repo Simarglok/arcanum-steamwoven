@@ -227,12 +227,12 @@ public static class DialogWalk
 
     private static string Code(string operation) => operation.TrimStart() is { Length: > 1 } text && char.IsAsciiLetterOrDigit(text[0]) | text[0] == '$' ? text[..2].Trim().ToLowerInvariant() : "";
 
-    // Where an operation stands and its two-letter code (the operations of a field are separated by commas).
+    // Where an operation stands and its two-letter code.
     private static string At(DlgDocument document, DialogOperationSource? source)
     {
         if (source is not { } at) return "";
         var code = document.TryGetRecord(at.RecordId.Value, out var record) && at.FieldKind is DlgFieldKind.Condition or DlgFieldKind.Action
-            ? Code(Operations(record!.Fields[(int)at.FieldKind]).ElementAtOrDefault(at.OperationOrdinal) ?? "") : "";
+            ? string.Concat(record!.Fields[(int)at.FieldKind].Bytes.Skip(at.OperationOffsetInField).Take(2).Select(b => char.ToLowerInvariant((char)b))).Trim() : "";
         return $" at {at.RecordId.Value} {at.FieldKind} {at.OperationOrdinal}{(code.Length > 0 ? " " + code : "")}";
     }
 
