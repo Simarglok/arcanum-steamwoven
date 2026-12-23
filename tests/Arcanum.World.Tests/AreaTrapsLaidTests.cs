@@ -21,7 +21,7 @@ public sealed partial class AreaTrapsTests
 
     private static GameSessionOwner LayingHero()
     {
-        var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 0, 0, null, null, 385, [new(new(SessionItemType.Generic, 15120, 4101, 15120))]);
+        var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 20, 20, 8, 8, 0, 0], 1, 0, 0, null, null, 385, [new(new(SessionItemType.Generic, 15120, 4101, 15120))]);
         var load = new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, hero, 2352, 0, null, "synthetic");
         return AreaTransitionCoordinator.CreateSession(ConversationSessionFixture.Clock, Guid.NewGuid(), Guid.NewGuid(), AreaGridSession.Cell(AreaGridSession.Spawn), 1, load).Owner
             ?? throw new InvalidOperationException("SESSION_HERO");
