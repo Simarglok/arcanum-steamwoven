@@ -9,8 +9,8 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 internal sealed partial class AreaKitFaceLayer : Control
 {
-    /// <summary>One face to draw: the art it stands for, its texture and its rectangle in the view's units.</summary>
-    internal readonly record struct Item(int Art, Texture2D Texture, Rect2 Rect);
+    /// <summary>One face to draw: the art it stands for, its texture and its rectangle in the view's units; <paramref name="Part"/> is the part of the texture shown there in its own pixels (ARC-UI-5253: an icon a hotkey slot clips; null the whole).</summary>
+    internal readonly record struct Item(int Art, Texture2D Texture, Rect2 Rect, Rect2? Part = null);
 
     internal Item[] _items = [];
 
@@ -33,7 +33,8 @@ internal sealed partial class AreaKitFaceLayer : Control
     {
         foreach (var item in _items)
         {
-            DrawTextureRect(item.Texture, item.Rect, false);
+            if (item.Part is { } part) DrawTextureRectRegion(item.Texture, item.Rect, part);
+            else DrawTextureRect(item.Texture, item.Rect, false);
             if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, item.Rect, item.Texture);
         }
     }

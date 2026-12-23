@@ -20,7 +20,7 @@ public partial class ViewerToolsApp
     /// <summary>One big button in one window: its art, its art box in the window's units, where a unit point is in the viewport, and how the pointer reaches it (<paramref name="at"/> takes viewport points).</summary>
     private sealed record BigButtonTarget(string Window, string Name, int Art, Rect2 Units, Func<Vector2, Vector2> Viewport, Action<Vector2> Hover, Action<Vector2, bool> Press, Action Redraw);
 
-    private async Task CaptureBigButtonStatesAsync(string tag, Vector2I size, AreaGameBarPanel panel, BigButtonTarget target, Func<int, Task> frames, Action<bool, string> require)
+    private async Task CaptureBigButtonStatesAsync(string tag, Vector2I size, AreaGameBarPanel panel, BigButtonTarget target, Func<int, Task> frames, Action<bool, string> require, string[]? states = null, bool whole = false)
     {
         var capture = System.IO.Path.GetFullPath(System.Environment.GetEnvironmentVariable("ARC_AREA_BAR_CAPTURE")!);
         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(capture)!);
@@ -32,7 +32,8 @@ public partial class ViewerToolsApp
         {
             var original = look == "original";
             AreaKitRingFaces.SuppressedForSelfTest.Clear();
-            if (look == "now") AreaKitRingFaces.SuppressedForSelfTest.Add(target.Art);
+            AreaKitFlatFaces.SuppressedForSelfTest.Clear();
+            if (look == "now") { AreaKitRingFaces.SuppressedForSelfTest.Add(target.Art); AreaKitFlatFaces.SuppressedForSelfTest.Add(target.Art); }
             _gameSettings = _gameSettings with { HdInterface = !original };
             SteamwovenHud.Suspended = original ? false : savedSuspended;
             SyncInterfaceHd();
@@ -65,7 +66,7 @@ public partial class ViewerToolsApp
                 var centre = target.Units.GetCenter();
                 var away = new Vector2(target.Units.Position.X - 40, target.Units.Position.Y - 40);
                 var held = false;
-                foreach (var state in new[] { "idle", "hover", "pressed" })
+                foreach (var state in states ?? ["idle", "hover", "pressed"])
                 {
                     if (held) { target.Press(away, false); held = false; }
                     target.Hover(state == "idle" ? away : centre);
@@ -88,6 +89,7 @@ public partial class ViewerToolsApp
                     var crop = new Rect2I((int)Math.Floor(a.X - margin), (int)Math.Floor(a.Y - margin), (int)Math.Ceiling(b.X - a.X + 2 * margin) + 1, (int)Math.Ceiling(b.Y - a.Y + 2 * margin) + 1);
                     crop = crop.Intersection(new Rect2I(0, 0, image.GetWidth(), image.GetHeight()));
                     var name = $"{capture}-big-{tag}-{target.Window}-{target.Name}-{look}-{state}";
+                    if (whole && state == "idle" && image.SavePng(name + "-whole.png") != Error.Ok) throw new InvalidOperationException("ARC-UI-5253 whole frame not saved: " + name);
                     using var part = image.GetRegion(crop);
                     if (part.SavePng(name + ".png") != Error.Ok) throw new InvalidOperationException("ARC-UI-5204 big button crop not saved: " + name);
                     rows.Add(new()
@@ -103,6 +105,7 @@ public partial class ViewerToolsApp
         finally
         {
             AreaKitRingFaces.SuppressedForSelfTest.Clear();
+            AreaKitFlatFaces.SuppressedForSelfTest.Clear();
             _originalCompositionForced = null; _originalCompositionTarget = null;
             SyncOriginalComposition();
             window.ContentScaleMode = savedMode; window.ContentScaleAspect = savedAspect; window.ContentScaleSize = savedContentSize; window.ContentScaleFactor = savedContentFactor;

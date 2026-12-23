@@ -5,8 +5,9 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What one hotkey slot shows: its icon (null none), a text in its place when the icon is not ready (an item's name), the
-/// count printed on it, and whether its icon is hidden (the entry being dragged).</summary>
-public sealed record AreaHotkeySlotLook(Texture2D? Icon, string? StandIn, string? Count, bool Hidden);
+/// count printed on it, whether its icon is hidden (the entry being dragged) and, for an item's type icon, its art number (ARC-UI-5253: the
+/// kit may hold its picture).</summary>
+public sealed record AreaHotkeySlotLook(Texture2D? Icon, string? StandIn, string? Count, bool Hidden, int? TypeIcon = null);
 
 /// <summary>What the hotkey bar shows: the slot art, the ten slots, the two recent-action buttons' frames (null: an empty action) and
 /// the light button's art.</summary>
@@ -33,6 +34,8 @@ public partial class AreaHotkeyBarView : Control
     internal TextureRect? _light;
     internal TextureRect _ghost = null!;
     private AreaHotkeyBarLook? _look;
+    // ARC-UI-5253: the kit's pictures of the slots' type icons, over the icons and under the names and counts.
+    internal readonly AreaKitFaceLayer _kitFaces = new();
     private int? _leftOnSlot;
     private int? _recentHeld;
     private bool _dragging;
@@ -99,6 +102,7 @@ public partial class AreaHotkeyBarView : Control
     public override void _Ready()
     {
         Name = Compact ? "HiddenHotkeys" : "HotkeyBar";
+        SetNotifyTransform(true); // the kit's pictures keep to the screen's pixels
         MouseFilter = MouseFilterEnum.Ignore;
         Size = new Vector2(AreaGameBarLayout.ScreenWidth, Compact ? HotkeyBarRules.HiddenHeight : AreaGameBarLayout.BottomHeight);
         if (Compact)
@@ -156,11 +160,13 @@ public partial class AreaHotkeyBarView : Control
             {
                 Name = "Name" + i, Position = slot.Position, Size = slot.Size, Align = AreaArtLabel.Alignment.Centre, Middle = true, ClipContents = true, Face = _standInFont,
             };
-            AddChild(_standIns[i]);
             // The count is printed at the slot's left + 2 and the strip's top (HK12) in the title font (art 27, white; ARC-UI-2795, exe 0x57E140).
             _counts[i] = new AreaArtLabel { Name = "Count" + i, Position = new Vector2(HotkeyBarRules.SlotX[i] + 2, 0), Size = new Vector2(HotkeyBarRules.HitWidth, 20), Face = _countFont };
-            AddChild(_counts[i]);
         }
+        // Every name and count over the kit's pictures.
+        AddChild(_kitFaces);
+        foreach (var name in _standIns) AddChild(name);
+        foreach (var count in _counts) AddChild(count);
         for (var i = 0; i < _recent.Length && !Compact; i++)
         {
             var index = i;
@@ -205,11 +211,38 @@ public partial class AreaHotkeyBarView : Control
     /// An item drag in progress belongs to the app (<see cref="SetDrag"/>), not to this view.</summary>
     public override void _Notification(int what)
     {
+        if (what == NotificationTransformChanged) { KitChanged(); return; }
         if (what != NotificationWMWindowFocusOut) return;
         _leftOnSlot = null;
         if (_recentHeld is null) return;
         _recentHeld = null;
         Render();
+    }
+
+    public override void _EnterTree()
+    {
+        InterfaceHd.Changed += KitChanged;
+        GetViewport().SizeChanged += KitChanged;
+    }
+
+    public override void _ExitTree()
+    {
+        InterfaceHd.Changed -= KitChanged;
+        GetViewport().SizeChanged -= KitChanged;
+    }
+
+    // How far a control at (point) of the view is moved to its whole pixel, against the view's own move, in the view's units.
+    private Vector2 PixelSpare(Vector2 point)
+    {
+        var at = GetGlobalTransformWithCanvas();
+        if (at.Scale.X <= 0 || at.Scale.Y <= 0) return Vector2.Zero;
+        return ((at * point + new Vector2(.5f, .5f)).Floor() - (at.Origin + new Vector2(.5f, .5f)).Floor()) / at.Scale - point;
+    }
+
+    // ARC-UI-5253: the look or the window's step changed, so the kit's pictures are taken again.
+    private void KitChanged()
+    {
+        if (IsNodeReady()) Render();
     }
 
     public override void _Process(double delta)
@@ -277,24 +310,36 @@ public partial class AreaHotkeyBarView : Control
     private void Render()
     {
         var look = _look;
+        var faces = new List<AreaKitFaceLayer.Item>();
         for (var i = 0; i < HotkeyBarRules.Entries; i++)
         {
             var slot = look?.Slots.ElementAtOrDefault(i);
             _slots[i].Texture = look?.Slot;
             var icon = slot is { Hidden: false } ? slot.Icon : null;
             _icons[i].Visible = icon is not null;
+            _icons[i].SelfModulate = Colors.White;
             if (icon is not null)
             {
                 var place = HotkeyBarRules.IconPlace(i, icon.GetWidth(), icon.GetHeight());
                 _icons[i].Texture = icon;
                 _icons[i].Position = new Vector2(place.X, place.Y);
                 _icons[i].Size = new Vector2(place.Width, place.Height);
+                // ARC-UI-5253: the kit's picture in the same place, clipped as the art is (its top-left at the art's scale).
+                if (slot!.TypeIcon is { } art && IsInsideTree() && AreaKitFlatFaces.Item(art, 0, new Rect2(place.X, place.Y, place.Width, place.Height), this) is { } face)
+                {
+                    var (width, height) = HotkeyBarRules.IconPart(place, icon.GetWidth(), icon.GetHeight(), face.Texture.GetWidth(), face.Texture.GetHeight());
+                    // The renderer moves each icon's own control to a whole pixel, and the slot's art with it; the layer's draws are not moved. The face covers the same pixels, with the picture where it belongs.
+                    var spare = PixelSpare(face.Rect.Position);
+                    faces.Add(face with { Rect = new Rect2(face.Rect.Position + spare, face.Rect.Size), Part = new Rect2(spare * new Vector2(width / place.Width, height / place.Height), width, height) });
+                    _icons[i].SelfModulate = new Color(1, 1, 1, 0);
+                }
             }
             _standIns[i].Visible = slot is { Hidden: false, StandIn: not null } && icon is null;
             _standIns[i].Text = slot?.StandIn ?? "";
             _counts[i].Visible = slot is { Hidden: false, Count: not null };
             _counts[i].Text = slot?.Count ?? "";
         }
+        _kitFaces.Show(faces);
         for (var i = 0; i < _recent.Length && !Compact; i++)
         {
             var frames = look?.Recent.ElementAtOrDefault(i);
