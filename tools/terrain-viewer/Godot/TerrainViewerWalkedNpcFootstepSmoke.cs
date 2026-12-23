@@ -99,7 +99,7 @@ public partial class ViewerToolsApp
                 return true;
             });
             Require(first > 0 && second > 0, $"footsteps sounded in both halves of the step ({first} and {second}; {_cueNotice}; mover {host.Movers.Of(npc.Entity)}, clock {host.NowMs})");
-            GD.Print(Name + $"PASS {_readyMapName} proto={npc.Row.PrototypeNumber} border={from}->{to} sounds={CueOn(fields, from)!.Id}->{CueOn(fields, to)!.Id} footsteps={first}+{second}");
+            GD.Print("ARC-RENDER-5383 native-smoke walked-footstep PASS " + $"{_readyMapName} proto={npc.Row.PrototypeNumber} border={from}->{to} sounds={CueOn(fields, from)!.Id}->{CueOn(fields, to)!.Id} footsteps={first}+{second}");
         }
         finally
         {
