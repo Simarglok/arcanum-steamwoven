@@ -15,6 +15,8 @@ public sealed class TerrainTextureCache : IDisposable
     // check needs this device's Legacy alpha). Released with their textures.
     private readonly Dictionary<ActorDiagnosticTextureKey, (HdSpriteQuery Query, byte[] Rgba)> _actorHd = new();
     private readonly Dictionary<StaticSceneryTextureKey, (HdSpriteQuery Query, byte[] Rgba)> _staticHd = new();
+    // ARC-RENDER-5451: the actor textures kept by ClearForWindowMove that no upload has asked for yet; not readable until then.
+    private readonly Dictionary<ActorDiagnosticTextureKey, ImageTexture> _carriedActors = new();
     private readonly Dictionary<AreaFrameKey, (long Bytes, long LastUse)> _areaUse = new();
     private long _areaSubmission;
     private IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame>? _areaRepository;
@@ -45,9 +47,12 @@ public sealed class TerrainTextureCache : IDisposable
         _disposeTexture = disposeTexture ?? (texture => texture.Dispose());
     }
 
-    public int Count => _textures.Count + _staticTextures.Count + _actorTextures.Count + _areaTextures.Count;
+    public int Count => _textures.Count + _staticTextures.Count + _actorTextures.Count + _areaTextures.Count + _carriedActors.Count;
     public int CreatedCount { get; private set; }
     public int DisposedCount { get; private set; }
+    /// <summary>ARC-RENDER-5451: the actor textures made, and those a window move kept that were taken over instead.</summary>
+    public int ActorCreatedCount { get; private set; }
+    public int ActorReusedCount { get; private set; }
 
     public void Upload(IReadOnlyDictionary<TerrainTextureKey, DecodedTerrainTexture> decoded)
     {
@@ -201,9 +206,10 @@ public sealed class TerrainTextureCache : IDisposable
             foreach (var item in decoded)
             {
                 if (_actorTextures.ContainsKey(item.Key)) continue;
+                if (TakeCarried(item.Key, item.Value)) { uploaded.Add(item.Key); continue; }
                 using var image = Image.CreateFromData(item.Value.Width, item.Value.Height, false, Image.Format.Rgba8, item.Value.Rgba);
                 var texture = _createTexture(image);
-                CreatedCount++;
+                CreatedCount++; ActorCreatedCount++;
                 _actorTextures.Add(item.Key, texture);
                 if (item.Value.HdQuery is { } hd) _actorHd[item.Key] = (hd, item.Value.Rgba);
                 uploaded.Add(item.Key);
@@ -214,6 +220,19 @@ public sealed class TerrainTextureCache : IDisposable
             foreach (var key in uploaded) { DisposeTexture(_actorTextures[key]); _actorTextures.Remove(key); _actorHd.Remove(key); }
             throw;
         }
+    }
+
+    // A carried texture serves an upload of the same pixels and size only; one of other pixels is released and made anew.
+    private bool TakeCarried(ActorDiagnosticTextureKey key, DecodedActorTexture wanted)
+    {
+        if (!_carriedActors.Remove(key, out var texture)) return false;
+        var known = _actorHd.Remove(key, out var hd);
+        if (!known || wanted.HdQuery is not { } query || texture.GetWidth() != wanted.Width || texture.GetHeight() != wanted.Height
+            || !(ReferenceEquals(hd.Rgba, wanted.Rgba) || hd.Rgba.AsSpan().SequenceEqual(wanted.Rgba)))
+        { DisposeTexture(texture); return false; }
+        _actorTextures.Add(key, texture); ActorReusedCount++;
+        _actorHd[key] = (query, wanted.Rgba); // the new load's pixels, so nothing of the old one is held
+        return true;
     }
 
     public bool TryFindOpaquePixel(TerrainTextureKey key, TerrainRect source, out TerrainTexturePixel pixel)
@@ -241,8 +260,31 @@ public sealed class TerrainTextureCache : IDisposable
         return false;
     }
 
+    /// <summary>ARC-RENDER-5451: <see cref="Clear"/> for a map window move, which draws the same hero on: the actor textures of
+    /// <paramref name="actors"/> are set aside for the next <see cref="UploadActor"/> of the same pixels instead of being uploaded again.
+    /// Those not asked for go with <see cref="ReleaseCarriedActors"/> or the next clear.</summary>
+    public void ClearForWindowMove(IEnumerable<ActorDiagnosticTextureKey> actors)
+    {
+        ArgumentNullException.ThrowIfNull(actors);
+        ReleaseCarriedActors();
+        var kept = new Dictionary<ActorDiagnosticTextureKey, (ImageTexture Texture, (HdSpriteQuery Query, byte[] Rgba) Hd)>();
+        foreach (var key in actors)
+            // Without its pixels at hand (a fixture) a texture cannot be compared later, so it is not kept.
+            if (_actorHd.TryGetValue(key, out var hd) && _actorTextures.Remove(key, out var texture)) kept.Add(key, (texture, hd));
+        Clear();
+        foreach (var (key, (texture, hd)) in kept) { _carriedActors.Add(key, texture); _actorHd.Add(key, hd); }
+    }
+
+    /// <summary>Disposes the actor textures a window move kept and no upload asked for.</summary>
+    public void ReleaseCarriedActors()
+    {
+        foreach (var (key, texture) in _carriedActors) { DisposeTexture(texture); _actorHd.Remove(key); }
+        _carriedActors.Clear();
+    }
+
     public void Clear()
     {
+        ReleaseCarriedActors();
         foreach (var texture in _textures.Values) DisposeTexture(texture);
         foreach (var texture in _staticTextures.Values) DisposeTexture(texture);
         foreach (var texture in _actorTextures.Values) DisposeTexture(texture);
