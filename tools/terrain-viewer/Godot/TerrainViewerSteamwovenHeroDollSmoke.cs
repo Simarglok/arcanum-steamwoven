@@ -6,7 +6,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// ARC-UI-5414: the open window's hero toggle over the kit background: on the bag none of the hero's doll parts is drawn, on the doll the four stand at the places art 341 paints them (or their stand-ins do, for a set without them).
+    /// ARC-UI-5414: the open window's hero toggle over the kit background: on the bag none of the hero's doll parts is drawn, on the doll the four stand at the places art 341 paints them.
     /// Both are saved as steamwoven-TAG-WINDOW-hero-bag and -hero-doll; the toggle goes back to where it was.
     /// </summary>
     private async Task CheckKitHeroDollAsync(string window, string tag, AreaInventoryGridArea area, Func<int, Task> frames, Action<bool, string> require)
