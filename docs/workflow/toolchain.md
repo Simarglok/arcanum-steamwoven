@@ -1336,6 +1336,8 @@ with the hero in a town map's sector until the town maps are too. On a loaded ma
 A world-map data read held back by 8 s gave that failure and now passes; one that never ends fails with `the world-map data
 are read before the Map press: still loading`. A map that does not open for another reason
 fails the check after the press, whose message gives the bar's notice or the opener's status when there is one.
+The step after it (ARC-UI-5405, `ARC-UI-5405 native-smoke map-press PASS`) holds that read back itself: the Map button and W
+pressed meanwhile open the map once when it ends, and the logbook, combat mode or a failed read opens none.
 
 Not covered: the system pointer crossing the window's edge during a step still reaches the window as a window event
 (mouse enter or exit), which drops the GUI's hover; Windows and Linux were not run.
