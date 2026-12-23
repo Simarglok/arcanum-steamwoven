@@ -263,6 +263,8 @@ def recompose(cut: Cut) -> list[list[list[float]]]:
 
 def read_box(image: pngio.Image, box: tuple[int, int, int, int]) -> list[list[list[float]]]:
     x0, y0, x1, y1 = (v * HD for v in box)
+    if ((y1 - 1) * image.w + x1) * 4 > len(image.data):
+        raise IndexError(f"box {box} lies past the end of the {image.w} x {image.h} frame")
     lines = [image.data[(y * image.w + x0) * 4:(y * image.w + x1) * 4] for y in range(y0, y1)]
     return [[list(map(float, line[c::4])) for line in lines] for c in range(3)]
 
