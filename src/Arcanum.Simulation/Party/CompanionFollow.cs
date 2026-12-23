@@ -66,6 +66,10 @@ public sealed class CompanionFollower
     private static readonly NeighborDirection[] Directions = Enum.GetValues<NeighborDirection>();
     private readonly IRouteStepSource _source;
     private (CellCoord Follower, CellCoord Leader)? _unreachable;
+    private object? _unreachableObstacles;
+
+    /// <summary>ARC-MAGIC-5460: the set of created blocking scenery on the map now (one instance while none came or went): a leader found unreachable is tried again when it changed (a wall that is gone). Null: no such set.</summary>
+    public Func<object?>? Obstacles { get; set; }
     private bool _stopSeen = true;
     private bool _ordered;
 
@@ -142,7 +146,7 @@ public sealed class CompanionFollower
         if (!_stopSeen && Route.Status == RouteFollowStatus.Stopped && settled)
         {
             // A walk ended on a trap's tile is not unreachable either: the follow goal plans again from where the follower stands (TT17).
-            if (Route.StopReason is not (SegmentEndCritterReason or TrapEndedReason)) _unreachable = (cell, Route.Target ?? leader);
+            if (Route.StopReason is not (SegmentEndCritterReason or TrapEndedReason)) (_unreachable, _unreachableObstacles) = ((cell, Route.Target ?? leader), Obstacles?.Invoke());
             else resume = Route.Range > 0;
             _stopSeen = true;
         }
@@ -173,7 +177,7 @@ public sealed class CompanionFollower
                 }
                 return Done(FollowAction.Hold);
             case FollowAction.Walk or FollowAction.Run:
-                if (_unreachable == (cell, leader)) return Done(FollowAction.Hold);
+                if (_unreachable == (cell, leader) && ReferenceEquals(_unreachableObstacles, Obstacles?.Invoke())) return Done(FollowAction.Hold);
                 _unreachable = null;
                 Retarget(leader, observedAt, range);
                 return Done(decision);

@@ -203,6 +203,8 @@ public enum AiStepBlock
     Occupied,
     CannotStart,
     Held,
+    /// <summary>ARC-MAGIC-5460 (Steamwoven): a created piece came onto the planned step: the walk drops its segment and is planned again from where the walker stands.</summary>
+    Replan,
 }
 
 /// <summary>

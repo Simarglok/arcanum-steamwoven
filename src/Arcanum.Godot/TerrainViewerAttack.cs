@@ -386,7 +386,9 @@ public partial class TerrainViewerApp
         public AreaAiHost? Ai => app._aiHost;
         public AreaCompanionGroup? Companions => app._areaCompanions;
         public AreaCombatHost? Combat => app._combatHost;
+        public Func<int, SessionSummonPrototype?>? CreatedPrototypes => app._createdPrototypeRead is null ? null : app._summonPrototypeOf ??= app.SummonPrototypeOf;
     }
+    private Func<int, SessionSummonPrototype?>? _summonPrototypeOf;
 
     /// <summary>ARC-COMBAT-011: whether a row's use script is a trap (OD6), through the shown map's use-script host; false without
     /// script content (the status line then cannot say that a trap goes off).</summary>

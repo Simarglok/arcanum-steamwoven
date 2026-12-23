@@ -688,6 +688,9 @@ public static partial class AiExecutorRules
             case AiStepBlock.Held:
                 // ARC-DEV-302 (GT148): node 9's false answer is "restart" with delay 0: the walk stays at this node (no cost, no step) and asks again in the next frame.
                 return new(Move.Wait, goal.Node, Reason: AiExecutorReason.StepHeld);
+            case AiStepBlock.Replan:
+                // ARC-MAGIC-5460 (Steamwoven): back to the goal that planned the segment, as at the segment's end; its plan sees the piece, and when there is no way the walk ends there as any without a path.
+                return new(Move.Pop, Reason: AiExecutorReason.StepBlocked);
             case AiStepBlock.Clear:
                 break;
             default:
