@@ -1431,6 +1431,18 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual((AreaHeroDollToggle.Cover.X, AreaHeroDollToggle.Cover.X + 341), (SteamwovenKitTable.HeroDollLeft, SteamwovenKitTable.HeroDollRight));
     }
 
+    /// <summary>ARC-UI-5442: the kit's doll cover ends at x 698, where art 341's opaque columns end, so the counter signs and the arrange legend keep their left edge; the doll frame's curl and every other cover keep their width.</summary>
+    [TestMethod]
+    public void The_heros_doll_cover_ends_where_the_originals_opaque_art_does()
+    {
+        var spec = SteamwovenKitTable.Covers[AreaHeroDollToggle.CoverArt];
+        double own = spec.MasterWidth / 3.6, left = AreaHeroDollToggle.Cover.X;
+        Assert.IsTrue(left + own > SteamwovenKitTable.HeroDollRight, "the master itself reaches past the art");
+        Assert.AreEqual(698, left + SteamwovenKitTable.CoverWidth(AreaHeroDollToggle.CoverArt, left, own), 1e-9);
+        Assert.AreEqual(300, SteamwovenKitTable.CoverWidth(AreaHeroDollToggle.CoverArt, left, 300), 1e-9);
+        foreach (var other in new[] { AreaLootArtLayout.DollViewArt, 337 }) Assert.AreEqual(358.3, SteamwovenKitTable.CoverWidth(other, 0, 358.3), 1e-9);
+    }
+
     /// <summary>ARC-UI-5444: the loot (and steal) and barter windows lay the other party's doll frames with its toggle on the doll, at the places and the 0.66 scale of arts 349 and 337, and none on the bag; the sword and the shield are the barter window's only.</summary>
     [TestMethod]
     public void The_other_partys_doll_frames_belong_to_its_doll_view_in_the_loot_and_barter_windows()

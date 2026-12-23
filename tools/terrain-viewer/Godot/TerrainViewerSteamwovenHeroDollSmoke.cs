@@ -28,6 +28,10 @@ public partial class ViewerToolsApp
                 require(doll ? places.SequenceEqual([new Rect2(x, y, width, height)]) : places.Count == 0,
                     $"[{tag}] the {window} window with the hero's {(doll ? "doll" : "bag")} shown draws {id} {(doll ? $"once at ({x}, {y})" : "nowhere")} (drew it at {string.Join(" ", places)})");
             }
+            // ARC-UI-5442: the kit's plain cover ends where art 341's opaque columns do; the frame's curl goes on to 702 by its own part.
+            var cover = area.CoversForSelfTest.TryGetValue(AreaHeroDollToggle.CoverArt, out var laid) ? laid : (Rect2?)null;
+            require(doll ? cover is { } at && at.Position == new Vector2(AreaHeroDollToggle.Cover.X, AreaHeroDollToggle.Cover.Y) && Math.Abs(at.End.X - SteamwovenKitTable.HeroDollCoverRight) < 0.01f : cover is null,
+                $"[{tag}] the {window} window with the hero's {(doll ? "doll" : "bag")} shown lays the kit's doll cover {(doll ? $"up to x {SteamwovenKitTable.HeroDollCoverRight}" : "nowhere")} (laid {cover?.ToString() ?? "none"})");
             await CaptureHudAsync($"steamwoven-{tag}-{window}-hero-{(doll ? "doll" : "bag")}", frames);
         }
         area.SetHeroDoll(before);
@@ -121,7 +125,11 @@ public partial class ViewerToolsApp
             }
             area.SetBodyDoll(false);
         }
-        if (!await WithPartnerWindowsAsync(frames, (_, _) => { }, Partner)) GD.Print($"ARC-UI-5444 legacy loot and steal windows {tag} SKIP no NPC of the map wears an item");
+        if (!await WithPartnerWindowsAsync(frames, (_, _) => { }, async (window, area) =>
+        {
+            await Partner(window, area);
+            if (window == "steal") await Both(window, area); // ARC-UI-5442
+        })) GD.Print($"ARC-UI-5444 legacy loot and steal windows {tag} SKIP no NPC of the map wears an item");
         var (pile, _, skip) = DropGoldPile();
         if (pile is null) GD.Print($"ARC-UI-5414 legacy loot window {tag} SKIP {skip}");
         else
