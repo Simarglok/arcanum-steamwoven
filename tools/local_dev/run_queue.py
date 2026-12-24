@@ -34,7 +34,7 @@ import threading
 import time
 from typing import Any, Callable, Sequence
 
-from . import config, focus_guard, memory_state, menubar, run_log, sleep_state, start_check
+from . import config, crash_report, focus_guard, memory_state, menubar, run_log, sleep_state, start_check
 
 SCHEMA = "arcanum-run-queue-v1"
 KINDS = ("window", "headless", "export", "dotnet", "quick", "solo")
@@ -1782,6 +1782,10 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             lines[0] += f" {memory.describe()}"
         if reason:  # ARC-DEV-059: why the start check failed the run, right under the FAIL line
             lines.insert(1, f"start check: {reason[0]}")
+        if kind in HOLD_KINDS and child is not None:  # ARC-DEV-2997: the place is free already, so this wait holds up no run
+            report = _keep_crash_report(log, child.pid, exit_code, ticket["startedAt"], ended)
+            if report is not None:
+                lines.insert(1, report)
         _mark_slept(lines, slept)
         print("\n".join(lines), flush=True)
     if kind == "dotnet" and ticket.get("startedAt"):
@@ -1799,6 +1803,16 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         if note:
             say(f"note: {note}")
     return exit_code
+
+
+def _keep_crash_report(log: Path, child: int, exit_code: int, started: float, ended: float) -> str | None:
+    """crash_report.keep, whose failure or interruption is a note and never changes the run's result."""
+    try:
+        return crash_report.keep(log, child, exit_code, started, ended)
+    except Exception as error:  # noqa: BLE001 - keeping evidence must not mask the run's result
+        return f"note: crash report not kept: {error}"
+    except KeyboardInterrupt:
+        return "note: crash report not kept: interrupted"
 
 
 def _start_watch(watch: Callable[[], sleep_state.Watch], seq: int) -> sleep_state.Watch | None:
