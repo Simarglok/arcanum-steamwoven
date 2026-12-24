@@ -577,7 +577,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         else if (_npcs.TryGetValue(id, out var npc) && Movers.Centre(id, npc.Row.Key, npc.Origin, npc.MapFacing, npc.MapOffset)) RecordPlace(id);
     }
 
-    // The pixel offset and the facing the planner of goals 3, 4 and 68 reads (0x426560); null for a critter on its tile's centre and for the hero.
+    // The pixel offset and the facing the planners of goals 3, 4 and 68 (0x426560) and of the move away (0x426A80) read; null for a critter on its tile's centre and for the hero.
     private NeighborDirection? OffCentreFacing(string id)
     {
         if (_followers.ContainsKey(id)) return _scene.Followers?.Stance(id) is { } stance && stance.Offset != (0, 0)
@@ -2301,7 +2301,24 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (touch) TouchPath(from, to);
         var passes = asksPassing && PlansPastCritters(id, request.Scripted);
         if (request.FacingFirst && OffCentreFacing(id) is { } facing) return PlanFacingFirst(id, request, from, to, facing, passes);
-        return PlanFrom(id, request, from, to, passes, asksPassing);
+        var path = PlanFrom(id, request, from, to, passes, asksPassing);
+        return request.Kind == AiPathKind.Escape && path is not null && _session.Rules.Navigation.OffCentreFlightStepsBack && OffCentreFacing(id) is { } faced ? StepsBack(path, from, faced) : path;
+    }
+
+    /// <summary>
+    /// ARC-RENDER-5552 (0x426A80, ledger WO11): the move away of a critter off its tile's centre under Original. When the first step is not along the facing, the step opposite the facing is put before the path, whose
+    /// directions follow from there without the last one; that step is not tested here, a blocked one ends the run at its start. A first step along the facing leaves the plain path in both rule modes (ledger WO12).
+    /// </summary>
+    [OriginalFunction(0x426A80, OriginalFunctionScope.Partial)]
+    private static AiPath StepsBack(AiPath path, CellCoord from, NeighborDirection facing)
+    {
+        if (path.Steps.IsDefaultOrEmpty || path.Steps[0] == RoutePlanner.Neighbor(from, facing)) return path;
+        // The stored path holds at most this many steps, and its length does not count the one put before it.
+        var count = Math.Min(path.Steps.Length, AiExecutorRules.SegmentSteps);
+        var steps = ImmutableArray.CreateBuilder<CellCoord>(count);
+        steps.Add(RoutePlanner.Neighbor(from, (NeighborDirection)(((int)facing + 4) % 8)));
+        for (var (i, at) = (0, from); i < count - 1; at = path.Steps[i++]) steps.Add(RoutePlanner.Neighbor(steps[^1], RoutePlanner.Toward(at, path.Steps[i])));
+        return path with { Steps = steps.MoveToImmutable() };
     }
 
     /// <summary>
@@ -2632,6 +2649,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             return true;
         }
         _nowMs = Math.Max(_nowMs, nowMs);
+        // ARC-RENDER-5552: an NPC that never moved keeps the facing of its map data (GT61: the push sets no rotation).
+        if (Movers.Of(id) is null) Movers.Restore(id, npc.Row.Key, npc.Origin, npc.Origin, npc.MapFacing, npc.MapOffset, keepOffset: true);
         Movers.Step(id, npc.Row.Key, npc.Origin, tile, _nowMs, ms, keepFacing: true, mapOffset: npc.MapOffset);
         RecordPlace(id);
         NoteEntered(id, tile);
