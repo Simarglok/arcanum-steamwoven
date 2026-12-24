@@ -3573,7 +3573,10 @@ drew, and the main thread decoded the 4× frame to build it. `TickDirectFrameWar
   draws as before; art drawn premultiplied and textures that claim no scale never use a copy.
 
 `InterfaceHd.DirectChainDraws` and `DirectMainDecodes` count what the warm-up avoids; the smoke stage `direct-warm`
-(`./arcanum smoke pr --stages direct-warm --env ARC_HD_PACK=PACK`) requires 0 of both for the first inventory and world map at two scales.
+(`./arcanum smoke pr --stages direct-warm --env ARC_HD_PACK=PACK`) requires 0 of both for the first inventory and world map at two scales (a zone of its own that runs only when named: it needs a pack).
+Measured by that stage on the owner's Mac (Debug viewer, installed 4× pack, 1280 × 800; four runs without and four with, so a ranking): 17–33 and 13 draws of a mip chain and 0 and 7 main-thread
+decodes at the first inventory and world map → 0; first inventory 146–479 → 106–179 ms, world map 147–257 → 120–145 ms; texture memory before the first opening 317 → 198 MiB; peak working set
+1465–1749 → 1638–1774 MiB; copies waiting 39 MiB, made in about 10 s of worker time. At 3840 × 2160 (3.6) the waiting copies reach 159 MiB and 41 far tiles are left out.
 `ARC_DIRECT_WARMUP=0` turns the warm-up off (the stage then only reports), `ARC_HD_DIRECT_LOG=1` names each frame decoded on the main thread.
 
 ### Inventory opening (ARC-UI-3419)
