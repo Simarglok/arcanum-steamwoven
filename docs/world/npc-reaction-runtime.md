@@ -120,12 +120,21 @@ generated line) are not modelled.
 `AreaConversationState` reads and writes the speaker's reaction through the session domain: `RE t` gates read
 `Reaction(speaker)` (the effective value), unsigned `RE v` is `SetReaction`, `RE ±d` is `AdjustReaction`, an accepted
 quest raises the reaction to at least 41 with `SetReaction` and a completed one adds 10 with `AdjustReaction`; the
-follow consent of the session party reads the same effective value. The facts are diagnostic: each speaker is a human,
-not aloof NPC whose base is the profile's initial reaction (50; Virgil's measured base 60 of ARC-RES-026 is still not
-used; [#5567](https://github.com/Simarglok/arcanum-steamwoven/issues/5567)), and the PC is the session hero when there is one, else a human with reaction modifier 0. Since ARC-WORLD-043 each
+follow consent of the session party reads the same effective value. The NPC's facts are its own (ARC-AI-5567): the
+original's one reaction function (0x4C0D00) takes only the two objects and reads the base (field 0x127), the race (stat
+27), the aloof flag and the monstrous test itself, so `AreaReactionFacts` is the one read of them for the talk, the barter
+and shop windows, the loyalty step, the wait timer and the AI host, with what the session wrote over the map data. A
+speaker whose row does not read is a human, not aloof NPC of the profile's initial reaction (50). The PC is the session
+hero when there is one, else a human with reaction modifier 0. The loyalty step also counts the hero's reputation with
+the companion's origin and faction (0x4AD950 asks the same function). Since ARC-WORLD-043 each
 talk opens the speaker's conversation slot and its end moves it to the remembered slot, so changes during a talk land in
 the conversation slot, `ME` reads the remembered slot and the insult goes through `AdjustReaction`
 ([Dialog binding](#dialog-binding-arc-world-043)).
+
+Installed talks this changes ([census](../../tests/Arcanum.World.Tests/SpeakerReactionCensusRealDataTests.cs), `DAT_ROOT`):
+of 820 placed NPCs with a dialog script 380 are not the human of base 50, and 123 start another way toward a new human
+hero with no reputation: 21 pass another `RE` gate, 74 greet from another category, 27 ask another price and 15 are lifted
+to 41 when their quest is accepted. The gates come in pairs (`re 41` and `re -40`), so such a talk takes its other branch.
 
 ## Tests
 

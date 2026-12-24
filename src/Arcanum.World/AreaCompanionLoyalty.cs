@@ -21,13 +21,17 @@ public static class AreaCompanionLoyalty
 
     /// <summary>
     /// The loyalty step's facts for <paramref name="companion"/>: the PC side (the session hero, else the diagnostic PC) against its follow facts, the PC's
-    /// alignment of the conversation state, its effective reaction under that state's facts and its level now
+    /// alignment of the conversation state, its effective reaction (<see cref="AreaReactionFacts"/>) and its level now
     /// (<see cref="AreaAdvancement.Level"/>). Null when the session cannot answer its reaction.
     /// </summary>
     public static PartyConsentFacts? Facts(GameSessionOwner session, AreaCompanion companion, AreaConversationState state, AreaAiHost? ai = null)
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(companion); ArgumentNullException.ThrowIfNull(state);
-        if (session.QueryReaction(companion.Entity, state.NpcFacts(), state.PcFacts).View is not { } reaction) return null;
+        // ARC-AI-5567 (0x4AD950 → 0x4C0CC0): the companion's own base, race and flags, and the hero's reputation with its origin and faction, as the dialog and the AI host read them.
+        var row = companion.Speaker.Row;
+        var (origin, faction) = AreaConversationHost.Scope(row, session);
+        if (session.QueryReaction(companion.Entity, AreaReactionFacts.Npc(session, row) ?? state.NpcFactsOf(companion.Entity),
+            AreaConversationState.PcFactsToward(session, origin, faction)).View is not { } reaction) return null;
         var facts = AreaWrittenCritterFields.Refresh(session, companion.Speaker.Row, companion.Facts);
         var consent = AreaCompanionRoster.Facts(facts, state.Alignment, reaction.Effective,
             AreaAdvancement.Level(session, companion.Entity, facts.Level), session.QueryHeroPartySide());
