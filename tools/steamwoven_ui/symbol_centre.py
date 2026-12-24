@@ -106,7 +106,7 @@ def rule_layer(frames: Path, symbol: Symbol) -> np.ndarray:
     name = symbol.glyph.removeprefix("glyph.")
     if symbol.kind == "square":
         template = button_kit.plate_template([button_kit.read_frame(frames, b.folder, 0) for b in button_kit.BUTTONS])
-        return array(button_kit.render_part(button_kit.read_frame(frames, symbol.folder, 0), template, False, False, "crisp", halo=True))
+        return array(button_kit.render_part(button_kit.read_frame(frames, symbol.folder, 0), template, name.endswith("_lit"), False, "crisp", halo=True))     # a lit symbol has its glow (`button_kit.button_layers`)
     if symbol.kind == "round":
         return array(round_kit.round_parts(frames, None, {name})[symbol.glyph])
     return array(disc_kit.family_parts(frames, disc_kit.family(symbol.kind), None, {name})[symbol.glyph])

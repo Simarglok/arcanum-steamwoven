@@ -132,6 +132,15 @@ class SymbolCentreTests(unittest.TestCase):
             for k in range(2):
                 self.assertAlmostEqual(shift[k], row.offset[k], delta=s.BOUND_UNITS, msg=str(shift))
 
+    def test_the_rules_layer_is_the_kit_tools(self):
+        from tools.steamwoven_ui import symbol_centre as s
+        for b in button_kit.BUTTONS[:1]:
+            for k in (1, 2):
+                save(self.root / "frames" / b.folder / f"f{k}.png", frame_of(*painted(20 + k)))
+            made = button_kit.build_parts(self.root / "frames", "crisp", None, {b.name})
+            for glyph in (f"glyph.{b.name}", f"glyph.{b.name}_lit"):
+                self.assertTrue(np.array_equal(s.array(made[glyph]), s.rule_layer(self.root / "frames", s.symbols()[glyph])), glyph)
+
     def test_a_rule_that_puts_the_symbol_off_the_originals_place_is_no_reference(self):
         from unittest import mock
         from tools.steamwoven_ui import symbol_centre as s
