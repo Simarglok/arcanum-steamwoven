@@ -88,6 +88,36 @@ public sealed class AreaAdvancementTests
         }, modifiers.Stats.ToArray());
     }
 
+    // ARC-WORLD-5507 (0x45F730): a follower with these critter flags.
+    private static CombatFields Flagged(uint flags) => Follower() with { Critter = Follower().Critter! with { Flags = flags } };
+
+    [TestMethod]
+    public void EachOfTheFourFlagsMakesTheSheetMonstrousAsTheCombatBuild()
+    {
+        foreach (var flag in new uint[] { 0x4, 0x8, 0x8000, 0x20000000 })
+        {
+            var (loaded, _) = AreaAdvancement.Npc("oid:beast", Flagged(flag | 0x10000000), _ => null)!.Value;
+            Assert.IsTrue(loaded.Sheet.Monstrous, $"0x{flag:X}");
+            Assert.AreEqual(Arcanum.Simulation.Skills.SkillRules.KeyStatCap(8), SessionSkills.Of(loaded.Sheet, AdvancementModifiers.None)[Arcanum.Simulation.Skills.Skill.Melee].Level, $"0x{flag:X}: from 20, under the cap of dexterity 8");
+        }
+        Assert.IsFalse(AreaAdvancement.Npc("person", Flagged(0x10000000), _ => null)!.Value.Loaded.Sheet.Monstrous, "another flag does not count");
+        Assert.AreEqual(0, SessionSkills.Of(AreaAdvancement.Npc("person", Flagged(0), _ => null)!.Value.Loaded.Sheet, AdvancementModifiers.None)[Arcanum.Simulation.Skills.Skill.Melee].Level);
+    }
+
+    [TestMethod]
+    public void TheSheetReadsTheFlagsTheSessionWroteOverTheStoredOnes()
+    {
+        using var session = Session();
+        void Write(int bit, bool on) => Assert.AreEqual(GameSessionDisposition.Changed, session.WriteObjectFlag(session.Version, "oid:beast", SessionObjectFlagField.Critter, bit, on, dataHas: !on).Disposition);
+        bool Monstrous(uint stored) => AreaAdvancement.Npc(session, "oid:beast", Flagged(stored), _ => null)!.Value.Loaded.Sheet.Monstrous;
+        Assert.IsTrue(Monstrous(0x4));
+        Write(SessionSpellCaster.UndeadCritterFlag, true);
+        Assert.IsTrue(Monstrous(0), "a written undead bit");
+        Write(SessionSpellCaster.UndeadCritterFlag, false);
+        Assert.IsFalse(Monstrous(0x4), "a written clear");
+        Assert.IsTrue(Monstrous(0x4 | 0x8), "the animal bit still counts");
+    }
+
     private static GameSessionOwner Session(RuleMode rules = RuleMode.Steamwoven)
     {
         var flags = AreaStartingHero.NewGameFlags(new(new(Guid.NewGuid()), new(Guid.NewGuid())), new(Guid.NewGuid()), null);

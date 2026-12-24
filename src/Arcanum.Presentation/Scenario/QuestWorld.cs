@@ -177,7 +177,7 @@ public sealed partial class QuestWorld : IDisposable
         var effects = AreaStartingHero.Load(module, AreaStartingHero.Find("half-elf-male")!).Effects;
         made._effects = effects;
         AreaSpellCasterHost.AttachNpcEffectRules(session, effects);
-        made._npcSheet = entity => effects is not null && combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, effects) : null;
+        made._npcSheet = entity => effects is not null && combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(made.Session, entity, fields, effects) : null;
         made._companions = data.Data; made._near = near; made._module = module; made._root = root;
         // The viewer's companion templates and home directory (MapCompanionTemplates, AreaHomeDirectory): the shown map's own speakers with follow facts, the other windows' bodies read from their home data.
         var facts = (AreaSpeaker speaker) => data.Data?.Facts(speaker, out _, made.Session);

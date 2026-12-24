@@ -53,6 +53,9 @@ public sealed record AdvancementSheet(CharacterRace Race, bool Monstrous, Immuta
         HitPointAdjustment == other.HitPointAdjustment && FatiguePoints == other.FatiguePoints && FatigueAdjustment == other.FatigueAdjustment &&
         MasteredCollege == other.MasteredCollege;
 
+    /// <summary>The same sheet of a critter whose flags answer the monstrous test so (the sheet itself when it says so already).</summary>
+    public AdvancementSheet WithMonstrous(bool monstrous) => monstrous == Monstrous ? this : this with { Monstrous = monstrous };
+
     public override int GetHashCode() => HashCode.Combine(Race, Level, UnspentPoints, HitPointPoints, FatiguePoints, Hash(Stats), Hash(BasicSkills), Hash(Colleges));
 
     internal static bool Same(ImmutableArray<int> a, ImmutableArray<int> b) => a.IsDefault ? b.IsDefault : !b.IsDefault && a.SequenceEqual(b);

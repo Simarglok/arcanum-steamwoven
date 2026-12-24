@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -212,6 +213,34 @@ public sealed class SteamwovenKitTests
             var (openX, openY) = (draw.X + SteamwovenKitComposer.RingOpeningX / 198 * draw.Width, draw.Y + SteamwovenKitComposer.RingOpeningY / 192 * draw.Height);
             var (centreX, centreY) = (Math.Floor(rect.X + buttons[k].X * unit + 0.5) + 39 * unit / 2, Math.Floor(rect.Y + buttons[k].Y * unit + 0.5) + 39 * unit / 2);
             Assert.IsTrue(Math.Abs(openX - centreX) <= 0.5 + 1e-6 && Math.Abs(openY - centreY) <= 0.5 + 1e-6, $"ring {k} at {width}x{height}: ({openX - centreX:F2}, {openY - centreY:F2}) px off its button");
+        }
+    }
+
+    /// <summary>ARC-UI-5407: the ten hotkey slot frames stand on their slots to half a device pixel, and a slot's icon (32 units from the slot's whole-pixel corner) covers the frame's opening from side to side: no strip of the well shows beside it.</summary>
+    [TestMethod]
+    [DataRow(3840, 2160, SteamwovenStep.One)]
+    [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
+    [DataRow(1920, 1080, SteamwovenStep.Half)]
+    [DataRow(1366, 768, SteamwovenStep.Half)]
+    [DataRow(1024, 768, SteamwovenStep.Third)]
+    public void HotkeySlotFramesStandOnTheirSlots(int width, int height, SteamwovenStep step)
+    {
+        var plan = Plan(width, height);
+        var composed = SteamwovenKitComposer.Strip(plan, Full(step), AreaBarStrip.Bottom).Value!;
+        var rect = plan.Column.BottomStrip;
+        var unit = (double)rect.Width / 800;
+        var side = HotkeyBarRules.IconSize * unit;
+        var frames = composed.Layers.Where(layer => layer.PartId == "hardware.hud_slot").Select(layer => layer.Rect).ToList();
+        Assert.AreEqual(HotkeyBarRules.Entries, frames.Count);
+        for (var i = 0; i < frames.Count; i++)
+        {
+            var (left, top) = (Math.Floor(rect.X + HotkeyBarRules.SlotX[i] * unit + 0.5), Math.Floor(rect.Y + HotkeyBarRules.SlotTop * unit + 0.5));
+            var (openX, openY) = (frames[i].X + SteamwovenKitComposer.SlotOpeningX / 138 * frames[i].Width, frames[i].Y + SteamwovenKitComposer.SlotOpeningY / 144 * frames[i].Height);
+            Assert.IsTrue(Math.Abs(openX - left - side / 2) <= 0.5 + 1e-6 && Math.Abs(openY - top - side / 2) <= 0.5 + 1e-6, $"frame {i} at {width}x{height}: ({openX - left - side / 2:F2}, {openY - top - side / 2:F2}) px off its slot");
+            var (halfX, halfY) = (SteamwovenKitComposer.SlotOpeningWidth / 276 * frames[i].Width, SteamwovenKitComposer.SlotOpeningHeight / 288 * frames[i].Height);
+            Assert.IsTrue(openX - halfX >= left && openX + halfX <= left + side, $"frame {i} at {width}x{height}: the opening {openX - halfX:F2}..{openX + halfX:F2} is wider than the icon {left:F2}..{left + side:F2}");
+            // The opening is only 0.33 unit less high than the icon, so the rounding to whole pixels may leave a part of one pixel above or below it.
+            Assert.IsTrue(openY - halfY >= top - 0.5 && openY + halfY <= top + side + 0.5, $"frame {i} at {width}x{height}: the opening {openY - halfY:F2}..{openY + halfY:F2} is higher than the icon {top:F2}..{top + side:F2}");
         }
     }
 

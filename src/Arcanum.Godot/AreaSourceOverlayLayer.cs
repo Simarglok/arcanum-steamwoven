@@ -6,7 +6,7 @@ namespace Arcanum.TerrainViewer;
 
 /// <summary>
 /// ARC-UI-4215: the interface source overlay (Ctrl+U): a thin outline round every drawn interface element, coloured by where it comes from, a small label with the kit part id or the art, and at the top a line for each open window
-/// (its kit background, or why not, and how many of its elements are kit, stand-in, HD pack or Legacy). Every few frames it clears <see cref="AreaSourceProbe"/>, asks the whole tree to draw again and reads the notes back.
+/// (its kit background, or why not, and how many of its elements are kit, stand-in, HD pack or Legacy). Every few frames it clears <see cref="AreaSourceProbe"/>, asks the whole tree to draw again and reads the notes back right after that drawing.
 /// The layer lives only while the overlay is on; it takes no pointer and keeps no list of its own: the windows and parts are those the runtime composes.
 /// </summary>
 internal sealed partial class AreaSourceOverlayLayer : CanvasLayer
@@ -42,9 +42,16 @@ internal sealed partial class AreaSourceOverlayLayer : CanvasLayer
     public override void _Process(double delta)
     {
         if (!InterfaceHd.Enabled) { _hdOff(); return; }
-        var step = _frame++ % Cycle;
-        if (step == 0) { AreaSourceProbe.Clear(); InterfaceHd.RedrawAll(GetTree().Root); }
-        else if (step == 2) Read();
+        if (_frame++ % Cycle != 0) return;
+        AreaSourceProbe.Clear();
+        InterfaceHd.RedrawAll(GetTree().Root);
+        // ARC-UI-4387: read behind the redraws in the same message queue, so no item draws a second time (a hover, a changed kit set) between the clearing and the reading and stands in the notes twice.
+        Callable.From(ReadIfOn).CallDeferred();
+    }
+
+    private void ReadIfOn()
+    {
+        if (AreaSourceProbe.On && IsInsideTree() && !IsQueuedForDeletion()) Read();
     }
 
     private void Read()

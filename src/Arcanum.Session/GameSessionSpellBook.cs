@@ -65,7 +65,7 @@ public sealed partial class GameSessionOwner
         if (!AdvancementDomain.Valid(loaded)) return RejectBook(GameSessionFailure.InvalidAdvancement);
         if (college is < 0 or >= SpellBookRules.Colleges) return RejectBook(GameSessionFailure.InvalidSpellBook);
         if (!IsCurrent(expected)) return RejectBook(GameSessionFailure.StaleVersion);
-        var record = _advancement.Npcs.TryGetValue(loaded.Entity, out var saved) ? saved : loaded;
+        var record = SavedOver(loaded);
         var change = SpellBookRules.Master(SpellRankLane.Book(record.Sheet), college);
         if (!change.Succeeded) return new(GameSessionDisposition.Rejected, GameSessionFailure.SpellBookRefused, change.Status, change.Book, Version);
         if (!_advancement.Npcs.ContainsKey(record.Entity) && _advancement.Npcs.Count >= _limits.MaxAdvancementRecords)
