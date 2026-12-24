@@ -163,7 +163,13 @@ public sealed class AreaObjectTargets
         && SessionObjectFacts.FromCombatFields(fields, new CellCoord(checked((int)x), checked((int)y)), null, trapped) is { } baseline
             ? new(entity, row, baseline.Kind, new(map, entity, baseline), null, null, null) : null;
 
-    private (SessionObjectStateStamp Stamp, IReadOnlySet<AreaObjectKey> Keys)? _gone;
+    // ARC-DEV-5515: the four kept answers below stand under the session's standing stamp. What each reads of the records: Gone the condition of the objects, the off record of the sceneries, and of the NPCs the off record, the written
+    // off bit (object flag 0x2), the destroyed mark and the away map; SceneryOffStates the off record; Undrawn what Gone reads and a trap's spot mark; Busted the condition. The rows' own data does not change. A new read of another
+    // recorded property belongs in GameSessionOwner.ObjectStandingProperties, else the answer goes stale.
+    private (SessionObjectStandingStamp Stamp, IReadOnlySet<AreaObjectKey> Keys)? _gone;
+
+    /// <summary>ARC-DEV-5515: how often <see cref="Gone"/>, <see cref="Undrawn"/>, <see cref="SceneryOffStates"/> or <see cref="Busted"/> read the map's objects again (a test counts it).</summary>
+    public int Walks { get; private set; }
 
     /// <summary>
     /// ARC-SCRIPT-2324 (ledger OT8): whether a scenery's off flag (0x2) is set now: the map data's bit, or the record of a script's toggle state (56) over it
@@ -172,7 +178,7 @@ public sealed class AreaObjectTargets
     private bool SceneryOff(GameSessionOwner session, (AreaObjectRecord Row, string Entity, DamageableObjectKind Kind) found) =>
         found.Kind == DamageableObjectKind.Scenery && session.QueryObjectOff(_map, found.Entity, _dataOff.Contains(found.Row.Key));
 
-    private (SessionObjectStateStamp Stamp, IReadOnlyDictionary<AreaObjectKey, bool> States)? _sceneryOff;
+    private (SessionObjectStandingStamp Stamp, IReadOnlyDictionary<AreaObjectKey, bool> States)? _sceneryOff;
 
     /// <summary>
     /// ARC-SCRIPT-2585 (ledger OT10): the sceneries of the shown map that a script's toggle state (56) changed, by their key: true for off, false for on over a data that stores it off. The lights of these sceneries follow the state
@@ -182,8 +188,9 @@ public sealed class AreaObjectTargets
     public IReadOnlyDictionary<AreaObjectKey, bool> SceneryOffStates(GameSessionOwner session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var stamp = session.ObjectStateStamp;
+        var stamp = session.ObjectStandingStamp;
         if (_sceneryOff is { } known && known.Stamp == stamp) return known.States;
+        Walks++;
         var states = new Dictionary<AreaObjectKey, bool>();
         foreach (var pair in _objects)
             if (pair.Value.Kind == DamageableObjectKind.Scenery && session.QueryObjectOffRecord(_map, pair.Value.Entity) is { } off) states[pair.Key] = off;
@@ -201,13 +208,14 @@ public sealed class AreaObjectTargets
 
     /// <summary>The objects the session destroyed or switched off (since ARC-WORLD-114 also the NPCs a script switched off, since ARC-SCRIPT-052
     /// those a script destroyed): the view no
-    /// longer draws them, and since ARC-WORLD-065 they no longer block a step (the live overlay moves their T0 records). The same set is returned while the objects' recorded state is
-    /// unchanged.</summary>
+    /// longer draws them, and since ARC-WORLD-065 they no longer block a step (the live overlay moves their T0 records). The same set is returned, without a walk of the map, until a property it reads is written
+    /// (<see cref="GameSessionOwner.ObjectStandingStamp"/>, ARC-DEV-5515).</summary>
     public IReadOnlySet<AreaObjectKey> Gone(GameSessionOwner session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var stamp = session.ObjectStateStamp;
+        var stamp = session.ObjectStandingStamp;
         if (_gone is { } known && known.Stamp == stamp) return known.Keys;
+        Walks++;
         var keys = _objects.Where(pair => ObjectGone(session, pair.Value)).Select(pair => pair.Key)
             .Concat(_npcs.Where(pair => NpcGone(session, pair.Value.Entity, pair.Value.Flags)).Select(pair => pair.Key)).ToHashSet();
         // An unchanged set keeps its reference, so overlays cached on it stay valid across unrelated revisions.
@@ -216,7 +224,7 @@ public sealed class AreaObjectTargets
         return result;
     }
 
-    private (SessionObjectStateStamp Stamp, IReadOnlySet<AreaObjectKey> Keys, IReadOnlySet<AreaObjectKey> Gone)? _undrawn;
+    private (SessionObjectStandingStamp Stamp, IReadOnlySet<AreaObjectKey> Keys, IReadOnlySet<AreaObjectKey> Gone)? _undrawn;
 
     /// <summary>
     /// ARC-RENDER-4881: the objects the view draws no body for: <see cref="Gone"/> and the trap objects the map data stores don't-draw (flag 0x100) that no spot mark was recorded on
@@ -228,8 +236,9 @@ public sealed class AreaObjectTargets
         ArgumentNullException.ThrowIfNull(session);
         var gone = Gone(session);
         if (_dontDrawTraps.Count == 0) return gone;
-        var stamp = session.ObjectStateStamp;
+        var stamp = session.ObjectStandingStamp;
         if (_undrawn is { } known && known.Stamp == stamp && ReferenceEquals(known.Gone, gone)) return known.Keys;
+        Walks++;
         var keys = new HashSet<AreaObjectKey>(gone);
         foreach (var key in _dontDrawTraps)
             if (!session.TrapSpotRecorded(new(_map, _objects[key].Entity))) keys.Add(key);
@@ -238,8 +247,8 @@ public sealed class AreaObjectTargets
         return result;
     }
 
-    /// <summary>ARC-RENDER-3126: whether <paramref name="key"/> is one of <see cref="Gone"/> now, read for that one object. <see cref="Gone"/> walks every object of the map again after each change of the
-    /// session, and every AI tick changes it; a question about one object asks here.</summary>
+    /// <summary>ARC-RENDER-3126: whether <paramref name="key"/> is one of <see cref="Gone"/> now, read for that one object. <see cref="Gone"/> walks every object of the map again after each change of
+    /// what it reads; a question about one object asks here.</summary>
     public bool IsGone(GameSessionOwner session, AreaObjectKey key)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -296,15 +305,16 @@ public sealed class AreaObjectTargets
         };
     }
 
-    private (SessionObjectStateStamp Stamp, IReadOnlyList<AreaObjectKey> Keys)? _busted;
+    private (SessionObjectStandingStamp Stamp, IReadOnlyList<AreaObjectKey> Keys)? _busted;
 
     /// <summary>ARC-RENDER-033: the scenery and traps the session busted (they take their destroyed ART). The same list is returned while the objects' recorded state is
     /// unchanged.</summary>
     public IReadOnlyList<AreaObjectKey> Busted(GameSessionOwner session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var stamp = session.ObjectStateStamp;
+        var stamp = session.ObjectStandingStamp;
         if (_busted is { } known && known.Stamp == stamp) return known.Keys;
+        Walks++;
         var keys = Array.AsReadOnly(_objects.Where(pair => pair.Value.Kind is DamageableObjectKind.Scenery or DamageableObjectKind.Trap
             && session.QueryObjectCondition(_map, pair.Value.Entity, pair.Value.Kind) == SessionObjectCondition.Busted).Select(pair => pair.Key).ToArray());
         _busted = (stamp, keys);

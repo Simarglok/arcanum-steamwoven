@@ -117,8 +117,8 @@ internal sealed class SessionMapChanges
     /// <summary>Every recorded change, per-map and object fields together (the budget of the whole session).</summary>
     internal int Total { get; private set; }
 
-    /// <summary>ARC-RENDER-3362: counts the writes and removals; while it stands, every read of the records answers as before.</summary>
-    internal long Writes { get; private set; }
+    /// <summary>ARC-DEV-5515: counts the writes and removals of the properties that decide which objects stand (<see cref="GameSessionOwner.ObjectStandingProperties"/>).</summary>
+    internal long StandingWrites { get; private set; }
 
     /// <summary>ARC-WORLD-5470: counts the writes and removals of what makes an object a standing trap somebody knows: its trap state, its condition and its placed use script.</summary>
     internal long TrapWrites { get; private set; }
@@ -265,7 +265,7 @@ internal sealed class SessionMapChanges
 
     private void Wrote(MapChangeKey key)
     {
-        Writes++;
+        if (GameSessionOwner.ObjectStanding(key.Property)) StandingWrites++;
         if (key.Property == SessionObjectArt.Property) _artWrites++;
         if (key.Property is GameSessionOwner.TrapStateProperty or GameSessionOwner.ObjectConditionProperty or GameSessionOwner.UseScriptProperty) TrapWrites++;
     }
