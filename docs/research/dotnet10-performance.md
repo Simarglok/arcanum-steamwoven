@@ -4,7 +4,7 @@ Slice 5 of epic [#3853](https://github.com/Simarglok/arcanum-steamwoven/issues/3
 (Apple M4 Pro, 24 GB, macOS 27.3, 2560x1440 at 180 Hz).
 
 **Answer: for the player .NET 10 is as fast as .NET 8.** The frame rate is equal, the slow frames of a walk and of scrolling are slightly
-shorter, and garbage collection takes less time. It costs about 0.4 GB more memory. Three runs on .NET 10 also ended with an abort inside
+shorter, and garbage collection takes less time. It costs 0.2-0.4 GB more memory. Three runs on .NET 10 also ended with an abort inside
 Godot's managed bridge and none on .NET 8 did; the counts are too small to blame the runtime
 ([#5686](https://github.com/Simarglok/arcanum-steamwoven/issues/5686)).
 
@@ -16,8 +16,8 @@ Godot's managed bridge and none on .NET 8 did; the counts are too small to blame
 | .NET 10 | 91288ed91, the switch (#5621) | 10.0.16 |
 | .NET 10 + #5644 | 91288ed91 with only PR #5662 added | 10.0.16 |
 
-PR #5662 (#5644) gives back array memory that .NET 10 kept after an area load. No side of this table is `main` itself: the state of main after
-#5644 is stood in for by the third side, which differs from the second in that one PR only. Main as it was after #5644 (c4a045642, with every other
+PR #5662 (#5644) gives back array memory that .NET 10 kept after an area load. No side of this table is `main` itself: the third side stands
+in for main after #5644 and differs from the second in that one PR only. Main as it was after #5644 (c4a045642, with every other
 change up to then) ran only the travel scenario of the #5481 baseline and shows in this note only under [aborts](#aborts). All three are release exports with one local scaffold commit, never
 pushed. The exported game runs the **server collector with 4 heaps** in all three, concurrent collection on, read from the running process.
 .NET 10 also reports `GCDynamicAdaptationMode=1`; by its documentation the mode does not act when the heap count is set, as it is here.
@@ -50,7 +50,7 @@ most pause time inside one frame.
 |  | longest | 14 (10-15) | 14 (12-15) | 15 (14-18) |
 |  | GC pauses | 112 (105-115) | 95 (93-95) | 98 (97-100) |
 |  | longest pause | 2.7 (2.1-2.9) | 2.0 (1.9-2.6) | 2.1 (2.1-2.1) |
-| Walking and scrolling, 20 s | fps | 464 (459-465) | 461 (449-465) | 456 (450-458) |
+| Walking and scrolling, 20 s (the 180 fps load scenario of #3380) | fps | 464 (459-465) | 461 (449-465) | 456 (450-458) |
 |  | median | 2.23 (2.22-2.25) | 2.25 (2.23-2.32) | 2.29 (2.25-2.32) |
 |  | p95 | 3.07 (2.98-3.16) | 2.94 (2.93-3.00) | 2.95 (2.95-3.02) |
 |  | p99 | 3.82 (3.64-3.93) | 3.66 (3.62-3.67) | 3.61 (3.59-3.61) |
@@ -77,39 +77,43 @@ Collections per phase, median, generation 0 / 1 / 2:
 
 ## Memory
 
-At the end of each phase, MiB, median (lowest-highest).
+MiB, median (lowest-highest). The heap in use and the resident memory are read at the end of the phase. The committed memory is the value the runtime
+kept from its last collection, so the heap in use, which has grown since, can be the larger number.
 
 | Phase | | .NET 8 | .NET 10 | .NET 10 + #5644 |
 | --- | --- | --- | --- | --- |
 | Standing | managed heap in use | 1048 (1026-1055) | 1150 (1132-1185) | 1187 (905-1644) |
-|  | committed by the collector | 1398 (1195-1461) | 1605 (1599-1800) | 1816 (1619-1885) |
+|  | committed, at the last collection | 1398 (1195-1461) | 1605 (1599-1800) | 1816 (1619-1885) |
 |  | resident memory of the game | 2266 (2065-2319) | 2472 (2449-2656) | 2670 (2487-2743) |
 | Walking | managed heap in use | 1075 (1069-1078) | 1188 (1180-1188) | 1004 (945-1223) |
-|  | committed by the collector | 1398 (1195-1461) | 1605 (1599-1800) | 1816 (1611-1871) |
+|  | committed, at the last collection | 1398 (1195-1461) | 1605 (1599-1800) | 1816 (1611-1871) |
 |  | resident memory of the game | 2338 (2137-2398) | 2545 (2522-2728) | 2743 (2552-2805) |
 | Scrolling | managed heap in use | 1091 (1088-1094) | 1206 (1178-1214) | 1024 (939-1206) |
-|  | committed by the collector | 1398 (1195-1461) | 1605 (1599-1800) | 1816 (1611-1871) |
+|  | committed, at the last collection | 1398 (1195-1461) | 1605 (1599-1800) | 1816 (1611-1871) |
 |  | resident memory of the game | 2396 (2195-2449) | 2603 (2581-2785) | 2795 (2605-2863) |
 | Walking and scrolling | managed heap in use | 1073 (1060-1090) | 1210 (1203-1221) | 1031 (953-1232) |
-|  | committed by the collector | 1398 (1195-1461) | 1605 (1599-1800) | 1804 (1611-1871) |
+|  | committed, at the last collection | 1398 (1195-1461) | 1605 (1599-1800) | 1804 (1611-1871) |
 |  | resident memory of the game | 2450 (2250-2503) | 2657 (2638-2838) | 2837 (2658-2916) |
 | Across map windows | managed heap in use | 1503 (1196-1641) | 1954 (1322-2269) | 2142 (1795-2249) |
-|  | committed by the collector | 1407 (1379-1526) | 1819 (1801-1986) | 1834 (1795-1918) |
+|  | committed, at the last collection | 1407 (1379-1526) | 1819 (1801-1986) | 1834 (1795-1918) |
 |  | resident memory of the game | 2660 (2619-2785) | 3073 (3050-3233) | 3120 (3100-3159) |
 
 ## What the tables say
 
-- **Frame rate and median frame:** equal. No difference is wider than the spread, except across map windows, where 91288ed91 is about 1 % faster.
+- **Frame rate and median frame:** equal for a player. 91288ed91 is outside the spread of .NET 8 twice, by 0.3 % while walking and 1.5 % across map
+  windows; with #5644 neither shows.
 - **Slow frames:** p95 is about 5 % lower on .NET 10 while walking (3.21 against 3.04 ms) and p99 about 10 %. Scrolling points the same way. On a
   180 Hz screen a frame has 5.6 ms, so a player does not see this.
 - **Longest frame across map windows:** 103 ms on .NET 8 against 62 and 57 ms, but the ranges overlap (one run with #5644 had 120 ms): no conclusion.
-- **Garbage collection:** about 13-16 % less allocation in play and, across map windows, about a third less pause time.
-- **Memory:** the game holds 0.2-0.4 GB more on .NET 10, the most across map windows (3.07 against 2.66 GB). There #5644 makes no
-  visible difference (3.12 GB): the end of a phase does not show what it corrected, memory held for about 30 s after a load.
-- **What the extra memory is:** memory the collector has committed. Across map windows it holds 1407 MiB on .NET 8 and 1819 on .NET 10, 412 more;
-  the whole game holds 413 more. The rest of the process (engine, textures, native libraries, compiled code; not split further) is
-  equal: 1253 MiB on .NET 8, 1249 on .NET 10 and 1266 with #5644, medians of the runs. Of the committed memory, the heap at the last collection was 1103,
-  1277 and 1293 MiB; the remainder is room the collector keeps.
+- **Garbage collection:** 13-16 % less allocation in play (walking 175 against 203 MiB a second, scrolling 183 against 211, both together 185 against
+  217), 11 % less across map windows (149 against 168) and, across map windows, about a third less pause time.
+- **Memory:** the game holds more on .NET 10: 91288ed91 about 0.2 GB in the first four phases and 0.4 GB across map windows (3.07 against 2.66 GB), with
+  #5644 about 0.4 GB in all five. The higher medians with #5644 in the first four phases overlap 91288ed91's ranges. An
+  improvement by #5644 is not visible: the end of a phase does not show what it corrected, memory held for about 30 s after a load.
+- **What the extra memory is:** most of it appears to be memory the collector has committed. Across map windows that is 1819 MiB against 1407, 412
+  more, and the whole game holds 413 more. The remainder (engine, textures, native libraries, compiled code; not split further) is about the
+  same, 1253 and 1249 MiB. This is an estimate: the two readings are of different moments, and the same subtraction gives
+  1329-1342 MiB for the workstation collector, so the remainder is not free of collector memory.
 - **Not known:** how much of the larger heap is live data and how much is garbage not collected yet (no heap dump was taken), and whether the
   difference goes on growing in a long session (the runs last three minutes).
 - **Why more memory:** a likely cause, not tested, is how full the runtime believes the machine to be. .NET 8 read a memory load of 86-96 %, .NET 10
@@ -124,6 +128,7 @@ The package ".NET 10 + #5644" with `DOTNET_gcServer=0`, three runs in one round 
 | --- | --- | --- | --- |
 | Walking | p95 / p99 | 3.06 / 3.82 | 3.11 (3.09-3.11) / 4.15 (4.13-4.21) |
 | | GC pauses, ms in 20 s | 90 | 443 (420-448) |
+| | longest pause in one frame, ms | 1.8 (1.7-1.9) | 2.0 (1.9-2.1) |
 | | resident memory, MiB | 2743 | 2291 (2135-2300) |
 | Across map windows | p95 / p99 | 2.24 / 3.19 | 2.40 (2.40-2.41) / 3.79 (3.76-3.84) |
 | | GC pauses, ms in 60 s | 416 | 1777 (1754-1788) |
@@ -131,7 +136,8 @@ The package ".NET 10 + #5644" with `DOTNET_gcServer=0`, three runs in one round 
 | | longest frame, ms | 57 (57-120) | 80 (63-130) |
 | | resident memory, MiB | 3120 (3100-3159) | 2822 (2819-2938) |
 
-It takes 0.3-0.45 GB less memory and its longest pause is a quarter as long, at about four times the total pause time and a slightly higher p99.
+It takes 0.3-0.45 GB less memory. Across map windows its longest pause is a quarter as long; while walking the two are alike. The price is 4 to 5
+times the total pause time and a higher p99, by 9 % while walking and 19 % across map windows, as much as .NET 10 gained over .NET 8.
 The blocking collections of 50-115 ms that led to the server collector on .NET 8 (#3414) did not appear. Nothing was changed: which collector
 the game should use on .NET 10 is open ([#5693](https://github.com/Simarglok/arcanum-steamwoven/issues/5693)). A Mac with 8 GB, the target of epic #3377, was not measured.
 
@@ -154,12 +160,13 @@ runs (20 on .NET 10, 13 on .NET 8) it is about one of five. So the runtime can b
   player's, HD look, separate render thread, audio driver Dummy, fullscreen.
 - **Run:** save `slot0014`, 25 s of settling after the load so that the AI runs, then the phases of the table. Frame limit and vsync off, so
   the figures show headroom; the player's game stays at the display's rate. Timing probe on.
-- **Order:** one `./arcanum run --kind solo --take-focus` ticket per round, every side once, in changing order, a short warm-up first, 15 s of rest between
+- **Order:** one `./arcanum run --kind solo --take-focus` ticket per round, every side once (round 9: only .NET 10 of the three, to replace its aborted run), in changing order, a short warm-up first, 15 s of rest between
   runs. Inside the ticket a script starts the app binary. Rounds used: .NET 8 1, 2, 8; .NET 10 1, 8, 9; .NET 10 + #5644 1, 2, 8. The
-  one-minute load at the end of each run was 6 or less. The window kept the focus in every run but one (.NET 8, round 2, across map windows: 313
+  one-minute load at the end of each measured run was 6 or less. The window kept the focus in every run but one (.NET 8, round 2, across map windows: 313
   of 32,583 frames without it).
 - **Discarded:** rounds 3, 4 and 7. macOS had put its "quit unexpectedly" dialog of the abort before over the game, and all sides then ran at exactly
   180 fps. Close that dialog after an abort, before the next run.
+- **Not compared:** fights and crowds; no critter was fighting the hero in these runs. Other saves and Macs were not tried either.
 - **Pins:** the switch (#5621) reported no moved real-data pins; none was rewritten here.
 - **Other results of the series:** the change of [#5515](https://github.com/Simarglok/arcanum-steamwoven/issues/5515#issuecomment-8047660703)
   in a crowded town and the [#5481](https://github.com/Simarglok/arcanum-steamwoven/issues/5481#issuecomment-8048280163) baseline of a window swap.
