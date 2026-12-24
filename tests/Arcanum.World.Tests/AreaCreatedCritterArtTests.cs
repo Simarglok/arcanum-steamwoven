@@ -91,9 +91,9 @@ public sealed class AreaCreatedCritterArtTests
     {
         WithArchives([[("art/critter/hmf/hmfuwxaa.art", AreaBodyMoveTests.Art(1, 10, 4, 1))]], sources =>
         {
-            // A male body: its file is in no archive.
+            // A male body: neither its stand nor the one the missing-art repair names is in an archive.
             var missing = AreaCreatedCritterArt.Load((2u << 28) | (1u << 27), sources, Name);
-            Assert.AreEqual((AreaCreatedCritterArtStatus.MissingFile, "art/critter/HMM/HMMUWXAa.art"), (missing.Status, missing.Detail));
+            Assert.AreEqual((AreaCreatedCritterArtStatus.MissingFile, "art/critter/HMM/HMMUWXBa.art"), (missing.Status, missing.Detail));
             Assert.AreEqual(AreaCreatedCritterArtStatus.NotACritterArt, AreaCreatedCritterArt.Load(0x40000000u, sources, Name).Status);
             Assert.AreEqual(AreaCreatedCritterArtStatus.NameUnresolved, AreaCreatedCritterArt.Load((12u << 28) | (9u << 23), sources, Name).Status);
             Assert.AreEqual(AreaCreatedCritterArtStatus.MissingFile, AreaCreatedCritterArt.Load(HumanFemaleStand, new Dictionary<AreaInputKey, string>(), Name).Status, "no archive at all");
@@ -105,5 +105,39 @@ public sealed class AreaCreatedCritterArtTests
     {
         WithArchives([[("art/critter/hmf/hmfuwxaa.art", AreaBodyMoveTests.Art(1, 10, 4, 1)), ("art/critter/HMF/hmfuwxaa.art", AreaBodyMoveTests.Art(1, 10, 4, 1))]], sources =>
             Assert.AreEqual(AreaCreatedCritterArtStatus.Unreadable, AreaCreatedCritterArt.Load(HumanFemaleStand, sources, Name).Status));
+    }
+
+    // ARC-RENDER-5618 (MA1, 0x41DA40): the missing-art repair of a body.
+    private static string? Monster(AreaMappingRole role, int key) => role == AreaMappingRole.MonsterNames && key == 28 ? "mon" : null;
+    private const uint MonsterStand = (12u << 28) | (28u << 23);
+
+    [TestMethod]
+    public void AMonsterWithNoStandWithoutAWeaponStandsWalksAndFallsOnTheRepairedArt()
+    {
+        WithArchives([[("art/other/x.art", AreaBodyMoveTests.Art(1, 10, 4, 1))], [("art/monster/mon/monuwxba.art", AreaBodyMoveTests.Art(2, 10, 4, 1)), ("art/monster/mon/monuwxab.art", AreaBodyMoveTests.Art(3, 10, 4, 1)),
+            ("art/monster/mon/monuwxah.art", AreaBodyMoveTests.Art(4, 10, 4, 1))]], sources =>
+        {
+            var load = AreaCreatedCritterArt.Load(MonsterStand | (4u << 11), sources, Monster);
+            Assert.AreEqual((AreaCreatedCritterArtStatus.Ready, "art/monster/mon/monUWXBa.art"), (load.Status, load.Detail));
+            Assert.AreEqual(MonsterStand | (4u << 11), load.Visual!.RawArt, "the visual keeps the critter's own art id");
+            var path = sources[load.Visual.Entry.Source];
+            var moves = AreaBodyMoveArt.Load(load.Visual, path);
+            Assert.AreEqual((AreaBodyMoveStatus.Ready, "art/monster/mon/monuwxba.art", "art/monster/mon/monuwxab.art"), (moves.Status, moves.Stand?.Name, moves.Walk?.Name));
+            Assert.AreSame(moves.Walk, moves.For(ActorDiagnosticAction.Run), "no run ART: the walk");
+            var fall = AreaFallenPoses.Load(load.Visual, path, AreaFallenPoses.FallDown);
+            Assert.AreEqual((AreaFallenStatus.Ready, 4), (fall.Status, fall.Frames.Count));
+        });
+    }
+
+    [TestMethod]
+    public void ABodyThatHasItsStandIsNotRepairedAndOneWithNeitherStandIsReported()
+    {
+        WithArchives([[("art/monster/mon/monuwxba.art", AreaBodyMoveTests.Art(2, 10, 4, 1))], [("art/monster/mon/monuwxaa.art", AreaBodyMoveTests.Art(1, 10, 4, 1))]], sources =>
+            Assert.AreEqual("art/monster/mon/monUWXAa.art", AreaCreatedCritterArt.Load(MonsterStand, sources, Monster).Detail, "its own stand, in any archive of the window"));
+        WithArchives([[("art/monster/mon/monuwxab.art", AreaBodyMoveTests.Art(1, 10, 4, 1))]], sources =>
+        {
+            var load = AreaCreatedCritterArt.Load(MonsterStand, sources, Monster);
+            Assert.AreEqual((AreaCreatedCritterArtStatus.MissingFile, "art/monster/mon/monUWXBa.art"), (load.Status, load.Detail));
+        });
     }
 }

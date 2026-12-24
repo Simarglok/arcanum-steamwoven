@@ -38,6 +38,8 @@ public sealed class CombatAnomalyProfileTests
         Assert.AreEqual((false, true), (steamwoven.FlightRestartMovesDestination, original.FlightRestartMovesDestination));
         // ARC-COMBAT-2184: PF9's switch.
         Assert.AreEqual((false, true), (steamwoven.TurningTickKeepsStepping, original.TurningTickKeepsStepping));
+        // ARC-COMBAT-5606: RT13's switch.
+        Assert.AreEqual((false, true), (steamwoven.ActionFramePastLastNeverHits, original.ActionFramePastLastNeverHits));
         CollectionAssert.AreEqual(new[] { steamwoven, original }, CombatAnomalyProfile.All.ToArray());
         Assert.AreSame(original, CombatAnomalyProfile.FromName("original"));
         Assert.AreSame(steamwoven, CombatAnomalyProfile.FromName("steamwoven"));

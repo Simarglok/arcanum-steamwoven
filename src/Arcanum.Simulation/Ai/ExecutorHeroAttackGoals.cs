@@ -61,6 +61,8 @@ public static partial class AiExecutorRules
                 if (world.AttackTarget(target) is null || !world.InAttackReach(target)) { world.AttackEnds(target, AiExecutorReason.AttackBlocked); return End(AiExecutorReason.AttackBlocked); }
                 if (!world.HeroSettled) return new(Move.Wait, Node: 1, Delay: HeroRoutePollMs);
                 if (world.HeroBeginAttack(target) is not { } swing) { world.AttackEnds(target, AiExecutorReason.Unpaid); return new(Move.Kill, Reason: AiExecutorReason.Unpaid); }
+                // ARC-COMBAT-5606 (RT13): an action frame past the last frame: the paid swing plays to its end and the hit step is never reached.
+                if (swing.NoHit) return Next(3, Math.Max(swing.WholeMs, 1));
                 return Next(2, Math.Max(swing.ActionFrameMs, 1)) with { Top = goal with { RestMs = Math.Max(swing.RestMs, 0) } };
             case 2:
                 world.HeroAttackHit(target);

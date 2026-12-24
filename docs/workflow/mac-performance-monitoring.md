@@ -258,6 +258,9 @@ Checked again for [#3421](../research/gen2-blocking-collections-3421.md) (three 
 longest blocking gen2 pause with this setting was 5.2 ms (workstation collector: 15.6 ms, and a 32 ms gen1 pause); the server
 setting costs about 300-400 MiB of peak resident memory.
 
+On .NET 10 the same setting was measured against .NET 8 and against the workstation collector:
+[.NET 10 against .NET 8](../research/dotnet10-performance.md).
+
 ## Correlating stalls, collections and memory (ARC-DEV-4597)
 
 `tools/local_dev/perf_correlate.py resources <godot.log or report folders>` lists the 30 s resource windows of a session

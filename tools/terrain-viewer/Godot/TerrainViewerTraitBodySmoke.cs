@@ -92,6 +92,9 @@ public partial class ViewerToolsApp
             if (npc is null) { GD.Print($"ARC-MAGIC-046 native-smoke trait-body NONE (none of {candidates.Length} hosted NPCs with a human body and a readable monster body stays alive and takes Polymorph beside the hero)"); return; }
             entity = npc.Entity;
             var key = npc.Row.Key;
+            // ARC-RENDER-5618: Body of Air's body (species 28, palette 1) reads too, on the stand the missing-art repair names.
+            var air = AreaCreatedCritterArt.Load(TraitArtId(Number(npc.Row, CurrentArtSlot) ?? 0, new(28, 1)), area.ArtSources, extra.MappedName);
+            Require(air.Status == AreaCreatedCritterArtStatus.Ready, $"the air elemental's body reads for a transformed critter ({air.Status} {air.Detail})");
             var before = AreaMovingCommands()?.FirstOrDefault(c => c.Identity == key);
             // A standing NPC is a static body of the map's canvas (no moving command) until it moves; a moving one is drawn as its own human body.
             Require(before is null || before.ArtClass is 2 or 14, $"the critter is first drawn as its own human body (class {before?.ArtClass})");
