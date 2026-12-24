@@ -1,3 +1,5 @@
+using Arcanum.World;
+
 namespace Arcanum.Presentation;
 
 /// <summary>
@@ -97,6 +99,10 @@ public static class AreaKitRoundParts
         // ARC-UI-5203: NextBut 321 and BackBut 323 of the menu screens' bottom strip (one picture in the original; <c>big_button_kit.BUTTONS</c>: the dome's face circle measured on the original, 26.63 units, plus its 1.5 black outline less Trim). The face centre stands 2.00, 2.45 units up and left of the art's middle.
         [321] = new(61, 61, 28.50f, 28.05f, 27.73f),
         [323] = new(61, 61, 28.50f, 28.05f, 27.73f),
+        // ARC-UI-5666 (#3323): the plus and minus of the skills page, whose kit face is layers (<c>SteamwovenKitTable.LayeredFaces</c>). The plate they share is a true circle of 28.4 units round this centre (<c>small_kit.DOME_CENTRE</c>, <c>DOME_OUTER</c>), which
+        // is also the middle of the plus and minus. The plate's own alpha is the edge (<see cref="Part.Uncut"/>: no second cut).
+        [624] = new(29, 30, 14.5f, 14.5f, 13.8f, true, true),
+        [625] = new(29, 30, 14.5f, 14.5f, 13.8f, true, true),
     };
 
     /// <summary>ARC-UI-3182: the art is a round button of a sheet page whose kit face stands in the page master's socket (<see cref="PageSockets"/>).</summary>
@@ -160,12 +166,19 @@ public static class AreaKitRoundParts
     };
 
     /// <summary>
-    /// How far, in units, the kit's face of <paramref name="art"/> at the table position (<paramref name="x"/>, <paramref name="y"/>) moves so that its centre is the centre of the socket it stands in: nothing for a part that is no socket dome,
-    /// and nothing for a cycle button at a position with no socket here.
+    /// How far, in units, the kit's face of <paramref name="art"/> at the table position (<paramref name="x"/>, <paramref name="y"/>) moves so that its centre is the centre of the socket it stands in: nothing for a part that stands in no socket,
+    /// and nothing for a cycle button at a position with no socket here. A sheet page's button moves to its socket of the page master, and so do the skills page's plus and minus (624, 625; ARC-UI-5666), row by row.
     /// </summary>
     public static (float X, float Y) SocketShift(int art, float x, float y)
     {
         if (PageSockets.TryGetValue(art, out var page) && Of(art) is { } pagePart) return (page.X - x - pagePart.Cx, page.Y - y - pagePart.Cy);
+        if (art is AreaCharacterSheetPagesLayout.SkillPlusArt or AreaCharacterSheetPagesLayout.SkillMinusArt && Of(art) is { } sign)
+        {
+            // ARC-UI-5666: the skills page's plus and minus stand in the sockets of the page master, one of each to a row.
+            var row = (int)MathF.Round((y - AreaCharacterSheetPagesLayout.SkillPlus(0).Y) / (AreaCharacterSheetPagesLayout.SkillPlus(1).Y - AreaCharacterSheetPagesLayout.SkillPlus(0).Y));
+            var hole = AreaSheetPlainDomes.Socket(row, art == AreaCharacterSheetPagesLayout.SkillPlusArt);
+            return (hole.X - x - sign.Cx, hole.Y - y - sign.Cy);
+        }
         if (!IsSocketDome(art) || Of(art) is not { } part) return (0f, 0f);
         if (art < 757) return (MarkerSocket.X - part.Cx, MarkerSocket.Y - part.Cy);
         return CycleSockets.TryGetValue(((int)MathF.Round(x), (int)MathF.Round(y)), out var socket) ? (socket.X - part.Cx, socket.Y - part.Cy) : (0f, 0f);

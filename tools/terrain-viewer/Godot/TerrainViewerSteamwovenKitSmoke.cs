@@ -98,6 +98,12 @@ public partial class ViewerToolsApp
             var (width, height) = (6 * (int)Math.Round(part.Width * 3.5 / 6), 6 * (int)Math.Round(part.Height * 3.5 / 6));
             return new (string Id, int Width, int Height, Color Colour)[] { (pair.Value, width, height, KitRing), (pair.Value + "_pressed", width, height, KitRingPressed), (pair.Value + "_hover", width, height, KitRingHover) };
         }),
+        // ARC-UI-5666: the round buttons whose face is layers (#3323): the plate, the symbol and the two overlays, flat and whole, so the top layer's colour tells the look, at their master size.
+        .. SteamwovenKitTable.LayeredFaces.Values.SelectMany(name =>
+        {
+            var layers = SteamwovenKitTable.SheetButtonLayers(name);
+            return new (string Id, int Width, int Height, Color Colour)[] { (layers.Plate, 102, 108, KitRing), (layers.Glyph, 102, 108, KitGlyph), (layers.Pressed, 102, 108, KitRingPressed), (layers.Hover, 102, 108, KitRingHover) };
+        }),
         // ARC-UI-3341: the schematics tab and the schematic window's page arrows: idle, pressed and hover face, flat, at the table's master sizes.
         .. SteamwovenKitTable.WindowFaces.Values.SelectMany(spec => new (string Id, int Width, int Height, Color Colour)[]
             { (spec.Part, spec.MasterWidth, spec.MasterHeight, KitFace), (spec.Part + "_pressed", spec.MasterWidth, spec.MasterHeight, KitFacePressed), (spec.Part + "_hover", spec.MasterWidth, spec.MasterHeight, KitFaceHover) }),
@@ -568,7 +574,7 @@ public partial class ViewerToolsApp
                 var probe = pageShot.GetPixel(Math.Clamp((int)(point.X * pageRatio.X), 0, pageShot.GetWidth() - 1), Math.Clamp((int)(point.Y * pageRatio.Y), 0, pageShot.GetHeight() - 1));
                 require(KitLookCapture || Near(probe, page.Colour) == kitSheets, $"[{tag}] the editor's {page.Name} page's pixels are {(kitSheets ? "" : "not ")}its kit sheet's colour (got {probe})");
                 if (page.Name == "skills")
-                    require(view.Pages._round._shown.SequenceEqual(kitSheets ? Enumerable.Range(AreaCharacterSheetPagesLayout.GroupTabArtBase, AreaCharacterSheetPagesLayout.Groups) : []), $"[{tag}] the editor's skills page draws its round buttons {(kitSheets ? "through the round-part layer" : "as they are")}");
+                    require(view.Pages._round._shown.SequenceEqual(kitSheets ? [.. Enumerable.Range(AreaCharacterSheetPagesLayout.GroupTabArtBase, AreaCharacterSheetPagesLayout.Groups), .. SkillSigns(kitRounds)] : []), $"[{tag}] the editor's skills page draws its round buttons {(kitSheets ? "through the round-part layer" : "as they are")}");
             }
             _editorPanel.SelectTabForSelfTest(AreaSheetTab.Skills);
             await frames(3);
@@ -896,24 +902,25 @@ public partial class ViewerToolsApp
             var rounds = page.Name switch { "skills" => view.Pages._round._shown, "tech" => view.Pages._round._shown, "spells" => view.Spells._round._shown, _ => [] };
             IReadOnlyList<int> expectedRounds = !kitSheets ? [] : page.Name switch
             {
-                "skills" => [.. Enumerable.Range(AreaCharacterSheetPagesLayout.GroupTabArtBase, AreaCharacterSheetPagesLayout.Groups)],
+                "skills" => [.. Enumerable.Range(AreaCharacterSheetPagesLayout.GroupTabArtBase, AreaCharacterSheetPagesLayout.Groups), .. SkillSigns(kitRounds)],
                 "tech" => [.. Enumerable.Range(AreaCharacterSheetPagesLayout.DisciplineArtBase, AreaCharacterSheetPagesLayout.Disciplines)],
                 "spells" => [.. AreaCharacterSheetSpellsLayout.CollegeArtNumbers],
                 _ => [],
             };
             require(rounds.SequenceEqual(expectedRounds), $"[{tag}] the {page.Name} page draws its round buttons {(kitSheets ? "through the round-part layer" : "as they are")} (got {string.Join(",", rounds)})");
-            if (kitSheets) RequireRoundPartShadows(tag, page.Name + " page", view, require, [.. expectedRounds]);
+            if (kitSheets) RequireRoundPartShadows(tag, page.Name + " page", view, require, [.. expectedRounds.Except(SkillSigns(true))]);
             if (page.Name == "skills")
             {
                 // ARC-UI-5500: the same page read-only (an NPC's sheet) has no + and −; over the kit's sheet the eight plain domes of art 29 stand in their sockets, on the page's own art (which paints them) none is added.
                 var hero = view.Pages.ReadOnly;
                 view.Pages.ReadOnly = true; view.Pages.QueueRedraw();
                 await frames(2);
-                IReadOnlyList<int> expectedReadOnly = kitSheets ? [.. expectedRounds, .. Enumerable.Repeat(AreaCharacterSheetPagesLayout.SkillsBackgroundArt, 8)] : [];
+                IReadOnlyList<int> expectedReadOnly = kitSheets ? [.. expectedRounds.Except(SkillSigns(true)), .. Enumerable.Repeat(AreaCharacterSheetPagesLayout.SkillsBackgroundArt, 8)] : [];
                 require(view.Pages._round._shown.SequenceEqual(expectedReadOnly), $"[{tag}] the read-only skills page draws its plain domes {(kitSheets ? "in the kit sheet's sockets" : "with its own art alone")} (got {string.Join(",", view.Pages._round._shown)})");
                 view.Pages.ReadOnly = hero; view.Pages.QueueRedraw();
                 await frames(2);
                 require(view.Pages._round._shown.SequenceEqual(expectedRounds), $"[{tag}] the hero's skills page has no plain dome (got {string.Join(",", view.Pages._round._shown)})");
+                if (kitSheets && kitRounds && !KitLookCapture) await CheckKitSkillSignsAsync(tag, view.Pages, frames, require);
             }
             using var shot = GetViewport().GetTexture().GetImage();
             var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
@@ -1926,7 +1933,7 @@ public partial class ViewerToolsApp
                 await frames(4);
                 await CheckKitSheetPagesAsync(panel, tag, frames, require, kitSheets: false);
                 // ARC-UI-3320: a set whose round plates are missing keeps its sheets and every round button draws the art's own frame through the layer (ARC-UI-3101), no face of the kit.
-                Ensure("roundless", roundlessRoot, step, [.. SteamwovenKitTable.RoundFaces.Values.SelectMany(id => new[] { id, id + "_pressed", id + "_hover", "glyph." + id["plate.".Length..] })]);
+                Ensure("roundless", roundlessRoot, step, [.. SteamwovenKitTable.RoundFaces.Values.SelectMany(id => new[] { id, id + "_pressed", id + "_hover", "glyph." + id["plate.".Length..] }), .. SteamwovenKitTable.LayeredFaces.Values.Select(name => SteamwovenKitTable.SheetButtonLayers(name).Plate)]);
                 SteamwovenKitStore.UseRoot(roundlessRoot);
                 panel.Relayout();
                 await frames(4);

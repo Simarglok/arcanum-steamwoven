@@ -1978,6 +1978,15 @@ Known difference: in a short list a held scroll track of the original flips back
 | 4 | On the character sheet's auto-level page press a scheme. | The scheme at the top changes when the button goes down, not when it comes up. | open |
 | 5 | Move a stack of gold and hold the small up button of the quantity box. | The count goes up by one at once and by about four each second; it stops at 0 and at the whole stack, with the click going on. | open |
 
+## ARC-UI-5666 — kit plus and minus of the skills page (2026-12-24)
+
+HD on. The original's places, sounds and hit areas are kept; only the picture of the two round buttons is the kit's. The original here is its own picture of the same button.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Open the character sheet, the skills page. Look at the round plus and minus of the four rows. | Each stands in the middle of its hole, a green dome with a bright arc and a red sign, in a brass ring that is a true circle. | open |
+| 2 | Point at a plus and at a minus, then hold one down. | Pointed at, only the sign lights up; held, the dome goes dark, the sign glows a little lower and the brass ring stays as bright as it was. | open |
+
 ## ARC-UI-5389 — the plain hexed icon from the kit (2026-12-24)
 
 | # | Step | Expected, as in the original | Status |
