@@ -109,6 +109,12 @@ public partial class ViewerToolsApp
                             if (art.WidePlateForSelfTest()) GD.Print($"ARC-UI-3483 [{tag}] kit plate check skipped: the pack's 16:9 plate is drawn");
                             else await CheckKitPlateAsync(tag, layout, screen.Name, art, frames, require);
                         }
+                        // ARC-UI-5666: the options window's arrows are the kit's.
+                        if (screen.Name == "options")
+                        {
+                            if (syntheticKit is not null) await CheckKitOptionsArrowsAsync(tag, art, frames, require);
+                            if (BigButtonsOn) await CaptureOptionsArrowsAsync(size, art, frames, require);
+                        }
                         // ARC-UI-3039, ARC-UI-3040: with the synthetic kit the pre-made browser and the new character screen draw their two strips and their bodies.
                         if (syntheticKit is not null && screen.Name == "premade") { await CheckKitCharacterScreenAsync(tag, layout, KitPremadeView(panel._premadeArt), firstPremade, syntheticKit, frames, require); firstPremade = false; premadeKitCases++; }
                         if (syntheticKit is not null && screen.Name == "newcharacter") { await CheckKitCharacterScreenAsync(tag, layout, KitNewCharacterView(panel._newCharacterArt), firstNewCharacter, syntheticKit, frames, require); firstNewCharacter = false; newCharacterKitCases++; }

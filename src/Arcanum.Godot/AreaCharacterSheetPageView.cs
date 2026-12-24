@@ -220,6 +220,13 @@ public partial class AreaCharacterSheetPageView : Control
         AreaArtTextDraw.Text(this, face, text, x, y, AreaCharacterSheetArtLayout.Rgb(colour));
     }
 
+    /// <summary>ARC-UI-5666: a + or − of the skills page: over the kit's sheet the kit's layers (plate, symbol, overlay of the look) in the sheet's socket, through the round-part layer; without the sheet or the parts the art's own frame. The hit area is the art's rectangle.</summary>
+    private void DrawSign(int art, (int X, int Y) place, Hit hit)
+    {
+        if (_kitSheet.Shown && AreaKitRingFaces.Layers(art, Frame(art, hit, selected: false, 3), GetViewportRect().Size) is { } layers && AreaKitRoundPartsLayer.KitItem(art, layers, place) is { } kit) _rings.Add(kit);
+        else DrawArt(art, place, Frame(art, hit));
+    }
+
     private void DrawSkills(AreaCharacterSheetFonts fonts)
     {
         if (!_kitSheet.Shown) DrawArt(AreaCharacterSheetPagesLayout.SkillsBackgroundArt, (0, 0));
@@ -243,10 +250,8 @@ public partial class AreaCharacterSheetPageView : Control
                 DrawTextureRectRegion(gauge, new Rect2(gx, gy, width, AreaCharacterSheetPagesLayout.GaugeHeight), new Rect2(0, 0, width, AreaCharacterSheetPagesLayout.GaugeHeight));
             }
             if (ReadOnly) continue;
-            DrawArt(AreaCharacterSheetPagesLayout.SkillMinusArt, AreaCharacterSheetPagesLayout.SkillMinus(row),
-                Frame(AreaCharacterSheetPagesLayout.SkillMinusArt, new(AreaPageHit.SkillMinus, row)));
-            DrawArt(AreaCharacterSheetPagesLayout.SkillPlusArt, AreaCharacterSheetPagesLayout.SkillPlus(row),
-                Frame(AreaCharacterSheetPagesLayout.SkillPlusArt, new(AreaPageHit.SkillPlus, row)));
+            DrawSign(AreaCharacterSheetPagesLayout.SkillMinusArt, AreaCharacterSheetPagesLayout.SkillMinus(row), new(AreaPageHit.SkillMinus, row));
+            DrawSign(AreaCharacterSheetPagesLayout.SkillPlusArt, AreaCharacterSheetPagesLayout.SkillPlus(row), new(AreaPageHit.SkillPlus, row));
         }
     }
 

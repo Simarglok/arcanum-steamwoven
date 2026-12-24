@@ -1977,3 +1977,13 @@ Known difference: in a short list a held scroll track of the original flips back
 | 3 | In the same list hold the button on the track well below the thumb. | The list moves five rows at a time, in silence, until the thumb comes under the pointer and then follows it. | open |
 | 4 | On the character sheet's auto-level page press a scheme. | The scheme at the top changes when the button goes down, not when it comes up. | open |
 | 5 | Move a stack of gold and hold the small up button of the quantity box. | The count goes up by one at once and by about four each second; it stops at 0 and at the whole stack, with the click going on. | open |
+
+## ARC-UI-5666 — kit plus and minus of the skills page and kit arrows of the options (2026-12-24)
+
+HD on. The original's places, sounds and hit areas are kept; only the picture of the four round buttons is the kit's. The original here is its own picture of the same button.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Open the character sheet, the skills page. Look at the round plus and minus of the four rows. | Each stands in the middle of its hole, a green dome with a red sign in a brass ring. | open |
+| 2 | Point at a plus and at a minus, then hold one down. | Pointed at, only the sign lights up; held, the dome goes dark and the sign glows a little lower. | open |
+| 3 | Open the options from the main menu and from the game. Look at, point at and hold the left and the right arrow of a control. | The arrow covers the round button painted on the plate; it lights up and goes dark as the plus and minus do, and the value changes on the release. | open |

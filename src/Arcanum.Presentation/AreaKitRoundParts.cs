@@ -1,3 +1,5 @@
+using Arcanum.World;
+
 namespace Arcanum.Presentation;
 
 /// <summary>
@@ -97,6 +99,12 @@ public static class AreaKitRoundParts
         // ARC-UI-5203: NextBut 321 and BackBut 323 of the menu screens' bottom strip (one picture in the original; <c>big_button_kit.BUTTONS</c>: the dome's face circle measured on the original, 26.63 units, plus its 1.5 black outline less Trim). The face centre stands 2.00, 2.45 units up and left of the art's middle.
         [321] = new(61, 61, 28.50f, 28.05f, 27.73f),
         [323] = new(61, 61, 28.50f, 28.05f, 27.73f),
+        // ARC-UI-5666 (#3323): the plus and minus of the skills page and the arrows of the options controls, whose kit face is layers (<c>SteamwovenKitTable.LayeredFaces</c>). The plate they share is 28.06 x 27.01 units with its centre here (the
+        // alpha of the masters), a hair wider than a circle, so its own alpha is the edge (<see cref="Part.Uncut"/>) and the circle is the one of its mean diameter.
+        [624] = new(29, 30, 14.48f, 14.84f, 13.37f, true, true),
+        [625] = new(29, 30, 14.48f, 14.84f, 13.37f, true, true),
+        [667] = new(29, 30, 14.48f, 14.84f, 13.37f, true, true),
+        [668] = new(29, 30, 14.48f, 14.84f, 13.37f, true, true),
     };
 
     /// <summary>ARC-UI-3182: the art is a round button of a sheet page whose kit face stands in the page master's socket (<see cref="PageSockets"/>).</summary>
@@ -166,6 +174,13 @@ public static class AreaKitRoundParts
     public static (float X, float Y) SocketShift(int art, float x, float y)
     {
         if (PageSockets.TryGetValue(art, out var page) && Of(art) is { } pagePart) return (page.X - x - pagePart.Cx, page.Y - y - pagePart.Cy);
+        if (art is AreaCharacterSheetPagesLayout.SkillPlusArt or AreaCharacterSheetPagesLayout.SkillMinusArt && Of(art) is { } sign)
+        {
+            // ARC-UI-5666: the skills page's plus and minus stand in the sockets of the page master, one of each to a row.
+            var row = (int)MathF.Round((y - AreaCharacterSheetPagesLayout.SkillPlus(0).Y) / (AreaCharacterSheetPagesLayout.SkillPlus(1).Y - AreaCharacterSheetPagesLayout.SkillPlus(0).Y));
+            var hole = AreaSheetPlainDomes.Socket(row, art == AreaCharacterSheetPagesLayout.SkillPlusArt);
+            return (hole.X - x - sign.Cx, hole.Y - y - sign.Cy);
+        }
         if (!IsSocketDome(art) || Of(art) is not { } part) return (0f, 0f);
         if (art < 757) return (MarkerSocket.X - part.Cx, MarkerSocket.Y - part.Cy);
         return CycleSockets.TryGetValue(((int)MathF.Round(x), (int)MathF.Round(y)), out var socket) ? (socket.X - part.Cx, socket.Y - part.Cy) : (0f, 0f);
