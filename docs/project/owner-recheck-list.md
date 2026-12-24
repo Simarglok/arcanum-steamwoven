@@ -1886,3 +1886,10 @@ Start a human, elf, half-elf, half-orc or half-ogre hero without the thieves' re
 | --- | --- | --- | --- |
 | 1 | In the Thieves Cave click the NPC that gives the cave's quest before the fight starts. | A short hostile line floats over the NPC, no dialog window opens, and the NPC attacks by itself. | open |
 | 2 | Do the same with a dwarf, gnome or halfling hero. | The dialog window opens as before. | open |
+
+## ARC-UI-5407 — Hotkey slot frames of the Steamwoven interface (2026-12-24)
+
+| # | Step | Expected (from the original executable and data) | Status |
+| --- | --- | --- | --- |
+| 1 | With the HD interface on, put items or spells into all ten hotkey slots and look at the right edge of each icon, above all in slots 4, 6, 7 and 8. | Every icon reaches its brass frame; no dark strip shows between them. | open |
+| 2 | Click the slots with the left button and drag an entry off one with the right button. | The slots take the pointer in the same places as before. | open |
