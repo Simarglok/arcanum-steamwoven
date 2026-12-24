@@ -569,6 +569,36 @@ public sealed class AreaBodyMoveTests
         });
     }
 
+    [TestMethod]
+    public void AnArtOverOneMebibyteIsReadAndOneOverTheLimitIsRefused()
+    {
+        // 48 frames of 14000 x 2 are about 1.3 MB, 160 of them about 4.5 MB.
+        byte[] large = Art(6, 10, 14000, 2), tooLarge = Art(20, 10, 14000, 2);
+        Assert.IsTrue(large.Length > 1024 * 1024 && large.Length <= AreaArtArchives.MaxArtBytes && tooLarge.Length > AreaArtArchives.MaxArtBytes);
+        const uint aid = (2u << 28) | (4u << 11);
+        AreaCreatedCritterArtLoad Created(string path) => AreaCreatedCritterArt.Load(aid, new Dictionary<AreaInputKey, string> { [new(AreaSourceRole.Resource1)] = path }, (_, _) => null);
+        WithArchive([("art/critter/hmf/hmfuwxaa.art", large), ("art/critter/hmf/hmfuwxab.art", large), ("art/critter/hmf/hmfuwxbu.art", large), ("art/critter/hmf/hmfuwxah.art", large)], (path, identity) =>
+        {
+            var visual = Visual(identity(0));
+            var moves = AreaBodyMoveArt.Load(visual, path);
+            Assert.AreEqual((AreaBodyMoveStatus.Ready, 6, 6), (moves.Status, moves.Walk?.FramesPerGroup, moves.Stand?.FramesPerGroup), moves.Detail);
+            Assert.AreEqual(14000, moves.Walk!.Pose(4, 5).Frame.Width);
+            Assert.AreEqual(AreaBodyMoveStatus.Ready, AreaBodyMoveArt.LoadArmed(visual, path, 20, 1, 0).Status);
+            var fall = AreaFallenPoses.Load(visual, path, AreaFallenPoses.FallDown);
+            Assert.AreEqual((AreaFallenStatus.Ready, 6), (fall.Status, fall.Frames.Count), fall.Detail);
+            var created = Created(path);
+            Assert.AreEqual(AreaCreatedCritterArtStatus.Ready, created.Status, created.Detail);
+        });
+        WithArchive([("art/critter/hmf/hmfuwxaa.art", tooLarge), ("art/critter/hmf/hmfuwxab.art", tooLarge), ("art/critter/hmf/hmfuwxbu.art", tooLarge), ("art/critter/hmf/hmfuwxah.art", tooLarge)], (path, identity) =>
+        {
+            var visual = Visual(identity(0));
+            Assert.AreEqual(AreaBodyMoveStatus.Unreadable, AreaBodyMoveArt.Load(visual, path).Status);
+            Assert.AreEqual(AreaBodyMoveStatus.Unreadable, AreaBodyMoveArt.LoadArmed(visual, path, 20, 1, 0).Status);
+            Assert.AreEqual(AreaFallenStatus.PoseUnreadable, AreaFallenPoses.Load(visual, path, AreaFallenPoses.FallDown).Status);
+            Assert.AreEqual(AreaCreatedCritterArtStatus.Unreadable, Created(path).Status);
+        });
+    }
+
     internal static void WithArchive(IReadOnlyList<(string Name, byte[] Payload)> entries, Action<string, Func<int, AreaEntryIdentity>> test)
     {
         var path = Path.Combine(Path.GetTempPath(), $"arc-world-111-{Guid.NewGuid():N}.dat");

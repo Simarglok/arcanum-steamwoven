@@ -147,6 +147,36 @@ Tarant 69 (and one in the city hall), Caladon 34 and its castle 36, the Wheel Cl
 T'sen-Ang 11, Shrouded Hills 10, the Isle of Despair 9, Qintarra 6, Roseborough 6, the Stonecutter Clan 5, Stillwater 4, Tulla 1.
 Only one dialog writes an origin (four `or` actions).
 
+## Origin in the hostile reaction (ARC-AI-5475)
+
+The original has one reaction term (0x4C1500), so the AI's variant (0x4C0CE0) and the dialog's (0x4C0CC0) both add the reputation
+sum 0x4C1AC0 for the NPC's origin and faction as they are now (read in the exports, 2026-12-24). `AreaAiHost.ReactionFacts` and
+`AreaConversationState.PcFactsFor` take both from `AreaConversationHost.ScopeNow`: what a dialog's `or` (`npc.origin`) or a script's
+set faction (`npc.faction`) wrote, found by the NPC on any map, else its data's. A talk reads them at every question. Both rule modes
+alike, no switch. Every reaction the AI host reads or changes uses the sum: kill-on-sight, the reaction to a hit, the witness of a pick or a
+theft, a script's or spell's reaction change, the hovered critter's window.
+
+Installed (opt-in `ReputationOriginCensusRealDataTests`, a game folder with `data/proto`; a human hero of reaction modifier 0 whom the NPC has not met, one
+reputation held at a time): 35 reputations carry 46 effects tied to an origin. Without a reputation the NPCs with an origin react at 20..85, and
+the line (parameter 10) is 0 (−1000 for one NPC), so none is hostile. The rises (2 to 20) turn nobody back, and the drops of 10 to 35 turn only the
+NPCs named below. A drop of 100 or more turns the whole origin, which is what these reputations say of themselves: the enemy of a town.
+
+| Reputation | Adjustment | Origin | NPCs | Now hostile on sight | Given by |
+| --- | --- | --- | --- | --- | --- |
+| 1023 | −100 | 6 Qintarra | 20 | 20 | nothing installed |
+| 1025 | −25 (−35 for origin 6) | 21, 3, 6, 8, 13 | 354 | 1, in Tarant (base 25) | a dialog, scripts |
+| 1043 | −100 | 21 Tarant, 4 Caladon | 332 | 332 | a dialog (the riots) |
+| 1045 | −100 | 11 Tulla | 57 | 57 | a dialog, scripts |
+| 1046 | −100 | 16 T'sen-Ang | 25 | 25 | scripts |
+| 1050 | −500 | 1 Shrouded Hills | 44 | 44 | a dialog, a script (the bank) |
+| 1055 | −150 | 4 Caladon | 152 | 152 | a script (the king's death) |
+| 1062, 1063, 1064 | −150 | 1 Shrouded Hills, 21 Tarant, 8 Ashbury | 44, 180, 63 | 44, 180, 63 | scripts (killings in the town) |
+| 1065, 1066, 1067 | −150 | 3 Black Root, 4 Caladon, 5 Dernholm | 53, 152, 38 | 52, 152, 38 | scripts (killings in the town) |
+| 1070 | −25 | 16 T'sen-Ang | 25 | 9 | a script |
+| 1072 | −100 | 9 Wheel Clan | 40 | 40 | a dialog |
+
+Townspeople with a dialog are among them. A hero of another race or beauty, or an NPC that remembers the hero, starts from another number.
+
 ## Tests
 
 - `Arcanum.Data.Tests/Reputations/ReputationTableTests`: entries, signed scopes, the number scan (empty pieces, trailing
@@ -162,4 +192,4 @@ Only one dialog writes an origin (four `or` actions).
 ## Not ready
 
 - The logbook's reputation tab (FR-SOCIAL-008; a later logbook task, owner decision 2026-10-21), network messages (the logbook button lights since ARC-UI-1364, from the viewer). (Greetings: ARC-WORLD-058.)
-- The AI's hostile reaction asks for origin 0 ([#5475](https://github.com/Simarglok/arcanum-steamwoven/issues/5475)); its protect and upset read the NPC's origin (ARC-AI-5474).
+- The dialog's reaction takes the speaker for a human with base 50, the AI reads the NPC's own base, race and flags ([#5567](https://github.com/Simarglok/arcanum-steamwoven/issues/5567)); the hero's reputation sum is one read for both (ARC-AI-5475).

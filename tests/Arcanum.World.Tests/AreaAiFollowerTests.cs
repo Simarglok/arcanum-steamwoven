@@ -447,6 +447,47 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual(9, host.Find(companion)!.Origin);
     }
 
+    // ARC-AI-5475 (0x4C0CE0, 0x4C1AC0): 1001 counts for every NPC, 1002 for the origin 4 only, 1003 for the origin 4 and the faction 6. The NPC's base reaction is 0 and the calm table's line is 0.
+    private static readonly Arcanum.Simulation.Reputation.ReputationCatalog Local =
+        Arcanum.Simulation.Reputation.ReputationCatalog.Create([new(1001, [0, 0, 0], [new(30, 0, 0)]), new(1002, [0, 0, 0], [new(-40, 4, 0)]), new(1003, [0, 0, 0], [new(50, 4, 6)])])!;
+
+    [TestMethod]
+    [DataRow(4, 6, -10, 40, DisplayName = "the origin and the faction of the effects")]
+    [DataRow(4, 7, -10, -10, DisplayName = "the origin only")]
+    [DataRow(5, 6, 30, 30, DisplayName = "another origin")]
+    [DataRow(0, 6, 30, 30, DisplayName = "no origin")]
+    public void A_reputation_tied_to_an_origin_counts_in_the_hostile_reaction_of_its_npcs(int origin, int faction, int bad, int good)
+    {
+        var (session, host, _, npc, _) = Open(enemyFaction: faction, enemyOrigin: origin, reputations: Local, table: CalmTable());
+        var none = host.HostilityReaction(npc, Pc);
+        Reputation(session, 1001, true);
+        Assert.AreEqual(none + 30, host.HostilityReaction(npc, Pc));
+        Assert.IsFalse(host.HostileToHero(npc));
+        Reputation(session, 1002, true);
+        Assert.AreEqual((none + bad, none + bad), (host.HostilityReaction(npc, Pc), host.StandardReaction(npc)));
+        Assert.AreEqual(bad < 0, host.HostileToHero(npc), "over the line");
+        Reputation(session, 1003, true);
+        Assert.AreEqual(none + good, host.HostilityReaction(npc, Pc));
+        Assert.AreEqual(good < 0, host.HostileToHero(npc), "and back");
+    }
+
+    [TestMethod]
+    public void The_ai_and_the_dialog_read_one_reputation_sum_for_an_npc_whatever_the_session_wrote()
+    {
+        var (session, host, _, npc, _) = Open(enemyFaction: 7, enemyOrigin: 4, reputations: Local, table: CalmTable());
+        var talk = new AreaConversationState(session, new(1), [npc], 50, scopes: [(4, 7)]);
+        var (ai, dialog) = (host.StandardReaction(npc)!.Value, talk.Reaction(0));
+        foreach (var number in new[] { 1001, 1002, 1003 }) Reputation(session, number, true);
+        void Same(int sum, string when) => Assert.AreEqual((sum, sum), (host.StandardReaction(npc)!.Value - ai, talk.Reaction(0) - dialog), when);
+        Same(-10, "the map data's origin and faction");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, new(1), MapChangeKey.ForEntity(npc, AreaUseScriptHost.FactionProperty), 6).Disposition);
+        Same(40, "a script's faction, during the talk");
+        SetOrigin(session, npc, 5);
+        Same(30, "a dialog's origin");
+        SetOrigin(session, npc, 0);
+        Same(30, "a written 0");
+    }
+
     // ARC-SCRIPT-1135 (CF4): the dialog so action's goal start: goal 69 toward the hero on a led follower, a duplicate and a not-led or foreign NPC start nothing.
     [TestMethod]
     public void The_spread_out_start_runs_goal_69_on_a_led_follower_once_and_nothing_for_others()

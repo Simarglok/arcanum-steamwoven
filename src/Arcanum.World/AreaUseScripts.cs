@@ -269,8 +269,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public static int Faction(GameSessionOwner session, AreaObjectRecord row, int loaded)
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(row);
-        return session.QueryMapChange(new SessionMapId(row.Key.RuntimeMap), MapChangeKey.ForEntity(EntityId(row), FactionProperty)) is { } set
-            ? unchecked((int)set) : loaded;
+        return AreaConversationHost.FactionNow(session, new SessionMapId(row.Key.RuntimeMap), EntityId(row), loaded);
     }
 
     /// <summary>ARC-SCRIPT-1163 (NS3): the standpoint of the NPC <paramref name="entity"/> now: the location a script's set day or night standpoint wrote (<see cref="SessionNpcStandpoint"/>), else null (the map data's stands).</summary>

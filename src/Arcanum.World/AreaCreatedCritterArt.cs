@@ -31,7 +31,6 @@ public static class AreaCreatedCritterArt
 {
     public const string Policy = "steamwoven-created-critter-v1";
     private const uint DirectoryRecord = 0x400, IgnoredRecord = 0x800;
-    private static readonly DatReaderOptions Options = new() { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 };
 
     /// <summary>The visual key of a created critter's body: one per art id, on the static source kind of runtime map 0 (no map's sector).</summary>
     public static AreaVisualKey VisualKey(uint aid) => new(AreaSourceKind.Static, new("created-critter", 0, 0), unchecked((int)aid), Policy);
@@ -60,7 +59,7 @@ public static class AreaCreatedCritterArt
             try
             {
                 using var own = archives is null ? new AreaArtArchives() : null;
-                var open = (archives ?? own!).Get(archivePath, Options);
+                var open = (archives ?? own!).Get(archivePath);
                 var archive = open.Archive;
                 // The table holds each file record's name once (null when held twice): a miss is the common case, so the scan runs only for a hit.
                 if (!open.Named.TryGetValue(path, out var single)) continue;
