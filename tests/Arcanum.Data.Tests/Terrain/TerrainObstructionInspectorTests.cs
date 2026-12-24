@@ -456,6 +456,17 @@ public sealed class TerrainObstructionInspectorTests
         catch (TerrainException exception) { Assert.AreEqual(expected, exception.Code); }
     }
 
+    [TestMethod]
+    public void A_reason_code_is_an_uppercase_ascii_token()
+    {
+        static TerrainObstructionComponentResult Result(string code) => new(TerrainObstructionSupportedness.Unknown, TerrainObstructionApplicability.Unknown, null,
+            code, new(TerrainObstructionProvenanceKind.ProjectPolicy, "SYNTHETIC"));
+        foreach (var code in new[] { "A", "Z", "TILE_NAME_09" }) Assert.AreEqual(code, Result(code).ReasonCode);
+        // ARC-DEV-5602: characters above '9' that are no upper-case letter (such as lower case) passed before.
+        foreach (var code in new[] { "", " ", "a", "TILE_name", "TILE:NAME", "TILE-NAME", "TILE NAME", "TILE[", "TILE@", "\u0416" })
+            Assert.ThrowsExactly<ArgumentException>(() => Result(code), code);
+    }
+
     private static void AssertNullUnlessSupportedAndApplicable(params TerrainObstructionComponentResult[] components)
     {
         foreach (var component in components)
