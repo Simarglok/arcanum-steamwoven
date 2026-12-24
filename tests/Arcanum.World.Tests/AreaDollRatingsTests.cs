@@ -2,6 +2,7 @@ using Arcanum.Simulation.Items;
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.World;
@@ -76,6 +77,32 @@ public sealed class AreaDollRatingsTests
         // An armour row is no NPC; an entity the map does not hold neither.
         Assert.IsNull(host.DollRatings(session, Entity(1)));
         Assert.IsNull(host.DollRatings(session, "oid:unknown"));
+    }
+
+    /// <summary>ARC-COMBAT-5591 (0x464630 reads the skill and the damage bonus through the one getter 0x4B0490): a levelled follower's doll shows what it strikes with now, the saved sheet's, not the recruit's.</summary>
+    [TestMethod]
+    public void TheRatingsOfALevelledFollowerFollowItsSavedSheet()
+    {
+        using var session = ConversationSessionFixture.Create();
+        var (host, inventory) = Host();
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        var guard = Entity(0);
+        var recruit = host.DollRatings(session, guard)!;
+        // Strength 18, dexterity 16, melee bought five times, level 25.
+        int[] basic = [.. new int[12]];
+        basic[(int)Arcanum.Simulation.Skills.Skill.Melee] = 20;
+        var sheet = new AdvancementSheet(CharacterRace.Human, false, [18, 16, 8, 8, 8, 8, 8, 8], 0, 0, 25, 0, [.. basic], [.. new int[4]], [.. new int[16]], [.. new int[8]], 0, 0, 0, 0);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetAutoLevelScheme(session.Version, SessionSchemeTarget.ForNpc(new(guard, sheet, 0)), 5).Disposition);
+        var levelled = host.DollRatings(session, guard)!;
+        Assert.IsTrue(levelled.Damage > recruit.Damage, $"damage {recruit.Damage} to {levelled.Damage}");
+        Assert.IsTrue(levelled.Detail!.SkillEffectiveness > recruit.Detail!.SkillEffectiveness, "the skill line of the weapon's stats");
+        Assert.IsTrue(levelled.Detail.ArmorClass > recruit.Detail.ArmorClass, "the bought dexterity");
+
+        // The same numbers the follower strikes with.
+        var build = host.Build(session, guard).Combat!;
+        var life = session.QueryLife(build.Target).View!;
+        var strikes = session.Levelled(build).DollValues(life.Status, life.Record.State, session.Rules.Combat, 0, _ => false);
+        Assert.AreEqual((strikes.Damage, strikes.Armour), (levelled.Damage, levelled.Armour));
     }
 
     [TestMethod]

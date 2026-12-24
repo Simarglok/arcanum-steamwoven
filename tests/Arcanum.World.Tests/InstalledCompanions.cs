@@ -25,6 +25,8 @@ internal sealed class InstalledCompanions
 
     internal required AreaHeroLoad Hero { get; init; }
     internal required IReadOnlyDictionary<int, SessionWearableItem> Weapons { get; init; }
+    /// <summary>The weapon prototypes' fields by number, to build a companion that wields one.</summary>
+    internal required IReadOnlyDictionary<int, CombatFields> WeaponFields { get; init; }
     internal required IReadOnlyList<Companion> All { get; init; }
 
     internal static GameSessionOwner Session(string root, AreaHeroLoad hero)
@@ -54,11 +56,12 @@ internal sealed class InstalledCompanions
         var catalog = WorldCatalog.Open(stack);
         var prototypes = new Dictionary<int, WorldObject>();
         var all = new SortedDictionary<int, SessionWearableItem>();
+        var weaponFields = new Dictionary<int, CombatFields>();
         foreach (var number in catalog.PrototypeNumbers)
         {
             if (catalog.ReadPrototype(number).Prototype is not { } prototype) continue;
             prototypes[number] = prototype;
-            if (prototype.Type == CombatFieldReader.WeaponType && barter.Prototype(number) is { } fields && Weapon(number, fields) is { } facts) all[number] = facts;
+            if (prototype.Type == CombatFieldReader.WeaponType && barter.Prototype(number) is { } fields && Weapon(number, fields) is { } facts) (all[number], weaponFields[number]) = (facts, fields);
         }
         var companions = new List<Companion>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -83,7 +86,7 @@ internal sealed class InstalledCompanions
                 companions.Add(new(who, build, fields, input, own));
             }
         }
-        return new() { Hero = hero, Weapons = all, All = companions };
+        return new() { Hero = hero, Weapons = all, WeaponFields = weaponFields, All = companions };
     }
 
     private static SessionWearableItem? Weapon(int number, CombatFields fields) =>
