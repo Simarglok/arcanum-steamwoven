@@ -181,9 +181,11 @@ public partial class ViewerToolsApp
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 SyncAreaInventory(); FlushSpellLog(null); ProcessAreaAi(); ProcessHeroKnockdown();
             }
-            void RequireBlend(int species, string pose)
+            async Task RequireBlend(int species, string pose)
             {
                 SyncAreaBodyStyles();
+                // A changed style holds the last submission until the canvas's next frame.
+                for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 var drawn = _canvas!.HeroDrawnForSelfTest();
                 Require(drawn is { } hero && hero.Command.Additive == species is 26 or 27 or 28 && (!hero.Command.Additive || hero.Command is { Unlit: true, Alpha: 255 } && hero.Light == Colors.White),
                     $"species {species} {pose}: the fire, water and air bodies are drawn additive and unlit, the earth body is not: additive={drawn?.Command.Additive} light={drawn?.Light}");
@@ -245,7 +247,7 @@ public partial class ViewerToolsApp
                     Require(_readyActor is { } calmFrame && calmFrame.TextureKey.Selector >> 28 == 12 && _cache.TryGet(calmFrame.TextureKey, out _), "the drawn frame is the elemental's and uploaded");
 
                     // ARC-RENDER-5610 (0x452B00, 0x443170).
-                    RequireBlend(body.Species, "standing");
+                    await RequireBlend(body.Species, "standing");
                     if (body.Species is 26 or 27 or 28) await BlendShots(body.Species);
 
                     // ARC-COMBAT-5562: the air elemental's stunned ART (over 1 MiB) is read, so a stun of a hero in Body of Air plays that body's own animation 23.
@@ -260,7 +262,7 @@ public partial class ViewerToolsApp
                         // frames: each iteration steps the synthetic world clock
                         for (var i = 0; i < 40 && _worldActor.DownPose is not { Action: ActorDiagnosticAction.Stunned, Frame: >= 8 }; i++) await StunFrame();
                         var stunnedPose = _worldActor.DownPose; var stunnedKey = _readyActor?.TextureKey;
-                        RequireBlend(body.Species, "stunned");
+                        await RequireBlend(body.Species, "stunned");
                         await Shot("hero-air-stunned");
                         if (_hud is not null) _hud.Visible = hudShown;
                         Require(stunnedPose is { Action: ActorDiagnosticAction.Stunned } && calm.Stunned is { } own && (own.Selector >> 6 & 31) == 23 && stunnedKey?.Selector == own.Selector && _cache.TryGet(stunnedKey.Value, out _),
@@ -294,7 +296,7 @@ public partial class ViewerToolsApp
                     FlushSpellLog(null);
                     await Until(() => session.QueryTraitArt(SessionSpellCaster.Hero) is null && !WantedHeroBody().IsMonster && _worldActor.Profile.Idle.Selector >> 28 != 12,
                         $"spell {spell}: the END gave the hero its own body back");
-                    RequireBlend(-1, "restored");
+                    await RequireBlend(-1, "restored");
                 }
                 finally { if (HeroInCombatMode) ToggleCombatMode(); }
             }
