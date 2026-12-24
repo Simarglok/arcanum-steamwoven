@@ -235,7 +235,7 @@ public partial class ViewerToolsApp
                 session.DestroyCreatedObject(session.Version, made.Entity);
                 archer = null;
             }
-require(archer is not null, $"one of the {tried} critter prototypes gets a weapon with a projectile art from its own inventory");
+            require(archer is not null, $"one of the {tried} critter prototypes gets a weapon with a projectile art from its own inventory");
             await settle();
             var launches = Flights.NpcShotLaunches.Count;
             AreaAiHostNow()!.Hit(archer!.Entity, Arcanum.Simulation.Ai.AiSchedulerRules.Pc);
