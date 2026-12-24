@@ -355,6 +355,25 @@ public sealed class AreaBarterTests
         Assert.AreEqual(version, session.Version, "still nothing changed");
     }
 
+    private static SessionWearableItem Fitting(EquipmentSlot slot) => slot == EquipmentSlot.Weapon ? Sword : new(Sword.Kind, [], false, new EquipmentItem
+    {
+        Kind = EquipmentItemKind.Armor,
+        Armor = new EquipmentArmor
+        {
+            Sizes = ArmorSizes.Medium,
+            Coverage = slot switch
+            {
+                EquipmentSlot.Helmet => ArmorCoverage.Helmet,
+                EquipmentSlot.Ring1 or EquipmentSlot.Ring2 => ArmorCoverage.Ring,
+                EquipmentSlot.Medallion => ArmorCoverage.Medallion,
+                EquipmentSlot.Shield => ArmorCoverage.Shield,
+                EquipmentSlot.Armor => ArmorCoverage.Torso,
+                EquipmentSlot.Gauntlets => ArmorCoverage.Gauntlets,
+                _ => ArmorCoverage.Boots,
+            },
+        },
+    });
+
     // ARC-MAGIC-5580 (EQ1, 0x464D20): a merchant or a follower whose spell flags hold a "body of" form (0x4..0x20) or a polymorph (0x20000) refuses the release on every slot of its doll silently, in both rule modes; the release
     // on its grid still moves the item, and once the form is off the same release on the slot is worn.
     [TestMethod]
@@ -381,10 +400,11 @@ public sealed class AreaBarterTests
             var version = session.Version;
             foreach (var slot in Enum.GetValues<EquipmentSlot>())
             {
-                var refused = barter.SellOnSlot("kit:1", slot, Sword);
+                // An item that fits the slot, so that only the form refuses it.
+                Assert.AreEqual(EquipmentRefusal.NotWieldable, barter.MerchantWearRefusal(Fitting(slot), slot), $"{why} {slot}");
+                var refused = barter.SellOnSlot("kit:1", slot, Fitting(slot));
                 Assert.AreEqual((false, ""), (refused.Moved, refused.Text), $"{why} {slot}");
             }
-            Assert.AreEqual(EquipmentRefusal.NotWieldable, barter.MerchantWearRefusal(Sword, EquipmentSlot.Weapon), why);
             Assert.AreEqual((version, 1000, 100), (session.Version, session.QueryGold(), session.QueryNpcGold(Shaped)), why);
             Assert.IsNull(session.QueryNpcWorn(Shaped), why);
             CollectionAssert.Contains(barter.View().Hero.Select(line => line.Entity).ToArray(), "kit:1", why);
@@ -399,6 +419,7 @@ public sealed class AreaBarterTests
             Flag(form, false);
             // A spell flag outside the form (shrunk) refuses nothing.
             Flag(0x80000, true);
+            foreach (var slot in Enum.GetValues<EquipmentSlot>()) Assert.AreEqual(EquipmentRefusal.None, barter.MerchantWearRefusal(Fitting(slot), slot), $"{why} {slot}: the form is off");
             var worn = barter.SellOnSlot("kit:1", EquipmentSlot.Weapon, Sword);
             Assert.IsTrue(worn.Moved, $"{why}: {worn.Text}");
             CollectionAssert.AreEqual(new[] { (EquipmentSlot.Weapon, "kit:1") }, session.QueryNpcWorn(Shaped)!.Worn.Select(item => (item.Slot, item.Item)).ToArray(), why);
