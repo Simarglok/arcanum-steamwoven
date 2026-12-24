@@ -24,6 +24,8 @@ import argparse
 import json
 import math
 import sys
+from itertools import accumulate, chain
+from operator import mul, sub
 from pathlib import Path
 
 try:
@@ -82,21 +84,28 @@ def reduce_to_800x600(image: "pngio.Image") -> list[list[float]]:
     """Three channel planes (R, G, B as floats 0..255, row-major 800 x 600), area-averaged from the image."""
     if image.w * 3 != image.h * 4:
         raise ToneError(f"aspect {image.w}x{image.h} is not 4:3")
-    wx, wy = _weights(image.w, TARGET_W), _weights(image.h, TARGET_H)
+    wx = [(cols[0][0], cols[-1][0] + 1, [w for _, w in cols]) for cols in _weights(image.w, TARGET_W)]  # the source span [a, b) and its weights
+    wy = _weights(image.h, TARGET_H)
     data = image.data
     planes = []
     for c in range(3):
         # horizontal pass for every source row, then vertical
         rows = []
+        before = None
         for y in range(image.h):
-            base = y * image.w * 4 + c
-            rows.append([sum(data[base + i * 4] * w for i, w in cols) for cols in wx])
+            line = data[y * image.w * 4 + c:(y + 1) * image.w * 4:4]
+            if line == before:
+                rows.append(rows[-1])
+            elif image.w == TARGET_W:
+                rows.append(list(map(float, line)))
+            else:
+                rows.append([sum(map(mul, line[a:b], share)) for a, b, share in wx])
+            before = line
         out = []
         for cols in wy:
-            acc = [0.0] * TARGET_W
-            for j, w in cols:
-                r = rows[j]
-                acc = [a + v * w for a, v in zip(acc, r)]
+            acc = [v * cols[0][1] for v in rows[cols[0][0]]]
+            for j, w in cols[1:]:
+                acc = [a + v * w for a, v in zip(acc, rows[j])]
             out.extend(acc)
         planes.append(out)
     return planes
@@ -108,18 +117,11 @@ def box_blur(plane: list[float], radius: int = BLUR_RADIUS, w: int = TARGET_W, h
 
     def run(values: list[float]) -> list[float]:
         padded = [values[0]] * radius + values + [values[-1]] * radius
-        total = sum(padded[:n])
-        out = [total / n]
-        for i in range(1, len(values)):
-            total += padded[i + n - 1] - padded[i - 1]
-            out.append(total / n)
-        return out
+        return [total / n for total in accumulate(map(sub, padded[n:], padded), initial=sum(padded[:n]))]
 
-    rows = []
-    for y in range(h):
-        rows.extend(run(plane[y * w:(y + 1) * w]))
-    cols = [run([rows[y * w + x] for y in range(h)]) for x in range(w)]
-    return [cols[x][y] for y in range(h) for x in range(w)]
+    rows = [run(plane[y * w:(y + 1) * w]) for y in range(h)]
+    cols = [run(list(column)) for column in zip(*rows)]
+    return list(chain.from_iterable(zip(*cols)))
 
 
 def _lin(v: float) -> float:
@@ -131,25 +133,32 @@ def _f(t: float) -> float:
     return t ** (1 / 3) if t > 216 / 24389 else (24389 / 27 * t + 16) / 116
 
 
-def to_lab(planes: list[list[float]]) -> list[tuple[float, float, float]]:
-    cache: dict[int, float] = {}
+class _LabOfSteps(dict):
+    """The Lab colour of (r, g, b) in quarter steps of a level, converted once: a picture repeats its colours."""
 
-    def lin(v: float) -> float:
-        k = int(v * 4)
-        got = cache.get(k)
-        if got is None:
-            got = cache[k] = _lin(k / 4)
-        return got
+    def __init__(self) -> None:
+        super().__init__()
+        self.lin: dict[int, float] = {}
 
-    out = []
-    for r, g, b in zip(*planes):
-        rl, gl, bl = lin(r), lin(g), lin(b)
+    def linear(self, step: int) -> float:
+        value = self.lin.get(step)
+        if value is None:
+            value = self.lin[step] = _lin(step / 4)
+        return value
+
+    def __missing__(self, steps: tuple[int, int, int]) -> tuple[float, float, float]:
+        rl, gl, bl = map(self.linear, steps)
         x = (0.4124564 * rl + 0.3575761 * gl + 0.1804375 * bl) / 0.95047
         y = 0.2126729 * rl + 0.7151522 * gl + 0.0721750 * bl
         z = (0.0193339 * rl + 0.1191920 * gl + 0.9503041 * bl) / 1.08883
         fx, fy, fz = _f(x), _f(y), _f(z)
-        out.append((116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)))
-    return out
+        got = self[steps] = (116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz))
+        return got
+
+
+def to_lab(planes: list[list[float]]) -> list[tuple[float, float, float]]:
+    steps = zip(*[[int(v * 4) for v in plane] for plane in planes])
+    return list(map(_LabOfSteps().__getitem__, steps))
 
 
 def tone_stats(lab: list[tuple[float, float, float]]) -> dict:
@@ -197,27 +206,36 @@ def _in_rects(x: int, y: int, rects: list) -> bool:
     return any(r[0] <= x < r[2] and r[1] <= y < r[3] for r in rects)
 
 
+def _paint(row: bytearray, y: int, rects: list, value: int) -> None:
+    """Set the pixels of row `y` that lie in one of `rects` (as `_in_rects`) to `value`."""
+    for x0, y0, x1, y1 in (r[:4] for r in rects):
+        a, b = max(0, math.ceil(x0)), min(len(row), math.ceil(x1))
+        if y0 <= y < y1 and a < b:
+            row[a:b] = bytes((value,)) * (b - a)
+
+
 def material_masks(spec: dict, common_exclude: list, lab: list) -> dict[str, list[float]]:
     """Per material a 0/1 mask over the 800 x 600 pixels, from the colour class of the ORIGINAL pixel, the zones and the excluded content."""
     exclude = list(spec.get("exclude", [])) + (list(common_exclude) if spec.get("strips") else [])
     skip = spec.get("skip_rows")
     masks: dict[str, list[float]] = {}
+    lch = [(l, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360) for l, a, b in lab]
     for name, material in spec["materials"].items():
         klass, zone, not_zone = CLASSES[material["class"]], material.get("zone"), material.get("not_zone")
         mask = [0.0] * (TARGET_W * TARGET_H)
         for y in range(TARGET_H):
             if skip and skip[0] <= y < skip[1]:
                 continue
-            for x in range(TARGET_W):
-                i = y * TARGET_W + x
-                l, a, b = lab[i]
-                if not klass(l, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360):
-                    continue
-                if zone and not _in_rects(x, y, zone):
-                    continue
-                if (not_zone and _in_rects(x, y, not_zone)) or _in_rects(x, y, exclude):
-                    continue
-                mask[i] = 1.0
+            open_px = bytearray(TARGET_W) if zone else bytearray(b"\1" * TARGET_W)
+            _paint(open_px, y, zone or [], 1)
+            _paint(open_px, y, not_zone or [], 0)
+            _paint(open_px, y, exclude, 0)
+            if not any(open_px):
+                continue
+            base = y * TARGET_W
+            for i, (is_open, (l, c, h)) in enumerate(zip(open_px, lch[base:base + TARGET_W]), base):
+                if is_open and klass(l, c, h):
+                    mask[i] = 1.0
         masks[name] = mask
     return masks
 
@@ -225,15 +243,15 @@ def material_masks(spec: dict, common_exclude: list, lab: list) -> dict[str, lis
 def _half(plane: list[float]) -> list[float]:
     out = []
     for y in range(0, TARGET_H, 2):
-        top, bottom = y * TARGET_W, (y + 1) * TARGET_W
-        out.extend((plane[top + x] + plane[top + x + 1] + plane[bottom + x] + plane[bottom + x + 1]) / 4 for x in range(0, TARGET_W, 2))
+        top, bottom = plane[y * TARGET_W:(y + 1) * TARGET_W], plane[(y + 1) * TARGET_W:(y + 2) * TARGET_W]
+        out.extend([(a + b + c + d) / 4 for a, b, c, d in zip(top[::2], top[1::2], bottom[::2], bottom[1::2])])
     return out
 
 
 def masked_blur(lab: list, mask: list[float], coverage: list[float]) -> list[tuple[float, float, float]]:
     """Normalised blur of the Lab planes at 400 x 300 over the 0/1 mask of the 800 x 600 pixels only (a masked average, 6 px radius at 800 x 600);
     `coverage` is the blurred 2 x 2 mean of the same mask (`box_blur(_half(mask))`)."""
-    planes = [box_blur(_half([p[c] * m for p, m in zip(lab, mask)]), HALF_RADIUS, HALF_W, HALF_H) for c in range(3)]
+    planes = [box_blur(_half(list(map(mul, plane, mask))), HALF_RADIUS, HALF_W, HALF_H) for plane in zip(*lab)]
     return [(planes[0][i] / coverage[i], planes[1][i] / coverage[i], planes[2][i] / coverage[i]) if coverage[i] > 0 else (0.0, 0.0, 0.0) for i in range(HALF_W * HALF_H)]
 
 
@@ -326,6 +344,7 @@ def fit_material(original: "pngio.Image", result: "pngio.Image", screen: dict, c
             converged = True
             break
         out = bytearray(current.data)
+        fitted: dict[tuple[bytes, float], bytes] = {}  # by colour and weight: inside the material the weight is one number
         for y in range(current.h):
             row = min(TARGET_H - 1, y * TARGET_H // current.h) * TARGET_W
             for x in range(current.w):
@@ -333,9 +352,13 @@ def fit_material(original: "pngio.Image", result: "pngio.Image", screen: dict, c
                 if w < 0.02:
                     continue
                 i = (y * current.w + x) * 4
-                l, aa, bb = _pixel_lab(out[i], out[i + 1], out[i + 2])
-                k = 1 + w * (scale - 1)
-                out[i:i + 3] = bytes(_from_lab(max(0.0, min(100.0, l + w * shift)), aa * k, bb * k))
+                key = (bytes(out[i:i + 3]), w)
+                colour = fitted.get(key)
+                if colour is None:
+                    l, aa, bb = _pixel_lab(*key[0])
+                    k = 1 + w * (scale - 1)
+                    colour = fitted[key] = bytes(_from_lab(max(0.0, min(100.0, l + w * shift)), aa * k, bb * k))
+                out[i:i + 3] = colour
         current = pngio.Image(current.w, current.h, out)
     if not converged:  # measure what the last pass left
         after = tone_stats([v for i, v in enumerate(masked_blur(to_lab(reduce_to_800x600(current)), mask, coverage)) if i in cell_set])
