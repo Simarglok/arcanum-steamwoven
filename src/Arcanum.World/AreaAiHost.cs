@@ -5267,8 +5267,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // The NPC's build as the map data gives it: enough for readers of its target, life status and life state (no list applied).
     private SessionCritterCombat? RawBuild(string id) => id == Pc ? null : _scene.Combat.Build(_session, id).Combat is { } raw ? _session.WithNpcSector(raw) : null;
 
-    // ARC-MAGIC-027: the NPC's combat values under its effect list (speed, strength and the rest, resistances), for the readers of its combat values.
-    private SessionCritterCombat? Build(string id) => RawBuild(id) is { } combat ? _session.WithNpcEffects(combat) : null;
+    // ARC-MAGIC-027: the NPC's combat values under its effect list (speed, strength and the rest, resistances), for the readers of its combat values. ARC-AI-5508: a levelled follower's with its saved sheet's skills and level, as the session's own attack reads them.
+    private SessionCritterCombat? Build(string id) => RawBuild(id) is { } combat ? _session.Levelled(combat) : null;
 
     // ARC-SCRIPT-1773: the hero's conditions (stunned, blinded) as the session's life state has them, for the sight and hearing checks with the hero as the observer.
     private LifeState? HeroLifeState() => _session.QueryHeroLife()?.Record.State;

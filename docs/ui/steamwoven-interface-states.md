@@ -62,7 +62,10 @@ All from the ledger; one row each.
    cannot act is hidden (flag 8: not drawn and not hit) or, for text, drawn grey. With **two frames** the pointer shows frame 0
    (no hover look). With **one frame** every state shows frame 0. With **four frames** (the character sheet's plus and minus)
    frame 3 is never drawn.
-2. **Press and release** (GB3): a push button goes down on the press and acts on the release over it; a toggle flips on each
+2. **Press and release** (GB3): a push button goes down on the press and, when its handler tests state 1 (the bars' buttons,
+   Combine), acts on the release over it. The character sheet's plus, minus and tabs, the schematic page arrows and the scroll
+   arrows act on the press, and again more than 250 ms after the last one while held with the pointer over them ([CHW29](../research/ledger/character.md#character-sheet-original-look-arc-ui-075)); the pressed
+   frame stays through the repeats, with sound 3000 at each. A toggle flips on each
    press and stays on frame 1 even under the pointer. Sound 3000 on the press and 3001 on the release for the bars' buttons (GB6);
    the text-only menu buttons play 3027 / 3026 and have no art (GB7).
 3. **Pixel-exact hit test** (OF9): a transparent pixel of the stored frame is not a hit; the kit's plates must keep that shape.
@@ -84,9 +87,9 @@ The per-art rows (frame meaning, trigger, timing, windows, ledger rows) are in t
 
 | Class | Frames | What each frame is | What switches it | Timing | Examples (art id) | Ledger |
 | --- | --- | --- | --- | --- | --- | --- |
-| `BTN3` | 3 | 0 idle, 1 pressed, 2 hover | pointer press and over; the action runs on the release | none | top strip 169, 186, 187, 193, 194; bottom strip 470 to 473, 563; 32, 33, 202, 203, 823, 824; 321, 323; 297 end turn; 317, 318 scroll arrows; 302 to 313 sheet buttons; 676, 677 | OF9, GB3, GB4 |
+| `BTN3` | 3 | 0 idle, 1 pressed, 2 hover | pointer press and over; the action runs on the release, or on the press for the sheet's tabs 34 to 36 and 568, its group and discipline tabs 302 to 313 (a radio group, no repeat), the degree and spell + and − 647, 648 and the scroll arrows 317, 318, which repeat while held (CHW29) | none | top strip 169, 186, 187, 193, 194; bottom strip 470 to 473, 563; 32, 33, 202, 203, 823, 824; 321, 323; 297 end turn; 317, 318 scroll arrows; 302 to 313 sheet buttons; 676, 677 | OF9, GB3, GB4 |
 | `BTN2` | 2 | 0 idle, 1 pressed | pointer press | none | 137 (fate and sleep), 139 (compass button), 265 to 271 (logbook tabs), 340 `tiny_butt`, 811 to 813 (map buttons), 506, 508 (follower arrows), 355 to 369 (discipline tabs), 357 | OF9, GB4 |
-| `BTN4` | 4 | 0 idle, 1 pressed, 2 hover, 3 never drawn | pointer; the editor makes the four from frame 0 | none | 23, 24, 770, 771, 804, 805 | OF9 |
+| `BTN4` | 4 | 0 idle, 1 pressed, 2 hover, 3 never drawn | pointer; the editor makes the four from frame 0; 23 and 24 act on the press and repeat while held (CHW29) | none | 23, 24, 770, 771, 804, 805 | OF9 |
 | `BTN2T` | 2 | 0 up (info display on), 1 down (info display off) | a press flips it (sub-event 0 when it goes down sets the info display off, 1 when it comes up sets it on) | none | 747 `TextToggle` | MW25, GB3 |
 | `LIT` | 2 | 0 idle, 1 pressed (a lit art shows frame 0 under the pointer too) | the game lights it, a window open puts it out | none | 195, 558, 559, 560 (561 has one frame) | OF10, GB15 |
 | `TAB3` | 3 | 0 idle, 1 pressed, 2 hover; the selected college tab shows **frame 1** and never hover frame 2 (radio group, CHW26) | pointer; the selection | none | 11, 38, 44, 50, 56, 62, 68, 74, 80, 86, 92, 98, 104, 110, 116, 122 | OF9, CHW18, CHW26 |

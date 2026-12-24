@@ -33,7 +33,7 @@ internal static class AreaCharacterSheetArtViewProbes
     internal static (string Kind, int Index)? HoveredForSelfTest(this AreaCharacterSheetArtView self) => self._hovered is { } hit ? (hit.Kind.ToString(), hit.Index) : null;
 
     /// <summary>ARC-DEV-3749: the arts of the buttons the pointer lights and holds now (the native smoke).</summary>
-    internal static (int? Hovered, int? Held) PointerArtsForSelfTest(this AreaCharacterSheetArtView self) => (self._hovered is { } hit ? self.Place(hit).Art : null, self._pressed is { } held ? self.Place(held).Art : null);
+    internal static (int? Hovered, int? Held) PointerArtsForSelfTest(this AreaCharacterSheetArtView self) => (self._hovered is { } hit ? self.Place(hit).Art : null, self._press.Held is { } held ? self.Place(held).Art : null);
 
     /// <summary>ARC-UI-1195: the textures of the given art numbers that the sheet holds, every frame, with the art number of each (the native smoke).</summary>
     internal static IReadOnlyList<(int Art, HdInterfaceTexture Texture)> TexturesForSelfTest(this AreaCharacterSheetArtView self, IEnumerable<int> arts) =>
