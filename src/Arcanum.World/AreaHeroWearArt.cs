@@ -66,7 +66,7 @@ public static class AreaHeroWear
     public static EquipmentRefusal Refusal(GameSessionOwner session, SessionWearableItem wearable, EquipmentSlot slot, SessionWearArtCheck art)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var refusal = AreaInventoryHost.WearSlots(wearable).Contains(slot) ? session.QueryWearRefusal(wearable, slot, art) : EquipmentRefusal.WrongType;
+        var refusal = session.QueryWearRefusal(wearable, slot, art);
         session.NoteWearRefused(refusal);
         return refusal;
     }
