@@ -170,7 +170,7 @@ public partial class ViewerToolsApp
                 using var pointer = new BarSmokePointer(this, panel, button);
                 pointer.Hover();
                 pointer.Press();
-                rows.Add(await CaptureHeldButtonAsync("play", button.ToString(), AreaGameBarLayout.Buttons.First(spec => spec.Button == button).Art, rect.GetGlobalRect(), size, () => panel.FrameForSelfTest(button),
+                rows.Add(await CaptureHeldButtonAsync("play", button.ToString(), AreaGameBarLayout.Buttons.First(spec => spec.Button == button).Art, rect.GetGlobalRect(), size, () => panel.FrameForSelfTest(button), null,
                     () => LetGoAsync(button, pointer), frames, require));
             }
             WriteHeldButtons("play", size, step, rows);
@@ -188,22 +188,33 @@ public partial class ViewerToolsApp
     /// <summary>
     /// One button that a press holds down now: the crop of the rendered frame round it (pressed/WINDOW-WxH-BUTTON.png) and its row for pressed/WINDOW-WxH.json, the kit parts drawn there while it is held. <paramref name="place"/> is
     /// the art's rectangle in viewport px, <paramref name="shown"/> the frame the button shows (1 is Down, 0 idle), <paramref name="letGo"/> ends the press without activating anything.
+    /// <paramref name="pressAgain"/> repeats a press that goes through the window's GUI, whose engine can drop the hover at any frame (ARC-DEV-3371); null for one that does not.
     /// </summary>
-    private async Task<Dictionary<string, object>> CaptureHeldButtonAsync(string window, string button, int art, Rect2 place, Vector2I size, Func<int> shown, Func<Task> letGo, Func<int, Task> frames, Action<bool, string> require)
+    private async Task<Dictionary<string, object>> CaptureHeldButtonAsync(string window, string button, int art, Rect2 place, Vector2I size, Func<int> shown, Action? pressAgain, Func<Task> letGo, Func<int, Task> frames, Action<bool, string> require)
     {
         var tag = $"centring pressed {window} {size.X}x{size.Y}";
-        await HoldDownAsync(frames);
-        using var shot = GetViewport().GetTexture().GetImage();
+        Image shot;
+        List<(UiElementSource Source, string Label, Rect2 Rect, Vector2 Shift)> kit;
+        for (var attempt = 1; ; attempt++)
+        {
+            await HoldDownAsync(frames);
+            shot = GetViewport().GetTexture().GetImage();
+            ShowSourceOverlay(true);
+            require(_sourceOverlay is not null, $"[{tag}] the source overlay needs the HD option");
+            var layer = _sourceOverlay!;
+            for (long until = 0; layer.ReadingsForSelfTest < 2 && SmokeWaiting(ref until);) await frames(1);
+            require(layer.ReadingsForSelfTest >= 2, $"[{tag}] the overlay read the tree");
+            kit = [.. layer.UnroundedForSelfTest().Where(e => e.Source == UiElementSource.Kit && e.Rect.HasPoint(place.GetCenter()) && e.Rect.Size.X < 3 * place.Size.X)];
+            ShowSourceOverlay(false);
+            // Read after the picture and the parts: still held, so both are of the pressed state (a lost focus or hover lets a held button go).
+            if (shown() == 1 || pressAgain is null || attempt == 3) break;
+            GD.Print($"ARC-UI-5553 {tag} {button} lost its press, pressed again");
+            shot.Dispose();
+            pressAgain();
+        }
+        using var picturedFrame = shot;
         require(new Vector2I(shot.GetWidth(), shot.GetHeight()) == size, $"[{tag}] the frame is {size}, got {shot.GetWidth()}x{shot.GetHeight()}");
-        // Read after the picture: still held, so the picture is of the pressed state (a lost focus lets a held button go).
         require(shown() == 1, $"[{tag}] {button} shows its pressed frame while it is held, got {shown()}");
-        ShowSourceOverlay(true);
-        require(_sourceOverlay is not null, $"[{tag}] the source overlay needs the HD option");
-        var layer = _sourceOverlay!;
-        for (long until = 0; layer.ReadingsForSelfTest < 2 && SmokeWaiting(ref until);) await frames(1);
-        require(layer.ReadingsForSelfTest >= 2, $"[{tag}] the overlay read the tree");
-        var kit = layer.UnroundedForSelfTest().Where(e => e.Source == UiElementSource.Kit && e.Rect.HasPoint(place.GetCenter()) && e.Rect.Size.X < 3 * place.Size.X).ToList();
-        ShowSourceOverlay(false);
         await letGo();
         require(shown() == 0, $"[{tag}] {button} is idle again after it is let go, got {shown()}");
         var crop = new Rect2I((Vector2I)place.Position, (Vector2I)place.Size).Grow((int)(place.Size.X * 0.6f)).Intersection(new Rect2I(Vector2I.Zero, size));
@@ -243,9 +254,9 @@ public partial class ViewerToolsApp
             {
                 var (art, x, y) = AreaNewCharacterArtLayout.Button(button);
                 var place = view.GetGlobalTransform() * new Rect2(x, y, 61, 61);
-                Point(place.GetCenter());
-                Button(place.GetCenter(), true);
-                rows.Add(await CaptureHeldButtonAsync("new-character", art == AreaPremadeBrowserArtLayout.BackArt ? "Back" : "Next", art, place, size, () => view.Frame(button), async () =>
+                void Press() { Point(place.GetCenter()); Button(place.GetCenter(), true); }
+                Press();
+                rows.Add(await CaptureHeldButtonAsync("new-character", art == AreaPremadeBrowserArtLayout.BackArt ? "Back" : "Next", art, place, size, () => view.Frame(button), Press, async () =>
                 {
                     Point(away);
                     Button(away, false);

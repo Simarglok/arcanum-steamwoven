@@ -7,7 +7,7 @@ bottom strip's four, arts 470 to 473) down and the new character screen's two (B
   has too little contrast to be read finer); the ring is fitted by `tab_render_check.register` on its opaque pixels outside the face's disc (the bars lay the face over the ring's inner edge). So both are where they really stand, not where the layout puts them. A face that does not look pressed in the picture, or fits it no better without the `_pressed` layer, is a failure, not a figure;
 * the dome is the one the ring rows use (`centring_check._face_fit` of the plate), moved by what the `_pressed` layer moves the face's outline (its alpha circle). The light of a pressed ball changes (dark upper left, lit brass lower right), so
   `visible_dome` cannot be read on the pressed face itself: it follows the light by 0.6 unit while the ball stands still;
-* Back and Next have no layers: each state is a whole face, so the pressed face alone is compared with the picture, and the dome is also moved by what the face is painted off the original's pressed face inside the outline (`PRESSED_FACE`);
+* Back and Next have no layers: each state is a whole face, so the pressed face alone is compared with the picture, and the dome is moved by what the painted face stands off the original's pressed face in the art (`PRESSED_FACE`), not by the outline;
   their face is placed finer than a px, and the button's soft shadow, which lies over the ring, is taken off the picture before the ring is found (`_unshaded`);
 * the row is the ring's opening (`centring_check.opening`) minus that dome, under the ring rows' limit (`LIMIT` units, or half a device pixel an axis: the pixel grid).
 """
@@ -99,14 +99,14 @@ def _measure(entry: dict, picture: np.ndarray, folder: Path, plate: socket_check
         raise error(f"dome unreadable: {plate.name}")
     centre = rect.x + before[0] / face.shape[1] * rect.w, rect.y + before[1] / face.shape[0] * rect.h
     radius = before[2] / face.shape[1] * rect.w
-    painted = (0.0, 0.0)                            # px of the texture: how far the pressed face is painted off its place inside the plate's outline
+    moved = after[0] - before[0], after[1] - before[1]      # px of the texture: how far the pressed look moves the dome
     if plate.art in PRESSED_FACE:
         scale, wanted = face.shape[1] / plate.units[0], PRESSED_FACE[plate.art]
         try:
             x, y, _, _ = big_button_kit.face_circle(_image(over), scale, (before[0] / scale, before[1] / scale))
         except big_button_kit.BigButtonError as failure:
             raise error(f"painted face unreadable: {down}: {failure}") from failure
-        painted = (x - wanted[0]) * scale, (y - wanted[1]) * scale
+        moved = (x - wanted[0]) * scale, (y - wanted[1]) * scale
 
     ys, xs = np.mgrid[0:picture.shape[0], 0:picture.shape[1]]
     seen = inside((xs + 0.5 + ox - rect.x) / rect.w, (ys + 0.5 + oy - rect.y) / rect.h)
@@ -141,7 +141,7 @@ def _measure(entry: dict, picture: np.ndarray, folder: Path, plate: socket_check
     if ring_found.error > tab_render_check.ERROR_LIMIT:
         raise error(f"{ring_name} does not look like this kit's in the picture (mean difference {ring_found.error:.1f}, limit {tab_render_check.ERROR_LIMIT})")
     found = rect.x - ox + dx, rect.y - oy + dy
-    dome_at = found[0] + (dome[0] + after[0] - before[0] + painted[0]) / face.shape[1] * rect.w, found[1] + (dome[1] + after[1] - before[1] + painted[1]) / face.shape[0] * rect.h
+    dome_at = found[0] + (dome[0] + moved[0]) / face.shape[1] * rect.w, found[1] + (dome[1] + moved[1]) / face.shape[0] * rect.h
     px = ring_found.x + hole[0] * ring_rect.w - dome_at[0], ring_found.y + hole[1] * ring_rect.h - dome_at[1]
     per_unit = units[plate.name].w / plate.units[0], units[plate.name].h / plate.units[1]
     return (px[0] / per_unit[0], px[1] / per_unit[1]), px

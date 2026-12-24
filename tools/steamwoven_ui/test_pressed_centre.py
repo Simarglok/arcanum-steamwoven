@@ -158,9 +158,9 @@ class MenuButtonTests(unittest.TestCase):
         colours[(abs(xs - 28) < 8) & (abs(ys - 27) < 3)] = (190, 30, 20)
         return layer(colours, (28.0 - np.hypot(xs - 28.5, ys - 28.05)) * self.UNIT + 0.5)
 
-    def measure(self, painted=(28.44, 27.86), move=(0, 0), shown="_pressed", label="plate.backbut_pressed"):
+    def measure(self, painted=(28.44, 27.86), move=(0, 0), roll=0, shown="_pressed", label="plate.backbut_pressed"):
         from tools.steamwoven_ui import pressed_centre, tab_render_check as t
-        faces = {"": self.face((70, 72, 30), (28.5, 28.05)), "_pressed": self.face((45, 40, 22), painted)}
+        faces = {"": self.face((70, 72, 30), (28.5, 28.05)), "_pressed": np.roll(self.face((45, 40, 22), painted), roll, axis=1)}
         ys, xs = np.mgrid[0:self.RING_SIDE, 0:self.RING_SIDE] + 0.5
         # The ring's opening stands on the socket: the button's corner is (29, 30) px in the ring's rectangle, so the opening's middle is (86, 86.1).
         r = np.hypot(xs - 86.0, ys - 86.1)
@@ -205,6 +205,11 @@ class MenuButtonTests(unittest.TestCase):
         base, found = self.measure(), self.measure(painted=(28.94, 27.86))
         self.assertFalse(found.passed)
         self.assertAlmostEqual(-0.5, found.offset[0] - base.offset[0], delta=0.1)
+
+    def test_a_face_that_moves_with_its_outline_is_counted_once(self):
+        base, found = self.measure(), self.measure(roll=1)
+        self.assertAlmostEqual(-1, found.pixels[0] - base.pixels[0], delta=0.1)
+        self.assertFalse(self.measure(roll=1, move=(-1.8, 0)).passed)
 
     def test_the_idle_face_is_not_taken_for_the_pressed_one(self):
         self.assertFalse(self.measure(shown="").passed)
