@@ -408,7 +408,7 @@ public partial class TerrainViewerApp
             case AreaMenuCommandKind.OpenShop:
                 // ARC-UI-036: the editor's Accept opens window 15, whose refresh makes the kit (0x545E80 → 0x460FF0, OS2, OS3).
                 if (_mainMenu.Editor is not { } shopEditor) { _mainMenu.Notice = "the opening shop cannot open: the character editor is gone"; break; }
-                if (AreaOpeningKit.Make(shopEditor, out var kitRefused) is { } kit)
+                if (AreaOpeningKit.Make(shopEditor, out var kitRefused, CritterArtFileExists) is { } kit)
                 {
                     _mainMenu.OpenShop(kit);
                     GD.Print($"ARC-UI-036 shop open background={kit.Background} gold={kit.Gold} items={string.Join(",", kit.Items)} kit={kit.Kit.Count} "
@@ -506,7 +506,7 @@ public partial class TerrainViewerApp
         // and teleports the PC from the shop map to the start map's tile (0x5412E0, OS5).
         if (creation?.Shop is { Owner: not null } shop)
         {
-            if (shop.Start(hero.KitWear ?? [], new(recipe.RuntimeMap), new(checked((int)recipe.Spawn.X), checked((int)recipe.Spawn.Y))) is { } shopRefused)
+            if (shop.Start(hero.KitWear ?? [], new(recipe.RuntimeMap), new(checked((int)recipe.Spawn.X), checked((int)recipe.Spawn.Y)), CritterArtFileExists) is { } shopRefused)
                 return ShopRefused(shopRefused);
             owner = shop.Take();
             fromShop = true;
@@ -514,7 +514,7 @@ public partial class TerrainViewerApp
         else
         {
             var created = AreaTransitionCoordinator.CreateSession(recipe.Clock, Guid.NewGuid(), recipe.Module, recipe.Spawn, recipe.RuntimeMap, hero, recipe.Reputations,
-                NewSessionSeed(), NewSessionThrowsGamblingRoll());
+                NewSessionSeed(), NewSessionThrowsGamblingRoll(), CritterArtFileExists);
             if (created.Owner is not { } made) return $"new game refused: the session was not created ({created.Failure})";
             owner = made;
             // ARC-UI-030: the background the window set, with its effect, as the original's background buttons set it on the PC.
@@ -524,7 +524,7 @@ public partial class TerrainViewerApp
                 return "new game refused: " + backgroundRefused;
             }
             // ARC-UI-036: then the start's best weapon and body armour (0x5412E0, OS5).
-            if (creation is not null && AreaNewCharacter.WieldStart(owner, hero.KitWear ?? []) is { } wieldRefused)
+            if (creation is not null && AreaNewCharacter.WieldStart(owner, hero.KitWear ?? [], artExists: CritterArtFileExists) is { } wieldRefused)
             {
                 owner.Dispose();
                 return "new game refused: " + wieldRefused;

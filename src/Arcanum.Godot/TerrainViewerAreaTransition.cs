@@ -105,7 +105,7 @@ public partial class TerrainViewerApp
             lap.Step("session");
             GD.Print($"ARC-WORLD-044 reputations status={reputations.Status} detail={reputations.Detail}");
             var created = AreaTransitionCoordinator.CreateSession(clock!.Value, Guid.NewGuid(), new Guid(header), area.Plan.Chart.ToWorld(area.Plan.Chart.Spawn), area.Snapshot.RuntimeMap,
-                result.Hero, reputations.Catalog, NewSessionSeed(), NewSessionThrowsGamblingRoll());
+                result.Hero, reputations.Catalog, NewSessionSeed(), NewSessionThrowsGamblingRoll(), CritterArtFileExists);
             _areaSession = created.Owner ?? throw new InvalidOperationException("AREA_SESSION_" + created.Failure);
             AttachAreaEncumbranceEffect();
             AttachAreaDyingScript(); AttachAreaHeroGround();

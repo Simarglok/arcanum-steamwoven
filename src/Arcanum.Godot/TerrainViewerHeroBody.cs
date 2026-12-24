@@ -42,7 +42,7 @@ public partial class TerrainViewerApp
         var worn = session.QueryEquipment().Worn;
         var dressed = bare.Wearing(WornUseArt(session, worn, EquipmentSlot.Armor)) is { } armour && !_heroBodyFailures.ContainsKey(armour) ? armour : bare;
         if (ArmedBody(session, worn, dressed) is not { } armed) return dressed;
-        // A weapon and shield pair without its ARTs (the session's wear check does not test the art, WA8) still shows the weapon.
+        // A weapon and shield pair without its ARTs (worn in a save from before the wear check tested the art, WA8) still shows the weapon.
         return !_heroBodyFailures.ContainsKey(armed) ? armed : !_heroBodyFailures.ContainsKey(armed with { Shield = 0 }) ? armed with { Shield = 0 } : dressed;
     }
 
@@ -73,6 +73,21 @@ public partial class TerrainViewerApp
         use = _inventoryHost?.Wearable(session, item.Entity, _areaKitWear)?.UseArt;
         if (use is not null) _bodyArmorUseArts[item.Entity] = use;
         return use;
+    }
+
+    /// <summary>ARC-RENDER-5131, ARC-RENDER-5417: whether the file of a critter art id is in the game's content; yes while no content is open.</summary>
+    private bool CritterArtFileExists(uint art) => ExtraArt()?.CritterArtExists(art) ?? true;
+
+    /// <summary>ARC-RENDER-5417 (ledger BA6, WA8): the wear check's art test for a wear of the hero's now.</summary>
+    private SessionWearArtCheck HeroWearArt(GameSessionOwner session) =>
+        AreaHeroWearArt.Wear(session, entity => _inventoryHost?.Wearable(session, entity, _areaKitWear), CritterArtFileExists);
+
+    /// <summary>ARC-RENDER-5417 (IW3, 0x4673F0): a wear the player asked for, its refusal shown in the message window.</summary>
+    private EquipmentMutationResult HeroWear(GameSessionOwner session, string item, EquipmentSlot slot, SessionWearableItem wearable, ISessionItemTriggers? triggers)
+    {
+        var result = session.Equip(session.Version, item, slot, wearable, HeroWearArt(session), _inventoryHost!.InsertCheck, _inventoryHost.ItemScripts(session), triggers);
+        if (result.Failure == GameSessionFailure.WearRefused) session.NoteWearRefused(result.Refusal);
+        return result;
     }
 
     private protected void SyncHeroBody()

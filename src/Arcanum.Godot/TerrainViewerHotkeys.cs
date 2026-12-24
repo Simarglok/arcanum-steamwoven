@@ -191,7 +191,7 @@ public partial class TerrainViewerApp
     {
         if (WornSlotOf(session, item) == slot) return null;
         if (_inventoryHost?.Wearable(session, item, _areaKitWear) is not { } wearable) return $"{item} has no wear values here";
-        var result = session.Equip(session.Version, item, slot, wearable, (_, _) => true, _inventoryHost.InsertCheck, _inventoryHost.ItemScripts(session), ItemTriggersNow());
+        var result = HeroWear(session, item, slot, wearable, ItemTriggersNow());
         return result.Disposition == GameSessionDisposition.Rejected ? $"not worn: {result.Failure} {result.Refusal}" : null;
     }
 

@@ -27,8 +27,13 @@ public partial class TerrainViewerApp
         if (_inventoryHost.HolderItemWearable(session, item, itemKind) is not { } wearable || !AreaInventoryHost.WearSlots(wearable).Contains(slot))
         { GD.Print($"ARC-UI-1925 take-wear item={item} slot={slot} refused by the wear test"); RenderHeroDollMove(holder, Back("cannot be worn there")); return; }
         // The wear rules (two-handed weapon against a shield, race and gender of an armour) refuse before anything moves, as the original's wear test does.
-        if (session.QueryWearRefusal(wearable, slot) is var refusal and not EquipmentRefusal.None)
-        { GD.Print($"ARC-UI-1925 take-wear item={item} slot={slot} refused by the wear rules: {refusal}"); RenderHeroDollMove(holder, Back($"cannot be worn: {refusal}")); return; }
+        if (session.QueryWearRefusal(wearable, slot, HeroWearArt(session)) is var refusal and not EquipmentRefusal.None)
+        {
+            session.NoteWearRefused(refusal);
+            GD.Print($"ARC-UI-1925 take-wear item={item} slot={slot} refused by the wear rules: {refusal}");
+            RenderHeroDollMove(holder, Back($"cannot be worn: {refusal}"));
+            return;
+        }
         var occupied = session.QueryEquipment().Worn.Any(entry => entry.Slot == slot);
         if (holder == _pickPocketVictim)
         {
@@ -54,7 +59,7 @@ public partial class TerrainViewerApp
     private protected (EquipmentMutationResult? Result, string Message) WearHeroItem(GameSessionOwner session, string item, EquipmentSlot slot, string name)
     {
         if (_inventoryHost!.Wearable(session, item, _areaKitWear) is not { } wearable) return (null, $"not worn: {name} has no wear values here");
-        var result = session.Equip(session.Version, item, slot, wearable, (_, _) => true, _inventoryHost.InsertCheck, _inventoryHost.ItemScripts(session), ItemTriggersNow());
+        var result = HeroWear(session, item, slot, wearable, ItemTriggersNow());
         GD.Print($"ARC-UI-1925 wear item={item} slot={slot} disposition={result.Disposition} failure={result.Failure} refusal={result.Refusal} displaced={result.Displaced ?? "-"}");
         return (result, AreaInventoryHost.WearText(result, name, slot, false, entity => _inventoryHost.ItemName(session, entity, _hoverNames?.Catalog)));
     }
@@ -106,7 +111,9 @@ public partial class TerrainViewerApp
             var kind = InventoryItemKind(session, item);
             var wearable = kind is { } itemKind ? _inventoryHost.HolderItemWearable(session, item, itemKind) : null;
             var occupied = session.QueryEquipment().Worn.Any(entry => entry.Slot == slot);
-            var refusal = wearable is not null && AreaInventoryHost.WearSlots(wearable).Contains(slot) ? session.QueryWearRefusal(wearable, slot) : EquipmentRefusal.NotWieldable;
+            var fits = wearable is not null && AreaInventoryHost.WearSlots(wearable).Contains(slot);
+            var refusal = fits ? session.QueryWearRefusal(wearable!, slot, HeroWearArt(session)) : EquipmentRefusal.NotWieldable;
+            if (fits) session.NoteWearRefused(refusal);
             if (kind is null or { Type: SessionItemType.Gold or SessionItemType.Ammo } || wearable is null || refusal != EquipmentRefusal.None || occupied)
             {
                 GD.Print($"ARC-UI-1925 barter buy-wear item={item} slot={slot} put back (wearable={wearable is not null} refusal={refusal} occupied={occupied})");

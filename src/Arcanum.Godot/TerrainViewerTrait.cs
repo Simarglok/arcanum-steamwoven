@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
     /// <summary>The frame's equipment steps of the hero's monster body (before the hero's body is chosen, so the drawn body sees the worn items of that frame).</summary>
     private void DrainTraitEquipment()
     {
-        _traitEquipment.Drain(_areaSession, _inventoryHost, _areaKitWear, ShowEquipBest, line => GD.Print(line));
+        _traitEquipment.Drain(_areaSession, _inventoryHost, _areaKitWear, ShowEquipBest, line => GD.Print(line), CritterArtFileExists);
         // ARC-MAGIC-046: a transformed NPC's body (or its restore) reaches the canvas at once; the record is already in the session when the cast host's line is flushed.
         // This is cosmetic: a frame that cannot build it logs and goes on, it does not fail the world frame.
         try { if (SyncTraitBodies()) PublishWorldSelection(); }
