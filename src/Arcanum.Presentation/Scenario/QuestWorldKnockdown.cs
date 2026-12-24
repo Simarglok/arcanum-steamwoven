@@ -41,7 +41,7 @@ public sealed partial class QuestWorld
         WireFidgets();
     }
 
-    private static DatArchive ArtArchive(string path) => DatArchive.Open(path, new DatReaderOptions { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 });
+    private static DatArchive ArtArchive(string path) => DatArchive.Open(path, AreaArtArchives.Options);
 
     private HeroBodyLoad OwnArts(HeroBody body)
     {
