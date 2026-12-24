@@ -16,7 +16,7 @@ For one drawn part and state:
 Rings over buttons (#4295): a hardware layer drawn over a round button is no socketed part, so it is measured on its own. For each ring layer of `RINGS` in the capture the opening (the enclosed transparent pocket of its baked master) is placed
 in the layer's draw rectangle and compared with the centre of the button the original draws there (`RINGS` names its arts) and with that art's socket (`socket_check`'s, the circle centre plus the plate's shift); the offset is in original units and
 in device px. A layer is whole device pixels, so a ring is failed when its offset is above `LIMIT` units AND above half a device pixel (plus `GRID_SLACK_PX`) on either axis (`GRID_PX`; the recorded exception of TRD SWI-VER-10, ARC-UI-4226): inside half a pixel the row
-reads `grid`. Lens rings (`LENS_RINGS`) have no button; the table counts them. A ring with no button in reach is failed.
+reads `grid`. An offset that is the same in units at all of `SIZES` is no rounding and fails (`mark_constant`, ARC-UI-5539). The cycle ring is read by the middle of its brass band (`BAND_RINGS`). Lens rings (`LENS_RINGS`) have no button; the table counts them. A ring with no button in reach is failed.
 
 The character sheet's tab plates (`TAB_PLATES`, arts 34 to 36, ARC-UI-4853) are measured against the socket of the ring in art 22 (the art's middle plus `TAB_SOCKET_SHIFT`), by the dome the eye sees: the idle face's `visible_dome` in every state (the dark disc rule;
 the hover and pressed layers only add a glow). Three sizes are read (`SIZES`).
@@ -46,7 +46,7 @@ import json
 import math
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -76,6 +76,11 @@ RINGS = {"hardware.hud_ring": (470, 471, 472, 473), "hardware.hud_top_ring": (13
 # ARC-UI-4488: the ring of the character sheet's tabs is lit from the upper left like the original's, so its lower right brass is dark (red 60 to 80 where the other rings' lowest is above 80): its inner edge is read by the half-rise of each ray's own
 # brightness, not by a fixed brass colour, and it has no fallback to the pocket's centre.
 RELATIVE_RINGS = frozenset({"hardware.sheet_tab_ring"})
+# ARC-UI-5539: the cycle ring is a full round band lit from the upper left. Its lit inner lip starts at the opening's edge there and its dark one about 0.6 unit further out at the lower right, so any reading of the inner edge alone stands 0.2 unit right
+# and down (the original's own socket, which is concentric with its dome, reads +0.16, +0.33 the same way). Light moves the two edges of the band apart, a brass off its place moves them together: the middle of both edges is read (`band_middle`).
+BAND_RINGS = frozenset({"hardware.cycle_ring"})
+BAND_CUT = 0.3           # share of a ray's brightest brass where the band ends: low, so near the metal's own edge and not its lit ridge (0.25 to 0.35 agree within 0.07 unit on the master, the half cut follows the ridge towards the light)
+BAND_MIN_PEAK = 40.0     # luma: a ray whose brightest sample is darker has no brass
 # ARC-UI-5018: screens named as not drawing a ring over buttons of its group: {(window, art): reason}. The new character screen's cycle buttons (757, 758) stand in the sockets that the original's backdrop (art 765) paints; the kit has no
 # `backdrop.createcharacterbase` master yet (status planned), so the viewer draws art 765 with its sockets, and a `hardware.cycle_ring` over them would show a second ring. The capture's kit run stands a flat piece in for the missing backdrop, so it holds the buttons and no socket.
 _NEWCHAR_NO_RING = "the screen's sockets are the original backdrop's (art 765 paints each; the kit has no backdrop.createcharacterbase master yet), so no ring part is drawn"
@@ -152,6 +157,7 @@ class RingRow:
     count: int = 1
     state: str = ""                           # the plate state whose dome the offset is measured to ("" : the button's rectangle, no plate to measure)
     named: bool = False                       # the screen is named as not drawing this ring (`NO_RING_SCREENS`); `note` holds the reason
+    constant: bool = False                    # the same offset in units at every size (`mark_constant`): not the pixel grid's
 
     @property
     def distance(self) -> float:
@@ -160,7 +166,7 @@ class RingRow:
     @property
     def grid(self) -> bool:
         """Over the limit but inside half a device pixel on each axis: the pixel grid's residual (the recorded exception)."""
-        return self.pixels is not None and self.distance > LIMIT and max(abs(self.pixels[0]), abs(self.pixels[1])) <= GRID_PX + GRID_SLACK_PX
+        return not self.constant and self.pixels is not None and self.distance > LIMIT and max(abs(self.pixels[0]), abs(self.pixels[1])) <= GRID_PX + GRID_SLACK_PX
 
     @property
     def passed(self) -> bool:
@@ -245,8 +251,8 @@ def measure(part: socket_check.Socketed, image: pngio.Image, kit: Rect, original
             ((centred[0] - socket[0]) / ppu[0], (centred[1] - socket[1]) / ppu[1]))
 
 
-def opening(image: pngio.Image, strict: bool = False, relative: bool = False) -> tuple[float, float] | None:
-    """The centre of the ring's opening as fractions of the image: the centroid of the transparent pixels the border cannot reach (the enclosed pocket). None when there is no such pocket. `strict` (the rings over a dark-disc plate, #4390): None also when the brass edge cannot be read, instead of the pocket's centre."""
+def opening(image: pngio.Image, strict: bool = False, relative: bool = False, band: bool = False) -> tuple[float, float] | None:
+    """The centre of the ring's opening as fractions of the image: the centroid of the transparent pixels the border cannot reach (the enclosed pocket). None when there is no such pocket. `strict` (the rings over a dark-disc plate, #4390): None also when the brass edge cannot be read, instead of the pocket's centre. `band` (`BAND_RINGS`): the middle of the brass band's two edges, None when they cannot be read."""
     w, h = image.w, image.h
     alpha = image.data[3::4]
     reached = bytearray(w * h)
@@ -269,8 +275,11 @@ def opening(image: pngio.Image, strict: bool = False, relative: bool = False) ->
     seed = (fit[0], fit[1]) if fit else (sum(i % w for i in pocket) / len(pocket) + 0.5, sum(i // w for i in pocket) / len(pocket) + 0.5)
     # What the eye reads as the opening is the inner edge of the brass: the dark shadow inside it merges with the dome, and a ring's shadow can be lopsided (the top strip's is 2.4 px thick at the top and 1.2 at the bottom
     # at 108 px: the pocket's centre stands 0.4 unit below the brass's, #4390). Where the brass edge can be read the circle fitted to it is the opening; otherwise the pocket's.
-    brass = relative_inner_fit(image, seed) if relative else brass_inner_fit(image, seed)
-    if (strict or relative) and not brass:
+    if band:
+        brass = band_middle(image, seed, fit[2]) if fit else None
+    else:
+        brass = relative_inner_fit(image, seed) if relative else brass_inner_fit(image, seed)
+    if (strict or relative or band) and not brass:
         return None
     centre = brass[:2] if brass else seed
     return centre[0] / w, centre[1] / h
@@ -328,6 +337,39 @@ def relative_inner_fit(image: pngio.Image, seed: tuple[float, float], reach: flo
         if edge is not None and peak >= 40:
             points.append((seed[0] + edge * cos, seed[1] + edge * sin))
     return circle_fit(points) if len(points) >= 180 else None
+
+
+def band_middle(image: pngio.Image, seed: tuple[float, float], radius: float) -> tuple[float, float] | None:
+    """ARC-UI-5539: the middle (x, y) of the centres of the two circles fitted to the inner and the outer edge of the brass band round a pocket of `radius` px. On 240 rays from `seed` the alpha-weighted luma is read from inside the pocket to the picture's
+    edge, and the band is the run round its brightest sample that stays above `BAND_CUT` of it. None when a ray has no brass or its band has no end inside the picture (a ring off by that much is not measured, and fails)."""
+    w, h, data = image.w, image.h, image.data
+    luma = [data[i + 3] * (299 * data[i] + 587 * data[i + 1] + 114 * data[i + 2]) / 255000.0 for i in range(0, w * h * 4, 4)]
+
+    def at(x: float, y: float) -> float:
+        x, y = x - 0.5, y - 0.5
+        x0, y0 = math.floor(x), math.floor(y)
+        fx, fy = x - x0, y - y0
+        return sum(k * luma[yy * w + xx] for xx, yy, k in ((x0, y0, (1 - fx) * (1 - fy)), (x0 + 1, y0, fx * (1 - fy)), (x0, y0 + 1, (1 - fx) * fy), (x0 + 1, y0 + 1, fx * fy)) if 0 <= xx < w and 0 <= yy < h)
+
+    step = radius / 200.0
+    radii = [0.85 * radius + step * i for i in range(int((min(w, h) / 2 - 0.85 * radius) / step) + 1)]
+    inner, outer = [], []
+    for k in range(240):
+        cos, sin = math.cos(k * math.tau / 240), math.sin(k * math.tau / 240)
+        values = [at(seed[0] + r * cos, seed[1] + r * sin) for r in radii]
+        peak = max(values)
+        cut = BAND_CUT * peak
+        lo = hi = values.index(peak)
+        while lo > 0 and values[lo] >= cut:
+            lo -= 1
+        while hi < len(values) - 1 and values[hi] >= cut:
+            hi += 1
+        if peak < BAND_MIN_PEAK or values[lo] >= cut or values[hi] >= cut:
+            return None
+        for points, r in ((inner, radii[lo]), (outer, radii[hi])):
+            points.append((seed[0] + r * cos, seed[1] + r * sin))
+    a, b = circle_fit(inner), circle_fit(outer)
+    return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) if a and b else None
 
 
 def circle_fit(points: list[tuple[float, float]]) -> tuple[float, float, float] | None:
@@ -436,11 +478,11 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
         if key0 not in openings:
             path = kit_root / capture["step"] / f"{name}.png"
             try:
-                openings[key0] = opening(pngio.read(path), name in STRICT_RINGS, name in RELATIVE_RINGS) if path.is_file() else f"{path.name} is not in {capture['step']}"
+                openings[key0] = opening(pngio.read(path), name in STRICT_RINGS, name in RELATIVE_RINGS, name in BAND_RINGS) if path.is_file() else f"{path.name} is not in {capture['step']}"
             except (OSError, pngio.PngError) as error:
                 openings[key0] = f"{path.name} cannot be read: {error}"
             if openings[key0] is None:
-                openings[key0] = f"{name} opening unreadable: " + ("no brass inner edge or no enclosed pocket" if name in STRICT_RINGS else "no enclosed opening")
+                openings[key0] = f"{name} opening unreadable: " + ("no brass inner edge or no enclosed pocket" if name in STRICT_RINGS else "no enclosed pocket or no brass band with two edges" if name in BAND_RINGS else "no enclosed opening")
         found = openings[key0]
         rect = _rect(element)
         if isinstance(found, str):
@@ -626,7 +668,22 @@ def check_rings(captures: Path, kit_root: Path, parts: dict[str, socket_check.So
         capture = load(path)
         rows += ring_rows(capture, kit_root, parts, openings)
         lens += lens_rings(capture)
-    return sorted(rows, key=lambda r: (r.window, r.part, r.art, r.size)), lens
+    return sorted(mark_constant(rows), key=lambda r: (r.window, r.part, r.art, r.size)), lens
+
+
+def mark_constant(rows: list[RingRow]) -> list[RingRow]:
+    """ARC-UI-5539: a ring that reads `grid` at every one of `SIZES` with the same offset in units (each within `LIMIT` of their mean) is off its button by itself: rounding to device pixels gives another offset at each scale. Its rows are marked `constant` and fail."""
+    groups: dict[tuple, list[RingRow]] = {}
+    for row in rows:
+        groups.setdefault((row.window, row.part, row.art), []).append(row)
+    marked = {}
+    for key, group in groups.items():
+        if {r.size for r in group} < set(SIZES) or not all(r.grid for r in group):
+            continue
+        mean = tuple(sum(r.offset[axis] for r in group) / len(group) for axis in (0, 1))
+        if all(math.dist(r.offset, mean) <= LIMIT for r in group):
+            marked[key] = f"the same offset at every size (mean {mean[0]:+.3f}, {mean[1]:+.3f} units), not the pixel grid's"
+    return [replace(r, constant=True, note=marked[r.window, r.part, r.art]) if (r.window, r.part, r.art) in marked else r for r in rows]
 
 
 CYCLE_DARK = 90        # luma (Rec. 709): the dome's body is darker than this in every state (62 splits the body in the lit states), the brass round it is not
