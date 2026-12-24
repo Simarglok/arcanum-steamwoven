@@ -527,8 +527,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public static string EntityId(AreaObjectRecord row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        // ARC-TECHNOLOGY-5459: a laid trap marker's key carries its whole session entity (it is no oid: entity).
-        if (row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.MarkerSource) return row.Key.ObjectIdSha256;
+        // ARC-TECHNOLOGY-5459, ARC-MAGIC-5489: the key of a laid trap marker or a created scenery carries its whole session entity (it is no oid: entity).
+        if (row.Key.SourceSha256 is Arcanum.Data.Objects.CreatedObjectRows.MarkerSource or Arcanum.Data.Objects.CreatedObjectRows.ScenerySource) return row.Key.ObjectIdSha256;
         // A static row without a sector is not a use site here (the transfers match statics by sector and ordinal).
         return row.Key.Kind == AreaSourceKind.Static && row.Key.Sector is { } sector ? $"sector:{sector}:{row.Key.SourceIndex}" : AreaConversationState.EntityId(row);
     }
@@ -2557,8 +2557,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     }
 
     /// <summary>
-    /// ARC-SKILLS-1156 (ledger TT5): a new item of the prototype <paramref name="prototype"/> (a script's create-object number, as a disarmed trap's device
-    /// is named) in the hero's pack (<see cref="GameSessionOwner.CreateItemForHero"/>), with its prototype's weight and scripts. Null when the world has
+    /// ARC-SKILLS-1156 (ledger TT5): a new item of the basic prototype <paramref name="prototype"/> (a script's create-object number, as a disarmed trap's device
+    /// is named; the world's item lookup adds the 20 of the file, <see cref="AreaPrototypeItems.ScriptItem"/>) in the hero's pack (<see cref="GameSessionOwner.CreateItemForHero"/>), with its prototype's weight, scripts and ammunition facts. Null when the world has
     /// no item data for the number.
     /// </summary>
     public InventoryMutationResult? GiveHeroPrototypeItem(int prototype, SessionInsertCheck insertCheck)
@@ -2567,7 +2567,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _session.AttachItemWeights(number => _world.Item(number - AreaPrototypeItems.PrototypeOffset)?.Weight);
         _session.AttachItemScripts(number => _world.Item(number - AreaPrototypeItems.PrototypeOffset)?.Scripts);
         _session.AttachItemNoDrop(number => _world.Item(number - AreaPrototypeItems.PrototypeOffset)?.NoDrop == true);
-        return _session.CreateItemForHero(_session.Version, item.Kind, insertCheck, ItemScripts);
+        return _session.CreateItemForHero(_session.Version, item.Kind, insertCheck, ItemScripts, item.Ammo);
     }
 
     /// <summary>
@@ -2581,7 +2581,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _session.AttachItemWeights(number => _world.Item(number - AreaPrototypeItems.PrototypeOffset)?.Weight);
         _session.AttachItemScripts(number => _world.Item(number - AreaPrototypeItems.PrototypeOffset)?.Scripts);
         _session.AttachItemNoDrop(number => _world.Item(number - AreaPrototypeItems.PrototypeOffset)?.NoDrop == true);
-        return _session.AddItemToNpc(_session.Version, npc, item.Kind, insertCheck, scripts: ItemScripts);
+        return _session.AddItemToNpc(_session.Version, npc, item.Kind, insertCheck, item.Ammo, ItemScripts);
     }
 
     /// <summary>

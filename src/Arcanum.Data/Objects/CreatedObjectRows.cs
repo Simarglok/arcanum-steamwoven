@@ -114,20 +114,52 @@ public static class CreatedObjectRows
     public static AreaObjectRecord TrapMarker(Func<int, PrototypeFile>? lookup, int prototype, string entity, int runtimeMap, int cellX, int cellY)
     {
         ArgumentException.ThrowIfNullOrEmpty(entity);
+        return Placed(PrototypeFields(lookup, prototype, TrapType) ?? [], MarkerSource, TrapType, DontDrawFlag, prototype, entity, runtimeMap, cellX, cellY);
+    }
+
+    /// <summary>The object type of a scenery in the original's numbering.</summary>
+    public const int SceneryType = 3;
+
+    /// <summary>The source id the key of a created scenery's row carries: its key's id is the whole session entity, as a laid marker's.</summary>
+    public const string ScenerySource = "created-scenery";
+
+    /// <summary>ARC-MAGIC-5489: the row of a scenery the session created (a piece of Wall of Stone), so a damage reads it as a scenery of the map's data: its prototype's fields with its location. Null when the prototype does not read or is no scenery's.</summary>
+    public static AreaObjectRecord? Scenery(Func<int, PrototypeFile> lookup, int prototype, string entity, int runtimeMap, int cellX, int cellY)
+    {
+        ArgumentNullException.ThrowIfNull(lookup);
+        ArgumentException.ThrowIfNullOrEmpty(entity);
+        return PrototypeFields(lookup, prototype, SceneryType) is { } fields ? Placed(fields, ScenerySource, SceneryType, 0, prototype, entity, runtimeMap, cellX, cellY) : null;
+    }
+
+    /// <summary>ARC-MAGIC-5490: the row of a created scenery for a reader that asks its place and its prototype's object flags only (the line of fire): the key of <see cref="Scenery"/>, its location and <paramref name="objectFlags"/>, no other field.</summary>
+    public static AreaObjectRecord SceneryOfFlags(int objectFlags, int prototype, string entity, int runtimeMap, int cellX, int cellY)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(entity);
+        return Placed([], ScenerySource, SceneryType, (long)(uint)objectFlags, prototype, entity, runtimeMap, cellX, cellY);
+    }
+
+    private static SortedDictionary<int, AreaFieldValue>? PrototypeFields(Func<int, PrototypeFile>? lookup, int prototype, int type)
+    {
+        if (lookup is null || PrototypeRecords.Read(lookup, prototype, out var record) != PrototypeFileStatus.Found || record!.Type != type) return null;
         var effective = new SortedDictionary<int, AreaFieldValue>();
-        if (lookup is not null && PrototypeRecords.Read(lookup, prototype, out var record) == PrototypeFileStatus.Found && record!.Type == TrapType)
-            foreach (var (slot, value) in record.Fields)
-                effective[slot] = new AreaFieldValue(slot, (AreaPresence)((int)value.Presence + 1), AreaValueOrigin.Prototype, value.Number,
-                    Array.AsReadOnly(value.Elements.Select(element => new AreaSparseElement(element.Key, Array.AsReadOnly(element.Words.ToArray()))).ToArray()), value.Fingerprint);
+        foreach (var (slot, value) in record.Fields)
+            effective[slot] = new AreaFieldValue(slot, (AreaPresence)((int)value.Presence + 1), AreaValueOrigin.Prototype, value.Number,
+                Array.AsReadOnly(value.Elements.Select(element => new AreaSparseElement(element.Key, Array.AsReadOnly(element.Words.ToArray()))).ToArray()), value.Fingerprint);
+        return effective;
+    }
+
+    // The row of a created object that is no critter: the fields with what its create writes over them, its location and its object flags.
+    private static AreaObjectRecord Placed(SortedDictionary<int, AreaFieldValue> effective, string source, int type, long ownFlags, int prototype, string entity, int runtimeMap, int cellX, int cellY)
+    {
         var location = (long)(uint)cellX | ((long)(uint)cellY << 32);
         var flags = effective.TryGetValue(FlagsSlot, out var held) && held.Presence == AreaPresence.Value ? held.Number ?? 0 : 0;
         AreaFieldValue[] direct =
         [
             new(LocationSlot, AreaPresence.Value, AreaValueOrigin.Instance, location, [], null),
-            new(FlagsSlot, AreaPresence.Value, AreaValueOrigin.Instance, flags | DynamicFlag | DontDrawFlag, [], null),
+            new(FlagsSlot, AreaPresence.Value, AreaValueOrigin.Instance, flags | DynamicFlag | ownFlags, [], null),
         ];
         foreach (var own in direct) effective[own.Slot] = own;
-        return new(new AreaObjectKey(MarkerSource, runtimeMap, AreaSourceKind.Mobile, null, 0, 0, entity, 0), 119, TrapType, prototype, "", "", "", "", AreaScope.Core, location, cellX, cellY,
+        return new(new AreaObjectKey(source, runtimeMap, AreaSourceKind.Mobile, null, 0, 0, entity, 0), 119, type, prototype, "", "", "", "", AreaScope.Core, location, cellX, cellY,
             AreaDisposition.BodyEligibleConditionally, Array.AsReadOnly(direct), Array.AsReadOnly(effective.Values.ToArray()), true, true, true);
     }
 

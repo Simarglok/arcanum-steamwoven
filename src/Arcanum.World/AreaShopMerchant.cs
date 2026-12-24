@@ -252,11 +252,11 @@ public sealed class AreaShopSession : IDisposable
     /// teleported to the start map's tile (<paramref name="startMap"/>, <paramref name="start"/>) by the session's change of place (<see cref="AreaNewGameStart"/>). Null on success, else why the session
     /// refused it: the session is not taken, but a wield done before a refused teleport stays (the caller drops the shop then).
     /// </summary>
-    public string? Start(IReadOnlyList<SessionWearableItem?> kitWear, SessionMapId startMap, CellCoord start)
+    public string? Start(IReadOnlyList<SessionWearableItem?> kitWear, SessionMapId startMap, CellCoord start, Func<uint, bool>? artExists = null)
     {
         ArgumentNullException.ThrowIfNull(kitWear);
         if (_owner is not { } owner) return "the shop's session is gone";
-        if (AreaNewCharacter.WieldStart(owner, kitWear, Wearable) is { } wield) return wield;
+        if (AreaNewCharacter.WieldStart(owner, kitWear, Wearable, artExists) is { } wield) return wield;
         // ARC-DEV-115 (MIG11 S4, RL29): the teleport is the session's change of place with the start's flags (0x45), not a bare placement.
         return AreaNewGameStart.Run(owner, startMap, start, NeighborDirection.XPlus) is { } refused ? $"the start map's teleport was refused ({refused})" : null;
     }

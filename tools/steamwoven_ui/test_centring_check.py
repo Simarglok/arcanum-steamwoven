@@ -105,6 +105,38 @@ class CentringTest(unittest.TestCase):
         self.capture(2.0, shift=(1.25, 0.0))
         self.assertAlmostEqual(-1.25, self.rows()["idle"].offset[0], places=6)
 
+    def test_the_bars_light_buttons_and_their_lit_faces_are_measured(self):
+        """ARC-UI-4263: a square plate and the lit face over the same art's place; one 0.06 units off fails, one that is not drawn is missing."""
+        parts = centring_check.measured_parts()
+        self.assertEqual({"plate.log_but": 187, "plate.char_but": 169, "plate.invn_but": 186, "plate.tmap_but": 193, "plate.wmap_but": 194,
+                          "state.log_on": 560, "state.char_on": 561, "state.invn_on": 559, "state.tmap_on": 558, "state.wmap_on": 195}, {p.name: p.art for p in centring_check.light_plates()})
+        for name, art in (("plate.log_but", 187), ("state.log_on", 560)):
+            self.assertEqual((34.0, 34.0), parts[name].units)
+            pngio.write(self.root / "baked" / "x1" / f"{name}.png", pngio.Image(120, 120, bytearray(b"\x80\x80\x80\xff" * 120 * 120)))
+            for off, passed in ((0.0, True), (0.06, False)):
+                at = {"x": 10.4, "y": 4.8, "w": 81.6, "h": 81.6}
+                (self.root / "captures" / "bar.json").write_text(json.dumps({"schema": 1, "window": "w", "size": [2560, 1440], "step": "x1",
+                                                                             "kit": [{**at, "label": name, "x": 10.4 + off * 2.4}], "art": [{**at, "label": f"art {art}"}]}))
+                self.assertEqual({name: passed}, {row.part: row.passed for row in centring_check.check(self.root / "captures", self.root / "baked")[0]})
+            (self.root / "captures" / "bar.json").write_text(json.dumps({"schema": 1, "window": "w", "size": [2560, 1440], "step": "x1", "kit": [], "art": [{**at, "label": f"art {art}"}]}))
+            self.assertEqual([(name, "missing", False)], [(r.part, r.state, r.passed) for r in centring_check.check(self.root / "captures", self.root / "baked")[0]])
+
+    def test_a_window_captured_for_a_part_fails_without_it(self):
+        """A light that did not light is in neither reading of the capture, so nothing but the window's own list can miss it."""
+        for window, count in (("bar-idle-town", 4), ("bar-idle-world", 4), ("bar-lit-town", 4), ("bar-lit-world", 4), ("barter-follower", 2)):
+            (self.root / "captures" / "bar.json").write_text(json.dumps({"schema": 1, "window": window, "size": [2560, 1440], "step": "x1", "kit": [], "art": []}))
+            rows = centring_check.check(self.root / "captures", self.root / "baked")[0]
+            self.assertEqual([("missing", False)] * count, [(r.state, r.passed) for r in rows], window)
+        named = {part for window in centring_check.WINDOWS for part in centring_check.expected_parts(window)}
+        self.assertLessEqual({p.name for p in centring_check.light_plates()}, named)
+        self.assertEqual(17, sum(part.startswith("glyph.") for part in named))
+        self.assertEqual((), centring_check.expected_parts("play"))
+
+    def test_the_symbols_ask_for_the_private_venv_or_a_real_folder(self):
+        self.capture(1.0)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(2, centring_check.main([str(self.root / "captures"), "--kit", str(self.root / "baked"), "--symbols", str(self.root / "none")]))
+
     def test_a_part_with_no_original_art_there_fails_and_is_listed(self):
         self.capture(1.0, art_label="art 1")
         row = self.rows()["idle"]
@@ -158,6 +190,7 @@ class CentringTest(unittest.TestCase):
         self.assertAlmostEqual(0.0, rows[0].placement[0], places=6)
         self.assertAlmostEqual(0.1, rows[0].placement[1], places=6)
 
+    @unittest.mock.patch.object(centring_check, "expected_parts", lambda window: ())   # one made-up part stands for every window here
     def test_main_writes_the_table_and_exits_by_the_result(self):
         arguments = [str(self.root / "captures"), "--kit", str(self.root / "baked"), "--out", str(self.root / "table.md")]
         with contextlib.redirect_stdout(io.StringIO()):

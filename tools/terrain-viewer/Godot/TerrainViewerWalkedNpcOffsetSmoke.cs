@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Goals;
 using Arcanum.Data.Terrain;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -57,7 +58,12 @@ public partial class ViewerToolsApp
             await WithAreaSmokeCameraHeld(async () =>
             {
                 var (kept, _) = await StandAt(true, "map-offset");
+                // ARC-RENDER-5384 (ledger WO7): the end of an action without a walk (a fidget) leaves the body where the walk's end does, and the session keeps it.
+                host.RunEndNodes(new GoalRunEnd(new GoalRun(npc.Entity, default, new GoalFrame(GoalType.Fidget)), GoalEndKind.Interrupted, [GoalType.Fidget], 0));
+                var acted = AiMoverCommands().First(c => c.Identity == npc.Row.Key);
                 var (walked, drawn) = await StandAt(false, "walked");
+                Require(acted.Destination == walked.Destination && (acted.StepOffsetX, acted.StepOffsetY) == (walked.StepOffsetX, walked.StepOffsetY), $"an action's end stands the body at {acted.Destination}, a walk's at {walked.Destination}");
+                Require(_areaSession!.QueryNpcOffset(npc.Entity) == (0, 0), "the dropped offset is not recorded");
                 var shift = (walked.Destination.X - kept.Destination.X, walked.Destination.Y - kept.Destination.Y);
                 Require(shift == (-npc.MapOffset.X, -npc.MapOffset.Y), $"the walked body moved by {shift}, not by the offset {npc.MapOffset} taken back");
                 Require(lighting.Channels.TryGetValue(walked.Visual, out var channel), "no ART channel");
@@ -78,6 +84,9 @@ public partial class ViewerToolsApp
             {
                 if (before is { } was) host.Movers.Restore(npc.Entity, npc.Row.Key, was.Origin, was.Cell, was.Facing, was.MapOffset, was.Rest == was.MapOffset);
                 else host.Movers.Remove(npc.Entity);
+                // The stage leaves the NPC's recorded offset as the map data's.
+                if (_areaSession is { } session && session.QueryNpcPlace(npc.Entity) is { } place)
+                    session.RecordNpcPlace(session.Version, place.Map, npc.Entity, place.World, place.Facing, before?.Rest ?? npc.MapOffset);
             }
             _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null;
             _worldFitView = false; _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom); PublishWorldSelection();

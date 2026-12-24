@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import functools
 import hashlib
 import json
 import math
@@ -281,29 +282,36 @@ def filled(frame: Image, circle: Circle) -> Image:
 def resampled(frame: Image, w: int, h: int) -> Image:
     """The frame at w x h by area averaging (the whole of each source pixel's overlap with the target pixel, weighted by its alpha), straight RGBA."""
     out = Image(w, h, bytearray(w * h * 4))
-    sx, sy = frame.w / w, frame.h / h
-    for y in range(h):
-        y0, y1 = y * sy, (y + 1) * sy
-        for x in range(w):
-            x0, x1 = x * sx, (x + 1) * sx
-            acc = [0.0] * 4
-            weight = 0.0
-            for j in range(int(y0), min(frame.h, int(math.ceil(y1)))):
-                wy = min(y1, j + 1) - max(y0, j)
-                for i in range(int(x0), min(frame.w, int(math.ceil(x1)))):
-                    area = wy * (min(x1, i + 1) - max(x0, i))
-                    k = (j * frame.w + i) * 4
-                    a = frame.data[k + 3] / 255.0
-                    acc[0] += frame.data[k] * a * area
-                    acc[1] += frame.data[k + 1] * a * area
-                    acc[2] += frame.data[k + 2] * a * area
-                    acc[3] += a * area
+    data = frame.data
+
+    def overlaps(source: int, target: int) -> list[list[tuple[int, float]]]:
+        """Per target pixel the source pixels it covers and how much of each."""
+        step = source / target
+        spans = []
+        for n in range(target):
+            first, last = n * step, (n + 1) * step
+            spans.append([(i, min(last, i + 1) - max(first, i)) for i in range(int(first), min(source, int(math.ceil(last))))])
+        return spans
+
+    across = overlaps(frame.w, w)
+    for y, down in enumerate(overlaps(frame.h, h)):
+        for x, columns in enumerate(across):
+            red = green = blue = alpha = weight = 0.0
+            for j, wy in down:
+                line = j * frame.w
+                for i, wx in columns:
+                    area = wy * wx
+                    k = (line + i) * 4
                     weight += area
-            o = (y * w + x) * 4
-            if acc[3] > 0:
-                for c in range(3):
-                    out.data[o + c] = int(round(acc[c] / acc[3]))
-                out.data[o + 3] = int(round(255 * acc[3] / weight))
+                    if data[k + 3]:
+                        a = data[k + 3] / 255.0
+                        red += data[k] * a * area
+                        green += data[k + 1] * a * area
+                        blue += data[k + 2] * a * area
+                        alpha += a * area
+            if alpha > 0:
+                o = (y * w + x) * 4
+                out.data[o:o + 4] = bytes((round(red / alpha), round(green / alpha), round(blue / alpha), round(255 * alpha / weight)))
     return out
 
 
@@ -315,13 +323,27 @@ def coverage(circle: Circle, master: tuple[int, int], x: float, y: float) -> flo
     return max(0.0, min(1.0, 0.5 - d))
 
 
+@functools.lru_cache(maxsize=4)
+def coverage_rows(circle: Circle, master: tuple[int, int]) -> tuple[tuple[float, ...], ...]:
+    """`coverage` at the centre of every master pixel, row by row (the states of a button share one)."""
+    mx, my = master[0] / circle.width, master[1] / circle.height
+    rx, ry = circle.cut * mx, circle.cut * my
+    scale = math.sqrt(rx * ry)
+    across = [(x + 0.5 - circle.cx * mx) / rx for x in range(master[0])]
+    rows = []
+    for y in range(master[1]):
+        down = (y + 0.5 - circle.cy * my) / ry
+        rows.append(tuple([max(0.0, min(1.0, 0.5 - (math.hypot(nx, down) - 1.0) * scale)) for nx in across]))
+    return tuple(rows)
+
+
 def round_part(frame: Image, circle: Circle, master: tuple[int, int]) -> Image:
     """A pack frame as a kit part: stretched to the master, cut to the circle by the analytic alpha."""
     out = resampled(extruded(frame, circle), *master)
-    for y in range(master[1]):
-        for x in range(master[0]):
-            k = (y * master[0] + x) * 4 + 3
-            out.data[k] = int(round(out.data[k] * coverage(circle, master, x + 0.5, y + 0.5)))
+    for y, row in enumerate(coverage_rows(circle, master)):
+        for k, a in enumerate(row, y * master[0]):
+            if a != 1.0:
+                out.data[k * 4 + 3] = int(round(out.data[k * 4 + 3] * a))
     return out
 
 
@@ -465,40 +487,46 @@ def staged_input(frame: Image, circle: Circle) -> Image:
     """A pack frame at `CODEX_SCALE` px per art unit on the flat ground: bilinear, cut to the circle by the analytic alpha (nothing of the frame's old background)."""
     w, h = circle.width * CODEX_SCALE, circle.height * CODEX_SCALE
     src = extruded(frame, circle)
-    out = Image(w, h, bytearray(w * h * 4))
+    out = Image.blank(w, h, (*CODEX_GROUND, 255))
+    data = src.data
     ux, uy = src.w / w, src.h / h
-    for y in range(h):
+    across = []
+    for x in range(w):
+        fx = max(0.0, min(src.w - 1.0, (x + 0.5) * ux - 0.5))
+        x0 = int(fx)
+        across.append((x0 * 4, min(src.w - 1, x0 + 1) * 4, fx - x0))
+    for y, row in enumerate(coverage_rows(circle, (w, h))):
         fy = max(0.0, min(src.h - 1.0, (y + 0.5) * uy - 0.5))
         y0 = int(fy)
-        y1 = min(src.h - 1, y0 + 1)
         ty = fy - y0
-        for x in range(w):
-            fx = max(0.0, min(src.w - 1.0, (x + 0.5) * ux - 0.5))
-            x0 = int(fx)
-            x1 = min(src.w - 1, x0 + 1)
-            tx = fx - x0
-            a = coverage(circle, (w, h), x + 0.5, y + 0.5)
+        upper, lower = y0 * src.w * 4, min(src.h - 1, y0 + 1) * src.w * 4
+        for x, a in enumerate(row):
+            if a == 0.0:
+                continue  # the bare ground
+            left, right, tx = across[x]
             o = (y * w + x) * 4
             for c in range(3):
-                v = (src.data[(y0 * src.w + x0) * 4 + c] * (1 - tx) + src.data[(y0 * src.w + x1) * 4 + c] * tx) * (1 - ty) + (src.data[(y1 * src.w + x0) * 4 + c] * (1 - tx) + src.data[(y1 * src.w + x1) * 4 + c] * tx) * ty
-                out.data[o + c] = int(round(CODEX_GROUND[c] * (1 - a) + v * a))
-            out.data[o + 3] = 255
+                v = (data[upper + left + c] * (1 - tx) + data[upper + right + c] * tx) * (1 - ty) + (data[lower + left + c] * (1 - tx) + data[lower + right + c] * tx) * ty
+                out.data[o + c] = round(CODEX_GROUND[c] * (1 - a) + v * a)
     return out
 
 
 def staged_original(original: Image, circle: Circle) -> Image:
     """The original frame at `CODEX_SCALE` px per art unit with hard pixels (nearest), on the flat ground, cut to the circle."""
     w, h = circle.width * CODEX_SCALE, circle.height * CODEX_SCALE
-    out = Image(w, h, bytearray(w * h * 4))
-    for y in range(h):
-        sy = min(original.h - 1, int((y + 0.5) * original.h / h))
-        for x in range(w):
-            sx = min(original.w - 1, int((x + 0.5) * original.w / w))
-            a = coverage(circle, (w, h), x + 0.5, y + 0.5)
-            o = (y * w + x) * 4
+    out = Image.blank(w, h, (*CODEX_GROUND, 255))
+    across = [min(original.w - 1, int((x + 0.5) * original.w / w)) * 4 for x in range(w)]
+    for y, row in enumerate(coverage_rows(circle, (w, h))):
+        line = min(original.h - 1, int((y + 0.5) * original.h / h)) * original.w * 4
+        for x, a in enumerate(row):
+            if a == 0.0:
+                continue  # the bare ground
+            k, o = line + across[x], (y * w + x) * 4
+            if a == 1.0:
+                out.data[o:o + 3] = original.data[k:k + 3]
+                continue
             for c in range(3):
-                out.data[o + c] = int(round(CODEX_GROUND[c] * (1 - a) + original.data[(sy * original.w + sx) * 4 + c] * a))
-            out.data[o + 3] = 255
+                out.data[o + c] = round(CODEX_GROUND[c] * (1 - a) + original.data[k + c] * a)
     return out
 
 

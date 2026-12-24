@@ -153,6 +153,9 @@ public sealed class AreaGridSession : IGridSession
     /// <summary>ARC-WORLD-020: per-gait step durations. Null keeps the fixed <see cref="Duration"/> for every step. ARC-UI-039: set again
     /// when the hero's body changes; a step already admitted keeps its duration.</summary>
     public GaitTiming? Timing { get; set; }
+    /// <summary>ARC-WORLD-5468: the timing of the body the actor is drawn with now, read when a step is assessed and kept in <see cref="Timing"/>, so the drawing reads the step under way with the timing it was
+    /// admitted at; null (or a null answer) leaves <see cref="Timing"/> as it is.</summary>
+    public Func<GaitTiming?>? BodyTiming { get; set; }
     /// <summary>ARC-WORLD-5458: the pace of the actor (its Speed), read when a step is admitted; null is the middle rate. The step under way keeps its duration.</summary>
     public Func<GaitPace>? Pace { get; set; }
     /// <summary>ARC-WORLD-020: the gait a step starts with, read when it is admitted; null walks.</summary>
@@ -218,6 +221,7 @@ public sealed class AreaGridSession : IGridSession
             var gait = Gait?.Invoke() ?? MovementGait.Walk;
             if (live.Disposition == CardinalTraversalDisposition.Open && StepCharge?.Invoke(key, gait) is { } refusal)
                 live = new AreaStepVerdict(live.Coverage, CardinalTraversalDisposition.Blocked, refusal, true);
+            if (BodyTiming?.Invoke() is { } own) Timing = own;
             // ARC-WORLD-021: an Open window jump is the vault (its own time and ART), whatever the gait.
             var vault = Timing?.Vault is { } vaultTime && assessment.WindowJump is not null ? vaultTime : (StepDuration?)null;
             var duration = vault ?? Timing?.Paced(Pace?.Invoke() ?? GaitPace.Base).For(gait, key.Direction) ?? Duration;

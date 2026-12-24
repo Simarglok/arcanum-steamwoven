@@ -115,6 +115,22 @@ public partial class ViewerToolsApp
             var walkPermits = Permits(); var walkGap = IdleGap(); events.Clear();
             Require(walkPermits.Length > 0 && walkPermits.All(p => Gait(p, MovementGait.Walk)) && !walked.RunDrawn, "every step walked, no run frame drawn");
 
+            // ARC-WORLD-5393 (0x433640, 0x433C80): a walk click on a running hero runs on, a run click on a walking one runs, the run's own tile included; the body steps at the run flag's gait.
+            void Click(CellCoord cell, bool ctrl)
+            {
+                _worldTestTime = SimulationTime.At(_areaSmokeTime, 10);
+                _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, CtrlPressed = ctrl, Position = Screen(cell), GlobalPosition = Screen(cell) });
+            }
+            foreach (var (cell, runFirst) in new[] { (far, true), (start, false) })
+            {
+                Settle(); events.Clear();
+                Click(cell, runFirst); Click(cell, !runFirst);
+                Require(_worldGait == MovementGait.Run && ShownHeroRunsHost?.WalkRunning == true, $"the retargeted walk (run click first: {runFirst}) runs: gait {_worldGait} flags {ShownHeroRunsHost?.WalkRun?.Flags}");
+                Drive(cell);
+                var mixed = Permits(); events.Clear();
+                Require(mixed.Length > 0 && mixed.All(p => Gait(p, MovementGait.Run)), $"every step of the retargeted walk ran (run click first: {runFirst})");
+            }
+
             InputWorld(new InputEventKey { Keycode = Key.Numlock, PhysicalKeycode = Key.Numlock, Pressed = true });
             InputWorld(new InputEventKey { Keycode = Key.Numlock, PhysicalKeycode = Key.Numlock, Pressed = false });
             Require(_numLockRun, "Num Lock turned the always-run lock on");

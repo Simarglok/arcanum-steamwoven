@@ -203,7 +203,8 @@ public static class TrapRules
         return critical && disarmTraining >= ExpertTraining && devicePrototype != 0 ? TrapDisarm.RemovedWithDevice : TrapDisarm.Removed;
     }
 
-    /// <summary>The device prototype a disarm yields (ledger TT6): only for a native trap script; a PC-placed trap gives the
+    /// <summary>The device prototype a disarm yields (ledger TT6), as the original's basic number: the item is made from the file 20 higher, which <c>AreaUseScriptHost.GiveHeroPrototypeItem</c> and <c>GiveNpcPrototypeItem</c>
+    /// add (6067, 7058, 7059, 7061, 7060, 10085, 15121; ARC-TECHNOLOGY-5494). Only for a native trap script; a PC-placed trap gives the
     /// explosives (6047), or 15101 when the counters' top byte is set; any other by the script's table entry (0: none).</summary>
     [OriginalFunction(0x4BC9C0, OriginalFunctionScope.Full)]
     public static int DevicePrototype(int script, int objectFlags, int counters)

@@ -27,7 +27,17 @@ public sealed partial class SessionSpellCaster
     {
         if (source is null || _map.Critter(victim)?.Combat is not { } npc) return;
         var by = source == Hero ? SessionCombatant.Hero : SessionCombatant.Critter(source);
-        var result = _owner.RecordDamageExperience(_owner.Version, npc, outcome, maxHitPoints, by, deathStopped);
+        KeepDamageExperience(victim, _owner.RecordDamageExperience(_owner.Version, npc, outcome, maxHitPoints, by, deathStopped), run);
+    }
+
+    /// <summary>
+    /// Queues and logs the awards of one damage step's experience call (<see cref="GameSessionOwner.RecordDamageExperience"/>) on <paramref name="victim"/> for the host (<see cref="TakeExperienceAwards"/>).
+    /// ARC-MAGIC-5394: also the collision damage of a knockback, whose step the AI host applies (<paramref name="run"/> -1: no spell run applied it).
+    /// </summary>
+    public void KeepDamageExperience(string victim, SessionDamageExperience result, int run = -1)
+    {
+        ArgumentNullException.ThrowIfNull(victim);
+        ArgumentNullException.ThrowIfNull(result);
         // A pool share already given stays queued and logged when the kill step is refused afterwards.
         foreach (var award in new[] { result.Hit, result.Kill })
         {

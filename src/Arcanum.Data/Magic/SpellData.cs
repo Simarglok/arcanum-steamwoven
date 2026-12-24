@@ -9,21 +9,23 @@ namespace Arcanum.Data.Magic;
 /// ARC-MAGIC-001: the texts of <c>mes\spell.mes</c> the original keeps (ledger "Spell records"): the name of each of the 223
 /// records (message n), the 16 college names (500 + c), the descriptions of the 80 college spells (700 + n), the college
 /// descriptions (8000 + c) and the mastery descriptions (9000 + c); since ARC-MAGIC-015 also the magic messages 600..699 the spell UI
-/// and the runs show (0x44FDC0 reads any number). A missing message is null: the original then shows its
+/// and the runs show (0x44FDC0 reads any number; the installed file holds 600..606) and since ARC-MAGIC-5502 the refused teleport's 10000. A missing message is null: the original then shows its
 /// shared missing-line text, which the host formats. Text is the stored bytes as Latin-1 characters.
 /// </summary>
 public sealed class SpellTexts
 {
     public const string Path = "mes/spell.mes";
     public const int FirstCollegeName = 500, FirstSpellDescription = 700, FirstCollegeDescription = 8000, FirstMasteryDescription = 9000,
-        FirstMessage = 600, Messages = 100;
+        FirstMessage = 600, Messages = 100, TeleportRefusedMessage = 10000;
 
     private readonly string?[] _messages;
+    private readonly string? _teleportRefused;
 
     private SpellTexts(string?[] names, string?[] colleges, string?[] descriptions, string?[] collegeDescriptions, string?[] masteries,
-        string?[] messages)
+        string?[] messages, string? teleportRefused)
     {
         _messages = messages;
+        _teleportRefused = teleportRefused;
         Names = Array.AsReadOnly(names);
         CollegeNames = Array.AsReadOnly(colleges);
         SpellDescriptions = Array.AsReadOnly(descriptions);
@@ -57,9 +59,9 @@ public sealed class SpellTexts
     public string? CollegeDescription(int college, int masteredCollege) =>
         masteredCollege == Check(college, SpellRecord.Colleges, nameof(college)) ? MasteryDescriptions[college] : CollegeDescriptions[college];
 
-    /// <summary>A magic message 600..699 (the spell UI's 600, 604 and 606, the runs' 601..603 and 643); null when missing or outside
-    /// the range. Not read in strict mode's completeness test: the original shows its missing-line text.</summary>
-    public string? Message(int number) => number is >= FirstMessage and < FirstMessage + Messages ? _messages[number - FirstMessage] : null;
+    /// <summary>A magic message 600..699 (the spell UI's 600, 604 and 606, the runs' 600..603 and 605) or 10000 (a refused teleport); null when missing or
+    /// any other number. Not read in strict mode's completeness test: the original shows its missing-line text.</summary>
+    public string? Message(int number) => number == TeleportRefusedMessage ? _teleportRefused : number is >= FirstMessage and < FirstMessage + Messages ? _messages[number - FirstMessage] : null;
 
     private static int Check(int value, int count, string name) => value >= 0 && value < count ? value : throw new ArgumentOutOfRangeException(name);
 
@@ -80,7 +82,7 @@ public sealed class SpellTexts
             if (missing is { } number) return new(SpellDataStatus.MissingText, null, new(SpellDataStatus.MissingText, Path, number));
         }
         return new(SpellDataStatus.Read, new(names, texts.Colleges, texts.Descriptions, texts.CollegeDescriptions, texts.Masteries,
-            Range(file, FirstMessage, Messages)));
+            Range(file, FirstMessage, Messages), Text(file, TeleportRefusedMessage)));
     }
 
     /// <summary>The spell module's init: the college names, spell descriptions, college and mastery descriptions.</summary>

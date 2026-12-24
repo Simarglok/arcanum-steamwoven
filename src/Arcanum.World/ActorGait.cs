@@ -17,6 +17,23 @@ public sealed record GaitStride(int FramesPerCycle, int ArtFramesPerSecond, int 
     // One axis step moves the anchor (40, 20) screen pixels, a diagonal step 80 pixels across (or 40 down, the same
     // tile fraction for this symmetric stride), research L7.
     internal const int AxisAlong = 40, AxisAcross = 20, DiagonalStep = 80;
+
+    /// <summary>
+    /// The stride of a walk or run ART (research L7): the offsets of one cycle on an axis rotation (group 1) and on a diagonal
+    /// rotation (group 2), as positive pixels; <see cref="ActorDiagnosticProfile.HumanFixedArea"/>'s strides restate the same sums. Not checked (<see cref="IsValid"/>).
+    /// </summary>
+    public static GaitStride Of(Arcanum.Data.ArtMetadata metadata)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+        (int X, int Y) Sum(int group)
+        {
+            var (x, y) = (0, 0);
+            for (var frame = 0; frame < metadata.Header.FramesPerGroup; frame++) { var row = metadata.GetFrame(group, frame); x += row.OffsetX; y += row.OffsetY; }
+            return (x, y);
+        }
+        var (axisX, axisY) = Sum(1); var (diagonal, _) = Sum(2);
+        return new(metadata.Header.FramesPerGroup, metadata.Header.FramesPerSecond, Math.Abs(axisX), Math.Abs(axisY), Math.Abs(diagonal));
+    }
 }
 
 /// <summary>

@@ -115,12 +115,10 @@ IDENTS = tuple(part.ident for part in PARTS) + (NEEDLE,)  # every id this tool c
 
 def classify(rgb: list[list[list[float]]]) -> list[list[bool]]:
     """Where the HD picture is part and not wood: a black pit, brass (a yellow cast), parchment or bright metal."""
-    height, width = len(rgb[0]), len(rgb[0][0])
     out = []
-    for y in range(height):
+    for reds, greens, blues in zip(*rgb):
         row = []
-        for x in range(width):
-            r, g, b = rgb[0][y][x], rgb[1][y][x], rgb[2][y][x]
+        for r, g, b in zip(reds, greens, blues):
             light = label_parts.luma(r, g, b)
             cast = (r - b) / (r + 1.0)
             row.append(light < BLACK_LUMA or (cast > BRASS_CAST and light > BRASS_FLOOR) or light > BRIGHT_LUMA)
@@ -182,25 +180,36 @@ def nearest_piece(label: list[list[int]]) -> tuple[list[list[float]], list[list[
     far = float(height + width) * 2
     dist = [[0.0 if label[y][x] else far for x in range(width)] for y in range(height)]
     owner = [row[:] for row in label]
-    sy = [[y if label[y][x] else -1 for x in range(width)] for y in range(height)]
-    sx = [[x if label[y][x] else -1 for x in range(width)] for y in range(height)]
-
-    def relax(y: int, x: int, ny: int, nx: int) -> None:
-        if not (0 <= ny < height and 0 <= nx < width) or sy[ny][nx] < 0:
-            return
-        d = math.hypot(y - sy[ny][nx], x - sx[ny][nx])
-        if d < dist[y][x]:
-            dist[y][x], owner[y][x], sy[y][x], sx[y][x] = d, owner[ny][nx], sy[ny][nx], sx[ny][nx]
-    for y in range(height):
-        for x in range(width):
-            if label[y][x]:
-                continue
-            relax(y, x, y - 1, x - 1); relax(y, x, y - 1, x); relax(y, x, y - 1, x + 1); relax(y, x, y, x - 1)
-    for y in range(height - 1, -1, -1):
-        for x in range(width - 1, -1, -1):
-            if label[y][x]:
-                continue
-            relax(y, x, y + 1, x + 1); relax(y, x, y + 1, x); relax(y, x, y + 1, x - 1); relax(y, x, y, x + 1)
+    # every seed row ends in one more -1 (no seed): the index -1 and the index `width`, beyond both edges, read it
+    sy = [[y if label[y][x] else -1 for x in range(width)] + [-1] for y in range(height)]
+    sx = [[x if label[y][x] else -1 for x in range(width)] + [-1] for y in range(height)]
+    beyond = [-1] * (width + 1)
+    hypot = math.hypot
+    for step in (1, -1):  # down and right, then up and left
+        near_y, near_x, near_owner = beyond, beyond, beyond  # the row before
+        for y in range(height)[::step]:
+            labels, dists, owners, seeds_y, seeds_x = label[y], dist[y], owner[y], sy[y], sx[y]
+            for x in range(width)[::step]:
+                if labels[x]:
+                    continue
+                d0, y0, x0 = dists[x], seeds_y[x], seeds_x[x]
+                own = owners[x]
+                for nx in (x - step, x, x + step):
+                    ny = near_y[nx]
+                    if ny >= 0 and (near_x[nx] != x0 or ny != y0):  # the seed it already has gives no nearer distance
+                        d = hypot(y - ny, x - near_x[nx])
+                        if d < d0:
+                            d0, y0, x0, own = d, ny, near_x[nx], near_owner[nx]
+                nx = x - step
+                ny = seeds_y[nx]
+                if ny >= 0 and (seeds_x[nx] != x0 or ny != y0):
+                    d = hypot(y - ny, x - seeds_x[nx])
+                    if d < d0:
+                        d0, y0, x0, own = d, ny, seeds_x[nx], owners[nx]
+                dists[x], seeds_y[x], seeds_x[x], owners[x] = d0, y0, x0, own
+            near_y, near_x, near_owner = seeds_y, seeds_x, owners
+    for row in (*sy, *sx):
+        row.pop()
     return dist, owner, sy, sx
 
 
@@ -317,9 +326,8 @@ def cut_labelled(rgb: list[list[list[float]]], label: list[list[int]], target: i
     soft = label_parts.blur([[1.0 if core[y][x] else 0.0 for x in range(width)] for y in range(height)], EDGE_SIGMA)
     shadow = [[0.0] * width for _ in range(height)]
     for y in range(height):
-        for x in range(width):
-            d = dist[y][x]
-            if owner[y][x] == target and 0.0 < d <= reach + 0.5:
+        for x, (d, own) in enumerate(zip(dist[y], owner[y])):
+            if own == target and 0.0 < d <= reach + 0.5:
                 t = (math.atan2(y - sy[y][x], x - sx[y][x]) % (2 * math.pi)) / (2 * math.pi) * SECTORS - 0.5
                 i0 = int(math.floor(t)) % SECTORS
                 frac = t - math.floor(t)
@@ -336,9 +344,11 @@ def cut_labelled(rgb: list[list[list[float]]], label: list[list[int]], target: i
     layer = [[[0.0] * width for _ in range(height)] for _ in range(3)]
     alpha = [[0.0] * width for _ in range(height)]
     for y in range(height):
-        for x in range(width):
-            a_core = min(max((soft[y][x] - 0.25) / 0.5, 0.0), 1.0)
-            total = a_core + (1.0 - a_core) * (0.0 if core[y][x] else shadow[y][x])
+        for x, (edge, solid, shade) in enumerate(zip(soft[y], core[y], shadow[y])):
+            if edge <= 0.25 and (solid or shade == 0.0):
+                continue  # bare ground
+            a_core = min(max((edge - 0.25) / 0.5, 0.0), 1.0)
+            total = a_core + (1.0 - a_core) * (0.0 if solid else shade)
             if total <= 0.0:
                 continue
             alpha[y][x] = total

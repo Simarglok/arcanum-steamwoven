@@ -32,7 +32,9 @@ public sealed class AreaTraitEquipment
     /// lines (ARC-SCRIPT-4412); an item with item spells is not worn (named by its step). A later apply in the same frame already took the items off (the session does it at once):
     /// the earlier restore must not wear them again.
     /// </summary>
-    public void Drain(GameSessionOwner? session, AreaInventoryHost? host, IReadOnlyList<SessionWearableItem?>? kitWear, Action<EquipBestResult> shown, Action<string> log)
+    /// <param name="artExists">ARC-RENDER-5417: whether a critter art id's file exists; null: only the art's parts are tested.</param>
+    public void Drain(GameSessionOwner? session, AreaInventoryHost? host, IReadOnlyList<SessionWearableItem?>? kitWear, Action<EquipBestResult> shown, Action<string> log,
+        Func<uint, bool>? artExists = null)
     {
         ArgumentNullException.ThrowIfNull(shown);
         ArgumentNullException.ThrowIfNull(log);
@@ -43,7 +45,7 @@ public sealed class AreaTraitEquipment
             if (session.QueryTraitArt(SessionSpellCaster.Hero) is not null) continue;
             try
             {
-                var result = session.EquipBest(session.Version, entity => host.Wearable(session, entity, kitWear), (_, _) => true, host.InsertCheck, host.ItemScripts(session));
+                var result = session.EquipBest(session.Version, entity => host.Wearable(session, entity, kitWear), AreaHeroWearArt.Wield(session, artExists), host.InsertCheck, host.ItemScripts(session));
                 shown(result);
                 Result = $"best {result.Disposition} {result.Failure} steps={result.Steps.Count} worn={session.QueryEquipment().Worn.Count}";
                 log($"ARC-MAGIC-046 trait-equipment {Result} wielded=[{string.Join(",", result.Steps.Where(s => s.Wielded is not null).Select(s => $"{s.Slot}:{s.Wielded}"))}] "

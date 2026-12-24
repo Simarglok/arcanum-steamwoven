@@ -21,7 +21,7 @@ namespace Arcanum.TerrainViewer;
 // that passes the area test (0x57C110: affordable, line of fire, then the run); the cursor stays open after a cast, as in the
 // original, until a right press, another activation, a window or a map change. A started run's casting goal plays: its start
 // (4 action points in a turn-based round, the pre-animation check), the release frame (the target re-check and BEGIN), the end.
-// The feedback lines are the cast host's log (spell.mes messages, fatigue, damage, healing, resistance, effects not ready). Since
+// The message window shows the spell.mes messages of the cast host's log only (ARC-MAGIC-5502). Since
 // ARC-MAGIC-017 the goal is timed by the cast entry's eye candy on the hero (TerrainViewerEyeCandy.cs).
 // ARC-MAGIC-019 (SU13): a cast while a goal plays is queued beneath it (at most 4, none in a turn-based round) and plays when the
 // goals before it are done; a goal refused at its start, or one cut short, drops the casts queued behind it.
@@ -96,7 +96,9 @@ public partial class TerrainViewerApp
         // ARC-AI-2124 (GW9): a spell's damage on an object runs its hit steps (damage line, break, guard witnesses) inside that damage step, as the original's damage end does, not when the cast log is flushed.
         map.ObjectHitMade = LogObjectHits;
         // ARC-TECHNOLOGY-5471 (ledger LT6): a trap marker the hero laid takes damage and is picked as the map's own trap objects are.
-        map.LaidTrap = entity => AreaTrapsNow()?.LaidTarget(entity);
+        // ARC-MAGIC-5489: so does a scenery the session created (a piece of Wall of Stone).
+        var sceneries = new AreaCreatedSceneryTargets(owner, area.Snapshot.RuntimeMap, () => _createdPrototypeRead);
+        map.CreatedTarget = entity => AreaTrapsNow()?.LaidTarget(entity) ?? sceneries.Target(entity);
         map.LaidTrapOfKey = key => _groundOnly.TryGetValue(key, out var laid) && laid.Row.Type == CreatedObjectRows.TrapType ? laid.Entity : null;
         // ARC-COMBAT-1934 (0x4ADE00): an NPC caster's line of fire starts at its pixel offset, as the AI host reads it for sight.
         map.ParentOffset = id => _aiHost?.ShooterOffset(id) ?? (0, 0);
@@ -513,8 +515,7 @@ public partial class TerrainViewerApp
         {
             if (SpellUiRules.NoTargetMessage(test.Reason) is { } message)
             {
-                _spellNotice = AreaSpellCasting.Message(_spellData?.Data?.Texts, message);
-                PostSpellMessage(_spellNotice);
+                PostSpellMessage(message);
             }
             else _spellNotice = "not a valid target";
             GD.Print($"ARC-MAGIC-015 target-refused spell={targeting.Spell} reason=0x{test.Reason:X}");
@@ -568,7 +569,7 @@ public partial class TerrainViewerApp
         return _spellQueue.Count > waiting ? "cast, queued under the playing cast" : "not started: refused or freed";
     }
 
-    /// <summary>The cast host's new log entries as the status notice and a message window entry.</summary>
+    /// <summary>The cast host's new log entries: the spell messages go to the message window, <paramref name="lead"/> (the viewer's own word on the cast) to the log and the diagnostic status line.</summary>
     private protected void FlushSpellLog(string? lead)
     {
         if (_spellCaster is not { } caster) return;
@@ -583,7 +584,7 @@ public partial class TerrainViewerApp
     /// scenery or trap since the last call, logged; since ARC-DEV-260 the object's trap and its BUST script run for a hit that broke it (the trap has no
     /// triggerer; the BUST breaker is the hit's attacker, none without one, ARC-SCRIPT-4265); since ARC-AI-2112 a hit with an actor (a spell's caster) then calls the guard witnesses, and since ARC-AI-2124 that hit is taken the moment the damage step makes it (<see cref="AreaSpellCastMap.ObjectHitMade"/>), the rest at the cast log's flush. A trap's or a script's own damage queues hits in turn, which the next round takes (bounded). The redraw of what a hit destroyed
     /// or busted follows from the session's version (the per-frame inventory sync).</summary>
-    private void LogObjectHits()
+    private protected void LogObjectHits()
     {
         // A trap or script of a break is running: the hits its damage queues wait for the loop that runs it (RunObjectBreakSteps).
         if (_objectBreakRunning) return;
@@ -652,13 +653,12 @@ public partial class TerrainViewerApp
         RefreshAreaStatus();
     }
 
-    /// <summary>Log entries as the status notice and a message window entry (ARC-MAGIC-018: also a replaced host's own entries, for a
+    /// <summary>Log entries as <see cref="FlushSpellLog"/> takes them (ARC-MAGIC-018: also a replaced host's own entries, for a
     /// missile that left with it).</summary>
     private protected void PostSpellLog(string? lead, IEnumerable<SpellCastEvent> entries)
     {
-        var lines = new List<string>();
-        if (lead is not null) lines.Add(lead);
-        var texts = _spellData?.Data?.Texts;
+        // ARC-MAGIC-5502: the original shows none of the viewer's own words: they stay out of the message window.
+        if (lead is not null) { GD.Print($"ARC-MAGIC-015 notice {lead}"); _spellNotice = lead; }
         // A snapshot: a tile script run by a relocation event may cast and flush the log in turn (ARC-MAGIC-038), and the nested flush owns the entries added meanwhile.
         var taken = entries.ToArray();
         foreach (var entry in taken)
@@ -680,24 +680,25 @@ public partial class TerrainViewerApp
             if (entry is { Kind: SpellCastEventKind.ItemScriptLine, Text: { } text }) PostScriptLines([new(entry.Detail, 0, entry.Value, text)]);
             // ARC-MAGIC-1830: an eye candy request of the same scripts plays on the object it names, as any script's.
             if (entry is { Kind: SpellCastEventKind.ItemScriptEyeCandy, EyeCandy: { } candy }) QueueScriptEyeCandies([candy]);
-            if (AreaSpellCasting.Line(entry, texts, SpellObjectName) is { } line) lines.Add(line);
+            if (AreaSpellCasting.PlayerMessage(entry, _spellData?.Data?.Texts) is { } message) PostSpellMessage(message);
         }
         // ARC-MAGIC-045: a run wrote or took off an object flag (invisible, translucent, shrunk, don't-draw): the bodies are styled again without waiting for the next selection.
         if (taken.Any(e => e.Kind is SpellCastEventKind.ObjectFlagWritten or SpellCastEventKind.ObjectFlagKept)) SyncAreaBodyStyles();
-        if (lines.Count == 0) return;
-        _spellNotice = string.Join("; ", lines);
-        PostSpellMessage(_spellNotice);
     }
 
-    // ARC-UI-023: the cast's lines go to the message log as a plain text entry (no sound), titled with the project's label: the
-    // original's own spell messages are not built.
-    private void PostSpellMessage(string text) => PostMessage(AreaMessageEntry.Text(AreaMessageKind.Plain, "Magic\n" + text), "magic");
+    // ARC-MAGIC-5502: a spell message as the original posts it: the installed text alone, with the entry type of its number.
+    private string? PostSpellMessage(int number)
+    {
+        if (AreaSpellCasting.Message(_spellData?.Data?.Texts, number) is { } message) return PostSpellMessage(message);
+        GD.Print($"ARC-MAGIC-5502 spell message {number} has no text");
+        return null;
+    }
 
-    // ARC-UI-3123: the row's own text, not the shown map's hover index (it may lack a visiting companion after a window move or be unbuilt); a companion
-    // template of the shown map answers when the cast map holds no row of the id.
-    private string SpellObjectName(string id) => AreaSpellCasting.ObjectName(id,
-        key => _spellCastMap?.Row(key) ?? _companionTemplates.FirstOrDefault(t => t.Entity == key)?.Speaker.Row,
-        row => AreaHoverIndex.Text(row, _hoverNames?.Catalog, WindowRecognition(row)));
+    private string PostSpellMessage(AreaMessageEntry message)
+    {
+        PostMessage(message, "magic");
+        return _spellNotice = message.Title;
+    }
 
     private string SpellStatus() => !SpellMapActive || _areaSession?.QueryHero() is null ? ""
         : " | M spells" + (_spellTargeting is { } t ? $" (targeting spell {t.Spell})" : "") + (_spellGoal is { } g ? $" (casting run {g.Run}" + (_spellQueue.Count > 0 ? $", {_spellQueue.Count} queued)" : ")") : "")

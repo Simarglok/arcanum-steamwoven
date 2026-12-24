@@ -56,7 +56,7 @@ public static class CombatFieldReader
     /// <summary>The longest effect list read (project policy; the session's own lists hold at most 64 entries).</summary>
     public const int MaxEffects = 256;
     // NPC block (69..93).
-    private const int NpcFlagsSlot = 69, AiDataSlot = 71, ExperienceWorthSlot = 74, ExperiencePoolSlot = 75, FactionSlot = 81, RetailPriceMultiplierSlot = 82,
+    private const int NpcFlagsSlot = 69, AiDataSlot = 71, ExperienceWorthSlot = 74, ExperiencePoolSlot = 75, OriginSlot = 80, FactionSlot = 81, RetailPriceMultiplierSlot = 82,
         ReactionBaseSlot = 84, SocialClassSlot = 85, WaitSlot = 89, GeneratorDataSlot = 90, NpcDamageSlot = 92;
 
     /// <summary>Training level of a stored basic or tech skill value (bits 6..7): 0 none .. 3 master.</summary>
@@ -207,6 +207,8 @@ public static class CombatFieldReader
                     // ARC-UI-097: optional (a record without the field reads 0, which names nobody in the kill log).
                     UnknownDescription = field(UnknownDescriptionSlot) is { Presence: Presence.Value, Number: { } unknown } && unknown is >= int.MinValue and <= int.MaxValue
                         ? (int)unknown : 0,
+                    // ARC-AI-5474: optional, read 0 (no origin) when absent.
+                    Origin = Optional(OriginSlot),
                     // ARC-WORLD-1157: the monster generator's packed settings (field 0x12D, slot 90): optional (a record without the field reads 0, so only a generator's own record needs it).
                     GeneratorData = field(GeneratorDataSlot) is { Presence: Presence.Value, Number: { } generator } && generator is >= int.MinValue and <= uint.MaxValue ? unchecked((uint)generator) : 0,
                 };

@@ -1,3 +1,5 @@
+using Arcanum.Simulation.Equipment;
+
 namespace Arcanum.Session;
 
 /// <summary>ARC-SCRIPT-3957: a created item the hero has just been refused (<see cref="GameSessionOwner.TakeItemRefusalReceipts"/>): the line of the item message file the original shows.</summary>
@@ -40,6 +42,29 @@ public sealed partial class GameSessionOwner
             _ => null,
         };
         if (message is { } number) NoteItemMessage(number);
+    }
+
+    /// <summary>
+    /// ARC-RENDER-5417 (ledger IW3, EQ1; 0x464D20 codes, 0x4673F0): the message the original shows when the wear check, or in the window the no-drop flag, refuses a wear the player asked for:
+    /// line 100 + the check's code. The host calls it with the refusal it was answered, and decides which callers show it (the best-items wields and the item-and-spell hotkey show none).
+    /// </summary>
+    public void NoteWearRefused(EquipmentRefusal refusal)
+    {
+        ThrowIfDisposed();
+        int? code = refusal switch
+        {
+            EquipmentRefusal.WrongType => 3,
+            EquipmentRefusal.NoFreeHand => 4,
+            EquipmentRefusal.Crippled => 5,
+            EquipmentRefusal.Broken => 7,
+            EquipmentRefusal.WrongSize => 8,
+            EquipmentRefusal.NotWieldable => 9,
+            EquipmentRefusal.WrongGender => 10,
+            EquipmentRefusal.NotDroppable => 11,
+            EquipmentRefusal.WieldMagicItems => 18,
+            _ => null,
+        };
+        if (code is { } number) NoteItemMessage(100 + number);
     }
 
     private void NoteItemMessage(int number)

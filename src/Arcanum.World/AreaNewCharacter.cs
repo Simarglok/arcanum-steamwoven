@@ -281,16 +281,18 @@ public sealed class AreaNewCharacter
     /// ARC-UI-036: the start of the new character's game after <see cref="Apply"/>: the original's menu close (0x5412E0) with the
     /// best-items flag the window's Accept sets wields the best weapon and then the best body armour, each only into an empty slot
     /// (<see cref="GameSessionOwner.WieldStartBest"/>, ledger OS5). <paramref name="wear"/> is the kit's wear facts by kit number
-    /// (<see cref="AreaHeroLoad.KitWear"/>); the art lookup and the insert check are answered yes, as the pre-made start answers them.
+    /// (<see cref="AreaHeroLoad.KitWear"/>); the art lookup is <see cref="AreaHeroWearArt"/>'s and the insert check is answered yes, as the pre-made start answers them.
     /// Null on success, else why the session refused it.
     /// </summary>
     /// <param name="others">ARC-UI-038: the wear facts of a held item that is not a kit item (a ware bought in the opening shop); null: none.</param>
-    public static string? WieldStart(GameSessionOwner owner, IReadOnlyList<SessionWearableItem?> wear, Func<string, SessionWearableItem?>? others = null)
+    /// <param name="artExists">ARC-RENDER-5417: whether a critter art id's file exists; null: only the art's parts are tested.</param>
+    public static string? WieldStart(GameSessionOwner owner, IReadOnlyList<SessionWearableItem?> wear, Func<string, SessionWearableItem?>? others = null,
+        Func<uint, bool>? artExists = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(wear);
         var worn = owner.WieldStartBest(owner.Version, entity => AreaStartingHero.KitIndex(entity) is { } index ? index < wear.Count ? wear[index] : null : others?.Invoke(entity),
-            (_, _) => true, _ => SessionInsertVerdict.Accepted);
+            AreaHeroWearArt.Wield(owner, artExists), _ => SessionInsertVerdict.Accepted);
         return worn.Disposition == GameSessionDisposition.Rejected ? $"the start's best items were refused ({worn.Failure})" : null;
     }
 

@@ -128,7 +128,21 @@ def flag_alpha(index: int, lit: bool) -> list[list[float]]:
     # the part's own border is not an edge: samples beyond it count as the nearest point inside, so the top, the open left side and the frame's right and bottom edge stay as drawn
     def test(x: float, y: float) -> bool:
         return in_flag(index, lit, min(max(x, 0.0), UNITS[0]), min(max(y, 0.0), UNITS[1]))
-    return [[tent_coverage(test, (i + 0.5) / PPU[0], (j + 0.5) / PPU[1]) for i in range(w)] for j in range(h)]
+    # the flag has one left edge and one right edge on every row: a pixel whose samples all lie on one side of both is whole or empty, only the others are sampled
+    offsets = [((i + 0.5) / SUBS * 2 - 1) * TENT for i in range(SUBS)]
+    off, s = TABS[index][3], 0.0 if lit else slide(index)
+    left = 0.0 if lit else s + off + LEFT_U
+    across = []
+    for i in range(w):
+        x = (i + 0.5) / PPU[0]
+        across.append((x, min(max(x + offsets[0] * (1 / PPU[0]), 0.0), UNITS[0]), min(max(x + offsets[-1] * (1 / PPU[0]), 0.0), UNITS[0])))
+    out = []
+    for j in range(h):
+        y = (j + 0.5) / PPU[1]
+        rights = [min(RIGHT_U + RIGHT_ADJ.get(TABS[index][0], 0.0) + s + off, DIAG[0] + DIAG[1] * min(max(y + o * (1 / PPU[1]), 0.0), UNITS[1]) + s + off) for o in offsets]
+        least, most = min(rights), max(rights)
+        out.append([1.0 if first >= left and last <= least else 0.0 if last < left or first > most else tent_coverage(test, x, y) for x, first, last in across])
+    return out
 
 
 # --- the pack frame -----------------------------------------------------------------------------------------------------------------------

@@ -29,6 +29,9 @@ public sealed record AreaAiNpc(string Entity, AreaObjectRecord Row, CellCoord Or
     /// <summary>ARC-RENDER-5144: the pixel offset of its map data (object fields 3 and 4, slots 2 and 3; 0 without a value).</summary>
     public (int X, int Y) MapOffset => (Slot(2), Slot(3));
 
+    /// <summary>ARC-RENDER-5384: the facing its map data draws it in (the rotation of its current art, slot 0).</summary>
+    public NeighborDirection MapFacing => (NeighborDirection)AreaScenePlan.ArtRotation(unchecked((uint)(Row.EffectiveFields.FirstOrDefault(f => f.Slot == 0 && f.Presence == AreaPresence.Value)?.Number ?? 0)));
+
     private int Slot(int slot) => Row.EffectiveFields.FirstOrDefault(f => f.Slot == slot && f.Presence == AreaPresence.Value)?.Number is { } n && n is >= int.MinValue and <= int.MaxValue ? (int)n : 0;
 }
 
@@ -140,6 +143,8 @@ public sealed record AreaAiScene
     public AiParameterTable? Parameters { get; init; }
     /// <summary>The per-gait step durations; null: the live step of <see cref="DiagnosticGridSession.LiveDuration"/>.</summary>
     public GaitTiming? Timing { get; init; }
+    /// <summary>ARC-WORLD-5468: the timing of the body an NPC is drawn with now, asked at each of its steps; null (or a null answer) is <see cref="Timing"/>. Not asked while that is null.</summary>
+    public Func<string, GaitTiming?>? BodyTiming { get; init; }
     /// <summary>ARC-RENDER-038: the attack ART an NPC's body has for a request (its animation, weapon part and shield), or null when it
     /// has none the viewer can read: the attack then plays with the fixed human attack ART's timing and is not drawn. Null: always so.</summary>
     public Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? AttackArt { get; init; }
@@ -247,6 +252,12 @@ public interface IAreaAiFollowers
     /// <summary>ARC-DEV-105 (MIG9 S5): moves the companion onto the world cell <paramref name="cell"/> at once (the follower catch-up, 0x4AD4D0);
     /// false when it is not here or its walk refuses the cell. A follower source without the move refuses it.</summary>
     bool Jump(string entity, CellCoord cell) => false;
+    /// <summary>ARC-RENDER-5384: moves the companion as <see cref="Jump"/> does for a push, which keeps its pixel offset (0x42FA50, ledger WO9).</summary>
+    bool Push(string entity, CellCoord cell) => Jump(entity, cell);
+    /// <summary>ARC-RENDER-5384: writes the companion's pixel offset 0, 0 (<see cref="IAiGoalWorld.CentreOnTile"/>).</summary>
+    void Centre(string entity) { }
+    /// <summary>ARC-RENDER-5384: the companion's pixel offset and facing, for the planner's forced first step; null for one that is not here.</summary>
+    ((int X, int Y) Offset, NeighborDirection Facing)? Stance(string entity) => null;
 }
 
 /// <summary>
@@ -387,8 +398,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ARC-WORLD-109: the skill animation (12), and since ARC-WORLD-113 the throw animation (14), stand in with the same frames, played
     // at their raw rate: NPC ART is not read yet.
     private static readonly (int Frames, int ActionFrame, int RawFramesPerSecond) FixedSkillArt = FixedAttackArt;
-    // ARC-WORLD-109: object flag 0x10000 and critter flags stunned and paralysed refuse an action's turn and start (0x42C0F0, 0x42CB10).
-    private const uint ActionRefusedObject = 0x10000, StunnedCritter = 0x20, ParalysedCritter = 0x40, BlindedCritter = 0x80, ProwlingCritter = 0x1;
+    private const uint StunnedCritter = 0x20, ParalysedCritter = 0x40, BlindedCritter = 0x80, ProwlingCritter = 0x1;
     // ARC-DEV-135 (MIG13 S5): the levels of the host's own interrupts (GS20): the AI tick's far path, the follower catch-up and the waypoint and standpoint moves interrupt at 4
     // (TL42), a follower's removal from the party at 5 (0x45E040).
     private const int FarPathLevel = 4, LeaveLevel = 5;
@@ -520,8 +530,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
                 Trace(npc.Entity).Step = $"place {place.World.X},{place.World.Y} not restored";
                 continue;
             }
-            // ARC-RENDER-5144: the recorded place has no pixel offset. One off the map data's cell is taken as walked or placed there (0, 0; a push that kept the offset is not told apart, #5384); on that cell the NPC is taken as only turned.
-            Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, place.World, place.Facing, npc.MapOffset, keepOffset: place.World == npc.Origin);
+            // ARC-RENDER-5384: the pixel offset recorded with the place. A place without one (a save from before schema 113) off the map data's cell is taken as walked or placed there (0, 0), on that cell as only turned.
+            Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, place.World, place.Facing, npc.MapOffset, keepOffset: place.World == npc.Origin, rest: place.Offset);
+            // A walk saved under way goes on from here: its next turn or its end drops the offset.
+            if (RunsOf(npc.Entity).Any(run => !run.Done && run.Frames.Any(f => !f.Path.IsDefaultOrEmpty && f.Path.Contains(place.World)))) Movers.CarryOn(npc.Entity);
         }
     }
 
@@ -539,8 +551,35 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private void RecordPlace(string id)
     {
         if (Movers.Of(id) is not { } mover) return;
-        var result = _session.RecordNpcPlace(_session.Version, new SessionMapId(_scene.RuntimeMap), id, mover.Cell, mover.Facing);
+        var result = _session.RecordNpcPlace(_session.Version, new SessionMapId(_scene.RuntimeMap), id, mover.Cell, mover.Facing,
+            mover.MapOffset != (0, 0) || mover.Rest != (0, 0) ? mover.Rest : null);
         if (result.Failure != GameSessionFailure.None) Trace(id).Step = $"place not recorded: {result.Failure}";
+    }
+
+    // ARC-RENDER-5144, ARC-RENDER-5384: the slides done; a walk's end that dropped a pixel offset is recorded.
+    private void SettleMovers()
+    {
+        foreach (var id in Movers.Settle(_nowMs, WalksOn)) RecordPlace(id);
+    }
+
+    /// <summary>ARC-RENDER-5384: whether the critter's walk has steps left to give (a live run with an unfinished path), so a companion that came to rest between two of them is still walking.</summary>
+    public bool WalkGoesOn(string id) => RunsOf(id).Any(run => !run.Done && run.Frames.Any(f => !f.Path.IsDefaultOrEmpty && f.PathIndex < f.Path.Length));
+
+    /// <inheritdoc />
+    public void CentreOnTile(string id)
+    {
+        if (_followers.ContainsKey(id)) _scene.Followers?.Centre(id);
+        else if (_npcs.TryGetValue(id, out var npc) && Movers.Centre(id, npc.Row.Key, npc.Origin, npc.MapFacing, npc.MapOffset)) RecordPlace(id);
+    }
+
+    // The pixel offset and the facing the planner of goals 3, 4 and 68 reads (0x426560); null for a critter on its tile's centre and for the hero.
+    private NeighborDirection? OffCentreFacing(string id)
+    {
+        if (_followers.ContainsKey(id)) return _scene.Followers?.Stance(id) is { } stance && stance.Offset != (0, 0)
+            // Its body may still be on its way to the end of a walk whose steps are all given: that end zeroes the offset.
+            && !RunsOf(id).Any(run => run.Frames.Any(f => !f.Path.IsDefaultOrEmpty && f.PathIndex >= f.Path.Length)) ? stance.Facing : null;
+        if (!_npcs.TryGetValue(id, out var npc)) return null;
+        return Movers.Of(id) is { } mover ? mover.Rest != (0, 0) ? mover.Facing : null : npc.MapOffset != (0, 0) ? npc.MapFacing : null;
     }
 
     public AreaAiScene Scene => _scene;
@@ -746,7 +785,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         _nowMs = Math.Max(_nowMs, nowMs);
         ClaimSessionEnds();
         DrainFleeInterrupts();
-        Movers.Settle(_nowMs, WalksOn);
+        SettleMovers();
         ObserveLeaves();
         ObserveRound();
         GoalStepClosed();
@@ -794,7 +833,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (AiExecutorRules.IsSceneryRunGoal(end.Run.Bottom.Goal) || AiExecutorRules.IsOverlayRunGoal(end.Run.Bottom.Goal)) return;
         // ARC-DEV-146: the hero's walk (goal 3 or 4 of the owner pc) and turn (53) have the hero host's end nodes (the route stops, the facing snaps); the hero has no other run on the table yet.
         if (end.Run.Owner == Pc) { if (AreaHeroRunsHost.IsHeroRun(end.Run)) HeroEnds?.Invoke(end); return; }
-        if (end.Kind != GoalEndKind.Reset) EndDroppedRun(end.Run);
+        if (end.Kind != GoalEndKind.Reset) EndDroppedRun(end.Run, end.Kind == GoalEndKind.Killed);
         // ARC-COMBAT-3979: a reset runs no end node; the frame a cut fidget showed is not left standing.
         else if (end.Run.Bottom.Goal == GoalType.Fidget && _arts.TryGetValue(end.Run.Owner, out var cut) && cut.Animation == TimedFidgetRules.StandAnimation && _arts.Remove(end.Run.Owner)) ArtRevision++;
     }
@@ -813,7 +852,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         ArgumentNullException.ThrowIfNull(run);
         _nowMs = Math.Max(_nowMs, clocks.WorldMs);
         ClaimSessionEnds();
-        Movers.Settle(_nowMs, WalksOn);
+        SettleMovers();
         ObserveLeaves();
         ObserveRound();
         if (Ended(run.Handle)) return SessionGoalStepAnswer.End;
@@ -852,7 +891,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // The stepper's end hooks (IGoalStepHooks), this host's: the end nodes of a dropped run, the queued casts an end step leaves, the fidget after a done run.
     private sealed class StepHooks(AreaAiHost host) : IGoalStepHooks
     {
-        public void EndDropped(GoalRun run) => host.EndDroppedRun(run);
+        public void EndDropped(GoalRun run) => host.EndDroppedRun(run, killed: true);
 
         // ARC-WORLD-104: the end step runs the end node of every goal (QC5); a queued goal 26's (0x42B090) frees nothing (MG43).
         public void EndStepped(GoalRun run) => host.FreeQueuedCasts(run);
@@ -1210,7 +1249,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (plan.VictimFightsObject) { SetDanger(victim, DangerState.CombatFocus, attacker); return; }
         if (plan.Stop != AttackEventStop.None) return;
         _session.ApplyAttackEvent(_session.Version, new SessionAttackEventRequest { Attacker = Combatant(attacker)!, Victim = victim, Plan = plan });
-        if (plan.TurnsVictim && Tile(attacker) is { } there && TryNpc(victim, out var npc)) FaceNpc(npc, there, keepStep: true);
+        if (plan.TurnsVictim) StartTurn(victim, attacker);
         if (plan.Reaction is AttackReactionChange.Deliberate or AttackReactionChange.Accidental && attacker == Pc && ReactionFacts(victim) is { } facts && Row(victim) is { } row)
             _session.ReactToPcHit(_session.Version, victim, facts.Npc, facts.Pc, new(row.FollowerHitReaction, row.HostileReaction), deliberate: plan.Reaction == AttackReactionChange.Deliberate);
         if (plan.Reaction is AttackReactionChange.FollowerDeliberate or AttackReactionChange.FollowerAccidental && attacker == Pc)
@@ -1782,8 +1821,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var plan = HostilityRules.DangerUpdate(this, npc, _session.AiRolls, _session.Rules.Combat);
         Trace(npc).Danger = $"{plan.Path} {plan.Request?.ToString() ?? "-"} {plan.Target ?? "-"}";
         if (plan.Path == DangerUpdatePath.Flee) { FleeSpell(npc); return; }
-        // ARC-AI-1518 (0x4AB460's end, ST5): a scan that found no target but perceived a concealed PC turns the scanner to face it; a step in progress goes on.
-        if (plan.Scan is { Target: null, TurnToward: { } toward } && TryNpc(npc, out var scanner) && Tile(toward) is { } facing) FaceNpc(scanner, facing, keepStep: true);
+        // ARC-AI-1518 (0x4AB460's end, ST5): a scan that found no target but perceived a concealed PC turns the scanner to face it, when the rotate starter lets it.
+        if (plan.Scan is { Target: null, TurnToward: { } toward }) StartTurn(npc, toward);
         if (plan.Unlocks) _session.UnlockDangerTarget(_session.Version, npc);
         // ARC-AI-1317 (VAG6): the pick's purge of the saved enemy list (the original runs it inside the pick, before the setter).
         if (plan.PurgesEnemies) _session.PurgeDangerEnemies(_session.Version, npc, enemy => Exists(Id(enemy)));
@@ -1920,7 +1959,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // run's end nodes free what its starter took (a cast's magic run).
         // Only the proposed run's end nodes run: the kept run's attack animation (a priority-4 goal's run can have one) is not the proposed run's.
         Trace(npc).Perform += $" not in the table: {started.Failure} {started.Outcome}";
-        AiExecutorRules.EndRun(run, this);
+        // ARC-RENDER-5384: the original runs no end node of a run that never started, so its pixel offsets stay (the flag keeps only that write out).
+        AiExecutorRules.EndRun(run, this, killed: true);
         FreeUnbegunCasts(run, queuedOnly: false);
         // ARC-AI-1315 (TS4): the attack starter's own run start failing (0x44D520) ends in the step apart as its other refusals do.
         if (run.Bottom.Goal == GoalType.Attack) AiTileSharerRules.StepApart(this, npc);
@@ -2034,11 +2074,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // 82 dropped before its attempt goal has only the animation reset as its end node (0x42B090), which frees nothing, so its magic run
     // would keep its slot, never begun, as MG43's queued cast does; as there (owner decision 2026-10-28, both modes) the NPC's run that
     // still waits for its BEGIN is freed, unpaid.
-    private void EndDroppedRun(GoalRun run)
+    private void EndDroppedRun(GoalRun run, bool killed = false)
     {
         // ARC-RENDER-038: a dropped run's attack animation is not drawn on.
         _attackPlays.Remove(run.Owner);
-        AiExecutorRules.EndRun(run, this);
+        AiExecutorRules.EndRun(run, this, killed || (run.Flags & GoalRunFlags.Killed) != 0);
         FreeUnbegunCasts(run, queuedOnly: false);
     }
 
@@ -2220,7 +2260,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var foreign = line?.Blocker is { } blocker && !ReferenceEquals(blocker, targetRow);
         return new(AttackerInactive: !Active(id), TargetGone: Gone(target), TargetDead: DeadCritter(target), ForeignBlocker: foreign,
             // ARC-AI-3997: the attack-possible test's path (0x4294F0 through 0x426560) asks the flag builder for the flag 0x10, unlike the approach.
-            NoPathToTarget: foreign && PlanPath(id, new AiPathRequest(AiPathKind.Attack, target, null, 1, false, false), touch: false, asksPassing: true) is null);
+            NoPathToTarget: foreign && PlanPath(id, new AiPathRequest(AiPathKind.Attack, target, null, 1, false, false) { FacingFirst = true }, touch: false, asksPassing: true) is null);
     }
 
     public AiReachFacts Reach(string id, string target)
@@ -2253,6 +2293,27 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (goal is not { } to) return null;
         if (touch) TouchPath(from, to);
         var passes = asksPassing && PlansPastCritters(id, request.Scripted);
+        if (request.FacingFirst && OffCentreFacing(id) is { } facing) return PlanFacingFirst(id, request, from, to, facing, passes);
+        return PlanFrom(id, request, from, to, passes, asksPassing);
+    }
+
+    /// <summary>
+    /// ARC-RENDER-5384 (0x426560, ledger WO6): the planner of goals 3, 4 and 68 for a walker off its tile's centre. The first step is the tile along its facing and the route is searched from there; a tile that does not let
+    /// it pass refuses the plan, and so does the goal's own tile there. The original counts the route without the forced step, so the last step falls off and the goal plans again one tile short, from the tile's centre.
+    /// </summary>
+    [OriginalFunction(0x426560, OriginalFunctionScope.Partial)]
+    private AiPath? PlanFacingFirst(string id, AiPathRequest request, CellCoord from, CellCoord to, NeighborDirection facing, bool passes)
+    {
+        var ahead = RoutePlanner.Neighbor(from, facing);
+        if (ahead == to || !OnMap(ahead) || RouteSource(id, request, passes).Assess(ToChart(from), facing) != RouteStepVerdict.Open) return null;
+        return PlanFrom(id, request, ahead, to, passes, asksPassing: true) is { Steps: { IsDefaultOrEmpty: false } steps } path ? path with { Steps = [ahead, .. steps[..^1]] } : null;
+    }
+
+    private AreaRouteSource RouteSource(string id, AiPathRequest request, bool passes) =>
+        new(Steps, _scene.Chart, OccupancyOnce(id, request.Target), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord, knownTraps: () => KnownTrapCells(id));
+
+    private AiPath? PlanFrom(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, bool asksPassing)
+    {
         var path = PlanRoute(id, request, from, to, passes);
         // ARC-SCRIPT-4144 (Steamwoven): a walk with no way around the living critters is planned past them, as the original plans it.
         if (path is null && !passes && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id)) path = PlanRoute(id, request, from, to, passes: true);
@@ -2261,7 +2322,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     private AiPath? PlanRoute(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes)
     {
-        var source = new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, request.Target), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord, knownTraps: () => KnownTrapCells(id));
+        var source = RouteSource(id, request, passes);
         RoutePlan plan;
         switch (request.Kind)
         {
@@ -2498,6 +2559,29 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return began && TrapMetOn(id, next);
     }
 
+    /// <summary>
+    /// ARC-COMBAT-5395 (0x430FC0), <see cref="IAiGoalWorld.CountRunStep"/>: the runner's own combat mode decides (in a round or not) and its critter flags give the period; every NPC and companion alike. The charge is the
+    /// session's plain fatigue write, whose knock-out starts the fall and ends the walk.
+    /// </summary>
+    public int CountRunStep(string id, int count, bool replan)
+    {
+        if (id == Pc || !replan && _startedStep != id || !InCombatMode(id) || RawBuild(id) is not { } build) return count;
+        (count, var charge) = RealTimeCombatRules.RunStep(count, RunChargePeriod(_session, id, Fields(id)?.Critter?.Flags ?? 0, Fields(id)?.Critter?.Flags2 ?? 0));
+        if (charge) _session.ChargeCombatRun(_session.Version, build.Target);
+        return count;
+    }
+
+    // Critter flags 0x80000000 (fatigue-limiting) and flags2 0x8 (fatigue-draining).
+    private const uint FatigueLimitingCritter = 0x8000_0000, FatigueDrainingCritter2 = 0x8;
+
+    /// <summary>ARC-COMBAT-5395 (0x430FC0): the run steps per fatigue damage of <paramref name="id"/>, its critter flags as the session left them over its data's (the hero's data is not held: none).</summary>
+    internal static int RunChargePeriod(GameSessionOwner session, string id, uint dataFlags, uint dataFlags2)
+    {
+        var written = session.QueryObjectFlags(id);
+        return RealTimeCombatRules.RunChargePeriod((unchecked((uint)written.Critter(unchecked((int)dataFlags))) & FatigueLimitingCritter) != 0,
+            (unchecked((uint)written.Critter2(unchecked((int)dataFlags2))) & FatigueDrainingCritter2) != 0);
+    }
+
     // The walker whose step <see cref="BeginStep"/> just began (null: none began).
     private string? _startedStep;
 
@@ -2536,7 +2620,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         {
             // ARC-DEV-298 (B25, GR12): a pushed companion is a PC-side NPC that moved onto the tile, so the tile's script runs for it as for a step (TG2, TR3); its
             // catch-up to the leader (MoveToLeader) and its route relocation (RelocateFollower) tell their own cell (ARC-DEV-328); its steps are the companion drive's.
-            if (!_followers.ContainsKey(id) || _scene.Followers?.Jump(id, tile) != true) return false;
+            if (!_followers.ContainsKey(id) || _scene.Followers?.Push(id, tile) != true) return false;
             _notices.Add(new(AreaAiNoticeKind.Entered, id, null) { Cell = tile });
             return true;
         }
@@ -2548,12 +2632,16 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     }
 
     /// <summary>
-    /// The collision damage of a blocked knockback step (GT66): normal and fatigue damage, each rolled 1 to <paramref name="maximum"/>, through the damage step with no attacker; the session's life change
-    /// starts the stun, the fall or the death its result asks for (which ends the push, GT62). Nothing for an NPC without a life record.
+    /// The collision damage of a blocked knockback step (GT66): normal and fatigue damage, each rolled 1 to <paramref name="maximum"/>, through the damage step with no attacker. The step carries no
+    /// effect flags, so the bump itself never stuns or knocks down; the session's life change starts the unconscious fall or the death its result asks for (which ends the push, GT62). Nothing for an NPC without a life record.
+    /// ARC-MAGIC-5394 (0x42FA50, 0x4B4390, 0x45DA20): <paramref name="credit"/> is the damage's credit object, the push's source: it is the killer (the dying script's triggerer, the focus, the kill notice), a hero gets the
+    /// experience of the damage and the kill award goes to the hero for its own or its follower's kill (<see cref="GameSessionOwner.RecordDamageExperience"/>); the taking-damage script still sees no attacker.
     /// </summary>
-    public void PushBump(string id, int maximum)
+    public void PushBump(string id, int maximum, string? credit = null)
     {
-        if (id == Pc) { PushHeroBump(maximum); return; }
+        if (id == Pc) { PushHeroBump(maximum, credit); return; }
+        // ARC-RENDER-5384 (0x42FA50, WO9): a blocked push puts the object back on the tile it left with its pixel offsets 0, 0.
+        CentreOnTile(id);
         if (Build(id) is not { } build || Status(id) is not { } status || LifeState(id) is not { } state) return;
         var normal = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
         var fatigue = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
@@ -2564,13 +2652,21 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             Attacker = new Combatant(), Target = build.Combatant(status, state, _session.Rules.Combat), TargetKind = AttackTargetKind.Critter, Difficulty = _session.Difficulty,
             Damage = DamageByType.Zero.With(DamageType.Normal, normal).With(DamageType.Fatigue, fatigue),
         });
-        if (LifeDamage.FromStep(step) is { } damage && _session.ApplyDamage(_session.Version, build.Target, damage, new SessionDamageParties(null, null)).Disposition == GameSessionDisposition.Changed)
-            Struck(id);
+        if (LifeDamage.FromStep(step) is not { } damage) return;
+        var applied = _session.ApplyDamage(_session.Version, build.Target, damage, new SessionDamageParties(null, credit));
+        // The experience comes before the AI pass (0x4B5215, 0x4B52FC).
+        if (credit is not null && applied.Outcome is { } outcome)
+        {
+            var by = credit == SessionSpellCaster.Hero ? SessionCombatant.Hero : SessionCombatant.Critter(credit);
+            var given = _session.RecordDamageExperience(_session.Version, build, outcome, status.MaxHitPoints, by, applied.DeathStopped);
+            _scene.Spells?.Invoke()?.KeepDamageExperience(id, given);
+        }
+        if (applied.Disposition == GameSessionDisposition.Changed) Struck(id);
     }
 
     // ARC-DEV-287: the hero's collision damage, the same draw and damage step as an NPC's, from the hero's own combatant and life (no stats of an attacker, no attacker party). The taking-damage script is the NPC's (the hero has
     // none); a dead hero takes nothing (0x4B4784), and the life step starts the fatigue knock-out or the death its result asks for (the bump itself never stuns or knocks down, Tail T4d read).
-    private void PushHeroBump(int maximum)
+    private void PushHeroBump(int maximum, string? credit)
     {
         if (_session.QueryHero() is null || Status(Pc) is not { IsDead: false }) return;
         var normal = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
@@ -2580,7 +2676,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             Attacker = new Combatant(), Target = _session.QueryHeroAttack()?.Combatant ?? new Combatant { IsPc = true }, TargetKind = AttackTargetKind.Critter, Difficulty = _session.Difficulty,
             Damage = DamageByType.Zero.With(DamageType.Normal, normal).With(DamageType.Fatigue, fatigue),
         });
-        if (LifeDamage.FromStep(step) is { } damage) _session.ApplyDamage(_session.Version, SessionLifeTarget.Hero, damage, new SessionDamageParties(null, null));
+        if (LifeDamage.FromStep(step) is { } damage) _session.ApplyDamage(_session.Version, SessionLifeTarget.Hero, damage, new SessionDamageParties(null, credit));
     }
 
     /// <summary>The step onto <paramref name="next"/>: a map NPC's mover takes the cell at once and slides its body there over the step's
@@ -2684,12 +2780,13 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var gait = running ? MovementGait.Run : sneaking ? MovementGait.Sneak : MovementGait.Walk;
         var direction = AreaCombatHost.Facing(from, next) ?? NeighborDirection.XPlus;
         // ARC-WORLD-5458: a follower's own grid asks the same pace when it admits the step.
-        var timing = _scene.Timing?.Paced(Build(id) is { } build ? WalkPaces.Npc(_session, build) : GaitPace.Base);
+        // ARC-WORLD-5468: and the same body's timing (the group's TimingOf).
+        var timing = (_scene.Timing is null ? null : _scene.BodyTiming?.Invoke(id) ?? _scene.Timing)?.Paced(Build(id) is { } build ? WalkPaces.Npc(_session, build) : GaitPace.Base);
         var duration = timing?.For(gait, direction) ?? DiagnosticGridSession.LiveDuration;
         var ms = (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
         // ARC-MAGIC-5460: a follower's step StepBlocked let onto a new piece (Original) is given to its walk as it is, since a goal it plans itself onto a piece is refused.
         if (_followers.ContainsKey(id)) { if (_scene.Followers!.Step(id, next, running, sneaking, passesCritters || PieceOnStep(from, next))) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
-        else { Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset, frameMs: timing?.FrameMs(gait) ?? 0); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
+        else { ms = Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset, frameMs: timing?.FrameMs(gait) ?? 0); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
         return ms;
     }
@@ -2705,6 +2802,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         if (id == Pc) return 1;
         ShowArt(id, 0, 0);
+        CentreOnTile(id);
         _session.EndNpcConcealmentForUnconceal(_session.Version, id);
         return 1;
     }
@@ -2837,19 +2935,33 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     }
 
     /// <summary>
-    /// ARC-UI-2029 (ledger TB26): the stop-and-face step of the speech display for a speaking NPC. With a listener, a speaker that is alive (hit points 1 or more), able to act and running no animation
-    /// of its own (an overlay is no animation) turns to the listener's cell; the display's level-3 interrupt of the speaker's runs finds only overlays at that point and ends nothing, so a walking
-    /// or acting speaker neither stops nor turns. The turn is the host's instant one (<see cref="FaceNpc"/>), as every other host turn. False when nothing turned: no listener cell, not an NPC the host
-    /// walks, dead, unconscious, unable to act, or busy.
+    /// ARC-UI-2029 (ledger TB26): the stop-and-face step of the speech display for a speaking NPC. With a listener, a speaker that is alive and has no main run turns to the listener's cell through the rotate starter
+    /// (<see cref="StartTurn"/>), whose gates hold the display's own two tests; the display's level-3 interrupt of the speaker's runs finds only overlays at that point and ends nothing, so a walking, acting or
+    /// fidgeting speaker neither stops nor turns. True when the gates let the speaker turn.
     /// </summary>
     [OriginalFunction(0x568540, OriginalFunctionScope.Partial)]
-    public bool FaceListener(string speaker, string listener)
+    public bool FaceListener(string speaker, string listener) => StartTurn(speaker, listener);
+
+    /// <summary>
+    /// ARC-AI-5401 (VH7, 0x433440): the rotate starter for an NPC the host walks, asked by the attack event (the victim), the target scan (a perceived concealed PC) and the speech display (the speaker): the four gates of
+    /// <see cref="HeroInputRules.RotateStart"/>, then the turn. The turn is the host's instant one (<see cref="FaceNpc"/>) where the original runs goal 53, 45 degrees every 30 ms. False when a gate refused, the target
+    /// has no cell or the host does not walk the object; a companion's own walk may still keep its facing after a true (a step under way, or it already faces the target).
+    /// </summary>
+    private bool StartTurn(string id, string toward)
     {
-        if (!TryNpc(speaker, out var npc) || Tile(listener) is not { } there) return false;
-        if (Status(speaker) is not { IsDead: false, IsUnconscious: false } || !CanAct(speaker) || RunsBeyondFidget(speaker)) return false;
+        if (!TryNpc(id, out var npc) || Tile(toward) is not { } there || Tile(id) is not { } here || AreaCombatHost.Facing(here, there) is not { } target) return false;
+        // The mover holds the facing; an NPC that never moved and a companion (its walk holds it) have none here, and the turn to the facing they have changes nothing.
+        var facing = _followers.ContainsKey(id) || Movers.Of(id) is not { } mover ? -1 : (int)mover.Facing;
+        if (HeroInputRules.RotateStart(new(true, facing, (int)target, CanTurn(id), InRound, RoundActor == id, HasMainRun(id))) != RotateStartVerdict.Start) return false;
         FaceNpc(npc, there);
         return true;
     }
+
+    // ARC-AI-5401: the critter can act (0x45D790) as the rotate starter asks it: active, and no stun flag the data or a spell wrote (Active reads the stun condition only).
+    private bool CanTurn(string id) => Active(id) && !Stunned(id);
+
+    // ARC-AI-5401: a main run (0x423300; a held fidget is one, an overlay is not), or a step the body still slides through after its run ended. A companion's step by the party's drive is refused by its own walk (AreaCompanionGroup.FaceTo).
+    private bool HasMainRun(string id) => _session.QueryGoals().MainRunOf(id) is not null || Movers.Of(id)?.Stepping(_nowMs) == true;
 
     public void PlaySound(string id, int sound) => _notices.Add(new(AreaAiNoticeKind.Sound, id, null) { Sound = sound });
 
@@ -3662,8 +3774,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ---- the skill goals (ARC-WORLD-109) ----
 
     /// <summary>The turn to an action's target object or tile (0x42C0F0, 0x42C390): refused for an object the host does not walk (the
-    /// hero, a companion the host does not run), a target without a cell, object flag 0x10000 or a stunned or paralysed critter
-    /// (critter flags 0x60, or the session's stun).</summary>
+    /// hero, a companion the host does not run), a target without a cell, a stoned object (spell flag 0x10000) or a stunned or paralysed
+    /// critter (critter flags 0x60, or the session's stun). The original's tile turn (0x42C390) refuses nothing: the animation start after it does (ledger VI4).</summary>
     [OriginalFunction(0x42C0F0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x42C390, OriginalFunctionScope.Partial)]
     public bool FaceForAction(string id, string? target, CellCoord? tile)
@@ -3679,7 +3791,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// rest; goal 67's pick-locks loops, as many as the pick-locks starter (0x436220, AG12) counts from the art's frame rate (rate × 10 ÷
     /// max(frames − 2, 1) + 1, halved when the NPC's pick-locks training is apprentice or more), the attempt after the last;
     /// ARC-WORLD-113: goal 37's throw animation (14) to its action frame, the throw, and rest. The art is the fixed stand-in's (NPC ART
-    /// is not read yet), played at its raw rate. An object flag 0x10000 or a stunned or paralysed critter cannot start.
+    /// is not read yet), played at its raw rate. A stoned object (spell flag 0x10000) or a stunned or paralysed critter cannot start.
     /// </summary>
     [OriginalFunction(0x42BD40, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x42CB10, OriginalFunctionScope.Partial)]
@@ -3974,17 +4086,15 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     /// <summary>
     /// ARC-AI-2625 (0x4C7160 case 1): the actor tests of the dodge attempt, in the exe's order: unconscious (0x45D800: fatigue at or below 0 and not undead), the spell flag 0x10000 (stoned), critter flags 0x60 (stunned 0x20 or paralysed
-    /// 0x40). Any of them forces the failure (no success, no critical). The attempt tests no death: a dead critter that none of these holds could dodge, and the object flag 0x10000 <see cref="CanAct"/> reads is not tested.
+    /// 0x40). Any of them forces the failure (no success, no critical). The attempt tests no death: a dead critter that none of these holds could dodge.
     /// </summary>
-    private bool DodgeRefused(string id) => Unconscious(id) || Stoned(id) || Stunned(id) || Paralysed(id);
+    private bool DodgeRefused(string id) => Unconscious(id) || HeldByFlags(id);
 
-    // Object flag 0x10000 and a stunned or paralysed critter refuse an action's turn and start.
-    private bool CanAct(string id)
-    {
-        if (Fields(id) is not { } fields) return false;
-        if ((ObjectFlagsOf(id, fields.Object.Flags) & ActionRefusedObject) != 0 || fields.Critter is { } critter && (critter.Flags & StunnedCritter) != 0 || Paralysed(id)) return false;
-        return !(LifeState(id)?.Conditions.HasFlag(LifeConditions.Stunned) ?? false);
-    }
+    // ARC-AI-5428: what refuses an action's turn (0x42C0F0) and animation start (0x42CB10): the flags alone. The originals test no death and no unconsciousness, so this is not CanTurn.
+    private bool CanAct(string id) => Fields(id) is not null && !HeldByFlags(id);
+
+    // The spell flag 0x10000 (stoned) or the critter flags 0x60 (stunned, paralysed), as the data, a spell or the session's stun wrote them.
+    private bool HeldByFlags(string id) => Stoned(id) || Stunned(id) || Paralysed(id);
 
     private SessionSkill? NpcSkill(string id, Skill skill) =>
         _scene.NpcSheet?.Invoke(id) is { } sheet ? _session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[skill] : null;
@@ -4754,7 +4864,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             Perception = mind.First, Intelligence = mind.Second,
             // ARC-AI-2155: every hostility, flee and party reader takes the level (stat 17) and alignment (stat 19) through the stat getter 0x4B0490, the effect list's changes included.
             Level = LevelOf(id, effects) ?? build.Level, Alignment = AlignmentOf(id, effects) ?? 0,
-            HealthPercent = status is null ? 0 : Percent(status), Leader = leader, PcLeader = pcLeader,
+            HealthPercent = status is null ? 0 : Percent(status), Leader = leader, PcLeader = pcLeader, Origin = Origin(id, npc),
             // ARC-AI-1560 (critter flag 0x1, 0x45EDE0, for any critter): a follower the hero's sneak hides is heard at the silent level and refused unseen when it prowls as a master.
             Concealed = npcConcealed, MasterProwler = npcConcealed && NpcSkill(id, Skill.Prowling)?.Training >= SkillTraining.Master,
         };
@@ -5132,12 +5242,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private IEnumerable<string> Bodies => _npcs.Keys.Concat(_followers.Keys.Where(id => !_npcs.ContainsKey(id) && !Unresolved(id)));
 
     // The turn of a walked NPC toward a world cell: a map NPC's mover, a companion's own walk.
-    private void FaceNpc(AreaAiNpc npc, CellCoord there, bool keepStep = false)
+    private void FaceNpc(AreaAiNpc npc, CellCoord there)
     {
         if (_followers.ContainsKey(npc.Entity)) _scene.Followers!.Face(npc.Entity, there);
-        // ARC-DEV-281: the host's turn cuts the step the NPC is in the middle of (the mover snaps to its cell). The victim's turn of an attack event (0x4A9650 step 9) leaves a step in progress alone
-        // (the turn is skipped for that step and the next step faces its own way), so that an aggressive spell, which now runs the attack event on its target, does not snap a running animal; a goal's or an action's turn still cuts.
-        else if (!keepStep || Movers.Of(npc.Entity)?.From is null) { Movers.Face(npc.Entity, npc.Row.Key, npc.Origin, there, npc.MapOffset); RecordPlace(npc.Entity); }
+        // ARC-DEV-281: a goal's or an action's turn cuts the step the NPC is in the middle of (the mover snaps to its cell); a turn of the rotate starter (StartTurn) is refused during a step, so an attack event does not snap a running animal.
+        else { Movers.Face(npc.Entity, npc.Row.Key, npc.Origin, there, npc.MapOffset); RecordPlace(npc.Entity); }
     }
 
     private CombatFields? Fields(string id) => id == Pc ? null : _scene.Combat.Fields(id);
@@ -5145,6 +5254,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ARC-SCRIPT-049: an NPC's faction now: a script's set faction (AreaUseScriptHost.FactionProperty), else its fields'.
     private int? Faction(string id) => Fields(id)?.Npc?.Faction is not { } loaded ? null
         : _session.QueryMapChange(new SessionMapId(_scene.RuntimeMap), MapChangeKey.ForEntity(id, AreaUseScriptHost.FactionProperty)) is { } set ? unchecked((int)set) : loaded;
+
+    // ARC-AI-5474 (0x45D290): an NPC's origin now, a dialog action or's (SessionNpcOrigin, 0x45D2D0) over its fields'; the hero has none (0). The record is found by the NPC, so a companion on another map keeps its own.
+    private int Origin(string id, CombatNpcFields npc) =>
+        _session.QueryObjectChange(new SessionMapId(_scene.RuntimeMap), SessionNpcOrigin.Key(id)) is { } set ? unchecked((int)set) : npc.Origin;
 
     // The NPC's build as the map data gives it: enough for readers of its target, life status and life state (no list applied).
     private SessionCritterCombat? RawBuild(string id) => id == Pc ? null : _scene.Combat.Build(_session, id).Combat is { } raw ? _session.WithNpcSector(raw) : null;
