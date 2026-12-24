@@ -72,6 +72,15 @@ stays unchecked. All 27 `self-test PASS` lines of the SDK 8 source run are prese
 The third failing root test, `EveryAddressNamedMethodIsMarkedExemptOrPending`, is not a .NET 10 finding: it lists files tracked by
 git, the scratch copy has none, and it fails there on SDK 8 too.
 
+### After the preparation (ARC-DEV-5602, 2026-12-24)
+
+Items 1, 2 and 4 are corrected on .NET 8. In a scratch clone with SDK 10.0.405 and `net10.0`, all 35 projects of the repository (root,
+viewer tools, research probes, labs) then built with 0 warnings, and of all their tests without real data one failed: item 3. It is now counted:
+the IL hash of **24 of the 48 receipts** changes (Debug build), so the switch runs the oracle again for these functions: `0x420110`, `0x4518D0`,
+`0x4521A0`, `0x452F20`, `0x453410`, `0x4534E0`, `0x4537B0`, `0x453EE0`, `0x453FA0`, `0x4545E0`, `0x455550`, `0x456A10`, `0x457110`, `0x4A68B0`,
+`0x4A6900`, `0x4B1790`, `0x4B5810`, `0x4C62E0`, `0x4C6410`, `0x4C69F0`, `0x4CC380`, `0x4CFCD0`, `0x4F2D20`, `0x4F40B0`.
+The Godot editor, the smoke stages, exports and real-data tests were not run on `net10.0` this time.
+
 ## What it means for the switch
 
 - **SDK 10 with `net8.0` targets does not solve the problem for the player.** An export carries the runtime of its target, here
