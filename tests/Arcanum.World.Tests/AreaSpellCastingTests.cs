@@ -49,6 +49,39 @@ public sealed class AreaSpellCastingTests
         }
     }
 
+    // Every line AreaSpellCasting gives the message window has its source: the original's posts (Sourced, ledger SPM1) and this one, the owner's decision of 2026-12-24 (ARC-MAGIC-5564, SPM6), in Steamwoven only.
+    [TestMethod]
+    public void The_one_line_the_original_does_not_post_is_the_owners_for_a_cast_without_action_points_in_Steamwoven()
+    {
+        Assert.AreEqual(AreaMessageEntry.Text(AreaMessageKind.Message, "Not enough action points."), AreaSpellCasting.ActionPointRefusal(GameRules.Steamwoven.Interface, Record(false)));
+        Assert.IsNull(AreaSpellCasting.ActionPointRefusal(GameRules.Original.Interface, Record(false)), "the original says nothing (SPM5, SPM6)");
+        Assert.IsNull(AreaSpellCasting.ActionPointRefusal(GameRules.Steamwoven.Interface, Record(true)), "a technological effect is no cast");
+        Assert.IsNull(AreaSpellCasting.ActionPointRefusal(GameRules.Steamwoven.Interface, null));
+        // A new giver of a line needs its reading in the ledger, or the owner's decision, and its place here first.
+        string[] givers = [nameof(AreaSpellCasting.ActionPointRefusal), nameof(AreaSpellCasting.Message), nameof(AreaSpellCasting.PlayerMessage)];
+        CollectionAssert.AreEquivalent(givers, typeof(AreaSpellCasting).GetMethods().Where(m => m.ReturnType == typeof(AreaMessageEntry)).Select(m => m.Name).ToArray());
+    }
+
+    private static SessionSpellRecord Record(bool technology) => AreaHealerCastTests.Record() is var record && technology ? record with { Data = record.Data with { IsTechnology = true } } : record;
+
+    // An item's use plays its goals at once: one refused for its points names its spell, a rejected or another refusal none, and one use names one.
+    [TestMethod]
+    public void An_items_use_names_the_one_spell_refused_for_action_points()
+    {
+        SpellCastGoalStart Start(SpellCastGoalOutcome outcome, SessionActionPointUse charge, GameSessionDisposition disposition = GameSessionDisposition.Changed) =>
+            new(outcome, new(disposition, GameSessionFailure.None, [], default) { Charge = charge });
+        var shortOf = Start(SpellCastGoalOutcome.NoActionPoints, SessionActionPointUse.Refused);
+        var paid = Start(SpellCastGoalOutcome.Started, SessionActionPointUse.Paid);
+        var rejected = Start(SpellCastGoalOutcome.NoActionPoints, SessionActionPointUse.Free, GameSessionDisposition.Rejected);
+        int? Of(SpellCastGoalStart? slotZero, params (int Spell, SpellCastGoalStart? Goal)[] fired) => AreaSpellCasting.ShortSpellOfUse(
+            new(SessionItemUseOutcome.Used, Goal: slotZero, ItemUsed: new([], [.. fired.Select(f => new SessionItemSpellStart(new(1, f.Spell, default), SessionItemSpellOutcome.Started))], [.. fired.Select(f => f.Goal)])), 7);
+        Assert.AreEqual(7, Of(shortOf, (8, shortOf)), "the slot-0 cast, once");
+        Assert.AreEqual(9, Of(paid, (8, null), (9, shortOf), (10, shortOf)), "the first refused spell of the item used event");
+        Assert.IsNull(Of(rejected, (8, paid)));
+        Assert.IsNull(Of(null));
+        Assert.IsNull(AreaSpellCasting.ShortSpellOfUse(new(SessionItemUseOutcome.NoMagic), 7));
+    }
+
     [TestMethod]
     public void A_message_without_its_text_shows_nothing()
     {
