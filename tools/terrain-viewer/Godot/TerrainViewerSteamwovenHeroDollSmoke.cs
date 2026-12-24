@@ -28,12 +28,17 @@ public partial class ViewerToolsApp
                 require(doll ? places.SequenceEqual([new Rect2(x, y, width, height)]) : places.Count == 0,
                     $"[{tag}] the {window} window with the hero's {(doll ? "doll" : "bag")} shown draws {id} {(doll ? $"once at ({x}, {y})" : "nowhere")} (drew it at {string.Join(" ", places)})");
             }
+            RequireSlotCovers(tag, $"{window} window with the hero's {(doll ? "doll" : "bag")} shown", HeroSlotCorners,
+                slot => area._view?.Doll.FirstOrDefault(entry => entry.Slot == slot)?.Entity, doll, require);
             // ARC-UI-5442: the kit's plain cover ends where art 341's opaque columns do; the frame's curl goes on to 702 by its own part.
             var cover = area.CoversForSelfTest.TryGetValue(AreaHeroDollToggle.CoverArt, out var laid) ? laid : (Rect2?)null;
             require(doll ? cover is { } at && at.Position == new Vector2(AreaHeroDollToggle.Cover.X, AreaHeroDollToggle.Cover.Y) && Math.Abs(at.End.X - SteamwovenKitTable.HeroDollCoverRight) < 0.01f : cover is null,
                 $"[{tag}] the {window} window with the hero's {(doll ? "doll" : "bag")} shown lays the kit's doll cover {(doll ? $"up to x {SteamwovenKitTable.HeroDollCoverRight}" : "nowhere")} (laid {cover?.ToString() ?? "none"})");
             await CaptureHudAsync($"steamwoven-{tag}-{window}-hero-{(doll ? "doll" : "bag")}", frames);
         }
+        area.SetHeroDoll(true);
+        AreaKitFixturesProbes.ResetForSelfTest();
+        await CaptureEmptyDollsAsync(window, "hero", tag, area, frames, () => RequireSlotCovers(tag, $"{window} window with nothing worn on the hero's doll", HeroSlotCorners, _ => null, true, require));
         area.SetHeroDoll(before);
         area.QueueRedraw();
         await frames(2);
@@ -68,6 +73,8 @@ public partial class ViewerToolsApp
                 require(doll && barter && held ? places.Count == 1 && places.Single().Position == new Vector2(x, y) : places.Count == 0,
                     $"[{tag}] the {window} window with the other party's {(doll ? "doll" : "bag")} shown draws the corner picture of art {art} only in the barter window's doll view (drew it at {string.Join(" ", places)})");
             }
+            RequireSlotCovers(tag, $"{window} window with the other party's {(doll ? "doll" : "bag")} shown", BodySlotPlaces,
+                slot => area._view?.BodyDoll.FirstOrDefault(entry => entry.Slot == slot)?.Entity, doll, require);
             // ARC-UI-5452: the merchant's plain cover begins below the quote field's rim, where art 337's opaque rows do; the loot and steal windows' one (art 349) at its own top.
             var (coverArt, top) = barter ? (AreaBarterArtLayout.DollViewArt, SteamwovenKitTable.BarterDollCoverTop) : (AreaLootArtLayout.DollViewArt, AreaLootArtLayout.DollView.Y);
             var cover = area.CoversForSelfTest.TryGetValue(coverArt, out var laid) ? laid : (Rect2?)null;
@@ -75,10 +82,53 @@ public partial class ViewerToolsApp
                 $"[{tag}] the {window} window with the other party's {(doll ? "doll" : "bag")} shown lays the kit's doll cover {(doll ? $"from y {top} to the window's foot" : "nowhere")} (laid {cover?.ToString() ?? "none"})");
             await CaptureHudAsync($"steamwoven-{tag}-{window}-partner-{(doll ? "doll" : "bag")}", frames);
         }
+        area.SetBodyDoll(true);
+        AreaKitFixturesProbes.ResetForSelfTest();
+        await CaptureEmptyDollsAsync(window, "partner", tag, area, frames, () => RequireSlotCovers(tag, $"{window} window with nothing worn on the other party's doll", BodySlotPlaces, _ => null, true, require));
         area.SetBodyDoll(before); area.SetHeroDoll(hero);
         area.QueueRedraw();
         await frames(2);
         GD.Print($"ARC-UI-5444 {tag} {window}: the other party's doll frames are drawn with the doll shown and not with the bag");
+    }
+
+    private static readonly Dictionary<Arcanum.Simulation.Equipment.EquipmentSlot, (float X, float Y, float? Width, float? Height)>
+        HeroSlotCorners = AreaHeroDollToggle.SlotRects.ToDictionary(pair => pair.Key, pair => (pair.Value.X, pair.Value.Y, (float?)null, (float?)null)),
+        BodySlotPlaces = AreaLootArtLayout.BodySlotRects.ToDictionary(pair => pair.Key, pair => ((float)pair.Value.X, (float)pair.Value.Y, (float?)pair.Value.Width, (float?)pair.Value.Height));
+
+    /// <summary>ARC-UI-5480: the open window's doll with nothing worn, so that all nine covers show, saved as steamwoven-TAG-WINDOW-SIDE-empty. Only the window's drawn view is changed, and it is put back.</summary>
+    private async Task CaptureEmptyDollsAsync(string window, string side, string tag, AreaInventoryGridArea area, Func<int, Task> frames, Action? check = null)
+    {
+        var view = area._view;
+        if (view is null) return;
+        area._view = view with { Doll = [], BodyDoll = [] };
+        area.QueueRedraw();
+        await frames(2);
+        check?.Invoke();
+        await CaptureHudAsync($"steamwoven-{tag}-{window}-{side}-empty", frames);
+        area._view = view;
+        area.QueueRedraw();
+        await frames(2);
+    }
+
+    /// <summary>
+    /// ARC-UI-5480: each empty worn slot shows the kit's cover once on its slot's corner (at the art's size, or the slot's in the other party's doll), and a filled one none; with <paramref name="shown"/> false (no doll in sight, or a set without the
+    /// covers) none is drawn. A look capture's kit may lack a cover: then its art is drawn.
+    /// </summary>
+    private static void RequireSlotCovers(string tag, string what, IReadOnlyDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, (float X, float Y, float? Width, float? Height)> slots,
+        Func<Arcanum.Simulation.Equipment.EquipmentSlot, string?> worn, bool shown, Action<bool, string> require)
+    {
+        var laid = 0;
+        foreach (var (slot, (x, y, width, height)) in slots)
+        {
+            var id = SteamwovenKitTable.SlotCovers[AreaInventoryArtLayout.Covers[slot]];
+            var units = SteamwovenKitTable.SlotCoverUnits[id];
+            var places = AreaKitFixturesProbes.PlacesForSelfTest(id);
+            var expected = shown && worn(slot) is null && LookHolds(id);
+            require(expected ? places.SequenceEqual([new Rect2(x, y, width ?? units.Width, height ?? units.Height)]) : places.Count == 0,
+                $"[{tag}] the {what} {(expected ? $"lays {id} once at ({x}, {y})" : $"lays no {id}")} (drew it at {string.Join(" ", places)})");
+            if (expected) laid++;
+        }
+        GD.Print($"ARC-UI-5480 {tag} {what}: {laid} empty slots covered from the kit");
     }
 
     /// <summary>ARC-UI-5444: an NPC of the map that wears something and does not follow the hero: the other party of the loot and steal windows here (the smoke's gold pile has no doll).</summary>
@@ -117,6 +167,8 @@ public partial class ViewerToolsApp
                 await frames(2);
                 await CaptureHudAsync($"steamwoven-{tag}-{window}-hero-{(doll ? "doll" : "bag")}", frames);
             }
+            area.SetHeroDoll(true);
+            await CaptureEmptyDollsAsync(window, "hero", tag, area, frames);
             area.SetHeroDoll(false);
         }
         async Task Partner(string window, AreaInventoryGridArea area)
@@ -128,6 +180,8 @@ public partial class ViewerToolsApp
                 await frames(2);
                 await CaptureHudAsync($"steamwoven-{tag}-{window}-partner-{(doll ? "doll" : "bag")}", frames);
             }
+            area.SetBodyDoll(true);
+            await CaptureEmptyDollsAsync(window, "partner", tag, area, frames);
             area.SetBodyDoll(false);
         }
         if (!await WithPartnerWindowsAsync(frames, (_, _) => { }, async (window, area) =>

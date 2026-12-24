@@ -41,6 +41,10 @@ measurement or the diagnosis of a failed run. The rules themselves are in
   personal paths) at once, because run logs are rotated; then run the whole check
   again and report both runs. A failure that repeats, or a crash in tests or in
   the project's own program, is the diff's to explain.
+- A Godot run with exit `-6` whose log ends `attempted to call a
+  UnmanagedCallersOnly method from managed code` died in the runtime's garbage
+  collector, not in such a call: read the crash report kept beside the log and
+  follow [the retry rule](toolchain.md#abort-in-the-background-collection-arc-dev-2997).
 - Never `pkill` or `killall` smoke or `dotnet` processes: the machine is shared.
   Stop only the process you started.
 - A viewer smoke sets, reads and restores its size with

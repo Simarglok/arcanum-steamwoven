@@ -14,6 +14,14 @@ public sealed class AreaArtArchives : IDisposable
     /// <summary>The most archives held at once; one more closes all of them first (an installation names far fewer).</summary>
     public const int MaxArchives = 16;
 
+    /// <summary>
+    /// ARC-WORLD-5520: the largest ART the body loaders read (<see cref="AreaBodyMoveArt"/>, <see cref="AreaFallenPoses"/>, <see cref="AreaCreatedCritterArt"/>), stored and decoded.
+    /// The largest installed body ART is 2,007,483 bytes; the map loader reads a standing ART up to 16 MiB. A larger one is refused with the loader's typed status.
+    /// </summary>
+    public const int MaxArtBytes = 4 * 1024 * 1024;
+
+    private static readonly DatReaderOptions Options = new() { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = MaxArtBytes, MaxDecodedEntryBytes = MaxArtBytes };
+
     private readonly object _gate = new();
     private readonly Dictionary<string, AreaArtArchive> _held = new(StringComparer.Ordinal);
     private bool _disposed;
@@ -23,7 +31,7 @@ public sealed class AreaArtArchives : IDisposable
 
     /// <summary>The held archive of <paramref name="path"/>, opened now when it is not held or its file changed. A failed open is not kept
     /// (its exception goes to the caller).</summary>
-    internal AreaArtArchive Get(string path, DatReaderOptions options)
+    internal AreaArtArchive Get(string path)
     {
         lock (_gate)
         {
@@ -37,7 +45,7 @@ public sealed class AreaArtArchives : IDisposable
                 held.Archive.Dispose();
             }
             if (_held.Count >= MaxArchives) Close();
-            var archive = DatArchive.Open(path, options);
+            var archive = DatArchive.Open(path, Options);
             try { held = new(archive, stamp); }
             catch { archive.Dispose(); throw; }
             Opened++;

@@ -54,10 +54,8 @@ def open_log(seq: int, kind: str, live: Collection[int]) -> Path:
                 pass
     ended.sort()
     for _, _, item in ended[:max(0, len(ended) - (KEEP_LOGS - 1))]:
-        try:
-            item.unlink()
-        except FileNotFoundError:
-            pass
+        item.unlink(missing_ok=True)
+        item.with_suffix(".ips").unlink(missing_ok=True)  # ARC-DEV-2997: the crash report kept beside it
     return path / f"run-{seq:012d}-{kind}.log"
 
 
@@ -140,6 +138,16 @@ def engine_finalizer_crash(lines: Sequence[str]) -> bool:
     return not any(STAGE_FAILURE.search(line) for line in lines[:crash])
 
 
+def _crash_signal(exit_code: int) -> signal.Signals | None:
+    number = -exit_code if exit_code < 0 else exit_code - 128
+    return next((item for item in CRASH_SIGNALS if item.value == number), None)
+
+
+def is_crash_exit(exit_code: int) -> bool:
+    """True for -N and 128+N of a crash signal N (signal_note)."""
+    return _crash_signal(exit_code) is not None
+
+
 def signal_note(lines: Sequence[str], exit_code: int) -> str | None:
     """ARC-DEV-2360: a command a signal ended, with exit code -N (the command itself died on it) or 128+N (a shell or
     wrapper passing its child's status on), gets a `note:` line. For a crash signal (SIGSEGV, SIGABRT, SIGBUS, SIGILL,
@@ -147,7 +155,7 @@ def signal_note(lines: Sequence[str], exit_code: int) -> str | None:
     error line) that this looks like a crash at engine shutdown, seen once in 31 headless self-tests and gone on the
     retry. The exit code stays as it is. The note claims no more than the log shows: it does not say the checks passed."""
     number = -exit_code if exit_code < 0 else exit_code - 128
-    crash = next((item for item in CRASH_SIGNALS if item.value == number), None)
+    crash = _crash_signal(exit_code)
     if exit_code >= 0 and crash is None:
         return None
     try:

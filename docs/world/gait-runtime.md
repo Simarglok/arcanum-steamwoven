@@ -131,6 +131,9 @@ An NPC and a companion step with the ARTs they are drawn with, as the hero does 
   step under way keeps its duration, and the grid keeps the timing it was admitted with for the drawing.
 - An ART that does not read keeps the human timing; an ART without a stride keeps the human's stride for its gait. The original walks such a body on the spot and it never
   arrives: of the installed walk ARTs these are the unique NPC bodies `ghmst`, `Kr1uw` and `Kr3uw`.
+- The body's ARTs are read up to 4 MiB (`AreaArtArchives.MaxArtBytes`, ARC-WORLD-5520), for the move, attack, fallen and created critter loads alike; a larger one is a typed
+  refusal. 15 installed body ARTs are over 1 MiB, the largest 2,007,483 bytes (`SHMuw`, standing), and 112 placed critters have one of their 7 bodies
+  (`LargeBodyArtCensusRealDataTests`, opt-in).
 
 | Installed body, Speed 8 | walk, part of the human's time a tile | run |
 | --- | --- | --- |
