@@ -27,7 +27,12 @@ internal static class DirectFrameWarm
 
     /// <summary>Frames made ready ahead or found ready, and frames left out because of the budget, for the target now.</summary>
     internal static int Warmed { get; private set; }
-    internal static int OverBudget { get; private set; }
+    internal static int OverBudget => LeftOut.Count;
+
+    private static readonly HashSet<AreaInterfaceFrame> LeftOut = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>True when the frame was left out because of the budget.</summary>
+    internal static bool IsLeftOut(AreaInterfaceFrame frame) => LeftOut.Contains(frame);
 
     /// <summary>The bytes of the copies made (or being made) ahead that no draw has taken, and the most they were since the process started.</summary>
     internal static long AheadBytes => Ahead.Where(held => Counts(held.Entry)).Sum(held => Bytes(held.Frame, held.Entry.Scale));
@@ -48,8 +53,8 @@ internal static class DirectFrameWarm
     internal static void Target(HdPack? pack, double? scale)
     {
         foreach (var (frame, entry) in Ahead) if (Counts(entry)) InterfaceHd.DropDirect(frame, entry);
-        Ahead.Clear(); Waiting.Clear(); Known.Clear();
-        (Warmed, OverBudget) = (0, 0);
+        Ahead.Clear(); Waiting.Clear(); Known.Clear(); LeftOut.Clear();
+        Warmed = 0;
         _pack = scale is null ? null : pack;
         _scale = scale ?? 0;
     }
@@ -59,6 +64,18 @@ internal static class DirectFrameWarm
     {
         if (_pack is null) return;
         foreach (var frame in frames) if (frame.Hd is not null && Known.Add(frame)) Waiting.Enqueue(frame);
+    }
+
+    /// <summary>Takes frames back: those not drawn lose their copies and may be named again in another order.</summary>
+    internal static void Remove(IReadOnlyCollection<AreaInterfaceFrame> frames)
+    {
+        var gone = new HashSet<AreaInterfaceFrame>(frames, ReferenceEqualityComparer.Instance);
+        foreach (var (frame, entry) in Ahead) if (gone.Contains(frame) && Counts(entry)) InterfaceHd.DropDirect(frame, entry);
+        Ahead.RemoveAll(held => gone.Contains(held.Frame));
+        Known.ExceptWith(gone); LeftOut.ExceptWith(gone);
+        var waiting = Waiting.Where(frame => !gone.Contains(frame)).ToArray();
+        Waiting.Clear();
+        foreach (var frame in waiting) Waiting.Enqueue(frame);
     }
 
     /// <summary>Starts the next batch when no copy is being made.</summary>
@@ -72,7 +89,7 @@ internal static class DirectFrameWarm
             var bytes = Bytes(frame, _scale);
             if (batch > 0 && batch + bytes > BatchBytes) break;
             Waiting.Dequeue();
-            if (ahead + bytes > _budget) { OverBudget++; continue; }
+            if (ahead + bytes > _budget) { LeftOut.Add(frame); continue; }
             var entry = InterfaceHd.DirectFor(frame, frame.Hd!, pack, _scale);
             Warmed++;
             if (!Counts(entry)) continue;

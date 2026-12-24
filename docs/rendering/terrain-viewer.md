@@ -3565,18 +3565,18 @@ drew, and the main thread decoded the 4× frame to build it. `TickDirectFrameWar
 
 - **When.** Once the pack is active and the art is read, for the scale the Steamwoven layout draws every window at, and again when the pack or that scale changed
   and the new one stood 10 frames. An open window's own draw asks for its new copies at once and shows the earlier ones meanwhile; the world map's frames go first while it is open.
-- **What.** The follower panel's art (read ahead on a worker), the item windows' frames from the smallest, then the world map: its bitmaps are decoded on a worker, the tiles
+- **What.** The follower panel's art (read ahead on a worker), the item windows' frames from the smallest, then the world map: its bitmaps are decoded on a worker (about 16 MiB of pixels kept from then on, earlier from the first opening), the tiles
   the map opens on go first, the others outwards. The inventory step of the [art warm-up](#window-art-warm-up-arc-dev-369) no longer prepares mip chains at such a scale.
 - **Limits.** `DirectFrameWarm` uses the two workers of the draws and starts a batch (4 MiB of copies, or one frame) only when no copy is being made, so a draw's own
-  request waits for one batch at most. Copies made ahead and not drawn yet are at most 160 MiB; a frame over that is made at its first draw as before. Another scale or pack drops them.
+  request waits for one batch at most. Copies made ahead and not drawn yet are at most 160 MiB; a frame over that is made at its first draw as before; when the hero comes to a part of the world whose tiles were left out, the tiles are named again from there. Another scale or pack drops them.
 - **Not covered.** A whole scale that divides the pack's (1, 2) draws the mip chain by design and is not warmed here; a window opened before its copies are ready
   draws as before; art drawn premultiplied and textures that claim no scale never use a copy.
 
 `InterfaceHd.DirectChainDraws` and `DirectMainDecodes` count what the warm-up avoids; the smoke stage `direct-warm`
 (`./arcanum smoke pr --stages direct-warm --env ARC_HD_PACK=PACK`) requires 0 of both for the first inventory and world map at two scales (a zone of its own that runs only when named: it needs a pack).
-Measured by that stage on the owner's Mac (Debug viewer, installed 4× pack, 1280 × 800; four runs without and four with, so a ranking): 17–33 and 13 draws of a mip chain and 0 and 7 main-thread
-decodes at the first inventory and world map → 0; first inventory 146–479 → 106–179 ms, world map 147–257 → 120–145 ms; texture memory before the first opening 317 → 198 MiB; peak working set
-1465–1749 → 1638–1774 MiB; copies waiting 39 MiB, made in about 10 s of worker time. At 3840 × 2160 (3.6) the waiting copies reach 159 MiB and 41 far tiles are left out.
+Measured by that stage on the owner's Mac (Debug viewer, installed 4× pack, 1280 × 800; four runs without and five with, so a ranking): 17–33 and 13 draws of a mip chain and 0 and 7 main-thread
+decodes at the first inventory and world map → 0; first inventory 146–479 → 97–179 ms, world map 147–257 → 102–145 ms; texture memory before the first opening 317 → 198 MiB; peak working set
+1465–1749 → 1638–1925 MiB (equal runs differ by up to 290 MiB); copies waiting 39 MiB, made in about 10 s of worker time. At 3840 × 2160 (3.6) the waiting copies reach 159 MiB and 41 far tiles are left out.
 `ARC_DIRECT_WARMUP=0` turns the warm-up off (the stage then only reports), `ARC_HD_DIRECT_LOG=1` names each frame decoded on the main thread.
 
 ### Inventory opening (ARC-UI-3419)

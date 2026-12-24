@@ -16,10 +16,12 @@ public partial class TerrainViewerApp
     // A window being resized passes many scales: copies are made ahead only for one that stood this many frames (an open window's draw asks for its own at once).
     private const int DirectWarmSettleFrames = 10;
 
-    private (HdPack? Pack, double? Scale) _directWarmSeen, _directWarmTarget;
+    private (string? Module, HdPack? Pack, double? Scale) _directWarmSeen, _directWarmTarget;
     private int _directWarmStood;
-    // The world-map tiles the map would have opened on when they were named.
-    private (int, int, int, int)? _directWarmMapTiles;
+    // The world map whose tiles are named for the target.
+    private WorldMapFrames? _directWarmMap;
+    // The tiles the map would have opened on when they were named.
+    private (int, int, int, int) _directWarmMapSeen;
     // What was named for the target already, by the content it came from.
     private readonly HashSet<object> _directWarmAdded = new(ReferenceEqualityComparer.Instance);
     private Task<AreaPortraitContent>? _panelArtTask;
@@ -35,16 +37,16 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>True when the art of the item windows and the world map is read and every copy named for the scale now is made (with the warm-up off: when the art is read).</summary>
-    private protected bool DirectWarmSettled => _warmStep >= WarmStepNames.Length && _worldMapFramesTask is { IsCompletedSuccessfully: true } && _worldMapDataTask is (null or { IsCompleted: true })
+    private protected bool DirectWarmSettled => _warmStep >= WarmStepNames.Length && _worldMapArtTask is { IsCompleted: true } && _worldMapDataTask is (null or { IsCompleted: true })
         && (DirectWarmDisabled || _directWarmTarget.Scale is not null && _directWarmTarget == _directWarmSeen && _directWarmSeen.Scale == DirectWarmScale(InterfaceHd.Pack)
-            && _directWarmStood >= DirectWarmSettleFrames && _directWarmAdded.Contains(_worldMapFramesTask.Result) && DirectFrameWarm.Idle);
+            && _directWarmStood >= DirectWarmSettleFrames && _worldMapFramesTask is { IsCompletedSuccessfully: true } map && _directWarmAdded.Contains(map.Result) && DirectFrameWarm.Idle);
 
     /// <summary>Per frame, after the interface HD switch is synced: names the frames of the art read so far and starts the next copies.</summary>
     private void TickDirectFrameWarm()
     {
         if (DirectWarmDisabled || SelfTestBootstrap || _arguments?.ModulePath is not { } module) return;
         var pack = InterfaceHd.Pack;
-        var wanted = (pack, DirectWarmScale(pack));
+        var wanted = (module, pack, DirectWarmScale(pack));
         if (wanted != _directWarmSeen)
         {
             // The target is named anew even when the earlier one comes back: a switch of the HD setting dropped its copies meanwhile.
@@ -57,10 +59,10 @@ public partial class TerrainViewerApp
         {
             _directWarmTarget = wanted;
             _directWarmAdded.Clear();
-            _directWarmMapTiles = null;
-            DirectFrameWarm.Target(pack, wanted.Item2);
+            _directWarmMap = null;
+            DirectFrameWarm.Target(pack, wanted.Item3);
         }
-        if (wanted.Item2 is null) return;
+        if (wanted.Item3 is null) return;
         ReadPanelArtAhead(module);
         if (WorldMapOpen) AddWorldMapFrames(pack!);
         if (_portraitContent is { } portraits && _portraitModule == module && _directWarmAdded.Add(portraits.Art))
@@ -72,9 +74,7 @@ public partial class TerrainViewerApp
             AddWorldMapFrames(pack!);
         }
         DirectFrameWarm.Pump();
-        // At a scale whose tiles do not all fit the budget, a hero who came to another part of the world opens the map on tiles left out: the target is named again.
-        if (_directWarmMapTiles is { } tiles && DirectFrameWarm.OverBudget > 0 && !WorldMapOpen && tiles != AreaWorldMapArtLayout.VisibleTiles(WorldMapOpeningOffset()))
-            (_directWarmTarget, _directWarmMapTiles) = (default, null);
+        FollowHeroOnWorldMap();
     }
 
     // The frames InventoryArtLook makes textures of, the small ones (the buttons) first: the big ones are the backgrounds, which the interface kit may cover.
@@ -84,28 +84,58 @@ public partial class TerrainViewerApp
     // The world map's background and continent picture, then its tiles, those the window opens on first and the others outwards (only a full set of redraws is drawn at the window's scale, ARC-UI-3154).
     private void AddWorldMapFrames(HdPack pack)
     {
+        if (_worldMapFramesTask is null && _worldMapArtTask is { IsCompletedSuccessfully: true } art) _worldMapFramesTask = DecodeWorldMapFramesAsync(art.Result);
         if (_worldMapFramesTask is not { IsCompletedSuccessfully: true } task || !task.Result.Content.Ready || _worldMapData is null || !_directWarmAdded.Add(task.Result)) return;
         var frames = task.Result;
         if (frames.Content.Art.TryGetValue(AreaWorldMapArtLayout.BackgroundArt, out var background) && background.Status == AreaInterfaceArtStatus.Ready) DirectFrameWarm.Add(background.Frames);
         if (frames.Zoomed is { } zoomed) DirectFrameWarm.Add([zoomed]);
         if (!WorldMapHd.AllHaveEntries(frames.Tiles, pack)) return;
+        NameWorldMapTiles(frames);
+    }
+
+    // The tiles the map opens on, then the others outwards.
+    private void NameWorldMapTiles(WorldMapFrames frames)
+    {
         const int size = AreaWorldMapArtLayout.TileSize, columns = AreaWorldMapArtLayout.TileColumns;
         var view = AreaWorldMapArtLayout.View;
         var offset = WorldMapOpeningOffset();
-        _directWarmMapTiles = AreaWorldMapArtLayout.VisibleTiles(offset);
         // How far a tile lies outside the view (0: the view shows it).
         static int Outside(int tile, int from, int length) => Math.Max(0, Math.Max(from - (tile + 1) * size + 1, tile * size - (from + length - 1)));
         int Distance(int index) => Math.Max(Outside(index % columns, offset.X, view.Width), Outside(index / columns, offset.Y, view.Height));
         DirectFrameWarm.Add(Enumerable.Range(0, frames.Tiles.Count).OrderBy(Distance).Select(index => frames.Tiles[index]!));
+        (_directWarmMap, _directWarmMapSeen) = (frames, AreaWorldMapArtLayout.VisibleTiles(offset));
     }
 
-    // The picture offset the map opens at: centred on the hero (the picture's middle without the map's data).
+    // At a scale whose tiles do not all fit the budget, a hero who came to another part of the world opens the map on a tile that was left out: the tiles, and only they, are named again from there.
+    private void FollowHeroOnWorldMap()
+    {
+        if (_directWarmMap is not { } frames || DirectFrameWarm.OverBudget == 0 || WorldMapOpen) return;
+        var seen = AreaWorldMapArtLayout.VisibleTiles(WorldMapOpeningOffset());
+        if (seen == _directWarmMapSeen) return;
+        for (var row = seen.FirstRow; row <= seen.LastRow; row++)
+            for (var column = seen.FirstColumn; column <= seen.LastColumn; column++)
+                if (DirectFrameWarm.IsLeftOut(frames.Tiles[row * AreaWorldMapArtLayout.TileColumns + column]!))
+                {
+                    DirectFrameWarm.Remove([.. frames.Tiles.Select(tile => tile!)]);
+                    NameWorldMapTiles(frames);
+                    return;
+                }
+    }
+
+    private (int X, int Y)? _worldMapOpeningOffset;
+
+    // The picture offset the map opens at: centred on the hero while the start map is shown, where a cell is a place of the world; elsewhere the last one (the picture's middle before any).
     private (int X, int Y) WorldMapOpeningOffset()
     {
         const int picture = AreaWorldMapArtLayout.PictureSize;
-        var (x, y) = PcCell();
-        var at = _worldMapData?.Data is { } data ? WorldTravelGeometry.Pixel(new(x, y), data.Width) : new WorldMapPixel(picture / 2, picture / 2);
-        return AreaWorldMapArtLayout.CentreOn(at.X, at.Y, AreaWorldMapArtLayout.MaxOffset(picture, picture));
+        var max = AreaWorldMapArtLayout.MaxOffset(picture, picture);
+        if (_worldMapData?.Data is { } data && _worldActor.Session is AreaGridSession && _readyArea?.Snapshot.RuntimeMap == data.StartRuntime)
+        {
+            var (x, y) = PcCell();
+            var at = WorldTravelGeometry.Pixel(new(x, y), data.Width);
+            _worldMapOpeningOffset = AreaWorldMapArtLayout.CentreOn(at.X, at.Y, max);
+        }
+        return _worldMapOpeningOffset ?? AreaWorldMapArtLayout.CentreOn(picture / 2, picture / 2, max);
     }
 
     // The follower panel draws its art in the frame it is read in: it is read ahead on a worker, as the hero's portrait is.

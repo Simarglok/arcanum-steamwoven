@@ -83,6 +83,12 @@ public static partial class TerrainViewerSelfTest
             DirectFrameWarm.Add(frames.Take(3));
             await Settle();
             Require(DirectFrameWarm.Warmed == 2 && DirectFrameWarm.OverBudget == 1 && DirectFrameWarm.AheadBytes == 2L * 4 * width * height, $"AC4: the budget is kept ({DirectFrameWarm.Warmed}, {DirectFrameWarm.OverBudget})");
+            Require(DirectFrameWarm.IsLeftOut(frames[2]), "the last one is left out");
+            // The frames taken back give their room to the ones named first now.
+            DirectFrameWarm.Remove([frames[1], frames[2]]);
+            DirectFrameWarm.Add([frames[2], frames[1]]);
+            await Settle();
+            Require(DirectFrameWarm.IsLeftOut(frames[1]) && !DirectFrameWarm.IsLeftOut(frames[2]) && DirectFrameWarm.AheadBytes == 2L * 4 * width * height, "named again in another order, the first ones get the room");
             var held = InterfaceHd.DirectTotals.Frames;
             DirectFrameWarm.Target(pack, null);
             Require(DirectFrameWarm.AheadBytes == 0 && InterfaceHd.DirectTotals.Frames == held - 2, "no target: the copies nobody drew are dropped");
