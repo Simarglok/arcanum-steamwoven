@@ -8,6 +8,10 @@ namespace Arcanum.TerrainViewer;
 // ARC-DEV-4425: the smoke and probe members that were in TerrainViewerAreaResources.cs; the game names none of them.
 public partial class ViewerToolsApp
 {
+    // ARC-DEV-5644: the reloads after the overlapped pair, and the most managed heap each may add on the mean.
+    private const int FurtherReloads = 4;
+    private const long MaxGrowthPerReload = 1L << 20;
+
     private sealed record AreaResourceBaseline(long Generation, Arcanum.Data.Terrain.TerrainRect Bounds, int Commands,
         int CpuFrames, long CpuBytes, AreaBudgetUsage InitialUsage, AreaBudgetUsage FinalUsage, long ElapsedMilliseconds,
         WeakReference Result, WeakReference Frames);
@@ -261,46 +265,39 @@ public partial class ViewerToolsApp
         var retiredAlive = old.Result.IsAlive || old.Frames.IsAlive;
         GD.Print($"ARC-RENDER-007 resources reload observed generations={old.Generation}>{firstGeneration}>{secondGeneration} loadMs={old.ElapsedMilliseconds}/{reloadMilliseconds} managed={baseline.Managed}/{after.Managed} samples={string.Join(',', baselineSamples)}/{string.Join(',', afterSamples)} resident={baseline.Resident}/{after.Resident} handles={baseline.Handles}/{after.Handles} retiredAlive={retiredAlive}");
         Require(_cache.CreatedCount - _cache.DisposedCount == _cache.Count && _cache.AreaCount <= old.CpuFrames, "RELOAD_GPU_OWNERSHIP");
-        // One full original load takes minutes, so steady state is one replaced
-        // generation. The retired result and its frame repository must be
-        // collectable, descriptors must not grow, and the post-GC managed heap
-        // may not grow by half a repository (map mode: see the floors below). Resident size is recorded only:
-        // freed runtime/driver pages need not return to the system.
+        // The retired result and its frame repository must be collectable and descriptors must not grow. Resident size is
+        // recorded only: freed runtime/driver pages need not return to the system.
         Require(!retiredAlive, "RETIRED_GENERATION_ALIVE");
         Require(after.Handles <= baseline.Handles, "HANDLE_GROWTH");
-        // A small whole map's repository (the cave's is 1.5 MB) is below the heap's ordinary noise, so map mode bounds the
-        // growth by at least 8 MiB, and on a large map (tarant sewers-02: 64 sectors, about 540 MB live heap, up to +26 MB in one uncompacted sample)
-        // by at least 4 % of the heap before the reload (ARC-RENDER-018); the retired generation itself is proven
-        // collected above.
-        var growth = after.Managed - baseline.Managed;
-        var limit = mustEvict ? old.CpuBytes / 2 : Math.Max(Math.Max(old.CpuBytes / 2, 8L << 20), baseline.Managed / 25);
-        // ARC-DEV-060: after the whole map chain the first reloads also fill the content the earlier stages had not yet made, once
-        // (elven ruins, one run: 14.2 MB after the overlapped pair, 20.8 MB after one more reload, 20.8 MB after the next; observed).
-        // Over the limit, one more reload tells the two apart: a retention every replaced generation adds grows the heap again by as
-        // much, a one-time fill does not. The bound then holds one generation's retention, not the pair's: a retention between half
-        // the bound and the bound per generation, which the pair alone showed, now passes.
-        // ARC-BUG-1501 saw the heap alternate by about 16 MB between reloads on the town sector and made up to two repeated reloads; that was
-        // GC.GetTotalMemory's region accounting, not live objects (ARC-RENDER-1538, see Managed above: the live heap stayed within about
-        // 10 KB over six reloads), so one repeated reload is made again.
-        long? repeated = null;
-        if (growth >= limit)
+        // ARC-DEV-5644: the pair above also fills, once, the stores emptied before the baseline and what a first load makes (about 72 MB on elven ruins),
+        // so its growth is reported, not judged. What a replaced generation leaves is judged over further reloads, as bytes per reload and
+        // against a constant: a bound that follows the heap's size hid 9 MB per reload in the longer runs. Measured on 2026-12-24 (elven ruins and the
+        // town sector, after the load stopped filtering its terrain through the shared array pool, SizedFilter): about 8 KB per reload, and 0.47 MB
+        // once per thread of the thread pool that had not loaded before: the pool still keeps the small arrays a load rents, one per size and
+        // thread, until a collection finds them unused for about 30 s. Before, that was 8.9 MB per thread. A retention adds to every reload; the
+        // town's heap may also shrink meanwhile (2.8 MB in one reload), which hides a retention of that size there, not on elven ruins.
+        var heaps = new long[FurtherReloads + 1]; heaps[0] = after.Managed;
+        for (var reload = 1; reload <= FurtherReloads; reload++)
         {
             var published = CaptureAreaResourceBaseline();
             await StartLoadAsync(arguments, false);
             Require(_readyArea is not null && _readyArea.Generation == _generation && _generation > published.Generation, "STALE_PUBLICATION");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            var againSamples = await ManagedSamples();
-            repeated = againSamples.Min() - after.Managed;
-            GD.Print($"ARC-RENDER-007 resources reload again generation={_generation} managed={againSamples.Min()} samples={string.Join(',', againSamples)} growth={growth} repeated={repeated} limit={limit}");
+            var samples = await ManagedSamples(); heaps[reload] = samples.Min();
+            static long Count(Performance.Monitor monitor) => (long)Performance.GetMonitor(monitor);
+            GD.Print($"ARC-DEV-5644 resources further reload={reload}/{FurtherReloads} managed={heaps[reload]} growth={heaps[reload] - heaps[reload - 1]} samples={string.Join(',', samples)} resident={Resident()} " +
+                $"static={Count(Performance.Monitor.MemoryStatic)} objects={Count(Performance.Monitor.ObjectCount)} nodes={Count(Performance.Monitor.ObjectNodeCount)} orphans={Count(Performance.Monitor.ObjectOrphanNodeCount)} resources={Count(Performance.Monitor.ObjectResourceCount)}");
             Require(!published.Result.IsAlive && !published.Frames.IsAlive, "RETIRED_GENERATION_ALIVE");
         }
-        Require(Math.Min(growth, repeated ?? growth) < limit, "MANAGED_RETENTION");
+        var perReload = (heaps[^1] - heaps[0]) / FurtherReloads;
+        GD.Print($"ARC-DEV-5644 resources growth pair={after.Managed - baseline.Managed} perReload={perReload} limit={MaxGrowthPerReload}");
+        Require(perReload < MaxGrowthPerReload, "MANAGED_RETENTION");
         var resources = new { Outcome = "PASS", SweepSteps = steps, SweepCommands = sweptCommands, SweepTaken = taken, MaxVisible = maxVisible, MaxGpuFrames = maxLive,
             MaxGpuBytes = maxBytes, Reuploads = reuploads, Evictions = evictions,
             ChunksComposed = chunkComposed, ChunkEvictions = chunkEvictions, MaxResidentChunks = maxChunks, MaxResidentChunkBytes = maxChunkBytes, CpuFrames = old.CpuFrames, CpuBytes = old.CpuBytes,
             LoadMilliseconds = new[] { old.ElapsedMilliseconds, reloadMilliseconds },
-            ManagedBytes = new[] { baseline.Managed, after.Managed }, RepeatedGrowth = repeated,
+            ManagedBytes = new[] { baseline.Managed, after.Managed }, FurtherManagedBytes = heaps[1..], GrowthPerReload = perReload,
             ResidentBytes = new[] { baseline.Resident, after.Resident },
             Handles = new[] { baseline.Handles, after.Handles },
             RetiredGenerationCollected = true, CancelledGenerationPublished = false };

@@ -54,7 +54,7 @@ public sealed class AreaTerrainChunks
     internal static AreaTerrainChunks? TryCreate(IReadOnlyList<AreaDrawCommand> commands, IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> frames)
     {
         ArgumentNullException.ThrowIfNull(commands); ArgumentNullException.ThrowIfNull(frames);
-        var terrain = commands.Where(command => command.Identity is null).ToArray();
+        var terrain = SizedFilter.Kept(commands, command => command.Identity is null);
         // Terrain must precede every body: chunks are drawn first.
         var lastTerrain = -1; var firstBody = int.MaxValue;
         for (var i = 0; i < commands.Count; i++)
