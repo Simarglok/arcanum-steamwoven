@@ -636,7 +636,7 @@ public sealed class AreaCombatHost : IAreaEventObjects
 
     /// <summary>
     /// ARC-UI-1121 (B30, ledger IW25, IW29, IW41–IW43): the numbers and the overlay the loot window's doll view shows for the NPC <paramref name="entity"/>
-    /// (<see cref="SessionCritterCombat.DollValues"/> with its life state and effects now, the items it wears now, the stored magic resistance of its fields and the
+    /// (<see cref="SessionCritterCombat.DollValues"/> with its life state and effects now, a levelled follower's under its saved sheet (ARC-COMBAT-5591, <see cref="GameSessionOwner.Levelled"/>), the items it wears now, the stored magic resistance of its fields and the
     /// identification of each worn item: the item's own flag, or the session's mark); null when the NPC is no NPC of the covered maps or the session has no life
     /// record for it.
     /// </summary>
@@ -650,7 +650,7 @@ public sealed class AreaCombatHost : IAreaEventObjects
         var resistances = fields.Object.Resistances;
         try
         {
-            return session.WithNpcEffects(built).DollValues(life.Status, life.Record.State, session.Rules.Combat, resistances.Count > 4 ? resistances[4] : 0,
+            return session.Levelled(built).DollValues(life.Status, life.Record.State, session.Rules.Combat, resistances.Count > 4 ? resistances[4] : 0,
                 slot => identified.GetValueOrDefault(slot), worn.Select(item => item.Slot).ToArray());
         }
         catch (ArgumentException) { return null; }
