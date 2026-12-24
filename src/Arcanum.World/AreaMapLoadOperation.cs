@@ -137,7 +137,7 @@ internal static class AreaMapLoadOperation
             (arguments.ActorResourcePath!, actorIdentity)], token);
         lap.Step("scene");
 
-        var terrainCommands = plan.Commands.Where(command => command.Identity is null).ToArray();
+        var terrainCommands = SizedFilter.Kept(plan.Commands, command => command.Identity is null);
         var terrain = TerrainScenePlan.CreateSynthetic(plan.WorldBounds, terrainCommands.Select((command, index) =>
             new TerrainPlanInput(index, new(command.Frame.PayloadSha256, command.Frame.Entry.Ordinal, command.Frame.Entry.Flags,
                 command.Frame.Entry.DecodedBytes, command.Frame.Entry.NameSha256, command.Frame.Group, command.Frame.Frame, command.Frame.Palette),

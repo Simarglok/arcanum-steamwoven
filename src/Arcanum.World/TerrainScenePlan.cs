@@ -50,7 +50,9 @@ public sealed class TerrainScenePlan
         // Layer is a rendering policy derived from the record kind, not a
         // caller-supplied ordering result. Synthetic callers exercise this
         // same path and cannot forge a facade into the tile layer.
-        var ordered = inputs.OrderBy(input => LayerFor(input.Kind)).ThenBy(input => input.LocalY)
+        // ARC-DEV-5644: gathered in a list first: the sort copies its source, and an indexed Select has no known length (see SizedFilter).
+        var gathered = inputs as IReadOnlyCollection<TerrainPlanInput> ?? new List<TerrainPlanInput>(inputs);
+        var ordered = gathered.OrderBy(input => LayerFor(input.Kind)).ThenBy(input => input.LocalY)
             .ThenBy(input => input.LocalX).ThenBy(input => input.Ordinal).ToArray();
         if (ordered.Length == 0) throw new ArgumentException("A terrain scene needs commands.", nameof(inputs));
         var commands = new List<TerrainDrawCommand>(ordered.Length);
