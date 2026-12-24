@@ -409,10 +409,12 @@ public partial class TerrainViewerApp
     private int AppendTownRoute(IReadOnlyList<(long X, long Y)> tiles)
     {
         if (HeroRunsHost() is not { } host) return 0;
+        // ARC-WORLD-5393 (0x433A00, 0x434030): the always-run rule is asked again for each further waypoint and turns the run flag on.
+        var run = EffectiveAlwaysRun(Godot.Input.IsKeyPressed(Key.Ctrl));
         foreach (var tile in tiles.Skip(1))
         {
             HeroWalkAppendResult result;
-            try { result = host.AppendWalk(new CellCoord(checked((int)tile.X), checked((int)tile.Y))); }
+            try { result = host.AppendWalk(new CellCoord(checked((int)tile.X), checked((int)tile.Y)), run); }
             catch (OverflowException) { continue; }
             if (result == HeroWalkAppendResult.NoRun) StartTownWalk(tile);
             else if (result == HeroWalkAppendResult.StackFull) break;
