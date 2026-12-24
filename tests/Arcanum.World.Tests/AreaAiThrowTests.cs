@@ -327,6 +327,23 @@ public sealed class AreaAiThrowTests
         }
     }
 
+    // ARC-MAGIC-5490 (ledger CPB6): a throw asks no clear shot, so the pieces of a summoned wall add up on its check: 60 for three.
+    [TestMethod]
+    public void A_throw_past_three_summoned_pieces_pays_for_each()
+    {
+        GameSessionOwner? owner = null;
+        var pieces = new AreaCreatedPieces();
+        AreaLineOfFire Line() => new(AreaAiHostRebindTests.Sector(0, 0), [], new HashSet<AreaObjectKey>(), new Dictionary<CellCoord, AreaObjectRecord>(), _ => false, _ => false, _ => null,
+            pieces.Sceneries(owner, 1, _ => new(3, 0x4830)));
+        var (session, host, npc, _) = Open(lineOf: Line);
+        owner = session;
+        for (var x = NpcCell.X + 1; x < HeroCell.X; x++)
+            Assert.IsNotNull(session.CreateObject(session.Version, SessionCreatedKind.Scenery, 4052, new(1), new(x, NpcCell.Y), 0, 0, SessionCreatedObject.SummonedFlag).Object);
+        Assert.AreEqual(new SessionLineOfFire(60, false), Private<SessionLineOfFire>(host, "LocationLine", npc, NpcCell, HeroCell));
+        host.PerformAttack(npc, AiSchedulerRules.Pc);
+        Assert.AreEqual(60, Run(host, npc).Single(n => n.Kind == AreaAiNoticeKind.Throw).Throw!.Attack!.Resolution!.Difficulty!.Cover);
+    }
+
     // A line-of-fire map with one object on the victim's tile whose object flags say what it costs: 0 stops the line, ShootThrough|SeeThrough|ProvidesCover costs the provided cover and stops nothing.
     private sealed class FlagLine(AreaObjectRecord thing, uint flags) : ILineOfFireMap<AreaObjectRecord>
     {
