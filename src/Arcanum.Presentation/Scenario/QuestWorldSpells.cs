@@ -231,7 +231,7 @@ public sealed partial class QuestWorld
             _traitEquipment.Take(entry);
         }
         // The kit has no starting-kit wear table (as its projectile host), so only items whose own facts are wearable are chosen again.
-        _traitEquipment.Drain(Session, Inventory, null, _ => { }, _ => { });
+        _traitEquipment.Drain(Session, Inventory, null, _ => { }, _ => { }, (_extraArt ??= new(_stack)).CritterArtExists);
     }
 
     /// <summary>
