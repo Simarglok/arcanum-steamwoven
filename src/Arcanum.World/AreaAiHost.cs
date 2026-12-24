@@ -1212,7 +1212,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (plan.VictimFightsObject) { SetDanger(victim, DangerState.CombatFocus, attacker); return; }
         if (plan.Stop != AttackEventStop.None) return;
         _session.ApplyAttackEvent(_session.Version, new SessionAttackEventRequest { Attacker = Combatant(attacker)!, Victim = victim, Plan = plan });
-        if (plan.TurnsVictim && Tile(attacker) is { } there && TryNpc(victim, out var npc)) FaceNpc(npc, there, keepStep: true);
+        if (plan.TurnsVictim) StartTurn(victim, attacker);
         if (plan.Reaction is AttackReactionChange.Deliberate or AttackReactionChange.Accidental && attacker == Pc && ReactionFacts(victim) is { } facts && Row(victim) is { } row)
             _session.ReactToPcHit(_session.Version, victim, facts.Npc, facts.Pc, new(row.FollowerHitReaction, row.HostileReaction), deliberate: plan.Reaction == AttackReactionChange.Deliberate);
         if (plan.Reaction is AttackReactionChange.FollowerDeliberate or AttackReactionChange.FollowerAccidental && attacker == Pc)
@@ -1784,8 +1784,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var plan = HostilityRules.DangerUpdate(this, npc, _session.AiRolls, _session.Rules.Combat);
         Trace(npc).Danger = $"{plan.Path} {plan.Request?.ToString() ?? "-"} {plan.Target ?? "-"}";
         if (plan.Path == DangerUpdatePath.Flee) { FleeSpell(npc); return; }
-        // ARC-AI-1518 (0x4AB460's end, ST5): a scan that found no target but perceived a concealed PC turns the scanner to face it; a step in progress goes on.
-        if (plan.Scan is { Target: null, TurnToward: { } toward } && TryNpc(npc, out var scanner) && Tile(toward) is { } facing) FaceNpc(scanner, facing, keepStep: true);
+        // ARC-AI-1518 (0x4AB460's end, ST5): a scan that found no target but perceived a concealed PC turns the scanner to face it, when the rotate starter lets it.
+        if (plan.Scan is { Target: null, TurnToward: { } toward }) StartTurn(npc, toward);
         if (plan.Unlocks) _session.UnlockDangerTarget(_session.Version, npc);
         // ARC-AI-1317 (VAG6): the pick's purge of the saved enemy list (the original runs it inside the pick, before the setter).
         if (plan.PurgesEnemies) _session.PurgeDangerEnemies(_session.Version, npc, enemy => Exists(Id(enemy)));
@@ -2850,19 +2850,33 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     }
 
     /// <summary>
-    /// ARC-UI-2029 (ledger TB26): the stop-and-face step of the speech display for a speaking NPC. With a listener, a speaker that is alive (hit points 1 or more), able to act and running no animation
-    /// of its own (an overlay is no animation) turns to the listener's cell; the display's level-3 interrupt of the speaker's runs finds only overlays at that point and ends nothing, so a walking
-    /// or acting speaker neither stops nor turns. The turn is the host's instant one (<see cref="FaceNpc"/>), as every other host turn. False when nothing turned: no listener cell, not an NPC the host
-    /// walks, dead, unconscious, unable to act, or busy.
+    /// ARC-UI-2029 (ledger TB26): the stop-and-face step of the speech display for a speaking NPC. With a listener, a speaker that is alive and has no main run turns to the listener's cell through the rotate starter
+    /// (<see cref="StartTurn"/>), whose gates hold the display's own two tests; the display's level-3 interrupt of the speaker's runs finds only overlays at that point and ends nothing, so a walking, acting or
+    /// fidgeting speaker neither stops nor turns. True when the gates let the speaker turn.
     /// </summary>
     [OriginalFunction(0x568540, OriginalFunctionScope.Partial)]
-    public bool FaceListener(string speaker, string listener)
+    public bool FaceListener(string speaker, string listener) => StartTurn(speaker, listener);
+
+    /// <summary>
+    /// ARC-AI-5401 (VH7, 0x433440): the rotate starter for an NPC the host walks, asked by the attack event (the victim), the target scan (a perceived concealed PC) and the speech display (the speaker): the four gates of
+    /// <see cref="HeroInputRules.RotateStart"/>, then the turn. The turn is the host's instant one (<see cref="FaceNpc"/>) where the original runs goal 53, 45 degrees every 30 ms. False when a gate refused, the target
+    /// has no cell or the host does not walk the object; a companion's own walk may still keep its facing after a true (a step under way, or it already faces the target).
+    /// </summary>
+    private bool StartTurn(string id, string toward)
     {
-        if (!TryNpc(speaker, out var npc) || Tile(listener) is not { } there) return false;
-        if (Status(speaker) is not { IsDead: false, IsUnconscious: false } || !CanAct(speaker) || RunsBeyondFidget(speaker)) return false;
+        if (!TryNpc(id, out var npc) || Tile(toward) is not { } there || Tile(id) is not { } here || AreaCombatHost.Facing(here, there) is not { } target) return false;
+        // The mover holds the facing; an NPC that never moved and a companion (its walk holds it) have none here, and the turn to the facing they have changes nothing.
+        var facing = _followers.ContainsKey(id) || Movers.Of(id) is not { } mover ? -1 : (int)mover.Facing;
+        if (HeroInputRules.RotateStart(new(true, facing, (int)target, CanTurn(id), InRound, RoundActor == id, HasMainRun(id))) != RotateStartVerdict.Start) return false;
         FaceNpc(npc, there);
         return true;
     }
+
+    // ARC-AI-5401: the critter can act (0x45D790) as the rotate starter asks it: active, and no stun flag the data or a spell wrote (Active reads the stun condition only).
+    private bool CanTurn(string id) => Active(id) && !Stunned(id);
+
+    // ARC-AI-5401: a main run (0x423300; a held fidget is one, an overlay is not), or a step the body still slides through after its run ended. A companion's step by the party's drive is refused by its own walk (AreaCompanionGroup.FaceTo).
+    private bool HasMainRun(string id) => _session.QueryGoals().MainRunOf(id) is not null || Movers.Of(id)?.Stepping(_nowMs) == true;
 
     public void PlaySound(string id, int sound) => _notices.Add(new(AreaAiNoticeKind.Sound, id, null) { Sound = sound });
 
@@ -5145,12 +5159,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private IEnumerable<string> Bodies => _npcs.Keys.Concat(_followers.Keys.Where(id => !_npcs.ContainsKey(id) && !Unresolved(id)));
 
     // The turn of a walked NPC toward a world cell: a map NPC's mover, a companion's own walk.
-    private void FaceNpc(AreaAiNpc npc, CellCoord there, bool keepStep = false)
+    private void FaceNpc(AreaAiNpc npc, CellCoord there)
     {
         if (_followers.ContainsKey(npc.Entity)) _scene.Followers!.Face(npc.Entity, there);
-        // ARC-DEV-281: the host's turn cuts the step the NPC is in the middle of (the mover snaps to its cell). The victim's turn of an attack event (0x4A9650 step 9) leaves a step in progress alone
-        // (the turn is skipped for that step and the next step faces its own way), so that an aggressive spell, which now runs the attack event on its target, does not snap a running animal; a goal's or an action's turn still cuts.
-        else if (!keepStep || Movers.Of(npc.Entity)?.From is null) { Movers.Face(npc.Entity, npc.Row.Key, npc.Origin, there, npc.MapOffset); RecordPlace(npc.Entity); }
+        // ARC-DEV-281: a goal's or an action's turn cuts the step the NPC is in the middle of (the mover snaps to its cell); a turn of the rotate starter (StartTurn) is refused during a step, so an attack event does not snap a running animal.
+        else { Movers.Face(npc.Entity, npc.Row.Key, npc.Origin, there, npc.MapOffset); RecordPlace(npc.Entity); }
     }
 
     private CombatFields? Fields(string id) => id == Pc ? null : _scene.Combat.Fields(id);

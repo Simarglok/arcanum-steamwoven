@@ -294,7 +294,7 @@ public sealed class AreaAiFollowerTests
     private const uint KillOnSightFlag = 0x100;
 
     // An AI parameter row 0 whose alignment gap (field 11) never makes an NPC hostile.
-    private static AiParameterTable CalmTable() =>
+    internal static AiParameterTable CalmTable() =>
         AiParameterTable.Create(Arcanum.Data.Messages.MesFile.Parse(System.Text.Encoding.ASCII.GetBytes("{0}{0 0 0 0 0 0 0 0 0 0 0 5000 5000 0 0 0 0}")).File!, null);
 
     // Nothing stands in the way of a look or a sound.
