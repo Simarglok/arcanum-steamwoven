@@ -62,6 +62,7 @@ class LogbookBackdropTests(unittest.TestCase):
         spoiled, generated = wood.copy(), self._generated(wood)
         top, bottom = int(b.COVER[1] * b.K), int(np.ceil(b.COVER[3] * b.K))
         x0, x1, rows = b.CORNER
+        rows -= b.FEATHER // 2 + 1                                                              # the last rows of the patch fade
         spoiled[bottom:bottom + rows - 1, x0 + 20:x1 - 20] = (120, 5, 5)                        # under the cover's right end, where only the masters' wood is used
         generated[top - 2 + b.GENERATED_DOWN:top + b.GENERATED_DOWN, 700:2500] = (120, 5, 5)    # the picture's cloth reaches above the new cover
         out = b.mend_wood(spoiled, generated)
