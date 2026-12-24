@@ -69,17 +69,12 @@ public partial class ViewerToolsApp
             var hero = HeroPoolPlace()!.Value.Cell;
             made = session.CreateObject(session.Version, SessionCreatedKind.Critter, LizardMan, new SessionMapId(CurrentAreaMap), new CellCoord(hero.X + 3, hero.Y)).Object;
             Require(made is not null, "the session created a lizard man");
-            await Settle(6);
+            // Stunned as soon as the host holds it, so it attacks nobody of a map other stages share.
+            for (var i = 0; i < 6 && !AreaAiHostNow()!.Scene.Npcs.Any(n => n.Entity == made!.Entity); i++) await Settle(1);
             var npc = AreaAiHostNow()!.Scene.Npcs.FirstOrDefault(n => n.Entity == made!.Entity);
             Require(npc is not null && NoStunnedArt(npc.Entity), "the AI host holds the lizard man, whose body has no stunned ART and a stand with several frames");
-            Look(npc!.Entity);
-            for (var i = 0; i < 6 && OnCanvas(npc) is null; i++) await Settle(1);
-            Require(OnCanvas(npc) is not null, "the lizard man is drawn");
             host = AreaAiHostNow()!;
-            Require(combat.Build(session, npc.Entity).Combat is not null, "the NPC has no combat values");
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            await Settle(10);
-            var calmMs = clock.ElapsedMilliseconds / 10;
+            Require(combat.Build(session, npc!.Entity).Combat is not null, "the NPC has no combat values");
             var life = combat.Build(session, npc.Entity).Combat!.Target;
             var stun = session.ApplyDamage(session.Version, life, new LifeDamage { Effects = CriticalHitEffects.Stun });
             Look(npc.Entity);
@@ -87,8 +82,7 @@ public partial class ViewerToolsApp
             bool Running() => session.QueryGoals().RunsOf(npc.Entity).Any(r => r.Bottom.Goal == GoalType.AnimateStunned);
             var frames = new HashSet<int>(); var stand = AreaBodyMoveArt.Policy; var shots = 0; int? before = null;
             // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
-            clock.Restart(); var steps = 0;
-            for (; steps < 200 && frames.Count < 11 && Running(); steps++)
+            for (var steps = 0; steps < 200 && frames.Count < 11 && Running(); steps++)
             {
                 await Settle(1);
                 if (!Running() || OnCanvas(npc) is not { } key || host.ArtOf(npc.Entity) is not { Animation: AreaFallenPoses.Stunned } art) continue;
@@ -98,7 +92,6 @@ public partial class ViewerToolsApp
                 before = art.Frame;
                 if (frames.Add(key.Frame) && frames.Count % 5 == 0 && shots < 2) await Shot("stun-" + ++shots);
             }
-            var stunMs = clock.ElapsedMilliseconds / Math.Max(steps, 1);
             Require(frames.Count > 2, $"the stunned NPC was drawn with {frames.Count} stand frames");
             // The rest of the stun is not waited for: the run is cut, and its end node shows the standing art again.
             if (Running()) host.InterruptForTalk(npc.Entity);
@@ -106,7 +99,7 @@ public partial class ViewerToolsApp
             await Settle(1);
             Require(host.ArtOf(npc.Entity) is not { Animation: AreaFallenPoses.Stunned }, "the stunned art was left");
             await Shot("after");
-            GD.Print("ARC-COMBAT-5605 native-smoke stun-stand PASS " + $"{_readyMapName} proto={npc.Row.PrototypeNumber} frames={frames.Count} npc={host.Tile(npc.Entity)} hero={HeroWorldCell()} frame-ms calm={calmMs} stunned={stunMs}");
+            GD.Print("ARC-COMBAT-5605 native-smoke stun-stand PASS " + $"{_readyMapName} proto={npc.Row.PrototypeNumber} frames={frames.Count} npc={host.Tile(npc.Entity)} hero={HeroWorldCell()}");
         }
         finally
         {
