@@ -484,7 +484,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         // The hero stores no magic resistance of its own in the session (its pre-made fields hold none). ARC-MAGIC-033 (D6c, both modes): the save reads the resistance under the target's
         // resistmagic effect changes (Resist Magick works), which the original's save does not (RE2).
         // ARC-AI-1755 (RE2): an object that is no critter has its own stored value (no effects, no scaling: its aptitude reads 0, 0x4B0490 answers 0 for any type but 15 and 16).
-        var resistance = obj.Id == Hero ? _owner.HeroSaveMagicResistance() : npc is null ? _map.ObjectMagicResistance(obj.Id) : _owner.WithNpcEffects(npc.Combat).SaveMagicResistance(npc.StoredMagicResistance);
+        var resistance = obj.Id == Hero ? _owner.HeroSaveMagicResistance() : npc is null ? _map.ObjectMagicResistance(obj.Id) : _owner.Levelled(npc.Combat).SaveMagicResistance(npc.StoredMagicResistance);
         return new(obj.Id == parent, kind, ((npc?.CritterFlags2 ?? 0) & 0x2000) != 0, resistance,
             obj.Id == Hero ? HeroStat(CharacterStat.MagickTechAptitude) ?? 0 : npc is null ? 0 : NpcStat(npc, CharacterStat.MagickTechAptitude) ?? 0,
             statValue, record.ResistStat is >= 0 and <= 7 && statValue >= CharacterStatRules.ExtraordinaryThreshold);
@@ -698,7 +698,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     public int? Stat(SpellRunObject who, int stat)
     {
         ArgumentNullException.ThrowIfNull(who);
-        if (stat == 17) return who.Id == Hero ? _owner.QueryHeroExperience()?.Level : _map.Critter(who.Id)?.Combat.Level;
+        if (stat == 17) return who.Id == Hero ? _owner.QueryHeroExperience()?.Level : _map.Critter(who.Id) is { } led ? _owner.Levelled(led.Combat).Level : null;
         if (CharacterStatOf(stat) is not { } s) return null;
         return who.Id == Hero ? HeroStat(s) : _map.Critter(who.Id) is { } npc ? NpcStat(npc, s) : null;
     }
@@ -726,7 +726,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         ArgumentNullException.ThrowIfNull(who);
         if (who.Id == Hero) return _owner.QueryHeroAttack()?.Combatant ?? new Combatant { IsPc = true };
         if (_map.Critter(who.Id) is { } npc && _owner.QueryLife(npc.Combat.Target).View is { } life)
-            return _owner.WithNpcEffects(npc.Combat).Combatant(life.Status, life.Record.State, _owner.Rules.Combat);
+            return _owner.Levelled(npc.Combat).Combatant(life.Status, life.Record.State, _owner.Rules.Combat);
         return _map.ObjectCombat(who.Id)?.Combatant ?? new Combatant();
     }
 
@@ -1479,8 +1479,9 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
 
     private int? HeroStat(CharacterStat stat) => _owner.HeroEffectiveStat(stat);
 
+    // ARC-COMBAT-5591: a levelled follower's stat is its saved sheet's (the one getter, 0x4B0490).
     private int? NpcStat(SpellCastCritter npc, CharacterStat stat) =>
-        _owner.QueryLife(npc.Combat.Target).View is { } life ? _owner.WithNpcEffects(npc.Combat).EffectiveStat(stat, life.Record.State) : null;
+        _owner.QueryLife(npc.Combat.Target).View is { } life ? _owner.Levelled(npc.Combat).EffectiveStat(stat, life.Record.State) : null;
 
     // The original's stat numbers the character owner models (0..7 primary, 8..16 derived).
     private static CharacterStat? CharacterStatOf(int stat) => stat switch
