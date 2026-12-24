@@ -60,11 +60,18 @@ public sealed record InterfaceRuleProfile
     /// </summary>
     public bool CastActionPointRefusalSilent { get; init; }
 
+    /// <summary>
+    /// ARC-UI-5430, ledger CHW29: on the character sheet's technology and spells pages a step taken remakes the + and the − and puts the opposite one under the
+    /// pointer, so the original's next repeat of a held button (251 ms) takes the step back, and so on in turn. Steamwoven takes one step for a press and does nothing
+    /// more until the release (a gameplay bug of the original, owner rule 2026-10-28); Original keeps the alternation.
+    /// </summary>
+    public bool HeldDegreeStepAlternates { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly InterfaceRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true };
+    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<InterfaceRuleProfile> All { get; } = new[] { Steamwoven, Original };

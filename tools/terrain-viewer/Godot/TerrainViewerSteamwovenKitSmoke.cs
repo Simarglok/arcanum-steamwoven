@@ -1034,14 +1034,16 @@ public partial class ViewerToolsApp
             // ARC-UI-3368: a sheet button hovered and pressed draws its overlay layer from the kit over its face, at the face's place (one + and one − button, one of each size family).
             if (kitHere && name == "sheet" && fixtures && _sheetPanel?._artView is { } overlayView)
             {
-                var saved = (overlayView._hovered, overlayView._pressed);
+                var saved = overlayView._hovered;
                 foreach (var hit in new[] { new AreaCharacterSheetArtView.Hit(AreaCharacterSheetArtView.Kind.Plus, 2), new(AreaCharacterSheetArtView.Kind.Minus, 0) })
                     foreach (var pressed in new[] { false, true })
                     {
                         var button = SteamwovenKitTable.SheetButtonName(hit.Index, hit.Kind == AreaCharacterSheetArtView.Kind.Plus);
                         var layers = SteamwovenKitTable.SheetButtonLayers(button);
                         var (want, other) = pressed ? (layers.Pressed, layers.Hover) : (layers.Hover, layers.Pressed);
-                        (overlayView._hovered, overlayView._pressed) = (hit, pressed ? hit : null);
+                        overlayView._hovered = hit;
+                        // The look alone: the state is given to the view with no input, so no step is taken and no repeat comes.
+                        if (pressed) overlayView._press.Press(hit, 0); else overlayView._press.Drop();
                         AreaKitFixturesProbes.ResetForSelfTest();
                         overlayView.QueueRedraw();
                         await frames(3);
@@ -1051,7 +1053,8 @@ public partial class ViewerToolsApp
                         require(overs.Count == 1 && faces.Contains(overs.First()), $"[{tag}] the {(pressed ? "pressed" : "hovered")} sheet button {button} draws its overlay {want} over its face {layers.Plate} ({faces.Count} faces, overlay at {string.Join(";", overs)})");
                         require(AreaKitFixturesProbes.PlaceForSelfTest(other) is null, $"[{tag}] the {(pressed ? "pressed" : "hovered")} sheet button {button} does not draw {other}");
                     }
-                (overlayView._hovered, overlayView._pressed) = saved;
+                overlayView._hovered = saved;
+                overlayView._press.Drop();
                 AreaKitFixturesProbes.ResetForSelfTest();
                 overlayView.QueueRedraw();
                 await frames(2);
@@ -1587,6 +1590,9 @@ public partial class ViewerToolsApp
         var tabMiddle = sheet.GetGlobalTransform() * new Vector2(tab.X + 16, tab.Y + 16);
         var beside = sheet.GetGlobalTransform() * new Vector2(300, 200);
         GuiRoutes("the schematics tab", sheet, () => sheet.PointerArtsForSelfTest(), tab.Art, tabMiddle);
+        // ARC-UI-5430: the tab showed its page on that press, so the skills page is shown again for the tab at rest.
+        require(sheet.Tab == AreaSheetTab.Schemes, $"[{tag}] the press on the schematics tab shows its page");
+        _sheetPanel.SelectTabForSelfTest(AreaSheetTab.Skills);
         Move(sheet, beside);
         await Outlive();
         Check("the schematics tab at rest", sheet.KitFacesForSelfTest(), sheet.OwnFaceArtsForSelfTest(), tab.Art, 0, tabMiddle, KitFace);
