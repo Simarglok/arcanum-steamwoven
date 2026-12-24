@@ -166,8 +166,8 @@ public sealed class AreaRestockHost
     {
         if (combat is null || Holder(map.RuntimeMap, npc) is not { Holder.Kind: SessionHolderKind.Npc } found) return null;
         // ARC-WORLD-3975: the chooser reads the aptitude with the adjustment of the sector the NPC stands in. ARC-SCRIPT-4045 (IV104): and every stat it scores with under the NPC's effect list
-        // (the session's, else the loaded one), as the original's getters read the wearer live.
-        combat = _session.WithNpcEffects(combat);
+        // (the session's, else the loaded one), as the original's getters read the wearer live. ARC-AI-5508: a levelled follower's skills come from its saved sheet, as in the session's own attack.
+        combat = _session.Levelled(combat);
         var state = _session.QueryLife(combat.Target).View?.Record.State ?? combat.Loaded;
         var inventoryMap = found.Map;
         SessionWearableItem? Item(SessionInventoryItem item)

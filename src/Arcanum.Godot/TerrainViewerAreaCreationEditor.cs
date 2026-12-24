@@ -48,6 +48,7 @@ public partial class TerrainViewerApp
             if (CharacterEditorArtReady) AttachSheetArt(_editorPanel);
             SyncShopKit(); // ARC-UI-3041: the editor's sheet follows the screen's kit body from its first draw on
             _editorPanel.SpellEntry = EditorSpellEntry;
+            _editorPanel.HeldStepAlternates = () => GameRules.For(_ruleMode).Interface.HeldDegreeStepAlternates;
             _editorPanel.SoundRequested += id => PlayBarSound(id, "editor button");
             // ARC-UI-3120: the sheet's hover texts and refusals are posts to the menu's bottom message window, as the in-game sheet's are posts to the game's (CHW8, ML2).
             _editorPanel.HoverTextRequested += text => MenuHover(text is null ? null : AreaMessageEntry.Text(AreaMessageKind.Hover, text));

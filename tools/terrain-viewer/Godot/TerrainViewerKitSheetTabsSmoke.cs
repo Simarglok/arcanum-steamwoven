@@ -90,6 +90,8 @@ public partial class ViewerToolsApp
             }
             Move(beside);
             Button(beside, false);
+            // ARC-UI-5430: a tab shows its page on the press, so the schematics page is shown again for the next one.
+            _sheetPanel!.SelectTabForSelfTest(AreaSheetTab.Schemes);
         }
     }
 
