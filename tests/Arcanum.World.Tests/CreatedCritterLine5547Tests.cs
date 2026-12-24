@@ -121,6 +121,7 @@ public sealed class CreatedCritterLine5547Tests
         using var world = new World();
         var critter = world.Make(Spot);
         if (walked) world.Step(critter, Next);
+        Assert.IsNotNull(world.Trace().Blocker, "it stands on the line until then");
         Assert.AreEqual(GameSessionDisposition.Changed, world.Session.DestroyCreatedObject(world.Session.Version, critter).Disposition);
         Assert.IsTrue(world.Host.Scene.Npcs.Any(n => n.Entity == critter), "the host still holds it");
         Assert.AreEqual((0, null), (world.Trace().Cost, world.Trace().Blocker));

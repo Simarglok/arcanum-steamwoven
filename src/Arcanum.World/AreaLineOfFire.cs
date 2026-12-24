@@ -168,7 +168,7 @@ public static class AreaLineOfFireNow
                 live.Add(new(new(checked((int)x), checked((int)y)), companion.Speaker.Row));
             }
         // ARC-WORLD-092: the NPCs the AI walked stand on their cells now. ARC-MAGIC-5547 (ledger CPB6): a critter the session created has no map row, so it is listed from its creation on, walked or not,
-        // until it is destroyed (the host drops it at its next sync) or switched off; the map rows' test (gone) does not know it. One that joined the party is the group's.
+        // until it is destroyed (the host drops it at its next sync) or switched off; the map rows' test (gone) does not know it. One that joined the party is the group's alone, for as long as the group holds it.
         if (ai is not null)
             foreach (var npc in ai.Scene.Npcs)
             {
