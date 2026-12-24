@@ -1,5 +1,6 @@
 using Arcanum.Data.Combat;
 using Arcanum.Data.Magic;
+using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Magic;
@@ -463,7 +464,7 @@ public sealed class SessionSpellCasterTraitTests
                     caster = Caster(owner, record);
                     Assert.AreEqual(EquipmentRefusal.NotWieldable, owner.QueryWearRefusal(Gear("kit:1")!, EquipmentSlot.Weapon), $"{why}: the form is in the save");
                 }
-                End(caster, how, run);
+                End(owner, caster, how, run);
                 Assert.AreEqual((null, 0), (owner.QueryTraitArt(Hero), owner.QueryObjectFlags(Hero).Spell(0)), $"{why}: {Trail(caster)}");
                 Assert.IsTrue(caster.Log.Any(e => e is { Kind: SpellCastEventKind.TraitRestored, Object: Hero }), why);
                 Assert.AreEqual(GameSessionDisposition.Changed, Best(owner).Disposition, why);
@@ -482,11 +483,11 @@ public sealed class SessionSpellCasterTraitTests
         Best(owner);
         var caster = Caster(owner, record);
         var (first, second) = (Start(owner, caster, record), Start(owner, caster, record));
-        End(caster, FormEnd.Ended, first);
+        End(owner, caster, FormEnd.Ended, first);
         Assert.AreEqual((null, SessionSpellCaster.PolymorphedSpellFlag), (owner.QueryTraitArt(Hero), owner.QueryObjectFlags(Hero).Spell(0)), Trail(caster));
         Best(owner);
         Assert.AreEqual("", Worn(owner));
-        End(caster, FormEnd.Ended, second);
+        End(owner, caster, FormEnd.Ended, second);
         Best(owner);
         Assert.AreEqual("kit:1,kit:2", Worn(owner), Trail(caster));
     }
@@ -511,7 +512,7 @@ public sealed class SessionSpellCasterTraitTests
         {
             Assert.AreEqual("kit:1", Worn(kept));
             var caster = Caster(kept, record);
-            End(caster, FormEnd.Ended, run);
+            End(kept, caster, FormEnd.Ended, run);
             Best(kept);
             Assert.AreEqual("kit:1,kit:2", Worn(kept), Trail(caster));
         }
@@ -565,11 +566,16 @@ public sealed class SessionSpellCasterTraitTests
         return run;
     }
 
-    // The dispel is another run's (0x451C40 does nothing without a run being processed).
-    private static void End(SessionSpellCaster caster, FormEnd how, int run) => caster.Act(how switch
+    // The dispel is another run's (0x451C40 does nothing without a run being processed); a dispel and a death queue the run's interrupt (0x4571E0), which the next pass runs.
+    private static void End(GameSessionOwner owner, SessionSpellCaster caster, FormEnd how, int run)
     {
-        FormEnd.Dispelled => new(SessionSpellRunActionKind.Dispel, run + 1, Hero),
-        FormEnd.Died => new(SessionSpellRunActionKind.ObjectGone, Object: Hero),
-        _ => new(SessionSpellRunActionKind.ForceEnd, run),
-    });
+        caster.Act(how switch
+        {
+            FormEnd.Dispelled => new(SessionSpellRunActionKind.Dispel, run + 1, Hero),
+            FormEnd.Died => new(SessionSpellRunActionKind.ObjectGone, Object: Hero),
+            _ => new(SessionSpellRunActionKind.ForceEnd, run),
+        });
+        Assert.AreEqual(ClockMutationDisposition.Changed, owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, 5, ClockAdvanceReason.OrdinaryAdvance).Disposition);
+        caster.ProcessEvents();
+    }
 }
