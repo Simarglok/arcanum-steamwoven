@@ -38,6 +38,8 @@ public sealed partial class QuestWorld
         ((AreaGridSession)Hero.Session!).StepCharge = round.StepCharge;
         WireRealSteps();
         Actions.Round = () => _round;
+        Actions.Push = new AreaHeroPush(new QuestHeroPushLive(this));
+        Actions.EntryActs = () => _heroEntries.Acts(_transfers);
         return round;
     }
 

@@ -95,11 +95,21 @@ public sealed class DiagnosticGridActor
 
     /// <summary>ARC-DEV-287: puts an AREA actor on <paramref name="cell"/> at once (<see cref="AreaGridSession.Relocate"/>: a pushed hero) and restarts its drawn action on idle, since a step under way was dropped without an
     /// action-change event; a pose (fall, attack) and a turn in place stay (the advance drops the turn once the cell is not the one it was made on). False when the session is not an AREA grid or refuses the cell.</summary>
-    public bool Relocate(CellCoord cell)
+    public bool Relocate(CellCoord cell, NeighborDirection? facing = null)
     {
-        if (Session is not AreaGridSession area || !area.Relocate(cell)) return false;
+        if (Session is not AreaGridSession area || !area.Relocate(cell, facing)) return false;
+        if (facing is not null) TurnedFacing = null;
         _timeline = Timeline(ActorDiagnosticAction.Idle);
         return true;
+    }
+
+    /// <summary>ARC-COMBAT-5524: the AREA actor takes a step at once (<see cref="AreaGridSession.StepAtOnce"/>): it stands on the cell, facing the step, with no step drawn. Null when it is refused.</summary>
+    public GridAdvance? StepAtOnce(CellCoord cell)
+    {
+        if (Session is not AreaGridSession area || area.StepAtOnce(cell) is not { } stepped) return null;
+        TurnedFacing = null;
+        _timeline = Timeline(ActorDiagnosticAction.Idle);
+        return stepped;
     }
 
     public GridAdvance Advance(SimulationTime time, ReadOnlySpan<InputBatch> batches,

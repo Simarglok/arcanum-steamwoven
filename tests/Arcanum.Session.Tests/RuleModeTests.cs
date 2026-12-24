@@ -106,6 +106,9 @@ public sealed class RuleModeTests
         // ARC-MAGIC-5489: CPB3, a broken piece of Wall of Stone still blocks under Original only.
         Assert.IsTrue(GameRules.Original.Navigation.BrokenPieceStillBlocks);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.BrokenPieceStillBlocks);
+        // ARC-COMBAT-5524: GT230, the fast walk of a round is one jump under Original only.
+        Assert.IsTrue(GameRules.Original.Navigation.FastWalkIsOneJump);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.FastWalkIsOneJump);
         // ARC-WORLD-5393: VG5, VG6 and WM122, an overloaded runner runs on under Original only.
         Assert.IsTrue(GameRules.Original.Navigation.OverloadedRunnerRunsOn);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.OverloadedRunnerRunsOn);

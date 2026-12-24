@@ -50,6 +50,28 @@ public sealed class QuestScenarioTurnBasedRealDataTests
             Until(() => !Walking && Grid.State.Phase == MovementPhase.Settled && !World.Actions.Adapter.Turning, 600, "the hero stands");
         }
 
+        /// <summary>The hero's subturn, its turn set observed now: with the NPCs held (<see cref="QuestWorld.NpcsAct"/>) the round's step has no AI host, whose late observation would interrupt the hero's walk.</summary>
+        public void Subturn(string what)
+        {
+            Until(() => HeroTurn && Combat.HeroIdle, 80, what);
+            World.Ai.ObserveRound();
+        }
+
+        /// <summary>Why the last walk stopped.</summary>
+        public string Why => $"{World.TurnBasedNotice}; route {World.Actions.FollowedRoute?.Status} {World.Actions.FollowedRoute?.StopReason}; last step {(Grid.LastAdvance?.AreaEvidence.LastOrDefault() is { } e ? $"{e.Key.From}->{e.Key.To} {e.Assessment.ReasonCode} {e.Live?.ReasonCode}" : "none")}; charges {string.Join(',', World.Charges.TakeLast(3))}";
+
+        /// <summary>ARC-COMBAT-5524: the end of a straight line of <paramref name="steps"/> cells from the hero that the grid admits now, living critters included (the hero is in combat mode).</summary>
+        public CellCoord Row(int steps)
+        {
+            foreach (var direction in Enum.GetValues<NeighborDirection>())
+            {
+                var (cell, open) = (Cell, 0);
+                for (; open < steps && RoutePlanner.Neighbor(cell, direction) is var next && Grid.StepOpen(cell, next); open++) cell = next;
+                if (open == steps) return cell;
+            }
+            throw new AssertFailedException($"no open row of {steps} cells from {Cell}");
+        }
+
         /// <summary>The end of the longest open straight line of up to <paramref name="steps"/> cells from the hero (at least two, never the NPC's cell).</summary>
         public CellCoord Far(int steps)
         {
@@ -322,5 +344,127 @@ public sealed class QuestScenarioTurnBasedRealDataTests
         scene.Until(() => scene.HeroTurn && combat.HeroIdle, 40, "a new round reached the idle hero's subturn");
         world.RightRelease(scene.WorldOf(scene.Cell with { Y = scene.Cell.Y + 3 }));
         Assert.IsTrue(!combat.HeroInCombatMode && scene.Session.QueryCombatRound() is null, $"a right release left combat mode and ended the round: {world.CombatModeNotice}");
+    }
+
+    // ARC-COMBAT-5524 (0x42E9B0 with 0x4B8040, GT230): the hero's walk under Fast Turn Based over the real map: the tiles at once with their action points, the stop at the points' end, and a save on either side of it.
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void Fast_turn_based_carries_the_hero_over_the_tiles_at_once(RuleMode mode)
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, combat) = (scene.World, scene.Combat);
+        scene.Session.SelectRules(mode);
+        combat.ToggleTurnBased();
+        combat.ToggleCombatMode();
+        scene.Subturn( "the hero's subturn");
+
+        // Without the option the walk plays its steps.
+        var (from, points) = (scene.Cell, scene.Round.ActionPoints);
+        var goal = scene.Row(3);
+        Assert.AreEqual(HeroRequestOutcome.Done, world.PressCell(scene.WorldOf(goal)));
+        scene.Until(() => scene.Grid.State.Phase != MovementPhase.Settled, 60, "a step is played");
+        scene.Stands();
+        Assert.AreEqual((goal, points - 3 * TurnBasedRules.WalkStepCost), (scene.Cell, scene.Round.ActionPoints), scene.Why);
+        Assert.IsTrue(world.Actions.Place(scene.WorldOf(from)));
+        world.Frames(2);
+        combat.EndSubturn();
+        scene.Subturn( "the hero's next subturn");
+
+        world.Actions.FastTurnBased = true;
+        points = scene.Round.ActionPoints;
+        var directory = Directory.CreateTempSubdirectory("arc5524");
+        try
+        {
+            var before = world.QuickSave(directory.FullName);
+            var played = false;
+            Assert.AreEqual(HeroRequestOutcome.Done, world.PressCell(scene.WorldOf(goal)));
+            for (var i = 0; i < 6; i++) { world.Frames(1); played |= scene.Grid.State.Phase != MovementPhase.Settled; }
+            Assert.AreEqual((goal, points - 3 * TurnBasedRules.WalkStepCost), (scene.Cell, scene.Round.ActionPoints), "three tiles and their points: " + scene.Why);
+            Assert.IsFalse(played, "no step is played");
+            Assert.AreEqual(mode == RuleMode.Original ? 1 : 0, world.Actions.Runs.Jumps);
+            Assert.AreEqual(RoutePlanner.Toward(from, goal), scene.Grid.State.Facing, "the facing of the last step");
+            Assert.AreEqual(scene.WorldOf(goal), scene.Session.QueryActor().Cell, "the session's place");
+            Assert.IsTrue(combat.HeroIdle && scene.HeroTurn, "the turn stays the hero's");
+
+            var after = world.QuickSave(directory.FullName);
+            world.Load(after);
+            Assert.AreEqual((scene.WorldOf(goal), points - 3 * TurnBasedRules.WalkStepCost), (world.HeroCell, world.Session.QueryCombatRound()!.ActionPoints), "a save after the jump");
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    // ARC-COMBAT-5524 (B5): an odd last point with no fatigue to spend refuses the payment after a covered tile: the tile counts, and the turn passes once.
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void A_fast_walk_ends_with_the_action_points_and_the_turn_passes_once(RuleMode mode)
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, combat) = (scene.World, scene.Combat);
+        scene.Session.SelectRules(mode);
+        world.Actions.FastTurnBased = true;
+        combat.ToggleTurnBased();
+        combat.ToggleCombatMode();
+        scene.Subturn( "the hero's subturn");
+        while (scene.Round.ActionPoints > 4) Assert.IsTrue(combat.ChargeAction(TurnBasedRules.PickUpCost, "pickup") && scene.HeroTurn);
+        var (from, goal, turn) = (scene.Cell, scene.Row(4), scene.Round.Turn);
+        Assert.IsTrue(RoutePlanner.Toward(from, goal) is var way && goal != from, $"{way}");
+        Assert.AreEqual(HeroRequestOutcome.Done, world.PressCell(scene.WorldOf(goal)));
+        scene.Until(() => scene.HeroTurn && scene.Round.Turn == turn + 1, 80, "the spent turn passed on, one round further");
+        Assert.AreEqual(RoutePlanner.Neighbor(RoutePlanner.Neighbor(from, way), way), scene.Cell, "two tiles for four points");
+    }
+
+    // ARC-COMBAT-5524 (B1): a covered tile's script: each one in Steamwoven, the end tile's alone in Original.
+    [TestMethod, TestCategory("RealData")]
+    public void A_fast_walk_enters_every_tile_in_Steamwoven_and_the_last_in_Original()
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, combat) = (scene.World, scene.Combat);
+        world.Actions.FastTurnBased = true;
+        combat.ToggleTurnBased();
+        combat.ToggleCombatMode();
+        scene.Subturn( "the hero's subturn");
+        var (from, goal) = (scene.Cell, scene.Row(3));
+        var stepped = world.Actions.Runs.WalkSteps;
+        // The row's middle tiles with a script of the map's data (the first Shrouded Hills row has one) ran it, or did not.
+        var way = RoutePlanner.Toward(from, goal);
+        var middle = new[] { RoutePlanner.Neighbor(from, way), RoutePlanner.Neighbor(RoutePlanner.Neighbor(from, way), way) }.Select(scene.WorldOf).ToArray();
+        int Scripts() => world.Log.Events.Count(e => middle.Any(m => e.Event.ToString().Contains($"tile-script pc {m.X},{m.Y} ", StringComparison.Ordinal)));
+        var ran = Scripts();
+        Assert.AreEqual(HeroRequestOutcome.Done, world.PressCell(scene.WorldOf(goal)));
+        world.Frames(6);
+        Assert.AreEqual((goal, 3, 0), (scene.Cell, world.Actions.Runs.WalkSteps - stepped, world.Actions.Runs.Jumps), "three entered steps: " + scene.Why);
+        Assert.IsTrue(Scripts() > ran, "a middle tile's script ran in Steamwoven");
+
+        scene.Session.SelectRules(RuleMode.Original);
+        combat.EndSubturn();
+        scene.Subturn("a subturn in Original");
+        Assert.IsTrue(world.Actions.Place(scene.WorldOf(from)));
+        world.Frames(2);
+        ran = Scripts();
+        Assert.AreEqual(HeroRequestOutcome.Done, world.PressCell(scene.WorldOf(goal)));
+        world.Frames(6);
+        Assert.AreEqual((goal, 1, ran), (scene.Cell, world.Actions.Runs.Jumps, Scripts()), "one jump past the script");
+
+        // A trap noticed on the second tile stops the row before it, paid in Original alone (B3).
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            scene.Session.SelectRules(mode);
+            combat.EndSubturn();
+            scene.Subturn( "the next subturn");
+            Assert.IsTrue(world.Actions.Place(scene.WorldOf(from)));
+            world.Frames(2);
+            var points = scene.Round.ActionPoints;
+            var first = RoutePlanner.Neighbor(from, way);
+            world.Actions.NoticedTraps.Add(RoutePlanner.Neighbor(first, way));
+            Assert.AreEqual(HeroRequestOutcome.Done, world.PressCell(scene.WorldOf(goal)));
+            world.Frames(6);
+            Assert.AreEqual((first, points - (mode == RuleMode.Original ? 2 : 1) * TurnBasedRules.WalkStepCost), (scene.Cell, scene.Round.ActionPoints), mode.ToString());
+            world.Actions.NoticedTraps.Clear();
+        }
     }
 }

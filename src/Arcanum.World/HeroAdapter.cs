@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation;
@@ -27,6 +28,17 @@ public interface IHeroLive
     int ActorFacing { get; }
     /// <summary>ARC-COMBAT-5427: the player's "fast turn-based" setting (off in a host without one).</summary>
     bool FastTurnBased => false;
+    /// <summary>ARC-COMBAT-5524: the body takes the step to the adjacent chart cell <paramref name="cell"/> at once and the live side notices it as any step the hero started (location, run steps, tile entry, trap, door); false when the
+    /// step is refused.</summary>
+    bool StepAtOnce(CellCoord cell) => false;
+    /// <summary>ARC-COMBAT-5524: a tile the hero entered has a script or a jump point that waits for the frame's map-transfer step.</summary>
+    bool EnteredTileWaits => false;
+    /// <summary>ARC-COMBAT-5524: the hero notices an unknown trap on the chart cell <paramref name="cell"/> (the walk's trap check, which stops the walk).</summary>
+    bool NoticesTrap(CellCoord cell) => false;
+    /// <summary>ARC-COMBAT-5524: the round's next participant decides now (<see cref="AreaHeroCombatHost.StepNextTurn"/>).</summary>
+    void NextTurnDecides() { }
+    /// <summary>ARC-COMBAT-5524: the hero's body for the one relocation of a jump (<see cref="IAreaHeroPush.Jump"/>); null without one.</summary>
+    IAreaHeroPush? Push => null;
     /// <summary>The step timings of the hero's body (null: the grid's live duration).</summary>
     GaitTiming? GaitTiming { get; }
     /// <summary>The art shows <paramref name="octant"/> while the settled hero keeps the movement facing <paramref name="from"/> (a turn in place), and the viewer draws it.</summary>
@@ -478,7 +490,19 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         // ARC-DEV-302 (GT149): the path request set-up refuses an entangled PC (both settings): a new walk ends at the no-path node.
         if (_live.Entangled) return new(AiHeroPlanOutcome.NoPath);
         var result = route.PlanWalk(Chart(grid, here), Chart(grid, destination), straight);
-        if (result.Far) return new(AiHeroPlanOutcome.Far);
+        if (result.Far)
+        {
+            // ARC-COMBAT-5524: a fast walk takes a far goal segment by segment too: the follower plans the corridor's next one, and the table takes it.
+            if (Runs?.FastWalking != true) return new(AiHeroPlanOutcome.Far);
+            _live.FarGoal = null;
+            route.SetTarget(Chart(grid, destination), _live.Now);
+            _ = route.Next(grid.State, _live.Now);
+            var cells = ImmutableArray.CreateBuilder<CellCoord>();
+            var at = Chart(grid, here);
+            foreach (var direction in route.RemainingSegment) cells.Add(WorldTile(grid, at = RoutePlanner.Neighbor(at, direction)));
+            route.Stop(_live.Now, "ROUTE_FAST_WALK");
+            return cells.Count == 0 ? new(AiHeroPlanOutcome.NoPath) : new(AiHeroPlanOutcome.Found, cells.ToImmutable());
+        }
         if (result.Plan.Outcome != RouteOutcome.Found) return new(AiHeroPlanOutcome.NoPath);
         return new(AiHeroPlanOutcome.Found, [.. result.Plan.Cells.Select(cell => WorldTile(grid, cell))], result.Straight);
     }
@@ -518,6 +542,22 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         var duration = _live.GaitTiming?.Paced(grid.Pace?.Invoke() ?? GaitPace.Base).For(_live.StepGait, RoutePlanner.Toward(chartFrom, chartNext)) ?? DiagnosticGridSession.LiveDuration;
         return (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
     }
+
+    // ARC-COMBAT-5524: the follower holds the step while the body admits it, so the grid's own questions (a middle step past critters, a planned step past pieces) have the ordinary step's answers. A route that something on the
+    // tile stopped (a trap, a round) ended the walk.
+    public bool StepAtOnce(CellCoord from, CellCoord next, bool untested, bool straight)
+    {
+        if (GiveStep(from, next, untested && _live.Session?.Rules.Navigation.MiddleStepPassesCritters == true, straight) <= 0 || Grid is not { } grid || _live.RouteOf(grid) is not { } route) return false;
+        var stepped = _live.StepAtOnce(Chart(grid, next)) && route is { Status: RouteFollowStatus.Following, Given: true };
+        if (route.Given) route.Stop(_live.Now, "ROUTE_FAST_WALK");
+        return stepped;
+    }
+
+    public bool EnteredTileWaits => _live.EnteredTileWaits;
+    public bool NoticesTrap(CellCoord next) => Grid is { } grid && _live.NoticesTrap(Chart(grid, next));
+    public void NextTurnDecides() => _live.NextTurnDecides();
+    public bool JumpTo(CellCoord before, CellCoord to) => Grid is { } grid && _live.Push?.Jump(to, RoutePlanner.Toward(Chart(grid, before), Chart(grid, to))) == true;
+    public bool StepOpen(CellCoord from, CellCoord next) => Grid is { } grid && grid.StepOpen(Chart(grid, from), Chart(grid, next));
 
     // ARC-DEV-163: the follower holds the given step until the body's step under way ends (it issues the step at that exact end, in the advance that crosses it); the table's next call waits for it.
     public bool StepPending(CellCoord from, CellCoord to)

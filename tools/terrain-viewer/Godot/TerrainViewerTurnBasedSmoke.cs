@@ -207,11 +207,61 @@ public partial class ViewerToolsApp
                 Require(swing is not null && paid == TurnBasedRules.AttackCost(session.QueryHeroAttack()!.WeaponSpeed), $"the attack's start charged its action points: {paid} of {unpaid}");
                 GD.Print($"ARC-COMBAT-020 native-smoke turn-based CT2 PASS map={map.RuntimeMap} charged={paid} of={unpaid}");
             }
+            // ARC-COMBAT-5524 (0x42E9B0 with 0x4B8040): with Fast Turn Based the clicked tiles are covered with no step drawn, paid as steps; Original leaves the view where it is, Steamwoven brings it along. The timed walk is the control.
+            var settings = _gameSettings; var rulesMode = session.Rules.Mode;
+            var fastTiles = 0;
+            try
+            {
+                foreach (var (mode, fast) in new[] { (RuleMode.Steamwoven, false), (RuleMode.Original, true), (RuleMode.Steamwoven, true) })
+                {
+                    var round = Round().Turn;
+                    Tap(Key.E);
+                    FramesUntil(() => HeroTurn() && Round().Turn > round && HeroIdleForRound(), 60);
+                    session.SelectRules(mode);
+                    _gameSettings = settings with { FastTurnBased = fast };
+                    var grid = (AreaGridSession)_worldActor.Session!;
+                    var from = grid.State.CommittedCell;
+                    var source = RouteSourceFor(grid);
+                    var tiles = Math.Min(6, (Round().ActionPoints - 1) / TurnBasedRules.WalkStepCost); // a spent turn would pass on
+                    var row = Enum.GetValues<NeighborDirection>().Select(direction =>
+                    {
+                        var cells = new List<CellCoord>();
+                        for (var at = from; cells.Count < tiles && source.Assess(at, direction) == RouteStepVerdict.Open; cells.Add(at)) at = RoutePlanner.Neighbor(at, direction);
+                        return cells;
+                    }).MaxBy(cells => cells.Count)!;
+                    Require(row.Count >= 2, "ARC-COMBAT-5524: an open row of two tiles");
+                    var goal = row[^1];
+                    _camera!.ResetWorld(WorldAnchor, WorldViewport, 1); PublishWorldSelection();
+                    var name = $"fast-walk-{(fast ? RuleModeNames.Name(mode) : "option-off")}";
+                    await HudShot(name + "-1-start");
+                    var before = Round().ActionPoints; var view = _camera.State;
+                    Require(HeroRequests.Apply(new WalkRequest(goal, false)).Outcome == HeroRequestOutcome.Done, "ARC-COMBAT-5524: the walk started");
+                    var drawn = 0; var shot = false;
+                    for (var i = 0; i < 400 && (i < 4 || !HeroIdleForRound()); i++)
+                    {
+                        Frame();
+                        TickAreaClock(roundHostMs += 50);
+                        if (grid.State.Phase == MovementPhase.Settled) continue;
+                        drawn++;
+                        if (!shot && grid.State.CommittedCell != from) { shot = true; await HudShot(name + "-2-walking"); }
+                    }
+                    var cost = before - Round().ActionPoints;
+                    GD.Print($"ARC-COMBAT-5524 fast-walk mode={mode} fast={fast} tiles={row.Count} reached={grid.State.CommittedCell == goal} drawn={drawn} cost={cost} view={view.X:0},{view.Y:0}->{_camera.State.X:0},{_camera.State.Y:0}");
+                    Require(grid.State.CommittedCell == goal && cost == row.Count * TurnBasedRules.WalkStepCost, $"ARC-COMBAT-5524 {mode} fast={fast}: {from} -> {grid.State.CommittedCell} of {goal}, {cost} points");
+                    Require(fast ? drawn == 0 : drawn > 0, $"ARC-COMBAT-5524 {mode} fast={fast}: {drawn} frames of a step");
+                    var moved = Math.Abs(_camera.State.X - view.X) + Math.Abs(_camera.State.Y - view.Y) > 1;
+                    Require(!fast || moved == (mode == RuleMode.Steamwoven), $"ARC-COMBAT-5524 {mode}: the view {(moved ? "went along" : "stayed")}");
+                    PublishWorldSelection();
+                    await HudShot(name + "-3-end");
+                    if (fast) fastTiles += row.Count;
+                }
+            }
+            finally { _gameSettings = settings; session.SelectRules(rulesMode); }
             var refusedCasts = await RefusedCastLineSmokeAsync(session, Require, HudShot);
             Tap(Key.Space);
             RefreshCombatHud();
             Require(_combatHud is { } hiddenHud && !hiddenHud.ShownForSelfTest() && ActionPointPending == 0, "ARC-UI-1114: the HUD is hidden and the pending cost cleared once the round ends");
-            GD.Print("ARC-COMBAT-020 native-smoke turn-based PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Grant = grant, Hud = "lamps+list+gauge", RefusedCasts = refusedCasts }));
+            GD.Print("ARC-COMBAT-020 native-smoke turn-based PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Grant = grant, Hud = "lamps+list+gauge", RefusedCasts = refusedCasts, FastTiles = fastTiles }));
         }
         finally
         {

@@ -77,6 +77,28 @@ public interface IAiHeroWalkWorld
     /// <summary>One step of goal 53 pushed by the walk toward <paramref name="rotation"/> (node 0x42C440): the milliseconds until the next step, or 0 when the turn is over (done, or the hero no longer stands).</summary>
     int TurnStep(int rotation);
 
+    // ---- ARC-COMBAT-5524: the fast walk of a round (0x42E9B0 when 0x4B8040 answers true, GT230) ----
+
+    /// <summary>ARC-COMBAT-5524: the hero's steps are taken at once (<see cref="Combat.TurnBasedRules.FastTurn"/>: its own turn with the fast turn-based option on).</summary>
+    bool FastWalk => false;
+    /// <summary>ARC-COMBAT-5524: the fast walk is the original's one jump over the stored path (<c>NavigationRuleProfile.FastWalkIsOneJump</c>); otherwise it takes one ordinary step after another at once.</summary>
+    bool FastWalkIsOneJump => false;
+    /// <summary>ARC-COMBAT-5524: the action points the hero has left in the round.</summary>
+    int ActionPoints => 0;
+    /// <summary>ARC-COMBAT-5524 (Steamwoven): takes the step <paramref name="from"/> → <paramref name="next"/> at once: tested, paid and noticed as an ordinary step, with no time and no animation; false when it is refused or
+    /// something on the tile ended the walk. <paramref name="untested"/> and <paramref name="straight"/> are those of <see cref="BeginCritterUntestedStep"/> and <see cref="BeginTestedStep"/>.</summary>
+    bool StepAtOnce(CellCoord from, CellCoord next, bool running, bool untested, bool straight) => false;
+    /// <summary>ARC-COMBAT-5524: the tile a step taken at once entered has a script or a jump point that has not run yet: the walk waits for it, since it may end the walk.</summary>
+    bool EnteredTileWaits => false;
+    /// <summary>ARC-COMBAT-5524 (0x425760): the tile block, wall, portal and critter test of one step of a straight-line run's jump.</summary>
+    bool StepOpen(CellCoord from, CellCoord next) => true;
+    /// <summary>ARC-COMBAT-5524 (0x4BBFE0, 0x4BBE40): the hero notices an unknown trap on <paramref name="next"/> before it enters the tile.</summary>
+    bool NoticesTrap(CellCoord next) => false;
+    /// <summary>ARC-COMBAT-5524 (0x4B7690): the next participant's turn, which a failed payment started, takes its first decision now, with the hero still on its old tile.</summary>
+    void NextTurnDecides() { }
+    /// <summary>ARC-COMBAT-5524 (0x43E770): the jump's one relocation to <paramref name="to"/>, facing as the step from <paramref name="before"/> into it.</summary>
+    void JumpTo(CellCoord before, CellCoord to) { }
+
     // ---- ARC-DEV-169 (MIG13 S11a): the hero's talk (goals 21 and 8) ----
 
     /// <summary>The target of a talk goal: its cell and whether node 1 refuses it; null when it is gone (destroyed, off, or no longer on the map).</summary>
@@ -458,6 +480,8 @@ public static partial class AiExecutorRules
             if (!world.StepUnpaid && !straightRun && world.StepBlocked(at, goal.Path[index - 1], lastOfSegment: false) == AiStepBlock.Replan) return ReplanWalk(state);
             return BlockedWalk(goal, state, world.StepUnpaid);
         }
+        // ARC-COMBAT-5524: a step the hero still plays (a window's vault, an option changed under way) ends before the fast walk goes on, and the script of a tile it entered runs first.
+        if (world.FastWalk && (!world.HeroSettled || world.EnteredTileWaits)) return new(Move.Restart, Delay: HeroRoutePollMs);
         // The segment's end: back to goal 3, which plans again.
         if (index >= goal.Path.Length) return new(Move.Pop);
         // ARC-DEV-181: an attack's walk ends at the first cell it commits to from which the reach test passes (the step under way has ended: the hero stands on the cell).
@@ -477,6 +501,14 @@ public static partial class AiExecutorRules
         // ARC-COMBAT-2633 (0x42E9B0, one reader): the step start tests run flag 0x100 before the held test (a door or window on the step is handled before both, which StepBlocked covers), so a no-walk run with a held hero ends at once instead of waiting.
         if (block == AiStepBlock.Held && (state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
         if (block == AiStepBlock.Held) return new(Move.Restart, Delay: HeroRoutePollMs, Reason: AiExecutorReason.StepHeld);
+        // ARC-COMBAT-5524: a window is vaulted as on any walk (node 6, 0x427640), in Original the row's first tile alone.
+        var fast = world.FastWalk && (state.Flags & GoalRunFlags.NoWalk) == 0 && !world.WindowOn(from, next);
+        if (fast && world.FastWalkIsOneJump)
+        {
+            // Nodes 7 and 8 (0x4272E0, 0x4284F0) run once, before the jump: the first tile's closed door is opened, a later one is not asked.
+            if (world.Doors is not null && world.ClosedDoorOn(from, next) is { } shut) return new(Move.Push, Frame: OpenDoorFrame(shut), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
+            return HeroJump(goal, from, state, world);
+        }
         // ARC-MAGIC-5460 (Steamwoven): a created piece on the planned step has the walk planned again; a straight-line run's step is given and the body refuses it.
         if (block == AiStepBlock.Replan && !straightRun) return ReplanWalk(state);
         if (block is not (AiStepBlock.Clear or AiStepBlock.Replan)) return BlockedWalk(goal, state);
@@ -484,10 +516,44 @@ public static partial class AiExecutorRules
         if ((state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
         // ARC-WORLD-3897, ARC-WORLD-3899, ARC-WORLD-3991 (ledger LR12): every walk of the hero's table. The original walks it with goals 5, 61 or 80 (own walk, skill and tile use: 5; goal 8's approaches: 61; attack: 61 or 80), which hold the same step nodes; a cast has no walk (EX13).
         var untested = index < goal.Path.Length - 1 && !straightRun;
+        // ARC-COMBAT-5524: no action points are left after a tile of the row: it ends there (the round's own completion passes the turn).
+        if (fast && index > 0 && world.ActionPoints <= 0) return BlockedWalk(goal, state, unpaid: true);
         var running = StepRunning(state, world);
+        if (fast)
+        {
+            if (!world.StepAtOnce(from, next, running, untested, straightRun)) return BlockedWalk(goal, state, world.StepUnpaid);
+            // The segment's end leaves the stepper once, so a long row stays under its node guard.
+            var pause = world.EnteredTileWaits ? HeroRoutePollMs : index == goal.Path.Length - 1 ? 1 : 0;
+            return new(Move.Next, 1, Delay: pause, Top: goal with { PathIndex = index + 1 });
+        }
         var ms = straightRun ? world.BeginTestedStep(from, next, running) : untested ? world.BeginCritterUntestedStep(from, next, running) : world.BeginStep(from, next, running);
         if (ms <= 0) return BlockedWalk(goal, state);
         return new(Move.Next, 1, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = index + 1 });
+    }
+
+    // ARC-COMBAT-5524 (0x42E9B0 with 0x4B8040, GT230): the original's row over the stored path (at most SegmentSteps tiles) in one call. For each tile: points left, the step's payment (0x430FC0), then the tests of the tile
+    // (0x427110), so a refused tile is paid; a living critter is asked on the path's last tile alone, walls and portals on a straight-line run alone. The hero is relocated once, and nothing of the tiles between happens.
+    // A failed payment lets the next participant decide before the relocation. Fixed in both modes: a row of no tile turns nowhere, and a hero the payment knocks out ends the row where it stands.
+    [OriginalFunction(0x42E9B0, OriginalFunctionScope.Partial)]
+    private static Transition HeroJump(GoalFrame goal, CellCoord start, HeroWalkState state, IAiHeroWalkWorld world)
+    {
+        var straight = (state.Flags & GoalRunFlags.Flight) != 0;
+        var (before, at, index, paid) = (start, start, goal.PathIndex, true);
+        while (index < goal.Path.Length && (index == goal.PathIndex || world.ActionPoints > 0))
+        {
+            paid = world.ChargeReplanStep(start, StepRunning(state, world));
+            if (!paid || world.Down) break;
+            var next = goal.Path[index];
+            if (straight && (world.ClosedDoorOn(at, next) is not null || world.WindowOn(at, next) || !world.StepOpen(at, next))) break;
+            if (index == goal.Path.Length - 1 && world.StepBlocked(at, next, lastOfSegment: true) == AiStepBlock.Occupied) break;
+            if (world.NoticesTrap(next)) break;
+            (before, at) = (at, next);
+            index++;
+        }
+        if (!paid) world.NextTurnDecides();
+        if (at != start) world.JumpTo(before, at);
+        // The node answers false: goal 5 ends its run, goal 61 goes back to goal 8, which tests the range again.
+        return BlockedWalk(goal, state, unpaid: !paid || world.Down || world.ActionPoints <= 0) with { Delay = 1 };
     }
 
     // Goal 14 (ARC-COMBAT-5212, 0x42D7D0 node 5 begins the vault, 0x42F000/0x42F140 nodes 8 and 9 shift the tile and advance the path, F1): the frame is a copy of the walk's, so it carries its path. Node 1 begins the

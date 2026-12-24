@@ -287,6 +287,10 @@ public sealed class AreaMapTransfers
         return RunPlaced(placed);
     }
 
+    /// <summary>ARC-COMBAT-5524: whether the hero's entry of <paramref name="to"/> has something to run that may end a walk: the tile's jump point, teleport or script, or the script of a sector it enters.</summary>
+    public bool EntryActs(AreaStepCell from, AreaStepCell to) => _cells.ContainsKey(to) || _tiles.ContainsKey(to)
+        || CrossesSector(from, to) && _sectors.ContainsKey(WorldSectorCoordinate.Containing(new(to.X, to.Y)));
+
     /// <summary>ARC-SCRIPT-2822: whether a step from <paramref name="from"/> to <paramref name="to"/> enters another sector (the hero's mode-2 location change, the sector entry of the original).</summary>
     public static bool CrossesSector(AreaStepCell from, AreaStepCell to) =>
         WorldSectorCoordinate.Containing(new(to.X, to.Y)) != WorldSectorCoordinate.Containing(new(from.X, from.Y));
