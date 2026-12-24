@@ -1704,6 +1704,7 @@ public sealed class SteamwovenKitTests
     [DataRow(2560, 1440, 320.0, 98.0)]
     [DataRow(1920, 1080, 240.0, 74.0)]
     [DataRow(1024, 768, 0.0, 52.0)]
+    [DataRow(1280, 800, 106.0 + 2.0 / 3, 54.0 + 1.0 / 6)] // ARC-UI-4561: under a content-scale stretch the window's corner stands between device pixels
     public void SheetTabRingsStandOnTheDomeOfTheirTabs(int width, int height, double originX, double originY)
     {
         var scale = Math.Min(width / 800.0, height / 600.0);
@@ -1725,13 +1726,14 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(30.5, faceY + SteamwovenKitTable.SheetTabUnits / 2.0, 1e-9);
             Assert.AreEqual(547.0 + 68 * k, ringX + openUnitsX, 1e-9);
             Assert.AreEqual(30.5, ringY + openUnitsY, 1e-9);
-            // On the device grid: the ring's corner on a whole pixel, its size within 1.2 % of the layout's in each axis, the opening and the face's middle on the socket's place to a thousandth of a pixel.
+            // On the device grid: the ring's corner on a whole pixel, its size within 1.2 % of the layout's in each axis (1.4 % at 1280 x 800, where the up to half a pixel the size takes up weighs more), the opening and the face's middle on the socket's place to a thousandth of a pixel.
+            var most = width == 1280 ? 0.014 : 0.012;
             var place = SteamwovenKitTable.SheetTabPlace(rings[k], scale, (originX, originY));
             var (ringDevX, ringDevY) = (originX + place.RingX * scale, originY + place.RingY * scale);
             Assert.AreEqual(Math.Round(ringDevX), ringDevX, 1e-6, $"ring {k} stands on a whole pixel (x) at {width}x{height}");
             Assert.AreEqual(Math.Round(ringDevY), ringDevY, 1e-6, $"ring {k} stands on a whole pixel (y) at {width}x{height}");
-            Assert.AreEqual(SteamwovenKitTable.SheetTabRingWidth, place.RingWidth, SteamwovenKitTable.SheetTabRingWidth * 0.012, $"ring {k} width at {width}x{height}");
-            Assert.AreEqual(SteamwovenKitTable.SheetTabRingHeight, place.RingHeight, SteamwovenKitTable.SheetTabRingHeight * 0.012, $"ring {k} height at {width}x{height}");
+            Assert.AreEqual(SteamwovenKitTable.SheetTabRingWidth, place.RingWidth, SteamwovenKitTable.SheetTabRingWidth * most, $"ring {k} width at {width}x{height}");
+            Assert.AreEqual(SteamwovenKitTable.SheetTabRingHeight, place.RingHeight, SteamwovenKitTable.SheetTabRingHeight * most, $"ring {k} height at {width}x{height}");
             var (openDevX, openDevY) = (ringDevX + SteamwovenKitTable.SheetTabRingOpeningX / SteamwovenKitTable.MasterOf(SteamwovenKitTable.SheetTabRingWidth) * place.RingWidth * scale,
                 ringDevY + SteamwovenKitTable.SheetTabRingOpeningY / SteamwovenKitTable.MasterOf(SteamwovenKitTable.SheetTabRingHeight) * place.RingHeight * scale);
             var (domeDevX, domeDevY) = (originX + (place.FaceX + SteamwovenKitTable.SheetTabUnits / 2.0) * scale, originY + (place.FaceY + SteamwovenKitTable.SheetTabUnits / 2.0) * scale);

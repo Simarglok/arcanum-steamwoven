@@ -396,7 +396,9 @@ public sealed class AreaSceneryAnimationTests
         f.Host.Start();
         ends.Destroyed(new ScrObjectRef(2, entity));
         ends.Broken(new ScrObjectRef(2, entity));
-        Assert.AreEqual(0, log.Count, "another map has no run in the shown session's table");
+        ends.Destroyed(default);
+        ends.Broken(default);
+        Assert.AreEqual(0, log.Count, "another map, or an empty reference, has no run in the shown session's table");
         Assert.AreEqual(1, f.Host.Running);
         ends.Broken(new ScrObjectRef(1, entity));
         Assert.AreEqual(0, f.Host.Running, "the break ends the loop");

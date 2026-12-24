@@ -330,7 +330,8 @@ history held about 500 runs of such copies of one template).
   pressed with the HD option on, over a synthetic kit of the character window's parts alone, so it needs no HD pack and no
   baked kit. In each state the redraw must lay the tab's kit face, symbol, overlay of that state and ring
   (`SheetTabLook`) and show each layer's own colour; a state drawn from the pack's frame fails. The control, a set
-  without one symbol (the window falls back whole), must be found faulty in all nine. It is in `core`, so `smoke pr --auto`
+  without one symbol (the window falls back whole), must be found faulty in all nine. One redraw under a content-scale stretch of 5/6 checks that each ring's corner stays on a
+  whole device pixel and its opening on the dome (ARC-UI-4561). It is in `core`, so `smoke pr --auto`
   runs it for any viewer or presentation change, and is portable: it adds seconds to a running process. The kit smoke of
   the `bar` stage makes the same check at every size (`CheckKitSheetTabStatesAsync`).
 - **Stage configurations and grouping (ARC-DEV-391).** A viewer process fixes its map, start sector, hero, main menu and

@@ -1029,6 +1029,7 @@ public sealed class AreaHeartbeatScriptTests
             Assert.IsFalse(Vetoed(none, hero), "script 0");
             Assert.IsFalse(Vetoed(absent, hero), "a script file that is missing vetoes nothing");
             Assert.IsFalse(Vetoed(other, hero), "no slot at the point");
+            Assert.AreEqual(ScrStop.InvalidEvent, host.RunWillKos(vetoes, default, rules).Run!.Stop, "an empty candidate is refused by the dispatcher");
             var refused = host.RunWillKos(door, hero, rules);
             Assert.AreEqual(AreaScriptedUseOutcome.Refused, refused.Outcome);
             Assert.IsFalse(AreaUseScriptHost.WillKosVetoes(refused), "a run that was not applied vetoes nothing");
