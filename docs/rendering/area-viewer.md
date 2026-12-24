@@ -444,7 +444,7 @@ publish, and the successor must show the same fresh-owner usage counters. After
 the replaced generation the retired load result and its frame repository must
 be unreachable (weak references after a forced collection), file descriptors
 must not grow and the post-GC managed heap must grow by less than 1 MiB per reload
-on the mean over the last four of five further reloads (ARC-DEV-5644,
+(the median of the last four of five further reloads) (ARC-DEV-5644,
 [map mode](area-map-mode.md); each sample the least of three post-GC samples a
 frame apart, since ARC-RENDER-018). The smoke releases its own result reference before this stage.
 Resident size is recorded, not bounded, because freed runtime/driver pages need
