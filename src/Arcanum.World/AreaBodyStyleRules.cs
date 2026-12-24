@@ -57,7 +57,7 @@ public static class AreaBodyStyleRules
         new(now.Drawn, now.Shrunk && !data.Shrunk, now.Alpha, now.Additive && !data.Additive);
 
     /// <summary>
-    /// The command with <paramref name="style"/> applied: the additive draw in place of any other blend, unlit (0x442520, 0x443170), or its constant alpha (a body that already blends another way keeps its blend), and the shrink (<see cref="Shrink"/>). The caller drops an undrawn body.
+    /// The command with <paramref name="style"/> applied: the additive draw in place of any other blend, unlit (0x442520, 0x443170), or its constant alpha, lit as before (ARC-RENDER-5619: the object flags 0x40 and 0x200 keep the light's colour, only the blit flags lose it; a body that already blends another way keeps its blend), and the shrink (<see cref="Shrink"/>). The caller drops an undrawn body.
     /// </summary>
     [OriginalFunction(0x443170, OriginalFunctionScope.Partial)]
     public static AreaDrawCommand Apply(AreaDrawCommand command, AreaBodyStyle style)
@@ -66,7 +66,7 @@ public static class AreaBodyStyleRules
         var result = command;
         // The additive bit is the elemental body's: a critter still drawn in its own human or unique body (a companion's, a fallen pose: not built) stays as it is.
         if (style.Additive && command.ArtClass is not (2 or 13 or 14)) result = result with { Additive = true, Multiply = false, Alpha = 255, Unlit = true };
-        else if (style.Alpha != 255 && !command.Additive && !command.Multiply && command.Alpha == 255) result = result with { Alpha = style.Alpha, Unlit = true };
+        else if (style.Alpha != 255 && !command.Additive && !command.Multiply && command.Alpha == 255) result = result with { Alpha = style.Alpha };
         return style.Shrunk ? Shrink(result) : result;
     }
 

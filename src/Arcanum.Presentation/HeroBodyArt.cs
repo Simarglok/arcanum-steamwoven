@@ -83,7 +83,7 @@ public static class HeroBodyArt
                 if (action == ActorDiagnosticAction.LowAttack && ((selector >> 6) & 31) != WeaponArtRules.LowAttackAnimation) continue;
                 // ARC-RENDER-2539: a stealth walk the repair turned into the walk (MA1 pair 3 to 1) is the walk's ART, already read.
                 if (action == ActorDiagnosticAction.Sneak && ((selector >> 6) & 31) != HeroBody.SneakAnimation) continue;
-                // ARC-COMBAT-1741: a stun the repair turned into the stand (MA1 pair 23 -> 0) is not a stunned ART: the stun then ends at once, as an unreadable header ends it (GT26).
+                // ARC-COMBAT-1741: a stun the repair turned into the stand (MA1 pair 23 -> 0) is the stand's ART, already read (ActorDiagnosticProfile.StunArt, ARC-COMBAT-5605).
                 if (action == ActorDiagnosticAction.Stunned && ((selector >> 6) & 31) != HeroBody.StunnedAnimation) continue;
                 if (entries.Length != 1)
                 {
@@ -210,7 +210,7 @@ public static class HeroBodyArt
                 (ActorDiagnosticAction.Idle, 0, false), (ActorDiagnosticAction.Walk, 1, false), (ActorDiagnosticAction.Run, 6, false),
                 (ActorDiagnosticAction.Vault, 13, false), (ActorDiagnosticAction.Attack, WeaponArtRules.AttackAnimation, false),
                 (ActorDiagnosticAction.FallDown, 7, true), (ActorDiagnosticAction.GetUp, 8, true), (ActorDiagnosticAction.LowAttack, WeaponArtRules.LowAttackAnimation, true),
-                // ARC-COMBAT-1865: the stunned ART (23, unarmed, N1) and the bloody dying ARTs (17 decapitation, 18 blown-out chunk, 19 severed leg), each optional: a species without one stuns at once / falls plain.
+                // ARC-COMBAT-1865: the stunned ART (23, unarmed, N1) and the bloody dying ARTs (17 decapitation, 18 blown-out chunk, 19 severed leg), each optional: a species without one plays its stand / falls plain.
                 (ActorDiagnosticAction.Stunned, (int)HeroBody.StunnedAnimation, true), (ActorDiagnosticAction.Decapitation, 17, true),
                 (ActorDiagnosticAction.BlownOutChunk, 18, true), (ActorDiagnosticAction.SeveredLeg, 19, true),
                 // ARC-RENDER-2564: the stealth walk ART (animation 3, the body's weapon part), optional: a species without one draws the walk at the stealth rate (MA1 pair 3 to 1, as the human body without it).

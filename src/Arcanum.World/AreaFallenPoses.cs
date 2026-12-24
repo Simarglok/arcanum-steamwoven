@@ -46,9 +46,19 @@ public sealed record AreaFallenLoad(AreaFallenStatus Status, AreaFallenFrame? Po
 public static class AreaFallenPoses
 {
     public const int FallDown = 7, GetUp = 8, Decapitation = 17, BlownOutChunk = 18, SeveredLeg = 19;
-    /// <summary>ARC-COMBAT-1741: the stunned animation (23, goal 57); its file is the body's name with shield <c>x</c>, weapon <c>b</c> (unarmed) and the animation letter <c>x</c> (N1: animation 23 forces weapon 1 and no shield), and a missing file is a typed refusal (no fall repair).</summary>
+    /// <summary>ARC-COMBAT-1741: the stunned animation (23, goal 57); its file is the body's name with shield <c>x</c>, weapon <c>b</c> (unarmed) and the animation letter <c>x</c> (N1: animation 23 forces weapon 1 and no shield), and a missing file is a typed refusal here (no fall repair): the repair is the stand, <see cref="StandsIn"/>.</summary>
     public const int Stunned = 23;
     public const string Policy = "steamwoven-fallen-pose-v1";
+
+    /// <summary>
+    /// ARC-COMBAT-5605 (ledger MA1): whether a stun of this body plays its stand: the missing-art repair turns the stunned animation of a body with no stunned ART into the stand before the file name is
+    /// built, so the stand of the weapon and shield the critter shows now times and draws it (the ART its fidget plays, <see cref="AreaBodyMoveArt.FidgetStand"/>). An ART that is there and does not read is not repaired.
+    /// </summary>
+    public static bool StandsIn(int animation, AreaFallenLoad load)
+    {
+        ArgumentNullException.ThrowIfNull(load);
+        return animation == Stunned && load.Status == AreaFallenStatus.PoseMissing;
+    }
 
     /// <summary>The animation the original keeps a critter in: the dying animation of a death, the fall of a knockout.</summary>
     public static int Animation(DeathAnimation death) => AiExecutorRules.DyingAnimationOf(death);

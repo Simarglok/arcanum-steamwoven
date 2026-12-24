@@ -342,7 +342,7 @@ history held about 500 runs of such copies of one template).
   configuration, the stages are grouped into the fewest processes (one per configuration, in order of first appearance;
   the step is named `stages-main`, `stages-wild`, `stages-town`, `stages-shrine`, `stages-crash-site-cave` ... when there
   are several, `stages` when there is one), a *portable* stage (`map`, `resources`, `report`, `knockdown`, `inv-arrange`,
-  `created-*`, `summon-*`, `disarm`, `sheet-tabs`) rides in a process that already exists on its map (else it gets one), and the stages that end a game,
+  `created-*`, `stun-stand`, `summon-*`, `disarm`, `sheet-tabs`) rides in a process that already exists on its map (else it gets one), and the stages that end a game,
   measure a fresh process or run long (the menu family, `walk`, `census`, `container-click`, `perf`,
   and the rest of the table in [the steps of a full set](#steps-of-a-full-set-arc-dev-5513)) each get a process of
   their own (`stages-main-walk`). `--map`, `--sector` and `--main-menu` pin that dimension for every stage; a pinned
@@ -1128,7 +1128,7 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
 
 ### Steps of a full set (ARC-DEV-5513)
 
-A full set (`--zones core`) is 95 stages in 22 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
+A full set (`--zones core`) is 96 stages in 22 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
 `resources` and with the heavy zones: there `dead-window` and `teleport-follow` are the step `stages-main-alone` and the other stages of
 the two `main` rows share `stages-main`.) `STAGE_NEEDS` decides the grouping. The start is the
 median time outside the stages (`outsideStagesSeconds`) of the passing runs of 36 hours to 2026-12-24, on the base before the merge.
@@ -1137,7 +1137,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 | --- | --- | --- | --- |
 | `main-menu-launcher-menu` | 10.8 | `launcher`, `menu` | starts without inputs; Play ends in the main menu, where `menu` runs, so `menu` alone was a second run of the same check |
 | `main` | 8.6 | `map`, `resources`, `transfer`, `stream`, `cast` and the others the viewer runs beside `map` | the viewer runs these beside `map`; ends in a moved window |
-| `main-alone` | 12.3 | the 36 stages the viewer runs only without `map`, `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
+| `main-alone` | 12.3 | the 37 stages the viewer runs only without `map`, `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
 | `main-debug` | 8.2 | `debug-travel`, `follower-far`, `inv-carry`, `take-return` | debug mode |
 | `town` | 8.6 | `door-close`, `indoor-fade`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport` | start sector |
 | `wild` | 7.2 | `plants`, `sleep`, `encounters` | start sector |
@@ -2021,12 +2021,13 @@ The 16 pop-up panel arts of [#3278](https://github.com/Simarglok/arcanum-steamwo
 * **A pack frame of the art itself** (12 arts): the frame of the art in the player's old HD pack (`interface-redraw-4x/interface/<folder>/<name>-f000.png`, 4 times the original; `--pack` overrides the default install path) resampled to the master (premultiplied, linear light; what the original leaves open is open in the frame before the resample, so no colour bleeds), the ALPHA analytic (the original's transparent places blurred once, enlarged with a cubic filter, cut with a steep threshold; the pack's own alpha is not used), the edge band decontaminated (`fit.py`). A pack frame is refused when its biggest brass frame is not where the original's is (`FIT_TOLERANCE` 3 original px: the screens draw text and slots in the original's rectangles).
 * **A frame composed from the pack's other frames** (4 arts, `Spec.compose`, a list of `Piece`s: a rectangle of a pack frame enlarged to a rectangle of the new art, optionally turned (`transpose`), mirrored (`flip_x`), faded at an edge or cut as a disc): 291 (mess_rot's left part, bars and the left part mirrored to the right), 354 and 642 (mess_rot's top and bottom bars, the side bars from them turned, the margins from the menu plaque's stone; 642 also a mess_rot socket ring with the original's face copied in (`pack_copies`) and the original's baked blue input field kept (`fills`)), 826 (sleep_base's left part and right end spliced, the seam faded). The composed frame goes through the same steps and the same fit gate as a pack frame.
 * **What follows for both:** the pack's flat black fields take the original's tone back (the windows by the original's dark class, `fills` boxes: art 328's grey box, 298's window), its black slots the original's stone (`stone_wells`: 274 and 564), and the pack's brass is lifted to the approved brass of the kit (HUD ring and clock frame #3259, menu window #3260; per channel at most 1.3, only when the mean is more than 6 % under the approved tone in luminance; the gain is in the provenance record). Art 564's baked sign in the picture field is kept (the original has it too). No shadow is baked in (it is cast where the part is laid, #3249).
+* **The option plates** (ARC-UI-3279: 671, 688, `optionminibackground`; `option_plate`): composed from the pack's frame of the plate and, where the pack painted rings under the arrows, the pack's `optionminibackground` (`Piece.disc` and `Piece.clip`, the rectangle a piece is kept in; `Piece.gain`, its brightness); `keep_tone` leaves the pack's colours as they are (no window tone, no brass lift).
 * **Rule build** (`render`, no part of the kit any more): every pixel of the original is classified, the iron is new, the brass is shaded by a height field; `--alt-dir DIR` writes it there for the composite's alternative column.
 
 Gates: size = the manifest's on the 6 px grid, at most 2 % of the pixels where the transparent places differ from the original's, at most 1.2 % translucent pixels, no magenta, the edge halo gate of `fit.py`; a rule build also has no black border pixel.
 
 ```sh
-python3 -B tools/steamwoven_ui/popup_kit.py plan                                 # the 16 parts and their manifest rows
+python3 -B tools/steamwoven_ui/popup_kit.py plan                                 # the 19 parts and their manifest rows
 python3 -B tools/steamwoven_ui/popup_kit.py build [--only ID,...] [--dry-run] [--pack DIR] [--alt-dir DIR]   # masters/hardware.<id>.png and provenance/rule/<id>.json (about 35 s)
 python3 -B tools/steamwoven_ui/popup_kit.py sheet --out FILE [--only ...] [--zoom 2] [--alt-dir DIR] [--alt-label TEXT]   # composite original | kit master | alternative, English labels (ImageMagick)
 ```
