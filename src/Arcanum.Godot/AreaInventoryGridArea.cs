@@ -63,19 +63,21 @@ public partial class AreaInventoryGridArea : Control
     /// follower), 1 the right (next).</summary>
     public event Action<int>? CycleRequested;
     private int? _cycleDown;
-    /// <summary>ARC-UI-1924 (IW46): a stat hot spot was released over (after its press) or entered by the pointer: the weapon or armour stat lines of the hero or the other party, with the ratings
+    /// <summary>ARC-UI-1924 (IW46): a stat hot spot was pressed (also at each repeat of a held press, ARC-UI-4289) or entered by the pointer: the weapon or armour stat lines of the hero or the other party, with the ratings
     /// the window shows for them (null when the reader gave none).</summary>
     public event Action<AreaStatRequest>? StatRequested;
-    private AreaStatTarget? _statDown, _statHover;
-    // ARC-UI-072 (B30): the other party's doll view is on (the original's toggle 0x681514; clear at every open) and the toggle button a
-    // press is waiting on (true the doll button, false the bag button).
+    private AreaStatButton? _statHover;
+    /// <summary>ARC-UI-4289: a button of the window that acts on its press: a stat hot spot (a push button) or a member of a doll and bag pair (a radio).</summary>
+    internal readonly record struct PressButton(AreaStatButton? Stat, AreaWindowButton Radio);
+    // ARC-UI-4289 (IW46, IW48): the press that began on such a button, and whether the mouse is asked for its repeats (a press of the device's own button).
+    internal readonly AreaHeldPress<PressButton> _press = new(button => button.Stat is null ? AreaPressKind.Radio : AreaPressKind.Push);
+    private bool _polled;
+    // ARC-UI-072 (B30): the other party's doll view is on (the original's toggle 0x681514; clear at every open).
     private bool _bodyDoll;
-    private bool? _toggleDown;
-    // ARC-UI-1918 (IW26, IW30): the hero's own doll view is on (the original's toggle 0x68150C; clear at every open) and the hero's toggle button a press is waiting on.
+    // ARC-UI-1918 (IW26, IW30): the hero's own doll view is on (the original's toggle 0x68150C; clear at every open).
     private bool _heroDoll;
-    private bool? _heroToggleDown;
-    // ARC-UI-3370: the pointer has moved over the frame and not left it (a window opened under a still pointer shows no hover), and the held stat press began on the art button (not on its rectangle over the number).
-    private bool _pointerOver, _statArtDown;
+    // ARC-UI-3370: the pointer has moved over the frame and not left it (a window opened under a still pointer shows no hover).
+    private bool _pointerOver;
     private ulong _movedAt;
     private bool _stillReported = true;
     private string? _stillItem;
@@ -274,7 +276,7 @@ public partial class AreaInventoryGridArea : Control
     public void SetLook(AreaInventoryArtLook? look)
     {
         if (ReferenceEquals(look, Look)) return;
-        Look = look; _takeAllDown = false; _arrangeDown = false; _cycleDown = null; _heroToggleDown = null; _statArtDown = false; QueueRedraw();
+        Look = look; _takeAllDown = false; _arrangeDown = false; _cycleDown = null; _press.Drop(); QueueRedraw();
         // ARC-UI-1194: the textures of a look this view no longer shows are let go.
         if (_onTextureChanged is { } handler)
             foreach (var texture in _watched.Where(texture => look is null || !look.Textures.Contains(texture)).ToArray()) { texture.Changed -= handler; _watched.Remove(texture); }
@@ -333,7 +335,7 @@ public partial class AreaInventoryGridArea : Control
     {
         _view = view ?? throw new ArgumentNullException(nameof(view));
         // ARC-UI-052: another holder (or none) starts the holder's grid at its top (the open sets the scroll to 0, 0x5731FA).
-        if (view.Holder != _lootHolder) { _lootHolder = view.Holder; _lootScroll = 0; _takeAllDown = false; _bodyDoll = false; _toggleDown = null; _heroDoll = false; _heroToggleDown = null; _arrangeDown = false; _cycleDown = null; _statDown = null; _statHover = null; }
+        if (view.Holder != _lootHolder) { _lootHolder = view.Holder; _lootScroll = 0; _takeAllDown = false; _bodyDoll = false; _heroDoll = false; _arrangeDown = false; _cycleDown = null; _press.Drop(); _statHover = null; }
         _lootScroll = Math.Clamp(_lootScroll, 0, ScrollMax(view));
         // A held item that is no longer where it was taken from (another move changed its place) cannot be dropped any more.
         if (Held is { } held && (held.Partner ? !view.LootGrid.Any(item => item.Entity == held.Entity) && view.BodyDoll.All(slot => slot.Entity != held.Entity)
@@ -383,13 +385,19 @@ public partial class AreaInventoryGridArea : Control
         }
         if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left } button) return;
         _pointer = button.Position;
-        if (button.Pressed) PressAt(button.Position / _scale);
+        if (button.Pressed) { PressAt(button.Position / _scale); _polled = _press.Down && AreaHeldButton.Down; }
         else ReleaseAt(button.Position / _scale);
         AcceptEvent();
     }
 
     public override void _Process(double delta)
     {
+        if (_polled)
+        {
+            // A release that never reached the window must not leave a button pressed.
+            if (!AreaHeldButton.Down) { _press.Drop(); QueueRedraw(); }
+            PollHeld((long)Time.GetTicksMsec());
+        }
         if (_stillReported || Time.GetTicksMsec() - _movedAt < StillMilliseconds) return;
         _stillReported = true;
         StillAt(_pointer / _scale);
@@ -411,15 +419,15 @@ public partial class AreaInventoryGridArea : Control
     internal void ResetStill() { _stillItem = null; _stillReported = true; }
 
     /// <summary>ARC-UI-052: the window opened: the holder's grid starts at its top (0x5731FA sets the scroll to 0 at every open).</summary>
-    internal void ResetLoot() { _lootHolder = null; _lootScroll = 0; _takeAllDown = false; _bodyDoll = false; _toggleDown = null; _heroDoll = false; _heroToggleDown = null; _arrangeDown = false; _cycleDown = null; _statDown = null; _statHover = null; _statArtDown = false; _pointerOver = false; }
+    internal void ResetLoot() { _lootHolder = null; _lootScroll = 0; _takeAllDown = false; _bodyDoll = false; _heroDoll = false; _arrangeDown = false; _cycleDown = null; _press.Drop(); _statHover = null; _pointerOver = false; }
 
     public override void _Notification(int what)
     {
         // ARC-UI-4844 (as ARC-UI-4836): the release never comes after the window loses the focus; every pressed button goes and none acts (a held item stays on the cursor).
         if (what == NotificationWMWindowFocusOut)
         {
-            if (!AnyButtonHeld && !_statArtDown) return;
-            _arrangeDown = false; _cycleDown = null; _heroToggleDown = null; _statDown = null; _statArtDown = false; _takeAllDown = false; _toggleDown = null;
+            if (!AnyButtonHeld && !_press.Down) return;
+            _arrangeDown = false; _cycleDown = null; _press.Drop(); _takeAllDown = false;
             QueueRedraw();
             return;
         }
@@ -449,23 +457,19 @@ public partial class AreaInventoryGridArea : Control
         if (CycleAt(frame) is { } cycle) return cycle == 0 ? AreaWindowButton.CycleLeft : AreaWindowButton.CycleRight;
         if (ArrangeAt(frame)) return AreaWindowButton.Arrange;
         if (LootLook && LootHit(frame).TakeAll) return AreaWindowButton.TakeAll;
-        if (!AreaStatHotSpots.HeroShown(LookMode, HeroDoll)) return null;
-        foreach (var weapon in new[] { true, false })
-        {
-            var (x, y) = AreaStatHotSpots.ArtButton(LookMode, weapon);
-            if (Look.Art.GetValueOrDefault(weapon ? AreaStatHotSpots.WeaponArt : AreaStatHotSpots.ArmourArt) is { } art
-                && new Rect2(x, y, art.GetWidth(), art.GetHeight()).HasPoint(frame)) return weapon ? AreaWindowButton.StatWeapon : AreaWindowButton.StatArmour;
-        }
-        return null;
+        return StatAt(frame) is { Art: true } stat ? StatArtButton(stat) : null;
     }
+
+    private static AreaWindowButton StatArtButton(AreaStatButton stat) => stat.Target == AreaStatTarget.HeroWeapon ? AreaWindowButton.StatWeapon : AreaWindowButton.StatArmour;
 
     private AreaWindowButton? HeldPushButton => _arrangeDown ? AreaWindowButton.Arrange
         : _cycleDown is { } cycle ? cycle == 0 ? AreaWindowButton.CycleLeft : AreaWindowButton.CycleRight
         : _takeAllDown ? AreaWindowButton.TakeAll
-        : _statArtDown ? _statDown == AreaStatTarget.HeroWeapon ? AreaWindowButton.StatWeapon : AreaWindowButton.StatArmour
+        : _press.Held is { Stat: { Art: true } stat } ? StatArtButton(stat)
         : null;
 
-    private bool AnyButtonHeld => _arrangeDown || _cycleDown is not null || _takeAllDown || _statDown is not null || _toggleDown is not null || _heroToggleDown is not null;
+    // A radio member is never held (0x538220): only the push buttons take the hover from the others.
+    private bool AnyButtonHeld => _arrangeDown || _cycleDown is not null || _takeAllDown || _press.Held is not null;
 
     /// <summary>ARC-UI-3370 (IW48): the frame of its art that <paramref name="button"/> shows now (<see cref="AreaArtButtonFrames"/>); the bag buttons are chosen at every open.</summary>
     internal int ButtonFrame(AreaWindowButton button)
@@ -540,25 +544,86 @@ public partial class AreaInventoryGridArea : Control
 
     /// <summary>
     /// ARC-UI-1924 (IW46): the stat hot spot under <paramref name="frame"/>: the hero's art buttons and its rectangles over the damage and armour numbers (all the time in the windows of modes 0, 5 and 6, with the
-    /// hero's doll toggle in those of modes 1 to 4) and the other party's two rectangles over its doll's numbers (its doll view on); the arts size their buttons, the diagnostic look has none.
+    /// hero's doll toggle in those of modes 1 to 4) and the other party's two rectangles over its doll's numbers (its doll view on); the arts size their buttons, the diagnostic look has none. ARC-UI-4289: an art
+    /// button and the rectangle over its number are two buttons, and the art one is hit only on the drawn pixels of its frame 0.
     /// </summary>
-    internal AreaStatTarget? StatAt(Vector2 frame)
+    internal AreaStatButton? StatAt(Vector2 frame)
     {
         if (Look is null) return null;
         (int, int) Size(int art) => Look.Art.TryGetValue(art, out var texture) ? (texture.GetWidth(), texture.GetHeight()) : (0, 0);
-        return AreaStatHotSpots.Hit(LookMode, HeroDoll, BodyDoll, frame.X, frame.Y, Size(AreaStatHotSpots.WeaponArt), Size(AreaStatHotSpots.ArmourArt));
+        return AreaStatHotSpots.Hit(LookMode, HeroDoll, BodyDoll, frame.X, frame.Y, Size(AreaStatHotSpots.WeaponArt), Size(AreaStatHotSpots.ArmourArt),
+            (weapon, x, y) => Opaque(Look.Art[weapon ? AreaStatHotSpots.WeaponArt : AreaStatHotSpots.ArmourArt], x, y));
     }
 
-    private AreaStatRequest StatRequest(AreaStatTarget target, bool release) =>
-        new(target, target is AreaStatTarget.HeroWeapon or AreaStatTarget.HeroArmour ? _view?.HeroRatings : _view?.BodyRatings, release);
+    // Whether a pixel of an art's own frame is drawn; a texture that is not the interface loader's own is read once.
+    private static bool Opaque(Texture2D texture, int x, int y)
+    {
+        if (texture is HdInterfaceTexture own) return own._IsPixelOpaque(x, y);
+        var pixels = OpaquePixels.GetValue(texture, static read =>
+        {
+            using var image = read.GetImage();
+            if (image is null || (image.IsCompressed() && image.Decompress() != Error.Ok)) return [];
+            var (width, height) = (image.GetWidth(), image.GetHeight());
+            var drawn = new bool[width * height];
+            for (var i = 0; i < drawn.Length; i++) drawn[i] = image.GetPixel(i % width, i / width).A > 0;
+            return drawn;
+        });
+        var at = y * texture.GetWidth() + x;
+        return at >= pixels.Length || pixels[at];
+    }
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture2D, bool[]> OpaquePixels = [];
 
-    /// <summary>ARC-UI-1924: the pointer at a point of the frame: entering a stat hot spot is the button's hover-in (message subtype 2), which shows its stat lines without changing the bar's mode.</summary>
+    private AreaStatRequest StatRequest(AreaStatTarget target, bool press) =>
+        new(target, target is AreaStatTarget.HeroWeapon or AreaStatTarget.HeroArmour ? _view?.HeroRatings : _view?.BodyRatings, press);
+
+    /// <summary>
+    /// ARC-UI-1924: the pointer at a point of the frame: entering a stat hot spot is the button's hover-in (message subtype 2), which shows its stat lines without changing the bar's mode. ARC-UI-4289 (IW46): while a
+    /// push button is held no other button is entered; over the bare window the held one is left, and coming back enters it again.
+    /// </summary>
     internal void StatHoverAt(Vector2 frame)
     {
         var target = Held is null && !Blocked && _view is not null ? StatAt(frame) : null;
+        if (AnyButtonHeld)
+        {
+            if (_press.Held is not { Stat: { } held } || target != held)
+            {
+                if (target is not null || PushButtonAt(frame) is not null || RadioAt(frame) is not null) return;
+                target = null;
+            }
+        }
         if (target == _statHover) return;
         _statHover = target;
-        if (target is { } entered) StatRequested?.Invoke(StatRequest(entered, release: false));
+        if (target is { } entered) StatRequested?.Invoke(StatRequest(entered.Target, press: false));
+    }
+
+    /// <summary>ARC-UI-4289: the member of a doll and bag pair, the hero's or the other party's, under a point of the frame.</summary>
+    private AreaWindowButton? RadioAt(Vector2 frame) => HeroToggleAt(frame) is { } hero ? hero ? AreaWindowButton.HeroDoll : AreaWindowButton.HeroBag
+        : ToggleAt(frame) is { } party ? party ? AreaWindowButton.PartnerDoll : AreaWindowButton.PartnerBag : null;
+
+    private PressButton? PressButtonAt(Vector2 frame) => RadioAt(frame) is { } radio ? new(null, radio) : StatAt(frame) is { } stat ? new(stat, default) : null;
+
+    /// <summary>
+    /// ARC-UI-4289 (IW46, IW48, 0x538220, 0x573850): a press record on a button that acts on its press. A stat hot spot brings the bar to the message mode and shows its lines, with no sound; a member of a pair that is
+    /// not chosen is chosen with the press sound (3000), the chosen one ignores the press. The release does nothing to either and has no sound.
+    /// </summary>
+    private void PressOn(PressButton button)
+    {
+        QueueRedraw();
+        if (button.Stat is { } stat) { Callable.From(() => StatRequested?.Invoke(StatRequest(stat.Target, press: true))).CallDeferred(); return; }
+        var doll = button.Radio is AreaWindowButton.HeroDoll or AreaWindowButton.PartnerDoll;
+        var hero = button.Radio is AreaWindowButton.HeroDoll or AreaWindowButton.HeroBag;
+        if ((hero ? HeroDoll : BodyDoll) == doll) return;
+        SoundRequested?.Invoke(Arcanum.Presentation.AreaGameBarLayout.PressSound);
+        if (hero) SetHeroDoll(doll); else SetBodyDoll(doll);
+    }
+
+    /// <summary>ARC-UI-4289: the polled mouse of a press that began on such a button (ledger CHW29): a due repeat presses the held stat hot spot again, or after a press on a pair the button the pointer was dragged onto.</summary>
+    internal void PollHeld(long now)
+    {
+        // A window that is hidden or asks a question gets no release: nothing is held in it any more.
+        if (!IsVisibleInTree() || Blocked || Held is not null || _view is null) _press.Drop();
+        if (_press.Poll(PressButtonAt(_pointer / _scale), now) is { } button) PressOn(button);
+        if (!_press.Down) _polled = false;
     }
 
     /// <summary>ARC-UI-1120 (BW6): whether the barter window's cycle buttons are drawn: the original barter look on the follower background with both
@@ -573,26 +638,22 @@ public partial class AreaInventoryGridArea : Control
     /// <summary>A left press at a point of the frame (the self-test drives it too).</summary>
     internal void PressAt(Vector2 frame)
     {
-        _arrangeDown = false; _cycleDown = null; _heroToggleDown = null; _statDown = null; _statArtDown = false; _takeAllDown = false; _toggleDown = null;
+        _arrangeDown = false; _cycleDown = null; _press.Drop(); _takeAllDown = false;
         PointerTo(frame * _scale);
         QueueRedraw();
         if (Held is not null || _view is null) return;
-        // ARC-UI-1918 (0x573850): the hero's toggle buttons are the button system's (the button handler), served in every mode that makes them (1 to 4, the See Contents window too); the press takes the press sound.
-        // ARC-UI-3370 (IW48): the pair is a radio: the press itself chooses, the release does nothing more.
-        if (HeroToggleAt(frame) is { } heroToggle) { _heroToggleDown = heroToggle; SoundRequested?.Invoke(Arcanum.Presentation.AreaGameBarLayout.PressSound); SetHeroDoll(heroToggle); return; }
-        // ARC-UI-1924 (IW46): the stat hot spots are buttons of the button system too (no sound), served in every mode that makes them; the stat lines come on their release.
-        if (StatAt(frame) is { } stat) { _statDown = stat; _statArtDown = PushButtonAt(frame) is AreaWindowButton.StatWeapon or AreaWindowButton.StatArmour; return; }
+        // ARC-UI-1918, ARC-UI-1924 (0x573850): the doll and bag pairs and the stat hot spots are the button system's, which takes the press before the window's items in every mode that makes them (the See Contents
+        // window too). ARC-UI-4289: they act on the press.
+        if (PressButtonAt(frame) is { } button) { if (_press.Press(button, (long)Time.GetTicksMsec()) is { } pressed) PressOn(pressed); return; }
         // ARC-RES-1327 (ledger XR16): the See Contents window (mode 4) is not served by the left press of modes 0 to 3 (0x573850 skips it for modes 4, 5 and 6): nothing is picked, not even by a
         // spell or an item cursor, and no toggle or Take all is pressed. The arrange button is the button system's (a press on it is served above all).
         if (Mode == AreaInventoryMode.Contents && !ArrangeAt(frame)) { QueueRedraw(); return; }
         if (TargetPicking)
         {
             // ARC-MAGIC-1336 (0x573850, IW44): the loot window (and the steal window, which the activation closes first) names the item under the pointer by its own layout, the holder's grid and doll
-            // and the hero's; its doll and bag buttons are the button system's and take the press first. The barter window is closed by the activation, so it has no target.
+            // and the hero's. The barter window is closed by the activation, so it has no target.
             if (LootLook)
             {
-                _toggleDown = ToggleAt(frame);
-                if (_toggleDown is { } aimed) { SetBodyDoll(aimed); return; }
                 if (AreaLootArtLayout.Press(_view, LootHit(frame)) is { } lootPicked) Callable.From(() => ItemPicked?.Invoke(lootPicked)).CallDeferred();
                 return;
             }
@@ -613,19 +674,15 @@ public partial class AreaInventoryGridArea : Control
         }
         if (BarterLook)
         {
-            // ARC-UI-1917: the doll and bag buttons take the press before the window's items, as the loot window's do.
-            _toggleDown = ToggleAt(frame);
-            Held = _toggleDown is null ? AreaBarterArtLayout.Press(_view, BarterHit(frame)) : null;
+            Held = AreaBarterArtLayout.Press(_view, BarterHit(frame));
         }
         else if (LootLook)
         {
             var hit = LootHit(frame);
             _takeAllDown = hit.TakeAll;
-            _toggleDown = ToggleAt(frame);
-            Held = _toggleDown is null ? AreaLootArtLayout.Press(_view, hit) : null;
+            Held = AreaLootArtLayout.Press(_view, hit);
         }
         else Held = AreaInventoryDrag.Press(_view, AreaInventoryDrag.HitTest(frame.X, frame.Y));
-        if (_toggleDown is { } chosen) SetBodyDoll(chosen);
         QueueRedraw();
     }
 
@@ -715,20 +772,8 @@ public partial class AreaInventoryGridArea : Control
             }
             return;
         }
-        if (_statDown is { } statPressed)
-        {
-            // ARC-UI-1924 (IW46): a hot spot acts on its release over it (message subtype 0): the bar goes to the message mode and the stat lines are shown.
-            _statDown = null; _statArtDown = false;
-            if (StatAt(frame) == statPressed) Callable.From(() => StatRequested?.Invoke(StatRequest(statPressed, release: true))).CallDeferred();
-            return;
-        }
-        if (_heroToggleDown is { } heroPressed)
-        {
-            // ARC-UI-1918: the press already chose (ARC-UI-3370); a release over the button keeps its release sound (3001).
-            _heroToggleDown = null;
-            if (HeroToggleAt(frame) == heroPressed) SoundRequested?.Invoke(Arcanum.Presentation.AreaGameBarLayout.ReleaseSound);
-            return;
-        }
+        // ARC-UI-4289 (IW46, IW48): a stat hot spot and a member of a pair acted on the press; the release does nothing, wherever it is, and has no sound.
+        if (_press.Down) { _press.Drop(); return; }
         if (_arrangeDown)
         {
             // ARC-DEV-339: a button acts on its release over it, with its release sound (3001).
@@ -740,14 +785,7 @@ public partial class AreaInventoryGridArea : Control
             }
             return;
         }
-        if (!LootLook && !BarterLook) _toggleDown = null;
         if (!LootLook) _takeAllDown = false;
-        if ((LootLook || BarterLook) && _toggleDown is not null)
-        {
-            // ARC-UI-3370: the press already chose the view; the release of that press does nothing else.
-            _toggleDown = null;
-            return;
-        }
         if (LootLook && _takeAllDown)
         {
             // ARC-UI-052: a button acts on its release over it.
