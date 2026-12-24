@@ -707,11 +707,12 @@ public partial class ViewerToolsApp
 
             // ARC-UI-1918 (IW26, IW30): the hero's own doll toggle of the window (mode 1): the cover and the hero's slots with the doll button, the grid again with the bag button.
             var heroToggle = HeroDollToggleForSelfTest(area, panel.ArtView!, "barter");
+            var heldFrame = area.BarterFrame!;
 
             panel.DiagnosticSwitch = true;
             panel._lookToggle.EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(!panel.ArtMode && panel.BuyButtonsForSelfTest().Count > 0 && panel.BuyButtonsForSelfTest()[0].IsVisibleInTree(), "the switch shows the diagnostic window");
+            Require(!panel.ArtMode && panel.BuyButtonsForSelfTest().Count > 0 && panel.BuyButtonsForSelfTest()[0].IsVisibleInTree(), $"the switch shows the diagnostic window (art {panel.ArtMode}, buttons {panel.BuyButtonsForSelfTest().Count}, open {BarterOpen})");
             panel._lookToggle.EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(panel.ArtMode, "and the original look again");
@@ -721,6 +722,7 @@ public partial class ViewerToolsApp
             area.ReleaseAt(new(holeX + 10, holeY + 10));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!BarterOpen, "a release on the round view closed the window");
+            GD.Print("ARC-UI-5614 self-test held-window-buttons " + await HeldWindowButtonsForSelfTestAsync(heldFrame));
             return $"original look: quote, sell {paid} and buy {price} by drag, right-release sale {resale}, {wearMoves}, {slotSale}, {heroToggle}, switch, round-view close";
         }
         finally

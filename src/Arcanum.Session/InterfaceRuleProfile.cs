@@ -67,11 +67,17 @@ public sealed record InterfaceRuleProfile
     /// </summary>
     public bool HeldDegreeStepAlternates { get; init; }
 
+    /// <summary>
+    /// ARC-UI-5614, ledger IW49: the barter window's follower cycle buttons (757, 758) make no sound in the original: its open (0x5727B0) clears the button descriptor's sounds for the other party's hot spots and does not
+    /// set them again. Steamwoven gives them the press and release sounds of the window's other push buttons (owner decision 2026-12-24); Original keeps them silent.
+    /// </summary>
+    public bool FollowerCycleButtonsSilent { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly InterfaceRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true };
+    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, FollowerCycleButtonsSilent = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<InterfaceRuleProfile> All { get; } = new[] { Steamwoven, Original };

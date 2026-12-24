@@ -2037,6 +2037,11 @@ than 250 ms have passed, while the pointer is over it; the release takes nothing
 repeat and nothing changes. A held degree or spell button takes one step in Steamwoven and steps back and forth under the Original rules
 (`HeldDegreeStepAlternates`). The diagnostic panel's buttons (keyboard and controller focus) act once for a press, as before.
 
+**Held buttons of the inventory windows (ARC-UI-5614, ledger IW49 in [the interface ledger](../research/ledger/ui-audio.md)):** the arrange, Take all
+and cycle buttons sound at the press and at each due repeat and act once, on the release over them; a press begun elsewhere in the window, also
+with an item in hand, presses the button it was dragged onto at the next repeat, and the item goes back to its place before the button acts. The
+cycle buttons are silent under the Original rules (`FollowerCycleButtonsSilent`).
+
 **Refusal messages (ARC-UI-078, ledger [CHW23](../research/ledger/character.md#character-sheet-original-look-arc-ui-075)):** in the original's
 look a refused + or − writes the original's `charedit.mes` text (17..39) to the message window (a message entry: sound 3004, hovers held back for 3 s),
 chosen from the page and the refusal by `src/Arcanum.World/AreaSheetRefusals.cs`: a stat's + 17 (maximum) or 18 (points), its − 19 (below the last accepted level),
