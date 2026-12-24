@@ -413,7 +413,7 @@ two processes never see a half file; at most 96 files are kept, the least recent
 **Beside the resident caches.** The resident frames and visuals (ARC-DEV-375, ARC-DEV-383) and the editor-record memo (ARC-DEV-388) live in process memory and key by the module's bytes; this store shares no state, folder
 or key with them and reads none of them. The master switch `ARC_AREA_RESIDENT=0` (a load keeps nothing between loads, for before/after timing) turns this store off too, so a run under it still reads
 everything cold; `ARC_MAP_CACHE=0` turns only this store off, `ARC_MAP_CACHE_DIR` names another folder. The store is off until a host names a folder (`UseDeviceFolder`, called once by the viewer at start,
-printing `ARC-DEV-392 map-cache folder=...`), so tests and tools never write into the owner's folder.
+printing `ARC-DEV-392 map-cache folder=...`; a [candidate package](../workflow/packaging.md#candidate-build-arc-dev-3856) keeps it in its own user folder), so tests and tools never write into the owner's folder.
 
 **Measured (ARC-DEV-392).** `./arcanum smoke pr --stages perf` on the main map (Debug source run, Mac under load average 8-12, runs spaced in the shared queue): `load stage=transitions` was
 **4147 ms and 1307 ms** with `ARC_MAP_CACHE=0` (two runs, `source=content`; `load.worker.transitions` span 1.39 s in the second), **1723 ms** on the first run that wrote the file (`source=content+stored`) and

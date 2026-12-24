@@ -87,6 +87,11 @@ public sealed class AreaAiFollowers(AreaCompanionGroup group, Func<AreaCompanion
         if (now()?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion) companion.Centre();
     }
 
+    public void LeaveOffCentre(string entity, (int X, int Y) offset)
+    {
+        if (now()?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion) companion.LeaveOffCentre(offset);
+    }
+
     public ((int X, int Y) Offset, NeighborDirection Facing)? Stance(string entity) =>
         now()?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion ? (companion.Rest, companion.Grid.State.Facing) : null;
 

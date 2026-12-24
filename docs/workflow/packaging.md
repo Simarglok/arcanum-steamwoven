@@ -48,6 +48,8 @@ every line, stdout keeps PASS or FAIL). The builder is `tools/local_dev/package.
    `Arcanum Steamwoven.pck` is a Godot pack exported with the `steamwoven_package` feature, and one
    `data_*_windows_x86_64` folder holds the game assembly, `GodotSharp.dll` and the .NET runtime (`coreclr.dll`,
    `hostfxr.dll`).
+   Both (ARC-DEV-3856): the data folder of every architecture (macOS arm64 and x86_64, Windows x86_64) carries one .NET runtime, of the
+   major version of the pinned SDK, with every file its own `deps.json` lists; `BUILD.txt` names it (`runtime .NET 10.0.16 (...)`).
 5. Smoke (macOS only: a Windows build cannot start on the Mac, so `BUILD.txt` says `smoke NOT RUN`), when the game is in `/Applications/Arcanum`, `~/Applications/Arcanum` or a CrossOver bottle (the launcher's
    own macOS candidates): the exported app is started with
    `-- --native-smoke` and a fresh `LAUNCHER_SETTINGS_TEST_PATH` (a player's first start). The game's answer to
@@ -66,6 +68,28 @@ every line, stdout keeps PASS or FAIL). The builder is `tools/local_dev/package.
    and the log's last 20 lines. The temporary folder is removed, also when the queue stops the run (`--keep-work` keeps
    it). The owner's opt-in variables (`DAT_ROOT`, `ARC_*`, `ARCANUM_*` but the queue's own, `LAUNCHER_SETTINGS_*`,
    `WORLD_DIAGNOSTIC_*`) are dropped from the build and smoke environment.
+
+### Candidate build (ARC-DEV-3856)
+
+    ./arcanum package mac --ref HEAD --no-fetch --candidate FOLDER     # win too; a build for a check, never the player's
+
+The same steps, but nothing is written into the player's places, so a task may run it:
+
+- the build, its `BUILD.txt`, `previous/` and the logs go into FOLDER (a scratch folder; one that is, holds or lies in the main checkout's
+  `artifacts/` or `local/` or in a user folder of the game or the launcher is refused);
+- the app's user folder is `Arcanum Steamwoven Candidate`, also when it is started by hand, and its map cache is there too: the build writes
+  the setting `arcanum/candidate` into the extracted `project.godot`, and a commit whose client does not read it is refused;
+- `--ref` is read in the worktree the command runs from, so `HEAD` is the task's own commit (committed files only);
+- the kit step does not run, the run waits its turn in the queue, and it holds while the owner plays (exit 119).
+
+Remove FOLDER and `~/Library/Application Support/Arcanum Steamwoven Candidate` when the check is done.
+
+### The way back to .NET 8
+
+Revert what the [switch](toolchain.md#the-sdk-folder-of-a-checkout-arc-dev-3775) changed (`global.json`, the target framework and the lock
+files) on `main`; the packager and `./arcanum daily` then take the .NET 8 SDK from `~/.local/share/dotnet`, which stays installed, and
+`BUILD.txt` names runtime 8. Nothing in `tools/local_dev` is changed for it. For one build, `--ref` of a commit from before the switch does
+the same.
 
 ### Steamwoven kit step (ARC-DEV-3475)
 
@@ -108,7 +132,7 @@ In the **main checkout** (also when the command runs from a worktree):
 
     artifacts/packages/macos/Arcanum Steamwoven.app
     artifacts/packages/windows/Arcanum Steamwoven Windows x64.zip
-    artifacts/packages/<platform>/BUILD.txt       commit, date, product, smoke result, map-smoke result
+    artifacts/packages/<platform>/BUILD.txt       commit, date, product, smoke result, map-smoke result, .NET runtime
     artifacts/packages/<platform>/README.md       the player instruction of that commit
     artifacts/packages/<platform>/previous/       the build before, with its BUILD.txt and README.md
     artifacts/packages/logs/<platform>/           the last run's step logs
@@ -294,6 +318,8 @@ replaced while they played: `RESULT SKIP`);
 
 ## What makes the package different from a developer build
 
+- **Oldest macOS** (ARC-DEV-3856): the two macOS presets set `application/min_macos_version_x86_64="12.00"`, because the libraries of .NET 10
+  are built for macOS 12 (.NET 8: 10.15 on Intel, 11 on Apple silicon) and Godot's default for Intel is 11; Apple silicon keeps Godot's 13.
 - **Preset** `Windows package` in the same file: Windows Desktop, `x86_64`, the same custom feature, the `.pck` beside
   the `.exe` (not embedded), no console wrapper, `codesign/enable` off, product name `Arcanum Steamwoven` written into the
   executable's version resource, ANGLE exported on Godot's default (auto) and no D3D12 Agility SDK (the project renders

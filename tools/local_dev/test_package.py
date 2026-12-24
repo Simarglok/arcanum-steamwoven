@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 from pathlib import Path
 import struct
@@ -45,6 +46,9 @@ class PackageTests(unittest.TestCase):
         self.signature = "Signature=adhoc\n"
         self.entitlements = ('Executable=/x\n<?xml version="1.0"?><plist><dict><key>com.apple.security.cs.allow-jit</key><true/>'
                              '<key>com.apple.security.get-task-allow</key><true/></dict></plist>\n')
+        self.runtimes = {"macos_arm64": "10.0.16", "macos_x86_64": "10.0.16", "windows_x86_64": "10.0.16"}
+        self.worktree: Path | None = None  # where a candidate run is called from (None: the main checkout)
+        self.lost: tuple[str, str] | None = None  # (architecture, file) the export loses
         self.windows = {"machine": 0x8664, "subsystem": 2, "name": package.PLAYER_NAME, "description": "Arcanum Steamwoven alpha",
                         "pack": b"GDPC", "feature": package.FEATURE, "assemblies": package.WINDOWS_ASSEMBLIES, "data": 1}
         quiet = mock.patch.object(package, "say"); quiet.start(); self.addCleanup(quiet.stop)
@@ -71,6 +75,9 @@ class PackageTests(unittest.TestCase):
             self.project_text = self.project.read_text() if self.project.is_file() else ""
             executable.parent.mkdir(parents=True)
             executable.write_text("#!/bin/sh\n"); executable.chmod(0o755)
+            for name in package.DATA_FOLDERS["mac"]:
+                if name in self.runtimes:
+                    self.write_runtime(product / "Contents" / "Resources" / f"data_Arcanum.TerrainViewer_{name}", name)
             text = self.export_text
         elif command[:2] == ["/usr/bin/codesign", "-d"] and "--entitlements" in command:
             text = self.entitlements
@@ -80,6 +87,20 @@ class PackageTests(unittest.TestCase):
             text = self.smoke_text
         log.write_text(text)
         return 0
+
+    def write_runtime(self, data: Path, name: str) -> None:
+        """The .NET part of a data folder as a self-contained publish writes it: runtimeconfig.json, deps.json and the listed files."""
+        data.mkdir(parents=True, exist_ok=True)
+        version = self.runtimes[name]
+        pack = {"runtime": {"System.Runtime.dll": {}}, "native": {"coreclr": {}}}
+        (data / "Arcanum.TerrainViewer.runtimeconfig.json").write_text(json.dumps(
+            {"runtimeOptions": {"includedFrameworks": [{"name": package.RUNTIME, "version": version}]}}))
+        (data / "Arcanum.TerrainViewer.deps.json").write_text(json.dumps({"targets": {"net": {}, "net/rid": {
+            "Arcanum.TerrainViewer/1.0.0": {"runtime": {"Arcanum.TerrainViewer.dll": {}}},
+            f"runtimepack.{package.RUNTIME}.Runtime.rid/{version}": pack}}}))
+        for file in ("System.Runtime.dll", "coreclr", "Arcanum.TerrainViewer.dll"):
+            if self.lost != (name, file):
+                (data / file).write_bytes(b"x")
 
     def write_windows_export(self, executable: Path) -> None:
         """What Godot's Windows export writes beside the given .exe: a PE header, the .pck and the .NET data folder."""
@@ -98,6 +119,7 @@ class PackageTests(unittest.TestCase):
             data.mkdir()
             for name in self.windows["assemblies"]:
                 (data / name).write_bytes(b"x")
+            self.write_runtime(data, "windows_x86_64")
 
     def run_package(self, smoke_folder: Path | None = None, platform: str = "mac", **options) -> Path:
         with mock.patch.object(package, "game_folder", return_value=smoke_folder):
@@ -217,6 +239,100 @@ class PackageTests(unittest.TestCase):
             self.run_package()
         self.assertFalse((self.root / "out" / "macos").exists())
 
+    def test_build_txt_names_the_runtime_of_every_architecture(self) -> None:  # ARC-DEV-3856
+        self.run_package()
+        self.run_package(platform="win")
+        self.assertIn("runtime .NET 10.0.16 (macos_arm64, macos_x86_64)\n", (self.root / "out" / "macos" / "BUILD.txt").read_text())
+        self.assertIn("runtime .NET 10.0.16 (windows_x86_64)\n", (self.root / "out" / "windows" / "BUILD.txt").read_text())
+
+    def test_an_export_with_a_wrong_or_incomplete_runtime_is_refused(self) -> None:  # ARC-DEV-3856
+        good = dict(self.runtimes)
+        for platform, change, lost, error in (
+                ("mac", {"macos_arm64": "8.0.31", "macos_x86_64": "8.0.31"}, None, "not one runtime of the pinned SDK 10.0.405"),
+                ("mac", {"macos_x86_64": "10.0.15"}, None, "not one runtime"),
+                ("win", {"windows_x86_64": "8.0.31"}, None, "not one runtime"),
+                ("win", {}, ("windows_x86_64", "System.Runtime.dll"), "lacks 1 files of its deps.json: System.Runtime.dll"),
+                ("mac", {}, ("macos_x86_64", "coreclr"), "macos_x86_64 lacks 1 files")):
+            self.runtimes, self.lost = {**good, **change}, lost
+            with self.subTest(error=error, platform=platform), self.assertRaisesRegex(package.PackageError, error):
+                self.run_package(platform=platform)
+        self.runtimes, self.lost = {"macos_arm64": "10.0.16"}, None
+        with self.assertRaisesRegex(package.PackageError, "0 .NET data folders data_\\*_macos_x86_64"):
+            self.run_package()
+        self.assertFalse((self.root / "out" / "macos").exists())
+
+    def run_candidate(self, folder: Path, platform: str = "mac") -> int:
+        """`package.py PLATFORM --candidate FOLDER` as the launcher runs it, in the synthetic repository."""
+        real = package.package
+
+        def build(*arguments, **options):
+            return real(*arguments, **{**options, "runner": self.runner, "base": self.base})
+        with mock.patch.object(package, "game_folder", return_value=self.root), mock.patch.object(package, "package", side_effect=build), \
+                mock.patch.object(package, "main_checkout", return_value=self.repo), mock.patch("sys.stderr", io.StringIO()) as self.errors, \
+                mock.patch.object(package, "ROOT", self.worktree or self.repo), mock.patch.object(package.signal, "signal"), mock.patch.object(focus_guard, "supported", return_value=False):
+            return package.main([platform, "--ref", "HEAD", "--no-fetch", "--candidate", str(folder)])
+
+    def test_a_candidate_build_writes_nothing_into_the_players_places(self) -> None:  # ARC-DEV-3856
+        self.commit_viewer_files()
+        self.commit_kit_tool()
+        head = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+        self.smoke_text = (f"ARC-DEV-047 build Arcanum Steamwoven alpha · main {head[:10]} · 2026-10-28 user=/u/{package.CANDIDATE_USER_FOLDER}\n"
+                           + METAL + "ARC-DEV-4710 start check launcher PASS\nARC-DEV-4710 start check main menu PASS\n")
+        player = self.repo / "artifacts" / "packages" / "macos" / "Arcanum Steamwoven.app" / "marker"
+        player.parent.mkdir(parents=True)
+        player.write_text("player")
+        with mock.patch.object(package, "owner_playing", return_value=None):
+            self.assertEqual(self.run_candidate(self.root / "scratch"), 0, self.errors.getvalue())
+        self.assertIn('config/custom_user_dir_name.steamwoven_package="Arcanum Steamwoven Candidate"\n', self.project_text)
+        self.assertIn('config/name.steamwoven_package="Arcanum Steamwoven"\n', self.project_text)
+        command, environment = self.calls[-1]
+        self.assertIn("--native-smoke", command)
+        self.assertTrue(self.project_text.endswith("\n[arcanum]\n\ncandidate=true\n"))  # else the client's map cache is the player's
+        self.assertFalse([call for call, _ in self.calls if str(package.KIT_TOOL) in " ".join(call)])
+        build = (self.root / "scratch" / "macos" / "BUILD.txt").read_text()
+        self.assertIn(package.CANDIDATE_NOTE, build)
+        self.assertIn("own user folder Arcanum Steamwoven Candidate", build)
+        self.assertEqual([str(path.relative_to(self.repo)) for path in (self.repo / "artifacts").rglob("*") if path.is_file()],
+                         ["artifacts/packages/macos/Arcanum Steamwoven.app/marker"])
+        with mock.patch.object(package, "owner_playing", return_value="game running"):
+            self.assertEqual(self.run_candidate(self.root / "scratch"), package.HELD_EXIT)
+
+    def test_the_ref_of_a_candidate_is_read_in_the_callers_worktree(self) -> None:  # ARC-DEV-3856
+        self.commit_viewer_files()
+        self.worktree = self.root / "lane"
+        for arguments in (["worktree", "add", "-q", "--detach", str(self.worktree)],
+                          ["-C", str(self.worktree), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "lane", "--allow-empty"]):
+            subprocess.run(["git", *arguments], cwd=self.repo, check=True, capture_output=True)
+        lane = subprocess.check_output(["git", "-C", str(self.worktree), "rev-parse", "HEAD"], text=True).strip()
+        self.assertEqual(self.run_candidate(self.root / "scratch", "win"), 0, self.errors.getvalue())
+        self.assertIn(f"commit {lane}\n", (self.root / "scratch" / "windows" / "BUILD.txt").read_text())
+
+    def test_a_commit_whose_client_does_not_know_candidates_is_refused(self) -> None:  # ARC-DEV-3856
+        self.commit_viewer_files(client="// an older client\n")
+        self.assertEqual(self.run_candidate(self.root / "scratch"), 1)
+        self.assertIn("map cache in the player's folder", self.errors.getvalue())
+        self.assertEqual(self.calls, [])
+
+    def test_a_candidate_folder_in_or_around_the_players_builds_is_refused(self) -> None:  # ARC-DEV-3856
+        packages = self.repo / "artifacts" / "packages"
+        packages.mkdir(parents=True)
+        link = self.root / "link"
+        link.symlink_to(packages)
+        support = Path.home() / "Library" / "Application Support"
+        for folder in (packages, packages / "macos", self.repo / "artifacts", self.repo, link, link / "x", self.repo / "local" / "steamwoven-ui" / "baked",
+                       support, support / package.USER_FOLDER, support / package.PLAYER_NAME / "x", support / package.PROFILING_NAME):
+            self.assertEqual(self.run_candidate(folder), 1, folder)
+            self.assertIn("name a scratch folder", self.errors.getvalue())
+        self.assertEqual((self.calls, list(packages.iterdir())), ([], []))
+        for option in ("--profiling", "--output=x"):
+            with mock.patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
+                package.main(["mac", "--candidate", "x", option])
+
+    def test_the_macos_presets_ask_for_the_system_the_runtime_needs(self) -> None:  # ARC-DEV-3856
+        # .NET 10's own libraries are built for macOS 12; Godot's default for Intel is 11, where the app would open without a runtime.
+        presets = (package.ROOT / package.PROJECT / "export_presets.cfg").read_text()
+        self.assertEqual(presets.count('application/min_macos_version_x86_64="12.00"\n'), 2)
+
     def test_a_bundle_that_is_not_ad_hoc_signed_is_refused(self) -> None:
         self.signature = "Signature=size=9000\n"
         with self.assertRaisesRegex(package.PackageError, "ad-hoc"):
@@ -259,13 +375,14 @@ class PackageTests(unittest.TestCase):
                 self.run_package(smoke_folder=self.root)
 
     def commit_viewer_files(self, presets: str | None = None, project: str | None = None,
-                            icon: bytes | None = b"synthetic icon") -> None:
+                            icon: bytes | None = b"synthetic icon", client: str | None = None) -> None:
         """The repository's own export presets and project.godot (or the given text) committed into the synthetic one, with a
         synthetic app icon (None: a commit without the icon file)."""
         folder = self.repo / package.PROJECT
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "export_presets.cfg").write_text(presets if presets is not None else
                                                    (package.ROOT / package.PROJECT / "export_presets.cfg").read_text())
+        (self.repo / package.CANDIDATE_READER).write_text(client if client is not None else (package.ROOT / package.CANDIDATE_READER).read_text())
         (folder / "project.godot").write_text(project if project is not None else
                                               (package.ROOT / package.PROJECT / "project.godot").read_text())
         (self.repo / package.PROFILING_INSTRUCTION).parent.mkdir(parents=True, exist_ok=True)
