@@ -31,8 +31,9 @@ public sealed class AreaSpellCastingTests
         var texts = Texts();
         foreach (var kind in Enum.GetValues<SpellCastEventKind>().Where(k => k != SpellCastEventKind.Message))
             foreach (var value in (int[])[0, 1, 0x40, 0x10000, 0x1000000, 0x2000000, 600, 604, 10000])
-                foreach (var detail in (int[])[0, 1, 2, 3])
-                    Assert.IsNull(AreaSpellCasting.PlayerMessage(new(kind, 1, value, "made:4", detail) { Text = "text" }, texts),
+                foreach (var detail in (int[])[0, 1, 2, 3, 5, 9])
+                foreach (var target in (string?[])["made:4", SessionSpellCaster.Hero, null])
+                    Assert.IsNull(AreaSpellCasting.PlayerMessage(new(kind, 1, value, target, detail) { Text = "text" }, texts),
                         $"{kind} shows a line: read what the original shows for it (ledger SPM3) first");
     }
 

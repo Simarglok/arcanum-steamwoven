@@ -26,8 +26,8 @@ public sealed record AreaWeaponSpellPane(string Item, bool ButtonShown, bool Ope
 /// <summary>
 /// ARC-MAGIC-015 (magic plan MT20a-2): the AREA viewer's casting, Godot-free. The spell pane lists the hero's known spells (college
 /// by college, rank by rank: the spell book's ranks); the records are the data reader's in the rules' types
-/// (<see cref="SessionSpellRecords"/>); the cast host's log turns into the feedback lines the viewer shows (spell.mes messages by
-/// their number, the fatigue paid, damage, healing, resistance and the component types that are not ready).
+/// (<see cref="SessionSpellRecords"/>); of the cast host's log the message window shows the spell.mes messages by their number
+/// and nothing else (ARC-MAGIC-5502).
 /// </summary>
 public static class AreaSpellCasting
 {

@@ -21,7 +21,7 @@ namespace Arcanum.TerrainViewer;
 // that passes the area test (0x57C110: affordable, line of fire, then the run); the cursor stays open after a cast, as in the
 // original, until a right press, another activation, a window or a map change. A started run's casting goal plays: its start
 // (4 action points in a turn-based round, the pre-animation check), the release frame (the target re-check and BEGIN), the end.
-// The feedback lines are the cast host's log (spell.mes messages, fatigue, damage, healing, resistance, effects not ready). Since
+// The message window shows the spell.mes messages of the cast host's log only (ARC-MAGIC-5502). Since
 // ARC-MAGIC-017 the goal is timed by the cast entry's eye candy on the hero (TerrainViewerEyeCandy.cs).
 // ARC-MAGIC-019 (SU13): a cast while a goal plays is queued beneath it (at most 4, none in a turn-based round) and plays when the
 // goals before it are done; a goal refused at its start, or one cut short, drops the casts queued behind it.
