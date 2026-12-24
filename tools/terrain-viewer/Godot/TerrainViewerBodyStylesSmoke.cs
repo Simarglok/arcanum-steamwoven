@@ -159,7 +159,8 @@ public partial class ViewerToolsApp
             // The shield's run ends first: its own looping eye candy would stand in the picture.
             caster.Act(new(SessionSpellRunActionKind.ForceEnd, attempt.RunId!.Value));
             FlushSpellLog(null);
-            for (var i = 0; i < 100 && ShownEyeCandyHost?.Shown().Any(o => o.Owner == entity) == true; i++) { TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); } // frames: the shield's eye candy leaves on the smoke's own clock
+            // frames: the shield's eye candy leaves on the smoke's own clock
+            for (var i = 0; i < 100 && ShownEyeCandyHost?.Shown().Any(o => o.Owner == entity) == true; i++) { TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             Require(ShownEyeCandyHost?.Shown().Any(o => o.Owner == entity) != true, "the shield's eye candy left the critter with its run");
             await ResistedAsync(entity, "resisted");
             var here = HeroWorldCell()!.Value;
