@@ -1931,3 +1931,11 @@ Known difference: under the Steamwoven rules a held degree or spell button takes
 | 1 | In the character editor of a new hero hold the left button on a stat's + for a second. | A point moves at once and about four more each second until the points run out; the release takes none. | open |
 | 2 | Go on holding with no points left. | Nothing more is spent; the click and the refusal line come again about four times a second. | open |
 | 3 | Under the Original rules hold the + of a degree or a spell with a point to spend. | The step is bought and sold back in turn until the button is let go. | open |
+
+## ARC-UI-4487 — no diagnostic text in a window's lens (2026-12-24)
+
+Only a run with the diagnostic panel on (the debug mode, Ctrl+Shift+F10) ever showed it. The lens copied the panel's text over the world; the panel now goes away while a window with a lens is open.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | In the debug mode with the diagnostic panel shown, open the character sheet, the inventory and the logbook in turn. | The lens at the top left shows the world round the hero only, with no text; the panel is back when the window closes. | open |

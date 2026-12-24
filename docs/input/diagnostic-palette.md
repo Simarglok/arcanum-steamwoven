@@ -39,6 +39,10 @@ per run: every start begins hidden or shown again as above. The
 HUD consumes the chord's press (and its release while Ctrl and Shift are still held) before the world's key routing, so F10
 alone stays the original's interface key; a later bare F10 release does nothing, as the toggle acts only on the release of a press it saw. The panel's text keeps updating while it is hidden.
 
+While a window with a lens (the round view: inventory, loot, barter, character sheet, logbook, map, reading, schematics, identify and repair) shows it, the panel is
+transparent and takes no pointer or focus (ARC-UI-4487), as under a diagnostic window (ARC-UI-3353): the lens copies what is drawn under the
+window, and the original's copies the game view alone ([ledger IW33](../research/ledger/ui-audio.md#round-view-arc-ui-054)). It comes back when the lens is gone.
+
 ## Palette
 
 One bounded modal surface (`DiagnosticInputSettingsPanel`), opened and closed by any

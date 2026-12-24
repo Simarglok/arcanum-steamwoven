@@ -89,7 +89,8 @@ public partial class TerrainDiagnosticHud : CanvasLayer
         _panel.VisibilityChanged += () => { if (_panel.Visible) PanelOpened?.Invoke(); };
         GetViewport().SizeChanged += ResizeForViewport;
         AreaDebugBlock.DiagnosticOpenChanged += YieldToWindow;
-        YieldToWindow(AreaDebugBlock.DiagnosticOpen);
+        AreaRoundView.AnyShownChanged += YieldToWindow;
+        YieldToWindow(false);
         ResizeForViewport();
     }
 
@@ -163,9 +164,11 @@ public partial class TerrainDiagnosticHud : CanvasLayer
         if (_failure is not null) _failure.OffsetTop = 16 + _topInset;
     }
     // ARC-UI-3353: a debug-mode diagnostic window (inventory, barter, service) lies over this panel: the panel (palette button, status lines) is made transparent while it shows, its own state kept; the failure line stays.
-    private void YieldToWindow(bool open)
+    // ARC-UI-4487: also while a window's lens shows, whose copy of the game view would hold the panel's text.
+    private void YieldToWindow(bool changed)
     {
         if (_panel is null) return;
+        var open = AreaDebugBlock.DiagnosticOpen || AreaRoundView.AnyShown;
         _panel.Modulate = open ? new Color(1, 1, 1, 0) : Colors.White;
         // Unseen means untouchable too: no pointer, no focus on the palette button.
         _panel.MouseFilter = open ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
@@ -176,11 +179,15 @@ public partial class TerrainDiagnosticHud : CanvasLayer
     {
         GetViewport().SizeChanged -= ResizeForViewport;
         AreaDebugBlock.DiagnosticOpenChanged -= YieldToWindow;
+        AreaRoundView.AnyShownChanged -= YieldToWindow;
     }
 
     /// <summary>ARC-DEV-050: the panel is shown (ARC-DEV-052: it starts hidden; <see cref="ShowPanel"/> and
     /// <see cref="TogglePanel"/> show it).</summary>
     internal bool PanelShown => _panel?.Visible == true;
+
+    /// <summary>Self-test (ARC-UI-4487): the panel is drawn (it stays <see cref="PanelShown"/> while it yields to a window).</summary>
+    internal bool PanelDrawn => _panel is { Visible: true } panel && panel.Modulate.A > 0;
 
     /// <summary>ARC-DEV-4861: the panel became visible: the app rebuilds the status text it skipped while the panel was hidden.</summary>
     internal event Action? PanelOpened;
