@@ -320,6 +320,12 @@ public static class RealTimeCombatRules
         !facts.TargetDead && !facts.TargetBusted && !facts.StopRequested && !facts.NonLethal && !facts.UsingBoomerang;
 
     /// <summary>
+    /// Tiles of one planned walk segment (the planner 0x41F3C0 gives at most 8 to any mover). The run counter lives in the segment's
+    /// frame, so it goes back to the count the segment started from when the next one is planned (ARC-COMBAT-5395).
+    /// </summary>
+    public const int RunSegmentTiles = 8;
+
+    /// <summary>
     /// Run steps per fatigue charge of a runner in combat mode: 5, ×4 for a fatigue-limiting critter, then ÷4 (at least 1)
     /// for a fatigue-draining one.
     /// </summary>
@@ -331,13 +337,14 @@ public static class RealTimeCombatRules
 
     /// <summary>
     /// One run step of a runner in combat mode with fatigue above 0 (the source's step cost): the counter of its move goes
-    /// up; reaching the period resets it and charges <see cref="RunChargeFatigue"/>. A runner without fatigue walks and
-    /// counts nothing; a new move goal starts the counter at 0.
+    /// up; reaching the period (or being past it, when the critter's flags shortened it) resets it and charges
+    /// <see cref="RunChargeFatigue"/>. A runner without fatigue walks and counts nothing; a new move goal starts the counter at 0.
     /// </summary>
+    [OriginalFunction(0x430FC0, OriginalFunctionScope.Partial)]
     public static (int Counter, bool Charge) RunStep(int counter, int period)
     {
         if (period is < 1 or > RunChargeSteps * 4) throw new ArgumentOutOfRangeException(nameof(period));
-        if (counter < 0 || counter >= period) throw new ArgumentOutOfRangeException(nameof(counter));
+        if (counter < 0) throw new ArgumentOutOfRangeException(nameof(counter));
         var next = counter + 1;
         return next >= period ? (0, true) : (next, false);
     }

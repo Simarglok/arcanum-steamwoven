@@ -96,11 +96,13 @@ public partial class ViewerToolsApp
             Require(_worldActor.Session is AreaGridSession arrivedGrid && arrivedGrid.State.CommittedCell == far, "arrived: " + DescribeWorldRoute(Route()));
             var runSteps = events.Count(e => e.Kind == MovementEventKind.StepStarted && e.Assessment!.Provenance.Contains(GaitTiming.RunProvenance));
             var charged = session.QueryHeroLife()!.Record.State.FatigueDamage - before;
-            Require(runSteps >= RealTimeCombatRules.RunChargeSteps && charged == runSteps / RealTimeCombatRules.RunChargeSteps,
+            // ARC-COMBAT-5395 (0x430FC0): with no retarget the counter starts again with each planned segment of 8 tiles, so a full segment charges once and a rest of 5 or more once more.
+            var segments = runSteps / RealTimeCombatRules.RunSegmentTiles + (runSteps % RealTimeCombatRules.RunSegmentTiles >= RealTimeCombatRules.RunChargeSteps ? 1 : 0);
+            Require(runSteps >= RealTimeCombatRules.RunChargeSteps && charged == segments,
                 $"{runSteps} run steps charged {charged} fatigue");
             Require(session.QueryEvents().Any(e => e.Kind == SessionEventKinds.HeroFatigue), "the fatigue recovery is scheduled");
 
-            // A held stick with Num Lock run is one move: its run steps count across frames (the press starts the counter).
+            // A held stick with Num Lock run is one walk: its repeats retarget it, and each hands the count on and counts one step more (ARC-COMBAT-5395).
             // ARC-COMBAT-006: the first stick direction that runs at least one charge of steps on this map (a wall may stop one).
             _numLockRun = true;
             var stickSteps = 0; var stickCharged = 0;
@@ -115,7 +117,7 @@ public partial class ViewerToolsApp
                     TickAreaClock(walkHostMs += 100);
                     WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(stick) }, .1, true, SimulationTime.At(_areaSmokeTime, 10));
                 }
-                // At least one neutral frame: the next direction is a new press, which starts its own run-step count.
+                // At least one neutral frame: the next direction is a new press, a new walk with its own run-step count.
                 for (var frames = 0; frames < 20 && (frames == 0 || _worldActor.Session!.State.Phase != MovementPhase.Settled || ShownHeroRunsHost?.WalkRun is not null); frames++)
                 {
                     _areaSmokeTime++;
@@ -129,7 +131,7 @@ public partial class ViewerToolsApp
                 if (stickSteps >= RealTimeCombatRules.RunChargeSteps) break;
             }
             _numLockRun = false;
-            Require(stickSteps >= RealTimeCombatRules.RunChargeSteps && stickCharged == stickSteps / RealTimeCombatRules.RunChargeSteps,
+            Require(stickSteps >= RealTimeCombatRules.RunChargeSteps && stickCharged >= 1 && stickCharged <= 2 * stickSteps / RealTimeCombatRules.RunChargeSteps + 1,
                 $"{stickSteps} stick run steps charged {stickCharged} fatigue");
 
             Require(LeaveCombatModeForDialog() && !HeroInCombatMode, "a dialog start left combat mode");

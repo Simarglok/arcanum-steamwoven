@@ -4,7 +4,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>ARC-DEV-193: the AREA conversation host's hostility port, the reply step's hostile check (ledger HR1–HR3). Synthetic content: the
+/// <summary>ARC-DEV-193: the AREA conversation host's hostility port, the hostile check of the dialog start (ARC-AI-5477, ledger DR2) and of the reply step (ledger HR1–HR3). Synthetic content: the
 /// invented SCR of <see cref="AreaReactionConversationTests"/> and an invented DLG whose one reply goes to a node.</summary>
 [TestClass]
 public sealed class AreaHostileConversationTests
@@ -16,14 +16,29 @@ public sealed class AreaHostileConversationTests
     {
         using var f = AreaReactionConversationTests.Fixture.Create(Dialog);
         var asked = new List<string>();
-        f.Host.NpcHostile = entity => { asked.Add(entity); return true; };
+        f.Host.NpcHostile = entity => { asked.Add(entity); return asked.Count > 1; };
         var talk = f.Host.Begin(f.Speaker).Conversation!;
         Assert.AreEqual(DialogConversationSelectStatus.Ended, talk.Select(talk.Options[0].Token).Status);
-        CollectionAssert.AreEqual(new[] { f.Entity }, asked, "once, on the speaker's entity");
+        CollectionAssert.AreEqual(new[] { f.Entity, f.Entity }, asked, "at the start and at the reply, on the speaker's entity");
         Assert.AreEqual(DialogEndKind.HostileRefusal, talk.End!.Kind);
         Assert.AreEqual("Well?", talk.NpcLine!.Text);
         Assert.AreEqual("[the NPC turned hostile and ended the dialog with its last line]", AreaConversationText.Outcome(talk));
         Assert.IsTrue(f.Host.EndReaction());
+    }
+
+    [TestMethod]
+    public void A_speaker_hostile_at_the_start_ends_the_talk_before_its_first_line()
+    {
+        using var f = AreaReactionConversationTests.Fixture.Create(Dialog);
+        f.Host.NpcHostile = _ => true;
+        var start = f.Host.Begin(f.Speaker);
+        Assert.AreEqual(AreaConversationStartStatus.Started, start.Status, start.Detail);
+        var talk = start.Conversation!;
+        Assert.AreEqual(DialogEndKind.HostileRefusal, talk.End!.Kind);
+        Assert.IsTrue(AreaConversationText.EndsWithNpcLine(talk), "a floating line, no window");
+        Assert.AreNotEqual("Well?", talk.NpcLine?.Text);
+        Assert.AreEqual(0, talk.Options.Count);
+        Assert.IsTrue(f.Host.EndReaction(), "the reaction conversation opened before the check");
     }
 
     [TestMethod]
@@ -48,7 +63,7 @@ public sealed class AreaHostileConversationTests
         using var f = AreaReactionConversationTests.Fixture.Create(Dialog);
         var asked = 0;
         var available = false;
-        Func<string, bool> sink = _ => { asked++; return true; };
+        Func<string, bool> sink = _ => ++asked > 1;
         f.Host.NpcHostile = sink;
         f.Host.HeroAttackAvailable = () => available;
         var without = f.Host.Begin(f.Speaker).Conversation!;
@@ -59,7 +74,7 @@ public sealed class AreaHostileConversationTests
         available = true;
         var with = f.Host.Begin(f.Speaker).Conversation!;
         with.Select(with.Options[0].Token);
-        Assert.AreEqual(1, asked);
+        Assert.AreEqual(2, asked);
         Assert.IsTrue(f.Host.EndReaction());
         Assert.AreSame(sink, f.Host.Rebind(f.Session).NpcHostile);
     }

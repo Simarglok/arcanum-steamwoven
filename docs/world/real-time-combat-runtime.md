@@ -41,7 +41,7 @@ Requirements: [FR-COMBAT-001](../requirements/combat-magic-tech.md#fr-combat-001
 | Repeat shot | in real time, a pistol or rifle two frames after the action frame, or a bow on it, goes back three frames and turns to the target while it has ammunition, the attacker is a PC or an NPC not backing off and the target is valid: another hit every four pauses |
 | Auto attack | the goal starts again on the same target 5 ms after it ended for a PC in combat mode with the `auto attack` setting, no round, a target neither destroyed, off, dead nor busted, no stop flag, no non-lethal flag and no boomerang in flight (`Repeats`, `RepeatDelayMs`); the setting's original default is on (`AutoAttackDefault`), turn-based off |
 | Attack sound | a critter's attack start rolls 1..4 and plays its attacking sound on 1 (`AttackSoundSides`; a draw a host must make for seeded parity) |
-| Run charge | every fifth run step of one move in combat mode (×4 fatigue-limiting, then ÷4 at least 1 draining) adds 1 fatigue damage; a runner without fatigue walks (`RunChargePeriod`, `RunStep`, `LifeRules.ChargeFatigue`) |
+| Run charge | every fifth run step in combat mode (×4 fatigue-limiting, then ÷4 at least 1 draining) adds 1 fatigue damage to the hero, a companion or an NPC; the count starts again with each planned segment of at most 8 tiles, a retarget counts one step more and carries it on (ARC-COMBAT-5395); a runner without fatigue walks (`RunChargePeriod`, `RunStep`, `RunSegmentTiles`, `LifeRules.ChargeFatigue`). The count is not saved |
 
 Project guard: a repeat shot that would go before frame 0 (a bow with action frame below 3, a gun with action frame 0)
 does not happen; the original would set an out-of-range frame.
@@ -91,7 +91,7 @@ incompatible version" and the next F7 overwrites it. No host kept combat mode be
   --hero human-male`), lines `ARC-COMBAT-022 right-release action=…` before its PASS line.
 - A dialog start leaves combat mode first and does not start while the hero is under attack; a map change (the cave
   transfer) leaves combat mode, as the source's teleport.
-- Running in combat mode charges one fatigue every fifth run step of a move; a hero out of fatigue walks. Native smoke:
+- Running in combat mode charges one fatigue at every fifth run step of a planned segment (8 tiles); a hero out of fatigue walks. Native smoke:
   `ARC-COMBAT-004 native-smoke combat-mode PASS` (exterior with `--hero`, after the run stage).
 
 ## Not ready

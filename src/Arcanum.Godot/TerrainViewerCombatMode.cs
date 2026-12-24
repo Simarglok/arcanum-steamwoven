@@ -23,8 +23,6 @@ public partial class TerrainViewerApp
     private bool _rightPressTaken;
     // ARC-DEV-201: the right press closed a window on a bar, so its release is no game-view release.
     private bool _rightPressPoppedWindow;
-    // ARC-DEV-147: the run charges the session took (a smoke counts them: the fatigue recovers on the session clock, which the held stick's table walk now ticks).
-    private protected int _combatRunCharges;
     private (GameSessionOwner Session, long Revision, string Text)? _combatModeStatus;
 
     private protected bool CombatModeActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
@@ -62,9 +60,6 @@ public partial class TerrainViewerApp
 
     private void LeaveCombatModeForWorldMap() => HeroCombat.LeaveForWorldMap();
 
-    /// <summary>A new move starts its run counter at 0 (the source counts per move goal).</summary>
-    private void ResetCombatRunSteps() => HeroCombat.ResetRunSteps();
-
     /// <summary>The gait a step starts with: a hero out of fatigue walks (the source's step cost), and a concealed hero runs only
     /// as a master of prowling (ARC-SKILLS-008).</summary>
     // ARC-WORLD-087: from encumbrance level 4 the hero walks too (ledger WE9); under the Original rules a run that has begun runs on (ARC-WORLD-5393, VG6).
@@ -75,7 +70,7 @@ public partial class TerrainViewerApp
 
     private int? HeroFatigue() => _areaSession?.QueryHeroLife()?.Status.Fatigue;
 
-    private void ObserveCombatRunSteps(GridAdvance advance) => _combatRunCharges += HeroCombat.ObserveRunSteps(advance);
+    private void ObserveCombatRunSteps(GridAdvance advance) => HeroCombat.ObserveRunSteps(advance);
 
     /// <summary>The hero leaves combat mode with a map change (the source's teleport).</summary>
     private protected void LeaveCombatModeForMapChange() => HeroCombat.LeaveForMapChange();
