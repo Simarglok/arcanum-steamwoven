@@ -559,7 +559,7 @@ public static partial class AiExecutorRules
         // The node answers false: goal 5 ends its run, goal 61 goes back to goal 8 (a melee attack's to goal 18), which tests the range again; goal 80, a ranged attack's walk, ends the run (AP5).
         if (goal.Target is { } target && world.AttackRanged(target))
         {
-            world.AttackEnds(target, AiExecutorReason.AttackBlocked);
+            world.AttackEnds(target, AiExecutorReason.StepBlocked); // no notice: the original says nothing
             return End(AiExecutorReason.StepBlocked);
         }
         return BlockedWalk(goal, state, unpaid: !paid || world.Down || world.ActionPoints <= 0) with { Delay = 1 };
