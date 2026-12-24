@@ -134,9 +134,26 @@ public sealed class DialogInsultLineTests
         Assert.AreEqual("1000 rce_m2m costs %d", conversation.NpcLine!.Text);
     }
 
-    private sealed class KillOnSight : IDialogHostilePort
+    [TestMethod]
+    public void A_npc_hostile_at_the_start_speaks_the_race_line_in_place_of_its_first_node()
     {
-        public bool Hostile(DialogHostileQuery query) => true;
+        // ARC-AI-5477 (0x412FD0, ledger DR2): 0x4185F0 with 1000 and state 4, before the node walk.
+        var rig = new Rig();
+        var conversation = DialogConversation.Start(Read(Nodes("?", reply: "{11}{Go.}{}{1}{}{20}{}")),
+            new DialogConversationRequest(new DialogNodeId(10),
+                new DialogParticipants(new DialogId(700), new DialogParticipantId(800), new DialogParticipantId(900)),
+                new DialogScriptLine(5), new DialogPcFacts(DialogPcGender.Male, 8, false, 0), new DialogSpeakerNames("Ada", "Bram")),
+            new DialogConversationPorts(rig.Ports, rig.Ports, Owner(), rig.World, Greeting: rig.Greeter, Hostile: new KillOnSight(calmAsks: 0)));
+        Assert.AreEqual(new DialogConversationEnd(DialogEndKind.HostileRefusal, null), conversation.End);
+        Assert.AreEqual("1000 rce_m2m costs %d", conversation.NpcLine!.Text);
+        Assert.AreEqual(0, conversation.Options.Count);
+    }
+
+    // Calm for the first asks (the start of the talk), hostile after them.
+    private sealed class KillOnSight(int calmAsks = 1) : IDialogHostilePort
+    {
+        private int _asks;
+        public bool Hostile(DialogHostileQuery query) => _asks++ >= calmAsks;
     }
 
     [TestMethod]
