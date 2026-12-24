@@ -1868,3 +1868,12 @@ Travel with at least two followers.
 | 2 | Point at an arrow and hold it pressed. | The arrow lights up under the pointer and goes in while pressed. | open |
 | 3 | Tell one follower to wait and open its sheet, or travel with one follower only. | The sheet has no arrows. | open |
 | 4 | Turn the HD interface off and repeat step 1. | The same with the original's arrows. | open |
+
+## ARC-AI-5477 — a talk with an NPC hostile on sight (2026-12-24)
+
+Start a human, elf, half-elf, half-orc or half-ogre hero without the thieves' reputation (1001).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | In the Thieves Cave click the NPC that gives the cave's quest before the fight starts. | A short hostile line floats over the NPC, no dialog window opens, and the NPC attacks by itself. | open |
+| 2 | Do the same with a dwarf, gnome or halfling hero. | The dialog window opens as before. | open |

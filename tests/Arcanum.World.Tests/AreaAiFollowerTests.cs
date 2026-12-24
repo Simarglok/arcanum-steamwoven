@@ -270,6 +270,24 @@ public sealed class AreaAiFollowerTests
         Assert.IsFalse(scene.Host.HostileToHero(scene.Enemy), "a dead NPC is not asked");
     }
 
+    [TestMethod]
+    public void A_npc_that_surrendered_to_the_hero_still_opens_its_dialog()
+    {
+        // ARC-AI-5477 (0x412FD0 → 0x4AE120, ledger DSH5): kill-on-sight answers no before any reason when the NPC has surrendered to the candidate (an NPC of the Pit talks only then).
+        var scene = Open();
+        using var f = AreaReactionConversationTests.Fixture.Create("{1}{Well?}{}{}{}{}{}" + "{2}{Go on.}{}{1}{}{0}{}");
+        f.Host.NpcHostile = _ => scene.Host.HostileToHero(scene.Enemy);
+        Assert.AreEqual(Arcanum.Scripting.Dialog.DialogEndKind.HostileRefusal, f.Host.Begin(f.Speaker).Conversation!.End?.Kind, "hostile before the surrender");
+        Assert.IsTrue(f.Host.EndReaction());
+        var set = scene.Session.SetDangerState(scene.Session.Version, new SessionDangerRequest { Entity = scene.Enemy, State = DangerState.Surrender, Target = SessionCombatant.Hero });
+        Assert.AreEqual(DangerState.Surrender, scene.Session.QueryDanger(scene.Enemy).State, $"setup: {set.Disposition} {set.Failure}");
+        var talk = f.Host.Begin(f.Speaker).Conversation!;
+        Assert.IsNull(talk.End);
+        Assert.AreEqual("Well?", talk.NpcLine!.Text);
+        Assert.AreEqual(1, talk.Options.Count);
+        Assert.IsTrue(f.Host.EndReaction());
+    }
+
     // ARC-AI-5461 (0x45D110, 0x4C21E0): 1001 makes the hero a member of faction 6 and lifts the reaction, so only the kill-on-sight flag can turn an NPC on the hero; 1002 grants nothing.
     private static readonly Arcanum.Simulation.Reputation.ReputationCatalog Membership =
         Arcanum.Simulation.Reputation.ReputationCatalog.Create([new(1001, [0, 6, 0], [new(100, 0, 0)]), new(1002, [], [new(100, 0, 0)])])!;

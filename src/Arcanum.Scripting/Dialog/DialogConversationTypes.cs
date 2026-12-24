@@ -450,7 +450,7 @@ public readonly record struct DialogHostileQuery(DialogParticipantId Npc, Dialog
 
 /// <summary>
 /// Hostility seam (ARC-DEV-193): the check the original's reply step runs after a picked reply's action string returned 1 and before the
-/// reply's transition (0x413130, ledger HR1–HR3). The owner answers whether the NPC is alive and kill-on-sight toward the PC now (0x45D8D0,
+/// reply's transition (0x413130, ledger HR1–HR3); the dialog start asks it before the first node (0x412FD0, ledger DSH1, ARC-AI-5477). The owner answers whether the NPC is alive and kill-on-sight toward the PC now (0x45D8D0,
 /// 0x4AE120, the will-kos script included). A thrown exception fails the conversation (<see cref="DialogConversationFailureKind.QueryException"/>).
 /// Without the port the check is not made (as before).
 /// </summary>
@@ -882,7 +882,7 @@ public enum DialogEndKind
     Insulted,
     /// <summary>ARC-DEV-193: after the reply's action the NPC turned hostile toward the PC (alive and kill-on-sight, 0x413130, ledger HR1–HR3), so
     /// it answered with its race line 1000 (ARC-SCRIPT-1505, with the greeting port) and ended the talk, as after FL: the reply's own transition (the next node, the
-    /// exit, the barter window) did not follow and no SCR continuation follows.</summary>
+    /// exit, the barter window) did not follow and no SCR continuation follows. ARC-AI-5477: also a talk whose NPC is so at its start (0x412FD0, ledger DSH1): the first node never ran.</summary>
     HostileRefusal,
     /// <summary>ARC-TECHNOLOGY-006: SU: the dialog ended without another NPC line and the host opens the schematic window with the NPC
     /// as crafter (the original's interface-mode change ends the dialog, NC2); no SCR continuation follows and the talk does not
