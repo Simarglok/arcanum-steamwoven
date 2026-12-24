@@ -530,6 +530,7 @@ public sealed class AreaAiFollowerTests
         var human = new Arcanum.Simulation.Reaction.ReactionNpcFacts(50, CharacterRace.Human, false, false);
         Assert.AreEqual(human, new AreaConversationState(session, new(1), [npc], 50).NpcFactsFor(0), "no row");
         Assert.AreEqual(human, new AreaConversationState(session, new(1), [npc], 50, rows: [Npc(0, EnemyCell) with { EffectiveFields = [] }]).NpcFactsFor(0), "a row that does not read");
+        Assert.AreEqual(human, new AreaConversationState(session, new(1), [npc], 50, rows: [Npc(0, EnemyCell, reactionBase: 1_000_001)]).NpcFactsFor(0), "a base out of range");
         Assert.ThrowsExactly<ArgumentException>(() => new AreaConversationState(session, new(1), [npc], 50, rows: []));
     }
 
