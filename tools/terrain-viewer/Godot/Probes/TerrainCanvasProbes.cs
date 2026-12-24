@@ -18,7 +18,7 @@ internal static class TerrainCanvasProbes
     internal static (AreaDrawCommand Command, Color Light)? HeroDrawnForSelfTest(this TerrainCanvas self)
     {
         self.EnsureAreaView();
-        return self._areaItems.Take(self._areaActive).FirstOrDefault(item => item.Visible && item.Actor is not null) is { } hero ? (hero.Command, hero.Ambient) : null;
+        return self._areaItems.Take(self._areaActive).FirstOrDefault(item => item.Visible && item.Actor is not null) is { Command: { } command } hero ? (command, hero.Ambient) : null;
     }
 
     /// <summary>The ring commands drawn by the current submission (smoke seam), or null for a ring not drawn.</summary>

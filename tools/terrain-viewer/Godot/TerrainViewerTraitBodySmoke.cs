@@ -184,12 +184,13 @@ public partial class ViewerToolsApp
             void RequireBlend(int species, string pose)
             {
                 SyncAreaBodyStyles();
-                var drawn = _canvas.HeroDrawnForSelfTest();
+                var drawn = _canvas!.HeroDrawnForSelfTest();
                 Require(drawn is { } hero && hero.Command.Additive == species is 26 or 27 or 28 && (!hero.Command.Additive || hero.Command is { Unlit: true, Alpha: 255 } && hero.Light == Colors.White),
                     $"species {species} {pose}: the fire, water and air bodies are drawn additive and unlit, the earth body is not: additive={drawn?.Command.Additive} light={drawn?.Light}");
             }
-            // ARC-RENDER-5610: the capture of the blend (local, ignored): at each cell of ARC_AREA_TRAIT_PLACES ("x,y;x,y", world cells) the hero's elemental body standing and stunned, drawn opaque as before the
+            // ARC-RENDER-5610: the capture of the blend (local, ignored): at each cell of ARC_AREA_TRAIT_PLACES ("dx,dy;dx,dy", cells from the hero's place) the hero's elemental body standing and stunned, drawn opaque as before the
             // change (no body style, the one difference) and as now, from one frame. Files PREFIX-blend-SPECIES-PLACE-stand|stun-before|after.png.
+            var blendFrom = HeroPoolPlace()!.Value.Cell;
             async Task BlendShots(int species)
             {
                 if (capture is not { Length: > 0 } || System.Environment.GetEnvironmentVariable("ARC_AREA_TRAIT_PLACES") is not { Length: > 0 } listed || _worldActor.Session is not AreaGridSession at) return;
@@ -199,17 +200,17 @@ public partial class ViewerToolsApp
                 {
                     foreach (var after in new[] { false, true })
                     {
-                        if (after) { _bodyStyleStamp = null; SyncAreaBodyStyles(); } else { SyncAreaBodyStyles(); _canvas.SetAreaBodyStyles(null, null); }
+                        if (after) { _bodyStyleStamp = null; SyncAreaBodyStyles(); } else { SyncAreaBodyStyles(); _canvas!.SetAreaBodyStyles(null, null); }
                         for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                         using var image = GetViewport().GetTexture().GetImage();
                         Require(image.SavePng($"{capture}-blend-{species}-{name}-{(after ? "after" : "before")}.png") == Error.Ok, "the capture was saved");
                     }
                 }
-                var index = 0;
+                var index = 0; var from = blendFrom;
                 foreach (var cell in listed.Split(';').Select(part => part.Split(',').Select(int.Parse).ToArray()))
                 {
                     var runtime = new AreaMapRuntime(area.Snapshot, at.Snapshot, at.Chart);
-                    AreaSmokePlace(runtime, AreaSmokeStandable(runtime, new(checked((int)(cell[0] - at.Chart.OriginX)), checked((int)(cell[1] - at.Chart.OriginY))), 2));
+                    AreaSmokePlace(runtime, AreaSmokeStandable(runtime, new(checked((int)(from.X + cell[0] - at.Chart.OriginX)), checked((int)(from.Y + cell[1] - at.Chart.OriginY))), 2));
                     PublishWorldSelection(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
                     await Settle(4);
                     await Pair($"{index}-stand");

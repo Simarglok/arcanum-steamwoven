@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 // body the data hides or shrinks; ARC-RENDER-5610: nor does it know the additive blit flag Body of Air, Fire and Water write (0x452B00). This applies the change since, by body, to the final view (the canvas drops an undrawn body, so it is not picked either).
 public partial class TerrainViewerApp
 {
-    private object? _bodyStyleStamp;
+    private protected object? _bodyStyleStamp;
     private int _bodyStyleCount;
 
     /// <summary>
