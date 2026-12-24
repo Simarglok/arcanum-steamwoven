@@ -5539,8 +5539,34 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         if (mover != Pc && Tile(Pc) == cell && !(Status(Pc)?.IsDead ?? true)) return true;
         foreach (var npc in _scene.Npcs)
-            if (npc.Entity != mover && Tile(npc.Entity) == cell && !Gone(npc.Entity) && !(Status(npc.Entity)?.IsDead ?? true)) return true;
+            if (npc.Entity != mover && Tile(npc.Entity) == cell && !Gone(npc.Entity) && !CreatedUnlisted(npc.Entity) && !(Status(npc.Entity)?.IsDead ?? true)) return true;
         return _scene.Companions?.Invoke().Any(c => c.Cell == cell && c.Entity != mover) == true;
+    }
+
+    // ARC-MAGIC-5584: a created critter that is destroyed or switched off; false for every other critter.
+    private bool CreatedUnlisted(string entity) => _created.Contains(entity) && _npcs.TryGetValue(entity, out var npc) && AreaCreatedCritters.Gone(_session, _scene.RuntimeMap, entity, npc.Row);
+
+    /// <summary>ARC-WORLD-4594, ARC-MAGIC-5584: whether a critter of this host holds no cell now: dead, switched off or destroyed, a created one included.</summary>
+    public bool HoldsNoCell(string entity) => MoverDead(entity) || Gone(entity) || CreatedUnlisted(entity);
+
+    private (AreaAiScene Scene, GameSessionVersion Session, long Movers, IReadOnlyList<AreaAiNpc> Value)? _createdStanding;
+
+    /// <summary>
+    /// ARC-MAGIC-5584 (ledger CPB1): the created critters that stand on their creation cell (<see cref="AreaAiNpc.Origin"/>) without a mover and hold it, as the original's tile list holds a
+    /// critter from its creation on. The map data has no blocker for them, and from the first step on <see cref="Movers"/> holds their cells, so each is held once. The created critters alone are walked, and only when the
+    /// session, the movers or the host's roster changed since the last call; an unchanged list keeps its instance.
+    /// </summary>
+    public IReadOnlyList<AreaAiNpc> CreatedStanding()
+    {
+        if (_created.Count == 0) return [];
+        var session = _session.Version;
+        if (_createdStanding is { } known && ReferenceEquals(known.Scene, _scene) && known.Session == session && known.Movers == Movers.Version) return known.Value;
+        var list = new List<AreaAiNpc>();
+        foreach (var entity in _created)
+            if (Movers.Of(entity) is null && _npcs.TryGetValue(entity, out var npc) && !HoldsNoCell(entity)) list.Add(npc);
+        var value = _createdStanding is { } before && before.Value.SequenceEqual(list) ? before.Value : list;
+        _createdStanding = (_scene, session, Movers.Version, value);
+        return value;
     }
 
     /// <summary>ARC-AI-4617: how many planner overlays the host built since it was built (one per route plan or step question while what the
@@ -5580,7 +5606,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // ARC-WORLD-4594, ARC-WORLD-1474: a dead, switched-off or destroyed mover holds no cell (each is a session write, so OccupancyOnce's session stamp
         // builds this again).
         foreach (var other in Movers.All)
-            if (other.Entity != mover && other.Entity != target && !MoverDead(other.Entity) && !Gone(other.Entity)) held.AddRange(new[] { other.Cell }.Concat(other.From is { } f ? [f] : []).Select(ToChart));
+            if (other.Entity != mover && other.Entity != target && !HoldsNoCell(other.Entity)) held.AddRange(new[] { other.Cell }.Concat(other.From is { } f ? [f] : []).Select(ToChart));
         foreach (var (entity, key, cell) in companions)
         {
             moved.Add(key);
@@ -5590,6 +5616,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // ARC-WORLD-1436: an NPC switched on from the map data's off flag stands where the data has it and holds that cell (the T0 evidence lists none for it).
         foreach (var (_, entity, world) in _scene.SwitchedOn?.Invoke() ?? [])
             if (entity != mover && entity != target && _npcs.ContainsKey(entity) && !Movers.IsMoved(entity) && !Gone(entity) && !MoverDead(entity)) held.Add(ToChart(world));
+        // ARC-MAGIC-5584: a created critter that has not moved holds its creation cell; one in the party is the group's, above.
+        foreach (var made in CreatedStanding())
+            if (made.Entity != mover && made.Entity != target && !companions.Any(c => c.Entity == made.Entity)) held.Add(ToChart(made.Origin));
         var occupancy = new AreaOccupancy(moved, held).WithPieces(Pieces());
         return _scene.Removed?.Invoke() is { Count: > 0 } removed ? occupancy.WithRemoved(removed) : occupancy;
     }

@@ -183,7 +183,7 @@ public static class AreaLineOfFireNow
                 var made = npc.Entity.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal);
                 if (!made && !ai.Movers.IsMoved(npc.Entity)) continue;
                 if (led?.Contains(npc.Entity) == true) continue;
-                if (made && (AreaUseScriptHost.Destroyed(owner, map, npc.Entity) || AreaUseScriptHost.NpcOff(owner, map, npc.Entity, AreaLineOfFire.Flags(npc.Row, AreaLineOfFire.ObjectFlagsSlot)))) continue;
+                if (made && AreaCreatedCritters.Gone(owner, map, npc.Entity, npc.Row)) continue;
                 live.Add(new(ai.Movers.CellOf(npc.Entity, npc.Origin), npc.Row));
             }
         var gone = targets?.Gone(owner) ?? new HashSet<AreaObjectKey>();

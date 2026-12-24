@@ -45,13 +45,10 @@ public static class AreaRoundScan
         if (ai is null || map is not null && map.RuntimeMap != ai.Scene.RuntimeMap) return [];
         foreach (var npc in ai.Scene.Npcs)
             if (SessionCreatedObject.Number(npc.Entity, SessionCreatedObject.CritterPrefix) is { } number && !party.ContainsKey(npc.Entity) && group?.Absent.Contains(npc.Row.Key) != true
-                && !Gone(ai.Session, ai.Scene.RuntimeMap, npc.Entity, AreaLineOfFire.Flags(npc.Row, AreaLineOfFire.ObjectFlagsSlot)))
+                && !AreaCreatedCritters.Gone(ai.Session, ai.Scene.RuntimeMap, npc.Entity, npc.Row))
                 created.Add((number, new(SessionCombatant.Critter(npc.Entity), ai.Movers.CellOf(npc.Entity, npc.Origin), entries.Of(npc.Entity), null)));
         return [.. created.OrderByDescending(c => c.Number).Select(c => c.Critter)];
     }
-
-    private static bool Gone(GameSessionOwner session, int map, string created, long flags) =>
-        AreaUseScriptHost.Destroyed(session, map, created) || AreaUseScriptHost.NpcOff(session, map, created, flags);
 
     /// <summary>The companions of the shown map at their live world cells.</summary>
     public static IEnumerable<(string Entity, CellCoord World, AreaObjectKey Key)> Companions(AreaGridSession grid, AreaCompanionGroup? group)
@@ -76,7 +73,7 @@ public static class AreaRoundScan
         if (map is not null && map.TryGetRow(entity, out var row) && removed(row.Key)) return null;
         // ARC-MAGIC-5586: a created critter has no map row, so the session is asked; the resolver may hold it until its next sync.
         if (SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter
-            && (session.QueryCreatedObject(entity) is not { } made || Gone(session, made.Map.RuntimeMap, entity, fields.Object.Flags))) return null;
+            && (session.QueryCreatedObject(entity) is not { } made || AreaCreatedCritters.Gone(session, made.Map.RuntimeMap, entity, fields.Object.Flags))) return null;
         var state = session.QueryLife(combat.Target).View?.Record.State ?? combat.Loaded;
         return AreaCombatWorld.Facts(combat, fields, state);
     }
