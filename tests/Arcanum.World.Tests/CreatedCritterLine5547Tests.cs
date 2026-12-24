@@ -22,7 +22,7 @@ public sealed class CreatedCritterLine5547Tests
         row with { EffectiveFields = [.. row.EffectiveFields.Select(f => f.Slot == FlagsSlot ? f with { Number = flags } : f)] };
 
     /// <summary>One map with a hero grid, its AI host and the critters the session created on it.</summary>
-    private sealed class World : IDisposable
+    internal sealed class World : IDisposable
     {
         private readonly AreaAiHostRebindTests.Fixture _f = AreaAiHostRebindTests.Open();
         private readonly AreaCreatedCritters _created;
@@ -46,6 +46,8 @@ public sealed class CreatedCritterLine5547Tests
             Sync();
             return made.Object?.Entity ?? throw new AssertFailedException($"made {made.Failure}");
         }
+        public AreaObjectRecord Row(string entity) => Host.Scene.Npcs.Single(n => n.Entity == entity).Row;
+        public CellCoord Cell(string entity) => Host.Movers.CellOf(entity, Host.Scene.Npcs.Single(n => n.Entity == entity).Origin);
         public void Sync() { _f.Inventory.Resolver.SetCreated(_created.Maps(new(Map))); Host.SyncCreated(_created.Npcs(new(Map))); }
         public void Step(string entity, CellCoord to)
         {

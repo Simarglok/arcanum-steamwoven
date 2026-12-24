@@ -135,6 +135,14 @@ public sealed class AreaLineOfFire : ILineOfFireMap<AreaObjectRecord>
                 if (!_gone(row)) yield return Met(row);
     }
 
+    /// <summary>ARC-MAGIC-5585 (ledger PF6): the living critters the session created that stand on the tile now, one in the party included (the caller lists the party itself).</summary>
+    internal IEnumerable<AreaObjectRecord> LivingCreatedCritters(CellCoord tile)
+    {
+        if (!_live.TryGetValue(tile, out var live)) yield break;
+        foreach (var row in live)
+            if (row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source && !_dead(row)) yield return row;
+    }
+
     private LineOfFireObject<AreaObjectRecord> Met(AreaObjectRecord row) => new(row, row.Type is PcType or NpcType && _dead(row), Flags(row, ObjectFlagsSlot));
 
     private static uint? Art(AreaObjectRecord row) =>
