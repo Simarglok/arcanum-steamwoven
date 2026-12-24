@@ -79,6 +79,7 @@ The same steps, but nothing is written into the player's places, so a task may r
   `artifacts/` is refused);
 - the app's user folder is `Arcanum Steamwoven Candidate`, and the smoke's map cache is in the temporary folder (`ARC_MAP_CACHE_DIR`: without
   it the client writes `map-cache/` of `Arcanum Steamwoven Game` whatever its user folder is, so set it for a start by hand too);
+- `--ref` is read in the worktree the command runs from, so `HEAD` is the task's own commit (committed files only);
 - the kit step does not run, the run waits its turn in the queue, and it holds while the owner plays (exit 119).
 
 Remove FOLDER and `~/Library/Application Support/Arcanum Steamwoven Candidate` when the check is done.

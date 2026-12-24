@@ -709,6 +709,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.candidate:
             output = candidate_output(args.candidate, root)
             platform = replace(platform, user_folder=CANDIDATE_USER_FOLDER, candidate=True)
+            root = ROOT  # --ref is the caller's: HEAD is this worktree's commit, not the main checkout's
         package(platform, root=root, output=output, ref=args.ref, fetch=not args.no_fetch,
                 smoke=not args.no_smoke, keep_work=args.keep_work, map_smoke=args.map_smoke, hold_while_playing=args.hold_while_playing or args.candidate is not None)
     except PackageHeld as held:

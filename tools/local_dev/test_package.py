@@ -47,6 +47,7 @@ class PackageTests(unittest.TestCase):
         self.entitlements = ('Executable=/x\n<?xml version="1.0"?><plist><dict><key>com.apple.security.cs.allow-jit</key><true/>'
                              '<key>com.apple.security.get-task-allow</key><true/></dict></plist>\n')
         self.runtimes = {"macos_arm64": "10.0.16", "macos_x86_64": "10.0.16", "windows_x86_64": "10.0.16"}
+        self.worktree: Path | None = None  # where a candidate run is called from (None: the main checkout)
         self.lost: tuple[str, str] | None = None  # (architecture, file) the export loses
         self.windows = {"machine": 0x8664, "subsystem": 2, "name": package.PLAYER_NAME, "description": "Arcanum Steamwoven alpha",
                         "pack": b"GDPC", "feature": package.FEATURE, "assemblies": package.WINDOWS_ASSEMBLIES, "data": 1}
@@ -268,7 +269,7 @@ class PackageTests(unittest.TestCase):
             return real(*arguments, **{**options, "runner": self.runner, "base": self.base})
         with mock.patch.object(package, "game_folder", return_value=self.root), mock.patch.object(package, "package", side_effect=build), \
                 mock.patch.object(package, "main_checkout", return_value=self.repo), mock.patch("sys.stderr", io.StringIO()) as self.errors, \
-                mock.patch.object(package.signal, "signal"), mock.patch.object(focus_guard, "supported", return_value=False):
+                mock.patch.object(package, "ROOT", self.worktree or self.repo), mock.patch.object(package.signal, "signal"), mock.patch.object(focus_guard, "supported", return_value=False):
             return package.main([platform, "--ref", "HEAD", "--no-fetch", "--candidate", str(folder)])
 
     def test_a_candidate_build_writes_nothing_into_the_players_places(self) -> None:  # ARC-DEV-3856
@@ -296,6 +297,16 @@ class PackageTests(unittest.TestCase):
                          ["artifacts/packages/macos/Arcanum Steamwoven.app/marker"])
         with mock.patch.object(package, "owner_playing", return_value="game running"):
             self.assertEqual(self.run_candidate(self.root / "scratch"), package.HELD_EXIT)
+
+    def test_the_ref_of_a_candidate_is_read_in_the_callers_worktree(self) -> None:  # ARC-DEV-3856
+        self.commit_viewer_files()
+        self.worktree = self.root / "lane"
+        for arguments in (["worktree", "add", "-q", "--detach", str(self.worktree)],
+                          ["-C", str(self.worktree), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "lane", "--allow-empty"]):
+            subprocess.run(["git", *arguments], cwd=self.repo, check=True, capture_output=True)
+        lane = subprocess.check_output(["git", "-C", str(self.worktree), "rev-parse", "HEAD"], text=True).strip()
+        self.assertEqual(self.run_candidate(self.root / "scratch", "win"), 0, self.errors.getvalue())
+        self.assertIn(f"commit {lane}\n", (self.root / "scratch" / "windows" / "BUILD.txt").read_text())
 
     def test_a_candidate_folder_in_or_around_the_players_builds_is_refused(self) -> None:  # ARC-DEV-3856
         packages = self.repo / "artifacts" / "packages"
