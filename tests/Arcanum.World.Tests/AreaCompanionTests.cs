@@ -302,6 +302,12 @@ public sealed class AreaCompanionTests
         Assert.AreEqual(GameSessionFailure.None, group.Record(session));
         Assert.AreEqual((20, -10), session.QueryNpcOffset(companion.Entity));
         Assert.AreEqual((20, -10), Build(5).Companions.Single().Rest, "a group built again (a load)");
+        // One that died there is drawn by the fallen body, at the same place as the group drew it.
+        var stands = new CellCoord((int)AreaGridSession.ChartOriginX + 6, (int)AreaGridSession.ChartOriginY + 1);
+        var fallen = AreaCompanionBodies.PlacedBody(template, AreaChart.Exterior, stands, session.QueryNpcOffset(companion.Entity))!.Value.Command;
+        var moving = group.Commands().Single(c => c.Identity == template.Key);
+        Assert.AreEqual((moving.Destination, moving.FirstRank, moving.SecondRank, moving.StepOffsetX, moving.StepOffsetY), (fallen.Destination, fallen.FirstRank, fallen.SecondRank, fallen.StepOffsetX, fallen.StepOffsetY));
+        Assert.AreEqual(before, AreaCompanionBodies.PlacedBody(template, AreaChart.Exterior, stands)!.Value.Command.Destination, "without an offset on the centre");
         followers.Centre(companion.Entity);
         Assert.AreEqual(GameSessionFailure.None, group.Record(session));
         Assert.IsNull(session.QueryNpcOffset(companion.Entity));

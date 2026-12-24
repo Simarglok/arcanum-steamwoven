@@ -27,9 +27,9 @@ public sealed class AreaKnockbackInterruptedTests
         public string Npc => Scene.Npc;
         public AreaAiHost Host => Scene.Host;
 
-        public Fixture(Func<CellCoord, bool>? wall = null)
+        public Fixture(Func<CellCoord, bool>? wall = null, bool companion = false)
         {
-            Scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1)), wall: wall);
+            Scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1)), wall: wall, companion: companion, led: companion);
             Pushes = new(Session, new AreaAiKnockbackBodies(() => Host), (_, end) => Ends.Add(end), Host.RunEndNodes);
             Host.KnockbackEnds = Pushes.EndNodes;
             Step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => Host), null, null, () => Pushes) };
@@ -97,6 +97,21 @@ public sealed class AreaKnockbackInterruptedTests
         Assert.AreEqual((tile, offset), (f.Host.Tile(f.Npc), f.Rest));
         Assert.AreEqual(offset, f.Session.QueryNpcOffset(f.Npc), "saved with the place");
         Assert.AreEqual(next, f.Goal);
+    }
+
+    // The followers' own host keeps it (AreaCompanionTests.ACompanionKeepsTheOffsetOfAnInterruptedPush).
+    [TestMethod]
+    [DataRow("stun")]
+    [DataRow("knock-down")]
+    [DataRow("death")]
+    public void A_companions_cut_slide_hands_its_followers_host_the_offset_once(string how)
+    {
+        using var f = new Fixture(companion: true);
+        var offset = f.HalfWay();
+        Interrupt(f, how);
+        f.Run(() => f.Pushes.Count == 0, 60);
+        Assert.AreEqual(KnockbackOutcome.Interrupted, f.Ends.Single().Outcome);
+        Assert.AreEqual((f.Npc, offset), f.Scene.Walks.LeftOffCentre.Single());
     }
 
     [TestMethod]

@@ -1147,7 +1147,7 @@ public partial class TerrainViewerApp
             var entity = template.Entity;
             if (template.Created || GroupHolds(entity) || AreaUseScriptHost.Destroyed(session, CurrentAreaMap, entity) || shown.TryGetRow(entity, out _) || _inventoryHost.AddedRow(entity) is null) continue;
             if (session.QueryMapChange(new(CurrentAreaMap), AreaCompanionPlacement.Key(entity)) is not { } value || AreaCompanionPlacement.Decode(value) is not { } placed) continue;
-            if (AreaCompanionBodies.PlacedBody(template, area.Plan.Chart, placed.World) is { } body) yield return new(entity, template, body.Command, body.Visual);
+            if (AreaCompanionBodies.PlacedBody(template, area.Plan.Chart, placed.World, session.QueryNpcOffset(entity)) is { } body) yield return new(entity, template, body.Command, body.Visual);
         }
     }
 

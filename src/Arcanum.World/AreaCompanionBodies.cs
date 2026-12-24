@@ -72,17 +72,25 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
     /// <summary>
     /// ARC-SCRIPT-4864: the stand body of <paramref name="template"/> moved from its home cell to <paramref name="world"/> on <paramref name="chart"/>, by the shift the companion group gives a moving body
     /// (<see cref="AreaCompanionGroup.Commands"/>: charts share one projection), with the visual it draws; null for a template without a drawn body.
+    /// ARC-RENDER-5551: <paramref name="rest"/> is the pixel offset recorded for it (a push cut by its death leaves one); null draws it at its map data's.
     /// </summary>
-    public static (AreaDrawCommand Command, AreaVisualRecord Visual)? PlacedBody(AreaCompanionTemplate template, AreaChart chart, CellCoord world)
+    public static (AreaDrawCommand Command, AreaVisualRecord Visual)? PlacedBody(AreaCompanionTemplate template, AreaChart chart, CellCoord world, (int X, int Y)? rest = null)
     {
         ArgumentNullException.ThrowIfNull(template); ArgumentNullException.ThrowIfNull(chart);
         if (template.Commands.FirstOrDefault(c => c.Identity == template.Key) is not { } command || !template.Visuals.TryGetValue(command.Visual, out var visual)) return null;
         var at = chart.ToChart(new AreaStepCell(world.X, world.Y));
         double du = at.X - template.HomeOrigin.X, dv = at.Y - template.HomeOrigin.Y;
         int px = (int)Math.Round(40 * (dv - du), MidpointRounding.AwayFromZero), py = (int)Math.Round(20 * (du + dv), MidpointRounding.AwayFromZero);
+        var mapOffset = new AreaAiNpc(template.Entity, template.Speaker.Row, default).MapOffset;
+        var (dropX, dropY) = rest is { } kept ? (kept.X - mapOffset.X, kept.Y - mapOffset.Y) : (0, 0);
+        if (rest is { } off && (dropX, dropY) != (0, 0))
+        {
+            var (first, second) = AreaScenePlan.SameCellRanks(off.X, off.Y);
+            command = command with { FirstRank = first, SecondRank = second, StepOffsetX = dropX, StepOffsetY = dropY };
+        }
         return (command with
         {
-            Destination = new TerrainRect(checked(command.Destination.X + px), checked(command.Destination.Y + py), command.Destination.Width, command.Destination.Height),
+            Destination = new TerrainRect(checked(command.Destination.X + px + dropX), checked(command.Destination.Y + py + dropY), command.Destination.Width, command.Destination.Height),
             MapX = world.X, MapY = world.Y,
         }, visual);
     }
