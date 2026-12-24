@@ -2500,6 +2500,29 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return began && TrapMetOn(id, next);
     }
 
+    /// <summary>
+    /// ARC-COMBAT-5395 (0x430FC0), <see cref="IAiGoalWorld.CountRunStep"/>: the runner's own combat mode decides (in a round or not) and its critter flags give the period; every NPC and companion alike. The charge is the
+    /// session's plain fatigue write, whose knock-out starts the fall and ends the walk.
+    /// </summary>
+    public int CountRunStep(string id, int count, bool replan)
+    {
+        if (id == Pc || !replan && _startedStep != id || !InCombatMode(id) || RawBuild(id) is not { } build) return count;
+        (count, var charge) = RealTimeCombatRules.RunStep(count, RunChargePeriod(_session, id, Fields(id)?.Critter?.Flags ?? 0, Fields(id)?.Critter?.Flags2 ?? 0));
+        if (charge) _session.ChargeCombatRun(_session.Version, build.Target);
+        return count;
+    }
+
+    // Critter flags 0x80000000 (fatigue-limiting) and flags2 0x8 (fatigue-draining).
+    private const uint FatigueLimitingCritter = 0x8000_0000, FatigueDrainingCritter2 = 0x8;
+
+    /// <summary>ARC-COMBAT-5395 (0x430FC0): the run steps per fatigue damage of <paramref name="id"/>, its critter flags as the session left them over its data's (the hero's data is not held: none).</summary>
+    internal static int RunChargePeriod(GameSessionOwner session, string id, uint dataFlags, uint dataFlags2)
+    {
+        var written = session.QueryObjectFlags(id);
+        return RealTimeCombatRules.RunChargePeriod((unchecked((uint)written.Critter(unchecked((int)dataFlags))) & FatigueLimitingCritter) != 0,
+            (unchecked((uint)written.Critter2(unchecked((int)dataFlags2))) & FatigueDrainingCritter2) != 0);
+    }
+
     // The walker whose step <see cref="BeginStep"/> just began (null: none began).
     private string? _startedStep;
 

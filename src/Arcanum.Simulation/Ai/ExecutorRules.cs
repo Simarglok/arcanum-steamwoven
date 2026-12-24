@@ -651,15 +651,18 @@ public static partial class AiExecutorRules
         // drops the rest of the segment and pops to the plan goal (3, 4, 7, 55), which plans again from the tile the walker stands on. No wait. The charge is read in F1 only (ledger RW1).
         if (goal.Goal == GoalType.AttemptMove && (pathFlags & GoalPathFlags.Replan) != 0)
         {
+            if (!CountRetarget(owner, goal, frames, flags, world, handOver: true)) return new(Move.Kill);
             var replanCost = TurnBasedRules.StepCost(Running(world, owner, flags), world.Mover(owner).Fatigue);
             if (!Check(world, owner, replanCost)) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
             Consume(world, owner, replanCost);
             return new(Move.Pop, PathFlags: pathFlags & ~GoalPathFlags.Replan);
         }
-        if (goal.Goal == GoalType.MeleeApproach && target is not null && world.Tile(target) != goal.PlannedTargetTile) return new(Move.Pop);
+        // ARC-COMBAT-5395: the approaches' own retarget (0x4254C0, 0x425590) counts a run step too; goal 61 hands the count to its parent, goal 80 pops that parent as well, so its count is lost.
+        if (goal.Goal == GoalType.MeleeApproach && target is not null && world.Tile(target) != goal.PlannedTargetTile)
+            return CountRetarget(owner, goal, frames, flags, world, handOver: true) ? new(Move.Pop) : new(Move.Kill);
         if (goal.Goal == GoalType.RangedApproach && target is not null)
         {
-            if (world.Tile(target) != goal.PlannedTargetTile) return new(Move.PopTwo);
+            if (world.Tile(target) != goal.PlannedTargetTile) return CountRetarget(owner, goal, frames, flags, world, handOver: false) ? new(Move.PopTwo) : new(Move.Kill);
             var reach = world.Reach(owner, target);
             if (RangedApproachStops(world.AttackFacts(owner, target), reach, profile))
             {
@@ -700,14 +703,31 @@ public static partial class AiExecutorRules
         // resuming at node 1 when 12 pops; the push comes back after 50 ms.
         if (world.ClosedDoorOn(owner, next, scripted) is { } door) return new(Move.Push, Frame: OpenDoorFrame(door), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
         var mover = world.Mover(owner);
+        // ARC-COMBAT-5395 (0x42EDC0, 0x430FC0): a runner out of fatigue walks and its run loses the run flag, so it walks on after it recovers.
+        if (mover.Fatigue < 1) flags &= ~GoalRunFlags.Running;
         var running = Running(world, owner, flags);
         var cost = TurnBasedRules.StepCost(running, mover.Fatigue);
         if (!Check(world, owner, cost)) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
         Consume(world, owner, cost);
         var ms = lastOfPath || flight ? world.BeginStep(owner, next, running) : world.BeginCritterUntestedStep(owner, next, running, scripted);
+        var count = running ? world.CountRunStep(owner, goal.RunSteps, replan: false) : goal.RunSteps;
         // ARC-WORLD-1469 (TT9): a trap object on the tile the step started onto is met at once; a spotted or fired trap ends the walk on that tile (the original's path index := its length).
         var trapped = world.StepMeetsTrap(owner, next);
-        return new(Move.Next, 1, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = trapped ? goal.Path.Length : goal.PathIndex + 1 });
+        return new(Move.Next, 1, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = trapped ? goal.Path.Length : goal.PathIndex + 1, RunSteps = count }, Flags: flags);
+    }
+
+    // ARC-COMBAT-5395: a retarget's extra run step. The nodes 0x425430 (goal 5) and 0x4254C0 (goal 61) write the count into the parent frame, so the new path goes on from it. False when the charge knocked the runner
+    // out: its runs are over, so no node goes on.
+    private static bool CountRetarget(string owner, GoalFrame goal, ImmutableArray<GoalFrame>.Builder frames, GoalRunFlags flags, IAiGoalWorld world, bool handOver)
+    {
+        var count = goal.RunSteps;
+        if (Running(world, owner, flags) && world.Mover(owner).Fatigue >= 1)
+        {
+            count = world.CountRunStep(owner, count, replan: true);
+            if (world.Mover(owner).CannotTurn) return false;
+        }
+        if (handOver && frames.Count > 1) frames[^2] = frames[^2] with { RunSteps = count };
+        return true;
     }
 
     // ---- the flight (goals 25, 52) ----
@@ -863,7 +883,7 @@ public static partial class AiExecutorRules
     }
 
     private static GoalFrame Child(GoalType goal, GoalFrame parent) =>
-        new(goal, parent.Target, parent.Tile, parent.Range, parent.Sound) { Item = parent.Item, Skill = parent.Skill, SpellRun = parent.SpellRun };
+        new(goal, parent.Target, parent.Tile, parent.Range, parent.Sound) { Item = parent.Item, Skill = parent.Skill, SpellRun = parent.SpellRun, RunSteps = parent.RunSteps };
 
     private static bool Within(IAiGoalWorld world, string owner, string? target, int range) =>
         target is not null && world.Tile(target) is { } there && world.Tile(owner) is { } at && Distance(at, there) <= range;

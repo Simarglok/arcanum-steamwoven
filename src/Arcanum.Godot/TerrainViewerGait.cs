@@ -47,16 +47,14 @@ public partial class TerrainViewerApp
         SetWorldGait(_areaSession?.QueryHeroCarry() is not { CanRun: false } || HeroRunsHost()?.MainRunFlagged == true ? MovementGait.Run : MovementGait.Walk, "object approach");
 
     /// <summary>The stick (a project input): the default gait, without Ctrl.</summary>
-    private void SetStickGait() => SetWorldGait(EffectiveAlwaysRun(false) ? MovementGait.Run : MovementGait.Walk, "stick", newMove: !_stickHeld);
+    private void SetStickGait() => SetWorldGait(EffectiveAlwaysRun(false) ? MovementGait.Run : MovementGait.Walk, "stick");
 
-    // ARC-COMBAT-004: the stick is set every frame it is held; only its press starts a new move (the run counter's goal).
     private protected bool _stickHeld;
 
-    private void SetWorldGait(MovementGait gait, string origin, bool newMove = true)
+    private void SetWorldGait(MovementGait gait, string origin)
     {
         if (_worldGait != gait || _gaitOrigin != origin) GD.Print($"ARC-WORLD-020 gait={gait} via={origin}");
         _worldGait = gait; _gaitOrigin = origin;
-        if (newMove) ResetCombatRunSteps();
     }
 
     /// <summary>Num Lock flips the always-run lock state on a fresh press (its original binding).</summary>

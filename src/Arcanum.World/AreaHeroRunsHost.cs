@@ -63,6 +63,10 @@ public interface IAreaHeroRunsViewer
     bool StepUnpaid => false;
     /// <summary>ARC-WORLD-4965: <see cref="IAiHeroWalkWorld.ChargeReplanStep"/>.</summary>
     bool ChargeReplanStep(CellCoord at, bool running) => true;
+    /// <summary>ARC-COMBAT-5395: <see cref="IAiHeroWalkWorld.StartRunSegment"/>.</summary>
+    void StartRunSegment(int count) { }
+    /// <summary>ARC-COMBAT-5395: <see cref="IAiHeroWalkWorld.RunSteps"/>.</summary>
+    int RunSteps => 0;
     /// <summary>ARC-WORLD-3897: <see cref="BeginStep"/> for a step the original's check tests no living critter on (<see cref="IAiHeroWalkWorld.BeginCritterUntestedStep"/>); the Original rule switch gives it to pass them.</summary>
     int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) => BeginStep(from, next, running);
     /// <summary>ARC-MAGIC-5460: <see cref="BeginStep"/> for a step of a straight-line run (<see cref="IAiHeroWalkWorld.BeginTestedStep"/>).</summary>
@@ -950,6 +954,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => host._viewer.StepBlocked(from, next, lastOfSegment);
         public bool StepUnpaid => host._viewer.StepUnpaid;
         public bool ChargeReplanStep(CellCoord at, bool running) => host._viewer.ChargeReplanStep(at, running);
+        public void StartRunSegment(int count) => host._viewer.StartRunSegment(count);
+        public int RunSteps => host._viewer.RunSteps;
 
         public int BeginStep(CellCoord from, CellCoord next, bool running)
         {
