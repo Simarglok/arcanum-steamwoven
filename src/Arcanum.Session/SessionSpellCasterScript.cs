@@ -38,11 +38,12 @@ public sealed partial class SessionSpellCaster
         var check = SpellInvocationRules.Check(invocation, record.Run.Invocation, world, _owner.SpellRolls);
         if (!check.Allowed)
         {
+            PlayCheckRefusal(invocation, check);
             // ARC-MAGIC-038 (0x4564E0): the anti-teleport refusal shows message 10000 whenever the parent is the local player.
             if (check.ShowsTeleportMessage) _log.Add(new(SpellCastEventKind.Message, -1, TeleportRefusedMessage));
             return new(SpellCastAttemptOutcome.Refused);
         }
-        var started = _owner.StartSpellRun(_owner.Version, new(invocation, Free: free, Unresistable: unresistable), record.Run, world, _owner.SpellRolls);
+        var started = StartRun(new(invocation, Free: free, Unresistable: unresistable), record.Run, world);
         if (started.Disposition != GameSessionDisposition.Changed || started.Creation?.Run is not { } run) return new(SpellCastAttemptOutcome.Refused, null, started);
         _itemChains.Remove(run.Id);
         return new(SpellCastAttemptOutcome.Started, null, started, run.Id);

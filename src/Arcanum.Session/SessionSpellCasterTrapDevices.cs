@@ -26,7 +26,7 @@ public sealed partial class SessionSpellCaster
     {
         if (_records(spell) is not { } record) return (SpellCastAttemptOutcome.Nothing, null);
         var invocation = new SpellInvocation(spell, null, null, null, tile);
-        var started = _owner.StartSpellRun(_owner.Version, new(invocation), record.Run, InvocationWorld(), _owner.SpellRolls);
+        var started = StartRun(new(invocation), record.Run, InvocationWorld());
         if (started.Disposition != GameSessionDisposition.Changed || started.Creation?.Run is not { } run) return (SpellCastAttemptOutcome.Refused, null);
         _itemChains.Remove(run.Id);
         return (SpellCastAttemptOutcome.Started, run.Id);

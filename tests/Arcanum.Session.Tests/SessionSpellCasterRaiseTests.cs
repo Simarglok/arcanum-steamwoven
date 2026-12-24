@@ -144,9 +144,9 @@ public sealed class SessionSpellCasterRaiseTests
         CollectionAssert.AreEqual(new[]
         {
             new SpellCastEvent(SpellCastEventKind.Message, 0, SessionSpellCaster.RaiseRefusedMessage),
-            new SpellCastEvent(SpellCastEventKind.EyeCandyAdded, -1, SessionSpellCaster.RaiseRefusedEyeCandyEntry, Npc, 0),
+            new SpellCastEvent(SpellCastEventKind.EyeCandyAdded, -1, SessionSpellCaster.ResistedEyeCandyEntry, Npc, 0),
         }, caster.Log.Skip(start).ToArray());
-        Assert.AreEqual((605, 387), (SessionSpellCaster.RaiseRefusedMessage, SessionSpellCaster.RaiseRefusedEyeCandyEntry));
+        Assert.AreEqual((605, 387), (SessionSpellCaster.RaiseRefusedMessage, SessionSpellCaster.ResistedEyeCandyEntry));
     }
 
     [TestMethod]
