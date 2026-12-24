@@ -26,22 +26,50 @@ class LogbookBackdropTests(unittest.TestCase):
         self.assertEqual(set(b.PIECES), set(build_kit.LOGBOOK_PIECES))
         self.assertEqual(b.FRAME, build_kit.LOGBOOK_FRAME)
 
-    def test_shadow_lies_right_of_and_below_the_cover_only(self):
-        s = b.shadow()
+    @staticmethod
+    def _wood():
+        return np.repeat(np.linspace(60, 100, b.ZONE[1])[:, None, None], b.ZONE[0], 1) * np.ones(3)
 
-        def at(x, y):       # units of art 260
-            return s[int(y * b.K), int((x + b.BOOK_X) * b.K)]
-        for x, y in ((578, 200), (578, 396), (300, 390), (100, 396)):
-            self.assertAlmostEqual(at(x, y), b.SHADOW_LEVEL, places=2)
-        for x, y in ((595, 200), (3, 200), (300, 10), (578, 35), (20, 396)):
-            self.assertAlmostEqual(at(x, y), 1.0, places=2)
-        self.assertTrue((s[:, :b.SIDE_PX] == 1.0).all())            # nothing on the side panel: no ring shadow at the lens
+    def _generated(self, wood):
+        source = (wood - np.array([o for _, o in b.TONE])) / np.array([g for g, _ in b.TONE])
+        return np.concatenate([source[:b.GENERATED_DOWN], source[:-b.GENERATED_DOWN]], 0)
 
-    def test_the_side_panel_is_the_bare_wood(self):
-        plane = np.random.default_rng(5).integers(0, 255, (b.ZONE[1], b.ZONE[0], 3)).astype(float)
-        out = b.compose(plane, np.full((1440, 2286, 3), 200.0))
-        self.assertTrue((out[:, :b.SIDE_PX] == plane[:, :b.SIDE_PX]).all())
+    def test_mending_clean_wood_changes_nothing_but_the_opening(self):
+        wood = self._wood()
+        out = b.mend_wood(wood, self._generated(wood))
+        change = np.abs(out - wood).max(2)
+        yy, xx = np.mgrid[0:b.ZONE[1], 0:b.ZONE[0]]
+        near = np.hypot(xx - b.LENS[0], yy - b.LENS[1]) < b.RING_BAND[0] + b.RING_BAND[1] + 1
+        self.assertLess(change[~near].max(), 1.0)
+
+    def test_mending_takes_the_ring_shadow_and_the_spoiled_places_away(self):
+        wood = self._wood()
+        spoiled = wood.copy()
+        spoiled[5:30, 400:490] = (40, 5, 5)                                                     # a remnant at the top strip
+        yy, xx = np.mgrid[0:b.ZONE[1], 0:b.ZONE[0]]
+        distance = np.hypot(xx - b.LENS[0], yy - b.LENS[1])
+        spoiled[distance < 240] *= 0.4                                                          # the old shadow
+        generated = self._generated(wood)
+        generated[(distance > 160) & (distance < 172)] = (200, 150, 40)                         # the picture's own ring
+        out = b.mend_wood(spoiled, generated)
+        self.assertLess(np.abs(out - wood)[5:30, 400:490].max(), 1.0)
+        outside = (distance > b.RING_BAND[0] + b.RING_BAND[1] + 1) & (distance < 300)
+        self.assertLess(np.abs(out - wood).max(2)[outside].max(), 1.0)
+        self.assertLess(out[distance < 300].max(), 110)                                         # no gold
+
+    def test_the_wood_away_from_the_mended_places_is_the_masters_own(self):
+        wood = np.random.default_rng(5).integers(0, 255, (b.ZONE[1], b.ZONE[0], 3)).astype(float)
+        out = b.compose(b.mend_wood(wood, np.zeros_like(wood)), np.full((1440, 2286, 3), 200.0))
+        self.assertTrue((out[520:, :b.SIDE_PX] == wood[520:, :b.SIDE_PX]).all())
+        self.assertTrue((out[100:1430, 2770:] == wood[100:1430, 2770:]).all())
         self.assertTrue((out[700, b.SIDE_PX + 100] == 200).all())
+
+    def test_an_input_that_is_not_the_pinned_one_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.png"
+            b.Image.new("RGB", (4, 4)).save(path)
+            with self.assertRaises(b.LogbookError):
+                b.pinned(path, b.GENERATED_SHA)
 
     def test_the_cover_covers_exactly_its_rectangle(self):
         mask = b.cover_mask()
@@ -73,7 +101,7 @@ class LogbookBackdropTests(unittest.TestCase):
     def test_a_missing_input_is_an_error_not_a_picture(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(b.LogbookError):
-                b.build(Path(folder), Path(folder), Path(folder) / "wood.png", Path(folder) / "out")
+                b.build(Path(folder), Path(folder), Path(folder) / "previous", Path(folder) / "out")
             self.assertFalse((Path(folder) / "out").exists())
 
 

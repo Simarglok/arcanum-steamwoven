@@ -652,7 +652,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
                             "at the original's centres where the page has any (sheet_backdrop.py, ARC-UI-2929)")
         if ident in LOGBOOK_PIECES:  # ARC-UI-2930 (BD-C): the logbook's wood with the book on it
             part["status"], part["provenance"] = "master", f"codex:logbook_backdrop:{ident}"
-            part["note"] = ("method A (ARC-UI-2930): the family's one generated wood fitted to arts 264 and 260, the book's cast shadow by rule and the book of the HD pack's frame (pack first) on it, by logbook_backdrop.py; "
+            part["note"] = ("method A (ARC-UI-2930): the generated wood of batch surface-3100-logbook in the original's tone, mended round the lens and along the strips, and the book of the HD pack's frame (pack first) on it, by logbook_backdrop.py; "
                             "no kit part, text or lens ring shadow in it")
         if ident == LOGBOOK_FRAME:  # ARC-UI-2930 (BD-C): the cloth cover round the pages
             part["status"], part["provenance"] = "master", f"rule:logbook_backdrop:{ident}"

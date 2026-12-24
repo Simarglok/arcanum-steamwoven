@@ -1,18 +1,20 @@
 """ARC-UI-2930 (batch BD-C): the logbook's window background and its page frame, with no kit part in them.
 
-    python3 -B tools/steamwoven_ui/logbook_backdrop.py build [--out DIR] [--local-root DIR] [--pack DIR] [--wood WOOD.png]
+    python3 -B tools/steamwoven_ui/logbook_backdrop.py build [--previous DIR] [--out DIR] [--local-root DIR] [--pack DIR]
     python3 -B tools/steamwoven_ui/logbook_backdrop.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, three masters and `logbook.json`:
 
-- `backdrop.logbooks_side` (art 264, 594 x 1440 px) and `backdrop.book_main` (art 260, 2286 x 1440 px): crops of ONE plane of the window zone, so no join shows between them. The plane
-  is the family's one generated wood (the Codex wood of batch `ARC-UI-2928-wood`, SWI-BDR-4), fitted to the wood of the original's two arts (`schematic_surface.fit_wood`); on it the
-  book's hard cast shadow by rule (`SHADOW_OUTLINE`, `SHADOW_LEVEL`, measured on art 260) and the book itself from the HD pack's frame of art 260 (pack first, #3206), its pages brought to
-  the original's mean colour. The lens is plain wood: no ring, no ring shadow (the ring part casts its own, #4388) and no picture in the opening. No tab, arrow or text is in it.
+- `backdrop.logbooks_side` (art 264, 594 x 1440 px) and `backdrop.book_main` (art 260, 2286 x 1440 px): crops of ONE plane of the window zone. Its wood is the wood of the masters before this
+  task (owner decision 2026-12-24: that wood, with the original's broad figure and tone, stays; `--previous` names their folder, by default `backup-pre-ARC-UI-2930/masters`, before the install
+  `masters`; both files are pinned by hash), where it is the generated wood of batch `surface-3100-logbook` in the original's tone. In the places that wood had been spoiled (`SPOILED`: blurred
+  dark red remnants of the original's cloth along the strips and beside the book) and round the lens (the old soft ring shadow and a dark red smear, #4388) the same generated picture is laid
+  again at the tone of the wood around it (`TONE`), so the grain runs on. In the narrow band where that picture has its own ring the wood is mirrored from outside it. The lens is plain wood.
+- On it lies the book of the HD pack's frame of art 260 (pack first, #3206), its pages brought to the original's mean colour, exactly on the cover's rectangle; its cast shadow is the wood's own.
 - `sheet.book_quests` (art 261, 2022 x 1278 px): the pack's frame of the red cloth cover every tab lays round the pages, scaled to the master, the stray grey line at its left
   edge and the ochre speck in its lower left corner covered with the cloth beside it; its hole is the original's.
 
-Arts 259, 262 and 263 are not made: no window of the game draws them (census: no window row; the logbook's panel draw 0x53F490 passes art 261 only).
+Arts 259, 262 and 263 are not made: no window of the game draws them (census status `unused`; the logbook's panel draw 0x53F490 is called with art 261 only).
 
 No original or derived pixel is in git: this file holds the rule and the places. Same inputs give the same bytes.
 """
@@ -25,7 +27,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -46,29 +48,74 @@ PACK_PANELS = "interface/logbook/panels"
 # --- places in units of art 260 (635 x 400), measured on the original -------------------------------------------------------------------------------------------------------------
 COVER = (7, 23, 568, 378)                        # the cover's rectangle; the page frame 261 lies exactly on it
 PAGES = ((50, 40, 270, 360), (295, 40, 520, 360))   # clear parchment of the left and the right page: the tone's measure
-# the outline of the cover's cast shadow on the wood (light from the top left); it runs out of the window at the bottom
-SHADOW_OUTLINE = ((10, 370), (12, 380.5), (28, 381.5), (47, 387), (78, 401), (585.5, 401), (585.5, 92), (581, 75), (575, 61), (573, 50), (571, 28), (560, 28))
-SHADOW_LEVEL = 0.43                              # the wood's light left in the shadow (the original: 22 of 50 levels)
-SHADOW_SIGMA = 0.45                              # units: the original's edge is one unit wide
-# clear wood, window units: everything but the lens, the book with its shadow and the outermost rows
-NOT_WOOD = ((0, 0, 130, 125), (165, 18, 755, 400), (0, 0, 800, 5), (0, 395, 800, 400))
+# --- the wood (master px on the window zone) ---------------------------------------------------------------------------------------------------------------------------------------------
+PREVIOUS_SHA = {"backdrop.logbooks_side": "47897a3ba0c3021b1d4c2ad609e1ae6a270ded2f37ddce100a97ed329978c87e", "backdrop.book_main": "3898cbfb407c26f6e1b974440217f4fc68820cffb1b0c5bb8f32103022798c83"}
+GENERATED = "outbox/surface-3100-logbook/window.png"   # method A's picture the wood was made from
+GENERATED_SHA = "2c845ea6ddb21e3b6ca121f8aebdadc315db20158e8073f2951ed63bf0365c8c"
+GENERATED_DOWN = 2                               # px: the picture stands this much lower than the masters (correlation 0.988 there)
+TONE = ((0.9777, 7.307), (0.9508, 7.518), (0.9040, 7.991))   # per channel gain and offset, generated -> the masters' wood (least squares on the clear wood, mean error 1.1 levels)
+# x0, y0, x1, y1: where the generated wood is laid again; the picture's own note tabs (x below 2680 from y 940, 2490 to 2684 at the bottom) and the gap in its cast shadow (y 300 to 600) are left out,
+# and the last 8 rows keep the masters' lean to the strip
+SPOILED = ((330, 0, 2880, 95), (600, 1340, 2492, 1432), (2620, 60, 2760, 300), (2636, 600, 2760, 790), (2648, 780, 2760, 960), (2684, 940, 2760, 1432))
+FEATHER = 8
+LENS = (250.2, 243.0)                            # the lens's centre
+LENS_REACH = 270                                 # the old soft shadow ends inside this radius
+LENS_OPEN = 163                                  # under the round view and the ring part: wood from below, so no picture shows
+RING_BAND = (178, 8)                             # the generated picture's own ring and its shadow end inside this radius, this much farther straight below
+FRINGE = 4                                       # rows above and below the cover that still hold its old cloth ...
+FRINGE_STEP = 14                                 # ... take the wood this much farther out
 
 
 class LogbookError(Exception):
     """An input that cannot be used."""
 
 
-def shadow(shape: tuple[int, int] = (ZONE[1], ZONE[0]), scale: float = K) -> np.ndarray:
-    """The multiplier (1 = no shadow) of the cover's cast shadow on the window zone."""
-    over = 4
-    left = int((BOOK_X) * scale)
-    small = Image.new("L", ((shape[1] - left) * over // 2, shape[0] * over // 2), 0)      # half size, four samples a side in the end
-    points = [((x + BOOK_X) * scale - left, y * scale) for x, y in SHADOW_OUTLINE]
-    ImageDraw.Draw(small).polygon([(x * over / 2, y * over / 2) for x, y in points], fill=255)
-    cover = np.zeros(shape)
-    cover[:, left:] = np.asarray(small.resize((shape[1] - left, shape[0]), Image.BOX), float) / 255
-    cover = ndi.gaussian_filter(cover, SHADOW_SIGMA * scale, mode="nearest")
-    return 1.0 - (1.0 - SHADOW_LEVEL) * cover
+def box_mask(box: tuple[int, int, int, int], shape: tuple[int, int] = (ZONE[1], ZONE[0]), feather: int = FEATHER) -> np.ndarray:
+    """1 inside the box, falling to 0 at its edges over `feather` px, but not at an edge that is the zone's own."""
+    def ramp(length: int, low: int, high: int) -> np.ndarray:
+        at = np.arange(length) + 0.5
+        up = np.ones(length) if low <= 0 else np.clip((at - low) / feather, 0, 1)
+        return np.minimum(up, np.ones(length) if high >= length else np.clip((high - at) / feather, 0, 1))
+    return np.minimum(ramp(shape[0], box[1], box[3])[:, None], ramp(shape[1], box[0], box[2])[None, :])
+
+
+def without_ring(wood: np.ndarray) -> np.ndarray:
+    """The generated wood round the lens with the picture's own ring replaced by the wood mirrored from outside it."""
+    out = wood.copy()
+    size = LENS_REACH + 1
+    y0, x0 = max(0, int(LENS[1]) - size), max(0, int(LENS[0]) - size)
+    yy, xx = np.mgrid[y0:int(LENS[1]) + size, x0:int(LENS[0]) + size].astype(float)
+    dx, dy = xx + 0.5 - LENS[0], yy + 0.5 - LENS[1]
+    distance = np.maximum(np.hypot(dx, dy), 1e-6)
+    band = RING_BAND[0] + RING_BAND[1] * np.clip(dy / distance, 0, 1)
+    source = np.where(distance < band, 2 * band - distance, distance) / distance
+    inside = distance < band
+    at = [LENS[1] + dy * source - 0.5, LENS[0] + dx * source - 0.5]
+    part = out[y0:int(LENS[1]) + size, x0:int(LENS[0]) + size]
+    for c in range(3):
+        part[..., c] = np.where(inside, ndi.map_coordinates(wood[..., c], at, order=1, mode="reflect"), part[..., c])
+    return out
+
+
+def mend_wood(previous: np.ndarray, generated: np.ndarray) -> np.ndarray:
+    """The masters' wood with the spoiled places and the lens laid again from the generated picture (`generated` at the zone's size, in its own tone)."""
+    fresh = np.concatenate([generated[GENERATED_DOWN:], generated[-GENERATED_DOWN:]], 0) * np.array([g for g, _ in TONE]) + np.array([o for _, o in TONE])
+    mask = np.maximum.reduce([box_mask(box, previous.shape[:2]) for box in SPOILED])
+    out = previous * (1 - mask[..., None]) + fresh * mask[..., None]
+    yy, xx = np.mgrid[0:previous.shape[0], 0:previous.shape[1]]
+    distance = np.hypot(xx + 0.5 - LENS[0], yy + 0.5 - LENS[1])
+    lens = np.clip((LENS_REACH - distance) / FEATHER, 0, 1)[..., None]
+    out = out * (1 - lens) + without_ring(fresh) * lens
+    opening = np.clip((LENS_OPEN - distance) / 4, 0, 1)[..., None]
+    out = out * (1 - opening) + np.roll(out, -2 * LENS_OPEN - 100, 0) * opening
+    mended = out.copy()
+    top, bottom = int(COVER[1] * K), int(np.ceil(COVER[3] * K))
+    left, right = int((COVER[0] + BOOK_X) * K) - FEATHER, int((COVER[2] + BOOK_X) * K) + 1
+    for step in range(-1, 2 * FRINGE):                                                     # rows outward from the cover's edge: whole up to FRINGE, fading over as many again
+        weight = min(1.0, 2 - (step + 1) / FRINGE)
+        for row, source in ((top - 1 - step, top - 1 - step - FRINGE_STEP), (bottom + step, bottom + step + FRINGE_STEP)):
+            out[row, left:right] = out[row, left:right] * (1 - weight) + mended[source, left:right] * weight
+    return np.clip(out, 0, 255)
 
 
 def cover_mask(shape: tuple[int, int] = (ZONE[1], ZONE[0]), scale: float = K) -> np.ndarray:
@@ -99,18 +146,15 @@ def scale_to(array: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     return np.clip(np.rint(out), 0, 255)
 
 
-def original_window(local_root: Path) -> tuple[np.ndarray, np.ndarray]:
-    """The original's window (264 beside 260) and art 260 alone, RGB at one pixel a unit."""
-    parts = []
-    for name, size in (("264-LogBooks_Side", (165, 400)), ("260-Book_Main", (635, 400))):
-        path = local_root / "census" / "frames" / name / "f0.png"
-        if not path.is_file():
-            raise LogbookError(f"{path} not found")
-        art = Image.open(path).convert("RGB")
-        if art.size != size:
-            raise LogbookError(f"{path}: {art.size}, not {size}")
-        parts.append(np.asarray(art, float))
-    return np.concatenate(parts, 1), parts[1]
+def original_book(local_root: Path) -> np.ndarray:
+    """The original's art 260, RGB at one pixel a unit."""
+    path = local_root / "census" / "frames" / "260-Book_Main" / "f0.png"
+    if not path.is_file():
+        raise LogbookError(f"{path} not found")
+    art = Image.open(path).convert("RGB")
+    if art.size != (635, 400):
+        raise LogbookError(f"{path}: {art.size}, not (635, 400)")
+    return np.asarray(art, float)
 
 
 def pack_frame(pack_dir: Path, name: str, units: tuple[int, int], mode: str) -> np.ndarray:
@@ -134,30 +178,37 @@ def clean_frame(frame: np.ndarray) -> np.ndarray:
     return out
 
 
-def compose(plane: np.ndarray, book: np.ndarray) -> np.ndarray:
-    """The book (at the master's size, on the zone) over its shadow on the wood."""
-    ground = plane * shadow(plane.shape[:2])[..., None]
-    cover = cover_mask(plane.shape[:2])[..., None]
-    placed = ground.copy()
+def lean_to_top_strip(wood: np.ndarray, strips: np.ndarray) -> np.ndarray:
+    """The first rows lean to the top strip's last one, as the family's other backgrounds do (the masters before met it with a step of 4 times the wood's own, SWI-VER-5); the last rows do already."""
+    out = wood.copy()
+    for i, share in enumerate(fb.EDGE_RAMP):
+        out[i] = wood[i] * (1 - share) + strips[ss.SCREEN_ZONE[0] - 1] * share
+    return out
+
+
+def compose(wood: np.ndarray, book: np.ndarray) -> np.ndarray:
+    """The book (at the master's size) on its cover's rectangle over the wood."""
+    cover = cover_mask(wood.shape[:2])[..., None]
+    placed = wood.copy()
     placed[:, SIDE_PX:] = book
-    return np.clip(np.rint(ground * (1 - cover) + placed * cover), 0, 255)
+    return np.clip(np.rint(wood * (1 - cover) + placed * cover), 0, 255)
 
 
-def build(local_root: Path, pack_dir: Path, wood: Path, out: Path) -> dict:
-    if not wood.is_file():
-        raise LogbookError(f"{wood} not found")
-    window, art = original_window(local_root)
-    target = ss.wood_stats(window, ~ss.unit_mask(window.shape[:2], NOT_WOOD))
+def pinned(path: Path, sha: str) -> Image.Image:
+    if not path.is_file():
+        raise LogbookError(f"{path} not found")
+    if ss.sha256(path) != sha:
+        raise LogbookError(f"{path} is not the picture this rule was measured on (sha256 {sha[:12]}...)")
+    return Image.open(path).convert("RGB")
+
+
+def build(local_root: Path, pack_dir: Path, previous: Path, out: Path) -> dict:
+    old = np.concatenate([np.asarray(pinned(previous / f"{ident}.png", PREVIOUS_SHA[ident]), float) for ident in PIECES], 1)
+    generated = np.asarray(pinned(local_root / GENERATED, GENERATED_SHA).resize(ZONE, Image.LANCZOS), float)
+    book, gain = fit_pages(pack_frame(pack_dir, "book_main", (635, 400), "RGB"), original_book(local_root))
     strips = ss.kit_screen(local_root)
-    image = Image.open(wood).convert("RGB")
-    if abs(image.width / image.height / (ZONE[0] / ZONE[1]) - 1) > 0.01:
-        raise LogbookError(f"the wood is {image.width} x {image.height}, not 2:1")
-    plane = ss.fit_wood(np.asarray(image.resize(ZONE, Image.LANCZOS), float), target)
-    book, gain = fit_pages(pack_frame(pack_dir, "book_main", (635, 400), "RGB"), art)
-    # the outermost rows lean to the strips after the shadow is laid, as the original's do (its last rows under the shadow are light again)
-    zone = np.clip(np.rint(fb.ramp_edges(compose(plane, scale_to(book, (2286, 1440))), strips)), 0, 255)
-    seams = ss.seams_in(strips, zone)
-    numbers = {"result_wood": ss.wood_stats(zone, ~ss.unit_mask(zone.shape[:2], NOT_WOOD, scale=K)), "seams": seams, "seam_target": fb.SEAM_TARGET, "seams_pass": max(seams.values()) <= fb.SEAM_TARGET}
+    zone = compose(lean_to_top_strip(mend_wood(old, generated), strips), scale_to(book, (2286, 1440)))
+    seams = {"now": ss.seams_in(strips, old), "after": ss.seams_in(strips, zone)}
     out.mkdir(parents=True, exist_ok=True)
     images = {ident: fb.crop_piece(zone, *place) for ident, place in PIECES.items()}
     images[FRAME] = scale_to(clean_frame(pack_frame(pack_dir, "book_quests", FRAME_UNITS, "RGBA")), FRAME_PX)
@@ -166,7 +217,8 @@ def build(local_root: Path, pack_dir: Path, wood: Path, out: Path) -> dict:
         rgba = image if image.shape[2] == 4 else np.dstack([image, np.full(image.shape[:2], 255.0)])
         Image.fromarray(rgba.astype(np.uint8), "RGBA").save(out / f"{ident}.png")
         files[ident] = hashlib.sha256((out / f"{ident}.png").read_bytes()).hexdigest()
-    record = {"schema": "steamwoven-logbook-backdrop/1", "wood_sha256": ss.sha256(wood), "original_wood": target, "page_gain": gain, **numbers, "outputs": files}
+    record = {"schema": "steamwoven-logbook-backdrop/2", "previous_sha256": PREVIOUS_SHA, "generated_sha256": GENERATED_SHA, "page_gain": gain, "seams": seams, "seam_target": fb.SEAM_TARGET,
+              "seams_pass": max(seams["after"].values()) <= fb.SEAM_TARGET, "outputs": files}
     (out / "logbook.json").write_text(json.dumps(record, indent=1) + "\n")
     return record
 
@@ -182,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     b = sub.add_parser("build")
-    for name in ("--out", "--local-root", "--pack", "--wood"):
+    for name in ("--out", "--local-root", "--pack", "--previous"):
         b.add_argument(name, type=Path)
     sub.add_parser("self-test")
     args = parser.parse_args(argv)
@@ -194,13 +246,14 @@ def main(argv: list[str] | None = None) -> int:
         print("the output folder must lie below the ignored local/steamwoven-ui folder", file=sys.stderr)
         return 2
     pack = args.pack or Path.home() / "Library" / "Application Support" / "Arcanum Steamwoven Game" / "hd-packs" / "interface-redraw-4x"
-    wood = args.wood or root / "outbox" / "ARC-UI-2928-wood" / "bd-inventory-wood.png"
+    kept = root / "backup-pre-ARC-UI-2930" / "masters"
+    previous = args.previous or (kept if kept.is_dir() else root / "masters")
     try:
-        record = build(root, pack, wood, out)
+        record = build(root, pack, previous, out)
     except (LogbookError, fb.FamilyError, ss.SurfaceError) as error:
         print(f"logbook_backdrop: {error}", file=sys.stderr)
         return 2
-    print(json.dumps({k: record[k] for k in ("original_wood", "result_wood", "page_gain", "seams", "seams_pass")}, indent=1))
+    print(json.dumps({k: record[k] for k in ("page_gain", "seams", "seams_pass")}, indent=1))
     return 0 if record["seams_pass"] else 1
 
 
