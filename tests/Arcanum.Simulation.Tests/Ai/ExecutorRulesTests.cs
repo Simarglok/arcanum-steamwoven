@@ -176,7 +176,8 @@ public sealed class ExecutorRulesTests
         public void Face(string id, string toward) => Calls.Add($"face {toward}");
         public void PlaySound(string id, int sound) => Calls.Add($"sound {sound}");
         public bool AttackArtMissing;
-        public AiAttackSwing BeginAttack(string id, string target) { Calls.Add($"swing {target}"); return AttackArtMissing ? AiAttackSwing.NoArt : new(400, 600); }
+        public AiAttackSwing BeginAttack(string id, string target) { Calls.Add($"swing {target}"); return AttackArtMissing ? AiAttackSwing.NoArt : new AiAttackSwing(400, 600) { NoHit = SwingWithoutHit }; }
+        public bool SwingWithoutHit;
         public void Hit(string id, string target) => Calls.Add($"hit {target}");
         public void SetNoFlee(string id) => Calls.Add("no-flee");
         public AiCastGoalStart StartCast(string id, int run) => throw new AssertFailedException("no cast here");
@@ -361,6 +362,17 @@ public sealed class ExecutorRulesTests
         CollectionAssert.AreEqual(new[] { 400, 600, 0 }, steps.Select(s => s.DelayMs).ToArray());
         Assert.AreEqual(AiRunEnd.Finished, steps[^1].End);
         Assert.AreEqual(AiExecutorReason.AttackHit, steps[^1].Reason);
+    }
+
+    [TestMethod]
+    public void AnNpcsSwingWithoutAHitPlaysToItsEndAndNeverHits()
+    {
+        // ARC-COMBAT-5606 (RT13): the original's action frame past the last frame.
+        var world = Arena(1); world.SwingWithoutHit = true;
+        var steps = Drive(AttackRun(), world, Steamwoven);
+        CollectionAssert.AreEqual(new[] { "swing pc" }, world.Calls);
+        CollectionAssert.AreEqual(new[] { 1000, 0 }, steps.Select(s => s.DelayMs).ToArray());
+        Assert.AreEqual(AiRunEnd.Finished, steps[^1].End);
     }
 
     [TestMethod]

@@ -218,6 +218,22 @@ public readonly record struct AiAttackSwing(int ActionFrameMs, int RestMs, bool 
 {
     /// <summary>The start that failed for a missing attack ART.</summary>
     public static AiAttackSwing NoArt { get; } = new(1, 1, true);
+
+    /// <summary>The swing plays to its end and has no hit step (ARC-COMBAT-5606, <see cref="AttackClip.NeverHits"/>): the node goes on at the animation's end.</summary>
+    public bool NoHit { get; init; }
+
+    /// <summary>The whole swing, for one without a hit.</summary>
+    public int WholeMs => Math.Max(ActionFrameMs, 0) + Math.Max(RestMs, 0);
+
+    /// <summary>The timing of a clip and its plan (<see cref="RealTimeCombatRules.Schedule"/>): to the hit, or to the end where the plan has none, then the rest.</summary>
+    public static AiAttackSwing Of(AttackClip clip, IReadOnlyList<AttackMoment> moments)
+    {
+        ArgumentNullException.ThrowIfNull(clip); ArgumentNullException.ThrowIfNull(moments);
+        var hit = moments.FirstOrDefault(m => m.Kind == AttackUpdateKind.Hit);
+        var end = moments[^1];
+        var action = (int)Math.Max(1, hit.Kind == AttackUpdateKind.Hit ? hit.AtMs : end.AtMs);
+        return new(action, (int)Math.Max(1, end.AtMs - action)) { NoHit = clip.NeverHits };
+    }
 }
 
 /// <summary>The casting goal's start as the cast host answers it (0x429B50: the 4 action points and the pre-animation check; then

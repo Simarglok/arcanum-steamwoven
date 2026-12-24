@@ -1993,3 +1993,12 @@ The four round buttons at the top of the sheet's Skills page (combat, thieving, 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
 | 1 | Open the character sheet on the Skills page with the HD interface and look at the four round buttons; press each in turn. | Every button fills its socket evenly on all sides, idle and pressed. | open |
+
+## ARC-COMBAT-5606 — the elf man in chain mail with an axe (2026-12-25)
+
+An elf man in chain mail with an axe and no shield was drawn with another body in combat mode; he now has his own (issue #5606). The original's attack picture of this body puts the hit after its last frame, so there the swing never hits; Steamwoven hits on the last frame, the Original rules never hit.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | As an elf man wear chain mail, wield an axe without a shield and enter combat mode. | He stands in his chain mail with the axe in hand, as in the original. | open |
+| 2 | Attack a standing human-sized target. | Steamwoven rules: the blow can hit at the end of the swing. In the original, and with the Original rules, it never does damage. | open |

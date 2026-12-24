@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -145,6 +146,30 @@ public sealed class RealTimeCombatRulesTests
         // A one-frame clip ends at its first update, even with action frame 0.
         CollectionAssert.AreEqual(new (long, AttackUpdateKind, int)[] { (0, AttackUpdateKind.Ended, 0) }, Plan(Clip(1, 0)).ToArray());
         Assert.AreEqual(new AttackPlayback(0, true, false, true), RealTimeCombatRules.Begin(Clip(6, 0)));
+    }
+
+    // ARC-COMBAT-5606 (RT13): an action frame past the last frame hits on the last frame in Steamwoven and never in the Original setting; one inside the frames is the same in both.
+    [TestMethod]
+    public void AnActionFramePastTheLastFrameHitsOnTheLastFrameInSteamwovenAndNeverInTheOriginal()
+    {
+        static AttackClip Of(int frames, int action, CombatAnomalyProfile profile) => AttackClip.Of(frames, action, 100, AttackArtWeapon.Axe, profile);
+        foreach (var action in new[] { 7, 8, 40, RealTimeCombatRules.MaxFrames })
+        {
+            var steamwoven = Of(7, action, CombatAnomalyProfile.Steamwoven); var original = Of(7, action, CombatAnomalyProfile.Original);
+            CollectionAssert.AreEqual(Plan(Clip(7, 6)).ToArray(), Plan(steamwoven).ToArray(), "the plan of an action frame on the last frame");
+            Assert.AreEqual((500L, AttackUpdateKind.Hit, 6), Plan(steamwoven)[5]);
+            Assert.IsFalse(Plan(original).Any(m => m.Item2 == AttackUpdateKind.Hit));
+            Assert.AreEqual((600L, AttackUpdateKind.Ended, 6), Plan(original)[^1], "the swing plays to its end all the same");
+            Assert.AreEqual(new AiAttackSwing(500, 100), AiAttackSwing.Of(steamwoven, RealTimeCombatRules.Schedule(steamwoven)));
+            var swing = AiAttackSwing.Of(original, RealTimeCombatRules.Schedule(original));
+            Assert.IsTrue(swing.NoHit); Assert.IsGreaterThanOrEqualTo(600, swing.WholeMs);
+        }
+        foreach (var profile in CombatAnomalyProfile.All)
+        foreach (var action in new[] { 0, 3, 6 })
+        {
+            var clip = Of(7, action, profile);
+            Assert.AreEqual((action, false), (clip.ActionFrame, AiAttackSwing.Of(clip, RealTimeCombatRules.Schedule(clip)).NoHit));
+        }
     }
 
     // Plays a clip with repeat shots allowed until the given number of hits, returning the hit times.
