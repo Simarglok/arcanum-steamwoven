@@ -153,14 +153,14 @@ public partial class ViewerToolsApp
             var (origin, side) = book.LensOnScreen;
             Require(_logbookPanel.RoundViewShown && book.LensCut && side == 89 * book.Scale.X && origin == book.GlobalPosition + new Vector2(AreaLogbookArtLayout.Lens.X, AreaLogbookArtLayout.Lens.Y) * book.Scale.X,
                 $"the lens shows the round view: shown={_logbookPanel.RoundViewShown} cut={book.LensCut} origin={origin} side={side}");
-            Require(_hud is { PanelShown: true, PanelDrawn: false }, "ARC-UI-4487: the diagnostic panel yields while the lens shows, so its text is not in the lens");
+            Require(_hud is { PanelShown: true, PanelDrawn: false, PanelTakesPointer: false }, "ARC-UI-4487: the diagnostic panel yields while the lens shows, so its text is not in the lens");
             // A press in the lens does nothing; the release closes the window (a left release is the first test of the callback, LB14).
             var inside = new Vector2(AreaLogbookArtLayout.Lens.X + 40, AreaLogbookArtLayout.Lens.Y + 40);
             book._GuiInput(click(inside, true));
             Require(LogbookOpen, "a press in the lens does not close the window");
             book._GuiInput(click(inside, false));
             Require(!LogbookOpen && !_logbookPanel.RoundViewShown && !book.LensCut, "a release in the lens closed the window and its round view");
-            Require(_hud is { PanelDrawn: true }, "ARC-UI-4487: the diagnostic panel is back when the lens is gone");
+            Require(_hud is { PanelDrawn: true, PanelTakesPointer: true }, "ARC-UI-4487: the diagnostic panel is back when the lens is gone");
 
             // Just outside the square (right edge, bottom edge) a release does not close it; the lens needs a holder to show.
             InventoryKey(Key.L);

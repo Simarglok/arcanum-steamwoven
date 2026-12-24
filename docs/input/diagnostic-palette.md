@@ -42,6 +42,7 @@ alone stays the original's interface key; a later bare F10 release does nothing,
 While a window with a lens (the round view: inventory, loot, barter, character sheet, logbook, map, reading, schematics, identify and repair) shows it, the panel is
 transparent and takes no pointer or focus (ARC-UI-4487), as under a diagnostic window (ARC-UI-3353): the lens copies what is drawn under the
 window, and the original's copies the game view alone ([ledger IW33](../research/ledger/ui-audio.md#round-view-arc-ui-054)). It comes back when the lens is gone.
+The failure line of a hidden panel does not yield (a failure stays readable), so a lens opened over it would copy it.
 
 ## Palette
 
