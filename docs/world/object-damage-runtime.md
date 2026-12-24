@@ -142,6 +142,12 @@ damage apply (0x4B4390) with no attacker (GT194/GT195, ledger OD3, OD4, OD7–OD
   - respawning (0x20) and busted (0x2) come from the type flags.
 
   `SessionObjectFacts.ItemFacts` gives an item's facts, and `SessionWearItem.FromCombatFields` its durability values.
+- **Kept sets (ARC-DEV-5515).** `AreaObjectTargets.Gone`, `Undrawn`, `SceneryOffStates` and `Busted`, and the created pieces of
+  `AreaCreatedPieces`, are kept under `GameSessionOwner.ObjectStandingStamp` and read again only when it moves. They read these
+  recorded properties and no other: `object.condition`, `obj.off`, `obj.destroyed`, `npc.map`, `trap.state`, and the off bit (0x2)
+  of the written object flags. The write itself moves the stamp (`ObjectStandingProperties`, one place each for the records and
+  the flags); a set that starts to read another property adds it there. Created objects have their own stamp
+  (`QueryCreatedObjectsStamp`).
 - **Targets.** `AreaObjectTargets` names the attackable objects of the shown map:
   - the drawn doors and windows, with the lock domain's entity and baseline;
   - the containers, with their inventory holder's entity, so a spill reaches the holder's items;
