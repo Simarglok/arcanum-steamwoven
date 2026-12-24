@@ -126,8 +126,9 @@ wield asks (`AreaRestockHost.ArtHolds` with `AreaCritterArtFiles`) against the h
 (the window's button and release, the hotkey, the doll's moves from another holder), `Wield` for the best-items calls (the pre-made start, the new character's
 start, the auto switch, the restore of a Trait body), which name what is worn at each step (`SessionWieldArtCheck`), and the opening kit's clothes. A
 refusal is `NotWieldable`. The test is asked when an item is put on: a save whose hero wears a refused item loads unchanged, and the next best-items call
-takes it off (WB1). It holds in both rule modes. Installed data refuses only the half-ogre man's weapons of part 6 (WA8). A wear the player asked for that
-the wear check or the no-drop flag refuses posts the original's line 100 + code of `mes\item.mes` (0x4673F0, `NoteWearRefused`).
+takes it off (WB1). It holds in both rule modes. Installed data refuses only the half-ogre man's weapons of part 6 (WA8). A refused wear posts
+the original's line 100 + code of `mes\item.mes` (0x4673F0, `NoteWearRefused`) as its caller does (`AreaHeroWear`): the window and the doll for every code of the wear check and the
+no-drop flag, the item hotkey (0x550000) for the wear check's codes only, the item-and-spell hotkey (0x54FCF0, HK3) and the best-items calls never.
 
 The AREA viewer's pre-made start (`--hero`, ARC-WORLD-027) runs it after creating the session, with the kit's facts read
 from the hero's content prototypes and yes to the art and insert checks (one diagnostic body art, no grid); the HUD shows

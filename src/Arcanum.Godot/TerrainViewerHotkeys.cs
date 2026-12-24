@@ -160,7 +160,7 @@ public partial class TerrainViewerApp
             || session.QueryMadeItems().Any(made => made.Entity == item);
         var plan = HotkeyRules.PlanItemSpell(held, HeroWeapon() == item);
         if (plan == HotkeyItemSpellAction.Nothing) return "the hero no longer holds the item";
-        if (plan == HotkeyItemSpellAction.WieldThenActivate && WearFromHotkey(session, item, EquipmentSlot.Weapon) is { } refused) return refused;
+        if (plan == HotkeyItemSpellAction.WieldThenActivate && WearFromHotkey(session, item, EquipmentSlot.Weapon, HeroWearMessages.None) is { } refused) return refused;
         if (SpellCasterNow() is not { } caster || !HotkeyRules.SpellActivates(spell, caster.ItemTriggered)) return $"spell {spell} does not activate";
         if (SpellEndsDialog(spell)) EndDialogForHotkey();
         ActivateSpell(spell, item);
@@ -187,11 +187,11 @@ public partial class TerrainViewerApp
     }
 
     // The hotkey wear (0x550000): the slot's occupant goes back to the pack; a refusal leaves both where they were. Null when worn.
-    private protected string? WearFromHotkey(GameSessionOwner session, string item, EquipmentSlot slot)
+    private protected string? WearFromHotkey(GameSessionOwner session, string item, EquipmentSlot slot, HeroWearMessages messages = HeroWearMessages.Hotkey)
     {
         if (WornSlotOf(session, item) == slot) return null;
         if (_inventoryHost?.Wearable(session, item, _areaKitWear) is not { } wearable) return $"{item} has no wear values here";
-        var result = HeroWear(session, item, slot, wearable, ItemTriggersNow());
+        var result = HeroWear(session, item, slot, wearable, ItemTriggersNow(), messages);
         return result.Disposition == GameSessionDisposition.Rejected ? $"not worn: {result.Failure} {result.Refusal}" : null;
     }
 

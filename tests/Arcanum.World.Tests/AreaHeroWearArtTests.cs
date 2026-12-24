@@ -121,6 +121,55 @@ public sealed class AreaHeroWearArtTests
     {
         using var session = HalfOgre();
         foreach (var refusal in Enum.GetValues<EquipmentRefusal>()) session.NoteWearRefused(refusal);
-        CollectionAssert.AreEqual(new[] { 109, 118, 107, 103, 104, 105, 108, 110, 111 }, session.TakeItemRefusalReceipts().Select(receipt => receipt.Message).ToArray());
+        CollectionAssert.AreEqual(new[] { 109, 118, 107, 103, 104, 105, 108, 110, 111 }, Messages(session));
+
+        // The window shows every refusal, the item hotkey all but the no-drop flag's, the item-and-spell hotkey none.
+        var files = Files((2, 0));
+        int[] Asked(HeroWearMessages messages, string entity, SessionWearableItem facts)
+        {
+            var result = AreaHeroWear.Equip(session, entity, EquipmentSlot.Weapon, facts, AreaHeroWearArt.Wear(session, Lookup, files), _ => SessionInsertVerdict.Accepted, null, null, messages);
+            Assert.AreEqual(GameSessionFailure.WearRefused, result.Failure);
+            return Messages(session);
+        }
+        var stuck = Facts[0]! with { Item = Facts[0]!.Item with { NoDrop = true } };
+        CollectionAssert.AreEqual(new[] { 109 }, Asked(HeroWearMessages.Window, Axe, Facts[1]!));
+        CollectionAssert.AreEqual(new[] { 109 }, Asked(HeroWearMessages.Hotkey, Axe, Facts[1]!));
+        Assert.AreEqual(0, Asked(HeroWearMessages.None, Axe, Facts[1]!).Length);
+        CollectionAssert.AreEqual(new[] { 111 }, Asked(HeroWearMessages.Window, Sword, stuck));
+        Assert.AreEqual(0, Asked(HeroWearMessages.Hotkey, Sword, stuck).Length);
+
+        // Another holder's item released on the doll.
+        var art = AreaHeroWearArt.Wear(session, Lookup, files);
+        Assert.AreEqual(EquipmentRefusal.NotWieldable, AreaHeroWear.Refusal(session, Facts[1]!, EquipmentSlot.Weapon, art));
+        Assert.AreEqual(EquipmentRefusal.WrongType, AreaHeroWear.Refusal(session, Facts[1]!, EquipmentSlot.Helmet, art));
+        Assert.AreEqual(EquipmentRefusal.None, AreaHeroWear.Refusal(session, Facts[0]!, EquipmentSlot.Weapon, art));
+        CollectionAssert.AreEqual(new[] { 109, 103 }, Messages(session));
+    }
+
+    private static int[] Messages(GameSessionOwner session) => session.TakeItemRefusalReceipts().Select(receipt => receipt.Message).ToArray();
+
+    // The auto switch's and the Trait restore's path: with a script host each move is made before the next slot is chosen.
+    [TestMethod]
+    public void The_moves_made_one_by_one_ask_with_what_the_earlier_ones_left()
+    {
+        foreach (var (files, weapon, shield) in new[] { (Files((2, 0), (6, 0), (6, 1)), Axe, Shield), (Files((2, 1), (6, 0)), Axe, null), (Files((2, 0), (2, 1)), Sword, Shield) })
+        {
+            using var session = HalfOgre();
+            var result = session.EquipBest(session.Version, Lookup, AreaHeroWearArt.Wield(session, files), _ => SessionInsertVerdict.Accepted, new AreaItemScriptHost(session, [], null!));
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
+            Assert.AreEqual((weapon, shield, null), (Worn(session, EquipmentSlot.Weapon), Worn(session, EquipmentSlot.Shield), Worn(session, EquipmentSlot.Armor)));
+        }
+    }
+
+    [TestMethod]
+    public void The_restore_of_a_trait_body_passes_over_an_item_without_its_art_file()
+    {
+        using var session = HalfOgre();
+        var inventory = new AreaInventoryHost([]);
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        var trait = new AreaTraitEquipment();
+        Assert.IsFalse(trait.Take(new SpellCastEvent(SpellCastEventKind.TraitRestored, 1, Object: SessionSpellCaster.Hero)));
+        trait.Drain(session, inventory, Facts, _ => { }, _ => { }, Files((2, 0)));
+        Assert.AreEqual((Sword, null, null), (Worn(session, EquipmentSlot.Weapon), Worn(session, EquipmentSlot.Shield), Worn(session, EquipmentSlot.Armor)), trait.Result);
     }
 }

@@ -45,8 +45,8 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-RENDER-5417 (ledger IW3, EQ1; 0x464D20 codes, 0x4673F0): the message the original shows when the wear check or the no-drop flag refuses a wear the player asked for (the window's release on a slot,
-    /// the hotkey): line 100 + the check's code. The host calls it with the refusal it was answered; the best-items wields show none.
+    /// ARC-RENDER-5417 (ledger IW3, EQ1; 0x464D20 codes, 0x4673F0): the message the original shows when the wear check, or in the window the no-drop flag, refuses a wear the player asked for:
+    /// line 100 + the check's code. The host calls it with the refusal it was answered, and decides which callers show it (the best-items wields and the item-and-spell hotkey show none).
     /// </summary>
     public void NoteWearRefused(EquipmentRefusal refusal)
     {

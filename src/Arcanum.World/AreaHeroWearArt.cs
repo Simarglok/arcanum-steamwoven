@@ -37,3 +37,37 @@ public static class AreaHeroWearArt
         return AreaRestockHost.ArtHolds(slot, item, worn, dressed.Selector(stand), body.Selector(stand), exists);
     }
 }
+
+/// <summary>ARC-RENDER-5417: which refusals of a wear the original shows in the message window, by what asked for it.</summary>
+public enum HeroWearMessages
+{
+    /// <summary>The window's button and release on a slot: every code of the wear check and the no-drop flag's (IW3).</summary>
+    Window,
+    /// <summary>The item hotkey: the wear check's codes; an item or occupant that cannot leave is refused silently.</summary>
+    Hotkey,
+    /// <summary>The item-and-spell hotkey wields without a message (HK3).</summary>
+    None,
+}
+
+/// <summary>ARC-RENDER-5417: one wear the player asked for, with the hero's art test and the message of its refusal.</summary>
+public static class AreaHeroWear
+{
+    public static EquipmentMutationResult Equip(GameSessionOwner session, string item, EquipmentSlot slot, SessionWearableItem wearable, SessionWearArtCheck art, SessionInsertCheck insertCheck,
+        ISessionItemScriptHost? scripts, ISessionItemTriggers? triggers, HeroWearMessages messages)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var result = session.Equip(session.Version, item, slot, wearable, art, insertCheck, scripts, triggers);
+        if (result.Failure == GameSessionFailure.WearRefused && (messages == HeroWearMessages.Window || messages == HeroWearMessages.Hotkey && result.Refusal != EquipmentRefusal.NotDroppable))
+            session.NoteWearRefused(result.Refusal);
+        return result;
+    }
+
+    /// <summary>The wear check of another holder's item released on the hero's doll, before anything moves (IW35): the refusal, noted for the message window.</summary>
+    public static EquipmentRefusal Refusal(GameSessionOwner session, SessionWearableItem wearable, EquipmentSlot slot, SessionWearArtCheck art)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var refusal = AreaInventoryHost.WearSlots(wearable).Contains(slot) ? session.QueryWearRefusal(wearable, slot, art) : EquipmentRefusal.WrongType;
+        session.NoteWearRefused(refusal);
+        return refusal;
+    }
+}

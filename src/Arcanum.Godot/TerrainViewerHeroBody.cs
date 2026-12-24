@@ -82,13 +82,9 @@ public partial class TerrainViewerApp
     private SessionWearArtCheck HeroWearArt(GameSessionOwner session) =>
         AreaHeroWearArt.Wear(session, entity => _inventoryHost?.Wearable(session, entity, _areaKitWear), CritterArtFileExists);
 
-    /// <summary>ARC-RENDER-5417 (IW3, 0x4673F0): a wear the player asked for, its refusal shown in the message window.</summary>
-    private EquipmentMutationResult HeroWear(GameSessionOwner session, string item, EquipmentSlot slot, SessionWearableItem wearable, ISessionItemTriggers? triggers)
-    {
-        var result = session.Equip(session.Version, item, slot, wearable, HeroWearArt(session), _inventoryHost!.InsertCheck, _inventoryHost.ItemScripts(session), triggers);
-        if (result.Failure == GameSessionFailure.WearRefused) session.NoteWearRefused(result.Refusal);
-        return result;
-    }
+    /// <summary>ARC-RENDER-5417: a wear the player asked for (<see cref="AreaHeroWear.Equip"/>).</summary>
+    private EquipmentMutationResult HeroWear(GameSessionOwner session, string item, EquipmentSlot slot, SessionWearableItem wearable, ISessionItemTriggers? triggers, HeroWearMessages messages = HeroWearMessages.Window) =>
+        AreaHeroWear.Equip(session, item, slot, wearable, HeroWearArt(session), _inventoryHost!.InsertCheck, _inventoryHost.ItemScripts(session), triggers, messages);
 
     private protected void SyncHeroBody()
     {
