@@ -1948,6 +1948,16 @@ Only a run with the diagnostic panel on (the debug mode, Ctrl+Shift+F10) ever sh
 | --- | --- | --- | --- |
 | 1 | In the debug mode with the diagnostic panel shown, open the character sheet, the inventory and the logbook in turn. | The lens at the top left shows the world round the hero only, with no text; the panel is back when the window closes. | open |
 
+## ARC-UI-3348 — the soft shadow under a round button grows with the button (2026-12-24)
+
+Known difference: the shadow is the Steamwoven look's own; with HD off the original's pictures are unchanged.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the world map on a walkable map and look at the Travel button and the compass, then the Back and Next buttons of the new character screen. | The shadow at the lower right is wider and softer than before, in proportion to the button; the button itself, its place and its clicks are the same. | open |
+| 2 | With HD on, open the character sheet's skill, technology and spell pages. | The skill and technology buttons have a slightly wider shadow; the spell college tabs look as before. | open |
+| 3 | Look at the plus and minus of the sheet, the arrows of the new character screen, the note markers, Take all in a loot window and the magick weapon button. | None of them has a soft shadow, as before. | open |
+
 ## ARC-UI-4574 — the skill group buttons in their sockets (2026-12-24)
 
 The four round buttons at the top of the sheet's Skills page (combat, thieving, social, technological) stood 0.18 to 0.25 units up and left of the middle of their black sockets; they now stand in the middle (issue #4574).
