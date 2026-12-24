@@ -2,8 +2,10 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
+using Arcanum.Simulation.Traps;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
@@ -106,5 +108,23 @@ public sealed class CreatedPieceCover5490Tests
         var crate = Put(session, Crate, 4, 7);
         var stopped = LineOfFireRules.Trace(new(4, 4), 0, 0, new(4, 12), Line(scene.Steps!, [], Now()), session.Rules.Combat);
         Assert.AreEqual(crate.Entity, AreaUseScriptHost.EntityId(stopped.Blocker!));
+    }
+
+    [TestMethod]
+    public void A_cast_past_a_piece_is_let_through_and_a_timed_bombs_marker_is_on_no_line()
+    {
+        var scene = Open(RuleMode.Steamwoven);
+        using var session = scene.Session;
+        var pieces = new AreaCreatedPieces();
+        SessionSummonPrototype? Files(int file) => file is TrapDeviceRules.MarkerOf176 or TrapDeviceRules.MarkerOf220 ? new(3, 0x400800) : Prototype(file);
+        var map = new AreaSpellCastMap(session, AreaAiRouteTests.Map, scene.Steps!, [], new AreaCombatHost(new AreaInventoryHost([])), () => new CellCoord(4, 4),
+            () => Line(scene.Steps!, [], pieces.Sceneries(session, AreaAiRouteTests.Map, Files)));
+        SpellLineOfFire Cast() => map.LineOfFire(new SpellObjectFacts("caster", 15, new(4, 4), 0, 0), new(4, 12));
+        Assert.AreEqual(new SpellLineOfFire(0, null), Cast());
+        Put(session, Force, 4, 6);
+        Assert.AreEqual(new SpellLineOfFire(20, null), Cast());
+        foreach (var marker in new[] { TrapDeviceRules.MarkerOf176, TrapDeviceRules.MarkerOf220 })
+            Assert.IsNotNull(session.CreateObject(session.Version, SessionCreatedKind.Scenery, marker, Map, new(4, 8), 0, 0).Object);
+        Assert.AreEqual(new SpellLineOfFire(20, null), Cast(), "until #5494 names the marker's own file");
     }
 }

@@ -60,7 +60,7 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
     /// <summary>ARC-MAGIC-5460: the world cells of the shown map that created scenery holds against every walk (the same set while no piece came or went).</summary>
     public IReadOnlySet<CellCoord> Pieces() => _pieces.Cells(live.Session, live.Map, live.CreatedPrototypes);
 
-    /// <summary>ARC-MAGIC-5490: the created sceneries standing on the shown map by their world cell, as the line of fire reads them (read again only when one came, went or broke).</summary>
+    /// <summary>ARC-MAGIC-5490: the created sceneries standing on the shown map by their world cell, as the line of fire reads them (kept while <see cref="AreaCreatedPieces"/>'s stamp stays).</summary>
     public IReadOnlyDictionary<CellCoord, IReadOnlyList<AreaObjectRecord>> Sceneries() => _pieces.Sceneries(live.Session, live.Map, live.CreatedPrototypes);
 
     private readonly AreaKnownTraps _traps = new();

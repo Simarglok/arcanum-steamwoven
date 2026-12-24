@@ -2,6 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Objects;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Traps;
 
 namespace Arcanum.World;
 
@@ -29,7 +30,7 @@ public sealed class AreaCreatedPieces
 
     /// <summary>
     /// ARC-MAGIC-5490: the created sceneries standing on <paramref name="map"/> by their cell, each as the row a line of fire reads (its session entity, cell and prototype's object flags), in the order they were made; one that is
-    /// destroyed or switched off, a broken piece that is gone and a laid trap marker (no scenery) are left out. None without a session or before <paramref name="prototypes"/> can be read.
+    /// destroyed or switched off, a broken piece that is gone, a laid trap marker (no scenery) and a timed bomb's marker (until #5494) are left out. None without a session or before <paramref name="prototypes"/> can be read.
     /// </summary>
     public IReadOnlyDictionary<CellCoord, IReadOnlyList<AreaObjectRecord>> Sceneries(GameSessionOwner? session, int map, Func<int, SessionSummonPrototype?>? prototypes) =>
         Read(session, map, prototypes)?.Sceneries ?? NoSceneries;
@@ -46,7 +47,7 @@ public sealed class AreaCreatedPieces
         {
             if (made.Kind != SessionCreatedKind.Scenery || prototypes(made.Prototype) is not { } facts || session.QueryCreatedPieceGone(made)) continue;
             if (Blocks(facts)) (cells ??= []).Add(made.Cell);
-            if (facts.Type != SceneryType || (facts.ObjectFlags & NotListed) != 0) continue;
+            if (facts.Type != SceneryType || (facts.ObjectFlags & NotListed) != 0 || BombMarker(made)) continue;
             var row = CreatedObjectRows.SceneryOfFlags(facts.ObjectFlags, made.Prototype, made.Entity, map, made.Cell.X, made.Cell.Y);
             sceneries ??= [];
             sceneries[made.Cell] = sceneries.TryGetValue(made.Cell, out var before) ? [.. before, row] : [row];
@@ -55,6 +56,10 @@ public sealed class AreaCreatedPieces
         if (_known is { } last && ReferenceEquals(last.Session, session) && last.Map == map && last.Cells.SetEquals(value)) value = last.Cells;
         return _known = new(session, stamp, map, value, sceneries ?? NoSceneries);
     }
+
+    // A placed timed bomb's marker names the wrong prototype file (the original's number without its 20, #5494): that file lets no shot through, the original's costs 20. Until its file is right it is on no line.
+    private static bool BombMarker(SessionCreatedObject made) =>
+        (made.SpellFlags & SessionCreatedObject.SummonedFlag) == 0 && made.Prototype is TrapDeviceRules.MarkerOf176 or TrapDeviceRules.MarkerOf220;
 
     /// <summary>The object step test's answer for an object of this prototype on the tile stepped onto (0x43FE00).</summary>
     public static bool Blocks(SessionSummonPrototype prototype)
