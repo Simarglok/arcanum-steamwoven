@@ -14,7 +14,7 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class MissingStunnedArtCensusRealDataTests
 {
-    private const int CurrentArtSlot = 0, LocationSlot = 1, CritterFlagsSlot = 218, PrototypeOffset = 20;
+    private const int CurrentArtSlot = 0, LocationSlot = 1, ObjectFlagsSlot = 18, CritterFlagsSlot = 36, PrototypeOffset = 20;
     private const long Undead = 0x4;
 
     [TestMethod, TestCategory("RealData")]
@@ -70,7 +70,7 @@ public sealed class MissingStunnedArtCensusRealDataTests
                 placed[user] = placed.GetValueOrDefault(user) + 1;
                 // An undead critter takes no critical stun (0x4B5F40).
                 if (!(row.Fields.TryGetValue(CritterFlagsSlot, out var flags) ? (flags.Number & Undead) is > 0 : undead.Contains(row.PrototypeNumber ?? -1))) stunnable++;
-                if (row.Fields.GetValueOrDefault(LocationSlot)?.Number is { } at) where.TryAdd(user, $"{(uint)at},{(uint)(at >> 32)}");
+                if (row.Fields.GetValueOrDefault(LocationSlot)?.Number is { } at) where.TryAdd(user, $"{(uint)at},{(uint)(at >> 32)} flags=0x{row.Fields.GetValueOrDefault(ObjectFlagsSlot)?.Number ?? 0:X}");
             }
         }
         var created = new SortedSet<int>();

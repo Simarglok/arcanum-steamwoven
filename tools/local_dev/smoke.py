@@ -192,7 +192,6 @@ SKIP_LINE = re.compile(r"native-smoke .* (NONE|SKIP|NO-EXIT|NO-TARGET|SAME-MAP-O
 # queue) is the one place that says "this stage runs on this configuration"; the evidence is the stage's own NONE/SKIP
 # lines and the smoke speed diagnosis (ARC-DEV-384, deleted; the result is in docs/workflow/toolchain.md). The hero is HERO_STAGES.
 TOWN = "1409,1314"  # the town sector
-LIZARDS = "1181,1581"  # lizard men, a species with no stunned ART (`stun-stand`)
 WILD = "1384,239"  # the generated wilderness sector (`plants`)
 FARKHUS = "1450,1323"  # the shack of Farkhus (`npc-roof`)
 SHRINE = "1452,1291"  # Virgil's altar sector (`altar`, `npc-tile`)
@@ -279,7 +278,6 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "follower-far": _needs(**_MAIN_ONLY, debug=True),
     "teleport-follow": _needs(**_MAIN_ONLY),
     "talk-teleport": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # moves the hero to K'na Tha and back (ARC-WORLD-2261); the last of the town group
-    "stun-stand": _needs(**_MAIN_ONLY, sector=LIZARDS),  # ARC-COMBAT-5605: NONE without an NPC whose body has no stunned ART
     "npc-roof": _needs(**_MAIN_ONLY, sector=FARKHUS, only_sector=True, own=True),
     "npc-tile": _needs(**_MAIN_ONLY, sector=SHRINE, only_sector=True),
     "npc-wander": _needs(**_MAIN_ONLY, sector=SHRINE, only_sector=True),
@@ -301,7 +299,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "direct-warm": _needs(**_MAIN_ONLY, own=True),  # ARC-RENDER-3095: resizes the window; SKIP without --env ARC_HD_PACK=...
     "bed-blow": _needs(map=CAVE, only_map=True),  # ARC-COMBAT-2167: a cave NPC seated in a bed, the hero's blow on it; moves the clock
     "bed": _needs(map=CAVE, only_map=True),  # the cave's one scripted bed: the sleep window through it, kind-2 heal; moves the clock
-    "created-scenery": _needs(portable=True), "object-art": _needs(portable=True), "created-critter": _needs(portable=True),
+    "created-scenery": _needs(portable=True), "object-art": _needs(portable=True), "created-critter": _needs(portable=True), "stun-stand": _needs(portable=True),
     "script-critters": _needs(**_MAIN_ONLY), "script-eye-candy": _needs(**_MAIN_ONLY), "weapon-hit": _needs(**_MAIN_ONLY), "encounters": _needs(sector=WILD),  # moves the clock by days and ends with the hero landed elsewhere; the wilderness sector has no named area or town map
     "worn-light": _needs(), "relight": _needs(map=CAVE), "critter-light": _needs(map=LIGHT_MAP), "walked-offset": _needs(map=SCENE_MAP), "eye-light": _needs(),
     "summon-flash": _needs(portable=True), "summon-wall": _needs(portable=True), "summon-undead": _needs(portable=True),

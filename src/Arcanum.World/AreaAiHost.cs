@@ -66,7 +66,7 @@ public sealed record AreaAiScene
     public IReadOnlyCollection<string> LedOut { get; init; } = [];
     public required AreaCombatHost Combat { get; init; }
     /// <summary>ARC-DEV-137 (MIG13 S6): the ART of an NPC's animation (frames and rate) for the critter-state goals' timing; null (the provider, or its answer) when the header does not read or
-    /// the viewer cannot read that animation (the stun's 23 is not read yet: the stun then ends at once, GT26).</summary>
+    /// the viewer cannot read that animation (a stun then ends at once, GT26; a body with no stunned ART answers its stand's clip, ARC-COMBAT-5605).</summary>
     public Func<string, int, AiAnimationClip?>? AnimationClip { get; init; }
     /// <summary>ARC-AI-1486 (the item system's pickup switch 0x5E8800, lowered by 0x468190 when an inventory window opens in loot or See Contents mode on a container, 0x5727B0; raised by 0x468180 at its close,
     /// 0x573440): whether such a window is open now (a container of the map or a junk pile). While it is, no NPC starts a pickup (<see cref="AreaAiHost.NpcPickupsOn"/>); null: no window is ever open.</summary>
