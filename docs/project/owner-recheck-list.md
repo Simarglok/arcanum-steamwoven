@@ -1869,6 +1869,15 @@ Travel with at least two followers.
 | 3 | Tell one follower to wait and open its sheet, or travel with one follower only. | The sheet has no arrows. | open |
 | 4 | Turn the HD interface off and repeat step 1. | The same with the original's arrows. | open |
 
+## ARC-UI-5483 — the right edge of the merchant's quote field (2026-12-24)
+
+With HD on, the right brass edge of the field with the merchant's words stands where the original's does (it stood a little to the left).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open a merchant's barter window and look at the right edge of the field with the merchant's words. | The edge stands in the same place as the original's; both right corners are whole and the shadow beside the edge is soft. | open |
+| 2 | Press the doll button and the bag button under the round view (left). | The field does not change. | open |
+
 ## ARC-AI-5477 — a talk with an NPC hostile on sight (2026-12-24)
 
 Start a human, elf, half-elf, half-orc or half-ogre hero without the thieves' reputation (1001).
