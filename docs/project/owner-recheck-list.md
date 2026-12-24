@@ -423,7 +423,7 @@ No viewer smoke stage casts at a door, so every step here is by hand. Compare in
 | --- | --- | --- | --- |
 | 1 | Cast Unlocking Cantrip (1) on a locked door with a low lock level (below 20), then open it. Close it, wait more than one game hour (rest or let the clock run), and try the door again. | The door unlocks and opens. **It is still unlocked after the hour**: the spell writes the lock field itself and schedules no relock (a key or lockpicks relock an hour later). Ours does the same; if the original relocked it after an hour, note it here. | open |
 | 2 | Cast Unlocking Cantrip (1) on a locked chest with a low lock level and open it; then do the same with the lockpicks on a second locked chest and wait an hour. | The spell opens the chest and the chest stays unlocked for good; the lockpicked chest locks again after the hour (and, as before, a spilled or looted chest keeps its contents). Ours matches. | open |
-| 3 | Cast Unlocking Cantrip (1) with a hero of low magical aptitude on a door or chest whose lock level is above 19 and above the hero's aptitude (the character sheet's Magick aptitude line; the lock level is the lock's difficulty shown by the pick-locks check). Then raise the aptitude (an aptitude-giving item or a higher level) to at least the lock level and cast again. | The first cast fails: the lock stays and the resisted effect plays on the door, with no text. At aptitude not below the level the lock opens. A lock of level 19 or lower opens at any aptitude. Ours keeps the lock and does not draw the effect yet (#5550). | open |
+| 3 | Cast Unlocking Cantrip (1) with a hero of low magical aptitude on a door or chest whose lock level is above 19 and above the hero's aptitude (the character sheet's Magick aptitude line; the lock level is the lock's difficulty shown by the pick-locks check). Then raise the aptitude (an aptitude-giving item or a higher level) to at least the lock level and cast again. | The first cast fails: the lock stays and the resisted effect plays on the door, with no text. At aptitude not below the level the lock opens. A lock of level 19 or lower opens at any aptitude. Ours keeps the lock and plays the effect on the door or chest (ARC-MAGIC-5550). | open |
 | 4 | Stand near a guard or the owner of the door (an NPC who watches it) and cast Unlocking Cantrip on it. | The original calls the object's witnesses (0x4AEE50) after the cast, whether the lock opened or not: NPCs within 10 tiles that guard the object (or are guards) and see or hear the caster react, an unlock making them hostile. A door or chest with no owner alerts nobody. **Built by ARC-AI-2084** (the cast calls the witnesses, loud, mode 0: the attack event only, no line). Record what the original's guards do. | open |
 | 5 | Cast Magelock (75) on an unlocked, closed door, then try to open it. Cast it on an open door and try to close it. | The held door does not open (the locked sound plays, the hover line shows the held text) and a held open door cannot be closed either. When the spell ends (its duration or maintenance), the door works again. Ours matches. | open |
 | 6 | Cast Magelock on a door, then Disperse Magick (41) on the same door. Then cast Magelock on a door twice if the game lets you (two casters, or the spell again on a door it already holds). | Disperse Magick clears the hold at once. The area of Magelock excludes a door that is already held, so the second cast is refused at the target. If two holds stack (two casters), the first end clears the bit although the other spell goes on. Ours does the same; record whether the original allows the second target. | open |
@@ -1877,6 +1877,16 @@ With HD on, the right brass edge of the field with the merchant's words stands w
 | --- | --- | --- | --- |
 | 1 | With HD on, open a merchant's barter window and look at the right edge of the field with the merchant's words. | The edge stands in the same place as the original's; both right corners are whole and the shadow beside the edge is soft. | open |
 | 2 | Press the doll button and the bag button under the round view (left). | The field does not change. | open |
+
+## ARC-UI-5480 — the grid's lines run straight through the empty slots of the doll (2026-12-24)
+
+With HD on, an empty slot of the doll shows the same grey silhouette as the original over the doll's own grid. Before, the slot's picture had grid lines of its own, a pixel or two off the doll's.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the inventory with some slots of the doll empty. | The grid's lines go through every empty slot without a step at its edge; the armour, shield and weapon slots show plain grey silhouettes. | open |
+| 2 | Take a worn item onto the cursor. | Its slot shows the silhouette over the grid. | open |
+| 3 | Open a body or steal from someone, then a merchant, and press both doll buttons. | The same on both sides, smaller on the other party's. | open |
 
 ## ARC-AI-5477 — a talk with an NPC hostile on sight (2026-12-24)
 

@@ -442,14 +442,30 @@ public static class SteamwovenKitTable
     /// with one missing it keeps its old art whole.
     /// </summary>
     public static IReadOnlyList<string> PartsOf(SteamwovenKitWindow window) => window == SteamwovenKitWindow.Character ? [.. CharacterFixtures, .. SheetButtonParts.Keys, SheetTabRing]
-        : window == SteamwovenKitWindow.BarterFollower ? [.. FixturesOf(window), CycleRing] : FixturesOf(window);
+        : window == SteamwovenKitWindow.BarterFollower ? [.. FixturesOf(window), CycleRing, .. SlotCoverUnits.Keys]
+        : (window is SteamwovenKitWindow.Inventory or SteamwovenKitWindow.Loot or SteamwovenKitWindow.Barter) ? [.. FixturesOf(window), .. SlotCoverUnits.Keys] : FixturesOf(window);
+
+    /// <summary>ARC-UI-5480: the kit's covers of the empty worn slots by the art each replaces (241 to 249, kit.json <c>glyph.cvr_*</c>, <c>tools/steamwoven_ui/marker_kit.py</c>). A cover is the silhouette alone, translucent and with no grid and no ground, so the
+    /// lines seen in the slot are the doll's own; the old HD pack's covers hold lines of their own, up to 2.5 device pixels off the doll's.</summary>
+    public static IReadOnlyDictionary<int, string> SlotCovers { get; } = new Dictionary<int, string>
+    {
+        [241] = "glyph.cvr_helmet", [242] = "glyph.cvr_boot", [243] = "glyph.cvr_gauntlet", [244] = "glyph.cvr_armor", [245] = "glyph.cvr_medalion",
+        [246] = "glyph.cvr_ring1", [247] = "glyph.cvr_ring2", [248] = "glyph.cvr_shield", [249] = "glyph.cvr_weapon",
+    };
+
+    /// <summary>ARC-UI-5480: the sizes of <see cref="SlotCovers"/> in original units, those of the arts.</summary>
+    public static IReadOnlyDictionary<string, (int Width, int Height)> SlotCoverUnits { get; } = new Dictionary<string, (int, int)>
+    {
+        ["glyph.cvr_helmet"] = (62, 64), ["glyph.cvr_boot"] = (64, 63), ["glyph.cvr_gauntlet"] = (63, 64), ["glyph.cvr_armor"] = (128, 160), ["glyph.cvr_medalion"] = (64, 31),
+        ["glyph.cvr_ring1"] = (32, 32), ["glyph.cvr_ring2"] = (32, 32), ["glyph.cvr_shield"] = (95, 127), ["glyph.cvr_weapon"] = (96, 129),
+    };
 
     /// <summary>Whether a window keeps its old art whole when one of <see cref="PartsOf"/> is missing (the others draw a plain stand-in for a missing fixture).</summary>
     public static bool NeedsEveryPart(SteamwovenKitWindow window) => window == SteamwovenKitWindow.Character;
 
     /// <summary>The size in original units of a part of <see cref="PartsOf"/>, or null for an unknown id.</summary>
     public static (int Width, int Height)? PartUnits(string id) =>
-        FixtureUnits.TryGetValue(id, out var units) ? units : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : id == SheetTabRing ? (SheetTabRingWidth, SheetTabRingHeight) : id == CycleRing ? (CycleRingUnits, CycleRingUnits) : SchematicRecordIds.Contains(id) ? SchematicRecordUnits : null;
+        FixtureUnits.TryGetValue(id, out var units) ? units : SlotCoverUnits.TryGetValue(id, out var slot) ? slot : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : id == SheetTabRing ? (SheetTabRingWidth, SheetTabRingHeight) : id == CycleRing ? (CycleRingUnits, CycleRingUnits) : SchematicRecordIds.Contains(id) ? SchematicRecordUnits : null;
 
     private static readonly HashSet<string> SchematicRecordIds = [.. SchematicRecords.Values];
 

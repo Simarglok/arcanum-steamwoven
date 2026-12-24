@@ -44,6 +44,7 @@ public sealed partial class SessionSpellCaster
             {
                 _log.Add(new(SpellCastEventKind.UnlockRefused, run.Id, openable.LockLevel, obj.Id));
                 _log.Add(new(SpellCastEventKind.Resisted, run.Id, 0, obj.Id));
+                PlayResisted(obj.Id);
             }
             if (run.Parent is { IsCritter: true } caster) _log.Add(new(SpellCastEventKind.LockGuardAlert, run.Id, 2, obj.Id, refused ? 1 : 0) { Actor = caster.Id });
             if (refused) return true;

@@ -171,6 +171,19 @@ class SymbolCentreTests(unittest.TestCase):
         save(self.root / "baked" / "x2-3" / "glyph.new.png", np.zeros((80, 80, 4)))
         self.assertEqual([self.glyph], [r.part for r in self.rows(glyphs=[self.glyph, "glyph.new"])])   # an empty layer: the symbol is in the plate
 
+    def test_the_covers_of_empty_slots_are_no_symbols(self):
+        import re
+        from tools.steamwoven_ui import symbol_centre
+        source = (Path(__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+        block = source[source.index("SlotCovers { get; }"):]
+        self.assertEqual(symbol_centre.SLOT_COVERS, set(re.findall(r'\[\d+\] = "(glyph\.\w+)"', block[:block.index("};")])))
+        self.layers()
+        cover = min(symbol_centre.SLOT_COVERS)
+        for glyph in (cover, "glyph.cvr_new"):
+            save(self.root / "baked" / "x2-3" / f"{glyph}.png", layer_of(*painted(1), pixels=80))
+        self.assertEqual([self.glyph], [r.part for r in self.rows(glyphs=[self.glyph, cover])])
+        self.assertIn("does not know", next(r for r in self.rows(glyphs=[self.glyph, "glyph.cvr_new"]) if r.part == "glyph.cvr_new").note)
+
     def test_the_symbols_are_those_the_composer_names(self):
         import re
         from tools.steamwoven_ui import symbol_centre

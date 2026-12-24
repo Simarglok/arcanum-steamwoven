@@ -359,7 +359,7 @@ No registry row. Grouped by reason class.
 | 0x456E60 | play numbered eye candy on object | Plays eye candy list message n (entry 6 x (n/10) + n mod 10) on an object with no run; used for the resisted effect, object break and script eye candy; visual overlay only. |
 | 0x456EC0 | play numbered eye candy with packet | Same as 0x456E60 for the script's play eye candy action, plus a multiplayer packet when networked; ours reports it as a host effect (PlayScriptEyeCandy). |
 | 0x458C00 | spell missile light and sound | At missile creation adds the entry's light to the missile object and plays its sound at the position; presentation only. |
-| 0x45A520 | resisted effect play | Plays eye candy 643, the resisted effect, on an object; ours reports a Resisted event (no text: 643 is the effect's number, ARC-MAGIC-5502). |
+| 0x45A520 | resisted effect play | Plays eye candy 643, the resisted effect, on an object; ours logs a Resisted event (no text: 643 is the effect's number, ARC-MAGIC-5502) and the eye candy (`SessionSpellCaster.PlayResisted`, ARC-MAGIC-5550). |
 | 0x45EFA0 | crouch art lookup | Finds the art id of a critter last crouching frame (animation 5), keeping the given art when the animation is missing; feeds the concealment step. |
 
 ### startup
