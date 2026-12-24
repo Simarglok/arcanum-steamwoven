@@ -166,7 +166,7 @@ public partial class ViewerToolsApp
         const string name = "Schematic window";
         List<(int Art, (int X, int Y) At, int Width, int Height)> places = [.. Enumerable.Range(0, AreaSchematicWindowLayout.Disciplines).Select(discipline => (AreaSchematicWindowLayout.DisciplineArt(discipline), AreaSchematicWindowLayout.DisciplineTab(discipline), 27, 40)),
             (AreaSchematicWindowLayout.PreviousArt, AreaSchematicWindowLayout.Previous, 18, 22), (AreaSchematicWindowLayout.NextArt, AreaSchematicWindowLayout.Next, 18, 22)];
-        void Check(string when)
+        string Check(string when)
         {
             var transform = window.GetGlobalTransformWithCanvas();
             var elements = _sourceOverlay!.ElementsForSelfTest().Where(element => element.Window == name).ToList();
@@ -180,6 +180,7 @@ public partial class ViewerToolsApp
             int Of(UiElementSource source) => elements.Count(element => element.Source == source);
             var counts = $"{name}: kit background: yes | kit {Of(UiElementSource.Kit)}, stand-in {Of(UiElementSource.StandIn)}, pack {Of(UiElementSource.Pack)}, Legacy {Of(UiElementSource.Legacy)}";
             require(_sourceOverlay!.SummaryForSelfTest().Contains(counts), $"[{tag}] {when}: the summary counts the listed elements ({counts}): {string.Join(" / ", _sourceOverlay!.SummaryForSelfTest())}");
+            return counts;
         }
         leave();
         ShowSourceOverlay(true);
@@ -189,16 +190,19 @@ public partial class ViewerToolsApp
             var layer = _sourceOverlay!;
             for (long until = 0; layer.ReadingsForSelfTest < 2 && SmokeWaiting(ref until);) await frames(1);
             require(layer.ReadingsForSelfTest >= 2, $"[{tag}] the overlay read the schematic window");
-            Check("at rest");
-            for (var (reading, seen, on, until) = (layer.ReadingsForSelfTest, 0, false, 0L); seen < 2 && SmokeWaiting(ref until); on = !on)
+            var rest = Check("at rest");
+            var (reading, seen, on) = (layer.ReadingsForSelfTest, 0, false);
+            for (long until = 0; seen < 2 && SmokeWaiting(ref until);)
             {
-                if (on) leave(); else hover();
+                on = !on;
+                if (on) hover(); else leave();
                 await frames(1);
                 if (layer.ReadingsForSelfTest == reading) continue;
                 reading = layer.ReadingsForSelfTest;
-                Check($"with the pointer moving, reading {++seen}");
+                var moving = Check($"with the pointer moving, reading {++seen}");
+                require(moving == rest, $"[{tag}] the moving pointer adds no element to the counts ({rest}; {moving})");
             }
-            require(layer.ReadingsForSelfTest >= 4, $"[{tag}] the overlay read the window under a moving pointer");
+            require(seen == 2, $"[{tag}] the overlay read the window under a moving pointer");
         }
         finally
         {
