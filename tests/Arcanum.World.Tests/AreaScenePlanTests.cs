@@ -99,7 +99,12 @@ public sealed class AreaScenePlanTests
         Assert.AreEqual(new TerrainRect(full.Destination.X + 30, full.Destination.Y + 110, 60, 120), halved.Destination);
         var translucent = AreaBodyStyleRules.Apply(full, new(true, false, 128));
         Assert.AreEqual(128, translucent.Alpha);
-        Assert.IsTrue(translucent.Unlit, "a constant-alpha body is drawn unlit (BL2)");
+        // ARC-RENDER-5619 (0x442520, 0x4DC210, OD3): the object flags 0x40 and 0x200 give the alpha and keep the light; a body that is unlit by its blit flags stays so.
+        Assert.IsFalse(translucent.Unlit, "a translucent body keeps the light of its cell");
+        var constant = full with { Alpha = 95, Unlit = true };
+        Assert.AreEqual(constant, AreaBodyStyleRules.Apply(constant, new(true, false, 128)), "the data's constant alpha (0x100) stays unlit at its own alpha");
+        var multiplied = full with { Multiply = true, Unlit = true };
+        Assert.AreEqual(multiplied, AreaBodyStyleRules.Apply(multiplied, new(true, false, 128)), "a multiply body stays unlit");
         var additive = full with { Additive = true };
         Assert.AreEqual(255, AreaBodyStyleRules.Apply(additive, new(true, false, 128)).Alpha, "an additive body keeps its blend");
         // ARC-RENDER-5610 (0x443170, 0x442520): the additive draw wins over the other blends and is unlit; the shrink still applies.
