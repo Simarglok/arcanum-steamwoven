@@ -499,6 +499,7 @@ class CycleRingTest(unittest.TestCase):
     def test_the_cycle_ring_is_listed_with_its_two_buttons_and_their_domes(self):
         self.assertEqual((757, 758), centring_check.RINGS["hardware.cycle_ring"])
         self.assertNotIn("hardware.cycle_ring", centring_check.STRICT_RINGS)
+        self.assertIn("hardware.cycle_ring", centring_check.BAND_RINGS)
         for art in (757, 758):
             dome = ring_kit.ORIGINAL_DOME[art]
             self.assertEqual(23, centring_check.BUTTON_UNITS[art])
@@ -526,6 +527,74 @@ class CycleRingTest(unittest.TestCase):
                     (root / "captures" / "barter.json").write_text(json.dumps({"schema": 1, "window": "barter", "size": [2560, 1440], "step": "x1", "kit": [layer], "art": [button]}))
                     rows = centring_check.check_rings(root / "captures", root / "baked", {})[0]
                     self.assertEqual([passed], [r.passed for r in rows], (art, off, rows))
+
+    @staticmethod
+    def lit_ring(side: int = 108, lit: float = 0.6, paint: tuple[float, float] = (0.0, 0.0)) -> pngio.Image:
+        """A 30 unit picture with the alpha of the kit's ring (10.8 to 13.4 units, concentric). The brass is a rounded band lit from the upper left: its two rims are bright on that side and dark on the other, so the lit band looks wider. `paint` moves the brass, not the alpha (units)."""
+        ring, unit, n = pngio.Image(side, side, bytearray(side * side * 4)), side / 30, 4
+        for y in range(side):
+            for x in range(side):
+                total = alpha = 0.0
+                for j in range(n):
+                    for i in range(n):
+                        dx, dy = (x + (i + 0.5) / n) / unit - 15, (y + (j + 0.5) / n) / unit - 15
+                        if not 10.8 <= math.hypot(dx, dy) <= 13.4:
+                            continue
+                        alpha += 1
+                        px, py = dx - paint[0], dy - paint[1]
+                        r = math.hypot(px, py)
+                        towards = -(px + py) / (r * math.sqrt(2))                # 1 at the upper left, -1 at the lower right
+                        across = (r - 12.1) / 1.3                                # -1 at the inner edge, 1 at the outer
+                        if abs(across) < 1:
+                            total += 200 * math.sqrt(1 - across * across) * (1 + lit * towards * abs(across)) * (1 + 0.4 * lit * towards)
+                if alpha:
+                    v = min(255.0, total / alpha)
+                    ring.data[(y * side + x) * 4:(y * side + x) * 4 + 4] = bytes((int(v), int(v * 0.72), int(v * 0.3), round(255 * alpha / n ** 2)))
+        return ring
+
+    @staticmethod
+    def units(centre: tuple[float, float]) -> tuple[float, float]:
+        return centre[0] * 30 - 15, centre[1] * 30 - 15
+
+    def test_uneven_light_moves_the_inner_edge_but_not_the_band(self):
+        ring = self.lit_ring()
+        self.assertGreater(math.hypot(*self.units(centring_check.opening(ring))), 0.1)                       # the reading before: the light read as an offset
+        for side in (108, 72, 54):
+            self.assertLessEqual(math.hypot(*self.units(centring_check.opening(self.lit_ring(side), band=True))), centring_check.LIMIT, side)
+
+    def test_a_brass_off_its_alpha_is_still_found_in_every_direction(self):
+        for degrees in range(0, 360, 90):
+            paint = 0.25 * math.cos(math.radians(degrees)), 0.25 * math.sin(math.radians(degrees))
+            self.assertGreater(math.hypot(*self.units(centring_check.opening(self.lit_ring(paint=paint), band=True))), centring_check.LIMIT, degrees)
+
+    def test_a_band_that_cannot_be_read_is_not_measured(self):
+        dark = self.lit_ring()
+        for i in range(0, len(dark.data), 4):
+            dark.data[i:i + 3] = bytes((10, 8, 3))
+        self.assertIsNone(centring_check.opening(dark, band=True))
+        self.assertIsNone(centring_check.opening(pngio.Image(8, 8, bytearray(8 * 8 * 4)), band=True))
+
+
+class ConstantOffsetTest(unittest.TestCase):
+    """ARC-UI-5539: an offset that is the same in original units at every size is no residual of the pixel grid."""
+
+    @staticmethod
+    def rows(*offsets: tuple[float, float]) -> list:
+        scale = {"2560x1440": 2.4, "1920x1080": 1.8, "1024x768": 1.28}
+        return centring_check.mark_constant([centring_check.RingRow("barter-follower", "hardware.cycle_ring", 757, size, offset, (offset[0] * scale[size], offset[1] * scale[size]), None)
+                                             for size, offset in zip(centring_check.SIZES, offsets)])
+
+    def test_the_same_offset_in_units_at_every_size_fails(self):
+        rows = self.rows((0.200, 0.198), (0.208, 0.181), (0.208, 0.181))
+        self.assertEqual(["FAIL"] * 3, [r.result for r in rows])
+        self.assertIn("the same offset at every size", rows[0].note)
+
+    def test_an_offset_that_follows_the_grid_or_lacks_a_size_stays_grid(self):
+        self.assertEqual(["grid"] * 3, [r.result for r in self.rows((0.010, 0.064), (0.175, -0.053), (0.374, 0.034))])
+        self.assertEqual(["grid"] * 2, [r.result for r in self.rows((0.200, 0.198), (0.208, 0.181))])
+
+    def test_a_ring_inside_the_limit_passes(self):
+        self.assertEqual(["pass"] * 3, [r.result for r in self.rows((0.023, -0.004), (0.025, -0.004), (0.025, -0.004))])
 
 
 class SheetTabPlateTest(unittest.TestCase):
