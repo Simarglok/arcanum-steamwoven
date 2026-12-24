@@ -17,6 +17,8 @@ public partial class TerrainViewerApp
     private protected Func<string, bool>? _launcherOpenUriForSelfTest;
     private protected Action<string>? _launcherClipboardForSelfTest;
     private protected SteamWatchOptions? _launcherSteamWatchForSelfTest;
+    /// <summary>The looks the watches have finished; the self-test waits for a number of them.</summary>
+    private protected int _steamLooksForSelfTest;
     /// <summary>The running watch of Steam's download folders; null when none runs.</summary>
     private protected CancellationTokenSource? _steamWatchCancel;
     /// <summary>The last watch: what it knows of the folders and its clock (a resumed watch goes on with them), and its task.</summary>
@@ -95,6 +97,7 @@ public partial class TerrainViewerApp
                 {
                     var report = await ViewerEngineTeardown.Work.Track(Task.Run(() => watcher.Poll(clock.Elapsed, token), token));
                     if (token.IsCancellationRequested || _exiting || _launcher != launcher) break;
+                    _steamLooksForSelfTest++;
                     if (state != report.State) { state = report.State; GD.Print($"ARC-DEV-3519 steam watch state={report.State} bytes={report.Bytes} folder={report.Depot ?? "none"}"); }
                     if (launcher.SteamWatched(report)) _launcherPanel?.RenderSteam(launcher);
                     // A folder dialog in front, or another job, holds the import back until it is gone.
