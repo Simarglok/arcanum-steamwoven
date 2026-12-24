@@ -10,10 +10,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import focus_guard, smoke
+from tools.local_dev import focus_guard, own_home, smoke
 
 from tools.local_dev import test_smoke
 from tools.local_dev.test_smoke import ENVIRON, parse
+
+own_home.use()  # ARC-DEV-5658: never the machine's playing mode, queue or settings
 
 
 def done(code: int = 0, err: str = "") -> subprocess.CompletedProcess:
