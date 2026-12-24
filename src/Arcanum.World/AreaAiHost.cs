@@ -2852,15 +2852,15 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>
     /// ARC-UI-2029 (ledger TB26): the stop-and-face step of the speech display for a speaking NPC. With a listener, a speaker that is alive and has no main run turns to the listener's cell through the rotate starter
     /// (<see cref="StartTurn"/>), whose gates hold the display's own two tests; the display's level-3 interrupt of the speaker's runs finds only overlays at that point and ends nothing, so a walking, acting or
-    /// fidgeting speaker neither stops nor turns. True when the speaker was turned.
+    /// fidgeting speaker neither stops nor turns. True when the gates let the speaker turn.
     /// </summary>
     [OriginalFunction(0x568540, OriginalFunctionScope.Partial)]
     public bool FaceListener(string speaker, string listener) => StartTurn(speaker, listener);
 
     /// <summary>
     /// ARC-AI-5401 (VH7, 0x433440): the rotate starter for an NPC the host walks, asked by the attack event (the victim), the target scan (a perceived concealed PC) and the speech display (the speaker): the four gates of
-    /// <see cref="HeroInputRules.RotateStart"/>, then the turn. The turn is the host's instant one (<see cref="FaceNpc"/>) where the original runs goal 53, 45 degrees every 30 ms. False when nothing turned: a gate refused,
-    /// the target has no cell, or the host does not walk the object.
+    /// <see cref="HeroInputRules.RotateStart"/>, then the turn. The turn is the host's instant one (<see cref="FaceNpc"/>) where the original runs goal 53, 45 degrees every 30 ms. False when a gate refused, the target
+    /// has no cell or the host does not walk the object; a companion's own walk may still keep its facing after a true (a step under way, or it already faces the target).
     /// </summary>
     private bool StartTurn(string id, string toward)
     {

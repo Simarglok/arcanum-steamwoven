@@ -99,6 +99,17 @@ public sealed class AreaAiNpcTurnTests
     }
 
     [TestMethod]
+    public void An_npc_that_still_slides_through_its_last_step_keeps_the_step_and_its_facing()
+    {
+        var (f, host) = Open();
+        using var _ = f;
+        host.Movers.Step(f.A, f.RowA.Key, new(62, 10), new(62, 9), host.NowMs, 500);
+        host.AttackEvent(Pc, f.A);
+        Assert.AreEqual(Away, Facing(host, f.A));
+        Assert.IsTrue(host.Movers.Of(f.A)!.Stepping(host.NowMs), "the step is not cut");
+    }
+
+    [TestMethod]
     public void An_overlay_run_does_not_hold_the_turn()
     {
         var (f, host) = Open();

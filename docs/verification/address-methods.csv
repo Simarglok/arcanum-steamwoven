@@ -923,6 +923,7 @@ src/Arcanum.World/AreaAiHost.cs,StartPickLocks,exempt,host
 src/Arcanum.World/AreaAiHost.cs,StartPleaseMove,exempt,host
 src/Arcanum.World/AreaAiHost.cs,StartSkillWithItem,exempt,host
 src/Arcanum.World/AreaAiHost.cs,StartSpreadOut,exempt,host
+src/Arcanum.World/AreaAiHost.cs,StartTurn,exempt,host
 src/Arcanum.World/AreaAiHost.cs,StepClear,exempt,host
 src/Arcanum.World/AreaAiHost.cs,Struck,pending,
 src/Arcanum.World/AreaAiHost.cs,SubturnsEnded,pending,
