@@ -50,7 +50,7 @@ public sealed partial class AreaTrapsTests
     {
         var host = new AreaUseScriptHost(session, 1, [], [], content);
         var traps = new AreaTraps(session, host, [], _ => false, () => side, prototypes: () => MarkerFile);
-        var map = new AreaSpellCastMap(session, 1, AreaAiHostRebindTests.Sector(0, 0), [], new AreaCombatHost(new AreaInventoryHost([])), () => new CellCoord(48, 20), () => null) { LaidTrap = traps.LaidTarget };
+        var map = new AreaSpellCastMap(session, 1, AreaAiHostRebindTests.Sector(0, 0), [], new AreaCombatHost(new AreaInventoryHost([])), () => new CellCoord(48, 20), () => null) { CreatedTarget = traps.LaidTarget };
         var caster = new SessionSpellCaster(session, _ => new(null!, new(), default, [new SpellTargetArea(0)], []), map, new NoLife(), _ => null)
         {
             SummonMap = new SessionMapId(1), SummonPrototypes = file => file == MarkerPrototype ? new(TrapObject, DontDraw | 0x400) : null,

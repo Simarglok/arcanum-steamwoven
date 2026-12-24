@@ -98,7 +98,7 @@ executable's object form (0x4BC2E0) and tile form (0x4BC480) do ([ledger IA13](.
 - **Spot.** The hero and its companions know it. A free NPC does not and rolls before the step and on it; a spotted one stops that walk, is not marked and stays in place.
 - **Disarm.** The press on its picture or its tile runs the ordinary disarm. A success gives nothing back; an expert's critical success gives item 6047, or 15101 when the counters' top byte is set (15120's trap); a critical failure sets it off on the
   disarmer.
-- **Damage** (ARC-TECHNOLOGY-5471, ledger LT6). `AreaTraps.LaidTarget` gives the marker the object-damage baseline of its prototype (100 hit points), which the cast map asks through `AreaSpellCastMap.LaidTrap`; its damage is the map change
+- **Damage** (ARC-TECHNOLOGY-5471, ledger LT6). `AreaTraps.LaidTarget` gives the marker the object-damage baseline of its prototype (100 hit points), which the cast map asks through `AreaSpellCastMap.CreatedTarget`; its damage is the map change
   `object.damage` of its entity, as any object's ([object damage](object-damage-runtime.md#damage-that-is-no-hero-attack-arc-dev-255)). A spell, a grenade or dynamite whose area takes any object reaches it, and the damage adds up; at 0 `AreaObjectBreakHost`
   runs its script with no triggerer (an installed one then hurts nobody) and destroys the created object. A spotted trap of the map's data loses don't-draw for the area test too, so an explosion reaches it as well; an unspotted one is never reached.
 - **Hover** (ARC-TECHNOLOGY-5471, ledger LT7). The marker's picture carries a trap object's row, so it has the name of its prototype ("Mechanical Trap"), the trap's window (the name only) and the white trap rings.
@@ -108,7 +108,7 @@ executable's object form (0x4BC2E0) and tile form (0x4BC480) do ([ledger IA13](.
 ### Limits
 
 - A marker laid before ARC-TECHNOLOGY-5471 keeps its old prototype number (26000..26007) in the save: that names no file, so it stays undrawn, unnamed and without hit points; it still goes off under a step. The timed bombs' markers and the
-  items of a critical disarm still use the basic number as the file ([#5494](https://github.com/Simarglok/arcanum-steamwoven/issues/5494)). A spell wall's or another created scenery's piece takes no damage. The headless quest kit damages a marker but runs no break steps. Routes of the hero and
+  items of a critical disarm still use the basic number as the file ([#5494](https://github.com/Simarglok/arcanum-steamwoven/issues/5494)). A created scenery that is not invulnerable takes damage too (a piece of Wall of Stone, ARC-MAGIC-5489, [spell cast host](spell-cast-host.md#summon-for-objects-arc-dev-352)). The headless quest kit damages a marker but runs no break steps. Routes of the hero and
   the companions go round it, a free NPC's do not ([trap state](trap-state-runtime.md#routes-round-known-traps-arc-world-5470)). An object armed by a device does meet a use (a container's open, a portal's use), an attack that breaks it and the disarm rules.
 - The player gets lines 2 and 3 of `mes\trap.mes` in the viewer's status text, not in a message window, and no sound is read (IA13).
 - The tile check counts the shown map's trap objects (the rows of its data) and the session's script trap markers that still stand (a disarmed or self-removed one is gone); the timed-bomb markers of

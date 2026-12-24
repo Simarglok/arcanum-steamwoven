@@ -74,9 +74,15 @@ public sealed record NavigationRuleProfile
     /// </summary>
     public bool OverloadedRunnerRunsOn { get; init; }
 
+    /// <summary>
+    /// ARC-MAGIC-5489 (ledger CPB3, 0x43F1C0): the original's break of a scenery sets no off, destroyed or no-block flag, so a piece of Wall of Stone brought to 0 hit points looks the same, still blocks and takes no more damage
+    /// until the spell ends. Original keeps it; in Steamwoven the broken piece is gone and its way is free (the owner's rule for original bugs of 2026-10-28). Read whenever the pieces are asked.
+    /// </summary>
+    public bool BrokenPieceStillBlocks { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, OverloadedRunnerRunsOn = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 

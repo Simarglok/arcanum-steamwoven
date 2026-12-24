@@ -85,7 +85,9 @@ public sealed partial class QuestWorld
             visitors: () => [.. _bodies.Group?.CastVisitors() ?? [], .. CreatedCrittersForCast().Select(made => (made.Made.Entity, made.Row))], held: id => Held().Contains(id),
             objects: row => ObjectTargetsNow()?.Target(owner, row.Key, trapped => Use.IsTrap(trapped) == true), dropMap: () => DropMap());
         // ARC-TECHNOLOGY-5471: a laid trap marker takes damage as in the viewer; the kit runs no break steps (a hit's trap and the marker's end are the caller's, AreaObjectBreakHost).
-        map.LaidTrap = entity => TrapsOrNull()?.LaidTarget(entity);
+        // ARC-MAGIC-5489: and a created scenery.
+        var sceneries = CreatedSceneryTargets();
+        map.CreatedTarget = entity => TrapsOrNull()?.LaidTarget(entity) ?? sceneries.Target(entity);
         map.ParentOffset = id => _ai?.ShooterOffset(id) ?? (0, 0);
         var caster = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, Events,
             id => LentItemSpells.GetValueOrDefault(id) ?? Inventory.ItemSpells(owner, id, null, true) ?? Combat.NpcItemSpells(owner, id) ?? Combat.ContainerItemSpells(owner, id));
@@ -118,6 +120,8 @@ public sealed partial class QuestWorld
         foreach (var made in Session.QueryCreatedObjects(map))
             if (made.Kind == SessionCreatedKind.Critter && _created?.Row(map, made.Entity) is { } row) yield return (made, row);
     }
+
+    internal AreaCreatedSceneryTargets CreatedSceneryTargets() => new(Session, Area.Snapshot.RuntimeMap, () => (_createdPrototypes ??= ContentPrototypes.Open(_stack)).Read);
 
     private SessionSummonPrototype? SummonPrototype(int file)
     {
