@@ -117,7 +117,7 @@ public partial class TerrainViewerApp
         var drawn = new List<AreaDrawCommand>();
         // ARC-COMBAT-3979: and the ones whose fidget shows a later stand frame.
         var armed = UnmovedArmedNpcs(host);
-        var fidgeting = host.Scene.Npcs.Where(npc => host.ArtOf(npc.Entity) is { Animation: TimedFidgetRules.StandAnimation } && host.Movers.Of(npc.Entity) is null);
+        var fidgeting = host.Scene.Npcs.Where(npc => PlaysStand(host, npc.Entity) && host.Movers.Of(npc.Entity) is null);
         foreach (var npc in armed.Concat(fidgeting).DistinctBy(npc => npc.Entity))
         {
             if (_fallenBodies.ContainsKey(npc.Row.Key) || _traitBodies.ContainsKey(npc.Row.Key)

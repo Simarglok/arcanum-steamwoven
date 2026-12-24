@@ -183,8 +183,8 @@ public sealed class AreaHeroKnockdownHost
             _ => null,
         };
         // ARC-COMBAT-1741: the hero's stun run writes the stunned art (animation 23) frame by frame; a hero standing in it is drawn in that pose, facing where it stood.
-        if (pose is null && profile.Stunned is not null && _live.HeroArt is { Animation: AreaFallenPoses.Stunned } stunnedArt && settled)
-            pose = (ActorDiagnosticAction.Stunned, body.StandingFacing, Math.Clamp(stunnedArt.Frame, 0, profile.Stunned.FramesPerGroup - 1));
+        if (pose is null && _live.HeroArt is { Animation: AreaFallenPoses.Stunned } stunnedArt && settled)
+            pose = (profile.StunArt.Action, body.StandingFacing, Math.Clamp(stunnedArt.Frame, 0, profile.StunArt.Resource.FramesPerGroup - 1));
         // ARC-COMBAT-3979: the hero's timed random fidget plays its stand ART frame by frame.
         if (pose is null && settled && _live.HeroArt is { Animation: TimedFidgetRules.StandAnimation } fidgetArt)
             pose = (ActorDiagnosticAction.Idle, body.StandingFacing, Math.Clamp(fidgetArt.Frame, 0, profile.Idle.FramesPerGroup - 1));
