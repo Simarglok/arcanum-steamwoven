@@ -12,9 +12,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import launch, run_queue, smoke, smoke_zones
+from tools.local_dev import launch, own_home, run_queue, smoke, smoke_zones
 from tools.local_dev.smoke_zones import COMPLETE, CONTAINER_CLICK, CORE, CRASH_SITE, CENSUS, SOAK, WALK
 from tools.local_dev.test_smoke import ENVIRON, parse
+
+own_home.use()  # ARC-DEV-5658: never the machine's playing mode, queue or settings
 
 REPO = Path(__file__).resolve().parents[2]
 

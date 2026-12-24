@@ -10,7 +10,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import log_watchdog, smoke
+from tools.local_dev import log_watchdog, own_home, smoke
+
+own_home.use()  # ARC-DEV-5658: never the machine's playing mode, queue or settings
 
 OBJ = "oid:" + "a1" * 32
 OTHER = "oid:" + "b2" * 32

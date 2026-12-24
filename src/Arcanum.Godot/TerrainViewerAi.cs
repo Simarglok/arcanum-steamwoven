@@ -449,12 +449,12 @@ public partial class TerrainViewerApp
     // ARC-SCRIPT-3717: the life target of an NPC of the shown map, whose effect list a script's add effect and remove effect change.
     private SessionLifeTarget? ScriptEffectTarget(string npc) => _areaSession is { } session ? (_combatHost is null ? null : ScriptNpcBuild(_combatHost, session, npc).Combat)?.Target : null;
 
-    /// <summary>ARC-SCRIPT-1562 (WE2, CP7, CP8): the effective magick-tech aptitude (stat 16) of an NPC of the shown map for a combat-point script's magick-tech adjustments (91, 80): its combat values under its effect list and its poison and crippled legs
+    /// <summary>ARC-SCRIPT-1562 (WE2, CP7, CP8): the effective magick-tech aptitude (stat 16) of an NPC of the shown map for a combat-point script's magick-tech adjustments (91, 80): its combat values (a levelled follower's saved sheet, ARC-COMBAT-5590) under its effect list and its poison and crippled legs
     /// (<see cref="SessionCritterCombat.EffectiveStat"/>), the stat getter's range clamp left to the callers; null without combat values.</summary>
     private int? ScriptAptitude(string npc)
     {
         if (_areaSession is not { } session || (_combatHost is null ? null : ScriptNpcBuild(_combatHost, session, npc).Combat) is not { } combat) return null;
-        return session.QueryLife(combat.Target).View is { } life ? session.WithNpcEffects(combat).EffectiveStat(Arcanum.Simulation.Character.CharacterStat.MagickTechAptitude, life.Record.State) : null;
+        return session.QueryLife(combat.Target).View is { } life ? session.Levelled(combat).EffectiveStat(Arcanum.Simulation.Character.CharacterStat.MagickTechAptitude, life.Record.State) : null;
     }
 
     /// <summary>ARC-SCRIPT-3894: what get stat reads of an NPC, by identity (a follower the party brought too): its life target and stored stats from the combat host; null without combat values.</summary>

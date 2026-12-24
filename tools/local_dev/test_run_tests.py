@@ -4,12 +4,16 @@ from __future__ import annotations
 import ast
 from contextlib import redirect_stdout
 import io
+import os
+from pathlib import Path
 import re
 import subprocess
+import sys
+import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import run_tests
+from tools.local_dev import own_home, run_queue, run_tests
 
 
 class RunTestsTests(unittest.TestCase):
@@ -49,7 +53,6 @@ class RunTestsTests(unittest.TestCase):
         self.assertTrue(all(reason.strip() for reason in run_tests.MANUAL_TESTS.values()))
 
     def test_a_relative_venv_override_is_anchored_to_the_repository(self) -> None:
-        import os
         with mock.patch.dict(os.environ, {"ARCANUM_HD_FONT_VENV": "local/shared", "ARCANUM_FONT_PILOT_VENV": "local/fp"}):
             previous = os.getcwd()
             os.chdir(run_tests.ROOT / "tools")  # another caller folder gives the same lock and interpreter paths
@@ -121,6 +124,26 @@ class RunTestsTests(unittest.TestCase):
         with mock.patch.object(subprocess, "run", return_value=done):
             self.assertEqual(run_tests.run_module("m", "python", [test])[0], 0)
             self.assertEqual(run_tests.run_module("m", "python", [test, test])[0], 1)
+
+    def test_no_test_process_reads_the_callers_playing_mode_or_queue_settings(self) -> None:  # ARC-DEV-5658
+        read = "from tools.local_dev import run_queue as q; print(q.playing_state(), q.lanes_setting(), q.folder())"
+        by_hand = "from tools.local_dev import own_home; own_home.use(); " + read
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {own_home.HOME_ENV: home, run_queue.LANES_ENV: "0"}):
+            self.assertTrue(run_queue.set_playing(True, 5.0, "test"))
+            try:
+                def output(code: str) -> str:
+                    return subprocess.run([sys.executable, "-B", "-c", code], cwd=run_tests.ROOT, check=True, capture_output=True, text=True).stdout
+                self.assertIn("'playing': True", output(read))  # the state is there to be read
+                with mock.patch.object(run_tests, "command_for", return_value=([sys.executable, "-B", "-c", read], run_tests.ROOT)):
+                    code, _, batched = run_tests.run_module("m", sys.executable)
+                self.assertEqual(code, 0, batched)
+                for text in (batched, output(by_hand)):
+                    self.assertTrue(text.startswith("None "), text)
+                    self.assertNotIn(home, text)
+                    self.assertIn("'default')", text)  # not the caller's 0 lanes
+                    self.assertFalse(Path(text.split()[-1]).exists(), "the own home is removed")
+            finally:
+                run_queue.set_playing(False)
 
 
 if __name__ == "__main__":
