@@ -18,6 +18,14 @@ public sealed class AreaCreatedCritters
     private readonly GameSessionOwner _session;
     private readonly Func<SessionCreatedObject, CreatedObjectRowResult> _row;
 
+    /// <summary>ARC-MAGIC-5547, ARC-MAGIC-5584 (ledger CPB1, CPB6): whether a created critter is on no tile's list now: destroyed (the session holds it no more, though the host may until its next sync) or switched off. The map rows' test (<see cref="AreaObjectTargets.IsGone"/>) does not know a created one.</summary>
+    internal static bool Gone(GameSessionOwner session, int map, string entity, AreaObjectRecord row) =>
+        Gone(session, map, entity, AreaLineOfFire.Flags(row, AreaLineOfFire.ObjectFlagsSlot));
+
+    /// <inheritdoc cref="Gone(GameSessionOwner, int, string, AreaObjectRecord)"/>
+    internal static bool Gone(GameSessionOwner session, int map, string entity, long flags) =>
+        AreaUseScriptHost.Destroyed(session, map, entity) || AreaUseScriptHost.NpcOff(session, map, entity, flags);
+
     /// <param name="prototypes">The game's prototype reader (<see cref="Arcanum.Data.Content.ContentPrototypes.Read"/>), the file lookup the row builder takes.</param>
     /// <param name="template">ARC-WORLD-1526: the base row of an object by entity and home map (the record resolver's), which a monster generator's copy is built from; null: every copy is built from its prototype.</param>
     public AreaCreatedCritters(GameSessionOwner session, Func<int, PrototypeFile> prototypes, Func<string, int, AreaObjectRecord?>? template = null)
