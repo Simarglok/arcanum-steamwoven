@@ -2049,7 +2049,8 @@ or − on any page (`ReadOnly` of the art view and pages), the next spell grey, 
 talk's moment: the session's later changes do not rebuild it. A release in the close rectangle or `C` closes it, the dialog does not resume, and the next `C`
 opens the hero's sheet. The scheme page is built (ARC-UI-1742, below): the NPC's scheme name shows and the list scrolls, the rows answer nothing (ALP7). The portrait slot is built (ARC-UI-1791, CHW25): a follower the hero leads shows its stored portrait, any other NPC its icon (critter flags, else its race), the hero's slot is its portrait and the age line stands under the race and gender for the hero only. The follower arrows are built
 (ARC-UI-3364, ledger CHW28): arts 827 and 828 beside the portrait and name block when the hero leads the shown NPC and has another follower in his array; a release opens the sheet of the previous or next one on the skills page,
-without a sound; over the kit's background they are the kit faces `plate.followercycleleft` / `plate.followercycleright` (the arts' own frames when a face is missing). Not built: the NPC's worn
+without a sound; over the kit's background they are the kit faces `plate.followercycleleft` / `plate.followercycleright` (the arts' own frames when a face is missing). In the places of the skills page's absent + and − the original shows the plain domes its page art 29 paints; the kit's page sheet has black
+sockets there, so the viewer cuts the eight domes out of the page's own art and puts each on its socket (ARC-UI-5500, `AreaSheetPlainDomes`; no kit part); the slots of the technology and spells pages are empty in the original too. Not built: the NPC's worn
 armour in its resistances; the item windows `ii` and `ri` of the same reply family stay blocked. Known gaps: a stat's colour counts every effect of the NPC (the
 hero's excludes its innate race, background, class and gender causes, which the session's NPC record does not keep); the experience to the next level uses the
 experience stored in the map file against the session's level (a follower the session levelled after the file was written shows an inflated figure); the
@@ -3204,7 +3205,7 @@ session, the window only while the [interface bars](#interface-bars-arc-ui-018) 
   sound: a level-up entry 3005, a message 3004 (the hero's encumbrance changes, `mes\critter.mes` 11–17). A message equal to the
   newest entry's text (A–Z compared without case) is not stored again: the newest is shown and plays its sound once more. Texts (a level-up entry's
   scheme text) keep at most 199 characters. The spell messages (spell.mes 600..606, 10000) are posted as the original posts them, without a title
-  (ARC-MAGIC-5502, [spell cast host](../world/spell-cast-host.md)).
+  (ARC-MAGIC-5502, [spell cast host](../world/spell-cast-host.md)); in Steamwoven a cast refused for too few action points posts a line of the project's own (ARC-MAGIC-5564).
 - **Drawing.** In the message mode the mode's background art (354) lies at (196, 492) of the 800 × 600 screen; an entry fills
   the text area (211, 503, 383 × 82) with black and draws its icon (438 level up, 442 message, 443 plain, 444 hover) at (217, 510)
   and its texts in the original's rectangles: a level-up entry its title, level and points lines (the scheme text on two

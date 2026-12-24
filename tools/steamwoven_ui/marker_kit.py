@@ -42,7 +42,7 @@ except ImportError:  # run as a script
     import small_kit  # type: ignore
 
 Image = pngio.Image
-TOOL_VERSION = 2
+TOOL_VERSION = 3
 PACK_SCALE = small_kit.PACK_SCALE
 SS = 4                      # the analytic shapes are sampled SS x SS times per master pixel
 YELLOW = (255, 246, 0)      # the original's highlight
@@ -53,6 +53,7 @@ SHEET_ZOOM = 22             # the original marker pixels on the reference sheet,
 COVER_ZOOM = 8              # the original cover cells on the reference picture
 REFERENCE_LEVEL = 120       # the grey of a silhouette on the Codex references (the originals' 41 is too dark to read)
 GROUND_SLACK = 4            # a grey this close above the black ground is ground
+FRINGE = 0.15               # of the tone: a fitted cover's fainter edge pixels are dropped, or they would stand along a straight edge as single specks (#5525)
 SILHOUETTE_SIGMA = 0.45     # in original cells: the smoothing of a silhouette's outline taken from the original
 MARKER_BATCH, COVER_BATCH = "B-BUTTONS-3207-markers", "B-BUTTONS-3207-covers"
 MARKER_ITEM = "marker-sheet"
@@ -100,6 +101,7 @@ ARTS = (
 )
 SAME_AS = {"cvr_ring2": "cvr_ring1"}   # arts whose original frames are pixel for pixel another's: the pack frame of that one serves them
 SHEET_ORDER = ("mm_chest", "mm_note", "mm_ques", "mm_skull", "mm_cross")   # the cells of the marker sheet, row by row
+TONED = frozenset({"cvr_medalion", "cvr_ring1", "cvr_ring2"})   # thin pack covers, lighter in the pack than in the original: brought to the tone of `TONE_ARTS` (#5525)
 TONE_ARTS = ("cvr_helmet", "cvr_boot", "cvr_gauntlet")   # the large pack covers whose grey the generated ones take
 
 
@@ -115,6 +117,16 @@ class Part:
         return "rule" if self.frame else self.art.source
 
 
+@dataclass(frozen=True)
+class Cross:
+    """Where an upright bar (a blade) and a level one (its guard) of a cover are read, in original units: ranges [a, b) that hold the bar alone."""
+    blade_rows: tuple[int, int]
+    blade_columns: tuple[int, int]
+    guard_columns: tuple[tuple[int, int], ...]
+    guard_rows: tuple[int, int]
+
+
+CROSSES = {"cvr_weapon": Cross((62, 104), (38, 60), ((41, 44), (54, 58)), (40, 60))}   # generated covers fitted by these bars too, not by the outline's box alone (#5525)
 SAME_FRAMES = frozenset({"mm_locnew"})   # arts whose two frames are one picture in the original
 
 
@@ -143,9 +155,9 @@ def note_of(ident: str) -> str:
     elif part.source == "rule":
         how = "by rule: true circles of the original's radii and colours"
     elif part.source == "pack":
-        how = "the old HD pack's frame" + (f" of art {art_named(SAME_AS[art.name]).art} (the same original)" if art.name in SAME_AS else "") + ", grid and ground removed"
+        how = "the old HD pack's frame" + (f" of art {art_named(SAME_AS[art.name]).art} (the same original)" if art.name in SAME_AS else "") + ", grid and ground removed" + (", in the grey of the large covers" if art.name in TONED else "")
     elif art.family == "cover":
-        how = "a flat engraved silhouette by Codex on the original's shape, no grid"
+        how = "a flat engraved silhouette by Codex on the original's shape, no grid" + (", its blade and guard on the original's" if art.name in CROSSES else "")
     elif art.name in REDRAWN:
         how = "redrawn by Codex from the marker sheet's cell with neutral eyes, placed on the original's outline"
     else:
@@ -374,6 +386,80 @@ def overlay(picture: Image, keep: list[bool]) -> Image:
     return out
 
 
+def bar_edges(values: list[float]) -> tuple[float, float]:
+    """The two edges of the one bar in a profile, in cells and by area above the ground: a cell half covered counts half."""
+    ground = min(values, default=0.0)
+    values = [v - ground for v in values]
+    top = sorted(values)[-max(1, len(values) // 10)] if values else 0.0
+    solid = [i for i, v in enumerate(values) if v >= top * 0.9]
+    if top <= 0 or not solid:
+        raise MarkerError("no bar in the profile")
+    middle = (solid[0] + solid[-1] + 1) // 2
+    share = [min(1.0, v / top) for v in values]
+    return middle - sum(share[:middle]), middle + sum(share[middle:])
+
+
+def cross_edges(plane: list[float], w: int, h: int, cross: Cross, place: tuple[float, float, float, float]) -> tuple[tuple[float, float], tuple[float, float]]:
+    """The blade's left and right and the guard's top and bottom in the plane's pixels; `place` = (x0, y0, scale x, scale y) takes original units to pixels."""
+    def span(axis: int, limit: int, a: float, b: float) -> range:
+        return range(max(0, int(round(place[axis] + a * place[axis + 2]))), min(limit, int(round(place[axis] + b * place[axis + 2]))))
+    rows, columns = span(1, h, *cross.blade_rows), span(0, w, *cross.blade_columns)
+    left, right = bar_edges([sum(plane[y * w + x] for y in rows) / len(rows) for x in columns])
+    arms = [x for a, b in cross.guard_columns for x in span(0, w, a, b)]
+    levels = span(1, h, *cross.guard_rows)
+    top, bottom = bar_edges([sum(plane[y * w + x] for x in arms) / len(arms) for y in levels])
+    return (columns.start + left, columns.start + right), (levels.start + top, levels.start + bottom)
+
+
+def shares(length: int, stops: list[tuple[float, float]]) -> list[list[tuple[int, float]]]:
+    """Per output pixel of an axis the source pixels it averages and their weights; `stops` are (output, source) places, straight in between."""
+    if any(b[0] <= a[0] or b[1] <= a[1] for a, b in zip(stops, stops[1:])):
+        raise MarkerError(f"the fit's stops are out of order: {stops}")
+
+    def source(at: float) -> float:
+        k = next((i for i in range(1, len(stops) - 1) if at < stops[i][0]), len(stops) - 1)
+        (o0, s0), (o1, s1) = stops[k - 1], stops[k]
+        return s0 + (at - o0) * (s1 - s0) / (o1 - o0)
+
+    out = []
+    for i in range(length):
+        a, b = source(i), source(i + 1)
+        out.append([(p, (min(b, p + 1) - max(a, p)) / (b - a)) for p in range(math.floor(a), math.ceil(b)) if min(b, p + 1) > max(a, p)])
+    return out
+
+
+def fitted(picture: Image, size: tuple[int, int], columns: list[tuple[float, float]], rows: list[tuple[float, float]]) -> Image:
+    """The picture's grey stretched piece by piece so that each source column and row of the stops lands on its output place; black outside the picture."""
+    grey = [max(picture.data[i * 4:i * 4 + 3]) for i in range(picture.w * picture.h)]
+    across = [[(p, k) for p, k in cell if 0 <= p < picture.w] for cell in shares(size[0], columns)]
+    down = [[(p, k) for p, k in cell if 0 <= p < picture.h] for cell in shares(size[1], rows)]
+    lines = {y: [sum(grey[y * picture.w + p] * k for p, k in cell) for cell in across] for y in {p for cell in down for p, _ in cell}}
+    out = Image(*size, bytearray(b"\0\0\0\xff" * (size[0] * size[1])))
+    for y, cell in enumerate(down):
+        for x in range(size[0]):
+            v = min(255, int(round(sum(lines[p][x] * k for p, k in cell))))
+            out.data[(y * size[0] + x) * 4:(y * size[0] + x) * 4 + 3] = bytes((v, v, v))
+    return out
+
+
+def without_fringe(picture: Image, level: float) -> Image:
+    """A grey picture on black without what is fainter than `FRINGE` of the tone `level`."""
+    out = Image(picture.w, picture.h, bytearray(picture.data))
+    for i in range(0, len(out.data), 4):
+        if max(out.data[i:i + 3]) < level * FRINGE:
+            out.data[i:i + 3] = b"\0\0\0"
+    return out
+
+
+def toned(part: Image, mask: list[bool], level: float) -> Image:
+    """An overlay whose median grey inside the silhouette is `level`; its engraving keeps its share of the grey."""
+    gain = level / max(1.0, level_of(part, mask))
+    out = Image(part.w, part.h, bytearray(part.data))
+    for i in range(3, len(out.data), 4):
+        out.data[i] = min(255, int(round(out.data[i] * gain)))
+    return out
+
+
 def level_of(part: Image, mask: list[bool]) -> float:
     """The median grey of an overlay inside the original's silhouette."""
     values = sorted(part.data[i * 4 + 3] for i, m in enumerate(mask) if m)
@@ -408,8 +494,8 @@ def pack_cover(part: Part, frames: Path, pack: Path, rows: dict[tuple[str, int],
 
 
 def pack_level(frames: Path, pack: Path, rows: dict[tuple[str, int], str]) -> float:
-    """The tone of the large accepted pack covers (`TONE_ARTS`; the thin medallion and rings are lighter): the mean of their median greys. The generated
-    silhouettes, large ones too, take it."""
+    """The tone of the large accepted pack covers (`TONE_ARTS`; the pack's thin medallion and rings are lighter): the mean of their median greys. The
+    generated silhouettes and the thin ones (`TONED`) take it."""
     levels = []
     for name in TONE_ARTS:
         part = PARTS[f"glyph.{name}"]
@@ -418,7 +504,7 @@ def pack_level(frames: Path, pack: Path, rows: dict[tuple[str, int], str]) -> fl
 
 
 def codex_cover(part: Part, frames: Path, generated: Image, level: float) -> tuple[Image, float]:
-    """The generated silhouette placed on the original's outline (its bounding box), in the tone `level`, as a translucent overlay; and the overlap of its
+    """The generated silhouette placed on the original's outline (its bounding box; one of `CROSSES` by its blade and guard too), in the tone `level`, as a translucent overlay; and the overlap of its
     outline with the original's (intersection over union)."""
     art = part.art
     frame = read_original(frames, art)
@@ -431,13 +517,23 @@ def codex_cover(part: Part, frames: Path, generated: Image, level: float) -> tup
     gx0, gy0, gx1, gy1 = opaque_box(solid, generated.w, generated.h, 3)
     ox0, oy0, ox1, oy1 = opaque_box([v >= 0.5 for v in coverage], frame.w, frame.h)
     sx, sy = part.size[0] / frame.w, part.size[1] / frame.h
-    placed = paste_into(generated.crop(gx0, gy0, gx1 - gx0, gy1 - gy0), (ox0 * sx, oy0 * sy, ox1 * sx, oy1 * sy), part.size, (0, 0, 0, 255))
+    if art.name in CROSSES:
+        cross = CROSSES[art.name]
+        zx, zy = (gx1 - gx0) / (ox1 - ox0), (gy1 - gy0) / (oy1 - oy0)
+        theirs = cross_edges([min(v, strong) for v in grey], generated.w, generated.h, cross, (gx0 - ox0 * zx, gy0 - oy0 * zy, zx, zy))
+        ours = cross_edges(coverage, frame.w, frame.h, cross, (0, 0, 1, 1))
+        placed = fitted(generated, part.size, [(o * sx, g) for o, g in zip((ox0, *ours[0], ox1), (gx0, *theirs[0], gx1))],
+                        [(o * sy, g) for o, g in zip((oy0, *ours[1], oy1), (gy0, *theirs[1], gy1))])
+    else:
+        placed = paste_into(generated.crop(gx0, gy0, gx1 - gx0, gy1 - gy0), (ox0 * sx, oy0 * sy, ox1 * sx, oy1 * sy), part.size, (0, 0, 0, 255))
     mask = silhouette_mask(frame, part.size)
     inside = sorted(max(placed.data[i * 4:i * 4 + 3]) for i, m in enumerate(mask) if m)
     gain = level / max(1, inside[len(inside) // 2])
     for i in range(len(placed.data)):
         if i % 4 != 3:
             placed.data[i] = min(255, int(round(placed.data[i] * gain)))
+    if art.name in CROSSES:
+        placed = without_fringe(placed, level)
     own = [max(placed.data[i * 4:i * 4 + 3]) > level * 0.35 for i in range(placed.w * placed.h)]
     overlap = sum(a and b for a, b in zip(own, mask)) / max(1, sum(a or b for a, b in zip(own, mask)))
     return overlay(placed, dilate(mask, *part.size, 6)), overlap
@@ -671,13 +767,15 @@ class Made:
 
 def build_parts(args: argparse.Namespace, arts: list[Art]) -> list[Made]:
     frames, rows = context(args)
-    level = pack_level(frames, args.pack, rows) if any(a.source == "codex" and a.family == "cover" for a in arts) else 0.0
+    level = pack_level(frames, args.pack, rows) if any(a.family == "cover" and (a.source == "codex" or a.name in TONED) for a in arts) else 0.0
     made = []
     for art in arts:
         parts = parts_of(art)
         first = parts[0]
         if first.source == "pack":
             image, source = pack_cover(first, frames, args.pack, rows)
+            if art.name in TONED:
+                image = toned(image, silhouette_mask(read_original(frames, art), first.size), level)
             made.append(Made(first, image, source))
         elif first.source == "rule":
             made.append(Made(first, round_marker(read_original(frames, art), first.size), None))

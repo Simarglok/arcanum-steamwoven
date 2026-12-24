@@ -81,13 +81,43 @@ public static class AreaSpellCasting
 
     /// <summary>
     /// ARC-MAGIC-5502: what the message window shows the player for one logged cast event: a <see cref="SpellCastEventKind.Message"/> event's text, null for every other kind. The original's spell code posts no other
-    /// text (ledger SPM1..SPM4): a payment, damage (combat floaters), healing, a resisting target (an effect), flags, effects, summons, locks, recharges and identified marks tell nothing; Identify opens its window. The host logs them.
+    /// text (ledger SPM1..SPM4; the one line of ours is <see cref="ActionPointRefusal"/>): a payment, damage (combat floaters), healing, a resisting target (an effect), flags, effects, summons, locks, recharges and identified marks tell nothing; Identify opens its window. The host logs them.
     /// </summary>
     public static AreaMessageEntry? PlayerMessage(SpellCastEvent entry, SpellTexts? texts)
     {
         ArgumentNullException.ThrowIfNull(entry);
         return entry.Kind == SpellCastEventKind.Message ? Message(texts, entry.Value) : null;
     }
+
+    /// <summary>
+    /// ARC-MAGIC-5564 (owner decision 2026-12-24, ledger SPM6): Steamwoven's own line for a cast of the player refused for too few action points in a turn-based round, null under the Original rules, which say nothing.
+    /// It is the one line here the original does not post. No installed message file mentions action points, so the text is the project's; it is posted as the other refused casts are (type 4: icon, sound, stored).
+    /// </summary>
+    /// <param name="rules">The interface rules of the session now.</param>
+    /// <param name="spell">The refused spell's record; a technological effect of an item is no cast and gives no line.</param>
+    public static AreaMessageEntry? ActionPointRefusal(InterfaceRuleProfile rules, SessionSpellRecord? spell)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return rules.CastActionPointRefusalSilent || spell is not { Data.IsTechnology: false } ? null : AreaMessageEntry.Text(AreaMessageKind.Message, ActionPointRefusalText);
+    }
+
+    /// <summary>Whether a casting goal's start was refused for too few action points. <see cref="SpellCastGoalOutcome.NoActionPoints"/> alone also stands for a rejected charge (a stale session, say).</summary>
+    public static bool ShortOfActionPoints(SpellCastGoalStart? start) =>
+        start is { Outcome: SpellCastGoalOutcome.NoActionPoints, ActionPoints.Charge: SessionActionPointUse.Refused };
+
+    /// <summary>The spell of an item's use that was refused for too few action points: the slot-0 cast's (<paramref name="slotZero"/>), else the first of the item used executor's; null when none was. One use gives one spell, so one line.</summary>
+    public static int? ShortSpellOfUse(SessionItemUseResult used, int? slotZero)
+    {
+        ArgumentNullException.ThrowIfNull(used);
+        if (ShortOfActionPoints(used.Goal)) return slotZero;
+        if (used.ItemUsed is not { } fired) return null;
+        for (var i = 0; i < fired.Goals.Count; i++)
+            if (ShortOfActionPoints(fired.Goals[i])) return fired.Spells[i].Firing.Spell;
+        return null;
+    }
+
+    /// <summary>The text of <see cref="ActionPointRefusal"/>.</summary>
+    public const string ActionPointRefusalText = "Not enough action points.";
 
     /// <summary>The message window entry of a spell message: the installed text of spell.mes with no title of ours; null for a number the original does not post or a missing text.</summary>
     public static AreaMessageEntry? Message(SpellTexts? texts, int number) =>

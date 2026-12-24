@@ -23,7 +23,7 @@ Every ring is brought to the accepted brass (`BRASS`, #3259 and #3260, `hardware
     python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   (the parts -> masters/ and provenance/rule/)
     python3 -B tools/steamwoven_ui/ring_kit.py steps [--only NAME,...] [--masters DIR] [--dry-run]   (the cycle arrows' own per-size pictures, STEP_REFLECTION_GAIN, into DIR/steps/)
     python3 -B tools/steamwoven_ui/ring_kit.py check [--only NAME,...]                           (every input of every state is there; the circles lie in the arts)
-    python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  (original | new with the shadow; --real: all buttons at their size on a 2560 x 1440 screen; English labels)
+    python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  (original | new, with the shadow except under a socket dome; --real: all buttons at their size on a 2560 x 1440 screen; English labels)
     python3 -B tools/steamwoven_ui/ring_kit.py self-test
 
 The parts of a button (TRD SWI-KIT-5; all at the plate's size, the manifest row `plate.<name>`):
@@ -671,6 +671,11 @@ def shadow_of(circle: school_kit.Circle) -> school_kit.Shadow:
     return school_kit.Shadow(base.offset * k, base.sigma * k, base.strength)
 
 
+def sheet_shadow(ring: Ring) -> school_kit.Shadow | None:
+    """The shadow a sheet draws under a new face: none for a socket dome, as in the game (`AreaKitRoundParts.IsSocketDome`, #3347)."""
+    return None if ring.socket_dome else shadow_of(ring.circle)
+
+
 def idents(ring: Ring) -> list[tuple[str, str | None]]:
     """The parts of a button and the state each one shows (None: the empty glyph)."""
     return [(f"plate.{ring.name}", "idle"), (f"glyph.{ring.name}", None), *((f"plate.{ring.name}_{s}", s) for s in ring.states if s != "idle")]
@@ -991,7 +996,7 @@ def label(path: Path, width: int, height: int, text: str, size: int = 18) -> Pat
 
 
 def cmd_sheet(args: argparse.Namespace) -> int:
-    """The composite for the owner: per button ORIGINAL (idle, pressed, hover) | NEW (the same, with the shadow), two columns of buttons; `--real`: every button idle and pressed at its size on a 2560 x 1440 screen."""
+    """The composite for the owner: per button ORIGINAL (idle, pressed, hover) | NEW (the same, with the shadow except under a socket dome, `sheet_shadow`; the row's label says which), two columns of buttons; `--real`: every button idle and pressed at its size on a 2560 x 1440 screen."""
     local_root = args.local_root
     frames = args.frames or local_root / "census" / "frames"
     if shutil.which("magick") is None:
@@ -1012,7 +1017,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
         magick("-size", f"{gap}x{cell}", "xc:#d0d0d0", str(spacer))
         rows = []
         for ring in rings:
-            cells: list[Path] = [label(work / f"{ring.name}-label.png", label_w, cell, f"{ring.name}\nart {ring.art}\n{ring.method}")]
+            cells: list[Path] = [label(work / f"{ring.name}-label.png", label_w, cell, f"{ring.name}\nart {ring.art}\n{ring.method}\nnew: {'no shadow' if sheet_shadow(ring) is None else 'shadow'}")]
             for new in (False, True):
                 cells.append(spacer)
                 for state in states:
@@ -1021,7 +1026,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
                         continue
                     box = (ring.circle.width * per_unit, ring.circle.height * per_unit)
                     picture = part(ring, state) if new else school_kit.upscaled(original_frame(frames, ring, state), ring.master)
-                    shot = staged(picture, ring, shadow_of(ring.circle) if new else None)
+                    shot = staged(picture, ring, sheet_shadow(ring) if new else None)
                     path = work / f"{ring.name}-{int(new)}-{state}.png"
                     pngio.write(path, shot)
                     show = (round(shot.w * box[0] / ring.master[0]), round(shot.h * box[1] / ring.master[1]))
@@ -1033,7 +1038,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
         width = label_w + 2 * (gap + 3 * cell)
         head = work / "head.png"
         magick("-size", f"{width}x44", "xc:#202020", "-font", school_kit.LABEL_FONT, "-fill", "white", "-pointsize", "22", "-annotate", f"+{label_w + gap + 10}+30", "ORIGINAL: idle | pressed | hover",
-               "-annotate", f"+{label_w + 2 * gap + 3 * cell + 10}+30", "NEW (with shadow): idle | pressed | hover", str(head))
+               "-annotate", f"+{label_w + 2 * gap + 3 * cell + 10}+30", "NEW: idle | pressed | hover", str(head))
         half = (len(rows) + 1) // 2
         columns = []
         for k, chunk in enumerate((rows[:half], rows[half:])):
@@ -1051,7 +1056,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
 
 
 def real_sheet(work: Path, out: Path, rings: list[Ring], frames: Path, part) -> None:
-    """Every button at `REAL_PX` px per unit, 1:1 pixels: original and new, idle and pressed."""
+    """Every button at `REAL_PX` px per unit, 1:1 pixels: original and new (with the shadow except under a socket dome, `sheet_shadow`), idle and pressed."""
     cell = int(round((29 + 2 * SHEET_MARGIN) * REAL_PX))
     label_w = 150
     lines = []
@@ -1062,7 +1067,7 @@ def real_sheet(work: Path, out: Path, rings: list[Ring], frames: Path, part) -> 
                 path = work / f"real-{ring.name}-{state}-{int(new)}.png"
                 size = (round(ring.circle.width * REAL_PX), round(ring.circle.height * REAL_PX))
                 if new:
-                    shot = staged(part(ring, state), ring, shadow_of(ring.circle))
+                    shot = staged(part(ring, state), ring, sheet_shadow(ring))
                     pngio.write(path, shot)
                     magick(str(path), "-filter", "Lanczos", "-resize", f"{round(shot.w * size[0] / ring.master[0])}x{round(shot.h * size[1] / ring.master[1])}!", "-background", "#202020", "-gravity", "center", "-extent", f"{cell}x{cell}", str(path))
                 else:
