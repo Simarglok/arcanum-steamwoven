@@ -1,3 +1,5 @@
+using Arcanum.Data.Area;
+using Arcanum.Data.Terrain;
 using Arcanum.Session;
 using Arcanum.Simulation.Magic;
 using Arcanum.World;
@@ -14,7 +16,8 @@ public partial class ViewerToolsApp
     /// AI host holds is drawn (<see cref="AreaBodyStyleRules"/>). Translucent (0x40) draws its body at constant alpha 128, shrunk (0x80) at half size about its hotspot, don't-draw (0x100) not at all (nor picked),
     /// invisible (0x200) not at all unless the hero detects invisible, then at alpha 128; clearing the flag draws it as before. Shield of Protection (spell 30) cast at it and a hit that reaches it plays the
     /// run spell's hit eye candy (entry 6 × 30 + 5, 0x459A30) through the eye-candy host. The flags are written through the session as a run's ObjFlag component does (the spell path is the cast stage's). The
-    /// map's own state is left as it was. ARC_AREA_BODY_STYLES_CAPTURE=PREFIX saves the window plain, translucent, shrunk and hidden as PREFIX-plain.png, -translucent.png, -shrunk.png and -hidden.png.
+    /// map's own state is left as it was. ARC_AREA_BODY_STYLES_CAPTURE=PREFIX saves the window plain, translucent, shrunk and hidden as PREFIX-plain.png, -translucent.png, -shrunk.png and -hidden.png,
+    /// and the translucent body at night standing and moved as -night-standing.png and -night-moving.png.
     /// </summary>
     private async Task RunAreaBodyStylesStageAsync()
     {
@@ -211,6 +214,7 @@ public partial class ViewerToolsApp
                 Require(!Shown(), $"the resisted effect on {target} ends by itself");
                 GD.Print($"ARC-MAGIC-5550 resisted-effect entry={entry} sound={EyeCandyTable?.At(entry).Sound} shot={shot} target={target}");
             }
+            await BodyStylesNightLightAsync(AreaAiHostNow()!, Write, Require, capture);
             GD.Print("ARC-MAGIC-045 native-smoke body-styles PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Width = plain.Destination.Width, Height = plain.Destination.Height }));
         }
         finally
@@ -222,6 +226,83 @@ public partial class ViewerToolsApp
             _aiForSmoke = aiBefore;
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
             if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
+        }
+    }
+
+    // ARC-RENDER-5619 (part of stage "body-styles", ledger OD3): at night a translucent body takes the light of its cell alike from the map's plan (standing) and from the mover's moving command.
+    private async Task BodyStylesNightLightAsync(AreaAiHost host, Action<string, SessionObjectFlagField, int, bool> write, Action<bool, string> require, string? capture)
+    {
+        if (_areaAmbient is not { } driver || _readyArea is not { Lighting.Local: { } all })
+        { GD.Print("ARC-RENDER-5619 body-styles night-light NONE (needs a lit map)"); return; }
+        var wasEnabled = driver.Enabled; var hudWas = _hud!.Visible;
+        AreaAiNpc? target = null;
+        try
+        {
+            driver.Enabled = true;
+            for (var hours = 0; hours < 24 && Math.Max(driver.Effective.Outdoor.R, Math.Max(driver.Effective.Outdoor.G, driver.Effective.Outdoor.B)) > 140; hours++)
+            { driver.AdvanceHours(1, AmbientSector()); LogAreaEvents(driver); }
+            PushAreaAmbient();
+            void Centre(AreaDrawCommand body)
+            {
+                var tile = TerrainGeometry.Project(checked((int)(body.MapX - all.Chart.OriginX)), checked((int)(body.MapY - all.Chart.OriginY)));
+                _camera!.ResetWorld(new GamepadLab.Core.Vec2(tile.X + 40d, tile.Y + 20d), WorldViewport, 1);
+            }
+            async Task<(AreaDrawCommand Command, Color Light)> Look(AreaObjectKey key, string name)
+            {
+                Centre(NpcT0Body(key)!);
+                _hud!.Visible = false;
+                _canvas!.SetAreaMovingBodies(AreaMovingCommands());
+                for (var i = 0; i < 6; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (capture is { Length: > 0 })
+                {
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var image = GetViewport().GetTexture().GetImage();
+                    if (image is null || image.SavePng($"{capture}-{name}.png") != Error.Ok) throw new InvalidOperationException("AREA_BODY_STYLES_CAPTURE_FAILED " + name);
+                }
+                var command = _canvas!.AreaVisibleCommands.FirstOrDefault(c => c.Identity == key);
+                require(command is { Alpha: AreaBodyStyleRules.TranslucentAlpha, Additive: false, Multiply: false }, $"the body is drawn translucent at night ({name})");
+                return (command!, _canvas.AreaBodyColorForSmoke(command!).Left);
+            }
+            await WithAreaSmokeCameraHeld(async () =>
+            {
+                // An NPC the AI never moved and that the map's plan still draws, plain (a re-wielded one is a moving command even while it stands).
+                foreach (var candidate in host.Scene.Npcs.Take(300))
+                {
+                    if (host.Movers.Of(candidate.Entity) is not null || _areaSession!.QueryNpcDead(candidate.Entity) || NpcT0Body(candidate.Row.Key) is not { Hot: not null } body
+                        || !all.HasTile(body.MapX, body.MapY) || AreaMovingCommands()?.Any(c => c.Identity == candidate.Row.Key) == true) continue;
+                    Centre(body);
+                    for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    if (_canvas!.AreaVisibleCommands.FirstOrDefault(c => c.Identity == candidate.Row.Key) is not { Blended: false }) continue;
+                    target = candidate; break;
+                }
+                require(target is not null, "a living NPC the map's plan draws is in the window");
+                var npc = target!; var key = npc.Row.Key;
+                write(npc.Entity, SessionObjectFlagField.Object, AreaBodyStyleRules.Translucent, true);
+                SyncAreaBodyStyles();
+                // Standing: no mover, so the plan's own command; moved: the mover's command on the same cell, so the light is the same.
+                require(AreaMovingCommands()?.Any(c => c.Identity == key) != true, "the standing NPC is drawn from the map's plan");
+                var standing = await Look(key, "night-standing");
+                host.Movers.Restore(npc.Entity, key, npc.Origin, npc.Origin, host.Movers.FacingOf(npc.Entity, Arcanum.Simulation.Movement.NeighborDirection.XPlus));
+                require(AreaMovingCommands()?.Any(c => c.Identity == key) == true, "the moved NPC is drawn from a moving command");
+                var moving = await Look(key, "night-moving");
+                GD.Print($"ARC-RENDER-5619 body-styles night-light standing={standing.Light} moving={moving.Light} hour={driver.Clock.Hour}");
+                static bool Near(Color a, Color b) => Math.Abs(a.R - b.R) < 0.01f && Math.Abs(a.G - b.G) < 0.01f && Math.Abs(a.B - b.B) < 0.01f;
+                require(!Near(standing.Light, Colors.White), "the standing translucent body takes the night's light");
+                require(Near(standing.Light, moving.Light), $"a moved translucent body is lit as the standing one ({standing.Light} {moving.Light})");
+                return true;
+            });
+        }
+        finally
+        {
+            _hud!.Visible = hudWas;
+            if (target is not null)
+            {
+                write(target.Entity, SessionObjectFlagField.Object, AreaBodyStyleRules.Translucent, false);
+                host.Movers.Remove(target.Entity);
+            }
+            // The clock stays at the night hour (no setter): the stage boundary reset loads the baseline back (ARC-DEV-5001).
+            driver.Enabled = wasEnabled; PushAreaAmbient(); SyncAreaBodyStyles();
+            _canvas!.SetAreaMovingBodies(AreaMovingCommands());
         }
     }
 }
