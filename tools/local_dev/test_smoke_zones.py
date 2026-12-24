@@ -102,6 +102,11 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(selection.zones, (CORE,))
         self.assertEqual(selection.because[CORE][0], "src/Arcanum.Godot/AreaInventoryPanel.cs")
 
+    def test_a_change_to_the_sheet_tabs_kit_runs_their_stage(self) -> None:  # ARC-UI-4560
+        for path in ("src/Arcanum.Godot/AreaCharacterSheetArtView.cs", "src/Arcanum.Godot/AreaKitFixtures.cs",
+                     "src/Arcanum.Presentation/SteamwovenKitComposer.cs", "tools/terrain-viewer/Godot/TerrainViewerKitSheetTabsSmoke.cs"):
+            self.assertIn("sheet-tabs", smoke_zones.stages_of(self.select(path).pr_zones, smoke.map_stages()), path)
+
     def test_a_heavy_trigger_adds_its_zone_beside_the_core(self) -> None:
         selection = self.select("src/Arcanum.Simulation/Navigation/RouteFollower.cs", "src/Arcanum.World/AreaCellPicking.cs",
                                 "src/Arcanum.World/CrashSiteProfile.cs", "tools/terrain-viewer/Godot/TerrainViewerAreaMapCensus.cs")
