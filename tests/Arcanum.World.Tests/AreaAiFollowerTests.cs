@@ -1,3 +1,4 @@
+using Arcanum.Scripting.Dialog;
 using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Messages;
@@ -43,14 +44,14 @@ public sealed class AreaAiFollowerTests
 
     // A human NPC (type 16, no monster flags unless given) with every primary stat 20, level 1, 20 hit points, at the world cell; heal 5
     // points when it heals.
-    private static AreaObjectRecord Npc(int index, CellCoord cell, int heal = 0, uint critterFlags = 0, int alignment = 0, int charisma = 20, bool fleeSpell = false, bool book = false, uint npcFlags = 0, int faction = 0, int constitution = 20, int origin = 0, int socialClass = 0) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, cell.X, cell.Y,
+    internal static AreaObjectRecord Npc(int index, CellCoord cell, int heal = 0, uint critterFlags = 0, int alignment = 0, int charisma = 20, bool fleeSpell = false, bool book = false, uint npcFlags = 0, int faction = 0, int constitution = 20, int origin = 0, int socialClass = 0, int reactionBase = 0, CharacterRace race = CharacterRace.Human) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, cell.X, cell.Y,
         Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
             Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
             Array(30), Empty(31),
-            Field(36, critterFlags), Field(37, 0), Array(38, 20, 20, constitution, 20, 20, 20, 20, charisma, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, alignment, 0, 0, fleeSpell ? 5 : 0, 0, 0, 20, 1, 0),
+            Field(36, critterFlags), Field(37, 0), Array(38, 20, 20, constitution, 20, 20, 20, 20, charisma, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, alignment, 0, 0, fleeSpell ? 5 : 0, 0, 0, 20, 1, (int)race),
             Array(39, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, heal, 0), Array(40), fleeSpell || book ? Array(41, SpellBook()) : Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
-            Field(57, 0), Field(63, 0), Field(69, npcFlags), Field(71, 0), Field(74, 10), Field(75, 10), Field(80, origin), Field(81, faction), Field(82, 0), Field(84, 0), Field(85, socialClass), Field(89, 0),
+            Field(57, 0), Field(63, 0), Field(69, npcFlags), Field(71, 0), Field(74, 10), Field(75, 10), Field(80, origin), Field(81, faction), Field(82, 0), Field(84, reactionBase), Field(85, socialClass), Field(89, 0),
             Array(92),
         ], true, true, true);
 
@@ -122,7 +123,7 @@ public sealed class AreaAiFollowerTests
         PartyConsentFacts? joinFacts = null, Func<string, PartyConsentFacts?>? followFacts = null, AiParameterTable? table = null, CellCoord? enemyAt = null, bool enemyLed = false, int companionAlignment = 0, bool spells = false, int companionCharisma = 20, int companionConstitution = 20,
         Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? attackArt = null, bool fleeSpell = false,
         bool fleeItem = false, bool fightItem = false, bool healerRank = false,
-        uint enemyNpcFlags = 0, int enemyFaction = 0, Arcanum.Simulation.Reputation.ReputationCatalog? reputations = null, bool openLine = false, int enemyOrigin = 0, int enemyClass = 0, int companionOrigin = 0)
+        uint enemyNpcFlags = 0, int enemyFaction = 0, Arcanum.Simulation.Reputation.ReputationCatalog? reputations = null, bool openLine = false, int enemyOrigin = 0, int enemyClass = 0, int companionOrigin = 0, int enemyReaction = 0, CharacterRace enemyRace = CharacterRace.Human)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -135,7 +136,7 @@ public sealed class AreaAiFollowerTests
         // ARC-DEV-075: a visitor is a companion of another home map (2): it has no holder or row on this map, its record is its home map's,
         // given to the resolver (visitor) or read from a source on demand with the session naming the home (onDemand).
         var rows = healer ? new[] { Npc(0, enemy, critterFlags: enemyFlags), Npc(1, start, 5, alignment: companionAlignment, charisma: companionCharisma, book: healerRank), Item(2) }
-            : visitor ? new[] { Npc(0, enemy, critterFlags: enemyFlags) } : new[] { Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction, origin: enemyOrigin, socialClass: enemyClass), Npc(1, start, alignment: companionAlignment, charisma: companionCharisma, constitution: companionConstitution, origin: companionOrigin) };
+            : visitor ? new[] { Npc(0, enemy, critterFlags: enemyFlags) } : new[] { Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction, origin: enemyOrigin, socialClass: enemyClass, reactionBase: enemyReaction, race: enemyRace), Npc(1, start, alignment: companionAlignment, charisma: companionCharisma, constitution: companionConstitution, origin: companionOrigin) };
         // ARC-AI-3608: the enemy's item with the valid-AI-action flag (0x200000) and the AI action 0, the flee list.
         if (fleeItem) rows = [.. rows, Item(3, 0x200001)];
         // ARC-AI-3663: the same item with the AI action 3, the offensive list.
@@ -192,7 +193,7 @@ public sealed class AreaAiFollowerTests
         }
         var scene = new AreaAiScene
         {
-            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = [new(Entity(0), Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction, origin: enemyOrigin, socialClass: enemyClass), enemy)], Combat = combat,
+            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = [new(Entity(0), Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction, origin: enemyOrigin, socialClass: enemyClass, reactionBase: enemyReaction, race: enemyRace), enemy)], Combat = combat,
             HeroCell = () => HeroCell, LineOfFire = openLine ? () => new ClearLine() : null,
             Companions = () => [(Entity(1), Key(1), walks.Cells[Entity(1)])],
             Followers = followers ? walks : null,
@@ -486,6 +487,50 @@ public sealed class AreaAiFollowerTests
         Same(30, "a dialog's origin");
         SetOrigin(session, npc, 0);
         Same(30, "a written 0");
+    }
+
+    // ARC-AI-5567 (0x4C0D00 reads the NPC's facts itself): a talk, the AI and the event world give one effective reaction for one NPC.
+    [TestMethod]
+    [DataRow(35, CharacterRace.Orc, 0u, 0u)]
+    [DataRow(35, CharacterRace.Orc, 0x20000u, 0u)]
+    [DataRow(80, CharacterRace.Elf, 0u, 0x8u)]
+    [DataRow(-20, CharacterRace.Dwarf, 0u, 0u)]
+    public void The_dialog_and_the_ai_read_one_reaction_of_an_npc_the_hero_has_not_met(int reaction, CharacterRace race, uint npcFlags, uint critterFlags)
+    {
+        var (session, host, _, npc, _) = Open(enemyReaction: reaction, enemyRace: race, enemyNpcFlags: npcFlags, enemyFlags: critterFlags, table: CalmTable());
+        var row = Npc(0, EnemyCell, critterFlags: critterFlags, npcFlags: npcFlags, reactionBase: reaction, race: race);
+        var talk = new AreaConversationState(session, new(1), [npc], 50, rows: [row]);
+        var plain = npcFlags == 0 && critterFlags == 0;
+        var expected = reaction + (plain ? Arcanum.Simulation.Reaction.ReactionRules.RaceReaction(race, CharacterRace.Human) + session.QueryHeroReactionFacts()!.ReactionModifier : 0);
+        Assert.AreEqual((expected, expected), (talk.Reaction(0), host.StandardReaction(npc)!.Value));
+        Assert.IsFalse(talk.MetBefore(0));
+
+        // Met: the remembered value stands in for the base, the race and the flags go on counting.
+        Assert.AreEqual(GameSessionDisposition.Changed, talk.BeginReaction(0).Disposition);
+        Assert.AreEqual(DialogCommandResult.Applied, talk.Execute(new ReactionCommand(AreaConversationState.Npc(0), AreaConversationState.PcParticipant, DialogReactionMode.Adjust, 7)));
+        Assert.AreEqual(GameSessionDisposition.Changed, talk.EndReaction(0).Disposition);
+        Assert.AreEqual((expected + 7, expected + 7, reaction + 7), (talk.Reaction(0), host.StandardReaction(npc)!.Value, session.QueryReactionRecord(npc)!.Value.Remembered));
+    }
+
+    // The monstrous test reads the critter flags the session holds (Create Undead's), for the talk as for the AI.
+    [TestMethod]
+    public void A_written_undead_flag_takes_the_race_term_off_in_the_dialog_too()
+    {
+        var (session, host, _, npc, _) = Open(enemyReaction: 40, enemyRace: CharacterRace.Orc, table: CalmTable());
+        var talk = new AreaConversationState(session, new(1), [npc], 50, rows: [Npc(0, EnemyCell, reactionBase: 40, race: CharacterRace.Orc)]);
+        Assert.AreNotEqual(40, talk.Reaction(0));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Critter, 0x4, true).Disposition);
+        Assert.AreEqual((40, 40), (talk.Reaction(0), host.StandardReaction(npc)!.Value));
+    }
+
+    [TestMethod]
+    public void A_speaker_without_a_readable_row_keeps_the_profiles_human()
+    {
+        var (session, _, _, npc, _) = Open();
+        var human = new Arcanum.Simulation.Reaction.ReactionNpcFacts(50, CharacterRace.Human, false, false);
+        Assert.AreEqual(human, new AreaConversationState(session, new(1), [npc], 50).NpcFactsFor(0), "no row");
+        Assert.AreEqual(human, new AreaConversationState(session, new(1), [npc], 50, rows: [Npc(0, EnemyCell) with { EffectiveFields = [] }]).NpcFactsFor(0), "a row that does not read");
+        Assert.ThrowsExactly<ArgumentException>(() => new AreaConversationState(session, new(1), [npc], 50, rows: []));
     }
 
     // ARC-SCRIPT-1135 (CF4): the dialog so action's goal start: goal 69 toward the hero on a led follower, a duplicate and a not-led or foreign NPC start nothing.

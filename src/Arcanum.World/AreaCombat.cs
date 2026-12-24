@@ -591,6 +591,10 @@ public sealed class AreaCombatHost : IAreaEventObjects
     public CombatFields? Fields(string entity) =>
         Record(entity) is { } found && RowFields(found.Map, entity, out var fields) && fields is not null ? Written(null, entity).Apply(fields) : null;
 
+    /// <summary>ARC-AI-5567: the NPC's side of its reaction by identity (<see cref="AreaReactionFacts"/>).</summary>
+    public Arcanum.Simulation.Reaction.ReactionNpcFacts? ReactionFacts(string entity) =>
+        _session?.Invoke() is { } session ? AreaReactionFacts.Npc(session, entity, Fields(entity)) : null;
+
     /// <summary>ARC-MAGIC-1568: the NPC's stored base stats, the entries a spell wrote laid over them (<see cref="Fields(string)"/>).</summary>
     public IReadOnlyList<int>? StoredStats(string entity) => Fields(entity ?? throw new ArgumentNullException(nameof(entity)))?.Critter?.BaseStats;
 

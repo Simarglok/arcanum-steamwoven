@@ -6,12 +6,13 @@
 # sets a reaction or orders an attack is left unapplied here (#3209: with stand-ins for the four ports no run was left unapplied).
 dialog NPCs|182
 status GenericGreeting|1
-status ScriptEffectsRejected|25
+status ScriptEffectsRejected|26
 status ScriptEnded|35
-status Started|121
+status Started|120
 unapplied script 1092 (Attack): a script damage, heal, cast or attack the shown map's use host cannot apply|1
+unapplied script 1478 (SetReaction): a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply|1
 unapplied script 1937 (Attack): a script damage, heal, cast or attack the shown map's use host cannot apply|1
-unapplied script 2690 (SetReaction): a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply|1
+unapplied script 2690 (AdjustReaction): a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply|1
 unapplied script 30009 (Transform): a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply|22
 floated lines|26
 floated bates mansion lev 1:1160|5
