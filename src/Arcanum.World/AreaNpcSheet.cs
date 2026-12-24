@@ -47,7 +47,7 @@ public static class AreaNpcSheet
         fields = session.QueryCritterIndexedWrites(entity).Apply(fields);
         if (fields.Critter is not { } critter) return null;
         // ARC-UI-1742: the scheme the sheet's scheme page names is the NPC's own, the session's saved record's over its map data's.
-        var record = session.QueryNpcAdvancement(entity) ?? loaded.Loaded;
+        var record = session.QueryNpcAdvancement(loaded.Loaded);
         var sheet = record.Sheet;
         var modifiers = loaded.Modifiers;
         var stored = critter.BaseStats;
