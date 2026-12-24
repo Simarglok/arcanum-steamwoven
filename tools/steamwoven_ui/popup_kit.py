@@ -707,7 +707,7 @@ def render(spec: Spec, original: pngio.Image, size: tuple[int, int], brass: dict
     kx, ky = w / original.w, h / original.h
     cmap = class_map(original, spec)
     masks = soft_masks(cmap, original.w, original.h, size)
-    seed = int(spec.art) * 7919 + 17
+    seed = (int(spec.art) if spec.art.isdigit() else 0) * 7919 + 17          # a file without an art number
     lum_plane = iron_plane(w, h, seed)
     for rect in spec.wells:
         well(lum_plane, w, h, (rect[0] * kx, rect[1] * ky, rect[2] * kx, rect[3] * ky))
@@ -1203,7 +1203,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
         run(["magick", *[str(c) for c in cells], "-background", "#202020", "-splice", "0x10", "-append", str(work / "sheet.png")])
         title = work / "title.png"
         run(["magick", "-size", "1500x36", "xc:#202020", "-font", LABEL_FONT, "-fill", "white", "-pointsize", "19", "-gravity", "west", "-annotate", "+8+0",
-             "ARC-UI-3278, B-HARDWARE slice 4: ORIGINAL | KIT MASTER | third row (alternative or previous version) per art, top to bottom (transparent places magenta)", str(title)])
+             ", ".join(sorted({s.task for s in SPECS if not only or s.ident in only})) + ", B-HARDWARE: ORIGINAL | KIT MASTER | third row (alternative or previous version) per art, top to bottom (transparent places magenta)", str(title)])
         run(["magick", str(title), str(work / "sheet.png"), "-background", "#202020", "-append", str(args.out)])
     finally:
         shutil.rmtree(work, ignore_errors=True)

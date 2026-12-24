@@ -164,6 +164,21 @@ class PopupKitTests(unittest.TestCase):
             self.assertEqual(master.pixel(384, 20)[:3], pack_plate[:3])
             self.assertEqual(popup_kit.gates(spec, master, (768, 204), original, rule_build=False), [])
 
+    def test_a_piece_keeps_its_clip_and_gain(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "interface").mkdir()
+            pngio.write(root / "interface" / "p-f000.png", pngio.Image.blank(160, 96, (100, 80, 40, 255)))
+            piece = popup_kit.Piece("p", (0, 0, 40, 24), (0, 0, 40, 24), clip=(10, 0, 20, 24), gain=0.5)
+            frame = popup_kit.compose_frame(popup_kit.Spec("hardware.test", "0", "test", "plain", compose=(piece,)), root, pngio.Image.blank(40, 24, (0, 0, 0, 255)))
+            self.assertEqual([frame.pixel(x, 40)[:3] for x in (39, 40, 79, 80)], [(0, 0, 0), (50, 40, 20), (50, 40, 20), (0, 0, 0)])
+
+    def test_the_rule_build_takes_a_file_without_an_art_number(self):
+        spec = popup_kit.BY_ID["hardware.optionminibackground"]
+        self.assertFalse(spec.art.isdigit())
+        image, _ = popup_kit.render(spec, synthetic(), (144, 84), BRASS)
+        self.assertEqual((image.w, image.h), (144, 84))
+
     def test_sample_and_compose_a_frame_from_pieces(self):
         img = pngio.Image.blank(8, 8, (0, 0, 0, 255))
         for y in range(8):
