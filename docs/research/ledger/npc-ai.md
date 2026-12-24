@@ -1507,7 +1507,7 @@ method. The readings agree on every branch both describe unless a row says other
 
 **Gaps (class G) as issues.** None went to the parked epic.
 
-- **VIG1.** (The option, the predicate and the hero's instant turn are built by ARC-COMBAT-5427; the step over several tiles is open, issue [#5524](https://github.com/Simarglok/arcanum-steamwoven/issues/5524).) The Fast Turn Based mode was neither offered nor built: its predicate 0x4B8040 makes a turn instant and a step start cover several tiles in a round.
+- **VIG1.** (The option, the predicate and the hero's instant turn are built by ARC-COMBAT-5427 and its walk over several tiles by ARC-COMBAT-5524, GT230; an NPC's is open, issue [#5628](https://github.com/Simarglok/arcanum-steamwoven/issues/5628).) The Fast Turn Based mode was neither offered nor built: its predicate 0x4B8040 makes a turn instant and a step start cover several tiles in a round.
   Any player can choose the option; without it the predicate is also true for the current participant when it is a non-PC outside combat mode with no attack
   goal and NPC flag 0x10000000 clear. Issue [#5427](https://github.com/Simarglok/arcanum-steamwoven/issues/5427) (VI5).
 - **VIG2.** (Built by ARC-AI-5428.) `AreaAiHost.CanAct` tested bit 0x10000 of the object flags where the original tests the spell flags (stoned). It showed

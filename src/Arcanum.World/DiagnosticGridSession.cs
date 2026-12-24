@@ -1,5 +1,6 @@
 using Arcanum.Data.Traversal;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 
 namespace Arcanum.World;
 
@@ -198,12 +199,43 @@ public sealed class AreaGridSession : IGridSession
     /// move 0x43E770, which writes the location and the pixel offsets only, no step and no facing, goal-table.md Tail T6). A step under way is dropped and the intent is neutral (the walk's end nodes stop the route); the
     /// counters of the new state start again, as for a new session. False, and nothing changes, when the chart does not hold the cell or the terrain evidence does not admit it.
     /// </summary>
-    public bool Relocate(CellCoord cell)
+    /// <remarks>ARC-COMBAT-5524: <paramref name="facing"/> is the facing the actor takes (a jump); null keeps its own (a push).</remarks>
+    public bool Relocate(CellCoord cell, NeighborDirection? facing = null)
     {
         if (!Chart.Contains(cell) || !Snapshot.IsAdmitted(Chart.ToWorld(cell))) return false;
-        State = MovementState.CreateSettled(State.Binding, cell, State.Time, State.Facing, State.Limits);
+        State = MovementState.CreateSettled(State.Binding, cell, State.Time, facing ?? State.Facing, State.Limits);
         LastAdvance = null;
         return true;
+    }
+
+    /// <summary>
+    /// ARC-COMBAT-5524 (Steamwoven's fast walk): the settled actor takes the step to the adjacent <paramref name="to"/> at once: the same admission as a timed step (terrain, occupants, the step charge with its trap check), then it
+    /// stands on the cell facing that way, no time passed. The answer holds the step's evidence, as an advance that started it would, for the host's notices; null when the actor is not settled, the cells are not neighbours or the
+    /// step is refused.
+    /// </summary>
+    public GridAdvance? StepAtOnce(CellCoord to)
+    {
+        var from = State.CommittedCell;
+        if (State.Phase != MovementPhase.Settled || from == to || Math.Max(Math.Abs((long)to.X - from.X), Math.Abs((long)to.Y - from.Y)) != 1) return null;
+        var direction = RoutePlanner.Toward(from, to);
+        var key = new AdmissionKey(State.Binding, from, to, direction, State.Time, 1, 1, new InputKey(State.Time, 0));
+        var gait = Gait?.Invoke() ?? MovementGait.Walk;
+        var (assessment, live) = Verdict(from, to, direction, Occupancy?.Invoke(), CrittersPass?.Invoke() == true);
+        if (live.Disposition != CardinalTraversalDisposition.Open || StepCharge?.Invoke(key, gait) is not null || !Relocate(to, direction)) return null;
+        var evidence = new AreaGridStepEvidence(key, assessment) { Live = live.Overlaid ? live : null, Gait = gait };
+        var movement = MovementRuntime.AdvanceTo(State, new(State.Time, [], []));
+        return LastAdvance = new GridAdvance(movement, []) { AreaEvidence = [evidence] };
+    }
+
+    /// <summary>ARC-COMBAT-5524: whether the step between the adjacent cells is open now to the terrain, the portals and the living occupants (no charge, nothing changes).</summary>
+    public bool StepOpen(CellCoord from, CellCoord to) => Verdict(from, to, RoutePlanner.Toward(from, to), Occupancy?.Invoke(), pass: false).Live.Disposition == CardinalTraversalDisposition.Open;
+
+    private (AreaStepAssessment Assessment, AreaStepVerdict Live) Verdict(CellCoord from, CellCoord to, NeighborDirection direction, AreaOccupancy? occupancy, bool pass)
+    {
+        var assessment = Assess(from, to, direction);
+        var pieces = AreaOccupancyRules.PieceHolds(occupancy?.Pieces, from, direction) && StepPassesPieces?.Invoke(from, to) == true;
+        return (assessment, pass || StepPassesCritters?.Invoke(from, to) == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, from, direction, occupancy, pieces)
+            : AreaOccupancyRules.Apply(assessment, from, direction, occupancy, Dead, pieces));
     }
 
     public GridAdvance Advance(SimulationTime target, ReadOnlySpan<InputBatch> batches,
@@ -211,13 +243,9 @@ public sealed class AreaGridSession : IGridSession
     {
         var occupancy = Occupancy?.Invoke();
         var pass = CrittersPass?.Invoke() == true;
-        var dead = Dead;
         var (result, evidence) = GridReplay.Run(State, target, batches, key =>
         {
-            var assessment = Assess(key.From, key.To, key.Direction);
-            var pieces = AreaOccupancyRules.PieceHolds(occupancy?.Pieces, key.From, key.Direction) && StepPassesPieces?.Invoke(key.From, key.To) == true;
-            var live = pass || StepPassesCritters?.Invoke(key.From, key.To) == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, key.From, key.Direction, occupancy, pieces)
-                : AreaOccupancyRules.Apply(assessment, key.From, key.Direction, occupancy, dead, pieces);
+            var (assessment, live) = Verdict(key.From, key.To, key.Direction, occupancy, pass);
             var gait = Gait?.Invoke() ?? MovementGait.Walk;
             if (live.Disposition == CardinalTraversalDisposition.Open && StepCharge?.Invoke(key, gait) is { } refusal)
                 live = new AreaStepVerdict(live.Coverage, CardinalTraversalDisposition.Blocked, refusal, true);
