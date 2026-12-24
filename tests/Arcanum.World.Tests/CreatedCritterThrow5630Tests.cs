@@ -1,6 +1,7 @@
 using System.Reflection;
 using Arcanum.Data.Area;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -31,6 +32,9 @@ public sealed class CreatedCritterThrow5630Tests
             "get_Combat" => World.Fixture.Combat,
             "HeroLineOfFire" => World.Line(),
             "IsCompanion" => Companion is { } led && World.Row(led).Key == (AreaObjectKey)args![0]!,
+            // The hosts' test of a gone object asks the map's rows only (AreaObjectTargets.IsGone).
+            "LiveCell" => World.Cell(AreaUseScriptHost.EntityId((AreaObjectRecord)args![1]!)),
+            "CompanionsAt" => Array.Empty<AreaObjectRecord>(),
             "CritterDead" => AreaPcOverlay.CritterDead(World.Fixture.Combat, World.Session, (int)args![1]!, ((AreaObjectRecord)args[2]!).Key),
             _ => method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null,
         };
@@ -51,6 +55,16 @@ public sealed class CreatedCritterThrow5630Tests
 
         public (AreaCombatTarget? Target, bool Companion)? Struck(CellCoord tile, AreaObjectKey? pressed) => _flights.HeroThrowStruck(World.Session, From, tile, pressed);
         public string? Named(CellCoord tile, AreaObjectKey? pressed) => Struck(tile, pressed)?.Target?.Entity;
+        /// <summary>The strike of a hit's flight at the critter as it leaves the tile; null when it flies on. An NPC's thrown item: its strike asks the host program for nothing.</summary>
+        public ProjectileStrikeKind? Lands(AreaObjectRecord target, CellCoord at)
+        {
+            var projectile = new AreaProjectile
+            {
+                Shot = new(77), Owner = World.Session, Map = Map, Target = target, Destination = at, Art = null, Flight = ProjectileRules.Launch(From, at)!,
+                State = new(true, false, 100), Thrower = AreaProjectileFlights.TrapShooterStandIn,
+            };
+            return _flights.CrossTile(projectile, new(at, new(at.X, at.Y + 1), 1), World.Session, World.Line()) == ProjectileCrossResult.Flies ? null : _flights.Ends[^1].Strike;
+        }
         public AreaObjectRecord? Pressed(AreaObjectKey key) => _flights.PressedRow(World.Session, key);
         public void Dispose() => World.Dispose();
     }
@@ -115,5 +129,20 @@ public sealed class CreatedCritterThrow5630Tests
         thrown.Live.Companion = null;
         thrown.Live.ShownMap = Map + 1;
         Assert.IsNull(thrown.Struck(Spot, key));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_hit_in_flight_strikes_it_and_not_one_destroyed_meanwhile(bool walked)
+    {
+        using var thrown = new Throw();
+        var at = walked ? Next : Spot;
+        var critter = thrown.World.Make(Spot);
+        if (walked) thrown.World.Step(critter, Next);
+        var row = thrown.World.Row(critter);
+        Assert.AreEqual(ProjectileStrikeKind.Target, thrown.Lands(row, at));
+        Assert.AreEqual(GameSessionDisposition.Changed, thrown.World.Session.DestroyCreatedObject(thrown.World.Session.Version, critter).Disposition);
+        Assert.AreNotEqual(ProjectileStrikeKind.Target, thrown.Lands(row, at), "before the host's sync");
     }
 }
