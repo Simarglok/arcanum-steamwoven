@@ -161,6 +161,30 @@ class WorldMapUpscaleTests(unittest.TestCase):
         shifted = np.roll(wm.lanczos_up(original), 24, axis=0)  # six original pixels away
         bad = wm.outline_check(original, shifted)
         self.assertLess(bad["f1_1px"], good["f1_1px"])
+        self.assertLess(bad["ssim"], good["ssim"])
+
+    def test_ssim_is_one_for_the_same_picture_and_the_luminance_term_for_flat_ones(self) -> None:
+        original = _synthetic_map()
+        self.assertAlmostEqual(wm._ssim(original, original), 1.0, places=9)
+        dark, light = (np.full((32, 32, 3), level, np.uint8) for level in (50, 100))
+        c1 = (0.01 * 255) ** 2  # flat pictures have no variance, so only the luminance term of SSIM is left
+        self.assertAlmostEqual(wm._ssim(dark, light), (2 * 50 * 100 + c1) / (50**2 + 100**2 + c1), places=6)
+
+    def test_the_outline_command_prints_every_column_of_the_models_table(self) -> None:
+        import contextlib
+        import io
+        import tempfile
+        from pathlib import Path
+
+        original = _synthetic_map()
+        with tempfile.TemporaryDirectory() as folder:
+            source, picture = Path(folder) / "original.png", Path(folder) / "up.png"
+            cv2.imwrite(str(source), original)
+            cv2.imwrite(str(picture), wm.lanczos_up(original))
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(wm.main(["outline", "--original", str(source), "--candidate", f"lanczos={picture}"]), 0)
+        self.assertRegex(output.getvalue(), r"^lanczos: MAE [\d.]+, SSIM [\d.]+, precision/recall \(1 px\) [\d.]+/[\d.]+, F1 \(1 px / 2 px\) [\d.]+ / [\d.]+, weave")
 
 
 if __name__ == "__main__":

@@ -1153,7 +1153,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 | `main-menu-options` | 8.4 | `options` | needs the menu of a fresh start and settings nobody saved; closes the menu |
 | `main-menu-death` | 8.2 | `death` | needs the menu of a fresh start; ends in play |
 | `main-menu-slides` | 8.4 | `slides` | the same, and 90 s long |
-| `main-menu-bar` | 7.9 | `bar` | the same, and a known flake (#5542) |
+| `main-menu-bar` | 7.9 | `bar` | the same |
 | `main-menu-perf-menu` | 7.7 | `perf-menu` | measures the process start itself |
 | `town-perf` | 8.7 | `perf` | measures the start and the first opening of each window |
 
@@ -1333,6 +1333,10 @@ neither clear nor accuse a setting.
 [#2997](https://github.com/Simarglok/arcanum-steamwoven/issues/2997). Another faulting thread, or a second failure, is
 not this flake. The remedy is the .NET 10 epic [#3853](https://github.com/Simarglok/arcanum-steamwoven/issues/3853).
 Concurrent collection stays on: switching it off costs frame time (#3414) and is the owner's decision.
+
+**.NET 10 trial (ARC-DEV-3854).** Godot 4.7.2 builds, runs and exports the project with SDK 10, but only `net10.0` targets put the
+repaired runtime into the exported game; an SDK 10 export with `net8.0` targets carries 8.0.34. Runtime 10.0.16 holds both fixes
+named above. What broke, the cost and the recommendation: [feasibility trial](../research/dotnet10-feasibility.md).
 
 ### Command environment (ARC-DEV-041)
 
@@ -2255,7 +2259,7 @@ python3 -B tools/steamwoven_ui/ring_kit.py codex-inbox                          
 python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-RING                             # the owner's Codex subscription, one item
 python3 -B tools/steamwoven_ui/ring_kit.py check [--only NAME,...]                           # a face for every state from its inputs, circles inside the arts
 python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   # the 57 parts -> masters/ and provenance/rule/
-python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  # original | new with the shadow; --real: every button at its size on a 2560 x 1440 screen (English labels)
+python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  # original | new, with the shadow except under a socket dome; --real: every button at its size on a 2560 x 1440 screen (English labels)
 ```
 
 `plate.<name>` is the idle face, `plate.<name>_pressed` and `_hover` the other states in full (two-frame arts have no hover look), `glyph.<name>` an empty layer. The generated disc is registered onto each art's circle (`RINGS`) by its own centre and radius; the plus and minus are drawn over it by rule (`SIGN_LENGTH`, `SIGN_THICKNESS`). Every ring is brought to the accepted brass (`BRASS`). A socket dome (757, 758, 145 to 148) is the same disc drawn so large that its ring falls outside the cut (`DOME_SHARE`, `SOCKET_DOME_CUT` 11.1 units), its symbol kept in the original's place on the dome (`ORIGINAL_DOME`). The viewer draws all the arts from these plates: the character sheet's + and − (23, 24, 770, 771, without the round-part shadow, [#3321](https://github.com/Simarglok/arcanum-steamwoven/issues/3321)) and the other twelve (ARC-UI-3347, [TRD](../ui/steamwoven-interface-trd.md)); the shadow that grows with the part is [#3348](https://github.com/Simarglok/arcanum-steamwoven/issues/3348).
