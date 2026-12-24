@@ -42,7 +42,7 @@ public partial class TerrainViewerApp
 
     // A ground click (L3) is a WalkRequest (ARC-DEV-145): the request host applies the always-run rule (0x4304C0) and sets the gait.
 
-    /// <summary>A click on an object (L4): the approach runs, below encumbrance 4 (0x436AB0) or when the run it joined runs already (ARC-WORLD-5393).</summary>
+    /// <summary>A click on an object (L4): the approach runs, below encumbrance 4 (L5) or when the run it joined runs already (ARC-WORLD-5393).</summary>
     private protected void SetObjectApproachGait() =>
         SetWorldGait(_areaSession?.QueryHeroCarry() is not { CanRun: false } || HeroRunsHost()?.MainRunFlagged == true ? MovementGait.Run : MovementGait.Walk, "object approach");
 
