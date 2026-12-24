@@ -156,4 +156,55 @@ public partial class ViewerToolsApp
             await frames(4);
         }
     }
+
+    /// <summary>
+    /// ARC-UI-4387: the source overlay lists each discipline tab and page arrow of the open schematic window once, as the part the window draws (the kit's face, or the art's own frame in a set without the faces), and its summary counts just
+    /// those elements: with the window at rest, and with the pointer going on and off an arrow every frame, so that the window draws again between any two frames of a reading.
+    /// </summary>
+    private async Task CheckSourceOverlayOnceAsync(string tag, AreaSchematicWindowView window, bool kitFaces, Action hover, Action leave, Func<int, Task> frames, Action<bool, string> require)
+    {
+        const string name = "Schematic window";
+        List<(int Art, (int X, int Y) At, int Width, int Height)> places = [.. Enumerable.Range(0, AreaSchematicWindowLayout.Disciplines).Select(discipline => (AreaSchematicWindowLayout.DisciplineArt(discipline), AreaSchematicWindowLayout.DisciplineTab(discipline), 27, 40)),
+            (AreaSchematicWindowLayout.PreviousArt, AreaSchematicWindowLayout.Previous, 18, 22), (AreaSchematicWindowLayout.NextArt, AreaSchematicWindowLayout.Next, 18, 22)];
+        void Check(string when)
+        {
+            var transform = window.GetGlobalTransformWithCanvas();
+            var elements = _sourceOverlay!.ElementsForSelfTest().Where(element => element.Window == name).ToList();
+            foreach (var (art, at, width, height) in places)
+            {
+                var place = transform * new Rect2(at.X, at.Y, width, height);
+                // The elements of about this size in the middle of the place: a tab's face reaches up to 2.5 units over the art's rectangle.
+                var here = elements.Where(element => element.Width < 1.5f * place.Size.X && element.Height < 1.5f * place.Size.Y && place.GetCenter().DistanceTo(new(element.X + element.Width / 2, element.Y + element.Height / 2)) < 3 * transform.Scale.X).ToList();
+                require(here.Count == 1 && here[0].Source == UiElementSource.Kit == kitFaces, $"[{tag}] {when}: the overlay lists art {art}'s place once, {(kitFaces ? "as the kit's part" : "as the art's own frame")} (got {string.Join(", ", here.Select(element => $"{UiSourceReport.Name(element.Source)} {element.Label}"))})");
+            }
+            int Of(UiElementSource source) => elements.Count(element => element.Source == source);
+            var counts = $"{name}: kit background: yes | kit {Of(UiElementSource.Kit)}, stand-in {Of(UiElementSource.StandIn)}, pack {Of(UiElementSource.Pack)}, Legacy {Of(UiElementSource.Legacy)}";
+            require(_sourceOverlay!.SummaryForSelfTest().Contains(counts), $"[{tag}] {when}: the summary counts the listed elements ({counts}): {string.Join(" / ", _sourceOverlay!.SummaryForSelfTest())}");
+        }
+        leave();
+        ShowSourceOverlay(true);
+        require(_sourceOverlay is not null, $"[{tag}] the source overlay is on over the schematic window");
+        try
+        {
+            var layer = _sourceOverlay!;
+            for (long until = 0; layer.ReadingsForSelfTest < 2 && SmokeWaiting(ref until);) await frames(1);
+            require(layer.ReadingsForSelfTest >= 2, $"[{tag}] the overlay read the schematic window");
+            Check("at rest");
+            for (var (reading, seen, on, until) = (layer.ReadingsForSelfTest, 0, false, 0L); seen < 2 && SmokeWaiting(ref until); on = !on)
+            {
+                if (on) leave(); else hover();
+                await frames(1);
+                if (layer.ReadingsForSelfTest == reading) continue;
+                reading = layer.ReadingsForSelfTest;
+                Check($"with the pointer moving, reading {++seen}");
+            }
+            require(layer.ReadingsForSelfTest >= 4, $"[{tag}] the overlay read the window under a moving pointer");
+        }
+        finally
+        {
+            ShowSourceOverlay(false);
+            leave();
+            await frames(2);
+        }
+    }
 }
