@@ -315,7 +315,8 @@ public sealed class AreaAiCastTests
         var roundPump = new FrameStep(round.Session, round.Events, spells: () => round.Caster).WithAi(() => round.Host);
         var roundFrame = 0;
         var first = PlayFirstCast(round, roundPump, ref roundFrame);
-        // The hero is in combat mode already: an attacked hero enters it (ARC-COMBAT-3609), and entering it again would start no round.
+        // The hero is in combat mode already, and entering it again would start no round: since the wander goals of ARC-AI-1313 the NPC's first swing comes before its first cast, and the start
+        // of the swing puts its target into combat mode (0x42B9C0).
         Assert.AreEqual(GameSessionDisposition.Changed, round.Session.StartCombatRound(round.Session.Version, round.Round).Disposition);
         var held = RunsOf(round.Session, round.Npc);
         var inRound = round.Host.Cast(round.Npc, new AiPassChoice(AiPassAction.Cast, first.Spell, 0, null, AiSchedulerRules.Pc));
