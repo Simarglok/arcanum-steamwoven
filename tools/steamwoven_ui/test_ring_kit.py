@@ -166,8 +166,8 @@ class TableTests(unittest.TestCase):
         self.assertEqual(total, 57)
 
     def test_the_shadow_grows_with_the_parts_diameter(self):
-        base = sk.shadow()
-        small, large = rk.shadow_of(rk.ring_named("char_minus").circle), rk.shadow_of(sk.Circle(24, 24, 12, 12, 11.35, 0.4))
+        base = sk.Shadow(13 / 3.6, 16 / 3.6, 0.7)
+        small, large = sk.shadow_of(rk.ring_named("char_minus").circle), sk.shadow_of(sk.Circle(24, 24, 12, 12, 11.35, 0.4))
         self.assertAlmostEqual(large.offset, base.offset, places=4)     # a cut diameter of 23.5 units keeps the accepted numbers
         self.assertAlmostEqual(small.offset, base.offset * 18 / 23.5, places=4)
         self.assertAlmostEqual(small.sigma, base.sigma * 18 / 23.5, places=4)
@@ -526,7 +526,7 @@ class SheetTests(unittest.TestCase):
                 count = states or len(ring.states)
                 self.assertEqual(len(shadows), 2 * count, (name, button))            # the original and the new face of every state
                 cast = [shadow for shadow in shadows if shadow is not None]
-                self.assertEqual(cast, [rk.shadow_of(ring.circle)] * count if button == "tiny_butt" else [], (name, button))
+                self.assertEqual(cast, [sk.shadow_of(ring.circle)] * count if button == "tiny_butt" else [], (name, button))
         rows = {text.split("\n")[0]: text.split("\n")[-1] for text in texts if "\nart " in text}
         self.assertEqual(rows, {"tiny_butt": "new: shadow", "mmb_note": "new: no shadow", "mpcycleleftbutton": "new: no shadow", **dict.fromkeys(signs, "new: no shadow")})
         self.assertFalse([text for text in texts if "shadow" in text and "\nart " not in text])   # no heading claims one for all
