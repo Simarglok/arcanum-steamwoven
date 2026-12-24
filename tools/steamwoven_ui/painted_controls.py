@@ -207,7 +207,7 @@ BACKGROUNDS: dict[str, tuple[tuple[float, float], list[tuple[str, float, float]]
 }
 
 KNOWN: dict[tuple[str, int | str], str] = {
-    # The owner's choice of 2026-12-24: the dome stays painted in, because the original's art 138 has it (WM62: a Teleportation cast shows it with no live button).
+    # The owner's choice of 2026-12-24: the dome stays painted in, because the original's art 138 has it (it shows wherever the live button is hidden: the continent view, a map view off the start map, a Teleportation cast, WM62).
     ("backdrop.mapmain", 813): "kept by the owner 2026-12-24, painted into the original's art 138 too, #5491",
 }
 
