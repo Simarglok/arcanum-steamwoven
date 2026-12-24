@@ -49,6 +49,17 @@ public sealed class AreaSpellCastingTests
         }
     }
 
+    // Every line AreaSpellCasting gives the message window has its source: the original's posts (Sourced, ledger SPM1) and this one, the owner's decision of 2026-12-24 (ARC-MAGIC-5564, SPM6), in Steamwoven only.
+    [TestMethod]
+    public void The_one_line_the_original_does_not_post_is_the_owners_for_a_cast_without_action_points_in_Steamwoven()
+    {
+        Assert.AreEqual(AreaMessageEntry.Text(AreaMessageKind.Message, "Not enough action points."), AreaSpellCasting.ActionPointRefusal(GameRules.Steamwoven.Interface));
+        Assert.IsNull(AreaSpellCasting.ActionPointRefusal(GameRules.Original.Interface), "the original says nothing (SPM5, SPM6)");
+        // A new giver of a line needs its reading in the ledger, or the owner's decision, and its place here first.
+        string[] givers = [nameof(AreaSpellCasting.ActionPointRefusal), nameof(AreaSpellCasting.Message), nameof(AreaSpellCasting.PlayerMessage)];
+        CollectionAssert.AreEquivalent(givers, typeof(AreaSpellCasting).GetMethods().Where(m => m.ReturnType == typeof(AreaMessageEntry)).Select(m => m.Name).ToArray());
+    }
+
     [TestMethod]
     public void A_message_without_its_text_shows_nothing()
     {

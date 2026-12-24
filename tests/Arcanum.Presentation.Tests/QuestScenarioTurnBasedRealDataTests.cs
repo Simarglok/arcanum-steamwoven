@@ -1,5 +1,7 @@
+using Arcanum.Data.Magic;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.Presentation.Scenario;
@@ -145,6 +147,66 @@ public sealed class QuestScenarioTurnBasedRealDataTests
         Assert.IsTrue(scene.Session.IsConcealed(SessionCombatant.Hero), "the hero prowls");
         world.RightRelease(scene.WorldOf(standing with { X = standing.X + 3 }));
         Assert.IsFalse(scene.Session.IsConcealed(SessionCombatant.Hero), "a right release ended prowling");
+    }
+
+    // ARC-MAGIC-5564 (SPM6): a cast refused at its goal's start and an item's spell refused at its cursor each give one line in Steamwoven and none in Original; a script's cast by the hero gives none.
+    [TestMethod, TestCategory("RealData")]
+    public void A_cast_refused_for_action_points_gives_one_line_in_Steamwoven_and_none_in_Original_or_for_a_script()
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, combat) = (scene.World, scene.Combat);
+        world.UseSpells();
+        Assert.IsTrue(world.Actions.Place(scene.Beside), "next to the NPC (a clear line of fire)");
+        world.Frames(2);
+        var spell = world.SpellRecords.First(r => r is not null && r.Data.Number < SpellRecord.CollegeSpells && r.Data.Cost > 0 && r.Data.Enabled && r.Areas.Length > 0
+            && (r.Areas[0].Targets & 0x40) != 0 && !SpellUiRules.CastsAtOnce(r.Areas[0].Targets)).Data.Number;
+        combat.ToggleTurnBased();
+        combat.ToggleCombatMode();
+
+        // The hero's next subturn with every point spent.
+        void Spend()
+        {
+            scene.Until(() => scene.HeroTurn && scene.Round.ActionPoints > 0 && combat.HeroIdle, 80, "the hero's subturn");
+            Assert.IsTrue(combat.ChargeAction(scene.Round.ActionPoints, "spend") && scene.HeroTurn && scene.Round.ActionPoints == 0, $"no points left on the hero's subturn: {scene.Round}");
+        }
+        int Refused(bool byScript)
+        {
+            Spend();
+            var before = world.ActionPointRefusals.Count;
+            var cast = world.HeroCast(spell, scene.Npc, SpellLocation.None, byScript: byScript);
+            Assert.IsTrue(cast.Run is not null, $"the run was made: {cast.Why}");
+            scene.Until(() => !world.HeroCasting, 40, "the refused goal ended");
+            Assert.IsTrue(world.HeroCastTrace.Any(line => line.Contains($"goal-refused run={cast.Run} outcome=NoActionPoints", StringComparison.Ordinal)), "the goal was refused for its points: " + string.Join(" | ", world.HeroCastTrace.TakeLast(4)));
+            return world.ActionPointRefusals.Count - before;
+        }
+        Assert.AreEqual(1, Refused(byScript: false), "Steamwoven, the player's cast");
+        Assert.AreEqual(AreaSpellCasting.ActionPointRefusal(GameRules.Steamwoven.Interface), world.ActionPointRefusals[^1]);
+        Assert.AreEqual(0, Refused(byScript: true), "a script's cast by the hero");
+
+        // The item cursor (0x4EE060): a wielded weapon's spell is a cast; a trap device is not.
+        bool Castable(int value) => value >= 0 && value < world.SpellRecords.Length && world.SpellRecords[value] is { } r && !r.Data.IsTechnology && r.Data.Enabled
+            && r.Areas.Length > 0 && (r.Areas[0].Targets & 0x40) != 0 && !SpellUiRules.CastsAtOnce(r.Areas[0].Targets) && !SpellUiRules.TargetsInventory(r.Areas[0].Targets);
+        var prototype = world.WeaponSpells(Castable).Prototype;
+        var weapon = world.Give(prototype, new SessionItemKind(SessionItemType.Weapon, prototype, 1, 1));
+        var trap = world.Give(15100);
+        int Aimed(string item)
+        {
+            Spend();
+            var before = world.ActionPointRefusals.Count;
+            world.AimLive.WindowIsOpen = true;
+            world.ItemAim.Open(item, world.Inventory.UseFacts(world.Session, item, null)!);
+            Assert.IsTrue(world.ItemAim.Current is null && world.ItemAim.Last!.EndsWith("not enough action points", StringComparison.Ordinal), $"the item cursor was refused: {world.ItemAim.Last}");
+            combat.EndSubturn();
+            return world.ActionPointRefusals.Count - before;
+        }
+        Assert.AreEqual(1, Aimed(weapon), "Steamwoven, an item's spell");
+        Assert.AreEqual(0, Aimed(trap), "a trap device casts nothing");
+
+        scene.Session.SelectRules(RuleMode.Original);
+        Assert.AreEqual(0, Refused(byScript: false), "Original, the player's cast");
+        Assert.AreEqual(0, Aimed(weapon), "Original, an item's spell");
+        scene.Session.SelectRules(RuleMode.Steamwoven);
     }
 
     [TestMethod, TestCategory("RealData")]

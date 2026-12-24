@@ -168,6 +168,7 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
     public bool ShiftHeld => false;
     public (bool Dead, bool Unconscious) HeroDown => world.Session.QueryHeroLife()?.Status is { } life ? (life.IsDead, life.IsUnconscious) : (false, false);
     public void Notice(string text) => Notices.Add(text);
+    public void ShortOfActionPoints() => world.NoteActionPointRefusal();
     public string? PostNoTarget(int message) => $"spell message {message}";
 
     // The kit runs no item use script (the items of the scenarios have none); a use script the facts name stops the use as the viewer's refusal does.

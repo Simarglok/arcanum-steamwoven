@@ -139,6 +139,7 @@ public partial class TerrainViewerApp
         public bool ShiftHeld => Godot.Input.IsKeyPressed(Key.Shift);
         public (bool Dead, bool Unconscious) HeroDown => app.HeroDownState();
         public void Notice(string text) { app._portalNotice = text; app.RefreshAreaStatus(); }
+        public void ShortOfActionPoints() => app.PostActionPointRefusal();
         public string? PostNoTarget(int message) => app.PostSpellMessage(message);
 
         public string? ItemUseScript(string item, bool reading, string? target) => app.ItemUseScript(item, reading, target);

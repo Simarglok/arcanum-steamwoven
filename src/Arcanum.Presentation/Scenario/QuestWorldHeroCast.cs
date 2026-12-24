@@ -36,6 +36,14 @@ public sealed partial class QuestWorld
     /// <summary>Clears <see cref="HeroTurnedOctant"/>, so the next goal's turn is read alone.</summary>
     public void ForgetHeroTurn() => HeroTurnedOctant = null;
 
+    /// <summary>ARC-MAGIC-5564: the lines the message window would show for the player's casts refused for too few action points, in order (from the shared casting goal and the item cursor).</summary>
+    public List<AreaMessageEntry> ActionPointRefusals { get; } = [];
+
+    internal void NoteActionPointRefusal()
+    {
+        if (AreaSpellCasting.ActionPointRefusal(Session.Rules.Interface) is { } line) ActionPointRefusals.Add(line);
+    }
+
     // The viewer's ProcessAreaSpells each frame: the goal's guards and the eye candy's frames.
     private void TickHeroCast()
     {
@@ -49,7 +57,8 @@ public sealed partial class QuestWorld
         public GameSessionOwner? Session => world.Session;
         public AreaHeroRunsHost? Runs => world.Actions.Runs;
         public SessionSpellCaster? CasterNow(bool wait) => world.SpellCaster;
-        public ISessionCombatWorld CombatWorld => world.SpellCombatWorld();
+        // ARC-MAGIC-5564: in a round the round's own world, as the viewer's: a refused charge passes the turn on, which an empty world rejects.
+        public ISessionCombatWorld CombatWorld => world._round is null ? world.SpellCombatWorld() : world.RoundWorld();
         public long NowMs => world._hostMs;
         public uint? MissileArt(int spell) => world.MissileArt(spell);
 
@@ -81,6 +90,7 @@ public sealed partial class QuestWorld
         }
 
         public void FlushLog(string? lead) { }
+        public void ShortOfActionPoints() => world.NoteActionPointRefusal();
         public string SpellName(int spell) => AreaSpellsPage.SpellName(world._spellData?.Data, spell);
         public void Notice(string text) { }
         public void Refresh() { }

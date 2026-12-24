@@ -34,6 +34,8 @@ public sealed class HeroCastGoal(SessionSpellCaster caster, int run, int spell, 
     public long PlannedEndMs { get; set; }
     /// <summary>ARC-DEV-318: the play's start found cast eye candy that plays (goal 27 went on to its action frame); without it the goal ends through the end step and drops the queue.</summary>
     public bool Played { get; set; }
+    /// <summary>ARC-MAGIC-5564: the player's own click cast it (the pane, a hotkey, an item), not a script; an adopted run's caster is not known, so it is not named.</summary>
+    public bool ByPlayer { get; init; }
     /// <summary>ARC-DEV-318: the holder was rebuilt from a restored run (its play was not timed here: no self-test timing).</summary>
     public bool Restored { get; init; }
 }
@@ -65,6 +67,8 @@ public interface IHeroCastLive
     void Turn(SpellFacing? facing);
     /// <summary>The cast host's new log entries, with the line that leads them.</summary>
     void FlushLog(string? lead);
+    /// <summary>ARC-MAGIC-5564: a cast of the player was refused at its goal's start for too few action points: the host posts <see cref="AreaSpellCasting.ActionPointRefusal"/>.</summary>
+    void ShortOfActionPoints();
     string SpellName(int spell);
     /// <summary>The casting status line.</summary>
     void Notice(string text);
@@ -84,6 +88,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
     private readonly List<HeroCastGoal> _queue = [];
     // Why the last start was refused (for the refusal's message).
     private SpellCastGoalOutcome _startOutcome;
+    private bool _startShort;
     // ARC-DEV-318: the session whose hero casts this host has seen start; a restored session's casting run is adopted once, a live run whose holder was cleared never is.
     private GameSessionOwner? _owner;
 
@@ -101,8 +106,8 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
         _owner = live.Session;
     }
 
-    /// <summary>A started run of the cast host takes its casting goal: queued beneath the playing one, or started on the table.</summary>
-    public void Cast(SessionSpellCaster caster, int run, int spell, string? target, SpellLocation tile)
+    /// <summary>A started run of the cast host takes its casting goal: queued beneath the playing one, or started on the table. <paramref name="byPlayer"/>: the player's click cast it, not a script.</summary>
+    public void Cast(SessionSpellCaster caster, int run, int spell, string? target, SpellLocation tile, bool byPlayer)
     {
         // ARC-MAGIC-019 (SU13): while a goal plays the new cast's goal is queued beneath it, or refused (its run freed, silently).
         if (Playing is { } playing)
@@ -121,7 +126,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
             {
                 // An entry whose run was freed meanwhile (cancelled by a run that began, QC6) lost its slot to this one.
                 _queue.RemoveAll(q => q.Run == run);
-                _queue.Add(new(caster, run, spell, target, tile));
+                _queue.Add(new(caster, run, spell, target, tile) { ByPlayer = byPlayer });
                 live.Notice($"{live.SpellName(spell)} queued ({_queue.Count} waiting)");
             }
             else
@@ -135,7 +140,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
         }
         // ARC-COMBAT-020: in a turn-based round the casting goal's start charges its 4 action points (GR19: a loaded round's rule first). ARC-DEV-183: the start is node 1 of goal 26 on the table (StartCast).
         live.BeforeCastGoal();
-        Playing = new(caster, run, spell, target, tile);
+        Playing = new(caster, run, spell, target, tile) { ByPlayer = byPlayer };
         live.Notice($"casting {live.SpellName(spell)}");
         StartRun(Playing);
         live.Refresh();
@@ -244,6 +249,8 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
         if (GoalOf(run) is not { } goal) return AiCastGoalStart.Refused;
         var start = goal.Caster.StartGoal(run, live.CombatWorld);
         _startOutcome = start.Outcome;
+        // The outcome also stands for a rejected charge (a stale session, say); only a refused one is too few points.
+        _startShort = start is { Outcome: SpellCastGoalOutcome.NoActionPoints, ActionPoints: { Charge: SessionActionPointUse.Refused } };
         goal.Started = start.Outcome == SpellCastGoalOutcome.Started;
         if (start.Outcome != SpellCastGoalOutcome.Started) return start.Outcome == SpellCastGoalOutcome.TargetGone ? AiCastGoalStart.TargetGone : AiCastGoalStart.Refused;
         if (goal.Queued) { QueuedStarts++; live.Trace($"ARC-MAGIC-019 queued-start run={run} spell={goal.Spell} outcome={start.Outcome} waiting={_queue.Count}"); }
@@ -300,6 +307,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
             case HeroCastEnd.Refused:
                 Playing = null;
                 Refuse(goal.Caster, run, _startOutcome);
+                if (goal.ByPlayer && _startShort) live.ShortOfActionPoints();
                 DropQueue(goal.Caster, "a cast was refused at its start");
                 live.Refresh();
                 return;

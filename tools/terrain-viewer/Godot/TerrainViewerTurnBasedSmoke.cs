@@ -207,10 +207,11 @@ public partial class ViewerToolsApp
                 Require(swing is not null && paid == TurnBasedRules.AttackCost(session.QueryHeroAttack()!.WeaponSpeed), $"the attack's start charged its action points: {paid} of {unpaid}");
                 GD.Print($"ARC-COMBAT-020 native-smoke turn-based CT2 PASS map={map.RuntimeMap} charged={paid} of={unpaid}");
             }
+            var refusedCasts = await RefusedCastLineSmokeAsync(session, Require, HudShot);
             Tap(Key.Space);
             RefreshCombatHud();
             Require(_combatHud is { } hiddenHud && !hiddenHud.ShownForSelfTest() && ActionPointPending == 0, "ARC-UI-1114: the HUD is hidden and the pending cost cleared once the round ends");
-            GD.Print("ARC-COMBAT-020 native-smoke turn-based PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Grant = grant, Hud = "lamps+list+gauge" }));
+            GD.Print("ARC-COMBAT-020 native-smoke turn-based PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Grant = grant, Hud = "lamps+list+gauge", RefusedCasts = refusedCasts }));
         }
         finally
         {
@@ -223,5 +224,51 @@ public partial class ViewerToolsApp
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
             _worldFocused = focused; RestoreWorldTestTime(testTime);
         }
+    }
+
+    // ARC-MAGIC-5564 (SPM6): with its action points spent the hero's cast is refused; Steamwoven posts one line for each click of the pane, a hotkey and an item's spell, Original posts nothing. Runs last on the hero's subturn (its
+    // points are gone after it). Returns the clicks checked; 0 without the spell data (an automated run without the game's texts).
+    private async Task<int> RefusedCastLineSmokeAsync(GameSessionOwner session, Action<bool, string> require, Func<string, Task> shot)
+    {
+        if (SpellCasterNow() is null || SpellRecordsNow() is not { } records) { GD.Print("ARC-MAGIC-5564 native-smoke refused-cast SKIP (no spell data)"); return 0; }
+        var spell = LearnSmokeSpell(session, records, DamagingSmokeSpell, require);
+        require(spell is not null, "the hero knows a damaging spell");
+        var number = spell!.Data.Number;
+        ChargeHeroAction(session.QueryCombatRound()!.ActionPoints, "smoke: spend the points");
+        require(session.QueryCombatRound() is { Actor.IsHero: true, ActionPoints: 0 }, $"the hero's subturn goes on without points: {session.QueryCombatRound()}");
+        var rules = session.Rules.Mode;
+        var clicks = 0;
+        var paneShown = _spellPane?.Shown == true;
+        if (!paneShown) InventoryKey(Key.M);
+        try
+        {
+            require(_spellPane is { Shown: true } && _spellPane._shown.Any(c => c.Spell == number), "M shows the pane with the spell: " + _spellNotice);
+            foreach (var mode in new[] { RuleMode.Original, RuleMode.Steamwoven })
+            {
+                session.SelectRules(mode);
+                foreach (var (way, click) in new (string, Action)[]
+                {
+                    ("pane", () => _spellPane!.PressForSelfTest(number)),
+                    ("hotkey", () => ActivateHotkey(Arcanum.Simulation.Hotkeys.HotkeyEntry.ForSpell(number), "smoke")),
+                    ("item", () => ActivateSpell(number, "smoke:item")),
+                })
+                {
+                    ClearLevelMessages();
+                    var sounds = _interfaceSoundsPlayed;
+                    var casts = _spellCasts;
+                    click();
+                    var expected = AreaSpellCasting.ActionPointRefusal(session.Rules.Interface);
+                    require((expected is null) == (mode == RuleMode.Original), "the rule switch");
+                    require(_spellCasts == casts && _spellTargeting is null, $"{mode} {way}: the cast was refused: {_spellNotice}");
+                    require(_messageLog.Count == (expected is null ? 0 : 1) && (expected is null || _messageLog.Shown == expected), $"{mode} {way}: {_messageLog.Count} lines, shown {_messageLog.Shown}");
+                    require(_audio is null || _interfaceSoundsPlayed == sounds + (expected is null ? 0 : 1), $"{mode} {way}: {_interfaceSoundsPlayed - sounds} sounds");
+                    clicks++;
+                }
+                await shot("refused-cast-" + RuleModeNames.Name(mode));
+            }
+        }
+        finally { session.SelectRules(rules); ClearLevelMessages(); if (!paneShown && _spellPane?.Shown == true) InventoryKey(Key.M); }
+        GD.Print($"ARC-MAGIC-5564 native-smoke refused-cast PASS spell={number} clicks={clicks}");
+        return clicks;
     }
 }

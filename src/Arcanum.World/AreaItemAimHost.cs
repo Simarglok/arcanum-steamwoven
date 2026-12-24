@@ -48,6 +48,8 @@ public interface IItemAimLive
     bool ShiftHeld { get; }
     (bool Dead, bool Unconscious) HeroDown { get; }
     void Notice(string text);
+    /// <summary>ARC-MAGIC-5564: an item's spell was refused for too few action points: the host posts <see cref="AreaSpellCasting.ActionPointRefusal"/>.</summary>
+    void ShortOfActionPoints();
     /// <summary>The hint line of a refused pick (the spell message of the reason is posted); the text, or null for no message.</summary>
     string? PostNoTarget(int message);
 
@@ -146,7 +148,11 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         switch (decision)
         {
             case AreaItemAimBegin.Nothing: Notice($"{name}: nothing happens (the hero cannot act)"); return;
-            case AreaItemAimBegin.NoActionPoints: Notice($"{name}: not enough action points"); return;
+            case AreaItemAimBegin.NoActionPoints:
+                Notice($"{name}: not enough action points");
+                // ARC-MAGIC-5564: the item's spell is a cast; a technological effect, a healing kit or a trap device is not.
+                if (spell is { } cast && !records![cast].Data.IsTechnology) live.ShortOfActionPoints();
+                return;
             case AreaItemAimBegin.InventoryTarget:
                 // ARC-MAGIC-1128 (IA4): the inventory bit pushes mode 16 over the inventory window, which stays and picks the item (the window's press, IW44).
                 if (!live.OpenCursor(overInventory: true))
