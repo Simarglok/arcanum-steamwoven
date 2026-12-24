@@ -1947,3 +1947,15 @@ Only a run with the diagnostic panel on (the debug mode, Ctrl+Shift+F10) ever sh
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
 | 1 | In the debug mode with the diagnostic panel shown, open the character sheet, the inventory and the logbook in turn. | The lens at the top left shows the world round the hero only, with no text; the panel is back when the window closes. | open |
+
+## ARC-UI-5598 — held schematic arrows, scroll bars and quantity buttons (2026-12-24)
+
+Known difference: in a short list a held scroll track of the original flips back and forth when the thumb passes the pointer, and a held scheme row takes the scheme the wheel moves into it; Steamwoven stops the track and sets the scheme once, the Original rules do as the original.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | In the schematics window hold the left button on a page arrow. | A page turns at once and about four more each second, up to the last page, where the arrow goes away and the sound stops. | open |
+| 2 | In the load window with more than 11 saves hold the lower scroll arrow. | One row at once and about four more each second; at the end the click goes on and the list stands. | open |
+| 3 | In the same list hold the button on the track well below the thumb. | The list moves five rows at a time, in silence, until the thumb comes under the pointer and then follows it. | open |
+| 4 | On the character sheet's auto-level page press a scheme. | The scheme at the top changes when the button goes down, not when it comes up. | open |
+| 5 | Move a stack of gold and hold the small up button of the quantity box. | The count goes up by one at once and by about four each second; it stops at 0 and at the whole stack, with the click going on. | open |

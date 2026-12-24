@@ -67,11 +67,18 @@ public sealed record InterfaceRuleProfile
     /// </summary>
     public bool HeldDegreeStepAlternates { get; init; }
 
+    /// <summary>
+    /// ARC-UI-5598, ledger ALP16 and CHW29: the original answers every repeat of a held press (251 ms) as a new press. A held scroll track whose page passed the pointer pages back
+    /// at the next repeat, so a short list flips between two places; a held scheme row sets whatever scheme the wheel has moved into it. Steamwoven stops the track once a page has
+    /// passed the pointer and sets the scheme once, on the press (gameplay bugs of the original, owner rule 2026-10-28); Original keeps the repeats.
+    /// </summary>
+    public bool HeldListPressRepeats { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly InterfaceRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true };
+    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<InterfaceRuleProfile> All { get; } = new[] { Steamwoven, Original };

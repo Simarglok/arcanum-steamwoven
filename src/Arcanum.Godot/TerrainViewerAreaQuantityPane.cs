@@ -7,7 +7,7 @@ namespace Arcanum.TerrainViewer;
 
 // ARC-UI-1884: the original's quantity pane (bar mode 9, ledger QW3, QW3a) in the bottom strip while the quantity window asks (interface mode 13, ARC-UI-029): the
 // mode's background art 298, the five buttons (All, up, down, Accept, Cancel), the kind's icon (an item art of place 2) and the count in the roller font. The
-// window's logic is the inventory panel's (QuantityBar, Accept, Cancel); the pane shows its count and acts on a release over a button, as the skill pane does.
+// window's logic is the inventory panel's (QuantityBar, Accept, Cancel); the pane shows its count; up and down act on the press and its repeats (ARC-UI-5598), the rest on a release over the button.
 // Without the pane's art the diagnostic row of the inventory panel stays the question, on the bottom strip's message window (ARC-UI-2615); without the bars it stays above the window's frame.
 public partial class TerrainViewerApp
 {
@@ -32,7 +32,7 @@ public partial class TerrainViewerApp
             _quantityPaneView = new AreaQuantityPaneView { Visible = false };
             // Over the message window and the other parts of the strip: the original's mode draws its background over the window's place.
             _gameBarPanel.AddPart(AreaBarStrip.Bottom, _quantityPaneView);
-            _quantityPaneView.ButtonPressed += _ => PlayBarSound(AreaGameBarLayout.PressSound, "quantity pane button");
+            _quantityPaneView.ButtonPressed += QuantityPanePressed;
             _quantityPaneView.ButtonReleased += QuantityPaneReleased;
         }
         // The pane takes the question from the diagnostic row only when all of it can be drawn and clicked: the background, the five buttons and the count's font.
@@ -119,18 +119,31 @@ public partial class TerrainViewerApp
         return _quantityIcon;
     }
 
-    /// <summary>A release over a button (the bar's push buttons act on the release): the window's own step, the same as the diagnostic row's button.</summary>
+    /// <summary>ARC-UI-5598 (ledger CHW29): a press on a button, and each repeat while it is held: the press sound, and up and down count by one (at 0 and at the largest count nothing changes).</summary>
+    private protected void QuantityPanePressed(QuantityPaneAction action)
+    {
+        PlayBarSound(AreaGameBarLayout.PressSound, "quantity pane button");
+        if (action is not (QuantityPaneAction.Up or QuantityPaneAction.Down) || AskingQuantityHost is not { Asking: true } panel) return;
+        CountQuantityPanePress(action);
+        panel.PressQuantity(action == QuantityPaneAction.Up ? QuantityAction.Up : QuantityAction.Down);
+    }
+
+    private void CountQuantityPanePress(QuantityPaneAction action)
+    {
+        _quantityPanePressesForSelfTest++;
+        GD.Print($"ARC-UI-1884 quantity-pane button={action}");
+    }
+
+    /// <summary>A release over a button: All, Accept and Cancel act now, the same as the diagnostic row's button; up and down only sound.</summary>
     private protected void QuantityPaneReleased(QuantityPaneAction action, bool over)
     {
         if (!over || AskingQuantityHost is not { Asking: true } panel) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "quantity pane button");
-        _quantityPanePressesForSelfTest++;
-        GD.Print($"ARC-UI-1884 quantity-pane button={action}");
+        if (action is QuantityPaneAction.Up or QuantityPaneAction.Down) return;
+        CountQuantityPanePress(action);
         switch (action)
         {
             case QuantityPaneAction.All: panel.PressQuantity(QuantityAction.All); break;
-            case QuantityPaneAction.Up: panel.PressQuantity(QuantityAction.Up); break;
-            case QuantityPaneAction.Down: panel.PressQuantity(QuantityAction.Down); break;
             case QuantityPaneAction.Accept: panel.AcceptQuantity(); break;
             case QuantityPaneAction.Cancel: panel.CancelQuantity(); break;
         }

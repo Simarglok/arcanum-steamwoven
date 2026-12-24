@@ -14,7 +14,7 @@ namespace Arcanum.TerrainViewer;
 /// cover 748 over the preview, the lens 746, and the toggle 747: a toggle button (GB3) whose press turning it on hides the info and
 /// whose next press shows it again (3000 on, 3001 off, as the bar's toggles); the info display's state outlives the window while the
 /// button opens up (0x5C4790 is set only by the toggle).
-/// ARC-UI-3511 (MW35): the shared scroll bar widget stands beside the list and the wheel over the list scrolls it by three rows; PROJECT: while a question is open the list and the bar are held still, and while a question is open the buttons,
+/// ARC-UI-3511 (MW35): the shared scroll bar widget stands beside the list and the wheel over the list scrolls it by three rows; an arrow steps on the press and at each repeat while held, a held track pages (ARC-UI-5598, ledger CHW29, ALP16); PROJECT: while a question is open the list and the bar are held still, and while a question is open the buttons,
 /// the toggle and the rows do nothing (the original's question box is modal, not read here).
 /// ARC-UI-3038 (census M05, M06): over a complete kit (<see cref="SteamwovenKitScreen.SaveLoad"/>: the top strip, the body background and the bottom strip of the baked set) the screen draws none of the original's arts 336, 335 and 745
 /// (<see cref="SteamwovenKitComposer.OwnBackdropArts"/>) and the kit's three parts instead, in the plate's device rectangles; the preview's field and the bottom strip's message box are plain black stand-ins until the kit has them (<see cref="AreaKitStandIns"/>), and
@@ -39,10 +39,16 @@ public partial class AreaSaveListArtView : Control
     private AreaSaveListMode _mode;
     internal int _selected = -1, _top;
     private bool _blocked;
-    private AreaSaveListArtButton? _hovered, _pressed;
+    private AreaSaveListArtButton? _hovered;
+    /// <summary>A push button of the window: one of the three art buttons, or an arrow of the bar (no button).</summary>
+    internal readonly record struct Hit(AreaSaveListArtButton? Button, AreaSheetScrollBar.Part Arrow);
+    // ARC-UI-5598: one button layer; the toggle and the rows are answered apart.
+    internal readonly AreaHeldPress<Hit> _press = new(_ => AreaPressKind.Push);
+    private readonly AreaScrollTrackHold _track = new();
+    private Vector2 _pointer;
     // ARC-UI-3511: the shared scroll bar widget (OF5, ALP10) beside the list; its value is the scroll top.
     internal AreaSheetScrollBar? _bar;
-    private AreaSheetScrollBar.Part _hoverPart, _pressedPart;
+    private AreaSheetScrollBar.Part _hoverPart;
     private int _dragOffset;
     // ARC-UI-3038: the kit's three parts of the screen (the shared two-strip layer, ARC-UI-3039).
     internal readonly AreaKitTwoStripLayer _kit = new(SteamwovenKitScreen.SaveLoad, "twostrip-saveload");
@@ -55,6 +61,9 @@ public partial class AreaSaveListArtView : Control
     /// <summary>A button's interface sound (3000 the press, 3001 the release).</summary>
     public event Action<int>? SoundRequested;
 
+    /// <summary>ARC-UI-5598: whether a held track pages back past the pointer (the Original rules), read at each repeat. Null: no.</summary>
+    public Func<bool>? HeldListPressRepeats { get; set; }
+
     public bool ArtSet => _font is not null;
 
     public override void _Ready()
@@ -64,6 +73,7 @@ public partial class AreaSaveListArtView : Control
         MouseFilter = MouseFilterEnum.Stop;
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
+        SetProcess(false);
         AreaArtTextDraw.Prepare(this);
         AddChild(_rings);
     }
@@ -93,10 +103,10 @@ public partial class AreaSaveListArtView : Control
         if (_font is null) throw new InvalidOperationException("ARC-UI-062: the save window art is not set");
         var opened = !Visible;
         // MW25: the toggle is made anew (up) with the window; the info display keeps its state.
-        if (opened) { _top = 0; _hovered = null; _overToggle = false; _pressed = null; _toggleDown = false; }
+        if (opened) { _top = 0; _hovered = null; _overToggle = false; LetGo(); _toggleDown = false; }
         var follow = opened || selected != _selected;
         (_mode, _rows, _selected, _preview, _blocked, _info, _portrait, _unread) = (mode, rows, selected, preview, blocked, info, portrait, unread);
-        if (blocked) { _pressed = null; _pressedPart = AreaSheetScrollBar.Part.None; if (_bar is { Dragging: true } held) { held.EndDrag(); _dragOffset = 0; } }
+        if (blocked) LetGo();
         // A drag in progress keeps the live top (the selection does not scroll the list under the thumb).
         if (_bar is { Dragging: true }) _top = Math.Clamp(_top, 0, AreaSaveListArtLayout.MaxScrollTop(rows.Count));
         else _top = follow ? AreaSaveListArtLayout.ScrollTop(_top, selected, rows.Count) : Math.Clamp(_top, 0, AreaSaveListArtLayout.MaxScrollTop(rows.Count));
@@ -128,8 +138,9 @@ public partial class AreaSaveListArtView : Control
     public void CloseView()
     {
         Visible = false;
-        (_bar, _hoverPart, _pressedPart, _dragOffset) = (null, AreaSheetScrollBar.Part.None, AreaSheetScrollBar.Part.None, 0);
-        (_hovered, _pressed, _preview, _portrait, _info) = (null, null, null, null, null);
+        LetGo();
+        (_bar, _hoverPart) = (null, AreaSheetScrollBar.Part.None);
+        (_hovered, _preview, _portrait, _info) = (null, null, null, null);
         _overToggle = false;
         _kit.Release();
         _ownBackdropDrawn = [];
@@ -160,7 +171,7 @@ public partial class AreaSaveListArtView : Control
     {
         var frames = _art.TryGetValue(AreaSaveListArtLayout.Button(button).Art, out var art) ? art.Length : 1;
         // GB3/GB4: a held button shows down over it and idle away from it; another button is not lit while one is held.
-        var look = _pressed is { } held ? held == button && _hovered == button ? AreaBarButtonLook.Down : AreaBarButtonLook.Idle
+        var look = _press.Held is { } held ? held.Button == button && _hovered == button ? AreaBarButtonLook.Down : AreaBarButtonLook.Idle
             : _hovered == button ? AreaBarButtonLook.Hovered : AreaBarButtonLook.Idle;
         return AreaGameBarLayout.Frame(look, Math.Max(1, frames));
     }
@@ -170,7 +181,7 @@ public partial class AreaSaveListArtView : Control
     {
         var frames = _art.TryGetValue(AreaSaveListArtLayout.ToggleArt, out var art) ? art.Length : 1;
         // GB3: nothing is lit while a button is held.
-        return AreaGameBarLayout.Frame(_toggleDown ? AreaBarButtonLook.Down : _overToggle && _pressed is null ? AreaBarButtonLook.Hovered : AreaBarButtonLook.Idle,
+        return AreaGameBarLayout.Frame(_toggleDown ? AreaBarButtonLook.Down : _overToggle && _press.Held is null ? AreaBarButtonLook.Hovered : AreaBarButtonLook.Idle,
             Math.Max(1, frames));
     }
 
@@ -283,7 +294,7 @@ public partial class AreaSaveListArtView : Control
     private int ArrowFrame(int art, AreaSheetScrollBar.Part part)
     {
         if (_bar is { Dragging: true }) return 0;
-        return AreaCharacterArtDraw.Frame(_art.TryGetValue(art, out var frames) ? frames.Length : 1, _pressedPart != AreaSheetScrollBar.Part.None, _pressedPart == part, _hoverPart == part);
+        return AreaCharacterArtDraw.Frame(_art.TryGetValue(art, out var frames) ? frames.Length : 1, _press.Held is not null, _press.Held?.Arrow == part, _hoverPart == part);
     }
 
     /// <summary>OF5 (0x5807F0): no track art (the window's background is the track); the thumb's cap, one-pixel middle strips and foot stretched to the bar's width, then the arrows.</summary>
@@ -314,43 +325,6 @@ public partial class AreaSaveListArtView : Control
         return null;
     }
 
-    /// <summary>ARC-UI-3511 (0x580B10): a left press or release on the bar; true when the bar took it. Arrows act on release over themselves (sounds 3014, 3015), the
-    /// thumb drags, the track pages.</summary>
-    private bool BarButton(AreaSheetScrollBar bar, InputEventMouseButton button)
-    {
-        var (x, y) = ((int)button.Position.X, (int)button.Position.Y);
-        if (button.Pressed)
-        {
-            var part = bar.PartAt(x, y);
-            switch (part)
-            {
-                case AreaSheetScrollBar.Part.Up or AreaSheetScrollBar.Part.Down:
-                    _pressedPart = part;
-                    SoundRequested?.Invoke(AreaSaveListArtLayout.ArrowPressSound);
-                    return true;
-                case AreaSheetScrollBar.Part.Thumb:
-                    bar.BeginDrag(y);
-                    _dragOffset = 0;
-                    return true;
-                case AreaSheetScrollBar.Part.AboveThumb or AreaSheetScrollBar.Part.BelowThumb:
-                    bar.PressTrack(part == AreaSheetScrollBar.Part.AboveThumb);
-                    return true;
-                default:
-                    return false;
-            }
-        }
-        var wasDragging = bar.Dragging;
-        if (wasDragging) { bar.EndDrag(); _dragOffset = 0; }
-        var held = _pressedPart;
-        _pressedPart = AreaSheetScrollBar.Part.None;
-        if (held != AreaSheetScrollBar.Part.None && bar.PartAt(x, y) == held)
-        {
-            SoundRequested?.Invoke(AreaSaveListArtLayout.ArrowReleaseSound);
-            bar.PressArrow(held == AreaSheetScrollBar.Part.Up);
-        }
-        return wasDragging || held != AreaSheetScrollBar.Part.None;
-    }
-
     /// <summary>ARC-UI-3503: the window was opened with no game behind it: the lens is black.</summary>
     public bool LensBlack
     {
@@ -379,11 +353,7 @@ public partial class AreaSaveListArtView : Control
         if (what == NotificationWMWindowFocusOut)
         {
             // ARC-UI-4794: the release never comes; the press goes, nothing is activated.
-            var dragged = _bar is { Dragging: true };
-            if (dragged) { _bar!.EndDrag(); _dragOffset = 0; }
-            if (_pressed is null && _pressedPart == AreaSheetScrollBar.Part.None && !dragged) return;
-            (_pressed, _pressedPart) = (null, AreaSheetScrollBar.Part.None);
-            QueueRedraw();
+            LetGo();
             return;
         }
         if (what != NotificationMouseExit || (_hovered is null && !_overToggle && _hoverPart == AreaSheetScrollBar.Part.None)) return;
@@ -392,8 +362,58 @@ public partial class AreaSaveListArtView : Control
         HintChanged?.Invoke(null);
     }
 
+    /// <summary>The press and a thumb drag end; nothing is activated and nothing sounds.</summary>
+    private void LetGo()
+    {
+        if (_bar is { Dragging: true } bar) { bar.EndDrag(); _dragOffset = 0; }
+        else if (!_press.Down) return;
+        _press.Drop();
+        QueueRedraw();
+    }
+
+    private Hit? HitAt(Vector2 at)
+    {
+        if (_bar?.PartAt((int)at.X, (int)at.Y) is AreaSheetScrollBar.Part.Up or AreaSheetScrollBar.Part.Down)
+            // ALP14: the arrows are hidden while the thumb is dragged.
+            return _bar.Dragging ? null : new(null, _bar.PartAt((int)at.X, (int)at.Y));
+        return ButtonAt(at) is { } button ? new(button, AreaSheetScrollBar.Part.None) : null;
+    }
+
+    /// <summary>ARC-UI-5598: the polled mouse of a held button (ledger CHW29), once a frame while it is down.</summary>
+    public override void _Process(double delta)
+    {
+        // A release that never reached the view must not leave the list moving.
+        if (!AreaHeldButton.Down) LetGo();
+        PollHeld((long)Time.GetTicksMsec());
+    }
+
+    internal void PollHeld(long now)
+    {
+        // A hidden view gets no release: nothing is held in it any more.
+        if (!IsVisibleInTree()) LetGo();
+        var hit = _press.Poll(HitAt(_pointer), now, out var recorded);
+        if (recorded) Record(hit, first: false);
+        if (!_press.Down) SetProcess(false);
+    }
+
+    /// <summary>A press record (ledger CHW29, ALP16): an arrow steps with its sound, an art button sounds (it acts on its release); the bar reads the record too, whatever is held. True when a button or the bar took it.</summary>
+    private bool Record(Hit? hit, bool first)
+    {
+        if (hit is { Button: null } arrow)
+        {
+            SoundRequested?.Invoke(AreaSaveListArtLayout.ArrowPressSound);
+            _bar?.PressArrow(arrow.Arrow == AreaSheetScrollBar.Part.Up);
+        }
+        else if (hit is not null) SoundRequested?.Invoke(AreaGameBarLayout.PressSound);
+        QueueRedraw();
+        if (_bar is not { Dragging: false } bar) return hit is not null;
+        _dragOffset = 0;
+        return _track.Record(bar, (int)_pointer.X, (int)_pointer.Y, first, HeldListPressRepeats?.Invoke() == true) || hit is not null;
+    }
+
     public override void _GuiInput(InputEvent input)
     {
+        if (input is InputEventMouse mouse) _pointer = mouse.Position;
         switch (input)
         {
             case InputEventMouseMotion motion:
@@ -426,7 +446,6 @@ public partial class AreaSaveListArtView : Control
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
                 var at = ButtonAt(button.Position);
                 if (_blocked) { AcceptEvent(); break; }
-                if (_bar is { } bar && BarButton(bar, button)) { QueueRedraw(); AcceptEvent(); break; }
                 // The press lights what is under it even when the pointer did not move since the opening (GB3: down over it), and writes its hint.
                 var pressedToggle = ToggleAt(button.Position);
                 if (at != _hovered || pressedToggle != _overToggle)
@@ -434,27 +453,29 @@ public partial class AreaSaveListArtView : Control
                     (_hovered, _overToggle) = (at, pressedToggle);
                     HintChanged?.Invoke(HintAt(at, pressedToggle));
                 }
+                QueueRedraw();
+                AcceptEvent();
+                if (!button.Pressed)
+                {
+                    // GB3: a release elsewhere only lets the button go, silently.
+                    var released = _press.Release(HitAt(button.Position));
+                    LetGo();
+                    if (released is not { } let) break;
+                    SoundRequested?.Invoke(let.Button is null ? AreaSaveListArtLayout.ArrowReleaseSound : AreaGameBarLayout.ReleaseSound);
+                    if (let.Button is { } acts) ButtonPressed?.Invoke(acts);
+                    break;
+                }
+                // As the world's held press: an event with no button down behind it has no repeats.
+                SetProcess(AreaHeldButton.Down);
+                if (Record(_press.Press(HitAt(button.Position), (long)Time.GetTicksMsec()), first: true)) break;
                 // MW25: a press on the toggle turns it on (the info hidden, 3000) or off (shown again, 3001); its release does nothing.
-                if (button.Pressed && at is null && _pressed is null && ToggleAt(button.Position))
+                if (pressedToggle)
                 {
                     _toggleDown = !_toggleDown;
                     _infoShown = !_toggleDown;
                     SoundRequested?.Invoke(_toggleDown ? AreaGameBarLayout.PressSound : AreaGameBarLayout.ReleaseSound);
                 }
-                else if (button.Pressed)
-                {
-                    _pressed = at;
-                    if (at is not null) SoundRequested?.Invoke(AreaGameBarLayout.PressSound);
-                    else if (AreaSaveListArtLayout.RowAt(button.Position.X, button.Position.Y, _top, _rows.Count, _mode) is { } row && row >= 0) RowPressed?.Invoke(row);
-                }
-                else if (_pressed is { } held)
-                {
-                    _pressed = null;
-                    // GB3: a release elsewhere only lets the button go, silently.
-                    if (at == held) { SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound); ButtonPressed?.Invoke(held); }
-                }
-                QueueRedraw();
-                AcceptEvent();
+                else if (AreaSaveListArtLayout.RowAt(button.Position.X, button.Position.Y, _top, _rows.Count, _mode) is { } row && row >= 0) RowPressed?.Invoke(row);
                 break;
         }
     }
