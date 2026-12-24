@@ -188,6 +188,8 @@ public partial class ViewerToolsApp
             for (; burnt < 80 && session.QueryHeroLife()!.Status.HitPoints >= hpPlaced; burnt++) Step();
             GD.Print($"ARC-DEV-352 summon-wall sourceless hp {hpPlaced} -> {session.QueryHeroLife()!.Status.HitPoints} after {burnt * 50} ms");
             Require(session.QueryHeroLife()!.Status.HitPoints < hpPlaced, "a piece without a source burns the hero");
+            session.DestroyCreatedObject(session.Version, placed.Entity);
+            await BreakStonePieceAsync(session, area, heroCell, made, Step, Drawn, Require);
             GD.Print("ARC-DEV-352 native-smoke summon-wall PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Pieces = pieces.Count,
                 Centre = $"{heroCell.X},{heroCell.Y}", Parity = "NOT_VERIFIED (rules read in the original executable, ARC-RES-101; the owner compares in game)" }));
         }
@@ -208,5 +210,55 @@ public partial class ViewerToolsApp
                     if (combat.Build(session, area.Snapshot.RuntimeMap, hit).Combat is { } struck)
                         session.Heal(session.Version, struck.Target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
         }
+    }
+
+    /// <summary>
+    /// ARC-MAGIC-5489 (ledger CPB3): five pieces of Wall of Stone (file 4052) beside the hero, the middle one damaged through the cast host's own damage step: damaged it is drawn and blocks; broken it still does under Original
+    /// and is neither drawn nor blocking under Steamwoven, at once and with its neighbours standing. The rule mode is put back.
+    /// </summary>
+    private async Task BreakStonePieceAsync(GameSessionOwner session, Arcanum.Data.Area.AreaLoadResult area, CellCoord hero, List<string> made, Action<int> step, Func<string, bool> drawn, Action<bool, string> require)
+    {
+        const int StoneWallFile = 4052;
+        var map = new SessionMapId(CurrentAreaMap);
+        var rules = session.Rules.Mode;
+        async Task Capture(string name)
+        {
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_SUMMON_WALL_CAPTURE") is not { Length: > 0 } prefix) return;
+            for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            require(image.SavePng($"{prefix}-{name}.png") == Error.Ok, "the capture is saved");
+        }
+        try
+        {
+            var stones = new List<SessionCreatedObject>();
+            for (var n = -2; n <= 2; n++)
+            {
+                var stone = session.CreateObject(session.Version, SessionCreatedKind.Scenery, StoneWallFile, map, new(hero.X + n, hero.Y - 3), 0, 0, SessionCreatedObject.SummonedFlag).Object;
+                require(stone is not null, "a piece of stone is made");
+                stones.Add(stone!);
+                made.Add(stone!.Entity);
+            }
+            var middle = stones[2];
+            bool Blocks(SessionCreatedObject stone) => PcOverlay.Pieces().Contains(stone.Cell);
+            void Hurt(int amount) { SpellCasterNow()!.ApplyScriptDamage(middle.Entity, amount, 0, unresistable: true); FlushSpellLog(null); LogObjectHits(); step(1); }
+            step(1);
+            require(stones.All(stone => drawn(stone.Entity) && Blocks(stone)), "every piece is drawn and blocks");
+            await Capture("stone-whole");
+            session.SelectRules(RuleMode.Original);
+            Hurt(40);
+            require(drawn(middle.Entity) && Blocks(middle), "a damaged piece stands");
+            Hurt(60);
+            require(session.QueryObjectCondition(map, middle.Entity, DamageableObjectKind.Scenery) == SessionObjectCondition.Busted, "100 hit points of damage break it");
+            require(drawn(middle.Entity) && Blocks(middle), "Original: the broken piece stands on");
+            await Capture("stone-broken-original");
+            session.SelectRules(RuleMode.Steamwoven);
+            step(1);
+            require(!drawn(middle.Entity) && !Blocks(middle), "Steamwoven: the broken piece is gone and its way is free");
+            require(stones.Where(stone => stone != middle).All(stone => drawn(stone.Entity) && Blocks(stone)), "its neighbours stand");
+            await Capture("stone-broken-steamwoven");
+            GD.Print($"ARC-MAGIC-5489 summon-wall stone broken={middle.Entity} cell={middle.Cell.X},{middle.Cell.Y}");
+        }
+        finally { session.SelectRules(rules); }
     }
 }

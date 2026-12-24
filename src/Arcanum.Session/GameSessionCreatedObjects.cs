@@ -422,6 +422,18 @@ public sealed partial class GameSessionOwner
         return _inventory.Objects.CreatedGeneration;
     }
 
+    /// <summary>
+    /// ARC-MAGIC-5489 (ledger CPB3): whether a piece of a summoned scenery is gone though the spell that made it still holds it: a break left it busted and the rules are Steamwoven's
+    /// (<see cref="Arcanum.Simulation.Navigation.NavigationRuleProfile.BrokenPieceStillBlocks"/> off). Such a piece blocks no way, is not drawn and no area reaches it; the object stays recorded until the spell's end destroys it with the
+    /// others, so its run hears nothing of the break. Always false in Original, where the broken piece stands on.
+    /// </summary>
+    public bool QueryCreatedPieceGone(SessionCreatedObject made)
+    {
+        ArgumentNullException.ThrowIfNull(made);
+        return made.Kind == SessionCreatedKind.Scenery && (made.SpellFlags & SessionCreatedObject.SummonedFlag) != 0 && !Rules.Navigation.BrokenPieceStillBlocks
+            && QueryObjectCondition(made.Map, made.Entity, Arcanum.Simulation.Combat.DamageableObjectKind.Scenery) == SessionObjectCondition.Busted;
+    }
+
     /// <summary>ARC-DEV-347: a created object of the session by its entity, or null.</summary>
     public SessionCreatedObject? QueryCreatedObject(string entity)
     {

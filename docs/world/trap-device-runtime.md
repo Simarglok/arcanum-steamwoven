@@ -98,7 +98,7 @@ executable's object form (0x4BC2E0) and tile form (0x4BC480) do ([ledger IA13](.
 - **Spot.** The hero and its companions know it. A free NPC does not and rolls before the step and on it; a spotted one stops that walk, is not marked and stays in place.
 - **Disarm.** The press on its picture or its tile runs the ordinary disarm. A success gives nothing back; an expert's critical success gives item 6047, or 15101 when the counters' top byte is set (15120's trap); a critical failure sets it off on the
   disarmer.
-- **Damage** (ARC-TECHNOLOGY-5471, ledger LT6). `AreaTraps.LaidTarget` gives the marker the object-damage baseline of its prototype (100 hit points), which the cast map asks through `AreaSpellCastMap.LaidTrap`; its damage is the map change
+- **Damage** (ARC-TECHNOLOGY-5471, ledger LT6). `AreaTraps.LaidTarget` gives the marker the object-damage baseline of its prototype (100 hit points), which the cast map asks through `AreaSpellCastMap.CreatedTarget`; its damage is the map change
   `object.damage` of its entity, as any object's ([object damage](object-damage-runtime.md#damage-that-is-no-hero-attack-arc-dev-255)). A spell, a grenade or dynamite whose area takes any object reaches it, and the damage adds up; at 0 `AreaObjectBreakHost`
   runs its script with no triggerer (an installed one then hurts nobody) and destroys the created object. A spotted trap of the map's data loses don't-draw for the area test too, so an explosion reaches it as well; an unspotted one is never reached.
 - **Hover** (ARC-TECHNOLOGY-5471, ledger LT7). The marker's picture carries a trap object's row, so it has the name of its prototype ("Mechanical Trap"), the trap's window (the name only) and the white trap rings.
