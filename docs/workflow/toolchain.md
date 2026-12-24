@@ -2376,6 +2376,10 @@ python3 -B tools/steamwoven_ui/centring_check.py <dir> --kit <kit> --out <table.
 The captures hold the top strip's five light buttons idle and lit (`bar-idle-*`, `bar-lit-*`) and the follower's barter window (`barter-follower`), so the cycle buttons' place in the window and their rings are in the table (ARC-UI-4263). Without `--symbols` the
 last line says that the symbols were not measured. Tests: `tools.steamwoven_ui.test_symbol_centre` (private venv).
 
+Held buttons (ARC-UI-4453): the first run also holds each of the play screen's six ringed buttons (Fate Points and Sleep, art 137; arts 470 to 473) down with a left press over the real kit and writes `<dir>/pressed/play-WxH.json` and a crop of the rendered frame a
+button. `"$SCHEM_PY" -B tools/steamwoven_ui/centring_check.py <dir> --kit <kit> --pressed --out <table.md>` measures the pressed dome against its ring's opening in those pictures (a few seconds); without the option the last line says that they were not measured. The
+crops hold original-derived art: they stay in the local folder. Tests: `tools.steamwoven_ui.test_pressed_centre` (private venv).
+
 The dome of the follower's barter cycle arrows inside its ring (`plate.mpcycle*`, arts 757/758, ARC-UI-4953) and its reflection are read from the frames of the `bar` stage with `ARC_STEAMWOVEN_CYCLE_STATES=1` and `ARC_STEAMWOVEN_VARIANTS=legacy,kit` (`ARC_AREA_BAR_CAPTURE=<dir>/c`, one run per size, kit folder step of that size in `ARC_STEAMWOVEN_KIT_LOOK`; the frames of all sizes go into one folder, their names carry the size):
 
 ```sh
