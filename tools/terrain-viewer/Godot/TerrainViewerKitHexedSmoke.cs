@@ -43,13 +43,13 @@ public partial class ViewerToolsApp
             try
             {
                 view.CountFont = TextFonts()?.Title;
-                var bound = new AreaHotkeyBarLook(Idle(HotkeyBarRules.SlotArt), [.. Enumerable.Range(0, HotkeyBarRules.Entries).Select(i => i < HexedIcons.Length
-                    ? new AreaHotkeySlotLook(Idle(HexedIcons[i]), null, i == 1 ? "7" : null, false, HexedIcons[i]) : new AreaHotkeySlotLook(null, null, null, false))], [null, null], null);
+                var bound = new AreaHotkeyBarLook(Idle(HotkeyBarRules.SlotArt), [.. Enumerable.Range(0, HotkeyBarRules.Entries).Select(i => HexedIcons[i % HexedIcons.Length])
+                    .Select((art, i) => new AreaHotkeySlotLook(Idle(art), null, i == 1 ? "7" : null, false, art))], [null, null], null);
                 view.Bind(bound);
                 await frames(4);
                 var faces = view._kitFaces.ShownForSelfTest();
-                require(faces.Select(item => item.Art).SequenceEqual(kitFaces ? HexedIcons : []), $"[{tag}] the {(compact ? "hidden bar's" : "bar's")} slots draw the hexed icons {from} (got {string.Join(",", faces.Select(item => item.Art))})");
-                for (var i = 0; i < HexedIcons.Length; i++)
+                require(faces.Select(item => item.Art).SequenceEqual(kitFaces ? bound.Slots.Select(slot => slot.TypeIcon!.Value) : []), $"[{tag}] the {(compact ? "hidden bar's" : "bar's")} slots draw the hexed icons {from} (got {string.Join(",", faces.Select(item => item.Art))})");
+                for (var i = 0; i < HotkeyBarRules.Entries; i++)
                 {
                     require(view.IconForSelfTest(i) is not null && view._icons[i].SelfModulate.A == (kitFaces ? 0 : 1), $"[{tag}] slot {i} draws its icon once, {from}");
                     if (!kitFaces) continue;
@@ -61,7 +61,7 @@ public partial class ViewerToolsApp
                         $"[{tag}] slot {i} shows the top-left 32 x 32 units of the picture (got {faces[i].Part} of {texture} at {faces[i].Rect})");
                 }
                 if (compact) continue;
-                for (var i = 0; i < HexedIcons.Length; i++) KitHexedColour(tag, $"slot {i}", view.SlotCentreForSelfTest(i), KitFace, kitFaces, require);
+                for (var i = 0; i < HotkeyBarRules.Entries; i++) KitHexedColour(tag, $"slot {i}", view.SlotCentreForSelfTest(i), KitFace, kitFaces, require);
                 await CaptureHudAsync($"steamwoven-{tag}-hexed-slots{variant}", frames);
                 if (!looks) continue;
                 for (var i = 0; i < HexedIcons.Length; i++)

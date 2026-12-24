@@ -61,6 +61,13 @@ public partial class TerrainViewerApp
         _wispEntitiesScene = host.Scene; return _wispEntities = map;
     }
 
+    /// <summary>ARC-DEV-5503: a cleared scene forgets the wisps' rows and entities with the map and the AI scene they were read from. Only the next relit submission replaced them, so the retired map's
+    /// load result (its frames with it) stayed alive until then, and for as long as the relit look was off.</summary>
+    private void RetireWispGlow()
+    {
+        _wispRowsFor = null; _wispRows = []; _wispEntitiesScene = null; _wispEntities = [];
+    }
+
     /// <summary>Per frame: gives the canvas the wisps' glow source (a no-op once it has it).</summary>
     private void TickWispGlow() => _canvas?.SetAreaRelitExtra(_wispSource ??= WispRelitLights);
 }

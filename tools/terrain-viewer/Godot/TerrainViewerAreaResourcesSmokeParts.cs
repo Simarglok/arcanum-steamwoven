@@ -36,6 +36,12 @@ public partial class ViewerToolsApp
         return string.Join(' ', differing);
     }
 
+    // ARC-DEV-5503: the client's own fields that hold a map's load result, plan or AI scene now, by name; empty when none does.
+    private string FieldsNamingTheMap() => string.Join(',', typeof(TerrainViewerApp)
+        .GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly)
+        .Where(field => (field.FieldType == typeof(Arcanum.World.AreaLoadResult) || field.FieldType == typeof(AreaScenePlan) || field.FieldType == typeof(AreaAiScene)) && field.GetValue(this) is not null)
+        .Select(field => field.Name).Order(StringComparer.Ordinal));
+
     /// <summary>S5 native-smoke resource observation, after the coverage
     /// report: a whole-envelope camera sweep (GPU eviction/reupload from the
     /// retained CPU repository only), then an overlapped production reload whose
@@ -200,6 +206,8 @@ public partial class ViewerToolsApp
         // means no area frame, so no later AreaAiHostNow to do it; every load begins with a clear). Today ClearReadyMetrics does it through StopAreaTransitions ->
         // UnbindAreaInventory -> UnbindAreaCombat; this probe pins that: it turns the AI on, builds the host, clears the scene and reads the host's fields; it runs after the baseline and loads nothing, the
         // reload below is the stage's own (its own first step is the same clear, so the baseline's loaded map is retired either way). A run without a hero (this stage alone, no --hero) builds no host and the probe says so.
+        // ARC-DEV-5503: the wisp glow's rows are filled while the map is shown, for the field check below: the relit look may be off or may not have submitted a view yet.
+        _ = WispRelitLights();
         {
             var aiBefore = _aiForSmoke; _aiForSmoke = true;
             for (long until = 0; _areaSession?.QueryHero() is not null && AreaAiHostNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -212,6 +220,13 @@ public partial class ViewerToolsApp
             }
             else GD.Print($"ARC-DEV-1426 resources ai-host-clear built=false (the probe did not run: hero={_areaSession?.QueryHero() is not null} combat={_combatHost is not null})");
             _aiForSmoke = aiBefore;
+        }
+        // ARC-DEV-5503: a full clear leaves no viewer field that names the map (its load result, plan or AI scene): such a field keeps the whole retired map until something replaces it. The reload below starts with the same clear.
+        {
+            ClearPublishedScene();
+            var held = FieldsNamingTheMap();
+            GD.Print($"ARC-DEV-5503 resources fields-after-clear held={(held.Length == 0 ? "none" : held)}");
+            Require(held.Length == 0, "MAP_HELD_AFTER_CLEAR");
         }
         // Overlapped production reloads: the second cancels the first, which
         // must never publish over its successor.

@@ -43,6 +43,7 @@ except ImportError:  # run as a script
 HD = label_parts.HD  # HD frame pixels per original unit
 READ_MARGIN = sheet_parts.READ_MARGIN
 GROUND_LUMA = 14.0  # in a pit, a pixel darker than this is the ground: pure black
+STRETCH = 400  # HD px left of a moved right rim over which the gap is stretched (`WindowPart.right`): under 1 % for the quote field
 PAPER_LUMA = 100.0  # the blueprint page is lighter than this, the wood round it darker
 
 # The HD pack's frames, relative to the pack's `interface` folder: art -> (file, width, height) in HD px.
@@ -74,6 +75,7 @@ class WindowPart:
     holes: tuple[Polygon, ...] = ()  # "shapes": the wood seen through the part
     ground: bool = False  # near-black pixels of the part become pure black
     reach: int = sheet_parts.REACH  # HD px the cast shadow is measured and drawn out to (the gears' wide soft shadow reaches further)
+    right: tuple[float, float, float] | None = None  # the right rim moved: where the moved part begins (left of the rim's corners) and ends (the rim's outer edge) in HD px of the frame, and by how many HD px to the right
     clear: tuple[tuple[int, int, int, int], ...] = ()  # boxes (x0, y0, x1, y1) in HD px of the frame left see-through: a neighbour's pixels the find takes with the part
 
     @property
@@ -223,7 +225,7 @@ PARTS: tuple[WindowPart, ...] = (
     WindowPart("fixture.panel_divider", 234, 356, 0, 2, 400, 0, "rect", rect=(1425, 0, 1432, 1600)),
     WindowPart("fixture.panel_divider_shade", 221, 0, 0, 1, 400, 358, "rule"),
     WindowPart("fixture.holder_pit_barter", 235, 3, 163, 353, 236, 0, "rect", rect=(24, 663, 1396, 1579), ground=True),
-    WindowPart("fixture.quote_field", 235, 79, 122, 272, 43, 0, "rect", rect=(327, 499, 1391, 645), ground=True),
+    WindowPart("fixture.quote_field", 235, 79, 122, 272, 43, 0, "rect", rect=(327, 499, 1391, 645), ground=True, right=(1296, 1396, 2.64)),  # ARC-UI-5483: the HD frame's right rim stands 0.66 unit left of the original's
     WindowPart("fixture.schem_page", 365, 193, 6, 533, 381, 0, "paper", anchor=(230, 40)),
     WindowPart("fixture.schem_channel", 365, 33, 315, 137, 70, 0, "brass", anchor=(75, 350)),
     WindowPart("fixture.gear_hat", 365, 71, 141, 94, 80, 0, "shapes", shapes=(GEAR_HAT,), reach=40),
@@ -293,6 +295,21 @@ def flatten(frame: pngio.Image) -> pngio.Image:
     return pngio.Image(frame.w, frame.h, data)
 
 
+def move_right(plane: list[list[float]], start: float, end: float, shift: float) -> list[list[float]]:
+    """ARC-UI-5483: a part's right rim moved `shift` HD px to the right inside the same box. Columns left of `start - STRETCH` stay as they are, the ground and the upper and lower rim between there and `start` are
+    stretched over the gap, `start` to `end` (the rim with its corners) moves whole, and the cast shadow behind it is pressed into what is left of the box."""
+    width = len(plane[0])
+    knots = [(0.0, 0.0), (start - STRETCH, start - STRETCH), (start + shift, start), (end + shift, end), (float(width), float(width))]
+    if not all(a[0] < b[0] and a[1] < b[1] for a, b in zip(knots[1:], knots[2:])) or knots[1][0] < 0:
+        raise ValueError("the moved rim leaves the part's box")
+    taps = []
+    for x in range(width):
+        (d0, s0), (d1, s1) = next(pair for pair in zip(knots, knots[1:]) if pair[0][0] <= x + 0.5 < pair[1][0])
+        at = min(max(s0 + (x + 0.5 - d0) * (s1 - s0) / (d1 - d0) - 0.5, 0.0), width - 1.0)
+        taps.append((int(at), min(int(at) + 1, width - 1), at - int(at)))
+    return [[row[a] if not t else row[a] * (1 - t) + row[b] * t for a, b, t in taps] for row in plane]
+
+
 def build_part(frame: pngio.Image, part: WindowPart) -> pngio.Image:
     """The master of one part from the flattened frame of its art: the read box found and cut, the part's box of it premultiplied and reduced to the part's master size, straight again."""
     if part.find == "rule":
@@ -318,6 +335,9 @@ def build_part(frame: pngio.Image, part: WindowPart) -> pngio.Image:
             for c in range(3):
                 planes[c][y][x] = colour[c] * a
             planes[3][y][x] = a * 255.0
+    if part.right:
+        start, end, shift = part.right
+        planes = [move_right(plane, start - part.x * HD, end - part.x * HD, shift) for plane in planes]
     master_w, master_h = fixtures.snap(part.width), fixtures.snap(part.height)
     return sheet_parts.straight(label_parts.area_resample(planes, master_w, master_h), master_w, master_h)
 
