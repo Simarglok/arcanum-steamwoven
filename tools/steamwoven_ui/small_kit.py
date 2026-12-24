@@ -54,7 +54,7 @@ except ImportError:  # run as a script
     import prompt_library  # type: ignore
 
 Image = pngio.Image
-TOOL_VERSION = 2
+TOOL_VERSION = 3
 MANIFEST = HERE / "kit.json"
 PACK_ROOT = Path.home() / "Library" / "Application Support" / "Arcanum Steamwoven Game" / "hd-packs" / "interface-redraw-4x"   # the installed pack (read, never written)
 PACK_SCALE = 4               # an HD pack frame is this many times the original
