@@ -928,6 +928,7 @@ public partial class AreaWorldMapArtView : Control
     {
         var view = AreaWorldMapArtLayout.View;
         canvas.DrawRect(new Rect2(0, 0, view.Width, view.Height), Colors.Black);
+        _markersDrawn.Clear();
         if (_look is null) return;
         if (_kind == AreaWorldMapKind.Map) { FitPicture(); DrawMapView(canvas); }
         else if (_kind == AreaWorldMapKind.Town) DrawTownView(canvas);
@@ -1130,12 +1131,19 @@ public partial class AreaWorldMapArtView : Control
 
     private void Marker(CanvasItem canvas, int art, WorldMapPixel pixel) => MarkerAt(canvas, art, ViewPoint(pixel));
 
+    /// <summary>ARC-UI-3338: the markers of the view's last draw: the art, whether the kit's part was drawn for it, and the art's box in the view's units (the smoke reads it).</summary>
+    internal readonly List<(int Art, bool Kit, Rect2 Box)> _markersDrawn = [];
+
     // A marker art centred on a point of the view.
     private void MarkerAt(CanvasItem canvas, int art, Vector2 point)
     {
         if (_look is null || !_look.Art.TryGetValue(art, out var frames) || frames.Length == 0) return;
         var texture = frames[0];
-        canvas.DrawTexture(texture, point - new Vector2(texture.GetWidth() / 2, texture.GetHeight() / 2));
+        var corner = point - new Vector2(texture.GetWidth() / 2, texture.GetHeight() / 2);
+        // ARC-UI-3338: the kit's marker over the kit's background, at the art's own corner and size (the hit boxes stay the art's); a part the set lacks leaves the art.
+        var kit = KitBackgroundShown && SteamwovenKitTable.MapMarkers.TryGetValue(art, out var id) && AreaKitFixtures.DrawMoving(canvas, id, corner);
+        if (!kit) canvas.DrawTexture(texture, corner);
+        _markersDrawn.Add((art, kit, new Rect2(corner, texture.GetSize())));
     }
 
     // WM47-WM49: the name wrapped at 200 px, the lines that fit in 50 px, over a 1 px shadow in (10, 10, 10).

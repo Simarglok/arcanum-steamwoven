@@ -72,6 +72,22 @@ internal static class AreaKitFixtures
     /// <summary>Draws the fixture <paramref name="id"/> with its corner at (<paramref name="x"/>, <paramref name="y"/>) units; false when the kit has none (the caller draws the stand-in). <paramref name="scale"/> is the device pixels of one unit.</summary>
     internal static bool Draw(CanvasItem canvas, float scale, string id, float x, float y, (float Width, float Height)? size = null)
     {
+        if (!Lay(canvas, scale, id, x, y, size, out var place)) return false;
+        Keep(id, place);
+        return true;
+    }
+
+    /// <summary>ARC-UI-3338: <see cref="Draw"/> at one unit a canvas unit for a part that moves with a scrolled picture (a map marker): its places are not kept, they would grow with every scroll.</summary>
+    internal static bool DrawMoving(CanvasItem canvas, string id, Vector2 corner)
+    {
+        if (!Lay(canvas, 1f, id, corner.X, corner.Y, null, out _)) return false;
+        Drawn.Add(id);
+        return true;
+    }
+
+    private static bool Lay(CanvasItem canvas, float scale, string id, float x, float y, (float Width, float Height)? size, out Rect2 place)
+    {
+        place = default;
         if (!TryGet(id, out var texture) || SteamwovenKitTable.PartUnits(id) is not { } nominal) return false;
         // ARC-UI-4488: a part drawn a hair larger or smaller than its units (the sheet's tab rings, placed to a fraction of a device pixel) says its own size in units.
         (float Width, float Height) units = size ?? ((float)nominal.Width, (float)nominal.Height);
@@ -79,7 +95,7 @@ internal static class AreaKitFixtures
         if (canvas.Material is CanvasItemMaterial { BlendMode: CanvasItemMaterial.BlendModeEnum.PremultAlpha }) texture = Premultiplied(id, texture);
         canvas.DrawTextureRect(Sampled(canvas, texture, units.Width * scale), new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), false);
         if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), id);
-        Keep(id, new Rect2(x, y, units.Width, units.Height));
+        place = new Rect2(x, y, units.Width, units.Height);
         return true;
     }
 
