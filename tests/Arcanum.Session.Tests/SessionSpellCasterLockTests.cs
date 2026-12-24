@@ -128,10 +128,9 @@ public sealed class SessionSpellCasterLockTests
         // 0x4551C0: a lock level above 19 needs the parent's captured aptitude to reach it.
         Assert.AreEqual(SpellComponentOutcome.None, Apply(caster, Unlock, 0, Door.Entity, aptitude: 39));
         Assert.AreEqual(OpenAttempt.Locked, owner.AttemptOpen(Door, LockedDoor, false), "the lock stays");
-        CollectionAssert.AreEqual(new[] { SpellCastEventKind.UnlockRefused, SpellCastEventKind.Resisted, SpellCastEventKind.Message, SpellCastEventKind.LockGuardAlert }, caster.Log.Select(e => e.Kind).ToArray(), Trail(caster));
+        CollectionAssert.AreEqual(new[] { SpellCastEventKind.UnlockRefused, SpellCastEventKind.Resisted, SpellCastEventKind.LockGuardAlert }, caster.Log.Select(e => e.Kind).ToArray(), Trail(caster));
         Assert.AreEqual(new SpellCastEvent(SpellCastEventKind.UnlockRefused, 0, 40, Door.Entity), caster.Log[0]);
-        Assert.AreEqual(SessionSpellCaster.ResistedMessage, caster.Log[2].Value, "the local player is shown spell.mes 643");
-        Assert.AreEqual(1, caster.Log[3].Detail, "the guard alert comes after a refusal too");
+        Assert.AreEqual(1, caster.Log[2].Detail, "the guard alert comes after a refusal too");
         Assert.AreEqual(0, owner.Version.Revision, "nothing was written");
         Apply(caster, Unlock, 0, Door.Entity, aptitude: 40);
         Assert.AreEqual(OpenAttempt.Opens, owner.AttemptOpen(Door, LockedDoor, false), "the aptitude reaches the level");

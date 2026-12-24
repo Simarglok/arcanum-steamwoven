@@ -1204,7 +1204,7 @@ floating lines, so above the objects and below the numbers) in the original's fo
   behaves as the original does at its centre). The table holds eight bubbles; a ninth takes the oldest non-persistent one. A new scene
   drops every bubble. The text keeps the screen's pixels at any zoom (the original has no zoom either).
 - **Removal by the object's end** (ARC-UI-2034, ledger TB16, TB27). A script's fade (action 103) empties the table (every fade run, whatever its operands, as the original's clear-all runs first); an object the session destroyed or switched off (off flag 0x2), or a created critter the session no longer holds, loses its bubble (`TextBubbleGoneWatch` reads the state each frame; a bubble made over an object that is already gone stays, as the original removes only at the change). Death, moves and the hero's own bubble are untouched. Limits (TB27): a created critter's off flag is not read, a companion carried from another map is never read as gone, and the state is polled once a frame.
-- **Speaker's turn** (ARC-UI-2029, ARC-UI-2055, ARC-UI-2049, ledger TB26): every speech display with a listener turns an idle living NPC speaker to it (`AreaAiHost.FaceListener`): the dialog's NPC lines (the line hook, and `SpeakFinalLine` for a dialog that ends at its start), the generic greeting, float lines and barks; the talk smoke requires the ask for each started or ended-at-once dialog.
+- **Speaker's turn** (ARC-UI-2029, ARC-UI-2055, ARC-UI-2049, ledger TB26): every speech display with a listener turns an NPC speaker to it (`AreaAiHost.FaceListener`) when the rotate starter's gates let it (ARC-AI-5401: able to act, the current participant in a round, no main run, a held fidget included): the dialog's NPC lines (the line hook, and `SpeakFinalLine` for a dialog that ends at its start), the generic greeting, float lines and barks; the talk smoke requires the ask for each started or ended-at-once dialog.
 - **Not done.** The objects' draw offsets, the exact word-break rules (TB22).
 
 Checks: `TextBubblesTests` (colours, life, wrap, slots and slot choice, the table's reuse and eviction, life rules, the setting change) and
@@ -3203,8 +3203,8 @@ session, the window only while the [interface bars](#interface-bars-arc-ui-018) 
 - **Entries.** The last ten stored entries are kept; a new one becomes the newest and the shown one, and drawing it plays its
   sound: a level-up entry 3005, a message 3004 (the hero's encumbrance changes, `mes\critter.mes` 11–17). A message equal to the
   newest entry's text (A–Z compared without case) is not stored again: the newest is shown and plays its sound once more. Texts (a level-up entry's
-  scheme text) keep at most 199 characters. The viewer's spell lines are a plain text entry (no sound) titled with the project's label "Magic"; the original's
-  own spell messages are not built.
+  scheme text) keep at most 199 characters. The spell messages (spell.mes 600..606, 10000) are posted as the original posts them, without a title
+  (ARC-MAGIC-5502, [spell cast host](../world/spell-cast-host.md)).
 - **Drawing.** In the message mode the mode's background art (354) lies at (196, 492) of the 800 × 600 screen; an entry fills
   the text area (211, 503, 383 × 82) with black and draws its icon (438 level up, 442 message, 443 plain, 444 hover) at (217, 510)
   and its texts in the original's rectangles: a level-up entry its title, level and points lines (the scheme text on two

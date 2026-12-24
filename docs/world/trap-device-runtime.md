@@ -11,7 +11,7 @@ lines 2 and 3; [below](#script-trap-devices-arc-world-125)). Requirements:
 
 - `Plan(slotSpell, onTile)` reads slot 1 (field 0x65), the only slot the device branches read. 10000 is empty (a script trap, `Script`); a number outside the 223 records is `Invalid` (the
   executable would read past its table; no installed device holds one); anything else is `Timed`.
-- A timed plan carries the spell, the marker prototype of the **tile form** (4047 for record 176, 4049 for record 220, none for another record and none for the object form), the
+- A timed plan carries the spell, the marker prototype of the **tile form** (file 4067 for record 176, 4069 for record 220, the basic numbers 4047 and 4049 with the 20 of 0x468860; none for another record and none for the object form), the
   alarm (record 176 only) and the fuse, 88,000 ms of game time (the timer's delay 88 times 1000, 0x4BC690).
 - A target of object type 0 (a wall) takes the tile form (IA13); the viewer decides it from the cast host's object facts.
 
@@ -96,9 +96,9 @@ executable's object form (0x4BC2E0) and tile form (0x4BC480) do ([ledger IA13](.
 - **Step.** The hero, a companion and any NPC set it off with themselves as the triggerer; a trap the walker knows fires too, so the hero's own trap hurts the hero and its companions. The installed scripts remove themselves (file flag 0x4),
   so it goes off once, on the one who stepped (no radius flag). The player is the damage source: experience, the kill and its consequences are the player's, and nobody turns hostile for the damage.
 - **Spot.** The hero and its companions know it. A free NPC does not and rolls before the step and on it; a spotted one stops that walk, is not marked and stays in place.
-- **Disarm.** The press on its picture or its tile runs the ordinary disarm. A success gives nothing back; an expert's critical success gives item 6047, or 15101 when the counters' top byte is set (15120's trap); a critical failure sets it off on the
+- **Disarm.** The press on its picture or its tile runs the ordinary disarm. A success gives nothing back; an expert's critical success gives item 6047 (file 6067), or 15101 (file 15121) when the counters' top byte is set (15120's trap); a critical failure sets it off on the
   disarmer.
-- **Damage** (ARC-TECHNOLOGY-5471, ledger LT6). `AreaTraps.LaidTarget` gives the marker the object-damage baseline of its prototype (100 hit points), which the cast map asks through `AreaSpellCastMap.LaidTrap`; its damage is the map change
+- **Damage** (ARC-TECHNOLOGY-5471, ledger LT6). `AreaTraps.LaidTarget` gives the marker the object-damage baseline of its prototype (100 hit points), which the cast map asks through `AreaSpellCastMap.CreatedTarget`; its damage is the map change
   `object.damage` of its entity, as any object's ([object damage](object-damage-runtime.md#damage-that-is-no-hero-attack-arc-dev-255)). A spell, a grenade or dynamite whose area takes any object reaches it, and the damage adds up; at 0 `AreaObjectBreakHost`
   runs its script with no triggerer (an installed one then hurts nobody) and destroys the created object. A spotted trap of the map's data loses don't-draw for the area test too, so an explosion reaches it as well; an unspotted one is never reached.
 - **Hover** (ARC-TECHNOLOGY-5471, ledger LT7). The marker's picture carries a trap object's row, so it has the name of its prototype ("Mechanical Trap"), the trap's window (the name only) and the white trap rings.
@@ -107,11 +107,11 @@ executable's object form (0x4BC2E0) and tile form (0x4BC480) do ([ledger IA13](.
 
 ### Limits
 
-- A marker laid before ARC-TECHNOLOGY-5471 keeps its old prototype number (26000..26007) in the save: that names no file, so it stays undrawn, unnamed and without hit points; it still goes off under a step. The timed bombs' markers and the
-  items of a critical disarm still use the basic number as the file ([#5494](https://github.com/Simarglok/arcanum-steamwoven/issues/5494)). A spell wall's or another created scenery's piece takes no damage. The headless quest kit damages a marker but runs no break steps. Routes of the hero and
+- A marker laid before ARC-TECHNOLOGY-5471 keeps its old prototype number (26000..26007) in the save: that names no file, so it stays undrawn, unnamed and without hit points; it still goes off under a step. A timed bomb's marker laid
+  before ARC-TECHNOLOGY-5494 keeps file 4047 or 4049 in the save: it is still drawn as that other scenery until its fuse ends, which casts the record and destroys it as before, and it is on no line of fire (file 4047 would stop every shot; a marker of the right file costs 20). A created scenery that is not invulnerable takes damage too (a piece of Wall of Stone, ARC-MAGIC-5489, [spell cast host](spell-cast-host.md#summon-for-objects-arc-dev-352)). The headless quest kit damages a marker but runs no break steps. Routes of the hero and
   the companions go round it, a free NPC's do not ([trap state](trap-state-runtime.md#routes-round-known-traps-arc-world-5470)). An object armed by a device does meet a use (a container's open, a portal's use), an attack that breaks it and the disarm rules.
 - The player gets lines 2 and 3 of `mes\trap.mes` in the viewer's status text, not in a message window, and no sound is read (IA13).
 - The tile check counts the shown map's trap objects (the rows of its data) and the session's script trap markers that still stand (a disarmed or self-removed one is gone); the timed-bomb markers of
-  ARC-WORLD-124 (prototypes 4047 and 4049) are not counted, because their object type is not read here (the original counts only objects of type 17); a trap object of another map is not asked (the hero uses a device where the hero stands).
+  ARC-WORLD-124 (files 4067 and 4069) are not counted, because their object type is not read here (the original counts only objects of type 17); a trap object of another map is not asked (the hero uses a device where the hero stands).
 - The spotted eye candy a native script plays on its object (TT4) and the object's drawing are not part of the placement (they are ARC-RENDER-4881, [trap state](trap-state-runtime.md)).
 - An NPC's use of a device stays NOT READY (no installed AI item entry is a trap device, IA15).

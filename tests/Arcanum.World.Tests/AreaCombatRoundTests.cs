@@ -1,7 +1,9 @@
+using Arcanum.Data.Traversal;
 using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Combat;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
@@ -299,6 +301,53 @@ public sealed class AreaCombatRoundTests
         Assert.IsFalse(host.ChargeReplanStep(new(10, 10), false), "then the round refuses");
         Assert.IsTrue(host.StepUnpaid);
         Assert.IsTrue(live.Stopped, "the route stops");
+    }
+
+    private static GridAdvance Steps(int count, MovementGait gait = MovementGait.Run)
+    {
+        var context = new CardinalTraversalContext("TEST_CONTEXT", 15, 2, 0, 0, false, false, CardinalTraversalActorState.OrdinaryGround, 0);
+        var request = new AreaStepRequest("TEST_PROFILE", "e", 1, new(1, 1), new(2, 1), CardinalTraversalDirection.XPlus, context);
+        var assessment = new AreaStepAssessment(request, new(AreaStepInputKind.Structural, "TEST_PROFILE", [], "e"), 1, CardinalTraversalCoverage.Supported,
+            CardinalTraversalDisposition.Open, "TEST", null, [], [], portals: []);
+        return new(null!, []) { AreaEvidence = [.. Enumerable.Repeat(new AreaGridStepEvidence(default!, assessment) { Gait = gait }, count)] };
+    }
+
+    // ARC-COMBAT-5395 (0x430FC0, AC1): the hero's run counter lives in the planned segment, a retarget counts one more step and hands the count on, and a new walk starts at 0.
+    [TestMethod]
+    public void The_hero_s_run_steps_count_per_segment_and_a_retarget_carries_the_count()
+    {
+        using var owner = Owner();
+        var grid = new AreaGridSession(AreaCritterPassTests.Steps(), SimulationTime.At(0), StepDuration.Of(1), chart: AreaCritterPassTests.Chart, start: new(10, 10));
+        var host = new AreaHeroCombatHost(new ReplanLive(owner, Fight(owner), grid));
+        host.StartRunSegment(0);
+        host.ObserveRunSteps(Steps(8));
+        Assert.AreEqual((0, 0), (host.RunSteps, host.RunCharges), "out of combat mode nothing counts");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetCombatMode(owner.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime).Disposition);
+
+        host.StartRunSegment(0);
+        host.ObserveRunSteps(Steps(3, MovementGait.Walk));
+        Assert.AreEqual(0, host.RunSteps, "a walk counts nothing");
+        host.StartRunSegment(0);
+        host.ObserveRunSteps(Steps(3));
+        Assert.IsTrue(host.ChargeReplanStep(new(10, 10), true));
+        Assert.AreEqual((4, 0), (host.RunSteps, host.RunCharges), "the retarget counts a step");
+        host.StartRunSegment(host.RunSteps);
+        host.ObserveRunSteps(Steps(1));
+        Assert.AreEqual((0, 1), (host.RunSteps, host.RunCharges), "the first step of the new path is the fifth");
+        Assert.AreEqual(1, owner.QueryHeroLife()!.Record.State.FatigueDamage);
+
+        // A far walk follows the route whole: each 8 tiles are a segment, which starts from the walk's own count again.
+        host.StartRunSegment(0);
+        host.ObserveRunSteps(Steps(16));
+        Assert.AreEqual((3, 3), (host.RunSteps, host.RunCharges));
+        Assert.IsTrue(host.ChargeReplanStep(new(10, 10), false));
+        Assert.AreEqual(3, host.RunSteps, "a walking hero's retarget counts nothing");
+
+        // Fatigue-draining written on the hero (critter flags 2, 0x8): every run step charges.
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteObjectFlag(owner.Version, AiSchedulerRules.Pc, SessionObjectFlagField.Critter2, 0x8, true).Disposition);
+        host.StartRunSegment(0);
+        host.ObserveRunSteps(Steps(2));
+        Assert.AreEqual((0, 5), (host.RunSteps, host.RunCharges));
     }
 
     [TestMethod]

@@ -43,14 +43,14 @@ public sealed class AreaAiFollowerTests
 
     // A human NPC (type 16, no monster flags unless given) with every primary stat 20, level 1, 20 hit points, at the world cell; heal 5
     // points when it heals.
-    private static AreaObjectRecord Npc(int index, CellCoord cell, int heal = 0, uint critterFlags = 0, int alignment = 0, int charisma = 20, bool fleeSpell = false, bool book = false, uint npcFlags = 0, int faction = 0, int constitution = 20) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, cell.X, cell.Y,
+    private static AreaObjectRecord Npc(int index, CellCoord cell, int heal = 0, uint critterFlags = 0, int alignment = 0, int charisma = 20, bool fleeSpell = false, bool book = false, uint npcFlags = 0, int faction = 0, int constitution = 20, int origin = 0, int socialClass = 0) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, cell.X, cell.Y,
         Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
             Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
             Array(30), Empty(31),
             Field(36, critterFlags), Field(37, 0), Array(38, 20, 20, constitution, 20, 20, 20, 20, charisma, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, alignment, 0, 0, fleeSpell ? 5 : 0, 0, 0, 20, 1, 0),
             Array(39, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, heal, 0), Array(40), fleeSpell || book ? Array(41, SpellBook()) : Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
-            Field(57, 0), Field(63, 0), Field(69, npcFlags), Field(71, 0), Field(74, 10), Field(75, 10), Field(81, faction), Field(82, 0), Field(84, 0), Field(85, 0), Field(89, 0),
+            Field(57, 0), Field(63, 0), Field(69, npcFlags), Field(71, 0), Field(74, 10), Field(75, 10), Field(80, origin), Field(81, faction), Field(82, 0), Field(84, 0), Field(85, socialClass), Field(89, 0),
             Array(92),
         ], true, true, true);
 
@@ -122,7 +122,7 @@ public sealed class AreaAiFollowerTests
         PartyConsentFacts? joinFacts = null, Func<string, PartyConsentFacts?>? followFacts = null, AiParameterTable? table = null, CellCoord? enemyAt = null, bool enemyLed = false, int companionAlignment = 0, bool spells = false, int companionCharisma = 20, int companionConstitution = 20,
         Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? attackArt = null, bool fleeSpell = false,
         bool fleeItem = false, bool fightItem = false, bool healerRank = false,
-        uint enemyNpcFlags = 0, int enemyFaction = 0, Arcanum.Simulation.Reputation.ReputationCatalog? reputations = null, bool openLine = false)
+        uint enemyNpcFlags = 0, int enemyFaction = 0, Arcanum.Simulation.Reputation.ReputationCatalog? reputations = null, bool openLine = false, int enemyOrigin = 0, int enemyClass = 0, int companionOrigin = 0)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -135,7 +135,7 @@ public sealed class AreaAiFollowerTests
         // ARC-DEV-075: a visitor is a companion of another home map (2): it has no holder or row on this map, its record is its home map's,
         // given to the resolver (visitor) or read from a source on demand with the session naming the home (onDemand).
         var rows = healer ? new[] { Npc(0, enemy, critterFlags: enemyFlags), Npc(1, start, 5, alignment: companionAlignment, charisma: companionCharisma, book: healerRank), Item(2) }
-            : visitor ? new[] { Npc(0, enemy, critterFlags: enemyFlags) } : new[] { Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction), Npc(1, start, alignment: companionAlignment, charisma: companionCharisma, constitution: companionConstitution) };
+            : visitor ? new[] { Npc(0, enemy, critterFlags: enemyFlags) } : new[] { Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction, origin: enemyOrigin, socialClass: enemyClass), Npc(1, start, alignment: companionAlignment, charisma: companionCharisma, constitution: companionConstitution, origin: companionOrigin) };
         // ARC-AI-3608: the enemy's item with the valid-AI-action flag (0x200000) and the AI action 0, the flee list.
         if (fleeItem) rows = [.. rows, Item(3, 0x200001)];
         // ARC-AI-3663: the same item with the AI action 3, the offensive list.
@@ -192,7 +192,7 @@ public sealed class AreaAiFollowerTests
         }
         var scene = new AreaAiScene
         {
-            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = [new(Entity(0), Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction), enemy)], Combat = combat,
+            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = [new(Entity(0), Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction, origin: enemyOrigin, socialClass: enemyClass), enemy)], Combat = combat,
             HeroCell = () => HeroCell, LineOfFire = openLine ? () => new ClearLine() : null,
             Companions = () => [(Entity(1), Key(1), walks.Cells[Entity(1)])],
             Followers = followers ? walks : null,
@@ -270,13 +270,31 @@ public sealed class AreaAiFollowerTests
         Assert.IsFalse(scene.Host.HostileToHero(scene.Enemy), "a dead NPC is not asked");
     }
 
+    [TestMethod]
+    public void A_npc_that_surrendered_to_the_hero_still_opens_its_dialog()
+    {
+        // ARC-AI-5477 (0x412FD0 → 0x4AE120, ledger DSH5): kill-on-sight answers no before any reason when the NPC has surrendered to the candidate (an NPC of the Pit talks only then).
+        var scene = Open();
+        using var f = AreaReactionConversationTests.Fixture.Create("{1}{Well?}{}{}{}{}{}" + "{2}{Go on.}{}{1}{}{0}{}");
+        f.Host.NpcHostile = _ => scene.Host.HostileToHero(scene.Enemy);
+        Assert.AreEqual(Arcanum.Scripting.Dialog.DialogEndKind.HostileRefusal, f.Host.Begin(f.Speaker).Conversation!.End?.Kind, "hostile before the surrender");
+        Assert.IsTrue(f.Host.EndReaction());
+        var set = scene.Session.SetDangerState(scene.Session.Version, new SessionDangerRequest { Entity = scene.Enemy, State = DangerState.Surrender, Target = SessionCombatant.Hero });
+        Assert.AreEqual(DangerState.Surrender, scene.Session.QueryDanger(scene.Enemy).State, $"setup: {set.Disposition} {set.Failure}");
+        var talk = f.Host.Begin(f.Speaker).Conversation!;
+        Assert.IsNull(talk.End);
+        Assert.AreEqual("Well?", talk.NpcLine!.Text);
+        Assert.AreEqual(1, talk.Options.Count);
+        Assert.IsTrue(f.Host.EndReaction());
+    }
+
     // ARC-AI-5461 (0x45D110, 0x4C21E0): 1001 makes the hero a member of faction 6 and lifts the reaction, so only the kill-on-sight flag can turn an NPC on the hero; 1002 grants nothing.
     private static readonly Arcanum.Simulation.Reputation.ReputationCatalog Membership =
         Arcanum.Simulation.Reputation.ReputationCatalog.Create([new(1001, [0, 6, 0], [new(100, 0, 0)]), new(1002, [], [new(100, 0, 0)])])!;
     private const uint KillOnSightFlag = 0x100;
 
     // An AI parameter row 0 whose alignment gap (field 11) never makes an NPC hostile.
-    private static AiParameterTable CalmTable() =>
+    internal static AiParameterTable CalmTable() =>
         AiParameterTable.Create(Arcanum.Data.Messages.MesFile.Parse(System.Text.Encoding.ASCII.GetBytes("{0}{0 0 0 0 0 0 0 0 0 0 0 5000 5000 0 0 0 0}")).File!, null);
 
     // Nothing stands in the way of a look or a sound.
@@ -374,6 +392,59 @@ public sealed class AreaAiFollowerTests
         Reputation(session, 1001, true);
         Assert.IsTrue(host.FactionSame(enemy, Pc) && host.FactionSame(Pc, enemy));
         Assert.IsFalse(host.FactionSame(enemy, companion) || host.FactionSame(companion, enemy), "two NPCs never ask the hero's reputations");
+    }
+
+    // ARC-AI-5474 (0x4AE3A0, 0x4ADCC0, 0x45D320): the enemy (0) is the asked NPC, the freed companion (1) its neighbour.
+    private const int GuardClass = 5;
+
+    private static void SetOrigin(GameSessionOwner session, string npc, int origin) =>
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, new(1), SessionNpcOrigin.Key(npc), origin).Disposition);
+
+    [TestMethod]
+    [DataRow(GuardClass, 4, 4, true, true, DisplayName = "a guard of the same origin")]
+    [DataRow(GuardClass, 4, 7, false, false, DisplayName = "a guard of another origin")]
+    [DataRow(GuardClass, 0, 0, false, false, DisplayName = "a guard, no origins")]
+    [DataRow(1, 4, 4, false, true, DisplayName = "no guard, the same origin")]
+    public void A_guard_protects_its_own_origin_and_every_npc_refuses_to_attack_it(int socialClass, int origin, int other, bool protects, bool refuses)
+    {
+        var (session, host, _, npc, neighbour) = Open(free: true, enemyClass: socialClass, enemyOrigin: origin, companionOrigin: other, openLine: true);
+        Assert.AreEqual((origin, other, 0), (host.Find(npc)!.Origin, host.Find(neighbour)!.Origin, host.Find(Pc)!.Origin), "the hero has no origin");
+        Assert.AreEqual(protects ? Protection.Origin : Protection.No, HostilityRules.Protect(host, npc, neighbour));
+        Assert.AreEqual(Protection.No, HostilityRules.Protect(host, npc, Pc));
+        // A leader argument that is not the target's, so the missing-leader party match of the Original setting (HS9) stays out.
+        Assert.AreEqual(refuses ? UpsetReason.Origin : UpsetReason.None, HostilityRules.Upset(host, npc, neighbour, Pc, session.Rules.Combat));
+        Assert.AreEqual(UpsetReason.None, HostilityRules.Upset(host, npc, Pc, neighbour, session.Rules.Combat));
+
+        var heroAttacks = HostilityRules.Witness(host, npc, Pc, neighbour, Loudness.Loud).Response;
+        var heroAttacked = HostilityRules.Witness(host, npc, neighbour, Pc, Loudness.Loud).Response;
+        if (protects) Assert.AreEqual((WitnessResponse.ReactToAttacker, WitnessResponse.ReactToVictim), (heroAttacks, heroAttacked));
+        else
+        {
+            Assert.AreNotEqual(WitnessResponse.ReactToAttacker, heroAttacks);
+            Assert.AreNotEqual(WitnessResponse.ReactToVictim, heroAttacked);
+        }
+    }
+
+    [TestMethod]
+    public void The_origin_a_dialog_wrote_replaces_the_map_datas_for_the_hostility_rules()
+    {
+        var (session, host, _, npc, neighbour) = Open(free: true, enemyClass: GuardClass, enemyOrigin: 4, companionOrigin: 4);
+        Assert.AreEqual(Protection.Origin, HostilityRules.Protect(host, npc, neighbour));
+        SetOrigin(session, neighbour, 7);
+        Assert.AreEqual(7, host.Find(neighbour)!.Origin);
+        Assert.AreEqual(Protection.No, HostilityRules.Protect(host, npc, neighbour));
+        SetOrigin(session, npc, 7);
+        Assert.AreEqual(Protection.Origin, HostilityRules.Protect(host, npc, neighbour));
+        SetOrigin(session, npc, 0);
+        Assert.AreEqual(Protection.No, HostilityRules.Protect(host, npc, neighbour), "a written 0 is no origin, not the map data's");
+    }
+
+    [TestMethod]
+    public void An_origin_written_on_another_map_goes_with_the_companion()
+    {
+        var (session, host, _, _, companion) = Open(companionOrigin: 4);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, new(2), SessionNpcOrigin.Key(companion), 9).Disposition);
+        Assert.AreEqual(9, host.Find(companion)!.Origin);
     }
 
     // ARC-SCRIPT-1135 (CF4): the dialog so action's goal start: goal 69 toward the hero on a led follower, a duplicate and a not-led or foreign NPC start nothing.

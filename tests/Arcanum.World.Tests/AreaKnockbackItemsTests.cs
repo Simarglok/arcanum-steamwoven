@@ -58,7 +58,7 @@ public sealed class AreaKnockbackItemsTests
         public bool Contains(CellCoord tile) => true;
         public KnockbackBlock Block(string target, CellCoord left, CellCoord tested) => Blocked(tested) ? KnockbackBlock.Terrain : KnockbackBlock.None;
         public bool Slide(string target, CellCoord tile, int ms, long nowMs) => items.Slide(target, tile);
-        public void Bump(string target, int maximum) { Bumps.Add(maximum); items.Bump(target, maximum); }
+        public void Bump(string target, int maximum, string? credit) { Bumps.Add(maximum); items.Bump(target, maximum); }
     }
 
     private sealed class Run : IDisposable

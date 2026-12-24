@@ -15,6 +15,7 @@ namespace Arcanum.TerrainViewer;
 // quick-load path (hero, combat mode, NPCs and their life, party, doors, containers, clocks), so no stage inherits a killed or wounded NPC, a companion
 // a stage took into the party, a used door or a looted container; then the session's roll position is put back too (a load does not restore it).
 // ARC-DEV-5001: after the reset the session's game time must equal the baseline's (the load restores it); a clock still moved after a load that ran fails the run; without the load (narrow reset, a refused load, a stage off the shown map) a warning names the stage.
+// ARC-DEV-5513: a stage that needs the first window and may follow one that left it calls ReturnToSmokeBaselineWindowAsync first.
 // ARC_SMOKE_STAGE_RESET=narrow is the older narrow reset (the hero's combat mode, the hero's cell when it is on the shown map, the party's members a stage took
 // in, the roll position; ARC-DEV-408) and also the fallback when the load is not possible (a stage left the shown map, the quick-load is busy, the baseline
 // could not be saved). =0 switches the reset off, to tell a leak from a stage's own failure.
@@ -61,9 +62,7 @@ public partial class ViewerToolsApp
         var clockBefore = session.QueryClockSnapshot().GameTimestampMs - _smokeBaselineGameMs;
         if (clockBefore != 0) reset.Add($"clock({clockBefore:+0;-0} ms after {previous ?? "-"})");
         var loadRan = false;
-        var baselineCell = new CellCoord(checked((int)baseline.Hero.X), checked((int)baseline.Hero.Y));
-        var onShownMap = CurrentAreaMap == baseline.Map
-            && AreaQuickSave.InShownSectors(_readyArea.Snapshot.Sectors.Where(s => s.Scope == Arcanum.Data.Area.AreaScope.Core && s.Present).Select(s => s.Coordinate), baselineCell);
+        var onShownMap = SmokeBaselineWindowShown(baseline);
         if (full && onShownMap && _smokeBaselineLibrary is not null && _smokeBaselineName is not null && SmokeLoadBaseline())
         {
             session = _areaSession!;
@@ -124,6 +123,28 @@ public partial class ViewerToolsApp
         }
         if (reset.Count > 0) GD.Print($"ARC-DEV-408 stage-reset {previous ?? "-"} -> {next}: {string.Join(", ", reset)}");
     }
+
+    /// <summary>ARC-DEV-5513: puts the process's first window back for a stage that starts there, when a stage before it left that window (a debug travel, a teleport, an exit):
+    /// the baseline save is loaded through the production load, which opens its map around the saved cell, and the stage's boundary runs again over the shown window, so the
+    /// stage starts as after any other. Without a baseline (the first stage of a process, a run without a hero) or on that window it does nothing. A load that does not come back fails the run.</summary>
+    private async Task ReturnToSmokeBaselineWindowAsync(string stage)
+    {
+        if (_smokeBaseline is not { } baseline) return;
+        _smokeCompanion = null; // who joined for a stage before is a free NPC again after the boundary's reset
+        if (SmokeBaselineWindowShown(baseline)) return;
+        var from = CurrentAreaMap;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        if (_smokeBaselineLibrary is null || _smokeBaselineName is null || !SmokeLoadBaseline())
+            throw new InvalidOperationException($"SMOKE_STAGE_RETURN_REFUSED before {stage}: {_quickSaveStatus}");
+        for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (_mapHandoff is not null || !SmokeBaselineWindowShown(baseline)) throw new InvalidOperationException($"SMOKE_STAGE_RETURN_FAILED before {stage}: map={CurrentAreaMap} {_quickSaveStatus}");
+        GD.Print($"ARC-DEV-5513 stage-return before {stage}: map {from} -> {baseline.Map} ms={clock.ElapsedMilliseconds}");
+        SmokeStageBoundary(null, stage);
+    }
+
+    private bool SmokeBaselineWindowShown((int Map, AreaStepCell Hero, SessionRandomState Random, IReadOnlySet<string> Party) baseline) =>
+        CurrentAreaMap == baseline.Map && _readyArea is not null && AreaQuickSave.InShownSectors(_readyArea.Snapshot.Sectors.Where(s => s.Scope == Arcanum.Data.Area.AreaScope.Core && s.Present).Select(s => s.Coordinate),
+            new CellCoord(checked((int)baseline.Hero.X), checked((int)baseline.Hero.Y)));
 
     // The NPCs the hero leads now: followers (also those the party's Forced flag marks) and waiting ones.
     private static HashSet<string> PartyLedByPc(GameSessionOwner session)

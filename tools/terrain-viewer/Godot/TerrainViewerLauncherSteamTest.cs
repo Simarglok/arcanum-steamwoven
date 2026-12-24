@@ -66,8 +66,7 @@ public partial class ViewerToolsApp
                 await SteamShot(shots, "downloading", require);
                 System.IO.File.Delete(part);
             }
-            for (var frame = 0; frame < 60; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            require(!_launcher.Busy && _launcher.SteamStage == SteamInstallStage.Downloading, "an unfinished download is not imported: " + Lines()[16]);
+            await SteamLooksPass(() => !_launcher.Busy && _launcher.SteamStage == SteamInstallStage.Downloading, "an unfinished download is not imported", require);
             // The button pressed too early: refused, and the watch goes on.
             _launcherPanel.SteamImportRequestForSelfTest();
             await Until(() => !_launcher.Busy, "the early import did not end");
@@ -83,8 +82,7 @@ public partial class ViewerToolsApp
             // An open dialog of the screen holds the import back.
             _launcherPanel.DialogOpen = true;
             await Until(() => _launcher.SteamStage == SteamInstallStage.Found, "the finished download is found");
-            for (var frame = 0; frame < 60; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            require(!_launcher.Busy, "no import starts behind an open dialog");
+            await SteamLooksPass(() => !_launcher.Busy, "no import starts behind an open dialog", require);
             _launcherPanel.DialogOpen = false;
             try
             {
@@ -105,16 +103,14 @@ public partial class ViewerToolsApp
                     && Lines()[16].StartsWith("Steam status: The game folder is now " + target, StringComparison.Ordinal), "the copied folder is chosen: " + string.Join(" | ", Lines()));
             await SteamShot(shots, "done", require);
             require(System.IO.File.Exists(System.IO.Path.Combine(game, "tig.dat")), "the download is left as it was");
-            for (var frame = 0; frame < 60; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            require(imports == 1 && _launcher.SteamStage == SteamInstallStage.Done, "the watch ended with the import");
+            await SteamNoLooksPass(() => imports == 1 && _launcher.SteamStage == SteamInstallStage.Done, "the watch ended with the import", require);
             // A Play that fails starts no second import of the same download.
             var provision = _launcherProvisionForSelfTest;
             _launcherProvisionForSelfTest = (_, _, _) => new(PrototypeProvisionStatus.BuildFailed, Detail: "synthetic");
             _launcherPanel.PlayForSelfTest();
             await Until(() => !_launcher.Busy, "the failed start did not end");
             _launcherProvisionForSelfTest = provision;
-            for (var frame = 0; frame < 60; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            require(imports == 1 && !_launcher.Busy && _launcher.SteamStage == SteamInstallStage.Done && _launcher.Folder?.Path == target, "a failed Play imports nothing again: " + string.Join(" | ", Lines()));
+            await SteamNoLooksPass(() => imports == 1 && !_launcher.Busy && _launcher.SteamStage == SteamInstallStage.Done && _launcher.Folder?.Path == target, "a failed Play imports nothing again", require);
             // Copying the command again watches again; the same download is one from before now and waits for the button.
             _launcherPanel.SteamCopyForSelfTest();
             await Until(() => Lines()[16].StartsWith("Steam status: A download from before", StringComparison.Ordinal), "the earlier download is offered");
@@ -133,8 +129,7 @@ public partial class ViewerToolsApp
             System.IO.Directory.CreateDirectory(wrong);
             _launcherPanel.SteamSourceForSelfTest(wrong);
             await Until(() => !_launcher.Busy && Lines()[16].StartsWith("Steam status: A download from before", StringComparison.Ordinal), "the watch goes on and offers the download");
-            for (var frame = 0; frame < 60; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            require(!_launcher.Busy && !System.IO.Directory.Exists(System.IO.Path.Combine(directory, "from-steam-2")), "the cancelled import did not start again");
+            await SteamLooksPass(() => !_launcher.Busy && !System.IO.Directory.Exists(System.IO.Path.Combine(directory, "from-steam-2")), "the cancelled import did not start again", require);
             // Hiding the panel ends the watch, showing it starts one, and Play ends it.
             _launcherPanel.SteamGuideForSelfTest();
             require(_steamWatchCancel is null or { IsCancellationRequested: true }, "the hidden panel has no watch");
@@ -149,6 +144,37 @@ public partial class ViewerToolsApp
         {
             (_launcherSteamPlatformForSelfTest, _launcherOpenUriForSelfTest, _launcherClipboardForSelfTest) = (null, null, null);
             (_launcherSteamWatchForSelfTest, _launcherImporterForSelfTest) = (null, null);
+        }
+    }
+
+    /// <summary>ARC-DEV-5499: the looks in which a watch with <paramref name="options"/> surely gets past its settle period and would import:
+    /// a look follows the one before by at least the poll interval; the rest is the first look, the check, the import and early timers.</summary>
+    private static int SteamLooksToImport(SteamWatchOptions options) => (int)Math.Ceiling(options.SettlePeriod / options.PollInterval) + 5;
+
+    /// <summary>Something that must not happen while the watch runs: <paramref name="holds"/> stays true in every frame until the watch has
+    /// looked often enough to have done it. A watch that does not look fails after <see cref="LauncherWaitLimit"/>.</summary>
+    private async Task SteamLooksPass(Func<bool> holds, string what, Action<bool, string> require)
+    {
+        var until = _steamLooksForSelfTest + SteamLooksToImport(_launcherSteamWatchForSelfTest!);
+        await LauncherWaitForSelfTest(() =>
+        {
+            require(holds(), $"{what}: {string.Join(" | ", _launcherPanel!.LinesForSelfTest())}");
+            return _steamLooksForSelfTest >= until;
+        }, what + ": the watch does not look", require);
+    }
+
+    /// <summary>The same where no watch may run: <paramref name="holds"/> stays true, no watch runs and nothing looks for as many pauses as the watch would
+    /// have made to import.</summary>
+    private async Task SteamNoLooksPass(Func<bool> holds, string what, Action<bool, string> require)
+    {
+        var (looks, options) = (_steamLooksForSelfTest, _launcherSteamWatchForSelfTest!);
+        for (var pause = SteamLooksToImport(options); pause > 0; pause--)
+        {
+            await Task.Delay(options.PollInterval);
+            // A running watch is refused by itself: on a loaded machine its first look may take longer than all the pauses.
+            var running = _steamWatchCancel is { IsCancellationRequested: false };
+            require(holds() && !running && _steamLooksForSelfTest == looks,
+                $"{what} (watch running: {running}, looks since: {_steamLooksForSelfTest - looks}): {string.Join(" | ", _launcherPanel!.LinesForSelfTest())}");
         }
     }
 

@@ -153,6 +153,10 @@ public sealed record CombatNpcFields(uint Flags, int AiData, int ExperienceWorth
     /// by it. 0 when a caller built the record without it or the stored record has none.</summary>
     public int UnknownDescription { get; init; }
 
+    /// <summary>ARC-AI-5474: the NPC's origin as its data gives it (<c>OBJ_F_NPC_ORIGIN</c>, field 0x123, slot 80); a dialog's <c>or</c> write is the session's (<c>npc.origin</c>), laid over it by
+    /// the reader. 0, no origin, when the record has none or a caller built the record without it.</summary>
+    public int Origin { get; init; }
+
     /// <summary>ARC-WORLD-1157 (ledger PO1): the monster generator's packed settings (<c>OBJ_F_NPC_GENERATOR_DATA</c>, field 0x12D, slot 90): five option bits, the counter slot, the cap, the budget and the count made so
     /// far; 0 when the record has none. Read only for an NPC whose flag word has the generator bit 0x80000.</summary>
     public uint GeneratorData { get; init; }

@@ -166,6 +166,9 @@ public sealed partial class GameSessionOwner
                 return;
             case SessionObjectOrigin.Scenery:
             case SessionObjectOrigin.EyeCandy:
+                // ARC-MAGIC-5489: its damage and condition go with it (its number is never given again, so nothing would clear them).
+                foreach (var property in new[] { ObjectDamageProperty, ObjectConditionProperty })
+                    if (_inventory.Objects.CreatedObject(entity) is { } made) _maps.Remove(made.Map, MapChangeKey.ForEntity(entity, property));
                 _inventory.Objects.RemoveCreated(entity);
                 return;
             case SessionObjectOrigin.Critter:

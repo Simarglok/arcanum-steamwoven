@@ -29,7 +29,7 @@ public sealed class AreaAiRouteTests
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), Map, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
     private static string Entity(int index) => "oid:" + Key(index).ObjectIdSha256;
-    private static AreaFieldValue Field(int slot, long value) => new(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null);
+    internal static AreaFieldValue Field(int slot, long value) => new(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null);
     private static AreaFieldValue Array(int slot, params long[] values) =>
         new(slot, AreaPresence.Array, AreaValueOrigin.Instance, null, [.. values.Select((value, key) => new AreaSparseElement(key, [value]))], null);
     private static AreaFieldValue Empty(int slot) => new(slot, AreaPresence.Empty, AreaValueOrigin.Instance, null, [], null);
@@ -77,12 +77,12 @@ public sealed class AreaAiRouteTests
         Func<AreaTraps?>? traps = null, Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? sheet = null, bool corridor = false, int size = 32,
         Func<CellCoord, bool>? wall = null, Func<IReadOnlySet<AreaObjectKey>>? removed = null, Func<IReadOnlyList<(string Entity, AreaObjectKey Key, CellCoord Cell)>>? others = null,
         Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>? objects = null, Func<IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>?>? passages = null,
-        Dictionary<AreaStepCell, AreaStepWallEdge[]>? walls = null, Func<GameSessionOwner, AreaAiScene, AreaAiScene>? adjust = null, AreaObjectRecord? second = null)
+        Dictionary<AreaStepCell, AreaStepWallEdge[]>? walls = null, Func<GameSessionOwner, AreaAiScene, AreaAiScene>? adjust = null, AreaObjectRecord? second = null, SessionExperienceRules? experience = null)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var heroDefinition = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
         var created = GameSessionOwner.Create(new(ConversationSessionFixture.Clock, AreaStartingHero.NewGameFlags(identity, new OwnerEpoch(Guid.NewGuid()), null),
-            new(new(Map), HeroCell, NeighborDirection.XPlus), Hero: heroDefinition, Rules: rules));
+            new(new(Map), HeroCell, NeighborDirection.XPlus), Hero: heroDefinition, Rules: rules, Experience: experience));
         var session = created.Owner ?? throw new AssertFailedException($"session {created.Failure}");
         // ARC-SCRIPT-4281: a second NPC (a follower of the first) holds its inventory row and record too.
         var map = new AreaInventoryMap(Map, new([new(Entity(0), SessionHolderKind.Npc, false, false, [], []), .. second is null ? [] : new[] { new SessionSeedHolder(Entity(1), SessionHolderKind.Npc, false, false, [], []) }], []),
@@ -205,6 +205,53 @@ public sealed class AreaAiRouteTests
         Assert.AreEqual(goal, Cell(scene), scene.Host.TraceOf(scene.Npc)?.Step);
     }
 
+    // ARC-COMBAT-5395 (0x430FC0): 16 run steps are two full segments of 8, so a plain runner in its own combat mode loses 2 fatigue; the critter flags change the period (20 is never reached, 1 is every step).
+    [TestMethod]
+    [DataRow(false, true, 0, 0, 2)]
+    [DataRow(true, true, 0, 0, 2)]
+    [DataRow(false, false, 0, 0, 0)]
+    [DataRow(false, true, int.MinValue, 0, 0)]
+    [DataRow(false, true, 0, 8, 16)]
+    [DataRow(false, true, int.MinValue, 8, 2)]
+    public void A_runner_in_combat_mode_loses_fatigue_at_the_period_of_its_critter_flags(bool companion, bool combat, int flags, int flags2, int lost)
+    {
+        var goal = new CellCoord(NpcCell.X, NpcCell.Y - 16);
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: companion, led: companion);
+        if (flags != 0) scene.Session.WriteObjectFlag(scene.Session.Version, scene.Npc, SessionObjectFlagField.Critter, flags, true);
+        if (flags2 != 0) scene.Session.WriteObjectFlag(scene.Session.Version, scene.Npc, SessionObjectFlagField.Critter2, flags2, true);
+        if (combat) Assert.IsNotNull(scene.Host.EnterCombatMode(scene.Npc));
+        StartRun(scene, goal);
+        Walk(scene, () => !scene.Session.QueryGoals().RunsOf(scene.Npc).Any(run => run.Bottom.Goal == GoalType.RunToTile)); // combat mode holds a fidget run beside it
+        Assert.AreEqual(goal, companion ? scene.Walks.Cells[scene.Npc] : Cell(scene), scene.Host.TraceOf(scene.Npc)?.Step);
+        Assert.AreEqual(lost, scene.Session.QueryLifeRecord(scene.Npc)?.State.FatigueDamage ?? 0);
+        Assert.AreEqual(lost > 0 ? 1 : 0, scene.Session.QueryEvents().Count(e => e.Kind == SessionEventKinds.NpcFatigue), "the recovery is scheduled");
+    }
+
+    // ARC-COMBAT-5395 (0x45D5A0): the charge that takes the last fatigue knocks the runner out where it stands: the walk ends, the fall starts.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_runner_whose_last_fatigue_goes_falls_and_walks_no_further(bool companion)
+    {
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: companion, led: companion);
+        Assert.IsNotNull(scene.Host.EnterCombatMode(scene.Npc));
+        var target = scene.Combat!.Build(scene.Session, scene.Npc).Combat!.Target;
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.ApplyDamage(scene.Session.Version, target,
+            new LifeDamage { Fatigue = scene.Session.QueryLife(target).View!.Status.Fatigue - 1 }).Disposition);
+        StartRun(scene, new CellCoord(NpcCell.X, NpcCell.Y - 16));
+        Walk(scene, () => scene.Session.QueryLife(target).View!.Status.IsUnconscious);
+        Assert.IsTrue(scene.Host.RunOf(scene.Npc)?.Bottom.Goal == GoalType.KnockDown, scene.Host.RunOf(scene.Npc)?.Bottom.Goal.ToString());
+        for (var i = 0; i < 40; i++) scene.Host.Frames().AdvanceHost(50);
+        Assert.AreEqual(new CellCoord(NpcCell.X, NpcCell.Y - 5), companion ? scene.Walks.Cells[scene.Npc] : Cell(scene), "it lies on the tile of its fifth step");
+    }
+
+    private static void StartRun(Scene scene, CellCoord goal)
+    {
+        var started = scene.Session.StartGoal(new(scene.Npc, GoalStarters.NoInterrupt, new GoalFrame(GoalType.RunToTile, tile: goal)), new OpenGate());
+        Assert.IsTrue(started.Started, $"{started.Failure} {started.Outcome}");
+        scene.Session.TurnOnRunFlags(started.Handle!.Value, GoalRunFlags.Running);
+    }
+
     // ARC-RENDER-5144 (ledger WO1 to WO4): the goal machine's own walk carries the map data's pixel offset over its straight steps, and its end drops it; a load gives the walked NPC back on the tile's centre.
     [TestMethod]
     public void A_walk_carries_the_map_offset_of_the_npc_to_its_end()
@@ -218,15 +265,123 @@ public sealed class AreaAiRouteTests
         var carried = new HashSet<CellCoord>();
         Walk(scene, () =>
         {
-            if (scene.Host.Movers.Of(scene.Npc) is { Rest: (8, -5) } mover && mover.Cell != NpcCell) carried.Add(mover.Cell);
+            if (scene.Host.Movers.Of(scene.Npc) is { Rest: (18, 0) } mover && mover.Cell != NpcCell) carried.Add(mover.Cell);
             return scene.Host.RunOf(scene.Npc) is null;
         });
         scene.Host.Frames().AdvanceHost(50);
         Assert.AreEqual(goal, Cell(scene), scene.Host.TraceOf(scene.Npc)?.Step);
-        Assert.AreEqual(4, carried.Count, "every step of the straight walk kept it");
+        Assert.AreEqual(4, carried.Count, "every step of the straight walk kept what the first left: past the centre by both axes (WO8)");
         Assert.AreEqual((0, 0), scene.Host.Movers.Of(scene.Npc)!.Rest);
         Assert.AreEqual((0, 0), scene.Host.ShooterOffset(scene.Npc), "its lines start at the tile's centre");
         Assert.AreEqual((0, 0), scene.Rebuild().Movers.Of(scene.Npc)!.Rest, "a host built again");
+    }
+
+    private static AreaObjectRecord OffsetNpc(int x, int y, uint art = 0x60000000)
+    {
+        var npc = Npc(0, [], 0, (1, 1), (1, 1));
+        return npc with { EffectiveFields = [.. npc.EffectiveFields.Where(f => f.Slot != 0), Field(0, art), Field(2, x), Field(3, y)] };
+    }
+
+    // ARC-RENDER-5384 (ledger WO7): an action's end with no walk puts the NPC on its tile's centre, facing as the map has it; the offset is saved, so the NPC does not get it back on its own map cell.
+    [TestMethod]
+    [DataRow(GoalType.Animate)]
+    [DataRow(GoalType.GetUp)]
+    [DataRow(GoalType.AnimateStunned)]
+    public void An_actions_end_drops_the_map_offset_and_a_save_keeps_it_dropped(GoalType goal)
+    {
+        // Art rotation 3 (down-right).
+        var scene = Open(OffsetNpc(8, -5, 0x20000000 | 3 << 11));
+        void End(GoalType ended, GoalEndKind kind) => scene.Host.RunEndNodes(new GoalRunEnd(new GoalRun(scene.Npc, default, new GoalFrame(ended)), kind, [ended], 0));
+        End(GoalType.Talk, GoalEndKind.Interrupted);
+        Assert.AreEqual((8, -5), scene.Host.ShooterOffset(scene.Npc), "a goal whose end node writes no offset");
+        End(goal, GoalEndKind.Killed);
+        Assert.AreEqual((8, -5), scene.Host.ShooterOffset(scene.Npc), "a killed run's end node does nothing");
+        Assert.IsNull(scene.Session.QueryNpcOffset(scene.Npc));
+        End(goal, GoalEndKind.Interrupted);
+        Assert.AreEqual((0, 0), scene.Host.ShooterOffset(scene.Npc));
+        Assert.AreEqual((NpcCell, NeighborDirection.YPlus), (Cell(scene), scene.Host.Movers.Of(scene.Npc)!.Facing), "it stands and faces as before");
+        Assert.AreEqual((0, 0), scene.Session.QueryNpcOffset(scene.Npc));
+        Assert.AreEqual((0, 0), scene.Rebuild().ShooterOffset(scene.Npc), "a host built again (a load)");
+    }
+
+    // ARC-RENDER-5384 (schema 113): a place without the field is read as before it: the map data's offset on the map data's cell, none on another.
+    [TestMethod]
+    public void A_place_without_an_offset_is_read_as_before_the_field()
+    {
+        var scene = Open(OffsetNpc(8, -5));
+        var at = new SessionMapId(Map);
+        Assert.AreEqual(GameSessionFailure.None, scene.Session.RecordNpcPlace(scene.Session.Version, at, scene.Npc, NpcCell, NeighborDirection.YPlus).Failure);
+        Assert.AreEqual((8, -5), scene.Rebuild().ShooterOffset(scene.Npc));
+        Assert.AreEqual(GameSessionFailure.None, scene.Session.RecordNpcPlace(scene.Session.Version, at, scene.Npc, new(NpcCell.X + 1, NpcCell.Y), NeighborDirection.YPlus).Failure);
+        Assert.AreEqual((0, 0), scene.Rebuild().ShooterOffset(scene.Npc));
+        // A pushed NPC keeps its offset off its map cell, and with the field a load gives it back.
+        Assert.AreEqual(GameSessionFailure.None, scene.Session.RecordNpcPlace(scene.Session.Version, at, scene.Npc, new(NpcCell.X + 1, NpcCell.Y), NeighborDirection.YPlus, (8, -5)).Failure);
+        Assert.AreEqual((8, -5), scene.Rebuild().ShooterOffset(scene.Npc));
+    }
+
+    // ARC-RENDER-5384: a start the table refuses never ran, so no end node writes the offset.
+    [TestMethod]
+    public void A_refused_start_leaves_the_offset()
+    {
+        var scene = Open(OffsetNpc(8, -5));
+        Assert.IsTrue(scene.Session.StartGoal(new(scene.Npc, GoalStarters.NoInterrupt, new GoalFrame(GoalType.Dying)), new OpenGate()).Started);
+        Assert.IsFalse(scene.Host.StartPleaseMove(scene.Npc, AiSchedulerRules.Pc));
+        StringAssert.Contains(scene.Host.TraceOf(scene.Npc)!.Perform, "not in the table");
+        Assert.AreEqual((8, -5), scene.Host.ShooterOffset(scene.Npc));
+    }
+
+    // ARC-RENDER-5384 (ledger WO3): a host built again in the middle of a straight walk goes on carrying the offset, and the walk's turn or end drops it.
+    [TestMethod]
+    public void A_walk_loaded_half_way_drops_the_offset_at_its_end()
+    {
+        var scene = Open(OffsetNpc(8, -5));
+        Assert.AreEqual("started", scene.Host.ScriptWalk(scene.Npc, new(NpcCell.X, NpcCell.Y + 4), run: false));
+        Walk(scene, () => Cell(scene).Y == NpcCell.Y + 2);
+        var rebuilt = scene.Rebuild().Movers.Of(scene.Npc)!;
+        Assert.AreEqual(((18, 0), true), (rebuilt.Rest, rebuilt.Carrying));
+    }
+
+    // ARC-RENDER-5384 (ledger WO9): a push keeps the offset, its collision drops it.
+    [TestMethod]
+    public void A_blocked_push_puts_the_npc_on_its_tiles_centre()
+    {
+        var scene = Open(OffsetNpc(8, -5));
+        var next = new CellCoord(NpcCell.X + 1, NpcCell.Y);
+        Assert.IsTrue(scene.Host.PushSlide(scene.Npc, next, 35, 0));
+        scene.Host.Frames().AdvanceHost(50);
+        Assert.AreEqual((8, -5), scene.Host.ShooterOffset(scene.Npc));
+        Assert.AreEqual((8, -5), scene.Rebuild().ShooterOffset(scene.Npc), "and after a load");
+        scene.Host.PushBump(scene.Npc, 1);
+        Assert.AreEqual((next, (0, 0)), (Cell(scene), scene.Host.ShooterOffset(scene.Npc)));
+    }
+
+    // ARC-RENDER-5384 (0x426560, ledger WO6): goals 4 and 68 off the tile's centre step along the facing first; goal 7 does not; a blocked first tile refuses the plan once, and the run's end centres the NPC.
+    [TestMethod]
+    public void The_run_to_a_tile_steps_along_the_facing_first_from_off_the_centre()
+    {
+        CellCoord goal = new(NpcCell.X + 3, NpcCell.Y - 3), facing = new(NpcCell.X, NpcCell.Y + 1);
+        AiPath? Plan(Scene scene, bool first, CellCoord to) => scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, to, 0, false, false) { FacingFirst = first });
+        var art = 0x20000000u | 3 << 11; // rotation 3: the tile +Y
+        var off = Open(OffsetNpc(8, -5, art));
+        var direct = Plan(off, false, goal)!.Steps;
+        Assert.AreNotEqual(facing, direct[0]);
+        var forced = Plan(off, true, goal)!.Steps;
+        Assert.AreEqual(facing, forced[0]);
+        Assert.AreNotEqual(goal, forced[^1], "the last step falls off");
+        Assert.AreEqual(1, Math.Max(Math.Abs(forced[^1].X - goal.X), Math.Abs(forced[^1].Y - goal.Y)));
+        Assert.IsNull(Plan(off, true, facing), "the goal's tile straight ahead leaves no route");
+        CollectionAssert.AreEqual(direct.ToArray(), Plan(Open(OffsetNpc(0, 0, art)), true, goal)!.Steps.ToArray(), "from the centre the plan is the plain one");
+        var walled = Open(OffsetNpc(8, -5, art), wall: cell => cell == facing);
+        Assert.IsNull(Plan(walled, true, goal), "a blocked tile ahead refuses it");
+        foreach (var scene in new[] { off, walled })
+        {
+            StartRun(scene, goal);
+            Walk(scene, () => scene.Host.RunOf(scene.Npc) is null);
+            scene.Host.Frames().AdvanceHost(50);
+            Assert.AreEqual((0, 0), scene.Host.ShooterOffset(scene.Npc));
+            Assert.AreEqual(ReferenceEquals(scene, off) ? goal : NpcCell, Cell(scene));
+        }
+        Assert.IsNotNull(Plan(walled, true, goal), "the next plan is a plain one: the NPC is not stuck");
     }
 
     // ARC-SCRIPT-4159: any other walk keeps ARC-SCRIPT-4144's rule in Steamwoven: around the hero when a way around exists.

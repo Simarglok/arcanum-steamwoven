@@ -74,7 +74,7 @@ public sealed class QuestScenarioTraitRulesRealDataTests
         // and with the Trait restore first (GrandFix's order).
         var records = world.SpellRecords;
         var seen = new HashSet<int>();
-        if (session.QueryEquipment().Worn.Count == 0) session.EquipBest(session.Version, entity => world.Inventory.Wearable(session, entity, null), (_, _) => true, world.Inventory.InsertCheck, world.Inventory.ItemScripts(session));
+        if (session.QueryEquipment().Worn.Count == 0) session.EquipBest(session.Version, entity => world.Inventory.Wearable(session, entity, null), (_, _, _) => true, world.Inventory.InsertCheck, world.Inventory.ItemScripts(session));
         if (session.QueryEquipment().Worn.Count == 0) Assert.Fail($"the hero wears nothing of {session.QueryPcInventory().Count} items: the item steps would not be tested");
         foreach (var spell in new[] { 13, 18, 23, 28 })
         foreach (var traitFirst in new[] { false, true })

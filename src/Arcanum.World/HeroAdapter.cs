@@ -37,6 +37,8 @@ public interface IHeroLive
     MovementGait StepGait { get; }
     /// <summary>The gait a walk request chose (the run flag of the click, the held stick): the viewer notes it.</summary>
     void NoteGait(bool run, bool held);
+    /// <summary>ARC-WORLD-5393: the gait the table's walk gives the next step (no new move: the run steps go on counting).</summary>
+    void NoteWalkGait(bool running) { }
 
     // ---- the route (the feet) ----
 
@@ -79,6 +81,10 @@ public interface IHeroLive
     bool StepUnpaid { get; set; }
     /// <summary>ARC-WORLD-4965: the replan charge of a retargeted walk (<see cref="AreaHeroCombatHost.ChargeReplanStep"/>); true outside a round and for a live without one.</summary>
     bool ChargeReplanStep(CellCoord at, bool running) => true;
+    /// <summary>ARC-COMBAT-5395: a planned segment of the hero's walk starts its run counter (<see cref="AreaHeroCombatHost.StartRunSegment"/>).</summary>
+    void StartRunSegment(int count) { }
+    /// <summary>ARC-COMBAT-5395: the run steps counted in the segment (<see cref="AreaHeroCombatHost.RunSteps"/>).</summary>
+    int RunSteps => 0;
     /// <summary>The click's settings (always run, num lock, auto attack).</summary>
     HeroInputOptions Options();
     /// <summary>One line of the run's log (the viewer prints it).</summary>
@@ -381,8 +387,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         // ARC-DEV-149 (S10b-2b): the table plans the walk and gives the route one step at a time; what the route followed before (an approach, a far goal) does not go on.
         // (A given step of the walk itself stays: a retarget replans at the next table step, and the step under way is never cancelled.)
         if (result != HeroWalkRunResult.Unchanged && route is { Status: RouteFollowStatus.Following, Given: false }) _live.StopRouteOnly("a ground click replaced it");
-        // A held stick counts its run steps across its repeats (the press starts the counter, ARC-COMBAT-004).
-        _live.NoteGait(run, held);
+        // ARC-WORLD-5393: the body takes the gait of the run, not of the click: a walk click on a running hero runs on (0x433640), a run click on a walking one runs (0x433C80).
+        _live.NoteGait(Runs!.WalkRunning, held);
         return result != HeroWalkRunResult.Unchanged;
     }
 
@@ -453,6 +459,10 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public int HeroEncumbrance => _live.Session?.QueryHeroCarry()?.Level ?? 0;
 
+    public bool HeroOutOfFatigue => _live.Session?.QueryHeroLife()?.Status.Fatigue is <= 0;
+
+    public void OwnWalkGait(bool running) => _live.NoteWalkGait(running);
+
     public bool HeroDown => _live.Session is null || !_live.Acting;
 
     // ARC-DEV-302 (GT148): a hero that cannot act only because a hold (paralysis, stone) is on it: its walk stays and waits at the step start (the attack and talk goals still end).
@@ -522,6 +532,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public bool StepUnpaid => _live.StepUnpaid;
 
     public bool ChargeReplanStep(CellCoord at, bool running) => _live.ChargeReplanStep(at, running);
+    public void StartRunSegment(int count) => _live.StartRunSegment(count);
+    public int RunSteps => _live.RunSteps;
 
     // A far goal beyond the planner's reach: the route follower (its corridor) walks the whole goal, as before the table walked the hero.
     public bool FollowRoute(CellCoord destination)

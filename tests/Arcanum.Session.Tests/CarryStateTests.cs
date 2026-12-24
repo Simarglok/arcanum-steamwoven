@@ -128,7 +128,7 @@ public sealed class CarryStateTests
         Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
         // Schema 108 had neither field: an older save reads as an item that is not hexed, with no unknown description of its own.
         var old = text.Replace(",\"hexed\":true,\"unknownDescription\":30688", "").Replace(",\"hexed\":false,\"unknownDescription\":0", "").Replace(",\"spellFlags\":0,\"itemFlags\":0", "")
-            .Replace("\"schemaVersion\":112", "\"schemaVersion\":108", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[]", "", StringComparison.Ordinal).Replace(",\"itemStolen\":false", "", StringComparison.Ordinal);
+            .Replace("\"schemaVersion\":113", "\"schemaVersion\":108", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[]", "", StringComparison.Ordinal).Replace(",\"itemStolen\":false", "", StringComparison.Ordinal);
         using var upgraded = Restore(Decode(old));
         Assert.AreEqual(new SessionItemWeight(20, 0, 20), upgraded.QueryItemWeight("hexed"));
         Assert.AreEqual(new SessionItemWeight(100, -40, 50), upgraded.QueryItemWeight("charm") ?? new(100, -40, 50), "a row of no traits is as it was");

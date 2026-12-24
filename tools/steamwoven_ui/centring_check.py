@@ -1,6 +1,6 @@
 """ARC-DEV-4216: where the game draws each socketed kit part against the original art's socket (TRD SWI-VER-10).
 
-    python3 -B tools/steamwoven_ui/centring_check.py CAPTURES --kit BAKED [--out TABLE.md]
+    python3 -B tools/steamwoven_ui/centring_check.py CAPTURES --kit BAKED [--symbols FRAMES] [--pressed] [--out TABLE.md]
 
 `CAPTURES` is the folder the kit smoke wrote with `ARC_STEAMWOVEN_CENTRING` (one JSON file per window and size: the kit parts drawn over the kit, and the original arts drawn with no kit, rectangles in viewport pixels).
 `BAKED` is the folder that run's `ARC_STEAMWOVEN_KIT` named (`x1`, `x1-2`, ...). Nothing in either is changed and no picture is written. Exit 0 = pass, 1 = a part failed, 2 = an input could not be used.
@@ -21,10 +21,20 @@ reads `grid`. Lens rings (`LENS_RINGS`) have no button; the table counts them. A
 The character sheet's tab plates (`TAB_PLATES`, arts 34 to 36, ARC-UI-4853) are measured against the socket of the ring in art 22 (the art's middle plus `TAB_SOCKET_SHIFT`), by the dome the eye sees: the idle face's `visible_dome` in every state (the dark disc rule;
 the hover and pressed layers only add a glow). Three sizes are read (`SIZES`).
 
-The barter cycle arrows (`plate.mpcycleleftbutton` and `plate.mpcyclerightbutton`, arts 757 and 758, ARC-UI-4953) are not in the captures' JSON (the follower's barter window is not a window of the kit smoke), so they are read from the
+The barter cycle arrows (`plate.mpcycleleftbutton` and `plate.mpcyclerightbutton`, arts 757 and 758, ARC-UI-4953) stand in the captures' window `barter-follower` (ARC-UI-4263) by their alpha; the dome the eye sees is read from the
 frames of the smoke's cycle states (`--cycle-frames DIR`, see `reflection_meter`): in each state (idle, hover, pressed) at `SIZES` the centre of the dome, the bounding box of the dome's body (the pixels darker than `CYCLE_DARK`, luma 0 to 255,
 connected to a seed inside it, within 14 units of the dome's place), of the kit's frame against the original's frame, after the kit frame is laid over the original's by `reflection_meter.window_shift` (the brass ring round the dome, idle frames, whole px: the kit window stands lower). So the offset is the dome's against the *ring it sits in*, in every state, and the arrow's place in the window is not judged here. Offset = kit - original, in original units and device px; the arrows pass
 under the same rule as the rings (`LIMIT` units, or half a device pixel plus `GRID_SLACK_PX` on each axis: both centres are read to half a pixel, so a real error of up to 0.6 px passes: 0.25 units at 2560 x 1440, 0.5 at 1024 x 768). The two arrows share one window, so their shifts must agree within 1 px (else both fail); the dark body is read below luma 90 (Rec. 709 here, the reflection meter's is Rec. 601), so a pale arc that crosses that level in only one variant would cut the box on its side.
+
+The top strip's light buttons (`light_plates`, ARC-UI-4263): the five square plates (Character, Inventory, Logbook, the Map button's two faces) and their lit faces `state.*_on` are measured like the socketed parts, the centre of the face's alpha against the
+middle of the original art's rectangle; the smoke's windows `bar-idle-*` and `bar-lit-*` draw all ten. The window `barter-follower` is the barter window as the follower's (art 825), the only one with the cycle buttons: their place in the window is in
+the captures, `--cycle-frames` reads the dome in its ring.
+
+Symbols (`--symbols FRAMES`, ARC-UI-4263, `symbol_centre`): the symbol layers `glyph.*` against the symbol of the original's frames (`FRAMES`: the local census, `local/steamwoven-ui/census/frames`). It needs the private venv of `schematic.py`; without the
+option the run says that the symbols were not measured. A symbol painted into its plate (the empty `glyph.*` layers) is not measured: a by-hand check (TRD SWI-VER-10).
+
+Held buttons (`--pressed`, ARC-UI-4453, `pressed_centre`): the six ringed buttons of the play screen, each held down in the smoke: the pressed dome against the ring's opening, read in the rendered frame (`CAPTURES/pressed`), under the rings' rule.
+It needs the private venv too; without the option the run says that the held buttons were not measured (the ring rows then judge the pressed state by the idle dome).
 
 A part is failed when the offset's length is above `socket_check.CENTRE_LIMIT`. A drawn part with no original art to measure against is failed too (`no reference`), and so is a socketed art drawn with no kit
 where no kit part stood over the kit (state `missing`; `UNWIRED` names the known ones), so nothing is left out. A run also fails when a window of `WINDOWS` is not captured at both `SIZES`.
@@ -44,7 +54,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import pngio, reflection_meter, school_kit, socket_check  # noqa: E402
+from tools.steamwoven_ui import button_kit, pngio, reflection_meter, school_kit, socket_check  # noqa: E402
 
 LIMIT = socket_check.CENTRE_LIMIT
 
@@ -53,7 +63,7 @@ LIMIT = socket_check.CENTRE_LIMIT
 CORNER_REFERENCE = {770: (23, (19, 19)), 771: (24, (19, 19))}
 
 # What a whole run holds: the windows the two smoke runs capture and the two sizes. A capture that is missing fails the run.
-WINDOWS = ("play", "inventory", "loot", "barter", "sheet-skills", "sheet-tech", "sheet-spells", "sheet-schemes", "logbook", "schematics", "quantity-note", "dialog-box", "new-character", "creation-skills", "creation-tech", "creation-spells", "creation-schemes")
+WINDOWS = ("play", "bar-idle-town", "bar-idle-world", "bar-lit-town", "bar-lit-world", "inventory", "loot", "barter", "barter-follower", "sheet-skills", "sheet-tech", "sheet-spells", "sheet-schemes", "logbook", "schematics", "quantity-note", "dialog-box", "new-character", "creation-skills", "creation-tech", "creation-spells", "creation-schemes")
 SIZES = ("2560x1440", "1920x1080", "1024x768")
 
 # Socketed arts the viewer is known to draw from the original although the kit holds a part, each with its issue.
@@ -159,6 +169,31 @@ class RingRow:
     @property
     def result(self) -> str:
         return "named" if self.named else "FAIL" if not self.passed else "grid" if self.grid else "pass"
+
+
+def light_plates() -> list[socket_check.Socketed]:
+    """ARC-UI-4263: the top strip's five light buttons and their lit faces: square plates, whose centre is the middle of the art's frame; `_hover` and `_pressed` are layers over them."""
+    units = (float(button_kit.UNITS), float(button_kit.UNITS))
+    return [socket_check.Socketed(name, units, None, True, art) for b in button_kit.BUTTONS for name, art in ((f"plate.{b.name}", b.art), (f"state.{b.on_name}", b.on_art))]
+
+
+def measured_parts() -> dict[str, socket_check.Socketed]:
+    return {part.name: part for part in [*socket_check.socketed(), *light_plates()]}
+
+
+def expected_parts(window: str) -> tuple[str, ...]:
+    """ARC-UI-4263: the parts a window is captured for. They are named because a part drawn neither over the kit nor without it (a light that did not light, a button that did not appear) leaves no trace in the capture."""
+    if window == "barter-follower":
+        return tuple(CYCLE_SIDES.values())
+    if window == "sheet-skills":
+        return tuple(f"glyph.{part.removeprefix('plate.')}" for part in sorted(TAB_PLATES))
+    mode, _, face = window.removeprefix("bar-").partition("-")
+    if not window.startswith("bar-") or mode not in ("idle", "lit"):
+        return ()
+    shown = [b for b in button_kit.BUTTONS if b.name != ("wmap_but" if face == "town" else "tmap_but")]
+    lit = mode == "lit"
+    return (*(f"state.{b.on_name}" if lit else f"plate.{b.name}" for b in shown), *(f"glyph.{b.name}{'_lit' if lit else ''}" for b in shown),
+            *(f"glyph.{name}" for name in ("combat_button", "schematics_button", "skills_button", "spells_button")))
 
 
 def _rect(element: dict) -> Rect:
@@ -545,6 +580,10 @@ def rows_of(capture: dict, kit_root: Path, parts: dict[str, socket_check.Sockete
                 keep(Row(window, part.name, state, size, None, None, "the face has no visible pixel"))
             else:
                 keep(Row(window, part.name, state, size, *found))
+    drawn_names = {part.name for part, _ in drawn.values()}
+    for name in expected_parts(window):
+        if name in parts and name not in drawn_names:
+            keep(Row(window, name, "missing", size, None, None, "the window is captured for it, but the kit does not draw it there"))
     # The other way round: a socketed art drawn with no kit where no kit part stood for it over the kit would leave the part out of the table.
     by_art = {CORNER_REFERENCE.get(part.art, (part.art,))[0]: part for part in sorted(parts.values(), key=lambda p: p.art in CORNER_REFERENCE, reverse=True)}
     for element in capture["art"]:
@@ -566,7 +605,7 @@ def check(captures: Path, kit_root: Path) -> tuple[list[Row], list[str], list[st
     files = sorted(captures.glob("*.json"))
     if not files:
         raise CentringError(f"no capture in {captures}")
-    parts = {part.name: part for part in socket_check.socketed()}
+    parts = measured_parts()
     faces: dict = {}
     rows: list[Row] = []
     read: list[str] = []
@@ -718,19 +757,39 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--kit", type=Path, required=True, help="the folder ARC_STEAMWOVEN_KIT named in that run")
     parser.add_argument("--out", type=Path, help="write the whole table here")
     parser.add_argument("--cycle-frames", type=Path, help="the folder of the smoke's cycle frames (ARC_STEAMWOVEN_CYCLE_STATES=1, variants legacy and kit): also measure plate.mpcycle*")
+    parser.add_argument("--symbols", type=Path, metavar="FRAMES", help="the original's frames (local/steamwoven-ui/census/frames): also measure the symbol layers glyph.* (needs the private venv of schematic.py)")
+    parser.add_argument("--pressed", action="store_true", help="also measure the held buttons of CAPTURES/pressed in the rendered frame (needs the private venv of schematic.py)")
     parser.add_argument("--cycle-prefix", default="c", help="the cycle frames' file prefix")
     args = parser.parse_args(argv)
     try:
         rows, undrawn, read = check(args.captures, args.kit)
         rings, lens = check_rings(args.captures, args.kit)
         cycles = cycle_rows(args.cycle_frames, args.cycle_prefix) if args.cycle_frames else []
+        symbols, symbol_text = [], ""
+        if args.symbols:
+            try:
+                from tools.steamwoven_ui import symbol_centre  # noqa: PLC0415  (numpy, scipy and Pillow only for this)
+            except ImportError as error:
+                raise CentringError(f"--symbols needs the private venv of schematic.py: {error}") from error
+            if not args.symbols.is_dir():
+                raise CentringError(f"no folder {args.symbols}")
+            symbols = symbol_centre.rows([load(path) for path in sorted(args.captures.glob("*.json"))], args.kit, args.symbols)
+            symbol_text = symbol_centre.table_text(symbols)
+        pressed: list[RingRow] = []
+        if args.pressed:
+            try:
+                from tools.steamwoven_ui import pressed_centre  # noqa: PLC0415  (as above)
+            except ImportError as error:
+                raise CentringError(f"--pressed needs the private venv of schematic.py: {error}") from error
+            pressed = pressed_centre.rows(args.captures, args.kit)
+            symbol_text += pressed_centre.table_text(pressed)
         if args.out:
-            args.out.write_text(table(rows, undrawn, read) + ring_table(rings, lens) + (cycle_table(cycles) if cycles else ""), encoding="utf-8")
+            args.out.write_text(table(rows, undrawn, read) + symbol_text + ring_table(rings, lens) + (cycle_table(cycles) if cycles else ""), encoding="utf-8")
     except (OSError, ValueError, KeyError, school_kit.SchoolError) as error:
         print(f"CENTRING CHECK: {error}")
         return 2
-    failed = [row for row in rows if not row.passed]
-    failed_rings = [row for row in rings if not row.passed]
+    failed = [row for row in [*rows, *symbols] if not row.passed]
+    failed_rings = [row for row in [*rings, *pressed] if not row.passed]
     missing = missing_captures(read)
     if missing:
         print("missing captures: " + "; ".join(missing))
@@ -739,10 +798,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{row.window} {row.part} ({row.state}) {row.size}: {where}")
     for row in failed_rings:
         where = row.note or f"{row.distance:.3f} units off ({row.offset[0]:+.3f}, {row.offset[1]:+.3f}), {row.pixels[0]:+.2f}, {row.pixels[1]:+.2f} px"
-        print(f"{row.window} {row.part} (button art {row.art or '-'}) {row.size}: {where}")
+        print(f"{row.window} {row.part} (button art {row.art or '-'}{', ' + row.state if row in pressed else ''}) {row.size}: {where}")
     for row in (r for r in cycles if not r.passed):
         print(f"{row.part} ({row.state}) {row.size}: " + (row.note or f"{row.distance:.3f} units off ({row.offset[0]:+.3f}, {row.offset[1]:+.3f}), {row.pixels[0]:+.2f}, {row.pixels[1]:+.2f} px"))
-    counted = f"{len(cycles)} cycle rows, {len(rings)} ring rows, {len(read)} captures, {len(rows)} rows, {len({r.part for r in rows})} parts drawn, {len(undrawn)} drawn nowhere"
+    counted = f"{len(symbols)} symbol rows{'' if args.symbols else ' (symbols not measured: --symbols)'}, {len(pressed)} held button rows{'' if args.pressed else ' (held buttons not measured: --pressed)'}, {len(cycles)} cycle rows, {len(rings)} ring rows, {len(read)} captures, {len(rows)} rows, {len({r.part for r in rows})} parts drawn, {len(undrawn)} drawn nowhere"
     if not rows:
         print(f"CENTRING CHECK: no socketed kit part in any capture; {counted}")
         return 2

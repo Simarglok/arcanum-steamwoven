@@ -118,8 +118,17 @@ held when the call began (a failing item taken off at the start goes back on) an
 ARC-UI-036: `GameSessionOwner.WieldStartBest(expected, items, artCheck, insertCheck)` is the new character's start (the original's
 menu close 0x5412E0 with the best-items flag, [ledger OS5](../research/ledger/character.md#opening-shop-arc-ui-036)): the same plan,
 refusals, policy and single revision, but only the weapon slot (1004) and then the body-armour slot (1006), each only when it is
-empty. `GameSessionOwner.CheckHeroWear(item, slot)` answers the wear rules above for an item the hero need not hold, with the hero's
-worn items (the opening shop's kit asks it for the clothes it made, OS3); the art lookup stays the caller's.
+empty. `GameSessionOwner.CheckHeroWear(item, slot, artCheck)` answers the wear rules above for an item the hero need not hold, with the hero's
+worn items (the opening shop's kit asks it for the clothes it made, OS3).
+
+ARC-RENDER-5417 (ledger [BA6, WA7, WA8](../research/ledger/items.md)): the art lookup of every wear of the hero's is `AreaHeroWearArt`, the test an NPC's
+wield asks (`AreaRestockHost.ArtHolds` with `AreaCritterArtFiles`) against the hero's body in the armour it wears: `Wear` for one wear of the player's
+(the window's button and release, the hotkey, the doll's moves from another holder), `Wield` for the best-items calls (the pre-made start, the new character's
+start, the auto switch, the restore of a Trait body), which name what is worn at each step (`SessionWieldArtCheck`), and the opening kit's clothes. A
+refusal is `NotWieldable`. The test is asked when an item is put on: a save whose hero wears a refused item loads unchanged, and the next best-items call
+takes it off (WB1). It holds in both rule modes. Installed data refuses only the half-ogre man's weapons of part 6 (WA8). A refused wear posts
+the original's line 100 + code of `mes\item.mes` (0x4673F0, `NoteWearRefused`) as its caller does (`AreaHeroWear`): the window and the doll for every code of the wear check and the
+no-drop flag, the item hotkey (0x550000) for the wear check's codes only, the item-and-spell hotkey (0x54FCF0, HK3) and the best-items calls never.
 
 The AREA viewer's pre-made start (`--hero`, ARC-WORLD-027) runs it after creating the session, with the kit's facts read
 from the hero's content prototypes and yes to the art and insert checks (one diagnostic body art, no grid); the HUD shows
@@ -182,7 +191,7 @@ The file the id names is the art owner's rule N1 (plate parts 4 and 6 draw the s
 installed observation: the body armour in every pre-made hero's kit loads (clothes, part 8, for most; the robe 8114, part 5 palette
 2, for the human man and the elf woman). Not ready: a made item's use art is not read, nor a taken item's whose map rows the inventory
 host no longer holds (after a transition to another map or a load there); the hero is drawn bare in it. A worn body whose
-ARTs do not read is drawn bare; companions keep their body's art; the viewer's art check still answers yes, so an item whose armour art is missing is worn and drawn bare. Tests:
+ARTs do not read is drawn bare; companions keep their body's art; an item whose armour art is missing is refused since ARC-RENDER-5417. Tests:
 `BodyArmorArtRulesTests`, `HeroBodyArtTests`, `EquipmentStateTests`; native smoke `ARC-WORLD-112 native-smoke body armour PASS`
 (the hero smoke takes the body armour off and wears it again and checks the drawn frame each time).
 
