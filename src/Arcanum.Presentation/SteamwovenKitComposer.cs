@@ -1,3 +1,4 @@
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.World;
 
@@ -14,7 +15,7 @@ public sealed record SteamwovenKitResult<T>(T? Value, IReadOnlyList<string> Miss
 }
 
 /// <summary>A hardware layer of a strip: the part and where its top left lies, in master pixels from the strip's top left. A <c>Button</c> (the top left of the art of the round button (39 units; 23 for the top strip's two, ARC-UI-4390) the layer is the setting of,
-/// original units from the strip's corner) anchors the layer to that button instead (ARC-UI-4226): the layer keeps the size its grid position gives (so a baked step is laid 1:1) and is placed so that the centre of its opening
+/// original units from the strip's corner) anchors the layer to that button instead (ARC-UI-4226; ARC-UI-5407: a hotkey slot's frame to its slot): the layer keeps the size its grid position gives (so a baked step is laid 1:1) and is placed so that the centre of its opening
 /// (<see cref="SteamwovenKitComposer.RingOpeningX"/>, <see cref="SteamwovenKitComposer.RingOpeningY"/> master px in the part) stands on the centre of the button as the viewer draws it, the button's top left rounded to whole pixels as the
 /// engine snaps it: what is left of the centring is the opening's fraction of a device pixel, at most half a pixel. A <c>Disc</c> (ARC-UI-4391) is where the visible dome of the button stands against the centre of its art, original units (the menu strips'
 /// two buttons are the pack's frames, whose dome is up and left of their art's middle): the opening is put on the dome instead of the art's middle.</summary>
@@ -111,7 +112,8 @@ public static class SteamwovenKitTable
     public const int CapMasterWidth = 72, CapShadowMasterWidth = 48;
 
     /// <summary>The strip art and the hardware layers over it (kit.json: <c>board.inttop</c> art 185, <c>board.intbotom</c> art 184; ARC-UI-2481: the layers are the <c>hardware.hud_*</c> parts at the master positions of
-    /// <c>tools/steamwoven_ui/hardware_build.py</c>'s placements, in its draw order; a part that repeats is one baked file laid at several places). ARC-UI-4226: the four <c>hardware.hud_ring</c> layers are anchored to their buttons (the top left of each button's art in original units), see <see cref="SteamwovenKitLayer"/>.</summary>
+    /// <c>tools/steamwoven_ui/hardware_build.py</c>'s placements, in its draw order; a part that repeats is one baked file laid at several places). ARC-UI-4226: the four <c>hardware.hud_ring</c> layers are anchored to their buttons (the top left of each button's art in original units), see <see cref="SteamwovenKitLayer"/>.
+    /// ARC-UI-5407: the ten <c>hardware.hud_slot</c> frames are anchored to their hotkey slots the same way.</summary>
     public static IReadOnlyDictionary<AreaBarStrip, SteamwovenKitStripSpec> Strips { get; } = new Dictionary<AreaBarStrip, SteamwovenKitStripSpec>
     {
         [AreaBarStrip.Top] = new("board.inttop", "cap.top_strip_left", "cap.top_strip_right",
@@ -125,13 +127,16 @@ public static class SteamwovenKitTable
         [
             new("hardware.hud_vial", 0, 6), new("hardware.hud_vial_r", 2664, 6), new("hardware.hud_cylinder", 588, 204), new("hardware.hud_cylinder_r", 2190, 204), new("hardware.hud_wires", 1392, 0),
             new("hardware.hud_ring", 282, 30, (86.0, 16.0)), new("hardware.hud_ring", 2466, 30, (693.0, 15.0)), new("hardware.hud_ring", 2310, 168, (649.0, 53.0)), new("hardware.hud_ring", 2466, 324, (693.0, 98.0)), new("hardware.hud_dial", 576, 0),
-            new("hardware.hud_gem", 2184, 6), new("hardware.hud_slot", 702, 0), new("hardware.hud_slot", 840, 0), new("hardware.hud_slot", 984, 0), new("hardware.hud_slot", 1128, 0),
-            new("hardware.hud_slot", 1266, 0), new("hardware.hud_slot", 1500, 0), new("hardware.hud_slot", 1638, 0), new("hardware.hud_slot", 1776, 0), new("hardware.hud_slot", 1914, 0),
-            new("hardware.hud_slot", 2052, 0), new("hardware.hud_rail", 780, 132), new("hardware.hud_rail", 918, 132), new("hardware.hud_rail", 1056, 132), new("hardware.hud_rail", 1200, 132),
+            new("hardware.hud_gem", 2184, 6), new("hardware.hud_slot", 702, 0, HotkeySlot(0)), new("hardware.hud_slot", 840, 0, HotkeySlot(1)), new("hardware.hud_slot", 984, 0, HotkeySlot(2)), new("hardware.hud_slot", 1128, 0, HotkeySlot(3)),
+            new("hardware.hud_slot", 1266, 0, HotkeySlot(4)), new("hardware.hud_slot", 1500, 0, HotkeySlot(5)), new("hardware.hud_slot", 1638, 0, HotkeySlot(6)), new("hardware.hud_slot", 1776, 0, HotkeySlot(7)), new("hardware.hud_slot", 1914, 0, HotkeySlot(8)),
+            new("hardware.hud_slot", 2052, 0, HotkeySlot(9)), new("hardware.hud_rail", 780, 132), new("hardware.hud_rail", 918, 132), new("hardware.hud_rail", 1056, 132), new("hardware.hud_rail", 1200, 132),
             new("hardware.hud_rail", 1338, 132), new("hardware.hud_rail", 1464, 132), new("hardware.hud_rail", 1602, 132), new("hardware.hud_rail", 1740, 132), new("hardware.hud_rail", 1884, 132),
             new("hardware.hud_rail", 2022, 132)
         ]),
     };
+
+    /// <summary>ARC-UI-5407: where the 32-unit hotkey slot <paramref name="entry"/> stands in the bottom strip, original units: the anchor of its frame.</summary>
+    private static (double X, double Y) HotkeySlot(int entry) => (HotkeyBarRules.SlotX[entry], HotkeyBarRules.SlotTop);
 
     /// <summary>The covered windows (census G01 and G17, G05, G11, G12, G15): inventory 1290 + 1590 (the paper doll 223 and the inventory 221), the character sheet, the logbook 594 + 2286 (264 and 260), the map frame and the schematic base.</summary>
     public static IReadOnlyDictionary<SteamwovenKitWindow, SteamwovenKitWindowSpec> Windows { get; } = new Dictionary<SteamwovenKitWindow, SteamwovenKitWindowSpec>
@@ -710,10 +715,15 @@ public static class SteamwovenKitComposer
     /// thick at the bottom) over the 61-unit arts 321 and 323 of the bottom strip of the two-strip screens.</summary>
     public const double MenuRingOpeningX = 127.91, MenuRingOpeningY = 126.09, MenuRingButtonUnits = 61;
 
+    /// <summary>ARC-UI-5407: the same for <c>hardware.hud_slot</c> (138 x 144 master px; the transparent opening is 110 x 114 px from 14, 16) over the 32-unit hotkey slot. The opening is smaller than the slot (115.2 px), so when it
+    /// stands on the slot's centre the icon covers its edge and no dark strip of the well shows beside the icon.</summary>
+    public const double SlotOpeningX = 69, SlotOpeningY = 73, SlotOpeningWidth = 110, SlotOpeningHeight = 114;
+
     /// <summary>The opening centre in master px and the button's side in units of an anchored ring part.</summary>
     private static (double X, double Y, double Units, double ShiftX, double ShiftY) RingOf(string part) =>
         part == "hardware.hud_top_ring" ? (TopRingOpeningX, TopRingOpeningY, TopRingButtonUnits, TopRingDiscShiftX, TopRingDiscShiftY)
-        : part == "hardware.menu_ring" ? (MenuRingOpeningX, MenuRingOpeningY, MenuRingButtonUnits, 0, 0) : (RingOpeningX, RingOpeningY, RingButtonUnits, 0, 0);
+        : part == "hardware.menu_ring" ? (MenuRingOpeningX, MenuRingOpeningY, MenuRingButtonUnits, 0, 0)
+        : part == "hardware.hud_slot" ? (SlotOpeningX, SlotOpeningY, HotkeyBarRules.IconSize, 0, 0) : (RingOpeningX, RingOpeningY, RingButtonUnits, 0, 0);
 
     /// <summary>The top left of an anchored ring: the centre of its opening (<paramref name="ring"/>'s master px, scaled by the drawn size over the master size) on the centre of the button (its top left snapped to whole pixels,
     /// <paramref name="unit"/> device px a unit) plus the shift of the dome (the layer's <paramref name="disc"/>, else the ring's own), rounded to whole device pixels (halves up).</summary>
