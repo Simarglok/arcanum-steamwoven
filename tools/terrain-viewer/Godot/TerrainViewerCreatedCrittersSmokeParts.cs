@@ -80,6 +80,8 @@ public partial class ViewerToolsApp
             var point = await HoverPointAsync(this, body);
             Require(point is { } at && AreaObjectAtScreen(at) == key, "the pick over the critter's own pixels is its key");
             Require(AreaTargetOf(key) is { } target && target.Build.Combat is not null, "the combat host reads the critter as a target");
+            // ARC-MAGIC-5630 (TT6): a press on it with an item on the cursor throws at it, not at the tile behind the pixel.
+            Require(_worldActor.Session is AreaGridSession thrower && HeldThrowPressAt(point!.Value, thrower) == (cell, key), "a held item's press on the critter names it at its cell");
 
             // The movers: one step to the next cell is drawn with a walk frame and the critter's cell (no AI plan is asked for: the step is given to the host's movers).
             var walkBefore = _bodyWalkDraws;
