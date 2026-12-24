@@ -163,7 +163,7 @@ public partial class ViewerToolsApp
         }, what + ": the watch does not look", require);
     }
 
-    /// <summary>The same where no watch may run: <paramref name="holds"/> stays true and nothing looks for as many pauses as the watch would
+    /// <summary>The same where no watch may run: <paramref name="holds"/> stays true, no watch runs and nothing looks for as many pauses as the watch would
     /// have made to import.</summary>
     private async Task SteamNoLooksPass(Func<bool> holds, string what, Action<bool, string> require)
     {
@@ -171,8 +171,10 @@ public partial class ViewerToolsApp
         for (var pause = SteamLooksToImport(options); pause > 0; pause--)
         {
             await Task.Delay(options.PollInterval);
-            require(holds() && _steamLooksForSelfTest == looks,
-                $"{what} (looks since: {_steamLooksForSelfTest - looks}): {string.Join(" | ", _launcherPanel!.LinesForSelfTest())}");
+            // A running watch is refused by itself: on a loaded machine its first look may take longer than all the pauses.
+            var running = _steamWatchCancel is { IsCancellationRequested: false };
+            require(holds() && !running && _steamLooksForSelfTest == looks,
+                $"{what} (watch running: {running}, looks since: {_steamLooksForSelfTest - looks}): {string.Join(" | ", _launcherPanel!.LinesForSelfTest())}");
         }
     }
 
