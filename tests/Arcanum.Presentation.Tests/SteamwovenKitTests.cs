@@ -584,7 +584,7 @@ public sealed class SteamwovenKitTests
     [TestMethod]
     public void The_round_faces_are_the_round_parts_art_for_art_and_each_has_its_own_plate()
     {
-        // ARC-UI-3320: the sixteen college rings, the four skill groups and the eight disciplines; ARC-UI-3347: the twelve small ringed buttons; ARC-UI-5666: the four buttons of layers: together the arts of the round-part table, no more and no less, one plate each.
+        // ARC-UI-3320: the sixteen college rings, the four skill groups and the eight disciplines; ARC-UI-3347: the twelve small ringed buttons; ARC-UI-5666: the two buttons of layers: together the arts of the round-part table, no more and no less, one plate each.
         CollectionAssert.AreEquivalent(AreaKitRoundParts.ArtNumbers.ToArray(), SteamwovenKitTable.RoundFaces.Keys.Concat(SteamwovenKitTable.RingFaces.Keys).Concat(SteamwovenKitTable.LayeredFaces.Keys).ToArray());
         Assert.AreEqual(28, SteamwovenKitTable.RoundFaces.Values.Distinct().Count());
         Assert.IsTrue(SteamwovenKitTable.RoundFaces.Values.All(id => id.StartsWith("plate.", StringComparison.Ordinal) && SteamwovenKitSet.ValidId(id)));
@@ -596,10 +596,10 @@ public sealed class SteamwovenKitTests
     }
 
     [TestMethod]
-    public void The_skills_signs_and_the_options_arrows_are_their_plate_their_symbol_and_the_overlay_of_the_look()
+    public void The_skills_signs_are_their_plate_their_symbol_and_the_overlay_of_the_look()
     {
         // ARC-UI-5666 (#3323): the arts the views show and the names of their layers.
-        CollectionAssert.AreEquivalent(new[] { AreaCharacterSheetPagesLayout.SkillPlusArt, AreaCharacterSheetPagesLayout.SkillMinusArt, AreaMenuArtLayout.LessArt, AreaMenuArtLayout.MoreArt }, SteamwovenKitTable.LayeredFaces.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { AreaCharacterSheetPagesLayout.SkillPlusArt, AreaCharacterSheetPagesLayout.SkillMinusArt }, SteamwovenKitTable.LayeredFaces.Keys.ToArray());
         static string[] Ids(IReadOnlyList<SteamwovenKitPart> layers) => [.. layers.Select(part => part.Id)];
         var manifest = System.IO.File.ReadAllText(FindKit());
         foreach (var (art, name) in SteamwovenKitTable.LayeredFaces)

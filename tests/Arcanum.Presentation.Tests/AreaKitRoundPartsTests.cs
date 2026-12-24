@@ -13,7 +13,7 @@ public sealed class AreaKitRoundPartsTests
     {
         // The sixteen colleges, the four skill group buttons, the eight discipline buttons and the twelve small ringed buttons (ARC-UI-3347): nothing else, nothing twice (the lens rings are not round parts of the pages).
         var arts = AreaKitRoundParts.ArtNumbers;
-        Assert.AreEqual(16 + 4 + 8 + 12 + 4 + 2 + 4, arts.Count);   // + Travel 813, compass 139, weapon 563, Take all 808 (ARC-UI-5204) and the menu strips' Next 321, Back 323 (ARC-UI-5203), the skills page's 624, 625 and the options arrows 667, 668 (ARC-UI-5666)
+        Assert.AreEqual(16 + 4 + 8 + 12 + 4 + 2 + 2, arts.Count);   // + Travel 813, compass 139, weapon 563, Take all 808 (ARC-UI-5204) and the menu strips' Next 321, Back 323 (ARC-UI-5203), the skills page's 624, 625 (ARC-UI-5666)
         foreach (var ring in new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824 }) Assert.IsNotNull(AreaKitRoundParts.Of(ring), $"ringed button {ring}");
         // The character sheet's plus and minus stand in the sheet's sockets, not as round parts.
         foreach (var socket in new[] { 23, 24, 770, 771 }) Assert.IsNull(AreaKitRoundParts.Of(socket), $"sheet button {socket}");
@@ -176,7 +176,7 @@ public sealed class AreaKitRoundPartsTests
     }
 
     [TestMethod]
-    public void The_skills_signs_stand_in_the_pages_sockets_and_the_options_arrows_at_their_place()
+    public void The_skills_signs_stand_in_the_pages_sockets()
     {
         // ARC-UI-5666: every row's − and + is centred on the socket of the kit's page; the art's place (and the hit area) is the original's.
         for (var row = 0; row < AreaCharacterSheetPagesLayout.GroupRows; row++)
@@ -191,10 +191,11 @@ public sealed class AreaKitRoundPartsTests
                 Assert.AreEqual(socket.Y, y + dy + part.Cy, 0.001f, $"{art} row {row}");
                 Assert.IsTrue(MathF.Abs(dx) < 1f && MathF.Abs(dy) < 1f, "the socket is where the art's dome is, to a unit");
             }
-        foreach (var art in new[] { AreaMenuArtLayout.LessArt, AreaMenuArtLayout.MoreArt })
+        foreach (var art in new[] { AreaCharacterSheetPagesLayout.SkillPlusArt, AreaCharacterSheetPagesLayout.SkillMinusArt })
         {
             var part = AreaKitRoundParts.Of(art)!.Value;
-            Assert.AreEqual((29, 30), (part.Width, part.Height));
+            Assert.AreEqual((29, 30, 14.5f, 14.5f), (part.Width, part.Height, part.Cx, part.Cy));
+            Assert.AreEqual(14.2f, part.CutRadius, 1e-4f, "small_kit.DOME_OUTER");
             Assert.IsTrue(part.Uncut && part.Shadowless, "the plate's own alpha is its edge; its shadow is #3324's");
         }
     }

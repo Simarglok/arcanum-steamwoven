@@ -610,13 +610,13 @@ public static class SteamwovenKitTable
     };
 
     /// <summary>
-    /// ARC-UI-5666 (#3323, the <c>dome</c> family of <c>tools/steamwoven_ui/small_kit.py</c>): the round buttons whose kit part is layers, not one full face per state, by the art they show: the plus and minus of the skills page (624, 625) and the
-    /// arrows of the options controls (667, 668). The name stands for the layers of <see cref="SheetButtonLayers"/>: the plate, the symbol over it and over both the overlay of the look, laid as the bar buttons' and the sheet buttons' are
+    /// ARC-UI-5666 (#3323, the <c>dome</c> family of <c>tools/steamwoven_ui/small_kit.py</c>): the round buttons whose kit part is layers, not one full face per state, by the art they show: the plus and minus of the skills page (624, 625). (The
+    /// options arrows 667 and 668 have such masters too; they are drawn when the option plates lose their painted ring, #3279.) The name stands for the layers of <see cref="SheetButtonLayers"/>: the plate, the symbol over it and over both the overlay of the look, laid as the bar buttons' and the sheet buttons' are
     /// (<see cref="SteamwovenKitComposer.LayeredFace"/>), here through the round-part layer (<see cref="AreaKitRoundParts"/>).
     /// </summary>
     public static IReadOnlyDictionary<int, string> LayeredFaces { get; } = new Dictionary<int, string>
     {
-        [624] = "skiladdbut", [625] = "skilminusbut", [667] = "sldrbutt_l_arrow", [668] = "sldrbutt_r_arrow",
+        [624] = "skiladdbut", [625] = "skilminusbut",
     };
 
     /// <summary>

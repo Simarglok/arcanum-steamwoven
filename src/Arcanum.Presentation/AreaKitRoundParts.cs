@@ -99,12 +99,10 @@ public static class AreaKitRoundParts
         // ARC-UI-5203: NextBut 321 and BackBut 323 of the menu screens' bottom strip (one picture in the original; <c>big_button_kit.BUTTONS</c>: the dome's face circle measured on the original, 26.63 units, plus its 1.5 black outline less Trim). The face centre stands 2.00, 2.45 units up and left of the art's middle.
         [321] = new(61, 61, 28.50f, 28.05f, 27.73f),
         [323] = new(61, 61, 28.50f, 28.05f, 27.73f),
-        // ARC-UI-5666 (#3323): the plus and minus of the skills page and the arrows of the options controls, whose kit face is layers (<c>SteamwovenKitTable.LayeredFaces</c>). The plate they share is 28.06 x 27.01 units with its centre here (the
-        // alpha of the masters), a hair wider than a circle, so its own alpha is the edge (<see cref="Part.Uncut"/>) and the circle is the one of its mean diameter.
-        [624] = new(29, 30, 14.48f, 14.84f, 13.37f, true, true),
-        [625] = new(29, 30, 14.48f, 14.84f, 13.37f, true, true),
-        [667] = new(29, 30, 14.48f, 14.84f, 13.37f, true, true),
-        [668] = new(29, 30, 14.48f, 14.84f, 13.37f, true, true),
+        // ARC-UI-5666 (#3323): the plus and minus of the skills page, whose kit face is layers (<c>SteamwovenKitTable.LayeredFaces</c>). The plate they share is a true circle of 28.4 units round this centre (<c>small_kit.DOME_CENTRE</c>, <c>DOME_OUTER</c>), which
+        // is also the middle of the plus and minus. The plate's own alpha is the edge (<see cref="Part.Uncut"/>: no second cut).
+        [624] = new(29, 30, 14.5f, 14.5f, 13.8f, true, true),
+        [625] = new(29, 30, 14.5f, 14.5f, 13.8f, true, true),
     };
 
     /// <summary>ARC-UI-3182: the art is a round button of a sheet page whose kit face stands in the page master's socket (<see cref="PageSockets"/>).</summary>

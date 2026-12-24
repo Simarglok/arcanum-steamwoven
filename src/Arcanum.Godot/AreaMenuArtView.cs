@@ -50,8 +50,6 @@ public partial class AreaMenuArtView : Control
     /// <summary>ARC-UI-061: an options control's arrow released over itself (the control's index among the shown, direction -1 or 1).</summary>
     public event Action<int, int>? ArrowPressed;
     internal readonly List<(int X, int Y)> _drawnPlaces = [];
-    // ARC-UI-5666: the kit's faces of the options arrows, over the view's own drawing.
-    internal readonly AreaKitRoundPartsLayer _rings = new();
 
     public override void _Ready()
     {
@@ -61,7 +59,6 @@ public partial class AreaMenuArtView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
         AreaArtTextDraw.Prepare(this);
-        AddChild(_rings);
     }
 
     /// <summary>The background art and the labels' font.</summary>
@@ -273,8 +270,7 @@ public partial class AreaMenuArtView : Control
     private void DrawControls()
     {
         _drawnPlaces.Clear();
-        if (_controlArt is not { } art) { _rings.Clear(); return; }
-        var rings = new List<AreaKitRoundPartsLayer.Item>();
+        if (_controlArt is not { } art) return;
         for (var i = 0; i < _controls.Count; i++)
         {
             var control = _controls[i];
@@ -300,14 +296,11 @@ public partial class AreaMenuArtView : Control
             foreach (var arrow in new[] { AreaOptionsArrow.Less, AreaOptionsArrow.More })
             {
                 var frames = arrow == AreaOptionsArrow.Less ? art.Less : art.More;
-                var (x, y) = AreaOptionsControlLayout.Arrow(point, arrow);
-                var number = arrow == AreaOptionsArrow.Less ? AreaMenuArtLayout.LessArt : AreaMenuArtLayout.MoreArt;
-                if (AreaKitRingFaces.Layers(number, ArrowFrame(i * 2 + (int)arrow, 3), GetViewportRect().Size) is { } layers && AreaKitRoundPartsLayer.KitItem(number, layers, (x, y)) is { } ring) { rings.Add(ring); continue; }
                 var texture = frames[ArrowFrame(i * 2 + (int)arrow, frames.Count)];
+                var (x, y) = AreaOptionsControlLayout.Arrow(point, arrow);
                 DrawTextureRect(texture, new Rect2(x, y, texture.GetWidth(), texture.GetHeight()), false);
             }
         }
-        _rings.Show(rings);
     }
 
     /// <summary>A one-pass text (the controls' fonts have flag 0x10 only: no shadow, 0x8, and the cover blend, MW31).</summary>

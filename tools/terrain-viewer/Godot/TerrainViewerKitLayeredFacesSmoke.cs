@@ -6,7 +6,7 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // ARC-UI-5666 (#3323): the round buttons whose kit face is layers (SteamwovenKitTable.LayeredFaces): the skills page's plus and minus (624, 625) and the options controls' arrows (667, 668).
+    // ARC-UI-5666 (#3323): the round buttons whose kit face is layers (SteamwovenKitTable.LayeredFaces): the skills page's plus and minus (624, 625).
 
     /// <summary>The plus and minus the hero's skills page draws over the kit's sheet, row by row, − before +; none when the set lacks their plates.</summary>
     private static IEnumerable<int> SkillSigns(bool held) => held ? Enumerable.Range(0, AreaCharacterSheetPagesLayout.GroupRows).SelectMany(_ => new[] { AreaCharacterSheetPagesLayout.SkillMinusArt, AreaCharacterSheetPagesLayout.SkillPlusArt }) : [];
@@ -61,20 +61,6 @@ public partial class ViewerToolsApp
         }
     }
 
-    /// <summary>The options window over the synthetic kit: the arrows of every control are the kit's, at the art's places, and the first control's two are read in the three looks.</summary>
-    private async Task CheckKitOptionsArrowsAsync(string tag, AreaMenuArtView view, Func<int, Task> frames, Action<bool, string> require)
-    {
-        view.QueueRedraw();
-        await frames(3);
-        var parts = view._rings.PartsForSelfTest();
-        require(view._controls.Count > 0 && parts.Count == view._arrows.Count, $"[{tag}] every arrow of the {view._controls.Count} options controls is the kit's (got {parts.Count} of {view._arrows.Count})");
-        for (var i = 0; i < parts.Count; i++)
-            require(parts[i].Rect == new Rect2(view._arrows[i].X, view._arrows[i].Y, view._arrows[i].Width, view._arrows[i].Height), $"[{tag}] arrow {i} is drawn over its hit area (got {parts[i].Rect})");
-        for (var i = 0; i < 2; i++)
-            await CheckLayeredLooksAsync(tag, i == 0 ? "options' left arrow" : "options' right arrow", i == 0 ? AreaMenuArtLayout.LessArt : AreaMenuArtLayout.MoreArt, i, view._rings, point => view.GetGlobalTransformWithCanvas() * point,
-                at => view._GuiInput(BigMotion(at)), (at, on) => view._GuiInput(BigClick(at, on)), new Vector2(view._arrows[i].X + 14, view._arrows[i].Y + 15), frames, require);
-    }
-
     /// <summary>The picture target of one button: the original's frame, the HD pack's frame ("now"), the kit's layers ("after") and the kit's layers over the round-part shadow of the rule ("shadow", the choice of #3324).</summary>
     private static BigButtonTarget LayeredTarget(string window, string name, int art, (int X, int Y) place, Control view, AreaKitRoundPartsLayer layer, IReadOnlyCollection<int> arts, Func<int, Task> frames, Action<bool, string> require)
     {
@@ -99,7 +85,7 @@ public partial class ViewerToolsApp
 
     /// <summary>
     /// The variant "skillsigns" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS), with ARC_STEAMWOVEN_BIGBUTTONS=1 and ARC_AREA_BAR_CAPTURE: the plus and minus of the skills page's second row at each size of ARC_STEAMWOVEN_SIZES, in the looks of
-    /// <see cref="LayeredTarget"/>, and the whole window. The options arrows are captured by the menu stage (<see cref="CaptureOptionsArrowsAsync"/>).
+    /// <see cref="LayeredTarget"/>, and the whole window.
     /// </summary>
     private async Task CaptureSkillSignsAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)
     {
@@ -129,16 +115,5 @@ public partial class ViewerToolsApp
             }
         }
         finally { if (_hud is not null) _hud.Visible = hudWasShown; }
-    }
-
-    /// <summary>The two arrows of the options window's first control in the looks of <see cref="LayeredTarget"/> at one size, with ARC_STEAMWOVEN_BIGBUTTONS=1 and ARC_AREA_BAR_CAPTURE.</summary>
-    private async Task CaptureOptionsArrowsAsync(Vector2I size, AreaMenuArtView view, Func<int, Task> frames, Action<bool, string> require)
-    {
-        int[] arts = [AreaMenuArtLayout.LessArt, AreaMenuArtLayout.MoreArt];
-        for (var i = 0; i < 2; i++)
-        {
-            var target = LayeredTarget("options", i == 0 ? "less" : "more", arts[i], (view._arrows[i].X, view._arrows[i].Y), view, view._rings, arts, frames, require);
-            await CaptureBigButtonStatesAsync($"kit-{size.X}x{size.Y}", size, null, target with { Redraw = () => { view.Place(); view.QueueRedraw(); } }, frames, require, whole: true);
-        }
     }
 }
