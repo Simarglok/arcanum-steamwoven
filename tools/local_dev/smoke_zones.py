@@ -26,8 +26,8 @@ import subprocess
 from typing import Callable, Iterable, Sequence
 
 ROOT = Path(__file__).resolve().parents[2]
-CORE, WALK, CONTAINER_CLICK, CRASH_SITE, CENSUS, SOAK, COMPLETE = ("core", "walk", "container-click", "crash-site", "census",
-                                                                 "soak", "complete")
+CORE, WALK, CONTAINER_CLICK, CRASH_SITE, CENSUS, SOAK, DIRECT_WARM, COMPLETE = ("core", "walk", "container-click", "crash-site", "census",
+                                                                 "soak", "direct-warm", "complete")
 
 
 @dataclass(frozen=True)
@@ -50,6 +50,8 @@ ZONES: dict[str, Zone] = {zone.name: zone for zone in (
     Zone(SOAK, "the leak soak: windows, quick save and load and map exits in a loop for ARC_SOAK_STAGE_MINUTES (6 by default), the "
                "resource counters watched for growth (ARC-DEV-1398), and its window moves alone with the AI host on (ARC-DEV-3845); only on request, "
                "never part of a PR or the complete run", stages=("soak", "soak-moves")),
+    Zone(DIRECT_WARM, "the copies of the direct HD frames made ahead, on the player's pack (`--env ARC_HD_PACK=...`; ARC-RENDER-3095); only on request, "
+                      "the headless self-test checks the same rules on a synthetic pack", stages=("direct-warm",)),
 )}
 HEAVY = tuple(name for name in ZONES if name != CORE)
 CHOICES = (*ZONES, COMPLETE)
@@ -61,7 +63,7 @@ PR_COMPLETE = (CORE, CRASH_SITE)
 IN_BATTERIES = frozenset({"map", "resources"})
 # ARC-DEV-1398: a zone that runs only when named (`--zones soak`, or `--stages soak`): a diff never selects it, `complete` leaves it out (the
 # daily build must not grow by minutes of a leak check whose limits are tuned by hand).
-ON_REQUEST = frozenset({SOAK})
+ON_REQUEST = frozenset({SOAK, DIRECT_WARM})  # the second needs an HD pack, which an ordinary run is not given
 
 
 def zone_stages(name: str, known: Sequence[str]) -> tuple[str, ...]:
