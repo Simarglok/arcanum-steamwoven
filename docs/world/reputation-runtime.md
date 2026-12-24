@@ -126,6 +126,25 @@ The hostile check at a dialog's start asks the same answer (ARC-AI-5477,
 [DSH1](../research/ledger/social.md#hostile-answer-at-the-dialog-start-arc-ai-5477)). Open: followers told of a stray hit
 ([#5476](https://github.com/Simarglok/arcanum-steamwoven/issues/5476)).
 
+## Origin in the AI (ARC-AI-5474)
+
+`AreaAiHost.Find` gives the hostility rules each NPC's origin (the getter 0x45D290: field 0x123 of an NPC, 0 of the hero): the one a
+dialog's `or` wrote (`npc.origin`, found by the NPC on any map), else its data's (`CombatNpcFields.Origin`). Origin-same
+(0x45D320) is asked by two functions, in both rule modes alike:
+
+| Original | Decision | With one origin |
+| --- | --- | --- |
+| protect 0x4AE3A0, only a guard (social class 5) as the protector, after the faction test | whom a guard helps: the scan's ally help and avenging, kill-on-sight's guard reason, witnesses 0x4A9F10, the grenade check 0x4AC910 | the guard fights the one who attacks its townsman; it asks the victim's side first, then the attacker's, so it also joins a townsman's attack on an outsider, the hero included |
+| upset 0x4ADCC0, any NPC | whom an NPC refuses to attack for its leader or an ally (the scan, followers 0x4A9C00) | it does not join; when the hero attacks one that is not in combat mode, a follower of its origin may say a line of 5000–5099 and its reaction falls by 5 |
+
+A direct attack on an NPC is answered whatever its origin: neither function is asked there.
+
+Installed (opt-in `NpcOriginCensusRealDataTests`): 796 of the 3792 placed NPCs have one of 20 origins, among them 302 of the 349
+guards. 277 guards have a neighbour of their origin, in the same town or map, whom their faction alone does not make them protect:
+Tarant 69 (and one in the city hall), Caladon 34 and its castle 36, the Wheel Clan 30, Black Root 23, Ashbury 16, Dernholm 16,
+T'sen-Ang 11, Shrouded Hills 10, the Isle of Despair 9, Qintarra 6, Roseborough 6, the Stonecutter Clan 5, Stillwater 4, Tulla 1.
+Only one dialog writes an origin (four `or` actions).
+
 ## Tests
 
 - `Arcanum.Data.Tests/Reputations/ReputationTableTests`: entries, signed scopes, the number scan (empty pieces, trailing
@@ -141,5 +160,4 @@ The hostile check at a dialog's start asks the same answer (ARC-AI-5477,
 ## Not ready
 
 - The logbook's reputation tab (FR-SOCIAL-008; a later logbook task, owner decision 2026-10-21), network messages (the logbook button lights since ARC-UI-1364, from the viewer). (Greetings: ARC-WORLD-058.)
-- The AI does not read an NPC's origin yet: `OriginSame` in protect and upset never holds
-  ([#5474](https://github.com/Simarglok/arcanum-steamwoven/issues/5474)) and its hostile reaction asks for origin 0 ([#5475](https://github.com/Simarglok/arcanum-steamwoven/issues/5475)).
+- The AI's hostile reaction asks for origin 0 ([#5475](https://github.com/Simarglok/arcanum-steamwoven/issues/5475)); its protect and upset read the NPC's origin (ARC-AI-5474).
