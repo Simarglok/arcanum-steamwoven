@@ -1913,3 +1913,11 @@ Start a human, elf, half-elf, half-orc or half-ogre hero without the thieves' re
 | --- | --- | --- | --- |
 | 1 | With the HD interface on, put items or spells into all ten hotkey slots and look at the right edge of each icon, above all in slots 4, 6, 7 and 8. | Every icon reaches its brass frame; no dark strip shows between them. | open |
 | 2 | Click the slots with the left button and drag an entry off one with the right button. | The slots take the pointer in the same places as before. | open |
+
+## ARC-UI-5525 — the ring, medallion and weapon slots of the doll look like the original's (2026-12-24)
+
+With HD on, the empty ring and medallion slots were lighter than the other slots, and the sword of the empty weapon slot had a thinner blade and a higher guard than the original's.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the inventory with no rings, medallion or weapon worn. | Both rings and the medallion are the same dark grey as the other empty slots; the sword's blade is as wide, and its guard as high, as with HD off. | open |
