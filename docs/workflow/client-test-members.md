@@ -5,7 +5,7 @@ ARC-DEV-4720 moved what only the smoke stages and the self-test read into the to
 (`tools/terrain-viewer/Godot/Probes/<Class>Probes.cs`, extension methods over the client's `internal` members) or removed it.
 A new read for a test goes there, not into the client. The `*ForSelfTest` / `*ForSmoke` members left in the client are the ones below.
 
-## Read by the game itself (86)
+## Read by the game itself (87)
 
 Either a seam a test sets and the game reads (null, false or zero in play: a clock, a fake service, a forced fault, a capture switch),
 or a member the game code calls in play despite its name.
@@ -14,8 +14,8 @@ or a member the game code calls in play despite its name.
 | --- | --- |
 | `AreaCharacterSheetArtView` | `RegionForSelfTest` |
 | `AreaClockView` | `NeedleForSelfTest` |
-| `AreaHeldButton` | `DownForSelfTest` |
 | `AreaFloaterLayer` | `DrawnForSelfTest` |
+| `AreaHeldButton` | `DownForSelfTest` |
 | `AreaHotkeyBarView` | `WindowRectForSelfTest` |
 | `AreaInventoryPanel` | `ViewForSelfTest` |
 | `AreaKitLensRing` | `ViewsForSelfTest` |
