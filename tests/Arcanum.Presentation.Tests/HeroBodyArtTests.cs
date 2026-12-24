@@ -559,6 +559,11 @@ public sealed class HeroBodyArtTests
             Assert.AreEqual(TerrainViewerErrorCode.ActorInput, Assert.Throws<TerrainViewerException>(() => HeroBodyArt.LoadMonster([], body, Name)).Error.Code, body.ToString());
     }
 
+    // ARC-COMBAT-1741, ARC-COMBAT-1793 and ARC-RENDER-2539: the stunned ART (23), the three bloody dying ARTs (17, 18, 19) and the stealth walk (3) come on top of a body's
+    // other actions, five used groups of each, where the key cap allows.
+    private static int ExtraKeys(ActorDiagnosticProfile profile) =>
+        5 * new[] { profile.Stunned, profile.Decapitation, profile.BlownOutChunk, profile.SeveredLeg, profile.Sneak }.Sum(art => art?.FramesPerGroup ?? 0);
+
     [TestMethod, TestCategory("RealData")]
     public void EveryCreatableBodyLoadsFromTheInstalledArt()
     {
@@ -597,8 +602,8 @@ public sealed class HeroBodyArtTests
             // action frame 5, and 11 frames at 12 fps, action frame 4; 435 keys a body).
             Assert.IsNotNull(load.Profile.LowAttack, body.Label); Assert.IsNotNull(load.Profile.Throw, body.Label);
             var attackKeys = 5 * (load.Profile.LowAttack.FramesPerGroup + load.Profile.Throw.FramesPerGroup);
-            // ARC-COMBAT-1741 and ARC-COMBAT-1793: the stunned ART (23) and the three bloody dying ARTs (17, 18, 19) come on top, five used groups of each, where the key cap allows.
-            var extraKeys = 5 * new[] { load.Profile.Stunned, load.Profile.Decapitation, load.Profile.BlownOutChunk, load.Profile.SeveredLeg }.Sum(art => art?.FramesPerGroup ?? 0);
+            var extraKeys = ExtraKeys(load.Profile);
+            Assert.IsNotNull(load.Profile.Sneak, body.Label);
             Assert.IsNotNull(load.Profile.Decapitation, body.Label); Assert.IsNotNull(load.Profile.BlownOutChunk, body.Label); Assert.IsNotNull(load.Profile.SeveredLeg, body.Label);
             Assert.AreEqual((195 + downKeys + attackKeys + extraKeys, 195 + downKeys + attackKeys + extraKeys), (load.Profile.DistinctKeys, load.Textures.Count), body.Label);
             CollectionAssert.AreEqual(new[] { 1, 10, 10, 9, 9 }, load.Profile.Actions.Take(5).Select(a => load.Profile.Resource(a).FramesPerGroup).ToArray(), body.Label);
@@ -649,7 +654,7 @@ public sealed class HeroBodyArtTests
                 Assert.IsNotNull(worn, $"{name} {item.Kind.Prototype}: subtype has no art");
                 var body = HeroBodyArt.Load(archive, worn.Value);
                 Assert.AreEqual(195 + 5 * (body.Profile.FallDown!.FramesPerGroup + body.Profile.GetUp!.FramesPerGroup
-                    + body.Profile.LowAttack!.FramesPerGroup + body.Profile.Throw!.FramesPerGroup), body.Textures.Count,
+                    + body.Profile.LowAttack!.FramesPerGroup + body.Profile.Throw!.FramesPerGroup) + ExtraKeys(body.Profile), body.Textures.Count,
                     $"{name} {item.Kind.Prototype} {worn.Value.Label}");
                 report.Add($"{name} {item.Kind.Prototype}: {worn.Value.Label} armor={worn.Value.Armor} palette={worn.Value.Palette}");
             }

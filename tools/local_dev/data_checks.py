@@ -11,12 +11,17 @@ part left no result, or when a test was skipped. A failure listed in data_checks
 and does not fail the run, but only while GitHub says the issue of its task is open and the message shows the symptom. Without an installed game the
 command prints NOT RUN and exits NOT_RUN_EXIT: never a pass.
 
+Beside them runs one more process with the real-data tests that need the ARC_AREA_* and ARC_CAVE_* inputs (ARC-DEV-5620), which this command
+sets from the launcher's roles. The second command runs only those (through the same queue).
+
     ./arcanum smoke data-checks
+    python3 -B -m tools.local_dev.data_checks --area
 """
 from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import itertools
 import json
 import os
 from pathlib import Path
@@ -27,7 +32,7 @@ import tempfile
 from typing import Callable, Mapping, Sequence
 import xml.etree.ElementTree as ElementTree
 
-from . import package, run_queue, viewer_tests
+from . import launch, package, run_queue, viewer_tests
 
 STEP = "data-checks"
 PREFIX = "DATA-CHECKS "
@@ -70,13 +75,36 @@ DEFAULT_SECONDS = 2.0
 TOGETHER = (("DialogWalkRealDataTests", "DeadEndsRealDataTests"),)  # the walk of every dialog file
 DETAIL_CHARACTERS = 300
 TASK = re.compile(r"^ARC-[A-Z]+-(\d+)$")
-RUN = ('dotnet="$1"; out="$2"; shift 2; '
-       f'"$dotnet" build {PROJECT} -c {CONFIGURATION} -v q --nologo || exit $?; '
-       'n=0; pids=""; for filter in "$@"; do n=$((n+1)); '
-       f'( "$dotnet" test {PROJECT} -c {CONFIGURATION} --no-build --filter "$filter" -v q --nologo --results-directory "$out" '
-       '--logger "trx;LogFileName=part$n.trx" --logger "console;verbosity=minimal" > "$out/part$n.log" 2>&1; '
-       'code=$?; echo "$code" > "$out/part$n.exit"; exit "$code" ) & pids="$pids $!"; done; '
-       'code=0; for pid in $pids; do wait "$pid"; ended=$?; [ "$ended" -le "$code" ] || code=$ended; done; cat "$out"/part*.log; exit $code')
+# ARC-DEV-5620: the real-data tests that need the pinned inputs of the Crash Site area by name, which the runs with DAT_ROOT alone skip. The variable of each
+# launcher role (launch.GAME_ROLES holds its file inside the installation); arcanum1.dat is RESOURCE1, arcanum2.dat RESOURCE2.
+AREA_INPUTS: dict[str, str] = {
+    "module": "ARC_AREA_MODULE", "actorResource": "ARC_AREA_RESOURCE1", "terrainResource": "ARC_AREA_RESOURCE2", "areaEffects": "ARC_AREA_EFFECTS",
+    "areaPatch": "ARC_AREA_PATCH", "areaMobile": "ARC_AREA_MOBILE", "caveMobile": "ARC_CAVE_MOBILE", "prototypes": "ARC_AREA_PROTOTYPES",
+    "gameRoot": "ARC_AREA_CONVERSATION_GAME_ROOT",
+}
+AREA_SWITCH = "ARC_AREA_ORIGINAL"
+# Tests whose input no installation holds: the skip is counted and named, and does not fail the run.
+NO_INPUT: dict[str, str] = {
+    "AreaOriginalTests.Complete_original_owner_matches_independent_full_area_oracle_and_repeats": "ARC_AREA_ORACLE, a private numeric manifest (docs/world/area-loader.md)",
+}
+# Each argument after the result folder is one process lane: lines of "NUMBER PROJECT FILTER", run one after another; the lanes run side by side.
+RUN = f"""dotnet="$1"; out="$2"; shift 2
+for project in $(printf '%s\\n' "$@" | cut -d ' ' -f 2 | sort -u); do
+  "$dotnet" build "$project" -c {CONFIGURATION} -v q --nologo || exit $?
+done
+lane() {{
+  code=0
+  while read -r n project filter; do
+    "$dotnet" test "$project" -c {CONFIGURATION} --no-build --filter "$filter" -v q --nologo --results-directory "$out" \\
+      --logger "trx;LogFileName=part$n.trx" --logger "console;verbosity=minimal" > "$out/part$n.log" 2>&1 < /dev/null
+    ended=$?; echo "$ended" > "$out/part$n.exit"; [ "$ended" -le "$code" ] || code=$ended
+  done <<LANE
+$1
+LANE
+  return "$code"
+}}
+pids=""; for text in "$@"; do lane "$text" & pids="$pids $!"; done
+code=0; for pid in $pids; do wait "$pid"; ended=$?; [ "$ended" -le "$code" ] || code=$ended; done; cat "$out"/part*.log; exit $code"""
 
 
 @dataclass(frozen=True)
@@ -90,6 +118,14 @@ class Known:
     @property
     def issue(self) -> int:
         return int(self.task.rsplit("-", 1)[1])
+
+
+@dataclass(frozen=True)
+class Job:
+    """One test process: a project and the test classes it runs."""
+    project: str
+    classes: tuple[str, ...]
+    filter: str
 
 
 @dataclass(frozen=True)
@@ -122,6 +158,29 @@ def classes(root: Path = REPO) -> tuple[str, ...]:
     return (*GENERATED, *sorted(path.stem for path in (root / PROJECT).glob(SCENARIOS)))
 
 
+def area_jobs(root: Path = REPO) -> list[Job]:
+    """The test classes whose file reads an area input, by project: a new one joins by the variable it names."""
+    found: dict[str, list[str]] = {}
+    names = "|".join(re.escape(name) for name in AREA_INPUTS.values())
+    for path in sorted((root / "tests").glob("Arcanum.*.Tests/**/*Tests.cs")):
+        text = path.read_text(encoding="utf-8-sig")
+        if "obj" not in path.parts and 'TestCategory("RealData")' in text and re.search(f'"({names})"', text):
+            found.setdefault(str(Path(*path.relative_to(root).parts[:2])), []).append(path.stem)
+    return [Job(project, tuple(classes), "TestCategory=RealData&(" + "|".join(f"FullyQualifiedName~.{name}." for name in classes) + ")")
+            for project, classes in found.items()]
+
+
+def area_environment(root: Path) -> tuple[dict[str, str], list[str]]:
+    """The variables of the area inputs inside the installed game, and the inputs it lacks."""
+    values, missing = {AREA_SWITCH: "1"}, []
+    for role, variable in AREA_INPUTS.items():
+        path = root / launch.GAME_ROLES[role][0]
+        values[variable] = str(path)
+        if not path.exists():
+            missing.append(f"{variable} ({launch.GAME_ROLES[role][0]})")
+    return values, missing
+
+
 def seconds(names: Sequence[str]) -> float:
     return sum(SECONDS.get(name, DEFAULT_SECONDS) for name in names)
 
@@ -148,10 +207,13 @@ def data_root(environ: Mapping[str, str]) -> Path | None:
     return package.game_folder()
 
 
-def command(root: Path, out: Path, groups: Sequence[Sequence[str]], environ: Mapping[str, str]) -> list[str]:
+def command(root: Path, out: Path, lanes: Sequence[Sequence[Job]], environ: Mapping[str, str]) -> list[str]:
     """The queue's command. The caller's own ARC_* switches are dropped: ARC_PINS_WRITE would rewrite the pins instead of checking them."""
     dropped = [item for name in sorted(environ) if name.startswith("ARC_") for item in ("-u", name)]
-    return ["/usr/bin/env", *dropped, f"DAT_ROOT={root}", "/bin/sh", "-c", RUN, STEP, viewer_tests.dotnet(), str(out), *map(test_filter, groups)]
+    inputs = [f"{name}={value}" for name, value in area_environment(root)[0].items()]
+    numbers = itertools.count(1)
+    texts = ["\n".join(f"{next(numbers)} {job.project} {job.filter}" for job in lane) for lane in lanes]
+    return ["/usr/bin/env", *dropped, f"DAT_ROOT={root}", *inputs, "/bin/sh", "-c", RUN, STEP, viewer_tests.dotnet(), str(out), *texts]
 
 
 def read_results(path: Path) -> tuple[list[Result], str | None]:
@@ -211,6 +273,9 @@ def judge(results: Sequence[Result], wanted: Sequence[str], known: Sequence[Know
         test = re.split(r"[ (]", result.test, maxsplit=1)[0]
         if result.outcome == "Passed":
             continue
+        if result.outcome == "NotExecuted" and test in NO_INPUT:
+            notes.append(f"SKIPPED {result.test}: needs {NO_INPUT[test]}")
+            continue
         if result.outcome != "Failed":
             findings.append(f"{result.test}: not checked ({result.outcome}): {short(result.message)}")
             continue
@@ -240,7 +305,7 @@ def judge(results: Sequence[Result], wanted: Sequence[str], known: Sequence[Know
 
 def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], None] = lambda line: print(PREFIX + line, flush=True),
             environ: Mapping[str, str] | None = None, is_open: Callable[[int], bool | None] = issue_open,
-            known: Sequence[Known] | None = None) -> int:
+            known: Sequence[Known] | None = None, area_only: bool = False) -> int:
     environ = os.environ if environ is None else environ
     root = data_root(environ)
     if root is None:
@@ -249,17 +314,20 @@ def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], Non
             + ". Nothing was checked; this is not a pass")
         return NOT_RUN_EXIT
     known = parse_known(json.loads(KNOWN.read_text(encoding="utf-8"))) if known is None else known
-    wanted = classes()
-    groups = parts(wanted)
+    quests = [] if area_only else [Job(PROJECT, tuple(group), test_filter(group)) for group in parts(classes())]
+    lanes = [*([job] for job in quests), area_jobs()]
+    jobs = [job for lane in lanes for job in lane]
+    wanted = [name for job in jobs for name in job.classes]
     out = Path(tempfile.mkdtemp(prefix="arcanum-data-checks-"))
     try:
-        code = runner("dotnet", command(root, out, groups, environ), label=STEP, quiet=True)
+        code = runner("dotnet", command(root, out, lanes, environ), label=STEP, quiet=True)
         if code not in (0, 1):  # the script ends with its worst child's exit, 0 or 1; anything else is a stop, a timeout or the queue's own refusal
             code = 128 - code if code < 0 else code  # a shell killed by signal N comes back as -N
             say(f"FAIL the run was cut off (exit {code}); nothing is judged")
             return code
-        results, findings = [], []
-        for number, group in enumerate(groups, 1):
+        results: list[Result] = []
+        findings = [f"the installed game has no {name}" for name in area_environment(root)[1]]
+        for number, job in enumerate(jobs, 1):
             found, broken = read_results(out / f"part{number}.trx")
             results += found
             ended = part_exit(out / f"part{number}.exit")
@@ -267,7 +335,7 @@ def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], Non
             if not broken and ended != expected:
                 broken = f"its test process ended with exit {ended}, its results say {expected}"
             if broken:
-                findings.append(f"part {number} ({len(group)} classes) is not complete: {broken}")
+                findings.append(f"part {number} ({job.project}, {len(job.classes)} classes) is not complete: {broken}")
     finally:
         shutil.rmtree(out, ignore_errors=True)
     if not results:
@@ -281,9 +349,21 @@ def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], Non
         say(f"FINDING {finding}")
     passed = sum(result.outcome == "Passed" for result in results)
     say(f"{'FAIL' if findings else 'PASS'} {passed} of {len(results)} tests passed in {len(wanted)} classes, "
-        f"{sum(note.startswith('KNOWN') for note in notes)} known, {len(findings)} findings")
+        f"{sum(note.startswith('KNOWN') for note in notes)} known, "
+        f"{sum(note.startswith('SKIPPED') for note in notes)} skipped, {len(findings)} findings")
     return FAIL if findings else PASS
 
 
 def run(_: argparse.Namespace) -> int:
     return execute()
+
+
+def main(arguments: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="data_checks", description="The checks on the installed game's data (./arcanum smoke data-checks).")
+    parser.add_argument("--area", action="store_true", help="only the real-data tests that need the ARC_AREA_* and ARC_CAVE_* inputs, which the command "
+                        "sets from the launcher's roles (ARC-DEV-5620)")
+    return execute(area_only=parser.parse_args(arguments).area)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

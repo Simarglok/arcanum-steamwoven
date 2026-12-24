@@ -67,8 +67,9 @@ public sealed class StartingHeroTests
             woman.QueryHeroStats(new(0))!.Value.Snapshot!.GetEffective(CharacterStat.Constitution)));
         Assert.AreEqual((300, 3), (woman.QueryGold(), woman.QueryHeroKit().Count));
 
-        // Virgil's first talk (SCR line 4 → DLG node 1) walked with each hero's facts, choosing as the viewer test does.
-        CollectionAssert.AreEqual(new[] { "1:4,7", "9:10,11", "15:16,17", "19:20,21,22,23", "24:25", "30:31", "32:33", "35:36,40,48,53",
+        // Virgil's first talk (SCR line 4 → DLG node 1) walked with each hero's facts, choosing as the viewer test does. His own base reaction is 60 (ARC-AI-5567; the talk read 50 for
+        // every NPC before, which gave this hero replies 4 and 7): the half-elf man stands at 62, past the gate re62 of replies 2 and 6. Replies 4 and 7 say the same and raise him to 61.
+        CollectionAssert.AreEqual(new[] { "1:2,6", "9:10,11", "15:16,17", "19:20,21,22,23", "24:25", "30:31", "32:33", "35:36,40,48,53",
             "57:58,59,63", "71:72,73", "120:121,122", "210:211,212", "74:75,76" }, Walk(document, snapshot, halfElf));
         CollectionAssert.AreEqual(new[] { "1:5", "9:12,13", "220:221", "222:223", "225:226,227", "228:229,230", "74:77" },
             Walk(document, snapshot, halfOgre), "the low-intelligence replies");
