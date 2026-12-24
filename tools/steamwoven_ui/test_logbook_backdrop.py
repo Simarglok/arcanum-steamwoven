@@ -34,7 +34,7 @@ class LogbookBackdropTests(unittest.TestCase):
         source = (wood - np.array([o for _, o in b.TONE])) / np.array([g for g, _ in b.TONE])
         return np.concatenate([source[:b.GENERATED_DOWN], source[:-b.GENERATED_DOWN]], 0)
 
-    def test_mending_clean_wood_changes_nothing_but_the_opening(self):
+    def test_mending_clean_wood_changes_nothing_but_the_lens_and_its_ring_band(self):
         wood = self._wood()
         out = b.mend_wood(wood, self._generated(wood))
         change = np.abs(out - wood).max(2)
@@ -56,6 +56,17 @@ class LogbookBackdropTests(unittest.TestCase):
         outside = (distance > sum(b.RING_BAND) + b.RING_FEATHER + 1) & (distance < 300)
         self.assertLess(np.abs(out - wood).max(2)[outside].max(), 1.0)
         self.assertLess(out[distance < 300].max(), 110)                                         # no gold
+
+    def test_old_cloth_beside_the_cover_is_covered_with_wood(self):
+        wood = self._wood()
+        spoiled, generated = wood.copy(), self._generated(wood)
+        top, bottom = int(b.COVER[1] * b.K), int(np.ceil(b.COVER[3] * b.K))
+        x0, x1, rows = b.CORNER
+        spoiled[bottom:bottom + rows - 1, x0 + 20:x1 - 20] = (120, 5, 5)                        # under the cover's right end, where only the masters' wood is used
+        generated[top - 2 + b.GENERATED_DOWN:top + b.GENERATED_DOWN, 700:2500] = (120, 5, 5)    # the picture's cloth reaches above the new cover
+        out = b.mend_wood(spoiled, generated)
+        self.assertLess(np.abs(out - wood)[bottom:bottom + rows - 1, x0 + 20:x1 - 20].max(), 2.0)
+        self.assertLess(np.abs(out - wood)[top - 2:top, 700:2500].max(), 2.0)
 
     def test_the_wood_away_from_the_mended_places_is_the_masters_own(self):
         wood = np.random.default_rng(5).integers(0, 255, (b.ZONE[1], b.ZONE[0], 3)).astype(float)

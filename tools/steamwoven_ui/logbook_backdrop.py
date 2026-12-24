@@ -61,6 +61,7 @@ FEATHER = 8
 LENS = (250.2, 243.0)                            # the lens's centre
 LENS_REACH = 270                                 # the old soft shadow ends inside this radius
 LENS_OPEN = 163                                  # under the round view and the ring part: wood from below, so no picture shows
+RING_PART = 171                                  # the ring part's outer radius: what lies inside it is covered
 RING_BAND = (188, 4)                             # the generated picture's own ring and its shadow end inside this radius, this much farther straight below
 RING_FEATHER = 9
 RING_SECTORS = 16                                # the band inside is filled sector by sector with wood moved, not turned, from just outside it, so the grain stays level
@@ -110,7 +111,7 @@ def without_ring(wood: np.ndarray) -> np.ndarray:
             if sy.min() < 0 or sx.min() < 0 or sy.max() >= soft.shape[0] or sx.max() >= soft.shape[1]:
                 continue
             ex, ey = sx + 0.5 - LENS[0], sy + 0.5 - LENS[1]
-            if (np.hypot(ex, ey) < ring_band(ex, ey))[distance[rows, columns] > 171].any():      # what the ring part leaves in sight never comes from the picture's ring
+            if (np.hypot(ex, ey) < ring_band(ex, ey))[distance[rows, columns] > RING_PART].any():      # what the ring part leaves in sight never comes from the picture's ring
                 continue
             misfit = np.abs(soft[sy[rim], sx[rim]] - soft[rows[rim] + y0, columns[rim] + x0]).mean()
             if best is None or misfit < best[0]:
