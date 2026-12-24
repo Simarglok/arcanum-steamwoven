@@ -63,6 +63,24 @@ public sealed class AreaCompanionLoyaltyTests
         Assert.AreEqual(before.NpcAlignment, companion.Facts.Alignment, "the template itself is unchanged");
     }
 
+    // ARC-AI-5567 (0x4AD950 → 0x4C0CC0): the loyalty step, a talk with the carried companion and the wait timer's event read the companion's own base and race.
+    [TestMethod]
+    public void The_loyalty_step_the_talk_and_the_wait_timer_read_the_companions_own_reaction_facts()
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var speaker = f.Template.Speaker;
+        var npc = AreaAiFollowerTests.Npc(0, new(5, 1), reactionBase: 60, race: Arcanum.Simulation.Character.CharacterRace.Orc);
+        var scripts = speaker.Row.EffectiveFields.Single(field => field.Slot == 31);
+        var template = f.Template with { Speaker = speaker with { Row = speaker.Row with { Type = 16, EffectiveFields = [.. npc.EffectiveFields.Where(field => field.Slot != 31), scripts] } } };
+        var companion = AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0)).Companions.Single();
+        var host = AreaVisitorTalkTests.Shown(f.Area, session);
+        var talking = host.AdmitVisitor(template, out var refusal) ?? throw new AssertFailedException(refusal ?? "refused");
+        var expected = 60 + Arcanum.Simulation.Reaction.ReactionRules.RaceReaction(Arcanum.Simulation.Character.CharacterRace.Orc, Arcanum.Simulation.Character.CharacterRace.Human);
+        Assert.AreEqual((expected, expected), (host.State.Reaction(talking.Index), AreaCompanionLoyalty.Facts(session, companion, host.State)!.Reaction));
+        Assert.AreEqual(host.State.NpcFactsFor(talking.Index), new AreaEventWorld(() => null, () => host).ReactionNpcFacts(new(1), companion.Entity));
+    }
+
     // ARC-WORLD-5119: the loyalty step's consent facts of a companion already in the group (its template's facts were built before) carry the effects the session added to it.
     [TestMethod]
     public void An_effect_added_in_the_session_changes_the_loyalty_facts_of_a_companion_already_in_the_group()
@@ -129,7 +147,7 @@ public sealed class AreaCompanionLoyaltyTests
         Assert.IsNull(companion.NextAiTick);
 
         Assert.AreEqual(GameSessionDisposition.Changed, session.JoinParty(session.Version, companion.Entity, Facts(companion)!, false).Disposition);
-        Assert.AreEqual(GameSessionDisposition.Changed, session.AdjustReaction(session.Version, companion.Entity, state.NpcFacts(), state.PcFacts, -5).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.AdjustReaction(session.Version, companion.Entity, state.NpcFactsFor(0), state.PcFacts, -5).Disposition);
         Assert.AreEqual(ReactionMarks, session.QueryCompanion(companion.Entity).Loyalty);
         var first = group.Loyalty(session, pc.State, SimulationTime.At(0), Facts).Single();
         Assert.AreEqual((GameSessionDisposition.Changed, LoyaltyStepKind.Stayed, CompanionLoyalty.None),
@@ -145,7 +163,7 @@ public sealed class AreaCompanionLoyaltyTests
 
         // While its follow goal lives the step does not run (decision D5), and the marks stay.
         companion.FollowGoal = true;
-        Assert.AreEqual(GameSessionDisposition.Changed, session.AdjustReaction(session.Version, companion.Entity, state.NpcFacts(), state.PcFacts, -5).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.AdjustReaction(session.Version, companion.Entity, state.NpcFactsFor(0), state.PcFacts, -5).Disposition);
         var gated = group.Loyalty(session, pc.State, SimulationTime.At(110), Facts).Single();
         Assert.AreEqual((GameSessionDisposition.NoChange, LoyaltyStepKind.GoalRunning), (gated.Result.Disposition, gated.Result.Step!.Value.Kind));
         Assert.AreEqual(ReactionMarks, session.QueryCompanion(companion.Entity).Loyalty);
@@ -255,7 +273,7 @@ public sealed class AreaCompanionLoyaltyTests
         var deadline = session.QueryWaitTimer(entity)!.Value;
 
         var world = new AreaEventWorld(() => new Objects(entity), () => host);
-        Assert.AreEqual(host.State.NpcFacts(), world.ReactionNpcFacts(new(1), entity));
+        Assert.AreEqual(host.State.NpcFactsFor(0), world.ReactionNpcFacts(new(1), entity));
         Assert.AreEqual(AreaConversationState.DiagnosticPc, world.ReactionPcFacts());
         Assert.IsNull(new AreaEventWorld(() => null, () => null).ReactionPcFacts(), "no conversation host, no facts");
         var pump = new FrameStep(session, world);

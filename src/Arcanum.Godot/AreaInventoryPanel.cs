@@ -74,7 +74,7 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
     public event Action? TakeAllRequested;
     /// <summary>ARC-DEV-339 (B54): the original look's arrange button was pressed and released (ledger IW37).</summary>
     public event Action? ArrangeRequested;
-    /// <summary>ARC-UI-1924 (IW46): a stat hot spot of the original look was released over or entered (its stat lines).</summary>
+    /// <summary>ARC-UI-1924 (IW46): a stat hot spot of the original look was pressed or entered (its stat lines).</summary>
     public event Action<AreaStatRequest>? StatRequested;
     /// <summary>ARC-DEV-339: the arrange button's press (3000) and release (3001) sounds.</summary>
     public event Action<int>? SoundRequested;

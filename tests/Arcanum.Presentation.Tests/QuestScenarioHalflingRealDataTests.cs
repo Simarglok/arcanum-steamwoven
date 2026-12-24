@@ -16,7 +16,8 @@ public sealed class QuestScenarioHalflingRealDataTests
 {
     private const int Heartbeat = 2749, Dialog = 1278, Quest = 1059;
     // The replies that lead to the quest offer and take it (the first of the list the turn offers is chosen), then the exit.
-    private static readonly int[] Accept = [2, 31, 48, 52, 58, 61, 73, 86, 91];
+    // ARC-AI-5567: he is a half-orc (base 50) and the kit's hero a half-elf, -10 in the race table (0x5B684C): at 40 he is met with the re -40 reply 3, not the re 41 reply 2; 26 leads to the same offer.
+    private static readonly int[] Accept = [3, 26, 31, 48, 52, 58, 61, 73, 86, 91];
     private static readonly CellCoord BesideHim = new(90239, 84189);
     private static readonly CellCoord TownArea = new(90226, 84176);
 
