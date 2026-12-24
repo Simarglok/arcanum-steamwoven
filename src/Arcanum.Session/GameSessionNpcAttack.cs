@@ -676,6 +676,8 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(npc);
+        // The sector first: a caller that gives the raw build and one that gives the sector's meet the same kept sheet build.
+        npc = WithNpcSector(npc);
         return WithNpcEffects(_advancement.Npcs.TryGetValue(npc.Entity, out var levelled) ? npc.WithSheet(levelled.Sheet) : npc);
     }
 

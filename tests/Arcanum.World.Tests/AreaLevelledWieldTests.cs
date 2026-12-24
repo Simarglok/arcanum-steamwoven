@@ -116,6 +116,10 @@ public sealed class AreaLevelledWieldTests
         Assert.AreEqual((4, 9), (levelled.SkillValues(CombatSkill.Throwing, LifeState.Unharmed).Level, levelled.Level));
         Assert.AreSame(levelled, session.Levelled(build), "asked at every AI tick: no new build");
         Assert.AreSame(levelled, session.Levelled(levelled));
+        session.NpcSectorAptitude = _ => -20;
+        Assert.AreSame(session.Levelled(build), session.Levelled(session.WithNpcSector(build)), "the AI host gives the sector's build, the walk pace the raw one: one kept build");
+        Assert.AreNotSame(levelled, session.Levelled(build));
+        session.NpcSectorAptitude = null;
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteNpcAdvancementStat(session.Version, Map, Guard, 17, 12).Disposition);
         Assert.AreEqual(12, session.Levelled(build).Level, "a changed record is read at once");
     }

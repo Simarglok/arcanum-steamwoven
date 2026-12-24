@@ -176,7 +176,7 @@ public sealed class SessionCritterCombat
     /// ARC-WORLD-3975, ARC-WORLD-5002 (AQ3, AQ5): the same NPC with the aptitude adjustment of the sector it stands in. The build fixes the worn equipment's resistances
     /// with adjustment 0 (<see cref="From"/>); the original's stat getter reads the aptitude at every use, so a changed adjustment works both out again from the NPC's stored stats (its aptitude
     /// without the effect list, the equipment's resistance sum under it, the normal resistance clamped as the build clamps it). The result is kept on the build it came from, and the numbers per
-    /// worn set, stats and adjustment, so a host that asks for the same sector again (every AI tick) does no stat query and no equipment evaluation, and no allocation for the same build object (a levelled copy, <see cref="WithSheet"/>, still allocates one variant per call). Call it before
+    /// worn set, stats and adjustment, so a host that asks for the same sector again (every AI tick) does no stat query and no equipment evaluation, and no allocation for the same build object. Call it before
     /// <see cref="WithEffects"/> and <see cref="WithWrittenMonstrousBits"/>: the build's own monstrous test then gives the clamp in every sector.
     /// </summary>
     internal SessionCritterCombat WithSectorAptitude(int adjustment)
