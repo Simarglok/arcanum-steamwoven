@@ -164,6 +164,7 @@ public partial class TerrainViewerApp
             _barterPanel.ArrangeRequested += BarterArrange;
             _barterPanel.StatRequested += ShowStatLines;
             _barterPanel.CycleRequested += BarterCycle;
+            _barterPanel.CycleButtonsSilent = () => _areaSession?.Rules.Interface.FollowerCycleButtonsSilent == true;
             _barterPanel.SoundRequested += id => PlayInterfaceSound(id, "barter arrange button");
             _barterPanel.HolderView = InventoryHolderView;
             _barterPanel.PortraitTextures = HolderPortraitTexture;

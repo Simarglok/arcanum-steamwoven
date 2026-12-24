@@ -60,6 +60,8 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
     public event Action<int>? SoundRequested;
     /// <summary>ARC-UI-1120 (BW6): a cycle button of the follower background was released: 0 previous follower, 1 next.</summary>
     public event Action<int>? CycleRequested;
+    /// <summary>ARC-UI-5614: whether the cycle buttons are silent, as the original's.</summary>
+    public Func<bool>? CycleButtonsSilent { get; set; }
     /// <summary>ARC-UI-064: the window's holder (the PC) on the screen for the round view: its foot point in canvas units and the game
     /// view's zoom; null when it is not drawn.</summary>
     public Func<(Vector2 Foot, float Zoom)?>? HolderView { get; set; }
@@ -254,6 +256,7 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
         _area.ArrangeRequested += () => ArrangeRequested?.Invoke();
         _area.StatRequested += request => StatRequested?.Invoke(request);
         _area.SoundRequested += id => SoundRequested?.Invoke(id);
+        _area.CycleButtonsSilent = () => CycleButtonsSilent?.Invoke() == true;
         _area.CycleRequested += direction => CycleRequested?.Invoke(direction);
         _area.HoleReleased += () => CloseRequested?.Invoke();
         _lookToggle = new Button { Name = "LookToggle", Flat = true, FocusMode = Control.FocusModeEnum.All, Alignment = HorizontalAlignment.Left, Visible = false };

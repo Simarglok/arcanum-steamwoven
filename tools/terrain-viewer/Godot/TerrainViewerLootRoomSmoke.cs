@@ -97,7 +97,29 @@ public partial class ViewerToolsApp
                 bodyArea.SetBodyDoll(false);
             }
             var before = session.QueryPcInventory().Count;
-            TakeAllFromBody();
+            // ARC-UI-5614: with the game's art the first take comes from the button itself, pressed by a repeat with one of the body's items in hand: the item goes back first and the take runs once; what does not fit stays in the body.
+            if (_inventoryPanel is { ArtMode: true } handPanel && handPanel._area is { LootLook: true } handArea && handPanel.ViewForSelfTest!.LootGrid.FirstOrDefault(item => AreaLootArtLayout.ItemRect(item, handArea.LootScroll) is not null) is { } inHand)
+            {
+                var all = session.QueryPcInventory().Select(item => item.Entity).Concat(Listed().Select(item => item.Entity)).Order(StringComparer.Ordinal).ToArray();
+                var asked = 0;
+                void Asked() => asked++;
+                handArea.TakeAllRequested += Asked;
+                try
+                {
+                    var rect = AreaLootArtLayout.ItemRect(inHand, handArea.LootScroll)!.Value;
+                    var button = handArea.ButtonCentreForSelfTest(AreaWindowButton.TakeAll);
+                    handArea.PressAt(new(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f));
+                    Require(handArea.Held?.Entity == inHand.Entity, "the press lifts the body's item");
+                    handArea.MoveAt(button); handArea.PollHeld((long)Time.GetTicksMsec() + 1000); handArea.ReleaseAt(button);
+                    // frames: the deferred action runs at the end of the frame
+                    for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+                finally { handArea.TakeAllRequested -= Asked; }
+                Require(asked == 1 && handArea.Held is null, $"one Take all, nothing in hand ({asked})");
+                Require(session.QueryPcInventory().Select(item => item.Entity).Concat(Listed().Select(item => item.Entity)).Order(StringComparer.Ordinal).SequenceEqual(all), "no item is lost or doubled");
+                GD.Print($"ARC-UI-5614 native-smoke take-all-in-hand PASS item={inHand.Entity}");
+            }
+            else TakeAllFromBody();
             var movedFirst = plain.Where(entity => session.QueryPcInventory().Any(item => item.Entity == entity)).ToArray();
             var leftFirst = Listed().Where(Plain).Select(item => item.Entity).ToArray();
             var grid = session.QueryHeroGrid();
