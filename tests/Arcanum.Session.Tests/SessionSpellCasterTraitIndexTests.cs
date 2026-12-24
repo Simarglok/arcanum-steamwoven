@@ -858,6 +858,31 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         Assert.AreEqual(0, RatTimers(owner).Length, "800 of the 10000 the sheet's strength 20 carries is level 0, of the recruit's 1000 level 5");
     }
 
+    /// <summary>ARC-COMBAT-5591 (one getter, 0x4B0490): a spell reads a levelled follower's level, stats, aptitude, dodge and damage values from its saved sheet, not from the recruit.</summary>
+    [TestMethod]
+    public void A_spell_meets_a_levelled_target_by_its_saved_sheet()
+    {
+        var (owner, caster) = Session();
+        using var _ = owner;
+        var rat = new SpellRunObject(Rat, SpellObjectFacts.NpcType);
+        var recruit = caster.Combatant(rat);
+        Assert.AreEqual((1, 10), (caster.Stat(rat, 17), caster.Stat(rat, 1)));
+        var aptitude = caster.Stat(rat, 16)!.Value;
+        // Dexterity 16, intelligence 12, willpower 15, dodge bought four times, five magick points, level 25.
+        int[] basic = [.. new int[12]];
+        basic[(int)Arcanum.Simulation.Skills.Skill.Dodge] = 16;
+        var sheet = new AdvancementSheet(CharacterRace.Human, false, [14, 16, 9, 8, 12, 8, 15, 8], 5, 0, 25, 0, [.. basic], [.. new int[4]], [.. new int[16]], [.. new int[8]], 0, 0, 0, 0);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetAutoLevelScheme(owner.Version, SessionSchemeTarget.ForNpc(new(Rat, sheet, 0)), 5).Disposition);
+        Assert.AreEqual((25, 14, 16, 12, 15), (caster.Stat(rat, 17), caster.Stat(rat, 0), caster.Stat(rat, 1), caster.Stat(rat, 4), caster.Stat(rat, 6)));
+        Assert.AreEqual(AutoLevelRules.DerivedStat(sheet, AdvancementModifiers.None, CharacterStat.MagickTechAptitude), caster.Stat(rat, 16));
+        Assert.AreNotEqual(aptitude, caster.Stat(rat, 16), "the bought magick points move the aptitude");
+        var levelled = caster.Combatant(rat);
+        Assert.AreEqual(owner.QueryNpcSkills(new SessionNpcAdvancement(Rat, sheet, 0), AdvancementModifiers.None)[Arcanum.Simulation.Skills.Skill.Dodge].Level, levelled.DodgeLevel);
+        Assert.IsTrue(levelled.DodgeLevel > recruit.DodgeLevel, $"dodge {recruit.DodgeLevel} to {levelled.DodgeLevel}");
+        Assert.AreEqual((25, 14), (levelled.Level, levelled.Strength));
+        Assert.IsTrue(levelled.DamageBonus > recruit.DamageBonus);
+    }
+
     [TestMethod]
     public void A_world_without_the_stored_stats_lets_the_npcs_timer_end_after_one_drain()
     {
