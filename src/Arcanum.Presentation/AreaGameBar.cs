@@ -440,7 +440,7 @@ public static class AreaInterfaceArt
             if (count <= 0 || count > limits.MaxFrames) return new(number, AreaInterfaceArtStatus.LimitExceeded, name, [], $"{path} {count} frames");
             var frames = new List<AreaInterfaceFrame>(count);
             var identity = Arcanum.Data.Hd.HdInterfaceKey.Identity(name, bytes);
-            // ARC-UI-5252 (SWI-RUN-3): an art whose pack frame shows another symbol asks the pack nothing and draws its original frame.
+            // ARC-UI-5252 (SWI-RUN-3): an art whose pack frame adds shapes the original does not show asks the pack nothing and draws its original frame.
             var original = HdOriginalFrameArts.Contains(name);
             long total = 0;
             for (var i = 0; i < count; i++)

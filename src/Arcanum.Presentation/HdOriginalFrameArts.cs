@@ -3,7 +3,7 @@ using Arcanum.Data.Hd;
 namespace Arcanum.Presentation;
 
 /// <summary>
-/// ARC-UI-5252 (SWI-RUN-3): the interface arts whose HD pack frame does not show the original's symbol. With no kit part such an art falls back straight to its
+/// ARC-UI-5252 (SWI-RUN-3): the interface arts whose HD pack frame redraws the symbol with shapes the original does not show. With no kit part such an art falls back straight to its
 /// original frame: <see cref="AreaInterfaceArt"/> gives its frames no HD pack question, so no drawing path can bind the pack's redraw. Nothing draws these arts
 /// today (census status <c>unused</c>); the rule waits for a future reader. Godot-free.
 /// </summary>
