@@ -998,6 +998,9 @@ def _second_blocker(mine: dict[str, Any], running: Sequence[dict[str, Any]], ahe
     starts at once, as it would without it. `ahead` holds every other waiting run (LAST)."""
     godot = [ticket for ticket in running if ticket["kind"] in GODOT_KINDS]
     waiting = [ticket for ticket in ahead if ticket["kind"] in GODOT_KINDS]
+    # an export or solo run that waits holds it back when it would hold back this step queued the ordinary way (the first step passes
+    # the others too, ARC-DEV-390)
+    waiting = [ticket for ticket in waiting if lane_of(ticket) not in EXCLUSIVE_LANES or _key(ticket) < _key({**mine, "priority": NORMAL})]
     for ticket in [*godot, *waiting]:
         if lane_of(ticket) in EXCLUSIVE_LANES or shares_project(mine, ticket):
             return ticket
@@ -1228,6 +1231,12 @@ def _enqueue(kind: str, label: str, command: Sequence[str], priority: int, timeo
         finally:
             signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
     return fd, path, ticket
+
+
+def heavy_wanted() -> bool:
+    """Whether a run of the heavy lane runs or waits now, so another one would have to wait."""
+    with _QueueLock():
+        return any(ticket["kind"] in GODOT_KINDS and nature_of(ticket) == HEAVY for _, ticket in tickets(prune=False))
 
 
 def _is_second(ticket: dict[str, Any], live: Sequence[dict[str, Any]]) -> bool:

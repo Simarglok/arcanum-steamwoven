@@ -1059,13 +1059,19 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
     return stopped[0] if stopped else (1 if failed or skipped else 0)
 
 
-def next_step(waiting: Sequence[tuple[int, Step]], hand: int) -> tuple[int, Step]:
+def next_step(waiting: Sequence[tuple[int, Step]], hand: int, heavy_wanted: Callable[[], bool] = lambda: False) -> tuple[int, Step]:
     """The step a hand of a two-step run takes: the longest one. The queue runs one heavy step at a time and never a heavy one as
-    the second (run_queue._second_blocker), so hand 0 takes the heavy ones first and hand 1 leaves them until nothing else is left."""
-    def key(item: tuple[int, Step]) -> tuple[bool, float, int]:
-        seconds = item[1].estimate or 0.0
-        return (seconds > run_queue.HEAVY_SECONDS) != (hand == 0), -seconds, item[0]
-    return min(waiting, key=key)
+    the second (run_queue._second_blocker), so hand 0 takes the heavy ones first and hand 1 leaves them until nothing else is left.
+    While another checkout uses the heavy lane, hand 0 takes short steps too, as long as enough of them stay to run beside the heavy
+    ones: more than twice their declared seconds, as short steps end in about half of what they declare."""
+    def seconds(item: tuple[int, Step]) -> float:
+        return item[1].estimate or 0.0
+    heavy = [item for item in waiting if seconds(item) > run_queue.HEAVY_SECONDS]
+    short = [item for item in waiting if seconds(item) <= run_queue.HEAVY_SECONDS]
+    first = heavy if hand == 0 else short
+    if hand == 0 and heavy and sum(map(seconds, short)) > 2 * sum(map(seconds, heavy)) and heavy_wanted():
+        first = short
+    return min(first or waiting, key=lambda item: (-seconds(item), item[0]))
 
 
 def run_two(pair: smoke_pair.Pair, waiting: list[tuple[int, Step]], finish: Callable[[int, Step], bool]) -> None:
@@ -1079,7 +1085,7 @@ def run_two(pair: smoke_pair.Pair, waiting: list[tuple[int, Step]], finish: Call
             with lock:
                 if not waiting:
                     return
-                item = next_step(waiting, hand)
+                item = next_step(waiting, hand, run_queue.heavy_wanted)
                 waiting.remove(item)
             if not finish(*item):
                 with lock:

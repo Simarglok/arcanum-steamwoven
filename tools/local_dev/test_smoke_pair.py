@@ -89,6 +89,9 @@ class SecondStepTests(QueueCase):
         self.assertEqual(self.waits_for(second, first, run(4, "b", LONG)), 4)
         self.assertEqual(self.waits_for(second, first, run(4, "b", kind="export")), 4)
         self.assertEqual(self.waits_for(second, first, run(4, "b", kind="solo")), 4)
+        # an export that lets this checkout's next step pass (it arrived shortly before and is long) lets the second step pass too
+        self.assertIsNone(self.waits_for(second, first, run(4, "b", 300.0, kind="export")))
+        self.assertEqual(self.waits_for(second, first, run(4, "b", 300.0, kind="export", priority=run_queue.FRONT)), 4)
         # a run that could not start anyway (the heavy place is taken, its own checkout runs) holds nothing back
         self.assertIsNone(self.waits_for(second, first, run(2, "b", LONG, started=True), run(4, "c", LONG)))
         self.assertIsNone(self.waits_for(second, first, run(2, "b", started=True), run(4, "b")))
@@ -199,6 +202,11 @@ class OrderTests(unittest.TestCase):
             taken.append(item[1].name)
         self.assertEqual(taken, ["alone", "a", "slides", "b", "c"])
         self.assertEqual(smoke.next_step([(0, self.step("alone", 125))], 1)[1].name, "alone")
+
+    def test_while_the_heavy_lane_is_in_use_the_first_hand_takes_short_steps_as_long_as_enough_stay(self) -> None:
+        steps = [self.step("alone", 125), *(self.step(f"s{n}", 60 + n) for n in range(5))]
+        for count, wanted, name in ((5, True, "s4"), (5, False, "alone"), (4, True, "alone"), (0, True, "alone")):
+            self.assertEqual(smoke.next_step(list(enumerate(steps[:count + 1])), 0, lambda wanted=wanted: wanted)[1].name, name)
 
     def test_only_a_plain_pr_run_has_two_steps(self) -> None:
         parser = argparse.ArgumentParser()

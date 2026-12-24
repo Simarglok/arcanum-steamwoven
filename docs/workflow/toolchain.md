@@ -1137,12 +1137,12 @@ name in front (`[stages-main] FAIL ...`), and the summary keeps the plan's order
   | captures | only where `--env` names a file, so a run with `--env` goes one step at a time |
 
 - **The Mac's limit is the same.** The second step takes a place that is free, never one more: at most the short lanes plus one
-  heavy run ([Godot lanes](#godot-lanes-arc-dev-400)). `solo`, `export` and the playing mode hold it like any window run, and it
-  also waits for a `solo` or `export` run that is queued later.
+  heavy run ([Godot lanes](#godot-lanes-arc-dev-400)). `solo`, `export` and the playing mode hold it like any window run: it
+  waits for a running one, and for a waiting one that would hold back the checkout's next ordinary step.
 - **Other checkouts first.** A waiting second step stands behind every other run. It starts only when no other Godot run could
   start instead, no second step runs anywhere on the Mac, and one more place stays free after it (3 short lanes: at most two
   runs go on when it starts). So the next run that arrives starts at once. A run declared over `HEAVY_SECONDS` never
-  starts as a second step. With three short lanes, two full sets and a single step therefore start as they would without second
+  starts as a second step; while another checkout uses the heavy lane, the smoke runs short steps first and its long ones after. With three short lanes, two full sets and a single step therefore start as they would without second
   steps; only when all four places are wanted does the last run wait, for the rest of one short step.
 - **Mechanics.** The two tickets carry the same `pair`; the later one is `second` with priority `LAST`. When the first step ends
   before the second has started, the waiting one becomes the first and counts as queued at that moment (its `waited` starts there).
