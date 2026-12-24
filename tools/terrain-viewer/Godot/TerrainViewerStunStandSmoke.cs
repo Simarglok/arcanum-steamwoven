@@ -69,8 +69,8 @@ public partial class ViewerToolsApp
             var hero = HeroPoolPlace()!.Value.Cell;
             made = session.CreateObject(session.Version, SessionCreatedKind.Critter, LizardMan, new SessionMapId(CurrentAreaMap), new CellCoord(hero.X + 3, hero.Y)).Object;
             Require(made is not null, "the session created a lizard man");
-            // Stunned as soon as the host holds it, so it attacks nobody of a map other stages share.
-            for (var i = 0; i < 6 && !AreaAiHostNow()!.Scene.Npcs.Any(n => n.Entity == made!.Entity); i++) await Settle(1);
+            // Stunned as soon as its body is there, so it attacks nobody of a map other stages share.
+            for (var i = 0; i < 10 && !NoStunnedArt(made!.Entity); i++) await Settle(1);
             var npc = AreaAiHostNow()!.Scene.Npcs.FirstOrDefault(n => n.Entity == made!.Entity);
             Require(npc is not null && NoStunnedArt(npc.Entity), "the AI host holds the lizard man, whose body has no stunned ART and a stand with several frames");
             host = AreaAiHostNow()!;
