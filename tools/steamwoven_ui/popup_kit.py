@@ -2,7 +2,7 @@
 """ARC-UI-3278 (batch B-HARDWARE, slice 4): the pop-up panel bases and their frames as kit parts, PACK-FIRST (owner rule 2026-11-25, no Codex): the 410 x 107 "Rot" family
 (arts 7 200 274 288 290 291 354 564 642 842) and the framed panels (822 DialogueBox, 298 MultiMove_Base, 826 FollwerComandMenu, 292 Fate_Base, 565 Sleep_Base, 328 MenuPlaque): 16 arts, one master each (the art's whole
 rectangle at the kit's 3.6 scale; art 128 is unused and no part, #3307). An art with a frame of its own in the old HD pack is that frame resampled plus an analytic alpha (`pack_master`, 12 arts); an art whose frame the pack
-does not hold in a fitting form is COMPOSED from other pack frames (`compose_frame`, 4 arts: 291, 354, 642, 826). The rule build (`render`) is no kit part any more, it only makes the composite's alternative.
+does not hold in a fitting form is COMPOSED from other pack frames (`compose_frame`, 4 arts: 291, 354, 642, 826). ARC-UI-3279 adds the option control's plates (671, 688, `optionminibackground`). The rule build (`render`) is no kit part any more, it only makes the composite's alternative.
 
     python3 -B tools/steamwoven_ui/popup_kit.py plan
     python3 -B tools/steamwoven_ui/popup_kit.py build [--only ID,...] [--dry-run] [--pack DIR] [--alt-dir DIR] [--frames DIR] [--local-root DIR]   (the masters, their records; --alt-dir: the rule build of the arts, for the composite)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import tempfile
 import types
 import unittest
@@ -30,17 +31,17 @@ def synthetic(w: int = 40, h: int = 24) -> pngio.Image:
 class PopupKitTests(unittest.TestCase):
     def test_every_spec_has_a_manifest_row_of_a_grid_size(self):
         rows = {r["id"]: r for r in json.loads(popup_kit.MANIFEST.read_text(encoding="utf-8"))["parts"]}
-        self.assertEqual(len(popup_kit.SPECS), 16)         # 128 is unused: no part (#3307)
+        self.assertEqual(len(popup_kit.SPECS), 19)         # 128 is unused: no part (#3307); the three option plates of #3279
         for spec in popup_kit.SPECS:
             row = rows[spec.ident]
-            self.assertEqual(row["source_arts"], [spec.art])
+            self.assertEqual(row["source_arts"], ["file:optionminibackground" if spec.art == "x" else spec.art])
             self.assertEqual(row["status"], "master")
             self.assertEqual(row["provenance"], popup_kit.provenance_of(spec.ident))
             self.assertTrue(all(side % popup_kit.GRID == 0 for side in row["size"]), spec.ident)
 
     def test_pack_first_where_a_frame_exists(self):
         by = popup_kit.BY_ID
-        self.assertEqual(sorted(s.art for s in popup_kit.SPECS if not s.pack), ["291", "354", "642", "826"])
+        self.assertEqual(sorted(s.art for s in popup_kit.SPECS if not s.pack), ["291", "354", "642", "671", "688", "826"])
         self.assertTrue(all(s.compose for s in popup_kit.SPECS if not s.pack), "an art without a frame of its own is composed from pack frames")
         self.assertEqual(popup_kit.provenance_of("hardware.mess_rot"), "pack:popup_kit:hardware.mess_rot")
         self.assertEqual(popup_kit.provenance_of("hardware.broadcast_rot"), "pack:popup_kit:hardware.broadcast_rot")
@@ -133,6 +134,36 @@ class PopupKitTests(unittest.TestCase):
         self.assertEqual(image.pixel(36, 33)[:3], (30, 30, 32), "a fill box takes its flat colour")
         self.assertIn("window_tone", extra)
 
+    def test_the_option_plates_lose_the_rings_and_keep_the_rest(self):
+        pack_plate, plain, ring = (90, 70, 40, 255), (30, 30, 34, 255), (250, 200, 90)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "interface" / "menus" / "panels"
+            folder.mkdir(parents=True)
+            plate = pngio.Image.blank(852, 224, pack_plate)
+            for y in range(224):
+                for x in range(852):
+                    for cx in (popup_kit.RING_L, popup_kit.RING_R):           # the painted ring: 15.4 wide, 15.9 high (half axes), 1.6 thick
+                        dx, dy = (x + 0.5) / 4 - cx, (y + 0.5) / 4 - popup_kit.RING_Y
+                        if math.hypot(dx / 15.4, dy / 15.9) <= 1.0 and math.hypot(dx / 13.8, dy / 14.3) >= 1.0:
+                            plate.data[(y * 852 + x) * 4:(y * 852 + x) * 4 + 3] = bytes(ring)
+            pngio.write(folder / "optionslider-f000.png", plate)
+            pngio.write(folder / "optionminibackground-f000.png", pngio.Image.blank(852, 224, plain))
+            spec = popup_kit.BY_ID["hardware.optionslider"]
+            original = pngio.Image.blank(213, 56, (60, 50, 40, 255))
+            frame = popup_kit.compose_frame(spec, root, original)
+            left = [(x, y) for y in range(224) for x in range(852) if frame.pixel(x, y)[0] > 100]
+            self.assertEqual(left, [], "no pixel of the painted rings is left")
+            self.assertEqual(frame.pixel(82, 143)[:3], plain[:3], "the plain plate's machinery stands where the ring was")
+            for x, y in ((150, 143), (400, 140), (706, 143), (400, 20), (848, 100)):
+                self.assertEqual(frame.pixel(x, y), pack_plate, f"the fittings, the field and the frame stay the pack's: {(x, y)}")
+            before = bytes(frame.data)
+            master, extra = popup_kit.pack_master(spec, frame, original, (768, 204), [200.0, 160.0, 90.0])
+            self.assertEqual(bytes(frame.data), before)
+            self.assertNotIn("brass_gain", extra, "the plate keeps the pack's colours")
+            self.assertEqual(master.pixel(384, 20)[:3], pack_plate[:3])
+            self.assertEqual(popup_kit.gates(spec, master, (768, 204), original, rule_build=False), [])
+
     def test_sample_and_compose_a_frame_from_pieces(self):
         img = pngio.Image.blank(8, 8, (0, 0, 0, 255))
         for y in range(8):
@@ -202,8 +233,8 @@ class PopupKitTests(unittest.TestCase):
         self.assertEqual(img.pixel(3, 0)[:3], (200, 180, 90), "a bright pixel stays")
 
     def test_the_arts_of_the_issue_less_the_unused_128(self):
-        self.assertEqual(sorted(int(s.art) for s in popup_kit.SPECS),
-                         sorted([7, 200, 274, 288, 290, 291, 354, 564, 642, 842, 822, 298, 826, 292, 565, 328]))
+        self.assertEqual(sorted(int(s.art) for s in popup_kit.SPECS if s.art != "x"),
+                         sorted([7, 200, 274, 288, 290, 291, 354, 564, 642, 842, 822, 298, 826, 292, 565, 328, 671, 688]))
 
     def test_classes(self):
         c = popup_kit.classify
@@ -288,7 +319,7 @@ class PopupKitTests(unittest.TestCase):
     def test_coverage_and_notes(self):
         self.assertEqual(set(popup_kit.coverage()), {s.ident for s in popup_kit.SPECS})
         for spec in popup_kit.SPECS:
-            self.assertIn("ARC-UI-3278", popup_kit.note_of(spec.ident))
+            self.assertIn(spec.task, popup_kit.note_of(spec.ident))
 
 
 if __name__ == "__main__":
