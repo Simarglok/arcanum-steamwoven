@@ -1978,6 +1978,14 @@ Known difference: in a short list a held scroll track of the original flips back
 | 4 | On the character sheet's auto-level page press a scheme. | The scheme at the top changes when the button goes down, not when it comes up. | open |
 | 5 | Move a stack of gold and hold the small up button of the quantity box. | The count goes up by one at once and by about four each second; it stops at 0 and at the whole stack, with the click going on. | open |
 
+## ARC-UI-5389 — the plain hexed icon from the kit (2026-12-24)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With the HD interface on, hold an identified cursed (hexed) item that is neither armour nor a sword, axe, bow or other weapon with an icon of its own, whose picture is larger than a hotkey slot, and point at it in the inventory. | The message window shows the bare pentagram on parchment, whole, as the accepted redraw. | open |
+| 2 | Put the same item on a hotkey slot. | The slot shows the top-left quarter of the same picture. | open |
+| 3 | Get a curse (its message appears at the bottom). | The message has the same pentagram picture on its left. | open |
+
 ## ARC-UI-4574 — the skill group buttons in their sockets (2026-12-24)
 
 The four round buttons at the top of the sheet's Skills page (combat, thieving, social, technological) stood 0.18 to 0.25 units up and left of the middle of their black sockets; they now stand in the middle (issue #4574).

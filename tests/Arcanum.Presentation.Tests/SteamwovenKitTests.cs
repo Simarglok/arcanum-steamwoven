@@ -740,12 +740,14 @@ public sealed class SteamwovenKitTests
     {
         // ARC-UI-5230 (#3311): the Fate toggle (two frames, no hover row) and the End Turn button (idle, hover, pressed); no window of the game draws the choose scrolls 320, 324 and 325, so they have no face.
         var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
-        // ARC-UI-5253 (#3306): the seven hexed icons (one look) and the inventory's stat buttons 676 and 677; the original draws the trap button 289 nowhere, so it has no face.
-        int[] icons = [791, 792, 793, 794, 795, 796, 797];
+        // ARC-UI-5253 (#3306), ARC-UI-5389: the eight hexed icons (one look) and the inventory's stat buttons 676 and 677; the original draws the trap button 289 nowhere, so it has no face.
+        int[] icons = [440, 791, 792, 793, 794, 795, 796, 797];
         // ARC-UI-5368 (#3205): the parchment boxes, an art (and a part) for each state.
         int[] boxes = [224, 225, 348, 342, 343, 347, 345, 344, 346];
         CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).Concat(boxes).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(289));
+        // ARC-UI-5389: the plain hexed icon is a curse's message icon as well.
+        Assert.AreEqual("picture.hexedicon", SteamwovenKitTable.FlatFaces[AreaMessageLayout.Icon(AreaMessageKind.Curse)].Part);
         CollectionAssert.AreEqual(new[] { "plate.totalattack", "plate.totaldefens" }, Arcanum.World.AreaStatHotSpots.ArtNumbers.Select(art => SteamwovenKitTable.FlatFaces[art].Part).ToArray());
         foreach (var id in new[] { "plate.totalattack_hover", "plate.totaldefens_hover" }) Assert.IsTrue(parts.ContainsKey(id), id);
         foreach (var (art, spec) in SteamwovenKitTable.FlatFaces)
