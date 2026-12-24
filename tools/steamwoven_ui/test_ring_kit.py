@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import math
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -491,9 +492,10 @@ class CommandTests(unittest.TestCase):
 
 
 class SheetTests(unittest.TestCase):
-    def test_no_sheet_draws_or_names_a_shadow_under_a_socket_dome(self):
-        """ARC-UI-3399: the owner composite and the actual-size strip cast the shadow under the ringed buttons only, as the viewer does (#3347), and the labels say so."""
-        only = ("tiny_butt", "mmb_note", "mpcycleleftbutton")                       # a ring, a marker dome and a wedge dome
+    def test_no_sheet_draws_or_names_a_shadow_under_a_part_in_a_socket(self):
+        """ARC-UI-3399, ARC-UI-5594: the owner composite and the actual-size strip cast the shadow under the ringed buttons outside a socket only, as the viewer does (#3321, #3347), and the labels say so."""
+        signs = ("char_minus", "char_plus", "char_htftminus", "char_htftplus")      # 23, 24, 770, 771: in the character sheet's sockets
+        only = ("tiny_butt", "mmb_note", "mpcycleleftbutton", *signs)               # a ring, a marker dome, a wedge dome and the plus and minus
         casts, texts = [], []
 
         def staged(picture, ring, shadow):
@@ -524,21 +526,28 @@ class SheetTests(unittest.TestCase):
                 count = states or len(ring.states)
                 self.assertEqual(len(shadows), 2 * count, (name, button))            # the original and the new face of every state
                 cast = [shadow for shadow in shadows if shadow is not None]
-                self.assertEqual(cast, [] if ring.socket_dome else [rk.shadow_of(ring.circle)] * count, (name, button))
+                self.assertEqual(cast, [rk.shadow_of(ring.circle)] * count if button == "tiny_butt" else [], (name, button))
         rows = {text.split("\n")[0]: text.split("\n")[-1] for text in texts if "\nart " in text}
-        self.assertEqual(rows, {"tiny_butt": "new: shadow", "mmb_note": "new: no shadow", "mpcycleleftbutton": "new: no shadow"})
+        self.assertEqual(rows, {"tiny_butt": "new: shadow", "mmb_note": "new: no shadow", "mpcycleleftbutton": "new: no shadow", **dict.fromkeys(signs, "new: no shadow")})
         self.assertFalse([text for text in texts if "shadow" in text and "\nart " not in text])   # no heading claims one for all
 
     def test_the_sheets_leave_out_the_shadow_of_the_viewers_socket_domes(self):
+        """Every art of the sheets against the viewer's rule (`AreaKitRoundPartsLayer.Show`): a shadow for an art of the `AreaKitRoundParts` table that is neither a socket dome nor `Shadowless`."""
         source = sk.ROUND_PARTS_SOURCE.read_text(encoding="utf-8")
         self.assertIn("IsSocketDome(int art) => art is >= 145 and <= 148 or 757 or 758;", source)
-        self.assertEqual({ring.art for ring in rk.RINGS if rk.sheet_shadow(ring) is None}, {145, 146, 147, 148, 757, 758})
+        domes = {145, 146, 147, 148, 757, 758}
+        table = {int(art): row for art, row in re.findall(r"^ *\[(\d+)\] = new(.*)$", source, re.MULTILINE)}
+        for ring in rk.RINGS:
+            row = table.get(ring.art)
+            if row is not None:
+                self.assertRegex(row, r"^\(\d+, \d+, [0-9.]+f, [0-9.]+f, [0-9.]+f\),$", ring.name)   # the five numbers only: neither Uncut nor Shadowless
+            self.assertEqual(rk.sheet_shadow(ring) is not None, row is not None and ring.art not in domes, ring.name)
+        self.assertEqual({ring.art for ring in rk.RINGS if rk.sheet_shadow(ring) is None}, domes | {23, 24, 770, 771})
 
 
 class ViewerTableTests(unittest.TestCase):
     def test_the_viewers_ringed_buttons_are_this_tools_arts_with_their_circles(self):
         """ARC-UI-3347: `SteamwovenKitTable.RingFaces` names the plate of each ringed button outside the sheet's sockets, and `AreaKitRoundParts` holds its circle, as this tool's table does."""
-        import re
         source = (sk.HERE.parents[1] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
         block = source[source.index("RingFaces { get; }"):]
         block = block[:block.index("};")]
