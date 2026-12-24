@@ -8,7 +8,7 @@ public sealed partial class AreaAiHost
 {
     /// <summary>
     /// The push of <paramref name="id"/> was interrupted on <paramref name="tile"/>, <paramref name="offset"/> pixels off its centre: neither goal has an end node, so the body keeps that offset until an end node, a walk or a
-    /// relocation writes 0, 0. Nothing for a body that no longer stands on that tile (it was moved on since). ARC-RENDER-5593: the hero's body keeps it the same way (0x42FA50 has no test for a player character).
+    /// relocation writes 0, 0. Nothing for a body that no longer stands on that tile (it was moved on since). ARC-RENDER-5593: the hero's body keeps it the same way (the tick has no test for a player character).
     /// </summary>
     public void PushInterrupted(string id, CellCoord tile, (int X, int Y) offset)
     {

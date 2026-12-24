@@ -179,6 +179,7 @@ public partial class ViewerToolsApp
                 if (at != host.Tile(pc) && !host.Scene.HeroPush!.Slide(at)) { tried += $" {at} not reached"; continue; }
                 if (!KnockbackHost().Start(pc, new CellCoord(at.X + dx, at.Y + dy))) { tried += $" ({dx},{dy}) refused"; continue; }
                 tried += $" ({dx},{dy}) started";
+                // frames: a slide is at most eight ticks of 35 ms on the smoke clock, which each frame moves by 50 ms.
                 for (var i = 0; i < 40 && KnockbackHost().Owns(pc); i++)
                 {
                     if (KnockbackHost().Active.First(p => p.Target == pc) is { Path.Count: > 0, Flight: { } flight } && KnockbackRules.TileOffset(flight) is var sample && Math.Abs(sample.X) + Math.Abs(sample.Y) >= 20)
@@ -201,6 +202,7 @@ public partial class ViewerToolsApp
             Require((_readyActorInput!.InstanceOffsetX, _readyActorInput.InstanceOffsetY) == (offset.X, offset.Y), "the light and the order read another offset than the body's");
             await Shot("offset");
             var frames = 0;
+            // frames: the stun plays its frames out on the smoke clock, which each frame moves by 50 ms.
             for (; frames < 400 && session.QueryGoals().RunsOf(pc).Any(r => r.Bottom.Goal == Arcanum.Simulation.Goals.GoalType.AnimateStunned); frames++)
             {
                 Require(_worldActor.Rest == offset, "the offset was dropped while the stun plays");
@@ -211,7 +213,7 @@ public partial class ViewerToolsApp
             Require((drawn.AnchorX - _readyActor!.AnchorX, drawn.AnchorY - _readyActor.AnchorY) == ((long)offset.X, (long)offset.Y), $"the body was drawn at {drawn.AnchorX},{drawn.AnchorY}, its centre is {_readyActor.AnchorX},{_readyActor.AnchorY}");
             Require(anchor.X == WorldAnchor.X && anchor.Y == WorldAnchor.Y, "the camera's anchor followed the offset");
             await Shot("centre");
-            GD.Print(Name + $"PASS {_readyMapName} offset={offset} cell={cell} stunFrames={frames}");
+            GD.Print("ARC-RENDER-5593 native-smoke interrupted-hero-push PASS " + $"{_readyMapName} offset={offset} cell={cell} stunFrames={frames}");
         }
         finally
         {
