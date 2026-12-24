@@ -54,8 +54,8 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
     private (object? World, AreaChart? Chart, IReadOnlySet<CellCoord> Cells) _piecesStamp = (null, null, new HashSet<CellCoord>());
 
     /// <summary>The PC's live overlay: the companions' (which moves the removed objects too), or with no companions the removed objects alone
-    /// (null when there are none), with the AI host's movers and the switched-on NPCs laid over it.</summary>
-    public AreaOccupancy? Pc() => WithPieces(WithSwitchedOn(WithAiMovers(CompanionPc())));
+    /// (null when there are none), with the AI host's movers, the switched-on NPCs and the created critters that have not moved laid over it.</summary>
+    public AreaOccupancy? Pc() => WithPieces(WithCreated(WithSwitchedOn(WithAiMovers(CompanionPc()))));
 
     /// <summary>ARC-MAGIC-5460: the world cells of the shown map that created scenery holds against every walk (the same set while no piece came or went).</summary>
     public IReadOnlySet<CellCoord> Pieces() => _pieces.Cells(live.Session, live.Map, live.CreatedPrototypes);
@@ -95,8 +95,8 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
     /// <summary>Whether the AI movers' overlay of the PC is held (the resources probe's check that a full clear dropped it).</summary>
     public bool HoldsMovers => _pcMovers is not null;
 
-    /// <summary>The overlay of a companion's step: the AI host's movers and the switched-on NPCs laid over <paramref name="occupancy"/> (identity without either).</summary>
-    public AreaOccupancy ForCompanion(AreaOccupancy occupancy) => WithPieces(WithSwitchedOn(AiMoversMoved(occupancy)) ?? occupancy)!;
+    /// <summary>The overlay of a companion's step: the AI host's movers, the switched-on NPCs and the created critters that have not moved laid over <paramref name="occupancy"/> (identity without either).</summary>
+    public AreaOccupancy ForCompanion(AreaOccupancy occupancy) => WithPieces(WithCreated(WithSwitchedOn(AiMoversMoved(occupancy))) ?? occupancy)!;
 
     /// <summary>The shown map's objects the session destroyed or switched off (the same set while nothing changed); they block no step.</summary>
     public IReadOnlySet<AreaObjectKey> Removed() =>
@@ -165,7 +165,7 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
         if (_freeMovers is { } known && ReferenceEquals(known.Host, host) && known.Movers == host.Movers.Version && known.Session == session) return known.Free;
         var free = new HashSet<string>(StringComparer.Ordinal);
         foreach (var mover in host.Movers.All)
-            if (host.MoverDead(mover.Entity) || host.Gone(mover.Entity)) free.Add(mover.Entity);
+            if (host.HoldsNoCell(mover.Entity)) free.Add(mover.Entity);
         foreach (var npc in SwitchedOnNpcs())
             if (host.MoverDead(npc.Entity)) free.Add(npc.Entity);
         if (_freeMovers is { } before && ReferenceEquals(before.Host, host) && before.Free.SetEquals(free)) free = before.Free;
@@ -190,4 +190,30 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
         _switchedOnOccupancy[key] = value;
         return value;
     }
+
+    private readonly Dictionary<object, AreaOccupancy> _createdOver = new(ReferenceEqualityComparer.Instance);
+    private (object List, AreaChart Chart, object? Group, CellCoord[] Cells)? _createdStamp;
+
+    /// <summary>ARC-MAGIC-5584: the overlay with the cells of the created critters that have not moved held (<see cref="AreaAiHost.CreatedStanding"/>; the T0 evidence lists no blocker for them), less those of the party, whose cells the group
+    /// holds. A lookup while nothing changed; the cells are read again when that list, the chart or the group changed.</summary>
+    private AreaOccupancy? WithCreated(AreaOccupancy? occupancy)
+    {
+        if (live.Grid is not { } grid || live.Ai?.CreatedStanding() is not { Count: > 0 } list) return occupancy;
+        var group = live.Companions;
+        if (_createdStamp is not { } stamp || !ReferenceEquals(stamp.List, list) || stamp.Chart != grid.Chart || !ReferenceEquals(stamp.Group, group))
+        {
+            _createdOver.Clear();
+            stamp = (list, grid.Chart, group, CreatedCells(list, grid.Chart, group));
+            _createdStamp = stamp;
+        }
+        if (stamp.Cells.Length == 0) return occupancy;
+        if (_createdOver.Count > 64) _createdOver.Clear();
+        var key = (object?)occupancy ?? NoBase;
+        if (_createdOver.TryGetValue(key, out var known)) return known;
+        return _createdOver[key] = (occupancy ?? AreaOccupancy.None).WithHeld(stamp.Cells);
+    }
+
+    // Its own method: a lambda in WithCreated would allocate its closure at every call.
+    private static CellCoord[] CreatedCells(IReadOnlyList<AreaAiNpc> list, AreaChart chart, AreaCompanionGroup? group) =>
+        [.. list.Where(made => group is null || !group.Absent.Contains(made.Row.Key) && !group.Companions.Any(c => c.Entity == made.Entity)).Select(made => chart.ToChart(new(made.Origin.X, made.Origin.Y)))];
 }
