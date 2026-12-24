@@ -1153,7 +1153,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 | `main-menu-options` | 8.4 | `options` | needs the menu of a fresh start and settings nobody saved; closes the menu |
 | `main-menu-death` | 8.2 | `death` | needs the menu of a fresh start; ends in play |
 | `main-menu-slides` | 8.4 | `slides` | the same, and 90 s long |
-| `main-menu-bar` | 7.9 | `bar` | the same, and a known flake (#5542) |
+| `main-menu-bar` | 7.9 | `bar` | the same |
 | `main-menu-perf-menu` | 7.7 | `perf-menu` | measures the process start itself |
 | `town-perf` | 8.7 | `perf` | measures the start and the first opening of each window |
 
@@ -1333,6 +1333,10 @@ neither clear nor accuse a setting.
 [#2997](https://github.com/Simarglok/arcanum-steamwoven/issues/2997). Another faulting thread, or a second failure, is
 not this flake. The remedy is the .NET 10 epic [#3853](https://github.com/Simarglok/arcanum-steamwoven/issues/3853).
 Concurrent collection stays on: switching it off costs frame time (#3414) and is the owner's decision.
+
+**.NET 10 trial (ARC-DEV-3854).** Godot 4.7.2 builds, runs and exports the project with SDK 10, but only `net10.0` targets put the
+repaired runtime into the exported game; an SDK 10 export with `net8.0` targets carries 8.0.34. Runtime 10.0.16 holds both fixes
+named above. What broke, the cost and the recommendation: [feasibility trial](../research/dotnet10-feasibility.md).
 
 ### Command environment (ARC-DEV-041)
 
