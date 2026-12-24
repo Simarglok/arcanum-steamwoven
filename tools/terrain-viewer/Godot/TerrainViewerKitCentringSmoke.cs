@@ -195,6 +195,7 @@ public partial class ViewerToolsApp
         var tag = $"centring pressed {window} {size.X}x{size.Y}";
         Image shot;
         List<(UiElementSource Source, string Label, Rect2 Rect, Vector2 Shift)> kit;
+        // frames: counts presses, not time; each attempt holds by the clock (HoldDownAsync) and waits for the overlay with SmokeWaiting
         for (var attempt = 1; ; attempt++)
         {
             await HoldDownAsync(frames);
