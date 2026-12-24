@@ -1286,7 +1286,9 @@ SDK 10 in the .NET 8 folder would move every older checkout to runtime 10. With 
   conflict in a `packages.lock.json` is resolved by taking either side and running `dotnet restore PROJECT --force-evaluate`.
 - **The way back to .NET 8:** revert the switch commit's changes to `global.json`, `Directory.Build.props`, the project files and the lock files, and
   restore. `sdk.py` then chooses the .NET 8 folder by itself, so that folder stays installed; the oracle receipts need the versions
-  from before the switch too, because the compiler of SDK 10 emits other IL.
+  from before the switch too, because the compiler of SDK 10 emits other IL. The packages follow it
+  ([packaging](packaging.md#the-way-back-to-net-8)).
+- The nightly daily gets no `DOTNET_ROOT` from launchd (only `HOME` and `PATH`) and finds the folder the same way.
 
 ### Runtime faults of the .NET 8 toolchain (ARC-DEV-3134)
 
