@@ -443,7 +443,8 @@ public static class SteamwovenKitTable
     /// </summary>
     public static IReadOnlyList<string> PartsOf(SteamwovenKitWindow window) => window == SteamwovenKitWindow.Character ? [.. CharacterFixtures, .. SheetButtonParts.Keys, SheetTabRing]
         : window == SteamwovenKitWindow.BarterFollower ? [.. FixturesOf(window), CycleRing, .. SlotCoverUnits.Keys]
-        : (window is SteamwovenKitWindow.Inventory or SteamwovenKitWindow.Loot or SteamwovenKitWindow.Barter) ? [.. FixturesOf(window), .. SlotCoverUnits.Keys] : FixturesOf(window);
+        : (window is SteamwovenKitWindow.Inventory or SteamwovenKitWindow.Loot or SteamwovenKitWindow.Barter) ? [.. FixturesOf(window), .. SlotCoverUnits.Keys]
+        : window == SteamwovenKitWindow.WorldMap ? [.. FixturesOf(window), .. MapMarkerUnits.Keys] : FixturesOf(window);
 
     /// <summary>ARC-UI-5480: the kit's covers of the empty worn slots by the art each replaces (241 to 249, kit.json <c>glyph.cvr_*</c>, <c>tools/steamwoven_ui/marker_kit.py</c>). A cover is the silhouette alone, translucent and with no grid and no ground, so the
     /// lines seen in the slot are the doll's own; the old HD pack's covers hold lines of their own, up to 2.5 device pixels off the doll's.</summary>
@@ -460,12 +461,26 @@ public static class SteamwovenKitTable
         ["glyph.cvr_ring1"] = (32, 32), ["glyph.cvr_ring2"] = (32, 32), ["glyph.cvr_shield"] = (95, 127), ["glyph.cvr_weapon"] = (96, 129),
     };
 
+    /// <summary>ARC-UI-3338: the kit's map markers by the art each replaces (kit.json <c>glyph.mm_*</c>, <c>tools/steamwoven_ui/marker_kit.py</c>): the notes' four (141 to 144), the party, area, waypoint and newest-area markers. The second frames (<c>_lit</c>) have no place here: the original draws none.</summary>
+    public static IReadOnlyDictionary<int, string> MapMarkers { get; } = new Dictionary<int, string>
+    {
+        [141] = "glyph.mm_chest", [142] = "glyph.mm_note", [143] = "glyph.mm_ques", [144] = "glyph.mm_skull",
+        [AreaWorldMapArtLayout.PartyArt] = "glyph.mm_cross", [AreaWorldMapArtLayout.AreaArt] = "glyph.mm_loc", [AreaWorldMapArtLayout.WaypointArt] = "glyph.mm_wayp", [AreaWorldMapArtLayout.NewAreaArt] = "glyph.mm_locnew",
+    };
+
+    /// <summary>ARC-UI-3338: the sizes of <see cref="MapMarkers"/> in original units, those of the arts.</summary>
+    public static IReadOnlyDictionary<string, (int Width, int Height)> MapMarkerUnits { get; } = new Dictionary<string, (int, int)>
+    {
+        ["glyph.mm_chest"] = (16, 18), ["glyph.mm_note"] = (13, 17), ["glyph.mm_ques"] = (11, 14), ["glyph.mm_skull"] = (19, 18),
+        ["glyph.mm_cross"] = (11, 11), ["glyph.mm_loc"] = (9, 9), ["glyph.mm_wayp"] = (9, 9), ["glyph.mm_locnew"] = (11, 11),
+    };
+
     /// <summary>Whether a window keeps its old art whole when one of <see cref="PartsOf"/> is missing (the others draw a plain stand-in for a missing fixture).</summary>
     public static bool NeedsEveryPart(SteamwovenKitWindow window) => window == SteamwovenKitWindow.Character;
 
     /// <summary>The size in original units of a part of <see cref="PartsOf"/>, or null for an unknown id.</summary>
     public static (int Width, int Height)? PartUnits(string id) =>
-        FixtureUnits.TryGetValue(id, out var units) ? units : SlotCoverUnits.TryGetValue(id, out var slot) ? slot : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : id == SheetTabRing ? (SheetTabRingWidth, SheetTabRingHeight) : id == CycleRing ? (CycleRingUnits, CycleRingUnits) : SchematicRecordIds.Contains(id) ? SchematicRecordUnits : null;
+        FixtureUnits.TryGetValue(id, out var units) ? units : SlotCoverUnits.TryGetValue(id, out var slot) ? slot : MapMarkerUnits.TryGetValue(id, out var marker) ? marker : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : id == SheetTabRing ? (SheetTabRingWidth, SheetTabRingHeight) : id == CycleRing ? (CycleRingUnits, CycleRingUnits) : SchematicRecordIds.Contains(id) ? SchematicRecordUnits : null;
 
     private static readonly HashSet<string> SchematicRecordIds = [.. SchematicRecords.Values];
 

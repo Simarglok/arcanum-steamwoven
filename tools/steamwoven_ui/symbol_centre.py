@@ -34,6 +34,8 @@ TAB_STAND = (tab_render_check.SOCKET_SHIFT[0] + tab_render_check.GLYPH_SHIFT[0],
 NOT_DRAWN = "(layer)"
 # The covers of the doll's empty slots (ARC-UI-5480, `SteamwovenKitTable.SlotCovers`): whole redrawn silhouettes over the background, no symbol over a face.
 SLOT_COVERS = frozenset(f"glyph.cvr_{name}" for name in ("helmet", "boot", "gauntlet", "armor", "medalion", "ring1", "ring2", "shield", "weapon"))
+# The world map's markers (ARC-UI-3338, `SteamwovenKitTable.MapMarkers`): whole redrawn pictures that move with the map; their places are asked by the kit smoke.
+MAP_MARKERS = frozenset(f"glyph.mm_{name}" for name in ("chest", "note", "ques", "skull", "cross", "loc", "wayp", "locnew"))
 
 
 class SymbolError(ValueError):
@@ -256,7 +258,7 @@ def rows(captures: list[dict], kit_root: Path, frames: Path, table: dict[str, Sy
         used = set()
         for element in capture["kit"]:
             glyph = element["label"]
-            if not glyph.startswith("glyph.") or glyph in SLOT_COVERS:
+            if not glyph.startswith("glyph.") or glyph in SLOT_COVERS or glyph in MAP_MARKERS:
                 continue
             symbol = table.get(glyph)
             if symbol is None:
