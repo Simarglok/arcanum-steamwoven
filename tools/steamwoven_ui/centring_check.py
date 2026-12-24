@@ -178,6 +178,21 @@ def measured_parts() -> dict[str, socket_check.Socketed]:
     return {part.name: part for part in [*socket_check.socketed(), *light_plates()]}
 
 
+def expected_parts(window: str) -> tuple[str, ...]:
+    """ARC-UI-4263: the parts a window is captured for. They are named because a part drawn neither over the kit nor without it (a light that did not light, a button that did not appear) leaves no trace in the capture."""
+    if window == "barter-follower":
+        return tuple(CYCLE_SIDES.values())
+    if window == "sheet-skills":
+        return tuple(f"glyph.{part.removeprefix('plate.')}" for part in sorted(TAB_PLATES))
+    mode, _, face = window.removeprefix("bar-").partition("-")
+    if not window.startswith("bar-") or mode not in ("idle", "lit"):
+        return ()
+    shown = [b for b in button_kit.BUTTONS if b.name != ("wmap_but" if face == "town" else "tmap_but")]
+    lit = mode == "lit"
+    return (*(f"state.{b.on_name}" if lit else f"plate.{b.name}" for b in shown), *(f"glyph.{b.name}{'_lit' if lit else ''}" for b in shown),
+            *(f"glyph.{name}" for name in ("combat_button", "schematics_button", "skills_button", "spells_button")))
+
+
 def _rect(element: dict) -> Rect:
     rect = Rect(float(element["x"]), float(element["y"]), float(element["w"]), float(element["h"]))
     if rect.w <= 0 or rect.h <= 0:
@@ -562,6 +577,10 @@ def rows_of(capture: dict, kit_root: Path, parts: dict[str, socket_check.Sockete
                 keep(Row(window, part.name, state, size, None, None, "the face has no visible pixel"))
             else:
                 keep(Row(window, part.name, state, size, *found))
+    drawn_names = {part.name for part, _ in drawn.values()}
+    for name in expected_parts(window):
+        if name in parts and name not in drawn_names:
+            keep(Row(window, name, "missing", size, None, None, "the window is captured for it, but the kit does not draw it there"))
     # The other way round: a socketed art drawn with no kit where no kit part stood for it over the kit would leave the part out of the table.
     by_art = {CORNER_REFERENCE.get(part.art, (part.art,))[0]: part for part in sorted(parts.values(), key=lambda p: p.art in CORNER_REFERENCE, reverse=True)}
     for element in capture["art"]:

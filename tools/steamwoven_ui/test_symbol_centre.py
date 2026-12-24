@@ -14,7 +14,7 @@ try:
 except ImportError:  # the system python has neither
     np = None
 
-from tools.steamwoven_ui import button_kit, centring_check
+from tools.steamwoven_ui import button_kit, centring_check, pngio
 
 UNITS, MASTER = button_kit.UNITS, button_kit.MASTER
 OLIVE = (52, 48, 20)
@@ -69,8 +69,20 @@ class SymbolCentreTests(unittest.TestCase):
         self.glyph = f"glyph.{self.button.name}"
 
     def layers(self, shift=(0.0, 0.0), step_shift=None, seed=0):
-        save(self.root / "baked" / "x1" / f"{self.glyph}.png", layer_of(*painted(seed), shift))
-        save(self.root / "baked" / "x2-3" / f"{self.glyph}.png", layer_of(*painted(seed), step_shift or shift, 80))
+        """The layer the rule makes of made-up symbol `seed`, moved by `shift` units, at the full size and baked at x2-3."""
+        from tools.steamwoven_ui import symbol_centre as s
+        whole = s.symbols()[f"glyph.{button_kit.BUTTONS[seed].name}"]
+        rule = s.rule_layer(self.root / "frames", whole)
+        from tools.steamwoven_ui import bake
+        total = s.summed(s.finer(s.tab_render_check.premultiplied(rule)))
+        for step, by in (("x1", shift), ("x2-3", step_shift or shift)):
+            picture = rule
+            if by != (0.0, 0.0):
+                moved = np.clip(s.cell_means(total, np.arange(MASTER), np.arange(MASTER), (MASTER, MASTER), (by[0] * MASTER / UNITS, by[1] * MASTER / UNITS)), 0, 255)
+                picture = np.round(np.dstack([moved[..., :3] * 255 / np.maximum(moved[..., 3:], 1), moved[..., 3]]))
+            path = self.root / "baked" / step / f"{self.glyph}.png"
+            save(path, picture)
+            pngio.write(path, bake.resample(pngio.read(path), step))
 
     def rows(self, dx=0.0, scale=2.4, glyphs=None, art=None):
         from tools.steamwoven_ui import symbol_centre
@@ -108,12 +120,27 @@ class SymbolCentreTests(unittest.TestCase):
         self.assertAlmostEqual(0.0, row.placement[1], places=6)
         self.assertAlmostEqual(0.08, row.offset[1], delta=0.012)
 
-    def test_a_shift_of_exactly_006_units_fails_on_the_layer_and_on_the_place(self):
+    def test_006_units_off_fails_every_way_on_the_layer_and_on_the_place(self):
+        from tools.steamwoven_ui import symbol_centre as s
         self.layers()
         self.assertFalse(self.rows(dx=0.06)[0].passed)
         self.assertFalse(self.rows(dx=-0.06)[0].passed)
-        self.layers(shift=(0.06, 0.0))
-        self.assertFalse(self.rows()[0].passed)
+        for shift in ((0.06, 0.0), (-0.06, 0.0), (0.0, 0.06), (0.0, -0.06)):
+            self.layers(shift=shift)
+            row, = self.rows()
+            self.assertFalse(row.passed, row)
+            for k in range(2):
+                self.assertAlmostEqual(shift[k], row.offset[k], delta=s.BOUND_UNITS, msg=str(shift))
+
+    def test_a_rule_that_puts_the_symbol_off_the_originals_place_is_no_reference(self):
+        from unittest import mock
+        from tools.steamwoven_ui import symbol_centre as s
+        self.layers(shift=(0.2, 0.0))
+        moved = s.tab_render_check.read(self.root / "baked" / "x1" / f"{self.glyph}.png")
+        with mock.patch.object(s, "rule_layer", lambda frames, symbol: moved):
+            row, = self.rows()
+        self.assertFalse(row.passed)
+        self.assertIn("rule itself", row.note)
 
     def test_a_step_baked_off_its_place_fails(self):
         self.layers(step_shift=(0.1, 0.0))

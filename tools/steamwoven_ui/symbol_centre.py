@@ -4,11 +4,12 @@ A symbol layer (`glyph.<name>`, `glyph.<name>_lit`) of `button_kit`, `round_kit`
 sum of three figures in original units, kit minus original:
 
 * place: the middle of the rectangle the game draws the layer in minus the middle of the original art's (the capture, as for a face; the symbol's own place in the layer counts when the two sizes differ);
-* paint: where the symbol lies in its full size layer (`x1`) against the original frame (`symbol_shift`): the layer is laid over the frame's own empty plate (the template the kit tool cuts the symbol with), each original cell takes the
-  mean of the texture area it covers, and the shift with the least mean absolute difference over the symbol's cells (and two round them) is the answer;
-* step: the same between the full size layer and the layer of the baked step the capture was drawn with, on the step's own pixels, so a step baked off its place is seen.
+* paint: where the symbol lies in its full size layer (`x1`) against the layer the kit's rule makes anew from the original's frames (`rule_layer`), pixel by pixel (`layer_shift`). That the rule itself puts the symbol where the original
+  has it is read on the original's cells (`symbol_shift`): the layer is laid over the frame's own empty plate (the template the kit tool cuts the symbol with), each cell takes the mean of the texture area it covers, and the shift with the least
+  mean absolute difference over the symbol's cells (and two round them) is the answer. The rule's smooth outline round the flat cells alone moves that reading by up to 0.04 unit, so it only has to be within the limit and is no part of the sum;
+* step: `layer_shift` between the full size layer as the bake reduces it (`bake.resample`) and the layer of the baked step the capture was drawn with, so a step baked off its place is seen.
 
-`BOUND_UNITS` is what the unit test pins on synthetic symbols with a known shift, each axis. A fit whose mean difference is above `ERROR_LIMIT` is no measurement (another symbol, a redrawn one) and gives an error, never a number.
+`BOUND_UNITS` is what the unit tests pin on synthetic symbols with a known shift, each axis (both readings). A fit whose mean difference is above `ERROR_LIMIT` is no measurement (another symbol, a redrawn one) and gives an error, never a number.
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage as ndi
 
-from tools.steamwoven_ui import button_kit, centring_check, disc_kit, pngio, round_kit, tab_render_check
+from tools.steamwoven_ui import bake, button_kit, centring_check, disc_kit, pngio, round_kit, tab_render_check
 
 FULL_STEP = "x1"
 BOUND_UNITS = 0.01
@@ -99,6 +100,18 @@ def summed(layer: np.ndarray) -> np.ndarray:
     return total
 
 
+@lru_cache(maxsize=None)
+def rule_layer(frames: Path, symbol: Symbol) -> np.ndarray:
+    """The layer the kit's rule makes of the original's frames, at the master size."""
+    name = symbol.glyph.removeprefix("glyph.")
+    if symbol.kind == "square":
+        template = button_kit.plate_template([button_kit.read_frame(frames, b.folder, 0) for b in button_kit.BUTTONS])
+        return array(button_kit.render_part(button_kit.read_frame(frames, symbol.folder, 0), template, False, False, "crisp", halo=True))
+    if symbol.kind == "round":
+        return array(round_kit.round_parts(frames, None, {name})[symbol.glyph])
+    return array(disc_kit.family_parts(frames, disc_kit.family(symbol.kind), None, {name})[symbol.glyph])
+
+
 def cell_means(total: np.ndarray, columns: np.ndarray, rows: np.ndarray, size: tuple[int, int], shift: tuple[float, float]) -> np.ndarray:
     """The exact mean over each cell (the given run of columns and of rows) of the layer of `total` (`summed`) drawn over `size` (columns, rows) cells and moved by `shift` cells; what falls outside the layer is transparent."""
     h, w = total.shape[0] - 1, total.shape[1] - 1
@@ -113,8 +126,9 @@ def cell_means(total: np.ndarray, columns: np.ndarray, rows: np.ndarray, size: t
     return along(down.transpose(1, 0, 2), columns, shift[0], w / size[0]).transpose(1, 0, 2) * (size[0] * size[1] / (w * h))
 
 
-def laid_shift(layer: np.ndarray, under: np.ndarray, seen: np.ndarray, own: np.ndarray, reach: float) -> tuple[float, float, float]:
-    """(x, y, mean difference): the shift in cells of `seen` at which `layer` (straight RGBA) over `under` gives `seen` best."""
+def laid_shift(layer: np.ndarray, under: np.ndarray, seen: np.ndarray, own: np.ndarray, unit: float = 1.0, squares: bool = False) -> tuple[float, float, float]:
+    """(x, y, mean difference): the shift in original units (`unit` cells of `seen` each), within `REACH`, at which `layer` (straight RGBA) over `under` gives `seen` best. With `squares` the least mean square decides and not the least mean
+    absolute difference: right for two copies of one picture (the absolute one is drawn to the shifts at which the grids agree, a quarter of a shift of 0.06), wrong for a picture against flat cells, whose edges are outliers."""
     total = summed(finer(tab_render_check.premultiplied(layer)))
     size = (seen.shape[1], seen.shape[0])
     covered = cell_means(total, np.arange(size[0]), np.arange(size[1]), size, (0.0, 0.0))[..., 3] > SEEN_ALPHA
@@ -127,43 +141,50 @@ def laid_shift(layer: np.ndarray, under: np.ndarray, seen: np.ndarray, own: np.n
     part = np.ix_(rows, columns)
     mask, under, seen = mask[part], under[part][..., :3], seen[part][..., :3]
     weight = mask[..., None] / (3.0 * mask.sum())
-    known: dict[tuple[float, float], float] = {}
+
+    def off(x: float, y: float) -> np.ndarray:
+        drawn = cell_means(total, columns, rows, size, (x * unit, y * unit))
+        return np.abs(drawn[..., :3] + under * (1 - drawn[..., 3:] / 255.0) - seen)
 
     def cost(x: float, y: float) -> float:
-        if (x, y) not in known:
-            drawn = cell_means(total, columns, rows, size, (x, y))
-            known[x, y] = float((np.abs(drawn[..., :3] + under * (1 - drawn[..., 3:] / 255.0) - seen) * weight).sum())
-        return known[x, y]
+        rest = off(x, y)
+        return float(((rest * rest if squares else rest) * weight).sum())
 
-    steps = max(1, math.ceil(reach / 0.1))
+    steps = round(REACH / 0.1)
     best = min((cost(x * 0.1, y * 0.1), x * 0.1, y * 0.1) for x in range(-steps, steps + 1) for y in range(-steps, steps + 1))
     if max(abs(best[1]), abs(best[2])) >= steps * 0.1 - 1e-9:
-        raise SymbolError(f"no place of the symbol within {reach:g} cells fits")
+        raise SymbolError(f"no place of the symbol within {REACH:g} units fits")
     for step in (0.02, 0.004):
         _, x0, y0 = best
         best = min([best, *((cost(x0 + i * step, y0 + j * step), x0 + i * step, y0 + j * step) for i in range(-5, 6) for j in range(-5, 6))])
-    return best[1], best[2], best[0]
+    return best[1], best[2], float((off(best[1], best[2]) * weight).sum())
 
 
 def symbol_shift(layer: np.ndarray, plate: np.ndarray, frame: np.ndarray, own: np.ndarray) -> tuple[float, float]:
     """Where the symbol of the full size `layer` lies against the original `frame`'s, kit minus original, in units."""
-    x, y, error = laid_shift(layer, plate, frame, own, REACH)
+    x, y, error = laid_shift(layer, plate, frame, own)
     if error > ERROR_LIMIT:
         raise SymbolError(f"the layer does not look like the original's symbol (mean difference {error:.1f}, limit {ERROR_LIMIT:g})")
     return -x, -y
 
 
-def step_shift(full: np.ndarray, step: np.ndarray, units: tuple[int, int]) -> tuple[float, float]:
-    """Where the symbol of a baked step's layer lies against the full size layer's, step minus full, in units."""
-    if full.shape == step.shape and np.array_equal(full, step):
+def layer_shift(one: np.ndarray, other: np.ndarray, units: int) -> tuple[float, float]:
+    """Where the symbol of the layer `other` lies against that of `one`, other minus one, in units (`units` across): the same symbol on the same grid."""
+    if one.shape != other.shape:
+        raise SymbolError(f"the two layers are not of one size ({one.shape[1]}x{one.shape[0]}, {other.shape[1]}x{other.shape[0]})")
+    if np.array_equal(one, other):
         return 0.0, 0.0
-    ground = np.full(step.shape, 60.0)
-    solid = tab_render_check.over(np.dstack([ground[..., :3], np.full(step.shape[:2], 255.0)]), step)
-    scale = step.shape[1] / units[0], step.shape[0] / units[1]
-    x, y, error = laid_shift(full, ground, solid, np.ones(step.shape[:2], dtype=bool), REACH * max(scale))
+    ground = np.full(other.shape, 60.0)
+    solid = tab_render_check.over(np.dstack([ground[..., :3], np.full(other.shape[:2], 255.0)]), other)
+    x, y, error = laid_shift(one, ground, solid, np.ones(other.shape[:2], dtype=bool), other.shape[1] / units, squares=True)
     if error > ERROR_LIMIT:
-        raise SymbolError(f"the step's layer does not look like the full size one (mean difference {error:.1f}, limit {ERROR_LIMIT:g})")
-    return x / scale[0], y / scale[1]
+        raise SymbolError(f"the two layers do not hold the same symbol (mean difference {error:.1f}, limit {ERROR_LIMIT:g})")
+    return x, y
+
+
+def reduced(full: Path, step: str) -> np.ndarray:
+    """The full size layer as the bake makes it at `step`."""
+    return array(bake.resample(pngio.read(full), step))
 
 
 def middle(layer: np.ndarray) -> tuple[float, float] | None:
@@ -189,8 +210,12 @@ def paint(kit_root: Path, step: str, symbol: Symbol, frames: Path) -> tuple[tupl
         raise SymbolError("the layer is empty")
     frame, plate, own = original(frames, symbol)
     units = frame.shape[1], frame.shape[0]
-    own_shift, baked = symbol_shift(full, plate, frame, own), step_shift(full, at_step, units)
-    return (own_shift[0] + baked[0], own_shift[1] + baked[1]), centre, units
+    rule = rule_layer(frames, symbol)
+    zero = symbol_shift(rule, plate, frame, own)
+    if math.hypot(*zero) > centring_check.LIMIT:
+        raise SymbolError(f"the kit's rule itself puts the symbol ({zero[0]:+.3f}, {zero[1]:+.3f}) units off the original's")
+    painted, baked = layer_shift(rule, full, units[0]), layer_shift(reduced(kit_root / FULL_STEP / f"{symbol.glyph}.png", step), at_step, units[0])
+    return (painted[0] + baked[0], painted[1] + baked[1]), centre, units
 
 
 def rows(captures: list[dict], kit_root: Path, frames: Path, table: dict[str, Symbol] | None = None) -> list[centring_check.Row]:
@@ -251,6 +276,10 @@ def rows(captures: list[dict], kit_root: Path, frames: Path, table: dict[str, Sy
             ppu = place.w / units[0], place.h / units[1]
             stood = ((kit.x + cx * kit.w - place.x - cx * place.w) / ppu[0] - symbol.stand[0], (kit.y + cy * kit.h - place.y - cy * place.h) / ppu[1] - symbol.stand[1])
             keep(centring_check.Row(window, glyph, "symbol", size, (stood[0] + x, stood[1] + y), stood))
+        drawn = {element["label"] for element in capture["kit"]}
+        for glyph in centring_check.expected_parts(window):
+            if glyph in table and glyph not in drawn:
+                keep(centring_check.Row(window, glyph, "missing", size, None, None, "the window is captured for it, but the kit does not draw it there"))
         wanted = {f"art {art}": symbol for symbol in table.values() if symbol.wired for art in symbol.arts}
         for element in capture["art"]:
             symbol = wanted.get(element["label"].split(" #")[0])
