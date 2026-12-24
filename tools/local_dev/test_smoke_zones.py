@@ -60,7 +60,7 @@ class ZoneTableTests(unittest.TestCase):
         self.assertEqual(sorted(zoned), sorted(known))  # no stage twice, none lost: 76 in all at this base
         for name, zone in smoke_zones.ZONES.items():
             self.assertTrue(set(zone.stages or ()) <= set(known), name)
-        self.assertEqual(smoke_zones.HEAVY, (WALK, CONTAINER_CLICK, CRASH_SITE, CENSUS, SOAK))
+        self.assertEqual(smoke_zones.HEAVY, (WALK, CONTAINER_CLICK, CRASH_SITE, CENSUS, SOAK, smoke_zones.DIRECT_WARM))
         self.assertEqual(smoke_zones.zone_stages(CRASH_SITE, known), ())  # the Crash Site smoke is a step, not a stage
         self.assertIn("map", smoke_zones.zone_stages(CORE, known))
         self.assertNotIn("walk", smoke_zones.zone_stages(CORE, known))
@@ -69,7 +69,7 @@ class ZoneTableTests(unittest.TestCase):
         known = smoke.map_stages()
         stages = smoke_zones.complete_stages(known)
         # ARC-DEV-1398: the soak zone runs only when named, so the complete run leaves it out
-        self.assertEqual(set(stages), set(known) - smoke_zones.IN_BATTERIES - {"soak", "soak-moves"})
+        self.assertEqual(set(stages), set(known) - smoke_zones.IN_BATTERIES - {"soak", "soak-moves", "direct-warm"})
         self.assertEqual(stages[-3:], ("walk", "container-click", "census"))
         self.assertEqual(smoke_zones.stages_of((COMPLETE,), known), tuple(smoke_zones.stages_of(
             tuple(name for name in smoke_zones.ZONES if name not in smoke_zones.ON_REQUEST), known)))
@@ -299,7 +299,7 @@ class ZonePlanTests(unittest.TestCase):
         self.assertEqual(names[:5], ["crash-site", "main", "town", "wild", "ruins"])
         known = smoke.map_stages()
         self.assertEqual(sorted(self.stages(steps[5:])), sorted(smoke_zones.complete_stages(known)))
-        self.assertEqual(len(smoke_zones.complete_stages(known)) + 4, len(known))  # the two batteries', `soak` and `soak-moves`
+        self.assertEqual(len(smoke_zones.complete_stages(known)) + 5, len(known))  # the two batteries', `soak`, `soak-moves` and `direct-warm`
         # the stages the batteries do not vouch for are all listed: 74 of the 76 at this base
         self.assertEqual(sorted(self.stages(steps[1:5])), ["map"] * 4 + ["resources"] * 4)
         self.assertTrue(names[-3:] == ["stages-main-walk", "stages-town-container-click", "stages-main-census"], names[-3:])
