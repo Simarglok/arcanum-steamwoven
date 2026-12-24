@@ -156,6 +156,11 @@ public partial class ViewerToolsApp
             GD.Print($"ARC-MAGIC-045 body-styles hit-eye-candy entry={eye[0].Value} run={eye[0].Run} overlays={ShownEyeCandyHost?.Shown().Count() ?? 0}");
 
             // ARC-MAGIC-5550 (0x45A520, SPM2): a target that resists plays the resisted effect on itself once, with no text, and the canvas draws it: the critter, and the nearest portal or container (a refused unlock, LM2).
+            // The shield's run ends first: its own looping eye candy would stand in the picture.
+            caster.Act(new(SessionSpellRunActionKind.ForceEnd, attempt.RunId!.Value));
+            FlushSpellLog(null);
+            for (var i = 0; i < 100 && ShownEyeCandyHost?.Shown().Any(o => o.Owner == entity) == true; i++) { TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); } // frames: the shield's eye candy leaves on the smoke's own clock
+            Require(ShownEyeCandyHost?.Shown().Any(o => o.Owner == entity) != true, "the shield's eye candy left the critter with its run");
             await ResistedAsync(entity, "resisted");
             var here = HeroWorldCell()!.Value;
             var openable = area.Snapshot.Objects.Where(o => o.Type is 1 or 2 && o.WorldX is not null && o.WorldY is not null)
