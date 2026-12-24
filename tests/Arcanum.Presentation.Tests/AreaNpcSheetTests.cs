@@ -181,7 +181,7 @@ public sealed class AreaNpcSheetTests
     public void A_monstrous_npc_shows_neither_race_nor_gender()
     {
         using var session = Session();
-        Assert.IsFalse(Build(session, Npc(flags: 0x8000)).View.ShowRaceGender);
+        foreach (var flag in new uint[] { 0x4, 0x8, 0x8000, 0x20000000 }) Assert.IsFalse(Build(session, Npc(flags: flag)).View.ShowRaceGender, $"0x{flag:X} (0x45F730)");
         var texts = AreaCharacterSheetArtLayout.Texts(Build(session, Npc(flags: 0x8000)).View, AreaCharacterSheetTexts.Project("t"), (_, text) => text.Length);
         var plain = AreaCharacterSheetArtLayout.Texts(Build(session, Npc()).View, AreaCharacterSheetTexts.Project("t"), (_, text) => text.Length);
         Assert.AreEqual(plain.Count - 2, texts.Count, "the race and the gender lines are left out");
