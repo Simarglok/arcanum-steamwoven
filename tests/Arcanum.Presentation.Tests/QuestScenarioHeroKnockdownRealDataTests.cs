@@ -211,6 +211,39 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         }
     }
 
+    /// <summary>ARC-COMBAT-5605 (AC2): a lizard man (species 12) has no stunned ART: its stun plays its own stand, frame by frame, and lasts its countdown.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_lizard_man_with_no_stunned_art_plays_its_stand_for_the_whole_stun()
+    {
+        if (Root() is not { } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var world = QuestWorld.Open(root, Map, new(75645, 101209));
+        using var scene = new Scene(world, world.StartKnockdown(), world.HeroCell, world.HeroCell);
+        world.StartAi();
+        world.Frames(1);
+        var lizards = scene.Session.QueryMapInventory(new SessionMapId(world.MapNumber))!.Holders
+            .Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead && world.Map.TryGetRow(h.Entity, out var row) && row.PrototypeNumber == 28475)
+            .Select(h => (h.Entity, Distance: world.Ai.DistanceToPc(h.Entity))).Where(c => c.Distance is >= 0 and <= 25).OrderBy(c => c.Distance).ToArray();
+        Assert.IsTrue(lizards.Length > 0, "a living lizard man within 25 tiles of the hero");
+        var npc = lizards[0].Entity;
+        Assert.AreEqual(world.FidgetStandClip(npc), world.Ai.Clip(npc, AreaFallenPoses.Stunned), "the stun's clip is the stand's");
+        Assert.AreEqual(15, world.Ai.Clip(npc, AreaFallenPoses.Stunned)?.Frames, "the lizard man's stand");
+        NpcStunLasts(scene, npc, world.Combat.Build(scene.Session, world.MapNumber, npc).Combat!);
+    }
+
+    /// <summary>ARC-COMBAT-5605 (AC2): the same for the hero in that body.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_hero_in_a_body_with_no_stunned_art_plays_its_stand_for_the_whole_stun()
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        scene.World.StartKnockdown(HeroBody.Monster(12, 0));
+        var profile = scene.World.HeroProfile;
+        Assert.IsNull(profile.Stunned);
+        Assert.AreEqual((ActorDiagnosticAction.Idle, profile.Idle), profile.StunArt);
+        scene.World.Frames(10);
+        StunPlays(scene);
+    }
+
     private static void StunPlays(Scene scene)
     {
         var (world, hero, profile) = (scene.World, scene.Hero, scene.World.HeroProfile);
@@ -219,18 +252,16 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         var plays = scene.Runs.StunRun!.Bottom.Count;
         var constitution = scene.Session.QueryHeroStats(new(0))!.Value.Snapshot!.GetEffective(CharacterStat.Constitution);
         var drawn = new HashSet<int>(); var frames = 0;
-        var limit = 100 + Math.Max(plays, 1) * ((profile.Stunned?.FramesPerGroup ?? 0) + 1) * (8000 / (Math.Max(profile.Stunned?.RawFramesPerSecond ?? 0, 1) * 50) + 1);
+        var (action, art) = profile.StunArt;
+        var limit = 100 + Math.Max(plays, 1) * (art.FramesPerGroup + 1) * (8000 / (Math.Max(art.RawFramesPerSecond, 1) * 50) + 1);
         scene.Until(() => scene.Runs.StunRun is null, limit, "the played stun ends", () =>
         {
             frames++;
-            if (hero.Pose is { Action: ActorDiagnosticAction.Stunned } pose) drawn.Add(pose.Frame);
+            if (hero.Pose is { } pose && pose.Action == action) drawn.Add(pose.Frame);
             if (scene.Runs.StunRun is not null) Assert.IsFalse(scene.Life.IsActive, "the stunned hero cannot act while its goal plays");
         });
-        if (profile.Stunned is { } art)
-        {
-            var minimum = StunFrames(constitution, art.FramesPerGroup, art.RawFramesPerSecond);
-            Assert.IsTrue(drawn.Count > 1 && frames >= minimum, $"the stun lasted its plays: {frames} frames, at least {minimum} (constitution {constitution}, {plays} plays, {art.FramesPerGroup}f@{art.RawFramesPerSecond}, drawn {drawn.Count})");
-        }
+        var minimum = StunFrames(constitution, art.FramesPerGroup, art.RawFramesPerSecond);
+        Assert.IsTrue(drawn.Count > 1 && frames >= minimum, $"the stun lasted its plays: {frames} frames, at least {minimum} (constitution {constitution}, {plays} plays, {art.FramesPerGroup}f@{art.RawFramesPerSecond}, drawn {drawn.Count})");
         world.Frames(1);
         Assert.IsTrue(scene.Runs.StunRun is null && scene.Life.IsActive && hero.Pose is null, $"the stun ended: the bit is clear and the hero stands (pose {hero.Pose})");
     }
@@ -256,7 +287,7 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
             var minimum = StunFrames(constitution, stun.Frames, stun.FramesPerSecond);
             Assert.IsTrue(drawn.Count > 1 && frames >= minimum, $"the NPC's stun lasted its plays: {frames} frames, at least {minimum} (constitution {constitution}, {stun.Frames}f@{stun.FramesPerSecond}, drawn {drawn.Count})");
         }
-        else Assert.AreEqual(0, drawn.Count, "an NPC with no stunned ART shows none");
+        else Assert.Fail("an NPC's stun has a clip: its stunned ART or its stand");
         world.Frames(1);
         Assert.IsTrue(scene.Session.QueryLife(combat.Target).View?.Status.IsActive != false && world.Ai.ArtOf(npc) is null, "the NPC's stun ended: its bit is clear and it shows its standing art");
     }

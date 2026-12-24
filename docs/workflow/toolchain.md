@@ -342,7 +342,7 @@ history held about 500 runs of such copies of one template).
   configuration, the stages are grouped into the fewest processes (one per configuration, in order of first appearance;
   the step is named `stages-main`, `stages-wild`, `stages-town`, `stages-shrine`, `stages-crash-site-cave` ... when there
   are several, `stages` when there is one), a *portable* stage (`map`, `resources`, `report`, `knockdown`, `inv-arrange`,
-  `created-*`, `summon-*`, `disarm`, `sheet-tabs`) rides in a process that already exists on its map (else it gets one), and the stages that end a game,
+  `created-*`, `stun-stand`, `summon-*`, `disarm`, `sheet-tabs`) rides in a process that already exists on its map (else it gets one), and the stages that end a game,
   measure a fresh process or run long (the menu family, `walk`, `census`, `container-click`, `perf`,
   and the rest of the table in [the steps of a full set](#steps-of-a-full-set-arc-dev-5513)) each get a process of
   their own (`stages-main-walk`). `--map`, `--sector` and `--main-menu` pin that dimension for every stage; a pinned
@@ -1128,7 +1128,7 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
 
 ### Steps of a full set (ARC-DEV-5513)
 
-A full set (`--zones core`) is 95 stages in 22 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
+A full set (`--zones core`) is 96 stages in 22 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
 `resources` and with the heavy zones: there `dead-window` and `teleport-follow` are the step `stages-main-alone` and the other stages of
 the two `main` rows share `stages-main`.) `STAGE_NEEDS` decides the grouping. The start is the
 median time outside the stages (`outsideStagesSeconds`) of the passing runs of 36 hours to 2026-12-24, on the base before the merge.
@@ -1137,7 +1137,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 | --- | --- | --- | --- |
 | `main-menu-launcher-menu` | 10.8 | `launcher`, `menu` | starts without inputs; Play ends in the main menu, where `menu` runs, so `menu` alone was a second run of the same check |
 | `main` | 8.6 | `map`, `resources`, `transfer`, `stream`, `cast` and the others the viewer runs beside `map` | the viewer runs these beside `map`; ends in a moved window |
-| `main-alone` | 12.3 | the 36 stages the viewer runs only without `map`, `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
+| `main-alone` | 12.3 | the 37 stages the viewer runs only without `map`, `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
 | `main-debug` | 8.2 | `debug-travel`, `follower-far`, `inv-carry`, `take-return` | debug mode |
 | `town` | 8.6 | `door-close`, `indoor-fade`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport` | start sector |
 | `wild` | 7.2 | `plants`, `sleep`, `encounters` | start sector |

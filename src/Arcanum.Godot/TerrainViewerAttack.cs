@@ -966,7 +966,8 @@ public partial class TerrainViewerApp
     // frame its animation shows, ARC-RENDER-040), the poses read so far, the dying animation each kill chose, and the frame repository
     // with the poses added.
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _fallenBodies = [];
-    private readonly Dictionary<(int Map, string Entity, int Animation), AreaFallenLoad> _fallenPoses = [];
+    private protected readonly Dictionary<(int Map, string Entity, int Animation), AreaFallenLoad> _fallenPoses = [];
+    private GameSessionOwner? _fallenPosesOf;
     private protected readonly Dictionary<(int Map, string Entity), int> _deathAnimations = [];
     private protected (AreaLoadResult Area, AreaFrameOverlay Frames, Dictionary<AreaObjectKey, AreaDrawCommand> Bodies, Dictionary<AreaVisualKey, AreaVisualRecord> Visuals)? _areaOverlay;
     private protected object? _fallenStamp;
@@ -1064,6 +1065,8 @@ public partial class TerrainViewerApp
         _fallenVisitorVisuals.Clear();
         // ARC-RENDER-040: the bodies lying when the map and session are first seen hold their last frame; the ones that stood up go.
         var firstSight = !Equals((area, session), _lyingBaseline);
+        // ARC-COMBAT-5605: another session can hold another body under the same identity (a created critter's), so the poses read for the last one go.
+        if (!ReferenceEquals(_fallenPosesOf, session)) { _fallenPoses.Clear(); _fallenPosesOf = session; }
         if (firstSight) { _lyingBaseline = (area, session); _lyingShows.Clear(); _dyingBarked.Clear(); _livingBeforeRebind.Clear(); NoteLivingCompanions(); }
         var lying = new HashSet<(int Map, string Entity)>();
         // ARC-DEV-370: the critters the session created on this map lie fallen like a map NPC (each has a one-row map of its own).
@@ -1167,11 +1170,11 @@ public partial class TerrainViewerApp
     /// since ARC-COMBAT-1741) or when the pose does not read.</summary>
     private protected Arcanum.Simulation.Ai.AiAnimationClip? NpcAnimationClip(string entity, int animation)
     {
-        // ARC-COMBAT-1741: the hero's stunned ART is the clip the stun nodes read for the hero (the body's own; no ART, no clip: the stun ends at once).
+        // ARC-COMBAT-1741: the hero's stunned ART is the clip the stun nodes read for the hero (the body's own, else its stand: ARC-COMBAT-5605).
         // ARC-COMBAT-3979: the timed random fidget plays the stand ART.
         if (animation == Arcanum.Simulation.Ai.TimedFidgetRules.StandAnimation) return FidgetStandClip(entity);
         if (entity == Arcanum.Simulation.Ai.AiSchedulerRules.Pc)
-            return animation == AreaFallenPoses.Stunned && _worldActor.Profile.Stunned is { } stunned ? new(stunned.FramesPerGroup, stunned.RawFramesPerSecond) : null;
+            return animation == AreaFallenPoses.Stunned && _worldActor.Profile.StunArt.Resource is var stunned ? new(stunned.FramesPerGroup, stunned.RawFramesPerSecond) : null;
         if (animation is not (AreaFallenPoses.FallDown or AreaFallenPoses.GetUp or AreaFallenPoses.Stunned or (>= AreaFallenPoses.Decapitation and <= AreaFallenPoses.SeveredLeg))) return null;
         if (_readyArea is not { } area || NpcRowOf(area, entity) is not { } found || NpcT0Body(found.Row.Key) is not { } command || !TryBodyVisual(command.Visual, out var visual)) return null;
         var key = (found.Map.RuntimeMap, entity, animation);
@@ -1181,6 +1184,8 @@ public partial class TerrainViewerApp
             _fallenPoses[key] = load;
             GD.Print($"ARC-COMBAT-005 fallen-pose entity={entity} animation={animation} status={load.Status} used={load.Pose?.Animation} detail={load.Detail}");
         }
+        // ARC-COMBAT-5605: a stun of a body with no stunned ART plays its stand (drawn by FidgetBody).
+        if (AreaFallenPoses.StandsIn(animation, load)) return FidgetStandClip(entity);
         return load.Pose is null ? null : new(load.Frames.Count, load.FramesPerSecond);
     }
 
