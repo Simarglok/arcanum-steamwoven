@@ -40,7 +40,11 @@ public sealed class VirgilFollowOriginalTests
         // ARC-WORLD-037: the facts read from the game's data (AI row, level and alignment with effects) are the measured ones.
         var data = AreaCompanionData.Open(Required("ARC_AREA_MODULE"));
         Assert.AreEqual(AreaCompanionDataStatus.Ready, data.Status, data.Detail);
-        Assert.AreEqual(AreaCompanionRoster.Virgil, data.Data!.Facts(speaker, out var refusal), refusal);
+        var read = data.Data!.Facts(speaker, out var refusal) ?? throw new AssertFailedException(refusal ?? "no facts");
+        // ARC-MAGIC-1642 and ARC-WORLD-5119 added what the level and alignment were built from: his two effects change neither, so both are the stored 1.
+        Assert.AreEqual((0, 0, 1, 1), (read.LevelModifiers.Count, read.AlignmentModifiers.Count, read.StoredLevel, read.StoredAlignment));
+        var measured = AreaCompanionRoster.Virgil;
+        Assert.AreEqual(measured, read with { LevelModifiers = measured.LevelModifiers, AlignmentModifiers = measured.AlignmentModifiers, StoredLevel = null, StoredAlignment = null });
         var templates = AreaCompanionTemplate.From(host.Speakers, result.Area.Plan, area.Visuals, AreaChart.Exterior, new(area.RuntimeMap));
         var group = AreaCompanionGroup.Create(templates, steps, AreaChart.Exterior, session, new(area.RuntimeMap), SimulationTime.At(0));
         var virgil = group.Companions.Single();

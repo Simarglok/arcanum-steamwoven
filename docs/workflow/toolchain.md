@@ -523,7 +523,7 @@ most of them into the root solution's World and Presentation test projects).
 
 #### Checks on the installed data (ARC-DEV-5365)
 
-`./arcanum smoke data-checks` (`tools/local_dev/data_checks.py`) runs the generated quest and dialog checks and the headless quest scenarios on the installed game through the `dotnet` queue; `./arcanum daily` runs it, `verify-pr`
+`./arcanum smoke data-checks` (`tools/local_dev/data_checks.py`) runs the generated quest and dialog checks, the headless quest scenarios and the real-data tests of the `ARC_AREA_*` and `ARC_CAVE_*` inputs (`python3 -B -m tools.local_dev.data_checks --area` runs only those) on the installed game through the `dotnet` queue; `./arcanum daily` runs it, `verify-pr`
 does not ask for it. Verdict, known failures and run times: [the regular run](completability-checks.md#the-regular-run-arc-dev-5365). Tests: `tools.local_dev.test_data_checks`.
 
 Tests: `python3 -B -m unittest tools.local_dev.test_smoke` (the stage names from the viewer, the per-PR and full plans,
@@ -2493,6 +2493,7 @@ Original inputs remain read-only and local. Set only the inputs needed for the s
 | Virgil's talk entry (#3384) | `DAT_ROOT` = the installed game folder | Scripting project, `FullyQualifiedName~ScrVirgilEntryRealData&TestCategory=RealData` (a few seconds); the installed script 1324 picks the DLG node 1, 527, 235, 385 or 538 from the follower, local flag and jilted state, each an NPC line; [dispatcher](../scripting/scr-dispatcher-runtime.md#dialogue-arc-script-009-slice-s3) |
 | Terrain | `ARCANUM_TERRAIN_MODULE`, `ARCANUM_TERRAIN_RESOURCE` (each defaults to the pinned installed file under `DAT_ROOT` when unset, ARC-DATA-4367; so do the Static objects inputs and, in `ObjectDisplayNameRealDataTests` only, the `ARC_AREA_*` ones; a missing input still fails) | Data project, `FullyQualifiedName~TerrainLoaderTests&TestCategory=RealData`; [loader](../world/terrain-loader.md) |
 | Static objects | `ARCANUM_STATIC_MODULE`, `ARCANUM_STATIC_RESOURCE`, `ARCANUM_STATIC_PROTOTYPES` | Data project, `FullyQualifiedName~StaticObjectLoaderTests&TestCategory=RealData`; [loader](../world/static-object-loader.md) |
+| All tests of the `ARC_AREA_*` and `ARC_CAVE_*` inputs below (ARC-DEV-5620) | none: the command finds the installed game and sets them | `python3 -B -m tools.local_dev.data_checks --area`; [what it runs](completability-checks.md#the-regular-run-arc-dev-5365) |
 | Complete exterior area | `ARC_AREA_MODULE`, `ARC_AREA_RESOURCE1`, `ARC_AREA_RESOURCE2`, `ARC_AREA_MOBILE`, `ARC_AREA_PROTOTYPES`, `ARC_AREA_ORACLE` | Data project, `FullyQualifiedName~AreaOriginalTests&TestCategory=RealData`; [profile, independent oracle and measurements](../world/area-loader.md) |
 | Crash Site cave | `ARC_AREA_MODULE`, `ARC_AREA_RESOURCE1`, `ARC_AREA_RESOURCE2`, `ARC_AREA_PROTOTYPES`, `ARC_CAVE_MOBILE` (the cave's game-generated object file next to `areaMobile`) | Data project, `FullyQualifiedName~AreaCaveOriginalTests&TestCategory=RealData`; [cave profile](../world/area-loader.md#crash-site-cave-profile) |
 | Whole-core step assessment | The Area variables except the oracle, plus `ARC_AREA_EFFECTS`, `ARC_AREA_PATCH` | Data project, `FullyQualifiedName~AreaStepOriginalDataTests&TestCategory=RealData`; [API and observations](../world/area-step-assessment.md) |
