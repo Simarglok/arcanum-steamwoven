@@ -206,6 +206,78 @@ public sealed class AreaCompanionTests
         Assert.AreEqual(1, companion.Jumps);
     }
 
+    // ARC-RENDER-5384 (ledger WO3, WO4, WO7): a companion whose map data stands it off its tile's centre (a dominated NPC) carries the offset over a straight walk and loses it at the walk's end, at an action's
+    // end and when it is moved at once; the offset is saved with its place and gone on another map.
+    [TestMethod]
+    public void ACompanionLosesItsMapOffsetAsEveryCritterDoes()
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var plain = Templates(f).Single();
+        var row = plain.Speaker.Row;
+        row = row with { EffectiveFields = [.. row.EffectiveFields.Where(field => field.Slot is not (2 or 3)), AreaAiRouteTests.Field(2, -6), AreaAiRouteTests.Field(3, -4)] };
+        var template = plain with { Speaker = plain.Speaker with { Row = row } };
+        AreaCompanionGroup Build(int at) => AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(at));
+        var body = AreaScenePlan.Create(f.Area).Commands.Single(c => c.Identity == f.Scenery);
+        static (int, int) Shift(AreaDrawCommand now, AreaDrawCommand from) => (now.Destination.X - from.Destination.X, now.Destination.Y - from.Destination.Y);
+        var group = Build(0); var companion = group.Companions.Single();
+        Assert.AreEqual((-6, -4), companion.Rest);
+        Assert.AreEqual((0, 0), Shift(group.Commands().Single(), body), "at first where the map has it");
+
+        // A straight walk of one step: carried, then dropped at its end.
+        var pc = new AreaGridSession(f.Steps, SimulationTime.At(0), Step) { Occupancy = group.OccupancyForPc };
+        group.HeldByAi = _ => true;
+        Assert.IsTrue(group.StepTo(companion.Entity, new(6, 1), false));
+        var carried = false;
+        for (var i = 1; i <= 16; i++)
+        {
+            group.Drive(session, pc.State, SimulationTime.At(i, 4));
+            carried |= companion.Grid.State.Phase != MovementPhase.Settled && companion.Rest == (-6, -4);
+        }
+        Assert.IsTrue(carried);
+        Assert.AreEqual((new CellCoord(6, 1), (0, 0)), (companion.Grid.State.CommittedCell, companion.Rest));
+        Assert.AreEqual((-40 + 6, 20 + 4), Shift(group.Commands().Single(), body));
+        Assert.AreEqual((0, 0), AreaCompanionGroup.OffsetOf(companion));
+        Assert.AreEqual((AreaGridSession.ChartOriginX + 6L, AreaGridSession.ChartOriginY + 1L, 0, 0), group.StandOf(companion.Key, companion.MapOffset));
+
+        // Steps the AI host gives one by one: the body rests between them, but the walk goes on; a turn or its end drops the offset.
+        var goesOn = true; group.WalkGoesOn = _ => goesOn;
+        var time = 16;
+        void Give(CellCoord to) { Assert.IsTrue(group.StepTo(companion.Entity, to, false)); for (var i = 0; i < 8; i++) group.Drive(session, pc.State, SimulationTime.At(++time, 4)); Assert.AreEqual(to, companion.Grid.State.CommittedCell); }
+        companion.Rest = companion.MapOffset;
+        Give(new(7, 1)); Give(new(8, 1));
+        Assert.AreEqual((-6, -4), companion.Rest, "two straight steps");
+        goesOn = false; group.Drive(session, pc.State, SimulationTime.At(++time, 4));
+        Assert.AreEqual((0, 0), companion.Rest, "the walk is over");
+        companion.Rest = companion.MapOffset; goesOn = true;
+        Give(new(7, 1)); Assert.AreEqual((-6, -4), companion.Rest); Give(new(8, 1));
+        Assert.AreEqual((0, 0), companion.Rest, "a turn");
+
+        // A push keeps it (WO9).
+        companion.Rest = companion.MapOffset;
+        Assert.IsTrue(new AreaAiFollowers(group, () => group, AreaChart.Exterior).Push(companion.Entity, new((int)AreaGridSession.ChartOriginX + 6, (int)AreaGridSession.ChartOriginY + 1)));
+        Assert.AreEqual((new CellCoord(6, 1), (-6, -4)), (companion.Grid.State.CommittedCell, companion.Rest));
+        companion.Rest = (0, 0);
+
+        // Saved with its place.
+        Assert.AreEqual(GameSessionFailure.None, group.Record(session));
+        Assert.AreEqual((0, 0), session.QueryNpcOffset(companion.Entity));
+        Assert.AreEqual((0, 0), Build(5).Companions.Single().Rest, "a group built again (a load)");
+
+        // An action's end, and a jump.
+        companion.Rest = companion.MapOffset;
+        new AreaAiFollowers(group, () => group, AreaChart.Exterior).Centre(companion.Entity);
+        Assert.AreEqual((0, 0), companion.Rest);
+        companion.Rest = companion.MapOffset;
+        Assert.IsTrue(group.JumpTo(companion.Entity, new(10, 1)));
+        Assert.AreEqual((0, 0), companion.Rest);
+
+        // Another map: the relocation writes 0, 0.
+        var offset = AreaCompanionGroup.Arrive(template, new(1), new(2), new(3, 3), NeighborDirection.XPlus).Single(e => e.Key.Property == SessionNpcOffset.Property);
+        Assert.AreEqual((0, 0), SessionNpcOffset.Decode(offset.Value!.Value));
+        Assert.IsFalse(AreaCompanionGroup.Arrive(plain, new(1), new(2), new(3, 3), NeighborDirection.XPlus).Any(e => e.Key.Property == SessionNpcOffset.Property), "an NPC without a map offset gets no field");
+    }
+
     [TestMethod]
     public void AFollowingCompanionWalksAfterThePcStopsWithinTwoAndIsDrawnWhereItStands()
     {

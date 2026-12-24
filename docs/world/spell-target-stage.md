@@ -83,7 +83,7 @@ turns on the caster. When the run turns:
 
 **Resistance.** The resistance (`SpellResistanceRules.Resist`, MT6) runs after the stage, with the run's BEGIN, unresistable
 and fate-maximised facts. It writes the run's resistance margin (read by MAINTAIN's surcharge), reports the displayed margin
-and the AI's notice of a shrugged aggressive spell, and skips a resisting target (the host shows spell.mes 643).
+and the AI's notice of a shrugged aggressive spell, and skips a resisting target (the original plays the resisted effect, no text).
 
 **Spell flags of an object.** These are the session's own, or the static object fields until P1 brings them into the
 session (the port's `SpellFlags`).

@@ -895,6 +895,7 @@ src/Arcanum.World/AreaAiHost.cs,PerformAttack,pending,
 src/Arcanum.World/AreaAiHost.cs,PerformSkill,pending,
 src/Arcanum.World/AreaAiHost.cs,PickPocketAttempt,pending,
 src/Arcanum.World/AreaAiHost.cs,PlainSkillAttempt,exempt,host
+src/Arcanum.World/AreaAiHost.cs,Push,exempt,host
 src/Arcanum.World/AreaAiHost.cs,PushBump,exempt,host
 src/Arcanum.World/AreaAiHost.cs,ReWield,exempt,host
 src/Arcanum.World/AreaAiHost.cs,ReleaseCast,pending,
