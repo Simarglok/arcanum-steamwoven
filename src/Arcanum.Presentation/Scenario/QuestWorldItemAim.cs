@@ -122,8 +122,8 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
         map.CreatedTarget = entity => world.TrapsOrNull()?.LaidTarget(entity) ?? sceneries.Target(entity);
         var caster = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, world.Events,
             id => ItemSpells(id, true) ?? world.Combat.NpcItemSpells(owner, id) ?? world.Combat.ContainerItemSpells(owner, id));
-        // The shown map's combat world as the kit knows it: the hero alone (no NPC is scanned), no NPC facts.
-        var combat = new AreaCombatWorld(runtimeMap, () => AreaCombatScan.Critters([], world.HeroCell, _ => null, new AreaSectorEntries()), _ => null);
+        // The shown map's combat world as the kit knows it: the round's own once a round host runs (ARC-MAGIC-5564), else the hero alone (no NPC is scanned), no NPC facts.
+        var combat = world.RoundWorldOrNull() ?? new AreaCombatWorld(runtimeMap, () => AreaCombatScan.Critters([], world.HeroCell, _ => null, new AreaSectorEntries()), _ => null);
         caster.ItemTriggers = new SessionItemTriggers(caster, combat);
         caster.CastCombat = combat;
         var use = new SessionItemTileUse(caster, combat);
@@ -168,6 +168,7 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
     public bool ShiftHeld => false;
     public (bool Dead, bool Unconscious) HeroDown => world.Session.QueryHeroLife()?.Status is { } life ? (life.IsDead, life.IsUnconscious) : (false, false);
     public void Notice(string text) => Notices.Add(text);
+    public void ShortOfActionPoints(int spell) => world.NoteActionPointRefusal(spell);
     public string? PostNoTarget(int message) => $"spell message {message}";
 
     // The kit runs no item use script (the items of the scenarios have none); a use script the facts name stops the use as the viewer's refusal does.
