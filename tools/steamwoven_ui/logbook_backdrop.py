@@ -67,7 +67,7 @@ RING_SECTORS = 16                                # the band inside is filled sec
 RING_MOVES = (24, 96, 6)                         # px: least and greatest move tried and the step of the search
 FRINGE = 4                                       # rows above the cover that still hold its old cloth ...
 FRINGE_STEP = 14                                 # ... take the wood this much farther out
-CORNER = (2480, 2650, 14)                        # below the cover's right end, where the picture could not be laid: x from, x to, rows with old cloth, taken from as many rows farther down
+CORNER = (2472, 2660, 14)                        # below the cover's right end, where the picture could not be laid: x from, x to, rows with old cloth, taken from as many rows farther down
 
 
 class LogbookError(Exception):
@@ -143,7 +143,8 @@ def mend_wood(previous: np.ndarray, generated: np.ndarray) -> np.ndarray:
         weight, row = min(1.0, 2 - (step + 1) / FRINGE), top - 1 - step
         out[row, left:right] = out[row, left:right] * (1 - weight) + mended[row - FRINGE_STEP, left:right] * weight
     x0, x1, rows = CORNER
-    out[bottom - 1:bottom - 1 + rows, x0:x1] = mended[bottom - 1 + rows:bottom - 1 + 2 * rows, x0:x1]
+    corner = box_mask((x0, bottom - 1 - FEATHER, x1, bottom - 1 + rows + FEATHER // 2), out.shape[:2])[..., None]
+    out = out * (1 - corner) + np.roll(mended, -rows, 0) * corner
     return np.clip(out, 0, 255)
 
 
