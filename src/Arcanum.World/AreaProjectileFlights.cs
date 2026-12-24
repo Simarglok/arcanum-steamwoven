@@ -107,7 +107,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     private Action? _thrownScriptAfterStrike;
 
     /// <summary>
-    /// ARC-MAGIC-5631 (ledger PF1, PF2; 0x4B39B0, 0x4B24F0): the row of a flight's shooter, thrower or target by its session entity: the shown map's own, else that of a critter the session created there and has not destroyed
+    /// ARC-MAGIC-5631 (ledger PF1, PF2): the row of a flight's shooter, thrower or target by its session entity: the shown map's own, else that of a critter the session created there and has not destroyed
     /// (it has no map row; <see cref="PressedRow"/>); null for any other entity.
     /// </summary>
     public AreaObjectRecord? CritterRow(GameSessionOwner owner, string entity)

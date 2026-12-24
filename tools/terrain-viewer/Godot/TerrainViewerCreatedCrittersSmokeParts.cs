@@ -245,6 +245,7 @@ public partial class ViewerToolsApp
             var hostMs = 40_000_000L;
             TickAreaClock(hostMs);
             var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_CREATED_CRITTER_CAPTURE");
+            // frames: ticks of the stage's own clock (20 ms each, given here), no wait on real time.
             for (var tick = 0; tick < 400 && (_projectiles.Any(p => arrows.Contains(p.Shot)) || tick < 8); tick++)
             {
                 TickAreaClock(hostMs += 20);
