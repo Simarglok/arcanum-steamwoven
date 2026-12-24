@@ -476,6 +476,10 @@ REPOSITORY_BYTES = 81853096
 MAX_SWEEP_TAKEN = 16
 
 
+# The resources stage's MaxGrowthPerReload (TerrainViewerAreaResourcesSmokeParts.cs).
+MAX_GROWTH_PER_RELOAD = 1 << 20
+
+
 def resource_summary(raw: object) -> dict:
     """Validate the native S5 observation and keep only safe scalar values."""
     _require(isinstance(raw, dict) and raw.get('Outcome') == 'PASS', 'area resources outcome')
@@ -499,9 +503,12 @@ def resource_summary(raw: object) -> dict:
     _require(raw.get('RetiredGenerationCollected') is True, 'area resources retired generation')
     managed, resident, handles = integers('ManagedBytes', 2), integers('ResidentBytes', 2), integers('Handles', 2)
     # Resident size is an observation only; freed pages need not return to the OS.
-    _require(handles[1] <= handles[0] and managed[1] - managed[0] < scalars['CpuBytes'] // 2, 'area resources retention')
+    _require(handles[1] <= handles[0], 'area resources handles')
+    # ARC-DEV-5644: the pair in ManagedBytes also fills resident stores once; the mean growth of the later reloads (a shrink counts as zero) is what a replaced generation leaves.
+    further, growth = integers('FurtherManagedBytes', 5), raw.get('GrowthPerReload')
+    _require(type(growth) is int and growth == sum(max(0, b - a) for a, b in zip(further, further[1:])) // 4 and growth < MAX_GROWTH_PER_RELOAD, 'area resources retention')
     return {**{name[0].lower() + name[1:]: value for name, value in scalars.items()}, 'sweepTaken': taken,
-            'loadMilliseconds': integers('LoadMilliseconds', 2), 'managedBytes': managed,
+            'loadMilliseconds': integers('LoadMilliseconds', 2), 'managedBytes': managed, 'furtherManagedBytes': further, 'growthPerReload': growth,
             'residentBytes': resident, 'handles': handles, 'retiredGenerationCollected': True, 'outcome': 'PASS'}
 
 

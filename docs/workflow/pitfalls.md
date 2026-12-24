@@ -48,6 +48,14 @@ measurement or the diagnosis of a failed run. The rules themselves are in
   UnmanagedCallersOnly method from managed code` died in the runtime's garbage
   collector, not in such a call: read the crash report kept beside the log and
   follow [the retry rule](toolchain.md#abort-in-the-background-collection-arc-dev-2997).
+- Managed heap that grows by the same large step on some reloads and not on
+  others, then goes flat, is likely the shared array pool, not a retained map
+  (ARC-DEV-5644): since .NET 9 `ToArray()` over a source of unknown length
+  (`Where(...)`, an indexed `Select`) rents growing segments, and the pool keeps
+  one array per size and thread until a collection finds it about 30 s unused.
+  Filter a list as long as a window's terrain with `SizedFilter`. A `dotnet-gcdump`
+  before and after names the array types (its report prints a size per object, so
+  multiply by the count).
 - Never `pkill` or `killall` smoke or `dotnet` processes: the machine is shared.
   Stop only the process you started.
 - A viewer smoke sets, reads and restores its size with
