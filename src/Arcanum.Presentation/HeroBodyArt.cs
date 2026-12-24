@@ -40,7 +40,7 @@ public sealed record HeroBodyLoad(HeroBody Body, ActorDiagnosticProfile Profile,
 /// <see cref="TerrainViewerException"/>; nothing is retained on failure.</summary>
 public static class HeroBodyArt
 {
-    /// <summary>Upper bounds of one body: distinct frames and their RGBA bytes (the five base actions of the human use 195 and 1,705,144; the whole installed body about 665 keys and 6 MB).</summary>
+    /// <summary>Upper bounds of one body: distinct frames (a monster body's too, ARC-COMBAT-5562) and their RGBA bytes (the five base actions of the human use 195 and 1,705,144; the whole installed body about 665 keys and 6 MB).</summary>
     // ARC-RENDER-2539: raised from 768 for the stealth walk (80 more keys). ARC-COMBAT-1793: raised from 512 (the installed bodies need 665: 195 for the five, 150 fall and get-up, 90 low attack and throw, 40 stunned, 190 for the three bloody dying ARTs).
     public const int MaxKeys = 896;
     public const long MaxRgbaBytes = 16L * 1024 * 1024;
@@ -52,7 +52,7 @@ public static class HeroBodyArt
             || body.Weapon is < 0 or >= WeaponArtRules.WeaponParts || body.Shield is not (0 or 1)) throw Failure(TerrainViewerErrorCode.ActorInput, TerrainViewerFailureStage.ActorInput);
         var human = ActorDiagnosticProfile.HumanFixedArea;
         var palette = body.Palette;
-        var options = new ArtDecoderOptions { MaxInputBytes = 1024 * 1024, MaxFrameCount = 8 * 64 };
+        var options = new ArtDecoderOptions { MaxInputBytes = AreaArtArchives.MaxArtBytes, MaxFrameCount = 8 * 64 };
         var read = new Dictionary<ActorDiagnosticAction, (ActorDiagnosticResource Resource, byte[] Bytes, DatEntry Entry, ArtMetadata Metadata)>();
         try
         {
@@ -179,8 +179,9 @@ public static class HeroBodyArt
         return new(body, profile, timing, frames.AsReadOnly(), textures.AsReadOnly(), rgbaBytes);
     }
 
-    /// <summary>ARC-MAGIC-1219: upper bounds of one monster body: distinct frames and their RGBA bytes. The elementals' frames are large (measured on the installed art: at most 505 frames and 20.3 MB, the fire elemental; the human limits were 512 and 16 MiB).</summary>
-    public const int MonsterMaxKeys = 512;
+    /// <summary>ARC-MAGIC-1219: the RGBA bytes one monster body may take; its distinct frames are bounded by <see cref="MaxKeys"/> as the human body's. ARC-COMBAT-5562: the frame cap was 512, which
+    /// left out the fall, the get-up and the stealth walk of the air elemental (695 frames and 30.2 MB with its stunned ART) and ARTs of eleven other species; the most is 710 frames, the fire elemental's 31.5 MB the
+    /// most bytes of a body a spell makes. The spider queen (49.8 MB, no spell makes it) is refused.</summary>
     public const long MonsterMaxRgbaBytes = 32L * 1024 * 1024;
 
     /// <summary>
@@ -199,7 +200,7 @@ public static class HeroBodyArt
     {
         ArgumentNullException.ThrowIfNull(archives); ArgumentNullException.ThrowIfNull(name);
         if (!body.IsMonster || body.MonsterSpecies >= 32 || body.Palette is < 0 or > 3 || body.Weapon is not (0 or 1)) throw Failure(TerrainViewerErrorCode.ActorInput, TerrainViewerFailureStage.ActorInput);
-        var options = new ArtDecoderOptions { MaxInputBytes = 1024 * 1024, MaxFrameCount = 8 * 64 };
+        var options = new ArtDecoderOptions { MaxInputBytes = AreaArtArchives.MaxArtBytes, MaxFrameCount = 8 * 64 };
         var read = new Dictionary<ActorDiagnosticAction, (ActorDiagnosticResource Resource, byte[] Bytes, DatEntry Entry, ArtMetadata Metadata)>();
         try
         {
@@ -233,7 +234,7 @@ public static class HeroBodyArt
                     if (entries.Length == 0) continue;
                     if (entries.Length != 1) throw Failure(TerrainViewerErrorCode.ActorMetadata, TerrainViewerFailureStage.ActorMetadata);
                     byte[] bytes;
-                    // ARC-COMBAT-1865: a stunned or bloody dying ART over the archive's entry size limit (the air elemental's stunned ART is 1.2 MB) is no ART of the species: the body loads without it.
+                    // ARC-COMBAT-1865: a stunned or bloody dying ART over the archive's entry size limit (AreaArtArchives.MaxArtBytes, as for the NPC bodies, ARC-COMBAT-5562; no installed one is) is no ART of the species: the body loads without it.
                     try { bytes = archive.ReadEntry(entries[0]); }
                     catch (DatLimitExceededException) when (action is ActorDiagnosticAction.Stunned or ActorDiagnosticAction.Decapitation or ActorDiagnosticAction.BlownOutChunk or ActorDiagnosticAction.SeveredLeg or ActorDiagnosticAction.Sneak) { continue; }
                     ArtMetadata metadata;
@@ -257,7 +258,7 @@ public static class HeroBodyArt
                 // A low attack the repair turns into the attack (every species but the fire elemental) is not read again: the attack's ART plays it.
                 if (!found && !optional) throw Failure(TerrainViewerErrorCode.ActorMetadata, TerrainViewerFailureStage.ActorMetadata);
             }
-            return Finish(body, read, MonsterMaxKeys, MonsterMaxRgbaBytes, options, token);
+            return Finish(body, read, MaxKeys, MonsterMaxRgbaBytes, options, token);
         }
         catch (TerrainViewerException) { throw; }
         catch (DatException) { throw Failure(TerrainViewerErrorCode.ActorDecode, TerrainViewerFailureStage.ActorDecode); }

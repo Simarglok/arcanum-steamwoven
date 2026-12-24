@@ -210,7 +210,7 @@ public sealed class AreaLiftedPartsTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.JoinParty(session.Version, companion.Entity, Facts(companion)!, false).Disposition);
 
         // A follower whose check passes and that has nothing to settle changes nothing (NoChange is not reported); one with a mark to settle is reported with its result.
-        Assert.AreEqual(GameSessionDisposition.Changed, session.AdjustReaction(session.Version, companion.Entity, state.NpcFacts(), state.PcFacts, -5).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.AdjustReaction(session.Version, companion.Entity, state.NpcFactsFor(0), state.PcFacts, -5).Disposition);
         Assert.IsNotNull(AreaCompanionLoyalty.Facts(session, companion, state), "facts");
         var stayed = AreaCompanionFrame.Loyalty(group, session, pc.State, SimulationTime.At(0), state, null).Single();
         Assert.AreEqual((companion, GameSessionDisposition.Changed, LoyaltyStepKind.Stayed), (stayed.Companion, stayed.Result.Disposition, stayed.Result.Step!.Value.Kind));
@@ -220,7 +220,7 @@ public sealed class AreaLiftedPartsTests
 
         // A hero too disliked: the follower leaves (no AI host here to float the line: the result still comes back).
         var hated = new AreaConversationState(session, new(1), [companion.Entity], -1000);
-        Assert.AreEqual(GameSessionDisposition.Changed, session.AdjustReaction(session.Version, companion.Entity, hated.NpcFacts(), hated.PcFacts, -2000).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.AdjustReaction(session.Version, companion.Entity, hated.NpcFactsFor(0), hated.PcFacts, -2000).Disposition);
         var left = AreaCompanionFrame.Loyalty(group, session, pc.State, SimulationTime.At(100), hated, null).Single();
         Assert.AreEqual(LoyaltyStepKind.Left, left.Result.Step!.Value.Kind);
         Assert.AreEqual(CompanionStanding.Free, companion.Standing);

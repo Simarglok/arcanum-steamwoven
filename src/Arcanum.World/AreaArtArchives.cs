@@ -15,12 +15,13 @@ public sealed class AreaArtArchives : IDisposable
     public const int MaxArchives = 16;
 
     /// <summary>
-    /// ARC-WORLD-5520: the largest ART the body loaders read (<see cref="AreaBodyMoveArt"/>, <see cref="AreaFallenPoses"/>, <see cref="AreaCreatedCritterArt"/>), stored and decoded.
+    /// ARC-WORLD-5520: the largest ART the body loaders read (<see cref="AreaBodyMoveArt"/>, <see cref="AreaFallenPoses"/>, <see cref="AreaCreatedCritterArt"/> and, since ARC-COMBAT-5562, the hero's body), stored and decoded.
     /// The largest installed body ART is 2,007,483 bytes; the map loader reads a standing ART up to 16 MiB. A larger one is refused with the loader's typed status.
     /// </summary>
     public const int MaxArtBytes = 4 * 1024 * 1024;
 
-    private static readonly DatReaderOptions Options = new() { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = MaxArtBytes, MaxDecodedEntryBytes = MaxArtBytes };
+    /// <summary>The limits an art archive is opened with to read a body's ARTs (<see cref="MaxArtBytes"/>).</summary>
+    public static readonly DatReaderOptions Options = new() { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = MaxArtBytes, MaxDecodedEntryBytes = MaxArtBytes };
 
     private readonly object _gate = new();
     private readonly Dictionary<string, AreaArtArchive> _held = new(StringComparer.Ordinal);

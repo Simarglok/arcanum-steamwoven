@@ -190,7 +190,7 @@ public sealed class DialogStage : IDialogFlowLive, IDisposable
             new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new AreaSparseElement(ScrPoint.Dialog, [0, 0, script])], null),
             One(36, 0), One(37, 0), Many(38, 20, 20, 20, 20, 20, 20, 20, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 20, 1, 0),
             Many(39, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8), Many(40), Many(41), One(42, 10), One(43, 0), One(44, 0), One(45, 0), None(46), None(47),
-            One(57, 0), One(63, 0), One(69, 0), One(71, 0), One(74, 10), One(75, 10), One(80, 0), One(81, 0), One(82, 0), One(84, 0), One(85, 0), One(89, 0), Many(92),
+            One(57, 0), One(63, 0), One(69, 0), One(71, 0), One(74, 10), One(75, 10), One(80, 0), One(81, 0), One(82, 0), One(84, 50), One(85, 0), One(89, 0), Many(92),
         ], true, true, true);
     }
 

@@ -68,7 +68,9 @@ public sealed class AreaDialogVoiceOriginalTests
         // underground and the Derian Ka temple); 175 lines shown since ARC-SCRIPT-1165 admitted the story and time commands (20 more lines, no new voice).
         // Since ARC-SCRIPT-3527 no talk is refused for a command this harness's host (no use host) lacks: its line fails alone and the talk opens, so 635 lines are
         // shown, 159 with a voice identity; one identity has no installed file (the whisper line of the temple of the derian ka, reached past script 1653's failed condition 17).
-        Assert.AreEqual((635, 159, 158), (lines, voiced, found));
+        // ARC-AI-5567: 687 lines were shown before it (the 635 had not been updated); with each speaker's own reaction the five elves and dark elves met here greet a human hero at 40 or 20, so the first
+        // reply is the re -40 one: two Qintarra talks grow by two lines each, and scripts 1074 (63 lines) and 1649 (11), whose lines have voices, stop after their greeting at a ch condition, which this harness without a hero cannot answer.
+        Assert.AreEqual((619, 87, 86), (lines, voiced, found));
         Assert.AreEqual(found, female, "a female PC hears every voice a male PC hears (female falls back to male)");
     }
 }

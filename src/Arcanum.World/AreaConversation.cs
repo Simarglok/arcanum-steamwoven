@@ -196,7 +196,7 @@ public sealed class AreaConversationHost
         State = new AreaConversationState(session, map,
             Speakers.Select(speaker => AreaConversationState.EntityId(speaker.Row)).ToArray(), Profile.InitialReaction,
             party ? Speakers.Where(speaker => _companions(speaker) is not null).Select(speaker => speaker.Index).ToHashSet() : null,
-            Speakers.Select(speaker => Scope(speaker.Row)).ToArray());
+            Speakers.Select(speaker => Scope(speaker.Row)).ToArray(), Speakers.Select(speaker => speaker.Row).ToArray());
         Scripts = new AreaScriptHost(session, map, _speakers, State, content, npcAdvancement, npcSheet, Profile);
     }
 
@@ -237,7 +237,7 @@ public sealed class AreaConversationHost
         var entity = AreaConversationState.EntityId(row);
         if (_speakers.FirstOrDefault(listed => listed.Row.Key == row.Key) is { } known) return known;
         if (_refusedVisitors.ContainsKey(entity) || SpeakerOf(row, _speakers.Count) is not { } speaker) return null;
-        try { State.Admit(speaker.Index, entity, Scope(row), _map, _party && _companions(speaker) is not null); }
+        try { State.Admit(speaker.Index, entity, Scope(row), _map, _party && _companions(speaker) is not null, row); }
         catch (ArgumentException exception)
         {
             refusal = exception.Message;
@@ -276,7 +276,7 @@ public sealed class AreaConversationHost
         if (!_party) return null;
         if (_refusedVisitors.ContainsKey(template.Entity)) return null;
         var speaker = template.Speaker with { Index = _speakers.Count };
-        try { State.Admit(speaker.Index, template.Entity, Scope(speaker.Row), template.Home); }
+        try { State.Admit(speaker.Index, template.Entity, Scope(speaker.Row), template.Home, row: speaker.Row); }
         catch (ArgumentException exception)
         {
             refusal = exception.Message;
@@ -1234,10 +1234,10 @@ public sealed class AreaConversationHost
 /// Dialog state ports over a <see cref="GameSessionOwner"/> (ARC-SCRIPT-006). Session-owned and therefore kept across
 /// talks, map changes and snapshots: global flags (through the conversation's GF port), PC quest states, known
 /// rumors and quelled rumors (RQ, ARC-UI-008; the session story domain), the NPC→PC reaction (the session reaction domain, ARC-WORLD-026: the speaker's
-/// record, else the profile's initial reaction as its base), and, per speaker, the attachment local flags and the
+/// record, else its own base reaction), and, per speaker, the attachment local flags and the
 /// follow consent as map-local entity changes on the speaker's map (absent = loaded baseline: attachment flags
-/// from the area, not following). Reaction facts are diagnostic: every speaker is a human, not aloof NPC with the
-/// profile's initial reaction as base; the PC is the session hero when there is one, else a human with reaction modifier
+/// from the area, not following). The reaction facts of a speaker are its own (ARC-AI-5567, <see cref="NpcFactsFor"/>); one
+/// with no readable row is a human of the profile's initial reaction. The PC is the session hero when there is one, else a human with reaction modifier
 /// 0 and no effects; both carry the session PC's reputation sum for the speaker's origin and faction (ARC-WORLD-044,
 /// <see cref="PcFactsFor"/>). Since ARC-WORLD-043 the host opens the speaker's reaction conversation slot for each
 /// conversation and closes it at its end, so changes during a talk land in that slot and ME reads the session's "met
@@ -1269,6 +1269,7 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     private readonly HashSet<int> _party;
     private readonly List<SessionExperienceAward> _awards = [];
     private readonly List<(int Origin, int Faction)> _scopes;
+    private readonly Dictionary<string, AreaObjectRecord> _rows = new(StringComparer.Ordinal);
 
     /// <summary>ARC-WORLD-036: the experience awards the talk's commands gave (a completed quest) since the last call, in order;
     /// the host passes their follower steps on (<see cref="AreaAdvancement.LevelFollowers"/>).</summary>
@@ -1287,16 +1288,20 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     /// (<see cref="SessionCompanion.LedByPc"/>, true while waiting too) instead of the diagnostic follow key.</param>
     /// <param name="scopes">ARC-WORLD-044: each speaker's origin and faction in its map data, which with what the session wrote over them
     /// (<see cref="AreaConversationHost.ScopeNow"/>) select the reputation effects of its reaction; 0 and 0 when not given.</param>
+    /// <param name="rows">ARC-AI-5567: each speaker's map row, which gives its reaction facts (<see cref="NpcFactsFor"/>).</param>
+    /// <param name="initialReaction">The base reaction of a speaker with no readable row.</param>
     public AreaConversationState(GameSessionOwner session, SessionMapId map, IReadOnlyList<string> speakerEntities, int initialReaction,
-        IReadOnlySet<int>? partySpeakers = null, IReadOnlyList<(int Origin, int Faction)>? scopes = null)
+        IReadOnlySet<int>? partySpeakers = null, IReadOnlyList<(int Origin, int Faction)>? scopes = null, IReadOnlyList<AreaObjectRecord>? rows = null)
     {
         _scopes = scopes?.ToList() ?? [];
         if (scopes is not null && _scopes.Count != speakerEntities.Count) throw new ArgumentException("One scope per speaker.", nameof(scopes));
+        if (rows is not null && rows.Count != speakerEntities.Count) throw new ArgumentException("One row per speaker.", nameof(rows));
         _session = session ?? throw new ArgumentNullException(nameof(session));
         ArgumentNullException.ThrowIfNull(speakerEntities);
         _map = map; _entities = [.. speakerEntities]; _initialReaction = initialReaction;
+        for (var i = 0; i < (rows?.Count ?? 0); i++) _rows[_entities[i]] = rows![i];
         _party = partySpeakers?.ToHashSet() ?? [];
-        if (!ReactionRules.IsValid(NpcFacts())) throw new ArgumentOutOfRangeException(nameof(initialReaction));
+        if (!ReactionRules.IsValid(DiagnosticNpc)) throw new ArgumentOutOfRangeException(nameof(initialReaction));
         // A restored session may carry any long under these keys; refuse values this port cannot read.
         foreach (var entity in _entities) ValidateStored(session, map, entity);
     }
@@ -1318,7 +1323,7 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     /// session party standing. Throws <see cref="ArgumentException"/>, adding nothing, when the session holds values under that
     /// entity this port cannot read.
     /// </summary>
-    internal void Admit(int index, string entity, (int Origin, int Faction) scope, SessionMapId stateMap, bool party = true)
+    internal void Admit(int index, string entity, (int Origin, int Faction) scope, SessionMapId stateMap, bool party = true, AreaObjectRecord? row = null)
     {
         ArgumentNullException.ThrowIfNull(entity);
         if (index != _entities.Count) throw new ArgumentOutOfRangeException(nameof(index));
@@ -1326,6 +1331,7 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
         while (_scopes.Count < _entities.Count) _scopes.Add((0, 0));
         _entities.Add(entity); _scopes.Add(scope); _stateMaps[index] = stateMap;
         if (party) _party.Add(index);
+        if (row is not null) _rows[entity] = row;
     }
 
     /// <summary>The map whose entity keys hold the speaker's dialog state: the shown map's, or a carried companion's home map.</summary>
@@ -1354,10 +1360,17 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     [OriginalFunction(0x444F10, OriginalFunctionScope.Full)]
     public bool LocalFlag(int speaker, int bit) => (LocalFlags(speaker) & (1u << bit)) != 0;
     public int Reaction(int speaker) =>
-        _session.QueryReaction(_entities[speaker], NpcFacts(), PcFactsFor(speaker)).View?.Effective ?? throw new InvalidOperationException("AREA_SESSION_REACTION_INVALID");
+        _session.QueryReaction(_entities[speaker], NpcFactsFor(speaker), PcFactsFor(speaker)).View?.Effective ?? throw new InvalidOperationException("AREA_SESSION_REACTION_INVALID");
 
-    /// <summary>The diagnostic NPC side of every speaker's reaction.</summary>
-    public ReactionNpcFacts NpcFacts() => new(_initialReaction, CharacterRace.Human, false, false);
+    // The NPC side of a speaker with no readable row: a human of the profile's base.
+    private ReactionNpcFacts DiagnosticNpc => new(_initialReaction, CharacterRace.Human, false, false);
+
+    /// <summary>ARC-AI-5567: the NPC side of a speaker's reaction, read at every question as the AI host reads it (<see cref="AreaReactionFacts"/>).</summary>
+    public ReactionNpcFacts NpcFactsFor(int speaker) => NpcFactsOf(_entities[speaker]);
+
+    /// <summary><see cref="NpcFactsFor"/> by entity; a human of the profile's initial reaction for one with no row here, or whose row does not read.</summary>
+    internal ReactionNpcFacts NpcFactsOf(string entity) =>
+        (_rows.TryGetValue(entity, out var row) ? AreaReactionFacts.Npc(_session, row) : null) ?? DiagnosticNpc;
 
     /// <summary>The PC side: the session hero's facts, else <see cref="DiagnosticPc"/>.</summary>
     public ReactionPcFacts PcFacts => PcFactsFor(-1);
@@ -1369,9 +1382,12 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
         // ARC-AI-5475: read at every question, so an or, a set faction or a load during the talk counts at once, as in the AI host.
         var (origin, faction) = speaker >= 0 && speaker < _entities.Count
             ? AreaConversationHost.ScopeNow(_session, MapOf(speaker), _entities[speaker], speaker < _scopes.Count ? _scopes[speaker] : (0, 0)) : (0, 0);
-        return _session.QueryHeroReactionFacts(origin, faction)
-            ?? DiagnosticPc with { ReputationAdjustment = (int)Math.Clamp(_session.QueryReputationReaction(origin, faction), int.MinValue, int.MaxValue) };
+        return PcFactsToward(_session, origin, faction);
     }
+
+    /// <summary>The PC side toward an NPC of this origin and faction (<see cref="PcFactsFor"/>).</summary>
+    internal static ReactionPcFacts PcFactsToward(GameSessionOwner session, int origin, int faction) => session.QueryHeroReactionFacts(origin, faction)
+        ?? DiagnosticPc with { ReputationAdjustment = (int)Math.Clamp(session.QueryReputationReaction(origin, faction), int.MinValue, int.MaxValue) };
 
     /// <summary>Records the loaded effective SAP_DIALOG attachment flags as the speaker's baseline.</summary>
     internal void Bind(int speaker, uint loadedFlags, uint loadedCounters = 0)
@@ -1448,8 +1464,8 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
         var written = _session.QueryQuest(command.QuestId)!.Value.Effective switch
         {
             SessionQuestState.Accepted when Reaction(speaker) < AcceptedQuestReaction =>
-                _session.SetReaction(_session.Version, entity, NpcFacts(), PcFactsFor(speaker), AcceptedQuestReaction),
-            SessionQuestState.Completed => _session.AdjustReaction(_session.Version, entity, NpcFacts(), PcFactsFor(speaker), CompletedQuestReactionBonus),
+                _session.SetReaction(_session.Version, entity, NpcFactsOf(entity), PcFactsFor(speaker), AcceptedQuestReaction),
+            SessionQuestState.Completed => _session.AdjustReaction(_session.Version, entity, NpcFactsOf(entity), PcFactsFor(speaker), CompletedQuestReactionBonus),
             _ => null,
         };
         // The quest change is already committed: a refused reaction write is a partial effect, reported as indeterminate.
@@ -1475,23 +1491,23 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
 
     /// <summary>Whether the speaker has met the PC before (the session's remembered reaction slot).</summary>
     public bool MetBefore(int speaker) =>
-        _session.QueryReaction(_entities[speaker], NpcFacts(), PcFactsFor(speaker)).View?.MetBefore ?? throw new InvalidOperationException("AREA_SESSION_REACTION_INVALID");
+        _session.QueryReaction(_entities[speaker], NpcFactsFor(speaker), PcFactsFor(speaker)).View?.MetBefore ?? throw new InvalidOperationException("AREA_SESSION_REACTION_INVALID");
 
     /// <summary>ARC-WORLD-043: opens the speaker's reaction conversation slot (no "force good reaction" fate point: fate points
     /// are not session state).</summary>
     internal SessionReactionResult BeginReaction(int speaker) =>
-        _session.BeginReactionConversation(_session.Version, _entities[speaker], NpcFacts());
+        _session.BeginReactionConversation(_session.Version, _entities[speaker], NpcFactsFor(speaker));
 
     /// <summary>ARC-WORLD-043: closes the speaker's reaction conversation slot; the value moves to the remembered slot.</summary>
     internal SessionReactionResult EndReaction(int speaker) =>
-        _session.EndReactionConversation(_session.Version, _entities[speaker], NpcFacts());
+        _session.EndReactionConversation(_session.Version, _entities[speaker], NpcFactsFor(speaker));
 
     public DialogCommandResult Execute(ReactionCommand command)
     {
         var entity = _entities[Speaker(command.Npc)];
         var result = command.Mode == DialogReactionMode.Target
-            ? _session.SetReaction(_session.Version, entity, NpcFacts(), PcFactsFor(Speaker(command.Npc)), command.Value)
-            : _session.AdjustReaction(_session.Version, entity, NpcFacts(), PcFactsFor(Speaker(command.Npc)), command.Value);
+            ? _session.SetReaction(_session.Version, entity, NpcFactsOf(entity), PcFactsFor(Speaker(command.Npc)), command.Value)
+            : _session.AdjustReaction(_session.Version, entity, NpcFactsOf(entity), PcFactsFor(Speaker(command.Npc)), command.Value);
         return result.Disposition == GameSessionDisposition.Rejected ? DialogCommandResult.Rejected : DialogCommandResult.Applied;
     }
 

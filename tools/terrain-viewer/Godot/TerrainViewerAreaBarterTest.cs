@@ -560,6 +560,8 @@ public partial class ViewerToolsApp
             Require((area.ButtonFrame(AreaWindowButton.PartnerDoll), area.ButtonFrame(AreaWindowButton.PartnerBag)) == (0, 1), "the bag button is down at the open");
             area.MoveAt(dollPoint);
             Require(area.ButtonFrame(AreaWindowButton.PartnerDoll) == 0, "a button of the pair has no hover look");
+            // ARC-UI-4289 (IW48): the switch plays the press sound once; the press on the chosen button and every release are silent.
+            buttonSounds.Clear();
             area.PressAt(dollPoint);
             Require(area.Held is null, "a press on a toggle picks nothing up");
             Require(area.BodyDoll && (area.ButtonFrame(AreaWindowButton.PartnerDoll), area.ButtonFrame(AreaWindowButton.PartnerBag)) == (1, 0), "the press switches the pair and the view");
@@ -567,6 +569,7 @@ public partial class ViewerToolsApp
             Require(area.BodyDoll, "the release does nothing, wherever it is");
             area.PressAt(dollPoint); area.ReleaseAt(dollPoint);
             Require(area.BodyDoll && area.Held is null, "the doll button shows the doll view");
+            Require(buttonSounds.SequenceEqual([AreaGameBarLayout.PressSound]), "the merchant's pair plays 3000 on the switch and nothing else: " + string.Join(",", buttonSounds));
             var worn = panel.ArtView!.BodyDoll.Where(slot => slot.Entity is not null).ToArray();
             Require(panel.ArtView.BodyDoll.Count == 9 && worn.Length == 1 && worn[0] is { Slot: Arcanum.Simulation.Equipment.EquipmentSlot.Armor, Entity: "vest" },
                 "the view carries the merchant's nine slots and its worn vest in the armour slot: " + string.Join(",", worn.Select(slot => slot.Entity)));
@@ -1365,7 +1368,19 @@ public partial class ViewerToolsApp
             Require(area.HeroDoll, "a release away from the button changes nothing");
             area.PressAt(dollPoint); area.ReleaseAt(dollPoint);
             Require(area.HeroDoll && area.Held is null, "a press on the chosen button does nothing more");
-            Require(sounds.Count == 3, "each press on a button and a release over it is a sound request (two presses, one release over it): " + sounds.Count);
+            Require(sounds.SequenceEqual([AreaGameBarLayout.PressSound]), "ARC-UI-4289 (IW48): only the press that switches is heard; the chosen button's press and the releases are silent: " + string.Join(",", sounds));
+            // ARC-UI-4289 (CHW29): a member of the pair is never held, so the press dragged onto the other one chooses it at the next due repeat.
+            var due = (long)Time.GetTicksMsec() + 1000;
+            area.PressAt(dollPoint); area.MoveAt(bagPoint);
+            Require(area.HeroDoll, "a drag onto the other button chooses nothing by itself");
+            area.PollHeld(due);
+            Require(!area.HeroDoll && sounds.Count == 2, "the due repeat chooses the button dragged onto, with the press sound");
+            area.MoveAt(dollPoint); area.PollHeld(due + 250);
+            Require(!area.HeroDoll, "no repeat before 251 ms");
+            area.PollHeld(due + 251);
+            Require(area.HeroDoll && sounds.Count == 3, "and back at the next one");
+            area.ReleaseAt(dollPoint); area.MoveAt(bagPoint); area.PollHeld(due + 2000);
+            Require(area.HeroDoll && sounds.Count == 3, "the release ends the repeats, silently");
             // With the toggle set no cell of the hero's grid is hit.
             if (view.Grid.Count > 0)
             {

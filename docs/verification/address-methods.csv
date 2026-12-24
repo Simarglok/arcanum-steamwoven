@@ -24,6 +24,7 @@ src/Arcanum.Godot/AreaCharacterSheetArtView.cs,LoneRelease,exempt,reference
 src/Arcanum.Godot/AreaCharacterSheetSchemesView.cs,ArrowFrame,exempt,reference
 src/Arcanum.Godot/AreaCharacterSheetSpellsView.cs,Greyed,pending,
 src/Arcanum.Godot/AreaFollowerPortraits.cs,ResetPanel,exempt,reference
+src/Arcanum.Godot/AreaInventoryGridArea.cs,PressOn,exempt,host
 src/Arcanum.Godot/AreaInventoryPanel.cs,PutBackHeld,exempt,reference
 src/Arcanum.Godot/AreaItemServicePanel.cs,PutBackHeld,exempt,reference
 src/Arcanum.Godot/AreaLogbookArtView.cs,Turn,pending,
@@ -1155,6 +1156,7 @@ src/Arcanum.World/AreaSpellMissiles.cs,LaunchHero,exempt,host
 src/Arcanum.World/AreaSpellTeleport.cs,MapAreaLocation,pending,
 src/Arcanum.World/AreaSpellTeleport.cs,Pick,exempt,host
 src/Arcanum.World/AreaSpellTeleport.cs,Portal,pending,
+src/Arcanum.World/AreaStatHotSpots.cs,Hit,exempt,reference
 src/Arcanum.World/AreaTraps.cs,Attack,pending,
 src/Arcanum.World/AreaTraps.cs,DisarmByNpc,exempt,host
 src/Arcanum.World/AreaTraps.cs,EndBroken,exempt,reference

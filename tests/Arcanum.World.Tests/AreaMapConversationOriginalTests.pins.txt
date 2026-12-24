@@ -4,14 +4,16 @@
 # runs whose effects were left unapplied by script, the run's object requests and the host's reason; the floated lines, in total and by map and script.
 # The test's use host wires no critter prototypes, vitals, reaction or attack port (map mode wires all four), so a run that transforms an NPC,
 # sets a reaction or orders an attack is left unapplied here (#3209: with stand-ins for the four ports no run was left unapplied).
+# ARC-AI-5567: scripts 1478 and 2690 branch on the reaction of their NPC (condition 5), now its own: 1478 raises a low one and 2690 takes its adjust line.
 dialog NPCs|182
 status GenericGreeting|1
-status ScriptEffectsRejected|25
+status ScriptEffectsRejected|26
 status ScriptEnded|35
-status Started|121
+status Started|120
 unapplied script 1092 (Attack): a script damage, heal, cast or attack the shown map's use host cannot apply|1
+unapplied script 1478 (SetReaction): a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply|1
 unapplied script 1937 (Attack): a script damage, heal, cast or attack the shown map's use host cannot apply|1
-unapplied script 2690 (SetReaction): a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply|1
+unapplied script 2690 (AdjustReaction): a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply|1
 unapplied script 30009 (Transform): a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply|22
 floated lines|26
 floated bates mansion lev 1:1160|5

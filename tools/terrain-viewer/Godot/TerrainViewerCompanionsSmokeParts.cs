@@ -56,7 +56,7 @@ public partial class ViewerToolsApp
             // them all (his AI row warns at no reaction above −980).
             const CompanionLoyalty reactionMarks = CompanionLoyalty.CheckLeader | CompanionLoyalty.TestReaction;
             var state = host.State; var reactionBefore = state.Reaction(speaker.Index);
-            var dropped = _areaSession.AdjustReaction(_areaSession.Version, companion.Entity, state.NpcFacts(), state.PcFacts, -5);
+            var dropped = _areaSession.AdjustReaction(_areaSession.Version, companion.Entity, state.NpcFactsFor(speaker.Index), state.PcFacts, -5);
             Require(dropped.Disposition == GameSessionDisposition.Changed && (_areaSession.QueryCompanion(companion.Entity).Loyalty & reactionMarks) == reactionMarks,
                 $"a leader's reaction drop arms him: {dropped.Disposition} {dropped.Failure} {_areaSession.QueryCompanion(companion.Entity)}");
             for (var i = 0; i < 8 && _areaSession.QueryCompanion(companion.Entity).Loyalty != CompanionLoyalty.None; i++) AreaSmokeFrame();
@@ -78,12 +78,12 @@ public partial class ViewerToolsApp
                 $"Virgil followed within 2: {cell} vs PC {pc}; {group()}");
             // ARC-WORLD-045 (decision D5): his follow goal lives on after he arrived, so the loyalty step does not run; the reaction
             // goes back to what it was before the check.
-            Require(companion.FollowGoal && _areaSession.AdjustReaction(_areaSession.Version, companion.Entity, state.NpcFacts(), state.PcFacts, -5).Disposition
+            Require(companion.FollowGoal && _areaSession.AdjustReaction(_areaSession.Version, companion.Entity, state.NpcFactsFor(speaker.Index), state.PcFacts, -5).Disposition
                 == GameSessionDisposition.Changed, "armed again while his follow goal lives");
             for (var i = 0; i < 8; i++) AreaSmokeFrame();
             Require(_areaSession.QueryCompanion(companion.Entity).Loyalty == reactionMarks,
                 "no loyalty step while his follow goal lives: " + _areaSession.QueryCompanion(companion.Entity));
-            Require(_areaSession.SetReaction(_areaSession.Version, companion.Entity, state.NpcFacts(), state.PcFacts, reactionBefore).Disposition != GameSessionDisposition.Rejected
+            Require(_areaSession.SetReaction(_areaSession.Version, companion.Entity, state.NpcFactsFor(speaker.Index), state.PcFacts, reactionBefore).Disposition != GameSessionDisposition.Rejected
                 && state.Reaction(speaker.Index) == reactionBefore, "his reaction restored");
             // Frame the PC (an earlier stage may have left the camera elsewhere), then observe the drawn submission.
             _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom);

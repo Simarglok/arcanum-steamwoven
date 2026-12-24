@@ -8,7 +8,7 @@ public sealed class AreaStatHotSpotsTests
 {
     private static readonly (int, int) Art = (40, 30);
 
-    private static AreaStatTarget? Hit(AreaInventoryMode mode, bool hero, bool partner, float x, float y) => AreaStatHotSpots.Hit(mode, hero, partner, x, y, Art, Art);
+    private static AreaStatTarget? Hit(AreaInventoryMode mode, bool hero, bool partner, float x, float y) => AreaStatHotSpots.Hit(mode, hero, partner, x, y, Art, Art, static (_, _, _) => true)?.Target;
 
     [TestMethod]
     public void The_own_window_has_the_hero_buttons_and_the_rectangles_over_the_numbers_all_the_time()
@@ -52,6 +52,22 @@ public sealed class AreaStatHotSpotsTests
         Assert.AreEqual(AreaStatTarget.PartnerArmour, Hit(AreaInventoryMode.Barter, false, true, 225, 329));
         Assert.AreEqual(AreaStatTarget.PartnerArmour, Hit(AreaInventoryMode.Barter, false, true, 279, 368));
         Assert.AreEqual((AreaStatTarget?)null, Hit(AreaInventoryMode.Barter, false, true, 280, 329));
+    }
+
+    [TestMethod]
+    public void The_art_button_and_the_rectangle_over_its_number_are_two_buttons_and_the_art_wins_on_its_drawn_pixels()
+    {
+        // The game's own sizes: 676 is 54 × 71 and overlaps the damage rectangle in the columns 80 to 82, 677 is 83 × 71 and covers the armour one.
+        static AreaStatButton? At(AreaInventoryMode mode, float x, float y, Func<bool, int, int, bool> drawn) => AreaStatHotSpots.Hit(mode, true, false, x, y, (54, 71), (83, 71), drawn);
+        Assert.AreEqual(new AreaStatButton(AreaStatTarget.HeroWeapon, true), At(AreaInventoryMode.Own, 82, 360, static (_, _, _) => true));
+        Assert.AreEqual(new AreaStatButton(AreaStatTarget.HeroWeapon, false), At(AreaInventoryMode.Own, 83, 360, static (_, _, _) => true));
+        Assert.AreEqual(new AreaStatButton(AreaStatTarget.HeroWeapon, false), At(AreaInventoryMode.Own, 82, 360, static (_, _, _) => false), "a pixel that is not drawn falls through to the rectangle");
+        Assert.AreEqual(new AreaStatButton(AreaStatTarget.HeroArmour, true), At(AreaInventoryMode.Own, 262, 360, static (_, _, _) => true));
+        Assert.AreEqual(new AreaStatButton(AreaStatTarget.HeroArmour, false), At(AreaInventoryMode.Own, 262, 360, static (_, _, _) => false));
+        Assert.IsNull(At(AreaInventoryMode.Own, 30, 320, static (_, _, _) => false), "an undrawn pixel off the rectangle is no button");
+        var asked = new List<(bool, int, int)>();
+        At(AreaInventoryMode.Loot, 600.5f, 321.9f, (weapon, x, y) => { asked.Add((weapon, x, y)); return true; });
+        CollectionAssert.AreEqual(new[] { (false, 1, 2) }, asked, "the pixel is asked in the art's own place");
     }
 
     [TestMethod]

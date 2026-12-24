@@ -133,10 +133,10 @@ public sealed class AreaShopMerchantTests
         var owner = Session(map);
         // The merchant met the PC before (the original's shop makes it forget, 0x4C0F50).
         var state = new AreaConversationState(owner, new(ShopMap), [map.Merchant], 50);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.EndReactionConversation(owner.Version, map.Merchant, state.NpcFacts()).Disposition);
-        Assert.IsTrue(owner.QueryReaction(map.Merchant, state.NpcFacts(), state.PcFacts).View!.MetBefore);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.EndReactionConversation(owner.Version, map.Merchant, state.NpcFactsFor(0)).Disposition);
+        Assert.IsTrue(owner.QueryReaction(map.Merchant, state.NpcFactsFor(0), state.PcFacts).View!.MetBefore);
         using var shop = AreaShopSession.Open(owner, map, data, (entity, _) => entity, "Smith", out var refused) ?? throw new AssertFailedException(refused ?? "refused");
-        Assert.IsFalse(owner.QueryReaction(map.Merchant, state.NpcFacts(), state.PcFacts).View!.MetBefore, "the merchant forgot the PC");
+        Assert.IsFalse(owner.QueryReaction(map.Merchant, state.NpcFactsFor(0), state.PcFacts).View!.MetBefore, "the merchant forgot the PC");
         Assert.AreEqual((SessionRestockOutcome.Cleared, 1), (shop.MerchantRegeneration.Regeneration!.Outcome, shop.MerchantRegeneration.Regeneration.Removed),
             "the merchant has no source: its dagger goes, the persistent amulet stays (RK4, RK5)");
         Assert.IsTrue(owner.IsItemDestroyed(Entity(2)) && !owner.IsItemDestroyed(Entity(3)));

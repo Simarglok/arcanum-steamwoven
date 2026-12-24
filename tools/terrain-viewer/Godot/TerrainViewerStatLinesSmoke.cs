@@ -7,9 +7,9 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// ARC-UI-1924 (ledger IW46): the stat hot spots of an inventory window on the original art (the real-data smokes <c>inv-ui</c> for the own window, <c>loot-worn</c> for a loot window). A release over the
+    /// ARC-UI-1924 (ledger IW46): the stat hot spots of an inventory window on the original art (the real-data smokes <c>inv-ui</c> for the own window, <c>loot-worn</c> for a loot window). A press on the
     /// hero's weapon number shows the weapon stat lines in the message window, the pointer entering the armour number shows the armour stat lines, and in a pane mode the pointer writes only the title
-    /// into the pane's text area while a release brings the window back to the message mode. In a window of modes 1 to 4 the hero's hot spots are hidden until its doll toggle is set (and the other party's
+    /// into the pane's text area while a press brings the window back to the message mode. In a window of modes 1 to 4 the hero's hot spots are hidden until its doll toggle is set (and the other party's
     /// until its doll view is on). Returns a line for the log.
     /// </summary>
     private async Task<string> StatHotSpotsStepAsync(AreaInventoryGridArea grid, AreaInventoryView view, string window)
@@ -40,37 +40,67 @@ public partial class ViewerToolsApp
         }
         try
         {
-            Require(grid.StatAt(weaponSpot) == AreaStatTarget.HeroWeapon && grid.StatAt(armourSpot) == AreaStatTarget.HeroArmour && grid.StatAt(new(1, 1)) is null, "the hero's hot spots are hit over the numbers");
+            Require(grid.StatAt(weaponSpot)?.Target == AreaStatTarget.HeroWeapon && grid.StatAt(armourSpot)?.Target == AreaStatTarget.HeroArmour && grid.StatAt(new(1, 1)) is null, "the hero's hot spots are hit over the numbers");
             // The pointer entering a spot (subtype 2) shows its lines at once, in the message mode, and does not leave the mode.
             LastStatLinesForSelfTest = null;
             grid.StatHoverAt(armourSpot);
-            Require(LastStatLinesForSelfTest is { Request: { Target: AreaStatTarget.HeroArmour, Release: false }, Entry.Kind: AreaMessageKind.StatLines } hovered
+            Require(LastStatLinesForSelfTest is { Request: { Target: AreaStatTarget.HeroArmour, Press: false }, Entry.Kind: AreaMessageKind.StatLines } hovered
                 && ReferenceEquals(_messageLog.Shown, hovered.Entry) && !_messageLog.PaneMode, "the pointer over the armour number shows the armour stat lines");
             Require(LastStatLinesForSelfTest!.Value.Entry.Title == AreaStatLines.Title(texts.Text(AreaStatLines.ArmourTitleMessage), view.HeroRatings.Armour), "titled with the displayed armour rating");
             grid.StatHoverAt(new(1, 1));
             LastStatLinesForSelfTest = null;
             grid.StatHoverAt(armourSpot);
             Require(LastStatLinesForSelfTest is not null, "entering again shows them again");
-            // A press alone does nothing; a release over the pressed spot shows the weapon's lines.
-            LastStatLinesForSelfTest = null;
-            grid.PressAt(weaponSpot);
-            await StatFrames(2);
-            Require(LastStatLinesForSelfTest is null, "a press alone shows nothing");
-            grid.ReleaseAt(new(700, 380)); // away from the spot and from the round view's square (a release there closes the window)
-            await StatFrames(2);
-            Require(LastStatLinesForSelfTest is null, "a release away from the spot shows nothing");
-            grid.PressAt(weaponSpot); grid.ReleaseAt(weaponSpot);
-            // frames: an input event reaches the app within a few frames
-            for (var frame = 0; frame < 6 && LastStatLinesForSelfTest is null; frame++) await StatFrames(1);
-            Require(LastStatLinesForSelfTest is { Request: { Target: AreaStatTarget.HeroWeapon, Release: true }, Entry.Kind: AreaMessageKind.StatLines } released
-                && ReferenceEquals(_messageLog.Shown, released.Entry), "a release over the weapon number shows the weapon stat lines (last " + LastStatLinesForSelfTest?.Request.Target + " release "
-                + LastStatLinesForSelfTest?.Request.Release + ", pane " + _messageLog.PaneMode + ", shown " + _messageLog.Shown?.Kind + ")");
+            // ARC-UI-4289 (IW46): the press itself shows the weapon's lines; its release shows nothing, over the button or away from it.
+            var away = new Vector2(700, 380); // away from the spots and from the round view's square
+            var artSpot = grid.ButtonCentreForSelfTest(AreaWindowButton.StatWeapon);
+            var numberSpot = weaponSpot + new Vector2(8, 8); // right of the art button, which covers the rectangle's first three columns
+            Require(grid.StatAt(artSpot) == new AreaStatButton(AreaStatTarget.HeroWeapon, true) && grid.StatAt(numberSpot) == new AreaStatButton(AreaStatTarget.HeroWeapon, false), "the art button and the rectangle over the number are two buttons");
+            // Both lists of what the hot spots asked for: a pressed request is deferred, an entered one comes at once.
+            var asked = new List<bool>();
+            void Asked(AreaStatRequest request) => asked.Add(request.Press);
+            grid.StatRequested += Asked;
+            try
+            {
+                var due = (long)Time.GetTicksMsec() + 1000;
+                grid.StatHoverAt(artSpot);
+                Require(asked.SequenceEqual([false]), "the pointer entered the art button");
+                asked.Clear();
+                LastStatLinesForSelfTest = null;
+                grid.PressAt(artSpot);
+                // frames: a deferred call runs at the end of the frame
+                await StatFrames(2);
+                Require(asked.SequenceEqual([true]) && LastStatLinesForSelfTest is { Request: { Target: AreaStatTarget.HeroWeapon, Press: true }, Entry.Kind: AreaMessageKind.StatLines } pressed
+                    && ReferenceEquals(_messageLog.Shown, pressed.Entry), "the press shows the weapon stat lines (last " + LastStatLinesForSelfTest?.Request.Target + " press "
+                    + LastStatLinesForSelfTest?.Request.Press + ", pane " + _messageLog.PaneMode + ", shown " + _messageLog.Shown?.Kind + ")");
+                grid.MoveAt(numberSpot); grid.StatHoverAt(numberSpot); grid.PollHeld(due);
+                await StatFrames(2);
+                Require(asked.Count == 1, "while the art button is held the rectangle over its number is neither entered nor pressed");
+                grid.MoveAt(artSpot); grid.StatHoverAt(artSpot);
+                Require(asked.Count == 1, "straight back on the held button nothing is entered");
+                grid.PollHeld(due + 300);
+                await StatFrames(2);
+                Require(asked.SequenceEqual([true, true]), "a due repeat over the held button presses it again");
+                grid.StatHoverAt(away); grid.StatHoverAt(artSpot);
+                Require(asked.SequenceEqual([true, true, false]), "back from the bare window the held button is entered again");
+                asked.Clear();
+                grid.ReleaseAt(numberSpot);
+                await StatFrames(2);
+                Require(asked.Count == 0, "a release over the other button of the rating does nothing");
+                grid.StatHoverAt(numberSpot);
+                Require(asked.SequenceEqual([false]), "the next move enters the button under the pointer");
+                asked.Clear();
+                grid.PressAt(numberSpot); grid.ReleaseAt(away);
+                await StatFrames(2);
+                Require(asked.SequenceEqual([true]), "one press is one request, wherever it is released");
+            }
+            finally { grid.StatRequested -= Asked; }
             var weapon = LastStatLinesForSelfTest!.Value.Entry;
             Require(weapon.Icon == 675 && weapon.StatCells is not null && weapon.Title == AreaStatLines.Title(texts.Text(AreaStatLines.WeaponTitleMessage), view.HeroRatings.Damage), "titled with the displayed damage rating, art 675");
             var pane = "not driven";
             if (!sided)
             {
-                // A pane mode (Skills): the pointer writes only the title; the release brings the message mode back (0x5506C0 with 0).
+                // A pane mode (Skills): the pointer writes only the title; the press brings the message mode back (0x5506C0 with 0).
                 ToggleSkillsPane();
                 await StatFrames(3);
                 if (_messageLog.PaneMode)
@@ -79,10 +109,11 @@ public partial class ViewerToolsApp
                     grid.StatHoverAt(new(1, 1));
                     grid.StatHoverAt(armourSpot);
                     Require(_messageLog.PaneName is { } named && named.Name == LastStatLinesForSelfTest?.Entry.Title, "in a pane mode the pointer writes only the title into the pane's text area");
-                    grid.PressAt(weaponSpot); grid.ReleaseAt(weaponSpot);
+                    grid.PressAt(weaponSpot);
                     await StatFrames(3);
-                    Require(!_messageLog.PaneMode && !_gameBar.IsOn(AreaBarButton.Skills) && _messageLog.Shown is { Kind: AreaMessageKind.StatLines }, "a release brought the bar to the message mode and showed the lines");
-                    pane = "title in the pane, release back to messages";
+                    Require(!_messageLog.PaneMode && !_gameBar.IsOn(AreaBarButton.Skills) && _messageLog.Shown is { Kind: AreaMessageKind.StatLines }, "the press brought the bar to the message mode and showed the lines");
+                    grid.ReleaseAt(weaponSpot);
+                    pane = "title in the pane, press back to messages";
                 }
                 else
                 {
