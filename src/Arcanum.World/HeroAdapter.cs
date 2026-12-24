@@ -37,6 +37,8 @@ public interface IHeroLive
     MovementGait StepGait { get; }
     /// <summary>The gait a walk request chose (the run flag of the click, the held stick): the viewer notes it.</summary>
     void NoteGait(bool run, bool held);
+    /// <summary>ARC-WORLD-5393: the gait the table's walk gives the next step (no new move: the run steps go on counting).</summary>
+    void NoteWalkGait(bool running) { }
 
     // ---- the route (the feet) ----
 
@@ -382,7 +384,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         // (A given step of the walk itself stays: a retarget replans at the next table step, and the step under way is never cancelled.)
         if (result != HeroWalkRunResult.Unchanged && route is { Status: RouteFollowStatus.Following, Given: false }) _live.StopRouteOnly("a ground click replaced it");
         // A held stick counts its run steps across its repeats (the press starts the counter, ARC-COMBAT-004).
-        _live.NoteGait(run, held);
+        // ARC-WORLD-5393: the body takes the gait of the run, not of the click: a walk click on a running hero runs on (0x433640), a run click on a walking one runs (0x433C80).
+        _live.NoteGait(Runs!.WalkRunning, held);
         return result != HeroWalkRunResult.Unchanged;
     }
 
@@ -452,6 +455,10 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     }
 
     public int HeroEncumbrance => _live.Session?.QueryHeroCarry()?.Level ?? 0;
+
+    public bool HeroOutOfFatigue => _live.Session?.QueryHeroLife()?.Status.Fatigue is <= 0;
+
+    public void OwnWalkGait(bool running) => _live.NoteWalkGait(running);
 
     public bool HeroDown => _live.Session is null || !_live.Acting;
 

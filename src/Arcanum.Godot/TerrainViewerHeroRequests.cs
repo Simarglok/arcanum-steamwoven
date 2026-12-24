@@ -49,6 +49,11 @@ public partial class TerrainViewerApp
         public SimulationTime Now => app.WorldTime;
         public MovementGait StepGait => app.StepGait();
         public void NoteGait(bool run, bool held) => app.SetWorldGait(run ? MovementGait.Run : MovementGait.Walk, held ? "stick" : "ground click", newMove: !held || !app._stickHeld);
+        public void NoteWalkGait(bool running)
+        {
+            var gait = running ? MovementGait.Run : MovementGait.Walk;
+            if (app._worldGait != gait) app.SetWorldGait(gait, "the walk's run flag", newMove: false);
+        }
 
         public RouteFollower? RouteOf(AreaGridSession grid) => app.WorldRoute(grid);
         public RouteFollower? FollowedRoute => app._worldRoute is { } route && ReferenceEquals(app._worldRouteSession, app._worldActor.Session) ? route : null;

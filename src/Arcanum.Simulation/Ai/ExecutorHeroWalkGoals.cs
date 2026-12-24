@@ -29,6 +29,12 @@ public interface IAiHeroWalkWorld
     CellCoord? Tile();
     /// <summary>The hero's encumbrance level (the run is refused from <see cref="AiExecutorRules.RunRefusedEncumbrance"/>).</summary>
     int Encumbrance { get; }
+    /// <summary>ARC-WORLD-5393: a run that has the run flag runs whatever the load (the Original setting, <c>NavigationRuleProfile.OverloadedRunnerRunsOn</c>); by default the load is tested at each step.</summary>
+    bool OverloadedRunsOn => false;
+    /// <summary>ARC-WORLD-5393 (0x42EDC0): the hero's fatigue is 0 or less: the step that starts so walks and takes the run flag off the run.</summary>
+    bool OutOfFatigue => false;
+    /// <summary>ARC-WORLD-5393: the gait the hero's own walk (goal 3 or 4) gives its next step, the run flag as the table reads it: the body follows it.</summary>
+    void OwnWalkGait(bool running) { }
     /// <summary>The hero is down (falling, unconscious, getting up, dead): it takes no step (the hero's own hosts get it up).</summary>
     bool Down { get; }
     /// <summary>ARC-DEV-302 (GT148): the hero is not able to act only because a hold (paralysis, stone) is on it: a walk is not ended as for a hero that is down, its step start waits
@@ -188,6 +194,7 @@ public static partial class AiExecutorRules
         var state = new HeroWalkState(run.Flags, run.PathFlags)
         {
             Approach = run.Bottom.Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem,
+            OwnWalk = run.Bottom.Goal is GoalType.MoveToTile or GoalType.RunToTile,
         };
         var reason = AiExecutorReason.None;
         for (var nodes = 1; ; nodes++)
@@ -272,6 +279,8 @@ public static partial class AiExecutorRules
         public GoalPathFlags PathFlags = pathFlags;
         /// <summary>ARC-COMBAT-2736: the walk is the approach of a use (38), loot (81) or pickup (15) run (the original's goals 8 and 61); the hero's own walk goals 3 and 4 and the walks of other goals (attack, cast, skills) are not covered (not read).</summary>
         public bool Approach;
+        /// <summary>ARC-WORLD-5393: the run is the hero's own walk (goal 3 or 4 at the bottom), whose run flag is the body's gait.</summary>
+        public bool OwnWalk;
         /// <summary>ARC-WORLD-3899: the current goal is the walk step of a goal 8 approach (<see cref="ReplanningApproach"/>).</summary>
         public bool GoalEightWalk;
     }
@@ -321,7 +330,17 @@ public static partial class AiExecutorRules
     };
 
     private static bool HeroRunning(HeroWalkState state, IAiHeroWalkWorld world) =>
-        (state.Flags & GoalRunFlags.Running) != 0 && world.Encumbrance < RunRefusedEncumbrance;
+        (state.Flags & GoalRunFlags.Running) != 0 && (world.OverloadedRunsOn || world.Encumbrance < RunRefusedEncumbrance);
+
+    // ARC-WORLD-5393: the gait of the step about to start (0x42EDC0): a runner out of fatigue walks and loses the run flag, so a later retarget by a walk click does not run again; the body of the hero's own walk takes
+    // the same gait as the table. (The original keeps the flag of a concealed hero below prowling master here; that hero does not run either way.)
+    private static bool StepRunning(HeroWalkState state, IAiHeroWalkWorld world)
+    {
+        if (world.OutOfFatigue) state.Flags &= ~GoalRunFlags.Running;
+        var running = HeroRunning(state, world);
+        if (state.OwnWalk) world.OwnWalkGait(running);
+        return running;
+    }
 
     // Goals 3 and 4: the walk to a tile.
     private static Transition HeroTileNode(GoalFrame goal, HeroWalkState state, IAiHeroWalkWorld world)
@@ -348,6 +367,7 @@ public static partial class AiExecutorRules
                 if ((state.PathFlags & GoalPathFlags.LoadReplan) == 0 && !world.ChargeReplanStep(at, HeroRunning(state, world))) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
                 return new(Move.Next, 1, Top: goal with { Flags = goal.Flags & ~GoalFrameFlags.RouteFollow });
             }
+            StepRunning(state, world); // the follower's steps take the run's gait too (ARC-WORLD-5393)
             if (at == tile || !world.RouteFollowing(tile)) return new(Move.RouteStopped, Reason: AiExecutorReason.RunToTile);
             return new(Move.Restart, Delay: HeroRoutePollMs);
         }
@@ -448,7 +468,7 @@ public static partial class AiExecutorRules
         if ((state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
         // ARC-WORLD-3897, ARC-WORLD-3899, ARC-WORLD-3991 (ledger LR12): every walk of the hero's table. The original walks it with goals 5, 61 or 80 (own walk, skill and tile use: 5; goal 8's approaches: 61; attack: 61 or 80), which hold the same step nodes; a cast has no walk (EX13).
         var untested = index < goal.Path.Length - 1 && !straightRun;
-        var running = HeroRunning(state, world);
+        var running = StepRunning(state, world);
         var ms = straightRun ? world.BeginTestedStep(from, next, running) : untested ? world.BeginCritterUntestedStep(from, next, running) : world.BeginStep(from, next, running);
         if (ms <= 0) return BlockedWalk(goal, state);
         return new(Move.Next, 1, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = index + 1 });
