@@ -135,7 +135,9 @@ walls' pieces through `AreaWallPieces`, the session's doors and windows, the map
 what is destroyed or switched off, the companions on their live cells, and since ARC-MAGIC-5490 the sceneries the session created,
 kept by cell in `AreaCreatedPieces.Sceneries` and read again only when a created object or a recorded object state of the session, the
 rule mode or the map changed; a broken piece of a summoned wall covers on in Original and is gone in Steamwoven; a timed bomb's
-marker costs 20 and stops nothing, and only one of a save made before ARC-TECHNOLOGY-5494 is left out). When the hero's reach is above 1, the hit traces the line
+marker costs 20 and stops nothing, and only one of a save made before ARC-TECHNOLOGY-5494 is left out; since ARC-MAGIC-5547 a
+critter the session created is met on its tile from its creation on, walked or not, until it is destroyed or switched off, and
+actors that share a cell are all listed). When the hero's reach is above 1, the hit traces the line
 from the hero's tile to the target's; a blocker is struck instead (`ARC-COMBAT-012 line-of-fire strikes …`); since ARC-COMBAT-015
 a wall takes the shot ([below](#ranged-hero-attack-arc-combat-015)), and a companion or an NPC without combat values as blocker
 ends the goal without a hit (not ready). The choice of what stops the line and what it is lives in `AreaHeroStrikes`

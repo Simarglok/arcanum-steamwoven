@@ -19,7 +19,8 @@ namespace Arcanum.World;
 /// </summary>
 public sealed class AreaLineOfFire : ILineOfFireMap<AreaObjectRecord>
 {
-    private const int WallType = 0, PortalType = 1, PcType = 15, NpcType = 16, ObjectFlagsSlot = 18, SpellFlagsSlot = 19;
+    internal const int ObjectFlagsSlot = 18;
+    private const int WallType = 0, PortalType = 1, PcType = 15, NpcType = 16, SpellFlagsSlot = 19;
     private const uint DestroyedOrOff = 0x3, DestroyedFlag = 0x1, PassWalled = 0x100000, BustedArt = 0x200;
     // The original's object mask 0x3801F less walls and portals: containers, scenery, projectiles, PCs, NPCs and traps.
     private static readonly int[] MetTypes = [2, 3, 4, PcType, NpcType, 17];
@@ -42,14 +43,14 @@ public sealed class AreaLineOfFire : ILineOfFireMap<AreaObjectRecord>
     /// <param name="steps">The map's step evidence (its admitted tiles are the map).</param>
     /// <param name="rows">The map's object rows; their world cells place them.</param>
     /// <param name="moved">T0 records the live overlay moved (the companions); the set must not change while the map is used.</param>
-    /// <param name="liveActors">The companions' rows on the cells they stand on now (the hero, the attacker, is not one).</param>
+    /// <param name="liveActors">The rows of the companions, the walked NPCs and the created critters with the cells they stand on now, each once; several may share a cell (the hero, the attacker, is not one).</param>
     /// <param name="gone">Whether a row is destroyed or switched off in the session.</param>
     /// <param name="dead">Whether a critter row is dead in the session or its map data.</param>
     /// <param name="portalOpen">Whether a door or window is open or busted now; null when the session does not hold it (then its
     /// T0 ART decides).</param>
     /// <param name="created">ARC-MAGIC-5490: the sceneries the session created that stand on the map now, by cell (<see cref="AreaCreatedPieces.Sceneries"/>); null for none.</param>
     public AreaLineOfFire(AreaStepSnapshot steps, IEnumerable<AreaObjectRecord> rows, IReadOnlySet<AreaObjectKey> moved,
-        IReadOnlyDictionary<CellCoord, AreaObjectRecord> liveActors, Func<AreaObjectRecord, bool> gone, Func<AreaObjectRecord, bool> dead,
+        IEnumerable<KeyValuePair<CellCoord, AreaObjectRecord>> liveActors, Func<AreaObjectRecord, bool> gone, Func<AreaObjectRecord, bool> dead,
         Func<AreaObjectRecord, bool?> portalOpen, IReadOnlyDictionary<CellCoord, IReadOnlyList<AreaObjectRecord>>? created = null)
     {
         _steps = steps ?? throw new ArgumentNullException(nameof(steps));
@@ -139,13 +140,13 @@ public sealed class AreaLineOfFire : ILineOfFireMap<AreaObjectRecord>
     private static uint? Art(AreaObjectRecord row) =>
         row.EffectiveFields.FirstOrDefault(f => f.Slot == 0 && f.Presence == AreaPresence.Value)?.Number is { } number ? unchecked((uint)number) : null;
 
-    private static uint Flags(AreaObjectRecord row, int slot) =>
+    internal static uint Flags(AreaObjectRecord row, int slot) =>
         unchecked((uint)(row.EffectiveFields.FirstOrDefault(f => f.Slot == slot && f.Presence == AreaPresence.Value)?.Number ?? 0));
 }
 
 /// <summary>
 /// ARC-DEV-4515 (viewer rules slice S3b): the shown map as the line of fire reads it now (ARC-COMBAT-012), assembled the same way for the viewer and the quest kit: the step evidence's tiles, the map's rows less what the session
-/// destroyed or switched off, the sceneries it created (ARC-MAGIC-5490), the dead as the session and the map data know them, the doors' and windows' session state, the companions on their live cells and the NPCs the AI walked on theirs (ARC-WORLD-092).
+/// destroyed or switched off, the sceneries it created (ARC-MAGIC-5490), the dead as the session and the map data know them, the doors' and windows' session state, the companions on their live cells, the NPCs the AI walked on theirs (ARC-WORLD-092) and the critters the session created, walked or not (ARC-MAGIC-5547).
 /// </summary>
 public static class AreaLineOfFireNow
 {
@@ -156,17 +157,27 @@ public static class AreaLineOfFireNow
     {
         if (session is null || objects is null || owner is null) return null;
         occupancy ??= AreaOccupancy.None;
-        var live = new Dictionary<CellCoord, AreaObjectRecord>();
+        // Each actor once by its entity: several may lie or stand on one cell (a body a walker steps over), and each is on that tile's list.
+        var live = new List<KeyValuePair<CellCoord, AreaObjectRecord>>();
+        HashSet<string>? led = null;
         if (companions is { } group)
             foreach (var companion in group.Companions)
             {
+                (led ??= new(StringComparer.Ordinal)).Add(companion.Entity);
                 var (x, y) = group.WorldCell(companion.Speaker);
-                live.TryAdd(new(checked((int)x), checked((int)y)), companion.Speaker.Row);
+                live.Add(new(new(checked((int)x), checked((int)y)), companion.Speaker.Row));
             }
-        // ARC-WORLD-092: the NPCs the AI walked stand on their cells now.
+        // ARC-WORLD-092: the NPCs the AI walked stand on their cells now. ARC-MAGIC-5547 (ledger CPB6): a critter the session created has no map row, so it is listed from its creation on, walked or not,
+        // until it is destroyed (the host drops it at its next sync) or switched off; the map rows' test (gone) does not know it. One that joined the party is the group's alone, for as long as the group holds it.
         if (ai is not null)
             foreach (var npc in ai.Scene.Npcs)
-                if (ai.Movers.IsMoved(npc.Entity)) live.TryAdd(ai.Movers.Of(npc.Entity)!.Cell, npc.Row);
+            {
+                var made = npc.Entity.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal);
+                if (!made && !ai.Movers.IsMoved(npc.Entity)) continue;
+                if (led?.Contains(npc.Entity) == true) continue;
+                if (made && (AreaUseScriptHost.Destroyed(owner, map, npc.Entity) || AreaUseScriptHost.NpcOff(owner, map, npc.Entity, AreaLineOfFire.Flags(npc.Row, AreaLineOfFire.ObjectFlagsSlot)))) continue;
+                live.Add(new(ai.Movers.CellOf(npc.Entity, npc.Origin), npc.Row));
+            }
         var gone = targets?.Gone(owner) ?? new HashSet<AreaObjectKey>();
         return new(session.Snapshot, objects, occupancy.Moved, live, row => gone.Contains(row.Key), row => AreaPcOverlay.CritterDead(combat, owner, map, row.Key),
             row => portals is not null && portals.TryGet(row.Key, out var portal) && owner.QueryOpenable(portals.Openable(portal), portal.Baseline) is var state
