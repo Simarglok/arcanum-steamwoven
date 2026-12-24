@@ -1947,3 +1947,11 @@ Only a run with the diagnostic panel on (the debug mode, Ctrl+Shift+F10) ever sh
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
 | 1 | In the debug mode with the diagnostic panel shown, open the character sheet, the inventory and the logbook in turn. | The lens at the top left shows the world round the hero only, with no text; the panel is back when the window closes. | open |
+
+## ARC-UI-4574 — the skill group buttons in their sockets (2026-12-24)
+
+The four round buttons at the top of the sheet's Skills page (combat, thieving, social, technological) stood 0.18 to 0.25 units up and left of the middle of their black sockets; they now stand in the middle (issue #4574).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Open the character sheet on the Skills page with the HD interface and look at the four round buttons; press each in turn. | Every button fills its socket evenly on all sides, idle and pressed. | open |
