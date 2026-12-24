@@ -48,4 +48,32 @@ public sealed class AreaCritterArtPathTests
         Assert.AreEqual("art/monster/monster.mes", AreaObjectArt.MappingPath(AreaMappingRole.MonsterNames));
         Assert.AreEqual("art/unique_npc/unique_npc.mes", AreaObjectArt.MappingPath(AreaMappingRole.UniqueNpcNames));
     }
+
+    // ARC-RENDER-5618 (MA1, 0x41DA40): the art id after the missing-art repair, as its animation and weapon part.
+    private static (int Animation, int Weapon) Repaired(int animation, int weapon, params string[] held)
+    {
+        var aid = (12u << 28) | (5u << 23) | (2u << 20) | (3u << 11) | (1u << 4) | ((uint)animation << 6) | (uint)weapon;
+        var art = AreaDataOwner.RepairedCritterArt(aid, Name, path => held.Contains(path["art/monster/lz1/lz1".Length..^4], StringComparer.OrdinalIgnoreCase));
+        Assert.AreEqual(aid & ~((31u << 6) | 15u), art & ~((31u << 6) | 15u), "only the animation and the weapon part change");
+        return ((int)(art >> 6 & 31), (int)(art & 15));
+    }
+
+    [TestMethod]
+    public void AMissingArtIsRepairedAsTheOriginalsTableSays()
+    {
+        Assert.AreEqual((0, 1), Repaired(0, 0, "UWXBa"), "the stand without a weapon becomes the unarmed one");
+        Assert.AreEqual((0, 0), Repaired(0, 0, "UWXAa"), "the mask is of the body without armour: an armoured stand is not looked at");
+        Assert.AreEqual((0, 2), Repaired(0, 2), "a stand with a weapon is not repaired");
+        Assert.AreEqual((1, 0), Repaired(1, 1, "UWXAb"), "the walk with part 1 becomes the walk without");
+        Assert.AreEqual((1, 1), Repaired(1, 1, "UWXBb"));
+        Assert.AreEqual((1, 0), Repaired(6, 0), "the run becomes the walk");
+        Assert.AreEqual((0, 1), Repaired(23, 1), "the stunned animation becomes the stand");
+        Assert.AreEqual((20, 4), Repaired(21, 4), "a low attack becomes the attack");
+        Assert.AreEqual((21, 9), Repaired(21, 9), "but not with a weapon the table lacks");
+        Assert.AreEqual((7, 0), Repaired(17, 0), "a bloody death becomes the fall");
+        Assert.AreEqual((1, 0), Repaired(3, 0), "the stealth walk becomes the walk");
+        Assert.AreEqual((14, 0), Repaired(14, 0), "the throw has no entry");
+        var unnamed = (12u << 28) | (7u << 23);
+        Assert.AreEqual(unnamed, AreaDataOwner.RepairedCritterArt(unnamed, Name, _ => false), "a number outside the list is left as it is");
+    }
 }

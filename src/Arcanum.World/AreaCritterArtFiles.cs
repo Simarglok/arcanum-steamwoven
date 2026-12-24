@@ -1,6 +1,5 @@
 using Arcanum.Data.Area;
 using Arcanum.Simulation;
-using Arcanum.Simulation.Equipment;
 
 namespace Arcanum.World;
 
@@ -11,8 +10,6 @@ namespace Arcanum.World;
 /// </summary>
 public sealed class AreaCritterArtFiles
 {
-    private const uint AnimationBits = 31u << 6;
-
     private readonly Func<AreaMappingRole, int, string?> _name;
     private readonly Func<string, bool> _holds;
     private readonly Dictionary<uint, bool> _known = [];
@@ -25,26 +22,19 @@ public sealed class AreaCritterArtFiles
         _holds = holds ?? throw new ArgumentNullException(nameof(holds));
     }
 
-    /// <summary>Whether the file <paramref name="art"/> names exists. Only the repair of the stand (0) is applied: the wear check asks for the stand and the attack (20), and the attack has none.</summary>
+    /// <summary>Whether the file <paramref name="art"/> names exists, after the missing-art repair (<see cref="AreaDataOwner.RepairedCritterArt"/>). The wear check asks for the stand, which may be repaired, and the attack (20), which has no repair.</summary>
     [OriginalFunction(0x502220, OriginalFunctionScope.Partial)]
     public bool Exists(uint art)
     {
         // Facing, frame and palette name no file.
         art &= ~((7u << 11) | (31u << 14) | (3u << 4));
         if (_known.TryGetValue(art, out var known)) return known;
-        var exists = Held(art);
-        // MA1: the mask of the pair (stand, no weapon) is the body's without armour; when that file is missing the stand reads weapon part 1.
-        if (!exists && (art & AnimationBits) == 0 && WeaponArtRules.Weapon(art) == 0)
-        {
-            var bare = (art >> 28) is BodyArmorArtRules.UniqueNpcArt ? art : BodyArmorArtRules.WithArmor(art, 0);
-            exists = !Held(WeaponArtRules.WithShield(bare, 0)) && Held(WeaponArtRules.WithWeapon(art, WeaponArtRules.Unarmed));
-        }
-        return _known[art] = exists;
+        return _known[art] = Held(art);
     }
 
     private bool Held(uint art)
     {
-        try { return _holds(AreaDataOwner.CritterArtPath(art, _name)); }
+        try { return _holds(AreaDataOwner.CritterArtPath(AreaDataOwner.RepairedCritterArt(art, _name, _holds), _name)); }
         catch (AreaException) { return false; }
     }
 }
