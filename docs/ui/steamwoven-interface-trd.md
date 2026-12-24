@@ -429,7 +429,9 @@ runs one inbox batch and writes the outbox. It never writes into the inbox and n
   retired by the owner's decision of 2026-12-22, SWI-LAY-12).
 - **SWI-RUN-3** A missing part falls back to the HD pack's frame of the original art (the Legacy frame where the pack
   lacks it; the generated chrome that did this before is removed, [#3143](https://github.com/Simarglok/arcanum-steamwoven/issues/3143)), so the HD option always draws a complete interface. The skip is logged once per part
-  ([#3475](https://github.com/Simarglok/arcanum-steamwoven/issues/3475)).
+  ([#3475](https://github.com/Simarglok/arcanum-steamwoven/issues/3475)). **Exception (ARC-UI-5252, [#5252](https://github.com/Simarglok/arcanum-steamwoven/issues/5252)):** an art whose pack
+  frame does not show the original's symbol skips the pack and falls back straight to its original frame, with the HD option on too: arts 129 `tech_sk_small` and 130
+  `comm_sk_small` (`HdOriginalFrameArts`; their frames are loaded with no HD pack question). Nothing draws them today ([census](steamwoven-interface-census.md)).
 - **SWI-RUN-4** With the HD option off the Legacy art, its fonts and the original rules are unchanged; only the layout is the composition of SWI-ORG-1..5 ([#2936](https://github.com/Simarglok/arcanum-steamwoven/issues/2936)). The 2026-11-16 requirement that the output stays byte-identical is superseded (owner decision 2026-11-19).
 - **SWI-RUN-5** Only the background of the open window is resident (a ×1 window background is about 16.6 MB as raw RGBA, a full-screen plate about 24.9 MB); the
   strips and the HUD hardware stay loaded.
