@@ -14,6 +14,7 @@ or a member the game code calls in play despite its name.
 | --- | --- |
 | `AreaCharacterSheetArtView` | `RegionForSelfTest` |
 | `AreaClockView` | `NeedleForSelfTest` |
+| `AreaHeldButton` | `DownForSelfTest` |
 | `AreaFloaterLayer` | `DrawnForSelfTest` |
 | `AreaHotkeyBarView` | `WindowRectForSelfTest` |
 | `AreaInventoryPanel` | `ViewForSelfTest` |

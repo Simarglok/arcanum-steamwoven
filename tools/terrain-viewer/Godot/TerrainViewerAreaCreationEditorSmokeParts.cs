@@ -214,7 +214,7 @@ public partial class ViewerToolsApp
         GD.Print("ARC-UI-147 native-smoke character editor art PASS " + System.Text.Json.JsonSerializer.Serialize(new { _sheetArtContent!.Detail, Presses = _mainMenu.Creation.Presses.Count }));
     }
 
-    /// <summary>ARC-UI-5430: the + of willpower held over the engine's own frames: one point on the press, one more past 250 ms, none on the release; then the − gives both points back, so the draft is as it was. The input is the view's own
+    /// <summary>ARC-UI-5430: the + of willpower held over the engine's own frames: one point on the press, one more past 250 ms, none once the button is up; then the − gives both points back, so the draft is as it was. The input is the view's own
     /// (a smoke window's engine can take a GUI grab away between frames, ARC-DEV-3858).</summary>
     private async Task HeldStatForSmoke(AreaCharacterSheetArtView art, AreaCharacterSheetPanel editor, Vector2 plus, Action<bool, string> require)
     {
@@ -222,10 +222,16 @@ public partial class ViewerToolsApp
         int Points() => editor._statsView!.UnspentPoints;
         var before = Points();
         var started = Time.GetTicksMsec();
+        AreaHeldButton.DownForSelfTest = true;
         Button(plus, true);
         require(Points() == before - 1, $"a held + takes a point on the press: {before} -> {Points()}");
         while (Points() == before - 1 && Time.GetTicksMsec() - started < 5000) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var waited = Time.GetTicksMsec() - started;
+        // The button comes up and the view hears nothing of it: the hold ends by itself.
+        AreaHeldButton.DownForSelfTest = false;
+        started = Time.GetTicksMsec();
+        while (Time.GetTicksMsec() - started < 600) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        AreaHeldButton.DownForSelfTest = null;
         Button(plus, false);
         require(Points() == before - 2 && waited > 250, $"a held + takes one more point past 250 ms: {before} -> {Points()} after {waited} ms");
         var (mx, my) = AreaCharacterSheetArtLayout.Minus(7);

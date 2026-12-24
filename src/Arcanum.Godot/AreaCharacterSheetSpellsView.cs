@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 /// a control of 235 × 325 at the sheet's (503, 63), drawn in the page's own coordinates. Art 31 with sixteen college tabs (the shown college's
 /// tab pressed), then the college's five spells, each a 32 × 32 icon (the next spell and the ones above it greyed), the name in Morph15 and the
 /// minimum level in Pork12, a + over the next spell's icon and a − over the highest known one. The pointer over a tab or a spell writes its
-/// hint to the message window. A button takes the pointer on its rectangle (PROJECT); a press acts when released over it.
+/// hint to the message window. A button takes the pointer on its rectangle (PROJECT); a button acts on the press (ARC-UI-5430).
 /// </summary>
 public partial class AreaCharacterSheetSpellsView : Control
 {
@@ -195,7 +195,12 @@ public partial class AreaCharacterSheetSpellsView : Control
     }
 
     /// <summary>ARC-UI-5430: the polled mouse of a held button (ledger CHW29), once a frame while it is down.</summary>
-    public override void _Process(double delta) => PollHeld((long)Time.GetTicksMsec());
+    public override void _Process(double delta)
+    {
+        // A release that never reached the view must not leave a + spending.
+        if (!AreaHeldButton.Down) { _press.Drop(); QueueRedraw(); }
+        PollHeld((long)Time.GetTicksMsec());
+    }
 
     internal void PollHeld(long now)
     {
@@ -234,7 +239,8 @@ public partial class AreaCharacterSheetSpellsView : Control
                 _hovered = at;
                 if (button.Pressed)
                 {
-                    SetProcess(true);
+                    // As the world's held press: an event with no button down behind it has no repeats.
+                    SetProcess(AreaHeldButton.Down);
                     if (_press.Press(at, (long)Time.GetTicksMsec()) is { } pressed) PressOn(pressed);
                 }
                 else if (_press.Release(at) is not null) SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound);

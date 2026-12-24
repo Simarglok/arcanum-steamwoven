@@ -301,7 +301,12 @@ public partial class AreaCharacterSheetPageView : Control
     }
 
     /// <summary>ARC-UI-5430: the polled mouse of a held button (ledger CHW29), once a frame while it is down.</summary>
-    public override void _Process(double delta) => PollHeld((long)Time.GetTicksMsec());
+    public override void _Process(double delta)
+    {
+        // A release that never reached the view must not leave a + spending.
+        if (!AreaHeldButton.Down) { _press.Drop(); QueueRedraw(); }
+        PollHeld((long)Time.GetTicksMsec());
+    }
 
     internal void PollHeld(long now)
     {
@@ -340,7 +345,8 @@ public partial class AreaCharacterSheetPageView : Control
                 _hovered = at;
                 if (button.Pressed)
                 {
-                    SetProcess(true);
+                    // As the world's held press: an event with no button down behind it has no repeats.
+                    SetProcess(AreaHeldButton.Down);
                     if (_press.Press(at, (long)Time.GetTicksMsec()) is { } pressed) PressOn(pressed);
                 }
                 else if (_press.Release(at) is not null) SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound);
