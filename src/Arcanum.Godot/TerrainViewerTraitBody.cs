@@ -74,7 +74,8 @@ public partial class TerrainViewerApp
             frames.Add(pose.Key, pose.Frame);
             _extraVisuals[visual.Key] = visual;
             var key = npc.Row.Key;
-            bodies[key] = AreaScenePlan.Place(shown.Plan.Chart, key, visual, x, y, false) with { Frame = pose.Key };
+            // ARC-RENDER-5610: the apply writes the art, not the blit flags (but for the elemental species, whose 0x10 the body styles add), so the NPC's own blend stays on its new body.
+            bodies[key] = RowBlend(AreaScenePlan.Place(shown.Plan.Chart, key, visual, x, y, false), npc.Row) with { Frame = pose.Key };
         }
         var changed = bodies.Count != _traitBodies.Count || bodies.Any(pair => !_traitBodies.TryGetValue(pair.Key, out var was) || was != pair.Value);
         // A mover's gait cycle is of the body it was read for: only the NPCs whose body changed (a body added, removed or replaced) start theirs again.

@@ -193,6 +193,10 @@ public partial class TerrainViewerApp
         }
     }
 
+    /// <summary>ARC-RENDER-5610: <paramref name="command"/> with the blend of the blit flags and blit alpha <paramref name="row"/> stores (the plain draw when it stores none).</summary>
+    private static AreaDrawCommand RowBlend(AreaDrawCommand command, AreaObjectRecord row) =>
+        AreaScenePlan.WithBlend(command, Number(row, BlitFlagsSlot) ?? 0, (int)(Number(row, BlitAlphaSlot) ?? 255));
+
     /// <summary>
     /// The stand body of a created critter at its row's cell: its visual (kept among the extra visuals), the pose's frame (added to <paramref name="frames"/>) and the command that draws it, under the key of its row
     /// (placed upright as a map NPC's T0 body is: the visual's unmirrored hotspot, flipped by its Mirrored flag). Null when the art does not read (said once; the critter stays in the session and acts).
@@ -209,7 +213,8 @@ public partial class TerrainViewerApp
         if (load.Visual is not { } visual || load.Pose is not { } pose) return null;
         frames.Add(pose.Key, pose.Frame);
         _extraVisuals[visual.Key] = visual;
-        return (AreaScenePlan.Place(area.Plan.Chart, npc.Row.Key, visual, x, y, false) with { Frame = pose.Key }, visual, pose);
+        // ARC-RENDER-5610: the row's blit flags are the body's blend (the summoned fire, water and air elementals are additive), as a map NPC's are in the scene plan.
+        return (RowBlend(AreaScenePlan.Place(area.Plan.Chart, npc.Row.Key, visual, x, y, false), npc.Row) with { Frame = pose.Key }, visual, pose);
     }
 
     // ARC-MAGIC-050 (TI12): a critter the session created that is in the party (following or waiting, not free) is a companion of the shown map like any other: it walks by the group's follow drive, shares the
