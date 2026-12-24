@@ -1977,3 +1977,11 @@ Known difference: in a short list a held scroll track of the original flips back
 | 3 | In the same list hold the button on the track well below the thumb. | The list moves five rows at a time, in silence, until the thumb comes under the pointer and then follows it. | open |
 | 4 | On the character sheet's auto-level page press a scheme. | The scheme at the top changes when the button goes down, not when it comes up. | open |
 | 5 | Move a stack of gold and hold the small up button of the quantity box. | The count goes up by one at once and by about four each second; it stops at 0 and at the whole stack, with the click going on. | open |
+
+## ARC-UI-4574 — the skill group buttons in their sockets (2026-12-24)
+
+The four round buttons at the top of the sheet's Skills page (combat, thieving, social, technological) stood 0.18 to 0.25 units up and left of the middle of their black sockets; they now stand in the middle (issue #4574).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Open the character sheet on the Skills page with the HD interface and look at the four round buttons; press each in turn. | Every button fills its socket evenly on all sides, idle and pressed. | open |
