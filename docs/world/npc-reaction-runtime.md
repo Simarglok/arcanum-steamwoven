@@ -122,7 +122,7 @@ generated line) are not modelled.
 quest raises the reaction to at least 41 with `SetReaction` and a completed one adds 10 with `AdjustReaction`; the
 follow consent of the session party reads the same effective value. The facts are diagnostic: each speaker is a human,
 not aloof NPC whose base is the profile's initial reaction (50; Virgil's measured base 60 of ARC-RES-026 is still not
-used), and the PC is the session hero when there is one, else a human with reaction modifier 0. Since ARC-WORLD-043 each
+used; [#5567](https://github.com/Simarglok/arcanum-steamwoven/issues/5567)), and the PC is the session hero when there is one, else a human with reaction modifier 0. Since ARC-WORLD-043 each
 talk opens the speaker's conversation slot and its end moves it to the remembered slot, so changes during a talk land in
 the conversation slot, `ME` reads the remembered slot and the insult goes through `AdjustReaction`
 ([Dialog binding](#dialog-binding-arc-world-043)).
