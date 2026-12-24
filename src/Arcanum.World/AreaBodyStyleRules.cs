@@ -59,6 +59,7 @@ public static class AreaBodyStyleRules
     /// <summary>
     /// The command with <paramref name="style"/> applied: the additive draw in place of any other blend, unlit (0x442520, 0x443170), or its constant alpha (a body that already blends another way keeps its blend), and the shrink (<see cref="Shrink"/>). The caller drops an undrawn body.
     /// </summary>
+    [OriginalFunction(0x443170, OriginalFunctionScope.Partial)]
     public static AreaDrawCommand Apply(AreaDrawCommand command, AreaBodyStyle style)
     {
         ArgumentNullException.ThrowIfNull(command);
