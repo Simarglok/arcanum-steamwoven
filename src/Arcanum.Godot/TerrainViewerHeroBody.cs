@@ -129,7 +129,7 @@ public partial class TerrainViewerApp
         long Elapsed() => (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         try
         {
-            using var archive = DatArchive.Open(path, new DatReaderOptions { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 });
+            using var archive = DatArchive.Open(path, AreaArtArchives.Options);
             return new(HeroBodyArt.Load(archive, body), null, Elapsed());
         }
         catch (Exception exception) when (exception is TerrainViewerException or DatException or IOException or UnauthorizedAccessException)
@@ -146,7 +146,7 @@ public partial class TerrainViewerApp
         {
             if (_readyArea is not { } area || ExtraArt() is not { } extra) return new(null, "no window or monster name tables", Elapsed());
             foreach (var path in area.ArtSources.Values.Where(File.Exists))
-                opened.Add(DatArchive.Open(path, new DatReaderOptions { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 }));
+                opened.Add(DatArchive.Open(path, AreaArtArchives.Options));
             return new(HeroBodyArt.LoadMonster(opened, body, extra.MappedName), null, Elapsed());
         }
         catch (Exception exception) when (exception is TerrainViewerException or DatException or IOException or UnauthorizedAccessException)
