@@ -24,7 +24,7 @@ public partial class TerrainViewerApp
     private protected Dictionary<AreaObjectKey, (string Entity, CellCoord Cell, AreaObjectRecord Row)> _groundOnly = [];
     private protected object? _groundStamp;
     private readonly HashSet<string> _groundReported = new(StringComparer.Ordinal);
-    private protected const int ItemType = 14, SceneryType = 3, TrapType = 17, DestroyedArtSlot = 24, FlagsSlot = 18, CurrentArtSlot = 0, ContainerType = 2;
+    private protected const int ItemType = 14, SceneryType = 3, TrapType = 17, DestroyedArtSlot = 24, FlagsSlot = 18, CurrentArtSlot = 0, BlitFlagsSlot = 8, BlitAlphaSlot = 10, ContainerType = 2;
     // ARC-WORLD-063: the junk pile prototype's current art (3043), read when the content stack opens; null when it does not read.
     private protected uint? _junkPileArt;
 

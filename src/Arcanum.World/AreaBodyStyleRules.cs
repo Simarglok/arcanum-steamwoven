@@ -11,7 +11,8 @@ namespace Arcanum.World;
 /// <param name="Drawn">Whether the body is drawn at all: false for don't-draw, and for invisible when the local player cannot see invisible. Overlays and eye candy are not the body and stay.</param>
 /// <param name="Shrunk">Whether the body is drawn at half size (the frame and its hotspot halved, 0x443620).</param>
 /// <param name="Alpha">The constant alpha of the body: 255, or <see cref="AreaBodyStyleRules.TranslucentAlpha"/> for a translucent (or seen invisible) body.</param>
-public readonly record struct AreaBodyStyle(bool Drawn, bool Shrunk, int Alpha)
+/// <param name="Additive">ARC-RENDER-5610: whether the blit flags ask for the additive draw (0x10, what Body of Air, Fire and Water write, 0x452B00): the body's colours are added to the ground, unlit.</param>
+public readonly record struct AreaBodyStyle(bool Drawn, bool Shrunk, int Alpha, bool Additive = false)
 {
     /// <summary>The body as the data draws it.</summary>
     public static AreaBodyStyle Plain { get; } = new(true, false, 255);
@@ -26,6 +27,9 @@ public static class AreaBodyStyleRules
     /// <summary>The blit-flag bits (<c>obj_f_blit_flags</c> 0x10, 0x20, 0x40) that keep the blit set-up from choosing the constant alpha itself (0x442520 returns early when any is set).</summary>
     public const int OwnBlitModes = 0x70;
 
+    /// <summary>The blit-flag bit of the additive draw; it wins over every other blend (0x443170, ledger BL1).</summary>
+    public const int AdditiveBlit = 0x10;
+
     /// <summary>The constant alpha the blit set-up gives a translucent or invisible body (0x442520 writes 0x80 as the first blit alpha byte).</summary>
     public const int TranslucentAlpha = 0x80;
 
@@ -37,7 +41,7 @@ public static class AreaBodyStyleRules
     /// can see invisible objects (<see cref="Drawn"/>, <see cref="ConstantAlpha"/>, the shrink flag).
     /// </summary>
     public static AreaBodyStyle Of(int objectFlags, int blitFlags, bool seesInvisible) =>
-        new(Drawn(objectFlags, seesInvisible), (objectFlags & Shrunk) != 0, ConstantAlpha(objectFlags, blitFlags));
+        new(Drawn(objectFlags, seesInvisible), (objectFlags & Shrunk) != 0, ConstantAlpha(objectFlags, blitFlags), (blitFlags & AdditiveBlit) != 0);
 
     /// <summary>The draw-list builder (0x43B390) skips the body of a don't-draw object (0x100) and of an invisible one (0x200) when the local player cannot see invisible; the overlays beside it are drawn either way.</summary>
     [OriginalFunction(0x43B390, OriginalFunctionScope.Partial)]
@@ -48,18 +52,21 @@ public static class AreaBodyStyleRules
     public static int ConstantAlpha(int objectFlags, int blitFlags) =>
         (objectFlags & (Translucent | Invisible)) != 0 && (blitFlags & OwnBlitModes) == 0 ? TranslucentAlpha : 255;
 
-    /// <summary>(An un-shrink, a run clearing a 0x80 the data stored, is not built: the body stays half size.) The style that changes a body drawn as <paramref name="data"/> says (the data's own object flags) into the one <paramref name="now"/> asks for: what is left to apply to the commands the scene plan made.</summary>
+    /// <summary>(Not built: an un-shrink, a run clearing a 0x80 the data stored, and a run clearing an additive 0x10 the data stored: the body stays as the data draws it.) The style that changes a body drawn as <paramref name="data"/> says (the data's own object flags) into the one <paramref name="now"/> asks for: what is left to apply to the commands the scene plan made.</summary>
     public static AreaBodyStyle Delta(AreaBodyStyle data, AreaBodyStyle now) =>
-        new(now.Drawn, now.Shrunk && !data.Shrunk, now.Alpha);
+        new(now.Drawn, now.Shrunk && !data.Shrunk, now.Alpha, now.Additive && !data.Additive);
 
     /// <summary>
-    /// The command with <paramref name="style"/> applied: its constant alpha (a body that already blends another way keeps its blend) and the shrink (<see cref="Shrink"/>). The caller drops an undrawn body.
+    /// The command with <paramref name="style"/> applied: the additive draw in place of any other blend, unlit (0x442520, 0x443170), or its constant alpha (a body that already blends another way keeps its blend), and the shrink (<see cref="Shrink"/>). The caller drops an undrawn body.
     /// </summary>
+    [OriginalFunction(0x443170, OriginalFunctionScope.Partial)]
     public static AreaDrawCommand Apply(AreaDrawCommand command, AreaBodyStyle style)
     {
         ArgumentNullException.ThrowIfNull(command);
         var result = command;
-        if (style.Alpha != 255 && !command.Additive && !command.Multiply && command.Alpha == 255) result = result with { Alpha = style.Alpha, Unlit = true };
+        // The additive bit is the elemental body's: a critter still drawn in its own human or unique body (a companion's, a fallen pose: not built) stays as it is.
+        if (style.Additive && command.ArtClass is not (2 or 13 or 14)) result = result with { Additive = true, Multiply = false, Alpha = 255, Unlit = true };
+        else if (style.Alpha != 255 && !command.Additive && !command.Multiply && command.Alpha == 255) result = result with { Alpha = style.Alpha, Unlit = true };
         return style.Shrunk ? Shrink(result) : result;
     }
 

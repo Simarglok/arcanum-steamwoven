@@ -31,7 +31,7 @@ public readonly record struct SessionObjectFlags(int SpellSet, int SpellCleared,
     /// <summary>ARC-MAGIC-047: the second critter flags (<c>obj_f_critter_flags2</c>) now, over the value the data stores.</summary>
     public int Critter2(int stored) => (stored & ~Critter2Cleared) | Critter2Set;
 
-    /// <summary>ARC-MAGIC-047: the blit flags (<c>obj_f_blit_flags</c>) now, over the value the data stores (the data's blit flags are not read: callers pass 0).</summary>
+    /// <summary>ARC-MAGIC-047: the blit flags (<c>obj_f_blit_flags</c>) now, over the value the data stores.</summary>
     public int Blit(int stored) => (stored & ~BlitCleared) | BlitSet;
 
     /// <summary>ARC-MAGIC-1142 (schema 93): the NPC flags (<c>obj_f_npc_flags</c>, field 0x118) now, over the value the data stores (the kill-on-sight override a charm adds, the attack event's clear).</summary>

@@ -1286,7 +1286,9 @@ SDK 10 in the .NET 8 folder would move every older checkout to runtime 10. With 
   conflict in a `packages.lock.json` is resolved by taking either side and running `dotnet restore PROJECT --force-evaluate`.
 - **The way back to .NET 8:** revert the switch commit's changes to `global.json`, `Directory.Build.props`, the project files and the lock files, and
   restore. `sdk.py` then chooses the .NET 8 folder by itself, so that folder stays installed; the oracle receipts need the versions
-  from before the switch too, because the compiler of SDK 10 emits other IL.
+  from before the switch too, because the compiler of SDK 10 emits other IL. The packages follow it
+  ([packaging](packaging.md#the-way-back-to-net-8)).
+- The nightly daily gets no `DOTNET_ROOT` from launchd (only `HOME` and `PATH`) and finds the folder the same way.
 
 ### Runtime faults of the .NET 8 toolchain (ARC-DEV-3134)
 
@@ -2284,7 +2286,7 @@ python3 -B tools/steamwoven_ui/ring_kit.py codex-inbox                          
 python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-RING                             # the owner's Codex subscription, one item
 python3 -B tools/steamwoven_ui/ring_kit.py check [--only NAME,...]                           # a face for every state from its inputs, circles inside the arts
 python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   # the 57 parts -> masters/ and provenance/rule/
-python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  # original | new, with the shadow except under a socket dome; --real: every button at its size on a 2560 x 1440 screen (English labels)
+python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  # original | new, with the shadow except under a part in a socket (the domes, the sheet's plus and minus); --real: every button at its size on a 2560 x 1440 screen (English labels)
 ```
 
 `plate.<name>` is the idle face, `plate.<name>_pressed` and `_hover` the other states in full (two-frame arts have no hover look), `glyph.<name>` an empty layer. The generated disc is registered onto each art's circle (`RINGS`) by its own centre and radius; the plus and minus are drawn over it by rule (`SIGN_LENGTH`, `SIGN_THICKNESS`). Every ring is brought to the accepted brass (`BRASS`). A socket dome (757, 758, 145 to 148) is the same disc drawn so large that its ring falls outside the cut (`DOME_SHARE`, `SOCKET_DOME_CUT` 11.1 units), its symbol kept in the original's place on the dome (`ORIGINAL_DOME`). The viewer draws all the arts from these plates: the character sheet's + and − (23, 24, 770, 771, without the round-part shadow, [#3321](https://github.com/Simarglok/arcanum-steamwoven/issues/3321)) and the other twelve (ARC-UI-3347, [TRD](../ui/steamwoven-interface-trd.md)); the shadow that grows with the part is [#3348](https://github.com/Simarglok/arcanum-steamwoven/issues/3348).

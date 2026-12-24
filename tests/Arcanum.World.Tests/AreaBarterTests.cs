@@ -45,7 +45,7 @@ public sealed class AreaBarterTests
         return new([.. basic], [.. new int[4]], [.. new int[16]], [.. new int[8]], 0, 0, 0);
     }
 
-    private static GameSessionOwner Session(bool masterHaggle = false, bool chest = false, bool vest = true, bool bolts = false)
+    private static GameSessionOwner Session(bool masterHaggle = false, bool chest = false, bool vest = true, bool bolts = false, string npc = "merchant")
     {
         var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0,
             null, null, 1000, [new SessionHeroKitItem(new(SessionItemType.Weapon, KitSword, 4100, 34100))],
@@ -55,7 +55,7 @@ public sealed class AreaBarterTests
             AreaGridSession.Cell(AreaGridSession.Spawn), 1, load).Owner!;
         SessionItemFacts Facts(SessionItemType type, int prototype, int location = 0, int? quantity = null) =>
             new(new(type, prototype, 4200, 34200), 10, 0, location, quantity, []);
-        List<SessionSeedHolder> holders = [new("merchant", SessionHolderKind.Npc, false, false, [], vest ? ["axe", "vest", "coins"] : ["axe", "coins"])];
+        List<SessionSeedHolder> holders = [new(npc, SessionHolderKind.Npc, false, false, [], vest ? ["axe", "vest", "coins"] : ["axe", "coins"])];
         List<SessionSeedItem> items = [new("axe", Facts(SessionItemType.Weapon, Axe), null), new("vest", Facts(SessionItemType.Weapon, Axe, location: 1006), null),
              new("coins", Facts(SessionItemType.Gold, AreaBarterData.GoldPrototype, quantity: 100), null)];
         if (!vest) items.RemoveAll(item => item.Entity == "vest");
@@ -75,8 +75,8 @@ public sealed class AreaBarterTests
     }
 
     private static AreaBarter Barter(GameSessionOwner session, AreaBarterData data, List<int> changes, int reaction = 50, bool follower = false,
-        int set = 1, bool wearer = false, SessionInsertCheck? slotCheck = null, SessionInsertCheck? gridCheck = null) =>
-        new(session, new AreaInventoryHost([]) { NpcWearerFacts = wearer ? (_, _) => new EquipmentWearer() : null, NpcSlotInsertCheck = slotCheck is null ? null : _ => slotCheck, NpcGridInsertCheck = gridCheck is null ? null : _ => gridCheck }, data, new AreaBarterMerchant("merchant", "Smith", 100, false, false, data.BuyList(set), follower),
+        int set = 1, bool wearer = false, SessionInsertCheck? slotCheck = null, SessionInsertCheck? gridCheck = null, string npc = "merchant") =>
+        new(session, new AreaInventoryHost([]) { NpcWearerFacts = wearer ? (_, _) => new EquipmentWearer() : null, NpcSlotInsertCheck = slotCheck is null ? null : _ => slotCheck, NpcGridInsertCheck = gridCheck is null ? null : _ => gridCheck }, data, new AreaBarterMerchant(npc, "Smith", 100, false, false, data.BuyList(set), follower),
             () => reaction, change => { changes.Add(change); return true; }, (entity, _) => entity);
 
     [TestMethod]
@@ -353,6 +353,77 @@ public sealed class AreaBarterTests
         var spelled = session.BarterSellWorn(session.Version, "merchant", "kit:1", EquipmentSlot.Weapon, Sword with { HasItemSpells = true }, 55, default, AreaInventoryHost.DiagnosticInsertCheck);
         Assert.AreEqual(GameSessionFailure.ItemEffectUnsupported, spelled.Failure);
         Assert.AreEqual(version, session.Version, "still nothing changed");
+    }
+
+    private static SessionWearableItem Fitting(EquipmentSlot slot) => slot == EquipmentSlot.Weapon ? Sword : new(Sword.Kind, [], false, new EquipmentItem
+    {
+        Kind = EquipmentItemKind.Armor,
+        Armor = new EquipmentArmor
+        {
+            Sizes = ArmorSizes.Medium,
+            Coverage = slot switch
+            {
+                EquipmentSlot.Helmet => ArmorCoverage.Helmet,
+                EquipmentSlot.Ring1 or EquipmentSlot.Ring2 => ArmorCoverage.Ring,
+                EquipmentSlot.Medallion => ArmorCoverage.Medallion,
+                EquipmentSlot.Shield => ArmorCoverage.Shield,
+                EquipmentSlot.Armor => ArmorCoverage.Torso,
+                EquipmentSlot.Gauntlets => ArmorCoverage.Gauntlets,
+                _ => ArmorCoverage.Boots,
+            },
+        },
+    });
+
+    // ARC-MAGIC-5580 (EQ1, 0x464D20): a merchant or a follower whose spell flags hold a "body of" form (0x4..0x20) or a polymorph (0x20000) refuses the release on every slot of its doll silently, in both rule modes; the release
+    // on its grid still moves the item, and once the form is off the same release on the slot is worn.
+    [TestMethod]
+    [DataRow(0x4)]
+    [DataRow(0x8)]
+    [DataRow(0x10)]
+    [DataRow(0x20)]
+    [DataRow(0x20000)]
+    public void A_merchant_or_a_follower_in_a_no_wear_form_refuses_an_item_on_its_doll_silently(int form)
+    {
+        // The session keeps spell flags for map entities only.
+        const string Shaped = "oid:shaped";
+        foreach (var mode in Enum.GetValues<RuleMode>())
+        foreach (var follower in new[] { false, true })
+        foreach (var grid in new[] { false, true })
+        {
+            var why = $"{mode} follower {follower} grid {grid} 0x{form:X}";
+            using var session = Session(vest: false, npc: Shaped);
+            session.SelectRules(mode);
+            void Flag(int bits, bool on) => session.WriteObjectFlag(session.Version, Shaped, SessionObjectFlagField.Spell, bits, on, false);
+            var barter = Barter(session, Data(), [], follower: follower, wearer: true, npc: Shaped);
+            Flag(form, true);
+            Assert.AreEqual(form, session.QueryObjectFlags(Shaped).Spell(0), why);
+            var version = session.Version;
+            foreach (var slot in Enum.GetValues<EquipmentSlot>())
+            {
+                // An item that fits the slot, so that only the form refuses it.
+                Assert.AreEqual(EquipmentRefusal.NotWieldable, barter.MerchantWearRefusal(Fitting(slot), slot), $"{why} {slot}");
+                var refused = barter.SellOnSlot("kit:1", slot, Fitting(slot));
+                Assert.AreEqual((false, ""), (refused.Moved, refused.Text), $"{why} {slot}");
+            }
+            Assert.AreEqual((version, 1000, 100), (session.Version, session.QueryGold(), session.QueryNpcGold(Shaped)), why);
+            Assert.IsNull(session.QueryNpcWorn(Shaped), why);
+            CollectionAssert.Contains(barter.View().Hero.Select(line => line.Entity).ToArray(), "kit:1", why);
+            if (grid)
+            {
+                var given = barter.Sell("kit:1");
+                Assert.IsTrue(given.Moved, $"{why}: {given.Text}");
+                Assert.AreEqual(0, barter.View().WornWares.Count, $"{why}: it lies in the pack");
+                CollectionAssert.Contains(barter.View().Wares.Select(line => line.Entity).ToArray(), "kit:1", why);
+                continue;
+            }
+            Flag(form, false);
+            // A spell flag outside the form (shrunk) refuses nothing.
+            Flag(0x80000, true);
+            foreach (var slot in Enum.GetValues<EquipmentSlot>()) Assert.AreEqual(EquipmentRefusal.None, barter.MerchantWearRefusal(Fitting(slot), slot), $"{why} {slot}: the form is off");
+            var worn = barter.SellOnSlot("kit:1", EquipmentSlot.Weapon, Sword);
+            Assert.IsTrue(worn.Moved, $"{why}: {worn.Text}");
+            CollectionAssert.AreEqual(new[] { (EquipmentSlot.Weapon, "kit:1") }, session.QueryNpcWorn(Shaped)!.Worn.Select(item => (item.Slot, item.Item)).ToArray(), why);
+        }
     }
 
     // ARC-UI-2571 (0x466510 in 0x461CA0): a grid sale into the merchant takes the weight test (code 1) and the grid room test (code 2): the item stays with the hero, nothing is paid, the refusal is the insert refusal's text.

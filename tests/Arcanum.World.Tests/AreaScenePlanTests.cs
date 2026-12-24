@@ -72,7 +72,10 @@ public sealed class AreaScenePlanTests
         Assert.AreEqual(new AreaBodyStyle(false, false, 128), AreaBodyStyleRules.Of(0x200, 0, false), "invisible, the player cannot see it");
         Assert.AreEqual(new AreaBodyStyle(true, false, 128), AreaBodyStyleRules.Of(0x200, 0, true), "invisible, seen: translucent");
         Assert.AreEqual(new AreaBodyStyle(true, false, 128), AreaBodyStyleRules.Of(0x40, 0, false), "translucent");
-        Assert.AreEqual(new AreaBodyStyle(true, false, 255), AreaBodyStyleRules.Of(0x40, 0x10, false), "an additive blit keeps its own mode");
+        Assert.AreEqual(new AreaBodyStyle(true, false, 255, Additive: true), AreaBodyStyleRules.Of(0x40, 0x10, false), "an additive blit keeps its own mode");
+        // ARC-RENDER-5610: the elemental body spells write 0x10 (0x452B00); a body whose data has it is already drawn so.
+        Assert.AreEqual(new AreaBodyStyle(true, false, 255, Additive: true), AreaBodyStyleRules.Delta(AreaBodyStyle.Plain, AreaBodyStyleRules.Of(0, Arcanum.Session.SessionSpellCaster.ElementalBlitFlag, false)));
+        Assert.AreEqual(AreaBodyStyle.Plain, AreaBodyStyleRules.Delta(AreaBodyStyleRules.Of(0, 0x10, true), AreaBodyStyleRules.Of(0, 0x10, false)), "the data's own additive blit changes nothing");
         Assert.AreEqual(new AreaBodyStyle(true, true, 255), AreaBodyStyleRules.Of(0x80, 0, false), "shrunk");
         Assert.AreEqual(new AreaBodyStyle(true, false, 255), AreaBodyStyleRules.Delta(AreaBodyStyleRules.Of(0x80, 0, false), AreaBodyStyleRules.Of(0x80, 0, false)), "a body the data shrinks is not halved twice");
         Assert.AreEqual(new AreaBodyStyle(true, true, 128), AreaBodyStyleRules.Delta(AreaBodyStyle.Plain, AreaBodyStyleRules.Of(0xC0, 0, false)));
@@ -99,6 +102,14 @@ public sealed class AreaScenePlanTests
         Assert.IsTrue(translucent.Unlit, "a constant-alpha body is drawn unlit (BL2)");
         var additive = full with { Additive = true };
         Assert.AreEqual(255, AreaBodyStyleRules.Apply(additive, new(true, false, 128)).Alpha, "an additive body keeps its blend");
+        // ARC-RENDER-5610 (0x443170, 0x442520): the additive draw wins over the other blends and is unlit; the shrink still applies.
+        foreach (var under in new[] { full, full with { Alpha = 95, Unlit = true }, full with { Multiply = true, Unlit = true } })
+        {
+            var elemental = AreaBodyStyleRules.Apply(under, new(true, true, 255, Additive: true));
+            Assert.IsTrue(elemental is { Additive: true, Unlit: true, Multiply: false, Alpha: 255 }, "additive, unlit, nothing else");
+            Assert.AreEqual(data.Destination, elemental.Destination, "shrunk about its hotspot");
+        }
+        Assert.IsFalse(AreaBodyStyleRules.Apply(full with { ArtClass = 2 }, new(true, false, 255, Additive: true)).Additive, "a critter still drawn in its own human body is not made additive");
         var noHot = full with { Hot = null };
         Assert.AreEqual(noHot.Destination, AreaBodyStyleRules.Apply(noHot, new(true, true, 255)).Destination, "a command with no hotspot keeps its size");
     }
