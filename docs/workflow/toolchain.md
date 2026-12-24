@@ -1153,7 +1153,9 @@ name in front (`[stages-main] FAIL ...`), and the summary keeps the plan's order
 - **Measured** (2026-12-24, 41 steps without the build, one way and the other in turn, other lanes working). First three pairs:
   13.7, 13.9, 20.9 min one at a time and 9.2, 8.4, 15.8 two at once (medians 13.9 and 9.2, -34 %). After the second step stopped
   yielding to exports far down the queue and the first hand stopped waiting for a used heavy lane: 11.8, 13.3, 13.0 and 14.9, 6.0,
-  7.7 (medians 13.0 and 7.7, -41 %). On a busy Mac (14.9: about two other viewers all the time) there is little to gain.
+  7.7 (medians 13.0 and 7.7, -41 %). Three runs each way
+  are a small sample: in one pair two at once was slower (14.9 against 11.8), with about two other viewers running all the
+  time against one. The gain is there when places are free.
 - **Back to one step at a time.** `./arcanum smoke pr --one-at-a-time ...` for one run; `./arcanum queue --set-smoke-steps 1` for
   every checkout at once, also for a smoke that is running (`2` turns it on again). `--low-priority` (the rolling smoke), `--env`
   and `--take-focus` runs, and `complete`, `full` and `map`, go one step at a time.
