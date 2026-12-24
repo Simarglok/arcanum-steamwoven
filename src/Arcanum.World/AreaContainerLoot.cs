@@ -13,7 +13,7 @@ public enum AreaContainerOpenOutcome
     Opened,
     /// <summary>ARC-UI-4260 (ledger BU1): a dead NPC that holds no item (field 0xED is 0): no window and no script; the caller prints line 2000 of <c>mes\intgame.mes</c> (0x57CB10 through 0x557670).</summary>
     EmptyBody,
-    /// <summary>ARC-UI-4260 (ledger BU1): a stoned body (object flag 0x10000): the window hook does nothing, no window and no message.</summary>
+    /// <summary>ARC-UI-4260 (ledger BU1): a stoned body (spell flag 0x10000): the window hook does nothing, no window and no message.</summary>
     StonedBody,
     /// <summary>The open attempt (0x4AED80) found it locked and the party holds no fitting key (the hero's key list, ARC-WORLD-123).</summary>
     Locked,

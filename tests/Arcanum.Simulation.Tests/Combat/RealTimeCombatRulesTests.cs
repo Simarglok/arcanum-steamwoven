@@ -227,7 +227,8 @@ public sealed class RealTimeCombatRulesTests
         }
         CollectionAssert.AreEqual(new[] { 5, 10 }, charges);
         Assert.AreEqual((0, true), RealTimeCombatRules.RunStep(0, 1));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => RealTimeCombatRules.RunStep(5, 5));
+        Assert.AreEqual((0, true), RealTimeCombatRules.RunStep(7, 5), "a count past a shortened period charges (0x430FC0 compares at least)");
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => RealTimeCombatRules.RunStep(-1, 5));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => RealTimeCombatRules.RunStep(0, 0));
     }
 }

@@ -2,6 +2,7 @@ using Arcanum.Data.Objects;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Traps;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -10,6 +11,7 @@ namespace Arcanum.TerrainViewer;
 
 // ARC-TECHNOLOGY-5471 native observation (the last step of the stage "item-aim"): a script trap marker the hero laid is drawn, picked and named as a trap object with the trap's rings, takes damage, and goes off and is gone at 0 hit points.
 // ARC_AREA_LAID_TRAP_CAPTURE=PATH.png saves the hovered frame to the caller's ignored path.
+// ARC-TECHNOLOGY-5494: the timed bombs' markers (records 176 and 220) are drawn from their files' art. ARC_AREA_BOMB_MARKER_CAPTURE=PATH saves PATH.N.png for the files 4067 and 4069 and for 4047 and 4049, the files named before.
 public partial class ViewerToolsApp
 {
     private async Task<string> LaidTrapStepAsync(GameSessionOwner session, Func<string> giveDevice, CellCoord hero, Func<CellCoord, Vector2> screenOf, Action<bool, string> require)
@@ -88,6 +90,30 @@ public partial class ViewerToolsApp
         require(caster.ApplyScriptDamage(marker, 60, 0, unresistable: false).Applied, "damage reaches it again");
         FlushSpellLog(null);
         require(session.QueryCreatedObject(marker) is null && !_groundOnly.Values.Any(v => v.Entity == marker), "at 0 hit points the marker went off and is gone");
+        await BombMarkersDrawnAsync(session, map, cell, require);
         return $"{name}";
+    }
+
+    private async Task BombMarkersDrawnAsync(GameSessionOwner session, SessionMapId map, CellCoord cell, Action<bool, string> require)
+    {
+        var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_BOMB_MARKER_CAPTURE");
+        int[] files = [TrapDeviceRules.MarkerOf176, TrapDeviceRules.MarkerOf220];
+        foreach (var file in string.IsNullOrEmpty(capture) ? files : [.. files, .. files.Select(file => file - AreaPrototypeItems.PrototypeOffset)])
+        {
+            var made = session.CreateObject(session.Version, SessionCreatedKind.Scenery, file, map, cell).Object;
+            require(made is not null, $"a marker of file {file} was made");
+            SyncAreaInventory();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(_groundOnly.Values.Any(shown => shown.Entity == made!.Entity), $"the bomb marker of file {file} is drawn");
+            if (!string.IsNullOrEmpty(capture))
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var frame = GetViewport().GetTexture().GetImage();
+                require(frame.SavePng($"{capture}.{file}.png") == Error.Ok, "the bomb capture was saved");
+            }
+            session.DestroyCreatedObject(session.Version, made!.Entity);
+        }
+        SyncAreaInventory();
     }
 }

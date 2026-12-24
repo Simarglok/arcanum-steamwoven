@@ -135,15 +135,15 @@ def premultiplied(layer: np.ndarray) -> np.ndarray:
     return np.concatenate([layer[..., :3] * layer[..., 3:4] / 255.0, layer[..., 3:4]], axis=2)
 
 
-def register(capture: np.ndarray, layers: list[tuple[np.ndarray, tuple[float, float]]], size: tuple[float, float], guess: tuple[float, float], region: Callable[[np.ndarray, np.ndarray], np.ndarray], free_size: bool = False) -> Found:
+def register(capture: np.ndarray, layers: list[tuple[np.ndarray, tuple[float, float]]], size: tuple[float, float], guess: tuple[float, float], region: Callable[[np.ndarray, np.ndarray], np.ndarray], free_size: bool = False, straight: bool = False) -> Found:
     """ARC-UI-4559: the device-px top left (with `free_size` also the width and height) of a part by least squares on the picture's own pixels.
 
     `layers` are the textures the game draws one over another in one rectangle of `size` px (bottom first, straight alpha), each with its shift in px from the rectangle's corner. The model of a device pixel is the engine's own (`sampled`, then over), so the
     picture is never resampled: the resampling, and not the pixel grid, is what limits `match`. `region(u, v)` says which places of the part (0 to 1 of its width and height) are read. Gauss-Newton from `guess`, which has to be within about a pixel; pixels off
     by more than three times the median error count less. A fit that does not settle, runs off by more than two px or has too little to hold on to is a `TabRenderError`. `error` is the mean absolute difference (0 to 255), `sigma` the fit's own standard
-    error of the place in px.
+    error of the place in px. `straight` filters a layer's colours without their alpha, as the GPU does with these textures: it matters where a symbol's cells change colour under a partial alpha.
     """
-    planes = [(premultiplied(layer), shift) for layer, shift in layers]
+    planes = [(layer if straight else premultiplied(layer), shift) for layer, shift in layers]
     x0, y0 = math.floor(guess[0]) - 3, math.floor(guess[1]) - 3
     ys, xs = np.mgrid[y0:y0 + math.ceil(size[1]) + 7, x0:x0 + math.ceil(size[0]) + 7]
     keep = (xs >= 0) & (ys >= 0) & (xs < capture.shape[1]) & (ys < capture.shape[0]) & region((xs + 0.5 - guess[0]) / size[0], (ys + 0.5 - guess[1]) / size[1])
@@ -155,6 +155,8 @@ def register(capture: np.ndarray, layers: list[tuple[np.ndarray, tuple[float, fl
         out = np.zeros((len(xs), 4))
         for layer, shift in planes:
             top = sampled(layer, (q[0] + shift[0], q[1] + shift[1]), drawn, xs, ys)
+            if straight:
+                top[:, :3] *= top[:, 3:4] / 255.0
             out = top + out * (1 - top[:, 3:4] / 255.0)
         return out
 

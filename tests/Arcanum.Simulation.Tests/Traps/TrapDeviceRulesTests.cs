@@ -10,8 +10,8 @@ public sealed class TrapDeviceRulesTests
     [TestMethod]
     public void A_slot_one_spell_makes_a_timed_device_with_the_88_second_fuse()
     {
-        Assert.AreEqual(new TrapDevicePlan(TrapDeviceKind.Timed, 176, 4047, true, 88_000), TrapDeviceRules.Plan(176, onTile: true));
-        Assert.AreEqual(new TrapDevicePlan(TrapDeviceKind.Timed, 220, 4049, false, 88_000), TrapDeviceRules.Plan(220, onTile: true));
+        Assert.AreEqual(new TrapDevicePlan(TrapDeviceKind.Timed, 176, 4067, true, 88_000), TrapDeviceRules.Plan(176, onTile: true));
+        Assert.AreEqual(new TrapDevicePlan(TrapDeviceKind.Timed, 220, 4069, false, 88_000), TrapDeviceRules.Plan(220, onTile: true));
         Assert.AreEqual(new TrapDevicePlan(TrapDeviceKind.Timed, 150, 0, false, 88_000), TrapDeviceRules.Plan(150, onTile: true), "no marker for another record");
     }
 

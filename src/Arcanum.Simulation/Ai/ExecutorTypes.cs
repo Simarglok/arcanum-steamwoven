@@ -247,8 +247,8 @@ public enum AiActionAnimation
     Throw,
 }
 
-/// <summary>Whether an action animation started: the art for the animation is missing (0x42BD40), or it cannot start (0x42CB10: object
-/// flag 0x10000, a stunned or paralysed critter; 0x42D300: no loop left or not a critter).</summary>
+/// <summary>Whether an action animation started: the art for the animation is missing (0x42BD40), or it cannot start (0x42CB10: spell
+/// flag 0x10000 (stoned), a stunned or paralysed critter; 0x42D300: no loop left or not a critter).</summary>
 public enum AiActionStart
 {
     Started,
@@ -429,6 +429,12 @@ public interface IAiGoalWorld : IItemUseWorld
     /// same step; a world answers false when that step did not begin. An NPC stands on the tile at once, a companion the host holds walks there over the next frames. The default meets nothing, as a world with no traps.
     /// </summary>
     bool StepMeetsTrap(string id, CellCoord next) => false;
+    /// <summary>
+    /// ARC-COMBAT-5395 (0x430FC0): one run step of a runner with fatigue left: in combat mode the count of its walk goes up, and at the period of its critter flags it goes back to 0 and the runner takes one fatigue damage
+    /// (which can knock it out and end its runs). Returns the new count; out of combat mode the count unchanged. <paramref name="replan"/>: the extra step a retarget counts; else the step <see cref="BeginStep"/> just
+    /// gave, which counts only when it began. The default counts nothing, as a world with no combat mode.
+    /// </summary>
+    int CountRunStep(string id, int count, bool replan) => count;
     /// <summary>Gets the object up (goal 63): the game milliseconds it takes.</summary>
     int GetUp(string id);
     /// <summary>Unconceals the object (goal 54): the game milliseconds it takes.</summary>
@@ -463,7 +469,7 @@ public interface IAiGoalWorld : IItemUseWorld
     /// <summary>The casting goal ended (the cast host's <c>EndGoal</c>, 0x429CD0); <paramref name="refused"/> before its play.</summary>
     void EndCast(string id, int run, bool refused);
     /// <summary>Turns the object to <paramref name="target"/> (0x42C0F0) or to <paramref name="tile"/> (0x42C390): false for a missing
-    /// object, object flag 0x10000 or a stunned or paralysed critter (critter flags 0x60).</summary>
+    /// object, a stoned object (spell flag 0x10000) or a stunned or paralysed critter (critter flags 0x60).</summary>
     bool FaceForAction(string id, string? target, CellCoord? tile);
     /// <summary>Sets the action's animation (0x42BD40) and starts it (0x42CB10, 0x42D300): its start and timing.</summary>
     AiActionSwing BeginAction(string id, AiActionAnimation animation);
@@ -504,7 +510,7 @@ public interface IAiGoalWorld : IItemUseWorld
     bool CanAct(string id) => !Gone(id) && !DeadCritter(id) && !Mover(id).CannotTurn;
     /// <summary>Whether the critter is unconscious (0x45D800).</summary>
     bool Unconscious(string id) => false;
-    /// <summary>Object flag 0x10000 (a stoned object, DA5): the animation steps refuse it.</summary>
+    /// <summary>Spell flag 0x10000 (a stoned object, DA5): the animation steps refuse it.</summary>
     bool Stoned(string id) => false;
     /// <summary>Critter flag 0x40 (a second "cannot act" bit, paralysis by its use).</summary>
     bool Paralysed(string id) => false;

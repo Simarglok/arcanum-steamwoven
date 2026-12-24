@@ -168,6 +168,8 @@ public sealed partial class QuestWorld : IDisposable
         var made = new QuestWorld(stack, content, session, area, steps, records, inventory, combat, talk, events, hero, launch) { _premade = premadeLoad };
         // The viewer's HealerHost (ARC-SCRIPT-1790): the healer replies of a talk read the AI host the kit has started.
         talk.HealerHost = () => current.Value?._ai;
+        // ARC-AI-5477: and its hostile check, asked at a talk's start and at a picked reply (DR2, HR1); without a started AI host nobody is hostile.
+        talk.NpcHostile = entity => current.Value?._ai?.HostileToHero(entity) == true;
         current.Value = made; made._current = current; opening = null; made._transfers = transfers; made._worldMap = worldMap; made._mapArea = mapArea; made._records = records; made.WindowCentre = load.AreaMapWindowCentre;
         made.Dialog = new QuestDialogLive(made);
         made.BindSession();

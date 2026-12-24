@@ -150,7 +150,8 @@ public sealed class AreaAiShotTests
         Action<string, AreaObjectRecord, AreaObjectAttackTarget?, SessionObjectAttackResult>? struck = null,
         IReadOnlyList<(AreaObjectRecord Row, SessionSeedItem Seed)>? ground = null, string? junkPiles = null, long bowUseArt = 0x60000000, long faction = 0, bool bystanderOnLine = true,
         bool npcHome2 = false, int bowWeight = 15, Func<bool>? lootWindowOpen = null, ISessionItemScriptHost? itemScripts = null, (int Index, CellCoord At, IReadOnlyList<(AreaObjectRecord Row, SessionSeedItem Seed)> Items)? mapPile = null,
-        int[]? slabRows = null, long npcArt = 0x20000000, long bowToHit = 0, Action<string, string, SessionHitScriptEvent>? hitScripts = null, Func<string, string?, bool>? takingDamage = null, uint bowFlags = 0, (int X, int Y)? shooterOffset = null)
+        int[]? slabRows = null, long npcArt = 0x20000000, long bowToHit = 0, Action<string, string, SessionHitScriptEvent>? hitScripts = null, Func<string, string?, bool>? takingDamage = null, uint bowFlags = 0, (int X, int Y)? shooterOffset = null,
+        Func<GameSessionOwner, AreaStepSnapshot, ILineOfFireMap<AreaObjectRecord>>? line = null)
     {
         var shooterRow = Npc(0, null, faction, npcArt, shooterOffset);
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
@@ -194,7 +195,7 @@ public sealed class AreaAiShotTests
         {
             RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST") { MinimumCell = -64, MaximumCell = 127 }, Steps = steps, Npcs = bystander ? [new(Entity(0), shooterRow, NpcCell), new(Entity(3), Npc(3, BystanderCell, faction), BystanderCell)] : [new(Entity(0), Npc(0, offset: shooterOffset), NpcCell)], Combat = combat,
             HeroCell = () => HeroCell, LaunchShot = launch,
-            LineOfFire = blockerRow is not null ? () => new Line(blockerRow) : bystander && bystanderOnLine ? () => new Line(Npc(3, BystanderCell)) : null,
+            LineOfFire = line is not null ? () => line(session, steps) : blockerRow is not null ? () => new Line(blockerRow) : bystander && bystanderOnLine ? () => new Line(Npc(3, BystanderCell)) : null,
             ObjectTarget = objectTarget, LaunchShotAtObject = launchAtObject, ObjectStruck = struck, HitScripts = hitScripts, TakingDamage = takingDamage, LootWindowOpen = lootWindowOpen, ItemScripts = itemScripts is null ? null : () => itemScripts,
         };
         // ARC-AI-1139: the restock host answers the NPC wield the AI gate's re-wield asks for (no barter data: the map's own rows are the items).
@@ -250,6 +251,41 @@ public sealed class AreaAiShotTests
         Assert.IsFalse(session.QueryShotReturns(launched[0]));
         Assert.IsTrue(session.EndShot(launched[0]));
         Assert.IsFalse(session.QueryNpcBoomerangInFlight(npc));
+    }
+
+    // ARC-MAGIC-5490 (ledger CPB4, CPB6): the NPC's line of fire past the pieces of a summoned wall (invented prototype, flags 0x4830): each on the line is 20 on the check, two are no clear shot (26), so the bow does not shoot
+    // and the NPC goes for the hero; the cover goes with the piece.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void Summoned_pieces_on_the_line_cover_the_hero_from_the_NPC(RuleMode rules)
+    {
+        var pieces = new AreaCreatedPieces();
+        AreaLineOfFire Line(GameSessionOwner session, AreaStepSnapshot steps) => new(steps, [], new HashSet<AreaObjectKey>(), new Dictionary<CellCoord, AreaObjectRecord>(), _ => false, _ => false, _ => null,
+            pieces.Sceneries(session, 1, _ => new(3, 0x4830)));
+        string Put(GameSessionOwner session, int step) => session.CreateObject(session.Version, SessionCreatedKind.Scenery, 4052, new(1),
+            new(NpcCell.X + step * Math.Sign(HeroCell.X - NpcCell.X), NpcCell.Y + step * Math.Sign(HeroCell.Y - NpcCell.Y)), 0, 0, SessionCreatedObject.SummonedFlag).Object!.Entity;
+        int? Cover(AreaAiHost host, string npc)
+        {
+            host.PerformAttack(npc, AiSchedulerRules.Pc);
+            return Run(host, npc).FirstOrDefault(n => n.Kind == AreaAiNoticeKind.Hit)?.Result?.Resolution?.Difficulty?.Cover;
+        }
+
+        var (session, host, npc, _) = Open((_, _, _, _, _) => true, line: Line);
+        session.SelectRules(rules);
+        Assert.AreEqual(0, Cover(host, npc));
+        (session, host, npc, _) = Open((_, _, _, _, _) => true, line: Line);
+        session.SelectRules(rules);
+        var first = Put(session, 1);
+        Assert.IsTrue(host.Reach(npc, AiSchedulerRules.Pc).ClearLine);
+        Assert.AreEqual(20, Cover(host, npc), "one piece");
+        var second = Put(session, 2);
+        Assert.IsFalse(host.Reach(npc, AiSchedulerRules.Pc).ClearLine, "two pieces are no clear shot");
+        session.DestroyCreatedObject(session.Version, first);
+        Assert.IsTrue(host.Reach(npc, AiSchedulerRules.Pc).ClearLine, "the cover goes with the piece");
+        session.DestroyCreatedObject(session.Version, second);
+        Put(session, 1); Put(session, 2); Put(session, 3);
+        Assert.IsFalse(host.Reach(npc, AiSchedulerRules.Pc).ClearLine);
     }
 
     [TestMethod]
