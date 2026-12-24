@@ -958,7 +958,7 @@ public sealed class AreaConversationHost
     /// null: only the flag is set (no AI host).</summary>
     public Func<string, bool>? SpreadOutStart { get; set; }
 
-    /// <summary>ARC-DEV-193: whether the NPC with the given entity is alive and kill-on-sight toward the hero now (<see cref="AreaAiHost.HostileToHero"/>);
+    /// <summary>ARC-DEV-193, ARC-AI-5477: whether the NPC with the given entity is alive and kill-on-sight toward the hero now, asked at a talk's start and at a picked reply (<see cref="AreaAiHost.HostileToHero"/>);
     /// read by the reply step after an action string (HR1–HR3). Offered with <see cref="HeroAttackAvailable"/> (the AI host exists); without it the
     /// check is not made.</summary>
     public Func<string, bool>? NpcHostile { get; set; }

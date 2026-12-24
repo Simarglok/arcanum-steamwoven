@@ -77,6 +77,11 @@ public sealed partial class DialogConversation
         effective.Validate();
 
         var conversation = new DialogConversation(document, request, ports, effective);
+        // ARC-AI-5477 (0x412FD0, ledger DSH1): a living NPC that is kill-on-sight toward the PC says its race line 1000 and the talk ends; the entry node is never read, so its action does not run.
+        if (!conversation.PassesHostileCheck())
+        {
+            return conversation;
+        }
         if (!document.TryGetRecord(request.Entry.Value, out var entry) || entry is null)
         {
             conversation.Fail(new DialogConversationFailure(DialogConversationFailureKind.InvalidEntry, request.Entry));
@@ -85,11 +90,6 @@ public sealed partial class DialogConversation
         if (entry.Role != DlgRecordRole.Npc)
         {
             conversation.Fail(new DialogConversationFailure(DialogConversationFailureKind.WrongEntryRole, request.Entry));
-            return conversation;
-        }
-        // ARC-AI-5477 (0x412FD0, ledger DSH1): a living NPC that is kill-on-sight toward the PC says its race line 1000 and the talk ends; the entry node is never read, so its action does not run.
-        if (!conversation.PassesHostileCheck())
-        {
             return conversation;
         }
         var plan = conversation.PlanStep(entry, out var frontier, out var failure);

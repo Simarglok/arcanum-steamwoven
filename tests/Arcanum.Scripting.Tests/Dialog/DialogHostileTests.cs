@@ -50,6 +50,9 @@ public sealed class DialogHostileTests
         Assert.IsNull(conversation.NpcLine, "without the greeting port there is no race line");
         Assert.AreEqual(new DialogHostileQuery(new DialogParticipantId(900), new DialogParticipantId(800)), hostility.Asked.Single());
 
+        // The entry node is not read at all: a missing one makes no difference to a hostile NPC.
+        Assert.AreEqual(DialogEndKind.HostileRefusal, Start(Read(Record("20", "Bye.")), new Ports(), Owner(), world: new World(), hostile: new HostileAtStart()).End?.Kind);
+
         var calmPorts = new Ports();
         var calm = Start(document, calmPorts, Owner(), world: new World(), hostile: new Hostility());
         Assert.AreEqual("?", calm.NpcLine!.Text);
