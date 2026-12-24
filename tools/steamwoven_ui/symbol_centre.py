@@ -32,6 +32,8 @@ SEEN_ALPHA = 8           # a layer with no pixel above this is an empty layer: t
 # The three sheet tabs stand on the socket of the ring, not on the art's rectangle, and their symbol keeps its place against the dome (TRD "Sheet tab rings", ARC-UI-4488): the drawn symbol is to stand there, not on the original's.
 TAB_STAND = (tab_render_check.SOCKET_SHIFT[0] + tab_render_check.GLYPH_SHIFT[0], tab_render_check.SOCKET_SHIFT[1] + tab_render_check.GLYPH_SHIFT[1])
 NOT_DRAWN = "(layer)"
+# The covers of the doll's empty slots (ARC-UI-5480, `SteamwovenKitComposer.SlotCovers`): whole redrawn silhouettes over the background, no symbol over a face.
+SLOT_COVERS = frozenset(f"glyph.cvr_{name}" for name in ("helmet", "boot", "gauntlet", "armor", "medalion", "ring1", "ring2", "shield", "weapon"))
 
 
 class SymbolError(ValueError):
@@ -254,7 +256,7 @@ def rows(captures: list[dict], kit_root: Path, frames: Path, table: dict[str, Sy
         used = set()
         for element in capture["kit"]:
             glyph = element["label"]
-            if not glyph.startswith("glyph."):
+            if not glyph.startswith("glyph.") or glyph in SLOT_COVERS:
                 continue
             symbol = table.get(glyph)
             if symbol is None:
