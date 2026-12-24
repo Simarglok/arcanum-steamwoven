@@ -17,8 +17,8 @@ public sealed record SessionNpcCrafter(SessionNpcAdvancement Loaded, Advancement
 }
 
 /// <summary>ARC-WORLD-4635: <see cref="GameSessionOwner.QueryNpcLifeStamp"/>. <paramref name="Effects"/> is compared by reference (a changed
-/// list is a new one).</summary>
-public readonly record struct SessionNpcLifeStamp(SessionLifeRecord? Life, object? Effects, long StatWrites);
+/// list is a new one); <paramref name="Sheet"/> is a levelled follower's saved sheet (ARC-COMBAT-5590), null for another NPC.</summary>
+public readonly record struct SessionNpcLifeStamp(SessionLifeRecord? Life, object? Effects, long StatWrites, AdvancementSheet? Sheet);
 
 public sealed partial class GameSessionOwner
 {
@@ -225,14 +225,15 @@ public sealed partial class GameSessionOwner
         return NpcDead(npc);
     }
 
-    /// <summary>ARC-WORLD-4635: the session state an NPC's maximum hit points and damage can change through (its life record, its effect list,
+    /// <summary>ARC-WORLD-4635: the session state an NPC's maximum hit points and damage can change through (its life record, its effect list, its saved sheet,
     /// the writes into its stored stats): while the stamp is equal, the dead test's answer (0x45D8D0) under the same host facts is too. A
     /// lookup that allocates nothing. An invalid entity id throws.</summary>
     public SessionNpcLifeStamp QueryNpcLifeStamp(string npc)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(npc)) throw new ArgumentException("Invalid entity id.", nameof(npc));
-        return new(_life.Critters.TryGetValue(npc, out var life) ? life : null, _effects.Critters.GetValueOrDefault(npc), _maps.IndexedWriteCount);
+        return new(_life.Critters.TryGetValue(npc, out var life) ? life : null, _effects.Critters.GetValueOrDefault(npc), _maps.IndexedWriteCount,
+            _advancement.Npcs.TryGetValue(npc, out var levelled) ? levelled.Sheet : null);
     }
 
     /// <summary>ARC-WORLD-4665: the host's life target of an NPC (its combat facts: maximum hit points under its stats and effects, the state its
