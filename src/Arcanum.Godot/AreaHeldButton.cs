@@ -8,5 +8,5 @@ internal static class AreaHeldButton
     /// <summary>The state a smoke gives in place of the device's; null in play.</summary>
     internal static bool? DownForSelfTest { get; set; }
 
-    internal static bool Down => DownForSelfTest ?? Input.IsMouseButtonPressed(MouseButton.Left);
+    internal static bool Down => DownForSelfTest ?? Godot.Input.IsMouseButtonPressed(MouseButton.Left);
 }
