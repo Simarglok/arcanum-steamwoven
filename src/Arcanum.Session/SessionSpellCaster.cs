@@ -1429,14 +1429,14 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     }
 
     /// <summary>
-    /// ARC-MAGIC-5550 (IV7): what a refusing invocation check (0x4564E0) plays: its two aptitude refusals the resisted effect on the invocation's target object. A target the NPC fallback replaced by a tile is no object any more.
+    /// ARC-MAGIC-5550 (IV7): what a refusing invocation check (<see cref="SpellInvocationRules.Check"/>) plays: its two aptitude refusals the resisted effect on the invocation's target object. A target the NPC fallback replaced by a tile is no object any more.
     /// </summary>
     private void PlayCheckRefusal(SpellInvocation invocation, SpellInvocationResult? check)
     {
         if (check is { PlaysResisted: true, ReplacedTile.IsNone: true }) PlayResisted(invocation.TargetObject?.Id);
     }
 
-    /// <summary>The dispatcher (0x455AC0) for every cast of this host: the run start, whose own invocation check plays its refusal (<see cref="PlayCheckRefusal"/>).</summary>
+    /// <summary>The run start of every cast of this host, whose own invocation check plays its refusal (<see cref="PlayCheckRefusal"/>).</summary>
     private SessionSpellRunResult StartRun(SpellRunRequest request, SpellRunRecord record, ISpellInvocationWorld world)
     {
         var started = _owner.StartSpellRun(_owner.Version, request, record, world, _owner.SpellRolls);
