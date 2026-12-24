@@ -58,10 +58,19 @@ class CircleTests(unittest.TestCase):
         self.assertEqual(len(sk.circles()), 28 + 12 + len(extra))
 
     def test_the_shadow_numbers_are_the_viewers(self):
-        s = sk.shadow()
+        s = sk.shadow_of(sk.Circle(24, 24, 12, 12, 11.35, 0.4))      # 23.5 units across: the accepted numbers
         self.assertAlmostEqual(s.offset, 13 / 3.6, places=4)
         self.assertAlmostEqual(s.sigma, 16 / 3.6, places=4)
         self.assertAlmostEqual(s.strength, 0.7)
+
+    def test_the_shadow_and_the_sheets_margin_grow_with_the_part(self):
+        """ARC-UI-3348: the viewer's rule (`AreaKitRoundParts.Part.ShadowOffset`), read from its source."""
+        travel = sk.circles()[813]
+        s = sk.shadow_of(travel)
+        self.assertAlmostEqual(s.offset, 13 / 3.6 * 2 * travel.cut / 23.5, places=4)
+        self.assertAlmostEqual(s.sigma, 16 / 3.6 * 2 * travel.cut / 23.5, places=4)
+        self.assertAlmostEqual(s.strength, 0.7)
+        self.assertGreater(sk.margin_of(travel, (travel.width, travel.height))[0], s.offset + s.sigma)
 
     def test_coverage_is_one_inside_zero_outside_and_half_on_the_edge(self):
         circle = sk.circle_of(TAB)
@@ -79,7 +88,7 @@ class CircleTests(unittest.TestCase):
         upper_left = sk.shadow_alpha(circle, circle.cx - circle.cut - 1.0, circle.cy - circle.cut - 1.0, 0.3)
         self.assertEqual(under, 0.0)
         self.assertGreater(lower_right, upper_left * 3)
-        self.assertLessEqual(lower_right, sk.shadow().strength)
+        self.assertLessEqual(lower_right, sk.shadow_of(circle).strength)
 
 
 class PartTests(unittest.TestCase):

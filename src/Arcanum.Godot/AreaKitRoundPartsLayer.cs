@@ -18,7 +18,8 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
     private static Shader? _shader;
     private readonly Control _shadowHost = new() { Name = "Shadows", MouseFilter = MouseFilterEnum.Ignore };
     private readonly Control _partHost = new() { Name = "Parts", MouseFilter = MouseFilterEnum.Ignore };
-    private readonly List<PartNode> _shadows = [], _parts = [];
+    internal readonly List<PartNode> _shadows = [];
+    private readonly List<PartNode> _parts = [];
     internal IReadOnlyList<int> _shown = [];
 
     internal AreaKitRoundPartsLayer()
@@ -84,10 +85,10 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
     private static Shader Shared => _shader ??= new Shader { Code = AreaKitRoundParts.Shader };
 
     /// <summary>A part (the texture cut to the circle) or its shadow (the rectangle grown by the shadow's reach), one shader material each.</summary>
-    private sealed partial class PartNode : Control
+    internal sealed partial class PartNode : Control
     {
         private readonly bool _shadow;
-        private readonly ShaderMaterial _material = new() { Shader = Shared };
+        internal readonly ShaderMaterial _material = new() { Shader = Shared };
         private Texture2D? _texture;
         private Rect2 _drawn;
         private Rect2? _region;
@@ -118,13 +119,13 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
             _material.SetShaderParameter("disc", new Vector3(part.Cx, part.Cy, part.Uncut && !_shadow ? 1e4f : part.CutRadius));
             if (_shadow)
             {
-                var reach = AreaKitRoundParts.ShadowReach;
+                var reach = part.ShadowReach;
                 Cover(new Rect2(rect.Position - new Vector2(reach, reach) * ratio, rect.Size + new Vector2(reach, reach) * ratio * 2));
                 _material.SetShaderParameter("mode", 1f);
                 _material.SetShaderParameter("unit_size", new Vector2(part.Width + 2 * reach, part.Height + 2 * reach));
                 _material.SetShaderParameter("origin", new Vector2(reach, reach));
-                _material.SetShaderParameter("shadow", new Vector2(AreaKitRoundParts.ShadowOffset, AreaKitRoundParts.ShadowOffset));
-                _material.SetShaderParameter("shadow_shape", new Vector2(AreaKitRoundParts.ShadowSigma, AreaKitRoundParts.ShadowStrength));
+                _material.SetShaderParameter("shadow", new Vector2(part.ShadowOffset, part.ShadowOffset));
+                _material.SetShaderParameter("shadow_shape", new Vector2(part.ShadowSigma, AreaKitRoundParts.ShadowStrength));
             }
             else
             {
