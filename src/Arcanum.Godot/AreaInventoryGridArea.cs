@@ -24,7 +24,7 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaInventoryGridArea : Control
 {
-    private AreaInventoryView? _view;
+    internal AreaInventoryView? _view;
     internal float _scale = 1;
     private Func<float>? _deviceScale;
     private Vector2 _pointer;
@@ -886,6 +886,12 @@ public partial class AreaInventoryGridArea : Control
         return true;
     }
 
+    /// <summary>ARC-UI-5480: true when the empty worn slot <paramref name="slot"/> took the kit's cover, its corner at (<paramref name="x"/>, <paramref name="y"/>) units, at its own size or stretched to <paramref name="size"/> as the original does in the other
+    /// party's doll. The cover holds no grid, so the doll's own lines show through it; false (no kit background, or a set without the part): the caller draws the art.</summary>
+    private bool SlotCover(Arcanum.Simulation.Equipment.EquipmentSlot slot, float x, float y, (float Width, float Height)? size = null) =>
+        (_barter is not null ? _kit is not null : LootLook ? KitBackgroundShown : AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Inventory)
+        && AreaKitFixtures.Draw(this, _scale, SteamwovenKitTable.SlotCovers[AreaInventoryArtLayout.Covers[slot]], x, y, size);
+
     /// <summary>ARC-UI-5253: true when the picture <paramref name="art"/> in <paramref name="place"/> takes its flat kit face (the stat buttons; ARC-UI-5368: the parchment Use, Drop and Gamble boxes).</summary>
     private bool Flat(int art, int frame, Rect2 place)
     {
@@ -1111,7 +1117,7 @@ public partial class AreaInventoryGridArea : Control
                 DrawRect(Scaled(rect.X, rect.Y, rect.Width, rect.Height), new Color(red / 255f, green / 255f, blue / 255f));
             }
             if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.ItemArt(worn), rect, name: entry.Name ?? "?");
-            else Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
+            else if (!SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
         }
         if (Held is { } held)
         {
@@ -1278,7 +1284,7 @@ public partial class AreaInventoryGridArea : Control
                     DrawRect(Scaled(rect.X, rect.Y, rect.Width, rect.Height), new Color(red / 255f, green / 255f, blue / 255f));
                 }
                 if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.ItemArt(worn), rect, entry.Name ?? "?");
-                else Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
+                else if (!SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
             }
         }
         var (shownTop, shownBottom) = barter is not null
@@ -1301,13 +1307,13 @@ public partial class AreaInventoryGridArea : Control
             foreach (var (slot, rect) in AreaLootArtLayout.BodySlotRects)
             {
                 var entry = view.BodyDoll.FirstOrDefault(entry => entry.Slot == slot);
-                if (slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && entry?.Entity is not null && view.BodyRatings is { WeaponTooHeavy: true })
+                if (slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && entry?.Entity is { } wielded && wielded != Held?.Entity && view.BodyRatings is { WeaponTooHeavy: true })
                 {
                     var (red, green, blue) = AreaLootArtLayout.TooHeavyFill;
                     DrawRect(Scaled(rect.X, rect.Y, rect.Width, rect.Height), new Color(red / 255f, green / 255f, blue / 255f));
                 }
                 if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.ItemArt(worn), rect, entry.Name ?? "?");
-                else if (look.Art.GetValueOrDefault(AreaInventoryArtLayout.Covers[slot]) is { } cover) DrawTextureRect(cover, Scaled(rect.X, rect.Y, rect.Width, rect.Height), false);
+                else if (!SlotCover(slot, rect.X, rect.Y, (rect.Width, rect.Height)) && look.Art.GetValueOrDefault(AreaInventoryArtLayout.Covers[slot]) is { } cover) DrawTextureRect(cover, Scaled(rect.X, rect.Y, rect.Width, rect.Height), false);
             }
             if (view.BodyRatings is { } ratings)
             {

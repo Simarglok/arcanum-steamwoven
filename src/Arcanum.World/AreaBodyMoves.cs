@@ -35,7 +35,7 @@ public sealed record AreaBodyPose(AreaFrameKey Key, DecodedAreaFrame Frame, int 
 /// </summary>
 public sealed class AreaBodyArt
 {
-    private static readonly ArtDecoderOptions Options = new() { MaxInputBytes = 1024 * 1024, MaxFrameCount = 8 * 64, AllowTrailingBytes = true };
+    private static readonly ArtDecoderOptions Options = new() { MaxInputBytes = AreaArtArchives.MaxArtBytes, MaxFrameCount = 8 * 64, AllowTrailingBytes = true };
     private readonly byte[] _bytes;
     private readonly AreaEntryIdentity _identity;
     private readonly string _digest;
@@ -144,7 +144,6 @@ public static class AreaBodyMoveArt
 {
     public const int Stand = 0, Walk = 1, Sneak = 3, Run = 6;
     public const string Policy = "steamwoven-body-move-v1";
-    private static readonly DatReaderOptions Options = new() { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 };
 
     /// <summary>
     /// ARC-COMBAT-3979: the stand ART a fidget plays, which times it: the ART of the weapon the critter shows where its stand is drawn with that (<paramref name="weaponDrawn"/>: it walked,
@@ -168,7 +167,7 @@ public static class AreaBodyMoveArt
         try
         {
             using var own = archives is null ? new AreaArtArchives() : null;
-            var held = (archives ?? own!).Get(archivePath, Options);
+            var held = (archives ?? own!).Get(archivePath);
             var (archive, named) = (held.Archive, held.Named);
             if (AreaFallenPoses.StandingEntry(archive, visual) is not { } standing) return Refused(AreaBodyMoveStatus.EntryMismatch, $"ordinal {visual.Entry.Ordinal}");
             var name = AreaFallenPoses.Name(standing);
@@ -256,7 +255,7 @@ public static class AreaBodyMoveArt
         try
         {
             using var own = archives is null ? new AreaArtArchives() : null;
-            var held = (archives ?? own!).Get(archivePath, Options);
+            var held = (archives ?? own!).Get(archivePath);
             var (archive, named) = (held.Archive, held.Named);
             if (AreaFallenPoses.StandingEntry(archive, visual) is not { } standing)
                 return new(AreaBodyMoveStatus.EntryMismatch, null, animation, weapon, shield, $"ordinal {visual.Entry.Ordinal}");
