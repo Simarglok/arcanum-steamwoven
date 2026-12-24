@@ -971,7 +971,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
             item is null ? null : ItemPower(Item(item)!, facts), TeleportAllowed: TeleportAllowedFor(spell, caster), ParentIsLocalPlayer: caster == Hero);
         var world = InvocationWorld();
         if (!SpellInvocationRules.HasLineOfFire(invocation, world)) return Refused(SpellCastAttemptOutcome.NoLineOfFire, SpellUiRules.NoLineOfFireMessage);
-        var started = _owner.StartSpellRun(_owner.Version, new(invocation), record.Run, world, _owner.SpellRolls);
+        var started = StartRun(new(invocation), record.Run, world);
         if (started.Disposition != GameSessionDisposition.Changed || started.Creation?.Run is not { } run)
         {
             // ARC-MAGIC-038 (0x4564E0): the anti-teleport refusal of Teleportation shows message 10000 to the local player only.
@@ -1274,6 +1274,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
                 case SpellRunNoteKind.Message: _log.Add(new(SpellCastEventKind.Message, note.Run, note.Value)); break;
                 case SpellRunNoteKind.Resisted:
                     _log.Add(new(SpellCastEventKind.Resisted, note.Run, 0, note.Target?.Object?.Id));
+                    PlayResisted(note.Target?.Object?.Id);
                     break;
                 case SpellRunNoteKind.Freed: _released.Remove(note.Run); _missiles.Remove(note.Run); _log.Add(new(SpellCastEventKind.Freed, note.Run)); break;
             }
@@ -1415,14 +1416,39 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     private void RaiseRefusedFeedback(SpellRun run, string target)
     {
         _log.Add(new(SpellCastEventKind.Message, run.Id, RaiseRefusedMessage));
-        _log.Add(new(SpellCastEventKind.EyeCandyAdded, -1, RaiseRefusedEyeCandyEntry, target, 0));
+        PlayResisted(target);
+    }
+
+    /// <summary>
+    /// ARC-MAGIC-5550 (SPM2): the resisted effect (0x45A520: number 0x283 through 0x456E60, no run, the release play) on the object that resisted, whoever cast; no text. A target that is no object plays nothing (0x4CCF70's first test).
+    /// </summary>
+    [OriginalFunction(0x45A520, OriginalFunctionScope.Full)]
+    private void PlayResisted(string? target)
+    {
+        if (target is not null) _log.Add(new(SpellCastEventKind.EyeCandyAdded, -1, ResistedEyeCandyEntry, target, 0));
+    }
+
+    /// <summary>
+    /// ARC-MAGIC-5550 (IV7): what a refusing invocation check (<see cref="SpellInvocationRules.Check"/>) plays: its two aptitude refusals the resisted effect on the invocation's target object. A target the NPC fallback replaced by a tile is no object any more.
+    /// </summary>
+    private void PlayCheckRefusal(SpellInvocation invocation, SpellInvocationResult? check)
+    {
+        if (check is { PlaysResisted: true, ReplacedTile.IsNone: true }) PlayResisted(invocation.TargetObject?.Id);
+    }
+
+    /// <summary>The run start of every cast of this host, whose own invocation check plays its refusal (<see cref="PlayCheckRefusal"/>).</summary>
+    private SessionSpellRunResult StartRun(SpellRunRequest request, SpellRunRecord record, ISpellInvocationWorld world)
+    {
+        var started = _owner.StartSpellRun(_owner.Version, request, record, world, _owner.SpellRolls);
+        PlayCheckRefusal(request.Invocation, started.Creation?.Check);
+        return started;
     }
 
     /// <summary>ARC-MAGIC-1838 (RZ3): spell.mes shown to the player when a raise is refused (0x45A540 asks message 0x25D).</summary>
     public const int RaiseRefusedMessage = 605;
 
-    /// <summary>ARC-MAGIC-1838 (RZ3): the eye candy table entry the refusal plays on the target (0x45A540 plays number 0x283 = 643, which 0x456E60 turns into entry 643 % 10 + 643 / 10 · 6 = 387, no run).</summary>
-    public const int RaiseRefusedEyeCandyEntry = 387;
+    /// <summary>ARC-MAGIC-1838 (RZ3): the eye candy table entry of the resisted effect (0x45A520 and 0x45A540 play number 0x283 = 643, which 0x456E60 turns into entry 643 % 10 + 643 / 10 · 6 = 387, no run).</summary>
+    public const int ResistedEyeCandyEntry = 387;
 
     // ---- helpers ----
 
