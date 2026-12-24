@@ -259,6 +259,24 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
+    /// The NPC's advancement now: the session's saved record, else <paramref name="loaded"/> (its map data's). ARC-WORLD-5507: whether the NPC is monstrous (0x45F730) is no part of what a level changes, the original tests the
+    /// critter flags at every use, so it always comes from <paramref name="loaded"/>. A record saved by a build that tested the monster bit only is read right this way, and is stored right by its next change.
+    /// </summary>
+    public SessionNpcAdvancement QueryNpcAdvancement(SessionNpcAdvancement loaded)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(loaded);
+        return SavedOver(loaded);
+    }
+
+    private SessionNpcAdvancement SavedOver(SessionNpcAdvancement loaded)
+    {
+        if (!_advancement.Npcs.TryGetValue(loaded.Entity, out var saved)) return loaded;
+        var sheet = saved.Sheet.WithMonstrous(loaded.Sheet.Monstrous);
+        return ReferenceEquals(sheet, saved.Sheet) ? saved : saved with { Sheet = sheet };
+    }
+
+    /// <summary>
     /// A follower's level update after the hero's level step (0x4A6CB0; the step is an award's
     /// <see cref="SessionExperienceAward.Followers"/>): the follower's new level and points
     /// (<see cref="ExperienceRules.FollowerLevel"/>), then its scheme (0x4A7030, rule 70 after it completes). The host calls it
@@ -277,7 +295,7 @@ public sealed partial class GameSessionOwner
         if (!AdvancementDomain.Valid(loaded) || !AutoLevelRules.IsValid(modifiers) || !AdvancementDomain.ValidStep(step))
             return RejectFollower(GameSessionFailure.InvalidAdvancement);
         if (!IsCurrent(expected)) return RejectFollower(GameSessionFailure.StaleVersion);
-        var record = _advancement.Npcs.TryGetValue(loaded.Entity, out var saved) ? saved : loaded;
+        var record = SavedOver(loaded);
         var (up, outcome, next) = StepFollower(rules, record, modifiers, step);
         if (up.Level == record.Sheet.Level) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, up, null, record, Version);
         if (!_advancement.Npcs.ContainsKey(next.Entity) && _advancement.Npcs.Count >= _limits.MaxAdvancementRecords)
@@ -389,7 +407,7 @@ public sealed partial class GameSessionOwner
         if (_advancement.Rules is not { } rules) return RejectFollower(GameSessionFailure.AdvancementUnavailable);
         if (!AdvancementDomain.Valid(loaded) || !AutoLevelRules.IsValid(modifiers)) return RejectFollower(GameSessionFailure.InvalidAdvancement);
         if (!IsCurrent(expected)) return RejectFollower(GameSessionFailure.StaleVersion);
-        var record = _advancement.Npcs.TryGetValue(loaded.Entity, out var saved) ? saved : loaded;
+        var record = SavedOver(loaded);
         if (!_advancement.Missed.TryGetValue(loaded.Entity, out var steps)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, record, Version);
         FollowerLevelUp? last = null;
         AutoLevelOutcome? lastOutcome = null;
@@ -445,10 +463,10 @@ public sealed partial class GameSessionOwner
         }
         else
         {
-            var saved = _advancement.Npcs.TryGetValue(npc.Entity, out var existing) ? existing : null;
-            var record = saved ?? npc;
+            var saved = _advancement.Npcs.ContainsKey(npc.Entity);
+            var record = SavedOver(npc);
             if (record.AutoLevelScheme == scheme) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, scheme, Version);
-            if (saved is null && _advancement.Npcs.Count >= _limits.MaxAdvancementRecords) return RejectScheme(GameSessionFailure.BudgetExceeded);
+            if (!saved && _advancement.Npcs.Count >= _limits.MaxAdvancementRecords) return RejectScheme(GameSessionFailure.BudgetExceeded);
             if (_revision == long.MaxValue) return RejectScheme(GameSessionFailure.RevisionExhausted);
             _advancement.Npcs[npc.Entity] = record with { AutoLevelScheme = scheme };
         }

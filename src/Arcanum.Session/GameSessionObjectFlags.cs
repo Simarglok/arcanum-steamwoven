@@ -158,7 +158,7 @@ public sealed partial class GameSessionOwner
     // ARC-MAGIC-5047: the monstrous test's flip comes first, so the effect list is laid over the normal resistance with the clamp the layered critter flags give.
     private LifeFacts WithWrittenHolds(string entity, LifeFacts facts, IReadOnlyList<SessionEffect> loaded) => WithHoldFlags(entity, WithWrittenEffects(entity, WithWrittenMonstrous(entity, facts), loaded));
 
-    private const uint MonstrousTestMask = 0x2000800C;
+    private const uint MonstrousTestMask = Arcanum.Simulation.Sound.SoundCueRules.MonstrousCritterFlags;
 
     // ARC-MAGIC-5047 (VC26, 0x45F730): the monstrous test over the critter flags the session holds (the written flags over the data's) rather than the data's alone. When it flips, the normal
     // resistance a poison tick meets is rebuilt from its base under the new clamp (a monstrous NPC's is not cut at 0); the effect list is laid afterwards over the rebuilt facts. A no-op once

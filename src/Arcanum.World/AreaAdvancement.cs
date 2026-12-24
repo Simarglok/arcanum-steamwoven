@@ -7,6 +7,7 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Party;
+using Arcanum.Simulation.Sound;
 
 namespace Arcanum.World;
 
@@ -19,7 +20,6 @@ namespace Arcanum.World;
 public static class AreaAdvancement
 {
     public const string GameSchemesPath = "rules/gamelevel.mes", UserSchemesPath = "rules/userlevel.mes", SpellsPath = "rules/spelllist.mes";
-    private const uint MonsterFlag = 0x8000;
     private const int LevelStat = 17, UnspentStat = 21, MagickStat = 22, TechStat = 23, PoisonStat = 24, RaceStat = 27, MasteryIndex = 16;
 
     /// <summary>The session's scheme data from the three tables, or null with the reason (a rule the grammar refuses, an
@@ -55,7 +55,7 @@ public static class AreaAdvancement
     /// A follower's loaded advancement and its modifiers from its stored fields: race, stats, level, points, magick and tech points
     /// and poison from the 28 base stats, skills, colleges, the mastered college (ARC-MAGIC-004; a book outside its ranges gives no
     /// admissible sheet) and degrees, hit and fatigue points and adjustments, the scheme and the
-    /// monster flag; its effects' stat, skill and maxima changes through <paramref name="effect"/> (null for a number without a rule,
+    /// monstrous test 0x45F730 over its critter flags (undead, animal, monster or mechanical, the mask the combat build reads too); its effects' stat, skill and maxima changes through <paramref name="effect"/> (null for a number without a rule,
     /// which changes nothing). Null when the fields are not a critter's or give no admissible sheet.
     /// </summary>
     public static (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)? Npc(string entity, CombatFields fields, Func<int, EffectRule?> effect) =>
@@ -63,7 +63,7 @@ public static class AreaAdvancement
 
     /// <summary>
     /// ARC-MAGIC-1475: <see cref="Npc(string, CombatFields, Func{int, EffectRule?})"/> over the base stats a spell wrote into the NPC (<see cref="SessionCritterIndexedWrites.Apply"/>): the
-    /// sheet a script reads and the one a recruit's advancement record is seeded from start from the written stats. The stored fields without a session.
+    /// sheet a script reads and the one a recruit's advancement record is seeded from start from the written stats. ARC-WORLD-5507: the monstrous test reads the critter flags the session wrote over the stored ones, as the combat does. The stored fields without a session.
     /// </summary>
     public static (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)? Npc(GameSessionOwner? session, string entity, CombatFields fields, Func<int, EffectRule?> effect)
     {
@@ -73,7 +73,8 @@ public static class AreaAdvancement
         if (fields.Critter is not { } critter || critter.BaseStats.Count <= RaceStat || critter.SpellTech.Count < MasteryIndex + 1 + AutoLevelRules.TechDisciplines ||
             critter.BaseStats[RaceStat] is < 0 or > 10) return null;
         var stats = critter.BaseStats;
-        var sheet = new AdvancementSheet((CharacterRace)stats[RaceStat], (critter.Flags & MonsterFlag) != 0, [.. stats.Take(AutoLevelRules.PrimaryStats)],
+        var flags = session is null ? critter.Flags : unchecked((uint)session.QueryObjectFlags(entity).Critter(unchecked((int)critter.Flags)));
+        var sheet = new AdvancementSheet((CharacterRace)stats[RaceStat], SoundCueRules.IsMonstrous(flags), [.. stats.Take(AutoLevelRules.PrimaryStats)],
             stats[MagickStat], stats[TechStat], stats[LevelStat], stats[UnspentStat], [.. critter.BasicSkills], [.. critter.TechSkills],
             [.. critter.SpellTech.Take(AutoLevelRules.Colleges)], [.. critter.SpellTech.Skip(MasteryIndex + 1).Take(AutoLevelRules.TechDisciplines)],
             fields.Object.HitPoints, fields.Object.HitPointAdjustment, critter.FatiguePoints, critter.FatigueAdjustment,

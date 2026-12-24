@@ -920,7 +920,7 @@ public partial class TerrainViewerApp
     // An NPC's loaded sheet and effects by identity (ARC-DEV-076, MIG3: the resolver's record, wherever it stands), or null without a record.
     private (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)? AreaFollowerSheet(string entity) =>
         _combatHost is { } host && _areaEffectRules is { } effects && host.Fields(entity) is { } fields
-            ? AreaAdvancement.Npc(entity, fields, effects) : null;
+            ? AreaAdvancement.Npc(_areaSession, entity, fields, effects) : null;
 
     // Where a waiting follower stands: dead by the session (its life record or any map's seed, wherever it waits); among the loaded
     // objects when it is a companion drawn on the current map, with its tile offset from the PC.
@@ -937,7 +937,7 @@ public partial class TerrainViewerApp
     /// host or the effect rules (no <c>--hero</c>), or for an object that gives no admissible NPC sheet.</summary>
     private SessionNpcAdvancement? AreaNpcAdvancement(string entity) =>
         _combatHost is { } host && _areaEffectRules is { } effects && host.Fields(entity) is { } fields
-            ? AreaAdvancement.Npc(entity, fields, effects)?.Loaded : null;
+            ? AreaAdvancement.Npc(_areaSession, entity, fields, effects)?.Loaded : null;
 
     /// <summary>Stops the attack goal (a new click, the stick, a dialog, the map or the hero's state); <paramref name="why"/>
     /// goes to the status line.</summary>

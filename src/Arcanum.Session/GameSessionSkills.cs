@@ -90,7 +90,8 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// The skills of an NPC the session levelled (a follower's saved sheet, ARC-WORLD-036), under <paramref name="modifiers"/> (its
     /// effects' changes and poison now, as <see cref="LevelFollower"/> takes them); null while the session holds no record of it. An
-    /// invalid entity or modifiers throw.
+    /// invalid entity or modifiers throw. It reads the record's own monstrous flag, which a save made before ARC-WORLD-5507 can hold wrong:
+    /// a host that has the NPC's fields asks <see cref="QueryNpcSkills(SessionNpcAdvancement, AdvancementModifiers)"/>.
     /// </summary>
     public SessionSkills? QueryNpcSkills(string entity, AdvancementModifiers modifiers)
     {
@@ -102,14 +103,17 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-SKILLS-009: an NPC's skills under <paramref name="modifiers"/>: from the sheet the session saved for it (a levelled follower),
-    /// else from <paramref name="loaded"/>, its map data's sheet (the host's input). Invalid input throws.
+    /// else from <paramref name="loaded"/>, its map data's sheet (the host's input); the monstrous test is always <paramref name="loaded"/>'s
+    /// (<see cref="QueryNpcAdvancement(SessionNpcAdvancement)"/>). Invalid input throws.
     /// </summary>
     public SessionSkills QueryNpcSkills(SessionNpcAdvancement loaded, AdvancementModifiers modifiers)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(loaded);
         if (!AutoLevelRules.IsValid(loaded.Sheet)) throw new ArgumentException("Invalid advancement sheet.", nameof(loaded));
-        return QueryNpcSkills(loaded.Entity, modifiers) ?? SessionSkills.Of(loaded.Sheet, modifiers);
+        if (!SessionValidation.Entity(loaded.Entity)) throw new ArgumentException("Invalid entity id.", nameof(loaded));
+        if (!AutoLevelRules.IsValid(modifiers)) throw new ArgumentException("Invalid advancement modifiers.", nameof(modifiers));
+        return SessionSkills.Of(SavedOver(loaded).Sheet, modifiers);
     }
 
     /// <summary>
