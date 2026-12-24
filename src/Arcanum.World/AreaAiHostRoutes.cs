@@ -446,7 +446,7 @@ public sealed partial class AreaAiHost
         var home = new SessionMapId(_scene.RuntimeMap);
         var edits = AreaCompanionGroup.Arrive(npc, home, new((int)x, (int)y), home, destination, arrival, Movers.FacingOf(npc, NeighborDirection.XPlus));
         // ARC-RENDER-5384 (0x4D39A0, WO4): the relocation writes the pixel offsets 0, 0.
-        return row.MapOffset == (0, 0) ? edits : [.. edits, new(home, SessionNpcOffset.Key(npc), SessionNpcOffset.Encode((0, 0)))];
+        return row.MapOffset == (0, 0) && _session.QueryNpcOffset(npc) is null ? edits : [.. edits, new(home, SessionNpcOffset.Key(npc), SessionNpcOffset.Encode((0, 0)))];
     }
 
     /// <summary>ARC-WORLD-1837: the placement a processed script teleport leaves to the host (the session's payload wrote nothing for the NPC's body): the NPC's run ends and it stands on the cell, as a route's relocation does (<see cref="Relocate"/>).</summary>

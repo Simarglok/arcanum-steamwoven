@@ -83,6 +83,8 @@ public sealed record AreaAiMover(string Entity, AreaObjectKey Key, CellCoord Ori
     [OriginalFunction(0x4B9420, OriginalFunctionScope.Partial)]
     public CellCoord CellAt(long nowMs)
     {
+        // ARC-RENDER-5551: a standing body is on its own tile at any offset (the object's location is stored, and 0x4B8730's whole pixels round a point of the border by one).
+        if (From is null) return Cell;
         var (u, v) = AnchorAt(nowMs);
         // ARC-RENDER-5144: the pixel offset is a part of the anchor (the inverse of the 40 and 20 pixel projection).
         var rest = RestAt(nowMs);
@@ -172,6 +174,19 @@ public sealed class AreaAiMovers
         }
         Version++;
         return true;
+    }
+
+    /// <summary>
+    /// ARC-RENDER-5551 (0x42FA50, ledger WO9): a push cut half way adds the last sample of its line, <paramref name="offset"/> from the centre of the tile the NPC stands on, to the pixel offset it had before the push. No walk
+    /// carries it, so it stays until something writes 0, 0. An NPC pushed off no tile yet gets a mover on its map data's cell, facing <paramref name="facing"/>. A slide step under way ends at the offset.
+    /// </summary>
+    public void LeaveOffCentre(string entity, AreaObjectKey key, CellCoord origin, NeighborDirection facing, (int X, int Y) mapOffset, (int X, int Y) offset)
+    {
+        var mover = _movers.GetValueOrDefault(entity) ?? new AreaAiMover(entity, key, origin, origin, facing) { MapOffset = mapOffset, Rest = mapOffset };
+        // The offset of a walk the push ended was dropped with the walk (WO4).
+        var before = mover.Carrying ? (X: 0, Y: 0) : mover.Rest;
+        _movers[entity] = mover with { Rest = (before.X + offset.X, before.Y + offset.Y), Carrying = false };
+        Version++;
     }
 
     /// <summary>

@@ -256,6 +256,13 @@ public sealed class AreaCompanion
 
     internal void Centre() { Rest = (0, 0); _walking = null; }
 
+    // ARC-RENDER-5551 (WO9): an interrupted push adds its last line sample; the offset of a walk the push ended was dropped with the walk (WO4).
+    internal void LeaveOffCentre((int X, int Y) offset)
+    {
+        var before = _walking is null ? Rest : (X: 0, Y: 0);
+        Rest = (before.X + offset.X, before.Y + offset.Y); _walking = null;
+    }
+
     // After each advance: a walk that changed its direction or came to rest drops the offset (WO3, WO4).
     internal void ObserveWalk(Func<string, bool>? goesOn = null)
     {
@@ -719,10 +726,13 @@ public sealed class AreaCompanionGroup
     {
         var state = companion.Grid.State; var world = _chart.ToWorld(state.CommittedCell);
         var edits = AreaCompanionPlacement.Edits(companion.Template, _map, new(checked((int)world.X), checked((int)world.Y)), state.Facing);
-        return companion.MapOffset == (0, 0) ? edits : [.. edits, OffsetEdit(companion.Template, _map, companion.Rest)];
+        return [.. edits, companion.MapOffset == (0, 0) && companion.Rest == (0, 0) ? NoOffset(companion.Template, _map) : OffsetEdit(companion.Template, _map, companion.Rest)];
     }
 
-    // ARC-RENDER-5384: the pixel offset of a companion whose map data sets one, one record wherever it stands (on its home map; a created critter's on the map it is on).
+    // ARC-RENDER-5551: a companion whose map data sets no offset holds a record only while an interrupted push left it off its tile's centre.
+    private static MapChangeEdit NoOffset(AreaCompanionTemplate template, SessionMapId map) => new(template.Created ? map : template.Home, SessionNpcOffset.Key(template.Entity), null);
+
+    // ARC-RENDER-5384: the pixel offset of a companion that stands off its tile's centre or whose map data sets one, one record wherever it stands (on its home map; a created critter's on the map it is on).
     private static MapChangeEdit OffsetEdit(AreaCompanionTemplate template, SessionMapId map, (int X, int Y) offset) =>
         new(template.Created ? map : template.Home, SessionNpcOffset.Key(template.Entity), SessionNpcOffset.Fits(offset) ? SessionNpcOffset.Encode(offset) : null);
 
@@ -779,7 +789,7 @@ public sealed class AreaCompanionGroup
         ArgumentNullException.ThrowIfNull(template);
         var edits = ArrivePlace(template, from, destination, arrival, facing);
         // ARC-RENDER-5384 (0x4D39A0, WO4): the relocation writes the pixel offsets 0, 0.
-        return new AreaAiNpc(template.Entity, template.Speaker.Row, default).MapOffset == (0, 0) ? edits : [.. edits, OffsetEdit(template, destination, (0, 0))];
+        return new AreaAiNpc(template.Entity, template.Speaker.Row, default).MapOffset == (0, 0) ? [.. edits, NoOffset(template, from)] : [.. edits, OffsetEdit(template, destination, (0, 0))];
     }
 
     private static IReadOnlyList<MapChangeEdit> ArrivePlace(AreaCompanionTemplate template, SessionMapId from, SessionMapId destination, CellCoord arrival, NeighborDirection facing)
