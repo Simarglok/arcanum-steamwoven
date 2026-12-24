@@ -331,6 +331,8 @@ public partial class AreaGameBarPanel : CanvasLayer
 
     private sealed class DownFeedback
     {
+        /// <summary>ARC-DEV-5446: a process frame ran since the press, so the next draw holds the Down face. A draw before it (a forced one) still shows the old face.</summary>
+        public bool Processed { get; set; }
         public ulong? DrawnSince { get; set; }
         public bool Released { get; set; }
         public bool MinimumElapsed(ulong now) => DrawnSince is { } since && now - since >= DownMinimumMs;
@@ -481,6 +483,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         {
             if (_downFeedback.TryGetValue(button, out var feedback))
             {
+                feedback.Processed = false;
                 feedback.DrawnSince = null;
                 feedback.Released = false;
             }
@@ -500,7 +503,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         if (!Visible) return;
         var now = Time.GetTicksMsec();
         foreach (var (button, feedback) in _downFeedback)
-            if (feedback.DrawnSince is null && (feedback.Released || _bar.Look(button) == AreaBarButtonLook.Down))
+            if (feedback.Processed && feedback.DrawnSince is null && (feedback.Released || _bar.Look(button) == AreaBarButtonLook.Down))
                 feedback.DrawnSince = now;
     }
 
@@ -510,6 +513,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         var now = Time.GetTicksMsec();
         foreach (var feedback in _downFeedback.Values)
         {
+            feedback.Processed = true;
             if (!feedback.Released || !feedback.MinimumElapsed(now)) continue;
             feedback.Released = false;
             changed = true;
