@@ -2,6 +2,7 @@ using Arcanum.Data.Terrain;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Godot;
 
