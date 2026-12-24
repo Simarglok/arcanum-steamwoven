@@ -164,13 +164,16 @@ class Covers(unittest.TestCase):
             (Path(folder) / part.art.folder).mkdir()
             pngio.write(Path(folder) / part.art.folder / "f0.png", frame)
             made, overlap = marker_kit.codex_cover(part, Path(folder), generated, 43.0)
-        self.assertGreaterEqual(min(v for v in made.data[3::4] if v), 6, "no specks fainter than the fringe")
         plane = [made.data[i] / 43 for i in range(3, len(made.data), 4)]
         sx, sy = made.w / w, made.h / h
         blade, guard = marker_kit.cross_edges(plane, made.w, made.h, marker_kit.CROSSES["cvr_weapon"], (0, 0, sx, sy))
         for got, wanted in zip((blade[0] / sx, blade[1] / sx, guard[0] / sy, guard[1] / sy), (45, 53, 47, 52)):
             self.assertAlmostEqual(got, wanted, delta=0.1)
         self.assertGreater(overlap, 0.95)
+
+    def test_specks_fainter_than_the_fringe_are_dropped(self) -> None:
+        made = marker_kit.without_fringe(picture(4, 1, lambda x, y: ((5, 6, 7, 43)[x],) * 3 + (255,)), 43.0)
+        self.assertEqual([made.pixel(x, 0) for x in range(4)], [(0, 0, 0, 255), (0, 0, 0, 255), (7, 7, 7, 255), (43, 43, 43, 255)])
 
     def test_stops_out_of_order_are_refused(self) -> None:
         with self.assertRaises(marker_kit.MarkerError):

@@ -442,6 +442,15 @@ def fitted(picture: Image, size: tuple[int, int], columns: list[tuple[float, flo
     return out
 
 
+def without_fringe(picture: Image, level: float) -> Image:
+    """A grey picture on black without what is fainter than `FRINGE` of the tone `level`."""
+    out = Image(picture.w, picture.h, bytearray(picture.data))
+    for i in range(0, len(out.data), 4):
+        if max(out.data[i:i + 3]) < level * FRINGE:
+            out.data[i:i + 3] = b"\0\0\0"
+    return out
+
+
 def toned(part: Image, mask: list[bool], level: float) -> Image:
     """An overlay whose median grey inside the silhouette is `level`; its engraving keeps its share of the grey."""
     gain = level / max(1.0, level_of(part, mask))
@@ -523,8 +532,8 @@ def codex_cover(part: Part, frames: Path, generated: Image, level: float) -> tup
     for i in range(len(placed.data)):
         if i % 4 != 3:
             placed.data[i] = min(255, int(round(placed.data[i] * gain)))
-            if art.name in CROSSES and placed.data[i] < level * FRINGE:
-                placed.data[i] = 0
+    if art.name in CROSSES:
+        placed = without_fringe(placed, level)
     own = [max(placed.data[i * 4:i * 4 + 3]) > level * 0.35 for i in range(placed.w * placed.h)]
     overlap = sum(a and b for a, b in zip(own, mask)) / max(1, sum(a or b for a, b in zip(own, mask)))
     return overlay(placed, dilate(mask, *part.size, 6)), overlap
