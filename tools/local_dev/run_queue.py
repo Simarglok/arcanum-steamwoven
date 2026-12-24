@@ -1374,6 +1374,16 @@ def missing_sdk(command: Sequence[str], environment: dict[str, str]) -> str | No
         return str(error)
 
 
+def put_sdk_first(environment: dict[str, str]) -> bool:
+    """DOTNET_ROOT and the head of PATH become this checkout's SDK folder; False (nothing changed) when it is not installed."""
+    sdk = pinned_sdk(environment)
+    if not os.access(sdk / "dotnet", os.X_OK):
+        return False
+    rest = [item for item in environment.get("PATH", "").split(os.pathsep) if item and Path(item) != sdk]
+    environment.update({"DOTNET_ROOT": str(sdk), "PATH": os.pathsep.join([str(sdk), *rest])})
+    return True
+
+
 def command_environment(kind: str, seq: int, base: dict[str, str] | None = None) -> dict[str, str]:
     """ARC-DEV-041: the environment of a queued command. Its ticket and kind (for nested runs); the pinned SDK first on
     PATH with DOTNET_ROOT set, so `dotnet` in any kind is the global.json SDK and never another one earlier on PATH
@@ -1384,10 +1394,7 @@ def command_environment(kind: str, seq: int, base: dict[str, str] | None = None)
     environment.update(BUILD_ENVIRONMENT)  # ARC-DEV-300: every kind, a Godot run builds its C# project too
     environment.setdefault("PYTHONUNBUFFERED", "1")
     sdk = pinned_sdk(environment)
-    if os.access(sdk / "dotnet", os.X_OK):
-        rest = [item for item in environment.get("PATH", "").split(os.pathsep) if item and Path(item) != sdk]
-        environment.update({"DOTNET_ROOT": str(sdk), "PATH": os.pathsep.join([str(sdk), *rest])})
-    elif kind == "dotnet":
+    if not put_sdk_first(environment) and kind == "dotnet":
         say(f"note: no pinned SDK at {sdk / 'dotnet'}; `dotnet` comes from PATH")
     return environment
 
@@ -1624,7 +1631,9 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
                 say(line)
             if refused:
                 return LOW_MEMORY_EXIT
-        code = subprocess.call(list(command))
+        environment = dict(os.environ)  # the parent's ticket and kind stay
+        put_sdk_first(environment)  # ARC-DEV-3775: the parent may belong to a checkout that pins another major version
+        code = subprocess.call(list(command), env=environment)
         if code == 0 and hold is not None:
             hold()
         return code

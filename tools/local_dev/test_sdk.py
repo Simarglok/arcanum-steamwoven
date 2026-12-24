@@ -85,6 +85,20 @@ class SdkFolderTests(unittest.TestCase):
             self.assertEqual(run_queue.run("dotnet", ["dotnet", "--version"]), run_queue.MISSING_SDK_EXIT)
         self.assertEqual(say.call_count, 1)
 
+    def test_a_nested_run_gets_this_checkouts_sdk_not_its_parents(self) -> None:
+        version = sdk.pinned_version(REPO)
+        mine = self.install(sdk.standard_folder(version, self.environment).name, version)
+        other = self.install("dotnet11", "11.0.100")  # the folder of a parent run whose checkout pins another major version
+        inherited = {**self.environment, "DOTNET_ROOT": str(other), "PATH": f"{other}:/usr/bin:/bin"}
+        with mock.patch.dict(os.environ, inherited, clear=True), mock.patch.object(run_queue, "nested", return_value=True), \
+             mock.patch.object(run_queue, "say"), mock.patch.object(run_queue.subprocess, "call", return_value=0) as call:
+            os.environ[run_queue.TICKET_ENV] = "7"
+            self.assertEqual(run_queue.run("dotnet", ["dotnet", "--version"]), 0)
+        environment = call.call_args.kwargs["env"]
+        self.assertEqual(environment["DOTNET_ROOT"], str(mine))
+        self.assertEqual(environment["PATH"].split(":")[0], str(mine))
+        self.assertEqual(environment[run_queue.TICKET_ENV], "7")
+
     def test_the_script_prints_the_folder_or_fails_with_the_line(self) -> None:
         script = [sys.executable, "-B", str(REPO / "tools/local_dev/sdk.py")]
         missing = subprocess.run(script, env=self.environment, capture_output=True, text=True)

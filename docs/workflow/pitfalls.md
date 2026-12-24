@@ -30,7 +30,8 @@ measurement or the diagnosis of a failed run. The rules themselves are in
   never the newest file.
 - Do not edit viewer sources while a smoke runs in the background (every run
   rebuilds); rerun the smokes queued before an edit.
-- A `dotnet` restore or build that fails with `MissingMethodException` inside
+- **Only on a branch that still pins .NET 8** (`global.json`):
+  a `dotnet` restore or build that fails with `MissingMethodException` inside
   Roslyn or an analyzer, with `MSB4242` on an empty sequence, or by a signal
   whose `dotnet-*.ips` report shows the fault in `libcoreclr.dylib` is likely a
   [fault of the .NET 8 runtime](toolchain.md#runtime-faults-of-the-net-8-toolchain-arc-dev-3134),
@@ -40,7 +41,9 @@ measurement or the diagnosis of a failed run. The rules themselves are in
   [#3134](https://github.com/Simarglok/arcanum-steamwoven/issues/3134) (without
   personal paths) at once, because run logs are rotated; then run the whole check
   again and report both runs. A failure that repeats, or a crash in tests or in
-  the project's own program, is the diff's to explain.
+  the project's own program, is the diff's to explain. On .NET 10 none of this is
+  a known flake: treat it as the diff's failure, and when the diff cannot
+  explain it, report it on #3134 as new evidence.
 - A Godot run with exit `-6` whose log ends `attempted to call a
   UnmanagedCallersOnly method from managed code` died in the runtime's garbage
   collector, not in such a call: read the crash report kept beside the log and
