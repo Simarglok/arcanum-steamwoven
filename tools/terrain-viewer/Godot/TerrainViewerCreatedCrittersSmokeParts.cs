@@ -102,6 +102,36 @@ public partial class ViewerToolsApp
             Require(!_groundBodies.ContainsKey(key) && !_groundOnly.ContainsKey(key) && AreaMovingCommands()?.Any(c => c.Identity == key) != true, "it is neither drawn nor picked once destroyed");
             Require(host.Scene.Npcs.All(n => n.Entity != made.Entity), "the AI host dropped it");
 
+            // ARC-RENDER-5610 (0x443170): a created fire, water or air elemental is drawn with its prototype's additive blit flag, standing and walking. ARC_AREA_CREATED_CRITTER_CAPTURE=PREFIX saves the
+            // window as PREFIX-elemental-SPECIES.png (a local, ignored path).
+            foreach (var species in new uint[] { 26, 27, 28 })
+            {
+                var number = _createdPrototypeNumbers.FirstOrDefault(n => ObjectSoundReader.ReadPrototype(read, n).Fields is { } fields && fields.Type == Arcanum.Data.Combat.CombatFieldReader.NpcType
+                    && fields.CurrentArt >> 28 == 12 && (fields.CurrentArt >> 23 & 31) == species && (fields.BlitFlags & AreaBodyStyleRules.AdditiveBlit) != 0
+                    && AreaCreatedCritterArt.Load(fields.CurrentArt, area.ArtSources, extra.MappedName).Status == AreaCreatedCritterArtStatus.Ready);
+                if (number == 0) { GD.Print($"ARC-RENDER-5610 created-critter species={species} NONE (no additive prototype whose body reads)"); continue; }
+                made = session.CreateObject(session.Version, SessionCreatedKind.Critter, number, map, cell).Object;
+                Require(made is not null, $"the session created an elemental of species {species}");
+                await Settle(6);
+                var elemental = host.Scene.Npcs.FirstOrDefault(n => n.Entity == made!.Entity);
+                Require(elemental is not null && _groundBodies.TryGetValue(elemental.Row.Key, out var burning) && burning is { Additive: true, Unlit: true, Alpha: 255, ArtClass: 12 }, $"species {species} (prototype {number}) is drawn additive and unlit");
+                var burningKey = elemental!.Row.Key;
+                host.Movers.Step(made!.Entity, burningKey, elemental.Origin, next, host.NowMs, 4000);
+                Require(AiMoverCommands().FirstOrDefault(c => c.Identity == burningKey) is { Additive: true, Unlit: true }, $"species {species} walks additive");
+                host.Movers.Remove(made.Entity);
+                var burningPoint = await HoverPointAsync(this, _groundBodies[burningKey]);
+                Require(burningPoint is { } over && AreaObjectAtScreen(over) == burningKey, $"species {species}: the pick over its pixels is its key");
+                if (System.Environment.GetEnvironmentVariable("ARC_AREA_CREATED_CRITTER_CAPTURE") is { Length: > 0 } prefix)
+                {
+                    for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var image = GetViewport().GetTexture().GetImage();
+                    Require(image.SavePng($"{prefix}-elemental-{species}.png") == Error.Ok, "the capture was saved");
+                }
+                GD.Print($"ARC-RENDER-5610 created-critter species={species} prototype={number} additive standing and walking, picked");
+                Require(session.DestroyCreatedObject(session.Version, made.Entity).Disposition == GameSessionDisposition.Changed, "the elemental is destroyed");
+                await Settle(6);
+            }
+
             // ARC-WORLD-1158 (E2-b, PO10): a second critter is killed; its Decay Dead Bodies event is queued one game day on; a day later the pass removes it: its body leaves the picture and the AI host.
             var second = session.CreateObject(session.Version, SessionCreatedKind.Critter, found.Number, map, cell).Object;
             Require(second is not null, "the session created a second critter");
