@@ -257,8 +257,8 @@ public sealed partial class SessionSpellCaster
         if (aim.Object is not null && target is null) return new(firing, SessionItemSpellOutcome.NoTarget);
         var invocation = new SpellInvocation(firing.Spell, parent, source, target, target is null ? aim.Tile : SpellLocation.None, ItemPower(item, parent),
             TeleportAllowed: TeleportAllowedFor(firing.Spell, item.Holder), ParentIsLocalPlayer: item.Holder == Hero) { Other = runOther is null ? null : Facts(runOther) };
-        var started = _owner.StartSpellRun(_owner.Version, new(invocation, SkipCastGoal: !firing.CastGoal, Triggers: unchecked((int)eventMask)),
-            record.Run, InvocationWorld(), _owner.SpellRolls);
+        var started = StartRun(new(invocation, SkipCastGoal: !firing.CastGoal, Triggers: unchecked((int)eventMask)),
+            record.Run, InvocationWorld());
         if (started.Disposition != GameSessionDisposition.Changed || started.Creation?.Run is not { } run)
         {
             // ARC-MAGIC-038 (0x4564E0): the anti-teleport refusal shows message 10000 whenever the parent is the local player.

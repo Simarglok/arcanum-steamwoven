@@ -195,6 +195,7 @@ public sealed class SessionSpellEntangleTests
         Assert.IsTrue(caster.CritterHit(SessionSpellCaster.Hero), "every d20 is at most the save: it resists again");
         Assert.IsTrue(caster.Log.Any(e => e.Kind == SpellCastEventKind.EntangleBroken && e.Run == run && e.Object == SessionSpellCaster.Hero));
         Assert.IsTrue(caster.Log.Any(e => e.Kind == SpellCastEventKind.Resisted && e.Run == run && e.Object == SessionSpellCaster.Hero), "'resisted' plays (0x45A520)");
+        Assert.AreEqual(1, caster.Log.Count(e => e == new SpellCastEvent(SpellCastEventKind.EyeCandyAdded, -1, SessionSpellCaster.ResistedEyeCandyEntry, SessionSpellCaster.Hero, 0)), "ARC-MAGIC-5550: its effect, once");
         // 0x4571E0 queues the interrupt 1 ms later: the hold lasts until the event pass.
         Assert.IsNotNull(owner.QuerySpellRuns()[run]);
         Assert.AreEqual((true, false, false), caster.Holds(SessionSpellCaster.Hero));

@@ -154,6 +154,63 @@ public partial class ViewerToolsApp
                 $"a hit on the shielded critter logs the spell's hit eye candy: {string.Join(",", eye.Select(e => $"{e.Value}@{e.Run}"))}");
             Require(ShownEyeCandyHost?.Shown().Any(o => o.Owner == entity && o.Eye.Entry == eye[0].Value) == true, "the eye candy host started the hit eye candy on the critter");
             GD.Print($"ARC-MAGIC-045 body-styles hit-eye-candy entry={eye[0].Value} run={eye[0].Run} overlays={ShownEyeCandyHost?.Shown().Count() ?? 0}");
+
+            // ARC-MAGIC-5550 (0x45A520, SPM2): a target that resists plays the resisted effect on itself once, with no text, and the canvas draws it: the critter, and the nearest portal or container (a refused unlock, LM2).
+            // The shield's run ends first: its own looping eye candy would stand in the picture.
+            caster.Act(new(SessionSpellRunActionKind.ForceEnd, attempt.RunId!.Value));
+            FlushSpellLog(null);
+            // frames: the shield's eye candy leaves on the smoke's own clock
+            for (var i = 0; i < 100 && ShownEyeCandyHost?.Shown().Any(o => o.Owner == entity) == true; i++) { TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            Require(ShownEyeCandyHost?.Shown().Any(o => o.Owner == entity) != true, "the shield's eye candy left the critter with its run");
+            await ResistedAsync(entity, "resisted");
+            var here = HeroWorldCell()!.Value;
+            var openable = area.Snapshot.Objects.Where(o => o.Type is 1 or 2 && o.WorldX is not null && o.WorldY is not null)
+                .OrderBy(o => Math.Max(Math.Abs(o.WorldX!.Value - here.X), Math.Abs(o.WorldY!.Value - here.Y))).Select(o => (Row: o, Id: _spellCastMap!.IdOf(o.Key))).FirstOrDefault(o => o.Id is not null);
+            // The hero beside it, so that the picture shows it; a place that cannot be stood on leaves the hero where it is.
+            if (openable.Id is not null && _worldActor.Session is AreaGridSession near)
+            {
+                var place = new AreaMapRuntime(area.Snapshot, near.Snapshot, near.Chart);
+                try { AreaSmokePlace(place, AreaSmokeStandable(place, new(checked((int)(openable.Row.WorldX!.Value - near.Chart.OriginX)), checked((int)(openable.Row.WorldY!.Value - near.Chart.OriginY))), 2)); }
+                catch (InvalidOperationException) { }
+                PublishWorldSelection(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+            }
+            if (openable.Id is null) GD.Print("ARC-MAGIC-5550 resisted-effect NONE (no portal or container in the window)");
+            else await ResistedAsync(openable.Id, "resisted-openable");
+            async Task ResistedAsync(string target, string shot)
+            {
+                const int entry = SessionSpellCaster.ResistedEyeCandyEntry;
+                bool Shown() => ShownEyeCandyHost?.Shown().Any(o => o.Owner == target && o.Eye.Entry == entry) == true;
+                // The cast host is built again when the hero was placed elsewhere.
+                var live = SpellCasterNow()!;
+                var from = live.Log.Count;
+                _eyeCandyDrawnForSelfTest.Clear();
+                live.Apply([new SpellRunNote(SpellRunNoteKind.Resisted, attempt.RunId!.Value, Target: new(live.RunObject(target), SpellLocation.None))], id => session.QuerySpellRuns()[id]);
+                FlushSpellLog(null);
+                // frames: each one steps the overlay run on the smoke's own clock; some more after the first drawn one, so the picture is well begun
+                for (int i = 0, drawn = 0; i < 40 && drawn < 5; i++)
+                {
+                    TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame();
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    if (_eyeCandyDrawnForSelfTest.Contains(entry)) drawn++;
+                }
+                if (capture is { Length: > 0 })
+                {
+                    var hudShown = _hud!.Visible; _hud.Visible = false;
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var image = GetViewport().GetTexture().GetImage();
+                    _hud.Visible = hudShown;
+                    if (image is null || image.SavePng($"{capture}-{shot}.png") != Error.Ok) throw new InvalidOperationException("AREA_BODY_STYLES_CAPTURE_FAILED " + shot);
+                }
+                var logged = live.Log.Skip(from).ToArray();
+                Require(logged.Count(e => e is { Kind: SpellCastEventKind.EyeCandyAdded, Value: entry, Run: -1 } && e.Object == target) == 1 && logged.All(e => e.Kind != SpellCastEventKind.Message),
+                    $"a resisted spell logs the resisted effect once on {target} and no message");
+                Require(_eyeCandyDrawnForSelfTest.Contains(entry), $"the resisted effect was drawn on {target}");
+                // frames: the effect ends by itself
+                for (var i = 0; i < 200 && Shown(); i++) { TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+                Require(!Shown(), $"the resisted effect on {target} ends by itself");
+                GD.Print($"ARC-MAGIC-5550 resisted-effect entry={entry} sound={EyeCandyTable?.At(entry).Sound} shot={shot} target={target}");
+            }
             GD.Print("ARC-MAGIC-045 native-smoke body-styles PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Width = plain.Destination.Width, Height = plain.Destination.Height }));
         }
         finally

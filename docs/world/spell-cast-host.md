@@ -1000,7 +1000,7 @@ code `SessionSpellCasterLocks.cs` (the cast host), `GameSessionOwner.WriteOpenab
 - **The fate flag** (`_spellAtMaximum`, 0x5E75A8): set by `UseSpellAtMaximum` and reset by `Collect`, the two calls that open each target pass.
 - **Target tests.** `AreaSpellCastMap` puts the session's lock flags (the baseline with the session's writes) into the portal or container target (`PortalFlags`, `ContainerFlags`), so the "locked", "not locked" and
   "not magically held" tests of a spell's areas (TA8) see what an earlier spell or a key wrote. Magelock cannot target a held door; Unlocking Cantrip's area is the object, portal and container.
-- **No line** (ARC-MAGIC-5502, LM1, SPM2): a written lock flag and a refused unlock tell the player nothing in the message window; the log keeps the events. The resisted effect of the refusal is not drawn yet ([#5550](https://github.com/Simarglok/arcanum-steamwoven/issues/5550)).
+- **No line** (ARC-MAGIC-5502, LM1, SPM2): a written lock flag and a refused unlock tell the player nothing in the message window; the log keeps the events. The refusal plays the resisted effect on the object ([below](#resisted-effect-arc-magic-5550)).
 - **Not ready.** The guard alert's witnesses (0x4AEE50; PL6 and the pick-locks witnesses are not built either), the screen refresh, and the stone-to-flesh pair of Flesh to Stone (48) for a portal that holds the stoned spell flag (the
   session keeps written flags for the hero and mobile objects only; no installed record makes a stone portal; whether the installed maps store one was not checked).
 - **Census (MA-0).** Records 1 and 75 keep their `ObjFlag` rows: the census applies every component to a critter, and a lock flag of a portal or container is not ready on a critter by design; the slice's tests cover the objects.
@@ -1080,3 +1080,16 @@ Leftovers of the 0x44-0x45 triage (ARC-RES-108, issue #1146); readings RM1–RM8
 - **Spell stop on an object** (0x459290, 0x4593F0): `FindRunOnObject(spell, object)` is the first active run (slot order) of the spell whose target, object list or summoned list holds the object; `StopSpellOnObject` interrupts it through the run rules and answers whether one was found. The script action 130 is built in ARC-SCRIPT-1294 (set S42, [dispatcher](../scripting/scr-dispatcher-runtime.md#stop-spell-on-object-arc-script-1294-set-s42)): the AI host's `ScriptStopSpell` calls `StopSpellOnObject` for the object of the script's second operand.
 - **Focus wipe and decay cancel.** The life step that kills an NPC queues the `combat.focus.wipe` event ([queue runtime](game-event-queue-runtime.md)); the life step that revives one removes its pending body-decay event (0x45EC80).
 
+## Resisted effect (ARC-MAGIC-5550)
+
+A target that resists plays the resisted effect (0x45A520: eye candy entry 387, no run) on itself, whoever cast, in both rule modes, and the message window stays silent
+([ledger SPM2](../research/ledger/spell-runs.md#texts-a-spell-shows-the-player-arc-magic-5502)). The host logs it as `EyeCandyAdded` with run -1 (`PlayResisted`), which the viewer draws and sounds as any other eye candy.
+
+- **Run's target loop** (0x4510F0, RP5): once for each target that resists a processed action, after its `Resisted` event. Only BEGIN is resisted, so a maintained spell's later ticks play nothing.
+- **Invocation check** (0x4564E0, IV7): a technologist parent who draws no power from the source item, on the target object (a tile plays nothing); `StartRun` plays it for every start of this host, and the AI's and a script's own check before the
+  start play it themselves, so a refused cast plays it once. The target aptitude refusal plays it too, but its roll never refuses (MG5).
+- **Hit effect** (0x459A30, RS10): an entangled critter whose save breaks the hold, before `EntangleBroken`.
+- **Refused unlock** (0x454A10, LM2): on the portal or container, before the guard alert.
+- The refused raise (0x45A540, RZ3) plays the same entry after its message 605.
+
+Tests: `SessionSpellResistedEffectTests`, `SessionSpellCasterLockTests`, `SessionSpellEntangleTests`, `SessionSpellCasterRaiseTests`; the smoke stage `body-styles` draws it on an NPC (`ARC_AREA_BODY_STYLES_CAPTURE` saves `-resisted.png`).
