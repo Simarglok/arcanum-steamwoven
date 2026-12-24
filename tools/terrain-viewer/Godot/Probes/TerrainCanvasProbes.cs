@@ -14,6 +14,13 @@ internal static class TerrainCanvasProbes
     /// <summary>The highlight command drawn by the current submission (smoke seam), or null.</summary>
     internal static AreaDrawCommand? AreaHighlightDrawnForSelfTest(this TerrainCanvas self) => self.Current(ref self._areaHighlightDrawn);
 
+    /// <summary>ARC-RENDER-5610: how the current submission draws the hero: its command and the light its colours are multiplied by (null: not drawn).</summary>
+    internal static (AreaDrawCommand Command, Color Light)? HeroDrawnForSelfTest(this TerrainCanvas self)
+    {
+        self.EnsureAreaView();
+        return self._areaItems.Take(self._areaActive).FirstOrDefault(item => item.Visible && item.Actor is not null) is { } hero ? (hero.Command, hero.Ambient) : null;
+    }
+
     /// <summary>The ring commands drawn by the current submission (smoke seam), or null for a ring not drawn.</summary>
     internal static (AreaDrawCommand? Under, AreaDrawCommand? Over) AreaRingDrawnForSelfTest(this TerrainCanvas self) => self.Current(ref self._areaRingDrawn);
 

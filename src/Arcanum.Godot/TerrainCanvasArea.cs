@@ -48,10 +48,10 @@ public partial class TerrainCanvas
     private AreaScenePlan? _area;
     private IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame>? _areaFrames;
     internal ActorDiagnosticPlacementInput? _areaActorPlacement;
-    private readonly List<AreaDrawItem> _areaItems = new();
+    internal readonly List<AreaDrawItem> _areaItems = new();
     // Upper bound of items that may be shown: [_areaActive, Count) are hidden and
     // released. The pool is bounded by AreaPoolFloor / twice the visible count.
-    private int _areaActive;
+    internal int _areaActive;
     private const int AreaPoolFloor = 256;
     private const int AreaPoolTrimPerUpdate = 1024;
     private AreaUprightOrder? _areaUpright;
@@ -292,6 +292,8 @@ public partial class TerrainCanvas
     private (Color Left, Color Right, AreaLatticeBinding? Lattice, AreaCarriedBinding? Carried, Color? Weight) AreaItemLight(AreaDrawCommand command, bool isActor)
     {
         static Color Lit(AmbientColor color) => new(color.R / 255f, color.G / 255f, color.B / 255f);
+        // ARC-RENDER-5610 (0x442520, ledger BL2): an additive body, the hero's too, loses every colour mode: it is drawn unlit, whatever the light of its cell.
+        if (command.Additive && command.Identity is not null) return (Colors.White, Colors.White, null, null, null);
         // ARC-WORLD-017: a moved companion body is lit where it stands, by its own visual (it may come from another map).
         if (!isActor && _areaAmbient?.Moving is { } moving && _areaMovingKeys.Contains(command.Identity) && moving(command, _areaCarriedNow) is { } lit)
         {
