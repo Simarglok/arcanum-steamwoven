@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using System.Text;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Skills;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.HeroStateTests;
 using static Arcanum.Session.Tests.SessionFixtures;
@@ -194,6 +196,31 @@ public sealed class AdvancementStateTests
         Assert.AreEqual(GameSessionFailure.None, GameSessionOwner.Restore(Decode(text), RestoreOptions()).Failure);
         var decoded = GameSessionSnapshotCodec.TryDecode(text.Replace("\"monstrous\":false", "\"monstrous\":0"));
         Assert.AreEqual((SnapshotDecodeFailure.WrongType, "$.advancement.npcs[0].monstrous"), (decoded.Failure, decoded.Path));
+    }
+
+    /// <summary>ARC-WORLD-5507: a save made when the sheet tested the monster bit only holds an animal follower's record as not monstrous. The NPC's own flags answer after the load, for the skills, the attack, the sheet and the next level.</summary>
+    [TestMethod]
+    public void AnOldSavesRecordReadsTheMonstrousTestFromTheNpcsFields()
+    {
+        using var owner = Owner(0);
+        var animal = Follower("beast") with { Sheet = Follower().Sheet with { Monstrous = true } };
+        owner.LevelFollower(owner.Version, animal with { Sheet = animal.Sheet with { Monstrous = false } }, AdvancementModifiers.None, new(1, 2));
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
+        StringAssert.Contains(text, "{\"entity\":\"beast\",\"race\":\"Human\",\"monstrous\":false,");
+        using var restored = Restore(Decode(text), RestoreOptions() with { AutoLevel = Rules(), Experience = ExperienceStateTests.Rules() });
+        Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()), "the load changes no saved value");
+
+        var record = restored.QueryNpcAdvancement(animal);
+        Assert.AreEqual((true, 2, 9), (record.Sheet.Monstrous, record.Sheet.Level, record.Sheet.Stats[1]), "the saved sheet under the NPC's own test");
+        Assert.AreEqual(11, restored.QueryNpcSkills(animal, AdvancementModifiers.None)[Skill.Melee].Level, "from 20, under the cap of the levelled dexterity 9");
+        var build = SessionCritterCombat.From("beast", AttackStateTests.Npc(critterFlags: 0x8)).Combat!.WithSheet(restored.QueryNpcAdvancement("beast")!.Sheet);
+        var chooser = build.Chooser(new LifeState(0, 0, 0, LifeConditions.None, 0));
+        Assert.AreEqual((11, 20), (chooser.MeleeLevel, chooser.Uncapped!.Value.Melee), "the attack's melee too");
+        Assert.IsFalse(restored.QueryNpcAdvancement(Follower("beast")).Sheet.Monstrous, "a person's record stays a person's");
+
+        // The next change of the record stores the right flag.
+        Assert.AreEqual(GameSessionDisposition.Changed, restored.LevelFollower(restored.Version, animal, AdvancementModifiers.None, new(2, 3)).Disposition);
+        Assert.IsTrue(restored.QueryNpcAdvancement("beast")!.Sheet.Monstrous);
     }
 
     [TestMethod]
