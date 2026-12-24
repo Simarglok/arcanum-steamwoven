@@ -792,7 +792,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>
     /// ARC-SCRIPT-047 (TG4): the shown map's PCs and NPCs within <see cref="ScrWorld.VicinityReach"/> tiles of the centre on both axes, not
     /// destroyed or switched off, the centre itself and the dead included: the NPC rows at their live cells
-    /// (<see cref="AreaScriptWorld.CritterCell"/>, else the row's) and the PC at its live cell, listed in the original's order as far as it is read: sector rows from the low y, sectors from the low x, newest first inside a sector (ARC-SCRIPT-2975, ledger VL2-VL4, VL6).
+    /// (<see cref="AreaScriptWorld.CritterCell"/>, else the row's), the critters the session created there (ARC-MAGIC-5587) and the PC at its live cell, listed in the original's order as far as it is read: sector rows from the low y, sectors from the low x, newest first inside a sector (ARC-SCRIPT-2975, ledger VL2-VL4, VL6).
     /// Empty for a centre of another map or without a place (an item centre follows <see cref="VicinityCentre"/>: any map).
     /// </summary>
     [OriginalFunction(0x440FF0, OriginalFunctionScope.Partial)]
@@ -802,7 +802,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         static bool Near(CellCoord cell, CellCoord at) => Math.Abs((long)cell.X - at.X) <= ScrWorld.VicinityReach && Math.Abs((long)cell.Y - at.Y) <= ScrWorld.VicinityReach;
         // Rank inside a sector, newest first (ledger VL3): the PC entered its sector after the shown map's rows were loaded (VL4, inferred), then the companions the party carried in, then the rows that crossed into the sector, then the rows loaded there.
-        const int PcRank = 0, CarriedRank = 1, CrossedRank = 2, LoadedRank = 3;
+        // A created critter was attached to the front of its sector's list by its creation, after the map's rows (ARC-MAGIC-5587, VL9); the hero and its party stay before it, as in the round's scan (AreaRoundScan).
+        const int PcRank = 0, CarriedRank = 1, CreatedRank = 2, CrossedRank = 3, LoadedRank = 4;
         var found = new List<(ScrObjectRef Ref, CellCoord Cell, int Rank, int Index)>();
         // Off in the play mask (0x5E2F88 = 3): destroyed or switched off in the map data (object flags 0x1, 0x2) or gone in the session.
         for (var index = 0; index < _npcs.Count; index++)
@@ -816,13 +817,25 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         }
         // ARC-SCRIPT-3530: the companions held here whose record is no row of the shown map's list.
         var carriedIndex = 0;
-        foreach (var carried in _world?.Companions?.Invoke() ?? [])
+        var party = _world?.Companions?.Invoke() ?? [];
+        foreach (var carried in party)
         {
             var flags = Number(carried.Row, ObjectFlagsSlot) ?? 0;
             var obj = new ScrObjectRef(_shownMap, carried.Entity);
             if (_npcs.All(n => n.Entity != carried.Entity) && (flags & DestroyedObjectFlag) == 0 && !Destroyed(_session, carried.HomeMap, carried.Entity)
                 && !NpcOff(_session, carried.HomeMap, carried.Entity, flags) && Place(obj) is { } cell && Near(cell, at))
                 found.Add((obj, cell, CarriedRank, carriedIndex++));
+        }
+        // ARC-MAGIC-5587 (VL9): the critters the session created on the shown map (a summon, an encounter creature, a generator's copy, a script's), dead or alive, less the switched off (a destroyed one the session no longer
+        // holds) and those of the party, listed above. The walk of 0x440B40 knows no difference; they are in creation order, so the last made comes first.
+        foreach (var made in _session.QueryCreatedObjects(new SessionMapId(_shownMap)))
+        {
+            var obj = new ScrObjectRef(_shownMap, made.Entity);
+            if (made.Kind != SessionCreatedKind.Critter || party.Any(c => c.Entity == made.Entity) || _world?.CreatedRow?.Invoke(made.Entity) is not { } row) continue;
+            var flags = Number(row, ObjectFlagsSlot) ?? 0;
+            if ((flags & DestroyedObjectFlag) == 0 && !Destroyed(_session, _shownMap, made.Entity) && !NpcOff(_session, _shownMap, made.Entity, flags) && !_world.Gone(row)
+                && Place(obj) is { } cell && Near(cell, at))
+                found.Add((obj, cell, CreatedRank, SessionCreatedObject.Number(made.Entity) ?? 0));
         }
         if (Place(Pc) is { } pc && Near(pc, at)) found.Add((Pc, pc, PcRank, 0));
         // ARC-SCRIPT-2975 (VL2-VL4): sector rows from the low y, sectors from the low x, newest first inside a sector. Not modelled (VL6): the order the crossings and the carried companions' arrivals happened in (each group is listed in reverse list order), and sectors the original has not loaded.

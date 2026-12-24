@@ -143,7 +143,7 @@ class Shadow:
 
 
 _CIRCLES: dict[int, Circle] | None = None
-_SHADOW: Shadow | None = None
+_SHADOW: tuple[Shadow, float] | None = None
 
 
 def _viewer_source() -> str:
@@ -170,14 +170,23 @@ def circles() -> dict[int, Circle]:
     return _CIRCLES
 
 
-def shadow() -> Shadow:
+def _shadow_rule() -> tuple[Shadow, float]:
+    """The viewer's base shadow and the cut's diameter (units) it stands for."""
     global _SHADOW
     if _SHADOW is None:
-        m = re.search(r"ShadowOffset = ([0-9.]+)f / ([0-9.]+)f, ShadowSigma = ([0-9.]+)f / ([0-9.]+)f, ShadowStrength = ([0-9.]+)f", _viewer_source())
-        if m is None:
+        m = re.search(r"BaseShadowOffset = ([0-9.]+)f / ([0-9.]+)f, BaseShadowSigma = ([0-9.]+)f / ([0-9.]+)f, ShadowStrength = ([0-9.]+)f", _viewer_source())
+        d = re.search(r"const float ShadowDiameter = ([0-9.]+)f", _viewer_source())
+        if m is None or d is None:
             raise SchoolError("AreaKitRoundParts: no shadow constants found")
-        _SHADOW = Shadow(float(m.group(1)) / float(m.group(2)), float(m.group(3)) / float(m.group(4)), float(m.group(5)))
+        _SHADOW = Shadow(float(m.group(1)) / float(m.group(2)), float(m.group(3)) / float(m.group(4)), float(m.group(5))), float(d.group(1))
     return _SHADOW
+
+
+def shadow_of(circle: Circle) -> Shadow:
+    """The run-time shadow of a part (`AreaKitRoundParts.Part`): offset and blur in proportion to the cut's diameter (owner 2026-11-26, #3348), the strength the same."""
+    base, diameter = _shadow_rule()
+    k = 2 * circle.cut / diameter
+    return Shadow(base.offset * k, base.sigma * k, base.strength)
 
 
 def circle_of(tab: Tab) -> Circle:
@@ -383,18 +392,19 @@ def build_parts(local: Path, tabs: list[Tab], local_root: Path | None = None) ->
 
 def shadow_alpha(circle: Circle, units_x: float, units_y: float, pixel: float) -> float:
     """`AreaKitRoundParts.ShadowAt`: the disc moved by the offset, a logistic edge of the blur, times the strength, nothing where the part itself is."""
-    s = shadow()
+    s = shadow_of(circle)
     moved = math.hypot(units_x - circle.cx - s.offset, units_y - circle.cy - s.offset) - circle.cut
     edge = 1.0 / (1.0 + math.exp(max(-60.0, min(60.0, 1.702 * moved / s.sigma))))
     keep = max(0.0, min(1.0, 0.5 - (math.hypot(units_x - circle.cx, units_y - circle.cy) - circle.cut) / max(pixel, 1e-4)))
     return s.strength * edge * (1.0 - keep)
 
 
-MARGIN_UNITS = 8.0   # art units of the ground left round a part on the sheet (the run-time shadow reaches its offset and a few sigma; the sheet cuts it at about two)
+MARGIN = 8.0 / 23.5   # the ground left round a part on the sheet, in cut diameters (8 units round a college tab): the run-time shadow reaches its offset and a few sigma, which grow with the part; the sheet cuts it at about one sigma past the offset
 
 
 def margin_of(circle: Circle, master: tuple[int, int]) -> tuple[int, int]:
-    return int(math.ceil(MARGIN_UNITS * master[0] / circle.width)), int(math.ceil(MARGIN_UNITS * master[1] / circle.height))
+    units = MARGIN * 2 * circle.cut
+    return int(math.ceil(units * master[0] / circle.width)), int(math.ceil(units * master[1] / circle.height))
 
 
 def staged(part: Image, circle: Circle, master: tuple[int, int]) -> Image:
