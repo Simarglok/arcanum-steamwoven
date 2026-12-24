@@ -257,6 +257,7 @@ public static partial class TerrainViewerSelfTest
                     Button(view, In(bar().UpArrow), false);
                 }
             }
+            Require(picked.Count == 0, "the bars picked no save row");
             // Load, Delete and Back dragged onto from a save row, an empty place and the track; and from one button to another, which presses nothing in both modes.
             var actions = new List<AreaSaveListArtButton>();
             save.ButtonPressed += actions.Add;
@@ -287,10 +288,21 @@ public static partial class TerrainViewerSelfTest
                     Require(actions.SequenceEqual([button]), $"a press on {button} that leaves and comes back acts once on the release, Original={mode}");
                 }
             Require(picked.Count == 2 * buttons.Length, "a press on a save row picks it once");
+            foreach (var mode in new[] { false, true })
+            {
+                original = mode;
+                actions.Clear();
+                var track = new Vector2(save._bar!.X + save._bar.Width / 2, save._bar.Y + save._bar.Height - save._bar.Arrows.BottomHeight - 2);
+                var before = save._top;
+                Drag(track, Place(AreaSaveListArtButton.Confirm));
+                Require(save._top == before + AreaSheetScrollBar.DefaultPage && actions.SequenceEqual(mode ? [AreaSaveListArtButton.Confirm] : []), $"a press on the track dragged onto Load, Original={mode}: top {before} to {save._top}, {string.Join(",", actions)}");
+            }
+            Button(save, In(save._bar!.UpArrow), true);
+            foreach (var _ in Enumerable.Range(0, 45)) save.PollHeld(Due());
+            Button(save, In(save._bar!.UpArrow), false);
             picked.Clear();
             (original, acted) = (false, 0);
             chosen.Clear();
-            Require(picked.Count == 0 && acted == 0 && chosen.Count == 0, "the bars chose no row and pressed no button");
 
             // The save window's own buttons and rows are as before: a row on its press, a button on its release.
             var (rowX, rowY, _, _) = AreaSaveListArtLayout.Row(2);
