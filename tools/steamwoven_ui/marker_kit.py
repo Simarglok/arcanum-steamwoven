@@ -53,6 +53,7 @@ SHEET_ZOOM = 22             # the original marker pixels on the reference sheet,
 COVER_ZOOM = 8              # the original cover cells on the reference picture
 REFERENCE_LEVEL = 120       # the grey of a silhouette on the Codex references (the originals' 41 is too dark to read)
 GROUND_SLACK = 4            # a grey this close above the black ground is ground
+FRINGE = 0.15               # of the tone: a fitted cover's fainter edge pixels are dropped, or they would stand along a straight edge as single specks (#5525)
 SILHOUETTE_SIGMA = 0.45     # in original cells: the smoothing of a silhouette's outline taken from the original
 MARKER_BATCH, COVER_BATCH = "B-BUTTONS-3207-markers", "B-BUTTONS-3207-covers"
 MARKER_ITEM = "marker-sheet"
@@ -522,6 +523,8 @@ def codex_cover(part: Part, frames: Path, generated: Image, level: float) -> tup
     for i in range(len(placed.data)):
         if i % 4 != 3:
             placed.data[i] = min(255, int(round(placed.data[i] * gain)))
+            if art.name in CROSSES and placed.data[i] < level * FRINGE:
+                placed.data[i] = 0
     own = [max(placed.data[i * 4:i * 4 + 3]) > level * 0.35 for i in range(placed.w * placed.h)]
     overlap = sum(a and b for a, b in zip(own, mask)) / max(1, sum(a or b for a, b in zip(own, mask)))
     return overlay(placed, dilate(mask, *part.size, 6)), overlap

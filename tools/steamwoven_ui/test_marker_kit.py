@@ -164,6 +164,7 @@ class Covers(unittest.TestCase):
             (Path(folder) / part.art.folder).mkdir()
             pngio.write(Path(folder) / part.art.folder / "f0.png", frame)
             made, overlap = marker_kit.codex_cover(part, Path(folder), generated, 43.0)
+        self.assertGreaterEqual(min(v for v in made.data[3::4] if v), 6, "no specks fainter than the fringe")
         plane = [made.data[i] / 43 for i in range(3, len(made.data), 4)]
         sx, sy = made.w / w, made.h / h
         blade, guard = marker_kit.cross_edges(plane, made.w, made.h, marker_kit.CROSSES["cvr_weapon"], (0, 0, sx, sy))
