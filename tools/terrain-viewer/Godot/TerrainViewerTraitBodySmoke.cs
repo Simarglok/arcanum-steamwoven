@@ -205,7 +205,7 @@ public partial class ViewerToolsApp
                         await Shot("hero-air-stunned");
                         Require(stunnedPose is { Action: ActorDiagnosticAction.Stunned } && calm.Stunned is { } own && (own.Selector >> 6 & 31) == 23 && stunnedKey?.Selector == own.Selector && _cache.TryGet(stunnedKey.Value, out _),
                             $"the hero in Body of Air is drawn with that body's stunned ART: pose {stunnedPose} key {stunnedKey}");
-                        GD.Print($"ARC-COMBAT-5562 trait-body hero-air stunned frame={stunnedKey!.Value.Frame}/{calm.Stunned.FramesPerGroup} selector=0x{calm.Stunned.Selector:X8} keys={_heroBodies[WantedHeroBody()].Textures.Count}");
+                        GD.Print($"ARC-COMBAT-5562 trait-body hero-air stunned frame={stunnedKey!.Value.Frame}/{calm.Stunned!.FramesPerGroup} selector=0x{calm.Stunned.Selector:X8} keys={_heroBodies[WantedHeroBody()].Textures.Count}");
                         HeroRunsHost()?.LoseAll("SMOKE_STUN_CUT");
                         await Until(() => session.QueryHeroLife()?.Status.IsActive == true && _worldActor.DownPose is null, "the cut stun's end stands the hero");
                     }
