@@ -35,8 +35,8 @@ public sealed partial class AreaProjectileFlights
         return null;
     }
 
-    /// <summary>The row a press on the shown map names: the map's own, else a critter's the session created there and has not destroyed (ARC-MAGIC-5630: it has no map row, the combat host reads it by its key; 0x42AB90 and
-    /// 0x4B3C00 pass the pressed object on without asking what made it); null for any other key.</summary>
+    /// <summary>The row a press on the shown map names: the map's own, else a critter's the session created there and has not destroyed (ARC-MAGIC-5630: it has no map row, the combat host reads it by its key; ledger TT6:
+    /// the throw passes the pressed object on without asking what made it); null for any other key.</summary>
     public AreaObjectRecord? PressedRow(GameSessionOwner owner, AreaObjectKey key)
     {
         ArgumentNullException.ThrowIfNull(owner);
