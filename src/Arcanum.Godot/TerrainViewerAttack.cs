@@ -967,6 +967,7 @@ public partial class TerrainViewerApp
     // with the poses added.
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _fallenBodies = [];
     private protected readonly Dictionary<(int Map, string Entity, int Animation), AreaFallenLoad> _fallenPoses = [];
+    private GameSessionOwner? _fallenPosesOf;
     private protected readonly Dictionary<(int Map, string Entity), int> _deathAnimations = [];
     private protected (AreaLoadResult Area, AreaFrameOverlay Frames, Dictionary<AreaObjectKey, AreaDrawCommand> Bodies, Dictionary<AreaVisualKey, AreaVisualRecord> Visuals)? _areaOverlay;
     private protected object? _fallenStamp;
@@ -1065,7 +1066,8 @@ public partial class TerrainViewerApp
         // ARC-RENDER-040: the bodies lying when the map and session are first seen hold their last frame; the ones that stood up go.
         var firstSight = !Equals((area, session), _lyingBaseline);
         // ARC-COMBAT-5605: another session can hold another body under the same identity (a created critter's), so the poses read for the last one go.
-        if (firstSight) { _fallenPoses.Clear(); _lyingBaseline = (area, session); _lyingShows.Clear(); _dyingBarked.Clear(); _livingBeforeRebind.Clear(); NoteLivingCompanions(); }
+        if (!ReferenceEquals(_fallenPosesOf, session)) { _fallenPoses.Clear(); _fallenPosesOf = session; }
+        if (firstSight) { _lyingBaseline = (area, session); _lyingShows.Clear(); _dyingBarked.Clear(); _livingBeforeRebind.Clear(); NoteLivingCompanions(); }
         var lying = new HashSet<(int Map, string Entity)>();
         // ARC-DEV-370: the critters the session created on this map lie fallen like a map NPC (each has a one-row map of its own).
         var holders = map0.Seed.Holders.Select(h => (Map: map0, Holder: h)).Concat(CreatedCritterMaps().SelectMany(m => m.Seed.Holders.Select(h => (Map: m, Holder: h)))).ToArray();
