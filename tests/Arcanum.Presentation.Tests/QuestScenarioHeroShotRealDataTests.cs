@@ -119,7 +119,7 @@ public sealed class QuestScenarioHeroShotRealDataTests
     }
 
     // One attack goal on the target, run until its first hit; a critical miss stuns the hero, so the stun run is cut for the next shot.
-    private static SessionAttackResult? ShootOnce(Scene scene, AreaHeroAttackGoal? started = null)
+    internal static SessionAttackResult? ShootOnce(Scene scene, AreaHeroAttackGoal? started = null)
     {
         var world = scene.World;
         if (started is null) world.CancelAttack();

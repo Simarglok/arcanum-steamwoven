@@ -131,6 +131,13 @@ public static class CreatedObjectRows
         return PrototypeFields(lookup, prototype, SceneryType) is { } fields ? Placed(fields, ScenerySource, SceneryType, 0, prototype, entity, runtimeMap, cellX, cellY) : null;
     }
 
+    /// <summary>ARC-MAGIC-5490: the row of a created scenery for a reader that asks its place and its prototype's object flags only (the line of fire): the key of <see cref="Scenery"/>, its location and <paramref name="objectFlags"/>, no other field.</summary>
+    public static AreaObjectRecord SceneryOfFlags(int objectFlags, int prototype, string entity, int runtimeMap, int cellX, int cellY)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(entity);
+        return Placed([], ScenerySource, SceneryType, (long)(uint)objectFlags, prototype, entity, runtimeMap, cellX, cellY);
+    }
+
     private static SortedDictionary<int, AreaFieldValue>? PrototypeFields(Func<int, PrototypeFile>? lookup, int prototype, int type)
     {
         if (lookup is null || PrototypeRecords.Read(lookup, prototype, out var record) != PrototypeFileStatus.Found || record!.Type != type) return null;
