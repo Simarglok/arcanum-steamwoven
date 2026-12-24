@@ -112,7 +112,7 @@ public sealed class SessionCritterCombat
 
     /// <summary>The same NPC with the skills of the sheet the session levelled it to (ARC-SKILLS-002, a follower's saved advancement
     /// record, read under the sheet's own stats and the effect list laid over the build, as <see cref="GameSessionOwner.QueryNpcSkills"/>
-    /// reads it) and that sheet's level; its other values stay the map data's.</summary>
+    /// reads it) and that sheet's level; its other values stay the map data's, the monstrous test too (ARC-WORLD-5507: the saved sheet's flag is not read).</summary>
     internal SessionCritterCombat WithSheet(AdvancementSheet sheet) => new(Entity, _stats, _worn, sheet.BasicSkills, sheet.TechSkills, _baseArmorClass,
         _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, sheet.Level,
         _natural, KillFacts, sheet, StoredEffects, _laid) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
@@ -161,7 +161,8 @@ public sealed class SessionCritterCombat
             _natural, KillFacts, _sheet, StoredEffects, _laid) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = layered };
     }
 
-    private const uint MonstrousMask = Undead | Animal | Monster | Mechanical;
+    // The one mask of the monstrous test 0x45F730 (undead, animal, monster, mechanical), shared with the advancement sheet.
+    private const uint MonstrousMask = Arcanum.Simulation.Sound.SoundCueRules.MonstrousCritterFlags;
 
     /// <summary>
     /// ARC-WORLD-3975, ARC-WORLD-5002 (AQ3, AQ5): the same NPC with the aptitude adjustment of the sector it stands in. The build fixes the worn equipment's resistances
@@ -351,7 +352,7 @@ public sealed class SessionCritterCombat
         Condition((flags & ArmOne) != 0, LifeConditions.CrippledArmOne);
         Condition((flags & ArmsBoth) != 0, LifeConditions.CrippledArmsBoth);
         Condition((flags & LegsBoth) != 0, LifeConditions.CrippledLegsBoth);
-        var monstrous = (flags & (Mechanical | Monster | Animal | Undead)) != 0;
+        var monstrous = (flags & MonstrousMask) != 0;
         var combatFlags = CombatantFlags.None;
         if ((flags & Sleeping) != 0) combatFlags |= CombatantFlags.Sleeping;
         if ((flags & FatigueLimiting) != 0) combatFlags |= CombatantFlags.FatigueLimiting;
@@ -596,7 +597,7 @@ public sealed class SessionCritterCombat
     }
 
     private SkillReader Skills(CharacterStatsSnapshot snapshot, LifeState state) => new(this, snapshot,
-        _sheet is null ? null : SessionSkills.Of(_sheet, _laid.Changes with { PoisonLevel = Math.Clamp(state.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel) }));
+        _sheet is null ? null : SessionSkills.Of(_sheet.WithMonstrous(Monstrous), _laid.Changes with { PoisonLevel = Math.Clamp(state.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel) }));
 
     /// <summary>
     /// ARC-COMBAT-5408: the one reader of the NPC's skills (0x4C5EB0, 0x4C65E0, 0x4C60C0, 0x4C67F0): four per stored point (20 for a monstrous critter's melee), the skill changes of the effect list laid over the
