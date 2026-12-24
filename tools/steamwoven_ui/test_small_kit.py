@@ -386,6 +386,57 @@ class PicFamilyTest(unittest.TestCase):
         self.assertTrue(all(b.family == "pic" for b in sk.PICS))
 
 
+class IconPictureTest(unittest.TestCase):
+    """ARC-UI-5389: the plain hexed icon is a picture part of the kit: no plate, no glyph."""
+
+    def test_the_icon_is_a_picture_row_of_the_manifest_at_its_size(self):
+        manifest = {r["id"]: r for r in json.loads(sk.MANIFEST.read_text(encoding="utf-8"))["parts"]}
+        for b in sk.ICONS:
+            row = manifest[sk.idle_part(b)]
+            self.assertEqual((row["kind"], row["status"], row["size"], row["source_arts"]), ("picture", "master", list(b.master), [str(b.art)]))
+            self.assertNotIn(f"plate.{b.name}", manifest)
+            self.assertNotIn(f"glyph.{b.name}", manifest)
+        self.assertEqual(sk.idle_part(sk.PICS[0]), "plate.hexedmeleeicon")
+
+    def test_the_build_gives_one_opaque_picture_and_its_owner(self):
+        b = sk.ICONS[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "frames" / b.folder).mkdir(parents=True)
+            (root / "sheets").mkdir()
+            pngio.write(root / "sheets" / f"pic-{b.name}.png", flat_frame(256, 256, (120, 80, 40)))
+            pngio.write(root / "frames" / b.folder / "f0.png", flat_frame(64, 64, (140, 95, 45)))
+            parts, sources = sk.pic_parts(root / "sheets", root / "frames", [b])
+        self.assertEqual(set(parts), {"picture.hexedicon"})
+        self.assertEqual(set(sources), set(parts))
+        image = parts["picture.hexedicon"]
+        self.assertEqual((image.w, image.h), b.master)
+        self.assertEqual(set(image.data[3::4]), {255})
+        self.assertIs(sk.owner_of("picture.hexedicon"), b)
+
+    def test_the_record_names_the_icon_s_own_references(self):
+        b = sk.ICONS[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / f"pic-{b.name}.png"
+            pngio.write(sheet, flat_frame(8, 8, (1, 2, 3)))
+            record = sk.record_of("picture.hexedicon", b, sheet, sheet, ARGS())
+        self.assertIn("792 and 796", record["rule"])
+        self.assertNotIn("pack", record["rule"])
+
+
+class ToneCurveTest(unittest.TestCase):
+    def test_each_channel_goes_through_its_own_points_and_the_alpha_stays(self):
+        out = sk.tone_curve(flat_frame(2, 2, (50, 100, 255)), (((0, 0), (100, 200), (255, 255)), ((0, 0), (255, 255)), ((0, 0), (255, 255))))
+        self.assertEqual(out.pixel(1, 1), (100, 100, 255, 255))
+
+    def test_the_curves_rise_from_0_to_255(self):
+        for curves in sk.PIC_CURVE.values():
+            self.assertEqual(len(curves), 3)
+            for points in curves:
+                self.assertEqual((points[0], points[-1]), ((0, 0), (255, 255)))
+                self.assertTrue(all(a[0] < b[0] and a[1] < b[1] for a, b in zip(points, points[1:])))
+
+
 class ToneMatchTest(unittest.TestCase):
     def test_the_mean_colour_and_the_bright_end_move_to_the_originals(self):
         picture = pngio.Image(20, 20, bytearray(b"".join(bytes((60 + (x * 4), 40, 30, 255)) for y in range(20) for x in range(20))))
@@ -439,7 +490,7 @@ class PicFixesTest(unittest.TestCase):
         self.assertEqual(out.pixel(0, 0)[:3], (110, 90, 60))
 
     def test_the_shifts_are_small_and_named_for_the_pictures(self):
-        names = {b.name for b in sk.PICS}
+        names = {b.name for b in (*sk.PICS, *sk.ICONS)}
         for key, (dx, dy) in sk.PIC_SHIFT.items():
             self.assertIn(key if isinstance(key, str) else key[0], names)
             self.assertLess(max(abs(dx), abs(dy)), 1.6)
