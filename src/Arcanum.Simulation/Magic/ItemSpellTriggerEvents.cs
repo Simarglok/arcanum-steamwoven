@@ -153,7 +153,6 @@ public static partial class ItemSpellTriggerRules
     public static IReadOnlyList<ItemTriggerStep> DyingEnd(LifeFacts facts, LifeState state)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        ArgumentNullException.ThrowIfNull(state);
         return LifeRules.IsDead(state, facts) ? [new(ItemTriggerEvent.ParentDying, ItemTriggerParty.Target, ItemTriggerParty.None)] : [];
     }
 

@@ -65,9 +65,11 @@ public readonly record struct AdmissionKey(ActorBinding Binding, CellCoord From,
 
 public sealed class StepAssessmentTiming
 {
+    // Arrays, not spans: movement events are written as JSON, and the .NET 10 serializer refuses a type whose constructor takes a span (ARC-DEV-5602). Both are copied.
     public StepAssessmentTiming(AdmissionKey key, AssessmentCoverage coverage, AssessmentDisposition? disposition,
-        StepDuration? duration, ReadOnlySpan<string> reasons, ReadOnlySpan<string> provenance)
+        StepDuration? duration, string[] reasons, string[] provenance)
     {
+        ArgumentNullException.ThrowIfNull(reasons); ArgumentNullException.ThrowIfNull(provenance);
         CheckCodes(reasons); CheckCodes(provenance);
         Key = key; Coverage = coverage; Disposition = disposition; Duration = duration;
         Reasons = Array.AsReadOnly(reasons.ToArray()); Provenance = Array.AsReadOnly(provenance.ToArray());
