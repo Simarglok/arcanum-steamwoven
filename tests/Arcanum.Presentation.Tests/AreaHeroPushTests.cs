@@ -260,6 +260,22 @@ public sealed class AreaHeroPushTests
     }
 
     [TestMethod]
+    public void AWindowMoveKeepsTheOffsetAndTheDirectionOfTheWalkThatCarriesIt()
+    {
+        var actor = OffCentreActor((20, -10));
+        void Walk(int from, NeighborDirection direction) =>
+            actor.Advance(SimulationTime.At(from + 1), [new InputBatch(SimulationTime.At(from), [MovementInput.Set(from, ActorIntent.Toward(direction))])]);
+        Walk(0, NeighborDirection.XPlus);
+        var stand = actor.OffCentreStand;
+        actor.Configure(OpenSteps(), SimulationTime.At(0), StepDuration.Of(1, 2), chart: new AreaChart(0, 0, new(9, 9), "TEST"), start: new(9, 9));
+        Assert.AreEqual((0, 0), actor.Rest, "a new grid starts on the centre");
+        actor.OffCentreStand = stand;
+        Assert.AreEqual((20, -10), actor.Rest);
+        Walk(0, NeighborDirection.YPlus);
+        Assert.AreEqual((0, 0), actor.Rest, "the first step after the move turns");
+    }
+
+    [TestMethod]
     public void APushKeepsTheOffsetAndAnyOtherRelocationWritesZero()
     {
         var actor = OffCentreActor((20, -10));

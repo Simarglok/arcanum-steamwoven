@@ -66,6 +66,9 @@ public sealed class DiagnosticGridActor
     public (int X, int Y) Rest { get; private set; }
     private NeighborDirection? _restWalk;
 
+    /// <summary>ARC-RENDER-5593: the pixel offset with the direction of the walk that carries it, for the host that gives the same hero a new grid (a window move of the main map).</summary>
+    public ((int X, int Y) Offset, NeighborDirection? Walk) OffCentreStand { get => (Rest, _restWalk); set => (Rest, _restWalk) = value; }
+
     /// <summary>ARC-RENDER-5593: writes the pixel offset 0, 0.</summary>
     public void Centre() { Rest = (0, 0); _restWalk = null; }
 

@@ -36,7 +36,7 @@ public interface IHeroKnockdownLive
     void StopHeroForKnockdown();
     /// <summary>The hero shows its standing art again (the stun nodes wrote the stunned art).</summary>
     void ClearHeroArt();
-    /// <summary>ARC-RENDER-5593 (WO7): the get-up has played: its end node writes the hero's pixel offset 0, 0.</summary>
+    /// <summary>ARC-RENDER-5593 (WO7): the hero stands on its feet again: the get-up's end node writes the hero's pixel offset 0, 0.</summary>
     void GotUp() { }
     /// <summary>One diagnostic line.</summary>
     void Log(string line);
@@ -177,8 +177,8 @@ public sealed class AreaHeroKnockdownHost
         _knockdown.Tick(elapsed, down, settled, MayGetUp, fall, getUp);
         if (!wasLying && down) _live.StopHeroForKnockdown();
         if (_knockdown.Stage != stage) LogStage(status, profile, "tick");
-        // A conscious hero gets up by this machine with no goal 63 on the table, so the get-up's end is told here.
-        if (stage == AreaKnockdownStage.GettingUp && _knockdown.Stage == AreaKnockdownStage.Standing) _live.GotUp();
+        // A conscious hero gets up by this machine with no goal 63 on the table, so the get-up's end is told here (a body without a get-up ART stands up at once).
+        if (wasLying && !_knockdown.Lying) _live.GotUp();
         (ActorDiagnosticAction, int, int)? pose = _knockdown.Stage switch
         {
             // ARC-COMBAT-1793: a dead hero shows the bloody dying ART its goal named when this body has it, else the plain fall.

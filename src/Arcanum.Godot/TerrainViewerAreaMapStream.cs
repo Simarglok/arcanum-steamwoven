@@ -178,12 +178,12 @@ public partial class TerrainViewerApp
             var swap = System.Diagnostics.Stopwatch.StartNew();
             // ARC-RENDER-3129: the view stays where it is relative to the hero (the original's view does not move when sectors load).
             // A view in Fit mode (the whole-window fit) is framed again as before.
-            // ARC-RENDER-5593: the hero is the same object after the window move: its pixel offset stays.
-            var heroRest = _worldActor.Rest;
+            // ARC-RENDER-5593: the hero is the same object after the window move: its pixel offset stays, and is drawn from the first frame.
+            var heroRest = _worldActor.OffCentreStand;
             _streamKeptView = _worldFitView ? null : _camera?.KeepView(WorldAnchor);
             var voicesBefore = _schemeVoices.ToArray(); var actorsBefore = (_cache.ActorCreatedCount, _cache.ActorReusedCount);
             _streamSwapActive = true;
-            try { RecordAreaCompanions("window move"); ClearPublishedScene(windowMove: true); _arguments = arrived; PublishReadyResult(arrived, result); _worldActor.LeaveOffCentre(heroRest); NoteStreamSwap(voicesBefore, actorsBefore, swap.ElapsedMilliseconds); _cursorReapply = _cursorShown is not null; GD.Print($"ARC-UI-056 window swap on the main thread {swap.ElapsedMilliseconds} ms shown={_cursorShown is not null} shape={Godot.Input.GetCurrentCursorShape()}"); }
+            try { RecordAreaCompanions("window move"); ClearPublishedScene(windowMove: true); _arguments = arrived; PublishReadyResult(arrived, result); if (heroRest.Offset != (0, 0)) { _worldActor.OffCentreStand = heroRest; PublishWorldSelection(); } NoteStreamSwap(voicesBefore, actorsBefore, swap.ElapsedMilliseconds); _cursorReapply = _cursorShown is not null; GD.Print($"ARC-UI-056 window swap on the main thread {swap.ElapsedMilliseconds} ms shown={_cursorShown is not null} shape={Godot.Input.GetCurrentCursorShape()}"); }
             catch (Exception exception) { refused = exception; }
             finally { _aiKeepAcrossWindowMove = false; _streamKeptView = null; _streamSwapActive = false; }
         });
