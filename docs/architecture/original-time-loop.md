@@ -21,7 +21,7 @@ Earlier results reused by reference, not re-read: the event queue's kinds, sched
 save and map scope ([P1–P7 and TE1–TE10](../research/game-event-queue.md)), the clock
 ([policy](../world/game-clock-runtime.md#original-clock-evidence-carried-from-the-res-020-policy)), the turn-based round
 ([TB1–TB15](../research/ledger/combat.md#turn-based-round-arc-combat-003),
-[RT1–RT12](../research/ledger/combat.md#real-time-combat-arc-combat-004),
+[RT1–RT13](../research/ledger/combat.md#real-time-combat-arc-combat-004),
 [CT1–CT6](../research/ledger/combat.md#turn-based-host-arc-combat-020)), world-map
 travel time ([WT11](../research/ledger/world.md#world-map-travel-arc-res-068)), locks by
 hour ([LK2](../research/ledger/world.md#doors-containers-and-locks-arc-res-065)),
