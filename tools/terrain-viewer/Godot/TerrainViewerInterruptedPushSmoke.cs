@@ -54,6 +54,8 @@ public partial class ViewerToolsApp
                 foreach (var (dx, dy) in new[] { (-1, 1), (1, -1), (-1, 0), (1, 0), (0, -1), (0, 1) })
                 {
                     var at = host.Tile(npc.Entity)!.Value;
+                    // Four free tiles away from the source: a collision's own damage could knock the NPC out before the stun.
+                    if (!Enumerable.Range(0, KnockbackRules.Distance).All(i => host.PushBlock(npc.Entity, new(at.X - i * dx, at.Y - i * dy), new(at.X - (i + 1) * dx, at.Y - (i + 1) * dy)) == KnockbackBlock.None)) continue;
                     if (!KnockbackHost().Start(npc.Entity, new CellCoord(at.X + dx, at.Y + dy))) continue;
                     for (var i = 0; i < 40 && KnockbackHost().Owns(npc.Entity); i++)
                     {
@@ -61,6 +63,7 @@ public partial class ViewerToolsApp
                         {
                             offset = sample;
                             session.ApplyDamage(session.Version, life, new LifeDamage { HitPoints = 1, Effects = CriticalHitEffects.Stun });
+                            Require(session.QueryGoals().RunsOf(npc.Entity).Any(r => r.Bottom.Goal == Arcanum.Simulation.Goals.GoalType.AnimateStunned), "the hit started no stun");
                             break;
                         }
                         TechSmokeFrame();
