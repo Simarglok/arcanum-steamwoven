@@ -275,7 +275,48 @@ public sealed class AreaCompanionTests
         // Another map: the relocation writes 0, 0.
         var offset = AreaCompanionGroup.Arrive(template, new(1), new(2), new(3, 3), NeighborDirection.XPlus).Single(e => e.Key.Property == SessionNpcOffset.Property);
         Assert.AreEqual((0, 0), SessionNpcOffset.Decode(offset.Value!.Value));
-        Assert.IsFalse(AreaCompanionGroup.Arrive(plain, new(1), new(2), new(3, 3), NeighborDirection.XPlus).Any(e => e.Key.Property == SessionNpcOffset.Property), "an NPC without a map offset gets no field");
+        Assert.IsNull(AreaCompanionGroup.Arrive(plain, new(1), new(2), new(3, 3), NeighborDirection.XPlus).Single(e => e.Key.Property == SessionNpcOffset.Property).Value, "an NPC without a map offset keeps no field");
+    }
+
+    // ARC-RENDER-5551 (ledger WO9): the viewer's own follower host puts the offset of an interrupted push on the companion; it is drawn there, saved with its place, and gone with an action's end or on another map.
+    [TestMethod]
+    public void ACompanionKeepsTheOffsetOfAnInterruptedPush()
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var template = Templates(f).Single();
+        AreaCompanionGroup Build(int at) => AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(at));
+        var group = Build(0); var companion = group.Companions.Single();
+        IAreaAiFollowers followers = new AreaAiFollowers(group, () => group, AreaChart.Exterior);
+        Assert.IsTrue(followers.Push(companion.Entity, new((int)AreaGridSession.ChartOriginX + 6, (int)AreaGridSession.ChartOriginY + 1)));
+        var before = group.Commands()[0].Destination;
+        followers.LeaveOffCentre(companion.Entity, (20, -10));
+        Assert.AreEqual((new CellCoord(6, 1), (20, -10)), (companion.Grid.State.CommittedCell, companion.Rest));
+        var after = group.Commands()[0].Destination;
+        Assert.AreEqual((20, -10), (after.X - before.X, after.Y - before.Y));
+        var pc = new AreaGridSession(f.Steps, SimulationTime.At(0), Step) { Occupancy = group.OccupancyForPc };
+        group.HeldByAi = _ => true;
+        for (var i = 1; i <= 4; i++) group.Drive(session, pc.State, SimulationTime.At(i, 4));
+        Assert.AreEqual((20, -10), companion.Rest, "standing keeps it");
+
+        Assert.AreEqual(GameSessionFailure.None, group.Record(session));
+        Assert.AreEqual((20, -10), session.QueryNpcOffset(companion.Entity));
+        Assert.AreEqual((20, -10), Build(5).Companions.Single().Rest, "a group built again (a load)");
+        // One that died there is drawn by the fallen body, at the same place as the group drew it.
+        var stands = new CellCoord((int)AreaGridSession.ChartOriginX + 6, (int)AreaGridSession.ChartOriginY + 1);
+        var fallen = AreaCompanionBodies.PlacedBody(template, AreaChart.Exterior, stands, session.QueryNpcOffset(companion.Entity))!.Value.Command;
+        var moving = group.Commands().Single(c => c.Identity == template.Key);
+        Assert.AreEqual((moving.Destination, moving.FirstRank, moving.SecondRank, moving.StepOffsetX, moving.StepOffsetY), (fallen.Destination, fallen.FirstRank, fallen.SecondRank, fallen.StepOffsetX, fallen.StepOffsetY));
+        Assert.AreEqual(before, AreaCompanionBodies.PlacedBody(template, AreaChart.Exterior, stands)!.Value.Command.Destination, "without an offset on the centre");
+        followers.Centre(companion.Entity);
+        Assert.AreEqual(GameSessionFailure.None, group.Record(session));
+        Assert.IsNull(session.QueryNpcOffset(companion.Entity));
+        Assert.AreEqual((0, 0), Build(6).Companions.Single().Rest);
+
+        followers.LeaveOffCentre(companion.Entity, (20, -10));
+        Assert.AreEqual(GameSessionFailure.None, group.Record(session));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null, AreaCompanionGroup.Arrive(template, new(1), new(2), new(3, 3), NeighborDirection.XPlus)).Disposition);
+        Assert.IsNull(session.QueryNpcOffset(companion.Entity), "another map: the relocation");
     }
 
     [TestMethod]
@@ -872,7 +913,7 @@ public sealed class AreaCompanionTests
         Assert.IsNull(session.QueryMapChange(second, AreaCompanionPlacement.Key(entity)), "the map it left forgets it");
         Assert.AreEqual(1, AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, third, SimulationTime.At(0)).Companions.Count);
         Assert.AreEqual(0, AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, second, SimulationTime.At(0)).Companions.Count);
-        Assert.AreEqual(2, AreaCompanionGroup.Arrive(template, third, third, At(4), NeighborDirection.XPlus).Count, "on the same map only the cell (and its home map's stored cell, ARC-DEV-079)");
+        Assert.AreEqual(2, AreaCompanionGroup.Arrive(template, third, third, At(4), NeighborDirection.XPlus).Count(e => e.Key.Property != SessionNpcOffset.Property), "on the same map only the cell (and its home map's stored cell, ARC-DEV-079)");
         // ARC-DEV-079 (MIG4): the home map keeps the cell its stored object lies on for as long as the companion is not on it.
         Assert.AreEqual(template.HomeWorld, AreaCompanionPlacement.HomeCell(session, home, entity));
         Go(third, home, At(1));

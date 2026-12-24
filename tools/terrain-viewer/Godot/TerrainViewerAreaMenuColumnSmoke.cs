@@ -113,9 +113,13 @@ public partial class ViewerToolsApp
                         if (syntheticKit is not null && screen.Name == "premade") { await CheckKitCharacterScreenAsync(tag, layout, KitPremadeView(panel._premadeArt), firstPremade, syntheticKit, frames, require); firstPremade = false; premadeKitCases++; }
                         if (syntheticKit is not null && screen.Name == "newcharacter") { await CheckKitCharacterScreenAsync(tag, layout, KitNewCharacterView(panel._newCharacterArt), firstNewCharacter, syntheticKit, frames, require); firstNewCharacter = false; newCharacterKitCases++; }
                         // ARC-DEV-4216: the new character screen's cycle buttons are socket domes of the kit.
+                        // ARC-UI-5553: and the strips' Back and Next buttons are held down.
                         if (CentringFolder is not null && screen.Name == "newcharacter")
-                            await DumpKitCentringAsync("new-character", size, layout.Layout.Step, panel._newCharacterArt.QueueRedraw,
-                                () => { if (syntheticKit is null) SteamwovenKitStore.ClearOverride(); else SteamwovenKitStore.UseRoot(syntheticKit); }, frames, require);
+                        {
+                            void Restore() { if (syntheticKit is null) SteamwovenKitStore.ClearOverride(); else SteamwovenKitStore.UseRoot(syntheticKit); }
+                            await DumpKitCentringAsync("new-character", size, layout.Layout.Step, panel._newCharacterArt.QueueRedraw, Restore, frames, require);
+                            await DumpPressedMenuCentringAsync(size, layout, panel._newCharacterArt, Restore, frames, require);
+                        }
                         await SaveAsync($"column-{tag}");
                         checkedCases++;
                     }
