@@ -303,6 +303,45 @@ public sealed class AreaCombatRoundTests
         Assert.IsTrue(live.Stopped, "the route stops");
     }
 
+    // ARC-COMBAT-5524 (0x42E9B0, point 2 of the comment on #5524): the failed payment of a fast walk starts the next participant's turn once; StepNextTurn plays its hook at once, and is nothing on the hero's own turn.
+    [TestMethod]
+    public void The_next_turn_after_a_failed_payment_is_played_at_once_and_starts_once()
+    {
+        using var owner = Owner();
+        var world = Fight(owner);
+        var grid = new AreaGridSession(AreaCritterPassTests.Steps(), SimulationTime.At(0), StepDuration.Of(1), chart: AreaCritterPassTests.Chart, start: new(10, 10));
+        var host = new AreaHeroCombatHost(new ReplanLive(owner, world, grid));
+        owner.StartCombatRound(owner.Version, world);
+        AreaTurnBased.Step(owner, world, true);
+        var starts = owner.QueryCombatSubturnStarts();
+        host.StepNextTurn();
+        Assert.IsTrue(owner.QueryCombatRound()!.Actor.IsHero && owner.QueryCombatSubturnStarts() == starts, "the hero's turn is not touched");
+        while (host.ChargeReplanStep(new(10, 10), false)) { }
+        Assert.IsFalse(owner.QueryCombatRound()!.Actor.IsHero, "the refusal passed the turn");
+        Assert.AreEqual(starts + 1, owner.QueryCombatSubturnStarts(), "once");
+        host.StepNextTurn();
+        Assert.IsTrue(owner.QueryCombatSubturnStarts() > starts + 1 || owner.QueryCombatRound()!.Actor.IsHero, "without an AI the next turn ends in the same call");
+        Assert.AreEqual(new CellCoord(10, 10), grid.State.CommittedCell);
+    }
+
+    // ARC-COMBAT-5524: a step taken at once has the admission, the charge and the evidence of a timed step, and no time.
+    [TestMethod]
+    public void A_step_at_once_stands_on_the_cell_facing_it_or_changes_nothing()
+    {
+        var grid = new AreaGridSession(AreaCritterPassTests.Steps(), SimulationTime.At(3), StepDuration.Of(1), chart: AreaCritterPassTests.Chart, start: new(10, 10));
+        var charges = 0; string? refuse = null;
+        grid.StepCharge = (key, _) => { charges++; Assert.AreEqual(grid.State.CommittedCell, key.From); return refuse; };
+        var advance = grid.StepAtOnce(new(9, 10));
+        Assert.IsNotNull(advance);
+        Assert.AreEqual((new CellCoord(9, 10), NeighborDirection.XMinus, MovementPhase.Settled, SimulationTime.At(3)), (grid.State.CommittedCell, grid.State.Facing, grid.State.Phase, grid.State.Time));
+        Assert.AreEqual((1, 1, 0), (charges, advance.AreaEvidence.Count, advance.Movement.Events.Count));
+        Assert.AreEqual(new CellCoord(9, 10), advance.AreaEvidence[0].Key.To);
+        Assert.IsNull(grid.StepAtOnce(new(5, 10)), "no neighbour");
+        refuse = "NO";
+        Assert.IsNull(grid.StepAtOnce(new(8, 10)));
+        Assert.AreEqual((new CellCoord(9, 10), 2), (grid.State.CommittedCell, charges));
+    }
+
     private static GridAdvance Steps(int count, MovementGait gait = MovementGait.Run)
     {
         var context = new CardinalTraversalContext("TEST_CONTEXT", 15, 2, 0, 0, false, false, CardinalTraversalActorState.OrdinaryGround, 0);

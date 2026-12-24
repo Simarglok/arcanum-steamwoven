@@ -678,7 +678,7 @@ address,size,range,source,callers,calls_out,address_taken,registered,cited,reach
 0x42E6B0,112,0x42,ptr,0,4,y,n,0,none
 0x42E720,400,0x42,ptr,0,6,y,n,1,none
 0x42E8B0,256,0x42,ptr,0,7,y,n,2,none
-0x42E9B0,1040,0x42,ptr,0,23,y,n,16,none
+0x42E9B0,1040,0x42,ptr,0,23,y,n,16,registered
 0x42EDC0,208,0x42,call,2,4,n,n,9,registered
 0x42EE90,208,0x42,call,4,5,n,n,6,registered
 0x42EF60,160,0x42,call,1,0,n,n,2,registered

@@ -27,14 +27,19 @@ public sealed class AreaHeroPush(IAreaHeroPushLive live) : IAreaHeroPush
     public int Rotation => live.Actor.State.Facing;
 
     /// <summary>Relocates the hero onto the world tile <paramref name="tile"/> (a pushed step). False when the hero is not on a grid here, a change of place waits or the grid refuses the tile.</summary>
-    public bool Slide(CellCoord tile)
+    public bool Slide(CellCoord tile) => Move(tile, null);
+
+    /// <summary>ARC-COMBAT-5524: the fast walk's one relocation, by the same ordinary move 0x43E770 (<see cref="IAreaHeroPush.Jump"/>).</summary>
+    public bool Jump(CellCoord tile, NeighborDirection facing) => Move(tile, facing);
+
+    private bool Move(CellCoord tile, NeighborDirection? facing)
     {
         if (live.Actor.Session is not AreaGridSession grid) return false;
         var arrival = new AreaStepCell(tile.X, tile.Y);
         var chart = grid.Chart.ToChart(arrival);
         var left = grid.Chart.ToWorld(grid.State.CommittedCell);
         // A change of place that waits holds the hero's place (WriteHeroLocation): the push ends where the hero stands.
-        if (live.TransferPending || !live.Actor.Relocate(chart)) return false;
+        if (live.TransferPending || !live.Actor.Relocate(chart, facing)) return false;
         live.WriteLocation(grid, chart);
         // 0x444270 runs the jump point and the tile script of every tile the move enters (a map change among them); the walk step's trap run (0x430CA4) is not part of a push.
         live.Entered(new(left, arrival));

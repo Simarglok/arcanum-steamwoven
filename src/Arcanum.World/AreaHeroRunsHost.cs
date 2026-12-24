@@ -81,6 +81,18 @@ public interface IAreaHeroRunsViewer
     bool TurnHolds { get; }
     /// <summary>ARC-COMBAT-5427: the player's "fast turn-based" setting (0x5FC228), read at every question; it acts only in a round (<see cref="Arcanum.Simulation.Combat.TurnBasedRules.FastTurn"/>).</summary>
     bool FastTurnBased => false;
+    /// <summary>ARC-COMBAT-5524: <see cref="IAiHeroWalkWorld.StepAtOnce"/>.</summary>
+    bool StepAtOnce(CellCoord from, CellCoord next, bool untested, bool straight) => false;
+    /// <summary>ARC-COMBAT-5524: <see cref="IAiHeroWalkWorld.EnteredTileWaits"/>.</summary>
+    bool EnteredTileWaits => false;
+    /// <summary>ARC-COMBAT-5524: <see cref="IAiHeroWalkWorld.StepOpen"/>.</summary>
+    bool StepOpen(CellCoord from, CellCoord next) => true;
+    /// <summary>ARC-COMBAT-5524: <see cref="IAiHeroWalkWorld.NoticesTrap"/>.</summary>
+    bool NoticesTrap(CellCoord next) => false;
+    /// <summary>ARC-COMBAT-5524: <see cref="IAiHeroWalkWorld.NextTurnDecides"/>.</summary>
+    void NextTurnDecides() { }
+    /// <summary>ARC-COMBAT-5524: <see cref="IAiHeroWalkWorld.JumpTo"/>; false when the body stays where it is (a change of place waits, the tile is not the body's).</summary>
+    bool JumpTo(CellCoord before, CellCoord to) => false;
     /// <summary>ARC-DEV-148: goal 53's step (0x42C440) sets the art's rotation: the viewer draws it (a settled hero turned in place).</summary>
     void ShowFacing(int rotation);
     /// <summary>The rotate goal's end node (0x42C650): the art's rotation snaps to <paramref name="rotation"/>, the goal's target, when it differs.</summary>
@@ -930,6 +942,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     }
 
     // ARC-COMBAT-5427 (0x4B8040): the hero is a PC, so only the setting makes its turn fast; the predicate's last three tests are asked of a non-PC alone.
+    /// <summary>ARC-COMBAT-5524: the hero's walk covers its tiles at once now (its own turn of a round with the fast turn-based option on).</summary>
+    public bool FastWalking => HeroFastTurn();
     private bool HeroFastTurn() => _session.QueryCombatRound() is { } round
         && TurnBasedRules.FastTurn(roundActive: true, round.Actor.IsHero, _viewer.FastTurnBased, pc: true, inCombatMode: false, attackGoal: false, backingOff: false);
 
@@ -938,6 +952,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
 
     /// <summary>The steps the walks gave the hero's body (a test and the diagnostic line read it).</summary>
     public int WalkSteps { get; private set; }
+    /// <summary>ARC-COMBAT-5524: the jumps of the Original fast walk that moved the hero.</summary>
+    public int Jumps { get; private set; }
 
     // ARC-DEV-149: the hero's walk ports (IAiHeroWalkWorld) over the viewer's body, planner and route follower.
     private sealed class WalkPorts(AreaHeroRunsHost host) : IAiHeroWalkWorld
@@ -953,6 +969,23 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public AiHeroPlan PlanWalk(CellCoord destination, bool running, bool straight) => host._viewer.PlanWalk(destination, running, straight);
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => host._viewer.StepBlocked(from, next, lastOfSegment);
         public bool StepUnpaid => host._viewer.StepUnpaid;
+        public bool FastWalk => host.HeroFastTurn();
+        public bool FastWalkIsOneJump => host._session.Rules.Navigation.FastWalkIsOneJump;
+        public int ActionPoints => host._session.QueryCombatRound() is { Actor.IsHero: true } round ? round.ActionPoints : 0;
+        public bool EnteredTileWaits => host._viewer.EnteredTileWaits;
+        public bool StepOpen(CellCoord from, CellCoord next) => host._viewer.StepOpen(from, next);
+        public bool AttackRanged(string target) => host._session.QueryHeroAttack()?.RangedPath == true;
+        public bool NoticesTrap(CellCoord next) => host._viewer.NoticesTrap(next);
+        public void NextTurnDecides() => host._viewer.NextTurnDecides();
+        public void JumpTo(CellCoord before, CellCoord to) { if (host._viewer.JumpTo(before, to)) host.Jumps++; }
+
+        public bool StepAtOnce(CellCoord from, CellCoord next, bool running, bool untested, bool straight)
+        {
+            if (!host._viewer.StepAtOnce(from, next, untested, straight)) return false;
+            host.WalkSteps++;
+            return true;
+        }
+
         public bool ChargeReplanStep(CellCoord at, bool running) => host._viewer.ChargeReplanStep(at, running);
         public void StartRunSegment(int count) => host._viewer.StartRunSegment(count);
         public int RunSteps => host._viewer.RunSteps;
