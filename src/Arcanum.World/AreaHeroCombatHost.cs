@@ -1,6 +1,7 @@
 using Arcanum.Data.Traversal;
 using Arcanum.Data.Area;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
@@ -91,8 +92,6 @@ public sealed class AreaHeroCombatHost
     private readonly AreaSectorEntries _sectorEntries = new();
     private int? _sectorEntriesMap;
     private long _seenSubturns = -1;
-    // Run steps of the current move in combat mode (the source counts them per move goal).
-    private int _combatRunSteps;
     // The session's refused requests for the turn-based event already answered by a frame pass, and the session they were counted in.
     private long _seenTurnBasedRefusals;
     private WeakReference<GameSessionOwner>? _seenRefusalsOf;
@@ -345,7 +344,12 @@ public sealed class AreaHeroCombatHost
     /// ARC-WORLD-4965 (goal 5 node 5, ledger RW1): a retargeted walk's replan charge, the cost of one step at the cell the hero stands on, paid the way a step's own charge is
     /// (<see cref="StepChargeAt"/>); false when a round refuses it (the run is over, the unpaid flag is set).
     /// </summary>
-    public bool ChargeReplanStep(CellCoord at, bool running) => StepChargeAt(at, at, running ? MovementGait.Run : MovementGait.Walk) is null;
+    /// <remarks>ARC-COMBAT-5395 (0x430FC0): the same call counts one more run step of a runner with fatigue left, before the action points.</remarks>
+    public bool ChargeReplanStep(CellCoord at, bool running)
+    {
+        if (running && _live.Session?.QueryHeroLife()?.Status.Fatigue is >= 1) CountRunStep();
+        return StepChargeAt(at, at, running ? MovementGait.Run : MovementGait.Walk) is null;
+    }
 
     private string? StepChargeAt(CellCoord from, CellCoord to, MovementGait gait)
     {
@@ -439,7 +443,6 @@ public sealed class AreaHeroCombatHost
             { Disposition: GameSessionDisposition.NoChange } => $"combat mode unchanged: {Refusal(result.Refusal)}",
             _ => $"combat mode refused: {result.Failure}",
         });
-        _combatRunSteps = 0;
         _live.Log($"ARC-COMBAT-004 combat-mode disposition={result.Disposition} refusal={result.Refusal} failure={result.Failure} on={result.InCombatMode}");
         _live.Refresh();
     }
@@ -511,32 +514,52 @@ public sealed class AreaHeroCombatHost
         if (result.Disposition == GameSessionDisposition.Changed) _live.CombatModeNotice("left combat mode with the map change");
     }
 
-    /// <summary>A new move starts its run counter at 0 (the source counts per move goal).</summary>
-    public void ResetRunSteps() => _combatRunSteps = 0;
+    // ---- the run counter (0x430FC0, ARC-COMBAT-5395) ----
+
+    /// <summary>The run steps counted toward the hero's next fatigue charge.</summary>
+    public int RunSteps { get; private set; }
+
+    /// <summary>The run charges the session took (a smoke counts them: the fatigue recovers on the session clock meanwhile).</summary>
+    public int RunCharges { get; private set; }
+
+    // The count the segment under way started from, and the tiles entered since. A far walk is handed to the route follower whole: every RunSegmentTiles tiles of it are a segment, as the original plans them.
+    private int _segmentStart, _segmentTiles;
+
+    /// <summary>A planned segment of the hero's walk starts (<see cref="Arcanum.Simulation.Ai.IAiHeroWalkWorld.StartRunSegment"/>): the counter goes on from <paramref name="count"/>, 0 for a new walk, else what the last retarget handed over.</summary>
+    public void StartRunSegment(int count)
+    {
+        RunSteps = _segmentStart = Math.Max(count, 0);
+        _segmentTiles = 0;
+    }
 
     /// <summary>
-    /// After an advance: every run step the hero started in combat mode counts, and every fifth charges one fatigue through
-    /// the session (<see cref="RealTimeCombatRules.RunStep"/>). A step the hero started out of fatigue walked and counts
-    /// nothing; when a charge empties the fatigue, the rest of the move walks. Returns the charges the session took.
+    /// After an advance: every run step the hero started in combat mode counts (<see cref="RealTimeCombatRules.RunStep"/>), and the one that reaches the period charges one fatigue through the session. A step the hero
+    /// started out of fatigue walked and counts nothing; when a charge empties the fatigue, the rest of the move walks.
     /// </summary>
-    public int ObserveRunSteps(GridAdvance advance)
+    public void ObserveRunSteps(GridAdvance advance)
     {
         ArgumentNullException.ThrowIfNull(advance);
-        if (!_live.Active || !HeroInCombatMode) return 0;
-        var period = RealTimeCombatRules.RunChargePeriod(false, false);
-        var charges = 0;
+        if (!_live.Active) return;
         foreach (var evidence in advance.AreaEvidence)
         {
-            if (evidence.Gait != MovementGait.Run || (evidence.Live?.Disposition ?? evidence.Assessment.Disposition) != Arcanum.Data.Traversal.CardinalTraversalDisposition.Open) continue;
-            (_combatRunSteps, var charge) = RealTimeCombatRules.RunStep(_combatRunSteps, period);
-            if (!charge) continue;
-            var session = _live.Session!;
-            var result = session.ChargeCombatRun(session.Version, SessionLifeTarget.Hero);
-            if (result.Disposition == GameSessionDisposition.Changed) charges++;
-            var fatigue = session.QueryHeroLife()?.Status.Fatigue;
-            _live.Log($"ARC-COMBAT-004 run-charge disposition={result.Disposition} failure={result.Failure} fatigue={fatigue}");
-            if (fatigue is <= 0) _live.OutOfFatigue();
+            if ((evidence.Live?.Disposition ?? evidence.Assessment.Disposition) != Arcanum.Data.Traversal.CardinalTraversalDisposition.Open) continue;
+            if (_segmentTiles >= RealTimeCombatRules.RunSegmentTiles) StartRunSegment(_segmentStart);
+            _segmentTiles++;
+            if (evidence.Gait == MovementGait.Run) CountRunStep();
         }
-        return charges;
+    }
+
+    // The period reads the critter flags the session wrote on the hero (a script, a spell).
+    private void CountRunStep()
+    {
+        if (!HeroInCombatMode) return;
+        var session = _live.Session!;
+        (RunSteps, var charge) = RealTimeCombatRules.RunStep(RunSteps, AreaAiHost.RunChargePeriod(session, AiSchedulerRules.Pc, 0, 0));
+        if (!charge) return;
+        var result = session.ChargeCombatRun(session.Version, SessionLifeTarget.Hero);
+        if (result.Disposition == GameSessionDisposition.Changed) RunCharges++;
+        var fatigue = session.QueryHeroLife()?.Status.Fatigue;
+        _live.Log($"ARC-COMBAT-004 run-charge disposition={result.Disposition} failure={result.Failure} fatigue={fatigue}");
+        if (fatigue is <= 0) _live.OutOfFatigue();
     }
 }

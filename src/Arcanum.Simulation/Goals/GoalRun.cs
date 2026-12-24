@@ -113,6 +113,10 @@ public sealed record GoalFrame
     public int FireRound { get; init; }
     /// <summary>ARC-DEV-146 (MIG13 S10b): the rotate goal's (53) target rotation 0..7 (the frame's slot 14, GT100); 0 for any other goal.</summary>
     public int Rotation { get; init; }
+    /// <summary>ARC-COMBAT-5395 (0x430FC0, the frame's +0x90): the run steps in combat mode counted toward the next fatigue charge. A pushed walk step (goals 5, 61, 80) starts from its parent's count, and only a
+    /// retarget hands the count back to the parent, so an ordinary segment end (at most 8 steps) loses it, as in the original. The hero's walk step holds only the count it started from; the host counts its steps.
+    /// Not saved: a restored walk counts from 0.</summary>
+    public int RunSteps { get; init; }
 }
 
 /// <summary>

@@ -205,6 +205,53 @@ public sealed class AreaAiRouteTests
         Assert.AreEqual(goal, Cell(scene), scene.Host.TraceOf(scene.Npc)?.Step);
     }
 
+    // ARC-COMBAT-5395 (0x430FC0): 16 run steps are two full segments of 8, so a plain runner in its own combat mode loses 2 fatigue; the critter flags change the period (20 is never reached, 1 is every step).
+    [TestMethod]
+    [DataRow(false, true, 0, 0, 2)]
+    [DataRow(true, true, 0, 0, 2)]
+    [DataRow(false, false, 0, 0, 0)]
+    [DataRow(false, true, int.MinValue, 0, 0)]
+    [DataRow(false, true, 0, 8, 16)]
+    [DataRow(false, true, int.MinValue, 8, 2)]
+    public void A_runner_in_combat_mode_loses_fatigue_at_the_period_of_its_critter_flags(bool companion, bool combat, int flags, int flags2, int lost)
+    {
+        var goal = new CellCoord(NpcCell.X, NpcCell.Y - 16);
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: companion, led: companion);
+        if (flags != 0) scene.Session.WriteObjectFlag(scene.Session.Version, scene.Npc, SessionObjectFlagField.Critter, flags, true);
+        if (flags2 != 0) scene.Session.WriteObjectFlag(scene.Session.Version, scene.Npc, SessionObjectFlagField.Critter2, flags2, true);
+        if (combat) Assert.IsNotNull(scene.Host.EnterCombatMode(scene.Npc));
+        StartRun(scene, goal);
+        Walk(scene, () => !scene.Session.QueryGoals().RunsOf(scene.Npc).Any(run => run.Bottom.Goal == GoalType.RunToTile)); // combat mode holds a fidget run beside it
+        Assert.AreEqual(goal, companion ? scene.Walks.Cells[scene.Npc] : Cell(scene), scene.Host.TraceOf(scene.Npc)?.Step);
+        Assert.AreEqual(lost, scene.Session.QueryLifeRecord(scene.Npc)?.State.FatigueDamage ?? 0);
+        Assert.AreEqual(lost > 0 ? 1 : 0, scene.Session.QueryEvents().Count(e => e.Kind == SessionEventKinds.NpcFatigue), "the recovery is scheduled");
+    }
+
+    // ARC-COMBAT-5395 (0x45D5A0): the charge that takes the last fatigue knocks the runner out where it stands: the walk ends, the fall starts.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_runner_whose_last_fatigue_goes_falls_and_walks_no_further(bool companion)
+    {
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: companion, led: companion);
+        Assert.IsNotNull(scene.Host.EnterCombatMode(scene.Npc));
+        var target = scene.Combat!.Build(scene.Session, scene.Npc).Combat!.Target;
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.ApplyDamage(scene.Session.Version, target,
+            new LifeDamage { Fatigue = scene.Session.QueryLife(target).View!.Status.Fatigue - 1 }).Disposition);
+        StartRun(scene, new CellCoord(NpcCell.X, NpcCell.Y - 16));
+        Walk(scene, () => scene.Session.QueryLife(target).View!.Status.IsUnconscious);
+        Assert.IsTrue(scene.Host.RunOf(scene.Npc)?.Bottom.Goal == GoalType.KnockDown, scene.Host.RunOf(scene.Npc)?.Bottom.Goal.ToString());
+        for (var i = 0; i < 40; i++) scene.Host.Frames().AdvanceHost(50);
+        Assert.AreEqual(new CellCoord(NpcCell.X, NpcCell.Y - 5), companion ? scene.Walks.Cells[scene.Npc] : Cell(scene), "it lies on the tile of its fifth step");
+    }
+
+    private static void StartRun(Scene scene, CellCoord goal)
+    {
+        var started = scene.Session.StartGoal(new(scene.Npc, GoalStarters.NoInterrupt, new GoalFrame(GoalType.RunToTile, tile: goal)), new OpenGate());
+        Assert.IsTrue(started.Started, $"{started.Failure} {started.Outcome}");
+        scene.Session.TurnOnRunFlags(started.Handle!.Value, GoalRunFlags.Running);
+    }
+
     // ARC-RENDER-5144 (ledger WO1 to WO4): the goal machine's own walk carries the map data's pixel offset over its straight steps, and its end drops it; a load gives the walked NPC back on the tile's centre.
     [TestMethod]
     public void A_walk_carries_the_map_offset_of_the_npc_to_its_end()
