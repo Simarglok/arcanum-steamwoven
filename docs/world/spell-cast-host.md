@@ -909,7 +909,7 @@ tests `SessionSpellCasterSocialTests`. The five flags the ObjFlag component of M
 - **The log.** `SpellCastEventKind.SocialEffect` carries what was done (`SocialReaction` with the delta, `SocialPeace`, `SocialFlee`, `SocialStopFleeing`, `SocialJoin`, `SocialLeave`, `SocialNoFlee`, `SocialBlinded`) or not done
   (`SocialIgnored`, `SocialNotModelled`, `SocialRefused`).
 - **Not ready.** A follower of a caster that is no hero ([ARC-MAGIC-1142](#npc-flag-layer-and-the-kill-on-sight-override-arc-magic-1142) cut it away); the undead flag's readers (the combat values and the life rules read the data's undead bit, so a created
-  undead is not undead for combat, healing or poison yet); the flags on a created critter (E1-e); an END after the NPC left the shown map (the blinded condition is cleared; charm's −30 and stop fleeing need the AI host and are logged refused); the reaction facts' `MindControlledByPc` (the host's facts carry false, so a later reaction change of a mind-controlled NPC is not skipped).
+  undead is not undead for combat, healing or poison yet); the flags on a created critter (E1-e); an END after the NPC left the shown map (the blinded condition is cleared; charm's −30 and stop fleeing need the AI host and are logged refused).
 
 
 ## NPC flag layer and the kill-on-sight override (ARC-MAGIC-1142)

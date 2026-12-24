@@ -462,6 +462,18 @@ public sealed partial class GameSessionOwner
     /// </summary>
     internal Action<SessionSpellRunActionKind, string>? CritterRunEnd { get; set; }
 
+    /// <summary>ARC-AI-5608: the cast host's lookup of a critter's mind controller (set by <see cref="SessionSpellCaster"/>, whose spell records say which runs set the flag). Never saved.</summary>
+    internal Func<string, int, string?>? MindControllerLookup { get; set; }
+
+    /// <summary>ARC-AI-5608 (0x459040, mask 0x8000000): the controller of a critter whose spell flags are <paramref name="spellFlags"/> (<see cref="SessionSpellCaster.AiMindController"/>; the hero is
+    /// <see cref="SessionSpellCaster.Hero"/>), or null when it is not mind controlled, no run holds it or no cast host is built.</summary>
+    public string? QueryMindController(string critter, int spellFlags)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(critter);
+        return MindControllerLookup?.Invoke(critter, spellFlags);
+    }
+
     /// <summary>
     /// ARC-DEV-312 (exe read 2026-11-10, ledger DY1–DY3): the host's dying script (attachment point 12, 0x45DA57 inside the kill 0x45DA20) of an NPC whose life step just killed it, asked after the hit points are
     /// written and before the death processing (the death time, the combat mode exit, the spell runs' ending, the wait timer, and in the callers the experience, the kill log and the kill notice). The request names the
