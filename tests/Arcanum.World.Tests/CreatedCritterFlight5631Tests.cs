@@ -213,6 +213,43 @@ public sealed class CreatedCritterFlight5631Tests
         }
     }
 
+    // The hero's own arrow (0x4B39B0 is the hero's path too): the row of a created critter it was shot at is kept by the save.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void The_heros_arrow_at_it_flies_on_after_a_load(bool made)
+    {
+        var bow = new SessionItemKind(SessionItemType.Weapon, 10073, 7013, 10073);
+        using var world = new World(AreaAiHostRebindTests.Open(heroEdit: hero => hero with { Kit = [new SessionHeroKitItem(bow)] }));
+        var session = world.Session;
+        var weapon = new EquipmentItem
+        {
+            Kind = EquipmentItemKind.Weapon, HitPoints = 1000, MaxHitPoints = 1000,
+            Weapon = new EquipmentWeapon { Skill = CombatSkill.Bow, Range = 10, Damage = DamageRanges.None with { Normal = new(1, 2) }, SpeedFactor = 15 },
+        };
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Equip(session.Version, "kit:1", EquipmentSlot.Weapon, new SessionWearableItem(bow, [], false, weapon), (_, _) => true, AreaInventoryHost.DiagnosticInsertCheck).Disposition);
+        var target = made ? world.Make(From) : world.Fixture.A;
+        world.Cells[target] = From;
+        var aimed = world.Fixture.Combat.Target(session, target)!;
+        SessionShot? shot = null;
+        for (var tries = 0; tries < 300 && shot is null; tries++)
+        {
+            var result = session.AttackCritter(session.Version, new(aimed.Build.Combat!) { Distance = 6, Flight = true, LineOfFire = new(0, false) });
+            Assert.AreEqual(GameSessionFailure.None, result.Failure);
+            if (result.Resolution!.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit) shot = result.Shot;
+            else foreach (var missed in result.Shots) session.EndShot(missed);
+        }
+        world.Flights.FlyHeroShot(shot!.Value, From, Art, false, 10, true, aimed.Row, new HeroShotCritter(aimed, null), null, false);
+        Assert.AreEqual(aimed.Row.Key, world.Host.Projectiles.Single().Target.Key);
+
+        using var loaded = world.Reload();
+        var restored = loaded.Host.Projectiles.SingleOrDefault();
+        Assert.IsNotNull(restored, "adopted after the load");
+        Assert.AreEqual((shot.Value, aimed.Row.Key, target), (restored.Shot, restored.Target.Key, ((HeroShotCritter)restored.Critter!).Target.Entity));
+        loaded.Fly();
+        Assert.AreEqual(ProjectileStrikeKind.Target, loaded.Flights.Ends.Single().Strike);
+    }
+
     [TestMethod]
     [DataRow("made", "hero", false)]
     [DataRow("map", "made", false)]

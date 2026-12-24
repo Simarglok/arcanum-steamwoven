@@ -214,6 +214,8 @@ public partial class ViewerToolsApp
         var cell = new CellCoord(hero.X + 6, hero.Y);
         var before = session.QueryHeroLife()!.Record.State;
         SessionCreatedObject? archer = null;
+        string[] Ground() => [.. session.QueryMapInventory(map)!.Ground.Select(lying => lying.Item.Entity).Order(StringComparer.Ordinal)];
+        var ground = Ground();
         try
         {
             var tried = 0;
@@ -233,10 +235,10 @@ public partial class ViewerToolsApp
                 session.DestroyCreatedObject(session.Version, made.Entity);
                 archer = null;
             }
-            if (archer is null) { GD.Print($"ARC-MAGIC-5631 created-critter-arrow NONE (none of {tried} critter prototypes gets a weapon with a projectile art)"); return; }
+require(archer is not null, $"one of the {tried} critter prototypes gets a weapon with a projectile art from its own inventory");
             await settle();
             var launches = Flights.NpcShotLaunches.Count;
-            AreaAiHostNow()!.Hit(archer.Entity, Arcanum.Simulation.Ai.AiSchedulerRules.Pc);
+            AreaAiHostNow()!.Hit(archer!.Entity, Arcanum.Simulation.Ai.AiSchedulerRules.Pc);
             var hit = AreaAiHostNow()!.TraceOf(archer.Entity)?.Hit;
             var arrows = _projectiles.Where(p => p.Shooter is { } by && AreaUseScriptHost.EntityId(by) == archer.Entity).Select(p => p.Shot).ToHashSet();
             var drawn = _projectileBodies.Count;
@@ -256,10 +258,12 @@ public partial class ViewerToolsApp
         }
         finally
         {
+            ClearAreaProjectiles("the arrow part ended");
             RestoreHeroForSmoke(session, before);
             if (archer is not null && session.QueryCreatedObject(archer.Entity) is not null) session.DestroyCreatedObject(session.Version, archer.Entity);
             await settle();
         }
+        require(Ground().SequenceEqual(ground), $"nothing of the tried critters is left on the ground: {string.Join(",", Ground().Except(ground))}");
 
         async Task CaptureArrowAsync(string prefix)
         {
