@@ -57,6 +57,9 @@ public sealed class MapEntryPass
     /// <summary>Entries waiting to run.</summary>
     public int Count => _entered.Count;
 
+    /// <summary>ARC-COMBAT-5524: an entry waits whose tile or sector has something to run (<see cref="AreaMapTransfers.EntryActs"/>).</summary>
+    public bool Acts(AreaMapTransfers? transfers) => transfers is not null && _entered.Any(e => transfers.EntryActs(e.From, e.To));
+
     /// <summary>Queues a tile the hero entered or was placed on.</summary>
     public void Enqueue(MapEntry entry) => _entered.Enqueue(entry);
 

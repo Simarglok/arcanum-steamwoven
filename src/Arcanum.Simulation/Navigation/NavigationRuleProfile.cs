@@ -80,9 +80,17 @@ public sealed record NavigationRuleProfile
     /// </summary>
     public bool BrokenPieceStillBlocks { get; init; }
 
+    /// <summary>
+    /// ARC-COMBAT-5524 (ledger VIG1, GT230; 0x42E9B0 with 0x4B8040): a walk of the current participant under Fast Turn Based is one jump over the stored path of at most 8 tiles, and the click's walk ends there. The tiles between
+    /// fire nothing (traps, tile scripts), the end tile its script and jump point but no trap; a door or window past the first tile and a living critter before the last are not asked; a refused tile is paid; a failed payment lets the
+    /// next participant decide with the mover on its old tile; the view stays. Original keeps it; Steamwoven takes ordinary steps at once, each with all an ordinary step does, on to the clicked tile while action points last, and the
+    /// view goes with the hero as on any walk. The coordinator's decision under the owner's rule for original bugs of 2026-10-28. Read when the walk goes on.
+    /// </summary>
+    public bool FastWalkIsOneJump { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 

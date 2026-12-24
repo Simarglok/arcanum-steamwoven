@@ -311,7 +311,14 @@ public sealed class AreaHeroCombatHost
         return null;
     }
 
-    private void Step(bool eventFired)
+    /// <summary>ARC-COMBAT-5524 (0x4B7690 → 0x4B7010): the round's next participant takes its subturn hook now, inside the hero's failed payment, not at the next frame's step: it decides with the hero where it stands. Nothing while
+    /// the turn is the hero's.</summary>
+    public void StepNextTurn()
+    {
+        if (_live.Session?.QueryCombatRound() is { Actor.IsHero: false }) Step(false, heroIdle: true);
+    }
+
+    private void Step(bool eventFired, bool? heroIdle = null)
     {
         if (!InRound || !_live.HasCombat || _live.Grid is null) return;
         // The step runs at the head of the frame (the frame step), before the world's own pass: a frame in which a transfer, reset or reload is
@@ -325,7 +332,7 @@ public sealed class AreaHeroCombatHost
         ResumeLoadedRound();
         if (!InRound) return;
         var session = _live.Session!;
-        var step = AreaTurnBased.Step(session, _live.World(), HeroIdle, _live.Ai(), AreaTurnBased.MaxSubturnsPerFrame, eventFired);
+        var step = AreaTurnBased.Step(session, _live.World(), heroIdle ?? HeroIdle, _live.Ai(), AreaTurnBased.MaxSubturnsPerFrame, eventFired);
         _live.LogRound(step.Events);
         if (step.Failure != GameSessionFailure.None) { _live.TurnBasedNotice("round step refused: " + step.Failure); _live.Log($"ARC-COMBAT-020 round-step failure={step.Failure}"); }
         if (step.WriteFailure != GameSessionFailure.None) _live.Log($"ARC-WORLD-095 subturn-hook write-failure={step.WriteFailure}");

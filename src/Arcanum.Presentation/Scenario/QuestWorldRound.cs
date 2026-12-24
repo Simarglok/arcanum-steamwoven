@@ -28,6 +28,9 @@ public sealed partial class QuestWorld
     /// <summary>Every round event the host has seen.</summary>
     public List<SessionCombatEvent> RoundEvents { get; } = [];
 
+    /// <summary>ARC-COMBAT-5524: the same events with the world cell the session held the hero on when the host took each.</summary>
+    public List<(SessionCombatEvent Event, CellCoord Hero)> RoundPlaces { get; } = [];
+
     /// <summary>Starts the hero's combat mode and round host; call before <see cref="StartAi"/>, whose host reads the round's world from it.</summary>
     public AreaHeroCombatHost StartRound()
     {
@@ -38,6 +41,8 @@ public sealed partial class QuestWorld
         ((AreaGridSession)Hero.Session!).StepCharge = round.StepCharge;
         WireRealSteps();
         Actions.Round = () => _round;
+        Actions.Push = new AreaHeroPush(new QuestHeroPushLive(this));
+        Actions.EntryActs = () => _heroEntries.Acts(_transfers);
         return round;
     }
 
@@ -116,6 +121,10 @@ public sealed partial class QuestWorld
         public HeroRequestResult StopHero(CellCoord? pointer) => world.Actions.Requests.Apply(new StopRequest(pointer));
         public void Refresh() { }
         public void Log(string line) { }
-        public void LogRound(IReadOnlyList<SessionCombatEvent> events) => world.RoundEvents.AddRange(events);
+        public void LogRound(IReadOnlyList<SessionCombatEvent> events)
+        {
+            world.RoundEvents.AddRange(events);
+            foreach (var e in events) world.RoundPlaces.Add((e, world.Session.QueryActor().Cell));
+        }
     }
 }

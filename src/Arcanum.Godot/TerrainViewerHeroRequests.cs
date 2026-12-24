@@ -44,6 +44,19 @@ public partial class TerrainViewerApp
         public AreaGridSession? Grid => app._worldActor.Session as AreaGridSession;
         public int ActorFacing => app._worldActor.State.Facing;
         public bool FastTurnBased => app._gameSettings.FastTurnBased;
+        // ARC-COMBAT-5524: the fast walk. A step taken at once is published as an advance's step is; the view, which a jump or a push held, goes with the hero again.
+        public bool StepAtOnce(CellCoord cell)
+        {
+            if (app._worldActor.Session is not { } session || app._worldActor.StepAtOnce(cell) is not { } stepped) return false;
+            app._camera?.ReleaseWorld();
+            app.PublishWorldAdvance(session, stepped);
+            app.PublishWorldSelection();
+            return true;
+        }
+        public bool EnteredTileWaits => app._mapEntered.Acts(app._mapTransfers);
+        public bool NoticesTrap(CellCoord cell) => app._worldActor.Session is AreaGridSession grid && app.HeroTrapWalkCheck(grid, cell) is not null;
+        public void NextTurnDecides() => app.HeroCombat.StepNextTurn();
+        public IAreaHeroPush Push => new Arcanum.Presentation.AreaHeroPush(new ViewerHeroPush(app));
         public GaitTiming? GaitTiming => app._worldActor.AreaGaitTiming;
         public void SetTurnedFacing(int octant, NeighborDirection from) { app._worldActor.TurnedFacing = (octant, from); app.PublishWorldSelection(); }
         public SimulationTime Now => app.WorldTime;
