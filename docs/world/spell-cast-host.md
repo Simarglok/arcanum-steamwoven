@@ -773,7 +773,7 @@ Slice E1-b of the [missing-systems plan](../project/missing-systems-plan.md#e1-s
   A created scenery with a destroyed art, a respawn or a BUST script is not handled (no installed summon or script makes one, SUM11, CSO1). Scenarios: `QuestScenarioWallBreaksRealDataTests` (`DAT_ROOT`), smoke stage `summon-wall`.
 
 **Not ready.** Critter summons (E1-e), a Dispel on a summoned scenery object (SUM8: it ends the run that made it and so that run's END, which is done by [Dispel](#dispel-arc-magic-034)), the summon branch of the object-gone endings (DS4: an active run whose summoned list holds a destroyed object ends by event;
-today only the run that destroys its own objects does so, and it is the one being processed), the network paths, the burn's experience, blame and witnesses, the cover of created scenery in the line of fire ([#5490](https://github.com/Simarglok/arcanum-steamwoven/issues/5490)), a lost callback of a timed or maintained run (it is not called back; its CALLBACK line does not run). A creation or
+today only the run that destroys its own objects does so, and it is the one being processed), the network paths, the burn's experience, blame and witnesses, a lost callback of a timed or maintained run (it is not called back; its CALLBACK line does not run). A creation or
 destroy is a session change inside the run pass: a pass the session then refuses (a full event budget) leaves the object made or gone with the run unchanged.
 
 
