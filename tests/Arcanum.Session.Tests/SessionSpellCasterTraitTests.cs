@@ -1,5 +1,6 @@
 using Arcanum.Data.Combat;
 using Arcanum.Data.Magic;
+using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Magic;
@@ -399,5 +400,182 @@ public sealed class SessionSpellCasterTraitTests
         Assert.AreEqual(GameSessionDisposition.Rejected, owner.WriteTraitArt(owner.Version, Hero, new(32, 0)).Disposition);
         Assert.AreEqual(GameSessionDisposition.Rejected, owner.WriteTraitArt(owner.Version, Hero, new(1, 4)).Disposition);
         Assert.AreEqual(GameSessionDisposition.NoChange, owner.WriteTraitArt(owner.Version, Hero, null).Disposition);
+    }
+
+    // ARC-MAGIC-5530 (EQ1, 0x464D20): the hero's wear check reads the five no-wear bits of its spell flags before anything else, in both rule modes.
+    [TestMethod]
+    [DataRow(0x4)]
+    [DataRow(0x8)]
+    [DataRow(0x10)]
+    [DataRow(0x20)]
+    [DataRow(0x20000)]
+    public void A_hero_in_a_no_wear_form_is_refused_every_item_in_every_slot(int form)
+    {
+        foreach (var mode in Enum.GetValues<RuleMode>())
+        {
+            using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+            owner.SelectRules(mode);
+            void Form(int bits, bool on) => owner.WriteObjectFlag(owner.Version, Hero, SessionObjectFlagField.Spell, bits, on, false);
+            EquipmentRefusal[] Asked() => [.. Enum.GetValues<EquipmentSlot>().Select(slot => owner.QueryWearRefusal(Gear("kit:1")!, slot))];
+
+            // The other spell flags (shrunk, 0x80000) refuse nothing.
+            Form(0x80000, true);
+            Assert.AreEqual(EquipmentRefusal.None, owner.QueryWearRefusal(Gear("kit:1")!, EquipmentSlot.Weapon));
+            Form(form, true);
+            Assert.IsTrue(Asked().All(refusal => refusal == EquipmentRefusal.NotWieldable), $"{mode} 0x{form:X}: {string.Join(",", Asked())}");
+            var version = owner.Version;
+            var refused = owner.Equip(version, "kit:1", EquipmentSlot.Weapon, Gear("kit:1")!, EquipmentStateTests.Drawn, _ => SessionInsertVerdict.Accepted);
+            Assert.AreEqual((GameSessionFailure.WearRefused, EquipmentRefusal.NotWieldable), (refused.Failure, refused.Refusal));
+            Assert.AreEqual(GameSessionDisposition.NoChange, Best(owner).Disposition);
+            Assert.AreEqual((version, 0), (owner.Version, owner.QueryEquipment().Worn.Count));
+            Form(form, false);
+            Assert.AreEqual(GameSessionDisposition.Changed, Best(owner).Disposition);
+            Assert.AreEqual("kit:1,kit:2", Worn(owner));
+        }
+    }
+
+    public enum FormEnd { Ended, Dispelled, Died }
+
+    // ARC-MAGIC-5530 (TR3, TR6): the form's BEGIN bares the hero, and the best items the host chooses after the whole END (AreaTraitEquipment) are the ones worn before, whatever ended the run, in the original's END order
+    // (the flag, then the body) and in GrandFix's (the body first), also when the run was saved and loaded in the middle of the form.
+    [TestMethod]
+    public void The_hero_wears_its_items_again_after_the_end_of_a_form()
+    {
+        foreach (var how in Enum.GetValues<FormEnd>())
+        foreach (var bodyFirst in new[] { false, true })
+        foreach (var loaded in new[] { false, true })
+        {
+            var why = $"{how} body first {bodyFirst} loaded {loaded}";
+            var record = Form(bodyFirst);
+            var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+            try
+            {
+                Assert.AreEqual(GameSessionDisposition.Changed, Best(owner).Disposition);
+                Assert.AreEqual("kit:1,kit:2", Worn(owner), why);
+                var caster = Caster(owner, record);
+                var run = Start(owner, caster, record);
+                Assert.AreEqual(("", SessionSpellCaster.PolymorphedSpellFlag), (Worn(owner), owner.QueryObjectFlags(Hero).Spell(0)), $"{why}: {Trail(caster)}");
+                Assert.AreEqual(GameSessionDisposition.NoChange, Best(owner).Disposition, why);
+                if (loaded)
+                {
+                    var saved = SessionFixtures.Decode(GameSessionSnapshotCodec.Encode(owner.Capture()));
+                    owner.Dispose();
+                    owner = SessionFixtures.Restore(saved);
+                    caster = Caster(owner, record);
+                    Assert.AreEqual(EquipmentRefusal.NotWieldable, owner.QueryWearRefusal(Gear("kit:1")!, EquipmentSlot.Weapon), $"{why}: the form is in the save");
+                }
+                End(owner, caster, how, run);
+                Assert.AreEqual((null, 0), (owner.QueryTraitArt(Hero), owner.QueryObjectFlags(Hero).Spell(0)), $"{why}: {Trail(caster)}");
+                Assert.IsTrue(caster.Log.Any(e => e is { Kind: SpellCastEventKind.TraitRestored, Object: Hero }), why);
+                Assert.AreEqual(GameSessionDisposition.Changed, Best(owner).Disposition, why);
+                Assert.AreEqual("kit:1,kit:2", Worn(owner), why);
+            }
+            finally { owner.Dispose(); }
+        }
+    }
+
+    // ARC-MAGIC-5530 (TR5, XR5): the body has no reference count, the spell flag has one: while a second form holds the flag the choice of the first END wears nothing, and the second END's dresses the hero.
+    [TestMethod]
+    public void The_first_end_of_two_forms_wears_nothing_and_the_second_dresses_the_hero()
+    {
+        var record = Form(false);
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        Best(owner);
+        var caster = Caster(owner, record);
+        var (first, second) = (Start(owner, caster, record), Start(owner, caster, record));
+        End(owner, caster, FormEnd.Ended, first);
+        Assert.AreEqual((null, SessionSpellCaster.PolymorphedSpellFlag), (owner.QueryTraitArt(Hero), owner.QueryObjectFlags(Hero).Spell(0)), Trail(caster));
+        Best(owner);
+        Assert.AreEqual("", Worn(owner));
+        End(owner, caster, FormEnd.Ended, second);
+        Best(owner);
+        Assert.AreEqual("kit:1,kit:2", Worn(owner), Trail(caster));
+    }
+
+    // ARC-MAGIC-5530: a save made in a form with an item the hero put on before the check asked (the defect) loads as it is; the item can be taken off and not put on again, and the END keeps it and adds the rest.
+    [TestMethod]
+    public void A_save_with_an_item_worn_in_a_form_loads_as_it_is_and_the_end_keeps_the_item()
+    {
+        var record = Form(false);
+        GameSessionSnapshot saved;
+        int run;
+        using (var first = HeroStateTests.CreateWith(HeroStateTests.HalfElf()))
+        {
+            run = Start(first, Caster(first, record), record);
+            // The defect's state: the weapon worn while the flag is set.
+            first.WriteObjectFlag(first.Version, Hero, SessionObjectFlagField.Spell, SessionSpellCaster.PolymorphedSpellFlag, false, false);
+            Assert.AreEqual(GameSessionDisposition.Changed, first.Equip(first.Version, "kit:1", EquipmentSlot.Weapon, Gear("kit:1")!, EquipmentStateTests.Drawn, _ => SessionInsertVerdict.Accepted).Disposition);
+            first.WriteObjectFlag(first.Version, Hero, SessionObjectFlagField.Spell, SessionSpellCaster.PolymorphedSpellFlag, true, false);
+            saved = SessionFixtures.Decode(GameSessionSnapshotCodec.Encode(first.Capture()));
+        }
+        using (var kept = SessionFixtures.Restore(saved))
+        {
+            Assert.AreEqual("kit:1", Worn(kept));
+            var caster = Caster(kept, record);
+            End(kept, caster, FormEnd.Ended, run);
+            Best(kept);
+            Assert.AreEqual("kit:1,kit:2", Worn(kept), Trail(caster));
+        }
+        using var bared = SessionFixtures.Restore(saved);
+        Assert.AreEqual(GameSessionDisposition.Changed, bared.Unequip(bared.Version, EquipmentSlot.Weapon, _ => SessionInsertVerdict.Accepted).Disposition);
+        Assert.AreEqual(EquipmentRefusal.NotWieldable, bared.Equip(bared.Version, "kit:1", EquipmentSlot.Weapon, Gear("kit:1")!, EquipmentStateTests.Drawn, _ => SessionInsertVerdict.Accepted).Refusal);
+    }
+
+    private static SessionWearableItem? Gear(string entity) => entity switch
+    {
+        "kit:1" => EquipmentStateTests.Wearable(1, EquipmentStateTests.Blade),
+        "kit:2" => EquipmentStateTests.Wearable(2, new() { Kind = EquipmentItemKind.Armor, Armor = new() { Coverage = ArmorCoverage.Torso, Sizes = ArmorSizes.Medium } }),
+        _ => null,
+    };
+
+    private static EquipBestResult Best(GameSessionOwner owner) => owner.EquipBest(owner.Version, Gear, (_, _, _) => true, _ => SessionInsertVerdict.Accepted);
+
+    private static string Worn(GameSessionOwner owner) => string.Join(",", owner.QueryEquipment().Worn.Select(item => item.Entity).Order());
+
+    private static SessionSpellCaster Caster(GameSessionOwner owner, SessionSpellRecord record) =>
+        new(owner, n => n == 49 ? record : null, new Map(owner, new(SessionCritterCombat.From(Npc, AttackStateTests.Npc()).Combat!, 0, 0, 0, 0, 0)), new Events());
+
+    // A maintained Polymorph on its caster: the BEGIN puts the body and the flag on, the END takes the flag off and then the body, or the body first.
+    private static SessionSpellRecord Form(bool bodyFirst)
+    {
+        var area = new SpellArea(0x4, 0, 0, 0, -1);
+        SpellComponent Flag(SpellAction action, bool on) => new(action, SpellComponentType.ObjFlag, area, 0, 0, new ObjectFlagData(SessionSpellCaster.SpellFlagsField, (uint)SessionSpellCaster.PolymorphedSpellFlag, on));
+        SpellComponent Body(SpellAction action, int species) => new(action, SpellComponentType.Trait, area, 0, 0, new TraitData(SessionSpellCaster.ArtNumberField, species, 0));
+        var (flag, body) = (Flag(SpellAction.End, false), Body(SpellAction.End, SessionSpellCaster.TraitRestoreValue));
+        return SessionSpellRecords.Translate(Record(number: 49, beginTargets: 0x4, info: SpellInfo.Neutral,
+            components: [Body(SpellAction.Begin, 20), Flag(SpellAction.Begin, true), bodyFirst ? body : flag, bodyFirst ? flag : body])
+            with { Cost = 10, MaintainCost = 3, MaintainPeriod = 10, Range = 99, DurationSeconds = 0, DurationStat = -1, DurationTriggerCount = 0, ResistStat = -1, NoStack = 0, NoReflect = true,
+                DisallowedCasterSpellFlags = 0, DisallowedTargetSpellFlags = 0, DisallowedTargetCritterFlags = 0, CancelsSpellFlags = 0, SpellFlagsSet = (uint)SessionSpellCaster.PolymorphedSpellFlag,
+                Areas = [area, new(0, 0, 0, 0, -1), area, new(0, 0, 0, 0, -1), new(0, 0, 0, 0, -1)] });
+    }
+
+    private sealed class NoCombat : ISessionCombatWorld
+    {
+        public IReadOnlyList<SessionCombatCandidate> ScanCombatants(SessionMapId map) => [];
+        public SessionCombatantFacts? CombatantFacts(SessionMapId map, string entity) => null;
+    }
+
+    private static int Start(GameSessionOwner owner, SessionSpellCaster caster, SessionSpellRecord record)
+    {
+        var hero = caster.Facts(Hero)!;
+        var started = owner.StartSpellRun(owner.Version, new(new(49, hero, hero, hero, hero.Location, ParentIsLocalPlayer: true)), record.Run, caster.InvocationWorld(), owner.SpellRolls);
+        Assert.AreEqual(GameSessionDisposition.Changed, started.Disposition, $"{started.Failure} {started.Creation?.Status} {started.Creation?.Check}");
+        var run = started.Creation!.Run!.Id;
+        caster.StartGoal(run, new NoCombat());
+        caster.Release(run);
+        return run;
+    }
+
+    // The dispel is another run's (0x451C40 does nothing without a run being processed); a dispel and a death queue the run's interrupt (0x4571E0), which the next pass runs.
+    private static void End(GameSessionOwner owner, SessionSpellCaster caster, FormEnd how, int run)
+    {
+        caster.Act(how switch
+        {
+            FormEnd.Dispelled => new(SessionSpellRunActionKind.Dispel, run + 1, Hero),
+            FormEnd.Died => new(SessionSpellRunActionKind.ObjectGone, Object: Hero),
+            _ => new(SessionSpellRunActionKind.ForceEnd, run),
+        });
+        Assert.AreEqual(ClockMutationDisposition.Changed, owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, 5, ClockAdvanceReason.OrdinaryAdvance).Disposition);
+        caster.ProcessEvents();
     }
 }

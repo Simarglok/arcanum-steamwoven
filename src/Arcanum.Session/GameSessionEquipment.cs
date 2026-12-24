@@ -676,8 +676,8 @@ public sealed partial class GameSessionOwner
     private int HeroAptitude() =>
         Math.Clamp(_hero!.Stats.Query(HeroStatContext()).Snapshot!.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
 
-    /// <summary>The hero as a wearer: race, gender, aptitude, the crippled arms of its life state and (ARC-WORLD-069) the Magick Allergy
-    /// background. No spell or unique art is session state, so the hero is never transformed or unique.</summary>
+    /// <summary>The hero as a wearer: race, gender, aptitude, the crippled arms of its life state, (ARC-WORLD-069) the Magick Allergy
+    /// background and (ARC-MAGIC-5530, EQ1) whether its spell flags hold a polymorph or a "body of" form, which wears nothing. The hero has no unique art.</summary>
     private EquipmentWearer HeroWearer()
     {
         var conditions = _life.Hero?.State.Conditions ?? LifeConditions.None;
@@ -689,6 +689,7 @@ public sealed partial class GameSessionOwner
             CrippledArmOne = conditions.HasFlag(LifeConditions.CrippledArmOne),
             CrippledArmsBoth = conditions.HasFlag(LifeConditions.CrippledArmsBoth),
             MagickAllergy = _hero.State.Background == SessionBackgrounds.MagickAllergy,
+            Transformed = InNoWearForm(SessionSpellCaster.Hero),
         };
     }
 
