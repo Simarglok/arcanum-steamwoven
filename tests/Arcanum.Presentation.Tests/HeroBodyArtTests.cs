@@ -471,7 +471,8 @@ public sealed class HeroBodyArtTests
         // The fall and get up only; and one species with a single bloody ART (the severed leg).
         using var plain = MonsterArchive(new() { ["ba"] = [0], ["ab"] = [0], ["bu"] = [0], ["ah"] = [0], ["ai"] = [0] });
         var profile = HeroBodyArt.LoadMonster([plain], HeroBody.Monster(28, 0), Name).Profile;
-        Assert.IsNull(profile.Stunned, "no stunned file: the stun ends at once");
+        Assert.IsNull(profile.Stunned);
+        Assert.AreEqual((ActorDiagnosticAction.Idle, profile.Idle), profile.StunArt, "no stunned file: a stun plays the stand");
         Assert.IsNull(profile.Decapitation); Assert.IsNull(profile.BlownOutChunk); Assert.IsNull(profile.SeveredLeg);
         foreach (var animation in new[] { 17, 18, 19 }) Assert.AreEqual(ActorDiagnosticAction.FallDown, profile.DyingArt(animation)!.Value.Action, $"animation {animation} falls plain");
         using var one = MonsterArchive(new() { ["ba"] = [0], ["ab"] = [0], ["bu"] = [0], ["ah"] = [0], ["ai"] = [0], ["at"] = [0] });
@@ -481,7 +482,7 @@ public sealed class HeroBodyArtTests
         // A species with no fall takes no bloody ART (nothing is drawn falling), but may still stun.
         using var noFall = MonsterArchive(new() { ["ba"] = [0], ["ab"] = [0], ["bu"] = [0], ["bx"] = [0], ["ar"] = [0] });
         var bare = HeroBodyArt.LoadMonster([noFall], HeroBody.Monster(28, 0), Name).Profile;
-        Assert.IsNotNull(bare.Stunned); Assert.IsNull(bare.Decapitation); Assert.IsNull(bare.DyingArt(17));
+        Assert.IsNotNull(bare.Stunned); Assert.AreEqual((ActorDiagnosticAction.Stunned, bare.Stunned), bare.StunArt); Assert.IsNull(bare.Decapitation); Assert.IsNull(bare.DyingArt(17));
     }
 
     // ARC-COMBAT-1865: a stunned or bloody dying ART over the archive's entry size limit is no ART of the species: the body loads without it, the others stay.

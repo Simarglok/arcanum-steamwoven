@@ -87,6 +87,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("critter-fall") == true) await RunAreaCritterFallSmokeAsync(result);
                         // ARC-COMBAT-3979: only when named, the timed random fidget: the chain's event, an NPC's stand frames and a Wine drinker hero's stunned art (AI on, start map, --hero).
                         if (only?.Contains("fidget") == true) await RunAreaTimedFidgetSmokeAsync();
+                        // ARC-COMBAT-5605: only when named, a stunned NPC whose body has no stunned ART is drawn with its stand's frames (AI on, --hero, a window with such an NPC).
+                        if (only?.Contains("stun-stand") == true) await RunStunStandSmokeAsync();
                         // ARC-AI-1315 (VA4, VAG4): only when named, two NPCs put on one tile are separated by the attack starter's tile-sharer test and by the step apart (goal 68) (AI on, --hero).
                         if (only?.Contains("please-move") == true) await RunAreaPleaseMoveSmokeAsync();
                         // ARC-DEV-308 (B07, SM07): only when named, the map's NPC rows against the AI host's NPCs before a tick and after F7 and F8, read-only (AI on, start map, --hero).
