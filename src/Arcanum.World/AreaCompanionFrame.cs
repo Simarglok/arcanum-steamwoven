@@ -80,6 +80,8 @@ public sealed class AreaAiFollowers(AreaCompanionGroup group, Func<AreaCompanion
 
     public bool Jump(string entity, CellCoord cell) => now()?.JumpTo(entity, chart.ToChart(new(cell.X, cell.Y))) == true;
 
+    public bool Push(string entity, CellCoord cell) => now()?.JumpTo(entity, chart.ToChart(new(cell.X, cell.Y)), keepOffset: true) == true;
+
     public void Centre(string entity)
     {
         if (now()?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion) companion.Centre();

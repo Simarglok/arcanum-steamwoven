@@ -257,11 +257,11 @@ public sealed class AreaCompanion
     internal void Centre() { Rest = (0, 0); _walking = null; }
 
     // After each advance: a walk that changed its direction or came to rest drops the offset (WO3, WO4).
-    internal void ObserveWalk()
+    internal void ObserveWalk(Func<string, bool>? goesOn = null)
     {
         if (Rest == (0, 0)) return;
         var state = Grid.State;
-        if (state.Phase == MovementPhase.Settled) { if (_walking is not null) Centre(); }
+        if (state.Phase == MovementPhase.Settled) { if (_walking is not null && goesOn?.Invoke(Entity) != true) Centre(); }
         else if (_walking is { } before && before != state.Facing) Centre();
         else _walking = state.Facing;
     }
@@ -447,6 +447,9 @@ public sealed class AreaCompanionGroup
     /// <summary>ARC-WORLD-115: whether the AI host holds a companion (by entity) while it fights: its follow decisions are not made, its
     /// walk goes only where the host's steps send it (<see cref="StepTo"/>). Null is none held.</summary>
     public Func<string, bool>? HeldByAi { get; set; }
+
+    /// <summary>ARC-RENDER-5384: whether the walk the AI host gives a companion has steps left: its body rests between them, but the walk is not over. Null: none.</summary>
+    public Func<string, bool>? WalkGoesOn { get; set; }
     /// <summary>ARC-WORLD-5458: the pace of a companion (<see cref="WalkPaces"/>), asked at each of its steps; null is the middle rate.</summary>
     public Func<string, GaitPace>? PaceOf { get; set; }
     /// <summary>ARC-WORLD-5468: the timing of the body a companion is drawn with now (<see cref="AreaBodyMoves.Timing"/>), asked at each of its steps; null (or a null answer) is the group's own.</summary>
@@ -499,13 +502,14 @@ public sealed class AreaCompanionGroup
     /// <summary>ARC-DEV-105 (MIG9 S5, the follower catch-up 0x4AD4D0, which ends in the move 0x43E770): the AI host's move of the companion
     /// <paramref name="entity"/> onto the chart cell <paramref name="cell"/> (the PC's cell): its grid stands settled there at its own time with
     /// its facing, as a follow jump does. False for a companion not here or a cell outside the step evidence.</summary>
-    public bool JumpTo(string entity, CellCoord cell)
+    /// <param name="keepOffset">ARC-RENDER-5384: a push, which keeps the pixel offset; every other move at once writes it 0, 0.</param>
+    public bool JumpTo(string entity, CellCoord cell, bool keepOffset = false)
     {
         if (_companions.FirstOrDefault(c => c.Entity == entity) is not { } companion || !Admitted(_steps, _chart, cell)) return false;
         var grid = companion.Grid;
         companion.Follow.Interrupt(grid.State.Time);
         companion.Grid = Rebuilt(grid, grid.State.Time, cell, grid.State.Facing);
-        companion.Centre();
+        if (!keepOffset) companion.Centre();
         companion.Jumps++;
         return true;
     }
@@ -649,7 +653,7 @@ public sealed class AreaCompanionGroup
                 if (advance.Movement.Status != MovementStatus.Completed)
                     throw new InvalidOperationException($"GRID_COMPANION_{advance.Movement.Status}_{advance.Movement.Failure?.Kind}");
                 advances.Add((companion, advance));
-                companion.ObserveWalk();
+                companion.ObserveWalk(held ? WalkGoesOn : null);
                 return advance.Movement;
             });
             if (!drive.Completed) throw new InvalidOperationException("GRID_COMPANION_" + drive.FailureCode);

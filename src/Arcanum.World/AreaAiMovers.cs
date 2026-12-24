@@ -148,6 +148,12 @@ public sealed class AreaAiMovers
         Version++;
     }
 
+    /// <summary>ARC-RENDER-5384: a restored NPC whose saved walk goes on carries its offset as before the save.</summary>
+    public void CarryOn(string entity)
+    {
+        if (_movers.TryGetValue(entity, out var mover) && mover.Rest != (0, 0)) _movers[entity] = mover with { Carrying = true };
+    }
+
     /// <summary>
     /// ARC-RENDER-5384: writes the NPC's pixel offset 0, 0 where it stands (an end node, ledger WO4 and WO7; a blocked push, WO9). An NPC never moved gets a mover on its map data's cell, facing <paramref name="facing"/>.
     /// A walk step under way goes on and drops its offset at its end (<see cref="Settle"/>). Whether something changed.

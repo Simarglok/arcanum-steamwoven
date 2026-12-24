@@ -319,6 +319,28 @@ public sealed class AreaAiRouteTests
         Assert.AreEqual((8, -5), scene.Rebuild().ShooterOffset(scene.Npc));
     }
 
+    // ARC-RENDER-5384: a start the table refuses never ran, so no end node writes the offset.
+    [TestMethod]
+    public void A_refused_start_leaves_the_offset()
+    {
+        var scene = Open(OffsetNpc(8, -5));
+        Assert.IsTrue(scene.Session.StartGoal(new(scene.Npc, GoalStarters.NoInterrupt, new GoalFrame(GoalType.Dying)), new OpenGate()).Started);
+        Assert.IsFalse(scene.Host.StartPleaseMove(scene.Npc, AiSchedulerRules.Pc));
+        StringAssert.Contains(scene.Host.TraceOf(scene.Npc)!.Perform, "not in the table");
+        Assert.AreEqual((8, -5), scene.Host.ShooterOffset(scene.Npc));
+    }
+
+    // ARC-RENDER-5384 (ledger WO3): a host built again in the middle of a straight walk goes on carrying the offset, and the walk's turn or end drops it.
+    [TestMethod]
+    public void A_walk_loaded_half_way_drops_the_offset_at_its_end()
+    {
+        var scene = Open(OffsetNpc(8, -5));
+        Assert.AreEqual("started", scene.Host.ScriptWalk(scene.Npc, new(NpcCell.X, NpcCell.Y + 4), run: false));
+        Walk(scene, () => Cell(scene).Y == NpcCell.Y + 2);
+        var rebuilt = scene.Rebuild().Movers.Of(scene.Npc)!;
+        Assert.AreEqual(((18, 0), true), (rebuilt.Rest, rebuilt.Carrying));
+    }
+
     // ARC-RENDER-5384 (ledger WO9): a push keeps the offset, its collision drops it.
     [TestMethod]
     public void A_blocked_push_puts_the_npc_on_its_tiles_centre()

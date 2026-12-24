@@ -240,6 +240,25 @@ public sealed class AreaCompanionTests
         Assert.AreEqual((0, 0), AreaCompanionGroup.OffsetOf(companion));
         Assert.AreEqual((AreaGridSession.ChartOriginX + 6L, AreaGridSession.ChartOriginY + 1L, 0, 0), group.StandOf(companion.Key, companion.MapOffset));
 
+        // Steps the AI host gives one by one: the body rests between them, but the walk goes on; a turn or its end drops the offset.
+        var goesOn = true; group.WalkGoesOn = _ => goesOn;
+        var time = 16;
+        void Give(CellCoord to) { Assert.IsTrue(group.StepTo(companion.Entity, to, false)); for (var i = 0; i < 8; i++) group.Drive(session, pc.State, SimulationTime.At(++time, 4)); Assert.AreEqual(to, companion.Grid.State.CommittedCell); }
+        companion.Rest = companion.MapOffset;
+        Give(new(7, 1)); Give(new(8, 1));
+        Assert.AreEqual((-6, -4), companion.Rest, "two straight steps");
+        goesOn = false; group.Drive(session, pc.State, SimulationTime.At(++time, 4));
+        Assert.AreEqual((0, 0), companion.Rest, "the walk is over");
+        companion.Rest = companion.MapOffset; goesOn = true;
+        Give(new(7, 1)); Assert.AreEqual((-6, -4), companion.Rest); Give(new(8, 1));
+        Assert.AreEqual((0, 0), companion.Rest, "a turn");
+
+        // A push keeps it (WO9).
+        companion.Rest = companion.MapOffset;
+        Assert.IsTrue(new AreaAiFollowers(group, () => group, AreaChart.Exterior).Push(companion.Entity, new((int)AreaGridSession.ChartOriginX + 6, (int)AreaGridSession.ChartOriginY + 1)));
+        Assert.AreEqual((new CellCoord(6, 1), (-6, -4)), (companion.Grid.State.CommittedCell, companion.Rest));
+        companion.Rest = (0, 0);
+
         // Saved with its place.
         Assert.AreEqual(GameSessionFailure.None, group.Record(session));
         Assert.AreEqual((0, 0), session.QueryNpcOffset(companion.Entity));

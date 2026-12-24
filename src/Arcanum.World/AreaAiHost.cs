@@ -252,6 +252,8 @@ public interface IAreaAiFollowers
     /// <summary>ARC-DEV-105 (MIG9 S5): moves the companion onto the world cell <paramref name="cell"/> at once (the follower catch-up, 0x4AD4D0);
     /// false when it is not here or its walk refuses the cell. A follower source without the move refuses it.</summary>
     bool Jump(string entity, CellCoord cell) => false;
+    /// <summary>ARC-RENDER-5384: moves the companion as <see cref="Jump"/> does for a push, which keeps its pixel offset (0x42FA50, ledger WO9).</summary>
+    bool Push(string entity, CellCoord cell) => Jump(entity, cell);
     /// <summary>ARC-RENDER-5384: writes the companion's pixel offset 0, 0 (<see cref="IAiGoalWorld.CentreOnTile"/>).</summary>
     void Centre(string entity) { }
     /// <summary>ARC-RENDER-5384: the companion's pixel offset and facing, for the planner's forced first step; null for one that is not here.</summary>
@@ -530,6 +532,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             }
             // ARC-RENDER-5384: the pixel offset recorded with the place. A place without one (a save from before schema 113) off the map data's cell is taken as walked or placed there (0, 0), on that cell as only turned.
             Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, place.World, place.Facing, npc.MapOffset, keepOffset: place.World == npc.Origin, rest: place.Offset);
+            // A walk saved under way goes on from here: its next turn or its end drops the offset.
+            if (RunsOf(npc.Entity).Any(run => !run.Done && run.Frames.Any(f => !f.Path.IsDefaultOrEmpty && f.Path.Contains(place.World)))) Movers.CarryOn(npc.Entity);
         }
     }
 
@@ -558,6 +562,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         foreach (var id in Movers.Settle(_nowMs, WalksOn)) RecordPlace(id);
     }
 
+    /// <summary>ARC-RENDER-5384: whether the critter's walk has steps left to give (a live run with an unfinished path), so a companion that came to rest between two of them is still walking.</summary>
+    public bool WalkGoesOn(string id) => RunsOf(id).Any(run => !run.Done && run.Frames.Any(f => !f.Path.IsDefaultOrEmpty && f.PathIndex < f.Path.Length));
+
     /// <inheritdoc />
     public void CentreOnTile(string id)
     {
@@ -568,7 +575,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // The pixel offset and the facing the planner of goals 3, 4 and 68 reads (0x426560); null for a critter on its tile's centre and for the hero.
     private NeighborDirection? OffCentreFacing(string id)
     {
-        if (_followers.ContainsKey(id)) return _scene.Followers?.Stance(id) is { } stance && stance.Offset != (0, 0) ? stance.Facing : null;
+        if (_followers.ContainsKey(id)) return _scene.Followers?.Stance(id) is { } stance && stance.Offset != (0, 0)
+            // Its body may still be on its way to the end of a walk whose steps are all given: that end zeroes the offset.
+            && !RunsOf(id).Any(run => run.Frames.Any(f => !f.Path.IsDefaultOrEmpty && f.PathIndex >= f.Path.Length)) ? stance.Facing : null;
         if (!_npcs.TryGetValue(id, out var npc)) return null;
         return Movers.Of(id) is { } mover ? mover.Rest != (0, 0) ? mover.Facing : null : npc.MapOffset != (0, 0) ? npc.MapFacing : null;
     }
@@ -1950,7 +1959,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // run's end nodes free what its starter took (a cast's magic run).
         // Only the proposed run's end nodes run: the kept run's attack animation (a priority-4 goal's run can have one) is not the proposed run's.
         Trace(npc).Perform += $" not in the table: {started.Failure} {started.Outcome}";
-        AiExecutorRules.EndRun(run, this);
+        // ARC-RENDER-5384: the original runs no end node of a run that never started, so its pixel offsets stay (the flag keeps only that write out).
+        AiExecutorRules.EndRun(run, this, killed: true);
         FreeUnbegunCasts(run, queuedOnly: false);
         // ARC-AI-1315 (TS4): the attack starter's own run start failing (0x44D520) ends in the step apart as its other refusals do.
         if (run.Bottom.Goal == GoalType.Attack) AiTileSharerRules.StepApart(this, npc);
@@ -2250,7 +2260,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var foreign = line?.Blocker is { } blocker && !ReferenceEquals(blocker, targetRow);
         return new(AttackerInactive: !Active(id), TargetGone: Gone(target), TargetDead: DeadCritter(target), ForeignBlocker: foreign,
             // ARC-AI-3997: the attack-possible test's path (0x4294F0 through 0x426560) asks the flag builder for the flag 0x10, unlike the approach.
-            NoPathToTarget: foreign && PlanPath(id, new AiPathRequest(AiPathKind.Attack, target, null, 1, false, false), touch: false, asksPassing: true) is null);
+            NoPathToTarget: foreign && PlanPath(id, new AiPathRequest(AiPathKind.Attack, target, null, 1, false, false) { FacingFirst = true }, touch: false, asksPassing: true) is null);
     }
 
     public AiReachFacts Reach(string id, string target)
@@ -2610,7 +2620,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         {
             // ARC-DEV-298 (B25, GR12): a pushed companion is a PC-side NPC that moved onto the tile, so the tile's script runs for it as for a step (TG2, TR3); its
             // catch-up to the leader (MoveToLeader) and its route relocation (RelocateFollower) tell their own cell (ARC-DEV-328); its steps are the companion drive's.
-            if (!_followers.ContainsKey(id) || _scene.Followers?.Jump(id, tile) != true) return false;
+            if (!_followers.ContainsKey(id) || _scene.Followers?.Push(id, tile) != true) return false;
             _notices.Add(new(AreaAiNoticeKind.Entered, id, null) { Cell = tile });
             return true;
         }
