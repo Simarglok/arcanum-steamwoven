@@ -189,6 +189,31 @@ public partial class ViewerToolsApp
             Require(caster.TakeDamageSteps().Count == 0, "the tick took the damage steps");
             GD.Print($"ARC-DEV-296 floaters spell-damage npc={entity} lines={string.Join("|", spellLines.Select(l => l.Text))}");
 
+            // ARC-MAGIC-5528 (0x42FA50, ledger KC6): the collision damage of a knockback floats its number over the pushed NPC the same way.
+            _aiForSmoke = true;
+            try
+            {
+                AreaAiHost? built = null;
+                for (long until = 0; (built = AreaAiHostNow()) is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (built is { } ai && ReferenceEquals(ai.Session, session) && ai.CanBePushed(entity) && session.QueryLife(combat!.Target).View?.Status is { IsDead: false })
+                {
+                    layer.Field.Clear(); layer.Redraw();
+                    if (!string.IsNullOrWhiteSpace(capture)) _hud!.Visible = false;
+                    await Capture("bump-before");
+                    ai.PushBump(entity, 2);
+                    TickCasterDamage();
+                    var bumpLines = layer.Field.Lines(entity).ToArray();
+                    Require(bumpLines.Length > 0 && bumpLines.All(l => l.Color == FloaterColor.White) && bumpLines[0].Text.Contains(texts.Text(CombatFloaters.HitPointsLine), StringComparison.Ordinal)
+                        && layer.Field.Lines(HeroFloater).Count == 0, "the bump's damage line in white over the pushed NPC only: " + string.Join("|", bumpLines.Select(l => $"{l.Color}:{l.Text}")));
+                    for (var step = 0; step < 8; step++) layer.Field.Advance(300_000 + step * FloaterRules.StepMs, FloaterRules.DefaultSpeed);
+                    layer.Redraw();
+                    await Capture("bump-after");
+                    GD.Print($"ARC-MAGIC-5528 floaters bump-damage npc={entity} lines={string.Join("|", bumpLines.Select(l => l.Text))}");
+                }
+                else GD.Print("ARC-MAGIC-5528 floaters bump-damage NONE (no AI host that runs the NPC)");
+            }
+            finally { _hud!.Visible = true; _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null; }
+
             // ARC-COMBAT-1138 (CH12, CH13): the same script damage on a door, window, container or scenery floats "HP n" in white over the object (n = what it lost after the
             // material). NONE when the map has no such object with enough hit points to take the hit without breaking.
             // The first object whose line stands on screen is taken, so the capture shows it; else any one.
