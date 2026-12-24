@@ -142,6 +142,9 @@ public sealed class RuleModeTests
         Assert.IsFalse(GameRules.Steamwoven.Interface.WideWordBlanksWrittenText);
         Assert.IsTrue(GameRules.Original.Interface.HotkeyLampNeverLit);
         Assert.IsFalse(GameRules.Steamwoven.Interface.HotkeyLampNeverLit);
+        // ARC-MAGIC-5564: the original refuses a cast for too few action points without a word; the line is a Steamwoven addition.
+        Assert.IsTrue(GameRules.Original.Interface.CastActionPointRefusalSilent);
+        Assert.IsFalse(GameRules.Steamwoven.Interface.CastActionPointRefusalSilent);
         // ARC-UI-2268: the dialog window's look (reply band, no diagnostic chrome, bars stay drawn) is one in both settings: no rule switch is left for it.
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => GameRules.For((RuleMode)7));
     }

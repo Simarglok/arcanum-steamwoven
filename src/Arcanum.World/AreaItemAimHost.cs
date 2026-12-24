@@ -48,6 +48,8 @@ public interface IItemAimLive
     bool ShiftHeld { get; }
     (bool Dead, bool Unconscious) HeroDown { get; }
     void Notice(string text);
+    /// <summary>ARC-MAGIC-5564: an item's spell was refused for too few action points (at the cursor's opener or at the use's own cast): the host posts <see cref="AreaSpellCasting.ActionPointRefusal"/>.</summary>
+    void ShortOfActionPoints(int spell);
     /// <summary>The hint line of a refused pick (the spell message of the reason is posted); the text, or null for no message.</summary>
     string? PostNoTarget(int message);
 
@@ -146,7 +148,11 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         switch (decision)
         {
             case AreaItemAimBegin.Nothing: Notice($"{name}: nothing happens (the hero cannot act)"); return;
-            case AreaItemAimBegin.NoActionPoints: Notice($"{name}: not enough action points"); return;
+            case AreaItemAimBegin.NoActionPoints:
+                Notice($"{name}: not enough action points");
+                // ARC-MAGIC-5564: the item's spell is a cast; a healing kit or a trap device has none.
+                if (spell is { } cast) live.ShortOfActionPoints(cast);
+                return;
             case AreaItemAimBegin.InventoryTarget:
                 // ARC-MAGIC-1128 (IA4): the inventory bit pushes mode 16 over the inventory window, which stays and picks the item (the window's press, IW44).
                 if (!live.OpenCursor(overInventory: true))
@@ -477,9 +483,19 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         public void UseItemMagicOnTile(string user, string item, SpellLocation tile)
         {
             if (Live.ItemTileUse is not { } triggers) { Message = "not used: the item's magic needs the map's cast host"; Aborted = true; return; }
+            var slotZero = SlotZero(item);
             var used = triggers.UseItemOnTile(item, tile);
+            TellRefusal(used, slotZero);
             Live.Log($"ARC-DEV-365 use-magic-tile item={item} outcome={used.Outcome} cast={used.Cast} spent={used.Spent}");
             if (used.Outcome != SessionItemUseOutcome.Used) { Message = $"not used: {used.Outcome}"; Aborted = true; }
+        }
+
+        // ARC-MAGIC-5564: the use plays its casting goals at once, outside the hero's casting goal, so their refusal is told here. The slot-0 spell is read before the use, which may spend the item.
+        private int? SlotZero(string item) => Live.ItemSpells(item) is { Spells.Count: > 0 } spells ? spells.Spells[0] : null;
+
+        private void TellRefusal(SessionItemUseResult used, int? slotZero)
+        {
+            if (AreaSpellCasting.ShortSpellOfUse(used, slotZero) is { } spell) Live.ShortOfActionPoints(spell);
         }
 
         public void ReadWritten(string user, string item) => After = () => Live.ReadItem(item, facts.UseScript);
@@ -496,7 +512,9 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         public void UseItemMagic(string user, string item, string? target)
         {
             if (Live.ItemTriggers is not SessionItemTriggers triggers) { Message = "not used: the item's magic needs the map's cast host"; Aborted = true; return; }
+            var slotZero = SlotZero(item);
             var used = triggers.UseItem(item, target);
+            TellRefusal(used, slotZero);
             Live.Log($"ARC-UI-025 use-magic item={item} outcome={used.Outcome} cast={used.Cast} spent={used.Spent}");
             if (used.Outcome != SessionItemUseOutcome.Used) { Message = $"not used: {used.Outcome}"; Aborted = true; }
         }
