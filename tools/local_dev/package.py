@@ -23,7 +23,8 @@ the native smoke starts the exported app; while it is on, the app is not started
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+import json
 import os
 from pathlib import Path
 import re
@@ -74,6 +75,11 @@ ICON_SETTING = f'config/icon.{FEATURE}="res://{PROJECT_ICON}"'
 # ARC-DEV-3379: the profiling package's own app name and user folder (the same words) and the page installed beside it.
 PROFILING_NAME = "Arcanum Steamwoven Profiling"
 PROFILING_INSTRUCTION = Path("docs/workflow/mac-performance-monitoring.md")
+# ARC-DEV-3856: a candidate build (--candidate FOLDER) keeps everything it writes out of the player's places: this user folder,
+# the map cache in the work folder (the client's own default is the player's folder whatever its user folder is), no kit bake.
+CANDIDATE_USER_FOLDER = "Arcanum Steamwoven Candidate"
+MAP_CACHE_VARIABLE = "ARC_MAP_CACHE_DIR"
+CANDIDATE_NOTE = f"candidate build for a check, not the player's: its user folder is {CANDIDATE_USER_FOLDER}"
 DEBUG_ENTITLEMENT = "com.apple.security.get-task-allow"
 # The game's own answer to --native-smoke: a start check of the launcher and the main menu (TerrainViewerStartCheck.cs).
 SMOKE_PASS = ("ARC-DEV-4710 start check launcher PASS", "ARC-DEV-4710 start check main menu PASS")
@@ -100,6 +106,7 @@ class Platform:
     user_folder: str = USER_FOLDER
     instruction: Path = INSTRUCTION
     profiling: bool = False
+    candidate: bool = False
 
     def export_target(self, product: Path) -> Path:
         """The path given to the export: the bundle on macOS, the .exe (beside it the .pck and data folder) on Windows."""
@@ -114,6 +121,9 @@ PLATFORMS = {
 PROFILING = Platform("mac", "macOS profiling", "macos-profiling", f"{PROFILING_NAME}.app", f"Contents/MacOS/{PROFILING_NAME}",
                      f"{PROFILING_NAME}.app", export="--export-debug", user_folder=PROFILING_NAME,
                      instruction=PROFILING_INSTRUCTION, profiling=True)
+# The architectures whose .NET data folder each product must hold: data_*_<name>.
+DATA_FOLDERS = {"mac": ("macos_arm64", "macos_x86_64"), "win": ("windows_x86_64",)}
+RUNTIME = "Microsoft.NETCore.App"
 WINDOWS_ASSEMBLIES = ("Arcanum.TerrainViewer.dll", "GodotSharp.dll", "coreclr.dll", "hostfxr.dll")
 
 
@@ -212,20 +222,27 @@ def check_export_log(text: str, environment: dict[str, str], version: str) -> No
         raise PackageError(f"the export did not use the pinned SDK {version} at {dotnet_root(environment)}")
 
 
-def rename_for_profiling(source: Path) -> None:
-    """The profiling package's own app name and user folder, written into the extracted project.godot (not the checkout's):
-    both presets share the package feature, so the game behaves as the player's; only these two settings differ."""
+def rename_project(source: Path, names: Sequence[tuple[str, str, str]], what: str) -> None:
+    """Gives the build of `what` its own names: each (setting, the player's value, the new value) is rewritten in the
+    extracted project.godot (not the checkout's)."""
     project = source / PROJECT / "project.godot"
     try:
         text = project.read_text(encoding="utf-8")
     except OSError as error:
         raise PackageError(f"the commit has no readable {PROJECT / 'project.godot'}") from error
-    for setting, name in (("config/name", PLAYER_NAME), ("config/custom_user_dir_name", USER_FOLDER)):
+    for setting, name, own in names:
         line = f'{setting}.{FEATURE}="{name}"\n'
         if text.count(line) != 1:
-            raise PackageError(f"project.godot does not set {line.strip()} exactly once: the profiling package cannot take its own name")
-        text = text.replace(line, f'{setting}.{FEATURE}="{PROFILING_NAME}"\n')
+            raise PackageError(f"project.godot does not set {line.strip()} exactly once: the {what} package cannot take its own name")
+        text = text.replace(line, f'{setting}.{FEATURE}="{own}"\n')
     project.write_text(text, encoding="utf-8")
+
+
+def rename_for_profiling(source: Path) -> None:
+    """The profiling package's own app name and user folder: both presets share the package feature, so the game behaves as the
+    player's; only these two settings differ."""
+    rename_project(source, (("config/name", PLAYER_NAME, PROFILING_NAME), ("config/custom_user_dir_name", USER_FOLDER, PROFILING_NAME)),
+                   "profiling")
 
 
 def place_app_icon(source: Path) -> None:
@@ -324,6 +341,38 @@ def check_windows(product: Path) -> None:
     missing = [name for name in WINDOWS_ASSEMBLIES if not any(data[0].rglob(name))]
     if missing:
         raise PackageError(f"{data[0].name} lacks {', '.join(missing)}")
+
+
+def check_runtime(platform: Platform, product: Path, version: str) -> str:
+    """ARC-DEV-3856: the .NET runtime inside the export, for BUILD.txt. Every architecture's data folder holds the same runtime, of the
+    major version of the pinned SDK `version`, and every file its own deps.json lists, so a build that cannot start here
+    (Windows) is known to carry a complete runtime."""
+    found: dict[str, str] = {}
+    for name in DATA_FOLDERS[platform.key]:
+        folders = [path for path in product.rglob(f"data_*_{name}") if path.is_dir()]
+        if len(folders) != 1:
+            raise PackageError(f"the export has {len(folders)} .NET data folders data_*_{name}, not one")
+        data = folders[0]
+        try:
+            options = json.loads((data / "Arcanum.TerrainViewer.runtimeconfig.json").read_text(encoding="utf-8"))["runtimeOptions"]
+            runtime = [row["version"] for row in options["includedFrameworks"] if row["name"] == RUNTIME]
+            targets = json.loads((data / "Arcanum.TerrainViewer.deps.json").read_text(encoding="utf-8"))["targets"]
+            packs = {library.split("/", 1)[1]: rows for target in targets.values() for library, rows in target.items()
+                     if library.startswith(f"runtimepack.{RUNTIME}.Runtime.")}
+            files = [Path(file).name for target in targets.values() for rows in target.values()
+                     for kind in ("runtime", "native") for file in rows.get(kind, {})]
+        except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
+            raise PackageError(f"{data.name} does not say which .NET runtime it holds: {error!r}") from error
+        if len(runtime) != 1 or list(packs) != runtime or not packs[runtime[0]].get("native"):
+            raise PackageError(f"{data.name} is not self-contained: runtime {runtime}, runtime pack {list(packs)}")
+        missing = sorted({file for file in files if not (data / file).is_file()})
+        if missing:
+            raise PackageError(f"{data.name} lacks {len(missing)} files of its deps.json: {', '.join(missing[:5])}")
+        found[name] = runtime[0]
+    versions = set(found.values())
+    if len(versions) != 1 or next(iter(versions)).split(".")[0] != version.split(".")[0]:
+        raise PackageError(f"the export holds .NET {found}, not one runtime of the pinned SDK {version}")
+    return f"runtime .NET {next(iter(versions))} ({', '.join(found)})"
 
 
 def zip_folder(folder: Path, archive: Path) -> None:
@@ -477,9 +526,14 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             if not presets.is_file() or f'name="{platform.preset}"' not in presets.read_text(encoding="utf-8"):
                 raise PackageError(f"{commit[:10]} has no export preset {platform.preset!r}: it is older than the profiling package")
             rename_for_profiling(source)
+        if platform.candidate:
+            rename_project(source, (("config/custom_user_dir_name", USER_FOLDER, platform.user_folder),), "candidate")
         place_app_icon(source)
         place_text_font(source)
-        kit_step(root, source, environment, logs, runner)  # before the build: a missing kit part fails early
+        if platform.candidate:
+            say("kit: a candidate build does not touch the baked sets")
+        else:
+            kit_step(root, source, environment, logs, runner)  # before the build: a missing kit part fails early
         product = work / "out" / platform.product
         platform.export_target(product).parent.mkdir(parents=True)  # Godot refuses a Windows export path whose folder is missing
         for name, command in steps(platform, source, product, environment):
@@ -491,6 +545,8 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             check_windows(product)
         elif not os.access(executable, os.X_OK):
             raise PackageError(f"the export has no executable {platform.executable}")
+        runtime = check_runtime(platform, product, version)
+        say(runtime)
         if platform.key == "mac":
             step("codesign-verify", ["/usr/bin/codesign", "--verify", "--deep", "--strict", "--verbose=2", str(product)],
                  source, environment, logs, runner)
@@ -513,6 +569,8 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             # An automated run keeps its settings and saves in an isolated folder (ViewerStoragePaths); the launcher file is
             # a fresh one, so the launcher detects the game folder as a player's first start would.
             smoke_environment = dict(environment, LAUNCHER_SETTINGS_TEST_PATH=str(work / "launcher.cfg"))
+            if platform.candidate:
+                smoke_environment[MAP_CACHE_VARIABLE] = str(work / "map-cache")
             # ARC-DEV-4053: the build before it may have taken minutes; the app is not started beside a game of the owner.
             reason = owner_playing() if hold_while_playing else None
             if reason is not None:
@@ -537,7 +595,8 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             zip_folder(product, built)
             product = built
         try:
-            notes = (["profiling debug export with get-task-allow: for this Mac's own measurements, never distributed"]
+            notes = [runtime, *([CANDIDATE_NOTE] if platform.candidate else [])]
+            notes += (["profiling debug export with get-task-allow: for this Mac's own measurements, never distributed"]
                      if platform.profiling else [])
             installed = install(product, output / platform.folder, commit, date, smoked, source / platform.instruction, map_smoke, notes,
                                 owner_playing if hold_while_playing else None)
@@ -554,6 +613,15 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
 
 def main_checkout(root: Path = ROOT) -> Path:
     return Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")).parent
+
+
+def candidate_output(folder: Path, root: Path) -> Path:
+    """The folder a candidate build is installed into: a caller's own, never the main checkout's artifacts nor a folder around them."""
+    output, artifacts = folder.expanduser().resolve(), (root / "artifacts").resolve()
+    inside = any(path.exists() and artifacts.exists() and path.samefile(artifacts) for path in (output, *output.parents))  # another letter case too
+    if inside or output == artifacts or artifacts in output.parents or output in artifacts.parents:
+        raise PackageError(f"--candidate {output} is, holds or is inside {artifacts}, the player's builds; name a scratch folder")
+    return output
 
 
 def built_commit(folder: Path) -> str | None:
@@ -600,6 +668,10 @@ PROFILING_HELP = ("mac only (ARC-DEV-3379): the profiling package for Instrument
                   "with get-task-allow under its own name and user folder, into packages/macos-profiling; never distribute it")
 
 
+CANDIDATE_HELP = ("ARC-DEV-3856: a build for a check: everything goes into this scratch folder, never into artifacts/, and the app uses its own user "
+                  f"folder '{CANDIDATE_USER_FOLDER}'; holds while the owner plays")
+
+
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(prog="package", description="Build the packaged alpha from a commit of origin/main.")
     result.add_argument("platform", choices=sorted(PLATFORMS))
@@ -609,6 +681,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--no-smoke", action="store_true", help="skip the launcher and main menu smoke on the exported app")
     result.add_argument("--keep-work", action="store_true", help="keep the temporary source and export folder")
     result.add_argument("--output", type=Path, help="default: artifacts/packages in the main checkout")
+    result.add_argument("--candidate", type=Path, metavar="FOLDER", help=CANDIDATE_HELP)
     result.add_argument("--map-smoke", default=MAP_SMOKE_NOT_RUN, metavar="TEXT",
                         help="the full map smoke chain's result for BUILD.txt's map-smoke line (ARC-DEV-062: ./arcanum daily)")
     result.add_argument("--hold-while-playing", action="store_true", help="replace nothing while the owner plays, and exit "
@@ -621,6 +694,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = command.parse_args(argv)
     if args.profiling and args.platform != "mac":
         command.error("--profiling is for mac only")
+    if args.candidate and (args.profiling or args.output):
+        command.error("--candidate goes with neither --profiling nor --output")
 
     def stopped(number: int, _frame: object) -> None:
         raise PackageError(f"stopped by signal {number}")
@@ -630,8 +705,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         root = main_checkout()
         output = args.output or root / "artifacts" / "packages"
-        package(PROFILING if args.profiling else PLATFORMS[args.platform], root=root, output=output, ref=args.ref, fetch=not args.no_fetch,
-                smoke=not args.no_smoke, keep_work=args.keep_work, map_smoke=args.map_smoke, hold_while_playing=args.hold_while_playing)
+        platform = PROFILING if args.profiling else PLATFORMS[args.platform]
+        if args.candidate:
+            output = candidate_output(args.candidate, root)
+            platform = replace(platform, user_folder=CANDIDATE_USER_FOLDER, candidate=True)
+        package(platform, root=root, output=output, ref=args.ref, fetch=not args.no_fetch,
+                smoke=not args.no_smoke, keep_work=args.keep_work, map_smoke=args.map_smoke, hold_while_playing=args.hold_while_playing or args.candidate is not None)
     except PackageHeld as held:
         print(f"package: HELD {held}", file=sys.stderr)
         return HELD_EXIT

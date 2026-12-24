@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import plistlib
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import package, run_queue, sdk, smoke
+from tools.local_dev import daily, package, run_queue, sdk, smoke
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -76,6 +77,19 @@ class SdkFolderTests(unittest.TestCase):
         self.assertIn(f"DOTNET_ROOT={folder}", command)
         for version, name in (("8.0.425", "dotnet"), ("10.0.405", "dotnet10")):  # the packaged commit's pin, not this checkout's
             self.assertEqual(package.build_environment(self.environment, "c", "d", version)["DOTNET_ROOT"], str(self.share / name))
+
+    def test_the_nightly_agent_finds_the_pinned_sdk(self) -> None:  # ARC-DEV-3856: launchd gives it HOME and PATH, no DOTNET_ROOT
+        version = sdk.pinned_version(REPO)
+        self.install("dotnet", "8.0.425")
+        mine = self.install(sdk.standard_folder(version, self.environment).name, version)
+        given = plistlib.loads(daily.launchd_plist(REPO, {"PATH": "/opt/homebrew/bin:/usr/bin:/bin"}))["EnvironmentVariables"]
+        self.assertEqual(sorted(given), ["HOME", "PATH"])
+        environment = daily.checks_environment({**given, "HOME": str(self.home)})
+        self.assertEqual(sdk.require(environment), mine)
+        self.assertEqual(package.build_environment(environment, "c", "d", version)["DOTNET_ROOT"], str(mine))
+        self.assertIsNone(run_queue.missing_sdk(["dotnet", "build"], environment))
+        self.assertTrue(run_queue.put_sdk_first(environment))
+        self.assertEqual((environment["DOTNET_ROOT"], environment["PATH"].split(":")[0]), (str(mine), str(mine)))
 
     def test_the_queue_refuses_a_dotnet_or_godot_command_without_the_sdk(self) -> None:
         for command in (["dotnet", "build"], ["sh", "-c", "dotnet test"], [str(package.GODOT), "--path", "x"]):

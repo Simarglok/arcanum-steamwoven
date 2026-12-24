@@ -207,18 +207,23 @@ def package_build(args: argparse.Namespace) -> int:
     if args.profiling and args.platform != "mac":
         print("package: --profiling is for mac only", file=sys.stderr)
         return 2
+    if args.candidate and args.profiling:
+        print("package: --candidate does not go with --profiling", file=sys.stderr)
+        return 2
     command = [sys.executable, "-B", str(ROOT / "tools" / "local_dev" / "package.py"), args.platform, "--ref", args.ref,
                *(["--profiling"] if args.profiling else []),
                *(["--no-fetch"] if args.no_fetch else []), *(["--no-smoke"] if args.no_smoke else []),
                *(["--keep-work"] if args.keep_work else []), *(["--map-smoke", args.map_smoke] if args.map_smoke else []),
+               *(["--candidate", str(args.candidate.expanduser().resolve())] if args.candidate else []),
                *(["--hold-while-playing"] if args.hold_while_playing else [])]
     # ARC-DEV-400: a package build takes the queue's front like the owner's viewer launches (after the runs already holding
     # a place): its turn by arrival time plus 3 of its estimates let the smokes of the lanes pass it for ever.
-    label = f"package {args.platform}" + (" profiling" if args.profiling else "")
+    # A candidate build is a lane's check: it waits its turn.
+    label = f"package {args.platform}" + (" profiling" if args.profiling else " candidate" if args.candidate else "")
     code = run_queue.run("export", command, label=label, quiet=not args.verbose,
-                         priority=run_queue.FRONT)
+                         priority=run_queue.NORMAL if args.candidate else run_queue.FRONT)
     # ARC-DEV-3478: said here, not by the builder, whose output a quiet run keeps in its log.
-    if code == 0 and not args.profiling:
+    if code == 0 and not args.profiling and not args.candidate:
         warning = package.stale_profiling_after(ROOT, package.PLATFORMS[args.platform])
         if warning:
             print(f"package: {warning}", flush=True)
@@ -592,6 +597,7 @@ def parser() -> argparse.ArgumentParser:
     command.add_argument("--profiling", action="store_true", help="mac only: the local profiling package for Instruments and the "
                          "Godot remote debugger (debug export with get-task-allow, own name and user folder, "
                          "artifacts/packages/macos-profiling; never distribute it; ARC-DEV-3379)")
+    command.add_argument("--candidate", type=Path, metavar="FOLDER", help=package.CANDIDATE_HELP)
     command.add_argument("--no-fetch", action="store_true", help="do not fetch origin main first")
     command.add_argument("--no-smoke", action="store_true", help="skip the launcher and main menu smoke on the exported app")
     command.add_argument("--keep-work", action="store_true", help="keep the temporary source and export folder for a look")
