@@ -193,6 +193,23 @@ public partial class ViewerToolsApp
                     Require(calm.Provenance.StartsWith($"hero monster body species{body.Species} "), "the provenance names the monster body: " + calm.Provenance);
                     Require(_readyActor is { } calmFrame && calmFrame.TextureKey.Selector >> 28 == 12 && _cache.TryGet(calmFrame.TextureKey, out _), "the drawn frame is the elemental's and uploaded");
 
+                    // ARC-COMBAT-5562: the air elemental's stunned ART (over 1 MiB) is read, so a stun of a hero in Body of Air plays that body's own animation 23.
+                    if (body.Species == 28)
+                    {
+                        await Shot("hero-air");
+                        var stun = session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new Arcanum.Simulation.Combat.LifeDamage { Effects = Arcanum.Simulation.Combat.CriticalHitEffects.Stun });
+                        Require(stun.Outcome?.Events.HasFlag(Arcanum.Simulation.Combat.LifeEvents.Stunned) == true, $"the stun landed on the hero in Body of Air: {stun.Disposition} {stun.Failure}");
+                        // frames: each iteration steps the synthetic world clock
+                        for (var i = 0; i < 40 && _worldActor.DownPose is not { Action: ActorDiagnosticAction.Stunned, Frame: >= 8 }; i++) await Settle(1);
+                        var stunnedPose = _worldActor.DownPose; var stunnedKey = _readyActor?.TextureKey;
+                        await Shot("hero-air-stunned");
+                        Require(stunnedPose is { Action: ActorDiagnosticAction.Stunned } && calm.Stunned is { } own && (own.Selector >> 6 & 31) == 23 && stunnedKey?.Selector == own.Selector && _cache.TryGet(stunnedKey.Value, out _),
+                            $"the hero in Body of Air is drawn with that body's stunned ART: pose {stunnedPose} key {stunnedKey}");
+                        GD.Print($"ARC-COMBAT-5562 trait-body hero-air stunned frame={stunnedKey!.Value.Frame}/{calm.Stunned.FramesPerGroup} selector=0x{calm.Stunned.Selector:X8} keys={_heroBodies[WantedHeroBody()].Textures.Count}");
+                        HeroRunsHost()?.LoseAll("SMOKE_STUN_CUT");
+                        await Until(() => session.QueryHeroLife()?.Status.IsActive == true && _worldActor.DownPose is null, "the cut stun's end stands the hero");
+                    }
+
                     // Combat mode: the weapon part 1, the attack ART of its own (a stand-in would play the stand pose), the fire elemental's low attack.
                     if (!HeroInCombatMode) ToggleCombatMode();
                     await Until(() => HeroInCombatMode && WantedHeroBody() is { Weapon: 1 } armedBody && _heroBodies.TryGetValue(armedBody, out var armedLoad) && ReferenceEquals(armedLoad.Profile, _worldActor.Profile) && ReferenceEquals(_readyActorPlan?.Profile, _worldActor.Profile),

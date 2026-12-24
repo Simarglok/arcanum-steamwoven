@@ -170,7 +170,7 @@ decoded; the viewer sets both from the hero's worn body armour (`HeroBody.Wearin
 `HeroBodyArt.Load` reads the body's five ARTs (stand, walk, run, vault, unarmed attack: the `HumanFixedArea` selectors with the
 body, armour and palette bits) by name from the actor archive (resource 1), checks 8 groups and the palette, takes frames, rate and action frame from
 each header and the walk and run strides from the frame offsets of groups 1 and 2 (L7), and decodes the frames the facing table
-reaches (195 keys for every creatable body; caps `MaxKeys` 512 and 16 MiB RGBA). The profile has id `HeroBody` and no metadata
+reaches (195 keys for every creatable body; caps `MaxKeys` 896, which a monster body shares since ARC-COMBAT-5562, and 16 MiB RGBA, 32 MiB for a monster body). The profile has id `HeroBody` and no metadata
 commitment: the archive identity is authenticated by the map load. The opt-in test reads the human woman by name and gets the
 pinned `HumanFixedArea` back (ordinals, selectors, frames, rates, strides and its 1,705,144 RGBA bytes).
 
