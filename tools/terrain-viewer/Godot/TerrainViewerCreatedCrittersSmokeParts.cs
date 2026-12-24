@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
 using Arcanum.Data.Objects;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
 using Arcanum.Session;
 using Arcanum.World;
@@ -183,6 +184,7 @@ public partial class ViewerToolsApp
             Require(session.DestroyCreatedObject(session.Version, made.Entity).Disposition == GameSessionDisposition.Changed, "the released critter is destroyed");
             await Settle(6);
             Require(AreaAiHostNow() is { } standing && !standing.Knows(made.Entity) && !standing.RunCompanions.Contains(made.Entity) && standing.Scene.Npcs.All(n => n.Entity != made.Entity), "the standing AI host dropped it");
+            await CreatedCritterArrowAsync(session, new(hero.Cell.X, hero.Cell.Y), read, () => Settle(6), Require);
             GD.Print("ARC-DEV-370 native-smoke created-critter PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Prototype = found.Number, Art = $"0x{found.Art:X8}" }));
         }
         finally
@@ -193,6 +195,71 @@ public partial class ViewerToolsApp
             SyncAreaInventory();
             _aiForSmoke = aiBefore;
             if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
+        }
+    }
+
+    // ARC-MAGIC-5631 (0x4B39B0, 0x4B24F0; ledger PF1, PF2): the arrow of a created critter at the hero is launched and drawn as a map NPC's. The archer is the first critter prototype whose own generated inventory gives it a
+    // weapon with a projectile art; its attack step is asked of the AI host. ARC_AREA_CREATED_CRITTER_CAPTURE=PREFIX saves the window as PREFIX-flight.png with the arrow on its way.
+    private async Task CreatedCritterArrowAsync(GameSessionOwner session, CellCoord hero, Func<int, Arcanum.Data.Characters.PrototypeFile> read, Func<Task> settle, Action<bool, string> require)
+    {
+        var map = new SessionMapId(CurrentAreaMap);
+        var cell = new CellCoord(hero.X + 6, hero.Y);
+        var before = session.QueryHeroLife()!.Record.State;
+        SessionCreatedObject? archer = null;
+        try
+        {
+            var tried = 0;
+            foreach (var number in _createdPrototypeNumbers)
+            {
+                if (ObjectSoundReader.ReadPrototype(read, number).Fields is not { } fields || fields.Type != Arcanum.Data.Combat.CombatFieldReader.NpcType) continue;
+                if (session.CreateObject(session.Version, SessionCreatedKind.Critter, number, map, cell).Object is not { } made) continue;
+                archer = made; tried++;
+                AreaAiHostNow();
+                QueueCreatedInventory(made.Entity);
+                for (long until = 0; _createdInventoryPending.Contains(made.Entity) && SmokeWaiting(ref until);)
+                {
+                    ProcessAreaAi();
+                    if (_createdInventoryPending.Contains(made.Entity)) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+                if (_combatHost!.WornItems(session, CurrentAreaMap, made.Entity)?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt is not null) break;
+                session.DestroyCreatedObject(session.Version, made.Entity);
+                archer = null;
+            }
+            if (archer is null) { GD.Print($"ARC-MAGIC-5631 created-critter-arrow NONE (none of {tried} critter prototypes gets a weapon with a projectile art)"); return; }
+            await settle();
+            var launches = Flights.NpcShotLaunches.Count;
+            AreaAiHostNow()!.Hit(archer.Entity, Arcanum.Simulation.Ai.AiSchedulerRules.Pc);
+            var hit = AreaAiHostNow()!.TraceOf(archer.Entity)?.Hit;
+            var arrows = _projectiles.Where(p => p.Shooter is { } by && AreaUseScriptHost.EntityId(by) == archer.Entity).Select(p => p.Shot).ToHashSet();
+            var drawn = _projectileBodies.Count;
+            var hostMs = 40_000_000L;
+            TickAreaClock(hostMs);
+            var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_CREATED_CRITTER_CAPTURE");
+            for (var tick = 0; tick < 400 && (_projectiles.Any(p => arrows.Contains(p.Shot)) || tick < 8); tick++)
+            {
+                TickAreaClock(hostMs += 20);
+                if (tick != 7 || capture is not { Length: > 0 }) continue;
+                await CaptureArrowAsync(capture);
+                capture = null;
+            }
+            require(Flights.NpcShotLaunches.Count > launches && arrows.Count > 0 && drawn > 0, $"the created archer's arrow is launched ({arrows.Count}) and drawn in flight ({drawn}); prototype {archer.Prototype}, the attack: {hit}");
+            require(!session.QueryShotsInFlight().Any(arrows.Contains), "its flight ended");
+            GD.Print($"ARC-MAGIC-5631 created-critter-arrow PASS archer={archer.Entity} prototype={archer.Prototype} tried={tried} from={cell.X},{cell.Y} to={hero.X},{hero.Y} ends={string.Join(",", Flights.Ends.Where(e => arrows.Contains(e.Shot)).Select(e => e.Strike))}");
+        }
+        finally
+        {
+            RestoreHeroForSmoke(session, before);
+            if (archer is not null && session.QueryCreatedObject(archer.Entity) is not null) session.DestroyCreatedObject(session.Version, archer.Entity);
+            await settle();
+        }
+
+        async Task CaptureArrowAsync(string prefix)
+        {
+            _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+            PublishWorldSelection();
+            for (var i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            require(image.SavePng($"{prefix}-flight.png") == Error.Ok, "the flight capture was saved");
         }
     }
 

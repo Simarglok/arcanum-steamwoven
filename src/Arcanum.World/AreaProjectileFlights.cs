@@ -106,11 +106,21 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     private long? _npcShotLaunching;
     private Action? _thrownScriptAfterStrike;
 
+    /// <summary>
+    /// ARC-MAGIC-5631 (ledger PF1, PF2; 0x4B39B0, 0x4B24F0): the row of a flight's shooter, thrower or target by its session entity: the shown map's own, else that of a critter the session created there and has not destroyed
+    /// (it has no map row; <see cref="PressedRow"/>); null for any other entity.
+    /// </summary>
+    public AreaObjectRecord? CritterRow(GameSessionOwner owner, string entity)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(entity);
+        if (live.MapRows is { } map && map.TryGetRow(entity, out var row)) return row;
+        return SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter && live.Combat?.RowKey(live.Map, entity) is { } key ? PressedRow(owner, key) : null;
+    }
+
     public bool AiLaunchShot(string shooter, string target, SessionShot shot, CellCoord from, CellCoord destination)
     {
-        if (live.MapRows is not { } map) return false;
-        var targetRow = HeroRow;
-        if (target != Arcanum.Simulation.Ai.AiSchedulerRules.Pc && !map.TryGetRow(target, out targetRow!)) return false;
+        if (live.Session is not { } owner || (target == Arcanum.Simulation.Ai.AiSchedulerRules.Pc ? HeroRow : CritterRow(owner, target)) is not { } targetRow) return false;
         return AiFlyShot(shooter, target, targetRow, null, shot, from, destination);
     }
 
@@ -129,7 +139,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
 
     private bool AiFlyShot(string shooter, string target, AreaObjectRecord targetRow, AreaObjectAttackTarget? obj, SessionShot shot, CellCoord from, CellCoord destination)
     {
-        if (live.Session is not { } owner || live.MapRows is not { } map || !map.TryGetRow(shooter, out var shooterRow)
+        if (live.Session is not { } owner || CritterRow(owner, shooter) is not { } shooterRow
             || owner.QueryNpcShot(shot) is not { } facts) return false;
         // ARC-COMBAT-2979: a critical miss's shot has the shooter's own tile as its destination.
         if (owner.QueryShotTurnedBack(shot)) destination = from;
@@ -168,12 +178,12 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     /// on a critter on the way ends it there), drawn on the size arc of a thrown item that is no weapon, with the item's own art; it lands where it ends and the item's event (its spell) goes off there.
     /// ARC-COMBAT-1717 (PF1, PF6, PF7, PF10, TW3): a thrown weapon whose check the session decided at the throw (<see cref="GameSessionOwner.QueryNpcShot"/>) flies as the NPC's arrow does: to the struck critter's
     /// tile when it hit (the AI host strikes where the flight meets it, <see cref="AreaAiHost.LandShot"/>), free to the scatter tile when it missed (a stray critter or object on the way takes a forced hit), drawn with the
-    /// item's own art unfaced, not on the size arc (the parent item is a weapon); the item lands where it ends and its event goes off there. False when the thrower has no row on the shown map, the item has no row and
+    /// item's own art unfaced, not on the size arc (the parent item is a weapon); the item lands where it ends and its event goes off there. False when the thrower has no row (<see cref="CritterRow"/>), the item has no row and
     /// is no item the session made (ARC-DEV-315: a made item's art is its prototype's), the struck critter has none, or the flight did not launch (the AI host then lands the item at once, a decided hit striking first).
     /// </summary>
     public bool AiLaunchThrown(string thrower, SessionShot shot, CellCoord from, CellCoord destination)
     {
-        if (live.Session is not { } owner || live.MapRows is not { } map || !map.TryGetRow(thrower, out var row)
+        if (live.Session is not { } owner || live.MapRows is not { } map || CritterRow(owner, thrower) is not { } row
             || owner.QueryThrownShot(shot) is not { } thrown) return false;
         // ARC-COMBAT-2979: a critical miss's throw comes down on the thrower's own tile.
         if (owner.QueryShotTurnedBack(shot)) destination = from;
@@ -196,7 +206,11 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
             ? decided.Value.Target == SessionNpcShotFacts.HeroTarget ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : decided.Value.Target : null;
         var targetless = !hit || aimedId is null;
         var aimed = row;
-        if (aimedId is not null && aimedId != Arcanum.Simulation.Ai.AiSchedulerRules.Pc && !map.TryGetRow(aimedId, out aimed!)) return false;
+        if (aimedId is not null && aimedId != Arcanum.Simulation.Ai.AiSchedulerRules.Pc)
+        {
+            if (CritterRow(owner, aimedId) is not { } aimedRow) return false;
+            aimed = aimedRow;
+        }
         if (aimedId == Arcanum.Simulation.Ai.AiSchedulerRules.Pc) aimed = HeroRow;
         // PF14: the weapon's projectile art is a scenery art faced in the flight's direction (the hero's thrown dagger flies so); without one the item's own art flies as it lies.
         if (weapon && !generic && decided!.Value.ThrownArt is { } missile) art = ProjectileRules.FacedArt(missile, direction) ?? art;
