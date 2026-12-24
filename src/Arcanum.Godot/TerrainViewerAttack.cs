@@ -675,7 +675,7 @@ public partial class TerrainViewerApp
         var weapon = Enum.IsDefined(weaponPart) ? weaponPart : AttackArtWeapon.NoWeapon;
         var rate = RealTimeCombatRules.AttackFramesPerSecond(rateTable, weapon, Math.Clamp(hero.Speed, 1, RealTimeCombatRules.MaxStat),
             art.RawFramesPerSecond);
-        var clip = new AttackClip(art.FramesPerGroup, art.ActionFrame, RealTimeCombatRules.AttackFramePauseMs(rate, hero.WeaponSpeed), weapon);
+        var clip = AttackClip.Of(art.FramesPerGroup, art.ActionFrame, RealTimeCombatRules.AttackFramePauseMs(rate, hero.WeaponSpeed), weapon, _areaSession!.Rules.Combat);
         var sound = replay ? new SessionRollResult(null, GameSessionFailure.None) : _areaSession!.Roll("combat.AttackSound", 1, RealTimeCombatRules.AttackSoundSides);
         var session = (AreaGridSession)_worldActor.Session!;
         var (tx, ty) = LiveWorldCell(goal.Row);
@@ -690,11 +690,7 @@ public partial class TerrainViewerApp
             + $" sound={sound.Roll?.Value.ToString() ?? (replay ? "replay" : sound.Failure.ToString())} aim={goal.Aim?.ToString() ?? "none"}");
         PublishWorldSelection();
         // The goal's swing (the table waits for the action frame, the hit step, then the rest of the animation): the same schedule the player follows.
-        var moments = RealTimeCombatRules.Schedule(clip);
-        var hit = moments.FirstOrDefault(m => m.Kind == AttackUpdateKind.Hit);
-        var end = moments[^1];
-        var actionMs = (int)Math.Max(1, hit.Kind == AttackUpdateKind.Hit ? hit.AtMs : end.AtMs);
-        return new Arcanum.Simulation.Ai.AiAttackSwing(actionMs, (int)Math.Max(1, end.AtMs - actionMs));
+        return Arcanum.Simulation.Ai.AiAttackSwing.Of(clip, RealTimeCombatRules.Schedule(clip));
     }
 
     /// <summary>Per frame, before the actor advances: the attack's guards (a window, the hero's state, combat mode) and its animation's pose. The walk, the hit and the repeat are the goal's.</summary>

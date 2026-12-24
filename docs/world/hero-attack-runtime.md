@@ -498,6 +498,11 @@ swaps the body at the next frame, after a playing attack (its ARTs read once a r
 entry into combat mode with a new weapon decodes its nine ARTs in one frame; each weapon and shield variant keeps its own copy of
 every frame for the run). An armed body whose ARTs do not read is drawn without the shield, then unarmed, logged. The attack clip takes the drawn attack ART's frames, action frame and weapon slot, so the rate follows the weapon
 (`RealTimeCombatRules.AttackFramesPerSecond`); the log line `ARC-COMBAT-005 attack-start` names `weapon=`, `animation=`, `drawn=` and `art=`.
+An attack ART whose action frame lies past its last frame (ARC-COMBAT-5606, [RT13](../research/ledger/combat.md#real-time-combat-arc-combat-004); installed: only the
+elf man's in chain mail with an axe) loads as any other. In Steamwoven its hit comes on the last frame; in the Original setting
+(`ActionFramePastLastNeverHits`) the swing is paid, plays to its end and never hits, for the hero and for NPCs.
+A game loaded during such a swing without a hit does not draw the rest of the swing (`AdoptRestoredAttack` replays only a swing that still
+waits for its hit); the saved wait runs on and nothing is charged twice.
 
 Low attack and throw (ARC-RENDER-039): the hero body also reads its low attack (21, with weapon and shield) and throw (14, without
 them; MA2) when they read (`HeroBodyArt`, `ActorDiagnosticProfile.LowAttack`/`Throw`; a low attack the repair turns into the attack is

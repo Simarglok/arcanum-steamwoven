@@ -1,6 +1,7 @@
 using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Sound;
 using Arcanum.World;
@@ -96,7 +97,7 @@ public static class HeroBodyArt
                 catch (ArtException) when (optional) { continue; }
                 var h = metadata.Header;
                 if (h.PhysicalGroupCount != 8 || h.FramesPerGroup <= 0 || h.FramesPerSecond <= 0 || h.PalettePresenceWords.Count <= palette
-                    || h.PalettePresenceWords[palette] == 0 || (Attacks(action) && (h.ActionFrame < 0 || h.ActionFrame >= h.FramesPerGroup)))
+                    || h.PalettePresenceWords[palette] == 0 || (Attacks(action) && !ActionFrameReads(action, h)))
                 {
                     if (optional) continue;
                     throw Failure(TerrainViewerErrorCode.ActorMetadata, TerrainViewerFailureStage.ActorMetadata);
@@ -244,7 +245,7 @@ public static class HeroBodyArt
                     // PR5: the palette the art id asks for, else palette 0 (the original's lookup reads palette 0's table when the requested one is absent).
                     var palette = Holds(h, body.Palette) ? body.Palette : Holds(h, 0) ? 0 : -1;
                     if (h.PhysicalGroupCount != 8 || h.FramesPerGroup <= 0 || h.FramesPerSecond <= 0 || palette < 0
-                        || (Attacks(action) && real && (h.ActionFrame < 0 || h.ActionFrame >= h.FramesPerGroup))) continue;
+                        || (Attacks(action) && real && !ActionFrameReads(action, h))) continue;
                     var descriptor = new ActorDiagnosticResource(action, real ? selector : own | 0xFu, entries[0].Ordinal, palette, 8, h.FramesPerGroup, h.FramesPerSecond)
                     {
                         Stride = action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? GaitStride.Of(metadata) : null,
@@ -272,6 +273,10 @@ public static class HeroBodyArt
 
     private static bool Attacks(ActorDiagnosticAction action) =>
         action is ActorDiagnosticAction.Attack or ActorDiagnosticAction.LowAttack or ActorDiagnosticAction.Throw;
+
+    // ARC-COMBAT-5606 (RT13): an attack's action frame past the last frame is read as it is (the swing's clip decides by the rule mode); a throw's is still refused (no installed ART has one).
+    private static bool ActionFrameReads(ActorDiagnosticAction action, ArtHeader h) =>
+        h.ActionFrame >= 0 && h.ActionFrame <= RealTimeCombatRules.MaxFrames && (action != ActorDiagnosticAction.Throw || h.ActionFrame < h.FramesPerGroup);
 
     private static DatEntry[] Named(DatArchive resource, string path) =>
         resource.Entries.Where(entry => string.Equals(Name(entry), path, StringComparison.OrdinalIgnoreCase)).ToArray();
