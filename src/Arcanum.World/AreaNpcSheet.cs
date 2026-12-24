@@ -5,6 +5,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Party;
 using Arcanum.Simulation.Skills;
 
 namespace Arcanum.World;
@@ -54,25 +55,35 @@ public static class AreaNpcSheet
         int Stored(int index) => index < stored.Count ? stored[index] : 0;
         var experience = Stored(ExperienceStat);
         var table = session.Experience?.Levels;
-        // ARC-MAGIC-1190 (TF2): the speed line shows Tempus Fugit's change as the combat reads it (the session's written spell flags over the NPC's stored ones).
+        // ARC-COMBAT-5647: the stat lines are the fight's own read (the original has one stat getter, 0x4B0490): the saved sheet under the session's effect list, else the stored one, with every change of a derived stat
+        // (encumbrance's speed), in the NPC's life state now (poison, crippled legs), sector and Tempus Fugit's change. A critter the combat cannot build keeps its sheet under the loaded changes.
+        var fighter = SessionCritterCombat.From(entity, fields).Combat is { } built ? session.Levelled(built) : null;
+        var state = fighter is null ? default : session.QueryLife(fighter.Target).View?.Record.State ?? fighter.Loaded;
+        var stats = fighter?.Stats(state);
+        int Effective(CharacterStat stat) => stats?.GetEffective(stat) ?? AutoLevelRules.EffectiveStat(sheet, modifiers, stat);
+        var npcSkills = session.QueryNpcSkills(new SessionNpcAdvancement(entity, sheet, loaded.Loaded.AutoLevelScheme), modifiers);
+        // ARC-MAGIC-1190 (TF2): Tempus Fugit's change for a critter without combat values.
         var speedShift = session.TempusFugitShiftOf(entity, unchecked((int)fields.Object.SpellFlags));
-        var primary = AreaStatsPage.StatOrder.Select(stat => new AreaSheetValue(AreaCharacterSheet.Label(stat), AutoLevelRules.EffectiveStat(sheet, modifiers, stat),
-            Mark(sheet, modifiers, stat))).ToArray();
+        var primary = AreaStatsPage.StatOrder.Select(stat => new AreaSheetValue(AreaCharacterSheet.Label(stat), Effective(stat),
+            stats is null ? Mark(sheet, modifiers, stat) : AreaCharacterSheet.Mark(stats, stat))).ToArray();
         var secondary = new[]
         {
             CharacterStat.CarryWeight, CharacterStat.DamageBonus, CharacterStat.AcAdjustment, CharacterStat.Speed, CharacterStat.HealRate,
             CharacterStat.PoisonRecovery, CharacterStat.ReactionModifier, CharacterStat.MaxFollowers,
-        }.Select(stat => new AreaSheetValue(AreaCharacterSheet.Label(stat), AutoLevelRules.DerivedStat(sheet, modifiers, stat, speedShift))).ToArray();
+        }.Select(stat => new AreaSheetValue(AreaCharacterSheet.Label(stat), Derived(stat))).ToArray();
+        // Ledger AP4: the getter adds one follower at Persuasion training Expert or Master.
+        int Derived(CharacterStat stat) => fighter is null || stats is null ? AutoLevelRules.DerivedStat(sheet, modifiers, stat, speedShift)
+            : stat == CharacterStat.MaxFollowers ? fighter.MaxFollowers(state, (PersuasionTraining)(int)npcSkills[Skill.Persuasion].Training) : stats.GetEffective(stat);
         // ARC-WORLD-5002 (AQ3, AQ5): the aptitude line adds the adjustment of the sector the NPC stands in (the getter does; read once, as the sheet opens).
-        var aptitude = AutoLevelRules.DerivedStat(sheet, modifiers, CharacterStat.MagickTechAptitude, sectorAptitude: session.NpcSectorAptitude?.Invoke(entity) ?? 0);
+        var aptitude = stats?.GetEffective(CharacterStat.MagickTechAptitude) ?? AutoLevelRules.DerivedStat(sheet, modifiers, CharacterStat.MagickTechAptitude, sectorAptitude: session.NpcSectorAptitude?.Invoke(entity) ?? 0);
         // The stored resistances (normal, fire, electrical, poison, magic) and the constitution bonus, as 0x43D6D0 shows them; the worn armour of an NPC is not read (CHW24).
         var resist = fields.Object.Resistances;
         int Resist(int index) => index < resist.Count ? resist[index] : 0;
         // ARC-UI-1145: under the NPC's effect list as the combat reads it (the session's, else the map data's when the host gave the rules, GameSessionOwner.WithNpcEffects): the resistance
         // changes. The poison bonus reads the sheet's own effective constitution, the one its Constitution row shows. A critter the combat cannot build keeps the stored lines.
-        var constitution = AutoLevelRules.EffectiveStat(sheet, modifiers, CharacterStat.Constitution);
-        var (shown, magick) = SessionCritterCombat.From(entity, fields).Combat is { } built
-            ? session.WithNpcEffects(built).SheetResistances(constitution, Resist(4))
+        var constitution = Effective(CharacterStat.Constitution);
+        var (shown, magick) = fighter is not null
+            ? fighter.SheetResistances(constitution, Resist(4))
             : (CombatantRules.Resistances(new(Resist(0), Resist(3), Resist(2), Resist(1)), EquipmentResistances.None, constitution, sheet.Monstrous), Resist(4));
         AreaSheetValue Resistance(string label, int value) => new(label, Math.Clamp(value, 0, AreaCharacterSheet.MaxResistance));
         var resistances = new[]
@@ -93,7 +104,7 @@ public static class AreaNpcSheet
             PortraitId = led ? storedPortrait : null,
             IconArt = led && storedPortrait is not null ? null : AreaCharacterSheetIcon.NpcArt(critter.Flags, (int)sheet.Race),
         };
-        var skills = AreaSkillsPage.BuildFor(session.QueryNpcSkills(new SessionNpcAdvancement(entity, sheet, loaded.Loaded.AutoLevelScheme), modifiers), skillTexts, profile,
+        var skills = AreaSkillsPage.BuildFor(npcSkills, skillTexts, profile,
             sheet.UnspentPoints, null);
         var rows = new AreaStatRow[AreaStatsPage.Rows];
         rows[0] = new(0, AdvancementTrack.HitPoints, null, "Hit points", sheet.HitPointPoints, life?.MaxHealth ?? 0, CharacterPointRules.PoolPointCost, sheet.HitPointPoints);
@@ -104,15 +115,15 @@ public static class AreaNpcSheet
             rows[row] = new(row, AdvancementTrack.Stat, stat, stat.ToString(), sheet.Stats[(int)stat], primary[row - 2].Value, CharacterPointRules.NextStatCost(sheet, stat),
                 sheet.Stats[(int)stat]);
         }
-        var stats = new AreaStatsPageView(rows, sheet.UnspentPoints, false);
-        var intelligence = AutoLevelRules.EffectiveStat(sheet, modifiers, CharacterStat.Intelligence);
+        var statsPage = new AreaStatsPageView(rows, sheet.UnspentPoints, false);
+        var intelligence = Effective(CharacterStat.Intelligence);
         var tech = new AreaTechPageView([.. Enumerable.Range(0, AreaCharacterSheetPagesLayout.Disciplines).Select(discipline =>
         {
             var degree = TechDegreeRules.Degree(sheet, discipline);
             return new AreaTechRow(discipline, degree, TechDegreeRules.CountingDegree(degree, intelligence),
                 TechDegreeRules.EffectiveExpertise(degree, intelligence, []), degree);
         })], false);
-        return new(entity, view, skills, stats, tech, sheet, modifiers, record.AutoLevelScheme);
+        return new(entity, view, skills, statsPage, tech, sheet, modifiers, record.AutoLevelScheme);
     }
 
     /// <summary>The mark of a stat's colour (0x55B2A0): the effects' changes of the base value, green above it, red below.</summary>

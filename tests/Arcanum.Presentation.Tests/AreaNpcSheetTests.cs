@@ -104,6 +104,76 @@ public sealed class AreaNpcSheetTests
         Assert.AreEqual(8, Shown(), "the spell is over");
     }
 
+    private static readonly CharacterStat[] DerivedLines =
+    [
+        CharacterStat.CarryWeight, CharacterStat.DamageBonus, CharacterStat.AcAdjustment, CharacterStat.Speed, CharacterStat.HealRate,
+        CharacterStat.PoisonRecovery, CharacterStat.ReactionModifier, CharacterStat.MaxFollowers,
+    ];
+
+    /// <summary>ARC-COMBAT-5647 (AC1, AC2; the one stat getter 0x4B0490): the stored changes of derived stats (encumbrance's speed among them) are on the sheet's derived lines, which are the fight's values, for the
+    /// recruit, for a saved sheet, under an effect the session added and in the NPC's life state.</summary>
+    [TestMethod]
+    public void The_derived_lines_are_the_fights_values_with_the_stored_changes_of_derived_stats()
+    {
+        using var session = Session();
+        const string entity = "oid:virgil";
+        var plain = Npc();
+        var fields = plain with
+        {
+            Npc = new CombatNpcFields(0, 0, 0, 0, 0, 0, 0, [new(0, 0), new(0, 0), new(0, 0), new(0, 0), new(0, 0)]),
+            Critter = plain.Critter! with { Effects = [new(300, 1), new(158, 5), new(159, 5)] },
+        };
+        // The original's stat numbers: the primary stats 0 to 7, the derived ones 8 to 15 in the sheet's order.
+        EffectChange Change(CharacterStat stat, int value) => new(EffectAttributeKind.Stat, Array.IndexOf(DerivedLines, stat) is >= 0 and var line ? 8 + line : (int)stat, EffectChangeOperator.Add, value);
+        EffectRule? Rules(int number) => number == 158 ? new(158, true, [Change(CharacterStat.CarryWeight, 700), Change(CharacterStat.DamageBonus, 3), Change(CharacterStat.AcAdjustment, 4), Change(CharacterStat.Speed, -2),
+            Change(CharacterStat.HealRate, 2), Change(CharacterStat.PoisonRecovery, 5), Change(CharacterStat.ReactionModifier, 6)]) : number == 159 ? new(159, true, [Change(CharacterStat.MaxFollowers, 1)]) : Effect(number);
+        AreaSpellCasterHost.AttachNpcEffectRules(session, Rules);
+        var loaded = AreaAdvancement.Npc(entity, fields, Rules)!.Value;
+        var build = SessionCritterCombat.From(entity, fields).Combat!;
+        AreaCharacterSheetView View() => AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, AreaHoverIndex.TextProfile)!.View;
+        void SameAsTheFight(string when)
+        {
+            var state = session.QueryLife(build.Target).View!.Record.State;
+            var fight = session.Levelled(build);
+            CollectionAssert.AreEqual(DerivedLines.Select(stat => fight.EffectiveStat(stat, state)).ToArray(), View().Secondary.Select(line => line.Value).ToArray(), when);
+            CollectionAssert.AreEqual(AreaStatsPage.StatOrder.Select(stat => fight.EffectiveStat(stat, state)).ToArray(), View().Stats.Select(line => line.Value).ToArray(), when);
+        }
+        // Strength 9 and the other stats 8 give 4500, 0, -2, 8, 3, 8, the reaction of beauty 8 and 2; the effect adds its changes.
+        var bare = AreaNpcSheet.Build(session, "Virgil", plain, AreaAdvancement.Npc("oid:other", plain, Effect)!.Value, null, null, AreaHoverIndex.TextProfile)!.View.Secondary.Select(line => line.Value).ToArray();
+        CollectionAssert.AreEqual(bare.Zip([700, 3, 4, -2, 2, 5, 6, 1], (value, change) => value + change).ToArray(), View().Secondary.Select(line => line.Value).ToArray());
+        Assert.AreEqual(6, View().Secondary[3].Value, "speed 8 - 2");
+        SameAsTheFight("the recruit");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetAutoLevelScheme(session.Version, SessionSchemeTarget.ForNpc(loaded.Loaded with { Sheet = loaded.Loaded.Sheet with { Stats = loaded.Loaded.Sheet.Stats.SetItem((int)CharacterStat.Dexterity, 12) } }), 70).Disposition);
+        Assert.AreEqual(10, View().Secondary[3].Value, "the saved sheet's dexterity 12 - 2");
+        SameAsTheFight("a saved sheet");
+
+        var target = SessionLifeTarget.Critter(entity, build.Facts, build.Loaded, build.StoredEffects);
+        Assert.AreEqual(GameSessionFailure.None, session.AddNpcEffect(session.Version, target, new SessionEffectDefinition(150, [Change(CharacterStat.Speed, 5), Change(CharacterStat.Charisma, -1)]), EffectCause.Spell).Failure);
+        Assert.AreEqual((15, 7, AreaSheetMark.Lowered), (View().Secondary[3].Value, View().Stats[7].Value, View().Stats[7].Mark), "the session's list: speed 10 + 5, charisma 8 - 1 in its colour");
+        SameAsTheFight("an effect of the session");
+
+        var speed = View().Secondary[3].Value;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetPoisonLevel(session.Version, target, 250).Disposition);
+        Assert.AreEqual(speed - 2, View().Secondary[3].Value, "poison 250 takes 2 from the dexterity the speed reads");
+        SameAsTheFight("poisoned");
+    }
+
+    /// <summary>ARC-COMBAT-5647 (0x4B0490, ledger AP4): the getter adds one follower at Persuasion training Expert, and the sheet's Max followers line shows it.</summary>
+    [TestMethod]
+    public void The_max_followers_line_counts_the_npcs_expert_persuasion()
+    {
+        using var session = Session();
+        var plain = Npc() with { Npc = new CombatNpcFields(0, 0, 0, 0, 0, 0, 0, [new(0, 0), new(0, 0), new(0, 0), new(0, 0), new(0, 0)]) };
+        int Line(int storedPersuasion)
+        {
+            var skills = new int[12];
+            skills[11] = storedPersuasion;
+            return Build(session, plain with { Critter = plain.Critter! with { BasicSkills = skills } }).View.Secondary[7].Value;
+        }
+        Assert.AreEqual((2, 2, 3, 3), (Line(4), Line(4 | 1 << 6), Line(4 | 2 << 6), Line(4 | 3 << 6)), "charisma 8 / 4, plus one from Expert on");
+    }
+
     [TestMethod]
     public void The_resistances_are_the_stored_ones_with_the_constitution_bonus_and_no_worn_armour()
     {
