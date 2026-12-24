@@ -288,7 +288,7 @@ public sealed class SessionSpellCasterTraitTests
             Kind = EquipmentItemKind.Armor, MagickTechComplexity = -10, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, Sizes = ArmorSizes.Medium },
         };
         // A technophobe is refused a technological item by the wear (not by the best items of a start), and by the take-off.
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.EquipBest(owner.Version, entity => entity == "kit:2" ? EquipmentStateTests.Wearable(2, gear) : entity == "kit:3" ? EquipmentStateTests.Wearable(3, ring with { NoDrop = true }) : null, EquipmentStateTests.Drawn,
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.EquipBest(owner.Version, entity => entity == "kit:2" ? EquipmentStateTests.Wearable(2, gear) : entity == "kit:3" ? EquipmentStateTests.Wearable(3, ring with { NoDrop = true }) : null, (_, _, _) => true,
             _ => SessionInsertVerdict.Accepted).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.Equip(owner.Version, "kit:1", EquipmentSlot.Weapon,
             EquipmentStateTests.Wearable(1, EquipmentStateTests.Blade, [SessionScriptPoint.WieldOff]), EquipmentStateTests.Drawn, _ => SessionInsertVerdict.Accepted, host).Disposition);

@@ -90,7 +90,7 @@ public sealed class BackgroundStateTests
         var into = owner.Equip(owner.Version, "kit:2", EquipmentSlot.Armor, new(Kit[1].Kind, [], false, gear), (_, _) => true, Accept);
         Assert.AreEqual((GameSessionFailure.InsertRefused, (SessionInsertVerdict?)SessionInsertVerdict.TechnologyRefused), (into.Failure, into.Verdict));
         Assert.AreEqual(GameSessionDisposition.Changed, owner.EquipBest(owner.Version, entity => entity == "kit:2" ? new(Kit[1].Kind, [], false, gear) : null,
-            (_, _) => true, Accept).Disposition, "the start kit's item is worn");
+            (_, _, _) => true, Accept).Disposition, "the start kit's item is worn");
         var revision = owner.Version.Revision;
         var off = owner.Unequip(owner.Version, EquipmentSlot.Armor, Accept);
         Assert.AreEqual((GameSessionFailure.InsertRefused, (SessionInsertVerdict?)SessionInsertVerdict.TechnologyRefused, revision),
@@ -103,7 +103,7 @@ public sealed class BackgroundStateTests
             "kit:2" => new(Kit[1].Kind, [], false, gear) { Worth = 1 },
             "kit:3" => new(Kit[2].Kind, [], false, gear with { MagickTechComplexity = 0 }) { Worth = 50 },
             _ => null,
-        }, (_, _) => true, Accept);
+        }, (_, _, _) => true, Accept);
         Assert.AreEqual(SessionInsertVerdict.TechnologyRefused, best.Steps.Single(step => step.Slot == EquipmentSlot.Armor).Verdict, "the best-items choice");
         Assert.AreEqual("kit:2", owner.QueryEquipment().Worn.Single().Entity);
     }
@@ -156,7 +156,7 @@ public sealed class BackgroundStateTests
                 "kit:2" => new(Kit[1].Kind, [], false, coat with { MagickTechComplexity = 10 }) { Worth = 500 },
                 "kit:3" => new(Kit[2].Kind, [], false, coat) { Worth = 10 },
                 _ => null,
-            }, (_, _) => true, Accept);
+            }, (_, _, _) => true, Accept);
             Assert.AreEqual(GameSessionDisposition.Changed, result.Disposition);
             Assert.AreEqual(worn, owner.QueryEquipment().Worn.Single().Entity, $"background {background}");
         }
