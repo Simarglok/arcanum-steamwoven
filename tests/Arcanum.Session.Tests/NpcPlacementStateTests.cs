@@ -82,13 +82,51 @@ public sealed class NpcPlacementStateTests
         using var owner = Create();
         Changed(owner.RecordNpcPlace(owner.Version, Exterior, Guard, new CellCoord(1410, 1314), NeighborDirection.YPlus), owner, 1);
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        StringAssert.Contains(text, "\"schemaVersion\":112,");
+        StringAssert.Contains(text, "\"schemaVersion\":113,");
         StringAssert.Contains(text, "\"state\":[{\"entity\":\"oid:guard\",\"property\":\"npc.pos\",\"map\":79,\"value\":");
         Assert.AreEqual(0, owner.Capture().Maps.Count, "the place is an object field, not a map change");
         using var restored = Restore(Decode(text));
         Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
         Assert.AreEqual(new SessionNpcPlace(Guard, Exterior, new CellCoord(1410, 1314), NeighborDirection.YPlus), restored.QueryNpcPlace(Guard));
         CollectionAssert.AreEqual(owner.QueryNpcPlaces(Exterior).ToArray(), restored.QueryNpcPlaces(Exterior).ToArray());
+    }
+
+    /// <summary>ARC-RENDER-5384 (schema 113): the pixel offset is a field of its own beside the place, written in the place's one change.</summary>
+    [TestMethod]
+    public void AnOffsetIsKeptWithThePlaceAndSurvivesASaveAndALoad()
+    {
+        foreach (var offset in new[] { (0, 0), (-19, 10), (8, -5), (SessionNpcOffset.Limit, -SessionNpcOffset.Limit) }) Assert.AreEqual(offset, SessionNpcOffset.Decode(SessionNpcOffset.Encode(offset)));
+        Assert.IsNull(SessionNpcOffset.Decode(-1));
+        Assert.IsNull(SessionNpcOffset.Decode(1L << 32));
+        Assert.IsNull(SessionNpcOffset.Decode(0), "an axis at -32768 is outside the packing");
+        using var owner = Create();
+        var cell = new CellCoord(1410, 1314);
+        Changed(owner.RecordNpcPlace(owner.Version, Exterior, Guard, cell, NeighborDirection.YPlus, (-6, 4)), owner, 1);
+        Assert.AreEqual((-6, 4), owner.QueryNpcPlace(Guard)!.Value.Offset);
+        Assert.AreEqual(GameSessionDisposition.NoChange, owner.RecordNpcPlace(owner.Version, Exterior, Guard, cell, NeighborDirection.YPlus, (-6, 4)).Disposition);
+        Assert.AreEqual(GameSessionFailure.InvalidChangeKey, owner.RecordNpcPlace(owner.Version, Exterior, Guard, cell, NeighborDirection.YPlus, (40000, 0)).Failure);
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
+        StringAssert.Contains(text, "\"property\":\"npc.offset\"");
+        using (var restored = Restore(Decode(text)))
+        {
+            Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
+            Assert.AreEqual(new SessionNpcPlace(Guard, Exterior, cell, NeighborDirection.YPlus, (-6, 4)), restored.QueryNpcPlaces(Exterior).Single());
+        }
+        Assert.AreEqual(GameSessionDisposition.NoChange, owner.RecordNpcPlace(owner.Version, Exterior, Guard, cell, NeighborDirection.YPlus).Disposition, "no offset named leaves the field");
+        Changed(owner.RecordNpcPlace(owner.Version, Exterior, Guard, cell, NeighborDirection.YPlus, (0, 0)), owner, 2);
+        Assert.AreEqual((0, 0), owner.QueryNpcPlace(Guard)!.Value.Offset, "a dropped offset is not the same as none recorded");
+    }
+
+    /// <summary>ARC-RENDER-5384: a save from before the field (schema 112) loads; its place has no offset, which the host reads as it did then.</summary>
+    [TestMethod]
+    public void AnOlderSaveHasAPlaceWithoutAnOffset()
+    {
+        using var owner = Create();
+        Changed(owner.RecordNpcPlace(owner.Version, Exterior, Guard, new CellCoord(1410, 1314), NeighborDirection.YPlus), owner, 1);
+        var older = GameSessionSnapshotCodec.Encode(owner.Capture()).Replace("\"schemaVersion\":113,", "\"schemaVersion\":112,");
+        using var restored = Restore(Decode(older));
+        Assert.AreEqual(new SessionNpcPlace(Guard, Exterior, new CellCoord(1410, 1314), NeighborDirection.YPlus), restored.QueryNpcPlace(Guard));
+        StringAssert.Contains(GameSessionSnapshotCodec.Encode(restored.Capture()), "\"schemaVersion\":113,");
     }
 
     [TestMethod]

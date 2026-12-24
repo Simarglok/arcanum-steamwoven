@@ -139,6 +139,8 @@ public enum AiPathKind
 public sealed record AiPathRequest(AiPathKind Kind, string? Target, CellCoord? Tile, int Range, bool Straight, bool Running)
 {
     public bool NearOccupied { get; init; }
+    /// <summary>ARC-RENDER-5384 (0x426560, ledger WO6): the planner of goals 3, 4 and 68: for a walker off its tile's centre the first step is the one along its facing.</summary>
+    public bool FacingFirst { get; init; }
     /// <summary>ARC-SCRIPT-4159: the walk is a script's (<see cref="GoalFrameFlags.ScriptWalk"/>): the path is planned as the original plans it, in both rule modes.</summary>
     public bool Scripted { get; init; }
     /// <summary>ARC-SCRIPT-4159 (ledger SW3): the second path request of goals 7 and 55 (0x427730, request flag 0x1): the tile's gate is skipped, the step onto it is untested and the route ends on the tile before it;
@@ -359,6 +361,9 @@ public interface IAiGoalWorld : IItemUseWorld
 {
     /// <summary>ARC-AI-3822: the item-use goal's last node is about to use <paramref name="item"/> (a host's diagnostics; it changes nothing).</summary>
     void ItemUseGoalUses(string owner, string item) { }
+
+    /// <summary>ARC-RENDER-5384 (ledger WO4, WO7): an end node writes the critter's pixel offsets 0, 0: its body stands on its tile's centre. A world without pixel offsets does nothing.</summary>
+    void CentreOnTile(string id) { }
 
     /// <summary>
     /// ARC-DEV-136 (MIG13 S5b, GT3): every live run of the object in slot order, the runs the original's equal-goal and alias tests walk (0x44E710 reads every run; 0x44E830 and 0x44E940 the first
