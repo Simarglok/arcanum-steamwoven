@@ -30,9 +30,19 @@ public sealed partial class AreaProjectileFlights
         }
         if (from != tile && live.HeroLineOfFire() is { } map && LineOfFireRules.Trace(from, 0, 0, tile, map, owner.Rules.Combat).Blocker is { } blocker)
             return blocker.Type is 15 or 16 ? Critter(blocker) : null;
-        if (pressed is { } key && live.Rows.FirstOrDefault(row => row.Key == key) is { Type: 15 or 16 } named && !live.CritterDead(owner, live.Map, named))
+        if (pressed is { } key && PressedRow(owner, key) is { Type: 15 or 16 } named && !live.CritterDead(owner, live.Map, named))
             return Critter(named);
         return null;
+    }
+
+    /// <summary>The row a press on the shown map names: the map's own, else a critter's the session created there and has not destroyed (ARC-MAGIC-5630: it has no map row, the combat host reads it by its key; 0x42AB90 and
+    /// 0x4B3C00 pass the pressed object on without asking what made it); null for any other key.</summary>
+    public AreaObjectRecord? PressedRow(GameSessionOwner owner, AreaObjectKey key)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        if (live.Rows.FirstOrDefault(row => row.Key == key) is { } drawn) return drawn;
+        return key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source && live.Combat?.Target(owner, live.Map, key) is { } made
+            && !AreaUseScriptHost.Destroyed(owner, live.Map, made.Entity) ? made.Row : null;
     }
 
     /// <summary>
