@@ -183,6 +183,18 @@ public partial class AreaCharacterSheetPageView : Control
         else DrawArt(art, place, frame);
     }
 
+    /// <summary>
+    /// ARC-UI-5500 (ledger CHW24): the read-only sheet has no + and −, and the original shows the plain domes its page art 29 paints in their places. The kit's sheet holds black sockets there, so the domes are cut out of the page's own art and
+    /// stand in the sockets, through the round-part layer (<see cref="AreaSheetPlainDomes"/>). The slots of the technology and spells pages are empty in the original too.
+    /// </summary>
+    private void AddPlainDomes()
+    {
+        const int page = AreaCharacterSheetPagesLayout.SkillsBackgroundArt;
+        if (!ReadOnly || !_kitSheet.Shown || AreaKitRingFaces.SuppressedForSelfTest.Contains(page) || Art(page) is not { } art || art.GetWidth() != AreaSheetPlainDomes.PageWidth || art.GetHeight() != AreaSheetPlainDomes.PageHeight) return;
+        foreach (var dome in AreaSheetPlainDomes.Of(redrawn: art is HdInterfaceTexture { IsHd: true }))
+            _rings.Add(new(page, art, new Rect2(dome.X, dome.Y, dome.Size, dome.Size), Cut: dome.Cut, Region: new Rect2(dome.SourceX, dome.SourceY, dome.Size, dome.Size)));
+    }
+
     private void DrawArt(int art, (int X, int Y) place, int frame = 0)
     {
         if (Art(art, frame) is { } texture) DrawTextureRect(texture, new Rect2(place.X, place.Y, texture.GetWidth(), texture.GetHeight()), false);
@@ -203,6 +215,7 @@ public partial class AreaCharacterSheetPageView : Control
             var art = AreaCharacterSheetPagesLayout.GroupTabArtBase + group;
             DrawTab(art, AreaCharacterSheetPagesLayout.GroupTab(group), new(AreaPageHit.GroupTab, group), selected: group == _group);
         }
+        AddPlainDomes();
         for (var row = 0; row < AreaCharacterSheetPagesLayout.GroupRows; row++)
         {
             var skill = _skills.Rows[Skill(row)];
