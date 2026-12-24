@@ -353,6 +353,10 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// <summary>ARC-WORLD-5393: whether the hero's main run has the run flag (an object click on a run in progress leaves the flag it has).</summary>
     public bool MainRunFlagged => _session.QueryGoals().MainRunOf(Hero) is { } run && (run.Flags & GoalRunFlags.Running) != 0;
 
+    /// <summary>ARC-WORLD-5393: the body's step skips the load test: only under Original, and only while the hero's main run has the run flag. A run that started overloaded has none, so its body walks whatever gait an
+    /// earlier walk left on it.</summary>
+    public bool OverloadedRunRunsOn => _session.Rules.Navigation.OverloadedRunnerRunsOn && MainRunFlagged;
+
     // A found run may be made (or kept) a running one: always in the original, whose load test there is dead code (VG6, WM122); Steamwoven tests the load.
     private bool MayTurnRunning => _session.Rules.Navigation.OverloadedRunnerRunsOn || _viewer.HeroEncumbrance < AiExecutorRules.RunRefusedEncumbrance;
 

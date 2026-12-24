@@ -541,6 +541,24 @@ public sealed class AreaHeroRunsHostTests
         Assert.IsTrue(h.Feet.Ran.Count > 0 && h.Feet.Ran.All(r => r), "the flag was never taken off by the load");
     }
 
+    // ARC-WORLD-5393 (0x436AB0): an object run that starts overloaded has no run flag, so the body tests the load again, also after an earlier run under Original.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, true)]
+    public void TheBodySkipsTheLoadTestOnlyForARunThatHasTheRunFlagUnderOriginal(RuleMode mode, bool skips)
+    {
+        using var f = new Fixture();
+        f.Session.SelectRules(mode);
+        Assert.IsFalse(f.Host.OverloadedRunRunsOn, "no run");
+        f.Host.Walk(Goal, true);
+        f.Feet.Encumbrance = 4;
+        Assert.AreEqual(skips, f.Host.OverloadedRunRunsOn, "a load gained during the run");
+        f.Host.UseItem("item:1", "npc:1", run: true, noWalk: false);
+        Assert.IsNotNull(f.Host.ItemUseRun);
+        Assert.IsFalse(f.Host.MainRunFlagged);
+        Assert.IsFalse(f.Host.OverloadedRunRunsOn, "the item use started overloaded");
+    }
+
     // ARC-WORLD-5393 (0x434030): a further waypoint turns the flag of a walking route on, on the bottom's own tile too; without the always-run rule it leaves the flag.
     [TestMethod]
     public void AFurtherWaypointOfARunnerTurnsTheRunFlagOnAlsoOnTheSameTile()

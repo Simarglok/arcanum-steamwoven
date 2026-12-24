@@ -70,7 +70,7 @@ public partial class TerrainViewerApp
     // ARC-WORLD-087: from encumbrance level 4 the hero walks too (ledger WE9); under the Original rules a run that has begun runs on (ARC-WORLD-5393, VG6).
     // ARC-RENDER-2539 (0x42EDC0): a concealed hero below prowling expert steps the stealth walk (animation 3), a run wanted ignored.
     private protected MovementGait StepGait() => HeroSneaks() ? MovementGait.Sneak
-        : _worldGait == MovementGait.Run && (HeroFatigue() is <= 0 || !StealthAllowsRun() || _areaSession is { Rules.Navigation.OverloadedRunnerRunsOn: false } session && session.QueryHeroCarry() is { CanRun: false })
+        : _worldGait == MovementGait.Run && (HeroFatigue() is <= 0 || !StealthAllowsRun() || _areaSession?.QueryHeroCarry() is { CanRun: false } && HeroRunsHost()?.OverloadedRunRunsOn != true)
         ? MovementGait.Walk : _worldGait;
 
     private int? HeroFatigue() => _areaSession?.QueryHeroLife()?.Status.Fatigue;
