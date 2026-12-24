@@ -3,7 +3,7 @@
 ## Status and scope
 
 `Arcanum.Scripting.Dialog.DialogConversation` is an independently authored, Godot-free,
-synchronous, non-thread-safe net8.0 runtime for one multi-turn NPC conversation over an
+synchronous, non-thread-safe net10.0 runtime for one multi-turn NPC conversation over an
 immutable `Arcanum.Data.DlgDocument`. It runs the NPC entry action, offers the eligible
 replies, executes the selected reply's action and then continues at the next NPC node, ends
 with a return to the caller's SCR line, ends with an NPC final line, or stops at a typed

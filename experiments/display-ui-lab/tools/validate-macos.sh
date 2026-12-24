@@ -42,7 +42,9 @@ case "${ARCANUM_EXPORT_PHASE:-}" in
   *) printf '%s\n' 'Endpoint validate/finalize phase required.' >&2; exit 2 ;;
 esac
 
-export DOTNET_ROOT=${DOTNET_ROOT:-"$HOME/.local/share/dotnet"}
+DOTNET_ROOT=$(/usr/bin/python3 -B "$candidate_root/tools/local_dev/sdk.py") || exit 2
+SDK_VERSION=$(/usr/bin/python3 -B "$candidate_root/tools/local_dev/sdk.py" --version) || exit 2
+export DOTNET_ROOT
 DOTNET="$DOTNET_ROOT/dotnet"
 GODOT=/Applications/Godot_mono.app/Contents/MacOS/Godot
 SUPPORT="$lab_root/tools/validation_support.py"
@@ -71,7 +73,7 @@ run_log locked-build.log "$DOTNET" build "$lab_root/Arcanum.Experiments.DisplayU
 
 run_log editor-bridge.log "$GODOT" --verbose --headless --path "$lab_root" --editor --build-solutions --quit
 /usr/bin/grep -F "$DOTNET" "$build_root/evidence/editor-bridge.log" >/dev/null
-/usr/bin/grep -F "8.0.425" "$build_root/evidence/editor-bridge.log" >/dev/null
+/usr/bin/grep -F "$SDK_VERSION" "$build_root/evidence/editor-bridge.log" >/dev/null
 git diff --exit-code -- "$lab_root/packages.lock.json"
 
 run_log source-layout-matrix.log "$GODOT" --headless --path "$lab_root" -- --run-layout-matrix --report "$build_root/evidence/layout-matrix.json"

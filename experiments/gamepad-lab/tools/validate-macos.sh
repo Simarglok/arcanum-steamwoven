@@ -43,13 +43,14 @@ case "${ARCANUM_EXPORT_PHASE:-}" in
   *) printf '%s\n' 'Endpoint validate/finalize phase required.' >&2; exit 2 ;;
 esac
 
-DOTNET_ROOT=${DOTNET_ROOT:-"$HOME/.local/share/dotnet"}
+DOTNET_ROOT=$(/usr/bin/python3 -B "$candidate_root/tools/local_dev/sdk.py") || exit 2
+SDK_VERSION=$(/usr/bin/python3 -B "$candidate_root/tools/local_dev/sdk.py" --version) || exit 2
 DOTNET="$DOTNET_ROOT/dotnet"
 GODOT=/Applications/Godot_mono.app/Contents/MacOS/Godot
 export DOTNET_ROOT
 export PATH="$DOTNET_ROOT:/usr/bin:/bin:/usr/sbin:/sbin"
 export __GODOT_SHELL_ENV_SET=1
-if test ! -x "$DOTNET" || test ! -x "$GODOT"; then printf '%s\n' 'Canonical SDK 8.0.425 or Godot 4.7.2 mono is unavailable.' >&2; exit 2; fi
+if test ! -x "$DOTNET" || test ! -x "$GODOT"; then printf '%s\n' "Canonical SDK $SDK_VERSION or Godot 4.7.2 mono is unavailable." >&2; exit 2; fi
 mkdir -p "$build_root/evidence"
 settings_test_path="$build_root/evidence/isolated-settings.json"
 rm -f "$settings_test_path"

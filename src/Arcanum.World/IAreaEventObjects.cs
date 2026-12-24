@@ -20,4 +20,6 @@ public interface IAreaEventObjects
     IReadOnlyList<int>? StoredStats(string entity) => null;
     /// <summary>ARC-WORLD-5360: the effect list the NPC's data stores (its <see cref="Facts"/> carry none); empty for an NPC without one.</summary>
     IReadOnlyList<SessionEffect> StoredEffects(string entity) => [];
+    /// <summary>ARC-AI-5567: the NPC's side of its reaction (<see cref="AreaReactionFacts"/>), or null when the host has no record of it or no session.</summary>
+    Arcanum.Simulation.Reaction.ReactionNpcFacts? ReactionFacts(string entity) => null;
 }

@@ -192,4 +192,4 @@ Townspeople with a dialog are among them. A hero of another race or beauty, or a
 ## Not ready
 
 - The logbook's reputation tab (FR-SOCIAL-008; a later logbook task, owner decision 2026-10-21), network messages (the logbook button lights since ARC-UI-1364, from the viewer). (Greetings: ARC-WORLD-058.)
-- The dialog's reaction takes the speaker for a human with base 50, the AI reads the NPC's own base, race and flags ([#5567](https://github.com/Simarglok/arcanum-steamwoven/issues/5567)); the hero's reputation sum is one read for both (ARC-AI-5475).
+- The dialog and the AI read one reaction: the hero's reputation sum (ARC-AI-5475) and the NPC's own base, race and flags (ARC-AI-5567, `AreaReactionFacts`).

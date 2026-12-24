@@ -2,7 +2,7 @@
   <PropertyGroup>
     <AssemblyName>Arcanum.TerrainViewer</AssemblyName>
     <RootNamespace>Arcanum.TerrainViewer</RootNamespace>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
   <!-- ARC-UI-3419: the release export ships the game's assemblies precompiled (ReadyToRun), so the first use of a window or a rule

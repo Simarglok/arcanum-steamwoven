@@ -33,13 +33,14 @@ class PackageTests(unittest.TestCase):
         (self.repo / package.INSTRUCTION).parent.mkdir(parents=True)
         (self.repo / package.INSTRUCTION).write_text("instruction\n")
         (self.repo / "untracked-later.txt").write_text("x")
-        git("add", str(package.INSTRUCTION)); git("commit", "-qm", "c")
+        (self.repo / "global.json").write_text('{"sdk": {"version": "10.0.405"}}')
+        git("add", str(package.INSTRUCTION), "global.json"); git("commit", "-qm", "c")
         self.commit = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
         self.base = {"DOTNET_ROOT": "/sdk", "PATH": "/opt/homebrew/bin:/usr/bin", "HOME": str(self.root), "DAT_ROOT": "/d",
                      "ARC_AREA_MAP_SMOKE_ONLY": "walk", "ARCANUM_HD_PACK": "x", "ARCANUM_QUEUE_TICKET": "7",
                      "LAUNCHER_SETTINGS_TEST_PATH": "/p", "WORLD_DIAGNOSTIC_ZOOM_TEST_PATH": "/z"}
         self.calls: list[tuple[list[str], dict[str, str]]] = []
-        self.export_text = "dotnet /sdk/dotnet publish ... SDK 8.0.425\n"
+        self.export_text = "dotnet /sdk/dotnet publish ... SDK 10.0.405\n"
         self.smoke_text = ""
         self.signature = "Signature=adhoc\n"
         self.entitlements = ('Executable=/x\n<?xml version="1.0"?><plist><dict><key>com.apple.security.cs.allow-jit</key><true/>'
@@ -109,7 +110,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(names, ["dotnet", "dotnet", "Godot", "Godot", "codesign", "codesign"])
         export = self.calls[3][0]
         self.assertIn("macOS package", export)
-        self.assertEqual(self.source_files, ["alpha-build.md"])  # the commit's tracked files only
+        self.assertEqual(self.source_files, ["alpha-build.md", "global.json"])  # the commit's tracked files only
         environment = self.calls[0][1]
         self.assertEqual(environment["ArcanumPackageCommit"], self.commit)
         self.assertEqual(environment["ArcanumPackageDate"], "2026-10-28")

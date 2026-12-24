@@ -109,18 +109,18 @@ public partial class ViewerToolsApp
         HotkeyKey(Key.K);
         await frames(3);
         Require(_gameBar.IsOn(AreaBarButton.Skills) && view!.Visible, "K brought the skill pane back");
-        // ARC-UI-1924 (IW46): an inventory window's stat hot spot in a pane mode: entering it (subtype 2) writes only the title into the pane's text area; a release over it brings the bar to the
+        // ARC-UI-1924 (IW46): an inventory window's stat hot spot in a pane mode: entering it (subtype 2) writes only the title into the pane's text area; a press on it brings the bar to the
         // message mode (0x5506C0 with 0: Skills goes up, the pane away) and shows the stat lines; then K brings the pane back for the steps below.
         if (_combatHost?.HeroDollRatings(session) is { Detail: not null } statRatings)
         {
-            ShowStatLines(new(AreaStatTarget.HeroArmour, statRatings, Release: false));
+            ShowStatLines(new(AreaStatTarget.HeroArmour, statRatings, Press: false));
             await frames(2);
             Require(_messageLog.PaneMode && log.PaneNameForSelfTest() == AreaStatLines.Title(texts.Text(AreaStatLines.ArmourTitleMessage), statRatings.Armour),
                 $"in a pane mode the pointer over the armour number writes only its title: '{log.PaneNameForSelfTest()}'");
-            ShowStatLines(new(AreaStatTarget.HeroWeapon, statRatings, Release: true));
+            ShowStatLines(new(AreaStatTarget.HeroWeapon, statRatings, Press: true));
             await frames(3);
             Require(!_messageLog.PaneMode && !_gameBar.IsOn(AreaBarButton.Skills) && !view!.Visible && _messageLog.Shown is { Kind: AreaMessageKind.StatLines },
-                "a release over the weapon number brought the message mode back and showed the stat lines");
+                "a press on the weapon number brought the message mode back and showed the stat lines");
             // ARC_AREA_STAT_CAPTURE=PREFIX saves the bottom strip as PREFIX-strip-before.png (the stat lines gone), -strip-weapon.png and -strip-armour.png for the graphics report; never committed.
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_STAT_CAPTURE") is { Length: > 0 } statCapture)
             {
@@ -136,7 +136,7 @@ public partial class ViewerToolsApp
                     if (region is null || region.SavePng(path) != Error.Ok) throw new InvalidOperationException("ARC_AREA_STAT_CAPTURE not saved: " + path);
                 }
                 await Save("weapon");
-                ShowStatLines(new(AreaStatTarget.HeroArmour, statRatings, Release: false));
+                ShowStatLines(new(AreaStatTarget.HeroArmour, statRatings, Press: false));
                 await Save("armour");
                 _messageLog.ClearHover();
                 _gameBarPanel.MessageLog.Render();
