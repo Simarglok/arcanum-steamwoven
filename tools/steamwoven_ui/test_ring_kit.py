@@ -9,6 +9,7 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from . import bake
 from . import big_button_kit as bbk
@@ -487,6 +488,51 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             self.assertEqual(run("build", "--local-root", folder, "--only", "nothing")[0], 2)
             self.assertEqual(run("check", "--local-root", str(Path(folder) / "absent"))[0], 2)
+
+
+class SheetTests(unittest.TestCase):
+    def test_no_sheet_draws_or_names_a_shadow_under_a_socket_dome(self):
+        """ARC-UI-3399: the owner composite and the actual-size strip cast the shadow under the ringed buttons only, as the viewer does (#3347), and the labels say so."""
+        only = ("tiny_butt", "mmb_note", "mpcycleleftbutton")                       # a ring, a marker dome and a wedge dome
+        casts, texts = [], []
+
+        def staged(picture, ring, shadow):
+            casts.append((ring.name, shadow))
+            return pngio.Image(1, 1, bytearray(4))
+
+        def label(path, width, height, text, size=18):
+            texts.append(text)
+            return path
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder)
+            with mock.patch.object(rk.shutil, "which", return_value="magick"), mock.patch.object(rk, "magick", side_effect=lambda *command: texts.extend(command)), \
+                    mock.patch.object(rk, "label", side_effect=label), mock.patch.object(rk, "staged", side_effect=staged), \
+                    mock.patch.object(rk, "original_frame", side_effect=lambda frames, ring, state: original(ring, WEDGE_CELLS)):
+                sheet = str(Path(folder) / "sheet.png")
+                code, text = run("sheet", "--local-root", str(root), "--only", ",".join(only), "--out", sheet)
+                self.assertEqual(code, 0, text)
+                composite = list(casts)
+                casts.clear()
+                code, text = run("sheet", "--local-root", str(root), "--only", ",".join(only), "--out", sheet, "--real", str(Path(folder) / "real.png"))
+                self.assertEqual(code, 0, text)
+                strip = casts[len(composite):]
+        for name, drawn, states in (("composite", composite, None), ("strip", strip, 2)):
+            for button in only:
+                ring = rk.ring_named(button)
+                shadows = [shadow for ring_name, shadow in drawn if ring_name == button]
+                count = states or len(ring.states)
+                self.assertEqual(len(shadows), 2 * count, (name, button))            # the original and the new face of every state
+                cast = [shadow for shadow in shadows if shadow is not None]
+                self.assertEqual(cast, [] if ring.socket_dome else [rk.shadow_of(ring.circle)] * count, (name, button))
+        rows = {text.split("\n")[0]: text.split("\n")[-1] for text in texts if "\nart " in text}
+        self.assertEqual(rows, {"tiny_butt": "new: shadow", "mmb_note": "new: no shadow", "mpcycleleftbutton": "new: no shadow"})
+        self.assertFalse([text for text in texts if "shadow" in text and "\nart " not in text])   # no heading claims one for all
+
+    def test_the_sheets_leave_out_the_shadow_of_the_viewers_socket_domes(self):
+        source = sk.ROUND_PARTS_SOURCE.read_text(encoding="utf-8")
+        self.assertIn("IsSocketDome(int art) => art is >= 145 and <= 148 or 757 or 758;", source)
+        self.assertEqual({ring.art for ring in rk.RINGS if rk.sheet_shadow(ring) is None}, {145, 146, 147, 148, 757, 758})
 
 
 class ViewerTableTests(unittest.TestCase):

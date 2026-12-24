@@ -11,8 +11,9 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 internal sealed partial class AreaKitRoundPartsLayer : Control
 {
-    /// <summary>One part to draw: its art number, its texture and its rectangle in the view's coordinates. <paramref name="Kit"/> (ARC-UI-3320): the texture is a kit face (straight alpha, linear sampling, the master's own size), not the art's frame.</summary>
-    internal readonly record struct Item(int Art, Texture2D Texture, Rect2 Rect, bool Kit = false, Vector2 Shift = default);
+    /// <summary>One part to draw: its art number, its texture and its rectangle in the view's coordinates. <paramref name="Kit"/> (ARC-UI-3320): the texture is a kit face (straight alpha, linear sampling, the master's own size), not the art's frame. <paramref name="Cut"/> and
+    /// <paramref name="Region"/> (ARC-UI-5500): a round part painted into a larger picture (<see cref="AreaSheetPlainDomes"/>): the circle in that picture's units and the piece of it drawn into the rectangle; null for an art of its own.</summary>
+    internal readonly record struct Item(int Art, Texture2D Texture, Rect2 Rect, bool Kit = false, Vector2 Shift = default, AreaKitRoundParts.Part? Cut = null, Rect2? Region = null);
 
     private static Shader? _shader;
     private readonly Control _shadowHost = new() { Name = "Shadows", MouseFilter = MouseFilterEnum.Ignore };
@@ -70,9 +71,9 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
         for (var i = 0; i < _parts.Count; i++)
         {
             if (i >= items.Count) { _shadows[i].Visible = _parts[i].Visible = false; continue; }
-            var (art, texture, rect, kit, shift) = items[i];
-            var part = AreaKitRoundParts.Of(art)!.Value;
-            _parts[i].Place(part, texture, rect, kit);
+            var (art, texture, rect, kit, shift, cut, region) = items[i];
+            var part = cut ?? AreaKitRoundParts.Of(art)!.Value;
+            _parts[i].Place(part, texture, rect, kit, region);
             _parts[i].SocketShift = shift;
             _shadows[i].Place(part, null, rect, false);
             _shadows[i].Visible = !AreaKitRoundParts.IsSocketDome(art) && !part.Shadowless;
@@ -89,6 +90,7 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
         private readonly ShaderMaterial _material = new() { Shader = Shared };
         private Texture2D? _texture;
         private Rect2 _drawn;
+        private Rect2? _region;
 
         /// <summary>The socket's shift of the part this node draws, in units (zero for a part that is no socket dome).</summary>
         internal Vector2 SocketShift;
@@ -103,12 +105,13 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
         /// <summary>The rectangle the node draws, in the layer's coordinates.</summary>
         internal Rect2 Drawn => new(Position + _drawn.Position, _drawn.Size);
 
-        internal void Place(AreaKitRoundParts.Part part, Texture2D? texture, Rect2 rect, bool kit)
+        internal void Place(AreaKitRoundParts.Part part, Texture2D? texture, Rect2 rect, bool kit, Rect2? region = null)
         {
             Visible = true;
             _texture = texture;
-            // A kit face is a straight-alpha PNG at the master's size (about 3.5 texels to the unit): sampled linearly and premultiplied in the shader; an art's frame is premultiplied already (the view's own filter).
-            TextureFilter = kit ? TextureFilterEnum.Linear : TextureFilterEnum.ParentNode;
+            _region = region;
+            // A kit face is a straight-alpha PNG at the master's size (about 3.5 texels to the unit): sampled linearly and premultiplied in the shader; an art's frame is premultiplied already (the view's own filter; a region of a page stands between device pixels, so it is sampled linearly too).
+            TextureFilter = kit || region is not null ? TextureFilterEnum.Linear : TextureFilterEnum.ParentNode;
             _material.SetShaderParameter("straight", kit ? 1f : 0f);
             var ratio = new Vector2(rect.Size.X / part.Width, rect.Size.Y / part.Height);
             // An uncut part (art 808) keeps its whole face: the cut circle reaches past the art, while its shadow keeps the real circle.
@@ -144,6 +147,11 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
         public override void _Draw()
         {
             if (_shadow) DrawRect(_drawn, Colors.White);
+            else if (_texture is not null && _region is { } region)
+            {
+                // The shader reads the texture's own coordinates, so the circle is in the whole picture's units.
+                DrawTextureRectRegion(_texture, _drawn, region);
+            }
             else if (_texture is not null)
             {
                 DrawTextureRect(_texture, _drawn, false);

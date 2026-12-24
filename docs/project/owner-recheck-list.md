@@ -1888,6 +1888,16 @@ With HD on, an empty slot of the doll shows the same grey silhouette as the orig
 | 2 | Take a worn item onto the cursor. | Its slot shows the silhouette over the grid. | open |
 | 3 | Open a body or steal from someone, then a merchant, and press both doll buttons. | The same on both sides, smaller on the other party's. | open |
 
+## ARC-UI-5500 — plain domes on the NPC sheet's skills page (2026-12-24)
+
+With HD on, an NPC's sheet has no + and − at the skill gauges; the original shows a dome without a sign there, and no black holes.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open a follower's character sheet (right click on the portrait, Character Sheet) and look at both ends of the four skill gauges on each of the four skill group tabs. | A dark olive dome in a brass ring, without a sign, stands at each end; nothing lights up under the pointer. | open |
+| 2 | Open the technology and the spells page of the same sheet. | The slots left of the names are plain empty wells (or the learned degree's icon), as in the original. | open |
+| 3 | Open the hero's own sheet. | The + and − stand at the gauges as before. | open |
+
 ## ARC-AI-5477 — a talk with an NPC hostile on sight (2026-12-24)
 
 Start a human, elf, half-elf, half-orc or half-ogre hero without the thieves' reputation (1001).
@@ -1903,3 +1913,11 @@ Start a human, elf, half-elf, half-orc or half-ogre hero without the thieves' re
 | --- | --- | --- | --- |
 | 1 | With the HD interface on, put items or spells into all ten hotkey slots and look at the right edge of each icon, above all in slots 4, 6, 7 and 8. | Every icon reaches its brass frame; no dark strip shows between them. | open |
 | 2 | Click the slots with the left button and drag an entry off one with the right button. | The slots take the pointer in the same places as before. | open |
+
+## ARC-UI-5525 — the ring, medallion and weapon slots of the doll look like the original's (2026-12-24)
+
+With HD on, the empty ring and medallion slots were lighter than the other slots, and the sword of the empty weapon slot had a thinner blade and a higher guard than the original's.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the inventory with no rings, medallion or weapon worn. | Both rings and the medallion are the same dark grey as the other empty slots; the sword's blade is as wide, and its guard as high, as with HD off. | open |

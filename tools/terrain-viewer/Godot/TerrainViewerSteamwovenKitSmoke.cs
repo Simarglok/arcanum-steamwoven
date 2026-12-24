@@ -896,6 +896,18 @@ public partial class ViewerToolsApp
                 _ => [],
             };
             require(rounds.SequenceEqual(expectedRounds), $"[{tag}] the {page.Name} page draws its round buttons {(kitSheets ? "through the round-part layer" : "as they are")} (got {string.Join(",", rounds)})");
+            if (page.Name == "skills")
+            {
+                // ARC-UI-5500: the same page read-only (an NPC's sheet) has no + and −; over the kit's sheet the eight plain domes of art 29 stand in their sockets, on the page's own art (which paints them) none is added.
+                var hero = view.Pages.ReadOnly;
+                view.Pages.ReadOnly = true; view.Pages.QueueRedraw();
+                await frames(2);
+                IReadOnlyList<int> expectedReadOnly = kitSheets ? [.. expectedRounds, .. Enumerable.Repeat(AreaCharacterSheetPagesLayout.SkillsBackgroundArt, 8)] : [];
+                require(view.Pages._round._shown.SequenceEqual(expectedReadOnly), $"[{tag}] the read-only skills page draws its plain domes {(kitSheets ? "in the kit sheet's sockets" : "with its own art alone")} (got {string.Join(",", view.Pages._round._shown)})");
+                view.Pages.ReadOnly = hero; view.Pages.QueueRedraw();
+                await frames(2);
+                require(view.Pages._round._shown.SequenceEqual(expectedRounds), $"[{tag}] the hero's skills page has no plain dome (got {string.Join(",", view.Pages._round._shown)})");
+            }
             using var shot = GetViewport().GetTexture().GetImage();
             var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
             Color PixelAt(Vector2 point) => shot.GetPixel(Math.Clamp((int)(point.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(point.Y * ratio.Y), 0, shot.GetHeight() - 1));
