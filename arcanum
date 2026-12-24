@@ -240,6 +240,12 @@ def _set_max_load(text: str) -> int:
     return 0
 
 
+def _set_smoke_steps(text: str) -> int:
+    """ARC-DEV-5512: how many steps of one `./arcanum smoke pr` may run at once (1: one after another, as before)."""
+    run_queue.write_settings({"smokeSteps": 1 if text == "1" else None})
+    return 0
+
+
 def run_id(text: str) -> str:
     if text != "all" and not (text.isascii() and text.isdigit() and int(text) > 0):
         raise argparse.ArgumentTypeError("RUN_ID is a ticket number (see ./arcanum queue)")
@@ -294,7 +300,7 @@ def queue(args: argparse.Namespace) -> int:
         return 2
     if args.wait is not None or args.all:  # ARC-DEV-1983: block until a run (or the whole queue) has finished
         if args.pause or args.resume or args.playing or args.not_playing or args.app or args.lanes or args.history or args.unguarded is not None \
-                or args.set_lanes is not None or args.set_max_load is not None:
+                or args.set_lanes is not None or args.set_max_load is not None or args.set_smoke_steps is not None:
             print("arcanum queue: --wait cannot be combined with another queue option", file=sys.stderr)
             return 2
         if args.all and args.wait not in (None, "all"):
@@ -346,14 +352,17 @@ def queue(args: argparse.Namespace) -> int:
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             print("menu-bar app started")
         return 0
-    if (args.set_lanes is not None or args.set_max_load is not None) and (args.lanes or args.history):
-        print("arcanum queue: --set-lanes and --set-max-load cannot be combined with --lanes or --history", file=sys.stderr)
+    setting = args.set_lanes is not None or args.set_max_load is not None or args.set_smoke_steps is not None
+    if setting and (args.lanes or args.history):
+        print("arcanum queue: --set-lanes, --set-max-load and --set-smoke-steps cannot be combined with --lanes or --history", file=sys.stderr)
         return 2
-    if args.set_lanes is not None or args.set_max_load is not None:
+    if setting:
         if args.set_lanes is not None:
             _set_lanes(args.set_lanes)
         if args.set_max_load is not None:
             _set_max_load(args.set_max_load)
+        if args.set_smoke_steps is not None:
+            _set_smoke_steps(args.set_smoke_steps)
         print(run_queue.settings_line())
         return 0
     if args.unguarded is not None:
@@ -638,6 +647,9 @@ def parser() -> argparse.ArgumentParser:
     command.add_argument("--set-max-load", metavar="X", type=max_load_value,
                          help="load guard: a Godot run that is next does not start while another Godot run is running and the "
                               "one-minute load average is above X (a lone run always starts); 'off' removes it")
+    command.add_argument("--set-smoke-steps", metavar="N", choices=("1", "2"),
+                         help="for every checkout (ARC-DEV-5512): 1 runs the steps of a ./arcanum smoke pr one after another, 2 (the "
+                              "default) lets a second step use a place that no other run needs")
     command.add_argument("--wait", nargs="?", const="all", metavar="RUN_ID", type=run_id,
                          help="block until run RUN_ID (the ticket number of ./arcanum queue or of the ARCANUM_QUEUE log/start "
                               "line) has ended; print its PASS/FAIL result, log path and first error, and exit with its exit "

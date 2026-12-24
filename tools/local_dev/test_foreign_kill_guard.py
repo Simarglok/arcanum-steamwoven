@@ -78,7 +78,8 @@ class SourceScanTests(unittest.TestCase):
         # command the queue started, also after that leader ended), the world validator's own child group, the HD pack's liveness
         # check and the Steamwoven bake lock's (os.kill with signal 0 signals nothing), the queue's lock holder, a single process it started itself, and the Codex batch runner's
         # time-out (ARC-DEV-3001), which kills the group of the `codex exec` child it started with start_new_session, and the daily's
-        # step stop (ARC-DEV-2243, also main-smoke), which signals the group of the step it started with start_new_session.
+        # step stop (ARC-DEV-2243, also main-smoke), which signals the group of the step it started with start_new_session, and a two-step
+        # smoke's stop (ARC-DEV-5512), which passes the signal to the worker it started, by its Popen handle (test below).
         allowed = {
             "tools/local_dev/run_queue.py": {"os.killpg(pid, number)", "os.kill(pid, 0)", "holder.kill()"},
             "tools/terrain-viewer/Godot/tools/world_validate.py": {"os.killpg(child.pid, signal.SIGTERM)", "os.killpg(child.pid, signal.SIGKILL)"},
@@ -86,6 +87,7 @@ class SourceScanTests(unittest.TestCase):
             "tools/steamwoven_ui/bake.py": {"os.kill(pid, 0)"},
             "tools/steamwoven_ui/codex_batch.py": {"os.killpg(process.pid, signal.SIGKILL)"},
             "tools/local_dev/daily.py": {"os.killpg(child.pid, number)"},
+            "tools/local_dev/smoke_pair.py": {"child.send_signal(number)"},
         }
         seen: dict[str, set[str]] = {}
         for path in sources():
@@ -100,6 +102,17 @@ class SourceScanTests(unittest.TestCase):
             self.assertIn(relative, allowed, f"{relative} sends a signal: {sorted(lines)}")
             for line in lines:
                 self.assertTrue(any(permitted in line for permitted in allowed[relative]), f"{relative}: {line}")
+
+    def test_a_two_step_smoke_signals_only_the_workers_it_started(self) -> None:  # ARC-DEV-5512
+        tree = ast.parse((REPO / "tools/local_dev/smoke_pair.py").read_text(encoding="utf-8"))
+        calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)]
+        starts = [node for node in calls if ast.unparse(node.func) == "subprocess.Popen"]
+        self.assertEqual(1, len(starts))
+        self.assertTrue(ast.unparse(starts[0].args[0]).startswith("[*self.worker"))
+        kept = [ast.unparse(node.value) for node in ast.walk(tree) if isinstance(node, ast.Assign)
+                and ast.unparse(node.targets[0]).startswith("self._children[")]
+        self.assertEqual(["child"], kept)  # the table a stop goes through holds only that worker
+        self.assertEqual(1, sum(ast.unparse(node.func).endswith(".send_signal") for node in calls))
 
     def test_every_command_the_queue_signals_leads_its_own_session(self) -> None:
         # The gamepad export gates signal their command's group through the queue's helper (ARC-DEV-4051).
