@@ -89,8 +89,12 @@ public partial class ViewerToolsApp
                 // key (ARC-RENDER-033), or (ARC-RENDER-041) a pool of blood's, never anything else. ARC-DEV-089: an item the session
                 // holds on the ground under its own row key (an item no holder lists is detached onto the ground, ARC-DEV-085) has no T0
                 // body in a window whose plan leaves held items out, so every ground body counts, not only the ones under a placed key.
-                Require(_canvas.AreaVisibleCommands.All(c => c.Identity is not { } key || identities!.Contains(key) || companions.Contains(key)
-                    || _groundBodies.ContainsKey(key) || _groundOnly.ContainsKey(key) || _bloodPoolKeys.Contains(key)), "UNPLANNED_BODY");
+                bool Accounted(AreaDrawCommand c) => c.Identity is not { } key || identities!.Contains(key) || companions.Contains(key)
+                    || _groundBodies.ContainsKey(key) || _groundOnly.ContainsKey(key) || _bloodPoolKeys.Contains(key);
+                // ARC-DEV-4355: the failure names the body (its key's source and object say whose list it came from).
+                foreach (var stray in _canvas.AreaVisibleCommands.Where(c => !Accounted(c)))
+                    GD.Print($"ARC-DEV-4355 resources unplanned body source={stray.Identity!.Value.SourceSha256} object={stray.Identity.Value.ObjectIdSha256} map={stray.Identity.Value.RuntimeMap} at={stray.MapX},{stray.MapY}");
+                Require(_canvas.AreaVisibleCommands.All(Accounted), "UNPLANNED_BODY");
                 Require(!_canvas.AreaVisibleCommands.Any(_canvas.AreaHiddenOf), "TAKEN_ITEM_DRAWN");
                 maxLive = Math.Max(maxLive, _cache.AreaCount); maxVisible = Math.Max(maxVisible, _canvas.AreaVisibleCount);
                 maxBytes = Math.Max(maxBytes, _cache.AreaRgbaBytes);

@@ -194,6 +194,9 @@ public partial class ViewerToolsApp
                 PressR();
                 Require(!HeroInCombatMode, "R leaves combat mode after the portal");
             }
+            // ARC-DEV-4355: a run on another map (elven ruins) never has the start map; the world map stage before it skips there too. A run that began on the start map and is elsewhere now still fails.
+            else if (_smokeBaseline is { } baseline && baseline.Map != portalData.StartRuntime)
+                GD.Print($"ARC-COMBAT-4892 same-map portal step skipped: this run's map {baseline.Map} is not the start map");
             else Require(false, "the same-map portal step needs the start map exterior");
         }
         finally { _worldFocused = focused; }
