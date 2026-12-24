@@ -104,6 +104,33 @@ public sealed class PremadeHeroTests
         Assert.AreEqual((false, 0), (absent.Defined, absent.Changes.Count), "absent in effect.mes: an empty effect");
     }
 
+    // ARC-DEV-5576: a loaded pair of tables is read once per number, also for a number without a rule, and equals a fresh reading.
+    [TestMethod]
+    public void LoadedEffectRulesReadEachNumberOnce()
+    {
+        var effects = Mes("{0}{st +9}{50}{dx +1}{60}{st /0}{399}{cn +2, st -1}{400}{be +1}");
+        var module = Mes("{0}{in +3}{2}{st /0}{49}{pe +4}");
+        var reads = new Dictionary<int, int>();
+        var rules = new LoadedEffectRules(number =>
+        {
+            reads[number] = reads.GetValueOrDefault(number) + 1;
+            return EffectRules.ReadLoaded(effects, module, number);
+        });
+        for (var pass = 0; pass < 3; pass++)
+            for (var number = -1; number <= 401; number++) rules.Find(number);
+        Assert.AreEqual(400, reads.Count);
+        Assert.IsTrue(reads.All(read => read.Value == 1 && read.Key is >= 0 and <= EffectRules.LastNumber));
+
+        foreach (var (kept, table) in new[] { (new LoadedEffectRules(effects, module), module), (new LoadedEffectRules(effects, null), null) })
+            foreach (var number in Enumerable.Range(-1, 403).Append(int.MinValue).Append(int.MaxValue))
+            {
+                var (found, fresh) = (kept.Find(number), EffectRules.ReadLoaded(effects, table, number));
+                Assert.AreEqual((fresh?.Number, fresh?.Defined), (found?.Number, found?.Defined), $"{number}");
+                CollectionAssert.AreEqual(fresh?.Changes.ToArray(), found?.Changes.ToArray(), $"{number}");
+                Assert.AreSame(found, kept.Find(number));
+            }
+    }
+
     private static readonly MesFile Sources = Mes(
         "{1}{Empty: 0,0}{2}{Hero kit: 385,385 100,6029 100,8168}{3}{Purse: 5,50 50,6029}{4}{No colon 1,1}{5}{: 1,1}" +
         "{6}{Bad pair: 1,1 100}{7}{Letters: 1,1 a,6029}{8}{Triple: 1,1 1,2,3}{9}{Only name:}{10}{" + new string('n', 70) + ": 1,1}" +
