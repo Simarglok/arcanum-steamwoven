@@ -21,7 +21,7 @@ from tools.local_dev import area_validation, config, launch
 
 RESOURCES = dict(Outcome='PASS', SweepSteps=120, SweepCommands=37363, MaxVisible=900, MaxGpuFrames=400,
     MaxGpuBytes=9000000, Reuploads=800, Evictions=700, CpuFrames=2444, CpuBytes=81000000,
-    LoadMilliseconds=[1, 2], ManagedBytes=[20, 20], ResidentBytes=[20, 21], Handles=[9, 9],
+    LoadMilliseconds=[1, 2], ManagedBytes=[20, 20], FurtherManagedBytes=[20, 21, 22, 23, 24], GrowthPerReload=1, ResidentBytes=[20, 21], Handles=[9, 9],
     CancelledGenerationPublished=False, RetiredGenerationCollected=True)
 
 

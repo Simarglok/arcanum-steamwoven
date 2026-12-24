@@ -11,7 +11,7 @@ from tools.local_dev import area_validation as area
 
 
 RESOURCES=dict(Outcome='PASS',SweepSteps=120,SweepCommands=37363,MaxVisible=900,MaxGpuFrames=400,MaxGpuBytes=9000000,
-    Reuploads=800,Evictions=700,CpuFrames=2444,CpuBytes=81000000,LoadMilliseconds=[1,2],ManagedBytes=[20,20],
+    Reuploads=800,Evictions=700,CpuFrames=2444,CpuBytes=81000000,LoadMilliseconds=[1,2],ManagedBytes=[20,20],FurtherManagedBytes=[20,21,22,23,24],GrowthPerReload=1,
     ResidentBytes=[20,21],Handles=[9,9],CancelledGenerationPublished=False,RetiredGenerationCollected=True)
 
 
@@ -186,7 +186,7 @@ class AreaValidationTests(unittest.TestCase):
         self.assertEqual((37361,2),(taken['sweepCommands'],taken['sweepTaken']))
         for change in ({'Outcome':'FAIL'},{'SweepCommands':37362},{'MaxGpuFrames':2445},{'MaxGpuBytes':81853097},
                        {'CpuFrames':2445},{'CancelledGenerationPublished':True},{'Handles':[9,10]},
-                       {'ManagedBytes':[0,40500000]},{'RetiredGenerationCollected':False},{'ResidentBytes':[0]},{'LoadMilliseconds':[1]},
+                       {'FurtherManagedBytes':[20,20+(2<<20),20+(4<<20),20,20],'GrowthPerReload':1<<20},{'GrowthPerReload':0},{'GrowthPerReload':None},{'FurtherManagedBytes':[20]},{'RetiredGenerationCollected':False},{'ResidentBytes':[0]},{'LoadMilliseconds':[1]},
                        {'Reuploads':0},{'SweepSteps':'120'},{'SweepTaken':1},{'SweepTaken':-1},
                        {'SweepCommands':37363-17,'SweepTaken':17},{'SweepTaken':'2'}):
             with self.subTest(change=change),self.assertRaises(ValueError):area.resource_summary(RESOURCES|change)
