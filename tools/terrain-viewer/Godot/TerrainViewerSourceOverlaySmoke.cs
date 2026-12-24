@@ -191,18 +191,20 @@ public partial class ViewerToolsApp
             for (long until = 0; layer.ReadingsForSelfTest < 2 && SmokeWaiting(ref until);) await frames(1);
             require(layer.ReadingsForSelfTest >= 2, $"[{tag}] the overlay read the schematic window");
             var rest = Check("at rest");
-            var (reading, seen, on) = (layer.ReadingsForSelfTest, 0, false);
-            for (long until = 0; seen < 2 && SmokeWaiting(ref until);)
+            var on = false;
+            foreach (var pass in new[] { "first", "second" })
             {
-                on = !on;
-                if (on) hover(); else leave();
-                await frames(1);
-                if (layer.ReadingsForSelfTest == reading) continue;
-                reading = layer.ReadingsForSelfTest;
-                var moving = Check($"with the pointer moving, reading {++seen}");
+                var from = layer.ReadingsForSelfTest;
+                for (long until = 0; layer.ReadingsForSelfTest == from && SmokeWaiting(ref until);)
+                {
+                    on = !on;
+                    if (on) hover(); else leave();
+                    await frames(1);
+                }
+                require(layer.ReadingsForSelfTest > from, $"[{tag}] the overlay read the window under a moving pointer ({pass} reading)");
+                var moving = Check($"with the pointer moving, {pass} reading");
                 require(moving == rest, $"[{tag}] the moving pointer adds no element to the counts ({rest}; {moving})");
             }
-            require(seen == 2, $"[{tag}] the overlay read the window under a moving pointer");
         }
         finally
         {
