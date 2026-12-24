@@ -231,10 +231,10 @@ public sealed class ItemDurabilityStateTests
         using var chooser = Owner();
         SessionWearableLookup lookup = entity => entity == "kit:1" ? blade : null;
         Ok(chooser.DamageItem(chooser.Version, "kit:1", condition, ItemDurabilityLimits.MaxDamageStep), chooser, 1);
-        chooser.EquipBest(chooser.Version, lookup, (_, _) => true, Accept);
+        chooser.EquipBest(chooser.Version, lookup, (_, _, _) => true, Accept);
         Assert.AreEqual(0, chooser.QueryEquipment().Worn.Count);
         using var whole = Owner();
-        whole.EquipBest(whole.Version, lookup, (_, _) => true, Accept);
+        whole.EquipBest(whole.Version, lookup, (_, _, _) => true, Accept);
         Assert.AreEqual("kit:1", whole.QueryEquipment().Worn.Single().Entity);
     }
 

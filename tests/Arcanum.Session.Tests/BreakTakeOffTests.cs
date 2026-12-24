@@ -131,7 +131,7 @@ public sealed class BreakTakeOffTests
         var log = new List<string>();
         using var owner = CreateWith(HalfElf() with { Background = SessionBackgrounds.Technophobia });
         var gear = Mail with { MagickTechComplexity = -10 };
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.EquipBest(owner.Version, entity => entity == "kit:2" ? new(Kit[1].Kind, [], false, gear) : null, Drawn, Accept).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.EquipBest(owner.Version, entity => entity == "kit:2" ? new(Kit[1].Kind, [], false, gear) : null, (_, _, _) => true, Accept).Disposition);
         var host = new Host(log);
         owner.HeroWearerScripts = () => host;
         owner.StandingItemTriggers = () => host;
