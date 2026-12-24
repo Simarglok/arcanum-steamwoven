@@ -154,7 +154,7 @@ public sealed class AreaKnockbackDamageStepTests
         Assert.AreEqual(1, f.Log.Count(entry => entry == "number"));
         if (who == "hero") Assert.IsNull(f.Session.QueryLifeRecord(f.Scene.Npc), "the critter in the way is not hurt");
         else Assert.AreEqual(0, f.Session.QueryHeroLife()!.Record.State.HitPointDamage, "the critter in the way is not hurt");
-        if (who == "npc") Assert.AreEqual((0, 0), f.Scene.Host.ShooterOffset(f.Victim), "on its tile's centre");
+        if (who == "npc") Assert.AreEqual((0, 0), f.Scene.Host.Movers.Of(f.Victim)!.Rest, "on its tile's centre");
     }
 
     [TestMethod]
