@@ -1,6 +1,6 @@
 # Synthetic Gamepad Input Lab
 
-Standalone Godot 4.7.2 / .NET 8 experiment for semantic gamepad input. It uses procedural primitives only: no original game data, extracted content, third-party assets, or product integration.
+Standalone Godot 4.7.2 / .NET 10 experiment for semantic gamepad input. It uses procedural primitives only: no original game data, extracted content, third-party assets, or product integration.
 
 ## Controls and scope
 
@@ -30,9 +30,9 @@ Direct desired-direction intent is the default prototype policy. Nearby Goal is 
 
 ## Checks
 
-Use only the canonical SDK 8.0.425 and Godot 4.7.2 mono:
+Use only the canonical SDK 10.0.405 and Godot 4.7.2 mono:
 
-    export DOTNET_ROOT="$HOME/.local/share/dotnet"
+    export DOTNET_ROOT="$(python3 -B ../../tools/local_dev/sdk.py)"
     export PATH="$DOTNET_ROOT:/usr/bin:/bin:/usr/sbin:/sbin"
     export __GODOT_SHELL_ENV_SET=1
     "$DOTNET_ROOT/dotnet" restore GamepadLab.csproj --locked-mode

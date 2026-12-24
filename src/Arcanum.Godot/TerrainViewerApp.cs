@@ -61,7 +61,7 @@ public partial class TerrainViewerApp : Node
         Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Added -= LogScriptRefusal;
         Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Added += LogScriptRefusal;
         // ARC-DEV-047: the packaged commit (or a source run) and the user:// folder this build reads and writes.
-        GD.Print($"ARC-DEV-047 build {ViewerBuild.Current.Text} user={OS.GetUserDataDir()}");
+        GD.Print($"ARC-DEV-047 build {ViewerBuild.Current.Text} runtime={System.Environment.Version} user={OS.GetUserDataDir()}");
         // ARC-DEV-392: a map's transitions are kept on the device for the next process (a smoke run is one process); not in user://, which a smoke replaces.
         // The deterministic self-test (synthetic content) writes nothing into the owner's folder.
         if (!SelfTestBootstrap) AreaMapTransitionsStore.UseDeviceFolder();

@@ -158,8 +158,7 @@ public static partial class TerrainViewerSelfTest
             foreach (var (view, field, held, none) in new (Control, string, object, object?)[]
             {
                 (spellBar, "_held", (true, 0), null), (noteEntry, "_held", (true, 0), null), (dialogBox, "_pressed", 0, -1), (hotkeys, "_recentHeld", 0, null),
-                (reading, "_pressedPage", 0, -2), (grid, "_arrangeDown", true, false), (grid, "_cycleDown", 1, null), (grid, "_takeAllDown", true, false), (grid, "_toggleDown", true, null),
-                (grid, "_heroToggleDown", true, null), (grid, "_statArtDown", true, false),
+                (reading, "_pressedPage", 0, -2), (grid, "_arrangeDown", true, false), (grid, "_cycleDown", 1, null), (grid, "_takeAllDown", true, false),
             })
             {
                 if (view.GetParent() is null) layer.AddChild(view);
@@ -170,6 +169,11 @@ public static partial class TerrainViewerSelfTest
                 view._Notification(FocusOut);
                 Require(third == 0, $"{view.GetType().Name} raised nothing on the focus-out ({field})");
             }
+            // ARC-UI-4289: a stat hot spot or a doll and bag pair keeps its press in AreaHeldPress.
+            grid._press.Press(new(new(Arcanum.World.AreaStatTarget.HeroWeapon, true), default), 0);
+            Require(grid._press is { Down: true, Held: not null }, "the inventory window holds the stat press before the focus-out");
+            grid._Notification(FocusOut);
+            Require(grid._press is { Down: false, Held: null } && third == 0, "the inventory window holds no stat press after the focus-out and raised nothing");
             SetField(hotkeys, "_leftOnSlot", 2);
             hotkeys._Notification(FocusOut);
             Require(GetField(hotkeys, "_leftOnSlot") is null, "the hotkey bar lets the slot press go");
