@@ -23,7 +23,7 @@ Every ring is brought to the accepted brass (`BRASS`, #3259 and #3260, `hardware
     python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   (the parts -> masters/ and provenance/rule/)
     python3 -B tools/steamwoven_ui/ring_kit.py steps [--only NAME,...] [--masters DIR] [--dry-run]   (the cycle arrows' own per-size pictures, STEP_REFLECTION_GAIN, into DIR/steps/)
     python3 -B tools/steamwoven_ui/ring_kit.py check [--only NAME,...]                           (every input of every state is there; the circles lie in the arts)
-    python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  (original | new, with the shadow where the game casts one; --real: all buttons at their size on a 2560 x 1440 screen; English labels)
+    python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  (original | new, with the shadow except under a socket dome; --real: all buttons at their size on a 2560 x 1440 screen; English labels)
     python3 -B tools/steamwoven_ui/ring_kit.py self-test
 
 The parts of a button (TRD SWI-KIT-5; all at the plate's size, the manifest row `plate.<name>`):
@@ -996,7 +996,7 @@ def label(path: Path, width: int, height: int, text: str, size: int = 18) -> Pat
 
 
 def cmd_sheet(args: argparse.Namespace) -> int:
-    """The composite for the owner: per button ORIGINAL (idle, pressed, hover) | NEW (the same, with the shadow where the game casts one, `sheet_shadow`; the row's label says which), two columns of buttons; `--real`: every button idle and pressed at its size on a 2560 x 1440 screen."""
+    """The composite for the owner: per button ORIGINAL (idle, pressed, hover) | NEW (the same, with the shadow except under a socket dome, `sheet_shadow`; the row's label says which), two columns of buttons; `--real`: every button idle and pressed at its size on a 2560 x 1440 screen."""
     local_root = args.local_root
     frames = args.frames or local_root / "census" / "frames"
     if shutil.which("magick") is None:
@@ -1056,7 +1056,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
 
 
 def real_sheet(work: Path, out: Path, rings: list[Ring], frames: Path, part) -> None:
-    """Every button at `REAL_PX` px per unit, 1:1 pixels: original and new (with the shadow where the game casts one, `sheet_shadow`), idle and pressed."""
+    """Every button at `REAL_PX` px per unit, 1:1 pixels: original and new (with the shadow except under a socket dome, `sheet_shadow`), idle and pressed."""
     cell = int(round((29 + 2 * SHEET_MARGIN) * REAL_PX))
     label_w = 150
     lines = []
