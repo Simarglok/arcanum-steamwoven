@@ -72,6 +72,17 @@ public partial class ViewerToolsApp
         }
     }
 
+    /// <summary>
+    /// ARC-DEV-5446: holds a press for 150 ms by the clock from the draw that shows Down. A scene timer also counts the slow frame it starts in, so on a loaded machine the release came within the minimum of the draw and
+    /// the button rightly still showed Down.
+    /// </summary>
+    private static async Task HoldDownAsync(Func<int, Task> frames)
+    {
+        await frames(1);
+        var drawn = Time.GetTicksMsec();
+        while (Time.GetTicksMsec() - drawn < 150) await frames(1);
+    }
+
     // ARC-DEV-3371, ARC-DEV-3691: a smoke window is a real window, and its engine can take the hover of a GUI control, and with it the held
     // press, away at any frame (the window's pointer leaving, or a motion the engine itself places at the real pointer). So no press is left
     // held in the window's GUI across a frame. Presses and releases go through the GUI with no frame between them; a held step that outlives
@@ -608,14 +619,7 @@ public partial class ViewerToolsApp
                 using var crop = viewportImage.GetRegion(new Rect2I((Vector2I)rect.Position, (Vector2I)rect.Size));
                 return crop.GetData();
             }
-            async Task WaitForDownFeedback()
-            {
-                // ARC-DEV-5446: 150 ms by the clock from the draw that shows Down. A scene timer also counts the slow frame it starts in, so on a loaded machine the
-                // release came within the minimum of the draw and the button rightly still showed Down.
-                await Frames(1);
-                var drawn = Time.GetTicksMsec();
-                while (Time.GetTicksMsec() - drawn < 150) await Frames(1);
-            }
+            Task WaitForDownFeedback() => HoldDownAsync(Frames);
             // ARC-DEV-1193: the panel keeps Down for DownMinimumMs counted from the first frame actually drawn, and the draw can come
             // late on a loaded machine, so a fixed wait after a quick click is not enough. Wait for the settled frame itself (frames
             // keep running); a Down that never ends, or a minimum stretched past the limit, still fails the check.
