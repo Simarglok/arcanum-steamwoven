@@ -57,6 +57,7 @@ public partial class ViewerToolsApp
                     // Four free tiles away from the source: a collision's own damage could knock the NPC out before the stun.
                     if (!Enumerable.Range(0, KnockbackRules.Distance).All(i => host.PushBlock(npc.Entity, new(at.X - i * dx, at.Y - i * dy), new(at.X - (i + 1) * dx, at.Y - (i + 1) * dy)) == KnockbackBlock.None)) continue;
                     if (!KnockbackHost().Start(npc.Entity, new CellCoord(at.X + dx, at.Y + dy))) continue;
+                    // frames: a slide is at most eight ticks of 35 ms on the smoke clock, which each frame moves by 50 ms.
                     for (var i = 0; i < 40 && KnockbackHost().Owns(npc.Entity); i++)
                     {
                         if (KnockbackHost().Active.First(p => p.Target == npc.Entity) is { Path.Count: > 0, Flight: { } flight } && KnockbackRules.TileOffset(flight) is var sample && Math.Abs(sample.X) + Math.Abs(sample.Y) >= 20)
@@ -102,7 +103,7 @@ public partial class ViewerToolsApp
                 Require(session.QueryNpcOffset(npc.Entity) is null or (0, 0), "the dropped offset is still recorded");
                 return true;
             });
-            GD.Print(Name + $"PASS {_readyMapName} proto={npc.Row.PrototypeNumber} offset={offset} cell={cell}");
+            GD.Print("ARC-RENDER-5551 native-smoke interrupted-push PASS " + $"{_readyMapName} proto={npc.Row.PrototypeNumber} offset={offset} cell={cell}");
         }
         finally
         {
