@@ -12,7 +12,7 @@ public partial class ViewerToolsApp
 
     /// <summary>
     /// ARC-UI-3338 (AC2, AC3): the world map's markers over the kit's background. The smoke's map is no start map, where the window shows neither the party nor a waypoint, so the window is given a map of its own on the start map, with a note of each type,
-    /// a waypoint and a newly found area: every marker of the three views is the kit's part, centred on the art's box, at the art's size. With <paramref name="withoutMarkers"/> (a set without the parts) the same markers are the arts, at the same
+    /// a waypoint and a newly found area: every marker of the three views but the party's (204, its art stays, #5672) is the kit's part, centred on the art's box, at the art's size. With <paramref name="withoutMarkers"/> (a set without the parts) the same markers are the arts, at the same
     /// boxes. With ARC_STEAMWOVEN_BIGBUTTONS=1 and ARC_AREA_BAR_CAPTURE=PREFIX each view is saved in the three looks (original, now = without the marker parts, after), with the drawn boxes in a JSON beside it.
     /// </summary>
     private async Task CheckKitMapMarkersAsync(string tag, Vector2I size, AreaGameBarPanel panel, AreaWorldMapArtView view, Func<int, Task> frames, Action<bool, string> require, Action? withoutMarkers, Action restore)
@@ -53,9 +53,11 @@ public partial class ViewerToolsApp
                     require(view._markersDrawn.Count > 0, $"[{tag}] the {name} view draws markers ({set})");
                     foreach (var (art, fromKit, box) in view._markersDrawn)
                     {
-                        var id = SteamwovenKitTable.MapMarkers[art];
+                        var id = SteamwovenKitTable.MapMarkers.GetValueOrDefault(art);
+                        var wanted = kit && id is not null && LookHolds(id);
+                        require(fromKit == wanted, $"[{tag}] the {name} view's marker of art {art} is the {(wanted ? "kit's part" : "art's frame")} ({set}; from the kit {fromKit})");
+                        if (id is null) { require(art == AreaWorldMapArtLayout.PartyArt, $"[{tag}] the {name} view's marker of art {art} has a kit part"); continue; }
                         var units = SteamwovenKitTable.MapMarkerUnits[id];
-                        require(fromKit == (kit && LookHolds(id)), $"[{tag}] the {name} view's marker of art {art} is the {(kit ? "kit's part" : "art's frame")} ({set}; from the kit {fromKit})");
                         require(box.Size == new Vector2(units.Width, units.Height), $"[{tag}] the {name} view's marker of art {art} has the art's size {units}, got {box.Size}");
                     }
                     return [.. view._markersDrawn.Select(marker => (marker.Art, marker.Box))];
@@ -67,12 +69,12 @@ public partial class ViewerToolsApp
                 if (kind == AreaWorldMapKind.Map)
                 {
                     require(map.Waypoints.Count > 0, $"[{tag}] the check's map holds a waypoint");
-                    // The picture itself: the party's marker is drawn last, so nothing lies over it, and its box's centre is the part's colour.
-                    var box = laid[^1].Box;
+                    // The picture itself: nothing lies over the waypoint's marker, and its box's centre is the part's colour.
+                    var box = laid.Last(marker => marker.Art == AreaWorldMapArtLayout.WaypointArt).Box;
                     var at = view.WindowPointForSelfTest(AreaWorldMapArtLayout.View.X + box.GetCenter().X, AreaWorldMapArtLayout.View.Y + box.GetCenter().Y);
                     using var image = GetViewport().GetTexture().GetImage();
                     var seen = image.GetPixel((int)at.X, (int)at.Y);
-                    require(KitLookCapture || Near(seen, KitGlyph), $"[{tag}] the party's marker is the kit's part on the screen (got {seen})");
+                    require(KitLookCapture || Near(seen, KitGlyph), $"[{tag}] the waypoint's marker is the kit's part on the screen (got {seen})");
                 }
                 if (BigButtonsOn && size != default) await CaptureKitMapMarkersAsync(tag, size, panel, view, name, frames, require);
                 if (withoutMarkers is not null)
@@ -85,7 +87,7 @@ public partial class ViewerToolsApp
                     panel.Relayout(); view.Redraw(); await frames(4);
                     Drawn(true, "the kit again");
                 }
-                GD.Print($"ARC-UI-3338 {tag} {name} view: {laid.Count} markers from the kit, arts {string.Join(",", arts.Order())}");
+                GD.Print($"ARC-UI-3338 {tag} {name} view: {view._markersDrawn.Count(marker => marker.Kit)} of {laid.Count} markers from the kit, arts {string.Join(",", arts.Order())}");
             }
         }
         finally
@@ -110,7 +112,7 @@ public partial class ViewerToolsApp
                 if (look == "now") foreach (var id in SteamwovenKitTable.MapMarkerUnits.Keys) AreaKitFixtures.Held.Remove(id);
                 view.Redraw();
                 await frames(3);
-                require(view._markersDrawn.All(marker => marker.Kit == (look == "after" && LookHolds(SteamwovenKitTable.MapMarkers[marker.Art]))), $"[{tag}] the {name} view's look {look} draws its markers from {(look == "after" ? "the kit" : "the arts")}");
+                require(view._markersDrawn.All(marker => marker.Kit == (look == "after" && SteamwovenKitTable.MapMarkers.TryGetValue(marker.Art, out var id) && LookHolds(id))), $"[{tag}] the {name} view's look {look} draws its markers from {(look == "after" ? "the kit" : "the arts")}");
                 boxes[look] = view._markersDrawn.Select(marker => new { marker.Art, marker.Kit, Box = new[] { marker.Box.Position.X, marker.Box.Position.Y, marker.Box.Size.X, marker.Box.Size.Y } }).ToArray();
             },
         };

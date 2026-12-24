@@ -1477,12 +1477,12 @@ public sealed class SteamwovenKitTests
         }
     }
 
-    /// <summary>ARC-UI-3338: every marker art of the world map has its kit part, at the art's size on the manifest, held by the world map and by no other window; no second frame is wired (the original draws none).</summary>
+    /// <summary>ARC-UI-3338: every marker art of the world map but the party's (204, its look is #5672) has its kit part, at the art's size on the manifest, held by the world map and by no other window; no second frame is wired (the original draws none).</summary>
     [TestMethod]
-    public void Every_map_marker_has_a_kit_part_in_the_world_map_alone()
+    public void Every_map_marker_but_the_partys_has_a_kit_part_in_the_world_map_alone()
     {
         var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
-        int[] drawn = [.. AreaWorldMapArtLayout.NoteTypeArts, AreaWorldMapArtLayout.PartyArt, AreaWorldMapArtLayout.AreaArt, AreaWorldMapArtLayout.WaypointArt, AreaWorldMapArtLayout.NewAreaArt];
+        int[] drawn = [.. AreaWorldMapArtLayout.NoteTypeArts, AreaWorldMapArtLayout.AreaArt, AreaWorldMapArtLayout.WaypointArt, AreaWorldMapArtLayout.NewAreaArt];
         CollectionAssert.AreEquivalent(drawn, SteamwovenKitTable.MapMarkers.Keys.ToArray());
         CollectionAssert.AreEquivalent(SteamwovenKitTable.MapMarkers.Values.ToArray(), SteamwovenKitTable.MapMarkerUnits.Keys.ToArray());
         foreach (var (art, id) in SteamwovenKitTable.MapMarkers)
@@ -1494,13 +1494,14 @@ public sealed class SteamwovenKitTests
             Assert.IsNull(SteamwovenKitTable.PartUnits(id + "_lit"), id);
         }
         foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
-            Assert.AreEqual(window == SteamwovenKitWindow.WorldMap ? 8 : 0, SteamwovenKitTable.PartsOf(window).Count(SteamwovenKitTable.MapMarkerUnits.ContainsKey), window.ToString());
+            Assert.AreEqual(window == SteamwovenKitWindow.WorldMap ? 7 : 0, SteamwovenKitTable.PartsOf(window).Count(SteamwovenKitTable.MapMarkerUnits.ContainsKey), window.ToString());
         Assert.IsFalse(SteamwovenKitTable.NeedsEveryPart(SteamwovenKitWindow.WorldMap), "a missing marker leaves its art, the kit's background stays");
         // A set without one marker, or with one of a wrong size, gives none for it.
         var step = SteamwovenStep.Half;
         int B(int units) => SteamwovenGrid.BakedLength(SteamwovenKitTable.MasterOf(units), step);
-        var set = SteamwovenKitSet.FromParts(step, "/kit/x1-2", [new("glyph.mm_cross", B(11), B(11)), new("glyph.mm_loc", B(9), B(9) + 1)]);
-        Assert.IsNotNull(SteamwovenKitComposer.Fixture(set, "glyph.mm_cross"));
+        var set = SteamwovenKitSet.FromParts(step, "/kit/x1-2", [new("glyph.mm_locnew", B(11), B(11)), new("glyph.mm_loc", B(9), B(9) + 1)]);
+        Assert.IsNotNull(SteamwovenKitComposer.Fixture(set, "glyph.mm_locnew"));
+        Assert.IsNull(SteamwovenKitTable.PartUnits("glyph.mm_cross"), "the party's marker is not wired");
         Assert.IsNull(SteamwovenKitComposer.Fixture(set, "glyph.mm_loc"));
         Assert.IsNull(SteamwovenKitComposer.Fixture(set, "glyph.mm_wayp"));
     }

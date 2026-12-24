@@ -461,18 +461,18 @@ public static class SteamwovenKitTable
         ["glyph.cvr_ring1"] = (32, 32), ["glyph.cvr_ring2"] = (32, 32), ["glyph.cvr_shield"] = (95, 127), ["glyph.cvr_weapon"] = (96, 129),
     };
 
-    /// <summary>ARC-UI-3338: the kit's map markers by the art each replaces (kit.json <c>glyph.mm_*</c>, <c>tools/steamwoven_ui/marker_kit.py</c>): the notes' four (141 to 144), the party, area, waypoint and newest-area markers. The second frames (<c>_lit</c>) have no place here: the original draws none.</summary>
+    /// <summary>ARC-UI-3338: the kit's map markers by the art each replaces (kit.json <c>glyph.mm_*</c>, <c>tools/steamwoven_ui/marker_kit.py</c>): the notes' four (141 to 144), the area, waypoint and newest-area markers. The party's (204) keeps its art: the owner did not accept the look of <c>glyph.mm_cross</c> (<a href="https://github.com/Simarglok/arcanum-steamwoven/issues/5672">#5672</a>). The second frames (<c>_lit</c>) have no place here: the original draws none.</summary>
     public static IReadOnlyDictionary<int, string> MapMarkers { get; } = new Dictionary<int, string>
     {
         [141] = "glyph.mm_chest", [142] = "glyph.mm_note", [143] = "glyph.mm_ques", [144] = "glyph.mm_skull",
-        [AreaWorldMapArtLayout.PartyArt] = "glyph.mm_cross", [AreaWorldMapArtLayout.AreaArt] = "glyph.mm_loc", [AreaWorldMapArtLayout.WaypointArt] = "glyph.mm_wayp", [AreaWorldMapArtLayout.NewAreaArt] = "glyph.mm_locnew",
+        [AreaWorldMapArtLayout.AreaArt] = "glyph.mm_loc", [AreaWorldMapArtLayout.WaypointArt] = "glyph.mm_wayp", [AreaWorldMapArtLayout.NewAreaArt] = "glyph.mm_locnew",
     };
 
     /// <summary>ARC-UI-3338: the sizes of <see cref="MapMarkers"/> in original units, those of the arts.</summary>
     public static IReadOnlyDictionary<string, (int Width, int Height)> MapMarkerUnits { get; } = new Dictionary<string, (int, int)>
     {
         ["glyph.mm_chest"] = (16, 18), ["glyph.mm_note"] = (13, 17), ["glyph.mm_ques"] = (11, 14), ["glyph.mm_skull"] = (19, 18),
-        ["glyph.mm_cross"] = (11, 11), ["glyph.mm_loc"] = (9, 9), ["glyph.mm_wayp"] = (9, 9), ["glyph.mm_locnew"] = (11, 11),
+        ["glyph.mm_loc"] = (9, 9), ["glyph.mm_wayp"] = (9, 9), ["glyph.mm_locnew"] = (11, 11),
     };
 
     /// <summary>Whether a window keeps its old art whole when one of <see cref="PartsOf"/> is missing (the others draw a plain stand-in for a missing fixture).</summary>

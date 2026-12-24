@@ -1988,10 +1988,10 @@ The four round buttons at the top of the sheet's Skills page (combat, thieving, 
 
 ## ARC-UI-3338 — the world map's markers in the new look (2026-12-24)
 
-With HD on, the markers of the world map and the town map (party, places, waypoints, the newest place, the four note signs) are the redrawn ones, at the places and sizes of the original's.
+With HD on, the markers of the world map and the town map (places, waypoints, the newest place, the four note signs) are the redrawn ones, at the places and sizes of the original's. The party's cross keeps its earlier picture until #5672.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
 | 1 | With HD on, open the world map from the open country, set a waypoint and make a note of each of the four kinds. | Every marker stands where the original's does, with smooth round dots; the skull, chest, page and question mark are clear. | open |
 | 2 | Click a waypoint to choose it, and hold the pointer over a place and over a note. | The same spots answer as before. | open |
-| 3 | Open the whole-world view and a town map. | The notes, and in the town the party's cross, have the same new look. | open |
+| 3 | Open the whole-world view and a town map. | The notes and the town's waypoints have the same new look. | open |
