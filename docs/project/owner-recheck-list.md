@@ -1994,6 +1994,16 @@ The four round buttons at the top of the sheet's Skills page (combat, thieving, 
 | --- | --- | --- | --- |
 | 1 | Open the character sheet on the Skills page with the HD interface and look at the four round buttons; press each in turn. | Every button fills its socket evenly on all sides, idle and pressed. | open |
 
+## ARC-UI-3338 — the world map's markers in the new look (2026-12-24)
+
+With HD on, the markers of the world map and the town map (places, waypoints, the newest place, the four note signs) are the redrawn ones, at the places and sizes of the original's. The party's cross keeps its earlier picture until #5672.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the world map from the open country, set a waypoint and make a note of each of the four kinds. | Every marker stands where the original's does, with smooth round dots; the skull, chest, page and question mark are clear. | open |
+| 2 | Click a waypoint to choose it, and hold the pointer over a place and over a note. | The same spots answer as before. | open |
+| 3 | Open the whole-world view and a town map. | The notes and the town's waypoints have the same new look. | open |
+
 ## ARC-COMBAT-5606 — the elf man in chain mail with an axe (2026-12-25)
 
 An elf man in chain mail with an axe and no shield was drawn with another body in combat mode; he now has his own (issue #5606). The original's attack picture of this body puts the hit after its last frame, so there the swing never hits; Steamwoven hits on the last frame, the Original rules never hit.
