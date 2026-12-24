@@ -4864,7 +4864,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             Perception = mind.First, Intelligence = mind.Second,
             // ARC-AI-2155: every hostility, flee and party reader takes the level (stat 17) and alignment (stat 19) through the stat getter 0x4B0490, the effect list's changes included.
             Level = LevelOf(id, effects) ?? build.Level, Alignment = AlignmentOf(id, effects) ?? 0,
-            HealthPercent = status is null ? 0 : Percent(status), Leader = leader, PcLeader = pcLeader,
+            HealthPercent = status is null ? 0 : Percent(status), Leader = leader, PcLeader = pcLeader, Origin = Origin(id, npc),
             // ARC-AI-1560 (critter flag 0x1, 0x45EDE0, for any critter): a follower the hero's sneak hides is heard at the silent level and refused unseen when it prowls as a master.
             Concealed = npcConcealed, MasterProwler = npcConcealed && NpcSkill(id, Skill.Prowling)?.Training >= SkillTraining.Master,
         };
@@ -5254,6 +5254,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ARC-SCRIPT-049: an NPC's faction now: a script's set faction (AreaUseScriptHost.FactionProperty), else its fields'.
     private int? Faction(string id) => Fields(id)?.Npc?.Faction is not { } loaded ? null
         : _session.QueryMapChange(new SessionMapId(_scene.RuntimeMap), MapChangeKey.ForEntity(id, AreaUseScriptHost.FactionProperty)) is { } set ? unchecked((int)set) : loaded;
+
+    // ARC-AI-5474 (0x45D290): an NPC's origin now, a dialog action or's (SessionNpcOrigin, 0x45D2D0) over its fields'; the hero has none (0). The record is found by the NPC, so a companion on another map keeps its own.
+    private int Origin(string id, CombatNpcFields npc) =>
+        _session.QueryObjectChange(new SessionMapId(_scene.RuntimeMap), SessionNpcOrigin.Key(id)) is { } set ? unchecked((int)set) : npc.Origin;
 
     // The NPC's build as the map data gives it: enough for readers of its target, life status and life state (no list applied).
     private SessionCritterCombat? RawBuild(string id) => id == Pc ? null : _scene.Combat.Build(_session, id).Combat is { } raw ? _session.WithNpcSector(raw) : null;
