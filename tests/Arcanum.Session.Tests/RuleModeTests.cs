@@ -154,6 +154,8 @@ public sealed class RuleModeTests
         // ARC-UI-5430 (CHW29): a held degree or spell + buys and sells back in turn in the original; Steamwoven takes one step for a press.
         Assert.IsTrue(GameRules.Original.Interface.HeldDegreeStepAlternates);
         Assert.IsFalse(GameRules.Steamwoven.Interface.HeldDegreeStepAlternates);
+        Assert.IsTrue(GameRules.Original.Interface.HeldListPressRepeats);
+        Assert.IsFalse(GameRules.Steamwoven.Interface.HeldListPressRepeats);
         // ARC-UI-2268: the dialog window's look (reply band, no diagnostic chrome, bars stay drawn) is one in both settings: no rule switch is left for it.
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => GameRules.For((RuleMode)7));
     }

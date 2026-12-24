@@ -1957,3 +1957,15 @@ Known difference: the shadow is the Steamwoven look's own; with HD off the origi
 | 1 | With HD on, open the world map on a walkable map and look at the Travel button and the compass, then the Back and Next buttons of the new character screen. | The shadow at the lower right is wider and softer than before, in proportion to the button; the button itself, its place and its clicks are the same. | open |
 | 2 | With HD on, open the character sheet's skill, technology and spell pages. | The skill and technology buttons have a slightly wider shadow; the spell college tabs look as before. | open |
 | 3 | Look at the plus and minus of the sheet, the arrows of the new character screen, the note markers, Take all in a loot window and the magick weapon button. | None of them has a soft shadow, as before. | open |
+
+## ARC-UI-5598 — held schematic arrows, scroll bars and quantity buttons (2026-12-24)
+
+Known difference: in a short list a held scroll track of the original flips back and forth when the thumb passes the pointer, and a held scheme row takes the scheme the wheel moves into it; Steamwoven stops the track and sets the scheme once, the Original rules do as the original.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | In the schematics window hold the left button on a page arrow. | A page turns at once and about four more each second, up to the last page, where the arrow goes away and the sound stops. | open |
+| 2 | In the load window with more than 11 saves hold the lower scroll arrow. | One row at once and about four more each second; at the end the click goes on and the list stands. | open |
+| 3 | In the same list hold the button on the track well below the thumb. | The list moves five rows at a time, in silence, until the thumb comes under the pointer and then follows it. | open |
+| 4 | On the character sheet's auto-level page press a scheme. | The scheme at the top changes when the button goes down, not when it comes up. | open |
+| 5 | Move a stack of gold and hold the small up button of the quantity box. | The count goes up by one at once and by about four each second; it stops at 0 and at the whole stack, with the click going on. | open |

@@ -52,6 +52,8 @@ public partial class AreaSaveListPanel : CanvasLayer
     private bool _binding;
     private bool _artLook;
     private (string Name, DateTime Saved)? _previewOf;
+    /// <summary>ARC-UI-5598 (ledger ALP16): whether a held scroll track pages back past the pointer (the Original rules), read at each repeat.</summary>
+    public Func<bool>? HeldListPressRepeats { get; set; }
     public event Action<int>? RowRequested;
     public event Action<int>? RowActivated;
     public event Action? ConfirmRequested;
@@ -85,6 +87,7 @@ public partial class AreaSaveListPanel : CanvasLayer
         _sides = new SteamwovenColumnSidesView();
         AddChild(_sides);
         _art = new AreaSaveListArtView();
+        _art.HeldListPressRepeats = () => HeldListPressRepeats?.Invoke() == true;
         _art.RowPressed += row => RowRequested?.Invoke(row);
         _art.ButtonPressed += button =>
         {

@@ -13,7 +13,7 @@ internal static class AreaSchematicWindowViewProbes
     internal static int? HoveredForSelfTest(this AreaSchematicWindowView self) => self._hovered is { } hit ? (int)hit.Kind * 100 + hit.A : null;
 
     /// <summary>ARC-DEV-3749: the arts of the buttons the pointer lights and holds now (the native smoke; a slot region has no button art).</summary>
-    internal static (int? Hovered, int? Held) PointerArtsForSelfTest(this AreaSchematicWindowView self) => (self._hovered is { Kind: not AreaSchematicWindowView.Kind.Slot } hit ? self.Place(hit).Art : null, self._pressed is { } held ? self.Place(held).Art : null);
+    internal static (int? Hovered, int? Held) PointerArtsForSelfTest(this AreaSchematicWindowView self) => (self._hovered is { Kind: not AreaSchematicWindowView.Kind.Slot } hit ? self.Place(hit).Art : null, self._press.Held is { } held ? self.Place(held).Art : null);
 
     /// <summary>ARC-UI-3341: the kit faces the window's page arrows show now (the native smoke).</summary>
     internal static IReadOnlyList<AreaKitFaceLayer.Item> KitFacesForSelfTest(this AreaSchematicWindowView self) => self._kitFaces.ShownForSelfTest();
