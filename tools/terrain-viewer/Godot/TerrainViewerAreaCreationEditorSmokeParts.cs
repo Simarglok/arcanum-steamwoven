@@ -171,6 +171,7 @@ public partial class ViewerToolsApp
         await Click(art.PointForSelfTest(px + 5, py + 5));
         require(_mainMenu.Creation.Presses.Count == presses + 1 && editor._statsView is { UnspentPoints: 4 } && editor._statsView.Rows[7].Value == 9,
             $"a + on willpower by the pointer: presses={_mainMenu.Creation.Presses.Count} {editor._statsView?.UnspentPoints}");
+        await HeldStatForSmoke(art, editor, new Vector2(px + 5, py + 5), require);
         // ARC-UI-3155 (ML10): the successful press blanked the message window (0x550720): nothing drawn, the stored refusal stays in the history.
         require(messageLog.Shown is null && messageView.ShownTextForSelfTest().Length == 0 && messageLog.Viewed is { Kind: AreaMessageKind.Message },
             $"a successful + blanks the bottom message window and keeps the history: shown={messageLog.Shown?.Kind} text='{messageView.ShownTextForSelfTest()}' viewed={messageLog.Viewed?.Kind}");
@@ -211,5 +212,31 @@ public partial class ViewerToolsApp
         var backTab = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Skills);
         await Click(art.PointForSelfTest(backTab.X + 5, backTab.Y + 5));
         GD.Print("ARC-UI-147 native-smoke character editor art PASS " + System.Text.Json.JsonSerializer.Serialize(new { _sheetArtContent!.Detail, Presses = _mainMenu.Creation.Presses.Count }));
+    }
+
+    /// <summary>ARC-UI-5430: the + of willpower held over the engine's own frames: one point on the press, one more past 250 ms, none once the button is up; then the − gives both points back, so the draft is as it was. The input is the view's own
+    /// (a smoke window's engine can take a GUI grab away between frames, ARC-DEV-3858).</summary>
+    private async Task HeldStatForSmoke(AreaCharacterSheetArtView art, AreaCharacterSheetPanel editor, Vector2 plus, Action<bool, string> require)
+    {
+        void Button(Vector2 at, bool pressed) => art._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at });
+        int Points() => editor._statsView!.UnspentPoints;
+        var before = Points();
+        var started = Time.GetTicksMsec();
+        AreaHeldButton.DownForSelfTest = true;
+        Button(plus, true);
+        require(Points() == before - 1, $"a held + takes a point on the press: {before} -> {Points()}");
+        while (Points() == before - 1 && Time.GetTicksMsec() - started < 5000) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        var waited = Time.GetTicksMsec() - started;
+        // The button comes up and the view hears nothing of it: the hold ends by itself.
+        AreaHeldButton.DownForSelfTest = false;
+        started = Time.GetTicksMsec();
+        while (Time.GetTicksMsec() - started < 600) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        AreaHeldButton.DownForSelfTest = null;
+        Button(plus, false);
+        require(Points() == before - 2 && waited > 250, $"a held + takes one more point past 250 ms: {before} -> {Points()} after {waited} ms");
+        var (mx, my) = AreaCharacterSheetArtLayout.Minus(7);
+        foreach (var pressed in new[] { true, false, true, false }) Button(new Vector2(mx + 5, my + 5), pressed);
+        require(Points() == before, $"two presses of the - give both points back: {Points()}");
+        GD.Print($"ARC-UI-5430 native-smoke held plus PASS repeatAfterMs={waited}");
     }
 }

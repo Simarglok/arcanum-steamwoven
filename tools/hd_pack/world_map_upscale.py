@@ -11,7 +11,7 @@ Three commands, all on the player's own local picture (the assembled 2000 x 2000
             tames the network's blotches on dense hatching.
     cut     cut the picture into the 64 tiles of 1000 x 1000 and derive the continent picture (1460 x 1460) for `hd_pack.py maps-plan`.
     outline outline check: the candidate is box-downscaled back to the original size and compared with it: mean absolute
-            error, and precision / recall / F1 of the Canny outlines at 1 and 2 pixels of tolerance, and the canvas strength on
+            error, SSIM on luma, precision / recall / F1 of the Canny outlines at 1 and 2 pixels of tolerance, and the canvas strength on
             flat paper and water against Lanczos.
 
 Needs numpy, opencv-python-headless and Pillow (local research tools, not part of the root checks).
@@ -41,7 +41,8 @@ MASK_CORE_FEATHER_SIGMA = 1.0  # original pixels
 # agrees with the original at its own resolution. A mask gate on light strokes, a clamp of the network's move and a local min/max limiter were tried and did not
 # remove the blotches (docs/rendering/hd-world-town-map.md).
 BACK_PROJECT_STEPS = 1
-# Outline check recipe: Canny thresholds that give the Lanczos x4 picture F1 0.965 (the check of ARC-RES-2992 was lost, #3080).
+# Outline check recipe: Canny thresholds that give the Lanczos x4 picture F1 0.965. The check of ARC-RES-2992 was lost; on the same upscales this one does not
+# give its outline numbers, so the models table holds this check's numbers (ARC-DEV-3080). Do not tune the thresholds to the old ones.
 CHECK_CANNY = (40, 100)
 STRIP = 1000  # output rows blended at a time: bounds the float32 temporaries (the 8000 x 8000 pictures and the mask stay resident, about 1 GB)
 
@@ -163,8 +164,24 @@ def _prf(reference, test, tolerance: int):
     return float(precision), float(recall), float(f1)
 
 
+def _ssim(reference, test) -> float:
+    """Mean SSIM of two luma pictures (Gaussian window 11 x 11, sigma 1.5, K1 0.01, K2 0.03, range 255)."""
+    cv2, np, _ = _imports()
+    a, b = (cv2.cvtColor(image, cv2.COLOR_BGR2GRAY).astype(np.float64) for image in (reference, test))
+
+    def mean(values):
+        return cv2.GaussianBlur(values, (11, 11), 1.5)
+
+    mean_a, mean_b = mean(a), mean(b)
+    variances = mean(a * a) - mean_a * mean_a + mean(b * b) - mean_b * mean_b
+    covariance = mean(a * b) - mean_a * mean_b
+    c1, c2 = (0.01 * 255) ** 2, (0.03 * 255) ** 2
+    score = (2 * mean_a * mean_b + c1) * (2 * covariance + c2) / ((mean_a * mean_a + mean_b * mean_b + c1) * (variances + c2))
+    return float(score.mean())
+
+
 def outline_check(original, candidate) -> dict[str, float]:
-    """MAE after a box downscale, and the Canny outline precision / recall / F1 at 1 and 2 pixels."""
+    """MAE and SSIM after a box downscale, and the Canny outline precision / recall / F1 at 1 and 2 pixels."""
     cv2, np, _ = _imports()
     height, width = original.shape[:2]
     down = cv2.resize(candidate, (width, height), interpolation=cv2.INTER_AREA)
@@ -172,7 +189,7 @@ def outline_check(original, candidate) -> dict[str, float]:
     reference, test = _edges(original), _edges(down)
     precision, recall, f1_1 = _prf(reference, test, 1)
     _, _, f1_2 = _prf(reference, test, 2)
-    return {"mae": mae, "precision_1px": precision, "recall_1px": recall, "f1_1px": f1_1, "f1_2px": f1_2}
+    return {"mae": mae, "ssim": _ssim(original, down), "precision_1px": precision, "recall_1px": recall, "f1_1px": f1_1, "f1_2px": f1_2}
 
 
 def weave_ratio(original, candidate, lanczos=None, flat_below: float = 0.01) -> float:
@@ -219,7 +236,7 @@ def cut_pictures(picture, out_dir: Path, scale: int = SCALE, tiles_per_side: int
 
 
 def _format(name: str, result: dict[str, float]) -> str:
-    return (f"{name}: MAE {result['mae']:.2f}, precision/recall (1 px) {result['precision_1px']:.3f}/{result['recall_1px']:.3f}, "
+    return (f"{name}: MAE {result['mae']:.2f}, SSIM {result['ssim']:.3f}, precision/recall (1 px) {result['precision_1px']:.3f}/{result['recall_1px']:.3f}, "
             f"F1 (1 px / 2 px) {result['f1_1px']:.3f} / {result['f1_2px']:.3f}")
 
 

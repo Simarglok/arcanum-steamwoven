@@ -50,7 +50,7 @@ public partial class AreaCharacterSheetArtView : Control
             if (_cycleShown == value) return;
             _cycleShown = value;
             if (!value && _hovered is { Kind: Kind.Cycle }) _hovered = null;
-            if (!value && _pressed is { Kind: Kind.Cycle }) _pressed = null;
+            if (!value && _press.Held is { Kind: Kind.Cycle }) _press.Drop();
             QueueRedraw();
         }
     }
@@ -74,10 +74,12 @@ public partial class AreaCharacterSheetArtView : Control
     internal AreaCharacterSheetView? _view;
     internal Texture2D? _portrait;
     private AreaSheetTab _tab = AreaSheetTab.Skills;
-    internal Hit? _hovered, _pressed;
+    internal Hit? _hovered;
+    internal readonly AreaHeldPress<Hit> _press = new(_ => AreaPressKind.Push);
+    private Vector2 _pointer;
     private int? _region;
 
-    /// <summary>A + (true) or − (false) of a row (0 hit points, 1 fatigue, 2..9 the stats) released over itself.</summary>
+    /// <summary>A + (true) or − (false) of a row (0 hit points, 1 fatigue, 2..9 the stats) pressed, and again at each repeat while it is held (ARC-UI-5430).</summary>
     public event Action<int, bool>? StatPressed;
     public event Action<AreaSheetTab>? TabSelected;
     /// <summary>ARC-UI-3364: a follower arrow released over itself: the next follower (true) or the previous one (false).</summary>
@@ -106,6 +108,7 @@ public partial class AreaCharacterSheetArtView : Control
         MouseFilter = MouseFilterEnum.Stop;
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
+        SetProcess(false);
         AreaArtTextDraw.Prepare(this);
         AddChild(_lensRing);
         AddChild(_kitFaces); // under the pages, as the tabs drawn by this view are
@@ -131,7 +134,7 @@ public partial class AreaCharacterSheetArtView : Control
     {
         ArgumentNullException.ThrowIfNull(view);
         if (_fonts is null) throw new InvalidOperationException("ARC-UI-075: the sheet art is not set");
-        if (!Visible) (_hovered, _pressed, _region, _tab) = (null, null, null, AreaSheetTab.Skills);
+        if (!Visible) { (_hovered, _region, _tab) = (null, null, AreaSheetTab.Skills); _press.Drop(); }
         (_view, _portrait) = (view, portrait);
         Visible = true;
         Place();
@@ -167,7 +170,8 @@ public partial class AreaCharacterSheetArtView : Control
     public void CloseView()
     {
         Visible = false; _lensCut = false;
-        (_hovered, _pressed, _region, _view, _portrait) = (null, null, null, null, null);
+        (_hovered, _region, _view, _portrait) = (null, null, null, null);
+        _press.Drop();
     }
 
     /// <summary>ARC-UI-2071 (ledger DH10, 0x55A5C0): the lone left release after the reply that opened the sheet (screen point): a release inside the close rectangle closes it
@@ -233,7 +237,7 @@ public partial class AreaCharacterSheetArtView : Control
     private int Frame(Hit hit)
     {
         var frames = _art.TryGetValue(Place(hit).Art, out var art) ? art.Length : 1;
-        return AreaCharacterArtDraw.Frame(frames, _pressed is not null, _pressed == hit, _hovered == hit);
+        return AreaCharacterArtDraw.Frame(frames, _press.Held is not null, _press.Held == hit, _hovered == hit);
     }
 
     private static int? MessageOf(Hit hit) => hit.Kind switch
@@ -467,8 +471,8 @@ public partial class AreaCharacterSheetArtView : Control
         // ARC-UI-4836 (as ARC-UI-4794): the release never comes after the window loses the focus; the press goes, nothing is activated and no sound plays.
         if (what == NotificationWMWindowFocusOut)
         {
-            if (_pressed is null) return;
-            _pressed = null;
+            if (!_press.Down) return;
+            _press.Drop();
             QueueRedraw();
             return;
         }
@@ -478,11 +482,38 @@ public partial class AreaCharacterSheetArtView : Control
         QueueRedraw();
     }
 
+    /// <summary>ARC-UI-5430: the polled mouse of a held button (ledger CHW29), once a frame while it is down.</summary>
+    public override void _Process(double delta)
+    {
+        // A release that never reached the view must not leave a + spending.
+        if (!AreaHeldButton.Down) { _press.Drop(); QueueRedraw(); }
+        PollHeld((long)Time.GetTicksMsec());
+    }
+
+    internal void PollHeld(long now)
+    {
+        // A hidden view gets no release: nothing is held in it any more.
+        if (!IsVisibleInTree()) _press.Drop();
+        if (_press.Poll(HitAt(_pointer), now) is { } hit) PressOn(hit, repeat: true);
+        if (!_press.Down) SetProcess(false);
+    }
+
+    /// <summary>A press record on a button (ledger CHW29): the press sound, then a + or − takes its step and a tab shows its page on the press; a repeat on a tab shows the same page (only its sound is heard); an arrow acts on its release.</summary>
+    private void PressOn(Hit hit, bool repeat)
+    {
+        // ARC-UI-3364: the arrows are silent: their descriptor carries no sound (0x559F7C, 0x55A08B).
+        if (hit.Kind != Kind.Cycle) SoundRequested?.Invoke(AreaGameBarLayout.PressSound);
+        if (hit.Kind is Kind.Plus or Kind.Minus) StatPressed?.Invoke(hit.Index, hit.Kind == Kind.Plus);
+        else if (hit.Kind == Kind.Tab && !(repeat && hit.Index == (int)_tab)) { var tab = (AreaSheetTab)hit.Index; SelectTab(tab); TabSelected?.Invoke(tab); }
+        QueueRedraw();
+    }
+
     public override void _GuiInput(InputEvent input)
     {
         switch (input)
         {
             case InputEventMouseMotion motion:
+                _pointer = motion.Position;
                 var over = HitAt(motion.Position);
                 int? region = over is { } hit ? MessageOf(hit) : AreaCharacterSheetArtLayout.RegionAt(motion.Position.X, motion.Position.Y);
                 // The message window shows a hover entry only when nothing was stored in the last 3 s (ML2), so the text is written again on each
@@ -493,24 +524,22 @@ public partial class AreaCharacterSheetArtView : Control
                 QueueRedraw();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
+                _pointer = button.Position;
                 var at = HitAt(button.Position);
                 _hovered = at;
                 if (button.Pressed)
                 {
-                    _pressed = at;
-                    if (at is { Kind: not Kind.Cycle }) SoundRequested?.Invoke(AreaGameBarLayout.PressSound);
+                    // As the world's held press: an event with no button down behind it has no repeats.
+                    SetProcess(AreaHeldButton.Down);
+                    if (_press.Press(at, (long)Time.GetTicksMsec()) is { } first) PressOn(first, repeat: false);
                 }
                 else
                 {
-                    var held = _pressed;
-                    _pressed = null;
-                    if (held is { } pressed && at == pressed)
+                    var held = _press.Held;
+                    if (_press.Release(at) is { } pressed)
                     {
-                        // ARC-UI-3364: the arrows are silent: their descriptor carries no sound (0x559F7C, 0x55A08B).
-                        if (pressed.Kind != Kind.Cycle) SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound);
-                        if (pressed.Kind == Kind.Tab) { var tab = (AreaSheetTab)pressed.Index; SelectTab(tab); TabSelected?.Invoke(tab); }
-                        else if (pressed.Kind == Kind.Cycle) CycleRequested?.Invoke(pressed.Index == 1);
-                        else StatPressed?.Invoke(pressed.Index, pressed.Kind == Kind.Plus);
+                        if (pressed.Kind == Kind.Cycle) CycleRequested?.Invoke(pressed.Index == 1);
+                        else SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound);
                     }
                     // 0x55AD8B: a mouse-up inside the close rectangle closes the sheet, whatever lies there.
                     else if (!MenuScreen && held is null && AreaPremadeBrowserArtLayout.Contains(CloseRectangle, button.Position.X, button.Position.Y)) CloseRequested?.Invoke();
