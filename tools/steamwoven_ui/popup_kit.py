@@ -95,6 +95,8 @@ class Spec:
     stone_wells: bool = False          # the pack frame's black square slots take the original's stone back (the original's slots are shallow squares with stone in them; `wells` are the boxes)
     compose: tuple = ()                # Pieces (see `Piece`): no pack frame of the art itself, the pack frame is composed from the pack's other frames (9-slice, mirror, splice); `pack` stays empty
     pack_copies: tuple = ()            # shapes (as `copies`): the original's pixels enlarged inside them, laid over a composed pack frame (a face inside a pack ring)
+    keep_tone: bool = False            # the pack frame's colours stay as the game shows them now: no window tone, no brass lift (the option plates, #3279)
+    task: str = "ARC-UI-3278"
     note: str = ""
 
 
@@ -102,7 +104,7 @@ class Spec:
 class Piece:
     """A piece of a composed pack frame: the rectangle `src` (original px of the pack frame named by `pack`, a path under `interface/`) enlarged or shrunk to the rectangle `dst` (original px of the new art),
     laid in the order of the list. `transpose` swaps the axes (a top bar becomes a left bar, the light stays top left), `flip_x` mirrors it, `fade` = (left, top, right, bottom) px over which the piece's edge fades into what is under
-    it, `disc` > 0 cuts a circle of that radius (dst px) from the middle of dst."""
+    it, `disc` > 0 cuts a circle of that radius (dst px) from the middle of dst; `clip` (x0, y0, x1, y1, original px) keeps only the part of the piece inside that rectangle."""
     pack: str
     src: tuple
     dst: tuple
@@ -110,6 +112,7 @@ class Piece:
     flip_x: bool = False
     fade: tuple = (0.0, 0.0, 0.0, 0.0)
     disc: float = 0.0
+    clip: tuple = ()
 
 
 def box(cx: float, cy: float, r: float) -> tuple:
@@ -130,6 +133,22 @@ def iron(x0: float, y0: float, x1: float, y1: float) -> Piece:
     """The menu plaque's stone (its plain upper part, 213 x 107 px, stretched over a 410 x 107 art) for the rectangle (x0, y0, x1, y1) of an art: the iron margins round a window, the window itself stays dark."""
     k = 213.0 / 410.0
     return Piece(MQ, (10 + x0 * k, 20 + y0, 10 + x1 * k, 20 + y1), (x0, y0, x1, y1))
+
+
+OM = "menus/panels/optionminibackground"
+RING_L, RING_R, RING_Y = 20.6, 193.3, 35.9      # the middles of the brass rings the old pack painted under the option arrows (15.4 wide, 15.9 high, half axes)
+RING_CUT = 17.3                                 # the circle that takes a ring and its dark outline away; its soft edge (1.2) starts outside the ring
+
+
+def option_plate(pack: str) -> tuple:
+    """The option control's plate (arts 671 and 688) without the rings under the arrows (#3279): the pack's own frame, with the same machinery taken from the pack's frame of the plate without controls (`optionminibackground`, drawn on the
+    same ground) where a ring was. The circles stop at the fittings of the field's ends. The brass rail and the post, which ended at the ring, are drawn on until they reach under the arrow."""
+    left, right = box(RING_L, RING_Y, RING_CUT), box(RING_R, RING_Y, RING_CUT)
+    return (Piece(pack, (0, 0, 213, 56), (0, 0, 213, 56)),
+            Piece(OM, left, left, disc=RING_CUT, clip=(0, 0, 36.2, 56)), Piece(OM, right, right, disc=RING_CUT, clip=(178.0, 0, 213, 56)),
+            Piece(OM, (26.0, 36.0, 36.2, 53.4), (26.0, 36.0, 36.2, 53.4)), Piece(OM, (178.0, 40.0, 210.0, 53.4), (178.0, 40.0, 210.0, 53.4), fade=(0.0, 0.0, 2.0, 0.0)),      # the box and the pipes the circle would cut
+            Piece(pack, (2.0, 24.0, 6.5, 28.6), (2.0, 24.0, 13.0, 28.6)), Piece(pack, (208.6, 24.0, 211.6, 28.6), (202.0, 24.0, 211.6, 28.6)),
+            Piece(pack, (18.0, 52.6, 24.0, 55.0), (18.0, 48.0, 24.0, 55.0)))
 
 
 SPECS: tuple[Spec, ...] = (
@@ -168,6 +187,9 @@ SPECS: tuple[Spec, ...] = (
     Spec("hardware.fate_base", "292", "Fate_Base", "list", pack="character-sheet/panels/fate_base", rows=((6, 218, 20, 36, 6, 16),), note="the fate list: recessed rows; the square openings at the right are transparent as in the original"),
     Spec("hardware.sleep_base", "565", "Sleep_Base", "list", pack="world-map/panels/sleep_base", rows=((6, 217, 20, 36, 4, 16),), note="the sleep list: recessed rows"),
     Spec("hardware.menuplaque", "328", "MenuPlaque", "frame", pack="menus/panels/menuplaque", fills=((34, 242, 201, 309, (30, 30, 32)),), note="the plain iron plaque with a thin brass-framed box"),
+    Spec("hardware.optionmultichoice", "671", "OptionMultiChoice", "plain", compose=option_plate("menus/panels/optionmultichoice"), keep_tone=True, task="ARC-UI-3279", note="the list option's plate, no ring under the arrows (the arrow brings its own)"),
+    Spec("hardware.optionslider", "688", "OptionSlider", "plain", compose=option_plate("menus/panels/optionslider"), keep_tone=True, task="ARC-UI-3279", note="the slider option's plate, no ring under the arrows (the arrow brings its own)"),
+    Spec("hardware.optionminibackground", "x", "optionminibackground", "plain", pack=OM, keep_tone=True, task="ARC-UI-3279", note="the option plate without controls"),
 )
 BY_ID = {s.ident: s for s in SPECS}
 
@@ -188,7 +210,7 @@ def note_of(part: str) -> str:
         how = "no pack frame that fits: by rule"
     else:
         how = "old HD pack frame + analytic alpha (pack-first)"
-    return f"{spec.note}; {how}; popup_kit.py, ARC-UI-3278"
+    return f"{spec.note}; {how}; popup_kit.py, {spec.task}"
 
 
 # --- small numeric helpers -----------------------------------------------------------------------------------------------------------
@@ -865,6 +887,8 @@ def compose_frame(spec: Spec, pack_root: Path, original: pngio.Image) -> pngio.I
                     weight = min(weight, (ty1 - ty) / fb)
                 if piece.disc:
                     weight = min(weight, clamp((piece.disc - math.hypot(tx - cx, ty - cy)) / 1.2, 0.0, 1.0))
+                if piece.clip and not (piece.clip[0] <= tx < piece.clip[2] and piece.clip[1] <= ty < piece.clip[3]):
+                    continue
                 if weight <= 0.0:
                     continue
                 if piece.transpose:
@@ -959,9 +983,9 @@ def pack_master(spec: Spec, frame: pngio.Image, original: pngio.Image, size: tup
         stone_back(image, original, spec.wells, size)
     plain = dataclasses.replace(spec, force_w=(), force_i=(), rivets=())          # the windows as the original has them (a baked picture in a window is no window)
     cmap = class_map(original, plain)
-    wmask = soft_masks(cmap, original.w, original.h, size)[WIN]
     win = window_colour(original, cmap)
-    tone_of_dark(image, wmask, win)
+    if not spec.keep_tone:
+        tone_of_dark(image, soft_masks(cmap, original.w, original.h, size)[WIN], win)
     kx, ky = w / original.w, h / original.h
     for fx0, fy0, fx1, fy1, colour in spec.fills:
         box_mask = [0.0] * (w * h)
@@ -975,7 +999,7 @@ def pack_master(spec: Spec, frame: pngio.Image, original: pngio.Image, size: tup
             copy_region(planes, original, shape, size)
         for k in range(3):
             image.data[k::4] = bytes(int(clamp(v + 0.5, 0, 255)) for v in planes[k])
-    if brass_tone is not None:
+    if brass_tone is not None and not spec.keep_tone:
         gain = lift_brass(image, brass_tone)
         if gain != [1.0, 1.0, 1.0]:
             extra["brass_gain"] = [round(g, 3) for g in gain]
