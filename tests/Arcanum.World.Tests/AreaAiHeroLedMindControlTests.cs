@@ -1,3 +1,4 @@
+using Arcanum.Scripting.Dialog;
 using Arcanum.Data.Magic;
 using Arcanum.Session;
 using Arcanum.Simulation.Magic;
@@ -102,5 +103,74 @@ public sealed class AreaAiHeroLedMindControlTests
             Assert.IsFalse(facts.MindControlledByPc, "another controller: the ordinary tests follow");
             Assert.IsTrue(facts.MindControllerFound, "any controller record refuses an unforced leave");
         }
+    }
+
+    // ARC-AI-5608 (0x4C0D00, 0x4C0DE0): the reaction the talk (its gates and the barter price) and the AI read, and the change of a dialog line.
+    [TestMethod]
+    public void The_heros_control_raises_a_low_reaction_to_50_in_the_talk_and_the_ai_and_stops_its_changes_until_it_ends()
+    {
+        var (f, host, caster, record) = Open();
+        using (f)
+        {
+            var talk = Lowered(f, host);
+            var low = talk.Reaction(0);
+            Cast(f, caster, record, SessionSpellCaster.Hero, f.B, hero: true);
+            Assert.IsTrue(talk.NpcFactsFor(0).MindControlledByPc);
+            Assert.AreEqual((50, 50), (talk.Reaction(0), host.StandardReaction(f.B)!.Value));
+            foreach (var delta in new[] { -10, 10 }) talk.Execute(Change(delta));
+            Assert.AreEqual(Stored, f.Session.QueryReactionRecord(f.B)!.Value.Remembered, "no change reaches a controlled NPC");
+
+            Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WriteObjectFlag(f.Session.Version, f.B, SessionObjectFlagField.Spell, MindControlled, false, dataHas: false).Disposition);
+            Assert.AreEqual((low, low), (talk.Reaction(0), host.StandardReaction(f.B)!.Value), "the control ended: the stored value again");
+            Assert.AreEqual(DialogCommandResult.Applied, talk.Execute(Change(7)));
+            Assert.AreEqual(low + 7, talk.Reaction(0));
+        }
+    }
+
+    [TestMethod]
+    public void The_heros_control_leaves_a_reaction_above_50_as_it_is()
+    {
+        var (f, host, caster, record) = Open();
+        using (f)
+        {
+            var talk = Lowered(f, host, 90);
+            var high = talk.Reaction(0);
+            Assert.IsGreaterThan(50, high);
+            Cast(f, caster, record, SessionSpellCaster.Hero, f.B, hero: true);
+            Assert.AreEqual((high, high), (talk.Reaction(0), host.StandardReaction(f.B)!.Value));
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Another_controller_or_a_flag_without_one_leaves_the_reaction_and_its_changes(bool controller)
+    {
+        var (f, host, caster, record) = Open();
+        using (f)
+        {
+            var talk = Lowered(f, host);
+            var low = talk.Reaction(0);
+            if (controller) Cast(f, caster, record, f.A, f.B, hero: false);
+            else Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WriteObjectFlag(f.Session.Version, f.B, SessionObjectFlagField.Spell, MindControlled, true, dataHas: false).Disposition);
+            Assert.IsFalse(talk.NpcFactsFor(0).MindControlledByPc);
+            Assert.AreEqual((low, low), (talk.Reaction(0), host.StandardReaction(f.B)!.Value));
+            Assert.AreEqual(DialogCommandResult.Applied, talk.Execute(Change(-7)));
+            Assert.AreEqual((low - 7, low - 7), (talk.Reaction(0), host.StandardReaction(f.B)!.Value));
+        }
+    }
+
+    private const int Stored = 20;
+
+    private static ReactionCommand Change(int delta) => new(AreaConversationState.Npc(0), AreaConversationState.PcParticipant, DialogReactionMode.Adjust, delta);
+
+    // The NPC's talk state, its remembered reaction set to the stored value.
+    private static AreaConversationState Lowered(AreaAiHostRebindTests.Fixture f, AreaAiHost host, int stored = Stored)
+    {
+        var talk = new AreaConversationState(f.Session, new(1), [f.B], 50, rows: [f.RowB]);
+        Assert.AreEqual(DialogCommandResult.Applied, talk.Execute(Change(stored - talk.NpcFactsFor(0).BaseReaction)));
+        Assert.AreEqual(stored, f.Session.QueryReactionRecord(f.B)!.Value.Remembered);
+        Assert.AreEqual(talk.Reaction(0), host.StandardReaction(f.B)!.Value);
+        return talk;
     }
 }
