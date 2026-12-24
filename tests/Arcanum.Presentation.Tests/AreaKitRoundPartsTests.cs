@@ -104,8 +104,33 @@ public sealed class AreaKitRoundPartsTests
         Assert.IsTrue(right > left * 3 && below > above * 3, $"down and right is darker: right {right}, left {left}, below {below}, above {above}");
         Assert.IsTrue(right > .1f && right <= AreaKitRoundParts.ShadowStrength, "a visible shadow, never stronger than its strength");
         // Far from the part nothing is left; the node of a shadow reaches the offset and three sigma beyond the disc.
-        Assert.IsTrue(AreaKitRoundParts.ShadowAt(button, button.Cx + button.CutRadius + AreaKitRoundParts.ShadowReach + 5, button.Cy, pixel) < .01f);
-        Assert.AreEqual(13f / 3.6f + 3 * 16f / 3.6f, AreaKitRoundParts.ShadowReach, 1e-5f);
+        Assert.IsTrue(AreaKitRoundParts.ShadowAt(button, button.Cx + button.CutRadius + button.ShadowReach + 5, button.Cy, pixel) < .01f);
+        Assert.AreEqual(button.ShadowOffset + 3 * button.ShadowSigma, button.ShadowReach, 1e-5f);
+    }
+
+    [TestMethod]
+    public void The_shadow_grows_with_the_parts_diameter_and_the_college_tabs_keep_the_accepted_one()
+    {
+        // ARC-UI-3348 (owner 2026-11-26, #3270): offset 13/3.6 and sigma 16/3.6 units stand for a cut of 23.5 units, both in proportion to the diameter, the strength the same.
+        var reference = new AreaKitRoundParts.Part(24, 24, 12, 12, 11.35f);
+        Assert.AreEqual(13f / 3.6f, reference.ShadowOffset, 1e-5f);
+        Assert.AreEqual(16f / 3.6f, reference.ShadowSigma, 1e-5f);
+        foreach (var art in AreaKitRoundParts.ArtNumbers)
+        {
+            var part = AreaKitRoundParts.Of(art)!.Value;
+            Assert.AreEqual(13f / 3.6f * 2 * part.CutRadius / 23.5f, part.ShadowOffset, 1e-4f, $"art {art}: offset");
+            Assert.AreEqual(16f / 3.6f * 2 * part.CutRadius / 23.5f, part.ShadowSigma, 1e-4f, $"art {art}: sigma");
+        }
+        // The colleges' measured circles differ by a tenth of a unit, so their shadow stays within a twentieth of a unit of the accepted one.
+        foreach (var college in AreaCharacterSheetSpellsLayout.CollegeArtNumbers)
+        {
+            var part = AreaKitRoundParts.Of(college)!.Value;
+            Assert.AreEqual(13f / 3.6f, part.ShadowOffset, .05f, $"college {college}: offset");
+            Assert.AreEqual(16f / 3.6f, part.ShadowSigma, .06f, $"college {college}: sigma");
+        }
+        // The picture of the shadow scales with the part: the same place in diameters has the same darkness.
+        var large = new AreaKitRoundParts.Part(48, 48, 24, 24, 23.5f - AreaKitRoundParts.Trim);
+        Assert.AreEqual(AreaKitRoundParts.ShadowAt(reference, 12 + 13, 12 + 13, .01f), AreaKitRoundParts.ShadowAt(large, 24 + 26, 24 + 26, .01f), 1e-4f);
     }
 
     [TestMethod]
