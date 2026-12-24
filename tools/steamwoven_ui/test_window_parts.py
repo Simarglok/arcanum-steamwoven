@@ -29,6 +29,27 @@ class WindowPartTests(unittest.TestCase):
             with self.assertRaises(KeyError):
                 fixtures.draw(part.ident)
 
+    def test_a_moved_right_rim_leaves_the_rest_in_place(self) -> None:
+        # ARC-UI-5483: dark ground, a 6 px rim at 540, a shadow fading to the box edge at 560
+        row = [10.0] * 540 + [200.0] * 6 + [50.0 - 3 * i for i in range(14)]
+        (moved,) = window_parts.move_right([row], 530, 548, 3)
+        self.assertEqual(len(moved), len(row))
+        self.assertEqual(moved[:543], [10.0] * 543)
+        self.assertEqual(moved[543:549], [200.0] * 6)
+        self.assertLess(moved[-1], 14)  # the shadow still fades out at the edge
+        self.assertEqual(moved[549:], sorted(moved[549:], reverse=True))
+        ramp = [float(i) for i in range(560)]
+        self.assertEqual(window_parts.move_right([ramp], 530, 548, 3)[0][:130], ramp[:130])
+        with self.assertRaises(ValueError):
+            window_parts.move_right([row], 530, 548, 12)
+
+    def test_only_the_quote_field_s_right_rim_is_moved(self) -> None:
+        moved = {part.ident: part.right for part in window_parts.PARTS if part.right}
+        self.assertEqual(moved, {"fixture.quote_field": (1296, 1396, 2.64)})
+        part = window_parts.BY_ID["fixture.quote_field"]
+        start, end, shift = part.right
+        self.assertTrue(start < part.rect[2] < end and end + shift < (part.x + part.width) * window_parts.HD)
+
     def test_the_table_s_notes_name_the_place_of_each_part(self) -> None:
         for part in window_parts.PARTS:
             x, y = part.place
