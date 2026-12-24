@@ -101,14 +101,14 @@ kept from its last collection, so the heap in use, which has grown since, can be
 ## What the tables say
 
 - **Frame rate and median frame:** equal for a player. 91288ed91 is outside the spread of .NET 8 twice, by 0.3 % while walking and 1.5 % across map
-  windows; with #5644 neither shows.
+  windows; with #5644 neither shows, and walking and scrolling is 1.8 % slower than on .NET 8 (456 against 464 fps), outside the spread.
 - **Slow frames:** p95 is about 5 % lower on .NET 10 while walking (3.21 against 3.04 ms) and p99 about 10 %. Scrolling points the same way. On a
   180 Hz screen a frame has 5.6 ms, so a player does not see this.
 - **Longest frame across map windows:** 103 ms on .NET 8 against 62 and 57 ms, but the ranges overlap (one run with #5644 had 120 ms): no conclusion.
 - **Garbage collection:** 13-16 % less allocation in play (walking 175 against 203 MiB a second, scrolling 183 against 211, both together 185 against
   217), 11 % less across map windows (149 against 168) and, across map windows, about a third less pause time.
 - **Memory:** the game holds more on .NET 10: 91288ed91 about 0.2 GB in the first four phases and 0.4 GB across map windows (3.07 against 2.66 GB), with
-  #5644 about 0.4 GB in all five. The higher medians with #5644 in the first four phases overlap 91288ed91's ranges. An
+  #5644 about 0.4 GB in all five. The medians with #5644 are about 0.2 GB higher than those of 91288ed91 in the first four phases, but the ranges overlap. An
   improvement by #5644 is not visible: the end of a phase does not show what it corrected, memory held for about 30 s after a load.
 - **What the extra memory is:** most of it appears to be memory the collector has committed. Across map windows that is 1819 MiB against 1407, 412
   more, and the whole game holds 413 more. The remainder (engine, textures, native libraries, compiled code; not split further) is about the
@@ -137,7 +137,8 @@ The package ".NET 10 + #5644" with `DOTNET_gcServer=0`, three runs in one round 
 | | resident memory, MiB | 3120 (3100-3159) | 2822 (2819-2938) |
 
 It takes 0.3-0.45 GB less memory. Across map windows its longest pause is a quarter as long; while walking the two are alike. The price is 4 to 5
-times the total pause time and a higher p99, by 9 % while walking and 19 % across map windows, as much as .NET 10 gained over .NET 8.
+times the total pause time and a higher p99, by 9 % while walking and 19 % across map windows:
+about what .NET 10 gained over .NET 8 while walking, and more than twice that gain across map windows.
 The blocking collections of 50-115 ms that led to the server collector on .NET 8 (#3414) did not appear. Nothing was changed: which collector
 the game should use on .NET 10 is open ([#5693](https://github.com/Simarglok/arcanum-steamwoven/issues/5693)). A Mac with 8 GB, the target of epic #3377, was not measured.
 
