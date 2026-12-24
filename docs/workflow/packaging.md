@@ -14,7 +14,7 @@ checked by its files only, delivered as one zip).
 The build runs on a Mac from a committed state of the repository, never from local changes: `git archive` of one commit
 into a fresh temporary folder, so uncommitted or untracked files cannot enter it.
 
-- .NET SDK **8.0.425** (pinned by `global.json`) in `~/.local/share/dotnet` or the folder `DOTNET_ROOT` names;
+- the .NET SDK that the packaged commit's `global.json` pins (**10.0.405**), in [its own folder](toolchain.md#the-sdk-folder-of-a-checkout-arc-dev-3775);
 - Godot **4.7.2 .NET** at `/Applications/Godot_mono.app`;
 - its export templates `4.7.2.stable.mono` (Godot: Editor → Manage Export Templates), which hold both the macOS and the
   Windows templates;

@@ -11,7 +11,7 @@ line ([per-line failure](#per-line-failure-and-the-computed-goto-arc-script-3527
 so wherever a section below says a script is refused or not run for such a
 command, only that line is. It reads the game through a host port and changes
 nothing itself: the result carries every change, for the caller to apply as one
-step. Godot-free, net8.0, synchronous. No session binding, no engine event fires
+step. Godot-free, net10.0, synchronous. No session binding, no engine event fires
 it yet (see [Not ready](#not-ready)).
 
 Sources: rows E1–E13 of the dispatcher research (a reading of the original's

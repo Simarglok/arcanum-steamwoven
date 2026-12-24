@@ -17,7 +17,7 @@ import time
 ROOT = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True  # ARC-DEV-5019: no __pycache__ after `tidy --apply` (it keeps an Orca workspace)
 sys.path.insert(0, str(ROOT))
-from tools.local_dev import clean, config, daily, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, package, qa, run_queue, smoke, start_check, tidy  # noqa: E402
+from tools.local_dev import clean, config, daily, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, package, qa, run_queue, sdk, smoke, start_check, tidy  # noqa: E402
 
 LOCAL = ROOT / "tools" / "arcanum-local"
 DEFAULT_GAME_ROOT = Path("/Applications/Arcanum")
@@ -155,12 +155,16 @@ def original_exe(explicit: Path | None) -> Path:
 
 
 def dotnet() -> str:
-    root = os.environ.get("DOTNET_ROOT") or str(Path.home() / ".local" / "share" / "dotnet")
-    return os.environ.get("DOTNET") or str(Path(root) / "dotnet")
+    return os.environ.get("DOTNET") or str(sdk.require() / "dotnet")
 
 
 def oracle(args: argparse.Namespace) -> int:
     """ARC-DEV-007: generate the original's outputs for the chosen functions, then run their OriginalExe tests."""
+    try:
+        dotnet()
+    except sdk.SdkError as error:
+        print(f"oracle: {error}", file=sys.stderr)
+        return 1
     functions = [args.function] if args.function else list(launch.ORACLE_FUNCTIONS)
     exe = original_exe(args.exe).resolve()
     out = ROOT / "research-private" / "oracle"
@@ -175,7 +179,7 @@ def oracle(args: argparse.Namespace) -> int:
     # docs/verification/receipts; commit the receipts of a run whose functions changed.
     environment = dict(os.environ, ARCANUM_EXE=str(exe), ARCANUM_ORACLE_DIR=str(out), ARCANUM_ORACLE_REQUIRED="1",
                        ARCANUM_ORACLE_RECEIPTS=str(ROOT / launch.ORACLE_RECEIPTS))
-    environment.setdefault("DOTNET_ROOT", str(Path(dotnet()).parent))
+    environment["DOTNET_ROOT"] = str(Path(dotnet()).parent)
     project = str(ROOT / launch.ORACLE_TESTS)
     code = subprocess.call([dotnet(), "restore", project, "--locked-mode"], env=environment)
     if code != 0:

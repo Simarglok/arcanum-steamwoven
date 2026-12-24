@@ -35,7 +35,7 @@ Evidence labels: **D** data read by the probe, **H** heuristic of this document.
 
 ```sh
 dotnet build tools/research/Arcanum.CrashSiteProbe -v q --nologo
-./arcanum run --kind dotnet -- dotnet tools/research/Arcanum.CrashSiteProbe/bin/Debug/net8.0/Arcanum.CrashSiteProbe.dll \
+./arcanum run --kind dotnet -- dotnet tools/research/Arcanum.CrashSiteProbe/bin/Debug/net10.0/Arcanum.CrashSiteProbe.dll \
   --quest-inventory --game-root "$DAT_ROOT" --out quest-inventory.json
 ```
 
