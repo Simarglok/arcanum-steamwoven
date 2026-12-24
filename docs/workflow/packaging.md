@@ -76,9 +76,9 @@ every line, stdout keeps PASS or FAIL). The builder is `tools/local_dev/package.
 The same steps, but nothing is written into the player's places, so a task may run it:
 
 - the build, its `BUILD.txt`, `previous/` and the logs go into FOLDER (a scratch folder; one that is, holds or lies in the main checkout's
-  `artifacts/` is refused);
-- the app's user folder is `Arcanum Steamwoven Candidate`, and the smoke's map cache is in the temporary folder (`ARC_MAP_CACHE_DIR`: without
-  it the client writes `map-cache/` of `Arcanum Steamwoven Game` whatever its user folder is, so set it for a start by hand too);
+  `artifacts/` or `local/` or in a user folder of the game or the launcher is refused);
+- the app's user folder is `Arcanum Steamwoven Candidate`, also when it is started by hand, and its map cache is there too: the build writes
+  the setting `arcanum/candidate` into the extracted `project.godot`, and a commit whose client does not read it is refused;
 - `--ref` is read in the worktree the command runs from, so `HEAD` is the task's own commit (committed files only);
 - the kit step does not run, the run waits its turn in the queue, and it holds while the owner plays (exit 119).
 

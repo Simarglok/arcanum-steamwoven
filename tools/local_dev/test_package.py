@@ -287,8 +287,7 @@ class PackageTests(unittest.TestCase):
         self.assertIn('config/name.steamwoven_package="Arcanum Steamwoven"\n', self.project_text)
         command, environment = self.calls[-1]
         self.assertIn("--native-smoke", command)
-        self.assertTrue(environment["ARC_MAP_CACHE_DIR"].endswith("/map-cache"))  # else the client writes into the player's folder
-        self.assertNotIn(str(self.repo), environment["ARC_MAP_CACHE_DIR"])
+        self.assertTrue(self.project_text.endswith("\n[arcanum]\n\ncandidate=true\n"))  # else the client's map cache is the player's
         self.assertFalse([call for call, _ in self.calls if str(package.KIT_TOOL) in " ".join(call)])
         build = (self.root / "scratch" / "macos" / "BUILD.txt").read_text()
         self.assertIn(package.CANDIDATE_NOTE, build)
@@ -308,12 +307,20 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(self.run_candidate(self.root / "scratch", "win"), 0, self.errors.getvalue())
         self.assertIn(f"commit {lane}\n", (self.root / "scratch" / "windows" / "BUILD.txt").read_text())
 
+    def test_a_commit_whose_client_does_not_know_candidates_is_refused(self) -> None:  # ARC-DEV-3856
+        self.commit_viewer_files(client="// an older client\n")
+        self.assertEqual(self.run_candidate(self.root / "scratch"), 1)
+        self.assertIn("map cache in the player's folder", self.errors.getvalue())
+        self.assertEqual(self.calls, [])
+
     def test_a_candidate_folder_in_or_around_the_players_builds_is_refused(self) -> None:  # ARC-DEV-3856
         packages = self.repo / "artifacts" / "packages"
         packages.mkdir(parents=True)
         link = self.root / "link"
         link.symlink_to(packages)
-        for folder in (packages, packages / "macos", self.repo / "artifacts", self.repo, link, link / "x"):
+        support = Path.home() / "Library" / "Application Support"
+        for folder in (packages, packages / "macos", self.repo / "artifacts", self.repo, link, link / "x", self.repo / "local" / "steamwoven-ui" / "baked",
+                       support, support / package.USER_FOLDER, support / package.PLAYER_NAME / "x", support / package.PROFILING_NAME):
             self.assertEqual(self.run_candidate(folder), 1, folder)
             self.assertIn("name a scratch folder", self.errors.getvalue())
         self.assertEqual((self.calls, list(packages.iterdir())), ([], []))
@@ -368,13 +375,14 @@ class PackageTests(unittest.TestCase):
                 self.run_package(smoke_folder=self.root)
 
     def commit_viewer_files(self, presets: str | None = None, project: str | None = None,
-                            icon: bytes | None = b"synthetic icon") -> None:
+                            icon: bytes | None = b"synthetic icon", client: str | None = None) -> None:
         """The repository's own export presets and project.godot (or the given text) committed into the synthetic one, with a
         synthetic app icon (None: a commit without the icon file)."""
         folder = self.repo / package.PROJECT
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "export_presets.cfg").write_text(presets if presets is not None else
                                                    (package.ROOT / package.PROJECT / "export_presets.cfg").read_text())
+        (self.repo / package.CANDIDATE_READER).write_text(client if client is not None else (package.ROOT / package.CANDIDATE_READER).read_text())
         (folder / "project.godot").write_text(project if project is not None else
                                               (package.ROOT / package.PROJECT / "project.godot").read_text())
         (self.repo / package.PROFILING_INSTRUCTION).parent.mkdir(parents=True, exist_ok=True)

@@ -76,9 +76,10 @@ ICON_SETTING = f'config/icon.{FEATURE}="res://{PROJECT_ICON}"'
 PROFILING_NAME = "Arcanum Steamwoven Profiling"
 PROFILING_INSTRUCTION = Path("docs/workflow/mac-performance-monitoring.md")
 # ARC-DEV-3856: a candidate build (--candidate FOLDER) keeps everything it writes out of the player's places: this user folder,
-# the map cache in the work folder (the client's own default is the player's folder whatever its user folder is), no kit bake.
+# the map cache in it too (the client reads CANDIDATE_SETTING; its default is the player's folder whatever its user folder is), no kit bake.
 CANDIDATE_USER_FOLDER = "Arcanum Steamwoven Candidate"
-MAP_CACHE_VARIABLE = "ARC_MAP_CACHE_DIR"
+CANDIDATE_SETTING = "arcanum/candidate"
+CANDIDATE_READER = PROJECT / "TerrainViewerApp.cs"
 CANDIDATE_NOTE = f"candidate build for a check, not the player's: its user folder is {CANDIDATE_USER_FOLDER}"
 DEBUG_ENTITLEMENT = "com.apple.security.get-task-allow"
 # The game's own answer to --native-smoke: a start check of the launcher and the main menu (TerrainViewerStartCheck.cs).
@@ -243,6 +244,18 @@ def rename_for_profiling(source: Path) -> None:
     player's; only these two settings differ."""
     rename_project(source, (("config/name", PLAYER_NAME, PROFILING_NAME), ("config/custom_user_dir_name", USER_FOLDER, PROFILING_NAME)),
                    "profiling")
+
+
+def mark_candidate(source: Path, user_folder: str) -> None:
+    """The candidate's own user folder, and the setting that keeps the client's map cache in it. A commit whose client does not
+    read the setting would write into the player's folder, so it is refused."""
+    rename_project(source, (("config/custom_user_dir_name", USER_FOLDER, user_folder),), "candidate")
+    reader = source / CANDIDATE_READER
+    if not reader.is_file() or f'"{CANDIDATE_SETTING}"' not in reader.read_text(encoding="utf-8"):
+        raise PackageError("this commit's client does not know a candidate build: it would keep its map cache in the player's folder")
+    section, key = CANDIDATE_SETTING.split("/")
+    with (source / PROJECT / "project.godot").open("a", encoding="utf-8") as project:
+        project.write(f"\n[{section}]\n\n{key}=true\n")
 
 
 def place_app_icon(source: Path) -> None:
@@ -527,7 +540,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
                 raise PackageError(f"{commit[:10]} has no export preset {platform.preset!r}: it is older than the profiling package")
             rename_for_profiling(source)
         if platform.candidate:
-            rename_project(source, (("config/custom_user_dir_name", USER_FOLDER, platform.user_folder),), "candidate")
+            mark_candidate(source, platform.user_folder)
         place_app_icon(source)
         place_text_font(source)
         if platform.candidate:
@@ -569,8 +582,6 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             # An automated run keeps its settings and saves in an isolated folder (ViewerStoragePaths); the launcher file is
             # a fresh one, so the launcher detects the game folder as a player's first start would.
             smoke_environment = dict(environment, LAUNCHER_SETTINGS_TEST_PATH=str(work / "launcher.cfg"))
-            if platform.candidate:
-                smoke_environment[MAP_CACHE_VARIABLE] = str(work / "map-cache")
             # ARC-DEV-4053: the build before it may have taken minutes; the app is not started beside a game of the owner.
             reason = owner_playing() if hold_while_playing else None
             if reason is not None:
@@ -616,11 +627,15 @@ def main_checkout(root: Path = ROOT) -> Path:
 
 
 def candidate_output(folder: Path, root: Path) -> Path:
-    """The folder a candidate build is installed into: a caller's own, never the main checkout's artifacts nor a folder around them."""
-    output, artifacts = folder.expanduser().resolve(), (root / "artifacts").resolve()
-    inside = any(path.exists() and artifacts.exists() and path.samefile(artifacts) for path in (output, *output.parents))  # another letter case too
-    if inside or output == artifacts or artifacts in output.parents or output in artifacts.parents:
-        raise PackageError(f"--candidate {output} is, holds or is inside {artifacts}, the player's builds; name a scratch folder")
+    """The folder a candidate build is installed into: a caller's own, never the main checkout's artifacts or local data, a user folder of
+    the game or the launcher, nor a folder inside or around one of them."""
+    output = folder.expanduser().resolve()
+    support = Path.home() / "Library" / "Application Support"
+    for place in (root / "artifacts", root / "local", support / USER_FOLDER, support / PLAYER_NAME, support / PROFILING_NAME):
+        kept = place.resolve()
+        same = kept.exists() and any(path.exists() and path.samefile(kept) for path in (output, *output.parents))  # another letter case too
+        if same or output == kept or kept in output.parents or output in kept.parents:
+            raise PackageError(f"--candidate {output} is, holds or is inside {kept}; name a scratch folder")
     return output
 
 
