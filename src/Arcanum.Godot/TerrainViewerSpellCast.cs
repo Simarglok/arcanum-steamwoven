@@ -515,8 +515,7 @@ public partial class TerrainViewerApp
         {
             if (SpellUiRules.NoTargetMessage(test.Reason) is { } message)
             {
-                _spellNotice = AreaSpellCasting.Message(_spellData?.Data?.Texts, message);
-                PostSpellMessage(_spellNotice);
+                PostSpellMessage(message);
             }
             else _spellNotice = "not a valid target";
             GD.Print($"ARC-MAGIC-015 target-refused spell={targeting.Spell} reason=0x{test.Reason:X}");
@@ -570,7 +569,7 @@ public partial class TerrainViewerApp
         return _spellQueue.Count > waiting ? "cast, queued under the playing cast" : "not started: refused or freed";
     }
 
-    /// <summary>The cast host's new log entries as the status notice and a message window entry.</summary>
+    /// <summary>The cast host's new log entries: the spell messages go to the message window, <paramref name="lead"/> (the viewer's own word on the cast) to the log and the diagnostic status line.</summary>
     private protected void FlushSpellLog(string? lead)
     {
         if (_spellCaster is not { } caster) return;
@@ -654,13 +653,12 @@ public partial class TerrainViewerApp
         RefreshAreaStatus();
     }
 
-    /// <summary>Log entries as the status notice and a message window entry (ARC-MAGIC-018: also a replaced host's own entries, for a
+    /// <summary>Log entries as <see cref="FlushSpellLog"/> takes them (ARC-MAGIC-018: also a replaced host's own entries, for a
     /// missile that left with it).</summary>
     private protected void PostSpellLog(string? lead, IEnumerable<SpellCastEvent> entries)
     {
-        var lines = new List<string>();
-        if (lead is not null) lines.Add(lead);
-        var texts = _spellData?.Data?.Texts;
+        // ARC-MAGIC-5502: the original shows none of the viewer's own words: they stay out of the message window.
+        if (lead is not null) { GD.Print($"ARC-MAGIC-015 notice {lead}"); _spellNotice = lead; }
         // A snapshot: a tile script run by a relocation event may cast and flush the log in turn (ARC-MAGIC-038), and the nested flush owns the entries added meanwhile.
         var taken = entries.ToArray();
         foreach (var entry in taken)
@@ -682,24 +680,25 @@ public partial class TerrainViewerApp
             if (entry is { Kind: SpellCastEventKind.ItemScriptLine, Text: { } text }) PostScriptLines([new(entry.Detail, 0, entry.Value, text)]);
             // ARC-MAGIC-1830: an eye candy request of the same scripts plays on the object it names, as any script's.
             if (entry is { Kind: SpellCastEventKind.ItemScriptEyeCandy, EyeCandy: { } candy }) QueueScriptEyeCandies([candy]);
-            if (AreaSpellCasting.Line(entry, texts, SpellObjectName) is { } line) lines.Add(line);
+            if (AreaSpellCasting.PlayerMessage(entry, _spellData?.Data?.Texts) is { } message) PostSpellMessage(message);
         }
         // ARC-MAGIC-045: a run wrote or took off an object flag (invisible, translucent, shrunk, don't-draw): the bodies are styled again without waiting for the next selection.
         if (taken.Any(e => e.Kind is SpellCastEventKind.ObjectFlagWritten or SpellCastEventKind.ObjectFlagKept)) SyncAreaBodyStyles();
-        if (lines.Count == 0) return;
-        _spellNotice = string.Join("; ", lines);
-        PostSpellMessage(_spellNotice);
     }
 
-    // ARC-UI-023: the cast's lines go to the message log as a plain text entry (no sound), titled with the project's label: the
-    // original's own spell messages are not built.
-    private void PostSpellMessage(string text) => PostMessage(AreaMessageEntry.Text(AreaMessageKind.Plain, "Magic\n" + text), "magic");
+    // ARC-MAGIC-5502: a spell message as the original posts it: the installed text alone, with the entry type of its number.
+    private string? PostSpellMessage(int number)
+    {
+        if (AreaSpellCasting.Message(_spellData?.Data?.Texts, number) is { } message) return PostSpellMessage(message);
+        GD.Print($"ARC-MAGIC-5502 spell message {number} has no text");
+        return null;
+    }
 
-    // ARC-UI-3123: the row's own text, not the shown map's hover index (it may lack a visiting companion after a window move or be unbuilt); a companion
-    // template of the shown map answers when the cast map holds no row of the id.
-    private string SpellObjectName(string id) => AreaSpellCasting.ObjectName(id,
-        key => _spellCastMap?.Row(key) ?? _companionTemplates.FirstOrDefault(t => t.Entity == key)?.Speaker.Row,
-        row => AreaHoverIndex.Text(row, _hoverNames?.Catalog, WindowRecognition(row)));
+    private string PostSpellMessage(AreaMessageEntry message)
+    {
+        PostMessage(message, "magic");
+        return _spellNotice = message.Title;
+    }
 
     private string SpellStatus() => !SpellMapActive || _areaSession?.QueryHero() is null ? ""
         : " | M spells" + (_spellTargeting is { } t ? $" (targeting spell {t.Spell})" : "") + (_spellGoal is { } g ? $" (casting run {g.Run}" + (_spellQueue.Count > 0 ? $", {_spellQueue.Count} queued)" : ")") : "")
