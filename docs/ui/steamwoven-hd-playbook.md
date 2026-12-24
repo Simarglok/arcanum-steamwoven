@@ -63,7 +63,9 @@ In this order (TRD [Asset kit](steamwoven-interface-trd.md#asset-kit) and
 6. **Backgrounds carry no parts.** Sockets, grids, rings, count fields, pits, doll corners and covers are
    kit parts (some are still drawn as plain stand-ins until their part exists, see the kit runtime in the
    TRD); under them the ground is what the original shows (black cells, #3342, #3360). The lens ring is
-   one part, `hardware.lens_ring` (#3296).
+   one part, `hardware.lens_ring` (#3296). One exception (owner decision 2026-12-24, #5491): the world map's
+   background `backdrop.mapmain` keeps the Travel button's dome (art 813) painted in, because the original's
+   art 138 has it; it is a row of `KNOWN` in `painted_controls.py`, and any other painted part still fails.
 7. **Rings.** A part has no ring of its own where the socket draws one (757/758 and 145 to 148, #3347);
    centre it on the socket first, then compare diameters. Every round button or tab in a brass-ringed
    socket, in any window, has exactly one ring, drawn by a separate hardware ring part as on the bottom
