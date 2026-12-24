@@ -2031,6 +2031,12 @@ point pool (spell book lane) and a refusal to the message window. From `src/Arca
 `Godot/AreaCharacterSheetSpellsView.cs`; without the page's arts (80 icons, 16 tabs, arts 31 and 28) the diagnostic spells page stays. The
 icons' grey is the usual luminance (the exe's weights are F0).
 
+**Held buttons (ARC-UI-5430, ledger [CHW29](../research/ledger/character.md#character-sheet-original-look-arc-ui-075)):** in the original's
+look a plus, a minus and a tab act on the press (`AreaHeldPress`), and a held stat or skill plus or minus takes one more step each time more
+than 250 ms have passed, while the pointer is over it; the release takes nothing. With no points or at a limit the refusal comes again at each
+repeat and nothing changes. A held degree or spell button takes one step in Steamwoven and steps back and forth under the Original rules
+(`HeldDegreeStepAlternates`). The diagnostic panel's buttons (keyboard and controller focus) act once for a press, as before.
+
 **Refusal messages (ARC-UI-078, ledger [CHW23](../research/ledger/character.md#character-sheet-original-look-arc-ui-075)):** in the original's
 look a refused + or − writes the original's `charedit.mes` text (17..39) to the message window (a message entry: sound 3004, hovers held back for 3 s),
 chosen from the page and the refusal by `src/Arcanum.World/AreaSheetRefusals.cs`: a stat's + 17 (maximum) or 18 (points), its − 19 (below the last accepted level),

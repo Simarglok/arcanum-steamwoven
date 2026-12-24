@@ -71,9 +71,8 @@ public static partial class TerrainViewerSelfTest
             var activity = 0;
             var save = new AreaSaveListArtView(); save.RowPressed += _ => activity++; save.ButtonPressed += _ => activity++; save.SoundRequested += _ => activity++;
             var menuView = new AreaMenuArtView(); menuView.ButtonPressed += _ => activity++; menuView.ArrowPressed += (_, _) => activity++; menuView.SoundRequested += _ => activity++;
-            var page = new AreaCharacterSheetPageView(); page.SkillPressed += (_, _) => activity++; page.TechPressed += (_, _) => activity++; page.SoundRequested += _ => activity++;
             var map = new AreaWorldMapArtView(); map.TravelRequested += () => activity++; map.TownTravelRequested += () => activity++; map.CloseRequested += () => activity++; map.SoundRequested += _ => activity++;
-            foreach (var (view, field, none) in new (Control, string, object?)[] { (save, "_pressed", null), (menuView, "_pressed", -1), (page, "_pressed", null), (map, "_pressed", null) })
+            foreach (var (view, field, none) in new (Control, string, object?)[] { (save, "_pressed", null), (menuView, "_pressed", -1), (map, "_pressed", null) })
             {
                 layer.AddChild(view);
                 Hold(view, field);
@@ -98,9 +97,8 @@ public static partial class TerrainViewerSelfTest
 
             // ARC-UI-4836: the other art views that keep a press in a state field; every event they raise is counted, and none fires.
             var more = 0;
-            var sheet = new AreaCharacterSheetArtView(); sheet.StatPressed += (_, _) => more++; sheet.TabSelected += _ => more++; sheet.CloseRequested += () => more++; sheet.SoundRequested += _ => more++;
             var schemes = new AreaCharacterSheetSchemesView(); schemes.SchemeChosen += _ => more++; schemes.SoundRequested += _ => more++;
-            var spells = new AreaCharacterSheetSpellsView(); spells.CollegeSelected += _ => more++; spells.SpellPressed += (_, _) => more++; spells.SoundRequested += _ => more++;
+            // The sheet's views with + and − keep their press in AreaHeldPress: AssertSheetHeldPressAsync (ARC-UI-5430).
             var maintain = new AreaMaintainBarView(); maintain.SlotPressed += _ => more++; maintain.SlotReleased += (_, _) => more++;
             var log = new AreaMessageLogView();
             var created = new AreaNewCharacterArtView(); created.ButtonPressed += _ => more++; created.NameClicked += () => more++; created.SoundRequested += _ => more++;
@@ -111,7 +109,7 @@ public static partial class TerrainViewerSelfTest
             var skills = new AreaSkillBarView(); skills.ButtonPressed += _ => more++; skills.ButtonReleased += (_, _) => more++;
             foreach (var (view, field, none) in new (Control, string, object?)[]
             {
-                (sheet, "_pressed", null), (schemes, "_pressedRow", -1), (spells, "_pressed", null), (maintain, "_held", null), (log, "_pressed", null),
+                (schemes, "_pressedRow", -1), (maintain, "_held", null), (log, "_pressed", null),
                 (created, "_pressed", null), (premade, "_pressed", null), (schematic, "_pressed", null), (shop, "_pressed", null), (skills, "_held", null),
             })
             {

@@ -1921,3 +1921,13 @@ With HD on, the empty ring and medallion slots were lighter than the other slots
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
 | 1 | With HD on, open the inventory with no rings, medallion or weapon worn. | Both rings and the medallion are the same dark grey as the other empty slots; the sword's blade is as wide, and its guard as high, as with HD off. | open |
+
+## ARC-UI-5430 — held plus and minus on the character sheet (2026-12-24)
+
+Known difference: under the Steamwoven rules a held degree or spell button takes one step; the original, and the Original rules, buy and sell back in turn.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | In the character editor of a new hero hold the left button on a stat's + for a second. | A point moves at once and about four more each second until the points run out; the release takes none. | open |
+| 2 | Go on holding with no points left. | Nothing more is spent; the click and the refusal line come again about four times a second. | open |
+| 3 | Under the Original rules hold the + of a degree or a spell with a point to spend. | The step is bought and sold back in turn until the button is let go. | open |

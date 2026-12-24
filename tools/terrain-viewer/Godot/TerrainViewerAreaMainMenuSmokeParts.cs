@@ -240,6 +240,8 @@ public partial class ViewerToolsApp
             var willpower = _editorPanel!._statsView!.Rows[7];
             Require(willpower.Stat == Arcanum.Simulation.Character.CharacterStat.Willpower && willpower.Value == 8, "row 7 is willpower 8: " + AreaStatsPage.Line(willpower));
             // ARC-UI-147: with the game's art the editor is the sheet's original look and the willpower's + is pressed by the pointer on it.
+            // ARC-UI-5430: the art look's part also holds the + for two points and gives them back, four presses more.
+            var heldPresses = _editorPanel.ArtMode ? 4 : 0;
             if (_editorPanel.ArtMode) await CharacterEditorArtForSmoke(Require);
             else _editorPanel!.StatPlusForSelfTest(7).EmitSignal(BaseButton.SignalName.Pressed);
             _editorPanel!.StatPlusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
@@ -250,7 +252,7 @@ public partial class ViewerToolsApp
             _editorPanel!.StatMinusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
             _editorPanel!.StatMinusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
             var editorPresses = _mainMenu!.Creation!.Presses.Count;
-            Require(_editorPanel!._statsView is { UnspentPoints: 2 } && editorPresses == 5 && learned.StartsWith("learned ", StringComparison.Ordinal)
+            Require(_editorPanel!._statsView is { UnspentPoints: 2 } && editorPresses == 5 + heldPresses && learned.StartsWith("learned ", StringComparison.Ordinal)
                 && _editorPanel!.SkillMessageForSelfTest() == "refused: nothing bought since the sheet opened to refund",
                 $"the editor's presses: {editorPresses} learned='{learned}' last='{_editorPanel!.SkillMessageForSelfTest()}'");
             HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.Enter });
