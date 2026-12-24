@@ -45,9 +45,13 @@ public sealed class AreaHeldPress<THit>(Func<THit, AreaPressKind> kind) where TH
     }
 
     /// <summary>One frame with the pointer over <paramref name="at"/>: the button a due repeat presses, or null. A late frame gives one repeat, never several.</summary>
-    public THit? Poll(THit? at, long now)
+    public THit? Poll(THit? at, long now) => Poll(at, now, out _);
+
+    /// <summary>As <see cref="Poll(THit?, long)"/>; <paramref name="recorded"/>: the repeat was due, so what reads the raw press record (a scroll bar's track, ARC-UI-5598) gets it too, whatever is held.</summary>
+    public THit? Poll(THit? at, long now, out bool recorded)
     {
-        if (!Down || !HeroInputRules.HeldRepeatDue(now - _stamp)) return null;
+        recorded = Down && HeroInputRules.HeldRepeatDue(now - _stamp);
+        if (!recorded) return null;
         _stamp = now;
         return Record(at);
     }

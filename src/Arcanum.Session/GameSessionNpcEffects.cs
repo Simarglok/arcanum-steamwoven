@@ -226,6 +226,8 @@ public sealed partial class GameSessionOwner
     // Facts the life rules refuse with the list laid over them (a level-up or a stronger stat after the add) keep the host's maxima: the life API never throws for a list.
     private LifeFacts WithWrittenEffects(string entity, LifeFacts facts, IReadOnlyList<SessionEffect> loaded)
     {
+        // ARC-COMBAT-5590: a levelled follower's saved sheet first; the list's changes are worked out over its stats and maxima.
+        facts = WithLevelledLife(entity, facts);
         if (_effects.Critters.TryGetValue(entity, out var list)) return Laid(list.Entries, list.Definitions);
         if (loaded.Count == 0 || _npcEffectRules is null) return facts;
         var kept = Loaded(loaded);
@@ -317,7 +319,7 @@ public sealed partial class GameSessionOwner
 
         var recorded = _life.Critters.TryGetValue(entity, out var life);
         if (!recorded) life = new(target.Loaded, null);
-        var host = WithHoldFlags(entity, target.Facts!);
+        var host = WithHoldFlags(entity, WithLevelledLife(entity, target.Facts!));
         var state = life.State;
         var facts = WithCritterEffects(host, entries, definitions);
         if (!LifeRules.IsValid(facts)) return RejectEffect(GameSessionFailure.InvalidEffect);

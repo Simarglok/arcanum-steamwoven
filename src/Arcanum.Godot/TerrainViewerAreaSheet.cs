@@ -61,6 +61,7 @@ public partial class TerrainViewerApp
             _sheetPanel = new AreaCharacterSheetPanel(); AddChild(_sheetPanel);
             _sheetPanel.HolderView = InventoryHolderView;
             _sheetPanel.HeldStepAlternates = () => _areaSession?.Rules.Interface.HeldDegreeStepAlternates == true;
+            _sheetPanel.HeldListPressRepeats = () => _areaSession?.Rules.Interface.HeldListPressRepeats == true;
             _sheetPanel.CloseRequested += EndSheet;
             _sheetPanel.CycleRequested += SheetCycle;
             _sheetPanel.SkillSpendRequested += row => PressSkill(row, spend: true);

@@ -27,8 +27,8 @@ public sealed class AreaAiRouteTests
     internal static readonly CellCoord HeroCell = new(14, 20), NpcCell = new(10, 20);
     internal const uint Day = NpcRouteFlags.WaypointsDay, Night = NpcRouteFlags.WaypointsNight;
 
-    private static AreaObjectKey Key(int index) => new(new string('a', 64), Map, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
-    private static string Entity(int index) => "oid:" + Key(index).ObjectIdSha256;
+    internal static AreaObjectKey Key(int index) => new(new string('a', 64), Map, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
+    internal static string Entity(int index) => "oid:" + Key(index).ObjectIdSha256;
     internal static AreaFieldValue Field(int slot, long value) => new(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null);
     private static AreaFieldValue Array(int slot, params long[] values) =>
         new(slot, AreaPresence.Array, AreaValueOrigin.Instance, null, [.. values.Select((value, key) => new AreaSparseElement(key, [value]))], null);
@@ -69,6 +69,8 @@ public sealed class AreaAiRouteTests
         public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) { Cells[entity] = next; LastPassed = passesCritters; return true; }
         public void Face(string entity, CellCoord toward) { }
         public bool Jump(string entity, CellCoord cell) { Cells[entity] = cell; return true; }
+        public ((int X, int Y) Offset, NeighborDirection Facing)? Stood;
+        public ((int X, int Y) Offset, NeighborDirection Facing)? Stance(string entity) => Stood;
         public readonly List<(string Entity, (int X, int Y) Offset)> LeftOffCentre = [];
         public void LeaveOffCentre(string entity, (int X, int Y) offset) => LeftOffCentre.Add((entity, offset));
     }
@@ -79,7 +81,7 @@ public sealed class AreaAiRouteTests
         Func<AreaTraps?>? traps = null, Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? sheet = null, bool corridor = false, int size = 32,
         Func<CellCoord, bool>? wall = null, Func<IReadOnlySet<AreaObjectKey>>? removed = null, Func<IReadOnlyList<(string Entity, AreaObjectKey Key, CellCoord Cell)>>? others = null,
         Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>? objects = null, Func<IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>?>? passages = null,
-        Dictionary<AreaStepCell, AreaStepWallEdge[]>? walls = null, Func<GameSessionOwner, AreaAiScene, AreaAiScene>? adjust = null, AreaObjectRecord? second = null, SessionExperienceRules? experience = null, IReadOnlyList<SessionHeroKitItem>? heroKit = null)
+        Dictionary<AreaStepCell, AreaStepWallEdge[]>? walls = null, Func<GameSessionOwner, AreaAiScene, AreaAiScene>? adjust = null, AreaObjectRecord? second = null, SessionExperienceRules? experience = null, IReadOnlyList<SessionHeroKitItem>? heroKit = null, Func<string, SessionCombatantFacts?>? facts = null)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var heroDefinition = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, heroKit ?? []);
@@ -116,7 +118,7 @@ public sealed class AreaAiRouteTests
         if (adjust is not null) scene = adjust(session, scene);
         AreaAiHost? host = null;
         var events = new AreaEventWorld(() => combat, () => null, ai: () => host);
-        AreaAiHost Build() => new(session, scene, events, new AreaCombatWorld(Map, () => [], _ => null));
+        AreaAiHost Build() => new(session, scene, events, new AreaCombatWorld(Map, () => [], facts ?? (_ => null)));
         host = Build();
         return new(session, host, events, Build, Entity(0), walks) { Combat = combat, Steps = steps };
     }
@@ -384,6 +386,30 @@ public sealed class AreaAiRouteTests
             Assert.AreEqual(ReferenceEquals(scene, off) ? goal : NpcCell, Cell(scene));
         }
         Assert.IsNotNull(Plan(walled, true, goal), "the next plan is a plain one: the NPC is not stuck");
+    }
+
+    // ARC-RENDER-5552 (0x426A80, ledger WO11, WO12): the plan of the move away by the facing, the offset and the rule mode; the length is that of the plain path, at most one segment.
+    [TestMethod]
+    [DataRow(RuleMode.Original, 8, 0, false, 4, -1)]
+    [DataRow(RuleMode.Original, 8, 5, false, 4, 0)]
+    [DataRow(RuleMode.Original, 8, 1, false, 4, 0)]
+    [DataRow(RuleMode.Original, 0, 0, false, 4, 0)]
+    [DataRow(RuleMode.Original, 8, 0, false, 20, -1)]
+    [DataRow(RuleMode.Original, 8, 0, false, 1, -1)]
+    [DataRow(RuleMode.Original, 8, 0, true, 4, -1)]
+    [DataRow(RuleMode.Steamwoven, 8, 0, false, 4, 0)]
+    [DataRow(RuleMode.Steamwoven, 8, 0, true, 4, 0)]
+    public void The_move_away_off_the_centre_starts_opposite_the_facing_under_Original(RuleMode rules, int offset, int rotation, bool companion, int length, int kind)
+    {
+        // The flight goes +X (direction 5). Rotation 0 (-X -Y) gives a first step +X +Y; rotation 1 (-X) faces the attacker, so the step opposite is the flight's own; rotation 5 is the flight's direction.
+        var scene = Open(OffsetNpc(offset, 0, 0x20000000u | (uint)rotation << 11), hero: () => new(1, 1), rules: rules, companion: companion);
+        if (companion) scene.Walks.Stood = ((offset, 0), (NeighborDirection)rotation);
+        var steps = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.Escape, null, new(NpcCell.X + length, NpcCell.Y), 9, true, true))!.Steps;
+        var back = kind < 0;
+        var count = back ? Math.Min(length, AiExecutorRules.SegmentSteps) : length;
+        CollectionAssert.AreEqual(Enumerable.Range(1, count).Select(i => new CellCoord(NpcCell.X + i, NpcCell.Y + (back ? 1 : 0))).ToArray(), steps.ToArray());
+        var walk = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, new(NpcCell.X + length, NpcCell.Y), 0, false, true))!.Steps;
+        Assert.AreEqual(new CellCoord(NpcCell.X + 1, NpcCell.Y), walk[0], "any other walk plans as before");
     }
 
     // ARC-SCRIPT-4159: any other walk keeps ARC-SCRIPT-4144's rule in Steamwoven: around the hero when a way around exists.

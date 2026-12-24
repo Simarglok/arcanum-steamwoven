@@ -96,6 +96,9 @@ public sealed class RuleModeTests
         // ARC-AI-3997: LR14, an NPC out of combat mode plans past living critters under Original only.
         Assert.IsTrue(GameRules.Original.Navigation.NpcPlanPassesCritters);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.NpcPlanPassesCritters);
+        // ARC-RENDER-5552: WO11, a flight off the tile's centre begins with a step opposite the facing under Original only.
+        Assert.IsTrue(GameRules.Original.Navigation.OffCentreFlightStepsBack);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.OffCentreFlightStepsBack);
         Assert.IsTrue(GameRules.Original.Navigation.FarNpcWalkDoesNotStart);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.FarNpcWalkDoesNotStart);
         Assert.IsTrue(GameRules.Original.Navigation.PolymorphedPcMeetsPortalsAsWalls);
@@ -151,6 +154,8 @@ public sealed class RuleModeTests
         // ARC-UI-5430 (CHW29): a held degree or spell + buys and sells back in turn in the original; Steamwoven takes one step for a press.
         Assert.IsTrue(GameRules.Original.Interface.HeldDegreeStepAlternates);
         Assert.IsFalse(GameRules.Steamwoven.Interface.HeldDegreeStepAlternates);
+        Assert.IsTrue(GameRules.Original.Interface.HeldListPressRepeats);
+        Assert.IsFalse(GameRules.Steamwoven.Interface.HeldListPressRepeats);
         // ARC-UI-2268: the dialog window's look (reply band, no diagnostic chrome, bars stay drawn) is one in both settings: no rule switch is left for it.
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => GameRules.For((RuleMode)7));
     }

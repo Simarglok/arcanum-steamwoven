@@ -110,16 +110,70 @@ public sealed class SessionCritterCombat
     /// <summary>ARC-UI-097: what the PC's kill and injury log reads of this NPC (description numbers, stored alignment; the aptitude is read through the stat getter at the kill, ARC-WORLD-5056).</summary>
     public SessionKillFacts KillFacts { get; }
 
-    /// <summary>The same NPC with the skills of the sheet the session levelled it to (ARC-SKILLS-002, a follower's saved advancement
-    /// record, read under the sheet's own stats and the effect list laid over the build, as <see cref="GameSessionOwner.QueryNpcSkills"/>
-    /// reads it) and that sheet's level; its other values stay the map data's, the monstrous test too (ARC-WORLD-5507: the saved sheet's flag is not read).</summary>
+    /// <summary>
+    /// The same NPC under the sheet the session levelled it to (a follower's saved advancement record): its skills (ARC-SKILLS-002, read under the sheet's own stats and the effect list laid over the build, as
+    /// <see cref="GameSessionOwner.QueryNpcSkills"/> reads it), its level and, since ARC-COMBAT-5590, its primary stats, magick and tech points and the life facts made of them (<see cref="LevelledFacts"/>), with the
+    /// worn armour's resistances under its aptitude. Its other values stay the map data's, the monstrous test too (ARC-WORLD-5507: the saved sheet's flag is not read). The stats are the bare ones: the effect list is
+    /// laid afterwards (<see cref="WithEffects"/>), also over a build that carried it before.
+    /// </summary>
     internal SessionCritterCombat WithSheet(AdvancementSheet sheet)
     {
         if (ReferenceEquals(sheet, _sheet)) return this;
         if (_sheetVariant is { } kept && ReferenceEquals(kept._sheet, sheet)) return kept;
-        return _sheetVariant = new(Entity, _stats, _worn, sheet.BasicSkills, sheet.TechSkills, _baseArmorClass,
-            _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, sheet.Level,
+        var stats = SheetStats(_race, _gender, sheet) ?? _stats;
+        var values = SectorValues(stats, SectorAptitude);
+        var facts = LevelledFacts(Facts, sheet) with { NormalResistance = values.Normal, NormalResistanceBase = values.NormalBase };
+        return _sheetVariant = new(Entity, stats, _worn, sheet.BasicSkills, sheet.TechSkills, _baseArmorClass,
+            _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, facts, Loaded, Experience, Monstrous, sheet.Level,
             _natural, KillFacts, sheet, StoredEffects, _laid) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
+    }
+
+    // A stat owner over a sheet's stored stats, each clamped to the race's range as the build clamps the map data's; null when the owner refuses one.
+    private static CharacterStatsOwner? SheetStats(CharacterRace race, CharacterGender gender, AdvancementSheet sheet)
+    {
+        if (CharacterStatsOwner.Create(new(race, gender, InnateEffectTable.Empty, CharacterStatLimits.Default)).Owner is not { } owner) return null;
+        foreach (var (stat, index) in StoredStats())
+        {
+            var range = owner.RangeOf(stat);
+            var value = stat switch { CharacterStat.MagickPoints => sheet.MagickPoints, CharacterStat.TechPoints => sheet.TechPoints, _ => sheet.Stats[index] };
+            if (owner.SetBase(stat, Math.Clamp(value, range.Minimum, range.Maximum)).Disposition == CharacterStatsDisposition.Rejected) return null;
+        }
+        return owner;
+    }
+
+    /// <summary>
+    /// ARC-COMBAT-5590: an NPC's life facts under the sheet the session levelled it to: the sheet's hit and fatigue points with their adjustments, its level and the stats the life formulas read,
+    /// without the effect list. Every value is the sheet's own, none is added to what <paramref name="facts"/> hold, so facts that went through it already stay the same and the points and level count once. The normal
+    /// resistance is kept (a build works it out, <see cref="WithSheet"/>). Facts the life rules refuse with the sheet over them stay as they are: the life API never throws for a record.
+    /// </summary>
+    internal static LifeFacts LevelledFacts(LifeFacts facts, AdvancementSheet sheet)
+    {
+        // The gender moves none of these stats (an owner without innate effects).
+        if (SheetStats(facts.Race, CharacterGender.Female, sheet) is not { } stats) return facts;
+        var levelled = WithLifeStats(facts, stats) with
+        {
+            HitPointPoints = sheet.HitPointPoints,
+            HitPointAdjustment = sheet.HitPointAdjustment,
+            FatiguePoints = sheet.FatiguePoints,
+            FatigueAdjustment = sheet.FatigueAdjustment,
+            Level = sheet.Level,
+        };
+        return LifeRules.IsValid(levelled) ? levelled : facts;
+    }
+
+    // The stats the life formulas read, from a stat owner: the map data's (FromWorn) or a levelled sheet's.
+    private static LifeFacts WithLifeStats(LifeFacts facts, CharacterStatsOwner stats)
+    {
+        var plain = stats.Query(new(0)).Snapshot!;
+        return facts with
+        {
+            Strength = plain.GetEffective(CharacterStat.Strength),
+            PoisonedStrength = [.. new[] { 100, 200, 300 }.Select(p => stats.Query(new(0, p)).Snapshot!.GetEffective(CharacterStat.Strength))],
+            Constitution = plain.GetEffective(CharacterStat.Constitution),
+            Willpower = plain.GetEffective(CharacterStat.Willpower),
+            HealRate = plain.GetEffective(CharacterStat.HealRate),
+            PoisonRecovery = plain.GetEffective(CharacterStat.PoisonRecovery),
+        };
     }
 
     // ARC-AI-5508: the build under the sheet it was last asked for (a sheet is immutable: a level step stores a new one).
@@ -183,7 +237,7 @@ public sealed class SessionCritterCombat
     {
         if (adjustment == SectorAptitude) return this;
         if (_sectorVariant is { } kept && kept.Adjustment == adjustment) return kept.Npc;
-        var values = SectorValues(adjustment);
+        var values = SectorValues(_stats, adjustment);
         var facts = Facts with { NormalResistance = values.Normal, NormalResistanceBase = values.NormalBase };
         var made = new SessionCritterCombat(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
             _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, facts, Loaded, Experience, Monstrous, Level,
@@ -199,14 +253,14 @@ public sealed class SessionCritterCombat
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyDictionary<EquipmentSlot, EquipmentItem>, SectorNumbers> SectorNumbersByWorn = new();
 
-    private SectorNumbers SectorValues(int adjustment)
+    private SectorNumbers SectorValues(CharacterStatsOwner stats, int adjustment)
     {
-        if (SectorNumbersByWorn.TryGetValue(_worn, out var kept) && ReferenceEquals(kept.Stats, _stats) && kept.Adjustment == adjustment && kept.Monstrous == Monstrous) return kept;
-        var snapshot = _stats.Query(new(Math.Clamp(adjustment, -CharacterStatRules.MaxSectorAptitudeAdjustment, CharacterStatRules.MaxSectorAptitudeAdjustment))).Snapshot!;
+        if (SectorNumbersByWorn.TryGetValue(_worn, out var kept) && ReferenceEquals(kept.Stats, stats) && kept.Adjustment == adjustment && kept.Monstrous == Monstrous) return kept;
+        var snapshot = stats.Query(new(Math.Clamp(adjustment, -CharacterStatRules.MaxSectorAptitudeAdjustment, CharacterStatRules.MaxSectorAptitudeAdjustment))).Snapshot!;
         var aptitude = snapshot.GetEffective(CharacterStat.MagickTechAptitude);
         var equipment = EquipmentRules.Evaluate(_worn, Math.Clamp(aptitude, EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude), SkillTraining.None);
         var resistances = CombatantRules.Resistances(_storedResistances, equipment.Resistances, snapshot.GetEffective(CharacterStat.Constitution), Monstrous);
-        var made = new SectorNumbers(_stats, adjustment, Monstrous, aptitude, resistances.Normal, _storedResistances.Normal + equipment.Resistances.Normal);
+        var made = new SectorNumbers(stats, adjustment, Monstrous, aptitude, resistances.Normal, _storedResistances.Normal + equipment.Resistances.Normal);
         SectorNumbersByWorn.AddOrUpdate(_worn, made);
         return made;
     }
@@ -380,19 +434,13 @@ public sealed class SessionCritterCombat
         var equipment = EquipmentRules.Evaluate(worn, aptitude, SkillTraining.None);
         var resistances = CombatantRules.Resistances(StoredResistances(fields.Object.Resistances), equipment.Resistances,
             Effective(plain, CharacterStat.Constitution), monstrous);
-        var facts = new LifeFacts
+        var facts = WithLifeStats(new LifeFacts
         {
             HitPointPoints = fields.Object.HitPoints,
             HitPointAdjustment = fields.Object.HitPointAdjustment,
             FatiguePoints = critter.FatiguePoints,
             FatigueAdjustment = critter.FatigueAdjustment,
             Level = level,
-            Strength = Effective(plain, CharacterStat.Strength),
-            PoisonedStrength = [.. new[] { 100, 200, 300 }.Select(p => owner.Query(new(0, p)).Snapshot!.GetEffective(CharacterStat.Strength))],
-            Constitution = Effective(plain, CharacterStat.Constitution),
-            Willpower = Effective(plain, CharacterStat.Willpower),
-            HealRate = Effective(plain, CharacterStat.HealRate),
-            PoisonRecovery = Effective(plain, CharacterStat.PoisonRecovery),
             NormalResistance = resistances.Normal,
             // ARC-UI-1145: the sum before the effects, so a list the session holds for the NPC reaches what its poison tick meets (WithCritterEffects).
             NormalResistanceBase = StoredResistances(fields.Object.Resistances).Normal + equipment.Resistances.Normal,
@@ -400,7 +448,7 @@ public sealed class SessionCritterCombat
             MonstrousBits = flags & MonstrousMask,
             Traits = traits,
             Race = race,
-        };
+        }, owner);
         if (!LifeRules.IsValid(facts) || !LifeRules.IsValid(loaded)) return Fail(SessionCritterCombatFailure.InvalidLife);
         var experience = new SessionNpcExperience(entity, npc.ExperienceWorth, npc.ExperiencePool);
         if (!ExperienceDomain.Valid(experience)) return Fail(SessionCritterCombatFailure.InvalidExperience);
