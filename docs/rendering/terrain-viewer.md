@@ -3557,6 +3557,25 @@ not a contract): first opening to the next drawn frame, cold against warmed-up, 
 opening is the panel's own cost (inventory 39 ms, sheet 50 ms, logbook 27 ms inside the opening call). The self-test case `ARC-DEV-369 self-test prepared HD frames`
 checks that a prepared frame draws the pixels of a lazily resolved one, that refusals stay refusals, and that a stale or dropped frame resolves at the draw.
 
+### Direct frame warm-up (ARC-RENDER-3095)
+
+The item windows (inventory, loot, barter, services), the follower panel and the world map (background, continent picture, tiles) draw pack frames from a copy
+resampled to the window's device scale ([rule](hd-interface-art.md#not-run-and-not-verified)). A worker makes the copy when a draw first asks for it; until then the mip chain
+drew, and the main thread decoded the 4× frame to build it. `TickDirectFrameWarm` now has the copies made before the first draw:
+
+- **When.** Once the pack is active and the art is read, for the scale the Steamwoven layout draws every window at, and again when the pack or that scale changed
+  and the new one stood 10 frames. An open window's own draw asks for its new copies at once and shows the earlier ones meanwhile; the world map's frames go first while it is open.
+- **What.** The follower panel's art (read ahead on a worker), the item windows' frames from the smallest, then the world map: its bitmaps are decoded on a worker, the tiles
+  the map opens on go first, the others outwards. The inventory step of the [art warm-up](#window-art-warm-up-arc-dev-369) no longer prepares mip chains at such a scale.
+- **Limits.** `DirectFrameWarm` uses the two workers of the draws and starts a batch (4 MiB of copies, or one frame) only when no copy is being made, so a draw's own
+  request waits for one batch at most. Copies made ahead and not drawn yet are at most 160 MiB; a frame over that is made at its first draw as before. Another scale or pack drops them.
+- **Not covered.** A whole scale that divides the pack's (1, 2) draws the mip chain by design and is not warmed here; a window opened before its copies are ready
+  draws as before; art drawn premultiplied and textures that claim no scale never use a copy.
+
+`InterfaceHd.DirectChainDraws` and `DirectMainDecodes` count what the warm-up avoids; the smoke stage `direct-warm`
+(`./arcanum smoke pr --stages direct-warm --env ARC_HD_PACK=PACK`) requires 0 of both for the first inventory and world map at two scales.
+`ARC_DIRECT_WARMUP=0` turns the warm-up off (the stage then only reports), `ARC_HD_DIRECT_LOG=1` names each frame decoded on the main thread.
+
 ### Inventory opening (ARC-UI-3419)
 
 On a busy map the first opening of the inventory held the key press's frame for 60–80 ms of main-thread time with the art already warm, and every opening and

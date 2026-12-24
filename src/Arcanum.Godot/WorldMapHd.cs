@@ -19,22 +19,29 @@ public static class WorldMapHd
     /// <summary>The texture of a read bitmap (<paramref name="path"/> is its <c>worldmap/&lt;name&gt;.bmp</c>, null when unknown), or null when it did not decode.</summary>
     public static Texture2D? Texture(string? path, byte[] bytes)
     {
-        if (path is not null && HdMapKey.TryPath(path, out var key) && PortraitBitmap.Decode(bytes) is { } bitmap && HdMapKey.KindOf(bitmap.Width, bitmap.Height) is not null)
-            return InterfaceHd.Texture(UiSourceArtNames.Note(new AreaInterfaceFrame(bitmap.Width, bitmap.Height, bitmap.Rgba, Hd: HdMapKey.Query(key, bitmap.Width, bitmap.Height, bitmap.Rgba)), System.IO.Path.GetFileName(path)));
+        if (Frame(path, bytes) is { } frame) return InterfaceHd.Texture(frame);
         var image = new Image();
         if (image.LoadBmpFromBuffer(bytes) != Error.Ok || image.IsEmpty()) return null;
         image.Convert(Image.Format.Rgba8);
         return ImageTexture.CreateFromImage(image);
     }
 
+    /// <summary>ARC-RENDER-3095: the bitmap decoded with its HD question, or null when it has none (any thread).</summary>
+    internal static AreaInterfaceFrame? Frame(string? path, byte[] bytes) =>
+        path is not null && HdMapKey.TryPath(path, out var key) && PortraitBitmap.Decode(bytes) is { } bitmap && HdMapKey.KindOf(bitmap.Width, bitmap.Height) is not null
+            ? UiSourceArtNames.Note(new AreaInterfaceFrame(bitmap.Width, bitmap.Height, bitmap.Rgba, Hd: HdMapKey.Query(key, bitmap.Width, bitmap.Height, bitmap.Rgba)), System.IO.Path.GetFileName(path)) : null;
+
     /// <summary>ARC-UI-3154: true when <paramref name="tiles"/> is not empty and every tile is a world-map texture that <paramref name="pack"/> holds a redraw entry for (same path key and Legacy pixels).
     /// Only then does the map view draw the tiles at the composition's scale; a missing or partial set keeps the 1:1 stopgap of ARC-UI-2993.</summary>
-    internal static bool AllTilesHaveEntries(IReadOnlyList<Texture2D> tiles, HdPack pack)
+    internal static bool AllTilesHaveEntries(IReadOnlyList<Texture2D> tiles, HdPack pack) => AllHaveEntries([.. tiles.Select(tile => (tile as HdInterfaceTexture)?.FrameForBoard)], pack);
+
+    /// <summary>The same for the tiles' decoded frames.</summary>
+    internal static bool AllHaveEntries(IReadOnlyList<AreaInterfaceFrame?> tiles, HdPack pack)
     {
         if (tiles.Count == 0) return false;
         var entries = new HashSet<(HdSpriteKey? Key, HdLegacyFrame Legacy)>(
             pack.Entries.Where(e => e.Kind == HdEntryKind.WorldMap && e.Key is not null).Select(e => (e.Key, e.Legacy)));
-        return tiles.All(t => t is HdInterfaceTexture { FrameForBoard.Hd: { } q } && entries.Contains((q.Key, q.Legacy)));
+        return tiles.All(t => t is { Hd: { } q } && entries.Contains((q.Key, q.Legacy)));
     }
 
     /// <summary>The smoke's check of one drawn world-map texture against <paramref name="pack"/>: the texture keeps <paramref name="size"/> (250 or 365), and when the pack holds an
