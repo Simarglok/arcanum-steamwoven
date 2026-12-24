@@ -102,7 +102,7 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
         private Rect2? _region;
         private IReadOnlyList<Texture2D> _over = [];
 
-        /// <summary>The socket's shift of the part this node draws, in units (zero for a part that is no socket dome).</summary>
+        /// <summary>The socket's shift of the part this node draws, in units (zero for a part that stands in no socket).</summary>
         internal Vector2 SocketShift;
 
         internal PartNode(bool shadow)

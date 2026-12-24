@@ -168,8 +168,8 @@ public static class AreaKitRoundParts
     };
 
     /// <summary>
-    /// How far, in units, the kit's face of <paramref name="art"/> at the table position (<paramref name="x"/>, <paramref name="y"/>) moves so that its centre is the centre of the socket it stands in: nothing for a part that is no socket dome,
-    /// and nothing for a cycle button at a position with no socket here.
+    /// How far, in units, the kit's face of <paramref name="art"/> at the table position (<paramref name="x"/>, <paramref name="y"/>) moves so that its centre is the centre of the socket it stands in: nothing for a part that stands in no socket,
+    /// and nothing for a cycle button at a position with no socket here. A sheet page's button moves to its socket of the page master, and so do the skills page's plus and minus (624, 625; ARC-UI-5666), row by row.
     /// </summary>
     public static (float X, float Y) SocketShift(int art, float x, float y)
     {
