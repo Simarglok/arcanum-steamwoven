@@ -266,7 +266,7 @@ public partial class AreaCharacterSheetArtView : Control
         GodotObject.IsInstanceValid(this) && IsInsideTree() ? AreaThinBarDraw.Device(this).Scale.X : 1f;
 
     /// <summary>ARC-UI-4561: the device pixel the view's corner is drawn at. The engine puts a canvas item on a whole pixel of its canvas (snap_2d_transforms_to_pixel) before the canvas transform and the viewport's stretch, so the
-    /// rounding is inside them, and under a stretch the corner itself can stand between device pixels.</summary>
+    /// rounding is inside them, and under a stretch the corner itself can stand between device pixels. It holds for this view, which stands right under a canvas with no offset of its own: the engine rounds the canvas's offset and every nested item's too.</summary>
     internal Vector2 DeviceCorner() => GetViewport().GetStretchTransform() * GetCanvasTransform() * GetGlobalTransform().Origin.Round();
 
     private void ClaimScale()
