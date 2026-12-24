@@ -192,7 +192,7 @@ public sealed class AreaTraps
     /// entity, a marker that no longer stands, or while the module's prototypes are not there to read its hit points from.
     /// </summary>
     public AreaObjectAttackTarget? LaidTarget(string entity) =>
-        _prototypes?.Invoke() is not null && LaidMarker(entity) is { } row ? AreaObjectTargets.TrapTarget(new SessionMapId(_host.ShownMap), entity, row, _host.IsTrap(row) == true) : null;
+        _prototypes?.Invoke() is not null && LaidMarker(entity) is { } row ? AreaObjectTargets.CreatedTarget(new SessionMapId(_host.ShownMap), entity, row, _host.IsTrap(row) == true) : null;
 
     /// <summary>ARC-TECHNOLOGY-5471 (0x43F1C0, 0x43CCA0): the break of a laid marker by damage destroyed it: the created object goes, after its trap ran where it stood. Nothing for any other row.</summary>
     internal void EndBroken(AreaObjectRecord row) => EndMarker(row, true);

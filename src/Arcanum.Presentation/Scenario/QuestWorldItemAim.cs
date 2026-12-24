@@ -118,7 +118,8 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
         var map = new AreaSpellCastMap(owner, runtimeMap, grid.Snapshot, world.Area.Snapshot.Objects, world.Combat, () => world.HeroCell, () => null, key => world.PcOverlay.IsRemoved(key),
             placed: () => CompanionPlaces(runtimeMap), visitors: () => Companions(runtimeMap)?.CastVisitors() ?? [],
             held: Holds, objects: row => world.ObjectTargetsOrNull()?.Target(owner, row.Key, trapped => world.Use.IsTrap(trapped) == true), dropMap: () => world.DropMap());
-        map.LaidTrap = entity => world.TrapsOrNull()?.LaidTarget(entity);
+        var sceneries = world.CreatedSceneryTargets();
+        map.CreatedTarget = entity => world.TrapsOrNull()?.LaidTarget(entity) ?? sceneries.Target(entity);
         var caster = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, world.Events,
             id => ItemSpells(id, true) ?? world.Combat.NpcItemSpells(owner, id) ?? world.Combat.ContainerItemSpells(owner, id));
         // The shown map's combat world as the kit knows it: the hero alone (no NPC is scanned), no NPC facts.
