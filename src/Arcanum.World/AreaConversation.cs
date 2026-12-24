@@ -363,17 +363,19 @@ public sealed class AreaConversationHost
     public static (int Origin, int Faction) Scope(AreaObjectRecord row, GameSessionOwner session) =>
         row.Type == 16 ? ScopeNow(session, new SessionMapId(row.Key.RuntimeMap), AreaConversationState.EntityId(row), Scope(row)) : (0, 0);
 
-    /// <summary>ARC-AI-5475 (0x45D290, 0x45D080): an NPC's origin and faction now, over its map data's <paramref name="loaded"/> ones: the origin a dialog's <c>or</c>
+    /// <summary>ARC-AI-5475: an NPC's origin and faction now, over its map data's <paramref name="loaded"/> ones: the origin a dialog's <c>or</c>
     /// (<see cref="SessionNpcOrigin"/>) and the faction a script's set faction (<see cref="AreaUseScriptHost.FactionProperty"/>) wrote. The one read of both for the
     /// dialog and the AI host, so their reputation sums cannot differ. The records are found by the NPC, so a companion on another map keeps its own.</summary>
     internal static (int Origin, int Faction) ScopeNow(GameSessionOwner session, SessionMapId map, string entity, (int Origin, int Faction) loaded) =>
         (OriginNow(session, map, entity, loaded.Origin), FactionNow(session, map, entity, loaded.Faction));
 
-    /// <summary>The origin of <see cref="ScopeNow"/>.</summary>
+    /// <summary>The origin of <see cref="ScopeNow"/> (0x45D290).</summary>
+    [OriginalFunction(0x45D290, OriginalFunctionScope.Partial)]
     internal static int OriginNow(GameSessionOwner session, SessionMapId map, string entity, int loaded) =>
         session.QueryObjectChange(map, SessionNpcOrigin.Key(entity)) is { } set ? unchecked((int)set) : loaded;
 
-    /// <summary>The faction of <see cref="ScopeNow"/>.</summary>
+    /// <summary>The faction of <see cref="ScopeNow"/> (0x45D080).</summary>
+    [OriginalFunction(0x45D080, OriginalFunctionScope.Partial)]
     internal static int FactionNow(GameSessionOwner session, SessionMapId map, string entity, int loaded) =>
         session.QueryObjectChange(map, MapChangeKey.ForEntity(entity, AreaUseScriptHost.FactionProperty)) is { } set ? unchecked((int)set) : loaded;
 
