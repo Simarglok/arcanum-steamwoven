@@ -50,6 +50,9 @@ public partial class AreaMenuArtView : Control
     /// <summary>ARC-UI-061: an options control's arrow released over itself (the control's index among the shown, direction -1 or 1).</summary>
     public event Action<int, int>? ArrowPressed;
     internal readonly List<(int X, int Y)> _drawnPlaces = [];
+    // ARC-UI-5671: the kit's faces of the options arrows, over the view's own drawing; true while the last draw took the controls' plates and arrows from the kit.
+    internal readonly AreaKitRoundPartsLayer _rings = new();
+    internal bool _kitControls;
 
     public override void _Ready()
     {
@@ -59,6 +62,7 @@ public partial class AreaMenuArtView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_rings);
     }
 
     /// <summary>The background art and the labels' font.</summary>
@@ -270,13 +274,21 @@ public partial class AreaMenuArtView : Control
     private void DrawControls()
     {
         _drawnPlaces.Clear();
-        if (_controlArt is not { } art) return;
+        // ARC-UI-5671: the plates without the painted ring and the kit's arrows come together, for the whole page, or not at all.
+        var kit = _controls.Count > 0 ? AreaKitOptionFaces.All(GetViewportRect().Size) : null;
+        _kitControls = kit is not null;
+        if (_controlArt is not { } art) { _rings.Clear(); return; }
+        var rings = new List<AreaKitRoundPartsLayer.Item>();
         for (var i = 0; i < _controls.Count; i++)
         {
             var control = _controls[i];
             var point = AreaOptionsControlLayout.Place(i);
-            var background = art.Backgrounds[AreaOptionsControlLayout.Background(control.Kind)];
-            DrawTextureRect(background, new Rect2(point.X, point.Y, background.GetWidth(), background.GetHeight()), false);
+            var number = AreaOptionsControlLayout.Background(control.Kind);
+            var background = art.Backgrounds[number];
+            var plate = new Rect2(point.X, point.Y, background.GetWidth(), background.GetHeight());
+            var face = kit?.Plates[number];
+            DrawTextureRect(face ?? background, plate, false);
+            if (AreaSourceProbe.On && face is not null) AreaSourceProbe.Texture(this, plate, face);
             _drawnPlaces.Add(point);
             var labelWidth = art.LabelFont.Font.Measure(control.Label).Width;
             DrawText(art.LabelFont, control.Label, AreaOptionsControlLayout.Label(point, background.GetWidth(), labelWidth),
@@ -295,12 +307,15 @@ public partial class AreaMenuArtView : Control
             }
             foreach (var arrow in new[] { AreaOptionsArrow.Less, AreaOptionsArrow.More })
             {
+                var (x, y) = AreaOptionsControlLayout.Arrow(point, arrow);
+                var arrowArt = arrow == AreaOptionsArrow.Less ? AreaMenuArtLayout.LessArt : AreaMenuArtLayout.MoreArt;
+                if (kit is not null && AreaKitRoundPartsLayer.KitItem(arrowArt, kit.Arrows[(arrowArt, ArrowFrame(i * 2 + (int)arrow, 3))], (x, y)) is { } ring) { rings.Add(ring); continue; }
                 var frames = arrow == AreaOptionsArrow.Less ? art.Less : art.More;
                 var texture = frames[ArrowFrame(i * 2 + (int)arrow, frames.Count)];
-                var (x, y) = AreaOptionsControlLayout.Arrow(point, arrow);
                 DrawTextureRect(texture, new Rect2(x, y, texture.GetWidth(), texture.GetHeight()), false);
             }
         }
+        _rings.Show(rings);
     }
 
     /// <summary>A one-pass text (the controls' fonts have flag 0x10 only: no shadow, 0x8, and the cover blend, MW31).</summary>

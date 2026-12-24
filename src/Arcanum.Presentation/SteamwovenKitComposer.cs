@@ -625,14 +625,21 @@ public static class SteamwovenKitTable
     };
 
     /// <summary>
-    /// ARC-UI-5666 (#3323, the <c>dome</c> family of <c>tools/steamwoven_ui/small_kit.py</c>): the round buttons whose kit part is layers, not one full face per state, by the art they show: the plus and minus of the skills page (624, 625). (The
-    /// options arrows 667 and 668 have such masters too; they are drawn when the option plates lose their painted ring, #3279 and #5671.) The name stands for the layers of <see cref="SheetButtonLayers"/>: the plate, the symbol over it and over both the overlay of the look, laid as the bar buttons' and the sheet buttons' are
+    /// ARC-UI-5666 (#3323, the <c>dome</c> family of <c>tools/steamwoven_ui/small_kit.py</c>): the round buttons whose kit part is layers, not one full face per state, by the art they show: the plus and minus of the skills page (624, 625) and the
+    /// options arrows (667, 668, ARC-UI-5671: only together with the option plates, <see cref="SteamwovenKitComposer.OptionControls"/>). The name stands for the layers of <see cref="SheetButtonLayers"/>: the plate, the symbol over it and over both the overlay of the look, laid as the bar buttons' and the sheet buttons' are
     /// (<see cref="SteamwovenKitComposer.LayeredFace"/>), here through the round-part layer (<see cref="AreaKitRoundParts"/>).
     /// </summary>
     public static IReadOnlyDictionary<int, string> LayeredFaces { get; } = new Dictionary<int, string>
     {
-        [624] = "skiladdbut", [625] = "skilminusbut",
+        [624] = "skiladdbut", [625] = "skilminusbut", [AreaMenuArtLayout.LessArt] = "sldrbutt_l_arrow", [AreaMenuArtLayout.MoreArt] = "sldrbutt_r_arrow",
     };
+
+    /// <summary>ARC-UI-5671: the arts of the options controls that come from the kit together or not at all: the two plates (<see cref="FlatFaces"/>) and the two arrows (<see cref="LayeredFaces"/>). The kit's plate has no ring painted
+    /// under the arrow, so the old arrow would show its ragged edge on it; on the old plate its painted ring would show round the kit's arrow.</summary>
+    public static IReadOnlyList<int> OptionPlateArts { get; } = [AreaMenuArtLayout.ListArt, AreaMenuArtLayout.SliderArt];
+
+    /// <summary>ARC-UI-5671: the arrows of <see cref="OptionPlateArts"/>, less and more.</summary>
+    public static IReadOnlyList<int> OptionArrowArts { get; } = [AreaMenuArtLayout.LessArt, AreaMenuArtLayout.MoreArt];
 
     /// <summary>
     /// ARC-UI-3341 (#3272, <c>tools/steamwoven_ui/small_kit.py</c>): the flat small controls a window draws whole from the kit, by the art the window shows: the window, the plate part and its master size. <c>plate.&lt;name&gt;</c> is the idle face,
@@ -697,6 +704,9 @@ public static class SteamwovenKitTable
         [AreaBarterArtLayout.GambleOffArt] = new("plate.gamble_box_off", 288, 156),
         [AreaBarterArtLayout.GambleOnArt] = new("state.gamble_box_on", 288, 156),
         [AreaBarterArtLayout.GambleRefusedArt] = new("state.gamble_box_ill", 288, 156),
+        // ARC-UI-5671 (#3279, popup_kit.py): the plates of the options controls, 213 x 56 units, a list's and a slider's, one look each; only together with the kit's arrows (SteamwovenKitComposer.OptionControls).
+        [AreaMenuArtLayout.ListArt] = new("hardware.optionmultichoice", 768, 204),
+        [AreaMenuArtLayout.SliderArt] = new("hardware.optionslider", 768, 204),
     };
 
     /// <summary>
@@ -1148,6 +1158,14 @@ public static class SteamwovenKitComposer
         var ids = SteamwovenKitTable.SheetButtonLayers(name);
         return Held(set, ids.Plate) is { } plate ? Layers(set, ids.Plate, plate, ids.Glyph, look) : [];
     }
+
+    /// <summary>
+    /// ARC-UI-5671: true when the set holds every part of the options controls at its size: both plates and, for both arrows, the plate, the symbol and the overlays of the hover and pressed looks. With one of them missing the
+    /// options page keeps its old plates and its old arrows (<see cref="SteamwovenKitTable.OptionPlateArts"/>).
+    /// </summary>
+    public static bool OptionControls(SteamwovenKitSet set) =>
+        SteamwovenKitTable.OptionPlateArts.All(art => FlatFace(set, art) is not null)
+        && SteamwovenKitTable.OptionArrowArts.All(art => LayeredFace(set, art, AreaBarButtonLook.Hovered).Count == 3 && LayeredFace(set, art, AreaBarButtonLook.Down).Count == 3);
 
     private static IReadOnlyList<SteamwovenKitPart> Layers(SteamwovenKitSet set, string face, SteamwovenKitPart plate, string glyphId, AreaBarButtonLook look)
     {

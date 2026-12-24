@@ -37,6 +37,33 @@ internal static class AreaKitRingFaces
 }
 
 /// <summary>
+/// ARC-UI-5671: the kit's faces of the options controls (<see cref="SteamwovenKitTable.OptionPlateArts"/>, <see cref="SteamwovenKitTable.OptionArrowArts"/>): the plates' textures by art and the arrows' layers by art and original frame
+/// (0 idle, 1 pressed, 2 hover). All of them or none (<see cref="All"/>), so no control mixes a new plate with an old arrow, whatever state it is in.
+/// </summary>
+internal sealed record AreaKitOptionFaces(IReadOnlyDictionary<int, Texture2D> Plates, IReadOnlyDictionary<(int Art, int Frame), IReadOnlyList<Texture2D>> Arrows)
+{
+    /// <summary>The faces for a window of <paramref name="viewport"/> pixels, or null when the Steamwoven look is off, or the set lacks a part or one does not load (the page then draws its old plates and arrows).</summary>
+    internal static AreaKitOptionFaces? All(Vector2 viewport)
+    {
+        if (AreaGameBarPanel.ColumnMenuPlan(viewport) is not { } plan || SteamwovenKitStore.SetFor(plan.Layout.Step) is not { } set || !SteamwovenKitComposer.OptionControls(set)) return null;
+        var plates = new Dictionary<int, Texture2D>();
+        foreach (var art in SteamwovenKitTable.OptionPlateArts)
+        {
+            if (AreaKitFlatFaces.Face(art, 0, viewport) is not { } plate) return null;
+            plates[art] = plate;
+        }
+        var arrows = new Dictionary<(int, int), IReadOnlyList<Texture2D>>();
+        foreach (var art in SteamwovenKitTable.OptionArrowArts)
+            for (var frame = 0; frame < 3; frame++)
+            {
+                if (AreaKitRingFaces.Layers(art, frame, viewport) is not { } layers) return null;
+                arrows[(art, frame)] = layers;
+            }
+        return new(plates, arrows);
+    }
+}
+
+/// <summary>
 /// ARC-UI-3347: a button that is a <see cref="TextureRect"/> of its own (the strip's panes) with its kit face over it: the face goes to the view's round-part layer and the rect keeps its texture (the hit area is its size) but draws nothing.
 /// </summary>
 internal static class AreaKitRingButtonRect

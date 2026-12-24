@@ -103,6 +103,9 @@ public static class AreaKitRoundParts
         // is also the middle of the plus and minus. The plate's own alpha is the edge (<see cref="Part.Uncut"/>: no second cut).
         [624] = new(29, 30, 14.5f, 14.5f, 13.8f, true, true),
         [625] = new(29, 30, 14.5f, 14.5f, 13.8f, true, true),
+        // ARC-UI-5671: the options arrows, the same plate, over the kit's option plates.
+        [AreaMenuArtLayout.LessArt] = new(29, 30, 14.5f, 14.5f, 13.8f, true, true),
+        [AreaMenuArtLayout.MoreArt] = new(29, 30, 14.5f, 14.5f, 13.8f, true, true),
     };
 
     /// <summary>ARC-UI-3182: the art is a round button of a sheet page whose kit face stands in the page master's socket (<see cref="PageSockets"/>).</summary>

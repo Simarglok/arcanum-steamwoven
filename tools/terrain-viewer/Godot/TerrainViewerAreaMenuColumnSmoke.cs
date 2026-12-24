@@ -109,6 +109,21 @@ public partial class ViewerToolsApp
                             if (art.WidePlateForSelfTest()) GD.Print($"ARC-UI-3483 [{tag}] kit plate check skipped: the pack's 16:9 plate is drawn");
                             else await CheckKitPlateAsync(tag, layout, screen.Name, art, frames, require);
                         }
+                        // ARC-UI-5671: the options controls' plates and arrows are the kit's together; the sets with a part missing are tried at the first size.
+                        if (screen.Name == "options")
+                        {
+                            if (syntheticKit is { } whole)
+                            {
+                                void Without(string part)
+                                {
+                                    var root = System.IO.Path.Combine(whole, "without-" + part);
+                                    WriteSyntheticKitSet(root, layout.Layout.Step, part);
+                                    SteamwovenKitStore.UseRoot(root);
+                                }
+                                await CheckKitOptionsControlsAsync(tag, art, size == ColumnMenuSizes()[0] ? Without : null, () => SteamwovenKitStore.UseRoot(whole), frames, require);
+                            }
+                            if (BigButtonsOn) await CaptureOptionsControlsAsync(size, art, frames, require);
+                        }
                         // ARC-UI-3039, ARC-UI-3040: with the synthetic kit the pre-made browser and the new character screen draw their two strips and their bodies.
                         if (syntheticKit is not null && screen.Name == "premade") { await CheckKitCharacterScreenAsync(tag, layout, KitPremadeView(panel._premadeArt), firstPremade, syntheticKit, frames, require); firstPremade = false; premadeKitCases++; }
                         if (syntheticKit is not null && screen.Name == "newcharacter") { await CheckKitCharacterScreenAsync(tag, layout, KitNewCharacterView(panel._newCharacterArt), firstNewCharacter, syntheticKit, frames, require); firstNewCharacter = false; newCharacterKitCases++; }
