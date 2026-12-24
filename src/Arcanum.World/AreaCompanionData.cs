@@ -46,7 +46,7 @@ public sealed class AreaCompanionData
         var effects = AreaStartingHero.Table(stack, AreaStartingHero.EffectsPath, ContentLoadPhase.GameStart, required: true, out var detail);
         var module = effects is null ? null : AreaStartingHero.Table(stack, AreaStartingHero.ModuleEffectsPath, ContentLoadPhase.ModuleLoaded, required: false, out detail);
         if (effects is null || detail is not null) return (AreaCompanionDataStatus.EffectsUnavailable, null, detail ?? "effects");
-        return (AreaCompanionDataStatus.Ready, new AreaCompanionData(table.Table, number => EffectRules.ReadLoaded(effects, module, number)), table.Detail);
+        return (AreaCompanionDataStatus.Ready, new AreaCompanionData(table.Table, new LoadedEffectRules(effects, module).Find), table.Detail);
     }
 
     /// <summary>
