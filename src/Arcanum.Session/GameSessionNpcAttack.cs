@@ -668,7 +668,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-SKILLS-002, ARC-AI-5508 (0x4C5EB0, 0x4C65E0): the NPC as it fights now: a follower the session levelled with its saved sheet's skills and level, and any NPC under its effect list
+    /// ARC-SKILLS-002, ARC-AI-5508: the NPC as it fights now: a follower the session levelled with its saved sheet's skills and level, and any NPC under its effect list
     /// (<see cref="WithNpcEffects"/>). The one reading of the session's own attacks, the AI host's combat values and the best-items choice. The sheet's build is kept until the saved sheet or the given build
     /// changes (<see cref="SessionCritterCombat.WithSheet"/>), so an AI tick that asks again makes none.
     /// </summary>
