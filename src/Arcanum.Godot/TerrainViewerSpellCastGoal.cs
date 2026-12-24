@@ -52,6 +52,7 @@ public partial class TerrainViewerApp
 
         public void Turn(SpellFacing? facing) => app.TurnHeroForCast(facing);
         public void FlushLog(string? lead) => app.FlushSpellLog(lead);
+        public void ShortOfActionPoints(int spell) => app.PostActionPointRefusal(spell);
         public string SpellName(int spell) => AreaSpellsPage.SpellName(app._spellData?.Data, spell);
         public void Notice(string text) => app._spellNotice = text;
         public void Refresh() => app.RefreshAreaStatus();
