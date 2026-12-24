@@ -179,7 +179,7 @@ public sealed class QuestScenarioItemAimRealDataTests
         {
             ApplyWithoutTriggerer = (row, run, counters, flags) => { var effect = caster.ApplyTrapEffect(new(map.Id(row), null, run, counters, flags)); effects.Add(effect); return effect; },
         });
-        var target = map.LaidTrap!(marker)!.Object!;
+        var target = map.CreatedTarget!(marker)!.Object!;
         Assert.AreEqual((100, true, false), (target.Baseline.Points + target.Baseline.Adjustment, target.Baseline.Trapped, target.Baseline.HasDestroyedArt), "prototype 26021");
 
         AreaObjectHit Blast(int record, bool breaks)

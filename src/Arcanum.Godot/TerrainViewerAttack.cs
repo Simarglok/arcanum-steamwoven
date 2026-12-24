@@ -374,7 +374,7 @@ public partial class TerrainViewerApp
     private protected AreaOccupancy? AreaPcOccupancy() => PcOverlay.Pc();
 
     private protected AreaPcOverlay? _pcOverlay;
-    private AreaPcOverlay PcOverlay => _pcOverlay ??= new(new ViewerPcOccupancyLive(this));
+    private protected AreaPcOverlay PcOverlay => _pcOverlay ??= new(new ViewerPcOccupancyLive(this));
 
     /// <summary>ARC-SCRIPT-4325: the viewer's side of the PC's overlay: its hosts, read where they are now.</summary>
     private sealed class ViewerPcOccupancyLive(TerrainViewerApp app) : IPcOccupancyLive
