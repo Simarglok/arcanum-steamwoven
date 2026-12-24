@@ -705,8 +705,8 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 748	SaveShotCover	468x300	1	hardware	B-HARDWARE	M05,M06	2	drawn	no		lens ring or cover frame
 749	qintarramap	668x400	1	sheet	BD-D	G16	1	drawn (family)	yes	place names	written-object picture given by a script (map, mural or plaque picture)
 750	MPServerListBackground	800x600	1					out of scope	no		network play windows (not built)
-751	BookmarkButt	23x23	3	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		
-752	UnBookmarkButt	23x23	3	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		
+751	BookmarkButt	23x23	3	plate	B-BUTTONS	M14	1	drawn	no		button of the server list window (network play, not built: out of work until multiplayer, #3868)
+752	UnBookmarkButt	23x23	3	plate	B-BUTTONS	M14	1	drawn	no		button of the server list window (network play, not built: out of work until multiplayer, #3868)
 753	MPCharacterSelectionBackground	800x600	1					out of scope	no		network play windows (not built)
 754	MPChatBackground	800x600	1					out of scope	no		network play windows (not built)
 755	MPConnectionSettingsCover	251x375	1					out of scope	no		network play windows (not built)
