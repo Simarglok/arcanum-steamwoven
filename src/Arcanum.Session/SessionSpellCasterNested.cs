@@ -97,7 +97,7 @@ public sealed partial class SessionSpellCaster
         var invocation = new SpellInvocation(cast.Spell, cast.Parent, null, cast.Target, cast.Tile, null, TeleportAllowed: parentId is null || TeleportAllowedFor(cast.Spell, parentId), ParentIsLocalPlayer: parentId == Hero,
             TurnBased: round is not null, TurnBasedActor: round is null ? null : round.Actor.Entity ?? Hero)
         { SourceLocation = cast.Parent?.Location ?? SpellLocation.None };
-        var started = _owner.StartSpellRun(_owner.Version, new(invocation, SkipCastGoal: true), record.Run, InvocationWorld(), _owner.SpellRolls);
+        var started = StartRun(new(invocation, SkipCastGoal: true), record.Run, InvocationWorld());
         if (started.Failure == GameSessionFailure.InvalidSpellRun) return false;
         if (started.Disposition != GameSessionDisposition.Changed || started.Creation?.Run is not { } run)
         {
