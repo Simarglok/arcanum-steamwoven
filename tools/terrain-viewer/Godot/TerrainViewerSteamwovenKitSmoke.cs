@@ -1659,6 +1659,7 @@ public partial class ViewerToolsApp
             Button(window, away, false);
             require(window.PointerArtsForSelfTest() == (null, null), $"[{tag}] the release beside the {name} arrow ends its press: {window.PointerArtsForSelfTest()}");
         }
+        await CheckSourceOverlayOnceAsync(tag, window, kitFaces, () => Move(window, window.PointForSelfTest(AreaSchematicWindowLayout.Previous.X + 9, AreaSchematicWindowLayout.Previous.Y + 11)), () => Move(window, away), frames, require);
         CloseSchematicsByPlayer(); await frames(4);
         require(!SchematicsOpen && AreaKitSheetsProbes.FacesShownForSelfTest().Count == 0, $"[{tag}] the arrows' kit faces go with the window");
         GD.Print($"ARC-DEV-3749 steamwoven {tag} window faces{variant} checked: GUI routing, rest, hover, pressed");
