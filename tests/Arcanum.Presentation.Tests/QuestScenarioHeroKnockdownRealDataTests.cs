@@ -196,6 +196,21 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         Deaths(scene);
     }
 
+    /// <summary>ARC-COMBAT-5562 (AC2): the hero in Body of Air (species 28, palette 1) in and out of combat mode is stunned with that body's own stunned ART, which is over 1 MiB.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_hero_in_Body_of_Air_plays_its_stun_with_that_bodys_own_art()
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        foreach (var weapon in new[] { 0, 1 })
+        {
+            scene.World.StartKnockdown(HeroBody.Monster(28, 1, weapon));
+            Assert.IsNotNull(scene.World.HeroProfile.Stunned, $"weapon {weapon}: the air elemental's stunned ART is read");
+            scene.World.Frames(10);
+            StunPlays(scene);
+        }
+    }
+
     private static void StunPlays(Scene scene)
     {
         var (world, hero, profile) = (scene.World, scene.Hero, scene.World.HeroProfile);

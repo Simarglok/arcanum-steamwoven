@@ -1889,7 +1889,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public AreaScriptedUse RunCaughtThief(string thief, ScrObjectRef victim, ScrRuleProfile rules)
     {
         using var _host = ScrRefusalRecord.ForHost("use-script RunCaughtThief");
-        ArgumentNullException.ThrowIfNull(thief); ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(thief); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, thief);
         if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.CaughtThief) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.CaughtThief);
@@ -1939,7 +1939,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     public AreaScriptedUse RunWillKos(AreaObjectRecord row, ScrObjectRef candidate, ScrRuleProfile rules)
     {
         using var _host = ScrRefusalRecord.ForHost("use-script RunWillKos");
-        ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(candidate); ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(rules);
         var entity = EntityId(row);
         if (!StandsOnShownMap(row, entity) || row.Type != NpcType) return Early(AreaScriptedUseOutcome.Refused, "not an NPC of the shown map");
         var attachee = new ScrObjectRef(_shownMap, entity);

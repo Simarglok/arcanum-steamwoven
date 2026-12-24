@@ -216,7 +216,7 @@ public sealed class HeroBodyArtTests
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrEmpty(root)) { Assert.Inconclusive("DAT_ROOT runs the installed monster body check."); return; }
-        var options = new DatReaderOptions { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 };
+        var options = AreaArtArchives.Options;
         var archives = Directory.EnumerateFiles(root, "*.dat").Where(f => Path.GetFileName(f).StartsWith("arcanum", StringComparison.OrdinalIgnoreCase))
             .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).Select(f => DatArchive.Open(f, options)).ToList();
         try
@@ -247,10 +247,131 @@ public sealed class HeroBodyArtTests
                 catch (TerrainViewerException error) { failures.Add($"species={species} combat={combat} palette={palette} {error.Error.Code}"); }
             }
             Console.WriteLine(string.Join("\n", report)); Console.WriteLine("FAILURES\n" + string.Join("\n", failures));
-            // The spider queen (30) does not decode in any palette (no installed spell makes it); everything else reads.
+            // The spider queen (30) is over the RGBA budget (no installed spell makes it); everything else reads.
             Assert.AreEqual(0, failures.Count(f => !f.StartsWith("species=30 ")), string.Join("; ", failures));
             // ARC-RES-2632 (ledger VBG19): only the earth, fire, water and air elementals have their own stealth walk ART; every other species draws the walk at the stealth rate.
             CollectionAssert.AreEqual(new[] { 3, 3, 3, 3, 26, 26, 26, 26, 27, 27, 27, 27, 28, 28, 28, 28 }, ownSneak.ToArray()); // each in all four mode and palette loads
+        }
+        finally { foreach (var archive in archives) archive.Dispose(); }
+    }
+
+    /// <summary>ARC-COMBAT-5562 (AC1, AC2; opt-in, DAT_ROOT = the installed game folder): every body the hero can take, loaded as the viewer loads it: the 32 monster species in both modes and the
+    /// critter bodies of every body, gender, armour, weapon and shield. An optional ART the installation holds and the loaded body lacks was left out by the size limit or the budgets: there is none, the air
+    /// elemental's stunned ART (over 1 MiB) among those read. Names and numbers only.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void EveryBodyOfTheHeroKeepsEveryOptionalArtTheInstallationHolds()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrEmpty(root)) { Assert.Inconclusive("DAT_ROOT runs the installed hero body census."); return; }
+        List<DatArchive> OpenAll() => Directory.EnumerateFiles(root, "*.dat").Where(f => Path.GetFileName(f).StartsWith("arcanum", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).Select(f => DatArchive.Open(f, AreaArtArchives.Options)).ToList();
+        var archives = OpenAll();
+        try
+        {
+            static string Key(DatEntry entry) => Encoding.ASCII.GetString(entry.RawNameBytes.ToArray()).TrimEnd('\0').Replace('\\', '/').ToLowerInvariant();
+            var files = new Dictionary<string, long>(StringComparer.Ordinal);
+            var critterFiles = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var archive in archives)
+                foreach (var entry in archive.Entries.Where(e => e.DeclaredOutputSize > 0))
+                {
+                    var key = Key(entry);
+                    files.TryAdd(key, entry.DeclaredOutputSize);
+                    if (ReferenceEquals(archive, archives[0])) critterFiles.Add(key);
+                }
+            var (holder, table) = archives.SelectMany(a => a.Entries.Select(e => (Archive: a, Entry: e))).First(x => Key(x.Entry) == "art/monster/monster.mes");
+            var names = Arcanum.Data.Area.AreaObjectArt.ReadNameTable(holder.ReadEntry(table)) ?? throw new AssertFailedException("monster.mes did not read");
+            string? Name(Arcanum.Data.Area.AreaMappingRole role, int number) => names.GetValueOrDefault(number);
+            (ActorDiagnosticAction Action, int Animation)[] optional = [(ActorDiagnosticAction.FallDown, 7), (ActorDiagnosticAction.GetUp, 8), (ActorDiagnosticAction.LowAttack, 21), (ActorDiagnosticAction.Stunned, 23),
+                (ActorDiagnosticAction.Decapitation, 17), (ActorDiagnosticAction.BlownOutChunk, 18), (ActorDiagnosticAction.SeveredLeg, 19), (ActorDiagnosticAction.Sneak, 3)];
+            var leftOut = new SortedSet<string>(StringComparer.Ordinal); var noStunned = new SortedSet<string>(StringComparer.Ordinal);
+            var refused = new SortedSet<string>(StringComparer.Ordinal); var large = new SortedDictionary<string, long>(StringComparer.Ordinal);
+            void Check(HeroBody body, HeroBodyLoad load, Func<int, string> path, Func<string, bool> holds)
+            {
+                foreach (var (action, animation) in optional)
+                {
+                    var file = path(animation).ToLowerInvariant();
+                    var has = load.Profile.Actions.Contains(action);
+                    lock (leftOut)
+                    {
+                        if (holds(file) && files[file] > 1 << 20) large[file] = files[file];
+                        if (holds(file) && !has) leftOut.Add($"{file} {files[file]}");
+                        if (action == ActorDiagnosticAction.Stunned && !has) noStunned.Add($"{body.Label} armor={body.Armor}");
+                    }
+                }
+            }
+
+            (int Keys, long Bytes, string Body) mostMonster = default, mostCritter = default;
+            for (var species = 0; species < 32; species++)
+                foreach (var weapon in new[] { 0, 1 })
+                {
+                    var body = HeroBody.Monster(species, 1, weapon);
+                    HeroBodyLoad load;
+                    try { load = HeroBodyArt.LoadMonster(archives, body, Name); }
+                    catch (TerrainViewerException error) { refused.Add($"{body.Label} {error.Error.Code}"); continue; }
+                    Check(body, load, animation => Arcanum.Data.Area.AreaDataOwner.CritterArtPath(body.MonsterSelector(animation), Name), files.ContainsKey);
+                    Console.WriteLine($"ARC-COMBAT-5562 monster species={species} weapon={weapon} keys={load.Textures.Count} rgba={load.RgbaBytes} stunned={load.Profile.Stunned?.FramesPerGroup}");
+                    if (load.RgbaBytes > mostMonster.Bytes) mostMonster = (load.Textures.Count, load.RgbaBytes, $"{body.Label} weapon={weapon}");
+                }
+
+            // The critter bodies share their files between genders and bodies (Label); the palette changes no file.
+            var critters = (from b in Enumerable.Range(0, 5) from gender in new[] { 0, 1 } from armor in Enumerable.Range(0, 9) from weapon in Enumerable.Range(0, Arcanum.Simulation.Equipment.WeaponArtRules.WeaponParts)
+                            from shield in new[] { 0, 1 } select new HeroBody(b, gender, armor, 0, weapon, shield)).DistinctBy(b => (b.Label, b.Armor, b.Weapon, b.Shield)).ToArray();
+            int loaded = 0, noFile = 0;
+            Parallel.ForEach(critters, () => DatArchive.Open(Path.Combine(root, "arcanum1.dat"), AreaArtArchives.Options), (body, _, archive) =>
+            {
+                HeroBodyLoad load;
+                try { load = HeroBodyArt.Load(archive, body); }
+                catch (TerrainViewerException error)
+                {
+                    // A body the installation has no stand or no attack file for is no body of the hero's (the wear check refuses it, ledger BA6); any other refusal is a limit.
+                    bool Installed(uint animation) => body.Candidates((2u << 28) | animation << 6 | (animation == 0 ? 0u : 1u)).Any(selector => critterFiles.Contains(body.ArtPath(selector).ToLowerInvariant()));
+                    lock (leftOut)
+                        if (new uint[] { 0, 1, 6, 13, 20 }.All(Installed)) refused.Add($"{body.Label} armor={body.Armor} weapon={body.Weapon} shield={body.Shield} {error.Error.Code}"); else noFile++;
+                    return archive;
+                }
+                Check(body, load, animation => body.ArtPath(body.Selector((2u << 28) | (uint)animation << 6 | 1u)), critterFiles.Contains);
+                lock (leftOut)
+                {
+                    loaded++;
+                    if (load.RgbaBytes > mostCritter.Bytes) mostCritter = (load.Textures.Count, load.RgbaBytes, $"{body.Label} armor={body.Armor} weapon={body.Weapon} shield={body.Shield}");
+                }
+                return archive;
+            }, archive => archive.Dispose());
+
+            Console.WriteLine($"ARC-COMBAT-5562 critter-bodies={critters.Length} loaded={loaded} no-file={noFile} refused={refused.Count} most-monster={mostMonster} most-critter={mostCritter}");
+            foreach (var (file, length) in large) Console.WriteLine($"ARC-COMBAT-5562 over-1MiB {file} {length}");
+            foreach (var line in leftOut) Console.WriteLine($"ARC-COMBAT-5562 left-out {line}");
+            foreach (var line in noStunned) Console.WriteLine($"ARC-COMBAT-5562 no-stunned {line}");
+            foreach (var line in refused) Console.WriteLine($"ARC-COMBAT-5562 refused {line}");
+
+            // What the stunned ART adds to the Body of Air: the same load with the entry limit it had before, then with the shared one.
+            var limited = Directory.EnumerateFiles(root, "*.dat").Where(f => Path.GetFileName(f).StartsWith("arcanum", StringComparison.OrdinalIgnoreCase)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .Select(f => DatArchive.Open(f, new DatReaderOptions { MaxArchiveBytes = AreaArtArchives.Options.MaxArchiveBytes, MaxStoredEntryBytes = 1 << 20, MaxDecodedEntryBytes = 1 << 20 })).ToList();
+            try
+            {
+                foreach (var weapon in new[] { 0, 1 })
+                {
+                    var air = HeroBody.Monster(28, 1, weapon);
+                    HeroBodyLoad Timed(List<DatArchive> from, string label)
+                    {
+                        HeroBodyLoad load = null!; var times = new List<double>();
+                        for (var i = 0; i < 7; i++) { var clock = System.Diagnostics.Stopwatch.StartNew(); load = HeroBodyArt.LoadMonster(from, air, Name); times.Add(clock.Elapsed.TotalMilliseconds); }
+                        Console.WriteLine($"ARC-COMBAT-5562 air weapon={weapon} {label} keys={load.Textures.Count} rgba={load.RgbaBytes} ms-median={times.Order().ElementAt(3):F1} stunned={load.Profile.Stunned?.FramesPerGroup}f/{load.Profile.Stunned?.RawFramesPerSecond}fps");
+                        return load;
+                    }
+                    var before = Timed(limited, "1MiB"); var after = Timed(archives, "shared");
+                    Assert.IsNull(before.Profile.Stunned);
+                    Assert.IsNotNull(after.Profile.Stunned, "the Body of Air has its own stunned ART");
+                    Assert.AreEqual(before.Textures.Count + 5 * after.Profile.Stunned.FramesPerGroup, after.Textures.Count, "only the stunned ART was added");
+                }
+            }
+            finally { foreach (var archive in limited) archive.Dispose(); }
+            Assert.AreEqual(1_271_650L, large["art/monster/air/airuwxbx.art"]);
+            Assert.AreEqual(0, leftOut.Count, string.Join("; ", leftOut));
+            // Refused whole: the spider queen by the RGBA budget (no installed spell makes it), and the elf man in chain mail with weapon part 4, whose attack ART names an action frame past its last one (#5606).
+            CollectionAssert.AreEqual(new[] { "EFM armor=3 weapon=4 shield=0 ActorMetadata", "monster30 ResourceLimit" }, refused.ToArray(), string.Join("; ", refused));
+            // The lizard man and the phantom knight have no stunned ART in the installation.
+            CollectionAssert.AreEqual(new[] { "monster12 armor=0", "monster13 armor=0" }, noStunned.ToArray(), string.Join("; ", noStunned));
         }
         finally { foreach (var archive in archives) archive.Dispose(); }
     }
@@ -363,7 +484,7 @@ public sealed class HeroBodyArtTests
         Assert.IsNotNull(bare.Stunned); Assert.IsNull(bare.Decapitation); Assert.IsNull(bare.DyingArt(17));
     }
 
-    // ARC-COMBAT-1865: a stunned or bloody dying ART over the archive's entry size limit is no ART of the species (the real air elemental's stunned ART): the body loads without it, the others stay.
+    // ARC-COMBAT-1865: a stunned or bloody dying ART over the archive's entry size limit is no ART of the species: the body loads without it, the others stay.
     [TestMethod]
     public void AnOversizedOptionalStunnedOrDyingArtIsLeftOutAndTheBodyStillLoads()
     {
@@ -378,10 +499,10 @@ public sealed class HeroBodyArtTests
     }
 
     // A DAT holding the synthetic species "air": each key is the letters after "airuwX" (weapon letter, animation letter), each value the palettes (0..3) the ART holds.
-    private static DatArchive MonsterArchive(Dictionary<string, int[]> files, string[]? oversized = null)
+    private static DatArchive MonsterArchive(Dictionary<string, int[]> files, string[]? oversized = null, int oversizedBytes = AreaArtArchives.MaxArtBytes + 1)
     {
-        // An oversized file is one byte over the reader's entry limit (the air elemental's stunned ART, 1.27 MB, is such a file).
-        var entries = files.Select(f => (Name: $"art/monster/air/airuwX{f.Key}.art", Bytes: oversized?.Contains(f.Key) == true ? new byte[(1 << 20) + 1] : SyntheticArt(f.Value))).ToList();
+        // An oversized file is one byte over the reader's entry limit (no installed body ART is).
+        var entries = files.Select(f => (Name: $"art/monster/air/airuwX{f.Key}.art", Bytes: oversized?.Contains(f.Key) == true ? new byte[oversizedBytes] : SyntheticArt(f.Value))).ToList();
         entries.Add(("art/monster/monster.mes", []));
         using var output = new MemoryStream();
         var offsets = new List<uint>();
@@ -397,7 +518,7 @@ public sealed class HeroBodyArtTests
         table.Position = 0; table.CopyTo(output);
         output.Write(new byte[16]); output.Write("1TAD"u8);
         WriteU32(output, (uint)entries.Count); WriteU32(output, (uint)(table.Length + 28));
-        return DatArchive.Open(new MemoryStream(output.ToArray(), writable: false), new DatReaderOptions { MaxArchiveBytes = 8 << 20, MaxStoredEntryBytes = 1 << 20, MaxDecodedEntryBytes = 1 << 20 });
+        return DatArchive.Open(new MemoryStream(output.ToArray(), writable: false), AreaArtArchives.Options);
     }
 
     // An ART of eight rotations of two one-pixel frames holding the given palettes.
@@ -444,7 +565,7 @@ public sealed class HeroBodyArtTests
         // Opt-in: ARC_AREA_ORIGINAL=1 and ARC_AREA_RESOURCE1 (arcanum1.dat).
         if (Environment.GetEnvironmentVariable("ARC_AREA_ORIGINAL") != "1") { Assert.Inconclusive("ARC_AREA_ORIGINAL=1 runs the original hero body check."); return; }
         var path = Environment.GetEnvironmentVariable("ARC_AREA_RESOURCE1") ?? throw new AssertFailedException("ARC_AREA_RESOURCE1 is required");
-        using var archive = DatArchive.Open(path, new DatReaderOptions { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 });
+        using var archive = DatArchive.Open(path, AreaArtArchives.Options);
         var human = ActorDiagnosticProfile.HumanFixedArea;
         // The human woman read by name is the pinned fixed human: same files, frames, rates, strides and every frame's bytes.
         var woman = HeroBodyArt.Load(archive, HeroBody.HumanFemale);
@@ -510,7 +631,7 @@ public sealed class HeroBodyArtTests
         if (Environment.GetEnvironmentVariable("ARC_AREA_ORIGINAL") != "1") { Assert.Inconclusive("ARC_AREA_ORIGINAL=1 runs the original hero body check."); return; }
         var path = Environment.GetEnvironmentVariable("ARC_AREA_RESOURCE1") ?? throw new AssertFailedException("ARC_AREA_RESOURCE1 is required");
         var root = Environment.GetEnvironmentVariable("ARC_AREA_CONVERSATION_GAME_ROOT") ?? throw new AssertFailedException("ARC_AREA_CONVERSATION_GAME_ROOT is required");
-        using var archive = DatArchive.Open(path, new DatReaderOptions { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 });
+        using var archive = DatArchive.Open(path, AreaArtArchives.Options);
         var module = Path.Combine(root, "modules", "Arcanum.dat");
         var report = new List<string>();
         foreach (var (name, race, gender, _) in Premade)

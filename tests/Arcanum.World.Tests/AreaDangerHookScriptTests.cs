@@ -219,6 +219,8 @@ public sealed class AreaDangerHookScriptTests
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunCaughtThief(id, host.Pc, rules).Outcome);
             Assert.IsTrue(Flag(session, PcTargetFlag), "the hero victim is the triggerer");
 
+            Assert.AreEqual(ScrStop.InvalidEvent, host.RunCaughtThief(id, default, rules).Run!.Stop, "an empty victim is refused by the dispatcher");
+
             foreach (var other in new[] { AreaUseScriptHost.EntityId(victim), AreaUseScriptHost.EntityId(plain), "oid:nobody" })
                 Assert.IsNull(host.RunCaughtThief(other, host.Pc, rules).Run, other);
         });

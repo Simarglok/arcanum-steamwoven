@@ -18,8 +18,7 @@ public sealed class AreaObjectRunEnds(Func<GameSessionOwner?> session, Func<int>
     /// </summary>
     public void Destroyed(ScrObjectRef obj)
     {
-        ArgumentNullException.ThrowIfNull(obj);
-        if (session() is not { } owner || obj.Map != map()) return;
+        if (session() is not { } owner || obj.Map != map()) return;   // an empty reference has map 0, which is never shown
         var spells = caster();
         var castId = spells?.CastIdOf(obj.Code);
         bool ended;
@@ -40,8 +39,7 @@ public sealed class AreaObjectRunEnds(Func<GameSessionOwner?> session, Func<int>
     /// </summary>
     public void Broken(ScrObjectRef obj)
     {
-        ArgumentNullException.ThrowIfNull(obj);
-        if (session() is not { } owner || obj.Map != map()) return;
+        if (session() is not { } owner || obj.Map != map()) return;   // an empty reference has map 0, which is never shown
         var castId = caster()?.CastIdOf(obj.Code);
         bool ended;
         // ARC-SCRIPT-2669: a door or window's runs (70, 71, 72) are the door host's: it interrupts them and runs the end nodes (a cut closing snaps the door shut).

@@ -22,7 +22,7 @@ public sealed class TerrainObstructionComponentResult
     internal TerrainObstructionComponentResult(TerrainObstructionSupportedness supportedness, TerrainObstructionApplicability applicability,
         TerrainObstructionDisposition? disposition, string reasonCode, TerrainObstructionProvenance provenance)
     {
-        if (string.IsNullOrWhiteSpace(reasonCode) || reasonCode.Any(c => c is < 'A' or > 'Z' && c != '_' && c is not >= '0' and <= '9'))
+        if (string.IsNullOrWhiteSpace(reasonCode) || !reasonCode.All(c => c is >= 'A' and <= 'Z' or '_' or >= '0' and <= '9'))
             throw new ArgumentException("Reason code must be a non-empty uppercase ASCII token.", nameof(reasonCode));
         ArgumentNullException.ThrowIfNull(provenance);
         if ((supportedness == TerrainObstructionSupportedness.Supported && applicability == TerrainObstructionApplicability.Applicable) != disposition.HasValue)

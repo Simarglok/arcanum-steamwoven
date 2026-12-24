@@ -154,7 +154,7 @@ public sealed class DatArchiveTests
     {
         var bytes = Fixture.Create(
             (Fixture.Name("plain-empty"), 1u, 0u, Array.Empty<byte>(), new byte[4]),
-            (Fixture.Name("empty"), 2u, 0u, Fixture.Zlib(string.Empty), new byte[4]),
+            (Fixture.Name("empty"), 2u, 0u, Fixture.EmptyZlib(), new byte[4]),
             (Fixture.Name("value"), 2u, 5u, Fixture.Zlib("value"), new byte[4]));
         using var archive = DatArchive.Open(new MemoryStream(bytes), leaveOpen: true);
 
@@ -640,6 +640,9 @@ public sealed class DatArchiveTests
     private static class Fixture
     {
         public static byte[] Name(string value) => Encoding.ASCII.GetBytes(value + "\0");
+
+        /// <summary>A valid zlib stream of no data (header, one empty final block, Adler-32 of nothing). Fixed bytes: ZLibStream writes nothing at all for no data since .NET 10.</summary>
+        public static byte[] EmptyZlib() => [0x78, 0xDA, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01];
 
         public static byte[] Zlib(string value)
         {
