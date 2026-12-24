@@ -625,7 +625,9 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     /// <summary>The shown map as a projectile crosses it: the shot's target where it stands, the living PCs and NPCs on a tile, and the obstruction of a free flight's step.</summary>
     private sealed class ProjectileMap(IProjectileLive live, GameSessionOwner owner, AreaProjectile projectile, AreaLineOfFire lineMap) : IProjectileMap<AreaObjectRecord>
     {
-        public CellCoord? TargetTile => live.LiveCell(owner, projectile.Target);
+        // ARC-MAGIC-5630: the hosts' test of a gone object knows the map's rows only; a created critter destroyed or switched off while the shot flies is on no tile either.
+        public CellCoord? TargetTile => projectile.Target.Key is { SourceSha256: Arcanum.Data.Objects.CreatedObjectRows.Source } && projectile.Target.Type is 15 or 16
+            && AreaCreatedCritters.Gone(owner, live.Map, AreaUseScriptHost.EntityId(projectile.Target), projectile.Target) ? null : live.LiveCell(owner, projectile.Target);
 
         public IEnumerable<AreaObjectRecord> LivingCritters(CellCoord tile)
         {
