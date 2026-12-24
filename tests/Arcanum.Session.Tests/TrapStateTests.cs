@@ -505,8 +505,33 @@ public sealed class TrapStateTests
                 Assert.AreEqual((SessionObjectPlace.Ground, owner.QueryActor().Cell), (owner.QueryObject(refused.Item!)!.Place, owner.QueryObject(refused.Item!)!.Cell), "left on the hero's tile");
     }
 
+    // ARC-TECHNOLOGY-5494 (ledger TT5, TT6): the devices of the traps 30002..30005 are ammunition: one stack of the prototype's units, joined to a held stack of the prototype, on the tile when refused.
     [TestMethod]
-    public void A_created_device_refuses_ammunition_a_missing_hero_and_an_old_version()
+    public void A_created_ammunition_device_starts_a_stack_joins_it_and_lies_on_the_tile_when_refused()
+    {
+        using var owner = Disarmer(5, SkillTraining.Expert);
+        var arrows = new SessionItemKind(SessionItemType.Ammo, 7058, 1, 2);
+        int Units(string item) => owner.QueryAmmo(item)!.Value.Units;
+        var asked = new List<SessionInventoryItem>();
+        var first = owner.CreateItemForHero(owner.Version, arrows, item => { asked.Add(item); return SessionInsertVerdict.Accepted; }, ammo: (0, 10));
+        Assert.AreEqual((GameSessionDisposition.Changed, SessionInsertVerdict.Accepted, 1L), (first.Disposition, first.Verdict, owner.Version.Revision));
+        Assert.AreEqual((0, 10), (asked.Single().Facts.AmmoType, asked.Single().Facts.Quantity), "the check is asked for the units");
+        Assert.AreEqual(10, Units(first.Item!));
+        var made = owner.QueryMadeItems().Count;
+        var second = owner.CreateItemForHero(owner.Version, arrows, AcceptAll, ammo: (0, 7));
+        Assert.AreEqual(first.Item, second.Item, "joined to the held stack");
+        Assert.AreEqual((17, made), (Units(first.Item!), owner.QueryMadeItems().Count));
+        var refused = owner.CreateItemForHero(owner.Version, arrows, _ => SessionInsertVerdict.TooHeavy, ammo: (0, 5));
+        Assert.AreEqual((GameSessionDisposition.Changed, SessionInsertVerdict.TooHeavy), (refused.Disposition, refused.Verdict));
+        Assert.AreEqual((SessionObjectPlace.Ground, 5, 17), (owner.QueryObject(refused.Item!)!.Place, Units(refused.Item!), Units(first.Item!)), "on the hero's tile, the held stack as it was");
+        foreach (var wrong in new[] { (-1, 1), (SessionAmmoRecord.AmmoTypes, 1), (0, -1) })
+            Assert.AreEqual(GameSessionFailure.InvalidAmmo, owner.CreateItemForHero(owner.Version, arrows, AcceptAll, ammo: wrong).Failure);
+        Assert.AreEqual(GameSessionFailure.InvalidAmmo, owner.CreateItemForHero(owner.Version, DeviceKind, AcceptAll, ammo: (0, 1)).Failure, "no ammunition facts for another type");
+        Assert.AreEqual(3L, owner.Version.Revision);
+    }
+
+    [TestMethod]
+    public void A_created_device_refuses_ammunition_without_its_facts_a_missing_hero_and_an_old_version()
     {
         using var owner = Disarmer(5, SkillTraining.Expert);
         Assert.AreEqual(GameSessionFailure.ItemTypeUnsupported, owner.CreateItemForHero(owner.Version, new(SessionItemType.Ammo, 7059, 1, 2), AcceptAll).Failure);
