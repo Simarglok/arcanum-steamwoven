@@ -672,7 +672,8 @@ def check_rings(captures: Path, kit_root: Path, parts: dict[str, socket_check.So
 
 
 def mark_constant(rows: list[RingRow]) -> list[RingRow]:
-    """ARC-UI-5539: a ring that reads `grid` at every one of `SIZES` with the same offset in units (each within `LIMIT` of their mean) is off its button by itself: rounding to device pixels gives another offset at each scale. Its rows are marked `constant` and fail."""
+    """ARC-UI-5539: a ring that reads `grid` at every one of `SIZES` with the same offset in units (each within `LIMIT` of their mean) is off its button by itself: rounding to device pixels gives another offset at each scale. Its rows are marked `constant` and fail.
+    One way only: a constant offset mixed with real rounding, or under `LIMIT` at one size, still reads `grid`."""
     groups: dict[tuple, list[RingRow]] = {}
     for row in rows:
         groups.setdefault((row.window, row.part, row.art), []).append(row)
