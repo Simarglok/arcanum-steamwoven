@@ -64,7 +64,9 @@ public partial class TerrainViewerApp : Node
         GD.Print($"ARC-DEV-047 build {ViewerBuild.Current.Text} runtime={System.Environment.Version} user={OS.GetUserDataDir()}");
         // ARC-DEV-392: a map's transitions are kept on the device for the next process (a smoke run is one process); not in user://, which a smoke replaces.
         // The deterministic self-test (synthetic content) writes nothing into the owner's folder.
-        if (!SelfTestBootstrap) AreaMapTransitionsStore.UseDeviceFolder();
+        // ARC-DEV-3856: a candidate package (package.py --candidate writes this setting into its own project.godot) leaves the player's folder alone.
+        var candidate = ProjectSettings.GetSetting("arcanum/candidate", false).AsBool();
+        if (!SelfTestBootstrap) AreaMapTransitionsStore.UseDeviceFolder(candidate ? System.IO.Path.Combine(OS.GetUserDataDir(), "map-cache") : null);
         GD.Print($"ARC-DEV-392 map-cache folder={AreaMapTransitionsStore.Root ?? "off"}");
         var canvas = new TerrainCanvas { Name = "TerrainCanvas" };
         AddChild(canvas);

@@ -8,6 +8,9 @@ reimplementation: it opens the launcher and the original main menu, and much of 
 Platforms: **macOS** (Apple silicon and Intel, one universal `.app`) and **Windows 11 x64** (a folder with
 `Arcanum Steamwoven.exe`, delivered as one zip).
 
+The macOS app asks for **macOS 13 or later on Apple silicon and macOS 12 or later on Intel**; .NET 10, which is inside, is supported by
+Microsoft on macOS 15 and later. The build is tried on macOS 27 on Apple silicon only.
+
 Every key and mouse control of the game, grouped by purpose, is in the repository:
 [Hotkeys](https://github.com/Simarglok/arcanum-steamwoven/blob/main/docs/player/hotkeys.md) (a web link, as this instruction is also copied
 beside the build). The sections below name only the keys of their own steps.

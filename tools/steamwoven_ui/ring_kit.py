@@ -23,7 +23,7 @@ Every ring is brought to the accepted brass (`BRASS`, #3259 and #3260, `hardware
     python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   (the parts -> masters/ and provenance/rule/)
     python3 -B tools/steamwoven_ui/ring_kit.py steps [--only NAME,...] [--masters DIR] [--dry-run]   (the cycle arrows' own per-size pictures, STEP_REFLECTION_GAIN, into DIR/steps/)
     python3 -B tools/steamwoven_ui/ring_kit.py check [--only NAME,...]                           (every input of every state is there; the circles lie in the arts)
-    python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  (original | new, with the shadow except under a socket dome; --real: all buttons at their size on a 2560 x 1440 screen; English labels)
+    python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  (original | new, with the shadow except under a part in a socket; --real: all buttons at their size on a 2560 x 1440 screen; English labels)
     python3 -B tools/steamwoven_ui/ring_kit.py self-test
 
 The parts of a button (TRD SWI-KIT-5; all at the plate's size, the manifest row `plate.<name>`):
@@ -33,7 +33,8 @@ The parts of a button (TRD SWI-KIT-5; all at the plate's size, the manifest row 
   drawn by the original (census, ledger OF9), so it has no part.
 
 The circles are this tool's own table (`RINGS`: centre and outer radius in art units, plus `TRIM` for the cut). Those of the plus and minus stand on the sheet's socket centres (#3321). The viewer draws all these arts from the kit
-(`AreaKitRoundParts` holds the same circles, #3321 and #3347; art 147 is drawn by no window). The soft shadow under a round part is the run-time layer's; its offset and blur grow with the part's diameter (`shadow_of`, TRD).
+(`AreaKitRoundParts` holds the same circles except those of the plus and minus, #3321 and #3347; art 147 is drawn by no window). The soft shadow under a round part is the run-time layer's, and a part in a socket
+(a socket dome, the plus and minus) has none; its offset and blur grow with the part's diameter (`shadow_of`, TRD).
 
 Nothing here holds art: every picture is read from and written to the ignored `local/` (the pack is `local/hd-packs/interface-redraw-4x`, read only). Standard library only (`pngio.py`); ImageMagick for `sheet`.
 Exit 0 = done, 1 = a check failed, 2 = an input could not be used.
@@ -87,6 +88,11 @@ class Ring:
         return self.method in SOCKET_DOME_METHODS
 
     @property
+    def in_socket(self) -> bool:
+        """True for a face the viewer draws in a socket, without the round-part shadow: the socket domes and the character sheet's plus and minus (#3321, not in `AreaKitRoundParts`)."""
+        return self.socket_dome or self.method in SHEET_SOCKET_METHODS
+
+    @property
     def states(self) -> tuple[str, ...]:
         return ("idle", "pressed", "hover") if self.frames >= 3 else ("idle", "pressed")
 
@@ -96,6 +102,7 @@ def _ring(method: str, art: int, folder: str, frames: int, master: tuple[int, in
 
 
 SOCKET_DOME_METHODS = frozenset({"marker", "wedge"})   # the methods whose face is a socket dome
+SHEET_SOCKET_METHODS = frozenset({"codex"})             # the plus and minus: a ring of their own, in the character sheet's sockets
 SOCKET_DOME_CUT = 11.1       # units: half the inner diameter of the socket's gold ring (22.2, measured on arts 200, 765 and 825)
 DOME_SHARE = 0.735           # where the generated button's ring begins, as a share of its disc's radius: the socket dome is the disc inside it
 ORIGINAL_DOME = {**{art: (10.4, 10.14) for art in (145, 146, 147, 148)}, 757: (11.42, 11.17), 758: (11.42, 11.17)}   # the dome's centre in the original art (matched against the socket the screen paints)
@@ -672,8 +679,8 @@ def shadow_of(circle: school_kit.Circle) -> school_kit.Shadow:
 
 
 def sheet_shadow(ring: Ring) -> school_kit.Shadow | None:
-    """The shadow a sheet draws under a new face: none for a socket dome, as in the game (`AreaKitRoundParts.IsSocketDome`, #3347)."""
-    return None if ring.socket_dome else shadow_of(ring.circle)
+    """The shadow a sheet draws under a new face: none for a part in a socket, as in the game: a socket dome (`AreaKitRoundParts.IsSocketDome`, #3347) or the character sheet's plus and minus (not in that table, #3321)."""
+    return None if ring.in_socket else shadow_of(ring.circle)
 
 
 def idents(ring: Ring) -> list[tuple[str, str | None]]:
@@ -996,7 +1003,7 @@ def label(path: Path, width: int, height: int, text: str, size: int = 18) -> Pat
 
 
 def cmd_sheet(args: argparse.Namespace) -> int:
-    """The composite for the owner: per button ORIGINAL (idle, pressed, hover) | NEW (the same, with the shadow except under a socket dome, `sheet_shadow`; the row's label says which), two columns of buttons; `--real`: every button idle and pressed at its size on a 2560 x 1440 screen."""
+    """The composite for the owner: per button ORIGINAL (idle, pressed, hover) | NEW (the same, with the shadow except under a part in a socket, `sheet_shadow`; the row's label says which), two columns of buttons; `--real`: every button idle and pressed at its size on a 2560 x 1440 screen."""
     local_root = args.local_root
     frames = args.frames or local_root / "census" / "frames"
     if shutil.which("magick") is None:
@@ -1056,7 +1063,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
 
 
 def real_sheet(work: Path, out: Path, rings: list[Ring], frames: Path, part) -> None:
-    """Every button at `REAL_PX` px per unit, 1:1 pixels: original and new (with the shadow except under a socket dome, `sheet_shadow`), idle and pressed."""
+    """Every button at `REAL_PX` px per unit, 1:1 pixels: original and new (with the shadow except under a part in a socket, `sheet_shadow`), idle and pressed."""
     cell = int(round((29 + 2 * SHEET_MARGIN) * REAL_PX))
     label_w = 150
     lines = []

@@ -528,8 +528,15 @@ public sealed class AreaInventoryHost
     /// <summary>ARC-MAGIC-1743: the item script host, life target and stored stats of an NPC as the wearer of the item event scripts of a looted worn item (<see cref="Arcanum.Session.SessionNpcWieldScripts"/>); null while unset.</summary>
     public Func<SessionMapId, string, SessionNpcWieldScripts?>? NpcWearer { get; set; }
 
-    /// <summary>ARC-UI-2138: an NPC as the wearer of the wear test 0x464D20 (race, gender, crippled arms, in its current life state), asked before a hero's item is sold onto a slot of a merchant's doll; null: the host does not know it (the item goes back).</summary>
+    /// <summary>ARC-UI-2138: an NPC as the wearer of the wear test 0x464D20 (race, gender, crippled arms, in its current life state), the host's part, without the session's spell flags: a wear test asks <see cref="NpcWearerNow"/>; null: the host does not know it (the item goes back).</summary>
     public Func<SessionMapId, string, Arcanum.Simulation.Equipment.EquipmentWearer?>? NpcWearerFacts { get; set; }
+
+    /// <summary>ARC-UI-2138, ARC-MAGIC-5580: <see cref="NpcWearerFacts"/> with the no-wear form the session's spell flags hold (<see cref="GameSessionOwner.NpcWearerNow"/>), asked before a hero's item is sold onto a slot of a merchant's or a follower's doll; null as there.</summary>
+    public Arcanum.Simulation.Equipment.EquipmentWearer? NpcWearerNow(GameSessionOwner session, SessionMapId map, string npc)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return NpcWearerFacts?.Invoke(map, npc) is { } wearer ? session.NpcWearerNow(npc, wearer) : null;
+    }
 
     /// <summary>ARC-UI-2159: the weight test of an item put on a wear slot of an NPC (a merchant's doll in a barter window, 0x466510 of the wear 0x466640), or null when the host cannot say (the sale then takes the diagnostic check).</summary>
     public Func<string, SessionInsertCheck?>? NpcSlotInsertCheck { get; set; }

@@ -54,6 +54,8 @@ public interface IAreaKnockbackViewer
     /// <summary>Puts the object on <paramref name="tile"/>, its body sliding there over <paramref name="ms"/> milliseconds from <paramref name="nowMs"/> on the world clock of the step.</summary>
     /// <remarks>False when the body could not be put there (a companion's walk refused the jump): the push ends where the object stands (<see cref="KnockbackOutcome.Interrupted"/>, no collision damage).</remarks>
     bool Slide(string target, CellCoord tile, int ms, long nowMs);
+    /// <summary>ARC-RENDER-5551 (0x42FA50, ledger WO9): the slide was interrupted half way: the object keeps <paramref name="offset"/>, its line's last sample in pixels from the centre of <paramref name="tile"/>.</summary>
+    void Interrupted(string target, CellCoord tile, (int X, int Y) offset) { }
     /// <summary>The collision damage of a blocked step (normal and fatigue, each rolled 1 to <paramref name="maximum"/>, GT61), applied to the object with no attacker; <paramref name="credit"/> is the damage's credit object (experience and killer, ARC-MAGIC-5394), the push's source or null.</summary>
     void Bump(string target, int maximum, string? credit);
 }
@@ -118,7 +120,7 @@ public sealed class AreaKnockbackHost : IAiKnockbackWorld, IGoalStepHost
         foreach (var end in started.Ended) _otherEnds?.Invoke(end);
         // A push of the object that the start's interrupt ended (a slide underway is a priority-3 run) is over, whether or not the new one started: it is reported before the new one is kept.
         if (_slides.TryGetValue(target, out var old) && (started.Started || old.Handle is not { } oldHandle || !_session.QueryGoals().TryGet(oldHandle, out var oldRun) || oldRun.Done))
-            Finish(old, KnockbackOutcome.Interrupted, 0);
+            Interrupt(old);
         if (!started.Started) return false;
         _slides[target] = new Knockback { Target = target, From = from, Destination = destination, Source = credit, Handle = started.Handle };
         return true;
@@ -136,11 +138,20 @@ public sealed class AreaKnockbackHost : IAiKnockbackWorld, IGoalStepHost
         }
     }
 
-    /// <summary>The end of a knockback's run the table ended from outside the stepper (an interrupt, a map's close): neither goal has an end node (GT60), so the object stays on its tile and the push is over.</summary>
+    /// <summary>The end of a knockback's run the table ended from outside the stepper (an interrupt, a map's close): neither goal has an end node (GT60), so the object stays on its tile
+    /// at the pixel offset of its line's last sample (ARC-RENDER-5551) and the push is over.</summary>
     public void EndNodes(GoalRunEnd end)
     {
         // Only the push's own run: an older run of the same object, ended late, is not the newer push's end.
-        if (_slides.TryGetValue(end.Run.Owner, out var slide) && slide.Handle == end.Run.Handle) Finish(slide, KnockbackOutcome.Interrupted, 0);
+        if (_slides.TryGetValue(end.Run.Owner, out var slide) && slide.Handle == end.Run.Handle) Interrupt(slide);
+    }
+
+    // A slide whose last tick already ended it (a block, whose object is back on its tile's centre) leaves no offset; nor does one whose object was moved off the line's tile since.
+    private void Interrupt(Knockback slide)
+    {
+        if (!_outcome.ContainsKey(slide.Target) && slide.Flight is { } flight && KnockbackRules.TileOffset(flight) is var offset && offset != (0, 0) && _viewer.Tile(slide.Target) == flight.Tile)
+            _viewer.Interrupted(slide.Target, flight.Tile, offset);
+        Finish(slide, KnockbackOutcome.Interrupted, 0);
     }
 
     /// <inheritdoc />

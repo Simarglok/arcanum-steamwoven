@@ -147,7 +147,7 @@ STAGE_ALSO_PASS = {"transfer": ("ARC-WORLD-037 native-smoke carry PASS",),
                    "roundtrip": ("ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=roundtrip",),
                    "report": ("ARC-DEV-2190 native-smoke owner-qa PASS", "ARC-DEV-3389 native-smoke perf-overlay PASS"),
                    "walked-offset": ("ARC-RENDER-5382 native-smoke walked-eye-candy PASS", "ARC-RENDER-5383 native-smoke walked-footstep PASS",
-                                     "ARC-RENDER-5421 native-smoke walked-hero-eye-candy PASS"),
+                                     "ARC-RENDER-5421 native-smoke walked-hero-eye-candy PASS", "ARC-RENDER-5551 native-smoke interrupted-push PASS"),
                    "launcher": ("ARC-UI-011 native-smoke main menu PASS",)}
 BATTERY_STAGES = ("map", "resources")
 # The stages a hero must play: without a session hero the viewer skips them (the AI stages silently). The map battery

@@ -194,6 +194,13 @@ public sealed partial class GameSessionOwner
     // EQ1 (0x464D20): the hero or a critter whose spell flags hold such a form is a wearer every slot refuses.
     private bool InNoWearForm(string entity) => (QueryObjectFlags(entity).Spell(0) & NoWearSpellFlags) != 0;
 
+    /// <summary>ARC-MAGIC-5580 (EQ1, 0x464D20): <paramref name="wearer"/>, the host's facts of the NPC <paramref name="npc"/>, as the wear check reads it now: in a polymorph or a "body of" form, which only the session's spell flags hold, it wears nothing.</summary>
+    public EquipmentWearer NpcWearerNow(string npc, EquipmentWearer wearer)
+    {
+        ArgumentNullException.ThrowIfNull(wearer);
+        return InNoWearForm(npc) ? wearer with { Transformed = true } : wearer;
+    }
+
     // One NPC wield over <slots>, planned and not applied, for a host that gives no script context (an item with a move script is not moved): the steps, the worn record it would write and whether a worn item differs from what the NPC wears now.
     private sealed record NpcWieldPlan(GameSessionFailure Failure, IReadOnlyList<SessionEquipBestStep> Steps, SortedDictionary<EquipmentSlot, string>? Record, bool Changed);
 
@@ -230,7 +237,7 @@ public sealed partial class GameSessionOwner
                 .Where(pair => pair.stack is not null).ToDictionary(pair => pair.type, pair => pair.stack!.Value.Units),
         };
         // ARC-SCRIPT-4612 (EQ1, 0x464D20): a critter a spell polymorphed or gave a "body of" form wears nothing (GrandFix's End order restores the art with the flag still set).
-        var wearer = InNoWearForm(npc) ? wielder.Wearer with { Transformed = true } : wielder.Wearer;
+        var wearer = NpcWearerNow(npc, wielder.Wearer);
         // An item a step takes off goes to the NPC's pack (the original's unwield to the grid).
         BestPlan plan = null!;
         plan = new BestPlan(this, [], wearer, chooser, (slot, item) => wielder.ArtCheck(slot, item, plan.WornFacts()),

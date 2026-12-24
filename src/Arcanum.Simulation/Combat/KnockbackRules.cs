@@ -56,6 +56,14 @@ public static class KnockbackRules
         return Math.Max(flight.Samples.Count - flight.Next, 0);
     }
 
+    /// <summary>ARC-RENDER-5551 (0x42FA50, 0x43E770, ledger WO9): the pixel offset of the pushed object from the centre of the tile it stands on after the samples <see cref="Tick"/> has taken: what an interrupted slide leaves on it.</summary>
+    public static (int X, int Y) TileOffset(ProjectileFlight flight)
+    {
+        ArgumentNullException.ThrowIfNull(flight);
+        var (start, tile) = (LineOfFireRules.Screen(flight.Start), LineOfFireRules.Screen(flight.Tile));
+        return (checked((int)(start.X + flight.X - tile.X)), checked((int)(start.Y + flight.Y - tile.Y)));
+    }
+
     /// <summary>The line's fixed rotation 0..7 (the rotation from the pushed object's tile to the destination, stored by the path node 0x4268F0): the block test looks one step from the tile left in it.</summary>
     public static int LineRotation(CellCoord from, CellCoord destination) => LineOfFireRules.Rotation(from, destination);
 

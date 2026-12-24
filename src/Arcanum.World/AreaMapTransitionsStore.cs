@@ -60,11 +60,12 @@ public static class AreaMapTransitionsStore
     }
 
     /// <summary>Turns the store on in <c>ARC_MAP_CACHE_DIR</c> or <see cref="DeviceFolder"/> (unless <c>ARC_MAP_CACHE=0</c> or <c>ARC_AREA_RESIDENT=0</c> is set). The
-    /// viewer calls it once at start; the folder is created by the first write.</summary>
-    public static void UseDeviceFolder()
+    /// viewer calls it once at start; the folder is created by the first write. <paramref name="own"/> takes the place of <see cref="DeviceFolder"/>: a candidate
+    /// package (ARC-DEV-3856) keeps its cache in its own user folder, never in the player's.</summary>
+    public static void UseDeviceFolder(string? own = null)
     {
         if (!Switch) { Root = null; return; }
-        Root = Environment.GetEnvironmentVariable("ARC_MAP_CACHE_DIR") is { Length: > 0 } named ? named : DeviceFolder();
+        Root = Environment.GetEnvironmentVariable("ARC_MAP_CACHE_DIR") is { Length: > 0 } named ? named : own ?? DeviceFolder();
     }
 
     /// <summary>The identity of the code that reads and writes the records: one id per rebuilt assembly.</summary>
