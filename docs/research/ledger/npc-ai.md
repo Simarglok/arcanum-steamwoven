@@ -1414,7 +1414,8 @@ original detail with no effect on state, **G** a gap that writes different state
     `AreaHeroCombatHost` for the hero, whose steps the grid takes; a far walk of the route follower counts each 8 tiles as a segment. Not
     modelled: critter flags in the hero's own data (its period reads only the flags a script or spell wrote); a concealed NPC below prowling master keeps
     its run flag in the original and pays though it sneaks, here it does not; the action point cost of the approaches' own retarget
-    (0x4254C0, 0x425590). The count is not saved: a save during a run loses at most the steps toward the next charge.
+    (0x4254C0, 0x425590); the count of a hero's approach whose target moves (the hero's approach walks to a
+    fixed tile by goals 3 and 5, so each of its segments starts from 0). The count is not saved: a save during a run loses at most the steps toward the next charge.
 
 Disagreements between the readings, settled in the export: the catch-up flag is set by a command-line option only, and by the save of a game that ran with it (VG1), and the
 knockback starter's caller is the magic-tech component (VG7). The first readings left out the counter behind the value the replan node

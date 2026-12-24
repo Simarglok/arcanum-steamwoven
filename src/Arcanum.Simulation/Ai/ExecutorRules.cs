@@ -718,13 +718,15 @@ public static partial class AiExecutorRules
 
     // ARC-COMBAT-5395: a retarget's extra run step. The nodes 0x425430 (goal 5) and 0x4254C0 (goal 61) write the count into the parent frame, so the new path goes on from it. False when the charge knocked the runner
     // out: its runs are over, so no node goes on.
+    [OriginalFunction(0x4254C0, OriginalFunctionScope.Partial)]
     private static bool CountRetarget(string owner, GoalFrame goal, ImmutableArray<GoalFrame>.Builder frames, GoalRunFlags flags, IAiGoalWorld world, bool handOver)
     {
         var count = goal.RunSteps;
         if (Running(world, owner, flags) && world.Mover(owner).Fatigue >= 1)
         {
+            var held = world.Mover(owner).CannotTurn; // a stoned walker waits at its step start: no charge ended its run
             count = world.CountRunStep(owner, count, replan: true);
-            if (world.Mover(owner).CannotTurn) return false;
+            if (!held && world.Mover(owner).CannotTurn) return false;
         }
         if (handOver && frames.Count > 1) frames[^2] = frames[^2] with { RunSteps = count };
         return true;

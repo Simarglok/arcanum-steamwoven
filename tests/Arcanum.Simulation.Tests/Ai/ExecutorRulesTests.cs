@@ -793,6 +793,17 @@ public sealed class ExecutorRulesTests
     }
 
     [TestMethod]
+    public void ARetargetOfAHeldRunnerWithNoChargeKeepsItsRun()
+    {
+        var (world, run) = Runner(20, 12);
+        var step = AiExecutorRules.Step(run, world, Rolls, Steamwoven);
+        world.Movers[Npc] = world.Movers[Npc] with { CannotTurn = true };
+        world.Held = true; // stoned: it waits at the step start
+        step = AiExecutorRules.Step(step.Run! with { PathFlags = GoalPathFlags.Replan }, world, Rolls, Steamwoven);
+        Assert.AreEqual((AiRunEnd.Running, AiExecutorReason.StepHeld), (step.End, step.Reason));
+    }
+
+    [TestMethod]
     public void ARetargetWhoseChargeKnocksTheRunnerOutEndsTheRunAtOnce()
     {
         var (world, run) = Runner(1, 12, period: 2);
