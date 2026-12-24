@@ -208,6 +208,31 @@ class OrderTests(unittest.TestCase):
         for count, wanted, name in ((5, True, "s4"), (5, False, "alone"), (4, True, "alone"), (0, True, "alone")):
             self.assertEqual(smoke.next_step(list(enumerate(steps[:count + 1])), 0, lambda wanted=wanted: wanted)[1].name, name)
 
+    def order(self, wanted) -> list[str]:
+        """The steps in the order two hands take them in turn; `wanted(n)`: whether the heavy lane is in use at the n-th choice."""
+        steps = [self.step("alone", 125), self.step("slides", 110), *(self.step(f"s{n:02}", 20 + n) for n in range(30))]
+        waiting, taken = list(enumerate(steps)), []
+        while waiting:
+            count = len(taken)
+            item = smoke.next_step(waiting, count % 2, lambda: wanted(count))
+            waiting.remove(item)
+            taken.append(item[1].name)
+        return taken
+
+    def test_a_long_step_is_never_put_off_for_ever_and_the_same_steps_run_in_either_order(self) -> None:
+        free, busy, freed = self.order(lambda n: False), self.order(lambda n: True), self.order(lambda n: n < 4)
+        self.assertEqual((free[0], free[2]), ("alone", "slides"))
+        self.assertEqual((freed[4], freed[6]), ("alone", "slides"))  # the first hand's next choices once the heavy lane is free
+        self.assertNotIn("alone", busy[:4])
+        self.assertLess(busy.index("alone"), len(busy) - 5)  # the lane is never free: they still go, beside short steps that are left
+        self.assertLess(busy.index("alone"), busy.index("slides"))
+        only = [(0, self.step("slides", 110)), (1, self.step("alone", 125))]  # only long steps left
+        for hand in (0, 1):
+            self.assertEqual(smoke.next_step(only, hand, lambda: True)[1].name, "alone")
+        for other in (busy, freed):
+            self.assertEqual(sorted(other), sorted(free))
+            self.assertEqual(len(other), 32)
+
     def test_only_a_plain_pr_run_has_two_steps(self) -> None:
         parser = argparse.ArgumentParser()
         smoke.configure(parser)
