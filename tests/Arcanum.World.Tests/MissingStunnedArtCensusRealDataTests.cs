@@ -90,5 +90,6 @@ public sealed class MissingStunnedArtCensusRealDataTests
         foreach (var (user, count) in placed) Console.WriteLine($"ARC-COMBAT-5605 placed {user} x{count} first={where.GetValueOrDefault(user)}");
         foreach (var (number, body) in prototypes.Where(p => p.Value is { } body && bodies.Contains(body))) Console.WriteLine($"ARC-COMBAT-5605 prototype {number} {body} undead={undead.Contains(number)} script-created={created.Contains(number)}");
         Assert.AreEqual((81, 0), (maps, refused), "a map, a mobile aggregate or a sector file was not read: the census would be short");
+        Assert.AreEqual((18, 245, 203), (bodies.Count, placed.Values.Sum(), stunnable), "the bodies without a stunned ART or their users changed");
     }
 }
