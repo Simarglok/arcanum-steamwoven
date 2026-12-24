@@ -4,16 +4,19 @@ using static Arcanum.Scripting.Tests.Dialog.DialogConversationTests;
 
 namespace Arcanum.Scripting.Tests.Dialog;
 
-// The reply step's hostile check through the hostility port (ARC-DEV-193, ledger HR1–HR4, SU10). Records and phrases are invented synthetic fixtures.
+// The hostile check of the dialog start (ARC-AI-5477, ledger DR2) and of the reply step (ARC-DEV-193, ledger HR1–HR4, SU10) through the hostility port. The reply tests' port is calm at the start. Records and phrases are invented synthetic fixtures.
 [TestClass]
 public sealed class DialogHostileTests
 {
+    /// <summary>Calm at the dialog start, which is counted apart, then <see cref="Answer"/> at each picked reply.</summary>
     internal sealed class Hostility : IDialogHostilePort
     {
+        public int Starts { get; private set; }
         public List<DialogHostileQuery> Asked { get; } = [];
         public Func<bool> Answer { get; init; } = () => true;
         public bool Hostile(DialogHostileQuery query)
         {
+            if (Starts == 0) { Starts++; return false; }
             Asked.Add(query);
             return Answer();
         }
@@ -21,7 +24,43 @@ public sealed class DialogHostileTests
 
     private sealed class Throwing : IDialogHostilePort
     {
-        public bool Hostile(DialogHostileQuery query) => throw new InvalidOperationException();
+        public bool Calm { get; set; }
+        public bool Hostile(DialogHostileQuery query) => Calm ? Calm = false : throw new InvalidOperationException();
+    }
+
+    private sealed class HostileAtStart : IDialogHostilePort
+    {
+        public List<DialogHostileQuery> Asked { get; } = [];
+        public bool Hostile(DialogHostileQuery query) { Asked.Add(query); return true; }
+    }
+
+    [TestMethod]
+    public void A_npc_hostile_at_the_start_ends_the_talk_before_its_first_node()
+    {
+        // The entry node has an action and a reply: neither is reached (0x412FD0 returns before the node walk).
+        var document = Read(Record("10", "?", action: "lf 3 1") + Record("11", "Go on.", iq: "1", response: "20") + Record("20", "Bye."));
+        var ports = new Ports();
+        var hostility = new HostileAtStart();
+        var conversation = Start(document, ports, Owner(), world: new World(), hostile: hostility);
+        Assert.IsNull(conversation.Failure);
+        Assert.AreEqual(new DialogConversationEnd(DialogEndKind.HostileRefusal, null), conversation.End);
+        Assert.AreEqual(0, conversation.Options.Count);
+        Assert.AreEqual(0, ports.Commands.Count, "the first node's action did not run");
+        Assert.AreEqual(0, conversation.Turn);
+        Assert.IsNull(conversation.NpcLine, "without the greeting port there is no race line");
+        Assert.AreEqual(new DialogHostileQuery(new DialogParticipantId(900), new DialogParticipantId(800)), hostility.Asked.Single());
+
+        var calmPorts = new Ports();
+        var calm = Start(document, calmPorts, Owner(), world: new World(), hostile: new Hostility());
+        Assert.AreEqual("?", calm.NpcLine!.Text);
+        CollectionAssert.AreEqual(new[] { "LF:3:1:900" }, calmPorts.Commands);
+    }
+
+    [TestMethod]
+    public void A_throwing_port_fails_the_start()
+    {
+        var conversation = Start(Read(Record("10", "?")), new Ports(), Owner(), world: new World(), hostile: new Throwing());
+        Assert.AreEqual(DialogConversationFailureKind.QueryException, conversation.Failure!.Kind);
     }
 
     // NPC 10 offers one reply with the given text, response and action, next to the node 20 ("Bye.") and the final line node 40.
@@ -175,7 +214,7 @@ public sealed class DialogHostileTests
     [TestMethod]
     public void A_throwing_port_fails_the_conversation_and_without_the_port_nothing_is_checked()
     {
-        var failed = Pick("20", "", new Throwing());
+        var failed = Pick("20", "", new Throwing { Calm = true });
         Assert.AreEqual(DialogConversationFailureKind.QueryException, failed.Failure!.Kind);
         Assert.IsNull(failed.End);
         var unchecked_ = Pick("20", "", null);

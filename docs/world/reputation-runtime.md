@@ -122,7 +122,8 @@ Installed (opt-in `ReputationFactionCensusRealDataTests`): five reputations gran
 1070: 53, 1071: 54). Placed NPCs of these factions: two of 7 on the main map and three of 53 in one map, all with the
 kill-on-sight flag, one of 51 without it, none of 54 (one prototype).
 
-Open: the hostile check at a dialog's start ([#5477](https://github.com/Simarglok/arcanum-steamwoven/issues/5477)) and followers told of a stray hit
+The hostile check at a dialog's start asks the same answer (ARC-AI-5477,
+[DSH1](../research/ledger/social.md#hostile-answer-at-the-dialog-start-arc-ai-5477)). Open: followers told of a stray hit
 ([#5476](https://github.com/Simarglok/arcanum-steamwoven/issues/5476)).
 
 ## Tests

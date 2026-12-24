@@ -818,7 +818,7 @@ public sealed class AreaConversationHost
                 Scripts.PcMapArea() is null ? null : new MapAreaPort(this),
                 // ARC-DEV-192: ch, pe, le, al, ma, ta and na read the session hero's stats; the diagnostic PC has none, so they stay unadmitted.
                 _session.QueryHero() is null ? null : new SessionDialogStatPort(_session, AreaConversationState.PcParticipant),
-                // ARC-DEV-193: the reply step's hostile check after an action string; without the AI host (no AI) the check is not made.
+                // ARC-DEV-193, ARC-AI-5477: the hostile check of the dialog start and of the reply step after an action string; without the AI host (no AI) the check is not made.
                 NpcHostile is null || HeroAttackAvailable?.Invoke() == false ? null : new HostilePort(this),
                 // ARC-DEV-194: in and ni read the item lists of the hero, its followers, the speaker and the speaker's substitute container; they need the session hero and the inventory wiring.
                 _session.QueryHero() is null || _inventory is null ? null : _inventory.ItemHoldDialogPort(_session, SpeakerEntity),
@@ -1023,7 +1023,7 @@ public sealed class AreaConversationHost
         public int? Area(DialogParticipantId playerCharacter) => playerCharacter == AreaConversationState.PcParticipant ? host.Scripts.PcMapArea() : null;
     }
 
-    // The reply step's hostile check (ledger HR1–HR3): the speaker is alive and kill-on-sight toward the hero, asked of the shown map's AI host.
+    // The hostile check of the dialog start (ledger DSH1) and of the reply step (HR1–HR3): the speaker is alive and kill-on-sight toward the hero, asked of the shown map's AI host.
     private sealed class HostilePort(AreaConversationHost host) : IDialogHostilePort
     {
         public bool Hostile(DialogHostileQuery query) =>

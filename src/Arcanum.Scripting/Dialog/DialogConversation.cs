@@ -87,6 +87,11 @@ public sealed partial class DialogConversation
             conversation.Fail(new DialogConversationFailure(DialogConversationFailureKind.WrongEntryRole, request.Entry));
             return conversation;
         }
+        // ARC-AI-5477 (0x412FD0, ledger DSH1): a living NPC that is kill-on-sight toward the PC says its race line 1000 and the talk ends; the entry node is never read, so its action does not run.
+        if (!conversation.PassesHostileCheck())
+        {
+            return conversation;
+        }
         var plan = conversation.PlanStep(entry, out var frontier, out var failure);
         if (plan is null)
         {
@@ -1139,6 +1144,7 @@ public sealed partial class DialogConversation
     /// ET or SU in it) the hostility port is asked whether the NPC is alive and kill-on-sight toward the PC now; when it is, the NPC speaks a
     /// generated line (race group 1000, ARC-SCRIPT-1505) and the talk ends as <see cref="DialogEndKind.HostileRefusal"/> before the insult and the
     /// reply's transition. Without the port the check is not made. False when the talk ended or failed.
+    /// The dialog start makes the same check before its first node (0x412FD0, ledger DSH1, ARC-AI-5477).
     /// </summary>
     [OriginalFunction(0x413130, OriginalFunctionScope.Partial)]
     private bool PassesHostileCheck()
