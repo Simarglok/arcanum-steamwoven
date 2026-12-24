@@ -1940,6 +1940,14 @@ Known difference: under the Steamwoven rules a held degree or spell button takes
 | 2 | In the inventory press the damage or the armour button (or its number) and keep the mouse button down. | The stat lines come in the bottom window at the press, with no sound; letting go changes nothing. | open |
 | 3 | Open the Skills pane, then press the damage button in the inventory. | The pane goes at the press and the damage lines are shown. | open |
 
+## ARC-UI-5614 — held arrange, Take all and follower arrows of the inventory windows (2026-12-24)
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | In the inventory hold the arrange button, over a body hold Take all, for about a second, then let go over the button. | A click at once and again about four times a second, then the release click; the items move once, only when you let go. | open |
+| 2 | Lift an item from a body, carry it onto Take all, wait for the click and let go. | The item goes back and everything that fits is taken once; nothing is lost and the next item can be lifted. | open |
+| 3 | With two followers open a trade with one and use the arrows by the portrait. | The next or previous follower's window opens once; the arrows click in Steamwoven and are silent under the Original rules. | open |
+
 ## ARC-UI-4487 — no diagnostic text in a window's lens (2026-12-24)
 
 Only a run with the diagnostic panel on (the debug mode, Ctrl+Shift+F10) ever showed it. The lens copied the panel's text over the world; the panel now goes away while a window with a lens is open.
@@ -1969,3 +1977,11 @@ Known difference: in a short list a held scroll track of the original flips back
 | 3 | In the same list hold the button on the track well below the thumb. | The list moves five rows at a time, in silence, until the thumb comes under the pointer and then follows it. | open |
 | 4 | On the character sheet's auto-level page press a scheme. | The scheme at the top changes when the button goes down, not when it comes up. | open |
 | 5 | Move a stack of gold and hold the small up button of the quantity box. | The count goes up by one at once and by about four each second; it stops at 0 and at the whole stack, with the click going on. | open |
+
+## ARC-UI-4574 — the skill group buttons in their sockets (2026-12-24)
+
+The four round buttons at the top of the sheet's Skills page (combat, thieving, social, technological) stood 0.18 to 0.25 units up and left of the middle of their black sockets; they now stand in the middle (issue #4574).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Open the character sheet on the Skills page with the HD interface and look at the four round buttons; press each in turn. | Every button fills its socket evenly on all sides, idle and pressed. | open |
