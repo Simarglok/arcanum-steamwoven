@@ -3204,7 +3204,7 @@ session, the window only while the [interface bars](#interface-bars-arc-ui-018) 
   sound: a level-up entry 3005, a message 3004 (the hero's encumbrance changes, `mes\critter.mes` 11–17). A message equal to the
   newest entry's text (A–Z compared without case) is not stored again: the newest is shown and plays its sound once more. Texts (a level-up entry's
   scheme text) keep at most 199 characters. The spell messages (spell.mes 600..606, 10000) are posted as the original posts them, without a title
-  (ARC-MAGIC-5502, [spell cast host](../world/spell-cast-host.md)).
+  (ARC-MAGIC-5502, [spell cast host](../world/spell-cast-host.md)); in Steamwoven a cast refused for too few action points posts a line of the project's own (ARC-MAGIC-5564).
 - **Drawing.** In the message mode the mode's background art (354) lies at (196, 492) of the 800 × 600 screen; an entry fills
   the text area (211, 503, 383 × 82) with black and draws its icon (438 level up, 442 message, 443 plain, 444 hover) at (217, 510)
   and its texts in the original's rectangles: a level-up entry its title, level and points lines (the scheme text on two
