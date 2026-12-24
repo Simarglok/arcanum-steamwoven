@@ -86,6 +86,7 @@ public sealed class AreaMapConversationOriginalTests
         "runs whose effects were left unapplied by script, the run's object requests and the host's reason; the floated lines, in total and by map and script.",
         "The test's use host wires no critter prototypes, vitals, reaction or attack port (map mode wires all four), so a run that transforms an NPC,",
         "sets a reaction or orders an attack is left unapplied here (#3209: with stand-ins for the four ports no run was left unapplied).",
+        "ARC-AI-5567: scripts 1478 and 2690 branch on the reaction of their NPC (condition 5), now its own: 1478 raises a low one and 2690 takes its adjust line.",
     ];
 
     /// <summary>ARC-SCRIPT-050: the same walk with the shown map's use host answering the talks' queries (<see cref="AreaScriptHost.QueryHost"/>):

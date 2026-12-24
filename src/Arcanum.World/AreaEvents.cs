@@ -141,7 +141,9 @@ public sealed class AreaEventWorld : ISessionScriptWorld, ISessionPartyEventWorl
     public bool ObjectExists(SessionMapId map, string entity) =>
         entity == SessionEventKinds.PlayerEntity || _combat()?.HasObject(entity) == true;
 
-    public Arcanum.Simulation.Reaction.ReactionNpcFacts? ReactionNpcFacts(SessionMapId map, string entity) => _talk()?.State.NpcFacts();
+    /// <summary>ARC-AI-5567: the NPC's own reaction facts by identity, wherever it stands (a waiting follower's timer ends on any map); else the shown talks'.</summary>
+    public Arcanum.Simulation.Reaction.ReactionNpcFacts? ReactionNpcFacts(SessionMapId map, string entity) =>
+        _combat()?.ReactionFacts(entity) ?? _talk()?.State.NpcFactsOf(entity);
 
     public Arcanum.Simulation.Reaction.ReactionPcFacts? ReactionPcFacts() => _talk()?.State.PcFacts;
 
