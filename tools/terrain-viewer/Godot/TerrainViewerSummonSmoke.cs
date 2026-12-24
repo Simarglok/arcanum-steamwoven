@@ -213,7 +213,7 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>
-    /// ARC-MAGIC-5489 (ledger CPB3): five pieces of Wall of Stone (file 4052) beside the hero, the middle one damaged through the cast host's own damage step: damaged it is drawn and blocks; broken it still does under Original
+    /// ARC-MAGIC-5489 (ledger CPB3): five pieces of Wall of Stone (file 4052) in front of the hero, the middle one damaged through the cast host's own damage step: damaged it is drawn and blocks; broken it still does under Original
     /// and is neither drawn nor blocking under Steamwoven, at once and with its neighbours standing. The rule mode is put back.
     /// </summary>
     private async Task BreakStonePieceAsync(GameSessionOwner session, CellCoord hero, List<string> made, Action<int> step, Func<string, bool> drawn, Action<bool, string> require)
@@ -234,7 +234,7 @@ public partial class ViewerToolsApp
             var stones = new List<SessionCreatedObject>();
             for (var n = -2; n <= 2; n++)
             {
-                var stone = session.CreateObject(session.Version, SessionCreatedKind.Scenery, StoneWallFile, map, new(hero.X + n, hero.Y - 3), 0, 0, SessionCreatedObject.SummonedFlag).Object;
+                var stone = session.CreateObject(session.Version, SessionCreatedKind.Scenery, StoneWallFile, map, new(hero.X + 4 + n, hero.Y + 4), 0, 0, SessionCreatedObject.SummonedFlag).Object;
                 require(stone is not null, "a piece of stone is made");
                 stones.Add(stone!);
                 made.Add(stone!.Entity);
