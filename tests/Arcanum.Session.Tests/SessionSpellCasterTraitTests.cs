@@ -544,7 +544,7 @@ public sealed class SessionSpellCasterTraitTests
         return SessionSpellRecords.Translate(Record(number: 49, beginTargets: 0x4, info: SpellInfo.Neutral,
             components: [Body(SpellAction.Begin, 20), Flag(SpellAction.Begin, true), bodyFirst ? body : flag, bodyFirst ? flag : body])
             with { Cost = 10, MaintainCost = 3, MaintainPeriod = 10, Range = 99, DurationSeconds = 0, DurationStat = -1, DurationTriggerCount = 0, ResistStat = -1, NoStack = 0, NoReflect = true,
-                DisallowedCasterSpellFlags = 0, DisallowedTargetSpellFlags = 0, DisallowedTargetCritterFlags = 0, CancelsSpellFlags = 0, SpellFlagsSet = 0,
+                DisallowedCasterSpellFlags = 0, DisallowedTargetSpellFlags = 0, DisallowedTargetCritterFlags = 0, CancelsSpellFlags = 0, SpellFlagsSet = (uint)SessionSpellCaster.PolymorphedSpellFlag,
                 Areas = [area, new(0, 0, 0, 0, -1), area, new(0, 0, 0, 0, -1), new(0, 0, 0, 0, -1)] });
     }
 
@@ -565,9 +565,10 @@ public sealed class SessionSpellCasterTraitTests
         return run;
     }
 
+    // The dispel is another run's (0x451C40 does nothing without a run being processed).
     private static void End(SessionSpellCaster caster, FormEnd how, int run) => caster.Act(how switch
     {
-        FormEnd.Dispelled => new(SessionSpellRunActionKind.Dispel, Object: Hero),
+        FormEnd.Dispelled => new(SessionSpellRunActionKind.Dispel, run + 1, Hero),
         FormEnd.Died => new(SessionSpellRunActionKind.ObjectGone, Object: Hero),
         _ => new(SessionSpellRunActionKind.ForceEnd, run),
     });
