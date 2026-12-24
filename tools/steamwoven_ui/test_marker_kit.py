@@ -36,6 +36,11 @@ def disc(size: int, outer: tuple, inner: tuple, split: float) -> Image:
     return picture(size, size, at)
 
 
+def sword(blade: tuple, guard: tuple):
+    """The colour of a place of the weapon cover (96 x 129 units): a blade between two columns, a guard between two rows."""
+    return lambda x, y: SHAPE if 11 <= y < 119 and blade[0] <= x < blade[1] or 34 <= x < 63 and guard[0] <= y < guard[1] else GROUND
+
+
 def cover_frame(w: int = 32, h: int = 32) -> Image:
     """A clear first cell, grid lines at column 15 and row 31, a silhouette in the middle with a darker block in it, a dim left edge column."""
 
@@ -142,6 +147,40 @@ class Covers(unittest.TestCase):
         self.assertLessEqual(max(abs(a - b) for a, b in zip(black.pixel(5, 5), (41, 42, 43, 255))), 1)
         self.assertGreater(line.pixel(5, 5)[0], 70, "the line shows through the silhouette, brighter, as in the original")
 
+    def test_a_bars_edges_are_read_by_area(self) -> None:
+        left, right = marker_kit.bar_edges([0, 0, 0.5, 1, 1, 1, 1, 0.25, 0, 0])
+        self.assertAlmostEqual(left, 2.5)
+        self.assertAlmostEqual(right, 7.25)
+        with self.assertRaises(marker_kit.MarkerError):
+            marker_kit.bar_edges([0.0] * 5)
+
+    def test_a_generated_sword_takes_the_originals_blade_and_guard(self) -> None:
+        w, h = 96, 129
+
+        frame = picture(w, h, lambda x, y: CLEAR if (x, y) == (0, 0) else sword((45, 53), (47, 52))(x, y))
+        generated = picture(w * 3, h * 3, lambda x, y: sword((44, 51), (46, 50))(x / 3, y / 3))
+        part = marker_kit.PARTS["glyph.cvr_weapon"]
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / part.art.folder).mkdir()
+            pngio.write(Path(folder) / part.art.folder / "f0.png", frame)
+            made, overlap = marker_kit.codex_cover(part, Path(folder), generated, 43.0)
+        plane = [made.data[i] / 43 for i in range(3, len(made.data), 4)]
+        sx, sy = made.w / w, made.h / h
+        blade, guard = marker_kit.cross_edges(plane, made.w, made.h, marker_kit.CROSSES["cvr_weapon"], (0, 0, sx, sy))
+        for got, wanted in zip((blade[0] / sx, blade[1] / sx, guard[0] / sy, guard[1] / sy), (45, 53, 47, 52)):
+            self.assertAlmostEqual(got, wanted, delta=0.1)
+        self.assertGreater(overlap, 0.95)
+
+    def test_stops_out_of_order_are_refused(self) -> None:
+        with self.assertRaises(marker_kit.MarkerError):
+            marker_kit.shares(10, [(0, 0), (6, 4), (5, 8), (10, 10)])
+
+    def test_a_toned_cover_has_the_level_and_keeps_its_engraving(self) -> None:
+        light = picture(10, 10, lambda x, y: (255, 255, 255, 30 if x == 0 else 60))
+        made = marker_kit.toned(light, [True] * 100, 43.0)
+        self.assertEqual(marker_kit.level_of(made, [True] * 100), 43)
+        self.assertEqual(made.pixel(0, 0), (255, 255, 255, 22))
+
     def test_nothing_outside_the_kept_area_is_drawn(self) -> None:
         image = Image.blank(4, 4, (90, 90, 90, 255))
         keep = [False] * 8 + [True] * 8
@@ -174,7 +213,7 @@ class Chain(unittest.TestCase):
             (self.frames / art.folder).mkdir(parents=True)
             w, h = art.units
             if art.family == "cover":
-                frame = cover_frame(w, h)
+                frame = cover_frame(w, h) if art.name != "cvr_weapon" else picture(w, h, lambda x, y: CLEAR if (x, y) == (0, 0) else sword((45, 53), (47, 52))(x, y))
             else:
                 frame = disc(w, (217, 142, 249, 255), (0, 0, 0, 255), w / 2 - 1.2) if art.source == "rule" else picture(w, h, lambda x, y: (200, 0, 0, 255) if 1 <= x < w - 1 and 1 <= y < h - 1 else CLEAR)
             for number in range(art.frames):
@@ -204,7 +243,8 @@ class Chain(unittest.TestCase):
         pngio.write(folder / "skull-neutral.png", picture(cell, cell, lambda x, y: (10, 200, 10, 255) if 20 <= x < 80 and 20 <= y < 80 else MAGENTA))
         folder = self.local / "outbox" / marker_kit.COVER_BATCH
         folder.mkdir(parents=True)
-        for item in ("cover-armor", "cover-shield", "cover-weapon"):
+        pngio.write(folder / "cover-weapon.png", picture(96, 129, sword((44, 51), (46, 50))))
+        for item in ("cover-armor", "cover-shield"):
             pngio.write(folder / f"{item}.png", picture(96, 120, lambda x, y: (150, 150, 150, 255) if 30 <= x < 66 and 20 <= y < 100 else (0, 0, 0, 255)))
         (folder / "cover-armor.provenance.json").write_text('{"generator": "test"}', encoding="utf-8")
 
@@ -253,6 +293,8 @@ class Chain(unittest.TestCase):
             image = pngio.read(masters / f"{ident}.png")
             self.assertEqual((image.w, image.h), part.size, ident)
             self.assertEqual(image.pixel(0, 0)[3], 0, f"{ident}: a transparent ground")
+        levels = {name: marker_kit.level_of(pngio.read(masters / f"glyph.{name}.png"), marker_kit.silhouette_mask(marker_kit.read_original(self.frames, marker_kit.art_named(name)), marker_kit.PARTS[f"glyph.{name}"].size)) for name in (*marker_kit.TONED, *marker_kit.TONE_ARTS)}
+        self.assertLessEqual(max(levels.values()) - min(levels.values()), 2, levels)
         self.assertEqual((masters / "glyph.mm_locnew_lit.png").read_bytes(), (masters / "glyph.mm_locnew.png").read_bytes())
 
         def read(ident: str) -> dict:
