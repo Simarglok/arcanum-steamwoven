@@ -19,7 +19,7 @@ entry kinds for these bitmaps were the question of [#2952](https://github.com/Si
 | --- | --- |
 | Town maps (AC1) | **Pure render.** The original tiles are the town's area drawn by the engine at 1:1 and decimated to 1/4 (nearest neighbour). No hand-painted additions found in the three towns tested (the small differences (two found first, two more later) are classified in part, see "Executable check and the open details"). Rendering with our engine is feasible and reproduces the original at scale 0.25 to a mean error of about 1.8 of 255 (on the compared pixels of the stitched town). |
 | Town maps at a larger scale (AC2) | Feasible: same renderer, larger sampling step. Proposal and cost below (extrapolated, not measured at the larger scale). |
-| World map (AC3) | Feasible, with a caveat: a super-resolution x4 upscale (Real-ESRGAN family, not text-prompted) is sharper but moves outlines more than plain resampling. Best of the three models tried: `realesr-animevideov3` (edge F1 0.918 against 0.964 for plain Lanczos). `Map_Zoomed` is derived from the same big picture. |
+| World map (AC3) | Feasible, with a caveat: a super-resolution x4 upscale (Real-ESRGAN family, not text-prompted) is sharper but moves outlines more than plain resampling. Best of the three models tried: `realesr-animevideov3` (edge F1 0.945 against 0.965 for plain Lanczos). `Map_Zoomed` is derived from the same big picture. |
 
 ## Town maps: original tiles against our render (AC1)
 
@@ -241,21 +241,39 @@ ceiling of a pure resampler, so a model is judged by how close it gets to it).
 
 | Model (x4) | Time for 8000 × 8000 | MAE | SSIM | Edge precision / recall (1 px) | Edge F1 (1 px / 2 px) |
 | --- | ---: | ---: | ---: | --- | --- |
-| Lanczos (baseline, not a model) | seconds | 4.16 | 0.974 | 0.987 / 0.941 | 0.964 / 0.973 |
-| `realesr-animevideov3` | 24 s | 7.26 | 0.952 | 0.905 / 0.931 | **0.918 / 0.943** |
-| `realesrgan-x4plus` | 96 s | 10.46 | 0.832 | 0.957 / 0.690 | 0.801 / 0.833 |
-| `realesrgan-x4plus-anime` | 58 s | 13.00 | 0.688 | 0.973 / 0.685 | 0.804 / 0.831 |
+| Lanczos (baseline, not a model) | seconds | 4.16 | 0.973 | 0.984 / 0.946 | 0.965 / 0.991 |
+| `realesr-animevideov3` | 24 s | 7.17 | 0.952 | 0.971 / 0.921 | **0.945 / 0.982** |
+| `realesrgan-x4plus` | 96 s | 10.43 | 0.832 | 0.956 / 0.797 | 0.869 / 0.933 |
+| `realesrgan-x4plus-anime` | 58 s | 12.93 | 0.690 | 0.974 / 0.550 | 0.703 / 0.772 |
+
+Every column but the time (taken from ARC-RES-2992) is printed by one command, about 10 s for the four pictures:
+
+```text
+python3 -B tools/hd_pack/world_map_upscale.py outline --original WorldMap_full_2000x2000.png \
+  --candidate lanczos=up_lanczos.png --candidate animevideov3=up_realesr-animevideov3.png \
+  --candidate x4plus=up_realesrgan-x4plus.png --candidate x4plus-anime=up_realesrgan-x4plus-anime.png
+```
+
+The pictures are local only: the joined map under `local/steamwoven-ui/inbox/world-map-arts/worldmap-assembled/`, the upscales of ARC-RES-2992 under `local/res2992/world/`
+(a missing one is made again with `realesrgan-ncnn-vulkan -i MAP -o OUT -n MODEL -s 4 -t 250 -f png`).
+
+**Numbers replaced on 2026-12-24 (ARC-DEV-3080, [#3080](https://github.com/Simarglok/arcanum-steamwoven/issues/3080)).** The outline script of ARC-RES-2992 was lost and its Canny
+thresholds were never written down, so its outline numbers cannot be made again. The rebuilt check (Canny 40/100, step 4 of the recipe below) was run on the same upscaled files: MAE and SSIM agree with
+the first table (within 0.1 and 0.002), the outline numbers do not. The old F1 at 1 px / 2 px was 0.964 / 0.973 for Lanczos, 0.918 / 0.943 for `animevideov3`, 0.801 / 0.833 for `x4plus`
+and 0.804 / 0.831 for `x4plus-anime`. The thresholds were not tuned to the old numbers. Both checks put Lanczos first and `animevideov3` as the best model; the two x4plus
+models were level in the old check and are apart in this one, so the size of an outline difference depends on the check.
+The run used Python 3.14.6, opencv-python-headless 5.0.0, numpy 2.5.5 and Pillow 13.0.0.
 
 **Reading, by eye on the crops (coast with trees, the Grey Mountains ridge, the "Stonewall Range" label; the owner has the composite).**
 
 - `animevideov3` keeps the paper tone and the ink colours, makes lettering and line work crisp, and keeps shapes where they were. It makes the canvas
   grain of the parchment somewhat more visible.
-- `x4plus` turns the canvas grain into a regular grid pattern and loses part of the fine strokes (recall 0.69).
+- `x4plus` turns the canvas grain into a regular grid pattern and loses part of the fine strokes (recall 0.80).
 - `x4plus-anime` washes the colours out and draws horizontal streaks over the ground; it is not usable.
 - Lanczos is the faithful but soft baseline: it only reproduces the original softness at x4.
 
-The honest reading is that this model **sharpens line work and lettering and is the best of the models tried, but its outline fidelity (F1 0.92) is below
-that of plain resampling (0.96)**: about 7 % of the original's edge pixels have no result edge within one pixel, and about 9 % of the result's edge pixels have no
+The honest reading is that this model **sharpens line work and lettering and is the best of the models tried, but its outline fidelity (F1 0.945) is below
+that of plain resampling (0.965)**: about 8 % of the original's edge pixels have no result edge within one pixel, and about 3 % of the result's edge pixels have no
 original edge nearby. All three models are Real-ESRGAN networks (GAN-trained super-resolution, no text prompt); no model from another family was run. Whether this matters is the
 owner's look at the crops, not a number; a route or marker overlay is drawn by code on the map, so the outline movement only shows against the
 picture itself. A low-strength re-detail pass was **not** tested (the owner ruled out generators for the base picture).
@@ -280,7 +298,7 @@ mask ("Blend B") are dropped; plain Lanczos is the fallback. The recipe is the s
    original pixels, Gaussian feather sigma 1.2 original pixels, then cubic resize to 8000 x 8000. About 27 % of the picture is covered (measured on the owner's local map; the thickness gate of the final recipe below narrows this to about 14 %).
 3. Result = mask x network + (1 - mask) x Lanczos, per channel, rounded.
 4. Outline check (rebuilt, the script of ARC-RES-2992 was lost, [#3080](https://github.com/Simarglok/arcanum-steamwoven/issues/3080)): the candidate is box-downscaled back to
-   2000 x 2000 and compared with the original; Canny 40/100 (chosen so that Lanczos gives F1 0.965, close to 0.964 above), tolerance as an elliptical dilation of radius 1 and 2
+   2000 x 2000 and compared with the original; Canny 40/100 (chosen in ARC-RENDER-3065 so that Lanczos gives F1 0.965, close to the 0.964 of the lost script), tolerance as an elliptical dilation of radius 1 and 2
    (a plus-shaped 3 x 3 and a 5 x 5 disc, so a diagonal step of one pixel is outside tolerance 1).
 
 | Picture (x4) | MAE | Edge precision / recall (1 px) | Edge F1 (1 px / 2 px) |
@@ -290,7 +308,7 @@ mask ("Blend B") are dropped; plain Lanczos is the fallback. The recipe is the s
 | **Blend A (chosen)** | 5.07 | 0.982 / 0.940 | **0.960 / 0.989** |
 | Blend B (wider mask, dropped) | 5.37 | 0.982 / 0.933 | 0.957 / 0.987 |
 
-The thresholds differ from the lost script, so the absolute numbers differ a little from the table above; the comparison inside this table is consistent. Seams: the
+The models table above was measured with the same check, so the two tables compare directly. Seams: the
 fine canvas weave has the same strength in the blend's transition band as in plain Lanczos (ratio of the weave to the far field 0.93 against 0.92 for Lanczos), so no
 step in the texture was measured at the mask border; Blend A and Lanczos were also compared at the display scales 0.9 (4K) and 0.6 (1440p) of the x4 texture.
 
