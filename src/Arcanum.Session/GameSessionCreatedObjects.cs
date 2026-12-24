@@ -154,7 +154,7 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         var made = CreateCreatedObject(SessionCreatedKind.Critter, prototype, map, cell, 0, 0, _clock.QueryClockSnapshot().GameTimestampMs, SessionCreatedObject.SummonedFlag, summoner, run);
-        _objectFlags = _objectFlags.SetItem(made.Entity, new SessionObjectFlags(unchecked((int)SessionCreatedObject.SummonedFlag), 0, 0, 0, ObjectSet: SummonedDontDrawFlag, Critter2Set: SummonedNoPickpocketFlag2));
+        PutObjectFlags(made.Entity, new SessionObjectFlags(unchecked((int)SessionCreatedObject.SummonedFlag), 0, 0, 0, ObjectSet: SummonedDontDrawFlag, Critter2Set: SummonedNoPickpocketFlag2));
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, made, new(_identity, _revision));
     }
@@ -185,7 +185,7 @@ public sealed partial class GameSessionOwner
         if (_revision != revision) return Reject(GameSessionFailure.StaleVersion);
         if (!DropCellFits(cell)) return Reject(GameSessionFailure.InvalidCreatedObject);
         var made = CreateCreatedObject(SessionCreatedKind.Critter, prototype, map, cell, 0, 0, _clock.QueryClockSnapshot().GameTimestampMs);
-        _objectFlags = _objectFlags.SetItem(made.Entity, new SessionObjectFlags(0, 0, SessionCreatedObject.EncounterCritterFlag, 0));
+        PutObjectFlags(made.Entity, new SessionObjectFlags(0, 0, SessionCreatedObject.EncounterCritterFlag, 0));
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, made, new(_identity, _revision));
     }

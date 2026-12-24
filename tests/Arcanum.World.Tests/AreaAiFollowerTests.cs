@@ -912,6 +912,51 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual(new CellCoord(60, 20), waiting.Host.Tile(waiting.Enemy));
     }
 
+    // ARC-AI-5476 (0x4A9650 → 0x4A9B80, 0x4A9C00): the followers of both sides are told with the event's accidental bit, with which the rule does nothing; the same event without the bit makes them fight.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void The_heros_stray_shot_leaves_its_companion_out_of_the_fight(RuleMode mode)
+    {
+        var (session, host, _, enemy, companion) = Open();
+        session.SelectRules(mode);
+        host.HeroStrayAttacked(enemy);
+        Assert.AreEqual("None", host.TraceOf(enemy)?.Event, "the struck NPC's own event ran to its end");
+        Assert.AreEqual(SessionCombatant.Hero, session.QueryDanger(enemy).HitBy, "the struck stranger still records the hero");
+        Assert.AreEqual($"told Attacker Accidental {enemy}", host.TraceOf(companion)?.Event);
+        Assert.AreEqual((DangerState.None, (string?)null), (session.QueryDanger(companion).State, session.QueryDanger(companion).Focus?.Entity), "the companion does not join over a stray hit");
+        Assert.IsFalse(host.Holds(companion), "it goes on following");
+
+        host.HeroAttacked(enemy);
+        Assert.AreEqual((DangerState.CombatFocus, enemy), (session.QueryDanger(companion).State, session.QueryDanger(companion).Source?.Entity), "a deliberate attack still brings it in");
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void An_npcs_stray_shot_at_the_hero_leaves_the_heros_companion_out_of_the_fight(RuleMode mode)
+    {
+        var (session, host, _, enemy, companion) = Open();
+        session.SelectRules(mode);
+        host.AttackEvent(enemy, Pc, AttackEventFlags.Accidental);
+        Assert.IsTrue(session.QueryCombatMode(SessionCombatant.Hero), "the struck hero still responds");
+        Assert.AreEqual($"told Victim Accidental {enemy}", host.TraceOf(companion)?.Event);
+        Assert.AreEqual(DangerState.None, session.QueryDanger(companion).State, "the companion does not join over a stray hit");
+
+        host.AttackEvent(enemy, Pc);
+        Assert.AreEqual((DangerState.CombatFocus, enemy), (session.QueryDanger(companion).State, session.QueryDanger(companion).Source?.Entity), "a deliberate attack still brings it in");
+    }
+
+    [TestMethod]
+    public void The_followers_of_an_npc_the_heros_stray_shot_struck_do_not_turn_on_the_hero()
+    {
+        var (session, host, _, enemy, companion) = Open();
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, companion, enemy).Disposition);
+        host.HeroStrayAttacked(enemy);
+        Assert.AreEqual($"told Victim Accidental {Pc}", host.TraceOf(companion)?.Event);
+        Assert.AreEqual(DangerState.None, session.QueryDanger(companion).State);
+    }
+
     // ARC-WORLD-2116 (0x4A9B80): the attack event tells the followers of any leader; here the attacker is an NPC that leads the companion, so the companion, a follower of that NPC, is told about the hero.
     [TestMethod]
     public void An_npc_attacker_tells_its_own_npc_led_followers()
@@ -2241,6 +2286,19 @@ public sealed class AreaAiFollowerTests
         host.HeroAttacked(enemy);
         CollectionAssert.AreEqual(new[] { (companion, new LoyaltyLines(4900, 4999)) }, said, $"{host.TraceOf(companion)?.Event}");
         StringAssert.Contains(host.TraceOf(companion)!.Event, "Complain Good");
+    }
+
+    // ARC-AI-5476 (0x4A9C00): the accidental bit takes the complaint away with its line and its -5.
+    [TestMethod]
+    public void A_stray_hit_on_a_creature_the_follower_cannot_stand_to_see_attacked_brings_no_complaint()
+    {
+        var (session, host, _, enemy, companion) = Open(companionAlignment: 5);
+        var said = new List<(string Speaker, LoyaltyLines Lines)>();
+        host.FollowerSpeaks = (speaker, lines) => said.Add((speaker, lines));
+        host.HeroStrayAttacked(enemy);
+        Assert.AreEqual($"told Attacker UpsetIgnored Good {enemy}", host.TraceOf(companion)?.Event);
+        Assert.AreEqual(0, said.Count);
+        Assert.IsNull(session.QueryReactionRecord(companion)?.Remembered, "its reaction toward the hero keeps");
     }
 
     // ARC-DEV-2367 (NLD7, 0x414370 → 0x418780): under an NPC leader the upset line is picked with the leader as listener (the bark path, the speech turns to it); under the hero nothing changes (the PC-listener path above).

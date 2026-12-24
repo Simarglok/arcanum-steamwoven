@@ -1232,7 +1232,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (plan.Stop is AttackEventStop.Missing or AttackEventStop.VictimProtected or AttackEventStop.VictimDead or AttackEventStop.VictimGone
             or AttackEventStop.VictimDecoy or AttackEventStop.VictimWall or AttackEventStop.Self) return;
         // ARC-WORLD-115: the attacker's followers first, right after the early exits (0x4A9B80, side attacker, the victim the other).
-        if (plan.TellsAttackerFollowers) TellFollowers(attacker, victim, FollowerSide.Attacker);
+        // ARC-AI-5476: both sides are told with the event's accidental bit (the calls 0x4A97D6 and 0x4A988C): the follower rule does nothing for a stray hit.
+        var accidental = flags.HasFlag(AttackEventFlags.Accidental);
+        if (plan.TellsAttackerFollowers) TellFollowers(attacker, victim, FollowerSide.Attacker, accidental);
         // ARC-AI-1517 (HS14, VBG6, 0x4A9650 → 0x45EE30): the victim's PC leader (or the victim), when concealed, and all its followers stop prowling, whoever attacks:
         // the hero and the followers in its follower list when the victim is the hero or a follower of it (a victim of no PC group holds no concealment here).
         // The clear's level-5 interrupts (0x45EE90) come before the responses below: the session tells them at the write (ARC-COMBAT-4101, ARC-COMBAT-4112).
@@ -1243,7 +1245,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // (HeroMayAttackBack).
         if (plan.PcVictimResponds && PcResponds(attacker, mayTakeTurn: true)) _notices.Add(new(AreaAiNoticeKind.HeroAttacksBack, attacker, Pc));
         // ARC-WORLD-115: then the victim's followers (side victim, the attacker the other), before the noise.
-        if (plan.TellsVictimFollowers) TellFollowers(victim, attacker, FollowerSide.Victim);
+        if (plan.TellsVictimFollowers) TellFollowers(victim, attacker, FollowerSide.Victim, accidental);
         if (plan.RaisesNoise) Witnesses(attacker, victim, loudness);
         // ARC-TECHNOLOGY-1619 (VB2-2 gap d, 0x4A9650 → 0x4AABE0): an NPC victim of an object that is no critter (a trap's shooter) is asked into COMBAT_FOCUS on it, with no alert sound, and the event returns.
         if (plan.VictimFightsObject) { SetDanger(victim, DangerState.CombatFocus, attacker); return; }
@@ -1398,12 +1400,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>
     /// ARC-WORLD-115 (I9 host part): tell followers (0x4A9B80, <see cref="FollowerRules.TellFollowers"/>) of <paramref name="leader"/>
     /// about <paramref name="other"/>: the leader's direct followers in its follower array's order (0x4411C0, the array of any leader: ARC-WORLD-2116; the waiting ones are out of it), the ones that stand on this map
-    /// (the hero's followers that follow it, or an NPC leader's followers this host runs), each through the follower rule (never ordered,
-    /// never accidental here: the host's attacks are deliberate). A lock or focus and a complaint's −5 toward the hero go through the
+    /// (the hero's followers that follow it, or an NPC leader's followers this host runs), each through the follower rule (never ordered;
+    /// <paramref name="accidental"/> is the attack event's bit: a follower told of a stray hit does nothing, ARC-AI-5476). A lock or focus and a complaint's −5 toward the hero go through the
     /// session (<see cref="GameSessionOwner.ApplyFollowerRule"/>; the −5 is written only toward a player character, so an NPC leader's follower complains in words alone); the reaction to an attack by the other (case 5) is
     /// <see cref="MoraleRules.ReactToAttack"/> through the setter, as a victim's. The complaint's upset line is said through <see cref="FollowerSpeaks"/> under the hero (ARC-AI-1527) and through <see cref="AiBarks"/> with the NPC leader as listener (ARC-DEV-2367).
     /// </summary>
-    private void TellFollowers(string leader, string other, FollowerSide side)
+    private void TellFollowers(string leader, string other, FollowerSide side, bool accidental)
     {
         if (Find(other) is null) return;
         var followers = (leader == Pc
@@ -1411,7 +1413,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
                 : _session.QueryFollowers(leader).Where(Walks))
             .Where(f => !Unresolved(f)).ToArray();
         if (followers.Length == 0) return;
-        foreach (var outcome in FollowerRules.TellFollowers(this, leader, other, followers, side, accidental: false, _session.Rules.Combat))
+        foreach (var outcome in FollowerRules.TellFollowers(this, leader, other, followers, side, accidental, _session.Rules.Combat))
         {
             var follower = outcome.Follower;
             Trace(follower).Event = $"told {side} {outcome.Step}{(outcome.Upset == UpsetReason.None ? "" : " " + outcome.Upset)} {other}";
