@@ -1321,8 +1321,8 @@ refuses. The cause stands above it in the macOS crash report.
   (8.0.34, 9.0.23) do not have it, so no .NET 8 patch helps.
 
 **Not proven:** that this defect caused the abort. It fits (a handle, the concurrent collector, arm64), but the same
-program did not crash the collector: three 6 s runs that made such
-handles beside the concurrent collector (24 concurrent collections counted in the last) had no fault. Nor is it shown that the two cases without a report are the same fault.
+program did not crash the collector: four runs with 4,411 concurrent
+collections beside 267 million new handles had no fault. Nor is it shown that the two cases without a report are the same fault.
 The map load alone, headless, started again and again: 14 loads as they are, 18 with `DOTNET_gcConcurrent=0`
 and 3 with the heap check (`DOTNET_HeapVerify=1`, which 8.0.31 takes: 21 s a load instead of 8 s) had no fault. All of it is far below the rate above, so these numbers
 neither clear nor accuse a setting.
