@@ -487,6 +487,10 @@ class PlanTests(unittest.TestCase):
         source = (smoke.ROOT / smoke.VIEWER / "TerrainViewerNativeSmoke.cs").read_text(encoding="utf-8")
         for stage in ("dead-window", "debug-travel", "follower-far", "teleport-follow", "talk-teleport", "inv-carry", "take-return"):
             self.assertIn(f'only?.Contains("{stage}") == true) {{ await ReturnToSmokeBaselineWindowAsync("{stage}"); ', source)
+        # `encounters` ends with the hero landed elsewhere: only stages with the return (or a process of their own) are dispatched after it
+        after = source[source.index('Contains("encounters")'):]
+        for stage in ("sleep", "plants", "summon-flash", "summon-undead", "sheet-tabs", "report", "created-critter", "object-art"):
+            self.assertNotIn(f'"{stage}"', after, stage)
 
     def test_stages_are_grouped_by_configuration_into_the_fewest_processes(self) -> None:
         said: list[str] = []

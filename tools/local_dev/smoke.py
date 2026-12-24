@@ -602,7 +602,8 @@ def map_runs(base: str, stages: Sequence[str], pins: Pins, hero: str | None, say
                           *(["alone"] if alone else [])])
         runs.append(Run(f"{base}-{label}" if label else base, config, tuple(members) if stages else (), run_hero))
         if alone:
-            say(f"SMOKE run {runs[-1].name} for {', '.join(members)}: they run only apart from {"map" if "map" in wanted else "the stages that move the window"}")
+            others = "map" if "map" in wanted else "the stages that move the window"
+            say(f"SMOKE run {runs[-1].name} for {', '.join(members)}: they run only apart from {others}")
         elif len(parts) > 1:
             say(f"SMOKE run {runs[-1].name} on {config.describe()}: {', '.join(members)}")
     return runs
