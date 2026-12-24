@@ -1396,7 +1396,7 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   and switch on the press. Both looks: the Steamwoven kit's face of the frame where the set has the part (338 to 340, 757, 758), else the HD pack's or
   the Legacy frame. Log lines `ARC-UI-3370 self-test button-frames` and `ARC-UI-3370 native-smoke button-frames` (stages `loot-room`, `inv-arrange`).
 - **Arrange button (ARC-DEV-339,** [ledger IW37–IW40](../research/ledger/ui-audio.md#arrange-button-arc-dev-339)**; bug B54):** every mode of the original look
-  (own, loot, steal and barter windows) draws the button 340 `tiny_butt` at (763, 197) of the window (`AreaInventoryArtLayout.ArrangeButton`); a press and a release on it (nothing held; sounds 3000 and 3001) lay the hero's items out again with
+  (own, loot, steal and barter windows) draws the button 340 `tiny_butt` at (763, 197) of the window (`AreaInventoryArtLayout.ArrangeButton`); a press and a release on it (an item in hand goes back first, ARC-UI-5614; sounds 3000 and 3001) lay the hero's items out again with
   `GameSessionOwner.ArrangeHeroGrid`: the items on worn and quick slots stay out, the others are sorted tallest, then widest first and take the first free place
   row by row (the first press after the window opens) or column by column (the next one), alternating. When one item finds no place nothing changes. The original
   runs no insert check, no item event and no action points. NOT READY: the shop NPC's grid (the viewer's wares have no grid slots), the pressed frame.
@@ -2036,6 +2036,11 @@ look a plus, a minus and a tab act on the press (`AreaHeldPress`), and a held st
 than 250 ms have passed, while the pointer is over it; the release takes nothing. With no points or at a limit the refusal comes again at each
 repeat and nothing changes. A held degree or spell button takes one step in Steamwoven and steps back and forth under the Original rules
 (`HeldDegreeStepAlternates`). The diagnostic panel's buttons (keyboard and controller focus) act once for a press, as before.
+
+**Held buttons of the inventory windows (ARC-UI-5614, ledger IW49 in [the interface ledger](../research/ledger/ui-audio.md)):** the arrange, Take all
+and cycle buttons sound at the press and at each due repeat and act once, on the release over them; a press begun elsewhere in the window, also
+with an item in hand, presses the button it was dragged onto at the next repeat, and the item goes back to its place before the button acts. The
+cycle buttons are silent under the Original rules (`FollowerCycleButtonsSilent`).
 
 **Held buttons of the other windows (ARC-UI-5598, the same rule):** the schematic window's page arrows turn a page on the press and at each repeat up to
 the first or the last page; its tabs act on the press. The scroll arrows of the save, load and scheme lists step on the press and at each repeat, a held
