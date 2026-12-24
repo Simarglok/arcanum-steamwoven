@@ -18,10 +18,10 @@ public sealed record SessionNpcBodyArmorChange(string? Item);
 public delegate SessionWearableItem? SessionNpcWearableLookup(SessionInventoryItem item);
 
 /// <summary>
-/// ARC-RENDER-5131: the host's answer to the wear check's art lookup for an NPC (as <see cref="SessionWearArtCheck"/>), given what the NPC wears at that moment of the wield
+/// ARC-RENDER-5131, ARC-RENDER-5417: the host's answer to the wear check's art lookup in a best-items wield (as <see cref="SessionWearArtCheck"/>), given what the critter wears at that moment of the wield
 /// (<paramref name="worn"/>): the original builds the attack art from the weapon and the shield it holds then (0x4650D0, ledger WA7, WA8). The answer must not call back into the owner.
 /// </summary>
-public delegate bool SessionNpcWearArtCheck(EquipmentSlot slot, SessionWearableItem item, IReadOnlyDictionary<EquipmentSlot, SessionWearableItem> worn);
+public delegate bool SessionWieldArtCheck(EquipmentSlot slot, SessionWearableItem item, IReadOnlyDictionary<EquipmentSlot, SessionWearableItem> worn);
 
 /// <summary>
 /// ARC-WORLD-103: what the host gives for an NPC's best-items wield after a regeneration (0x4654F0, ledger RK15): the NPC as a wearer
@@ -29,7 +29,7 @@ public delegate bool SessionNpcWearArtCheck(EquipmentSlot slot, SessionWearableI
 /// aptitude, weapon skill levels, extraordinary intelligence; the session sets <see cref="EquipmentChooser.IsPc"/> false and the carried
 /// ammunition from the NPC's stacks), the wear facts of the items of its list and the art lookup of the weapon, shield and body-armour slots.
 /// </summary>
-public sealed record SessionNpcWielder(EquipmentWearer Wearer, EquipmentChooser Chooser, SessionNpcWearableLookup Items, SessionNpcWearArtCheck ArtCheck);
+public sealed record SessionNpcWielder(EquipmentWearer Wearer, EquipmentChooser Chooser, SessionNpcWearableLookup Items, SessionWieldArtCheck ArtCheck);
 
 /// <summary>
 /// ARC-WORLD-103: what an NPC's best-items wield after a regeneration did: <see cref="GameSessionFailure.None"/> with the steps in slot

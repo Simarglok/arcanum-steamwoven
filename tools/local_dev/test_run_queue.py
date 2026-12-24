@@ -17,7 +17,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from tools.local_dev import run_queue
+from tools.local_dev import run_queue, sleep_state
 
 REPO = Path(__file__).resolve().parents[2]
 ARCANUM = REPO / "arcanum"
@@ -1885,7 +1885,10 @@ class QueueRunTests(unittest.TestCase):
 
     def test_a_finished_run_gives_up_its_place_without_waiting(self) -> None:  # ARC-DEV-3764
         events: list[str] = []
-        real_supervise, real_unlink = run_queue._supervise, Path.unlink
+        real_supervise, real_unlink, real_sleep = run_queue._supervise, Path.unlink, time.sleep
+        # ARC-DEV-5534: the sleep watch asks pmset at the end of a run. A loaded Mac collects it late, after its output is
+        # closed, and subprocess then polls for it with the same time.sleep: this stand-in is always that late
+        late_helper = ("/bin/sh", "-c", "exec >&- 2>&-; sleep 0.1")
 
         def supervise(*args, **kwargs):
             code = real_supervise(*args, **kwargs)
@@ -1898,9 +1901,13 @@ class QueueRunTests(unittest.TestCase):
             return real_unlink(path, *args, **kwargs)
 
         def slept(seconds: float) -> None:
-            events.append(f"sleep {seconds}")
+            if sys._getframe(1).f_globals["__name__"] == "subprocess":  # the wait for a helper, no pause of the queue's own
+                real_sleep(seconds)
+            else:
+                events.append(f"sleep {seconds}")
 
         with patch.object(run_queue, "_supervise", supervise), patch.object(Path, "unlink", unlink), \
+                patch.object(sleep_state, "STATE_COMMAND", late_helper), \
                 patch.object(run_queue.time, "sleep", slept):
             code = run_queue.run("window", [sys.executable, "-c", "pass"], sleep=slept)
         self.assertEqual(code, 0)

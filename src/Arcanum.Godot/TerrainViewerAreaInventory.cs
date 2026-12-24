@@ -489,8 +489,8 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-UI-015: puts a PC item into a wear slot through the session (the original's drop of a held item on a doll slot, ledger IW3):
-    /// the wear check and the occupant's no-drop flag and insert check refuse with a message, an occupant goes back to the pack. The viewer has one
-    /// diagnostic body art, so it answers the art lookup with yes (as the best-items start does). Moving, wearing and taking off cost
+    /// the wear check and the occupant's no-drop flag and insert check refuse with a message, an occupant goes back to the pack. The art lookup is
+    /// the hero's body art's (ARC-RENDER-5417). Moving, wearing and taking off cost
     /// no action points, in a turn-based round too (IW8). The item's scripts run through the item script host; its item spells through
     /// the cast host's triggers when the map has one.
     /// </summary>
@@ -506,7 +506,7 @@ public partial class TerrainViewerApp
         {
             // The triggers first: building them may rebuild the cast host, which can end a spell goal and change the session.
             var triggers = ItemTriggersNow();
-            var result = session.Equip(session.Version, item, slot, wearable, (_, _) => true, _inventoryHost.InsertCheck, _inventoryHost.ItemScripts(session), triggers);
+            var result = HeroWear(session, item, slot, wearable, triggers);
             message = AreaInventoryHost.WearText(result, name, slot, false, entity => _inventoryHost.ItemName(session, entity, _hoverNames?.Catalog));
             GD.Print($"ARC-UI-015 wear item={item} slot={slot} disposition={result.Disposition} failure={result.Failure} refusal={result.Refusal} " +
                 $"displaced={result.Displaced ?? "-"} rolled-back={result.RolledBack} scripts={result.Scripts.Count} spells={result.ItemSpells.Count} worn={session.QueryEquipment().Worn.Count}");
@@ -575,7 +575,7 @@ public partial class TerrainViewerApp
             case AreaInventoryDropKind.Wear:
                 if (_inventoryHost.Wearable(session, item, _areaKitWear) is not { } wearable) { message = $"not worn: {name} has no wear values here"; break; }
                 var wearTriggers = ItemTriggersNow();
-                result = session.Equip(session.Version, item, drop.Slot!.Value, wearable, (_, _) => true, _inventoryHost.InsertCheck, _inventoryHost.ItemScripts(session), wearTriggers);
+                result = HeroWear(session, item, drop.Slot!.Value, wearable, wearTriggers);
                 message = AreaInventoryHost.WearText(result.Value, name, drop.Slot.Value, false, NameOf);
                 break;
             case AreaInventoryDropKind.DropToGround:
