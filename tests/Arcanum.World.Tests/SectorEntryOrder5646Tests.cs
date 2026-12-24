@@ -107,8 +107,8 @@ public sealed class SectorEntryOrder5646Tests
         using var world = new Map1();
         var entries = new AreaSectorEntries();
         world.Step(world.MapNpc, Outside);
-        world.ScanWith(entries);
-        Assert.AreEqual(AreaSectorEntries.LoadedElsewhere, entries.Of(world.MapNpc));
+        Assert.AreEqual(AreaSectorEntries.LoadedElsewhere, world.ScanWith(entries).Single(c => c.Combatant.Entity == world.MapNpc).Entered);
+        Assert.AreEqual(AreaSectorEntries.Loaded, entries.Of(world.MapNpc), "a reading records nothing");
     }
 
     [TestMethod]

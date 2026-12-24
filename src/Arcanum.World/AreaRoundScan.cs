@@ -17,6 +17,7 @@ public static class AreaRoundScan
         var hero = grid.Chart.ToWorld(grid.State.CommittedCell);
         var cells = new Dictionary<string, CellCoord>(StringComparer.Ordinal);
         var npcs = new List<(string Entity, AreaObjectKey Key)>();
+        var loaded = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var (entity, cell, key) in Companions(grid, group))
         {
             cells[entity] = cell;
@@ -30,12 +31,12 @@ public static class AreaRoundScan
                 // ARC-WORLD-092: an NPC the AI walked stands where it is now.
                 CellCoord home = new(checked((int)x), checked((int)y)), cell = ai?.Movers.CellOf(holder.Entity, home) ?? home;
                 cells[holder.Entity] = cell;
-                entries.ObserveLoaded(holder.Entity, cell, home); // ARC-MAGIC-5646: one the AI host's list does not hold (a follower outside the group) has the entry the vicinity gives it
+                loaded[holder.Entity] = entries.OfLoaded(holder.Entity, cell, home); // ARC-MAGIC-5646: one the record has not seen has the entry the vicinity gives it; a reading writes nothing
                 npcs.Add((holder.Entity, row.Key));
             }
         var listed = AreaCombatScan.Critters(npcs, new(checked((int)hero.X), checked((int)hero.Y)), entity => cells.TryGetValue(entity, out var cell) ? cell : null, entries);
         var created = Created(map, cells, group, ai, entries);
-        return created.Count == 0 ? listed : AreaCombatScan.Order([.. created, .. listed]);
+        return AreaCombatScan.Order([.. created, .. listed.Select(c => c.Combatant.Entity is { } entity && loaded.TryGetValue(entity, out var entered) ? c with { Entered = entered } : c)]);
     }
 
     // ARC-MAGIC-5586 (ledger TB13): the critters the session created that stand on the AI host's map, on their cells now, less the destroyed, the switched off and those of the party (the group's alone). They have no map
