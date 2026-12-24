@@ -8,7 +8,8 @@ namespace Arcanum.TerrainViewer;
 /// ARC-UI-1742: the auto-level scheme page of the character sheet in the original's look (<see cref="AreaCharacterSheetSchemesLayout"/>, ledger ALP1..ALP15):
 /// a control of 235 × 325 at the sheet's (503, 63), drawn in the page's own coordinates. Art 567, the critter's scheme name centred near the top in
 /// Flare12 blue, fifteen rows of scheme names in Flare12 white (blue under the pointer) and the scroll bar at the right: the up and down arrows (art
-/// 317, 318) and the thumb (arts 238, 787, 240, stretched to the bar's width). A row released over itself writes that scheme into the critter; the NPC
+/// 317, 318) and the thumb (arts 238, 787, 240, stretched to the bar's width). A row writes its scheme into the critter on the press, an arrow steps on the press and at each
+/// repeat while held, and a held track pages (ARC-UI-5598, ledger CHW29, ALP16); the NPC
 /// sheet (mode 2) hides the row buttons, so nothing answers there but the scroll bar. A button takes the pointer on its rectangle (PROJECT).
 /// </summary>
 public partial class AreaCharacterSheetSchemesView : Control
@@ -17,10 +18,18 @@ public partial class AreaCharacterSheetSchemesView : Control
     private AreaCharacterSheetFonts? _fonts;
     internal AreaSchemesPageView? _view;
     internal AreaSheetScrollBar? _bar;
-    internal int _scroll, _hoverRow = -1, _pressedRow = -1, _dragOffset;
-    private AreaSheetScrollBar.Part _hoverPart, _pressedPart;
+    internal int _scroll, _hoverRow = -1, _dragOffset;
+    private AreaSheetScrollBar.Part _hoverPart;
+    /// <summary>A push button of the page: a row (its index), or an arrow of the bar (row −1).</summary>
+    internal readonly record struct Hit(int Row, AreaSheetScrollBar.Part Arrow);
+    internal readonly AreaHeldPress<Hit> _press = new(_ => AreaPressKind.Push);
+    private readonly AreaScrollTrackHold _track = new();
+    private Vector2 _pointer;
 
-    /// <summary>A row released over itself: the scheme number it shows.</summary>
+    /// <summary>ARC-UI-5598: whether a held track pages back past the pointer and a held row sets its scheme at every repeat (the Original rules), read at each repeat. Null: no.</summary>
+    public Func<bool>? HeldListPressRepeats { get; set; }
+
+    /// <summary>A row pressed: the scheme number it shows.</summary>
     public event Action<int>? SchemeChosen;
     public event Action<int>? SoundRequested;
 
@@ -43,6 +52,7 @@ public partial class AreaCharacterSheetSchemesView : Control
         MouseFilter = MouseFilterEnum.Stop;
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
+        SetProcess(false);
         AreaArtTextDraw.Prepare(this);
         AddChild(_kitSheet);
     }
@@ -57,7 +67,8 @@ public partial class AreaCharacterSheetSchemesView : Control
     /// <summary>The tab's page shows (0x55AC4D): the scroll position is kept while the sheet stays open, as the exe's list offset is (reset at each open).</summary>
     public void ShowPage()
     {
-        (_hoverRow, _pressedRow, _hoverPart, _pressedPart) = (-1, -1, AreaSheetScrollBar.Part.None, AreaSheetScrollBar.Part.None);
+        (_hoverRow, _hoverPart) = (-1, AreaSheetScrollBar.Part.None);
+        LetGo();
         Visible = true;
         QueueRedraw();
     }
@@ -76,7 +87,8 @@ public partial class AreaCharacterSheetSchemesView : Control
 
     public void CloseView()
     {
-        (_view, _bar, _scroll, _hoverRow, _pressedRow, _hoverPart, _pressedPart, _dragOffset) = (null, null, 0, -1, -1, AreaSheetScrollBar.Part.None, AreaSheetScrollBar.Part.None, 0);
+        LetGo();
+        (_view, _bar, _scroll, _hoverRow, _hoverPart) = (null, null, 0, -1, AreaSheetScrollBar.Part.None);
         Visible = false;
     }
 
@@ -103,7 +115,7 @@ public partial class AreaCharacterSheetSchemesView : Control
     private int ArrowFrame(int art, AreaSheetScrollBar.Part part)
     {
         if (_bar is { Dragging: true }) return 0;
-        return AreaCharacterArtDraw.Frame(Frames(art), _pressedPart != AreaSheetScrollBar.Part.None, _pressedPart == part, _hoverPart == part);
+        return AreaCharacterArtDraw.Frame(Frames(art), _press.Held is not null, _press.Held?.Arrow == part, _hoverPart == part);
     }
 
     public override void _Draw()
@@ -150,11 +162,7 @@ public partial class AreaCharacterSheetSchemesView : Control
         // ARC-UI-4836 (as ARC-UI-4794): the release never comes after the window loses the focus; the press goes, nothing is activated and no sound plays.
         if (what == NotificationWMWindowFocusOut)
         {
-            var dragged = _bar is { Dragging: true };
-            if (dragged) { _bar!.EndDrag(); _dragOffset = 0; }
-            if (!dragged && _pressedPart == AreaSheetScrollBar.Part.None && _pressedRow < 0) return;
-            (_pressedPart, _pressedRow) = (AreaSheetScrollBar.Part.None, -1);
-            QueueRedraw();
+            LetGo();
             return;
         }
         if (what != NotificationMouseExit) return;
@@ -163,9 +171,61 @@ public partial class AreaCharacterSheetSchemesView : Control
         QueueRedraw();
     }
 
+    /// <summary>The press and a thumb drag end; nothing is activated and nothing sounds.</summary>
+    private void LetGo()
+    {
+        if (_bar is { Dragging: true } bar) { bar.EndDrag(); _dragOffset = 0; }
+        else if (!_press.Down) return;
+        _press.Drop();
+        QueueRedraw();
+    }
+
+    private Hit? HitAt(Vector2 at) => PartAt(at) is AreaSheetScrollBar.Part.Up or AreaSheetScrollBar.Part.Down
+        // ALP14: the arrows are hidden while the thumb is dragged.
+        ? _bar is { Dragging: true } ? null : new(-1, PartAt(at))
+        : RowAt(at) is var row and >= 0 ? new(row, AreaSheetScrollBar.Part.None) : null;
+
+    /// <summary>ARC-UI-5598: the polled mouse of a held button (ledger CHW29), once a frame while it is down.</summary>
+    public override void _Process(double delta)
+    {
+        // A release that never reached the view must not leave the list moving.
+        if (!AreaHeldButton.Down) LetGo();
+        PollHeld((long)Time.GetTicksMsec());
+    }
+
+    internal void PollHeld(long now)
+    {
+        // A hidden view gets no release: nothing is held in it any more.
+        if (!IsVisibleInTree()) LetGo();
+        // Steamwoven sets a scheme on the press alone: no repeat, and no thumb or track hold that strays onto a row, presses one.
+        var at = HitAt(_pointer);
+        if (at is { Row: >= 0 } && HeldListPressRepeats?.Invoke() != true) at = null;
+        var hit = _press.Poll(at, now, out var recorded);
+        if (recorded) Record(hit, first: false);
+        if (!_press.Down) SetProcess(false);
+    }
+
+    /// <summary>A press record: on an arrow a step with its sound, on a row its scheme (silent); the bar reads the record too, whatever is held.</summary>
+    private void Record(Hit? hit, bool first)
+    {
+        if (hit is { Row: < 0 } arrow)
+        {
+            SoundRequested?.Invoke(AreaCharacterSheetSchemesLayout.ArrowPressSound);
+            _bar?.PressArrow(arrow.Arrow == AreaSheetScrollBar.Part.Up);
+        }
+        else if (hit is { } row && _view is { } view && AreaCharacterSheetSchemesLayout.EntryAt(view, _scroll, row.Row) is { } entry) SchemeChosen?.Invoke(entry.Number);
+        if (_bar is { } bar && !bar.Dragging)
+        {
+            _track.Record(bar, (int)_pointer.X, (int)_pointer.Y, first, HeldListPressRepeats?.Invoke() == true);
+            _dragOffset = 0;
+        }
+        QueueRedraw();
+    }
+
     public override void _GuiInput(InputEvent input)
     {
         if (_bar is null) return;
+        if (input is InputEventMouse mouse) _pointer = mouse.Position;
         switch (input)
         {
             case InputEventMouseMotion motion:
@@ -199,44 +259,16 @@ public partial class AreaCharacterSheetSchemesView : Control
 
     private void OnButton(InputEventMouseButton button)
     {
-        var bar = _bar!;
-        var (x, y) = ((int)button.Position.X, (int)button.Position.Y);
+        var at = HitAt(button.Position);
         if (button.Pressed)
         {
-            var part = bar.PartAt(x, y);
-            switch (part)
-            {
-                case AreaSheetScrollBar.Part.Up or AreaSheetScrollBar.Part.Down:
-                    _pressedPart = part;
-                    SoundRequested?.Invoke(AreaCharacterSheetSchemesLayout.ArrowPressSound);
-                    break;
-                case AreaSheetScrollBar.Part.Thumb:
-                    bar.BeginDrag(y);
-                    _dragOffset = 0;
-                    break;
-                case AreaSheetScrollBar.Part.AboveThumb or AreaSheetScrollBar.Part.BelowThumb:
-                    bar.PressTrack(part == AreaSheetScrollBar.Part.AboveThumb);
-                    break;
-                default:
-                    _pressedRow = RowAt(button.Position);
-                    break;
-            }
+            // As the world's held press: an event with no button down behind it has no repeats.
+            SetProcess(AreaHeldButton.Down);
+            Record(_press.Press(at, (long)Time.GetTicksMsec()), first: true);
+            return;
         }
-        else
-        {
-            if (bar.Dragging) { bar.EndDrag(); _dragOffset = 0; }
-            var held = _pressedPart;
-            _pressedPart = AreaSheetScrollBar.Part.None;
-            if (held != AreaSheetScrollBar.Part.None && bar.PartAt(x, y) == held)
-            {
-                SoundRequested?.Invoke(AreaCharacterSheetSchemesLayout.ArrowReleaseSound);
-                bar.PressArrow(held == AreaSheetScrollBar.Part.Up);
-            }
-            var pressedRow = _pressedRow;
-            _pressedRow = -1;
-            if (pressedRow >= 0 && RowAt(button.Position) == pressedRow && _view is { } view
-                && AreaCharacterSheetSchemesLayout.EntryAt(view, _scroll, pressedRow) is { } entry) SchemeChosen?.Invoke(entry.Number);
-        }
+        if (_press.Release(at) is { Row: < 0 }) SoundRequested?.Invoke(AreaCharacterSheetSchemesLayout.ArrowReleaseSound);
+        LetGo();
         QueueRedraw();
     }
 }

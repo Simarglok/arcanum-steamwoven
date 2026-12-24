@@ -73,4 +73,18 @@ public sealed class AreaHeldPressTests
         Assert.IsNull(press.Poll(1, 5000));
         Assert.IsNull(press.Release(1));
     }
+
+    [TestMethod]
+    public void ADueRepeatIsReportedEvenWhenItPressesNothing()
+    {
+        var press = Make();
+        press.Press(1, 0);
+        Assert.IsNull(press.Poll(null, 250, out var recorded));
+        Assert.IsFalse(recorded);
+        Assert.IsNull(press.Poll(null, 251, out recorded));
+        Assert.IsTrue(recorded, "a held arrow off its place: the raw record still reaches the scroll bar's track");
+        press.Release(null);
+        Assert.IsNull(press.Poll(1, 9000, out recorded));
+        Assert.IsFalse(recorded);
+    }
 }

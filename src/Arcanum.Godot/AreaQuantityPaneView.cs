@@ -10,7 +10,8 @@ public sealed record AreaQuantityPaneLook(Texture2D? Background, IReadOnlyList<T
 /// <summary>
 /// ARC-UI-1884: the original's quantity pane (bar mode 9, ledger QW3, QW3a) drawn in the bottom strip over the message window: art 298, the five push buttons
 /// (All, up, down, Accept, Cancel; the bar's buttons: down while held over them, lit under the pointer), the kind's icon at (269, 534) and the count in six
-/// digits of the roller font (art 25) from (404, 545). It raises what the pointer does on the buttons; the app decides (a release over a button acts).
+/// digits of the roller font (art 25) from (404, 545). It raises what the pointer does on the buttons; the app decides (up and down act on
+/// the press and at each repeat while held, ARC-UI-5598, the rest on a release over the button).
 /// </summary>
 public partial class AreaQuantityPaneView : Control
 {
@@ -19,9 +20,12 @@ public partial class AreaQuantityPaneView : Control
     internal readonly TextureRect[] _buttons = new TextureRect[QuantityPaneRules.Buttons.Count];
     private AreaQuantityPaneLook? _look;
     internal int _value;
-    private int? _held, _hovered;
+    private int? _hovered;
+    // ARC-UI-5598 (ledger CHW29): the five are push buttons of one layer; the pointer in the pane's own coordinates.
+    internal readonly AreaHeldPress<int> _press = new(_ => AreaPressKind.Push);
+    private Vector2 _pointer;
 
-    /// <summary>A left press on button <c>n</c> (the index of <see cref="QuantityPaneRules.Buttons"/>), and its release (over the button or not).</summary>
+    /// <summary>A left press on a button of <see cref="QuantityPaneRules.Buttons"/>, again at each repeat while it is held, and the release of the held one (over the button or not).</summary>
     public event Action<QuantityPaneAction>? ButtonPressed;
     public event Action<QuantityPaneAction, bool>? ButtonReleased;
 
@@ -48,10 +52,12 @@ public partial class AreaQuantityPaneView : Control
     public override void _Ready()
     {
         Name = "QuantityPane";
+        SetProcess(false);
         MouseFilter = MouseFilterEnum.Ignore;
         Size = new Vector2(AreaGameBarLayout.ScreenWidth, AreaGameBarLayout.BottomHeight);
         // The background takes the clicks over the pane, so the message window under it does not scroll its entries.
         _background = new TextureRect { Name = "Background", Position = Local(QuantityPaneRules.BackgroundX, QuantityPaneRules.BackgroundY), MouseFilter = MouseFilterEnum.Stop };
+        _background.GuiInput += input => PaneInput(_background, input);
         AddChild(_background);
         _icon = new TextureRect { Name = "Icon", Position = Local(QuantityPaneRules.IconX, QuantityPaneRules.IconY), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_icon);
@@ -63,7 +69,7 @@ public partial class AreaQuantityPaneView : Control
             var button = QuantityPaneRules.Buttons[b];
             var rect = new TextureRect { Name = "Quantity" + button.Action, Position = Local(button.X, button.Y), MouseFilter = MouseFilterEnum.Stop, Visible = false };
             var index = b;
-            rect.GuiInput += input => ButtonInput(rect, input, index);
+            rect.GuiInput += input => PaneInput(rect, input);
             rect.MouseEntered += () => { _hovered = index; Render(); };
             rect.MouseExited += () => { if (_hovered == index) _hovered = null; Render(); };
             AddChild(rect);
@@ -71,39 +77,70 @@ public partial class AreaQuantityPaneView : Control
         }
         AddChild(_rings);
         // Hidden mid-press (the bars went away): no release reaches the view, so the press and the hover are forgotten.
-        VisibilityChanged += () => { if (!Visible) { _held = null; _hovered = null; Render(); } };
+        VisibilityChanged += () => { if (!Visible) { _press.Drop(); _hovered = null; Render(); } };
         Render();
     }
 
     /// <summary>The strip is the bottom one (origin 0, 441): screen coordinates become the strip's own.</summary>
     private static Vector2 Local(int x, int y) => new(x, y - AreaGameBarLayout.BottomTop);
 
-    private void ButtonInput(Control rect, InputEvent input, int button)
+    /// <summary>The button at a point of the pane.</summary>
+    private int? ButtonAt(Vector2 at)
     {
+        for (var b = 0; b < _buttons.Length; b++) if (_buttons[b].Visible && _buttons[b].GetRect().HasPoint(at)) return b;
+        return null;
+    }
+
+    // Godot sends the moves and the release to the control that took the press.
+    private void PaneInput(Control rect, InputEvent input)
+    {
+        if (input is InputEventMouse mouse) _pointer = rect.Position + mouse.Position;
         if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left } click) return;
         rect.AcceptEvent();
-        var action = QuantityPaneRules.Buttons[button].Action;
+        var at = ButtonAt(_pointer);
         if (click.Pressed)
         {
-            _held = button;
-            Render();
-            ButtonPressed?.Invoke(action);
+            // As the world's held press: an event with no button down behind it has no repeats.
+            SetProcess(AreaHeldButton.Down);
+            if (_press.Press(at, (long)Time.GetTicksMsec()) is { } button) PressOn(button);
             return;
         }
-        // Godot sends the release to the control that took the press; it is over the button when it lands inside it.
-        var over = _held == button && new Rect2(Vector2.Zero, rect.Size).HasPoint(click.Position);
-        _held = null;
+        var held = _press.Held;
+        var over = _press.Release(at) is not null;
         Render();
-        ButtonReleased?.Invoke(action, over);
+        if (held is { } let) ButtonReleased?.Invoke(QuantityPaneRules.Buttons[let].Action, over);
+    }
+
+    private void PressOn(int button)
+    {
+        Render();
+        ButtonPressed?.Invoke(QuantityPaneRules.Buttons[button].Action);
+    }
+
+    /// <summary>ARC-UI-5598: the polled mouse of a held button (ledger CHW29), once a frame while it is down.</summary>
+    public override void _Process(double delta)
+    {
+        // A release that never reached the pane must not leave the count running.
+        if (!AreaHeldButton.Down) { _press.Drop(); Render(); }
+        PollHeld((long)Time.GetTicksMsec());
+    }
+
+    internal void PollHeld(long now)
+    {
+        // A hidden pane gets no release: nothing is held in it any more.
+        if (!IsVisibleInTree()) _press.Drop();
+        if (_press.Poll(ButtonAt(_pointer), now) is { } button) PressOn(button);
+        if (!_press.Down) SetProcess(false);
     }
 
     /// <summary>ARC-UI-4794 (as ARC-UI-3690): a window that loses the focus during a press gets no release through <c>gui_input</c>, so the press is let go here, over nothing: nothing is activated and no sound plays.</summary>
     public override void _Notification(int what)
     {
-        if (what != NotificationWMWindowFocusOut || _held is not { } button) return;
-        _held = null;
+        if (what != NotificationWMWindowFocusOut || !_press.Down) return;
+        var held = _press.Held;
+        _press.Drop();
         Render();
-        ButtonReleased?.Invoke(QuantityPaneRules.Buttons[button].Action, false);
+        if (held is { } button) ButtonReleased?.Invoke(QuantityPaneRules.Buttons[button].Action, false);
     }
 
     /// <summary>Draws <paramref name="look"/>.</summary>
@@ -145,7 +182,7 @@ public partial class AreaQuantityPaneView : Control
     {
         rect.Visible = frames is { Length: > 0 };
         if (frames is not { Length: > 0 }) return 0;
-        var held = _held == button;
+        var held = _press.Held == button;
         var hovered = _hovered == button;
         var look = held && hovered ? AreaBarButtonLook.Down : hovered && !held ? AreaBarButtonLook.Hovered : AreaBarButtonLook.Idle;
         var frame = AreaGameBarLayout.Frame(look, frames.Length);
