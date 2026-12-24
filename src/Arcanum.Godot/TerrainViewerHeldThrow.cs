@@ -175,24 +175,22 @@ public partial class TerrainViewerApp
         if (_areaSession!.QueryHeroLife() is not { Status.IsActive: true }) { PutBackGameCursorItem("the hero cannot act"); return; }
         // ARC-COMBAT-1943 (0x54ED30): a polymorphed hero's press with an item on the cursor is refused silently (the item stays held).
         if (HeroClickRules.ThrowRefused(HeroClickSpells().Polymorphed)) return;
-        CellCoord tile;
-        AreaObjectKey? pressed = null;
-        if (AreaObjectAtScreen(screen) is { } key && _readyArea?.Snapshot.Objects.FirstOrDefault(row => row.Key == key) is { } row
-            && (AreaHeldThrowPress.AimsAtLiveCell(row.Type, IsAreaCompanion(row.Key), row.WorldX is not null && row.WorldY is not null) ? NpcCell(row) : LiveCell(_areaSession, row)) is { } at)
-        {
-            tile = at;
+        if (HeldThrowPressAt(screen, grid) is { } press) ThrowGameCursorItem(press.Tile, press.Pressed);
+    }
+
+    /// <summary>What a press at the screen point throws at (TT2, TT6): the tile of the object under the pointer, named unless it is a wall, else the pointed tile; null off the chart.</summary>
+    private protected (CellCoord Tile, AreaObjectKey? Pressed)? HeldThrowPressAt(Vector2 screen, AreaGridSession grid)
+    {
+        // ARC-MAGIC-5630: a critter the session created has no row in the map's snapshot; the projectile rules find it by its key.
+        if (AreaObjectAtScreen(screen) is { } key && Flights.PressedRow(_areaSession!, key) is { } row
+            && (AreaHeldThrowPress.AimsAtLiveCell(row.Type, IsAreaCompanion(row.Key), row.WorldX is not null && row.WorldY is not null) ? NpcCell(row) : LiveCell(_areaSession!, row)) is { } at)
             // TT6 (ARC-COMBAT-2425): the press on an object stores the object as the throw goal's target. ARC-SCRIPT-4483 (IAT42): every pressed object but a wall is an
             // object press (a door or scenery too), so a lift that left the hero down puts nothing back; only a critter is struck (AreaProjectileFlights.HeroThrowStruck reads its type).
-            if (AreaHeldThrowPress.NamesObject(row.Type)) pressed = key;
-        }
-        else
-        {
-            var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
-            if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell) return;
-            var world = grid.Chart.ToWorld(cell);
-            tile = new(checked((int)world.X), checked((int)world.Y));
-        }
-        ThrowGameCursorItem(tile, pressed);
+            return (at, AreaHeldThrowPress.NamesObject(row.Type) ? key : null);
+        var chart = _canvas!.GetGlobalTransformWithCanvas().AffineInverse() * screen;
+        if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell) return null;
+        var world = grid.Chart.ToWorld(cell);
+        return (new(checked((int)world.X), checked((int)world.Y)), null);
     }
 
     /// <summary>
