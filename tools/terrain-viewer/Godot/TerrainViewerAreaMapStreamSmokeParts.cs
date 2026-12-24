@@ -276,7 +276,7 @@ public partial class ViewerToolsApp
             var lasting = await BeginLastingEyeCandyAsync("roundtrip", npc: true);
             // ARC-RENDER-036: a window without a usable exit to another map (the generated wilderness) has no round trip.
             if (await UseMapExitAsync(site => site.DestinationRuntime != homeRuntime) is not { } there)
-            { GD.Print($"ARC-RENDER-024 native-smoke round-trip NONE map={home} objects={_mapTransfers?.Triggers.Count ?? -1} (no usable exit to another map in the window)"); return; }
+            { SkipLastingRoundTrip(lasting); GD.Print($"ARC-RENDER-024 native-smoke round-trip NONE map={home} objects={_mapTransfers?.Triggers.Count ?? -1} (no usable exit to another map in the window)"); return; }
             Require(_mapWindowCentre is null && SameMapName(_readyMapName, there.To), $"NOT_ARRIVED {_readyMapName}");
             await ArrivedLastingEyeCandyAsync(lasting, "out");
             var back = await UseMapExitAsync(site => site.DestinationRuntime == homeRuntime) ?? throw new InvalidOperationException("AREA_ROUND_TRIP_NO_EXIT_BACK");

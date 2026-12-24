@@ -42,10 +42,12 @@ public partial class ViewerToolsApp
             if (npc)
             {
                 var here = HeroWorldCell()!.Value;
-                foreach (var row in _readyArea!.Snapshot.Objects.Where(o => o.Type == 16 && o.WorldX is not null && o.WorldY is not null)
-                             .OrderBy(o => Math.Max(Math.Abs(o.WorldX!.Value - here.X), Math.Abs(o.WorldY!.Value - here.Y))).Take(8))
+                var npcs = _readyArea!.Snapshot.Objects.Where(o => o.Type == 16 && o.WorldX is not null && o.WorldY is not null).ToArray();
+                foreach (var row in npcs.OrderBy(o => Math.Max(Math.Abs(o.WorldX!.Value - here.X), Math.Abs(o.WorldY!.Value - here.Y))).Take(8))
                     if (_spellCastMap!.IdOf(row.Key) is { } id && await LastingCastAsync(spell, entry, id) is { } left) { other = (id, left.Handle); break; }
-                LastingRequire(other is not null, "a spell lasts on an NPC near the hero");
+                // ARC-DEV-5617: only a window without a single NPC (the generated wilderness) leaves the NPC's part out, by name; where one stands, none that takes the spell is a failure.
+                LastingRequire(other is not null || npcs.Length == 0, "a spell lasts on an NPC near the hero");
+                if (npcs.Length == 0) GD.Print($"ARC-MAGIC-5467 lasting-eye-candy SKIPPED part=npc-left-behind stage={stage} map={_readyMapName} (no NPC in the window)");
             }
             _eyeCandySoundsForSelfTest.Clear();
             var lasting = new LastingEyeCandy(stage, spell, hero.Run, hero.Handle, entry, other?.Id, other?.Handle);
@@ -138,7 +140,15 @@ public partial class ViewerToolsApp
     {
         if (lasting is null) return;
         LastingEnd(lasting);
-        GD.Print("ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=roundtrip" + $" spell={lasting.Spell} npc={lasting.Npc} frames={lasting.Frames}");
+        GD.Print("ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=roundtrip" + $" spell={lasting.Spell} npc={lasting.Npc ?? "none"} frames={lasting.Frames}");
+    }
+
+    // ARC-DEV-5617: the window has no exit to another map, so the spell ends here (it stays on no later stage) and the arrivals are reported as not checked.
+    private void SkipLastingRoundTrip(LastingEyeCandy? lasting)
+    {
+        if (lasting is null) return;
+        LastingEnd(lasting);
+        GD.Print($"ARC-MAGIC-5467 lasting-eye-candy SKIPPED part=map-change stage={lasting.Stage} map={_readyMapName} (no usable exit to another map in the window)");
     }
 
     private void LastingEnd(LastingEyeCandy lasting)
