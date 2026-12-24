@@ -638,10 +638,14 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
                 if (row.Type is not (15 or 16) || row.WorldX is null || row.WorldY is null || live.IsCompanion(row.Key) || live.NpcCell(row) != tile) continue;
                 if (!live.CritterDead(owner, map, row)) yield return Same(row);
             }
+            // ARC-MAGIC-5585 (PF6, 0x4407C0): the tile's list asks no test for created objects, so a critter the session created is on it like a map NPC; it has no map row, the line of fire knows where it stands.
+            foreach (var made in lineMap.LivingCreatedCritters(tile))
+                if (!live.IsCompanion(made.Key)) yield return Same(made);
         }
 
-        // The rules compare objects by identity: the shot's target is the same object wherever its row comes from.
-        private AreaObjectRecord Same(AreaObjectRecord row) => row.Key == projectile.Target.Key ? projectile.Target : row;
+        // The rules compare objects by identity: the shot's target and its attacker are the same objects wherever their rows come from.
+        private AreaObjectRecord Same(AreaObjectRecord row) => row.Key == projectile.Target.Key ? projectile.Target
+            : (projectile.Thrower ?? projectile.Shooter) is { } attacker && row.Key == attacker.Key ? attacker : row;
 
         public AreaObjectRecord? Obstruction(CellCoord from, int rotation) =>
             LineOfFireRules.StepCost(from, rotation, false, lineMap, owner.Rules.Combat, portalsBlock: true).Blocker;
