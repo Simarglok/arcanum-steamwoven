@@ -60,10 +60,33 @@ public sealed class DiagnosticGridActor
         ? RenderState(state) with { Facing = pose.Octant, Action = pose.Action }
         : TurnedFacing is { } turned && state.Phase == MovementPhase.Settled && state.Facing == turned.From
             ? RenderState(state) with { Facing = turned.Octant } : RenderState(state);
+    /// <summary>ARC-RENDER-5593 (0x42FA50, ledger WO9): the pixel offset the hero stands at inside its tile (object fields 3 and 4 of any critter): what a knockback cut half way left. As a companion's
+    /// (<see cref="AreaCompanion.Rest"/>) it is carried whole over the straight steps of the next walk and dropped at its first turn, by an action's end node or by a relocation. The drawn placement has it, the camera's
+    /// anchor does not (the original centres the view by the tile, 0x4B8CE0).</summary>
+    public (int X, int Y) Rest { get; private set; }
+    private NeighborDirection? _restWalk;
+
+    /// <summary>ARC-RENDER-5593: writes the pixel offset 0, 0.</summary>
+    public void Centre() { Rest = (0, 0); _restWalk = null; }
+
+    /// <summary>ARC-RENDER-5593: a push of the actor was cut half way: <paramref name="offset"/> is added to its pixel offset.</summary>
+    public void LeaveOffCentre((int X, int Y) offset) { Rest = (Rest.X + offset.X, Rest.Y + offset.Y); _restWalk = null; }
+
+    // WO3: a step in another direction than the walk's last one starts from the tile's centre. The walk's end is the end node of its run (AreaHeroRunsHost), since the grid can settle between two steps of a walk.
+    private void ObserveWalk(MovementResult movement)
+    {
+        if (Rest == (0, 0)) return;
+        foreach (var item in movement.Events)
+        {
+            if (item.Kind != MovementEventKind.StepStarted) continue;
+            if (_restWalk is { } before && before != item.Key.Direction) { Centre(); return; }
+            _restWalk = item.Key.Direction;
+        }
+    }
     public void Configure(CardinalTraversalSnapshot snapshot, SimulationTime time, StepDuration? duration = null, MovementLimits? limits = null)
     {
         var session = new DiagnosticGridSession(snapshot, time, duration, limits);
-        Session = session; AttackPose = null; DownPose = null; TurnedFacing = null; _timeline = Timeline(ActorDiagnosticAction.Idle);
+        Session = session; AttackPose = null; DownPose = null; TurnedFacing = null; Centre(); _timeline = Timeline(ActorDiagnosticAction.Idle);
     }
     /// <summary>ARC-WORLD-016: the live actor overlay every AREA session this actor configures admits its steps against.</summary>
     public Func<AreaOccupancy?>? AreaOccupancy { get; set; }
@@ -89,16 +112,18 @@ public sealed class DiagnosticGridActor
         AreaChart? chart = null, CellCoord? start = null, NeighborDirection facing = NeighborDirection.XPlus)
     {
         var session = new AreaGridSession(snapshot, time, duration, limits, chart, start, facing) { Occupancy = AreaOccupancy, KnownTraps = AreaKnownTraps, CrittersPass = AreaCrittersPass, StepPassesCritters = AreaStepPassesCritters, StepPassesPieces = AreaStepPassesPieces, Dead = AreaDead, Timing = duration is null ? AreaGaitTiming : null, Gait = AreaGait, Pace = AreaPace, StepCharge = AreaStepCharge };
-        Session = session; AttackPose = null; DownPose = null; TurnedFacing = null; _timeline = Timeline(ActorDiagnosticAction.Idle);
+        Session = session; AttackPose = null; DownPose = null; TurnedFacing = null; Centre(); _timeline = Timeline(ActorDiagnosticAction.Idle);
     }
-    public void DisposeSession() { Session = null; AttackPose = null; DownPose = null; TurnedFacing = null; _timeline = Timeline(ActorDiagnosticAction.Idle); }
+    public void DisposeSession() { Session = null; AttackPose = null; DownPose = null; TurnedFacing = null; Centre(); _timeline = Timeline(ActorDiagnosticAction.Idle); }
 
     /// <summary>ARC-DEV-287: puts an AREA actor on <paramref name="cell"/> at once (<see cref="AreaGridSession.Relocate"/>: a pushed hero) and restarts its drawn action on idle, since a step under way was dropped without an
     /// action-change event; a pose (fall, attack) and a turn in place stay (the advance drops the turn once the cell is not the one it was made on). False when the session is not an AREA grid or refuses the cell.</summary>
-    public bool Relocate(CellCoord cell, NeighborDirection? facing = null)
+    /// <param name="keepOffset">ARC-RENDER-5593: a push's step keeps the pixel offset (WO9); any other relocation writes 0, 0 (WO4).</param>
+    public bool Relocate(CellCoord cell, NeighborDirection? facing = null, bool keepOffset = false)
     {
         if (Session is not AreaGridSession area || !area.Relocate(cell, facing)) return false;
         if (facing is not null) TurnedFacing = null;
+        if (!keepOffset) Centre();
         _timeline = Timeline(ActorDiagnosticAction.Idle);
         return true;
     }
@@ -107,7 +132,7 @@ public sealed class DiagnosticGridActor
     public GridAdvance? StepAtOnce(CellCoord cell)
     {
         if (Session is not AreaGridSession area || area.StepAtOnce(cell) is not { } stepped) return null;
-        TurnedFacing = null;
+        TurnedFacing = null; Centre();
         _timeline = Timeline(ActorDiagnosticAction.Idle);
         return stepped;
     }
@@ -143,14 +168,17 @@ public sealed class DiagnosticGridActor
             validateSelection?.Invoke(Drawn(Placement(session, state, trial.CurrentFrame)));
         });
         if (result.Movement.Status == MovementStatus.Completed) _timeline = trial;
+        ObserveWalk(result.Movement);
         // ARC-MAGIC-018: a turn in place lasts until the actor moves.
         if (session.State.Phase != MovementPhase.Settled || session.State.CommittedCell != previous.CommittedCell) TurnedFacing = null;
         return result;
     }
     public ActorDiagnosticPlacementInput Placement() => Session is AreaGridSession area
-        ? DiagnosticActorMotion.ToPlacement(Render(area.State), CurrentFrame, area.Chart.MinimumCell, area.Chart.MaximumCell, (area.State.CommittedCell.X, area.State.CommittedCell.Y))
-            with { CameraOriginX = AreaGridSession.LocationOriginX, CameraOriginY = AreaGridSession.LocationOriginY }
+        ? OffCentre(DiagnosticActorMotion.ToPlacement(Render(area.State), CurrentFrame, area.Chart.MinimumCell, area.Chart.MaximumCell, (area.State.CommittedCell.X, area.State.CommittedCell.Y))
+            with { CameraOriginX = AreaGridSession.LocationOriginX, CameraOriginY = AreaGridSession.LocationOriginY })
         : Drawn(Placement(Session!, Session!.State, CurrentFrame));
+    private ActorDiagnosticPlacementInput OffCentre(ActorDiagnosticPlacementInput placement) => Rest == (0, 0) ? placement
+        : placement with { InstanceOffsetX = placement.InstanceOffsetX + Rest.X, InstanceOffsetY = placement.InstanceOffsetY + Rest.Y };
     /// <summary>The continuous foot point the camera follows: the projected position plus the drawn anchor offset,
     /// <c>(40,20)</c> on the AREA chart (the diamond centre, ARC-RENDER-011) and <c>(0,20)</c> in WORLD.</summary>
     public Vec2 FootAnchor => DiagnosticActorMotion.Project(State.Position)

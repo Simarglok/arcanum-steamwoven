@@ -208,7 +208,7 @@ public partial class TerrainViewerApp
             SectorsTouched = area.Snapshot.Window is not null ? RequestSectorChart : null,
             // ARC-AI-1605 (AW18, VBG9): the hero's and a companion's sight and sound lines start at the rest of the step they are walking (their anchor's offset inside the committed cell).
             ObserverStep = id => id == Arcanum.Simulation.Ai.AiSchedulerRules.Pc
-                ? _worldActor.Session is AreaGridSession walker ? AreaCritterLights.StepOffset(walker.State.Anchor.U, walker.State.Anchor.V, walker.State.CommittedCell) : null
+                ? _worldActor.Session is AreaGridSession walker ? HeroSightOffset(walker) : null
                 : _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == id) is { } follower
                     ? AreaCompanionGroup.OffsetOf(follower) : null,
             // ARC-SCRIPT-1773 (CS5): obj can see obj with the hero as the observer reads the hero's drawn facing (the octant of the object rotation, as the knockback host reads it).
