@@ -119,14 +119,8 @@ class DomeTest(unittest.TestCase):
         self.assertEqual(relief.pixel(3, 3), (120, 0, 0, 255))
         self.assertTrue(any(relief.data[i * 4 + 3] > 0 for i in range(64) if i != 3 * 8 + 3))   # the relief round it
         self.assertEqual(relief.pixel(1, 1), (0, 0, 0, 255))   # the black edge of the slot, up and left
-
-    def test_the_slot_is_the_dark_cells_joined_to_the_sign(self):
-        frame = self.frame()
-        for x, y in ((12, 13), (11, 13), (13, 12), (9, 9)):
-            frame.data[(y * 29 + x) * 4:(y * 29 + x) * 4 + 3] = bytes((7, 6, 0))
-        sign = sk.symbol_cells(frame)
-        slot = [i for i, held in enumerate(sk.slot_cells(frame, sign)) if held and not sign[i]]
-        self.assertEqual(slot, [12 * 29 + 13, 13 * 29 + 11, 13 * 29 + 12])   # the one at 9, 9 stands alone
+        self.assertEqual(relief.pixel(3, 1)[3], 0)   # along the diagonal only
+        self.assertEqual(sk.with_relief(clean, straight=True).pixel(3, 1), (0, 0, 0, 255))
 
     def test_squared_cuts_the_sign_along_its_cells(self):
         frame = flat_frame(3, 3, (100, 0, 0))

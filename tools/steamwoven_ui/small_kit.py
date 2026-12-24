@@ -336,7 +336,6 @@ DOME_FACE_RADIUS = 68.4                # px of the face's master (138 px)
 DOME_LIP = 0.25                        # units the face reaches under the ring's lip
 DOME_GRID = 4                          # samples of a master pixel, each way
 SQUARE_SIGNS = ("skiladdbut", "skilminusbut")     # signs of straight bars, cut along their cells (`squared`); an arrow keeps rule E's smooth slopes
-SLOT_DARK = 9                          # no channel of a slot cell is lighter
 SYMBOL_IDLE_GAIN = 1.2                 # ARC-UI-5666 (owner 2026-12-24): the resting sign a little lighter than the original's cells, still well under the hover's
 DOME_ARC_GAIN = 1.9                    # the face's bright arc above the dome's own tone (`DOME_TONE`, luma), stronger: the original's arc is near white
 DOME_TONE = 38.0
@@ -479,7 +478,7 @@ def inpaint(frame: Image, hole: list[bool]) -> Image:
 
 
 RELIEF_SHIFT = 2.0    # px: the light edge of the symbol's slot, down and to the right
-RELIEF_EDGE = 4       # px: the black edge of the slot, up and to the left (one cell of the original, 3.5 px), hard as in the original
+RELIEF_EDGE = 5       # px: the black edge of the slot, up and to the left, hard as in the original (1.4 cells: the black covers as much as the original's one to two cells; its staircase drawn as it is made the plus look like a 4)
 RELIEF_BLUR = 1       # box-blur radius (twice) in px
 
 
@@ -517,12 +516,13 @@ def only_symbol(glyph: Image) -> Image:
     return out
 
 
-def with_relief(glyph: Image, slot: list[float] | None = None) -> Image:
-    """The symbol in its slot: a hard black edge at the upper left (ARC-UI-5666: a soft one left the sign looking printed on the dome) and a faint soft light edge at the lower right. The black is `slot` (alpha, 0..1), or the
-    symbol drawn out one cell along the diagonal."""
+def with_relief(glyph: Image, straight: bool = False) -> Image:
+    """The symbol in its slot: a hard black edge at the upper left (ARC-UI-5666: a soft one left the sign looking printed on the dome) and a faint soft light edge at the lower right. The black is the symbol
+    drawn out by `RELIEF_EDGE`: along the diagonal, or, for a sign of `straight` bars, up and left as well, so that its corners stay square."""
     w, h = glyph.w, glyph.h
     plane = [glyph.data[i * 4 + 3] / 255.0 for i in range(w * h)]
-    black = slot or [max(plane[(y + k) * w + x + k] for k in range(min(RELIEF_EDGE + 1, h - y, w - x))) for y in range(h) for x in range(w)]
+    steps = [(i, k) for i in range(RELIEF_EDGE + 1) for k in range(RELIEF_EDGE + 1) if straight or i == k]
+    black = [max(plane[(y + k) * w + x + i] for i, k in steps if x + i < w and y + k < h) for y in range(h) for x in range(w)]
     out = Image.blank(w, h)
     for colour, soft, strength in (((150, 145, 90), blurred(plane, w, h, RELIEF_BLUR, (RELIEF_SHIFT, RELIEF_SHIFT)), 0.30), ((0, 0, 0), black, RELIEF_DARK)):
         layer = Image.blank(w, h)
@@ -531,20 +531,6 @@ def with_relief(glyph: Image, slot: list[float] | None = None) -> Image:
         over(out, layer, 0, 0)
     over(out, glyph, 0, 0)
     return out
-
-
-def slot_cells(frame: Image, sign: list[bool]) -> list[bool]:
-    """The sign and the black cells of its slot: the dark cells joined to it, side by side."""
-    w = frame.w
-    cells = list(sign)
-    todo = [i for i, held in enumerate(sign) if held]
-    while todo:
-        i = todo.pop()
-        for j in (i - 1, i + 1, i - w, i + w):
-            if 0 <= j < len(cells) and not cells[j] and frame.data[j * 4 + 3] > 0 and dome_radius(j % w, j // w, w, frame.h) < DOME_FLAT and max(frame.data[j * 4:j * 4 + 3]) <= SLOT_DARK:
-                cells[j] = True
-                todo.append(j)
-    return cells
 
 
 def squared(image: Image, frame: Image, cells: list[bool]) -> Image:
@@ -608,9 +594,8 @@ def dome_parts(local: Path, frames: Path, group: list[Small]) -> dict[str, Image
             layer = near_cells(only_symbol(button_kit.render_crisp(frame, inpaint(frame, cells), False, pixels=b.master, owned_cell=own, silhouette_mask=cells)), cells, b.units)
             return squared(layer, frame, cells) if b.name in SQUARE_SIGNS else layer
 
-        slot = [a / 255.0 for a in squared(Image.blank(*b.master), idle, slot_cells(idle, sign)).data[3::4]] if b.name in SQUARE_SIGNS else None
         parts[f"plate.{b.name}"] = plate
-        parts[f"glyph.{b.name}"] = with_relief(lighter(drawn(idle, sign), SYMBOL_IDLE_GAIN), slot)
+        parts[f"glyph.{b.name}"] = with_relief(lighter(drawn(idle, sign), SYMBOL_IDLE_GAIN), b.name in SQUARE_SIGNS)
         parts[f"plate.{b.name}_hover"] = drawn(hover, sign)
         lit = Image(dark.w, dark.h, bytearray(dark.data))
         sunk = [i >= idle.w and sign[i - idle.w] for i in range(idle.w * idle.h)]   # the original's pressed sign stands one cell lower
