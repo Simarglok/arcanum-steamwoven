@@ -54,11 +54,17 @@ public sealed record InterfaceRuleProfile
     /// </summary>
     public bool HotkeyLampNeverLit { get; init; }
 
+    /// <summary>
+    /// ARC-MAGIC-5564, ledger SPM6: the original says nothing when it refuses the player's cast for too few action points in a turn-based round.
+    /// Steamwoven posts one line to the message window (a Steamwoven addition, owner decision 2026-12-24); Original keeps the silence.
+    /// </summary>
+    public bool CastActionPointRefusalSilent { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly InterfaceRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true };
+    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<InterfaceRuleProfile> All { get; } = new[] { Steamwoven, Original };

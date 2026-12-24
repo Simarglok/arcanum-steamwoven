@@ -150,7 +150,8 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>ARC-UI-3364: the variant "sheetcycle" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS): both arrows of a follower's sheet at each size of ARC_STEAMWOVEN_SIZES, in the three looks and states of
-    /// <see cref="CaptureBigButtonStatesAsync"/> ("now": the sheet without arrows) and the whole window, with ARC_STEAMWOVEN_BIGBUTTONS=1 and ARC_AREA_BAR_CAPTURE.</summary>
+    /// <see cref="CaptureBigButtonStatesAsync"/> ("now": the sheet without arrows) and the whole window, with ARC_STEAMWOVEN_BIGBUTTONS=1 and ARC_AREA_BAR_CAPTURE.
+    /// ARC-UI-5500: then the eight plain domes of its skills page (<c>sheetdome-row0-minus</c> and so on).</summary>
     private async Task CaptureSheetCycleLooksAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)
     {
         require(BigButtonsOn && _areaSession is not null, "the variant sheetcycle needs ARC_STEAMWOVEN_BIGBUTTONS=1 and a session");
@@ -188,6 +189,17 @@ public partial class ViewerToolsApp
                     await CaptureBigButtonStatesAsync($"kit-{size.X}x{size.Y}", size, panel, target, frames, require, whole: !next);
                     view.CycleShown = true;
                 }
+                // ARC-UI-5500: the plain domes in the places of the absent + and − ("now": the black sockets of the kit's page sheet), every row at rest; the whole window in the first one's look.
+                view.CycleShown = joined.Count > 1; view.Place(); view.QueueRedraw();
+                foreach (var row in Enumerable.Range(0, AreaCharacterSheetPagesLayout.GroupRows))
+                    foreach (var plus in new[] { false, true })
+                    {
+                        var (x, y) = plus ? AreaCharacterSheetPagesLayout.SkillPlus(row) : AreaCharacterSheetPagesLayout.SkillMinus(row);
+                        var pages = view.Pages;
+                        var target = new BigButtonTarget("sheetdome", $"row{row}-{(plus ? "plus" : "minus")}", AreaCharacterSheetPagesLayout.SkillsBackgroundArt, new Rect2(x, y, 29, 30), point => pages.GetGlobalTransformWithCanvas() * point, _ => { }, (_, _) => { }, pages.QueueRedraw);
+                        await CaptureBigButtonStatesAsync($"kit-{size.X}x{size.Y}", size, panel, target, frames, require, ["idle"], whole: row == 0 && !plus);
+                        require(pages._round._shown.Count(art => art == AreaCharacterSheetPagesLayout.SkillsBackgroundArt) == 8, "the read-only skills page has its eight plain domes");
+                    }
                 EndSheet();
                 await frames(2);
             }

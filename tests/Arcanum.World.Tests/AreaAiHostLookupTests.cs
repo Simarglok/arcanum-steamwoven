@@ -43,7 +43,7 @@ public sealed class AreaAiHostLookupTests
         return (walls, AreaPortals.Of(new(AreaAiRouteTests.Map), portals));
     }
 
-    private static (AreaCompanionGroup Group, GameSessionOwner Session) Group()
+    internal static (AreaCompanionGroup Group, GameSessionOwner Session) Group()
     {
         using var source = new AreaOwnerFixture(motionBodies: true);
         var area = source.Owner.LoadStrict();
