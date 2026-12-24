@@ -234,7 +234,7 @@ public partial class ViewerToolsApp
                 // ARC-RENDER-024: last on a window map, as the window it ends on holds no exit to use afterwards.
                 if (_readyMapName is not null && Stage("stream")) await RunAreaMapStreamSmokeAsync();
                 // ARC-COMBAT-024: only when named, a window published while the hero is dead (last: the hero stays dead).
-                if (_readyMapName is not null && only?.Contains("dead-window") == true) await RunAreaDeadHeroWindowSmokeAsync();
+                if (_readyMapName is not null && only?.Contains("dead-window") == true) { await ReturnToSmokeBaselineWindowAsync("dead-window"); await RunAreaDeadHeroWindowSmokeAsync(); }
                 // ARC-WORLD-042: only when named, a long walk across the main map by its window route.
                 if (_readyMapName is not null && only?.Contains("walk") == true) await RunAreaMapWalkSmokeAsync();
                 // ARC-RENDER-1170: only when named (with --hero, and ffmpeg installed), the movie player on two generated test movies: the screen, the frozen clocks, the key skip, the failures that must not hang.
@@ -246,18 +246,18 @@ public partial class ViewerToolsApp
                 // ARC-UI-048: after the stream, as the landing loads the start map around another place.
                 if (_readyMapName is not null && Stage("worldmap")) { await RunAreaWorldMapSmokeAsync(); await RunAreaPortalCombatSmokeAsync(); }
                 // ARC-DEV-050: only when named (with --debug-mode), the debug teleport from this map to a far area.
-                if (_readyMapName is not null && only?.Contains("debug-travel") == true) await RunAreaDebugTravelSmokeAsync();
+                if (_readyMapName is not null && only?.Contains("debug-travel") == true) { await ReturnToSmokeBaselineWindowAsync("debug-travel"); await RunAreaDebugTravelSmokeAsync(); }
                 // ARC-DEV-170 (B05): only when named (with --debug-mode and --hero), a joined speaker, the window moved to a far area and a quick load there (SM01).
-                if (_readyMapName is not null && only?.Contains("follower-far") == true) await RunAreaFollowerFarSmokeAsync();
+                if (_readyMapName is not null && only?.Contains("follower-far") == true) { await ReturnToSmokeBaselineWindowAsync("follower-far"); await RunAreaFollowerFarSmokeAsync(); }
                 // ARC-MAGIC-1147 (MT16, TP6-TP9): only when named (with --hero), the same companion carried by a Teleportation cast's pick on the world map.
-                if (_readyMapName is not null && only?.Contains("teleport-follow") == true) await RunAreaFollowerFarSmokeAsync(viaSpell: true);
+                if (_readyMapName is not null && only?.Contains("teleport-follow") == true) { await ReturnToSmokeBaselineWindowAsync("teleport-follow"); await RunAreaFollowerFarSmokeAsync(viaSpell: true); }
                 // ARC-WORLD-2261 (TT20): only when named (with --hero, the town), the hero's teleport from a deferred call, with a conversation open and without: queued as a script transfer, applied at the next frame.
-                if (_readyMapName is not null && only?.Contains("talk-teleport") == true) await RunAreaTalkTeleportSmokeAsync();
+                if (_readyMapName is not null && only?.Contains("talk-teleport") == true) { await ReturnToSmokeBaselineWindowAsync("talk-teleport"); await RunAreaTalkTeleportSmokeAsync(); }
                 // ARC-SCRIPT-4144: only when named (with --hero, the town), the first talk with the doctor ends with his walk to the bank.
                 // ARC-DEV-305 (B01, B36): only when named (with --debug-mode and --hero), what the hero took and made survives the window move and a quick load (SM02).
-                if (_readyMapName is not null && only?.Contains("inv-carry") == true) await RunAreaInvCarrySmokeAsync();
+                if (_readyMapName is not null && only?.Contains("inv-carry") == true) { await ReturnToSmokeBaselineWindowAsync("inv-carry"); await RunAreaInvCarrySmokeAsync(); }
                 // ARC-WORLD-3122: only when named (with --hero, a main-map window with an exit), the items the hero took stay hidden and unpickable after a map exit and the exit back.
-                if (_readyMapName is not null && only?.Contains("take-return") == true) await RunAreaTakeReturnSmokeAsync();
+                if (_readyMapName is not null && only?.Contains("take-return") == true) { await ReturnToSmokeBaselineWindowAsync("take-return"); await RunAreaTakeReturnSmokeAsync(); }
                 // ARC-RENDER-027: only when named, every map of the catalogue in turn (last: it leaves the last map shown).
                 if (only?.Contains("census") == true) await RunAreaMapCensusAsync();
                 stageClock.Finish();

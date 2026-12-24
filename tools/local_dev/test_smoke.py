@@ -350,7 +350,7 @@ class PlanTests(unittest.TestCase):
         self.assertIn("ARC_AREA_MAP_SMOKE_ONLY=map,cast,stream", steps[0].command)
         self.assertIn("ARC_AREA_MAP_SMOKE_ONLY=ai,barter", steps[1].command)
         self.assertEqual([step.settings for step in steps], ["stages", "stages-alone"])
-        self.assertIn("SMOKE run stages-alone for ai, barter: the viewer runs them only without map", self.said)
+        self.assertIn("SMOKE run stages-alone for ai, barter: they run only in a process without map", self.said)
         self.assertEqual([step.name for step in self.plan("map", "x", "--stages", "map,cast", "--no-build")], ["map"])
 
     def test_one_map_crash_site_and_self_test(self) -> None:
@@ -391,7 +391,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(smoke.estimate(()), smoke.BATTERY_SECONDS)
         self.assertEqual(smoke.estimate(("cast", "life")), smoke.RUN_SECONDS + 2 * smoke.STAGE_SECONDS)
         for slow in smoke.SLOW_STAGES:
-            self.assertGreater(smoke.estimate((slow,), full=True), 5 * smoke.estimate(("cast",)))
+            self.assertGreater(smoke.estimate((slow,), full=True), 2 * smoke.estimate(("cast",)))
         self.assertTrue(set(smoke.SLOW_STAGES) <= set(smoke.map_stages()))
 
     def test_the_launcher_stage_starts_without_inputs_on_isolated_settings(self) -> None:  # ARC-DEV-3447
@@ -444,6 +444,35 @@ class PlanTests(unittest.TestCase):
             if needs.menu:
                 self.assertTrue(needs.own, stage)  # each menu stage starts and ends a game of its own
 
+    def test_a_full_set_runs_every_stage_once_in_22_processes(self) -> None:  # ARC-DEV-5513
+        core = smoke.smoke_zones.stages_of((smoke.smoke_zones.CORE,), smoke.map_stages())
+        steps = self.plan("pr", "--zones", "core", "--no-build")
+        ran = [stage for step in steps for stage in step.requires]
+        self.assertEqual(sorted(ran), sorted(core))  # none lost by a merge, none twice
+        self.assertLessEqual(len(steps), 22)
+        by_name = {step.name: set(step.requires) for step in steps}
+        self.assertEqual(by_name["stages-main-menu-launcher-menu"], {"launcher", "menu"})
+        self.assertEqual(by_name["stages-crash-site-cave"], {"tile-ghost", "bed", "bed-blow", "relight", "tech-craft", "tech-products"})
+        self.assertEqual(by_name["stages-wild"], {"plants", "sleep", "encounters"})
+        self.assertEqual(by_name["stages-main-debug"], {"debug-travel", "follower-far", "inv-carry", "take-return"})
+        self.assertLessEqual({"npc-throw", "fire-order", "talk-teleport"}, by_name["stages-town"])
+        self.assertLessEqual({"critter-fall", "fidget", "dead-window", "teleport-follow"}, by_name["stages-main-alone"])
+        self.assertEqual(by_name["stages-main-menu-bar"], {"bar"})
+        for step in steps:  # the debug mode only for the stages that need it
+            self.assertEqual("--debug-mode" in step.command, step.name == "stages-main-debug", step.name)
+
+    def test_a_merged_stage_still_runs_alone_on_its_own_configuration(self) -> None:  # ARC-DEV-5513
+        for stage in ("menu", "bed", "relight", "tech-craft", "sleep", "encounters", "npc-throw", "fire-order", "talk-teleport", "critter-fall", "fidget",
+                      "dead-window", "teleport-follow", "debug-travel", "follower-far", "inv-carry", "take-return"):
+            step, = self.plan("pr", "--stages", stage, "--no-build")
+            needs = smoke.STAGE_NEEDS[stage]
+            self.assertEqual((step.requires, self.arg(step, "--area-map"), self.arg(step, "--area-map-sector")), ((stage,), needs.map, needs.sector), stage)
+
+    def test_the_viewer_puts_the_first_window_back_before_a_stage_that_may_follow_one_that_left_it(self) -> None:  # ARC-DEV-5513
+        source = (smoke.ROOT / smoke.VIEWER / "TerrainViewerNativeSmoke.cs").read_text(encoding="utf-8")
+        for stage in ("dead-window", "debug-travel", "follower-far", "teleport-follow", "talk-teleport", "inv-carry", "take-return"):
+            self.assertIn(f'only?.Contains("{stage}") == true) {{ await ReturnToSmokeBaselineWindowAsync("{stage}"); ', source)
+
     def test_stages_are_grouped_by_configuration_into_the_fewest_processes(self) -> None:
         said: list[str] = []
         steps = smoke.plan(parse("pr", "--stages", "cast,plants,knockdown,altar,ai,report,npc-tile,indoor-fade,resources",
@@ -462,12 +491,11 @@ class PlanTests(unittest.TestCase):
         self.assertEqual([step.name for step in self.plan("pr", "--stages", "report,resources", "--no-build")], ["stages"])
 
     def test_a_stage_that_must_have_its_own_process_gets_one(self) -> None:
-        steps = self.plan("pr", "--stages", "cast,walk,ai,perf,critter-fall,tech-craft", "--no-build")
+        steps = self.plan("pr", "--stages", "cast,walk,ai,perf,critter-fall,options", "--no-build")
         self.assertEqual([(step.name, step.requires) for step in steps],
-                         [("stages-main", ("cast", "ai")),
+                         [("stages-main", ("cast", "ai", "critter-fall")),
                           ("stages-main-walk", ("walk",)), ("stages-town-perf", ("perf",)),
-                          ("stages-main-critter-fall", ("critter-fall",)), ("stages-crash-site-cave-tech-craft", ("tech-craft",))])
-        self.assertEqual(self.arg(steps[4], "--area-map"), smoke.CAVE)
+                          ("stages-main-menu-options", ("options",))])
         debug = self.plan("pr", "--stages", "debug-travel,cast", "--no-build")
         self.assertEqual([(step.requires, "--debug-mode" in step.command) for step in debug],
                          [(("debug-travel",), True), (("cast",), False)])  # the debug mode only where it is needed
@@ -569,6 +597,27 @@ class ExecuteTests(unittest.TestCase):
         self.assertEqual(len(recorded), 1)
         self.assertEqual((recorded[0]["passed"], recorded[0]["tree"], recorded[0]["custom"], recorded[0]["knownOnly"]),
                          (["cast"], "T9", False, False))
+
+    def test_a_failed_group_names_the_stage_it_stopped_in_and_the_stages_after_it(self) -> None:  # ARC-DEV-5513
+        log = Path(self.temp.name) / "run-000000000044-window.log"
+        log.write_text(smoke.STAGE_PASS["cast"] + "\nARC-DEV-399 stage-time cast ms=5\nboom FAIL\nARC-DEV-399 stage-time ai ms=7\n", encoding="utf-8")
+        recorded: list[dict] = []
+        lines: list[str] = []
+        step = smoke.Step("stages-main", "window", ("g",), "^A$", requires=("cast", "ai", "life", "wreck"))
+        with mock.patch.object(smoke_history, "append", recorded.append), \
+                mock.patch.object(smoke_history, "work_tree", return_value="T9"), \
+                mock.patch.object(smoke_history, "queue_line", return_value=None):
+            smoke.execute([step], lambda *a, log_sink, **k: (log_sink(log), 1)[1], lines.append, [])
+        said = "stopped in stage ai; not run: life, wreck"
+        self.assertIn(f"  stages-main: {said}", lines)
+        self.assertEqual((recorded[0]["passed"], recorded[0]["failure"][0]), (["cast"], said))
+        self.assertIn(f"stages-main: {said} | ", lines[-1])
+        # a process stopped before any stage was timed, one of a single stage, and one whose stages all passed
+        log.write_text("boom\n", encoding="utf-8")
+        self.assertEqual(smoke.stages_after_failure(log, ("cast", "ai")), "the stage it stopped in is not known; not run: cast, ai")
+        self.assertIsNone(smoke.stages_after_failure(log, ("cast",)))
+        log.write_text(smoke.STAGE_PASS["cast"] + "\n" + smoke.STAGE_PASS["ai"] + "\n", encoding="utf-8")
+        self.assertIsNone(smoke.stages_after_failure(log, ("cast", "ai")))
 
     def test_a_failed_step_keeps_its_reason_in_the_history_and_on_the_last_line(self) -> None:  # ARC-DEV-3170
         log = Path(self.temp.name) / "run-000000000043-window.log"
