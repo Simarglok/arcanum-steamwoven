@@ -515,6 +515,9 @@ public sealed class SessionCritterCombat
         _stats.Query(StatContext(state))
             .Snapshot!.GetEffective(stat);
 
+    /// <summary>ARC-COMBAT-5647: every stat of the NPC in this life state from one query, with the entries laid over them: what its character sheet shows (the values of <see cref="EffectiveStat"/>).</summary>
+    public CharacterStatsSnapshot Stats(LifeState state) => _stats.Query(StatContext(state)).Snapshot!;
+
     /// <summary>ARC-RENDER-3126: two <see cref="EffectiveStat"/> values from one query of the stats (a critter's hostility facts read perception and intelligence together).</summary>
     public (int First, int Second) EffectiveStats(CharacterStat first, CharacterStat second, LifeState state)
     {
