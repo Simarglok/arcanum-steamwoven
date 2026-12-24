@@ -1297,6 +1297,43 @@ No retry and no runtime setting is added to the queue. Whether and when to upgra
 ([#3775](https://github.com/Simarglok/arcanum-steamwoven/issues/3775)); until then the faults can recur
 ([what to do](pitfalls.md#runs-and-their-results)).
 
+### Abort in the background collection (ARC-DEV-2997)
+
+**Seen as:** a Godot run that ends with exit `-6` and, as the last log line, `Fatal error. Invalid Program: attempted to
+call a UnmanagedCallersOnly method from managed code.`, without a managed stack trace. Three cases are known (tickets
+51039, 58208 and 140500; 2026-11-19 to 2026-12-24); the last was the one crash-signal death in about 3,800 queued window runs of
+14 hours. The text is a follow-up: Godot's crash handler calls managed code on the collector's thread, which the runtime
+refuses. The cause stands above it in the macOS crash report.
+
+**Established** for ticket 140500, the one case with a report (runtime 8.0.31, Apple M4 Pro):
+
+- The fault is a read at address 0 in `gc_heap::background_mark_simple1`, called for an object that a GC handle holds: an
+  object it refers to had no method table (type) yet or any more.
+- The main thread was in the synchronous start of the map load. No .NET thread pool thread existed, so none of our loader
+  tasks had run. Our code has no `unsafe` block; the native calls that write into our memory match in size.
+- Runtime 8.0.31 stores an object into a GC handle without a memory barrier (`HndAssignHandle`), so on arm64 another thread
+  can see the object before its contents. A console program without Godot and without our code shows this on the same Mac:
+  writers publish new objects through weak
+  handles while readers check them, and 5 s runs found 8,708 and 9,492 half-written objects in 1.4 billion reads each; with
+  a full memory barrier before the store, two 10 s runs found none in 5.9 billion.
+- That defect is fixed by [dotnet/runtime#130213](https://github.com/dotnet/runtime/pull/130213) in .NET 11 and, by
+  [its backport](https://github.com/dotnet/runtime/pull/130224), in .NET 10 from 10.0.11. The last .NET 8 and 9 releases
+  (8.0.34, 9.0.23) do not have it, so no .NET 8 patch helps.
+
+**Not proven:** that this defect caused the abort. It fits (a handle, the concurrent collector, arm64), but the same
+program did not crash the collector: four runs with 4,411 concurrent
+collections beside 267 million new handles had no fault. Nor is it shown that the two cases without a report are the same fault.
+The map load alone, headless, started again and again: 14 loads as they are, 18 with `DOTNET_gcConcurrent=0`
+and 3 with the heap check (`DOTNET_HeapVerify=1`, which 8.0.31 takes: 21 s a load instead of 8 s) had no fault. All of it is far below the rate above, so these numbers
+neither clear nor accuse a setting.
+
+**What to do.** Read the `.ips` kept beside the run log ([crash report kept](#quiet-output-arc-dev-037)). With
+`background_promote` or `background_mark_simple1` in its faulting thread, rerun that step once alone
+(`./arcanum smoke pr --stages STAGE`); when it passes, name the ticket in the PR and on
+[#2997](https://github.com/Simarglok/arcanum-steamwoven/issues/2997). Another faulting thread, or a second failure, is
+not this flake. The remedy is the .NET 10 epic [#3853](https://github.com/Simarglok/arcanum-steamwoven/issues/3853).
+Concurrent collection stays on: switching it off costs frame time (#3414) and is the owner's decision.
+
 ### Command environment (ARC-DEV-041)
 
 `./arcanum run` starts its command with `ARCANUM_QUEUE_TICKET` and `ARCANUM_QUEUE_KIND` (for nested runs) and:
@@ -1556,6 +1593,11 @@ on each later step, so `./arcanum run` keeps the command's output out of it by d
   cause is not found: that log held two leaked `InputEventKey` objects (F8, the self-test's quick-key route) reported
   by the mono module at exit and none of the 30 other logs did, which fits a Godot shutdown crash but is a
   hypothesis, so the issue is recorded as not reproducible.
+- **Crash report kept (ARC-DEV-2997).** When a crash signal ends a run of a Godot kind (`quick` too), the wrapper waits up
+  to 15 s, after it gave its place up, for the report macOS writes, and copies it to `run-SEQ-KIND.ips` beside the log;
+  a line after the summary names the copy, or says that none came. It is matched by process number and time, so another lane's crash
+  is never taken for this run's; a Godot started deeper than one shell below the command is not matched. The copy goes
+  with its log. It holds machine details: never commit or post it. Read all its threads, not only the faulting one.
 - **Engine teardown (ARC-DEV-3304).** A cause of such a crash, found and fixed. A Godot wrapper that was garbage but
   not yet finalized when the viewer quit (the log's `Leaked unsafe reference` lines name them: `Image`s after a failed
   check, which ends the run in the middle of its work) is skipped by the bindings' shutdown disposal, so the .NET
