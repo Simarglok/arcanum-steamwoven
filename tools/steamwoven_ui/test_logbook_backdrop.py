@@ -39,7 +39,7 @@ class LogbookBackdropTests(unittest.TestCase):
         out = b.mend_wood(wood, self._generated(wood))
         change = np.abs(out - wood).max(2)
         yy, xx = np.mgrid[0:b.ZONE[1], 0:b.ZONE[0]]
-        near = np.hypot(xx - b.LENS[0], yy - b.LENS[1]) < b.RING_BAND[0] + b.RING_BAND[1] + 1
+        near = np.hypot(xx - b.LENS[0], yy - b.LENS[1]) < sum(b.RING_BAND) + b.RING_FEATHER + 1
         self.assertLess(change[~near].max(), 1.0)
 
     def test_mending_takes_the_ring_shadow_and_the_spoiled_places_away(self):
@@ -53,7 +53,7 @@ class LogbookBackdropTests(unittest.TestCase):
         generated[(distance > 160) & (distance < 172)] = (200, 150, 40)                         # the picture's own ring
         out = b.mend_wood(spoiled, generated)
         self.assertLess(np.abs(out - wood)[5:30, 400:490].max(), 1.0)
-        outside = (distance > b.RING_BAND[0] + b.RING_BAND[1] + 1) & (distance < 300)
+        outside = (distance > sum(b.RING_BAND) + b.RING_FEATHER + 1) & (distance < 300)
         self.assertLess(np.abs(out - wood).max(2)[outside].max(), 1.0)
         self.assertLess(out[distance < 300].max(), 110)                                         # no gold
 

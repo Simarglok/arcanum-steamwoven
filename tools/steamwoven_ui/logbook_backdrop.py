@@ -9,7 +9,7 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
   task (owner decision 2026-12-24: that wood, with the original's broad figure and tone, stays; `--previous` names their folder, by default `backup-pre-ARC-UI-2930/masters`, before the install
   `masters`; both files are pinned by hash), where it is the generated wood of batch `surface-3100-logbook` in the original's tone. In the places that wood had been spoiled (`SPOILED`: blurred
   dark red remnants of the original's cloth along the strips and beside the book) and round the lens (the old soft ring shadow and a dark red smear, #4388) the same generated picture is laid
-  again at the tone of the wood around it (`TONE`), so the grain runs on. In the narrow band where that picture has its own ring the wood is mirrored from outside it. The lens is plain wood.
+  again at the tone of the wood around it (`TONE`), so the grain runs on. Where that picture has its own ring the wood comes from just outside it. The lens is plain wood.
 - On it lies the book of the HD pack's frame of art 260 (pack first, #3206), its pages brought to the original's mean colour, exactly on the cover's rectangle; its cast shadow is the wood's own.
 - `sheet.book_quests` (art 261, 2022 x 1278 px): the pack's frame of the red cloth cover every tab lays round the pages, scaled to the master, the stray grey line at its left
   edge and the ochre speck in its lower left corner covered with the cloth beside it; its hole is the original's.
@@ -61,9 +61,13 @@ FEATHER = 8
 LENS = (250.2, 243.0)                            # the lens's centre
 LENS_REACH = 270                                 # the old soft shadow ends inside this radius
 LENS_OPEN = 163                                  # under the round view and the ring part: wood from below, so no picture shows
-RING_BAND = (178, 8)                             # the generated picture's own ring and its shadow end inside this radius, this much farther straight below
-FRINGE = 4                                       # rows above and below the cover that still hold its old cloth ...
+RING_BAND = (188, 4)                             # the generated picture's own ring and its shadow end inside this radius, this much farther straight below
+RING_FEATHER = 9
+RING_SECTORS = 16                                # the band inside is filled sector by sector with wood moved, not turned, from just outside it, so the grain stays level
+RING_MOVES = (24, 96, 6)                         # px: least and greatest move tried and the step of the search
+FRINGE = 4                                       # rows above the cover that still hold its old cloth ...
 FRINGE_STEP = 14                                 # ... take the wood this much farther out
+CORNER = (2480, 2650, 14)                        # below the cover's right end, where the picture could not be laid: x from, x to, rows with old cloth, taken from as many rows farther down
 
 
 class LogbookError(Exception):
@@ -79,21 +83,45 @@ def box_mask(box: tuple[int, int, int, int], shape: tuple[int, int] = (ZONE[1], 
     return np.minimum(ramp(shape[0], box[1], box[3])[:, None], ramp(shape[1], box[0], box[2])[None, :])
 
 
+def ring_band(dx: np.ndarray, dy: np.ndarray) -> np.ndarray:
+    return RING_BAND[0] + RING_BAND[1] * np.clip(dy / np.maximum(np.hypot(dx, dy), 1e-6), 0, 1)
+
+
 def without_ring(wood: np.ndarray) -> np.ndarray:
-    """The generated wood round the lens with the picture's own ring replaced by the wood mirrored from outside it."""
-    out = wood.copy()
-    size = LENS_REACH + 1
-    y0, x0 = max(0, int(LENS[1]) - size), max(0, int(LENS[0]) - size)
-    yy, xx = np.mgrid[y0:int(LENS[1]) + size, x0:int(LENS[0]) + size].astype(float)
+    """The generated wood round the lens with the picture's own ring replaced by wood moved from just outside it: for each sector the move whose wood fits best where the two meet."""
+    size = LENS_REACH
+    y0, x0, y1, x1 = max(0, int(LENS[1]) - size), max(0, int(LENS[0]) - size), int(LENS[1]) + size, int(LENS[0]) + size
+    yy, xx = np.mgrid[y0:y1, x0:x1]
     dx, dy = xx + 0.5 - LENS[0], yy + 0.5 - LENS[1]
-    distance = np.maximum(np.hypot(dx, dy), 1e-6)
-    band = RING_BAND[0] + RING_BAND[1] * np.clip(dy / distance, 0, 1)
-    source = np.where(distance < band, 2 * band - distance, distance) / distance
-    inside = distance < band
-    at = [LENS[1] + dy * source - 0.5, LENS[0] + dx * source - 0.5]
-    part = out[y0:int(LENS[1]) + size, x0:int(LENS[0]) + size]
-    for c in range(3):
-        part[..., c] = np.where(inside, ndi.map_coordinates(wood[..., c], at, order=1, mode="reflect"), part[..., c])
+    distance, band = np.hypot(dx, dy), ring_band(dx, dy)
+    turn = (np.arctan2(dy, dx) / (2 * np.pi) % 1.0) * RING_SECTORS
+    soft = ndi.gaussian_filter(wood[:y1 + 100, :x1 + 100], (1, 1, 0))
+    least, most, step = RING_MOVES
+    moves = [(my, mx) for my in range(-most, most + 1, step) for mx in range(-most, most + 1, step) if least <= np.hypot(mx, my) <= most]
+    filled, total = np.zeros(wood[y0:y1, x0:x1].shape), np.zeros(distance.shape)
+    for sector in range(RING_SECTORS):
+        away = np.abs((turn - sector + RING_SECTORS / 2) % RING_SECTORS - RING_SECTORS / 2)
+        weight = np.clip(1.0 - away, 0, 1) * ((distance > LENS_OPEN - 4) & (distance < band + RING_FEATHER + 1))
+        rows, columns = np.nonzero(weight)
+        rim = distance[rows, columns] >= band[rows, columns]
+        best = None
+        for my, mx in moves:
+            sy, sx = rows + y0 + my, columns + x0 + mx
+            if sy.min() < 0 or sx.min() < 0 or sy.max() >= soft.shape[0] or sx.max() >= soft.shape[1]:
+                continue
+            ex, ey = sx + 0.5 - LENS[0], sy + 0.5 - LENS[1]
+            if (np.hypot(ex, ey) < ring_band(ex, ey))[distance[rows, columns] > 171].any():      # what the ring part leaves in sight never comes from the picture's ring
+                continue
+            misfit = np.abs(soft[sy[rim], sx[rim]] - soft[rows[rim] + y0, columns[rim] + x0]).mean()
+            if best is None or misfit < best[0]:
+                best = (misfit, sy, sx)
+        if best is None:
+            raise LogbookError(f"no clean wood beside the ring for sector {sector}")
+        filled[rows, columns] += wood[best[1], best[2]] * weight[rows, columns][:, None]
+        total[rows, columns] += weight[rows, columns]
+    share = np.clip((band + RING_FEATHER - distance) / RING_FEATHER, 0, 1) * (total > 0)
+    out = wood.copy()
+    out[y0:y1, x0:x1] = wood[y0:y1, x0:x1] * (1 - share[..., None]) + filled / np.maximum(total, 1e-6)[..., None] * share[..., None]
     return out
 
 
@@ -111,10 +139,11 @@ def mend_wood(previous: np.ndarray, generated: np.ndarray) -> np.ndarray:
     mended = out.copy()
     top, bottom = int(COVER[1] * K), int(np.ceil(COVER[3] * K))
     left, right = int((COVER[0] + BOOK_X) * K) - FEATHER, int((COVER[2] + BOOK_X) * K) + 1
-    for step in range(-1, 2 * FRINGE):                                                     # rows outward from the cover's edge: whole up to FRINGE, fading over as many again
-        weight = min(1.0, 2 - (step + 1) / FRINGE)
-        for row, source in ((top - 1 - step, top - 1 - step - FRINGE_STEP), (bottom + step, bottom + step + FRINGE_STEP)):
-            out[row, left:right] = out[row, left:right] * (1 - weight) + mended[source, left:right] * weight
+    for step in range(-1, 2 * FRINGE):                                                     # rows outward from the cover's top edge: whole up to FRINGE, fading over as many again
+        weight, row = min(1.0, 2 - (step + 1) / FRINGE), top - 1 - step
+        out[row, left:right] = out[row, left:right] * (1 - weight) + mended[row - FRINGE_STEP, left:right] * weight
+    x0, x1, rows = CORNER
+    out[bottom - 1:bottom - 1 + rows, x0:x1] = mended[bottom - 1 + rows:bottom - 1 + 2 * rows, x0:x1]
     return np.clip(out, 0, 255)
 
 
