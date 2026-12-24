@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 try:
     import numpy as np
@@ -74,7 +75,7 @@ class TabRenderCheckTests(unittest.TestCase):
         """AC2 of ARC-UI-4559: from the frame to the three figures, at the three sizes, all in original units."""
         import tab_render_check as t
         rng = np.random.default_rng(4559)
-        self.assertLess(t.BOUND_UNITS, 0.05)
+        self.assertLess(max(t.BOUND_UNITS, t.ORIGINAL_BOUND_UNITS), 0.05)
         worst: dict[tuple, float] = {}
         trials = int(os.environ.get("ARC_BOUND_TRIALS", "4"))   # more of them: the sweep the bound was set by, printed
         with tempfile.TemporaryDirectory() as folder:
@@ -94,11 +95,14 @@ class TabRenderCheckTests(unittest.TestCase):
                 for name, picture in pictures.items():
                     image = Image.fromarray(np.round(picture).astype(np.uint8), "RGBA")
                     image.resize((round(image.width * share), round(image.height * share)), Image.LANCZOS).save(where / f"{name}.png")
-            painted = (547.0 + 0.13, 30.5 - 0.08)                                    # units: the ring the "original" paints
-            Image.fromarray(ring_picture(800, 60, 1.0, painted, 0.8).astype(np.uint8), "RGBA").save(root / "art.png")
             for size in [s for s in SIZES if os.environ.get("ARC_BOUND_SIZE", str(s[0])) == str(s[0])]:
                 scale, ox, oy = t.geometry(size)
                 for _ in range(trials):
+                    painted = (547.0 + rng.uniform(-0.5, 0.5), 30.5 + rng.uniform(-0.5, 0.5))   # units: the ring the "original" paints, at any place of its pixels
+                    strip = ring_picture(60, 60, 1.0, (painted[0] - 517, painted[1]), 0.8)
+                    art = np.zeros((60, 800, 4))
+                    art[:, 517:577] = strip
+                    Image.fromarray(art.astype(np.uint8), "RGBA").save(root / "art.png")
                     dome_shift, ring_shift = rng.uniform(-0.25, 0.25, 2), rng.uniform(-0.25, 0.25, 2)   # units
                     grow = 1 + rng.uniform(-0.014, 0.014, 2)                         # the composer trims the ring's size by up to 1.4 %
                     dome = (ox + (547.0 + dome_shift[0]) * scale, oy + (30.5 + dome_shift[1]) * scale)
@@ -122,7 +126,13 @@ class TabRenderCheckTests(unittest.TestCase):
                     for key, expected in (("opening_dome", ring_shift - dome_shift), ("opening_socket", ring_shift), ("dome_socket", dome_shift), ("opening_original", original)):
                         for k in range(2):
                             worst[size, key] = max(worst.get((size, key), 0.0), abs(row[key][k] - expected[k]))
-                            self.assertAlmostEqual(expected[k], row[key][k], delta=t.BOUND_UNITS, msg=f"{size} {key} axis {k}")
+                            self.assertAlmostEqual(expected[k], row[key][k], delta=t.ORIGINAL_BOUND_UNITS if key == "opening_original" else t.BOUND_UNITS, msg=f"{size} {key} axis {k}")
+            with mock.patch.object(t, "ERROR_LIMIT", 0.1), self.assertRaisesRegex(t.TabRenderError, "the face of tab 34"):    # the noise alone is over this limit
+                t.measure_layers(root / "frame.png", masters, kit, size, 34, "idle")
+            with self.assertRaises(t.TabRenderError):            # the last frame shows the idle face; asked for another look, it gives no figure
+                pressed = np.zeros((138, 138, 4)); pressed[far < 66] = (200, 200, 200, 30)
+                Image.fromarray(pressed.astype(np.uint8), "RGBA").save(step / "plate.char_common_skills_pressed.png")
+                t.measure_layers(root / "frame.png", masters, kit, size, 34, "pressed")
         if "ARC_BOUND_TRIALS" in os.environ:
             for (size, key), value in worst.items():
                 print(f"{size[0]}x{size[1]} {key}: worst {value:.4f} units")

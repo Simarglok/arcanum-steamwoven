@@ -42,8 +42,11 @@ FACE_RADIUS = 17.0                 # units: the part of the face inside the ring
 
 BRASS_REACH = 22.6                 # units: the inner piece of the brass peaks inside this (`sheet_tab_kit.WIDTH_INNER_PEAK`)
 SOCKET_CENTRE = (547.0, 30.5)      # units: the first tab's socket in art 22, the others 68 units on (`sheet_tab_kit.SOCKETS`)
-# ARC-UI-4559: the stated bound of `measure_layers` in original units, each axis: what the unit test pins on synthetic frames of the three sizes (worst of 40 random frames a size: 0.0126, 0.0145 and 0.0139 at 2560x1440, 1920x1080 and 1024x768).
+# ARC-UI-4559: the stated bound of `measure_layers` in original units, each axis: what the unit test pins on synthetic frames of the three sizes (worst of 40 random frames a size: 0.010).
 BOUND_UNITS = 0.02
+ORIGINAL_BOUND_UNITS = 0.03     # the same for `opening_original`: that ring is read at one px a unit, whose pixel phase alone adds up to 0.017 (worst 0.0195)
+# The largest mean difference (0 to 255) between a layer's model and the picture: a right layer reads 0.2 to 0.4 on a real frame, another state's face 3 and more, so above it the picture is not what was asked for and no figure is given.
+ERROR_LIMIT = 1.5
 
 
 @dataclass(frozen=True)
@@ -187,7 +190,7 @@ def brass_circle(image: np.ndarray, seed: tuple[float, float], per_unit: float) 
     """ARC-UI-4559: the circle (x, y, r in the image's px) through the inner edge of a ring's brass, read between the pixels.
 
     On 360 rays: from the darkest point of the gap (18.4 to 20.6 units) outwards, the place where the brightness first reaches the middle between that point's and the ray's brightest one out to `BRASS_REACH` units (the inner piece of the brass).
-    `centring_check.relative_inner_fit` reads whole pixels and half the peak alone, which on a ring lit from one side moves the circle by up to 0.034 unit an axis on a synthetic master; this is within 0.01 on a master and 0.015 on a picture of one px a unit.
+    `centring_check.relative_inner_fit` reads whole pixels and half the peak alone, which on a ring lit from one side moves the circle by up to 0.034 unit an axis on a synthetic master; this is within 0.01 on a master and 0.02 on a picture of one px a unit.
     """
     plane = image[..., :3] @ np.array([0.299, 0.587, 0.114])
     clear = image[..., 3] < 250 if image.shape[2] == 4 else np.zeros(plane.shape, dtype=bool)      # the opening and its soft edge are no part of the gap
@@ -276,6 +279,9 @@ def measure_layers(capture_path: Path, masters: Path, baked: Path, size: tuple[i
     fraction = (RING_OPENING[0] / RING_MASTER[0], RING_OPENING[1] / RING_MASTER[1])
     ring_size = (RING_UNITS[0] * scale, RING_UNITS[1] * scale)
     ring_found = register(capture, [(read(step / "hardware.sheet_tab_ring.png"), (0.0, 0.0))], ring_size, (dome[0] - fraction[0] * ring_size[0], dome[1] - fraction[1] * ring_size[1]), lambda u, v: np.ones_like(u, dtype=bool), free_size=True)
+    for what, found in (("face", face_found), ("ring", ring_found)):
+        if found.error > ERROR_LIMIT:
+            raise TabRenderError(f"the {what} of tab {art} does not look like {state} of this kit in {capture_path.name} (mean difference {found.error:.1f}, limit {ERROR_LIMIT}): another state, kit or size")
     circle = brass_circle(read(masters / "hardware.sheet_tab_ring.png"), RING_OPENING, RING_MASTER[0] / RING_UNITS[0])
 
     def units(point: tuple[float, float]) -> tuple[float, float]:
@@ -321,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {error}", file=sys.stderr)
             return 2
         for row in layered:
-            print(f"tab {row['art']} {row['state']:7} {row['size']}, units, +-{BOUND_UNITS}: " + "; ".join(f"{label} ({row[key][0]:+.3f}, {row[key][1]:+.3f})" for label, key in (
+            print(f"tab {row['art']} {row['state']:7} {row['size']}, units, +-{BOUND_UNITS} (original's ring +-{ORIGINAL_BOUND_UNITS}): " + "; ".join(f"{label} ({row[key][0]:+.3f}, {row[key][1]:+.3f})" for label, key in (
                 ("opening - dome", "opening_dome"), ("opening - socket", "opening_socket"), ("dome - socket", "dome_socket"), ("placement", "placement"), ("opening - original's ring", "opening_original"), ("plate's visible dome", "plate_dome")) if row.get(key)) +
                 f"; error face {row['face_error']:.1f} ring {row['ring_error']:.1f} sigma {row['sigma_units']:.4f}")
         if args.json:
