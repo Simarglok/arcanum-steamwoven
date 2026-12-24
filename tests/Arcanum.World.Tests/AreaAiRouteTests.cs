@@ -79,10 +79,10 @@ public sealed class AreaAiRouteTests
         Func<AreaTraps?>? traps = null, Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? sheet = null, bool corridor = false, int size = 32,
         Func<CellCoord, bool>? wall = null, Func<IReadOnlySet<AreaObjectKey>>? removed = null, Func<IReadOnlyList<(string Entity, AreaObjectKey Key, CellCoord Cell)>>? others = null,
         Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>? objects = null, Func<IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>?>? passages = null,
-        Dictionary<AreaStepCell, AreaStepWallEdge[]>? walls = null, Func<GameSessionOwner, AreaAiScene, AreaAiScene>? adjust = null, AreaObjectRecord? second = null, SessionExperienceRules? experience = null)
+        Dictionary<AreaStepCell, AreaStepWallEdge[]>? walls = null, Func<GameSessionOwner, AreaAiScene, AreaAiScene>? adjust = null, AreaObjectRecord? second = null, SessionExperienceRules? experience = null, IReadOnlyList<SessionHeroKitItem>? heroKit = null)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
-        var heroDefinition = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
+        var heroDefinition = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, heroKit ?? []);
         var created = GameSessionOwner.Create(new(ConversationSessionFixture.Clock, AreaStartingHero.NewGameFlags(identity, new OwnerEpoch(Guid.NewGuid()), null),
             new(new(Map), HeroCell, NeighborDirection.XPlus), Hero: heroDefinition, Rules: rules, Experience: experience));
         var session = created.Owner ?? throw new AssertFailedException($"session {created.Failure}");
