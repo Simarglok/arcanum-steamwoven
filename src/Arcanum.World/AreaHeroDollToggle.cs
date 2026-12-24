@@ -6,7 +6,7 @@ namespace Arcanum.World;
 /// <summary>
 /// ARC-UI-1918 (ledger IW26, IW30, IW14, IW9, IW25): the hero's own doll toggle of the windows of interface modes 1 to 4 (barter, loot, steal, See Contents), read in the open
 /// 0x5727B0, the button handler 0x573850, the redraw 0x576520 and the hit test 0x575CB0. The open makes two toggle buttons on the pack's side, 338 <c>PD_lil_butt</c> at (713, 37)
-/// and 339 <c>Inven_lil_butt</c> at (751, 37) (a radio pair), and clears the toggle 0x68150C; a release on the doll button sets it, a release on the bag button clears it. With it set
+/// and 339 <c>Inven_lil_butt</c> at (751, 37) (a radio pair), and clears the toggle 0x68150C; a press on the doll button sets it, a press on the bag button clears it. With it set
 /// the redraw draws 341 <c>PD_Cover4Inven</c> at (361, 0) over the pack, no grid items of the hero, the hero's worn items and the covers of its empty slots in the rectangles of the
 /// table 0x5CACE8 (the own window's table 0x5CAC58 moved 348 pixels right, at full size), the three weight lines in the rectangles of 0x5CAEC8 and the two rating numbers in those of
 /// 0x5CAF18; the hit test finds a slot of that table (1000 + its index) and no grid cell. Godot-free.
