@@ -128,8 +128,8 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 126	s_temporal4	32x32	2	picture	B-ICONS-SPELL	H09	1	drawn	no		spell icon (2 frames: raised and pressed bevel; the grey of a not yet learned spell is a palette effect, ledger CHW20; states note)
 127	s_temporal5	32x32	2	picture	B-ICONS-SPELL	H09	1	drawn	no		spell icon (2 frames: raised and pressed bevel; the grey of a not yet learned spell is a palette effect, ledger CHW20; states note)
 128	skill_ro	410x105	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
-129	tech_sk_small	16x16	2	plate				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); the library button draws the original frames. Excluded from B-BUTTONS (#3286)
-130	comm_sk_small	16x16	2	plate				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); the library button draws the original frames. Excluded from B-BUTTONS (#3286)
+129	tech_sk_small	16x16	2	plate				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); a future reader draws the original frames, never the HD pack's, which adds shapes the original does not show (SWI-RUN-3, #5252). Excluded from B-BUTTONS (#3286)
+130	comm_sk_small	16x16	2	plate				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); a future reader draws the original frames, never the HD pack's, which adds shapes the original does not show (SWI-RUN-3, #5252). Excluded from B-BUTTONS (#3286)
 131	hotkeybk	32x32	1	hardware	B-HARDWARE	H02	1	drawn	no		slot or frame housing
 132	empty	48x48	1	picture	B-ICONS			no window row (kind proposed by name and size)	yes	Empty	
 133	intcedit	27x15	2	plate				unused	yes	CeD	old debug button label with the red text baked into the frame: no window row, no reader (F0); baked text cannot be a kit plate (text is drawn live). Excluded from B-BUTTONS (#3307)
@@ -257,13 +257,13 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 272	PageTurn_L	18x22	3	plate	B-BUTTONS	G11	1	drawn	no		button body (plate + ring + glyph + states)
 273	PageTurn_R	18x22	3	plate	B-BUTTONS	G11	1	drawn	no		button body (plate + ring + glyph + states)
 274	Skill_Rot	410x107	1	hardware	B-HARDWARE	H09	1	drawn	no		framed pop-up panel over the board or world
-275	SKL_PickLock	32x32	2	picture				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); the library button draws the original frames. Excluded from B-ICONS-SPELL (#3286)
-276	SKL_Heal	32x32	2	picture				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); the library button draws the original frames. Excluded from B-ICONS-SPELL (#3286)
-277	SKL_Combine	32x32	2	picture				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); the library button draws the original frames. Excluded from B-ICONS-SPELL (#3286)
+275	SKL_PickLock	32x32	2	picture				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); a future reader draws the HD pack's frames, which show the original's symbol (SWI-RUN-3, #5252). Excluded from B-ICONS-SPELL (#3286)
+276	SKL_Heal	32x32	2	picture				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); a future reader draws the HD pack's frames, which show the original's symbol (SWI-RUN-3, #5252). Excluded from B-ICONS-SPELL (#3286)
+277	SKL_Combine	32x32	2	picture				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); a future reader draws the HD pack's frames, which show the original's symbol (SWI-RUN-3, #5252). Excluded from B-ICONS-SPELL (#3286)
 278	SKL_Repair	32x32	2	picture	B-ICONS-SPELL	H02,H09	2	drawn	no		icon or item/critter picture
 279	SKL_Conceal	32x32	2	picture	B-ICONS-SPELL	H02,H09	2	drawn	no		icon or item/critter picture
 280	SKL_PickPocket	32x32	2	picture	B-ICONS-SPELL	H02,H09	2	drawn	no		icon or item/critter picture
-281	SKL_SilentMove	32x32	2	picture				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); the library button draws the original frames. Excluded from B-ICONS-SPELL (#3286)
+281	SKL_SilentMove	32x32	2	picture				unused	no		no window row, no reader on the bottom bar or any page (F0, CHW27); a future reader draws the HD pack's frames, which show the original's symbol (SWI-RUN-3, #5252). Excluded from B-ICONS-SPELL (#3286)
 282	SKL_Traps	32x32	2	picture	B-ICONS-SPELL	H02,H09	2	drawn	no		icon or item/critter picture
 283	Big_Grn_L	34x33	3	plate	B-BUTTONS	M07,M08	2	drawn	no		button body (plate + ring + glyph + states)
 284	Big_Grn_R	34x33	3	plate	B-BUTTONS	M07,M08	2	drawn	no		button body (plate + ring + glyph + states)
@@ -705,8 +705,8 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 748	SaveShotCover	468x300	1	hardware	B-HARDWARE	M05,M06	2	drawn	no		lens ring or cover frame
 749	qintarramap	668x400	1	sheet	BD-D	G16	1	drawn (family)	yes	place names	written-object picture given by a script (map, mural or plaque picture)
 750	MPServerListBackground	800x600	1					out of scope	no		network play windows (not built)
-751	BookmarkButt	23x23	3	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		
-752	UnBookmarkButt	23x23	3	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		
+751	BookmarkButt	23x23	3	plate	B-BUTTONS	M14	1	drawn	no		button of the server list window (network play, not built: out of work until multiplayer, #3868)
+752	UnBookmarkButt	23x23	3	plate	B-BUTTONS	M14	1	drawn	no		button of the server list window (network play, not built: out of work until multiplayer, #3868)
 753	MPCharacterSelectionBackground	800x600	1					out of scope	no		network play windows (not built)
 754	MPChatBackground	800x600	1					out of scope	no		network play windows (not built)
 755	MPConnectionSettingsCover	251x375	1					out of scope	no		network play windows (not built)
