@@ -499,6 +499,20 @@ public static class SteamwovenKitTable
         [567] = new("sheet.scheme_rot", 846, 1170),
     };
 
+    /// <summary>ARC-UI-2930: the page frame every tab of the logbook lays round the book's pages (art 261 `Book_Quests`, 561 × 355 units) and the kit sheet that replaces it over the kit's logbook background.</summary>
+    public static IReadOnlyDictionary<int, SteamwovenKitSheetSpec> LogbookSheets { get; } = new Dictionary<int, SteamwovenKitSheetSpec>
+    {
+        [AreaLogbookArtLayout.PageArt] = new("sheet.book_quests", 2022, 1278),
+    };
+
+    /// <summary>The kit sheets a covered window lays over its background by the art each replaces: the character window's pages (<see cref="Sheets"/>), the logbook's page frame (<see cref="LogbookSheets"/>); empty for the others.</summary>
+    public static IReadOnlyDictionary<int, SteamwovenKitSheetSpec> SheetsOf(SteamwovenKitWindow window) => window switch
+    {
+        SteamwovenKitWindow.Character => Sheets,
+        SteamwovenKitWindow.Logbook => LogbookSheets,
+        _ => new Dictionary<int, SteamwovenKitSheetSpec>(),
+    };
+
     /// <summary>The full-screen plates (census BD-H, M01 to M04): the art number of the menu's background and the plate's part id.</summary>
     public static IReadOnlyDictionary<int, string> Plates { get; } = new Dictionary<int, string>
     {
@@ -1028,11 +1042,11 @@ public static class SteamwovenKitComposer
     public static IReadOnlyList<int> LootBackgroundArts(bool kitBackground) => kitBackground ? [] : [AreaLootArtLayout.LootArt, AreaInventoryArtLayout.PackArt];
 
     /// <summary>
-    /// ARC-UI-3035 (AC2): the kit sheet that replaces the character sheet page's own panel art <paramref name="art"/> (29, 30, 31, 567): the part of the set when it is the table's size at the step, else null (the page keeps its art).
+    /// ARC-UI-3035 (AC2): the kit sheet that replaces the character sheet page's own panel art <paramref name="art"/> (29, 30, 31, 567) or the logbook's page frame (261, ARC-UI-2930): the part of the set when it is the table's size at the step, else null (the page keeps its art).
     /// It is asked for only while the kit background of the character window shows under the sheet (<see cref="WindowOf(InterfaceMode)"/>, the same for the hero's sheet and the NPC sheet of a dialog).
     /// </summary>
     public static SteamwovenKitPart? Sheet(SteamwovenKitSet set, int art) =>
-        SteamwovenKitTable.Sheets.TryGetValue(art, out var sheet) ? Held(set, sheet.Part, sheet.MasterWidth, sheet.MasterHeight) : null;
+        SteamwovenKitTable.Sheets.TryGetValue(art, out var sheet) || SteamwovenKitTable.LogbookSheets.TryGetValue(art, out sheet) ? Held(set, sheet.Part, sheet.MasterWidth, sheet.MasterHeight) : null;
 
     /// <summary>The kit plate of a full-screen menu's background art: the part of the set when it is the composition's size (2880 × 2160 at the step), else null (the pack's or the original's plate stays).</summary>
     public static SteamwovenKitPart? Plate(SteamwovenKitSet set, int art) =>

@@ -88,11 +88,11 @@ internal sealed partial class AreaKitSheetView : TextureRect
     /// <summary>True while the sheet of the kit shows for this page (the page draws no panel art of its own).</summary>
     internal bool Shown => Visible;
 
-    /// <summary>Takes the published sheet for the page art <paramref name="art"/> (or none) and fits it to the page's size.</summary>
-    internal void Set(int art, Vector2 size)
+    /// <summary>Takes the published sheet for the page art <paramref name="art"/> (or none) and fits it to the page's size, at <paramref name="at"/> in the page's units (its corner when not given).</summary>
+    internal void Set(int art, Vector2 size, Vector2 at = default)
     {
         var texture = AreaKitSheets.For(art);
-        Texture = texture; Position = Vector2.Zero; Size = size; Visible = texture is not null;
+        Texture = texture; Position = at; Size = size; Visible = texture is not null;
     }
 }
 

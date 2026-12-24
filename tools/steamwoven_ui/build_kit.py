@@ -525,6 +525,9 @@ FAMILY_BACKDROPS = frozenset({"backdrop.pdoll", "backdrop.loot", "backdrop.barte
 # sheet_backdrop.py holds the places (that module needs numpy, so the ids are repeated here and a test pins them)
 SHEET_BACKDROP = "backdrop.char_maint"
 SHEET_PAGES = frozenset({"sheet.skills_window", "sheet.disciplines_window", "sheet.char_spells", "sheet.scheme_rot"})
+# ARC-UI-2930 (BD-C): the logbook's two background pieces and its page frame; logbook_backdrop.py holds the places (a test pins the ids)
+LOGBOOK_PIECES = frozenset({"backdrop.logbooks_side", "backdrop.book_main"})
+LOGBOOK_FRAME = "sheet.book_quests"
 
 
 def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindow]) -> dict:
@@ -647,6 +650,13 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:sheet_backdrop:{ident}"
             part["note"] = ("pack first (#3206): the old HD pack's frame resampled by area to the master, the round buttons the game draws over it replaced by black sockets "
                             "at the original's centres where the page has any (sheet_backdrop.py, ARC-UI-2929)")
+        if ident in LOGBOOK_PIECES:  # ARC-UI-2930 (BD-C): the logbook's wood with the book on it
+            part["status"], part["provenance"] = "master", f"codex:logbook_backdrop:{ident}"
+            part["note"] = ("method A (ARC-UI-2930): the family's one generated wood fitted to arts 264 and 260, the book's cast shadow by rule and the book of the HD pack's frame (pack first) on it, by logbook_backdrop.py; "
+                            "no kit part, text or lens ring shadow in it")
+        if ident == LOGBOOK_FRAME:  # ARC-UI-2930 (BD-C): the cloth cover round the pages
+            part["status"], part["provenance"] = "master", f"rule:logbook_backdrop:{ident}"
+            part["note"] = "pack first (#3206): the old HD pack's frame resampled by area to the master, the pages' hole open (logbook_backdrop.py, ARC-UI-2930)"
         if lead.kind == "board":
             part["status"], part["provenance"] = "master", f"fit:{part['id']}"
             part["note"] = "strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927: the only heights that bake to the four steps exactly"
