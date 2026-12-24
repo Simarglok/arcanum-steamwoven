@@ -103,6 +103,9 @@ public partial class AreaCharacterSheetPanel : CanvasLayer
     public event Action<bool>? CycleRequested;
     public bool ArtMode => _artView?.ArtSet == true;
 
+    /// <summary>ARC-UI-5430 (ledger CHW29): whether a held degree or spell + or − steps back and forth (the Original rules), read at each step.</summary>
+    public Func<bool>? HeldStepAlternates { get; set; }
+
     /// <summary>ARC-UI-2071 (ledger DH10): the lone left release after the reply that opened the sheet (screen point); only the original look takes it (a release in its close
     /// rectangle closes the sheet). True when the sheet took it into account.</summary>
     public bool LoneRelease(Vector2 screen)
@@ -378,6 +381,7 @@ public partial class AreaCharacterSheetPanel : CanvasLayer
         _notBuilt = new Label { Name = "NotBuilt", Position = new(px, py), Size = new(pw, ph), AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false,
             Text = "NOT READY: this page is built by ARC-UI-076 (tech); the auto-level scheme page is built by ARC-UI-1742 and ARC-UI-1792 (only in the original look, when its art reads)." };
         _artView.AddChild(_host); _artView.AddChild(_notBuilt);
+        _artView.Pages.HeldStepAlternates = _artView.Spells.HeldStepAlternates = () => HeldStepAlternates?.Invoke() == true;
         _artView.StatPressed += (row, plus) => { if (plus) StatSpendRequested?.Invoke(row); else StatRefundRequested?.Invoke(row); };
         _artView.CycleRequested += next => CycleRequested?.Invoke(next);
         _artView.CloseRequested += () => CloseRequested?.Invoke();

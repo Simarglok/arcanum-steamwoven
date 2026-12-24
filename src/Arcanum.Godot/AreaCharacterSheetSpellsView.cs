@@ -18,11 +18,22 @@ public partial class AreaCharacterSheetSpellsView : Control
     private AreaCharacterSheetFonts? _fonts;
     private AreaCharacterSheetTexts _texts = AreaCharacterSheetTexts.Project("not set");
     internal AreaSpellsPageView? _spells;
-    private AreaCharacterSheetSpellsLayout.Hit? _hovered, _pressed;
+    private AreaCharacterSheetSpellsLayout.Hit? _hovered;
+    // ARC-UI-5430: the + and − are push buttons, the college tabs a radio group, the rows hover regions.
+    private readonly AreaHeldPress<AreaCharacterSheetSpellsLayout.Hit> _press = new(hit => hit.Part switch
+    {
+        AreaCharacterSheetSpellsLayout.Part.Plus or AreaCharacterSheetSpellsLayout.Part.Minus => AreaPressKind.Push,
+        AreaCharacterSheetSpellsLayout.Part.CollegeTab => AreaPressKind.Radio,
+        _ => AreaPressKind.None,
+    });
+    private Vector2 _pointer;
 
-    /// <summary>A college tab released over itself (0..15).</summary>
+    /// <summary>ARC-UI-5430 (ledger CHW29): whether a held + or − goes on with the button its step put under the pointer (the Original rules); read at each step. Null: no.</summary>
+    public Func<bool>? HeldStepAlternates { get; set; }
+
+    /// <summary>A college tab pressed (0..15).</summary>
     public event Action<int>? CollegeSelected;
-    /// <summary>The + (true) or − of the shown college, released over itself.</summary>
+    /// <summary>The + (true) or − of the shown college, pressed, and again while a refused one is held (ARC-UI-5430).</summary>
     public event Action<int, bool>? SpellPressed;
     /// <summary>The pointer is over a part (its entry), or left (null).</summary>
     public event Action<AreaMessageEntry?>? HoverEntryRequested;
@@ -50,6 +61,7 @@ public partial class AreaCharacterSheetSpellsView : Control
         MouseFilter = MouseFilterEnum.Stop;
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
+        SetProcess(false);
         AreaArtTextDraw.Prepare(this);
         AddChild(_kitSheet);
         AddChild(_round);
@@ -65,7 +77,8 @@ public partial class AreaCharacterSheetSpellsView : Control
 
     public void ShowPage()
     {
-        (_hovered, _pressed) = (null, null);
+        _hovered = null;
+        _press.Drop();
         Visible = true;
         QueueRedraw();
     }
@@ -83,7 +96,8 @@ public partial class AreaCharacterSheetSpellsView : Control
     public void CloseView()
     {
         if (_hovered is not null) HoverEntryRequested?.Invoke(null);
-        (_hovered, _pressed, _spells) = (null, null, null);
+        (_hovered, _spells) = (null, null);
+        _press.Drop();
         Visible = false;
     }
 
@@ -92,7 +106,7 @@ public partial class AreaCharacterSheetSpellsView : Control
     private int Frames(int art) => _art.TryGetValue(art, out var frames) ? frames.Length : 1;
 
     private int Frame(int art, AreaCharacterSheetSpellsLayout.Hit hit, bool selected = false, int? frames = null) => selected ? AreaGameBarLayout.Frame(AreaBarButtonLook.Down, Math.Max(1, frames ?? Frames(art)))
-        : AreaCharacterArtDraw.Frame(frames ?? Frames(art), _pressed is not null, _pressed == hit, _hovered == hit);
+        : AreaCharacterArtDraw.Frame(frames ?? Frames(art), _press.Held is not null, _press.Held == hit, _hovered == hit);
 
     private AreaCharacterSheetSpellsLayout.Hit? HitAt(Vector2 at) => _spells is null ? null : AreaCharacterSheetSpellsLayout.HitAt(at.X, at.Y, _spells,
         art => Art(art) is { } texture ? (texture.GetWidth(), texture.GetHeight()) : null, ReadOnly);
@@ -169,8 +183,8 @@ public partial class AreaCharacterSheetSpellsView : Control
         // ARC-UI-4836 (as ARC-UI-4794): the release never comes after the window loses the focus; the press goes, nothing is activated and no sound plays.
         if (what == NotificationWMWindowFocusOut)
         {
-            if (_pressed is null) return;
-            _pressed = null;
+            if (!_press.Down) return;
+            _press.Drop();
             QueueRedraw();
             return;
         }
@@ -180,11 +194,32 @@ public partial class AreaCharacterSheetSpellsView : Control
         QueueRedraw();
     }
 
+    /// <summary>ARC-UI-5430: the polled mouse of a held button (ledger CHW29), once a frame while it is down.</summary>
+    public override void _Process(double delta) => PollHeld((long)Time.GetTicksMsec());
+
+    internal void PollHeld(long now)
+    {
+        // A hidden view gets no release: nothing is held in it any more.
+        if (!IsVisibleInTree()) _press.Drop();
+        if (_press.Poll(HitAt(_pointer), now) is { } hit) PressOn(hit);
+        if (!_press.Down) SetProcess(false);
+    }
+
+    /// <summary>A press record on a button (ledger CHW29): the chosen college's tab ignores it, everything else sounds and acts.</summary>
+    private void PressOn(AreaCharacterSheetSpellsLayout.Hit hit)
+    {
+        if (hit.Part == AreaCharacterSheetSpellsLayout.Part.CollegeTab && hit.Index == _spells?.College) return;
+        SoundRequested?.Invoke(AreaGameBarLayout.PressSound);
+        Act(hit);
+        QueueRedraw();
+    }
+
     public override void _GuiInput(InputEvent input)
     {
         switch (input)
         {
             case InputEventMouseMotion motion:
+                _pointer = motion.Position;
                 var over = HitAt(motion.Position);
                 // A hover entry is shown only when nothing was stored in the last 3 s (ML2): written again on each move over a part.
                 if (over is { } hit && EntryOf(hit) is { } entry) HoverEntryRequested?.Invoke(entry);
@@ -194,23 +229,15 @@ public partial class AreaCharacterSheetSpellsView : Control
                 QueueRedraw();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
+                _pointer = button.Position;
                 var at = HitAt(button.Position);
                 _hovered = at;
                 if (button.Pressed)
                 {
-                    _pressed = at;
-                    if (at is not null) SoundRequested?.Invoke(AreaGameBarLayout.PressSound);
+                    SetProcess(true);
+                    if (_press.Press(at, (long)Time.GetTicksMsec()) is { } pressed) PressOn(pressed);
                 }
-                else
-                {
-                    var held = _pressed;
-                    _pressed = null;
-                    if (held is { } pressed && at == pressed)
-                    {
-                        SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound);
-                        Act(pressed);
-                    }
-                }
+                else if (_press.Release(at) is not null) SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound);
                 QueueRedraw();
                 AcceptEvent();
                 break;
@@ -223,8 +250,16 @@ public partial class AreaCharacterSheetSpellsView : Control
         switch (hit.Part)
         {
             case AreaCharacterSheetSpellsLayout.Part.CollegeTab: CollegeSelected?.Invoke(hit.Index); break;
-            case AreaCharacterSheetSpellsLayout.Part.Plus: SpellPressed?.Invoke(_spells.College, true); break;
-            case AreaCharacterSheetSpellsLayout.Part.Minus: SpellPressed?.Invoke(_spells.College, false); break;
+            case AreaCharacterSheetSpellsLayout.Part.Plus: StepRank(_spells, true); break;
+            case AreaCharacterSheetSpellsLayout.Part.Minus: StepRank(_spells, false); break;
         }
+    }
+
+    /// <summary>A college's + or −. A step taken remakes both buttons and puts the opposite one under the pointer: the original's next repeat takes the step back; Steamwoven takes one step for a press (ledger CHW29).</summary>
+    private void StepRank(AreaSpellsPageView before, bool learn)
+    {
+        SpellPressed?.Invoke(before.College, learn);
+        if (_spells is null || _spells.Rank == before.Rank) return;
+        if (HeldStepAlternates?.Invoke() == true) _press.Forget(); else _press.Drop();
     }
 }
