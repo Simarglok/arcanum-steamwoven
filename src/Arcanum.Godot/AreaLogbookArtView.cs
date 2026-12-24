@@ -174,6 +174,7 @@ public partial class AreaLogbookArtView : Control
         // PROJECT: the window going away takes a tab's hint with it (the original's destroy path is not read for a leave).
         if (_hoverTab >= 0) HintRequested?.Invoke(null);
         Visible = false; _view = null; _lensCut = false;
+        _kitSheet.Set(-1, Vector2.Zero); // no kit texture held by a closed book
         (_hoverTab, _hoverPage, _pressedTab, _pressedPage) = (-1, -2, -1, -2);
     }
 

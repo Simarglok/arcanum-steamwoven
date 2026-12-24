@@ -6,7 +6,7 @@ namespace Arcanum.TerrainViewer;
 
 /// <summary>
 /// ARC-UI-3035 (census G06 to G10): the kit sheets the character sheet's pages lay over the kit's background (<c>backdrop.char_maint</c> of ARC-UI-2461) in place of their own panel arts 29, 30, 31 and 567. The bar panel publishes
-/// the sheets of the set (the table's size at the step) exactly while it draws the character window's kit background under the open window (ARC-UI-3182: the creation editor's screen publishes its own the same way, see <see cref="AreaKitSheets.PublishMenu"/>); the pages read them as they read the window zone (one bar panel lives at a time) and redraw on
+/// the sheets of the set (the table's size at the step) exactly while it draws the character window's kit background under the open window (ARC-UI-2930: the logbook's page frame, art 261, over the logbook's background the same way; ARC-UI-3182: the creation editor's screen publishes its own the same way, see <see cref="AreaKitSheets.PublishMenu"/>); the pages read them as they read the window zone (one bar panel lives at a time) and redraw on
 /// <see cref="Changed"/>. ARC-UI-3320: with the sheets go the faces of the pages' round buttons (<see cref="RoundFace"/>). A page whose sheet is not here draws its own art as before; nothing is published without a complete kit background, with the HD option off or after the window closes.
 /// </summary>
 internal static class AreaKitSheets

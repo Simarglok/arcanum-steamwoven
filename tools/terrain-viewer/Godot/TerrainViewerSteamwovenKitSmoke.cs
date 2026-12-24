@@ -961,7 +961,7 @@ public partial class ViewerToolsApp
         [
             ("inventory", () => OpenInventory(), () => InventoryOpen, EndInventory, SteamwovenKitWindow.Inventory, [KitDoll, KitInventory]),
             ("sheet", OpenSheet, () => SheetOpen, EndSheet, SteamwovenKitWindow.Character, [KitCharacter]),
-            ("logbook", OpenLogbook, () => LogbookOpen, CloseLogbookByPlayer, SteamwovenKitWindow.Logbook, [KitLogSide, KitLogBook, KitLogFrame]),
+            ("logbook", OpenLogbook, () => LogbookOpen, CloseLogbookByPlayer, SteamwovenKitWindow.Logbook, sheetComplete ? [KitLogSide, KitLogBook, KitLogFrame] : [KitLogSide, KitLogBook]),
             ("schematics", () => OpenSchematics(), () => SchematicsOpen, CloseSchematicsByPlayer, SteamwovenKitWindow.Schematic, [KitSchematic]),
         ];
         foreach (var (name, open, isOpen, close, window, colours) in windows)
@@ -994,8 +994,8 @@ public partial class ViewerToolsApp
             foreach (var lens in AreaRoundView.VisibleRects()) require(Math.Abs(lens.Size.X - AreaLensPlace.Side * lensUnit) <= 1, $"[{tag}] the {name} lens is {AreaLensPlace.Side} units wide ({lens.Size.X / lensUnit:F2})");
             RequireOneLensRing(tag, name, kitHere && lensRing, require);
             if (name == "logbook") // ARC-UI-2930: the page frame is the kit's sheet over the kit's background and the window's own art without it.
-                require(_logbookPanel?._artView is { } logbookView && logbookView._kitSheet.Shown == kitHere && AreaKitSheetsProbes.ShownForSelfTest().SequenceEqual(kitHere ? [AreaLogbookArtLayout.PageArt] : []),
-                    $"[{tag}] the logbook's page frame is {(kitHere ? "the kit's sheet" : "its own art")} (got {string.Join(",", AreaKitSheetsProbes.ShownForSelfTest())})");
+                require(_logbookPanel?._artView is { } logbookView && logbookView._kitSheet.Shown == (kitHere && sheetComplete) && AreaKitSheetsProbes.ShownForSelfTest().SequenceEqual(kitHere && sheetComplete ? [AreaLogbookArtLayout.PageArt] : []),
+                    $"[{tag}] the logbook's page frame is {(kitHere && sheetComplete ? "the kit's sheet" : "its own art")} (got {string.Join(",", AreaKitSheetsProbes.ShownForSelfTest())})");
             using (var shot = GetViewport().GetTexture().GetImage())
             {
                 var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
@@ -1070,6 +1070,7 @@ public partial class ViewerToolsApp
             close();
             await frames(4);
             require(!isOpen() && AreaGameBarPanel.KitBackgroundWindow is null, $"[{tag}] the {name} window's kit background goes with it");
+            require(AreaKitSheetsProbes.ShownForSelfTest().Count == 0, $"[{tag}] the {name} window closed leaves no kit sheet published");
             require(!AreaLensPlace.Unified, $"[{tag}] the {name} window closed leaves the lenses at the windows' own places");
         }
     }
@@ -1949,7 +1950,7 @@ public partial class ViewerToolsApp
                 await frames(4);
                 await CheckKitWindowBackgroundsAsync(panel, plan, tag, frames, require, kit: true, fixtures: false);
                 // ARC-UI-3321: with one sheet button layer missing the character window alone keeps its own art whole; the other windows are the kit's.
-                Ensure("socketless", socketlessRoot, step, "glyph.char_plus");
+                Ensure("socketless", socketlessRoot, step, "glyph.char_plus", "sheet.book_quests"); // ARC-UI-2930: and the logbook without its page frame keeps art 261 over the kit's background
                 SteamwovenKitStore.UseRoot(socketlessRoot);
                 panel.Relayout();
                 await frames(4);
