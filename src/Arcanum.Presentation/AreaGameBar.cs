@@ -440,6 +440,8 @@ public static class AreaInterfaceArt
             if (count <= 0 || count > limits.MaxFrames) return new(number, AreaInterfaceArtStatus.LimitExceeded, name, [], $"{path} {count} frames");
             var frames = new List<AreaInterfaceFrame>(count);
             var identity = Arcanum.Data.Hd.HdInterfaceKey.Identity(name, bytes);
+            // ARC-UI-5252 (SWI-RUN-3): an art whose pack frame adds shapes the original does not show asks the pack nothing and draws its original frame.
+            var original = HdOriginalFrameArts.Contains(name);
             long total = 0;
             for (var i = 0; i < count; i++)
             {
@@ -448,7 +450,7 @@ public static class AreaInterfaceArt
                 if (total > rgbaLeft) return new(number, AreaInterfaceArtStatus.LimitExceeded, name, [], $"{path}: more than {limits.MaxRgbaBytes} bytes of pixels");
                 var rgba = frame.Rgba.ToArray();
                 frames.Add(UiSourceArtNames.Note(new(frame.Width, frame.Height, rgba, frame.Frame.HotX, frame.Frame.HotY,
-                    Arcanum.Data.Hd.HdInterfaceKey.Query(identity, i, frame.Width, frame.Height, rgba)), UiSourceArtNames.ArtLabel(number, name, i)));
+                    original ? null : Arcanum.Data.Hd.HdInterfaceKey.Query(identity, i, frame.Width, frame.Height, rgba)), UiSourceArtNames.ArtLabel(number, name, i)));
             }
             // ARC-UI-4283: the text font (art 229) is the one the HD text font replaces while the HD interface is on.
             if (AreaHdText.IsTargetArt(number, name)) AreaHdText.Mark(frames);
