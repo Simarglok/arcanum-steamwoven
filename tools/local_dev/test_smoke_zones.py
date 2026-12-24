@@ -381,7 +381,7 @@ class ZonePlanTests(unittest.TestCase):
 
     def test_the_stages_that_failed_in_the_daily_run_have_the_configuration_they_pass_in(self) -> None:
         wanted = {"junk": (smoke.RUINS, False), "critter-light": (smoke.LIGHT_MAP, False),
-                  "talk-teleport": (smoke.MAIN_MAP, True)}
+                  "talk-teleport": (smoke.MAIN_MAP, False)}
         for stage, (map_name, own) in wanted.items():
             self.assertEqual((smoke.STAGE_NEEDS[stage].map, smoke.STAGE_NEEDS[stage].own), (map_name, own), stage)
         steps = self.plan("pr", "--stages", "junk,critter-light,talk-teleport", "--no-build")

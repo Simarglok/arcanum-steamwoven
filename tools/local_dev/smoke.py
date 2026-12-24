@@ -94,7 +94,8 @@ CRASH_SITE_SECONDS = 110.0
 SELF_TEST_SECONDS = {"window": 30.0, "quick": 15.0}
 BUILD_SECONDS, IMPORT_SECONDS = 30.0, 5.0
 IMPORT_MINUTES = 30.0  # a first import of a new checkout is not the warm 3 s (the limit the headless run had)
-SLOW_STAGES = {"container-click": 700.0, "soak": 420.0, "soak-moves": 420.0, "slides": 260.0}  # in full (--all); `soak` and `soak-moves` at their default 6 minutes (ARC-DEV-1398)
+SLOW_STAGES = {"container-click": 700.0, "soak": 420.0, "soak-moves": 420.0, "slides": 260.0, "talk-teleport": 45.0}  # in full (--all); `soak` and `soak-moves` at their default 6 minutes (ARC-DEV-1398)
+# ARC-DEV-5513: `talk-teleport` measured 60 s; the other stages of its group take less than STAGE_SECONDS, the whole group 73 s
 SAMPLED_SLOW_SECONDS = {"container-click": 60.0, "slides": SLIDES_SKIP_SECONDS}  # as the sample they run by default
 
 
@@ -165,6 +166,11 @@ LAUNCHER_START = "^ARC-UI-014 launcher open reason=Requested "
 # as well (the tests read both from TerrainViewerNativeSmoke.cs).
 ALONE_STAGES = frozenset({"barter", "menu", "scene", "options", "plants", "bar", "life", "floaters", "death", "slides", "ai", "fidget", "guard-witness",
                           "ai-turn-based", "ai-follower", "premade", "pickpocket", "loot-worn", "inv-arrange", "loot-room", "wreck", "altar", "inv-ui", "npc-roof", "npc-tile", "please-move", "walked-offset", "npc-wander", "tile-ghost", "container-click", "fire-order", "indoor-fade", "critter-fall", "companion-click", "sheet-cycle", "sheet-tabs", "placement-census", "hold-hero", "movement", "hd-text", "sleep", "bed", "bed-blow", "created-scenery", "object-art", "created-critter", "script-critters", "script-eye-candy", "scenery-use", "door-talk", "weapon-hit", "encounters", "relight", "worn-light", "critter-light", "eye-light", "summon-flash", "summon-wall", "summon-undead", "tech-craft", "tech-products", "item-aim", "disarm", "eat-food", "trait-body", "weapon-art", "body-styles", "perf", "perf-menu", "soak", "soak-moves"})
+# ARC-DEV-5513: stages that leave the first window (`dead-window` with the hero dead) and are dispatched among the LATE ones, which move the
+# window themselves (`dead-window` prints NONE after `stream`) or need a living hero (`worldmap`): never in one process with those. Beside
+# `map` they go with the ALONE_STAGES, else into a process of their own.
+AWAY_STAGES = frozenset({"dead-window", "teleport-follow"})
+LATE_STAGES = frozenset({"transfer", "follower-home", "roundtrip", "stream", "walk", "movies", "npc-shot", "npc-throw", "worldmap", "census"})
 BATTERY_ALSO = frozenset({"cast", "turn-based", "knockdown", "ranged", "container", "junk", "hover", "report", "door-close"})
 # ARC-DEV-3836: the HD readbacks of the menu windows (ARC-DEV-2293) are opt-in switches of the menu stage, so no ordinary run sets
 # them. The complete run (the daily) runs the menu stage once more with them when the player's installed HD pack is on this
@@ -189,7 +195,7 @@ TOWN = "1409,1314"  # the town sector
 WILD = "1384,239"  # the generated wilderness sector (`plants`)
 FARKHUS = "1450,1323"  # the shack of Farkhus (`npc-roof`)
 SHRINE = "1452,1291"  # Virgil's altar sector (`altar`, `npc-tile`)
-FIRE = "1410,1315"  # the town's brick fireplaces (`fire-order`)
+FIRE = "1410,1315"  # the town's brick fireplaces (`fire-order`), inside the window of TOWN too
 DOORS = "972,1025"  # start-map doors whose use script talks (`door-talk`)
 SCENERY = "969,1025"  # a start-map scenery whose use script talks (`scenery-use`)
 CAVE = "crash site cave"
@@ -213,7 +219,7 @@ class StageNeeds:
     not_maps: tuple[str, ...] = ()  # maps it fails on
     menu: bool = False  # runs from the main menu (--main-menu, no hero)
     debug: bool = False  # needs the viewer's debug mode (ARC-DEV-050), --debug-mode (ARC-WORLD-120)
-    own: bool = False  # its own process: it ends the session, moves the window, leaves state behind or runs long
+    own: bool = False  # its own process: it ends the session, starts from the main menu, measures a fresh process or runs long
     portable: bool = False  # passes in any configuration, so it rides in a process that exists anyway
 
     def takes_map(self, name: str) -> bool:
@@ -266,12 +272,12 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "life": _needs(), "floaters": _needs(), "pickpocket": _needs(), "loot-worn": _needs(), "loot-room": _needs(),
     "inv-arrange": _needs(portable=True), "inv-ui": _needs(),
     "wreck": _needs(**_MAIN_ONLY, only_sector=True), "altar": _needs(**_MAIN_ONLY, sector=SHRINE, only_sector=True),
-    "debug-travel": _needs(debug=True, own=True), "report": _needs(portable=True), "hover": _needs(),
+    "debug-travel": _needs(debug=True), "report": _needs(portable=True), "hover": _needs(),
     "door-close": _needs(sector=TOWN, only_sector=True),
-    "dead-window": _needs(**_MAIN_ONLY, only_sector=True, own=True),  # leaves the hero dead; NONE after `stream`
-    "follower-far": _needs(**_MAIN_ONLY, debug=True, own=True),
-    "teleport-follow": _needs(**_MAIN_ONLY, own=True),
-    "talk-teleport": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # moves the hero to K'na Tha and back (ARC-WORLD-2261)
+    "dead-window": _needs(**_MAIN_ONLY, only_sector=True),  # ends with the hero dead in a moved window; NONE after `stream` (the viewer runs it after the cheap stages, ARC-DEV-5513)
+    "follower-far": _needs(**_MAIN_ONLY, debug=True),
+    "teleport-follow": _needs(**_MAIN_ONLY),
+    "talk-teleport": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # moves the hero to K'na Tha and back (ARC-WORLD-2261); the last of the town group
     "npc-roof": _needs(**_MAIN_ONLY, sector=FARKHUS, only_sector=True, own=True),
     "npc-tile": _needs(**_MAIN_ONLY, sector=SHRINE, only_sector=True),
     "npc-wander": _needs(**_MAIN_ONLY, sector=SHRINE, only_sector=True),
@@ -279,25 +285,25 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "container-click": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ~675 s
     "door-talk": _needs(**_MAIN_ONLY, sector=DOORS, only_sector=True, own=True),  # ARC-SCRIPT-3934: ends with the conversation closed and the hero moved
     "scenery-use": _needs(**_MAIN_ONLY, sector=SCENERY, only_sector=True, own=True),  # ARC-SCRIPT-3930: ends with the conversation closed and the hero moved
-    "fire-order": _needs(**_MAIN_ONLY, sector=FIRE, only_sector=True),
+    "fire-order": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, also_sectors=(FIRE,)),
     "indoor-fade": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),
-    "critter-fall": _needs(own=True),  # fails in a longer list ("ran over at least two cells"), passes alone
-    "fidget": _needs(**_MAIN_ONLY, own=True),  # ARC-COMBAT-3979: gives the hero a Wine run and ends other critters' runs
+    "critter-fall": _needs(),
+    "fidget": _needs(**_MAIN_ONLY),  # ARC-COMBAT-3979: gives the hero a Wine run and ends other critters' runs
     "guard-witness": _needs(map=GUARD_MAP, only_map=True, own=True),  # ARC-AI-2113: a blow on an object beside a guard; the witness reaction changes the NPC
-    "companion-click": _needs(), "sheet-cycle": _needs(sector=TOWN), "sheet-tabs": _needs(portable=True), "npc-shot": _needs(sector=TOWN), "npc-throw": _needs(sector=TOWN, own=True), "please-move": _needs(),
+    "companion-click": _needs(), "sheet-cycle": _needs(sector=TOWN), "sheet-tabs": _needs(portable=True), "npc-shot": _needs(sector=TOWN), "npc-throw": _needs(sector=TOWN), "please-move": _needs(),
     "placement-census": _needs(),  # passes after the other AI stages (ARC-DEV-1187: baseline loads at the stage boundaries, a companion is no NPC row)
-    "take-return": _needs(debug=True, own=True),  # takes ground items at the Crash Site, uses the cave exit and back (ARC-WORLD-3122)
-    "inv-carry": _needs(debug=True, own=True),  # a dead body with an item; NONE at the Crash Site was seen
-    "hold-hero": _needs(), "movement": _needs(), "sleep": _needs(sector=WILD, own=True),  # moves the clock by days; the wilderness sector has no town map (the sleep window, not the wait window)
+    "take-return": _needs(debug=True),  # takes ground items at the Crash Site, uses the cave exit and back (ARC-WORLD-3122)
+    "inv-carry": _needs(debug=True),  # a dead body with an item; NONE at the Crash Site was seen
+    "hold-hero": _needs(), "movement": _needs(), "sleep": _needs(sector=WILD),  # moves the clock by days; the wilderness sector has no town map (the sleep window, not the wait window)
     "hd-text": _needs(),  # no hero: the installed texts and the HD text font (ARC-UI-4283)
-    "bed-blow": _needs(map=CAVE, only_map=True, own=True),  # ARC-COMBAT-2167: a cave NPC seated in a bed, the hero's blow on it; moves the clock
-    "bed": _needs(map=CAVE, only_map=True, own=True),  # the cave's one scripted bed: the sleep window through it, kind-2 heal; moves the clock
+    "bed-blow": _needs(map=CAVE, only_map=True),  # ARC-COMBAT-2167: a cave NPC seated in a bed, the hero's blow on it; moves the clock
+    "bed": _needs(map=CAVE, only_map=True),  # the cave's one scripted bed: the sleep window through it, kind-2 heal; moves the clock
     "created-scenery": _needs(portable=True), "object-art": _needs(portable=True), "created-critter": _needs(portable=True),
-    "script-critters": _needs(**_MAIN_ONLY), "script-eye-candy": _needs(**_MAIN_ONLY), "weapon-hit": _needs(**_MAIN_ONLY), "encounters": _needs(sector=WILD, own=True),  # moves the clock by days and ends with the hero landed elsewhere; the wilderness sector has no named area or town map
-    "worn-light": _needs(), "relight": _needs(map=CAVE, own=True), "critter-light": _needs(map=LIGHT_MAP), "walked-offset": _needs(map=SCENE_MAP), "eye-light": _needs(),
+    "script-critters": _needs(**_MAIN_ONLY), "script-eye-candy": _needs(**_MAIN_ONLY), "weapon-hit": _needs(**_MAIN_ONLY), "encounters": _needs(sector=WILD),  # moves the clock by days and ends with the hero landed elsewhere; the wilderness sector has no named area or town map
+    "worn-light": _needs(), "relight": _needs(map=CAVE), "critter-light": _needs(map=LIGHT_MAP), "walked-offset": _needs(map=SCENE_MAP), "eye-light": _needs(),
     "summon-flash": _needs(portable=True), "summon-wall": _needs(portable=True), "summon-undead": _needs(portable=True),
-    "tech-craft": _needs(map=CAVE, only_map=True, own=True),  # needs the cave's bullets; F8 replaces the session
-    "tech-products": _needs(map=CAVE, only_map=True, own=True),  # a living NPC of the cave for the poison; F8 replaces the session
+    "tech-craft": _needs(map=CAVE, only_map=True),  # needs the cave's bullets; F8 replaces the session
+    "tech-products": _needs(map=CAVE, only_map=True),  # a living NPC of the cave for the poison; F8 replaces the session
     "item-aim": _needs(sector=TOWN), "disarm": _needs(), "eat-food": _needs(), "movies": _needs(), "trait-body": _needs(), "weapon-art": _needs(), "body-styles": _needs(),
     "perf": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # needs a map exit in the window
     "soak-moves": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ARC-DEV-3845: the soak's window moves alone, the AI host on, no map unload
@@ -367,6 +373,11 @@ def start_line(map_name: str | None, main_menu: bool = False) -> str:
             f"main-menu={main_menu} smoke=True$")
 
 
+# ARC-DEV-5513: a smoke lives for seconds, so the JIT's profiling tier (code compiled an extra time to count its branches) costs more than
+# the faster code it leads to gives back; without it the load to the first stage is shorter. No smoke's result depends on it.
+JIT_SETTING = "DOTNET_TieredPGO=0"
+
+
 def godot_command(godot: str, prefs: Path, viewer: Sequence[str], environ: Mapping[str, str], *,
                   stages: Sequence[str] = (), extra: Sequence[tuple[str, str]] = (), headless: bool = False) -> tuple[str, ...]:
     """`env` that drops the owner's variables and sets the smoke's own, then Godot on the source project
@@ -377,7 +388,7 @@ def godot_command(godot: str, prefs: Path, viewer: Sequence[str], environ: Mappi
                      and key != focus_guard.CARRIER)
     settings = [f"{name}_TEST_PATH={prefs / settings_file(name)}" for name in SETTINGS]
     return ("env", *(part for key in dropped for part in ("-u", key)), "__GODOT_SHELL_ENV_SET=1", f"DOTNET_ROOT={sdk}",
-            f"PATH={sdk}:/usr/bin:/bin:/usr/sbin:/sbin", *(() if headless else focus_guard.insert_arguments(focus_guard.reads(environ))),
+            f"PATH={sdk}:/usr/bin:/bin:/usr/sbin:/sbin", JIT_SETTING, *(() if headless else focus_guard.insert_arguments(focus_guard.reads(environ))),
             *settings, *([f"{STAGES_ENV}={','.join(stages)}"] if stages else []), *(f"{name}={value}" for name, value in extra),
             godot, *(["--headless"] if headless else []), "--path", str(VIEWER), "--", *viewer)
 
@@ -436,7 +447,7 @@ def map_step(name: str, inputs: dict, prefs_root: Path, environ: Mapping[str, st
              extra: Sequence[tuple[str, str]] = ()) -> Step:
     launcher = LAUNCHER in stages
     if launcher:
-        viewer, shown_stages, expect = ["--native-smoke", "--launcher"], (*stages, *LAUNCHER_THEN), LAUNCHER_START
+        viewer, shown_stages, expect = ["--native-smoke", "--launcher"], tuple(dict.fromkeys((*stages, *LAUNCHER_THEN))), LAUNCHER_START
     else:
         viewer = ["--native-smoke", *launch.map_arguments(inputs, map_name, hero=hero, sector=sector, main_menu=main_menu,
                                                           debug_mode=any(stage in DEBUG_STAGES for stage in stages),
@@ -539,6 +550,13 @@ def grouped(wanted: Sequence[str], pins: Pins) -> list[tuple[Config, list[str], 
                 groups.append((config, [stage], False))
             else:
                 found.append(stage)
+    # ARC-DEV-5513: `launcher` ends with the `menu` stage in its own process (LAUNCHER_THEN), so `menu` asked for beside it is that one
+    launcher = next((members for _, members, _ in groups if members == [LAUNCHER]), None)
+    if launcher is not None:
+        for then in LAUNCHER_THEN:
+            if any(members == [then] for _, members, _ in groups):
+                groups = [group for group in groups if group[1] != [then]]
+                launcher.append(then)
     for stage, needs, config in portable:
         found = next((members for other, members, own in groups if not own and not other.menu and not other.debug
                       and other.map == config.map and needs.takes_sector(other.map, other.sector)), None)
@@ -565,9 +583,10 @@ def map_runs(base: str, stages: Sequence[str], pins: Pins, hero: str | None, say
                          "tools/local_dev/smoke.py; --no-config-check runs the request as given)"))
     parts: list[tuple[Config, tuple[str, ...], bool, bool]] = []
     for config, members, own in grouped(wanted, pins):
-        alone = tuple(stage for stage in members if stage in ALONE_STAGES) if "map" in members and not own else ()
+        apart = () if own else ALONE_STAGES | AWAY_STAGES if "map" in members else AWAY_STAGES if LATE_STAGES.intersection(members) else ()
+        alone = tuple(stage for stage in members if stage in apart)
         if alone:
-            parts.append((config, tuple(stage for stage in members if stage not in ALONE_STAGES), own, False))
+            parts.append((config, tuple(stage for stage in members if stage not in apart), own, False))
             parts.append((config, alone, own, True))
         else:
             parts.append((config, tuple(members), own, False))
@@ -583,7 +602,8 @@ def map_runs(base: str, stages: Sequence[str], pins: Pins, hero: str | None, say
                           *(["alone"] if alone else [])])
         runs.append(Run(f"{base}-{label}" if label else base, config, tuple(members) if stages else (), run_hero))
         if alone:
-            say(f"SMOKE run {runs[-1].name} for {', '.join(members)}: the viewer runs them only without map")
+            others = "map" if "map" in wanted else "the stages that move the window"
+            say(f"SMOKE run {runs[-1].name} for {', '.join(members)}: they run only apart from {others}")
         elif len(parts) > 1:
             say(f"SMOKE run {runs[-1].name} on {config.describe()}: {', '.join(members)}")
     return runs
@@ -779,6 +799,19 @@ def failure_reason(code: int, log: Path | None, missing: Sequence[str] = (), ski
     return found if ended is None else [f"{ended} (exit {code})", *found][:run_log.EXCERPT_LINES]
 
 
+def stages_after_failure(log: Path | None, stages: Sequence[str]) -> str | None:
+    """ARC-DEV-5513: for a failed process of several stages, the stage it stopped in (the last one the viewer timed, when its PASS
+    line is missing) and the stages that never ran after it: those are not passed. None for one stage or a finished list."""
+    missing = stages_not_run(log, stages)[0]
+    if len(stages) < 2 or not missing:
+        return None
+    ended = list(smoke_history.stage_times(log))
+    stopped = ended[-1] if ended and ended[-1] in missing else None
+    rest = [stage for stage in missing if stage != stopped]
+    parts = [f"stopped in stage {stopped}"] if stopped else ["the stage it stopped in is not known"]
+    return "; ".join([*parts, *([f"not run: {', '.join(rest)}"] if rest else [])])
+
+
 def lines_not_printed(log: Path | None, lines: Sequence[str]) -> list[str]:
     """The lines the log lacks (all of them without a readable log)."""
     try:
@@ -926,6 +959,11 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             why = [run_log.excerpt_line(f"log watchdog: {hit.rule} x{hit.count}") for hit in hits if hit.severity == log_watchdog.FAIL][:run_log.EXCERPT_LINES]
         if absent and not unproven[0]:
             why = [run_log.excerpt_line(f"lines not printed: {', '.join(absent)}")]
+        if 0 != code < STOPPED and step.requires and not unproven[0]:
+            stopped = stages_after_failure(logs[-1] if logs else None, step.requires)
+            if stopped:
+                say(f"  {step.name}: {stopped}")
+                why = [run_log.excerpt_line(stopped), *why][:run_log.EXCERPT_LINES]
         if why:
             reasons_by_step[step.name] = why
         else:

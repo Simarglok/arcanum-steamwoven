@@ -337,9 +337,9 @@ public partial class TerrainViewerApp
         var row = _spellCastMap?.Row(obj);
         var map = row is { Type: 16 } ? new AreaAiNpc(obj, row, default).MapOffset : (X: 0, Y: 0);
         if (row is not null && _areaCompanions?.StandOf(row.Key, map) is { } led)
-            return (new CellCoord(checked((int)led.CellX), checked((int)led.CellY)), led.OffsetX, led.OffsetY, map);
+            return (new CellCoord(checked((int)led.CellX), checked((int)led.CellY)), led.OffsetX, led.OffsetY, _areaCompanions.Companions.First(c => c.Key == row.Key).Rest);
         if (AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, owner) && ai.Movers.StandOf(obj, ai.NowMs) is { } moved)
-            return (new CellCoord(checked((int)moved.CellX), checked((int)moved.CellY)), moved.OffsetX, moved.OffsetY, ai.Movers.Of(obj)!.Rest);
+            return (new CellCoord(checked((int)moved.CellX), checked((int)moved.CellY)), moved.OffsetX, moved.OffsetY, ai.Movers.Of(obj)!.RestPixels(ai.NowMs));
         if (row is { Type: 16 } && row.WorldX == cell.X && row.WorldY == cell.Y) return (cell, map.X, map.Y, map);
         var (x, y) = EyeCandyObjectOffset(obj, cell) ?? (0, 0);
         return (cell, x, y, (0, 0));
@@ -364,9 +364,9 @@ public partial class TerrainViewerApp
             && area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && (c.Phase == 4 || row.Type is 2 or 3 or 17)) is { } body)
         {
             // ARC-RENDER-5144: an NPC that walked back to its map cell ranks without the map's pixel offset, so its parts do too.
-            if (AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, _areaSession) && ai.Movers.Of(obj) is { } mover && mover.Rest != mover.MapOffset)
+            if (AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, _areaSession) && ai.Movers.Of(obj) is { } mover && mover.RestPixels(ai.NowMs) is var left && left != mover.MapOffset)
             {
-                var (first, second) = AreaScenePlan.SameCellRanks(mover.Rest.X, mover.Rest.Y);
+                var (first, second) = AreaScenePlan.SameCellRanks(left.X, left.Y);
                 return (body.MapX, body.MapY, first, second);
             }
             return (body.MapX, body.MapY, body.FirstRank, body.SecondRank);

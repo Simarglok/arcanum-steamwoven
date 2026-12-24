@@ -341,17 +341,16 @@ history held about 500 runs of such copies of one template).
   configuration, the stages are grouped into the fewest processes (one per configuration, in order of first appearance;
   the step is named `stages-main`, `stages-wild`, `stages-town`, `stages-shrine`, `stages-crash-site-cave` ... when there
   are several, `stages` when there is one), a *portable* stage (`map`, `resources`, `report`, `knockdown`, `inv-arrange`,
-  `created-*`, `summon-*`, `disarm`, `sheet-tabs`) rides in a process that already exists on its map (else it gets one), and the stages that end a game, move
-  the window, leave state behind or run long (the menu family, `walk`, `census`, `container-click`, `perf`,
-  `dead-window`, `critter-fall`, `tech-craft`, `tech-products`, `debug-travel`, `follower-far`, `teleport-follow`, `talk-teleport`, `inv-carry`) each get a process of
+  `created-*`, `summon-*`, `disarm`, `sheet-tabs`) rides in a process that already exists on its map (else it gets one), and the stages that end a game,
+  measure a fresh process or run long (the menu family, `walk`, `census`, `container-click`, `perf`,
+  and the rest of the table in [the steps of a full set](#steps-of-a-full-set-arc-dev-5513)) each get a process of
   their own (`stages-main-walk`). `--map`, `--sector` and `--main-menu` pin that dimension for every stage; a pinned
   value a stage cannot pass in is refused before anything waits for the queue (`stage plants does not run at --sector
   1452,1291: it needs map ... at sector 1384,239`), and so is `--main-menu` with a stage that needs a hero or a session.
   `--no-config-check` runs the request as given (the grouping stays). The table holds only what is known: where a stage
   was only seen to pass in one place its default is that place and another one is not refused. `junk` runs on the
   ruins (the main map has no container with two items), `critter-light` on `tulla interior - battle - conveyance` (an NPC
-  there carries a light; `NONE` on the main map, the town, the ruins and the cave), `walked-offset` on `crematorium-lev 1` (an NPC there has a pixel offset), and `talk-teleport` gets a
-  process of its own (it failed after the other stages of its group and passed alone, 2026-11-11). A new stage needs a row
+  there carries a light; `NONE` on the main map, the town, the ruins and the cave), `walked-offset` on `crematorium-lev 1` (an NPC there has a pixel offset). A new stage needs a row
   (the tests fail without one); the zones below are built on this table.
 - **Stage times (ARC-DEV-399, Q3 of the diagnosis).** The viewer's map smoke times each stage it runs
   (`TerrainViewerSmokeStageSet`: the chain's own question "does this stage run" is the stage's start, the next one its end) and prints
@@ -372,7 +371,7 @@ history held about 500 runs of such copies of one template).
 - **Smoke zones (ARC-DEV-396).** Option A of the smoke speed diagnosis (ARC-DEV-384, deleted),
   in `tools/local_dev/smoke_zones.py`. A zone is a set of stages a change can break together: `core` is every cheap stage (every
   stage no heavy zone holds, so a stage the viewer gains lands there until a heavy zone claims it; grouped by configuration into
-  about twenty processes at this base), and the heavy zones are `walk` (the stage `walk`, a stub of about 5 seconds since ARC-DEV-4445, with or without `--all`; the whole route is the headless `QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4490), `container-click`
+  22 processes, ARC-DEV-5513), and the heavy zones are `walk` (the stage `walk`, a stub of about 5 seconds since ARC-DEV-4445, with or without `--all`; the whole route is the headless `QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4490), `container-click`
   (the stage of that name, under a minute as a sample since ARC-DEV-4417, about 10 with `--all`), `crash-site` (the Crash Site smoke, not a stage) and `census` (the stage `census`, a windowed sample of three maps; the whole catalogue runs headless in `AreaMapCensusRealDataTests`, opt-in `DAT_ROOT`, ARC-DEV-4416).
   `--zones core,walk` runs those; `complete` stands for all of them and runs what `./arcanum smoke complete` runs: the Crash Site
   smoke and the batteries of `full`, then every stage but `map` and `resources` (the batteries vouch for those) grouped as
@@ -1125,6 +1124,69 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
   (the measurement had one self-test red at load 37 that was never explained) is compared with the same lane's
   red rate alone. Runs from before the lanes are put in the lane their length would take, without a peer count, as the baseline.
   Stages and timings are not recorded here (ARC-DEV-399).
+
+### Steps of a full set (ARC-DEV-5513)
+
+A full set (`--zones core`) is 95 stages in 22 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
+`resources` and with the heavy zones: there `dead-window` and `teleport-follow` are the step `stages-main-alone` and the other stages of
+the two `main` rows share `stages-main`.) `STAGE_NEEDS` decides the grouping. The start is the
+median time outside the stages (`outsideStagesSeconds`) of the passing runs of 36 hours to 2026-12-24, on the base before the merge.
+
+| Step (`stages-...`) | Start, s | Stages | Why it is a process of its own |
+| --- | --- | --- | --- |
+| `main-menu-launcher-menu` | 10.8 | `launcher`, `menu` | starts without inputs; Play ends in the main menu, where `menu` runs, so `menu` alone was a second run of the same check |
+| `main` | 8.6 | `map`, `resources`, `transfer`, `stream`, `cast` and the others the viewer runs beside `map` | the viewer runs these beside `map`; ends in a moved window |
+| `main-alone` | 12.3 | the 36 stages the viewer runs only without `map`, `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
+| `main-debug` | 8.2 | `debug-travel`, `follower-far`, `inv-carry`, `take-return` | debug mode |
+| `town` | 8.6 | `door-close`, `indoor-fade`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport` | start sector |
+| `wild` | 7.2 | `plants`, `sleep`, `encounters` | start sector |
+| `shrine` | 8.9 | `altar`, `npc-tile`, `npc-wander` | start sector |
+| `s1450x1323-npc-roof` | 7.2 | `npc-roof` | start sector |
+| `s969x1025-scenery-use` | 13.2 | `scenery-use` | start sector |
+| `s972x1025-door-talk` | 10.8 | `door-talk` | start sector (its doors are outside the window of `scenery-use`) |
+| `crash-site-cave` | 4.7 | `tile-ghost`, `bed`, `bed-blow`, `relight`, `tech-craft`, `tech-products` | map |
+| `elven-ruins` | 5.9 | `junk` | map |
+| `tarant-city-hall-downstairs-guard-witness` | 5.3 | `guard-witness` | map |
+| `tulla-interior-battle-conveyance` | 4.6 | `critter-light` | map |
+| `crematorium-lev-1` | 4.7 | `walked-offset` | map, with a hero |
+| `crematorium-lev-1-menu-scene` | 5.1 | `scene` | map, main menu; ends on another map |
+| `main-menu-options` | 8.4 | `options` | needs the menu of a fresh start and settings nobody saved; closes the menu |
+| `main-menu-death` | 8.2 | `death` | needs the menu of a fresh start; ends in play |
+| `main-menu-slides` | 8.4 | `slides` | the same, and 90 s long |
+| `main-menu-bar` | 7.9 | `bar` | the same, and a known flake (#5542) |
+| `main-menu-perf-menu` | 7.7 | `perf-menu` | measures the process start itself |
+| `town-perf` | 8.7 | `perf` | measures the start and the first opening of each window |
+
+- **What the reasons that did not hold were.** "Moves the clock", "replaces the session", "leaves state behind", "fails in a longer
+  list" are older than the baseline load at each stage boundary (ARC-DEV-1187, ARC-DEV-5001), which puts the session and its clock
+  back. "Moves the window" holds, so the viewer now undoes it: before `dead-window`, `debug-travel`, `follower-far`,
+  `teleport-follow`, `talk-teleport`, `inv-carry` and `take-return` it loads the baseline save if the first window is no longer
+  shown (`ReturnToSmokeBaselineWindowAsync`, line `ARC-DEV-5513 stage-return before NAME`, about 1.2 s; a return that fails fails
+  the run). `fire-order` finds the same fireplaces in the town window, one sector away.
+- **The return does not cover every stage.** `transfer`, `stream`, `movies`, `npc-shot`, `worldmap` and the others of `LATE_STAGES` move
+  the window themselves or need the living hero, and call no return; `dead-window` and `teleport-follow` (`AWAY_STAGES`) are
+  dispatched among them and never share a process with them, whatever the request names.
+- **A new stage** shares a process unless a reason above holds. A stage that starts on the first window and is dispatched after one
+  that leaves it calls the return first; one that leaves it and is dispatched before a stage without the return goes into `AWAY_STAGES`. A stage that fails only in its group goes back to
+  `own=True` with that reason written beside it.
+- **What a start consists of** (main map at the Crash Site, one stage, a busy Mac, seconds): engine and .NET 0.8, the map load on
+  its worker about 5 (the strict read of the records about 1.7 to 2, the art frames about 1, the window plan about 0.8), the
+  publication and first frame about 0.8, the exit 0.2. The JIT is part of all of it, so a smoke runs with `DOTNET_TieredPGO=0`
+  (`JIT_SETTING`): the profiling tier compiles hot code an extra time, which a process of seconds does not earn back. On the main map
+  the load took 4.6 and 4.1 s without it and 5.3 and 4.9 s with it; in the cave the difference was lost in the noise. A larger
+  first GC generation and an optimized build were tried and gave nothing. The timings `perf` and `perf-menu` print are therefore
+  not comparable with those from before 2026-12-24.
+- **Measured** (2026-12-24, three full sets each way in turn, two steps at once, other lanes working; every set passed):
+
+  | | Viewer seconds | Outside the stages, s | Wall, s | Load average at the start |
+  | --- | --- | --- | --- | --- |
+  | 40 steps | 723, 757, 753 | 300, 308, 300 | 412, 493, 672 | 29, 67, 18 |
+  | 22 steps | 608, 515, 520 | 195, 135, 133 | 417, 483, 395 | 34, 22, 22 |
+
+  Medians: 753 to 520 viewer seconds (-31 %), 493 to 417 s of wall time (-15 %). The wall time follows the free places of the Mac more than
+  the steps, and three runs are a small sample. The longest step is still `stages-main` (about 115 s).
+- **A failure inside a group** ends the process. The step says `stopped in stage NAME; not run: A, B`, the history keeps that line
+  and the stages that passed, and `verify-pr` counts only those as run. `--retry` still runs the unfinished ones one to a process.
 
 ### Two steps at once (ARC-DEV-5512)
 
