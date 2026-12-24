@@ -504,7 +504,7 @@ def ring_idle_note(ring: ring_kit.Ring) -> str:
     return f"art {ring.art}, idle face: {face}; cut to the ring's circle by an analytic round alpha, the ring in the accepted brass, no shadow (a runtime layer, #3249) (ring_kit.py, ARC-UI-3270)"
 
 
-SMALL_PLATES = {f"plate.{b.name}": b for b in (*small_kit.SMALL, *small_kit.GENERATED, *small_kit.LAMPS, *small_kit.PICS)}
+SMALL_PLATES = {small_kit.idle_part(b): b for b in (*small_kit.SMALL, *small_kit.GENERATED, *small_kit.LAMPS, *small_kit.PICS, *small_kit.ICONS)}
 ROUND_HUD_PLATES = {f"plate.{b.name}": b for b in (*round_kit.ROUND_BUTTONS, round_kit.BALL)}
 SKILL_PLATES = {f"plate.{b.name}": b for b in round_kit.SKILL_BUTTONS}
 DISC_PLATES = {f"plate.{m.name}": (f, m) for f in disc_kit.FAMILIES for m in f.members}
@@ -619,6 +619,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             family = SMALL_PLATES[ident].family
             part["status"], part["provenance"] = "master", f"{SMALL_FAMILY_TEXT[family][0]}:small_kit:{ident}"
             part["note"] = SMALL_FAMILY_TEXT[family][1].format(art=SMALL_PLATES[ident].art)
+            if SMALL_PLATES[ident] in small_kit.ICONS:  # ARC-UI-5389: two accepted icons, not the pack's frame, were the reference of the tone
+                part["note"] = f"art {SMALL_PLATES[ident].art}: a Codex redraw of the original picture in the hand of the accepted icons 792 and 796, reduced to the master size, opaque (small_kit.py, ARC-UI-5389)"
         if ident in SQUARE_HUD_STATES:
             part["status"], part["provenance"] = "master", f"rule:button_kit:{ident}"
             part["note"] = f"the lit face of art {part['source_arts'][-1]}: the plate again; its symbol is glyph.{SQUARE_HUD_STATES[ident].name}_lit (button_kit.py, ARC-UI-2482)"
