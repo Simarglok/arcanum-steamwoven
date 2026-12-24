@@ -25,7 +25,7 @@ Measured 2026-12-24: the lens ring pasted into the schematic background of #4338
 rings' places on the 13 installed backgrounds read at most 0.63 of the limit by either test, the sheet's black sockets 0.88.
 
 To cover another window or a new background add its rows to `WINDOWS` and `BACKGROUNDS`: a background master on disk with no row is a finding, not a skip. A row is a set of part names and a place, so a hardware
-part can be listed like a control. `KNOWN` holds the findings that have an open issue: they are printed and do not fail.
+part can be listed like a control. `KNOWN` holds the findings that have an open issue or that the owner chose to keep: they are printed and do not fail.
 """
 from __future__ import annotations
 
@@ -207,7 +207,8 @@ BACKGROUNDS: dict[str, tuple[tuple[float, float], list[tuple[str, float, float]]
 }
 
 KNOWN: dict[tuple[str, int | str], str] = {
-    ("backdrop.mapmain", 813): "#5491",     # the original's art 138 has the dome painted in too
+    # The owner's choice of 2026-12-24: the dome stays painted in, because the original's art 138 has it (WM62: a Teleportation cast shows it with no live button).
+    ("backdrop.mapmain", 813): "kept by the owner 2026-12-24, painted into the original's art 138 too, #5491",
 }
 
 
@@ -216,7 +217,7 @@ class Finding:
     backdrop: str
     detail: str
     art: int | str | None = None     # `Control.key` of a painted control; None: an input finding
-    known: str | None = None   # the open issue
+    known: str | None = None   # its row in KNOWN: the open issue or the owner's choice
 
     def line(self) -> str:
         return f"{self.backdrop}: {self.detail}" + (f" [known, {self.known}]" if self.known else "")
