@@ -23,9 +23,9 @@ public static class WalkPaces
     }
 
     public static GaitPace Npc(GameSessionOwner? session, AreaCombatHost? combat, string entity) =>
-        session is null || combat?.Build(session, entity).Combat is not { } build ? GaitPace.Base : Npc(session, session.WithNpcEffects(build));
+        session is null || combat?.Build(session, entity).Combat is not { } build ? GaitPace.Base : Npc(session, session.Levelled(build));
 
-    /// <param name="build">The NPC's combat values under its effects (<see cref="GameSessionOwner.WithNpcEffects"/>).</param>
+    /// <param name="build">The NPC's combat values under its effects (<see cref="GameSessionOwner.Levelled"/>, the build the AI host reads, so one kept build serves both).</param>
     public static GaitPace Npc(GameSessionOwner session, SessionCritterCombat build)
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(build);
