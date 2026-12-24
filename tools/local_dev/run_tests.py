@@ -26,6 +26,7 @@ import resource
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 import venv
@@ -35,6 +36,7 @@ DEFAULT_JOBS = 4
 sys.path.insert(0, str(ROOT))
 
 import tools.local_dev  # noqa: E402,F401  ARC-DEV-3829: drops a caller's GIT_DIR before the test processes inherit it
+from tools.local_dev import own_home  # noqa: E402
 from tools.steamwoven_ui import prompt_library, schematic  # noqa: E402
 from tools.steamwoven_ui import venv_guard  # noqa: E402
 
@@ -157,7 +159,9 @@ def run_module(name: str, python: str, tests: Sequence[str] = ()) -> tuple[int, 
     if name == FONT_PILOT_MODULE:
         python = font_pilot_venv()
     command, cwd = command_for(name, python, tests)
-    done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})  # hd_font picks its venv from its own lock read and the inherited override
+    with tempfile.TemporaryDirectory(prefix="arcanum-test-home-", ignore_cleanup_errors=True) as home:  # ARC-DEV-5658: never the machine's own
+        environment = {**own_home.environment(Path(home), os.environ), "PYTHONDONTWRITEBYTECODE": "1"}
+        done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env=environment)  # hd_font picks its venv from its own lock read and the inherited override
     code, output = done.returncode, done.stdout + done.stderr
     if tests and code == 0 and not re.search(rf"^Ran {len(tests)} tests? in ", output, re.MULTILINE):
         code, output = 1, f"{output}\nthis part was given {len(tests)} tests and did not run them all"

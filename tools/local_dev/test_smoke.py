@@ -15,7 +15,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import focus_guard, launch, run_log, run_queue, smoke, smoke_history, start_check
+from tools.local_dev import focus_guard, launch, own_home, run_log, run_queue, smoke, smoke_history, start_check
+
+own_home.use()  # ARC-DEV-5658: never the machine's playing mode, queue or settings
 
 REPO = Path(__file__).resolve().parents[2]
 ENVIRON = {"HOME": "/Users/x", "PATH": "/usr/bin", "DOTNET_ROOT": "/sdk", "DAT_ROOT": "/game", "ARC_HD_PACK": "/hd",

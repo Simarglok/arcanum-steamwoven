@@ -22,7 +22,9 @@ import time
 import unittest
 from unittest import mock
 
-from tools.local_dev import daily, main_smoke, package, red_flag, run_queue, smoke
+from tools.local_dev import daily, main_smoke, own_home, package, red_flag, run_queue, smoke
+
+own_home.use()  # ARC-DEV-5658: never the machine's playing mode, queue or settings
 
 SMOKE_GREEN = """SMOKE step build kind=dotnet
 PASS exit=0 ran=20s lines=10 log=/q/run-1-dotnet.log
