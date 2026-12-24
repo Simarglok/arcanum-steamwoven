@@ -1479,6 +1479,35 @@ public sealed class SteamwovenKitTests
         }
     }
 
+    /// <summary>ARC-UI-3338: every marker art of the world map but the party's (204, its look is #5672) has its kit part, at the art's size on the manifest, held by the world map and by no other window; no second frame is wired (the original draws none).</summary>
+    [TestMethod]
+    public void Every_map_marker_but_the_partys_has_a_kit_part_in_the_world_map_alone()
+    {
+        var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
+        int[] drawn = [.. AreaWorldMapArtLayout.NoteTypeArts, AreaWorldMapArtLayout.AreaArt, AreaWorldMapArtLayout.WaypointArt, AreaWorldMapArtLayout.NewAreaArt];
+        CollectionAssert.AreEquivalent(drawn, SteamwovenKitTable.MapMarkers.Keys.ToArray());
+        CollectionAssert.AreEquivalent(SteamwovenKitTable.MapMarkers.Values.ToArray(), SteamwovenKitTable.MapMarkerUnits.Keys.ToArray());
+        foreach (var (art, id) in SteamwovenKitTable.MapMarkers)
+        {
+            var units = SteamwovenKitTable.MapMarkerUnits[id];
+            Assert.AreEqual(units, SteamwovenKitTable.PartUnits(id), id);
+            Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), parts[id].GetProperty("source_arts")[0].GetString(), id);
+            Assert.AreEqual((SteamwovenKitTable.MasterOf(units.Width), SteamwovenKitTable.MasterOf(units.Height)), (parts[id].GetProperty("size")[0].GetInt32(), parts[id].GetProperty("size")[1].GetInt32()), id);
+            Assert.IsNull(SteamwovenKitTable.PartUnits(id + "_lit"), id);
+        }
+        foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
+            Assert.AreEqual(window == SteamwovenKitWindow.WorldMap ? 7 : 0, SteamwovenKitTable.PartsOf(window).Count(SteamwovenKitTable.MapMarkerUnits.ContainsKey), window.ToString());
+        Assert.IsFalse(SteamwovenKitTable.NeedsEveryPart(SteamwovenKitWindow.WorldMap), "a missing marker leaves its art, the kit's background stays");
+        // A set without one marker, or with one of a wrong size, gives none for it.
+        var step = SteamwovenStep.Half;
+        int B(int units) => SteamwovenGrid.BakedLength(SteamwovenKitTable.MasterOf(units), step);
+        var set = SteamwovenKitSet.FromParts(step, "/kit/x1-2", [new("glyph.mm_locnew", B(11), B(11)), new("glyph.mm_loc", B(9), B(9) + 1)]);
+        Assert.IsNotNull(SteamwovenKitComposer.Fixture(set, "glyph.mm_locnew"));
+        Assert.IsNull(SteamwovenKitTable.PartUnits("glyph.mm_cross"), "the party's marker is not wired");
+        Assert.IsNull(SteamwovenKitComposer.Fixture(set, "glyph.mm_loc"));
+        Assert.IsNull(SteamwovenKitComposer.Fixture(set, "glyph.mm_wayp"));
+    }
+
     /// <summary>ARC-UI-5414: the loot and barter windows hold the hero's doll parts, and lay them with the hero's toggle on the doll at the places art 341 paints them, none on the bag.</summary>
     [TestMethod]
     public void The_heros_doll_frames_belong_to_the_doll_view_of_the_loot_and_barter_windows()
@@ -1786,7 +1815,7 @@ public sealed class SteamwovenKitTests
         foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
         {
             Assert.AreEqual(window == SteamwovenKitWindow.Character, SteamwovenKitTable.NeedsEveryPart(window), window.ToString());
-            if (window is not (SteamwovenKitWindow.Character or SteamwovenKitWindow.BarterFollower)) CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(window).ToArray(), SteamwovenKitTable.PartsOf(window).Except(SteamwovenKitTable.SlotCoverUnits.Keys).ToArray(), window.ToString());
+            if (window is not (SteamwovenKitWindow.Character or SteamwovenKitWindow.BarterFollower)) CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(window).ToArray(), SteamwovenKitTable.PartsOf(window).Except(SteamwovenKitTable.SlotCoverUnits.Keys).Except(SteamwovenKitTable.MapMarkerUnits.Keys).ToArray(), window.ToString());
         }
         var step = SteamwovenStep.Half;
         int B(int units) => SteamwovenGrid.BakedLength(SteamwovenKitTable.MasterOf(units), step);
