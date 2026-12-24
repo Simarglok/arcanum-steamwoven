@@ -164,7 +164,18 @@ public sealed partial class SessionSpellCasterTests
         Assert.AreEqual(SessionSpellCaster.Hero, push.Object);
         var hero = caster.Facts(SessionSpellCaster.Hero)!.Location;
         Assert.AreEqual((unchecked((int)hero.X), unchecked((int)hero.Y)), (push.Value, push.Detail), "the source object's location");
+        Assert.AreEqual(SessionSpellCaster.Hero, push.Actor, "the run's parent, whom the push's collision damage credits (0x434E80)");
         Assert.AreEqual(1, caster.Log.Count(e => e.Kind == SpellCastEventKind.ComponentNotReady), "knock-down 62 is still not ready");
+
+        // ARC-MAGIC-5394 (0x450A50, +0x58): an item's run pushes from its holder, the run's parent, and names the holder, not the item; a run with neither names nobody.
+        var target = new SpellRunObject(SessionSpellCaster.Hero, SpellObjectFacts.PcType);
+        var fromItem = new SpellRun(run + 1, record.Data.Number, SpellRunAction.Begin, new("box", SpellTargetObject.Scenery), target, BoxTile, target, HeroTile, null, default);
+        caster.Apply(fromItem, 0, new(target, HeroTile));
+        var held = caster.Log.Last(e => e.Kind == SpellCastEventKind.Knockback);
+        Assert.AreEqual((SessionSpellCaster.Hero, unchecked((int)HeroTile.X), unchecked((int)HeroTile.Y)), (held.Actor, held.Value, held.Detail));
+        caster.Apply(fromItem with { Source = null, Parent = null }, 0, new(target, HeroTile));
+        var bare = caster.Log.Last(e => e.Kind == SpellCastEventKind.Knockback);
+        Assert.AreEqual((null, unchecked((int)BoxTile.X), unchecked((int)BoxTile.Y)), (bare.Actor, bare.Value, bare.Detail));
     }
 
     [TestMethod]
