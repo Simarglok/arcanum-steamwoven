@@ -177,6 +177,8 @@ class SymbolCentreTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
         block = source[source.index("SlotCovers { get; }"):]
         self.assertEqual(symbol_centre.SLOT_COVERS, set(re.findall(r'\[\d+\] = "(glyph\.\w+)"', block[:block.index("};")])))
+        arts = source[source.index("MapMarkers { get; }"):]
+        self.assertEqual(symbol_centre.MAP_MARKERS, set(re.findall(r'"(glyph\.\w+)"', arts[:arts.index("};")])))
         self.layers()
         cover = min(symbol_centre.SLOT_COVERS)
         for glyph in (cover, "glyph.cvr_new"):
