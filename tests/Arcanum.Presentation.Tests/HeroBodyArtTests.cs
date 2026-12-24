@@ -368,7 +368,7 @@ public sealed class HeroBodyArtTests
             finally { foreach (var archive in limited) archive.Dispose(); }
             Assert.AreEqual(1_271_650L, large["art/monster/air/airuwxbx.art"]);
             Assert.AreEqual(0, leftOut.Count, string.Join("; ", leftOut));
-            // Refused whole: the spider queen by the RGBA budget (no installed spell makes it), and the elf man in chain mail with weapon part 4, whose attack ART names an action frame past its last one (#5606).
+            // Refused whole: the spider queen by the RGBA budget (no installed spell makes it).
             CollectionAssert.AreEqual(new[] { "monster30 ResourceLimit" }, refused.ToArray(), string.Join("; ", refused));
             // The lizard man and the phantom knight have no stunned ART in the installation.
             CollectionAssert.AreEqual(new[] { "monster12 armor=0", "monster13 armor=0" }, noStunned.ToArray(), string.Join("; ", noStunned));
