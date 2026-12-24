@@ -767,7 +767,7 @@ public sealed partial class GameSessionOwner
         && (_objectFlags.GetValueOrDefault(leader).Spell(0) & TempusFugitSpell) != 0;
 
     private void WriteTempusFugitOnJoin(string follower) =>
-        _objectFlags = _objectFlags.SetItem(follower, _objectFlags.GetValueOrDefault(follower).With(SessionObjectFlagField.Spell, TempusFugitSpell, true));
+        PutObjectFlags(follower, _objectFlags.GetValueOrDefault(follower).With(SessionObjectFlagField.Spell, TempusFugitSpell, true));
 
     // ARC-MAGIC-1190 (XR7, TF3): every leave (0x45E040 through 0x459EA0, before the entry leaves the follower array) clears the leaver's Tempus Fugit flag, whatever the leader holds. A wait is a leave too
     // (0x4AA7A0 calls 0x45DFC0 and restores the leader after), and so is the first half of every join of a critter that has a leader. Only a flag the session wrote is cleared: a bit that only the NPC's map data stores is not seen here (TF3).
@@ -775,7 +775,7 @@ public sealed partial class GameSessionOwner
     private void ClearTempusFugitOnLeave(string follower)
     {
         if (!_objectFlags.TryGetValue(follower, out var old) || (old.Spell(0) & TempusFugitSpell) == 0) return;
-        _objectFlags = _objectFlags.SetItem(follower, old.With(SessionObjectFlagField.Spell, TempusFugitSpell, false));
+        PutObjectFlags(follower, old.With(SessionObjectFlagField.Spell, TempusFugitSpell, false));
     }
 
     /// <summary>
