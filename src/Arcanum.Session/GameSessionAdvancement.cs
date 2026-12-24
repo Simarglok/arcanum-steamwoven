@@ -259,7 +259,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// The NPC's advancement now: the session's saved record, else <paramref name="loaded"/> (its map data's). ARC-WORLD-5507: whether the NPC is monstrous (0x45F730) is no part of what a level changes, the original tests the
+    /// The NPC's advancement now: the session's saved record, else <paramref name="loaded"/> (its map data's). ARC-WORLD-5507: whether the NPC is monstrous (its critter flags) is no part of what a level changes, the original tests the
     /// critter flags at every use, so it always comes from <paramref name="loaded"/>. A record saved by a build that tested the monster bit only is read right this way, and is stored right by its next change.
     /// </summary>
     public SessionNpcAdvancement QueryNpcAdvancement(SessionNpcAdvancement loaded)

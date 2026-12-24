@@ -55,7 +55,7 @@ public static class AreaAdvancement
     /// A follower's loaded advancement and its modifiers from its stored fields: race, stats, level, points, magick and tech points
     /// and poison from the 28 base stats, skills, colleges, the mastered college (ARC-MAGIC-004; a book outside its ranges gives no
     /// admissible sheet) and degrees, hit and fatigue points and adjustments, the scheme and the
-    /// monstrous test 0x45F730 over its critter flags (undead, animal, monster or mechanical, the mask the combat build reads too); its effects' stat, skill and maxima changes through <paramref name="effect"/> (null for a number without a rule,
+    /// monstrous test over its critter flags (<see cref="SoundCueRules.IsMonstrous"/>: undead, animal, monster or mechanical, the mask the combat build reads too); its effects' stat, skill and maxima changes through <paramref name="effect"/> (null for a number without a rule,
     /// which changes nothing). Null when the fields are not a critter's or give no admissible sheet.
     /// </summary>
     public static (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)? Npc(string entity, CombatFields fields, Func<int, EffectRule?> effect) =>
