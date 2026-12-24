@@ -166,9 +166,11 @@ LAUNCHER_START = "^ARC-UI-014 launcher open reason=Requested "
 # as well (the tests read both from TerrainViewerNativeSmoke.cs).
 ALONE_STAGES = frozenset({"barter", "menu", "scene", "options", "plants", "bar", "life", "floaters", "death", "slides", "ai", "fidget", "guard-witness",
                           "ai-turn-based", "ai-follower", "premade", "pickpocket", "loot-worn", "inv-arrange", "loot-room", "wreck", "altar", "inv-ui", "npc-roof", "npc-tile", "please-move", "walked-offset", "npc-wander", "tile-ghost", "container-click", "fire-order", "indoor-fade", "critter-fall", "companion-click", "sheet-cycle", "sheet-tabs", "placement-census", "hold-hero", "movement", "hd-text", "sleep", "bed", "bed-blow", "created-scenery", "object-art", "created-critter", "script-critters", "script-eye-candy", "scenery-use", "door-talk", "weapon-hit", "encounters", "relight", "worn-light", "critter-light", "eye-light", "summon-flash", "summon-wall", "summon-undead", "tech-craft", "tech-products", "item-aim", "disarm", "eat-food", "trait-body", "weapon-art", "body-styles", "perf", "perf-menu", "soak", "soak-moves"})
-# ARC-DEV-5513: stages the viewer also runs beside `map`, but after its `stream` (which moves the window for good; `dead-window` prints NONE
-# then), so they go with the stages above into the process without `map`.
-NOT_BESIDE_MAP = ALONE_STAGES | {"dead-window", "teleport-follow"}
+# ARC-DEV-5513: stages that leave the first window (`dead-window` with the hero dead) and are dispatched among the LATE ones, which move the
+# window themselves (`dead-window` prints NONE after `stream`) or need a living hero (`worldmap`): never in one process with those. Beside
+# `map` they go with the ALONE_STAGES, else into a process of their own.
+AWAY_STAGES = frozenset({"dead-window", "teleport-follow"})
+LATE_STAGES = frozenset({"transfer", "follower-home", "roundtrip", "stream", "walk", "movies", "npc-shot", "npc-throw", "worldmap", "census"})
 BATTERY_ALSO = frozenset({"cast", "turn-based", "knockdown", "ranged", "container", "junk", "hover", "report", "door-close"})
 # ARC-DEV-3836: the HD readbacks of the menu windows (ARC-DEV-2293) are opt-in switches of the menu stage, so no ordinary run sets
 # them. The complete run (the daily) runs the menu stage once more with them when the player's installed HD pack is on this
@@ -581,9 +583,10 @@ def map_runs(base: str, stages: Sequence[str], pins: Pins, hero: str | None, say
                          "tools/local_dev/smoke.py; --no-config-check runs the request as given)"))
     parts: list[tuple[Config, tuple[str, ...], bool, bool]] = []
     for config, members, own in grouped(wanted, pins):
-        alone = tuple(stage for stage in members if stage in NOT_BESIDE_MAP) if "map" in members and not own else ()
+        apart = () if own else ALONE_STAGES | AWAY_STAGES if "map" in members else AWAY_STAGES if LATE_STAGES.intersection(members) else ()
+        alone = tuple(stage for stage in members if stage in apart)
         if alone:
-            parts.append((config, tuple(stage for stage in members if stage not in NOT_BESIDE_MAP), own, False))
+            parts.append((config, tuple(stage for stage in members if stage not in apart), own, False))
             parts.append((config, alone, own, True))
         else:
             parts.append((config, tuple(members), own, False))
@@ -599,7 +602,7 @@ def map_runs(base: str, stages: Sequence[str], pins: Pins, hero: str | None, say
                           *(["alone"] if alone else [])])
         runs.append(Run(f"{base}-{label}" if label else base, config, tuple(members) if stages else (), run_hero))
         if alone:
-            say(f"SMOKE run {runs[-1].name} for {', '.join(members)}: they run only in a process without map")
+            say(f"SMOKE run {runs[-1].name} for {', '.join(members)}: they run only apart from {"map" if "map" in wanted else "the stages that move the window"}")
         elif len(parts) > 1:
             say(f"SMOKE run {runs[-1].name} on {config.describe()}: {', '.join(members)}")
     return runs

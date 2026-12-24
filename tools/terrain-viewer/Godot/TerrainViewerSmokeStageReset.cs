@@ -129,8 +129,9 @@ public partial class ViewerToolsApp
     /// stage starts as after any other. Without a baseline (the first stage of a process, a run without a hero) or on that window it does nothing. A load that does not come back fails the run.</summary>
     private async Task ReturnToSmokeBaselineWindowAsync(string stage)
     {
-        if (_smokeBaseline is not { } baseline || SmokeBaselineWindowShown(baseline)) return;
-        _smokeCompanion = null; // who joined for the stage before is a free NPC again in the loaded session
+        if (_smokeBaseline is not { } baseline) return;
+        _smokeCompanion = null; // who joined for a stage before is a free NPC again after the boundary's reset
+        if (SmokeBaselineWindowShown(baseline)) return;
         var from = CurrentAreaMap;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         if (_smokeBaselineLibrary is null || _smokeBaselineName is null || !SmokeLoadBaseline())

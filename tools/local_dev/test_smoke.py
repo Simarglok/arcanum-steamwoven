@@ -350,7 +350,7 @@ class PlanTests(unittest.TestCase):
         self.assertIn("ARC_AREA_MAP_SMOKE_ONLY=map,cast,stream", steps[0].command)
         self.assertIn("ARC_AREA_MAP_SMOKE_ONLY=ai,barter", steps[1].command)
         self.assertEqual([step.settings for step in steps], ["stages", "stages-alone"])
-        self.assertIn("SMOKE run stages-alone for ai, barter: they run only in a process without map", self.said)
+        self.assertIn("SMOKE run stages-alone for ai, barter: they run only apart from map", self.said)
         self.assertEqual([step.name for step in self.plan("map", "x", "--stages", "map,cast", "--no-build")], ["map"])
 
     def test_one_map_crash_site_and_self_test(self) -> None:
@@ -460,6 +460,21 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(by_name["stages-main-menu-bar"], {"bar"})
         for step in steps:  # the debug mode only for the stages that need it
             self.assertEqual("--debug-mode" in step.command, step.name == "stages-main-debug", step.name)
+
+    def test_a_stage_that_leaves_the_first_window_shares_no_process_with_the_late_stages(self) -> None:  # ARC-DEV-5513
+        # the complete run names its stages without `map` (its batteries vouch for it), so the split does not hang on that stage
+        known = smoke.map_stages()
+        wanted = smoke.smoke_zones.complete_stages(known)
+        runs = smoke.map_runs("stages", wanted, smoke.Pins(), None, self.said.append)
+        self.assertEqual(sorted(stage for run in runs for stage in run.stages), sorted(wanted))
+        named = [smoke.map_runs("stages", stages, smoke.Pins(), None, self.said.append)
+                 for stages in (("stream", "dead-window"), ("dead-window", "worldmap"), ("transfer", "teleport-follow"), ("map", "dead-window"))]
+        self.assertEqual([len(item) for item in named], [2, 2, 2, 2])
+        for run in [run for item in (runs, *named) for run in item]:
+            if smoke.AWAY_STAGES.intersection(run.stages):
+                self.assertFalse(smoke.LATE_STAGES.intersection(run.stages), run)
+        self.assertEqual(len(smoke.map_runs("stages", ("cast", "dead-window", "teleport-follow"), smoke.Pins(), None, self.said.append)), 1)
+        self.assertEqual({run.name: run.stages for run in runs}["stages-main-alone"], ("dead-window", "teleport-follow"))
 
     def test_a_merged_stage_still_runs_alone_on_its_own_configuration(self) -> None:  # ARC-DEV-5513
         for stage in ("menu", "bed", "relight", "tech-craft", "sleep", "encounters", "npc-throw", "fire-order", "talk-teleport", "critter-fall", "fidget",

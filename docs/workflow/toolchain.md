@@ -1127,7 +1127,9 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
 
 ### Steps of a full set (ARC-DEV-5513)
 
-A full set (`--zones core`) is 95 stages in 22 viewer processes; it was 40. `STAGE_NEEDS` decides the grouping. The start is the
+A full set (`--zones core`) is 95 stages in 22 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
+`resources` and with the heavy zones: there `dead-window` and `teleport-follow` are the step `stages-main-alone` and the other stages of
+the two `main` rows share `stages-main`.) `STAGE_NEEDS` decides the grouping. The start is the
 median time outside the stages (`outsideStagesSeconds`) of the passing runs of 36 hours to 2026-12-24, on the base before the merge.
 
 | Step (`stages-...`) | Start, s | Stages | Why it is a process of its own |
@@ -1161,8 +1163,11 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
   `teleport-follow`, `talk-teleport`, `inv-carry` and `take-return` it loads the baseline save if the first window is no longer
   shown (`ReturnToSmokeBaselineWindowAsync`, line `ARC-DEV-5513 stage-return before NAME`, about 1.2 s; a return that fails fails
   the run). `fire-order` finds the same fireplaces in the town window, one sector away.
-- **A new stage** shares a process unless a reason above holds. A stage that leaves the first window needs nothing itself; a stage
-  that starts on it and is dispatched after such a one calls the return first. A stage that fails only in its group goes back to
+- **The return does not cover every stage.** `transfer`, `stream`, `movies`, `npc-shot`, `worldmap` and the others of `LATE_STAGES` move
+  the window themselves or need the living hero, and call no return; `dead-window` and `teleport-follow` (`AWAY_STAGES`) are
+  dispatched among them and never share a process with them, whatever the request names.
+- **A new stage** shares a process unless a reason above holds. A stage that starts on the first window and is dispatched after one
+  that leaves it calls the return first; one that leaves it and is dispatched before a stage without the return goes into `AWAY_STAGES`. A stage that fails only in its group goes back to
   `own=True` with that reason written beside it.
 - **What a start consists of** (main map at the Crash Site, one stage, a busy Mac, seconds): engine and .NET 0.8, the map load on
   its worker about 5 (the strict read of the records about 1.7 to 2, the art frames about 1, the window plan about 0.8), the
