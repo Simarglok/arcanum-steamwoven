@@ -105,13 +105,14 @@ public partial class ViewerToolsApp
             Require(host.Scene.Npcs.All(n => n.Entity != made.Entity), "the AI host dropped it");
 
             // ARC-RENDER-5610 (0x443170): a created fire, water or air elemental is drawn with its prototype's additive blit flag, standing and walking. ARC_AREA_CREATED_CRITTER_CAPTURE=PREFIX saves the
-            // window as PREFIX-elemental-SPECIES.png (a local, ignored path).
+            // window as PREFIX-elemental-SPECIES.png and, walking, PREFIX-elemental-SPECIES-walk.png (a local, ignored path).
             foreach (var species in new uint[] { 26, 27, 28 })
             {
                 var number = _createdPrototypeNumbers.FirstOrDefault(n => ObjectSoundReader.ReadPrototype(read, n).Fields is { } fields && fields.Type == Arcanum.Data.Combat.CombatFieldReader.NpcType
                     && fields.CurrentArt >> 28 == 12 && (fields.CurrentArt >> 23 & 31) == species && (fields.BlitFlags & AreaBodyStyleRules.AdditiveBlit) != 0
                     && AreaCreatedCritterArt.Load(fields.CurrentArt, area.ArtSources, extra.MappedName).Status == AreaCreatedCritterArtStatus.Ready);
-                if (number == 0) { GD.Print($"ARC-RENDER-5610 created-critter species={species} NONE (no additive prototype whose body reads)"); continue; }
+                // ARC-RENDER-5618 (MA1): the air elemental (28) has no stand with weapon part 0 and stands on the one the missing-art repair names, so every one of the three reads.
+                Require(number != 0, $"an additive prototype of species {species} reads its body");
                 made = session.CreateObject(session.Version, SessionCreatedKind.Critter, number, map, cell).Object;
                 Require(made is not null, $"the session created an elemental of species {species}");
                 await Settle(6);
@@ -120,14 +121,21 @@ public partial class ViewerToolsApp
                 var burningKey = elemental!.Row.Key;
                 host.Movers.Step(made!.Entity, burningKey, elemental.Origin, next, host.NowMs, 4000);
                 Require(AiMoverCommands().FirstOrDefault(c => c.Identity == burningKey) is { Additive: true, Unlit: true }, $"species {species} walks additive");
+                await CaptureElemental("-walk");
                 host.Movers.Remove(made.Entity);
                 var burningPoint = await HoverPointAsync(this, _groundBodies[burningKey]);
                 Require(burningPoint is { } over && AreaObjectAtScreen(over) == burningKey, $"species {species}: the pick over its pixels is its key");
-                if (System.Environment.GetEnvironmentVariable("ARC_AREA_CREATED_CRITTER_CAPTURE") is { Length: > 0 } prefix)
+                Require(TryBodyVisual(_groundBodies[burningKey].Visual, out var elementalBody), $"species {species}: its body has a visual");
+                var fall = AreaFallenPoses.Load(elementalBody, area.ArtSources.GetValueOrDefault(elementalBody.Entry.Source), AreaFallenPoses.FallDown);
+                Require(fall.Status == AreaFallenStatus.Ready, $"species {species}: its fall reads beside its stand ({fall.Detail})");
+                await CaptureElemental("");
+                async Task CaptureElemental(string pose)
                 {
+                    if (System.Environment.GetEnvironmentVariable("ARC_AREA_CREATED_CRITTER_CAPTURE") is not { Length: > 0 } prefix) return;
+                    await Settle(2);
                     for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     using var image = GetViewport().GetTexture().GetImage();
-                    Require(image.SavePng($"{prefix}-elemental-{species}.png") == Error.Ok, "the capture was saved");
+                    Require(image.SavePng($"{prefix}-elemental-{species}{pose}.png") == Error.Ok, "the capture was saved");
                 }
                 GD.Print($"ARC-RENDER-5610 created-critter species={species} prototype={number} additive standing and walking, picked");
                 Require(session.DestroyCreatedObject(session.Version, made.Entity).Disposition == GameSessionDisposition.Changed, "the elemental is destroyed");

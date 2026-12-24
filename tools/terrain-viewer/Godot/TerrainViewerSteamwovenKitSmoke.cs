@@ -114,6 +114,9 @@ public partial class ViewerToolsApp
         .. SteamwovenKitTable.LampFaces.Select(pair => (pair.Value.Part, pair.Value.MasterWidth, pair.Value.MasterHeight, pair.Key == HotkeyBarRules.LitLightArt ? KitRingPressed : KitRing)),
     ];
 
+    // ARC-DEV-5688: only a schematic record's picture is written as ink (half colour, half white); another "picture." part, the hexed icon 440, is flat as its colour check reads it.
+    private static bool SyntheticRecordInk(string id) => SteamwovenKitTable.SchematicRecords.Values.Contains(id);
+
     /// <summary>Writes the synthetic set of <paramref name="step"/> under <paramref name="root"/> (parts named in <paramref name="without"/> left out, their records too).</summary>
     private static void WriteSyntheticKitSet(string root, SteamwovenStep step, params string[] without)
     {
@@ -129,7 +132,7 @@ public partial class ViewerToolsApp
             // ARC-UI-3165: ARC_STEAMWOVEN_KIT_LOOK=DIR puts a composed window surface (DIR/<part id>.png, the master of the part, e.g. backdrop.char_maint.png) in place of the part's flat colour, resized to the step's baked size, for a look capture of the real window text over it.
             var look = System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_LOOK") is { Length: > 0 } lookRoot ? System.IO.Path.Combine(lookRoot, id + ".png") : null;
             // ARC-UI-4230, ARC-UI-5480, ARC-UI-3338: a look capture lays only the record parts, slot covers and map markers the look folder holds (one without is drawn from its original art).
-            if ((id.StartsWith("picture.", StringComparison.Ordinal) || SteamwovenKitTable.SlotCoverUnits.ContainsKey(id) || SteamwovenKitTable.MapMarkerUnits.ContainsKey(id)) && KitLookCapture && (look is null || !System.IO.File.Exists(look))) continue;
+            if ((SyntheticRecordInk(id) || SteamwovenKitTable.SlotCoverUnits.ContainsKey(id) || SteamwovenKitTable.MapMarkerUnits.ContainsKey(id)) && KitLookCapture && (look is null || !System.IO.File.Exists(look))) continue;
             if (real is not null && System.IO.File.Exists(real)) System.IO.File.Copy(real, System.IO.Path.Combine(directory, id + ".png"), true);
             else if (look is not null && System.IO.File.Exists(look))
             {
@@ -157,7 +160,7 @@ public partial class ViewerToolsApp
                             if (ux >= 0 && ux % 32 == 0 || uy >= 0 && uy % 32 == 0) image.SetPixel(px, py, KitRuleDrop);
                         }
                 }
-                else if (id.StartsWith("picture.", StringComparison.Ordinal))  // ARC-UI-4230: a record's ink: the left half darkens (multiply by the colour), the right half is white
+                else if (SyntheticRecordInk(id))  // ARC-UI-4230: a record's ink: the left half darkens (multiply by the colour), the right half is white
                 {
                     image.Fill(Colors.White);
                     image.FillRect(new Rect2I(0, 0, baked / 2, bakedHeight), colour);
