@@ -50,7 +50,7 @@ def _unshaded(picture: np.ndarray, plate: socket_check.Socketed, place: tuple[fl
     ys, xs = np.mgrid[0:picture.shape[0], 0:picture.shape[1]]
     x = (xs + 0.5 - place[0]) / size[0] * plate.units[0] - plate.circle.cx
     y = (ys + 0.5 - place[1]) / size[1] * plate.units[1] - plate.circle.cy
-    shadow = school_kit.shadow()
+    shadow = school_kit.shadow_of(plate.circle)
     moved = np.hypot(x - shadow.offset, y - shadow.offset) - plate.circle.cut
     alpha = shadow.strength / (1.0 + np.exp(1.702 * moved / shadow.sigma))
     out = picture.copy()

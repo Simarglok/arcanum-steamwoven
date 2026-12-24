@@ -297,6 +297,7 @@ public partial class ViewerToolsApp
         require(BodyResident(), $"[{tag}] the screen's own body is resident while it is open");
         // ARC-UI-3347: the screen's ringed buttons (the new character screen's cycle arrows) are the kit's.
         require(art.RingArts.All(number => art.Rings().Contains(number)), $"[{tag}] the {art.Name} screen's ringed buttons are the kit's (from the kit {string.Join(",", art.Rings())})");
+        if (art.Rings().Contains(AreaPremadeBrowserArtLayout.BackArt)) RequireRoundPartShadows(tag, art.Name + " screen", GetTree().Root, require, AreaPremadeBrowserArtLayout.BackArt);
         foreach (var other in SteamwovenKitTable.Screens.Values.Select(screen => screen.Body).OfType<string>().Where(other => other != bodyId))
             require(!SteamwovenKitStoreProbes.ResidentForSelfTest().Any(path => System.IO.Path.GetFileName(path).StartsWith(other, StringComparison.Ordinal)), $"[{tag}] the body {other} of another screen is not resident");
         using (var image = GetViewport().GetTexture().GetImage())
@@ -653,6 +654,7 @@ public partial class ViewerToolsApp
             // ARC-UI-5204: the compass (not in the continent view) and the Travel button (the walkable map and the town map) are the kit's faces where the window shows them.
             require(view._rings._shown.Contains(AreaWorldMapArtLayout.CompassArt) == view.Shown(AreaWorldMapArtButton.Compass) && view._rings._shown.Contains(AreaWorldMapArtLayout.TravelArt) == view.Shown(AreaWorldMapArtButton.Travel),
                 $"[{tag}] the {name}'s compass and Travel buttons are the kit's faces where shown (the layer shows {string.Join(",", view._rings._shown)}, Travel shown {view.Shown(AreaWorldMapArtButton.Travel)})");
+            RequireRoundPartShadows(tag, name, view, require, [.. view._rings._shown]);
             if (kind == AreaWorldMapKind.Map) { await CaptureHudAsync("steamwoven-" + tag + "-kit-map", frames); if (BigButtonsOn && size != default) await CheckKitWorldMapBigButtonsAsync(tag, size, panel, view, frames, require); }
             else if (kind == AreaWorldMapKind.Continent) await CaptureHudAsync("steamwoven-" + tag + "-kit-continent", frames);
             else await CaptureHudAsync("steamwoven-" + tag + "-kit-town", frames);
@@ -809,6 +811,7 @@ public partial class ViewerToolsApp
                 // ARC-UI-3347: the arrange button is the kit's in every loot window, the hero's doll and bag buttons where the window shows them.
                 require(area.RingsShownForSelfTest().Contains(340) && (!area.HeroTogglesShown || (area.RingsShownForSelfTest().Contains(338) && area.RingsShownForSelfTest().Contains(339))),
                     $"[{tag}] the loot window's ringed buttons are the kit's (from the kit {string.Join(",", area.RingsShownForSelfTest())}, hero toggles {area.HeroTogglesShown})");
+                RequireRoundPartShadows(tag, "loot window", area, require, [.. area.HeroTogglesShown ? new[] { 338, 339, 340 } : [340]]);
                 // ARC-UI-5204: Take all is the kit's face wherever the window shows it (the steal window has none).
                 require(area.RingsShownForSelfTest().Contains(AreaLootArtLayout.TakeAllArt) == AreaLootArtLayout.TakeAllShown(area.Mode), $"[{tag}] the loot window's Take all is the kit's face (from the kit {string.Join(",", area.RingsShownForSelfTest())})");
                 // The hero's doll cover shows on a pile too (only the body's doll view needs a body), so it is asserted positively.
@@ -896,6 +899,7 @@ public partial class ViewerToolsApp
                 _ => [],
             };
             require(rounds.SequenceEqual(expectedRounds), $"[{tag}] the {page.Name} page draws its round buttons {(kitSheets ? "through the round-part layer" : "as they are")} (got {string.Join(",", rounds)})");
+            if (kitSheets) RequireRoundPartShadows(tag, page.Name + " page", view, require, [.. expectedRounds]);
             if (page.Name == "skills")
             {
                 // ARC-UI-5500: the same page read-only (an NPC's sheet) has no + and −; over the kit's sheet the eight plain domes of art 29 stand in their sockets, on the page's own art (which paints them) none is added.
@@ -1269,6 +1273,7 @@ public partial class ViewerToolsApp
             require(note.RingsShownForSelfTest().SequenceEqual(markers), $"[{tag}] the note entry's markers are the kit's (from the kit {string.Join(",", note.RingsShownForSelfTest())})");
             require(dialog is null || dialog.RingsShownForSelfTest().Order().SequenceEqual([AreaDialogBoxLayout.AcceptArt, AreaDialogBoxLayout.CancelArt]),
                 $"[{tag}] the dialog box's accept and cancel buttons are the kit's (from the kit {string.Join(",", dialog?.RingsShownForSelfTest() ?? [])})");
+            RequireRoundPartShadows(tag, "quantity pane, note entry and dialog box", layer, require, [299, .. dialog is null ? Array.Empty<int>() : [AreaDialogBoxLayout.AcceptArt, AreaDialogBoxLayout.CancelArt]]);
             await AllMiddleIs(KitRing, "idle");
             // AC1: every state. The pointer over the button, then held down on it, then gone.
             var allRect = pane.GetNode<TextureRect>("QuantityAll");

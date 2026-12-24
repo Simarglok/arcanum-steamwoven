@@ -5,7 +5,7 @@ namespace Arcanum.Presentation;
 /// that the baked window surfaces (<c>disc_boxes</c>, <c>halo_boxes</c> of the surface tool) cannot reach. Each original art was drawn against a known panel: its rim carries that panel's colour in its edge pixels (the old shadow and
 /// the dark anti-aliasing stair as opaque pixels), invisible over the old panel, a ragged dark band over a new background. (The lens rings 231, 232, 233 and 198 are not here: the surfaces already carry the ring, see the method study.) The part is a circle (the gold of its ring), so the cut is exact:
 /// everything outside the circle of the ring's gold plus <see cref="Trim"/> is left out (anti-aliased at the device's pixel, whatever the texture's scale: the shader works in the art's own units), and the part gets the generated soft shadow down and to the right that
-/// the surface rule gave the baked round parts (owner request 2026-11-25: 13 px offset, sigma 16 px, strength 0.7 of a master 3.6 px to the unit). Godot-free: the table, the constants and the two functions the shader mirrors.
+/// the surface rule gave the baked round parts (owner request 2026-11-25: 13 px offset, sigma 16 px, strength 0.7 of a master 3.6 px to the unit; the first two in proportion to the part, ARC-UI-3348). Godot-free: the table, the constants and the two functions the shader mirrors.
 /// </summary>
 public static class AreaKitRoundParts
 {
@@ -14,16 +14,30 @@ public static class AreaKitRoundParts
     {
         /// <summary>The radius of the cut: the gold's outer radius and the half unit of its dark outline.</summary>
         public float CutRadius => Radius + Trim;
+
+        /// <summary>ARC-UI-3348: the part's size against the one the shadow's numbers were accepted on (the cut's diameter over <see cref="ShadowDiameter"/>).</summary>
+        private float ShadowScale => 2f * CutRadius / ShadowDiameter;
+
+        /// <summary>How far this part's shadow is moved, down and to the right alike, in units.</summary>
+        public float ShadowOffset => BaseShadowOffset * ShadowScale;
+
+        /// <summary>The blur sigma of this part's shadow, in units.</summary>
+        public float ShadowSigma => BaseShadowSigma * ShadowScale;
+
+        /// <summary>How far the shadow reaches beyond the disc towards the lower right, in units: the offset and three sigma (the node of a shadow is the art's rectangle grown by this on every side).</summary>
+        public float ShadowReach => ShadowOffset + 3f * ShadowSigma;
     }
 
     /// <summary>The half unit of the old art's dark outline that the cut keeps outside the gold (the outline is the ring's own edge; the old shadow and the stair lie beyond it).</summary>
     public const float Trim = 0.4f;
 
-    /// <summary>The shadow: 13, 13 px of the 3.6 px unit of the master (a master pixel of the surface tool), the blur sigma 16 px and the strength 0.7 (the numbers of <c>cast_disc_shadows</c>).</summary>
-    public const float ShadowOffset = 13f / 3.6f, ShadowSigma = 16f / 3.6f, ShadowStrength = 0.7f;
-
-    /// <summary>How far the shadow reaches beyond the disc towards the lower right, in units: the offset and three sigma (the node of a shadow is the disc's rectangle grown by this on every side).</summary>
-    public static float ShadowReach => ShadowOffset + 3f * ShadowSigma;
+    /// <summary>
+    /// The shadow of a part whose cut is <see cref="ShadowDiameter"/> units across (the college tabs, on which the numbers were accepted): 13, 13 px of the 3.6 px unit of the master (a master pixel of the surface tool), the blur sigma 16 px and the
+    /// strength 0.7 (the numbers of <c>cast_disc_shadows</c>). ARC-UI-3348 (owner 2026-11-26): the offset and the sigma grow with the part's diameter (<see cref="Part.ShadowOffset"/>, <see cref="Part.ShadowSigma"/>), the strength does not. The kit tools read
+    /// these numbers from this line and the next (<c>school_kit.shadow_of</c>).
+    /// </summary>
+    public const float BaseShadowOffset = 13f / 3.6f, BaseShadowSigma = 16f / 3.6f, ShadowStrength = 0.7f;
+    public const float ShadowDiameter = 23.5f;
 
     private static readonly Dictionary<int, Part> Parts = new()
     {
@@ -180,20 +194,20 @@ public static class AreaKitRoundParts
     }
 
     /// <summary>
-    /// The opacity of the shadow's black at the point (<paramref name="x"/>, <paramref name="y"/>) of the art's units: the disc moved by <see cref="ShadowOffset"/> down and right, blurred (the edge a logistic of the distance with the slope of a
-    /// Gaussian of sigma <see cref="ShadowSigma"/>), times <see cref="ShadowStrength"/>, and nothing where the part itself is (a button covers it): the cut's complement.
+    /// The opacity of the shadow's black at the point (<paramref name="x"/>, <paramref name="y"/>) of the art's units: the disc moved by <see cref="Part.ShadowOffset"/> down and right, blurred (the edge a logistic of the distance with the slope of a
+    /// Gaussian of sigma <see cref="Part.ShadowSigma"/>), times <see cref="ShadowStrength"/>, and nothing where the part itself is (a button covers it): the cut's complement.
     /// </summary>
     public static float ShadowAt(Part part, float x, float y, float pixel)
     {
         if (part.Shadowless) return 0f;
-        var moved = MathF.Sqrt((x - part.Cx - ShadowOffset) * (x - part.Cx - ShadowOffset) + (y - part.Cy - ShadowOffset) * (y - part.Cy - ShadowOffset)) - part.CutRadius;
-        var edge = 1f / (1f + MathF.Exp(1.702f * moved / ShadowSigma));
+        var moved = MathF.Sqrt((x - part.Cx - part.ShadowOffset) * (x - part.Cx - part.ShadowOffset) + (y - part.Cy - part.ShadowOffset) * (y - part.Cy - part.ShadowOffset)) - part.CutRadius;
+        var edge = 1f / (1f + MathF.Exp(1.702f * moved / part.ShadowSigma));
         return ShadowStrength * edge * (1f - CutCoverage(part, x, y, pixel));
     }
 
     /// <summary>
     /// The canvas shader of a round part: <c>mode</c> 0 cuts the texture drawn over the node (the node is the art's rectangle, <c>unit_size</c> its size in units), <c>mode</c> 1 draws the shadow on a node of the art's rectangle grown by
-    /// <see cref="ShadowReach"/> on every side (<c>origin</c> the art's corner inside it). The numbers are those of <see cref="Coverage"/> and <see cref="ShadowAt"/>. The blend is premultiplied alpha, as the character sheet's views are (<c>AreaArtTextDraw.Prepare</c>) and as the textures of their arts are made (<c>InterfaceHd.Texture(..., premultipliedAlpha: true)</c>): the cut scales the colour with the alpha, and the shadow's black is the colour 0 with its opacity. <c>straight</c> 1 (ARC-UI-3320: a kit face, a straight-alpha PNG) premultiplies the sampled colour first, so the face's own one-pixel edge blends as an art's does.
+    /// <see cref="Part.ShadowReach"/> on every side (<c>origin</c> the art's corner inside it). The numbers are those of <see cref="Coverage"/> and <see cref="ShadowAt"/>. The blend is premultiplied alpha, as the character sheet's views are (<c>AreaArtTextDraw.Prepare</c>) and as the textures of their arts are made (<c>InterfaceHd.Texture(..., premultipliedAlpha: true)</c>): the cut scales the colour with the alpha, and the shadow's black is the colour 0 with its opacity. <c>straight</c> 1 (ARC-UI-3320: a kit face, a straight-alpha PNG) premultiplies the sampled colour first, so the face's own one-pixel edge blends as an art's does.
     /// </summary>
     public const string Shader = """
         shader_type canvas_item;

@@ -120,6 +120,7 @@ public partial class ViewerToolsApp
                             await DumpKitCentringAsync("new-character", size, layout.Layout.Step, panel._newCharacterArt.QueueRedraw, Restore, frames, require);
                             await DumpPressedMenuCentringAsync(size, layout, panel._newCharacterArt, Restore, frames, require);
                         }
+                        if (BigButtonsOn && screen.Name == "newcharacter") await CaptureMenuRoundShadowAsync(size, panel._newCharacterArt, frames, require);
                         await SaveAsync($"column-{tag}");
                         checkedCases++;
                     }
