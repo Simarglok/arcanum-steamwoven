@@ -178,8 +178,8 @@ public sealed class AreaBodyStrideTests
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
         var wanted = new Regex(@"^art/(critter|monster|unique_npc)/.*x[a-z]([bdg])\.art$", RegexOptions.IgnoreCase);
-        var options = new DatReaderOptions { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 };
-        var decoder = new ArtDecoderOptions { MaxInputBytes = 1024 * 1024, MaxFrameCount = 8 * 64, AllowTrailingBytes = true };
+        var options = new DatReaderOptions { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = AreaArtArchives.MaxArtBytes, MaxDecodedEntryBytes = AreaArtArchives.MaxArtBytes };
+        var decoder = new ArtDecoderOptions { MaxInputBytes = AreaArtArchives.MaxArtBytes, MaxFrameCount = 8 * 64, AllowTrailingBytes = true };
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var rows = new List<(string Name, char Gait, GaitStride? Stride)>(); var unread = new List<string>();
         foreach (var path in Directory.EnumerateFiles(root, "*.dat").Order(StringComparer.OrdinalIgnoreCase))
@@ -208,7 +208,8 @@ public sealed class AreaBodyStrideTests
             Console.WriteLine($"ARC-WORLD-5468 {gait}: " + string.Join(", ", rows.Where(r => r.Gait == letter && r.Stride is not null).Select(r => Path.GetFileName(r.Name).ToLowerInvariant()).Distinct()
                 .Select(name => (name, ratio: Ratio(letter, gait, name))).Where(r => double.Parse(r.ratio, System.Globalization.CultureInfo.InvariantCulture) is < 0.67 or > 1.33).Select(r => $"{r.name} {r.ratio}")));
         Console.WriteLine("ARC-WORLD-5468 unread: " + string.Join(", ", unread));
-        Assert.AreEqual((123, 106, 475), (rows.Count(r => r.Gait == 'b'), rows.Count(r => r.Gait == 'g'), rows.Count(r => r.Gait == 'd')), "the installed walk, run and stealth ARTs changed");
+        Assert.AreEqual(0, unread.Count, "every installed gait ART reads within the body loaders' limit (ARC-WORLD-5520)");
+        Assert.AreEqual((125, 106, 475), (rows.Count(r => r.Gait == 'b'), rows.Count(r => r.Gait == 'g'), rows.Count(r => r.Gait == 'd')), "the installed walk, run and stealth ARTs changed");
         CollectionAssert.AreEquivalent(new[] { "ghmstxab.art", "kr1uwxab.art", "kr3uwxab.art" }, rows.Where(r => r.Stride is null).Select(r => Path.GetFileName(r.Name).ToLowerInvariant()).ToArray(), "three walks move nothing");
         Assert.AreEqual(("1.00", "1.00", "1.00"), (Ratio('b', MovementGait.Walk, "hmmuwxab.art"), Ratio('g', MovementGait.Run, "hmmuwxag.art"), Ratio('b', MovementGait.Walk, "efmuwxab.art")), "the human and the elf");
         Assert.AreEqual(("1.26", "1.25"), (Ratio('b', MovementGait.Walk, "dfmuwxab.art"), Ratio('g', MovementGait.Run, "dfmuwxag.art")), "a dwarf's shorter stride outweighs its faster frames");

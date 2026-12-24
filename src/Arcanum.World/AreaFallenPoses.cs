@@ -49,7 +49,6 @@ public static class AreaFallenPoses
     /// <summary>ARC-COMBAT-1741: the stunned animation (23, goal 57); its file is the body's name with shield <c>x</c>, weapon <c>b</c> (unarmed) and the animation letter <c>x</c> (N1: animation 23 forces weapon 1 and no shield), and a missing file is a typed refusal (no fall repair).</summary>
     public const int Stunned = 23;
     public const string Policy = "steamwoven-fallen-pose-v1";
-    private static readonly DatReaderOptions Options = new() { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 };
 
     /// <summary>The animation the original keeps a critter in: the dying animation of a death, the fall of a knockout.</summary>
     public static int Animation(DeathAnimation death) => AiExecutorRules.DyingAnimationOf(death);
@@ -73,7 +72,7 @@ public static class AreaFallenPoses
         try
         {
             using var own = archives is null ? new AreaArtArchives() : null;
-            var held = (archives ?? own!).Get(archivePath, Options);
+            var held = (archives ?? own!).Get(archivePath);
             var (archive, named) = (held.Archive, held.NamedAll);
             if (StandingEntry(archive, visual) is not { } standing) return Refused(AreaFallenStatus.EntryMismatch, $"ordinal {visual.Entry.Ordinal}");
             var name = Name(standing);
@@ -91,7 +90,7 @@ public static class AreaFallenPoses
             if (entry is null && animation is not (FallDown or GetUp or Stunned)) { used = FallDown; entry = Find(FallDown); }
             if (entry is null) return Refused(AreaFallenStatus.PoseMissing, $"animation {animation}");
             var bytes = archive.ReadEntry(entry);
-            var options = new ArtDecoderOptions { MaxInputBytes = 1024 * 1024, MaxFrameCount = 8 * 64 };
+            var options = new ArtDecoderOptions { MaxInputBytes = AreaArtArchives.MaxArtBytes, MaxFrameCount = 8 * 64 };
             var metadata = ArtDecoder.Inspect(bytes, options);
             // A pose ART with a single rotation serves every facing (the original's rotation rule for one-group art).
             var group = metadata.Header.PhysicalGroupCount == 1 ? 0 : visual.PhysicalGroup;
