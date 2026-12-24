@@ -10,7 +10,7 @@ namespace Arcanum.World;
 /// ARC-MAGIC-5460 (ledger CPB1): the world cells of one map that scenery the session created holds against a walk (the pieces of Wall of Force and Wall of Stone). The original's object step test (0x43FE00) reads the
 /// live object list of a tile, where a created object lies like a map object: scenery, a container or a trap refuses the step unless it has <c>OF_NO_BLOCK</c>, and a destroyed or switched-off one is not listed. So
 /// the object flags of the piece's prototype decide, never its number: Wall of Fire, clouds and fog hold no cell. The set is read again only when the session's created objects changed
-/// (<see cref="GameSessionOwner.QueryCreatedObjectsStamp"/>), the recorded object state did (<see cref="GameSessionOwner.ObjectStateStamp"/>: a break; ARC-MAGIC-5489, a broken piece holds no cell in Steamwoven), the rule mode or the map changed or the prototypes became readable; the same instance answers otherwise, so the overlays built over it stay.
+/// (<see cref="GameSessionOwner.QueryCreatedObjectsStamp"/>), what the session recorded of the objects' standing did (<see cref="GameSessionOwner.ObjectStandingStamp"/>: a break; ARC-MAGIC-5489, a broken piece holds no cell in Steamwoven), the rule mode or the map changed or the prototypes became readable; the same instance answers otherwise, so the overlays built over it stay.
 /// ARC-MAGIC-5490 (ledger CPB4, CPB6): the same reading keeps every created scenery that stands by its cell for the line of fire (<see cref="Sceneries"/>), whether or not it blocks a walk: the cover test reads its flags as a map scenery's.
 /// </summary>
 public sealed class AreaCreatedPieces
@@ -18,7 +18,7 @@ public sealed class AreaCreatedPieces
     private const int NotListed = 0x3, NoBlock = 0x400, ContainerType = 2, SceneryType = 3, TrapType = 17;
     private static readonly IReadOnlySet<CellCoord> None = new HashSet<CellCoord>();
     private static readonly IReadOnlyDictionary<CellCoord, IReadOnlyList<AreaObjectRecord>> NoSceneries = new Dictionary<CellCoord, IReadOnlyList<AreaObjectRecord>>();
-    private sealed record Known(GameSessionOwner Session, (long Created, SessionObjectStateStamp State, bool BrokenBlocks) Stamp, int Map, IReadOnlySet<CellCoord> Cells,
+    private sealed record Known(GameSessionOwner Session, (long Created, SessionObjectStandingStamp State, bool BrokenBlocks) Stamp, int Map, IReadOnlySet<CellCoord> Cells,
         IReadOnlyDictionary<CellCoord, IReadOnlyList<AreaObjectRecord>> Sceneries);
     private Known? _known;
 
@@ -38,7 +38,7 @@ public sealed class AreaCreatedPieces
     private Known? Read(GameSessionOwner? session, int map, Func<int, SessionSummonPrototype?>? prototypes)
     {
         if (session is null || prototypes is null) return null;
-        var stamp = (session.QueryCreatedObjectsStamp(), session.ObjectStateStamp, session.Rules.Navigation.BrokenPieceStillBlocks);
+        var stamp = (session.QueryCreatedObjectsStamp(), session.ObjectStandingStamp, session.Rules.Navigation.BrokenPieceStillBlocks);
         if (_known is { } known && ReferenceEquals(known.Session, session) && known.Stamp == stamp && known.Map == map) return known;
         Reads++;
         HashSet<CellCoord>? cells = null;
