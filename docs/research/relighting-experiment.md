@@ -287,7 +287,7 @@ The night cities (ARC-RES-2007; PNGs named by `ARC_RELIGHT_CITY`):
 The walk cycle, the frame times and the Godot-native comparison (ARC-RES-2000; `ARC_RELIGHT_SIZES` is the window sizes to measure, default `1280x800,1920x1200,2560x1600`; the PNGs, the hero's frames under `cycle-frames/f0..f7` and the scene's captures under `cycle/`, are derived from the player's art: outside git):
 
     ./arcanum smoke map Arcanum1-024-fixed --stages relight --hero human-male --env ARC_RELIGHT_SCENE=cycle --env ARC_RELIGHT_CAPTURE=/absolute/dir
-    ./arcanum run --kind dotnet -- $HOME/.local/share/dotnet/dotnet experiments/relight-lab/bin/Debug/net8.0/Arcanum.Experiments.RelightLab.dll shimmer /absolute/dir/cycle-frames --kind critter --loop
+    ./arcanum run --kind dotnet -- dotnet experiments/relight-lab/bin/Debug/net10.0/Arcanum.Experiments.RelightLab.dll shimmer /absolute/dir/cycle-frames --kind critter --loop
 
 The smoke logs `ARC-RES-2000 relight-cycle walk` (the render's numbers per facing) and `ARC-RES-2000 relight-cycle timing` (per window size: Legacy and relit with exactly 1, 5, 20 lights, and the native scene with 0, 1, 5, 20); the lab prints the shimmer of the frames. A run takes about 90 s.
 

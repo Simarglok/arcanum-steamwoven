@@ -2,7 +2,7 @@
   <PropertyGroup>
     <AssemblyName>Arcanum.Experiments.DisplayUiLab</AssemblyName>
     <RootNamespace>Arcanum.Experiments.DisplayUiLab</RootNamespace>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <!-- The literal Debug restore is canonical and owns the committed project lock. -->
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>

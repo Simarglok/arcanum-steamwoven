@@ -24,8 +24,8 @@ GODOT = "/Applications/Godot_mono.app/Contents/MacOS/Godot"
 
 
 def import_command(project: str) -> str:
-    return ("./arcanum run --kind quick -- env __GODOT_SHELL_ENV_SET=1 DOTNET_ROOT=$HOME/.local/share/dotnet "
-            f"PATH=$HOME/.local/share/dotnet:/usr/bin:/bin:/usr/sbin:/sbin {GODOT} --headless --path {project} --import")
+    return ("./arcanum run --kind quick -- env __GODOT_SHELL_ENV_SET=1 DOTNET_ROOT=$(python3 -B tools/local_dev/sdk.py) "
+            f"PATH=$(python3 -B tools/local_dev/sdk.py):/usr/bin:/bin:/usr/sbin:/sbin {GODOT} --headless --path {project} --import")
 
 
 def how(project: str) -> str:

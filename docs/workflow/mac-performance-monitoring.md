@@ -286,7 +286,7 @@ rendering thread leaves Metal command buffers in native memory every frame (#469
 the profiling package (commit `a03c5fac95`, the launcher in a `--headless` run, Mac locked, no Developer mode): an 8 s
 sample wrote a 3 MB `.nettrace`. The tools are free (MIT, nuget.org) and live in an ignored folder, nothing system-wide:
 
-    export DOTNET_ROOT="$HOME/.local/share/dotnet"
+    export DOTNET_ROOT="$(python3 -B tools/local_dev/sdk.py)"
     for t in dotnet-counters dotnet-trace; do "$DOTNET_ROOT/dotnet" tool install $t --version 9.0.661903 --tool-path "$HOME/.arcanum-tools"; done
     GAME='Arcanum Steamwoven Profiling'      # or 'Arcanum Steamwoven' for the player package (not repeated on it)
     "$HOME/.arcanum-tools/dotnet-trace" collect -p "$(pgrep -nx "$GAME")" --profile dotnet-sampled-thread-time --duration 00:00:10 -o game.nettrace

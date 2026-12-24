@@ -153,7 +153,7 @@ def _main(state: dict) -> int:
     state["stage"] = "root-resolution"
     root = args.candidate_root.resolve(strict=True)
     sys.path.insert(0, str(root))
-    from tools.local_dev import config, launch
+    from tools.local_dev import config, launch, sdk
     state["stage"] = "executable-resolution"
     executable = str(args.app.resolve(strict=True)) if args.app else "/Applications/Godot_mono.app/Contents/MacOS/Godot"
     prefix = [executable] + ([] if args.app else ["--path", str(root / "tools/terrain-viewer/Godot")])
@@ -184,8 +184,9 @@ def _main(state: dict) -> int:
             raise
         raw.end(label, code, output, time.monotonic() - started)
         return code, output
-    env.update(__GODOT_SHELL_ENV_SET="1", DOTNET_ROOT=str(Path.home() / ".local/share/dotnet"),
-               PATH=str(Path.home() / ".local/share/dotnet") + ":/usr/bin:/bin:/usr/sbin:/sbin")
+    dotnet_root = str(sdk.require())
+    env.update(__GODOT_SHELL_ENV_SET="1", DOTNET_ROOT=dotnet_root,
+               PATH=dotnet_root + ":/usr/bin:/bin:/usr/sbin:/sbin")
     state["stage"] = "git-head"
     head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], text=True, capture_output=True, check=True).stdout.strip()
     if not re.fullmatch(r"[0-9a-f]{40}", head):

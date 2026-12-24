@@ -1,6 +1,6 @@
 # Toolchain and verification entry points
 
-Configuration is authoritative: [global.json](../../global.json) pins .NET SDK `8.0.425` with roll-forward disabled; [Directory.Build.props](../../Directory.Build.props) targets `net8.0`; [Directory.Packages.props](../../Directory.Packages.props) centralizes package versions. Godot adapters/labs use `Godot.NET.Sdk/4.7.2`, Godot **4.7.2 .NET** and matching .NET export templates. Development currently targets macOS. Version changes require a separate scoped decision; do not replace retained shared installations implicitly.
+Configuration is authoritative: [global.json](../../global.json) pins .NET SDK `10.0.405` with roll-forward disabled; [Directory.Build.props](../../Directory.Build.props) targets `net10.0`; [Directory.Packages.props](../../Directory.Packages.props) centralizes package versions. Godot adapters/labs use `Godot.NET.Sdk/4.7.2`, Godot **4.7.2 .NET** and matching .NET export templates. Development currently targets macOS. Version changes require a separate scoped decision; do not replace retained shared installations implicitly.
 
 The player's local HD interface pack (staging build, diff-only update, backup, rollback) has its own page: [HD pack workflow](hd-pack.md) (ARC-DEV-329, `tools/hd_pack/hd_pack.py`; tests `python3 -B -m unittest tools.hd_pack.test_hd_pack`).
 The Steamwoven kit manifest (ARC-DEV-2454, `tools/steamwoven_ui/kit.json`, made from the [census](../ui/steamwoven-interface-census.md) by `python3 -B tools/steamwoven_ui/build_kit.py`, `--check` fails on drift) is validated by `python3 -B tools/steamwoven_ui/kit_check.py` (`KIT CHECK PASS`); tests `python3 -B -m unittest tools.steamwoven_ui.test_kit_check`. These three are task checks, run by a change to the manifest, the census tables or these tools, and are not in the root check list. It holds identifiers, sizes and verdicts only, never pixels.
@@ -16,7 +16,7 @@ Fps, frame time, GPU time and memory of the packaged game on a Mac, with outside
 Use the existing canonical tools. These paths are the established macOS convention, not an installation command. Operational installation/ownership records remain local, outside Git.
 
 ```sh
-DOTNET_ROOT="$HOME/.local/share/dotnet"
+DOTNET_ROOT="$(python3 -B tools/local_dev/sdk.py)"  # the folder of the SDK this checkout pins
 DOTNET="$DOTNET_ROOT/dotnet"
 GODOT="/Applications/Godot_mono.app/Contents/MacOS/Godot"
 godot_canonical() {
@@ -26,7 +26,7 @@ godot_canonical() {
 "$DOTNET" --info
 ```
 
-The sentinel prevents Godot editor shell startup from replacing the launch PATH. Before accepting an export, inspect the verbose editor build bridge: SDK `8.0.425` and the canonical dotnet executable must be selected, with no Homebrew build/publish path. A direct dotnet build alone does not prove editor/export selection. Use the component's export recipe, including its fresh build/import and exact-candidate evidence requirements.
+The sentinel prevents Godot editor shell startup from replacing the launch PATH. Before accepting an export, inspect the verbose editor build bridge: the SDK of `global.json` and the canonical dotnet executable must be selected, with no Homebrew build/publish path. A direct dotnet build alone does not prove editor/export selection. Use the component's export recipe, including its fresh build/import and exact-candidate evidence requirements.
 
 For Gamepad, Display and the bounded Terrain endpoint, configure the ignored artifact root once with `tools/arcanum-local configure add-artifact-root --id ID PATH`, then export with `ARCANUM_LOCAL_ROOT_ID=ID`. Their validation commands acquire the exact candidate's `.export-lease.lock` before export and retain it through every successful gate, v2 manifest/evidence inventory validation, local registry mutation, and v2 current-pointer update. Do not call `builds register-export` as a substitute for an endpoint; that command validates an already complete candidate but cannot retroactively cover an export that ran without the lease. A failed validation does not register or select an artifact.
 
@@ -1257,12 +1257,36 @@ after the freeze. The rules that follow keep a lane's builds from leaving proces
   servers left by commands outside the queue. It runs after the run's PASS/FAIL line is printed, and a failure is only a note
   (`ARCANUM_QUEUE note: build servers not shut down: ...`), never a changed exit code. It skips when another `dotnet`
   run holds a place; a Godot run's own C# build is covered by the environment above. A wrapper killed with SIGKILL
-  frees its place at once and runs no cleanup, so its leftovers wait for the next shutdown. Type it by hand as `$HOME/.local/share/dotnet/dotnet build-server shutdown` from the
+  frees its place at once and runs no cleanup, so its leftovers wait for the next shutdown. Type it by hand as `$(python3 -B tools/local_dev/sdk.py)/dotnet build-server shutdown` from the
   checkout: a bare `dotnet` may be Homebrew's 8.0.131 first on `PATH`, which `global.json` rejects (`sdk-not-found`).
 - **Not limited.** `-maxcpucount` cannot be capped from `Directory.Build.rsp`: the `dotnet` CLI passes a bare
   `-maxcpucount` after it (probed: 14 nodes), so one build still uses all cores while it runs. The two places bound
   how many builds run at once.
 - Tests that start the wrapper set `ARCANUM_QUEUE_BUILD_SERVER_SHUTDOWN=0`, so a test never stops the real servers.
+
+### The SDK folder of a checkout (ARC-DEV-3775)
+
+Each major .NET version has its own folder, and `tools/local_dev/sdk.py` chooses it from the checkout's own `global.json`:
+
+| `global.json` | Folder |
+| --- | --- |
+| 8.0.x (branches from before 2026-12-24) | `~/.local/share/dotnet` |
+| 10.0.x | `~/.local/share/dotnet10` |
+
+Never put a second major version into one folder: Godot starts the newest runtime it finds there, whatever the project targets, so
+SDK 10 in the .NET 8 folder would move every older checkout to runtime 10. With two folders both kinds of checkout run at the same time.
+
+- The queue, the smoke runner, `viewer-tests`, the oracle, the packager (by the packaged commit's `global.json`) and the validate
+  scripts all ask `sdk.py`; a shell uses `python3 -B tools/local_dev/sdk.py`. A `DOTNET_ROOT` that names a folder of the table is
+  ignored, because the pin decides; any other `DOTNET_ROOT` is used as given.
+- A missing SDK is refused before the run (exit 120 from the queue) with one line that holds the install command: Microsoft's
+  `dotnet-install.sh`, no password, no `PATH` or profile change.
+- Which runtime runs: the client and the viewer print it at start, `ARC-DEV-047 build ... runtime=10.0.16 user=...`.
+- **After merging the switch into an older branch:** run `dotnet restore` (through the queue); `bin` and `obj` need no cleaning. A
+  conflict in a `packages.lock.json` is resolved by taking either side and running `dotnet restore PROJECT --force-evaluate`.
+- **The way back to .NET 8:** revert the switch commit's changes to `global.json`, `Directory.Build.props`, the project files and the lock files, and
+  restore. `sdk.py` then chooses the .NET 8 folder by itself, so that folder stays installed; the oracle receipts need the versions
+  from before the switch too, because the compiler of SDK 10 emits other IL.
 
 ### Runtime faults of the .NET 8 toolchain (ARC-DEV-3134)
 
@@ -1294,9 +1318,9 @@ consistent with it (each is impossible for unchanged files in a fresh process, a
 version and the workload manifests date from August 2026). 6508 evaluations of `Arcanum.World.csproj` and 404 compiles of it, four at once, reproduced
 nothing, so a bounded run cannot compare a mitigation.
 
-No retry and no runtime setting is added to the queue. Whether and when to upgrade to .NET 10 is the owner's decision
-([#3775](https://github.com/Simarglok/arcanum-steamwoven/issues/3775)); until then the faults can recur
-([what to do](pitfalls.md#runs-and-their-results)).
+No retry and no runtime setting is added to the queue. The project moved to runtime 10.0.16 with ARC-DEV-3775; a branch that has
+not merged that change still runs on .NET 8 and can see these faults ([what to do](pitfalls.md#runs-and-their-results)). One of
+them on .NET 10 is new evidence: report it on #3134.
 
 ### Abort in the background collection (ARC-DEV-2997)
 
@@ -1332,7 +1356,7 @@ neither clear nor accuse a setting.
 `background_promote` or `background_mark_simple1` in its faulting thread, rerun that step once alone
 (`./arcanum smoke pr --stages STAGE`); when it passes, name the ticket in the PR and on
 [#2997](https://github.com/Simarglok/arcanum-steamwoven/issues/2997). Another faulting thread, or a second failure, is
-not this flake. The remedy is the .NET 10 epic [#3853](https://github.com/Simarglok/arcanum-steamwoven/issues/3853).
+not this flake. The remedy is runtime 10.0.16 (ARC-DEV-3775): this abort on it is new evidence, not a known flake.
 Concurrent collection stays on: switching it off costs frame time (#3414) and is the owner's decision.
 
 **.NET 10 trial (ARC-DEV-3854).** Godot 4.7.2 builds, runs and exports the project with SDK 10, but only `net10.0` targets put the
@@ -1343,11 +1367,11 @@ named above. What broke, the cost and the recommendation: [feasibility trial](..
 
 `./arcanum run` starts its command with `ARCANUM_QUEUE_TICKET` and `ARCANUM_QUEUE_KIND` (for nested runs) and:
 
-- **The pinned SDK.** `DOTNET_ROOT` (or, when it is not set, `~/.local/share/dotnet`, as [above](#process-local-environment))
-  is put first on `PATH` and set as `DOTNET_ROOT`, so `dotnet` in a command of any kind is the `global.json` SDK
-  8.0.425, never another one earlier on `PATH` (Homebrew's `dotnet@8` 8.0.131 failed `dotnet build-server shutdown`
-  with `sdk-not-found`). When the pinned SDK is missing, `PATH` is left as it is and a `dotnet` run prints
-  `ARCANUM_QUEUE note: no pinned SDK at PATH` on stderr. A `DOTNET_ROOT` set to another SDK is used as given.
+- **The pinned SDK.** [The folder of this checkout's SDK](#the-sdk-folder-of-a-checkout-arc-dev-3775)
+  is put first on `PATH` and set as `DOTNET_ROOT`, so `dotnet` in a command of any kind is the `global.json` SDK,
+  never another one earlier on `PATH` (Homebrew's `dotnet@8` 8.0.131 failed `dotnet build-server shutdown`
+  with `sdk-not-found`). When the pinned SDK is missing, a command that names `dotnet` or the Godot editor
+  is refused (exit 120, `ARCANUM_QUEUE refused: the .NET SDK ... install it with: ...`); any other command runs with `PATH` as it is.
 - **Unbuffered Python.** `PYTHONUNBUFFERED=1` (unless already set): a Python command, such as the export endpoint or
   the validate tools, writes each line when it prints it, not when it exits, so a quiet run's log fills while the run
   goes. `dotnet` writes its lines at once; Godot editor and debug runs flush each print (`flush_stdout_on_print.debug`)
