@@ -79,6 +79,8 @@ public partial class TerrainViewerApp
                 _warmKey = (pack, enabled);
                 (_warmBuilt, _warmBuildMilliseconds, _warmSlices, _warmSliceMilliseconds, _warmSliceWorstMilliseconds) = (false, 0, 0, 0, 0);
                 var (slots, step) = (_windowArtSlots!, _warmStep);
+                // ARC-RENDER-3095: at a scale the inventory's frames are drawn from area copies the copies are made ahead (TickDirectFrameWarm), not the mip chains nothing would draw.
+                if (step == 0 && DirectWarmScale(pack) is not null) enabled = false;
                 _warmTask = ViewerEngineTeardown.Work.Track(Task.Run(() => WarmWorker(slots, step, enabled ? pack : null)));
                 return;
             }

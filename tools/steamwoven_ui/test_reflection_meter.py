@@ -106,6 +106,39 @@ class ReflectionMeterTest(unittest.TestCase):
         with self.assertRaises(rm.MeterError):
             rm.window_shift(frame(), frame(dx=7), "left")         # more than SHIFT_X sideways
 
+    def test_the_ring_is_found_where_it_stands_in_the_original_too(self):
+        self.assertEqual(rm.ring_place(frame(dy=41), "left"), (0, 41))
+        self.assertEqual(rm.window_shift(frame(dy=41), frame(dy=40, dx=1), "left"), (1, -1))     # both windows between the strips (ARC-DEV-5595)
+        with tempfile.TemporaryDirectory() as temp:
+            write_set(Path(temp), {"arc": 180, "dy": 41}, {"arc": 176, "dy": 40})
+            for row in rm.measure(Path(temp), "c", (SIZE,)):
+                self.assertAlmostEqual(row["original"], 180.0, delta=0.5)
+                self.assertAlmostEqual(row["delta"], -4.0, delta=0.6)
+
+    def test_a_patch_without_a_ring_is_never_a_match(self):
+        def wood(x: int, y: int) -> tuple[int, int, int]:
+            v = 60 + int(25 * math.sin(y / 2.3 + math.sin(x / 17)) + 12 * math.sin(x / 9 + y))
+            return v, v * 3 // 4, v // 2
+
+        def edge(x: int, y: int) -> tuple[int, int, int]:       # one straight brass bar on wood: brass on one side only
+            return (190, 150, 70) if 164 <= x < 167 else wood(x, y)
+
+        for name, colour in (("flat", lambda x, y: (150, 120, 70)), ("wood", wood), ("bar", edge)):
+            image = pngio.Image(W, H, bytearray(b"".join(bytes((*colour(x, y), 255)) for y in range(H) for x in range(W))))
+            for side in rm.SIDES:
+                with self.subTest(name=name, side=side):
+                    with self.assertRaisesRegex(rm.MeterError, "no brass ring"):
+                        rm.window_shift(frame(side), image, side)       # no ring in the kit's frame
+                    with self.assertRaisesRegex(rm.MeterError, "no brass ring"):
+                        rm.window_shift(image, frame(side), side)       # none in the original's
+
+    def test_a_ring_beside_wood_as_bright_as_the_original_is_the_match(self):
+        kit = frame(dy=60)
+        for y in range(40, 90):                # a patch of the original's mean brightness at the unshifted place: it matched before
+            for x in range(145, 190):
+                kit.data[(y * W + x) * 4:(y * W + x) * 4 + 3] = bytes((150, 140, 110))
+        self.assertEqual(rm.window_shift(frame(), kit, "left"), (0, 60))
+
     def test_a_missing_frame_is_an_input_error(self):
         with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(rm.main(["--frames", temp, "--sizes", SIZE]), 2)
@@ -136,6 +169,28 @@ class CycleCentringTest(unittest.TestCase):
             rows = [r for r in centring_check.cycle_rows(Path(temp), "c", (SIZE,)) if r.part.endswith("rightbutton")]
         self.assertTrue(all(not r.passed for r in rows))
         self.assertAlmostEqual(rows[0].pixels[1], -3.0, delta=0.51)
+
+    def test_a_dome_whose_body_runs_out_of_its_ring_is_not_read(self):
+        image = frame()
+        self.assertIsNotNone(centring_check.cycle_dome_centre(image, "left", 0))
+        cx, cy = (int(v) for v in rm.dome_home(W, H, "left"))
+        for x in range(cx, cx + 20):           # a dark gap through the brass, on to the frame outside
+            i = (cy * W + x) * 4
+            image.data[i:i + 3] = b"\x14\x14\x14"
+        self.assertIsNone(centring_check.cycle_dome_centre(image, "left", 0))
+
+    def test_brass_darker_than_the_body_limit_still_ends_the_dome(self):
+        image = frame(dome_dx=2)
+        cx, cy = rm.dome_home(W, H, "left")
+        for y in range(int(cy) - 18, int(cy) + 18):
+            for x in range(int(cx) - 18, int(cx) + 18):
+                i = (y * W + x) * 4
+                if x + y > cx + cy and image.data[i] - image.data[i + 2] >= 35:      # the ring's lower right in shade, and dark ground beyond it, as in the game
+                    image.data[i:i + 3] = bytes((80, 60, 30))
+                elif math.hypot(x + 0.5 - cx, y + 0.5 - cy) > 15:
+                    image.data[i:i + 3] = bytes((50, 40, 32))
+        centre, original = centring_check.cycle_dome_centre(image, "left", 0), centring_check.cycle_dome_centre(frame(), "left", 0)
+        self.assertAlmostEqual(centre[0] - original[0], 2.0, delta=0.51)
 
     def test_two_arrows_whose_windows_disagree_both_fail(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -35,6 +35,21 @@ public partial class TerrainViewerApp
     private protected AreaWorldMapDataLoad? _worldMapData;
     // ARC-UI-073: the original look's art and tiles, read once a module beside the data (null without a game folder or when they did not read).
     private protected Task<AreaWorldMapArtContent>? _worldMapArtTask;
+
+    /// <summary>ARC-RENDER-3095: the decoded frames of the tiles and the continent picture (null where a bitmap has no HD question).</summary>
+    private sealed record WorldMapFrames(AreaWorldMapArtContent Content, IReadOnlyList<AreaInterfaceFrame?> Tiles, AreaInterfaceFrame? Zoomed);
+    // Decoded on a worker when copies are made ahead (TickDirectFrameWarm), else by the adoption; the textures and the copies share the frames.
+    private Task<WorldMapFrames>? _worldMapFramesTask;
+
+    private static Task<WorldMapFrames> DecodeWorldMapFramesAsync(AreaWorldMapArtContent content) => Task.Run(() => DecodeWorldMapFrames(content));
+
+    private static WorldMapFrames DecodeWorldMapFrames(AreaWorldMapArtContent content)
+    {
+        if (!content.Ready) return new(content, [], null);
+        var tiles = new AreaInterfaceFrame?[content.Tiles.Count];
+        for (var index = 0; index < tiles.Length; index++) tiles[index] = WorldMapHd.Frame(content.TilePathOf(index), content.Tiles[index]!);
+        return new(content, tiles, content.Zoomed is { } zoomed ? WorldMapHd.Frame(content.ZoomedPath, zoomed) : null);
+    }
     private protected AreaWorldMapArtLook? _worldMapArtLook;
     private bool _worldMapArtAdopted;
     // ARC-UI-084: the town-map files, opened beside the data for the same module (null without a game folder or when they did not open).
@@ -101,6 +116,7 @@ public partial class TerrainViewerApp
         _worldMapDataTask = Task.Run(() => AreaWorldMap.LoadData(module));
         _worldMapArtTask = SelfTestBootstrap || module is null ? null : Task.Run(() => AreaWorldMapArtContent.Load(module));
         _worldMapArtLook = null; _worldMapArtAdopted = false;
+        _worldMapFramesTask = null;
         // A source the background open finished but nothing adopted is dropped with its stack otherwise.
         _townMapSource ??= _townMapTask is { IsCompletedSuccessfully: true } done ? done.Result : null;
         _townMapSource?.Dispose(); _townMapSource = null;
@@ -131,17 +147,20 @@ public partial class TerrainViewerApp
         var art = content.Art.Values.Where(load => load.Status == AreaInterfaceArtStatus.Ready && load.Frames.Count > 0 && load.Number != AreaWorldMapArtLayout.FontArt)
             .ToDictionary(load => load.Number, load => load.Frames.Select(frame => (Texture2D)InterfaceHd.Texture(frame, premultipliedAlpha: load.Number != AreaWorldMapArtLayout.BackgroundArt)).ToArray());
         // ARC-RENDER-3079: a tile or the continent picture is a texture of the bitmap's own size that draws the pack's redraw (HD option on, entry present) into the same rectangle.
+        var decoded = _worldMapFramesTask is { IsCompletedSuccessfully: true } done && ReferenceEquals(done.Result.Content, content) ? done.Result : DecodeWorldMapFrames(content);
+        _worldMapFramesTask = Task.FromResult(decoded); // a decode still running is let go: its frames are nobody's
+        Texture2D? BitmapTexture(AreaInterfaceFrame? frame, string? path, byte[] bytes) => frame is not null ? InterfaceHd.Texture(frame) : WorldMapHd.Texture(path, bytes);
         var tiles = new List<Texture2D>();
         for (var index = 0; index < content.Tiles.Count; index++)
         {
-            if (WorldMapHd.Texture(content.TilePathOf(index), content.Tiles[index]!) is not { } tile) { GD.Print("ARC-UI-073 world-map tile did not decode"); return null; }
+            if (BitmapTexture(decoded.Tiles[index], content.TilePathOf(index), content.Tiles[index]!) is not { } tile) { GD.Print("ARC-UI-073 world-map tile did not decode"); return null; }
             tiles.Add(tile);
         }
         // The continent picture is optional (WM62): without it the window refuses only its view.
         Texture2D? zoomedTexture = null;
         if (content.Zoomed is { } zoomedBytes)
         {
-            zoomedTexture = WorldMapHd.Texture(content.ZoomedPath, zoomedBytes);
+            zoomedTexture = BitmapTexture(decoded.Zoomed, content.ZoomedPath, zoomedBytes);
             if (zoomedTexture is null) GD.Print("ARC-UI-083 world-map continent picture did not decode");
         }
         _worldMapArtLook = new(art, tiles, zoomedTexture, new AreaArtFontFace(content.Art[AreaWorldMapArtLayout.FontArt].Frames), content) { MessageFont = TextFonts()?.Text };
