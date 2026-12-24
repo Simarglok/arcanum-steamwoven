@@ -197,6 +197,23 @@ public sealed class CreatedCritterOccupancy5584Tests
     }
 
     [TestMethod]
+    public void One_that_leaves_the_party_holds_its_cell_from_the_next_sync_at_the_same_revision()
+    {
+        using var world = new CreatedCritterLine5547Tests.World();
+        world.Make(Next);
+        var joined = world.Make(Spot);
+        var npc = world.Host.Scene.Npcs.Single(n => n.Entity == joined);
+        var alone = world.Host.Scene;
+        world.Host.Regroup(alone with { Followers = new AreaAiRouteTests.Walks(npc) });
+        world.Sync();
+        CollectionAssert.AreEqual(new[] { Next }, world.Host.CreatedStanding().Select(n => n.Origin).ToArray(), "it is the group's");
+        world.Host.Regroup(alone);
+        Assert.AreEqual(1, world.Host.CreatedStanding().Count, "asked between the leave and the sync");
+        world.Sync();
+        CollectionAssert.AreEquivalent(new[] { Next, Spot }, world.Host.CreatedStanding().Select(n => n.Origin).ToArray());
+    }
+
+    [TestMethod]
     public void One_in_the_party_holds_the_groups_cell_alone()
     {
         using var world = new CreatedCritterLine5547Tests.World();
