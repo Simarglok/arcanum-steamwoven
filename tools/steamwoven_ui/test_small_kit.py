@@ -414,6 +414,15 @@ class IconPictureTest(unittest.TestCase):
         self.assertEqual(set(image.data[3::4]), {255})
         self.assertIs(sk.owner_of("picture.hexedicon"), b)
 
+    def test_the_record_names_the_icon_s_own_references(self):
+        b = sk.ICONS[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / f"pic-{b.name}.png"
+            pngio.write(sheet, flat_frame(8, 8, (1, 2, 3)))
+            record = sk.record_of("picture.hexedicon", b, sheet, sheet, ARGS())
+        self.assertIn("792 and 796", record["rule"])
+        self.assertNotIn("pack", record["rule"])
+
 
 class ToneCurveTest(unittest.TestCase):
     def test_each_channel_goes_through_its_own_points_and_the_alpha_stays(self):

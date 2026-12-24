@@ -1632,6 +1632,10 @@ RULES = {
 }
 
 
+ICON_RULE = ("Codex redraw (ARC-UI-5389): the original as the image to edit and the accepted icons 792 and 796 as the sample of the hand and tone, reduced to the master size, moved to the original's place, "
+             "fitted in tone to the original and then by a curve per channel to the parchment and paint of the accepted icons; opaque")
+
+
 def sheet_record(sheet: Path) -> dict:
     """A sheet's name, hash and, when the runner's record lies next to it, how it was generated."""
     record: dict = {"sheet": sheet.name, "sha256": button_kit.sha256_file(sheet)}
@@ -1650,7 +1654,7 @@ def record_of(ident: str, b: Small, source: Path | None, image_path: Path, args:
         "id": ident,
         "tool": "small_kit.py",
         "tool_version": TOOL_VERSION,
-        "rule": "an empty glyph layer at the plate's size: the symbol is in the plate" if empty else RULES[b.family],
+        "rule": "an empty glyph layer at the plate's size: the symbol is in the plate" if empty else ICON_RULE if b in ICONS else RULES[b.family],
         "source_art": b.art,
         "source": None,
         "sha256": button_kit.sha256_file(image_path),
