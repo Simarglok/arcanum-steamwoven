@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
@@ -76,7 +77,8 @@ public sealed class QuestScenarioTraitRulesRealDataTests
         var seen = new HashSet<int>();
         if (session.QueryEquipment().Worn.Count == 0) session.EquipBest(session.Version, entity => world.Inventory.Wearable(session, entity, null), (_, _, _) => true, world.Inventory.InsertCheck, world.Inventory.ItemScripts(session));
         if (session.QueryEquipment().Worn.Count == 0) Assert.Fail($"the hero wears nothing of {session.QueryPcInventory().Count} items: the item steps would not be tested");
-        foreach (var spell in new[] { 13, 18, 23, 28 })
+        string Worn() => string.Join(",", session.QueryEquipment().Worn.Select(item => $"{item.Slot}:{item.Entity}").Order(StringComparer.Ordinal));
+        foreach (var spell in new[] { 49, 13, 18, 23, 28 })
         foreach (var traitFirst in new[] { false, true })
         {
             var original = records[spell];
@@ -84,21 +86,42 @@ public sealed class QuestScenarioTraitRulesRealDataTests
             try
             {
                 Assert.AreEqual(traitFirst, records[spell].Components.Where(c => c.Action == SpellRunAction.End).OrderBy(c => c.Index).First().Trait is not null, $"spell {spell}: the END order under test");
-                var worn = session.QueryEquipment().Worn.Count;
-                Assert.IsTrue(worn > 0, $"spell {spell}: the hero wears items before the cast");
+                var worn = session.QueryEquipment().Worn;
+                var before = Worn();
+                Assert.IsTrue(worn.Count > 0, $"spell {spell}: the hero wears items before the cast");
                 var run = Cast(spell);
                 Until(() => session.QueryTraitArt(hero) is not null, $"the BEGIN of spell {spell} put a body on the hero");
                 var species = session.QueryTraitArt(hero)!.Value.Species;
-                Assert.IsTrue(species is 3 or 26 or 27 or 28, $"spell {spell} is an elemental body (species {species})");
+                Assert.IsTrue(spell == 49 ? species == 20 : species is 3 or 26 or 27 or 28, $"spell {spell} is its installed body (species {species})");
                 seen.Add(species);
                 Until(() => session.QueryEquipment().Worn.Count == 0, $"spell {spell}: every worn item was taken off ({world.TraitEquipmentResult})");
+                // ARC-MAGIC-5530 (EQ1): the form wears nothing, by the player's wear and by the best items alike.
+                foreach (var item in worn)
+                {
+                    var facts = world.Inventory.Wearable(session, item.Entity, null)!;
+                    var refused = session.Equip(session.Version, item.Entity, item.Slot, facts, (_, _) => true, world.Inventory.InsertCheck, world.Inventory.ItemScripts(session), session.StandingItemTriggers?.Invoke());
+                    Assert.AreEqual((GameSessionFailure.WearRefused, EquipmentRefusal.NotWieldable), (refused.Failure, refused.Refusal), $"spell {spell}: {item.Slot} {item.Entity}");
+                }
+                session.EquipBest(session.Version, entity => world.Inventory.Wearable(session, entity, null), (_, _, _) => true, world.Inventory.InsertCheck, world.Inventory.ItemScripts(session));
+                Assert.AreEqual("", Worn(), $"spell {spell}: the best items wear nothing in the form");
+                // A save and a load in the middle of the form keep the form and its refusal.
+                if (!traitFirst && spell is (49 or 13))
+                {
+                    world.SaveAndLoad();
+                    session = world.Session;
+                    world.StartAi();
+                    world.Frames(5);
+                    Assert.IsNotNull(session.QueryTraitArt(hero), $"spell {spell}: the body is in the save");
+                    Assert.AreEqual(EquipmentRefusal.NotWieldable, session.QueryWearRefusal(world.Inventory.Wearable(session, worn[0].Entity, null)!, worn[0].Slot), $"spell {spell}: the loaded form refuses");
+                }
                 End(run);
                 Until(() => session.QueryTraitArt(hero) is null, $"spell {spell}: the END gave the hero its own body back");
                 Until(() => session.QueryEquipment().Worn.Count > 0, $"spell {spell}: the best items were chosen again ({world.TraitEquipmentResult})");
+                Assert.AreEqual(before, Worn(), $"spell {spell}, the body first {traitFirst}: the END dresses the hero as before");
             }
             finally { records[spell] = original; }
         }
-        CollectionAssert.AreEquivalent(new[] { 3, 26, 27, 28 }, seen.ToArray(), "the four body spells made the four elementals");
+        CollectionAssert.AreEquivalent(new[] { 3, 20, 26, 27, 28 }, seen.ToArray(), "Polymorph and the four body spells made their bodies");
     }
 
     // ARC-MAGIC-1219: an END that runs the Trait restore first and the other components after it in their own order (GrandFix restores the art before it clears the body-of flag; the data clears the flag first).
