@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>A maintained spell with a looping, sounding eye candy the stream and roundtrip stages keep up on the hero (and, for the round trip, on an NPC that stays behind).</summary>
-    private sealed record LastingEyeCandy(string Stage, int Spell, int Run, GoalHandle Handle, int Entry, string? Npc, GoalHandle? NpcHandle)
+    private sealed record LastingEyeCandy(string Stage, int Spell, int Run, GoalHandle Handle, int Entry, string? Npc, int? NpcRun, GoalHandle? NpcHandle)
     {
         /// <summary>The first frame that broke the rule, reported at the end so the capture shows it.</summary>
         public string? Broken { get; set; }
@@ -38,19 +38,19 @@ public partial class ViewerToolsApp
         {
             if (!Lasts(spell, out var entry)) continue;
             if (await LastingCastAsync(spell, entry, SessionSpellCaster.Hero) is not { } hero) continue;
-            (string Id, GoalHandle Handle)? other = null;
+            (string Id, int Run, GoalHandle Handle)? other = null;
             if (npc)
             {
                 var here = HeroWorldCell()!.Value;
                 var npcs = _readyArea!.Snapshot.Objects.Where(o => o.Type == 16 && o.WorldX is not null && o.WorldY is not null).ToArray();
                 foreach (var row in npcs.OrderBy(o => Math.Max(Math.Abs(o.WorldX!.Value - here.X), Math.Abs(o.WorldY!.Value - here.Y))).Take(8))
-                    if (_spellCastMap!.IdOf(row.Key) is { } id && await LastingCastAsync(spell, entry, id) is { } left) { other = (id, left.Handle); break; }
+                    if (_spellCastMap!.IdOf(row.Key) is { } id && await LastingCastAsync(spell, entry, id) is { } left) { other = (id, left.Run, left.Handle); break; }
                 // ARC-DEV-5617: only a window without a single NPC (the generated wilderness) leaves the NPC's part out, by name; where one stands, none that takes the spell is a failure.
                 LastingRequire(other is not null || npcs.Length == 0, "a spell lasts on an NPC near the hero");
                 if (npcs.Length == 0) GD.Print($"ARC-MAGIC-5467 lasting-eye-candy SKIPPED part=npc-left-behind stage={stage} map={_readyMapName} (no NPC in the window)");
             }
             _eyeCandySoundsForSelfTest.Clear();
-            var lasting = new LastingEyeCandy(stage, spell, hero.Run, hero.Handle, entry, other?.Id, other?.Handle);
+            var lasting = new LastingEyeCandy(stage, spell, hero.Run, hero.Handle, entry, other?.Id, other?.Run, other?.Handle);
             var voices = _eyeCandyVoices.ToArray();
             // A door change: the host's stamp is another one, so it is built anew over the same map and session.
             _spellCasterStamp = null;
@@ -143,10 +143,11 @@ public partial class ViewerToolsApp
         GD.Print("ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=roundtrip" + $" spell={lasting.Spell} npc={lasting.Npc ?? "none"} frames={lasting.Frames}");
     }
 
-    // ARC-DEV-5617: the window has no exit to another map, so the spell ends here (it stays on no later stage) and the arrivals are reported as not checked.
+    // ARC-DEV-5617: the window has no exit to another map, so the spells end here, the NPC's too (they stay on no later stage) and the arrivals are reported as not checked.
     private void SkipLastingRoundTrip(LastingEyeCandy? lasting)
     {
         if (lasting is null) return;
+        if (lasting.NpcRun is { } left) SpellCasterNow()!.Act(new(SessionSpellRunActionKind.ForceEnd, left));
         LastingEnd(lasting);
         GD.Print($"ARC-MAGIC-5467 lasting-eye-candy SKIPPED part=map-change stage={lasting.Stage} map={_readyMapName} (no usable exit to another map in the window)");
     }
