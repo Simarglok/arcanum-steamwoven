@@ -1368,7 +1368,7 @@ functions, the window's own post 0x550750 and the floater 0x4D5450; it does not 
 | SPM5 | refused casts (0x57C110, 0x4564E0, 0x452F20) | A dead or unconscious caster, too low an intelligence at the invocation check and every other refusal of that check are silent, but for 10000 and the resisted effect | Original |
 | SPM6 | too few action points (the activation 0x57BC70 through 0x4B7AA0, SU3; the casting goal's start 0x429B50, 0x4B7CD0) | Nothing. No installed message file (the DATs, patches and loose files of 1.0.7.4, searched 2026-12-24 for ARC-MAGIC-5564) mentions action points | Original; Steamwoven posts one line of its own, "Not enough action points.", type 4 (owner decision 2026-12-24, ARC-MAGIC-5564, switch `CastActionPointRefusalSilent`) |
 
-Every kind of `SpellCastEventKind` against it. The message window gets only `AreaSpellCasting.PlayerMessage`; every event is in the log.
+Every kind of `SpellCastEventKind` against it. Of them the message window gets only `AreaSpellCasting.PlayerMessage` (and, for no event, Steamwoven's line of SPM6); every event is in the log.
 
 | Event kinds | The original shows |
 | --- | --- |

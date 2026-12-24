@@ -193,7 +193,7 @@ The AREA viewer (`--hero`, exterior, cave and `--area-map`) casts as the origina
 5. **Feedback** (ARC-MAGIC-5502, [SPM1–SPM5](../research/ledger/spell-runs.md#texts-a-spell-shows-the-player-arc-magic-5502)). The message window shows what the original posts
    and nothing else: the `Message` events, by number with the player's own text (`SpellTexts.Message`), 600..603, 605 and 10000 as a
    message (type 4), 604 and 606 as a hover text (type 6), without a title (`AreaSpellCasting.PlayerMessage`). One line is Steamwoven's own (ARC-MAGIC-5564, SPM6, owner decision
-   2026-12-24): a cast of the player refused for too few action points, at the activation, at the item cursor or at the goal's start (`AreaSpellCasting.ActionPointRefusal`, type 4); under the Original rules nothing is said. Every other event, and the viewer's own word on a refused or
+   2026-12-24): a cast of the player refused for too few action points, at the activation, at the item cursor, at the goal's start or at the cast an item's use plays at once, never for a technological effect (`AreaSpellCasting.ActionPointRefusal`, type 4); under the Original rules nothing is said. Every other event, and the viewer's own word on a refused or
    dropped cast, goes to the log only (`ARC-MAGIC-015 log`, `notice`; the diagnostic status line keeps the last notice). Eye candy is drawn ([below](#eye-candy-arc-magic-017)).
 6. **Events.** While the session holds a run, or the shown map's host exists, the event pump's passes go through the shown
    map's host (`SessionSpellCaster.ProcessEvents`, only a host of the pump's own session), so a run's later events run with the

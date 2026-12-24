@@ -68,7 +68,7 @@ public interface IHeroCastLive
     /// <summary>The cast host's new log entries, with the line that leads them.</summary>
     void FlushLog(string? lead);
     /// <summary>ARC-MAGIC-5564: a cast of the player was refused at its goal's start for too few action points: the host posts <see cref="AreaSpellCasting.ActionPointRefusal"/>.</summary>
-    void ShortOfActionPoints();
+    void ShortOfActionPoints(int spell);
     string SpellName(int spell);
     /// <summary>The casting status line.</summary>
     void Notice(string text);
@@ -249,8 +249,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
         if (GoalOf(run) is not { } goal) return AiCastGoalStart.Refused;
         var start = goal.Caster.StartGoal(run, live.CombatWorld);
         _startOutcome = start.Outcome;
-        // The outcome also stands for a rejected charge (a stale session, say); only a refused one is too few points.
-        _startShort = start is { Outcome: SpellCastGoalOutcome.NoActionPoints, ActionPoints: { Charge: SessionActionPointUse.Refused } };
+        _startShort = AreaSpellCasting.ShortOfActionPoints(start);
         goal.Started = start.Outcome == SpellCastGoalOutcome.Started;
         if (start.Outcome != SpellCastGoalOutcome.Started) return start.Outcome == SpellCastGoalOutcome.TargetGone ? AiCastGoalStart.TargetGone : AiCastGoalStart.Refused;
         if (goal.Queued) { QueuedStarts++; live.Trace($"ARC-MAGIC-019 queued-start run={run} spell={goal.Spell} outcome={start.Outcome} waiting={_queue.Count}"); }
@@ -307,7 +306,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
             case HeroCastEnd.Refused:
                 Playing = null;
                 Refuse(goal.Caster, run, _startOutcome);
-                if (goal.ByPlayer && _startShort) live.ShortOfActionPoints();
+                if (goal.ByPlayer && _startShort) live.ShortOfActionPoints(goal.Spell);
                 DropQueue(goal.Caster, "a cast was refused at its start");
                 live.Refresh();
                 return;

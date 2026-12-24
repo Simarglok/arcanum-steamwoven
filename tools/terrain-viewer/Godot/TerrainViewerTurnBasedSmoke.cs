@@ -257,7 +257,7 @@ public partial class ViewerToolsApp
                     var sounds = _interfaceSoundsPlayed;
                     var casts = _spellCasts;
                     click();
-                    var expected = AreaSpellCasting.ActionPointRefusal(session.Rules.Interface);
+                    var expected = AreaSpellCasting.ActionPointRefusal(session.Rules.Interface, spell);
                     require((expected is null) == (mode == RuleMode.Original), "the rule switch");
                     require(_spellCasts == casts && _spellTargeting is null, $"{mode} {way}: the cast was refused: {_spellNotice}");
                     require(_messageLog.Count == (expected is null ? 0 : 1) && (expected is null || _messageLog.Shown == expected), $"{mode} {way}: {_messageLog.Count} lines, shown {_messageLog.Shown}");

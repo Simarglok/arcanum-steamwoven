@@ -343,7 +343,7 @@ public partial class TerrainViewerApp
             case SpellActivationKind.Nothing: _spellNotice = "the hero cannot cast now"; break;
             case SpellActivationKind.NoActionPoints:
                 _spellNotice = "not enough action points";
-                PostActionPointRefusal();
+                PostActionPointRefusal(spell);
                 break;
             case SpellActivationKind.CastAtCaster:
                 if (HeroWorldCell() is { } cell) CastSpell(spell, null, AreaSpellCastMap.Location(cell), item);
@@ -698,9 +698,10 @@ public partial class TerrainViewerApp
     }
 
     // ARC-MAGIC-5564 (SPM6): Steamwoven's own line for a cast of the player refused for too few action points; the Original rules post nothing.
-    private void PostActionPointRefusal()
+    private void PostActionPointRefusal(int spell)
     {
-        if (_areaSession is { } session && AreaSpellCasting.ActionPointRefusal(session.Rules.Interface) is { } line) PostSpellMessage(line);
+        var record = SpellRecordsNow() is { } records && spell >= 0 && spell < records.Length ? records[spell] : null;
+        if (_areaSession is { } session && AreaSpellCasting.ActionPointRefusal(session.Rules.Interface, record) is { } line) PostSpellMessage(line);
     }
 
     private string PostSpellMessage(AreaMessageEntry message)

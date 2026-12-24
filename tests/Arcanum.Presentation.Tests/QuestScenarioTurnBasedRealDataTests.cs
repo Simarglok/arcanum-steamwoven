@@ -181,7 +181,7 @@ public sealed class QuestScenarioTurnBasedRealDataTests
             return world.ActionPointRefusals.Count - before;
         }
         Assert.AreEqual(1, Refused(byScript: false), "Steamwoven, the player's cast");
-        Assert.AreEqual(AreaSpellCasting.ActionPointRefusal(GameRules.Steamwoven.Interface), world.ActionPointRefusals[^1]);
+        Assert.AreEqual(AreaSpellCasting.ActionPointRefusal(GameRules.Steamwoven.Interface, world.SpellRecords[spell]), world.ActionPointRefusals[^1]);
         Assert.AreEqual(0, Refused(byScript: true), "a script's cast by the hero");
 
         // The item cursor (0x4EE060): a wielded weapon's spell is a cast; a trap device is not.
@@ -203,7 +203,20 @@ public sealed class QuestScenarioTurnBasedRealDataTests
         Assert.AreEqual(1, Aimed(weapon), "Steamwoven, an item's spell");
         Assert.AreEqual(0, Aimed(trap), "a trap device casts nothing");
 
+        // The use itself (0x462CC0) plays the slot-0 cast at once, outside the hero's casting goal.
+        int Used(string item)
+        {
+            Spend();
+            var before = world.ActionPointRefusals.Count;
+            world.ItemAim.Use(item, world.Inventory.UseFacts(world.Session, item, null)!, scene.Npc, null);
+            Assert.IsFalse(scene.HeroTurn && scene.Round.ActionPoints > 0, "the refused goal ended the subturn");
+            return world.ActionPointRefusals.Count - before;
+        }
+        Assert.IsTrue(Castable(world.AimLive.ItemSpells(weapon)!.Spells[0]), "the weapon's slot-0 spell is cast at a target");
+        Assert.AreEqual(1, Used(weapon), "Steamwoven, the use of an item");
+
         scene.Session.SelectRules(RuleMode.Original);
+        Assert.AreEqual(0, Used(weapon), "Original, the use of an item");
         Assert.AreEqual(0, Refused(byScript: false), "Original, the player's cast");
         Assert.AreEqual(0, Aimed(weapon), "Original, an item's spell");
         scene.Session.SelectRules(RuleMode.Steamwoven);
