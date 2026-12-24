@@ -49,13 +49,11 @@ public partial class ViewerToolsApp
                 require(layer.ShadowsForSelfTest().Any(shadow => shadow.Art == art), $"the {window}'s {name} casts the round-part shadow in the look {look}");
                 if (look != "now") return;
                 // A view that redraws in between has the rule's shadows again, so the old one is put back until the picture's frame holds it.
-                for (var attempt = 0; ; attempt++)
-                {
-                    layer.UseOneShadowForSelfTest(AreaKitRoundParts.BaseShadowOffset, AreaKitRoundParts.BaseShadowSigma);
-                    await frames(2);
-                    if (layer.ShadowsForSelfTest().All(shadow => shadow.Offset == AreaKitRoundParts.BaseShadowOffset)) break;
-                    require(attempt < 5, $"the {window} holds the one shadow of before the rule");
-                }
+                bool Held() => layer.ShadowsForSelfTest().All(shadow => shadow.Offset == AreaKitRoundParts.BaseShadowOffset);
+                async Task PutAsync() { layer.UseOneShadowForSelfTest(AreaKitRoundParts.BaseShadowOffset, AreaKitRoundParts.BaseShadowSigma); await frames(2); }
+                await PutAsync();
+                for (long until = 0; !Held() && SmokeWaiting(ref until);) await PutAsync();
+                require(Held(), $"the {window} holds the one shadow of before the rule");
             },
         };
     }
