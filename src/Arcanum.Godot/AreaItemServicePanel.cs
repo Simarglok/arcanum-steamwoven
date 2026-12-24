@@ -29,7 +29,7 @@ public partial class AreaItemServicePanel : CanvasLayer
     public event Action<string>? ItemClicked;
     /// <summary>ARC-UI-1765: the arrange button of the original look was pressed and released (ledger IW37: every mode of the window makes it).</summary>
     public event Action? ArrangeRequested;
-    /// <summary>ARC-UI-1924 (IW46): a stat hot spot of the original look was released over or entered (its stat lines).</summary>
+    /// <summary>ARC-UI-1924 (IW46): a stat hot spot of the original look was pressed or entered (its stat lines).</summary>
     public event Action<AreaStatRequest>? StatRequested;
     /// <summary>ARC-UI-1765: the arrange button's press (3000) and release (3001) sounds.</summary>
     public event Action<int>? SoundRequested;

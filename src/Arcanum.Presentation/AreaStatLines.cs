@@ -89,7 +89,7 @@ public static class AreaStatLines
 }
 
 /// <summary>
-/// ARC-UI-1924 (ledger IW46): a stat hot spot of an inventory window was released over (<paramref name="Release"/>, message subtype 0, which first brings the bar to the message mode) or entered
+/// ARC-UI-1924 (ledger IW46): a stat hot spot of an inventory window was pressed (<paramref name="Press"/>, message subtype 0, also at each repeat of a held press, which first brings the bar to the message mode) or entered
 /// (subtype 2): its <paramref name="Target"/> and the ratings the window shows for that party (null when the reader gave none).
 /// </summary>
-public readonly record struct AreaStatRequest(AreaStatTarget Target, SessionDollRatings? Ratings, bool Release);
+public readonly record struct AreaStatRequest(AreaStatTarget Target, SessionDollRatings? Ratings, bool Press);
