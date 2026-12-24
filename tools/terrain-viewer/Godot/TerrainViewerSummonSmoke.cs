@@ -189,7 +189,7 @@ public partial class ViewerToolsApp
             GD.Print($"ARC-DEV-352 summon-wall sourceless hp {hpPlaced} -> {session.QueryHeroLife()!.Status.HitPoints} after {burnt * 50} ms");
             Require(session.QueryHeroLife()!.Status.HitPoints < hpPlaced, "a piece without a source burns the hero");
             session.DestroyCreatedObject(session.Version, placed.Entity);
-            await BreakStonePieceAsync(session, area, heroCell, made, Step, Drawn, Require);
+            await BreakStonePieceAsync(session, heroCell, made, Step, Drawn, Require);
             GD.Print("ARC-DEV-352 native-smoke summon-wall PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Pieces = pieces.Count,
                 Centre = $"{heroCell.X},{heroCell.Y}", Parity = "NOT_VERIFIED (rules read in the original executable, ARC-RES-101; the owner compares in game)" }));
         }
@@ -216,7 +216,7 @@ public partial class ViewerToolsApp
     /// ARC-MAGIC-5489 (ledger CPB3): five pieces of Wall of Stone (file 4052) beside the hero, the middle one damaged through the cast host's own damage step: damaged it is drawn and blocks; broken it still does under Original
     /// and is neither drawn nor blocking under Steamwoven, at once and with its neighbours standing. The rule mode is put back.
     /// </summary>
-    private async Task BreakStonePieceAsync(GameSessionOwner session, Arcanum.Data.Area.AreaLoadResult area, CellCoord hero, List<string> made, Action<int> step, Func<string, bool> drawn, Action<bool, string> require)
+    private async Task BreakStonePieceAsync(GameSessionOwner session, CellCoord hero, List<string> made, Action<int> step, Func<string, bool> drawn, Action<bool, string> require)
     {
         const int StoneWallFile = 4052;
         var map = new SessionMapId(CurrentAreaMap);

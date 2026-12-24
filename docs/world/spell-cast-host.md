@@ -745,7 +745,7 @@ Slice E1-b of the [missing-systems plan](../project/missing-systems-plan.md#e1-s
   portals, scenery and traps.
 - **The summoned slot and list (SUM1, SUM7, TA10).** The last summoned object is reset once per action and is what a `Tgt_Summoned` re-aim names (the flash's eye candy); the run's summoned list is the
   created objects naming the run, newest first; a freed run's slot lets go of them (they stay, with no run). The created objects are map objects of the cast host (type, flags and hit points from the
-  prototype, with 1 hit point: the viewer does not read the prototype's); they take no damage.
+  prototype, with 1 hit point: the viewer does not read the prototype's); one that is not invulnerable takes damage (ARC-MAGIC-5489, below).
 - **Destroy (DS2, SUM8).** A Destroy on a created object removes it from the session (one revision) and the runs hear of it after the outer action (0x459740); the viewer ends its loop and its overlay runs.
 - **Eye-candy callbacks (EC11, EC14).** An EyeCandy Add with `callback` (0x8) or `end_callback` (0x10) asks the overlay host whether the entry plays (art, animating, a foreground or underlay part,
   readable frames): played, the run waits and the goal's callback (47/48 at the action frame, 58/59 at the end) calls the run's CALLBACK or END_CALLBACK action; not played, the callback runs at once
