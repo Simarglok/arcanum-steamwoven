@@ -13,7 +13,7 @@ try:
 except ImportError:  # the system python has neither
     np = None
 
-from tools.steamwoven_ui import centring_check, socket_check
+from tools.steamwoven_ui import centring_check, school_kit, socket_check
 
 PLATE = socket_check.Socketed("plate.lilgrnbut", (23, 23), None, True, 137)
 RING = "hardware.hud_top_ring"
@@ -129,9 +129,86 @@ class PressedCentreTests(unittest.TestCase):
         (self.root / "pressed" / "play-2560x1440.json").unlink()
         from tools.steamwoven_ui import pressed_centre
         found = pressed_centre.rows(self.root, self.kit, {PLATE.name: PLATE})
-        self.assertEqual(list(centring_check.SIZES), [row.size for row in found])
+        self.assertEqual([(window, size) for window in ("play", "new-character") for size in centring_check.SIZES], [(row.window, row.size) for row in found])
         self.assertTrue(all(not row.passed and "no capture of the held buttons" in row.note and math.isinf(row.distance) for row in found))
-        self.assertIn("3 rows (button, size), 3 fail", pressed_centre.table_text(found))
+        self.assertIn("6 rows (button, size), 6 fail", pressed_centre.table_text(found))
+
+
+@unittest.skipIf(np is None, "numpy, scipy and Pillow are needed (private venv)")
+class MenuButtonTests(unittest.TestCase):
+    """ARC-UI-5553: Back and Next, whose pressed state is a whole face of its own."""
+
+    PART = socket_check.Socketed("plate.backbut", (61, 61), school_kit.Circle(61, 61, 28.5, 28.05, 27.73, 0.4), False, 323)
+    UNIT = 2                       # texture px a unit, drawn at as many device px
+    SIDE = 122
+    RING_SIDE = 172
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "baked" / "x1").mkdir(parents=True)
+        (self.root / "pressed").mkdir()
+
+    def face(self, colour, painted):
+        """A ball cut on the socket (28.5, 28.05), its lit face inside the black gap painted at `painted` (units), with a sign."""
+        ys, xs = (np.mgrid[0:self.SIDE, 0:self.SIDE] + 0.5) / self.UNIT
+        inner = np.hypot(xs - painted[0], ys - painted[1])
+        colours = np.where((inner < 26.4)[..., None], np.array(colour, dtype=float), 0.0)
+        colours[(abs(xs - 28) < 8) & (abs(ys - 27) < 3)] = (190, 30, 20)
+        return layer(colours, (28.0 - np.hypot(xs - 28.5, ys - 28.05)) * self.UNIT + 0.5)
+
+    def measure(self, painted=(28.44, 27.86), move=(0, 0), shown="_pressed", label="plate.backbut_pressed"):
+        from tools.steamwoven_ui import pressed_centre, tab_render_check as t
+        faces = {"": self.face((70, 72, 30), (28.5, 28.05)), "_pressed": self.face((45, 40, 22), painted)}
+        ys, xs = np.mgrid[0:self.RING_SIDE, 0:self.RING_SIDE] + 0.5
+        # The ring's opening stands on the socket: the button's corner is (29, 30) px in the ring's rectangle, so the opening's middle is (86, 86.1).
+        r = np.hypot(xs - 86.0, ys - 86.1)
+        ring = layer(np.array([200, 150, 60]) - ((xs + ys) * 0.25)[..., None], np.minimum(r - 60, 82 - r))
+        for name, texture in (("plate.backbut", faces[""]), ("plate.backbut_pressed", faces["_pressed"]), ("hardware.menu_ring", ring)):
+            Image.fromarray(np.clip(np.rint(texture), 0, 255).astype(np.uint8), "RGBA").save(self.root / "baked" / "x1" / f"{name}.png")
+        height = width = self.RING_SIDE + 20
+        ys, xs = np.mgrid[0:height, 0:width]
+        out = np.tile(np.array([90.0, 70.0, 50.0, 255.0]), (height * width, 1))
+        for texture, at, side in ((ring, (10, 10), self.RING_SIDE), (faces[shown], (39 + move[0], 40 + move[1]), self.SIDE)):
+            top = t.sampled(np.round(texture), at, (side, side), xs.ravel(), ys.ravel())
+            top[:, :3] *= top[:, 3:4] / 255.0
+            if texture is not ring:      # the button's soft shadow lies over the ring, under the face
+                circle = self.PART.circle
+                shade = [school_kit.shadow_alpha(circle, (x + 0.5 - at[0]) / self.UNIT, (y + 0.5 - at[1]) / self.UNIT, 1 / self.UNIT) for y, x in zip(ys.ravel(), xs.ravel())]
+                out[:, :3] *= 1 - np.array(shade)[:, None]
+            out = top + out * (1 - top[:, 3:4] / 255.0)
+        Image.fromarray(np.clip(np.rint(out.reshape(height, width, 4)), 0, 255).astype(np.uint8), "RGBA").save(self.root / "pressed" / "one.png")
+
+        def row(name, x, y, side):
+            return {"label": name, "x": x, "y": y, "w": side, "h": side, "shift": [0, 0]}
+        entry = {"button": "Back", "art": 323, "picture": "one.png", "corner": [100, 50], "kit": [row(label, 139, 90, self.SIDE), row("hardware.menu_ring", 110, 60, self.RING_SIDE)]}
+        (self.root / "pressed" / "new-character-2560x1440.json").write_text(
+            json.dumps({"schema": 1, "window": "new-character", "size": [2560, 1440], "step": "x1", "buttons": [entry]}))
+        before, pressed_centre.BUTTONS = pressed_centre.BUTTONS, {"new-character": (323,)}
+        try:
+            (found,) = pressed_centre.rows(self.root, self.root / "baked", {self.PART.name: self.PART}, ("2560x1440",))
+        finally:
+            pressed_centre.BUTTONS = before
+        return found
+
+    def test_a_whole_pressed_face_on_the_opening_passes_and_a_moved_one_fails(self):
+        base = self.measure()
+        self.assertTrue(base.passed, base)
+        self.assertEqual((323, "pressed Back", "hardware.menu_ring"), (base.art, base.state, base.part))
+        found = self.measure(move=(1.5, -1))
+        self.assertFalse(found.passed)
+        self.assertAlmostEqual(-1.5, found.pixels[0] - base.pixels[0], delta=0.05)
+        self.assertAlmostEqual(1, found.pixels[1] - base.pixels[1], delta=0.05)
+
+    def test_a_face_painted_off_its_outline_moves_the_dome(self):
+        base, found = self.measure(), self.measure(painted=(28.94, 27.86))
+        self.assertFalse(found.passed)
+        self.assertAlmostEqual(-0.5, found.offset[0] - base.offset[0], delta=0.1)
+
+    def test_the_idle_face_is_not_taken_for_the_pressed_one(self):
+        self.assertFalse(self.measure(shown="").passed)
+        self.assertIn("plate.backbut_pressed is not drawn", self.measure(shown="", label="plate.backbut").note)
 
 
 if __name__ == "__main__":

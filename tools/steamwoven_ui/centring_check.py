@@ -33,7 +33,7 @@ the captures, `--cycle-frames` reads the dome in its ring.
 Symbols (`--symbols FRAMES`, ARC-UI-4263, `symbol_centre`): the symbol layers `glyph.*` against the symbol of the original's frames (`FRAMES`: the local census, `local/steamwoven-ui/census/frames`). It needs the private venv of `schematic.py`; without the
 option the run says that the symbols were not measured. A symbol painted into its plate (the empty `glyph.*` layers) is not measured: a by-hand check (TRD SWI-VER-10).
 
-Held buttons (`--pressed`, ARC-UI-4453, `pressed_centre`): the six ringed buttons of the play screen, each held down in the smoke: the pressed dome against the ring's opening, read in the rendered frame (`CAPTURES/pressed`), under the rings' rule.
+Held buttons (`--pressed`, ARC-UI-4453, `pressed_centre`): the six ringed buttons of the play screen and the menu strips' Back and Next (ARC-UI-5553, the menu smoke's new character screen), each held down in the smoke: the pressed dome against the ring's opening, read in the rendered frame (`CAPTURES/pressed`), under the rings' rule.
 It needs the private venv too; without the option the run says that the held buttons were not measured (the ring rows then judge the pressed state by the idle dome).
 
 A part is failed when the offset's length is above `socket_check.CENTRE_LIMIT`. A drawn part with no original art to measure against is failed too (`no reference`), and so is a socketed art drawn with no kit
