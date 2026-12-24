@@ -48,12 +48,19 @@ public sealed partial class AreaDataOwner
 
     /// <summary>
     /// ARC-DEV-370 (E1-c2): the file a critter (2), monster (12) or unique NPC (13) art id names by the original's name rules (N1), for an art id no map row carries (a critter the session
-    /// created at run time). <paramref name="name"/> is the name table of a monster or unique NPC (null when it has no row for the number). The missing-art repair (N2, MA1) is not applied: it
-    /// needs the masks of the game's file list, so the caller draws the name as it stands and says so when the file is missing.
+    /// created at run time). <paramref name="name"/> is the name table of a monster or unique NPC (null when it has no row for the number). The missing-art repair (N2, MA1) is not applied here:
+    /// <see cref="RepairedCritterArt"/> gives the art id it draws.
     /// </summary>
     public static string CritterArtPath(uint aid, Func<AreaMappingRole, int, string?> name)
     {
         ArgumentNullException.ThrowIfNull(name);
+        var (cls, state, maps) = NamedCritter(aid, name);
+        return CritterName(cls, state, maps);
+    }
+
+    /// <summary>The name fields of a critter (2), monster (12) or unique NPC (13) art id and its row of the name table (no row when the table has none).</summary>
+    private static (uint Class, CritterState State, Dictionary<AreaMappingRole, SortedDictionary<int, string>> Maps) NamedCritter(uint aid, Func<AreaMappingRole, int, string?> name)
+    {
         var cls = aid >> 28;
         if (cls is not (2 or 12 or 13)) throw Fail(AreaErrorCode.UnsupportedArtClassOrState, AreaStage.Appearance);
         var state = CritterState.From(cls, aid);
@@ -63,7 +70,7 @@ public sealed partial class AreaDataOwner
             var role = cls == 12 ? AreaMappingRole.MonsterNames : AreaMappingRole.UniqueNpcNames;
             if (name(role, state.Number) is { } named) maps[role] = new SortedDictionary<int, string> { [state.Number] = named };
         }
-        return CritterName(cls, state, maps);
+        return (cls, state, maps);
     }
 
     /// <summary>The art fields that name a critter file, after the critter body rules.</summary>
@@ -115,15 +122,39 @@ public sealed partial class AreaDataOwner
         var (start, count) = MaskRange(cls, maps);
         if (number < 0 || number >= count) return (animation, weapon);
         var mask = MissingMasks(maps, token)[start + number];
+        return RepairPairs(animation, weapon, pair => (mask & (1u << pair)) != 0);
+    }
+
+    /// <summary>The one repair rule (MA1) of the map loader and <see cref="RepairedCritterArt"/>: <paramref name="missing"/> tells whether the file of a checked pair is missing for the body.</summary>
+    private static (int Animation, int Weapon) RepairPairs(int animation, int weapon, Func<int, bool> missing)
+    {
         for (var pair = 0; pair < CheckedAnimations.Length; pair++)
         {
-            if ((mask & (1u << pair)) == 0 || animation != CheckedAnimations[pair] || (animation == 21 && weapon != CheckedWeapons[pair])) continue;
+            if (animation != CheckedAnimations[pair] || (animation == 21 && weapon != CheckedWeapons[pair]) || !missing(pair)) continue;
             animation = RepairedAnimations[pair];
-            if (animation == 1 && (mask & 1) != 0) weapon = 0;
-            else if (animation == 0 && weapon == 0 && (mask & 8) != 0) weapon = 1;
+            if (animation == 1 && missing(0)) weapon = 0;
+            else if (animation == 0 && weapon == 0 && missing(3)) weapon = 1;
         }
         return (animation, weapon);
     }
+
+    /// <summary>
+    /// ARC-RENDER-5618: <paramref name="aid"/> with the animation and weapon part the original's missing-art repair (N2, MA1) gives it, for an art id no map row carries (a critter the session created, an NPC the
+    /// Trait component transformed, a redressed body); its file is <see cref="CritterArtPath"/>'s. A pair is missing when <paramref name="holds"/> does not hold the file the original's mask rebuild checks: the
+    /// body's (class and number) without armour or shield, with the pair's animation and weapon (MA4). An art id that names no file (a number without a table row) is returned as it is.
+    /// </summary>
+    /// <param name="holds">Whether the game's content holds a file of that path (compared without case).</param>
+    [OriginalFunction(0x41DA40, OriginalFunctionScope.Partial)]
+    public static uint RepairedCritterArt(uint aid, Func<AreaMappingRole, int, string?> name, Func<string, bool> holds)
+    {
+        ArgumentNullException.ThrowIfNull(name); ArgumentNullException.ThrowIfNull(holds);
+        var (cls, state, maps) = NamedCritter(aid, name);
+        if (cls != 2 && maps.Count == 0) return aid;
+        var (animation, weapon) = RepairPairs(state.Animation, state.Weapon, pair =>
+            !holds(CritterName(cls, state with { Armor = 0, Shield = 0, Animation = CheckedAnimations[pair], Weapon = CheckedWeapons[pair] }, maps)));
+        return (aid & ~((31u << 6) | 15u)) | ((uint)animation << 6) | (uint)weapon;
+    }
+
     private static (int Start, int Count) MaskRange(uint cls, Dictionary<AreaMappingRole, SortedDictionary<int, string>> maps) => cls switch
     {
         2 => (0, CritterMasks),
