@@ -178,4 +178,21 @@ public sealed class AreaMapTransitionsStoreTests
         StringAssert.EndsWith(path, Path.Combine("Arcanum Steamwoven Game", "map-cache"));
         Assert.IsTrue(Path.IsPathRooted(path));
     }
+
+    // ARC-DEV-3856: a candidate package names its own folder, so the player's stays untouched; the caller's variable still wins.
+    [TestMethod]
+    public void A_host_with_its_own_folder_does_not_use_the_device_folder()
+    {
+        var named = Environment.GetEnvironmentVariable("ARC_MAP_CACHE_DIR");
+        try
+        {
+            Environment.SetEnvironmentVariable("ARC_MAP_CACHE_DIR", null);
+            AreaMapTransitionsStore.UseDeviceFolder(_store.FullName);
+            Assert.AreEqual(_store.FullName, AreaMapTransitionsStore.Root);
+            Environment.SetEnvironmentVariable("ARC_MAP_CACHE_DIR", "/named");
+            AreaMapTransitionsStore.UseDeviceFolder(_store.FullName);
+            Assert.AreEqual("/named", AreaMapTransitionsStore.Root);
+        }
+        finally { Environment.SetEnvironmentVariable("ARC_MAP_CACHE_DIR", named); }
+    }
 }

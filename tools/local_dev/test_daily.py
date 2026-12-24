@@ -1034,6 +1034,15 @@ class LauncherTests(unittest.TestCase):
             with mock.patch.object(run_queue, "run", return_value=0) as queued:
                 self.assertEqual(args.func(args), 0)
             self.assertEqual("--profiling" in queued.call_args.args[1], forwarded)
+        # ARC-DEV-3856: a candidate build names its folder absolutely (the builder may run elsewhere) and does not take the queue's front.
+        for words, folder, priority in ((["package", "win", "--candidate", "x"], str(Path("x").resolve()), run_queue.NORMAL),
+                                        (["package", "win"], None, run_queue.FRONT)):
+            args = project["parser"]().parse_args(words)
+            with mock.patch.object(run_queue, "run", return_value=0) as queued:
+                self.assertEqual(args.func(args), 0)
+            command = queued.call_args.args[1]
+            self.assertEqual(command[command.index("--candidate") + 1] if "--candidate" in command else None, folder)
+            self.assertEqual(queued.call_args.kwargs["priority"], priority)
         # ARC-DEV-3478: after a successful player run the launcher itself prints the stale-profiling warning.
         for words, code, shown in ((["package", "mac"], 0, True), (["package", "win"], 0, True),
                                    (["package", "mac", "--profiling"], 0, False), (["package", "mac"], 1, False)):

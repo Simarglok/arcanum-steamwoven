@@ -1939,3 +1939,11 @@ Known difference: under the Steamwoven rules a held degree or spell button takes
 | 1 | In a shop or over a body click the doll button and the bag button, your own pair and the other side's. | One click sound when the button goes down and the view changes; no sound when you let go, and none on the button that is already chosen. | open |
 | 2 | In the inventory press the damage or the armour button (or its number) and keep the mouse button down. | The stat lines come in the bottom window at the press, with no sound; letting go changes nothing. | open |
 | 3 | Open the Skills pane, then press the damage button in the inventory. | The pane goes at the press and the damage lines are shown. | open |
+
+## ARC-UI-4487 — no diagnostic text in a window's lens (2026-12-24)
+
+Only a run with the diagnostic panel on (the debug mode, Ctrl+Shift+F10) ever showed it. The lens copied the panel's text over the world; the panel now goes away while a window with a lens is open.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | In the debug mode with the diagnostic panel shown, open the character sheet, the inventory and the logbook in turn. | The lens at the top left shows the world round the hero only, with no text; the panel is back when the window closes. | open |
