@@ -94,6 +94,64 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>
+    /// ARC-UI-4561: under a content-scale stretch of 5/6 (the game's own modes have none) the ring part of each sheet tab still has its corner on a whole device pixel and its opening on the dome's middle. The device place is worked out
+    /// here from the engine's transforms, not from the view's own. It returns how far from a whole pixel a ring laid by the view's global transform alone would stand, which must be visible, or the check would prove nothing.
+    /// </summary>
+    private async Task<double> CheckSheetTabRingsUnderStretchAsync(string root, IEnumerable<string> others, SteamwovenStep written, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var window = GetWindow();
+        var saved = (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor);
+        var native = (Vector2I)window.GetVisibleRect().Size;
+        var size = native * 6 / 5;
+        try
+        {
+            var plan = SteamwovenHud.Plan(size.X, size.Y, SteamwovenLayoutOptions.ColumnFitted);
+            require(plan is not null, $"[stretch] the layout supports the window {size}");
+            if (plan!.Layout.Step != written) WriteSyntheticKitSet(root, plan.Layout.Step, [.. others]);
+            (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor) = (Window.ContentScaleModeEnum.CanvasItems, Window.ContentScaleAspectEnum.Ignore, size, 1);
+            for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
+            require((Vector2I)window.GetVisibleRect().Size == size, $"[stretch] the viewport is {size}, got {window.GetVisibleRect().Size}");
+            _gameBarPanel!.Relayout();
+            await frames(3);
+            var sheet = _sheetPanel!._artView!;
+            AreaKitFixturesProbes.ResetForSelfTest();
+            sheet.QueueRedraw();
+            await frames(3);
+            var stretch = GetViewport().GetStretchTransform();
+            require(Math.Abs(stretch.Scale.X - 5 / 6f) < 1e-4f, $"[stretch] the viewport is stretched by 5/6 (got {stretch.Scale})");
+            var toDevice = stretch * sheet.GetCanvasTransform();
+            var (corner, unit) = (toDevice * sheet.GetGlobalTransform().Origin.Round(), (stretch * sheet.GetGlobalTransformWithCanvas()).Scale);
+            require(Math.Abs(sheet.DeviceScale() - unit.X) < 1e-4f, $"[stretch] the sheet's device scale is {unit.X} (got {sheet.DeviceScale()})");
+            var rings = AreaKitFixturesProbes.PlacesForSelfTest(SteamwovenKitTable.SheetTabRing).OrderBy(place => place.Position.X).ToArray();
+            require(rings.Length == SteamwovenKitTable.SheetTabRings.Count, $"[stretch] every tab's ring is drawn (got {rings.Length})");
+            var opening = new Vector2((float)(SteamwovenKitTable.SheetTabRingOpeningX / SteamwovenKitTable.MasterOf(SteamwovenKitTable.SheetTabRingWidth)), (float)(SteamwovenKitTable.SheetTabRingOpeningY / SteamwovenKitTable.MasterOf(SteamwovenKitTable.SheetTabRingHeight)));
+            static double Off(Vector2 at) => Math.Max(Math.Abs(at.X - MathF.Round(at.X)), Math.Abs(at.Y - MathF.Round(at.Y)));
+            var globalOff = 0.0;
+            for (var k = 0; k < rings.Length; k++)
+            {
+                var at = corner + rings[k].Position * unit;
+                require(Off(at) < 0.01, $"[stretch] ring {k}'s corner is on a whole device pixel (got {at})");
+                var ring = SteamwovenKitTable.SheetTabRings[k];
+                var (domeX, domeY) = SteamwovenKitTable.SheetTabDome(ring);
+                var miss = corner + (rings[k].Position + opening * rings[k].Size) * unit - (corner + new Vector2((float)domeX, (float)domeY) * unit);
+                require(miss.Length() < 0.01f, $"[stretch] ring {k}'s opening is on the dome's middle (off by {miss} px)");
+                var global = sheet.GetGlobalTransform();
+                var place = SteamwovenKitTable.SheetTabPlace(ring, global.Scale.X, (MathF.Round(global.Origin.X), MathF.Round(global.Origin.Y)));
+                globalOff = Math.Max(globalOff, Off(corner + new Vector2((float)place.RingX, (float)place.RingY) * unit));
+            }
+            require(globalOff > 0.1, $"[stretch] a ring laid by the global transform alone stands off the device grid here (got {globalOff:F3} px)");
+            return globalOff;
+        }
+        finally
+        {
+            (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor) = saved;
+            for (long until = 0; (Vector2I)window.GetVisibleRect().Size != native && SmokeWaiting(ref until);) await frames(1);
+            _gameBarPanel?.Relayout();
+            await frames(3);
+        }
+    }
+
+    /// <summary>
     /// ARC-UI-4560 native observation, the stage "sheet-tabs" (only when named, --hero): the look of the three sheet tabs in every state, in every `core` run without an HD pack or a real kit. The HD option is turned on over a synthetic kit that
     /// holds the character window's parts alone; <see cref="CheckKitSheetTabStatesAsync"/> passes each tab in each state, and over a set without one symbol, where the pack's frames stand, the same judgement faults every one of them.
     /// </summary>
@@ -150,6 +208,7 @@ public partial class ViewerToolsApp
             var sheet = _sheetPanel!._artView!;
             GetViewport().PushInput(new InputEventMouseMotion { Position = Vector2.One, GlobalPosition = Vector2.One }, true);
             await CheckKitSheetTabStatesAsync($"{size.X}x{size.Y}", sheet, Frames, Require);
+            var globalOff = await CheckSheetTabRingsUnderStretchAsync(root, others, step, Frames, Require);
 
             // The control: the same tabs over a set that lacks a part are the pack's frames, and every state of every one is a fault.
             SteamwovenKitStore.UseRoot(lackingRoot);
@@ -159,7 +218,7 @@ public partial class ViewerToolsApp
             await CheckKitSheetTabStatesAsync("control", sheet, Frames, (ok, why) => { if (!ok) faults.Add(why); });
             var fallbacks = faults.Count(why => why.Contains("pack's frame", StringComparison.Ordinal));
             Require(fallbacks == SteamwovenKitTable.SheetTabs.Count * Enum.GetValues<SheetTabState>().Length, $"over a set without a symbol every state of every tab is found to be the pack's frame (got {fallbacks}): " + string.Join("; ", faults));
-            GD.Print("ARC-UI-4560 native-smoke sheet-tabs PASS " + System.Text.Json.JsonSerializer.Serialize(new { Tabs = SteamwovenKitTable.SheetTabs.Count, States = Enum.GetValues<SheetTabState>().Length, Window = $"{size.X}x{size.Y}", Step = step.ToString() }));
+            GD.Print("ARC-UI-4560 native-smoke sheet-tabs PASS " + System.Text.Json.JsonSerializer.Serialize(new { Tabs = SteamwovenKitTable.SheetTabs.Count, States = Enum.GetValues<SheetTabState>().Length, Window = $"{size.X}x{size.Y}", Step = step.ToString(), StretchedGlobalOffPx = Math.Round(globalOff, 3) }));
         }
         finally
         {

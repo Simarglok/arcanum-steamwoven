@@ -1704,6 +1704,7 @@ public sealed class SteamwovenKitTests
     [DataRow(2560, 1440, 320.0, 98.0)]
     [DataRow(1920, 1080, 240.0, 74.0)]
     [DataRow(1024, 768, 0.0, 52.0)]
+    [DataRow(1280, 800, 106.0 + 2.0 / 3, 54.0 + 1.0 / 6)] // ARC-UI-4561: under a content-scale stretch the window's corner stands between device pixels
     public void SheetTabRingsStandOnTheDomeOfTheirTabs(int width, int height, double originX, double originY)
     {
         var scale = Math.Min(width / 800.0, height / 600.0);

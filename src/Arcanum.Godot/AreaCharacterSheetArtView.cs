@@ -263,7 +263,11 @@ public partial class AreaCharacterSheetArtView : Control
     private Func<float>? _deviceScale;
 
     internal float DeviceScale() =>
-        GodotObject.IsInstanceValid(this) && IsInsideTree() ? GetGlobalTransformWithCanvas().Scale.X * GetViewport().GetStretchTransform().Scale.X : 1f;
+        GodotObject.IsInstanceValid(this) && IsInsideTree() ? AreaThinBarDraw.Device(this).Scale.X : 1f;
+
+    /// <summary>ARC-UI-4561: the device pixel the view's corner is drawn at. The engine puts a canvas item on a whole pixel of its canvas (snap_2d_transforms_to_pixel) before the canvas transform and the viewport's stretch, so the
+    /// rounding is inside them, and under a stretch the corner itself can stand between device pixels.</summary>
+    internal Vector2 DeviceCorner() => GetViewport().GetStretchTransform() * GetCanvasTransform() * GetGlobalTransform().Origin.Round();
 
     private void ClaimScale()
     {
@@ -447,10 +451,9 @@ public partial class AreaCharacterSheetArtView : Control
         if (SteamwovenKitTable.SheetTabRingOf(art) is not { } ring || !SteamwovenKitTable.SheetTabs.TryGetValue(art, out var name)) return false;
         var layers = SteamwovenKitTable.SheetButtonLayers(name);
         if (!AreaKitFixtures.Has(layers.Plate) || !AreaKitFixtures.Has(layers.Glyph) || !AreaKitFixtures.Has(SteamwovenKitTable.SheetTabRing)) return false;
-        // The window's corner and the unit's size in device pixels as the engine draws them (it places a canvas item on whole pixels).
-        var transform = GetGlobalTransform();
-        var corner = transform.Origin.Round();
-        var (ringX, ringY, ringWidth, ringHeight, faceX, faceY) = SteamwovenKitTable.SheetTabPlace(ring, transform.Scale.X > 0.01f ? transform.Scale.X : 1.0, (corner.X, corner.Y));
+        // The window's corner and the unit's size in device pixels as the engine draws them, the canvas transform and the viewport's stretch included (ARC-UI-4561).
+        var (scale, corner) = (DeviceScale(), DeviceCorner());
+        var (ringX, ringY, ringWidth, ringHeight, faceX, faceY) = SteamwovenKitTable.SheetTabPlace(ring, scale > 0.01f ? scale : 1.0, (corner.X, corner.Y));
         AreaKitFixtures.Draw(this, 1, layers.Plate, (float)faceX, (float)faceY);
         AreaKitFixtures.Draw(this, 1, layers.Glyph, (float)(faceX + SteamwovenKitTable.SheetTabGlyphShiftX), (float)(faceY + SteamwovenKitTable.SheetTabGlyphShiftY));
         if (SteamwovenKitTable.SheetButtonOverlay(name, frame) is { } over) AreaKitFixtures.Draw(this, 1, over, (float)faceX, (float)faceY);
