@@ -196,7 +196,7 @@ public sealed class AreaConversationHost
         State = new AreaConversationState(session, map,
             Speakers.Select(speaker => AreaConversationState.EntityId(speaker.Row)).ToArray(), Profile.InitialReaction,
             party ? Speakers.Where(speaker => _companions(speaker) is not null).Select(speaker => speaker.Index).ToHashSet() : null,
-            Speakers.Select(speaker => Scope(speaker.Row, session)).ToArray());
+            Speakers.Select(speaker => Scope(speaker.Row)).ToArray());
         Scripts = new AreaScriptHost(session, map, _speakers, State, content, npcAdvancement, npcSheet, Profile);
     }
 
@@ -237,7 +237,7 @@ public sealed class AreaConversationHost
         var entity = AreaConversationState.EntityId(row);
         if (_speakers.FirstOrDefault(listed => listed.Row.Key == row.Key) is { } known) return known;
         if (_refusedVisitors.ContainsKey(entity) || SpeakerOf(row, _speakers.Count) is not { } speaker) return null;
-        try { State.Admit(speaker.Index, entity, Scope(row, _session), _map, _party && _companions(speaker) is not null); }
+        try { State.Admit(speaker.Index, entity, Scope(row), _map, _party && _companions(speaker) is not null); }
         catch (ArgumentException exception)
         {
             refusal = exception.Message;
@@ -276,7 +276,7 @@ public sealed class AreaConversationHost
         if (!_party) return null;
         if (_refusedVisitors.ContainsKey(template.Entity)) return null;
         var speaker = template.Speaker with { Index = _speakers.Count };
-        try { State.Admit(speaker.Index, template.Entity, Scope(speaker.Row, _session), template.Home); }
+        try { State.Admit(speaker.Index, template.Entity, Scope(speaker.Row), template.Home); }
         catch (ArgumentException exception)
         {
             refusal = exception.Message;
@@ -359,16 +359,23 @@ public sealed class AreaConversationHost
     public static (int Origin, int Faction) Scope(AreaObjectRecord row) =>
         row.Type == 16 ? (Field(row, OriginSlot), Field(row, FactionSlot)) : (0, 0);
 
-    /// <summary>ARC-SCRIPT-049: <see cref="Scope(AreaObjectRecord)"/> with the faction a script's set faction gave the NPC
-    /// (<see cref="AreaUseScriptHost.Faction"/>).</summary>
-    public static (int Origin, int Faction) Scope(AreaObjectRecord row, GameSessionOwner session)
-    {
-        var (origin, faction) = Scope(row);
-        if (row.Type != 16) return (origin, faction);
-        // ARC-DEV-230: the origin the dialog action or gave the NPC (SessionNpcOrigin.Property), else its map data's.
-        var set = session.QueryMapChange(new SessionMapId(row.Key.RuntimeMap), SessionNpcOrigin.Key(AreaConversationState.EntityId(row)));
-        return (set is { } value ? unchecked((int)value) : origin, AreaUseScriptHost.Faction(session, row, faction));
-    }
+    /// <summary>ARC-SCRIPT-049: <see cref="Scope(AreaObjectRecord)"/> as it is now (<see cref="ScopeNow"/>).</summary>
+    public static (int Origin, int Faction) Scope(AreaObjectRecord row, GameSessionOwner session) =>
+        row.Type == 16 ? ScopeNow(session, new SessionMapId(row.Key.RuntimeMap), AreaConversationState.EntityId(row), Scope(row)) : (0, 0);
+
+    /// <summary>ARC-AI-5475 (0x45D290, 0x45D080): an NPC's origin and faction now, over its map data's <paramref name="loaded"/> ones: the origin a dialog's <c>or</c>
+    /// (<see cref="SessionNpcOrigin"/>) and the faction a script's set faction (<see cref="AreaUseScriptHost.FactionProperty"/>) wrote. The one read of both for the
+    /// dialog and the AI host, so their reputation sums cannot differ. The records are found by the NPC, so a companion on another map keeps its own.</summary>
+    internal static (int Origin, int Faction) ScopeNow(GameSessionOwner session, SessionMapId map, string entity, (int Origin, int Faction) loaded) =>
+        (OriginNow(session, map, entity, loaded.Origin), FactionNow(session, map, entity, loaded.Faction));
+
+    /// <summary>The origin of <see cref="ScopeNow"/>.</summary>
+    internal static int OriginNow(GameSessionOwner session, SessionMapId map, string entity, int loaded) =>
+        session.QueryObjectChange(map, SessionNpcOrigin.Key(entity)) is { } set ? unchecked((int)set) : loaded;
+
+    /// <summary>The faction of <see cref="ScopeNow"/>.</summary>
+    internal static int FactionNow(GameSessionOwner session, SessionMapId map, string entity, int loaded) =>
+        session.QueryObjectChange(map, MapChangeKey.ForEntity(entity, AreaUseScriptHost.FactionProperty)) is { } set ? unchecked((int)set) : loaded;
 
     private const int OriginSlot = 80, FactionSlot = 81;
 
@@ -1079,7 +1086,7 @@ public sealed class AreaConversationHost
     /// <summary>ARC-UI-1739: the viewer's maker of a new item of a script's prototype number in the hero's pack (<c>AreaUseScripts.GiveHeroPrototypeItem</c> with the inventory's insert check); null: the <c>p:</c> reply stays blocked.</summary>
     public Func<int, InventoryMutationResult?>? GiveHeroItem { get; set; }
 
-    // or (ledger NQ6): the speaker's origin is the session's set origin (npc.origin on the speaker's map), cleared when it equals the map data's; the live talk's reputation scope follows.
+    // or (ledger NQ6): the speaker's origin is the session's set origin (npc.origin on the speaker's map), cleared when it equals the map data's; the live talk reads it at its next reaction.
     private sealed class OriginPort(AreaConversationHost host) : IDialogOriginPort
     {
         [OriginalFunction(0x45D2D0, OriginalFunctionScope.Full)]
@@ -1095,7 +1102,6 @@ public sealed class AreaConversationHost
             var result = host._session.ApplyChanges(host._session.Version, null,
                 [new(new SessionMapId(row.Key.RuntimeMap), SessionNpcOrigin.Key(AreaConversationState.EntityId(row)), command.Origin == loaded ? null : command.Origin)]);
             if (result.Disposition == GameSessionDisposition.Rejected) return DialogCommandResult.Rejected;
-            host.State.SetOrigin(index, command.Origin);
             return DialogCommandResult.Applied;
         }
     }
@@ -1277,8 +1283,8 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     /// <param name="speakerEntities">Stable session entity id of each speaker index (see <see cref="EntityId"/>).</param>
     /// <param name="partySpeakers">ARC-WORLD-016: speaker indexes whose "following" is the session party standing
     /// (<see cref="SessionCompanion.LedByPc"/>, true while waiting too) instead of the diagnostic follow key.</param>
-    /// <param name="scopes">ARC-WORLD-044: each speaker's origin and faction (its NPC fields), which select the reputation
-    /// effects of its reaction; 0 and 0 when not given.</param>
+    /// <param name="scopes">ARC-WORLD-044: each speaker's origin and faction in its map data, which with what the session wrote over them
+    /// (<see cref="AreaConversationHost.ScopeNow"/>) select the reputation effects of its reaction; 0 and 0 when not given.</param>
     public AreaConversationState(GameSessionOwner session, SessionMapId map, IReadOnlyList<string> speakerEntities, int initialReaction,
         IReadOnlySet<int>? partySpeakers = null, IReadOnlyList<(int Origin, int Faction)>? scopes = null)
     {
@@ -1320,14 +1326,6 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
         if (party) _party.Add(index);
     }
 
-    /// <summary>ARC-DEV-230: the speaker's origin after the dialog action <c>or</c>; the reputation effects of its reaction follow (a speaker index this port does not list is ignored).</summary>
-    internal void SetOrigin(int speaker, int origin)
-    {
-        if (speaker < 0 || speaker >= _entities.Count) return;
-        while (_scopes.Count < _entities.Count) _scopes.Add((0, 0));
-        _scopes[speaker] = (origin, _scopes[speaker].Faction);
-    }
-
     /// <summary>The map whose entity keys hold the speaker's dialog state: the shown map's, or a carried companion's home map.</summary>
     public SessionMapId MapOf(int speaker) => _stateMaps.TryGetValue(speaker, out var map) ? map : _map;
 
@@ -1366,7 +1364,9 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     /// reputation sum for the speaker's origin and faction (0 and 0 for an unknown speaker index).</summary>
     public ReactionPcFacts PcFactsFor(int speaker)
     {
-        var (origin, faction) = speaker >= 0 && speaker < _scopes.Count ? _scopes[speaker] : (0, 0);
+        // ARC-AI-5475: read at every question, so an or, a set faction or a load during the talk counts at once, as in the AI host.
+        var (origin, faction) = speaker >= 0 && speaker < _entities.Count
+            ? AreaConversationHost.ScopeNow(_session, MapOf(speaker), _entities[speaker], speaker < _scopes.Count ? _scopes[speaker] : (0, 0)) : (0, 0);
         return _session.QueryHeroReactionFacts(origin, faction)
             ?? DiagnosticPc with { ReputationAdjustment = (int)Math.Clamp(_session.QueryReputationReaction(origin, faction), int.MinValue, int.MaxValue) };
     }
