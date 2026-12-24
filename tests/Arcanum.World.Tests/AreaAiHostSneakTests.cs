@@ -22,7 +22,7 @@ public sealed class AreaAiHostSneakTests
     private static readonly string Pc = AiSchedulerRules.Pc;
 
     // An open map of any size: nothing blocks, nothing is soundproof.
-    private sealed class OpenMap : ILineOfFireMap<AreaObjectRecord>
+    internal sealed class OpenMap : ILineOfFireMap<AreaObjectRecord>
     {
         private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
         public bool Contains(CellCoord tile) => tile.X >= 0 && tile.Y >= 0 && tile.X < 200 && tile.Y < 200;
