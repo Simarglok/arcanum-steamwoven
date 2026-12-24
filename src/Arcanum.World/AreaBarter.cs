@@ -366,7 +366,7 @@ public sealed class AreaBarter
     {
         ArgumentNullException.ThrowIfNull(wearable);
         if (!AreaInventoryHost.WearSlots(wearable).Contains(slot)) return EquipmentRefusal.WrongType;
-        if (_inventory.NpcWearerFacts?.Invoke(HolderMap(), Merchant.Entity) is not { } wearer) return null;
+        if (_inventory.NpcWearerNow(_session, HolderMap(), Merchant.Entity) is not { } wearer) return null;
         var worn = new Dictionary<EquipmentSlot, EquipmentItem>();
         var holder = _session.QueryNpcHolder(Merchant.Entity)?.Holder;
         foreach (var listed in (holder?.Items ?? []).Where(item => item.Facts.Worn && item.Facts.Kind.Type != SessionItemType.Gold))
