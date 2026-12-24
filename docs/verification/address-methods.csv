@@ -681,6 +681,7 @@ src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,HeroUseItemOnTile,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,InAttackReach,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,OpenDialog,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,PickUpObject,pending,
+src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,StartRunSegment,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,StepHeroWalk,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,UseObject,pending,
 src/Arcanum.Simulation/Ai/ExecutorKnockbackGoals.cs,StepKnockback,pending,
@@ -692,6 +693,7 @@ src/Arcanum.Simulation/Ai/ExecutorSceneryGoals.cs,SceneryFrame,pending,
 src/Arcanum.Simulation/Ai/ExecutorSceneryGoals.cs,StepScenery,pending,
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,CanAct,pending,
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,ClosedDoorOn,pending,
+src/Arcanum.Simulation/Ai/ExecutorTypes.cs,CountRunStep,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,DyingFinished,exempt,reference
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,RunsOf,pending,
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,ShownAnimation,pending,
@@ -828,6 +830,7 @@ src/Arcanum.World/AreaAiHost.cs,Cast,pending,
 src/Arcanum.World/AreaAiHost.cs,CastActionFrame,pending,
 src/Arcanum.World/AreaAiHost.cs,CatchUp,pending,
 src/Arcanum.World/AreaAiHost.cs,ChooseSkillUser,exempt,host
+src/Arcanum.World/AreaAiHost.cs,CountRunStep,exempt,host
 src/Arcanum.World/AreaAiHost.cs,DeadCritter,exempt,reference
 src/Arcanum.World/AreaAiHost.cs,DodgeRefused,exempt,host
 src/Arcanum.World/AreaAiHost.cs,DyingFinished,exempt,host
@@ -896,6 +899,7 @@ src/Arcanum.World/AreaAiHost.cs,PushBump,exempt,host
 src/Arcanum.World/AreaAiHost.cs,ReWield,exempt,host
 src/Arcanum.World/AreaAiHost.cs,ReleaseCast,pending,
 src/Arcanum.World/AreaAiHost.cs,RepairAttempt,exempt,host
+src/Arcanum.World/AreaAiHost.cs,RunChargePeriod,exempt,host
 src/Arcanum.World/AreaAiHost.cs,RunRoutine,pending,
 src/Arcanum.World/AreaAiHost.cs,RunUseScript,pending,
 src/Arcanum.World/AreaAiHost.cs,RunsOf,pending,

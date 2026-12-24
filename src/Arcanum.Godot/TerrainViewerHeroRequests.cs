@@ -48,11 +48,11 @@ public partial class TerrainViewerApp
         public void SetTurnedFacing(int octant, NeighborDirection from) { app._worldActor.TurnedFacing = (octant, from); app.PublishWorldSelection(); }
         public SimulationTime Now => app.WorldTime;
         public MovementGait StepGait => app.StepGait();
-        public void NoteGait(bool run, bool held) => app.SetWorldGait(run ? MovementGait.Run : MovementGait.Walk, held ? "stick" : "ground click", newMove: !held || !app._stickHeld);
+        public void NoteGait(bool run, bool held) => app.SetWorldGait(run ? MovementGait.Run : MovementGait.Walk, held ? "stick" : "ground click");
         public void NoteWalkGait(bool running)
         {
             var gait = running ? MovementGait.Run : MovementGait.Walk;
-            if (app._worldGait != gait) app.SetWorldGait(gait, "the walk's run flag", newMove: false);
+            if (app._worldGait != gait) app.SetWorldGait(gait, "the walk's run flag");
         }
 
         public RouteFollower? RouteOf(AreaGridSession grid) => app.WorldRoute(grid);
@@ -74,6 +74,8 @@ public partial class TerrainViewerApp
         public bool SpellGoal => app._spellGoal is not null;
         public bool StepUnpaid { get => app.HeroCombat.StepUnpaid; set => app.HeroCombat.StepUnpaid = value; }
         public bool ChargeReplanStep(CellCoord at, bool running) => app.HeroCombat.ChargeReplanStep(at, running);
+        public void StartRunSegment(int count) => app.HeroCombat.StartRunSegment(count);
+        public int RunSteps => app.HeroCombat.RunSteps;
         public HeroInputOptions Options() => new(app._alwaysRunOption, app._numLockRun, app._gameSettings.AutoAttack);
         public void Log(string line) => GD.Print(line);
 

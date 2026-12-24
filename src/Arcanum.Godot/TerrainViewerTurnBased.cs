@@ -128,7 +128,7 @@ public partial class TerrainViewerApp
         public void Charged(string what, int cost, AreaHeroCharge charge) { } // the status line and the log say it
         public void TurnBasedNotice(string text) => app._turnBasedNotice = text;
         public void CombatModeNotice(string text) => app._combatModeNotice = text;
-        public void OutOfFatigue() { app.SetWorldGait(MovementGait.Walk, "out of fatigue", newMove: false); app._combatModeNotice = "out of fatigue: walking"; }
+        public void OutOfFatigue() { app.SetWorldGait(MovementGait.Walk, "out of fatigue"); app._combatModeNotice = "out of fatigue: walking"; }
         public void ConcealmentLeft(GameSessionFailure? failure)
         {
             app._prowlNotice = failure is { } why ? $"prowl refused: {why}" : "prowling off (right click)";
