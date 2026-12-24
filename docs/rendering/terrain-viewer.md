@@ -2636,7 +2636,8 @@ project's, except as below.
   value and names why, where the original's setting keeps the new value, OP5), without one the setting changes alone;
   a quick load that brings a round turns it on and saves it. Fast Turn Based (ARC-COMBAT-5427) sets turn-based and the
   second setting `fast turn-based`, which acts at the next question, also in a running round: in its own turn the hero turns
-  in place at once (0x4B8040, 0x42C440); its step over several tiles is not built ([#5524](https://github.com/Simarglok/arcanum-steamwoven/issues/5524)). Space leaves the second
+  in place at once (0x4B8040, 0x42C440) and its walk covers the tiles at once, paid as steps, with no walk animation (0x42E9B0, ARC-COMBAT-5524): one jump of
+  at most 8 tiles that leaves the view behind in Original, on to the clicked tile with the view in Steamwoven ([rule modes](../world/rule-modes.md), `FastWalkIsOneJump`). NPCs still walk tile by tile ([#5628](https://github.com/Simarglok/arcanum-steamwoven/issues/5628)). Space leaves the second
   setting, so turn-based switched on again is fast again, as in the original. Auto Attack is the real-time attack repeat's setting
   (ARC-COMBAT-005). Floats and Float Speed are the floating text's level and step (ARC-UI-021). Always Run and the three
   volumes are the palette's settings (ARC-WORLD-020, ARC-UI-044).
