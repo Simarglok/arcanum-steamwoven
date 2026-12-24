@@ -1878,6 +1878,16 @@ With HD on, the right brass edge of the field with the merchant's words stands w
 | 1 | With HD on, open a merchant's barter window and look at the right edge of the field with the merchant's words. | The edge stands in the same place as the original's; both right corners are whole and the shadow beside the edge is soft. | open |
 | 2 | Press the doll button and the bag button under the round view (left). | The field does not change. | open |
 
+## ARC-UI-5480 — the grid's lines run straight through the empty slots of the doll (2026-12-24)
+
+With HD on, an empty slot of the doll shows the same grey silhouette as the original over the doll's own grid. Before, the slot's picture had grid lines of its own, a pixel or two off the doll's.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the inventory with some slots of the doll empty. | The grid's lines go through every empty slot without a step at its edge; the armour, shield and weapon slots show plain grey silhouettes. | open |
+| 2 | Take a worn item onto the cursor. | Its slot shows the silhouette over the grid. | open |
+| 3 | Open a body or steal from someone, then a merchant, and press both doll buttons. | The same on both sides, smaller on the other party's. | open |
+
 ## ARC-AI-5477 — a talk with an NPC hostile on sight (2026-12-24)
 
 Start a human, elf, half-elf, half-orc or half-ogre hero without the thieves' reputation (1001).
