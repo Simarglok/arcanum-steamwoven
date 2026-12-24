@@ -22,8 +22,8 @@ public sealed record AreaSchematicWindowFonts(AreaArtFontFace Name, AreaArtFontF
 /// buttons (hidden on the first and the last page), the eight discipline tabs (one radio group, the shown one pressed), the learned and found tabs, the
 /// record's art, name, discipline glyph and wrapped description, the two component slots (found or missing overlay, the item's picture fitted and shaded
 /// when the expertise lacks, the discipline glyph and the required number), the assemble button with its face art and the round view's lens over a copy of
-/// the game view. A control of 800 × 400 placed between the interface bars. Pointer: a press and a release on the same button act (sounds 3000 and
-/// 3001), a release in the lens closes the window, and the pointer over a part asks the text bar for its text. PROJECT: a button takes the pointer on
+/// the game view. A control of 800 × 400 placed between the interface bars. Pointer: the page arrows and the tabs act on the press, an arrow
+/// again at each repeat while held (ARC-UI-5598, ledger CHW29), Combine on the release over it (sounds 3000 and 3001); a release in the lens closes the window, and the pointer over a part asks the text bar for its text. PROJECT: a button takes the pointer on
 /// its art's rectangle, not its opaque pixels; the controller has no focus row here.
 /// </summary>
 public partial class AreaSchematicWindowView : Control
@@ -38,7 +38,10 @@ public partial class AreaSchematicWindowView : Control
     private AreaSchematicWindowFonts? _fonts;
     private AreaSchematicsView? _view;
     private AreaSchematicWindowTexts? _texts;
-    internal Hit? _hovered, _pressed;
+    internal Hit? _hovered;
+    // ARC-UI-5598: the arrows, the learned and found tabs and Combine are push buttons, the discipline tabs a radio group, the slots hover regions.
+    internal readonly AreaHeldPress<Hit> _press = new(hit => hit.Kind switch { Kind.Slot => AreaPressKind.None, Kind.Discipline => AreaPressKind.Radio, _ => AreaPressKind.Push });
+    private Vector2 _pointer;
     private bool _lensCut;
 
     public event Action<AreaSchematicTab>? TabRequested;
@@ -104,6 +107,7 @@ public partial class AreaSchematicWindowView : Control
         MouseFilter = MouseFilterEnum.Stop;
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
+        SetProcess(false);
         AreaArtTextDraw.Prepare(this);
         AddChild(_paper); AddChild(_recordInk); AddChild(_ruling);
         AddChild(_kitFaces);
@@ -149,7 +153,7 @@ public partial class AreaSchematicWindowView : Control
     {
         ArgumentNullException.ThrowIfNull(view);
         if (_fonts is null) throw new InvalidOperationException("ARC-UI-142: the schematic window art is not set");
-        if (!Visible) (_hovered, _pressed) = (null, null);
+        if (!Visible) { _hovered = null; _press.Drop(); }
         _view = view;
         Visible = true;
         Place();
@@ -163,7 +167,8 @@ public partial class AreaSchematicWindowView : Control
     public void CloseView()
     {
         if (_hovered is not null) HoverEntryRequested?.Invoke(null);
-        (_hovered, _pressed, _view) = (null, null, null);
+        (_hovered, _view) = (null, null);
+        _press.Drop();
         Visible = false;
     }
 
@@ -184,7 +189,7 @@ public partial class AreaSchematicWindowView : Control
     private int Frames(int art) => _art.TryGetValue(art, out var frames) ? frames.Length : 1;
 
     private int Frame(int art, Hit hit, bool selected = false) => selected ? AreaGameBarLayout.Frame(AreaBarButtonLook.Down, Math.Max(1, Frames(art)))
-        : AreaCharacterArtDraw.Frame(Frames(art), _pressed is not null, _pressed == hit, _hovered == hit);
+        : AreaCharacterArtDraw.Frame(Frames(art), _press.Held is not null, _press.Held == hit, _hovered == hit);
 
     /// <summary>ARC-UI-4331: the kit's face of a discipline tab reaches this many units to the left of the art's rectangle (the kit page's right edge is a dark half-pixel column that the rectangle alone leaves
     /// open); the face is made for that width (<c>tab_kit.py</c>, EXT_U), so the art's own 27 units stay where they are.</summary>
@@ -381,8 +386,8 @@ public partial class AreaSchematicWindowView : Control
         // ARC-UI-4836 (as ARC-UI-4794): the release never comes after the window loses the focus; the press goes, nothing is activated and no sound plays.
         if (what == NotificationWMWindowFocusOut)
         {
-            if (_pressed is null) return;
-            _pressed = null;
+            if (!_press.Down) return;
+            _press.Drop();
             QueueRedraw();
             return;
         }
@@ -392,11 +397,37 @@ public partial class AreaSchematicWindowView : Control
         QueueRedraw();
     }
 
+    /// <summary>ARC-UI-5598: the polled mouse of a held button (ledger CHW29), once a frame while it is down.</summary>
+    public override void _Process(double delta)
+    {
+        // A release that never reached the view must not leave an arrow turning pages.
+        if (!AreaHeldButton.Down) { _press.Drop(); QueueRedraw(); }
+        PollHeld((long)Time.GetTicksMsec());
+    }
+
+    internal void PollHeld(long now)
+    {
+        // A hidden view gets no release: nothing is held in it any more.
+        if (!IsVisibleInTree()) _press.Drop();
+        if (_press.Poll(HitAt(_pointer), now) is { } hit) PressOn(hit);
+        if (!_press.Down) SetProcess(false);
+    }
+
+    /// <summary>A press record on a button (ledger CHW29): the shown discipline's tab ignores it, everything else sounds; Combine acts on its release. An arrow hidden on the first or the last page is not under the pointer, so its hold goes on in silence.</summary>
+    private void PressOn(Hit hit)
+    {
+        if (hit.Kind == Kind.Discipline && hit.A == _view?.Discipline) return;
+        SoundRequested?.Invoke(AreaGameBarLayout.PressSound);
+        if (hit.Kind != Kind.Assemble) Act(hit);
+        QueueRedraw();
+    }
+
     public override void _GuiInput(InputEvent input)
     {
         switch (input)
         {
             case InputEventMouseMotion motion:
+                _pointer = motion.Position;
                 var over = HitAt(motion.Position);
                 if (over is { } hit && EntryOf(hit) is { } entry) HoverEntryRequested?.Invoke(entry);
                 else if (_hovered is not null) HoverEntryRequested?.Invoke(null);
@@ -405,21 +436,22 @@ public partial class AreaSchematicWindowView : Control
                 QueueRedraw();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
+                _pointer = button.Position;
                 var at = HitAt(button.Position);
                 _hovered = at;
                 if (button.Pressed)
                 {
-                    _pressed = at is { Kind: not Kind.Slot } ? at : null;
-                    if (_pressed is not null) SoundRequested?.Invoke(AreaGameBarLayout.PressSound);
+                    // As the world's held press: an event with no button down behind it has no repeats.
+                    SetProcess(AreaHeldButton.Down);
+                    if (_press.Press(at, (long)Time.GetTicksMsec()) is { } first) PressOn(first);
                 }
                 else
                 {
-                    var held = _pressed;
-                    _pressed = null;
-                    if (held is { } pressed && at == pressed)
+                    var held = _press.Held;
+                    if (_press.Release(at) is { } pressed)
                     {
                         SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound);
-                        Act(pressed);
+                        if (pressed.Kind == Kind.Assemble) Act(pressed);
                     }
                     else if (held is null && AreaSchematicWindowLayout.Inside(AreaSchematicWindowLayout.RoundView, button.Position.X, button.Position.Y))
                         CloseRequested?.Invoke();

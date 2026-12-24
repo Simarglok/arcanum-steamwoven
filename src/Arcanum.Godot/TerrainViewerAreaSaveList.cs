@@ -75,6 +75,7 @@ public partial class TerrainViewerApp
         if (_saveListPanel is null)
         {
             _saveListPanel = new AreaSaveListPanel(); AddChild(_saveListPanel);
+            _saveListPanel.HeldListPressRepeats = () => (_areaSession?.Rules ?? GameRules.For(_ruleMode)).Interface.HeldListPressRepeats;
             _saveListPanel.RowRequested += row => SaveListCommand(() => { _saveList!.Select(row); return AreaSaveCommand.Nothing; });
             _saveListPanel.RowActivated += row => SaveListCommand(() => _saveList!.Activate(row));
             _saveListPanel.ConfirmRequested += () => SaveListCommand(() => _saveList!.Confirm());
