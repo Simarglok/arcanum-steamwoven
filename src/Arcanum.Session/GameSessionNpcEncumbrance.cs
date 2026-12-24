@@ -95,13 +95,15 @@ public sealed partial class GameSessionOwner
                 state with { FatigueDamage = (int)Math.Min((long)state.FatigueDamage + drain, LifeLimits.MaxDamage) }, LifeEvents.None, 0, DeathAnimation.None), eventMap: at.Map);
             _passFirings?.Add(new(firing.Event, result));
         }
-        // The level now: the NPC's list in the seed against the carry weight its stored strength gives. A chain that ends for want of that reading is reported (ARC-MAGIC-1651), one that ends below level 4 is the rule.
+        // The level now: the NPC's list in the seed against the carry weight its stored strength (its saved sheet's when it has one) gives. A chain that ends for want of that reading is reported (ARC-MAGIC-1651), one that ends below level 4 is the rule.
         var reason = SessionNpcEncumbranceEndReason.NoStatsWorld;
         if (PassWorldAs<ISessionNpcStatsWorld>() is { } statsWorld)
         {
             reason = SessionNpcEncumbranceEndReason.NoStoredStats;
-            if (statsWorld.StoredStats(map, at.Code) is { Count: SessionCritterIndexedWrites.StatCount } stats)
+            if (statsWorld.StoredStats(map, at.Code) is { Count: SessionCritterIndexedWrites.StatCount } stored)
             {
+                // ARC-COMBAT-5590: a levelled follower carries by the strength of its saved sheet.
+                var stats = NpcStatsOverSheet(at.Code, stored);
                 reason = SessionNpcEncumbranceEndReason.LevelUnreadable;
                 if (QueryNpcCarry(map, target, stats, stats[0]) is { } carry)
                 {

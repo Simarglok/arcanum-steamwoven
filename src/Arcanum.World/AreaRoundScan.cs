@@ -69,7 +69,7 @@ public static class AreaRoundScan
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(removed);
         if (host.Build(entity).Combat is not { } built || host.Fields(entity) is not { } fields) return null;
-        var combat = session.WithNpcEffects(built); // ARC-MAGIC-027: the round's speed under the NPC's effects (Congeal Time, Hasten)
+        var combat = session.Levelled(built); // ARC-MAGIC-027, ARC-COMBAT-5590: the round's speed under the NPC's effects (Congeal Time, Hasten), over a levelled follower's saved sheet
         if (map is not null && map.TryGetRow(entity, out var row) && removed(row.Key)) return null;
         // ARC-MAGIC-5586: a created critter has no map row, so the session is asked; the resolver may hold it until its next sync.
         if (SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter

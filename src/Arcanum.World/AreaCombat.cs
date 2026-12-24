@@ -91,8 +91,8 @@ public sealed class AreaCombatHost : IAreaEventObjects
     public LifeFacts? Facts(int runtimeMap, string entity) =>
         (_session?.Invoke() is { } session ? Sector(session, Build(session, runtimeMap, entity).Combat)?.Facts : null) ?? Build(runtimeMap, entity).Combat?.Facts;
 
-    // ARC-WORLD-5002 (AQ3, AQ5): the build with the aptitude adjustment of the sector the NPC stands in now (the poison tick's normal resistance counts the worn armour's aptitude-bound part).
-    private static SessionCritterCombat? Sector(GameSessionOwner session, SessionCritterCombat? build) => build is null ? null : session.WithNpcSector(build);
+    // ARC-WORLD-5002 (AQ3, AQ5): the build with the aptitude adjustment of the sector the NPC stands in now (the poison tick's normal resistance counts the worn armour's aptitude-bound part), and a levelled follower's saved sheet (ARC-COMBAT-5590).
+    private static SessionCritterCombat? Sector(GameSessionOwner session, SessionCritterCombat? build) => build is null ? null : session.WithNpcSheet(build);
 
     /// <summary>ARC-DEV-076 (MIG3): <see cref="Facts(int, string)"/> by identity: the NPC's life facts wherever it stands (a companion on a
     /// map other than its home map answers as on its home map), or null without a record. ARC-SCRIPT-4145: they are read from the rows of the

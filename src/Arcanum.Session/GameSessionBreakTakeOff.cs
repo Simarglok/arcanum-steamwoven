@@ -111,8 +111,9 @@ public sealed partial class GameSessionOwner
         if (!_inventory.NpcWorn.ContainsKey(holder) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return;
         var slot = (EquipmentSlot)item.Facts.InventoryLocation;
         var noDrop = HolderItemNoDrop(seed, item);
-        // The insert check (0x466510) of the NPC's own pack: its whole load against its carry weight, then a free place.
-        var refused = noDrop || (wearer.Stored.Count > 0 && QueryNpcCarry(map, wearer.Target, wearer.Stored, wearer.Stored[0]) is { } carry && carry.Weight > carry.CarryWeight) ||
+        // The insert check (0x466510) of the NPC's own pack: its whole load against its carry weight (a levelled follower's by its saved sheet, ARC-COMBAT-5590), then a free place.
+        var stats = NpcStatsOverSheet(holder, wearer.Stored);
+        var refused = noDrop || (stats.Count > 0 && QueryNpcCarry(map, wearer.Target, stats, stats[0]) is { } carry && carry.Weight > carry.CarryWeight) ||
             HolderFreeSlotFor(holder, item with { Facts = item.Facts with { InventoryLocation = -1 } }, container: false) < 0;
         var triggers = Asked(StandingItemTriggers);
         if (!unwield || refused)

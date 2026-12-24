@@ -844,6 +844,20 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         Assert.AreEqual(0, pass.NpcEncumbranceEnds.Count, "a level below 4 ends the chain by the rule: nothing reported");
     }
 
+    /// <summary>ARC-COMBAT-5590: the timer reads the level by the strength of a levelled follower's saved sheet, not by the recruit's.</summary>
+    [TestMethod]
+    public void The_npcs_timer_reads_the_strength_its_scheme_bought()
+    {
+        var (owner, caster, target) = Carrying(3, [800]);
+        using var _ = owner;
+        caster.Apply(Run(StrengthMinusOne), 0, At(Rat, SpellTargetObject.Npc));
+        var sheet = new AdvancementSheet(CharacterRace.Human, false, [20, 8, 8, 8, 8, 8, 8, 8], 0, 0, 9, 0, [.. new int[12]], [.. new int[4]], [.. new int[16]], [.. new int[8]], 0, 0, 0, 0);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetAutoLevelScheme(owner.Version, SessionSchemeTarget.ForNpc(new(Rat, sheet, 0)), 5).Disposition);
+        owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, 60_000, ClockAdvanceReason.OrdinaryAdvance);
+        Assert.AreEqual(GameSessionFailure.None, owner.ProcessEvents(new RatWorld(target, RatStats(owner, 2))).Failure);
+        Assert.AreEqual(0, RatTimers(owner).Length, "800 of the 10000 the sheet's strength 20 carries is level 0, of the recruit's 1000 level 5");
+    }
+
     [TestMethod]
     public void A_world_without_the_stored_stats_lets_the_npcs_timer_end_after_one_drain()
     {
