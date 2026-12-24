@@ -40,6 +40,7 @@ public sealed class AreaTrapPrototypeFilesRealDataTests
                 Assert.IsNotNull(marker, $"file {file} reads");
                 Assert.AreEqual(Scenery, marker.Type);
                 Assert.IsFalse(AreaDataOwner.NamesNoArt(marker.CurrentArt), $"file {file} names art");
+                Assert.AreEqual(0x404C30u, marker.Flags, "the flags the line of fire charges 20 for (CreatedPieceCover5490Tests)");
                 Assert.AreNotEqual(before!.CurrentArt, marker.CurrentArt, "the basic number as a file is another scenery");
             }
         }

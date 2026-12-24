@@ -73,7 +73,7 @@ public sealed partial class GameSessionOwner
     private InventoryMutationResult CreateAmmoForHero(string entity, SessionItemKind kind, (int AmmoType, int Units) ammo, SessionInsertCheck insertCheck, SessionItemWeight weight)
     {
         var (revision, seeds, map, flagVersion) = (_revision, _inventory.SeedGeneration, _actor.Map, _flags.Version);
-        var into = HeroHeld().Where(item => item.Kind.Type == SessionItemType.Ammo && item.Kind.Prototype == kind.Prototype).Select(item => _inventory.Ammo[item.Entity]).Cast<SessionAmmoRecord?>().FirstOrDefault();
+        var into = HeroStackOfPrototype(kind.Prototype);
         var facts = InventoryDomain.MadeFacts(kind) with { Weight = weight.Weight, MagicWeight = weight.MagicWeight, AmmoType = ammo.AmmoType, Quantity = ammo.Units };
         var verdict = HeroInsertVerdict(insertCheck(new SessionInventoryItem(into?.Entity ?? entity, facts)), weight.Complexity,
             new((int)kind.Type, weight.Weight, weight.MagicWeight, weight.Complexity, ammo.Units), room: into is not null || NewItemRoom(entity, kind));
