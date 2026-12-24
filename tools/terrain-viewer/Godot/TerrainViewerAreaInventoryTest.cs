@@ -798,18 +798,18 @@ public partial class ViewerToolsApp
                     if (image is null || image.SavePng(path) != Error.Ok) throw new InvalidOperationException("ARC-UI-1884 capture not saved: " + path);
                     GD.Print($"ARC-UI-1884 quantity capture {name} {image.GetWidth()}x{image.GetHeight()}");
                 }
-                QuantityPaneReleased(QuantityPaneAction.Up, true); QuantityPaneReleased(QuantityPaneAction.Up, true);
+                QuantityPanePressed(QuantityPaneAction.Up); QuantityPanePressed(QuantityPaneAction.Up);
                 await Shot("pane");
                 _quantityPaneHiddenForCapture = true;
                 await Shot("row");
                 _quantityPaneHiddenForCapture = false;
-                QuantityPaneReleased(QuantityPaneAction.Down, true); QuantityPaneReleased(QuantityPaneAction.Down, true);
+                QuantityPanePressed(QuantityPaneAction.Down); QuantityPanePressed(QuantityPaneAction.Down);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
             var pressed = QuantityPanePressesForSelfTest;
-            QuantityPaneReleased(QuantityPaneAction.Up, true);
+            QuantityPanePressed(QuantityPaneAction.Up);
             Require(panel._bar == new QuantityBar(1, stack.Units) && QuantityPanePressesForSelfTest == pressed + 1, "the pane's up button adds one");
-            QuantityPaneReleased(QuantityPaneAction.Down, true);
+            QuantityPanePressed(QuantityPaneAction.Down);
             Require(panel._bar == new QuantityBar(0, stack.Units), "the pane's down button takes it back");
             GD.Print("ARC-UI-1884 native-smoke quantity-pane PASS");
             // ARC-UI-1818: the opt-in window-art part (ARC_AREA_WINDOW_ART=legacy|hd) for the pane's background and five buttons.

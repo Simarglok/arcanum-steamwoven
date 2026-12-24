@@ -1348,7 +1348,7 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   shows a gold pile's coins (×N) and the header the hero's gold and its four ammunition counts (arrows, bullets, charges, fuel; IW9).
   A junk pile's stacks ask the same way (ARC-UI-1328): the session moves the count and leaves the rest in the pile, which keeps its items and its dissolve rules (a window that shows it keeps it standing; closing it dissolves one item or none); a container's stacks asked since ARC-WORLD-101. NOT READY: the question in the barter window. **Art pane (ARC-UI-1884).** With the interface bars up and art 298 read, the question is the original's pane in the bottom strip
   instead of the diagnostic row ([QW3a](../research/ledger/ui-audio.md#quantity-window-arc-ui-029); `QuantityPaneRules`, `AreaQuantityPaneView`): the background art 298 over the message
-  window's place, the five buttons (All 299, up 805, down 804, Accept 33, Cancel 32; the bar's push buttons, which act on the release over them), the kind's icon at (269, 534) (an item art of
+  window's place, the five buttons (All 299, up 805, down 804, Accept 33, Cancel 32; the bar's push buttons, which sound on the press; up and down count on the press and at each repeat while held, ARC-UI-5598, the rest act on the release over them), the kind's icon at (269, 534) (an item art of
   place 2, `item_paper.mes`: gold, or the stack's ammunition type; none for a type the pane leaves unset) and the count in the roller font (art 25, black) at (404, 545), six
   cells without leading zeros. The diagnostic row stays focusable (keyboard and pad) but is neither drawn nor clicked while the pane shows; without the bars, or when the background, any of the five buttons or the count's font did not read, it is the question as before.
   The pane draws the Legacy art and, with the HD profile, the HD frames of the arts that have them; with the Generated profile the background and the three buttons 299, 33 and 32 are generated chrome ([S15](hd-interface-density.md#viewer-slice-s15-arc-ui-1818), ARC-UI-1818); the icon, the + and − buttons and the count stay pictures. The self-test takes 2 of 12 synthetic arrows by keypad and buttons, cancels with Escape, and drops 1 of the 2
@@ -2036,6 +2036,11 @@ look a plus, a minus and a tab act on the press (`AreaHeldPress`), and a held st
 than 250 ms have passed, while the pointer is over it; the release takes nothing. With no points or at a limit the refusal comes again at each
 repeat and nothing changes. A held degree or spell button takes one step in Steamwoven and steps back and forth under the Original rules
 (`HeldDegreeStepAlternates`). The diagnostic panel's buttons (keyboard and controller focus) act once for a press, as before.
+
+**Held buttons of the other windows (ARC-UI-5598, the same rule):** the schematic window's page arrows turn a page on the press and at each repeat up to
+the first or the last page; its tabs act on the press. The scroll arrows of the save, load and scheme lists step on the press and at each repeat, a held
+track pages (`AreaScrollTrackHold`), a scheme row is set on the press. Under the Original rules a held track turns back when a page has passed the pointer and
+a held row follows the wheel (`HeldListPressRepeats`).
 
 **Refusal messages (ARC-UI-078, ledger [CHW23](../research/ledger/character.md#character-sheet-original-look-arc-ui-075)):** in the original's
 look a refused + or − writes the original's `charedit.mes` text (17..39) to the message window (a message entry: sound 3004, hovers held back for 3 s),
