@@ -29,6 +29,9 @@ public sealed record AreaAiNpc(string Entity, AreaObjectRecord Row, CellCoord Or
     /// <summary>ARC-RENDER-5144: the pixel offset of its map data (object fields 3 and 4, slots 2 and 3; 0 without a value).</summary>
     public (int X, int Y) MapOffset => (Slot(2), Slot(3));
 
+    /// <summary>ARC-RENDER-5384: the facing its map data draws it in (the rotation of its current art, slot 0).</summary>
+    public NeighborDirection MapFacing => (NeighborDirection)AreaScenePlan.ArtRotation(unchecked((uint)(Row.EffectiveFields.FirstOrDefault(f => f.Slot == 0 && f.Presence == AreaPresence.Value)?.Number ?? 0)));
+
     private int Slot(int slot) => Row.EffectiveFields.FirstOrDefault(f => f.Slot == slot && f.Presence == AreaPresence.Value)?.Number is { } n && n is >= int.MinValue and <= int.MaxValue ? (int)n : 0;
 }
 
@@ -249,6 +252,10 @@ public interface IAreaAiFollowers
     /// <summary>ARC-DEV-105 (MIG9 S5): moves the companion onto the world cell <paramref name="cell"/> at once (the follower catch-up, 0x4AD4D0);
     /// false when it is not here or its walk refuses the cell. A follower source without the move refuses it.</summary>
     bool Jump(string entity, CellCoord cell) => false;
+    /// <summary>ARC-RENDER-5384: writes the companion's pixel offset 0, 0 (<see cref="IAiGoalWorld.CentreOnTile"/>).</summary>
+    void Centre(string entity) { }
+    /// <summary>ARC-RENDER-5384: the companion's pixel offset and facing, for the planner's forced first step; null for one that is not here.</summary>
+    ((int X, int Y) Offset, NeighborDirection Facing)? Stance(string entity) => null;
 }
 
 /// <summary>
@@ -521,8 +528,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
                 Trace(npc.Entity).Step = $"place {place.World.X},{place.World.Y} not restored";
                 continue;
             }
-            // ARC-RENDER-5144: the recorded place has no pixel offset. One off the map data's cell is taken as walked or placed there (0, 0; a push that kept the offset is not told apart, #5384); on that cell the NPC is taken as only turned.
-            Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, place.World, place.Facing, npc.MapOffset, keepOffset: place.World == npc.Origin);
+            // ARC-RENDER-5384: the pixel offset recorded with the place. A place without one (a save from before schema 113) off the map data's cell is taken as walked or placed there (0, 0), on that cell as only turned.
+            Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, place.World, place.Facing, npc.MapOffset, keepOffset: place.World == npc.Origin, rest: place.Offset);
         }
     }
 
@@ -540,8 +547,30 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private void RecordPlace(string id)
     {
         if (Movers.Of(id) is not { } mover) return;
-        var result = _session.RecordNpcPlace(_session.Version, new SessionMapId(_scene.RuntimeMap), id, mover.Cell, mover.Facing);
+        var result = _session.RecordNpcPlace(_session.Version, new SessionMapId(_scene.RuntimeMap), id, mover.Cell, mover.Facing,
+            mover.MapOffset != (0, 0) || mover.Rest != (0, 0) ? mover.Rest : null);
         if (result.Failure != GameSessionFailure.None) Trace(id).Step = $"place not recorded: {result.Failure}";
+    }
+
+    // ARC-RENDER-5144, ARC-RENDER-5384: the slides done; a walk's end that dropped a pixel offset is recorded.
+    private void SettleMovers()
+    {
+        foreach (var id in Movers.Settle(_nowMs, WalksOn)) RecordPlace(id);
+    }
+
+    /// <inheritdoc />
+    public void CentreOnTile(string id)
+    {
+        if (_followers.ContainsKey(id)) _scene.Followers?.Centre(id);
+        else if (_npcs.TryGetValue(id, out var npc) && Movers.Centre(id, npc.Row.Key, npc.Origin, npc.MapFacing, npc.MapOffset)) RecordPlace(id);
+    }
+
+    // The pixel offset and the facing the planner of goals 3, 4 and 68 reads (0x426560); null for a critter on its tile's centre and for the hero.
+    private NeighborDirection? OffCentreFacing(string id)
+    {
+        if (_followers.ContainsKey(id)) return _scene.Followers?.Stance(id) is { } stance && stance.Offset != (0, 0) ? stance.Facing : null;
+        if (!_npcs.TryGetValue(id, out var npc)) return null;
+        return Movers.Of(id) is { } mover ? mover.Rest != (0, 0) ? mover.Facing : null : npc.MapOffset != (0, 0) ? npc.MapFacing : null;
     }
 
     public AreaAiScene Scene => _scene;
@@ -747,7 +776,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         _nowMs = Math.Max(_nowMs, nowMs);
         ClaimSessionEnds();
         DrainFleeInterrupts();
-        Movers.Settle(_nowMs, WalksOn);
+        SettleMovers();
         ObserveLeaves();
         ObserveRound();
         GoalStepClosed();
@@ -795,7 +824,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (AiExecutorRules.IsSceneryRunGoal(end.Run.Bottom.Goal) || AiExecutorRules.IsOverlayRunGoal(end.Run.Bottom.Goal)) return;
         // ARC-DEV-146: the hero's walk (goal 3 or 4 of the owner pc) and turn (53) have the hero host's end nodes (the route stops, the facing snaps); the hero has no other run on the table yet.
         if (end.Run.Owner == Pc) { if (AreaHeroRunsHost.IsHeroRun(end.Run)) HeroEnds?.Invoke(end); return; }
-        if (end.Kind != GoalEndKind.Reset) EndDroppedRun(end.Run);
+        if (end.Kind != GoalEndKind.Reset) EndDroppedRun(end.Run, end.Kind == GoalEndKind.Killed);
         // ARC-COMBAT-3979: a reset runs no end node; the frame a cut fidget showed is not left standing.
         else if (end.Run.Bottom.Goal == GoalType.Fidget && _arts.TryGetValue(end.Run.Owner, out var cut) && cut.Animation == TimedFidgetRules.StandAnimation && _arts.Remove(end.Run.Owner)) ArtRevision++;
     }
@@ -814,7 +843,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         ArgumentNullException.ThrowIfNull(run);
         _nowMs = Math.Max(_nowMs, clocks.WorldMs);
         ClaimSessionEnds();
-        Movers.Settle(_nowMs, WalksOn);
+        SettleMovers();
         ObserveLeaves();
         ObserveRound();
         if (Ended(run.Handle)) return SessionGoalStepAnswer.End;
@@ -853,7 +882,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // The stepper's end hooks (IGoalStepHooks), this host's: the end nodes of a dropped run, the queued casts an end step leaves, the fidget after a done run.
     private sealed class StepHooks(AreaAiHost host) : IGoalStepHooks
     {
-        public void EndDropped(GoalRun run) => host.EndDroppedRun(run);
+        public void EndDropped(GoalRun run) => host.EndDroppedRun(run, killed: true);
 
         // ARC-WORLD-104: the end step runs the end node of every goal (QC5); a queued goal 26's (0x42B090) frees nothing (MG43).
         public void EndStepped(GoalRun run) => host.FreeQueuedCasts(run);
@@ -2035,11 +2064,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // 82 dropped before its attempt goal has only the animation reset as its end node (0x42B090), which frees nothing, so its magic run
     // would keep its slot, never begun, as MG43's queued cast does; as there (owner decision 2026-10-28, both modes) the NPC's run that
     // still waits for its BEGIN is freed, unpaid.
-    private void EndDroppedRun(GoalRun run)
+    private void EndDroppedRun(GoalRun run, bool killed = false)
     {
         // ARC-RENDER-038: a dropped run's attack animation is not drawn on.
         _attackPlays.Remove(run.Owner);
-        AiExecutorRules.EndRun(run, this);
+        AiExecutorRules.EndRun(run, this, killed || (run.Flags & GoalRunFlags.Killed) != 0);
         FreeUnbegunCasts(run, queuedOnly: false);
     }
 
@@ -2254,6 +2283,27 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (goal is not { } to) return null;
         if (touch) TouchPath(from, to);
         var passes = asksPassing && PlansPastCritters(id, request.Scripted);
+        if (request.FacingFirst && OffCentreFacing(id) is { } facing) return PlanFacingFirst(id, request, from, to, facing, passes);
+        return PlanFrom(id, request, from, to, passes, asksPassing);
+    }
+
+    /// <summary>
+    /// ARC-RENDER-5384 (0x426560, ledger WO6): the planner of goals 3, 4 and 68 for a walker off its tile's centre. The first step is the tile along its facing and the route is searched from there; a tile that does not let
+    /// it pass refuses the plan, and so does the goal's own tile there. The original counts the route without the forced step, so the last step falls off and the goal plans again one tile short, from the tile's centre.
+    /// </summary>
+    [OriginalFunction(0x426560, OriginalFunctionScope.Partial)]
+    private AiPath? PlanFacingFirst(string id, AiPathRequest request, CellCoord from, CellCoord to, NeighborDirection facing, bool passes)
+    {
+        var ahead = RoutePlanner.Neighbor(from, facing);
+        if (ahead == to || !OnMap(ahead) || RouteSource(id, request, passes).Assess(ToChart(from), facing) != RouteStepVerdict.Open) return null;
+        return PlanFrom(id, request, ahead, to, passes, asksPassing: true) is { Steps: { IsDefaultOrEmpty: false } steps } path ? path with { Steps = [ahead, .. steps[..^1]] } : null;
+    }
+
+    private AreaRouteSource RouteSource(string id, AiPathRequest request, bool passes) =>
+        new(Steps, _scene.Chart, OccupancyOnce(id, request.Target), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord, knownTraps: () => KnownTrapCells(id));
+
+    private AiPath? PlanFrom(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, bool asksPassing)
+    {
         var path = PlanRoute(id, request, from, to, passes);
         // ARC-SCRIPT-4144 (Steamwoven): a walk with no way around the living critters is planned past them, as the original plans it.
         if (path is null && !passes && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id)) path = PlanRoute(id, request, from, to, passes: true);
@@ -2262,7 +2312,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     private AiPath? PlanRoute(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes)
     {
-        var source = new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, request.Target), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord, knownTraps: () => KnownTrapCells(id));
+        var source = RouteSource(id, request, passes);
         RoutePlan plan;
         switch (request.Kind)
         {
@@ -2580,6 +2630,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public void PushBump(string id, int maximum, string? credit = null)
     {
         if (id == Pc) { PushHeroBump(maximum, credit); return; }
+        // ARC-RENDER-5384 (0x42FA50, WO9): a blocked push puts the object back on the tile it left with its pixel offsets 0, 0.
+        CentreOnTile(id);
         if (Build(id) is not { } build || Status(id) is not { } status || LifeState(id) is not { } state) return;
         var normal = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
         var fatigue = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
@@ -2724,7 +2776,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var ms = (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
         // ARC-MAGIC-5460: a follower's step StepBlocked let onto a new piece (Original) is given to its walk as it is, since a goal it plans itself onto a piece is refused.
         if (_followers.ContainsKey(id)) { if (_scene.Followers!.Step(id, next, running, sneaking, passesCritters || PieceOnStep(from, next))) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
-        else { Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset, frameMs: timing?.FrameMs(gait) ?? 0); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
+        else { ms = Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset, frameMs: timing?.FrameMs(gait) ?? 0); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
         return ms;
     }
@@ -2740,6 +2792,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         if (id == Pc) return 1;
         ShowArt(id, 0, 0);
+        CentreOnTile(id);
         _session.EndNpcConcealmentForUnconceal(_session.Version, id);
         return 1;
     }

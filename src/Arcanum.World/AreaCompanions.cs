@@ -246,6 +246,25 @@ public sealed class AreaCompanion
     public bool AiSneaking { get; internal set; }
     /// <summary>ARC-RENDER-2564 (0x42EDC0): the concealment flag is set and the follow decision's run is not permitted (prowling training below master: it walks), set at each <see cref="AreaCompanionGroup.Drive"/>.</summary>
     public bool RunRefused { get; internal set; }
+    /// <summary>ARC-RENDER-5384: the pixel offset of its map data (object fields 3 and 4), which its T0 body is drawn at.</summary>
+    public (int X, int Y) MapOffset => _mapOffset ??= new AreaAiNpc(Entity, Speaker.Row, default).MapOffset;
+    private (int X, int Y)? _mapOffset;
+    /// <summary>ARC-RENDER-5384: the pixel offset it stands at now (the same fields every critter has): the map data's until its first walk turns or ends, an action's end node zeroes it or it is moved at once.
+    /// Unlike an NPC the AI walks it is carried whole over the straight steps (its grid walks from centre to centre).</summary>
+    public (int X, int Y) Rest { get; internal set; }
+    private NeighborDirection? _walking;
+
+    internal void Centre() { Rest = (0, 0); _walking = null; }
+
+    // After each advance: a walk that changed its direction or came to rest drops the offset (WO3, WO4).
+    internal void ObserveWalk()
+    {
+        if (Rest == (0, 0)) return;
+        var state = Grid.State;
+        if (state.Phase == MovementPhase.Settled) { if (_walking is not null) Centre(); }
+        else if (_walking is { } before && before != state.Facing) Centre();
+        else _walking = state.Facing;
+    }
 }
 
 /// <summary>
@@ -356,6 +375,8 @@ public sealed class AreaCompanionGroup
             var source = new AreaRouteSource(steps, chart, Planning, Passages, crittersPass: Passes, dead: key => group!.Dead?.Invoke(key) == true,
                 knownTraps: () => group!.KnownTraps?.Invoke());
             var companion = new AreaCompanion(template, grid, new CompanionFollower(source, segmentEndCritterCheck: () => group!._segmentEndCritter));
+            // ARC-RENDER-5384: the offset recorded for it; one without a record (never moved, or a save from before schema 113) has its map data's.
+            companion.Rest = session.QueryNpcOffset(entity) ?? companion.MapOffset;
             // ARC-RENDER-2564 (0x42EDC0): a concealed follower below prowling expert steps the stealth walk (a run wanted ignored), one below master never runs; the flags come from the AI host's step or, for a companion it does not hold, from the group's drive.
             grid.Gait = () => companion.AiSneaking ? MovementGait.Sneak : companion.LastUpdate.Action == FollowAction.Run && !companion.RunRefused ? MovementGait.Run : MovementGait.Walk;
             // ARC-MAGIC-1189 (ledger TT10, SP2): the walk check before each of its steps (0x427110): a trap the companion spots on the next tile refuses the step.
@@ -484,6 +505,7 @@ public sealed class AreaCompanionGroup
         var grid = companion.Grid;
         companion.Follow.Interrupt(grid.State.Time);
         companion.Grid = Rebuilt(grid, grid.State.Time, cell, grid.State.Facing);
+        companion.Centre();
         companion.Jumps++;
         return true;
     }
@@ -617,6 +639,7 @@ public sealed class AreaCompanionGroup
             {
                 if (!Admitted(_steps, _chart, jump)) continue;
                 companion.Grid = Rebuilt(grid, frontier, jump, grid.State.Facing);
+                companion.Centre();
                 companion.Jumps++;
                 continue;
             }
@@ -626,6 +649,7 @@ public sealed class AreaCompanionGroup
                 if (advance.Movement.Status != MovementStatus.Completed)
                     throw new InvalidOperationException($"GRID_COMPANION_{advance.Movement.Status}_{advance.Movement.Failure?.Kind}");
                 advances.Add((companion, advance));
+                companion.ObserveWalk();
                 return advance.Movement;
             });
             if (!drive.Completed) throw new InvalidOperationException("GRID_COMPANION_" + drive.FailureCode);
@@ -690,8 +714,13 @@ public sealed class AreaCompanionGroup
     private IReadOnlyList<MapChangeEdit> Stay(AreaCompanion companion)
     {
         var state = companion.Grid.State; var world = _chart.ToWorld(state.CommittedCell);
-        return AreaCompanionPlacement.Edits(companion.Template, _map, new(checked((int)world.X), checked((int)world.Y)), state.Facing);
+        var edits = AreaCompanionPlacement.Edits(companion.Template, _map, new(checked((int)world.X), checked((int)world.Y)), state.Facing);
+        return companion.MapOffset == (0, 0) ? edits : [.. edits, OffsetEdit(companion.Template, _map, companion.Rest)];
     }
+
+    // ARC-RENDER-5384: the pixel offset of a companion whose map data sets one, one record wherever it stands (on its home map; a created critter's on the map it is on).
+    private static MapChangeEdit OffsetEdit(AreaCompanionTemplate template, SessionMapId map, (int X, int Y) offset) =>
+        new(template.Created ? map : template.Home, SessionNpcOffset.Key(template.Entity), SessionNpcOffset.Fits(offset) ? SessionNpcOffset.Encode(offset) : null);
 
     /// <summary>
     /// ARC-WORLD-017 (research C15, C16, V4): the session changes of the PC leaving this map for
@@ -744,6 +773,13 @@ public sealed class AreaCompanionGroup
         NeighborDirection facing)
     {
         ArgumentNullException.ThrowIfNull(template);
+        var edits = ArrivePlace(template, from, destination, arrival, facing);
+        // ARC-RENDER-5384 (0x4D39A0, WO4): the relocation writes the pixel offsets 0, 0.
+        return new AreaAiNpc(template.Entity, template.Speaker.Row, default).MapOffset == (0, 0) ? edits : [.. edits, OffsetEdit(template, destination, (0, 0))];
+    }
+
+    private static IReadOnlyList<MapChangeEdit> ArrivePlace(AreaCompanionTemplate template, SessionMapId from, SessionMapId destination, CellCoord arrival, NeighborDirection facing)
+    {
         if (from == destination) return AreaCompanionPlacement.Edits(template, destination, arrival, facing);
         // ARC-MAGIC-050: a created critter moves whole with the session's change of place (the session records it on the destination); no away change names its home.
         if (template.Created)
@@ -834,15 +870,34 @@ public sealed class AreaCompanionGroup
         {
             var pose = PoseOf(companion);
             var step = AreaCritterLights.StepOffset(companion.Grid.State.Anchor.U, companion.Grid.State.Anchor.V, companion.Grid.State.CommittedCell);
-            foreach (var command in companion.Template.Commands)
+            var (dropX, dropY) = (companion.Rest.X - companion.MapOffset.X, companion.Rest.Y - companion.MapOffset.Y);
+            foreach (var body in companion.Template.Commands)
+            {
+                // ARC-RENDER-5384: as an NPC the AI walked (AreaAiMovers.Commands): the visual still carries the map data's offset, and the body ranks by the one it has.
+                var command = body;
+                if ((dropX, dropY) != (0, 0))
+                {
+                    var (first, second) = AreaScenePlan.SameCellRanks(companion.Rest.X, companion.Rest.Y);
+                    command = body with { FirstRank = first, SecondRank = second };
+                }
                 moved.Add(command with
                 {
                     Destination = new TerrainRect(checked(command.Destination.X + pose.ShiftX), checked(command.Destination.Y + pose.ShiftY), command.Destination.Width, command.Destination.Height),
                     MapX = checked((int)pose.CellX), MapY = checked((int)pose.CellY),
-                    StepOffsetX = step.X, StepOffsetY = step.Y,
+                    StepOffsetX = step.X + dropX, StepOffsetY = step.Y + dropY,
                 });
+            }
         }
         return moved.AsReadOnly();
+    }
+
+    /// <summary>ARC-AI-1605, ARC-RENDER-5384: a companion's pixel offset from its committed cell's centre: the rest of the step it is walking and the offset it carries.</summary>
+    public static (int X, int Y) OffsetOf(AreaCompanion companion)
+    {
+        ArgumentNullException.ThrowIfNull(companion);
+        var state = companion.Grid.State;
+        var step = AreaCritterLights.StepOffset(state.Anchor.U, state.Anchor.V, state.CommittedCell);
+        return (step.X + companion.Rest.X, step.Y + companion.Rest.Y);
     }
 
     /// <summary>ARC-DEV-353: where each companion of this group stands (its committed world cell and the projected shift of its continuous
@@ -869,7 +924,7 @@ public sealed class AreaCompanionGroup
         double du = GridActorMath.Seconds(state.Anchor.U) - companion.Origin.X, dv = GridActorMath.Seconds(state.Anchor.V) - companion.Origin.Y;
         int px = (int)Math.Round(40 * (dv - du), MidpointRounding.AwayFromZero), py = (int)Math.Round(20 * (du + dv), MidpointRounding.AwayFromZero);
         var world = _chart.ToWorld(state.CommittedCell);
-        return new AreaCritterPose(companion.Key, world.X, world.Y, px, py);
+        return new AreaCritterPose(companion.Key, world.X, world.Y, px + companion.Rest.X - companion.MapOffset.X, py + companion.Rest.Y - companion.MapOffset.Y);
     }
 
     /// <summary>

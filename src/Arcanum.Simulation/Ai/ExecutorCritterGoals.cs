@@ -270,6 +270,17 @@ public static partial class AiExecutorRules
         }
     }
 
+    /// <summary>
+    /// ARC-RENDER-5384 (ledger WO4, WO7): whether the goal's end node writes the critter's pixel offsets 0, 0: the goals of the stand-art end node 0x42B090, the stun's 0x42B250 and the throw's 0x42B440 (the unconceal
+    /// goal's 0x42AFB0 is the host's <see cref="IAiGoalWorld.Unconceal"/>). Talk, item use, pickup, follow, flee, rotate, knock-down, dying and the attempt walks have no such write.
+    /// </summary>
+    [OriginalFunction(0x42B250, OriginalFunctionScope.Partial)]
+    [OriginalFunction(0x42B440, OriginalFunctionScope.Partial)]
+    public static bool CentresAtEnd(GoalType goal) => goal is GoalType.Animate or GoalType.Fidget or GoalType.MoveToTile or GoalType.RunToTile or GoalType.MoveNearTile or GoalType.MoveNear
+        or GoalType.Attack or GoalType.AttemptAttack or GoalType.Kill or GoalType.CastSpell or GoalType.UseSkill or GoalType.AttemptSkill or GoalType.AnimateReverse or GoalType.MoveAway
+        or GoalType.RunNearTile or GoalType.RunNear or GoalType.GetUp or GoalType.AttemptPickLocks or GoalType.PleaseMove or GoalType.CombatApproach or GoalType.CastSpellWithAnimation
+        or GoalType.AttemptPickpocket or GoalType.AnimateStunned or GoalType.ThrowItem;
+
     // The end nodes of the critter-state goals (the stun 0x42B250, the get-up 0x42B090): the art goes back to standing (5 when concealed) and the stun's bit is cleared. The knock-down and dying have none.
     // A killed run (GS21) skips the original's stun end node and is left to the AI tick's cleanup of an orphaned bit (GT35); Steamwoven has no such tick, so the bit is cleared by every end.
     private static void CritterEndNode(string owner, GoalFrame frame, IAiGoalWorld world)
