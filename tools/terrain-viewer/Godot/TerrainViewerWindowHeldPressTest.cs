@@ -218,6 +218,47 @@ public static partial class TerrainViewerSelfTest
                 foreach (var _ in Enumerable.Range(0, maximum)) poll(Due());
                 Button(view, up, false);
             }
+            // A thumb drag alone ends with the focus, a release that never came and, in the save list, an open question; so does a held arrow.
+            Vector2 Thumb(AreaSheetScrollBar bar) => new(bar.X + bar.Width / 2, bar.ThumbTop + 3);
+            foreach (var (view, bar) in new (Control, Func<AreaSheetScrollBar>)[] { (save, () => save._bar!), (schemes, () => schemes._bar!) })
+            {
+                Button(view, Thumb(bar()), true);
+                Require(bar().Dragging, "a press on the thumb starts a drag");
+                view._Notification(FocusOut);
+                Require(!bar().Dragging, "the focus-out ends the thumb drag");
+                Button(view, Thumb(bar()), true);
+                AreaHeldButton.DownForSelfTest = false;
+                try { view._Process(0); } finally { AreaHeldButton.DownForSelfTest = null; }
+                Require(!bar().Dragging, "a button that is up ends the thumb drag");
+            }
+            void ShowSaves(bool blocked) => save.Render(AreaSaveListMode.Load, [.. Enumerable.Range(0, 40).Select(row => "save " + row)], -1, null, blocked);
+            Button(save, In(save._bar!.DownArrow), true);
+            ShowSaves(blocked: true);
+            save.PollHeld(Due());
+            ShowSaves(blocked: false);
+            save.PollHeld(Due());
+            Require(save._top == 1, "an open question ends the hold");
+            Button(save, In(save._bar!.UpArrow), true); Button(save, In(save._bar!.UpArrow), false);
+
+            // A thumb drag that strays onto a row or a button: Steamwoven presses nothing, the original presses it at the next repeat.
+            var strayRow = new Vector2(AreaCharacterSheetSchemesLayout.Row(4).X + 3, AreaCharacterSheetSchemesLayout.Row(4).Y + 3);
+            var (_, strayX, strayY) = AreaSaveListArtLayout.Button(AreaSaveListArtButton.Confirm);
+            foreach (var mode in new[] { false, true })
+            {
+                original = mode;
+                acted = 0; chosen.Clear();
+                Button(schemes, Thumb(schemes._bar!), true); Move(schemes, strayRow); schemes.PollHeld(Due()); Button(schemes, strayRow, false);
+                Button(save, Thumb(save._bar!), true); Move(save, In((strayX, strayY))); save.PollHeld(Due()); Button(save, In((strayX, strayY)), false);
+                Require(chosen.Count == (mode ? 1 : 0) && acted == (mode ? 1 : 0), $"a thumb drag strayed onto a row and a button, Original={mode}: {chosen.Count} {acted}");
+                foreach (var (view, bar, poll) in new (Control, Func<AreaSheetScrollBar>, Action<long>)[] { (save, () => save._bar!, save.PollHeld), (schemes, () => schemes._bar!, schemes.PollHeld) })
+                {
+                    Button(view, In(bar().UpArrow), true);
+                    foreach (var _ in Enumerable.Range(0, 45)) poll(Due());
+                    Button(view, In(bar().UpArrow), false);
+                }
+            }
+            (original, acted) = (false, 0);
+            chosen.Clear();
             Require(picked.Count == 0 && acted == 0 && chosen.Count == 0, "the bars chose no row and pressed no button");
 
             // The save window's own buttons and rows are as before: a row on its press, a button on its release.

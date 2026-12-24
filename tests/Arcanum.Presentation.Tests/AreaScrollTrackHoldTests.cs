@@ -39,6 +39,19 @@ public sealed class AreaScrollTrackHoldTests
     }
 
     [TestMethod]
+    public void AStoppedTrackStaysStoppedUntilTheReleaseButItsThumbIsGrabbed()
+    {
+        var bar = Bar(44);
+        var hold = new AreaScrollTrackHold();
+        var y = Between(44, 5, 10);
+        for (var k = 0; k < 3; k++) hold.Record(bar, X, y, first: k == 0, turnsBack: false);
+        Assert.IsTrue(hold.Record(bar, X, 280, first: false, turnsBack: false));
+        Assert.AreEqual(10, bar.Value, "below the thumb again: still stopped");
+        Assert.IsTrue(hold.Record(bar, X, bar.ThumbTop + 3, first: false, turnsBack: false));
+        Assert.IsTrue(bar.Dragging);
+    }
+
+    [TestMethod]
     public void AThumbThatReachesThePointerIsGrabbedInBothModes()
     {
         foreach (var turnsBack in new[] { false, true })

@@ -197,25 +197,26 @@ public partial class AreaCharacterSheetSchemesView : Control
     {
         // A hidden view gets no release: nothing is held in it any more.
         if (!IsVisibleInTree()) LetGo();
-        var held = _press.Held;
-        var hit = _press.Poll(HitAt(_pointer), now, out var recorded);
-        if (recorded) Record(hit, first: false, again: hit is not null && hit == held);
+        // Steamwoven sets a scheme on the press alone: no repeat, and no thumb or track hold that strays onto a row, presses one.
+        var at = HitAt(_pointer);
+        if (at is { Row: >= 0 } && HeldListPressRepeats?.Invoke() != true) at = null;
+        var hit = _press.Poll(at, now, out var recorded);
+        if (recorded) Record(hit, first: false);
         if (!_press.Down) SetProcess(false);
     }
 
-    /// <summary>A press record: on an arrow a step with its sound, on a row its scheme (silent); the bar reads the record too, whatever is held. <paramref name="again"/>: the button was pressed in this hold already.</summary>
-    private void Record(Hit? hit, bool first, bool again)
+    /// <summary>A press record: on an arrow a step with its sound, on a row its scheme (silent); the bar reads the record too, whatever is held.</summary>
+    private void Record(Hit? hit, bool first)
     {
-        var repeats = HeldListPressRepeats?.Invoke() == true;
         if (hit is { Row: < 0 } arrow)
         {
             SoundRequested?.Invoke(AreaCharacterSheetSchemesLayout.ArrowPressSound);
             _bar?.PressArrow(arrow.Arrow == AreaSheetScrollBar.Part.Up);
         }
-        else if (hit is { } row && (!again || repeats) && _view is { } view && AreaCharacterSheetSchemesLayout.EntryAt(view, _scroll, row.Row) is { } entry) SchemeChosen?.Invoke(entry.Number);
+        else if (hit is { } row && _view is { } view && AreaCharacterSheetSchemesLayout.EntryAt(view, _scroll, row.Row) is { } entry) SchemeChosen?.Invoke(entry.Number);
         if (_bar is { } bar && !bar.Dragging)
         {
-            _track.Record(bar, (int)_pointer.X, (int)_pointer.Y, first, repeats);
+            _track.Record(bar, (int)_pointer.X, (int)_pointer.Y, first, HeldListPressRepeats?.Invoke() == true);
             _dragOffset = 0;
         }
         QueueRedraw();
@@ -263,7 +264,7 @@ public partial class AreaCharacterSheetSchemesView : Control
         {
             // As the world's held press: an event with no button down behind it has no repeats.
             SetProcess(AreaHeldButton.Down);
-            Record(_press.Press(at, (long)Time.GetTicksMsec()), first: true, again: false);
+            Record(_press.Press(at, (long)Time.GetTicksMsec()), first: true);
             return;
         }
         if (_press.Release(at) is { Row: < 0 }) SoundRequested?.Invoke(AreaCharacterSheetSchemesLayout.ArrowReleaseSound);

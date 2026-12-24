@@ -9,6 +9,7 @@ namespace Arcanum.Presentation;
 public sealed class AreaScrollTrackHold
 {
     private int _direction;
+    private bool _passed;
 
     /// <summary>A press record at (<paramref name="x"/>, <paramref name="y"/>): <paramref name="first"/> the press itself, else a repeat. <paramref name="turnsBack"/>: a held track pages back when a page passed the pointer (the Original rules).
     /// True when the point is on the thumb or the track.</summary>
@@ -16,13 +17,14 @@ public sealed class AreaScrollTrackHold
     public bool Record(AreaSheetScrollBar bar, int x, int y, bool first, bool turnsBack)
     {
         ArgumentNullException.ThrowIfNull(bar);
-        if (first) _direction = 0;
+        if (first) (_direction, _passed) = (0, false);
         if (bar.Dragging) return true;
         var part = bar.PartAt(x, y);
         if (part == AreaSheetScrollBar.Part.Thumb) { bar.BeginDrag(y); return true; }
         if (part is not (AreaSheetScrollBar.Part.AboveThumb or AreaSheetScrollBar.Part.BelowThumb)) return false;
         var direction = part == AreaSheetScrollBar.Part.AboveThumb ? -1 : 1;
-        if (_direction == -direction && !turnsBack) return true;
+        _passed |= _direction == -direction;
+        if (_passed && !turnsBack) return true;
         _direction = direction;
         bar.PressTrack(above: direction < 0);
         return true;
