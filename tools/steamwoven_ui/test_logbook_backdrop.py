@@ -65,7 +65,8 @@ class LogbookBackdropTests(unittest.TestCase):
         self.assertEqual(out[600, 1000, 3], 0)
 
     def test_clean_frame_covers_the_stray_line_with_the_cloth_beside_it(self):
-        frame = np.full((4, 20, 4), 60.0)
+        frame = np.full((40, 20, 4), 60.0)
+        frame[-6:, :10] = 90
         frame[:, :b.FRAME_STRAY] = 200
         self.assertTrue((b.clean_frame(frame) == 60).all())
 

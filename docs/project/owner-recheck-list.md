@@ -1993,5 +1993,5 @@ The logbook's desk is now the same wood as the inventory's and the character she
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
 | 1 | With HD on, open the logbook and look at the round view at the top left. | The brass ring has one short shadow below and a little to the right; no second, soft one round it. | open |
-| 2 | Look at the wood along the top and bottom strips and beside the book. | No light line at the bottom left, no dark red patch at the top; the book throws one hard shadow to the right and down. | open |
+| 2 | Look at the wood along the top and bottom strips and beside the book. | No dark red patch at the top; the wood runs evenly up to both strips; the book throws one hard shadow to the right and down. | open |
 | 3 | Go through the seven tabs and turn a few pages. | The red cloth cover, the spine's metal pieces and the page edges stand still and sharp; the text is as easy to read as before. | open |

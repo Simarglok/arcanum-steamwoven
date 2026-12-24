@@ -10,7 +10,7 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
   book's hard cast shadow by rule (`SHADOW_OUTLINE`, `SHADOW_LEVEL`, measured on art 260) and the book itself from the HD pack's frame of art 260 (pack first, #3206), its pages brought to
   the original's mean colour. The lens is plain wood: no ring, no ring shadow (the ring part casts its own, #4388) and no picture in the opening. No tab, arrow or text is in it.
 - `sheet.book_quests` (art 261, 2022 x 1278 px): the pack's frame of the red cloth cover every tab lays round the pages, scaled to the master, the stray grey line at its left
-  edge covered with the cloth beside it; its hole is the original's.
+  edge and the ochre speck in its lower left corner covered with the cloth beside it; its hole is the original's.
 
 Arts 259, 262 and 263 are not made: no window of the game draws them (census: no window row; the logbook's panel draw 0x53F490 passes art 261 only).
 
@@ -123,9 +123,14 @@ def pack_frame(pack_dir: Path, name: str, units: tuple[int, int], mode: str) -> 
     return np.asarray(image, float)
 
 
+FRAME_CORNER = (8, 12)                            # pack px (rows, columns): an ochre speck in the frame's lower left corner; the cloth above it is mirrored over it
+
+
 def clean_frame(frame: np.ndarray) -> np.ndarray:
     out = frame.copy()
     out[:, :FRAME_STRAY] = frame[:, FRAME_STRAY:2 * FRAME_STRAY][:, ::-1]
+    rows, columns = FRAME_CORNER
+    out[-rows:, :columns] = out[-2 * rows:-rows, :columns][::-1]
     return out
 
 
