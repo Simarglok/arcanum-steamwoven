@@ -247,7 +247,7 @@ public sealed class HeroBodyArtTests
                 catch (TerrainViewerException error) { failures.Add($"species={species} combat={combat} palette={palette} {error.Error.Code}"); }
             }
             Console.WriteLine(string.Join("\n", report)); Console.WriteLine("FAILURES\n" + string.Join("\n", failures));
-            // The spider queen (30) does not decode in any palette (no installed spell makes it); everything else reads.
+            // The spider queen (30) is over the RGBA budget (no installed spell makes it); everything else reads.
             Assert.AreEqual(0, failures.Count(f => !f.StartsWith("species=30 ")), string.Join("; ", failures));
             // ARC-RES-2632 (ledger VBG19): only the earth, fire, water and air elementals have their own stealth walk ART; every other species draws the walk at the stealth rate.
             CollectionAssert.AreEqual(new[] { 3, 3, 3, 3, 26, 26, 26, 26, 27, 27, 27, 27, 28, 28, 28, 28 }, ownSneak.ToArray()); // each in all four mode and palette loads
@@ -321,7 +321,8 @@ public sealed class HeroBodyArtTests
             {
                 HeroBodyLoad load;
                 try { load = HeroBodyArt.Load(archive, body); }
-                catch (TerrainViewerException error) { 
+                catch (TerrainViewerException error)
+                {
                     // A body the installation has no stand or no attack file for is no body of the hero's (the wear check refuses it, ledger BA6); any other refusal is a limit.
                     bool Installed(uint animation) => body.Candidates((2u << 28) | animation << 6 | (animation == 0 ? 0u : 1u)).Any(selector => critterFiles.Contains(body.ArtPath(selector).ToLowerInvariant()));
                     lock (leftOut)
