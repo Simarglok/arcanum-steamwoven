@@ -46,6 +46,27 @@ public partial class AreaRoundView : CanvasLayer
         _material = new ShaderMaterial { Shader = new Shader { Code = HoleShader } };
         _hole = new ColorRect { Name = "RoundView", MouseFilter = Control.MouseFilterEnum.Ignore, Material = _material };
         AddChild(_hole);
+        VisibilityChanged += SyncShown;
+    }
+
+    // ARC-UI-4487: the copy holds the game view alone (0x551080 copies the game window, IW33), so the diagnostic panel, which stands on a layer the copy reads, yields while any round view shows. Counted per view.
+    private static int _shownCount;
+    private bool _countedShown;
+
+    /// <summary>ARC-UI-4487: a round view of some window shows.</summary>
+    internal static bool AnyShown => _shownCount > 0;
+
+    /// <summary>ARC-UI-4487: raised on the main thread when <see cref="AnyShown"/> changes.</summary>
+    internal static event Action<bool>? AnyShownChanged;
+
+    private void SyncShown() => CountShown(Visible && IsInsideTree());
+
+    private void CountShown(bool shown)
+    {
+        if (_countedShown == shown) return;
+        _countedShown = shown;
+        _shownCount += shown ? 1 : -1;
+        if (_shownCount == (shown ? 1 : 0)) AnyShownChanged?.Invoke(shown);
     }
 
     /// <summary>ARC-UI-2576: the squares (canvas units) of the round views that show now: the menu backdrop leaves them out, so the copy of the game view is not covered.</summary>
@@ -57,9 +78,9 @@ public partial class AreaRoundView : CanvasLayer
     /// <summary>ARC-UI-2576: raised on the main thread when a round view was placed or hidden (the backdrop leaves the squares out in the same frame).</summary>
     public static event Action? RectsChanged;
 
-    public override void _EnterTree() { lock (Live) { if (!Live.Contains(this)) Live.Add(this); } }
+    public override void _EnterTree() { lock (Live) { if (!Live.Contains(this)) Live.Add(this); } SyncShown(); }
 
-    public override void _ExitTree() { lock (Live) Live.Remove(this); }
+    public override void _ExitTree() { lock (Live) Live.Remove(this); CountShown(false); }
 
     /// <summary>Shows the game view around <paramref name="holder"/> (its foot point in canvas units and the game view's zoom) in
     /// <paramref name="area"/>'s rectangle for its drawn mode, or hides it (null); the frame leaves the rectangle out while it shows.</summary>

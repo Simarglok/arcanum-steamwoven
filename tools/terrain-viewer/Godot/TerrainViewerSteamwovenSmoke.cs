@@ -617,6 +617,7 @@ public partial class ViewerToolsApp
                     $"[{tag}] the {name} window is at the zone place ({expected.X:F1}, {expected.Y:F1}) scale {expected.Scale:F4}, got ({origin.X:F1}, {origin.Y:F1}) scale {scale:F4}");
                 GD.Print($"ARC-UI-2575 steamwoven window [{tag}] {name} origin=({origin.X:F1},{origin.Y:F1}) scale={scale:F4} zone={plan.WindowZone}");
             }
+            require(!AreaRoundView.AnyShown || _hud is not { PanelDrawn: true }, $"[{tag}] ARC-UI-4487: the {name} window's lens holds no text of the diagnostic panel");
             await CaptureHudAsync("steamwoven-" + tag + "-" + name, frames);
             if (name == "barter") await CaptureBarterCycleStatesAsync(tag, frames, require); // ARC-UI-4801
             if (plan is not null) CheckBackdrop(tag, name, window.Family, plan, panel, require);
