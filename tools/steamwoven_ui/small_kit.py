@@ -131,15 +131,24 @@ PACKED = (
 # ARC-UI-3306 (owner, 2026-12-22: the pack's frames were not accepted, Codex redraws the pictures): the same ten plates as PACKED, family `pic`: a Codex picture per look
 # (one cell of a sheet in `small-sheets/pic-<name>.png`), reduced to the master size; the cut-out ones (676, 677) take the alpha of the original's own cell mask, smoothed (`analytic_mask`)
 PICS = tuple(Small(b.name, b.art, b.folder, "pic", b.units, b.master, frames=b.frames) for b in PACKED)
+# ARC-UI-5389: the plain hexed icon (440), a picture of the kit and not a button's plate: the part is `picture.<name>`, one look, no glyph
+ICONS = (Small("hexedicon", 440, "440-HexedIcon", "pic", (64, 64), (228, 228), frames={"idle": 0}),)
 PIC_ITEM_SPLIT = ("totalattack", "totaldefens")   # an art whose glow is one colour: the tone is fitted to the object and to the glow separately (a red glow must not tint the metal)
 # the Codex picture's item, moved to the original's place (units; the shift that aligns the picture's edges with the original's, measured by `pic_centre.py` on the master and refined until its residual is within 0.05 units)
 PIC_SHIFT: dict = {
     "hexedmeleeicon": (0.20, 0.14), "hexedbowicon": (0.17, 0.26), "hexedshieldicon": (0.06, 0.50), "hexedclothesicon": (-0.09, 1.37),
-    "hexedmedalionicon": (0.19, 0.19), "hexedringicon": (0.74, 0.27), "hexedrobesicon": (0.06, 0.17),
+    "hexedmedalionicon": (0.19, 0.19), "hexedringicon": (0.74, 0.27), "hexedrobesicon": (0.06, 0.17), "hexedicon": (0.66, 0.38),
     "trap_button": (-0.07, 0.06), ("trap_button", "pressed"): (-0.13, 0.97),   # the original's pressed frame sits one unit lower
     "totalattack": (0.33, 1.16), "totaldefens": (0.03, 0.07), ("totaldefens", "idle"): (-0.01, 0.02),
 }
 # the item patch of an icon whose item colour is judged by the patch's mean colour: (x0, y0, x1, y1) in units; the colour inside moves to the original's patch mean (gain per channel, the edge feathered)
+# ARC-UI-5389: the tone curve of a picture (one per channel, straight lines between the points): the parchment of 440 has the levels of the accepted icons' parchment. The points are the 2 to 98 % levels of the
+# side strips (x below 12 and above 53 units, no item there) of the fitted 440 against the mean of 791, 792, 795 and 796; the middle points (up to 136 red, 90 green) are lower, so the paint of the ring, star and marks is as dark as on those icons
+PIC_CURVE = {"hexedicon": (
+    ((0, 0), (21, 21), (89, 84), (136, 134), (175, 188), (201, 211), (224, 229), (255, 255)),
+    ((0, 0), (4, 5), (29, 24), (62, 50), (90, 92), (129, 148), (164, 184), (195, 212), (255, 255)),
+    ((0, 0), (21, 23), (60, 80), (97, 126), (133, 165), (255, 255)),
+)}
 PIC_PATCH = {"hexedclothesicon": (14, 8, 50, 58), "hexedshieldicon": (14, 8, 50, 58)}
 PIC_CELLS = {"totalattack": {"idle": 0, "pressed": 1, "hover": 1}, "totaldefens": {"idle": 0, "pressed": 1, "hover": 1}}   # state -> cell of the sheet (a lit look serves hover and pressed)
 
@@ -152,14 +161,14 @@ LAMPS = (
 
 
 def button_named(name: str) -> Small:
-    for b in (*SMALL, *GENERATED, *LAMPS, *PICS):
+    for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS):
         if b.name == name:
             return b
-    raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS, *PICS)]}")
+    raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS)]}")
 
 
 def selected(only: str | None) -> list[Small]:
-    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED, *LAMPS, *PICS]
+    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS]
 
 
 # --- the pack's frames -------------------------------------------------------------------------------------------------------
@@ -1121,6 +1130,20 @@ def codex_parts(sheets: Path, buttons: list[Small], sp_variant: str = SP_VARIANT
     return parts, sources
 
 
+def tone_curve(image: Image, curves: tuple) -> Image:
+    """Each channel through its own curve: straight lines between the (from, to) points."""
+    out = Image(image.w, image.h, bytearray(image.data))
+    for c, points in enumerate(curves):
+        table = bytes(int(round(next(y0 + (v - x0) * (y1 - y0) / (x1 - x0) for (x0, y0), (x1, y1) in zip(points, points[1:]) if v <= x1))) for v in range(256))
+        out.data[c::4] = out.data[c::4].translate(table)
+    return out
+
+
+def idle_part(b: Small) -> str:
+    """The part id of the idle look: the button's plate, or the picture of an icon of `ICONS`."""
+    return f"picture.{b.name}" if b in ICONS else f"plate.{b.name}"
+
+
 def pic_cell(sheet: Image, count: int, k: int, units: tuple[int, int]) -> Image:
     """Cell `k` of `count` equal cells side by side, cut to the original's aspect about its middle (the generator's pixel size is not exact)."""
     cw = sheet.w // count
@@ -1338,7 +1361,7 @@ def pic_parts(sheets: Path, frames: Path, buttons: list[Small]) -> tuple[dict[st
         cells = PIC_CELLS.get(b.name) or {state: i for i, state in enumerate(b.frames)}
         count = max(cells.values()) + 1
         for state, number in b.frames.items():
-            ident = f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"
+            ident = idle_part(b) if state == "idle" else f"plate.{b.name}_{state}"
             image = resample(pic_cell(sheet, count, cells[state], b.units), *b.master)
             shift = PIC_SHIFT.get((b.name, state)) or PIC_SHIFT.get(b.name)
             if shift:
@@ -1358,9 +1381,12 @@ def pic_parts(sheets: Path, frames: Path, buttons: list[Small]) -> tuple[dict[st
                 image = bevel_fit(image, original)
             if b.name in PIC_PATCH:
                 image = patch_tone(image, original, PIC_PATCH[b.name])
+            if b.name in PIC_CURVE:
+                image = tone_curve(image, PIC_CURVE[b.name])
             parts[ident] = image
             sources[ident] = path
-        parts[f"glyph.{b.name}"] = Image.blank(*b.master)
+        if b not in ICONS:
+            parts[f"glyph.{b.name}"] = Image.blank(*b.master)
     return parts, sources
 
 
@@ -1586,7 +1612,7 @@ def owner_of(ident: str) -> Small:
     """The button a part id (`plate.<name>`, `plate.<name>_hover`, `plate.<name>_pressed`, `glyph.<name>`) belongs to."""
     name = ident.split(".", 1)[1]
     for suffix in ("_hover", "_pressed"):
-        if name.endswith(suffix) and any(b.name == name[:-len(suffix)] for b in (*SMALL, *GENERATED, *LAMPS, *PICS)):
+        if name.endswith(suffix) and any(b.name == name[:-len(suffix)] for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS)):
             name = name[:-len(suffix)]
     return button_named(name)
 
@@ -1604,6 +1630,10 @@ RULES = {
     "pic": "Codex redraw (owner 2026-12-22, ARC-UI-3306): the original as the image to edit and the old HD pack's frame as a hint, the picture of each look cut from its sheet and reduced to the master size; a cut-out art has the alpha of the original's own cell mask, smoothed",
     "codex": "generated (owner 2026-11-25): a sheet of cells from Codex, original and neighbouring pack frames as input, cut and reduced to the master size",
 }
+
+
+ICON_RULE = ("Codex redraw (ARC-UI-5389): the original as the image to edit and the accepted icons 792 and 796 as the sample of the hand and tone, reduced to the master size, moved to the original's place, "
+             "fitted in tone to the original and then by a curve per channel to the parchment and paint of the accepted icons; opaque")
 
 
 def sheet_record(sheet: Path) -> dict:
@@ -1624,7 +1654,7 @@ def record_of(ident: str, b: Small, source: Path | None, image_path: Path, args:
         "id": ident,
         "tool": "small_kit.py",
         "tool_version": TOOL_VERSION,
-        "rule": "an empty glyph layer at the plate's size: the symbol is in the plate" if empty else RULES[b.family],
+        "rule": "an empty glyph layer at the plate's size: the symbol is in the plate" if empty else ICON_RULE if b in ICONS else RULES[b.family],
         "source_art": b.art,
         "source": None,
         "sha256": button_kit.sha256_file(image_path),
@@ -1654,13 +1684,13 @@ def cmd_plan(args: argparse.Namespace) -> int:
     manifest = {r["id"]: r for r in json.loads(MANIFEST.read_text(encoding="utf-8"))["parts"]}
     rows = pack_index(args.pack) if args.pack.joinpath("index.tsv").is_file() or any(b.family in ("rect", "pack") for b in (*SMALL, *PACKED)) else {}
     bad = 0
-    for b in (*SMALL, *GENERATED, *LAMPS, *PICS):
-        row = manifest.get(f"plate.{b.name}")
+    for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS):
+        row = manifest.get(idle_part(b))
         have = [state for state, number in b.frames.items() if (b.name, number) in rows]
         ok = row is not None and row["size"] == list(b.master) and (len(have) == len(b.frames) if b.family in ("rect", "pack") else True)
         bad += 0 if ok else 1
-        print(f"plate.{b.name:24s} art {b.art}  {b.family:6s} {b.units[0]:>2} x {b.units[1]:<2} -> {b.master[0]} x {b.master[1]}  states {','.join(b.frames):22s} {'ok' if ok else 'CHECK'}")
-    print(f"SMALL KIT plan {'PASS' if not bad else 'FAIL'} ({len(SMALL)} pack, rule and cut-out buttons, {len(GENERATED)} sheet buttons, {len(LAMPS)} lamps, {len(PICS)} Codex pictures)")
+        print(f"{idle_part(b):30s} art {b.art}  {b.family:6s} {b.units[0]:>2} x {b.units[1]:<2} -> {b.master[0]} x {b.master[1]}  states {','.join(b.frames):22s} {'ok' if ok else 'CHECK'}")
+    print(f"SMALL KIT plan {'PASS' if not bad else 'FAIL'} ({len(SMALL)} pack, rule and cut-out buttons, {len(GENERATED)} sheet buttons, {len(LAMPS)} lamps, {len(PICS) + len(ICONS)} Codex pictures)")
     return 0 if not bad else 1
 
 
@@ -1701,7 +1731,7 @@ def upscaled(frame: Image, size: tuple[int, int]) -> Image:
 def face(parts: dict[str, Image], b: Small, state: str) -> Image:
     """The button as the runtime shows it: the plate, the glyph over it, over both the overlay of the state (a full frame of a pack or sheet part replaces the idle plate)."""
     out = Image.blank(*b.master)
-    over(out, parts[f"plate.{b.name}"], 0, 0)
+    over(out, parts[idle_part(b)], 0, 0)
     if f"glyph.{b.name}" in parts:                       # a lamp has no glyph layer
         over(out, parts[f"glyph.{b.name}"], 0, 0)
     if state != "idle":

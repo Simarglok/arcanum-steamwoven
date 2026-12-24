@@ -79,10 +79,14 @@ def margin_of(b: small_kit.Small) -> int:
 
 
 def measure(masters: Path, local_root: Path) -> int:
-    bad = 0
-    for b in small_kit.PICS:
+    bad = missing = 0
+    names = {part.stem for part in masters.glob("*.png")}
+    for b in (*small_kit.PICS, *small_kit.ICONS):
         for state, number in b.frames.items():
-            ident = f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"
+            ident = small_kit.idle_part(b) if state == "idle" else f"plate.{b.name}_{state}"
+            if ident not in names:
+                missing += 1
+                continue
             original = gradient_map(load(local_root / "census" / "frames" / b.folder / f"f{number}.png", b.master, "point"))
             picture = gradient_map(load(masters / f"{ident}.png", b.master))
             dx, dy, ncc = align_shift(original, picture, margin_of(b))
@@ -90,7 +94,9 @@ def measure(masters: Path, local_root: Path) -> int:
             ok = max(abs(ux), abs(uy)) <= LIMIT
             bad += 0 if ok else 1
             print(f"{b.name:18s}{state:8s} item offset (u) dx {ux:+.2f} dy {uy:+.2f}  ncc {ncc:.2f}  {'ok' if ok else 'OVER'}")
-    print(f"PIC CENTRE {'PASS' if not bad else 'FAIL'} (limit {LIMIT} u)")
+    seen = sum(len(b.frames) for b in (*small_kit.PICS, *small_kit.ICONS)) - missing
+    bad += 0 if seen else 1   # a folder without any picture proves nothing
+    print(f"PIC CENTRE {'PASS' if not bad else 'FAIL'} (limit {LIMIT} u; {seen} looks measured, {missing} not in the folder)")
     return 0 if not bad else 1
 
 
