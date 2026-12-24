@@ -39,6 +39,9 @@ internal sealed class ScriptContextCensus(Func<int, ScriptContextCensus.Lookup> 
         return known;
     }
 
+    /// <summary>The program of an installed script, or null when it is absent or unreadable.</summary>
+    public ScrProgram? ProgramOf(int number) => Script(number).Program;
+
     /// <summary>Points that no host runs here (counted by <c>point</c>), absent scripts and trap scripts (the dispatcher ends the event before any admission).</summary>
     public SortedDictionary<int, int> UnhostedPoints { get; } = [];
     public SortedSet<int> Absent { get; } = [];

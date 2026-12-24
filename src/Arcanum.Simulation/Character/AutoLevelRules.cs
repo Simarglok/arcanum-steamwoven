@@ -46,7 +46,7 @@ public sealed record AdvancementSheet(CharacterRace Race, bool Monstrous, Immuta
     ImmutableArray<int> TechDegrees, int HitPointPoints, int HitPointAdjustment, int FatiguePoints, int FatigueAdjustment,
     int MasteredCollege = SpellBookRules.NoMastery)
 {
-    public bool Equals(AdvancementSheet? other) => other is not null && Race == other.Race && Monstrous == other.Monstrous &&
+    public bool Equals(AdvancementSheet? other) => ReferenceEquals(this, other) || other is not null && Race == other.Race && Monstrous == other.Monstrous &&
         Same(Stats, other.Stats) && MagickPoints == other.MagickPoints && TechPoints == other.TechPoints && Level == other.Level &&
         UnspentPoints == other.UnspentPoints && Same(BasicSkills, other.BasicSkills) && Same(TechSkills, other.TechSkills) &&
         Same(Colleges, other.Colleges) && Same(TechDegrees, other.TechDegrees) && HitPointPoints == other.HitPointPoints &&

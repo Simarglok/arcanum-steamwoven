@@ -34,7 +34,7 @@ The parts of a button (TRD SWI-KIT-5; all at the plate's size, the manifest row 
 
 The circles are this tool's own table (`RINGS`: centre and outer radius in art units, plus `TRIM` for the cut). Those of the plus and minus stand on the sheet's socket centres (#3321). The viewer draws all these arts from the kit
 (`AreaKitRoundParts` holds the same circles except those of the plus and minus, #3321 and #3347; art 147 is drawn by no window). The soft shadow under a round part is the run-time layer's, and a part in a socket
-(a socket dome, the plus and minus) has none; its offset and blur grow with the part's diameter (`shadow_of`, TRD).
+(a socket dome, the plus and minus) has none; its offset and blur grow with the part's diameter (`school_kit.shadow_of`, TRD).
 
 Nothing here holds art: every picture is read from and written to the ignored `local/` (the pack is `local/hd-packs/interface-redraw-4x`, read only). Standard library only (`pngio.py`); ImageMagick for `sheet`.
 Exit 0 = done, 1 = a check failed, 2 = an input could not be used.
@@ -669,18 +669,9 @@ def ring_parts(local_root: Path, frames: Path, ring: Ring) -> dict[str, Image]:
 
 # --- the shadow the run-time layer casts (for the sheets) -------------------------------------------------------------------------
 
-SHADOW_DIAMETER = 23.5       # units: the cut's diameter of the college tabs, on which the shared shadow's numbers were accepted (#3288)
-
-
-def shadow_of(circle: school_kit.Circle) -> school_kit.Shadow:
-    """The shared soft shadow for a part of this size: offset and blur in proportion to the diameter (owner 2026-11-26), the strength the same."""
-    base, k = school_kit.shadow(), 2 * circle.cut / SHADOW_DIAMETER
-    return school_kit.Shadow(base.offset * k, base.sigma * k, base.strength)
-
-
 def sheet_shadow(ring: Ring) -> school_kit.Shadow | None:
     """The shadow a sheet draws under a new face: none for a part in a socket, as in the game: a socket dome (`AreaKitRoundParts.IsSocketDome`, #3347) or the character sheet's plus and minus (not in that table, #3321)."""
-    return None if ring.in_socket else shadow_of(ring.circle)
+    return None if ring.in_socket else school_kit.shadow_of(ring.circle)
 
 
 def idents(ring: Ring) -> list[tuple[str, str | None]]:

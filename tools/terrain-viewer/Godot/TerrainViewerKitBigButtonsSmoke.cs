@@ -22,9 +22,18 @@ public partial class ViewerToolsApp
     {
         /// <summary>ARC-UI-5368: other arts the "now" look leaves to their own frames too (a box shows another art in each state).</summary>
         internal IReadOnlyList<int> OtherArts { get; init; } = [];
+
+        /// <summary>ARC-UI-3348: the "now" look keeps the kit's face and changes only what <see cref="Posed"/> changes.</summary>
+        internal bool KitFaceNow { get; init; }
+
+        /// <summary>The units kept round the art box in the crop.</summary>
+        internal int Margin { get; init; } = BigButtonMargin;
+
+        /// <summary>ARC-UI-3348: run with the look's name after the view drew the state, right before the picture.</summary>
+        internal Func<string, Task>? Posed { get; init; }
     }
 
-    private async Task CaptureBigButtonStatesAsync(string tag, Vector2I size, AreaGameBarPanel panel, BigButtonTarget target, Func<int, Task> frames, Action<bool, string> require, string[]? states = null, bool whole = false)
+    private async Task CaptureBigButtonStatesAsync(string tag, Vector2I size, AreaGameBarPanel? panel, BigButtonTarget target, Func<int, Task> frames, Action<bool, string> require, string[]? states = null, bool whole = false)
     {
         // ARC-UI-5368: ARC_STEAMWOVEN_BIGBUTTONS_ONLY=REGEX captures only the buttons whose WINDOW-NAME matches.
         if (System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_BIGBUTTONS_ONLY") is { Length: > 0 } only && !System.Text.RegularExpressions.Regex.IsMatch($"{target.Window}-{target.Name}", only)) return;
@@ -39,7 +48,7 @@ public partial class ViewerToolsApp
             var original = look == "original";
             AreaKitRingFaces.SuppressedForSelfTest.Clear();
             AreaKitFlatFaces.SuppressedForSelfTest.Clear();
-            if (look == "now") { AreaKitRingFaces.SuppressedForSelfTest.Add(target.Art); AreaKitFlatFaces.SuppressedForSelfTest.UnionWith([target.Art, .. target.OtherArts]); }
+            if (look == "now" && !target.KitFaceNow) { AreaKitRingFaces.SuppressedForSelfTest.Add(target.Art); AreaKitFlatFaces.SuppressedForSelfTest.UnionWith([target.Art, .. target.OtherArts]); }
             _gameSettings = _gameSettings with { HdInterface = !original };
             SteamwovenHud.Suspended = original ? false : savedSuspended;
             SyncInterfaceHd();
@@ -58,7 +67,7 @@ public partial class ViewerToolsApp
                 window.ContentScaleMode = savedMode; window.ContentScaleAspect = savedAspect; window.ContentScaleSize = savedContentSize; window.ContentScaleFactor = savedContentFactor;
                 await frames(2);
             }
-            panel.Relayout();
+            panel?.Relayout();
             target.Redraw();
             await WaitFramesResampledAsync(frames);
             target.Redraw();
@@ -79,6 +88,7 @@ public partial class ViewerToolsApp
                     if (state == "pressed") { target.Press(centre, true); held = true; }
                     target.Redraw();
                     await frames(4);
+                    if (target.Posed is { } posed) await posed(look);
                     using var shot = GetViewport().GetTexture().GetImage();
                     using var composed = _originalCompositionTarget is { } composition && OriginalCompositionFactor > 0 ? ComposeOriginalCapture(shot, composition) : null;
                     var image = composed ?? shot;
@@ -91,7 +101,7 @@ public partial class ViewerToolsApp
                     }
                     var (a, b) = (Saved(target.Viewport(target.Units.Position)), Saved(target.Viewport(target.Units.End)));
                     var perUnit = (b.X - a.X) / target.Units.Size.X;
-                    var margin = BigButtonMargin * perUnit;
+                    var margin = target.Margin * perUnit;
                     var crop = new Rect2I((int)Math.Floor(a.X - margin), (int)Math.Floor(a.Y - margin), (int)Math.Ceiling(b.X - a.X + 2 * margin) + 1, (int)Math.Ceiling(b.Y - a.Y + 2 * margin) + 1);
                     crop = crop.Intersection(new Rect2I(0, 0, image.GetWidth(), image.GetHeight()));
                     var name = $"{capture}-big-{tag}-{target.Window}-{target.Name}-{look}-{state}";
@@ -118,7 +128,7 @@ public partial class ViewerToolsApp
             _gameSettings = _gameSettings with { HdInterface = savedHd };
             SteamwovenHud.Suspended = savedSuspended;
             SyncInterfaceHd();
-            panel.Relayout();
+            panel?.Relayout();
             target.Redraw();
             await frames(4);
         }
