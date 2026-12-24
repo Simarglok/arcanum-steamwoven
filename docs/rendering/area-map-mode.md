@@ -148,7 +148,7 @@ With compaction, in four runs, the samples equal the live bytes to within about
 10 KB (543.4 MB before, 533.0 MB after each time).
 
 From ARC-DEV-060 to ARC-DEV-5644 a growth over the bound got one more reload before the check
-fails. After the whole map chain on `elven ruins` (about 400 MB live heap, a 16 MB
+failed. After the whole map chain on `elven ruins` (about 400 MB live heap, a 16 MB
 bound) the reload grew the heap by 21 to 24 MB in three of four runs (the launch
 queue's run logs on the owner's Mac, outside git); with two extra reloads in one run
 the growth from the baseline was 14.2 MB after the overlapped pair, 20.8 MB after the
