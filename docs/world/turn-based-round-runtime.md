@@ -193,7 +193,8 @@ which passes the turn on; Space off ends the round and the event pump recovers t
 - **No turn-based UI.** No end-turn button, action-point bar or participant list (N4); the status line only.
 - **Approximations.** The scan's load order of objects loaded with the map is their source order; the interruptible test
   of the setting toggle counts the hero's attack and cast only; the hero and its companions start with no sector entry
-  after a load.
+  after a load; only they are followed from sector to sector, so
+  a map NPC or a created critter that walks into another sector keeps its load or creation order there.
 - **Map changes.** A round is on the actor's map; the host ends it before a map change. The session does not refuse a
   map change during a round.
 - **Fast turn-based mode**: the predicate (`TurnBasedRules.FastTurn`, 0x4B8040) and the hero's instant turn are built (ARC-COMBAT-5427); the step over
