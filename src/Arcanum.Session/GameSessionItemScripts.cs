@@ -1440,6 +1440,9 @@ public sealed partial class GameSessionOwner
             return [];
         }
 
+        // ARC-MAGIC-5646: only a tile script's run asks for it, which is never an item's; the item's own list all the same.
+        public override IReadOnlyList<ScrObjectRef> CrittersInVicinityPcFirst(ScrObjectRef centre) => CrittersInVicinity(centre);
+
         // ARC-SCRIPT-2824 (TQ17): call script at reads the session's clock (a move leaves it where it is), its time of day counted from the profile's start hour.
         public override ScrGameTime? Time()
         {

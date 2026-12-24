@@ -72,7 +72,8 @@ public sealed class CreatedCritterRound5586Tests
         public CellCoord Hero { get; set; } = AreaAiHostRebindTests.HeroCell;
         public AreaObjectRecord MapRow => _f.RowA;
         public AreaObjectRecord? Row(string entity) => _created.Row(new(Map), entity);
-        public IReadOnlyList<AreaScanCritter> Scan() { Observe(); return AreaRoundScan.Critters(_grid, _f.Contents, Removed, Group, Host, _entries); }
+        public IReadOnlyList<AreaScanCritter> Scan() => ScanWith(Observe());
+        public IReadOnlyList<AreaScanCritter> ScanWith(AreaSectorEntries entries) => AreaRoundScan.Critters(_grid, _f.Contents, Removed, Group, Host, entries);
         public string[] Scanned => [.. Scan().Select(c => c.Combatant.Entity ?? "hero")];
         public SessionCombatantFacts? Facts(string entity) => AreaRoundScan.Facts(Session, _f.Combat, _f.Contents, Removed.Contains, entity);
         public AreaCombatWorld Combat => new(Map, Scan, Facts);

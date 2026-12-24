@@ -102,6 +102,16 @@ public sealed class SectorEntryOrder5646Tests
     }
 
     [TestMethod]
+    public void A_map_npc_the_ai_hosts_list_does_not_hold_has_the_entry_of_the_maps_opening_in_the_scan_too()
+    {
+        using var world = new Map1();
+        var entries = new AreaSectorEntries();
+        world.Step(world.MapNpc, Outside);
+        world.ScanWith(entries);
+        Assert.AreEqual(AreaSectorEntries.LoadedElsewhere, entries.Of(world.MapNpc));
+    }
+
+    [TestMethod]
     public void The_followers_arrive_before_the_hero_the_first_of_them_first_and_a_saved_crossing_before_the_maps_own()
     {
         var entries = new AreaSectorEntries();
