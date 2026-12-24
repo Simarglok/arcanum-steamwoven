@@ -134,10 +134,12 @@ dialog's `or` wrote (`npc.origin`, found by the NPC on any map), else its data's
 
 | Original | Decision | With one origin |
 | --- | --- | --- |
-| protect 0x4AE3A0, only a guard (social class 5) as the protector, after the faction test | whom a guard helps: the scan's ally help and avenging, kill-on-sight's guard reason, witnesses 0x4A9F10, the grenade check 0x4AC910 | the guard fights the one who attacks its townsman; it asks the victim's side first, then the attacker's, so it also joins a townsman's attack on an outsider, the hero included |
+| protect 0x4AE3A0, only a guard (social class 5) as the protector, after the faction test | whom a guard helps: the scan's ally help and avenging, kill-on-sight's guard reason, witnesses 0x4A9F10, the grenade check 0x4AC910 | the guard fights the one who attacks its townsman; it asks the victim's side first, then the attacker's, so it also joins a townsman's attack on an outsider, the hero included; it throws no grenade where a townsman stands in the blast |
 | upset 0x4ADCC0, any NPC | whom an NPC refuses to attack for its leader or an ally (the scan, followers 0x4A9C00) | it does not join; when the hero attacks one that is not in combat mode, a follower of its origin may say a line of 5000–5099 and its reaction falls by 5 |
 
-A direct attack on an NPC is answered whatever its origin: neither function is asked there.
+A direct attack on an NPC is answered whatever its origin: neither function is asked there. In the Original
+setting two NPCs without a leader count as one party in upset (HS9), before the origin is asked: there a leaderless guard joins
+against a leaderless attacker only as a witness or an avenger.
 
 Installed (opt-in `NpcOriginCensusRealDataTests`): 796 of the 3792 placed NPCs have one of 20 origins, among them 302 of the 349
 guards. 277 guards have a neighbour of their origin, in the same town or map, whom their faction alone does not make them protect:
