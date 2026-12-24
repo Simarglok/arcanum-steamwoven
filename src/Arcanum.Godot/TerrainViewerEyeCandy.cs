@@ -311,9 +311,12 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-RENDER-5421: the eye candy step runs before the hero and the companions take their steps in a frame, so the drawn parts are placed again where those bodies stand when the selection is published
     /// (which gives them to the canvas); without it they trail the body by one frame. Only while the cast host is the shown map's own:
-    /// a publication inside a map change gives the parts as they are, and the next eye candy step places or clears them.</summary>
+    /// a publication inside a map change gives the parts as they are, and the next eye candy step places or clears them.
+    /// ARC-DEV-4355: the parts of a replaced session (a quick load, a new game) are not published at all: neither the overlay host nor the cast host is the shown session's then, and the eye candy step that would clear them waits for a world
+    /// frame that steps (none in an unfocused window).</summary>
     private void FollowEyeCandyBodies()
     {
+        if (_eyeCandyBodies.Count > 0 && ShownEyeCandyHost is null && !ReferenceEquals(_spellCaster?.Owner, _areaSession)) { _eyeCandies.Clear(); _eyeCandyBodies = []; return; }
         if (_eyeCandyBodies.Count > 0 && SpellMapActive && _spellCaster is not null && _areaSession is { } owner && _readyArea is { } area && _worldActor.Session is AreaGridSession grid
             && Equals((owner, area, grid, (object?)_areaPortals), _spellCasterStamp)) SyncEyeCandyBodies(publish: false);
     }

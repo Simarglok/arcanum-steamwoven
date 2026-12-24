@@ -38,9 +38,10 @@ public sealed class AreaRuleSetRealDataTests
         CollectionAssert.AreEquivalent(Terrain(pinned), Terrain(whole));
         CollectionAssert.AreEquivalent(Objects(pinned, AreaSourceKind.Static), Objects(whole, AreaSourceKind.Static));
         CollectionAssert.AreEquivalent(Objects(pinned, AreaSourceKind.Mobile), Objects(whole, AreaSourceKind.Mobile));
-        // Every visual: the same frame, read the same way, by object record and place.
+        // Every visual: the same frame, read the same way, by object record and place. A whole map also decodes the other frames of its animated scenery (ARC-RENDER-035), which the profile does not.
         CollectionAssert.AreEquivalent(Visuals(pinned), Visuals(whole));
-        Assert.AreEqual(CaveProfile.ExpectedCounts.Visuals, Visuals(whole).Count);
+        Assert.AreEqual((CaveProfile.ExpectedCounts.Visuals, 0), (Visuals(whole).Count, pinned.Visuals.Count(LoopFrame)));
+        Assert.AreEqual(57, whole.Visuals.Count(LoopFrame));
     }
 
     [TestMethod, TestCategory("RealData")]
@@ -74,10 +75,13 @@ public sealed class AreaRuleSetRealDataTests
     private static List<string> Objects(AreaSnapshot area, AreaSourceKind kind) =>
         area.Objects.Where(o => o.Key.Kind == kind && o.Scope == AreaScope.Core).Select(o => $"{o.RawSha256}@{o.WorldX},{o.WorldY}:{o.Disposition}").ToList();
 
+    private static bool LoopFrame(AreaVisualRecord visual) => visual.Key.Layer == AreaLayerKind.SceneryFrame;
+
+    // Without the other frames of animated scenery.
     private static List<string> Visuals(AreaSnapshot area)
     {
         var objects = area.Objects.ToDictionary(o => o.Key);
-        return area.Visuals.Select(v => (v.Key.Object is { } key ? $"{objects[key].RawSha256}@{objects[key].WorldX},{objects[key].WorldY}" : $"terrain:{v.LookupArt}") +
+        return area.Visuals.Where(v => !LoopFrame(v)).Select(v => (v.Key.Object is { } key ? $"{objects[key].RawSha256}@{objects[key].WorldX},{objects[key].WorldY}" : $"terrain:{v.LookupArt}") +
             $":{v.PayloadSha256}:{v.ViewLength}:{v.PhysicalGroup}:{v.Frame}:{v.EffectivePalette}:{v.Mirrored}:{v.Policy}:{v.RgbaSha256}").ToList();
     }
 

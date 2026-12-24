@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
@@ -63,7 +64,16 @@ public partial class ViewerToolsApp
         if (clockBefore != 0) reset.Add($"clock({clockBefore:+0;-0} ms after {previous ?? "-"})");
         var loadRan = false;
         var onShownMap = SmokeBaselineWindowShown(baseline);
-        if (full && onShownMap && _smokeBaselineLibrary is not null && _smokeBaselineName is not null && SmokeLoadBaseline())
+        var planted = full && onShownMap ? PlantSmokeEyeCandyPart(_readyArea) : null;
+        var loadedBaseline = full && onShownMap && _smokeBaselineLibrary is not null && _smokeBaselineName is not null && SmokeLoadBaseline();
+        if (planted is { } part && loadedBaseline && (AreaMovingCommands() ?? []).Any(command => command.Identity == part))
+        {
+            // The smoke log withholds a long exception message, so the reason has its own line.
+            GD.Print($"ARC-DEV-4355 stage-reset FAIL the replaced session's eye candy is still drawn after {previous ?? "-"}");
+            throw new InvalidOperationException("SMOKE_STAGE_RESET_EYE_CANDY_LEFT");
+        }
+        if (planted is { } undone) _eyeCandyBodies.Remove(undone);
+        if (loadedBaseline)
         {
             session = _areaSession!;
             // The loaded session is a new instance: the viewer's once-per-session town map reveal (WM78) runs now, not in the first frame of the next stage (a revision there
@@ -140,6 +150,16 @@ public partial class ViewerToolsApp
         if (_mapHandoff is not null || !SmokeBaselineWindowShown(baseline)) throw new InvalidOperationException($"SMOKE_STAGE_RETURN_FAILED before {stage}: map={CurrentAreaMap} {_quickSaveStatus}");
         GD.Print($"ARC-DEV-5513 stage-return before {stage}: map {from} -> {baseline.Map} ms={clock.ElapsedMilliseconds}");
         SmokeStageBoundary(null, stage);
+    }
+
+    // ARC-DEV-4355: a drawn eye candy part of the session the baseline load is about to replace. Whether a stage ends with one of its own depends on a hit roll (the blood of the map stage's drawn arrow), so the
+    // boundary draws one itself: the load must take it off with its session, before any world frame steps (an unfocused window steps none).
+    private AreaObjectKey? PlantSmokeEyeCandyPart(AreaLoadResult area)
+    {
+        if (area.Plan.Commands.FirstOrDefault(command => command.Identity is not null) is not { } body) return null;
+        var key = new AreaObjectKey("eye-candy", area.Snapshot.RuntimeMap, AreaSourceKind.Mobile, null, 0, 0, "smoke-stage-reset", 0);
+        _eyeCandyBodies[key] = body with { Identity = key };
+        return key;
     }
 
     private bool SmokeBaselineWindowShown((int Map, AreaStepCell Hero, SessionRandomState Random, IReadOnlySet<string> Party) baseline) =>
