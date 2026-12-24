@@ -25,11 +25,11 @@ public sealed record AreaOpeningKit(int Background, int Gold, ImmutableArray<int
     /// The original's <c>item_generate_inventory</c> (0x460FF0, ledger OS3, OS4) for the character of <paramref name="editor"/> as
     /// its draft stands: the money and items of the background the character holds (block 0 when no background button was pressed:
     /// the shop reads the PC's field, 0), the clothes for its gender and race (kept when the draft's wear check allows them in the
-    /// body-armour slot, else the size's jacket; the art lookup is answered yes, as the viewer's start answers it), crude lockpicks
+    /// body-armour slot, else the size's jacket; the art lookup is <see cref="AreaHeroWearArt"/>'s, over <paramref name="artExists"/>), crude lockpicks
     /// for any pick-locks points and bandages for any heal points the editor bought. Null with the reason when the background block
     /// does not read or an item is refused.
     /// </summary>
-    public static AreaOpeningKit? Make(AreaCreationEditor editor, out string? detail)
+    public static AreaOpeningKit? Make(AreaCreationEditor editor, out string? detail, Func<uint, bool>? artExists = null)
     {
         ArgumentNullException.ThrowIfNull(editor);
         detail = null;
@@ -43,7 +43,7 @@ public sealed record AreaOpeningKit(int Background, int Gold, ImmutableArray<int
         var clothes = OpeningKitRules.Clothes(creation.Gender, size);
         var jacket = false;
         if (clothes is { } suit && AreaStartingHero.WithKit(hero, 0, [suit], out var suitSkipped, out _) is { KitWear: [{ } wearable] } && suitSkipped == 0
-            && editor.Draft.CheckHeroWear(wearable, EquipmentSlot.Armor) is { } refusal && refusal != EquipmentRefusal.None)
+            && editor.Draft.CheckHeroWear(wearable, EquipmentSlot.Armor, AreaHeroWearArt.Wear(editor.Draft, _ => null, artExists)) is { } refusal && refusal != EquipmentRefusal.None)
         {
             clothes = OpeningKitRules.Jacket(size);
             jacket = true;

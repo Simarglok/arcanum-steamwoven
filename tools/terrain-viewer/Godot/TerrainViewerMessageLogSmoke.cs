@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Equipment;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.World;
@@ -215,6 +216,18 @@ public partial class ViewerToolsApp
             shot(name);
             posted++;
         }
+        // ARC-RENDER-5417 (IW3): a wear the wear check refuses for want of the body's art posts line 109 the same way.
+        _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
+        ClearLevelMessages();
+        await frames(2);
+        var before = _itemRefusalMessagesPosted;
+        shot("not-wieldable-before");
+        session.NoteWearRefused(EquipmentRefusal.NotWieldable);
+        await frames(2);
+        require(texts.Text(AreaLevelTexts.ItemPath, 109) is { } line && _itemRefusalMessagesPosted == before + 1 && _messageLog.Shown == AreaMessageEntry.Text(AreaMessageKind.Message, line)
+            && view.DrawnTextsForSelfTest() >= 1, $"the not wieldable message (posted {_itemRefusalMessagesPosted - before}, drawn {view.DrawnTextsForSelfTest()})");
+        shot("not-wieldable");
+        posted++;
         ClearLevelMessages();
         return posted;
     }

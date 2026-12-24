@@ -12,7 +12,7 @@ namespace Arcanum.Session;
 /// The host builds it from the item's data, for an original item with <see cref="SessionEquipmentFacts.FromCombatFields"/> or, with
 /// the facts the best-item choice reads too, <see cref="SessionEquipmentFacts.Wearable"/>. <see cref="Worth"/>,
 /// <see cref="IdentifiedFlag"/>, <see cref="Throwable"/> and <see cref="Weight"/> (the item's effective weight) are read only by
-/// <see cref="GameSessionOwner.EquipBest"/> (ARC-WORLD-034); <see cref="UseArt"/> only by the host's body art (ARC-WORLD-112).
+/// <see cref="GameSessionOwner.EquipBest"/> (ARC-WORLD-034); <see cref="UseArt"/> only by the host's body art (ARC-WORLD-112) and art check (ARC-RENDER-5417).
 /// </summary>
 public sealed record SessionWearableItem(SessionItemKind Kind, IReadOnlyList<int> ScriptPoints, bool HasItemSpells, EquipmentItem Item)
 {
@@ -340,13 +340,16 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-UI-1925 (the wear test of a release on a slot of the hero's doll, ledger IW35): the refusal <see cref="Equip"/> would give <paramref name="item"/> for <paramref name="slot"/> from the hero's wear rules (slot fit,
-    /// two-handed weapon against a shield, race and gender of an armour) over what the hero wears now, asked before an item of another holder is taken or bought, so a refused wear moves nothing. No effect; <see cref="EquipmentRefusal.None"/> without a hero.
+    /// two-handed weapon against a shield, race and gender of an armour) over what the hero wears now, asked before an item of another holder is taken or bought, so a refused wear moves nothing. ARC-RENDER-5417: with
+    /// <paramref name="artCheck"/> the art lookup is part of the test, as in <see cref="Equip"/>. No effect; <see cref="EquipmentRefusal.None"/> without a hero.
     /// </summary>
-    public EquipmentRefusal QueryWearRefusal(SessionWearableItem item, EquipmentSlot slot)
+    public EquipmentRefusal QueryWearRefusal(SessionWearableItem item, EquipmentSlot slot, SessionWearArtCheck? artCheck = null)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(item);
-        return _hero is null ? EquipmentRefusal.None : EquipmentRules.CheckWear(item.Item, slot, HeroWearer(), _equipment.Items());
+        if (_hero is null) return EquipmentRefusal.None;
+        var refusal = EquipmentRules.CheckWear(item.Item, slot, HeroWearer(), _equipment.Items());
+        return refusal == EquipmentRefusal.None && artCheck is not null && EquipmentRules.NeedsArtCheck(item.Item, slot) && !artCheck(slot, item) ? EquipmentRefusal.NotWieldable : refusal;
     }
 
     private EquipmentMutationResult EquipMove(GameSessionVersion expected, string entity, EquipmentSlot slot, SessionWearableItem item,
