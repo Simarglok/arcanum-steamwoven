@@ -732,6 +732,7 @@ src/Arcanum.Simulation/Combat/AttackResolver.cs,LandHit,pending,
 src/Arcanum.Simulation/Combat/CombatWearRules.cs,HandsWear,pending,
 src/Arcanum.Simulation/Combat/KnockbackRules.cs,Destination,pending,
 src/Arcanum.Simulation/Combat/KnockbackRules.cs,LineRotation,pending,
+src/Arcanum.Simulation/Combat/KnockbackRules.cs,TileOffset,exempt,reference
 src/Arcanum.Simulation/Combat/LifeRules.cs,SkillHeal,pending,
 src/Arcanum.Simulation/Combat/LineOfFireRules.cs,ClearShot,pending,
 src/Arcanum.Simulation/Combat/LineOfFireRules.cs,Cover,pending,
@@ -969,6 +970,7 @@ src/Arcanum.World/AreaAiHostRoutes.cs,RelocateAlongPath,pending,
 src/Arcanum.World/AreaAiHostRoutes.cs,RelocateToRandomTile,pending,
 src/Arcanum.World/AreaAiHostRoutes.cs,ScriptProne,pending,
 src/Arcanum.World/AreaAiHostRoutes.cs,ScriptSteal,pending,
+src/Arcanum.World/AreaAiMovers.cs,LeaveOffCentre,exempt,host
 src/Arcanum.World/AreaAiMovers.cs,StandOf,exempt,host
 src/Arcanum.World/AreaBarter.cs,CheckGamble,exempt,host
 src/Arcanum.World/AreaBarter.cs,Deals,pending,
@@ -1074,6 +1076,7 @@ src/Arcanum.World/AreaItemAiming.cs,ApplyOnTile,pending,
 src/Arcanum.World/AreaItemScriptHost.cs,IsIdentified,exempt,host
 src/Arcanum.World/AreaItemUse.cs,Gate,pending,
 src/Arcanum.World/AreaKnockbackHost.cs,IdleRestart,pending,
+src/Arcanum.World/AreaKnockbackHost.cs,Interrupted,exempt,host
 src/Arcanum.World/AreaLevelMessages.cs,Encumbrance,pending,
 src/Arcanum.World/AreaLevelMessages.cs,SchemeText,pending,
 src/Arcanum.World/AreaLifeBars.cs,Unconscious,pending,

@@ -256,6 +256,8 @@ public interface IAreaAiFollowers
     bool Push(string entity, CellCoord cell) => Jump(entity, cell);
     /// <summary>ARC-RENDER-5384: writes the companion's pixel offset 0, 0 (<see cref="IAiGoalWorld.CentreOnTile"/>).</summary>
     void Centre(string entity) { }
+    /// <summary>ARC-RENDER-5551: a push of the companion was cut half way: <paramref name="offset"/> is added to its pixel offset (<see cref="AreaAiHost.PushInterrupted"/>).</summary>
+    void LeaveOffCentre(string entity, (int X, int Y) offset) { }
     /// <summary>ARC-RENDER-5384: the companion's pixel offset and facing, for the planner's forced first step; null for one that is not here.</summary>
     ((int X, int Y) Offset, NeighborDirection Facing)? Stance(string entity) => null;
 }
@@ -552,7 +554,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         if (Movers.Of(id) is not { } mover) return;
         var result = _session.RecordNpcPlace(_session.Version, new SessionMapId(_scene.RuntimeMap), id, mover.Cell, mover.Facing,
-            mover.MapOffset != (0, 0) || mover.Rest != (0, 0) ? mover.Rest : null);
+            // ARC-RENDER-5551: an offset an interrupted push left is written over once it is gone (the session keeps a field no value is named for).
+            mover.MapOffset != (0, 0) || mover.Rest != (0, 0) || _session.QueryNpcOffset(id) is { } kept && kept != (0, 0) ? mover.Rest : null);
         if (result.Failure != GameSessionFailure.None) Trace(id).Step = $"place not recorded: {result.Failure}";
     }
 
