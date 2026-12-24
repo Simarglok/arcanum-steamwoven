@@ -2641,6 +2641,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// effect flags, so the bump itself never stuns or knocks down; the session's life change starts the unconscious fall or the death its result asks for (which ends the push, GT62). Nothing for an NPC without a life record.
     /// ARC-MAGIC-5394 (0x42FA50, 0x4B4390, 0x45DA20): <paramref name="credit"/> is the damage's credit object, the push's source: it is the killer (the dying script's triggerer, the focus, the kill notice), a hero gets the
     /// experience of the damage and the kill award goes to the hero for its own or its follower's kill (<see cref="GameSessionOwner.RecordDamageExperience"/>); the taking-damage script still sees no attacker.
+    /// ARC-MAGIC-5528 (0x4B4390, ledger KC6): the step joins the cast host's damage steps as a spell's, a burn's and a trap's does (the number over the critter, a follower's near-death line), and the victim's worn items answer
+    /// after the experience and before the AI pass: going unconscious (0x45D5A0), then, with a credit object, dying (0x45DA20).
     /// </summary>
     public void PushBump(string id, int maximum, string? credit = null)
     {
@@ -2659,13 +2661,16 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         });
         if (LifeDamage.FromStep(step) is not { } damage) return;
         var applied = _session.ApplyDamage(_session.Version, build.Target, damage, new SessionDamageParties(null, credit));
+        var spells = _scene.Spells?.Invoke();
+        spells?.KeepDamageStep(id, step, applied);
         // The experience comes before the AI pass (0x4B5215, 0x4B52FC).
         if (credit is not null && applied.Outcome is { } outcome)
         {
             var by = credit == SessionSpellCaster.Hero ? SessionCombatant.Hero : SessionCombatant.Critter(credit);
             var given = _session.RecordDamageExperience(_session.Version, build, outcome, status.MaxHitPoints, by, applied.DeathStopped);
-            _scene.Spells?.Invoke()?.KeepDamageExperience(id, given);
+            spells?.KeepDamageExperience(id, given);
         }
+        spells?.FireItemEvents(applied.ItemEvents);
         if (applied.Disposition == GameSessionDisposition.Changed) Struck(id);
     }
 
@@ -2681,7 +2686,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             Attacker = new Combatant(), Target = _session.QueryHeroAttack()?.Combatant ?? new Combatant { IsPc = true }, TargetKind = AttackTargetKind.Critter, Difficulty = _session.Difficulty,
             Damage = DamageByType.Zero.With(DamageType.Normal, normal).With(DamageType.Fatigue, fatigue),
         });
-        if (LifeDamage.FromStep(step) is { } damage) _session.ApplyDamage(_session.Version, SessionLifeTarget.Hero, damage, new SessionDamageParties(null, credit));
+        if (LifeDamage.FromStep(step) is not { } damage) return;
+        var applied = _session.ApplyDamage(_session.Version, SessionLifeTarget.Hero, damage, new SessionDamageParties(null, credit));
+        var spells = _scene.Spells?.Invoke();
+        spells?.KeepDamageStep(SessionSpellCaster.Hero, step, applied);
+        spells?.FireItemEvents(applied.ItemEvents);
     }
 
     /// <summary>The step onto <paramref name="next"/>: a map NPC's mover takes the cell at once and slides its body there over the step's
