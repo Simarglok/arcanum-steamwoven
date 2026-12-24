@@ -13,7 +13,7 @@ fails its own line ([dispatcher](scr-dispatcher-runtime.md#per-line-failure-and-
 interpreter, event, dispatcher, writeback or world state here (slice S2 and
 later). The first admitted set and its rules come from the
 [ARC-RES-045 census](../research/scr-census.md#proposed-s1-admission-rules-p).
-Godot-free, net8.0. Original-executable parity is **NOT_VERIFIED**.
+Godot-free, net10.0. Original-executable parity is **NOT_VERIFIED**.
 
 ## Reader (`Arcanum.Data.Scripts`)
 

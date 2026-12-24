@@ -22,12 +22,13 @@ def main() -> int:
     sys.path.insert(0, str(root))
     from tools.local_dev.gamepad_export_gates import run_gate, validate_reports
     from tools.local_dev.gamepad_matrix_authority import input_map
-    sdk = Path.home() / '.local/share/dotnet'
+    from tools.local_dev import sdk as sdk_folder
+    version, sdk = sdk_folder.pinned_version(root), sdk_folder.require(root=root)
     dotnet = str(sdk / 'dotnet')
     godot = '/Applications/Godot_mono.app/Contents/MacOS/Godot'
     os.environ.update(DOTNET_ROOT=str(sdk), PATH=str(sdk) + ':/usr/bin:/bin:/usr/sbin:/sbin',
                       __GODOT_SHELL_ENV_SET='1', ARCANUM_GAMEPAD_CANDIDATE=head)
-    if subprocess.check_output([dotnet, '--version'], text=True).strip() != '8.0.425':
+    if subprocess.check_output([dotnet, '--version'], text=True).strip() != version:
         raise ValueError('canonical SDK mismatch')
     if not subprocess.check_output([godot, '--version'], text=True).startswith('4.7.2.stable.mono.'):
         raise ValueError('canonical Godot mismatch')
@@ -54,7 +55,7 @@ def main() -> int:
         gate('editor-import.log', godot, '--headless', '--editor', '--path', str(lab), '--quit')
         gate('sdk-editor-bridge.log', godot, '--headless', '--verbose', '--editor', '--path', str(lab), '--build-solutions', '--quit')
         bridge = (evidence / 'sdk-editor-bridge.log').read_text()
-        if ("Found .NET Sdk version '8.0.425': " + str(sdk / 'sdk/8.0.425') not in bridge
+        if (f"Found .NET Sdk version '{version}': " + str(sdk / 'sdk' / version) not in bridge
                 or 'Running:  ' + dotnet + ' build ' not in bridge
                 or '/opt/homebrew/' in bridge or 'ERROR:' in bridge):
             raise ValueError('editor bridge selected wrong SDK/executable or logged an error')

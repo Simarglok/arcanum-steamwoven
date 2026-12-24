@@ -63,11 +63,12 @@ case "$phase" in
   *) printf '%s\n' 'Endpoint validate/finalize phase required.' >&2; exit 2 ;;
 esac
 
-DOTNET_ROOT=${DOTNET_ROOT:-"$HOME/.local/share/dotnet"}
+DOTNET_ROOT=$(/usr/bin/python3 -B "$candidate_root/tools/local_dev/sdk.py") || exit 2
+SDK_VERSION=$(/usr/bin/python3 -B "$candidate_root/tools/local_dev/sdk.py" --version) || exit 2
 DOTNET="$DOTNET_ROOT/dotnet"
 GODOT=/Applications/Godot_mono.app/Contents/MacOS/Godot
 export DOTNET_ROOT PATH="$DOTNET_ROOT:/usr/bin:/bin:/usr/sbin:/sbin" __GODOT_SHELL_ENV_SET=1
-if test ! -x "$DOTNET" || test ! -x "$GODOT"; then printf '%s\n' 'Canonical SDK 8.0.425 or Godot 4.7.2 mono is unavailable.' >&2; exit 2; fi
+if test ! -x "$DOTNET" || test ! -x "$GODOT"; then printf '%s\n' "Canonical SDK $SDK_VERSION or Godot 4.7.2 mono is unavailable." >&2; exit 2; fi
 mkdir -p "$build_root/evidence"
 cleanup_candidate() {
   # The runtime-specific export adds a RID entry to the lock files of every project the viewer references; the candidate
@@ -152,7 +153,7 @@ fi
 # Release export (ARC-RENDER-009): optimized assemblies halve the original-data load; every gate below runs on it.
 run_log export.log "$GODOT" --verbose --headless --path "$project_root" --export-release 'macOS' "$build_root/ArcanumTerrainViewer.app"
 /usr/bin/grep -F "$DOTNET" "$build_root/evidence/export.log" >/dev/null
-/usr/bin/grep -F '8.0.425' "$build_root/evidence/export.log" >/dev/null
+/usr/bin/grep -F "$SDK_VERSION" "$build_root/evidence/export.log" >/dev/null
 app="$build_root/ArcanumTerrainViewer.app/Contents/MacOS/Arcanum Terrain Viewer"
 test -x "$app"
 run_log exported-headless.log /usr/bin/python3 -B "$project_root/tools/world_validate.py" --candidate-root "$candidate_root" --app "$app" --kind synthetic --timeout "$synthetic_seconds" --headless \

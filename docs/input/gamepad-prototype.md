@@ -8,7 +8,7 @@ The historical ARC-GPAD-002 evidence below describes its v1 behavior. Current Se
 
 ## ARC-GPAD-002 implementation
 
-The Gamepad Lab remains a standalone synthetic Godot 4.7.2 / .NET 8 experiment. It has procedural shapes only: no original data, extracted assets, game integration, original navigation, or controller cursor emulation.
+The Gamepad Lab remains a standalone synthetic Godot 4.7.2 / .NET 10 experiment. It has procedural shapes only: no original data, extracted assets, game integration, original navigation, or controller cursor emulation.
 
 World mode has two independent domains:
 

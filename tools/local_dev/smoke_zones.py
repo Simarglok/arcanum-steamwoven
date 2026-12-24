@@ -108,6 +108,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     # the runner itself: one zone proves it still runs
     ("tools/local_dev/smoke*", (CORE,), "smoke runner"), ("tools/local_dev/launch.py", (CORE,), "viewer arguments"),
     ("tools/local_dev/run_queue.py", (CORE,), "queue"), ("tools/local_dev/start_check.py", (CORE,), "start check"),
+    ("tools/local_dev/sdk.py", (CORE,), "SDK folder"),
     ("tools/local_dev/config.py", (CORE,), "inputs"), ("arcanum", (CORE,), "launcher script"), ("tools/arcanum-local", (CORE,), "launcher"),
     ("src/Arcanum.Executable/", (CORE,), "the executable interpreter (Session reads prototypes through it at every start)"),
     ("src/Arcanum.Input.Godot/", (CORE,), "the input adapter the viewer compiles"),

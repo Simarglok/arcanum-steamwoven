@@ -47,7 +47,7 @@ def main() -> int:
             raise ValueError('timeout policy')
         root = args.candidate_root.resolve(strict=True)
         sys.path.insert(0, str(root))
-        from tools.local_dev import area_validation, config, launch
+        from tools.local_dev import area_validation, config, launch, sdk
         before = candidate_state(root)
         head = before[0]
         if re.fullmatch(r'[0-9a-f]{40}', head) is None:
@@ -61,8 +61,9 @@ def main() -> int:
         subprocess.run(['git', '-C', str(root), 'check-ignore', '-q', str(private)], check=True)
         evidence = Path(tempfile.mkdtemp(prefix=host + '-area-', dir=private))
         env = dict(os.environ)
-        env.update(__GODOT_SHELL_ENV_SET='1', DOTNET_ROOT=str(Path.home() / '.local/share/dotnet'),
-                   PATH=str(Path.home() / '.local/share/dotnet') + ':/usr/bin:/bin:/usr/sbin:/sbin',
+        dotnet_root = str(sdk.require())
+        env.update(__GODOT_SHELL_ENV_SET='1', DOTNET_ROOT=dotnet_root,
+                   PATH=dotnet_root + ':/usr/bin:/bin:/usr/sbin:/sbin',
                    WORLD_DIAGNOSTIC_SETTINGS_TEST_PATH=str(evidence / 'input.json'),
                    WORLD_DIAGNOSTIC_ZOOM_TEST_PATH=str(evidence / 'zoom.json'),
                    ARC_AREA_REPORT=str(evidence / 'coverage.json'))
