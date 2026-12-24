@@ -1986,4 +1986,12 @@ HD on. The original's places, sounds and hit areas are kept; only the picture of
 | --- | --- | --- | --- |
 | 1 | Open the character sheet, the skills page. Look at the round plus and minus of the four rows. | Each stands in the middle of its hole, a green dome with a red sign in a brass ring. | open |
 | 2 | Point at a plus and at a minus, then hold one down. | Pointed at, only the sign lights up; held, the dome goes dark and the sign glows a little lower. | open |
-| 3 | Open the options from the main menu and from the game. Look at, point at and hold the left and the right arrow of a control. | The arrow covers the round button painted on the plate; it lights up and goes dark as the plus and minus do, and the value changes on the release. | open |
+| 3 | Open the options from the main menu and from the game. Look at, point at and hold the left and the right arrow of a control. | The arrow covers the round button painted on the plate (known: a thin rim of the painted ring shows round it until the new plate, #3279); it lights up and goes dark as the plus and minus do, and the value changes on the release. | open |
+
+## ARC-UI-4574 — the skill group buttons in their sockets (2026-12-24)
+
+The four round buttons at the top of the sheet's Skills page (combat, thieving, social, technological) stood 0.18 to 0.25 units up and left of the middle of their black sockets; they now stand in the middle (issue #4574).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Open the character sheet on the Skills page with the HD interface and look at the four round buttons; press each in turn. | Every button fills its socket evenly on all sides, idle and pressed. | open |

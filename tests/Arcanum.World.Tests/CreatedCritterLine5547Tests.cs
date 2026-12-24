@@ -38,6 +38,7 @@ public sealed class CreatedCritterLine5547Tests
         }
 
         public AreaAiHost Host { get; }
+        public AreaGridSession Grid => _grid;
         public AreaAiHostRebindTests.Fixture Fixture => _f;
         public GameSessionOwner Session => _f.Session;
         public string Make(CellCoord cell)

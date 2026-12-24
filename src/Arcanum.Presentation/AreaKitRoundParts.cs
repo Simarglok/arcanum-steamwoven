@@ -132,7 +132,7 @@ public static class AreaKitRoundParts
 
     /// <summary>
     /// ARC-UI-3182: the centre of the black socket the character sheet's page master (skills, disciplines, spells) carries for each round button, in the page's units (<c>tools/steamwoven_ui/page_sockets.py</c> fits a disc to each and checks this table; it
-    /// is the page masters of ARC-UI-2929). The kit's face stands in that socket, not where the old art's dome stood: the table's dome centres (<see cref="Parts"/>) lie up to 1.2 units from it on the skill groups and the disciplines. Without it a face
+    /// is the page masters of ARC-UI-2929, the four skill groups 302 to 305 on the skills page as #3182 left it, ARC-UI-4574). The kit's face stands in that socket, not where the old art's dome stood: the table's dome centres (<see cref="Parts"/>) lie up to 1.2 units from it on the skill groups and the disciplines. Without it a face
     /// sat off its socket by that rest plus the pixel snap of its node.
     /// </summary>
     private static readonly Dictionary<int, (float X, float Y)> PageSockets = new()
@@ -153,10 +153,10 @@ public static class AreaKitRoundParts
         [110] = (135.94f, 51.81f),
         [116] = (185.96f, 51.82f),
         [122] = (210.97f, 51.82f),
-        [302] = (37.94f, 34.28f),
-        [303] = (91.87f, 34.20f),
-        [304] = (146.17f, 34.13f),
-        [305] = (200.23f, 34.21f),
+        [302] = (38.12f, 34.45f),
+        [303] = (92.04f, 34.35f),
+        [304] = (146.29f, 34.27f),
+        [305] = (200.38f, 34.35f),
         [306] = (23.64f, 22.48f),
         [307] = (50.20f, 45.15f),
         [308] = (78.45f, 23.30f),
