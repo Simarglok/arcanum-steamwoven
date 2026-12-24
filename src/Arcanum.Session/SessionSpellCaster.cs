@@ -124,8 +124,8 @@ public sealed record SpellCastAttempt(SpellCastAttemptOutcome Outcome, int? Mess
 
 public enum SpellCastEventKind
 {
-    /// <summary>spell.mes <see cref="SpellCastEvent.Value"/> for the local player (601 maintenance, 602 checks or a shelled source,
-    /// 603 a shelled target, 643 a resisting target).</summary>
+    /// <summary>spell.mes <see cref="SpellCastEvent.Value"/> for the local player (600 a cost, 601 maintenance, 602 checks or a shelled source,
+    /// 603 a shelled target, 604 no line of fire, 605 a refused raise, 10000 a refused teleport).</summary>
     Message,
     /// <summary>A payment charged its payer this much fatigue.</summary>
     FatiguePaid,
@@ -135,7 +135,7 @@ public enum SpellCastEventKind
     Healed,
     /// <summary>A component of a type no slice implements yet (the value is its <see cref="SpellComponentType"/>) did nothing.</summary>
     ComponentNotReady,
-    /// <summary>A target resisted.</summary>
+    /// <summary>A target resisted (0x45A520: the resisted effect on it, number 643 of 0x456E60, and no text; ARC-MAGIC-5502).</summary>
     Resisted,
     /// <summary>The run was freed.</summary>
     Freed,
@@ -1274,15 +1274,11 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
                 case SpellRunNoteKind.Message: _log.Add(new(SpellCastEventKind.Message, note.Run, note.Value)); break;
                 case SpellRunNoteKind.Resisted:
                     _log.Add(new(SpellCastEventKind.Resisted, note.Run, 0, note.Target?.Object?.Id));
-                    if (IsLocalPlayer(runs(note.Run)?.Parent)) _log.Add(new(SpellCastEventKind.Message, note.Run, ResistedMessage));
                     break;
                 case SpellRunNoteKind.Freed: _released.Remove(note.Run); _missiles.Remove(note.Run); _log.Add(new(SpellCastEventKind.Freed, note.Run)); break;
             }
         }
     }
-
-    /// <summary>spell.mes: a resisting target (the host's feedback, 0x45A520).</summary>
-    public const int ResistedMessage = 643;
 
     private void Pay(int run, string payer, SpellPayment payment)
     {
