@@ -668,7 +668,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-SKILLS-002, ARC-AI-5508: the NPC as it fights now: a follower the session levelled with its saved sheet's skills and level, and any NPC under its effect list
+    /// ARC-SKILLS-002, ARC-AI-5508: the NPC as it fights now: a follower the session levelled with its saved sheet's skills, level, stats and life facts (ARC-COMBAT-5590), and any NPC under its effect list
     /// (<see cref="WithNpcEffects"/>). The one reading of the session's own attacks, the AI host's combat values and the best-items choice. The sheet's build is kept until the saved sheet or the given build
     /// changes (<see cref="SessionCritterCombat.WithSheet"/>), so an AI tick that asks again makes none.
     /// </summary>
@@ -676,10 +676,36 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(npc);
+        return WithNpcEffects(WithNpcSheet(npc));
+    }
+
+    /// <summary>
+    /// ARC-COMBAT-5590: the NPC under its saved sheet in the sector it stands in, without its effect list: what <see cref="Levelled"/> lays the list over, and the life facts a host hands the session (which lays the
+    /// list over them itself).
+    /// </summary>
+    public SessionCritterCombat WithNpcSheet(SessionCritterCombat npc)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(npc);
         // The sector first: a caller that gives the raw build and one that gives the sector's meet the same kept sheet build.
         npc = WithNpcSector(npc);
-        return WithNpcEffects(_advancement.Npcs.TryGetValue(npc.Entity, out var levelled) ? npc.WithSheet(levelled.Sheet) : npc);
+        return _advancement.Npcs.TryGetValue(npc.Entity, out var levelled) ? npc.WithSheet(levelled.Sheet) : npc;
     }
+
+    // ARC-COMBAT-5590: a host's life facts of an NPC under its saved sheet. A host gives its map data's facts or the levelled build's: both end the same (SessionCritterCombat.LevelledFacts sets, it adds nothing).
+    // Kept per facts object, so an AI tick that asks again works nothing out and the effect list's kept result (WithWrittenEffects) is met again.
+    private LifeFacts WithLevelledLife(string entity, LifeFacts facts)
+    {
+        if (!_advancement.Npcs.TryGetValue(entity, out var levelled)) return facts;
+        if (_levelledLife.TryGetValue(facts, out var kept) && ReferenceEquals(kept.Sheet, levelled.Sheet)) return kept.Laid;
+        var laid = SessionCritterCombat.LevelledFacts(facts, levelled.Sheet);
+        _levelledLife.AddOrUpdate(facts, new(levelled.Sheet, laid));
+        return laid;
+    }
+
+    private sealed record LevelledLife(AdvancementSheet Sheet, LifeFacts Laid);
+
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<LifeFacts, LevelledLife> _levelledLife = new();
 
     /// <summary>
     /// ARC-MAGIC-027 (MA-2): the NPC's combat values under its effect list, the session's else the loaded one (<see cref="QueryNpcEffects"/>): the stat changes of the entries reach its stats

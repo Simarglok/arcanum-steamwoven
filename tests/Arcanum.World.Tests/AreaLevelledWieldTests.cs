@@ -73,11 +73,11 @@ public sealed class AreaLevelledWieldTests
     }
 
     // The saved record of the guard with this many throwing points (the scheme write stores the record as given).
-    private static void Record(GameSessionOwner session, int throwing, int scheme)
+    private static void Record(GameSessionOwner session, int throwing, int scheme, int dexterity = 20)
     {
         var skills = new int[12];
         skills[(int)Skill.Throwing] = throwing;
-        var sheet = new AdvancementSheet(CharacterRace.Human, false, [20, 20, 20, 20, 20, 20, 20, 20], 0, 0, 9, 0, [.. skills], [.. new int[4]], [.. new int[16]], [.. new int[8]], 0, 0, 0, 0);
+        var sheet = new AdvancementSheet(CharacterRace.Human, false, [20, dexterity, 20, 20, 20, 20, 20, 20], 0, 0, 9, 0, [.. skills], [.. new int[4]], [.. new int[16]], [.. new int[8]], 0, 0, 0, 0);
         Assert.AreEqual(GameSessionDisposition.Changed, session.SetAutoLevelScheme(session.Version, SessionSchemeTarget.ForNpc(new SessionNpcAdvancement(Guard, sheet, 0)), scheme).Disposition);
     }
 
@@ -122,5 +122,24 @@ public sealed class AreaLevelledWieldTests
         session.NpcSectorAptitude = null;
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteNpcAdvancementStat(session.Version, Map, Guard, 17, 12).Disposition);
         Assert.AreEqual(12, session.Levelled(build).Level, "a changed record is read at once");
+    }
+
+    /// <summary>ARC-COMBAT-5590: the turn-based round and the life timers read the saved sheet too: the sheet's dexterity gives the speed (its action points) and its points and level the maxima.</summary>
+    [TestMethod]
+    public void The_round_and_the_life_timers_read_the_saved_sheet()
+    {
+        var (session, _, combat, world) = Setup();
+        using var owned = session;
+        SessionCombatantFacts Round() => AreaRoundScan.Facts(session, combat, null, _ => false, Guard)!;
+        var recruit = Round();
+        Record(session, throwing: 0, scheme: 5, dexterity: 13);
+        var levelled = Round();
+        Assert.AreEqual((25, 13), (recruit.Speed, levelled.Speed), "dexterity 20 (its bonus of 5) and the sheet's 13");
+        Assert.AreEqual(session.Levelled(combat.Critter(Guard)!).EffectiveStat(CharacterStat.Speed, LifeState.Unharmed), levelled.Speed);
+        Assert.AreEqual(13, TurnBasedRules.ActionPointGrant(levelled.Speed));
+        // 4 × 0 + 0 + 20 + 2 × (20 + 9) + 4, for the round, the timers' facts and the life alike.
+        Assert.AreEqual(82, LifeRules.MaxHitPoints(levelled.Life, 0));
+        Assert.AreEqual(82, LifeRules.MaxHitPoints(world.CritterFacts(Map, Guard)!, 0));
+        Assert.AreEqual(82, session.QueryLife(combat.Critter(Guard)!.Target).View!.Status.MaxHitPoints);
     }
 }
