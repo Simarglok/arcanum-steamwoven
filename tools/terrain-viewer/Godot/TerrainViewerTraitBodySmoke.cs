@@ -174,6 +174,59 @@ public partial class ViewerToolsApp
             // ARC-MAGIC-1219 (owner D1, D3): the four body spells (air, fire, water, earth) put their elemental body on the hero: its weapon part follows combat mode, an attack plays an ART of its own (not the stand
             // pose), the elementals' palette 1 is read as palette 0 (their ARTs hold no other), and the END takes the body off (the worn items and the END orders are QuestScenarioTraitRulesRealDataTests').
             var seen = new HashSet<int>();
+            async Task StunFrame()
+            {
+                // One host frame of 50 ms with the goal and the knock-down steps, which Settle leaves out.
+                TickAreaClock(_talkSmokeHostMs += 50);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                SyncAreaInventory(); FlushSpellLog(null); ProcessAreaAi(); ProcessHeroKnockdown();
+            }
+            async Task RequireBlend(int species, string pose)
+            {
+                SyncAreaBodyStyles();
+                // A changed style holds the last submission until the canvas's next frame.
+                for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                var drawn = _canvas!.HeroDrawnForSelfTest();
+                Require(drawn is { } hero && hero.Command.Additive == species is 26 or 27 or 28 && (!hero.Command.Additive || hero.Command is { Unlit: true, Alpha: 255 } && hero.Light == Colors.White),
+                    $"species {species} {pose}: the fire, water and air bodies are drawn additive and unlit, the earth body is not: additive={drawn?.Command.Additive} light={drawn?.Light}");
+            }
+            // ARC-RENDER-5610: the capture of the blend (local, ignored): at each cell of ARC_AREA_TRAIT_PLACES ("dx,dy;dx,dy", cells from the hero's place) the hero's elemental body standing and stunned, drawn opaque as before the
+            // change (no body style, the one difference) and as now, from one frame. Files PREFIX-blend-SPECIES-PLACE-stand|stun-before|after.png.
+            var blendFrom = HeroPoolPlace()!.Value.Cell;
+            async Task BlendShots(int species)
+            {
+                if (capture is not { Length: > 0 } || System.Environment.GetEnvironmentVariable("ARC_AREA_TRAIT_PLACES") is not { Length: > 0 } listed || _worldActor.Session is not AreaGridSession at) return;
+                var hud = _hud?.Visible ?? false;
+                if (_hud is not null) _hud.Visible = false;
+                async Task Pair(string name)
+                {
+                    foreach (var after in new[] { false, true })
+                    {
+                        if (after) { _bodyStyleStamp = null; SyncAreaBodyStyles(); } else { SyncAreaBodyStyles(); _canvas!.SetAreaBodyStyles(null, null); }
+                        for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        using var image = GetViewport().GetTexture().GetImage();
+                        Require(image.SavePng($"{capture}-blend-{species}-{name}-{(after ? "after" : "before")}.png") == Error.Ok, "the capture was saved");
+                    }
+                }
+                var index = 0; var from = blendFrom;
+                foreach (var cell in listed.Split(';').Select(part => part.Split(',').Select(int.Parse).ToArray()))
+                {
+                    var runtime = new AreaMapRuntime(area.Snapshot, at.Snapshot, at.Chart);
+                    AreaSmokePlace(runtime, AreaSmokeStandable(runtime, new(checked((int)(from.X + cell[0] - at.Chart.OriginX)), checked((int)(from.Y + cell[1] - at.Chart.OriginY))), 2));
+                    PublishWorldSelection(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+                    await Settle(4);
+                    await Pair($"{index}-stand");
+                    session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new Arcanum.Simulation.Combat.LifeDamage { Effects = Arcanum.Simulation.Combat.CriticalHitEffects.Stun });
+                    // frames: each iteration steps the synthetic world clock
+                    for (var i = 0; i < 40 && _worldActor.DownPose is not { Action: ActorDiagnosticAction.Stunned, Frame: >= 8 }; i++) await StunFrame();
+                    await Pair($"{index}-stun");
+                    HeroRunsHost()?.LoseAll("SMOKE_STUN_CUT");
+                    // frames: each iteration steps the synthetic world clock
+                    for (var i = 0; i < 40 && _worldActor.DownPose is not null; i++) await StunFrame();
+                    index++;
+                }
+                if (_hud is not null) _hud.Visible = hud;
+            }
             foreach (var spell in new[] { 13, 18, 23, 28 })
             {
                 try
@@ -193,16 +246,13 @@ public partial class ViewerToolsApp
                     Require(calm.Provenance.StartsWith($"hero monster body species{body.Species} "), "the provenance names the monster body: " + calm.Provenance);
                     Require(_readyActor is { } calmFrame && calmFrame.TextureKey.Selector >> 28 == 12 && _cache.TryGet(calmFrame.TextureKey, out _), "the drawn frame is the elemental's and uploaded");
 
+                    // ARC-RENDER-5610 (0x452B00, 0x443170).
+                    await RequireBlend(body.Species, "standing");
+                    if (body.Species is 26 or 27 or 28) await BlendShots(body.Species);
+
                     // ARC-COMBAT-5562: the air elemental's stunned ART (over 1 MiB) is read, so a stun of a hero in Body of Air plays that body's own animation 23.
                     if (body.Species == 28)
                     {
-                        // One host frame of 50 ms with the goal and the knock-down steps, which Settle leaves out.
-                        async Task StunFrame()
-                        {
-                            TickAreaClock(_talkSmokeHostMs += 50);
-                            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                            SyncAreaInventory(); FlushSpellLog(null); ProcessAreaAi(); ProcessHeroKnockdown();
-                        }
                         // The saved views leave the diagnostic panel out.
                         var hudShown = _hud?.Visible ?? false;
                         if (_hud is not null) _hud.Visible = false;
@@ -212,6 +262,7 @@ public partial class ViewerToolsApp
                         // frames: each iteration steps the synthetic world clock
                         for (var i = 0; i < 40 && _worldActor.DownPose is not { Action: ActorDiagnosticAction.Stunned, Frame: >= 8 }; i++) await StunFrame();
                         var stunnedPose = _worldActor.DownPose; var stunnedKey = _readyActor?.TextureKey;
+                        await RequireBlend(body.Species, "stunned");
                         await Shot("hero-air-stunned");
                         if (_hud is not null) _hud.Visible = hudShown;
                         Require(stunnedPose is { Action: ActorDiagnosticAction.Stunned } && calm.Stunned is { } own && (own.Selector >> 6 & 31) == 23 && stunnedKey?.Selector == own.Selector && _cache.TryGet(stunnedKey.Value, out _),
@@ -245,10 +296,12 @@ public partial class ViewerToolsApp
                     FlushSpellLog(null);
                     await Until(() => session.QueryTraitArt(SessionSpellCaster.Hero) is null && !WantedHeroBody().IsMonster && _worldActor.Profile.Idle.Selector >> 28 != 12,
                         $"spell {spell}: the END gave the hero its own body back");
+                    await RequireBlend(-1, "restored");
                 }
                 finally { if (HeroInCombatMode) ToggleCombatMode(); }
             }
             Require(seen.SetEquals([3, 26, 27, 28]), $"the four body spells made the four elementals (saw {string.Join(",", seen.Order())})");
+            GD.Print("ARC-RENDER-5610 trait-body blend: species 26, 27 and 28 additive and unlit, 3 and the restored body opaque");
             GD.Print("ARC-MAGIC-046 native-smoke trait-body PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Species = art.Species }));
         }
         finally
