@@ -13,7 +13,9 @@ import unittest
 from unittest import mock
 import zipfile
 
-from tools.local_dev import daily, focus_guard, package, run_queue
+from tools.local_dev import daily, focus_guard, own_home, package, run_queue
+
+own_home.use()  # ARC-DEV-5658: never the machine's playing mode, queue or settings
 
 
 METAL = "Metal 4.0 - Forward Mobile - Using Device #0: Apple - Apple M4 Pro (Apple9)\n"
@@ -304,7 +306,8 @@ class PackageTests(unittest.TestCase):
                           ["-C", str(self.worktree), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "lane", "--allow-empty"]):
             subprocess.run(["git", *arguments], cwd=self.repo, check=True, capture_output=True)
         lane = subprocess.check_output(["git", "-C", str(self.worktree), "rev-parse", "HEAD"], text=True).strip()
-        self.assertEqual(self.run_candidate(self.root / "scratch", "win"), 0, self.errors.getvalue())
+        with mock.patch.object(package, "owner_playing", return_value=None):
+            self.assertEqual(self.run_candidate(self.root / "scratch", "win"), 0, self.errors.getvalue())
         self.assertIn(f"commit {lane}\n", (self.root / "scratch" / "windows" / "BUILD.txt").read_text())
 
     def test_a_commit_whose_client_does_not_know_candidates_is_refused(self) -> None:  # ARC-DEV-3856
