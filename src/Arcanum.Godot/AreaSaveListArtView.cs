@@ -45,7 +45,6 @@ public partial class AreaSaveListArtView : Control
     // ARC-UI-5598: one button layer; the toggle and the rows are answered apart.
     internal readonly AreaHeldPress<Hit> _press = new(_ => AreaPressKind.Push);
     private readonly AreaScrollTrackHold _track = new();
-    private bool _heldFromBar;
     private Vector2 _pointer;
     // ARC-UI-3511: the shared scroll bar widget (OF5, ALP10) beside the list; its value is the scroll top.
     internal AreaSheetScrollBar? _bar;
@@ -392,9 +391,9 @@ public partial class AreaSaveListArtView : Control
     {
         // A hidden view gets no release: nothing is held in it any more.
         if (!IsVisibleInTree()) LetGo();
-        // Steamwoven: a hold that began on the thumb or the track and strays onto Load, Delete or Back does not press it.
+        // Steamwoven: only a press that began on Load, Save, Delete or Back holds it; one that began elsewhere and strays onto it does not press it.
         var at = HitAt(_pointer);
-        if (_heldFromBar && at is { Button: not null } && HeldListPressRepeats?.Invoke() != true) at = null;
+        if (at is { Button: not null } && at != _press.Held && HeldListPressRepeats?.Invoke() != true) at = null;
         var hit = _press.Poll(at, now, out var recorded);
         if (recorded) Record(hit, first: false);
         if (!_press.Down) SetProcess(false);
@@ -410,12 +409,9 @@ public partial class AreaSaveListArtView : Control
         }
         else if (hit is not null) SoundRequested?.Invoke(AreaGameBarLayout.PressSound);
         QueueRedraw();
-        if (first) _heldFromBar = false;
         if (_bar is not { Dragging: false } bar) return hit is not null;
         _dragOffset = 0;
-        var taken = _track.Record(bar, (int)_pointer.X, (int)_pointer.Y, first, HeldListPressRepeats?.Invoke() == true);
-        if (first) _heldFromBar = taken;
-        return taken || hit is not null;
+        return _track.Record(bar, (int)_pointer.X, (int)_pointer.Y, first, HeldListPressRepeats?.Invoke() == true) || hit is not null;
     }
 
     public override void _GuiInput(InputEvent input)

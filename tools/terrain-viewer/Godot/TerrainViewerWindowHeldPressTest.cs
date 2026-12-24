@@ -257,6 +257,37 @@ public static partial class TerrainViewerSelfTest
                     Button(view, In(bar().UpArrow), false);
                 }
             }
+            // Load, Delete and Back dragged onto from a save row, an empty place and the track; and from one button to another, which presses nothing in both modes.
+            var actions = new List<AreaSaveListArtButton>();
+            save.ButtonPressed += actions.Add;
+            var buttons = Enum.GetValues<AreaSaveListArtButton>();
+            Vector2 Place(AreaSaveListArtButton button) { var (_, x, y) = AreaSaveListArtLayout.Button(button); return In((x, y)); }
+            void Drag(Vector2 from, Vector2 to) { Button(save, from, true); Move(save, to); save.PollHeld(Due()); save.PollHeld(Due()); Button(save, to, false); }
+            var saveRow = AreaSaveListArtLayout.Row(2);
+            foreach (var mode in new[] { false, true })
+                foreach (var button in buttons)
+                {
+                    original = mode;
+                    foreach (var from in new[] { new Vector2(saveRow.X + 3, saveRow.Y + 3), new Vector2(400, 5) })
+                    {
+                        actions.Clear();
+                        Drag(from, Place(button));
+                        Require(actions.SequenceEqual(mode ? [button] : []), $"a press from {from} dragged onto {button}, Original={mode}: {string.Join(",", actions)}");
+                    }
+                    foreach (var began in buttons.Where(b => b != button))
+                    {
+                        actions.Clear();
+                        sounds.Clear();
+                        Drag(Place(began), Place(button));
+                        Require(actions.Count == 0 && sounds.SequenceEqual([3000]), $"a press on {began} dragged onto {button} activates neither, Original={mode}");
+                    }
+                    actions.Clear();
+                    Button(save, Place(button), true); save.PollHeld(Due()); Move(save, nowhere); save.PollHeld(Due()); Move(save, Place(button)); save.PollHeld(Due());
+                    Button(save, Place(button), false);
+                    Require(actions.SequenceEqual([button]), $"a press on {button} that leaves and comes back acts once on the release, Original={mode}");
+                }
+            Require(picked.Count == 2 * buttons.Length, "a press on a save row picks it once");
+            picked.Clear();
             (original, acted) = (false, 0);
             chosen.Clear();
             Require(picked.Count == 0 && acted == 0 && chosen.Count == 0, "the bars chose no row and pressed no button");
