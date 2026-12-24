@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from tools.local_dev import config, launch
+from tools.local_dev import config, launch, sdk
 from tools.local_dev import test_grid_dev as grid_fixtures
 
 
@@ -179,7 +179,7 @@ class WorldRunnerStageTests(unittest.TestCase):
         self.assertEqual((2, "executable-resolution", None), (code, report["failureStage"], report["exitCode"]))
         self.oracle.unlink()
         # Invoke owns no reference mutation; restore the fixture after missing-input check.
-        with patch.object(Path, "read_text", return_value="{}"):
+        with patch.object(Path, "read_text", return_value="{}"), patch.object(sdk, "require", return_value=Path("/sdk")):
             code, report = self.invoke()
         self.assertEqual((2, "private-reference-admission"), (code, report["failureStage"]))
 

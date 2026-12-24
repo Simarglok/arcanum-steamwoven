@@ -1,7 +1,8 @@
 # .NET 10 with Godot 4.7.2: feasibility trial (ARC-DEV-3854)
 
 Slice 1 of epic [#3853](https://github.com/Simarglok/arcanum-steamwoven/issues/3853), run on 2026-12-24 at commit
-`943e06def` (Apple M4 Pro, macOS 27.3). Trial only: the project still builds with SDK 8.0.425 and `net8.0`. All trial
+`943e06def` (Apple M4 Pro, macOS 27.3). Trial only: at that commit the project still built with SDK 8.0.425 and `net8.0`;
+ARC-DEV-3775 made the switch the same day ([the SDK folder](../workflow/toolchain.md#the-sdk-folder-of-a-checkout-arc-dev-3775)). All trial
 edits were made in scratch copies and are not in git.
 
 **Answer: Godot 4.7.2 .NET imports, builds, runs and exports this project with SDK 10, for `net8.0` and for `net10.0`

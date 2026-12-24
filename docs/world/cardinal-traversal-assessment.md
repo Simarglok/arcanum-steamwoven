@@ -325,7 +325,7 @@ material0,key0,selected name entry5353. Sources/prototypes/individual identities
 remain those in the [merged evidence](../research/cardinal-traversal-evidence.md),
 with no assets/names retained in reports. This tests original DATA, not gameplay.
 
-Use canonical SDK8.0.425 as in [toolchain](../workflow/toolchain.md). Configure
+Use the canonical SDK as in [toolchain](../workflow/toolchain.md). Configure
 ARCANUM_STATIC_MODULE, ARCANUM_STATIC_RESOURCE, ARCANUM_STATIC_PROTOTYPES locally
 and the same module/resource as ARCANUM_TERRAIN_MODULE/RESOURCE; no paths in Git.
 

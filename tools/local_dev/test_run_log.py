@@ -323,11 +323,13 @@ class WrapperTests(unittest.TestCase):
         self.assertNotIn("homebrew-sdk", text)
         self.assertIn(f"root={root}", text)
 
-    def test_a_missing_pinned_sdk_is_named_and_leaves_path(self) -> None:
-        result, text = self.dotnet_run(Path(self.temp.name) / "no-sdk")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("homebrew-sdk", text)
-        self.assertIn("ARCANUM_QUEUE note: no pinned SDK at", result.stderr)
+    def test_a_missing_pinned_sdk_refuses_the_run_with_the_install_line(self) -> None:  # ARC-DEV-3775: never another SDK from PATH
+        env = {**self.env, "DOTNET_ROOT": str(Path(self.temp.name) / "no-sdk"), "PATH": "/usr/bin:/bin"}
+        result = subprocess.run([sys.executable, "-B", str(ARCANUM), "run", "--kind", "dotnet", "--", "sh", "-c", "dotnet --version"],
+                                capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual((result.returncode, result.stdout), (run_queue.MISSING_SDK_EXIT, ""))
+        self.assertEqual(result.stderr.count("\n"), 1, result.stderr)
+        self.assertIn("install it with: ", result.stderr)
 
     def test_verbose_streams_as_before(self) -> None:
         result = self.run_wrapper("print('hello')", "--verbose")
@@ -377,12 +379,15 @@ class ExportGatesRunTests(unittest.TestCase):
                 (repo / project).mkdir(parents=True, exist_ok=True)
                 (repo / project / "packages.lock.json").write_text("{}\n")
             shutil.copyfile(REPO / "tools/terrain-viewer/Godot/tools/validate-macos.sh", tools / "validate-macos.sh")
+            (repo / "tools/local_dev").mkdir()
+            for name in ("tools/local_dev/sdk.py", "global.json"):  # the script asks sdk.py for the folder and the version
+                shutil.copyfile(REPO / name, repo / name)
             (sdk / "dotnet").write_text("#!/bin/sh\necho 'error NU1004: synthetic restore failure'\nexit 7\n")
             (sdk / "dotnet").chmod(0o755)
             environment = {"HOME": str(root), "PATH": "/usr/bin:/bin", "TMPDIR": str(root), "DOTNET_ROOT": str(sdk),
                            "ARCANUM_TERRAIN_GATES_DIR": str(gates), "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
                            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-            for arguments in (("init", "-q"), ("add", "tools", "src"), ("commit", "-qm", "c")):
+            for arguments in (("init", "-q"), ("add", "tools", "src", "global.json"), ("commit", "-qm", "c")):
                 subprocess.run(["git", *arguments], cwd=repo, check=True, capture_output=True, env=environment)
             command = ["/bin/sh", "tools/terrain-viewer/Godot/tools/validate-macos.sh"]
             result = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=60, env=environment)

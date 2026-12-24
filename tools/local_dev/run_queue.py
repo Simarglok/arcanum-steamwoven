@@ -34,7 +34,7 @@ import threading
 import time
 from typing import Any, Callable, Sequence
 
-from . import config, crash_report, focus_guard, memory_state, menubar, run_log, sleep_state, start_check
+from . import config, crash_report, focus_guard, memory_state, menubar, run_log, sdk as sdk_folder, sleep_state, start_check
 
 SCHEMA = "arcanum-run-queue-v1"
 KINDS = ("window", "headless", "export", "dotnet", "quick", "solo")
@@ -86,6 +86,7 @@ GROUP_POLL_SECONDS = 0.05
 # ARC-DEV-3774: what a command that ended by itself left in its group gets this long to end on its own before it is stopped.
 LINGER_SECONDS = 2.0
 TIMEOUT_EXIT = 124
+MISSING_SDK_EXIT = 120  # ARC-DEV-3775: the pinned .NET SDK is not installed; the command did not start
 LOW_MEMORY_EXIT = 121  # ARC-DEV-3681: --strict-memory refused a solo run on low memory; its command did not start
 FRONT, NORMAL, LOW = 0, 1, 2  # ticket priority: FRONT for the owner's ./arcanum area|world|map launches and ./arcanum package (ARC-DEV-400); LOW for ./arcanum main-smoke (ARC-DEV-2226): every ordinary run goes first
 LAST = 3  # ARC-DEV-5512: a waiting second step of a smoke run, behind every other run, so none (of an older wrapper either) ever waits for it
@@ -1355,8 +1356,22 @@ def nested(kind: str) -> bool:
 
 
 def pinned_sdk(environment: dict[str, str]) -> Path:
-    """The pinned .NET SDK folder: DOTNET_ROOT, else ~/.local/share/dotnet (docs/workflow/toolchain.md)."""
-    return Path(environment.get("DOTNET_ROOT") or Path.home() / ".local" / "share" / "dotnet")
+    """The .NET SDK folder of this checkout's global.json (ARC-DEV-3775, sdk.folder), or the caller's own DOTNET_ROOT."""
+    return sdk_folder.folder(environment)
+
+
+NEEDS_SDK = re.compile(r"\bdotnet\b|/Godot_mono\.app/")
+
+
+def missing_sdk(command: Sequence[str], environment: dict[str, str]) -> str | None:
+    """ARC-DEV-3775: the install line when the command starts dotnet or the Godot editor and the pinned SDK is not there. Without
+    this it would find another SDK or runtime, or fail with an error that does not name the cause."""
+    if not any(NEEDS_SDK.search(part) for part in command):
+        return None
+    try:
+        return sdk_folder.problem(environment)
+    except sdk_folder.SdkError as error:
+        return str(error)
 
 
 def command_environment(kind: str, seq: int, base: dict[str, str] | None = None) -> dict[str, str]:
@@ -1598,6 +1613,9 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     if not math.isfinite(seconds) or seconds < 0:
         raise ValueError("--estimate must be a finite number of seconds, 0 or more")
     seconds = min(seconds, MAX_ESTIMATE_SECONDS)
+    if (missing := missing_sdk(command, dict(os.environ))) is not None:
+        say(f"refused: {missing}")
+        return MISSING_SDK_EXIT
     if nested(kind):
         say(f"nested ticket={os.environ[TICKET_ENV]} (runs inside its place)")
         if kind == "solo":

@@ -42,7 +42,7 @@ Research-first, every component deliberately **bounded**; not a playable game
 yet. Current state: the component catalogue
 [`docs/project/status.md`](docs/project/status.md).
 
-- Toolchain: .NET SDK 8.0.425 (`global.json`, no roll-forward), net8.0,
+- Toolchain: .NET SDK 10.0.405 (`global.json`, no roll-forward; own folder, [which one](docs/workflow/toolchain.md#the-sdk-folder-of-a-checkout-arc-dev-3775)), net10.0,
   `TreatWarningsAsErrors`, central package versions + lock files
   (`restore --locked-mode`), MSTest; Godot **4.7.2 .NET** through the
   `godot_canonical` wrapper ([toolchain](docs/workflow/toolchain.md)).

@@ -37,9 +37,10 @@ from typing import Callable, Sequence
 import zipfile
 
 try:  # imported by the launcher modules, or run as a script (python3 package.py)
-    from . import focus_guard
+    from . import focus_guard, sdk as sdk_folder
 except ImportError:
     import focus_guard  # type: ignore[no-redef]
+    import sdk as sdk_folder  # type: ignore[no-redef]
 
 ROOT = Path(__file__).resolve().parents[2]
 # ARC-DEV-4710: the package is exported from the game client's own project; the tool project (tools/terrain-viewer/Godot, with the
@@ -47,7 +48,6 @@ ROOT = Path(__file__).resolve().parents[2]
 PROJECT = Path("src/Arcanum.Godot")
 SOLUTION = PROJECT / "Arcanum.TerrainViewer.sln"
 GODOT = Path("/Applications/Godot_mono.app/Contents/MacOS/Godot")
-SDK_VERSION = "8.0.425"
 FEATURE = "steamwoven_package"
 PLAYER_NAME = "Arcanum Steamwoven"
 USER_FOLDER = "Arcanum Steamwoven Game"
@@ -153,14 +153,23 @@ def resolve(root: Path, ref: str) -> tuple[str, str]:
     return commit, git(root, "show", "-s", "--format=%cs", commit)
 
 
+def pinned_sdk(root: Path, commit: str) -> str:
+    """The SDK version the packaged commit's own global.json pins (ARC-DEV-3775: not this checkout's, which may differ)."""
+    try:
+        return sdk_folder.parse_version(git(root, "show", f"{commit}:global.json"), f"{commit[:10]}:global.json")
+    except sdk_folder.SdkError as error:
+        raise PackageError(str(error)) from error
+
+
 def dotnet_root(environment: dict[str, str]) -> Path:
-    return Path(environment.get("DOTNET_ROOT") or Path.home() / ".local" / "share" / "dotnet")
+    """The SDK folder of a build_environment."""
+    return Path(environment["DOTNET_ROOT"])
 
 
-def build_environment(base: dict[str, str], commit: str, date: str, profiling: bool = False) -> dict[str, str]:
+def build_environment(base: dict[str, str], commit: str, date: str, version: str, profiling: bool = False) -> dict[str, str]:
     """The canonical toolchain (docs/workflow/toolchain.md: the pinned SDK first, the Godot shell sentinel) and the
     commit stamp the viewer project reads as MSBuild properties (ViewerBuildInfo)."""
-    sdk = dotnet_root(base)
+    sdk = sdk_folder.folder(base, version=version)
     # The owner's opt-in data, smoke and settings variables (DAT_ROOT, ARC_*, ARCANUM_* HD and data selections,
     # LAUNCHER_SETTINGS_TEST_PATH, WORLD_DIAGNOSTIC_*) must not reach the build or its smoke; the queue's own stay.
     environment = {key: value for key, value in base.items()
@@ -188,17 +197,19 @@ def steps(platform: Platform, source: Path, product: Path, environment: dict[str
     ]
 
 
-def check_tools(environment: dict[str, str]) -> None:
+def check_tools(environment: dict[str, str], version: str) -> None:
     """The canonical SDK and Godot exist before anything runs (as validate-macos.sh checks)."""
-    for tool in (dotnet_root(environment) / "dotnet", GODOT):
-        if not os.access(tool, os.X_OK):
-            raise PackageError(f"{tool} is missing: the canonical SDK {SDK_VERSION} and Godot 4.7.2 .NET are needed (toolchain.md)")
+    missing = sdk_folder.problem(environment, version=version)
+    if missing is not None:
+        raise PackageError(missing)
+    if not os.access(GODOT, os.X_OK):
+        raise PackageError(f"{GODOT} is missing: Godot 4.7.2 .NET is needed (toolchain.md)")
 
 
-def check_export_log(text: str, environment: dict[str, str]) -> None:
+def check_export_log(text: str, environment: dict[str, str], version: str) -> None:
     """The editor's build bridge used the pinned SDK (toolchain.md: a direct build alone does not prove it)."""
-    if str(dotnet_root(environment) / "dotnet") not in text or SDK_VERSION not in text:
-        raise PackageError(f"the export did not use the pinned SDK {SDK_VERSION} at {dotnet_root(environment)}")
+    if str(dotnet_root(environment) / "dotnet") not in text or version not in text:
+        raise PackageError(f"the export did not use the pinned SDK {version} at {dotnet_root(environment)}")
 
 
 def rename_for_profiling(source: Path) -> None:
@@ -444,9 +455,10 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
         git(root, "fetch", "origin", "main")
     commit, date = resolve(root, ref)
     say(f"commit {commit} ({date}) from {ref}")
-    environment = build_environment(dict(os.environ if base is None else base), commit, date, platform.profiling)
+    version = pinned_sdk(root, commit)
+    environment = build_environment(dict(os.environ if base is None else base), commit, date, version, platform.profiling)
     if runner is run_logged:
-        check_tools(environment)
+        check_tools(environment, version)
     output.mkdir(parents=True, exist_ok=True)
     logs = output / "logs" / platform.folder
     if logs.exists():
@@ -473,7 +485,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
         for name, command in steps(platform, source, product, environment):
             text = step(name, command, source, environment, logs, runner)
             if name == "export":
-                check_export_log(text, environment)
+                check_export_log(text, environment, version)
         executable = product / platform.executable
         if platform.key == "win":
             check_windows(product)

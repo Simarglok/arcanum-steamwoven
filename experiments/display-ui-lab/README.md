@@ -21,7 +21,7 @@ The diagnostics text labels Godot-reported sizes, scale, and DPI explicitly. It 
 
 Use only the project registry's canonical tools:
 
-    export DOTNET_ROOT="$HOME/.local/share/dotnet"
+    export DOTNET_ROOT="$(python3 -B ../../tools/local_dev/sdk.py)"
     "$DOTNET_ROOT/dotnet" restore Arcanum.Experiments.DisplayUiLab.csproj --locked-mode
     "$DOTNET_ROOT/dotnet" build Arcanum.Experiments.DisplayUiLab.csproj --no-restore
     /usr/bin/env __GODOT_SHELL_ENV_SET=1 DOTNET_ROOT="$DOTNET_ROOT" PATH="$DOTNET_ROOT:/usr/bin:/bin:/usr/sbin:/sbin" /Applications/Godot_mono.app/Contents/MacOS/Godot --headless --path . -- --run-layout-matrix --report /absolute/artifact/layout-matrix.json
