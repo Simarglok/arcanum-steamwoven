@@ -504,9 +504,9 @@ def resource_summary(raw: object) -> dict:
     managed, resident, handles = integers('ManagedBytes', 2), integers('ResidentBytes', 2), integers('Handles', 2)
     # Resident size is an observation only; freed pages need not return to the OS.
     _require(handles[1] <= handles[0], 'area resources handles')
-    # ARC-DEV-5644: the pair in ManagedBytes also fills resident stores once; the median growth of the later reloads is what a replaced generation leaves.
+    # ARC-DEV-5644: the pair in ManagedBytes also fills resident stores once; the mean growth of the later reloads (a shrink counts as zero) is what a replaced generation leaves.
     further, growth = integers('FurtherManagedBytes', 5), raw.get('GrowthPerReload')
-    _require(type(growth) is int and growth == int(sum(sorted(b - a for a, b in zip(further, further[1:]))[1:3]) / 2) and growth < MAX_GROWTH_PER_RELOAD, 'area resources retention')
+    _require(type(growth) is int and growth == sum(max(0, b - a) for a, b in zip(further, further[1:])) // 4 and growth < MAX_GROWTH_PER_RELOAD, 'area resources retention')
     return {**{name[0].lower() + name[1:]: value for name, value in scalars.items()}, 'sweepTaken': taken,
             'loadMilliseconds': integers('LoadMilliseconds', 2), 'managedBytes': managed, 'furtherManagedBytes': further, 'growthPerReload': growth,
             'residentBytes': resident, 'handles': handles, 'retiredGenerationCollected': True, 'outcome': 'PASS'}

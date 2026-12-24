@@ -188,9 +188,9 @@ length is not known before, rents growing segments from it, and the pool keeps o
 thread left one more set (mostly `AreaVisualKey[]`, from the terrain filter of `AreaPublishCoverage`). It is a fill with a bound (the threads of the thread
 pool) that a full collection returns once the arrays are about 30 s unused; .NET 8 did not do it. The load's terrain filters now make arrays of the exact
 length (`SizedFilter`), which leaves at most 0.47 MB per new thread. The stage no longer judges the overlapped pair, whose growth is the one-time fill:
-it makes five further reloads, prints the heap and the engine's counters after each, lets the first settle and fails when the median growth of the other
-four is 1 MiB or more (`AREA_RESOURCES_MANAGED_RETENTION`). The bound does not follow the heap's size, and a median because the pool may give 2 to 3 MB
-back in one reload, which would hide a retention in a mean.
+it makes five further reloads, prints the heap and the engine's counters after each, lets the first settle and fails when the other four grow by 1 MiB
+or more on the mean (`AREA_RESOURCES_MANAGED_RETENTION`). A shrink counts as zero, because the pool may give 2 to 3 MB back in one reload, which would
+hide a retention. The bound does not follow the heap's size.
 
 ## Body blends and wading (ARC-RENDER-018)
 

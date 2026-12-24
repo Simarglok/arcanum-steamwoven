@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-DEV-4425: the smoke and probe members that were in TerrainViewerAreaResources.cs; the game names none of them.
 public partial class ViewerToolsApp
 {
-    // ARC-DEV-5644: the reloads after the overlapped pair (the first of them still settles, the other four are judged), and the most managed heap each may add (the median).
+    // ARC-DEV-5644: the reloads after the overlapped pair (the first of them still settles, the other four are judged), and the most managed heap each may add on the mean, a shrink counted as zero.
     private const int FurtherReloads = 5;
     private const long MaxGrowthPerReload = 1L << 20;
 
@@ -275,8 +275,8 @@ public partial class ViewerToolsApp
         // town sector, after the load stopped filtering its terrain through the shared array pool, SizedFilter): the first further reload still adds up to 1.4 MB (6.6 MB was seen
         // after a whole map battery, ARC-DEV-060), so it is reported and not judged; each later one adds about 8 KB, and 0.47 MB
         // once per thread of the thread pool that had not loaded before: the pool still keeps the small arrays a load rents, one per size and
-        // thread, until a collection finds them unused for about 30 s. Before, that was 8.9 MB per thread. A retention adds to every reload, so the
-        // median of the four growths is judged: the pool giving arrays back in one reload (2 to 3 MB less, seen on both maps) would hide it in a mean.
+        // thread, until a collection finds them unused for about 30 s. Before, that was 8.9 MB per thread. Judged is the mean growth
+        // of the four with a shrink counted as zero: the pool giving arrays back in one reload (2 to 3 MB less, seen on both maps) must not hide a retention.
         var heaps = new long[FurtherReloads + 1]; heaps[0] = after.Managed;
         for (var reload = 1; reload <= FurtherReloads; reload++)
         {
@@ -291,8 +291,7 @@ public partial class ViewerToolsApp
                 $"static={Count(Performance.Monitor.MemoryStatic)} objects={Count(Performance.Monitor.ObjectCount)} nodes={Count(Performance.Monitor.ObjectNodeCount)} orphans={Count(Performance.Monitor.ObjectOrphanNodeCount)} resources={Count(Performance.Monitor.ObjectResourceCount)}");
             Require(!published.Result.IsAlive && !published.Frames.IsAlive, "RETIRED_GENERATION_ALIVE");
         }
-        var growths = Enumerable.Range(2, FurtherReloads - 1).Select(reload => heaps[reload] - heaps[reload - 1]).Order().ToArray();
-        var perReload = (growths[1] + growths[2]) / 2; // the median of four
+        var perReload = Enumerable.Range(2, FurtherReloads - 1).Sum(reload => Math.Max(0, heaps[reload] - heaps[reload - 1])) / (FurtherReloads - 1);
         GD.Print($"ARC-DEV-5644 resources growth pair={after.Managed - baseline.Managed} perReload={perReload} limit={MaxGrowthPerReload}");
         Require(perReload < MaxGrowthPerReload, "MANAGED_RETENTION");
         var resources = new { Outcome = "PASS", SweepSteps = steps, SweepCommands = sweptCommands, SweepTaken = taken, MaxVisible = maxVisible, MaxGpuFrames = maxLive,
