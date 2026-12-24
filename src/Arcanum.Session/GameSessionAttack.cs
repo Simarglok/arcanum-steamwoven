@@ -113,9 +113,17 @@ public sealed class SessionCritterCombat
     /// <summary>The same NPC with the skills of the sheet the session levelled it to (ARC-SKILLS-002, a follower's saved advancement
     /// record, read under the sheet's own stats and the effect list laid over the build, as <see cref="GameSessionOwner.QueryNpcSkills"/>
     /// reads it) and that sheet's level; its other values stay the map data's, the monstrous test too (ARC-WORLD-5507: the saved sheet's flag is not read).</summary>
-    internal SessionCritterCombat WithSheet(AdvancementSheet sheet) => new(Entity, _stats, _worn, sheet.BasicSkills, sheet.TechSkills, _baseArmorClass,
-        _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, sheet.Level,
-        _natural, KillFacts, sheet, StoredEffects, _laid) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
+    internal SessionCritterCombat WithSheet(AdvancementSheet sheet)
+    {
+        if (ReferenceEquals(sheet, _sheet)) return this;
+        if (_sheetVariant is { } kept && ReferenceEquals(kept._sheet, sheet)) return kept;
+        return _sheetVariant = new(Entity, _stats, _worn, sheet.BasicSkills, sheet.TechSkills, _baseArmorClass,
+            _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, sheet.Level,
+            _natural, KillFacts, sheet, StoredEffects, _laid) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
+    }
+
+    // ARC-AI-5508: the build under the sheet it was last asked for (a sheet is immutable: a level step stores a new one).
+    private SessionCritterCombat? _sheetVariant;
 
     /// <summary>
     /// ARC-DEV-358 (MA-1): the body spell its unarmed attacks add damage for, read from the spell flags it holds (<see cref="GameSessionOwner.UnarmedBodyOf"/>): Body of Earth, Fire or Water,

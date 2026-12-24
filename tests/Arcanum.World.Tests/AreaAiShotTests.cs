@@ -743,6 +743,21 @@ public sealed class AreaAiShotTests
         Assert.AreEqual(-1, session.QueryHolderItems(npc)!.Single(item => item.Entity == bow).Facts.InventoryLocation, "the bow went to the pack");
     }
 
+    // ARC-AI-5508 (0x4C60C0): the host's combat values of a levelled follower come from its saved sheet, as the session's own attack reads them: apprentice in bow, which it was not as a recruit, makes the bow (speed 10) 5 faster,
+    // so its attack costs 3 action points instead of 5.
+    [TestMethod]
+    public void A_levelled_followers_attack_cost_reads_the_training_of_its_saved_sheet()
+    {
+        var (session, host, npc, _) = Open(null);
+        Assert.AreEqual(TurnBasedRules.AttackCost(10), host.AttackCost(npc), "the recruit has no training");
+        var skills = new int[12];
+        skills[(int)Arcanum.Simulation.Skills.Skill.Bow] = 5 | 1 << 6;
+        var sheet = new AdvancementSheet(CharacterRace.Human, false, [20, 20, 20, 20, 20, 20, 20, 20], 0, 0, 9, 0, [.. skills], [.. new int[4]], [.. new int[16]], [.. new int[8]], 0, 0, 0, 0);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetAutoLevelScheme(session.Version, SessionSchemeTarget.ForNpc(new SessionNpcAdvancement(npc, sheet, 0)), 5).Disposition);
+        Assert.AreEqual(TurnBasedRules.AttackCost(15), host.AttackCost(npc));
+        Assert.AreNotEqual(TurnBasedRules.AttackCost(10), TurnBasedRules.AttackCost(15));
+    }
+
     // ARC-RENDER-1485 (0x465020): the weapon part the NPC's body shows follows what it wields. In combat mode it shows its bow (use-art subtype 4 here); the re-wield that takes the empty bow off shows bare hands (1), and the
     // viewer is told (the Rewield notice) so it draws the body again. A re-wield that changes nothing tells nothing.
     [TestMethod]

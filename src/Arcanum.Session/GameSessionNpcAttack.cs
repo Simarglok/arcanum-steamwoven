@@ -667,9 +667,17 @@ public sealed partial class GameSessionOwner
         };
     }
 
-    // A follower the session levelled fights with its saved sheet's skills and level (ARC-SKILLS-002), and any NPC under its effect list (ARC-MAGIC-027).
-    private SessionCritterCombat Levelled(SessionCritterCombat npc) =>
-        WithNpcEffects(_advancement.Npcs.TryGetValue(npc.Entity, out var levelled) ? npc.WithSheet(levelled.Sheet) : npc);
+    /// <summary>
+    /// ARC-SKILLS-002, ARC-AI-5508 (0x4C5EB0, 0x4C65E0): the NPC as it fights now: a follower the session levelled with its saved sheet's skills and level, and any NPC under its effect list
+    /// (<see cref="WithNpcEffects"/>). The one reading of the session's own attacks, the AI host's combat values and the best-items choice. The sheet's build is kept until the saved sheet or the given build
+    /// changes (<see cref="SessionCritterCombat.WithSheet"/>), so an AI tick that asks again makes none.
+    /// </summary>
+    public SessionCritterCombat Levelled(SessionCritterCombat npc)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(npc);
+        return WithNpcEffects(_advancement.Npcs.TryGetValue(npc.Entity, out var levelled) ? npc.WithSheet(levelled.Sheet) : npc);
+    }
 
     /// <summary>
     /// ARC-MAGIC-027 (MA-2): the NPC's combat values under its effect list, the session's else the loaded one (<see cref="QueryNpcEffects"/>): the stat changes of the entries reach its stats
