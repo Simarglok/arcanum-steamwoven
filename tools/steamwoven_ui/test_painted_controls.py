@@ -179,6 +179,24 @@ class PaintedTests(unittest.TestCase):
             self.assertEqual((len(report.findings), report.failed), (1, []))
             self.assertTrue(any("no longer painted in" in note for note in self.check(self.clean).notes))
 
+    def test_the_maps_kept_dome_excuses_no_other_control(self) -> None:
+        # ARC-UI-5491: the owner keeps the Travel button's dome (813) in the map's background, and only that one.
+        rng = np.random.default_rng(11)
+        controls = {c.art: c for c in pc.controls_on("backdrop.mapmain") if c.art in (811, 813)}
+        with tempfile.TemporaryDirectory() as folder:
+            ground = np.full((1440, 2880, 4), 255, np.uint8)
+            ground[..., :3] = rng.integers(30, 70, (1440, 2880, 1))
+            for art, control in controls.items():
+                face = self.face(control, art)
+                Image.fromarray(face).save(Path(folder) / f"plate.{control.names[0]}.png")
+                x, y = round(control.x * pc.UNIT), round(control.y * pc.UNIT)
+                ground[y:y + face.shape[0], x:x + face.shape[1]] = face
+            Image.fromarray(ground).save(Path(folder) / "backdrop.mapmain.png")
+            report = pc.check_folder(Path(folder), Path(folder), only=["backdrop.mapmain"])
+        self.assertEqual({f.art for f in report.findings}, {811, 813})
+        self.assertEqual([f.art for f in report.failed], [811])
+        self.assertIn("kept by the owner", next(f.line() for f in report.findings if f.art == 813))
+
     def test_a_background_without_a_row_or_of_another_size_is_a_finding(self) -> None:
         self.assertIn("no row", self.check(self.clean, "backdrop.new_window").failed[0].detail)
         self.assertIn("units, its row says", self.check(self.clean[:720]).failed[0].detail)

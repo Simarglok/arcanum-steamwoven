@@ -239,6 +239,7 @@ src/Arcanum.Presentation/AreaFollowerPanelRules.cs,RowState,exempt,reference
 src/Arcanum.Presentation/AreaFollowerPanelRules.cs,ToggleShown,exempt,reference
 src/Arcanum.Presentation/AreaGameBar.cs,Exit,pending,
 src/Arcanum.Presentation/AreaGameBar.cs,SkillButtonName,pending,
+src/Arcanum.Presentation/AreaHeroPush.cs,Jump,exempt,host
 src/Arcanum.Presentation/AreaHoverDescriptions.cs,Dispatch,pending,
 src/Arcanum.Presentation/AreaHoverDescriptions.cs,ItemWindow,pending,
 src/Arcanum.Presentation/AreaHoverDescriptions.cs,PaneName,pending,
@@ -682,10 +683,14 @@ src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,HeroThrowItem,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,HeroUseItem,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,HeroUseItemOnTile,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,InAttackReach,pending,
+src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,JumpTo,exempt,host
+src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,NextTurnDecides,exempt,host
+src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,NoticesTrap,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,OpenDialog,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,PickUpObject,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,StartRunSegment,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,StepHeroWalk,pending,
+src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,StepOpen,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,UseObject,pending,
 src/Arcanum.Simulation/Ai/ExecutorKnockbackGoals.cs,StepKnockback,pending,
 src/Arcanum.Simulation/Ai/ExecutorMissileGoals.cs,StepMissile,pending,
@@ -1036,6 +1041,7 @@ src/Arcanum.World/AreaHeroCastGoals.cs,StartCast,exempt,host
 src/Arcanum.World/AreaHeroCastGoals.cs,StartQueued,exempt,host
 src/Arcanum.World/AreaHeroCombatHost.cs,Frame,exempt,host
 src/Arcanum.World/AreaHeroCombatHost.cs,PreviewHover,exempt,host
+src/Arcanum.World/AreaHeroCombatHost.cs,StepNextTurn,exempt,host
 src/Arcanum.World/AreaHeroDeath.cs,BeginShow,exempt,reference
 src/Arcanum.World/AreaHeroDeath.cs,StartCredits,exempt,reference
 src/Arcanum.World/AreaHeroPull.cs,Distance,exempt,reference

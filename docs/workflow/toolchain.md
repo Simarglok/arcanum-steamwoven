@@ -2589,10 +2589,10 @@ python3 -B tools/steamwoven_ui/painted_controls.py                              
 python3 -B tools/steamwoven_ui/painted_controls.py --masters <candidate masters> --backdrop backdrop.NAME   # a new background before its composite
 ```
 
-It runs in the schematic tools' private venv. A new background or window needs a row in `BACKGROUNDS` and `WINDOWS` of the tool (a background with none fails, and so does one of whose controls no face is on disk; `backdrop.logbooks_side` has only the lens ring within reach); a finding with an open issue has a row in `KNOWN` and does not fail.
+It runs in the schematic tools' private venv. A new background or window needs a row in `BACKGROUNDS` and `WINDOWS` of the tool (a background with none fails, and so does one of whose controls no face is on disk; `backdrop.logbooks_side` has only the lens ring within reach); a finding with an open issue, or one the owner chose to keep, has a row in `KNOWN` and does not fail.
 Result of 2026-12-24 (rings): the schematic background of #4338, rebuilt with the lens ring that had been pasted into it for a capture, fails with `hardware.lens_ring`; the installed one passes.
 Result of 2026-12-23: the logbook's master from before #5350 fails with the right page arrow and all seven tabs, 40 to 41 units low; the installed 13 backgrounds pass, with one known finding, the world map's Travel button
-([#5491](https://github.com/Simarglok/arcanum-steamwoven/issues/5491)).
+([#5491](https://github.com/Simarglok/arcanum-steamwoven/issues/5491)), which the owner chose to keep on 2026-12-24 (ARC-UI-5491): the original's art 138 has it too.
 
 ## Opt-in capture, probe and report switches (ARC-DEV-3383)
 

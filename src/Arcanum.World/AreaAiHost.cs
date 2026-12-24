@@ -232,6 +232,8 @@ public interface IAreaHeroPush
     int Rotation { get; }
     /// <summary>Puts the hero on the world tile <paramref name="tile"/> at once, its facing kept, and tells the viewer what the original's move does there (the tile's jump point and script, the view left where it is); false when the body refuses it.</summary>
     bool Slide(CellCoord tile);
+    /// <summary>ARC-COMBAT-5524: as <see cref="Slide"/>, for the one relocation of a fast walk (0x42E9B0): the hero then faces <paramref name="facing"/>. False when the body refuses it.</summary>
+    bool Jump(CellCoord tile, NeighborDirection facing) => false;
 }
 
 /// <summary>
