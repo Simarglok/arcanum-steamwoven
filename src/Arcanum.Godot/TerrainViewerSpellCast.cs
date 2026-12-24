@@ -96,7 +96,9 @@ public partial class TerrainViewerApp
         // ARC-AI-2124 (GW9): a spell's damage on an object runs its hit steps (damage line, break, guard witnesses) inside that damage step, as the original's damage end does, not when the cast log is flushed.
         map.ObjectHitMade = LogObjectHits;
         // ARC-TECHNOLOGY-5471 (ledger LT6): a trap marker the hero laid takes damage and is picked as the map's own trap objects are.
-        map.LaidTrap = entity => AreaTrapsNow()?.LaidTarget(entity);
+        // ARC-MAGIC-5489: so does a scenery the session created (a piece of Wall of Stone).
+        var sceneries = new AreaCreatedSceneryTargets(owner, area.Snapshot.RuntimeMap, () => _createdPrototypeRead);
+        map.CreatedTarget = entity => AreaTrapsNow()?.LaidTarget(entity) ?? sceneries.Target(entity);
         map.LaidTrapOfKey = key => _groundOnly.TryGetValue(key, out var laid) && laid.Row.Type == CreatedObjectRows.TrapType ? laid.Entity : null;
         // ARC-COMBAT-1934 (0x4ADE00): an NPC caster's line of fire starts at its pixel offset, as the AI host reads it for sight.
         map.ParentOffset = id => _aiHost?.ShooterOffset(id) ?? (0, 0);
@@ -583,7 +585,7 @@ public partial class TerrainViewerApp
     /// scenery or trap since the last call, logged; since ARC-DEV-260 the object's trap and its BUST script run for a hit that broke it (the trap has no
     /// triggerer; the BUST breaker is the hit's attacker, none without one, ARC-SCRIPT-4265); since ARC-AI-2112 a hit with an actor (a spell's caster) then calls the guard witnesses, and since ARC-AI-2124 that hit is taken the moment the damage step makes it (<see cref="AreaSpellCastMap.ObjectHitMade"/>), the rest at the cast log's flush. A trap's or a script's own damage queues hits in turn, which the next round takes (bounded). The redraw of what a hit destroyed
     /// or busted follows from the session's version (the per-frame inventory sync).</summary>
-    private void LogObjectHits()
+    private protected void LogObjectHits()
     {
         // A trap or script of a break is running: the hits its damage queues wait for the loop that runs it (RunObjectBreakSteps).
         if (_objectBreakRunning) return;

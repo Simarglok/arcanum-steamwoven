@@ -745,7 +745,7 @@ Slice E1-b of the [missing-systems plan](../project/missing-systems-plan.md#e1-s
   portals, scenery and traps.
 - **The summoned slot and list (SUM1, SUM7, TA10).** The last summoned object is reset once per action and is what a `Tgt_Summoned` re-aim names (the flash's eye candy); the run's summoned list is the
   created objects naming the run, newest first; a freed run's slot lets go of them (they stay, with no run). The created objects are map objects of the cast host (type, flags and hit points from the
-  prototype, with 1 hit point: the viewer does not read the prototype's); they take no damage.
+  prototype, with 1 hit point: the viewer does not read the prototype's); one that is not invulnerable takes damage (ARC-MAGIC-5489, below).
 - **Destroy (DS2, SUM8).** A Destroy on a created object removes it from the session (one revision) and the runs hear of it after the outer action (0x459740); the viewer ends its loop and its overlay runs.
 - **Eye-candy callbacks (EC11, EC14).** An EyeCandy Add with `callback` (0x8) or `end_callback` (0x10) asks the overlay host whether the entry plays (art, animating, a foreground or underlay part,
   readable frames): played, the run waits and the goal's callback (47/48 at the action frame, 58/59 at the end) calls the run's CALLBACK or END_CALLBACK action; not played, the callback runs at once
@@ -765,10 +765,15 @@ Slice E1-b of the [missing-systems plan](../project/missing-systems-plan.md#e1-s
   (`QueryCreatedObjectsStamp`), so a path query tests one set. `AreaPcOverlay.Pieces` is the one owner; the set is the layer `AreaOccupancy.Pieces` of the overlay the hero, the companions and the AI host plan and
   step with, and of the drop map. A mover that passes living critters is still blocked by it. A piece that comes onto a step planned already is walked through in Original and has the walk planned again in
   Steamwoven (`PlannedStepPassesNewPieces`); a walk with no way around ends as any without a path. The set is derived, not saved: a load reads it from the saved objects.
+- **The damage of a piece (ARC-MAGIC-5489, ledger [CPB3, CPB5](../research/ledger/spell-runs.md#created-pieces-that-block-arc-magic-5460)).** `AreaCreatedSceneryTargets` gives a created scenery the object-damage baseline of its prototype, which
+  the cast map asks through `AreaSpellCastMap.CreatedTarget` (as for a laid trap marker), so an area's damage reaches a piece of Wall of Stone and none reaches the invulnerable Wall of Force. Damage and break are the
+  map changes of every damaged object (`object.damage`, `object.condition`, [object damage](object-damage-runtime.md)): no save field was added, a save without them has whole pieces, and they go with the piece. At 0 hit
+  points the piece is busted. In Original it stands on, blocks and takes no more; in Steamwoven (`BrokenPieceStillBlocks` off) `GameSessionOwner.QueryCreatedPieceGone` says it is gone: `AreaCreatedPieces` leaves out its cell,
+  so plans and steps go through the gap at once, it is not drawn and no area finds it. The object stays recorded until the spell's end destroys it, so the run and the other pieces go on. Nothing aims at a piece, as in the original.
+  A created scenery with a destroyed art, a respawn or a BUST script is not handled (no installed summon or script makes one, SUM11, CSO1). Scenarios: `QuestScenarioWallBreaksRealDataTests` (`DAT_ROOT`), smoke stage `summon-wall`.
 
 **Not ready.** Critter summons (E1-e), a Dispel on a summoned scenery object (SUM8: it ends the run that made it and so that run's END, which is done by [Dispel](#dispel-arc-magic-034)), the summon branch of the object-gone endings (DS4: an active run whose summoned list holds a destroyed object ends by event;
-today only the run that destroys its own objects does so, and it is the one being processed), the network paths, the burn's experience, blame and witnesses, damage to the pieces of
-Wall of Stone ([#5489](https://github.com/Simarglok/arcanum-steamwoven/issues/5489)), the cover of created scenery in the line of fire ([#5490](https://github.com/Simarglok/arcanum-steamwoven/issues/5490)), a lost callback of a timed or maintained run (it is not called back; its CALLBACK line does not run). A creation or
+today only the run that destroys its own objects does so, and it is the one being processed), the network paths, the burn's experience, blame and witnesses, the cover of created scenery in the line of fire ([#5490](https://github.com/Simarglok/arcanum-steamwoven/issues/5490)), a lost callback of a timed or maintained run (it is not called back; its CALLBACK line does not run). A creation or
 destroy is a session change inside the run pass: a pass the session then refuses (a full event budget) leaves the object made or gone with the run unchanged.
 
 

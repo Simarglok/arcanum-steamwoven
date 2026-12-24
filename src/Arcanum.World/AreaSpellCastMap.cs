@@ -148,18 +148,18 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         return _keys.GetValueOrDefault(key) ?? LaidTrapOfKey?.Invoke(key);
     }
 
-    /// <summary>ARC-TECHNOLOGY-5471 (ledger LT6): the damage target of a laid trap marker that still stands, by its session entity (<see cref="AreaTraps.LaidTarget"/>), or null for any other object. Null: no marker takes damage.</summary>
-    public Func<string, AreaObjectAttackTarget?>? LaidTrap { get; set; }
+    /// <summary>ARC-TECHNOLOGY-5471 (ledger LT6): the damage target of a created object that still stands, by its session entity: a laid trap marker (<see cref="AreaTraps.LaidTarget"/>) or, since ARC-MAGIC-5489, a scenery (<see cref="AreaCreatedSceneryTargets.Target"/>); null for any other object. Null: no created object takes damage.</summary>
+    public Func<string, AreaObjectAttackTarget?>? CreatedTarget { get; set; }
 
     /// <summary>ARC-TECHNOLOGY-5471: the session entity of the laid trap marker drawn under a key of the view's own, so a cast's pixel pick finds it; null for any other key.</summary>
     public Func<AreaObjectKey, string?>? LaidTrapOfKey { get; set; }
 
-    // The rows of the markers a damage reached: the host reads the row of a hit after the break destroyed its marker.
+    // The rows of the created objects a damage reached: the host reads the row of a hit after the break took the object away.
     private readonly Dictionary<string, AreaObjectRecord> _laidRows = new(StringComparer.Ordinal);
 
     private AreaObjectAttackTarget? Laid(string id)
     {
-        if (SessionCreatedObject.KindOf(id) != SessionCreatedKind.Scenery || LaidTrap?.Invoke(id) is not { } laid) return null;
+        if (SessionCreatedObject.KindOf(id) != SessionCreatedKind.Scenery || CreatedTarget?.Invoke(id) is not { } laid) return null;
         _laidRows[id] = laid.Row;
         return laid;
     }
@@ -477,7 +477,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     {
         ArgumentNullException.ThrowIfNull(id);
         SyncVisitors();
-        if (!_rows.TryGetValue(id, out var row) || row.Type is PcType or NpcType) return 0;
+        if ((_rows.GetValueOrDefault(id) ?? Laid(id)?.Row) is not { } row || row.Type is PcType or NpcType) return 0;
         var element = row.EffectiveFields.FirstOrDefault(f => f.Slot == ResistanceSlot && f.Presence == AreaPresence.Array)?.Elements.FirstOrDefault(e => e.Key == MagicResistanceIndex);
         return element is { Words: [var word] } && word is >= 0 and <= uint.MaxValue ? unchecked((int)(uint)word) : 0;
     }
