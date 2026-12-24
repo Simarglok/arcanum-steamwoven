@@ -5253,11 +5253,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     // ARC-SCRIPT-049: an NPC's faction now: a script's set faction (AreaUseScriptHost.FactionProperty), else its fields'.
     private int? Faction(string id) => Fields(id)?.Npc?.Faction is not { } loaded ? null
-        : _session.QueryMapChange(new SessionMapId(_scene.RuntimeMap), MapChangeKey.ForEntity(id, AreaUseScriptHost.FactionProperty)) is { } set ? unchecked((int)set) : loaded;
+        : AreaConversationHost.FactionNow(_session, new SessionMapId(_scene.RuntimeMap), id, loaded);
 
     // ARC-AI-5474 (0x45D290): an NPC's origin now, a dialog action or's (SessionNpcOrigin, 0x45D2D0) over its fields'; the hero has none (0). The record is found by the NPC, so a companion on another map keeps its own.
     private int Origin(string id, CombatNpcFields npc) =>
-        _session.QueryObjectChange(new SessionMapId(_scene.RuntimeMap), SessionNpcOrigin.Key(id)) is { } set ? unchecked((int)set) : npc.Origin;
+        AreaConversationHost.OriginNow(_session, new SessionMapId(_scene.RuntimeMap), id, npc.Origin);
 
     // The NPC's build as the map data gives it: enough for readers of its target, life status and life state (no list applied).
     private SessionCritterCombat? RawBuild(string id) => id == Pc ? null : _scene.Combat.Build(_session, id).Combat is { } raw ? _session.WithNpcSector(raw) : null;
@@ -5386,7 +5386,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private (ReactionNpcFacts Npc, ReactionPcFacts Pc)? ReactionFacts(string npc)
     {
         if (Fields(npc) is not { Critter: { } critter, Npc: { } fields } || Build(npc) is not { } build) return null;
-        if (_session.QueryHeroReactionFacts(0, Faction(npc) ?? fields.Faction) is not { } pc) return null;
+        // ARC-AI-5475 (0x4C1500 → 0x4C1AC0): the reputation effects tied to the NPC's origin and faction, read as the dialog reads them.
+        var (origin, faction) = AreaConversationHost.ScopeNow(_session, new SessionMapId(_scene.RuntimeMap), npc, (fields.Origin, fields.Faction));
+        if (_session.QueryHeroReactionFacts(origin, faction) is not { } pc) return null;
         return (new ReactionNpcFacts(fields.ReactionBase, build.Race, (fields.Flags & AloofNpc) != 0, build.Monstrous), pc);
     }
 

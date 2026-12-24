@@ -207,7 +207,7 @@ public sealed class AreaShopSession : IDisposable
                 return null;
             }
         }
-        var state = new AreaConversationState(owner, shopMap, [map.Merchant], AreaConversationProfile.Diagnostic.InitialReaction, scopes: [AreaConversationHost.Scope(row, owner)]);
+        var state = new AreaConversationState(owner, shopMap, [map.Merchant], AreaConversationProfile.Diagnostic.InitialReaction, scopes: [AreaConversationHost.Scope(row)]);
         // ARC-UI-1806: the bet in this window as in the dialog's: the merchant's Gambling skill from its stored sheet and its generated lines.
         var lines = new AreaShopLines(owner, row, state, scriptContent, npcName is null ? merchantName : AreaDialogNames.NpcName(npcName, row)!);
         var barter = new AreaBarter(owner, inventory, data, merchant, () => state.Reaction(0),
