@@ -75,6 +75,33 @@ public static class InterfaceHd
         public volatile bool Failed;
         /// <summary>ARC-RENDER-3045: set (before <see cref="Failed"/>) when the pack has no usable redraw for the frame: no scale is worth another worker.</summary>
         public volatile bool Unusable;
+        /// <summary>ARC-RENDER-3095: a texture took the copy for a draw (main thread); a copy made ahead (<see cref="DirectFrameWarm"/>) counts against its budget until then.</summary>
+        public bool Drawn;
+    }
+
+    // ARC-RENDER-3095: what the main thread still did for a direct frame whose copy was not ready: draws of the mip chain in its place, and decodes of the pack's frame to build that chain.
+    private static long _directChainDraws, _directMainDecodes;
+
+    /// <summary>Draws of a mip chain while the area copy the window's scale asks for was not ready, since the start.</summary>
+    internal static long DirectChainDraws => _directChainDraws;
+
+    /// <summary>Pack frames decoded on the main thread because the area copy the window's scale asks for was not ready, since the start.</summary>
+    internal static long DirectMainDecodes => _directMainDecodes;
+
+    private static readonly bool DirectLog = System.Environment.GetEnvironmentVariable("ARC_HD_DIRECT_LOG") == "1";
+
+    internal static void NoteChainDraw() => _directChainDraws++;
+
+    internal static void NoteMainDecode(AreaInterfaceFrame frame)
+    {
+        _directMainDecodes++;
+        if (DirectLog) GD.Print($"ARC-RENDER-3095 main-thread decode {UiSourceArtNames.Of(frame)} {frame.Width}x{frame.Height}");
+    }
+
+    /// <summary>ARC-RENDER-3095: forgets one copy (a worker that has not started drops it).</summary>
+    internal static void DropDirect(AreaInterfaceFrame frame, DirectFrameEntry entry)
+    {
+        lock (DirectFrames) if (DirectFrames.TryGetValue(frame, out var entries)) entries.Remove(entry);
     }
 
     // ARC-RENDER-3002: direct frames wait on their own gate (two workers), so a grid of icons at a new scale never queues ahead of the window's other work.
@@ -531,10 +558,12 @@ public partial class HdInterfaceTexture : Texture2D
             var cached = !_greyscale && !_premultipliedAlpha ? HdOptimizedStore.TryBind(pack, query, _frame.Rgba) : null;
             if (cached is not null)
             {
+                if (_areaPending) InterfaceHd.NoteMainDecode(_frame); // the cache's file is read and checked here, on the main thread
                 using (cached) _hd = ImageTexture.CreateFromImage(cached);
                 _hdCanvas = new CanvasTexture { DiffuseTexture = _hd, TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps };
                 return _hdCanvas;
             }
+            if (_areaPending) InterfaceHd.NoteMainDecode(_frame);
             var result = pack.ResolveSprite(query, _frame.Rgba);
             if (result.Status == HdFrameStatus.Hd && result.Rgba is { } rgba)
             {
@@ -570,6 +599,7 @@ public partial class HdInterfaceTexture : Texture2D
         }
         var entry = InterfaceHd.DirectFor(_frame, query, pack, scale);
         if (entry.Failed) { DropArea(); return null; }
+        entry.Drawn = true;
         if (entry.Pixels is not { } pixels)
         {
             // Still resampling: an earlier scale's copy keeps drawing, stretched into the same Legacy rectangle, until the new one is ready.
@@ -592,6 +622,9 @@ public partial class HdInterfaceTexture : Texture2D
 
     private Texture2D Source() => Active() is { } hd ? hd : _legacy;
 
+    // ARC-RENDER-3095: after Active(): the mip chain draws in place of a copy that is not ready.
+    private void NoteDraw() { if (_areaPending && _hdCanvas is not null) InterfaceHd.NoteChainDraw(); }
+
     public override int _GetWidth() => _frame?.Width ?? 1;
     public override int _GetHeight() => _frame?.Height ?? 1;
     public override bool _HasAlpha() => true;
@@ -600,18 +633,21 @@ public partial class HdInterfaceTexture : Texture2D
     public override void _Draw(Rid toCanvasItem, Vector2 pos, Color modulate, bool transpose)
     {
         RenderingServer.CanvasItemAddTextureRect(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), Source().GetRid(), false, modulate, transpose);
+        NoteDraw();
         if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), _frame, Active() is not null, modulate);
     }
 
     public override void _DrawRect(Rid toCanvasItem, Rect2 rect, bool tile, Color modulate, bool transpose)
     {
         RenderingServer.CanvasItemAddTextureRect(toCanvasItem, rect, (tile ? _legacy : Source()).GetRid(), tile, modulate, transpose);
+        if (!tile) NoteDraw();
         if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, !tile && Active() is not null, modulate);
     }
 
     public override void _DrawRectRegion(Rid toCanvasItem, Rect2 rect, Rect2 srcRect, Color modulate, bool transpose, bool clipUv)
     {
         var hd = Active();
+        NoteDraw();
         var source = hd is null ? srcRect : new Rect2(srcRect.Position * _activeRatio, srcRect.Size * _activeRatio);
         RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, rect, (hd is null ? _legacy : (Texture2D)hd).GetRid(), source, modulate, transpose, clipUv);
         if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, hd is not null, modulate);

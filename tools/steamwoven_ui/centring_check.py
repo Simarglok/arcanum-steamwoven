@@ -22,8 +22,8 @@ The character sheet's tab plates (`TAB_PLATES`, arts 34 to 36, ARC-UI-4853) are 
 the hover and pressed layers only add a glow). Three sizes are read (`SIZES`).
 
 The barter cycle arrows (`plate.mpcycleleftbutton` and `plate.mpcyclerightbutton`, arts 757 and 758, ARC-UI-4953) stand in the captures' window `barter-follower` (ARC-UI-4263) by their alpha; the dome the eye sees is read from the
-frames of the smoke's cycle states (`--cycle-frames DIR`, see `reflection_meter`): in each state (idle, hover, pressed) at `SIZES` the centre of the dome, the bounding box of the dome's body (the pixels darker than `CYCLE_DARK`, luma 0 to 255,
-connected to a seed inside it, within 14 units of the dome's place), of the kit's frame against the original's frame, after the kit frame is laid over the original's by `reflection_meter.window_shift` (the brass ring round the dome, idle frames, whole px: the kit window stands lower). So the offset is the dome's against the *ring it sits in*, in every state, and the arrow's place in the window is not judged here. Offset = kit - original, in original units and device px; the arrows pass
+frames of the smoke's cycle states (`--cycle-frames DIR`, see `reflection_meter`): in each state (idle, hover, pressed) at `SIZES` the centre of the dome, the bounding box of the dome's body (the pixels darker than `CYCLE_DARK`, luma 0 to 255, and less brass than `CYCLE_BRASS`,
+connected to those in its middle; a body that runs out of the ring is not read and fails, ARC-DEV-5595), of the kit's frame against the original's frame, after the kit frame is laid over the original's by `reflection_meter.window_shift` (the brass ring round the dome, found in each idle frame, whole px). So the offset is the dome's against the *ring it sits in*, in every state, and the arrow's place in the window is not judged here. Offset = kit - original, in original units and device px; the arrows pass
 under the same rule as the rings (`LIMIT` units, or half a device pixel plus `GRID_SLACK_PX` on each axis: both centres are read to half a pixel, so a real error of up to 0.6 px passes: 0.25 units at 2560 x 1440, 0.5 at 1024 x 768). The two arrows share one window, so their shifts must agree within 1 px (else both fail); the dark body is read below luma 90 (Rec. 709 here, the reflection meter's is Rec. 601), so a pale arc that crosses that level in only one variant would cut the box on its side.
 
 The top strip's light buttons (`light_plates`, ARC-UI-4263): the five square plates (Character, Inventory, Logbook, the Map button's two faces) and their lit faces `state.*_on` are measured like the socketed parts, the centre of the face's alpha against the
@@ -688,7 +688,9 @@ def mark_constant(rows: list[RingRow]) -> list[RingRow]:
 
 
 CYCLE_DARK = 90        # luma (Rec. 709): the dome's body is darker than this in every state (62 splits the body in the lit states), the brass round it is not
-CYCLE_SEED = (3.1, 2.5)  # units right and down of the dome's centre
+CYCLE_BRASS = 35       # red less blue (0 to 255): the dome's body is less brass than this, the band round it more, also on its dark side (30 to 40 agree within half a pixel on the real frames)
+CYCLE_SEED = 7.0       # units from the dome's place in which the body starts (its lit arc and red arrow are no body, so no single point will do)
+CYCLE_REACH = 15.5     # units: a body that reaches this far has run out of the ring
 CYCLE_SIDES = {"left": "plate.mpcycleleftbutton", "right": "plate.mpcyclerightbutton"}
 
 
@@ -712,29 +714,34 @@ class CycleRow:
 
 
 def cycle_dome_centre(image: pngio.Image, side: str, dy: float) -> tuple[float, float] | None:
-    """(x, y) px of the middle of the bounding box of the dome's body in a cycle frame whose window stands `dy` px lower: the 4-connected pixels darker than `CYCLE_DARK` that join the seed (`CYCLE_SEED` units lower
-    right of the dome's place, where the dome is plain shading), kept within 14 units of the place. The brass round the dome is lighter, the ring's dark outline is cut off from the body by the brass; None when the seed is not dark."""
-    s, ox, oy = reflection_meter.geom(image.w, image.h)
-    corner = reflection_meter.CORNER[side]
-    gx = ox + (corner[0] + reflection_meter.DOME[0]) * s
-    gy = oy + dy + (corner[1] + reflection_meter.DOME[1]) * s
-    r = 14 * s
-    w, data = image.w, image.data
+    """(x, y) px of the middle of the bounding box of the dome's body in a cycle frame whose window stands `dy` px lower: the pixels darker than `CYCLE_DARK` and less brass than `CYCLE_BRASS` within `CYCLE_SEED` units of the dome's place, and all such
+    pixels 4-connected to them. The brass round the dome ends the body by its colour: its dark lower right is darker than `CYCLE_DARK`, and by brightness alone the body ran out through it to the search's edge, where every dome reads the same
+    (ARC-DEV-5595). None when no such pixel is there, or when the body reaches `CYCLE_REACH` units from the place: it has run out of the ring and is no dome."""
+    s = reflection_meter.geom(image.w, image.h)[0]
+    gx, gy = reflection_meter.dome_home(image.w, image.h, side)
+    gy += dy
+    w, h, data = image.w, image.h, image.data
+    reach, near = CYCLE_REACH * s, CYCLE_SEED * s
 
-    def dark(x: int, y: int) -> bool:
+    def body(x: int, y: int) -> bool:
         i = (y * w + x) * 4
-        return 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2] < CYCLE_DARK
+        return data[i] - data[i + 2] < CYCLE_BRASS and 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2] < CYCLE_DARK
 
-    seed = round(gx + CYCLE_SEED[0] * s), round(gy + CYCLE_SEED[1] * s)
-    if not (0 <= seed[0] < w and 0 <= seed[1] < image.h and dark(*seed)):
+    if not (reach <= gx < w - reach and reach <= gy < h - reach):
         return None
-    seen, todo = {seed}, [seed]
+    n = math.ceil(near)
+    todo = [(x, y) for y in range(int(gy) - n, int(gy) + n + 1) for x in range(int(gx) - n, int(gx) + n + 1) if math.hypot(x + 0.5 - gx, y + 0.5 - gy) <= near and body(x, y)]
+    seen = set(todo)
     while todo:
         x, y = todo.pop()
+        if max(abs(x + 0.5 - gx), abs(y + 0.5 - gy)) >= reach - 1:
+            return None
         for p in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            if p not in seen and abs(p[0] - gx) < r and abs(p[1] - gy) < r and 0 <= p[0] < w and 0 <= p[1] < image.h and dark(*p):
+            if p not in seen and body(*p):
                 seen.add(p)
                 todo.append(p)
+    if not seen:
+        return None
     xs, ys = [p[0] for p in seen], [p[1] for p in seen]
     return (min(xs) + max(xs) + 1) / 2, (min(ys) + max(ys) + 1) / 2
 
@@ -751,15 +758,16 @@ def cycle_rows(folder: Path, prefix: str = "c", sizes: tuple[str, ...] = SIZES) 
         for side, part in CYCLE_SIDES.items():
             try:
                 frames = {tag: {state: reflection_meter.read_frame(reflection_meter.frame_path(folder, prefix, tag, size, side, state)) for state in reflection_meter.STATES} for tag in ("legacy", "kit")}
-                dx, dy = shifts[part] = reflection_meter.window_shift(frames["legacy"]["idle"], frames["kit"]["idle"], side)
+                place = reflection_meter.ring_place(frames["legacy"]["idle"], side)
+                dx, dy = shifts[part] = reflection_meter.window_shift(frames["legacy"]["idle"], frames["kit"]["idle"], side, place)
             except reflection_meter.MeterError as error:
                 part_rows[part] = [CycleRow(part, state, size, None, None, f"no frame or no match: {error}") for state in reflection_meter.STATES]
                 continue
             part_rows[part] = []
             for state in reflection_meter.STATES:
-                original, kit = cycle_dome_centre(frames["legacy"][state], side, 0), cycle_dome_centre(frames["kit"][state], side, dy)
+                original, kit = cycle_dome_centre(frames["legacy"][state], side, place[1]), cycle_dome_centre(frames["kit"][state], side, place[1] + dy)
                 if original is None or kit is None:
-                    part_rows[part].append(CycleRow(part, state, size, None, None, "the dome cannot be read (no dark pixel)", (dx, dy)))
+                    part_rows[part].append(CycleRow(part, state, size, None, None, "the dome cannot be read (no dark body, or it runs out of its ring)", (dx, dy)))
                 else:
                     px = kit[0] - dx - original[0], kit[1] - dy - original[1]
                     part_rows[part].append(CycleRow(part, state, size, (px[0] / s, px[1] / s), px, shift=(dx, dy)))

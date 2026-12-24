@@ -188,6 +188,7 @@ public static partial class TerrainViewerSelfTest
             await AssertTownMapHdAsync(host);
             Stage("DirectFrameArea");
             await AssertDirectFrameAreaAsync(host);
+            await AssertDirectFrameWarmAsync(host);
             Stage("ConversationPanel");
             await AssertConversationPanelAsync(host);
             await AssertConversationPanelArtFontsAsync(host);
