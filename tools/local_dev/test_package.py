@@ -310,6 +310,11 @@ class PackageTests(unittest.TestCase):
             with mock.patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
                 package.main(["mac", "--candidate", "x", option])
 
+    def test_the_macos_presets_ask_for_the_system_the_runtime_needs(self) -> None:  # ARC-DEV-3856
+        # .NET 10's own libraries are built for macOS 12; Godot's default for Intel is 11, where the app would open without a runtime.
+        presets = (package.ROOT / package.PROJECT / "export_presets.cfg").read_text()
+        self.assertEqual(presets.count('application/min_macos_version_x86_64="12.00"\n'), 2)
+
     def test_a_bundle_that_is_not_ad_hoc_signed_is_refused(self) -> None:
         self.signature = "Signature=size=9000\n"
         with self.assertRaisesRegex(package.PackageError, "ad-hoc"):

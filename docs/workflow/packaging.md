@@ -317,6 +317,8 @@ replaced while they played: `RESULT SKIP`);
 
 ## What makes the package different from a developer build
 
+- **Oldest macOS** (ARC-DEV-3856): the two macOS presets set `application/min_macos_version_x86_64="12.00"`, because the libraries of .NET 10
+  are built for macOS 12 (.NET 8: 10.15 on Intel, 11 on Apple silicon) and Godot's default for Intel is 11; Apple silicon keeps Godot's 13.
 - **Preset** `Windows package` in the same file: Windows Desktop, `x86_64`, the same custom feature, the `.pck` beside
   the `.exe` (not embedded), no console wrapper, `codesign/enable` off, product name `Arcanum Steamwoven` written into the
   executable's version resource, ANGLE exported on Godot's default (auto) and no D3D12 Agility SDK (the project renders
