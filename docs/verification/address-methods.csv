@@ -586,6 +586,7 @@ src/Arcanum.Session/GameSessionSpellRuns.cs,DestroyUsedItemWithLines,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,MaintainBarTakes,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,PaySpellFatigue,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,QueryMaintainBarOpenSlots,pending,
+src/Arcanum.Session/GameSessionSpellRuns.cs,QueryMindController,exempt,host
 src/Arcanum.Session/GameSessionSpellRuns.cs,SpendItemCharge,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,StartSpellRun,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,StopMaintainedSpell,pending,
