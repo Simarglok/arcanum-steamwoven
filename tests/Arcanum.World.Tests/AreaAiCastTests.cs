@@ -272,7 +272,8 @@ public sealed class AreaAiCastTests
         Assert.AreEqual(SpellRunAction.Begin, session.QuerySpellRuns()[queued[0]]?.Action, "a queued run waits for its own release");
 
         var notices = new List<AreaAiNotice>();
-        for (; frame < 8000 && host.RunOf(npc) is not null; frame++)
+        // Up to the last queued goal's end: the NPC then fidgets and fights on, never without a run (goal-2 runs, ARC-COMBAT-4061).
+        for (; frame < 8000 && !notices.Any(n => n.Kind == AreaAiNoticeKind.CastEnd && n.Run == queued[1]); frame++)
         {
             pump.AdvanceGame(8 * 50);
             notices.AddRange(host.DrainNotices().Where(n => n.Npc == npc));
@@ -314,8 +315,8 @@ public sealed class AreaAiCastTests
         var roundPump = new FrameStep(round.Session, round.Events, spells: () => round.Caster).WithAi(() => round.Host);
         var roundFrame = 0;
         var first = PlayFirstCast(round, roundPump, ref roundFrame);
-        Assert.AreEqual(GameSessionFailure.None, round.Session.SetCombatMode(round.Session.Version, SessionCombatant.Hero, true,
-            new SessionCombatModeContext { TurnBased = true, World = round.Round }).Failure);
+        // The hero is in combat mode already: an attacked hero enters it (ARC-COMBAT-3609), and entering it again would start no round.
+        Assert.AreEqual(GameSessionDisposition.Changed, round.Session.StartCombatRound(round.Session.Version, round.Round).Disposition);
         var held = RunsOf(round.Session, round.Npc);
         var inRound = round.Host.Cast(round.Npc, new AiPassChoice(AiPassAction.Cast, first.Spell, 0, null, AiSchedulerRules.Pc));
         Trace104($"in a round: {round.Host.TraceOf(round.Npc)?.Cast}");
@@ -389,7 +390,8 @@ public sealed class AreaAiCastTests
         Assert.IsTrue(caster.MissileFlies(play.Run));
         Assert.AreEqual(SpellRunAction.Begin, session.QuerySpellRuns()[play.Run]?.Action, "the run waits for the missile");
 
-        for (; frame < 8000 && host.RunOf(npc) is not null; frame++)
+        // Up to the goal's end: the NPC then fidgets and fights on, never without a run (goal-2 runs, ARC-COMBAT-4061).
+        for (; frame < 8000 && !notices.Any(n => n.Kind == AreaAiNoticeKind.CastEnd && n.Run == play.Run); frame++)
         {
             pump.AdvanceGame(8 * 50);
             notices.AddRange(host.DrainNotices().Where(n => n.Npc == npc));

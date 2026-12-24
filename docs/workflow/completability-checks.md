@@ -26,6 +26,10 @@ one `dotnet` place of the launch queue: one build, then three test processes sid
 
 - **Data.** `DAT_ROOT` when it is set, else the installed game where the package smoke looks for it. Without one the command prints `DATA-CHECKS NOT RUN` and exits 3: not a pass. The caller's `ARC_*`
   switches (such as `ARC_PINS_WRITE`) are dropped.
+- **The area inputs (ARC-DEV-5620).** Beside the three processes a fourth lane runs the real-data tests that read an `ARC_AREA_*` or `ARC_CAVE_*` input (Data, Presentation, Session and World projects, one after another). They
+  skip themselves with `DAT_ROOT` alone, so nine were red on main unseen. The command sets every variable from the launcher's roles (`GAME_ROLES` in `tools/local_dev/launch.py`): `ARC_AREA_RESOURCE1` is `arcanum1.dat`, `ARC_AREA_RESOURCE2` is `arcanum2.dat`.
+  A test class joins by the variable its file names. `./arcanum smoke data-checks --area` runs only this lane. An input the installation lacks is a finding. A test whose input no installation holds (`NO_INPUT`: the private manifest `ARC_AREA_ORACLE`)
+  prints `DATA-CHECKS SKIPPED` with the input it needs and is counted in the last line.
 - **Verdict.** Read from the result files: a failed test, a skipped (inconclusive) test, a class without a result and a test process whose exit does not fit its results (a crash, a kill) each print `DATA-CHECKS FINDING ...` with the test and its
   message and fail the run (exit 1). For a pinned check the message names the added, lost or changed pin line.
 - **Known failures.** `tools/local_dev/data_checks_known.json` lists tests that are red on main: `test` (`Class.Method`), `symptom` (a regular expression its message shows), `task` and `since`. Such a

@@ -1318,9 +1318,11 @@ def configure(command: argparse.ArgumentParser) -> None:
     targets.add_parser("viewer-tests", help="the unit tests of the client's code (World, Presentation and tool test projects, no real data, about 2 min) "
                        "through the dotnet queue, recorded so verify-pr can require them for a diff that touches Arcanum.World, "
                        "Arcanum.Session or the viewer (ARC-DEV-4303)")
-    targets.add_parser("data-checks", help="the generated quest and dialog checks and the headless quest scenarios on the installed game's data "
-                       "(ARC-DEV-5365) through the dotnet queue; without an installed game it says NOT RUN and exits 3, never a pass; "
+    data = targets.add_parser("data-checks", help="the generated quest and dialog checks, the headless quest scenarios and the real-data tests of the "
+                       "ARC_AREA_* inputs on the installed game's data (ARC-DEV-5365) through the dotnet queue; without an installed game it says NOT RUN and exits 3, never a pass; "
                        "run by ./arcanum daily")
+    data.add_argument("--area", action="store_true", help="only the real-data tests that need the ARC_AREA_* and ARC_CAVE_* inputs, which the command "
+                      "sets from the launcher's roles (ARC-DEV-5620)")
     test = targets.add_parser("self-test", help="the viewer's synthetic --self-test (no game data)")
     test.add_argument("--headless", action="store_true", help="Godot --headless (default: with a window)")
     test.add_argument("--env", action="append", metavar="NAME=VALUE", help="one more variable for the viewer; repeatable")
