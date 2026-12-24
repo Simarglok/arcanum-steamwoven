@@ -138,6 +138,23 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     AreaHeroRunsHost? IHeroLive.Runs => Runs;
     AreaGridSession? IHeroLive.Grid => Grid;
     public int ActorFacing => _actor.State.Facing;
+    // ARC-COMBAT-5524: the fast walk, as the viewer's ViewerHeroLive (the kit's traps are the scenario's, and it has no camera); the world sets the ports with the round.
+    public bool FastTurnBased { get; set; }
+    public bool StepAtOnce(CellCoord cell)
+    {
+        if (NoticesTrap(cell) || _actor.StepAtOnce(cell) is not { } stepped) return false;
+        WriteLocation(Grid);
+        _advanced(stepped);
+        Round?.Invoke()?.ObserveRunSteps(stepped);
+        return true;
+    }
+    internal Func<bool>? EntryActs { get; set; }
+    public bool EnteredTileWaits => EntryActs?.Invoke() == true;
+    /// <summary>The chart cells on which the hero notices a trap (a scenario's set-up).</summary>
+    public HashSet<CellCoord> NoticedTraps { get; } = [];
+    public bool NoticesTrap(CellCoord cell) => NoticedTraps.Contains(cell);
+    public void NextTurnDecides() => Round?.Invoke()?.StepNextTurn();
+    public IAreaHeroPush? Push { get; internal set; }
     public GaitTiming? GaitTiming => _actor.AreaGaitTiming;
     public void SetTurnedFacing(int octant, NeighborDirection from) => _actor.TurnedFacing = (octant, from);
     public SimulationTime Now => NowTime;

@@ -129,17 +129,17 @@ public partial class TerrainViewerApp
 
     /// <summary>The PC's step gate (<see cref="AreaGridSession.StepCharge"/>): the walk's trap check of the next tile, then the turn-based
     /// step charge (the walk goal's next-step check 0x4270B0 runs before the step start 0x42E9B0 charges, EX20).</summary>
-    private string? HeroStepGate(AdmissionKey key, Arcanum.World.MovementGait gait) => HeroTrapWalkCheck(key) ?? HeroCombat.StepCharge(key, gait);
+    private string? HeroStepGate(AdmissionKey key, Arcanum.World.MovementGait gait) => (_worldActor.Session is AreaGridSession grid ? HeroTrapWalkCheck(grid, key.To) : null) ?? HeroCombat.StepCharge(key, gait);
 
-    private string? HeroTrapWalkCheck(AdmissionKey key)
+    private string? HeroTrapWalkCheck(AreaGridSession grid, CellCoord to)
     {
-        if (_worldActor.Session is not AreaGridSession grid || AreaTrapsNow() is not { } traps) return null;
-        var walk = traps.WalkCheck(WorldCellOf(grid, key.To));
+        if (AreaTrapsNow() is not { } traps) return null;
+        var walk = traps.WalkCheck(WorldCellOf(grid, to));
         if (walk.Mark is { Disposition: GameSessionDisposition.Rejected } refused)
-            GD.Print($"ARC-WORLD-110 trap walk-check {key.To.X},{key.To.Y} mark refused failure={refused.Failure}: the step goes");
+            GD.Print($"ARC-WORLD-110 trap walk-check {to.X},{to.Y} mark refused failure={refused.Failure}: the step goes");
         if (walk.Spotted is not { } row)
         {
-            if (walk.Rolls > 0) GD.Print($"ARC-MAGIC-057 trap walk-check {key.To.X},{key.To.Y} spot trap rolls={walk.Rolls}: none spotted, the step goes");
+            if (walk.Rolls > 0) GD.Print($"ARC-MAGIC-057 trap walk-check {to.X},{to.Y} spot trap rolls={walk.Rolls}: none spotted, the step goes");
             return null;
         }
         GD.Print("ARC-WORLD-110 trap walk-check " + System.Text.Json.JsonSerializer.Serialize(new { Trap = AreaUseScriptHost.EntityId(row), Cell = new { row.WorldX, row.WorldY },
