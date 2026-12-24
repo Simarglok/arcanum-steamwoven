@@ -43,7 +43,7 @@ public sealed class AreaAiHostLookupTests
         return (walls, AreaPortals.Of(new(AreaAiRouteTests.Map), portals));
     }
 
-    internal static (AreaCompanionGroup Group, GameSessionOwner Session) Group()
+    internal static (AreaCompanionGroup Group, GameSessionOwner Session) Group(AreaObjectKey? key = null, GameSessionOwner? owner = null)
     {
         using var source = new AreaOwnerFixture(motionBodies: true);
         var area = source.Owner.LoadStrict();
@@ -52,7 +52,8 @@ public sealed class AreaAiHostLookupTests
         var speaker = new AreaSpeaker(0, scenery with { PrototypeNumber = AreaCompanionRoster.Virgil.Prototype }, AreaCompanionRoster.Virgil.ScriptId,
             scenery.WorldX!.Value, scenery.WorldY!.Value);
         var template = AreaCompanionTemplate.From([speaker], AreaScenePlan.Create(area), area.Visuals, AreaChart.Exterior, new(1)).Single();
-        var session = ConversationSessionFixture.Create();
+        if (key is { } given) template = template with { Speaker = template.Speaker with { Row = template.Speaker.Row with { Key = given } } };
+        var session = owner ?? ConversationSessionFixture.Create();
         return (AreaCompanionGroup.Create([template], steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0)), session);
     }
 
