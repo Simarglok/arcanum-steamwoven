@@ -45,9 +45,12 @@ difference of two gradient fits stays the tool, with its documented bound. The m
 from __future__ import annotations
 
 import argparse
+import functools
 import math
 import random
 import sys
+from array import array
+from operator import mul
 from pathlib import Path
 
 if __package__ in (None, ""):
@@ -132,19 +135,31 @@ def _blur(a: Luma, sigma: float) -> Luma:
     k = [math.exp(-i * i / (2 * sigma * sigma)) for i in range(-r, r + 1)]
     s = sum(k)
     k = [v / s for v in k]
+
+    def run(line) -> list[float]:
+        padded = [0.0] * r + list(line) + [0.0] * r
+        return [sum(map(mul, k, padded[i:i + len(k)])) for i in range(len(line))]
+    return [list(row) for row in zip(*[run(column) for column in zip(*[run(row) for row in a])])]
+
+
+def _bilinear_rows(a: Luma, ys: list[float], xs: list[float]) -> list[list[float]]:
+    """`a` read bilinearly at every (x, y) of `ys` x `xs`, one list per y; outside `a` is 0."""
     h, w = len(a), len(a[0])
-    t = [[sum(k[i + r] * row[x + i] for i in range(-r, r + 1) if 0 <= x + i < w) for x in range(w)] for row in a]
-    return [[sum(k[i + r] * t[y + i][x] for i in range(-r, r + 1) if 0 <= y + i < h) for x in range(w)] for y in range(h)]
-
-
-def _bilinear(a: Luma, x: float, y: float) -> float:
-    h, w = len(a), len(a[0])
-    x0, y0 = math.floor(x), math.floor(y)
-    fx, fy = x - x0, y - y0
-
-    def at(i: int, j: int) -> float:
-        return a[j][i] if 0 <= i < w and 0 <= j < h else 0.0
-    return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy
+    empty = [0.0] * (w + 4)
+    padded = [[0.0, 0.0, *row, 0.0, 0.0] for row in a]
+    at = []
+    for x in xs:
+        x0 = math.floor(x)
+        fx = x - x0
+        at.append((min(max(x0 + 2, 0), w + 2), 1 - fx, fx))
+    out = []
+    for y in ys:
+        y0 = math.floor(y)
+        fy = y - y0
+        gy = 1 - fy
+        upper, lower = (padded[j] if 0 <= j < h else empty for j in (y0, y0 + 1))
+        out.append([(upper[i] * gx + upper[i + 1] * fx) * gy + (lower[i] * gx + lower[i + 1] * fx) * fy for i, gx, fx in at])
+    return out
 
 
 def ink_shift(kit: Luma, own: Luma, scale: float, mask: list[list[bool]], rounds: int = 12) -> tuple[float, float]:
@@ -155,12 +170,13 @@ def ink_shift(kit: Luma, own: Luma, scale: float, mask: list[list[bool]], rounds
     dx = dy = 0.0
     for _ in range(rounds):
         sxx = sxy = syy = bx = by = 0.0
-        for y in range(1, h - 1):
-            for x in range(1, w - 1):
-                cx, cy = x + 0.5 - dx, y + 0.5 - dy
-                gx = (_bilinear(o, cx + 0.5, cy - 0.5) - _bilinear(o, cx - 1.5, cy - 0.5)) / 2
-                gy = (_bilinear(o, cx - 0.5, cy + 0.5) - _bilinear(o, cx - 0.5, cy - 1.5)) / 2
-                e = k[y][x] - _bilinear(o, cx - 0.5, cy - 0.5)
+        cxs, cys = [x + 0.5 - dx for x in range(1, w - 1)], [y + 0.5 - dy for y in range(1, h - 1)]
+        mid_x, mid_y = [cx - 0.5 for cx in cxs], [cy - 0.5 for cy in cys]
+        reads = zip(k[1:h - 1], _bilinear_rows(o, mid_y, [cx + 0.5 for cx in cxs]), _bilinear_rows(o, mid_y, [cx - 1.5 for cx in cxs]),
+                    _bilinear_rows(o, [cy + 0.5 for cy in cys], mid_x), _bilinear_rows(o, [cy - 1.5 for cy in cys], mid_x), _bilinear_rows(o, mid_y, mid_x))
+        for want, right, left, below, above, here in reads:
+            for v, vr, vl, vb, va, vh in zip(want[1:w - 1], right, left, below, above, here):
+                gx, gy, e = (vr - vl) / 2, (vb - va) / 2, v - vh
                 sxx += gx * gx
                 sxy += gx * gy
                 syy += gy * gy
@@ -178,6 +194,41 @@ def ink_shift(kit: Luma, own: Luma, scale: float, mask: list[list[bool]], rounds
 
 # ---- the planted-shift test: faint 8-bit ink drawn by the kit's own outline ---------------------------------------------------------------------------
 
+JITTER_BLOCK = 4       # samples along one side of the blocks `_covered` decides as a whole
+
+
+@functools.lru_cache(maxsize=None)
+def _jitter(sub: int) -> tuple[random.Random, list[tuple[array, array]]]:
+    """The jittered sample places of `sub` x `sub` samples, one pair of x and y lists (px, 0..1) per edge pixel in drawing order, block by block: every drawing uses the same fixed sequence, so it is drawn once and grows on demand."""
+    return random.Random(5008), []
+
+
+def _jitter_blocks(sub: int) -> list[list[int]]:
+    """The sample numbers (row by row) of every block of a pixel."""
+    b = JITTER_BLOCK
+    return [[j * sub + i for j in range(y, min(y + b, sub)) for i in range(x, min(x + b, sub))] for y in range(0, sub, b) for x in range(0, sub, b)]
+
+
+def _jitter_of(sub: int, number: int) -> tuple[array, array]:
+    rng, places = _jitter(sub)
+    while len(places) <= number:
+        xs, ys = [], []
+        for k in range(sub * sub):
+            xs.append(((k % sub) + rng.random()) / sub)
+            ys.append(((k // sub) + rng.random()) / sub)
+        order = [k for block in _jitter_blocks(sub) for k in block]
+        places.append((array("d", [xs[k] for k in order]), array("d", [ys[k] for k in order])))
+    return places[number]
+
+
+def _dist(line: tuple[float, float, float, float, float], px: float, py: float) -> float:
+    """`seg_dist` for a segment given as its start, its direction and its squared length."""
+    ax, ay, ddx, ddy, square = line
+    t = ((px - ax) * ddx + (py - ay) * ddy) / square
+    t = 0.0 if t < 0.0 else 1.0 if t > 1.0 else t
+    return math.hypot(px - ax - t * ddx, py - ay - t * ddy)
+
+
 def render_luma(arrow: str, scale: float, shift: tuple[float, float] = (0.0, 0.0), phase: tuple[float, float] = (0.0, 0.0), ink: float = 45.0, page: float = 170.0, sub: int = 32) -> Luma:
     """The arrow's `INK_PATH` outline (stroked at `INK_PATH_WIDTH`) as faint ink of `ink` luma levels on a flat page of `page`, 8-bit, drawn into a crop of the box plus `MARGIN` units at `scale` px per unit,
     the box's corner `phase` px (0..1) off the pixel grid and the whole drawing moved by `shift` units."""
@@ -186,30 +237,44 @@ def render_luma(arrow: str, scale: float, shift: tuple[float, float] = (0.0, 0.0
     h = round((BOX_UNITS[1] + 2 * MARGIN) * scale) + 1
     half = small_kit.INK_PATH_WIDTH / 2
     r = 0.75 / scale        # more than half the pixel's diagonal, units
-    rng = random.Random(5008)
-
-    dist = seg_dist
+    lines = [(ax, ay, bx - ax, by - ay, (bx - ax) * (bx - ax) + (by - ay) * (by - ay)) for (ax, ay), (bx, by) in segments]
+    blocks = [(min(k % sub for k in b) / sub, (max(k % sub for k in b) + 1) / sub, min(k // sub for k in b) / sub, (max(k // sub for k in b) + 1) / sub, len(b)) for b in _jitter_blocks(sub)]
+    edge_pixels = 0
 
     out: Luma = []
     for y in range(h):
         row = []
         for x in range(w):
             cx, cy = (x + 0.5 - phase[0]) / scale - MARGIN, (y + 0.5 - phase[1]) / scale - MARGIN
-            ds = [(dist(sg, cx, cy), sg) for sg in segments]
+            ds = [(_dist(line, cx, cy), line) for line in lines]
             d = min(v for v, _ in ds)
             if d > half + r:
                 hit = 0.0
             elif d < half - r:
                 hit = 1.0
             else:
-                near = [sg for v, sg in ds if v <= half + r]
+                near = [line for v, line in ds if v <= half + r]
                 # jittered supersampling (a fixed sequence): a regular grid locks to the vertical and horizontal edges and biases the coverage, which the test would then read as a shift
-                n = 0
-                for k in range(sub * sub):
-                    px = (x + ((k % sub) + rng.random()) / sub - phase[0]) / scale - MARGIN
-                    py = (y + ((k // sub) + rng.random()) / sub - phase[1]) / scale - MARGIN
-                    if any(dist(sg, px, py) <= half for sg in near):
-                        n += 1
+                jx, jy = _jitter_of(sub, edge_pixels)
+                edge_pixels += 1
+                n = first = 0
+                for x0, x1, y0, y1, count in blocks:
+                    # a distance changes by no more than the way moved: a block far enough inside or outside the stroke needs no sample
+                    bx, by = (x + (x0 + x1) / 2 - phase[0]) / scale - MARGIN, (y + (y0 + y1) / 2 - phase[1]) / scale - MARGIN
+                    reach = math.hypot(x1 - x0, y1 - y0) / 2 / scale + 1e-9
+                    far = [(_dist(line, bx, by), line) for line in near]
+                    if min(far)[0] <= half - reach:
+                        n += count
+                    else:
+                        close = [line for v, line in far if v <= half + reach]
+                        if close:
+                            for k in range(first, first + count):
+                                px, py = (x + jx[k] - phase[0]) / scale - MARGIN, (y + jy[k] - phase[1]) / scale - MARGIN
+                                for line in close:
+                                    if _dist(line, px, py) <= half:
+                                        n += 1
+                                        break
+                    first += count
                 hit = n / (sub * sub)
             row.append(float(round(page - ink * hit)))
         out.append(row)

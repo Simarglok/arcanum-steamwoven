@@ -43,6 +43,7 @@ public partial class TerrainViewerApp
         public AreaHeroRunsHost? Runs => app.HeroRunsHost();
         public AreaGridSession? Grid => app._worldActor.Session as AreaGridSession;
         public int ActorFacing => app._worldActor.State.Facing;
+        public bool FastTurnBased => app._gameSettings.FastTurnBased;
         public GaitTiming? GaitTiming => app._worldActor.AreaGaitTiming;
         public void SetTurnedFacing(int octant, NeighborDirection from) { app._worldActor.TurnedFacing = (octant, from); app.PublishWorldSelection(); }
         public SimulationTime Now => app.WorldTime;
