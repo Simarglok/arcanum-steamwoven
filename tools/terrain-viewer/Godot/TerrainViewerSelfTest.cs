@@ -228,6 +228,8 @@ public static partial class TerrainViewerSelfTest
             await AssertArtFocusOutAsync(host);
             Stage("SheetHeldPress");
             await AssertSheetHeldPressAsync(host);
+            Stage("WindowHeldPress");
+            await AssertWindowHeldPressAsync(host);
             Stage("ViewerAudio");
             await AssertViewerAudioAsync(host);
             Stage("VisualToggleApp");

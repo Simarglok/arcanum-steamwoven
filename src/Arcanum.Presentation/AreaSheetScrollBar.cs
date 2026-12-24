@@ -102,7 +102,7 @@ public sealed class AreaSheetScrollBar
         Changed?.Invoke(Value);
     }
 
-    /// <summary>An arrow released over itself: one step (0x580B10, the first branch).</summary>
+    /// <summary>An arrow's press event, at the press and at each repeat while held: one step (0x580B10, the first branch).</summary>
     public void PressArrow(bool up) => Move(up ? Value - Step : Value + Step);
 
     /// <summary>A press on the track outside the thumb: one page (0x580B10 after the thumb test fails).</summary>

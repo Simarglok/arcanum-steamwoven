@@ -157,6 +157,8 @@ public sealed class RuleModeTests
         // ARC-UI-5614 (IW49): the follower cycle buttons are silent in the original; Steamwoven keeps their click (owner decision 2026-12-24).
         Assert.IsTrue(GameRules.Original.Interface.FollowerCycleButtonsSilent);
         Assert.IsFalse(GameRules.Steamwoven.Interface.FollowerCycleButtonsSilent);
+        Assert.IsTrue(GameRules.Original.Interface.HeldListPressRepeats);
+        Assert.IsFalse(GameRules.Steamwoven.Interface.HeldListPressRepeats);
         // ARC-UI-2268: the dialog window's look (reply band, no diagnostic chrome, bars stay drawn) is one in both settings: no rule switch is left for it.
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => GameRules.For((RuleMode)7));
     }

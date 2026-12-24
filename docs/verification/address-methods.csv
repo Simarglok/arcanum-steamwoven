@@ -32,7 +32,6 @@ src/Arcanum.Godot/AreaLogbookArtView.cs,Turn,pending,
 src/Arcanum.Godot/AreaMessageLogView.cs,ApplyArt,pending,
 src/Arcanum.Godot/AreaReadingPanel.cs,UpdateRoundView,exempt,reference
 src/Arcanum.Godot/AreaSaveListArtView.cs,ArrowFrame,exempt,reference
-src/Arcanum.Godot/AreaSaveListArtView.cs,BarButton,exempt,reference
 src/Arcanum.Godot/AreaSaveListArtView.cs,DrawBar,exempt,reference
 src/Arcanum.Godot/AreaSaveListArtView.cs,Render,pending,
 src/Arcanum.Godot/AreaSchematicWindowView.cs,LoneRelease,exempt,reference

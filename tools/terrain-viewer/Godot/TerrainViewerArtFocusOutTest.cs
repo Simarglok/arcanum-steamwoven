@@ -47,6 +47,7 @@ public static partial class TerrainViewerSelfTest
             var pane = new AreaQuantityPaneView();
             layer.AddChild(pane);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+            pane.Bind(new(null, [.. Arcanum.Presentation.Hud.QuantityPaneRules.Buttons.Select(_ => new Texture2D[] { ImageTexture.CreateFromImage(Image.CreateEmpty(16, 10, false, Image.Format.Rgba8)) })], null));
             var action = Arcanum.Presentation.Hud.QuantityPaneRules.Buttons[0].Action;
             var rect = pane.GetNode<Control>("Quantity" + action);
             (presses, releases) = (0, 0); overs.Clear();
@@ -69,10 +70,9 @@ public static partial class TerrainViewerSelfTest
                 info.SetValue(view, Activator.CreateInstance(type));
             }
             var activity = 0;
-            var save = new AreaSaveListArtView(); save.RowPressed += _ => activity++; save.ButtonPressed += _ => activity++; save.SoundRequested += _ => activity++;
             var menuView = new AreaMenuArtView(); menuView.ButtonPressed += _ => activity++; menuView.ArrowPressed += (_, _) => activity++; menuView.SoundRequested += _ => activity++;
             var map = new AreaWorldMapArtView(); map.TravelRequested += () => activity++; map.TownTravelRequested += () => activity++; map.CloseRequested += () => activity++; map.SoundRequested += _ => activity++;
-            foreach (var (view, field, none) in new (Control, string, object?)[] { (save, "_pressed", null), (menuView, "_pressed", -1), (map, "_pressed", null) })
+            foreach (var (view, field, none) in new (Control, string, object?)[] { (menuView, "_pressed", -1), (map, "_pressed", null) })
             {
                 layer.AddChild(view);
                 Hold(view, field);
@@ -97,20 +97,17 @@ public static partial class TerrainViewerSelfTest
 
             // ARC-UI-4836: the other art views that keep a press in a state field; every event they raise is counted, and none fires.
             var more = 0;
-            var schemes = new AreaCharacterSheetSchemesView(); schemes.SchemeChosen += _ => more++; schemes.SoundRequested += _ => more++;
-            // The sheet's views with + and − keep their press in AreaHeldPress: AssertSheetHeldPressAsync (ARC-UI-5430).
+            // The sheet's views with + and −, the schemes, the save list and the schematic window keep their press in AreaHeldPress: AssertSheetHeldPressAsync (ARC-UI-5430), AssertWindowHeldPressAsync (ARC-UI-5598).
             var maintain = new AreaMaintainBarView(); maintain.SlotPressed += _ => more++; maintain.SlotReleased += (_, _) => more++;
             var log = new AreaMessageLogView();
             var created = new AreaNewCharacterArtView(); created.ButtonPressed += _ => more++; created.NameClicked += () => more++; created.SoundRequested += _ => more++;
             var premade = new AreaPremadeBrowserArtView(); premade.ButtonPressed += _ => more++; premade.SoundRequested += _ => more++;
-            var schematic = new AreaSchematicWindowView(); schematic.TabRequested += _ => more++; schematic.DisciplineRequested += _ => more++; schematic.PageRequested += _ => more++;
-            schematic.AssembleRequested += () => more++; schematic.CloseRequested += () => more++; schematic.SoundRequested += _ => more++;
             var shop = new AreaShopArtView(); shop.ButtonPressed += _ => more++; shop.SoundRequested += _ => more++;
             var skills = new AreaSkillBarView(); skills.ButtonPressed += _ => more++; skills.ButtonReleased += (_, _) => more++;
             foreach (var (view, field, none) in new (Control, string, object?)[]
             {
-                (schemes, "_pressedRow", -1), (maintain, "_held", null), (log, "_pressed", null),
-                (created, "_pressed", null), (premade, "_pressed", null), (schematic, "_pressed", null), (shop, "_pressed", null), (skills, "_held", null),
+                (maintain, "_held", null), (log, "_pressed", null),
+                (created, "_pressed", null), (premade, "_pressed", null), (shop, "_pressed", null), (skills, "_held", null),
             })
             {
                 layer.AddChild(view);
@@ -123,23 +120,12 @@ public static partial class TerrainViewerSelfTest
                 view._Notification(FocusOut);
                 Require(more == 0, $"{view.GetType().Name} raised nothing on the focus-out");
             }
-            // The fields that are not a nullable press: the scroll bar's pressed arrow and the new-character name button.
-            var partField = typeof(AreaCharacterSheetSchemesView).GetField("_pressedPart", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            partField.SetValue(schemes, Enum.GetValues(partField.FieldType).Cast<object>().First(v => v.ToString() == "Up"));
-            schemes._Notification(FocusOut);
-            Require(partField.GetValue(schemes)!.ToString() == "None", "the schemes view lets the pressed arrow go");
-            // A scroll-bar thumb drag alone (no arrow or row press) ends too.
-            schemes._bar = new Arcanum.Presentation.AreaSheetScrollBar(0, 0, 10, 100, 0, 10, 1, 0, new Arcanum.Presentation.AreaScrollArrows(10, 10, 10, 10), (0, 0, 0, 0));
-            schemes._bar.BeginDrag(15);
-            Require(schemes._bar.Dragging, "the scroll thumb drag started");
-            schemes._Notification(FocusOut);
-            Require(!schemes._bar.Dragging, "the focus-out ends the thumb drag");
-            schemes._bar = null;
+            // The field that is not a nullable press: the new-character name button.
             var nameField = typeof(AreaNewCharacterArtView).GetField("_pressedName", BindingFlags.Instance | BindingFlags.NonPublic)!;
             nameField.SetValue(created, true);
             created._Notification(FocusOut);
             Require(!(bool)nameField.GetValue(created)!, "the new-character view lets the name press go");
-            Require(more == 0, "the arrow and name focus-outs raised nothing");
+            Require(more == 0, "the name focus-out raised nothing");
 
             // ARC-UI-4844: the next views that keep a press; every event they raise is counted, and none fires. Reflection sets the press into the state field.
             var third = 0;
