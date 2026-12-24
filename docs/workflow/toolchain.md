@@ -1176,6 +1176,15 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
   the load took 4.6 and 4.1 s without it and 5.3 and 4.9 s with it; in the cave the difference was lost in the noise. A larger
   first GC generation and an optimized build were tried and gave nothing. The timings `perf` and `perf-menu` print are therefore
   not comparable with those from before 2026-12-24.
+- **Measured** (2026-12-24, three full sets each way in turn, two steps at once, other lanes working; every set passed):
+
+  | | Viewer seconds | Outside the stages, s | Wall, s | Load average at the start |
+  | --- | --- | --- | --- | --- |
+  | 40 steps | 723, 757, 753 | 300, 308, 300 | 412, 493, 672 | 29, 67, 18 |
+  | 22 steps | 608, 515, 520 | 195, 135, 133 | 417, 483, 395 | 34, 22, 22 |
+
+  Medians: 753 to 520 viewer seconds (-31 %), 493 to 417 s of wall time (-15 %). The wall time follows the free places of the Mac more than
+  the steps, and three runs are a small sample. The longest step is still `stages-main` (about 115 s).
 - **A failure inside a group** ends the process. The step says `stopped in stage NAME; not run: A, B`, the history keeps that line
   and the stages that passed, and `verify-pr` counts only those as run. `--retry` still runs the unfinished ones one to a process.
 
