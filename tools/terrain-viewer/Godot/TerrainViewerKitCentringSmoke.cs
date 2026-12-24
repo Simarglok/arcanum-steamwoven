@@ -107,6 +107,50 @@ public partial class ViewerToolsApp
         }
     }
 
+    // ARC-UI-4263: the top strip's five light buttons (Character, Logbook, Inventory and the Map button's two faces), idle and lit: the events that light them do not happen in the smoke, so the state is set and put back.
+    private async Task DumpBarLightsCentringAsync(Func<string, Action?, Task> dump, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var lights = _gameBar.Lights;
+        var (mask, mode) = (lights.LitMask, lights.MapMode);
+        try
+        {
+            foreach (var (window, lit, face) in new[] { ("bar-idle-town", 0, AreaLightSlot.TownMap), ("bar-idle-world", 0, AreaLightSlot.WorldMap), ("bar-lit-town", 31, AreaLightSlot.TownMap), ("bar-lit-world", 31, AreaLightSlot.WorldMap) })
+            {
+                lights.Restore(lit, face);
+                _gameBarPanel?.Render();
+                await frames(3);
+                await dump(window, null);
+                require(lights.LitMask == lit && lights.MapMode == face, $"[centring] {window} keeps its lights through the capture");
+            }
+        }
+        finally
+        {
+            lights.Restore(mask, mode);
+            _gameBarPanel?.Render();
+            await frames(3);
+        }
+    }
+
+    // ARC-UI-4263: the open barter window shown as the follower's (art 825), which alone has the two cycle buttons (arts 757 and 758), and put back as it was.
+    private async Task DumpFollowerBarterCentringAsync(Func<string, Action?, Task> dump, Func<int, Task> frames, Action<bool, string> require)
+    {
+        require(_barterPanel?.ArtForSelfTest() is not null && _barterPanel.View is not null, "[centring] the barter window has its art");
+        var panel = _barterPanel!;
+        var (plain, shown) = (panel.ArtForSelfTest()!.Value, panel.View!);
+        try
+        {
+            panel.Render(shown, null, (plain.Inventory, plain.Frame with { Background = AreaBarterArtLayout.FollowerArt }));
+            await frames(4);
+            require(panel._area.CycleShown, "[centring] the follower's barter window shows its cycle buttons");
+            await dump("barter-follower", () => { AreaKitFixturesProbes.ResetForSelfTest(); panel._area.QueueRedraw(); });
+        }
+        finally
+        {
+            panel.Render(shown, null, plain);
+            await frames(4);
+        }
+    }
+
     // The windows of the play screen that draw socketed kit parts, or have a kit background that may come to.
     private async Task DumpPlayCentringAsync(Vector2I size, SteamwovenHudPlan plan, string root, Func<int, Task> frames, Action<bool, string> require)
     {
@@ -114,6 +158,7 @@ public partial class ViewerToolsApp
         Task Dump(string window, Action? refresh = null) => DumpKitCentringAsync(window, size, step, refresh ?? (() => { }), () => SteamwovenKitStore.UseRoot(root), frames, require);
         _smokeKitBackdrop = null;
         await Dump("play");
+        await DumpBarLightsCentringAsync(Dump, frames, require);
 
         OpenInventory(); await frames(5);
         require(InventoryOpen, "[centring] the inventory opens");
@@ -133,6 +178,7 @@ public partial class ViewerToolsApp
         OpenBarterWindow(barter!); await frames(6);
         require(BarterOpen, "[centring] the barter window opens");
         await Dump("barter");
+        await DumpFollowerBarterCentringAsync(Dump, frames, require);
         CloseBarterByPlayer(); await frames(3);
 
         OpenSheet(); await frames(5);
