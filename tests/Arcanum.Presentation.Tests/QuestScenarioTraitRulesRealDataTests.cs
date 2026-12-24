@@ -99,8 +99,8 @@ public sealed class QuestScenarioTraitRulesRealDataTests
                 foreach (var item in worn)
                 {
                     var facts = world.Inventory.Wearable(session, item.Entity, null)!;
-                    var refused = session.Equip(session.Version, item.Entity, item.Slot, facts, (_, _) => true, world.Inventory.InsertCheck, world.Inventory.ItemScripts(session), session.StandingItemTriggers?.Invoke());
-                    Assert.AreEqual((GameSessionFailure.WearRefused, EquipmentRefusal.NotWieldable), (refused.Failure, refused.Refusal), $"spell {spell}: {item.Slot} {item.Entity}");
+                    var wear = session.Equip(session.Version, item.Entity, item.Slot, facts, (_, _) => true, world.Inventory.InsertCheck, world.Inventory.ItemScripts(session), session.StandingItemTriggers?.Invoke());
+                    Assert.AreEqual((GameSessionFailure.WearRefused, EquipmentRefusal.NotWieldable), (wear.Failure, wear.Refusal), $"spell {spell}: {item.Slot} {item.Entity}");
                 }
                 session.EquipBest(session.Version, entity => world.Inventory.Wearable(session, entity, null), (_, _, _) => true, world.Inventory.InsertCheck, world.Inventory.ItemScripts(session));
                 Assert.AreEqual("", Worn(), $"spell {spell}: the best items wear nothing in the form");
