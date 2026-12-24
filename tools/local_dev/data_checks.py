@@ -12,9 +12,10 @@ and does not fail the run, but only while GitHub says the issue of its task is o
 command prints NOT RUN and exits NOT_RUN_EXIT: never a pass.
 
 Beside them runs one more process with the real-data tests that need the ARC_AREA_* and ARC_CAVE_* inputs (ARC-DEV-5620), which this command
-sets from the launcher's roles; `--area` runs only those.
+sets from the launcher's roles. The second command runs only those (through the same queue).
 
-    ./arcanum smoke data-checks [--area]
+    ./arcanum smoke data-checks
+    python3 -B -m tools.local_dev.data_checks --area
 """
 from __future__ import annotations
 
@@ -353,5 +354,16 @@ def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], Non
     return FAIL if findings else PASS
 
 
-def run(args: argparse.Namespace) -> int:
-    return execute(area_only=args.area)
+def run(_: argparse.Namespace) -> int:
+    return execute()
+
+
+def main(arguments: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="data_checks", description="The checks on the installed game's data (./arcanum smoke data-checks).")
+    parser.add_argument("--area", action="store_true", help="only the real-data tests that need the ARC_AREA_* and ARC_CAVE_* inputs, which the command "
+                        "sets from the launcher's roles (ARC-DEV-5620)")
+    return execute(area_only=parser.parse_args(arguments).area)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

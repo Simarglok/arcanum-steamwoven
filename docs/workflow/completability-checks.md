@@ -22,21 +22,23 @@ numbers the checks start from are the [quest, dialog and scene inventory](../res
 ```
 
 `tools/local_dev/data_checks.py` runs the three checks of this page and every quest scenario class (`QuestScenario*RealDataTests`, [quest scenarios](quest-scenarios.md); a new file joins by its name) as
-one `dotnet` place of the launch queue: one build, then three test processes side by side ([where the time goes](#where-the-time-goes-arc-dev-5510)).
+one `dotnet` place of the launch queue: one build, then three test processes and the lane of the area inputs side by side ([where the time goes](#where-the-time-goes-arc-dev-5510)).
 
 - **Data.** `DAT_ROOT` when it is set, else the installed game where the package smoke looks for it. Without one the command prints `DATA-CHECKS NOT RUN` and exits 3: not a pass. The caller's `ARC_*`
   switches (such as `ARC_PINS_WRITE`) are dropped.
 - **The area inputs (ARC-DEV-5620).** Beside the three processes a fourth lane runs the real-data tests that read an `ARC_AREA_*` or `ARC_CAVE_*` input (Data, Presentation, Session and World projects, one after another). They
   skip themselves with `DAT_ROOT` alone, so nine were red on main unseen. The command sets every variable from the launcher's roles (`GAME_ROLES` in `tools/local_dev/launch.py`): `ARC_AREA_RESOURCE1` is `arcanum1.dat`, `ARC_AREA_RESOURCE2` is `arcanum2.dat`.
-  A test class joins by the variable its file names. `./arcanum smoke data-checks --area` runs only this lane. An input the installation lacks is a finding. A test whose input no installation holds (`NO_INPUT`: the private manifest `ARC_AREA_ORACLE`)
+  A test class joins by the variable its file names. `python3 -B -m tools.local_dev.data_checks --area` runs only this lane. An input the installation lacks is a finding. A test whose input no installation holds (`NO_INPUT`: the private manifest `ARC_AREA_ORACLE`)
   prints `DATA-CHECKS SKIPPED` with the input it needs and is counted in the last line.
+  Cost, measured on 2026-12-24 with other lanes' runs beside both: the whole command took 157 s on main and 183 s with this lane (its own 112 s run beside the three processes of 141 to 147 s; the rest is the build of three more
+  test projects), so it stays here and not in a step of its own. This lane alone took 127 s with a first build. The memory of the fourth lane was not measured.
 - **Verdict.** Read from the result files: a failed test, a skipped (inconclusive) test, a class without a result and a test process whose exit does not fit its results (a crash, a kill) each print `DATA-CHECKS FINDING ...` with the test and its
   message and fail the run (exit 1). For a pinned check the message names the added, lost or changed pin line.
 - **Known failures.** `tools/local_dev/data_checks_known.json` lists tests that are red on main: `test` (`Class.Method`), `symptom` (a regular expression its message shows), `task` and `since`. Such a
   failure prints `KNOWN` and does not fail the run, and every other failure still does. The entry does not apply when the message lacks the symptom, or unless GitHub says that the issue of its task is open (closed or unreadable counts as a finding). A listed
   test that passes prints `STALE`: the PR that repairs it drops its entry.
 - **Place: `./arcanum daily`** ([daily package build](packaging.md#daily-package-build-arc-dev-062)), not the merge gate. Measured on 2026-12-24 with other
-  lanes' runs beside it: the whole command, with an up-to-date build, takes about 3 minutes (2:33 to 3:08). A
+  lanes' runs beside it: the whole command, with an up-to-date build, takes about 3 minutes (2:33 to 3:08; 3:03 with the lane of the area inputs). A
   merge gate may add at most about two minutes to a PR, and the zones these checks cover (Data, Scripting, Session, World and Presentation) are touched by nearly every code PR. The three generated
   checks alone would fit, but they stay with the scenarios: one command, one verdict and one known list. A PR that changes a check, or a rule one of them covers, runs that class or the whole command by hand.
 

@@ -114,9 +114,9 @@ class AreaTests(unittest.TestCase):
             self.assertRegex(source, rf"\b{method}\(")
 
     def test_the_command_can_run_them_alone(self) -> None:
-        parser = argparse.ArgumentParser()
-        smoke.configure(parser)
-        self.assertEqual([parser.parse_args(["data-checks", *more]).area for more in ([], ["--area"])], [False, True])
+        with patch.object(data_checks, "execute", return_value=0) as execute:
+            data_checks.main(["--area"])
+        execute.assert_called_once_with(area_only=True)
 
 
 class ScriptTests(unittest.TestCase):
