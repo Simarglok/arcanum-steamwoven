@@ -518,7 +518,7 @@ nothing was copied or run. Behaviour is in prose. GT23 and GT24 settle two point
 
 Read by one Opus reader in ARC-DEV-137 (no second reader yet) from the same retail 1.0.7.4 `Arcanum.exe` (SHA-256 `9bd80511…78d52`, the owner's Mac installation) statically with `llvm-objdump` and from the file image (descriptor table 0x5B03D0), into the session scratchpad;
 nothing was copied or run. Behaviour is in prose. GT26 to GT37 answer what the earlier rows left open for the stun, knock-down, get-up and dying goals (GS9, GS13, GS31, DA1–DA6); a node table is written "node: function (false step / true step)", "restart" is the step 0x10000000 (node 1 again), "end" 0x90000000, "pop" 0x30000000, "push N" 0x40000000 + N, and −2 is the run's stored frame delay.
-Not read: the clock of the kind-8 recovery event; 0x430490, 0x4D5620, 0x459740, 0x457450, the NPC branch of the kill after the experience award, 0x504100, 0x460520; the dying goal's end node 0x42FFE0; who gets a lying conscious critter up in a round when it is not the current participant; the meaning of critter flag 0x40 and object flag 0x10000 beyond their tests (taken as paralysis and stone from DA5).
+Not read: the clock of the kind-8 recovery event; 0x430490, 0x4D5620, 0x459740, 0x457450, the NPC branch of the kill after the experience award, 0x504100, 0x460520; the dying goal's end node 0x42FFE0; who gets a lying conscious critter up in a round when it is not the current participant; the meaning of critter flag 0x40 and spell flag 0x10000 beyond their tests (taken as paralysis and stone from DA5).
 
 | ID | Function (address) | Original 1.0.7.4 | Level |
 | --- | --- | --- | --- |
