@@ -89,6 +89,8 @@ public static partial class GameSessionSnapshotCodec
             if (node is not JsonObject hero) throw new DecodeException(SnapshotDecodeFailure.WrongType, "$.hero");
             AddField(hero, "$.hero", "itemStolen", false);
         },
+        // ARC-RENDER-5384 (schema 113): the object field npc.offset, an NPC's pixel offset. An older save holds none, which means what it meant then (the map data's offset on the map data's cell, none elsewhere).
+        [112] = _ => { },
     };
 
     /// <summary>The schemas with an upgrade step to the next one, ascending: every schema from

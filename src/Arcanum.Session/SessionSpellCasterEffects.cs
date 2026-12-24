@@ -123,7 +123,6 @@ public sealed partial class SessionSpellCaster
             return false;
         }
         _log.Add(new(SpellCastEventKind.Resisted, run.Id, 0, victim));
-        if (IsLocalPlayer(run.Parent)) _log.Add(new(SpellCastEventKind.Message, run.Id, ResistedMessage));
         _log.Add(new(SpellCastEventKind.EntangleBroken, run.Id, 0, victim));
         // 0x4571E0 only queues the run's interrupt: while the run rules are under way (a hit inside a spell's damage) the ending waits for the outer action, as the other endings do.
         if (!_goneObjects.Any(g => g.Kind == SessionSpellRunActionKind.EndByEvent && g.Processing == run.Id) && _goneObjects.Count < MaxPendingRunEnds)

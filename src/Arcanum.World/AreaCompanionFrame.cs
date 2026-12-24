@@ -80,5 +80,15 @@ public sealed class AreaAiFollowers(AreaCompanionGroup group, Func<AreaCompanion
 
     public bool Jump(string entity, CellCoord cell) => now()?.JumpTo(entity, chart.ToChart(new(cell.X, cell.Y))) == true;
 
+    public bool Push(string entity, CellCoord cell) => now()?.JumpTo(entity, chart.ToChart(new(cell.X, cell.Y)), keepOffset: true) == true;
+
+    public void Centre(string entity)
+    {
+        if (now()?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion) companion.Centre();
+    }
+
+    public ((int X, int Y) Offset, NeighborDirection Facing)? Stance(string entity) =>
+        now()?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion ? (companion.Rest, companion.Grid.State.Facing) : null;
+
     private static CellCoord World(AreaStepCell cell) => new(checked((int)cell.X), checked((int)cell.Y));
 }
