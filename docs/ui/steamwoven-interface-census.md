@@ -34,11 +34,11 @@ The arts with several frames or states, their triggers and timing and the kit pr
 | Rows of the TSV (799 numbered messages with a file, some of them naming one file twice, plus 25 files with no message) | 824 |
 | Numbered arts in `interface.mes` without a file under `art\interface` (portraits, world map tiles, masks; all dead rows, [below](#findings-and-open-points)) | 47 |
 | Bitmap font arts (not kit parts, drawn text: [#2462](https://github.com/Simarglok/arcanum-steamwoven/issues/2462)) | 33 |
-| Arts with a window row (drawn by a window) | 497 |
+| Arts with a window row (drawn by a window; 330, 751 and 752 by the network play windows M14, not built) | 499 |
 | Arts drawn as members of a family (schematic record pictures, written-object pictures, hotkey slots) | 155 |
-| Arts with no window row, kind proposed by name and size | 107 |
+| Arts with no window row, kind proposed by name and size | 85 |
 | Network play arts (out of scope) | 24 |
-| Unused extra tab arts | 8 |
+| Unused arts (status `unused`: the 8 extra tab arts and 20 more) | 28 |
 | Arts assigned a kit kind (the rows above except fonts and network play) | 767 |
 
 
@@ -100,7 +100,7 @@ Anchor and family follow [ARC-RES-093 table A](../research/screen-size-and-ui-la
 | M11 | Quit box and other yes/no boxes | centred pop-up over the window | - | 329 MainMenuBack | 4 | 1 |
 | M12 | Slide show, ending and movie screens | full screen bitmaps | - | - | 0 | 8 |
 | M13 | Credits and View Intro (not built) | full screen (not built) | - | 2 Black | 1 | 0 |
-| M14 | Network lobby windows (out of scope) | full screen (out of scope) | - | 330 MultiPlayerBack | 1 | 0 |
+| M14 | Network lobby windows (out of scope) | full screen (out of scope) | - | 330 MultiPlayerBack; the server list window (its backdrop 750 is a network play art) has the buttons 751 and 752, out of work until multiplayer ([#3868](https://github.com/Simarglok/arcanum-steamwoven/issues/3868)) | 3 | 0 |
 
 ## Kit kinds
 
@@ -242,7 +242,7 @@ One issue per batch, created by this census ([FR-UI-007](../requirements/ui-medi
 | --- | --- | --- | ---: |
 | B-BOARD | [#2927](https://github.com/Simarglok/arcanum-steamwoven/issues/2927) | strips (and the end caps, only their shadow drawn since 2026-12-22) | 4 |
 | BD-A | [#2928](https://github.com/Simarglok/arcanum-steamwoven/issues/2928) | inventory family window background | 8 |
-| BD-B | [#2929](https://github.com/Simarglok/arcanum-steamwoven/issues/2929) | character sheet window background and right panels | 7 |
+| BD-B | [#2929](https://github.com/Simarglok/arcanum-steamwoven/issues/2929) | character sheet window background and right panels | 5 |
 | BD-C | [#2930](https://github.com/Simarglok/arcanum-steamwoven/issues/2930) | logbook window background | 6 |
 | BD-D | [#2931](https://github.com/Simarglok/arcanum-steamwoven/issues/2931) | reading desk and written-object pictures | 20 |
 | BD-E | [#2932](https://github.com/Simarglok/arcanum-steamwoven/issues/2932) | world map frame | 1 |
@@ -259,7 +259,7 @@ One issue per batch, created by this census ([FR-UI-007](../requirements/ui-medi
 
 Picture sources decided on 2026-11-24 ([#3144](https://github.com/Simarglok/arcanum-steamwoven/issues/3144), [audit](../rendering/hd-pack-picture-quality-audit.md), [TRD](steamwoven-interface-trd.md)): B-ICONS-SPELL pack as it is (#2484 closed); B-ICONS pack with fixes plus kit by rule for the indicators and the 11 frameless arts (#2485 rewritten); B-SCHEMATIC remade as a constructor ([#3152](https://github.com/Simarglok/arcanum-steamwoven/issues/3152), object style C decided on 2026-12-08, [constructor](steamwoven-interface-trd.md#schematic-record-constructor-arc-ui-3152); #2486 rewritten for it, blocked by #4229 and #4223); B-CURSORS Legacy (#2487 closed).
 
-The game window itself (the world, 800 x 400 at (0, 41)) is not a window of the kit, and the hidden-interface message line and combat bar of ARC-RES-093 table A exist only under `-fullscreen` (H14, text only). Fonts (33 bitmap font arts) are the scope of [#2462](https://github.com/Simarglok/arcanum-steamwoven/issues/2462); arts of network play (24), eight unused tab arts and the six arts that no window draws (218 `Slp_Main`, 219 `Tmp_Day`, 220 `Tmp_Nght`, 334 `CharGears`, 557 `CreateYourOwn`, `mineentrancepiece`; kind kept for the day one is drawn: a backdrop for 218, pictures for the rest; #3280) have no batch.
+The game window itself (the world, 800 x 400 at (0, 41)) is not a window of the kit, and the hidden-interface message line and combat bar of ARC-RES-093 table A exist only under `-fullscreen` (H14, text only). Fonts (33 bitmap font arts) are the scope of [#2462](https://github.com/Simarglok/arcanum-steamwoven/issues/2462); arts of network play (24), eight unused tab arts, the other unused arts (129, 130, 133 to 136, 236, 237, 275 to 277, 281, `char_skill_comm`, `char_skill_tech`) and the six arts that no window draws (218 `Slp_Main`, 219 `Tmp_Day`, 220 `Tmp_Nght`, 334 `CharGears`, 557 `CreateYourOwn`, `mineentrancepiece`; kind kept for the day one is drawn: a backdrop for 218, pictures for the rest; #3280) have no batch.
 
 ## Findings and open points
 
