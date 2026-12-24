@@ -52,12 +52,16 @@ public sealed partial class QuestWorld : IDisposable
         _stack = stack; _content = content; Session = session; Area = area; Steps = steps; Map = map; Inventory = inventory; Combat = combat; Talk = talk;
         Events = events; Hero = hero; Launch = launch;
         // ARC-SCRIPT-4300: a refused run names its reason in the step's events (the record the viewer's log and bug report read, ARC-SCRIPT-4217).
-        _refused = entry => Note(new("refused", entry.Script.ToString(), entry.Format()));
+        _refused = NoteRefusals(new(this));
         ScrRefusalRecord.Shared.Clear(); // the record dedups by reason: an earlier world's entry would hide this one's
         ScrRefusalRecord.Shared.Added += _refused;
     }
 
     private readonly Action<ScrRefusalEntry> _refused;
+
+    // ARC-DEV-5510: the shared record outlives every world, so it holds this one weakly: a world a scenario drops without Dispose is collected with its map and session.
+    private static Action<ScrRefusalEntry> NoteRefusals(WeakReference<QuestWorld> world) =>
+        entry => { if (world.TryGetTarget(out var open)) open.Note(new("refused", entry.Script.ToString(), entry.Format())); };
 
     /// <summary>The session the world runs on: the one it was opened over, then the loaded one after <see cref="SaveAndLoad"/> (ARC-SCRIPT-4351; the hosts read it at use time or are built over it again at the load).</summary>
     public GameSessionOwner Session { get; private set; }
@@ -401,6 +405,7 @@ public sealed partial class QuestWorld : IDisposable
         public AreaPcOverlay Overlay => world.PcOverlay;
         public Arcanum.Data.Characters.AiParameterTable? Parameters => world._companions?.Table;
         public bool HumanTiming => true;
+        public GaitTiming? BodyTiming(string entity) => world.BodyTiming(entity);
         public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? NpcSheet => world._npcSheet;
         public AreaScriptHooks Hooks => world.ScriptHooks;
     }
@@ -602,5 +607,5 @@ public sealed partial class QuestWorld : IDisposable
         return outcome;
     }
 
-    public void Dispose() { ScrRefusalRecord.Shared.Added -= _refused; _extraArt?.Dispose(); _stack.Dispose(); }
+    public void Dispose() { ScrRefusalRecord.Shared.Added -= _refused; _extraArt?.Dispose(); _bodyArchives.Dispose(); _stack.Dispose(); }
 }

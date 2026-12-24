@@ -161,6 +161,14 @@ public static class TurnBasedRules
         return (alwaysRunningPc ? RunStepCost : WalkStepCost) * pathSteps;
     }
 
+    /// <summary>
+    /// ARC-COMBAT-5427 (GT102): the fast turn-based predicate. Outside a round and for anyone but the current participant it is false whatever the setting says; for the current participant it is true with the
+    /// "fast turn-based" setting on (PC, follower or enemy), and without it only for a non-PC that is not in combat mode, runs no attack goal (18, or its alias 19, at the bottom of a run) and is not backing off (NPC flag 0x10000000).
+    /// </summary>
+    [OriginalFunction(0x4B8040, OriginalFunctionScope.Full)]
+    public static bool FastTurn(bool roundActive, bool current, bool fastSetting, bool pc, bool inCombatMode, bool attackGoal, bool backingOff) =>
+        roundActive && current && (fastSetting || !pc && !inCombatMode && !attackGoal && !backingOff);
+
     /// <summary>One step: 1 when running with fatigue above 0, else 2 (a runner without fatigue walks).</summary>
     public static int StepCost(bool running, int currentFatigue)
     {

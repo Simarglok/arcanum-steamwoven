@@ -35,9 +35,10 @@ public sealed class AreaAiKnockbackBodies(Func<AreaAiHost?> host, AreaKnockbackI
     public bool Slide(string target, CellCoord tile, int ms, long nowMs) => Item(target) ? items!.Slide(target, tile) : host()?.PushSlide(target, tile, ms, nowMs) == true;
 
     /// <inheritdoc />
-    public void Bump(string target, int maximum)
+    public void Bump(string target, int maximum, string? credit)
     {
+        // An item is no critter: the credit object gives no experience and no killer for it (0x4B4390's non-critter branch).
         if (Item(target)) items!.Bump(target, maximum);
-        else host()?.PushBump(target, maximum);
+        else host()?.PushBump(target, maximum, credit);
     }
 }

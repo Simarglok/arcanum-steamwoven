@@ -32,7 +32,8 @@ public sealed class AreaKnockbackHostTests
         public bool RefuseSlide;
         public bool Slide(string target, CellCoord tile, int ms, long nowMs) { if (RefuseSlide) return false; At = tile; Slides.Add((tile, ms)); Times.Add(nowMs); return true; }
         public readonly List<long> Times = [];
-        public void Bump(string target, int maximum) => Bumps.Add(maximum);
+        public readonly List<string?> Credits = [];
+        public void Bump(string target, int maximum, string? credit) { Bumps.Add(maximum); Credits.Add(credit); }
         public readonly List<string> IdleRestarts = [];
         public void IdleRestart(string target, GoalHandle ending) => IdleRestarts.Add(target);
     }

@@ -350,7 +350,9 @@ public sealed class AreaCompanionGroup
             var grid = new AreaGridSession(steps, time, chart: chart, start: start, facing: facing,
                 actorId: ActorPrefix + template.Speaker.Index, capabilities: Capabilities) { Occupancy = Admission, CrittersPass = Passes, Timing = timing, Portals = Passages, Dead = key => group!.Dead?.Invoke(key) == true,
                 // ARC-WORLD-5458: it steps at its own Speed.
-                Pace = () => group!.PaceOf?.Invoke(template.Entity) ?? GaitPace.Base };
+                Pace = () => group!.PaceOf?.Invoke(template.Entity) ?? GaitPace.Base,
+                // ARC-WORLD-5468: and with its own body's stride; a body that does not answer keeps the group's timing.
+                BodyTiming = timing is null ? null : () => group!.TimingOf?.Invoke(template.Entity) ?? timing };
             var source = new AreaRouteSource(steps, chart, Planning, Passages, crittersPass: Passes, dead: key => group!.Dead?.Invoke(key) == true,
                 knownTraps: () => group!.KnownTraps?.Invoke());
             var companion = new AreaCompanion(template, grid, new CompanionFollower(source, segmentEndCritterCheck: () => group!._segmentEndCritter));
@@ -426,6 +428,8 @@ public sealed class AreaCompanionGroup
     public Func<string, bool>? HeldByAi { get; set; }
     /// <summary>ARC-WORLD-5458: the pace of a companion (<see cref="WalkPaces"/>), asked at each of its steps; null is the middle rate.</summary>
     public Func<string, GaitPace>? PaceOf { get; set; }
+    /// <summary>ARC-WORLD-5468: the timing of the body a companion is drawn with now (<see cref="AreaBodyMoves.Timing"/>), asked at each of its steps; null (or a null answer) is the group's own.</summary>
+    public Func<string, GaitTiming?>? TimingOf { get; set; }
 
     /// <summary>ARC-RENDER-2564 (0x42EDC0, 0x4C60C0 with skill 6): the prowling training of a companion's own sheet, read for a concealed companion the AI host does not hold (its follow decision's walk is then the stealth
     /// walk below expert, and never a run below master); no sheet reads as untrained. Null: untrained for every companion.</summary>
@@ -904,7 +908,7 @@ public sealed class AreaCompanionGroup
     private AreaGridSession Rebuilt(AreaGridSession grid, SimulationTime time, CellCoord cell, NeighborDirection facing) =>
         new(_steps, time, chart: _chart, start: cell, facing: facing, actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
         {
-            Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, StepPassesPieces = grid.StepPassesPieces, Dead = grid.Dead, Timing = grid.Timing, Pace = grid.Pace,
+            Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, StepPassesPieces = grid.StepPassesPieces, Dead = grid.Dead, Timing = grid.Timing, BodyTiming = grid.BodyTiming, Pace = grid.Pace,
             Gait = grid.Gait, StepCharge = grid.StepCharge, Portals = grid.Portals,
         };
 

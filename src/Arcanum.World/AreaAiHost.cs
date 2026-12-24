@@ -140,6 +140,8 @@ public sealed record AreaAiScene
     public AiParameterTable? Parameters { get; init; }
     /// <summary>The per-gait step durations; null: the live step of <see cref="DiagnosticGridSession.LiveDuration"/>.</summary>
     public GaitTiming? Timing { get; init; }
+    /// <summary>ARC-WORLD-5468: the timing of the body an NPC is drawn with now, asked at each of its steps; null (or a null answer) is <see cref="Timing"/>. Not asked while that is null.</summary>
+    public Func<string, GaitTiming?>? BodyTiming { get; init; }
     /// <summary>ARC-RENDER-038: the attack ART an NPC's body has for a request (its animation, weapon part and shield), or null when it
     /// has none the viewer can read: the attack then plays with the fixed human attack ART's timing and is not drawn. Null: always so.</summary>
     public Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? AttackArt { get; init; }
@@ -2548,12 +2550,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     }
 
     /// <summary>
-    /// The collision damage of a blocked knockback step (GT66): normal and fatigue damage, each rolled 1 to <paramref name="maximum"/>, through the damage step with no attacker; the session's life change
-    /// starts the stun, the fall or the death its result asks for (which ends the push, GT62). Nothing for an NPC without a life record.
+    /// The collision damage of a blocked knockback step (GT66): normal and fatigue damage, each rolled 1 to <paramref name="maximum"/>, through the damage step with no attacker. The step carries no
+    /// effect flags, so the bump itself never stuns or knocks down; the session's life change starts the unconscious fall or the death its result asks for (which ends the push, GT62). Nothing for an NPC without a life record.
+    /// ARC-MAGIC-5394 (0x42FA50, 0x4B4390, 0x45DA20): <paramref name="credit"/> is the damage's credit object, the push's source: it is the killer (the dying script's triggerer, the focus, the kill notice), a hero gets the
+    /// experience of the damage and the kill award goes to the hero for its own or its follower's kill (<see cref="GameSessionOwner.RecordDamageExperience"/>); the taking-damage script still sees no attacker.
     /// </summary>
-    public void PushBump(string id, int maximum)
+    public void PushBump(string id, int maximum, string? credit = null)
     {
-        if (id == Pc) { PushHeroBump(maximum); return; }
+        if (id == Pc) { PushHeroBump(maximum, credit); return; }
         if (Build(id) is not { } build || Status(id) is not { } status || LifeState(id) is not { } state) return;
         var normal = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
         var fatigue = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
@@ -2564,13 +2568,21 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             Attacker = new Combatant(), Target = build.Combatant(status, state, _session.Rules.Combat), TargetKind = AttackTargetKind.Critter, Difficulty = _session.Difficulty,
             Damage = DamageByType.Zero.With(DamageType.Normal, normal).With(DamageType.Fatigue, fatigue),
         });
-        if (LifeDamage.FromStep(step) is { } damage && _session.ApplyDamage(_session.Version, build.Target, damage, new SessionDamageParties(null, null)).Disposition == GameSessionDisposition.Changed)
-            Struck(id);
+        if (LifeDamage.FromStep(step) is not { } damage) return;
+        var applied = _session.ApplyDamage(_session.Version, build.Target, damage, new SessionDamageParties(null, credit));
+        // The experience comes before the AI pass (0x4B5215, 0x4B52FC).
+        if (credit is not null && applied.Outcome is { } outcome)
+        {
+            var by = credit == SessionSpellCaster.Hero ? SessionCombatant.Hero : SessionCombatant.Critter(credit);
+            var given = _session.RecordDamageExperience(_session.Version, build, outcome, status.MaxHitPoints, by, applied.DeathStopped);
+            _scene.Spells?.Invoke()?.KeepDamageExperience(id, given);
+        }
+        if (applied.Disposition == GameSessionDisposition.Changed) Struck(id);
     }
 
     // ARC-DEV-287: the hero's collision damage, the same draw and damage step as an NPC's, from the hero's own combatant and life (no stats of an attacker, no attacker party). The taking-damage script is the NPC's (the hero has
     // none); a dead hero takes nothing (0x4B4784), and the life step starts the fatigue knock-out or the death its result asks for (the bump itself never stuns or knocks down, Tail T4d read).
-    private void PushHeroBump(int maximum)
+    private void PushHeroBump(int maximum, string? credit)
     {
         if (_session.QueryHero() is null || Status(Pc) is not { IsDead: false }) return;
         var normal = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
@@ -2580,7 +2592,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             Attacker = new Combatant(), Target = _session.QueryHeroAttack()?.Combatant ?? new Combatant { IsPc = true }, TargetKind = AttackTargetKind.Critter, Difficulty = _session.Difficulty,
             Damage = DamageByType.Zero.With(DamageType.Normal, normal).With(DamageType.Fatigue, fatigue),
         });
-        if (LifeDamage.FromStep(step) is { } damage) _session.ApplyDamage(_session.Version, SessionLifeTarget.Hero, damage, new SessionDamageParties(null, null));
+        if (LifeDamage.FromStep(step) is { } damage) _session.ApplyDamage(_session.Version, SessionLifeTarget.Hero, damage, new SessionDamageParties(null, credit));
     }
 
     /// <summary>The step onto <paramref name="next"/>: a map NPC's mover takes the cell at once and slides its body there over the step's
@@ -2684,7 +2696,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var gait = running ? MovementGait.Run : sneaking ? MovementGait.Sneak : MovementGait.Walk;
         var direction = AreaCombatHost.Facing(from, next) ?? NeighborDirection.XPlus;
         // ARC-WORLD-5458: a follower's own grid asks the same pace when it admits the step.
-        var timing = _scene.Timing?.Paced(Build(id) is { } build ? WalkPaces.Npc(_session, build) : GaitPace.Base);
+        // ARC-WORLD-5468: and the same body's timing (the group's TimingOf).
+        var timing = (_scene.Timing is null ? null : _scene.BodyTiming?.Invoke(id) ?? _scene.Timing)?.Paced(Build(id) is { } build ? WalkPaces.Npc(_session, build) : GaitPace.Base);
         var duration = timing?.For(gait, direction) ?? DiagnosticGridSession.LiveDuration;
         var ms = (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
         // ARC-MAGIC-5460: a follower's step StepBlocked let onto a new piece (Original) is given to its walk as it is, since a goal it plans itself onto a piece is refused.

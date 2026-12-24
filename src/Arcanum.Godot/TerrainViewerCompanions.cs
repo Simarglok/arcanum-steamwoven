@@ -58,7 +58,7 @@ public partial class TerrainViewerApp
         lap.Step("bind");
         var templates = _readyMapName is null ? _companionTemplates : AreaCompanionBodies.Included(session, _companionTemplates, SpeakerDead);
         var group = CompanionBodies.Bind(templates, session, grid, new(CurrentAreaMap),
-            // ARC-UI-039: the companions keep the human timing, not the hero body's.
+            // ARC-UI-039: never the hero body's timing; ARC-WORLD-5468: a companion steps with its own body's (CompanionLive.TimingOf), the human's where that does not read.
             grid.Timing is null ? null : GaitTiming.HumanFixed,
             // ARC-SCRIPT-4131: a dead or destroyed NPC of another window of the shown map number is no companion, its list is attached again all the same (first, so the companions' windows are read last).
             () => _inventoryHost?.AttachFallenWindowHolders(session, CurrentAreaMap));
@@ -302,6 +302,7 @@ public partial class TerrainViewerApp
         public bool CritterDead(AreaObjectKey key) => app.AreaCritterDeadNow(key);
         public bool HeldByAi(string entity) => app._aiHost?.Holds(entity) == true;
         public GaitPace PaceOf(string entity) => WalkPaces.Npc(app._areaSession, app._combatHost, entity);
+        public GaitTiming? TimingOf(string entity) => app.NpcBodyTiming(entity);
         public Arcanum.Simulation.Combat.SkillTraining ProwlingTraining(string entity) => app._areaSession is { } session && app.AreaFollowerSheet(entity) is { } sheet
             ? session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[Arcanum.Simulation.Skills.Skill.Prowling].Training : Arcanum.Simulation.Combat.SkillTraining.None;
         public AreaOccupancy WithAiMovers(AreaOccupancy occupancy) => app.PcOverlay.ForCompanion(occupancy);
