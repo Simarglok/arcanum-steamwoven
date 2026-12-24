@@ -81,7 +81,7 @@ What the run does about it, with no check, limit or assertion changed:
 - **Dropped worlds are collected.** The process-wide script refusal record held every `QuestWorld` a scenario did not dispose, with its map; it now holds it weakly.
 - **Balance.** `SECONDS` in `data_checks.py` holds the measured seconds of the slow classes; a class without a row counts 2 s. Update the rows when one part runs much longer than the others.
 
-The longest single test (`NpcThrow`) bounds the run. About half of its frame is `AreaObjectTargets.Gone`, which the game runs too: [#5515](https://github.com/Simarglok/arcanum-steamwoven/issues/5515).
+The longest single test (`NpcThrow`) bounds the run. `AreaObjectTargets.Gone` took 27 to 47 % of its frame, in the game too, until ARC-DEV-5515 ([kept sets](../world/object-damage-runtime.md)).
 
 ## Quest states (ARC-SCRIPT-5362)
 
