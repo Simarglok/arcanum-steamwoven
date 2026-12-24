@@ -1440,6 +1440,13 @@ The top bar HD check prints its own failing sentence (`ARC-UI-116 top bar HD smo
 fault's `(withheld)` (ARC-DEV-3093; the kit/Steamwoven bar smoke passes with the installed `interface-redraw-4x`, which
 carries the top bar frames, 2026-11-24).
 
+The bar smoke's button feedback does not depend on the frame time (ARC-DEV-5446). `the first draw after a quick click shows
+Down` with `frame=2` is reproduced by a button defect: a frame drawn between the click and the next process frame started the
+80 ms minimum while the old face was still on screen, and a slow frame after it ended Down unseen. What drew that frame in the
+recorded failures was not captured; their trails show frames of 112 and 157 ms. The panel now counts only from a draw after a
+process frame, and the stage makes such a draw and a 120 ms frame itself. `held release ... shows Hover` with `frame=1` was
+the check's: its scene timer counted the slow frame it started in; the hold is now 150 ms by the clock from the draw.
+
 The bar smoke's Map step waits (at most 60 s) for the world-map data and the town maps before it presses the button
 (ARC-DEV-5371). They load in the background from the map's start; the opener refuses until the world-map data are read, and
 with the hero in a town map's sector until the town maps are too. On a loaded machine the stage got to the button first

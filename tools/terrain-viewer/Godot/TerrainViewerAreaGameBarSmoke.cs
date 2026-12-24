@@ -610,8 +610,11 @@ public partial class ViewerToolsApp
             }
             async Task WaitForDownFeedback()
             {
-                await ToSignal(GetTree().CreateTimer(0.15, ignoreTimeScale: true), SceneTreeTimer.SignalName.Timeout);
+                // ARC-DEV-5446: 150 ms by the clock from the draw that shows Down. A scene timer also counts the slow frame it starts in, so on a loaded machine the
+                // release came within the minimum of the draw and the button rightly still showed Down.
                 await Frames(1);
+                var drawn = Time.GetTicksMsec();
+                while (Time.GetTicksMsec() - drawn < 150) await Frames(1);
             }
             // ARC-DEV-1193: the panel keeps Down for DownMinimumMs counted from the first frame actually drawn, and the draw can come
             // late on a loaded machine, so a fixed wait after a quick click is not enough. Wait for the settled frame itself (frames
@@ -644,6 +647,22 @@ public partial class ViewerToolsApp
                 Require(!quickDownPixels.AsSpan().SequenceEqual(combatHoverPixels), $"quick Down differs from Hover in the viewport: {pointer.State()}");
                 await WaitForSettled(AreaBarButton.Combat, 2);
                 Require(HeroInCombatMode && panel.FrameForSelfTest(AreaBarButton.Combat) == 2, $"feedback settles to Hover with combat still on: {pointer.State()}");
+
+                // ARC-DEV-5446: a frame drawn between the click and the next process frame still shows the old face, so it must not start the minimum: with a slow frame
+                // after it Down ended before it was ever on screen. The extra draw and the slow frame are made here, whatever the machine's speed.
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                SendButton(combat, true);
+                SendButton(combat, false);
+                pointer.Hover();
+                RenderingServer.ForceDraw(false);
+                OS.DelayMsec(120);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                Require(!HeroInCombatMode && panel.FrameForSelfTest(AreaBarButton.Combat) == 1, $"a draw before the click's own frame does not use up Down: {pointer.State()}");
+                Require(ButtonPixels(combatRect).AsSpan().SequenceEqual(quickDownPixels), $"Down is on screen after that draw: {pointer.State()}");
+                await WaitForSettled(AreaBarButton.Combat, 2);
+                Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 2, $"Down settles to Hover after that draw: {pointer.State()}");
+                ToggleCombatMode();
+                Require(HeroInCombatMode, $"combat is on again for the held press: {_combatModeNotice}");
 
                 pointer.Press();
                 pointer.ProbeOutsideEvents();
@@ -691,8 +710,8 @@ public partial class ViewerToolsApp
                 Key(Godot.Key.F10);
                 await Frames(2);
                 Require(panel.Visible && _gameBar.Held is null && !HeroInCombatMode, $"the bar comes back holding nothing: {pointer.State()}");
-                Require(_gameBarSoundsForSelfTest.Count(sound => sound.Id == AreaGameBarLayout.ReleaseSound) == releasesBeforeCombat + 2,
-                    $"only the two inside releases activated Combat, once each: {pointer.State()}");
+                Require(_gameBarSoundsForSelfTest.Count(sound => sound.Id == AreaGameBarLayout.ReleaseSound) == releasesBeforeCombat + 3,
+                    $"only the three inside releases activated Combat, once each: {pointer.State()}");
             }
             GD.Print($"ARC-UI-120 native Combat feedback PASS art={(verifyHd ? "HD" : "Legacy")} first-draw=Down held=Down settled=Hover canceled=Idle");
             await Click(AreaBarButton.Spells);
