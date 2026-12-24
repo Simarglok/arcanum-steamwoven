@@ -118,7 +118,7 @@ public sealed partial class GameSessionOwner
         if (now == old) return NoChange();
         if (!held && _objectFlags.Count >= MaxObjectFlagCritters) return Reject(GameSessionFailure.InvalidChangeKey);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _objectFlags = now.IsEmpty ? _objectFlags.Remove(entity) : _objectFlags.SetItem(entity, now);
+        if (now.IsEmpty) DropObjectFlags(entity); else PutObjectFlags(entity, now);
         return Changed();
     }
 
@@ -138,7 +138,7 @@ public sealed partial class GameSessionOwner
         if (now == old) return NoChange();
         if (!held && _objectFlags.Count >= MaxObjectFlagCritters) return Reject(GameSessionFailure.InvalidChangeKey);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        _objectFlags = _objectFlags.SetItem(entity, now);
+        PutObjectFlags(entity, now);
         return Changed();
     }
 
