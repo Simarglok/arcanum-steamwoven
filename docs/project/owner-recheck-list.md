@@ -1868,3 +1868,10 @@ Travel with at least two followers.
 | 2 | Point at an arrow and hold it pressed. | The arrow lights up under the pointer and goes in while pressed. | open |
 | 3 | Tell one follower to wait and open its sheet, or travel with one follower only. | The sheet has no arrows. | open |
 | 4 | Turn the HD interface off and repeat step 1. | The same with the original's arrows. | open |
+
+## ARC-UI-5407 — Hotkey slot frames of the Steamwoven interface (2026-12-24)
+
+| # | Step | Expected (from the original executable and data) | Status |
+| --- | --- | --- | --- |
+| 1 | With the HD interface on, put items or spells into all ten hotkey slots and look at the right edge of each icon, above all in slots 4, 6, 7 and 8. | Every icon reaches its brass frame; no dark strip shows between them. | open |
+| 2 | Click the slots with the left button and drag an entry off one with the right button. | The slots take the pointer in the same places as before. | open |
