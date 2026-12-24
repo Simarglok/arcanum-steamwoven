@@ -12,7 +12,7 @@ public partial class ViewerToolsApp
 {
     // ARC-DEV-4216: the in-game centring capture of the kit smoke. With ARC_STEAMWOVEN_CENTRING=DIR (and ARC_STEAMWOVEN_KIT naming the baked kit to measure) a window is read twice through the source overlay's walk:
     // over the kit (where each kit part is drawn; the parts of ARC_STEAMWOVEN_KIT over stand-ins for those it lacks, see CentringKit) and with no kit (where the original art, or the HD pack's redraw of it, is drawn). One JSON file per window and size goes to DIR; tools/steamwoven_ui/centring_check.py
-    // measures them. No image is written, except the crops of the held buttons (pressed/, DumpPressedCentringAsync).
+    // measures them. No image is written, except the crops of the held buttons (pressed/, CaptureHeldButtonAsync).
     private static string? CentringFolder => System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_CENTRING") is { Length: > 0 } folder ? folder : null;
 
     private readonly Dictionary<SteamwovenStep, string> _centringKits = [];
@@ -145,8 +145,6 @@ public partial class ViewerToolsApp
         require(_sourceOverlay is null && _gameBarPanel is not null, $"[{tag}] the bars stand and the source overlay is off before the capture");
         require(RingedBarButtons.Length == 6, $"[{tag}] the play screen has six ringed buttons, got {RingedBarButtons.Length}");
         var panel = _gameBarPanel!;
-        var folder = System.IO.Path.Combine(CentringFolder!, "pressed");
-        System.IO.Directory.CreateDirectory(folder);
         var rows = new List<Dictionary<string, object>>();
         // Let go off the button, so a push button does nothing. A press turns a toggle (Skills, Spells) on and opens its pane, so a click turns it off again.
         async Task LetGoAsync(AreaBarButton button, BarSmokePointer pointer)
@@ -172,35 +170,10 @@ public partial class ViewerToolsApp
                 using var pointer = new BarSmokePointer(this, panel, button);
                 pointer.Hover();
                 pointer.Press();
-                await frames(3);
-                using var shot = GetViewport().GetTexture().GetImage();
-                require(new Vector2I(shot.GetWidth(), shot.GetHeight()) == size, $"[{tag}] the frame is {size}, got {shot.GetWidth()}x{shot.GetHeight()}");
-                // Read after the picture: still held, so the picture is of the pressed state (a lost focus lets a held button go).
-                require(panel.FrameForSelfTest(button) == 1, $"[{tag}] {button} shows its pressed frame while it is held, got {panel.FrameForSelfTest(button)}");
-                ShowSourceOverlay(true);
-                require(_sourceOverlay is not null, $"[{tag}] the source overlay needs the HD option");
-                var layer = _sourceOverlay!;
-                for (long until = 0; layer.ReadingsForSelfTest < 2 && SmokeWaiting(ref until);) await frames(1);
-                require(layer.ReadingsForSelfTest >= 2, $"[{tag}] the overlay read the tree");
-                var place = rect.GetGlobalRect();
-                var kit = layer.UnroundedForSelfTest().Where(e => e.Source == UiElementSource.Kit && e.Rect.HasPoint(place.GetCenter()) && e.Rect.Size.X < 3 * place.Size.X).ToList();
-                ShowSourceOverlay(false);
-                await LetGoAsync(button, pointer);
-                require(panel.FrameForSelfTest(button) == 0, $"[{tag}] {button} is idle again after it is let go");
-                var crop = new Rect2I((Vector2I)place.Position, (Vector2I)place.Size).Grow((int)(place.Size.X * 0.6f)).Intersection(new Rect2I(Vector2I.Zero, size));
-                var picture = $"play-{size.X}x{size.Y}-{button}.png";
-                using var part = shot.GetRegion(crop);
-                if (part.SavePng(System.IO.Path.Combine(folder, picture)) != Error.Ok) throw new InvalidOperationException("ARC-UI-4453 pressed crop not saved: " + picture);
-                rows.Add(new()
-                {
-                    ["button"] = button.ToString(), ["art"] = AreaGameBarLayout.Buttons.First(spec => spec.Button == button).Art, ["picture"] = picture, ["corner"] = new[] { crop.Position.X, crop.Position.Y },
-                    ["kit"] = kit.Select(CentringRow).ToArray(),
-                });
+                rows.Add(await CaptureHeldButtonAsync("play", button.ToString(), AreaGameBarLayout.Buttons.First(spec => spec.Button == button).Art, rect.GetGlobalRect(), size, () => panel.FrameForSelfTest(button), null,
+                    () => LetGoAsync(button, pointer), frames, require));
             }
-            System.IO.File.WriteAllText(System.IO.Path.Combine(folder, $"play-{size.X}x{size.Y}.json"), JsonSerializer.Serialize(new Dictionary<string, object>
-            {
-                ["schema"] = 1, ["window"] = "play", ["size"] = new[] { size.X, size.Y }, ["step"] = SteamwovenKitSet.FolderName(step), ["buttons"] = rows,
-            }));
+            WriteHeldButtons("play", size, step, rows);
             GD.Print($"ARC-UI-4453 {tag} buttons={rows.Count}");
         }
         finally
@@ -208,6 +181,100 @@ public partial class ViewerToolsApp
             if (_sourceOverlay is not null) ShowSourceOverlay(false);
             SteamwovenKitStore.UseRoot(root);
             panel.Relayout();
+            await frames(3);
+        }
+    }
+
+    /// <summary>
+    /// One button that a press holds down now: the crop of the rendered frame round it (pressed/WINDOW-WxH-BUTTON.png) and its row for pressed/WINDOW-WxH.json, the kit parts drawn there while it is held. <paramref name="place"/> is
+    /// the art's rectangle in viewport px, <paramref name="shown"/> the frame the button shows (1 is Down, 0 idle), <paramref name="letGo"/> ends the press without activating anything.
+    /// <paramref name="pressAgain"/> repeats a press that goes through the window's GUI, whose engine can drop the hover at any frame (ARC-DEV-3371); null for one that does not.
+    /// </summary>
+    private async Task<Dictionary<string, object>> CaptureHeldButtonAsync(string window, string button, int art, Rect2 place, Vector2I size, Func<int> shown, Action? pressAgain, Func<Task> letGo, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var tag = $"centring pressed {window} {size.X}x{size.Y}";
+        Image shot;
+        List<(UiElementSource Source, string Label, Rect2 Rect, Vector2 Shift)> kit;
+        // frames: counts presses, not time; each attempt holds by the clock (HoldDownAsync) and waits for the overlay with SmokeWaiting
+        for (var attempt = 1; ; attempt++)
+        {
+            await HoldDownAsync(frames);
+            shot = GetViewport().GetTexture().GetImage();
+            ShowSourceOverlay(true);
+            require(_sourceOverlay is not null, $"[{tag}] the source overlay needs the HD option");
+            var layer = _sourceOverlay!;
+            for (long until = 0; layer.ReadingsForSelfTest < 2 && SmokeWaiting(ref until);) await frames(1);
+            require(layer.ReadingsForSelfTest >= 2, $"[{tag}] the overlay read the tree");
+            kit = [.. layer.UnroundedForSelfTest().Where(e => e.Source == UiElementSource.Kit && e.Rect.HasPoint(place.GetCenter()) && e.Rect.Size.X < 3 * place.Size.X)];
+            ShowSourceOverlay(false);
+            // Read after the picture and the parts: still held, so both are of the pressed state (a lost focus or hover lets a held button go).
+            if (shown() == 1 || pressAgain is null || attempt == 3) break;
+            GD.Print($"ARC-UI-5553 {tag} {button} lost its press, pressed again");
+            shot.Dispose();
+            pressAgain();
+        }
+        using var picturedFrame = shot;
+        require(new Vector2I(shot.GetWidth(), shot.GetHeight()) == size, $"[{tag}] the frame is {size}, got {shot.GetWidth()}x{shot.GetHeight()}");
+        require(shown() == 1, $"[{tag}] {button} shows its pressed frame while it is held, got {shown()}");
+        await letGo();
+        require(shown() == 0, $"[{tag}] {button} is idle again after it is let go, got {shown()}");
+        var crop = new Rect2I((Vector2I)place.Position, (Vector2I)place.Size).Grow((int)(place.Size.X * 0.6f)).Intersection(new Rect2I(Vector2I.Zero, size));
+        var folder = System.IO.Path.Combine(CentringFolder!, "pressed");
+        System.IO.Directory.CreateDirectory(folder);
+        var picture = $"{window}-{size.X}x{size.Y}-{button}.png";
+        using var part = shot.GetRegion(crop);
+        if (part.SavePng(System.IO.Path.Combine(folder, picture)) != Error.Ok) throw new InvalidOperationException("ARC-UI-4453 pressed crop not saved: " + picture);
+        return new() { ["button"] = button, ["art"] = art, ["picture"] = picture, ["corner"] = new[] { crop.Position.X, crop.Position.Y }, ["kit"] = kit.Select(CentringRow).ToArray() };
+    }
+
+    private static void WriteHeldButtons(string window, Vector2I size, SteamwovenStep step, List<Dictionary<string, object>> rows) =>
+        System.IO.File.WriteAllText(System.IO.Path.Combine(CentringFolder!, "pressed", $"{window}-{size.X}x{size.Y}.json"), JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["schema"] = 1, ["window"] = window, ["size"] = new[] { size.X, size.Y }, ["step"] = SteamwovenKitSet.FolderName(step), ["buttons"] = rows,
+        }));
+
+    /// <summary>
+    /// ARC-UI-5553: the menu strips' two ringed buttons, Back (art 323) and Next (art 321), held down on the new character screen, as <see cref="DumpPressedCentringAsync"/> holds the bars'. The press is let go in the
+    /// middle of the screen, on no button, so the screen stays open.
+    /// </summary>
+    private async Task DumpPressedMenuCentringAsync(Vector2I size, SteamwovenFullScreenPlan plan, AreaNewCharacterArtView view, Action restore, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var step = plan.Layout.Step;
+        require(_sourceOverlay is null && view.IsVisibleInTree(), $"[centring pressed new-character {size.X}x{size.Y}] the screen stands and the source overlay is off before the capture");
+        var rows = new List<Dictionary<string, object>>();
+        void Point(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, true);
+        void Button(Vector2 at, bool down) => GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at }, true);
+        var away = new Vector2(plan.Zone.X + plan.Zone.Width / 2, plan.Zone.Y + plan.Zone.Height / 2);
+        try
+        {
+            SteamwovenKitStore.UseRoot(CentringKit(step, require));
+            view.QueueRedraw();
+            await frames(4);
+            await WaitFramesResampledAsync(frames);
+            foreach (var button in new[] { AreaNewCharacterArtButton.Cancel, AreaNewCharacterArtButton.Accept })
+            {
+                var (art, x, y) = AreaNewCharacterArtLayout.Button(button);
+                var place = view.GetGlobalTransform() * new Rect2(x, y, 61, 61);
+                void Press() { Point(place.GetCenter()); Button(place.GetCenter(), true); }
+                Press();
+                rows.Add(await CaptureHeldButtonAsync("new-character", art == AreaPremadeBrowserArtLayout.BackArt ? "Back" : "Next", art, place, size, () => view.Frame(button), Press, async () =>
+                {
+                    Point(away);
+                    Button(away, false);
+                    await frames(2);
+                }, frames, require));
+                require(view.IsVisibleInTree(), $"[centring pressed new-character {size.X}x{size.Y}] the screen stays open after {button} is let go");
+            }
+            WriteHeldButtons("new-character", size, step, rows);
+            GD.Print($"ARC-UI-5553 centring pressed new-character {size.X}x{size.Y} buttons={rows.Count}");
+        }
+        finally
+        {
+            if (_sourceOverlay is not null) ShowSourceOverlay(false);
+            // A failed check may leave a button held.
+            if (view._pressed is not null) Button(away, false);
+            restore();
+            view.QueueRedraw();
             await frames(3);
         }
     }

@@ -69,6 +69,8 @@ public sealed class AreaAiRouteTests
         public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) { Cells[entity] = next; LastPassed = passesCritters; return true; }
         public void Face(string entity, CellCoord toward) { }
         public bool Jump(string entity, CellCoord cell) { Cells[entity] = cell; return true; }
+        public readonly List<(string Entity, (int X, int Y) Offset)> LeftOffCentre = [];
+        public void LeaveOffCentre(string entity, (int X, int Y) offset) => LeftOffCentre.Add((entity, offset));
     }
 
     // ARC-DEV-116: with companion the NPC is a companion of the shown map (a free one unless led), run as the host runs followers.
