@@ -259,8 +259,9 @@ The pictures are local only: the joined map under `local/steamwoven-ui/inbox/wor
 
 **Numbers replaced on 2026-12-24 (ARC-DEV-3080, [#3080](https://github.com/Simarglok/arcanum-steamwoven/issues/3080)).** The outline script of ARC-RES-2992 was lost and its Canny
 thresholds were never written down, so its outline numbers cannot be made again. The rebuilt check (Canny 40/100, step 4 of the recipe below) was run on the same upscaled files: MAE and SSIM agree with
-the first table (within 0.1 and 0.002), the outline numbers do not. The old F1 at 1 px / 2 px was 0.964 / 0.973 for Lanczos, 0.918 / 0.943 for `animevideov3`, 0.801 / 0.833 for `x4plus`
-and 0.804 / 0.831 for `x4plus-anime`. The thresholds were not tuned to the old numbers. Both checks put Lanczos first and `animevideov3` as the best model; the two x4plus
+the first table (within 0.1 and 0.002), the outline numbers of the three models do not. The old F1 at 1 px / 2 px was 0.964 / 0.973 for Lanczos, 0.918 / 0.943 for `animevideov3`, 0.801 / 0.833 for `x4plus`
+and 0.804 / 0.831 for `x4plus-anime`. The thresholds were set in ARC-RENDER-3065 on the Lanczos row only, so its F1 at 1 px agrees by construction;
+they were not changed here to fit the model rows. Both checks put Lanczos first and `animevideov3` as the best model; the two x4plus
 models were level in the old check and are apart in this one, so the size of an outline difference depends on the check.
 The run used Python 3.14.6, opencv-python-headless 5.0.0, numpy 2.5.5 and Pillow 13.0.0.
 
