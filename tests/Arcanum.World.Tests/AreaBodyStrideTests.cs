@@ -209,7 +209,7 @@ public sealed class AreaBodyStrideTests
                 .Select(name => (name, ratio: Ratio(letter, gait, name))).Where(r => double.Parse(r.ratio, System.Globalization.CultureInfo.InvariantCulture) is < 0.67 or > 1.33).Select(r => $"{r.name} {r.ratio}")));
         Console.WriteLine("ARC-WORLD-5468 unread: " + string.Join(", ", unread));
         Assert.AreEqual(0, unread.Count, "every installed gait ART reads within the body loaders' limit (ARC-WORLD-5520)");
-        Assert.AreEqual((123, 106, 475), (rows.Count(r => r.Gait == 'b'), rows.Count(r => r.Gait == 'g'), rows.Count(r => r.Gait == 'd')), "the installed walk, run and stealth ARTs changed");
+        Assert.AreEqual((125, 106, 475), (rows.Count(r => r.Gait == 'b'), rows.Count(r => r.Gait == 'g'), rows.Count(r => r.Gait == 'd')), "the installed walk, run and stealth ARTs changed");
         CollectionAssert.AreEquivalent(new[] { "ghmstxab.art", "kr1uwxab.art", "kr3uwxab.art" }, rows.Where(r => r.Stride is null).Select(r => Path.GetFileName(r.Name).ToLowerInvariant()).ToArray(), "three walks move nothing");
         Assert.AreEqual(("1.00", "1.00", "1.00"), (Ratio('b', MovementGait.Walk, "hmmuwxab.art"), Ratio('g', MovementGait.Run, "hmmuwxag.art"), Ratio('b', MovementGait.Walk, "efmuwxab.art")), "the human and the elf");
         Assert.AreEqual(("1.26", "1.25"), (Ratio('b', MovementGait.Walk, "dfmuwxab.art"), Ratio('g', MovementGait.Run, "dfmuwxag.art")), "a dwarf's shorter stride outweighs its faster frames");
