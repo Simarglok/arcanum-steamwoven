@@ -18,7 +18,7 @@ import re
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
 
-from . import run_queue, smoke_history
+from . import run_queue, sdk, smoke_history
 
 STEP = "viewer-tests"
 PROJECTS = ("tests/Arcanum.World.Tests", "tests/Arcanum.Presentation.Tests", "tests/Arcanum.TerrainViewer.Tests")
@@ -76,8 +76,7 @@ def gated_files(paths: Iterable[str], gated: Sequence[str] | None = None, unreso
 
 
 def dotnet() -> str:
-    root = os.environ.get("DOTNET_ROOT") or str(Path.home() / ".local" / "share" / "dotnet")
-    return os.environ.get("DOTNET") or str(Path(root) / "dotnet")
+    return os.environ.get("DOTNET") or str(sdk.folder() / "dotnet")
 
 
 def command() -> list[str]:

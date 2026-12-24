@@ -13,7 +13,7 @@ The HD review viewer (`tools/terrain-viewer/Godot/HdReview`) is the macOS ART fr
 
 ## Toolchain
 
-Both Godot projects target `net8.0` with `Godot.NET.Sdk` 4.7.2 and the Godot 4.7.2 .NET editor. The HD review viewer runs under
+Both Godot projects target `net10.0` with `Godot.NET.Sdk` 4.7.2 and the Godot 4.7.2 .NET editor. The HD review viewer runs under
 the tool project's renderer settings (Compatibility; on macOS the Mobile renderer on Metal, ARC-DEV-3145).
 
 Use the [shared toolchain](../../workflow/toolchain.md) for pinned SDK versions, canonical process-local paths and the `godot_canonical` function. The existing viewer-specific entry points are:

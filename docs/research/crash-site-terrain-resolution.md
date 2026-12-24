@@ -160,7 +160,7 @@ chosen local resource archive. Paths are supplied by the operator and are not
 recorded here:
 
 ```text
-export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.local/share/dotnet}"
+export DOTNET_ROOT="$(python3 -B tools/local_dev/sdk.py)"
 export PATH="$DOTNET_ROOT:$PATH"
 dotnet restore tools/research/Arcanum.TerrainProbe/Arcanum.TerrainProbe.csproj --locked-mode
 dotnet build tools/research/Arcanum.TerrainProbe/Arcanum.TerrainProbe.csproj --no-restore

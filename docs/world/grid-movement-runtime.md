@@ -13,7 +13,7 @@ default cardinal-only Data profile and original-executable limitations remain.
 
 ## Scope and provenance
 
-`Arcanum.Simulation` is an independently authored, package-free `net8.0` library.
+`Arcanum.Simulation` is an independently authored, package-free `net10.0` library.
 Its `Arcanum.Simulation.Movement` API implements the bounded project policies
 P1–P8 (below), not the original's step evaluator.
 The [source evidence](../research/grid-movement-evidence.md) remains research
