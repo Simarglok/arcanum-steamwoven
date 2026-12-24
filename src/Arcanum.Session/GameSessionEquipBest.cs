@@ -66,7 +66,7 @@ public sealed partial class GameSessionOwner
     /// at their lines and the next slot is chosen over what they left. Without such a host (no shown map) the planned policy above stays.
     /// </summary>
     [OriginalFunction(0x4654F0, OriginalFunctionScope.Partial)]
-    public EquipBestResult EquipBest(GameSessionVersion expected, SessionWearableLookup items, SessionWearArtCheck artCheck, SessionInsertCheck insertCheck,
+    public EquipBestResult EquipBest(GameSessionVersion expected, SessionWearableLookup items, SessionWieldArtCheck artCheck, SessionInsertCheck insertCheck,
         ISessionItemScriptHost? scripts = null) =>
         Best(expected, items, artCheck, insertCheck, Enum.GetValues<EquipmentSlot>(), emptyOnly: false, scripts: scripts);
 
@@ -79,7 +79,7 @@ public sealed partial class GameSessionOwner
     /// the struck PC's lost weapon, 0x4B3170 and 0x4B4390) are the host's too (ARC-COMBAT-1738).
     /// </summary>
     [OriginalFunction(0x4B83E0, OriginalFunctionScope.Partial)]
-    public EquipBestResult WieldBestWeapon(GameSessionVersion expected, SessionWearableLookup items, SessionWearArtCheck artCheck, SessionInsertCheck insertCheck,
+    public EquipBestResult WieldBestWeapon(GameSessionVersion expected, SessionWearableLookup items, SessionWieldArtCheck artCheck, SessionInsertCheck insertCheck,
         SessionWieldTarget? target, ISessionItemScriptHost? scripts = null) =>
         Best(expected, items, artCheck, insertCheck, [EquipmentSlot.Weapon], emptyOnly: false, target, scripts);
 
@@ -90,24 +90,24 @@ public sealed partial class GameSessionOwner
     /// are. The same refusals, policy and revision as <see cref="EquipBest"/>.
     /// </summary>
     [OriginalFunction(0x5412E0, OriginalFunctionScope.Partial)]
-    public EquipBestResult WieldStartBest(GameSessionVersion expected, SessionWearableLookup items, SessionWearArtCheck artCheck, SessionInsertCheck insertCheck,
+    public EquipBestResult WieldStartBest(GameSessionVersion expected, SessionWearableLookup items, SessionWieldArtCheck artCheck, SessionInsertCheck insertCheck,
         ISessionItemScriptHost? scripts = null) =>
         Best(expected, items, artCheck, insertCheck, [EquipmentSlot.Weapon, EquipmentSlot.Armor], emptyOnly: true, scripts: scripts);
 
     /// <summary>
     /// ARC-UI-036: the wear rules (<see cref="EquipmentRules.CheckWear"/>) for <paramref name="item"/> in <paramref name="slot"/> on the
     /// hero as it is now, whether or not the hero holds the item (the original's wear check 0x464D20, which the opening shop's kit asks
-    /// before it keeps the clothes it made, ledger OS3); the art lookup is the host's. Null when the session has no hero.
+    /// before it keeps the clothes it made, ledger OS3), <paramref name="artCheck"/> included (not asked when null). Null when the session has no hero.
     /// </summary>
-    public EquipmentRefusal? CheckHeroWear(SessionWearableItem item, EquipmentSlot slot)
+    public EquipmentRefusal? CheckHeroWear(SessionWearableItem item, EquipmentSlot slot, SessionWearArtCheck? artCheck = null)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(item);
         if (!Enum.IsDefined(slot) || !ValidWearable(item)) throw new ArgumentException("invalid wearable item or slot", nameof(item));
-        return _hero is null ? null : EquipmentRules.CheckWear(item.Item, slot, HeroWearer(), _equipment.Items());
+        return _hero is null ? null : QueryWearRefusal(item, slot, artCheck);
     }
 
-    private EquipBestResult Best(GameSessionVersion expected, SessionWearableLookup items, SessionWearArtCheck artCheck, SessionInsertCheck insertCheck,
+    private EquipBestResult Best(GameSessionVersion expected, SessionWearableLookup items, SessionWieldArtCheck artCheck, SessionInsertCheck insertCheck,
         IReadOnlyList<EquipmentSlot> slots, bool emptyOnly, SessionWieldTarget? target = null, ISessionItemScriptHost? scripts = null)
     {
         if (target is { Distance: < 0 }) throw new ArgumentOutOfRangeException(nameof(target));
@@ -120,7 +120,8 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-4412 (ledger IAT38): with a script host the moves are made as they are chosen and their scripts run at their lines.
         if (scripts is not null)
             return BestAtLine(items, artCheck, insertCheck, slots, emptyOnly, target, scripts);
-        var plan = new BestPlan(this, new(_equipment.Worn), HeroWearer(), HeroChooser(), artCheck,
+        BestPlan plan = null!;
+        plan = new BestPlan(this, new(_equipment.Worn), HeroWearer(), HeroChooser(), (slot, item) => artCheck(slot, item, plan.WornFacts()),
             worn => HeroInsertVerdict(insertCheck(new SessionInventoryItem(worn.Entity, CarriedFacts(worn.Entity, worn.Item.MagickTechComplexity))),
                 worn.Item.MagickTechComplexity));
         try
@@ -288,7 +289,7 @@ public sealed partial class GameSessionOwner
             }
         }
 
-        /// <summary>The host's facts of what is worn now in the plan, by slot (ARC-RENDER-5131: the art check of an NPC reads the weapon and the shield it holds).</summary>
+        /// <summary>The host's facts of what is worn now in the plan, by slot (ARC-RENDER-5131, ARC-RENDER-5417: the art check reads the weapon, the shield and the body armour the critter holds).</summary>
         internal IReadOnlyDictionary<EquipmentSlot, SessionWearableItem> WornFacts() => Worn.ToDictionary(pair => pair.Key, pair => Facts[pair.Value.Entity]);
 
         internal EquipmentCandidate Candidate(string entity)

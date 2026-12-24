@@ -12,4 +12,10 @@
   <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease' or ('$(Configuration)' == 'ExportDebug' and '$(ArcanumProfiling)' == 'true')">
     <Optimize>true</Optimize>
   </PropertyGroup>
+  <!-- ARC-DEV-5510: `./arcanum smoke data-checks` runs hours of game time, so it builds optimized code as the shipped game has it, into its
+       own output folders, and keeps the Debug build's DEBUG constant: every Debug.Assert still holds. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'DataChecks'">
+    <Optimize>true</Optimize>
+    <DefineConstants>$(DefineConstants);DEBUG</DefineConstants>
+  </PropertyGroup>
 </Project>

@@ -14,7 +14,7 @@ public sealed partial class GameSessionOwner
     /// taken off first (it failed the wear check, as in the original), the slot stays empty. Difference: the original reads the list's count once before the take-off, this re-reads the list. A failure that leaves the session unable to go on (stale version, no revisions left) ends the call there.
     /// </summary>
     /// <remarks>Exe: 0x4654F0, 0x465170, 0x464C50 → 0x464C80, 0x464AE0.</remarks>
-    private EquipBestResult BestAtLine(SessionWearableLookup items, SessionWearArtCheck artCheck, SessionInsertCheck insertCheck, IReadOnlyList<EquipmentSlot> slots, bool emptyOnly,
+    private EquipBestResult BestAtLine(SessionWearableLookup items, SessionWieldArtCheck artCheck, SessionInsertCheck insertCheck, IReadOnlyList<EquipmentSlot> slots, bool emptyOnly,
         SessionWieldTarget? target, ISessionItemScriptHost scripts)
     {
         var started = _revision;
@@ -65,7 +65,8 @@ public sealed partial class GameSessionOwner
 
         BestPlan Read()
         {
-            var plan = new BestPlan(this, new(_equipment.Worn), HeroWearer(), HeroChooser(), artCheck,
+            BestPlan plan = null!;
+            plan = new BestPlan(this, new(_equipment.Worn), HeroWearer(), HeroChooser(), (slot, item) => artCheck(slot, item, plan.WornFacts()),
                 worn => HeroInsertVerdict(insertCheck(new SessionInventoryItem(worn.Entity, CarriedFacts(worn.Entity, worn.Item.MagickTechComplexity))), worn.Item.MagickTechComplexity));
             plan.Collect(items);
             return plan;
@@ -101,7 +102,7 @@ public sealed partial class GameSessionOwner
             var entity = held[index];
             if (occupant?.Entity == entity) return GameSessionFailure.None;
             var facts = plan.Facts[entity];
-            var wield = Equip(Version, entity, slot, facts, artCheck, insertCheck, scripts);
+            var wield = Equip(Version, entity, slot, facts, (to, item) => artCheck(to, item, plan.WornFacts()), insertCheck, scripts);
             Absorb(wield);
             if (wield.Disposition == GameSessionDisposition.Rejected) return Refusal(wield, step, facts.HasItemSpells || occupant is not { ItemSpells: true } ? entity : occupant.Entity);
             if (wield.RolledBack) step.Verdict = wield.Verdict;

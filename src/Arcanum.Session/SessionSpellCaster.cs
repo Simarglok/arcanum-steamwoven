@@ -91,7 +91,7 @@ public sealed record SpellCastEvent(SpellCastEventKind Kind, int Run, int Value 
     /// <summary>ARC-MAGIC-1745 (<see cref="SpellCastEventKind.ItemScriptLine"/>): the printed line's text, which the viewer's message window posts by the entry type <see cref="Value"/>.</summary>
     public string? Text { get; init; }
 
-    /// <summary>ARC-AI-2084 (<see cref="SpellCastEventKind.LockGuardAlert"/>): the critter whose cast raised the entry (the run's parent: <see cref="SessionSpellCaster.Hero"/> for the hero), which the viewer's guard witnesses name as the actor.</summary>
+    /// <summary>ARC-AI-2084 (<see cref="SpellCastEventKind.LockGuardAlert"/>): the critter whose cast raised the entry (the run's parent: <see cref="SessionSpellCaster.Hero"/> for the hero), which the viewer's guard witnesses name as the actor. ARC-MAGIC-5394 (<see cref="SpellCastEventKind.Knockback"/>): the run's parent, whom the push's collision damage credits.</summary>
     public string? Actor { get; init; }
 
     /// <summary>ARC-MAGIC-1830 (<see cref="SpellCastEventKind.ItemScriptEyeCandy"/>): the eye candy request an item event script of an NPC's rewield made, as the script ran it (the viewer plays it as any script's eye candy).</summary>
@@ -124,8 +124,8 @@ public sealed record SpellCastAttempt(SpellCastAttemptOutcome Outcome, int? Mess
 
 public enum SpellCastEventKind
 {
-    /// <summary>spell.mes <see cref="SpellCastEvent.Value"/> for the local player (601 maintenance, 602 checks or a shelled source,
-    /// 603 a shelled target, 643 a resisting target).</summary>
+    /// <summary>spell.mes <see cref="SpellCastEvent.Value"/> for the local player (600 a cost, 601 maintenance, 602 checks or a shelled source,
+    /// 603 a shelled target, 604 no line of fire, 605 a refused raise, 10000 a refused teleport).</summary>
     Message,
     /// <summary>A payment charged its payer this much fatigue.</summary>
     FatiguePaid,
@@ -135,7 +135,7 @@ public enum SpellCastEventKind
     Healed,
     /// <summary>A component of a type no slice implements yet (the value is its <see cref="SpellComponentType"/>) did nothing.</summary>
     ComponentNotReady,
-    /// <summary>A target resisted.</summary>
+    /// <summary>A target resisted (0x45A520: the resisted effect on it, number 643 of 0x456E60, and no text; ARC-MAGIC-5502).</summary>
     Resisted,
     /// <summary>The run was freed.</summary>
     Freed,
@@ -160,7 +160,7 @@ public enum SpellCastEventKind
     /// <see cref="SessionSpellCaster.MaxItemEventsPerFiring"/> in one firing.</summary>
     ItemEventsDropped,
     /// <summary>ARC-DEV-141 (MIG13 S8c): an AGoal component for the knockback goal 43 (0x4514E0 → 0x434E80) targeted <see cref="SpellCastEvent.Object"/>; the push comes from the source tile, whose x is
-    /// <see cref="SpellCastEvent.Value"/> and y <see cref="SpellCastEvent.Detail"/> (the source object's location, else the run's start location, GT59): the host starts the run on the table.</summary>
+    /// <see cref="SpellCastEvent.Value"/> and y <see cref="SpellCastEvent.Detail"/> (the source object's location, else the run's start location, GT59): the host starts the run on the table. ARC-MAGIC-5394: <see cref="SpellCastEvent.Actor"/> is that source object (the run's parent, +0x58; null without one), whom the collision damage credits.</summary>
     Knockback,
     /// <summary>ARC-DEV-143 (MIG13 S9b): an AGoal component for the floating goal 44 (0x4514E0 → 0x451646, GT69) targeted <see cref="SpellCastEvent.Object"/>: the host starts the hover run (no interrupt) on it.</summary>
     Hover,
@@ -667,13 +667,13 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     /// <summary>The animation goal number of the knockback (<c>anim_goal_knockback</c>, GoalType 43).</summary>
     public const int KnockbackGoal = 43;
 
-    /// <summary>ARC-DEV-141 (GT59): the AGoal component with goal 43 (0x4514E0): the target object is pushed away from the run's source object's location, else the run's source location. The start itself (the table's run) is the
+    /// <summary>ARC-DEV-141 (GT59): the AGoal component with goal 43 (0x4514E0): the target object is pushed away from the run's parent's location (+0x58: the caster, an item's holder), else the run's source location. The start itself (the table's run) is the
     /// host's: it needs the map's bounds and the pushed object's place, so this host logs the request. A component without a target object does nothing.</summary>
     private void Knockback(SpellRun run, SpellRunTarget target)
     {
         if (target.Object is not { } obj) return;
-        var source = run.Source is { } s && _map.Object(s.Id) is { } located ? located.Location : run.StartLocation;
-        _log.Add(new(SpellCastEventKind.Knockback, run.Id, unchecked((int)source.X), obj.Id, unchecked((int)source.Y)));
+        var source = run.Parent is { } parent && _map.Object(parent.Id) is { } located ? located.Location : run.StartLocation;
+        _log.Add(new(SpellCastEventKind.Knockback, run.Id, unchecked((int)source.X), obj.Id, unchecked((int)source.Y)) { Actor = run.Parent?.Id });
     }
 
     /// <summary>The animation goal number of the hover (<c>anim_goal_floating</c>, GoalType 44).</summary>
@@ -1274,15 +1274,11 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
                 case SpellRunNoteKind.Message: _log.Add(new(SpellCastEventKind.Message, note.Run, note.Value)); break;
                 case SpellRunNoteKind.Resisted:
                     _log.Add(new(SpellCastEventKind.Resisted, note.Run, 0, note.Target?.Object?.Id));
-                    if (IsLocalPlayer(runs(note.Run)?.Parent)) _log.Add(new(SpellCastEventKind.Message, note.Run, ResistedMessage));
                     break;
                 case SpellRunNoteKind.Freed: _released.Remove(note.Run); _missiles.Remove(note.Run); _log.Add(new(SpellCastEventKind.Freed, note.Run)); break;
             }
         }
     }
-
-    /// <summary>spell.mes: a resisting target (the host's feedback, 0x45A520).</summary>
-    public const int ResistedMessage = 643;
 
     private void Pay(int run, string payer, SpellPayment payment)
     {

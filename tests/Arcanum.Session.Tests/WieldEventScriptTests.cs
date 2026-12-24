@@ -681,7 +681,7 @@ public sealed class WieldEventScriptTests
             "kit:2" => Wearable(2, Ring(9)) with { Worth = 900 },
             "kit:3" => ring with { Worth = 2 },
             _ => null,
-        }, Drawn, Accept);
+        }, (_, _, _) => true, Accept);
         Assert.AreEqual("kit:3", owner.QueryEquipment().Worn.Single(worn => worn.Slot == EquipmentSlot.Ring1).Entity);
         Assert.AreEqual(10, Charms(owner));
         var step = best.Steps.Single(step => step.Slot == EquipmentSlot.Ring1);

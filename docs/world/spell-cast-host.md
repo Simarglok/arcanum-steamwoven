@@ -118,7 +118,7 @@ The world the run rules ask (MT9a–MT12), for the hero and the map's NPCs:
 - a reflection's payment is charged to the reflection's payer;
 - the fatigue goes through `GameSessionOwner.PaySpellFatigue`, a plain fatigue write.
 
-The local player's messages, resisting targets (spell.mes 643) and freed runs go to the host's log for MT20a-2's feedback.
+The local player's messages, resisting targets and freed runs go to the host's log for MT20a-2's feedback.
 
 **The event pass.** The caster is also the pass's magic world (`ISessionSpellWorld`), so a run's ticks, END and interrupts run
 through the same host. When the caster's event world is a script world (`ISessionScriptWorld`), the pass also runs deferred SCR
@@ -190,16 +190,17 @@ The AREA viewer (`--hero`, exterior, cave and `--area-map`) casts as the origina
    (0x429CD0); a goal of a session a quick load replaced is dropped with that session. Before the cast eye candy is added the
    target is checked again (0x429F00, QC4): a failure releases at once (nothing begins) and the goal ends through the end step,
    without playing the cast eye candy (since ARC-MAGIC-019; before, the eye candy played to the release frame's re-check).
-5. **Feedback.** The host's new log entries become one line in the status bar and the message window: spell.mes messages by
-   number (the player's own texts, `SpellTexts.Message`), the fatigue paid, damage, healing, resistance and the component types
-   that are not ready. Eye candy is drawn ([below](#eye-candy-arc-magic-017)); a summon's refusal gets a line (ARC-DEV-352).
+5. **Feedback** (ARC-MAGIC-5502, [SPM1–SPM5](../research/ledger/spell-runs.md#texts-a-spell-shows-the-player-arc-magic-5502)). The message window shows what the original posts
+   and nothing else: the `Message` events, by number with the player's own text (`SpellTexts.Message`), 600..603, 605 and 10000 as a
+   message (type 4), 604 and 606 as a hover text (type 6), without a title (`AreaSpellCasting.PlayerMessage`). Every other event, and the viewer's own word on a refused or
+   dropped cast, goes to the log only (`ARC-MAGIC-015 log`, `notice`; the diagnostic status line keeps the last notice). Eye candy is drawn ([below](#eye-candy-arc-magic-017)).
 6. **Events.** While the session holds a run, or the shown map's host exists, the event pump's passes go through the shown
    map's host (`SessionSpellCaster.ProcessEvents`, only a host of the pump's own session), so a run's later events run with the
    map's magic world and their payments are applied.
 7. **A second cast** (ARC-MAGIC-019, `SessionSpellCaster.Queue`, SU13, QC1–QC6). A cast while a goal plays (from the cursor,
    which stays open, or from the pane) is checked and started as any cast (600, 604, the run), then queued beneath the playing
    goal: at most four wait (the playing goal's stack index 4 or more refuses, QC2), and none in a turn-based round; a refused
-   cast's run is freed unpaid and the original shows nothing (the viewer's status line names the refusal, a diagnostic). The queued casts play in the order they were cast (QC1): when the playing
+   cast's run is freed unpaid and the original shows nothing (the log and the diagnostic status line name the refusal). The queued casts play in the order they were cast (QC1): when the playing
    goal ends after its cast eye candy (a pop, QC3), the first queued goal starts (`StartGoal`, the same checks as a first goal).
    A goal without cast eye candy, one whose target failed before it, or a queued goal refused at its start ends through the end
    step, and a goal cut short — or a hero who cannot act when the goal ends — interrupts the whole stack: either way the casts still queued never play (QC5), their runs freed
@@ -679,7 +680,7 @@ the re-resistance 0x459C10, [ledger ER1–ER9](../research/ledger/magic.md#effec
   flag (the run finder 0x459170, slot order) and asks that run's save again (`SpellResistanceRules.ReResist`, 0x459C10): a d100 against the stored magic resistance (a margin that only
   matters for a record that is not maintained) and the record's `Resist:` save, `S = stat − penalty + modifier`, **a d20 at most S resists**; entangle's is strength − 1, so a strong critter shakes it off
   on a hit. The caster of the run, a PC's armed fate "save against magick" (it skips the d100), a technology record, an unresistable run and a save of nothing hold as in the first
-  resistance. A critter that resists again plays "resisted" (the log's `Resisted`, the local player's spell.mes 643 when the run's parent is the local player, `EntangleBroken`) and its
+  resistance. A critter that resists again plays "resisted" (the log's `Resisted`, `EntangleBroken`) and its
   run ends by event (0x4571E0: the interrupt waits 1 ms, so the hold lasts until the next event pass, then the END clears the flag and removes the speed effect; inside the run rules the ending
   waits for the outer action as the other endings do). A critter that holds logs `EntangleHeld`.
 - **Where the hit comes from.** The weapon hits of the hero (`FinishCritterHit` of the viewer) and of the NPCs (`AreaAiHost.HitEffect`, the three attack paths: melee and shot, landed shot, thrown
@@ -745,7 +746,7 @@ Slice E1-b of the [missing-systems plan](../project/missing-systems-plan.md#e1-s
   portals, scenery and traps.
 - **The summoned slot and list (SUM1, SUM7, TA10).** The last summoned object is reset once per action and is what a `Tgt_Summoned` re-aim names (the flash's eye candy); the run's summoned list is the
   created objects naming the run, newest first; a freed run's slot lets go of them (they stay, with no run). The created objects are map objects of the cast host (type, flags and hit points from the
-  prototype, with 1 hit point: the viewer does not read the prototype's); they take no damage.
+  prototype, with 1 hit point: the viewer does not read the prototype's); one that is not invulnerable takes damage (ARC-MAGIC-5489, below).
 - **Destroy (DS2, SUM8).** A Destroy on a created object removes it from the session (one revision) and the runs hear of it after the outer action (0x459740); the viewer ends its loop and its overlay runs.
 - **Eye-candy callbacks (EC11, EC14).** An EyeCandy Add with `callback` (0x8) or `end_callback` (0x10) asks the overlay host whether the entry plays (art, animating, a foreground or underlay part,
   readable frames): played, the run waits and the goal's callback (47/48 at the action frame, 58/59 at the end) calls the run's CALLBACK or END_CALLBACK action; not played, the callback runs at once
@@ -765,10 +766,15 @@ Slice E1-b of the [missing-systems plan](../project/missing-systems-plan.md#e1-s
   (`QueryCreatedObjectsStamp`), so a path query tests one set. `AreaPcOverlay.Pieces` is the one owner; the set is the layer `AreaOccupancy.Pieces` of the overlay the hero, the companions and the AI host plan and
   step with, and of the drop map. A mover that passes living critters is still blocked by it. A piece that comes onto a step planned already is walked through in Original and has the walk planned again in
   Steamwoven (`PlannedStepPassesNewPieces`); a walk with no way around ends as any without a path. The set is derived, not saved: a load reads it from the saved objects.
+- **The damage of a piece (ARC-MAGIC-5489, ledger [CPB3, CPB5](../research/ledger/spell-runs.md#created-pieces-that-block-arc-magic-5460)).** `AreaCreatedSceneryTargets` gives a created scenery the object-damage baseline of its prototype, which
+  the cast map asks through `AreaSpellCastMap.CreatedTarget` (as for a laid trap marker), so an area's damage reaches a piece of Wall of Stone and none reaches the invulnerable Wall of Force. Damage and break are the
+  map changes of every damaged object (`object.damage`, `object.condition`, [object damage](object-damage-runtime.md)): no save field was added, a save without them has whole pieces, and they go with the piece. At 0 hit
+  points the piece is busted. In Original it stands on, blocks and takes no more; in Steamwoven (`BrokenPieceStillBlocks` off) `GameSessionOwner.QueryCreatedPieceGone` says it is gone: `AreaCreatedPieces` leaves out its cell,
+  so plans and steps go through the gap at once, it is not drawn and no area finds it. The object stays recorded until the spell's end destroys it, so the run and the other pieces go on. Nothing aims at a piece, as in the original.
+  A created scenery with a destroyed art, a respawn or a BUST script is not handled (no installed summon or script makes one, SUM11, CSO1). Scenarios: `QuestScenarioWallBreaksRealDataTests` (`DAT_ROOT`), smoke stage `summon-wall`.
 
 **Not ready.** Critter summons (E1-e), a Dispel on a summoned scenery object (SUM8: it ends the run that made it and so that run's END, which is done by [Dispel](#dispel-arc-magic-034)), the summon branch of the object-gone endings (DS4: an active run whose summoned list holds a destroyed object ends by event;
-today only the run that destroys its own objects does so, and it is the one being processed), the network paths, the burn's experience, blame and witnesses, damage to the pieces of
-Wall of Stone ([#5489](https://github.com/Simarglok/arcanum-steamwoven/issues/5489)), the cover of created scenery in the line of fire ([#5490](https://github.com/Simarglok/arcanum-steamwoven/issues/5490)), a lost callback of a timed or maintained run (it is not called back; its CALLBACK line does not run). A creation or
+today only the run that destroys its own objects does so, and it is the one being processed), the network paths, the burn's experience, blame and witnesses, a lost callback of a timed or maintained run (it is not called back; its CALLBACK line does not run). A creation or
 destroy is a session change inside the run pass: a pass the session then refuses (a full event budget) leaves the object made or gone with the run unchanged.
 
 
@@ -825,8 +831,7 @@ executable reads [XR1–XR5](../research/ledger/spell-runs.md#magic-audit-execut
 - **The component (0x4522A0, XR1).** It has no data and **writes nothing**; it shows something to the casting local player. It does nothing without a target, and nothing when the run's parent is not the hero
   (the wrappers 0x4EE4C0, 0x4EE430, 0x4EE3A0 test the local player; a single-player game does no more), so an NPC caster's Identify has no effect and is no "not ready" line. For the hero the host logs one
   answer by the target's object type: `IdentifyCritter` (a PC or NPC: the original opens the read-only NPC sheet, XR2), `IdentifyContainer` (the container's inventory in window mode 4 with no lock, jam or
-  magically-held test, XR3), `IdentifyItem` (any other type: the item description, the true one when the item is identified, XR4). The viewer shows each as a line in the message log
-  (`AreaSpellCasting.Line`); since ARC-UI-1127 (E8-g) `IdentifyCritter` for an NPC also opens its read-only character sheet (`TakeIdentifyEvent`, queued until nothing else owns input, the same sheet as the dialog's "show your abilities", [ARC-UI-088](../rendering/terrain-viewer.md)); the hero as the target keeps the line (its sheet is the C key). Since ARC-RES-1327 (E8-g, ledger [XR16](../research/ledger/spell-runs.md#magic-audit-executable-reads-arc-dev-357)) `IdentifyContainer` opens the container's inventory window in mode 4 and `IdentifyItem` for an item (types 5 to 14) draws the item window of the hover window, both once nothing else owns input (see below).
+  magically-held test, XR3), `IdentifyItem` (any other type: the item description, the true one when the item is identified, XR4). Each opens its window and tells no line (ARC-MAGIC-5502); since ARC-UI-1127 (E8-g) `IdentifyCritter` for an NPC also opens its read-only character sheet (`TakeIdentifyEvent`, queued until nothing else owns input, the same sheet as the dialog's "show your abilities", [ARC-UI-088](../rendering/terrain-viewer.md)); the hero is never the target (XR2). Since ARC-RES-1327 (E8-g, ledger [XR16](../research/ledger/spell-runs.md#magic-audit-executable-reads-arc-dev-357)) `IdentifyContainer` opens the container's inventory window in mode 4 and `IdentifyItem` for an item (types 5 to 14) draws the item window of the hover window, both once nothing else owns input (see below).
 - **Divine Magick's identified flag (0x454A10, XR4, XR5).** Spell 9 (area `Tgt_Obj_Inven`) sets `OIF_IDENTIFIED` (`obj_f_item_flags` 0x57, bit 0x1) on its item before its Identify. In the original it is
   a plain write: no side effect for item flags, no reference count, and nothing in the run reads it back. The session keeps it as the **identification mark** that a barter window already sets
   (`GameSessionOwner.MarkItemIdentified`, `QueryItemIdentified`, saved in the inventory section: no schema step), so every reader of that mark (the name, the item window's lines, the worth in a barter, the
@@ -981,20 +986,20 @@ change of place and the world map's teleport mode), `DropPlacementRules.PlaceOnc
 
 Slice MA-6 of the [magic audit](../research/magic-audit-res-103.md), on the executable reads [LM1–LM6](../research/ledger/spell-runs.md#lock-flags-of-portals-and-containers-arc-magic-037) (0x454A10 tail re-read in the disassembly);
 code `SessionSpellCasterLocks.cs` (the cast host), `GameSessionOwner.WriteOpenableFlag` and `LockRules.WriteBit` (the lock state of [lock-state-runtime](lock-state-runtime.md)), `ISpellCastMap.Openable` and `AreaSpellCastMap`
-(the shown map's portals and containers), `AreaSpellCasting.Line`; tests `SessionSpellCasterLockTests`, `AreaSpellCastLockTests`. Records: Unlocking Cantrip (1), Magelock (75) and the Dispel of 41 and 42.
+(the shown map's portals and containers), tests `SessionSpellCasterLockTests`, `AreaSpellCastLockTests`. Records: Unlocking Cantrip (1), Magelock (75) and the Dispel of 41 and 42.
 
 - **The component** (`ObjFlag` on field 46 or 56, before the critter flags in the table) takes a portal or container the cast map names (`ISpellCastMap.Openable`: the session's lock identity, the T0 baseline and the row's lock
   level, slot 37). A field of the other kind (46 on a container, 56 on a portal) and a critter target stay not ready.
 - **Every bit is a plain write** through the session's lock state (`WriteOpenableFlag`): one revision, **no Lock event** (LM1: the original writes the field, it does not call the lock function), so an object a spell unlocked stays
   unlocked, and Magelock's held bit (set at BEGIN, cleared at END) is read by the open attempt, the door runs, the hover line and the target tests that already exist. There is no reference count: the first END of two Magelocks clears the bit.
 - **The clear of the locked bit** runs the unlock gate first (LM3: no parent or a parent that is no critter, or the per-pass fate flag, passes; a lock level of 19 or less passes; above it the run's captured parent aptitude must
-  reach the level). A refused gate leaves the lock and logs `UnlockRefused` (the value is the level) and the `Resisted` line with spell.mes 643 for the local player (0x45A520); a passed gate writes
+  reach the level). A refused gate leaves the lock and logs `UnlockRefused` (the value is the level) and `Resisted` (0x45A520, no text); a passed gate writes
   (`OpenableFlagWritten`, value the bit, detail 0x1 on and 0x2 a container). **`LockGuardAlert` is logged in both cases** (LM2: 0x4AEE50 with loudness 0 and kind 2, on the object, by the run's parent) when the run has a parent.
 - **Dispel** clears the held bit of a portal or container by a plain write (LM5), with no gate and no line but `OpenableFlagWritten`.
 - **The fate flag** (`_spellAtMaximum`, 0x5E75A8): set by `UseSpellAtMaximum` and reset by `Collect`, the two calls that open each target pass.
 - **Target tests.** `AreaSpellCastMap` puts the session's lock flags (the baseline with the session's writes) into the portal or container target (`PortalFlags`, `ContainerFlags`), so the "locked", "not locked" and
   "not magically held" tests of a spell's areas (TA8) see what an earlier spell or a key wrote. Magelock cannot target a held door; Unlocking Cantrip's area is the object, portal and container.
-- **Viewer lines** (the original tells none): "is unlocked", "is locked", "is held by magick", "is no longer held by magick"; the refusal is the "resists" line and message 643.
+- **No line** (ARC-MAGIC-5502, LM1, SPM2): a written lock flag and a refused unlock tell the player nothing in the message window; the log keeps the events. The resisted effect of the refusal is not drawn yet ([#5550](https://github.com/Simarglok/arcanum-steamwoven/issues/5550)).
 - **Not ready.** The guard alert's witnesses (0x4AEE50; PL6 and the pick-locks witnesses are not built either), the screen refresh, and the stone-to-flesh pair of Flesh to Stone (48) for a portal that holds the stoned spell flag (the
   session keeps written flags for the hero and mobile objects only; no installed record makes a stone portal; whether the installed maps store one was not checked).
 - **Census (MA-0).** Records 1 and 75 keep their `ObjFlag` rows: the census applies every component to a critter, and a lock flag of a portal or container is not ready on a critter by design; the slice's tests cover the objects.

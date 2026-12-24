@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import functools
 import io
 import json
 import math
@@ -17,15 +18,18 @@ INSIDE, OUTSIDE = (200, 30, 30), (30, 200, 30)
 COLOURS = {0: INSIDE, 1: (30, 30, 200), 2: (200, 200, 30)}
 
 
+@functools.lru_cache(maxsize=None)
+def in_discs(circles: tuple[school_kit.Circle, ...], scale: int) -> list[bool]:
+    """Whether each pixel of a frame at `scale` px per unit lies in one of the discs, row by row."""
+    return [any(math.hypot((x + 0.5) / scale - c.cx, (y + 0.5) / scale - c.cy) <= c.cut for c in circles)
+            for y in range(circles[0].height * scale) for x in range(circles[0].width * scale)]
+
+
 def discs(b: rk.Button, scale: int, colour, outside=OUTSIDE, alpha: int = 255) -> pngio.Image:
     """A frame of the art at `scale` px per unit: the colour in the button's disc(s), the old background (transparent in an original frame when `alpha` is 0) outside."""
     w, h = b.circles[0].width * scale, b.circles[0].height * scale
-    image = pngio.Image(w, h, bytearray(w * h * 4))
-    for y in range(h):
-        for x in range(w):
-            inside = any(math.hypot((x + 0.5) / scale - c.cx, (y + 0.5) / scale - c.cy) <= c.cut for c in b.circles)
-            image.data[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((*(colour if inside else outside), 255 if inside else alpha))
-    return image
+    within, beyond = bytes((*colour, 255)), bytes((*outside, alpha))
+    return pngio.Image(w, h, bytearray(b"".join([within if inside else beyond for inside in in_discs(b.circles, scale)])))
 
 
 SIGN_COLOURS = {"m_dnbut": (255, 0, 0), "m_upbut": (255, 0, 0), "combineindicator1": (200, 30, 30), "combineindicator2": (220, 220, 60), "combineindicator3": (100, 200, 90)}

@@ -48,10 +48,10 @@ public sealed class AreaAiSkillTests
 
     // A human NPC (type 16, no monster flags unless given) with every primary stat 20, level 1, heal 5 points, 20 hit points, at world
     // cell (10, 20).
-    private static AreaObjectRecord Npc(int index, uint critterFlags = 0, long repair = 0, uint spellFlags = 0) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, 10, 20,
+    private static AreaObjectRecord Npc(int index, uint critterFlags = 0, long repair = 0, uint spellFlags = 0, uint objectFlags = 0) => new(Key(index), 0, 16, 28359, "p", "p", "r", "s", AreaScope.Core, null, 10, 20,
         Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
-            Field(0, 0x60000000), Field(18, 0), Field(19, spellFlags), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
+            Field(0, 0x60000000), Field(18, objectFlags), Field(19, spellFlags), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
             Array(30), Empty(31),
             Field(36, critterFlags), Field(37, 0), Array(38, 20, 20, 20, 20, 20, 20, 20, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 20, 1, 0),
             Array(39, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0), Array(40, repair, 0, 0, 0), Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
@@ -71,10 +71,10 @@ public sealed class AreaAiSkillTests
             Array(30), Empty(31), Field(36, 0), Field(38, 0),
         ], true, true, true);
 
-    private static Scene Open(uint critterFlags = 0, bool hero = false, Func<AreaAiScene, AreaAiScene>? tweak = null, long repair = 0, int itemPoints = 10, int itemDamage = 0, uint spellFlags = 0, GameSessionOwner? with = null, Place place = Place.Npc)
+    private static Scene Open(uint critterFlags = 0, bool hero = false, Func<AreaAiScene, AreaAiScene>? tweak = null, long repair = 0, int itemPoints = 10, int itemDamage = 0, uint spellFlags = 0, GameSessionOwner? with = null, Place place = Place.Npc, uint objectFlags = 0)
     {
         var session = with ?? (hero ? ConversationSessionFixture.CreateWithHero() : ConversationSessionFixture.Create());
-        var rows = new List<AreaObjectRecord> { Npc(0, critterFlags, repair, spellFlags), Item(1, itemPoints, itemDamage) };
+        var rows = new List<AreaObjectRecord> { Npc(0, critterFlags, repair, spellFlags, objectFlags), Item(1, itemPoints, itemDamage) };
         var holders = new List<SessionSeedHolder> { new(Entity(0), SessionHolderKind.Npc, false, false, [], place == Place.Npc ? [Entity(1)] : []) };
         if (place == Place.OtherNpc) { rows.Add(Npc(2)); holders.Add(new(Entity(2), SessionHolderKind.Npc, false, false, [], [Entity(1)])); }
         if (place == Place.MapPile) { rows.Add(PileRow(3, new(12, 22))); holders.Add(new(Entity(3), SessionHolderKind.Container, false, false, [], [Entity(1)])); }
@@ -90,7 +90,7 @@ public sealed class AreaAiSkillTests
             new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
         var scene = new AreaAiScene
         {
-            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = [new(Entity(0), Npc(0, critterFlags, repair, spellFlags), new(10, 20))], Combat = combat,
+            RuntimeMap = 1, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = [new(Entity(0), Npc(0, critterFlags, repair, spellFlags, objectFlags), new(10, 20))], Combat = combat,
             HeroCell = () => new CellCoord(14, 20),
             NpcSheet = entity => combat.Fields(1, entity) is { } fields ? AreaAdvancement.Npc(entity, fields, _ => null) : null,
         };
@@ -646,5 +646,36 @@ public sealed class AreaAiSkillTests
         Assert.AreEqual(NeighborDirection.XPlus, host.Movers.FacingOf(npc, NeighborDirection.YMinus));
         Assert.IsTrue(host.FaceForAction(npc, null, new(10, 21)), "and to a tile");
         Assert.IsFalse(host.FaceForAction(npc, Entity(9), null), "an object without a cell refuses the turn");
+    }
+
+    [TestMethod]
+    [DataRow(SessionObjectFlagField.Spell, 0x10000, DisplayName = "stoned")]
+    [DataRow(SessionObjectFlagField.Critter, 0x20, DisplayName = "stunned")]
+    [DataRow(SessionObjectFlagField.Critter, 0x40, DisplayName = "paralysed")]
+    public void An_npc_a_spell_stops_after_its_goal_started_neither_turns_nor_starts_the_action(SessionObjectFlagField field, int mask)
+    {
+        // ARC-AI-5428 (0x42C0F0, 0x42CB10): the flag the session wrote after the start, not the one the data gave.
+        var (session, host, npc, item) = Open(hero: true, tweak: scene => scene with { HeroCell = () => new CellCoord(11, 20) });
+        var before = host.Movers.FacingOf(npc, NeighborDirection.YMinus);
+        host.PerformSkill(npc, AiSchedulerRules.Pc, AiPassChoice.HealSkill, item);
+        Assert.AreEqual(GoalType.UseSkill, host.RunOf(npc)?.Top.Goal, "setup: the goal started while the NPC was free and has not turned yet");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteObjectFlag(session.Version, npc, field, mask, on: true).Disposition);
+        Assert.IsFalse(host.FaceForAction(npc, AiSchedulerRules.Pc, null), "no turn");
+        foreach (var animation in Enum.GetValues<AiActionAnimation>())
+            Assert.AreEqual(AiActionStart.CannotStart, host.BeginAction(npc, animation).Start, $"{animation}");
+        long now = 0;
+        var notices = Run(host, npc, ref now);
+        Assert.IsFalse(notices.Any(notice => notice.Kind == AreaAiNoticeKind.Skill), "the run ends without its attempt");
+        Assert.AreEqual(before, host.Movers.FacingOf(npc, NeighborDirection.YMinus), "it keeps its facing");
+    }
+
+    [TestMethod]
+    public void The_object_flag_with_the_stoned_bits_value_refuses_neither_the_turn_nor_the_action()
+    {
+        // ARC-AI-5428: bit 0x10000 of the object flags is "has underlays"; only the spell flags' bit is stoned.
+        var (_, host, npc, _) = Open(objectFlags: 0x10000);
+        Assert.IsTrue(host.FaceForAction(npc, AiSchedulerRules.Pc, null));
+        Assert.AreEqual(NeighborDirection.XPlus, host.Movers.FacingOf(npc, NeighborDirection.YMinus));
+        Assert.AreEqual(AiActionStart.Started, host.BeginAction(npc, AiActionAnimation.Skill).Start);
     }
 }

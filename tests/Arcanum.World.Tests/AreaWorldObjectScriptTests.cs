@@ -228,6 +228,7 @@ public sealed partial class AreaWorldObjectScriptTests
         10041 => new AreaPrototypeItem(Herb, 0x1234, new(1)),
         10042 => new AreaPrototypeItem(new(SessionItemType.Gold, 10042, 7002, 10042), 0x1234, new(1)),
         10043 => new AreaPrototypeItem(new(SessionItemType.Food, 10063, 7003, 10063), 0x1234, new(1)) { Scripts = [new(SessionScriptPoint.Get, AreaAiShotTests.PickupScripts.ScriptNumber, 0, 0)] },
+        10044 => new AreaPrototypeItem(new(SessionItemType.Ammo, 10064, 7004, 10064), 0x1234, new(1)) { Ammo = (1, 12) },
         _ => null,
     }, () => null, Openable: openable);
 
@@ -386,6 +387,12 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(GameSessionDisposition.Changed, given.Disposition, given.Failure.ToString());
             Assert.AreEqual(Herb, session.QueryMapInventory(new(1))!.Holders.Single(h => h.Entity == entity).Items.Single().Facts.Kind, "the follower's own pack, not the hero's");
             Assert.AreEqual(0, session.QueryPcInventory().Count, "nothing reached the hero's pack");
+            // ARC-TECHNOLOGY-5494: an ammunition device comes with its prototype's type and units, for the follower and for the hero.
+            var shots = host.GiveNpcPrototypeItem(entity, 10044, check)!.Value;
+            Assert.AreEqual(new SessionAmmoRecord(shots.Item!, 1, 12), session.QueryAmmo(shots.Item!));
+            using var heroes = ConversationSessionFixture.CreateWithHero();
+            var own = new AreaUseScriptHost(heroes, 1, [], [], content, World()).GiveHeroPrototypeItem(10044, _ => SessionInsertVerdict.Accepted)!.Value;
+            Assert.AreEqual(new SessionAmmoRecord(own.Item!, 1, 12), heroes.QueryAmmo(own.Item!), own.Failure.ToString());
             Assert.AreEqual(GameSessionFailure.InsertRefused, host.GiveNpcPrototypeItem(entity, 10041, new SessionInsertCheck(_ => SessionInsertVerdict.NoRoom))!.Value.Failure, "a pack that refuses keeps the device out");
         });
     }

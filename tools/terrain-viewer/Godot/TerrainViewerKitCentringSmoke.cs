@@ -12,7 +12,7 @@ public partial class ViewerToolsApp
 {
     // ARC-DEV-4216: the in-game centring capture of the kit smoke. With ARC_STEAMWOVEN_CENTRING=DIR (and ARC_STEAMWOVEN_KIT naming the baked kit to measure) a window is read twice through the source overlay's walk:
     // over the kit (where each kit part is drawn; the parts of ARC_STEAMWOVEN_KIT over stand-ins for those it lacks, see CentringKit) and with no kit (where the original art, or the HD pack's redraw of it, is drawn). One JSON file per window and size goes to DIR; tools/steamwoven_ui/centring_check.py
-    // measures them. Nothing is checked on the pixels and no image is written.
+    // measures them. No image is written, except the crops of the held buttons (pressed/, DumpPressedCentringAsync).
     private static string? CentringFolder => System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_CENTRING") is { Length: > 0 } folder ? folder : null;
 
     private readonly Dictionary<SteamwovenStep, string> _centringKits = [];
@@ -53,6 +53,11 @@ public partial class ViewerToolsApp
         return _centringKits[step] = root;
     }
 
+    private static object CentringRow((UiElementSource Source, string Label, Rect2 Rect, Vector2 Shift) e) => new Dictionary<string, object>
+    {
+        ["label"] = e.Label, ["x"] = e.Rect.Position.X, ["y"] = e.Rect.Position.Y, ["w"] = e.Rect.Size.X, ["h"] = e.Rect.Size.Y, ["shift"] = new[] { e.Shift.X, e.Shift.Y },
+    };
+
     /// <summary>
     /// One window, open now. <paramref name="refresh"/> redraws what does not follow the kit folder by itself; <paramref name="restore"/> puts back the kit folder the smoke ran with.
     /// </summary>
@@ -84,15 +89,11 @@ public partial class ViewerToolsApp
             var kit = await ReadAsync();
             SteamwovenKitStore.UseRoot(null);
             var art = await ReadAsync();
-            static object Row((UiElementSource Source, string Label, Rect2 Rect, Vector2 Shift) e) => new Dictionary<string, object>
-            {
-                ["label"] = e.Label, ["x"] = e.Rect.Position.X, ["y"] = e.Rect.Position.Y, ["w"] = e.Rect.Size.X, ["h"] = e.Rect.Size.Y, ["shift"] = new[] { e.Shift.X, e.Shift.Y },
-            };
             System.IO.Directory.CreateDirectory(folder);
             System.IO.File.WriteAllText(System.IO.Path.Combine(folder, $"{window}-{size.X}x{size.Y}.json"), JsonSerializer.Serialize(new Dictionary<string, object>
             {
                 ["schema"] = 1, ["window"] = window, ["size"] = new[] { size.X, size.Y }, ["step"] = SteamwovenKitSet.FolderName(step),
-                ["kit"] = kit.Where(e => e.Source == UiElementSource.Kit).Select(Row).ToArray(), ["art"] = art.Where(e => e.Source != UiElementSource.Kit).Select(Row).ToArray(),
+                ["kit"] = kit.Where(e => e.Source == UiElementSource.Kit).Select(CentringRow).ToArray(), ["art"] = art.Where(e => e.Source != UiElementSource.Kit).Select(CentringRow).ToArray(),
             }));
             GD.Print($"ARC-DEV-4216 {tag} kit={kit.Count(e => e.Source == UiElementSource.Kit)} art={art.Count(e => e.Source != UiElementSource.Kit)}");
         }
@@ -107,6 +108,130 @@ public partial class ViewerToolsApp
         }
     }
 
+    // ARC-UI-4263: the top strip's five light buttons (Character, Logbook, Inventory and the Map button's two faces), idle and lit: the events that light them do not happen in the smoke, so the state is set and put back.
+    private async Task DumpBarLightsCentringAsync(Func<string, Action?, Task> dump, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var lights = _gameBar.Lights;
+        var (mask, mode) = (lights.LitMask, lights.MapMode);
+        try
+        {
+            foreach (var (window, lit, face) in new[] { ("bar-idle-town", 0, AreaLightSlot.TownMap), ("bar-idle-world", 0, AreaLightSlot.WorldMap), ("bar-lit-town", 31, AreaLightSlot.TownMap), ("bar-lit-world", 31, AreaLightSlot.WorldMap) })
+            {
+                lights.Restore(lit, face);
+                _gameBarPanel?.Render();
+                await frames(3);
+                await dump(window, null);
+                require(lights.LitMask == lit && lights.MapMode == face, $"[centring] {window} keeps its lights through the capture");
+            }
+        }
+        finally
+        {
+            lights.Restore(mask, mode);
+            _gameBarPanel?.Render();
+            await frames(3);
+        }
+    }
+
+    // The play screen's ringed round buttons: the top strip's two (art 137) and the bottom strip's four (arts 470 to 473).
+    private static readonly AreaBarButton[] RingedBarButtons = [.. AreaGameBarLayout.Buttons.Where(spec => spec.Art is 137 or (>= 470 and <= 473)).Select(spec => spec.Button)];
+
+    /// <summary>
+    /// ARC-UI-4453: each ringed bar button of the play screen held down by a left press, over the real kit: the crop of the rendered frame round it (pressed/play-WxH-BUTTON.png) and the kit parts drawn there while it is held
+    /// (pressed/play-WxH.json). <c>centring_check.py --pressed</c> reads the pressed dome and the ring in the picture. The button is let go off its place, so nothing stays activated.
+    /// </summary>
+    private async Task DumpPressedCentringAsync(Vector2I size, SteamwovenStep step, string root, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var tag = $"centring pressed {size.X}x{size.Y}";
+        require(_sourceOverlay is null && _gameBarPanel is not null, $"[{tag}] the bars stand and the source overlay is off before the capture");
+        require(RingedBarButtons.Length == 6, $"[{tag}] the play screen has six ringed buttons, got {RingedBarButtons.Length}");
+        var panel = _gameBarPanel!;
+        var folder = System.IO.Path.Combine(CentringFolder!, "pressed");
+        System.IO.Directory.CreateDirectory(folder);
+        var rows = new List<Dictionary<string, object>>();
+        // Let go off the button, so a push button does nothing. A press turns a toggle (Skills, Spells) on and opens its pane, so a click turns it off again.
+        async Task LetGoAsync(AreaBarButton button, BarSmokePointer pointer)
+        {
+            pointer.Leave();
+            pointer.ReleaseOutside();
+            await frames(2);
+            if (AreaGameBarLayout.Spec(button).Kind == AreaBarButtonKind.Toggle && _gameBar.IsOn(button))
+            {
+                pointer.Hover(); pointer.Press(); pointer.ReleaseInside(); pointer.Leave();
+                await frames(4);
+            }
+        }
+        try
+        {
+            SteamwovenKitStore.UseRoot(CentringKit(step, require));
+            panel.Relayout();
+            await frames(4);
+            await WaitFramesResampledAsync(frames);
+            foreach (var button in RingedBarButtons)
+            {
+                var rect = panel._buttons[button];
+                using var pointer = new BarSmokePointer(this, panel, button);
+                pointer.Hover();
+                pointer.Press();
+                await frames(3);
+                using var shot = GetViewport().GetTexture().GetImage();
+                require(new Vector2I(shot.GetWidth(), shot.GetHeight()) == size, $"[{tag}] the frame is {size}, got {shot.GetWidth()}x{shot.GetHeight()}");
+                // Read after the picture: still held, so the picture is of the pressed state (a lost focus lets a held button go).
+                require(panel.FrameForSelfTest(button) == 1, $"[{tag}] {button} shows its pressed frame while it is held, got {panel.FrameForSelfTest(button)}");
+                ShowSourceOverlay(true);
+                require(_sourceOverlay is not null, $"[{tag}] the source overlay needs the HD option");
+                var layer = _sourceOverlay!;
+                for (long until = 0; layer.ReadingsForSelfTest < 2 && SmokeWaiting(ref until);) await frames(1);
+                require(layer.ReadingsForSelfTest >= 2, $"[{tag}] the overlay read the tree");
+                var place = rect.GetGlobalRect();
+                var kit = layer.UnroundedForSelfTest().Where(e => e.Source == UiElementSource.Kit && e.Rect.HasPoint(place.GetCenter()) && e.Rect.Size.X < 3 * place.Size.X).ToList();
+                ShowSourceOverlay(false);
+                await LetGoAsync(button, pointer);
+                require(panel.FrameForSelfTest(button) == 0, $"[{tag}] {button} is idle again after it is let go");
+                var crop = new Rect2I((Vector2I)place.Position, (Vector2I)place.Size).Grow((int)(place.Size.X * 0.6f)).Intersection(new Rect2I(Vector2I.Zero, size));
+                var picture = $"play-{size.X}x{size.Y}-{button}.png";
+                using var part = shot.GetRegion(crop);
+                if (part.SavePng(System.IO.Path.Combine(folder, picture)) != Error.Ok) throw new InvalidOperationException("ARC-UI-4453 pressed crop not saved: " + picture);
+                rows.Add(new()
+                {
+                    ["button"] = button.ToString(), ["art"] = AreaGameBarLayout.Buttons.First(spec => spec.Button == button).Art, ["picture"] = picture, ["corner"] = new[] { crop.Position.X, crop.Position.Y },
+                    ["kit"] = kit.Select(CentringRow).ToArray(),
+                });
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(folder, $"play-{size.X}x{size.Y}.json"), JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                ["schema"] = 1, ["window"] = "play", ["size"] = new[] { size.X, size.Y }, ["step"] = SteamwovenKitSet.FolderName(step), ["buttons"] = rows,
+            }));
+            GD.Print($"ARC-UI-4453 {tag} buttons={rows.Count}");
+        }
+        finally
+        {
+            if (_sourceOverlay is not null) ShowSourceOverlay(false);
+            SteamwovenKitStore.UseRoot(root);
+            panel.Relayout();
+            await frames(3);
+        }
+    }
+
+    // ARC-UI-4263: the open barter window shown as the follower's (art 825), which alone has the two cycle buttons (arts 757 and 758), and put back as it was.
+    private async Task DumpFollowerBarterCentringAsync(Func<string, Action?, Task> dump, Func<int, Task> frames, Action<bool, string> require)
+    {
+        require(_barterPanel?.ArtForSelfTest() is not null && _barterPanel.View is not null, "[centring] the barter window has its art");
+        var panel = _barterPanel!;
+        var (plain, shown) = (panel.ArtForSelfTest()!.Value, panel.View!);
+        try
+        {
+            panel.Render(shown, null, (plain.Inventory, plain.Frame with { Background = AreaBarterArtLayout.FollowerArt }));
+            await frames(4);
+            require(panel._area.CycleShown, "[centring] the follower's barter window shows its cycle buttons");
+            await dump("barter-follower", () => { AreaKitFixturesProbes.ResetForSelfTest(); panel._area.QueueRedraw(); });
+        }
+        finally
+        {
+            panel.Render(shown, null, plain);
+            await frames(4);
+        }
+    }
+
     // The windows of the play screen that draw socketed kit parts, or have a kit background that may come to.
     private async Task DumpPlayCentringAsync(Vector2I size, SteamwovenHudPlan plan, string root, Func<int, Task> frames, Action<bool, string> require)
     {
@@ -114,6 +239,8 @@ public partial class ViewerToolsApp
         Task Dump(string window, Action? refresh = null) => DumpKitCentringAsync(window, size, step, refresh ?? (() => { }), () => SteamwovenKitStore.UseRoot(root), frames, require);
         _smokeKitBackdrop = null;
         await Dump("play");
+        await DumpBarLightsCentringAsync(Dump, frames, require);
+        await DumpPressedCentringAsync(size, step, root, frames, require);
 
         OpenInventory(); await frames(5);
         require(InventoryOpen, "[centring] the inventory opens");
@@ -133,6 +260,7 @@ public partial class ViewerToolsApp
         OpenBarterWindow(barter!); await frames(6);
         require(BarterOpen, "[centring] the barter window opens");
         await Dump("barter");
+        await DumpFollowerBarterCentringAsync(Dump, frames, require);
         CloseBarterByPlayer(); await frames(3);
 
         OpenSheet(); await frames(5);

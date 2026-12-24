@@ -17,6 +17,9 @@ public sealed record AreaPrototypeItem(SessionItemKind Kind, uint Art, SessionIt
     /// <summary>ARC-WORLD-1283: the prototype's no-drop item flag (item flag 0x20, field 0x57), which the remove check (0x466DA0) of a transfer reads on an object made from it.</summary>
     public bool NoDrop { get; init; }
 
+    /// <summary>ARC-TECHNOLOGY-5494: an ammunition prototype's ammunition type and units (what an object made from it holds); null for another item.</summary>
+    public (int AmmoType, int Units)? Ammo { get; init; }
+
     /// <summary>The no-drop item flag (0x20) of the item flags.</summary>
     public const uint NoDropFlag = 0x20;
 }
@@ -74,6 +77,7 @@ public sealed class AreaPrototypeItems : IDisposable
                 Scripts = Array.AsReadOnly(fields.Object.ScriptAttachments.Select(a => new SessionPrototypeScript(a.Point, a.Script, a.LocalFlags, a.Counters)).ToArray()),
                 NoDrop = (facts.Flags & AreaPrototypeItem.NoDropFlag) != 0,
                 InventoryArt = facts.InventoryArt,
+                Ammo = fields.Ammo is { } ammo ? (ammo.AmmoType, ammo.Quantity) : null,
             };
         _items[prototype] = item;
         return item;

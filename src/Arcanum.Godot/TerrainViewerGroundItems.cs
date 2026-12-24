@@ -145,7 +145,7 @@ public partial class TerrainViewerApp
         using var lap = PerfProbe.Enabled && _groundStamp is null ? PerfProbe.Lap("ground") : null;
         lap?.Step("stamp");
         var stamp = (area, session, session.Version.Revision, _inventoryHost, _areaKitArt, ObjectTargets(), _schematicData?.Data, BloodPoolFramesStamp(),
-            session.QueryBloodPools(new SessionMapId(CurrentAreaMap)).Count, _createdPrototypeRead is not null);
+            session.QueryBloodPools(new SessionMapId(CurrentAreaMap)).Count, _createdPrototypeRead is not null, session.Rules.Navigation.BrokenPieceStillBlocks);
         if (Equals(stamp, _groundStamp)) return false;
         lap?.Step("frames");
         var frames = (AreaFrameOverlay)AreaFrames();

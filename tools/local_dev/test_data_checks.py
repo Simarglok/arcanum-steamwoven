@@ -39,6 +39,35 @@ class SelectionTests(unittest.TestCase):
             self.assertRegex((folder / f"{name}.cs").read_text(encoding="utf-8-sig"), rf"\bclass {name}\b")
         self.assertLessEqual(set(data_checks.SECONDS), set(names), "a renamed class leaves no row behind")
 
+    def test_the_parts_are_balanced_by_the_measured_seconds(self) -> None:
+        loads = [data_checks.seconds(group) for group in data_checks.parts(data_checks.classes())]
+        longest = max(data_checks.SECONDS.values())
+        self.assertLessEqual(max(loads), max(longest, 1.05 * sum(loads) / len(loads)), "no part is left to run alone for long")
+
+    def test_the_classes_that_share_a_result_are_in_one_part(self) -> None:
+        names = data_checks.classes()
+        for row in data_checks.TOGETHER:
+            self.assertLessEqual(set(row), set(names), "a renamed class leaves no row behind")
+            self.assertEqual(sum(bool(set(row) & set(group)) for group in data_checks.parts(names)), 1)
+        self.assertEqual(sorted(sum(data_checks.parts(["DeadEndsRealDataTests", "New"]), [])), ["DeadEndsRealDataTests", "New"],
+                         "a row whose other class is not asked for still runs")
+
+    def test_a_new_scenario_file_joins_by_itself(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            tests = Path(folder) / data_checks.PROJECT
+            tests.mkdir(parents=True)
+            (tests / "QuestScenarioBrandNewRealDataTests.cs").write_text("")
+            names = data_checks.classes(Path(folder))
+        self.assertEqual(names, (*data_checks.GENERATED, "QuestScenarioBrandNewRealDataTests"))
+        self.assertEqual(sorted(sum(data_checks.parts(names), [])), sorted(names))
+
+    def test_the_run_builds_optimized_code_that_keeps_the_debug_assertions(self) -> None:
+        self.assertEqual(data_checks.RUN.count(f"-c {data_checks.CONFIGURATION} "), 2, "the build and the test runs use one configuration")
+        props = (data_checks.REPO / "Directory.Build.props").read_text(encoding="utf-8")
+        group = props.split(f"'$(Configuration)' == '{data_checks.CONFIGURATION}'")[1].split("</PropertyGroup>")[0]
+        self.assertIn("<Optimize>true</Optimize>", group)
+        self.assertIn(";DEBUG<", group)
+
     def test_a_filter_does_not_take_a_class_whose_name_starts_the_same(self) -> None:
         self.assertEqual(data_checks.test_filter(["A", "B"]),
                          "FullyQualifiedName~Arcanum.Presentation.Tests.A.|FullyQualifiedName~Arcanum.Presentation.Tests.B.")

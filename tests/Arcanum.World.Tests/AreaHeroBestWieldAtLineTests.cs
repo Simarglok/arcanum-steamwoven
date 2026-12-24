@@ -46,7 +46,7 @@ public sealed partial class AreaWorldObjectScriptTests
     }
 
     private static EquipBestResult BestBlade(GameSessionOwner session, Blades blades, SessionInsertCheck insert) =>
-        session.WieldBestWeapon(session.Version, blades.Lookup, (_, _) => true, insert, null, blades.Items);
+        session.WieldBestWeapon(session.Version, blades.Lookup, (_, _, _) => true, insert, null, blades.Items);
 
     private static string? Weapon(GameSessionOwner session) => session.QueryEquipment().Worn.FirstOrDefault(worn => worn.Slot == EquipmentSlot.Weapon)?.Entity;
 
@@ -83,7 +83,7 @@ public sealed partial class AreaWorldObjectScriptTests
             CollectionAssert.AreEqual(new[] { AreaMessageEntry.Text(AreaMessageKind.Message, "The old blade fades."), AreaMessageEntry.Text(AreaMessageKind.Message, "The new blade hums.") }, show.Lines.ToArray(),
                 "the take-off's line, then the wield's");
             CollectionAssert.AreEqual(new[] { 30, 31 }, show.EyeCandies.Select(request => request.Number).ToArray(), "the scripts' eye candy for the host to play, in the same order");
-            Assert.AreEqual(0, AreaEquipBestShow.Of(session.WieldBestWeapon(session.Version, blades.Lookup, (_, _) => true, AcceptInsert, null, blades.Items)).Lines.Count, "a choice that moves nothing shows nothing");
+            Assert.AreEqual(0, AreaEquipBestShow.Of(session.WieldBestWeapon(session.Version, blades.Lookup, (_, _, _) => true, AcceptInsert, null, blades.Items)).Lines.Count, "a choice that moves nothing shows nothing");
         });
     }
 
@@ -157,7 +157,7 @@ public sealed partial class AreaWorldObjectScriptTests
         {
             using var session = HeroAt(HeroAlignmentStart);
             var blades = BladesWith(session, content, [], [(SessionScriptPoint.WieldOn, 966)]);
-            var result = session.WieldBestWeapon(session.Version, blades.Lookup, (_, _) => true, AcceptInsert, null);
+            var result = session.WieldBestWeapon(session.Version, blades.Lookup, (_, _, _) => true, AcceptInsert, null);
             Assert.AreEqual(blades.B, result.Steps.Single().Unsupported);
             Assert.IsNull(Weapon(session));
             Assert.AreEqual(HeroAlignmentStart, session.QueryHeroStoredStat(19));
@@ -171,7 +171,7 @@ public sealed partial class AreaWorldObjectScriptTests
         {
             using var session = HeroAt(HeroAlignmentStart);
             var (items, a, b) = RingsWith(session, content, [(SessionScriptPoint.WieldOn, 966)], [(SessionScriptPoint.WieldOn, 966)]);
-            var result = session.EquipBest(session.Version, entity => entity == a.Entity ? a.Wearable : entity == b.Entity ? b.Wearable : null, (_, _) => true, AcceptInsert, items);
+            var result = session.EquipBest(session.Version, entity => entity == a.Entity ? a.Wearable : entity == b.Entity ? b.Wearable : null, (_, _, _) => true, AcceptInsert, items);
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
             CollectionAssert.AreEquivalent(new[] { a.Entity, b.Entity }, session.QueryEquipment().Worn.Select(worn => worn.Entity).ToArray(), "each ring takes a ring slot");
             Assert.AreEqual(HeroAlignmentStart + 20, session.QueryHeroStoredStat(19), "each wield on applied once, at its line");
@@ -187,7 +187,7 @@ public sealed partial class AreaWorldObjectScriptTests
             using var session = HeroAt(HeroAlignmentStart);
             var blades = BladesWith(session, content, [], [(SessionScriptPoint.WieldOn, 966)]);
             var spelled = blades.FactsB with { HasItemSpells = true };
-            var result = session.WieldBestWeapon(session.Version, entity => entity == blades.A ? blades.FactsA : entity == blades.B ? spelled : null, (_, _) => true, AcceptInsert, null, blades.Items);
+            var result = session.WieldBestWeapon(session.Version, entity => entity == blades.A ? blades.FactsA : entity == blades.B ? spelled : null, (_, _, _) => true, AcceptInsert, null, blades.Items);
             var step = result.Steps.Single();
             Assert.AreEqual((blades.B, GameSessionFailure.ItemEffectUnsupported), (step.Unsupported, step.Failure));
             Assert.AreEqual(HeroAlignmentStart, session.QueryHeroStoredStat(19), "no script ran");
@@ -201,7 +201,7 @@ public sealed partial class AreaWorldObjectScriptTests
         {
             using var session = HeroAt(HeroAlignmentStart);
             var blades = BladesWith(session, content, [], [(SessionScriptPoint.WieldOn, 966)]);
-            var result = session.WieldStartBest(session.Version, blades.Lookup, (_, _) => true, AcceptInsert, blades.Items);
+            var result = session.WieldStartBest(session.Version, blades.Lookup, (_, _, _) => true, AcceptInsert, blades.Items);
             Assert.AreEqual((GameSessionDisposition.Changed, blades.B), (result.Disposition, Weapon(session)));
             Assert.AreEqual(HeroAlignmentStart + 10, session.QueryHeroStoredStat(19));
         });

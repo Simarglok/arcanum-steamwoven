@@ -2121,7 +2121,7 @@ address,size,range,source,callers,calls_out,address_taken,registered,cited,reach
 0x4B7DC0,64,0x4B,call,3,2,n,n,4,both
 0x4B7E00,176,0x4B,call,2,5,n,n,6,both
 0x4B7EB0,400,0x4B,call,4,9,n,n,5,both
-0x4B8040,144,0x4B,call,2,5,n,n,5,registered
+0x4B8040,144,0x4B,call,2,5,n,y,5,registered
 0x4B80D0,16,0x4B,call,2,0,n,n,1,none
 0x4B80E0,208,0x4B,call,7,11,n,n,7,both
 0x4B81B0,128,0x4B,call,1,4,n,n,1,registered

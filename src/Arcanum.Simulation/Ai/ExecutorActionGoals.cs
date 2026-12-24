@@ -161,11 +161,12 @@ public static partial class AiExecutorRules
     /// (0x429CD0), so its slot does not leak. In the original an object may hold several runs at once and a new run does not end the
     /// old one; the executor's one run per object needs this call (inference).
     /// </summary>
-    public static void EndRun(GoalRun run, IAiGoalWorld world)
+    /// <param name="killed">ARC-RENDER-5384: a killed run (its flag 0x8000): the end nodes that write the pixel offsets do not (ledger WO4).</param>
+    public static void EndRun(GoalRun run, IAiGoalWorld world, bool killed = false)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(world);
-        for (var i = run.Frames.Length - 1; i >= 0; i--) EndNode(run.Owner, run.Frames[i], world);
+        for (var i = run.Frames.Length - 1; i >= 0; i--) EndNode(run.Owner, run.Frames[i], world, killed);
     }
 
     // ---- the item use (0x462CC0) ----
@@ -278,8 +279,9 @@ public static partial class AiExecutorRules
 
     // The end node of a goal (the stepper's 0x423D10 and 0x4239F9): the cast's attempt goals end their magic run (0x429CD0, table slot
     // 0x1E0); every other end node is the animation's clean-up, the host's.
-    private static void EndNode(string owner, GoalFrame frame, IAiGoalWorld world)
+    private static void EndNode(string owner, GoalFrame frame, IAiGoalWorld world, bool killed = false)
     {
+        if (!killed && CentresAtEnd(frame.Goal)) world.CentreOnTile(owner);
         if (frame.Goal is GoalType.AttemptSpell or GoalType.AttemptSpellWithAnimation && frame.SpellRun is { } run)
             world.EndCast(owner, run, refused: false);
         else CritterEndNode(owner, frame, world);

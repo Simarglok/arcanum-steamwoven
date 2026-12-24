@@ -10,7 +10,7 @@ namespace Arcanum.Session;
 /// <summary>
 /// ARC-DEV-352 (E1-b): what the cast host needs of an object prototype to summon it and to answer for the object it made: the object type (3 a scenery), the object flags (<c>OF_NO_BLOCK</c> 0x400,
 /// <c>OF_CLICK_THROUGH</c>, <c>OF_INVULNERABLE</c> and the rest, as the prototype file holds them), the scenery flags (<c>OSCF_IS_FIRE</c> 0x10) and the hit points the object answers with (the viewer
-/// does not read them and leaves 1: a created object takes no damage here). The session reads no game data: the host reads them from the module's prototype file (<see cref="SessionSpellCaster.SummonPrototypes"/>).
+/// does not read them and leaves 1: a damage reads the object's own, through <see cref="ISpellCastMap.ObjectCombat"/> and <see cref="ISpellCastMap.DamageObject(string, AttackDamage)"/>). The session reads no game data: the host reads them from the module's prototype file (<see cref="SessionSpellCaster.SummonPrototypes"/>).
 /// </summary>
 public sealed record SessionSummonPrototype(int Type, int ObjectFlags, int SceneryFlags = 0, int HitPoints = 1);
 
@@ -191,12 +191,14 @@ public sealed partial class SessionSpellCaster
                 : null;
 
         // ARC-TECHNOLOGY-5471 (0x4BC090, 0x4F2D20, ledger LT6): the spotted mark of a laid trap marker clears its prototype's don't-draw flag, so an area reaches it; one a damage destroyed is a destroyed object until its record goes.
+        // ARC-MAGIC-5489 (0x43F1C0, ledger CPB3): a scenery a damage broke is invulnerable.
         private int ObjectFlags(SessionCreatedObject made, SessionSummonPrototype facts) =>
-            facts.Type != Arcanum.Simulation.Traps.TrapDeviceRules.ObjectTypeTrap ? facts.ObjectFlags
+            facts.Type != Arcanum.Simulation.Traps.TrapDeviceRules.ObjectTypeTrap
+                ? host._owner.QueryObjectCondition(made.Map, made.Entity, DamageableObjectKind.Scenery) == SessionObjectCondition.Busted ? facts.ObjectFlags | SpellTargetObject.Invulnerable : facts.ObjectFlags
             : (host._owner.TrapSpotRecorded(new(made.Map, made.Entity)) ? facts.ObjectFlags & ~SpellTargetObject.DontDraw : facts.ObjectFlags)
                 | (host._owner.QueryObjectCondition(made.Map, made.Entity, DamageableObjectKind.Trap) == SessionObjectCondition.Destroyed ? SpellTargetObject.Destroyed : 0);
 
-        // ARC-TECHNOLOGY-5471: a created scenery takes damage when the map names it as a damage target (a laid trap marker); a critter's damage is its life's.
+        // ARC-TECHNOLOGY-5471: a created scenery takes damage when the map names it as a damage target (a laid trap marker; ARC-MAGIC-5489: a scenery whose prototype reads); a critter's damage is its life's.
         private static bool Damageable(string id) => SessionCreatedObject.KindOf(id) is null or SessionCreatedKind.Scenery;
 
         private IEnumerable<SpellTargetObject> Here(Func<SpellTargetObject, bool> where, int typeMask)
@@ -204,7 +206,8 @@ public sealed partial class SessionSpellCaster
             if (host.SummonPrototypes is null || host.SummonMap is not { } shown) yield break;
             var made = host._owner.QueryCreatedObjects(shown);
             for (var i = made.Count - 1; i >= 0; i--)
-                if (Of(made[i]) is { } o && o.Type is >= 0 and < 32 && (typeMask & (1 << o.Type)) != 0 && where(o)) yield return o;
+                // ARC-MAGIC-5489: an area finds no piece that is gone; the run's own list (Object) still names it, so the spell's end destroys it.
+                if (!host._owner.QueryCreatedPieceGone(made[i]) && Of(made[i]) is { } o && o.Type is >= 0 and < 32 && (typeMask & (1 << o.Type)) != 0 && where(o)) yield return o;
         }
 
         private static IReadOnlyList<SpellTargetObject> Join(IEnumerable<SpellTargetObject> created, IReadOnlyList<SpellTargetObject> rest)
@@ -241,7 +244,7 @@ public sealed partial class SessionSpellCaster
         public bool DamageObject(string id, AttackDamage damage) => Damageable(id) && map.DamageObject(id, damage);
         public bool DamageObject(string id, AttackDamage damage, string? attacker, string? source) => Damageable(id) && map.DamageObject(id, damage, attacker, source);
         public SpellOpenable? Openable(string id) => SessionCreatedObject.KindOf(id) is null ? map.Openable(id) : null;
-        public int ObjectMagicResistance(string id) => SessionCreatedObject.KindOf(id) is null ? map.ObjectMagicResistance(id) : 0;
+        public int ObjectMagicResistance(string id) => Damageable(id) ? map.ObjectMagicResistance(id) : 0;
         public IReadOnlyDictionary<EquipmentSlot, SessionWearItem>? WornBySlot(string entity) => map.WornBySlot(entity);
         public IDropMap? DropMap => map.DropMap;
     }

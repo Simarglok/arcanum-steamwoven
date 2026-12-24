@@ -1,5 +1,6 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -44,6 +45,8 @@ public sealed class AreaHeroRunsHostTests
         public readonly List<int> Snaps = [];
         public int HeroFacing => Facing;
         public bool TurnHolds => Holds;
+        public bool Fast;
+        public bool FastTurnBased => Fast;
         public void ShowFacing(int rotation) { Facing = rotation; Shown.Add(rotation); }
         public void SnapFacing(int rotation) { Facing = rotation; Snaps.Add(rotation); }
 
@@ -58,6 +61,12 @@ public sealed class AreaHeroRunsHostTests
         public void IdleRestart(GoalHandle ending) => IdleRestarts++;
         public CellCoord? HeroTile => Tile;
         public int HeroEncumbrance => Encumbrance;
+        // ARC-WORLD-5393: the gait of the body as the walk gives it, and of each step it took.
+        public bool Tired;
+        public bool? BodyRuns;
+        public readonly List<bool> Ran = [];
+        public bool HeroOutOfFatigue => Tired;
+        public void OwnWalkGait(bool running) => BodyRuns = running;
         public bool HeroDown => Down;
         public bool HeroSettled => Settled;
         public bool InRound => Round;
@@ -77,7 +86,7 @@ public sealed class AreaHeroRunsHostTests
         public int BeginStep(CellCoord from, CellCoord next, bool running)
         {
             if (Refuse) return 0;
-            Steps.Add((from, next));
+            Steps.Add((from, next)); Ran.Add(running);
             if (Queue) Pending = (Tile, next); else Tile = next;
             return StepMs;
         }
@@ -452,6 +461,133 @@ public sealed class AreaHeroRunsHostTests
         Assert.AreEqual(handle, f.Walk.Handle);
     }
 
+    // ARC-WORLD-5393 (0x433C80, VG6): a run click on a walk in progress turns the run flag on, on another tile and on the run's own.
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void ARunClickOnAWalkingHeroTurnsItsRunFlagOnAlsoOnTheSameTile(bool sameTile, bool held)
+    {
+        using var f = new Fixture();
+        f.Host.Walk(Goal, false);
+        f.Run(150);
+        Assert.IsFalse(f.Host.WalkRunning);
+        Assert.IsTrue(f.Feet.Ran.Count > 0 && f.Feet.Ran.All(r => !r));
+        Assert.AreEqual(sameTile ? HeroWalkRunResult.Unchanged : HeroWalkRunResult.Retargeted, f.Host.Walk(sameTile ? Goal : Other, true, held));
+        Assert.IsTrue(f.Walk.Flags.HasFlag(GoalRunFlags.Running));
+        Assert.IsTrue(f.Host.WalkRunning);
+        f.Feet.Ran.Clear();
+        f.Run(300);
+        Assert.IsTrue(f.Feet.Ran.Count > 0 && f.Feet.Ran.All(r => r), "every step after the click runs");
+        Assert.AreEqual(true, f.Feet.BodyRuns, "the body follows the flag");
+    }
+
+    // ARC-WORLD-5393 (0x433640, VG4): a walk click on a running hero leaves the flag and the gait.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AWalkClickOnARunningHeroKeepsTheRunFlagAndTheGait(bool held)
+    {
+        using var f = new Fixture();
+        f.Host.Walk(Goal, true);
+        f.Run(150);
+        Assert.AreEqual(HeroWalkRunResult.Retargeted, f.Host.Walk(Other, false, held));
+        Assert.IsTrue(f.Host.WalkRunning);
+        f.Run(300);
+        Assert.IsTrue(f.Feet.Ran.Count > 1 && f.Feet.Ran.All(r => r));
+        Assert.AreEqual(true, f.Feet.BodyRuns);
+    }
+
+    // ARC-WORLD-5393 (VG5, VG6, WM122): the three overloaded cases; the owner's rule for bugs of the original (2026-10-28) keeps them under Original and tests the load in Steamwoven.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, true)]
+    public void AnOverloadedHeroRunsAfterARetargetAFurtherWaypointAndALoadGainedOnTheWayUnderOriginalOnly(RuleMode mode, bool runs)
+    {
+        // A fresh run click of an overloaded hero walks in both settings (goal 4's first node).
+        using var f = new Fixture();
+        f.Session.SelectRules(mode);
+        f.Feet.Encumbrance = 4;
+        f.Host.Walk(Goal, true);
+        Assert.IsFalse(f.Host.WalkRunning);
+        f.Run(150);
+        Assert.IsTrue(f.Feet.Ran.Count > 0 && f.Feet.Ran.All(r => !r));
+        // The retarget by a run click.
+        f.Host.Walk(Other, true);
+        Assert.AreEqual(runs, f.Host.WalkRunning);
+        f.Feet.Ran.Clear(); f.Run(300);
+        Assert.IsTrue(f.Feet.Ran.Count > 0 && f.Feet.Ran.All(r => r == runs));
+
+        // A further waypoint of an always-run hero.
+        using var g = new Fixture();
+        g.Session.SelectRules(mode);
+        g.Feet.Encumbrance = 4;
+        g.Host.Walk(Goal, true);
+        Assert.AreEqual(HeroWalkAppendResult.Appended, g.Host.AppendWalk(Other, run: true));
+        Assert.AreEqual(runs, g.Host.WalkRunning);
+
+        // A load gained during a run, and dropped again.
+        using var h = new Fixture();
+        h.Session.SelectRules(mode);
+        h.Host.Walk(Goal, true);
+        h.Run(150);
+        h.Feet.Ran.Clear(); h.Feet.Encumbrance = 4;
+        Assert.AreEqual(runs, h.Host.WalkRunning);
+        h.Run(300);
+        Assert.IsTrue(h.Feet.Ran.Count > 0 && h.Feet.Ran.All(r => r == runs));
+        Assert.AreEqual(runs, h.Feet.BodyRuns);
+        h.Feet.Ran.Clear(); h.Feet.Encumbrance = 3; h.Run(200);
+        Assert.IsTrue(h.Feet.Ran.Count > 0 && h.Feet.Ran.All(r => r), "the flag was never taken off by the load");
+    }
+
+    // ARC-WORLD-5393 (0x436AB0): an object run that starts overloaded has no run flag, so the body tests the load again, also after an earlier run under Original.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, true)]
+    public void TheBodySkipsTheLoadTestOnlyForARunThatHasTheRunFlagUnderOriginal(RuleMode mode, bool skips)
+    {
+        using var f = new Fixture();
+        f.Session.SelectRules(mode);
+        Assert.IsFalse(f.Host.OverloadedRunRunsOn, "no run");
+        f.Host.Walk(Goal, true);
+        f.Feet.Encumbrance = 4;
+        Assert.AreEqual(skips, f.Host.OverloadedRunRunsOn, "a load gained during the run");
+        f.Host.UseItem("item:1", "npc:1", run: true, noWalk: false);
+        Assert.IsNotNull(f.Host.ItemUseRun);
+        Assert.IsFalse(f.Host.MainRunFlagged);
+        Assert.IsFalse(f.Host.OverloadedRunRunsOn, "the item use started overloaded");
+    }
+
+    // ARC-WORLD-5393 (0x434030): a further waypoint turns the flag of a walking route on, on the bottom's own tile too; without the always-run rule it leaves the flag.
+    [TestMethod]
+    public void AFurtherWaypointOfARunnerTurnsTheRunFlagOnAlsoOnTheSameTile()
+    {
+        using var f = new Fixture();
+        f.Host.Walk(Goal, false);
+        Assert.AreEqual(HeroWalkAppendResult.Appended, f.Host.AppendWalk(Other));
+        Assert.IsFalse(f.Host.WalkRunning);
+        Assert.AreEqual(HeroWalkAppendResult.Same, f.Host.AppendWalk(Other, run: true));
+        Assert.IsTrue(f.Host.WalkRunning);
+    }
+
+    // ARC-WORLD-5393 (0x42EDC0): a step that starts out of fatigue walks and takes the flag off, so a later walk click does not run again.
+    [TestMethod]
+    public void AStepOutOfFatigueTakesTheRunFlagOff()
+    {
+        using var f = new Fixture();
+        f.Host.Walk(Goal, false);
+        f.Host.Walk(Goal, true);
+        f.Feet.Tired = true;
+        f.Run(150);
+        Assert.IsTrue(f.Feet.Ran.Count > 0 && f.Feet.Ran.All(r => !r));
+        Assert.IsFalse(f.Host.WalkRunning);
+        f.Feet.Tired = false;
+        f.Host.Walk(Other, false);
+        Assert.IsFalse(f.Host.WalkRunning);
+        Assert.AreEqual(false, f.Feet.BodyRuns);
+    }
+
     [TestMethod]
     public void TheMovementGateRefusesTheWalkAndLeavesNoRun()
     {
@@ -755,6 +891,46 @@ public sealed class AreaHeroRunsHostTests
         Assert.IsTrue(f.Host.Interrupt(GoalInterruptRules.OrdinaryActions, "right release"));
         CollectionAssert.AreEqual(new[] { 2 }, f.Feet.Snaps, "an interrupt runs the end node: the facing snaps to the target");
         Assert.AreEqual(0, f.Session.QueryGoals().InUseCount);
+    }
+
+    // ARC-COMBAT-5427 (0x4B8040 at the rotate node 0x42C440): the fast setting makes the hero's turn instant in its own turn of a round, and only there.
+    [TestMethod]
+    [DataRow(true, true, true, DisplayName = "fast, the hero's turn in a round: at once")]
+    [DataRow(false, true, true, DisplayName = "no fast setting: step by step")]
+    [DataRow(true, false, false, DisplayName = "fast, no round: step by step")]
+    [DataRow(true, true, false, DisplayName = "fast, another's turn: nothing changes")]
+    public void TheFastSettingTurnsTheHeroAtOnceInItsOwnTurnOfARoundOnly(bool fast, bool round, bool heroTurn)
+    {
+        using var f = new Fixture(ConversationSessionFixture.CreateWithHero());
+        if (round) BeginRound(f.Session, heroTurn);
+        f.Feet.Fast = fast; f.Feet.Facing = 1; f.Feet.Round = round;
+        Assert.IsTrue(f.Host.Turn(5));
+        f.Run(200);
+        int[] shown = round && !heroTurn ? [] : fast && round ? [5] : [2, 3, 4, 5];
+        CollectionAssert.AreEqual(shown, f.Feet.Shown);
+
+        if (round && !heroTurn) return;
+        // The turn a walk pushes before its first step (goal 3 node 6) asks the same predicate.
+        f.Feet.Facing = 1; f.Feet.Shown.Clear();
+        Assert.AreEqual(HeroWalkRunResult.Started, f.Host.Walk(new CellCoord(103, 100), false));
+        f.Run(600);
+        var octants = Math.Min((f.Feet.Facing - 1) & 7, (1 - f.Feet.Facing) & 7);
+        Assert.IsTrue(octants > 1, "the walk turns farther than one step");
+        Assert.AreEqual(fast && round ? 1 : octants, f.Feet.Shown.Count);
+        Assert.IsTrue(f.Feet.Steps.Count > 0, "the walk goes on after the turn");
+    }
+
+    // The hero and a wolf two cells away; the critter acts first, so the hero's turn begins when the wolf's ends.
+    private static void BeginRound(GameSessionOwner session, bool heroTurn)
+    {
+        var wolf = SessionCombatant.Critter("oid:wolf");
+        var hero = session.QueryActor().Cell;
+        var world = new AreaCombatWorld(1, () => AreaCombatScan.Order([new(SessionCombatant.Hero, hero, 0, null),
+            new(wolf, new(hero.X + 2, hero.Y), 0, new("src", 1, Arcanum.Data.Area.AreaSourceKind.Mobile, 0, 1, 16, "id1", 16))]),
+            entity => entity == wolf.Entity ? new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() } : null);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.StartCombatRound(session.Version, world).Disposition);
+        if (heroTurn && !session.QueryCombatRound()!.Actor.IsHero) session.EndCombatTurn(session.Version, wolf, world);
+        Assert.AreEqual(heroTurn, session.QueryCombatRound()!.Actor.IsHero, "the round stands at the wanted actor");
     }
 
     [TestMethod]

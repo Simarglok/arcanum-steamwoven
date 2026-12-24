@@ -89,6 +89,12 @@ public sealed class AreaOpeningShopTests
         var kit = AreaOpeningKit.Make(editor, out var detail) ?? throw new AssertFailedException(detail ?? "kit");
         Assert.AreEqual((8110, true), (kit.Clothes, kit.Jacket));
         CollectionAssert.AreEqual(new[] { 6069, 8130 }, kit.Kit.Select(item => item.Kind.Prototype).ToArray());
+
+        // ARC-RENDER-5417: so does a suit whose dressed body has no art file.
+        var (fitting, load) = ElfWoman();
+        using var dressing = Editor(fitting, load);
+        Assert.IsFalse(AreaOpeningKit.Make(dressing, out _, _ => true)!.Jacket);
+        Assert.IsTrue(AreaOpeningKit.Make(dressing, out _, _ => false)!.Jacket);
     }
 
     [TestMethod]

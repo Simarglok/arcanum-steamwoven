@@ -44,13 +44,14 @@ public static class TrapDeviceRules
     /// <summary>The alarm's reach in tiles around the user (the area query of 0x4AA0D0).</summary>
     public const int AlarmRadius = 10;
 
-    /// <summary>The marker prototype of record 176 (ledger TP8).</summary>
-    public const int MarkerOf176 = 4047;
+    /// <summary>The prototype file of record 176's marker (ledger TP2, TP8): the original names the basic prototype 4047, which its maker (0x4685A0 → 0x468860) looks up as the file 20 higher; a created object keeps its
+    /// file number (ARC-TECHNOLOGY-5494).</summary>
+    public const int MarkerOf176 = 4067;
 
-    /// <summary>The marker prototype of record 220 (ledger TP8).</summary>
-    public const int MarkerOf220 = 4049;
+    /// <summary>The prototype file of record 220's marker (ledger TP2, TP8): basic prototype 4049, the file 20 higher.</summary>
+    public const int MarkerOf220 = 4069;
 
-    /// <summary>The marker the tile form makes for <paramref name="spell"/> (none for any other record).</summary>
+    /// <summary>The marker file the tile form makes for <paramref name="spell"/> (none for any other record).</summary>
     [OriginalFunction(0x4BC480, OriginalFunctionScope.Partial)]
     public static int MarkerPrototype(int spell) => spell switch { AlarmSpell => MarkerOf176, 220 => MarkerOf220, _ => 0 };
 
