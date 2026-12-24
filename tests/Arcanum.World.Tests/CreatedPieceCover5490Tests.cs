@@ -111,20 +111,23 @@ public sealed class CreatedPieceCover5490Tests
     }
 
     [TestMethod]
-    public void A_cast_past_a_piece_is_let_through_and_a_timed_bombs_marker_is_on_no_line()
+    public void A_cast_past_a_piece_is_let_through_and_a_timed_bombs_marker_costs_20_and_one_of_an_old_save_is_on_no_line()
     {
         var scene = Open(RuleMode.Steamwoven);
         using var session = scene.Session;
         var pieces = new AreaCreatedPieces();
-        SessionSummonPrototype? Files(int file) => file is TrapDeviceRules.MarkerOf176 or TrapDeviceRules.MarkerOf220 ? new(3, 0x400800) : Prototype(file);
+        SessionSummonPrototype? Files(int file) => file switch { TrapDeviceRules.MarkerOf176 or TrapDeviceRules.MarkerOf220 => new(3, 0x404C30), 4047 or 4049 => new(3, 0x400800), _ => Prototype(file) };
         var map = new AreaSpellCastMap(session, AreaAiRouteTests.Map, scene.Steps!, [], new AreaCombatHost(new AreaInventoryHost([])), () => new CellCoord(4, 4),
             () => Line(scene.Steps!, [], pieces.Sceneries(session, AreaAiRouteTests.Map, Files)));
         SpellLineOfFire Cast() => map.LineOfFire(new SpellObjectFacts("caster", 15, new(4, 4), 0, 0), new(4, 12));
         Assert.AreEqual(new SpellLineOfFire(0, null), Cast());
         Put(session, Force, 4, 6);
         Assert.AreEqual(new SpellLineOfFire(20, null), Cast());
-        foreach (var marker in new[] { TrapDeviceRules.MarkerOf176, TrapDeviceRules.MarkerOf220 })
+        // ARC-TECHNOLOGY-5494: a save made before holds the basic numbers, whose file 4047 stops every shot; a marker of the right file lets it through for 20.
+        foreach (var (marker, cost) in new[] { (4047, 20), (4049, 20), (TrapDeviceRules.MarkerOf176, 40), (TrapDeviceRules.MarkerOf220, 60) })
+        {
             Assert.IsNotNull(session.CreateObject(session.Version, SessionCreatedKind.Scenery, marker, Map, new(4, 8), 0, 0).Object);
-        Assert.AreEqual(new SpellLineOfFire(20, null), Cast(), "until #5494 names the marker's own file");
+            Assert.AreEqual(new SpellLineOfFire(cost, null), Cast(), $"marker file {marker}");
+        }
     }
 }
