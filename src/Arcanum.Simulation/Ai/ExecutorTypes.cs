@@ -429,6 +429,12 @@ public interface IAiGoalWorld : IItemUseWorld
     /// same step; a world answers false when that step did not begin. An NPC stands on the tile at once, a companion the host holds walks there over the next frames. The default meets nothing, as a world with no traps.
     /// </summary>
     bool StepMeetsTrap(string id, CellCoord next) => false;
+    /// <summary>
+    /// ARC-COMBAT-5395 (0x430FC0): one run step of a runner with fatigue left: in combat mode the count of its walk goes up, and at the period of its critter flags it goes back to 0 and the runner takes one fatigue damage
+    /// (which can knock it out and end its runs). Returns the new count; out of combat mode the count unchanged. <paramref name="replan"/>: the extra step a retarget counts; else the step <see cref="BeginStep"/> just
+    /// gave, which counts only when it began. The default counts nothing, as a world with no combat mode.
+    /// </summary>
+    int CountRunStep(string id, int count, bool replan) => count;
     /// <summary>Gets the object up (goal 63): the game milliseconds it takes.</summary>
     int GetUp(string id);
     /// <summary>Unconceals the object (goal 54): the game milliseconds it takes.</summary>

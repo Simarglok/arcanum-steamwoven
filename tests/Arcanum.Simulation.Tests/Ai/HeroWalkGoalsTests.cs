@@ -48,7 +48,11 @@ public sealed class HeroWalkGoalsTests
         public CellCoord? Tile() => At;
         public bool RefuseReplan;
         public readonly List<(CellCoord At, bool Running)> Replans = [];
-        public bool ChargeReplanStep(CellCoord at, bool running) { Replans.Add((at, running)); return !RefuseReplan; }
+        public bool ChargeReplanStep(CellCoord at, bool running) { Replans.Add((at, running)); if (running) RunSteps++; return !RefuseReplan; }
+        // ARC-COMBAT-5395: the segments' starting counts, and the body's count (a test sets it as the steps are taken).
+        public readonly List<int> RunSegments = [];
+        public int RunSteps { get; set; }
+        public void StartRunSegment(int count) { RunSegments.Add(count); RunSteps = count; }
         int IAiHeroWalkWorld.Encumbrance => Encumbrance;
         bool IAiHeroWalkWorld.Down => Down;
         bool IAiHeroWalkWorld.HeldOnly => HeldOnly;
@@ -277,6 +281,35 @@ public sealed class HeroWalkGoalsTests
         Assert.AreEqual(running, w.Replans[0].Running);
         Assert.AreEqual(w.At, w.Replans[0].At);
         Assert.AreEqual(2, w.Plans.Count, "paid: the plan goal plans again");
+    }
+
+    // ARC-COMBAT-5395 (AC1, 0x425430): a click's retarget counts a step and hands the count to the new path; an ordinary segment and a new run start from the count of their walk goal, 0.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ARetargetHandsTheRunCountOnAndANewRunStartsAtZero(bool far)
+    {
+        var w = new World { Facing = 5, Far = far };
+        var step = AiExecutorRules.StepHeroWalk(Run(new(30, 10), true), w);
+        CollectionAssert.AreEqual(new[] { 0 }, w.RunSegments);
+        w.RunSteps = 3;
+        var retargeted = step.Run!.WithFrames(step.Run.Frames.SetItem(0, step.Run.Frames[0] with { Tile = new(10, 16) })) with { PathFlags = step.Run.PathFlags | GoalPathFlags.Replan };
+        step = AiExecutorRules.StepHeroWalk(retargeted, w);
+        for (var i = 0; i < 8 && w.RunSegments.Count < 2; i++) step = AiExecutorRules.StepHeroWalk(step.Run!, w); // the turn toward the new path first
+        CollectionAssert.AreEqual(new[] { 0, 4 }, w.RunSegments);
+        Assert.AreEqual(4, step.Run!.Bottom.RunSteps);
+        var fresh = Run(new(5, 10), true);
+        for (var i = 0; i < 8 && w.RunSegments.Count < 3; i++) fresh = AiExecutorRules.StepHeroWalk(fresh, w).Run!;
+        CollectionAssert.AreEqual(new[] { 0, 4, 0 }, w.RunSegments, "a new run");
+    }
+
+    [TestMethod]
+    public void ASegmentsEndStartsTheRunCountAgain()
+    {
+        var w = new World { Facing = 5 };
+        var run = Run(new(30, 10), true);
+        for (var i = 0; i < 40 && w.RunSegments.Count < 2; i++) { run = AiExecutorRules.StepHeroWalk(run, w).Run!; if (w.RunSegments.Count == 1) w.RunSteps = 3; }
+        CollectionAssert.AreEqual(new[] { 0, 0 }, w.RunSegments);
     }
 
     [TestMethod]
