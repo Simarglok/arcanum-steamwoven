@@ -602,6 +602,8 @@ public static partial class AiExecutorRules
                 Consume(world, owner, cost);
                 var swing = world.BeginAttack(owner, target);
                 if (swing.Failed) return End(AiExecutorReason.AttackNoArt);
+                // ARC-COMBAT-5606 (RT13): an action frame past the last frame: the paid swing plays to its end and the hit step is never reached.
+                if (swing.NoHit) return Next(3, Math.Max(swing.WholeMs, 1));
                 return Next(2, Math.Max(swing.ActionFrameMs, 1)) with { Top = goal with { RestMs = Math.Max(swing.RestMs, 0) } };
             case 2:
                 // The action frame: in reach → the hit step; out of reach → no hit, the action points are spent.

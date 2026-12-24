@@ -2012,3 +2012,21 @@ With HD on, the markers of the world map and the town map (places, waypoints, th
 | 1 | With HD on, open the world map from the open country, set a waypoint and make a note of each of the four kinds. | Every marker stands where the original's does, with smooth round dots; the skull, chest, page and question mark are clear. | open |
 | 2 | Click a waypoint to choose it, and hold the pointer over a place and over a note. | The same spots answer as before. | open |
 | 3 | Open the whole-world view and a town map. | The notes and the town's waypoints have the same new look. | open |
+
+## ARC-COMBAT-5606 — the elf man in chain mail with an axe (2026-12-25)
+
+An elf man in chain mail with an axe and no shield was drawn with another body in combat mode; he now has his own (issue #5606). The original's attack picture of this body puts the hit after its last frame, so there the swing never hits; Steamwoven hits on the last frame, the Original rules never hit.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | As an elf man wear chain mail, wield an axe without a shield and enter combat mode. | He stands in his chain mail with the axe in hand, as in the original. | open |
+| 2 | Attack a standing human-sized target. | Steamwoven rules: the blow can hit at the end of the swing. In the original, and with the Original rules, it never does damage. | open |
+
+## ARC-MAGIC-5646 — whom a script or a round meets first (2026-12-25)
+
+The critters near are now taken in the order the original has: who entered the sector last comes first, whether it walked in or was just created (issue #5646). A follower behind the hero therefore stands before the hero.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Bedokaan Village, with a follower: free the lost elven hunter for Mr. Winde's quest and let him walk out of the village with you near. | Steamwoven rules: the quest is completed. With the Original rules a follower who came in behind the hero keeps it from being completed, as in the original. | open |
+| 2 | Summon a creature, let it fight beside the hero and play a turn-based round. | A creature made after the hero came takes its place before the critters that were there. | open |
