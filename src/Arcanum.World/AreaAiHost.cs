@@ -389,8 +389,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ARC-WORLD-109: the skill animation (12), and since ARC-WORLD-113 the throw animation (14), stand in with the same frames, played
     // at their raw rate: NPC ART is not read yet.
     private static readonly (int Frames, int ActionFrame, int RawFramesPerSecond) FixedSkillArt = FixedAttackArt;
-    // ARC-WORLD-109: object flag 0x10000 and critter flags stunned and paralysed refuse an action's turn and start (0x42C0F0, 0x42CB10).
-    private const uint ActionRefusedObject = 0x10000, StunnedCritter = 0x20, ParalysedCritter = 0x40, BlindedCritter = 0x80, ProwlingCritter = 0x1;
+    private const uint StunnedCritter = 0x20, ParalysedCritter = 0x40, BlindedCritter = 0x80, ProwlingCritter = 0x1;
     // ARC-DEV-135 (MIG13 S5): the levels of the host's own interrupts (GS20): the AI tick's far path, the follower catch-up and the waypoint and standpoint moves interrupt at 4
     // (TL42), a follower's removal from the party at 5 (0x45E040).
     private const int FarPathLevel = 4, LeaveLevel = 5;
@@ -3712,8 +3711,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ---- the skill goals (ARC-WORLD-109) ----
 
     /// <summary>The turn to an action's target object or tile (0x42C0F0, 0x42C390): refused for an object the host does not walk (the
-    /// hero, a companion the host does not run), a target without a cell, object flag 0x10000 or a stunned or paralysed critter
-    /// (critter flags 0x60, or the session's stun).</summary>
+    /// hero, a companion the host does not run), a target without a cell, a stoned object (spell flag 0x10000) or a stunned or paralysed
+    /// critter (critter flags 0x60, or the session's stun). The original's tile turn (0x42C390) refuses nothing: the animation start after it does (ledger VI4).</summary>
     [OriginalFunction(0x42C0F0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x42C390, OriginalFunctionScope.Partial)]
     public bool FaceForAction(string id, string? target, CellCoord? tile)
@@ -3729,7 +3728,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// rest; goal 67's pick-locks loops, as many as the pick-locks starter (0x436220, AG12) counts from the art's frame rate (rate × 10 ÷
     /// max(frames − 2, 1) + 1, halved when the NPC's pick-locks training is apprentice or more), the attempt after the last;
     /// ARC-WORLD-113: goal 37's throw animation (14) to its action frame, the throw, and rest. The art is the fixed stand-in's (NPC ART
-    /// is not read yet), played at its raw rate. An object flag 0x10000 or a stunned or paralysed critter cannot start.
+    /// is not read yet), played at its raw rate. A stoned object (spell flag 0x10000) or a stunned or paralysed critter cannot start.
     /// </summary>
     [OriginalFunction(0x42BD40, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x42CB10, OriginalFunctionScope.Partial)]
@@ -4024,17 +4023,15 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     /// <summary>
     /// ARC-AI-2625 (0x4C7160 case 1): the actor tests of the dodge attempt, in the exe's order: unconscious (0x45D800: fatigue at or below 0 and not undead), the spell flag 0x10000 (stoned), critter flags 0x60 (stunned 0x20 or paralysed
-    /// 0x40). Any of them forces the failure (no success, no critical). The attempt tests no death: a dead critter that none of these holds could dodge, and the object flag 0x10000 <see cref="CanAct"/> reads is not tested.
+    /// 0x40). Any of them forces the failure (no success, no critical). The attempt tests no death: a dead critter that none of these holds could dodge.
     /// </summary>
-    private bool DodgeRefused(string id) => Unconscious(id) || Stoned(id) || Stunned(id) || Paralysed(id);
+    private bool DodgeRefused(string id) => Unconscious(id) || HeldByFlags(id);
 
-    // Object flag 0x10000 and a stunned or paralysed critter refuse an action's turn and start.
-    private bool CanAct(string id)
-    {
-        if (Fields(id) is not { } fields) return false;
-        if ((ObjectFlagsOf(id, fields.Object.Flags) & ActionRefusedObject) != 0 || fields.Critter is { } critter && (critter.Flags & StunnedCritter) != 0 || Paralysed(id)) return false;
-        return !(LifeState(id)?.Conditions.HasFlag(LifeConditions.Stunned) ?? false);
-    }
+    // ARC-AI-5428: what refuses an action's turn (0x42C0F0) and animation start (0x42CB10): the flags alone. The originals test no death and no unconsciousness, so this is not CanTurn.
+    private bool CanAct(string id) => Fields(id) is not null && !HeldByFlags(id);
+
+    // The spell flag 0x10000 (stoned) or the critter flags 0x60 (stunned, paralysed), as the data, a spell or the session's stun wrote them.
+    private bool HeldByFlags(string id) => Stoned(id) || Stunned(id) || Paralysed(id);
 
     private SessionSkill? NpcSkill(string id, Skill skill) =>
         _scene.NpcSheet?.Invoke(id) is { } sheet ? _session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[skill] : null;
