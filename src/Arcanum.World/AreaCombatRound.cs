@@ -10,7 +10,7 @@ namespace Arcanum.World;
 /// <summary>
 /// ARC-COMBAT-020: one critter of the shown map as the round's scan sees it: who it is, its world cell, when it last entered its
 /// sector (<see cref="AreaSectorEntries"/>; 0 for a critter that has not moved since the map loaded) and its map row (null for the
-/// hero).
+/// hero and a critter the session created).
 /// </summary>
 public readonly record struct AreaScanCritter(SessionCombatant Combatant, CellCoord World, long Entered, AreaObjectKey? Key);
 
