@@ -181,7 +181,7 @@ public static class AreaStartingHero
         var moduleEffects = spells is null ? null : Table(stack, ModuleEffectsPath, module, required: false, out detail);
         if (spells is null || detail is not null) return Refused(AreaHeroStatus.TableUnavailable, hero, detail ?? "table");
         if (AreaAdvancement.Rules(game!, user!, spells, out detail) is not { } autoLevel) return Refused(AreaHeroStatus.AutoLevelInvalid, hero, detail!);
-        EffectRule? Effect(int number) => EffectRules.ReadLoaded(effects, moduleEffects, number);
+        Func<int, EffectRule?> effectRules = new LoadedEffectRules(effects, moduleEffects).Find;
         // ARC-DATA-026: prototypes from the content stack's base sources, as the original reads them.
         var prototypes = ContentPrototypes.Open(stack);
         var read = PremadeHeroReader.Read(new(prototypes.Read, effects, sources, buy), hero.BasicPrototype);
@@ -211,7 +211,7 @@ public static class AreaStartingHero
         else flag = premadeFlag;
         var definition = Definition(read.Hero, out var dropped);
         if (KitWear(prototypes.Read, definition, out detail) is not { } wear) return new(AreaHeroStatus.KitUnreadable, hero, null, null, 0, read, detail!);
-        return new(AreaHeroStatus.Ready, hero, definition, flag, dropped, read, "hero ready", experience, autoLevel, Effect, wear)
+        return new(AreaHeroStatus.Ready, hero, definition, flag, dropped, read, "hero ready", experience, autoLevel, effectRules, wear)
         {
             KitHealing = KitHealing(prototypes.Read, definition),
             KitLockpicks = KitLockpicks(prototypes.Read, definition),
