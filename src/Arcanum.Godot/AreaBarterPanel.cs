@@ -54,7 +54,7 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
     public event Action<string?>? PointerStill;
     /// <summary>ARC-DEV-339 (B54): the arrange button (art 340, IW30) of the original look was pressed and released.</summary>
     public event Action? ArrangeRequested;
-    /// <summary>ARC-UI-1924 (IW46): a stat hot spot of the original look was released over or entered (its stat lines).</summary>
+    /// <summary>ARC-UI-1924 (IW46): a stat hot spot of the original look was pressed or entered (its stat lines).</summary>
     public event Action<AreaStatRequest>? StatRequested;
     /// <summary>ARC-DEV-339: the arrange button's press (3000) and release (3001) sounds.</summary>
     public event Action<int>? SoundRequested;
