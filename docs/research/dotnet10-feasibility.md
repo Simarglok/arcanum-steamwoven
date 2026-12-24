@@ -25,7 +25,7 @@ change; SDK 8.0.425 untouched), about 650 MB. It is left there for the next slic
 
 ## Results
 
-One run each, on a Mac that other work was using: the times show the order of size, not a comparison.
+Each time is from one run, on a Mac that other work was using: the times show the order of size, not a comparison.
 
 | Step | SDK 8.0.425, `net8.0` (today) | SDK 10, `net8.0` | SDK 10, `net10.0` |
 | --- | --- | --- | --- |
@@ -44,8 +44,10 @@ One run each, on a Mac that other work was using: the times show the order of si
 | Player's client started headless for 30 s | not run | starts, launcher check passes | the same |
 | Runtime inside the exported app | not run | **8.0.34** | **10.0.16** |
 
-The exported apps ran without `DOTNET_ROOT`, on the runtime they carry; both self-tests used the corrected type. The client was
-exported with the packager's icon step but without its text fonts and interface kit. It found the installed game and loaded the menu's
+The exported apps ran without `DOTNET_ROOT`, on the runtime they carry; both self-tests used the corrected type. One more run
+of the `net8.0` app failed at `AREA options`, because it was given the settings folder of its earlier run, which held Always Run on; with a
+fresh folder it passed. The client was exported with the packager's icon step but without its text fonts and interface kit; a first
+export without that step had failed for both targets (`app-icon.png` missing). It found the installed game and loaded the menu's
 map; its main menu check did not report without a window in either column, and SDK 8 was not tried for comparison, so the menu on screen
 stays unchecked. All 27 `self-test PASS` lines of the SDK 8 source run are present in every passing SDK 10 run.
 
@@ -83,7 +85,7 @@ git, the scratch copy has none, and it fails there on SDK 8 too.
 - **The collector behaves differently.** On macOS .NET 8 counts only free pages as available memory, the reason for the server
   collector in the client's project file (#3414). Runtime 10 asks the system for its memory level instead
   (`GetAvailablePhysicalMemory` in `gcenv.unix.cpp`), so the reason may be gone; it also turns on
-  `GCDynamicAdaptationMode` by default. Neither was measured.
+  `GCDynamicAdaptationMode` by default, except where `System.GC.HeapCount` is set, as in our Mac client. Neither was measured.
 
 ## Recommendation
 
