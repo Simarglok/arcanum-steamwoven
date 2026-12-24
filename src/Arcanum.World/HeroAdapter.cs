@@ -571,7 +571,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public bool StepUnpaid => _live.StepUnpaid;
 
-    public bool ChargeReplanStep(CellCoord at, bool running) => _live.ChargeReplanStep(at, running);
+    // ARC-COMBAT-5524: the table's cell is a world tile, the live side's the chart's: unconverted, the charge wrote the hero's location one chart origin away, and a round begun inside it scanned from there.
+    public bool ChargeReplanStep(CellCoord at, bool running) => Grid is not { } grid || _live.ChargeReplanStep(Chart(grid, at), running);
     public void StartRunSegment(int count) => _live.StartRunSegment(count);
     public int RunSteps => _live.RunSteps;
 

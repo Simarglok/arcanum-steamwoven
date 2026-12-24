@@ -82,6 +82,14 @@ public sealed class HeroFastWalkTests
         }
         public bool EnteredTileWaits => Waits;
         public bool StepOpen(CellCoord from, CellCoord next) => Closed != next && Critter != next;
+        public bool Ranged, Settled = true;
+        public readonly List<AiExecutorReason> AttackEnd = [];
+        public bool AttackRanged(string target) => Ranged;
+        public void AttackEnds(string target, AiExecutorReason reason) => AttackEnd.Add(reason);
+        public AiHeroAttackTarget? AttackTarget(string target) => new(X(40));
+        public bool AttackPossible(string target) => true;
+        public CellCoord? AttackApproachTile(string target) => X(39);
+        bool IAiHeroWalkWorld.HeroSettled => Settled;
         public bool NoticesTrap(CellCoord next) => Trap == next;
         public void NextTurnDecides() => Order.Add("next decides at " + At.X);
         public void JumpTo(CellCoord before, CellCoord to) { Jumps.Add((before, to)); At = to; Order.Add("jump"); }
@@ -318,5 +326,33 @@ public sealed class HeroFastWalkTests
         Assert.AreEqual((X(18), GoalType.MoveNear), (w.At, step.Run!.Top.Goal));
         w = new World { Original = true, Points = 6 };
         Assert.IsTrue(AiExecutorRules.StepHeroWalk(run, w).Ended);
+    }
+
+    // AP5: a melee attack's walk (goal 61) approaches again after a jump, a ranged one's (goal 80) ends the attack.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AnAttacksJumpApproachesAgainOrEndsARangedAttack(bool ranged)
+    {
+        var w = new World { Original = true, Points = 60, Ranged = ranged };
+        var run = new GoalRun("pc", default, new GoalFrame(GoalType.Attack, "atk:1"));
+        var step = AiExecutorRules.StepHeroWalk(run, w);
+        Assert.AreEqual((X(18), ranged, ranged ? 1 : 0), (w.At, step.Ended, w.AttackEnd.Count));
+        if (!ranged) Assert.AreEqual(GoalType.Attack, step.Run!.Top.Goal);
+        // Steamwoven walks on to the approach in one go.
+        w = new World { Points = 60, Ranged = ranged };
+        for (step = AiExecutorRules.StepHeroWalk(run, w); !step.Ended && w.At != X(39); step = AiExecutorRules.StepHeroWalk(step.Run!, w)) { }
+        Assert.AreEqual(X(39), w.At);
+    }
+
+    [TestMethod]
+    public void AStepStillPlayedEndsBeforeTheFastWalkPlans()
+    {
+        var w = new World { Settled = false };
+        var step = AiExecutorRules.StepHeroWalk(Run(X(15)), w);
+        Assert.AreEqual((false, Start), (step.Ended, w.At));
+        w.Settled = true;
+        while (!step.Ended) step = AiExecutorRules.StepHeroWalk(step.Run!, w);
+        Assert.AreEqual(X(15), w.At);
     }
 }

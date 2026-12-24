@@ -237,6 +237,7 @@ public partial class ViewerToolsApp
                     var before = Round().ActionPoints; var view = _camera.State;
                     Require(HeroRequests.Apply(new WalkRequest(goal, false)).Outcome == HeroRequestOutcome.Done, "ARC-COMBAT-5524: the walk started");
                     var drawn = 0; var shot = false;
+                    // frames: the loop moves the test clock itself, one tenth a frame
                     for (var i = 0; i < 400 && (i < 4 || !HeroIdleForRound()); i++)
                     {
                         Frame();

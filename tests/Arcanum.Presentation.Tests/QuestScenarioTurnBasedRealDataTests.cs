@@ -395,7 +395,7 @@ public sealed class QuestScenarioTurnBasedRealDataTests
         finally { directory.Delete(recursive: true); }
     }
 
-    // ARC-COMBAT-5524 (B5): an odd last point with no fatigue to spend refuses the payment after a covered tile: the tile counts, and the turn passes once.
+    // ARC-COMBAT-5524: the last point ends the row, and the round's own completion passes the turn once.
     [TestMethod, TestCategory("RealData")]
     [DataRow(RuleMode.Steamwoven)]
     [DataRow(RuleMode.Original)]
@@ -466,5 +466,35 @@ public sealed class QuestScenarioTurnBasedRealDataTests
             Assert.AreEqual((first, points - (mode == RuleMode.Original ? 2 : 1) * TurnBasedRules.WalkStepCost), (scene.Cell, scene.Round.ActionPoints), mode.ToString());
             world.Actions.NoticedTraps.Clear();
         }
+    }
+
+    // ARC-COMBAT-5524 (B5): an odd last point with no fatigue to spend refuses the payment after a covered tile: the tile counts, the turn passes once, and the next participant's turn is played with the hero on its old tile in Original.
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void A_refused_payment_keeps_the_covered_tile_and_the_next_turn_sees_the_hero_where_the_mode_says(RuleMode mode)
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, combat) = (scene.World, scene.Combat);
+        scene.Session.SelectRules(mode);
+        world.Actions.FastTurnBased = true;
+        combat.ToggleTurnBased();
+        combat.ToggleCombatMode();
+        scene.Subturn("the hero's subturn");
+        while (scene.Round.ActionPoints > 3) Assert.IsTrue(combat.ChargeAction(TurnBasedRules.PickUpCost, "pickup") && scene.HeroTurn);
+        while (scene.Session.QueryHeroLife()!.Status.Fatigue > 1)
+            Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.ChargeCombatRun(scene.Session.Version, SessionLifeTarget.Hero).Disposition);
+        var (from, goal, turn, participants) = (scene.Cell, scene.Row(4), scene.Round.Turn, scene.Round.Participants.Count);
+        var first = RoutePlanner.Neighbor(from, RoutePlanner.Toward(from, goal));
+        var (places, charges) = (world.RoundPlaces.Count, world.Charges.Count);
+        Assert.AreEqual(HeroRequestOutcome.Done, world.PressCell(scene.WorldOf(goal)));
+        scene.Until(() => world.Charges.Count == charges + 2, 10, "the second tile's payment");
+        CollectionAssert.AreEqual(new[] { AreaHeroCharge.Paid, AreaHeroCharge.Refused }, world.Charges.Skip(charges).Select(c => c.Charge).ToArray());
+        var seen = world.RoundPlaces.Skip(places).ToArray();
+        Assert.IsTrue(seen.Length > 0 && seen.All(e => e.Hero == scene.WorldOf(mode == RuleMode.Original ? from : first)), "the hero's place when the turn passed: " + string.Join(", ", seen));
+        Assert.AreEqual((first, scene.WorldOf(first)), (scene.Cell, scene.Session.QueryActor().Cell), "the covered tile counts");
+        scene.Until(() => scene.HeroTurn && scene.Round.Turn == turn + 1, 80, "one round further");
+        Assert.AreEqual(participants, scene.Round.Participants.Count, "the next round's scan found everyone");
     }
 }

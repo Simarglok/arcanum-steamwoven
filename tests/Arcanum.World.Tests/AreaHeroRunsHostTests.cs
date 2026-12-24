@@ -91,6 +91,9 @@ public sealed class AreaHeroRunsHostTests
             return StepMs;
         }
 
+        // ARC-COMBAT-5524: a step taken at once is a step of the fake body too.
+        public bool StepAtOnce(CellCoord from, CellCoord next, bool untested, bool straight) => BeginStep(from, next, running: false) > 0;
+
         // ARC-DEV-163: Queue holds a given step until the test begins it (the body takes it at the end of the step under way).
         public bool Queue;
         public (CellCoord From, CellCoord To)? Pending;

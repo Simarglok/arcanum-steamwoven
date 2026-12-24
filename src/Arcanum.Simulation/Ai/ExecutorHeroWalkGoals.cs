@@ -94,6 +94,8 @@ public interface IAiHeroWalkWorld
     bool StepOpen(CellCoord from, CellCoord next) => true;
     /// <summary>ARC-COMBAT-5524 (0x4BBFE0, 0x4BBE40): the hero notices an unknown trap on <paramref name="next"/> before it enters the tile.</summary>
     bool NoticesTrap(CellCoord next) => false;
+    /// <summary>ARC-COMBAT-5524 (ledger AP5): the hero's attack on <paramref name="target"/> takes the ranged path, whose walk is goal 80, not 61.</summary>
+    bool AttackRanged(string target) => false;
     /// <summary>ARC-COMBAT-5524 (0x4B7690): the next participant's turn, which a failed payment started, takes its first decision now, with the hero still on its old tile.</summary>
     void NextTurnDecides() { }
     /// <summary>ARC-COMBAT-5524 (0x43E770): the jump's one relocation to <paramref name="to"/>, facing as the step from <paramref name="before"/> into it.</summary>
@@ -421,6 +423,8 @@ public static partial class AiExecutorRules
                 return new(Move.Push, Frame: new GoalFrame(GoalType.AttemptMove, goal.Target, tile) { Path = goal.Path, PathIndex = 0, RunSteps = goal.RunSteps }, Reason: AiExecutorReason.RunToTile);
             // 5: the plan.
             case 5:
+                // ARC-COMBAT-5524: a fast walk plans from where the hero stands (a retarget during a window's vault, the option switched on during a step).
+                if (world.FastWalk && !world.HeroSettled) return new(Move.Restart, Delay: HeroRoutePollMs);
                 var running = HeroRunning(state, world);
                 var plan = world.PlanWalk(tile, running, (state.Flags & GoalRunFlags.Flight) != 0);
                 switch (plan.Outcome)
@@ -552,7 +556,12 @@ public static partial class AiExecutorRules
         }
         if (!paid) world.NextTurnDecides();
         if (at != start) world.JumpTo(before, at);
-        // The node answers false: goal 5 ends its run, goal 61 goes back to goal 8, which tests the range again.
+        // The node answers false: goal 5 ends its run, goal 61 goes back to goal 8 (a melee attack's to goal 18), which tests the range again; goal 80, a ranged attack's walk, ends the run (AP5).
+        if (goal.Target is { } target && world.AttackRanged(target))
+        {
+            world.AttackEnds(target, AiExecutorReason.AttackBlocked);
+            return End(AiExecutorReason.StepBlocked);
+        }
         return BlockedWalk(goal, state, unpaid: !paid || world.Down || world.ActionPoints <= 0) with { Delay = 1 };
     }
 

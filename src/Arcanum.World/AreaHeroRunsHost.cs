@@ -974,6 +974,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public int ActionPoints => host._session.QueryCombatRound() is { Actor.IsHero: true } round ? round.ActionPoints : 0;
         public bool EnteredTileWaits => host._viewer.EnteredTileWaits;
         public bool StepOpen(CellCoord from, CellCoord next) => host._viewer.StepOpen(from, next);
+        public bool AttackRanged(string target) => host._session.QueryHeroAttack()?.RangedPath == true;
         public bool NoticesTrap(CellCoord next) => host._viewer.NoticesTrap(next);
         public void NextTurnDecides() => host._viewer.NextTurnDecides();
         public void JumpTo(CellCoord before, CellCoord to) { if (host._viewer.JumpTo(before, to)) host.Jumps++; }
