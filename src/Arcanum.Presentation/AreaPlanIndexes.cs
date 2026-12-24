@@ -27,7 +27,7 @@ public sealed class AreaPlanIndexes
     {
         ArgumentNullException.ThrowIfNull(plan);
         var upright = new AreaUprightOrder(plan.Commands, plan.Chart);
-        var flat = plan.Commands.Where(command => command.Phase < 4).ToArray();
+        var flat = SizedFilter.Kept(plan.Commands, command => command.Phase < 4);
         return new(plan.Chart, upright, new AreaVisibilityIndex(upright.BodyDestinations), flat, new AreaVisibilityIndex(flat.Select(command => command.Destination).ToArray()));
     }
 
