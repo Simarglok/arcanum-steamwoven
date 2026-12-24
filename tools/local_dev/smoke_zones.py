@@ -2,8 +2,8 @@
 triggers, and a complete run.
 
 A zone is a set of map smoke stages (and, for `crash-site`, the Crash Site smoke) that a change can break together.
-`core` holds every cheap stage, so the runner (smoke.py, ARC-DEV-391) groups it into about ten viewer processes by
-configuration. The heavy zones are the stages that cost minutes each (`walk`, `container-click`) and the three-map `census` sample and the Crash
+`core` holds every cheap stage, so the runner (smoke.py, ARC-DEV-391) groups it into 22 viewer processes by
+configuration (ARC-DEV-5513). The heavy zones are the stages that cost minutes each (`walk`, `container-click`) and the three-map `census` sample and the Crash
 Site smoke; they run only when a changed file names them. `complete` is the nightly run (`./arcanum smoke complete`, what
 `./arcanum daily` runs): the whole map batteries and the Crash Site smoke of `full`, then every stage the viewer accepts,
 so no stage goes unprotected.
