@@ -37,8 +37,8 @@ public partial class ViewerToolsApp
         foreach (var name in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             // ARC-UI-2890: "column" is the fitted column mode; "legacy" is the Original look (its pass takes no layout checks). ARC-UI-3143: the unfitted variant "column-wood" went with the generated wood.
-            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" or "sheetcycle" or "roundshadow" or "skillsigns" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
-            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy, hotkeydrag, sheetcycle, roundshadow or skillsigns");
+            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" or "sheetcycle" or "roundshadow" or "hexed" or "skillsigns" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
+            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy, hotkeydrag, sheetcycle, roundshadow, hexed or skillsigns");
             list.Add((name, options));
         }
         return list;
@@ -114,6 +114,13 @@ public partial class ViewerToolsApp
                 {
                     // ARC-UI-5666: only the pictures of the skills page's plus and minus, over the kit the run was given.
                     await CaptureSkillSignsAsync(panel, window, frames, Require);
+                    SteamwovenHud.Options = options;
+                    continue;
+                }
+                if (variant == "hexed")
+                {
+                    // ARC-UI-5389: only the pictures of the hexed items' icons, over the kit the run was given.
+                    await CaptureHexedLooksAsync(panel, window, frames, Require);
                     SteamwovenHud.Options = options;
                     continue;
                 }

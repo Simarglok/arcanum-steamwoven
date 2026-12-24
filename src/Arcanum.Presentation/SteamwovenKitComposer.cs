@@ -660,6 +660,8 @@ public static class SteamwovenKitTable
         [AreaReadingArtLayout.NextArt] = new("plate.wrtnbookrarro", 66, 78),
         // ARC-UI-5253 (#3306, small_kit.py): the hexed items' type icons (one look; the message window draws the 64 x 64 units whole, a hotkey slot their top-left 32 x 32) and the inventory window's two stat buttons
         // (idle, pressed, hover). Art 289 (Trap_Button) has a master too, but the original draws it nowhere.
+        // ARC-UI-5389: the plain hexed icon 440, of the other hexed items and of a curse's message (0x5C7094).
+        [Hud.HotkeyBarRules.HexedIcon] = new("picture.hexedicon", 228, 228),
         [Hud.HotkeyBarRules.HexedMeleeIcon] = new("plate.hexedmeleeicon", 228, 228),
         [Hud.HotkeyBarRules.HexedBowIcon] = new("plate.hexedbowicon", 228, 228),
         [Hud.HotkeyBarRules.HexedShieldIcon] = new("plate.hexedshieldicon", 228, 228),

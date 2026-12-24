@@ -1987,6 +1987,14 @@ HD on. The original's places, sounds and hit areas are kept; only the picture of
 | 1 | Open the character sheet, the skills page. Look at the round plus and minus of the four rows. | Each stands in the middle of its hole, a green dome with a bright arc and a red sign, in a brass ring that is a true circle. | open |
 | 2 | Point at a plus and at a minus, then hold one down. | Pointed at, only the sign lights up; held, the dome goes dark, the sign glows a little lower and the brass ring stays as bright as it was. | open |
 
+## ARC-UI-5389 — the plain hexed icon from the kit (2026-12-24)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With the HD interface on, hold an identified cursed (hexed) item that is neither armour nor a sword, axe, bow or other weapon with an icon of its own, whose picture is larger than a hotkey slot, and point at it in the inventory. | The message window shows the bare pentagram on parchment, whole, as the accepted redraw. | open |
+| 2 | Put the same item on a hotkey slot. | The slot shows the top-left quarter of the same picture. | open |
+| 3 | Get a curse (its message appears at the bottom). | The message has the same pentagram picture on its left. | open |
+
 ## ARC-UI-4574 — the skill group buttons in their sockets (2026-12-24)
 
 The four round buttons at the top of the sheet's Skills page (combat, thieving, social, technological) stood 0.18 to 0.25 units up and left of the middle of their black sockets; they now stand in the middle (issue #4574).
