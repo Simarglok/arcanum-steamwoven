@@ -1301,7 +1301,7 @@ No retry and no runtime setting is added to the queue. Whether and when to upgra
 
 **Seen as:** a Godot run that ends with exit `-6` and, as the last log line, `Fatal error. Invalid Program: attempted to
 call a UnmanagedCallersOnly method from managed code.`, without a managed stack trace. Three cases are known (tickets
-51039, 58208 and 140500; 2026-11-19 to 2026-12-24); the last was one signal death in about 3,800 queued window runs of
+51039, 58208 and 140500; 2026-11-19 to 2026-12-24); the last was the one crash-signal death in about 3,800 queued window runs of
 14 hours. The text is a follow-up: Godot's crash handler calls managed code on the collector's thread, which the runtime
 refuses. The cause stands above it in the macOS crash report.
 
@@ -1595,7 +1595,7 @@ on each later step, so `./arcanum run` keeps the command's output out of it by d
   hypothesis, so the issue is recorded as not reproducible.
 - **Crash report kept (ARC-DEV-2997).** When a crash signal ends a run of a Godot kind (`quick` too), the wrapper waits up
   to 15 s, after it gave its place up, for the report macOS writes, and copies it to `run-SEQ-KIND.ips` beside the log;
-  the summary names the copy, or says that none came. It is matched by process number and time, so another lane's crash
+  a line after the summary names the copy, or says that none came. It is matched by process number and time, so another lane's crash
   is never taken for this run's; a Godot started deeper than one shell below the command is not matched. The copy goes
   with its log. It holds machine details: never commit or post it. Read all its threads, not only the faulting one.
 - **Engine teardown (ARC-DEV-3304).** A cause of such a crash, found and fixed. A Godot wrapper that was garbage but

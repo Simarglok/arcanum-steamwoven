@@ -112,8 +112,26 @@ class WrapperTests(unittest.TestCase):
                                     capture_output=True, text=True, env=environment, timeout=60)
             lines = result.stdout.splitlines()
             self.assertTrue(lines[0].startswith("FAIL exit=-6 "), result.stdout + result.stderr)
-            self.assertTrue(lines[1].startswith("crash report: "), lines)
-            self.assertTrue(Path(lines[1].split("crash report: ")[1].split(" (local")[0]).is_file())
+            self.assertTrue(lines[-1].startswith("crash report: "), lines)
+            self.assertTrue(Path(lines[-1].split("crash report: ")[1].split(" (local")[0]).is_file())
+
+    def test_an_interrupt_in_the_wait_comes_after_the_result_and_stops_the_caller(self) -> None:
+        with tempfile.TemporaryDirectory() as home:
+            (Path(home) / "Library" / "Logs" / "DiagnosticReports").mkdir(parents=True)
+            caller = (f"import sys; sys.path.insert(0, {str(REPO)!r})\n"
+                      "from tools.local_dev import crash_report, run_queue\n"
+                      "def interrupted(*_, **__): raise KeyboardInterrupt\n"
+                      "crash_report.keep = interrupted\n"
+                      "run_queue.run('headless', [sys.executable, '-c', 'import os; os.kill(os.getpid(), 6)'], quiet=True)\n"
+                      "print('NEXT STEP')\n")
+            environment = {**os.environ, "HOME": home, "ARCANUM_LOCAL_HOME": str(Path(home) / "local"),
+                           run_queue.SLEEP_WATCH_ENV: "0"}
+            environment.pop("ARCANUM_QUEUE_TICKET", None)
+            result = subprocess.run([sys.executable, "-B", "-c", caller], capture_output=True, text=True,
+                                    env=environment, timeout=60)
+            self.assertIn("FAIL exit=-6 ", result.stdout, result.stderr)
+            self.assertNotIn("NEXT STEP", result.stdout)
+            self.assertIn("KeyboardInterrupt", result.stderr)
 
 
 if __name__ == "__main__":
