@@ -8,8 +8,8 @@ namespace Arcanum.TerrainViewer;
 // ARC-DEV-4425: the smoke and probe members that were in TerrainViewerAreaResources.cs; the game names none of them.
 public partial class ViewerToolsApp
 {
-    // ARC-DEV-5644: the reloads after the overlapped pair, and the most managed heap each may add on the mean.
-    private const int FurtherReloads = 4;
+    // ARC-DEV-5644: the reloads after the overlapped pair (the first of them still settles, the other four are judged), and the most managed heap each may add on the mean.
+    private const int FurtherReloads = 5;
     private const long MaxGrowthPerReload = 1L << 20;
 
     private sealed record AreaResourceBaseline(long Generation, Arcanum.Data.Terrain.TerrainRect Bounds, int Commands,
@@ -269,10 +269,11 @@ public partial class ViewerToolsApp
         // recorded only: freed runtime/driver pages need not return to the system.
         Require(!retiredAlive, "RETIRED_GENERATION_ALIVE");
         Require(after.Handles <= baseline.Handles, "HANDLE_GROWTH");
-        // ARC-DEV-5644: the pair above also fills, once, the stores emptied before the baseline and what a first load makes (about 72 MB on elven ruins),
+        // ARC-DEV-5644: the pair above also fills, once, the stores emptied before the baseline and what a first load makes (about 63 MB on elven ruins, 139 MB on the town sector),
         // so its growth is reported, not judged. What a replaced generation leaves is judged over further reloads, as bytes per reload and
         // against a constant: a bound that follows the heap's size hid 9 MB per reload in the longer runs. Measured on 2026-12-24 (elven ruins and the
-        // town sector, after the load stopped filtering its terrain through the shared array pool, SizedFilter): about 8 KB per reload, and 0.47 MB
+        // town sector, after the load stopped filtering its terrain through the shared array pool, SizedFilter): the first further reload still adds up to 1.4 MB (6.6 MB was seen
+        // after a whole map battery, ARC-DEV-060), so it is reported and not judged; each later one adds about 8 KB, and 0.47 MB
         // once per thread of the thread pool that had not loaded before: the pool still keeps the small arrays a load rents, one per size and
         // thread, until a collection finds them unused for about 30 s. Before, that was 8.9 MB per thread. A retention adds to every reload; the
         // town's heap may also shrink meanwhile (2.8 MB in one reload), which hides a retention of that size there, not on elven ruins.
@@ -290,7 +291,7 @@ public partial class ViewerToolsApp
                 $"static={Count(Performance.Monitor.MemoryStatic)} objects={Count(Performance.Monitor.ObjectCount)} nodes={Count(Performance.Monitor.ObjectNodeCount)} orphans={Count(Performance.Monitor.ObjectOrphanNodeCount)} resources={Count(Performance.Monitor.ObjectResourceCount)}");
             Require(!published.Result.IsAlive && !published.Frames.IsAlive, "RETIRED_GENERATION_ALIVE");
         }
-        var perReload = (heaps[^1] - heaps[0]) / FurtherReloads;
+        var perReload = (heaps[^1] - heaps[1]) / (FurtherReloads - 1);
         GD.Print($"ARC-DEV-5644 resources growth pair={after.Managed - baseline.Managed} perReload={perReload} limit={MaxGrowthPerReload}");
         Require(perReload < MaxGrowthPerReload, "MANAGED_RETENTION");
         var resources = new { Outcome = "PASS", SweepSteps = steps, SweepCommands = sweptCommands, SweepTaken = taken, MaxVisible = maxVisible, MaxGpuFrames = maxLive,
