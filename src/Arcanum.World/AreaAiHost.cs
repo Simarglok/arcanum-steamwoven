@@ -2309,7 +2309,6 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// ARC-RENDER-5552 (0x426A80, ledger WO11): the move away of a critter off its tile's centre under Original. When the first step is not along the facing, the step opposite the facing is put before the path, whose
     /// directions follow from there without the last one; that step is not tested here, a blocked one ends the run at its start. A first step along the facing leaves the plain path in both rule modes (ledger WO12).
     /// </summary>
-    [OriginalFunction(0x426A80, OriginalFunctionScope.Partial)]
     private static AiPath StepsBack(AiPath path, CellCoord from, NeighborDirection facing)
     {
         if (path.Steps.IsDefaultOrEmpty || path.Steps[0] == RoutePlanner.Neighbor(from, facing)) return path;
