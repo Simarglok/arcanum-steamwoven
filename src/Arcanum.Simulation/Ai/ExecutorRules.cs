@@ -443,6 +443,8 @@ public static partial class AiExecutorRules
                     frames[^1] = frames[^1] with { Node = 1 };
                     break;
                 case Move.Replace:
+                    // ARC-RENDER-5384 (0x423560): the replaced goal's end node runs, but for the swap of the attack goals; only its write of the pixel offsets is modelled.
+                    if (top.Goal is not (GoalType.Attack or GoalType.AttemptAttack) && CentresAtEnd(top.Goal)) world.CentreOnTile(run.Owner);
                     frames[^1] = t.Frame!;
                     break;
                 case Move.Restart:
@@ -797,7 +799,7 @@ public static partial class AiExecutorRules
     {
         if (goal.Tile is not { } tile || world.Tile(owner) is not { } at) return End(AiExecutorReason.ObjectGone);
         if (at == tile) return new(Move.Pop, Reason: AiExecutorReason.RunToTile);
-        var request = new AiPathRequest(AiPathKind.ToTile, null, tile, 0, false, Running(world, owner, flags)) { Scripted = (goal.Flags & GoalFrameFlags.ScriptWalk) != 0 };
+        var request = new AiPathRequest(AiPathKind.ToTile, null, tile, 0, false, Running(world, owner, flags)) { Scripted = (goal.Flags & GoalFrameFlags.ScriptWalk) != 0, FacingFirst = goal.Goal is GoalType.RunToTile or GoalType.PleaseMove };
         var path = Plan(world, owner, request);
         // ARC-SCRIPT-4159, ARC-WORLD-4161 (0x427730): a walk to a held tile goes up to it, whoever started it. Only goals 7 and 55 plan twice; a run of goal 4 a script retargeted keeps its own planner.
         if (path is null && goal.Goal is GoalType.MoveNearTile or GoalType.RunNearTile) path = Plan(world, owner, request with { StopsShort = true });
