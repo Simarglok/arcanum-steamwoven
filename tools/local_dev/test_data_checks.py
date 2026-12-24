@@ -8,8 +8,9 @@ import re
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from tools.local_dev import data_checks, run_queue, smoke
+from tools.local_dev import data_checks, launch, run_queue, smoke
 
 TRX = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"
 RED = data_checks.Known("DeadEndsRealDataTests.M", re.compile("two cells"), "ARC-WORLD-5416", "2026-12-23")
@@ -73,14 +74,49 @@ class SelectionTests(unittest.TestCase):
                          "FullyQualifiedName~Arcanum.Presentation.Tests.A.|FullyQualifiedName~Arcanum.Presentation.Tests.B.")
 
     def test_the_callers_switches_are_dropped_and_the_data_is_named(self) -> None:
-        command = data_checks.command(Path("/game"), Path("/out"), [["A"]], {"ARC_PINS_WRITE": "1", "HOME": "/h"})
+        command = data_checks.command(Path("/game"), Path("/out"), [[data_checks.Job("P", ("A",), "F")]], {"ARC_PINS_WRITE": "1", "HOME": "/h"})
         self.assertEqual(command[:4], ["/usr/bin/env", "-u", "ARC_PINS_WRITE", "DAT_ROOT=/game"])
         self.assertNotIn("HOME", command)
+        self.assertIn("ARC_AREA_RESOURCE2=/game/arcanum2.dat", command)
+        self.assertEqual(command[-1], "1 P F")
 
     def test_the_target_is_in_the_parser(self) -> None:
         parser = argparse.ArgumentParser()
         smoke.configure(parser)
         self.assertEqual(parser.parse_args(["data-checks"]).target, "data-checks")
+
+
+class AreaTests(unittest.TestCase):
+    """ARC-DEV-5620: the tests of the ARC_AREA_* inputs."""
+    def test_the_inputs_are_the_launchers_roles(self) -> None:
+        self.assertEqual(set(data_checks.AREA_INPUTS), set(launch.GAME_ROLES), "a new launcher input gets its variable")
+        values, _ = data_checks.area_environment(Path("/game"))
+        self.assertEqual((values["ARC_AREA_RESOURCE1"], values["ARC_AREA_RESOURCE2"]), ("/game/arcanum1.dat", "/game/arcanum2.dat"))
+
+    def test_every_area_input_a_test_reads_is_set_or_named_as_missing(self) -> None:
+        # The stage list is the smoke's own variable, no input.
+        known = {*data_checks.AREA_INPUTS.values(), data_checks.AREA_SWITCH, smoke.STAGES_ENV}
+        for path in (data_checks.REPO / "tests").glob("Arcanum.*.Tests/**/*.cs"):
+            if "obj" in path.parts:
+                continue
+            for name in set(re.findall(r'"(ARC_(?:AREA|CAVE)_\w+)"', path.read_text(encoding="utf-8-sig"))) - known:
+                self.assertTrue(any(name in reason for reason in data_checks.NO_INPUT.values()), f"{path.name} reads {name}, which no run sets")
+
+    def test_the_classes_join_by_the_variable_they_read(self) -> None:
+        jobs = {job.project: job for job in data_checks.area_jobs()}
+        self.assertEqual(set(jobs), {f"tests/Arcanum.{name}.Tests" for name in ("Data", "Presentation", "Session", "World")})
+        self.assertIn("VirgilFollowOriginalTests", jobs["tests/Arcanum.World.Tests"].classes)
+        for job in jobs.values():
+            self.assertNotRegex(job.filter, r"\s", "the script splits a line at its spaces")
+        for test in data_checks.NO_INPUT:
+            name, method = test.split(".")
+            source = next((data_checks.REPO / "tests").glob(f"Arcanum.*.Tests/**/{name}.cs")).read_text(encoding="utf-8-sig")
+            self.assertRegex(source, rf"\b{method}\(")
+
+    def test_the_command_can_run_them_alone(self) -> None:
+        with patch.object(data_checks, "execute", return_value=0) as execute:
+            data_checks.main(["--area"])
+        execute.assert_called_once_with(area_only=True)
 
 
 class ScriptTests(unittest.TestCase):
@@ -89,10 +125,10 @@ class ScriptTests(unittest.TestCase):
             fake = Path(folder) / "dotnet"
             fake.write_text('#!/bin/sh\ncase "$*" in *Broken*) echo red; exit 1;; esac\necho "$1"\n')
             fake.chmod(0o755)
-            done = subprocess.run(["/bin/sh", "-c", data_checks.RUN, "x", str(fake), folder, "Good", "Broken"], capture_output=True, text=True)
+            done = subprocess.run(["/bin/sh", "-c", data_checks.RUN, "x", str(fake), folder, "1 P Good\n2 P Broken", "3 Q Good"], capture_output=True, text=True)
             self.assertEqual(done.returncode, 1)
             self.assertIn("red", done.stdout)
-            self.assertEqual([data_checks.part_exit(Path(folder) / f"part{n}.exit") for n in (1, 2, 3)], ["0", "1", "none"])
+            self.assertEqual([data_checks.part_exit(Path(folder) / f"part{n}.exit") for n in (1, 2, 3, 4)], ["0", "1", "0", "none"])
 
     def test_a_killed_build_or_test_process_ends_the_script_with_its_signal_after_every_part(self) -> None:
         for killed, wanted in (("build", 137), ("Broken", 137)):
@@ -100,7 +136,7 @@ class ScriptTests(unittest.TestCase):
                 fake = Path(folder) / "dotnet"
                 fake.write_text(f'#!/bin/sh\ncase "$*" in *{killed}*) kill -9 $$;; *Red*) sleep 0.2; exit 1;; esac\n')
                 fake.chmod(0o755)
-                done = subprocess.run(["/bin/sh", "-c", data_checks.RUN, "x", str(fake), folder, "Broken", "Red"], capture_output=True, text=True)
+                done = subprocess.run(["/bin/sh", "-c", data_checks.RUN, "x", str(fake), folder, "1 P Broken", "2 P Red"], capture_output=True, text=True)
                 self.assertEqual(done.returncode, wanted)
                 if killed == "Broken":
                     self.assertEqual([data_checks.part_exit(Path(folder) / f"part{n}.exit") for n in (1, 2)], ["137", "1"])
@@ -108,7 +144,8 @@ class ScriptTests(unittest.TestCase):
 
 class VerdictTests(unittest.TestCase):
     def go(self, change: dict[str, tuple[str, str]] | None = None, *, known=(), is_open=lambda number: True, drop: str = "",
-           error: str = "", code: int | None = None, ends: str | None = None, game: bool = True) -> tuple[int, str]:
+           error: str = "", code: int | None = None, ends: str | None = None, game: bool = True,
+           area: bool = False, lacks: str = "") -> tuple[int, str]:
         """Runs `execute` over fake result files: every class passes but the ones `change` names."""
         change = change or {}
         said: list[str] = []
@@ -117,10 +154,11 @@ class VerdictTests(unittest.TestCase):
             self.assertEqual(kind, "dotnet")
             at = command.index(data_checks.STEP)
             out = Path(command[at + 2])
-            for number, text in enumerate(command[at + 3:], 1):
-                names = [name for name in re.findall(r"Tests\.(\w+)\.", text) if name != drop]
+            for line in "\n".join(command[at + 3:]).split("\n"):
+                number, _, text = line.split(" ")
+                names = [name for name in re.findall(r"FullyQualifiedName~[\w.]*?\.?(\w+)\.(?=[|)]|$)", text) if name != drop]
                 rows = [(name, *change.get(name, ("Passed", ""))) for name in names]
-                (out / f"part{number}.trx").write_text(trx(rows, error if number == 1 else ""))
+                (out / f"part{number}.trx").write_text(trx(rows, error if number == "1" else ""))
                 red = any(outcome == "Failed" for _, outcome, _ in rows)
                 if ends != "":
                     (out / f"part{number}.exit").write_text(ends or str(code if code is not None else int(red)))
@@ -128,15 +166,18 @@ class VerdictTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder:
             if game:
-                (Path(folder) / "modules").mkdir()
-                (Path(folder) / "modules" / "Arcanum.dat").write_text("")
-            result = data_checks.execute(runner, said.append, {"DAT_ROOT": folder}, is_open, known)
+                for role, (relative, *_) in launch.GAME_ROLES.items():
+                    if role != lacks:
+                        path = Path(folder) / relative
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.mkdir(exist_ok=True) if role in ("prototypes", "gameRoot") else path.write_text("")
+            result = data_checks.execute(runner, said.append, {"DAT_ROOT": folder}, is_open, known, area)
         return result, "\n".join(said)
 
     def test_green_classes_pass(self) -> None:
         code, text = self.go()
         self.assertEqual(code, data_checks.PASS, text)
-        self.assertIn("0 known, 0 findings", text)
+        self.assertIn("0 known, 0 skipped, 0 findings", text)
 
     def test_no_installed_game_is_not_a_pass_and_starts_nothing(self) -> None:
         code, text = self.go(game=False)
@@ -193,6 +234,21 @@ class VerdictTests(unittest.TestCase):
                 code, text = self.go(**options)
                 self.assertEqual(code, data_checks.FAIL, text)
                 self.assertIn(part, text)
+
+    def test_a_test_without_an_input_is_counted_and_named(self) -> None:
+        with patch.object(data_checks, "NO_INPUT", {"AreaOriginalTests.M": "a private manifest"}):
+            code, text = self.go({"AreaOriginalTests": ("NotExecuted", "required")}, area=True)
+        self.assertEqual(code, data_checks.PASS, text)
+        self.assertIn("SKIPPED AreaOriginalTests.M: needs a private manifest", text)
+        self.assertIn("1 skipped, 0 findings", text)
+        code, text = self.go({"VirgilFollowOriginalTests": ("NotExecuted", "ARC_AREA_ORIGINAL")}, area=True)
+        self.assertEqual(code, data_checks.FAIL)
+        self.assertIn("FINDING VirgilFollowOriginalTests.M: not checked (NotExecuted): ARC_AREA_ORIGINAL", text)
+
+    def test_an_input_the_installation_lacks_is_a_finding(self) -> None:
+        code, text = self.go(area=True, lacks="caveMobile")
+        self.assertEqual(code, data_checks.FAIL)
+        self.assertIn("FINDING the installed game has no ARC_CAVE_MOBILE", text)
 
     def test_a_cut_off_run_keeps_its_exit(self) -> None:
         for code, shown in ((run_queue.TIMEOUT_EXIT, run_queue.TIMEOUT_EXIT), (143, 143), (-9, 137), (125, 125)):
