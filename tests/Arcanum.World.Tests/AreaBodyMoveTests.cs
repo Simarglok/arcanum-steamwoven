@@ -229,8 +229,8 @@ public sealed class AreaBodyMoveTests
         var body = AreaCompositionFixture.Body(0);
         Assert.IsNull(movers.StandOf("npc", 0), "never moved");
         var home = Arcanum.Data.Terrain.TerrainGeometry.Project(5, 5);
-        movers.Step("npc", body.Key, new(5, 5), new(5 + dx, 5 + dy), 1000, 500, mapOffset: MapOffset);
-        for (var now = 1000L; now <= 1500; now += 25)
+        var ends = 1000 + movers.Step("npc", body.Key, new(5, 5), new(5 + dx, 5 + dy), 1000, 500, mapOffset: MapOffset);
+        for (var now = 1000L; now <= ends; now += 25)
         {
             var command = Shifted(movers, now, out var shift);
             var stand = movers.StandOf("npc", now)!.Value;
@@ -238,8 +238,8 @@ public sealed class AreaBodyMoveTests
             var tile = Arcanum.Data.Terrain.TerrainGeometry.Project((int)stand.CellX, (int)stand.CellY);
             Assert.AreEqual((home.X + MapOffset.X + shift.X, home.Y + MapOffset.Y + shift.Y), (tile.X + stand.OffsetX, tile.Y + stand.OffsetY), $"the body's anchor at {now}");
         }
-        movers.Settle(1500);
-        Assert.AreEqual((5L + dx, 5L + dy, 0, 0), movers.StandOf("npc", 1500), "the walk is over: the tile's centre");
+        movers.Settle(ends);
+        Assert.AreEqual((5L + dx, 5L + dy, 0, 0), movers.StandOf("npc", ends), "the walk is over: the tile's centre");
     }
 
     [TestMethod]
@@ -250,18 +250,21 @@ public sealed class AreaBodyMoveTests
         movers.Step("npc", key, new(5, 5), new(6, 5), 1000, 500, mapOffset: MapOffset);
         Shifted(movers, 1000, out var shift);
         Assert.AreEqual((0, 0), shift, "no jump at the first step");
-        movers.Settle(1500, _ => true);
-        Shifted(movers, 1500, out shift);
-        Assert.AreEqual((-40, 20), shift, "between two steps of the walk the offset stays");
-        movers.Step("npc", key, new(5, 5), new(7, 5), 1500, 500, mapOffset: MapOffset);
-        Shifted(movers, 2000, out shift);
-        Assert.AreEqual((-80, 40), shift, "the same direction keeps it");
-        movers.Settle(2000, _ => true);
+        // ARC-RENDER-5384 (WO8): down-left past both centre lines: 5 pixels more down (a quarter of the step), so 10 more to the left: (8, -5) becomes (-2, 0).
+        movers.Settle(1624, _ => true);
+        Assert.IsNotNull(movers.Of("npc")!.From, "the step is a quarter longer");
+        movers.Settle(1625, _ => true);
+        Shifted(movers, 1625, out shift);
+        Assert.AreEqual((-50, 25), shift, "between two steps of the walk what is left of the offset stays");
+        Assert.AreEqual(500, movers.Step("npc", key, new(5, 5), new(7, 5), 1625, 500, mapOffset: MapOffset), "the next step is a whole one");
+        Shifted(movers, 2125, out shift);
+        Assert.AreEqual((-90, 45), shift, "the same direction keeps it");
+        CollectionAssert.AreEqual(Array.Empty<string>(), movers.Settle(2125, _ => true).ToArray());
         var version = movers.Version;
-        movers.Settle(2010, _ => true);
+        movers.Settle(2130, _ => true);
         Assert.AreEqual(version, movers.Version, "a waiting walk changes nothing");
-        movers.Settle(2020, _ => false);
-        var ended = Shifted(movers, 2020, out shift);
+        CollectionAssert.AreEqual(new[] { "npc" }, movers.Settle(2140, _ => false).ToArray());
+        var ended = Shifted(movers, 2140, out shift);
         Assert.AreEqual((-80 - MapOffset.X, 40 - MapOffset.Y), shift, "the walk's end puts it on the tile's centre");
         Assert.AreEqual((-MapOffset.X, -MapOffset.Y), (ended.StepOffsetX, ended.StepOffsetY), "so the light's anchor (visual offset plus step offset) is the centre too");
         Assert.AreEqual(AreaScenePlan.SameCellRanks(0, 0), (ended.FirstRank, ended.SecondRank));
@@ -287,11 +290,11 @@ public sealed class AreaBodyMoveTests
         var movers = new AreaAiMovers();
         var key = AreaCompositionFixture.Body(0).Key;
         movers.Step("npc", key, new(5, 5), new(6, 5), 1000, 500, mapOffset: MapOffset);
-        movers.Settle(1500);
-        movers.Step("npc", key, new(5, 5), new(5, 5), 1500, 500, mapOffset: MapOffset);
-        movers.Settle(2000);
+        movers.Settle(1700);
+        movers.Step("npc", key, new(5, 5), new(5, 5), 1700, 500, mapOffset: MapOffset);
+        movers.Settle(2200);
         Assert.IsTrue(movers.IsMoved("npc"), "its T0 body is not where it stands");
-        Shifted(movers, 2000, out var shift);
+        Shifted(movers, 2200, out var shift);
         Assert.AreEqual((-MapOffset.X, -MapOffset.Y), shift);
     }
 
@@ -315,6 +318,47 @@ public sealed class AreaBodyMoveTests
         movers.Step("npc", key, new(5, 5), new(6, 5), 1000, 500, mapOffset: MapOffset);
         movers.Face("npc", key, new(5, 5), new(6, 6), MapOffset);
         Assert.AreEqual((0, 0), movers.Of("npc")!.Rest, "a turn that cuts a walk ends it");
+    }
+
+    // ARC-RENDER-5384 (0x42EF60, ledger WO8): where a step that begins off the tile's centre ends, for the eight screen directions.
+    [TestMethod]
+    [DataRow(-1, -1, 6, 10, 1.25, 6, 0)] // up: y alone
+    [DataRow(-1, -1, 6, -10, 0.75, 6, 0)]
+    [DataRow(1, 1, 6, 10, 0.75, 6, 0)] // down
+    [DataRow(-1, 1, 20, 7, 0.75, 0, 7)] // right: x alone
+    [DataRow(1, -1, 20, 7, 1.25, 0, 7)] // left
+    [DataRow(1, 0, -10, 0, 1.0, -10, 0)] // down-left: ahead on one axis only, the other decides
+    [DataRow(1, 0, -10, 5, 0.75, 0, 0)] // ahead on both by the same share
+    [DataRow(1, 0, 0, -5, 1.25, -10, 0)]
+    [DataRow(0, 1, 0, -5, 1.25, 10, 0)] // down-right
+    [DataRow(-1, 0, 0, 5, 1.25, 10, 0)] // up-right
+    [DataRow(0, -1, 0, 5, 1.25, -10, 0)] // up-left
+    public void AStepEndsWhereTheAnchorPassesTheCentreAlongTheWalk(int du, int dv, int x, int y, double share, int leftX, int leftY)
+    {
+        var end = AreaAiMover.StepEnd((x, y), new(5, 5), new(5 + du, 5 + dv));
+        Assert.AreEqual(share, end.Share, 1e-9);
+        Assert.AreEqual((leftX, leftY), end.Left);
+        Assert.AreEqual((1d, (0, 0)), AreaAiMover.StepEnd((0, 0), new(5, 5), new(5 + du, 5 + dv)));
+    }
+
+    [TestMethod]
+    public void APushKeepsTheOffsetAndACentringDropsItWhereTheNpcStands()
+    {
+        var movers = new AreaAiMovers();
+        var key = AreaCompositionFixture.Body(0).Key;
+        Assert.IsFalse(movers.Centre("npc", key, new(5, 5), NeighborDirection.YPlus, (0, 0)), "nothing to drop");
+        Assert.IsNull(movers.Of("npc"));
+        Assert.AreEqual(35, movers.Step("npc", key, new(5, 5), new(6, 5), 1000, 35, keepFacing: true, mapOffset: MapOffset));
+        movers.Settle(1035);
+        Assert.AreEqual(MapOffset, movers.Of("npc")!.Rest, "a push keeps it (WO9)");
+        Assert.IsTrue(movers.Centre("npc", key, new(5, 5), NeighborDirection.YPlus, MapOffset));
+        Assert.IsFalse(movers.Centre("npc", key, new(5, 5), NeighborDirection.YPlus, MapOffset), "once");
+        Shifted(movers, 1035, out var shift);
+        Assert.AreEqual((-40 - MapOffset.X, 20 - MapOffset.Y), shift);
+        movers.Clear();
+        Assert.IsTrue(movers.Centre("npc", key, new(5, 5), NeighborDirection.YPlus, MapOffset), "an NPC that never moved");
+        Assert.AreEqual((new CellCoord(5, 5), NeighborDirection.YPlus, (0, 0)), (movers.Of("npc")!.Cell, movers.Of("npc")!.Facing, movers.Of("npc")!.Rest));
+        Assert.IsTrue(movers.IsMoved("npc"));
     }
 
     [TestMethod]
@@ -475,7 +519,7 @@ public sealed class AreaBodyMoveTests
         Assert.IsNull(play.Frame(play.EndMs));
     }
 
-    private static AreaVisualRecord Visual(AreaEntryIdentity entry) =>
+    internal static AreaVisualRecord Visual(AreaEntryIdentity entry) =>
         AreaCombatTests.Visual(AreaCombatTests.Body(), entry, width: 6, height: 2, hotX: 2, hotY: 1);
 
     // ARC-RENDER-3414: the loads of one owner share an open archive; a changed file is opened again, and the results are those of a
@@ -525,7 +569,7 @@ public sealed class AreaBodyMoveTests
         });
     }
 
-    private static void WithArchive(IReadOnlyList<(string Name, byte[] Payload)> entries, Action<string, Func<int, AreaEntryIdentity>> test)
+    internal static void WithArchive(IReadOnlyList<(string Name, byte[] Payload)> entries, Action<string, Func<int, AreaEntryIdentity>> test)
     {
         var path = Path.Combine(Path.GetTempPath(), $"arc-world-111-{Guid.NewGuid():N}.dat");
         try
@@ -545,7 +589,7 @@ public sealed class AreaBodyMoveTests
 
     // A minimal 8-bit ART: `groups` (8, or 1 with the one-rotation flag) groups of `frames` width×height frames with hotspot
     // (hotX, height − 1), palette 0 white.
-    internal static byte[] Art(int frames, int fps, int width, int hotX, int groups = 8, int action = 0)
+    internal static byte[] Art(int frames, int fps, int width, int hotX, int groups = 8, int action = 0, Func<int, (int X, int Y)>? offset = null)
     {
         const int headerBytes = 132, paletteBytes = 1024, frameHeaderBytes = 28, height = 2;
         var total = groups * frames; var size = width * height;
@@ -567,6 +611,9 @@ public sealed class AreaBodyMoveTests
             BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(frame + 8), size);
             BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(frame + 12), hotX);
             BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(frame + 16), height - 1);
+            var (offsetX, offsetY) = offset?.Invoke(index / frames) ?? (0, 0);
+            BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(frame + 20), offsetX);
+            BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(frame + 24), offsetY);
             bytes.AsSpan(payload + index * size, size).Fill(1);
         }
         return bytes;

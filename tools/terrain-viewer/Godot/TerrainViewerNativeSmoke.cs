@@ -163,8 +163,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("body-styles") == true) await RunAreaBodyStylesStageAsync();
                         // ARC-DEV-371 (E1-c3): only when named, the installed tile script 1629 creates critters next to the hero (--hero, a map window with the inventory): flagged, hosted by the AI host, notified, destroyed.
                         if (only?.Contains("script-critters") == true) await RunAreaScriptCrittersStageAsync();
-                        // ARC-WORLD-1159 (E2-c): only when named, the world journey's random encounters on the start map (--hero, the wilderness sector): a forced roll makes critters on the ring spots, closes an open rest window and an open world map (which then refuses to open for 4 s), and ends a journey in a landing where the marker stood.
-                        if (only?.Contains("encounters") == true) await RunAreaEncountersSmokeAsync();
                         // ARC-DEV-352 (E1-b): only when named, Fireflash's flash on an empty tile and none on an occupied one; Wall of Fire's pieces, their burn and their END (--hero, a map window).
                         if (only?.Contains("summon-flash") == true) await RunAreaSummonSmokeAsync(SummonFlashSpell);
                         if (only?.Contains("summon-wall") == true) await RunAreaSummonSmokeAsync(SummonWallSpell);
@@ -174,6 +172,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("companion-click") == true) await RunAreaCompanionClickSmokeAsync(result);
                         // ARC-UI-3364: only when named, the follower arrows of the NPC sheet with joined speakers (town sector, --hero).
                         if (only?.Contains("sheet-cycle") == true) await RunAreaSheetCycleSmokeAsync();
+                        // ARC-UI-4560: only when named, the hero sheet's three tabs in the kit's look, idle, hovered and pressed, over a synthetic kit (--hero).
+                        if (only?.Contains("sheet-tabs") == true) await RunAreaSheetTabsSmokeAsync();
                         // ARC-WORLD-115: only when named, a joined speaker fights beside the hero (AI on, start map, --hero).
                         if (only?.Contains("ai-follower") == true) await RunAreaAiFollowerSmokeAsync(result);
                         // ARC-DEV-203 (B46, SM19): only when named, the fire of an animated scenery is drawn over its background.
@@ -216,6 +216,8 @@ public partial class ViewerToolsApp
                         if (Stage("report")) { await RunAreaBugReportSmokeAsync(); await RunAreaOwnerQaSmokeAsync(); await RunAreaPerfOverlaySmokeAsync(); await RunAreaQuitSmokeAsync(); }
                         // ARC-WORLD-2792: only when named, the roof covers an AI-walked NPC by the tile it stands on now (main map, --sector 1450,1323).
                         if (only?.Contains("npc-roof") == true) await RunAreaNpcRoofSmokeAsync();
+                        // ARC-WORLD-1159 (E2-c): last of this block (ARC-DEV-5513: it ends with the hero landed elsewhere), only when named, the world journey's random encounters on the start map (--hero, the wilderness sector): a forced roll makes critters on the ring spots, closes an open rest window and an open world map (which then refuses to open for 4 s), and ends a journey in a landing where the marker stood.
+                        if (only?.Contains("encounters") == true) await RunAreaEncountersSmokeAsync();
                     }
                 }
                 else await RunAreaSmokeAsync(result);
@@ -232,7 +234,7 @@ public partial class ViewerToolsApp
                 // ARC-RENDER-024: last on a window map, as the window it ends on holds no exit to use afterwards.
                 if (_readyMapName is not null && Stage("stream")) await RunAreaMapStreamSmokeAsync();
                 // ARC-COMBAT-024: only when named, a window published while the hero is dead (last: the hero stays dead).
-                if (_readyMapName is not null && only?.Contains("dead-window") == true) await RunAreaDeadHeroWindowSmokeAsync();
+                if (_readyMapName is not null && only?.Contains("dead-window") == true) { await ReturnToSmokeBaselineWindowAsync("dead-window"); await RunAreaDeadHeroWindowSmokeAsync(); }
                 // ARC-WORLD-042: only when named, a long walk across the main map by its window route.
                 if (_readyMapName is not null && only?.Contains("walk") == true) await RunAreaMapWalkSmokeAsync();
                 // ARC-RENDER-1170: only when named (with --hero, and ffmpeg installed), the movie player on two generated test movies: the screen, the frozen clocks, the key skip, the failures that must not hang.
@@ -244,18 +246,18 @@ public partial class ViewerToolsApp
                 // ARC-UI-048: after the stream, as the landing loads the start map around another place.
                 if (_readyMapName is not null && Stage("worldmap")) { await RunAreaWorldMapSmokeAsync(); await RunAreaPortalCombatSmokeAsync(); }
                 // ARC-DEV-050: only when named (with --debug-mode), the debug teleport from this map to a far area.
-                if (_readyMapName is not null && only?.Contains("debug-travel") == true) await RunAreaDebugTravelSmokeAsync();
+                if (_readyMapName is not null && only?.Contains("debug-travel") == true) { await ReturnToSmokeBaselineWindowAsync("debug-travel"); await RunAreaDebugTravelSmokeAsync(); }
                 // ARC-DEV-170 (B05): only when named (with --debug-mode and --hero), a joined speaker, the window moved to a far area and a quick load there (SM01).
-                if (_readyMapName is not null && only?.Contains("follower-far") == true) await RunAreaFollowerFarSmokeAsync();
+                if (_readyMapName is not null && only?.Contains("follower-far") == true) { await ReturnToSmokeBaselineWindowAsync("follower-far"); await RunAreaFollowerFarSmokeAsync(); }
                 // ARC-MAGIC-1147 (MT16, TP6-TP9): only when named (with --hero), the same companion carried by a Teleportation cast's pick on the world map.
-                if (_readyMapName is not null && only?.Contains("teleport-follow") == true) await RunAreaFollowerFarSmokeAsync(viaSpell: true);
+                if (_readyMapName is not null && only?.Contains("teleport-follow") == true) { await ReturnToSmokeBaselineWindowAsync("teleport-follow"); await RunAreaFollowerFarSmokeAsync(viaSpell: true); }
                 // ARC-WORLD-2261 (TT20): only when named (with --hero, the town), the hero's teleport from a deferred call, with a conversation open and without: queued as a script transfer, applied at the next frame.
-                if (_readyMapName is not null && only?.Contains("talk-teleport") == true) await RunAreaTalkTeleportSmokeAsync();
+                if (_readyMapName is not null && only?.Contains("talk-teleport") == true) { await ReturnToSmokeBaselineWindowAsync("talk-teleport"); await RunAreaTalkTeleportSmokeAsync(); }
                 // ARC-SCRIPT-4144: only when named (with --hero, the town), the first talk with the doctor ends with his walk to the bank.
                 // ARC-DEV-305 (B01, B36): only when named (with --debug-mode and --hero), what the hero took and made survives the window move and a quick load (SM02).
-                if (_readyMapName is not null && only?.Contains("inv-carry") == true) await RunAreaInvCarrySmokeAsync();
+                if (_readyMapName is not null && only?.Contains("inv-carry") == true) { await ReturnToSmokeBaselineWindowAsync("inv-carry"); await RunAreaInvCarrySmokeAsync(); }
                 // ARC-WORLD-3122: only when named (with --hero, a main-map window with an exit), the items the hero took stay hidden and unpickable after a map exit and the exit back.
-                if (_readyMapName is not null && only?.Contains("take-return") == true) await RunAreaTakeReturnSmokeAsync();
+                if (_readyMapName is not null && only?.Contains("take-return") == true) { await ReturnToSmokeBaselineWindowAsync("take-return"); await RunAreaTakeReturnSmokeAsync(); }
                 // ARC-RENDER-027: only when named, every map of the catalogue in turn (last: it leaves the last map shown).
                 if (only?.Contains("census") == true) await RunAreaMapCensusAsync();
                 stageClock.Finish();

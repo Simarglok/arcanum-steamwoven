@@ -112,6 +112,7 @@ history held about 500 runs of such copies of one template).
     ./arcanum smoke pr --zones core,walk,...   # named zones: core, walk, container-click, crash-site, census, complete
     ./arcanum smoke full                       # the full map smoke chain (the batteries)
     ./arcanum smoke complete                   # the nightly run: the chain, then every stage
+    ./arcanum smoke pr --one-at-a-time ...     # no second step beside the first (ARC-DEV-5512)
     # pr and complete also take --retry / --no-retry (default: off for pr, on for complete)
     ./arcanum smoke map NAME [--stages S,...] [--hero H] [--sector X,Y] [--main-menu] [--env NAME=VALUE] [--all]
     ./arcanum smoke crash-site [--hero H] [--env NAME=VALUE]   # the Crash Site smoke alone
@@ -314,7 +315,7 @@ history held about 500 runs of such copies of one template).
   given, and says so (`SMOKE hero human-male (auto): ...`); with
   `--main-menu` (no hero) it is refused. A menu stage (`menu`, `scene`, `options`, `bar`, `death`, `perf-menu`) needs no
   `--main-menu`: it gets its own menu process. The stages the viewer runs only without `map` (`barter`, `menu`, `scene`, `options`, `plants`, `bar`,
-  `life`, `floaters`, `death`, `ai`, `guard-witness`, `ai-turn-based`, `ai-follower`, `premade`, `hd-text`, `scenery-use`, `door-talk`, `pickpocket`, `loot-worn`, `inv-arrange`, `loot-room`, `wreck`, `altar`, `npc-roof`, `npc-tile`, `npc-wander`, `tile-ghost`, `container-click`, `fire-order`, `indoor-fade`, `npc-shot`, `npc-throw`, `critter-fall`, `companion-click`, `sheet-cycle`, `fidget`, `please-move`, `walked-offset`, `placement-census`, `hold-hero`, `movement`, `sleep`, `bed`, `bed-blow`, `created-scenery`, `object-art`, `worn-light`, `critter-light`, `eye-light`, `summon-flash`, `summon-wall`, `summon-undead`, `tech-craft`, `tech-products`, `item-aim`, `disarm`, `eat-food`, `perf`, `perf-menu`) get a run of their
+  `life`, `floaters`, `death`, `ai`, `guard-witness`, `ai-turn-based`, `ai-follower`, `premade`, `hd-text`, `scenery-use`, `door-talk`, `pickpocket`, `loot-worn`, `inv-arrange`, `loot-room`, `wreck`, `altar`, `npc-roof`, `npc-tile`, `npc-wander`, `tile-ghost`, `container-click`, `fire-order`, `indoor-fade`, `npc-shot`, `npc-throw`, `critter-fall`, `companion-click`, `sheet-cycle`, `sheet-tabs`, `fidget`, `please-move`, `walked-offset`, `placement-census`, `hold-hero`, `movement`, `sleep`, `bed`, `bed-blow`, `created-scenery`, `object-art`, `worn-light`, `critter-light`, `eye-light`, `summon-flash`, `summon-wall`, `summon-undead`, `tech-craft`, `tech-products`, `item-aim`, `disarm`, `eat-food`, `perf`, `perf-menu`) get a run of their
   own (step `stages-alone`, or `map-alone`) when `map` is in the list too. The former `healer-talk` and `spirit-talk` stages are the headless `QuestScenarioTalkRealDataTests` ([quest scenarios](quest-scenarios.md), ARC-DEV-4422). The former `kerghan-talk` stage is also a scenario of `QuestScenarioTalkRealDataTests` (ARC-DEV-4758); the movies it asks for are drawn by `movies` and `slides`. `tech-craft` (ARC-DEV-362, technology audit slice T-a) needs the bullets the map's bodies hold, so it runs on the cave: `./arcanum smoke map "crash site cave" --stages tech-craft` (on a map with no bullets of the crafted gun's type it fails with that message; its steps are the helpers of `TerrainViewerTechCraftHarness.cs`). `bed` (ARC-WORLD-1162) runs on the cave (`./arcanum smoke map "crash site cave" --stages bed --hero human-male`): the cave's beds counted by script, a bed with no script refuses (message 8), an occupied one (10), the scripted bed seats the hero and a one-hour rest in it heals twice the ground's, the close empties the bed. `bed-blow` (ARC-COMBAT-2167, `./arcanum smoke map "crash site cave" --stages bed-blow --hero human-male`) seats the cave's living non-companion NPC with the most hit points in a drawn, pickable, attackable cave bed (the occupancy seat and the sleeping flags, as the host's standpoint seat writes them), has the hero in combat mode Alt-click the bed from a neighbouring cell, and checks the hero's first blow takes the sleeper out of the bed (the occupied frame goes) and strikes it through the combat path with the check modifier -30, then that the next blow goes the object path on the empty bed (no second critter strike, the goal goes on; the bed's damage changes unless the data makes it invulnerable, as the cave's is, where the object path itself is all that is observed); NONE without a reachable bed or a living NPC with combat values. `tech-products` (ARC-MAGIC-051, technology audit slice T-s) is `tech-craft`'s sibling on the same cave (`./arcanum smoke map "crash site cave" --stages tech-products`): it buys Therapeutics degrees 1 and 2 and Chemistry degree 1, assembles their first records, eats the two stat potions (the hero's effect list grows, record 158 adds +2 strength), uses the poison on a living NPC through the item cursor, reads the module's found schematic documents of those two disciplines through the inventory's Read button (each registers and is destroyed, a second copy of a known one is kept) and assembles the first found record the hero's expertise reaches from the window's Found tab, buys intelligence and Electric degrees up to 6, assembles the power cells (Chemistry degree 2), the powered shield (Electric degree 3: worn, its 15 s deferred call takes one cell and schedules the next) and the maintained armour (degree 6, record 168: a cell a tick), has the cave NPC assemble a learned record from its own list into its own list through the window queued the way the dialog's `su` queues it (the stage gives that NPC a Herbology degree and intelligence 8: the cave's NPCs have no degree, so this shows the window and session path for a crafter, not a real crafter), throws an assembled Explosives degree-1 grenade (record 219) at the cave NPC (a flight that lands off the tile is aimed again, up to three grenades; the item event starts the run and a cave NPC is damaged or resists), and F7/F8 keep effects, items, worn items, cells and the NPC's list (same harness helpers; it needs a living NPC in the cave). `take-return` (ARC-WORLD-3122; the Crash Site, `--hero` and `--debug-mode`, own process) takes ground items and loots body items, gives one to a living NPC, goes through a map exit and back twice and moves the window away and back through the world map; the taken items must stay hidden, unpickable and off the session's ground. `item-aim` (ARC-DEV-365, technology audit slice T-g) opens the item cursor with a script trap device from the use icon and presses a tile (goal 41) and an NPC (goal 39); it needs a hero and a map with a living NPC. `disarm` (ARC-SKILLS-1156, E6-a second half) arms the hotkey bar's Disarm traps entry (skill cursor, interface mode 2), presses a container the stage makes trapped (the native script 30001 written as a map change) with the trap unknown (nothing rolled) and known (a fated press removes it); it needs a hero and a map with a container drawn in its window (NONE without one, or when the content's script 30001 is no trap script). A run whose stages include `debug-travel`, `follower-far` or `inv-carry`
   starts the viewer with `--debug-mode` (the stage needs the debug mode, ARC-DEV-050; ARC-WORLD-120).
 - **The `launcher` stage (ARC-DEV-3447)** runs the launcher screen's native smoke from source: the viewer gets no input
@@ -325,6 +326,13 @@ history held about 500 runs of such copies of one template).
   both `ARC-UI-014 native-smoke launcher PASS` and `ARC-UI-011 native-smoke main menu PASS`, so Play really started the
   game. It is a process of its own, takes no `--map` or `--sector` of another place and no `ARC_SMOKE_MODULE`, and is in the
   `core` zone, so `smoke pr --auto` runs it for any launcher screen change.
+- **The `sheet-tabs` stage (ARC-UI-4560)** draws the three tabs of the hero's sheet (arts 34, 35, 36) idle, hovered and
+  pressed with the HD option on, over a synthetic kit of the character window's parts alone, so it needs no HD pack and no
+  baked kit. In each state the redraw must lay the tab's kit face, symbol, overlay of that state and ring
+  (`SheetTabLook`) and show each layer's own colour; a state drawn from the pack's frame fails. The control, a set
+  without one symbol (the window falls back whole), must be found faulty in all nine. It is in `core`, so `smoke pr --auto`
+  runs it for any viewer or presentation change, and is portable: it adds seconds to a running process. The kit smoke of
+  the `bar` stage makes the same check at every size (`CheckKitSheetTabStatesAsync`).
 - **Stage configurations and grouping (ARC-DEV-391).** A viewer process fixes its map, start sector, hero, main menu and
   debug mode at launch, so only stages with the same configuration share a process. `STAGE_NEEDS` in
   `tools/local_dev/smoke.py` is the one table that says which configuration each of the viewer's stages runs in (default
@@ -333,17 +341,16 @@ history held about 500 runs of such copies of one template).
   configuration, the stages are grouped into the fewest processes (one per configuration, in order of first appearance;
   the step is named `stages-main`, `stages-wild`, `stages-town`, `stages-shrine`, `stages-crash-site-cave` ... when there
   are several, `stages` when there is one), a *portable* stage (`map`, `resources`, `report`, `knockdown`, `inv-arrange`,
-  `created-*`, `summon-*`, `disarm`) rides in a process that already exists on its map (else it gets one), and the stages that end a game, move
-  the window, leave state behind or run long (the menu family, `walk`, `census`, `container-click`, `perf`,
-  `dead-window`, `critter-fall`, `tech-craft`, `tech-products`, `debug-travel`, `follower-far`, `teleport-follow`, `talk-teleport`, `inv-carry`) each get a process of
+  `created-*`, `summon-*`, `disarm`, `sheet-tabs`) rides in a process that already exists on its map (else it gets one), and the stages that end a game,
+  measure a fresh process or run long (the menu family, `walk`, `census`, `container-click`, `perf`,
+  and the rest of the table in [the steps of a full set](#steps-of-a-full-set-arc-dev-5513)) each get a process of
   their own (`stages-main-walk`). `--map`, `--sector` and `--main-menu` pin that dimension for every stage; a pinned
   value a stage cannot pass in is refused before anything waits for the queue (`stage plants does not run at --sector
   1452,1291: it needs map ... at sector 1384,239`), and so is `--main-menu` with a stage that needs a hero or a session.
   `--no-config-check` runs the request as given (the grouping stays). The table holds only what is known: where a stage
   was only seen to pass in one place its default is that place and another one is not refused. `junk` runs on the
   ruins (the main map has no container with two items), `critter-light` on `tulla interior - battle - conveyance` (an NPC
-  there carries a light; `NONE` on the main map, the town, the ruins and the cave), `walked-offset` on `crematorium-lev 1` (an NPC there has a pixel offset), and `talk-teleport` gets a
-  process of its own (it failed after the other stages of its group and passed alone, 2026-11-11). A new stage needs a row
+  there carries a light; `NONE` on the main map, the town, the ruins and the cave), `walked-offset` on `crematorium-lev 1` (an NPC there has a pixel offset). A new stage needs a row
   (the tests fail without one); the zones below are built on this table.
 - **Stage times (ARC-DEV-399, Q3 of the diagnosis).** The viewer's map smoke times each stage it runs
   (`TerrainViewerSmokeStageSet`: the chain's own question "does this stage run" is the stage's start, the next one its end) and prints
@@ -364,7 +371,7 @@ history held about 500 runs of such copies of one template).
 - **Smoke zones (ARC-DEV-396).** Option A of the smoke speed diagnosis (ARC-DEV-384, deleted),
   in `tools/local_dev/smoke_zones.py`. A zone is a set of stages a change can break together: `core` is every cheap stage (every
   stage no heavy zone holds, so a stage the viewer gains lands there until a heavy zone claims it; grouped by configuration into
-  about twenty processes at this base), and the heavy zones are `walk` (the stage `walk`, a stub of about 5 seconds since ARC-DEV-4445, with or without `--all`; the whole route is the headless `QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4490), `container-click`
+  22 processes, ARC-DEV-5513), and the heavy zones are `walk` (the stage `walk`, a stub of about 5 seconds since ARC-DEV-4445, with or without `--all`; the whole route is the headless `QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4490), `container-click`
   (the stage of that name, under a minute as a sample since ARC-DEV-4417, about 10 with `--all`), `crash-site` (the Crash Site smoke, not a stage) and `census` (the stage `census`, a windowed sample of three maps; the whole catalogue runs headless in `AreaMapCensusRealDataTests`, opt-in `DAT_ROOT`, ARC-DEV-4416).
   `--zones core,walk` runs those; `complete` stands for all of them and runs what `./arcanum smoke complete` runs: the Crash Site
   smoke and the batteries of `full`, then every stage but `map` and `resources` (the batteries vouch for those) grouped as
@@ -1087,7 +1094,7 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
 - **An export runs alone.** It waits for every running Godot run of every lane (and those ahead of it in the order),
   and Godot runs that are later in the order wait for it, as before; it still waits for running `dotnet` and `quick`
   runs. Exports are one at a time.
-- **One checkout, one run.** Two Godot runs of one checkout (the folder holding `.git` above the folder the run was queued
+- **One checkout, one run** (except the [two steps of one `smoke pr`](#two-steps-at-once-arc-dev-5512)). Two Godot runs of one checkout (the folder holding `.git` above the folder the run was queued
   from) never run at once, in any lane, and neither do a Godot run and a `quick` run of it: they share the checkout's
   project folder. A run held back by its own checkout's run takes no place of another checkout's run in its lane.
   So the lanes run the threads of different checkouts side by side; they do not speed up one thread's own chain.
@@ -1117,6 +1124,110 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
   (the measurement had one self-test red at load 37 that was never explained) is compared with the same lane's
   red rate alone. Runs from before the lanes are put in the lane their length would take, without a peer count, as the baseline.
   Stages and timings are not recorded here (ARC-DEV-399).
+
+### Steps of a full set (ARC-DEV-5513)
+
+A full set (`--zones core`) is 95 stages in 22 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
+`resources` and with the heavy zones: there `dead-window` and `teleport-follow` are the step `stages-main-alone` and the other stages of
+the two `main` rows share `stages-main`.) `STAGE_NEEDS` decides the grouping. The start is the
+median time outside the stages (`outsideStagesSeconds`) of the passing runs of 36 hours to 2026-12-24, on the base before the merge.
+
+| Step (`stages-...`) | Start, s | Stages | Why it is a process of its own |
+| --- | --- | --- | --- |
+| `main-menu-launcher-menu` | 10.8 | `launcher`, `menu` | starts without inputs; Play ends in the main menu, where `menu` runs, so `menu` alone was a second run of the same check |
+| `main` | 8.6 | `map`, `resources`, `transfer`, `stream`, `cast` and the others the viewer runs beside `map` | the viewer runs these beside `map`; ends in a moved window |
+| `main-alone` | 12.3 | the 36 stages the viewer runs only without `map`, `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
+| `main-debug` | 8.2 | `debug-travel`, `follower-far`, `inv-carry`, `take-return` | debug mode |
+| `town` | 8.6 | `door-close`, `indoor-fade`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport` | start sector |
+| `wild` | 7.2 | `plants`, `sleep`, `encounters` | start sector |
+| `shrine` | 8.9 | `altar`, `npc-tile`, `npc-wander` | start sector |
+| `s1450x1323-npc-roof` | 7.2 | `npc-roof` | start sector |
+| `s969x1025-scenery-use` | 13.2 | `scenery-use` | start sector |
+| `s972x1025-door-talk` | 10.8 | `door-talk` | start sector (its doors are outside the window of `scenery-use`) |
+| `crash-site-cave` | 4.7 | `tile-ghost`, `bed`, `bed-blow`, `relight`, `tech-craft`, `tech-products` | map |
+| `elven-ruins` | 5.9 | `junk` | map |
+| `tarant-city-hall-downstairs-guard-witness` | 5.3 | `guard-witness` | map |
+| `tulla-interior-battle-conveyance` | 4.6 | `critter-light` | map |
+| `crematorium-lev-1` | 4.7 | `walked-offset` | map, with a hero |
+| `crematorium-lev-1-menu-scene` | 5.1 | `scene` | map, main menu; ends on another map |
+| `main-menu-options` | 8.4 | `options` | needs the menu of a fresh start and settings nobody saved; closes the menu |
+| `main-menu-death` | 8.2 | `death` | needs the menu of a fresh start; ends in play |
+| `main-menu-slides` | 8.4 | `slides` | the same, and 90 s long |
+| `main-menu-bar` | 7.9 | `bar` | the same, and a known flake (#5542) |
+| `main-menu-perf-menu` | 7.7 | `perf-menu` | measures the process start itself |
+| `town-perf` | 8.7 | `perf` | measures the start and the first opening of each window |
+
+- **What the reasons that did not hold were.** "Moves the clock", "replaces the session", "leaves state behind", "fails in a longer
+  list" are older than the baseline load at each stage boundary (ARC-DEV-1187, ARC-DEV-5001), which puts the session and its clock
+  back. "Moves the window" holds, so the viewer now undoes it: before `dead-window`, `debug-travel`, `follower-far`,
+  `teleport-follow`, `talk-teleport`, `inv-carry` and `take-return` it loads the baseline save if the first window is no longer
+  shown (`ReturnToSmokeBaselineWindowAsync`, line `ARC-DEV-5513 stage-return before NAME`, about 1.2 s; a return that fails fails
+  the run). `fire-order` finds the same fireplaces in the town window, one sector away.
+- **The return does not cover every stage.** `transfer`, `stream`, `movies`, `npc-shot`, `worldmap` and the others of `LATE_STAGES` move
+  the window themselves or need the living hero, and call no return; `dead-window` and `teleport-follow` (`AWAY_STAGES`) are
+  dispatched among them and never share a process with them, whatever the request names.
+- **A new stage** shares a process unless a reason above holds. A stage that starts on the first window and is dispatched after one
+  that leaves it calls the return first; one that leaves it and is dispatched before a stage without the return goes into `AWAY_STAGES`. A stage that fails only in its group goes back to
+  `own=True` with that reason written beside it.
+- **What a start consists of** (main map at the Crash Site, one stage, a busy Mac, seconds): engine and .NET 0.8, the map load on
+  its worker about 5 (the strict read of the records about 1.7 to 2, the art frames about 1, the window plan about 0.8), the
+  publication and first frame about 0.8, the exit 0.2. The JIT is part of all of it, so a smoke runs with `DOTNET_TieredPGO=0`
+  (`JIT_SETTING`): the profiling tier compiles hot code an extra time, which a process of seconds does not earn back. On the main map
+  the load took 4.6 and 4.1 s without it and 5.3 and 4.9 s with it; in the cave the difference was lost in the noise. A larger
+  first GC generation and an optimized build were tried and gave nothing. The timings `perf` and `perf-menu` print are therefore
+  not comparable with those from before 2026-12-24.
+- **Measured** (2026-12-24, three full sets each way in turn, two steps at once, other lanes working; every set passed):
+
+  | | Viewer seconds | Outside the stages, s | Wall, s | Load average at the start |
+  | --- | --- | --- | --- | --- |
+  | 40 steps | 723, 757, 753 | 300, 308, 300 | 412, 493, 672 | 29, 67, 18 |
+  | 22 steps | 608, 515, 520 | 195, 135, 133 | 417, 483, 395 | 34, 22, 22 |
+
+  Medians: 753 to 520 viewer seconds (-31 %), 493 to 417 s of wall time (-15 %). The wall time follows the free places of the Mac more than
+  the steps, and three runs are a small sample. The longest step is still `stages-main` (about 115 s).
+- **A failure inside a group** ends the process. The step says `stopped in stage NAME; not run: A, B`, the history keeps that line
+  and the stages that passed, and `verify-pr` counts only those as run. `--retry` still runs the unfinished ones one to a process.
+
+### Two steps at once (ARC-DEV-5512)
+
+`./arcanum smoke pr` runs its viewer steps up to two at once, the longest first (the build and the import stay one after the
+other before them). Every step is the same queued run with the same checks, records and summary; its lines carry the step's
+name in front (`[stages-main] FAIL ...`), and the summary keeps the plan's order.
+
+- **What two viewers of one checkout share.** Nothing they write, so no copy of the project folder is made (disk: 0). Read from
+  the code and a trial of 2026-12-24 (`stages-main` beside five other steps, open files by `lsof`, changed files by `find -newer`):
+
+  | Shared | During a run |
+  | --- | --- |
+  | project folder, `.godot`, built assemblies | read only: no file or folder of the checkout changed; the build and the import, which write them, end before the first viewer starts |
+  | settings, saves, evidence, bug reports | a folder per step (`*_TEST_PATH`) or per process (`ViewerAutomatedStorage`) |
+  | `user://` (`logs/godot.log`), Metal shader cache, movie cache in the temp folder | shared by every checkout's viewers since the lanes (ARC-DEV-400); no smoke reads `godot.log`, each run's log is its own `run-logs` file |
+  | focus guard library | built before the first step, then read only |
+  | captures | only where `--env` names a file, so a run with `--env` goes one step at a time |
+
+- **The Mac's limit is the same.** The second step takes a place that is free, never one more: at most the short lanes plus one
+  heavy run ([Godot lanes](#godot-lanes-arc-dev-400)). `solo`, `export` and the playing mode hold it like any window run: it
+  waits for a running one, and for a waiting one that would hold back the checkout's next ordinary step.
+- **Other checkouts first.** A waiting second step stands behind every other run. It starts only when no other Godot run could
+  start instead, no second step runs anywhere on the Mac, and one more place stays free after it (3 short lanes: at most two
+  runs go on when it starts). So the next run that arrives starts at once. A run declared over `HEAVY_SECONDS` never
+  starts as a second step; while another checkout uses the heavy lane, the smoke runs short steps first and its long ones after. With three short lanes, two full sets and a single step therefore start as they would without second
+  steps; only when all four places are wanted does the last run wait, for the rest of one short step.
+- **Mechanics.** The two tickets carry the same `pair`; the later one is `second` with priority `LAST`. When the first step ends
+  before the second has started, the waiting one becomes the first and counts as queued at that moment (its `waited` starts there).
+  `lane` is the place a run holds; when that is not the lane of its length, `nature` names the latter. A checkout from before
+  this change counts the places right and may let a long run wait for a second step. `history.jsonl` marks a second step (`second`).
+- **Stop.** Each step runs in a worker process of the smoke (`tools/local_dev/smoke_pair.py`). A stop is passed to those workers by
+  process id, and each stops its own run; a worker whose smoke was killed stops while it waits for its turn.
+- **Measured** (2026-12-24, 41 steps without the build, one way and the other in turn, other lanes working). First three pairs:
+  13.7, 13.9, 20.9 min one at a time and 9.2, 8.4, 15.8 two at once (medians 13.9 and 9.2, -34 %). After the second step stopped
+  yielding to exports far down the queue and the first hand stopped waiting for a used heavy lane: 11.8, 13.3, 13.0 and 14.9, 6.0,
+  7.7 (medians 13.0 and 7.7, -41 %). Three runs each way
+  are a small sample: in one pair two at once was slower (14.9 against 11.8), with about two other viewers running all the
+  time against one. The gain is there when places are free.
+- **Back to one step at a time.** `./arcanum smoke pr --one-at-a-time ...` for one run; `./arcanum queue --set-smoke-steps 1` for
+  every checkout at once, also for a smoke that is running (`2` turns it on again). `--low-priority` (the rolling smoke), `--env`
+  and `--take-focus` runs, and `complete`, `full` and `map`, go one step at a time.
 
 ### dotnet memory limits (ARC-DEV-300)
 
@@ -1329,6 +1440,13 @@ The top bar HD check prints its own failing sentence (`ARC-UI-116 top bar HD smo
 fault's `(withheld)` (ARC-DEV-3093; the kit/Steamwoven bar smoke passes with the installed `interface-redraw-4x`, which
 carries the top bar frames, 2026-11-24).
 
+The bar smoke's button feedback does not depend on the frame time (ARC-DEV-5446). `the first draw after a quick click shows
+Down` with `frame=2` is reproduced by a button defect: a frame drawn between the click and the next process frame started the
+80 ms minimum while the old face was still on screen, and a slow frame after it ended Down unseen. What drew that frame in the
+recorded failures was not captured; their trails show frames of 112 and 157 ms. The panel now counts only from a draw after a
+process frame, and the stage makes such a draw and a 120 ms frame itself. `held release ... shows Hover` with `frame=1` was
+the check's: its scene timer counted the slow frame it started in; the hold is now 150 ms by the clock from the draw.
+
 The bar smoke's Map step waits (at most 60 s) for the world-map data and the town maps before it presses the button
 (ARC-DEV-5371). They load in the background from the map's start; the opener refuses until the world-map data are read, and
 with the hero in a town map's sector until the town maps are too. On a loaded machine the stage got to the button first
@@ -1500,8 +1618,15 @@ install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with 
 a few single tests of other modules that need packages no lock holds (`skimage` in `test_fit_guard`) skip themselves; `test_run_tests` fails for a `tools/**/test_*.py` that has neither a runner nor a
 reasoned row in `MANUAL_TESTS`. It is quiet: one line per module, the whole output of a failing one, the last line
 `LOCAL_DEV TESTS PASS|FAIL`, exit 1 when any module failed. The modules are independent (each makes its own temp folders and
-queue home), which is why the pool is safe; the pool takes about 170 s
-(measured with 99 modules; the slowest module, `test_run_queue`, is the limit, and the slow modules start first). The per-module commands above stay the quick way to run one.
+queue home), which is why the pool is safe; the slow modules start first. The per-module commands above stay the quick way to run one.
+A module that mostly waits runs as several processes side by side inside one of the four jobs (`SPLIT_MODULES`, ARC-DEV-5511:
+`test_run_queue`, six parts, printed as `test_run_queue[1/6]`; about 40 s instead of 194 s). The parts are dealt from the tests unittest
+finds, so a new class or test joins by itself; a part that ran fewer tests than it was given fails, and `test_run_tests` compares the parts
+with the tests written in the file. A test of a split module makes all it uses in `setUp` (no `setUpClass`, `setUpModule` or `load_tests`).
+`SLOW_TESTS` only balances the parts. The whole run takes about 190 s where it took 217 s (126 modules, medians of three pairs,
+2026-12-24); what is left is processor work, mostly the pixel loops of the kit image tests ([#5517](https://github.com/Simarglok/arcanum-steamwoven/issues/5517)), so more parts do not help.
+It keeps its `dotnet` place in the launch queue: it uses about 3.7 cores for its whole length (the last line prints its processor
+seconds), and the load average was already 10 to 28 on the Mac's 14 cores in these measurements, with both places taken.
 The `test_run_queue` tests that need a run to hold its place while others queue (ARC-DEV-2254, issue #2254: under load the
 fixed-length runs ended before the waiters registered) holds that run with `held()` until `release()` instead of timing it, so a
 loaded Mac cannot fail them; a new test of that kind does the same.
@@ -2019,8 +2144,11 @@ python3 -B tools/steamwoven_ui/sheet_tab_kit.py measure --masters DIR           
 python3 -B tools/steamwoven_ui/build_kit.py && python3 -B tools/steamwoven_ui/kit_check.py --masters DIR
 SCHEM_PY="$(python3 -B -c 'import sys; sys.path.insert(0, "tools/steamwoven_ui"); import schematic; print(schematic.venv_python())')"  # the install banner goes to stderr
 "$SCHEM_PY" -B tools/steamwoven_ui/tab_render_check.py CAPTURE.png --masters DIR --size 2560x1440 --state hover   # where the dome and the ring really stand in a kit smoke picture
+"$SCHEM_PY" -B tools/steamwoven_ui/tab_render_check.py CAPTURE.png --masters DIR --kit BAKED --size 2560x1440 [--original <local>/census/frames/22-char_maint/f0.png]   # the same to 0.02 unit an axis (ARC-UI-4559)
 "$SCHEM_PY" -B tools/steamwoven_ui/tab_fit.py --captures DIR --prefix c-hud-steamwoven-kit-2560x1440 --masters DIR --size 2560x1440 [--json OUT]   # every tab and state: ring and dome against the socket, glyph against dome, pressed and hover shift against the original's
 ```
+
+Which of the two to use (ARC-UI-4559, [#4559](https://github.com/Simarglok/arcanum-steamwoven/issues/4559)): without `--kit` the master is searched over the picture and the result is good to about 0.1 px (0.04 to 0.14 unit), so it cannot certify the 0.05 unit limit. With `--kit` (the folder the smoke's `ARC_STEAMWOVEN_KIT` named) the plate with its symbol and the ring are each fitted by least squares with the engine's own bilinear model on the textures of the size's step, and the ring's opening is read on its master between the pixels. Stated bound **0.02 unit an axis** at 2560x1440, 1920x1080 and 1024x768: on 40 random synthetic frames a size with known shifts, a light from one side and noise the worst error was 0.010. The figure against the original's own painted ring (`--original`) is read at one pixel a unit and is good to 0.03 (worst 0.020). The printed figures are the opening minus the dome, the opening and the dome minus the socket of record, the placement (what the drawing adds on its own) and, with `--original`, the opening minus the ring the original paints in art 22. The bound is that of the measuring under one rule for the brass edge; another rule moves the circle of a real ring by up to 0.2 unit, so numbers of two rules are not compared. The two `error` figures are the mean difference from the model (0 to 255; 0.2 to 0.5 on a real frame): above 1.5, or when a fit does not settle, the tool gives no figure and exits 2, because the picture shows another state, kit or size. The opening is read on the master; on the baked textures of the installed ring it stands within 0.011 unit of that (a part of it is the reading at the lower resolution), which the bound does not count. `ARC_BOUND_TRIALS=40` (and `ARC_BOUND_SIZE=2560`, `1920` or `1024` for one size) before the unit test repeats the sweep, about 15 s a size.
 
 A candidate set is baked from a copy of the accepted `masters/` plus the candidates (`kit_install.py --masters ... --out local/steamwoven-ui/work/ARC-UI-4488/baked`) and shown with `ARC_STEAMWOVEN_KIT` and `ARC_STEAMWOVEN_KIT_LOOK` (the baked set and its step); nothing goes into the shared `masters/` and `baked/` before the owner's OK. The kit smoke (`bar` stage) captures the three tabs idle, hovered, pressed and the page's own tab (`...-faces-tabs-idle-kit.png`, `...-faces-tab34-hover-kit.png`, `...-faces-tab34-pressed-kit.png`, `...-faces-tabs-selected-tech-kit.png`). Tests: `python3 -B -m unittest tools.steamwoven_ui.test_sheet_tab_kit tools.steamwoven_ui.test_centring_check` (a few seconds, also in the batched `tools/local_dev/run_tests.py`) and `"$SCHEM_PY" -B -m unittest tools.steamwoven_ui.test_tab_render_check`.
 
@@ -2353,9 +2481,17 @@ Where the viewer draws each socketed kit part against the original art's socket 
 ./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_STEAMWOVEN_VARIANTS=kit --env ARC_STEAMWOVEN_SIZES=2560x1440,1920x1080,1024x768 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_STEAMWOVEN_CENTRING=<dir>
 ./arcanum smoke pr --stages menu --env ARC_AREA_MENU_COLUMN=1 --env ARC_STEAMWOVEN_SIZES=2560x1440,1920x1080,1024x768 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_STEAMWOVEN_CENTRING=<dir>
 python3 -B tools/steamwoven_ui/centring_check.py <dir> --kit <kit> --out <table.md>
+"$SCHEM_PY" -B tools/steamwoven_ui/centring_check.py <dir> --kit <kit> --symbols <local>/steamwoven-ui/census/frames --out <table.md>   # the symbol layers too (ARC-UI-4263, about 25 s; SCHEM_PY: the private venv of schematic.py)
 ```
 
-The follower's barter cycle arrows (`plate.mpcycle*`, arts 757/758, ARC-UI-4953) are not in those captures; their centre and their dome's reflection are read from the frames of the `bar` stage with `ARC_STEAMWOVEN_CYCLE_STATES=1` and `ARC_STEAMWOVEN_VARIANTS=legacy,kit` (`ARC_AREA_BAR_CAPTURE=<dir>/c`, one run per size, kit folder step of that size in `ARC_STEAMWOVEN_KIT_LOOK`; the frames of all sizes go into one folder, their names carry the size):
+The captures hold the top strip's five light buttons idle and lit (`bar-idle-*`, `bar-lit-*`) and the follower's barter window (`barter-follower`), so the cycle buttons' place in the window and their rings are in the table (ARC-UI-4263). Without `--symbols` the
+last line says that the symbols were not measured. Tests: `tools.steamwoven_ui.test_symbol_centre` (private venv).
+
+Held buttons (ARC-UI-4453): the first run also holds each of the play screen's six ringed buttons (Fate Points and Sleep, art 137; arts 470 to 473) down with a left press over the real kit and writes `<dir>/pressed/play-WxH.json` and a crop of the rendered frame a
+button. `"$SCHEM_PY" -B tools/steamwoven_ui/centring_check.py <dir> --kit <kit> --pressed --out <table.md>` measures the pressed dome against its ring's opening in those pictures (a few seconds); without the option the last line says that they were not measured. The
+crops hold original-derived art: they stay in the local folder. Tests: `tools.steamwoven_ui.test_pressed_centre` (private venv).
+
+The dome of the follower's barter cycle arrows inside its ring (`plate.mpcycle*`, arts 757/758, ARC-UI-4953) and its reflection are read from the frames of the `bar` stage with `ARC_STEAMWOVEN_CYCLE_STATES=1` and `ARC_STEAMWOVEN_VARIANTS=legacy,kit` (`ARC_AREA_BAR_CAPTURE=<dir>/c`, one run per size, kit folder step of that size in `ARC_STEAMWOVEN_KIT_LOOK`; the frames of all sizes go into one folder, their names carry the size):
 
 ```sh
 python3 -B tools/steamwoven_ui/centring_check.py <dir> --kit <kit> --cycle-frames <frames dir>     # adds the arrows' rows to the centring check
@@ -2366,7 +2502,7 @@ The metric (brightest n x n pixel square of the arc, Rec. 601 luma) and its limi
 
 Big round buttons (ARC-UI-5204): with `ARC_STEAMWOVEN_BIGBUTTONS=1` and `ARC_AREA_BAR_CAPTURE=<prefix>` the `bar` stage of the kit variant also writes, per size, `<prefix>-big-<tag>-<window>-<button>-<look>-<state>.png` (a crop of the button's art box with an 8 unit margin; looks `original` = HD off in the centred composition, `now` = the HD pack's frame, `after` = the kit face; states idle, hover, pressed) and a `.json` with each crop's art box and pixels per unit, for the world map's Travel 813 and compass 139, the loot window's Take all 808 and the weapon button 563 (the weapon bar's own view put over the real strip, as the smoke's hero wields no weapon that shows it). ARC-UI-5253 adds the inventory's stat buttons 676 and 677 (three states) and the hexed icons 791 to 797 in a hotkey slot and in the message window (idle only; a hotkey view of the check's own over the real strip, as the smoke's hero holds no hexed item). ARC-UI-5368 adds the parchment boxes Use, Drop and Gamble of the inventory, loot and barter windows (`use-lit`, `use-refused`, ...: `idle` at rest, `hover` with a taken or refused item held over the box); ARC-UI-5392 adds the picture on the pointer while a hotkey entry is dragged (`hotkeydrag-large`, `-small`, `-skill`, `-spell`, `-itemspell`, `idle` only, the cursor art drawn into the view and two armours made for the hero); it has its own variant, `ARC_STEAMWOVEN_VARIANTS=hotkeydrag` with `ARC_STEAMWOVEN_KIT=<kit>` and no `ARC_STEAMWOVEN_KIT_LOOK`, which runs every size in one short run and nothing else of the kit smoke; ARC-UI-3364's `ARC_STEAMWOVEN_VARIANTS=sheetcycle` does the same for the NPC sheet's follower arrows (`sheetcycle-left`, `-right`, three states, `now` = the sheet without arrows, the whole window in the left arrow's idle state; up to two speakers of the map join for it; the start map has one, so the arrows are forced on there), and for its skills page's eight plain domes (ARC-UI-5500: `sheetdome-row0-minus` to `sheetdome-row3-plus`, `idle` only, `now` = the kit sheet's black sockets, the whole window with the first); `ARC_STEAMWOVEN_BIGBUTTONS_ONLY=<regex>` captures only the buttons whose `<window>-<button>` matches. The map's Travel button is forced on for it (`_travelShownForSelfTest`). One run per size with `ARC_STEAMWOVEN_KIT_LOOK=<kit>/<step>`.
 
-The first run captures the play screen, the inventory, loot and barter windows, the sheet's four pages, the logbook, the schematics, and the quantity pane, map note entry and dialog box (those three as views bound with the original's arts and stood at the bars' scale); the second the new character screen and, as `creation-skills`, `creation-tech`, `creation-spells` and `creation-schemes`, the four sheet pages of the creation editor (their tabs and rings, ARC-UI-4995). The bar run needs `ARC_STEAMWOVEN_KIT_LOOK=<kit>/<step of the size>` at 1920x1080 and 1024x768 (one run per size, #4575), else its colour checks stop it before the capture. The world map has a kit background but draws no socketed part and is not captured. Each window is read twice through the source overlay's walk: over the kit (`<kit>`'s parts, flat stand-ins for the parts it lacks, in a temporary folder the smoke removes) and with no kit. The table has a second section for the rings laid over buttons (`hardware.hud_ring`, `hud_top_ring`, `menu_ring`, ARC-DEV-4295: opening centre against the button and its socket, `grid` = the half-pixel exception). A screen can be named as drawing no ring (`NO_RING_SCREENS`, result `named`, ARC-UI-5018): the new character screen's cycle buttons (arts 757 and 758) stand in the sockets of the original's backdrop (art 765), the kit has no `backdrop.createcharacterbase` master yet, so no `hardware.cycle_ring` is drawn there; the entry goes when that backdrop is in the kit and its sockets are painted out (#3373). Exit 0 = pass, 1 = a part or a ring failed, a socketed art had no kit part over it or a window or size is missing, 2 = an input could not be used. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_centring_check tools.steamwoven_ui.test_reflection_meter`. The character sheet's three tab plates (arts 34 to 36, ARC-UI-4853) stand on the socket of the ring in art 22, half a unit right of their art's middle, and are measured against that socket by the dome the eye sees (the idle face's visible dome, the dark disc rule; the hover and pressed layers only add a glow). Three sizes are read: 2560x1440, 1920x1080 and 1024x768.
+The first run captures the play screen, the top strip's light buttons, the inventory, loot, barter and follower's barter windows, the sheet's four pages, the logbook, the schematics, and the quantity pane, map note entry and dialog box (those three as views bound with the original's arts and stood at the bars' scale); the second the new character screen and, as `creation-skills`, `creation-tech`, `creation-spells` and `creation-schemes`, the four sheet pages of the creation editor (their tabs and rings, ARC-UI-4995). The bar run needs `ARC_STEAMWOVEN_KIT_LOOK=<kit>/<step of the size>` at 1920x1080 and 1024x768 (one run per size, #4575), else its colour checks stop it before the capture. The world map has a kit background but draws no socketed part and is not captured. Each window is read twice through the source overlay's walk: over the kit (`<kit>`'s parts, flat stand-ins for the parts it lacks, in a temporary folder the smoke removes) and with no kit. The table has a second section for the rings laid over buttons (`hardware.hud_ring`, `hud_top_ring`, `menu_ring`, ARC-DEV-4295: opening centre against the button and its socket, `grid` = the half-pixel exception). A screen can be named as drawing no ring (`NO_RING_SCREENS`, result `named`, ARC-UI-5018): the new character screen's cycle buttons (arts 757 and 758) stand in the sockets of the original's backdrop (art 765), the kit has no `backdrop.createcharacterbase` master yet, so no `hardware.cycle_ring` is drawn there; the entry goes when that backdrop is in the kit and its sockets are painted out (#3373). Exit 0 = pass, 1 = a part or a ring failed, a socketed art had no kit part over it or a window or size is missing, 2 = an input could not be used. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_centring_check tools.steamwoven_ui.test_reflection_meter`. The character sheet's three tab plates (arts 34 to 36, ARC-UI-4853) stand on the socket of the ring in art 22, half a unit right of their art's middle, and are measured against that socket by the dome the eye sees (the idle face's visible dome, the dark disc rule; the hover and pressed layers only add a glow). Three sizes are read: 2560x1440, 1920x1080 and 1024x768.
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 

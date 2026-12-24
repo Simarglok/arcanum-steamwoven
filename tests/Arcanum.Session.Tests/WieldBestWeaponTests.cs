@@ -53,7 +53,7 @@ public sealed class WieldBestWeaponTests
         Break(owner, "kit:1");
         var revision = owner.Version.Revision;
         // The broken knife is held but not eligible (its condition record wins over the host's facts); the axe beats the dagger.
-        var result = owner.WieldBestWeapon(owner.Version, Lookup(Knife, Dagger, Axe), Drawn, Accept, null);
+        var result = owner.WieldBestWeapon(owner.Version, Lookup(Knife, Dagger, Axe), (_, _, _) => true, Accept, null);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, revision + 1), (result.Disposition, result.Failure, owner.Version.Revision));
         Assert.AreEqual(new SessionEquipBestStep(EquipmentSlot.Weapon, null, "kit:3", EquipmentRefusal.None, null), result.Steps.Single());
         Assert.AreEqual("kit:3", Wielded(owner));
@@ -65,18 +65,18 @@ public sealed class WieldBestWeaponTests
         using var owner = Owner(Knife);
         Break(owner, "kit:1");
         // The spear (range 3) is the only weapon that reaches a target 3 cells away; the axe (range 1) is stronger.
-        var far = owner.WieldBestWeapon(owner.Version, Lookup(Knife, Spear, Axe), Drawn, Accept, new SessionWieldTarget(3, false));
+        var far = owner.WieldBestWeapon(owner.Version, Lookup(Knife, Spear, Axe), (_, _, _) => true, Accept, new SessionWieldTarget(3, false));
         Assert.AreEqual(GameSessionDisposition.Changed, far.Disposition);
         Assert.AreEqual("kit:2", Wielded(owner), "the weapon that reaches the target");
 
         // Next to the target several reach it and the best of those wins; with no target the best overall wins too.
         using var near = Owner(Knife);
         Break(near, "kit:1");
-        Assert.AreEqual(GameSessionDisposition.Changed, near.WieldBestWeapon(near.Version, Lookup(Knife, Spear, Axe), Drawn, Accept, new SessionWieldTarget(1, false)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, near.WieldBestWeapon(near.Version, Lookup(Knife, Spear, Axe), (_, _, _) => true, Accept, new SessionWieldTarget(1, false)).Disposition);
         Assert.AreEqual("kit:3", Wielded(near));
         using var none = Owner(Knife);
         Break(none, "kit:1");
-        Assert.AreEqual(GameSessionDisposition.Changed, none.WieldBestWeapon(none.Version, Lookup(Knife, Spear, Axe), Drawn, Accept, null).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, none.WieldBestWeapon(none.Version, Lookup(Knife, Spear, Axe), (_, _, _) => true, Accept, null).Disposition);
         Assert.AreEqual("kit:3", Wielded(none));
     }
 
@@ -86,7 +86,7 @@ public sealed class WieldBestWeaponTests
         using var owner = Owner(Knife);
         Break(owner, "kit:1");
         var revision = owner.Version.Revision;
-        var result = owner.WieldBestWeapon(owner.Version, Lookup(Knife), Drawn, Accept, new SessionWieldTarget(1, false));
+        var result = owner.WieldBestWeapon(owner.Version, Lookup(Knife), (_, _, _) => true, Accept, new SessionWieldTarget(1, false));
         Assert.AreEqual((GameSessionDisposition.NoChange, revision), (result.Disposition, owner.Version.Revision));
         Assert.IsNull(Wielded(owner));
     }
@@ -97,14 +97,14 @@ public sealed class WieldBestWeaponTests
         using var owner = Owner(Knife);
         Break(owner, "kit:1");
         // The host's art answer decides: a weapon whose art cannot be drawn is not wielded (the dagger stays in the pack).
-        var refused = owner.WieldBestWeapon(owner.Version, Lookup(Knife, Dagger), (_, _) => false, Accept, null);
+        var refused = owner.WieldBestWeapon(owner.Version, Lookup(Knife, Dagger), (_, _, _) => false, Accept, null);
         Assert.AreEqual(GameSessionDisposition.NoChange, refused.Disposition);
         Assert.IsNull(Wielded(owner));
-        var wielded = owner.WieldBestWeapon(owner.Version, Lookup(Knife, Dagger), Drawn, Accept, null);
+        var wielded = owner.WieldBestWeapon(owner.Version, Lookup(Knife, Dagger), (_, _, _) => true, Accept, null);
         Assert.AreEqual("kit:2", Wielded(owner));
         CollectionAssert.AreEqual(new[] { EquipmentSlot.Weapon }, wielded.Steps.Select(step => step.Slot).ToArray(), "only the weapon slot is asked");
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => owner.WieldBestWeapon(owner.Version, Lookup(Knife), Drawn, Accept, new SessionWieldTarget(-1, false)));
-        var stale = owner.WieldBestWeapon(owner.Version with { Revision = 0 }, Lookup(Knife), Drawn, Accept, null);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => owner.WieldBestWeapon(owner.Version, Lookup(Knife), (_, _, _) => true, Accept, new SessionWieldTarget(-1, false)));
+        var stale = owner.WieldBestWeapon(owner.Version with { Revision = 0 }, Lookup(Knife), (_, _, _) => true, Accept, null);
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.StaleVersion), (stale.Disposition, stale.Failure));
     }
 }

@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Equipment;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.World;
@@ -153,8 +154,26 @@ public partial class ViewerToolsApp
         Require(view.ShownTextForSelfTest() == "", "the smoke's entries are cleared");
         var received = await ReceivedBlessingSmokeAsync(view, Require, Frames, ScriptShot);
         var refused = await RefusedItemSmokeAsync(view, Require, Frames, ScriptShot);
+        await SpellMessageSmokeAsync(view, Require, Frames, ScriptShot);
         GD.Print("ARC-UI-023 native-smoke message-log PASS " + System.Text.Json.JsonSerializer.Serialize(new {
             Stored = stored, Sounds = _interfaceSoundsPlayed - played, Received = received, Refused = refused, Pane = paned, Factor = panel.Factor, Parity = "NOT_VERIFIED" }));
+    }
+
+    // ARC-MAGIC-5502 (SPM1..SPM4): of a cast host's log only the spell messages reach the message window: the installed text alone, without a title; an internal event leaves the window as it was.
+    private async Task SpellMessageSmokeAsync(AreaMessageLogView view, Action<bool, string> require, Func<int, Task> frames, Action<string> shot)
+    {
+        if (_spellData?.Data?.Texts is not { } spellTexts) return;
+        ClearLevelMessages();
+        PostSpellLog(null, [new(SpellCastEventKind.FatiguePaid, 0, 5, SessionSpellCaster.Hero), new(SpellCastEventKind.EffectAdded, 0, 61, SessionSpellCaster.Hero, 1), new(SpellCastEventKind.ItemIdentified, 0, 1, "made:4")]);
+        require(_messageLog.Count == 0 && view.ShownTextForSelfTest() == "", "a payment, an effect and an identified mark tell the player nothing");
+        await frames(2);
+        shot("spell-internal");
+        PostSpellLog("the smoke's notice", [new(SpellCastEventKind.FatiguePaid, 0, 5, SessionSpellCaster.Hero), new(SpellCastEventKind.Message, 0, 602)]);
+        await frames(2);
+        require(_messageLog.Count == 1 && _messageLog.Shown == AreaMessageEntry.Text(AreaMessageKind.Message, spellTexts.Message(602)!) && view.IconShownForSelfTest() && view.DrawnTextsForSelfTest() == 1,
+            $"the failed check's message is the installed text alone (count {_messageLog.Count}, drawn {view.DrawnTextsForSelfTest()})");
+        shot("spell-message");
+        ClearLevelMessages();
     }
 
     // ARC-UI-3873 (BC7): the hero's own session gains a blessing and a curse of the installed tables; the frame's flush posts each "received" entry with the type's icon, line 1000 and the number's body, and its sound; a held number and the removal
@@ -215,6 +234,18 @@ public partial class ViewerToolsApp
             shot(name);
             posted++;
         }
+        // ARC-RENDER-5417 (IW3): a wear the wear check refuses for want of the body's art posts line 109 the same way.
+        _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
+        ClearLevelMessages();
+        await frames(2);
+        var before = _itemRefusalMessagesPosted;
+        shot("not-wieldable-before");
+        session.NoteWearRefused(EquipmentRefusal.NotWieldable);
+        await frames(2);
+        require(texts.Text(AreaLevelTexts.ItemPath, 109) is { } line && _itemRefusalMessagesPosted == before + 1 && _messageLog.Shown == AreaMessageEntry.Text(AreaMessageKind.Message, line)
+            && view.DrawnTextsForSelfTest() >= 1, $"the not wieldable message (posted {_itemRefusalMessagesPosted - before}, drawn {view.DrawnTextsForSelfTest()})");
+        shot("not-wieldable");
+        posted++;
         ClearLevelMessages();
         return posted;
     }

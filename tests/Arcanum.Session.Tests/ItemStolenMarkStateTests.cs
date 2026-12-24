@@ -65,7 +65,7 @@ public sealed class ItemStolenMarkStateTests
         using var owner = Owner();
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
         StringAssert.Contains(text, ",\"itemStolen\":false");
-        var old = text.Replace("\"schemaVersion\":112", "\"schemaVersion\":111", StringComparison.Ordinal).Replace(",\"itemStolen\":false", "", StringComparison.Ordinal);
+        var old = text.Replace("\"schemaVersion\":113", "\"schemaVersion\":111", StringComparison.Ordinal).Replace(",\"itemStolen\":false", "", StringComparison.Ordinal);
         using var upgraded = Restore(Decode(old));
         Assert.IsFalse(upgraded.QueryHeroItemStolen());
     }

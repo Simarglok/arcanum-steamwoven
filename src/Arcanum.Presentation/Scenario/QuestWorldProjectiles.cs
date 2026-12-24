@@ -57,7 +57,7 @@ public sealed partial class QuestWorld
     public AreaLineOfFire? LineOfFireNow()
     {
         if (_lineOfFire is { } cached && cached.Frame == FrameCount) return cached.Map;
-        var map = AreaLineOfFireNow.Build(Hero.Session as AreaGridSession, Area.Snapshot.Objects, Session, PcOverlay.Pc(), _bodies?.Group, _ai, ObjectTargetsNow(), Combat, Area.Snapshot.RuntimeMap, _portals);
+        var map = AreaLineOfFireNow.Build(Hero.Session as AreaGridSession, Area.Snapshot.Objects, Session, PcOverlay.Pc(), _bodies?.Group, _ai, ObjectTargetsNow(), Combat, Area.Snapshot.RuntimeMap, _portals, PcOverlay.Sceneries());
         _lineOfFire = (FrameCount, map);
         return map;
     }

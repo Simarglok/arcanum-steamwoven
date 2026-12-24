@@ -197,9 +197,10 @@ public sealed class AreaTransitionCoordinator
 /// viewer's own starts pass <see cref="AreaRandomSeed.ForNewSession"/>). ARC-UI-1807: with <paramref name="throwGamblingRoll"/> the new session
 /// throws the skill module's first gambling roll as its very first draw, as the original does right after its clock seed (the skill module's
 /// init, after the random module's clock seed; ledger GB5); the viewer's own starts ask for it, while tests
-/// and smokes keep an untouched generator (their checks roll against known sequences) and fall back to the first barter window's draw.</summary>
+/// and smokes keep an untouched generator (their checks roll against known sequences) and fall back to the first barter window's draw. ARC-RENDER-5417: <paramref name="artExists"/> answers
+/// whether a critter art id's file exists, for the pre-made hero's best-items wield (<see cref="AreaHeroWearArt"/>); null: only the art's parts are tested.</summary>
     public static GameSessionCreationResult CreateSession(ProfileBinding clock, Guid world, Guid module, AreaStepCell actor, int runtimeMap,
-        AreaHeroLoad? hero = null, ReputationCatalog? reputations = null, ulong randomSeed = 0, bool throwGamblingRoll = false)
+        AreaHeroLoad? hero = null, ReputationCatalog? reputations = null, ulong randomSeed = 0, bool throwGamblingRoll = false, Func<uint, bool>? artExists = null)
     {
         // ARC-UI-030: only the new character starts without a main-menu flag.
         if (hero is not null && (hero.Status != AreaHeroStatus.Ready || hero.Definition is null
@@ -226,10 +227,9 @@ public sealed class AreaTransitionCoordinator
         // (AreaNewCharacter.WieldStart, the original's 0x5412E0), not here.
         if (hero?.KitWear is not { } wear || created.Owner is not { } owner || hero.Hero.BasicPrototype == AreaStartingHero.GenericPrototype) return created;
         // ARC-WORLD-034: the pre-made start wields the hero's best items before the game begins (the original's best-items call,
-        // 0x4654F0, from the pre-made menu step 0x545B60). The viewer has one diagnostic body art and no inventory grid, so it answers
-        // the art lookup and the insert check with yes; a refused call fails the start, typed.
+        // 0x4654F0, from the pre-made menu step 0x545B60). The kit was laid out as it was made, so the insert check answers yes; a refused call fails the start, typed.
         var worn = owner.EquipBest(owner.Version, entity => AreaStartingHero.KitIndex(entity) is { } index && index < wear.Count ? wear[index] : null,
-            (_, _) => true, _ => SessionInsertVerdict.Accepted);
+            AreaHeroWearArt.Wield(owner, artExists), _ => SessionInsertVerdict.Accepted);
         if (worn.Disposition != GameSessionDisposition.Rejected) return created;
         owner.Dispose();
         return new(null, worn.Failure, ClockFailure.None, GlobalFlagReason.None);

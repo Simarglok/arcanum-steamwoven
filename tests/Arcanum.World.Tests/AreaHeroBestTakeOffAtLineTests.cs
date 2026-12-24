@@ -10,7 +10,7 @@ namespace Arcanum.World.Tests;
 public sealed partial class AreaWorldObjectScriptTests
 {
     // The art lookup refuses blade A: the worn weapon then fails the wear check (the weapon slot asks it).
-    private static readonly SessionWearArtCheck NotBladeA = (_, item) => item.Kind != BladeA;
+    private static readonly SessionWieldArtCheck NotBladeA = (_, item, _) => item.Kind != BladeA;
 
     private static void WearBladeA(GameSessionOwner session, Blades blades) => Assert.AreEqual(GameSessionDisposition.Changed,
         session.Equip(session.Version, blades.A, EquipmentSlot.Weapon, blades.FactsA, (_, _) => true, AcceptInsert, blades.Items).Disposition);
@@ -61,7 +61,7 @@ public sealed partial class AreaWorldObjectScriptTests
             // Blade A needs ammunition the hero lacks: it passes the wear check and scores nothing; blade B fails the check.
             var empty = blades.FactsA with { Item = blades.FactsA.Item with { Weapon = blades.FactsA.Item.Weapon! with { AmmoType = 1, AmmoConsumption = 1 } } };
             Assert.AreEqual(GameSessionDisposition.Changed, session.Equip(session.Version, blades.A, EquipmentSlot.Weapon, empty, (_, _) => true, AcceptInsert, blades.Items).Disposition);
-            var result = session.WieldBestWeapon(session.Version, entity => entity == blades.A ? empty : blades.Lookup(entity), (_, item) => item.Kind != BladeB, AcceptInsert, null, blades.Items);
+            var result = session.WieldBestWeapon(session.Version, entity => entity == blades.A ? empty : blades.Lookup(entity), (_, item, _) => item.Kind != BladeB, AcceptInsert, null, blades.Items);
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
             Assert.IsNull(Weapon(session), "no weapon was chosen: the slot is emptied");
             Assert.AreEqual(blades.A, result.Steps.Single().TakenOff);
@@ -89,7 +89,7 @@ public sealed partial class AreaWorldObjectScriptTests
             var worn = Helmet(1, 30, out var first);
             var cheaper = Helmet(2, 20, out var second);
             Assert.AreEqual(GameSessionDisposition.Changed, session.Equip(session.Version, first, EquipmentSlot.Helmet, worn, (_, _) => true, AcceptInsert, items).Disposition);
-            EquipBestResult Best(SessionWearableItem other) => session.EquipBest(session.Version, entity => entity == first ? worn : entity == second ? other : null, (_, _) => true, AcceptInsert, items);
+            EquipBestResult Best(SessionWearableItem other) => session.EquipBest(session.Version, entity => entity == first ? worn : entity == second ? other : null, (_, _, _) => true, AcceptInsert, items);
             var kept = Best(cheaper);
             Assert.AreEqual((GameSessionDisposition.NoChange, first), (kept.Disposition, session.QueryEquipment().Worn.Single().Entity), "the cheaper helmet does not beat the worn one");
             var taken = Best(cheaper with { Worth = 40 });

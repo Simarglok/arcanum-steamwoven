@@ -35,8 +35,8 @@ states what the project implements and what it leaves out.
   checked against the installed ART's frame offsets (opt-in test). The WORLD diagnostic
   and its closed RENDER-006 human validation keep the 55-key `HumanFixed`.
 - Companions: a follower whose follow decision is a run (farther than range + 2,
-  research L11) steps at the run duration; Virgil uses the human timing (his own ART
-  stride is not read).
+  research L11) steps at the run duration; it steps with its own body's stride
+  ([below](#the-bodys-own-stride-arc-world-5468)).
 
 ## Controls (research L1–L4)
 
@@ -119,8 +119,34 @@ and the NPCs alike (0x42EE90 and 0x437990, ledger [WP1 to WP7](../research/ledge
 (The human's stride along an axis; a diagonal tile takes 1.41 times as long.)
 
 **Bounded.** A changed Speed shows at the next tile step: the original recomputes the pause at the end of the present frame after a change
-that refreshes it, and only at the next path after Tempus Fugit, crippled legs or a body flag (WP6). Turn-based steps cost the same action points. NPCs and companions keep
-the human's stride and no dwarf rate ([#5468](https://github.com/Simarglok/arcanum-steamwoven/issues/5468)). The headless quest kit's hero keeps its fixed step.
+that refreshes it, and only at the next path after Tempus Fugit, crippled legs or a body flag (WP6). Turn-based steps cost the same action points. The headless quest kit's hero keeps its fixed step.
+
+## The body's own stride (ARC-WORLD-5468)
+
+An NPC and a companion step with the ARTs they are drawn with, as the hero does (0x43F7F0 adds each new frame's own offset to the body, whoever walks):
+
+- `AreaBodyMoves.Timing` gives the timing from the strides of the body's walk, run and stealth ART (`AreaBodyArt.Stride`, summed once when the ART is read), with the 4
+  frames a second of a critter art of body 1 or 2. A body without a run or stealth ART takes the stride of its walk at the gait's own rate, as it is drawn.
+- It is asked at each step (`AreaAiScene.BodyTiming`, `AreaCompanionGroup.TimingOf`), so other armour, another shown weapon or a polymorph counts from the next tile. The
+  step under way keeps its duration, and the grid keeps the timing it was admitted with for the drawing.
+- An ART that does not read keeps the human timing; an ART without a stride keeps the human's stride for its gait. The original walks such a body on the spot and it never
+  arrives: of the installed walk ARTs these are the unique NPC bodies `ghmst`, `Kr1uw` and `Kr3uw`.
+
+| Installed body, Speed 8 | walk, part of the human's time a tile | run |
+| --- | --- | --- |
+| human, elf | 1.00 | 1.00 |
+| dwarf, gnome, halfling (Magnus) | 1.26 | 1.25 |
+| the same bodies as unique NPC arts (no 4 frames) | 1.56 | 1.53 |
+| `rat` | 0.47 | within a third |
+| `air` | 0.45 | the walk's stride |
+| `bun` | 0.59 | 1.66 |
+| `pig` | 1.71 | 2.82 |
+| `spq` | 2.18 | 3.43 |
+| `chk` | 2.83 | 7.98 |
+
+(The other bodies beyond a third: `AreaBodyStrideTests.InstalledWalkArtsAndTheirTileTimesAgainstTheHumans`, opt-in.)
+
+**Bounded.** A companion's window jump keeps the human's time. The headless quest kit reads the body of the map data, not a polymorph or other armour.
 
 ## Checks
 

@@ -132,7 +132,10 @@ original's "an NPC without a PC leader spends nothing" has no caller yet (no NPC
 
 Viewer: `AreaLineOfFire` is the shown map as the line of fire reads it (built like `AreaDropMap`: the step evidence's tiles, the
 walls' pieces through `AreaWallPieces`, the session's doors and windows, the map's rows of the original's projectile mask less
-what is destroyed or switched off, the companions on their live cells). When the hero's reach is above 1, the hit traces the line
+what is destroyed or switched off, the companions on their live cells, and since ARC-MAGIC-5490 the sceneries the session created,
+kept by cell in `AreaCreatedPieces.Sceneries` and read again only when a created object or a recorded object state of the session, the
+rule mode or the map changed; a broken piece of a summoned wall covers on in Original and is gone in Steamwoven; a timed bomb's
+marker costs 20 and stops nothing, and only one of a save made before ARC-TECHNOLOGY-5494 is left out). When the hero's reach is above 1, the hit traces the line
 from the hero's tile to the target's; a blocker is struck instead (`ARC-COMBAT-012 line-of-fire strikes …`); since ARC-COMBAT-015
 a wall takes the shot ([below](#ranged-hero-attack-arc-combat-015)), and a companion or an NPC without combat values as blocker
 ends the goal without a hit (not ready). The choice of what stops the line and what it is lives in `AreaHeroStrikes`
@@ -484,7 +487,7 @@ fixed in both rule modes.
 | Files (MA1–MA3) | The stand shows weapon and shield, the walk the weapon only, the attack and low attack both, the animations 6..19 (run, vault, fall, get up) neither; a two-handed sword with a shield is written as the sword. A missing armed walk is the walk without the weapon: no installed creatable body has an armed walk, so the armed hero walks without its weapon and stands and attacks with it (`HeroBody.Selector`, `Candidates`, `ArtPath`). |
 | Attack animation (WA4–WA6) | `WeaponArtRules.Animation` (the attempt-attack goal's node 0x42B9C0): the throw (14) for a weapon with flag 0x40 (a boomerang), the low attack (21) against a shrunk target (object flag 0x80), one playing animation 7..11 (`AnimationOf`, 0x503E20: 0 for an art that is not a critter's, monster's or unique NPC's) or a short one (`Height`, 0x503F60: every critter is middle, a monster by its species table), else the attack (20). Since ARC-RENDER-039 the viewer plays all three (below). |
 | Rate and repair (WA9, WA10) | The rate (0x437990) reads the art id's animation: the attack and low attack take their Speed tables (`RealTimeCombatRules.AttackFramesPerSecond`, `AttackAnimation.Attack`/`AttackLow`), the throw its ART's own rate (`AttackAnimation.Throw`). A missing low attack of bare hands or weapons 2..8, 10 and 13 is the attack's file (MA1); the art id keeps 21, so it plays the attack ART at the low attack's rate. A missing throw, or a low attack of another weapon, fails the goal (WA5). |
-| Wear check (WA7, WA8) | The original refuses to wield a weapon or shield whose attack art (combat mode, animation 20) the body lacks. Not ready: the session's wear check leaves the art test to the host (as BA6). |
+| Wear check (WA7, WA8) | The original refuses to wield a weapon or shield whose attack art (combat mode, animation 20) the body lacks. The session asks the host's art test (as BA6): `AreaHeroWearArt` for the hero (ARC-RENDER-5417), `AreaRestockHost.ArtHolds` for an NPC. |
 
 Viewer (AREA): the hero's body (`HeroBody`, ARC-UI-039) carries `Weapon` and `Shield`; `TerrainViewerHeroBody` builds it from the
 session's combat mode, the weapon slot's use art (the inventory host's wear facts, as the body armour's; one not read there is drawn

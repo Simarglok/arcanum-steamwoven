@@ -152,7 +152,7 @@ class SmokeWiringTests(unittest.TestCase):
             with mock.patch.object(focus_guard, "supported", return_value=True), \
                     mock.patch.object(focus_guard, "build", return_value=built), \
                     mock.patch.object(smoke, "plan", fake_plan), mock.patch.object(smoke.config, "load_config", return_value={}), \
-                    mock.patch.object(smoke, "execute", lambda steps: seen.append(steps) or 0), \
+                    mock.patch.object(smoke, "execute", lambda steps, pair=None: seen.append(steps) or 0), \
                     mock.patch.object(smoke.os, "access", return_value=True), mock.patch.object(smoke.os, "chdir"), \
                     mock.patch.dict(smoke.os.environ, {}, clear=False), redirect_stdout(io.StringIO()):
                 smoke.os.environ.pop(smoke.run_queue.TICKET_ENV, None)

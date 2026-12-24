@@ -6,6 +6,7 @@ using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.World;
+using Arcanum.TerrainViewer.Core;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -76,9 +77,9 @@ public partial class ViewerToolsApp
         // ARC-UI-4230: a record's picture (art 514's), 295 x 225 units; with ARC_STEAMWOVEN_KIT_LOOK every record part the look folder holds.
         .. SteamwovenKitTable.SchematicRecords.Where(pair => pair.Key == 514 || KitLookCapture).Select(pair => pair.Value).Distinct()
             .Select(id => (id, SteamwovenKitTable.MasterOf(SteamwovenKitTable.SchematicRecordUnits.Width), SteamwovenKitTable.MasterOf(SteamwovenKitTable.SchematicRecordUnits.Height), KitInk)),
-        // ARC-UI-3321: the layers of the sheet's + and − buttons, flat in their own colour, so a probe on a button tells it from the fixture under it.
+        // ARC-UI-3321: the layers of the sheet's + and − buttons, flat in their own colour, so a probe on a button tells it from the fixture under it. ARC-UI-4560: the parts of the three sheet tabs, a colour for each kind of layer.
         .. SteamwovenKitTable.PartsOf(SteamwovenKitWindow.Character).Except(SteamwovenKitTable.FixtureUnits.Keys)
-            .Select(id => (id, SteamwovenKitTable.MasterOf(SteamwovenKitTable.PartUnits(id)!.Value.Width), SteamwovenKitTable.MasterOf(SteamwovenKitTable.PartUnits(id)!.Value.Height), KitSheetButton)),
+            .Select(id => (id, SteamwovenKitTable.MasterOf(SteamwovenKitTable.PartUnits(id)!.Value.Width), SteamwovenKitTable.MasterOf(SteamwovenKitTable.PartUnits(id)!.Value.Height), SheetTabPartColour(id) ?? KitSheetButton)),
         // ARC-UI-3320: the 28 round buttons of the sheet's pages (#3204): idle, pressed and hover face, flat (the layer cuts them to the ring's circle), at about 3.5 master px to the unit on the 6 px grid, and the empty glyph.
         .. SteamwovenKitTable.RoundFaces.SelectMany(pair =>
         {
@@ -151,6 +152,7 @@ public partial class ViewerToolsApp
                     image.Fill(Colors.White);
                     image.FillRect(new Rect2I(0, 0, baked / 2, bakedHeight), colour);
                 }
+                else if (SheetTabPartColour(id) is not null && FillSheetTabPart(image, id, colour)) { }  // ARC-UI-4560: a tab's overlay leaves its symbol free, its ring is open
                 else if (id == SteamwovenKitTable.SchematicPaper) image.Fill(KitPaper);
                 else if (id == AreaKitLens.RingPart || id == AreaKitLens.FilledRingPart)  // ARC-UI-3296: a ring of the part's shape (radii 159 to 177 of 378 px), open inside and outside
                 {
@@ -1597,24 +1599,12 @@ public partial class ViewerToolsApp
         Check("the shown schematics tab", sheet.KitFacesForSelfTest(), sheet.OwnFaceArtsForSelfTest(), tab.Art, 1, tabMiddle, KitFacePressed);
         // ARC-UI-4488: the three tabs of the pages are the kit's domes with their one ring part (never the pack's frames) in every look.
         require(sheet.KitTabsForSelfTest().SequenceEqual([34, 35, 36]), $"[{tag}] the sheet's three tabs are the kit's domes with the ring part, never the pack's frames (got {string.Join(",", sheet.KitTabsForSelfTest())})");
-        foreach (var art in new[] { 34, 35, 36 })
+        // ARC-UI-4560: every one of them in each state is the kit's face, symbol, overlay and ring.
+        await CheckKitSheetTabStatesAsync(tag, sheet, frames, require, async (art, state) =>
         {
-            var (name, place) = (SteamwovenKitTable.SheetTabs[art], AreaCharacterSheetArtLayout.Tab((AreaSheetTab)(art - 34)));
-            var middle = sheet.GetGlobalTransform() * new Vector2(place.X + 20, place.Y + 20);
-            Move(sheet, beside);
-            await Outlive();
-            if (art == 34) await CaptureHudAsync("steamwoven-" + tag + "-faces-tabs-idle" + variant, frames);
-            Move(sheet, middle);
-            await Outlive();
-            require(sheet.PointerArtsForSelfTest().Hovered == art, $"[{tag}] the pointer on the {name} tab hovers it: {sheet.PointerArtsForSelfTest()}");
-            await CaptureHudAsync("steamwoven-" + tag + "-faces-tab" + art + "-hover" + variant, frames);
-            Button(sheet, middle, true);
-            await Outlive(true);
-            await CaptureHudAsync("steamwoven-" + tag + "-faces-tab" + art + "-pressed" + variant, frames);
-            Move(sheet, beside);
-            Button(sheet, beside, false);
-            await Outlive();
-        }
+            if (state != SheetTabState.Idle) await CaptureHudAsync("steamwoven-" + tag + "-faces-tab" + art + (state == SheetTabState.Hover ? "-hover" : "-pressed") + variant, frames);
+            else if (art == 34) await CaptureHudAsync("steamwoven-" + tag + "-faces-tabs-idle" + variant, frames);
+        });
         require(sheet.PointerArtsForSelfTest() == (null, null), $"[{tag}] the releases beside the tabs end their presses: {sheet.PointerArtsForSelfTest()}");
         // The page's own tab keeps the pressed look.
         _sheetPanel.SelectTabForSelfTest(AreaSheetTab.Tech); await frames(4);

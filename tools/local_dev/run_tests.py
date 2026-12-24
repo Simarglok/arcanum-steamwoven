@@ -6,23 +6,28 @@ Those that need numpy, scipy and Pillow run in the private venv of `tools/steamw
 through its own `hd_font.py self-test` (its locked venv) and font_pilot in its own locked venv (the main checkout's `local/font-pilot/venvs/<lock hash>`), each made once.
 
 The root check "all launcher tests" (docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225): one serial
-`unittest discover` took about 250 s, the modules are independent (each builds its own temp folders), so a small pool runs them in
-about a third of that. Quiet: a passing module prints one line, a failing one its whole output; exit 0 only when every module passed.
+`unittest discover` took about 250 s, the modules are independent (each builds its own temp folders), so a small pool runs them
+side by side (the measured time is on that page). A module that mostly waits runs as several processes (`SPLIT_MODULES`, ARC-DEV-5511). Quiet: a passing module prints one line, a failing one its whole output; exit 0 only when every module passed.
 
     python3 -B tools/local_dev/run_tests.py [--jobs N] [MODULE ...]    (MODULE: test_run_queue or tools.local_dev.test_run_queue)
 """
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
 import hashlib
+from itertools import chain
 import os
 from pathlib import Path
+import re
+import resource
 import shutil
 import subprocess
 import sys
 import time
+import unittest
 import venv
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,7 +50,7 @@ MANUAL_TESTS: dict[str, str] = {
 # Modules that need the locked numpy/scipy/Pillow venv: every test file that imports one of them, as test_run_tests checks
 # (one that skips without them would otherwise pass under the host Python having run nothing).
 VENV_MODULES = frozenset(f"tools.steamwoven_ui.test_{name}" for name in (
-    "family_backdrop", "painted_controls", "schematic", "schematic_surface", "sheet_backdrop", "tab_fit", "tab_render_check")) | frozenset((
+    "family_backdrop", "painted_controls", "pressed_centre", "schematic", "schematic_surface", "sheet_backdrop", "symbol_centre", "tab_fit", "tab_render_check")) | frozenset((
     "tools.hd_pack.test_town_render",
     "tools.hd_pack.res095.test_fit_guard", "tools.hd_pack.res095.test_lens_ring"))
 # Modules that run in their own locked venv (not the schematic one): hd_font through its own self-test command, font_pilot in `font_pilot_venv`.
@@ -53,8 +58,55 @@ HD_FONT_MODULE = "tools.hd_font.test_hd_font"
 FONT_PILOT_MODULE = "tools.font_pilot.test_font_pilot"
 OWN_VENV_MODULES = frozenset((HD_FONT_MODULE, FONT_PILOT_MODULE))
 # The slowest modules start first, so none of them is left to run alone at the end.
-SLOW_FIRST = ("tools.local_dev.test_run_queue", "tools.steamwoven_ui.test_sheet_parts", "tools.steamwoven_ui.test_tone_check",
+SLOW_FIRST = ("tools.steamwoven_ui.test_idle_centre", "tools.steamwoven_ui.test_sheet_parts", "tools.local_dev.test_run_queue", "tools.steamwoven_ui.test_tone_check",
               "tools.steamwoven_ui.test_ring_button_kit")
+
+# ARC-DEV-5511: modules that mostly wait run as several processes at once inside ONE job, so their waiting overlaps: the number of parts.
+# test_run_queue uses about a third of a core per part, so its parts together load the Mac about as one or two image modules do. Every test of such a module must build
+# all it uses (its queue folder, its processes) itself, in setUp and not per class or module. Any other module runs whole.
+SPLIT_MODULES = {"tools.local_dev.test_run_queue": 6}
+# The seconds of the slowest tests of the split modules, only to deal the parts evenly (a test that is not named here joins by itself).
+SLOW_TESTS: dict[str, float] = {
+    "test_a_command_that_dies_by_a_signal_leaves_nothing_of_its_group_running": 12.0,
+    "test_a_gate_runner_killed_with_sigkill_leaves_its_group_to_its_runs_wrapper": 12.0,
+    "test_a_dotnet_wrapper_killed_during_its_stop_leaves_a_command_that_ignores_sigterm_to_a_waiter": 12.0,
+    "test_a_stopped_run_gives_up_its_place_only_when_its_whole_group_has_ended": 12.0,
+    "test_a_wrapper_killed_during_its_stop_leaves_the_stop_to_the_next_waiter": 12.0,
+    "test_an_orphan_out_of_time_keeps_its_place_until_its_whole_group_has_ended": 12.0,
+    "test_a_solo_run_waits_for_running_godot_and_dotnet_runs_and_nothing_runs_beside_it": 8.0,
+    "test_a_running_game_holds_window_runs_by_itself_and_releases_them_when_it_quits": 6.0,
+    "test_godot_runs_start_one_at_a_time_in_arrival_order": 5.5,
+    "test_playing_holds_window_runs_while_headless_quick_and_dotnet_runs_go_on": 5.5,
+}
+DEFAULT_TEST_SECONDS = 1.0
+
+
+def test_ids(name: str) -> list[str]:
+    """Every test of a module, as unittest finds them; empty when the module does not load (it then runs whole and shows its error)."""
+    loader = unittest.TestLoader()
+
+    def flat(suite: unittest.TestSuite) -> list[str]:
+        return [found for item in suite for found in (flat(item) if isinstance(item, unittest.TestSuite) else [item.id()])]
+    try:
+        found = flat(loader.loadTestsFromName(name))
+    except Exception:  # noqa: BLE001  the loader keeps an ImportError only; a syntax or name error in the module comes out here
+        return []
+    return [] if loader.errors else found
+
+
+def split(tests: list[str], parts: int) -> list[list[str]]:
+    """The tests in at most `parts` groups of about equal length, the longest group first; each test in exactly one."""
+    weight = lambda test: SLOW_TESTS.get(test.rsplit(".", 1)[1], DEFAULT_TEST_SECONDS)  # noqa: E731
+    groups: list[list[str]] = [[] for _ in range(max(1, parts))]
+    for test in sorted(tests, key=lambda test: -weight(test)):  # stable: equal tests keep their order
+        min(groups, key=lambda group: sum(map(weight, group))).append(test)
+    return sorted((group for group in groups if group), key=lambda group: -sum(map(weight, group)))
+
+
+def parts_of(name: str) -> list[tuple[str, list[str]]]:
+    """The processes of one module: (label, tests); no tests: the whole module."""
+    groups = split(test_ids(name), SPLIT_MODULES[name]) if name in SPLIT_MODULES else []
+    return [(f"{name}[{index}/{len(groups)}]", group) for index, group in enumerate(groups, 1)] or [(name, [])]
 
 
 def modules() -> list[str]:
@@ -90,23 +142,33 @@ def venv_path(name: str, data: bytes | None = None) -> Path:
     return venv_guard.hashed_venv(prompt_library.main_checkout(ROOT) / "local" / folder, data)
 
 
-def command_for(name: str, python: str) -> tuple[list[str], Path]:
-    """The command and working folder of one module."""
+def command_for(name: str, python: str, tests: Sequence[str] = ()) -> tuple[list[str], Path]:
+    """The command and working folder of one module, or of the named tests of it."""
     if name == HD_FONT_MODULE:
         return [sys.executable, "-B", "tools/hd_font/hd_font.py", "self-test"], ROOT  # makes and enters its own locked venv
     if name == HOSTFXR_TEST:
         return [python, "-B", "-m", "unittest", "test_hostfxr_validate"], ROOT / HOSTFXR_DIR
-    return [python, "-B", "-m", "unittest", name], ROOT
+    return [python, "-B", "-m", "unittest", *(tests or [name])], ROOT
 
 
-def run_module(name: str, python: str) -> tuple[str, int, float, str]:
+def run_module(name: str, python: str, tests: Sequence[str] = ()) -> tuple[int, float, str]:
     started = time.monotonic()
     # a hashed venv is immutable once made and made under its own lock by ensure_venv, so no lock is held through the tests
     if name == FONT_PILOT_MODULE:
         python = font_pilot_venv()
-    command, cwd = command_for(name, python)
+    command, cwd = command_for(name, python, tests)
     done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})  # hd_font picks its venv from its own lock read and the inherited override
-    return name, done.returncode, time.monotonic() - started, done.stdout + done.stderr
+    code, output = done.returncode, done.stdout + done.stderr
+    if tests and code == 0 and not re.search(rf"^Ran {len(tests)} tests? in ", output, re.MULTILINE):
+        code, output = 1, f"{output}\nthis part was given {len(tests)} tests and did not run them all"
+    return code, time.monotonic() - started, output
+
+
+def run_job(name: str, python: str) -> list[tuple[str, int, float, str]]:
+    """One job of the pool: a module, its parts side by side; (label, exit code, seconds, output) of each."""
+    parts = parts_of(name)
+    with ThreadPoolExecutor(max_workers=len(parts)) as pool:
+        return [(label, *result) for (label, _), result in zip(parts, pool.map(lambda part: run_module(name, python, part[1]), parts))]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -121,15 +183,17 @@ def main(argv: list[str] | None = None) -> int:
     python_of = lambda n: venv_python if n in VENV_MODULES else sys.executable  # noqa: E731
     names.sort(key=lambda n: SLOW_FIRST.index(n) if n in SLOW_FIRST else len(SLOW_FIRST))
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        for name, code, seconds, output in pool.map(lambda n: run_module(n, python_of(n)), names):
+        for label, code, seconds, output in chain.from_iterable(pool.map(lambda n: run_job(n, python_of(n)), names)):
             tail = output.strip().splitlines()[-1] if output.strip() else ""
-            print(f"{'ok  ' if code == 0 else 'FAIL'} {name} {seconds:.1f}s {tail if code == 0 else ''}".rstrip(), flush=True)
+            print(f"{'ok  ' if code == 0 else 'FAIL'} {label} {seconds:.1f}s {tail if code == 0 else ''}".rstrip(), flush=True)
             if code != 0:
-                failed.append(name)
+                failed.append(label)
                 print(output, flush=True)
     total = time.monotonic() - started
-    print(f"LOCAL_DEV TESTS {'FAIL' if failed else 'PASS'}: {len(names) - len(failed)}/{len(names)} modules in {total:.0f}s"
-          + (f"; failed: {', '.join(failed)}" if failed else ""))
+    used = resource.getrusage(resource.RUSAGE_CHILDREN)
+    failed_modules = {label.split("[")[0] for label in failed}
+    print(f"LOCAL_DEV TESTS {'FAIL' if failed else 'PASS'}: {len(names) - len(failed_modules)}/{len(names)} modules in {total:.0f}s"
+          f" (processor {used.ru_utime + used.ru_stime:.0f}s)" + (f"; failed: {', '.join(failed)}" if failed else ""))
     return 1 if failed else 0
 
 

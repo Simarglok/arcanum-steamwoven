@@ -67,9 +67,22 @@ public sealed record NavigationRuleProfile
     /// </summary>
     public bool PlannedStepPassesNewPieces { get; init; }
 
+    /// <summary>
+    /// ARC-WORLD-5393 (ledger VG5, VG6, WM122; 0x433C80, 0x434030, 0x42B940): the original tests the PC's load only when a run begins to run (a fresh goal 4's first node, an object click). A run click on a
+    /// walk in progress and a further town-map waypoint of an always-run hero turn the run flag on whatever the load (their load test is dead code), and nothing stops a runner who becomes overloaded on the way.
+    /// Original keeps the three cases; Steamwoven tests the load in each (a gameplay bug under the owner's rule for original bugs of 2026-10-28). Read when the flag is set and at each step.
+    /// </summary>
+    public bool OverloadedRunnerRunsOn { get; init; }
+
+    /// <summary>
+    /// ARC-MAGIC-5489 (ledger CPB3, 0x43F1C0): the original's break of a scenery sets no off, destroyed or no-block flag, so a piece of Wall of Stone brought to 0 hit points looks the same, still blocks and takes no more damage
+    /// until the spell ends. Original keeps it; in Steamwoven the broken piece is gone and its way is free (the owner's rule for original bugs of 2026-10-28). Read whenever the pieces are asked.
+    /// </summary>
+    public bool BrokenPieceStillBlocks { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 

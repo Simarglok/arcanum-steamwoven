@@ -111,12 +111,12 @@ public sealed class QuestScenarioItemAimRealDataTests
         Assert.AreEqual(2, aim.LastScriptTrapUse!.Plan.RefusalLine, "the refusal is line 2");
         Assert.IsTrue(world.Actions.Runs.ItemUseRun is null && world.Held().Contains(trap), "goal 39 ended and the device stays");
 
-        // 4. A timed bomb (item 15154, record 176) used on the tile of step 2 is destroyed, leaves its marker (prototype 4047) and sets the 88 s fuse; when the fuse ends the cast host casts the record at the tile.
+        // 4. A timed bomb (item 15154, record 176) used on the tile of step 2 is destroyed, leaves its marker (prototype file 4067) and sets the 88 s fuse; when the fuse ends the cast host casts the record at the tile.
         var bomb = world.Give(15154);
         Assert.IsTrue(world.Inventory.UseFacts(session, bomb, null) is { TrapDevice: true }, "prototype 15154 reads as a trap device");
         var markers = session.QueryCreatedObjects(mapId).Count;
         var placedLine = aim.PlaceTrapDeviceUse(bomb, null, new SpellLocation(checked((uint)spot.X), checked((uint)spot.Y)));
-        Assert.IsTrue(aim.LastTrapDeviceUse is { Outcome: SessionTrapDeviceOutcome.Placed, Marker.Prototype: 4047 } && !world.Held().Contains(bomb), $"the bomb was placed and spent: {placedLine}");
+        Assert.IsTrue(aim.LastTrapDeviceUse is { Outcome: SessionTrapDeviceOutcome.Placed, Marker.Prototype: 4067 } && !world.Held().Contains(bomb), $"the bomb was placed and spent: {placedLine}");
         Assert.IsTrue(session.QueryCreatedObjects(mapId).Count == markers + 1 && session.QueryTrapDevices().Count == 1, "the marker and the fuse are in the session");
         var casts = new List<SessionTrapDeviceCast>();
         Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, session.JumpClocks(session.QueryClockSnapshot().Token, Arcanum.Simulation.Traps.TrapDeviceRules.FuseMs).Disposition, "the game clock moved by the fuse");
@@ -179,7 +179,7 @@ public sealed class QuestScenarioItemAimRealDataTests
         {
             ApplyWithoutTriggerer = (row, run, counters, flags) => { var effect = caster.ApplyTrapEffect(new(map.Id(row), null, run, counters, flags)); effects.Add(effect); return effect; },
         });
-        var target = map.LaidTrap!(marker)!.Object!;
+        var target = map.CreatedTarget!(marker)!.Object!;
         Assert.AreEqual((100, true, false), (target.Baseline.Points + target.Baseline.Adjustment, target.Baseline.Trapped, target.Baseline.HasDestroyedArt), "prototype 26021");
 
         AreaObjectHit Blast(int record, bool breaks)

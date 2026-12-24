@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Characters;
 using Arcanum.Data.Combat;
 using Arcanum.Data.Content;
 using Arcanum.Data.Inventory;
@@ -29,8 +30,8 @@ public sealed class AreaWieldArtFileCensusRealDataTests
         internal readonly List<string> Changed = [];
         private readonly AreaBarterData _data;
         private readonly MesFile _monsters, _uniques;
-        private readonly AreaCritterArtFiles _art;
-        private readonly List<Gear> _all = [];
+        internal readonly AreaCritterArtFiles Art;
+        internal readonly List<Gear> All = [];
         private int _npcs;
 
         internal Census(string root)
@@ -42,9 +43,9 @@ public sealed class AreaWieldArtFileCensusRealDataTests
             _data = AreaBarterData.Load(Path.Combine(root, "modules", "Arcanum.dat")).Data!;
             MesFile Names(string path) => MesFile.Parse(Stack.Read(Stack.Resolve(path).Candidates[0]).Bytes!).File!;
             _monsters = Names("art/monster/monster.mes"); _uniques = Names("art/unique_npc/unique_npc.mes");
-            _art = new(Name, path => Stack.Resolve(path).Winner is not null);
-            foreach (var (number, fields) in Prototypes) if (Make(number, fields) is { } gear) _all.Add(gear);
-            Assert.AreEqual(328, _all.Count, "the installed weapons, shields and body armours changed");
+            Art = new(Name, path => Stack.Resolve(path).Winner is not null);
+            foreach (var (number, fields) in Prototypes) if (Make(number, fields) is { } gear) All.Add(gear);
+            Assert.AreEqual(328, All.Count, "the installed weapons, shields and body armours changed");
         }
 
         public void Dispose() => Stack.Dispose();
@@ -83,12 +84,12 @@ public sealed class AreaWieldArtFileCensusRealDataTests
                 return EquipmentRules.CheckWear(g.Facts.Item, g.Slot, wearer, worn) == EquipmentRefusal.None;
             }
             bool Holds(Gear g, Gear? with) =>
-                AreaRestockHost.ArtHolds(g.Slot, g.Facts, with is null ? new Dictionary<EquipmentSlot, SessionWearableItem>() : new() { [with.Slot] = with.Facts }, art, art, _art.Exists);
+                AreaRestockHost.ArtHolds(g.Slot, g.Facts, with is null ? new Dictionary<EquipmentSlot, SessionWearableItem>() : new() { [with.Slot] = with.Facts }, art, art, Art.Exists);
             void Count(SortedDictionary<string, int> counts, string key) => counts[key] = counts.GetValueOrDefault(key) + 1;
             foreach (var (from, g) in held)
                 if (Wears(g, null) && !Holds(g, null)) Count(Own, $"{from} {body} {g.Slot} {g.Part}");
             if (art >> 28 == 2)
-                foreach (var g in _all)
+                foreach (var g in All)
                     if (Wears(g, null) && !Holds(g, null)) Count(Any, $"{body} {g.Slot} {g.Part}");
             foreach (var weapon in held.Select(h => h.Gear).Where(g => g.Slot == EquipmentSlot.Weapon && Wears(g, null) && Holds(g, null)).DistinctBy(g => g.Prototype))
                 foreach (var shield in held.Select(h => h.Gear).Where(g => g.Slot == EquipmentSlot.Shield && Wears(g, weapon)).DistinctBy(g => g.Prototype))
@@ -155,6 +156,80 @@ public sealed class AreaWieldArtFileCensusRealDataTests
         }
         census.Expect("created critters own", census.Own, 497, "source monster ls1 Weapon 2: 2", "source unique krguw Weapon 2: 3", "source unique krguw Weapon 8: 1");
         census.Verify();
+    }
+
+    /// <summary>ARC-RENDER-5417, opt-in (DAT_ROOT = the game folder): the bodies the hero can have (the new-character screen's races and genders) against every installed weapon, shield and body armour the wear rules let them
+    /// wear, in each body armour they can dress in; then what a new character's clothes and the pre-made heroes' starts become.</summary>
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
+    public void The_hero_s_bodies_against_the_installed_items()
+    {
+        var root = Root();
+        using var census = new Census(root);
+        var refused = new SortedDictionary<string, SortedSet<int>>(StringComparer.Ordinal);
+        var clothes = new List<string>();
+        foreach (var race in Enum.GetValues<CharacterRace>())
+            foreach (var gender in new[] { CharacterGender.Male, CharacterGender.Female })
+            {
+                if (!CharacterCreationRules.Allows(race, gender)) continue;
+                using var hero = Hero(race, gender);
+                var check = AreaHeroWearArt.Wield(hero, census.Art.Exists);
+                var wearer = new EquipmentWearer { Race = race, Gender = gender };
+                bool Wears(Gear g, Gear? with = null) => EquipmentRules.CheckWear(g.Facts.Item, g.Slot, wearer, with is null ? new Dictionary<EquipmentSlot, EquipmentItem>() : new() { [with.Slot] = with.Facts.Item }) == EquipmentRefusal.None;
+                bool Holds(Gear g, params Gear?[] worn) => check(g.Slot, g.Facts, worn.OfType<Gear>().ToDictionary(w => w.Slot, w => w.Facts));
+                void Refuse(string what, Gear g)
+                {
+                    var key = $"{race} {gender} {what}";
+                    if (!refused.TryGetValue(key, out var set)) refused[key] = set = [];
+                    set.Add(g.Prototype);
+                }
+                var armours = census.All.Where(g => g.Slot == EquipmentSlot.Armor && Wears(g)).ToArray();
+                foreach (var g in armours) if (!Holds(g)) Refuse($"Armor {g.Part}", g);
+                // One armour of each part that can be worn, and none.
+                var dressed = armours.Where(g => Holds(g)).DistinctBy(g => g.Part).OrderBy(g => g.Part).Cast<Gear?>().Prepend(null).ToArray();
+                var shield = census.All.First(g => g.Slot == EquipmentSlot.Shield);
+                foreach (var armour in dressed)
+                    foreach (var g in census.All.Where(g => g.Slot != EquipmentSlot.Armor && Wears(g)))
+                    {
+                        var part = armour is null ? "bare" : armour.Part.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        if (!Holds(g, armour)) Refuse($"{g.Slot} {g.Part} in {part}", g);
+                        else if (g.Slot == EquipmentSlot.Weapon && Wears(g, shield) && !Holds(g, armour, shield)) Refuse($"{g.Slot} {g.Part} with a shield in {part}", g);
+                    }
+                var suit = OpeningKitRules.Clothes(gender, EquipmentRules.ArmorSize(race))!.Value;
+                var made = census.All.Single(g => g.Prototype == suit + 20);
+                if (!Wears(made) || !Holds(made)) clothes.Add($"{race} {gender} {suit}");
+            }
+        // First observation 2026-12-24 (installed 1.0.7.4 data): one weapon part for one body, whatever it wears; every other body holds all of its items, a shield beside each weapon included.
+        int[] weapons = [6053, 6064, 6069, 6100, 6101, 6102, 6103, 6104, 6105, 6106, 6107, 6108, 6135, 6136, 6138, 6193];
+        foreach (var (key, items) in refused) Console.WriteLine($"ARC-RENDER-5417 {key}: {string.Join(",", items)}");
+        CollectionAssert.AreEqual(new[] { "1", "2", "6", "8", "bare" }.Select(part => "HalfOgre Male Weapon 6 in " + part).ToArray(), refused.Keys.ToArray());
+        Assert.IsTrue(refused.Values.All(items => items.SequenceEqual(weapons)));
+        Assert.AreEqual(0, clothes.Count, "every race keeps its clothes: " + string.Join("; ", clothes));
+
+        var module = Path.Combine(root, "modules", "Arcanum.dat");
+        foreach (var premade in AreaStartingHero.Premade)
+        {
+            var load = AreaStartingHero.Load(module, premade);
+            string Start(Func<uint, bool>? exists)
+            {
+                using var owner = AreaTransitionCoordinator.CreateSession(ConversationSessionFixture.Clock, Guid.NewGuid(), Guid.NewGuid(), AreaGridSession.Cell(AreaGridSession.Spawn), 1, load, artExists: exists).Owner!;
+                return string.Join(",", owner.QueryEquipment().Worn.Select(worn => $"{worn.Slot} {owner.QueryHeroKit().First(item => item.Entity == worn.Entity).Kind.Prototype}"));
+            }
+            var start = Start(census.Art.Exists);
+            Assert.AreEqual(Start(null), start, premade.Name + ": the start is the one without the test");
+            if (premade.Name == "half-ogre-male") Assert.AreEqual("Weapon 6049,Armor 8089,Boots 8188", start);
+        }
+        // The one background whose items hold a refused weapon, and whether the new-character screen offers it to a half-ogre man.
+        var table = AreaStartingHero.Load(module, AreaStartingHero.NewCharacter).Backgrounds!;
+        var given = Enumerable.Range(0, table.Count).Where(number => table.Block(number).Block is { } block && block.Items.Any(item => weapons.Contains(item + 20))).ToArray();
+        CollectionAssert.AreEqual(new[] { 71 }, given);
+        Assert.IsFalse(table.Allows(71, (int)CharacterRace.HalfOgre, BackgroundTable.MaleGender), "the new-character screen offers it to a half-ogre man");
+    }
+
+    private static GameSessionOwner Hero(CharacterRace race, CharacterGender gender)
+    {
+        var definition = new SessionHeroDefinition(16089, race, gender, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 0, 0, null, null, 385, []);
+        return AreaTransitionCoordinator.CreateSession(ConversationSessionFixture.Clock, Guid.NewGuid(), Guid.NewGuid(), AreaGridSession.Cell(AreaGridSession.Spawn), 1,
+            new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, definition, 2352, 0, null, "synthetic")).Owner!;
     }
 
     /// <summary>Opt-in (DAT_ROOT = the game folder): the NPCs of every whole map.</summary>

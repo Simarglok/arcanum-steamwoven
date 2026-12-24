@@ -54,14 +54,13 @@ public sealed record AreaOptionControl(AreaOption Option, AreaOptionsPage Page, 
 /// <summary>
 /// ARC-UI-013: the original's options window (window 6, ledger OP1–OP8) as Steamwoven offers it. The table is the original's: 16
 /// controls on three pages, each with its <c>arcanum.cfg</c> setting and registered default. Steamwoven shows the controls whose
-/// function it has (difficulty, the default combat mode without fast turn-based, auto attack, Always Run, ARC-UI-021's floating text
+/// function it has (difficulty, the default combat mode, auto attack, Always Run, ARC-UI-021's floating text
 /// level and speed, the three volumes) and hides the rest with the reason (FR-UI-001: only what the profile supports); a page all of
 /// whose controls are hidden is hidden too.
 /// </summary>
 public static class AreaOptionTable
 {
     public const string NoModules = "one module is offered; choosing a module is not built";
-    public const string NoFastTurnBased = "Fast Turn Based is not built";
     public const string NoVideoPage = "no video control is built";
     public const string OffOn = "mes/OptionsOffOn.mes";
     public const string Difficulties = "mes/OptionsDifficulty.mes";
@@ -85,7 +84,7 @@ public static class AreaOptionTable
         new(AreaOption.Module, AreaOptionsPage.Game, 0, AreaOptionKind.Modules, 0, 0, null, "module", 0, NoModules),
         new(AreaOption.Difficulty, AreaOptionsPage.Game, 1, AreaOptionKind.List, 2, 2, Difficulties, "difficulty", 1, null),
         new(AreaOption.ViolenceFilter, AreaOptionsPage.Game, 2, AreaOptionKind.List, 1, 1, OffOn, "violence filter", 0, null),
-        new(AreaOption.DefaultCombatMode, AreaOptionsPage.Game, 3, AreaOptionKind.List, 2, 1, CombatModes, "turn-based", 0, null, NoFastTurnBased),
+        new(AreaOption.DefaultCombatMode, AreaOptionsPage.Game, 3, AreaOptionKind.List, 2, 2, CombatModes, "turn-based", 0, null),
         new(AreaOption.AutoAttack, AreaOptionsPage.Game, 4, AreaOptionKind.List, 1, 1, OffOn, "auto attack", 1, null),
         new(AreaOption.AutoSwitchWeapons, AreaOptionsPage.Game, 5, AreaOptionKind.List, 1, 1, OffOn, "auto switch", 0, null),
         new(AreaOption.AlwaysRun, AreaOptionsPage.Game, 6, AreaOptionKind.List, 1, 1, OffOn, "always run", 0, null),
@@ -182,6 +181,18 @@ public sealed record AreaGameSettings
         init => _difficulty = value is < 0 or > MaxDifficulty ? throw new ArgumentOutOfRangeException(nameof(value)) : value;
     }
     public bool TurnBased { get; init; }
+
+    /// <summary>ARC-COMBAT-5427: the "fast turn-based" setting (default off; <see cref="Arcanum.Simulation.Combat.TurnBasedRules.FastTurn"/> reads it). Space's toggle leaves it, so turn-based switched on again is fast again.</summary>
+    public bool FastTurnBased { get; init; }
+
+    /// <summary>ARC-COMBAT-5427: the Default Combat Mode value the options show: 0 real time, 1 turn-based, 2 fast turn-based (only while <paramref name="turnBased"/> is on).</summary>
+    [OriginalFunction(0x589610, OriginalFunctionScope.Partial)]
+    public static int CombatMode(bool turnBased, bool fast) => !turnBased ? 0 : fast ? 2 : 1;
+
+    /// <summary>ARC-COMBAT-5427: the two settings a Default Combat Mode value writes: 0 both off, 1 turn-based alone, 2 both.</summary>
+    [OriginalFunction(0x5896A0, OriginalFunctionScope.Partial)]
+    public AreaGameSettings WithCombatMode(int mode) => mode is < 0 or > 2 ? throw new ArgumentOutOfRangeException(nameof(mode)) : this with { TurnBased = mode >= 1, FastTurnBased = mode == 2 };
+
     public bool AutoAttack { get; init; }
 
     /// <summary>ARC-UI-2174: the one HD setting (default off; launcher row HD Off/On, the H key, the palette action): the interface art and fonts draw their HD

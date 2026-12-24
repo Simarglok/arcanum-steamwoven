@@ -51,7 +51,7 @@ public partial class TerrainViewerApp
         SessionWieldTarget? target = null;
         if (hint is not null && _worldActor.Session is AreaGridSession session && session.Chart.ToWorld(session.State.CommittedCell) is var at)
             target = AreaHeroAutoSwitch.Target(LiveWorldCell(hint), (at.X, at.Y), magneticInversion);
-        var result = owner.WieldBestWeapon(owner.Version, entity => host.Wearable(owner, entity, _areaKitWear), (_, _) => true, host.InsertCheck, target, host.ItemScripts(owner));
+        var result = owner.WieldBestWeapon(owner.Version, entity => host.Wearable(owner, entity, _areaKitWear), AreaHeroWearArt.Wield(owner, CritterArtFileExists), host.InsertCheck, target, host.ItemScripts(owner));
         var wielded = result.Steps.FirstOrDefault(step => step.Wielded is not null)?.Wielded;
         ShowEquipBest(result);
         GD.Print($"ARC-COMBAT-1720 auto-switch why={why} hint={hint?.Key.ToString() ?? "none"} target={(target is { } t ? $"{t.Distance}/{t.MagneticInversion}" : "none")} disposition={result.Disposition} failure={result.Failure}"

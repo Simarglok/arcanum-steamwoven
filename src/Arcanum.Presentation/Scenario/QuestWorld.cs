@@ -52,12 +52,16 @@ public sealed partial class QuestWorld : IDisposable
         _stack = stack; _content = content; Session = session; Area = area; Steps = steps; Map = map; Inventory = inventory; Combat = combat; Talk = talk;
         Events = events; Hero = hero; Launch = launch;
         // ARC-SCRIPT-4300: a refused run names its reason in the step's events (the record the viewer's log and bug report read, ARC-SCRIPT-4217).
-        _refused = entry => Note(new("refused", entry.Script.ToString(), entry.Format()));
+        _refused = NoteRefusals(new(this));
         ScrRefusalRecord.Shared.Clear(); // the record dedups by reason: an earlier world's entry would hide this one's
         ScrRefusalRecord.Shared.Added += _refused;
     }
 
     private readonly Action<ScrRefusalEntry> _refused;
+
+    // ARC-DEV-5510: the shared record outlives every world, so it holds this one weakly: a world a scenario drops without Dispose is collected with its map and session.
+    private static Action<ScrRefusalEntry> NoteRefusals(WeakReference<QuestWorld> world) =>
+        entry => { if (world.TryGetTarget(out var open)) open.Note(new("refused", entry.Script.ToString(), entry.Format())); };
 
     /// <summary>The session the world runs on: the one it was opened over, then the loaded one after <see cref="SaveAndLoad"/> (ARC-SCRIPT-4351; the hosts read it at use time or are built over it again at the load).</summary>
     public GameSessionOwner Session { get; private set; }
@@ -125,7 +129,7 @@ public sealed partial class QuestWorld : IDisposable
         var records = new AreaMapRecords(launch, near: _ => arrival).Load(area.Snapshot.RuntimeMap, CancellationToken.None).Map
             ?? throw new InvalidOperationException("QUEST_MAP_RECORDS");
         var premadeLoad = premade is null ? null : AreaStartingHero.Load(Path.Combine(root, "modules", "Arcanum.dat"), AreaStartingHero.Find(premade) ?? throw new InvalidOperationException("QUEST_NO_HERO"));
-        var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence, premadeLoad);
+        var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence, premadeLoad, new AreaExtraArt(stack).CritterArtExists);
         var near = new EntityNear(arrival);
         // ARC-DEV-4456: the facts of an item the session made come from its prototype in the same content stack, as the viewer's host reads them (ARC-DEV-305, B36), and the session reads the prototypes' scripts and weights (ARC-DEV-099).
         var prototypes = new AreaPrototypeItems(stack);
@@ -164,6 +168,8 @@ public sealed partial class QuestWorld : IDisposable
         var made = new QuestWorld(stack, content, session, area, steps, records, inventory, combat, talk, events, hero, launch) { _premade = premadeLoad };
         // The viewer's HealerHost (ARC-SCRIPT-1790): the healer replies of a talk read the AI host the kit has started.
         talk.HealerHost = () => current.Value?._ai;
+        // ARC-AI-5477: and its hostile check, asked at a talk's start and at a picked reply (DR2, HR1); without a started AI host nobody is hostile.
+        talk.NpcHostile = entity => current.Value?._ai?.HostileToHero(entity) == true;
         current.Value = made; made._current = current; opening = null; made._transfers = transfers; made._worldMap = worldMap; made._mapArea = mapArea; made._records = records; made.WindowCentre = load.AreaMapWindowCentre;
         made.Dialog = new QuestDialogLive(made);
         made.BindSession();
@@ -401,6 +407,7 @@ public sealed partial class QuestWorld : IDisposable
         public AreaPcOverlay Overlay => world.PcOverlay;
         public Arcanum.Data.Characters.AiParameterTable? Parameters => world._companions?.Table;
         public bool HumanTiming => true;
+        public GaitTiming? BodyTiming(string entity) => world.BodyTiming(entity);
         public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? NpcSheet => world._npcSheet;
         public AreaScriptHooks Hooks => world.ScriptHooks;
     }
@@ -602,5 +609,5 @@ public sealed partial class QuestWorld : IDisposable
         return outcome;
     }
 
-    public void Dispose() { ScrRefusalRecord.Shared.Added -= _refused; _extraArt?.Dispose(); _stack.Dispose(); }
+    public void Dispose() { ScrRefusalRecord.Shared.Added -= _refused; _extraArt?.Dispose(); _bodyArchives.Dispose(); _stack.Dispose(); }
 }

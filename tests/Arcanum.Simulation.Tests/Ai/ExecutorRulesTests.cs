@@ -133,6 +133,22 @@ public sealed class ExecutorRulesTests
             return true;
         }
 
+        // ARC-COMBAT-5395: the combat mode's run counter (0x430FC0): off by default, as a world with no combat mode.
+        public int RunPeriod;
+        public readonly List<(int Before, bool Replan)> RunCounts = [];
+        public int RunCharges;
+        public int CountRunStep(string id, int count, bool replan)
+        {
+            if (RunPeriod == 0) return count;
+            RunCounts.Add((count, replan));
+            (count, var charge) = RealTimeCombatRules.RunStep(count, RunPeriod);
+            if (!charge) return count;
+            RunCharges++;
+            var fatigue = Mover(id).Fatigue - 1;
+            Movers[id] = Mover(id) with { Fatigue = fatigue, CannotTurn = fatigue < 1 };
+            return count;
+        }
+
         public int GetUp(string id) { Calls.Add("get up"); Movers[id] = Mover(id) with { KnockedDown = false }; return 300; }
         // ARC-DEV-137: the get-up is the real goal 63 now; its start shows animation 8, which stands the fake critter up.
         public void ShowArt(string id, int animation, int frame)
@@ -696,6 +712,106 @@ public sealed class ExecutorRulesTests
         Assert.AreEqual("plan ToTile", world.Calls[0], "the walk plans again at once, before it takes another step toward the old tile");
         Assert.AreEqual(GoalPathFlags.None, next.Run!.PathFlags, "the flag is consumed");
         Assert.AreNotEqual("step 7,5", world.Calls.Skip(1).FirstOrDefault(), "no step of the old segment");
+    }
+
+    // ---- the run counter in combat mode (ARC-COMBAT-5395, 0x430FC0) ----
+
+    private static (World World, GoalRun Run) Runner(int fatigue, int tiles, int period = 5)
+    {
+        var world = new World { RunPeriod = period };
+        world.At[Npc] = new(5, 5);
+        world.Movers[Npc] = new(Fatigue: fatigue, MaxFatigue: 40);
+        return (world, new(Npc, default, new GoalFrame(GoalType.RunToTile, tile: new CellCoord(5 + tiles, 5))) { Flags = GoalRunFlags.Running });
+    }
+
+    [TestMethod]
+    [DataRow(4, 5, 0)]
+    [DataRow(5, 5, 1)]
+    [DataRow(8, 5, 1)]
+    [DataRow(12, 5, 1)] // 8 + 4: the second segment starts from 0 again
+    [DataRow(16, 5, 2)]
+    [DataRow(40, 5, 5)]
+    [DataRow(40, 20, 0)] // a fatigue-limiting runner never reaches 20 in a segment of 8
+    [DataRow(40, 1, 40)]
+    public void ANpcRunnerPaysFatigueAtThePeriodCountedPerSegment(int tiles, int period, int charges)
+    {
+        var (world, run) = Runner(100, tiles, period);
+        Drive(run, world, Steamwoven);
+        Assert.AreEqual(new CellCoord(5 + tiles, 5), world.At[Npc]);
+        Assert.AreEqual(tiles, world.RunCounts.Count, "each run step counts once");
+        Assert.AreEqual(charges, world.RunCharges);
+    }
+
+    [TestMethod]
+    public void AWalkingNpcCountsNothing()
+    {
+        var (world, run) = Runner(20, 10);
+        Drive(run with { Flags = GoalRunFlags.None }, world, Steamwoven);
+        Assert.AreEqual(0, world.RunCounts.Count);
+    }
+
+    [TestMethod]
+    public void ANpcRetargetCountsOneStepAndTheNewPathGoesOnFromTheCount()
+    {
+        var (world, run) = Runner(20, 12);
+        var step = AiExecutorRules.Step(run, world, Rolls, Steamwoven);
+        step = AiExecutorRules.Step(step.Run!, world, Rolls, Steamwoven);
+        Assert.AreEqual(2, step.Run!.Top.RunSteps);
+        var retargeted = step.Run.WithFrames(step.Run.Frames.SetItem(0, step.Run.Frames[0] with { Tile = new CellCoord(7, 14) })) with { PathFlags = GoalPathFlags.Replan };
+        step = AiExecutorRules.Step(retargeted, world, Rolls, Steamwoven);
+        CollectionAssert.AreEqual(new[] { (0, false), (1, false), (2, true), (3, false) }, world.RunCounts);
+        Assert.AreEqual((3, 4), (step.Run!.Bottom.RunSteps, step.Run.Top.RunSteps), "the retarget handed 3 to the parent, the new path's first step made it 4");
+    }
+
+    [TestMethod]
+    public void AMeleeApproachHandsTheCountOverWhenItsTargetMovesAndARangedOneLosesIt()
+    {
+        foreach (var ranged in new[] { false, true })
+        {
+            var world = Arena(12);
+            world.RunPeriod = 5; world.Weapon = ranged; world.Range = ranged ? 3 : 1;
+            var step = AiExecutorRules.Step(AttackRun() with { Flags = GoalRunFlags.Running }, world, Rolls, Steamwoven);
+            Assert.AreEqual(ranged ? GoalType.RangedApproach : GoalType.MeleeApproach, step.Run!.Top.Goal);
+            Assert.AreEqual(1, step.Run.Top.RunSteps);
+            world.At[Foe] = new(22, 14);
+            step = AiExecutorRules.Step(step.Run, world, Rolls, Steamwoven);
+            CollectionAssert.AreEqual(new[] { (0, false), (1, true), (ranged ? 0 : 2, false) }, world.RunCounts);
+        }
+    }
+
+    [TestMethod]
+    public void ANpcOutOfFatigueWalksAndItsRunLosesTheRunFlag()
+    {
+        // An undead critter never falls: it walks from fatigue 0 on, and goes on walking when the fatigue comes back.
+        var (world, run) = Runner(0, 4);
+        var step = AiExecutorRules.Step(run, world, Rolls, Steamwoven);
+        Assert.IsFalse(step.Run!.Flags.HasFlag(GoalRunFlags.Running));
+        world.Movers[Npc] = new(Fatigue: 20, MaxFatigue: 40);
+        Drive(step.Run, world, Steamwoven);
+        Assert.AreEqual(0, world.Calls.Count(c => c.EndsWith("run", StringComparison.Ordinal)));
+        Assert.AreEqual(0, world.RunCounts.Count);
+    }
+
+    [TestMethod]
+    public void ARetargetOfAHeldRunnerWithNoChargeKeepsItsRun()
+    {
+        var (world, run) = Runner(20, 12);
+        var step = AiExecutorRules.Step(run, world, Rolls, Steamwoven);
+        world.Movers[Npc] = world.Movers[Npc] with { CannotTurn = true };
+        world.Held = true; // stoned: it waits at the step start
+        step = AiExecutorRules.Step(step.Run! with { PathFlags = GoalPathFlags.Replan }, world, Rolls, Steamwoven);
+        Assert.AreEqual((AiRunEnd.Running, AiExecutorReason.StepHeld), (step.End, step.Reason));
+    }
+
+    [TestMethod]
+    public void ARetargetWhoseChargeKnocksTheRunnerOutEndsTheRunAtOnce()
+    {
+        var (world, run) = Runner(1, 12, period: 2);
+        var step = AiExecutorRules.Step(run, world, Rolls, Steamwoven);
+        world.Calls.Clear();
+        var after = AiExecutorRules.Step(step.Run! with { PathFlags = GoalPathFlags.Replan }, world, Rolls, Steamwoven);
+        Assert.AreEqual(AiRunEnd.Killed, after.End);
+        Assert.AreEqual(0, world.Calls.Count, "no plan and no step of an unconscious runner");
     }
 
     [TestMethod]

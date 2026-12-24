@@ -102,6 +102,11 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(selection.zones, (CORE,))
         self.assertEqual(selection.because[CORE][0], "src/Arcanum.Godot/AreaInventoryPanel.cs")
 
+    def test_a_change_to_the_sheet_tabs_kit_runs_their_stage(self) -> None:  # ARC-UI-4560
+        for path in ("src/Arcanum.Godot/AreaCharacterSheetArtView.cs", "src/Arcanum.Godot/AreaKitFixtures.cs",
+                     "src/Arcanum.Presentation/SteamwovenKitComposer.cs", "tools/terrain-viewer/Godot/TerrainViewerKitSheetTabsSmoke.cs"):
+            self.assertIn("sheet-tabs", smoke_zones.stages_of(self.select(path).pr_zones, smoke.map_stages()), path)
+
     def test_a_heavy_trigger_adds_its_zone_beside_the_core(self) -> None:
         selection = self.select("src/Arcanum.Simulation/Navigation/RouteFollower.cs", "src/Arcanum.World/AreaCellPicking.cs",
                                 "src/Arcanum.World/CrashSiteProfile.cs", "tools/terrain-viewer/Godot/TerrainViewerAreaMapCensus.cs")
@@ -376,7 +381,7 @@ class ZonePlanTests(unittest.TestCase):
 
     def test_the_stages_that_failed_in_the_daily_run_have_the_configuration_they_pass_in(self) -> None:
         wanted = {"junk": (smoke.RUINS, False), "critter-light": (smoke.LIGHT_MAP, False),
-                  "talk-teleport": (smoke.MAIN_MAP, True)}
+                  "talk-teleport": (smoke.MAIN_MAP, False)}
         for stage, (map_name, own) in wanted.items():
             self.assertEqual((smoke.STAGE_NEEDS[stage].map, smoke.STAGE_NEEDS[stage].own), (map_name, own), stage)
         steps = self.plan("pr", "--stages", "junk,critter-light,talk-teleport", "--no-build")

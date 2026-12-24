@@ -29,6 +29,12 @@ public interface IAiHeroWalkWorld
     CellCoord? Tile();
     /// <summary>The hero's encumbrance level (the run is refused from <see cref="AiExecutorRules.RunRefusedEncumbrance"/>).</summary>
     int Encumbrance { get; }
+    /// <summary>ARC-WORLD-5393: a run that has the run flag runs whatever the load (the Original setting, <c>NavigationRuleProfile.OverloadedRunnerRunsOn</c>); by default the load is tested at each step.</summary>
+    bool OverloadedRunsOn => false;
+    /// <summary>ARC-WORLD-5393 (0x42EDC0): the hero's fatigue is 0 or less: the step that starts so walks and takes the run flag off the run.</summary>
+    bool OutOfFatigue => false;
+    /// <summary>ARC-WORLD-5393: the gait the hero's own walk (goal 3 or 4) gives its next step, the run flag as the table reads it: the body follows it.</summary>
+    void OwnWalkGait(bool running) { }
     /// <summary>The hero is down (falling, unconscious, getting up, dead): it takes no step (the hero's own hosts get it up).</summary>
     bool Down { get; }
     /// <summary>ARC-DEV-302 (GT148): the hero is not able to act only because a hold (paralysis, stone) is on it: a walk is not ended as for a hero that is down, its step start waits
@@ -58,6 +64,10 @@ public interface IAiHeroWalkWorld
     /// <summary>ARC-WORLD-4965 (goal 5 node 5, ledger RW1): the step cost a retargeted walk pays on the replan flag at the cell <paramref name="at"/> the hero stands on (in a round for the hero whose turn
     /// it is: 2 action points, 1 running with fatigue, <c>TurnBasedRules.StepCost</c>); false when the round refuses it (the run is over).</summary>
     bool ChargeReplanStep(CellCoord at, bool running) => true;
+    /// <summary>ARC-COMBAT-5395 (0x430FC0): a planned segment (or the hand-over to the route follower) starts: the host counts the run steps the body takes in combat mode on from <paramref name="count"/>.</summary>
+    void StartRunSegment(int count) { }
+    /// <summary>ARC-COMBAT-5395: the run steps counted in the segment under way, the retarget's own (<see cref="ChargeReplanStep"/>) included.</summary>
+    int RunSteps => 0;
     /// <summary>Hands the walk to <paramref name="destination"/> to the host's route follower (a far goal): false when it refuses it.</summary>
     bool FollowRoute(CellCoord destination);
     /// <summary>The route follower still follows <paramref name="destination"/> (or the far goal handed on across a window move).</summary>
@@ -188,6 +198,7 @@ public static partial class AiExecutorRules
         var state = new HeroWalkState(run.Flags, run.PathFlags)
         {
             Approach = run.Bottom.Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem,
+            OwnWalk = run.Bottom.Goal is GoalType.MoveToTile or GoalType.RunToTile,
         };
         var reason = AiExecutorReason.None;
         for (var nodes = 1; ; nodes++)
@@ -217,7 +228,9 @@ public static partial class AiExecutorRules
                     if (top.Goal == GoalType.AttemptMove) state.PathFlags |= GoalPathFlags.Replan;
                     frames.RemoveAt(frames.Count - 1);
                     if (frames.Count == 0) return new(null, 0, AiRunEnd.Finished, nodes, reason);
-                    frames[^1] = frames[^1] with { Node = 1 };
+                    // ARC-COMBAT-5395 (0x425430): a retarget hands its count of run steps to the parent.
+                    frames[^1] = frames[^1] with { Node = 1, RunSteps = state.HandedRunSteps ?? frames[^1].RunSteps };
+                    state.HandedRunSteps = null;
                     break;
                 case Move.PopTwo:
                     // ARC-DEV-181: the walk of an attack ends (a refused step) and the attack goal under it decides again (it plans another approach, at most three).
@@ -272,8 +285,12 @@ public static partial class AiExecutorRules
         public GoalPathFlags PathFlags = pathFlags;
         /// <summary>ARC-COMBAT-2736: the walk is the approach of a use (38), loot (81) or pickup (15) run (the original's goals 8 and 61); the hero's own walk goals 3 and 4 and the walks of other goals (attack, cast, skills) are not covered (not read).</summary>
         public bool Approach;
+        /// <summary>ARC-WORLD-5393: the run is the hero's own walk (goal 3 or 4 at the bottom), whose run flag is the body's gait.</summary>
+        public bool OwnWalk;
         /// <summary>ARC-WORLD-3899: the current goal is the walk step of a goal 8 approach (<see cref="ReplanningApproach"/>).</summary>
         public bool GoalEightWalk;
+        /// <summary>ARC-COMBAT-5395: the count of run steps a retargeted goal 5 hands to its parent as it pops.</summary>
+        public int? HandedRunSteps;
     }
 
     // ARC-WORLD-3899 (ledger LR13): the frame of the goal 8 under which the walk step on top runs, for the parents whose original pushes goal 8 (38, 81, 15, 21, 39), whose walk is goal 61; -1 otherwise
@@ -321,7 +338,17 @@ public static partial class AiExecutorRules
     };
 
     private static bool HeroRunning(HeroWalkState state, IAiHeroWalkWorld world) =>
-        (state.Flags & GoalRunFlags.Running) != 0 && world.Encumbrance < RunRefusedEncumbrance;
+        (state.Flags & GoalRunFlags.Running) != 0 && (world.OverloadedRunsOn || world.Encumbrance < RunRefusedEncumbrance);
+
+    // ARC-WORLD-5393: the gait of the step about to start (0x42EDC0): a runner out of fatigue walks and loses the run flag, so a later retarget by a walk click does not run again; the body of the hero's own walk takes
+    // the same gait as the table. (The original keeps the flag of a concealed hero below prowling master here; that hero does not run either way.)
+    private static bool StepRunning(HeroWalkState state, IAiHeroWalkWorld world)
+    {
+        if (world.OutOfFatigue) state.Flags &= ~GoalRunFlags.Running;
+        var running = HeroRunning(state, world);
+        if (state.OwnWalk) world.OwnWalkGait(running);
+        return running;
+    }
 
     // Goals 3 and 4: the walk to a tile.
     private static Transition HeroTileNode(GoalFrame goal, HeroWalkState state, IAiHeroWalkWorld world)
@@ -346,8 +373,10 @@ public static partial class AiExecutorRules
             {
                 // ARC-WORLD-5041: a far walk has no goal 5 on its stack, so its retarget pays the original's one step cost (0x425430 node 5) here, through the same charge; a load's replan pays nothing.
                 if ((state.PathFlags & GoalPathFlags.LoadReplan) == 0 && !world.ChargeReplanStep(at, HeroRunning(state, world))) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
-                return new(Move.Next, 1, Top: goal with { Flags = goal.Flags & ~GoalFrameFlags.RouteFollow });
+                var handed = (state.PathFlags & GoalPathFlags.LoadReplan) == 0 ? world.RunSteps : goal.RunSteps;
+                return new(Move.Next, 1, Top: goal with { Flags = goal.Flags & ~GoalFrameFlags.RouteFollow, RunSteps = handed });
             }
+            StepRunning(state, world); // the follower's steps take the run's gait too (ARC-WORLD-5393)
             if (at == tile || !world.RouteFollowing(tile)) return new(Move.RouteStopped, Reason: AiExecutorReason.RunToTile);
             return new(Move.Restart, Delay: HeroRoutePollMs);
         }
@@ -366,7 +395,8 @@ public static partial class AiExecutorRules
             // 4: a plan the run holds (no replan flag) goes on to goal 5; a needed one is planned (5).
             case 4:
                 if ((state.PathFlags & GoalPathFlags.Replan) != 0 || goal.Path.IsDefaultOrEmpty) return Next(goal.Goal == GoalType.RunToTile ? 6 : 5);
-                return new(Move.Push, Frame: new GoalFrame(GoalType.AttemptMove, goal.Target, tile) { Path = goal.Path, PathIndex = 0 }, Reason: AiExecutorReason.RunToTile);
+                world.StartRunSegment(goal.RunSteps);
+                return new(Move.Push, Frame: new GoalFrame(GoalType.AttemptMove, goal.Target, tile) { Path = goal.Path, PathIndex = 0, RunSteps = goal.RunSteps }, Reason: AiExecutorReason.RunToTile);
             // 5: the plan.
             case 5:
                 var running = HeroRunning(state, world);
@@ -384,6 +414,7 @@ public static partial class AiExecutorRules
                         state.PathFlags &= ~(GoalPathFlags.Replan | GoalPathFlags.LoadReplan);
                         return End(AiExecutorReason.NoWalkStep);
                     case AiHeroPlanOutcome.Far when world.FollowRoute(tile):
+                        world.StartRunSegment(goal.RunSteps);
                         state.PathFlags &= ~(GoalPathFlags.Replan | GoalPathFlags.LoadReplan);
                         return new(Move.Restart, Delay: HeroRoutePollMs, Top: goal with { Flags = goal.Flags | GoalFrameFlags.RouteFollow, PlannedTargetTile = at });
                     default:
@@ -409,7 +440,12 @@ public static partial class AiExecutorRules
         // ARC-WORLD-4965 (0x425430 node 5, as the NPC walk's WalkNode, ledger RW1): the node first charges one step's cost; a refusal kills the run as an unpaid step does.
         // A load's replan (GoalPathFlags.LoadReplan) is no retarget: the original saved no flag, so a load charges nothing.
         if ((state.PathFlags & GoalPathFlags.Replan) != 0)
-            return (state.PathFlags & GoalPathFlags.LoadReplan) != 0 || world.ChargeReplanStep(at, HeroRunning(state, world)) ? new(Move.Pop) : new(Move.Kill, Reason: AiExecutorReason.Unpaid);
+        {
+            if ((state.PathFlags & GoalPathFlags.LoadReplan) != 0) return new(Move.Pop);
+            if (!world.ChargeReplanStep(at, HeroRunning(state, world))) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
+            state.HandedRunSteps = world.RunSteps;
+            return new(Move.Pop);
+        }
         var from = index == 0 ? at : goal.Path[index - 1];
         var next = index < goal.Path.Length ? goal.Path[index] : from;
         var straightRun = (state.Flags & GoalRunFlags.Flight) != 0;
@@ -448,7 +484,7 @@ public static partial class AiExecutorRules
         if ((state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
         // ARC-WORLD-3897, ARC-WORLD-3899, ARC-WORLD-3991 (ledger LR12): every walk of the hero's table. The original walks it with goals 5, 61 or 80 (own walk, skill and tile use: 5; goal 8's approaches: 61; attack: 61 or 80), which hold the same step nodes; a cast has no walk (EX13).
         var untested = index < goal.Path.Length - 1 && !straightRun;
-        var running = HeroRunning(state, world);
+        var running = StepRunning(state, world);
         var ms = straightRun ? world.BeginTestedStep(from, next, running) : untested ? world.BeginCritterUntestedStep(from, next, running) : world.BeginStep(from, next, running);
         if (ms <= 0) return BlockedWalk(goal, state);
         return new(Move.Next, 1, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = index + 1 });

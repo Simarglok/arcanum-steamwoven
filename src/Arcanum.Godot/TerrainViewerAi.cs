@@ -210,7 +210,7 @@ public partial class TerrainViewerApp
             ObserverStep = id => id == Arcanum.Simulation.Ai.AiSchedulerRules.Pc
                 ? _worldActor.Session is AreaGridSession walker ? AreaCritterLights.StepOffset(walker.State.Anchor.U, walker.State.Anchor.V, walker.State.CommittedCell) : null
                 : _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == id) is { } follower
-                    ? AreaCritterLights.StepOffset(follower.Grid.State.Anchor.U, follower.Grid.State.Anchor.V, follower.Grid.State.CommittedCell) : null,
+                    ? AreaCompanionGroup.OffsetOf(follower) : null,
             // ARC-SCRIPT-1773 (CS5): obj can see obj with the hero as the observer reads the hero's drawn facing (the octant of the object rotation, as the knockback host reads it).
             HeroRotation = () => _worldActor.Session is AreaGridSession ? _worldActor.State.Facing : null,
             LineOfFire = () => AiLineOfFire(),

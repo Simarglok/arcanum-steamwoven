@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-UI-039: the AREA hero is drawn with its own body (race and gender, HeroBody), not the fixed human woman every map load
 // publishes. Each frame the session hero's body is compared with the drawn one; on a change (a new game, a loaded save, a map
 // publication that brought the fixed human back) the body's ARTs are read from the actor archive once a run, uploaded, and the
-// actor, its gait timing and its plan are swapped (NPCs and companions keep the human timing). A body that cannot be read or
+// actor, its gait timing and its plan are swapped (NPCs and companions step with their own bodies' timing, ARC-WORLD-5468). A body that cannot be read or
 // swapped is drawn as the fixed human, with its reason in the log, and is not tried again that run. ARC-WORLD-112: the body wears
 // the hero's worn body armour (its use art's armour part and palette, ledger BA1–BA2); a worn body whose ARTs do not read is drawn bare.
 // ARC-RENDER-037: in combat mode the body shows the wielded weapon and the shield (0x465020, ledger WA1): it stands and attacks with
@@ -42,7 +42,7 @@ public partial class TerrainViewerApp
         var worn = session.QueryEquipment().Worn;
         var dressed = bare.Wearing(WornUseArt(session, worn, EquipmentSlot.Armor)) is { } armour && !_heroBodyFailures.ContainsKey(armour) ? armour : bare;
         if (ArmedBody(session, worn, dressed) is not { } armed) return dressed;
-        // A weapon and shield pair without its ARTs (the session's wear check does not test the art, WA8) still shows the weapon.
+        // A weapon and shield pair without its ARTs (worn in a save from before the wear check tested the art, WA8) still shows the weapon.
         return !_heroBodyFailures.ContainsKey(armed) ? armed : !_heroBodyFailures.ContainsKey(armed with { Shield = 0 }) ? armed with { Shield = 0 } : dressed;
     }
 
@@ -74,6 +74,17 @@ public partial class TerrainViewerApp
         if (use is not null) _bodyArmorUseArts[item.Entity] = use;
         return use;
     }
+
+    /// <summary>ARC-RENDER-5131, ARC-RENDER-5417: whether the file of a critter art id is in the game's content; yes while no content is open.</summary>
+    private bool CritterArtFileExists(uint art) => ExtraArt()?.CritterArtExists(art) ?? true;
+
+    /// <summary>ARC-RENDER-5417 (ledger BA6, WA8): the wear check's art test for a wear of the hero's now.</summary>
+    private SessionWearArtCheck HeroWearArt(GameSessionOwner session) =>
+        AreaHeroWearArt.Wear(session, entity => _inventoryHost?.Wearable(session, entity, _areaKitWear), CritterArtFileExists);
+
+    /// <summary>ARC-RENDER-5417: a wear the player asked for (<see cref="AreaHeroWear.Equip"/>).</summary>
+    private EquipmentMutationResult HeroWear(GameSessionOwner session, string item, EquipmentSlot slot, SessionWearableItem wearable, ISessionItemTriggers? triggers, HeroWearMessages messages = HeroWearMessages.Window) =>
+        AreaHeroWear.Equip(session, item, slot, wearable, HeroWearArt(session), _inventoryHost!.InsertCheck, _inventoryHost.ItemScripts(session), triggers, messages);
 
     private protected void SyncHeroBody()
     {

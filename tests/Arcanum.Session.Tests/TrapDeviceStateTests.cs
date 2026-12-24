@@ -11,7 +11,7 @@ using static Arcanum.Session.Tests.SessionSpellRecordsTests;
 
 namespace Arcanum.Session.Tests;
 
-// ARC-WORLD-124 (E6-b; ledger IA13, TP2, TP3): the trap device with a slot-1 spell, placed by the hero. Invented prototypes and records; the marker prototypes 4047 and 4049 are the ledger's (TP8).
+// ARC-WORLD-124 (E6-b; ledger IA13, TP2, TP3): the trap device with a slot-1 spell, placed by the hero. Invented prototypes and records; the marker files 4067 and 4069 are the ledger's (TP2, TP8: basic numbers 4047 and 4049).
 [TestClass]
 public sealed class TrapDeviceStateTests
 {
@@ -74,11 +74,11 @@ public sealed class TrapDeviceStateTests
         using var _ = owner;
         var use = caster.UseTrapDevice(Bomb, Spot, onTile: true);
         Assert.AreEqual(SessionTrapDeviceOutcome.Placed, use.Outcome);
-        Assert.AreEqual(new TrapDevicePlan(TrapDeviceKind.Timed, 176, 4047, true, 88_000), use.Plan);
+        Assert.AreEqual(new TrapDevicePlan(TrapDeviceKind.Timed, 176, 4067, true, 88_000), use.Plan);
         Assert.AreEqual(1, owner.Version.Revision);
         Assert.IsTrue(owner.IsItemDestroyed(Bomb), "the device is spent");
         var marker = use.Marker!;
-        Assert.AreEqual((SessionCreatedKind.Scenery, 4047, new CellCoord(9, 7)), (marker.Kind, marker.Prototype, marker.Cell));
+        Assert.AreEqual((SessionCreatedKind.Scenery, 4067, new CellCoord(9, 7)), (marker.Kind, marker.Prototype, marker.Cell));
         Assert.AreEqual(marker, owner.QueryCreatedObject(marker.Entity));
         var fuse = owner.QueryTrapDevices().Single();
         Assert.AreEqual(owner.QueryClockSnapshot().GameTimestampMs + 88_000, fuse.DeadlineMs);
@@ -89,7 +89,7 @@ public sealed class TrapDeviceStateTests
     [TestMethod]
     public void The_marker_prototype_follows_the_record_and_an_object_target_makes_none()
     {
-        foreach (var (spell, marker) in new[] { (176, 4047), (220, 4049), (150, 0) })
+        foreach (var (spell, marker) in new[] { (176, 4067), (220, 4069), (150, 0) })
         {
             var (owner, caster) = Session(spell);
             using var _ = owner;
@@ -134,12 +134,12 @@ public sealed class TrapDeviceStateTests
         var (owner, _) = Session();
         using var _ = owner;
         var map = owner.QueryActor().Map;
-        Assert.AreEqual(GameSessionFailure.StaleVersion, owner.PlaceTrapDevice(owner.Version with { Revision = 5 }, Bomb, map, new(1, 1), 176, 4047).Failure);
-        Assert.AreEqual(GameSessionFailure.InvalidTrap, owner.PlaceTrapDevice(owner.Version, Bomb, map, new(1, 1), 223, 4047).Failure);
+        Assert.AreEqual(GameSessionFailure.StaleVersion, owner.PlaceTrapDevice(owner.Version with { Revision = 5 }, Bomb, map, new(1, 1), 176, 4067).Failure);
+        Assert.AreEqual(GameSessionFailure.InvalidTrap, owner.PlaceTrapDevice(owner.Version, Bomb, map, new(1, 1), 223, 4067).Failure);
         Assert.AreEqual(GameSessionFailure.InvalidTrap, owner.QueryTrapDeviceRefusal(map, new(-1, 1), 176, 0));
-        Assert.AreEqual(GameSessionFailure.InvalidItem, owner.PlaceTrapDevice(owner.Version, "", map, new(1, 1), 176, 4047).Failure);
-        Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.PlaceTrapDevice(owner.Version, "kit:9", map, new(1, 1), 176, 4047).Failure);
-        Assert.IsNull(owner.QueryTrapDeviceRefusal(map, new(1, 1), 176, 4047));
+        Assert.AreEqual(GameSessionFailure.InvalidItem, owner.PlaceTrapDevice(owner.Version, "", map, new(1, 1), 176, 4067).Failure);
+        Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.PlaceTrapDevice(owner.Version, "kit:9", map, new(1, 1), 176, 4067).Failure);
+        Assert.IsNull(owner.QueryTrapDeviceRefusal(map, new(1, 1), 176, 4067));
         Assert.AreEqual(0, owner.Version.Revision);
         Assert.IsFalse(owner.IsItemDestroyed(Bomb));
     }

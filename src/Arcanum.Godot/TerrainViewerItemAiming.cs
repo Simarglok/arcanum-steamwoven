@@ -139,12 +139,7 @@ public partial class TerrainViewerApp
         public bool ShiftHeld => Godot.Input.IsKeyPressed(Key.Shift);
         public (bool Dead, bool Unconscious) HeroDown => app.HeroDownState();
         public void Notice(string text) { app._portalNotice = text; app.RefreshAreaStatus(); }
-        public string? PostNoTarget(int message)
-        {
-            var text = AreaSpellCasting.Message(app._spellData?.Data?.Texts, message);
-            app.PostSpellMessage(text);
-            return text;
-        }
+        public string? PostNoTarget(int message) => app.PostSpellMessage(message);
 
         public string? ItemUseScript(string item, bool reading, string? target) => app.ItemUseScript(item, reading, target);
         public void ReadItem(string item, bool scriptRan) => app.ReadItem(item, scriptRan);

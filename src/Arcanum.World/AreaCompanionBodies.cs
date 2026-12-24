@@ -24,8 +24,12 @@ public interface ICompanionBodiesLive
     bool CritterDead(AreaObjectKey key);
     /// <summary>ARC-WORLD-115: the AI host holds this companion while it fights: it walks only the host's steps.</summary>
     bool HeldByAi(string entity);
+    /// <summary>ARC-RENDER-5384: whether the walk the AI host gives the companion has steps left (<see cref="AreaAiHost.WalkGoesOn"/>).</summary>
+    bool WalkGoesOn(string entity);
     /// <summary>ARC-WORLD-5458: the pace the companion walks at now, by its Speed (<see cref="WalkPaces"/>).</summary>
     GaitPace PaceOf(string entity);
+    /// <summary>ARC-WORLD-5468: the timing of the body the companion is drawn with (<see cref="AreaBodyMoves.Timing"/>); null when it has none to read.</summary>
+    GaitTiming? TimingOf(string entity);
     /// <summary>ARC-RENDER-2564 (0x42EDC0): a concealed follower the host does not hold steps the stealth walk below prowling expert; its training is its own sheet's, none reads as untrained.</summary>
     SkillTraining ProwlingTraining(string entity);
     /// <summary>The AI host's movers laid over a companion's overlay (identity without a host).</summary>
@@ -124,7 +128,7 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
     /// </summary>
     public AreaCompanionGroup Bind(IReadOnlyList<AreaCompanionTemplate> templates, GameSessionOwner session, AreaGridSession grid, SessionMapId map, GaitTiming? timing, Action? beforeHomes = null)
     {
-        // ARC-UI-039: the companions keep the human timing, not the hero body's (the caller passes none when the hero's grid has none).
+        // ARC-UI-039: never the hero body's timing (the caller passes none when the hero's grid has none); ARC-WORLD-5468: each companion's own body's, the human's where that does not read.
         var group = AreaCompanionGroup.Create(templates, grid.Snapshot, grid.Chart, session, map, grid.State.Time, timing);
         beforeHomes?.Invoke();
         foreach (var companion in group.Companions) live.AttachHome(session, companion.Entity, companion.Template.Home.RuntimeMap);
@@ -133,7 +137,9 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
         group.KnownTraps = () => live.KnownTraps(chart);
         group.Dead = live.CritterDead;
         group.HeldByAi = live.HeldByAi;
+        group.WalkGoesOn = live.WalkGoesOn;
         group.PaceOf = live.PaceOf;
+        group.TimingOf = live.TimingOf;
         group.ProwlingTraining = live.ProwlingTraining;
         group.Extra = live.WithAiMovers;
         group.Passages = live.Passages;

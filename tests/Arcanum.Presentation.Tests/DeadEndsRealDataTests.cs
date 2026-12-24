@@ -22,7 +22,7 @@ public sealed class DeadEndsRealDataTests
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
         var data = DialogStageData.Installed(root, stack);
         var files = DialogWalk.Files(stack, data.Content!, DataFixProfile.Steamwoven);
-        var report = DeadEnds.Check(ModuleScripts.Read(stack), files, DialogWalk.Check(files, data, stack: stack).Findings, Issue);
+        var report = DeadEnds.Check(ModuleScripts.Read(stack), files, DialogWalkRealDataTests.InstalledWalk(root).Findings, Issue);
         foreach (var line in report.Rows.Concat(report.PinLines())) Console.WriteLine(line);
         RealDataPins.Verify(Pins,
         [

@@ -223,13 +223,15 @@ def smoothed(frame: Image, circle: Circle) -> Image:
     window = [(dx, dy) for dy in range(-median, median + 1) for dx in range(-median, median + 1) if dx * dx + dy * dy <= median * median + median]
     distance = {(x, y): math.hypot(x + 0.5 - cx, y + 0.5 - cy) for y in range(frame.h) for x in range(frame.w)}
     face = [point for point, d in distance.items() if d < edge]
+    inside = set(face)
+    around = {(x, y): [(x + dx, y + dy) for dx, dy in window if (x + dx, y + dy) in inside] for x, y in face}  # the same for the three channels
     out = Image(frame.w, frame.h, bytearray(frame.data))
     for channel in range(3):
         value = {(x, y): frame.data[(y * frame.w + x) * 4 + channel] for x, y in face}
         flat = {}
-        for x, y in face:
-            near = sorted(value[x + dx, y + dy] for dx, dy in window if (x + dx, y + dy) in value)
-            flat[x, y] = near[len(near) // 2]
+        for point, points in around.items():
+            near = sorted([value[p] for p in points])
+            flat[point] = near[len(near) // 2]
         rows: dict[tuple[int, int], tuple[float, float]] = {}
         for x, y in distance:
             near = [(w, flat[x + i, y]) for i, w in weights if (x + i, y) in flat]

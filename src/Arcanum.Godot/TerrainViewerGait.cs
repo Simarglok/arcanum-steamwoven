@@ -11,7 +11,8 @@ namespace Arcanum.TerrainViewer;
 /// (palette; saved like the original's settings value) and the Num Lock toggle decide the default gait; Ctrl on a
 /// ground click runs once, or walks once with always-run; a click on an object always runs. The gait is fixed when
 /// a route or approach starts and read by the PC's session when it admits each step (<see cref="GaitTiming"/>).
-/// A hero out of fatigue walks (ARC-COMBAT-004), and so does a hero at encumbrance level 4 or more (ARC-WORLD-087).
+/// A hero out of fatigue walks (ARC-COMBAT-004), and so does a hero at encumbrance level 4 or more (ARC-WORLD-087;
+/// under the Original rules only a run that begins so, ARC-WORLD-5393). The gait of a walk to a tile is its run's flag.
 /// </summary>
 public partial class TerrainViewerApp
 {
@@ -41,20 +42,19 @@ public partial class TerrainViewerApp
 
     // A ground click (L3) is a WalkRequest (ARC-DEV-145): the request host applies the always-run rule (0x4304C0) and sets the gait.
 
-    /// <summary>A click on an object (L4): the approach always runs.</summary>
-    private protected void SetObjectApproachGait() => SetWorldGait(MovementGait.Run, "object approach");
+    /// <summary>A click on an object (L4): the approach runs, below encumbrance 4 (L5) or when the run it joined runs already (ARC-WORLD-5393).</summary>
+    private protected void SetObjectApproachGait() =>
+        SetWorldGait(_areaSession?.QueryHeroCarry() is not { CanRun: false } || HeroRunsHost()?.MainRunFlagged == true ? MovementGait.Run : MovementGait.Walk, "object approach");
 
     /// <summary>The stick (a project input): the default gait, without Ctrl.</summary>
-    private void SetStickGait() => SetWorldGait(EffectiveAlwaysRun(false) ? MovementGait.Run : MovementGait.Walk, "stick", newMove: !_stickHeld);
+    private void SetStickGait() => SetWorldGait(EffectiveAlwaysRun(false) ? MovementGait.Run : MovementGait.Walk, "stick");
 
-    // ARC-COMBAT-004: the stick is set every frame it is held; only its press starts a new move (the run counter's goal).
     private protected bool _stickHeld;
 
-    private void SetWorldGait(MovementGait gait, string origin, bool newMove = true)
+    private void SetWorldGait(MovementGait gait, string origin)
     {
         if (_worldGait != gait || _gaitOrigin != origin) GD.Print($"ARC-WORLD-020 gait={gait} via={origin}");
         _worldGait = gait; _gaitOrigin = origin;
-        if (newMove) ResetCombatRunSteps();
     }
 
     /// <summary>Num Lock flips the always-run lock state on a fresh press (its original binding).</summary>

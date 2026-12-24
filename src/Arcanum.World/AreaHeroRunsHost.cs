@@ -2,6 +2,7 @@ using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Clock;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 
@@ -40,6 +41,10 @@ public interface IAreaHeroRunsViewer
     CellCoord? HeroTile { get; }
     /// <summary>ARC-DEV-149: the hero's encumbrance level.</summary>
     int HeroEncumbrance { get; }
+    /// <summary>ARC-WORLD-5393: <see cref="IAiHeroWalkWorld.OutOfFatigue"/>.</summary>
+    bool HeroOutOfFatigue => false;
+    /// <summary>ARC-WORLD-5393: <see cref="IAiHeroWalkWorld.OwnWalkGait"/>.</summary>
+    void OwnWalkGait(bool running) { }
     /// <summary>ARC-DEV-149: the hero is down (falling, unconscious, getting up, dead) and takes no step.</summary>
     bool HeroDown { get; }
     /// <summary>ARC-DEV-302 (GT148): the hero cannot act only because a hold (paralysis, stone) is on it: a walk waits at its step start instead of ending (the other goals read <see cref="HeroDown"/>).</summary>
@@ -58,6 +63,10 @@ public interface IAreaHeroRunsViewer
     bool StepUnpaid => false;
     /// <summary>ARC-WORLD-4965: <see cref="IAiHeroWalkWorld.ChargeReplanStep"/>.</summary>
     bool ChargeReplanStep(CellCoord at, bool running) => true;
+    /// <summary>ARC-COMBAT-5395: <see cref="IAiHeroWalkWorld.StartRunSegment"/>.</summary>
+    void StartRunSegment(int count) { }
+    /// <summary>ARC-COMBAT-5395: <see cref="IAiHeroWalkWorld.RunSteps"/>.</summary>
+    int RunSteps => 0;
     /// <summary>ARC-WORLD-3897: <see cref="BeginStep"/> for a step the original's check tests no living critter on (<see cref="IAiHeroWalkWorld.BeginCritterUntestedStep"/>); the Original rule switch gives it to pass them.</summary>
     int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) => BeginStep(from, next, running);
     /// <summary>ARC-MAGIC-5460: <see cref="BeginStep"/> for a step of a straight-line run (<see cref="IAiHeroWalkWorld.BeginTestedStep"/>).</summary>
@@ -70,6 +79,8 @@ public interface IAreaHeroRunsViewer
     int HeroFacing { get; }
     /// <summary>ARC-DEV-148: the hero still stands where its turn began (settled on that cell, able to act): goal 53's step goes on; a hero that walked, fell or changed map ends the turn.</summary>
     bool TurnHolds { get; }
+    /// <summary>ARC-COMBAT-5427: the player's "fast turn-based" setting (0x5FC228), read at every question; it acts only in a round (<see cref="Arcanum.Simulation.Combat.TurnBasedRules.FastTurn"/>).</summary>
+    bool FastTurnBased => false;
     /// <summary>ARC-DEV-148: goal 53's step (0x42C440) sets the art's rotation: the viewer draws it (a settled hero turned in place).</summary>
     void ShowFacing(int rotation);
     /// <summary>The rotate goal's end node (0x42C650): the art's rotation snaps to <paramref name="rotation"/>, the goal's target, when it differs.</summary>
@@ -189,6 +200,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
 
     private SessionGoalStartResult StartHeroGoal(GoalStartRequest request, IGoalStartPorts ports)
     {
+        // ARC-WORLD-5393 (0x436AB0 after an object click's start, 0x42B940 in a fresh goal 4): a run begins with the run flag only below encumbrance 4, in both settings.
+        if (_viewer.HeroEncumbrance >= AiExecutorRules.RunRefusedEncumbrance) request = request with { Flags = request.Flags & ~GoalRunFlags.Running };
         var started = _session.StartGoal(request, ports);
         LastStartInterruptRefused = started.Outcome == GoalStartOutcome.Interrupt;
         return started;
@@ -338,6 +351,19 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public bool MarkTravelFollow() =>
         WalkRun is { } run && (_session.TurnOnRunFlags(run.Handle, GoalRunFlags.TravelFollow) == SessionGoalFailure.None);
 
+    /// <summary>ARC-WORLD-5393: whether the hero's walk run runs: its run flag and, unless an overloaded runner runs on (Original), the load. The body's gait after a walk click is this, not the click's.</summary>
+    public bool WalkRunning => WalkRun is { } run && (run.Flags & GoalRunFlags.Running) != 0 && MayTurnRunning;
+
+    /// <summary>ARC-WORLD-5393: whether the hero's main run has the run flag (an object click on a run in progress leaves the flag it has).</summary>
+    public bool MainRunFlagged => _session.QueryGoals().MainRunOf(Hero) is { } run && (run.Flags & GoalRunFlags.Running) != 0;
+
+    /// <summary>ARC-WORLD-5393: the body's step skips the load test: only under Original, and only while the hero's main run has the run flag. A run that started overloaded has none, so its body walks whatever gait an
+    /// earlier walk left on it.</summary>
+    public bool OverloadedRunRunsOn => _session.Rules.Navigation.OverloadedRunnerRunsOn && MainRunFlagged;
+
+    // A found run may be made (or kept) a running one: always in the original, whose load test there is dead code (VG6, WM122); Steamwoven tests the load.
+    private bool MayTurnRunning => _session.Rules.Navigation.OverloadedRunnerRunsOn || _viewer.HeroEncumbrance < AiExecutorRules.RunRefusedEncumbrance;
+
     /// <summary>The destination the hero's walk run goes to, or null without one.</summary>
     public CellCoord? WalkDestination => WalkRun?.Bottom.Tile;
 
@@ -353,7 +379,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
 
     /// <summary>
     /// The walk starter for a tile click (0x433640, or the run starter 0x433C80 when the always-run rule makes the hero a runner), GT14: the movement gate first; then a run of the hero that walks
-    /// (goals 3, 4 and their aliases, <see cref="GoalRunTable.RunRunningGoal"/>) is retargeted in place; otherwise a new run starts after the level-3 interrupt of every run of the hero (a refusal of a
+    /// (goals 3, 4 and their aliases, <see cref="GoalRunTable.RunRunningGoal"/>) is retargeted in place, and a run click turns its run flag on, also on the run's own tile, while a walk click leaves the flag as it is (ARC-WORLD-5393, VG4, VG6);
+    /// otherwise a new run starts after the level-3 interrupt of every run of the hero (a refusal of a
     /// priority-4 or -5 run stops the start). The ends of the runs the start interrupted need no route stop: the caller sets the route's goal itself.
     /// <paramref name="held"/> (ARC-DEV-147, S10c, GT109/GT111): the walk is a repeat of a held input. The run it found or started is marked as a flight (0x400, the original's mark of its held-button repeats), whether it was
     /// retargeted, kept (a repeat on the run's own tile re-marks it) or newly started, and the planner then plans every segment of the run as a straight line. The original's first press of a held button marks nothing;
@@ -367,6 +394,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         var goal = run ? GoalType.RunToTile : GoalType.MoveToTile;
         if (_session.QueryGoals().RunRunningGoal(Hero, goal) is { } running)
         {
+            // The retarget in place: the run keeps its handle, its flags and its frames; only the bottom destination, the replan flag and (a run click) the run flag change.
             var retarget = _session.RetargetGoal(running.Handle, destination);
             var retargeted = retarget.Outcome switch
             {
@@ -374,6 +402,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
                 GoalRetargetOutcome.Unchanged => HeroWalkRunResult.Unchanged,
                 _ => HeroWalkRunResult.Refused,
             };
+            // ARC-WORLD-5393 (0x433DEA): the found run runs from now on, the same tile included; a walk click (0x433640) touches no flag.
+            if (run && retargeted != HeroWalkRunResult.Refused && MayTurnRunning) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Running);
             // (The mark is refused only inside a table pass or a goal step, where this starter is never called from; the next repeat marks it again.)
             if (held && retargeted != HeroWalkRunResult.Refused) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Flight);
             return retargeted;
@@ -399,13 +429,16 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// ARC-DEV-311 (WM108, 0x433A00 in single player, GT14): one further waypoint of the town route. The route is <b>one run</b> of the table: the first waypoint's walk is the ground click's (<see cref="Walk"/>), and every
     /// further waypoint is a goal-3 walk put at the bottom of that run (0x44DBE0 through 0x44D9B0, <see cref="GameSessionOwner.InsertGoalAtBottom"/>), so the walks play in order, the one that arrives pops and the next one
     /// plans from where the hero stands. The finder takes the hero's walk run by goal 3 (aliases 7 and 4, so a running first waypoint is found too, the run keeps its gait); a bottom walk that already goes to the tile
-    /// changes nothing. Like the original's finder it sees only the hero's first qualifying run (GS4): an overlay run in a lower slot hides the walk run, and the caller then starts a fresh walk. The gait is the run's: the original's goal-4 path for the waypoints of a runner (WM122) adds the same run flag the run already has.
+    /// changes nothing. Like the original's finder it sees only the hero's first qualifying run (GS4): an overlay run in a lower slot hides the walk run, and the caller then starts a fresh walk. The gait is the run's; <paramref name="run"/> (the always-run rule at this waypoint) takes the original's path for a runner, 0x434030, which turns the
+    /// found run's run flag on, the same tile included (ARC-WORLD-5393, WM122: with no load test in the original, <c>NavigationRuleProfile.OverloadedRunnerRunsOn</c>).
     /// </summary>
     [OriginalFunction(0x433A00, OriginalFunctionScope.Partial)]
-    public HeroWalkAppendResult AppendWalk(CellCoord destination)
+    [OriginalFunction(0x434030, OriginalFunctionScope.Partial)]
+    public HeroWalkAppendResult AppendWalk(CellCoord destination, bool run = false)
     {
         if (!_viewer.MayStart()) return HeroWalkAppendResult.Refused;
         if (_session.QueryGoals().RunRunningGoal(Hero, GoalType.MoveToTile) is not { } running) return HeroWalkAppendResult.NoRun;
+        if (run && MayTurnRunning) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Running);
         if (running.Bottom.Tile == destination) return HeroWalkAppendResult.Same;
         var inserted = _session.InsertGoalAtBottom(running.Handle, new GoalFrame(GoalType.MoveToTile, tile: destination));
         if (inserted.Inserted) return HeroWalkAppendResult.Appended;
@@ -879,7 +912,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// <summary>
     /// ARC-DEV-148 (MIG13 S10b-2, GT102): one step of goal 53, node 0x42C440. A hero that no longer stands where the turn began (it walked, fell, or the map changed) ends the run, as does an art already facing the target (the step
     /// answers false: the run ends one tick after the step that reached it); in a round the hero is not the current participant for, nothing changes and the step comes again in 30 ms; otherwise the art turns one
-    /// 45-degree step the short way (<see cref="HeroInputRules.RotateStep"/>) and the step comes again in <see cref="HeroInputRules.RotateStepMs"/>. The fast turn (0x4B8040, GT102) is not modelled. An end by interrupt runs the end node
+    /// 45-degree step the short way (<see cref="HeroInputRules.RotateStep"/>) and the step comes again in <see cref="HeroInputRules.RotateStepMs"/>. A fast turn (<see cref="HeroFastTurn"/>, ARC-COMBAT-5427) shows the target
+    /// at once and ends the run. An end by interrupt runs the end node
     /// (<see cref="EndNodes"/>), which snaps the facing to the target.
     /// </summary>
     private SessionGoalStepAnswer StepTurn(GoalRun run)
@@ -889,10 +923,15 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         var facing = _viewer.HeroFacing;
         if (facing == target) return SessionGoalStepAnswer.End;
         if (_session.QueryCombatRound() is { } round && !round.Actor.IsHero) return SessionGoalStepAnswer.After(HeroInputRules.RotateStepMs);
+        if (HeroFastTurn()) { _viewer.ShowFacing(target); return SessionGoalStepAnswer.End; }
         _viewer.ShowFacing(HeroInputRules.RotateStep(facing, target));
         TurnSteps++;
         return SessionGoalStepAnswer.After(HeroInputRules.RotateStepMs);
     }
+
+    // ARC-COMBAT-5427 (0x4B8040): the hero is a PC, so only the setting makes its turn fast; the predicate's last three tests are asked of a non-PC alone.
+    private bool HeroFastTurn() => _session.QueryCombatRound() is { } round
+        && TurnBasedRules.FastTurn(roundActive: true, round.Actor.IsHero, _viewer.FastTurnBased, pc: true, inCombatMode: false, attackGoal: false, backingOff: false);
 
     /// <summary>The 45-degree steps goal 53's runs took (a test and the diagnostic line read it).</summary>
     public int TurnSteps { get; private set; }
@@ -905,6 +944,9 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     {
         public CellCoord? Tile() => host._viewer.HeroTile;
         public int Encumbrance => host._viewer.HeroEncumbrance;
+        public bool OverloadedRunsOn => host._session.Rules.Navigation.OverloadedRunnerRunsOn;
+        public bool OutOfFatigue => host._viewer.HeroOutOfFatigue;
+        public void OwnWalkGait(bool running) => host._viewer.OwnWalkGait(running);
         public bool Down => host._viewer.HeroDown;
         public bool HeldOnly => host._viewer.HeroHeldOnly;
         public bool InRound => host._viewer.InRound;
@@ -912,6 +954,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => host._viewer.StepBlocked(from, next, lastOfSegment);
         public bool StepUnpaid => host._viewer.StepUnpaid;
         public bool ChargeReplanStep(CellCoord at, bool running) => host._viewer.ChargeReplanStep(at, running);
+        public void StartRunSegment(int count) => host._viewer.StartRunSegment(count);
+        public int RunSteps => host._viewer.RunSteps;
 
         public int BeginStep(CellCoord from, CellCoord next, bool running)
         {
@@ -980,6 +1024,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
             var facing = host._viewer.HeroFacing;
             if (facing == (rotation & 7)) return 0;
             if (host._session.QueryCombatRound() is { } round && !round.Actor.IsHero) return HeroInputRules.RotateStepMs;
+            if (host.HeroFastTurn()) { host._viewer.ShowFacing(rotation & 7); return 0; }
             host._viewer.ShowFacing(HeroInputRules.RotateStep(facing, rotation & 7));
             host.TurnSteps++;
             return HeroInputRules.RotateStepMs;

@@ -43,6 +43,9 @@ public interface IAiSceneLive
     /// <summary>Whether the NPCs keep the human gait timing (the hero's grid has timing).</summary>
     bool HumanTiming { get; }
 
+    /// <summary>ARC-WORLD-5468: the timing of the body an NPC or a companion is drawn with now (<see cref="AreaBodyMoves.Timing"/>); null when it has none to read (the human's then).</summary>
+    GaitTiming? BodyTiming(string entity);
+
     /// <summary>An NPC's skills for its skill attempts (the NPC sheet), null while none.</summary>
     Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? NpcSheet { get; }
 
@@ -92,8 +95,9 @@ public static class AreaAiAssembly
             Pieces = () => live.Overlay.Pieces(),
             KnownTraps = () => live.Overlay.KnownTraps(chart),
             Parameters = live.Parameters,
-            // ARC-UI-039: NPCs keep the human timing, not the hero body's.
+            // ARC-UI-039: never the hero body's timing; ARC-WORLD-5468: each NPC's own body's, the human's where that does not read.
             Timing = live.HumanTiming ? GaitTiming.HumanFixed : null,
+            BodyTiming = live.BodyTiming,
             // ARC-WORLD-114: the NPCs' first-heartbeat and heartbeat scripts; ARC-SCRIPT-2820: the combat scripts.
             Heartbeat = live.Hooks.Heartbeat,
             CombatScript = live.Hooks.CombatScript,
