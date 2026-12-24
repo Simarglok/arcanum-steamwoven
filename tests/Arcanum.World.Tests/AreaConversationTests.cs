@@ -238,7 +238,7 @@ public sealed class AreaConversationTests
         Assert.AreEqual(AreaConversationStartStatus.ScriptEnded, resumed.Status, resumed.Detail);
         Assert.AreEqual("script 1324 ReturnSkipDefault at SCR line 5: skip default", resumed.Detail);
         Assert.IsNull(resumed.Conversation);
-        // Line 16 shows a float line, which this session without a hero does not admit: since ARC-SCRIPT-3527 only that line fails and the script goes on; line 17 returns with skip default.
+        // Line 16 shows a float line, which this host, given no use host (QueryHost), does not admit: since ARC-SCRIPT-3527 only that line fails and the script goes on; line 17 returns with skip default.
         var floated = host.Resume(host.Speakers[0], new DialogScriptLine(16));
         Assert.AreEqual((AreaConversationStartStatus.ScriptEnded, "script 1324 ReturnSkipDefault at SCR line 17: skip default"), (floated.Status, floated.Detail));
         // ARC-SCRIPT-006: every flag, the quest, both rumors and the follow consent are session state.
