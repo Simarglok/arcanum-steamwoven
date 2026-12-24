@@ -52,7 +52,7 @@ public sealed class LevelledCombatStatsCensusRealDataTests
                 Assert.AreEqual(target, record.Sheet.Level, who);
                 var levelled = session.Levelled(build);
                 var life = session.QueryLife(build.Target).View!.Status;
-                // The fight and the character sheet read one set of primary stats (the sheet's derived lines miss stored changes of a derived stat, as encumbrance's of the speed).
+                // The fight and the character sheet read one set of primary stats (the sheet's derived lines: the ARC-COMBAT-5647 census below).
                 for (var stat = CharacterStat.Strength; stat <= CharacterStat.Charisma; stat++)
                     Assert.AreEqual(AutoLevelRules.EffectiveStat(record.Sheet, input.Modifiers, stat), levelled.EffectiveStat(stat, LifeState.Unharmed), $"{who} {target} {stat}");
                 Assert.AreEqual((life.MaxHitPoints, life.MaxFatigue), (session.QueryLife(levelled.Target).View!.Status.MaxHitPoints, session.QueryLife(levelled.Target).View!.Status.MaxFatigue), who);
@@ -66,6 +66,54 @@ public sealed class LevelledCombatStatsCensusRealDataTests
             Console.WriteLine($"ARC-COMBAT-5590 level={level} {who} {by}");
         foreach (var (level, t) in totals) Console.WriteLine($"ARC-COMBAT-5590 total level={level} companions={t.Companions} damage={t.Damage} speed={t.Speed} hit={t.Hit} life={t.Life} sum {t.Sum}");
         Assert.IsTrue(changed.TrueForAll(c => c.By is { HitPoints: >= 0, Fatigue: >= 0 }), "a level lowers no maximum");
+    }
+
+    /// <summary>Opt-in ARC-COMBAT-5647 census: every line of the installed companions' character sheets that differs from what the sheet showed before (its own stats under the stored effects, whose changes of derived stats it dropped), as recruited and at levels 10, 25 and 50; the stat lines are the fight's values.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_sheet_lines_that_the_stored_changes_of_derived_stats_move_are_counted()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
+        var installed = InstalledCompanions.Read(root);
+        using var session = InstalledCompanions.Session(root, installed.Hero);
+        var derived = new[]
+        {
+            CharacterStat.CarryWeight, CharacterStat.DamageBonus, CharacterStat.AcAdjustment, CharacterStat.Speed, CharacterStat.HealRate,
+            CharacterStat.PoisonRecovery, CharacterStat.ReactionModifier, CharacterStat.MaxFollowers,
+        };
+        var totals = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var sheets = 0;
+        foreach (var (who, recruited, fields, input, _) in installed.All)
+        {
+            if (recruited is not { } build || fields is null) continue;
+            foreach (var target in new[] { 0, 10, 25, 50 })
+            {
+                if (target > 0 && input.Loaded.Sheet.Level >= target) continue;
+                for (var level = session.QueryNpcAdvancement(input.Loaded).Sheet.Level; level < target; level++)
+                    if (session.LevelFollower(session.Version, input.Loaded, input.Modifiers, new(level, level + 1)).Disposition != GameSessionDisposition.Changed) break;
+                var sheet = session.QueryNpcAdvancement(input.Loaded).Sheet;
+                var view = AreaNpcSheet.Build(session, who, fields, input, null, null, AreaHoverIndex.TextProfile)!.View;
+                var fight = session.Levelled(build);
+                var state = session.QueryLife(build.Target).View!.Record.State;
+                sheets++;
+                void Line(string label, int before, int now)
+                {
+                    if (before == now) return;
+                    var key = $"{(target == 0 ? "recruit" : "level " + target)} {label}";
+                    totals[key] = totals.GetValueOrDefault(key) + 1;
+                    Console.WriteLine($"ARC-COMBAT-5647 {(target == 0 ? "recruit" : "level=" + target)} {who} {label} {before} -> {now}");
+                }
+                for (var i = 0; i < derived.Length; i++)
+                {
+                    // Max followers has the getter's Persuasion bonus over the plain stat (ledger AP4).
+                    if (derived[i] != CharacterStat.MaxFollowers) Assert.AreEqual(fight.EffectiveStat(derived[i], state), view.Secondary[i].Value, $"{who} {target} {derived[i]}");
+                    Line(derived[i].ToString(), AutoLevelRules.DerivedStat(sheet, input.Modifiers, derived[i]), view.Secondary[i].Value);
+                }
+                for (var i = 0; i < AreaStatsPage.StatOrder.Count; i++) Line(AreaStatsPage.StatOrder[i].ToString(), AutoLevelRules.EffectiveStat(sheet, input.Modifiers, AreaStatsPage.StatOrder[i]), view.Stats[i].Value);
+                Line("Aptitude", AutoLevelRules.DerivedStat(sheet, input.Modifiers, CharacterStat.MagickTechAptitude), view.MagickAptitude - view.TechAptitude);
+            }
+        }
+        foreach (var (key, count) in totals) Console.WriteLine($"ARC-COMBAT-5647 total {key} sheets={count}");
+        Assert.IsTrue(sheets > 0, "the installed companions give sheets");
     }
 
     private readonly record struct Shown(int Damage, int Armour, int Dodge, int Level, int Aptitude, int Intelligence, int Constitution, int Willpower)
