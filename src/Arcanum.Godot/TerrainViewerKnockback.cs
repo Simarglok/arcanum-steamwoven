@@ -36,8 +36,8 @@ public partial class TerrainViewerApp
         if (entry.Kind != SpellCastEventKind.Knockback || entry.Object is not { } target || _areaSession is null) return;
         if (_knockbackTaken.Count >= 256) _knockbackTaken.Clear();
         if (!_knockbackTaken.Add(entry)) return;
-        var started = KnockbackHost().Start(target, new CellCoord(entry.Value, entry.Detail));
-        GD.Print($"ARC-DEV-141 knockback-start run={entry.Run} target={target} source={entry.Value},{entry.Detail} started={started}");
+        var started = KnockbackHost().Start(target, new CellCoord(entry.Value, entry.Detail), entry.Actor);
+        GD.Print($"ARC-DEV-141 knockback-start run={entry.Run} target={target} source={entry.Value},{entry.Detail} by={entry.Actor ?? "none"} started={started}");
     }
 
     private void OnKnockbackFinished(Knockback push, KnockbackFinished end)
