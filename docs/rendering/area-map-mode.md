@@ -116,8 +116,8 @@ scanning every visual, and in the wall check, which did the same per wall; both
 now use a lookup by key, and K'na Tha loads in about 17 s in a source run (the
 strict snapshot about 10 s of it). A small map may fit every GPU cache, so map mode does not
 require evictions in the sweep; every per-view budget and the ownership balance
-still hold. Eviction itself is therefore shown only by the exterior sweep. The
-reload's managed-heap bound (half the CPU repository) has an 8 MiB floor in map
+still hold. Eviction itself is therefore shown only by the exterior sweep. Until
+ARC-DEV-5644 (below, which replaced these bounds) the reload's managed-heap bound (half the CPU repository) had an 8 MiB floor in map
 mode, because a small map's repository (the cave's is 1.5 MB) is below the
 heap's ordinary noise, and since ARC-RENDER-018 a second floor of 4 % of the heap
 before the reload, because a large map's heap (about 540 MB live for the 64-sector
@@ -147,8 +147,8 @@ estimate is meant to exclude free space, and the mechanism is not established.
 With compaction, in four runs, the samples equal the live bytes to within about
 10 KB (543.4 MB before, 533.0 MB after each time).
 
-Since ARC-DEV-060 a growth over the bound gets one more reload before the check
-fails. After the whole map chain on `elven ruins` (about 400 MB live heap, a 16 MB
+From ARC-DEV-060 to ARC-DEV-5644 a growth over the bound got one more reload before the check
+failed. After the whole map chain on `elven ruins` (about 400 MB live heap, a 16 MB
 bound) the reload grew the heap by 21 to 24 MB in three of four runs (the launch
 queue's run logs on the owner's Mac, outside git); with two extra reloads in one run
 the growth from the baseline was 14.2 MB after the overlapped pair, 20.8 MB after the
@@ -180,7 +180,17 @@ traced) from one sample to the next, a frame apart, while no thread allocated (t
 across each sample). A caching or pooled buffer was ruled out too: no buffer of 1 MB or more went
 through the shared array pool over those reloads, and the 16 MiB cap of the index mappings bounds GPU row textures, not managed memory. On the Crash
 Site start (no battery before the stage) the two figures agree within about 1 MB. The stage now samples the collection's own figure, which stays flat between
-reloads, and makes one repeated reload again, as before ARC-BUG-1501.
+reloads, and made one repeated reload again, as before ARC-BUG-1501, until ARC-DEV-5644.
+
+ARC-DEV-5644 (#5644, .NET 10): on `elven ruins` with the stage alone, some reloads added 8.9 MB each and others about 8 KB, up to 40 MB over seven
+reloads, and the retired generation was collected every time. The holder was the runtime's shared array pool: since .NET 9 `Where(...).ToArray()`, whose
+length is not known before, rents growing segments from it, and the pool keeps one array of each size per thread, so each load that ran on another worker
+thread left one more set (mostly `AreaVisualKey[]`, from the terrain filter of `AreaPublishCoverage`). It is a fill with a bound (the threads of the thread
+pool) that a full collection returns once the arrays are about 30 s unused; .NET 8 did not do it. The load's terrain filters now make arrays of the exact
+length (`SizedFilter`), which leaves at most 0.47 MB per new thread. The stage no longer judges the overlapped pair, whose growth is the one-time fill:
+it makes five further reloads, prints the heap and the engine's counters after each, lets the first settle and fails when the other four grow by 1 MiB
+or more on the mean (`AREA_RESOURCES_MANAGED_RETENTION`). A shrink counts as zero, because the pool may give 2 to 3 MB back in one reload, which would
+hide a retention. The bound does not follow the heap's size.
 
 ## Body blends and wading (ARC-RENDER-018)
 

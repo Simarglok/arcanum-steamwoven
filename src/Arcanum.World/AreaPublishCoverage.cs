@@ -42,7 +42,7 @@ public sealed class AreaPublishCoverage
         ArgumentNullException.ThrowIfNull(terrain);
         ArgumentNullException.ThrowIfNull(plan);
         var core = terrain.Where(record => record.Scope == AreaScope.Core).Select(record => record.Key).ToHashSet();
-        var drawn = plan.Commands.Where(command => command.Identity is null).Select(command => command.Visual).ToArray();
+        var drawn = SizedFilter.Kept(plan.Commands, command => command.Identity is null, command => command.Visual);
         var suppressed = plan.Coverage.Count(row => row.Disposition == AreaDisposition.Suppressed);
         string? failure = null;
         if (drawn.Length != core.Count || !core.SetEquals(drawn))
@@ -54,7 +54,7 @@ public sealed class AreaPublishCoverage
         }
         else
         {
-            var objectRows = plan.Coverage.Where(row => row.Identity is not null).ToArray();
+            var objectRows = SizedFilter.Kept(plan.Coverage, row => row.Identity is not null);
             if (objectRows.Length != objectCount || objectRows.Select(row => row.Identity).Distinct().Count() != objectRows.Length)
                 failure = "AREA_OBJECT_COVERAGE";
         }
