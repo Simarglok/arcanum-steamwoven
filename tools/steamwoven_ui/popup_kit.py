@@ -113,6 +113,7 @@ class Piece:
     fade: tuple = (0.0, 0.0, 0.0, 0.0)
     disc: float = 0.0
     clip: tuple = ()
+    gain: float = 1.0                  # the piece's brightness, times
 
 
 def box(cx: float, cy: float, r: float) -> tuple:
@@ -142,13 +143,14 @@ RING_CUT = 17.3                                 # the circle that takes a ring a
 
 def option_plate(pack: str) -> tuple:
     """The option control's plate (arts 671 and 688) without the rings under the arrows (#3279): the pack's own frame, with the same machinery taken from the pack's frame of the plate without controls (`optionminibackground`, drawn on the
-    same ground) where a ring was. The circles stop at the fittings of the field's ends. The brass rail and the post, which ended at the ring, are drawn on until they reach under the arrow."""
+    same ground) where a ring was. The circles stop at the fittings of the field's ends. The box and the pipes at the lower outer sides are
+    darkened to the tone the pack has there. The brass rails and the two pairs of posts, which ended at the ring, are drawn on until they reach under the arrow."""
     left, right = box(RING_L, RING_Y, RING_CUT), box(RING_R, RING_Y, RING_CUT)
     return (Piece(pack, (0, 0, 213, 56), (0, 0, 213, 56)),
             Piece(OM, left, left, disc=RING_CUT, clip=(0, 0, 36.2, 56)), Piece(OM, right, right, disc=RING_CUT, clip=(178.0, 0, 213, 56)),
-            Piece(OM, (26.0, 36.0, 36.2, 53.4), (26.0, 36.0, 36.2, 53.4)), Piece(OM, (178.0, 40.0, 210.0, 53.4), (178.0, 40.0, 210.0, 53.4), fade=(0.0, 0.0, 2.0, 0.0)),      # the box and the pipes the circle would cut
+            Piece(OM, (26.0, 36.0, 36.2, 53.4), (26.0, 36.0, 36.2, 53.4), fade=(0.0, 3.0, 0.0, 0.0), gain=0.65), Piece(OM, (178.0, 40.0, 210.0, 53.4), (178.0, 40.0, 210.0, 53.4), fade=(0.0, 3.0, 2.0, 0.0), gain=0.74),      # the box and the pipes the circle would cut
             Piece(pack, (2.0, 24.0, 6.5, 28.6), (2.0, 24.0, 13.0, 28.6)), Piece(pack, (208.6, 24.0, 211.6, 28.6), (202.0, 24.0, 211.6, 28.6)),
-            Piece(pack, (18.0, 52.6, 24.0, 55.0), (18.0, 48.0, 24.0, 55.0)))
+            Piece(pack, (18.0, 52.6, 24.0, 55.0), (18.0, 48.0, 24.0, 55.0)), Piece(pack, (182.0, 52.6, 188.5, 55.0), (182.0, 41.5, 188.5, 55.0)))
 
 
 SPECS: tuple[Spec, ...] = (
@@ -895,7 +897,7 @@ def compose_frame(spec: Spec, pack_root: Path, original: pngio.Image) -> pngio.I
                     fx, fy = sx0 + v * (sx1 - sx0), sy0 + u * (sy1 - sy0)
                 else:
                     fx, fy = sx0 + u * (sx1 - sx0), sy0 + v * (sy1 - sy0)
-                rgb = sample_rgb(img, fx * S, fy * S)
+                rgb = tuple(v * piece.gain for v in sample_rgb(img, fx * S, fy * S))
                 i = py * w + px
                 for k in range(3):
                     planes[k][i] = planes[k][i] * (1 - weight) + rgb[k] * weight
