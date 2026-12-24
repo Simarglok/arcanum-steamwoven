@@ -88,9 +88,16 @@ public sealed record NavigationRuleProfile
     /// </summary>
     public bool FastWalkIsOneJump { get; init; }
 
+    /// <summary>
+    /// ARC-RENDER-5552 (ledger WO11, 0x426A80): in the original a critter that starts to flee while its body stands off its tile's centre (a push cut half way, a map offset) first steps the way opposite to its facing, whatever
+    /// lies there, so it can step aside or back toward its attacker, or into a wall, which ends that start of the flight. Original keeps it; Steamwoven flees along the plain path. The coordinator's decision under the
+    /// owner's rule for original bugs of 2026-10-28. Read when the move away is planned.
+    /// </summary>
+    public bool OffCentreFlightStepsBack { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", OffCentreFlightStepsBack = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 

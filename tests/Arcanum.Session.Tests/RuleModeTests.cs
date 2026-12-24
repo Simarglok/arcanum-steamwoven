@@ -96,6 +96,9 @@ public sealed class RuleModeTests
         // ARC-AI-3997: LR14, an NPC out of combat mode plans past living critters under Original only.
         Assert.IsTrue(GameRules.Original.Navigation.NpcPlanPassesCritters);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.NpcPlanPassesCritters);
+        // ARC-RENDER-5552: WO11, a flight off the tile's centre begins with a step opposite the facing under Original only.
+        Assert.IsTrue(GameRules.Original.Navigation.OffCentreFlightStepsBack);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.OffCentreFlightStepsBack);
         Assert.IsTrue(GameRules.Original.Navigation.FarNpcWalkDoesNotStart);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.FarNpcWalkDoesNotStart);
         Assert.IsTrue(GameRules.Original.Navigation.PolymorphedPcMeetsPortalsAsWalls);

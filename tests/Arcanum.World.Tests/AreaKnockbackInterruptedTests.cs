@@ -27,12 +27,16 @@ public sealed class AreaKnockbackInterruptedTests
         public string Npc => Scene.Npc;
         public AreaAiHost Host => Scene.Host;
 
-        public Fixture(Func<CellCoord, bool>? wall = null, bool companion = false)
+        public Fixture(Func<CellCoord, bool>? wall = null, bool companion = false, RuleMode rules = RuleMode.Steamwoven, uint? art = null, Func<CellCoord?>? hero = null, bool ai = false)
         {
-            Scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1)), wall: wall, companion: companion, led: companion);
+            var row = AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1));
+            if (art is { } rotated) row = row with { EffectiveFields = [.. row.EffectiveFields.Where(f => f.Slot != 0), AreaAiRouteTests.Field(0, rotated)] };
+            // With the AI a second NPC stands where the push came from: another attacker.
+            var other = AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1)) with { Key = AreaAiRouteTests.Key(1), WorldX = Source.X, WorldY = Source.Y };
+            Scene = AreaAiRouteTests.Open(row, second: ai ? other : null, adjust: ai ? (GameSessionOwner _, AreaAiScene scene) => scene with { Npcs = [.. scene.Npcs, new(AreaAiRouteTests.Entity(1), other, Source)] } : null, hero: hero, rules: rules, wall: wall, companion: companion, led: companion, facts: ai ? _ => new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() } : null);
             Pushes = new(Session, new AreaAiKnockbackBodies(() => Host), (_, end) => Ends.Add(end), Host.RunEndNodes);
             Host.KnockbackEnds = Pushes.EndNodes;
-            Step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => Host), null, null, () => Pushes) };
+            Step = new FrameStep(Session, ai ? Host : AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => Host), null, null, () => Pushes) };
             Step.Register(new AreaAiFrameParticipant(() => Host));
         }
 
@@ -60,6 +64,8 @@ public sealed class AreaKnockbackInterruptedTests
 
     private static void Hit(Fixture f, LifeDamage damage) => Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ApplyDamage(f.Session.Version, f.Target, damage).Disposition);
 
+    private static AreaCombatWorld RoundWorld(Fixture f) => new AreaCombatWorld(AreaAiRouteTests.Map, () => [new(SessionCombatant.Hero, AreaAiRouteTests.HeroCell, 0, null), new(SessionCombatant.Critter(f.Npc), f.Host.Tile(f.Npc)!.Value, 0, null)], _ => new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() });
+
     private static void Interrupt(Fixture f, string how)
     {
         switch (how)
@@ -70,8 +76,7 @@ public sealed class AreaKnockbackInterruptedTests
             case "death": Hit(f, new LifeDamage { HitPoints = 10_000 }); break;
             case "script animation": Assert.AreEqual("started", f.Host.ScriptAnimate(f.Npc, 4)); break;
             case "round":
-                var world = new AreaCombatWorld(AreaAiRouteTests.Map,
-                    () => [new(SessionCombatant.Hero, AreaAiRouteTests.HeroCell, 0, null), new(SessionCombatant.Critter(f.Npc), Home, 0, null)], _ => new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() });
+                var world = RoundWorld(f);
                 Assert.AreEqual(GameSessionDisposition.Changed, f.Session.StartCombatRound(f.Session.Version, world).Disposition);
                 f.Host.ObserveRound();
                 break;
@@ -162,6 +167,77 @@ public sealed class AreaKnockbackInterruptedTests
         f.Run(() => f.Goal is null, 20_000);
         Assert.AreEqual((0, 0), f.Rest);
         Assert.AreEqual((0, 0), f.Session.QueryNpcOffset(f.Npc));
+    }
+
+    // Rotation 6 (+X -Y), half away from an attacker south (+Y) of the NPC: the way opposite to it leads diagonally back toward the attacker.
+    private const uint FacesHalfAway = 0x20000000 | 6 << 11, FacesAway = 0x20000000 | 7 << 11;
+
+    // Two ways to a flight off the centre. Real time: the slide of an NPC that surrendered to the hero is cut by its reaction to another critter's attack, which starts the flight at once (0x434980, level 3; an AI pass
+    // would stop at the busy gate). Round: a round's start cuts the slide, and the frightened NPC flees in its own subturn. The tile the slide ended on and the path of the first move away.
+    private static (CellCoord From, CellCoord[] Path) FleesOffCentre(Fixture f, bool round)
+    {
+        f.HalfWay();
+        if (round)
+        {
+            Interrupt(f, "round");
+            Assert.IsTrue(f.Host.SpellFlee(f.Npc, AreaAiRouteTests.Entity(1)), f.Host.TraceOf(f.Npc)?.Setter);
+        }
+        else
+        {
+            f.Session.SetDangerState(f.Session.Version, new SessionDangerRequest { Entity = f.Npc, State = DangerState.Surrender, Target = SessionCombatant.Hero });
+            Assert.AreEqual(DangerState.Surrender, f.Session.QueryDanger(f.Npc).State);
+            f.Host.SpellAttacked(AreaAiRouteTests.Entity(1), f.Npc);
+        }
+        f.Run(() =>
+        {
+            if (round) AreaTurnBased.Step(f.Session, RoundWorld(f), heroIdle: true, f.Host);
+            return f.Host.RunOf(f.Npc) is { Frames.Length: > 2 } run && run.Bottom.Goal == GoalType.Flee;
+        });
+        Assert.AreEqual((KnockbackOutcome.Interrupted, round), (f.Ends.Single().Outcome, f.Session.QueryCombatRound() is not null));
+        return (f.Ends[0].Tile, [.. f.Host.RunOf(f.Npc)!.Top.Path]);
+    }
+
+    // ARC-RENDER-5552 (0x426A80, ledger WO11, WO12): a push cut by the flight itself (its starter interrupts at level 3) or by a round's start leaves the NPC off its tile's centre when it flees.
+    [TestMethod]
+    [DataRow(RuleMode.Original, false, FacesHalfAway, true)]
+    [DataRow(RuleMode.Original, true, FacesHalfAway, true)]
+    [DataRow(RuleMode.Original, false, FacesAway, false)]
+    [DataRow(RuleMode.Steamwoven, false, FacesHalfAway, false)]
+    [DataRow(RuleMode.Steamwoven, true, FacesHalfAway, false)]
+    [DataRow(RuleMode.Steamwoven, false, FacesAway, false)]
+    public void A_flight_after_a_cut_push_steps_opposite_the_facing_first_under_Original_only(RuleMode rules, bool round, uint art, bool back)
+    {
+        using var f = new Fixture(rules: rules, art: art, ai: true);
+        var (from, path) = FleesOffCentre(f, round);
+        CellCoord first = back ? new(from.X - 1, from.Y + 1) : new(from.X, from.Y - 1);
+        CollectionAssert.AreEqual(Enumerable.Range(0, path.Length).Select(i => new CellCoord(first.X, first.Y - i)).ToArray(), path);
+        Assert.IsTrue(path.Length > 2);
+        f.Run(() => f.Host.Tile(f.Npc) == first, 2_000);
+        f.Run(() => f.Rest == (0, 0), 20_000);
+    }
+
+    // The blocked tile ends the start of the flight (2 action points in a round, EX20) on the tile's centre; the NPC, surrendered by then, flees from the next attack along the plain path.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_wall_behind_the_flight_ends_its_start_and_the_next_one_flees_plainly(bool round)
+    {
+        using var f = new Fixture(cell => cell.X == Home.X - 1, rules: RuleMode.Original, art: FacesHalfAway, ai: true);
+        var points = 0;
+        var (from, path) = FleesOffCentre(f, round);
+        Assert.AreEqual(new CellCoord(from.X - 1, from.Y + 1), path[0]);
+        if (round) points = f.Session.QueryCombatRound()!.ActionPoints;
+        f.Run(() => f.Goal is null || f.Rest == (0, 0), 2_000);
+        Assert.AreEqual((from, (0, 0)), (f.Host.Tile(f.Npc)!.Value, f.Rest));
+        if (round) Assert.AreEqual(points - 2, f.Session.QueryCombatRound()!.ActionPoints);
+        Assert.AreEqual(DangerState.Surrender, f.Session.QueryDanger(f.Npc).State, "it surrendered as the flight began, so it stands until it is attacked again");
+        f.Host.SpellAttacked(AreaAiRouteTests.Entity(1), f.Npc);
+        f.Run(() =>
+        {
+            if (round) AreaTurnBased.Step(f.Session, RoundWorld(f), heroIdle: true, f.Host);
+            return f.Host.Tile(f.Npc) != from;
+        }, 20_000);
+        Assert.AreEqual(new CellCoord(from.X, from.Y - 1), f.Host.Tile(f.Npc));
     }
 
     [TestMethod]

@@ -1,5 +1,6 @@
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
@@ -275,6 +276,23 @@ public sealed class BreakTakeOffTests
         Assert.IsFalse(Listed(owner).Worn);
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(0, restored.QueryNpcWorn(Golem)!.Worn.Count);
+    }
+
+    /// <summary>ARC-COMBAT-5590: the pack's weight test reads the strength of a levelled follower's saved sheet: 5000 is above the recruit's 1000 and below the bought 7000.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ALevelledFollowersPackTakesWhatItsBoughtStrengthCarries(bool levelled)
+    {
+        using var owner = Npc([], weight: 5000, out _, out var side);
+        owner.AttachHolderCells(holder => holder == Golem ? new CellCoord(101, 200) : null);
+        if (levelled)
+        {
+            var sheet = new AdvancementSheet(CharacterRace.Human, false, [14, 8, 8, 8, 8, 8, 8, 8], 0, 0, 9, 0, [.. new int[12]], [.. new int[4]], [.. new int[16]], [.. new int[8]], 0, 5000, 0, 0);
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.SetAutoLevelScheme(owner.Version, SessionSchemeTarget.ForNpc(new(Golem, sheet, 0)), 5).Disposition);
+        }
+        Break(owner, side);
+        Assert.AreEqual(levelled, owner.QueryDroppedItem(Vest) is null);
     }
 
     [TestMethod]
