@@ -144,7 +144,6 @@ public sealed partial class AreaDataOwner
     /// body's (class and number) without armour or shield, with the pair's animation and weapon (MA4). An art id that names no file (a number without a table row) is returned as it is.
     /// </summary>
     /// <param name="holds">Whether the game's content holds a file of that path (compared without case).</param>
-    [OriginalFunction(0x41DA40, OriginalFunctionScope.Partial)]
     public static uint RepairedCritterArt(uint aid, Func<AreaMappingRole, int, string?> name, Func<string, bool> holds)
     {
         ArgumentNullException.ThrowIfNull(name); ArgumentNullException.ThrowIfNull(holds);

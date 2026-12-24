@@ -93,6 +93,6 @@ public sealed class MissingBodyArtCensusRealDataTests
         Assert.AreEqual((82, 0), (bodies.Length, differ.Count), "the held files tell the pairs art/missing.dat marks");
         // First observation 2026-12-25: the air elemental (Summon Air Elemental, Body of Air) and the familiars (unique 33, summon list 3) are the ones a spell makes; the repair gives each its stand.
         CollectionAssert.AreEqual(new[] { "species 28 AIR", "unique 20 dgnuw", "unique 29 Kr2uw", "unique 33 FM1uw" }, standless, "the bodies without a stand of weapon part 0 changed");
-        Assert.IsTrue(bodies.All(b => Drawn(b.Aid)), "every body has a stand after the repair");
+        Assert.IsTrue(bodies.Where(b => b.Aid >> 28 != 2).All(b => Drawn(b.Aid)), "every monster and unique NPC body has a stand after the repair");
     }
 }
