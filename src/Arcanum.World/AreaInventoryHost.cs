@@ -605,7 +605,7 @@ public sealed class AreaInventoryHost
     /// hero remembers it, else the not-yet-met one; <paramref name="recognition"/> is that test (null: never recognized).</summary>
     public string Name(string entity, ObjectDescriptionCatalog? catalog, Func<AreaObjectRecord, CritterRecognition>? recognition = null)
     {
-        if (RowOf(entity) is { } row)
+        if (HeldRow(entity) is { } row)
             return AreaHoverIndex.Text(row, catalog, recognition?.Invoke(row) ?? CritterRecognition.NotRecognized) ?? $"[{AreaHoverIndex.TypeName(row.Type)}: unnamed]";
         return "[unknown object]";
     }
@@ -626,6 +626,10 @@ public sealed class AreaInventoryHost
     }
 
     /// <summary>The row of an entity among the held maps, else among the rows of items the hero carried out of a window of the same map (<see cref="Retain"/>), else of an added NPC of another window.</summary>
+    // ARC-WORLD-5730: RowOf, else the row of a map or window the resolver read already (a companion carried here and its items, listed by its home map): what a window names and draws. It reads no map; RowOf stays the test of which carried rows are still to be kept.
+    private AreaObjectRecord? HeldRow(string entity) => RowOf(entity)
+        ?? ((_resolver.HeldHome(entity) is { } home ? _resolver.Held(home) : _resolver.Window(entity))?.TryGetRow(entity, out var read) == true ? read : null);
+
     private AreaObjectRecord? RowOf(string entity)
     {
         foreach (var map in _maps.Values)

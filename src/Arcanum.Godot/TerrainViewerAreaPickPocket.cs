@@ -57,13 +57,10 @@ public partial class TerrainViewerApp
 
     private string PickPocketTargetOf(string npc) => "pp:" + npc;
 
-    /// <summary>The map row of the victim a "pp:" target names (the steal window's holder), or null.</summary>
-    internal AreaObjectRecord? PickPocketRowOf(string target)
-    {
-        if (!target.StartsWith("pp:", StringComparison.Ordinal) || _inventoryHost?.Map(CurrentAreaMap) is not { } map) return null;
-        try { return map.Row(target[3..]); }
-        catch (KeyNotFoundException) { return null; }
-    }
+    /// <summary>The row of the victim a "pp:" target names (the steal window's holder; ARC-WORLD-5730: a companion carried here too), or null.</summary>
+    internal AreaObjectRecord? PickPocketRowOf(string target) => target.StartsWith("pp:", StringComparison.Ordinal) ? PickPocketVictimRow(target[3..]) : null;
+
+    private AreaObjectRecord? PickPocketVictimRow(string npc) => _inventoryHost?.Map(CurrentAreaMap) is { } map ? AreaPickPocket.RowOf(map, _areaCompanions, npc) : null;
 
     /// <summary>The cell of a skill goal's target: a pick pocket's victim ("pp:") or a lock pick's door, window (the portal's session entity) or container (a loot target string, ARC-UI-1127).</summary>
     private CellCoord? SkillTargetCell(string target)
@@ -103,7 +100,7 @@ public partial class TerrainViewerApp
         _inventoryStatus = "pick pocket cancelled: " + why;
     }
 
-    /// <summary>The armed press: an NPC of the map's seed starts at once, at any distance (the walk is each attempt's); anything else cancels the skill.</summary>
+    /// <summary>The armed press: an NPC of the map's seed or a companion standing here (ARC-WORLD-5730) starts at once, at any distance (the walk is each attempt's); anything else cancels the skill.</summary>
     private void PickPocketPress(Vector2 screen) => PickPocketOn(AreaObjectAtScreen(screen));
 
     /// <summary>The armed press on an object found: the screen's pick above, or ARC-UI-1736 (FP6) a follower's portrait (the skill target mode's valid-target test and handler 0x57A1F0).</summary>
@@ -112,7 +109,7 @@ public partial class TerrainViewerApp
         // The press leaves the skill's target mode (SA51: pick pocket leaves it and opens the steal window).
         if (PickPocketArmed) CloseTargetMode(InterfaceMode.SkillTarget);
         if (InventoryOpen || ActorCell() is null || found is not { } key || _inventoryHost?.Map(CurrentAreaMap) is not { } map
-            || !map.TryGetEntity(key, out var npc) || !map.Seed.Holders.Any(h => h.Entity == npc && h.Kind == SessionHolderKind.Npc))
+            || AreaPickPocket.Pressed(map, _areaCompanions, key) is not var (npc, _))
         {
             _inventoryStatus = "pick pocket cancelled: not an NPC"; RefreshAreaStatus(); return;
         }
@@ -161,7 +158,7 @@ public partial class TerrainViewerApp
                 OpenInventory(npc);
                 if (!InventoryOpen) _pickPocketVictim = null;
                 return;
-            case PickPocketOpen.Loot when _inventoryHost.Target(session, CurrentAreaMap, _inventoryHost.Map(CurrentAreaMap)!.Row(npc).Key) is { Kind: AreaInventoryTargetKind.DeadNpc } body:
+            case PickPocketOpen.Loot when PickPocketVictimRow(npc) is { } dead && _inventoryHost.Target(session, CurrentAreaMap, dead.Key) is { Kind: AreaInventoryTargetKind.DeadNpc } body:
                 // ARC-SCRIPT-4205: the skill bar runs the body's use script first (0x57A558); any other answer than run default ends here.
                 if (!PickPocketCursorGoesOn(body)) return;
                 // A dead target is looted as any body (PP1 has no sight test for it): the click's use goal 81 walks to reach 1 and opens the loot window.
@@ -221,14 +218,14 @@ public partial class TerrainViewerApp
         else if (!InventoryOpen || _pickPocketVictim is not { } shown || _inventoryPanel!.Holder != shown) return;
         else npc = shown;
         if (_areaSession is not { } session) return;
-        if (AreaAiHostNow() is not { } ai || AreaPickPocket.Victim(ai, npc) is not { } victim || _inventoryHost!.Map(CurrentAreaMap) is not { } map)
+        if (AreaAiHostNow() is not { } ai || AreaPickPocket.Victim(ai, npc) is not { } victim || PickPocketVictimRow(npc) is not { } row)
         { RenderPickPocket("pick pocket: not ready (no AI host)"); return; }
         var view = InventoryView(npc);
         var line = (direction == PickPocketDirection.Steal ? view.Loot : view.Pc).FirstOrDefault(l => l.Entity == item);
         var stack = line?.StackKind is { Type: SessionItemType.Ammo } kind ? kind : default;
         ResumeLoadedRound();
         var world = session.QueryCombatRound() is not null ? AreaCombatWorldNow() : null;
-        var result = session.PickPocket(session.Version, victim, direction, item, stack, _inventoryHost.InsertCheck, world, _inventoryHost.ItemScripts(session), ItemTriggersNow(), _inventoryHost.NpcWearer?.Invoke(session.QueryActor().Map, npc));
+        var result = session.PickPocket(session.Version, victim, direction, item, stack, _inventoryHost!.InsertCheck, world, _inventoryHost.ItemScripts(session), ItemTriggersNow(), _inventoryHost.NpcWearer?.Invoke(session.QueryActor().Map, npc));
         // ARC-COMBAT-020: the charge's round events (a refused charge's next subturn) go to the round log.
         if (result.Charge is { } charge) LogRound(charge.Events);
         var itemName = _inventoryHost.Name(item, _hoverNames?.Catalog);
@@ -244,7 +241,7 @@ public partial class TerrainViewerApp
             if (result.Move is { PcMessage: not null } refused) message += $"; {AreaInventoryHost.Refusal(refused.Failure, refused.Verdict)}";
             if (result.Noticed)
             {
-                caught = AreaPickPocket.Caught(session, map.Row(npc), npc, CatchingThiefScript, victimNpc => ai.HeroAttacked(victimNpc));
+                caught = AreaPickPocket.Caught(session, row, npc, CatchingThiefScript, victimNpc => ai.HeroAttacked(victimNpc));
                 message += $"; caught: {caught.Detail}";
             }
         }
