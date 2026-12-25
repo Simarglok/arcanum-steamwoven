@@ -286,9 +286,13 @@ not stated elsewhere; the others are
 
 - **Model.** Claude Opus effort `low` by default (owner decision 2026-12-22,
   ARC-DEV-5348; before it Claude Sonnet). Opus effort `medium`, the model's own
-  default, only for reading the original executable, executable audits and big or
+  default, for reading the original executable, executable audits and big or
   risky reviews (thresholds, and the Codex review worker, in the
-  [review model](#review-model)). The wide-search subagent runs on Claude Sonnet:
+  [review model](#review-model)). Any other task that needs more gets `medium` or
+  `high`: the coordinator picks the level for the task when it starts the worker.
+  Owner decision 2026-12-25, word for word: "Где надо смело запускай Opus 5.6 с
+  высоким effort (точный уровень подбирай под задачу)" ("Where it is needed, feel
+  free to run Opus 5.6 with high effort; pick the exact level for the task"). The wide-search subagent runs on Claude Sonnet:
   pass `model: sonnet` in the call ([lean orientation](#lean-orientation)). Every start or call names the effort: a
   subagent whose definition has none takes its caller's.
 - **One thread, one issue.** The thread ends as
@@ -742,6 +746,8 @@ turn is shared by every checkout of the Mac, those of the HD lanes too
    the turn; name it in the PR. Moving the task's unchanged owner check from the old
    list into [its own file](owner-checks.md#where-a-new-check-goes) counts as no change. Any other conflict needs the review. The rerun of a
    run that was cut off or of a known flake keeps the turn too.
+   `return` also moves the marked coordinator workspaces to the new `main`, in the
+   background ([a workspace that follows main](orca.md#a-workspace-that-follows-main)).
 
 **A silent holder loses it.** A holder whose checkout has no queued or running run in
 the launch queue, waits with no `smoke github-tests` (a lane that waits for GitHub keeps the turn, ARC-DEV-5855) and gives no `merge-turn take` or `verify-pr` command for **10 minutes** loses the turn

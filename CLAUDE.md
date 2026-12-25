@@ -14,12 +14,8 @@ how Claude works here and what the project is.
   ([coordinator and workers](docs/workflow/orca.md#coordinator-and-workers)).
 - **Language.** Talk to the owner in Russian; repository text (docs, code,
   commits, PR titles and bodies) stays in English.
-- **Models** ([token rules](docs/workflow/tasks.md#token-rules)): Opus with
-  effort `low` by default; Opus with effort `medium` only for executable reading,
-  executable audits and big or risky reviews, passed explicitly; the wide-search
-  Explore subagent on Sonnet, called with `model: sonnet`
-  ([lean orientation](docs/workflow/tasks.md#lean-orientation)); the Orca review
-  worker runs on Codex ([review model](docs/workflow/tasks.md#review-model)).
+- **Models and effort**: the token rules, lean orientation and review model of
+  [AGENTS.md](AGENTS.md#implementation-and-evidence).
 - **Lessons.** After a caught or repeated mistake or a misleading instruction or
   tool, write it to memory ([lessons](docs/workflow/tasks.md#lessons)).
 - **Claude Code configuration** (tracked): rules in `.claude/rules/`
@@ -49,20 +45,19 @@ yet. Current state: the component catalogue
 - Root checks: the block in
   [AGENTS.md, Implementation and evidence](AGENTS.md#implementation-and-evidence)
   ([root check set](docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225)).
-  The root solution builds the game client, `Arcanum.Input` and the tool code library, and
-  leaves out the viewer's tool project and tests, research probes and labs (own
-  commands in the toolchain doc). Real-data tests are opt-in by env vars (`DAT_ROOT`, `ARCANUM_*`,
-  `ARC_AREA_*`, `ARC_CAVE_*`) and categories (`RealData`,
-  `DlgRealData`)
+  Real-data tests are opt-in by env vars (`DAT_ROOT`, `ARCANUM_*`, `ARC_*`) and
+  categories (`RealData`, `DlgRealData`, `WholeInstall`, `OriginalExe`)
   ([opt-in original data](docs/workflow/toolchain.md#opt-in-original-data)).
 - Code: `src/` holds `Arcanum.Data`, `Arcanum.Simulation`,
   `Arcanum.Scripting`, `Arcanum.Presentation` (the client's Godot-free window
   models, art and layout data and the headless quest kit, above World), `Arcanum.Input`,
-  `Arcanum.Session` (the one game-session owner), `Arcanum.World` (the Godot-free world runtime, GQ6; the record resolver first), `Arcanum.Executable` (the
-  x86 interpreter of the player's `Arcanum.exe`) and `Arcanum.Godot` (the game
-  client, assembly `Arcanum.TerrainViewer`);
-  Data/Simulation/Scripting/Session/World/Executable stay Godot-independent. `tools/` holds the
-  terrain viewer's tool project (smoke, probes, self-test, HD review) and tool code, `terrain-inspect`, research probes and
+  `Arcanum.Session` (the one game-session owner), `Arcanum.World` (the world runtime:
+  the hosts of scripts, AI, items, doors and travel), `Arcanum.Executable` (the
+  x86 interpreter of the player's `Arcanum.exe`), `Arcanum.Godot` (the game
+  client, assembly `Arcanum.TerrainViewer`) and `Arcanum.Input.Godot` (one file,
+  compiled into the client); only the last two use Godot. `tools/` holds the
+  terrain viewer's tool project (smoke, probes, self-test, HD review) and tool code, `terrain-inspect`,
+  `il-compare`, research probes, HD and interface art tools and
   the local export/lease/retention authority (`arcanum-local`, `local_dev`);
   labs live in `experiments/`.
 - Launcher: `./arcanum` wraps `tools/arcanum-local`; `./arcanum package mac|win` builds the player's
@@ -107,11 +102,8 @@ yet. Current state: the component catalogue
 ## 4. Repositories and git state
 
 - Remote `https://github.com/Simarglok/arcanum-steamwoven`. The owner's local
-  checkout often lags `origin/main`: fetch first and branch from `origin/main`,
+  checkout may lag `origin/main`: fetch first and branch from `origin/main`,
   or read `git show origin/main:<path>`.
-- `.worktrees/` and the `arcanum-steamwoven/t_<id>-arc-*` branches are evidence
-  left from the retired task board: don't modify or delete them, except the one
-  worktree your task explicitly names.
 
 ## 5. Where the rules live
 
