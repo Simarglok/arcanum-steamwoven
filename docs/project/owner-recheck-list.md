@@ -2102,7 +2102,7 @@ Use a list with at least three saves. Nothing is loaded, saved or deleted by the
 
 ## ARC-COMBAT-5721 — the alignment line follows a worn helmet (2026-12-25)
 
-The Dark Helm (prototype 8224) lowers alignment while it is worn: by 5 on the character sheet for each effect it adds, up to four of them (20), fewer when the wearer's magick/tech aptitude weakens the helmet. Companions judge the hero by the lowered value too.
+The Dark Helm (prototype 8224) lowers alignment while it is worn: by 5 on the character sheet for each effect it adds, up to four of them (20), fewer, or none, when the wearer's magick/tech aptitude weakens the helmet. Use a wearer with a neutral aptitude and, for whole steps of 5, an alignment above 20 on the sheet. Companions judge the hero by the lowered value too.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
