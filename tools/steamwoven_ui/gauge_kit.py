@@ -670,6 +670,9 @@ def cut_group(group: Group, local: Path, frames: Path, dry: bool, manifest: dict
         cache[group.gid].setdefault("images", {})[cell["id"]] = image
         if cell["part"] is None or cell["mode"] == "placed":
             continue
+        if cell["part"] in fit.CLOCK_SKY:
+            print(f"{cell['part']}: passed by, clock_fresco.py makes it (ARC-UI-5921)")
+            continue
         want = tuple(cell["master"])
         image = to_aspect(image, want)  # type: ignore[arg-type]
         derived = dict(record)
@@ -805,14 +808,13 @@ def cmd_cut(args: argparse.Namespace) -> int:
     if "gauge-scroll" in cache:
         fitted += join_chain(cache, local, args.dry_run)
     if "gauge-clock-moons" in cache:
-        fitted += compose_parts("gauge.clk_moon1", "gauge-clock-moons", MOON_PARTS_BY_CELL, frames, cache, local, args.dry_run, discs=True)
+        print("gauge-clock-moons: passed by, clock_fresco.py makes the night pieces (ARC-UI-5921)")
     if "gauge-ammo" in cache:
         fitted += compose_parts("gauge.amocnt_b", "gauge-ammo", AMMO_PARTS, frames, cache, local, args.dry_run)
     print(f"GAUGE KIT cut PASS: {len(fitted)} master(s)" + (" (dry run, nothing written)" if args.dry_run else ""))
     return 0
 
 
-MOON_PARTS_BY_CELL = {f"gauge.clk_moon{n + 1}": f"moon{n}" for n in range(1, 8)}
 
 
 # --- rule parts ---------------------------------------------------------------------------------------------------------------------------

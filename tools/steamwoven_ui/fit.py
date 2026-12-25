@@ -121,6 +121,8 @@ ID_PATTERN = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9
 
 # The top strip's masters have one writer, top_strip_build.py (ARC-UI-3189): fit refuses them and the older strip builders pass them by.
 TOP_STRIP_PARTS = frozenset(("board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right", *(f"hardware.{name}{n}" for name in ("splslt", "sp_plugged") for n in range(1, 6))))
+# ARC-UI-5921: the clock window's sky, day and eight nights, is one picture with one writer, clock_fresco.py.
+CLOCK_SKY = frozenset(("gauge.clk_timestrip", *(f"gauge.clk_moon{n}" for n in range(1, 9))))
 
 
 class FitError(Exception):
@@ -1077,6 +1079,8 @@ def run_fit(args: argparse.Namespace) -> dict:
     part = find_part(args.part, Path(args.manifest) if args.manifest else MANIFEST)
     if part["id"] in TOP_STRIP_PARTS:
         raise FitError(f"{part['id']} is made by top_strip_build.py alone (ARC-UI-3189)")
+    if part["id"] in CLOCK_SKY:
+        raise FitError(f"{part['id']} is made by clock_fresco.py alone (ARC-UI-5921)")
     want = master_size(part, parse_size(args.size) if args.size else None)
     source_path, source, generator = load_source(args, local_root)
     try:

@@ -54,7 +54,7 @@ MANUAL_TESTS: dict[str, str] = {
 # Modules that need the locked numpy/scipy/Pillow venv: every test file that imports one of them, as test_run_tests checks
 # (one that skips without them would otherwise pass under the host Python having run nothing).
 VENV_MODULES = frozenset(f"tools.steamwoven_ui.test_{name}" for name in (
-    "family_backdrop", "logbook_backdrop", "map_backdrop", "painted_controls", "plank", "pressed_centre", "reading_backdrop", "schematic",
+    "clock_fresco", "family_backdrop", "logbook_backdrop", "map_backdrop", "painted_controls", "plank", "pressed_centre", "reading_backdrop", "schematic",
     "schematic_surface", "sheet_backdrop", "symbol_centre", "tab_fit", "tab_render_check", "top_strip_build")) | frozenset((
     "tools.hd_pack.test_town_render",
     "tools.hd_pack.res095.test_fit_guard", "tools.hd_pack.res095.test_lens_ring"))
