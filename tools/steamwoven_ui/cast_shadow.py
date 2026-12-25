@@ -18,6 +18,17 @@ class Shadow:
     polygon: tuple[tuple[float, float], ...] = ()
 
 
+# The open book's shadow in the logbook and in the reading window (window units, the same in arts 260 and 477 over the bare plank, `plank.py`): a narrow strip at the cover's lower left and
+# upper right corner that widens in a curve to 17 units right of the cover and 21 below it. ARC-UI-5833.
+BOOK_OUTLINE = ((174, 372), (175, 378.5), (180, 380.6), (200, 381.8), (208, 382.6), (213, 384.5), (221, 389), (232, 395), (238, 398), (244, 398.9), (750.5, 398.9), (750.5, 96), (749.5, 89), (747, 81),
+                (742, 67), (739, 60), (737.7, 54), (737.2, 32), (736, 28), (732, 27))
+
+
+def book_outline(left: float) -> tuple[tuple[float, float], ...]:
+    """The outline for an art whose left edge stands at window x `left`."""
+    return tuple((x - left, y) for x, y in BOOK_OUTLINE)
+
+
 def polygon_cover(polygon, scale: float, shape: tuple[int, int]) -> np.ndarray:
     """The coverage of a polygon, anti-aliased by drawing it four times as large."""
     picture = Image.new("L", (shape[1] * 4, shape[0] * 4))

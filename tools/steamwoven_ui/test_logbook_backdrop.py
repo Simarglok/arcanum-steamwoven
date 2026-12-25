@@ -32,6 +32,10 @@ class LogbookBackdropTests(unittest.TestCase):
         x0, y0, x1, y1 = (round(v * b.K) for v in (b.COVER[0] + b.BOOK_X, b.COVER[1], b.COVER[2] + b.BOOK_X, b.COVER[3]))
         self.assertAlmostEqual(out[700, x1 + 25], 44, delta=1)                                  # beside the cover
         self.assertAlmostEqual(out[y1 + 25, 1500], 44, delta=1)                                 # below it
+        self.assertAlmostEqual(out[y1 + 25, x0 + 60], 100, delta=1)                             # the narrow strip at the lower left corner ...
+        self.assertLess(out[y1 + 4, x0 + 60], 80)
+        self.assertAlmostEqual(out[y0 + 80, x1 + 30], 100, delta=1)                             # ... and at the upper right one
+        self.assertLess(out[y0 + 80, x1 + 6], 80)
         for row, column in ((700, x0 - 30), (700, x1 + 90), (y1 + 25, x0 - 10), (y0 + 5, x1 + 50)):
             self.assertAlmostEqual(out[row, column], 100, delta=1)
 

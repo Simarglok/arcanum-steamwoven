@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_backdrop as fb  # noqa: E402
 import plank as pk  # noqa: E402
 import schematic_surface as ss  # noqa: E402
-from cast_shadow import Shadow, shadow_of  # noqa: E402
+from cast_shadow import Shadow, book_outline, shadow_of  # noqa: E402
 
 K = 3.6                                          # master px per unit
 PACK_K = 4                                       # the HD pack's px per unit
@@ -46,7 +46,7 @@ PACK_PANELS = "interface/logbook/panels"
 # --- places in units of art 260 (635 x 400), measured on the original -------------------------------------------------------------------------------------------------------------
 COVER = (7, 23, 568, 378)                        # the cover's rectangle; the page frame 261 lies exactly on it
 PAGES = ((50, 40, 270, 360), (295, 40, 520, 360))   # clear parchment of the left and the right page: the tone's measure
-BOOK_SHADOW = (Shadow(0.56, 1.2, (17.0, 20.5)),)   # of art 260 over the bare plank: 0.44 of its light, half way out 17 units right of the cover and 20.5 below it
+BOOK_SHADOW = (Shadow(0.56, 1.2, polygon=book_outline(0)),)   # of art 260 over the bare plank: 0.44 of its light
 
 
 class LogbookError(Exception):

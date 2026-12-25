@@ -32,7 +32,7 @@ import family_backdrop as fb  # noqa: E402
 import logbook_backdrop as lb  # noqa: E402
 import plank as pk  # noqa: E402
 import schematic_surface as ss  # noqa: E402
-from cast_shadow import Shadow, polygon_cover, shadow_of  # noqa: E402
+from cast_shadow import Shadow, book_outline, polygon_cover, shadow_of  # noqa: E402
 
 PACK_K = 4                                       # the HD pack's px per unit
 UNITS = (668, 400)                               # a sheet's art
@@ -61,7 +61,7 @@ NEWS_SHADOW = (Shadow(0.29, 1.2, polygon=((600, 46), (616, 54), (622, 100), (627
                Shadow(0.45, 1.6, (2.5, 2.5)))
 PAPER_SHADOW = (Shadow(0.52, 0.8, (5.5, 5.5)),)
 SHEETS = {
-    "sheet.bookbackground": Sheet(477, "477-BookBackground", "logbook/panels/bookbackground", (80, 60, 200, 340), (Shadow(0.52, 0.9, (22.5, 30.0)),), box=(40.4, 23.4, 599.6, 377.4), corner=3.0, move=(8, -6)),
+    "sheet.bookbackground": Sheet(477, "477-BookBackground", "logbook/panels/bookbackground", (80, 60, 200, 340), (Shadow(0.52, 0.9, polygon=book_outline(132)),), box=(40.4, 23.4, 599.6, 377.4), corner=3.0, move=(8, -6)),
     "sheet.newsbackground": Sheet(487, "487-NewsBackground", "barter-loot/panels/newsbackground", (60, 110, 180, 330), NEWS_SHADOW, floors=((39.7, 300, 600.5, 378.6),),
                                   stack=((598, 50), (609.7, 50), (609.4, 85), (608.4, 152), (607.3, 202), (606, 275), (604.4, 376), (598, 376)), fall=(601.6, 225, 345, 0.12)),
     "sheet.notebackground": Sheet(489, "489-NoteBackground", "logbook/panels/notebackground", (200, 60, 440, 340), PAPER_SHADOW, floors=((187.7, 26.5, 220, 50),)),
