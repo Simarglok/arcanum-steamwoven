@@ -195,6 +195,29 @@ class FaceTests(unittest.TestCase):
         self.assertEqual(face[away > fam.radius + 0.4][:, 3].max(), 0)
         self.assertEqual(face[away < fam.radius - 0.4][:, 3].min(), 255)
 
+    def test_the_gloss_is_as_bright_as_the_originals(self):
+        fam, _ = mb.disc_kit.owner_of("big_grn_l")
+        rows, columns = np.mgrid[:fam.units[1], :fam.units[0]] + 0.5
+        dx, dy = columns - fam.centre[0], rows - fam.centre[1]
+        far, turn = np.hypot(dx, dy), np.degrees(np.arctan2(dy, dx))
+        art = np.dstack([np.where(far < 14, 25.0, 0.0)] * 3 + [np.full(far.shape, 255.0)])
+        art[(abs(far - 11.5) < 0.6) & (abs(turn + 135) < 20), :3] = 230
+        face = mb.dome_face(fam, art)
+        self.assertLess(abs((face[..., :3] @ mb.LUMA).max() - 230), 12)
+
+    def test_a_symbol_has_its_whole_dark_edge(self):
+        frame = np.full((30, 30, 4), 255.0)
+        frame[..., :3] = 25
+        frame[9, 9:21, :3] = 0
+        frame[10:20, 10:20, :3] = (150, 0, 30)
+        layer = np.zeros((120, 120, 4))
+        layer[40:80, 40:80] = (150, 0, 30, 255)
+        done = mb.with_dark_edge(layer, frame)
+        self.assertGreater(done[37:39, 44:76, 3].min(), 128)
+        self.assertLess(done[37:39, 44:76, :3].max(), 12)
+        self.assertEqual(done[85:, :, 3].max(), 0)
+        self.assertTrue(np.allclose(done[45:75, 45:75], layer[45:75, 45:75]))
+
     def test_the_crumbs_of_the_gloss_leave_the_symbol(self):
         layer = np.zeros((40, 40, 4))
         layer[10:20, 10:20] = (160, 0, 30, 255)
