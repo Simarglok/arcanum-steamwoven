@@ -570,6 +570,8 @@ TOP_STRIP_SMALL_NOTES = {
     "hardware.hud_top_hourglass": "the hourglass: the round glass and sand of the old HD pack's drawing (owner 2026-12-25) at the original's place and tones, brass caps by rule; top_strip_parts.py (ARC-UI-5835)",
     "hardware.hud_top_rivet": "a dome lit from the upper left, the mean of the original's four; also the menu screens' rivet; top_strip_parts.py (ARC-UI-5835)",
 }
+FOLLOWER_FRAME = fit.FOLLOWER_FRAME
+FOLLOWER_FRAME_NOTE = "the iron frame of a follower's portrait with its opening and two bar slots (health and poison share the first), from the original's own picture with the kit's iron grain (follower_frame.py, ARC-UI-5677), no Codex"
 HARDWARE_RULE_PARTS = frozenset(p.ident for p in hardware_kit.PARTS if p.art)  # the parts made from census arts (the whole lens rings are new parts)
 # ARC-UI-2928 (BD-A): the eight window backgrounds and covers of the inventory family; family_backdrop.PIECES holds their places (that module needs numpy, so the ids are repeated here and a test pins them)
 FAMILY_BACKDROPS = frozenset({"backdrop.pdoll", "backdrop.loot", "backdrop.barter", "backdrop.barter_follower", "backdrop.inventor", "backdrop.barter_pd", "backdrop.loot_pd", "backdrop.pd_cover4inven"})
@@ -800,6 +802,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if part["id"] in fit.TOP_STRIP_SMALL:
             part["status"], part["provenance"] = "master", f"rule:top_strip_parts:{part['id']}"
             part["note"] = TOP_STRIP_SMALL_NOTES.get(part["id"], TOP_STRIP_BUTTON_NOTE)
+        if part["id"] == FOLLOWER_FRAME:
+            part["status"], part["provenance"], part["note"] = "master", f"rule:follower_frame:{FOLLOWER_FRAME}", FOLLOWER_FRAME_NOTE
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))
     return {"schema": kit_check.SCHEMA,
             "windows": {w.ident: {"name": w.name, "anchor": classes[w.ident]} for w in windows},
