@@ -1,3 +1,4 @@
+using Arcanum.Data.Lighting;
 using Arcanum.Data.Terrain;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
@@ -93,6 +94,8 @@ public partial class ViewerToolsApp
             require(clip is { Frames: > 2 } && stunned.Count > 2, $"the stunned visitor is drawn with its stunned ART: {stunned.Count} frames, clip {clip}");
             if (Stunned()) AreaAiHostNow()!.InterruptForTalk(entity);
             await Settle();
+            // ARC-RENDER-5795: it dies with a lamp in its hand.
+            var lamp = HandVisitorLamp(entity, session, require);
             var killed = session.ApplyDamage(session.Version, life!, new LifeDamage { HitPoints = 1000 });
             require(killed.Outcome?.Events.HasFlag(LifeEvents.Died) == true, $"the kill landed: {killed.Disposition} {killed.Failure}");
             var dying = await Drawn(80, () => AreaAiHostNow()?.DyingRunning(entity) == true, "dying");
@@ -100,6 +103,7 @@ public partial class ViewerToolsApp
                 $"the dead visitor is drawn with its dying ART: {dying.Count} frames, clip {NpcAnimationClip(entity, AreaFallenPoses.FallDown)}");
             // ARC-WORLD-5729: the group bound again no longer holds the dead visitor; its body is still drawn where it died and a press on it targets its list. Shown as new (a load, the map entered again) it lies at once.
             var died = session.QueryMapChange(new(CurrentAreaMap), AreaCompanionPlacement.Key(entity)) is { } value ? AreaCompanionPlacement.Decode(value)?.World : null;
+            var lampSize = CarriedLightSize.None;
             foreach (var asNew in new[] { false, true })
             {
                 if (asNew) { _lyingShows.Clear(); _lyingBaseline = null; _fallenStamp = null; }
@@ -110,7 +114,11 @@ public partial class ViewerToolsApp
                 require(_fallenBodies.TryGetValue(key, out var lying) && died is { } at && (lying.MapX, lying.MapY) == (at.X, at.Y) && _canvas!.AreaVisibleCommands.Any(c => c.Identity == key),
                     $"the dead visitor's body is drawn on the cell it died on (shown as new: {asNew})");
                 require(AreaInventoryTargetOf(key) is { Kind: AreaInventoryTargetKind.DeadNpc } target && target.Entity == entity, "a press on the body targets its list");
+                lampSize = await CheckFallenLightSmokeAsync(entity, died!.Value, null, asNew ? "held" : "dead", require);
             }
+            require(session.LootItem(session.Version, entity, lamp, _ => SessionInsertVerdict.Accepted, AreaEvents.ItemScriptHost).Failure == GameSessionFailure.None, "the lamp is taken from the body");
+            await Settle();
+            if (lampSize != CarriedLightSize.None) await CheckFallenLightSmokeAsync(entity, died!.Value, lampSize, "looted", require);
             // The click on the body is the hero's walk to where it lies and then its loot window; a cast's pick finds it there.
             require(SpellCasterNow() is not null && _spellCastMap?.IdOf(key) == entity && _spellCastMap.Object(entity)?.Location == AreaSpellCastMap.Location(died!.Value), "a cast finds the body where it lies");
             _worldFocused = true;

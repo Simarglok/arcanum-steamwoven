@@ -86,11 +86,16 @@ public sealed class AreaCarriedCompanionLightTests
             var inventory = new AreaInventoryHost([shown == Home.RuntimeMap ? HomeMap() : new AreaInventoryMap(shown, new([], []), new Dictionary<string, AreaObjectRecord>())], records: new HomeRecords());
             Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
             inventory.AttachCompanionHome(session, Companion, Home.RuntimeMap);
+            inventory.AttachFallenHolders(session, shown);
+            (Inventory, Shown) = (inventory, shown);
             Combat = new(inventory, session: () => session);
             Restock = new(session, inventory, null, new Screen());
             World = new(Restock, Combat);
         }
 
+        private AreaInventoryHost Inventory { get; }
+        private int Shown { get; }
+        internal IReadOnlyList<(AreaAiNpc Npc, int OffsetX, int OffsetY)> Fallen => Inventory.FallenStands(Session, Shown);
         internal GameSessionOwner Session { get; }
         internal AreaCombatHost Combat { get; }
         internal AreaRestockHost Restock { get; }
@@ -163,6 +168,43 @@ public sealed class AreaCarriedCompanionLightTests
     }
 
     [TestMethod]
+    public void The_body_of_a_companion_that_died_away_lights_the_place_it_lies_on_until_the_item_is_taken()
+    {
+        var fell = new CellCoord(12, 20);
+        using var session = ConversationSessionFixture.CreateWithHero(1);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, Companion).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null,
+            [.. AreaCompanionPlacement.Edits(Companion, Home, new(10, 20), Visited, fell, NeighborDirection.XPlus), new(Home, AreaCompanionPlacement.MapKey(Companion), Visited.RuntimeMap)]).Disposition);
+        var away = On(session, Visited);
+        away.Rewield();
+        Assert.AreEqual(0, away.Fallen.Count, "a living companion is the group's, not a body");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, away.Combat.Critter(Companion)!.Target).Disposition);
+
+        void Lights(Stand stand, (int X, int Y) offset, string when)
+        {
+            var (npc, x, y) = stand.Fallen.Single();
+            Assert.AreEqual((Companion, Key(0), fell), (npc.Entity, npc.Row.Key, npc.Origin), when);
+            Assert.AreEqual(offset, (x, y), when);
+            Assert.AreEqual(CarriedLightSize.Large, stand.Restock.NpcLights([npc.Entity], stand.Combat).GetValueOrDefault(npc.Entity), when);
+        }
+        Lights(On(session, Visited), (0, 0), "where it died");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null, [new(Home, SessionNpcOffset.Key(Companion), SessionNpcOffset.Encode((7, -3)))]).Disposition);
+        Lights(On(session, Visited), (7, -3), "at the offset recorded for the body");
+        Assert.AreEqual(0, On(session, Home).Fallen.Count, "its home map has no body of it");
+        Assert.AreEqual(0, On(session, new(3)).Fallen.Count, "nor has a third map");
+        Lights(On(session, Visited), (7, -3), "after the hero left the map and came back");
+
+        using var loaded = ConversationSessionFixture.SaveAndLoad(session);
+        var back = new Stand(loaded, Visited.RuntimeMap);
+        Lights(back, (7, -3), "after a load on that map");
+        var loot = loaded.LootItem(loaded.Version, Companion, Torch, _ => SessionInsertVerdict.Accepted);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (loot.Disposition, loot.Failure));
+        Assert.AreEqual(1, back.Fallen.Count, "the looted body still lies there");
+        Assert.IsFalse(Lit(back.Light), "without the torch it is dark");
+        Assert.IsFalse(Lit(On(loaded, Visited).Light), "and stays dark when the map is entered again");
+    }
+
+    [TestMethod]
     public void The_light_goes_with_the_companion_from_map_to_map_and_through_a_load()
     {
         using var session = ConversationSessionFixture.CreateWithHero(1);
@@ -207,6 +249,26 @@ public sealed class AreaCarriedCompanionLightTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, Visited, MapChangeKey.ForEntity(Companion, "test.tick"), 99).Disposition);
         Assert.IsFalse(Lit(stand.Light));
         Assert.AreEqual(reads, stand.Restock.LightReads, "the answer without it is kept too");
+    }
+
+    [TestMethod]
+    public void The_saved_light_of_a_visitor_nobody_dressed_comes_along()
+    {
+        const long SmallLight = 0x90080000, SmallColor = 0xA7583A;
+        AreaAiNpc Lit(int index, long art, CellCoord at) => new(Entity(index), NpcRow() with { Key = Key(index), EffectiveFields = [Field(2, 5), Field(3, -4), .. NpcRow().EffectiveFields, Field(12, 0x80), Field(13, art), Field(14, SmallColor)] }, at);
+        var (own, carried, dark, dressed, body) = (Lit(2, SmallLight, new(1, 1)), Lit(3, SmallLight, new(30, 40)), Lit(4, 0xFFFFFFFF, new(31, 40)), Lit(5, SmallLight, new(32, 40)), Lit(6, SmallLight, new(33, 40)));
+        IReadOnlyList<AreaAiNpc> scene = [own];
+        var lights = AreaCritterLights.Visitors(scene, [own, carried, dark, dressed], [(body, 7, 8)], [dressed.Entity]);
+        CollectionAssert.AreEqual(new[] { (carried.Row.Key, 30L, 40L, 5, -4, false), (body.Row.Key, 33L, 40L, 7, 8, true) },
+            lights.Select(one => (one.Light.Object, one.Light.X, one.Light.Y, one.Light.OffsetX, one.Light.OffsetY, one.Lies)).ToArray(), "the scene's own is the plan's, a dressed one's is recalculated");
+        var light = lights[0].Light;
+        Assert.IsTrue(light.Critter && light.Primary);
+        Assert.AreEqual((1, 0, new AmbientColor(0xA7, 0x58, 0x3A), StationaryLightFlags.None), (light.ArtNumber, light.Frame, light.Color, light.Flags), "the runtime bit is dropped");
+        var stood = AreaCritterLights.Place(light, new AreaCritterPose(carried.Row.Key, 31, 40, -40, 20));
+        Assert.AreEqual((31L, 40L, 5, -4), (stood.X, stood.Y, stood.OffsetX, stood.OffsetY), "a step moves it with the body");
+        Assert.AreEqual(0, AreaCritterLights.Visitors(scene, scene, [], []).Count);
+        Assert.IsNull(ObjectLightReader.CritterPrimary(carried.Row with { Type = 14 }));
+        Assert.IsNull(ObjectLightReader.CritterPrimary(Lit(3, 0x10080000, default).Row), "no light ART");
     }
 
     [TestMethod]

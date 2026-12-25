@@ -2338,3 +2338,13 @@ The body of a companion that dies away from the map it comes from shows the body
 | 1 | Give Virgil other body armour or take his robe off, go into the cave at the Crash Site and let him die there. | He falls and lies in what he wore at that moment. | open |
 | 2 | Save and load in the cave, then leave it and come back. | The body looks the same each time. | open |
 | 3 | Take the body armour from a body that still wears it. | The body lies without the armour at once, and after a load too. | open |
+
+## ARC-RENDER-5795 — the lamp of a companion that died in a cave (2026-12-25)
+
+The body of a companion that dies away from the map it comes from still lights the ground with the light item it wears (issue #5795). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site, give him a lamp or another light item he can wear and let him die there. | The ground around his body stays lit. | open |
+| 2 | Save and load in the cave, then leave it and come back. | The ground around the body is lit each time. | open |
+| 3 | Take the light item from the body. | The light around the body goes out. | open |
