@@ -16,7 +16,7 @@ public sealed record AreaWorldMapArtLook(IReadOnlyDictionary<int, Texture2D[]> A
     public AreaArtFontFace? MessageFont { get; init; }
 
     /// <summary>ARC-UI-2932: the font of the compass letters over the kit's rose (Cantora One), null when its file did not read: the readouts' font writes them then.</summary>
-    public FontFile? CompassFont { get; init; }
+    public AreaHdTextFont? CompassFont { get; init; }
 }
 
 /// <summary>ARC-UI-084: the town map the window shows (kind 2): its files, its plan, the party's location and which tiles are revealed. A whole map
@@ -46,24 +46,60 @@ public partial class AreaWorldMapArtView : Control
     /// <summary>ARC-UI-2932: the smoke's look A of the compass letters, the readouts' font instead of <see cref="AreaWorldMapArtLook.CompassFont"/>.</summary>
     internal bool CompassInReadoutFont { get; set; }
 
-    /// <summary>The compass letters' font file (one of the free fonts the packages carry, ARC-UI-4332), null when it does not read.</summary>
-    internal static FontFile? ReadCompassFont() =>
-        AreaHdTextFont.ReadFile(AreaHdTextFontSpec.For(HdTextFontChoice.CantoraOne)) is { } data
-            ? new FontFile { Data = data, Hinting = TextServer.Hinting.None, SubpixelPositioning = TextServer.SubpixelPositioning.Disabled, Antialiasing = TextServer.FontAntialiasing.Gray, ForceAutohinter = false }
+    private readonly Dictionary<(string Letter, int DeviceMilli), (Texture2D Picture, Vector2 Units)> _compassPictures = [];
+
+    /// <summary>The compass letters' font (one of the free fonts the packages carry, ARC-UI-4332), null when its file does not read.</summary>
+    internal static AreaHdTextFont? ReadCompassFont() =>
+        AreaHdTextFontSpec.For(HdTextFontChoice.CantoraOne) is { } spec && AreaHdTextFont.ReadFile(spec) is { } data
+            ? AreaHdTextFont.FromData(data, AreaHdTextFont.OriginalLineHeight, AreaWorldMapArtLayout.CompassPlainEm, spec)
             : null;
 
-    /// <summary>Each letter is rendered at the screen's own size, so its strokes are sharp at every resolution, and its ink stands in the middle of its badge.</summary>
-    private static void DrawCompassLetters(CanvasItem canvas, FontFile font)
+    /// <summary>
+    /// The letter's ink in the compass red, in the screen's own pixels at <paramref name="device"/> pixels a window unit, with the colour times the alpha: this window's canvas blends premultiplied pictures
+    /// (a text of a font file drawn on it would light its whole rectangle). Null for a letter the face has not.
+    /// </summary>
+    private (Texture2D Picture, Vector2 Units)? CompassPicture(AreaHdTextFont font, string letter, double device)
     {
-        var device = Math.Max(canvas.GetScreenTransform().Scale.X, 0.1f);
-        var size = Math.Max((int)Math.Round(AreaWorldMapArtLayout.CompassPlainEm * device), 1);
-        var unit = (float)(AreaWorldMapArtLayout.CompassPlainEm / size);
-        var (r, g, b) = AreaWorldMapArtLayout.CompassLetterColour;
-        foreach (var (letter, centre, ink) in AreaWorldMapArtLayout.CompassPlainLetters)
+        var key = (letter, (int)Math.Round(device * 1000));
+        if (_compassPictures.TryGetValue(key, out var made)) return made;
+        if (font.Glyph(letter[0] - AreaArtFont.FirstFrameCharacter) is not { Rgba: { } rgba, Height: > 0 } glyph) return null;
+        var width = rgba.Length / 4 / glyph.Height;
+        var (left, top, right, bottom) = (width, glyph.Height, -1, -1);
+        for (var y = 0; y < glyph.Height; y++)
+            for (var x = 0; x < width; x++)
+                if (rgba[(y * width + x) * 4] >= 128) (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+        if (right < 0) return null;
+        var (inkWidth, inkHeight) = (right - left + 1, bottom - top + 1);
+        var (red, green, blue) = AreaWorldMapArtLayout.CompassLetterColour;
+        // Each screen pixel holds the mean cover of the font's pixels under it.
+        var scale = AreaHdTextFont.Raster / device;
+        var (wide, high) = (Math.Max((int)Math.Round(inkWidth / scale), 1), Math.Max((int)Math.Round(inkHeight / scale), 1));
+        var pixels = new byte[wide * high * 4];
+        for (var y = 0; y < high; y++)
+            for (var x = 0; x < wide; x++)
+            {
+                var (sum, count) = (0, 0);
+                for (var row = y * inkHeight / high; row < Math.Max((y + 1) * inkHeight / high, y * inkHeight / high + 1); row++)
+                    for (var column = x * inkWidth / wide; column < Math.Max((x + 1) * inkWidth / wide, x * inkWidth / wide + 1); column++)
+                        (sum, count) = (sum + rgba[((top + row) * width + left + column) * 4], count + 1);
+                var cover = sum / count;
+                var at = (y * wide + x) * 4;
+                (pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]) = ((byte)(red * cover / 255), (byte)(green * cover / 255), (byte)(blue * cover / 255), (byte)cover);
+            }
+        using var image = Image.CreateFromData(wide, high, false, Image.Format.Rgba8, pixels);
+        return _compassPictures[key] = (ImageTexture.CreateFromImage(image), new Vector2((float)(wide / device), (float)(high / device)));
+    }
+
+    /// <summary>Each letter's ink stands in the middle of its badge, on whole screen pixels.</summary>
+    private void DrawCompassLetters(CanvasItem canvas, AreaHdTextFont font)
+    {
+        var screen = canvas.GetScreenTransform();
+        var device = Math.Max(screen.Scale.X, 0.1f);
+        foreach (var (letter, centre) in AreaWorldMapArtLayout.CompassPlainLetters)
         {
-            var pen = new Vector2((float)(centre.X - ink.X * AreaWorldMapArtLayout.CompassPlainEm), (float)(centre.Y - ink.Y * AreaWorldMapArtLayout.CompassPlainEm));
-            canvas.DrawSetTransform(pen, 0, new Vector2(unit, unit));
-            canvas.DrawString(font, Vector2.Zero, letter, HorizontalAlignment.Left, -1, size, Color.Color8(r, g, b));
+            if (CompassPicture(font, letter, device) is not { } made) continue;
+            var corner = screen.AffineInverse() * (screen * (new Vector2((float)centre.X, (float)centre.Y) - made.Units / 2)).Round();
+            canvas.DrawTextureRect(made.Picture, new Rect2(corner, made.Units), false);
         }
     }
 

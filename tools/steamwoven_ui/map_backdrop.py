@@ -66,7 +66,7 @@ HUB = (727.5, 74.2, 19.8)
 ARMS = (((723.3, 46.0), (732.0, 46.0), (732.0, 62.0), (723.3, 62.0)), ((723.0, 84.0), (732.0, 84.0), (732.0, 101.0), (723.0, 101.0)), ((727.4, 13.0), (729.1, 27.0), (725.7, 27.0)),
         ((725.0, 116.0), (730.0, 116.0), (727.5, 150.8)), ((667.8, 74.5), (686.5, 72.7), (686.5, 76.2)), ((789.0, 74.5), (768.5, 72.7), (768.5, 76.2)),
         ((700.5, 70.2), (716.0, 70.2), (716.0, 79.0), (700.5, 79.0)), ((738.5, 70.2), (754.0, 70.2), (754.0, 79.0), (738.5, 79.0)),   # the level arms with their black lower side
-        ((717.3, 27.6), (726.0, 30.2), (719.6, 36.4)), ((737.6, 27.6), (735.3, 36.4), (728.9, 30.2)), ((717.7, 47.0), (719.6, 37.6), (726.0, 43.8)), ((737.4, 47.0), (728.9, 43.8), (735.3, 37.6)))   # the four corners of the plate behind N
+        ((717.3, 27.6), (726.0, 30.2), (719.6, 36.4)), ((737.8, 27.3), (736.4, 36.8), (728.4, 29.8)), ((717.7, 47.0), (719.6, 37.6), (726.0, 43.8)), ((737.4, 47.0), (728.9, 43.8), (735.3, 37.6)))   # the four corners of the plate behind N
 BADGE_FACE = 0.78                                # the share of a badge's radius that is face: all of the letter, none of the rim
 # The route legend's shapes, units, fitted to the red of art 138: the cross (centre, reach, half width inside and at the ends, how late it widens), the dots, the arrows (left, head, tip, middle row, half
 # height of the body and of the head) and the lines (two ends, width).
@@ -88,7 +88,7 @@ BRACKET_RIM = 1.0                                # units: the bright edge round 
 BRACKET_ENDS = ((293.0, 373.0, 300.0, 380.5), (494.5, 373.0, 502.0, 380.5))
 GRAIN = 0.03                                     # a bare badge's grain, the share of its light
 # Each shadow as layers (dx, dy, softness in units, strength), fitted to art 138 over the bare plank; the original's gilt lines cast none.
-SHADOWS = {"rose": ((3.3, 3.9, 1.6, 0.64),), "legend": ((0.0, -0.6, 4.9, 2.05),), "ring": ((5.8, 6.1, 1.7, 0.67),), "bracket": ((6.2, 4.2, 1.1, 0.42), (1.2, 2.4, 0.3, 0.95))}
+SHADOWS = {"rose": ((3.3, 3.9, 1.6, 0.64),), "legend": ((0.0, -0.6, 4.9, 1.95), (0.0, 0.2, 0.6, 0.6)), "ring": ((5.8, 6.1, 1.7, 0.67),), "bracket": ((6.2, 4.2, 1.1, 0.42), (1.2, 2.4, 0.3, 0.95))}
 LEGEND_TINT = (0.75, 1.08, 1.5)                  # the legend's halo is a warm brown
 BRACKET_SOFT = 1.2                               # units: how closely its light follows the original's from place to place
 
@@ -341,9 +341,11 @@ def compose(plane: np.ndarray, frame: np.ndarray, drawn: np.ndarray, original: n
 
     cover = legend_cover()
     whole = np.asarray(Image.fromarray(cover.astype(np.float32), "F").resize(UNITS, Image.BOX), float) > 0.98
-    red = np.percentile(original[whole], 75, axis=0)       # its clear red, not the dithered pixels between
-    record["legend_red"] = [round(float(v), 1) for v in red]
-    plane = put(plane, np.dstack([cover[..., None] * red, cover]), SHADOWS["legend"], tint=LEGEND_TINT)
+    reds = original[whole][np.argsort(original[whole][:, 0])]
+    rim, core = reds[len(reds) // 4:len(reds) // 2].mean(0), reds[-len(reds) // 5:].mean(0)       # its darker edges and lines, its clear middles
+    record["legend_red"] = [[round(float(v), 1) for v in red] for red in (rim, core)]
+    depth = np.clip((ndi.distance_transform_edt(cover > 0.5) / K - 0.5) / 0.8, 0, 1)[..., None]
+    plane = put(plane, np.dstack([cover[..., None] * (rim * (1 - depth) + core * depth), cover]), SHADOWS["legend"], tint=LEGEND_TINT)
 
     centre = dome_centre(plate)
     ring_box = tuple(round(RING_AT[i % 2] + side * 38) for i, side in enumerate((-1, -1, 1, 1)))

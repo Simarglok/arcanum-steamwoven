@@ -113,6 +113,11 @@ public partial class ViewerToolsApp
                     for (var y = cy - 7; y <= cy + 7; y += CompassInkStep)
                         for (var x = cx - 7; x <= cx + 7; x += CompassInkStep)
                             if (Pixel(x, y) is var c && c.R > c.G * 2.6f && c.R > 0.25f) ink.Add((x, y));
+                    var stained = 0;
+                    for (var y = cy - 7; y <= cy + 7; y += CompassInkStep)
+                        for (var x = cx - 7; x <= cx + 7; x += CompassInkStep)
+                            if (Pixel(x, y) is var c && c.R > 0.6f && c.G < 0.55f * c.R) stained++;
+                    require(stained == 0, $"[{tag}] the brass beside the letter {letter} keeps its colour ({stained} samples turned red)");
                     require(ink.Count > 40, $"[{tag}] the letter {letter} is written on its badge ({ink.Count} samples of ink)");
                     var (offX, offY) = ((ink.Min(at => at.X) + ink.Max(at => at.X)) / 2 - cx, (ink.Min(at => at.Y) + ink.Max(at => at.Y)) / 2 - cy);
                     if (kind == AreaWorldMapKind.Map) GD.Print($"ARC-UI-2932 {tag} letter {letter} centre off its badge by ({offX:F2}, {offY:F2}) units");

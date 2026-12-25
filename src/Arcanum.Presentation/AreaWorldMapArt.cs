@@ -62,9 +62,8 @@ public static class AreaWorldMapArtLayout
 
     /// <summary>ARC-UI-2932: the em, window units, of the compass letters in Cantora One (SIL OFL 1.1, assets/fonts/cantora), the nearest to the plain letters painted in art 138: its capitals are 9 units high.</summary>
     public const double CompassPlainEm = 12.86;
-    /// <summary>The letters in Cantora One: the badge's centre in window units and the middle of the letter's ink from its pen point on the baseline, in ems.</summary>
-    public static readonly IReadOnlyList<(string Letter, (double X, double Y) Centre, (double X, double Y) Ink)> CompassPlainLetters =
-        [("N", (727.46, 36.72), (0.3580, -0.3500)), ("E", (761.12, 74.21), (0.2755, -0.3500)), ("W", (693.69, 74.24), (0.4690, -0.3500)), ("S", (727.5, 108.41), (0.2795, -0.3495))];
+    /// <summary>The letters in Cantora One: the centre of each badge in window units, where the middle of the letter's ink stands.</summary>
+    public static readonly IReadOnlyList<(string Letter, (double X, double Y) Centre)> CompassPlainLetters = [("N", (727.46, 36.72)), ("E", (761.12, 74.21)), ("W", (693.69, 74.24)), ("S", (727.5, 108.41))];
 
     public const int WindowWidth = 800, WindowHeight = 400;
     /// <summary>The map view's rectangle in the window: the executable's (150, 52, 501, 365) of the screen minus the window's 41 rows (WM14);
