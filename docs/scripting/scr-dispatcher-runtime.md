@@ -315,8 +315,8 @@ conversation is not run).
 - **The AREA viewer** admits get skill in its dialog set while the session has a hero (`AreaScriptHost.SkillAdmission`,
   "S3-area-sound-calls-scheme-schematic-reading-skill", through `RunAdmission`; without a hero a script that reads a skill is refused,
   not run on a made-up level). The PC's level is the session hero's. An NPC of the host's map whose map data the viewer reads (the
-  combat host's fields, with `--hero`) takes the sheet the session saved for it (a levelled follower) or else that map data, with the map
-  data's effects (`GameSessionOwner.QueryNpcSkills(SessionNpcAdvancement, AdvancementModifiers)`); any other object is 0, including an
+  combat host's fields, with `--hero`) takes the sheet the session saved for it (a levelled follower) or else that map data, under the
+  effects and poison the session holds for it, else the map data's (ARC-COMBAT-5703; `GameSessionOwner.QueryNpcSkills(SessionNpcAdvancement, AdvancementModifiers)`); any other object is 0, including an
   NPC whose map data is not read (even with a saved sheet) and an object naming another map, as a deferred call's role can. Use item with
   skill is not admitted there: the [census](../research/scr-census.md) counts its 2 installed lines, none live, and `Apply` refuses a
   request.

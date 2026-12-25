@@ -116,6 +116,86 @@ public sealed class LevelledCombatStatsCensusRealDataTests
         Assert.IsTrue(sheets > 0, "the installed companions give sheets");
     }
 
+    /// <summary>Opt-in ARC-COMBAT-5703 census: the skill levels of the installed companions under one entry of each effect an installed spell adds, or under poison 250: before (the stored list) and now (the session's), as recruited and at level 25;
+    /// and what their schemes buy in the step to level 11 taken under it, against the same step without it, then at level 25. Effect and prototype numbers only.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_skills_the_sessions_effects_move_are_counted()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
+        var installed = InstalledCompanions.Read(root);
+        var records = AreaSpellCasting.Records(AreaSpellsPage.LoadData(Path.Combine(root, "modules", "Arcanum.dat")).Data!);
+        var spells = records.SelectMany((record, number) => record.Data.Components.Select(c => c.Data).OfType<Arcanum.Data.Magic.EffectData>().Where(e => e.Add).Select(e => (Effect: e.Effect, Spell: number)))
+            .Distinct().ToLookup(e => e.Effect, e => e.Spell);
+        var rules = spells.Select(group => installed.Hero.Effects!(group.Key)).OfType<Arcanum.Data.Characters.EffectRule>().Select(SessionEffectDefinition.FromRule)
+            .Where(rule => SessionEffectDefinition.Modifiers([rule], 0) is var m && (m.Stats.Length > 0 || m.BasicSkills.Length > 0 || m.TechSkills.Length > 0 || m.MaxHitPoints.Length > 0 || m.MaxFatigue.Length > 0)).OrderBy(rule => rule.Number).ToArray();
+        var cases = rules.Select(rule => (Name: $"effect {rule.Number} (spells {string.Join(',', spells[rule.Number])})", Rule: (SessionEffectDefinition?)rule)).Append(("poison 250", null)).ToArray();
+        foreach (var (name, rule) in cases)
+        {
+            int companions = 0, moved = 0, bought = 0, later = 0;
+            var lines = new List<string>();
+            using var session = InstalledCompanions.Session(root, installed.Hero);
+            foreach (var (who, recruited, fields, input, _) in installed.All)
+            {
+                if (recruited is null || fields is null) continue;
+                var entity = $"oid:census:{companions++}";
+                (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers) Now(string id) => AreaAdvancement.Npc(session, id, fields, installed.Hero.Effects!)!.Value;
+                void Put(string id, bool on)
+                {
+                    var target = SessionCritterCombat.From(id, fields).Combat!.Target;
+                    var failure = rule is null ? session.SetPoisonLevel(session.Version, target, on ? 250 : 0).Failure
+                        : on ? session.AddNpcEffect(session.Version, target, rule, EffectCause.Spell).Failure : session.RemoveNpcEffect(session.Version, target, rule.Number).Failure;
+                    Assert.AreEqual(GameSessionFailure.None, failure, $"{who} {name}");
+                }
+                void To(string id, int target)
+                {
+                    for (var level = session.QueryNpcAdvancement(Now(id).Loaded).Sheet.Level; level < target; level++)
+                    {
+                        var (loaded, modifiers) = Now(id);
+                        Assert.AreEqual(GameSessionDisposition.Changed, session.LevelFollower(session.Version, loaded, modifiers, new(level, level + 1)).Disposition);
+                    }
+                }
+                string? Moved(int level)
+                {
+                    var before = session.QueryNpcSkills(Now(entity).Loaded, Now(entity).Modifiers);
+                    Put(entity, true);
+                    var (loaded, modifiers) = Now(entity);
+                    var after = session.QueryNpcSkills(loaded, modifiers);
+                    var build = SessionCritterCombat.From(entity, fields).Combat!;
+                    var state = session.QueryLife(build.Target).View!.Record.State;
+                    foreach (var skill in Enum.GetValues<CombatSkill>()) Assert.AreEqual(session.Levelled(build).SkillValues(skill, state).Level, after[SkillRules.Of(skill)].Level, $"{who} {name} {skill}");
+                    Put(entity, false);
+                    var changes = Enum.GetValues<Skill>().Where(skill => before[skill].Level != after[skill].Level).Select(skill => $"{skill} {before[skill].Level}->{after[skill].Level}").ToArray();
+                    return changes.Length == 0 ? null : $"level={level} {string.Join(' ', changes)}";
+                }
+                var recruit = Moved(input.Loaded.Sheet.Level);
+                var (with, without) = (entity + ":with", entity + ":without");
+                if (input.Loaded.Sheet.Level <= 10)
+                {
+                    To(with, 10); To(without, 10);
+                    Put(with, true); To(with, 11); Put(with, false); To(without, 11);
+                    AdvancementSheet Sheet(string id) => session.QueryNpcAdvancement(Now(id).Loaded).Sheet;
+                    static string Key(AdvancementSheet s) => $"st[{string.Join(',', s.Stats)}] basic[{string.Join(',', s.BasicSkills.Select(v => v & 63))}] tech[{string.Join(',', s.TechSkills.Select(v => v & 63))}] col[{string.Join(',', s.Colleges)}] deg[{string.Join(',', s.TechDegrees)}] hp{s.HitPointPoints} ft{s.FatiguePoints} left{s.UnspentPoints}";
+                    var (a, b) = (Key(Sheet(without)), Key(Sheet(with)));
+                    if (a != b) { bought++; lines.Add($"step 11 {who} without {a} with {b}"); }
+                    To(with, 25); To(without, 25);
+                    (a, b) = (Key(Sheet(without)), Key(Sheet(with)));
+                    if (a != b) { later++; lines.Add($"at 25 {who} without {a} with {b}"); }
+                }
+                if (input.Loaded.Sheet.Level < 25) To(entity, 25);
+                var levelled = Moved(25);
+                if (recruit is null && levelled is null) continue;
+                moved++;
+                lines.Add($"skills {who} {recruit} | {levelled}");
+            }
+            Console.WriteLine($"ARC-COMBAT-5703 total {name}: companions={companions} skills-moved={moved} step-buys-otherwise={bought} still-at-25={later}");
+            foreach (var line in lines) Console.WriteLine($"ARC-COMBAT-5703 {name} {line}");
+        }
+        // The purchases read the unspent points (stat 21) through the effective getter too: it matters only if an installed effect changes them.
+        Assert.IsFalse(Enumerable.Range(0, 400).Select(number => installed.Hero.Effects!(number)).OfType<Arcanum.Data.Characters.EffectRule>()
+            .Any(rule => rule.Changes.Any(c => c.Kind == Arcanum.Data.Characters.EffectAttributeKind.Stat && c.Attribute == 21)), "no installed effect changes the unspent points");
+        Assert.IsTrue(rules.Length > 0, "the installed spells add effects");
+    }
+
     /// <summary>Opt-in ARC-COMBAT-5649 census: the installed companions' entries of effect 158 (encumbrance) and speed, level by level up to 50 under their own schemes: with the items they are placed with, and loaded by the hero to half of the
     /// recruit's carry weight (level 3, with the three entries the original's insertion gives); the numbers of the PR and the docs.</summary>
     [TestMethod, TestCategory("RealData")]

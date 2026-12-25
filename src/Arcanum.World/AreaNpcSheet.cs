@@ -35,7 +35,7 @@ public static class AreaNpcSheet
     private const int ExperienceStat = 18, AlignmentStat = 19, GenderStat = 26;
 
     /// <summary>The sheet of an NPC, or null when its fields give no admissible sheet.</summary>
-    /// <param name="loaded">The NPC's sheet and effects as its map data loads them (<see cref="AreaAdvancement.Npc"/>); the session's saved record replaces the sheet.</param>
+    /// <param name="loaded">The NPC's sheet and effects as <see cref="AreaAdvancement.Npc(GameSessionOwner, string, CombatFields, Func{int, Arcanum.Data.Characters.EffectRule})"/> reads them now (ARC-COMBAT-5703: under the effect list and poison the session holds, so the skills page shows the fight's levels); the session's saved record replaces the sheet.</param>
     /// <param name="life">The NPC's current and maximum hit points and fatigue (null: its hit and fatigue points show 0).</param>
     /// <param name="storedPortrait">ARC-UI-1791: the NPC's stored portrait number (null none); the slot shows it only when the local PC leads the NPC, else the icon (ledger CHW25).</param>
     public static AreaNpcSheetPages? Build(GameSessionOwner session, string name, CombatFields fields, (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers) loaded,

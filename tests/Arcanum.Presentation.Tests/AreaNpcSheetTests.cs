@@ -4,6 +4,8 @@ using Arcanum.Data.Messages;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Skills;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World.Tests;
@@ -157,6 +159,64 @@ public sealed class AreaNpcSheetTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.SetPoisonLevel(session.Version, target, 250).Disposition);
         Assert.AreEqual(speed - 2, View().Secondary[3].Value, "poison 250 takes 2 from the dexterity the speed reads");
         SameAsTheFight("poisoned");
+    }
+
+    /// <summary>ARC-COMBAT-5703 (0x4C5EB0, 0x4C65E0; AC1, AC2): the skills page follows the effects the session adds to and removes from the NPC and the poison of its life state, as the fight does, for a recruit and for a saved sheet.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void The_skills_page_follows_the_sessions_effects_and_poison_as_the_fight_does(bool saved)
+    {
+        using var session = Session();
+        const string entity = "oid:virgil";
+        const int spell = 40, haggle = (int)Skill.Haggle;
+        var plain = Npc();
+        var basic = new int[12];
+        Array.Fill(basic, 1);
+        var fields = plain with
+        {
+            Npc = new CombatNpcFields(0, 0, 0, 0, 0, 0, 0, [new(0, 0), new(0, 0), new(0, 0), new(0, 0), new(0, 0)]),
+            Critter = plain.Critter! with { BasicSkills = basic, TechSkills = [1, 1, 1, 1], Effects = [new(300, 1), new(301, 1)] },
+        };
+        // The stored list: melee + 1 beside the strength and intelligence of effect 300.
+        EffectRule? Rules(int number) => number == 301 ? new(301, true, [new(EffectAttributeKind.BasicSkill, (int)Skill.Melee, EffectChangeOperator.Add, 1)]) : Effect(number);
+        AreaSpellCasterHost.AttachNpcEffectRules(session, Rules);
+        var build = SessionCritterCombat.From(entity, fields).Combat!;
+        var target = SessionLifeTarget.Critter(entity, build.Facts, build.Loaded, build.StoredEffects);
+        (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers) Loaded() => AreaAdvancement.Npc(session, entity, fields, Rules)!.Value;
+        if (saved) Assert.AreEqual(GameSessionDisposition.Changed, session.SetAutoLevelScheme(session.Version, SessionSchemeTarget.ForNpc(Loaded().Loaded), 70).Disposition);
+        int[] Levels(string when)
+        {
+            var page = AreaNpcSheet.Build(session, "Virgil", fields, Loaded(), null, null, AreaHoverIndex.TextProfile)!.Skills.Rows.OrderBy(row => row.Skill).Select(row => row.Level).ToArray();
+            var state = session.QueryLife(build.Target).View!.Record.State;
+            foreach (var skill in Enum.GetValues<CombatSkill>())
+                Assert.AreEqual(session.Levelled(build).SkillValues(skill, state).Level, page[(int)SkillRules.Of(skill)], $"{when}: {skill}");
+            return page;
+        }
+        var before = Levels("the stored list");
+        Assert.AreEqual((5, 4, 4), (before[(int)Skill.Melee], before[(int)Skill.Throwing], before[haggle]));
+
+        // The spell: throwing, melee and haggle + 2, firearms + 1.
+        var rule = new SessionEffectDefinition(spell, [new(EffectAttributeKind.BasicSkill, (int)Skill.Throwing, EffectChangeOperator.Add, 2), new(EffectAttributeKind.BasicSkill, (int)Skill.Melee, EffectChangeOperator.Add, 2),
+            new(EffectAttributeKind.BasicSkill, haggle, EffectChangeOperator.Add, 2), new(EffectAttributeKind.TechSkill, 1, EffectChangeOperator.Add, 1)]);
+        Assert.AreEqual(GameSessionFailure.None, session.AddNpcEffect(session.Version, target, rule, EffectCause.Spell).Failure);
+        var under = Levels("under the spell");
+        Assert.AreEqual((7, 6, 6, 5), (under[(int)Skill.Melee], under[(int)Skill.Throwing], under[haggle], under[(int)Skill.Firearms]), "beside the stored change, once");
+        Assert.AreEqual(GameSessionFailure.None, session.RemoveNpcEffect(session.Version, target, 301).Failure);
+        Assert.AreEqual(6, Levels("the stored effect removed")[(int)Skill.Melee]);
+        Assert.AreEqual(GameSessionFailure.None, session.RemoveAllNpcEffects(session.Version, target, spell).Failure);
+        var after = Levels("the spell is over");
+        Assert.AreEqual((4, 4, 4), (after[(int)Skill.Melee], after[(int)Skill.Throwing], after[haggle]));
+
+        // Poison takes at most 3 from the dexterity 8 the throwing skill is capped by; a stat 24 of the map data does not count over the life record.
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetPoisonLevel(session.Version, target, 500).Disposition);
+        Assert.AreEqual(SkillRules.KeyStatCap(5), Levels("poisoned")[(int)Skill.Throwing]);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetPoisonLevel(session.Version, target, 0).Disposition);
+        var stats = fields.Critter!.BaseStats.ToArray();
+        stats[24] = 500;
+        fields = fields with { Critter = fields.Critter with { BaseStats = stats } };
+        Assert.AreEqual(0, Loaded().Modifiers.PoisonLevel);
+        CollectionAssert.AreEqual(after, Levels("cured"));
     }
 
     /// <summary>ARC-COMBAT-5647 (0x4B0490, ledger AP4): the getter adds one follower at Persuasion training Expert, and the sheet's Max followers line shows it.</summary>

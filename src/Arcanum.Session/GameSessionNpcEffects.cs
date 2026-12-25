@@ -110,6 +110,17 @@ public sealed partial class GameSessionOwner
             ? new(entity, Array.AsReadOnly(list.Entries.ToArray()), Array.AsReadOnly(list.Definitions.OrderBy(d => d.Key).Select(d => d.Value).ToArray()), true) : null;
     }
 
+    /// <summary>ARC-COMBAT-5703: an NPC's modifiers now, as <see cref="Levelled"/> lays them: those of the effect list the session holds for it, else <paramref name="stored"/> (its map data's list), under the poison of its life record, else the stored one.</summary>
+    public AdvancementModifiers QueryNpcModifiers(string entity, AdvancementModifiers stored)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(stored);
+        var poison = _life.Critters.TryGetValue(entity, out var life) ? life.State.PoisonLevel : stored.PoisonLevel;
+        return _effects.Critters.TryGetValue(entity, out var list) ? SessionEffectDefinition.Modifiers(list.Entries.Select(entry => list.Definitions[entry.Number]), poison)
+            : stored with { PoisonLevel = Math.Clamp(poison, 0, CharacterStatRules.MaxPoisonLevel) };
+    }
+
     /// <summary>
     /// Appends <paramref name="count"/> entries of an effect with <paramref name="cause"/> to an NPC's list (0x4E9F70, EF1; a spell's Effect component, a script's add-effect action), each
     /// moving the NPC's damage by the change of its maxima. Refused, in order: a target that is no mobile NPC, facts or a loaded state the life rules refuse, a loaded list the session does not
