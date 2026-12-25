@@ -695,10 +695,10 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:map_backdrop:{ident}"
             part["note"] = ("the shared plank (plank.py); black wells with gilt lines; art 138's own rose and Travel ring enlarged; letters sunk in, legend soaked into the wood; "
                             "bracket from the old HD pack (map_backdrop.py, #3112); Travel dome kept (#5491)")
-        if ident == OPTIONS_PLATE:  # ARC-UI-2935 (BD-H): the plank and the sunk fields by rule, the fittings art 556's own, enlarged
+        if ident == OPTIONS_PLATE:  # ARC-UI-2935 (BD-H): the plank, the sunk fields, the ring and the message window by rule, the other fittings art 556's own, enlarged
             part["status"], part["provenance"] = "master", f"rule:options_backdrop:{ident}"
-            part["note"] = ("the shared plank (plank.py) in the art's tone; art 556's own plates, frames, knots and message window enlarged; the upper knot from the lower one, "
-                            "its ring turned round (options_backdrop.py)")
+            part["note"] = ("the shared plank (plank.py) in the art's tone; art 556's own plates, frames and knots enlarged; the upper knot from the lower one, "
+                            "its ring and the message window built by rule (options_backdrop.py)")
         if ident in UNDRAWN_PLATES:
             part["note"] = UNDRAWN_PLATES[ident]
         if lead.kind == "board":

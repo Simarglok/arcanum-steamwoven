@@ -91,7 +91,7 @@ class OptionsTests(unittest.TestCase):
         x0, y0, x1, y1 = (round(v * ob.K) for v in (380, 60, 600, 66))
         image[y0:y1, x0:x1] = (140, 100, 45)
         sample = 60 + ndi.gaussian_filter(np.random.default_rng(1).standard_normal((68, 180)), 1.5)[..., None] * 20 * np.ones(3)
-        out = ob.brassed(image, sample)
+        out = ob.brassed(image, ob.brass_surface(sample))
         middle = out[y0 + 6:y1 - 6, x0 + 6:x1 - 6]
         self.assertGreater(middle[..., 0].std(), 2)
         np.testing.assert_allclose(middle.mean((0, 1)), (140, 100, 45), rtol=0.03)
@@ -147,7 +147,7 @@ class OptionsTests(unittest.TestCase):
             np.testing.assert_allclose(picture[place], 46)
 
     def test_the_ring_is_one_even_circle_with_the_light_on_it(self):
-        x, y, _ = ob.RING
+        x, y = ob.RING
         yy, xx = np.mgrid[0:600, 0:800] + 0.5
         near = np.hypot(xx - x, yy - y)
         art = np.zeros((600, 800, 3)) + (70, 60, 50)

@@ -14,10 +14,10 @@ The original is the measure. Every fitting stands at the original's own place, 3
   corrected toward the art's tone (`toned`); the frames' straight bars are smoothed along their length. The dark wood takes a fine grain from the plank, so it is not flat.
 - The original gives form, places, light and colour, not the sharpness (owner 2026-12-25): the enlarged picture is made crisp again after the correction (`crisped`), and the iron takes the fine wear of
   the old HD pack's iron (`worn`).
-- All brass has the kit's common surface (`brassed`): the spots and scratches of the accepted map frame's bracket and, by rule, a crisp light edge to the upper left and a dark one to the lower right; its form and tone are the art's.
+- The brass of the frames and rivets has the kit's common surface (`brassed`): the spots and scratches of the accepted map frame's bracket and, by rule, a crisp light edge to the upper left and a dark one to the lower right; its form and tone are the art's.
 - The upper knot is too small for the enlarger. It is the lower left knot, 1.2 times smaller (`KNOT_FIT`): its relief is taken from there and laid into the light wood, then toned to the art.
 - The brass ring round the upper knot (`drawn_ring`) and the message window's iron rim and brass bar (`message_window`) are built by rule, because an enlarger takes the art's single pixels there for shape: one true circle of even width with
-  the glint on the band and one soft shadow, straight edges, round corners. The art gives their places, the run of light and colour along them and where the iron is worn; the wear itself is soft and runs along each side.
+  the glint on the band and one soft shadow, straight edges, round corners. The art gives their places, the run of light and colour along them and where the iron is worn; the wear itself is soft and runs along each side. The lit edge of the wood right of the window is drawn from the art's smoothed columns.
 
 No original or derived pixel is in git. Same inputs give the same bytes.
 """
@@ -51,7 +51,7 @@ KNOT, KNOT_R, KNOT_DEPTH, KNOT_RIM = (129.46, 110.63), 44.4, 0.85, 0.5     # the
 KNOT_GRAIN = 0.45                                # share of the plank's grain that crosses the upper knot
 IRON = ((0, 0, 262, 39), (538, 0, 800, 39))      # the iron plates' boxes
 KNOT_FIT = (94.5, 522.0, 1.2003)                 # the same point of the lower left knot, and its size against the upper one
-RING = (128.70, 110.58, 47.34)                   # the ring's middle and the radius of its ridge: the circle through the middles of the art's band at 120 angles
+RING = (128.70, 110.58)                          # the ring's middle: the circle through the middles of the art's band at 120 angles
 RING_IN, RING_OUT = 45.85, 48.85                 # one even band
 KNOT_END = 44.4                                  # units from the ring's middle: as far as the toned knot is free of the ring's gold
 RING_SHADOW = (1.5, 0.75, 0.9)                  # units: how far it falls to the lower right, its softness; and its strength
@@ -224,7 +224,7 @@ def common_wear(metal: np.ndarray, surface: np.ndarray) -> np.ndarray:
 
 def drawn_ring(ground: np.ndarray, art: np.ndarray, surface: np.ndarray) -> np.ndarray:
     """The ring built as one true circle of even width: the art gives the light and the colour along the round, never the outline. The glint lies on the band; one soft even shadow falls to the lower right."""
-    x, y, _ = RING
+    x, y = RING
     turns, steps = np.arange(720) * np.pi / 360, np.arange(RING_IN + 0.2, RING_OUT - 0.1, 0.2)
     at = [y + steps[:, None] * np.sin(turns) - 0.5, x + steps[:, None] * np.cos(turns) - 0.5]
     band = np.dstack([ndi.map_coordinates(art[..., c], at, order=1) for c in range(3)])
@@ -417,10 +417,9 @@ def brass_surface(sample: np.ndarray) -> np.ndarray:
     return 1 + (total / np.sqrt(np.maximum(power, 1e-6)))[side:side + SIZE[1], side:side + SIZE[0]]
 
 
-def brassed(image: np.ndarray, sample: np.ndarray) -> np.ndarray:
-    """The brass with the kit's common surface (owner 2026-12-25: one style of brass, no smooth metal): the spots and scratches of `sample` as a share of its light, a crisp light edge at the
+def brassed(image: np.ndarray, surface: np.ndarray) -> np.ndarray:
+    """The brass with the kit's common surface (owner 2026-12-25: one style of brass, no smooth metal): the spots and scratches of `surface` as a share of its light, a crisp light edge at the
     upper left and a dark one at the lower right. Form, light and tone stay the original's."""
-    surface = brass_surface(sample)
     where = np.zeros(SIZE[::-1])
     for x0, y0, x1, y1 in BRASS_BOXES:
         place = np.s_[round(y0 * K):round(y1 * K), round(x0 * K):round(x1 * K)]
@@ -450,7 +449,7 @@ def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndar
     rivets(picture, art)
     dark_wood = np.clip((60 - light) / 20, 0, 1) * np.clip((light - 8) / 10, 0, 1) * np.clip((picture[..., 0] - picture[..., 2] - 4) / 8, 0, 1)
     picture = np.clip(picture * (1 + GRAIN * fibre(wood) * dark_wood)[..., None], 0, 255)
-    far = distance(*RING[:2])
+    far = distance(*RING)
     x0, y0, x1, y1 = (round(v * K) for v in (70, 50, 190, 170))
     ground_wood = large.copy()
     ground_wood[y0:y1, x0:x1] = large[y0:y1, x0:x1] * KNOT_GRAIN + soft(large[y0:y1, x0:x1], (4, 8)) * (1 - KNOT_GRAIN)
@@ -469,8 +468,9 @@ def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndar
     out = out * zone[:, None, None] + picture * (1 - zone)[:, None, None]
     inside = np.clip((RING_IN + 1.0 - far) * K + 0.5, 0, 1)[..., None]
     out = out * (1 - inside) + knot * inside
-    out = drawn_ring(brassed(out, brass), art, brass_surface(brass))
-    message_window(out, art, brass_surface(brass), iron)
+    surface = brass_surface(brass)
+    out = drawn_ring(brassed(out, surface), art, surface)
+    message_window(out, art, surface, iron)
     return out
 
 
