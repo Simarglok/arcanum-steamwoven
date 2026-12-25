@@ -44,6 +44,7 @@ EDGE = (0.7, 0.24, 1.8)                     # units: how softly that ends, and t
 RAGGED = 0.45                                    # units: the art's pixels nearer the outline than this are mixed with an old map
 GRAIN = 0.035                                    # the edge's grain, the share of its light
 SMOOTH = (1.0, 0.45)                             # the plate behind is smooth in the art: of the pack's detail finer than this (units) there stays this share
+LIT = (150.0, 60.0, 0.45, 3)                     # the highlights: from this light of the art's on they are brought to the art's own, whole after so much more; the correction's softness, units; its rounds
 JOIN = 5.0                                       # units above row 376 over which the light goes over into the lower half's
 
 
@@ -132,11 +133,27 @@ def compose(frame: np.ndarray, frame_art: np.ndarray, cover_art: np.ndarray) -> 
     noise = ndi.gaussian_filter(np.random.default_rng(5674).normal(size=cover.shape), 0.8)
     edge = np.clip(edge * (1 + GRAIN * noise / noise.std())[..., None], 0, 255) * cover[..., None]
     whole[..., :3] = whole[..., :3] * (1 - band[..., None]) + edge * band[..., None]
+    whole = highlighted(whole, wanted, solid)
     rim = mb.rim_layer(wanted, *HOLE, above=True)
     pins = mb.pin_layer(wanted)
     for layer in (rim, pins):
         whole = whole * (1 - layer[..., 3:]) + layer
     return cut(whole, AT[0] * mb.K, AT[1] * mb.K)
+
+
+def highlighted(whole: np.ndarray, wanted: np.ndarray, solid: np.ndarray) -> np.ndarray:
+    """The bright glints of the ring and the capsules as light as the art's: what is missing at the art's size is added, softened, where the art is bright."""
+    start, span, soft, rounds = LIT
+    share = np.clip((wanted @ mb.LUMA - start) / span, 0, 1) * solid
+    rows = (np.arange(whole.shape[0]) + 0.5) / mb.K
+    fade = np.clip((mb.VIEW[3] - rows) / JOIN, 0, 1)[:, None]
+    out = whole.copy()
+    for _ in range(rounds):
+        for c in range(3):
+            now = np.asarray(Image.fromarray(out[..., c].astype(np.float32), "F").resize(mb.UNITS, Image.BOX), float)
+            miss = Image.fromarray(((wanted[..., c] - now) * share).astype(np.float32), "F").resize(mb.ss.ZONE, Image.BICUBIC)
+            out[..., c] = np.clip(out[..., c] + ndi.gaussian_filter(np.asarray(miss, float), soft * mb.K) * fade * whole[..., 3], 0, 255 * whole[..., 3])
+    return out
 
 
 def smoothed(laid: np.ndarray) -> np.ndarray:
