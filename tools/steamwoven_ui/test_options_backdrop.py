@@ -104,13 +104,22 @@ class OptionsTests(unittest.TestCase):
         for shift in (36, 68, 180, 360, 720):
             self.assertLess(abs(np.corrcoef(row[:, :-shift].ravel(), row[:, shift:].ravel())[0, 1]), 0.1)
 
-    def test_a_mend_carries_the_run_beside_it(self):
-        picture = np.zeros((2160, 2880, 3)) + (np.arange(2160) % 7)[:, None, None]
-        whole = picture.copy()
-        for x0, y0, x1, y1, *_ in ob.MENDS:
-            picture[round(y0 * ob.K):round(y1 * ob.K), round(x0 * ob.K):round(x1 * ob.K)] = 200
-        ob.mend(picture)
-        np.testing.assert_allclose(picture, whole)
+    def test_the_message_window_is_straight_and_no_pixel_becomes_a_shape(self):
+        art = np.zeros((600, 800, 3)) + ob.BLACK
+        art[492:598, 196:604], art[493, 196:604] = (57, 57, 60), (122, 116, 122)
+        art[495:596, 201:600] = (190, 150, 70)
+        art[500:591, 206:595] = ob.BLACK
+        art[493, 300:340:2] = (220, 218, 200)                        # a dithered run of worn pixels
+        picture = np.full((2160, 2880, 3), 30.0)
+        ob.message_window(picture, art, np.ones((2160, 2880)))
+        bar = picture[1782:1800, 760:2100, 0]
+        self.assertLess(bar.std(1).max(), 2)                         # the bar is the same along its whole length
+        line = ob.soft(picture, (1, 0))[round(493.4 * ob.K)] @ ob.LUMA
+        plain, spot = line[900:1050], line[round(303 * ob.K):round(337 * ob.K)]
+        self.assertGreater(spot.mean(), plain.mean() + 25)
+        self.assertGreater(spot.min(), plain.mean())                 # one worn run, not a row of teeth
+        np.testing.assert_allclose(picture[:1750], 30)
+        np.testing.assert_allclose(picture[1900, 1000], ob.BLACK)
 
     def test_a_bars_wave_goes(self):
         x0, y0, x1, y1 = (round(v * ob.K) for v in ob.STRAIGHTS[0])
@@ -137,12 +146,21 @@ class OptionsTests(unittest.TestCase):
         for place in (np.s_[20:120, 960:1900], np.s_[round(y * ob.K) - 6:round(y * ob.K) + 6, round(x * ob.K) - 6:round(x * ob.K) + 6], np.s_[140:]):
             np.testing.assert_allclose(picture[place], 46)
 
-    def test_the_ring_is_round(self):
-        far = ob.distance(*ob.RING[:2])
-        picture = np.repeat((np.exp(-((far - ob.RING[2]) ** 2)) * 200)[..., None], 3, 2)
-        rolled = ob.turned_ring(picture)[..., 0]
-        band = np.abs(far - ob.RING[2]) < 0.15
-        self.assertLess(np.ptp(rolled[band]), 8)
+    def test_the_ring_is_one_even_circle_with_the_light_on_it(self):
+        x, y, _ = ob.RING
+        yy, xx = np.mgrid[0:600, 0:800] + 0.5
+        near = np.hypot(xx - x, yy - y)
+        art = np.zeros((600, 800, 3)) + (70, 60, 50)
+        art[np.abs(near - 47.3) < 1.5] = (180, 130, 60)
+        art[(np.abs(near - 47.3) < 1.5) & (xx - x + yy - y < -45)] = (225, 220, 200)
+        out = ob.drawn_ring(np.full((2160, 2880, 3), 60.0), art, np.ones((2160, 2880)))
+        far = ob.distance(x, y)
+        gold = (out[..., 0] - out[..., 2] > 25) & (far < 60)
+        self.assertTrue(gold[(far > ob.RING_IN + 0.3) & (far < ob.RING_OUT - 0.3)].mean() > 0.97)      # the glint keeps gold on both sides of it
+        self.assertFalse(gold[(far < ob.RING_IN - 0.3) | (far > ob.RING_OUT + 0.3)].any())
+        at = lambda turn, radius: out[round((y + radius * np.sin(turn)) * ob.K), round((x + radius * np.cos(turn)) * ob.K)].mean()
+        self.assertLess(at(np.pi / 4, 49.3), 35)
+        self.assertGreater(at(-3 * np.pi / 4, 49.6), 55)
 
     def test_places_lie_in_the_plate_and_the_kit_row_is_this_part(self):
         for x, y in ob.FIELDS:
