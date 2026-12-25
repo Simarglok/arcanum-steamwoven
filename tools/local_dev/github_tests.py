@@ -4,7 +4,8 @@
 
 `./arcanum smoke verify-pr` (smoke_verify.py) reads the same run through `Github`. A run counts for a check when it ran for exactly this commit
 (the hash is compared, never the branch or the newest run), its workflow file is main's (or the PR says why it differs), the check's job
-ended with success, and the job's log holds a result line with passed and without failed tests for every test project of the job. The projects are read from
+ended with success, and the job's log holds a result line with passed and without failed tests for every test project of the job, or (ARC-DEV-5856)
+the `ok` line of every module tooling_places.py puts there and the last line of its self-tests. The projects are read from
 the folders under `tests/`, not from the solution, so one taken out of the solution, or a filter that matches no test, is refused
 although the job is green. The rule is docs/workflow/toolchain.md#tests-on-github-arc-dev-5855.
 """
@@ -12,25 +13,31 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, field
+from datetime import datetime
 import json
 from pathlib import Path
 import re
 import time
 from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
-from . import github_compare, merge_turn
+from . import github_compare, merge_turn, tooling_places
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOW = ".github/workflows/tests.yml"
-ROOT_TESTS, VIEWER_TESTS, DOCS = "root-tests", "viewer-tests", "docs"
-JOBS = {ROOT_TESTS: "dotnet", VIEWER_TESTS: "dotnet-viewer", DOCS: "docs"}  # check -> job of the workflow
-STEPS = frozenset(("Restore", "Build", "Test", "Documentation check"))  # the steps whose failure says something about the commit
+WORKFLOW, WINDOWS = ".github/workflows/tests.yml", ".github/workflows/windows.yml"
+ROOT_TESTS, VIEWER_TESTS, DOCS, SELF_TEST = "root-tests", "viewer-tests", "docs", "headless-self-test"
+JOBS = {ROOT_TESTS: "dotnet", VIEWER_TESTS: "dotnet-viewer", DOCS: "docs", **{place: place for place in tooling_places.GITHUB}, SELF_TEST: "self-test"}  # check -> job of the workflow
+STEPS = frozenset(("Restore", "Build", "Test", "Documentation check", "Probe self-test", "Oracle self-test", "Tooling tests", "Import", "Self-test"))  # the steps whose failure says something about the commit
+# The lines a self-test ends with when it passed (ARC-DEV-5856); a green job without them did not run it.
+PROBE, ORACLE, VIEWER_END = "self-test: PASS", "oracle self-test: PASS", "ARC-WORLD-001 self-test PASS combined scene/control/lifecycle"
+ENDS = {tooling_places.TOOLING: (PROBE, ORACLE), SELF_TEST: (VIEWER_END,)}
 PUSHED = "is it pushed, on a branch whose name begins with ARC- or arc-?"
 OK, RED, NONE = "ok", "red", "none"  # none: GitHub has no answer (no run, running, cancelled, unreachable), so a run on the Mac may stand in
 PR_LINE = re.compile(r"^Workflow-Change: *\S", re.MULTILINE)  # the line of a PR body that says why its workflow file differs from main's
-FAILURE = re.compile(r"^\s*Failed \S|\berror [A-Z]+\d+|Test host process crashed|inactivity time|^\S+\.md:\d+: |^[\w.]+\.Tests\.[\w.]+$|^\s+at Arcanum\.\w+\.Tests\.")
+FAILURE = re.compile(r"^\s*Failed \S|\berror [A-Z]+\d+|Test host process crashed|inactivity time|^\S+\.md:\d+: |^[\w.]+\.Tests\.[\w.]+$|^\s+at Arcanum\.\w+\.Tests\."
+                     r"|^FAIL tools\.|^(?:FAIL|ERROR): test_|self-test FAIL|^ERROR: |Unhandled exception")
 CUT_OFF_SECONDS = 19 * 60.0  # the jobs' timeout-minutes is 20, and GitHub calls a job that passed it cancelled; an ordinary run ends within 5 minutes
 POLL_SECONDS, NO_RUN_SECONDS, LIMIT_SECONDS = 20.0, 180.0, 45 * 60.0
+WINDOWS_HOURS = 30.0  # a day, and the hours GitHub may start a scheduled run late
 Call = Callable[..., str]
 
 
@@ -52,7 +59,7 @@ class Run:
 def projects(check: str, root: Path = ROOT) -> tuple[str, ...]:
     """The test projects whose results the check's job must hold, from the folders under tests/."""
     names = sorted(path.stem for path in (root / "tests").glob("*/*.csproj") if path.stem.endswith(".Tests"))
-    if check == DOCS:
+    if check not in (ROOT_TESTS, VIEWER_TESTS):
         return ()
     return tuple(name for name in names if (name == github_compare.VIEWER) == (check == VIEWER_TESTS))
 
@@ -67,16 +74,29 @@ def missing_results(found: github_compare.Counts, wanted: Sequence[str]) -> list
     return wrong
 
 
+def wanted_results(check: str, root: Path = ROOT) -> tuple[str, ...]:
+    """What the log of the check's job must show as passed: test projects, modules of run_tests.py, or the last lines of the self-tests."""
+    return projects(check, root) + tooling_places.PLACES.get(check, ()) + ENDS.get(check, ())
+
+
+def missing_modules(text: str, wanted: Sequence[str]) -> list[str]:
+    """The modules and self-test ends a log does not show as passed (run_tests.py prints one `ok` or `FAIL` line per module or part)."""
+    lines = re.findall(r"^(ok  |FAIL) (tools\.[\w.-]+)", text, re.MULTILINE)
+    passed, failed = ({name for state, name in lines if state == one} for one in ("ok  ", "FAIL"))
+    return [f"{name}: {'failed' if name in failed else 'did not run'}" if name.startswith("tools.") else f"no line `{name}`" for name in wanted
+            if name in failed or name not in passed and not re.search(rf"^{re.escape(name)}", text, re.MULTILINE)]
+
+
 def log_text(run: Run, check: str, call: Call = github_compare.call) -> str:
     text = call("gh", "api", "--allow-escape-sequences", f"repos/{{owner}}/{{repo}}/actions/jobs/{run.jobs[JOBS[check]]['id']}/logs")
     return "\n".join(line.partition(" ")[2] for line in text.splitlines())  # each line starts with its time
 
 
-def attempts(sha: str, call: Call = github_compare.call) -> Iterator[Run]:
+def attempts(sha: str, call: Call = github_compare.call, workflow: str = WORKFLOW) -> Iterator[Run]:
     """Every attempt of every run of the workflow for exactly this commit, the newest first, each read when it is asked for. ValueError: gh failed."""
     try:
-        listed = json.loads(call("gh", "api", f"repos/{{owner}}/{{repo}}/actions/workflows/{Path(WORKFLOW).name}/runs?head_sha={sha}&per_page=50"))
-        runs = [run for run in listed["workflow_runs"] if run["head_sha"] == sha and run["path"].partition("@")[0] == WORKFLOW]
+        listed = json.loads(call("gh", "api", f"repos/{{owner}}/{{repo}}/actions/workflows/{Path(workflow).name}/runs?head_sha={sha}&per_page=50"))
+        runs = [run for run in listed["workflow_runs"] if run["head_sha"] == sha and run["path"].partition("@")[0] == workflow]
         for run in sorted(runs, key=lambda one: (one["run_started_at"], one["id"]), reverse=True):
             for number in range(run["run_attempt"], 0, -1):
                 path = f"repos/{{owner}}/{{repo}}/actions/runs/{run['id']}/attempts/{number}/jobs?per_page=100"
@@ -110,10 +130,14 @@ def judge(run: Run | None, check: str, wanted: Sequence[str], call: Call = githu
         return Answer(NONE, f"{name}: {job['conclusion']}, no result about this commit")
     if not wanted:
         return Answer(OK, name)
-    found = github_compare.counts(log_text(run, check, call))
-    wrong = missing_results(found, wanted)
+    text = log_text(run, check, call)
+    found = github_compare.counts(text)
+    dotnet = check in (ROOT_TESTS, VIEWER_TESTS)
+    wrong = missing_results(found, wanted) if dotnet else missing_modules(text, wanted)
     if wrong:
         return Answer(RED, f"{name} is green, but {'; '.join(wrong)}")
+    if not dotnet:
+        return Answer(OK, f"{name}: {len(wanted)} result" + "s" * (len(wanted) > 1))
     return Answer(OK, f"{name}: {sum(found[project][1] for project in wanted)} tests passed in {len(wanted)} project" + "s" * (len(wanted) > 1))
 
 
@@ -167,7 +191,7 @@ class Github:
         if self.dirty:
             return Answer(RED, "the files differ from HEAD, the commit that would merge: commit the change, or remove what does not belong to it (git status)")
         try:
-            answer = judge_all(self.runs, check, projects(check, self.root), self.call)
+            answer = judge_all(self.runs, check, wanted_results(check, self.root), self.call)
         except ValueError as error:
             return Answer(NONE, f"GitHub did not answer: {error}")
         return answer if self.why is None or answer.state == RED else Answer(NONE, self.why)
@@ -175,7 +199,7 @@ class Github:
 
 def wait(sha: str, call: Call = github_compare.call, say: Callable[[str], None] = lambda line: print(line, flush=True), sleep: Callable[[float], None] = time.sleep,
          clock: Callable[[], float] = time.monotonic, keep_turn: Callable[[], object] = merge_turn.keep, limit: float = LIMIT_SECONDS) -> int:
-    """Block until every job of the commit's run ended, or one failed: 0 when all three checks are good. Each look keeps the merge turn of a
+    """Block until every job of the commit's run ended, or one failed: 0 when all checks are good. Each look keeps the merge turn of a
     checkout that holds it (AC5), so the wait has an end of its own."""
     start, run, trouble = clock(), None, ""
     say(f"github-tests: waiting for the run of {sha[:9]}")
@@ -192,14 +216,14 @@ def wait(sha: str, call: Call = github_compare.call, say: Callable[[str], None] 
         if spent >= limit or run is None and spent >= NO_RUN_SECONDS:
             say(f"GITHUB-TESTS FAIL {sha[:9]}: " + (f"GitHub did not answer: {trouble}" if trouble else f"no run of this commit ({PUSHED})" if run is None
                                                     else f"run {run.number} has no end after {int(spent // 60)} minutes")
-                + "; on a GitHub outage run ./arcanum smoke root-tests and ./arcanum smoke viewer-tests on the Mac")
+                + "; on a GitHub outage run ./arcanum smoke root-tests, viewer-tests, tooling-tests and self-test --headless on the Mac")
             return 1
         sleep(POLL_SECONDS)
     good = True
     for check in JOBS:
         try:
-            answer = judge_all(attempts(sha, call), check, projects(check), call)
-            lines = [line.strip()[:200] for line in log_text(run, check, call).splitlines() if FAILURE.search(line)] if judge(run, check, projects(check), call).state == RED else []
+            answer = judge_all(attempts(sha, call), check, wanted_results(check), call)
+            lines = [line.strip()[:200] for line in log_text(run, check, call).splitlines() if FAILURE.search(line)] if judge(run, check, wanted_results(check), call).state == RED else []
         except ValueError as error:
             answer, lines = Answer(NONE, f"GitHub did not answer: {error}"), []
         good = good and answer.state == OK
@@ -209,6 +233,24 @@ def wait(sha: str, call: Call = github_compare.call, say: Callable[[str], None] 
     say(f"GITHUB-TESTS {'PASS' if good else 'FAIL'} {sha[:9]}: https://github.com/{call('gh', 'repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner').strip()}"
         f"/actions/runs/{run.number}")
     return 0 if good else 1
+
+
+def windows_line(call: Call = github_compare.call, now: Callable[[], float] = time.time) -> str:
+    """ARC-DEV-5856: the last run of main's .NET tests on Windows, for the report of `./arcanum daily`. It decides nothing."""
+    try:
+        listed = json.loads(call("gh", "api", f"repos/{{owner}}/{{repo}}/actions/workflows/{Path(WINDOWS).name}/runs?branch=main&event=schedule&per_page=1"))
+        if not listed["workflow_runs"]:
+            return "windows-tests NONE: no scheduled run yet"
+        last = listed["workflow_runs"][0]
+        run = next(attempts(last["head_sha"], call, WINDOWS))
+        answers = [judge(run, check, projects(check), call) for check in (ROOT_TESTS, VIEWER_TESTS)]
+        hours = (now() - datetime.fromisoformat(last["run_started_at"]).timestamp()) / 3600
+    except (ValueError, KeyError, TypeError, StopIteration) as error:
+        return f"windows-tests NONE: GitHub did not answer: {error!r}"
+    states = {answer.state for answer in answers}
+    state = "FAIL" if RED in states else "PASS" if states == {OK} else "NONE"
+    late = f", {hours:.0f} hours ago: the daily run on GitHub is LATE" if hours > WINDOWS_HOURS else ""
+    return f"windows-tests {state} commit {last['head_sha'][:10]} {last['run_started_at']}{late}: " + "; ".join(answer.detail for answer in answers)
 
 
 def run(_: argparse.Namespace) -> int:

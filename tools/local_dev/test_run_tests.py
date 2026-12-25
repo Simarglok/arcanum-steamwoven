@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import ast
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import os
 from pathlib import Path
@@ -13,7 +13,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import own_home, run_queue, run_tests
+from tools.local_dev import own_home, run_queue, run_tests, tooling_places
 
 
 class RunTestsTests(unittest.TestCase):
@@ -144,6 +144,36 @@ class RunTestsTests(unittest.TestCase):
                     self.assertFalse(Path(text.split()[-1]).exists(), "the own home is removed")
             finally:
                 run_queue.set_playing(False)
+
+    # ARC-DEV-5856: a place for every module, on GitHub or on the Mac
+    def test_every_module_has_exactly_one_place(self) -> None:
+        names = run_tests.modules()
+        self.assertEqual(tooling_places.problems(names), [])
+        self.assertEqual(sorted(name for place in tooling_places.PLACES.values() for name in place), names)
+        self.assertEqual(set(tooling_places.PLACES), {*tooling_places.GITHUB, tooling_places.MAC})
+        self.assertIn("m.new has no place", tooling_places.problems([*names, "m.new"])[0])
+        self.assertIn("is no test module", tooling_places.problems(names[1:])[0])
+        with mock.patch.dict(tooling_places.PLACES, {tooling_places.MAC: (*tooling_places.PLACES[tooling_places.MAC], names[0])}):
+            self.assertEqual(tooling_places.problems(names), [f"{names[0]} is in two places"])
+
+    def test_no_place_runs_while_a_module_has_none(self) -> None:
+        with mock.patch.object(run_tests, "modules", return_value=[*run_tests.modules(), "tools.local_dev.test_new"]), redirect_stderr(io.StringIO()) as said:
+            with self.assertRaises(SystemExit) as stopped:
+                self.run_main("--on", tooling_places.MAC)
+        self.assertEqual(stopped.exception.code, 2)
+        self.assertIn("test_new has no place", said.getvalue())
+
+    def test_a_place_runs_its_modules_and_a_skip_without_a_reason_fails(self) -> None:
+        output = "Ran 9 tests in 1s\n\nOK (skipped=2)\n"
+        with mock.patch.dict(tooling_places.PLACES, {"mac": ("tools.local_dev.test_menubar",)}), mock.patch.object(tooling_places, "problems", return_value=[]), \
+                mock.patch.object(run_tests, "run_module", return_value=(0, 0.1, output)):
+            code, text = self.run_main("--on", "mac")
+            self.assertEqual(code, 1)
+            self.assertIn("FAIL tools.local_dev.test_menubar skipped 2 tests, 0 may", text)
+            self.assertIn("LOCAL_DEV TESTS FAIL: 0/1", text)
+            with mock.patch.dict(tooling_places.SKIPS, {"tools.local_dev.test_menubar": (2, "a reason")}):
+                self.assertEqual(self.run_main("--on", "mac")[0], 0)
+            self.assertEqual(self.run_main("test_menubar")[0], 0, "a run by hand only shows the count")
 
 
 if __name__ == "__main__":

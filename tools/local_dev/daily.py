@@ -40,7 +40,7 @@ import threading
 import time
 from typing import IO, Callable, Iterator, Sequence
 
-from . import data_checks, package, run_queue, sleep_state, smoke, viewer_tests
+from . import data_checks, github_tests, package, run_queue, sleep_state, smoke, viewer_tests
 
 DOTNET_CHECKS = ('dotnet restore Arcanum.Steamwoven.sln --locked-mode && dotnet build --no-restore && '
                  'dotnet test --no-build --filter "TestCategory!=RealData"')
@@ -576,6 +576,9 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         say("fetch origin main")
         package.git(root, "fetch", "origin", "main")
     commit, date = package.resolve(root, "origin/main")
+    if not dry_run:  # ARC-DEV-5856: GitHub runs main's .NET tests on Windows once a day; named on every day, also one without a build
+        windows = github_tests.windows_line()
+        say(windows)
     folders = {key: output / platform.folder for key, platform in package.PLATFORMS.items()}
     current = {key: packaged_commit(folder) for key, folder in folders.items()}
     say(f"origin/main {commit} ({date}); packaged by daily: "
@@ -631,6 +634,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
             package.git(root, "worktree", "add", "--detach", str(checkout), commit)
             added.append(checkout)
         day.note(f"checkout {checkout}")
+        day.report.append(windows)
         codes = {step.name: day.run(step)[0] for step in [*check_steps(python), viewer_step(), data_step()]}
         failed = [name for name, value in codes.items() if value != 0]
         if any(value >= smoke.STOPPED for value in codes.values()):

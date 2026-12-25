@@ -73,3 +73,81 @@ jobs:
           persist-credentials: false
       - name: Documentation check
         run: python3 -B tools/docs_check.py
+
+  # ARC-DEV-5856: the tooling tests; tools/local_dev/tooling_places.py says which module runs in which job, and why the rest stays on the Mac.
+  tooling:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_ROOT: /usr/share/dotnet
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Probe self-test
+        run: python3 -B tools/research/dat_probe.py --self-test
+      - name: Oracle self-test
+        run: python3 -B tools/original-oracle/oracle.py --self-test
+      - name: Tooling tests
+        run: python3 -B tools/local_dev/run_tests.py --on tooling
+
+  tooling-ui-a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install ImageMagick
+        run: sudo apt-get update -q && sudo apt-get install -q -y --no-install-recommends imagemagick
+      - name: Tooling tests
+        run: python3 -B tools/local_dev/run_tests.py --on tooling-ui-a
+
+  tooling-ui-b:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install ImageMagick
+        run: sudo apt-get update -q && sudo apt-get install -q -y --no-install-recommends imagemagick
+      - name: Tooling tests
+        run: python3 -B tools/local_dev/run_tests.py --on tooling-ui-b
+
+  tooling-macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tooling tests
+        run: python3.14 -B tools/local_dev/run_tests.py --on tooling-macos
+
+  # The viewer's own self-test on public data, without a window (`./arcanum smoke self-test --headless` on the Mac).
+  self-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Install Godot
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_linux_x86_64.zip
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/Godot_v4.7.2-stable_mono_linux_x86_64" "$RUNNER_TEMP/godot"
+          mv "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_mono_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+      - name: Restore
+        run: dotnet restore tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.sln --locked-mode -v q
+      - name: Build
+        run: dotnet build tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.sln --no-restore -v q
+      - name: Import
+        run: '"$RUNNER_TEMP/godot/godot" --headless --path tools/terrain-viewer/Godot --import'
+      - name: Self-test
+        run: '"$RUNNER_TEMP/godot/godot" --headless --path tools/terrain-viewer/Godot -- --self-test'

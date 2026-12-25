@@ -6,13 +6,14 @@ import io
 import json
 import os
 from contextlib import redirect_stdout
+from datetime import datetime
 from pathlib import Path
 import re
 import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import github_compare, github_tests, merge_turn, own_home, root_tests, run_queue, smoke, smoke_history
+from tools.local_dev import github_compare, github_tests, merge_turn, own_home, root_tests, run_queue, smoke, smoke_history, tooling_places
 
 own_home.use()  # the merge turn and the journal are the test's own
 SHA, WANTED = "a" * 40, github_tests.projects("root-tests")
@@ -20,6 +21,15 @@ SHA, WANTED = "a" * 40, github_tests.projects("root-tests")
 
 def line(project: str, failed: int = 0, passed: int = 5) -> str:
     return f"2026-12-25T12:00:00Z {'Failed' if failed else 'Passed'}!  - Failed: {failed}, Passed: {passed}, Skipped: 0, Total: 9, Duration: 1 s - {project}.dll (net10.0)"
+
+
+def ends(check: str, *without: str) -> str:
+    """The log of a green tooling or self-test job, without some of its lines."""
+    lines = {name: f"ok   {name} 0.1s OK" if name.startswith("tools.") else name for name in github_tests.wanted_results(check)}
+    return "\n".join(f"2026-12-25T12:00:00Z {text}" for name, text in lines.items() if name not in without)
+
+
+NEW = {check: str(number) for number, check in enumerate((*tooling_places.GITHUB, "headless-self-test"), 4)}  # check -> its job's number
 
 
 def job(name: str, number: int, conclusion: str | None = "success", step: str = "Test", sha: str = SHA) -> dict:
@@ -32,8 +42,8 @@ class Hub:
 
     def __init__(self) -> None:
         self.runs = [self.a_run(7)]
-        self.jobs = [job("dotnet", 1), job("dotnet-viewer", 2), job("docs", 3)]
-        self.logs = {"1": "\n".join(map(line, WANTED)), "2": line("Arcanum.TerrainViewer.Tests"), "3": ""}
+        self.jobs = [job("dotnet", 1), job("dotnet-viewer", 2), job("docs", 3), *(job(github_tests.JOBS[check], int(number)) for check, number in NEW.items())]
+        self.logs = {**{number: ends(check) for check, number in NEW.items()}, "1": "\n".join(map(line, WANTED)), "2": line("Arcanum.TerrainViewer.Tests"), "3": ""}
         self.blobs = {"HEAD": "W", "origin/main": "W"}
         self.other: dict[tuple[int, int], list[dict]] = {}  # (run, attempt) -> its jobs, where they are not self.jobs
         self.body: str | None = None
@@ -57,7 +67,7 @@ class Hub:
             return "o/r"
         path = command[-1]
         if "/runs?" in path:
-            assert f"head_sha={SHA}" in path
+            assert f"head_sha={SHA}" in path or "/windows.yml/runs?branch=main&event=schedule" in path
             return json.dumps({"workflow_runs": self.runs})
         if path.endswith("/logs"):
             return self.logs[path.split("/")[-2]]
@@ -98,7 +108,7 @@ class AnswerTests(unittest.TestCase):
         for conclusion, step, state in ((None, "Test", "none"), ("cancelled", "Test", "none"), ("skipped", "Test", "none"), ("failure", "Test", "red"),
                                         ("failure", "Build", "red"), ("failure", "Set up job", "none"), ("failure", "Install FFmpeg", "none")):
             self.hub.jobs[0] = job("dotnet", 1, conclusion, step)
-            self.assertEqual(self.states(), {"root-tests": state, "viewer-tests": "ok", "docs": "ok"}, (conclusion, step))
+            self.assertEqual(self.states(), {**dict.fromkeys(github_tests.JOBS, "ok"), "root-tests": state}, (conclusion, step))
         del self.hub.jobs[0]
         self.assertEqual(self.states()["root-tests"], "none")
 
@@ -114,8 +124,20 @@ class AnswerTests(unittest.TestCase):
             for name in ("Arcanum.New.Tests", "Arcanum.TerrainViewer.Tests", "Shared"):
                 (Path(folder) / "tests" / name).mkdir(parents=True)
                 (Path(folder) / "tests" / name / f"{name}.csproj").touch()
-            self.assertEqual([github_tests.projects(check, Path(folder)) for check in github_tests.JOBS],
-                             [("Arcanum.New.Tests",), ("Arcanum.TerrainViewer.Tests",), ()])
+            self.assertEqual([github_tests.projects(check, Path(folder)) for check in ("root-tests", "viewer-tests", "docs", "tooling")],
+                             [("Arcanum.New.Tests",), ("Arcanum.TerrainViewer.Tests",), (), ()])
+
+    def test_a_green_tooling_job_shows_every_module_and_self_test_it_must_run(self) -> None:  # ARC-DEV-5856
+        self.assertEqual(sum(len(github_tests.wanted_results(check)) for check in tooling_places.GITHUB) - 2 + len(tooling_places.PLACES["mac"]),
+                         sum(map(len, tooling_places.PLACES.values())))
+        for check, number in NEW.items():
+            for name in (github_tests.wanted_results(check)[0], github_tests.wanted_results(check)[-1]):
+                with mock.patch.dict(self.hub.logs, {number: ends(check, name)}):
+                    self.assertEqual(self.states(), {**dict.fromkeys(github_tests.JOBS, "ok"), check: "red"})
+                    self.assertIn(name, self.detail(check))
+        name = tooling_places.PLACES["tooling-macos"][0]
+        self.assertEqual(github_tests.missing_modules(f"ok   {name}[1/2] 1s\nFAIL {name}[2/2] 1s", [name]), [f"{name}: failed"])
+        self.assertEqual(github_tests.missing_modules(f"ok   {name}_more 1s", [name]), [f"{name}: did not run"])
 
     def test_an_older_red_run_or_attempt_stands_until_a_newer_one_is_green(self) -> None:
         red = [job("dotnet", 1, "failure"), *self.hub.jobs[1:]]
@@ -126,7 +148,7 @@ class AnswerTests(unittest.TestCase):
             self.assertIn("name the earlier failure in the PR (GitHub run 7, job dotnet: failed at Test)", self.detail())
             for conclusion in (None, "cancelled"):
                 self.hub.jobs[0] = job("dotnet", 1, conclusion)
-                self.assertEqual(self.states(), {"root-tests": "red", "viewer-tests": "ok", "docs": "ok"}, conclusion)
+                self.assertEqual(self.states(), {**dict.fromkeys(github_tests.JOBS, "ok"), "root-tests": "red"}, conclusion)
 
     def test_a_job_cut_off_at_its_time_limit_is_red(self) -> None:
         self.hub.jobs[0] = {**job("dotnet", 1, "cancelled"), "completed_at": "2026-12-25T12:20:15Z"}
@@ -150,6 +172,29 @@ class AnswerTests(unittest.TestCase):
         self.assertIn("did not answer", self.detail())
         self.hub.down, self.hub.runs = False, [{}]  # another form of the answer
         self.assertEqual(set(self.states().values()), {"none"})
+
+
+class WindowsTests(unittest.TestCase):  # ARC-DEV-5856
+    def line(self, hub: Hub, hours: float = 1.0) -> str:
+        start = datetime.fromisoformat("2026-12-25T12:00:07Z").timestamp()
+        return github_tests.windows_line(hub, lambda: start + hours * 3600)
+
+    def test_the_last_scheduled_run_is_named_with_its_result_and_age(self) -> None:
+        hub = Hub()
+        hub.runs = [hub.a_run(7, path=github_tests.WINDOWS)]
+        self.assertRegex(self.line(hub), r"^windows-tests PASS commit aaaaaaaaaa 2026-12-25T12:00:07Z: GitHub run 7, job dotnet: ")
+        self.assertIn("LATE", self.line(hub, 48))
+        hub.logs["2"] = ""
+        self.assertIn("windows-tests FAIL", self.line(hub))
+        hub.jobs[1] = job("dotnet-viewer", 2, None)
+        self.assertIn("windows-tests NONE", self.line(hub))
+
+    def test_no_run_and_no_answer_are_said_and_raise_nothing(self) -> None:
+        hub = Hub()
+        hub.runs = []
+        self.assertIn("no scheduled run yet", self.line(hub))
+        hub.down = True
+        self.assertIn("did not answer", self.line(hub))
 
 
 class CallTests(unittest.TestCase):
@@ -250,10 +295,20 @@ class RootTests(unittest.TestCase):
                     self.assertEqual(root_tests.run(argparse.Namespace(), runner), wanted)
                 self.assertEqual(seen, [{"step": "root-tests", "exit": wanted, "custom": False}])
 
+    def test_the_macs_half_and_the_stand_in_must_show_their_modules(self) -> None:  # ARC-DEV-5856
+        mac, everything = ends("mac"), "\n".join(map(ends, tooling_places.PLACES))
+        strip = lambda text: re.sub(r"^\S+Z ", "", text, flags=re.MULTILINE)  # noqa: E731
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "run-7-dotnet.log"
+            for step, text, good in (("mac-tests", mac, True), ("mac-tests", "", False), ("tooling-tests", everything, True), ("tooling-tests", mac, False)):
+                log.write_text(strip(text))
+                self.assertEqual(root_tests.complete(log, step) is None, good, step)
+        self.assertEqual(root_tests.command("mac-tests")[-2:], ["--on", "mac"])
+
     def test_the_targets_are_in_the_parser(self) -> None:
         parser = argparse.ArgumentParser()
         smoke.configure(parser)
-        for target in ("github-tests", "root-tests"):
+        for target in ("github-tests", "root-tests", "mac-tests", "tooling-tests"):
             self.assertEqual(parser.parse_args([target]).target, target)
 
 

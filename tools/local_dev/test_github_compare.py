@@ -22,12 +22,30 @@ VALUES = {  # what the keys that decide about security may say
     "uses": re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+"), "shell": re.compile(r"bash"),
 }
 EXPRESSIONS = frozenset(("group: tests-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}",))
+SCHEDULED = "windows.yml"  # ARC-DEV-5856: the one workflow that runs by the clock, and by nothing else; it counts for no merge
+CRON = re.compile(r"'\d+ \d+ \* \* \*'")  # once a day
+FETCH = re.compile(r"\b(?:curl|wget|pip3?|npm|npx|gh|git\s+clone|dotnet\s+tool)\b|https?:")  # a script that brings something from outside
+DOWNLOAD = re.compile(r'curl -sSfL --retry \d+ -o ("\$RUNNER_TEMP/[\w.-]+") https://github\.com/[\w./-]+')  # the only form, checked in the next line
 HIDDEN = re.compile(r"\|\||\bexit 0\b|\bset \+|;\s*(?:true|:)")  # a script that passes although its command failed
 CLOSED = re.compile(r"'[^']*'|\[(?:[\w*-]+|'[^']*')(?:, (?:[\w*-]+|'[^']*'))*\]")  # a quoted value or list that ends on its line
 BLOCK = re.compile(r"[|>][-+]?")
 
 
-def findings(text: str) -> list[str]:
+def unchecked(script: list[str]) -> list[str]:
+    """The lines of a step's script that fetch something whose SHA-256 the next line does not check."""
+    found = []
+    for index, line in enumerate(script):
+        fetched = DOWNLOAD.fullmatch(line)
+        target = fetched[1].strip('"') if fetched else ""
+        following = script[index + 1] if index + 1 < len(script) else ""
+        if FETCH.search(line) and not (fetched and re.fullmatch(rf'echo "[0-9a-f]{{64}}  {re.escape(target)}" \| sha256sum -c -', following)):
+            found.append(f"a download without its checked hash: {line}")
+    return found
+
+
+def findings(text: str, name: str = "tests.yml") -> list[str]:
+    clock = name == SCHEDULED
+    scripts: list[list[str]] = [[]]
     found, entries, block = [], [], None  # entries: (indent of the key, key, value); block: the indent of the key whose text block is read
     for line in text.splitlines():
         if "${{" in line and line.strip() not in EXPRESSIONS:  # comments too: GitHub fills them in inside a script
@@ -36,6 +54,7 @@ def findings(text: str) -> list[str]:
             continue
         indent = len(line) - len(line.lstrip(" "))
         if block is not None and indent > block:
+            scripts[-1].append(line.strip())
             if HIDDEN.search(line):
                 found.append(f"a failure may be hidden: {line.strip()}")
             continue
@@ -48,10 +67,11 @@ def findings(text: str) -> list[str]:
             continue
         indent, key, value = len(match[1]) + len(match[2] or ""), match[3], match[4]
         job = indent == 2 and [entry[1] for entry in entries if entry[0] == 0][-1:] == ["jobs"]
-        if not (job and value is None) and key not in KEYS and not SETTING.fullmatch(key):
+        if not (job and value is None) and key not in KEYS and not (clock and key in ("schedule", "cron")) and not SETTING.fullmatch(key):
             found.append(f"a key not on the list: {key}")
         if value is not None and BLOCK.fullmatch(value):
             block = indent
+            scripts.append([])
             if key != "run":
                 found.append(f"a text block outside run: {key}")
         elif value is not None and (value[0] in "{&*!|>\"" or value[0] == "[" and key != "branches"
@@ -61,6 +81,8 @@ def findings(text: str) -> list[str]:
             found.append(f"{key} may not be {value}")
         elif key == "run" and HIDDEN.search(value or ""):
             found.append(f"a failure may be hidden: {value}")
+        if key == "run" and block is None and value is not None:
+            scripts.append([value])
         entries.append((indent, key, value))
 
     def under(name: str) -> list[tuple[int, str, str | None]]:
@@ -70,7 +92,12 @@ def findings(text: str) -> list[str]:
         rest = entries[starts[0] + 1:]
         return rest[:next((index for index, entry in enumerate(rest) if entry[0] == 0), len(rest))]
 
-    if [entry[1] for entry in under("on")] != ["push", "branches"]:
+    for script in scripts:
+        found += unchecked(script)
+    if clock:
+        if [entry[:2] for entry in under("on")] != [(2, "schedule"), (6, "cron")] or not CRON.fullmatch(under("on")[1][2] or ""):
+            found.append("the only trigger must be one schedule, once a day")
+    elif [entry[1] for entry in under("on")] != ["push", "branches"]:
         found.append("the only trigger must be push, for named branches")
     if under("permissions") != [(2, "contents", "read")] or sum(entry[1] == "permissions" for entry in entries) != 1:
         found.append("the only permissions must be contents: read at the top")
@@ -88,7 +115,7 @@ class WorkflowTests(unittest.TestCase):
         files = sorted(path for path in FOLDER.iterdir() if path.is_file())
         self.assertIn("tests.yml", [path.name for path in files])
         for path in files:
-            self.assertEqual(findings(path.read_text(encoding="utf-8")), [], path.name)
+            self.assertEqual(findings(path.read_text(encoding="utf-8"), path.name), [], path.name)
 
     def test_each_broken_point_is_found(self) -> None:
         good = (FOLDER / "tests.yml").read_text(encoding="utf-8")
@@ -111,6 +138,33 @@ class WorkflowTests(unittest.TestCase):
                          ("runs-on: ubuntu-latest", "runs-on: self-hosted")):
             self.assertIn(old, good)
             self.assertNotEqual(findings(good.replace(old, new, 1)), [], new)
+
+    def test_only_the_windows_file_runs_by_the_clock_and_by_nothing_else(self) -> None:  # ARC-DEV-5856
+        text = (FOLDER / SCHEDULED).read_text(encoding="utf-8")
+        self.assertEqual(findings(text, SCHEDULED), [])
+        self.assertNotEqual(findings(text, "tests.yml"), [])
+        self.assertNotEqual(findings((FOLDER / "tests.yml").read_text(encoding="utf-8"), SCHEDULED), [])
+        for old, new in (("\n  schedule:\n", "\n  push:\n    branches: [main]\n  schedule:\n"), ("'23 2 * * *'", "'*/5 * * * *'"), ("contents: read", "contents: write"),
+                         ("    - cron: '23 2 * * *'\n", "    - cron: '23 2 * * *'\n    - cron: '24 2 * * *'\n")):
+            self.assertIn(old, text)
+            self.assertNotEqual(findings(text.replace(old, new, 1), SCHEDULED), [], new)
+
+    def test_every_download_is_checked_against_a_hash_in_the_next_line(self) -> None:  # ARC-DEV-5856
+        good = (FOLDER / "tests.yml").read_text(encoding="utf-8")
+        check = next(line for line in good.splitlines() if "sha256sum" in line)
+        digest = re.search(r"[0-9a-f]{64}", check)[0]
+        docs = "run: python3 -B tools/docs_check.py"
+        for old, new in ((check + "\n", ""), (check, check + " -"), (check, "          sleep 1\n" + check), (digest, digest[:-1]), ("$RUNNER_TEMP/godot.zip\" | sha", "$RUNNER_TEMP/other.zip\" | sha"),
+                         (docs, "run: pip install x"), (docs, "run: curl -sSfL https://example.org/x -o x"), (docs, "run: python3 -m pip install x"),
+                         (docs, "run: |\n          wget example.org/x")):
+            self.assertIn(old, good)
+            self.assertNotEqual(findings(good.replace(old, new, 1)), [], new)
+
+    def test_the_downloaded_godot_is_the_projects(self) -> None:  # ARC-DEV-5856
+        project = (github_compare.ROOT / "tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.csproj").read_text(encoding="utf-8-sig")
+        version = re.search(r'Sdk="Godot\.NET\.Sdk/([\d.]+)"', project)[1]
+        text = (FOLDER / "tests.yml").read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(r"v?(\d+\.\d+(?:\.\d+)?)-stable", text)), {version})
 
 
 RESULT = "2026-12-25T12:00:00.0000000Z {word}!  - Failed: {0:5}, Passed: {1:5}, Skipped: {2:5}, Total: 9, Duration: 1 m 3 s - {name}.dll (net10.0)"

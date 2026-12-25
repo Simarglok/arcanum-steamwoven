@@ -1186,7 +1186,7 @@ def run(args: argparse.Namespace) -> int:
     if args.target == "viewer-tests":  # ARC-DEV-4303: the terrain viewer unit tests, recorded for verify-pr
         from . import viewer_tests
         return viewer_tests.run(args)
-    if args.target == "root-tests":  # ARC-DEV-5855: the root .NET tests on the Mac, recorded for verify-pr
+    if args.target in ("root-tests", "mac-tests", "tooling-tests"):  # ARC-DEV-5855, ARC-DEV-5856: checks of the Mac, recorded for verify-pr
         from . import root_tests
         return root_tests.run(args)
     if args.target == "github-tests":  # ARC-DEV-5855: waits for the run of HEAD on GitHub
@@ -1330,10 +1330,14 @@ def configure(command: argparse.ArgumentParser) -> None:
     targets.add_parser("viewer-tests", help="the unit tests of the client's code (World, Presentation and tool test projects, no real data, about 2 min) "
                        "through the dotnet queue, recorded so verify-pr can require them for a diff that touches Arcanum.World, "
                        "Arcanum.Session or the viewer (ARC-DEV-4303)")
-    targets.add_parser("github-tests", help="wait for GitHub's run of the root .NET tests, the viewer tests and docs_check for exactly HEAD (push it "
+    targets.add_parser("github-tests", help="wait for GitHub's run of the root .NET, viewer and tooling tests, the self-tests and docs_check for exactly HEAD (push it "
                        "first) and print its result; one blocking command that keeps the merge turn; exit 1 when it is not green (ARC-DEV-5855)")
     targets.add_parser("root-tests", help="the root solution's .NET tests (no real data) on the Mac through the dotnet queue, recorded so verify-pr "
                        "takes them when GitHub gives no answer (ARC-DEV-5855)")
+    targets.add_parser("mac-tests", help="the tooling tests that GitHub's machines cannot run, through the dotnet queue, recorded; verify-pr requires them "
+                       "on the files that merge (ARC-DEV-5856)")
+    targets.add_parser("tooling-tests", help="every tooling test, the dat probe and the oracle self-tests on the Mac, recorded so verify-pr takes them when "
+                       "GitHub gives no answer (ARC-DEV-5856)")
     targets.add_parser("data-checks", help="the generated quest and dialog checks and the headless quest scenarios on the installed game's data "
                        "(ARC-DEV-5365) through the dotnet queue; without an installed game it says NOT RUN and exits 3, never a pass; "
                        "run by ./arcanum daily")
