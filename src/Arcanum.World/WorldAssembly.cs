@@ -117,7 +117,7 @@ public static class WorldAssembly
 
     // ARC-WORLD-5877: a dead companion is no member of the group, but its body carried here is the same object.
     private static bool CarriedBody(AreaCombatHost combat, GameSessionOwner session, int shownMap, string npc) =>
-        combat.RowKey(shownMap, npc) is null && combat.Known(session, shownMap).StandsHere(npc);
+        combat.RowKey(shownMap, npc) is null && combat.Known(session, shownMap).Place(npc) is not null;
 
     /// <summary>Whether a script's kill of <paramref name="obj"/> applies (the check before the run applies anything).</summary>
     public static bool CanKillByScript(int shownMap, ScrObjectRef obj, Func<string, SessionCritterCombat?> build) => obj.Map == shownMap && build(obj.Code) is not null;

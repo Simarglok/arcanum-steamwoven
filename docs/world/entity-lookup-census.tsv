@@ -84,7 +84,7 @@ src/Arcanum.World/AreaBarter.cs	View	seed-holder	1	never	the container of a shop
 src/Arcanum.World/AreaCompanionOrders.cs	Target	entity-of-key	1	right	the map key, else IAreaKnownObjects.CritterOf
 src/Arcanum.World/AreaCompanions.cs	HomeCell	record-of-map	1	right	the callers pass the home map
 src/Arcanum.World/AreaCompanions.cs	HomeWindow	record-of-map	1	right	the callers pass the home map
-src/Arcanum.World/AreaCompanions.cs	Where	record-of-map	2	right	the one answer of where an NPC stands: asked under the home map, then under the map that names
+src/Arcanum.World/AreaCompanions.cs	Where	record-of-map	2	right	the one answer of where an NPC stands: asked under the home map, then under the map its away record names
 src/Arcanum.World/AreaContainerLoot.cs	Facts	row	1	never	a container of the map
 src/Arcanum.World/AreaContainerLoot.cs	Facts	seed-holder	1	never	a container of the map
 src/Arcanum.World/AreaContainerLoot.cs	Lootable	seed-holder	1	never	a container of the map
