@@ -970,7 +970,10 @@ def stone_back(image: pngio.Image, original: pngio.Image, wells: tuple, size: tu
 LABEL_BAND = (1.8, 24.0)                                    # original px: the machinery between the plate's top rim and the field's top rail, where the option's label stands (y + 2, 18 rows)
 LABEL_FIELD = (38.0, 176.0)                                 # original px: the field with its end fittings; beside it the machinery goes on below the band
 LABEL_FADE = (15.0, 24.8)                                   # original px: beside the field the tone fades out over these rows, above the brass rails at the sides
-LABEL_QUANTILES = (0.05, 0.25, 0.5, 0.75, 0.9, 0.97)
+LABEL_BOX = (60, 5, 154, 18)                                # original px: where the options' names stand; the tone is measured there
+LABEL_QUANTILES = (0.25, 0.5, 0.75)
+LABEL_LIGHT = 0.9                                           # the mean light of the box against the original's: under it, for the pack's hue is a little greener and so lighter to the eye at the same tone
+LABEL_SHOULDER = 0.45                                       # the slope above the last quantile: gentler than below it, steep enough that the dial and the pipes keep their modelling
 
 
 def label_weight(x: float, y: float, w: int) -> float:
@@ -986,19 +989,33 @@ def label_weight(x: float, y: float, w: int) -> float:
 
 def label_tone(image: pngio.Image, original: pngio.Image) -> list[list[float]]:
     """The machinery behind the option's label takes the original's tone (#5701): the pack painted it three times as bright, so the red label of the chosen option was lost on it. One curve of the luminance for the
-    whole band, from the quantiles of the plate (at the original's size) to those of the original: the dark and the light parts both land on the original's, every edge stays where and as sharp as it is, the hue stays.
-    Returns the curve's points."""
-    small = fit.resample_image(image, (0, 0, image.w, image.h), original.w, original.h)
-    rows = range(math.ceil(LABEL_BAND[0]), int(LABEL_BAND[1]) - 1)
+    whole band, from the quantiles of the plate in the label's box to those of the original there: the dark and the light parts both land on the original's, every edge stays where and as sharp as it is, the hue stays.
+    The whole curve is then scaled so that the mean light in that box is not above the original's (`LABEL_LIGHT`). Returns the curve's points."""
     points = [[0.0, 0.0]]
-    levels = [sorted(lum(*img.pixel(x, y)[:3]) for y in rows for x in range(int(LABEL_FIELD[0]), int(LABEL_FIELD[1]))) for img in (small, original)]
+    levels = []
+    for img in (image, original):
+        x0, y0, x1, y1 = (int(v * k + 0.5) for v, k in zip(LABEL_BOX, (img.w / original.w, img.h / original.h) * 2))
+        levels.append(sorted(lum(*img.pixel(x, y)[:3]) for y in range(y0, y1) for x in range(x0, x1)))
     for q in LABEL_QUANTILES:
         now, want = (level[int(q * (len(level) - 1))] for level in levels)
         if now > points[-1][0] + 0.5:
             points.append([now, max(points[-1][1], min(now, want))])       # only darker, never lighter
+    last = points[-1]
+
+    def curve(light: float) -> float:
+        for (x0, y0), (x1, y1) in zip(points, points[1:]):
+            if light <= x1:
+                return y0 + (y1 - y0) * (light - x0) / (x1 - x0)
+        return min(light, last[1] + (light - last[0]) * LABEL_SHOULDER)
+
+    def mean_light(level: list[float]) -> float:                # linear light (sRGB): it decides the contrast of the name
+        return sum(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (v / 255 for v in level)) / len(level)
+
+    curved, want, scale = [curve(v) for v in levels[0]], mean_light(levels[1]) * LABEL_LIGHT, 1.0
+    while scale > 0.5 and mean_light([v * scale for v in curved]) > want:
+        scale -= 0.01
     d, w, h = image.data, image.w, image.h
     kx, ky = original.w / w, original.h / h
-    last = points[-1]
     for y in range(min(h, int(LABEL_FADE[1] / ky) + 1)):
         for x in range(w):
             weight = label_weight((x + 0.5) * kx, (y + 0.5) * ky, original.w)
@@ -1006,15 +1023,11 @@ def label_tone(image: pngio.Image, original: pngio.Image) -> list[list[float]]:
             light = lum(*d[i:i + 3])
             if weight <= 0.0 or light <= 0.0:
                 continue
-            target = light * last[1] / last[0] if last[0] else light
-            for (x0, y0), (x1, y1) in zip(points, points[1:]):
-                if light <= x1:
-                    target = y0 + (y1 - y0) * (light - x0) / (x1 - x0)
-                    break
+            target = curve(light) * scale
             gain = 1 + (target / light - 1) * weight
             for c in range(3):
                 d[i + c] = int(clamp(d[i + c] * gain + 0.5, 0, 255))
-    return points
+    return [[x, y * scale] for x, y in points]
 
 
 def pack_master(spec: Spec, frame: pngio.Image, original: pngio.Image, size: tuple[int, int], brass_tone: list[float] | None = None) -> tuple[pngio.Image, dict]:
