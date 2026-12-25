@@ -72,6 +72,14 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(alpha[8:, 8:].min(), 255)
         self.assertEqual(alpha[0, -1], 255)
 
+    def test_the_packs_frame_has_the_originals_alpha(self) -> None:
+        width, height = mf.SIZES[mf.PACK]
+        self.assertEqual((width, height), (4 * mf.UNITS[0], 4 * mf.UNITS[1]))
+        round_corner = np.full((height, width, 4), 200, np.uint8)
+        alpha = mf.with_originals_alpha(round_corner, self.art)[..., 3]
+        self.assertTrue(np.array_equal(alpha[::4, ::4], self.art[..., 3]))
+        self.assertEqual(int((alpha == 0).sum()), 16)
+
     def test_a_missing_or_wrong_original_stops_the_build(self) -> None:
         with tempfile.TemporaryDirectory() as folder, self.assertRaises(mf.FrameError):
             mf.original(Path(folder))

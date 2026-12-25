@@ -31,6 +31,7 @@ import top_strip_build as ts  # noqa: E402
 
 ART, UNITS = "354-*/f0.png", (410, 107)
 SIZES = {"hardware.dialoguewindow": (1476, 384), "dialoguewindow-f000": (1640, 428)}
+PACK = "dialoguewindow-f000"
 OUTER = (5.0, 3.0, 404.0, 104.0)                      # units: the brass's outer edge (x0, y0, x1, y1)
 WIDE = 5                                              # units: the brass
 FIELD = (10.0, 8.0, 399.0, 99.0)                      # units: the black field
@@ -164,6 +165,14 @@ def toned(picture: np.ndarray, art: np.ndarray) -> np.ndarray:
     return np.clip(picture * (art[band][:, :3].mean(0) / boxed(picture, UNITS)[band].mean(0)), 0, 255)
 
 
+def with_originals_alpha(picture: np.ndarray, art: np.ndarray) -> np.ndarray:
+    """The pack's frame: the game refuses one whose alpha is not the original's, pixel for pixel, so what the rounded corner opens beyond that is the strip's black."""
+    k = picture.shape[0] // UNITS[1]
+    alpha = np.repeat(np.repeat(art[..., 3], k, 0), k, 1)
+    share = picture[..., 3:] / 255.0
+    return np.dstack((np.rint(picture[..., :3] * share + BLACK * (1 - share)), alpha)).astype(np.uint8)
+
+
 def build(local_root: Path, out: Path) -> dict:
     source = local_root / ts.IRON
     if not source.is_file() or ts.sha256(source) != ts.IRON_SHA:
@@ -175,6 +184,8 @@ def build(local_root: Path, out: Path) -> dict:
     files = {}
     for name, size in SIZES.items():
         picture = np.rint(frame(art, fine, size)).clip(0, 255).astype(np.uint8)
+        if name == PACK:
+            picture = with_originals_alpha(picture, art)
         picture[picture[..., 3] == 0] = 0
         path = out / f"{name}.png"
         Image.fromarray(picture, "RGBA").save(path)
