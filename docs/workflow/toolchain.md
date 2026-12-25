@@ -2271,10 +2271,10 @@ python3 -B tools/steamwoven_ui/small_kit.py sheet --out FILE [--zoom N] [--only 
 python3 -B tools/steamwoven_ui/small_kit.py self-test
 ```
 
-Since ARC-UI-3356 the plates of 647, 648 and 506 to 509 come from `stone_sign.py` (rule E, the [lit-sign audit](../ui/lit-sign-audit.md)); `small_kit.py build` still makes their empty glyph layers, and their older look only with an `--out` outside `masters/`, for a comparison:
+Since ARC-UI-3356 the plates of 501, 502, 506 to 509, 647 and 648 come from `stone_sign.py` (rule E, the [lit-sign audit](../ui/lit-sign-audit.md)); `small_kit.py build` still makes their empty glyph layers, and their older look only with an `--out` outside `masters/`, for a comparison:
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/stone_sign.py build --out DIR [--scale pack]     # twelve plates; --scale pack: 4 px a unit, for a preview through a copy of the HD pack
+"$SCHEM_PY" -B tools/steamwoven_ui/stone_sign.py build --out DIR [--scale pack]     # fourteen plates; --scale pack: 4 px a unit, for a preview through a copy of the HD pack
 "$SCHEM_PY" -B tools/steamwoven_ui/stone_sign.py compare DIR                        # the light cells, dark cells and stone against the original's
 ```
 

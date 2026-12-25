@@ -3,13 +3,14 @@
     python3 -B tools/steamwoven_ui/stone_sign.py build --out DIR [--local-root DIR] [--pack DIR] [--scale master|pack]
     python3 -B tools/steamwoven_ui/stone_sign.py compare DIR [--local-root DIR]
 
-Run with the private venv of `schematic.py` (numpy, scipy, Pillow). `build` writes the twelve plates into DIR, an ignored `local/` folder: at the kit's master size,
+Run with the private venv of `schematic.py` (numpy, scipy, Pillow). `build` writes the twelve plates and the two of 501 and 502 into DIR, an ignored `local/` folder: at the kit's master size,
 or (`--scale pack`) at the HD pack's 4 px a unit, for a preview in the game. `compare` prints the mean colours of the light cells, the dark cells and the stone, the original's beside each plate's, reduced to the original's cells.
 
 A sign is a shape with straight edges (`PLUS`, `MINUS`, `UP`, `DOWN`), fitted to the original's cells, filled with the original's own cells as even squares, one a unit. It lies
 sunk in the stone: the slot's shadow at its upper left, the lit lip at its lower right, both soft and short; the pressed Add and Remove glow instead, as their frames do.
 The stone of 647 and 648 is the old HD pack's frame (the owner kept it, #3206), its old sign filled with stone of the same button and its broad colour the original's;
 the stone of 506 to 509 is the accepted slab of art 568 (`small-sheets/plate-schem-slab.png`) with the original's own light and dark patches; no rivets, the original has none.
+The button beside them (501, 502) keeps the pack's frame, sign and rivets; only its stone takes the original's colour, so the three buttons are one stone.
 
 No original or derived pixel is in git. Same inputs give the same bytes.
 """
@@ -70,6 +71,11 @@ BUTTONS = (
     Button("follow_scroll_dwn", "508-Follow_Scroll_dwn", (34, 13), (120, 48), tuple(DOWN), {"": 0, "_pressed": 1}, DOWN_SHADE),
     Button("follow_scroll_dwn_off", "509-Follow_Scroll_dwn_OFF", (34, 13), (120, 48), tuple(DOWN), {"": 0}, DOWN_SHADE),
 )
+
+# The follower panel's show and hide button beside the scroll arrows: the pack's frame with its own sign (its cells are the original's) and rivets; only the stone takes the original's broad colour.
+KEPT = (Button("followerarrow_dwn", "501-FollowerArrow_DWN", (67, 13), (240, 48), ((25.5, 2.0), (39.5, 2.0), (39.5, 4.0), (32.5, 11.0)), {"": 0}, screen="interface/followers/buttons"),
+        Button("followerarrow_up", "502-FollowerArrow_UP", (67, 13), (240, 48), ((32.5, 2.6), (39.5, 9.5), (39.5, 11.0), (25.5, 11.0), (25.5, 9.5)), {"": 0}, screen="interface/followers/buttons"))
+RIVETS = ((6.0, 6.8, 3.6), (59.2, 6.6, 3.6))     # units: middle and reach of each rivet with its shadow
 
 
 def grid(units, size, samples: int = SAMPLES):
@@ -236,6 +242,22 @@ def pressed_tone(stone: np.ndarray, arts: dict, b: Button, size) -> np.ndarray:
     return toned(framed_pack(stone, b.units, size), art, clear_of(b, 1), size, b.units, TONE)
 
 
+def kept_frame(image: np.ndarray, art: np.ndarray, b: Button, size) -> np.ndarray:
+    """501 and 502: the pack's frame, its stone in the original's broad colour; the sign and the rivets as they are."""
+    def away(units_size):
+        xx, yy = grid(b.units, units_size, 1)
+        held = inside(b.shape, xx, yy)
+        for x, y, reach in RIVETS:
+            held |= np.hypot(xx - x, yy - y) < reach
+        return held
+    cells = ndi.binary_dilation(away(b.units), np.ones((3, 3), bool))
+    cells[0], cells[-1], cells[:, 0], cells[:, -1] = True, True, True, True
+    grey = image.mean(-1, keepdims=True) * np.ones(3)
+    stone = toned(grey, art, cells, size, b.units, 1.6)
+    share = ndi.gaussian_filter(away(size).astype(float), 0.35 * size[0] / b.units[0])[..., None]
+    return stone * (1 - share) + image * share
+
+
 def slab_stone(slab: np.ndarray, art: np.ndarray, b: Button, size, *, pressed: bool) -> np.ndarray:
     """506 to 509: the slab with the original's patches, a lit edge at the top and the left and the dark side at the right and the bottom; pressed the dark side is at the top and the left too."""
     units = b.units
@@ -290,6 +312,10 @@ def compose(local_root: Path, pack: Path, scale: str = "master") -> dict:
                 ground = slab_stone(slab, art, b, size, pressed=state == "_pressed")
                 image = sunk(ground, art, b, size, shadow=0.8, lip=1.0)
             out[f"plate.{b.name}{state}"] = np.clip(np.rint(image), 0, 255).astype(np.uint8)
+    for b in KEPT:
+        size = b.master if scale == "master" else (b.units[0] * 4, b.units[1] * 4)
+        frame = np.asarray(Image.open(pack / b.screen / f"{b.name}-f000.png").convert("RGB").resize(size, Image.LANCZOS)).astype(float)
+        out[f"plate.{b.name}"] = np.clip(np.rint(kept_frame(frame, art_frame(census, b, 0), b, size)), 0, 255).astype(np.uint8)
     return out
 
 

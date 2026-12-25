@@ -169,7 +169,7 @@ def button_named(name: str) -> Small:
 
 
 # ARC-UI-3356: `stone_sign.py` makes the kit's plates of these; here only their empty glyph layers are the kit's, the plates are the older look, written only outside masters/
-SIGNED = ("spelltech_add", "spelltech_minus", "follow_scroll_up", "follow_scroll_up_off", "follow_scroll_dwn", "follow_scroll_dwn_off")
+SIGNED = ("spelltech_add", "spelltech_minus", "follow_scroll_up", "follow_scroll_up_off", "follow_scroll_dwn", "follow_scroll_dwn_off", "followerarrow_dwn", "followerarrow_up")
 
 
 def kit_owned(parts: dict[str, Image]) -> dict[str, Image]:
