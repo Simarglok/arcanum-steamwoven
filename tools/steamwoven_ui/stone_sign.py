@@ -206,6 +206,7 @@ def bare_stones(add: np.ndarray, minus: np.ndarray, size) -> dict:
 
 PANEL = (4.6, 4.6, 27.2, 27.2)                   # units: the sunk field of 647 and 648
 GRAIN = 1.35                                     # the slab's fine relief is this much stronger: its own light and dark patches are taken out for the original's
+WIDE_GRAIN = 1.6                                 # 501 and 502 read the slab at a smaller scale, which softens it
 TONE = 2.4                                       # units: how broad the original's colour is laid on a stone
 
 
@@ -285,9 +286,10 @@ def slab_stone(slab: np.ndarray, art: np.ndarray, b: Button, size, *, pressed: b
         ux, uy = grid(units, units, 1)
         for x, y in RIVETS:
             away |= np.hypot(ux - x, uy - y) < RIVET + 1.4
-    away[0], away[-1], away[:, 0], away[:, -1] = True, True, True, True
+    away[0], away[:, 0], away[:, -1] = True, True, True
+    away[-1] |= not b.rivets                      # the wide button's stone goes on to its lower edge in the original; only its right side is black
     soft = blurred(stone, 0.8 * size[0] / units[0])
-    stone = np.clip(toned(np.clip(soft + (stone - soft) * GRAIN, 1, 255), art, away, size, units, 1.1), 0, 255)
+    stone = np.clip(toned(np.clip(soft + (stone - soft) * (WIDE_GRAIN if b.rivets else GRAIN), 1, 255), art, away, size, units, 1.1), 0, 255)
     xx, yy = grid(units, size, 1)
     left, top, right, bottom = xx, yy, units[0] - xx, units[1] - yy
     # the lit edge: the original's own colours along it, the slab's grain in it, its inner side soft
@@ -301,7 +303,9 @@ def slab_stone(slab: np.ndarray, art: np.ndarray, b: Button, size, *, pressed: b
         edge = np.where(top < left, np.clip((1.05 - top) / 0.45, 0, 1), np.clip((1.05 - left) / 0.45, 0, 1))
         colour = np.where((top < left)[..., None], top_light, left_light)
         stone = stone * (1 - edge[..., None]) + np.clip(colour * grain[..., None], 0, 235) * edge[..., None]
-    side = np.maximum(np.clip((1.3 - right) / 0.6, 0, 1), np.clip((1.3 - bottom) / 0.6, 0, 1))
+    side = np.clip((1.3 - right) / 0.6, 0, 1)
+    if not b.rivets:
+        side = np.maximum(side, np.clip((1.3 - bottom) / 0.6, 0, 1))
     return stone * (1 - side[..., None]) + 2.0 * side[..., None]
 
 

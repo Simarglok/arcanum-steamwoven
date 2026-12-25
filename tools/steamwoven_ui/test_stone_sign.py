@@ -93,6 +93,12 @@ class StoneTests(unittest.TestCase):
 
 
 class PanelTests(unittest.TestCase):
+    def test_the_wide_button_is_stone_down_to_its_lower_edge_and_dark_only_at_the_right(self):
+        b = next(b for b in ss.BUTTONS if b.name == "followerarrow_dwn")
+        made = ss.slab_stone(np.full((1254, 1254, 3), 90.0), art_of(b), b, b.master, pressed=False)
+        self.assertGreater(made[47, 20:200].mean(), 0.8 * made[24, 20:60].mean())
+        self.assertLess(made[20, 238].mean(), 10)
+
     def test_a_button_wider_than_the_slab_takes_two_pieces_joined_in_the_middle(self):
         slab = np.full((1254, 1254, 3), 90.0)
         slab[500:] = 150.0
