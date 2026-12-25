@@ -125,7 +125,7 @@ public partial class ViewerToolsApp
                 }
                 return true;
             });
-            GD.Print(Name + $"PASS {_readyMapName} proto={npc.Row.PrototypeNumber} tile={tile.X},{tile.Y} spread={best}");
+            GD.Print("ARC-RENDER-5680 native-smoke walked-light PASS " + $"{_readyMapName} proto={npc.Row.PrototypeNumber} tile={tile.X},{tile.Y} spread={best}");
         }
         finally
         {
