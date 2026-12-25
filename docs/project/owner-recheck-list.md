@@ -2159,3 +2159,12 @@ The Dark Helm (prototype 8224) lowers alignment while it is worn: by 5 on the ch
 | 1 | Note the alignment on the character sheet, put the Dark Helm on and open the sheet again. | The number is lower by 5, 10, 15 or 20. | open |
 | 2 | With the Steamwoven rules, take the helmet off and look again (with the Original rules it stays lowered, the original's bug). | The number from before is back. | open |
 | 3 | Give the helmet to a companion that puts it on and open its sheet. | Its alignment is lower by 5, 10, 15 or 20 while it wears the helmet. | open |
+
+## ARC-UI-4287 — Back and Next stand in the middle of their rings (2026-12-25)
+
+With HD on, the round Back and Next buttons of the creation screens are drawn in the middle of their brass rings (issue #4287). The move is at most half a pixel of the screen, so it is hard to see.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Start a new game up to the skills screen and look at the round Back and Next buttons at the bottom. | The dark gap at the left and the right of the Back dome is the same. The gap of Next is narrower at the left: that is its picture, issue #4481. | open |
+| 2 | Point at each button, then hold it down. | The button lights up and darkens in its ring and its shadow stays with it. | open |

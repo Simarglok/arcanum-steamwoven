@@ -5,7 +5,8 @@
 `CAPTURES` is the folder the kit smoke wrote with `ARC_STEAMWOVEN_CENTRING` (one JSON file per window and size: the kit parts drawn over the kit, and the original arts drawn with no kit, rectangles in viewport pixels).
 `BAKED` is the folder that run's `ARC_STEAMWOVEN_KIT` named (`x1`, `x1-2`, ...). Nothing in either is changed and no picture is written. Exit 0 = pass, 1 = a part failed, 2 = an input could not be used.
 
-The socketed parts, their centres and the limit are `socket_check`'s (#4214); the shift of a socket dome is the run time's own (`AreaKitRoundParts.SocketShift`), carried in the capture. There is no table here.
+The socketed parts, their centres and the limit are `socket_check`'s (#4214); the shift of a socket dome is the run time's own (`AreaKitRoundParts.SocketShift`), carried in the capture.
+For the round buttons of a two-strip screen (321, 323, 757, 758) it includes the move onto the drawn ring or body (`SteamwovenKitSeat`, #4287), so a wrong move is not seen here: `round_centres.py` (SWI-VER-13) judges it. There is no table here.
 
 For one drawn part and state:
 
