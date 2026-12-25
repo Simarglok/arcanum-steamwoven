@@ -245,6 +245,8 @@ public sealed partial class GameSessionOwner
         // Session limits, not part of the original's order: checked before the script runs, so a refusal of one repeats no script effects.
         // ARC-WORLD-5733: an NPC's item with no row of this map's seed gets a ground record of the session's (as a throw's); one that cannot have it stays with the NPC.
         if (!hero && !QueryNpcItemCanLie(side.Life.Entity!, item.Entity)) { Skip(SessionCriticalStepOutcome.ItemCannotLie); return side; }
+        // Scripts of a row nobody reads are refused, never skipped, and before the drop script and the unwear executor ran anything.
+        if (!hero && !item.NoDrop && NpcDropRowUnread(side.Life.Entity!, item.Entity, held!)) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
         if (script && hero && _equipment.Worn[slot].ItemSpells) { Skip(SessionCriticalStepOutcome.ItemSpellsUnsupported); return side; }
         if (script)
         {
@@ -309,7 +311,7 @@ public sealed partial class GameSessionOwner
             // ARC-SCRIPT-4451 (ledger IAT31): the item leaves the NPC first (it lies on the chosen cell) and the scripts run at their lines after it.
             var npcContext = NpcDropContext(side.Life.Entity!, facts);
             // ARC-SCRIPT-4611: whatever map is shown; an item with such a script and no host context is not ready.
-            if ((npcContext is null || RowUnread(item.Entity, map, npcContext.Host)) && (facts.HasScript(SessionScriptPoint.WieldOff) || facts.HasScript(SessionScriptPoint.RemoveItem))) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
+            if (npcContext is null && (facts.HasScript(SessionScriptPoint.WieldOff) || facts.HasScript(SessionScriptPoint.RemoveItem))) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
             if (npcContext is not null)
             {
                 var lineScripts = npcContext;
@@ -425,11 +427,23 @@ public sealed partial class GameSessionOwner
     private SessionItemFacts? NpcDropFacts(string npc, string item)
     {
         if (Gone(item)) return null;
-        if (NpcItemSeed(npc, item) is { } listed) return listed.Facts;
-        ISessionItemScriptHost? host;
-        try { host = NpcWearerScripts?.Invoke(npc)?.Host; }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { host = null; }
-        return NpcThrownFacts(npc, item, host);
+        return NpcItemSeed(npc, item) is { } listed ? listed.Facts : NpcThrownFacts(npc, item, NpcWearerHost(npc));
+    }
+
+    private ISessionItemScriptHost? NpcWearerHost(string npc)
+    {
+        try { return NpcWearerScripts?.Invoke(npc)?.Host; }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { return null; }
+    }
+
+    // ARC-WORLD-5733: whether the drop of an NPC's item would need scripts (drop 5, wield off 25, remove item 28) of another map's row that the wearer context's host does not read, or the item came from a map whose seed is not attached and nobody reads its row, so
+    // its scripts are unknown.
+    private bool NpcDropRowUnread(string npc, string item, SessionItemFacts facts)
+    {
+        if (NpcItemSeed(npc, item) is not null) return false;
+        var host = NpcWearerHost(npc);
+        if (_inventory.NpcOf(item) is not null && _inventory.Hero.GivenOf(item)?.Origin is { } origin && !_inventory.Seeds.ContainsKey(origin)) return !ReadsCarriedRow(item, host);
+        return (facts.HasScript(SessionScriptPoint.Drop) || facts.HasScript(SessionScriptPoint.WieldOff) || facts.HasScript(SessionScriptPoint.RemoveItem)) && RowUnread(item, _actor.Map, host);
     }
 
     // The map whose seed row an NPC's item is: this map's, the one a handed-over item came from, else the one that lists the NPC; an item the session made has none (this map).

@@ -54,10 +54,10 @@ public sealed class CarriedCompanionItems5733Tests
         return restored;
     }
 
-    private static NpcThrowScriptTests.Host Hosted(GameSessionOwner owner, bool readsHomeRow = true)
+    private static NpcThrowScriptTests.Host Hosted(GameSessionOwner owner, bool readsHomeRow = true, params int[] points)
     {
         var host = new NpcThrowScriptTests.Host(owner);
-        if (readsHomeRow) host.Carried[Sword] = [SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem];
+        if (readsHomeRow) host.Carried[Sword] = points.Length > 0 ? points : [SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem];
         host.Programs[WieldOffScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
         host.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 7)), C(ScrCatalogue.Action.ReturnRunDefault));
         owner.NpcWearerScripts = npc => npc == Pal ? new(host, PalCombat().Target, new int[SessionCritterIndexedWrites.StatCount]) : null;
@@ -133,6 +133,7 @@ public sealed class CarriedCompanionItems5733Tests
     public void Its_drop_script_is_asked_with_the_home_map_s_row_and_may_refuse()
     {
         using var owner = Owner(null, SessionScriptPoint.Drop);
+        Hosted(owner, true, SessionScriptPoint.Drop);
         SessionDropScriptRequest? asked = null;
         owner.DropScript = request => { asked = request; return SessionDropScriptAnswer.SkipDefault; };
         Assert.AreEqual(SessionCriticalStepOutcome.Refused, Drop(owner));
@@ -141,6 +142,61 @@ public sealed class CarriedCompanionItems5733Tests
         owner.DropScript = _ => SessionDropScriptAnswer.RunDefault;
         Assert.AreEqual(SessionCriticalStepOutcome.Dropped, Drop(owner));
         Assert.AreEqual((false, 1), (Holds(owner, Pal), Places(owner)));
+    }
+
+    [TestMethod]
+    [DataRow(SessionScriptPoint.WieldOff)]
+    [DataRow(SessionScriptPoint.RemoveItem)]
+    [DataRow(SessionScriptPoint.Drop)]
+    public void An_unread_home_row_refuses_the_drop_before_its_drop_script_is_asked(int point)
+    {
+        using var owner = Owner(null, [.. new[] { SessionScriptPoint.Drop, point }.Distinct()]);
+        Hosted(owner, readsHomeRow: false);
+        owner.DropScript = _ => throw new AssertFailedException("nothing runs for a drop that is refused");
+        Assert.AreEqual(SessionCriticalStepOutcome.ScriptUnsupported, Drop(owner));
+        Assert.AreEqual((true, 1), (Holds(owner, Pal), Places(owner)));
+    }
+
+    [TestMethod]
+    public void The_destroy_of_the_companion_runs_25_then_28_and_lays_its_item_on_the_map_it_stands_on()
+    {
+        // The script destroy's walk takes out the invulnerable items only (0x4639E0).
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new([], [])).Failure);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Cave, new([new(Pal, SessionHolderKind.Npc, false, false, [], [Sword])],
+            [new(Sword, InventoryStateTests.Facts(SessionItemType.Weapon, SwordName, (int)EquipmentSlot.Weapon, 0, null, SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem) with { Invulnerable = true }, null)])).Failure);
+        var host = Hosted(owner);
+        var result = owner.DestroyMapNpc(owner.Version, Cave, Pal, PalCell, scripts: host, dropMap: Exterior);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
+        CollectionAssert.AreEqual(OffThenRemove, Slots(host));
+        Assert.AreEqual((1, (CellCoord?)PalCell, (CellCoord?)null), (Places(owner), Lies(owner, Exterior), Lies(owner, Cave)));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_made_item_and_one_of_a_map_not_attached_drop_or_are_refused(bool unattached)
+    {
+        using var owner = Owner();
+        string item;
+        if (unattached)
+        {
+            Done(owner.GiveItemToPc(owner.Version, Pal, SwordName, Accept));
+            Done(owner.GiveItemToNpc(owner.Version, Other, Sword, Accept));
+            item = Sword;
+        }
+        else
+        {
+            var made = owner.AddItemToNpc(owner.Version, Other, InventoryStateTests.Facts(SessionItemType.Weapon, SwordName).Kind, Accept);
+            Done(made);
+            item = made.Item!;
+        }
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        Assert.AreEqual(GameSessionFailure.None, restored.AttachMapInventory(Exterior, new([new(Other, SessionHolderKind.Npc, false, false, [], [])], [])).Failure);
+        var worn = new Dictionary<EquipmentSlot, SessionWearItem> { [EquipmentSlot.Weapon] = new(item, new(1000, 0, 0, false)) };
+        var outcome = restored.SpellWeaponDrop(NpcThrowStateTests.Combat(Other).Target, worn, PalCell, null, out _).Single().Outcome;
+        Assert.AreEqual(unattached ? SessionCriticalStepOutcome.ScriptUnsupported : SessionCriticalStepOutcome.Dropped, outcome, "the scripts of a row nobody reads are not skipped");
+        Assert.AreEqual((unattached, unattached ? 0 : 1), (Holds(restored, Other, item), restored.QueryPlacedItems().Count(placed => placed.Entity == item && placed.Cell == PalCell)));
     }
 
     // The hero's three kit items fill the ground store's bound.
