@@ -3,7 +3,7 @@ import numpy as np, reading_picture as rp, plank as pk
 from pathlib import Path
 from PIL import Image, ImageFont
 from scipy import ndimage as ndi
-W,HD=sys.argv[1:3]; KIND=sys.argv[3] if len(sys.argv)>3 else ''; L=rp.LUMA; S=2406/668; OUT=(1440,2406)
+W,HD=sys.argv[1:3]; KIND=sys.argv[3] if len(sys.argv)>3 else ''; TONE=True; L=rp.LUMA; S=2406/668; OUT=(1440,2406)
 rgb=lambda p:np.asarray(Image.open(p).convert('RGB'),float)
 o=rgb(W+'/in/626.png'); p4=rgb(HD+'/world-map/panels/tarantmap-f000.png'); pic=rp.PICTURES['sheet.tarantmap']
 face=ImageFont.truetype(str(Path(W).parents[1]/rp.FACE[0]),160)
@@ -88,7 +88,7 @@ ys_=np.arange(OUT[0])/S; ue=np.interp(ys_,*UE.T)+np.where(np.interp(ys_,*UE.T)>5
 band=((vv>42)&(vv<374)); main=np.clip((me[:,None]-uu)*S+.5,0,1); under=np.clip((ue[:,None]-uu)*S+.5,0,1)*(uu>580)*np.clip((vv-55)/2,0,1)
 cover=np.where(band,cover*main,cover); FIX=((291.5,302.5,29.4,40),(413.5,419.6,29.0,39))
 for a_,b_,c_,d_ in FIX: cover=np.maximum(cover,((uu>a_)&(uu<b_))*np.clip((vv-c_-.35*np.sin(uu*1.9)-.2*np.sin(uu*4.3))*S+.5,0,1)*(vv<d_))
-r9=np.random.default_rng(9); w9=lambda k:(lambda q:q/q.std())(ndi.gaussian_filter1d(r9.normal(size=OUT[1]),k)); lowb=np.interp(uu[0],(366,374,383,392,402,412),(371.2,370.8,370.6,370.8,371.0,371.4))+0*wob(OUT[1],(.10,),2.2)+.22*w9(22)+.12*w9(6)+.06*w9(2); HB=np.clip(np.minimum(uu-366,412-uu)/2,0,1)*(vv>360); cover=cover*(1-HB)+np.clip((lowb[None]-vv)*S+.5,0,1)*HB; under=under*band*(1-cover)*~((vv>195)&(vv<224)&(uu<585.2)); cover_main=cover.copy(); cover=np.clip(cover+under,0,1)
+r9=np.random.default_rng(9); w9=lambda k:(lambda q:q/q.std())(ndi.gaussian_filter1d(r9.normal(size=OUT[1]),k)); lowb=np.interp(uu[0],(366,374,383,392,402,412),(371.2,370.8,370.6,370.8,371.0,371.4))+0*wob(OUT[1],(.10,),2.2)+.30*w9(26)+.24*w9(8)+.17*w9(2.6)+.10*w9(1); HB=np.clip(np.minimum(uu-366,412-uu)/2,0,1)*(vv>360); cover=cover*(1-HB)+np.clip((lowb[None]-vv)*S+.5,0,1)*HB; under=under*band*(1-cover)*~((vv>195)&(vv<224)&(uu<585.2)); cover_main=cover.copy(); cover=np.clip(cover+under,0,1)
 cu=rp.resized(cover,(668,400),Image.BOX)>.5
 f=lambda z,ax:(z.argmax(ax),z.shape[ax]-1-np.flip(z,ax).argmax(ax))
 for n,ax,s in (('top/bottom',0,slice(90,575)),('left/right',1,slice(40,360))):
@@ -165,7 +165,9 @@ if KIND:
         for b_ in(0,1):
             for c_ in(0,1):
                 here=(low==a_)&(right==b_)&(sea==bool(c_))&(cover>.3); w1=g(here.astype(float)[::3,::3],15)+1e-4*g(here.astype(float)[::3,::3],50)+1e-9; SL=np.dstack([ndi.zoom((g((calm[...,c]*here)[::3,::3],15)+1e-4*g((calm[...,c]*here)[::3,::3],50))/w1,3,order=1)[:OUT[0],:OUT[1]] for c in range(3)])
-                gr_=np.abs(calm[...,1]/np.maximum(calm[...,0],1)-SL[...,1]/np.maximum(SL[...,0],1)); bl_=np.abs(calm[...,2]/np.maximum(calm[...,0],1)-SL[...,2]/np.maximum(SL[...,0],1)); kk=np.clip((np.maximum(gr_*1.6,bl_)-.045)/.05,0,1); kk=.28+.72*g(kk,5); calm=np.where(here[...,None],SL+(calm-SL)*kk[...,None],calm)
+                gr_=np.abs(calm[...,1]/np.maximum(calm[...,0],1)-SL[...,1]/np.maximum(SL[...,0],1)); bl_=np.abs(calm[...,2]/np.maximum(calm[...,0],1)-SL[...,2]/np.maximum(SL[...,0],1)); kk=np.clip((np.maximum(gr_*1.6,bl_)-.045)/.05,0,1); kk=np.ones(OUT) if TONE else .28+.72*g(kk,5); calm=np.where(here[...,None],SL+(calm-SL)*kk[...,None],calm)
+    if TONE:                # the sheet's uneven tone is the sample's; its patches end as stains in paper do, along a broken line
+        r7=np.random.default_rng(7); n7=lambda k:(lambda q_:q_/q_.std())(g(r7.normal(size=OUT),k)); wx,wy=[1.3*n7(1.6)+2.6*n7(5)+4*n7(14) for _ in(0,1)]; bent=np.dstack([ndi.map_coordinates(calm[...,c],[yy+wy,xx+wx],order=1,mode='nearest') for c in range(3)]); same=ndi.map_coordinates((sea+2*low+4*right).astype(float),[yy+wy,xx+wx],order=0,mode='nearest')==(sea+2*low+4*right); w7=g(ndi.binary_erosion(same&(cover>.9),iterations=5).astype(float),1.5)[...,None]*np.clip((far1/S-1)/2,0,1)[...,None]; calm=calm*(1-w7)+bent*w7
     calm=eased(calm); sm_=g(sea.astype(float),1.2)
     for (a_,b_,c_,d_),t_ in (((309,321,171,226),(135,129,96)),((106,121,262,318),(146,137,96))):      # the green along the shore where the ink hides it from the average
         w_=((uu>a_)&(uu<b_)&(vv>c_)&(vv<d_)).astype(float); w_=g(w_,9)*np.clip((8.5-far1/S)/6,0,1)*g(land0.astype(float),1); w_=w_[...,None]*.85; calm=calm*(1-w_)+np.array(t_)*1.02*w_
@@ -183,7 +185,7 @@ if KIND:
                 for _ in range(8): pts.append((x,y)); x+=l_/8*np.cos(t); y+=l_/8*np.sin(t); t+=c_*l_/8
                 d.line(pts,fill=int(rng.uniform(90,255)),width=1 if rng.random()<.75 else 2)
             return np.asarray(im.resize((OUT[1],OUT[0]),Image.BOX),float)/255
-        grain=.085*fibres(9000,1)-.105*fibres(9000,1)+.014*nz_(.55)+.010*nz_(3.2)+.007*nz_(9)
+        grain=.050*fibres(8000,1)-.050*fibres(8000,1)+.0105*nz_(.55)+.003*nz_(3.2)
     spots=np.zeros(OUT)
     for _ in range(150):
         cx,cy,rr,a_=rng.uniform(76,592),rng.uniform(22,372),rng.uniform(.22,.75),rng.uniform(.05,.22); b=np.s_[max(int((cy-3)*S),0):int((cy+3)*S),max(int((cx-3)*S),0):int((cx+3)*S)]; spots[b]=np.maximum(spots[b],a_*np.exp(-(((uu[b]-cx)**2+(vv[b]-cy)**2)/rr**2)**1.5))
@@ -256,7 +258,8 @@ for (cx,cy),(wx,wy) in zip(CACTI,((1547,486),(1658,455),(1753,440),(1710,492),(1
 bare=new.copy(); printed(505.5,283,1693.8,1438.6,26,19.5,1.0,lambda X,Y:g((((X>-19)&(X<24))&((Y<15)|((np.abs(X+.5)<4)&(Y<18.6)))).astype(float),1.))      # the figure on the title frame
 r_=(new@L)/np.maximum(bare@L,1); r_=r_*(1-np.clip((r_-.80)/.1,0,1))+np.clip((r_-.80)/.1,0,1); new=bare*np.maximum(r_,.05)[...,None]**np.array([.80,1.08,1.6])
 hx,hy=(382,385.5,388,390,392.5,394.5,396.5,399,401.5,404),(372,370,368.6,367,366.1,366.2,367.2,368.6,370,372); r8=np.random.default_rng(8); w8=lambda k:(lambda q:q/q.std())(ndi.gaussian_filter1d(r8.normal(size=OUT[1]),k)); top=np.interp(uu[0],hx,hy)+.12*w8(3)+.10*w8(8); hm=np.clip((vv-top[None])*S*.8+.5,0,1)*(uu>382)*(uu<404)*(vv>360); hl_=np.clip(1-(vv-top[None])/1.6,0,1)*np.clip((391-uu)/5,0,1); hm=(hm*(.90-.35*hl_)*np.clip(1+.10*ns_(1.1),0,1.1))[...,None]; new=new*(1-hm)+np.array((38,25,14))*hm      # the hill the paper's edge cuts
-sm_b=g(((uu>349)&(uu<390)&(vv>281)&(vv<310)).astype(float),5)[...,None]; sm_t=np.dstack([g(tone[...,c],1) for c in range(3)]); new=new*(1-sm_b)+sm_t*np.clip(new/np.maximum(sm_t,1),.02,1.1)**(1.9)*sm_b
+r6=np.random.default_rng(6); n6=lambda *k:(lambda q:q/q.std())(g(r6.normal(size=OUT),k if len(k)>1 else k[0])); up_=lowb[None]-vv; deep=.95+.45*n6(3)+.35*n6(1.6,.7); fr=np.clip((deep-up_)*1.6,0,1)*np.clip(np.minimum(uu-368,411-uu)/3,0,1)*(up_>-1); fr=(fr*np.clip(.72+.22*n6(1.4,.6),0,1))[...,None]; fc=np.array((216,192,146))*(1+.10*n6(1.5,.6)[...,None])*(.72+.28*np.clip(up_/.55,0,1))[...,None]; new=new*(1-fr)+fc*fr      # the torn fringe under it, as on the edge beside
+sm_b=g(((uu>349)&(uu<390)&(vv>281)&(vv<310)).astype(float),5)[...,None]; sm_t=np.dstack([g(tone[...,c],1) for c in range(3)]); r5=np.clip(new/np.maximum(sm_t,1),.02,1.1); new=new*(1-sm_b)+sm_t*r5*np.clip(r5/.86,0,1)**.9*sm_b
 for a_,b_,c_,d_ in ((576.2,157.3,579.2,159.1),(580.2,157.6,583.6,159.1),(569.4,143,570.3,170),(575.9,161,577,171)): e9=g(((uu>a_)&(uu<c_)&(vv>b_)&(vv<d_)).astype(float),.8)[...,None]; new=new*(1-e9)+tone*(1+.02*ns_(.8)[...,None])*e9
 ck('after compass')
 t_=np.clip((7-np.hypot((uu-320.3)*1.3,vv-223.5))/2,0,1)*np.clip(((new[...,1]/np.maximum(new[...,0],1))-.93)/.05,0,1); new=new*(1-t_[...,None])+(new@L)[...,None]*np.array([1.09,.99,.79])*t_[...,None]

@@ -73,7 +73,8 @@ if KEY=='566':              # hairlines away from the real creases go softer; th
     a_=(np.clip(np.minimum(uu-551.3,563-uu)*S+.5,0,1)*np.clip((.75-np.abs(vv-323.3))*S+.5,0,1)*.6)[...,None]; new=new*(1-a_)+np.minimum(new,lp(o,6).mean((0,1))*0+np.array((92,84,66)))*a_
 if KEY=='788':
     rng=np.random.default_rng(788); nn=lambda sg:(lambda q_:q_/q_.std())(g(rng.normal(size=OUT),sg)); lum=new@L; low=np.dstack([g(new[...,c],3.5) for c in range(3)]); green=np.clip((g(new[...,1]-new[...,0],3)-8)/14,0,1); hi=np.clip((lum/np.maximum(low@L,1)-1.08)/.10,0,1)*green; new=new*(1-hi[...,None]*.8)+low*hi[...,None]*.8
-    ed=np.minimum(np.minimum(vv,400-vv),668-uu); bl=np.clip((5.6-ed)/1.2,0,1)*(uu>14); src=np.roll(new/np.maximum(low,1),(int(8*S),0),(0,1)); src2=np.roll(new/np.maximum(low,1),(-int(8*S),-int(8*S)),(0,1)); tx=np.where((vv<200)[...,None],src,src2).clip(.75,1.3); new=new*(1-bl[...,None])+low*tx*bl[...,None]
+    ed=np.minimum(np.minimum(vv,400-vv),668-uu); bl=np.clip((5.6-ed)/1.2,0,1)*(uu>14); tx_=new/np.maximum(low,1); v2=np.where(vv<200,11.6-vv,5.8+(400-vv)).clip(5.8,11.5); u2=np.where(uu>662,2*662-uu,uu); side=(vv>5.6)&(vv<394.4); iy=np.where(side,vv,v2)*S-.5; tx=np.dstack([ndi.map_coordinates(tx_[...,c],[iy,u2*S-.5],order=1) for c in range(3)]).clip(.72,1.35)
+    big=np.dstack([ndi.map_coordinates(o[...,c],[vv-.5,uu-.5],order=3,mode='nearest') for c in range(3)]); big=np.dstack([g(big[...,c],1.0) for c in range(3)]); big=(big+.45*(big-np.dstack([g(big[...,c],2.4) for c in range(3)]))).clip(0,255); new=new*(1-bl[...,None])+big*(1+.8*(tx-1))*bl[...,None]
 if KEY in('763','806'):      # cut from the original's world map: its ink on paper A
     rng=np.random.default_rng(int(KEY)); nz_=lambda sg:(lambda q_:q_/q_.std())(g(rng.normal(size=OUT),sg))
     O_=o@L; dk=ndi.binary_dilation(g(O_,.6)<ndi.percentile_filter(g(O_,.6),70,size=15)-26,iterations=1); mp=m*(~dk)
