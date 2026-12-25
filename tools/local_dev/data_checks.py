@@ -382,6 +382,8 @@ def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], Non
                 broken = f"its test process ended with exit {ended}, its results say {expected}"
             if broken:
                 findings.append(f"part {number} ({job.project}, {len(job.classes)} classes) is not complete: {broken}")
+                if number <= len(quests):
+                    took[number - 1] = None  # a cut-off part's seconds would give wrong rows
     finally:
         shutil.rmtree(out, ignore_errors=True)
     if not results:

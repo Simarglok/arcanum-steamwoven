@@ -189,6 +189,7 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(code, data_checks.PASS, "the balance is no verdict: " + text)
         self.assertRegex(text, r"UNBALANCED: .*update SECONDS in data_checks.py.*DialogWalkRealDataTests 6")
         self.assertNotIn("the parts took", self.go(area=True)[1])
+        self.assertNotIn("the parts took", self.go(ran=(5, 168, 153), error="aborted")[1], "a cut-off part gives no rows")
 
     def test_no_installed_game_is_not_a_pass_and_starts_nothing(self) -> None:
         code, text = self.go(game=False)
