@@ -191,6 +191,15 @@ class WaitTests(unittest.TestCase):
         self.assertIn("Failed A_rule [5 ms]", text)
         self.assertNotIn("noise", text)
 
+    def test_a_red_answer_of_an_older_attempt_reads_no_log_of_the_newest(self) -> None:
+        hub = Hub()
+        hub.runs, hub.other = [hub.a_run(7, run_attempt=2)], {(7, 1): [job("dotnet", 1, "failure"), *hub.jobs[1:]]}
+        for newest in ([], [job("dotnet", 1, "cancelled")]):
+            hub.jobs[:] = [*newest, job("dotnet-viewer", 2), job("docs", 3)]
+            code, text, _ = self.go(hub)
+            self.assertEqual(code, 1)
+            self.assertIn("red  root-tests   GitHub run 7, job dotnet: failed at Test", text)
+
     def test_the_wait_has_an_end(self) -> None:
         hub = Hub()
         hub.runs = []

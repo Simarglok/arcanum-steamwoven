@@ -199,7 +199,7 @@ def wait(sha: str, call: Call = github_compare.call, say: Callable[[str], None] 
     for check in JOBS:
         try:
             answer = judge_all(attempts(sha, call), check, projects(check), call)
-            lines = [line.strip()[:200] for line in log_text(run, check, call).splitlines() if FAILURE.search(line)] if answer.state == RED else []
+            lines = [line.strip()[:200] for line in log_text(run, check, call).splitlines() if FAILURE.search(line)] if judge(run, check, projects(check), call).state == RED else []
         except ValueError as error:
             answer, lines = Answer(NONE, f"GitHub did not answer: {error}"), []
         good = good and answer.state == OK
