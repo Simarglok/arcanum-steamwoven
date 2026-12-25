@@ -93,6 +93,20 @@ class StripTests(unittest.TestCase):
             ts.edge_line(tuple((y, x + 6 * (i % 2)) for i, (y, x) in enumerate(ts.LEFT_EDGE)), ts.TIPS["left"], True)
 
 
+class LayerScaleTests(unittest.TestCase):
+    def test_a_layer_drawn_at_its_own_scale_falls_on_the_board(self) -> None:
+        """The viewer lays a hardware layer at 3.6 px a unit and the board at 150 / 41: a mark of the strip stands at one unit in both."""
+        picture = np.zeros((ts.SIZE[1], 4, 4))
+        picture[..., 3] = 1
+        picture[round(ts.FOOT * ts.KY):, :, 0] = 100          # the foot's edge, 39 units down
+        laid = ts.at_layer_scale(picture)
+        edge = np.interp(50, laid[:, 0, 0], (np.arange(ts.SIZE[1]) + 0.5) / ts.PLATE_KY)
+        self.assertAlmostEqual(round(ts.FOOT * ts.KY) / ts.KY, edge, delta=0.05)
+        rows = (np.arange(ts.SIZE[1]) + 0.5) / ts.PLATE_KY
+        self.assertTrue((laid[rows > ts.UNITS[1] + 0.2, :, 3] == 0).all())
+        self.assertTrue((laid[rows < ts.UNITS[1] - 0.2, :, 3] == 1).all())
+
+
 class ManifestTests(unittest.TestCase):
     def test_the_manifest_names_this_rule_for_every_part_it_writes(self) -> None:
         self.assertEqual(13, len(build_kit.TOP_STRIP_PARTS))

@@ -12,6 +12,7 @@ ONE plane, so no edge between them can show:
 - the two curves: a line fitted to the original's stairs; its black line, its steel bevel and its shadow on the wood are read along that line and drawn along it;
 - iron: the original's figure and specks the same way, with the grain of the iron plate of before (a kept copy, pinned by hash); where a part of the strip lies (rivets, rings, hourglass,
   counter, clock, slot frames: other masters, #5835) the iron goes on under it;
+- where a curve ends (the shadow beside the left end, the start of the right bevel) the original's slow light is read from its own pixels;
 - foot: the original's last two rows, black under the iron and dark brown under the wood, with a sharp edge.
 
 The openings (alpha) are those of the board and plates there are, but for the five slots, where the board is whole. Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes, also when the masters read are its own.
@@ -35,6 +36,7 @@ UNITS = (800, 41)
 SIZE = (2880, 150)
 KX, KY = SIZE[0] / UNITS[0], SIZE[1] / UNITS[1]
 LUMA = np.array([0.299, 0.587, 0.114])
+LIP = 1.35                                            # a lip is one unit wide, so the drawing at a screen's size dims it: its light over the plank is raised by this
 SLOT_X, SLOT_Y, SLOT_STEP, SLOT = 281, 3, 50, 32      # units: AreaMaintainBarLayout
 RIM = 3                                               # units round a slot that belong to its shadow lines and lip
 FOOT = 39                                             # the first of the two dark rows
@@ -44,6 +46,7 @@ IRON = "archive/ARC-UI-3189/master/iron-grain-source.png"   # the right plate of
 IRON_SHA = "fbb2ae2b3b190296de6540b37b8923c1788b23b2816ced1336959115b8611416"
 STRETCH = 2.0
 PLATE_W = 948
+PLATE_KY = 3.6                                        # the viewer lays a hardware layer at 3.6 px a unit, the board's 150 px over 41 units (3.66)
 PLATE_X = {"left": 0, "right": 1938}
 OPENINGS = 740                                        # px from a plate's outer end that hold its openings
 # The iron's edge on the original's pixels (units): the first black pixel right of the left iron (its row's middle), the last one left of the right iron.
@@ -53,6 +56,7 @@ TIPS = {"left": (264.0, 3.4), "right": (531.0, 3.2)}  # the corner under the iro
 BAND = (-3.4, 4.6)                                    # units across a curve that are read along it (iron side, wood side)
 # Parts that lie on the iron (units: x0, y0, x1, y1): other masters draw them, the iron goes on under them.
 PARTS = ((0, 0, 151, 39), (154, 5, 183, 35), (186, 1, 219, 34), (235, 0, 244, 9), (217, 29, 227, 38.5), (552, 0, 562, 9), (569, 29, 579, 38.5), (576, 0, 600, 38.5), (601, 5, 630, 35), (643, 2, 780, 38))
+SLOW = ((265.4, 0, 276, 11, 0.7), (553, 12, 566, 23, 0.9))   # units: x0, y0, x1, y1 and the softness of the light read there
 
 BUTTONS, BUTTONS_DARK = (2.0, 0.0, 151.0, 38.0), (4.0, 3.0, 3.0)   # the black bed round the four window buttons' frames
 
@@ -179,6 +183,9 @@ def slot_light(opened: np.ndarray, plugged: np.ndarray, slot: int) -> tuple[np.n
     own = a / b / face
     for k in (*range(RIM - 1), *range(RIM + SLOT + 2, n)):                      # beyond the shadow line and the lip the plank is untouched
         side[k] = down[k] = own[k] = own[:, k] = 1
+    for lip in (side, down):
+        edge = lip[RIM + SLOT:RIM + SLOT + 2]
+        edge[:] = np.where(edge > 1, 1 + (edge - 1) * LIP, edge)
     left, top = round(x0 * KX), round(y0 * KY)
     w, h = round((x0 + n) * KX) - left, round((y0 + n) * KY) - top
     side_m, down_m = crisp(side, KX, w, left / KX - x0), crisp(down, KY, h, top / KY - y0)
@@ -335,6 +342,13 @@ def strip_plane(strip: np.ndarray, opened: np.ndarray, plugged: np.ndarray, wood
         plane[:low, left:right] = plane[:low, left:right] * (1 - near[..., None]) + whole * near[..., None]
         fits[name] = [round(float(v), 2) for v in (line[:, 0].min(), line[:, 0].max())]
 
+    # What the lines and the plank leave out where a curve ends (the shadow beside the left end, the slow start of the right bevel): the original's own slow light.
+    for x0, y0, x1, y1, soft in SLOW:
+        ratio = np.dstack([ndi.gaussian_filter(plugged[:FOOT, :, c], soft) / np.maximum(ndi.gaussian_filter(resized(plane, UNITS, Image.BOX)[:FOOT, :, c], soft), 2) for c in range(3)]).clip(0.4, 1.5)
+        ratio = resized(np.vstack((ratio, np.repeat(ratio[-1:], UNITS[1] - FOOT, axis=0))))
+        share = np.clip((ux - x0) / 1.2, 0, 1) * np.clip((x1 - ux) / 2.5, 0, 1) * np.clip((uy - y0) / 1.5 + (y0 <= 0), 0, 1) * np.clip((y1 - uy) / 2.5, 0, 1)
+        plane *= 1 + (ratio - 1) * share[..., None]
+
     # The foot: its own two rows, sharp above, black under the iron and the dark brown of the original under the wood.
     dark = [np.median(opened[y, 330:500, :3], axis=0) for y in (FOOT, FOOT + 1)]
     foot = np.array(dark)[np.clip(uy.astype(int) - FOOT, 0, 1)] * (1 - np.clip(0.5 - np.minimum(a, b) * KX, 0, 1))[..., None]
@@ -359,6 +373,17 @@ def rgba(path: Path, size: tuple[int, int]) -> np.ndarray:
     if image.size != size:
         raise StripError(f"{path.name} is {image.size}, {size} is needed")
     return np.asarray(image).astype(float)
+
+
+def at_layer_scale(picture: np.ndarray) -> np.ndarray:
+    """A cut of the strip at a hardware layer's vertical scale, so that it falls on the board under it; its last channel (the cover) ends with the strip."""
+    y = (np.arange(SIZE[1]) + 0.5) / PLATE_KY
+    at = np.clip(y * KY - 0.5, 0, SIZE[1] - 1)
+    low = np.floor(at).astype(int)
+    share = (at - low)[:, None, None]
+    out = picture[low] * (1 - share) + picture[np.minimum(low + 1, SIZE[1] - 1)] * share
+    out[..., -1] *= np.clip((UNITS[1] - y) * PLATE_KY + 0.5, 0, 1)[:, None]
+    return out
 
 
 def build(local_root: Path, masters: Path, out: Path) -> dict:
@@ -388,7 +413,8 @@ def build(local_root: Path, masters: Path, out: Path) -> dict:
         columns = np.clip(np.arange(x, x + PLATE_W), 0, SIZE[0] - 1)        # the right plate's box reaches a few px beyond the strip
         # The plate's own openings, and the new curve in place of its old outer edge.
         own = np.arange(PLATE_W) < OPENINGS if side == "left" else np.arange(PLATE_W) >= PLATE_W - OPENINGS
-        save(f"hardware.hud_plate_{side}", open_[:, columns], np.where(own[None], hole, 255) * cover[:, columns])
+        iron_ = at_layer_scale(np.dstack((open_[:, columns], cover[:, columns])))
+        save(f"hardware.hud_plate_{side}", iron_[..., :3], np.where(own[None], hole, 255) * iron_[..., 3])
     for i in range(5):
         for name, plane, corner, size in (("splslt", open_, (SLOT_X + SLOT_STEP * i, SLOT_Y), 114), ("sp_plugged", shut, (SLOT_X + SLOT_STEP * i - 1, SLOT_Y - 1), 126)):
             units = 32 if name == "splslt" else 35
