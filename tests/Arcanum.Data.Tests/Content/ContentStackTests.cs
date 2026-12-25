@@ -397,16 +397,18 @@ public sealed class ContentStackTests
             Assert.AreEqual("loose", Text(reset.Read(reset.Resolve("a/y.mes").Winner!)));
             Assert.AreEqual("one", Text(before.Read(before.Resolve("a/x.mes").Winner!)), "a handle in use survives the reset");
 
+            PrototypeCacheMount.Use(null);
+            using var remounted = Shared("Mod");
+            Assert.IsFalse(SameIndex(reset, remounted, "a/x.mes"), "mounting another prototype folder resets");
+
+            if (OperatingSystem.IsWindows())
+                Assert.Inconclusive("Everything above holds; Windows does not let an archive be rewritten while the shared index keeps it open. OpenShared_reads_an_archive_again_when_only_its_time_or_ignore_list_changed covers a changed archive there.");
             Dat("arcanum1.dat", ("a/x.mes", "changed"));
             using var changed = Shared("Mod");
-            Assert.IsFalse(SameIndex(reset, changed, "a/x.mes"), "an archive of another size is read again");
+            Assert.IsFalse(SameIndex(remounted, changed, "a/x.mes"), "an archive of another size is read again");
             Assert.AreEqual("changed", Text(changed.Read(changed.Resolve("a/x.mes").Winner!)));
             using var again = Shared("Mod");
             Assert.IsTrue(SameIndex(changed, again, "a/x.mes"));
-
-            PrototypeCacheMount.Use(null);
-            using var remounted = Shared("Mod");
-            Assert.IsFalse(SameIndex(changed, remounted, "a/x.mes"), "mounting another prototype folder resets");
         }
         finally { ContentStack.EnableSharing(false); }
         Assert.IsFalse(ContentStack.SharingEnabled);
