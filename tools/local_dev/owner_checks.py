@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The owner check list parser (ARC-DEV-2186, slice 1 of the owner QA epic #2185).
 
-One reader of ``docs/project/owner-recheck-list.md``: the ``./arcanum qa`` page, the status write-back, the Ctrl+B
+One reader of the owner's checks, which are the list ``docs/project/owner-recheck-list.md`` and one file per task,
+``ARC-TYPE-NNN.md``, in ``docs/project/owner-rechecks/`` (so two branches that each add a check never touch one file): the ``./arcanum qa`` page, the status write-back, the Ctrl+B
 report tag and the in-game overlay all take their steps from here, so a malformed row can never reach them. The format
 is written down in the rules of the list itself and in ``docs/workflow/owner-checks.md``; the short form is:
 
@@ -9,10 +10,10 @@ is written down in the rules of the list itself and in ``docs/workflow/owner-che
 * a step id is the section code, ``#`` and the row number: ``ARC-TYPE-NNN#k`` (the ``#`` cell holds ``k``);
 * a status is ``open``, ``same``, ``differs`` or ``cannot-test``, optionally followed by a note in ``(...)`` or ``[...]``.
 
-The parser is stdlib only and never writes: it reads a file path or ``git show REF:PATH``. Run it directly::
+The parser is stdlib only and never writes: it reads the files of a checkout or of a git ref. Run it directly::
 
-    python3 -B -m tools.local_dev.owner_checks                      # the list in this checkout: summary and problems
-    python3 -B -m tools.local_dev.owner_checks --ref origin/main    # the list as it is on that ref
+    python3 -B -m tools.local_dev.owner_checks                      # the checks in this checkout: summary and problems
+    python3 -B -m tools.local_dev.owner_checks --ref origin/main    # the checks as they are on that ref
     python3 -B -m tools.local_dev.owner_checks --json               # the steps as JSON (for a C# or page reader)
     python3 -B -m tools.local_dev.owner_checks --self-test
 
@@ -21,7 +22,7 @@ The exit code is 1 when the list has a problem.
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 import json
 from pathlib import Path
 import re
@@ -29,8 +30,14 @@ import subprocess
 import sys
 
 LIST_PATH = "docs/project/owner-recheck-list.md"
+FOLDER = "docs/project/owner-rechecks"      # one file per task: ARC-TYPE-NNN.md; its README.md holds no checks
+# a section of the list with a later date in its heading belongs in a file of the folder; branches older than the
+# folder have until then to merge
+LIST_CLOSED = "2026-12-27"
 STATUSES = ("open", "same", "differs", "cannot-test")
 STEP_ID = re.compile(r"^(ARC-([A-Z]+)-(\d+))#([1-9]\d*)$")
+TASK_FILE = re.compile(r"^(ARC-[A-Z]+-\d+)\.md$")
+DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 SECTION_CODE = re.compile(r"^(ARC-[A-Z]+-\d+)(?=\s|$)")
 # the status word, then nothing or a note that starts with ( or [ (a space may come before it)
 STATUS = re.compile(r"^(" + "|".join(STATUSES) + r")(?:\s*([(\[].*))?$", re.DOTALL)
@@ -51,6 +58,7 @@ class Step:
     line: int        # 1-based line of the row in the file
     section_title: str
     section_line: int
+    path: str = LIST_PATH   # the file the row is in
 
 
 @dataclass(frozen=True)
@@ -65,9 +73,10 @@ class Section:
 class Problem:
     line: int
     message: str
+    path: str = LIST_PATH
 
-    def format(self, path: str = LIST_PATH) -> str:
-        return f"{path}:{self.line}: {self.message}"
+    def format(self, path: str | None = None) -> str:
+        return f"{path or self.path}:{self.line}: {self.message}"
 
 
 @dataclass
@@ -124,7 +133,7 @@ def _is_header(cells: list[str]) -> bool:
 
 
 def parse(text: str) -> Parsed:
-    """Read the list text; every row that cannot be read is a Problem with its 1-based line number."""
+    """Read the text of one file; every row that cannot be read is a Problem with its 1-based line number."""
     result = Parsed()
     lines = text.split("\n")
     code = title = ""
@@ -232,8 +241,67 @@ def parse_file(path: str | Path) -> Parsed:
     return parse(Path(path).read_text(encoding="utf-8"))
 
 
+def is_check_page(path: str) -> bool:
+    """Whether the repository path is one the owner's checks are read from (the list, or a page of the folder)."""
+    folder, _, name = path.rpartition("/")
+    return path == LIST_PATH or (folder == FOLDER and name.endswith(".md") and name != "README.md")
+
+
+def parse_pages(pages: dict[str, str]) -> Parsed:
+    """The checks of every page (repository path -> text) as one: the list first, then the task files by the date in
+    their heading and the task number, so the newest is last."""
+    result = Parsed()
+    listed = parse(pages.get(LIST_PATH, ""))
+    for section in listed.sections:
+        dates = DATE.findall(section.title)
+        if dates and max(dates) > LIST_CLOSED:
+            listed.problems.append(Problem(section.line, f"a new section goes into its own file {FOLDER}/{section.code}.md, not into this list"))
+    read: list[tuple[tuple[str, int, str], str, Parsed]] = [(("", 0, ""), LIST_PATH, listed)]
+    for path, text in pages.items():
+        if path == LIST_PATH or not is_check_page(path):
+            continue
+        parsed = parse(text)
+        name = TASK_FILE.match(path.rpartition("/")[2])
+        if name is None:
+            parsed.problems.append(Problem(1, "the file name is not a task code: ARC-TYPE-NNN.md"))
+        elif not parsed.sections:
+            parsed.problems.append(Problem(1, f"no section '## {name.group(1)} — title'"))
+        elif not parsed.steps and not parsed.problems:
+            parsed.problems.append(Problem(1, "no step table (# | Step | Expected | Status), so the owner would not see the check"))
+        for section in parsed.sections:
+            if name is not None and section.code != name.group(1):
+                parsed.problems.append(Problem(section.line, f"section {section.code} in the file of {name.group(1)}"))
+        dates = [date for section in parsed.sections for date in DATE.findall(section.title)]
+        read.append(((max(dates, default="9999"), int(name.group(1).rsplit("-", 1)[1]) if name else 0, path), path, parsed))
+    first: dict[str, Step] = {}
+    for _, path, parsed in sorted(read, key=lambda item: item[0]):
+        result.problems += [replace(problem, path=path) for problem in parsed.problems]
+        for section in parsed.sections:
+            steps = []
+            for step in section.steps:
+                step = replace(step, path=path)
+                if step.id in first:
+                    seen = first[step.id]
+                    result.problems.append(Problem(step.line, f"step id {step.id} repeats the row at {seen.path}:{seen.line}", path))
+                    continue
+                first[step.id] = step
+                steps.append(step)
+            result.sections.append(replace(section, steps=tuple(steps)))
+    return result
+
+
+def read_checkout(repo: str | Path) -> dict[str, str]:
+    """The pages of the checks in a checkout; an OSError when it has no list."""
+    root = Path(repo)
+    pages = {LIST_PATH: (root / LIST_PATH).read_text(encoding="utf-8")}
+    for file in sorted((root / FOLDER).glob("*.md")):
+        if is_check_page(f"{FOLDER}/{file.name}"):
+            pages[f"{FOLDER}/{file.name}"] = file.read_text(encoding="utf-8")
+    return pages
+
+
 def read_ref(ref: str, path: str = LIST_PATH, repo: str | Path | None = None) -> str:
-    """The list text as ``git show REF:PATH`` gives it; nothing in the checkout is touched."""
+    """The text of one file as ``git show REF:PATH`` gives it; nothing in the checkout is touched."""
     command = ["git"] + (["-C", str(repo)] if repo else []) + ["show", f"{ref}:{path}"]
     done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
     if done.returncode != 0:
@@ -241,8 +309,44 @@ def read_ref(ref: str, path: str = LIST_PATH, repo: str | Path | None = None) ->
     return done.stdout
 
 
-def parse_ref(ref: str, path: str = LIST_PATH, repo: str | Path | None = None) -> Parsed:
-    return parse(read_ref(ref, path, repo))
+def read_ref_pages(ref: str, repo: str | Path | None = None) -> dict[str, str]:
+    """The pages of the checks as they are on a ref; a RuntimeError when it has no list. A ref older than the folder
+    gives the list alone."""
+    git = ["git"] + (["-C", str(repo)] if repo else [])
+    # one commit for both commands: a fetch between them may move the ref
+    named = subprocess.run(git + ["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], capture_output=True, text=True)
+    if named.returncode != 0:
+        raise RuntimeError(f"{ref} is not a commit of this repository")
+    commit = named.stdout.strip()
+    pages = {LIST_PATH: read_ref(commit, LIST_PATH, repo)}
+    listed = subprocess.run(git + ["ls-tree", "--full-tree", "-z", commit, f"{FOLDER}/"], capture_output=True, text=True, encoding="utf-8")
+    if listed.returncode != 0:
+        raise RuntimeError(f"git ls-tree {ref} {FOLDER}/ failed: {listed.stderr.strip()}")
+    blobs = []
+    for entry in filter(None, listed.stdout.split("\0")):
+        meta, _, path = entry.partition("\t")
+        if meta.split()[1] == "blob" and is_check_page(path):
+            blobs.append((meta.split()[2], path))
+    if blobs:       # one process for all files
+        done = subprocess.run(git + ["cat-file", "--batch"], input="".join(f"{blob}\n" for blob, _ in blobs).encode(), capture_output=True)
+        data, at = done.stdout, 0
+        for _, path in blobs:
+            end = data.find(b"\n", at)
+            header = data[at:end].split()
+            if done.returncode != 0 or end < 0 or len(header) != 3:
+                raise RuntimeError(f"git cat-file of {ref}:{path} failed: {done.stderr.decode(errors='replace').strip()}")
+            size = int(header[2])
+            try:
+                pages[path] = data[end + 1:end + 1 + size].decode("utf-8")
+            except UnicodeDecodeError as error:
+                raise RuntimeError(f"{ref}:{path} is not UTF-8: {error}") from error
+            at = end + 1 + size + 1
+    return pages
+
+
+def parse_ref(ref: str, path: str | None = None, repo: str | Path | None = None) -> Parsed:
+    """The checks of the list and the folder on a ref, or of one file when a path is given."""
+    return parse_pages(read_ref_pages(ref, repo)) if path is None else parse(read_ref(ref, path, repo))
 
 
 def to_json(parsed: Parsed) -> str:
@@ -268,18 +372,18 @@ def _self_test() -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     source = parser.add_mutually_exclusive_group()
-    source.add_argument("--file", help=f"read this file (default: {LIST_PATH} of this checkout)")
-    source.add_argument("--ref", help="read the list with `git show REF:PATH`, for example origin/main")
-    parser.add_argument("--path", default=LIST_PATH, help="the list path inside the repository (with --ref)")
+    source.add_argument("--file", help="read this file alone (default: the list and the folder of this checkout)")
+    source.add_argument("--ref", help="read the list and the folder as they are on a git ref, for example origin/main")
+    parser.add_argument("--path", help="read this repository path alone (with --ref)")
     parser.add_argument("--json", action="store_true", help="print the steps and problems as JSON")
     parser.add_argument("--self-test", action="store_true", help="run the unit tests")
     args = parser.parse_args(argv)
     if args.self_test:
         return _self_test()
     repo = Path(__file__).resolve().parents[2]
-    shown = args.file or (f"{args.ref}:{args.path}" if args.ref else LIST_PATH)
+    shown = args.file or (f"{args.ref}:{args.path}" if args.ref and args.path else None)
     try:
-        parsed = parse_ref(args.ref, args.path, repo) if args.ref else parse_file(args.file or repo / LIST_PATH)
+        parsed = parse_ref(args.ref, args.path, repo) if args.ref else parse_file(args.file) if args.file else parse_pages(read_checkout(repo))
     except (OSError, RuntimeError) as error:
         print(f"owner_checks: {error}", file=sys.stderr)
         return 2
