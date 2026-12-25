@@ -198,4 +198,5 @@ which passes the turn on; Space off ends the round and the event pump recovers t
 - **Map changes.** A round is on the actor's map; the host ends it before a map change. The session does not refuse a
   map change during a round.
 - **Fast turn-based mode**: the predicate (`TurnBasedRules.FastTurn`, 0x4B8040), the hero's instant turn (ARC-COMBAT-5427) and its walk over several
-  tiles at once (ARC-COMBAT-5524, [rule modes](rule-modes.md) `FastWalkIsOneJump`) are built; an NPC still walks tile by tile ([#5628](https://github.com/Simarglok/arcanum-steamwoven/issues/5628)). The turn-based UI callbacks are not modelled.
+  tiles at once (ARC-COMBAT-5524, [rule modes](rule-modes.md) `FastWalkIsOneJump`) are built, and so is the same walk of an NPC or a follower
+  (ARC-COMBAT-5628): with the option every current participant, without it one outside combat mode with no attack goal that is not backing off (a follower out of danger, a wanderer, a waypoint walker, a civilian that flees without having fought). A follower left more than four tiles behind starts its follow goal in its own turn; before that task it stood still through a round. The turn-based UI callbacks are not modelled.

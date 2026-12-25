@@ -2031,6 +2031,16 @@ The critters near are now taken in the order the original has: who entered the s
 | 1 | Bedokaan Village, with a follower: free the lost elven hunter for Mr. Winde's quest and let him walk out of the village with you near. | Steamwoven rules: the quest is completed. With the Original rules a follower who came in behind the hero keeps it from being completed, as in the original. | open |
 | 2 | Summon a creature, let it fight beside the hero and play a turn-based round. | A creature made after the hero came takes its place before the critters that were there. | open |
 
+## ARC-COMBAT-5628 — walks of NPCs and followers in a round (2026-12-25)
+
+In its own turn of a turn-based round an NPC or a follower outside combat mode covers its tiles at once, without a walk animation, also in plain Turn Based; with Fast Turn Based everybody does (issue #5628). The hero's own walk does so with Fast Turn Based only.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | In a town choose Turn Based, enter combat mode near people who wander and end a few turns. | Bystanders change their place at once in their own turn, as in the original; the view stays where it is. | open |
+| 2 | With a follower, walk more than four tiles away in your turn and end it. | The follower stands near you at once in its turn. | open |
+| 3 | Choose Fast Turn Based and let an enemy come at you. | It stands beside you at once and attacks with the points it has left. | open |
+
 ## ARC-UI-5670 — animals, undead and monsters walk without footsteps (2026-12-25)
 
 A walking animal, undead, monster or machine no longer makes the footstep of a person; the original leaves it out and plays nothing instead (issue #5670). It holds with both rule sets.

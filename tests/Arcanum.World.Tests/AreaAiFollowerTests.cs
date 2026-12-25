@@ -257,6 +257,23 @@ public sealed class AreaAiFollowerTests
         Assert.IsFalse(host.Holds(companion), "after the run its own walk follows again");
     }
 
+    // ARC-COMBAT-5628: the party's walk stands still in a round, so a follower out of danger more than 4 tiles from its leader starts the follow goal in its own turn, outside combat mode.
+    [TestMethod]
+    public void In_its_own_turn_of_a_round_a_companion_left_behind_starts_the_follow_goal()
+    {
+        var (session, host, walks, _, companion) = Open();
+        walks.Cells[companion] = new(HeroCell.X + 6, HeroCell.Y);
+        host.Perform(companion);
+        Assert.IsNull(host.RunOf(companion), "outside a round its own walk follows");
+        var round = new AreaCombatWorld(1, () => [new(SessionCombatant.Critter(companion), walks.Cells[companion], 0, null), new(SessionCombatant.Hero, HeroCell, 0, null)],
+            _ => new SessionCombatantFacts { Speed = 10, Life = new LifeFacts() });
+        Assert.AreEqual(GameSessionFailure.None, session.StartCombatRound(session.Version, round).Failure);
+        Assert.AreEqual(SessionCombatant.Critter(companion), session.QueryCombatRound()!.Actor);
+        host.Perform(companion);
+        Assert.AreEqual(GoalType.Follow, host.RunOf(companion)?.Bottom.Goal, host.TraceOf(companion)?.Perform);
+        Assert.IsTrue(host.Holds(companion) && host.FastWalk(companion));
+    }
+
     [TestMethod]
     public void The_dialog_reply_steps_hostile_check_asks_alive_and_kill_on_sight_toward_the_hero()
     {
