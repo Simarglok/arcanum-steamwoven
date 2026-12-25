@@ -325,6 +325,9 @@ public partial class ViewerToolsApp
             require(_worldActor.Rest == offset && (_readyActorInput!.InstanceOffsetX, _readyActorInput.InstanceOffsetY) == (offset.X, offset.Y), "the loaded hero is drawn at another offset");
             require((drawn.AnchorX, drawn.AnchorY) == (_readyActor!.AnchorX, _readyActor.AnchorY), $"the body was drawn at {drawn.AnchorX},{drawn.AnchorY}, after the load at {_readyActor.AnchorX},{_readyActor.AnchorY}");
             await shot("after-load");
+            _worldActor.Centre();
+            await frame();
+            await shot("after-load-centre"); // where a load without the field stands it
             GD.Print($"ARC-WORLD-5697 native-smoke hero-offset-save PASS {_readyMapName} offset={offset} cell={cell} away={away}");
         }
         finally
