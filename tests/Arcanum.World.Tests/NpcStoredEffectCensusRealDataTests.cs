@@ -102,6 +102,7 @@ public sealed class NpcStoredEffectCensusRealDataTests
         using var session = ConversationSessionFixture.Create(1);
         AreaSpellCasterHost.AttachNpcEffectRules(session, number => rules.TryGetValue(number, out var known) ? known : rules[number] = EffectRules.ReadLoaded(effects, module, number));
         int npcs = 0, refused = 0, changed = 0;
+        var otherwise = new List<string>();
         var bySkill = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var byPrototype = new SortedDictionary<int, int>();
         var byMap = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -116,6 +117,14 @@ public sealed class NpcStoredEffectCensusRealDataTests
                 if (CombatFieldReader.Read(Effective(npc, npc.PrototypeNumber is { } number ? catalog.ReadPrototype(number).Prototype : null)).Fields is not { } fields) { refused++; continue; }
                 if (SessionCritterCombat.FromWorn("oid:census", fields, []).Combat is not { } build) { refused++; continue; }
                 var (before, after) = (Levels(build), Levels(session.WithNpcEffects(build)));
+                // ARC-COMBAT-5703: the skills of the NPC's sheet and of the AI's checks are the fight's.
+                if (AreaAdvancement.Npc(session, "oid:census", fields, number => rules.TryGetValue(number, out var known) ? known : rules[number] = EffectRules.ReadLoaded(effects, module, number)) is { } sheet)
+                {
+                    var (skills, state) = (session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers), session.QueryLife(build.Target).View!.Record.State);
+                    foreach (var skill in Enum.GetValues<CombatSkill>())
+                        if (session.Levelled(build).SkillValues(skill, state) is var fight && fight != (skills[Arcanum.Simulation.Skills.SkillRules.Of(skill)].Level, skills[Arcanum.Simulation.Skills.SkillRules.Of(skill)].Training))
+                            otherwise.Add($"{fields.Object.Prototype} {skill} fight {fight} sheet {skills[Arcanum.Simulation.Skills.SkillRules.Of(skill)]}");
+                }
                 if (before.SequenceEqual(after)) continue;
                 changed++;
                 byPrototype[fields.Object.Prototype] = byPrototype.GetValueOrDefault(fields.Object.Prototype) + 1;
@@ -129,6 +138,7 @@ public sealed class NpcStoredEffectCensusRealDataTests
         Console.WriteLine("ARC-COMBAT-5408 prototypes " + string.Join(' ', byPrototype.Select(p => $"{p.Key}x{p.Value}")));
         Console.WriteLine("ARC-COMBAT-5408 maps " + string.Join(' ', byMap.Select(p => $"{p.Key}x{p.Value}")));
         Assert.AreEqual((Placed, 1, SkillChanged), (npcs, refused, changed), "the installed data's NPCs whose combat skills their stored effects change");
+        Assert.AreEqual(0, otherwise.Count, "ARC-COMBAT-5703: another skill on the sheet than in the fight: " + string.Join("; ", otherwise.Distinct().Take(20)));
     }
 
     private static readonly string[] Skills = ["bow", "melee", "throwing", "firearms", "dodge", "backstab"];

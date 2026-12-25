@@ -8,8 +8,8 @@ namespace Arcanum.Session;
 /// <summary>
 /// ARC-TECHNOLOGY-006: an NPC schematic crafter, as the dialog's <c>su</c> and script action 129 for an NPC with a PC leader make one
 /// (ledger SW7, NC rows): the NPC's map data (<paramref name="Loaded"/>, its sheet and scheme, read only while the session keeps no
-/// advancement record of it) and the stat changes of its effects (<paramref name="Modifiers"/>; the session keeps no durable effects
-/// of NPCs, so the host passes what it knows, usually none).
+/// advancement record of it) and the stat changes of its effects (<paramref name="Modifiers"/>, read while the session holds no effect
+/// list or life record of it: ARC-COMBAT-5703, <see cref="GameSessionOwner.QueryNpcModifiers"/>).
 /// </summary>
 public sealed record SessionNpcCrafter(SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)
 {
@@ -25,9 +25,9 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// An NPC's eight disciplines now (ARC-TECHNOLOGY-006, 0x4AFE60 and 0x4B00B0 for a critter): the stored degrees of its sheet (the
     /// session's advancement record when it levelled the NPC, else <see cref="SessionNpcCrafter.Loaded"/>), each lowered while its
-    /// effective intelligence (<see cref="AutoLevelRules.EffectiveStat"/> with the crafter's modifiers) is below the degree's minimum, and
+    /// effective intelligence (<see cref="AutoLevelRules.EffectiveStat"/> under the effect list and poison the session holds now, else the crafter's modifiers, ARC-COMBAT-5703) is below the degree's minimum, and
     /// the expertise of the counting degree. The "expertise in discipline" effect changes the original applies to every critter are
-    /// not modelled for NPCs (the session keeps no NPC effects). Null for an invalid crafter.
+    /// not modelled for NPCs. Null for an invalid crafter.
     /// </summary>
     public ImmutableArray<SessionTechDiscipline>? QueryNpcTechnology(SessionNpcCrafter crafter)
     {
@@ -35,7 +35,7 @@ public sealed partial class GameSessionOwner
         ArgumentNullException.ThrowIfNull(crafter);
         if (!AdvancementDomain.Valid(crafter.Loaded) || !AutoLevelRules.IsValid(crafter.Modifiers)) return null;
         var sheet = (_advancement.Npcs.TryGetValue(crafter.Npc, out var saved) ? saved : crafter.Loaded).Sheet;
-        var intelligence = AutoLevelRules.EffectiveStat(sheet, crafter.Modifiers, CharacterStat.Intelligence);
+        var intelligence = AutoLevelRules.EffectiveStat(sheet, QueryNpcModifiers(crafter.Npc, crafter.Modifiers), CharacterStat.Intelligence);
         var result = ImmutableArray.CreateBuilder<SessionTechDiscipline>(TechDegreeRules.Disciplines);
         for (var discipline = 0; discipline < TechDegreeRules.Disciplines; discipline++)
         {

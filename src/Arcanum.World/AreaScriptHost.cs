@@ -375,7 +375,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
 
     /// <summary>ARC-SKILLS-009 (SX1, SX2): the PC's effective level from the session hero (0 without one; the run's set then has no get
     /// skill); an NPC of this host's map whose map data the viewer reads: from the sheet the session saved for it, else that map data,
-    /// with the map data's effects; ARC-SCRIPT-4269: a companion body carried here and named by its home map is such an NPC
+    /// under the effects and poison the session holds for it, else the map data's (ARC-COMBAT-5703); ARC-SCRIPT-4269: a companion body carried here and named by its home map is such an NPC
     /// (<see cref="Here"/>); 0 for any other object (an NPC whose map data is not read, a saved sheet included, or an object of
     /// another map).</summary>
     public override int? SkillLevel(ScrObjectRef obj, int skill)
