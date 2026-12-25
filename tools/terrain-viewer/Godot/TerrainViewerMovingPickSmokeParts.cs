@@ -11,7 +11,8 @@ public partial class ViewerToolsApp
     /// (drawn in front) and for nothing. A body that moves is picked where it is drawn at the frame the pointer is handled.</summary>
     private (int Opaque, int Picked, int Other, int None, Vector2? FirstNone) MovingPickCount(AreaObjectKey key, int step = 3)
     {
-        if (_canvas?.AreaMovingDrawn?.FirstOrDefault(c => c.Identity == key) is not { } drawn) return default;
+        if (_canvas?.AreaMovingDrawn?.FirstOrDefault(c => c.Identity == key) is not { } moving) return default;
+        var drawn = _canvas.AreaPickedBody(moving);
         var transform = AreaDrawItem.RasterTransform(GetViewport()); var hud = _hud?.Rect; var frames = AreaFrames();
         var size = GetViewport().GetVisibleRect().Size;
         var left = Math.Max(0, (int)Math.Floor(transform.Origin.X + transform.X.X * drawn.Destination.X));
