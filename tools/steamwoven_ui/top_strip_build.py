@@ -46,7 +46,7 @@ WOOD_SHA = "b6a8fc53eb926252af8546316cb89ed29041bd34040ef4c1fee86b0d431d5562"
 IRON = "archive/ARC-UI-3189/master/iron-grain-source.png"   # the right plate of before this rule, kept for its grain: the rule never reads its own iron
 IRON_SHA = "fbb2ae2b3b190296de6540b37b8923c1788b23b2816ced1336959115b8611416"
 STRETCH = 2.0
-IRON_REACH, IRON_ROUNDS, IRON_GRAIN, IRON_ROUGH = 1.7, 4, 3.4, 0.08     # units round a pixel that hold both sides of a speck's edge; passes; levels of grain at a luma of 45; its share in the edges
+IRON_REACH, IRON_ROUNDS, IRON_GRAIN, IRON_ROUGH = 1.7, 4, 3.4, 0.08     # width in units of the window that holds both sides of a speck's edge; passes; levels of grain at a luma of 45; its share in the edges
 FOOT_RIGHT = 1.05                                     # units: under the right curve the black foot starts below the middle of the bevel
 PLATE_W = 948
 PLATE_KY = 3.6                                        # the viewer lays a hardware layer at 3.6 px a unit, the board's 150 px over 41 units (3.66)
@@ -101,7 +101,7 @@ def enlarge(bare: np.ndarray, known: np.ndarray, fine: np.ndarray, figure_soft, 
 
 
 def sharp_iron(bare: np.ndarray, known: np.ndarray, fine: np.ndarray) -> np.ndarray:
-    """The original's iron at the master's size: each speck with a clear edge and a grain finer than the original's pixel. Brought down to the original's size it is the original again."""
+    """The original's iron at the master's size: each speck with a clear edge and a grain finer than the original's pixel. Brought down to the original's size it is close to the original again (about half a level apart)."""
     whole = np.where(known[..., None], bare, spread(bare, known, 0.3))
     grain = fine - resized(resized(fine, UNITS, Image.BOX))        # nothing of it is left at the original's size
     grain = np.clip(grain / max(float(grain.std()), 1e-6), -2.5, 2.5)
