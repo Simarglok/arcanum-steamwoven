@@ -94,6 +94,22 @@ public sealed partial class SessionSpellRunTests
         Assert.IsNotNull(restored.QueryGoals()[withKept.Slot]);
     }
 
+    // ARC-MAGIC-5821 (DZ6): Disintegrate's run waits for its callback, so the save cuts it; the eye candy with goal 32 under it is written without the tag and destroys its object after the load all the same.
+    [TestMethod]
+    public void An_eye_candy_that_destroys_its_object_is_saved_without_the_tag_of_a_spell_run_that_is_cut()
+    {
+        using var owner = Create();
+        var cut = Start(owner, new(33, Hero, Hero, Orc, SpellLocation.None), Timed).Creation!.Run!.Id;
+        var handle = Glow(owner, "npc:b", cut, goal: GoalType.EyeCandyCallback);
+        var eye = owner.QueryGoals()[handle.Slot]!.Bottom;
+        Assert.AreEqual(SessionGoalFailure.None, owner.ReplaceGoalFrames(handle, [new GoalFrame(GoalType.DestroyObject), eye]));
+        using var restored = Reloaded(owner);
+        var back = restored.QueryGoals()[handle.Slot]!;
+        CollectionAssert.AreEqual(new[] { GoalType.DestroyObject, GoalType.EyeCandyCallback }, back.Frames.Select(f => f.Goal).ToArray());
+        Assert.AreEqual((-1, 3), (back.Top.EyeCandy!.Tag, back.Top.EyeCandy.Frame));
+        Assert.AreEqual(cut, owner.QueryGoals()[handle.Slot]!.Top.EyeCandy!.Tag, "the live run keeps its tag");
+    }
+
     [TestMethod]
     public void An_overlay_run_of_a_hero_in_a_save_without_a_hero_a_flight_owner_or_a_frame_that_names_a_target_is_not_saved_and_not_restored()
     {
@@ -173,5 +189,20 @@ public sealed partial class SessionSpellRunTests
         Assert.AreEqual(6, owner.QueryGoals()[fresh.Slot]!.Top.EyeCandy!.Entry, "one that has not begun plays on the new map");
         Assert.AreEqual((1, 7), (owner.QueryGoals()[stacked.Slot]!.Frames.Length, owner.QueryGoals()[stacked.Slot]!.Top.EyeCandy!.Entry));
         Assert.AreEqual((GoalFrameFlags.Raised, 3), (owner.QueryGoals()[hover.Slot]!.Top.Flags, owner.QueryGoals()[hover.Slot]!.Top.Count), "the hover goes on from its counter");
+    }
+
+    // ARC-MAGIC-5821 (DZ7, owner decision 2026-12-25): the carry test reads the bottom goal, 32, which is not carried: the map change ends the run, of a traveller too, and nothing is destroyed.
+    [TestMethod]
+    public void A_map_change_ends_an_eye_candy_that_would_destroy_its_object()
+    {
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "npc:a").Disposition);
+        foreach (var entity in new[] { "npc:a", "npc:c" })
+        {
+            var handle = Glow(owner, entity, 3, goal: GoalType.EyeCandyCallback);
+            Assert.AreEqual(SessionGoalFailure.None, owner.ReplaceGoalFrames(handle, [new GoalFrame(GoalType.DestroyObject), owner.QueryGoals()[handle.Slot]!.Bottom]));
+        }
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, new(Cave, new(5, 5), SessionFixtures.Start.Facing), [], owner.QueryTransferMoveList(new())).Disposition);
+        Assert.AreEqual(0, owner.QueryGoals().InUseCount);
     }
 }

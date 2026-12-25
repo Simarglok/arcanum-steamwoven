@@ -79,6 +79,63 @@ public sealed class AreaEyeCandyHostTests
     }
 
     [TestMethod]
+    public void The_destroy_flag_runs_goal_32_after_the_callback_and_the_last_frame_and_not_after_an_interrupt()
+    {
+        // ARC-MAGIC-5821 (DZ2, DZ8): play flags callback and destroy, as Disintegrate's.
+        using var f = new Fixture();
+        Assert.IsTrue(f.Host.Play("npc:a", 10, AiExecutorRules.PlayCallback | AiExecutorRules.PlayDestroy, 7));
+        CollectionAssert.AreEqual(new[] { GoalType.DestroyObject, GoalType.EyeCandyCallback }, f.Session.QueryGoals().RunsOf("npc:a").Single().Frames.Select(g => g.Goal).ToArray());
+        f.Run(300);
+        CollectionAssert.AreEqual(new[] { (7, 3) }, f.Host.Callbacks);
+        Assert.AreEqual(0, f.Host.Destroys.Count, "the eye candy still plays");
+        f.Run(400);
+        CollectionAssert.AreEqual(new[] { "npc:a" }, f.Host.Destroys);
+        Assert.AreEqual(0, f.Runs);
+        Assert.IsTrue(f.Host.Play("npc:b", 10, AiExecutorRules.PlayDestroy, 8));
+        f.Run(60);
+        Assert.IsTrue(f.Session.InterruptGoal(f.Session.QueryGoals().RunsOf("npc:b").Single().Handle, GoalInterruptRules.MaxLevel).Succeeded);
+        f.Run(600);
+        CollectionAssert.AreEqual(new[] { "npc:a" }, f.Host.Destroys, "an interrupted eye candy destroys nothing");
+    }
+
+    // ARC-MAGIC-5821 (MG51, owner decision 2026-12-25): the hero leaves the map while the effect plays.
+    [TestMethod]
+    public void Leaving_the_map_finishes_the_destroy_in_steamwoven_and_loses_it_in_the_original()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            using var f = new Fixture();
+            f.Session.SelectRules(mode);
+            Assert.IsTrue(f.Host.Play("npc:a", 10, AiExecutorRules.PlayCallback | AiExecutorRules.PlayDestroy, 7));
+            Assert.IsTrue(f.Host.Play("npc:b", 11, 0, 8), "another eye candy is not touched");
+            f.Run(60);
+            var expected = mode == RuleMode.Steamwoven ? new[] { "npc:a" } : [];
+            Assert.AreEqual(expected.Length, f.Host.FinishDestroysBeforeLeaving());
+            CollectionAssert.AreEqual(expected, f.Host.Destroys, $"{mode}");
+            Assert.AreEqual(2 - expected.Length, f.Runs);
+            Assert.AreEqual(0, f.Host.FinishDestroysBeforeLeaving(), "once");
+        }
+    }
+
+    // ARC-MAGIC-5821: goal 32 ran in the frame of the map change, before the viewer took it: both modes still hand the owner out at the leaving, and the next map never sees it.
+    [TestMethod]
+    public void A_destroy_that_ran_in_the_frame_of_the_map_change_is_still_handed_out_and_not_kept_for_the_next_map()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            using var f = new Fixture();
+            f.Session.SelectRules(mode);
+            Assert.IsTrue(f.Host.Play("npc:a", 10, AiExecutorRules.PlayDestroy, 7));
+            f.Run(700);
+            Assert.AreEqual(0, f.Runs);
+            Assert.AreEqual(0, f.Host.FinishDestroysBeforeLeaving());
+            CollectionAssert.AreEqual(new[] { "npc:a" }, f.Host.Destroys, $"{mode}");
+            f.Host.LeaveMap();
+            Assert.AreEqual(0, f.Host.Destroys.Count, $"{mode}");
+        }
+    }
+
+    [TestMethod]
     public void An_add_with_a_rotation_writes_it_into_the_runs_art_and_a_rotation_of_0_leaves_the_entrys_art()
     {
         // ARC-RENDER-2011 (0x4CCF70 → 0x502930): the request's art modifier, an attacker's facing, turns the eye candy's art; 0 leaves it.
