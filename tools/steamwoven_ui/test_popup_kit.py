@@ -206,6 +206,7 @@ class PopupKitTests(unittest.TestCase):
         streaked = plate(10, 70)
         popup_kit.label_tone(streaked, original)
         self.assertLessEqual(light(streaked, 4), light(original, 1), "the scale takes the highlights' light away")
+        self.assertGreater(streaked.pixel(120, 40)[0], streaked.pixel(400, 40)[0], "the scale stays behind the name")
         self.assertGreater(streaked.pixel(400, 40)[0], streaked.pixel(405, 40)[0] + 5, "and the highlights stay highlights")
         with self.assertRaises(popup_kit.KitError):
             popup_kit.label_tone(plate(5, 255), pngio.Image.blank(213, 56, (5, 5, 5, 255)))

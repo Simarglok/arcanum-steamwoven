@@ -967,12 +967,13 @@ def stone_back(image: pngio.Image, original: pngio.Image, wells: tuple, size: tu
                         d[i + c] = int(d[i + c] * (1 - k) + u[i + c] * k + 0.5)
 
 
-LABEL_BAND = (1.8, 24.0)                                    # original px: the machinery between the plate's top rim and the field's top rail, where the option's label stands (y + 2, 18 rows)
+LABEL_BAND = (1.8, 24.8)                                    # original px: the machinery between the plate's top rim and the field's top rail, where the option's label stands (y + 2, 18 rows)
 LABEL_FIELD = (38.0, 176.0)                                 # original px: the field with its end fittings; beside it the machinery goes on below the band
 LABEL_FADE = (15.0, 24.8)                                   # original px: beside the field the tone fades out over these rows, above the brass rails at the sides
 LABEL_BOX = (60, 5, 154, 18)                                # original px: where the options' names stand; the tone is measured there
 LABEL_QUANTILES = (0.25, 0.5, 0.75)
 LABEL_LIGHT = 0.8                                           # the mean light of the box against the original's: a margin under it, for a name covers another part of the machinery on every option
+LABEL_SIDE = 8.0                                            # original px: over this width beside the box the scale of LABEL_LIGHT goes back to 1, so the dial and the side pipes are no darker than the curve makes them
 LABEL_SHOULDER = 0.45                                       # the slope above the last quantile: gentler than below it, steep enough that the dial and the pipes keep their modelling
 
 
@@ -980,7 +981,7 @@ def label_weight(x: float, y: float, w: int) -> float:
     """How much of the original's tone the plate takes at (x, y), original px: all of it in the label's band, none on the rims, the rail, the field and the machinery at the lower sides."""
     top, bottom = LABEL_BAND
     rim = clamp((y - top) / 0.6, 0.0, 1.0) * clamp((x - 1.0) / 0.6, 0.0, 1.0) * clamp((w - 1.0 - x) / 0.6, 0.0, 1.0)
-    over_field = clamp((bottom - y) / 0.6, 0.0, 1.0)
+    over_field = clamp((bottom - y) / 0.3, 0.0, 1.0)
     t = clamp((LABEL_FADE[1] - y) / (LABEL_FADE[1] - LABEL_FADE[0]), 0.0, 1.0)
     beside = t * t * (3 - 2 * t)
     side = clamp(max(LABEL_FIELD[0] - x, x - LABEL_FIELD[1]) / 4.0, 0.0, 1.0)
@@ -990,7 +991,7 @@ def label_weight(x: float, y: float, w: int) -> float:
 def label_tone(image: pngio.Image, original: pngio.Image) -> list[list[float]]:
     """The machinery behind the option's label takes the original's tone (#5701): the pack painted it three times as bright, so the red label of the chosen option was lost on it. One curve of the luminance for the
     whole band, from the quantiles of the plate in the label's box to those of the original there: the dark and the light parts both come near the original's, every edge stays where and as sharp as it is, the hue stays.
-    The whole curve is then scaled so that the mean light in that box is not above the original's (`LABEL_LIGHT`), which leaves both about a quarter under it. Returns the curve's points."""
+    Behind the name the curve is then scaled so that the mean light in that box is not above the original's (`LABEL_LIGHT`), which leaves both about a quarter under it. Returns the curve's points."""
     points = [[0.0, 0.0]]
     levels = []
     for img in (image, original):
@@ -1025,7 +1026,9 @@ def label_tone(image: pngio.Image, original: pngio.Image) -> list[list[float]]:
             light = lum(*d[i:i + 3])
             if weight <= 0.0 or light <= 0.0:
                 continue
-            target = curve(light) * scale
+            ox = (x + 0.5) * kx
+            beside = clamp(max(LABEL_BOX[0] - ox, ox - LABEL_BOX[2]) / LABEL_SIDE, 0.0, 1.0)
+            target = curve(light) * (scale + (1 - scale) * beside)
             gain = 1 + (target / light - 1) * weight
             for c in range(3):
                 d[i + c] = int(clamp(d[i + c] * gain + 0.5, 0, 255))
