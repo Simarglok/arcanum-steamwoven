@@ -83,7 +83,7 @@ PICTURES = {
     "sheet.tarantsewer": Picture(566, "566-TarantSewer", "world-map/panels/tarantsewer", drift=((78, 26, 512, 13), (78, 26, 12, 346), (576, 26, 14, 346), (78, 361, 512, 11)), lower_wood=True),
     "sheet.tarantmap": Picture(626, "626-TarantMap", "world-map/panels/tarantmap", TARANT_NAMES, own=((470, 343, 76, 8),), drift=((276, 48, 112, 21), (164, 150, 48, 110)), lower_wood=True),
     "sheet.saltysmap": Picture(763, "763-SaltysMap", "world-map/panels/saltysmap"),
-    "sheet.tollosmap": Picture(764, "764-TollosMap", "world-map/panels/tollosmap", rough=False),
+    "sheet.tollosmap": Picture(764, "764-TollosMap", "world-map/panels/tollosmap", near=15.0, rough=False),
     "sheet.tullamural": Picture(788, "788-TullaMural", "world-map/panels/tullamural", box=(13, 0, 668, 400)),
     "sheet.mazzerinsmystery": Picture(803, "803-MazzerinsMystery", None),
     "sheet.musicboxmap": Picture(806, "806-MusicBoxMap", "world-map/panels/musicboxmap"),
@@ -307,7 +307,7 @@ def sheet_of(picture: Picture, base: np.ndarray, original: np.ndarray, bare: np.
     cover = cover_of(mask.astype(float) if picture.box else matte(original, wood, mask), size)
     dark = shade_field(original, wood, mask, size)
     alpha = cover + (1 - cover) * dark
-    rgb = clean_edge(drawn, cover) * (cover / np.maximum(alpha, 1e-6))[..., None]
+    rgb = (drawn if picture.box else clean_edge(drawn, cover)) * (cover / np.maximum(alpha, 1e-6))[..., None]
     inner = ndi.binary_erosion(mask, iterations=3, border_value=1)
     back = resized(drawn, UNITS, Image.BOX)
     a, b = original[inner], back[inner]
