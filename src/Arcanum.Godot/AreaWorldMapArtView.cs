@@ -63,9 +63,9 @@ public partial class AreaWorldMapArtView : Control
         var key = (letter, (int)Math.Round(device * 1000));
         if (_compassPictures.TryGetValue(key, out var made)) return made;
         if (font.Glyph(letter[0] - AreaArtFont.FirstFrameCharacter) is not { Rgba: { } rgba, Height: > 0 } glyph) return null;
-        var width = rgba.Length / 4 / glyph.Height;
-        var (left, top, right, bottom) = (width, glyph.Height, -1, -1);
-        for (var y = 0; y < glyph.Height; y++)
+        var (width, height) = (glyph.Metrics.CellWidth * AreaHdTextFont.Raster, glyph.Height * AreaHdTextFont.Raster);
+        var (left, top, right, bottom) = (width, height, -1, -1);
+        for (var y = 0; y < height; y++)
             for (var x = 0; x < width; x++)
                 if (rgba[(y * width + x) * 4] >= 128) (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
         if (right < 0) return null;
