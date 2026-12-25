@@ -2794,6 +2794,15 @@ Run with the private venv of `schematic.py`; the folders must lie below `local/s
 
 `tools/steamwoven_ui/brass.py` (private venv of `schematic.py`) holds the wear that every brass part of the kit shares (SWI-KIT-9): `worn(picture, cover, at=(x, y))` lays it over a part's own form and light, `cover` says where the brass is, `at` is the picture's corner on the window in px, so parts that meet share one surface. It keeps the mean colour of every place of about 22 px. Check: `python3 -B tools/steamwoven_ui/brass.py self-test`.
 
+## Steamwoven ring of the bottom strip's round buttons (ARC-UI-5881)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/hud_ring_build.py build --out <dir>                  # hardware.hud_ring from the original's art 184, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/hud_ring_build.py compare <picture> <x> <y> <scale>     # mean luma by sector and radius against the original; the ring's middle in px, px a unit
+```
+
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. Captures: the variant `toprounds` of the section below. Tests: `tools.steamwoven_ui.test_hud_ring_build`.
+
 ## Steamwoven round bar buttons on their rings (ARC-UI-5869)
 
 ```sh
