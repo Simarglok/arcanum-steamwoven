@@ -199,13 +199,15 @@ def straight(art: np.ndarray, covered: np.ndarray) -> tuple[np.ndarray, np.ndarr
 def thin_lines(edges: np.ndarray, on_edge: np.ndarray, colour: np.ndarray) -> np.ndarray:
     """The squares' frames with their thin lines set off from the pixels beside them; everything else as it was."""
     seen = np.where(on_edge[..., None], edges, colour)
-    out = seen.copy()
+    out, count = seen.copy(), np.zeros(on_edge.shape)
+    for x0, y0, x1, y1, _ in EDGES:
+        count[y0:y1, x0:x1] += 1
     for x0, y0, x1, y1, way in EDGES:
         if any(x0 >= a and y0 >= b and x1 <= c and y1 <= d for a, b, c, d in SQUARES):
             axis = 0 if way == "x" else 1
             beside = (np.roll(seen, 1, axis) + np.roll(seen, -1, axis)) / 2
             out[y0:y1, x0:x1] += (LINE_GAIN[1 - axis] * (seen - beside))[y0:y1, x0:x1]
-    return out.clip(0, 255)
+    return np.where(count[..., None] > 1, seen, out).clip(0, 255)   # a corner's own pixels carry both lines already
 
 
 def carried_on(colour: np.ndarray, known: np.ndarray, field: np.ndarray) -> np.ndarray:
