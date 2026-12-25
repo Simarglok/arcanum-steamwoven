@@ -218,6 +218,20 @@ public sealed class ScrObjectVariableTests
     }
 
     [TestMethod]
+    public void Arc5845_trial()
+    {
+        var text = "";
+        foreach (var kb in new[] { 144, 152, 160, 168, 176, 184, 192, 224, 256 })
+        {
+            var host = With(Program(Do(C(7, N(601), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
+            host.Inner.Scripts[601] = ScrScriptLookup.Of(Program(Do(C(100, N(30))), Do(C(7, N(601), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
+            var deep = OnStack(kb * 1024, () => Use(host, S12 with { MaxCallDepth = 64 }));
+            text += $" {kb}KB={host.Looked.Count}:{deep.Stop}";
+        }
+        Assert.Fail("ARC5845" + text);
+    }
+
+    [TestMethod]
     public void Callee_gates_stops_and_refusals_cross_the_levels_as_specified()
     {
         var host = With(Program(Do(C(7, N(610), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(100, N(9))), Do(C(1))));
