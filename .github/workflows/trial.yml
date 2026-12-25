@@ -1,0 +1,74 @@
+# ARC-DEV-5845: temporary measurements for the PR; removed before the merge.
+name: trial
+on:
+  push:
+    branches: ['ARC-DEV-5845-*']
+permissions:
+  contents: read
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+defaults:
+  run:
+    shell: bash
+jobs:
+  part:
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [World, Session, Presentation, TerrainViewer]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROJECT: tests/Arcanum.${{ matrix.project }}.Tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet restore "$PROJECT" --locked-mode -v q
+      - run: dotnet build "$PROJECT" --no-restore -v q
+      - run: dotnet test "$PROJECT" --no-build --filter "TestCategory!=RealData" --logger "console;verbosity=minimal"
+  tooling:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tooling tests that need no locked environment
+        run: |
+          python3 -B - <<'P' > modules.txt
+          import sys
+          sys.path.insert(0, "tools/local_dev")
+          import run_tests as r
+          print("\n".join(n for n in r.modules() if n not in r.VENV_MODULES and n not in r.OWN_VENV_MODULES))
+          P
+          xargs python3 -B tools/local_dev/run_tests.py < modules.txt
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Levels of 1 KB until the runtime says no room
+        run: |
+          mkdir ../probe && cp global.json ../probe && cd ../probe
+          cat > probe.csproj <<'P'
+          <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup></Project>
+          P
+          cat > p.cs <<'P'
+          using System.Runtime.CompilerServices;
+          foreach (var kb in new[] { 64, 128, 144, 160, 176, 192, 224, 256, 512, 1024 }) { long used = 0; var t = new System.Threading.Thread(() => used = P.Used(), kb * 1024); t.Start(); t.Join(); System.Console.WriteLine($"{kb} KB asked, {used / 1024} KB used before no room"); }
+          static unsafe class P {
+            public static long Used() { byte b; return Deep((long)&b); }
+            [MethodImpl(MethodImplOptions.NoInlining)] static long Deep(long top) { byte* x = stackalloc byte[1024]; x[0] = 1; return RuntimeHelpers.TryEnsureSufficientExecutionStack() ? Deep(top) + x[1] * 0 : top - (long)x; }
+          }
+          P
+          dotnet run

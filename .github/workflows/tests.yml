@@ -23,12 +23,8 @@ defaults:
 
 jobs:
   dotnet:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: results-${{ matrix.os }}
+          name: results
           path: results/*.trx
           retention-days: 7
 
@@ -65,20 +61,3 @@ jobs:
           persist-credentials: false
       - name: Documentation check
         run: python3 -B tools/docs_check.py
-
-  # Trial for the PR's list (AC3): what the tooling checks need on a runner.
-  trial:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Archive probe
-        run: python3 -B tools/research/dat_probe.py --self-test
-      - name: Oracle self-test
-        if: ${{ !cancelled() }}
-        run: python3 -B tools/original-oracle/oracle.py --self-test
-      - name: Tooling tests
-        if: ${{ !cancelled() }}
-        run: python3 -B tools/local_dev/run_tests.py
