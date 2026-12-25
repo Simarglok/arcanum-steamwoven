@@ -1334,7 +1334,7 @@ def configure(command: argparse.ArgumentParser) -> None:
                        "first) and print its result; one blocking command that keeps the merge turn; exit 1 when it is not green (ARC-DEV-5855)")
     targets.add_parser("root-tests", help="the root solution's .NET tests (no real data) on the Mac through the dotnet queue, recorded so verify-pr "
                        "takes them when GitHub gives no answer (ARC-DEV-5855)")
-    targets.add_parser("mac-tests", help="the tooling tests that GitHub's machines cannot run, through the dotnet queue, recorded; verify-pr requires them "
+    targets.add_parser("mac-tests", help="the tooling tests that need macOS or this Mac, through the dotnet queue, recorded; verify-pr requires them "
                        "on the files that merge (ARC-DEV-5856)")
     targets.add_parser("tooling-tests", help="every tooling test, the dat probe and the oracle self-tests on the Mac, recorded so verify-pr takes them when "
                        "GitHub gives no answer (ARC-DEV-5856)")

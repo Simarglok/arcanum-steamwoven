@@ -285,8 +285,9 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    queue's limit (the dotnet step's 45 minutes, counted from the start of the run, with the seconds it waited for its
    place first; in the smoke chain's log the last timeout and its own ticket), the daily's own limit of an unqueued step
    (30 minutes), or, with no queue line in the log, "cause unknown" (queue wait cannot be told from run time).
-   After them, `./arcanum smoke viewer-tests` (ARC-DEV-5855): for a merge GitHub runs the root .NET tests and these on Linux, so this step and
-   the root checks are their daily run on macOS. Then `./arcanum smoke data-checks` ([the regular run](completability-checks.md#the-regular-run-arc-dev-5365),
+   After them, `./arcanum smoke viewer-tests` (ARC-DEV-5855): for a merge GitHub runs the root .NET tests, these and most tooling tests on Linux, so this step and
+   the root checks are their daily run on macOS. The report and the first lines also name GitHub's last daily run of the .NET tests on Windows
+   (`windows-tests PASS|FAIL|NONE`, with `LATE` after 30 hours; ARC-DEV-5856); it stops no package. Then `./arcanum smoke data-checks` ([the regular run](completability-checks.md#the-regular-run-arc-dev-5365),
    ARC-DEV-5365): the generated quest and dialog checks and the headless quest scenarios on the installed game, which the
    command finds itself. It is a check of the daily only, not a root check of a PR; a new finding, or no installed game, is
    a failed check. The report lists its findings and its known failures.

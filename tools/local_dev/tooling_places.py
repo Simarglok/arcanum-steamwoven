@@ -2,29 +2,27 @@
 
 `run_tests.py --on PLACE` runs the modules of one place. It refuses to run while a module is in no place or in two, so a new test module
 gets its place here, and it fails when a module skips more tests than `SKIPS` names. github_tests.py reads the same lists to know which
-results a job's log must hold. Linux first: a macOS machine is for what needs macOS, the Mac for what GitHub's machines cannot run.
+results a job's log must hold. Everything that Linux can run runs there; the two jobs share the image modules by their seconds.
 The rule and the seconds are in docs/workflow/toolchain.md#tests-on-github-arc-dev-5855.
 """
 from __future__ import annotations
 
 from collections.abc import Iterable
 
-TOOLING, UI_A, UI_B, MACOS, MAC = "tooling", "tooling-ui-a", "tooling-ui-b", "tooling-macos", "mac"
-GITHUB = (TOOLING, UI_A, UI_B, MACOS)  # each is also the name of its job in .github/workflows/tests.yml
+TOOLING, UI, MAC = "tooling", "tooling-ui", "mac"
+GITHUB = (TOOLING, UI)  # each is also the name of its job in .github/workflows/tests.yml; both on Linux
 
 
 def _in(folder: str, names: str) -> tuple[str, ...]:
     return tuple(f"tools.{folder}.test_{name}" for name in names.split())
 
 
-# The Mac only: module -> why neither of GitHub's machines can run it.
+# The Mac only: module -> why not GitHub's Linux.
 MAC_ONLY = {
-    "tools.local_dev.test_run_queue": "its waits time out on GitHub's macOS machines (5 of 6 parts, twice); Linux has no lockf and no libproc",
+    "tools.local_dev.test_run_queue": "lockf and libproc; on GitHub's macOS its waits time out (5 of 6 parts, twice)",
     "tools.local_dev.test_run_log": "one test runs the export gates with the pinned Godot of /Applications",
     "tools.local_dev.test_launcher_sync": "one test reads old commits, and a checkout on GitHub has no history",
-}
-# GitHub's macOS: module -> what Linux lacks.
-MACOS_ONLY = {
+    # These pass on GitHub's macOS too, but its few machines let a push wait for more than 11 minutes (2026-12-25), and here they add 5 s.
     "tools.local_dev.test_clean_failed": "the boot session of macOS",
     "tools.local_dev.test_focus_guard_queue": "the queue's run wrapper of macOS and its signed programs",
     "tools.local_dev.test_local_sweep": "macOS's rename that never replaces",
@@ -53,20 +51,18 @@ PLACES: dict[str, tuple[str, ...]] = {
     launcher_bytecode local_audit local_dev log_watchdog memory_state merge_turn owner_checks perf_correlate qa render007_dev sdk smoke smoke_history
     smoke_pair smoke_verify smoke_waits smoke_zones start_check tidy universal_dev viewer_projects viewer_tests windowserver_report world_clock_sync
     world_dev world_runner world_zoom_dev
-    """),
-    UI_A: _in("steamwoven_ui", """
-    assemble big_button_kit board_build centring_check cutouts doll_rim family_backdrop flat_button_kit hardware_build icon_rule image_archive
-    logbook_backdrop note_tab_kit pack_plan parchment_kit part_batch pit_rim popup_kit pressed_centre prompt_library reading_backdrop reflection_meter
-    ring_kit round_kit school_kit sheet_parts socket_check surface_compose symbol_centre tab_kit tab_render_check tone_check top_strip_build
-    venv_guard wide_button_kit window_parts
-    """),
-    UI_B: _in("steamwoven_ui", """
+    """) + _in("steamwoven_ui", """
     bake button_kit codex_batch disc_kit fit fixtures follower_plate gauge_kit glyph_cells glyph_tone hardware_kit idle_centre idle_frames kit_check
     kit_install label_parts lamp_socket marker_kit painted_controls plank plate_rim_even ring_button_kit ring_centre ring_grain ring_retone
     round_centres schematic schematic_surface sheet_backdrop sheet_tab_kit small_kit socket_arc_clean strip_seams surface_metrics surface_study
     tab_fit
     """),
-    MACOS: tuple(MACOS_ONLY),
+    UI: _in("steamwoven_ui", """
+    assemble big_button_kit board_build centring_check cutouts doll_rim family_backdrop flat_button_kit hardware_build icon_rule image_archive
+    logbook_backdrop note_tab_kit pack_plan parchment_kit part_batch pit_rim popup_kit pressed_centre prompt_library reading_backdrop reflection_meter
+    ring_kit round_kit school_kit sheet_parts socket_check surface_compose symbol_centre tab_kit tab_render_check tone_check top_strip_build
+    venv_guard wide_button_kit window_parts
+    """),
     MAC: tuple(MAC_ONLY),
 }
 # The tests that may skip themselves: module -> how many and why. The Mac skips the same ones.

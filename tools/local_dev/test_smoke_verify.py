@@ -229,7 +229,7 @@ class RunTests(unittest.TestCase):
             code, text = self.go(files, bad, half=False)
             self.assertEqual(code, 1, bad)
             self.assertIn("./arcanum smoke mac-tests", text)
-        for check, step, hint in (("tooling-macos", "tooling-tests", "tooling-tests"), ("tooling", "tooling-tests", "tooling-tests"), ("headless-self-test", "self-test", "self-test --headless")):
+        for check, step, hint in (("tooling-ui", "tooling-tests", "tooling-tests"), ("tooling", "tooling-tests", "tooling-tests"), ("headless-self-test", "self-test", "self-test --headless")):
             with mock.patch.object(self, "github", {**self.github, check: github_tests.Answer("red", "failed at Tooling tests")}):
                 self.assertEqual(self.go(files, [entry(6, step=step)])[0], 1, "a run on the Mac does not outweigh a red one")
             with mock.patch.object(self, "github", {name: answer for name, answer in self.github.items() if name != check}):
@@ -242,13 +242,13 @@ class RunTests(unittest.TestCase):
         code, text = self.go(["tools/local_dev/smoke_zones.py"], [entry(1, "map")])
         self.assertEqual(code, 1)
         self.assertIn("MISSING resources", text)
-        self.assertIn("SMOKE verify-pr FAIL: 3 of 12 required units", text)
+        self.assertIn("SMOKE verify-pr FAIL: 3 of 10 required units", text)
         self.assertIn("./arcanum smoke pr --auto", text)
 
     def test_a_covered_diff_passes_and_a_document_diff_requires_nothing(self) -> None:
         code, text = self.go(["tools/local_dev/smoke_zones.py"], [entry(1, "map", "resources", "cast", "ai")])
         self.assertEqual(code, 0)
-        self.assertIn("SMOKE verify-pr PASS: 12 required units", text)
+        self.assertIn("SMOKE verify-pr PASS: 10 required units", text)
         code, text = self.go(["NOTES.md"], [])
         self.assertEqual(code, 0)
         self.assertIn("nothing is required", text)

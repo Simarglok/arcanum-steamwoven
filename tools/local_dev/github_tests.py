@@ -25,8 +25,9 @@ from . import github_compare, merge_turn, tooling_places
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW, WINDOWS = ".github/workflows/tests.yml", ".github/workflows/windows.yml"
 ROOT_TESTS, VIEWER_TESTS, DOCS, SELF_TEST = "root-tests", "viewer-tests", "docs", "headless-self-test"
-JOBS = {ROOT_TESTS: "dotnet", VIEWER_TESTS: "dotnet-viewer", DOCS: "docs", **{place: place for place in tooling_places.GITHUB}, SELF_TEST: "self-test"}  # check -> job of the workflow
-STEPS = frozenset(("Restore", "Build", "Test", "Documentation check", "Probe self-test", "Oracle self-test", "Tooling tests", "Import", "Self-test"))  # the steps whose failure says something about the commit
+JOBS = {ROOT_TESTS: "dotnet", VIEWER_TESTS: "dotnet-viewer", DOCS: "tooling", **{place: place for place in tooling_places.GITHUB}, SELF_TEST: "dotnet-viewer"}  # check -> job of the workflow
+STEPS = frozenset(("Restore", "Build", "Test", "Documentation check", "Probe self-test", "Oracle self-test", "Tooling tests",
+                   "Restore the viewer", "Build the viewer", "Import", "Self-test"))  # the steps whose failure says something about the commit
 # The lines a self-test ends with when it passed (ARC-DEV-5856); a green job without them did not run it.
 PROBE, ORACLE, VIEWER_END = "self-test: PASS", "oracle self-test: PASS", "ARC-WORLD-001 self-test PASS combined scene/control/lifecycle"
 ENDS = {tooling_places.TOOLING: (PROBE, ORACLE), SELF_TEST: (VIEWER_END,)}

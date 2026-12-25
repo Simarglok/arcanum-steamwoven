@@ -1,6 +1,6 @@
 """ARC-DEV-5855, ARC-DEV-5856: the checks of the Mac that `smoke verify-pr` reads, each run through the launch queue and recorded.
 
-    ./arcanum smoke mac-tests       every merge: the tooling tests GitHub's machines cannot run (tooling_places.MAC_ONLY)
+    ./arcanum smoke mac-tests       every merge: the tooling tests that stay on the Mac (tooling_places.MAC_ONLY)
     ./arcanum smoke root-tests      only when GitHub gives no answer: the root solution's .NET tests
     ./arcanum smoke tooling-tests   only when GitHub gives no answer: every tooling test, the dat probe and the oracle self-tests
 

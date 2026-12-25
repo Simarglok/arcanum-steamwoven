@@ -128,7 +128,7 @@ class WorkflowTests(unittest.TestCase):
         jobs = ["mac: {runs-on: my-mac, steps: [{run: ls}]}", "mac:\n    runs-on: my-mac", "mac:\n    runs-on:\n      group: g", "mac:\n    runs-on: [self-hosted, macOS]",
                 "mac:\n    container: evil/image:latest", "mac:\n    permissions: write-all", "mac:\n    steps:\n      -  run: ls", "mac:\n    steps:\n      - {run: ls}",
                 "mac:\n    steps:\n      - ? uses\n        : evil/x@main"]
-        for old, new in (*((docs, step) for step in steps), *(("\n  docs:\n", f"\n  {job}\n  docs:\n") for job in jobs),
+        for old, new in (*((docs, step) for step in steps), *(("\n  tooling:\n", f"\n  {job}\n  tooling:\n") for job in jobs),
                          ("\n  push:\n", "\n  pull_request_target:\n"), ("\n  push:\n", "\n  workflow_dispatch:\n  push:\n"),
                          ("\non:\n", "\non: [push, pull_request]\nx:\n"), ("\non:\n", '\n"\\x6fn": [pull_request_target]\non:\n'),
                          ("contents: read", "contents: write"), ("  contents: read\n", "  contents: read\n  actions: write\n"), ("permissions:\n  contents: read\n", ""),

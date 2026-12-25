@@ -29,7 +29,7 @@ def ends(check: str, *without: str) -> str:
     return "\n".join(f"2026-12-25T12:00:00Z {text}" for name, text in lines.items() if name not in without)
 
 
-NEW = {check: str(number) for number, check in enumerate((*tooling_places.GITHUB, "headless-self-test"), 4)}  # check -> its job's number
+NEW = {"tooling": "3", "tooling-ui": "4", "headless-self-test": "2"}  # check -> its job's number
 
 
 def job(name: str, number: int, conclusion: str | None = "success", step: str = "Test", sha: str = SHA) -> dict:
@@ -42,8 +42,8 @@ class Hub:
 
     def __init__(self) -> None:
         self.runs = [self.a_run(7)]
-        self.jobs = [job("dotnet", 1), job("dotnet-viewer", 2), job("docs", 3), *(job(github_tests.JOBS[check], int(number)) for check, number in NEW.items())]
-        self.logs = {**{number: ends(check) for check, number in NEW.items()}, "1": "\n".join(map(line, WANTED)), "2": line("Arcanum.TerrainViewer.Tests"), "3": ""}
+        self.jobs = [job("dotnet", 1), job("dotnet-viewer", 2), job("tooling", 3), job("tooling-ui", 4)]
+        self.logs = {"1": "\n".join(map(line, WANTED)), "2": line("Arcanum.TerrainViewer.Tests") + "\n" + ends("headless-self-test"), "3": ends("tooling"), "4": ends("tooling-ui")}
         self.blobs = {"HEAD": "W", "origin/main": "W"}
         self.other: dict[tuple[int, int], list[dict]] = {}  # (run, attempt) -> its jobs, where they are not self.jobs
         self.body: str | None = None
@@ -132,10 +132,10 @@ class AnswerTests(unittest.TestCase):
                          sum(map(len, tooling_places.PLACES.values())))
         for check, number in NEW.items():
             for name in (github_tests.wanted_results(check)[0], github_tests.wanted_results(check)[-1]):
-                with mock.patch.dict(self.hub.logs, {number: ends(check, name)}):
+                with mock.patch.dict(self.hub.logs, {number: line("Arcanum.TerrainViewer.Tests") + "\n" + ends(check, name)}):
                     self.assertEqual(self.states(), {**dict.fromkeys(github_tests.JOBS, "ok"), check: "red"})
                     self.assertIn(name, self.detail(check))
-        name = tooling_places.PLACES["tooling-macos"][0]
+        name = tooling_places.PLACES["tooling"][0]
         self.assertEqual(github_tests.missing_modules(f"ok   {name}[1/2] 1s\nFAIL {name}[2/2] 1s", [name]), [f"{name}: failed"])
         self.assertEqual(github_tests.missing_modules(f"ok   {name}_more 1s", [name]), [f"{name}: did not run"])
 
@@ -240,7 +240,7 @@ class WaitTests(unittest.TestCase):
         hub = Hub()
         hub.runs, hub.other = [hub.a_run(7, run_attempt=2)], {(7, 1): [job("dotnet", 1, "failure"), *hub.jobs[1:]]}
         for newest in ([], [job("dotnet", 1, "cancelled")]):
-            hub.jobs[:] = [*newest, job("dotnet-viewer", 2), job("docs", 3)]
+            hub.jobs[:] = [*newest, job("dotnet-viewer", 2), job("tooling", 3)]
             code, text, _ = self.go(hub)
             self.assertEqual(code, 1)
             self.assertIn("red  root-tests   GitHub run 7, job dotnet: failed at Test", text)
