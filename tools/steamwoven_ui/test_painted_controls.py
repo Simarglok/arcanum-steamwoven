@@ -55,10 +55,10 @@ class TableTests(unittest.TestCase):
             keys = {c.key for name, (_, uses) in pc.BACKGROUNDS.items() if window in {use[0] for use in uses} for c in pc.controls_on(name)}
             self.assertEqual({c.key for c in controls} - keys, set(), window)
 
-    def test_every_window_has_its_lens_ring_and_the_kits_parts_exist(self) -> None:
+    def test_every_window_but_the_options_has_its_lens_ring_and_the_kits_parts_exist(self) -> None:
         parts = {part["id"] for part in json.loads((pc.ROOT / "tools/steamwoven_ui/kit.json").read_text(encoding="utf-8"))["parts"]}
         for window, controls in pc.WINDOWS.items():
-            self.assertEqual(sum(c.names == ("lens_ring",) for c in controls), 1, window)
+            self.assertEqual(sum(c.names == ("lens_ring",) for c in controls), int(window != "options"), window)
             for control in controls:
                 if not control.art:
                     self.assertIn(control.title, parts)

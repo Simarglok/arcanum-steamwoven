@@ -120,6 +120,7 @@ KIT_LENS = "src/Arcanum.Presentation/AreaKitLens.cs"
 LENS_PLACE = "src/Arcanum.World/AreaLensPlace.cs"
 COMPOSER = "src/Arcanum.Presentation/SteamwovenKitComposer.cs"
 STAND_INS = "src/Arcanum.Godot/AreaKitStandIns.cs"
+MENU = "src/Arcanum.Presentation/AreaMenuArt.cs"
 WIDE_BUTTON = "tools/steamwoven_ui/wide_button_kit.py"
 
 # Where the places below come from: the viewer's layout files and the text that holds them (test_painted_controls.py fails when a file no longer says so).
@@ -144,6 +145,7 @@ SOURCES: dict[str, tuple[str, ...]] = {
     STAND_INS: ('"fixture.name_pit", 113, 21', '"fixture.weapon_frame", 21, SteamwovenKitTable.DollCornerY', '"fixture.shield_frame", 246, SteamwovenKitTable.DollCornerY', '"fixture.holder_frame_loot", 181f, 31f',
                 '"fixture.stat_oval", 167, y', '"fixture.stat_oval", 310, y', "var y = 105 + 40 * r", '"fixture.align_dial", 3, 128', '"fixture.health_disc", 405, 122', '"fixture.fatigue_disc", 405, 192',
                 '"fixture.schem_channel", 33, 315', '"fixture.gear_hat", 71, 141', '"fixture.gear_scroll", 65, 228'),
+    MENU: ("OptionsArt = 556", "LessArt = 667, MoreArt = 668", "LessX = 6, MoreX = 180, ArrowY = 21", "OptionsSlotColumns { get; } = [261, 531]", "OptionsSlotRows { get; } = [122, 197, 272, 347]"),
     WIDE_BUTTON: ("WINDOW_TOP = 148", "CANVAS = (600, 354)", "ORIGIN = (66, 1230)"),
 }
 
@@ -160,6 +162,8 @@ _HERO_DOLL = (_doll(369, (403.8, 24.2)) + _controls((28, 27), (338, "pd_lil_butt
               + _controls((83, 71), (677, "totaldefens", 599, 319)))
 _SHEET_ROWS = [(144 if row == 0 else 214) if row < 2 else 117 + 40 * ((row - 2) % 4) for row in range(10)]
 _DISCIPLINES = ("anatomical", "chemistry", "electrical", "explosives", "gunsmithy", "mechanical", "smithy", "theraputics")
+
+OPTION_ARROW = (29, 30)                           # units: the frame of arts 667 and 668
 
 WINDOWS: dict[str, list[Control]] = {
     "inventory": _BOXES + _ARRANGE + _controls((54, 71), (676, "totalattack", 29, 318)) + _controls((83, 71), (677, "totaldefens", 254, 319)) + _doll(21, (113, 21)) + _lens(11, 8),
@@ -188,6 +192,7 @@ WINDOWS: dict[str, list[Control]] = {
                   + _controls((27, 40), *[(art, f"{name}_tab", 707, 17 + 45 * i) for i, (art, name) in enumerate(zip((355, 356, 361, 362, 363, 364, 368, 369), _DISCIPLINES))])
                   + _fittings(("fixture", "schem_channel", 33, 315, (137, 70)), ("fixture", "gear_hat", 71, 141, (94, 80)), ("fixture", "gear_scroll", 65, 228, (109, 82)),
                               ("plate", "schematic_wide_button", 66 / UNIT, (1230 - 148) / UNIT, (167, 98))) + _lens(50, 25)),
+    "options": _controls(OPTION_ARROW, *[row for x in (261, 531) for y in (122, 197, 272, 347) for row in ((667, "sldrbutt_l_arrow", x + 6, y + 21), (668, "sldrbutt_r_arrow", x + 180, y + 21))]),
 }
 
 # background -> (size in units, [(window, the background's corner in it)]): the pieces of `SteamwovenKitTable.Windows` and the doll views and covers laid over them.
@@ -207,6 +212,7 @@ BACKGROUNDS: dict[str, tuple[tuple[float, float], list[tuple[str, float, float]]
     "backdrop.writensidebar": ((132, 400), [("reading", 0, 0)]),
     "backdrop.readingdesk": ((668, 400), [("reading", 132, 0)]),
     "backdrop.mapmain": ((800, 400), [("world map", 0, 0)]),
+    "backdrop.optionsmenuback": ((800, 600), [("options", 0, 0)]),
     "backdrop.schematic_base": ((800, 400), [("schematic", 0, 0)]),
 }
 

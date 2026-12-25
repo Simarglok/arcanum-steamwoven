@@ -2389,3 +2389,11 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 3 | Move the pointer over the map and set a route. | The coordinates stand inside the two black readouts; the route has the legend's red. | open |
 | 4 | Look at the shadows of the rose, of the Travel button's ring and of the lower bracket. | They fall to the right and down. | open |
 | 5 | Look at the round view of the hero in each of the three views and click it. | It stands lower and further right than in the inventory, clear of the upper strip; the click closes the window. | open |
+
+## ARC-UI-2935 — the options window's plate in the kit (2026-12-25)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open Options from the main menu and from the menu in play, and switch HD off and on again. | The wood, the brass frames, the three knots and the message window stay at the same places, only sharper with HD on. | open |
+| 2 | Open the Video and Sound pages. | A field without an option is a shallow recess in the same wood: dark at the edges, a thin light line below and on the right. | open |
+| 3 | Look at the shadows of the two brass frames and of the ring round the upper knot. | They fall to the right and down. | open |

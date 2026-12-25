@@ -548,6 +548,14 @@ READING_WOOD = f"{PLANK}; no kit part and no lens ring shadow in it"
 # ARC-UI-2932 (BD-E): the world map window's frame; map_backdrop.py holds the places (a test pins the id)
 MAP_FRAME = "backdrop.mapmain"
 
+# ARC-UI-2935 (BD-H): of the eight full-screen plates only the options window's is drawn from the kit; options_backdrop.py makes it (a test pins the id)
+OPTIONS_PLATE = "backdrop.optionsmenuback"
+SCENE_NOTE = "with HD on the pack's 16:9 main-menu-16x9.png is drawn instead (owner 2026-11-28, #3483), so no kit plate is made (ARC-UI-2935)"
+UNDRAWN_PLATES = {"backdrop.mainmenuback": SCENE_NOTE, "backdrop.singleplayerback": SCENE_NOTE,
+                  "backdrop.intrface": "no window of the game draws art 3, so no kit plate is made (ARC-UI-2935)",
+                  "backdrop.optionsbase": "the game draws art 556 for the options in the menu and in play, never art 669 (the same plate without its strips), so no kit plate is made (ARC-UI-2935)",
+                  "backdrop.splash2": "with HD on the pack's 16:9 splash pictures are drawn, never a kit plate (ARC-UI-2935)"}
+
 
 def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindow]) -> dict:
     classes = {w.ident: window_anchor(w.anchor) for w in windows}
@@ -687,6 +695,12 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:map_backdrop:{ident}"
             part["note"] = ("the shared plank (plank.py); black wells with gilt lines; art 138's own rose and Travel ring enlarged; letters sunk in, legend soaked into the wood; "
                             "bracket from the old HD pack (map_backdrop.py, #3112); Travel dome kept (#5491)")
+        if ident == OPTIONS_PLATE:  # ARC-UI-2935 (BD-H): the plank and the sunk fields by rule, the fittings art 556's own, enlarged
+            part["status"], part["provenance"] = "master", f"rule:options_backdrop:{ident}"
+            part["note"] = ("the shared plank (plank.py) in the art's tone; art 556's own plates, frames, knots and message window enlarged; the upper knot from the lower one, "
+                            "its ring turned round (options_backdrop.py)")
+        if ident in UNDRAWN_PLATES:
+            part["note"] = UNDRAWN_PLATES[ident]
         if lead.kind == "board":
             part["status"], part["provenance"] = "master", f"fit:{part['id']}"
             part["note"] = "strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927: the only heights that bake to the four steps exactly"
