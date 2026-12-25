@@ -2820,6 +2820,15 @@ Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steam
 
 Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. The step pictures (`<dir>/steps/`) go to `masters/steps/` with the masters. Tests: `tools.steamwoven_ui.test_lens_ring_build`.
 
+## Steamwoven ring of the follower barter's cycle buttons (ARC-UI-5976)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/cycle_ring_build.py build --out <dir>      # hardware.cycle_ring and its pictures of the reduced steps, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/cycle_ring_build.py compare <picture>      # luma by angle and radius against the original, both at the original's pixels
+```
+
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. The step pictures (`<dir>/steps/`) go to `masters/steps/` with the master. Tests: `tools.steamwoven_ui.test_cycle_ring_build`.
+
 ## Steamwoven one light for the kit (ARC-UI-5838)
 
 ```sh

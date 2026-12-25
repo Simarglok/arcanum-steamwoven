@@ -288,9 +288,9 @@ def sheet_tab_ring_parts() -> list[dict]:
 def cycle_ring_parts() -> list[dict]:
     """ARC-UI-4716: the one brass ring of each of the two sockets of the follower barter's cycle buttons (arts 757, 758), a hardware part of its own like the other socket rings (owner rule 2026-12-11): the plate carries none."""
     return [new_part("hardware.cycle_ring", "hardware", "window", ["G03"], "BD-A", "B-HARDWARE",
-                     "the brass ring of a follower barter cycle button socket (arts 757, 758), laid twice, centred on the button: the pack's ring of art 825 re-toned to the original; "
-                     "follower_plate.py, ARC-UI-4716; 108 x 108 px",
-                     master=True, provenance="rule:follower_plate:hardware.cycle_ring")]
+                     "the brass ring of a follower barter cycle button socket (arts 757, 758), laid twice, centred: a true circle with the original's light by angle, common brass; "
+                     "cycle_ring_build.py, ARC-UI-5976; 108 x 108 px",
+                     master=True, provenance="rule:cycle_ring_build:hardware.cycle_ring")]
 
 
 def square_hud_parts() -> list[dict]:
