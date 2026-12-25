@@ -271,7 +271,8 @@ public sealed class AreaRestockHost
             if (listed.Items.FirstOrDefault(entry => entry.Entity == item.Entity) is not { } entry || wielder.Items(entry) is not { } facts) return (false, null);
             worn.Add(facts.Item);
         }
-        var known = listed.Items.Count(item => item.Facts.Worn) == wornNow.Count;
+        // A worn item without fields yet (its prototype still loading) is missing in what the host lists: that answer is not kept. A broken one that stays in its slot (a no-drop item) is missing for good.
+        var known = listed.Items.All(item => !item.Facts.Worn || wornNow.Any(shown => shown.Entity == item.Entity) || _session.IsItemDestroyed(item.Entity) || _session.IsItemBroken(item.Entity));
         var carries = worn.Any(item => item.Light != 0);
         if (!carries)
         {

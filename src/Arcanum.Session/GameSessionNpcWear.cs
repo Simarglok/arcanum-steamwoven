@@ -79,7 +79,7 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// ARC-RENDER-5731 (0x467E80 and its callers 0x465530, 0x4677B0, 0x467CB0; ledger RM3d): what a light recalculation of the NPC ran for, as one value that changes with it: the items it wears that are still its own and
     /// whole, by slot, and its magick and tech points (stats 22 and 23, a spell's or script's write and its own sheet's). Null for an NPC whose worn items the session never recalculated: it was never dressed and none of its two
-    /// points was written, so its saved light stands. The session's revision moves with every AI tick; this value does not, so a reader keeps its answer while it is equal. Builds no list. Throws for an invalid entity id.
+    /// points was written, so its saved light stands. The session's revision moves with every AI tick; this value does not, so a reader keeps its answer while it is equal. Does not build the NPC's item list. Throws for an invalid entity id.
     /// </summary>
     public int? QueryNpcWearStamp(string npc)
     {

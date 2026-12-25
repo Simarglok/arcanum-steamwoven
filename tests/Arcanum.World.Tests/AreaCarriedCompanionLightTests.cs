@@ -203,6 +203,10 @@ public sealed class AreaCarriedCompanionLightTests
         var wear = stand.Combat.WornItems(session, Companion)![EquipmentSlot.Shield];
         Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Torch, wear.Baseline, ItemDurabilityLimits.MaxDamageStep).Disposition);
         Assert.IsFalse(Lit(stand.Light), "a broken torch is taken off");
+        var reads = stand.Restock.LightReads;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, Visited, MapChangeKey.ForEntity(Companion, "test.tick"), 99).Disposition);
+        Assert.IsFalse(Lit(stand.Light));
+        Assert.AreEqual(reads, stand.Restock.LightReads, "the answer without it is kept too");
     }
 
     [TestMethod]
