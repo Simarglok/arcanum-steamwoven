@@ -229,3 +229,45 @@ call script or events). The opt-in test `AreaEndingScriptsRealDataTests` runs 11
 - **Decoding:** done by ARC-RENDER-1170 (section 6a); the study itself ran none.
 - The movie contents (what each shows, which script is which ending) were not looked at; the labels above come from
   file names, script names and the table comment.
+
+## 9. The project's own FFmpeg, and what shipping it asks for (ARC-DEV-5787)
+
+On 2026-12-25 the owner decided that the packages carry FFmpeg ("Да, включи ffmpeg", "yes, include ffmpeg"), which replaces the part "the player installs it" of section 6a. The program is
+our own build: [Own FFmpeg build](../workflow/toolchain.md#own-ffmpeg-build-arc-dev-5787) has the script, the pins and the configure lines. The packages take it up in
+[#5788](https://github.com/Simarglok/arcanum-steamwoven/issues/5788); until then nothing of FFmpeg is shipped.
+
+**What is in it.** The Bink demuxer, the Bink video decoder and both Bink audio decoders, raw video and 16-bit PCM out, the `file` and `pipe` protocols, the `scale` and
+`aresample` filters, and the eleven small filters the `ffmpeg` program selects for itself. `ffmpeg` and `ffprobe` are 2.96 and 2.77 MB for macOS, 3.16 and 2.96 MB for Windows.
+
+**Checked on the player's ten movies (2026-12-25, macOS program against the installed 9.0.2, with the arguments of `FfmpegMovieSource`):** the header fields, the number of
+frames, every frame and every sound track are the same. The longest movie (2,432 frames, 162 s) decodes in 1.1 to 1.7 s (two runs, other work on the Mac),
+at least 1,400 frames a second where 15 are needed.
+
+The Windows program cannot run here. Its nearest stand-in on the Mac is the same build without any assembly code: the macOS configure line plus `--disable-asm`, made by hand once on
+2026-12-25 and not kept, run with the arguments of `FfmpegMovieSource` (the thread number by `-threads 1`) and compared value by value with a throwaway script: 1.7 s for the longest movie, 2.2 s on one
+thread. That is no measurement of a Windows PC, but it leaves a wide margin. The stand-in also shows what may differ: it decodes every movie to the same video as the Mac program, and only the
+last conversions round differently: colour values to RGBA by at most 3 of 255 (every seventh byte of twelve frames per movie, from frame 100), and about 1 to 5 of 10,000 sound samples (first track) by 1 of 32,768.
+So RGBA or PCM hashes of the Windows program need not equal those of the Mac, and that is no fault.
+
+**What the licence asks of us when we ship it.** Read on 2026-12-25: FFmpeg's [legal page](https://www.ffmpeg.org/legal.html), the `LICENSE.md` of the 9.0.3 source and the
+[LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html) (sections 1, 4, 6 and 10). This is an engineering reading, not legal advice.
+
+- **The build stays LGPL.** FFmpeg is LGPL-2.1-or-later unless its GPL parts are switched on (`--enable-gpl`); `--enable-nonfree` would make it undistributable and
+  `--enable-version3` would raise it to version 3. The script uses none of them, links no external library and fails when configure decides otherwise.
+- **We pass on FFmpeg itself, not a program linked with it.** The game starts it as a separate process. So the rules for passing on object code apply (section 4), not
+  those for a program linked with the library (section 6), and the game's own MIT licence is not touched. The checklist's advice on dynamic linking is about linked programs.
+- **Source.** Whoever gets the programs must get the exact source they were built from: in the package, or from the same place the package is downloaded from (section 4). A
+  link to ffmpeg.org alone is not that. The plain way is to publish `ffmpeg-9.0.3.tar.xz` beside the packages (12 MB) or put it in them. We change nothing in
+  it; a change of ours would have to be published and marked too.
+- **How it was built.** The checklist asks for the configure line in a text file with the source: `SOURCE.txt` of the output folder holds it, and a copy of it
+  belongs beside the published archive.
+- **Licence text and notices.** The LGPL text (`COPYING.LGPLv2.1`) goes with the programs, and FFmpeg's notices stay. The checklist asks for the sentence "This software uses
+  libraries from the FFmpeg project under the LGPLv2.1" in the about box and a sentence with a link to the source on the download page; `THIRD-PARTY-NOTICES.md` changes with the packages.
+- **No further restriction.** Our texts may not forbid replacing, changing or examining the program (section 10; the checklist adds reverse engineering), and may not claim to own
+  FFmpeg. The files keep the names `ffmpeg` and `ffprobe`. A player who replaces them should still get a running game.
+- **Windows runtime.** The Windows programs hold small static parts of the mingw-w64 runtime and of LLVM's runtime. The first asks for its notices in binary
+  distributions, so `COPYING.MinGW-w64-runtime.txt` goes with them; the second is Apache-2.0 with the exception for compiled-in parts, and its text is kept beside it.
+- **IJG.** `LICENSE.md` asks for a credit to the Independent JPEG Group when its three DCT files are in the programs. They are compiled into the static library but not linked
+  into the programs (checked in the symbols of the stand-in's `ffmpeg`, which has the same components), so there is none to give.
+- **Name.** FFmpeg is a trademark of Fabrice Bellard; we name it only to say what the program is.
+- **Patents stay unassessed**, as in section 4. FFmpeg's own page says its authors cannot tell which patents exist.
