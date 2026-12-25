@@ -263,8 +263,10 @@ public partial class ViewerToolsApp
                     for (var i = 0; i < 80 && HeroWorldCell() == here; i++) await Frame();
                     var first = HeroWorldCell();
                     await Shot(name);
+                    // frames: the three tiles are walked on the smoke clock, which each frame moves by 50 ms.
                     for (var i = 0; i < 200 && HeroWorldCell() != to; i++) await Frame();
                     Require(HeroWorldCell() == to, $"the walk ({name}) stopped at {HeroWorldCell()}, not at {to}");
+                    // frames: the run ends a few frames of the smoke clock after the last tile.
                     for (var i = 0; i < 40 && session.QueryGoals().RunsOf(pc).Any(); i++) await Frame();
                     return first;
                 }
