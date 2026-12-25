@@ -169,8 +169,14 @@ public sealed partial class FunctionRegistryTests
             {
                 int Four() => 4;
             }
+            record E(
+                int X
+            )
+            {
+                int Six() => 6;
+            }
             """;
-        CollectionAssert.AreEqual(new[] { "", "", "A", "A", "A", "A", "A.B", "A.B", "A.B", "A", "A", "A.D", "A.D", "A", "", "C", "C", "C", "" }, SourceMembers.EnclosingTypes(Source.Split('\n')));
+        CollectionAssert.AreEqual(new[] { "", "", "A", "A", "A", "A", "A.B", "A.B", "A.B", "A", "A", "A.D", "A.D", "A", "", "C", "C", "C", "", "E", "E", "E", "E", "E", "" }, SourceMembers.EnclosingTypes(Source.Split('\n')));
     }
 
     private sealed record AddressMethodRow(SourceMember Name, string State, string Class);

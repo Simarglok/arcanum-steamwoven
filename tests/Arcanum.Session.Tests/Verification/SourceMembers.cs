@@ -40,7 +40,7 @@ internal static partial class SourceMembers
             else if (text.StartsWith('{') && open.Count > 0 && open[^1].Indent == indent) open[^1] = open[^1] with { Body = true };
             // A type with a body ends at its brace, one without (a record of one line) before the next code line that is not deeper.
             else if (text.StartsWith('}')) open.RemoveAll(t => t.Indent >= indent);
-            else if (text.Length > 0 && text[0] is not ('/' or '#')) open.RemoveAll(t => !t.Body && t.Indent >= indent);
+            else if (text.Length > 0 && text[0] is not ('/' or '#' or ')')) open.RemoveAll(t => !t.Body && t.Indent >= indent);
             result[i] = string.Join('.', open.Select(t => t.Name));
         }
         return result;

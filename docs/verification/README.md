@@ -171,7 +171,9 @@ global, does not count). A row names a method by project (the name of the `.cspr
 `Arcanum.TerrainViewer`; a folder of linked sources goes by its own name) and member, never by file. The `type` column is empty while
 one type of the project has such an unmarked method; where two or more have it, each gets its row with its type (`Outer.Inner` for a
 nested one). So moving a file, splitting a class into files or moving a method to another class of the project needs no edit, unless
-the row names the type; a move to another project does. A member name with overloads is one row, also across the files of a class, and counts as marked only when every one is. Plain `//` comments and preprocessor lines between the doc comment and the declaration are skipped; an attribute may share the declaration's line. It fails when
+the row names the type; a move to another project does. A row may keep its type after the other types lost the method. The cost: a
+method that leaves one type while another type of the project gets an unmarked one of the same name reads as a move, and the row (or
+the script call-site name) passes to it; the PR that does both checks the row by hand. A member name with overloads is one row, also across the files of a class, and counts as marked only when every one is. Plain `//` comments and preprocessor lines between the doc comment and the declaration are skipped; an attribute may share the declaration's line. It fails when
 
 - an unmarked method naming a census function has no row (mark it and add its registry row, or add an `exempt` row with its class);
 - a row names a member that is marked now, no longer names a census function in its summary or no longer exists (remove the row);
