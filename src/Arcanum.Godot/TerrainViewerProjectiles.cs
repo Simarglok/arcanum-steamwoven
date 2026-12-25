@@ -92,13 +92,14 @@ public partial class TerrainViewerApp
     /// ARC-COMBAT-1140: what follows an NPC's shot that struck an object or a wall (the AI host's <see cref="AreaAiScene.ObjectStruck"/>, or the arrow's landing): the floaters over the object, the status line, the trap and BUST script
     /// of a break (no triggerer or breaker: the shooter is an NPC, not modelled), the redraw and the inventory a spill changed. <paramref name="target"/> is null for a wall.
     /// </summary>
-    private void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result)
+    private void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result, AreaStrikeWeapon? weapon)
     {
-        if (target is not null) FinishObjectHit(target, result, ranged: true, byHero: false, attacker: shooter);
+        if (target is not null) FinishObjectHit(target, result, ranged: true, byHero: false, attacker: shooter, weapon: weapon);
         else
         {
             _attackNotice = "an NPC's shot struck a wall: " + AreaObjectTargets.Describe(result);
             FloatObjectAttack(result, $"wall:{row.Key.SourceIndex}", null, shooter);
+            PlayObjectStrikeSounds(shooter, weapon, row, result);
         }
         // A critical miss hurt the shooter itself (its stun is its goal on the table; a fall is drawn from the bodies).
         if (result.Life is { } self)
@@ -237,7 +238,7 @@ public partial class TerrainViewerApp
         public AreaSpellCastMap? CastMap => app._spellCastMap;
         public void FlightPace(int stepsPerTick) => RecordForSelfTest(app.ProjectileStepsForSelfTest, stepsPerTick);
         public void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target) => app.RunThrownItemScript(projectile, item, tile, point, target);
-        public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result) => app.NpcObjectHit(shooter, row, target, result);
+        public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result, AreaStrikeWeapon? weapon) => app.NpcObjectHit(shooter, row, target, result, weapon);
         public AreaInventoryHost? Inventory => app._inventoryHost;
         public IReadOnlyList<SessionGridMoveItem?>? KitGridMove => app._areaKitGridMove;
         public IReadOnlyList<SessionWearableItem?>? KitWear => app._areaKitWear;
@@ -250,15 +251,16 @@ public partial class TerrainViewerApp
         public ISessionItemTriggers? ItemTriggers() => app.ItemTriggersNow();
         public AreaLineOfFire? HeroLineOfFire() => app.AreaLineOfFireNow();
         public AreaCombatTarget? TargetOf(AreaObjectKey key) => app.AreaTargetOf(key);
-        public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, ValueTuple<int?>? weapon) =>
-            app.FinishCritterHit(new(target, target.Build.Combat!, null), result, aimed, selfHitReachesTaunt, weapon);
-        public void DestroyedCritterHit(AreaObjectRecord struck, string entity, bool critical) => app.PlayAttackResultSounds(
-            new(GameSessionDisposition.NoChange, GameSessionFailure.None, AttackResolver.ForcedHit(false) with { Outcome = critical ? AttackOutcome.CriticalHit : AttackOutcome.Hit }, null, null, null, null, GameSessionFailure.None, app._areaSession!.Version), struck, entity);
-        public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result) => app.FinishObjectHit(target, result, true);
-        public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result)
+        public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, ValueTuple<int?>? weapon, AreaStrikeWeapon? sounding) =>
+            app.FinishCritterHit(new(target, target.Build.Combat!, null), result, sounding, aimed, selfHitReachesTaunt, weapon);
+        public void DestroyedHit(string? attacker, AreaObjectRecord struck, string entity, bool critical, AreaStrikeWeapon? weapon) =>
+            app.PlayStrikeSounds(attacker, weapon, struck, entity, AttackResolver.ForcedHit(false) with { Outcome = critical ? AttackOutcome.CriticalHit : AttackOutcome.Hit }, flies: false);
+        public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result, AreaStrikeWeapon? weapon) => app.FinishObjectHit(target, result, true, weapon: weapon);
+        public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result, AreaStrikeWeapon? weapon)
         {
             app._attackNotice = "the shot struck a wall: " + AreaObjectTargets.Describe(result);
             app.FloatObjectAttack(result, $"wall:{wall.Key.SourceIndex}", null);
+            app.PlayObjectStrikeSounds(null, weapon, wall, result);
         }
         public void InterruptForRound() => app.InterruptForRound();
         public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) =>
@@ -276,21 +278,21 @@ public partial class TerrainViewerApp
             if (app._heroAttackSeedForSelfTest is { } seed) { owner.RestoreRandom(new SessionRandomState(seed, 0)); app._heroAttackSeedForSelfTest = null; }
         }
         public void Swung(AreaHeroAttackGoal goal, int? weaponPrototype) => app.HeroWeaponEffect(WeaponHitEffectRules.Swing, goal.Octant, weaponPrototype);
-        public void ObjectStruck(AreaHeroAttackGoal goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged) => app.FinishObjectHit(target, result, ranged);
+        public void ObjectStruck(AreaHeroAttackGoal goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged, AreaStrikeWeapon? weapon) => app.FinishObjectHit(target, result, ranged, weapon: weapon);
         public void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result)
         {
             app.HeroWeaponWornOut(result.Wear, wall, false);
             app.PlayHeroAmmunitionRefusalSound(result.Resolution?.Refusal);
             app.HeroOutOfAmmunition(result.Resolution?.Refusal, wall, false);
         }
-        public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine) => app.FinishWallHit(wall, result, byLine);
+        public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine, AreaStrikeWeapon? weapon) => app.FinishWallHit(wall, result, byLine, weapon);
         public void ShotPending(SessionAttackResult? critter)
         {
             if (critter is not null) app._lastCritterAttackForSelfTest = critter;
             app.SyncAreaInventory();
             app.RefreshAreaStatus();
         }
-        public void CritterStruck(AreaHeroAttackGoal struck, SessionAttackResult result, bool selfHitReachesTaunt) => app.FinishCritterHit(struck, result, selfHitReachesTaunt: selfHitReachesTaunt);
+        public void CritterStruck(AreaHeroAttackGoal struck, SessionAttackResult result, bool selfHitReachesTaunt, AreaStrikeWeapon? weapon) => app.FinishCritterHit(struck, result, weapon, selfHitReachesTaunt: selfHitReachesTaunt);
         public void LineStruck(string entity) => app._lineOfFireStruck = entity;
     }
 }

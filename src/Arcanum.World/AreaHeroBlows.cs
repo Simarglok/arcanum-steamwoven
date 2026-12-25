@@ -78,15 +78,15 @@ public interface IHeroStrikeLive : IProjectileLive
     /// <summary>ARC-RENDER-2011: the swing effect of an attack the session took.</summary>
     void Swung(AreaHeroAttackGoal goal, int? weaponPrototype);
     /// <summary>After an object's blow that struck at once.</summary>
-    void ObjectStruck(AreaHeroAttackGoal goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged);
+    void ObjectStruck(AreaHeroAttackGoal goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged, AreaStrikeWeapon? weapon);
     /// <summary>ARC-COMBAT-1720/1738: a wall's blow re-wields a worn-out weapon or answers no ammunition.</summary>
     void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result);
     /// <summary>After a wall's blow (not a shot still flying).</summary>
-    void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine);
+    void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine, AreaStrikeWeapon? weapon);
     /// <summary>A shot still flies: nothing but the equipment changed yet.</summary>
     void ShotPending(SessionAttackResult? critter);
     /// <summary>After a critter's blow (at once, or a shot the critical miss turned on the hero).</summary>
-    void CritterStruck(AreaHeroAttackGoal struck, SessionAttackResult result, bool selfHitReachesTaunt);
+    void CritterStruck(AreaHeroAttackGoal struck, SessionAttackResult result, bool selfHitReachesTaunt, AreaStrikeWeapon? weapon);
     /// <summary>ARC-COMBAT-012/015: the line of fire struck <paramref name="entity"/> instead of the target.</summary>
     void LineStruck(string entity);
 }
@@ -206,6 +206,7 @@ public static class AreaHeroBlows
         var flight = live.ShotFlight(owner.QueryHeroAttack());
         var struckEntity = target.Entity;
         var weaponBefore = live.WeaponPrototype(owner, null); // the context's weapon, read before the strike (a thrown or broken weapon leaves the hand)
+        var strikeWeapon = AreaStrikeWeapon.OfHero(owner, weaponBefore);
         var result = owner.AttackObject(owner.Version, target.Attack(distance, goal.Aim, AreaCombatHost.HeroWorn(owner, live.KitDurability)) with
         {
             // ARC-DEV-261 (GT198): the struck object's taking-damage script, with the hero as the attacker.
@@ -228,7 +229,7 @@ public static class AreaHeroBlows
         if (target.Row.Key == goal.Row.Key)
             goal.Broke = result.Object?.Broken == true || result.Item?.Break is Arcanum.Simulation.Items.ItemBreakStep.Broken or Arcanum.Simulation.Items.ItemBreakStep.Deleted;
         // ARC-DEV-260: a ranged weapon with no missile art resolves at once but is still a ranged attack (its trap has no triggerer, OD4).
-        live.ObjectStruck(goal, target, result, RangedPath(owner.QueryHeroAttack()));
+        live.ObjectStruck(goal, target, result, RangedPath(owner.QueryHeroAttack()), strikeWeapon);
     }
 
     /// <summary>
@@ -241,6 +242,7 @@ public static class AreaHeroBlows
         if (byLine) live.LineStruck(AreaHeroAttackGoal.WallFloaterId(wall));
         var flight = live.ShotFlight(owner.QueryHeroAttack());
         var weaponBefore = live.WeaponPrototype(owner, null); // the context's weapon, read before the strike (a thrown or broken weapon leaves the hand)
+        var strikeWeapon = AreaStrikeWeapon.OfHero(owner, weaponBefore);
         var result = owner.AttackObject(owner.Version, new SessionObjectAttack
         {
             Wall = true, Aim = goal.Aim, Distance = distance, HeroWorn = AreaCombatHost.HeroWorn(owner, live.KitDurability), DropMap = live.DropMap(),
@@ -260,7 +262,7 @@ public static class AreaHeroBlows
             if (owner.QueryThrownShot(shot) is not null) goal.Stop = true;
             if (result.Life is null) { live.ShotPending(null); return; }
         }
-        live.WallStruck(wall, result, byLine);
+        live.WallStruck(wall, result, byLine, strikeWeapon);
     }
 
     /// <summary>The hit on an NPC through the session: <paramref name="struck"/> is the NPC hit (the goal's own target, or the one the
@@ -272,6 +274,7 @@ public static class AreaHeroBlows
         var noise = live.WeaponNoise(owner);
         // ARC-COMBAT-017: a weapon that "default throws" leaves the hand and flies (ledger RH2).
         var weaponBefore = live.WeaponPrototype(owner, null); // the context's weapon, read before the strike (a thrown or broken weapon leaves the hand)
+        var strikeWeapon = AreaStrikeWeapon.OfHero(owner, weaponBefore);
         live.BeforeCritterStrike(owner);
         var result = owner.AttackCritter(owner.Version, AreaHeroAttackRequests.Critter(live, owner, struck.Target!, struck.Aim, distance, line, inBed) with
         {
@@ -301,7 +304,7 @@ public static class AreaHeroBlows
             if (result.Life is null) { live.ShotPending(result); return; }
         }
         // ARC-AI-1639: the attack's end calls the taunt (0x4B6B90) only for an attack without a flight: a shot or a throw has record bit 0x200 and 0x4B3170 skips the call (a default-throw weapon has weapon type 3).
-        live.CritterStruck(struck, result, selfHitReachesTaunt: result.Shot is null);
+        live.CritterStruck(struck, result, selfHitReachesTaunt: result.Shot is null, strikeWeapon);
     }
 
     private static void Settle(IHeroStrikeLive live, AreaHeroAttackGoal goal, GameSessionDisposition disposition, AttackRefusal? refusal, int? weapon)
