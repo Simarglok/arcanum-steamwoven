@@ -1008,12 +1008,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>
     /// ARC-RENDER-2011 (ledger RH9): the NPC's weapon's own effect of <paramref name="kind"/> (<see cref="WeaponHitEffectRules.Begin"/> at the attack's start, <see cref="WeaponHitEffectRules.Swing"/> in the strike) for <paramref name="weapon"/>, the prototype
     /// number it wielded when the attack began (read before the strike, which a critical may take it out of the hand; null: none, no effect), on the NPC itself, turned to <paramref name="toward"/>, the tile it attacks (an attacker faces its target;
-    /// the movers' facing is not kept for a follower, which the viewer walks). The cast host is asked only for an armed attacker, since its factory rebuilds a stale host.
+    /// on one tile with it, the facing it has, <see cref="FacingOf(string)"/>). The cast host is asked only for an armed attacker, since its factory rebuilds a stale host.
     /// </summary>
     private void WeaponAttackEffect(string id, int kind, int? weapon, CellCoord? toward)
     {
         if (weapon is not { } prototype || _scene.Spells?.Invoke() is not { } caster) return;
-        var facing = Tile(id) is { } here && toward is { } there && AreaCombatHost.Facing(here, there) is { } turned ? turned : Movers.FacingOf(id, NeighborDirection.XPlus);
+        var facing = Tile(id) is { } here && toward is { } there && AreaCombatHost.Facing(here, there) is { } turned ? turned : FacingOf(id) ?? NeighborDirection.XPlus;
         caster.WeaponAttackEffect(id, kind, prototype, GridActorMath.Octant(facing));
     }
 
@@ -2630,8 +2630,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// hero when the scene gives its body (<see cref="AreaAiScene.HeroPush"/>). A companion's place is the followers' own, so its slide is their jump onto each tile (<see cref="IAreaAiFollowers.Jump"/>); the hero's is the viewer's relocation.</summary>
     public bool CanBePushed(string id) => id == Pc ? _scene.HeroPush is not null : _npcs.ContainsKey(id) || _followers.ContainsKey(id) && _scene.Followers is not null;
 
-    /// <summary>The pushed object's rotation 0..7 now (an NPC's mover's facing, else east; the hero's art rotation).</summary>
-    public int PushRotation(string id) => id == Pc ? _scene.HeroPush?.Rotation ?? 0 : (int)Movers.FacingOf(id, NeighborDirection.XPlus);
+    /// <summary>The pushed object's rotation 0..7 now (ARC-RENDER-5654: the facing it is drawn in, <see cref="FacingOf(string)"/>; the hero's art rotation).</summary>
+    public int PushRotation(string id) => id == Pc ? _scene.HeroPush?.Rotation ?? 0 : (int)(FacingOf(id) ?? NeighborDirection.XPlus);
 
     /// <summary>Whether the shown map holds the world tile (the loaded-sector chart, else the chart's range).</summary>
     public bool OnMap(CellCoord world) => _scene.LoadedSteps is not null || _scene.Chart.Contains(ToChart(world));
@@ -2665,7 +2665,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         }
         _nowMs = Math.Max(_nowMs, nowMs);
         // ARC-RENDER-5552: an NPC that never moved keeps the facing of its map data (GT61: the push sets no rotation).
-        if (Movers.Of(id) is null) Movers.Restore(id, npc.Row.Key, npc.Origin, npc.Origin, npc.MapFacing, npc.MapOffset, keepOffset: true);
+        if (Movers.Of(id) is null) Movers.Restore(id, npc.Row.Key, npc.Origin, npc.Origin, FacingOf(npc), npc.MapOffset, keepOffset: true);
         Movers.Step(id, npc.Row.Key, npc.Origin, tile, _nowMs, ms, keepFacing: true, mapOffset: npc.MapOffset);
         RecordPlace(id);
         NoteEntered(id, tile);
@@ -3494,7 +3494,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>
     /// ARC-COMBAT-1929 (0x45F9D0 from the context builder 0x4B2210): what decides whether <paramref name="attacker"/>'s melee strike on
     /// <paramref name="target"/> is a backstab, as the session asks it (<see cref="SessionAttack.Backstab"/>): whether the target faces the
-    /// attacker (0x45EFF0: its facing, an NPC's mover's, the hero's the scene's) and whether it sees (0x4AF260) or hears (0x4AF470, silent) it,
+    /// attacker (0x45EFF0: its facing, <see cref="FacingOf(string)"/>) and whether it sees (0x4AF260) or hears (0x4AF470, silent) it,
     /// both read when the session asks. Null for a pair this host holds no tile of, and while the scene has no line-of-fire map.
     /// </summary>
     public SessionBackstabFacts? BackstabFacts(string attacker, string target)
@@ -5083,7 +5083,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     /// <summary>
     /// ARC-SCRIPT-1733 / ARC-SCRIPT-1773 (CS5, exe 0x4451B0 case 28 → 0x4AF260): whether a script's obj can see obj holds: the sight check of an NPC or the hero this host holds sight facts of toward an NPC or the hero, which needs nothing more than the observer's own
-    /// facing (excess 0). An NPC's facing is its mover's; the hero's is the scene's <see cref="AreaAiScene.HeroRotation"/> (the hero's conditions come from its life state, the sleeping bit from the session's flags: <see cref="SightFacts"/>). Null (the script stops as not
+    /// facing (excess 0). An NPC's facing is <see cref="FacingOf(string)"/>; the hero's is the scene's <see cref="AreaAiScene.HeroRotation"/> (the hero's conditions come from its life state, the sleeping bit from the session's flags: <see cref="SightFacts"/>). Null (the script stops as not
     /// modelled) for an observer or target it holds no facts of, a hero observer when the scene gives no hero facing, a hero observer and a target that is concealed (the hero's check reads the margin of a prowling target, which is not built for it, <see cref="HeroSeesProwler"/>), the
     /// hero toward itself, and while the scene has no line-of-fire map.
     /// </summary>
@@ -5103,11 +5103,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private bool HeroSeesProwler(string to, HostilityCritter target) =>
         target.Concealed || (CritterFlagsOf(to, Fields(to)?.Critter?.Flags ?? 0) & ProwlingCritter) != 0;
 
-    // The observer's rotation for a sight check: the turned one when the caller gives it, else the hero's own facing (<see cref="AreaAiScene.HeroRotation"/>, ARC-SCRIPT-1773) or the NPC's mover's.
+    // The observer's rotation for a sight check: the turned one when the caller gives it, else the hero's own facing (<see cref="AreaAiScene.HeroRotation"/>, ARC-SCRIPT-1773) or the NPC's or companion's (ARC-RENDER-5654, <see cref="FacingOf(string)"/>).
     private int ObserverRotation(string observer, NeighborDirection? facing) =>
         facing is { } turned ? GridActorMath.Octant(turned)
-        : observer == Pc && _scene.HeroRotation?.Invoke() is { } hero ? hero & 7
-        : GridActorMath.Octant(Movers.FacingOf(observer, NeighborDirection.XPlus));
+        : GridActorMath.Octant(FacingOf(observer) ?? NeighborDirection.XPlus);
 
     // ARC-SCRIPT-1773 (AW2, 0x45D800): the observer refused for being down: unconscious, and the dead hero (0x4AF260 starts with that test; the hero's dead state is a fact the rules have no field for).
     private static bool Down(string observer, HostilityCritter? facts) => facts?.Unconscious == true || (observer == Pc && facts?.Dead == true);

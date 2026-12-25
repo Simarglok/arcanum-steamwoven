@@ -10,7 +10,7 @@ namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-COMBAT-1929 (0x45F9D0, 0x45EFF0, 0x4AF260, 0x4AF470 from the context builder 0x4B2210): the AI host's backstab facts of the hero's strike on an NPC and of an NPC's strike on the hero.
-/// The NPC faces +x (its mover's default) two tiles from the hero's tile; a hero west of it stands behind it, one east in front. A strike from behind is a plain backstab while the NPC hears the hero
+/// The NPC faces +x (its map data's art) two tiles from the hero's tile; a hero west of it stands behind it, one east in front. A strike from behind is a plain backstab while the NPC hears the hero
 /// (silent radius 2: Perception 8 reaches two tiles) and a true one when its Perception is too low to hear. Invented open map, no original data.
 /// </summary>
 [TestClass]
@@ -27,11 +27,14 @@ public sealed class AreaAiHostBackstabFactsTests
         public IEnumerable<LineOfFireObject<AreaObjectRecord>> Objects(CellCoord tile) => [];
     }
 
+    // Art rotation 5 (ARC-RENDER-5654: an NPC with no mover faces as its map data has it).
+    private static AreaAiNpc FacingXPlus(AreaAiNpc npc) => npc with { Row = npc.Row with { EffectiveFields = [.. npc.Row.EffectiveFields.Where(f => f.Slot != 0), AreaAiRouteTests.Field(0, 0x20000000 | 5 << 11)] } };
+
     // The NPC stands at x 62; the hero two tiles west of it (behind its +x facing) or two east (in front).
     private static (AreaAiHostRebindTests.Fixture Fixture, AreaAiHost Host) Setup(int heroX, int perception, bool lineOfFire = true)
     {
         var f = AreaAiHostRebindTests.Open(perceptionA: perception);
-        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)])
+        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [FacingXPlus(AreaAiHostRebindTests.NpcA(f))])
             with { HeroCell = () => new CellCoord(heroX, 10), LineOfFire = lineOfFire ? () => new OpenMap() : null, HeroRotation = () => 5 };
         return (f, f.Build(scene));
     }
