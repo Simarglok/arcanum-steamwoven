@@ -853,7 +853,7 @@ public sealed class AreaInventoryHost
     private AreaObjectRecord? HolderRow(int runtimeMap, string holder)
     {
         if (_maps.TryGetValue(runtimeMap, out var map) && map.TryGetRow(holder, out var own)) return own;
-        return _resolver.CreatedMap(holder) is { } created && created.RuntimeMap == runtimeMap && created.TryGetRow(holder, out var made) ? made : _added.GetValueOrDefault(holder);
+        return _resolver.CreatedMap(holder) is { } created && created.RuntimeMap == runtimeMap && created.TryGetRow(holder, out var made) ? made : HeldRow(holder);
     }
 
     /// <summary>ARC-UI-052: the loot window's image of a seed holder (<see cref="AreaLootArtLayout.HolderImage"/>) from its object row: a
