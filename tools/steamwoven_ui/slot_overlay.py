@@ -36,7 +36,7 @@ SLOTS = ((579, 181), (579, 277))                 # AreaSchematicWindowLayout.Slo
 PAPER_OF = SLOTS[1]                              # the box whose paper the arts are
 ART_SIZE = (99, 67)                              # units
 SIZE = (354, 240)                                # the masters, px (the manifest's 6 px grid)
-DRAWN = (0.0, -0.11, 99.41, 67.40)               # x0, y0, x1, y1 from the slot's corner, units: between the drawn lines (median of both boxes, `box_lines`)
+DRAWN = (0.0, 0.11, 99.41, 67.40)                # x0, y0, x1, y1 from the slot's corner, units: between the drawn lines (median of both boxes, `box_lines`)
 FIBRES_AT = (400, 240)                           # window units: the corner of the plain stretch of the sheet (under the record's picture) that gives the fibres
 BROAD = 1.2                                      # units (sigma): spots larger than this are the art's, finer grain is the kit paper's
 GRAIN = 0.7                                      # the fibres' strength: the dye doubles the paper's contrast, a quiet sheet stays quiet
@@ -113,7 +113,7 @@ def likeness(master: np.ndarray, art: np.ndarray) -> dict:
     """The master brought to the art's size against the art: mean colours, spread and the agreement of the spots."""
     left, top = -DRAWN[0], -DRAWN[1]
     sx, sy = SIZE[0] / (DRAWN[2] - DRAWN[0]), SIZE[1] / (DRAWN[3] - DRAWN[1])
-    box = (left * sx, top * sy, (left + ART_SIZE[0]) * sx, (top + ART_SIZE[1]) * sy)
+    box = (max(0.0, left * sx), max(0.0, top * sy), (left + ART_SIZE[0]) * sx, (top + ART_SIZE[1]) * sy)
     small = np.asarray(Image.fromarray(np.rint(master).astype(np.uint8)).resize(ART_SIZE, Image.BOX, box=box), float)
     a, b = small @ ss.LUMA, art @ ss.LUMA
     dark, light = b <= np.percentile(b, 10), b >= np.percentile(b, 90)
