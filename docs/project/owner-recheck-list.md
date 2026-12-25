@@ -2128,3 +2128,12 @@ With HD on, the schematic window's two list buttons, the big assemble dome and t
 | --- | --- | --- | --- |
 | 1 | With HD on, open the logbook and look at the seven tabs at the right edge. | Each tab is a sharp paper flag; between the tabs the page edge, the red cover and the wood run on with no tan or red strips. | open |
 | 2 | Click each of the seven tabs. | The clicked tab slides left and lies on the page with no seam; the other six stand out of the book. | open |
+
+## ARC-WORLD-5698 — a click while the hero is being pushed (2026-12-25)
+
+A hero knocked back (by Unseen Force or a grenade's blast) and sent off with a click in the middle of the slide first steps onto the tile it faces and then turns to the clicked place, as in the original (issue #5698).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Out of combat, throw a grenade close to the hero and click to a side while the hero still slides. | The hero takes one step the way it faces, turns and walks to the clicked place. | open |
+| 2 | Do the same with a wall or a person right in front of the hero. | With the Steamwoven rules the hero walks straight to the clicked place. With the Original rules that click can do nothing, and the next one works. | open |
