@@ -57,6 +57,7 @@ public sealed class ExecutorRulesTests
         public bool Gone(string id) => GoneSet.Contains(id);
         public bool DeadCritter(string id) => DeadSet.Contains(id);
         public AiMoverFacts Mover(string id) => Movers.TryGetValue(id, out var m) ? m : new(Pc: id == Foe, Fatigue: 20, MaxFatigue: 20);
+        public bool OverloadedRunsOn { get; set; }
         public bool FirstStepClear(string id, string toward, bool ignoreTarget)
         {
             CellCoord from = At[id], to = At[toward];
@@ -637,6 +638,72 @@ public sealed class ExecutorRulesTests
         Assert.IsFalse(AiExecutorRules.Sneaks(new(Prowling: false, ProwlingTraining: SkillTraining.None)));
         Assert.IsFalse(AiExecutorRules.Sneaks(new(Pc: true, Prowling: true, ProwlingTraining: SkillTraining.None)));
         Assert.IsFalse(AiExecutorRules.RunPermitted(new(Encumbrance: 4, Prowling: true, ProwlingTraining: SkillTraining.Master)));
+    }
+
+    // ARC-COMBAT-5726 (WE9: 0x42B940, 0x436AB0): from encumbrance level 4 an NPC begins no run, whatever it does; the goal goes on as a walk. The same in both settings.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AnNpcAtLevelFourBeginsNoRunAndAtLevelThreeRuns(bool runsOn)
+    {
+        foreach (var (level, runs) in new[] { (3, true), (4, false), (6, false) })
+        {
+            World At(int distance)
+            {
+                var world = Arena(distance);
+                world.OverloadedRunsOn = runsOn;
+                world.Movers[Npc] = new(Encumbrance: level, Fatigue: 20, MaxFatigue: 20);
+                return world;
+            }
+            void Steps(World world, string what)
+            {
+                var steps = world.Calls.Where(c => c.StartsWith("step", StringComparison.Ordinal)).ToArray();
+                Assert.IsTrue(steps.Length > 0, what);
+                Assert.AreEqual(runs, steps.Any(c => c.EndsWith(" run", StringComparison.Ordinal)), $"{what} at level {level}");
+            }
+
+            var flight = At(1);
+            Drive(new GoalRun(Npc, default, new GoalFrame(GoalType.Flee, Foe), GoalRunFlags.Flight), flight, Steamwoven);
+            Steps(flight, "flight");
+
+            var follow = At(1);
+            follow.At[Leader] = new(19, 10);
+            Drive(new GoalRun(Npc, default, new GoalFrame(GoalType.Follow, Leader)), follow, Steamwoven, 20);
+            Steps(follow, "follow");
+
+            var attack = AiExecutorRules.StartAttack(At(6), Npc, Foe, null, null);
+            Assert.IsTrue(attack.Started, "the attack starts either way");
+            Assert.AreEqual(runs, attack.Run!.Flags.HasFlag(GoalRunFlags.Running), $"attack at level {level}");
+
+            var back = At(1);
+            back.Bits = DangerFlags.BackingOff | DangerFlags.Fighting;
+            back.Away = new(5, 10);
+            Drive(AiExecutorRules.Perform(back, Npc, Foe, null, null, null).Run!, back, Steamwoven);
+            Steps(back, "back off");
+        }
+    }
+
+    // ARC-COMBAT-5726: nothing in the original clears the run flag for the load, so an NPC that becomes overloaded on the way runs on (Original); Steamwoven walks from the next step.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AnNpcOverloadedDuringItsRunRunsOnInTheOriginalOnly(bool runsOn)
+    {
+        foreach (var goal in new[] { GoalType.Flee, GoalType.Follow })
+        {
+            var world = Arena(1);
+            world.At[Leader] = new(29, 10);
+            world.OverloadedRunsOn = runsOn;
+            world.Movers[Npc] = new(Encumbrance: 3, Fatigue: 20, MaxFatigue: 20);
+            var run = new GoalRun(Npc, default, new GoalFrame(goal, goal == GoalType.Flee ? Foe : Leader), goal == GoalType.Flee ? GoalRunFlags.Flight : GoalRunFlags.None);
+            while (!world.Calls.Any(c => c.StartsWith("step", StringComparison.Ordinal))) run = AiExecutorRules.Step(run, world, Rolls, Steamwoven).Run!;
+            world.Calls.Clear();
+            world.Movers[Npc] = new(Encumbrance: 4, Fatigue: 20, MaxFatigue: 20);
+            Drive(run, world, Steamwoven, 25);
+            var steps = world.Calls.Where(c => c.StartsWith("step", StringComparison.Ordinal)).ToArray();
+            Assert.IsTrue(steps.Length > 7, $"{goal}: past the first segment, so its first node ran again");
+            Assert.AreEqual(runsOn, steps.Any(c => c.EndsWith(" run", StringComparison.Ordinal)), $"{goal}");
+        }
     }
 
     [TestMethod]

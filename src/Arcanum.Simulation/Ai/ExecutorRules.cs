@@ -286,7 +286,7 @@ public static partial class AiExecutorRules
             return new(AiPerformKind.Attack, current, refusal);
         }
         var mover = world.Mover(attacker);
-        var flags = !mover.Pc && mover.Fatigue > RunFatigue ? GoalRunFlags.Running : GoalRunFlags.None;
+        var flags = !mover.Pc && mover.Fatigue > RunFatigue && LoadPermitsRun(mover) ? GoalRunFlags.Running : GoalRunFlags.None;
         return new(AiPerformKind.Attack, new GoalRun(attacker, default, new GoalFrame(GoalType.Attack, target, sound: sound), flags)) { Started = true };
     }
 
@@ -370,8 +370,16 @@ public static partial class AiExecutorRules
     // a run wanted is ignored then, an expert walks. The PC's stealth gait is the viewer's (as for RunPermitted).
     public static bool Sneaks(AiMoverFacts mover) => !mover.Pc && mover.Prowling && mover.ProwlingTraining < SkillTraining.Expert;
 
-    public static bool RunPermitted(AiMoverFacts mover) =>
-        mover.Encumbrance < RunRefusedEncumbrance && (mover.Pc || !mover.Prowling || mover.ProwlingTraining >= SkillTraining.Master);
+    public static bool RunPermitted(AiMoverFacts mover) => LoadPermitsRun(mover) && GaitPermitsRun(mover);
+
+    /// <summary>ARC-COMBAT-5726 (0x42B940, 0x434400, 0x436AB0; ledger WE9): whether the load lets a critter, the PC or an NPC, begin to run: an encumbrance level below <see cref="RunRefusedEncumbrance"/>. A refusal refuses no goal, it goes on as a walk.</summary>
+    public static bool LoadPermitsRun(AiMoverFacts mover) => mover.Encumbrance < RunRefusedEncumbrance;
+
+    /// <summary>ARC-COMBAT-5726: whether a run with the run flag goes on running: the concealment's test, and the load's unless <paramref name="overloadedRunsOn"/> (the Original setting: nothing in the original clears the run flag for the load,
+    /// so an NPC that becomes overloaded on the way runs until the run ends).</summary>
+    public static bool KeepsRunning(AiMoverFacts mover, bool overloadedRunsOn) => GaitPermitsRun(mover) && (overloadedRunsOn || LoadPermitsRun(mover));
+
+    private static bool GaitPermitsRun(AiMoverFacts mover) => mover.Pc || !mover.Prowling || mover.ProwlingTraining >= SkillTraining.Master;
 
     // ---- the goal machine ----
 
@@ -756,7 +764,7 @@ public static partial class AiExecutorRules
         switch (goal.Node)
         {
             case 1:
-                var running = RunPermitted(world.Mover(owner));
+                var running = RunPermitted(world.Mover(owner)) || Running(world, owner, flags);
                 return new(Move.Next, 2, Flags: running ? flags | GoalRunFlags.Running : flags & ~GoalRunFlags.Running);
             case 2:
                 return new(Move.Next, 3, Top: goal with { Range = FleeRange });
@@ -871,7 +879,7 @@ public static partial class AiExecutorRules
         // The run near runs unless encumbered; the walk near keeps the run's gait (an item-use run an NPC above 8 fatigue started
         // runs, AG16; a follower's walks; a spread-out run walks near running after a run near).
         var runNear = goal.Goal == GoalType.RunNear;
-        var running = runNear ? RunPermitted(world.Mover(owner)) : Running(world, owner, flags);
+        var running = runNear && RunPermitted(world.Mover(owner)) || Running(world, owner, flags);
         var gait = runNear ? running ? flags | GoalRunFlags.Running : flags & ~GoalRunFlags.Running : flags;
         var path = Plan(world, owner, new(AiPathKind.Near, leader, null, goal.Range, false, running) { NearOccupied = (flags & GoalRunFlags.NearOccupied) != 0 });
         if (path is null) return NoPath(owner, world, AiExecutorReason.NoPath);
@@ -908,7 +916,7 @@ public static partial class AiExecutorRules
         target is not null && world.Tile(target) is { } there && world.Tile(owner) is { } at && Distance(at, there) <= range;
 
     private static bool Running(IAiGoalWorld world, string owner, GoalRunFlags flags) =>
-        (flags & GoalRunFlags.Running) != 0 && RunPermitted(world.Mover(owner));
+        (flags & GoalRunFlags.Running) != 0 && KeepsRunning(world.Mover(owner), world.OverloadedRunsOn);
 
     // ---- action points ----
 

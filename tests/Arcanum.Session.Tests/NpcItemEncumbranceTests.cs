@@ -34,7 +34,7 @@ public sealed class NpcItemEncumbranceTests
         {
             Owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf(), Rules = rules }).Owner!;
             var cells = InventoryStateTests.Facts(SessionItemType.Ammo, 3801, quantity: 100) with { Weight = 8, AmmoType = 0 };
-            SessionSeedItem[] items = [Item("anvil", 1250, held.Contains("anvil") ? null : 101), Item("brick", 2000, held.Contains("brick") ? null : 102), Item("case", 1100, held.Contains("case") ? null : 106), Item("feather", 1, held.Contains("feather") ? null : 103),
+            SessionSeedItem[] items = [Item("anvil", 1250, held.Contains("anvil") ? null : 101), Item("brick", 2000, held.Contains("brick") ? null : 102), Item("case", 1100, held.Contains("case") ? null : 106), Item("feather", 1, held.Contains("feather") ? null : 103), Item("load", 2399, held.Contains("load") ? null : 107),
                 new("cells", cells, held.Contains("cells") ? null : new CellCoord(104, 200)), new("more-cells", cells with { Quantity = 400 }, new CellCoord(105, 200)), new("chest-load", Item("x", 1250).Facts, null)];
             Assert.AreEqual(GameSessionFailure.None, Owner.AttachMapInventory(map ?? Exterior, new SessionMapInventorySeed([new(Guard, SessionHolderKind.Npc, false, false, [], held),
                 new(Other, SessionHolderKind.Npc, false, false, [], []), new("oid:chest", SessionHolderKind.Container, false, false, [], ["chest-load"])], items)).Failure);
@@ -79,6 +79,46 @@ public sealed class NpcItemEncumbranceTests
         Assert.AreEqual(2, bench.Entries);
         bench.Take("anvil");
         Assert.AreEqual(0, bench.Entries);
+    }
+
+    // ARC-COMBAT-5726: the level the run decisions read: 60 % of 4000 is 2400.
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(80)]
+    public void The_run_level_changes_at_the_exact_weight_and_is_read_once_per_change(int map)
+    {
+        // On map 80 the guard's list lies on its home map, away from the hero's.
+        var home = new SessionMapId(map);
+        using var bench = new Bench(map: home, held: "load");
+        var owner = bench.Owner;
+        Assert.AreEqual((3, 0, 0), (owner.QueryNpcEncumbranceLevel(Guard), owner.QueryNpcEncumbranceLevel(Other), owner.QueryNpcEncumbranceLevel("oid:nobody")), "2399 of 4000; one without facts and one no seed lists");
+        bench.Changed(owner.AddItemToNpc(owner.Version, Guard, new(SessionItemType.Generic, 5602, 5, 6), Accept));
+        Assert.AreEqual(3, owner.QueryNpcEncumbranceLevel(Guard));
+        if (home == Exterior) bench.Pick("feather"); else { bench.Changed(owner.AddItemToNpc(owner.Version, Guard, new(SessionItemType.Generic, 5603, 5, 6), Accept)); owner.AttachItemWeights(_ => new(1)); bench.Changed(owner.AddItemToNpc(owner.Version, Guard, new(SessionItemType.Generic, 5604, 5, 6), Accept)); }
+        Assert.AreEqual(4, owner.QueryNpcEncumbranceLevel(Guard), "2400 of 4000");
+        var (reads, asked) = (owner.NpcLevelReads, bench.Asked);
+        for (var i = 0; i < 1000; i++) owner.QueryNpcEncumbranceLevel(Guard);
+        Assert.AreEqual((reads, asked), (owner.NpcLevelReads, bench.Asked), "no read of the list or the host while nothing changed");
+        bench.Changed(owner.RemoveItemFromNpc(owner.Version, Guard, "load"));
+        Assert.AreEqual(0, owner.QueryNpcEncumbranceLevel(Guard));
+        Assert.AreEqual(reads + 1, owner.NpcLevelReads);
+    }
+
+    [TestMethod]
+    public void The_run_level_follows_the_strength_and_the_sector_when_magic_weighs()
+    {
+        using var bench = new Bench(held: "load");
+        var owner = bench.Owner;
+        var places = 0;
+        owner.NpcSectorAptitude = _ => { places++; return 0; };
+        Assert.AreEqual(3, owner.QueryNpcEncumbranceLevel(Guard));
+        places = 0;
+        Assert.AreEqual(3, owner.QueryNpcEncumbranceLevel(Guard));
+        Assert.AreEqual(0, places, "a list without magic weight asks no sector");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddNpcEffect(owner.Version, bench.World.Target, Weak, EffectCause.Spell).Disposition);
+        Assert.AreEqual(5, owner.QueryNpcEncumbranceLevel(Guard), "2399 of 3000");
+        owner.NpcLoadFacts = null;
+        Assert.AreEqual(0, owner.QueryNpcEncumbranceLevel(Guard), "no host, no level");
     }
 
     [TestMethod]
@@ -211,5 +251,20 @@ public sealed class NpcItemEncumbranceTests
         bench.Owner.AttachEncumbranceEffect(null);
         bench.Pick("brick");
         Assert.AreEqual((0, 0), (bench.Entries, bench.Timers.Length));
+    }
+
+    // ARC-COMBAT-5726: a summoned critter is a holder of the map's seed from its creation (0x45F790 exempts none).
+    [TestMethod]
+    public void A_summoned_critter_has_a_run_level()
+    {
+        using var bench = new Bench();
+        var owner = bench.Owner;
+        var critter = owner.CreateObject(owner.Version, SessionCreatedKind.Critter, 17087, Exterior, new CellCoord(110, 200)).Object!.Entity;
+        owner.NpcLoadFacts = npc => npc == critter ? new(SessionLifeTarget.Critter(critter, bench.World.Target.Facts!, bench.World.Target.Loaded), bench.World.Stored) : null;
+        Assert.AreEqual(0, owner.QueryNpcEncumbranceLevel(critter));
+        bench.Changed(owner.PickUpItemByNpc(owner.Version, critter, "load", Accept));
+        Assert.AreEqual(3, owner.QueryNpcEncumbranceLevel(critter));
+        bench.Changed(owner.PickUpItemByNpc(owner.Version, critter, "feather", Accept));
+        Assert.AreEqual(4, owner.QueryNpcEncumbranceLevel(critter));
     }
 }

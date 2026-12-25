@@ -2177,3 +2177,14 @@ Needs two monitors attached to the Mac. Hold Shift while the game starts to open
 | 2 | Choose the other monitor and press Play. Quit and start the game again. | Both times the game opens in fullscreen on the chosen monitor. | open |
 | 3 | Press F11, quit in the window and start again. | The window opens in the middle of the chosen monitor, its title bar below the menu bar. | open |
 | 4 | Quit, unplug the chosen monitor and start the game; then plug it in again and start once more. | Without it the game opens on the other monitor with no error; with it back the game opens on the chosen one again. | open |
+
+## ARC-COMBAT-5726 — an overloaded companion no longer runs (2026-12-25)
+
+A companion that carries 60 % or more of what it can carry now walks after you, attacks and flees at a walk, as in the original (issue #5726). It holds with both rule sets; a companion you overload while it is already running
+finishes that run with the original rules and walks at once with ours.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Load a companion past 60 % (Sogg Mead Mug 4500, Magnus 3000, Gar 3300) and run away from it. | It walks after you and falls behind; when you stop, it comes up. If you get more than about 30 tiles ahead, it appears beside you. | open |
+| 2 | Take items back until it is below 60 % and run again. | It runs after you again. | open |
+| 3 | Start a fight with the loaded companion some tiles away from the enemy. | It walks to the enemy and attacks. | open |
