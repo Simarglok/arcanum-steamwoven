@@ -113,7 +113,8 @@ TRD with [#2934](https://github.com/Simarglok/arcanum-steamwoven/issues/2934).
 
 ## How a look is approved
 
-- **One composite per question**: original | before | after, every alternative labelled; a real-size row at
+- **One composite per question**: original | before | after, every alternative labelled; for a new picture
+  also the comparison of [L1](#look-rules-of-2026-12-25), original | old pack | new; a real-size row at
   2560x1440 (viewed at 100 %); every state (idle, hover, pressed, lit frames); the part at its real place
   in the game for any wiring change. Backgrounds also at 1920x1080 and 1024x768; filter or cell questions
   also at a fractional scale (1920x1080, 1366x768).
@@ -219,8 +220,11 @@ every single task still follows that rule for its own result and components.
   go alone.
 - **Workspaces.** Every task keeps its issue, its own workspace, its own tests and its own review. Picture tasks
   run side by side in child workspaces and open no PR. One lead workspace of the group merges their branches,
-  does the code, installs the accepted pictures into the shared kit (backup first,
-  [where files go](#running-an-hd-task-in-orca)) and makes the PR.
+  does the code, installs the accepted pictures into the shared kit and makes the PR.
+- **What the lead does for a picture task.** A picture task ends when its branch is pushed and reviewed and the
+  owner has accepted its look; its candidates stay in its `work/<TASK>`. The lead then does *Accepted results* of
+  [where files go](#running-an-hd-task-in-orca) for each joined task under that task's code (backup first), and
+  after the merge the tidy of each `work/<TASK>`. This goes before the texts that give these steps to the task itself.
 - **Joining.** Each task enters the lead branch as its own merge commit, so a failing task can be left out and
   the others go on. The review of the joined diff covers the joining and what changed after the single reviews.
 - **Checks.** During the work a task runs only the build, its own tests and the captures it needs. The full set
