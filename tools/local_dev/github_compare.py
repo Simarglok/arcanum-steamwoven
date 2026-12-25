@@ -30,6 +30,7 @@ from tools.local_dev import run_log, run_queue, viewer_tests  # noqa: E402
 
 WORKFLOW, FILE = "tests.yml", "github-tests.jsonl"
 VIEWER = "Arcanum.TerrainViewer.Tests"
+CALL_SECONDS = 60
 RESULT = re.compile(r"(?:Passed|Failed|Skipped)!\s+- Failed:\s*(\d+), Passed:\s*(\d+), Skipped:\s*(\d+), Total:\s*\d+, Duration: .*? - ([\w.]+)\.dll")
 LOG_NAME = re.compile(r"^run-(\d+)-dotnet\.log$")
 Counts = dict[str, list[int]]  # project -> [failed, passed, skipped]
@@ -37,7 +38,10 @@ Call = Callable[..., str]
 
 
 def call(*command: str) -> str:
-    done = subprocess.run(command, capture_output=True, text=True, errors="replace", check=False, cwd=ROOT)
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, errors="replace", check=False, cwd=ROOT, timeout=CALL_SECONDS)
+    except subprocess.TimeoutExpired:
+        raise ValueError(f"{' '.join(command[:4])}: no answer in {CALL_SECONDS} s") from None
     if done.returncode != 0:
         raise ValueError(f"{' '.join(command[:4])}: {done.stderr.strip()[:200]}")
     return done.stdout

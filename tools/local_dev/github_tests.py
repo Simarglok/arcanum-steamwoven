@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 import re
 import time
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
 from . import github_compare, merge_turn
 
@@ -25,9 +25,11 @@ WORKFLOW = ".github/workflows/tests.yml"
 ROOT_TESTS, VIEWER_TESTS, DOCS = "root-tests", "viewer-tests", "docs"
 JOBS = {ROOT_TESTS: "dotnet", VIEWER_TESTS: "dotnet-viewer", DOCS: "docs"}  # check -> job of the workflow
 STEPS = frozenset(("Restore", "Build", "Test", "Documentation check"))  # the steps whose failure says something about the commit
+PUSHED = "is it pushed, on a branch whose name begins with ARC- or arc-?"
 OK, RED, NONE = "ok", "red", "none"  # none: GitHub has no answer (no run, running, cancelled, unreachable), so a run on the Mac may stand in
 PR_LINE = re.compile(r"^Workflow-Change: *\S", re.MULTILINE)  # the line of a PR body that says why its workflow file differs from main's
-FAILURE = re.compile(r"^\s*Failed \S|\berror [A-Z]+\d+|Test host process crashed|inactivity time|^\S+\.md:\d+: |^[\w.]+\.Tests\.[\w.]+$")
+FAILURE = re.compile(r"^\s*Failed \S|\berror [A-Z]+\d+|Test host process crashed|inactivity time|^\S+\.md:\d+: |^[\w.]+\.Tests\.[\w.]+$|^\s+at Arcanum\.\w+\.Tests\.")
+CUT_OFF_SECONDS = 19 * 60.0  # the jobs' timeout-minutes is 20, and GitHub calls a job that passed it cancelled; an ordinary run ends within 5 minutes
 POLL_SECONDS, NO_RUN_SECONDS, LIMIT_SECONDS = 20.0, 180.0, 45 * 60.0
 Call = Callable[..., str]
 
@@ -43,7 +45,6 @@ class Run:
     number: int
     sha: str
     status: str
-    conclusion: str | None
     attempt: int
     jobs: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
@@ -71,25 +72,30 @@ def log_text(run: Run, check: str, call: Call = github_compare.call) -> str:
     return "\n".join(line.partition(" ")[2] for line in text.splitlines())  # each line starts with its time
 
 
-def read(sha: str, call: Call = github_compare.call) -> Run | None:
-    """The newest run of the workflow for exactly this commit with the jobs of its last attempt; None when there is none. ValueError: gh failed."""
+def attempts(sha: str, call: Call = github_compare.call) -> Iterator[Run]:
+    """Every attempt of every run of the workflow for exactly this commit, the newest first, each read when it is asked for. ValueError: gh failed."""
     try:
         listed = json.loads(call("gh", "api", f"repos/{{owner}}/{{repo}}/actions/workflows/{Path(WORKFLOW).name}/runs?head_sha={sha}&per_page=50"))
         runs = [run for run in listed["workflow_runs"] if run["head_sha"] == sha and run["path"].partition("@")[0] == WORKFLOW]
-        if not runs:
-            return None
-        run = max(runs, key=lambda one: (one["run_started_at"], one["id"]))
-        jobs = json.loads(call("gh", "api", f"repos/{{owner}}/{{repo}}/actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100"))["jobs"]
-        return Run(run["id"], sha, run["status"], run["conclusion"], run["run_attempt"], {job["name"]: job for job in jobs if job["head_sha"] == sha})
+        for run in sorted(runs, key=lambda one: (one["run_started_at"], one["id"]), reverse=True):
+            for number in range(run["run_attempt"], 0, -1):
+                path = f"repos/{{owner}}/{{repo}}/actions/runs/{run['id']}/attempts/{number}/jobs?per_page=100"
+                jobs = {job["name"]: job for job in json.loads(call("gh", "api", path))["jobs"] if job["head_sha"] == sha}
+                yield Run(run["id"], sha, run["status"] if number == run["run_attempt"] else "completed", number, jobs)
     except (KeyError, TypeError) as error:
         raise ValueError(f"GitHub's answer has another form than expected: {error!r}") from None
+
+
+def read(sha: str, call: Call = github_compare.call) -> Run | None:
+    """The last attempt of the newest run of this commit; None when there is none."""
+    return next(attempts(sha, call), None)
 
 
 def judge(run: Run | None, check: str, wanted: Sequence[str], call: Call = github_compare.call) -> Answer:
     """What the run says about one check."""
     if run is None:
-        return Answer(NONE, "GitHub has no run of this commit (pushed?)")
-    name = f"GitHub run {run.number}, job {JOBS[check]}"
+        return Answer(NONE, f"GitHub has no run of this commit ({PUSHED})")
+    name = f"GitHub run {run.number}, " + (f"attempt {run.attempt}, " if run.attempt > 1 else "") + f"job {JOBS[check]}"
     job = run.jobs.get(JOBS[check])
     if job is None:
         return Answer(NONE, f"{name}: " + ("the run has no such job" if run.status == "completed" else "not started"))
@@ -99,15 +105,29 @@ def judge(run: Run | None, check: str, wanted: Sequence[str], call: Call = githu
         ours = [step["name"] for step in job.get("steps") or () if step["conclusion"] == "failure" and step["name"] in STEPS]
         if job["conclusion"] in ("failure", "timed_out") and ours:
             return Answer(RED, f"{name}: failed at {ours[0]}")
+        if job["conclusion"] == "cancelled" and job.get("started_at") and github_compare.seconds(job["started_at"], job["completed_at"]) >= CUT_OFF_SECONDS:
+            return Answer(RED, f"{name}: cut off at its time limit")
         return Answer(NONE, f"{name}: {job['conclusion']}, no result about this commit")
-    detail = name + (f", attempt {run.attempt}: name the failure of the first attempt in the PR" if run.attempt > 1 else "")
     if not wanted:
-        return Answer(OK, detail)
+        return Answer(OK, name)
     found = github_compare.counts(log_text(run, check, call))
     wrong = missing_results(found, wanted)
     if wrong:
         return Answer(RED, f"{name} is green, but {'; '.join(wrong)}")
-    return Answer(OK, f"{detail}: {sum(found[project][1] for project in wanted)} tests passed in {len(wanted)} project" + "s" * (len(wanted) > 1))
+    return Answer(OK, f"{name}: {sum(found[project][1] for project in wanted)} tests passed in {len(wanted)} project" + "s" * (len(wanted) > 1))
+
+
+def judge_all(runs: Iterable[Run], check: str, wanted: Sequence[str], call: Call = github_compare.call) -> Answer:
+    """The newest attempt decides when it has a result. When it has none (running, cancelled), an older red one still stands: starting a run
+    again takes no failure away. A green one after a red one counts and names it."""
+    answers = (judge(run, check, wanted, call) for run in runs)
+    newest = next(answers, None) or judge(None, check, wanted, call)
+    red = next((answer for answer in answers if answer.state == RED), None) if newest.state != RED else None
+    if red is None:
+        return newest
+    if newest.state == OK:
+        return Answer(OK, f"{newest.detail}; name the earlier failure in the PR ({red.detail})")
+    return Answer(RED, f"{red.detail}; after it {newest.detail}")
 
 
 def workflow_refusal(base: str, call: Call = github_compare.call) -> str | None:
@@ -130,25 +150,27 @@ def workflow_refusal(base: str, call: Call = github_compare.call) -> str | None:
 
 
 class Github:
-    """The answers for the checkout's HEAD, read once: `tree` is the hash of the working files, which must be the commit's."""
+    """The answers for the checkout's HEAD: `tree` is the hash of the working files, which must be the commit's, since the commit is what merges
+    (a run on the Mac tested the files). A red run is red whatever else is wrong; another workflow file only takes a green one its worth."""
 
     def __init__(self, tree: str | None, base: str = "origin/main", call: Call = github_compare.call, root: Path = ROOT) -> None:
-        self.call, self.root, self.run, self.why = call, root, None, None
+        self.call, self.root, self.runs, self.why, self.dirty = call, root, [], None, False
         try:
             sha, committed = (call("git", "rev-parse", "--verify", name).strip() for name in ("HEAD", "HEAD^{tree}"))
-            self.why = "the working files differ from HEAD, which is what GitHub tested" if tree != committed else workflow_refusal(base, call)
-            if self.why is None:
-                self.run = read(sha, call)
+            self.dirty = tree != committed
+            self.runs = list(attempts(sha, call))
+            self.why = workflow_refusal(base, call)
         except ValueError as error:
             self.why = f"GitHub did not answer: {error}"
 
     def answer(self, check: str) -> Answer:
-        if self.why is not None:
-            return Answer(NONE, self.why)
+        if self.dirty:
+            return Answer(RED, "the files differ from HEAD, the commit that would merge: commit the change, or remove what does not belong to it (git status)")
         try:
-            return judge(self.run, check, projects(check, self.root), self.call)
+            answer = judge_all(self.runs, check, projects(check, self.root), self.call)
         except ValueError as error:
             return Answer(NONE, f"GitHub did not answer: {error}")
+        return answer if self.why is None or answer.state == RED else Answer(NONE, self.why)
 
 
 def wait(sha: str, call: Call = github_compare.call, say: Callable[[str], None] = lambda line: print(line, flush=True), sleep: Callable[[float], None] = time.sleep,
@@ -168,7 +190,7 @@ def wait(sha: str, call: Call = github_compare.call, say: Callable[[str], None] 
         if run and not trouble and (run.status == "completed" or any(job and job["conclusion"] == "failure" for job in jobs)):
             break
         if spent >= limit or run is None and spent >= NO_RUN_SECONDS:
-            say(f"GITHUB-TESTS FAIL {sha[:9]}: " + (f"GitHub did not answer: {trouble}" if trouble else "no run of this commit (is it pushed?)" if run is None
+            say(f"GITHUB-TESTS FAIL {sha[:9]}: " + (f"GitHub did not answer: {trouble}" if trouble else f"no run of this commit ({PUSHED})" if run is None
                                                     else f"run {run.number} has no end after {int(spent // 60)} minutes")
                 + "; on a GitHub outage run ./arcanum smoke root-tests and ./arcanum smoke viewer-tests on the Mac")
             return 1
@@ -176,7 +198,7 @@ def wait(sha: str, call: Call = github_compare.call, say: Callable[[str], None] 
     good = True
     for check in JOBS:
         try:
-            answer = judge(run, check, projects(check), call)
+            answer = judge_all(attempts(sha, call), check, projects(check), call)
             lines = [line.strip()[:200] for line in log_text(run, check, call).splitlines() if FAILURE.search(line)] if answer.state == RED else []
         except ValueError as error:
             answer, lines = Answer(NONE, f"GitHub did not answer: {error}"), []

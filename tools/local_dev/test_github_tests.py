@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import github_tests, merge_turn, own_home, root_tests, run_queue, smoke, smoke_history
+from tools.local_dev import github_compare, github_tests, merge_turn, own_home, root_tests, run_queue, smoke, smoke_history
 
 own_home.use()  # the merge turn and the journal are the test's own
 SHA, WANTED = "a" * 40, github_tests.projects("root-tests")
@@ -23,7 +23,7 @@ def line(project: str, failed: int = 0, passed: int = 5) -> str:
 
 
 def job(name: str, number: int, conclusion: str | None = "success", step: str = "Test", sha: str = SHA) -> dict:
-    return {"name": name, "id": number, "head_sha": sha, "status": "completed" if conclusion else "in_progress", "conclusion": conclusion,
+    return {"name": name, "id": number, "head_sha": sha, "started_at": "2026-12-25T12:00:00Z", "completed_at": "2026-12-25T12:05:00Z", "status": "completed" if conclusion else "in_progress", "conclusion": conclusion,
             "steps": [{"name": step, "conclusion": conclusion}]}
 
 
@@ -35,6 +35,7 @@ class Hub:
         self.jobs = [job("dotnet", 1), job("dotnet-viewer", 2), job("docs", 3)]
         self.logs = {"1": "\n".join(map(line, WANTED)), "2": line("Arcanum.TerrainViewer.Tests"), "3": ""}
         self.blobs = {"HEAD": "W", "origin/main": "W"}
+        self.other: dict[tuple[int, int], list[dict]] = {}  # (run, attempt) -> its jobs, where they are not self.jobs
         self.body: str | None = None
         self.down = False
 
@@ -60,7 +61,8 @@ class Hub:
             return json.dumps({"workflow_runs": self.runs})
         if path.endswith("/logs"):
             return self.logs[path.split("/")[-2]]
-        return json.dumps({"jobs": self.jobs})
+        number, attempt = path.split("/runs/")[1].split("/")[0], path.split("/attempts/")[1].split("/")[0]
+        return json.dumps({"jobs": self.other.get((int(number), int(attempt)), self.jobs)})
 
 
 class AnswerTests(unittest.TestCase):
@@ -88,7 +90,7 @@ class AnswerTests(unittest.TestCase):
             self.hub.runs = runs
             self.assertEqual(set(self.states().values()), {"none"}, runs)
         self.hub.runs = [self.hub.a_run(7)]
-        self.assertEqual(set(self.states(tree="T2").values()), {"none"}, "an edit that is not committed")
+        self.assertEqual(set(self.states(tree="T2").values()), {"red"}, "an edit that is not committed, whatever the Mac tested")
         self.hub.jobs[0]["head_sha"] = "b" * 40
         self.assertEqual(self.states()["root-tests"], "none")
 
@@ -115,17 +117,32 @@ class AnswerTests(unittest.TestCase):
             self.assertEqual([github_tests.projects(check, Path(folder)) for check in github_tests.JOBS],
                              [("Arcanum.New.Tests",), ("Arcanum.TerrainViewer.Tests",), ()])
 
-    def test_the_newest_run_decides_and_a_second_attempt_is_named(self) -> None:
+    def test_an_older_red_run_or_attempt_stands_until_a_newer_one_is_green(self) -> None:
+        red = [job("dotnet", 1, "failure"), *self.hub.jobs[1:]]
+        for runs, old in (([self.hub.a_run(7, run_attempt=2)], (7, 1)), ([self.hub.a_run(8), self.hub.a_run(7)], (7, 1))):
+            self.hub.runs, self.hub.other = runs, {old: red}
+            self.hub.jobs[0] = job("dotnet", 1)
+            self.assertEqual(self.states()["root-tests"], "ok")
+            self.assertIn("name the earlier failure in the PR (GitHub run 7, job dotnet: failed at Test)", self.detail())
+            for conclusion in (None, "cancelled"):
+                self.hub.jobs[0] = job("dotnet", 1, conclusion)
+                self.assertEqual(self.states(), {"root-tests": "red", "viewer-tests": "ok", "docs": "ok"}, conclusion)
+
+    def test_a_job_cut_off_at_its_time_limit_is_red(self) -> None:
+        self.hub.jobs[0] = {**job("dotnet", 1, "cancelled"), "completed_at": "2026-12-25T12:20:15Z"}
+        self.assertEqual(self.states()["root-tests"], "red")
+
+    def test_the_newest_run_decides(self) -> None:
         self.hub.runs = [self.hub.a_run(8, status="in_progress"), self.hub.a_run(7)]
         self.assertEqual(github_tests.read(SHA, self.hub).number, 8)
-        self.hub.runs = [self.hub.a_run(7, run_attempt=2)]
-        self.assertIn("attempt 2: name the failure", self.detail())
 
     def test_another_workflow_file_needs_a_line_in_the_pr(self) -> None:
         self.hub.blobs["origin/main"] = "V"
         for body, state in ((None, "none"), ("It changes the workflow", "none"), ("Workflow-Change:\r\nx", "none"), ("a\r\nWorkflow-Change: ffmpeg\r\n", "ok")):
             self.hub.body = body
             self.assertEqual(self.states()["root-tests"], state, body)
+        self.hub.body, self.hub.jobs[0] = None, job("dotnet", 1, "failure")
+        self.assertEqual(self.states()["root-tests"], "red", "a red run is red whatever its workflow file")
 
     def test_an_unreachable_github_is_no_answer(self) -> None:
         self.hub.down = True
@@ -133,6 +150,12 @@ class AnswerTests(unittest.TestCase):
         self.assertIn("did not answer", self.detail())
         self.hub.down, self.hub.runs = False, [{}]  # another form of the answer
         self.assertEqual(set(self.states().values()), {"none"})
+
+
+class CallTests(unittest.TestCase):
+    def test_a_command_that_never_answers_is_an_error(self) -> None:
+        with mock.patch.object(github_compare, "CALL_SECONDS", 0.05), self.assertRaisesRegex(ValueError, "no answer in"):
+            github_compare.call("sleep", "5")
 
 
 class WaitTests(unittest.TestCase):
@@ -173,7 +196,7 @@ class WaitTests(unittest.TestCase):
         hub.runs = []
         code, text, _ = self.go(hub)
         self.assertEqual(code, 1)
-        self.assertIn("is it pushed?", text)
+        self.assertIn("is it pushed", text)
         self.assertLess(self.now, 300)
         hub.runs = [hub.a_run(7, status="queued")]
         code, text, _ = self.go(hub)

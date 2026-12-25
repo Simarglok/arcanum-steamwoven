@@ -1790,18 +1790,19 @@ git push && ./arcanum smoke github-tests   # one blocking command: waits for the
 python3 -B tools/local_dev/github_compare.py 10    # the last 10 tested commits: GitHub beside the Mac, with run and waiting times
 ```
 
-`github-tests` ends as soon as one job failed, after 3 minutes without a run (not pushed) and after 45 minutes in any case. While it waits it keeps the
+`github-tests` ends as soon as one job failed, after 3 minutes without a run (not pushed, or a branch name that begins with neither `ARC-` nor `arc-`) and after 45 minutes in any case. While it waits it keeps the
 [merge turn](tasks.md#merge-turn) of its checkout. Run it in the background; do not poll `gh`.
 
 **What `./arcanum smoke verify-pr` accepts** (`tools/local_dev/github_tests.py`), for every diff that is not docs-only:
 
-- the newest run of the workflow whose commit hash is exactly HEAD, with no uncommitted change in the checkout, and in it a finished, green job for the check.
-  A run that is missing, running or cancelled, or of another commit, does not count;
+- the newest run of the workflow whose commit hash is exactly HEAD, and in it a finished, green job for the check.
+  A run that is missing, running or cancelled, or of another commit, does not count. A checkout whose files differ from HEAD is refused: the commit is what merges;
 - a run whose workflow file is `origin/main`'s. A PR that changes the file says so in its body with a line `Workflow-Change: <what and why>`;
 - a job whose log holds passed tests and no failed ones for **every** test project under `tests/`. The list comes from the folders, not from the solution: in the
   trial a project taken out of the solution was green on GitHub and on the Mac alike. A filter that matches no test is refused the same way.
 
-A second attempt of a failed run counts; `verify-pr` prints it, and the PR names the first failure.
+A green attempt or run after a red one of the same commit counts; `verify-pr` prints the earlier failure and the PR names it. While the newer one is running or was
+cancelled, the red one stands. A job cut off at its 20 minutes is red too.
 
 **When GitHub gives no answer** (an outage, a run that does not start or was cancelled, a job that failed in a step that is not ours, such as the FFmpeg
 installation; for that last one first try `gh run rerun ID --failed`), the runs on the Mac count: `root-tests` on exactly the files as they are,
