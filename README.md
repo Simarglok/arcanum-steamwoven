@@ -28,7 +28,7 @@ summary table has the counts; requirements differ in size, so they are not a per
 
 Not there yet, among others: much of the NPC AI and the full SCR script runtime (114 of 142 script actions are admitted),
 random encounters on the world map, the NPC day (beds, walking between day and night standpoints), the native trap script
-and the hero's step onto a placed trap marker, most movies, credits and endings (a movie plays only in the game build, through an external `ffmpeg`),
+and the hero's step onto a placed trap marker, most movies, credits and endings (a movie plays only in the game build, through the FFmpeg program in the package),
 the fate window, the skill pane, the rest of the companions window, the remaining windows of the "generated" interface, and a run of
 the Windows build on a Windows 11 PC. The requirement rows and the
 [missing systems plan](docs/project/missing-systems-plan.md#3-map-of-the-systems) name what each part still lacks.

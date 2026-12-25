@@ -119,6 +119,9 @@ public sealed class LauncherScreen
     /// <summary>ARC-UI-4332: the font of the HD interface's text (Alegreya SemiBold by default), stored by Play and used from that start on.</summary>
     public void SetHdTextFont(HdTextFontChoice choice) { Settings = Settings with { HdTextFont = choice }; Notice = null; }
 
+    /// <summary>ARC-UI-5789: the monitor the game opens on; Play stores it and moves the window there.</summary>
+    public void SetMonitor(LauncherMonitor monitor) { Settings = Settings with { Display = Settings.Display with { Monitor = monitor } }; Notice = null; }
+
     /// <summary>The settings to store and open: the ready folder with its source and identity, the rule mode, "show at start" and the debug mode;
     /// null (with the notice) when no ready folder is chosen.</summary>
     public LauncherSettings? Play()
@@ -138,9 +141,9 @@ public sealed class LauncherScreen
         return Settings.WithGameFolder(Folder!);
     }
 
-    /// <summary>Every setting back to its default; the host writes the defaults over the file (<see cref="LauncherSettingsFile.Reset"/>)
+    /// <summary>Every setting but the monitor (ARC-UI-5789) back to its default; the host writes the defaults over the file (<see cref="LauncherSettingsFile.Reset"/>)
     /// and reports with <see cref="ResetDone"/>. The shown folder stays, to be stored again by Play.</summary>
-    public LauncherSettings Reset() => Settings = LauncherSettings.Defaults;
+    public LauncherSettings Reset() => Settings = LauncherSettings.DefaultsKeeping(Settings.Display.Monitor);
 
     /// <summary>ARC-DEV-074: no <c>innoextract</c> on this machine; the install option cannot start (nothing was picked yet).</summary>
     public void InstallToolMissing()

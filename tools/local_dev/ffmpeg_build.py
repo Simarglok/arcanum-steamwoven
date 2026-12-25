@@ -4,14 +4,16 @@
     python3 -B tools/local_dev/ffmpeg_build.py build [--platform mac|win|all] [--root DIR] [--jobs N]
     python3 -B tools/local_dev/ffmpeg_build.py check [--platform mac|win|all] [--root DIR]
     python3 -B tools/local_dev/ffmpeg_build.py compare --movies DIR [--movies DIR ...] [--reference FFMPEG] [--root DIR]
+    python3 -B tools/local_dev/ffmpeg_build.py store [--platform mac|win|all]
     python3 -B tools/local_dev/ffmpeg_build.py configure-line
 
 `build` is a queued load: `./arcanum run --kind dotnet -- python3 -B tools/local_dev/ffmpeg_build.py build`. It downloads the pinned FFmpeg
 release (ffmpeg.org) and, for Windows, the pinned llvm-mingw cross compiler (its GitHub release page) into the ignored folder `local/ffmpeg`
 (or `--root`, or ARCANUM_FFMPEG_ROOT), checks both SHA-256, and builds without a GPL, version 3 or non-free part and without an external
-library. Nothing is installed and nothing here goes into git. A finished platform is the folder `out/mac` or `out/win`: the two programs, the
-licence texts, SOURCE.txt and `build.json` (version, configure line, SHA-256 of the source and of every file). `verify_output` is what a package
-step calls before it copies that folder. How to use it and what shipping asks for: docs/workflow/toolchain.md#own-ffmpeg-build-arc-dev-5787,
+library. Nothing is installed and nothing here goes into git. A finished platform is the folder `out/mac` (universal) or `out/win`: the two
+programs, the exact source archive, the licence texts, SOURCE.txt and `build.json` (version, configure lines, SHA-256 of the source and of every
+file). ARC-DEV-5788: the packages carry that folder whole; `stored` gives it to the package step from a folder of this machine outside every
+worktree, checked by `verify_output`, and builds it only when it is not there. How to use it and what shipping asks for: docs/workflow/toolchain.md#own-ffmpeg-build-arc-dev-5787,
 docs/research/bink-movies.md section 9.
 """
 from __future__ import annotations
@@ -30,12 +32,16 @@ import struct
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 
 REPO = Path(__file__).resolve().parents[2]
 ROOT_VARIABLE = "ARCANUM_FFMPEG_ROOT"
+STORE_VARIABLE = "ARCANUM_FFMPEG_STORE"
+STORE = Path(".local") / "share" / "arcanum-steamwoven-ffmpeg"  # in the home, beside the SDK folders
+STORE_WORK = "build-"
 MANIFEST = "build.json"
-MANIFEST_FORMAT = 1
+MANIFEST_FORMAT = 2
 MARKER = "made-by-ffmpeg_build.txt"  # ./arcanum tidy removes the default folder only with this file in it
 MAX_JOBS = 6
 PROGRAM_SECONDS = 120
@@ -88,32 +94,47 @@ COMMON_OPTIONS = (
     "--disable-ffplay", "--disable-avdevice", "--enable-static", "--disable-shared",
     *(f"--enable-{kind}={','.join(names)}" for kind, names in COMPONENTS.items()),
 )
-MAC_MINIMUM = "13.0"  # the package's own minimum on Apple silicon
+MAC_MINIMUM = {"arm64": "13.0", "x86_64": "12.0"}  # the package's own minimums
+
+
+@dataclass(frozen=True)
+class Build:
+    """One run of configure and make: one architecture of a platform."""
+    arch: str
+    options: tuple[str, ...]
+
+    @property
+    def configure(self) -> tuple[str, ...]:
+        return COMMON_OPTIONS + self.options
 
 
 @dataclass(frozen=True)
 class Platform:
     name: str
-    options: tuple[str, ...]
+    builds: tuple[Build, ...]
     suffix: str
     strip: str
-
-    @property
-    def configure(self) -> tuple[str, ...]:
-        return COMMON_OPTIONS + self.options
 
     @property
     def programs(self) -> tuple[str, str]:
         return "ffmpeg" + self.suffix, "ffprobe" + self.suffix
 
 
+# No nasm on the Mac and none is installed for this: both x86-64 builds use the C and intrinsic code (--disable-x86asm).
 PLATFORMS = {
-    "mac": Platform("mac", ("--arch=arm64", "--cc=clang", "--enable-pthreads", f"--extra-cflags=-mmacosx-version-min={MAC_MINIMUM}",
-                            f"--extra-ldflags=-mmacosx-version-min={MAC_MINIMUM}"), "", "strip"),
-    # No nasm on the Mac and none is installed for this: the C and intrinsic code is used (--disable-x86asm).
-    "win": Platform("win", ("--enable-cross-compile", "--target-os=mingw32", "--arch=x86_64", "--cross-prefix=x86_64-w64-mingw32-", "--cc=x86_64-w64-mingw32-clang",
-                            "--host-cc=/usr/bin/clang", "--disable-x86asm", "--disable-pthreads", "--enable-w32threads",
-                            "--extra-ldflags=-static -Wl,--no-insert-timestamp"), ".exe", "x86_64-w64-mingw32-strip"),
+    # ARC-DEV-5788: universal, as the app is. The Intel half is a cross build of the same compiler.
+    "mac": Platform("mac", (
+        Build("arm64", ("--arch=arm64", "--cc=clang", "--enable-pthreads", f"--extra-cflags=-mmacosx-version-min={MAC_MINIMUM['arm64']}",
+                        f"--extra-ldflags=-mmacosx-version-min={MAC_MINIMUM['arm64']}")),
+        Build("x86_64", ("--enable-cross-compile", "--target-os=darwin", "--arch=x86_64", "--cc=clang", "--disable-x86asm", "--enable-pthreads",
+                         f"--extra-cflags=-arch x86_64 -mmacosx-version-min={MAC_MINIMUM['x86_64']}",
+                         f"--extra-ldflags=-arch x86_64 -mmacosx-version-min={MAC_MINIMUM['x86_64']}")),
+    ), "", "strip"),
+    "win": Platform("win", (
+        Build("x86_64", ("--enable-cross-compile", "--target-os=mingw32", "--arch=x86_64", "--cross-prefix=x86_64-w64-mingw32-", "--cc=x86_64-w64-mingw32-clang",
+                         "--host-cc=/usr/bin/clang", "--disable-x86asm", "--disable-pthreads", "--enable-w32threads",
+                         "--extra-ldflags=-static -Wl,--no-insert-timestamp")),
+    ), ".exe", "x86_64-w64-mingw32-strip"),
 }
 # DLLs every Windows 10 and 11 has. Another name in the import table (libunwind, winpthreads) would have to be shipped too.
 WINDOWS_DLLS = frozenset({"advapi32.dll", "bcrypt.dll", "kernel32.dll", "ole32.dll", "psapi.dll", "shell32.dll", "user32.dll"})
@@ -152,12 +173,16 @@ def claim_root(root: Path) -> None:
     (root / MARKER).write_text("Everything here comes back with tools/local_dev/ffmpeg_build.py build (docs/workflow/toolchain.md).\n", encoding="utf-8")
 
 
-def configure_line(platform: Platform) -> str:
+def configure_line(build: Build) -> str:
     """The options as FFmpeg's configure writes them into the programs: a value with another character than these is quoted."""
     def quoted(option: str) -> str:
         name, equals, value = option.partition("=")
         return f"{name}='{value}'" if re.search(r"[^A-Za-z0-9_/.+-]", value) else name + equals + value
-    return " ".join(map(quoted, platform.configure))
+    return " ".join(map(quoted, build.configure))
+
+
+def configure_lines(platform: Platform) -> dict[str, str]:
+    return {build.arch: configure_line(build) for build in platform.builds}
 
 
 def sha256(path: Path) -> str:
@@ -296,34 +321,52 @@ def check_configuration(config: str, components: str) -> dict[str, list[str]]:
 
 
 def source_note(platform: Platform) -> str:
-    return (f"These programs are FFmpeg {VERSION}, unmodified, licensed under the GNU Lesser General Public License version 2.1 or later\n"
-            f"(COPYING.LGPLv2.1). FFmpeg is a trademark of Fabrice Bellard; its authors own it, see https://ffmpeg.org/.\n\n"
-            f"Source archive: {SOURCE.name}\nPublished at: {SOURCE.url}\nSHA-256: {SOURCE.sha256}\n\n"
-            f"Configured in an empty folder beside the unpacked source, then `make ffmpeg{platform.suffix} ffprobe{platform.suffix}`:\n\n"
-            f"configure {configure_line(platform)}\n\n"
-            f"Compiler: {f'{COMPILER.top} ({COMPILER.url})' if platform.suffix else 'Apple clang'}. The programs were then stripped of their symbols.\n")
+    lines = "\n".join(f"{arch}: configure {line}" for arch, line in configure_lines(platform).items())
+    joined = " The two architectures were joined with lipo." if len(platform.builds) > 1 else ""
+    return (f"This software uses libraries from the FFmpeg project under the LGPLv2.1.\n\n"
+            f"These programs are FFmpeg {VERSION}, unmodified, licensed under the GNU Lesser General Public License version 2.1 or later\n"
+            f"(COPYING.LGPLv2.1). FFmpeg is a trademark of Fabrice Bellard; its authors own it, see https://ffmpeg.org/.\n"
+            f"The game runs them as separate programs. You may examine, change and replace them.\n\n"
+            f"Source archive: {SOURCE.name}, in this folder\nPublished at: {SOURCE.url}\nSHA-256: {SOURCE.sha256}\n\n"
+            f"Configured in an empty folder beside the unpacked source, then `make {' '.join(platform.programs)}`:\n\n"
+            f"{lines}\n\n"
+            f"Compiler: {f'{COMPILER.top} ({COMPILER.url})' if platform.suffix else 'Apple clang'}. The programs were then stripped of their symbols.{joined}\n")
 
 
-def build_platform(platform: Platform, root: Path, source: Path, compiler: Path | None, signature: str, jobs: int, say: Callable[[str], None]) -> Path:
+def build_programs(platform: Platform, build: Build, work: Path, source: Path, env: dict[str, str], jobs: int) -> dict[str, list[str]]:
+    """Configures, makes and strips one architecture into work/<arch>; returns its components."""
+    objects, stripped = work / "objects" / build.arch, work / build.arch
+    objects.mkdir(parents=True)
+    stripped.mkdir()
+    run([source / "configure", *build.configure], cwd=objects, env=env, log=work / f"configure-{build.arch}.log")
+    components = check_configuration((objects / "config.h").read_text(encoding="utf-8"), (objects / "config_components.h").read_text(encoding="utf-8"))
+    run(["make", f"-j{jobs}", *platform.programs], cwd=objects, env=env, log=work / f"make-{build.arch}.log")
+    for program in platform.programs:
+        shutil.copy2(objects / program, stripped / program)
+        run([platform.strip, *([] if platform.suffix else ["-x"]), stripped / program], env=env)
+    return components
+
+
+def build_platform(platform: Platform, root: Path, source: Path, archive: Path, compiler: Path | None, signature: str, jobs: int, say: Callable[[str], None]) -> Path:
     started = time.monotonic()
     work = root / "build" / platform.name
     shutil.rmtree(work, ignore_errors=True)
-    objects, temporary = work / "objects", work / "tmp"
-    objects.mkdir(parents=True)
-    temporary.mkdir()
-    env = build_environment(compiler, temporary)
-    run([source / "configure", *platform.configure], cwd=objects, env=env, log=work / "configure.log")
-    components = check_configuration((objects / "config.h").read_text(encoding="utf-8"), (objects / "config_components.h").read_text(encoding="utf-8"))
-    run(["make", f"-j{jobs}", *platform.programs], cwd=objects, env=env, log=work / "make.log")
-
-    incoming = work / "out"
+    temporary, incoming = work / "tmp", work / "out"
+    temporary.mkdir(parents=True)
     incoming.mkdir()
+    env = build_environment(compiler, temporary)
+    share = max(1, jobs // len(platform.builds))
+    with ThreadPoolExecutor(len(platform.builds)) as pool:
+        components = list(pool.map(lambda build: build_programs(platform, build, work, source, env, share), platform.builds))[0]
     for program in platform.programs:
-        shutil.copy2(objects / program, incoming / program)
-        run([platform.strip, incoming / program] if platform.suffix else [platform.strip, "-x", incoming / program], env=env)
-        if not platform.suffix:
-            # strip breaks the linker's ad-hoc signature, without which Apple silicon starts nothing. The package signs again.
+        parts = [work / build.arch / program for build in platform.builds]
+        if platform.suffix:
+            shutil.copy2(parts[0], incoming / program)
+        else:
+            run(["/usr/bin/lipo", "-create", *parts, "-output", incoming / program], env=env)
+            # strip breaks the linker's ad-hoc signature, without which Apple silicon starts nothing. The package keeps this one.
             run(["/usr/bin/codesign", "--force", "--sign", "-", "--identifier", program, incoming / program], env=env)
+    shutil.copyfile(archive, incoming / SOURCE.name)
     for name in SOURCE_LICENSES:
         shutil.copyfile(source / name, incoming / name)
     if platform.suffix and compiler:
@@ -332,7 +375,7 @@ def build_platform(platform: Platform, root: Path, source: Path, compiler: Path 
     (incoming / "SOURCE.txt").write_text(source_note(platform), encoding="utf-8")
     tool = run([compiler / "bin" / "x86_64-w64-mingw32-clang" if compiler else "/usr/bin/clang", "--version"], env=env).splitlines()[0]
     manifest = {
-        "format": MANIFEST_FORMAT, "platform": platform.name, "version": VERSION, "license": LICENSE_TEXT, "configure": configure_line(platform),
+        "format": MANIFEST_FORMAT, "platform": platform.name, "version": VERSION, "license": LICENSE_TEXT, "configure": configure_lines(platform),
         "source": {"name": SOURCE.name, "url": SOURCE.url, "sha256": SOURCE.sha256, "signature": signature},
         "compiler": {"version": tool.split(" (http")[0], **({"url": COMPILER.url, "sha256": COMPILER.sha256} if compiler else {})},
         "components": components, "programs": list(platform.programs),
@@ -344,7 +387,7 @@ def build_platform(platform: Platform, root: Path, source: Path, compiler: Path 
     output.parent.mkdir(exist_ok=True)
     shutil.rmtree(output, ignore_errors=True)
     incoming.replace(output)
-    shutil.rmtree(objects)
+    shutil.rmtree(work / "objects")
     sizes = ", ".join(f"{name} {manifest['files'][name]['bytes'] / 1e6:.2f} MB" for name in platform.programs)
     say(f"{platform.name}: built in {time.monotonic() - started:.0f} s: {sizes}")
     return output
@@ -363,8 +406,47 @@ def build(names: Sequence[str], root: Path, jobs: int, say: Callable[[str], None
         compiler = folders[1] if "win" in names else None
         # Both platforms side by side share the job count: configure is one process each.
         share = max(1, jobs // len(names))
-        for done in [pool.submit(build_platform, PLATFORMS[name], root, folders[0], compiler if name == "win" else None, signature, share, say) for name in names]:
+        for done in [pool.submit(build_platform, PLATFORMS[name], root, folders[0], archives[0], compiler if name == "win" else None, signature, share, say) for name in names]:
             done.result()
+
+
+# --- the machine's own copy, for the packages (ARC-DEV-5788) ---------------------------------------------------------
+
+def store_folder() -> Path:
+    named = os.environ.get(STORE_VARIABLE)
+    return Path(named).expanduser().resolve() if named else Path.home() / STORE
+
+
+def store_key() -> str:
+    """The FFmpeg version and a digest of everything else that decides the output: the pins, the configure lines, the output's own layout."""
+    decided = [MANIFEST_FORMAT, SOURCE.sha256, COMPILER.sha256, *(source_note(platform) for platform in PLATFORMS.values())]
+    return f"{VERSION}-{hashlib.sha256(json.dumps(decided).encode()).hexdigest()[:12]}"
+
+
+def stored(name: str, say: Callable[[str], None] = print) -> tuple[Path, dict[str, object]]:
+    """The finished platform folder of this machine and its manifest, checked by `verify_output` on every use. It is built, with a download,
+    only when it is missing or damaged; a build that fails raises BuildError and leaves what was there."""
+    store = store_folder()
+    folder = store / store_key() / name
+    try:
+        return folder, verify_output(folder, name)
+    except BuildError as error:
+        say(f"{f'the stored build cannot be used ({error})' if folder.exists() else f'no stored build at {folder}'}: building FFmpeg {VERSION} for {name}")
+    store.mkdir(parents=True, exist_ok=True)
+    for left in store.glob(STORE_WORK + "*"):  # a run that was killed; a living one is minutes old
+        if time.time() - left.stat().st_mtime > 24 * 3600:
+            shutil.rmtree(left, ignore_errors=True)
+    work = Path(tempfile.mkdtemp(prefix=STORE_WORK, dir=store))
+    try:
+        root = checked_root(work / "root")
+        build([name], root, MAX_JOBS, say)
+        folder.parent.mkdir(exist_ok=True)
+        if folder.exists():
+            folder.replace(work / "damaged")
+        (root / "out" / name).replace(folder)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return folder, verify_output(folder, name)
 
 
 # --- checks of a finished output -------------------------------------------------------------------------------------
@@ -414,20 +496,30 @@ def check_windows_program(data: bytes) -> list[str]:
     return names
 
 
-def check_mac_program(path: Path) -> list[str]:
-    if (archs := run(["/usr/bin/lipo", "-archs", path]).split()) != ["arm64"]:
+def rosetta() -> bool:
+    """Whether this Mac starts Intel programs."""
+    try:
+        return subprocess.run(["/usr/bin/arch", "-x86_64", "/usr/bin/true"], capture_output=True, timeout=PROGRAM_SECONDS).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def check_mac_program(path: Path) -> None:
+    if set(archs := run(["/usr/bin/lipo", "-archs", path]).split()) != set(MAC_MINIMUM):
         raise BuildError(f"{path.name}: architectures {archs}")
-    if (minimum := re.search(r"^\s*minos (\S+)", run(["/usr/bin/otool", "-l", path]), re.M)) is None or minimum[1] != MAC_MINIMUM:
-        raise BuildError(f"{path.name}: another minimum macOS than {MAC_MINIMUM}")
-    libraries = [line.split()[0] for line in run(["/usr/bin/otool", "-L", path]).splitlines()[1:] if line.strip()]
-    foreign = [name for name in libraries if not name.startswith(("/usr/lib/", "/System/Library/"))]
-    if foreign or not libraries:
-        raise BuildError(f"{path.name}: libraries outside the system: {foreign or 'none listed'}")
-    run(["/usr/bin/codesign", "--verify", "--strict", path])
-    text = " ".join(run([path, "-L"], seconds=PROGRAM_SECONDS).split())
-    if "GNU Lesser General Public License" not in text or "either version 2.1 of the License, or (at your option) any later version" not in text:
-        raise BuildError(f"{path.name} -L does not say {LICENSE_TEXT}")
-    return libraries
+    for arch, wanted in MAC_MINIMUM.items():
+        if (minimum := re.search(r"^\s*minos (\S+)", run(["/usr/bin/otool", "-arch", arch, "-l", path]), re.M)) is None or minimum[1] != wanted:
+            raise BuildError(f"{path.name} ({arch}): another minimum macOS than {wanted}")
+        libraries = [line.split()[0] for line in run(["/usr/bin/otool", "-arch", arch, "-L", path]).splitlines()[1:] if line.strip()]
+        foreign = [name for name in libraries if not name.startswith(("/usr/lib/", "/System/Library/"))]
+        if foreign or not libraries:
+            raise BuildError(f"{path.name} ({arch}): libraries outside the system: {foreign or 'none listed'}")
+    run(["/usr/bin/codesign", "--verify", "--strict", "--all-architectures", path])
+    # The Intel half is started too where Rosetta is there.
+    for start in ([], *([["/usr/bin/arch", "-x86_64"]] if rosetta() else [])):
+        text = " ".join(run([*start, path, "-L"], seconds=PROGRAM_SECONDS).split())
+        if "GNU Lesser General Public License" not in text or "either version 2.1 of the License, or (at your option) any later version" not in text:
+            raise BuildError(f"{path.name} -L does not say {LICENSE_TEXT}")
 
 
 def verify_output(folder: Path, name: str) -> dict[str, object]:
@@ -440,11 +532,11 @@ def verify_output(folder: Path, name: str) -> dict[str, object]:
                   manifest["components"], manifest["programs"])
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise BuildError(f"{folder}: no usable {MANIFEST}: {error}") from error
-    if pinned != (MANIFEST_FORMAT, name, VERSION, LICENSE_TEXT, configure_line(platform), SOURCE.sha256, expected_components(), list(platform.programs)):
+    if pinned != (MANIFEST_FORMAT, name, VERSION, LICENSE_TEXT, configure_lines(platform), SOURCE.sha256, expected_components(), list(platform.programs)):
         raise BuildError(f"{folder}: {MANIFEST} is of another build than this script makes")
     if name == "win" and manifest.get("compiler", {}).get("sha256") != COMPILER.sha256:
         raise BuildError(f"{folder}: built by another compiler than the pinned one")
-    needed = {*platform.programs, *SOURCE_LICENSES, "SOURCE.txt", *(COMPILER_LICENSES.values() if name == "win" else ())}
+    needed = {*platform.programs, *SOURCE_LICENSES, SOURCE.name, "SOURCE.txt", *(COMPILER_LICENSES.values() if name == "win" else ())}
     present = {path.name for path in folder.iterdir()} - {MANIFEST}
     if set(files) != needed or present != needed:
         raise BuildError(f"{folder}: files {sorted(present)}, expected {sorted(needed)}")
@@ -453,6 +545,8 @@ def verify_output(folder: Path, name: str) -> dict[str, object]:
             raise BuildError(f"{folder / file} is not the file of {MANIFEST}")
     if (folder / "SOURCE.txt").read_text(encoding="utf-8") != source_note(platform):
         raise BuildError(f"{folder}: SOURCE.txt is not the one of this script")
+    if files[SOURCE.name][1] != SOURCE.sha256:
+        raise BuildError(f"{folder / SOURCE.name} is not the pinned source archive")
     for file, digest in LICENSE_SHA256.items():
         if file in needed and files[file][1] != digest:
             raise BuildError(f"{folder / file} is not the licence text of the pinned archive")
@@ -460,7 +554,7 @@ def verify_output(folder: Path, name: str) -> dict[str, object]:
         data = (folder / program).read_bytes()
         if b"/Users/" in data or os.fsencode(Path.home()) in data:
             raise BuildError(f"{program} holds a path of this machine")
-        if LICENSE_TEXT.encode() not in data or configure_line(platform).encode() + b"\0" not in data or any(option.encode() in data for option in FORBIDDEN_OPTIONS):
+        if LICENSE_TEXT.encode() not in data or any(line.encode() + b"\0" not in data for line in configure_lines(platform).values()) or any(option.encode() in data for option in FORBIDDEN_OPTIONS):
             raise BuildError(f"{program}: its licence or configure text is not that of this script")
         if [words for words in PROGRAM_WORDS.values() if words in data] != [PROGRAM_WORDS[Path(program).stem]] or VERSION.encode() + b"\0" not in data:
             raise BuildError(f"{program} is another program or another version than FFmpeg {VERSION}")
@@ -527,11 +621,11 @@ def compare(movies: Sequence[Path], own: Path, reference: Path, say: Callable[[s
 def main(arguments: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build and check the project's own small LGPL FFmpeg.")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("build", "check", "compare", "configure-line"):
+    for name in ("build", "check", "compare", "store", "configure-line"):
         command = commands.add_parser(name)
-        if name != "configure-line":
+        if name not in ("store", "configure-line"):
             command.add_argument("--root", type=Path, default=default_root(), help="working folder (default local/ffmpeg of this checkout)")
-        if name in ("build", "check"):
+        if name in ("build", "check", "store"):
             command.add_argument("--platform", choices=(*PLATFORMS, "all"), default="all")
         if name == "build":
             command.add_argument("--jobs", type=int, choices=range(1, MAX_JOBS + 1), default=MAX_JOBS)
@@ -542,7 +636,12 @@ def main(arguments: Sequence[str] | None = None) -> int:
     try:
         if options.command == "configure-line":
             for platform in PLATFORMS.values():
-                print(f"{platform.name}: configure {configure_line(platform)}")
+                for arch, line in configure_lines(platform).items():
+                    print(f"{platform.name} {arch}: configure {line}")
+            return 0
+        if options.command == "store":
+            for name in PLATFORMS if options.platform == "all" else [options.platform]:
+                print(f"{name}: checked: {stored(name)[0]}")
             return 0
         root = checked_root(options.root)
         if options.command == "compare":

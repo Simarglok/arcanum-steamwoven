@@ -131,6 +131,9 @@ public sealed partial class GameSessionOwner
     /// <summary>Whether the session deleted the item.</summary>
     public bool IsItemDestroyed(string entity) { ThrowIfDisposed(); return _durability.Destroyed.Contains(entity); }
 
+    /// <summary>ARC-RENDER-5731: whether the session's durability record of the item says broken (an item never damaged here has none).</summary>
+    public bool IsItemBroken(string entity) { ThrowIfDisposed(); return _durability.Records.TryGetValue(entity, out var condition) && condition.Broken; }
+
     /// <summary>Detached copy of the saved durability records.</summary>
     internal SessionDurabilityState QueryDurability() { ThrowIfDisposed(); return _durability.Capture(); }
 

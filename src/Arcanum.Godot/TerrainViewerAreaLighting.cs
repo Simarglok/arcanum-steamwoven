@@ -311,32 +311,34 @@ public partial class TerrainViewerApp
     // changes only with it, with the shown map's lighting and with the lighting toggle. The light follows the hero because the canvas makes
     // the lighting from the hero's placement at every submission.
     // ARC-MAGIC-1229: a signature of the live eye candy lights is part of the key, so a glow that starts or ends hands the canvas a source that has it or not.
-    private (CarriedLightSize Size, AreaLightingPlan? Lighting, bool Lit, int EyeCandy, int Npcs)? _carriedKey;
+    private protected (CarriedLightSize Size, AreaLightingPlan? Lighting, bool Lit, int EyeCandy, int Npcs)? _carriedKey;
 
     // ARC-RENDER-5680: a map's start and a load make every object's colour anew.
     private void ResetCarriedLight() { _carriedKey = null; _canvas?._areaHeldLight.Clear(); }
 
     // ARC-MAGIC-1561 (ledger RM3c, IE5): the carried light of an NPC whose worn items the session recalculated (its best-items wield, a magick or tech point write): the size the recalculation
     // 0x467E80 gives (None: no light), at the NPC's T0 cell with the offsets of its row, where the AI host's step or the companion group stands it elsewhere. Read again when the session changes.
+    // ARC-RENDER-5731: the companions carried here are asked too (their list lies on their home map's seed); a group built again or a list attached moves no revision, so both are part of what was read.
     private readonly record struct NpcCarried(CarriedLightSize Size, long X, long Y, int OffsetX, int OffsetY);
 
-    private (GameSessionOwner? Session, AreaAiHost? Host, AreaAiScene Scene, IReadOnlyList<AreaAiNpc> Npcs, GameSessionVersion Version)? _npcLightRead;
+    private (GameSessionOwner? Session, AreaAiHost? Host, AreaAiScene Scene, IReadOnlyList<AreaAiNpc> Npcs, GameSessionVersion Version, AreaCompanionGroup? Group, long Seeds)? _npcLightRead;
     private IReadOnlyDictionary<AreaObjectKey, NpcCarried> _npcLights = new Dictionary<AreaObjectKey, NpcCarried>();
     private int _npcLightsKey;
 
     private (IReadOnlyDictionary<AreaObjectKey, NpcCarried> Lights, int Key) NpcCarriedLights()
     {
         if (_areaSession is not { } session || _aiHost is not { } ai || !ReferenceEquals(ai.Session, session)) { _npcLightRead = null; return (_npcLights = new Dictionary<AreaObjectKey, NpcCarried>(), _npcLightsKey = 0); }
-        var read = (session, ai, ai.Scene, ai.Scene.Npcs, session.Version);
-        if (_npcLightRead is { } known && ReferenceEquals(known.Session, session) && ReferenceEquals(known.Host, ai) && ReferenceEquals(known.Scene, read.Item3) && ReferenceEquals(known.Npcs, read.Item4) && known.Version == read.Item5) return (_npcLights, _npcLightsKey);
-        var map = new SessionMapId(ai.Scene.RuntimeMap);
+        var read = (session, ai, ai.Scene, ai.Scene.Npcs, session.Version, _areaCompanions, session.QueryInventorySeedGeneration());
+        if (_npcLightRead is { } known && ReferenceEquals(known.Session, session) && ReferenceEquals(known.Host, ai) && ReferenceEquals(known.Scene, read.Item3) && ReferenceEquals(known.Npcs, read.Item4) && known.Version == read.Item5
+            && ReferenceEquals(known.Group, read._areaCompanions) && known.Seeds == read.Item7) return (_npcLights, _npcLightsKey);
+        var npcs = AreaCompanionGroup.WithCarried(ai.Scene.Npcs, _areaCompanions);
         // The restock host still loading: nothing is known, nothing is kept (the saved lights stand) and the next frame asks again.
-        var found = AreaEvents.NpcLights(map, ai.Scene.Npcs.Select(npc => npc.Entity));
+        var found = AreaEvents.NpcLights(npcs.Select(npc => npc.Entity));
         if (found is null) { _npcLightRead = null; return (_npcLights = new Dictionary<AreaObjectKey, NpcCarried>(), _npcLightsKey = 0); }
         _npcLightRead = read;
         var lights = new Dictionary<AreaObjectKey, NpcCarried>();
         var hash = new HashCode();
-        foreach (var npc in ai.Scene.Npcs)
+        foreach (var npc in npcs)
         {
             if (!found.TryGetValue(npc.Entity, out var size)) continue;
             int Offset(int slot) => npc.Row.EffectiveFields.FirstOrDefault(f => f.Slot == slot && f.Presence == AreaPresence.Value)?.Number is { } n && n is >= int.MinValue and <= int.MaxValue ? (int)n : 0;
