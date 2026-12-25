@@ -533,7 +533,7 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   `tidy` (dry run without `--apply`) removes the regenerable ones of that
   worktree: `bin/`, `obj/`, `.godot/` beside a `project.godot`, `__pycache__/`,
   `.pytest_cache/`, the tool virtual environments `local/original-oracle/venv` and
-  `local/hd-font/venv`, and `.claude/settings.json` when it equals the main
+  `local/hd-font/venv`, the FFmpeg build `local/ffmpeg`, and `.claude/settings.json` when it equals the main
   checkout's copy. Every other ignored path (`local/` data, `artifacts/`,
   `research-private/`, `toolkit/`, a differing `settings.json`) is never removed;
   it is printed as `blocks Orca cleanup` with its size and `--strict` then exits

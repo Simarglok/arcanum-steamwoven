@@ -316,7 +316,7 @@ class CleanDevTests(unittest.TestCase):
         git("add", "A.cs", "A.cs.uid", ".gitignore", "tools/t.py"); git("commit", "-qm", "c")
         git("update-ref", "refs/remotes/origin/main", "HEAD")
         trees = self.root / "trees"
-        for name in ("uid", "uid-edited", "venv", "venv-data", "research", "squash", "squash-later", "squash-unknown"):
+        for name in ("uid", "uid-edited", "venv", "venv-data", "ffmpeg", "ffmpeg-other", "research", "squash", "squash-later", "squash-unknown"):
             git("worktree", "add", "-q", "-b", name, str(trees / name))
         (trees / "uid/B.cs.uid").write_text("u")
         (trees / "uid/new").mkdir(); (trees / "uid/new/C.cs.uid").write_text("u")
@@ -324,6 +324,9 @@ class CleanDevTests(unittest.TestCase):
         (trees / "venv/local/original-oracle/venv/lib").mkdir(parents=True); (trees / "venv/local/original-oracle/venv/lib/x").write_text("x")
         (trees / "venv/tools/__pycache__").mkdir(); (trees / "venv/tools/__pycache__/m.pyc").write_text("x")
         (trees / "venv-data/local/original-oracle/venv").mkdir(parents=True); (trees / "venv-data/local/notes.txt").write_text("x")
+        for name in ("ffmpeg", "ffmpeg-other"):
+            (trees / name / "local/ffmpeg").mkdir(parents=True); (trees / name / "local/ffmpeg/x").write_text("x")
+        (trees / "ffmpeg/local/ffmpeg/made-by-ffmpeg_build.txt").write_text("x")
         (trees / "research/research-private").mkdir(); (trees / "research/research-private/export").write_text("x")
         heads = {}
         for name in ("squash", "squash-later", "squash-unknown"):
@@ -334,6 +337,7 @@ class CleanDevTests(unittest.TestCase):
         with mock.patch.object(clean, "_squash_merged", side_effect=asked):
             found = {Path(item["path"]).name: item["class"] for item in clean.worktrees(checkout)}
         self.assertEqual(found, {"uid": "removable", "uid-edited": "keep", "venv": "removable", "venv-data": "keep",
+                                 "ffmpeg": "removable", "ffmpeg-other": "keep",
                                  "research": "keep", "squash": "removable", "squash-later": "keep", "squash-unknown": "keep"})
 
     def test_squash_merged_degrades_to_keep_without_a_clear_yes(self) -> None:
