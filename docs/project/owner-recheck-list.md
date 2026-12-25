@@ -2368,6 +2368,16 @@ The body of a companion that dies away from the map it comes from still lights t
 | 2 | Open the logbook and the schematics and compare them in the same way. | The same plank as in the reading window; the book's and the tabs' shadows fall to the right and down. | open |
 | 3 | Look along the upper and the lower edge of the wood and beside the round view. | No light or dark line where the wood meets the strips and no vertical seam. | open |
 
+## ARC-UI-5869 — the round buttons of the bars on their rings (2026-12-25)
+
+[#5869](https://github.com/Simarglok/arcanum-steamwoven/issues/5869). Known difference: the ring of the Fate Points button is even all round; in the original it is one pixel wider on the right and thinner on the left.
+
+| # | Step | Expected (original) | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, look at the Fate Points and Sleep buttons of the top strip, then switch HD off and on again. | The dark dome stands in the middle of its ring and both stay at the same place; one ring, bright above and at the upper left, dark at the lower right. | open |
+| 2 | Hold each of the two buttons down. | The dome darkens at the upper left and the ring's inner edge lights up at the lower right; nothing moves. | open |
+| 3 | Look at the four round buttons of the bottom strip at rest, under the pointer and held. | Each stands in the middle of its ring in every state. | open |
+
 ## ARC-UI-5858 — the hits and misses of NPCs and hits on objects are heard (2026-12-25)
 
 Every attack sounds with its result, whoever strikes and whatever is struck (issue #5858). The sound comes from the attacker and gets quieter with its distance from the middle of the screen. Save the game first, turn the music down.
@@ -2379,6 +2389,16 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 3 | Scroll the view away from a fight, then back. | The blows get quieter and come from the side of the fight, then loud again. | open |
 | 4 | Hit a wooden door, a chest and a wall with your fists and with a sword. | Each blow is heard once, and the material is heard: wood is not like stone or flesh. | open |
 | 5 | Let an archer shoot at you from a few steps away. | The bow is heard at the shot. A hit is heard when the arrow arrives; an arrow that misses gives no second sound. | open |
+
+## ARC-UI-2932 — the world map's frame in the kit (2026-12-25)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the world map, then the continent view and a town map, and switch HD off and on again in each. | The wood, the gilt lines, the compass rose, the two black readouts and the red route legend stay at the same places, only sharper with HD on. | open |
+| 2 | Look at the letters N E S W on the rose and at the red route legend. | The letters are cut into the badges with dark red paint inside; the legend is paint on the wood, its grain shows through the red. | open |
+| 3 | Move the pointer over the map and set a route. | The coordinates stand inside the two black readouts; the route has the legend's red. | open |
+| 4 | Look at the shadows of the rose, of the Travel button's ring and of the lower bracket. | They fall to the right and down. | open |
+| 5 | Look at the round view of the hero in each of the three views and click it. | It stands lower and further right than in the inventory, clear of the upper strip; the click closes the window. | open |
 
 ## ARC-WORLD-5877 — a companion on a map it was taken to is like one at home (2026-12-25)
 

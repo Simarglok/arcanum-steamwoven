@@ -66,7 +66,7 @@ public sealed class VirgilCaveOriginalTests
         var inbound = transitions.Process(NeighborDirection.XPlus, carry.Changes)!;
         Assert.AreEqual(GameSessionFailure.None, transitions.LastRefusal);
         Assert.AreEqual((79, revision + 1), (transitions.CurrentMap, session.Version.Revision));
-        Assert.AreEqual(new AreaCompanionWhere(inside, (new CellCoord(2087, 2018), NeighborDirection.XPlus), null), AreaCompanionPlacement.Where(session, home, virgil.Entity));
+        Assert.AreEqual(new AreaCompanionWhere(inside, (new CellCoord(2087, 2018), virgil.MapFacing), null), AreaCompanionPlacement.Where(session, home, virgil.Entity));
 
         // In the cave he stands on the arrival cell with the PC, then steps off to an Open neighbour.
         var visit = AreaCompanionGroup.Create(templates, caveMap.Steps, caveMap.Chart, session, inside, SimulationTime.At(0));

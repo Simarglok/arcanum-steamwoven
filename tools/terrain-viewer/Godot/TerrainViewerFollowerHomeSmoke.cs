@@ -32,6 +32,7 @@ public partial class ViewerToolsApp
         await CheckVisitorLightSmokeAsync(entity, session, Require);
         companion = _areaCompanions!.Companions.Single(c => c.Entity == entity);
         await CheckVisitorPickPocketSmokeAsync(companion, session, Require);
+        await CheckVisitorEyeCandySmokeAsync(entity, Require);
         companion = _areaCompanions!.Companions.Single(c => c.Entity == entity);
         await CheckVisitorLookupSmokeAsync(companion, session, Require);
         await CheckVisitorStunSmokeAsync(companion, session, Require);

@@ -72,6 +72,31 @@ class CentringTest(unittest.TestCase):
                 self.assertTrue(row.passed, row)
                 self.assertAlmostEqual(0.0, row.distance, places=6)
 
+    def test_a_seated_face_may_stand_half_a_pixel_off_with_its_ring_but_not_in_its_canvas(self):
+        """ARC-UI-5869: the ring is whole px and the bar's round face goes with it."""
+        self.capture(2.4, kit_dx_units=0.2)
+        self.assertTrue(self.rows()["idle"].passed and self.rows()["idle"].grid)
+        self.capture(2.4, kit_dx_units=0.3)
+        self.assertFalse(self.rows()["idle"].passed)
+
+    def test_of_two_seated_faces_the_failing_one_is_kept_not_the_farther_one_inside_the_grid(self):
+        self.capture(1.28)
+        path = next((self.root / "captures").glob("*.json"))
+        capture = json.loads(path.read_text())
+        face, art = capture["kit"][0], capture["art"][0]
+        far = {"x": art["x"] + 300}
+        capture["art"].append(art | far)
+        for order in (1, -1):
+            pair = [face | {"x": art["x"] + 0.5, "y": art["y"] + 0.5}, face | {"x": far["x"] + 0.65, "y": art["y"]}]    # 0.55 unit inside the grid, 0.51 unit outside
+            path.write_text(json.dumps(capture | {"kit": pair[::order] + capture["kit"][1:]}))
+            row = self.rows()["idle"]
+            self.assertFalse(row.passed, row)
+            self.assertAlmostEqual(0.65, row.pixels[0], places=3)
+        self.faces({"idle": 4})
+        self.capture(2.4)
+        self.assertFalse(self.rows()["idle"].passed)
+
+    @unittest.mock.patch.object(centring_check, "SEATED_PLATES", frozenset())
     def test_006_units_off_fails_and_004_passes_at_both_scales(self):
         for scale in (1.0, 1.8):
             self.capture(scale, kit_dx_units=0.06)
@@ -190,6 +215,7 @@ class CentringTest(unittest.TestCase):
         self.assertAlmostEqual(0.0, rows[0].placement[0], places=6)
         self.assertAlmostEqual(0.1, rows[0].placement[1], places=6)
 
+    @unittest.mock.patch.object(centring_check, "SEATED_PLATES", frozenset())
     @unittest.mock.patch.object(centring_check, "expected_parts", lambda window: ())   # one made-up part stands for every window here
     def test_main_writes_the_table_and_exits_by_the_result(self):
         arguments = [str(self.root / "captures"), "--kit", str(self.root / "baked"), "--out", str(self.root / "table.md")]
@@ -401,6 +427,17 @@ class RingTest(unittest.TestCase):
         rows, _ = centring_check.check_rings(self.root / "captures", self.root / "baked", {plate.name: plate})
         return [r for r in rows if r.part == "hardware.hud_top_ring"]
 
+    def test_a_seated_face_is_read_between_pixels(self):
+        """ARC-UI-5869: the bar's round faces are laid on their rings at the fraction, so the check does not snap their corner."""
+        self._top_strip()
+        capture = json.loads((self.root / "captures" / "play.json").read_text())
+        for element in capture["kit"]:
+            element["x"] += 0.4
+        (self.root / "captures" / "play.json").write_text(json.dumps(capture))
+        plate = socket_check.Socketed("plate.lilgrnbut", (23, 23), None, True, 137)
+        moved, _ = centring_check.check_rings(self.root / "captures", self.root / "baked", {plate.name: plate})
+        self.assertAlmostEqual(0.0, moved[0].pixels[0], delta=0.02)
+
     def test_a_dark_disc_plate_with_no_readable_dome_fails_instead_of_falling_back(self):
         """#4390: a plate the check cannot read a visible dome from (not in the capture, no dome in its face) is a failing row with a note, not a pass through the alpha circle or the button rectangle."""
         rows = self._top_strip()
@@ -410,12 +447,16 @@ class RingTest(unittest.TestCase):
             self.assertFalse(rows[0].passed, label)
             self.assertIn("dome unreadable", rows[0].note, label)
 
-    def test_a_top_ring_whose_brass_edge_cannot_be_read_fails_instead_of_using_the_pocket(self):
-        """#4390: no brass inner edge (the frame is not brass) means the opening is unreadable, not the pocket's centre."""
+    def test_a_top_ring_is_read_by_its_pocket_whatever_its_light(self):
+        """ARC-UI-5869: the ring is lit from the upper left, so its opening is the circle of its alpha and no colour moves it; a ring with no pocket is unreadable."""
         ring = ring_master()
         for i in range(0, len(ring.data), 4):
             if ring.data[i + 3]:
                 ring.data[i:i + 4] = bytes((60, 55, 50, 255))
+        rows = self._top_strip(ring_image=ring)
+        self.assertTrue(rows[0].passed, rows[0])
+        for i in range(0, len(ring.data), 4):
+            ring.data[i:i + 4] = bytes((60, 55, 50, 255))
         rows = self._top_strip(ring_image=ring)
         self.assertFalse(rows[0].passed)
         self.assertIn("opening unreadable", rows[0].note)

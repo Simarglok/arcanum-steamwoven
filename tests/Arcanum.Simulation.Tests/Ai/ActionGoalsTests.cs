@@ -302,7 +302,7 @@ public sealed class ActionGoalsTests
     }
 
     [TestMethod]
-    public void ASpreadOutRunWalksNearRunningAfterARunNear()
+    public void TheWalkNearOfARunWithTheRunningFlagRuns()
     {
         var world = Arena(6);
         world.Movers[Npc] = new(SpreadOut: true, Fatigue: 20, MaxFatigue: 20);

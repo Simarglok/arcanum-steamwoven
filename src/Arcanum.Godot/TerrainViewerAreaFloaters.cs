@@ -21,6 +21,8 @@ public partial class TerrainViewerApp
     private protected object? _floaterScene;
     // An owner's place (its cell and the pixel offset there) when the line was made, for an object no live lookup finds.
     private protected readonly Dictionary<string, (long X, long Y, int OffsetX, int OffsetY)> _floaterCells = new(StringComparer.Ordinal);
+    // ARC-UI-5728: the map row of an object a line was made over, which says when the object is gone.
+    private readonly Dictionary<string, AreaObjectRecord> _floaterRows = new(StringComparer.Ordinal);
     private string? _combatTextsModule;
     private Task<AreaCombatTexts>? _combatTextsTask;
     private AreaCombatTexts? _combatTexts;
@@ -62,7 +64,7 @@ public partial class TerrainViewerApp
     private void FloatObjectAttack(SessionObjectAttackResult result, string target, AreaObjectRecord? row, string? attacker = null)
     {
         // A portal's or scenery's entity names no inventory row: its cell comes from its map row.
-        if (row is { WorldX: not null, WorldY: not null }) _floaterCells[target] = MapPlace(row);
+        if (row is { WorldX: not null, WorldY: not null }) { _floaterCells[target] = MapPlace(row); _floaterRows[target] = row; }
         Float(AreaFloaterDecisions.Object(result, target, attacker, FloaterSideOf));
     }
 
@@ -70,7 +72,7 @@ public partial class TerrainViewerApp
     /// script), over the object's cell; shown at "text floaters" 2 only, in white (CH12, CH13).</summary>
     private void FloatObjectDamage(string target, AreaObjectRecord? row, CombatFloaterHit hit)
     {
-        if (row is { WorldX: not null, WorldY: not null }) _floaterCells[target] = MapPlace(row);
+        if (row is { WorldX: not null, WorldY: not null }) { _floaterCells[target] = MapPlace(row); _floaterRows[target] = row; }
         Float(AreaFloaterDecisions.ObjectDamage(target, hit));
     }
 
@@ -81,11 +83,9 @@ public partial class TerrainViewerApp
         if (floaters.Count == 0) return;
         var layer = FloaterLayer();
         DropFloatersOfOldScene(layer);
-        foreach (var (owner, floater) in floaters)
-        {
+        foreach (var (owner, _) in floaters)
             if (FloaterPlace(owner) is { } place) _floaterCells[owner] = place;
-            if (!layer.Field.Add(owner, floater.Text, floater.Color)) GD.Print($"ARC-UI-021 floater refused owner={owner} (field full)");
-        }
+        if (!AreaFloaterDecisions.AddLines(layer.Field, line, floaters)) GD.Print($"ARC-UI-021 floater refused struck={line.Struck} attacker={line.Attacker} (field full)");
         GD.Print($"ARC-UI-021 floaters attacker={line.Attacker} struck={line.Struck} level={_gameSettings.Floats} lines={string.Join("|", floaters.Select(f => $"{f.Floater.Over}:{f.Floater.Color}:{f.Floater.Text}"))}");
         layer.Redraw();
     }
@@ -202,6 +202,38 @@ public partial class TerrainViewerApp
         if (removed) layer.Redraw();
     }
 
+    /// <summary>ARC-UI-5728 (ledger TB34, 0x45DA20 → 0x4D5620): a kill, whatever dealt it (a blow, a spell, poison, a script), first drops the victim's lines still queued below the box.</summary>
+    private void DropQueuedFloaters(string victim)
+    {
+        var owner = victim == SessionSpellCaster.Hero ? HeroFloater : victim;
+        // The cast host's steps before this kill wait for the frame's drain: their lines were made before it.
+        AreaFloaterDecisions.FloatCasterSteps(new CasterDamageLive(this));
+        if (_floaters is not { } layer || !layer.Field.DropQueued(owner)) return;
+        layer.Redraw();
+        GD.Print($"ARC-UI-5728 floaters queued lines dropped at the kill owner={owner}");
+    }
+
+    /// <summary>ARC-UI-5728 (TB34): <see cref="AreaFloaterDecisions.LinesGone"/> over the session, with the row the line was made over or the critter's own (a companion's by its home map).</summary>
+    private protected bool FloaterOwnerGone(string owner) => _areaSession is { } session && AreaFloaterDecisions.LinesGone(owner,
+        created => session.QueryCreatedObject(created) is not null, item => session.IsItemDestroyed(item) || FloaterItemOff(session, item), named =>
+        {
+            var companion = CompanionRow(named);
+            return (_floaterRows.GetValueOrDefault(named) ?? companion ?? EntityRow(named)) is { } row && AreaProjectileFlights.GoneNow(session, CurrentAreaMap, ObjectTargets(), companion is not null, row);
+        });
+
+    // An item lying on the map that a script switched off or that was thrown (types 5 to 14; any other object's off flag is its row's test).
+    private bool FloaterItemOff(GameSessionOwner session, string item) =>
+        _inventoryHost is { } host && (_floaterRows.GetValueOrDefault(item) ?? EntityRow(item)) is { Type: >= 5 and <= 14 } && host.IsOff(session, CurrentAreaMap, item);
+
+    /// <summary>ARC-UI-5728 (TB34; 0x43CFF0 and 0x43D0E0 → 0x4D56C0): an object destroyed or switched off loses its damage lines at once.</summary>
+    private void RemoveFloatersOfGoneObjects(AreaFloaterLayer layer)
+    {
+        if (layer.Field.Count == 0) { _floaterRows.Clear(); return; }
+        if (!layer.Field.RemoveGone(FloaterOwnerGone)) return;
+        layer.Redraw();
+        GD.Print("ARC-UI-5728 floaters of a destroyed or switched-off object removed");
+    }
+
     private protected void TickScriptFloats() => AreaFloaterDecisions.ScriptFloats(new ScriptFloatLive(this));
 
     private sealed class ScriptFloatLive(TerrainViewerApp app) : IAreaScriptFloatLive
@@ -261,7 +293,7 @@ public partial class TerrainViewerApp
     private void DropFloatersOfOldScene(AreaFloaterLayer layer)
     {
         if (ReferenceEquals(_floaterScene, _readyArea)) return;
-        layer.Field.Clear(); layer.Bubbles.Clear(); _floaterCells.Clear(); _floaterScene = _readyArea; layer.Redraw();
+        layer.Field.Clear(); layer.Bubbles.Clear(); _floaterCells.Clear(); _floaterRows.Clear(); _floaterScene = _readyArea; layer.Redraw();
     }
 
     /// <summary>
@@ -304,6 +336,7 @@ public partial class TerrainViewerApp
         if (_floaters is not { } layer) return;
         DropFloatersOfOldScene(layer);
         RemoveBubblesOfGoneObjects(layer);
+        RemoveFloatersOfGoneObjects(layer);
         layer.Level = _gameSettings.Floats;
         // ARC-UI-1997: the Text Duration line changes the live bubbles' life at once, then the real clock ages them.
         if (layer.Bubbles.TextDuration != _gameSettings.TextDuration) layer.Bubbles.SetTextDuration(_gameSettings.TextDuration);

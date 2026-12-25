@@ -97,7 +97,7 @@ src/Arcanum.World/AreaItemScriptHost.cs	CarriedRowPoints	row	1	right	the map row
 src/Arcanum.World/AreaItemScriptHost.cs	RowOf	row	1	right	the map row, else the row the inventory host knows by identity
 src/Arcanum.World/AreaLedMapNpcBodies.cs	Entities	row	1	right	the led NPCs of the map itself; carried ones are bodies of the group
 src/Arcanum.World/AreaLiveCell.cs	Of	scene-npc	1	right	asked after the companion group and the movers
-src/Arcanum.World/AreaMapChange.cs	BodylessFollowers	row	1	right	asks which followers have no body of the map, by identity
+src/Arcanum.World/AreaMapChange.cs	BodylessFollowers	row	2	right	the stored cell and facing of an NPC of the map; its present facing comes from the AI host and its recorded place first
 src/Arcanum.World/AreaObjectTargets.cs	AreaObjectTargets	entity-of-key	1	never	doors, containers, scenery and items of the map
 src/Arcanum.World/AreaObjectTargets.cs	NpcGone	record-of-map	1	right	the NPCs of the map itself
 src/Arcanum.World/AreaObjectTargets.cs	Target	entity-of-key	1	never	doors, containers, scenery and items of the map
