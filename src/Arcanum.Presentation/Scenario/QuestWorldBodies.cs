@@ -40,7 +40,9 @@ public sealed partial class QuestWorld
     {
         if (_bodies.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion)
             return companion.Template.Commands.FirstOrDefault(c => c.Identity == companion.Key) is { } body ? companion.Template.Visuals.GetValueOrDefault(body.Visual) : null;
-        return Map.TryGetRow(entity, out var row) && Area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && c.Visual.Layer == AreaLayerKind.Body) is { } command
-            ? Area.Snapshot.Visuals.FirstOrDefault(v => v.Key == command.Visual) : null;
+        if (Map.TryGetRow(entity, out var row))
+            return Area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && c.Visual.Layer == AreaLayerKind.Body) is { } command ? Area.Snapshot.Visuals.FirstOrDefault(v => v.Key == command.Visual) : null;
+        // ARC-COMBAT-5673: a companion of another window that died here, which the group dropped, keeps its home map's body (the viewer's BodyVisualOf).
+        return _homes.Reads.Select(read => read.Template(entity)).FirstOrDefault(t => t is not null) is { } fallen ? AreaCompanionBodies.BodyOf(fallen)?.Visual : null;
     }
 }

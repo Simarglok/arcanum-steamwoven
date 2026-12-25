@@ -6,6 +6,7 @@ src/Arcanum.Data/Characters/AutoLevelTables.cs,NamedSchemes,exempt,host
 src/Arcanum.Data/Characters/BackgroundTable.cs,Block,pending,
 src/Arcanum.Data/Characters/InventorySourceBuyRules.cs,LootLineCoins,pending,
 src/Arcanum.Data/Lighting/ObjectLights.cs,IsDayHour,pending,
+src/Arcanum.Data/Lighting/StationaryLightField.cs,HoldsTile,exempt,reference
 src/Arcanum.Data/Magic/SpellEyeCandy.cs,Read,pending,
 src/Arcanum.Data/Messages/GeneratedDialogFiles.cs,NpcLineFile,pending,
 src/Arcanum.Data/Messages/GeneratedDialogFiles.cs,PcLineFile,pending,

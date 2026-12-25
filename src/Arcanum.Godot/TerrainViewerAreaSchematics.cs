@@ -66,7 +66,7 @@ public partial class TerrainViewerApp
     /// <summary>ARC-TECHNOLOGY-006: an NPC's crafter facts by identity (ARC-DEV-076; sheet, scheme and effect stat changes), or null.</summary>
     private protected SessionNpcCrafter? AreaNpcCrafter(string entity) =>
         _combatHost is { } host && _areaEffectRules is { } effects && host.Fields(entity) is { } fields
-            && AreaAdvancement.Npc(entity, fields, effects) is { } npc ? new SessionNpcCrafter(npc.Loaded, npc.Modifiers) : null;
+            && AreaAdvancement.Npc(_areaSession, entity, fields, effects) is { } npc ? new SessionNpcCrafter(npc.Loaded, npc.Modifiers) : null;
 
     // The viewer keeps no inventory locations: every held item is in the bag; the session knows the worn and broken ones.
     private protected static readonly SessionCraftLookup SchematicItems = _ => new SessionCraftFacts(0);

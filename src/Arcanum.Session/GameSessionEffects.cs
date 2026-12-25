@@ -44,6 +44,19 @@ public sealed record SessionEffectDefinition(int Number, ImmutableArray<EffectCh
         return new(rule.Number, [.. rule.Changes]);
     }
 
+    /// <summary>ARC-COMBAT-5703: what the entries of an NPC's effect list change in its skills, stats and maxima: the changes of <paramref name="rules"/> (one rule per entry, in list order) and the poison level.</summary>
+    public static AdvancementModifiers Modifiers(IEnumerable<SessionEffectDefinition> rules, int poisonLevel)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var list = rules.ToArray();
+        var changes = list.SelectMany(rule => rule.Changes).ToArray();
+        ImmutableArray<EffectModifier> Maximum(EffectSpecial special) => [.. changes.Where(c => c.Kind == EffectAttributeKind.Special && c.Attribute == (int)special)
+            .Select(c => new EffectModifier(EffectDomain.Operator(c.Operator), c.Value))];
+        return new([.. list.Select(EffectDomain.Stats).OfType<StatEffectDefinition>().SelectMany(rule => rule.Modifiers)],
+            [.. EffectDomain.Skills(changes, EffectAttributeKind.BasicSkill)], [.. EffectDomain.Skills(changes, EffectAttributeKind.TechSkill)],
+            Maximum(EffectSpecial.MaxHitPoints), Maximum(EffectSpecial.MaxFatigue), Math.Clamp(poisonLevel, 0, CharacterStatRules.MaxPoisonLevel));
+    }
+
     /// <summary>Same number and the same changes in the same order.</summary>
     public bool SameAs(SessionEffectDefinition? other) =>
         other is not null && other.Number == Number && !Changes.IsDefault && !other.Changes.IsDefault && Changes.SequenceEqual(other.Changes);

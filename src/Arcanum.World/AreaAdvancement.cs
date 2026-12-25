@@ -63,7 +63,8 @@ public static class AreaAdvancement
 
     /// <summary>
     /// ARC-MAGIC-1475: <see cref="Npc(string, CombatFields, Func{int, EffectRule?})"/> over the base stats a spell wrote into the NPC (<see cref="SessionCritterIndexedWrites.Apply"/>): the
-    /// sheet a script reads and the one a recruit's advancement record is seeded from start from the written stats. ARC-WORLD-5507: the monstrous test reads the critter flags the session wrote over the stored ones, as the combat does. The stored fields without a session.
+    /// sheet a script reads and the one a recruit's advancement record is seeded from start from the written stats. ARC-WORLD-5507: the monstrous test reads the critter flags the session wrote over the stored ones, as the combat does. ARC-COMBAT-5703: the modifiers are those of the effect list and the poison the session holds for the NPC
+    /// (<see cref="GameSessionOwner.QueryNpcModifiers"/>), so its sheet's skills, the AI's skill checks, a level step's purchases and the fight read one level. The stored fields without a session.
     /// </summary>
     public static (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)? Npc(GameSessionOwner? session, string entity, CombatFields fields, Func<int, EffectRule?> effect)
     {
@@ -80,29 +81,9 @@ public static class AreaAdvancement
             fields.Object.HitPoints, fields.Object.HitPointAdjustment, critter.FatiguePoints, critter.FatigueAdjustment,
             SpellBookRules.FromFields(critter.SpellTech)?.MasteredCollege ?? int.MinValue);
         var loaded = new SessionNpcAdvancement(entity, sheet, critter.AutoLevelScheme);
-        var statChanges = ImmutableArray.CreateBuilder<StatModifier>();
-        var basic = ImmutableArray.CreateBuilder<SkillModifier>();
-        var tech = ImmutableArray.CreateBuilder<SkillModifier>();
-        var maxHp = ImmutableArray.CreateBuilder<EffectModifier>();
-        var maxFatigue = ImmutableArray.CreateBuilder<EffectModifier>();
-        foreach (var entry in critter.Effects ?? [])
-        {
-            if (effect(entry.Number) is not { } rule) continue;
-            foreach (var change in rule.Changes)
-            {
-                var op = Operator(change.Operator);
-                switch (change.Kind)
-                {
-                    case EffectAttributeKind.Stat when Stat(change.Attribute) is { } stat: statChanges.Add(new(stat, op, change.Value)); break;
-                    case EffectAttributeKind.BasicSkill: basic.Add(new(change.Attribute, op, change.Value)); break;
-                    case EffectAttributeKind.TechSkill: tech.Add(new(change.Attribute, op, change.Value)); break;
-                    case EffectAttributeKind.Special when change.Attribute == 0: maxHp.Add(new(op, change.Value)); break;
-                    case EffectAttributeKind.Special when change.Attribute == 1: maxFatigue.Add(new(op, change.Value)); break;
-                }
-            }
-        }
-        var modifiers = new AdvancementModifiers(statChanges.ToImmutable(), basic.ToImmutable(), tech.ToImmutable(), maxHp.ToImmutable(),
-            maxFatigue.ToImmutable(), Math.Clamp(stats[PoisonStat], 0, 1000));
+        // ARC-COMBAT-5703: the fight's own source (GameSessionOwner.Levelled): the effect list and the poison the session holds for the NPC, else the stored ones.
+        var stored = SessionEffectDefinition.Modifiers((critter.Effects ?? []).Select(entry => effect(entry.Number)).OfType<EffectRule>().Select(SessionEffectDefinition.FromRule), stats[PoisonStat]);
+        var modifiers = session?.QueryNpcModifiers(entity, stored) ?? stored;
         return AdvancementState(loaded, modifiers) ? (loaded, modifiers) : null;
     }
 
@@ -143,16 +124,17 @@ public static class AreaAdvancement
             var result = session.LevelFollower(session.Version, input.Loaded, input.Modifiers, step, wield?.Invoke(input.Loaded.Entity));
             if (result.Disposition == GameSessionDisposition.Changed) raised.Add(result);
         }
+        // ARC-COMBAT-5703: the step reads the sheet again: a rewield of the missed steps can have changed the effect list.
         // The original's array loop has no death test (A5): a follower gets the step; a dead one never gets its missed steps.
         foreach (var entity in party.Followers.Select(f => f.Entity))
-            if (npc(entity) is { } input && (session.QueryNpcDead(entity) || Missed(input))) Step(input);
+            if (npc(entity) is { } input && (session.QueryNpcDead(entity) || Missed(input))) Step(npc(entity) ?? input);
         foreach (var entity in party.Others.Where(o => o.Standing == CompanionStanding.Waiting).Select(o => o.Entity))
         {
             var where = place(entity);
             // ARC-WORLD-4665: the waiting pass of 0x4A69C0 skips a follower the dead test 0x45D8D0 calls dead, a maximum fallen under the damage
             // included; the array loop above has no dead test in the original, and the missed steps are Steamwoven's own (left on the death mark).
             if (!ExperienceRules.WaitingFollowerGetsStep(where.Offset, where.Dead || session.QueryNpcDeadByLife(entity), rules)) continue;
-            if (npc(entity) is { } input && Missed(input)) Step(input);
+            if (npc(entity) is { } input && Missed(input)) Step(npc(entity) ?? input);
             else if (!rules.WaitingFollowersStepOnlyNearPc
                 && session.DeferFollowerLevel(session.Version, entity, step).Disposition == GameSessionDisposition.Changed) deferred.Add(entity);
         }
@@ -188,25 +170,6 @@ public static class AreaAdvancement
 
     private static bool AdvancementState(SessionNpcAdvancement loaded, AdvancementModifiers modifiers) =>
         AutoLevelRules.IsValid(loaded.Sheet) && AutoLevelRules.IsValid(modifiers) && loaded.AutoLevelScheme is >= 0 and <= SessionAdvancementLimits.MaxScheme;
-
-    private static StatModifierOperator Operator(EffectChangeOperator op) => op switch
-    {
-        EffectChangeOperator.Add => StatModifierOperator.Add,
-        EffectChangeOperator.Percent => StatModifierOperator.Percent,
-        EffectChangeOperator.Minimum => StatModifierOperator.Minimum,
-        EffectChangeOperator.Maximum => StatModifierOperator.Maximum,
-        EffectChangeOperator.Multiply => StatModifierOperator.Multiply,
-        EffectChangeOperator.Divide => StatModifierOperator.Divide,
-        _ => throw new ArgumentOutOfRangeException(nameof(op)),
-    };
-
-    private static CharacterStat? Stat(int attribute) => attribute switch
-    {
-        >= 0 and <= 7 => (CharacterStat)attribute,
-        22 => CharacterStat.MagickPoints,
-        23 => CharacterStat.TechPoints,
-        _ => null,
-    };
 }
 
 /// <summary>Where a waiting follower stands for the level step (ARC-WORLD-047): whether it is dead, and its tile offset from the PC when it

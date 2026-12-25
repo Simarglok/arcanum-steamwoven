@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
 using Arcanum.Data.Objects;
+using Arcanum.Presentation;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
 using Arcanum.Session;
@@ -192,6 +193,7 @@ public partial class ViewerToolsApp
             Require(session.DestroyCreatedObject(session.Version, made.Entity).Disposition == GameSessionDisposition.Changed, "the released critter is destroyed");
             await Settle(6);
             Require(AreaAiHostNow() is { } standing && !standing.Knows(made.Entity) && !standing.RunCompanions.Contains(made.Entity) && standing.Scene.Npcs.All(n => n.Entity != made.Entity), "the standing AI host dropped it");
+            await CreatedCritterSizeAsync(session, cell, read, extra, area, () => Settle(6), Require);
             await CreatedCritterArrowAsync(session, new(hero.Cell.X, hero.Cell.Y), read, () => Settle(6), Require);
             GD.Print("ARC-DEV-370 native-smoke created-critter PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Prototype = found.Number, Art = $"0x{found.Art:X8}" }));
         }
@@ -203,6 +205,74 @@ public partial class ViewerToolsApp
             SyncAreaInventory();
             _aiForSmoke = aiBefore;
             if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
+        }
+    }
+
+    // ARC-RENDER-5700: a created critter whose prototype has an object scale of its own stands at that size before its first animation, as a map NPC's T0 body does. Each scale is taken once, from the first prototype that
+    // stores it (the ailing wolf and the small spider first, which a player meets on the world map). The stand is compared with the mover's frame at the start of a step: the drawn size over the frame's own size and the
+    // place of the hotspot are the same. ARC_AREA_CREATED_CRITTER_CAPTURE=PREFIX saves the window as PREFIX-size-NUMBER-stand.png and PREFIX-size-NUMBER-first.png.
+    private async Task CreatedCritterSizeAsync(GameSessionOwner session, CellCoord cell, Func<int, Arcanum.Data.Characters.PrototypeFile> read, AreaExtraArt extra, AreaLoadResult area, Func<Task> settle, Action<bool, string> require)
+    {
+        const int scaleSlot = 11;
+        var map = new SessionMapId(CurrentAreaMap);
+        var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_CREATED_CRITTER_CAPTURE");
+        var chosen = new SortedDictionary<int, int>();
+        foreach (var number in new[] { 28359, 28365 }.Where(_createdPrototypeNumbers.Contains).Concat(_createdPrototypeNumbers))
+        {
+            if (CreatedObjectRows.Critter(read, number, "oid:critter:1", area.Snapshot.RuntimeMap, 1, 1).Row is not { } row || Number(row, scaleSlot) is not { } scale || scale == 100 || chosen.ContainsKey((int)scale)) continue;
+            if (Number(row, CurrentArtSlot) is { } art && AreaCreatedCritterArt.Load(art, area.ArtSources, extra.MappedName).Status == AreaCreatedCritterArtStatus.Ready) chosen[(int)scale] = number;
+        }
+        require(chosen.Count > 1, $"the module holds critter prototypes of several scales ({string.Join(",", chosen.Keys)})");
+        foreach (var (scale, number) in chosen)
+        {
+            var name = $"prototype {number} of scale {scale}";
+            SessionCreatedObject? made = null;
+            try
+            {
+                made = session.CreateObject(session.Version, SessionCreatedKind.Critter, number, map, cell).Object;
+                require(made is not null, $"the session created {name}");
+                await settle();
+                var host = AreaAiHostNow()!;
+                var npc = host.Scene.Npcs.FirstOrDefault(n => n.Entity == made!.Entity);
+                require(npc is not null, $"the AI host holds {name}");
+                var key = npc!.Row.Key;
+                require(_groundBodies.TryGetValue(key, out var stand), $"{name} is drawn");
+                var photographed = capture is { Length: > 0 } && number is 28359 or 28365;
+                if (photographed) await Capture("stand");
+                // The first step begins this moment, so the frame stands where the stand does; a capture is taken as the step begins.
+                host.Movers.Step(made!.Entity, key, npc.Origin, new(cell.X + 1, cell.Y), host.NowMs, 4000);
+                var first = AiMoverCommands().FirstOrDefault(c => c.Identity == key);
+                if (photographed) await Capture("first");
+                host.Movers.Remove(made.Entity);
+                require(first is not null && first.Frame != stand!.Frame, $"{name} is drawn with a frame of its walk");
+                foreach (var (body, when) in new[] { (stand!, "stands"), (first!, "walks") })
+                    require(Scaled(body.Source.Width, body.Destination.Width) && Scaled(body.Source.Height, body.Destination.Height), $"{name} {when} at its scale ({body.Destination.Width}x{body.Destination.Height} of {body.Source.Width}x{body.Source.Height})");
+                var (from, to) = (Foot(stand!), Foot(first!));
+                require(Math.Abs(from.X - to.X) <= 2 && Math.Abs(from.Y - to.Y) <= 2, $"{name} does not jump at its first frame ({from} to {to})");
+                var point = await HoverPointAsync(this, stand!);
+                require(point is { } at && AreaObjectAtScreen(at) == key, $"the pick over the pixels of {name} is its key");
+                GD.Print($"ARC-RENDER-5700 created-critter-size prototype={number} scale={scale} stand={stand!.Destination.Width}x{stand.Destination.Height} of {stand.Source.Width}x{stand.Source.Height} foot={from.X},{from.Y} first={to.X},{to.Y}");
+            }
+            finally
+            {
+                if (made is not null)
+                {
+                    AreaAiHostNow()?.Movers.Remove(made.Entity);
+                    if (session.QueryCreatedObject(made.Entity) is not null) session.DestroyCreatedObject(session.Version, made.Entity);
+                }
+                await settle();
+            }
+
+            bool Scaled(int own, int drawn) => drawn == Math.Max(1, own * scale / 100);
+            static (int X, int Y) Foot(AreaDrawCommand body) => (body.Destination.X + body.Hot!.Value.X, body.Destination.Y + body.Hot!.Value.Y);
+            async Task Capture(string what)
+            {
+                _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+                PublishWorldSelection();
+                for (var i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var image = GetViewport().GetTexture().GetImage();
+                require(image.SavePng($"{capture}-size-{number}-{what}.png") == Error.Ok, "the size capture was saved");
+            }
         }
     }
 

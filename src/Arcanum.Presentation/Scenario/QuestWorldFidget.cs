@@ -70,8 +70,7 @@ public sealed partial class QuestWorld
     public AiAnimationClip? FidgetStandClip(string entity)
     {
         if (entity == AiSchedulerRules.Pc) return HeroStandProfile() is { Idle: var idle } ? new(idle.FramesPerGroup, idle.RawFramesPerSecond) : null;
-        if (_ai is not { } ai || !Map.TryGetRow(entity, out var row) || Area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && c.Visual.Layer == AreaLayerKind.Body) is not { } command
-            || Area.Snapshot.Visuals.FirstOrDefault(v => v.Key == command.Visual) is not { } visual) return null;
+        if (_ai is not { } ai || BodyVisualOf(entity) is not { } visual) return null;
         var path = Area.ArtSources.GetValueOrDefault(visual.Entry.Source);
         var shown = ai.ShownWeapon(entity);
         var stand = AreaBodyMoveArt.FidgetStand(ai.Movers.Of(entity) is not null || ai.InCombatMode(entity), shown.Weapon,
