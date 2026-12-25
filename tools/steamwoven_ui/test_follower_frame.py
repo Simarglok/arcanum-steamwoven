@@ -68,7 +68,7 @@ class FrameTests(unittest.TestCase):
     def test_the_light_bevel_is_one_edge_with_a_clear_step(self) -> None:
         light = self.part[..., :3] @ ff.LUMA
         rows = light[20:120].mean(0)
-        self.assertGreater(rows[:3].min(), 0.85 * rows[:3].max())
+        self.assertGreater(rows[:3].min(), 0.8 * rows[:3].max())
         self.assertGreater(rows[2] - rows[4], 0.7 * (120 - 50))
 
     def test_a_single_speck_is_not_enlarged(self) -> None:

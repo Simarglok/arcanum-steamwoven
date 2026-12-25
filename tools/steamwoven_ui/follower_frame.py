@@ -141,7 +141,7 @@ def glint(x: np.ndarray, y: np.ndarray, band: np.ndarray) -> np.ndarray:
     return np.where(band == 9, 1 + line(x - SIDE[0], y, 0.0), out)
 
 
-def render(art: np.ndarray, grain: np.ndarray, size: tuple[int, int] = SIZE) -> np.ndarray:
+def render(art: np.ndarray, grain: np.ndarray, size: tuple[int, int] = SIZE, marks: bool = True) -> np.ndarray:
     """The part as RGBA (float) at `size` from the original's 40 x 49 RGBA and a grain plane (mean 0) of that size."""
     if art.shape != (UNITS[1], UNITS[0], 4) or grain.shape != size[::-1]:
         raise FrameError(f"the art must be {UNITS} RGBA and the grain {size}")
@@ -159,7 +159,7 @@ def render(art: np.ndarray, grain: np.ndarray, size: tuple[int, int] = SIZE) -> 
     metal = ~np.isin(small, (3, 4, 10))
     tint = metal_tint(art, metal)
     light = np.zeros((h, w))
-    shape = np.maximum(glint(x, y, band) + wear(size), 0.3)
+    shape = np.maximum(glint(x, y, band) + wear(size), 0.3) if marks else np.ones(band.shape)
 
     def shrink(plane: np.ndarray) -> np.ndarray:
         return plane.reshape(h, FINE, w, FINE).mean((1, 3))
@@ -214,13 +214,13 @@ def shrunk(picture: np.ndarray) -> np.ndarray:
 
 
 def openings(size: tuple[int, int] = SIZE) -> dict:
-    """Where the opening and the two slots end (x0, y0, x1, y1) in units: read from the rule's own render of an even plate, so that no speck or grain blurs the reading."""
+    """Where the opening and the two slots end (x0, y0, x1, y1) in units: read from the rule's own render of an even plate, without marks, so that no scratch or grain blurs the reading."""
     flat = np.zeros((UNITS[1], UNITS[0], 4))
     flat[...] = (100, 100, 100, 255)
     flat[WINDOW[1]:WINDOW[3], WINDOW[0]:WINDOW[2]] = 0
     for x0, y0, x1, y1 in SLOTS:
         flat[y0:y1, x0:x1, :3] = 0
-    picture = render(flat, np.zeros(size[::-1]), size)
+    picture = render(flat, np.zeros(size[::-1]), size, marks=False)
     kx, ky = size[0] / UNITS[0], size[1] / UNITS[1]
 
     def reach(line: np.ndarray, middle: int, step: int) -> float:
