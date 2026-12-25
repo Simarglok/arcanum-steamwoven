@@ -199,7 +199,7 @@ public sealed partial class GameSessionOwner
             _npcShots.Remove(shot);
             // ARC-COMBAT-1717: a thrown weapon's check ends with its landing, struck or not.
             _npcArrows.Remove(shot);
-            var landed = LandNpcItem(npcShot.Thrown.Item, cell);
+            var landed = LandNpcItem(npcShot.Thrower, npcShot.Thrown.Item, cell);
             return landed == GameSessionFailure.None ? new(GameSessionDisposition.Changed, GameSessionFailure.None, Version) : Reject(landed);
         }
         if (!_shots.TryGetValue(shot, out var pending) || pending.Thrown is not { } thrown || !DropCellFits(cell))

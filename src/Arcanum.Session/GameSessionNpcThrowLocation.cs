@@ -113,7 +113,7 @@ public sealed partial class GameSessionOwner
         // ARC-COMBAT-2979: a critical miss does not scatter; the item comes down on the thrower's own tile.
         var destination = resolution.Outcome == AttackOutcome.CriticalMiss ? request.ThrowerCell : scatter ?? request.Target;
         // The item leaves the thrower's hand: it lies on its cell while it flies (0x4415C0, no decay), or lands at once on the hit location or the scatter tile.
-        var leaving = LandNpcItem(request.Item, flies ? request.ThrowerCell : destination);
+        var leaving = LandNpcItem(request.Thrower.Entity!, request.Item, flies ? request.ThrowerCell : destination);
         if (leaving != GameSessionFailure.None) return new(GameSessionDisposition.Changed, leaving, null, null, Version);
         // ARC-COMBAT-2415: the weapon's ammunition goes for a hit or a miss, before the item flies.
         SessionAmmoUse? spentAmmo = null;
@@ -153,7 +153,7 @@ public sealed partial class GameSessionOwner
         if (generic || request.Flight && ShotsInFlight <= MaxShotsInFlight - 1) thrown = ThrowNpcGeneric(expected, request);
         else
         {
-            var failure = LandNpcItem(request.Item, request.Target);
+            var failure = LandNpcItem(request.Thrower.Entity!, request.Item, request.Target);
             thrown = failure == GameSessionFailure.None ? new(GameSessionDisposition.Changed, GameSessionFailure.None, null, request.Target, Version)
                 : new(GameSessionDisposition.Rejected, failure, null, null, Version);
         }
