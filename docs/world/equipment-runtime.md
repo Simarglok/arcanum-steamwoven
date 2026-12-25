@@ -210,7 +210,7 @@ not run for it). Tests: `AreaNpcSessionWearTests`; native smoke `loot-worn` (`AR
 **The corpse of a companion away from its home map (ARC-RENDER-5716, ledger [BA7, BA8](../research/ledger/items.md#a-looted-body-arc-render-4167)).** The original keeps one object with one current art, alive or dead, and
 rewrites it whenever the body armour is put on or taken off, a corpse's too. The companion group drops a dead companion, so the viewer asks the same rule (`AreaNpcWornArt`) for the fallen visitors it draws from a template
 (`FallenVisitorsHere`: another main-map window, or a map of another number): such a body falls and lies in what it wears, turns bare when its armour is looted, and is the same after a load, which derives the art again.
-A dead companion on its home map is a body of the shown map and goes through the rule above. No save schema change. Native smoke: stage `follower-home` (`ARC-RENDER-5716 native-smoke visitor-worn PASS`).
+A dead companion on its home map is a body of the shown map and goes through the rule above. No save schema change. Native smoke: stage `follower-home` (`ARC-RENDER-5716 native-smoke visitor-worn PASS`: looted bare, then dead in another armour, each also after a save and a load).
 
 ## Backgrounds (ARC-WORLD-069)
 

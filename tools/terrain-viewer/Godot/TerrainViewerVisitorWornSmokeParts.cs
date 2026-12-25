@@ -10,10 +10,10 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     // ARC-RENDER-5716 native observation (in the follower-home stage, after the visitor's death there): the corpse of a companion away from its home map lies in the art of what it wears (AreaNpcWornArt, ledger BA7): in its map
-    // data's armour, bare once that is looted, and, raised and killed again, it falls and lies bare; each time the same after a save and a load on the map. ARC_VISITOR_WORN_CAPTURE (a path prefix) saves views; they stay local.
+    // data's armour, bare once that is looted, and, raised, given another armour and killed again, it falls and lies in that one; each time the same after a save and a load on the map. ARC_VISITOR_WORN_CAPTURE (a path prefix) saves views; they stay local.
     private async Task CheckVisitorWornBodySmokeAsync(string entity, AreaObjectKey key, Action<bool, string> require)
     {
-        if (_combatHost is null || _canvas is null || _readyArea is not { } area) { GD.Print("ARC-RENDER-5716 native-smoke visitor-worn NONE (no combat host)"); return; }
+        if (_combatHost is null || _canvas is null || _readyArea is not { } area || PrototypeItems() is not { } prototypes) { GD.Print("ARC-RENDER-5716 native-smoke visitor-worn NONE (no combat host or item prototypes)"); return; }
         var template = _companionTemplates.Single(t => t.Entity == entity);
         var stored = AreaCompanionBodies.BodyOf(template)!.Value.Visual.RawArt;
         var (aiBefore, focused, hudWas, library) = (_aiForSmoke, _worldFocused, _hud?.Visible ?? false, _saveLibraryForSelfTest);
@@ -53,7 +53,7 @@ public partial class ViewerToolsApp
             GD.Print($"ARC-RENDER-5716 visitor-worn {name} art=0x{art ?? 0:X8} wanted=0x{aid:X8} animation={animation} frame={drawn?.Frame.Entry.Ordinal}#{drawn?.Frame.Frame}");
             require(Wanted() == aid, $"{name}: the rule gives the art 0x{aid:X8}, not 0x{Wanted():X8}");
             require(art == aid, $"{name}: the body drawn is of the art 0x{aid:X8}, not 0x{art ?? 0:X8}");
-require(animation is not null && (falling || animation != AreaFallenPoses.GetUp), $"{name}: its frame is one of a dying animation of that art, not {animation}");
+            require(animation is not null && (falling || animation != AreaFallenPoses.GetUp), $"{name}: its frame is one of a dying animation of that art, not {animation}");
         }
         async Task Reload(uint aid, string name)
         {
@@ -79,12 +79,24 @@ require(animation is not null && (falling || animation != AreaFallenPoses.GetUp)
             require(raised.Disposition == GameSessionDisposition.Changed, $"the visitor was raised: {raised.Failure}");
             for (var step = 0; step < 4; step++) await Settle();
             require(_areaCompanions?.Companions.Any(c => c.Entity == entity) == true, "the raised visitor is a companion of the group again");
+            // Another body armour than its map data's, given and put on as the follower's gate does: the first of the installed items whose art differs from both.
+            foreach (var number in Enumerable.Range(8000, 400))
+            {
+                if (Wanted() != bare && Wanted() != stored) break;
+                if (prototypes.Item(number) is not { } item || item.Kind.Type != SessionItemType.Armor || prototypes.Fields(number)?.Item is null) continue;
+                var made = _areaSession.CreateItemForHero(_areaSession.Version, item.Kind, _ => SessionInsertVerdict.Accepted, AreaEvents.ItemScriptHost);
+                if (made is not { Failure: GameSessionFailure.None, Item: { } given }) continue;
+                if (_areaSession.GiveItemToNpc(_areaSession.Version, entity, given, _ => SessionInsertVerdict.Accepted, scripts: AreaEvents.ItemScriptHost).Failure == GameSessionFailure.None)
+                    _areaSession.RewieldNpc(_areaSession.Version, entity, true, AreaEvents);
+            }
+            var other = Wanted();
+            require(other != bare && other != stored, "the raised visitor wears another body armour than its map data's");
             var killed = _areaSession.ApplyDamage(_areaSession.Version, _combatHost.Build(_areaSession, entity).Combat!.Target, new LifeDamage { HitPoints = 1000 });
             require(killed.Outcome?.Events.HasFlag(LifeEvents.Died) == true, $"the kill landed: {killed.Disposition} {killed.Failure}");
-            await Lies(bare, "died-falling", settle: 3, falling: true);
-            await Lies(bare, "died", settle: 40);
-            await Reload(bare, "died-loaded");
-            GD.Print($"ARC-RENDER-5716 native-smoke visitor-worn PASS visitor={entity} map={CurrentAreaMap} own=0x{stored:X8} bare=0x{bare:X8}");
+            await Lies(other, "died-falling", settle: 3, falling: true);
+            await Lies(other, "died", settle: 40);
+            await Reload(other, "died-loaded");
+            GD.Print($"ARC-RENDER-5716 native-smoke visitor-worn PASS visitor={entity} map={CurrentAreaMap} own=0x{stored:X8} bare=0x{bare:X8} other=0x{other:X8}");
         }
         finally
         {
