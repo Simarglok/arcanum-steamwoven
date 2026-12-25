@@ -34,7 +34,7 @@ viewer plays the cues positionally ([ARC-UI-042](positional-sound.md)).
 `SoundCueRules` returns a `SoundCue`: an id plus a variant count (1, 2 or 4) the presentation
 draws from, and for a weapon hit an `Unresolved` cue that plays when the drawn id is in no sound
 table (an id held with an empty record counts as held, as in the original, and plays nothing).
-Checked in the 1.0.7.4 executable ([audio study](../research/audio-evidence.md) SN23–SN27):
+Checked in the 1.0.7.4 executable ([audio study](../research/audio-evidence.md) SN23–SN27, SN41):
 
 | Event | Cue |
 | --- | --- |
@@ -46,7 +46,7 @@ Checked in the 1.0.7.4 executable ([audio study](../research/audio-evidence.md) 
 | Critter rule | Only for a PC or NPC, and only while the local PC exists and is not switched off (object flag `0x2`, as during world-map travel). |
 | Container, portal | Base + 0 open, + 1 close, + 2 locked, for that type only; a base of 0 still plays ids 0–2. |
 | Misc (wall, scenery, projectile, weapon, trap) | Busting base + 0 (weapon + 1), destroying base + 1 (weapon + 2), animating base + 2; nothing for a base of 0. |
-| Attack (SN27) | When it starts: out of ammo or use, on the attacker. Result: critical hit plays the target's "critically hit" bark on the target and the weapon's critical on the attacker; a hit the weapon's hit, a miss its miss, on the attacker. |
+| Attack (SN27, SN41) | When it starts: out of ammo or use, on the attacker. Result, for any attacker: critical hit plays a critter target's "critically hit" bark on the target and the weapon's critical on the attacker; a hit the weapon's hit, a miss its miss, on the attacker. A critical miss is a hit or a critical hit on the attacker itself. A projectile has no result sound before it strikes, and none for a miss. |
 
 `ItemWeight` is the original's item weight: gold 0, the stored weight plus the holder's magic
 weight adjustment, ammunition times its quantity / 4 (32-bit, truncating). A material outside 0–13
@@ -62,9 +62,9 @@ sound never moves a game roll; the rules return the variant count instead of dra
 The session holds no object fields, so `SessionSoundCues` takes the `ObjectSoundFields` the host
 read: `Item` (with a holder's aptitude, the magic weight adjustment scaled by `EquipmentRules.AdjustMagic`,
 as the original adds it only for a held item), `Critter` (with the ground tile's class), `HitTarget`
-(a critter's body armour), `LocalPc` (absent or off) and `Attack`, which turns a resolved attack
-(`AttackResolution`) into its ordered cues: use, then the outcome's. A critical miss plays the
-miss sound.
+(a critter's body armour), `LocalPc` (absent or off), `AttackStart` (the use sound) and `Result`, which turns a resolved attack
+(`AttackResolution`) of any attacker on any target into its ordered result cues (SN41): none while its
+projectile flies, and a critical miss's on the attacker.
 
 ## Installed data
 
@@ -80,7 +80,7 @@ installed file. The tile table has 31, 6, 2 and 13 tiles by category; classes 21
 
 - Playing the cues: [ARC-UI-042](positional-sound.md) (position, attenuation, pan, the variant
   draw, the fallback with its rule switch).
-- The self-hit of a critical miss (a later slice, audio plan "Later"). Eye candies and spell missiles have theirs since ARC-MAGIC-5457 ([ES rows](../research/ledger/spell-runs.md#eye-candy-and-missile-sounds-arc-magic-5457)). Looping scenery and AI alert sounds have callers since ARC-RENDER-1126.
-- Callers: the viewer plays footsteps, pickup and the hero's attacks (ARC-UI-042), and since ARC-RENDER-1126 the scenery loops, busting and destroying, NPC and
+- Eye candies and spell missiles have theirs since ARC-MAGIC-5457 ([ES rows](../research/ledger/spell-runs.md#eye-candy-and-missile-sounds-arc-magic-5457)). Looping scenery and AI alert sounds have callers since ARC-RENDER-1126.
+- Callers: the viewer plays footsteps, pickup and the hero's attacks (ARC-UI-042), since ARC-UI-5858 the result of every attack (the hero's, an NPC's, a companion's) on a critter, an object or a wall, and since ARC-RENDER-1126 the scenery loops, busting and destroying, NPC and
   companion footsteps, the item drop and the fidget, attacking and alerted barks of NPCs ([positional sound](positional-sound.md)); doors, chests and other
   events have no caller yet.

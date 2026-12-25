@@ -33,12 +33,12 @@ public interface IHeroAttackLive
     AreaCombatTarget? TargetOf(AreaObjectKey key);
     // ---- effects ----
     /// <summary>What follows a hit on a critter (floaters, sounds, stun, awards, the drawn bodies).</summary>
-    void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, ValueTuple<int?>? weapon);
-    /// <summary>ARC-MAGIC-5736 (PF17), Original only: the hero's shot met a critter destroyed while it flew: the sounds of the hit, nothing else.</summary>
-    void DestroyedCritterHit(AreaObjectRecord struck, string entity, bool critical);
+    void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, ValueTuple<int?>? weapon, AreaStrikeWeapon? sounding);
+    /// <summary>ARC-MAGIC-5736 (PF17), Original only: a shot of the hero (<paramref name="attacker"/> null) or of an NPC met a target destroyed while it flew: the sounds of the hit, nothing else.</summary>
+    void DestroyedHit(string? attacker, AreaObjectRecord struck, string entity, bool critical, AreaStrikeWeapon? weapon);
     /// <summary>What follows a hit on a door, window, container, scenery or trap (floaters, the break steps, the witnesses).</summary>
-    void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result);
-    void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result);
+    void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result, AreaStrikeWeapon? weapon);
+    void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result, AreaStrikeWeapon? weapon);
     /// <summary>The round a response's combat-mode entry started stops the hero's walk and approaches.</summary>
     void InterruptForRound();
     /// <summary>The attack starter of the hero's response (0x4A9AD0 -> 0x434B00) on a critter or an object.</summary>

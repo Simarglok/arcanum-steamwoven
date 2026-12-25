@@ -65,33 +65,33 @@ public static class SessionSoundCues
         localPc is null ? SoundLocalPc.Absent : (localPc.Flags & OffFlag) != 0 ? SoundLocalPc.Off : SoundLocalPc.Present;
 
     /// <summary>
-    /// The cues of a resolved attack (SN27), in order: the weapon's use sound when the attack starts, then the result's. A
-    /// refused attack, or one refused before its rolls, has none here (an ammunition refusal's sound is <see cref="AmmunitionRefusal"/>). A critical miss plays the miss sound; the sounds of the
-    /// self-hit it can turn into are not chosen here.
+    /// The result cues of a resolved attack, in order (SN27, corrected by SN41; 0x4B3770, 0x4B2F60, 0x4B6410), the same for the hero, an NPC and a companion and for any target. A refused attack has none here (an ammunition
+    /// refusal's sound is <see cref="AmmunitionRefusal"/>). An attack that <paramref name="flies"/> has none either, hit, miss or critical miss: a projectile sounds when it strikes. A critical miss is a hit on the attacker:
+    /// its sounds are the hit's or the critical hit's, on the attacker's own armour, never the miss sound.
     /// </summary>
     /// <param name="weapon">The attacker's weapon, null unarmed.</param>
-    /// <param name="target">What is attacked.</param>
+    /// <param name="target">What is struck (null: its fields do not read, so a hit has no sound).</param>
     /// <param name="targetArmor">The body armour (wear slot 1006) a critter target wears, if any.</param>
-    /// <param name="attackerAptitude">The attacker's magick/tech aptitude, for the weapon's weight.</param>
-    public static IReadOnlyList<PlacedSoundCue> Attack(AttackResolution? resolution, ObjectSoundFields? weapon, ObjectSoundFields target,
-        ObjectSoundFields? targetArmor, SoundLocalPc localPc, int? attackerAptitude = null)
+    /// <param name="attacker">The attacker, for a critical miss, with the body armour it wears.</param>
+    public static IReadOnlyList<PlacedSoundCue> Result(AttackResolution? resolution, bool flies, ObjectSoundFields? weapon, ObjectSoundFields? target, ObjectSoundFields? targetArmor,
+        ObjectSoundFields? attacker, ObjectSoundFields? attackerArmor, SoundLocalPc localPc)
     {
-        ArgumentNullException.ThrowIfNull(target);
-        if (resolution is null) return [];
+        if (resolution is null || flies) return [];
         AttackSoundOutcome? outcome = resolution.Outcome switch
         {
             AttackOutcome.Hit => AttackSoundOutcome.Hit,
             AttackOutcome.CriticalHit => AttackSoundOutcome.CriticalHit,
-            AttackOutcome.Miss or AttackOutcome.CriticalMiss => AttackSoundOutcome.Miss,
+            AttackOutcome.Miss => AttackSoundOutcome.Miss,
+            AttackOutcome.CriticalMiss => resolution.CriticalSelfHit ? AttackSoundOutcome.CriticalHit : AttackSoundOutcome.Hit,
             _ => null,
         };
         if (outcome is not { } result) return [];
-        var item = weapon is null ? null : Item(weapon, attackerAptitude);
-        var cues = new List<PlacedSoundCue>();
-        if (SoundCueRules.AttackStart(false, item) is { } start) cues.Add(start);
-        var critter = target.Type is SoundCueRules.PcType or SoundCueRules.NpcType ? Critter(target) : null;
-        cues.AddRange(SoundCueRules.AttackResult(result, item, critter, HitTarget(target, targetArmor), localPc));
-        return cues.AsReadOnly();
+        var self = resolution.Outcome == AttackOutcome.CriticalMiss;
+        var (struck, armor) = self ? (attacker, attackerArmor) : (target, targetArmor);
+        var critter = struck?.Type is SoundCueRules.PcType or SoundCueRules.NpcType ? Critter(struck) : null;
+        var cues = SoundCueRules.AttackResult(result, weapon is null ? null : Item(weapon), critter, struck is null ? null : HitTarget(struck, armor), localPc);
+        // The attacker is the one struck: every cue is on it.
+        return self ? cues.Select(cue => cue with { Source = SoundCueSource.Attacker }).ToArray() : cues;
     }
 
     /// <summary>
