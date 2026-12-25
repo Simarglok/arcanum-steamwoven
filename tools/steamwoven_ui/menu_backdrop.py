@@ -466,6 +466,8 @@ def window(number: int, clean: np.ndarray, bare: np.ndarray, wood: np.ndarray, a
     for x0, y0, x1, y1 in PICTURES.get(number, ()):
         metal[round(y0 * K):round(y1 * K), round(x0 * K):round(x1 * K)] = 0
         brass[y0:y1, x0:x1] = False
+    for x0, y0, x1, y1 in WHOLE.get(number, ()):
+        brass[y0:y1, x0:x1] = False
     picture = brass_toned(worn(picture, metal), metal, clean, brass)
     for x, y, radius in RIVETS.get(number, ()):
         dome(picture, clean, x, y, radius)
