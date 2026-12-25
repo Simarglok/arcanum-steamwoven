@@ -432,7 +432,8 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-DEV-259 (B14): the destruction of an item lying on the ground, which the hero placed (thrown, dropped, made, kit) or an NPC's seed item
-    /// lying where it was dropped or thrown (ARC-DEV-262, <see cref="QueryDroppedItem"/>), by a spell's
+    /// lying where it was dropped or thrown (ARC-DEV-262, <see cref="QueryDroppedItem"/>), or since ARC-MAGIC-5821 any item the map's data or a
+    /// broken container's spill laid there, by a spell's
     /// Destroy component (0x451AF0 → 0x43CCA0): a thrown grenade destroys itself this way after its explosion. The item leaves the ground and is
     /// deleted, as a destroying break deletes an item. Refused for an invalid entity (<see cref="GameSessionFailure.InvalidItem"/>), a stale
     /// version, an item that is not on the ground (<see cref="GameSessionFailure.ItemNotAvailable"/>: a held, worn or already destroyed one is

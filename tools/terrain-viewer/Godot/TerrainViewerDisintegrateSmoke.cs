@@ -44,98 +44,117 @@ public partial class ViewerToolsApp
             .Where(c => c.Items.Count > 0 && c.Build.Combat is not null && commands.ContainsKey(c.Row.Key) && !_canvas!.AreaHiddenOf(commands[c.Row.Key]) && c.Row.Scope == AreaScope.Core)
             .OrderByDescending(c => c.Items.Count).ThenBy(c => c.Holder.Entity, StringComparer.Ordinal).ToArray();
         var capture = System.Environment.GetEnvironmentVariable("ARC_DISINTEGRATE_CAPTURE");
-        _worldFocusSimulationForSelfTest = true;
-        _aiForSmoke = true;
-        _worldFocused = true;
-        SelectSimulatedPadForSelfTest();
-        for (long until = 0; (SpellCasterNow() is null || AreaAiHostNow() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(SpellCasterNow() is not null && AreaAiHostNow() is not null, "the cast host and the AI host");
-        _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
-        void Frame()
+        var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime; var scaled = false;
+        var heroBefore = session.QueryHeroLife()!.Record.State; var hudVisible = _hud?.Visible ?? true;
+        var willpowerBefore = session.QueryHeroStoredStat(SpellResistanceRules.Willpower);
+        try
         {
-            _areaSmokeTime++;
-            SpellSmokeTick();
-            WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
-            SyncAreaInventory(); // the hidden set and the pools of blood, which the game loop syncs each frame
+            _worldFocusSimulationForSelfTest = true;
+            _aiForSmoke = true;
+            _worldFocused = true;
+            SelectSimulatedPadForSelfTest();
+            for (long until = 0; (SpellCasterNow() is null || AreaAiHostNow() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(SpellCasterNow() is not null && AreaAiHostNow() is not null, "the cast host and the AI host");
+            _areaSmokeTime *= 20; scaled = true; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+            void Frame()
+            {
+                _areaSmokeTime++;
+                SpellSmokeTick();
+                WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
+                SyncAreaInventory(); // the hidden set and the pools of blood, which the game loop syncs each frame
+            }
+            // A creature that is off, not drawn or invulnerable is no target of the spell, as a click on it would say.
+            bool Fit(string id) => _spellCastMap?.Object(id) is { } facts
+                && (facts.ObjectFlags & (SpellTargetObject.Destroyed | SpellTargetObject.Off | SpellTargetObject.DontDraw | SpellTargetObject.Invulnerable)) == 0;
+            var targets = candidates.Where(c => Fit(c.Holder.Entity)).ToArray();
+            var target = targets.FirstOrDefault(); CellCoord? start = null;
+            foreach (var candidate in targets.Take(24))
+            {
+                var cell = map.Chart.ToChart(new(candidate.Row.WorldX!.Value, candidate.Row.WorldY!.Value));
+                if (await AreaSmokeFightableStartAsync(map, commands[candidate.Row.Key], cell, 6, 4, false) is not { } beside) continue;
+                // A few frames with the hero beside it: a creature the map's own scripts take away then (prototype 17092 of the crash site) is no target.
+                AreaSmokePlace(map, beside);
+                _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+                PublishWorldSelection();
+                for (var f = 0; f < 8; f++) Frame();
+                if (!Fit(candidate.Holder.Entity)) continue;
+                (target, start) = (candidate, beside);
+                break;
+            }
+            if (start is null) { GD.Print($"{stage} NO-TARGET map={map.RuntimeMap} targets={targets.Length} of {candidates.Length}"); return; }
+            var entity = target.Holder.Entity;
+            var npc = target.Build.Combat!.Target;
+            var things = target.Items.Select(i => i.Entity).ToArray();
+            var caster = SpellCasterNow()!;
+            async Task Picture(string name)
+            {
+                if (string.IsNullOrWhiteSpace(capture)) return;
+                if (_hud is not null) _hud.Visible = false;
+                for (var f = 0; f < 2; f++) { Frame(); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
+                using var image = GetViewport().GetTexture().GetImage();
+                Require(image.SavePng($"{capture}-{name}.png") == Error.Ok, "the capture was saved");
+            }
+            bool Drawn() => !_canvas!.AreaHiddenOf(commands[target.Row.Key]);
+            SessionBloodPool? Pool() => session.QueryBloodPools(mapId).FirstOrDefault(p => p.Critter == entity);
+            GD.Print($"ARC-MAGIC-5821 disintegrate target={entity} prototype={target.Row.PrototypeNumber} things={things.Length} targets={targets.Length} of {candidates.Length}");
+            Require(Drawn(), $"the target is drawn before the cast");
+            await Picture("before");
+
+            // The spell asks for willpower 18 (rank 5), which the stage's level 1 hero has not.
+            Require(session.WriteHeroStat(session.Version, SpellResistanceRules.Willpower, 18).Disposition == GameSessionDisposition.Changed, "the hero gets the willpower the spell asks for");
+            var experience = session.QueryHeroExperience()?.Experience;
+            var hero = caster.Facts(SessionSpellCaster.Hero)!;
+            var at = caster.Facts(entity);
+            Require(at is not null, "the cast map finds the target");
+            var started = session.StartSpellRun(session.Version, new(new(DisintegrateSpell, hero, hero, at!, at!.Location, ParentIsLocalPlayer: true), Free: true), record.Run, caster.InvocationWorld(), session.SpellRolls);
+            Require(started.Disposition == GameSessionDisposition.Changed && started.Creation?.Run is not null, $"the run starts: {started.Failure} {started.Creation?.Status} {started.Creation?.Check}");
+            var run = started.Creation!.Run!.Id;
+            Require(caster.Act(new(SessionSpellRunActionKind.Begin, run)).Disposition == GameSessionDisposition.Changed, "the BEGIN runs");
+            FlushSpellLog(null);
+            GD.Print($"ARC-MAGIC-5821 disintegrate run={run} spell-flags caster=0x{hero.SpellFlags:X} target=0x{at.SpellFlags:X} state={session.QuerySpellRuns()[run]?.Action}/{session.QuerySpellRuns()[run]?.Flags}");
+            Require(session.QueryLife(npc).View?.Status.IsDead == true, "the damage killed the target: " + string.Join(" ", caster.Log.TakeLast(20).Select(e => $"{e.Kind}:{e.Value}:{e.Object}:{e.Detail}")));
+            var gained = session.QueryHeroExperience()?.Experience - experience;
+            var overlay = session.QueryGoals().RunsOf(entity).SingleOrDefault(r => r.Bottom.Goal == GoalType.DestroyObject);
+            Require(overlay is { Top.Goal: GoalType.EyeCandyCallback }, "the eye candy plays with goal 32 under it");
+
+            var frames = 0; var during = false; var poolAt = -1;
+            // frames: the effect's length counted in the stage's own steps of 50 ms
+            for (; frames < 120 && !AreaUseScriptHost.Destroyed(session, map.RuntimeMap, entity); frames++)
+            {
+                Frame();
+                if (poolAt < 0 && Pool() is not null) poolAt = frames;
+                if (frames != 16) continue;
+                Require(ShownEyeCandyHost?.Shown().Any(o => o.Owner == entity && o.Eye.Tag == run) == true, "the effect shows on the target");
+                Require(Drawn(), "the body lies there while the effect plays");
+                var saved = session.Capture().Goals.Runs.SingleOrDefault(r => r.Owner == entity && r.Bottom.Goal == GoalType.DestroyObject);
+                Require(saved is { Top.EyeCandy.Tag: -1 }, "a save in the middle keeps the destroy, without the tag of the waiting spell run");
+                await Picture("during");
+                during = true;
+            }
+            Require(during, $"the effect lasted past its middle ({frames} frames)");
+            Require(AreaUseScriptHost.Destroyed(session, map.RuntimeMap, entity), $"the target was destroyed within {frames} frames of 50 ms");
+            for (var f = 0; f < 6; f++) Frame();
+            Require(!Drawn() && AreaObjectAtScreen(GetViewport().GetMousePosition()) != target.Row.Key, "its body is neither drawn nor picked");
+            Require(AreaAiHostNow()!.Scene.Npcs.All(n => n.Entity != entity) || !session.QueryGoals().RunsOf(entity).Any(), "nothing of it runs");
+            var lying = things.Where(item => session.QueryDroppedItem(item) is not null || session.QueryPlacedItems().Any(p => p.Entity == item)).ToArray();
+            var expected = things.Where(item => inventory.Seed.Items.Any(i => i.Entity == item && i.Facts is { Invulnerable: true })).ToArray();
+            Require(lying.ToHashSet().SetEquals(expected), $"only invulnerable things lie on the ground: {string.Join(",", lying)} of {things.Length}");
+            await Picture("after");
+            GD.Print("ARC-MAGIC-5821 native-smoke disintegrate PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Target = target.Row.PrototypeNumber, Things = things.Length, Kept = lying.Length, Experience = gained, DestroyedAfterMs = frames * 50,
+                PoolAfterMs = poolAt < 0 ? (int?)null : poolAt * 50, PoolStays = Pool() is not null, Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)" }));
         }
-        // A creature that is off, not drawn or invulnerable is no target of the spell, as a click on it would say.
-        bool Fit(string id) => _spellCastMap?.Object(id) is { } facts
-            && (facts.ObjectFlags & (SpellTargetObject.Destroyed | SpellTargetObject.Off | SpellTargetObject.DontDraw | SpellTargetObject.Invulnerable)) == 0;
-        var targets = candidates.Where(c => Fit(c.Holder.Entity)).ToArray();
-        var target = targets.FirstOrDefault(); CellCoord? start = null;
-        foreach (var candidate in targets.Take(24))
+        finally
         {
-            var cell = map.Chart.ToChart(new(candidate.Row.WorldX!.Value, candidate.Row.WorldY!.Value));
-            if (await AreaSmokeFightableStartAsync(map, commands[candidate.Row.Key], cell, 6, 4, false) is not { } beside) continue;
-            // A few frames with the hero beside it: a creature the map's own scripts take away then (prototype 17092 of the crash site) is no target.
-            AreaSmokePlace(map, beside);
-            _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+            // The other stages of the process find the hero, the clock, the pad and the AI as they were; the target and its things are gone for good.
+            _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null;
+            if (scaled) _areaSmokeTime = (_areaSmokeTime + 19) / 20;
+            if (willpowerBefore is { } will) session.WriteHeroStat(session.Version, SpellResistanceRules.Willpower, will);
+            RestoreHeroForSmoke(session, heroBefore);
+            if (_hud is not null) _hud.Visible = hudVisible;
+            ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
+            _worldFocused = focused; RestoreWorldTestTime(testTime);
             PublishWorldSelection();
-            for (var f = 0; f < 8; f++) Frame();
-            if (!Fit(candidate.Holder.Entity)) continue;
-            (target, start) = (candidate, beside);
-            break;
+            CalmNpcsForSmoke(session, candidates.Select(c => c.Holder.Entity));
         }
-        if (start is null) { GD.Print($"{stage} NO-TARGET map={map.RuntimeMap} targets={targets.Length} of {candidates.Length}"); return; }
-        var entity = target.Holder.Entity;
-        var npc = target.Build.Combat!.Target;
-        var things = target.Items.Select(i => i.Entity).ToArray();
-        var caster = SpellCasterNow()!;
-        async Task Picture(string name)
-        {
-            if (string.IsNullOrWhiteSpace(capture)) return;
-            if (_hud is not null) _hud.Visible = false;
-            for (var f = 0; f < 2; f++) { Frame(); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
-            using var image = GetViewport().GetTexture().GetImage();
-            Require(image.SavePng($"{capture}-{name}.png") == Error.Ok, "the capture was saved");
-        }
-        bool Drawn() => !_canvas!.AreaHiddenOf(commands[target.Row.Key]);
-        SessionBloodPool? Pool() => session.QueryBloodPools(mapId).FirstOrDefault(p => p.Critter == entity);
-        GD.Print($"ARC-MAGIC-5821 disintegrate target={entity} prototype={target.Row.PrototypeNumber} things={things.Length} targets={targets.Length} of {candidates.Length}");
-        Require(Drawn(), $"the target is drawn before the cast");
-        await Picture("before");
-
-        // The spell asks for willpower 18 (rank 5), which the stage's level 1 hero has not.
-        Require(session.WriteHeroStat(session.Version, SpellResistanceRules.Willpower, 18).Disposition == GameSessionDisposition.Changed, "the hero gets the willpower the spell asks for");
-        var experience = session.QueryHeroExperience()?.Experience;
-        var hero = caster.Facts(SessionSpellCaster.Hero)!;
-        var at = caster.Facts(entity);
-        Require(at is not null, "the cast map finds the target");
-        var started = session.StartSpellRun(session.Version, new(new(DisintegrateSpell, hero, hero, at!, at!.Location, ParentIsLocalPlayer: true), Free: true), record.Run, caster.InvocationWorld(), session.SpellRolls);
-        Require(started.Disposition == GameSessionDisposition.Changed && started.Creation?.Run is not null, $"the run starts: {started.Failure} {started.Creation?.Status} {started.Creation?.Check}");
-        var run = started.Creation!.Run!.Id;
-        Require(caster.Act(new(SessionSpellRunActionKind.Begin, run)).Disposition == GameSessionDisposition.Changed, "the BEGIN runs");
-        FlushSpellLog(null);
-        GD.Print($"ARC-MAGIC-5821 disintegrate run={run} spell-flags caster=0x{hero.SpellFlags:X} target=0x{at.SpellFlags:X} state={session.QuerySpellRuns()[run]?.Action}/{session.QuerySpellRuns()[run]?.Flags}");
-        Require(session.QueryLife(npc).View?.Status.IsDead == true, "the damage killed the target: " + string.Join(" ", caster.Log.TakeLast(20).Select(e => $"{e.Kind}:{e.Value}:{e.Object}:{e.Detail}")));
-        var gained = session.QueryHeroExperience()?.Experience - experience;
-        var overlay = session.QueryGoals().RunsOf(entity).SingleOrDefault(r => r.Bottom.Goal == GoalType.DestroyObject);
-        Require(overlay is { Top.Goal: GoalType.EyeCandyCallback }, "the eye candy plays with goal 32 under it");
-
-        var frames = 0; var during = false; var poolAt = -1;
-        // frames: the effect's length counted in the stage's own steps of 50 ms
-        for (; frames < 120 && !AreaUseScriptHost.Destroyed(session, map.RuntimeMap, entity); frames++)
-        {
-            Frame();
-            if (poolAt < 0 && Pool() is not null) poolAt = frames;
-            if (frames != 16) continue;
-            Require(ShownEyeCandyHost?.Shown().Any(o => o.Owner == entity && o.Eye.Tag == run) == true, "the effect shows on the target");
-            Require(Drawn(), "the body lies there while the effect plays");
-            var saved = session.Capture().Goals.Runs.SingleOrDefault(r => r.Owner == entity && r.Bottom.Goal == GoalType.DestroyObject);
-            Require(saved is { Top.EyeCandy.Tag: -1 }, "a save in the middle keeps the destroy, without the tag of the waiting spell run");
-            await Picture("during");
-            during = true;
-        }
-        Require(during, $"the effect lasted past its middle ({frames} frames)");
-        Require(AreaUseScriptHost.Destroyed(session, map.RuntimeMap, entity), $"the target was destroyed within {frames} frames of 50 ms");
-        for (var f = 0; f < 6; f++) Frame();
-        Require(!Drawn() && AreaObjectAtScreen(GetViewport().GetMousePosition()) != target.Row.Key, "its body is neither drawn nor picked");
-        Require(AreaAiHostNow()!.Scene.Npcs.All(n => n.Entity != entity) || !session.QueryGoals().RunsOf(entity).Any(), "nothing of it runs");
-        var lying = things.Where(item => session.QueryDroppedItem(item) is not null || session.QueryPlacedItems().Any(p => p.Entity == item)).ToArray();
-        var expected = things.Where(item => inventory.Seed.Items.Any(i => i.Entity == item && i.Facts is { Invulnerable: true })).ToArray();
-        Require(lying.ToHashSet().SetEquals(expected), $"only invulnerable things lie on the ground: {string.Join(",", lying)} of {things.Length}");
-        await Picture("after");
-        GD.Print("ARC-MAGIC-5821 native-smoke disintegrate PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Target = target.Row.PrototypeNumber, Things = things.Length, Kept = lying.Length, Experience = gained, DestroyedAfterMs = frames * 50,
-            PoolAfterMs = poolAt < 0 ? (int?)null : poolAt * 50, PoolStays = Pool() is not null, Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)" }));
     }
 }
