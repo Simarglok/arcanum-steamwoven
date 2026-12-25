@@ -777,6 +777,8 @@ public sealed class SteamwovenKitTests
         var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
         // ARC-UI-4331: and the eight discipline tabs of the schematic window (two frames: idle and pressed, no hover row).
         int[] tabs = [355, 356, 361, 362, 363, 364, 368, 369];
+        // ARC-UI-5209: and the logbook's seven note tabs (their arts have two frames; the manifest has no hover row).
+        tabs = [.. tabs, .. AreaLogbookArtLayout.Tabs.Select(tab => tab.Art)];
         int[] expected = [568, 827, 828, 372, 373, 272, 273, .. tabs];
         CollectionAssert.AreEquivalent(expected, SteamwovenKitTable.WindowFaces.Keys.ToArray());
         foreach (var (art, spec) in SteamwovenKitTable.WindowFaces)
@@ -797,6 +799,26 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual(SteamwovenKitWindow.Logbook, SteamwovenKitTable.WindowFaces[272].Window);
         Assert.AreEqual(SteamwovenKitWindow.Logbook, SteamwovenKitTable.WindowFaces[273].Window);
         Assert.AreEqual(("plate.pageturn_l", "plate.pageturn_r"), (SteamwovenKitTable.WindowFaces[272].Part, SteamwovenKitTable.WindowFaces[273].Part));
+    }
+
+    [TestMethod]
+    public void The_logbook_s_note_tabs_come_from_the_kit_all_seven_or_not_at_all()
+    {
+        (int Art, string Part)[] tabs = [(265, "plate.tab_note"), (267, "plate.tab_quest"), (271, "plate.tab_rep"), (266, "plate.tab_blesscurse"), (270, "plate.tab_egoinjure"), (268, "plate.tab_backgrnd"), (269, "plate.tab_keys")];
+        CollectionAssert.AreEqual(AreaLogbookArtLayout.Tabs.Select(tab => tab.Art).ToArray(), tabs.Select(tab => tab.Art).ToArray());
+        foreach (var (art, part) in tabs) Assert.AreEqual(new(SteamwovenKitWindow.Logbook, part, 168, 150), SteamwovenKitTable.WindowFaces[art]);
+        var parts = tabs.SelectMany(tab => new[] { tab.Part, tab.Part + "_pressed" }).Append("plate.pageturn_l").ToArray();
+        SteamwovenKitSet Set(string? without = null, string? wrongSize = null) => SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2",
+            [.. parts.Where(id => id != without).Select(id => id == "plate.pageturn_l" ? new SteamwovenKitPart(id, 33, 39) : new SteamwovenKitPart(id, id == wrongSize ? 80 : 84, 75))]);
+        foreach (var (art, part) in tabs)
+            CollectionAssert.AreEqual(new[] { part, part + "_pressed" }, SteamwovenKitComposer.WindowFace(Set(), art)!.Parts.Select(held => held.Id).ToArray());
+        foreach (var id in parts.Where(id => id != "plate.pageturn_l"))
+            foreach (var set in new[] { Set(without: id), Set(wrongSize: id) })
+            {
+                Assert.IsFalse(SteamwovenKitComposer.LogbookTabs(set), id);
+                Assert.IsTrue(tabs.All(tab => SteamwovenKitComposer.WindowFace(set, tab.Art) is null), id);
+                Assert.IsNotNull(SteamwovenKitComposer.WindowFace(set, 272), "the page arrows do not depend on the tabs");
+            }
     }
 
     [TestMethod]

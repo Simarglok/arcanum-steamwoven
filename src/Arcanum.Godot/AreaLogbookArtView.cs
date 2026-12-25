@@ -73,13 +73,16 @@ public partial class AreaLogbookArtView : Control
         AreaKitSheets.Changed -= QueueRedraw;
     }
 
-    // ARC-UI-5216: the page arrows of the kit (plate.pageturn_l and _r) over the art's rectangles, through the face layer; the arts whose own frame was drawn instead are kept for the self-test.
+    // ARC-UI-5216, ARC-UI-5209: the page arrows (plate.pageturn_l and _r) and the note tabs (plate.tab_*) of the kit over the art's rectangles, through the face layer; the arts whose own frame was drawn instead are kept for the self-test.
     internal readonly AreaKitFaceLayer _kitFaces = new();
     internal readonly List<int> _ownFaceArts = [];
     // The title, the page numbers and the entries stand over the arrows' faces (the original draws the arrows first): their own layer after the face layer.
     private readonly AreaTextOverlay _text = new();
 
     private static bool KitBackgroundShown => AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Logbook;
+
+    // Every tab's idle and pressed face is published and loaded (a pressed face that did not load is published as the idle one).
+    private static bool KitTabsLoaded => AreaLogbookArtLayout.Tabs.All(tab => AreaKitSheets.Face(tab.Art, 0) is { } idle && !ReferenceEquals(idle, AreaKitSheets.Face(tab.Art, 1)));
 
     private readonly AreaKitLensRingView _lensRing = new();
     internal readonly AreaKitSheetView _kitSheet = new();
@@ -239,7 +242,7 @@ public partial class AreaLogbookArtView : Control
     public override void _Draw()
     {
         if (_fonts is null || _view is null) { _text.Show(null); _kitSheet.Visible = false; return; }
-        // ARC-UI-3037: over the kit's logbook background (594 + 2286 master px) the side panel 264 and the book 260 are not drawn; the page frame 261 (the cloth cover round the pages) is the kit's sheet where the set holds it (ARC-UI-2930); the tabs, the lens art and the text stay.
+        // ARC-UI-3037: over the kit's logbook background (594 + 2286 master px) the side panel 264 and the book 260 are not drawn; the page frame 261 (the cloth cover round the pages) is the kit's sheet where the set holds it (ARC-UI-2930) and the tabs its faces (ARC-UI-5209); the lens art and the text stay.
         var kit = KitBackgroundShown;
         if (kit) AreaKitStandIns.Logbook();
         if (!kit && Texture(AreaLogbookArtLayout.SideArt) is { } side) Side(side);
@@ -248,10 +251,24 @@ public partial class AreaLogbookArtView : Control
         var pageArt = Texture(AreaLogbookArtLayout.PageArt);
         _kitSheet.Set(kit && pageArt is not null ? AreaLogbookArtLayout.PageArt : -1, pageArt is null ? Vector2.Zero : new Vector2(pageArt.GetWidth(), pageArt.GetHeight()), new Vector2(AreaLogbookArtLayout.PageCorner.X, AreaLogbookArtLayout.PageCorner.Y));
         if (!_kitSheet.Shown && pageArt is { } page) DrawTextureRect(page, new Rect2(AreaLogbookArtLayout.PageCorner.X, AreaLogbookArtLayout.PageCorner.Y, page.GetWidth(), page.GetHeight()), false);
+        var faces = new List<AreaKitFaceLayer.Item>();
+        _ownFaceArts.Clear();
+        // ARC-UI-5209: the kit's tabs are the paper flags alone, an art's own frame carries its old ground: all seven from the kit or none.
+        var kitTabs = kit && KitTabsLoaded;
         for (var i = 0; i < AreaLogbookArtLayout.Tabs.Count; i++)
         {
             var (art, x, y) = AreaLogbookArtLayout.Tabs[i];
-            if (Texture(art, TabFrame(i)) is { } texture) DrawTextureRect(texture, new Rect2(x, y, texture.GetWidth(), texture.GetHeight()), false);
+            var frame = TabFrame(i);
+            if (Texture(art, frame) is not { } texture) continue;
+            var rect = new Rect2(x, y, texture.GetWidth(), texture.GetHeight());
+            if (kitTabs && AreaKitSheets.Face(art, frame) is { } face)
+            {
+                faces.Add(new(art, face, rect));
+                // The pressed face's own first column of paper once more over the page's dark edge, so that the tab lies on the page.
+                if (frame == 1 && x > AreaLogbookArtLayout.PageEnd)
+                    faces.Add(new(art, face, new Rect2(AreaLogbookArtLayout.PageEnd, y, x - AreaLogbookArtLayout.PageEnd, rect.Size.Y), new Rect2(0, 0, face.GetWidth() * (x - AreaLogbookArtLayout.PageEnd) / rect.Size.X, face.GetHeight())));
+            }
+            else { DrawTextureRect(texture, rect, false); _ownFaceArts.Add(art); }
         }
         // ARC-UI-098: the lens's art over the copy of the game view (0x51DA80 after the mode's copy, LB23), drawn when it reads.
         // ARC-UI-3296: the kit's ring part replaces the lens art where the set holds it.
@@ -260,8 +277,6 @@ public partial class AreaLogbookArtView : Control
             _lensRing.UseArt();
             DrawTextureRect(lens, new Rect2(AreaLogbookArtLayout.Lens.X, AreaLogbookArtLayout.Lens.Y, lens.GetWidth(), lens.GetHeight()), false);
         }
-        var faces = new List<AreaKitFaceLayer.Item>();
-        _ownFaceArts.Clear();
         if (HasPrevious) PageArrow(AreaLogbookArtLayout.PreviousArt, AreaLogbookArtLayout.PreviousCorner, -1, faces);
         if (HasNext) PageArrow(AreaLogbookArtLayout.NextArt, AreaLogbookArtLayout.NextCorner, 1, faces);
         _kitFaces.Show(faces);
