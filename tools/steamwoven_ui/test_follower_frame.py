@@ -11,7 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import follower_frame as ff  # noqa: E402
 
-PLACES = {"window": ff.WINDOW, "slot 1": ff.SLOTS[0], "slot 2": ff.SLOTS[1]}
+PLACES = {"window": (ff.WINDOW[0] + ff.UNDER, ff.WINDOW[1] + ff.UNDER, ff.WINDOW[2] - ff.UNDER, ff.WINDOW[3] - ff.UNDER), "slot 1": ff.SLOTS[0], "slot 2": ff.SLOTS[1]}
 
 
 def synthetic() -> np.ndarray:
@@ -42,6 +42,15 @@ class FrameTests(unittest.TestCase):
             self.assertIn(line, source)      # the bars stand one unit below the slots' tops, as the original's draw call has them (0x56B290)
         self.assertEqual([s[0] for s in ff.SLOTS], [3, 3])
         self.assertEqual([s[1] + 1 for s in ff.SLOTS], [39, 44])
+
+    def test_no_ground_shows_beside_the_portrait(self) -> None:
+        kx, ky = ff.SIZE[0] / ff.UNITS[0], ff.SIZE[1] / ff.UNITS[1]
+        x0, y0, x1, y1 = ff.WINDOW
+        alpha = self.part[..., 3]
+        self.assertEqual(alpha[:, :int(x0 * kx) + 1].min(), 255)
+        self.assertEqual(alpha[:int(y0 * ky) + 1].min(), 255)
+        self.assertEqual(alpha[:, int(x1 * kx) - 1:].min(), 255)
+        self.assertEqual(alpha[int(y1 * ky) - 1:].min(), 255)
 
     def test_light_comes_from_the_upper_left(self) -> None:
         light = self.small[..., :3] @ ff.LUMA

@@ -5,7 +5,7 @@
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). Writes `hardware.followerframe`. The original is the measure of form, place, light and
 colour (TRD SWI-KIT-8, look rules L1 to L6): a flat iron plate with a light bevel on its left and top edge and a dark one on the right and bottom edge,
-a thin black line round the open portrait window, and TWO recessed bar slots (health and poisoned health, arts 505 and 616, share the first one; fatigue,
+a thin black line round the open portrait window (it runs on a little under the portrait, so no ground shows between them), and TWO recessed bar slots (health and poisoned health, arts 505 and 616, share the first one; fatigue,
 art 504, has the second), each with a dark upper edge and a light lower and right one. The old HD pack's frame was tried first (rule P): it is a brown
 frame of even light lines without the bevel, its window has no opening, so it gives nothing here.
 
@@ -32,6 +32,7 @@ PART = "hardware.followerframe"
 UNITS = (40, 49)
 SIZE = (144, 174)
 WINDOW = (4, 4, 36, 36)                         # the opening: the portrait's 32 x 32 (x0, y0, x1, y1, units)
+UNDER = 0.4                                     # units the black line runs on under the portrait, which covers it: with a soft edge at 4.0 the ground shone through beside the portrait
 SLOTS = ((3, 38, 37, 41), (3, 43, 37, 46))      # the two black bar slots
 BLACK_LINE = (3, 3, 37, 37)                     # the black line round the opening, one unit wide
 RIDGES = {"over": (3, 37, 37, 38), "between_light": (3, 41, 37, 42), "between_dark": (3, 42, 37, 43), "under": (3, 46, 37, 47)}
@@ -60,7 +61,8 @@ def bands(x: np.ndarray, y: np.ndarray) -> np.ndarray:
         out[(x >= box[0]) & (x < box[2]) & (y >= box[1]) & (y < box[3])] = number
 
     put(BLACK_LINE, 3)
-    put(WINDOW, 10)
+    x0, y0, x1, y1 = WINDOW
+    put((x0 + UNDER, y0 + UNDER, x1 - UNDER, y1 - UNDER), 10)
     for number, box in enumerate(RIDGES.values(), 5):
         put(box, number)
     put(SIDE, 9)
