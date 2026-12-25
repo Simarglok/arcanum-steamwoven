@@ -107,6 +107,8 @@ public partial class ViewerToolsApp
             Require(HeroInCombatMode, "the hero is in combat mode");
 
             var flights = await DrawnArrow();
+            var corpse = session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity) ? await ArrowAtCorpse()
+                : "NONE (a critical miss took the lent weapon)";
             var boomerangs = session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity) ? await DrawnBoomerang()
                 : "NONE (a critical miss took the lent weapon)";
             var cursorThrow = session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity) ? await CursorThrow()
@@ -114,7 +116,7 @@ public partial class ViewerToolsApp
             ToggleCombatMode();
             GD.Print("ARC-COMBAT-015 native-smoke ranged PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Map = _readyMapName, Target = pick.Target.Entity, Hero = new[] { pick.Hero.X, pick.Hero.Y }, Npcs = npcs.Length,
-                Arrow = flights, Boomerangs = boomerangs, CursorThrow = cursorThrow,
+                Arrow = flights, Corpse = corpse, Boomerangs = boomerangs, CursorThrow = cursorThrow,
                 Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)" }));
         }
         finally
@@ -156,6 +158,83 @@ public partial class ViewerToolsApp
             Require(_projectiles.Count == 0 && drawn > 0, $"the arrow was drawn while it flew ({drawn} frames, {_projectiles.Count} in flight)");
             GD.Print($"ARC-COMBAT-016 native-smoke drawn-arrow PASS map={_readyMapName} target={pick.Target.Entity} drawn={drawn}");
             return new { DrawnFrames = drawn };
+        }
+
+        // ARC-MAGIC-5736 (PF17): an arrow decided a hit meets a target that died on the way: Original strikes the corpse (its blood shows, nothing is hurt), Steamwoven refuses. ARC_RANGED_CAPTURE names a path prefix for the first frames after the strike in each mode.
+        async Task<object> ArrowAtCorpse()
+        {
+            // The target must rise again for the next shot; a map without such a one in reach has none.
+            (AreaCombatTarget Target, CellCoord Hero)? found = null;
+            var commands = area.Plan.Commands.Where(c => c.Identity is not null).ToDictionary(c => c.Identity!.Value);
+            foreach (var target in npcs.Where(t => commands.TryGetValue(t.Row.Key, out var body) && !_canvas!.AreaHiddenOf(body)))
+                if (target.Build.Combat!.Target.Facts!.Traits is var traits && (traits & (LifeTraits.Unresurrectable | LifeTraits.Unrevivifiable | LifeTraits.Invulnerable | LifeTraits.Stoned)) == 0 && Shooting(target, 3, 6) is { } cell)
+                { found = (target, cell); break; }
+            if (found is not { } prey) return "NONE (no target that can rise again in reach)";
+            var before = session.Rules.Mode;
+            void Raise()
+            {
+                Heal();
+                session.Heal(session.Version, prey.Target.Build.Combat!.Target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
+                SyncAreaCombatBodies();
+            }
+            var capture = System.Environment.GetEnvironmentVariable("ARC_RANGED_CAPTURE");
+            var seen = new List<string>();
+            var hud = _hud?.Visible ?? true;
+            void Frame()
+            {
+                _areaSmokeTime++;
+                SpellSmokeTick();
+                WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
+            }
+            bool Blood() => ShownEyeCandyHost?.Shown().Any(o => o.Owner == prey.Target.Entity) == true;
+            try
+            {
+                foreach (var mode in new[] { RuleMode.Original, RuleMode.Steamwoven })
+                {
+                    session.SelectRules(mode);
+                    // The hosts of the other mode are built again before an attack starts.
+                    for (var f = 0; f < 4; f++) Frame();
+                    for (var attempt = 0; attempt < 30; attempt++)
+                    {
+                        if (!session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity)) return "NONE (a critical miss took the lent weapon)";
+                        Raise();
+                        Require(session.QueryLife(prey.Target.Build.Combat!.Target).View!.Status.IsDead == false, "the target stands");
+                        AreaSmokePlace(map, map.Chart.ToChart(new(prey.Hero.X, prey.Hero.Y)));
+                        PublishWorldSelection();
+                        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                        if (await ShootOnce(prey.Target) is not { Resolution.Outcome: AttackOutcome.Hit, Shot: not null } || _projectiles.Count != 1) { ClearAreaProjectiles("no plain hit"); continue; }
+                        session.ApplyDamage(session.Version, prey.Target.Build.Combat!.Target, new LifeDamage { HitPoints = 100_000 });
+                        SyncAreaCombatBodies();
+                        Require(session.QueryLife(prey.Target.Build.Combat!.Target).View!.Status.IsDead && !Blood(), "the target died before the arrow arrived, without blood");
+                        for (var frames = 0; frames < 400 && _projectiles.Count > 0; frames++) Frame();
+                        FlushSpellLog(null);
+                        var strike = _lastCritterAttackForSelfTest;
+                        var original = mode == RuleMode.Original;
+                        Require(strike is not null && strike.Corpse == original && strike.Life is null, $"{mode}: corpse={strike?.Corpse} {strike?.Resolution?.Refusal}");
+                        Require(Blood() == original, $"{mode}: blood on the corpse: {Blood()}");
+                        if (!string.IsNullOrWhiteSpace(capture))
+                        {
+                            if (_hud is not null) _hud.Visible = false;
+                            _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+                            for (var f = 0; f < 6; f++)
+                            {
+                                Frame();
+                                for (var shown = 0; shown < 2; shown++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                                using var image = GetViewport().GetTexture().GetImage();
+                                Require(image.SavePng($"{capture}-{mode}-{f}.png") == Error.Ok, "the capture was saved");
+                            }
+                        }
+                        // The blood and the fall end before the target is raised for the next shot.
+                        for (var f = 0; f < 80; f++) Frame();
+                        seen.Add(mode.ToString());
+                        break;
+                    }
+                }
+            }
+            finally { session.SelectRules(before); if (_hud is not null) _hud.Visible = hud; Raise(); }
+            Require(seen.Count == 2, $"a plain hit in each mode ({string.Join(",", seen)})");
+            GD.Print($"ARC-MAGIC-5736 native-smoke arrow-at-corpse PASS map={_readyMapName} target={prey.Target.Entity}");
+            return seen;
         }
 
         // ARC-COMBAT-019 (drawing only; the flight, the return and the hero's response are headless): the lent boomerang attacks with the body's throw ART (ARC-RENDER-039, a returning weapon, WA4).
