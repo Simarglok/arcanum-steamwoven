@@ -1,6 +1,6 @@
 """ARC-DEV-2187: ``./arcanum qa``, the owner's local check page (slice 2a of the owner QA epic #2185).
 
-A localhost-only page (Python standard library only) lists the steps of ``docs/project/owner-recheck-list.md`` as the parser of
+A localhost-only page (Python standard library only) lists the steps of ``docs/project/owner-recheck-list.md`` and ``docs/project/owner-rechecks/`` as the parser of
 ARC-DEV-2186 (``owner_checks``) reads them from ``origin/main`` after a fetch, and records the owner's result per step:
 ``same`` / ``differs`` / ``cannot-test`` / ``open``, a note and one Ctrl+B report folder (its name only). Results are
 appended to ``local/qa/results.jsonl`` of the main checkout (git-ignored). Marking a step ``differs`` creates the GitHub issue
@@ -403,7 +403,7 @@ def issue_body(step: owner_checks.Step, note: str, report: str | None) -> str:
         "",
         f"**Bug report folder (stays on the owner's Mac, not in git):** `{report}`" if report else "**Bug report folder:** none attached",
         "",
-        "The list: `docs/project/owner-recheck-list.md` (the step stays there with its link until the fix merges).",
+        f"The list: `{step.path}` (the step stays there with its link until the fix merges).",
     ]
     return "\n".join(lines) + "\n"
 

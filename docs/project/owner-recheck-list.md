@@ -1,13 +1,14 @@
 # Owner re-check list
 
 Places where the behaviour was built from the original executable and the data, but the owner has not yet compared it with the original game. On 2026-11-11 the owner asked that
-slices no longer wait for his in-game comparison: they merge on their checks and add their comparison steps here. The owner works through this list in game later.
+slices no longer wait for his in-game comparison: they merge on their checks and add their comparison steps. The owner works through this list in game later.
 
-This list is the single source of the owner's manual checks: every check lives here once, and its status is set here. The working checklist of 2026-11-14 ([owner-test-checklist-2026-11-14.md](owner-test-checklist-2026-11-14.md)) is only a pointer now; its thread checks (items A1..A10) and the visible effects of the fixes of that day (items B1..B7) moved into the sections below, and its 419 open steps were already here. Build from fresh `origin/main` (for example `./arcanum package mac`, or the viewer from `main`) and write what you saw in the note of a step's status.
+This list and the folder [owner-rechecks](owner-rechecks/README.md) are the single source of the owner's manual checks: every check lives there once, and its status is set there. The working checklist of 2026-11-14 ([owner-test-checklist-2026-11-14.md](owner-test-checklist-2026-11-14.md)) is only a pointer now; its thread checks (items A1..A10) and the visible effects of the fixes of that day (items B1..B7) moved into the sections below, and its 419 open steps were already here. Build from fresh `origin/main` (for example `./arcanum package mac`, or the viewer from `main`) and write what you saw in the note of a step's status.
 
 Rules for this file:
 
-- One section per slice (task code, PR, date), newest last. Steps are short, in game terms, and say what the original is expected to do and on which map or spell.
+- **This file is closed for new sections.** A task's checks go into a file of their own, `ARC-TYPE-NNN.md` in [owner-rechecks](owner-rechecks/README.md), so that two branches never add to one file. The sections below stay here, with their links; a status or a further step of one of them is written here. The owner reads both as one list with `./arcanum qa`.
+- One section per slice (task code, PR, date). Steps are short, in game terms, and say what the original is expected to do and on which map or spell.
 - Each step has a status: **open** (not compared yet), **same** (the owner saw the original do the same), **differs** (with a link to the bug report or task that follows it) or **cannot-test** (the owner cannot run the step; the note says why). A note may follow in `(...)` or `[...]`.
 - A step id is `ARC-TYPE-NNN#k`: the section's task code, `#` and the number in the `#` column. Numbers are never reused, so an id names one check for good. The exact format, the parser and its command are in [owner checks](../workflow/owner-checks.md); `python3 -B tools/docs_check.py` fails on a row with a bad id, a missing column or an unknown status.
 - Known differences that are already documented go under the section's own heading, so they are not re-reported as bugs.
@@ -2390,6 +2391,18 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 4 | Hit a wooden door, a chest and a wall with your fists and with a sword. | Each blow is heard once, and the material is heard: wood is not like stone or flesh. | open |
 | 5 | Let an archer shoot at you from a few steps away. | The bow is heard at the shot. A hit is heard when the arrow arrives; an arrow that misses gives no second sound. | open |
 
+## ARC-UI-5836 — the board, the quick slots and the two columns of the bottom strip after the original (2026-12-25)
+
+With HD on, the wood of the bottom strip, the frames of the quick slots and the health and fatigue columns are made from the original's own picture (issue #5836). The round buttons, their rings, the brackets with glass tubes, the lamp and the dial are not redone yet.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, look at the fatigue column at the right. | One short nozzle at its left, two at its right, the upper one dark; the light band on the glass is left of the middle, as on the health column. Nothing floats beside it. | open |
+| 2 | Lose some health or fatigue and look into the glass. | The wood is seen through the empty part of the glass. | open |
+| 3 | Look at an empty quick slot. | A thin brass frame and dark gaps between the slots. (The deep shadow inside comes with #5890.) | open |
+| 4 | Look at the wood round the brackets, right of the fatigue column and along the two curves. | One figure of the wood everywhere, no smeared streaks, no patch with a rounded outline, no stray light line. | open |
+| 5 | Turn HD off and on. | The same figure of the wood, the same shadows at the same places. | open |
+
 ## ARC-UI-2932 — the world map's frame in the kit (2026-12-25)
 
 | # | Step | Expected, as in the original | Status |
@@ -2399,18 +2412,6 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 3 | Move the pointer over the map and set a route. | The coordinates stand inside the two black readouts; the route has the legend's red. | open |
 | 4 | Look at the shadows of the rose, of the Travel button's ring and of the lower bracket. | They fall to the right and down. | open |
 | 5 | Look at the round view of the hero in each of the three views and click it. | It stands lower and further right than in the inventory, clear of the upper strip; the click closes the window. | open |
-
-## ARC-UI-5835 — the small parts of the top strip after the original (2026-12-25)
-
-With HD on, the window buttons, the Fate Points counter, the hourglass, the rivets and the day window's frame are made from the original's own picture (issue #5835).
-
-| # | Step | Expected, as in the original | Status |
-| --- | --- | --- | --- |
-| 1 | In play, look at the four window buttons at the left of the top strip. | Olive plates that fill their frames, no grey gap. Each frame is light at the top and the left, dark at the right and the bottom. The symbols are pressed into the plate and painted orange. | open |
-| 2 | Move the mouse over a button and press it. | The symbol turns red with a soft glow; pressed, the plate darkens. The symbol does not move. | open |
-| 3 | Look at the counter and the sign above it. | Thin frame, dark at the top and the left, bright gold at the right and the bottom; the infinity sign is light grey with a dark shadow. | open |
-| 4 | Look at the hourglass. | Two round bulbs with a slim neck, soft curved lights along the left of the glass, a heap of sand under a thin stream, brown brass caps with a thin light upper edge, ochre sand. No black line round it, only a short shadow to the lower right. The rivet beside it does not touch it. | open |
-| 5 | Turn HD off and on. | The buttons, their frames, the counter, the hourglass and the day window's frame keep their shapes, places and colours. Known and not part of this step (#5885): the rivets are up to 1.1 units off and share one tone, and the day sky is still the old picture. | open |
 
 ## ARC-WORLD-5877 — a companion on a map it was taken to is like one at home (2026-12-25)
 

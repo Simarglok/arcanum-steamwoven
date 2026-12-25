@@ -84,9 +84,10 @@ code ([naming](task-naming.md#codes-from-2026-11-12-the-issue-number)).
   `function-audit-plan`, the coverage rows) keep the research, evidence and
   status; when one lists pending work that has an issue, it links `#N` and does
   not repeat the plan. New unstarted work is an issue, not a new list row.
-  An owner check is a row of `owner-recheck-list.md` with the id `ARC-TYPE-NNN#k`
-  ([format](owner-checks.md)); a PR that changes owner-visible behaviour adds its
-  rows in the same PR.
+  An owner check is a row with the id `ARC-TYPE-NNN#k` ([format](owner-checks.md));
+  a PR that changes owner-visible behaviour adds its rows in the same PR, in a new
+  file of its own, `docs/project/owner-rechecks/<code>.md`
+  ([where](owner-checks.md#where-a-new-check-goes)), never in the old list.
 - **Mandatory: file the issue when a need is found** (owner rule 2026-11-12).
   Whenever a need for work comes up (a leftover part of the task, a gap or bug
   found on the way, a follow-up, a review finding that is not fixed in the PR),
@@ -508,6 +509,10 @@ ready only when it follows these rules.
    AC2. ...
    ```
 
+   The one exception: HD interface tasks share a PR as a
+   [group](../ui/steamwoven-hd-playbook.md#groups-one-full-check-run-for-several-tasks)
+   (owner decision 2026-12-25).
+
    An issue of the [backlog](#backlog-in-github-issues) is this contract: `Goal`
    is the `Result`, `Components` and `Requirements` are the same lines, the
    `Acceptance criteria` field holds `AC1`.. and `Human gates`, and `Work-Item`
@@ -696,7 +701,7 @@ committed files. Do not copy the game or the full vault into each worktree.
   work from `main` by merging `origin/main`, not by rebasing.
 - Before the merge, in the [merge turn](#merge-turn) (code changes), merge a fresh `origin/main` into the branch and check that
   `git diff origin/main...HEAD --stat` lists only the task's files. After a clean
-  update (no conflict, the task's diff unchanged) the pushed merge commit counts
+  update (the task's diff unchanged, [conflicts](#merge-turn) included) the pushed merge commit counts
   as the reviewed head.
 - Before a thread or session ends, re-read its ask and every plan it followed.
   The task is done only when each planned item is merged or cancelled by the owner
@@ -730,9 +735,13 @@ turn is shared by every checkout of the Mac, those of the HD lanes too
    `./arcanum smoke github-tests` while the Mac's checks (`./arcanum smoke mac-tests`, the smoke) run,
    `./arcanum smoke verify-pr`, then the merge as a command of its own.
 4. **Give it back** right after the merge is read back as MERGED, and as soon as a
-   check fails or the update needs a new review (a conflict): fix it, then take the
-   turn again at the end of the line. Only the rerun of a run that was cut off or
-   of a known flake keeps the turn.
+   check fails or the update needs a new review: fix it, then take the
+   turn again at the end of the line. A conflict solved without a change to the task's
+   own files (its diff against `origin/main` is what was reviewed, for example two lanes'
+   entries in one list kept side by side) needs no new review of the code and keeps
+   the turn; name it in the PR. Moving the task's unchanged owner check from the old
+   list into [its own file](owner-checks.md#where-a-new-check-goes) counts as no change. Any other conflict needs the review. The rerun of a
+   run that was cut off or of a known flake keeps the turn too.
 
 **A silent holder loses it.** A holder whose checkout has no queued or running run in
 the launch queue, waits with no `smoke github-tests` (a lane that waits for GitHub keeps the turn, ARC-DEV-5855) and gives no `merge-turn take` or `verify-pr` command for **10 minutes** loses the turn
@@ -770,8 +779,9 @@ names the lower one (`Stacked on #P`). The independent review reads
 
 **Fixes below.** A fix to a lower slice reaches the upper one by a merge of the
 lower branch: `git fetch origin`, then `git merge origin/<lower-branch>`, never a
-rebase or a force-push. A conflict, or any other change to the upper slice's own
-diff, needs a new review of that diff.
+rebase or a force-push. A change to the upper slice's own
+diff needs a new review of that diff; a conflict solved without one does not
+([merge turn](#merge-turn), step 4).
 
 **Merge order.** The PRs of a stack merge one at a time from the bottom, each
 with its own `gh pr merge`. Never use Orca's **Merge through #N** or any other

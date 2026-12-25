@@ -40,6 +40,14 @@ class TopStripOwnerTests(unittest.TestCase):
                 self.assertNotEqual(0, code, part)
                 self.assertIn("top_strip_parts.py alone", err.getvalue(), part)
 
+    def test_fit_refuses_every_bottom_strip_part_that_has_one_writer(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            for part, tool in fit.BOTTOM_STRIP_PARTS.items():
+                with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()):
+                    code = fit.main(["fit", part, "--source", str(Path(folder) / "none.png"), "--size", "10x10", "--local-root", folder, "--replace"])
+                self.assertNotEqual(0, code, part)
+                self.assertIn(f"{tool}.py alone", err.getvalue(), part)
+
     def test_the_fit_command_passes_the_iron_ends_by(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             work = Path(folder) / "work" / "B-HARDWARE"
