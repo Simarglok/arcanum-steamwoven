@@ -95,7 +95,10 @@ public partial class ViewerToolsApp
             require(killed.Outcome?.Events.HasFlag(LifeEvents.Died) == true, $"the kill landed: {killed.Disposition} {killed.Failure}");
             await Lies(other, "died-falling", settle: 3, falling: true);
             await Lies(other, "died", settle: 40);
+            await CheckVisitorPoolSmokeAsync(entity, key, "died", require);
             await Reload(other, "died-loaded");
+            await CheckVisitorPoolSmokeAsync(entity, key, "loaded", require);
+            GD.Print($"ARC-RENDER-5824 native-smoke visitor-pool PASS visitor={entity} map={CurrentAreaMap}");
             GD.Print($"ARC-RENDER-5716 native-smoke visitor-worn PASS visitor={entity} map={CurrentAreaMap} own=0x{stored:X8} bare=0x{bare:X8} other=0x{other:X8}");
         }
         finally

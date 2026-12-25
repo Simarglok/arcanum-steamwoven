@@ -67,8 +67,7 @@ public sealed class AreaScriptHooksCombatTests
         public GameSessionOwner? Session => session;
         public int Map => 1;
         public AreaUseScriptHost? Use => host;
-        public AreaObjectRecord? RowOf(string npc) => MapRowOf(npc);
-        public AreaObjectRecord? MapRowOf(string entity) => shown.FirstOrDefault(r => Id(r) == entity);
+        public AreaObjectRecord? RowOf(string npc) => shown.FirstOrDefault(r => Id(r) == npc);
         public int Takes;
         public AreaScriptedUse Taken(AreaUseScriptHost use, AreaScriptedUse ran) { Takes++; return ran; }
         public AreaScriptedUse Awarded(AreaUseScriptHost use, AreaScriptedUse ran) => ran;

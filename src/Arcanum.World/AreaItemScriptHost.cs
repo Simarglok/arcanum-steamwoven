@@ -207,8 +207,8 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
     public bool? IsIdentified(ScrObjectRef obj)
     {
         if (IsPc(obj)) return false;
-        var map = _maps.FirstOrDefault(candidate => candidate.RuntimeMap == obj.Map);
-        return map is not null && map.TryGetRow(obj.Code, out var row) ? AreaUseScriptHost.IdentifiedRow(_session, row, obj.Code) : null;
+        // ARC-WORLD-5877: also the row of an item carried here (a companion's own, whose home map lists it).
+        return RowOf(obj) is { } found ? AreaUseScriptHost.IdentifiedRow(_session, found.Row, obj.Code) : null;
     }
 
     /// <summary>ARC-MAGIC-042: whether the host has the game's scripts (without them every script is missing).</summary>
@@ -369,9 +369,8 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
     private string? AttacheeName(ScrObjectRef attachee)
     {
         if (_shown?.Invoke() is not { } host) return null;
-        var map = _maps.FirstOrDefault(candidate => candidate.RuntimeMap == attachee.Map);
-        return map is not null && map.TryGetRow(attachee.Code, out var row)
-            ? host.LineName(row, Arcanum.Data.Messages.CritterRecognition.Recognized, _session.QueryItemIdentified(attachee.Code))
+        return RowOf(attachee) is { } found
+            ? host.LineName(found.Row, Arcanum.Data.Messages.CritterRecognition.Recognized, _session.QueryItemIdentified(attachee.Code))
             : host.LineName(attachee, Arcanum.Data.Messages.CritterRecognition.Recognized, _session.QueryItemIdentified(attachee.Code));
     }
 }

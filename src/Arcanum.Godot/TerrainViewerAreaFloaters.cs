@@ -185,7 +185,8 @@ public partial class TerrainViewerApp
     /// <summary>ARC-UI-2034 (TB16): <see cref="AreaFloaterDecisions.OwnerGone"/> over the session and the shown map's removed set (the one the view and the step rules use).</summary>
     private protected bool BubbleOwnerGone(string owner) => _areaSession is { } session && AreaFloaterDecisions.OwnerGone(owner,
         created => session.QueryCreatedObject(created) is not null,
-        entity => _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is { } map && map.TryGetRow(entity, out var row) && AreaIsRemoved(row.Key));
+        // ARC-WORLD-5877: a companion carried here is no row of the map, so its own record is asked.
+        entity => _inventoryHost?.Map(CurrentAreaMap) is { } map && map.TryGetRow(entity, out var row) ? AreaIsRemoved(row.Key) : KnownObjects()?.Gone(entity) == true);
 
     /// <summary>ARC-UI-2034 (TB16): an object destroyed or switched off takes its bubble with it (the original's object teardown and off-flag setter call the bubble remove, ledger TB16); death removes nothing.</summary>
     private void RemoveBubblesOfGoneObjects(AreaFloaterLayer layer)

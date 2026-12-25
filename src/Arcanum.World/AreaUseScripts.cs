@@ -1435,9 +1435,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         if (IsPc(obj)) return _world?.PcCell() ?? _session.QueryActor().Cell;
         if (_thrown is { } thrown && thrown.Item == obj) return thrown.Tile;
         // ARC-SCRIPT-3530: a companion stands where the party holds it; the record's cell is its home map's, so it answers only on that map's number.
-        if (Companion(obj) is { } carried && _world!.CritterCell?.Invoke(new(carried.HomeMap, obj.Code)) is { } held) return held;
-        if (CarriedFromAway(obj)) return _world!.CritterCell?.Invoke(obj);
+        if (Companion(obj) is { } carried && _world?.CritterCell?.Invoke(new(carried.HomeMap, obj.Code)) is { } held) return held;
+        if (CarriedFromAway(obj)) return _world?.CritterCell?.Invoke(obj) ?? Known?.Invoke()?.Place(obj.Code)?.Cell;
         if (_world?.CritterCell?.Invoke(obj) is { } live) return live;
+        if (CarriedBody(obj) is not null) return Known!.Invoke()!.Place(obj.Code)?.Cell;
         return Row(obj) is { WorldX: { } x, WorldY: { } y } && x is >= int.MinValue and <= int.MaxValue && y is >= int.MinValue and <= int.MaxValue
             ? new CellCoord((int)x, (int)y) : null;
     }
@@ -1460,7 +1461,18 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// <summary>ARC-SCRIPT-3530: the companion the object names while the party holds it on the shown map, under the shown map's number (as the talk host and this host's follower
     /// and vicinity lists name it) or its home map's (as a deferred call's role and a tile script's triggerer do); else null.</summary>
     private AreaScriptCompanion? Companion(ScrObjectRef obj) => IsPc(obj) ? null
-        : _world?.Companions?.Invoke().FirstOrDefault(c => c.Entity == obj.Code && (obj.Map == _shownMap || obj.Map == c.HomeMap));
+        : _world?.Companions?.Invoke().FirstOrDefault(c => c.Entity == obj.Code && (obj.Map == _shownMap || obj.Map == c.HomeMap)) ?? CarriedBody(obj);
+
+    /// <summary>ARC-WORLD-5877: the lookup by identity for the shown map, asked for an NPC neither the maps' rows nor the party hold; null: none is asked.</summary>
+    public Func<IAreaKnownObjects?>? Known { get; set; }
+
+    // ARC-WORLD-5877: the body of a companion that died here away from its home map or window: the group drops the dead, the object still lies here and keeps its list and its state on its home map.
+    private AreaScriptCompanion? CarriedBody(ScrObjectRef obj)
+    {
+        if (Known is null || _shown.ContainsKey(obj.Code) || CreatedCritter(obj) || _maps.Any(map => map.RuntimeMap == _shownMap && map.TryGetRow(obj.Code, out _))) return null;
+        if (Known.Invoke() is not { } known || known.Critter(obj.Code) is not { } row || (obj.Map != _shownMap && obj.Map != row.Key.RuntimeMap) || known.Place(obj.Code) is null) return null;
+        return new(obj.Code, row, row.Key.RuntimeMap);
+    }
 
     // ARC-SCRIPT-3530: whether the row's object is on the shown map: a row of it, or a companion the party holds there.
     private bool StandsOnShownMap(AreaObjectRecord row, string entity) => row.Key.RuntimeMap == _shownMap || Companion(new(_shownMap, entity)) is not null;

@@ -269,7 +269,7 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
         var (session, companion) = (world.Session, Body(world, entity));
         var map = world.Inventory.Map(world.MapNumber)!;
         Assert.IsFalse(map.TryGetRow(entity, out _), "the shown map has no row of it");
-        Assert.AreEqual(entity, AreaPickPocket.Pressed(map, world.Group(), companion.Key)?.Entity, "the press finds the companion");
+        Assert.AreEqual(entity, world.Known.CritterOf(companion.Key), "the press finds the companion");
         var listed = session.QueryNpcHolder(entity)!.Value;
         Assert.AreEqual(companion.Template.Home, listed.Map);
         var view = world.Inventory.View(session, null, world.MapNumber, entity);

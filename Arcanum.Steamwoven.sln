@@ -46,6 +46,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Arcanum.TerrainViewer.Core"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Arcanum.Input", "src\Arcanum.Input\Arcanum.Input.csproj", "{6CFDD44D-3607-4E20-8D1A-D7EBE7ED78AB}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Arcanum.IlCompare", "tools\il-compare\Arcanum.IlCompare.csproj", "{58B4B60B-F802-4751-972A-8E1D1232C035}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Arcanum.IlCompare.Tests", "tests\Arcanum.IlCompare.Tests\Arcanum.IlCompare.Tests.csproj", "{BA2A1AFB-1EC4-4880-8119-750B593B984F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -127,6 +131,14 @@ Global
 		{6CFDD44D-3607-4E20-8D1A-D7EBE7ED78AB}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6CFDD44D-3607-4E20-8D1A-D7EBE7ED78AB}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6CFDD44D-3607-4E20-8D1A-D7EBE7ED78AB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{58B4B60B-F802-4751-972A-8E1D1232C035}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{58B4B60B-F802-4751-972A-8E1D1232C035}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{58B4B60B-F802-4751-972A-8E1D1232C035}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{58B4B60B-F802-4751-972A-8E1D1232C035}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BA2A1AFB-1EC4-4880-8119-750B593B984F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BA2A1AFB-1EC4-4880-8119-750B593B984F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BA2A1AFB-1EC4-4880-8119-750B593B984F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BA2A1AFB-1EC4-4880-8119-750B593B984F}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{486B8319-B92C-46DD-A61B-C3C0764B1AA7} = {A2E58854-7483-4641-9C84-BA3AAE908136}
