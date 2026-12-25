@@ -168,7 +168,6 @@ UNIT = 3.6                    # master px of an original unit
 # parts that are the same picture as another part (the original's two chain strips differ in 5 of 7800 pixels; ON is unused by any window)
 COPIES = {"gauge.scrllsld_on": "gauge.scrllsld_off"}
 # composites: part -> (base part, layer cell id, the layer's place: centre in original units of the base, and the layer's cell size in units)
-MOON_PARTS = {f"gauge.clk_moon{n}": f"moon{n - 1}" for n in range(2, 9)}
 AMMO_PARTS = {f"gauge.amocnt_{n}": f"pic_{n}" for n in AMMO_PICTURES}
 
 
@@ -189,13 +188,13 @@ def coverage(manifest: dict | None = None) -> dict[str, str]:
             for c in row:
                 if c.part:
                     how[c.part] = f"codex:{g.gid}"
-    for part in MOON_PARTS:
-        how[part] = "composite:gauge-clock+gauge-clock-moons"
     for part in AMMO_PARTS:
         how[part] = "composite:gauge-ammo"
     how["gauge.scrllsld_off"] = "codex:gauge-scroll (six chain segments joined)"
     for part, source in COPIES.items():
         how[part] = f"copy of {source}"
+    for part in fit.CLOCK_SKY:
+        how[part] = "clock_fresco.py"
     for part in RULE_PARTS:
         how[part] = "rule"
     return how
@@ -218,6 +217,8 @@ def note_of(part: str, frames: int = 1) -> str:
         text += " (gauge_kit.py rule)"
     elif how.startswith("composite:"):
         text = ("the base master with the generated layer laid over it at the original's place (gauge_kit.py cut)")
+    elif part in fit.CLOCK_SKY:
+        text = "made by clock_fresco.py (ARC-UI-5921)"
     elif part in COPIES:
         text = f"the same picture as {COPIES[part]} (the originals differ in 5 of 7800 pixels; ON is unused)"
     else:
@@ -670,6 +671,9 @@ def cut_group(group: Group, local: Path, frames: Path, dry: bool, manifest: dict
         cache[group.gid].setdefault("images", {})[cell["id"]] = image
         if cell["part"] is None or cell["mode"] == "placed":
             continue
+        if cell["part"] in fit.CLOCK_SKY:
+            print(f"{cell['part']}: passed by, clock_fresco.py makes it (ARC-UI-5921)")
+            continue
         want = tuple(cell["master"])
         image = to_aspect(image, want)  # type: ignore[arg-type]
         derived = dict(record)
@@ -748,10 +752,9 @@ def original_box(frames: Path, cell: dict) -> tuple[int, int, int, int]:
     return min(xs), min(ys), max(xs) + 1, max(ys) + 1
 
 
-def compose_parts(base_part: str, layer_group: str, layer_cells: dict[str, str], frames: Path, cache: dict, local: Path, dry: bool, discs: bool = False) -> list[str]:
+def compose_parts(base_part: str, layer_group: str, layer_cells: dict[str, str], frames: Path, cache: dict, local: Path, dry: bool) -> list[str]:
     """The base part's master with a keyed layer cell laid over it where the original has it. The generator redraws a cell a little larger or moved, so the layer is placed by its content:
-    the scale makes the generated content box as large as the original's (a picture: its own scale; the moon phases: one scale for all, from the first), and the box is laid on the original's
-    (a picture: centre on centre; a moon: the whole disc's left edge and bottom, because the top of the disc is cut by the frame)."""
+    the scale makes the generated content box as large as the original's, and the box is laid on the original's centre on centre."""
     base_path = local / "masters" / f"{base_part}.png"
     if not base_path.is_file():
         if dry:
@@ -768,20 +771,13 @@ def compose_parts(base_part: str, layer_group: str, layer_cells: dict[str, str],
         gx0, gy0, gw, gh = found["box"][0] - region[0], found["box"][1] - region[1], found["box"][2], found["box"][3]
         ox0, oy0, ox1, oy1 = original_box(frames, cells[cid])
         plan[part] = (cid, (gx0, gy0, gw, gh), (ox0, oy0, ox1, oy1))
-    common = None
-    if discs:
-        full = plan[next(iter(plan))]   # the first moon cell is the full disc (art 209)
-        common = ((full[2][2] - full[2][0]) * UNIT) / full[1][2]
     done = []
     for part, (cid, (gx0, gy0, gw, gh), (ox0, oy0, ox1, oy1)) in plan.items():
-        scale = common if common is not None else ((ox1 - ox0) * UNIT / gw + (oy1 - oy0) * UNIT / gh) / 2    # master px per result px
+        scale = ((ox1 - ox0) * UNIT / gw + (oy1 - oy0) * UNIT / gh) / 2    # master px per result px
         image = data["images"][cid]
         layer = fit.resample_image(image, (0, 0, image.w, image.h), max(1, round(image.w * scale)), max(1, round(image.h * scale)))
         bw, bh = gw * scale, gh * scale
-        if discs:
-            ex, top = ox0 * UNIT, oy1 * UNIT - bh          # the whole disc: left edges and bottoms together (the disc's top is cut by the frame)
-        else:
-            ex, top = (ox0 + ox1) * UNIT / 2 - bw / 2, (oy0 + oy1) * UNIT / 2 - bh / 2
+        ex, top = (ox0 + ox1) * UNIT / 2 - bw / 2, (oy0 + oy1) * UNIT / 2 - bh / 2
         out = pngio.Image(base_master.w, base_master.h, bytearray(base_master.data))
         over(out, layer, round(ex - gx0 * scale), round(top - gy0 * scale))
         derived = {"composite": {"base_part": base_part, "base_master_sha256": sha256_file(base_path), "layer_cell": cid, "layer_group": layer_group, "layer_image_sha256": sha256_file(data["path"]),
@@ -805,14 +801,13 @@ def cmd_cut(args: argparse.Namespace) -> int:
     if "gauge-scroll" in cache:
         fitted += join_chain(cache, local, args.dry_run)
     if "gauge-clock-moons" in cache:
-        fitted += compose_parts("gauge.clk_moon1", "gauge-clock-moons", MOON_PARTS_BY_CELL, frames, cache, local, args.dry_run, discs=True)
+        print("gauge-clock-moons: passed by, clock_fresco.py makes the night pieces (ARC-UI-5921)")
     if "gauge-ammo" in cache:
         fitted += compose_parts("gauge.amocnt_b", "gauge-ammo", AMMO_PARTS, frames, cache, local, args.dry_run)
     print(f"GAUGE KIT cut PASS: {len(fitted)} master(s)" + (" (dry run, nothing written)" if args.dry_run else ""))
     return 0
 
 
-MOON_PARTS_BY_CELL = {f"gauge.clk_moon{n + 1}": f"moon{n}" for n in range(1, 8)}
 
 
 # --- rule parts ---------------------------------------------------------------------------------------------------------------------------

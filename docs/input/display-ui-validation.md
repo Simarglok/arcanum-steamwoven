@@ -23,7 +23,7 @@ From `experiments/display-ui-lab` with the canonical process-local environment:
     "$DOTNET_ROOT/dotnet" restore Arcanum.Experiments.DisplayUiLab.csproj --locked-mode
     "$DOTNET_ROOT/dotnet" build Arcanum.Experiments.DisplayUiLab.csproj --no-restore
     /usr/bin/env __GODOT_SHELL_ENV_SET=1 DOTNET_ROOT="$DOTNET_ROOT" PATH="$DOTNET_ROOT:/usr/bin:/bin:/usr/sbin:/sbin" /Applications/Godot_mono.app/Contents/MacOS/Godot --verbose --headless --path . --editor --build-solutions --quit
-    tools/validate-macos.sh
+    ./tools/validate-macos.sh
 
 The matrix invokes the actual `LabSurface.tscn` in sequential SubViewports for eight logical sizes (1280×720, 1280×800, 1920×1080, 1920×1200, 2560×1440, 2560×1600, 3440×1440, 3840×2160), each at 100/150/200 and all panels, plus 125/175 smoke at 1280×800. It records finite nonnegative actual global control rectangles, sticky controls, intentional-scroll ancestry, wrapping/multiline/visible-line checks, reserved-region separation, responsive class, configured contrast and fallback Cyrillic glyphs. One scene is driven through A→B→A and 100→200→100 snapshots (0.5 viewport-unit tolerance), camera/UI independence, routed `PushInput(..., true)` hover/click/signal evidence, and keyboard focus traversal. It is explicitly `simulated-layout`.
 

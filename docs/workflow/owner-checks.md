@@ -1,9 +1,25 @@
 # Owner checks: step format and parser
 
-The owner's manual checks live in one list, [owner-recheck-list.md](../project/owner-recheck-list.md). This page fixes the
+The owner's manual checks are read as one list with `./arcanum qa`. They are kept in one file per task in
+[owner-rechecks](../project/owner-rechecks/README.md) and, for the tasks before 2026-12-26, in
+[owner-recheck-list.md](../project/owner-recheck-list.md). This page fixes the
 format of a check, so one parser reads it for every consumer: the local `./arcanum qa` page, the status write-back, the
 Ctrl+B report tag and the in-game overlay (slices of epic #2185, ARC-DEV-2186 is the first). A row that the parser cannot
 read is a failure of `python3 -B tools/docs_check.py`, so a malformed row never reaches a reader.
+
+## Where a new check goes
+
+Into a new file `docs/project/owner-rechecks/<code>.md`, `<code>` being the task code, that starts with the task's section. No index names it: a second
+file that every task edits would conflict as the one list did. The old list takes no new section (`docs_check.py` refuses
+one whose heading is dated after 2026-12-27); its sections stay where they are, so links to them hold, and their statuses
+and further steps are written there.
+
+**A branch that still adds to the end of the old list** merges as before while it is the only one. If it conflicts there with
+`main`, take `main`'s version of the list and put the branch's own section into its file.
+
+A union merge of the one list (`merge=union` in `.gitattributes`) was tried instead and refused: git joins the lines both
+sides share, so two sections added at the same place come out with one table header between them, and a row whose status both
+sides change comes out twice (`MergeTests` in `test_owner_checks.py`). GitHub's merge does not read the attribute either.
 
 ## The format
 
@@ -14,7 +30,7 @@ read is a failure of `python3 -B tools/docs_check.py`, so a malformed row never 
   first line that is not a row; a later row of the same section needs its own header and separator. A pipe inside a cell is written `\|`.
 - **Step id.** `ARC-TYPE-NNN#k`: the section's task code, `#`, and the row number `k` (a positive integer, no leading
   zero) from the `#` column. The cell holds only `k`; a full id is accepted when its code is the section's. `k` is unique
-  in a section; the id is unique in the file. Steps are only ever appended or marked, and a number is not reused, so an id
+  in a section; the id is unique in the list and the folder together. Steps are only ever appended or marked, and a number is not reused, so an id
   names one check for good.
 - **Step**, **Expected**: non-empty text in game terms (repository text only; no screenshots or game content).
 - **Status.** One of `open` (not compared yet), `same` (the owner saw the original do the same), `differs` (the owner saw a
@@ -69,15 +85,15 @@ tagged with a step can leave that step `open` in the results).
 `tools/local_dev/owner_checks.py` (Python standard library only, no writes):
 
 ```sh
-python3 -B -m tools.local_dev.owner_checks                     # this checkout's list: summary and problems
-python3 -B -m tools.local_dev.owner_checks --ref origin/main   # the list as it is on a ref (`git show REF:PATH`)
-python3 -B -m tools.local_dev.owner_checks --file PATH         # any file
+python3 -B -m tools.local_dev.owner_checks                     # this checkout's checks: summary and problems
+python3 -B -m tools.local_dev.owner_checks --ref origin/main   # the checks as they are on a ref
+python3 -B -m tools.local_dev.owner_checks --file PATH         # one file alone
 python3 -B -m tools.local_dev.owner_checks --json              # steps and problems as JSON
 ```
 
-From Python: `parse(text)`, `parse_file(path)` and `parse_ref(ref)` return `Parsed` (`sections`, `steps`, `problems`);
-a `Step` has `id`, `code`, `type`, `task`, `number`, `step`, `expected`, `status`, `note`, `line`, `section_title` and
-`section_line`; a `Problem` has the 1-based `line` and a `message`. `parse_step_id(text)` splits an id. A reader in another
+From Python: `parse(text)` and `parse_file(path)` read one file, `parse_pages(pages)` and `parse_ref(ref)` the list and the folder; all return `Parsed` (`sections`, `steps`, `problems`);
+a `Step` has `id`, `code`, `type`, `task`, `number`, `step`, `expected`, `status`, `note`, `line`, `section_title`,
+`section_line` and `path` (its file); a `Problem` has the 1-based `line`, a `message` and the `path`. `parse_step_id(text)` splits an id. A reader in another
 language (the C# overlay) takes the `--json` output, or the same format: the step id pattern is
 `^(ARC-([A-Z]+)-(\d+))#([1-9]\d*)$` and the status words are fixed above. The exit code is 1 when a row cannot be read.
 

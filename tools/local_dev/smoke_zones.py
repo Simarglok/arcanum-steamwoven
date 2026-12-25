@@ -107,7 +107,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("tools/code_questions/", _NONE, "questions of the code-finding baseline"),
     ("tools/load_scenario/", _NONE, "frame time comparison of two commits"),
     ("tools/steamwoven_ui/", _NONE, "Steamwoven kit tools"),
-    ("tools/original-oracle/", _NONE, "oracle"), ("tools/terrain-inspect/", _NONE, "inspect tool"), ("tools/input/", _NONE, "input evidence summary"),
+    ("tools/original-oracle/", _NONE, "oracle"), ("tools/terrain-inspect/", _NONE, "inspect tool"), ("tools/il-compare/", _NONE, "comparison of compiled code"), ("tools/input/", _NONE, "input evidence summary"),
     ("tools/local_dev/*", _NONE, "launcher tooling"), ("tools/menubar/", _NONE, "queue menu-bar app (ARC-DEV-1344)"), ("*.uid", _NONE, "Godot ids"),
     (_V + "tools/", _NONE, "viewer export and validation scripts"),
     (_V + "HdReview/", _NONE, "the HD review viewer (a debug mode, no smoke)"),
@@ -248,7 +248,7 @@ def select_zones(paths: Iterable[str], lines: Callable[[str], Sequence[str]] | N
         origins = [path]
         if path.startswith(_V) and path.endswith("SmokeParts.cs") and path not in REGISTRATIONS:
             name = path[len(_V):-len("SmokeParts.cs")] + ".cs"
-            origins += [_V + name, _C + name]
+            origins += [_V + name, _C + name, *(found.relative_to(ROOT).as_posix() for found in (ROOT / _C).glob(f"[A-Z]*/{name}"))]
         rows = [(pattern, zones) for pattern, zones, _ in TRIGGERS if any(pattern_matches(pattern, origin) for origin in origins)]
         vetoed = any(not zones for _, zones in rows)  # a `none` row beats the generic rows (`*.csproj`, ...)
         hit = [zones for pattern, zones in rows if not (vetoed and pattern.startswith("*"))]
