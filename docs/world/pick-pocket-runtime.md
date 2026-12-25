@@ -81,7 +81,7 @@ An item whose scripts would run needs its row read by the item script host (`Car
 `AreaCarriedCompanionPickPocketTests`, the opt-in `QuestScenarioCompanionCarryRealDataTests`; smoke stage `follower-home` (`ARC-WORLD-5730 native-smoke visitor-steal PASS`).
 
 **Every reader of one item's row (ARC-WORLD-5810).** An item of a companion carried here, or one taken from it, has no row among the shown map's (`AreaInventoryHost.Maps`). What names, draws, prices, sounds or examines one item
-therefore asks `AreaInventoryHost.KnownRow`, the same row at home and away: the message window's item description, the hotkey icon, the item sounds, an item in flight (the hero's or a companion's throw: its art and pace), an item lying on the ground (it was not drawn before),
+therefore asks `AreaInventoryHost.KnownRow`, the same row at home and away: the message window's item description, the hotkey icon, the item sounds, an item in flight (its art and, for an NPC's throw, its pace), an item lying on the ground (it was not drawn before),
 the barter window's names and prices. The examine script (point 0, [HK24](../research/ledger/spell-runs.md)) runs with the item named by its home map, where its slot is kept (`AreaUseScriptHost.RunExamine`), also when the pointer rests on the item
 lying on another map. Tests: `AreaCarriedCompanionScriptTests` (in the companion's list, just taken, after a map change, after a load, on the ground; at home and away), `AreaBarterTests`; smoke stage `follower-home` (`ARC-WORLD-5810 native-smoke visitor-item PASS`).
 

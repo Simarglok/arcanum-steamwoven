@@ -26,7 +26,7 @@ public interface IProjectileLive : IHeroAttackLive
     AreaProjectileHost? ShownHost { get; }
     /// <summary>The shown map's inventory map (its rows by entity); null while the inventory host is not built.</summary>
     AreaInventoryMap? MapRows { get; }
-    /// <summary>ARC-WORLD-5810: an item's own row wherever its map is (<see cref="AreaInventoryHost.KnownRow"/>: a companion carried here throws an item of its home map); null for an item with none.</summary>
+    /// <summary>ARC-WORLD-5810: an item's own row wherever its map is (<see cref="AreaInventoryHost.KnownRow"/>: an NPC of the shown map throws an item that came from another map); null for an item with none.</summary>
     AreaObjectRecord? ItemRow(string item);
     /// <summary>The shown map's objects, in row order.</summary>
     IReadOnlyList<AreaObjectRecord> Rows { get; }

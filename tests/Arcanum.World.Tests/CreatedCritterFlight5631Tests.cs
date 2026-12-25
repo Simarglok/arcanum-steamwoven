@@ -230,7 +230,7 @@ public sealed class CreatedCritterFlight5631Tests
         }
     }
 
-    // ARC-WORLD-5810: the shown map lists the dagger of its own NPC only; a thrower the shown map does not list (here a created one, in play also a companion of another map) throws an item with a row of its own too.
+    // ARC-WORLD-5810: the shown map lists the dagger of its own NPC only; a thrower the shown map does not list (a created one) throws an item with a row of its own too.
     [TestMethod]
     [DataRow("map")]
     [DataRow("made")]

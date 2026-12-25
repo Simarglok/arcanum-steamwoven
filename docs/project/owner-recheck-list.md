@@ -2265,6 +2265,16 @@ of the first daily package after the merge and send it to another Mac with Apple
 | 3 | Follow its four steps. Compare the names of the buttons and panes with what macOS shows. | The names are the same, and the game opens after Open Anyway. | open |
 | 4 | Quit and start the game again from Applications. | It opens with a double click and no question. | open |
 
+## ARC-UI-5805 — the lit sections of the experience strip (2026-12-25)
+
+With HD on, a filled red section of the strip under the hot-key slots is now the strip's own lamp burning, with a red light round it, and no longer a piece with its own ground and a grey line round it (issue #5805). The unlit strip is not changed.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Play with some experience toward the next level and look at the strip under the hot-key slots. | The filled sections glow red between their steel caps; there is no light or grey outline round any of them, nor between two of them. | open |
+| 2 | Compare a filled section with an empty one beside it. | The caps, the dashes and the wood are the same; only the tube burns and its light falls on them. | open |
+| 3 | Turn HD off. | The original's strip, as before. | open |
+
 ## ARC-WORLD-5810 — the things of a companion in a cave look and sound like at home (2026-12-25)
 
 A thing taken from a companion away from its home map keeps its own description, icon and sound, and is seen when it lies on the ground (issue #5810). Save the game first.
