@@ -72,7 +72,7 @@ public sealed partial class QuestWorld
         if (waiting is not null) throw new InvalidOperationException("QUEST_SAVE_WAITING " + waiting);
         var cell = HeroCell;
         var placement = new ActorPlacement(new(MapNumber), new(cell.X, cell.Y), ((AreaGridSession)Hero.Session!).State.Facing);
-        AreaHeroOffset.Record(Session, Hero, Knockbacks);
+        AreaHeroOffset.Record(Session, Hero, ShownKnockbacks);
         var slot = GameSessionSaveSlot.QuickSave(directory);
         var saved = AreaQuickSave.Save(Session, placement, slot);
         if (!saved.Saved) throw new InvalidOperationException("QUEST_SAVE " + saved.Status);

@@ -77,6 +77,9 @@ public sealed partial class QuestWorld
         }
     }
 
+    // ARC-WORLD-5697: the knockback host only when this session has one (the viewer's ShownKnockbackHost): a save builds none, which would hold the session over a load.
+    private AreaKnockbackHost? ShownKnockbacks => _knockbacks is { } held && ReferenceEquals(held.Session, Session) ? held : null;
+
     /// <summary>The tiles the hero entered that the map-transfer step has not run yet.</summary>
     public int HeroEntriesWaiting => _heroEntries.Count;
 
