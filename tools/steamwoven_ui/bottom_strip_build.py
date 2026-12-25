@@ -53,21 +53,21 @@ class StripError(ts.StripError):
     pass
 
 
-def stepped(rows: np.ndarray, scale: float, count: int, start: float) -> np.ndarray:
-    """Rows of the original's pixels at master pixels: each keeps its whole width, the first and the last too, with a step of about 1.6 master px between two."""
+def stepped(rows: np.ndarray, scale: float, count: int, start: float, step: float = 1.6) -> np.ndarray:
+    """Rows of the original's pixels at master pixels: each keeps its whole width, the first and the last too, with a step of `step` master px between two."""
     at = (np.arange(count) + 0.5) / scale + start - 0.5
     low = np.floor(at).astype(int)
-    share = np.clip((at - low - 0.5) * scale / 1.6 + 0.5, 0, 1)[:, None]
+    share = np.clip((at - low - 0.5) * scale / step + 0.5, 0, 1)[:, None]
     last = len(rows) - 1
     return rows[np.clip(low, 0, last)] * (1 - share) + rows[np.clip(low + 1, 0, last)] * share
 
 
-def crisp(image: np.ndarray, size: tuple[int, int] = SIZE, start: tuple[float, float] = (0, 0), scale: tuple[float, float] = (KX, KY)) -> np.ndarray:
+def crisp(image: np.ndarray, size: tuple[int, int] = SIZE, start: tuple[float, float] = (0, 0), scale: tuple[float, float] = (KX, KY), step: float = 1.6) -> np.ndarray:
     """Enlarged with each pixel kept whole; `start` is the pixel at the result's corner."""
     planes = image[..., None] if image.ndim == 2 else image
     h, w, c = planes.shape
-    out = stepped(planes.reshape(h, -1).astype(float), scale[1], size[1], start[1]).reshape(size[1], w, c).transpose(1, 0, 2)
-    out = stepped(out.reshape(w, -1), scale[0], size[0], start[0]).reshape(size[0], size[1], c).transpose(1, 0, 2)
+    out = stepped(planes.reshape(h, -1).astype(float), scale[1], size[1], start[1], step).reshape(size[1], w, c).transpose(1, 0, 2)
+    out = stepped(out.reshape(w, -1), scale[0], size[0], start[0], step).reshape(size[0], size[1], c).transpose(1, 0, 2)
     return out[..., 0] if image.ndim == 2 else out
 
 
@@ -123,6 +123,9 @@ EDGES = [(0, 0, 153, 5, "x"), (650, 0, 800, 5, "x"), (153, 0, 650, 2, "x"),
          (183, 49, 187, 159, "y"), (613, 49, 619, 159, "y")]
 for _x in (65, 110):
     EDGES += [(_x, 103, _x + 41, 107, "x"), (_x, 139, _x + 41, 144, "x"), (_x, 103, _x + 4, 144, "y"), (_x + 36, 103, _x + 41, 144, "y")]
+SQUARES = ((65, 103, 106, 144), (110, 103, 151, 144))   # the frames of the two hollow squares; their lines are one unit thin
+LINE_STEP = 0.5                                       # master px between two of their pixels, so that a thin line outlives the baked steps
+LINE_GAIN = (0.12, 0.35)                              # how much farther each stands from its two neighbours: the columns, the rows
 # Parts that are layers of their own (units: x0, y0, x1, y1); the wood goes on under them.
 PARTS = ((20, 2, 38, 14), (10, 12, 47, 24), (8, 20, 49, 133), (2, 102, 12, 113), (46, 34, 56, 42), (46, 66, 56, 75), (4, 130, 54, 155),
          (758, 2, 777, 14), (749, 12, 786, 24), (748, 20, 788, 133), (742, 54, 751, 62), (785, 33, 798, 41), (785, 107, 798, 116), (743, 130, 796, 155),
@@ -193,6 +196,18 @@ def straight(art: np.ndarray, covered: np.ndarray) -> tuple[np.ndarray, np.ndarr
     return np.where(crossing[..., None], art, total / np.maximum(count, 1)[..., None]), count > 0
 
 
+def thin_lines(edges: np.ndarray, on_edge: np.ndarray, colour: np.ndarray) -> np.ndarray:
+    """The squares' frames with their thin lines set off from the pixels beside them; everything else as it was."""
+    seen = np.where(on_edge[..., None], edges, colour)
+    out = seen.copy()
+    for x0, y0, x1, y1, way in EDGES:
+        if any(x0 >= a and y0 >= b and x1 <= c and y1 <= d for a, b, c, d in SQUARES):
+            axis = 0 if way == "x" else 1
+            beside = (np.roll(seen, 1, axis) + np.roll(seen, -1, axis)) / 2
+            out[y0:y1, x0:x1] += (LINE_GAIN[1 - axis] * (seen - beside))[y0:y1, x0:x1]
+    return out.clip(0, 255)
+
+
 def carried_on(colour: np.ndarray, known: np.ndarray, field: np.ndarray) -> np.ndarray:
     """The field with its wood carried on under each part, from the wood round that part (`top_strip_build.under_parts`)."""
     out = colour.copy()
@@ -250,7 +265,15 @@ def strip_plane(art: np.ndarray, fine: np.ndarray) -> tuple[np.ndarray, dict]:
         covered |= np.hypot(gx - x, gy - y) < r
     edges, on_edge = straight(colour, covered)
     fine = even_fibre(fine)
-    plane = crisp(softly_on(colour, ~covered))
+    lined = np.zeros(SIZE[::-1], bool)                             # master px of the two squares' frames, one unit more on each side
+    for x0, y0, x1, y1 in SQUARES:
+        lined[round((y0 - 1) * KY):round((y1 + 1) * KY), round((x0 - 1) * KX):round((x1 + 1) * KX)] = True
+
+    def drawn(units: np.ndarray, sharp: np.ndarray | None = None) -> np.ndarray:
+        soft, hard = crisp(units), crisp(units if sharp is None else sharp, step=LINE_STEP)
+        return np.where(lined if units.ndim == 2 else lined[..., None], hard, soft)
+
+    plane = drawn(softly_on(colour, ~covered))
     # the black of the message window keeps its colour, even
     window = box(187, BAR_END, 613, 159)
     even = ts.resized(ts.spread(colour, window & ~covered & ~box(187, 40, 613, 52), 2.0), SIZE)
@@ -263,11 +286,11 @@ def strip_plane(art: np.ndarray, fine: np.ndarray) -> tuple[np.ndarray, dict]:
         tasks.append((under_frame(colour, int(name[4:])) if well else colour, field, known, fine, "panel" if name in lines else name.rstrip("0123456789")))
     with ProcessPoolExecutor(min(6, os.cpu_count() or 1)) as pool:
         for field, wood in zip(where.values(), pool.map(field_wood, tasks)):
-            mask = crisp(field.astype(float))[..., None]
+            mask = drawn(field.astype(float))[..., None]
             plane = plane * (1 - mask) + wood * mask
-    mask = crisp(on_edge.astype(float))[..., None]
+    mask = drawn(on_edge.astype(float))[..., None]
     fibre = (1 + 0.05 * fine)[..., None]
-    plane = plane * (1 - mask) + crisp(edges) * fibre * mask
+    plane = plane * (1 - mask) + drawn(edges, thin_lines(edges, on_edge, colour)) * fibre * mask
     my, mx = np.mgrid[0:SIZE[1], 0:SIZE[0]]
     ux, uy = (mx + 0.5) / KX, (my + 0.5) / KY
     for name, line in lines.items():

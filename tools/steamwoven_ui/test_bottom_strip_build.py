@@ -29,6 +29,10 @@ def synthetic() -> np.ndarray:
         art[bs.box(*part)] = METAL
     art[92, 60:157] = 120                                  # the read-out's light lower edge
     art[96, 56:161] = 100
+    for x0, y0, x1, y1 in bs.SQUARES:
+        art[y0:y1, x0:x1] = WOOD
+        art[106, x0 + 3:x1 - 4] = art[106:140, x0 + 3] = 10    # the dark lines at the hollow's top and left, the light ones at its right and bottom
+        art[107:140, x1 - 5] = art[139, x0 + 4:x1 - 4] = 90
     for x in bs.SLOTS:
         art[2:37, x:x + 36] = BRASS
         art[4:35, x + 2:x + 33] = WOOD
@@ -65,6 +69,15 @@ class StripTests(unittest.TestCase):
         rows = self.plane[round(91 * bs.KY):round(94 * bs.KY), round(100 * bs.KX)][:, 0]
         self.assertGreater(rows.max(), 105)
         self.assertLess((rows > 60).sum(), 7)
+
+    def test_the_squares_thin_lines_are_as_strong_as_the_originals_over_their_whole_width(self) -> None:
+        for x0, y0, x1, y1 in bs.SQUARES:
+            across = self.plane[round(112 * bs.KY):round(134 * bs.KY)].mean((0, 2))
+            down = self.plane[:, round((x0 + 8) * bs.KX):round((x1 - 8) * bs.KX)].mean((1, 2))
+            for profile, scale, dark, light in ((across, bs.KX, x0 + 3, x1 - 5), (down, bs.KY, y0 + 3, y1 - 5)):
+                dark, light = (profile[round(at * scale):round((at + 1) * scale)].mean() for at in (dark, light))
+                self.assertLess(dark, 10.5)
+                self.assertGreater(light, 89.5)
 
     def test_the_first_row_and_column_of_the_original_keep_their_width(self) -> None:
         image = np.array([[200.0, 10, 10, 60], [10, 10, 10, 60], [90, 90, 90, 60]])
