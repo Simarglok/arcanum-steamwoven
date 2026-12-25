@@ -119,6 +119,10 @@ LIMITS = {"halo_mean_de": HALO_MEAN_DE, "halo_p95_de": HALO_P95_DE, "hf_toleranc
 ID_PATTERN = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$")
 
 
+# The top strip's masters have one writer, top_strip_build.py (ARC-UI-3189): fit refuses them and the older strip builders pass them by.
+TOP_STRIP_PARTS = frozenset(("board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right", *(f"hardware.{name}{n}" for name in ("splslt", "sp_plugged") for n in range(1, 6))))
+
+
 class FitError(Exception):
     """An input cannot be used (exit 2)."""
 
@@ -1071,6 +1075,8 @@ def provenance_record(part: dict, source_path: Path, source: pngio.Image, genera
 def run_fit(args: argparse.Namespace) -> dict:
     local_root = Path(args.local_root) if args.local_root else default_local_root()
     part = find_part(args.part, Path(args.manifest) if args.manifest else MANIFEST)
+    if part["id"] in TOP_STRIP_PARTS:
+        raise FitError(f"{part['id']} is made by top_strip_build.py alone (ARC-UI-3189)")
     want = master_size(part, parse_size(args.size) if args.size else None)
     source_path, source, generator = load_source(args, local_root)
     try:
