@@ -138,11 +138,11 @@ class CompareTests(unittest.TestCase):
                 return json.dumps({"jobs": jobs})
             return log(World=(0, 3, 0)) if command[-1].endswith("/1/logs") else log(Data=(1, 2, 0))
 
-        run = github_tests.github_run({"databaseId": 9, "attempt": 1, "conclusion": "failure", "createdAt": "2026-12-25T12:00:00Z"}, gh)
+        run = github_tests.github_run({"databaseId": 9, "attempt": 1, "conclusion": "failure", "startedAt": "2026-12-25T12:00:00Z"}, gh)
         self.assertEqual((run["waited"], run["ran"], run["counts"]), (10.0, 240.0, {"Arcanum.World.Tests": [0, 3, 0], "Arcanum.Data.Tests": [1, 2, 0]}))
 
     def test_the_block_names_every_difference(self) -> None:
-        run = {"headSha": "a" * 40, "headBranch": "main", "createdAt": "T", "conclusion": "success", "status": "completed"}
+        run = {"headSha": "a" * 40, "headBranch": "main", "startedAt": "T", "conclusion": "success", "status": "completed"}
         both = {"Arcanum.World.Tests": [0, 3, 0], "Arcanum.Data.Tests": [0, 2, 0]}
         github = {"conclusion": "success", "ran": 60.0, "waited": 1.0, "counts": {**both, "Arcanum.Data.Tests": [0, 1, 1]}}
         filtered = {"seq": 8, "what": "root", "tree": "T", "ran": 5.0, "waited": 0.0, "counts": {"Arcanum.World.Tests": [0, 1, 0]}}

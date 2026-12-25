@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -191,6 +192,28 @@ public sealed class ScrObjectVariableTests
         return result;
     }
 
+    // ARC-DEV-5845: runs `run` where the budget has room for about `kilobytes` more. A small thread stack alone does not say so: Linux may give a new thread the larger stack of
+    // an ended one, so the stack is used up from the top to that point.
+    private static T WithRoomFor<T>(int kilobytes, Func<T> run)
+    {
+        T result = default!;
+        var room = Descend(-1, () => { });
+        Assert.IsTrue(room > kilobytes, $"the thread's stack has room for {room} levels");
+        Descend(room - kilobytes, () => result = run());
+        return result;
+    }
+
+    // Goes `levels` frames of a little over 1 KB down (-1: until the budget has no room), runs `run` there and returns how many frames it went.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int Descend(int levels, Action run)
+    {
+        Span<byte> frame = stackalloc byte[1024];
+        frame[0] = 1;
+        if (levels < 0 ? ScrStackBudget.HasRoom : levels > 0) return frame[0] + Descend(levels < 0 ? levels : levels - 1, run);
+        run();
+        return frame[0] - 1;
+    }
+
     // ARC-SCRIPT-4475: a chain of nested calls at the default depth limit (16) refuses by the limit on a stack of 512 KB. Before the nested run left Action's frame (about 25 KB a level) 16 levels took about 560 KB in Debug and overflowed.
     [TestMethod]
     public void A_call_chain_at_the_default_depth_refuses_by_the_limit_on_a_small_stack()
@@ -211,24 +234,10 @@ public sealed class ScrObjectVariableTests
     {
         var host = With(Program(Do(C(7, N(601), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
         host.Inner.Scripts[601] = ScrScriptLookup.Of(Program(Do(C(100, N(30))), Do(C(7, N(601), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
-        var deep = OnStack(192 * 1024, () => Use(host, S12 with { MaxCallDepth = 64 }));
+        var deep = OnStack(512 * 1024, () => WithRoomFor(64, () => Use(host, S12 with { MaxCallDepth = 64 })));
         Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.CallDepth), (deep.Outcome, deep.Stop));
         Assert.AreSame(ScrEffects.None, deep.Effects);
         Assert.IsTrue(host.Looked.Count < 1 + 64, $"the budget ended the chain before the depth bound ({host.Looked.Count} lookups)");
-    }
-
-    [TestMethod]
-    public void Arc5845_trial()
-    {
-        var text = "";
-        foreach (var kb in new[] { 144, 152, 160, 168, 176, 184, 192, 224, 256 })
-        {
-            var host = With(Program(Do(C(7, N(601), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
-            host.Inner.Scripts[601] = ScrScriptLookup.Of(Program(Do(C(100, N(30))), Do(C(7, N(601), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
-            var deep = OnStack(kb * 1024, () => Use(host, S12 with { MaxCallDepth = 64 }));
-            text += $" {kb}KB={host.Looked.Count}:{deep.Stop}";
-        }
-        Assert.Fail("ARC5845" + text);
     }
 
     [TestMethod]

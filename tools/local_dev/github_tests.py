@@ -122,10 +122,10 @@ def github_run(run: dict[str, Any], gh: Call = call) -> dict[str, Any]:
             log = gh("gh", "api", "--allow-escape-sequences", f"repos/{{owner}}/{{repo}}/actions/jobs/{job['databaseId']}/logs")
             for project, numbers in counts(log).items():
                 result.setdefault(project, numbers)
-    start = min((job["startedAt"] for job in jobs), default=run["createdAt"])
+    start = min((job["startedAt"] for job in jobs), default=run["startedAt"])
     end = max((job["completedAt"] for job in jobs), default=start)
     return {"run": run["databaseId"], "attempt": run["attempt"], "conclusion": run["conclusion"], "counts": result,
-            "waited": max(0.0, seconds(run["createdAt"], start)), "ran": seconds(start, end)}
+            "waited": max(0.0, seconds(run["startedAt"], start)), "ran": seconds(start, end)}
 
 
 def differences(github: Counts, mac: Counts, projects: Iterable[str]) -> list[str]:
@@ -147,7 +147,7 @@ def mac_of(runs: Iterable[dict[str, Any]], tree: str | None, what: str) -> dict[
 
 
 def block(run: dict[str, Any], github: dict[str, Any] | None, mac: Sequence[dict[str, Any]], tree: str | None, projects: Sequence[str]) -> list[str]:
-    lines = [f"{run['headSha'][:9]} {run['headBranch']} {run['createdAt']}"]
+    lines = [f"{run['headSha'][:9]} {run['headBranch']} {run['startedAt']}"]
     if github is None:
         lines.append(f"  GitHub  {run['conclusion'] or run['status']}")
     else:
@@ -186,7 +186,7 @@ def main(argv: Sequence[str]) -> int:
     done = {(entry["run"], entry["attempt"]): entry for entry in kept if "run" in entry}
     new = mac_runs(json_lines(queue / "history.jsonl"), run_log.folder(), json_lines(queue / "smoke-stages.jsonl"), projects, {entry["seq"] for entry in mac})
     mac += new
-    fields = "attempt,conclusion,createdAt,databaseId,headBranch,headSha,status"
+    fields = "attempt,conclusion,databaseId,headBranch,headSha,startedAt,status"
     runs = json.loads(call("gh", "run", "list", "--workflow", WORKFLOW, "--limit", str(count * 3), "--json", fields))
     newest: dict[str, dict[str, Any]] = {}
     for run in runs:  # newest first; a commit pushed to two branches has two runs
