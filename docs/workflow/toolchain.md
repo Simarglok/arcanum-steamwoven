@@ -2754,6 +2754,17 @@ python3 -B tools/steamwoven_ui/round_centres.py <dir> --out <table.md>     # --b
 
 The second run uses the synthetic kit, because the installed one has no body for the new character, pre-made and save screens yet. With `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>`, `ARC_STEAMWOVEN_KIT=<kit>` and no synthetic kit the `menu` stage also saves the creation editor's Back and Next (`strip-back`, `strip-next`) in the three looks; `now` is the button at the layout's place.
 
+## Steamwoven two-strip menu backgrounds (ARC-UI-2934)
+
+```sh
+python3 -B tools/steamwoven_ui/menu_backdrop.py inputs --out <dir>                    # the cleaned arts, one pixel a unit
+python3 -B tools/steamwoven_ui/menu_backdrop.py build --out <dir> [--shown <dir>]     # the masters, and the same windows with the socket rings laid on
+python3 -B tools/steamwoven_ui/menu_backdrop.py self-test
+```
+
+Run with the private venv of `schematic.py`; the folders must lie below `local/steamwoven-ui`. `build` reads the enlarged pictures in `outbox/ARC-UI-2934-menus/` (`<name>-photo.png`, `<name>-line.png`), pinned by hash in `ENLARGED`. To make them again, run `realesrgan-ncnn-vulkan -s 4` over the folder of `inputs` with the models `realesrgan-x4plus` (photo) and `realesrgan-x4plus-anime` (line), and pin the new hashes. `build` prints the joins with the menu strips and the likeness to the original, and fails when a join is over 1.5.
+`--shown` is for captures only: its backgrounds have the rings painted in and are never masters.
+
 ## Steamwoven strip seams and top strip board (ARC-UI-3189)
 
 ```sh

@@ -93,7 +93,8 @@ def _fittings(*rows: tuple) -> list[Control]:
 
 
 # The brass of the kit's rings: inner and outer radius in units, where the mean brightness of the master passes half its peak (2026-12-23). What the ring stands round fixes its opening.
-RINGS: dict[str, tuple[float, float]] = {"lens_ring": (45.5, 48.2), "sheet_tab_ring": (20.4, 24.6), "cycle_ring": (11.1, 13.1)}
+RINGS: dict[str, tuple[float, float]] = {"lens_ring": (45.5, 48.2), "sheet_tab_ring": (20.4, 24.6), "cycle_ring": (11.1, 13.1),
+                                         "delete_ring": (18.5, 20.9), "portrait_ring": (16.4, 18.3), "choice_ring": (16.4, 18.5), "bar_ring": (11.5, 13.2)}
 
 
 def _rings(name: str, *middles: tuple[float, float]) -> list[Control]:
@@ -116,6 +117,10 @@ TOGGLE = "src/Arcanum.World/AreaHeroDollToggle.cs"
 STATS = "src/Arcanum.World/AreaStatHotSpots.cs"
 SCHEMATIC = "src/Arcanum.World/AreaSchematicWindowLayout.cs"
 WORLD_MAP = "src/Arcanum.Presentation/AreaWorldMapArt.cs"
+SAVE_LIST = "src/Arcanum.Presentation/AreaSaveListArt.cs"
+PREMADE = "src/Arcanum.Presentation/AreaPremadeBrowserArt.cs"
+NEW_CHARACTER = "src/Arcanum.Presentation/AreaNewCharacterArt.cs"
+MENU_BACKDROP = "tools/steamwoven_ui/menu_backdrop.py"
 KIT_LENS = "src/Arcanum.Presentation/AreaKitLens.cs"
 LENS_PLACE = "src/Arcanum.World/AreaLensPlace.cs"
 COMPOSER = "src/Arcanum.Presentation/SteamwovenKitComposer.cs"
@@ -143,6 +148,12 @@ SOURCES: dict[str, tuple[str, ...]] = {
     STAND_INS: ('"fixture.name_pit", 113, 21', '"fixture.weapon_frame", 21, SteamwovenKitTable.DollCornerY', '"fixture.shield_frame", 246, SteamwovenKitTable.DollCornerY', '"fixture.holder_frame_loot", 181f, 31f',
                 '"fixture.stat_oval", 167, y', '"fixture.stat_oval", 310, y', "var y = 105 + 40 * r", '"fixture.align_dial", 3, 128', '"fixture.health_disc", 405, 122', '"fixture.fatigue_disc", 405, 192',
                 '"fixture.schem_channel", 33, 315', '"fixture.gear_hat", 71, 141', '"fixture.gear_scroll", 65, 228'),
+    SAVE_LIST: ("(DeleteArt, 115, 396)", "Toggle { get; } = (499, 82)", "(84, WindowTop + 10, 89, 89)", "WindowTop = 41"),
+    PREMADE: ("(PreviousArt, 43, 118)", "(NextArt, 244, 118)"),
+    NEW_CHARACTER: ("(CycleLeftArt, 42, 331)", "(CycleRightArt, 255, 332)", "(CycleLeftArt, 42, 381)", "(CycleRightArt, 255, 382)", "(CycleLeftArt, 42, 281)", "(CycleRightArt, 255, 282)"),
+    MENU_BACKDROP: ("Ring(DELETE, 745, 131.61, 372.10, 18.47)", "Ring(PORTRAIT, 766, 57.27, 91.06, 16.40), Ring(PORTRAIT, 766, 259.27, 91.06, 16.40)",
+                    "Ring(CHOICE, 322, 221.29, 344.06, 16.40), Ring(CHOICE, 322, 301.29, 344.07, 16.40)", "Ring(CHOICE, 333, 594.29, 339.07, 16.40), Ring(CHOICE, 333, 687.29, 339.06, 16.40)",
+                    "Ring(BAR, 765, 52.42, 250.20, 11.50), Ring(BAR, 765, 266.44, 251.22, 11.50)"),
     WIDE_BUTTON: ("WINDOW_TOP = 148", "CANVAS = (600, 354)", "ORIGIN = (66, 1230)"),
 }
 
@@ -160,7 +171,15 @@ _HERO_DOLL = (_doll(369, (403.8, 24.2)) + _controls((28, 27), (338, "pd_lil_butt
 _SHEET_ROWS = [(144 if row == 0 else 214) if row < 2 else 117 + 40 * ((row - 2) % 4) for row in range(10)]
 _DISCIPLINES = ("anatomical", "chemistry", "electrical", "explosives", "gunsmithy", "mechanical", "smithy", "theraputics")
 
+_PORTRAIT_ARROWS = _controls((33, 33), (283, "big_grn_l", 43, 77), (284, "big_grn_r", 244, 77)) + _rings("portrait_ring", (57.3, 91.1), (259.3, 91.1))   # the screen's y is 41 more
+
 WINDOWS: dict[str, list[Control]] = {
+    "save and load": (_controls((38, 37), (32, "cncl_big", 115, 355)) + _controls((33, 33), (747, "texttoggle", 499, 41)) + _rings("delete_ring", (131.6, 372.1)) + _lens(84, 10)),
+    "pre-made characters": _PORTRAIT_ARROWS,
+    "new character": (_PORTRAIT_ARROWS + _controls((23, 23), *[(757, "mpcycleleftbutton", 42, y) for y in (240, 290, 340)], *[(758, "mpcyclerightbutton", 255, y) for y in (241, 291, 341)])
+                      + _rings("bar_ring", (52.4, 250.2), (52.4, 300.2), (52.4, 351.2), (266.4, 251.2), (266.4, 301.2), (266.4, 351.2))),
+    "race (undrawn)": _rings("choice_ring", (221.3, 344.1), (301.3, 344.1)),
+    "portrait and name (undrawn)": _rings("choice_ring", (594.3, 339.1), (687.3, 339.1)),
     "inventory": _BOXES + _ARRANGE + _controls((54, 71), (676, "totalattack", 29, 318)) + _controls((83, 71), (677, "totaldefens", 254, 319)) + _doll(21, (113, 21)) + _lens(11, 8),
     "loot": (_BOXES + _ARRANGE + _HERO_DOLL + _controls((51, 50), (808, "takeallbutt", 301, 47)) + _controls((28, 27), (338, "pd_lil_butt", 23, 108), (339, "inven_lil_butt", 74, 108))
              + _HOLDER_FRAME + _lens(11, 8)),
@@ -207,6 +226,11 @@ BACKGROUNDS: dict[str, tuple[tuple[float, float], list[tuple[str, float, float]]
     "backdrop.readingdesk": ((668, 400), [("reading", 132, 0)]),
     "backdrop.mapmain": ((800, 400), [("world map", 0, 0)]),
     "backdrop.schematic_base": ((800, 400), [("schematic", 0, 0)]),
+    "backdrop.saveloadbackground": ((800, 400), [("save and load", 0, 0)]),
+    "backdrop.pregencharacterbase": ((800, 400), [("pre-made characters", 0, 0)]),
+    "backdrop.createcharacterbase": ((800, 400), [("new character", 0, 0)]),
+    "backdrop.charrace_base": ((800, 400), [("race (undrawn)", 0, 0)]),
+    "backdrop.portname_base": ((800, 400), [("portrait and name (undrawn)", 0, 0)]),
 }
 
 KNOWN: dict[tuple[str, int | str], str] = {
