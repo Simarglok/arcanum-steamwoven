@@ -49,10 +49,13 @@ public static class AreaWorldMapArtLayout
     /// (art 840 <c>NewTimes16Font</c>, WM45).</summary>
     public const int CoverArt = 217, FontArt = 840;
 
-    /// <summary>ARC-UI-3036 (census "Text baked into art": art 138 has the compass letters N E S W): the centres, in window units, of the four letters on the compass rose of the frame art (read in the art), and their colour (the dark red the art
-    /// paints them in). Over the kit's redrawn frame, which has no letters, the window draws them by font at these places.</summary>
-    public static readonly IReadOnlyList<(string Letter, (int X, int Y) Centre)> CompassLetters = [("N", (728, 37)), ("E", (761, 74)), ("W", (694, 74)), ("S", (728, 109))];
-    public static readonly (byte R, byte G, byte B) CompassLetterColour = (130, 14, 14);
+    /// <summary>ARC-UI-3036 (census "Text baked into art": art 138 has the compass letters N E S W): the centres, in window units, of the four letters' text boxes on the kit's compass rose, which has no letters. ARC-UI-3112, measured
+    /// on the rose of ARC-UI-2932: the letters' ink stands in the middle of the four badges (727.6, 36.7), (761.0, 74.2), (693.6, 74.1), (727.6, 108.4), as the art's does within its pixel.</summary>
+    public static readonly IReadOnlyList<(string Letter, (double X, double Y) Centre)> CompassLetters = [("N", (727.6, 37.0)), ("E", (761.2, 74.5)), ("W", (693.8, 74.6)), ("S", (727.5, 108.6))];
+    /// <summary>The red of the art's letters (its full pixels are all this colour).</summary>
+    public static readonly (byte R, byte G, byte B) CompassLetterColour = (105, 0, 0);
+    /// <summary>The letters' size against the window's font 840: the art's capitals are 9 units high, the font's 12.5, wider than the badge's face.</summary>
+    public const double CompassLetterScale = 0.72;
 
     public const int WindowWidth = 800, WindowHeight = 400;
     /// <summary>The map view's rectangle in the window: the executable's (150, 52, 501, 365) of the screen minus the window's 41 rows (WM14);

@@ -1185,11 +1185,16 @@ public partial class AreaWorldMapArtView : Control
         _rings.Show(rings);
         // ARC-UI-3036: the kit's frame has no compass letters (census: drawn by font on the redrawn frame), so they are written at the places of the original's.
         if (KitBackgroundShown)
+        {
             foreach (var (letter, (cx, cy)) in AreaWorldMapArtLayout.CompassLetters)
             {
                 var (width, height) = _look.Font.Font.Measure(letter);
-                AreaArtTextDraw.Text(canvas, _look.Font, letter, cx - width / 2, cy - height / 2, AreaWorldMapArtLayout.CompassLetterColour);
+                const float scale = (float)AreaWorldMapArtLayout.CompassLetterScale;
+                canvas.DrawSetTransform(new Vector2((float)cx - width * scale / 2, (float)cy - height * scale / 2), 0, new Vector2(scale, scale));
+                AreaArtTextDraw.Text(canvas, _look.Font, letter, 0, 0, AreaWorldMapArtLayout.CompassLetterColour, drawSetScale: scale);
             }
+            canvas.DrawSetTransform(Vector2.Zero);
+        }
         // WM51: each box is filled black and its text written at its corner, in the white of the type 0 font with the shadow.
         if (_readoutPixel is { } pixel && _map is { } map)
         {

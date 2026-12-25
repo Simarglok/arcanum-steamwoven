@@ -540,6 +540,9 @@ READING_SIDE, READING_DESK, READING_DESK_SIZE = "backdrop.writensidebar", "backd
 READING_SHEETS = frozenset({"sheet.bookbackground", "sheet.newsbackground", "sheet.notebackground", "sheet.telebackground", "sheet.stone_plaque", "sheet.vendnewsback"})
 READING_WOOD = "method A: the wood of the schematic window (batch BD-F, bd-schematic-wood) in the tone of the logbook's wood (reading_backdrop.py); no kit part and no lens ring shadow in it"
 
+# ARC-UI-2932 (BD-E): the world map window's frame; map_backdrop.py holds the places (a test pins the id)
+MAP_FRAME = "backdrop.mapmain"
+
 
 def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindow]) -> dict:
     classes = {w.ident: window_anchor(w.anchor) for w in windows}
@@ -676,6 +679,10 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:reading_backdrop:{ident}"
             part["note"] = ("pack first (#3206): the sheet of the old HD pack's frame cut from its desk, in the original's tone, over the shadow the original casts there; "
                             "clear round it, so backdrop.readingdesk shows (reading_backdrop.py)")
+        if ident == MAP_FRAME:  # ARC-UI-2932 (BD-E): the wood, the wells and gilt lines by rule, the pack's rose, legend, ring and bracket
+            part["status"], part["provenance"] = "master", f"rule:map_backdrop:{ident}"
+            part["note"] = ("the original's plank enlarged, with drawn fibre; black wells with gilt lines for the view and readouts; the bare rose, route legend, Travel ring and bracket "
+                            "from the old HD pack's frame (map_backdrop.py, #3112); Travel dome kept (#5491)")
         if lead.kind == "board":
             part["status"], part["provenance"] = "master", f"fit:{part['id']}"
             part["note"] = "strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927: the only heights that bake to the four steps exactly"
