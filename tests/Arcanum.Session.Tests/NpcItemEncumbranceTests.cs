@@ -34,7 +34,7 @@ public sealed class NpcItemEncumbranceTests
         {
             Owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf(), Rules = rules }).Owner!;
             var cells = InventoryStateTests.Facts(SessionItemType.Ammo, 3801, quantity: 100) with { Weight = 8, AmmoType = 0 };
-            SessionSeedItem[] items = [Item("anvil", 1250, held.Contains("anvil") ? null : 101), Item("brick", 2000, held.Contains("brick") ? null : 102), Item("feather", 1, held.Contains("feather") ? null : 103),
+            SessionSeedItem[] items = [Item("anvil", 1250, held.Contains("anvil") ? null : 101), Item("brick", 2000, held.Contains("brick") ? null : 102), Item("case", 1100, held.Contains("case") ? null : 106), Item("feather", 1, held.Contains("feather") ? null : 103),
                 new("cells", cells, held.Contains("cells") ? null : new CellCoord(104, 200)), new("more-cells", cells with { Quantity = 400 }, new CellCoord(105, 200)), new("chest-load", Item("x", 1250).Facts, null)];
             Assert.AreEqual(GameSessionFailure.None, Owner.AttachMapInventory(map ?? Exterior, new SessionMapInventorySeed([new(Guard, SessionHolderKind.Npc, false, false, [], held),
                 new(Other, SessionHolderKind.Npc, false, false, [], []), new("oid:chest", SessionHolderKind.Container, false, false, [], ["chest-load"])], items)).Failure);
@@ -124,6 +124,17 @@ public sealed class NpcItemEncumbranceTests
     }
 
     [TestMethod]
+    public void A_grown_stack_that_is_destroyed_leaves_with_its_units()
+    {
+        // The map data's stack of 100 units grew to 500 (1000, level 1); its record goes with the deletion.
+        using var bench = new Bench(held: "cells");
+        bench.Pick("more-cells");
+        Assert.AreEqual(1, bench.Entries);
+        bench.Changed(bench.Owner.RemoveItemFromNpc(bench.Owner.Version, Guard, "cells"));
+        Assert.AreEqual(0, bench.Entries);
+    }
+
+    [TestMethod]
     public void A_companion_whose_list_is_its_home_maps_is_recalculated_too()
     {
         using var bench = new Bench(map: Home);
@@ -137,7 +148,7 @@ public sealed class NpcItemEncumbranceTests
     [TestMethod]
     public void An_effect_that_moves_the_strength_recalculates_and_its_end_does_again()
     {
-        // 1250: level 2 of 4000; of the 3000 strength 6 carries it is 41 %, still 2; 1700 is level 2 and 3 (56 %).
+        // 3250 is level 5 of the 4000 that strength 8 carries.
         using var bench = new Bench(held: "anvil");
         bench.Changed(bench.Owner.PickUpItemByNpc(bench.Owner.Version, Guard, "brick", Accept));
         Assert.AreEqual(5, bench.Entries);
@@ -152,6 +163,19 @@ public sealed class NpcItemEncumbranceTests
     }
 
     [TestMethod]
+    public void An_item_then_an_effect_on_the_strength_in_one_revision_are_compared_one_after_the_other()
+    {
+        // 1100 is level 1 of 4000, 1250 level 2; both are level 2 of the 3000 that strength 6 carries. A restock's clear changes a list and its wield-off scripts the effects in one revision like this.
+        using var bench = new Bench(held: "case");
+        bench.Changed(bench.Owner.PickUpItemByNpc(bench.Owner.Version, Guard, "feather", Accept));
+        bench.Owner.AddNpcEffect(bench.Owner.Version, bench.World.Target, Slow, EffectCause.Item);
+        bench.Owner.CreateMadeItem(new("made:900", new(SessionItemType.Generic, 5602, 5, 6), SessionCreatePlace.NpcList, new(150, 0, 0), Holder: Guard));
+        Assert.AreEqual(1, bench.Entries, "no revision yet");
+        Assert.AreEqual(GameSessionDisposition.Changed, bench.Owner.AddNpcEffect(bench.Owner.Version, bench.World.Target, Weak, EffectCause.Spell).Disposition);
+        Assert.AreEqual(2, bench.Entries);
+    }
+
+    [TestMethod]
     public void A_load_recalculates_nothing_and_the_next_change_of_level_does()
     {
         using var bench = new Bench(held: "anvil");
@@ -159,6 +183,12 @@ public sealed class NpcItemEncumbranceTests
         using var restored = Restore(Decode(text), RestoreOptions());
         Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
         Assert.AreEqual(0, restored.QueryNpcEffects(bench.World.Target)!.Count(158));
+        bench.Link(restored);
+        restored.AttachEncumbranceEffect(Slow);
+        Assert.AreEqual(GameSessionDisposition.Changed, restored.AttachMapInventory(Exterior, new([new(Guard, SessionHolderKind.Npc, false, false, [], ["anvil"])],
+            [Item("anvil", 1250), Item("brick", 2000, 102)])).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, restored.PickUpItemByNpc(restored.Version, Guard, "brick", Accept).Disposition);
+        Assert.AreEqual(5, restored.QueryNpcEffects(bench.World.Target)!.Count(158));
     }
 
     [TestMethod]

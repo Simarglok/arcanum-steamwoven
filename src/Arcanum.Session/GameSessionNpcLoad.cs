@@ -63,6 +63,11 @@ public sealed partial class GameSessionOwner
         if (NpcLoadFacts is not null && SeedNpcOf(item) is { } npc) MarkNpcList(npc, listed: true);
     }
 
+    private void MarkNpcHolderOf(string item)
+    {
+        if (NpcLoadFacts is not null && NpcHolding(item) is { } npc) MarkNpcList(npc, listed: true);
+    }
+
     private void MarkNpcList(string npc, bool listed)
     {
         if (NpcLoadFacts is null) return;
@@ -84,16 +89,24 @@ public sealed partial class GameSessionOwner
         if (_npcListMarks.Count == 0) return;
         var marks = _npcListMarks.ToArray();
         _npcListMarks.Clear();
-        foreach (var (npc, mark) in marks)
-        {
-            if (!mark.Listed && (!mark.Merged || _rules.Items.EncumbranceLagsOnStackMerge)) continue;
-            var listed = NpcCarryMap(_actor.Map, npc);
-            // Most moves change no weight (gold, a list put back as it was): the host is asked only when one did.
-            if (NpcCarriedItems(listed, npc) is not { } now || SameLoad(mark.Before, now) || NpcLoadFacts?.Invoke(npc) is not { } facts) continue;
-            var stored = NpcStatsOverSheet(npc, facts.Stored);
-            if (stored.Count == 0 || NpcCarryStats(facts.Target, stored, stored[0]) is not { } stats || NpcCarry(mark.Before, stats) is not { } before || NpcCarry(now, stats) is not { } after) continue;
-            if (before.Level != after.Level && EncumbranceRule() is { } rule) RecalculateNpcEncumbrance(facts.Target, NpcTimerMap(npc, listed), rule, after.Level, revise: false);
-        }
+        foreach (var (npc, mark) in marks) SettleNpcList(npc, mark);
+    }
+
+    // The list changes so far of an NPC whose effect list is about to change in the same revision: they are settled by the strength it has still, and the next list change is compared from here on, as the original goes item by item.
+    private void SettleNpcListBeforeEffects(string npc)
+    {
+        if (_npcListMarks.Remove(npc, out var mark)) SettleNpcList(npc, mark);
+    }
+
+    private void SettleNpcList(string npc, NpcListMark mark)
+    {
+        if (!mark.Listed && (!mark.Merged || _rules.Items.EncumbranceLagsOnStackMerge)) return;
+        var listed = NpcCarryMap(_actor.Map, npc);
+        // Most moves change no weight (gold, a list put back as it was): the host is asked only when one did.
+        if (NpcCarriedItems(listed, npc) is not { } now || SameLoad(mark.Before, now) || NpcLoadFacts?.Invoke(npc) is not { } facts) return;
+        var stored = NpcStatsOverSheet(npc, facts.Stored);
+        if (stored.Count == 0 || NpcCarryStats(facts.Target, stored, stored[0]) is not { } stats || NpcCarry(mark.Before, stats) is not { } before || NpcCarry(now, stats) is not { } after) return;
+        if (before.Level != after.Level && EncumbranceRule() is { } rule) RecalculateNpcEncumbrance(facts.Target, NpcTimerMap(npc, listed), rule, after.Level, revise: false);
     }
 
     // Whether a change of an effect list can move the strength: the rule it adds, or one of those it may remove (by number, else any the list has).

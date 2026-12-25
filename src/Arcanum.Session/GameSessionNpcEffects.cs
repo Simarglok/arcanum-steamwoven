@@ -269,6 +269,7 @@ public sealed partial class GameSessionOwner
         var entity = target.Entity!;
         if (!LifeRules.IsValid(target.Facts)) return RejectEffect(GameSessionFailure.InvalidLifeFacts);
         if (!LifeRules.IsValid(target.Loaded)) return RejectEffect(GameSessionFailure.InvalidLifeState);
+        if (!dryRun && IsCurrent(expected)) SettleNpcListBeforeEffects(entity);
         var held = _effects.Critters.TryGetValue(entity, out var list);
         var entries = new List<SessionEffect>();
         var definitions = new Dictionary<int, SessionEffectDefinition>();

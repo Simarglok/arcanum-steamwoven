@@ -907,7 +907,7 @@ modes have it. The host gives the session an NPC's life target and stored stats 
   recalculation itself. At the revision the level of the list before is compared with the level now; only a changed level writes. No revision of its own.
 - **Stacks.** Units that join a held stack follow the switch above (WEA1), as the hero's.
 - **Effects.** An add or a removal compares the effective strength, then the level. An effect on the carry weight or the aptitude alone recalculates nothing.
-- **Cost.** The host is read once per NPC and revision, and only when the weight of the list changed. Restocking all of a Shrouded Hills window at once (68 NPCs, 30 containers) reads 32 NPCs, slows none and takes
+- **Cost.** An item move reads the host once per NPC and revision, and only when the weight of the list changed; an effect that touches the strength reads it before and after. Restocking all of a Shrouded Hills window at once (68 NPCs, 30 containers) reads 32 NPCs, slows none and takes
   92 ms with the restock itself (`QuestScenarioNpcEncumbranceRealDataTests`). A container, a merchant's substitute among them, has no encumbrance.
 - **Old saves.** A load recalculates nothing, as in the original, and no field is saved for it. A companion that was loaded in an older build keeps its full speed until a move, a strength point or an effect changes its
   level; then it gets every entry that is due. A move within the level writes nothing: the original compares the levels, not the entries.
