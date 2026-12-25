@@ -55,7 +55,7 @@ internal sealed class AreaMappingCache : IDisposable
         }
         for (var i = 0; i < key.Width; i++) Encode(i * 4, key.X.SourceIndex(i));
         for (var i = 0; i < key.Height; i++) Encode((width + i) * 4, key.Y.SourceIndex(i));
-        using var image = Image.CreateFromData(width, 2, false, Image.Format.Rgba8, rgba);
+        using HeldImage image = Image.CreateFromData(width, 2, false, Image.Format.Rgba8, rgba);
         var entry = new Entry(ImageTexture.CreateFromImage(image), bytes) { LastUse = _submission };
         _entries.Add(key, entry); Bytes += bytes; CreatedCount++;
         return entry.Texture;

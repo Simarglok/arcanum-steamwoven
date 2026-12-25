@@ -412,13 +412,13 @@ public partial class TerrainCanvas
     private static Image LatticeImage(Vector2I size, byte[] rows) => Image.CreateFromData(size.X, size.Y, false, Image.Format.Rgba8, rows);
     private static ImageTexture LatticeTexture(Vector2I size, byte[] rows)
     {
-        using var image = LatticeImage(size, rows);
+        using HeldImage image = LatticeImage(size, rows);
         return ImageTexture.CreateFromImage(image);
     }
     private static void Rewrite(ImageTexture texture, Vector2I size, byte[] shown, byte[] next)
     {
         if (shown.AsSpan().SequenceEqual(next)) return;
-        using var image = LatticeImage(size, next);
+        using HeldImage image = LatticeImage(size, next);
         texture.Update(image);
     }
     private Color AreaRoofLight()

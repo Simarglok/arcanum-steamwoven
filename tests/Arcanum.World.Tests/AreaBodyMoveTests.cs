@@ -234,6 +234,7 @@ public sealed class AreaBodyMoveTests
         {
             var command = Shifted(movers, now, out var shift);
             var stand = movers.StandOf("npc", now)!.Value;
+            Assert.AreEqual((stand.CellX, stand.CellY, stand.OffsetX, stand.OffsetY, movers.Of("npc")!.RestPixels(now)), AreaBodyStand.Moved("npc", null, movers, now), "ARC-UI-5699: the text asks the same place");
             Assert.AreEqual((command.MapX, command.MapY), ((int)stand.CellX, (int)stand.CellY), $"the body's cell at {now}");
             var tile = Arcanum.Data.Terrain.TerrainGeometry.Project((int)stand.CellX, (int)stand.CellY);
             Assert.AreEqual((home.X + MapOffset.X + shift.X, home.Y + MapOffset.Y + shift.Y), (tile.X + stand.OffsetX, tile.Y + stand.OffsetY), $"the body's anchor at {now}");

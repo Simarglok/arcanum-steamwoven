@@ -25,12 +25,10 @@ public static class TownMapHd
             if (texture is HdInterfaceTexture hd) hd.AreaFirst = true;
             return texture;
         }
-        var image = new Image();
-        if (image.LoadBmpFromBuffer(bytes) != Error.Ok || image.IsEmpty()) { image.Dispose(); return null; }
-        image.Convert(Image.Format.Rgba8);
-        var legacy = ImageTexture.CreateFromImage(image);
-        image.Dispose();
-        return legacy;
+        using HeldImage image = new Image();
+        if (image.Value.LoadBmpFromBuffer(bytes) != Error.Ok || image.Value.IsEmpty()) return null;
+        image.Value.Convert(Image.Format.Rgba8);
+        return ImageTexture.CreateFromImage(image);
     }
 
     /// <summary>The smoke's check of one drawn town-map tile against <paramref name="pack"/>: the texture keeps 64 × 32, and when the pack holds an entry for exactly this tile (same path key

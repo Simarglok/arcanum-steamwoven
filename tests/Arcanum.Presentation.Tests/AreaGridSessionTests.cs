@@ -61,6 +61,7 @@ public sealed class AreaGridSessionTests
         {
             actor.Advance(SimulationTime.At(time), batches, _ => { });
             var state = actor.Session!.State; var placement = actor.Placement();
+            Assert.AreEqual((placement.InstanceOffsetX, placement.InstanceOffsetY), ((int?, int?))actor.DrawnOffset(state), "ARC-UI-5699: the text's offset is the drawn one");
             Assert.AreEqual((state.CommittedCell.X, state.CommittedCell.Y), (placement.MapX, placement.MapY), $"time {time}");
             if (state.CommittedCell != last) { changes++; last = state.CommittedCell; }
         }

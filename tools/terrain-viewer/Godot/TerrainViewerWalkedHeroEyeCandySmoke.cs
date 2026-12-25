@@ -28,6 +28,7 @@ public partial class ViewerToolsApp
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
         var capture = OS.GetEnvironment("ARC_WALKED_OFFSET_CAPTURE");
         var hudWas = _hud is not null && _hud.Visible;
+        using var text = WithTextClockHeld();
         _worldFocusSimulationForSelfTest = true; _worldFocused = true; SelectSimulatedPadForSelfTest();
         try
         {
@@ -58,6 +59,8 @@ public partial class ViewerToolsApp
                 var (bodyX, bodyY) = (tile.X + 40 + offsetX, tile.Y + 20 + offsetY);
                 var (worldX, worldY) = (area.Plan.Chart.OriginX + mapX, area.Plan.Chart.OriginY + mapY);
                 var ranks = AreaScenePlan.SameCellRanks(offsetX, offsetY);
+                // ARC-UI-5699: and so do his bubble and his damage line.
+                if (TextOffBody(HeroFloater, bodyX, bodyY) is { } off) { failures++; if (worst.Length == 0) worst = off; }
                 foreach (var part in parts)
                 {
                     // A scaled part's hot spot is scaled with it (rounded once more than the drawn rectangle).

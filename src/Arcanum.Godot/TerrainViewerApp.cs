@@ -403,6 +403,7 @@ public partial class TerrainViewerApp : Node
 
     public override void _Process(double delta)
     {
+        HeldImage.Drain(); // ARC-DEV-5686: the images the rendering thread has uploaded
         // ARC-DEV-3389: only the shown performance panel times the viewer's update; hidden, this is a null test (and, while the Metal
         // HUD is up, a look at the window's size).
         if (_perfMeter is null) ProcessViewerFrame(delta);
