@@ -35,7 +35,7 @@ PART = "hardware.followerframe"
 UNITS = (40, 49)
 SIZE = (144, 174)
 WINDOW = (4, 4, 36, 36)                         # the opening: the portrait's 32 x 32 (x0, y0, x1, y1, units)
-UNDER = 0.4                                     # units the black line runs on under the portrait, which covers it: with a soft edge at 4.0 the ground shone through beside the portrait
+UNDER = 0.8                                     # units the black line runs on under the portrait, which covers it: with a soft edge at 4.0 the ground shone through beside the portrait
 SLOTS = ((3, 38, 37, 41), (3, 43, 37, 46))      # the two black bar slots
 BLACK_LINE = (3, 3, 37, 37)                     # the black line round the opening, one unit wide
 RIDGES = {"over": (3, 37, 37, 38), "between_light": (3, 41, 37, 42), "between_dark": (3, 42, 37, 43), "under": (3, 46, 37, 47)}
@@ -44,6 +44,7 @@ FINE = 4                                        # samples a master pixel, each w
 TONE_SOFT = 4.0                                 # units: how broadly a band's light is read along it
 TINT = 0.6                                      # share of the metal's own mean tint; the rest is a plain cool grey
 SCRATCHES, DEEP, NICKS = 170, 60, 16           # fine scratches, wider ones that still show at the game's size, nicks
+LIP_WEAR = 0.45                                 # the slots' thin light lips are worn less than the face
 GLINT = 0.32                                    # share of light the glint adds on the inner edge of a lit band
 GRAIN = 3.0                                     # luma levels (sd) of the fine grain at luma 45
 EDGE_LIMIT = 0.05                               # units: how far an edge may lie from its place
@@ -164,7 +165,7 @@ def render(art: np.ndarray, grain: np.ndarray, size: tuple[int, int] = SIZE, mar
     metal = ~np.isin(small, (3, 4, 10))
     tint = metal_tint(art, metal)
     light = np.zeros((h, w))
-    shape = np.maximum(glint(x, y, band) + wear(size), 0.3) if marks else np.ones(band.shape)
+    shape = np.maximum(glint(x, y, band) + wear(size) * np.where(np.isin(band, (6, 8, 9)), LIP_WEAR, 1), 0.3) if marks else np.ones(band.shape)
     for number in np.unique(band):               # the marks change a band's drawing, not its mean light
         shape[band == number] /= shape[band == number].mean()
 
