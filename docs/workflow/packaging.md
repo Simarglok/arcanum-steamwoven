@@ -129,7 +129,8 @@ need no installation. The folder is `Contents/Resources/ffmpeg` in the `.app` (b
 - **No silent package without movies:** when the machine has no usable copy and it cannot be built (no network, no compiler), the run fails before the long build,
   installs nothing and says why; the installed package stays.
 - **Replacing it:** a player may replace the two programs. On macOS the bundle's seal then no longer matches; `codesign --force --sign - "Arcanum Steamwoven.app"` signs it again.
-@SIZES@
+- **Size** (candidates of 2026-12-25 against the packages of the night before): the `.app` 24 MB more on disk (465 to 490 MB; the folder is 24 MB, 12 of them the source archive),
+  the Windows zip 15 MB more (99 to 114 MB).
 
 ### Building another commit
 

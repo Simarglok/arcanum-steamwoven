@@ -237,13 +237,15 @@ our own build: [Own FFmpeg build](../workflow/toolchain.md#own-ffmpeg-build-arc-
 [carry it](../workflow/packaging.md#ffmpeg-in-the-packages-arc-dev-5788), with its source archive and licence texts in the same folder.
 
 **What is in it.** The Bink demuxer, the Bink video decoder and both Bink audio decoders, raw video and 16-bit PCM out, the `file` and `pipe` protocols, the `scale` and
-`aresample` filters, and the eleven small filters the `ffmpeg` program selects for itself. `ffmpeg` and `ffprobe` are 2.96 and 2.77 MB for macOS, 3.16 and 2.96 MB for Windows.
+`aresample` filters, and the eleven small filters the `ffmpeg` program selects for itself. `ffmpeg` and `ffprobe` are 6.05 and 5.64 MB for macOS (both architectures; arm64 alone 2.96 and 2.77), 3.16 and 2.96 MB for Windows.
 
 **Checked on the player's ten movies (2026-12-25, macOS program against the installed 9.0.2, with the arguments of `FfmpegMovieSource`):** the header fields, the number of
 frames, every frame and every sound track are the same. The longest movie (2,432 frames, 162 s) decodes in 1.1 to 1.7 s (two runs, other work on the Mac),
 at least 1,400 frames a second where 15 are needed.
 
-@INTEL@
+**The Intel half of the macOS program (ARC-DEV-5788, 2026-12-25, under Rosetta; no Intel Mac was at hand):** the same header fields, numbers of frames and lengths of sound for all ten
+movies. The last conversions round differently from the arm64 program's: in every tenth frame no colour value differs by more than 3 of 255 (over half of the values differ by something), and about 1 to 5 of 10,000
+sound samples (first track) differ by 1 of 32,768. The longest movie decodes in 2.2 s, over 1,100 frames a second. The arm64 half still gives exactly the frames and sound of the installed 9.0.2.
 
 The Windows program cannot run here. Its nearest stand-in on the Mac is the same build without any assembly code: the macOS configure line plus `--disable-asm`, made by hand once on
 2026-12-25 and not kept, run with the arguments of `FfmpegMovieSource` (the thread number by `-threads 1`) and compared value by value with a throwaway script: 1.7 s for the longest movie, 2.2 s on one
