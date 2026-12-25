@@ -125,9 +125,8 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(tuple(top_strip_build.BUTTONS_DARK), tuple(map(float, tp.BED)))
 
     def test_the_pictures_read_are_pinned_and_never_the_masters(self) -> None:
-        for path, digest in ((tp.HOURGLASS, tp.GLASS_SHA), (tp.DAY_PAINTED, tp.DAY_SHA)):
-            self.assertFalse(path.startswith("masters/"))
-            self.assertEqual(64, len(digest))
+        self.assertFalse(tp.HOURGLASS.startswith("masters/"))
+        self.assertEqual(64, len(tp.GLASS_SHA))
 
 
 if __name__ == "__main__":

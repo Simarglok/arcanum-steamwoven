@@ -1,7 +1,7 @@
 """ARC-UI-5835: the small parts of the play screen's top strip after the original's own picture: the five window buttons with their frames, the counter with the infinity sign, the
-hourglass, the rivet, the day window's frame and the day strip.
+hourglass, the rivet, the day window's frame.
 
-    python3 -B tools/steamwoven_ui/top_strip_parts.py --out DIR [--local-root DIR] [--masters DIR] [--only NAME,...] [--day-strip]
+    python3 -B tools/steamwoven_ui/top_strip_parts.py --out DIR [--local-root DIR] [--masters DIR] [--only NAME,...]
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). The measure is the original (owner 2026-12-25), light from the upper left:
 
@@ -14,7 +14,6 @@ hourglass, the rivet, the day window's frame and the day strip.
 - counter and day window: the same lines; the infinity sign is a light wire with its shadow; the stud at the day window's corner is in its frame's part;
 - rivet: a dome lit from the upper left, the mean of the original's four;
 - hourglass: one Codex picture (batch ARC-UI-5835-hourglass) brought to the original's outline and tones;
-- day strip (only with --day-strip: a candidate, not accepted and not in the kit): the painted figures of the master there was, the original's light and colours (`day_strip`).
 
 Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes.
 """
@@ -48,8 +47,6 @@ INFINITY = (202.0, 8.3, 13.6, 2.85)                  # units: middle, half width
 AT = {"hud_top_infinity": (672, 12, 108, 108), "hud_top_clock": (2322, 6, 486, 132), "hud_top_hourglass": (2076, 0, 78, 132)}   # master px: SteamwovenKitTable.Strips
 RIVET = 30
 HOURGLASS = "outbox/ARC-UI-5835-hourglass/hourglass.png"
-DAY_PAINTED = "archive/ARC-UI-5835/master/day-strip-painted-source.png"      # the master of before this rule (Codex, ARC-UI-2483), kept: the rule never reads its own picture
-DAY_SHA = "182fd6eaa36a57c47f8875b3107fab5408a864a0be2e8ec57beb4852f5d1fb2f"
 GLASS_SHA = "a9eb9b0299a27262a8b60190a403ab024fe3c37891545345a7b18a5863897257"
 GLASS_BOX = (578.76, 2.66, 597.28, 35.48)                # units: the original's hourglass with its black outline
 
@@ -441,98 +438,19 @@ def pinned(path: Path, digest: str) -> np.ndarray:
     return np.asarray(Image.open(path).convert("RGB")).astype(float)
 
 
-def chips(specks: np.ndarray, size: tuple[int, int]) -> np.ndarray:
-    """The original's light and dark specks as small chips of the plaster with sharp corners: each of its pixels gives one flake with three to five straight broken edges, of its own size; where a row of
-    pixels has one tone, a hairline scratch runs along it. Every flake has a light and a dark side."""
-    width, height = size
-    rows, columns = specks.shape[:2]
-    light = specks @ LUMA
-    wide = np.pad(light, 1, mode="edge")
-    ways = ((0, 1), (1, 1), (1, 0), (1, -1))
-    like = np.stack([np.minimum(np.sign(light) * wide[1 + a:rows + 1 + a, 1 + b:columns + 1 + b], np.sign(light) * wide[1 - a:rows + 1 - a, 1 - b:columns + 1 - b]) for a, b in ways])
-    dice = np.random.default_rng(2071)
-    along_ = np.array([np.arctan2(a, b) for a, b in ways])[like.argmax(0)] + dice.uniform(-0.15, 0.15, light.shape)
-    scratch = like.max(0) > 4
-    edges = 5
-    turn = dice.uniform(0, 2 * np.pi, light.shape) + np.arange(edges)[:, None, None] * 2 * np.pi / edges + dice.uniform(-0.55, 0.55, (edges, *light.shape))
-    reach = dice.uniform(0.18, 0.62, (edges, *light.shape)) * dice.uniform(0.75, 1.2, light.shape)
-    move = dice.uniform(-0.22, 0.22, (2, *light.shape))
-    force = np.where(np.abs(light) < 1.5, 0, light)
-    big = 3
-    y, x = (np.mgrid[0:height * big, 0:width * big] + 0.5)
-    y, x = y * rows / (height * big), x * columns / (width * big)
-    out = np.zeros(y.shape)
-    for dy in (-1, 0, 1):
-        for dx in (-1, 0, 1):
-            cy, cx = np.clip(y.astype(int) + dy, 0, rows - 1), np.clip(x.astype(int) + dx, 0, columns - 1)
-            v, u = y - cy - 0.5 - move[0][cy, cx], x - cx - 0.5 - move[1][cy, cx]
-            inside = np.ones(y.shape, bool)
-            for k in range(edges):
-                inside &= u * np.cos(turn[k][cy, cx]) + v * np.sin(turn[k][cy, cx]) < reach[k][cy, cx]
-            sine, cosine = np.sin(along_[cy, cx]), np.cos(along_[cy, cx])
-            inside |= scratch[cy, cx] & (np.abs(u * cosine + v * sine) < 0.75) & (np.abs(v * cosine - u * sine) < 0.13)
-            out = np.where(inside & (np.abs(force[cy, cx]) > np.abs(out)), force[cy, cx], out)
-    slope = out - ndi.shift(out, (big, big), order=0, mode="nearest")
-    out = out + np.clip(slope, -16, 16) * 0.5
-    return out.reshape(height, big, width, big).mean((1, 3))[..., None] * np.array((1.0, 1.0, 0.92))
-
-
-def day_strip(original: np.ndarray, painted: np.ndarray) -> np.ndarray:
-    """The day strip: the painted figures of `painted`, on the sky of the original. The long cracks the painter put into the plaster go, the original's own light and dark specks come back, and the slow
-    colour is the original's everywhere."""
-    height, width = painted.shape[:2]
-    size, units = (width, height), (original.shape[1], original.shape[0])
-    light = painted @ LUMA
-    calm = ndi.gaussian_filter(light, 7)
-    spread_ = np.sqrt(np.maximum(ndi.gaussian_filter((ndi.median_filter(light, 9) - calm) ** 2, 5), 0))
-    sky = ndi.gaussian_filter(np.clip((13 - spread_) / 5, 0, 1), 1.5)
-    clean = np.dstack([ndi.gaussian_filter(ndi.median_filter(painted[..., c], 15), 2.0) for c in range(3)])
-    # The stars and the ends of the sun's rays are yellower than the plaster round them: they stay as painted.
-    yellow = (painted[..., 0] - painted[..., 2]) - (clean[..., 0] - clean[..., 2])
-    found = ndi.label(yellow > 18)[0]
-    whole = np.isin(found, 1 + np.flatnonzero(np.bincount(found.ravel())[1:] >= 12)) & (found > 0)      # not the painter's yellow dust
-    there = original[..., 0] - original[..., 2]
-    there = sized(np.clip(ndi.maximum_filter(there - ndi.gaussian_filter(there, 4), 3), 0, None), size)
-    for mark in np.unique(found[whole]):                        # nor a mark the original has not
-        if there[found == mark].mean() < 14:
-            whole[found == mark] = False
-    gold = np.clip((yellow - 6) / 20, 0, 1) * ndi.binary_dilation(whole, iterations=2)
-    plain = sky * (1 - ndi.gaussian_filter(ndi.maximum_filter(gold, 7), 1.0))
-    bare = np.maximum(ndi.gaussian_filter(plain, 8), 1e-3)[..., None]
-    clean = np.dstack([ndi.gaussian_filter(painted[..., c] * plain, 8) for c in range(3)]) / bare       # the sky's own colour, nothing of a ray in it
-    sky = sky * (1 - gold)
-    fibre = grain((height, width), 207, (0.5, 0.5))[..., None] * 0.022
-    steady = 1 - np.clip(sized(ndi.maximum_filter(gold, 9), units, Image.BOX) * 2, 0, 1)          # a star is no measure of the sky round it
-    near = np.maximum(ndi.gaussian_filter(steady, 1.1), 0.02)
-    specks = (original - np.dstack([ndi.gaussian_filter(original[..., c] * steady, 1.1) / near for c in range(3)])) * steady[..., None]
-    relief = chips(specks, size)
-    # As strong as the original's own specks, zone by zone.
-    aim, got = (np.sqrt(ndi.gaussian_filter(v ** 2, 4)) for v in (specks @ LUMA, sized(relief, units, Image.BOX) @ LUMA))
-    relief = relief * sized(np.clip(0.92 * aim / np.maximum(got, 1), 0.8, 3.2), size)[..., None]
-    own = clean * (1 + fibre) + relief
-    out = painted * (1 - sky[..., None]) + own * sky[..., None]
-    for soft in (3.0, 1.4):
-        miss = np.clip(original - sized(out, units, Image.BOX), -40, 40) * steady[..., None]
-        near = np.maximum(ndi.gaussian_filter(steady, soft, mode="nearest"), 0.05)
-        out = out + sized(np.dstack([ndi.gaussian_filter(miss[..., c], soft, mode="nearest") / near for c in range(3)]), size)
-    floor = sized(np.dstack([ndi.minimum_filter(original[..., c], 3) for c in range(3)]), size, Image.BILINEAR)
-    return np.dstack((np.clip(np.maximum(out, 0.6 * floor), 0, 255), np.full((height, width), 255.0)))
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--local-root", type=Path, default=None)
-    parser.add_argument("--masters", type=Path, default=None, help="the masters the left plate and the day strip are read from (default <local root>/masters)")
+    parser.add_argument("--masters", type=Path, default=None, help="the masters the left plate is read from (default <local root>/masters)")
     parser.add_argument("--only", default="", help="names or beginnings of names, by comma")
-    parser.add_argument("--day-strip", action="store_true", help="also draw the day strip, a candidate the owner has not chosen yet")
     args = parser.parse_args(argv)
     if args.local_root is None:
         import fit
         args.local_root = fit.default_local_root()
     masters = args.masters or args.local_root / "masters"
     try:
-        parts = build(args.local_root, masters, args.day_strip)
+        parts = build(args.local_root, masters)
     except PartError as failure:
         print(f"top_strip_parts: {failure}", file=sys.stderr)
         return 2
@@ -551,7 +469,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def build(local_root: Path, masters: Path, day: bool = False) -> dict[str, np.ndarray]:
+def build(local_root: Path, masters: Path) -> dict[str, np.ndarray]:
     frames = local_root / "census" / "frames"
     strip = frame(frames, 185)
     parts: dict[str, np.ndarray] = {}
@@ -567,8 +485,6 @@ def build(local_root: Path, masters: Path, day: bool = False) -> dict[str, np.nd
     parts["hardware.hud_top_clock"] = day_frame(strip)
     parts["hardware.hud_top_rivet"] = rivet(strip)
     parts["hardware.hud_top_hourglass"] = hourglass(strip, pinned(local_root / HOURGLASS, GLASS_SHA))
-    if day:
-        parts["gauge.clk_timestrip"] = day_strip(frame(frames, 207)[..., :3], pinned(local_root / DAY_PAINTED, DAY_SHA))
     return parts
 
 
