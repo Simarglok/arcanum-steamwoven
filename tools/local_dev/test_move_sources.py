@@ -117,11 +117,31 @@ class SyntheticTests(unittest.TestCase):
         self.assertEqual(f"{WORLD}/Magic/OrbGlow.cs {WORLD}/Magic/Orb.cs {WORLD}/Magic/Orb.cs {WORLD}/Traps/OrbTrap.cs\n", self.text(PAGE))
 
     def test_the_sorted_register_stays_sorted(self):
-        rows = [f"{WORLD}/Hub.cs,A.B,1\n", f"{WORLD}/OrbCast.cs,C,2\n", f'{WORLD}/OrbCast.cs,"D, E",3\n', f"{WORLD}/OrbTrap.cs,A,4\n", f"{WORLD}/Pit.cs,A,5\n"]
+        rows = [f"{WORLD}/Hub.cs,A.B,1\n", f"{WORLD}/OrbCast.cs,C,2\n", f'{WORLD}/OrbCast.cs,"D, E",3\n', f"{WORLD}/OrbTrap.cs,A,4\n", f"{WORLD}/Pit.cs,A,5"]
         self.add(move_sources.SORTED, "file,member,x\n" + "".join(rows))
         self.run_all()
         self.assertEqual(["file,member,x", f"{WORLD}/Hub.cs,A.B,1", f"{WORLD}/Magic/OrbCast.cs,C,2", f'{WORLD}/Magic/OrbCast.cs,"D, E",3',
                           f"{WORLD}/Pit.cs,A,5", f"{WORLD}/Traps/OrbTrap.cs,A,4"], self.text(move_sources.SORTED).splitlines())
+
+    def test_a_merge_conflict_is_refused_until_it_is_resolved(self):
+        identity = ("-c", "user.name=x", "-c", "user.email=x@example.invalid")
+        self.git(*identity, "commit", "-qm", "base")
+        for branch, row in (("one", "A,1"), ("two", "A,2")):
+            self.git("switch", "-qC", branch, "one~1" if branch == "two" else "HEAD")
+            self.add(move_sources.SORTED, f"file,member,x\n{WORLD}/Orb.cs,{row}\n")
+            self.git(*identity, "commit", "-qm", branch)
+        subprocess.run(("git", "-C", str(self.root), *identity, "merge", "-q", "one"), capture_output=True, check=False)
+        before = self.text(move_sources.SORTED)
+        self.assertIn("<<<<<<<", before)
+        with self.assertRaisesRegex(move_sources.MoveError, "is unmerged"):
+            self.run_all()
+        self.git("add", "--", move_sources.SORTED)
+        with self.assertRaisesRegex(move_sources.MoveError, "conflict markers"):
+            self.run_all()
+        self.assertEqual(before, self.text(move_sources.SORTED))
+        self.git("checkout", "-q", "one", "--", move_sources.SORTED)
+        self.run_all()
+        self.assertEqual(f"file,member,x\n{WORLD}/Magic/Orb.cs,A,1\n", self.text(move_sources.SORTED))
 
     def test_one_project_leaves_the_others_and_a_dry_run_everything(self):
         before = self.tree()

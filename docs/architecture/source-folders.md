@@ -11,7 +11,8 @@ namespace.
 
 Until a project is moved (issues #5908, #5909 and #5910) its files still lie in its
 root. The move is one command, `python3 -B tools/local_dev/move_sources.py World`;
-it also rewrites the cited paths, and it is run again after a merge conflict.
+it also rewrites the cited paths, and it is run again
+after a merge conflict, once the conflicting files are resolved and added.
 
 ## Choosing a folder
 

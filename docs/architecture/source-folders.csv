@@ -173,7 +173,7 @@ World,AreaTech*.cs,Character
 World,AreaTerrain*.cs,Rendering
 World,AreaThrownItemScripts.cs,Combat
 World,AreaTimedFidget.cs,Ai
-World,AreaTownWaypoints.cs,Ai
+World,AreaTownWaypoints.cs,Travel
 World,AreaTraitEquipment.cs,Magic
 World,AreaTransition.cs,ChangeOfPlace
 World,AreaTrap*.cs,Traps
@@ -303,7 +303,7 @@ Session,GameSessionHolder*.cs,Items
 Session,GameSessionHostility.cs,Ai
 Session,GameSessionHotkeys.cs,Hotkeys
 Session,GameSessionIdentify.cs,Magic
-Session,GameSessionInterfaceStamp.cs,Lighting
+Session,GameSessionInterfaceStamp.cs,Hud
 Session,GameSessionInventory.cs,Items
 Session,GameSessionItem*.cs,Items
 Session,GameSessionJunkPile*.cs,Items

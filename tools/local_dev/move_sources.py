@@ -5,8 +5,8 @@ cites their paths (ARC-DEV-5904; the rule and the folders' meaning: docs/archite
     python3 -B tools/local_dev/move_sources.py World             # one project: World, Session or Godot (the game client)
     python3 -B tools/local_dev/move_sources.py World --dry-run   # what it would do; the exit code is 1 when there is something
 
-A second run changes nothing. After a merge conflict take the other side's files as they are and run it again: it moves only what is
-not in its folder yet and points every citation, old or new, at the file's folder. It changes no namespace and no type.
+A second run changes nothing. After a merge conflict take the other side's files as they are, `git add` them and run it again (it
+refuses while a file is unmerged): it moves only what is not in its folder yet and points every citation, old or new, at the file's folder. It changes no namespace and no type.
 
 What is rewritten in every tracked text file: the path `Arcanum.World/Name.cs` in any form (with `src/` or `../` before it, without `.cs`, with
 `.cs.uid`), a pattern `Arcanum.World/Name*`, which gets `*/` for the folder, a scene's `res://Name.cs` and the Python forms of
@@ -109,6 +109,10 @@ def in_order(text: str) -> str:
     header, *lines = text.splitlines(keepends=True)
     if header.split(",")[:2] != ["file", "member"]:
         return text
+    if any(re.match(r"<{7}|={7}|>{7}", line) for line in lines):
+        raise MoveError(f"{SORTED} holds merge-conflict markers: resolve them first")
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
     return "".join([header, *sorted(lines, key=lambda line: next(csv.reader([line]))[:2])])
 
 
@@ -121,6 +125,8 @@ def git(root: Path, *arguments: str) -> str:
 
 def run(root: Path, projects: Iterable[str], dry_run: bool = False) -> tuple[int, int]:
     """Moves the files and rewrites the citations of `projects`; the number of moved files (`.uid` files not counted) and of rewritten ones."""
+    if unmerged := git(root, "diff", "--name-only", "--diff-filter=U").splitlines():
+        raise MoveError(f"{unmerged[0]} is unmerged: resolve the conflict and git add it first")
     rules = read_rules((root / MAP).read_text(encoding="utf-8"))
     files = [name for name in git(root, "ls-files", "-z").split("\0") if name]
     found = {project: places(rules, files, project) for project in projects}
