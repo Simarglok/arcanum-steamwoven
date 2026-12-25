@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Lighting;
 using Arcanum.Data.Terrain;
+using Arcanum.Session;
 
 namespace Arcanum.World;
 
@@ -31,6 +32,31 @@ public static class AreaCritterLights
         var sector = new Arcanum.Data.Area.AreaSectorCoordinate(cellX >> 6, cellY >> 6).Packed;
         return new StationaryLight(sector, -1, cellX, cellY, offsetX, offsetY, flags, light.ArtId, light.Color, light.Object.ObjectIdSha256)
         { Owner = light.Object, Slot = light.Slot };
+    }
+
+    /// <summary>
+    /// ARC-RENDER-5795 (0x467E80, ledger RM3d): the saved primary lights of the visitors of the shown map: the companions of <paramref name="npcs"/> (<see cref="AreaCompanionGroup.WithCarried"/>) that its
+    /// <paramref name="scene"/> does not list, and the <paramref name="fallen"/> (<see cref="AreaInventoryHost.FallenStands"/>), so those whose light only the plan of their home map has. The light belongs to the object, so it comes along:
+    /// a companion's at the cell and offsets its pose is counted from (<see cref="Place"/>), a dead one's where the body lies (<c>Lies</c>: no pose moves it). Left out are those whose light the session recalculated
+    /// (<paramref name="recalculated"/>) and the created critters, whose saved light no map draws.
+    /// </summary>
+    public static IReadOnlyList<(ObjectLight Light, bool Lies)> Visitors(IReadOnlyList<AreaAiNpc> scene, IReadOnlyList<AreaAiNpc> npcs, IReadOnlyList<(AreaAiNpc Npc, int OffsetX, int OffsetY)> fallen,
+        IEnumerable<string> recalculated)
+    {
+        ArgumentNullException.ThrowIfNull(scene); ArgumentNullException.ThrowIfNull(npcs); ArgumentNullException.ThrowIfNull(fallen); ArgumentNullException.ThrowIfNull(recalculated);
+        // WithCarried hands the scene itself back when nobody is carried here.
+        if (ReferenceEquals(scene, npcs) && fallen.Count == 0) return [];
+        // The carried ones follow the scene's own there, so the scene is not walked: this runs at every revision of the session.
+        var known = new HashSet<string>(recalculated, StringComparer.Ordinal);
+        var lights = new List<(ObjectLight, bool)>();
+        void Add(AreaAiNpc npc, int offsetX, int offsetY, bool lies)
+        {
+            if (!known.Add(npc.Entity) || SessionCreatedObject.KindOf(npc.Entity) == SessionCreatedKind.Critter || ObjectLightReader.CritterPrimary(npc.Row) is not { } light) return;
+            lights.Add((light with { X = npc.Origin.X, Y = npc.Origin.Y, OffsetX = offsetX, OffsetY = offsetY }, lies));
+        }
+        for (var i = scene.Count; i < npcs.Count; i++) Add(npcs[i], npcs[i].MapOffset.X, npcs[i].MapOffset.Y, false);
+        foreach (var (npc, offsetX, offsetY) in fallen) Add(npc, offsetX, offsetY, true);
+        return lights;
     }
 
     /// <summary>

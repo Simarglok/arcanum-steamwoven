@@ -510,7 +510,8 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
   is named in the output of both `pr --auto` and `verify-pr`. Exit 0 prints `SMOKE verify-pr PASS`; exit 1 lists the missing or stale units
   (first twelve) and what to run; exit 2 is a git or stage-list error. For a diff that is not docs-only it also names the
   holder of the [merge turn](tasks.md#merge-turn) and exits 1 while another checkout holds it (ARC-DEV-5841), and
-  requires the root .NET tests, the viewer tests and `docs_check.py` of exactly HEAD from [GitHub](#tests-on-github-arc-dev-5855) (ARC-DEV-5855). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
+  requires the root .NET, viewer and tooling tests, the self-tests and `docs_check.py` of exactly HEAD from [GitHub](#tests-on-github-arc-dev-5855) (ARC-DEV-5855) and
+  `smoke mac-tests` on these files (ARC-DEV-5856). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
 
 #### Viewer tests gate (ARC-DEV-4303)
 
@@ -1761,7 +1762,7 @@ smoke runner, the queue tests and the self-test reached `main` while no PR ran t
 calls `smoke.run` clears the queue ticket variable, the guard itself stays). The smoke self-test cannot be nested in
 `./arcanum run` (`smoke` refuses a ticket variable; each smoke takes its own `quick` place and checks its own start), so it is a
 second command beside the batch. The `dotnet` line and `docs_check.py` of the block come from [GitHub](#tests-on-github-arc-dev-5855) for a merge
-(ARC-DEV-5855); the batch on the Mac is then `run_tests.py` and the two self-tests. Added time per PR: about 3 min for the tests and about 15 s for the self-test (plus the viewer
+(ARC-DEV-5855), and so do the self-tests and all but 12 modules of `run_tests.py` (ARC-DEV-5856: the Mac runs `./arcanum smoke mac-tests`). Before that, added time per PR: about 3 min for the tests and about 15 s for the self-test (plus the viewer
 build when the checkout has none). A new `tools/local_dev` test that waits for fixed seconds must be made fast (hold and release
 instead of sleeping) or the PR says why it is slow. The daily build runs its own copy of the root checks
 ([packaging, step 3](packaging.md#daily-package-build-arc-dev-062)), these two included (ARC-DEV-2237; `run_tests.py` as an
@@ -1773,20 +1774,34 @@ so a docs-only PR cannot change a block alone; `tools.local_dev.test_daily` hold
 
 Owner decision 2026-12-25 ([decisions](../architecture/decisions.md)): what GitHub can test, GitHub tests for a merge, after a trial with faults made on
 purpose (its table is in the PR of [#5855](https://github.com/Simarglok/arcanum-steamwoven/issues/5855)). `.github/workflows/tests.yml` runs on GitHub's own
-`ubuntu-latest` for every push to `main` and to a task branch (`ARC-*`, `arc-*`), in three parallel jobs, 3 to 5 minutes together:
+machines for every push to `main` and to a task branch (`ARC-*`, `arc-*`), `ubuntu-latest`, in four parallel jobs, 3 to 5 minutes together:
 
 | Job | Check of `verify-pr` | What it runs |
 | --- | --- | --- |
 | `dotnet` | `root-tests` | locked restore, build and `TestCategory!=RealData` tests of the root solution, with FFmpeg installed |
 | `dotnet-viewer` | `viewer-tests` | the same for `tests/Arcanum.TerrainViewer.Tests`, the third project of the [viewer tests gate](#viewer-tests-gate-arc-dev-4303) |
-| `docs` | `docs` | `tools/docs_check.py` |
+| `dotnet-viewer`, after it | `headless-self-test` | build, import and `--self-test` of the viewer with the pinned Godot, headless |
+| `tooling` | `docs`, `tooling` | `tools/docs_check.py`; the `dat_probe.py` and `oracle.py` self-tests; 94 modules of `run_tests.py`, with ImageMagick installed |
+| `tooling-ui` | `tooling-ui` | 36 modules of `tools/steamwoven_ui`, so that both tooling jobs take about as long |
 
-Everything else stays on the Mac: smoke, the oracle and `dat_probe.py` self-tests, `run_tests.py`, original data, Godot, packages.
+A failure in a job makes every check of that job red, and `github-tests` names the step.
+
+**The Mac's half** is `./arcanum smoke mac-tests` (about 48 s): the 12 modules that need macOS or this Mac. Nine of them pass on GitHub's macOS too, but on
+2026-12-25 four of five pushes waited there more than 11 minutes for a machine, and on the Mac the nine add 5 s: GitHub runs them once a day (owner decision 2026-12-25). With the smoke, original data and packages it is what the Mac still does.
+
+**Where a module runs** (ARC-DEV-5856) is written in `tools/local_dev/tooling_places.py`, for every module and with the reason for each that is not on Linux.
+`run_tests.py --on PLACE` runs one place. It refuses while a module has no place or two, so a new test module turns every tooling job red until it has one.
+A module that skips more tests than `SKIPS` names fails there: a test that cannot run in its place
+must not pass in it (on the first trial Linux skipped 19 tests of one module for want of ImageMagick and was green). `verify-pr` reads the job's log and wants the
+`ok` line of every module of its place and the last line of each self-test.
 
 ```sh
 git push && ./arcanum smoke github-tests   # one blocking command: waits for the run of HEAD, prints each job and the failing tests
+./arcanum smoke mac-tests                  # always: the tooling tests that need macOS or this Mac, recorded for verify-pr
 ./arcanum smoke root-tests                 # only when GitHub gives no answer: the root .NET tests on the Mac, recorded for verify-pr
 ./arcanum smoke viewer-tests               # the same for the viewer tests
+./arcanum smoke tooling-tests              # the same for every tooling test, the dat probe and the oracle self-tests
+./arcanum smoke self-test --headless       # the same for the headless self-test
 python3 -B tools/local_dev/github_compare.py 10    # the last 10 tested commits: GitHub beside the Mac, with run and waiting times
 ```
 
@@ -1798,14 +1813,15 @@ python3 -B tools/local_dev/github_compare.py 10    # the last 10 tested commits:
 - the newest run of the workflow whose commit hash is exactly HEAD, and in it a finished, green job for the check.
   A run that is missing, running or cancelled, or of another commit, does not count. A checkout whose files differ from HEAD is refused: the commit is what merges;
 - a run whose workflow file is `origin/main`'s. A PR that changes the file says so in its body with a line `Workflow-Change: <what and why>`;
+- `mac-tests` (or `tooling-tests`, which holds it) passed on exactly the files as they are;
 - a job whose log holds passed tests and no failed ones for **every** test project under `tests/`. The list comes from the folders, not from the solution: in the
   trial a project taken out of the solution was green on GitHub and on the Mac alike. A filter that matches no test is refused the same way.
 
 A green attempt or run after a red one of the same commit counts; `verify-pr` prints the earlier failure and the PR names it. While the newer one is running or was
 cancelled, the red one stands. A job cut off at its 20 minutes is red too.
 
-**When GitHub gives no answer** (an outage, a run that does not start or was cancelled, a job that failed in a step that is not ours, such as the FFmpeg
-installation; for that last one first try `gh run rerun ID --failed`), the runs on the Mac count: `root-tests` on exactly the files as they are,
+**When GitHub gives no answer** (an outage, a run that does not start or was cancelled, a job that failed in a step that is not ours, such as the FFmpeg,
+ImageMagick or Godot installation; for that last one first try `gh run rerun ID --failed`), the runs on the Mac count: `root-tests`, `tooling-tests` and `self-test --headless` on exactly the files as they are,
 `viewer-tests` as before, and `verify-pr` runs `docs_check.py` itself. The Mac never outweighs a red run on GitHub: a test that fails there and passes here is a finding.
 
 **Nothing is lost.** The players' systems are macOS and Windows, so `./arcanum daily` runs the whole root set and `smoke viewer-tests` on the Mac once a day
@@ -1816,16 +1832,21 @@ A test that hangs is stopped after 3 minutes without a finished test and named (
 20 minutes and named nothing. A newer push to a branch cancels its older run; a run on `main` is never cancelled. No cache is used, so a build never passes on
 packages an earlier run left.
 
-**Limits** ([GitHub's page](https://docs.github.com/en/actions/reference/limits), read 2026-12-25): a free account has 20 jobs at once, so six runs of three jobs, and 500 MB for artifacts; whether
+**Limits** ([GitHub's page](https://docs.github.com/en/actions/reference/limits), read 2026-12-25): a free account has 20 jobs at once, so five runs of four jobs (put a new part into one of the four), and 500 MB for artifacts; whether
 the latter holds for a public repository the page does not say. The workflow uploads no artifact: the failing tests are in the logs, which do not count against that storage
 and stay 90 days. On 2026-12-25 37 runs had started by 17:34, with 3 to 23 s of waiting for a runner.
 
-Windows is no job of the workflow; ARC-DEV-5850 ran the same tests on `windows-latest` from its branch. Besides the skips the tests name themselves, a test
+**Once a day** (ARC-DEV-5856): `.github/workflows/daily.yml` runs, by a schedule and for `main`, the .NET tests on `windows-latest`, because Windows is a
+player's system and the run is too long for every push, and the nine tooling modules above on `macos-latest`. It counts for no merge; `./arcanum daily` names the last
+results (`windows-tests` and `macos-tooling-tests`, each `PASS|FAIL|NONE`, and `LATE` when it is older than 30 hours: GitHub stops the schedules of a repository without activity). A red one becomes an issue. Besides the skips the tests name themselves, a test
 there meets three differences: a file we hold open cannot be rewritten, replaced or deleted (close it first; an archive under an open `ContentStack` never changes),
 a checkout has CRLF line ends (`ReplaceLineEndings` on a repository text a test compares), and `/opt/...` is not a full path.
 
-The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger, `contents: read`, no secret, GitHub's own runners and
-actions pinned to a commit hash; `tools.local_dev.test_github_compare` fails for a workflow file that breaks one of these. Never print the environment in a step.
+The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger (`daily.yml` only a daily `schedule`), `contents: read`, no secret, GitHub's own runners and
+actions pinned to a commit hash. A download has a fixed version and its SHA-256 checked in the next line (Godot), Python packages come only through the
+`requirements.lock` files with their hashes, .NET packages through the lock files; FFmpeg and ImageMagick are the signed packages of the runner's Ubuntu.
+A step runs only the commands `tools.local_dev.test_github_compare` lists; it
+fails for a workflow file that breaks one of these. Never print the environment in a step.
 
 ## Godot script ids (ARC-DEV-3837)
 
