@@ -287,7 +287,7 @@ public sealed partial class GameSessionOwner
     /// changes and poison now. A level that would not rise changes nothing. Refused, in order: no scheme data
     /// (<see cref="GameSessionFailure.AdvancementUnavailable"/>); an invalid entity, sheet, scheme, modifiers or step
     /// (<see cref="GameSessionFailure.InvalidAdvancement"/>); the version; a new record beyond the budget; the revision.
-    /// ARC-SCRIPT-4021: each magick or tech point write of the scheme rewields the NPC on the shown map through <paramref name="wield"/>, and each strength write that changes its encumbrance level recalculates it (ARC-COMBAT-5649; <see cref="RunAutoLevelWrites"/>).
+    /// ARC-SCRIPT-4021: each magick or tech point write of the scheme rewields the NPC through <paramref name="wield"/> (its scripts run on the shown map over the list of the map that lists it, ARC-SCRIPT-5708), and each strength write that changes its encumbrance level recalculates it (ARC-COMBAT-5649; <see cref="RunAutoLevelWrites"/>).
     /// </summary>
     public SessionFollowerLevelResult LevelFollower(GameSessionVersion expected, SessionNpcAdvancement loaded, AdvancementModifiers modifiers,
         FollowerLevelStep step, SessionNpcWieldScripts? wield = null)
@@ -330,7 +330,7 @@ public sealed partial class GameSessionOwner
     private bool RevisionsLeft(int writes) => _revision <= long.MaxValue - 1 - 2L * writes;
 
     // ARC-SCRIPT-4021 (0x4B0980 cases 22 and 23, then 0x465530): the rewields of an NPC's auto-level, one after each magick or tech point write of its scheme, planned and applied in order on the shown map with the record's
-    // sheet as that write left it. One that cannot be planned (no host, an NPC the shown map does not list, a script the session cannot apply) changes nothing and is reported; the level stands. The caller writes the final record.
+    // sheet as that write left it. One that cannot be planned (no host, an NPC no attached map lists, a script the session cannot apply) changes nothing and is reported; the level stands. The caller writes the final record.
     // ARC-COMBAT-5649 (0x4B0980 case 0, then 0x45F820): a strength write among them recalculates the NPC's encumbrance the same way, at its place in the run, with the level read before and after that one point (PlanNpcStrengthWrite, as a spell's write).
     // It belongs to the writes of this step only: a load restores the record and the effect list and writes nothing.
     private (GameSessionFailure Failure, GameSessionFailure Encumbrance, IReadOnlyList<SessionScriptMessage> Messages, IReadOnlyList<ScrEyeCandy> EyeCandies) RunAutoLevelWrites(SessionNpcAdvancement record,
