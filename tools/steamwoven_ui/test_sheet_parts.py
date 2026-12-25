@@ -201,9 +201,9 @@ class SheetPartTests(unittest.TestCase):
 
     def test_the_dial_ends_at_its_bezel_and_is_unchanged_inside(self) -> None:
         picture = pngio.Image.blank(60, 60, (90, 60, 30, 255))
-        out = sheet_parts.cut_round(picture, (30.0, 30.0, 20.0))
+        out = sheet_parts.cut_round(picture, (30.5, 30.5, 20.0))
         self.assertEqual((out.pixel(30, 30), out.pixel(45, 30), out.pixel(52, 30), out.pixel(2, 2)), ((90, 60, 30, 255), (90, 60, 30, 255), (0, 0, 0, 0), (0, 0, 0, 0)))
-        self.assertEqual(out.pixel(30, 50)[3] in range(100, 156), True)
+        self.assertEqual(out.pixel(30, 50)[3], 128, "half covered")
         self.assertEqual(picture.pixel(2, 2), (90, 60, 30, 255), "the source stays")
 
     def test_build_refuses_a_frame_of_the_wrong_size(self) -> None:
