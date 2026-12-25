@@ -1171,6 +1171,10 @@ results into them.
   nothing; healing never floats (the original's healing makes no floater). The texts are the player's
   `mes\combat.mes` 0–24 (read once a module, at game start as the original's combat init; the project's English text
   where a line does not read).
+- **End of a line** (ARC-UI-5728, [TB34](../research/ledger/ui-audio.md#text-bubbles-arc-ui-1997)). A kill, whatever dealt it, drops
+  the victim's lines still queued 5 line heights down or lower, the killing hit's own too, so a critical kill shows its
+  first message only. An object destroyed or switched off (a broken door, a disintegrated critter, a summon that ends)
+  loses its lines at the next frame. Any other line rises out.
 - **Colours.** Red for the PC, yellow for an NPC the PC leads, white for anyone else, by the critter the step is about;
   a dodge and an object's damage white, poison green, the attacker's own wear red.
 - **Motion.** A line starts 4 line heights below the top of a 200 px box (line height = the font's text height + 2), or

@@ -60,8 +60,7 @@ approach may end beside an occupied tile") is passed to the planners; running is
 | Throw (37) | The turn to the tile, the art (14) and the start (the original tests the art before the turn: without the art the thrower here still turns); at the action frame the throw (`ThrowItem`, 0x4B3C00 inside). Every path, refusals included, charges 2 and takes the end step (AG10). |
 | Pickup (15, 16) | On the item's tile the attempt (16), else range 0 and the walk near (8) onto it; the attempt picks it up unless it is destroyed or off (`PickUp`; an item from a junk pile costs 1 action point there), then the end step either way (AG11). |
 
-The walk near (8) keeps the run's gait, so an item-use approach of a running run runs (AG16), and a spread-out run whose run near
-(56) turned running on walks near running afterwards; the slice I7 code walked. A pickup run never runs (its starter sets no
+The walk near (8) keeps the run's gait, so an item-use approach of a running run runs (AG16); the slice I7 code walked. A pickup run never runs (its starter sets no
 running), and the skill goal walks through goal 5. The attack
 goal's first node now pops for a gone or dead target instead of taking the end step, so no EX6 charge follows (AG2).
 
@@ -125,4 +124,4 @@ node (also without a play, with EX6, and a refused or unturnable start); readine
 gate and flags, its goal's running approach and use; every branch of the item use with its charge; the skill starter's pick-locks
 branch, the heal skill's walk and attempt with its action points, a blocked approach, the attempt's refusals; pickpocket and pick
 locks; the throw starter and the throw goal's charges on every path; the grenade's throw from combat perform; the pickup starter and
-goal; `EndRun` on a replaced cast; the choice's target; a spread-out run's walk near after a run near (AG16). `ExecutorRulesTests`: the attack goal's pop for a dead target (AG2) and the starters' throw of a default-throws weapon.
+goal; `EndRun` on a replaced cast; the choice's target; the walk near of a spread-out run that has the running flag (AG16). `ExecutorRulesTests`: the attack goal's pop for a dead target (AG2) and the starters' throw of a default-throws weapon.

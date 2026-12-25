@@ -780,7 +780,7 @@ public sealed class ExecutorRulesTests
         // To the tile 6 steps from the leader through the follower, then back within the spread-out range of 5, where it stands.
         CollectionAssert.AreEqual(new[] { "plan Escape", "step 4,5", "step 3,5", "step 2,5", "step 1,5", "step 0,5", "plan Near", "step 1,5" },
             world.Calls.Take(8).ToArray());
-        Assert.AreEqual(AiExecutorReason.FollowInRange, steps[^1].Reason, "then it stands in range");
+        Assert.AreEqual(AiExecutorReason.FollowInRange, steps[^1].Reason, "then its run ends in range (the spread-out goal became the walk near)");
     }
 
     // ---- a retargeted walk plans again (ARC-WORLD-4162, 0x425430) ----
@@ -970,6 +970,83 @@ public sealed class ExecutorRulesTests
             Assert.AreEqual(AiExecutorRules.FollowRange, AiExecutorRules.Distance(world.At[Npc], world.At[Leader]));
             Assert.AreEqual(AiRunEnd.Finished, steps[^1].End);
         }
+    }
+
+    // ARC-AI-5715 (goal table 0x5B03D0): the run near (56) walks with goal 5, the walk near (8) with goal 61: a leader that moves during the walk is seen at the segment's end by the runner and at the next step by the walker.
+    [TestMethod]
+    [DataRow(GoalType.RunNear, GoalType.AttemptMove, 8)]
+    [DataRow(GoalType.MoveNear, GoalType.MeleeApproach, 2)]
+    public void ALeaderThatMovesIsSeenAtTheSegmentsEndByARunnerAndAtTheNextStepByAWalker(GoalType goal, GoalType walk, int stepsOfFirstPlan)
+    {
+        var world = new World();
+        world.At[Npc] = new(0, 0);
+        world.At[Leader] = new(30, 0);
+        var step = AiExecutorRules.Step(new GoalRun(Npc, default, new GoalFrame(goal, Leader, range: 2)), world, Rolls, Steamwoven);
+        Assert.AreEqual(walk, step.Run!.Top.Goal);
+        step = AiExecutorRules.Step(step.Run, world, Rolls, Steamwoven);
+        world.At[Leader] = new(30, 30);
+        for (var i = 0; i < 20 && world.Calls.Count(c => c == "plan Near") < 2; i++) step = AiExecutorRules.Step(step.Run!, world, Rolls, Steamwoven);
+        var second = world.Calls.FindLastIndex(c => c == "plan Near");
+        Assert.AreEqual(stepsOfFirstPlan, world.Calls.Take(second).Count(c => c.StartsWith("step", StringComparison.Ordinal)));
+        Assert.AreEqual((AiRunEnd.Running, goal), (step.End, step.Run!.Bottom.Goal), "the same run plans again");
+        StringAssert.StartsWith(world.Calls.Skip(second).First(c => c.StartsWith("step", StringComparison.Ordinal)), $"step {stepsOfFirstPlan + 1},1", "toward the leader's new tile");
+    }
+
+    // ARC-AI-5715 (EX20): a blocked step ends the whole run of a runner and sends a walker back to its plan.
+    [TestMethod]
+    [DataRow(GoalType.RunNear, true)]
+    [DataRow(GoalType.MoveNear, false)]
+    public void ABlockedStepEndsARunNearAndAWalkNearPlansAgain(GoalType goal, bool ends)
+    {
+        var world = new World();
+        world.At[Npc] = new(0, 0);
+        world.At[Leader] = new(10, 0);
+        world.Blocked.Add(new(3, 0));
+        var run = new GoalRun(Npc, default, new GoalFrame(goal, Leader, range: 2));
+        var steps = new List<AiGoalStepResult>();
+        while (steps.Count < 10 && world.Calls.Count(c => c == "plan Near") < 2 && (steps.Count == 0 || steps[^1].Run is not null))
+            steps.Add(AiExecutorRules.Step(steps.Count == 0 ? run : steps[^1].Run!, world, Rolls, Steamwoven));
+        Assert.AreEqual(ends ? 1 : 2, world.Calls.Count(c => c == "plan Near"));
+        Assert.AreEqual(ends, steps[^1].Run is null);
+        Assert.AreEqual(new CellCoord(2, 0), world.At[Npc]);
+    }
+
+    // ARC-AI-5715 (GT213, GT231): a paralysed or stoned runner's step cannot start, so node 10 charges its 2 action points and the run near ends; nothing waits for the hold's end.
+    [TestMethod]
+    public void AHoldEndsARunNear()
+    {
+        var world = new World();
+        world.At[Npc] = new(0, 0);
+        world.At[Leader] = new(10, 0);
+        world.Round = true;
+        world.Actor = Npc;
+        world.Points[Npc] = 20;
+        var step = AiExecutorRules.Step(new GoalRun(Npc, default, new GoalFrame(GoalType.RunNear, Leader, range: 2)), world, Rolls, Steamwoven);
+        Assert.AreEqual(GoalType.AttemptMove, step.Run!.Top.Goal);
+        world.Held = true;
+        world.Calls.Clear();
+        for (var i = 0; i < 3 && step.Run is not null; i++) step = AiExecutorRules.Step(step.Run, world, Rolls, Steamwoven);
+        Assert.IsNull(step.Run);
+        Assert.AreEqual("ap -2", world.Calls[0]);
+        Assert.AreEqual(new CellCoord(1, 0), world.At[Npc]);
+    }
+
+    // ARC-AI-5715: node 4 of goal 69 is goal 24's: the spread-out goal becomes the walk or run near, so a blocked step or the arrival leaves nothing of it.
+    [TestMethod]
+    [DataRow(GoalType.Follow, 4, GoalType.MoveNear)]
+    [DataRow(GoalType.Follow, 9, GoalType.RunNear)]
+    [DataRow(GoalType.SpreadOut, 7, GoalType.MoveNear)]
+    [DataRow(GoalType.SpreadOut, 12, GoalType.RunNear)]
+    public void AFollowAndASpreadOutGoalBecomeTheWalkOrRunNear(GoalType goal, int distance, GoalType near)
+    {
+        var world = new World();
+        world.At[Npc] = new(0, 0);
+        world.At[Leader] = new(distance, 0);
+        world.Movers[Npc] = new(SpreadOut: goal == GoalType.SpreadOut, Fatigue: 20, MaxFatigue: 20);
+        var first = AiExecutorRules.Step(new GoalRun(Npc, default, new GoalFrame(goal, Leader)), world, Rolls, Steamwoven);
+        Assert.AreEqual(near, first.Run!.Bottom.Goal);
+        Assert.AreEqual(2, first.Run.Frames.Length);
+        Assert.AreEqual(AiRunEnd.Finished, Drive(first.Run, world, Steamwoven)[^1].End, "the arrival ends the run");
     }
 
     [TestMethod]
