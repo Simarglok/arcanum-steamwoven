@@ -701,7 +701,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = ("pack first (#3206): the sheet of the old HD pack's frame cut from its desk, in the original's tone, over the shadow the original casts there; "
                             "clear round it, so backdrop.readingdesk shows (reading_backdrop.py)")
         if ident in MENU_PIECES or ident == MENU_COVER:  # ARC-UI-2934 (BD-G)
-            part["status"], part["provenance"] = "generated", f"rule:menu_backdrop:{ident}"
+            part["status"], part["provenance"] = "generated", f"codex:menu_backdrop:{ident}"      # the plank's fine detail has two Codex pictures (plank.py)
             what = ("the preview's frame, a cut of the same picture as backdrop.saveloadbackground, the oval open" if ident == MENU_COVER else
                     f"{PLANK} in the art's shadows, the original's brass and black fields; no ring, dome or lens")
             part["note"] = f"{what}; {MENU_WAITS}"

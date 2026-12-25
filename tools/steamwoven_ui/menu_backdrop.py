@@ -59,7 +59,7 @@ class Ring:
 
 
 DELETE, PORTRAIT, CHOICE, BAR = "hardware.delete_ring", "hardware.portrait_ring", "hardware.choice_ring", "hardware.bar_ring"
-# Fitted on the arts at one pixel a unit: `radius` is the inner edge of the brass, where the socket's black ends. Seven rings of one size agree within 0.03 units.
+# Fitted on the arts at one pixel a unit: `radius` is the inner edge of the brass, where the socket's black ends. The eight rings of 16.40 agree within 0.03 units, and so do the six of 11.50.
 RINGS = (Ring(DELETE, 745, 131.61, 372.10, 18.47),
          Ring(PORTRAIT, 765, 57.29, 91.07, 16.40), Ring(PORTRAIT, 765, 259.29, 91.08, 16.40), Ring(PORTRAIT, 766, 57.27, 91.06, 16.40), Ring(PORTRAIT, 766, 259.27, 91.06, 16.40),
          Ring(CHOICE, 322, 221.29, 344.06, 16.40), Ring(CHOICE, 322, 301.29, 344.07, 16.40), Ring(CHOICE, 333, 594.29, 339.07, 16.40), Ring(CHOICE, 333, 687.29, 339.06, 16.40),
@@ -447,7 +447,7 @@ def build(local_root: Path, out: Path, shown: Path | None) -> dict:
             record["outputs"][COVER] = save(cover_part(plane, enlarged(local_root, "oval", ZONE)[..., 0]), out / f"{COVER}.png")
         plane = np.clip(np.rint(fb.ramp_edges(plane, edge)), 0, 255)
         record["seams"][name] = ss.seams_in(edge, plane)
-        found = fittings(clean[number], bare, STRAIGHTS.get(number, ()))
+        found = fittings(clean[number], bare, STRAIGHTS.get(number, ())) & (clean[number] @ LUMA > 30)       # the brass, not the black fields
         record["likeness"][name] = {"original": plank.likeness(clean[number], clean[number], found), "result": plank.likeness(plane, clean[number], found)}
         record["outputs"][name] = save(plane, out / f"{name}.png")
         if shown:

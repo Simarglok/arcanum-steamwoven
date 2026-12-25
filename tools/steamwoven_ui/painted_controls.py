@@ -94,7 +94,7 @@ def _fittings(*rows: tuple) -> list[Control]:
 
 # The brass of the kit's rings: inner and outer radius in units, where the mean brightness of the master passes half its peak (2026-12-23). What the ring stands round fixes its opening.
 RINGS: dict[str, tuple[float, float]] = {"lens_ring": (45.5, 48.2), "sheet_tab_ring": (20.4, 24.6), "cycle_ring": (11.1, 13.1),
-                                         "delete_ring": (18.5, 20.9), "portrait_ring": (16.4, 18.3), "choice_ring": (16.4, 18.5), "bar_ring": (11.5, 13.2)}
+                                         "delete_ring": (18.5, 20.6), "portrait_ring": (16.4, 18.1), "choice_ring": (16.4, 18.2), "bar_ring": (11.5, 12.7)}
 
 
 def _rings(name: str, *middles: tuple[float, float]) -> list[Control]:
