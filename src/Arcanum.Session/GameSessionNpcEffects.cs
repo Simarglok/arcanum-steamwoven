@@ -59,6 +59,7 @@ public sealed partial class GameSessionOwner
             _npcEffectRules = value;
             _loadedLists = new();
             _deadByLife.Clear();
+            _npcLevels.Clear();
             if (value is null) return;
             foreach (var (entity, list) in _effects.Critters.ToArray())
             {
