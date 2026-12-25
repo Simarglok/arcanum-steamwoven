@@ -7,7 +7,8 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
 
 - the original's one plank (`plank.py`, ARC-UI-5833, owner 2026-12-25: one wood under all these windows), under the upper strip's shade;
 - the map view's hole (150, 11, 501 x 365 units) as a black well, and round it and round the two readout wells the original's gilt lines, 2 units wide, drawn by rule in the original's own colours along them;
-- the compass rose, the route legend, the Travel button's ring and the bracket at the lower edge, cut from the HD pack's frame (pack first, #3206) and laid on the original's places;
+- the compass rose, the route legend, the Travel button's ring and the bracket at the lower edge, cut from the HD pack's frame (pack first, #3206), laid on the original's places; the brass of the rose and the ring takes the original's
+  spread of light, and every shadow is fitted to the original's;
 - the rose's four badges bare: the pack's letters are filled in from the brass round them, the window writes N E S W by font;
 - the Travel button's dome, painted in as in the original (owner 2026-12-24, #5491): the live button's own plate at its own place.
 
@@ -74,7 +75,10 @@ BRACKET_RING = (397.1, 369.0, 25.7)
 BRACKET_HOLE = (397.55, 369.45, 21.2)            # clear: the gilt line and the wood pass behind it, seen in the continent view, which has no compass button
 BRACKET_ENDS = ((293.0, 373.0, 300.0, 380.5), (494.5, 373.0, 502.0, 380.5))
 GRAIN = 0.03                                     # a bare badge's grain, the share of its light
-SHADOWS = {"rose": (2.2, 2.4, 1.5, 0.65), "legend": (0.4, 0.6, 1.8, 0.85), "ring": (3.0, 3.4, 2.2, 0.8), "bracket": (0.6, 3.0, 1.8, 0.6), "line": (0.6, 0.8, 0.8, 0.45)}   # dx, dy, softness (units), strength
+# Each shadow as layers (dx, dy, softness in units, strength), fitted to art 138 over the bare plank; the original's gilt lines cast none.
+SHADOWS = {"rose": ((3.3, 3.9, 1.6, 0.64),), "legend": ((0.0, -0.6, 4.9, 2.05),), "ring": ((5.8, 6.1, 1.7, 0.67),), "bracket": ((5.0, 4.7, 1.1, 0.44), (0.0, 2.9, 0.4, 0.9))}
+TONE_STEPS = (5, 15, 30, 50, 70, 85, 95)         # percentiles of its light that part a metal into the bands it takes the original's colour by
+POINT = (734.0, 23.0, 742.0, 34.0)               # pack: the N badge's upper right point; the left one, lost in the pack's wood, is its mirror
 
 
 class MapError(Exception):
@@ -139,8 +143,21 @@ def bare_badge(part: np.ndarray, x: float, y: float, r: float) -> np.ndarray:
     return part * (1 - mix) + fill * mix
 
 
+def with_left_point(part: np.ndarray, x0: int, y0: int) -> np.ndarray:
+    """The rose with the N badge's upper left point, the right one's mirror, outside the badge itself."""
+    x, y, r = BADGES["N"]
+    a, b, c, d = (round(v * PACK_K) for v in POINT)
+    left = round(2 * x * PACK_K) - c
+    out = part.copy()
+    rows, columns = np.mgrid[b:d, left:left + c - a] + 0.5
+    free = np.hypot(columns - x * PACK_K, rows - y * PACK_K) > (r + 0.3) * PACK_K
+    target = np.s_[b - y0:d - y0, left - x0:left - x0 + c - a]
+    out[target] = np.where(free[..., None], part[b - y0:d - y0, a - x0:c - x0][:, ::-1], out[target])
+    return out
+
+
 def bracket_cover(shape: tuple[int, int], x0: int, y0: int, brass: np.ndarray) -> np.ndarray:
-    """The bracket below the view by its geometry: two capsules, the plate between them, the ring, the two small ends; the ring's opening is clear."""
+    """The bracket by its geometry: two capsules, the plate between them, the ring, the two small ends; the ring's opening is clear."""
     def box(x_0, y_0, x_1, y_1, corner):
         return rb.box_cover((x_0 - x0 / PACK_K, y_0 - y0 / PACK_K, x_1 - x0 / PACK_K, y_1 - y0 / PACK_K), corner, PACK_K, shape)
 
@@ -148,7 +165,7 @@ def bracket_cover(shape: tuple[int, int], x0: int, y0: int, brass: np.ndarray) -
         return disc(shape, x * PACK_K - x0, y * PACK_K - y0, r * PACK_K)
     ends = np.maximum(box(*BRACKET_ENDS[0], 0), box(*BRACKET_ENDS[1], 0)) * brass
     cover = np.maximum.reduce([box(*BRACKET_CAPS[0], 15.5), box(*BRACKET_CAPS[1], 15.5), box(*BRACKET_PLATE, 0), round_(*BRACKET_RING), ends])
-    return cover * (1 - round_(*BRACKET_HOLE)) * box(0, VIEW[3] - 0.5, UNITS[0], UNITS[1], 0)
+    return cover * (1 - round_(*BRACKET_HOLE))
 
 
 def lay(colour: np.ndarray, cover: np.ndarray, x0: int, y0: int, place: Place) -> np.ndarray:
@@ -168,13 +185,48 @@ def lay(colour: np.ndarray, cover: np.ndarray, x0: int, y0: int, place: Place) -
     return out
 
 
-def put(plane: np.ndarray, part: np.ndarray, shadow: tuple[float, float, float, float], clip: np.ndarray | None = None) -> np.ndarray:
-    """The part over the plane with its shadow on the plane alone; `clip` bounds where the shadow may fall."""
-    dx, dy, soft, strength = shadow
-    cast = ndi.gaussian_filter(np.roll(part[..., 3], (round(dy * K), round(dx * K)), (0, 1)), soft * K, truncate=3) * strength
-    if clip is not None:
-        cast = cast * clip
-    return plane * (1 - cast)[..., None] * (1 - part[..., 3:]) + part[..., :3]
+def put(plane: np.ndarray, part: np.ndarray, layers=(), clip: np.ndarray | None = None, caster: np.ndarray | None = None) -> np.ndarray:
+    """The part over the plane with its shadow on the plane alone; `clip` bounds where the shadow may fall, `caster` is the shape that casts it when that is more than the part."""
+    shape = part[..., 3] if caster is None else caster
+    for dx, dy, soft, strength in layers:
+        moved = ndi.shift(shape, (dy * K, dx * K), order=1)
+        cast = np.clip(ndi.gaussian_filter(moved, soft * K, truncate=3) * strength, 0, 1)
+        plane = plane * (1 - (cast if clip is None else cast * clip))[..., None]
+    return plane * (1 - part[..., 3:]) + part[..., :3]
+
+
+def ramp(pixels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The mean light and colour of a metal's pixels in the bands of its light between TONE_STEPS, darkest first."""
+    light = pixels @ LUMA
+    edges = np.percentile(light, (0, *TONE_STEPS, 100))
+    bands = [pixels[(light >= low) & (light <= high)].mean(0) for low, high in zip(edges, edges[1:])]
+    return np.array([band @ LUMA for band in bands]), np.array(bands)
+
+
+def toned(part: np.ndarray, original: np.ndarray, where: np.ndarray) -> np.ndarray:
+    """A laid part (premultiplied) with the original's light and colour, band by band of its light; `where` marks, at the original's pixels, the metal that both are read on."""
+    small = np.dstack([np.asarray(Image.fromarray(part[..., c].astype(np.float32), "F").resize(UNITS, Image.BOX), float) for c in range(4)])
+    where = where & (small[..., 3] > 0.98)
+    light, have = ramp(small[..., :3][where])
+    _, want = ramp(original[where])
+    value = part[..., :3] / np.maximum(part[..., 3:], 1e-6)
+    gain = np.dstack([np.interp(value @ LUMA, light, want[:, c] / np.maximum(have[:, c], 1)) for c in range(3)])
+    return np.dstack([np.clip(value * gain, 0, 255) * part[..., 3:], part[..., 3]])
+
+
+def toned_faces(part: np.ndarray, original: np.ndarray, places: dict) -> tuple[np.ndarray, dict]:
+    """The badges' faces with the original's mean colour of each, read beside its red letter."""
+    out, gains = part.copy(), {}
+    for name, (x, y, r) in places.items():
+        face = (disc((UNITS[1], UNITS[0]), x, y, r * 0.72) > 0.98) & (original[..., 1] > original[..., 0] * 0.5)
+        here = disc(part.shape[:2], x * K, y * K, r * 0.72 * K) > 0.98
+        if not face.any():
+            raise MapError(f"the original's badge {name} shows no brass")
+        gain = original[face].mean(0) / np.maximum(out[here][:, :3].mean(0), 1)
+        share = ndi.gaussian_filter(disc(part.shape[:2], x * K, y * K, r * BADGE_FACE * K), 0.4 * K)[..., None]
+        out[..., :3] = np.minimum(out[..., :3] * (1 + (gain - 1) * share), 255 * out[..., 3:])
+        gains[name] = [round(float(v), 3) for v in gain]
+    return out, gains
 
 
 def gain_to(colour: np.ndarray, cover: np.ndarray, original: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, list[float]]:
@@ -239,16 +291,21 @@ def compose(plane: np.ndarray, frame: np.ndarray, original: np.ndarray, plate: n
     colour, alpha = frame[..., :3], frame[..., 3] / 255
     record: dict = {}
     for box in READOUTS:
-        plane = put(well(plane, box), line_layer(original, box), SHADOWS["line"])
+        plane = put(well(plane, box), line_layer(original, box))
 
     part, x0, y0 = crop(colour, ROSE.box)
+    part = with_left_point(part, x0, y0)
     rounds = {n: (x * PACK_K - x0, y * PACK_K - y0, r * PACK_K) for n, (x, y, r) in BADGES.items()}
     cover = brass_cover(part, 42, 74, np.maximum.reduce([disc(part.shape[:2], *place) for place in (*rounds.values(), (HUB[0] * PACK_K - x0, HUB[1] * PACK_K - y0, HUB[2] * PACK_K))]
                                                        + [rb.polygon_cover([(x - x0 / PACK_K, y - y0 / PACK_K) for x, y in arm], PACK_K, part.shape[:2]) for arm in ARMS]))
     for x, y, r in rounds.values():
         part = bare_badge(part, x, y, r * BADGE_FACE)
-    plane = put(plane, lay(edge_colour(part, cover), cover, x0, y0, ROSE), SHADOWS["rose"])
-    record["badges"] = {n: [round(ROSE.at[i] + (b[i] - ROSE.centre[i]) * ROSE.scale[i], 2) for i in (0, 1)] for n, b in BADGES.items()}
+    places = {n: (*(ROSE.at[i] + (b[i] - ROSE.centre[i]) * ROSE.scale[i] for i in (0, 1)), b[2]) for n, b in BADGES.items()}
+    faces = np.maximum.reduce([disc((UNITS[1], UNITS[0]), *place) for place in places.values()])
+    rose = toned(lay(edge_colour(part, cover), cover, x0, y0, ROSE), original, faces == 0)
+    rose, record["face_gain"] = toned_faces(rose, original, places)
+    plane = put(plane, rose, SHADOWS["rose"])
+    record["badges"] = {n: [round(x, 2), round(y, 2)] for n, (x, y, _) in places.items()}
 
     part, x0, y0 = crop(colour, LEGEND.box)
     cover = red_cover(part)
@@ -263,7 +320,8 @@ def compose(plane: np.ndarray, frame: np.ndarray, original: np.ndarray, plate: n
     place = Place(ring_box, RING[:2], centre, (RING_SCALE, RING_SCALE))
     part, x0, y0 = crop(colour, ring_box)
     cover = disc(part.shape[:2], RING[0] * PACK_K - x0, RING[1] * PACK_K - y0, RING[2] * PACK_K - 1)
-    plane = put(plane, lay(part, cover, x0, y0, place), SHADOWS["ring"])
+    band = disc((UNITS[1], UNITS[0]), *centre, 34) * (1 - disc((UNITS[1], UNITS[0]), *centre, 30.5)) > 0.98
+    plane = put(plane, toned(lay(part, cover, x0, y0, place), original, band), SHADOWS["ring"])
     well_r = 28.7 * K                            # the original's gap between ring and dome: black under the plate's edge
     hole = disc(plane.shape[:2], centre[0] * K, centre[1] * K, well_r)[..., None]
     plane = plane * (1 - hole)
@@ -274,16 +332,18 @@ def compose(plane: np.ndarray, frame: np.ndarray, original: np.ndarray, plate: n
     plane = plane * (1 - dome[..., 3:]) + dome[..., :3]
     record["travel_centre"] = [round(v, 2) for v in centre]
 
-    plane = put(well(plane, VIEW), line_layer(original, VIEW, (292, 506)), SHADOWS["line"])
+    plane = put(well(plane, VIEW), line_layer(original, VIEW, (292, 506)))
     plane = well(plane, VIEW)
     part, x0, y0 = crop(colour, BRACKET)
     clear, _, _ = crop(alpha, BRACKET)
     cover = bracket_cover(part.shape[:2], x0, y0, brass_cover(part, 60, 90))
     painted = edge_colour(part, np.minimum(cover, clear))
+    below = cover.copy()
+    below[:round((VIEW[3] - 0.5) * PACK_K) - y0] = 0             # its upper half is the live cover's (art 217), but casts its shadow here
     here = Place(BRACKET, BRACKET[:2], BRACKET[:2], (1.0, 1.0))
     floor = np.zeros(plane.shape[:2])
     floor[round((VIEW[3] + LINE) * K):] = 1
-    plane = put(plane, lay(painted, cover, x0, y0, here), SHADOWS["bracket"], floor)
+    plane = put(plane, lay(painted, below, x0, y0, here), SHADOWS["bracket"], floor, lay(painted, cover, x0, y0, here)[..., 3])
     return np.clip(np.rint(plane), 0, 255), record
 
 

@@ -14,6 +14,7 @@ import map_backdrop as mb  # noqa: E402
 
 LAYOUT = Path(__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "AreaWorldMapArt.cs"
 WOOD, BRASS, RED = (60.0, 48.0, 42.0), (190.0, 145.0, 70.0), (180.0, 25.0, 20.0)
+GOLD = (170.0, 130.0, 50.0)                      # the original's brass, which the pack's takes
 K, P = mb.K, mb.PACK_K
 
 
@@ -47,6 +48,9 @@ def original_art() -> np.ndarray:
         art[y0 - 2:y1 + 2, x0 - 2:x1 + 2] = (150, 110, 60)
         art[y0:y1, x0:x1] = 0
     art[280:284, 688:758] = RED
+    yy, xx = np.mgrid[0:mb.UNITS[1], 0:mb.UNITS[0]] + 0.5
+    art[np.hypot(xx - 725.6, yy - 339.9) <= 35] = GOLD
+    art[8:153, 666:794] = GOLD                                                                          # the rose's metal, wherever the part lies
     return art
 
 
@@ -71,13 +75,13 @@ class ComposeTests(unittest.TestCase):
         for x0, y0, x1, y1 in (mb.VIEW, *mb.READOUTS):
             for x, y in ((x0 - 1, y0 + 8), (x1 + 1, y0 + 8), (x0 + 30, y0 - 1), (x0 + 30, y1 + 1)):
                 self.assertGreater(self.at(x, y)[0], 120, (x, y))
-            self.assertLess(self.at(x0 - 3, y0 + 8)[0], 62)
+            self.assertEqual(self.at(x0 - 4, y0 + 8)[0], WOOD[0])                                         # the original's line casts no shadow
 
     def test_the_badges_are_bare_brass_on_the_originals_places(self):
         for name, (x, y) in self.record["badges"].items():
             patch = self.image[int((y - 5) * K):int((y + 5) * K), int((x - 5) * K):int((x + 5) * K)].reshape(-1, 3)
             self.assertTrue((patch[:, 0] < 2.2 * patch[:, 1]).all(), f"red is left on the badge {name}")
-            self.assertLess(np.abs(patch.mean(0) - BRASS).max(), 25, name)
+            self.assertLess(np.abs(patch.mean(0) - GOLD).max(), 25, name)
         measured = {"N": (727.46, 36.72), "W": (693.69, 74.24), "E": (761.12, 74.21), "S": (727.5, 108.41)}   # circles fitted to art 138
         for name, place in measured.items():
             self.assertLess(max(abs(a - b) for a, b in zip(self.record["badges"][name], place)), 0.2, name)
@@ -91,6 +95,8 @@ class ComposeTests(unittest.TestCase):
         x, y = self.record["travel_centre"]
         self.assertGreater(self.at(x + 31.5, y)[0], 150)
         self.assertEqual(self.at(x + 28.2, y).max(), 0)
+        self.assertLess(self.at(x + 28, y + 28)[0], 0.5 * WOOD[0])                                        # light from the upper left: the shadow lies right and below
+        self.assertGreater(self.at(x - 28, y - 28)[0], 0.95 * WOOD[0])
         self.assertGreater(self.at(x, y)[1], self.at(x, y)[0])
 
     def test_the_wood_passes_behind_the_brackets_ring(self):
