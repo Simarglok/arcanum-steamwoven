@@ -73,7 +73,7 @@ DIVIDERS = (116.5, 257.5, 399.5)                 # the engraved lines' dark colu
 DIVIDER_ROWS = (115.0, 256.0)
 DIVIDER_PROFILE = ((-1.0, 0.78), (0.0, 0.25), (1.0, 1.28))   # (column offset, ratio of the wood) measured on the original: a dark groove with a lighter lip
 # ARC-UI-5847: the light on the wood, measured in art 22 against the bare plank. The upper strip's shade fades evenly here (the other arts have a flat band), and the two large frames and the three tab
-# rings cast a wider and darker shadow than the kit's parts bring with them: these are the missing shares, fitted over the drawn parts (mean error 0.15 to 0.08 and 0.12 to 0.05 of the light)
+# rings cast a wider and darker shadow than the kit's parts bring with them: these are the missing shares, fitted together with the parts' own shadows (`sheet_parts.PART_SHADOWS`)
 SHEET_SHADE = ((0, 0.57), (5, 0.66), (10, 0.84), (17, 1.0))
 
 
@@ -90,7 +90,7 @@ def circle(cx: float, cy: float, r: float) -> tuple[tuple[float, float], ...]:
     return tuple((cx + r * math.cos(t), cy + r * math.sin(t)) for t in (2 * math.pi * i / 180 for i in range(180)))
 
 
-SHEET_SHADOWS = (Shadow(0.49, 2.2, polygon=moved(frame_outline(119, 6, 480, 99), 5.3, 5.3)), Shadow(0.62, 3.6, polygon=moved(frame_outline(23, 275, 481, 394), 2.9, 4.75)),
+SHEET_SHADOWS = (Shadow(0.76, 2.4, polygon=moved(frame_outline(119, 6, 480, 99), 4.05, 4.1)), Shadow(0.55, 2.9, polygon=moved(frame_outline(23, 275, 481, 394), 2.9, 3.25)),
                  *(Shadow(0.97, 2.8, polygon=moved(circle(x + 0.8, 30.5, 24.5), 2.85, 3.05)) for x, _y in TAB_SOCKETS),
                  Shadow(0.93, 2.7, polygon=moved(circle(56.3, 180.6, 48.4), 3.3, 4.6)))   # the dial's whole shadow: its part has none
 # the cut edges of the two square recesses in art 22, one unit wide: dark at the left and the top, lit at the right and the bottom (the light comes from the upper left): the recess and the shares of the

@@ -103,6 +103,13 @@ BY_ID = {part.ident: part for part in PARTS}
 # ARC-UI-5847: the dial's bezel in its master, px: centre and radius of the least squares circle through its outer edge, half a px beyond the brass. The cut held torn pieces of the HD frame's dark wood outside
 # it, so the part ends at this circle; its shadow lies on the wood of the window's background (`sheet_backdrop.SHEET_SHADOWS`).
 DIAL = "fixture.align_dial"
+# The other cuts held such pieces too: dark pixels without brass that touch the outside are taken off (`clean_edge`) and the part casts one even shadow, right and down (units: dx, dy, softness; how dark), fitted
+# against art 22 together with the wood's share of the two large frames (mean error 0.02 to 0.05 of the light, 0.06 to 0.26 without). The original's ruler casts none.
+TORN_LUMA, TORN_CAST, TORN_DEPTH = 34.0, 20.0, 16   # a pixel darker than this, with less red over blue, at most so many px from the outside
+PART_SHADOWS: dict[str, tuple[float, float, float, float] | None] = {
+    "fixture.health_disc": (2.8, 2.3, 0.9, 0.70), "fixture.fatigue_disc": (2.8, 2.3, 0.9, 0.70), "fixture.stat_oval": (1.5, 2.5, 1.25, 0.93), "fixture.mt_ruler": None,
+    "fixture.sheet_name_box": (0.8, 3.8, 1.3, 0.24), "fixture.sheet_derived_box": (2.5, 2.95, 1.9, 0.72),
+}
 DIAL_CIRCLE = (191.86, 190.11, 175.3)
 
 NEEDLE = "fixture.align_needle"
@@ -404,7 +411,7 @@ def build_part(frame: pngio.Image, part: SolidPart) -> pngio.Image:
     master_w, master_h = fixtures.snap(part.width), fixtures.snap(part.height)
     small = label_parts.area_resample(planes, master_w, master_h, (pad + wx0, pad + wx1, pad + wy0, pad + wy1))
     master = straight(small, master_w, master_h)
-    return cut_round(master, DIAL_CIRCLE) if part.ident == DIAL else master
+    return cut_round(master, DIAL_CIRCLE) if part.ident == DIAL else clean_edge(master, PART_SHADOWS[part.ident])
 
 
 def cut_round(image: pngio.Image, circle: tuple[float, float, float]) -> pngio.Image:
@@ -419,6 +426,54 @@ def cut_round(image: pngio.Image, circle: tuple[float, float, float]) -> pngio.I
                 a = int(a * cover + 0.5)
                 i = (y * image.w + x) * 4
                 out.data[i:i + 4] = bytes((r, g, b, a) if a else (0, 0, 0, 0))
+    return out
+
+
+def core_of(image: pngio.Image) -> list[list[bool]]:
+    """The part itself: its opaque pixels without the torn dark pieces at the outside, in one piece without holes."""
+    width, height = image.w, image.h
+    outside = [[image.data[(y * width + x) * 4 + 3] < 250 for x in range(width)] for y in range(height)]
+    front = [(x, y) for y in range(height) for x in range(width) if outside[y][x] or x in (0, width - 1) or y in (0, height - 1)]
+    for x, y in front:
+        outside[y][x] = True
+    for _ in range(TORN_DEPTH):
+        reached = []
+        for x, y in front:
+            for u, v in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                if 0 <= u < width and 0 <= v < height and not outside[v][u]:
+                    r, g, b, _a = image.pixel(u, v)
+                    if label_parts.luma(r, g, b) < TORN_LUMA and r - b < TORN_CAST:
+                        outside[v][u] = True
+                        reached.append((u, v))
+        front = reached
+    inside = [[not v for v in row] for row in label_parts.dilate(outside, 2)]
+    opened = label_parts.dilate(inside, 2)
+    label, sizes = pieces(opened, 1)
+    if not sizes:
+        raise ValueError("nothing of the part is left")
+    largest = sizes.index(max(sizes)) + 1
+    return fill_holes([[v == largest for v in row] for row in label])
+
+
+def clean_edge(image: pngio.Image, shadow: tuple[float, float, float, float] | None) -> pngio.Image:
+    """The master cut again at its core with an even soft edge, its colours unchanged, over the shadow by rule (`PART_SHADOWS`), which fades at the picture's border."""
+    width, height = image.w, image.h
+    soft = label_parts.blur([[1.0 if v else 0.0 for v in row] for row in core_of(image)], 1.5)
+    cover = [[min(max((v - 0.3) / 0.4, 0.0), 1.0) for v in row] for row in soft]
+    shade = [[0.0] * width for _ in range(height)]
+    if shadow is not None:
+        dx, dy, sigma, dark = round(shadow[0] * 3.6), round(shadow[1] * 3.6), shadow[2] * 3.6, shadow[3]
+        cast = label_parts.blur([[cover[y - dy][x - dx] if x >= dx and y >= dy else 0.0 for x in range(width)] for y in range(height)], sigma)
+        shade = [[dark * v * min(1.0, min(x, width - 1 - x, y, height - 1 - y) / EDGE_FADE) for x, v in enumerate(row)] for y, row in enumerate(cast)]
+    out = pngio.Image.blank(width, height)
+    for y in range(height):
+        for x in range(width):
+            r, g, b, a = image.pixel(x, y)
+            own = cover[y][x] * a / 255.0
+            total = own + (1.0 - own) * shade[y][x]
+            if total > 0.002:
+                i = (y * width + x) * 4
+                out.data[i:i + 4] = bytes((*(int(c * own / total + 0.5) for c in (r, g, b)), int(total * 255.0 + 0.5)))
     return out
 
 
