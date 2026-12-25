@@ -278,6 +278,34 @@ public sealed class AreaCompanionTests
         Assert.IsNull(AreaCompanionGroup.Arrive(plain, new(1), new(2), new(3, 3), NeighborDirection.XPlus).Single(e => e.Key.Property == SessionNpcOffset.Property).Value, "an NPC without a map offset keeps no field");
     }
 
+    // ARC-RENDER-5735: an NPC that never moved has no recorded place; the group stands it in the facing its map data draws it in, and records no placement for that stance.
+    [TestMethod]
+    public void AnNpcThatNeverMovedKeepsItsMapFacingWhenItJoins()
+    {
+        var f = Load();
+        var plain = Templates(f).Single();
+        for (var rotation = 0; rotation < 8; rotation++)
+        {
+            using var session = ConversationSessionFixture.Create();
+            var row = plain.Speaker.Row;
+            row = row with { EffectiveFields = [.. row.EffectiveFields.Where(field => field.Slot != 0), AreaAiRouteTests.Field(0, 0x20000000u | (uint)rotation << 11)] };
+            var template = plain with { Speaker = plain.Speaker with { Row = row } };
+            var facing = (NeighborDirection)rotation;
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, template.Entity).Disposition);
+            AreaCompanionGroup Build() => AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+            var group = Build();
+            Assert.AreEqual(facing, group.Companions.Single().Grid.State.Facing);
+            Assert.AreEqual(GameSessionFailure.None, group.Record(session));
+            Assert.IsNull(AreaCompanionPlacement.Where(session, new(1), template.Entity).Placement, "its map data says as much");
+            Assert.AreEqual(facing, Build().Companions.Single().Grid.State.Facing);
+
+            // Turned on its stored cell: recorded, x plus among them.
+            var turned = (NeighborDirection)((rotation + 4) % 8);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null, AreaCompanionPlacement.Edits(template, new(1), template.HomeWorld, turned)).Disposition);
+            Assert.AreEqual(turned, Build().Companions.Single().Grid.State.Facing);
+        }
+    }
+
     // ARC-RENDER-5551 (ledger WO9): the viewer's own follower host puts the offset of an interrupted push on the companion; it is drawn there, saved with its place, and gone with an action's end or on another map.
     [TestMethod]
     public void ACompanionKeepsTheOffsetOfAnInterruptedPush()
@@ -719,9 +747,9 @@ public sealed class AreaCompanionTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, new ActorPlacement(away, world, NeighborDirection.XPlus), carry.Changes).Disposition);
         Assert.AreEqual(revision + 1, session.Version.Revision, "the PC and its followers move in one session step");
         Assert.AreEqual(2L, session.QueryMapChange(home, AreaCompanionPlacement.MapKey(entity)));
-        Assert.AreEqual(AreaCompanionPlacement.Encode(world, NeighborDirection.XPlus), session.QueryMapChange(away, AreaCompanionPlacement.Key(entity)));
+        Assert.AreEqual(AreaCompanionPlacement.Encode(world, templates[0].MapFacing), session.QueryMapChange(away, AreaCompanionPlacement.Key(entity)));
         Assert.IsNull(session.QueryMapChange(home, AreaCompanionPlacement.Key(entity)));
-        Assert.AreEqual(new AreaCompanionWhere(away, (world, NeighborDirection.XPlus), null), AreaCompanionPlacement.Where(session, home, entity));
+        Assert.AreEqual(new AreaCompanionWhere(away, (world, templates[0].MapFacing), null), AreaCompanionPlacement.Where(session, home, entity));
 
         // On map 1 it is absent: not a companion there, and its T0 record no longer blocks the PC.
         var left = AreaCompanionGroup.Create(templates, f.Steps, AreaChart.Exterior, session, home, SimulationTime.At(0));
@@ -1189,15 +1217,15 @@ public sealed class AreaCompanionTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, Led, Leader).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, Ghost, Leader).Disposition);
         var unresolved = new List<string>();
-        var bodyless = AreaLedMapNpcs.Bodyless(session, home, AreaLedMapNpcs.HeroTree(session), e => e == Leader, e => e == Led ? stored : null, unresolved);
-        Assert.AreEqual(new AreaBodylessFollower(Led, home, stored), bodyless.Single(), "the one with a stored cell on the shown map");
+        var bodyless = AreaLedMapNpcs.Bodyless(session, home, AreaLedMapNpcs.HeroTree(session), e => e == Leader, e => e == Led ? stored : null, _ => NeighborDirection.YPlus, unresolved);
+        Assert.AreEqual(new AreaBodylessFollower(Led, home, stored, NeighborDirection.YPlus), bodyless.Single(), "the one with a stored cell on the shown map");
         CollectionAssert.AreEqual(new[] { Ghost }, unresolved, "one the map lists no row for stays behind and is named");
-        Assert.AreEqual(0, AreaLedMapNpcs.Bodyless(session, home, [Leader, Led], e => true, _ => stored).Count, "a follower the group holds is carried by its own edits");
+        Assert.AreEqual(0, AreaLedMapNpcs.Bodyless(session, home, [Leader, Led], e => true, _ => stored, _ => null).Count, "a follower the group holds is carried by its own edits");
 
         // The move list names it before its leader, as the original's walk does.
         var list = session.QueryTransferMoveList(new() { FollowersOf = leader => session.QueryFollowers(leader).Where(follower => follower != Ghost).ToArray() });
         CollectionAssert.AreEqual(new[] { Led, Leader }, list.Travelling.ToArray());
-        var arrive = AreaCompanionGroup.Arrive(bodyless[0], home, cave, At(2), NeighborDirection.YPlus);
+        var arrive = AreaCompanionGroup.Arrive(bodyless[0], home, cave, At(2));
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, new ActorPlacement(cave, At(2), NeighborDirection.XPlus), arrive, list).Disposition);
         Assert.AreEqual(new AreaCompanionWhere(cave, (At(2), NeighborDirection.YPlus), null), AreaCompanionPlacement.Where(session, home, Led), "it stands on the destination");
         Assert.AreEqual(stored, AreaCompanionPlacement.HomeCell(session, home, Led), "its home map keeps the stored cell");
@@ -1207,15 +1235,15 @@ public sealed class AreaCompanionTests
         CollectionAssert.AreEqual(new[] { Led }, AreaVisitors.Here(session, cave, [], null).Select(v => v.Entity).ToArray(), "it is a visitor of the destination");
 
         // On the destination it resolves by its away change, and a return goes home and clears the record.
-        var back = AreaLedMapNpcs.Bodyless(session, cave, [Led], _ => false, _ => null).Single();
-        Assert.AreEqual(new AreaBodylessFollower(Led, home, stored), back);
-        Assert.AreEqual(0, AreaLedMapNpcs.Bodyless(session, home, [Led], _ => false, _ => stored).Count, "seen from its home map while away it has no placement to carry from there");
-        Assert.AreEqual(0, AreaLedMapNpcs.Bodyless(session, new(3), [Led], _ => false, _ => null).Count, "a visitor standing on another map is not carried from a third one");
-        var returning = AreaCompanionGroup.Arrive(back, cave, home, stored, NeighborDirection.XPlus);
+        var back = AreaLedMapNpcs.Bodyless(session, cave, [Led], _ => false, _ => null, _ => null).Single();
+        Assert.AreEqual(new AreaBodylessFollower(Led, home, stored, NeighborDirection.YPlus), back, "a visitor keeps its recorded facing");
+        Assert.AreEqual(0, AreaLedMapNpcs.Bodyless(session, home, [Led], _ => false, _ => stored, _ => null).Count, "seen from its home map while away it has no placement to carry from there");
+        Assert.AreEqual(0, AreaLedMapNpcs.Bodyless(session, new(3), [Led], _ => false, _ => null, _ => null).Count, "a visitor standing on another map is not carried from a third one");
+        var returning = AreaCompanionGroup.Arrive(back, cave, home, stored);
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null, returning).Disposition);
         Assert.IsNull(EntityHomes.HomeOf(session, Led), "home again");
         Assert.IsNull(session.QueryMapChange(cave, AreaCompanionPlacement.Key(Led)), "the cave forgets it");
-        Assert.IsNull(session.QueryMapChange(home, AreaCompanionPlacement.Key(Led)), "on its stored cell facing the default the home map keeps no placement");
+        Assert.AreEqual((stored, NeighborDirection.YPlus), AreaCompanionPlacement.Where(session, home, Led).Placement!.Value, "home again it still faces as it did");
     }
 
     // ARC-WORLD-2132: the group drives a map NPC that a companion leads toward that leader's cell (the follow goal walks to any leader), not toward the hero, and holds one that waits under its leader.

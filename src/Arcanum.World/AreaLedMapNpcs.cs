@@ -25,23 +25,24 @@ public static class AreaLedMapNpcs
     /// the group or the created critters hold is left out (their own edits carry them), as is one whose home the session cannot name. <paramref name="rowCell"/> answers the stored cell of an NPC row of
     /// the shown map (null when the map lists none). An NPC at home on the shown map stands on its stored cell; one visiting from another map (its away change) has the stored cell recorded
     /// for it there, and one without a record is left behind and named in <paramref name="unresolved"/>.
+    /// ARC-RENDER-5735: <paramref name="facingOf"/> answers the way it faces on the shown map now (null: not known there, so a visitor keeps its recorded one).
     /// </summary>
     public static IReadOnlyList<AreaBodylessFollower> Bodyless(GameSessionOwner session, SessionMapId shown, IEnumerable<string> travelling, Func<string, bool> hasBody,
-        Func<string, CellCoord?> rowCell, ICollection<string>? unresolved = null)
+        Func<string, CellCoord?> rowCell, Func<string, NeighborDirection?> facingOf, ICollection<string>? unresolved = null)
     {
-        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(travelling); ArgumentNullException.ThrowIfNull(hasBody); ArgumentNullException.ThrowIfNull(rowCell);
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(travelling); ArgumentNullException.ThrowIfNull(hasBody); ArgumentNullException.ThrowIfNull(rowCell); ArgumentNullException.ThrowIfNull(facingOf);
         var found = new List<AreaBodylessFollower>();
         foreach (var entity in travelling.Distinct(StringComparer.Ordinal))
         {
             if (hasBody(entity) || SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter) continue;
-            var follower = Resolve(session, shown, entity, rowCell);
+            var follower = Resolve(session, shown, entity, rowCell, facingOf);
             if (follower is not null) found.Add(follower);
             else unresolved?.Add(entity);
         }
         return found.AsReadOnly();
     }
 
-    private static AreaBodylessFollower? Resolve(GameSessionOwner session, SessionMapId shown, string entity, Func<string, CellCoord?> rowCell)
+    private static AreaBodylessFollower? Resolve(GameSessionOwner session, SessionMapId shown, string entity, Func<string, CellCoord?> rowCell, Func<string, NeighborDirection?> facingOf)
     {
         if (EntityHomes.HomeOf(session, entity) is { } away)
         {
@@ -49,11 +50,11 @@ public static class AreaLedMapNpcs
             if (away == shown.RuntimeMap) return null;
             // It must stand on the shown map now (a visitor of a third map is not carried from here).
             if (AreaCompanionPlacement.Where(session, new(away), entity) is not { Error: null } where || where.Map != shown) return null;
-            return AreaCompanionPlacement.HomeCell(session, new(away), entity) is { } stored ? new(entity, new(away), stored) : null;
+            return AreaCompanionPlacement.HomeCell(session, new(away), entity) is { } stored ? new(entity, new(away), stored, facingOf(entity) ?? where.Placement?.Facing ?? NeighborDirection.XPlus) : null;
         }
-        return rowCell(entity) is { } cell ? new(entity, shown, cell) : null;
+        return rowCell(entity) is { } cell ? new(entity, shown, cell, facingOf(entity) ?? NeighborDirection.XPlus) : null;
     }
 }
 
-/// <summary>ARC-WORLD-2161: a follower of the hero's change of place with no body in the shown group: its entity, the map whose data lists it and the stored cell it has there.</summary>
-public sealed record AreaBodylessFollower(string Entity, SessionMapId Home, CellCoord HomeWorld);
+/// <summary>ARC-WORLD-2161: a follower of the hero's change of place with no body in the shown group: its entity, the map whose data lists it, the stored cell it has there and the way it faces as it leaves.</summary>
+public sealed record AreaBodylessFollower(string Entity, SessionMapId Home, CellCoord HomeWorld, NeighborDirection Facing);
