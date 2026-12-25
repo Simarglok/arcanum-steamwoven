@@ -258,7 +258,7 @@ class PartTests(unittest.TestCase):
                     else:
                         self.assertGreater(seen[0], 60, (ring.name, name))
                         self.assertLess(seen[2], 30, (ring.name, name))
-                self.assertEqual(at(ring, layer, wedge.axis, 2.0)[3], 0)         # the dome away from the cut is untouched
+                self.assertEqual(at(ring, layer, wedge.axis, 1.0)[3], 0)         # the dome away from the cut is untouched
                 for state in ("idle", "hover", "pressed"):
                     face = rk.wedge_face(root, ring, frame, state)
                     dx, dy = rk.symbol_shift(ring)
