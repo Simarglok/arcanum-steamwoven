@@ -32,16 +32,33 @@ class TopStripOwnerTests(unittest.TestCase):
                 self.assertNotEqual(0, code, part)
                 self.assertIn("top_strip_build.py alone", err.getvalue(), part)
 
+    def test_fit_refuses_every_small_part_of_the_strip(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            for part in sorted(fit.TOP_STRIP_SMALL):
+                with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()):
+                    code = fit.main(["fit", part, "--source", str(Path(folder) / "none.png"), "--size", "10x10", "--local-root", folder, "--replace"])
+                self.assertNotEqual(0, code, part)
+                self.assertIn("top_strip_parts.py alone", err.getvalue(), part)
+
+    def test_fit_refuses_every_bottom_strip_part_that_has_one_writer(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            for part, tool in fit.BOTTOM_STRIP_PARTS.items():
+                with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()):
+                    code = fit.main(["fit", part, "--source", str(Path(folder) / "none.png"), "--size", "10x10", "--local-root", folder, "--replace"])
+                self.assertNotEqual(0, code, part)
+                self.assertIn(f"{tool}.py alone", err.getvalue(), part)
+
     def test_the_fit_command_passes_the_iron_ends_by(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             work = Path(folder) / "work" / "B-HARDWARE"
             work.mkdir(parents=True)
             ends = {f"hardware.hud_plate_{side}": {"size": [948, 150]} for side in ("left", "right")}
+            ends |= {part: {"size": [30, 30]} for part in fit.TOP_STRIP_SMALL if part.startswith("hardware.")}
             (work / "placements.json").write_text(json.dumps(ends), encoding="utf-8")
             with mock.patch.object(hb.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(0, hb.cmd_fit(argparse.Namespace(local_root=Path(folder), only=None)))
             run.assert_not_called()
-            self.assertEqual(2, out.getvalue().count("passed by"))
+            self.assertEqual(7, out.getvalue().count("passed by"))
 
 
 class HardwareBuildTests(unittest.TestCase):

@@ -541,12 +541,31 @@ SQUARE_HUD_STATES = {f"state.{b.on_name}": b for b in button_kit.BUTTONS}
 GAUGE_PARTS = frozenset(gauge_kit.coverage())
 POPUP_PARTS = frozenset(popup_kit.coverage())    # ARC-UI-3278 (B-HARDWARE slice 4): the pop-up panel bases and frames
 TOP_STRIP_PARTS = fit.TOP_STRIP_PARTS
+CLOCK_SKY_NOTE = "a cut of one Victorian fresco, day | night | day without a visible join, clock_fresco.py (ARC-UI-5921): the owner's day picture B2, the night and both joins one Codex picture, moons on the original's places"
+BOTTOM_STRIP_NOTES = {
+    "board.intbotom": "wood, bevels, slot wells and shadows of art 184 by rule (bottom_strip_build.py, ARC-UI-5836), no Codex; strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927",
+    "hardware.hud_slot": "the thin brass frame of one hotkey slot (ten of them), by rule from the original (bottom_strip_build.py, ARC-UI-5836); a layer over the strip art (drawn once); open size",
+    "hardware.hud_dial": "the gear / dial housing at the left end of the slot panel; a layer over the strip art (drawn once); the part of ARC-UI-2481 without the piece of the old slot frame in it (bottom_strip_build.py, ARC-UI-5836); open size",
+    "hardware.hud_wires": "the wired gap between the fifth and the sixth slot; a layer over the strip art (drawn once); the part of ARC-UI-2481 without the old slot frames at its sides (bottom_strip_build.py, ARC-UI-5836); open size",
+    "hardware.hud_cylinder": "the glass cylinder housing with clamps beside the message window (left); a layer over the strip art (drawn once); the part of ARC-UI-2481 without the wood round it (bottom_strip_build.py, ARC-UI-5836); open size",
+    "hardware.hud_cylinder_r": "the glass cylinder housing with clamps beside the message window (right); a layer over the strip art (mirror of hud_cylinder); the part of ARC-UI-2481 without the wood round it (bottom_strip_build.py, ARC-UI-5836); open size",
+    "hardware.hud_vial": "the health column's housing with its nozzles and its glass; a layer over the strip art (drawn once); one Codex picture relit to the original's light, the glass the original's own (column_kit.py, ARC-UI-5836); open size",
+    "hardware.hud_vial_r": "the fatigue column's housing: the same column, not mirrored, with nozzles of its own (one left, two right); a layer over the strip art (drawn once); column_kit.py, ARC-UI-5836; open size",
+}
 TOP_ROUND_NOTES = {
     "plate.lilgrnbut": "the ball of the Fate Points and Sleep buttons: a dome with no rim of its own about the canvas middle, the original's own light enlarged (top_round_build.py, ARC-UI-5869), no Codex",
     "plate.lilgrnbut_pressed": "the ball pressed: the pressed frame's dome and the ring's inner side with the light it takes, a whole disc about the canvas middle (top_round_build.py, ARC-UI-5869); 84 x 84, size open",
     "hardware.hud_top_ring": "the brass ring of the top strip's round sockets (two of them), round about the canvas middle, lit as the original's (top_round_build.py, ARC-UI-5869); a layer over the strip art; open size",
 }
 TOP_STRIP_NOTE = "a cut of the one plane top_strip_build.py makes from art 185 with 188 to 192 and 628 to 632 (ARC-UI-3189): the original's figure, light and shadow enlarged, no Codex"
+TOP_STRIP_BUTTON_NOTE = "a window button of the top strip by top_strip_parts.py (ARC-UI-5835): plate, engraved symbol and states drawn from the original's own frames, no Codex"
+TOP_STRIP_SMALL_NOTES = {
+    "hardware.hud_top_slot": "EMPTY since ARC-UI-5835: the four frames are part of hardware.hud_plate_left at the original's places, because the viewer lays this shared layer up to one unit off; top_strip_parts.py",
+    "hardware.hud_top_infinity": "the infinity sign and the counter's frame and roller, from the original's lines and colours; top_strip_parts.py (ARC-UI-5835)",
+    "hardware.hud_top_clock": "the day window's frame, two units thick, dark at the top and the left, with its two pointers and the stud at its corner; top_strip_parts.py (ARC-UI-5835)",
+    "hardware.hud_top_hourglass": "the hourglass: the round glass and sand of the old HD pack's drawing (owner 2026-12-25) at the original's place and tones, brass caps by rule; top_strip_parts.py (ARC-UI-5835)",
+    "hardware.hud_top_rivet": "a dome lit from the upper left, the mean of the original's four; also the menu screens' rivet; top_strip_parts.py (ARC-UI-5835)",
+}
 HARDWARE_RULE_PARTS = frozenset(p.ident for p in hardware_kit.PARTS if p.art)  # the parts made from census arts (the whole lens rings are new parts)
 # ARC-UI-2928 (BD-A): the eight window backgrounds and covers of the inventory family; family_backdrop.PIECES holds their places (that module needs numpy, so the ids are repeated here and a test pins them)
 FAMILY_BACKDROPS = frozenset({"backdrop.pdoll", "backdrop.loot", "backdrop.barter", "backdrop.barter_follower", "backdrop.inventor", "backdrop.barter_pd", "backdrop.loot_pd", "backdrop.pd_cover4inven"})
@@ -766,8 +785,17 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if part["id"] in TOP_STRIP_PARTS:
             part["status"], part["provenance"] = "master", f"rule:top_strip_build:{part['id']}"
             part["note"] = TOP_STRIP_NOTE
+        if part["id"] in fit.CLOCK_SKY:  # ARC-UI-5921: the clock window's sky, one picture
+            part["provenance"], part["note"] = f"rule:clock_fresco:{part['id']}", CLOCK_SKY_NOTE
+        if part["id"] in BOTTOM_STRIP_NOTES:  # ARC-UI-5836: the bottom strip's likewise
+            part["status"], part["provenance"] = "master", f"rule:{fit.BOTTOM_STRIP_PARTS[part['id']]}:{part['id']}"
+            part["note"] = BOTTOM_STRIP_NOTES[part["id"]]
         if part["id"] in TOP_ROUND_NOTES:
             part["status"], part["provenance"], part["note"] = "master", f"rule:top_round_build:{part['id']}", TOP_ROUND_NOTES[part["id"]]
+    for part in parts:  # ARC-UI-5835: the strip's small parts, one writer
+        if part["id"] in fit.TOP_STRIP_SMALL:
+            part["status"], part["provenance"] = "master", f"rule:top_strip_parts:{part['id']}"
+            part["note"] = TOP_STRIP_SMALL_NOTES.get(part["id"], TOP_STRIP_BUTTON_NOTE)
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))
     return {"schema": kit_check.SCHEMA,
             "windows": {w.ident: {"name": w.name, "anchor": classes[w.ident]} for w in windows},
