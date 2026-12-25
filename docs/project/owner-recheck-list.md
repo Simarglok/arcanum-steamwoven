@@ -2166,3 +2166,14 @@ A light item a companion wears lights the ground around it on every map, not onl
 | 1 | Take Virgil into the cave at the Crash Site, open his inventory there and give him a lamp or another light item he can wear, then close the window. | Once he wears it, the ground around him is lit, and the light goes with him as he walks. | open |
 | 2 | Leave the cave and enter it again. | He is still lit on both maps. | open |
 | 3 | Take the light item back. | The light around him goes out. | open |
+
+## ARC-WORLD-5730 — the pocket of a companion in a cave (2026-12-25)
+
+A companion can be robbed on every map, not only on the map it comes from (issue #5730). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site, choose Pick Pocket on the skill bar and click him. | The steal window opens with his portrait and his own things. | open |
+| 2 | Drag one of his things to your side, try again if it fails. | On a success the thing is yours and is gone from him. He stays with you, also when he notices the attempt. | open |
+| 3 | Drag one of your things to his side. | On a success he has it: his inventory shows it in the cave and after you leave the cave. | open |
+| 4 | Save, load and look at both inventories. | Each thing is in one place only, as before the save. | open |
