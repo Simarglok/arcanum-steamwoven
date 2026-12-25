@@ -21,10 +21,11 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage as ndi
 
-from tools.steamwoven_ui import bake, button_kit, centring_check, disc_kit, pngio, round_kit, tab_render_check
+from tools.steamwoven_ui import bake, button_kit, centring_check, disc_kit, pngio, round_kit, strip_details, tab_render_check
 
 FULL_STEP = "x1"
 BOUND_UNITS = 0.01
+SIGN_LIMIT = 0.45                                     # units, ARC-UI-5889: the four signs of the bottom strip are drawn outlines under their own light, so their reading on the original's cells is looser (0.23 to 0.39 as built)
 FINE = 4                 # `finer`
 ERROR_LIMIT = 6.0        # mean absolute difference, 0 to 255: the rule's symbols read 1.7 to 3.4 against their frames
 REACH = 0.6              # units: how far a shift is looked for; a minimum on the border is an error
@@ -111,6 +112,8 @@ def rule_layer(frames: Path, symbol: Symbol) -> np.ndarray:
     if symbol.kind == "square":
         template = button_kit.plate_template([button_kit.read_frame(frames, b.folder, 0) for b in button_kit.BUTTONS])
         return array(button_kit.render_part(button_kit.read_frame(frames, symbol.folder, 0), template, name.endswith("_lit"), False, "crisp", halo=True))     # a lit symbol has its glow (`button_kit.button_layers`)
+    if name in strip_details.SIGNS:                   # ARC-UI-5889: the bottom strip's four signs are drawn outlines, at a place of their own on the dome (`strip_details.SIGN_SHIFT`)
+        return strip_details.sign_layer(frames.parents[1], name, 0) * (1, 1, 1, 255)
     if symbol.kind == "round":
         return array(round_kit.round_parts(frames, None, {name})[symbol.glyph])
     return array(disc_kit.family_parts(frames, disc_kit.family(symbol.kind), None, {name})[symbol.glyph])
@@ -216,7 +219,7 @@ def paint(kit_root: Path, step: str, symbol: Symbol, frames: Path) -> tuple[tupl
     units = frame.shape[1], frame.shape[0]
     rule = rule_layer(frames, symbol)
     zero = symbol_shift(rule, plate, frame, own)
-    if math.hypot(*zero) > centring_check.LIMIT:
+    if math.hypot(*zero) > (SIGN_LIMIT if symbol.glyph.removeprefix("glyph.") in strip_details.SIGNS else centring_check.LIMIT):
         raise SymbolError(f"the kit's rule itself puts the symbol ({zero[0]:+.3f}, {zero[1]:+.3f}) units off the original's")
     painted, baked = layer_shift(rule, full, units[0]), layer_shift(reduced(kit_root / FULL_STEP / f"{symbol.glyph}.png", step), at_step, units[0])
     return (painted[0] + baked[0], painted[1] + baked[1]), centre, units
