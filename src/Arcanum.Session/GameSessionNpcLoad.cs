@@ -138,6 +138,24 @@ public sealed partial class GameSessionOwner
 
     private static bool Weighs(CarriedItem item) => item.Type != CarryRules.GoldType && (item.Weight != 0 || item.MagicWeight != 0);
 
-    // The map an NPC's timer belongs to: the one it walks on, the hero's for a companion that came along, else the map that lists it.
-    private SessionMapId NpcTimerMap(string npc, SessionMapId listed) => _party.Order.Contains(npc) ? _actor.Map : listed;
+    // The map an NPC's timer belongs to: the one it stands on, the hero's for a companion that came along, else (one that waits, ARC-COMBAT-5710) the one its records place it on, else the map that lists it.
+    private SessionMapId NpcTimerMap(string npc, SessionMapId listed) => _party.Order.Contains(npc) ? _actor.Map : RecordedNpcMap(_maps, npc) ?? listed;
+
+    // The map the records place an NPC on: its away record's (npc.map), else the one its companion cell is recorded on; null for one that stands where its map data puts it.
+    private static SessionMapId? RecordedNpcMap(SessionMapChanges maps, string npc)
+    {
+        foreach (var (_, away) in maps.RecordsOf(npc, AwayMapProperty))
+            if (away is >= 1 and <= int.MaxValue) return new((int)away);
+        return maps.RecordMap(MapChangeKey.ForEntity(npc, CompanionCellProperty));
+    }
+
+    // ARC-COMBAT-5710: a build before it set a waiting follower's encumbrance timer on the hero's map, and the drain there left its recovery timer beside it. A load puts the life timers of a waiting follower on the map the records
+    // place it on, and those of one that follows again on the hero's map when the records place it there. Deadlines and values stay; a follower no record places keeps its timers as saved.
+    private static SessionPendingEvent OnFollowersMap(SessionPendingEvent pending, PartyDomain party, SessionMapChanges maps, int actorMap)
+    {
+        if (!NpcKinds.Contains(pending.Kind) || pending.Entities.IsDefault || pending.Entities.Length != 1 || pending.Entities[0] is not { Map: >= 1 } at || !SessionValidation.Entity(at.Code)) return pending;
+        var standing = party.Get(at.Code).Standing;
+        if (standing == CompanionStanding.Free || RecordedNpcMap(maps, at.Code) is not { } stands || stands.RuntimeMap == at.Map || standing == CompanionStanding.Following && stands.RuntimeMap != actorMap) return pending;
+        return pending with { Entities = [at with { Map = stands.RuntimeMap }] };
+    }
 }

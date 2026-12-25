@@ -86,13 +86,16 @@ public sealed partial class GameSessionOwner
         if (Resolve(target, out var record, out var lifeFacts, out _) != GameSessionFailure.None) return GameEventHandlerOutcome.Refused;
         var status = LifeRules.Evaluate(record.State, lifeFacts!);
         if (status.IsDead) return GameEventHandlerOutcome.Completed;
+        // ARC-COMBAT-5710: a waiting follower's timer an older save left on another map (no record placed the follower at the load) goes on, with what the drain sets, on the map it waits on, unless its other timers still lie elsewhere.
+        var stands = map;
+        if (_party.Get(at.Code).Standing == CompanionStanding.Waiting && NpcTimerMap(at.Code, NpcCarryMap(map, at.Code)) is var waits && StrayMaps(at.Code, waits.RuntimeMap).Length == 0) stands = waits;
         var scheduledAt = firing.Event.Payload.Values[0];
         var steps = scheduledAt <= firing.NowMs ? LifeRules.FatigueRecoverySteps(scheduledAt, firing.NowMs) : 1;
         var drain = CarryRules.Drain(status.Fatigue, steps);
         if (drain > 0)
         {
             var result = Life(Version, target, true, (state, _, _) => new LifeOutcome(state,
-                state with { FatigueDamage = (int)Math.Min((long)state.FatigueDamage + drain, LifeLimits.MaxDamage) }, LifeEvents.None, 0, DeathAnimation.None), eventMap: at.Map);
+                state with { FatigueDamage = (int)Math.Min((long)state.FatigueDamage + drain, LifeLimits.MaxDamage) }, LifeEvents.None, 0, DeathAnimation.None), eventMap: stands.RuntimeMap);
             _passFirings?.Add(new(firing.Event, result));
         }
         // The level now: the NPC's list in the seed against the carry weight its stored strength (its saved sheet's when it has one) gives. A chain that ends for want of that reading is reported (ARC-MAGIC-1651), one that ends below level 4 is the rule.
@@ -108,7 +111,7 @@ public sealed partial class GameSessionOwner
                 if (QueryNpcCarry(NpcCarryMap(map, at.Code), target, stats, stats[0]) is { } carry)
                 {
                     if (CarryRules.DrainIntervalMs(carry.Level) is not { } delay) return GameEventHandlerOutcome.Completed;
-                    ScheduleNpcEncumbranceDrain(target, map, delay);
+                    ScheduleNpcEncumbranceDrain(target, stands, delay);
                     if (IsPending(SessionEventKinds.NpcEncumbrance, at.Code)) return GameEventHandlerOutcome.Completed;
                     reason = SessionNpcEncumbranceEndReason.NotScheduled;
                 }

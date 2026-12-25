@@ -1,8 +1,10 @@
 using System.Text;
+using System.Text.Json.Nodes;
 using Arcanum.Data.Characters;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Events;
+using Arcanum.Simulation.Party;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using GuardWorld = Arcanum.Session.Tests.NpcWieldItemScriptTests.World;
 using static Arcanum.Session.Tests.SessionFixtures;
@@ -34,12 +36,17 @@ public sealed class FollowerEncumbranceTests
     private static (GameSessionOwner Owner, GuardWorld World) Loaded(int weight, int entries, SessionMapId? map = null, bool rule = true)
     {
         var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf(), Experience = ExperienceStateTests.Rules(), AutoLevel = Rules() }).Owner!;
-        var load = new SessionSeedItem("load", InventoryStateTests.Facts(SessionItemType.Generic, 3800) with { Weight = weight }, null);
-        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(map ?? Exterior, new SessionMapInventorySeed([new(Guard, SessionHolderKind.Npc, false, false, [], ["load"])], [load])).Failure);
+        Attach(owner, map ?? Exterior, weight);
         var world = new GuardWorld();
         if (entries > 0) Assert.AreEqual(GameSessionDisposition.Changed, owner.AddNpcEffect(owner.Version, world.Target, Slow, EffectCause.Item, entries).Disposition);
         if (rule) owner.AttachEncumbranceEffect(Slow);
         return (owner, world);
+    }
+
+    private static void Attach(GameSessionOwner owner, SessionMapId map, int weight)
+    {
+        var load = new SessionSeedItem("load", InventoryStateTests.Facts(SessionItemType.Generic, 3800) with { Weight = weight }, null);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(map, new SessionMapInventorySeed([new(Guard, SessionHolderKind.Npc, false, false, [], ["load"])], [load])).Failure);
     }
 
     private static int Entries(GameSessionOwner owner, GuardWorld world) => owner.QueryNpcEffects(world.Target)!.Count(158);
@@ -134,6 +141,7 @@ public sealed class FollowerEncumbranceTests
         // Its list stays on its home map's seed; its timer belongs to the map it walks on, and goes on there by the same list.
         var (owner, world) = Loaded(3700, 8, Home);
         using var _ = owner;
+        Join(owner);
         Assert.AreEqual(GameSessionFailure.None, Level(owner, world, 61).EncumbranceFailure);
         Assert.AreEqual(5, Entries(owner, world));
         Assert.AreEqual(Exterior.RuntimeMap, Timers(owner).Single().Payload.Entities[0].Map);
@@ -141,6 +149,123 @@ public sealed class FollowerEncumbranceTests
         var pass = owner.ProcessEvents(new StatsWorld(world));
         Assert.AreEqual((GameSessionFailure.None, 0), (pass.Failure, pass.NpcEncumbranceEnds.Count));
         Assert.AreEqual(1, Timers(owner).Length, "level 5 of its home list schedules the next");
+    }
+
+    private static void Join(GameSessionOwner owner) =>
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.JoinParty(owner.Version, Guard, PartyStateTests.Facts(), false).Disposition);
+
+    // The guard, listed on its home map, waits on the exterior map and the hero goes on to a third one.
+    private static readonly SessionMapId Third = new(81);
+
+    private static (GameSessionOwner Owner, GuardWorld World) WaitingAway(bool timer, bool home = false)
+    {
+        var (owner, world) = Loaded(3700, 8, home ? Exterior : Home);
+        Join(owner);
+        // Where the host records a companion that stands away from home: the map on the home map's record, the cell on the map it stands on.
+        if (!home) Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, null,
+            [new(Home, MapChangeKey.ForEntity(Guard, "npc.map"), Exterior.RuntimeMap), new(Exterior, MapChangeKey.ForEntity(Guard, "npc.cell"), 8)]).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, Guard, timer ? new(1, PersuasionTraining.None, 8, false) : null).Disposition);
+        Go(owner, Third);
+        return (owner, world);
+    }
+
+    private static void Go(GameSessionOwner owner, SessionMapId map) =>
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, owner.QueryActor() with { Map = map }, []).Disposition);
+
+    private static int[] TimerMaps(GameSessionOwner owner) => [.. Timers(owner).Select(e => e.Payload.Entities[0].Map)];
+
+    [TestMethod]
+    [DataRow(true, false, DisplayName = "away from home, with its wait timer")]
+    [DataRow(false, false, DisplayName = "away from home, without a wait timer")]
+    [DataRow(true, true, DisplayName = "on its home map, with its wait timer")]
+    [DataRow(false, true, DisplayName = "on its home map, without a wait timer")]
+    public void A_waiting_followers_fatigue_timer_lies_on_the_map_it_waits_on(bool timer, bool home)
+    {
+        var (owner, world) = WaitingAway(timer, home);
+        using var _ = owner;
+        Assert.AreEqual(timer ? 1 : 0, owner.QueryEvents().Count(e => e.Kind == SessionEventKinds.PartyWait));
+        Assert.AreEqual(GameSessionFailure.None, Level(owner, world, 61).EncumbranceFailure);
+        Assert.AreEqual(5, Entries(owner, world));
+        var drain = Timers(owner).Single();
+        Assert.AreEqual((Exterior.RuntimeMap, 60_000L), (drain.Payload.Entities[0].Map, drain.DeadlineMs - drain.Payload.Values[0]));
+
+        // Parked while the hero is elsewhere; on the map it drains once and is set again there.
+        owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, 60_000, ClockAdvanceReason.OrdinaryAdvance);
+        Assert.AreEqual(0, owner.ProcessEvents(new StatsWorld(world)).Life.Count);
+        Go(owner, Exterior);
+        Assert.AreEqual(1, owner.ProcessEvents(new StatsWorld(world)).Life.Count);
+        CollectionAssert.AreEqual(new[] { Exterior.RuntimeMap }, TimerMaps(owner));
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())), RestoreOptions() with { AutoLevel = Rules(), Experience = ExperienceStateTests.Rules() });
+        CollectionAssert.AreEqual(new[] { Exterior.RuntimeMap }, TimerMaps(restored));
+    }
+
+    // A save of an older build: the follower's drain timer lies on the map the hero was on when it levelled.
+    private static GameSessionOwner OldSave(GameSessionOwner owner)
+    {
+        var root = JsonNode.Parse(GameSessionSnapshotCodec.Encode(owner.Capture()))!;
+        foreach (var timer in root["events"]!["pending"]!.AsArray())
+            if ((string)timer!["kind"]! is SessionEventKinds.NpcEncumbrance or SessionEventKinds.NpcFatigue) timer["entities"]![0]!["map"] = Third.RuntimeMap;
+        return Restore(Decode(root.ToJsonString()), RestoreOptions() with { AutoLevel = Rules(), Experience = ExperienceStateTests.Rules() });
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void A_timer_an_older_save_left_on_the_heros_map_moves_to_the_follower(bool timer)
+    {
+        var (owner, world) = WaitingAway(timer);
+        using var _ = owner;
+        Level(owner, world, 61);
+        using var restored = OldSave(owner);
+        CollectionAssert.AreEqual(new[] { Exterior.RuntimeMap }, TimerMaps(restored));
+        Attach(restored, Home, 3700);
+        restored.AdvanceGameTime(restored.QueryClockSnapshot().Token, 60_000, ClockAdvanceReason.OrdinaryAdvance);
+        Assert.AreEqual(0, restored.ProcessEvents(new StatsWorld(world)).Life.Count, "nothing drains on the hero's map");
+        Go(restored, Exterior);
+        Assert.AreEqual(1, restored.ProcessEvents(new StatsWorld(world)).Life.Count);
+        Assert.AreEqual(1, Timers(restored).Length);
+    }
+
+    [TestMethod]
+    public void The_recovery_timer_the_drain_left_beside_it_moves_too()
+    {
+        var (owner, world) = WaitingAway(false);
+        using var _ = owner;
+        Level(owner, world, 61);
+        Go(owner, Exterior);
+        owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, 60_000, ClockAdvanceReason.OrdinaryAdvance);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ProcessEvents(new StatsWorld(world)).Life.Single().Life.Disposition);
+        Go(owner, Third);
+        using var restored = OldSave(owner);
+        CollectionAssert.AreEqual(new[] { Exterior.RuntimeMap, Exterior.RuntimeMap },
+            restored.QueryEvents().Where(e => e.Kind is SessionEventKinds.NpcEncumbrance or SessionEventKinds.NpcFatigue).Select(e => e.Payload.Entities[0].Map).ToArray());
+    }
+
+    [TestMethod]
+    public void A_follower_that_walks_with_the_hero_again_has_its_old_timer_with_it()
+    {
+        var (owner, world) = WaitingAway(false);
+        using var _ = owner;
+        Level(owner, world, 61);
+        Go(owner, Exterior);
+        Join(owner);
+        using var restored = OldSave(owner);
+        CollectionAssert.AreEqual(new[] { Exterior.RuntimeMap }, TimerMaps(restored));
+    }
+
+    [TestMethod]
+    public void An_old_timer_whose_follower_no_record_places_drains_once_and_goes_on_where_it_waits()
+    {
+        // It waits on its home map on its data's cell: the save names no map for it, the attached list does.
+        var (owner, world) = WaitingAway(false, home: true);
+        using var _ = owner;
+        Level(owner, world, 61);
+        using var restored = OldSave(owner);
+        CollectionAssert.AreEqual(new[] { Third.RuntimeMap }, TimerMaps(restored));
+        Attach(restored, Exterior, 3700);
+        restored.AdvanceGameTime(restored.QueryClockSnapshot().Token, 60_000, ClockAdvanceReason.OrdinaryAdvance);
+        Assert.AreEqual(1, restored.ProcessEvents(new StatsWorld(world)).Life.Count);
+        CollectionAssert.AreEqual(new[] { Exterior.RuntimeMap }, TimerMaps(restored));
     }
 
     private sealed class StatsWorld(GuardWorld world) : ISessionNpcStatsWorld

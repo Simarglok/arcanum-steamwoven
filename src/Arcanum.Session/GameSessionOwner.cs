@@ -3157,8 +3157,9 @@ public sealed partial class GameSessionOwner : IDisposable
         var maps = new Dictionary<string, int>(StringComparer.Ordinal);
         var decaying = new HashSet<string>(StringComparer.Ordinal);
         var restocking = new HashSet<GameEventEntity>();
-        foreach (var pending in saved.Pending)
+        foreach (var read in saved.Pending)
         {
+            var pending = read is null ? null : OnFollowersMap(read, party, mapChanges, actorMap);
             if (pending is null || !registry.TryGet(pending.Kind, out var kind) || pending.Entities.IsDefault || pending.Values.IsDefault ||
                 pending.Values.Length != kind.ValueCount) return GameSessionFailure.InvalidEvents;
             if (pending.Kind == SessionEventKinds.ScriptCall)
