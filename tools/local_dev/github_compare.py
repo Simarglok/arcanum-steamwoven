@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ARC-DEV-5845: the .NET tests of the GitHub pilot beside the runs on the owner's Mac, for the last N tested commits.
+"""ARC-DEV-5845: the .NET tests on GitHub beside the runs on the owner's Mac, for the last N tested commits.
 
     python3 -B tools/local_dev/github_compare.py [N]    (default 10)
 
@@ -9,7 +9,7 @@ every call copies the results it finds into `github-tests.jsonl` in the queue fo
 seen. A Mac run belongs to the files (the git tree) that HEAD of its checkout had when it started, so a merge commit on main finds the run
 of the same files on its branch; a `viewer-tests` run carries its own tree. Edits not committed at a root run's start are not seen.
 
-The pilot counts for no merge: docs/workflow/toolchain.md#tests-on-github-pilot-arc-dev-5845.
+It only shows; what counts for a merge is read by github_tests.py (docs/workflow/toolchain.md#tests-on-github-arc-dev-5855).
 """
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ def mac_runs(history: Iterable[dict[str, Any]], logs: Path, stages: Iterable[dic
              tree_of: Callable[[str, float], str | None] = head_tree) -> list[dict[str, Any]]:
     """The finished root and viewer-tests runs whose log is still there and that `known` does not hold."""
     paths = {int(match[1]): path for path in logs.glob("run-*-dotnet.log") if (match := LOG_NAME.match(path.name))}
-    own_tree = {entry.get("seq"): entry.get("tree") for entry in stages if entry.get("step") == viewer_tests.STEP}
+    own_tree = {entry.get("seq"): entry.get("tree") for entry in stages if entry.get("step") in (viewer_tests.STEP, "root-tests")}
     found = []
     for run in history:
         seq = run.get("seq")
@@ -103,7 +103,7 @@ def mac_runs(history: Iterable[dict[str, Any]], logs: Path, stages: Iterable[dic
         viewer = run.get("label") == viewer_tests.STEP
         if not viewer and sum(project in result for project in projects) * 2 <= len(projects):
             continue  # a build, or a test run of a few projects
-        tree = own_tree.get(seq) if viewer else tree_of(run["cwd"], run["startedAt"])
+        tree = own_tree.get(seq) or None if viewer or seq in own_tree else tree_of(run["cwd"], run["startedAt"])
         if tree:
             found.append({"seq": seq, "what": "viewer" if viewer else "root", "tree": tree, "counts": result, "exit": run.get("exit"),
                           "waited": run["startedAt"] - run["enqueuedAt"], "ran": run["endedAt"] - run["startedAt"]})
@@ -178,7 +178,7 @@ def tree_of_commit(sha: str, run: Call = call) -> str | None:
 
 
 def main(argv: Sequence[str]) -> int:
-    parser = argparse.ArgumentParser(description="The .NET tests on GitHub beside the Mac's (ARC-DEV-5845; counts for no merge).")
+    parser = argparse.ArgumentParser(description="The .NET tests on GitHub beside the Mac's (ARC-DEV-5845).")
     parser.add_argument("count", nargs="?", type=int, default=10, help="how many tested commits (default 10)")
     count = max(1, parser.parse_args(argv).count)
     queue, projects = run_queue.folder(), solution_projects()
@@ -204,7 +204,6 @@ def main(argv: Sequence[str]) -> int:
         with journal.open("a", encoding="utf-8") as stream:
             stream.writelines(json.dumps(entry, sort_keys=True) + "\n" for entry in new)
     print("\n".join(lines) or "no run of the workflow yet")
-    print("A pilot: these results count for no merge.")
     return 0
 
 
