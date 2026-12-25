@@ -1942,8 +1942,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (_session.QueryGoals().RunRunningGoal(npc, GoalType.RunToTile) is not { } running) return false;
         if (!StartGatePasses(new GoalStartRequest(npc, GoalStarters.Run, frame, flags))) { Trace(npc).Perform = "BackOffRun gate refused"; return true; }
         var retarget = _session.RetargetGoal(running.Handle, destination);
-        // The found run is marked running whether or not the destination changed (0x433C80 sets flag 0x40 on it before the same-tile test).
-        if (retarget.Failure == SessionGoalFailure.None) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Running);
+        // The found run is marked running whether or not the destination changed (0x433C80 sets flag 0x40 on it before the same-tile test). ARC-COMBAT-5726: its load test is dead code; Steamwoven tests the load.
+        if (retarget.Failure == SessionGoalFailure.None && (OverloadedRunsOn || AiExecutorRules.LoadPermitsRun(Mover(npc)))) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Running);
         Trace(npc).Perform = $"BackOffRun retarget {retarget.Outcome?.ToString() ?? retarget.Failure.ToString()}";
         return true;
     }
@@ -2252,6 +2252,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>ARC-WORLD-4635: how often <see cref="MoverDead"/> evaluated an NPC's life (tests).</summary>
     internal int LifeEvaluations { get; private set; }
 
+    public bool OverloadedRunsOn => _session.Rules.Navigation.OverloadedRunnerRunsOn;
+
     public AiMoverFacts Mover(string id)
     {
         var status = Status(id);
@@ -2260,6 +2262,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return new(Pc: id == Pc, KnockedDown: id != Pc && status is { IsDead: false, IsUnconscious: false } && ShownAnimation(id) == DyingAnimationRules.FallDown,
             Concealed: id != Pc && ShownAnimation(id) == AiExecutorRules.ConcealedAnimation, Prowling: prowling, Fatigue: status?.Fatigue ?? 0, MaxFatigue: status?.MaxFatigue ?? 0, CannotTurn: !Active(id),
             SpreadOut: id != Pc && _session.QueryCompanion(id).SpreadOut,
+            // ARC-COMBAT-5726 (0x45F790): the session keeps the level and reads it again only when the NPC's list or stats changed. The hero's runs are the hero host's.
+            Encumbrance: id == Pc ? 0 : _session.QueryNpcEncumbranceLevel(id),
             // ARC-AI-1711 (0x42EDC0, 0x4C60C0 with skill 6): a flagged critter runs only as a prowling master; no sheet reads as untrained.
             ProwlingTraining: prowling ? NpcSkill(id, Skill.Prowling)?.Training ?? SkillTraining.None : SkillTraining.None);
     }

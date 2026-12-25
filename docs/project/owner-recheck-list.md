@@ -2210,3 +2210,14 @@ With HD on, the Fate window, the Sleep window and the yes/no box are drawn from 
 | 2 | Open the Sleep window. | The same plate and shadow; each line stands in its row. | open |
 | 3 | Press Cmd+Q and look at the question, then answer No. | The box with the brass frame throws a soft shadow; the two round buttons work as before. | open |
 | 4 | Turn HD off and open the three again. | The original's pictures, with no added shadow. | open |
+
+## ARC-COMBAT-5726 — an overloaded companion no longer runs (2026-12-25)
+
+A companion that carries 60 % or more of what it can carry now walks after you, attacks and flees at a walk, as in the original (issue #5726). It holds with both rule sets; a companion you overload while it is already running
+finishes that run with the original rules and walks at once with ours.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Load a companion past 60 % (Sogg Mead Mug 4500, Magnus 3000, Gar 3300) and run away from it. | It walks after you and falls behind; when you stop, it comes up. If you get more than about 30 tiles ahead, it appears beside you. | open |
+| 2 | Take items back until it is below 60 % and run again. | It runs after you again. | open |
+| 3 | Start a fight with the loaded companion some tiles away from the enemy. | It walks to the enemy and attacks. | open |
