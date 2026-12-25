@@ -33,9 +33,12 @@ public sealed class EvidenceLogTests
         return Path.Combine(dir.FullName, relative);
     }
 
+    /// <summary>The script with LF line ends: a Windows checkout may hold CRLF.</summary>
+    private static string SummariserSource() => File.ReadAllText(RepoFile("tools/input/evidence_summary.py")).ReplaceLineEndings("\n");
+
     private static string[] PythonList(string name)
     {
-        var text = File.ReadAllText(RepoFile("tools/input/evidence_summary.py"));
+        var text = SummariserSource();
         var match = Regex.Match(text, "^" + name + @" = \[(.*?)\]$", RegexOptions.Singleline | RegexOptions.Multiline);
         Assert.IsTrue(match.Success, name);
         return Regex.Matches(match.Groups[1].Value, "\"([a-z0-9-]+)\"").Select(m => m.Groups[1].Value).ToArray();
@@ -73,7 +76,7 @@ public sealed class EvidenceLogTests
         Assert.IsTrue(log.SetEnabled(false, 112.0, s, d));
         Assert.IsTrue(sink.Closed);
 
-        var text = File.ReadAllText(RepoFile("tools/input/evidence_summary.py"));
+        var text = SummariserSource();
         var sample = Regex.Match(text, "SAMPLE = \"\"\"(.*?)\"\"\"", RegexOptions.Singleline).Groups[1].Value
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(sink.Lines.Count).ToArray();
         var written = sink.Lines.ToArray();

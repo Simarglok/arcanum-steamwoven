@@ -47,9 +47,12 @@ public sealed class AreaWindowStepTests
         Install(Sector());
         using var stack = Stack();
         var (snapshot, plan) = Load(stack);
-        // The archive is rewritten with another template payload after the snapshot was built.
+        // The archive is rewritten with another template payload after the snapshot was built: under the open stack, except on Windows, which does not let
+        // an open archive be rewritten; there it changes between two stacks.
+        if (OperatingSystem.IsWindows()) stack.Dispose();
         File.WriteAllBytes(Path.Combine(_root, "arcanum1.dat"), Base(Sector(Record(Id(0)))));
-        var error = Assert.ThrowsExactly<AreaStepInvocationException>(() => AreaStepInspector.InspectWholeMap(snapshot, stack, plan.Map.AggregatePath, 3));
+        using var reopened = OperatingSystem.IsWindows() ? Stack() : null;
+        var error = Assert.ThrowsExactly<AreaStepInvocationException>(() => AreaStepInspector.InspectWholeMap(snapshot, reopened ?? stack, plan.Map.AggregatePath, 3));
         Assert.AreEqual((AreaStepInvocationCode.FingerprintMismatch, AreaStepInvocationStage.Terrain), (error.Code, error.Stage));
     }
 
@@ -88,20 +91,19 @@ public sealed class AreaWindowStepTests
     public void Lighting_refuses_a_template_changed_since_loading_or_missing_and_the_module_only_read()
     {
         Install(Sector());
-        using (var stack = Stack())
-        {
-            var (snapshot, _) = Load(stack);
-            File.WriteAllBytes(Path.Combine(_root, "arcanum1.dat"), Base(WithScheme(Sector(), 5)));
-            using var changed = Stack();
+        // Every stack is closed before the archive is rewritten: Windows does not let an open one change.
+        AreaSnapshot snapshot;
+        using (var stack = Stack()) (snapshot, _) = Load(stack);
+        File.WriteAllBytes(Path.Combine(_root, "arcanum1.dat"), Base(WithScheme(Sector(), 5)));
+        using (var changed = Stack())
             Assert.AreEqual(Arcanum.Data.Lighting.LightingFailure.SectorIdentityMismatch, Arcanum.Data.Lighting.AreaLightingReader.Read(changed, snapshot).Failure);
-            File.WriteAllBytes(Path.Combine(_root, "arcanum1.dat"), BaseWithout("terrain/grass/0.sec"));
-            using var missing = Stack();
+        File.WriteAllBytes(Path.Combine(_root, "arcanum1.dat"), BaseWithout("terrain/grass/0.sec"));
+        using (var missing = Stack())
             Assert.AreEqual(Arcanum.Data.Lighting.LightingFailure.MissingResource, Arcanum.Data.Lighting.AreaLightingReader.Read(missing, snapshot).Failure);
-            // The pinned profiles' module-only read generates no sector.
-            using var module = DatArchive.Open(Path.Combine(_root, "modules", "Mod.dat"));
-            Assert.AreEqual(Arcanum.Data.Lighting.LightingFailure.SectorIdentityMismatch,
-                new Arcanum.Data.Lighting.AreaLightingReader.ArchiveFiles(module).Template("terrain/grass/0.sec", out _));
-        }
+        // The pinned profiles' module-only read generates no sector.
+        using var module = DatArchive.Open(Path.Combine(_root, "modules", "Mod.dat"));
+        Assert.AreEqual(Arcanum.Data.Lighting.LightingFailure.SectorIdentityMismatch,
+            new Arcanum.Data.Lighting.AreaLightingReader.ArchiveFiles(module).Template("terrain/grass/0.sec", out _));
     }
 
     [TestMethod]
