@@ -2160,6 +2160,14 @@ The Dark Helm (prototype 8224) lowers alignment while it is worn: by 5 on the ch
 | 2 | With the Steamwoven rules, take the helmet off and look again (with the Original rules it stays lowered, the original's bug). | The number from before is back. | open |
 | 3 | Give the helmet to a companion that puts it on and open its sheet. | Its alignment is lower by 5, 10, 15 or 20 while it wears the helmet. | open |
 
+## ARC-UI-5750 — the detected alignment follows a worn helmet (2026-12-25)
+
+A hero under a spell that detects alignment sees the alignment of the character under the pointer. The number, and the picture beside the name, now count what the character wears.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Cast the spell that shows alignment, point at a companion and note the number. Give it the Dark Helm, let it put it on and point at it again. | The number is lower by 5, 10, 15 or 20 and equals the alignment on the companion's sheet. | open |
+
 ## ARC-UI-4287 — Back and Next stand in the middle of their rings (2026-12-25)
 
 With HD on, the round Back and Next buttons of the creation screens are drawn in the middle of their brass rings (issue #4287). The move is at most half a pixel of the screen, so it is hard to see.
