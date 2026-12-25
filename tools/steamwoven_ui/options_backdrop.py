@@ -11,7 +11,7 @@ The original is the measure. Every fitting stands at the original's own place, 3
   The shadows on it are the art's own, measured as the light the art leaves on the plank (`shade_of`).
 - The eight sunk fields are one and the same in the original: the light it takes from the wood (`field_shade`) is the mean of all eight, a channel at a time, and their lit lower and right edge is a line of one unit in the art's own light.
 - The iron plates, brass frames, message window, dark wood and the two lower knots come from the art enlarged by Real-ESRGAN (`realesrgan-ncnn-vulkan -s 4 -n realesrgan-x4plus`, pinned by hash),
-  corrected toward the art's tone (`toned`). The dark wood takes a fine grain from the plank, so it is not flat.
+  corrected toward the art's tone (`toned`); the frames' straight bars are smoothed along their length and four misread places of the message window are mended. The dark wood takes a fine grain from the plank, so it is not flat.
 - All brass has the kit's common surface (`brassed`): the spots and scratches of the accepted map frame's bracket and, by rule, a crisp light edge to the upper left and a dark one to the lower right; its form and tone are the art's.
 - The upper knot is too small for the enlarger. It is the lower left knot, 1.2 times smaller (`KNOT_FIT`): its relief is taken from there and laid into the light wood, then toned to the art.
 - The brass ring round the upper knot has no live part of its own; it is turned about its fitted middle, so it is round.
@@ -47,7 +47,7 @@ KNOT, KNOT_R, KNOT_DEPTH, KNOT_RIM = (129.46, 110.63), 44.4, 0.85, 0.5     # the
 KNOT_GRAIN = 0.45                                # share of the plank's grain that crosses the upper knot
 IRON = ((0, 0, 262, 39), (538, 0, 800, 39))      # the iron plates' boxes
 # places of the message window where the enlarger misreads a pixel: x0, y0, x1, y1 and the two columns whose run is carried across, all units
-MENDS = ((211.2, 491.5, 216.3, 495.4, 210.9, 216.6), (602.6, 491.5, 604.8, 494.2, 602.3, 602.3), (604.8, 491.5, 606.6, 494.2, 606.9, 606.9), (592.6, 591.8, 597.4, 593.7, 592.3, 597.7))
+MENDS = ((211.2, 491.5, 216.3, 495.4, 210.9, 216.6), (602.6, 491.5, 604.9, 494.2, 602.3, 606.9), (604.9, 491.5, 606.6, 494.2, 606.9, 606.9), (592.6, 591.8, 597.4, 593.7, 592.3, 597.7))
 KNOT_FIT = (94.5, 522.0, 1.2003)                 # the same point of the lower left knot, and its size against the upper one
 RING = (128.0, 109.83, 47.13)                    # the ring's middle and the radius of its ridge, fitted on the art
 RING_IN, RING_OUT = 45.8, 48.9
