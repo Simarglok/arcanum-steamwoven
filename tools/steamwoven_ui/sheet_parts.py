@@ -21,7 +21,7 @@ for a solid part that sits on the wood with a cast shadow instead of lettering t
   4. **Master.** The part's box (sheet units, in the HD frame's own coordinates, at 4 px per unit) is reduced by an exact area average of the premultiplied picture to the master size on the 6 px grid
      (`kit_check.snap`), written to `local/steamwoven-ui/masters/<id>.png` (ignored by git: derived from the player's own pack, SWI-PRV-1), ready for `bake.py`.
   5. **Clean edge** (ARC-UI-5847). The measured shadow layer of steps 2 and 3 held torn pieces of the HD frame's wood, so a sheet part does not keep it (`window_parts.py` does): `clean_edge` takes the dark pieces off and
-     draws one even shadow (`PART_SHADOWS`, none for the ruler), and the dial ends at its bezel's circle (`DIAL_CIRCLE`), its shadow on the window's background. Tune a sheet shadow there, not in `shadow_profile`.
+     draws one even shadow (`PART_SHADOWS`; of the ruler only its four studs cast one), and the dial ends at its bezel's circle (`DIAL_CIRCLE`), its shadow on the window's background. Tune a sheet shadow there, not in `shadow_profile`.
 
 **Sockets.** The HD frame draws the + and − sockets of the ovals and discs a fraction of a unit off the original's; those parts are cut over a slightly narrower, shifted window so that each socket lands on the original's place (`fit_window`).
 
@@ -106,12 +106,17 @@ BY_ID = {part.ident: part for part in PARTS}
 # it, so the part ends at this circle; its shadow lies on the wood of the window's background (`sheet_backdrop.SHEET_SHADOWS`).
 DIAL = "fixture.align_dial"
 # The other cuts held such pieces too: dark pixels without brass that touch the outside are taken off (`clean_edge`) and the part casts one even shadow, right and down (units: dx, dy, softness; how dark), fitted
-# against art 22 together with the wood's share of the two large frames (mean error 0.02 to 0.05 of the light, 0.06 to 0.26 without). The original's ruler casts none.
+# against art 22 together with the wood's share of the two large frames (mean error 0.02 to 0.05 of the light, 0.06 to 0.26 without). Of the ruler only
+# the four studs cast one, short and sharp (`STUDS`), as in the original.
 TORN_LUMA, TORN_CAST, TORN_DEPTH = 34.0, 20.0, 16   # a pixel darker than this, with less red over blue, at most so many px from the outside
-PART_SHADOWS: dict[str, tuple[float, float, float, float] | None] = {
-    "fixture.health_disc": (2.8, 2.3, 0.9, 0.70), "fixture.fatigue_disc": (2.8, 2.3, 0.9, 0.70), "fixture.stat_oval": (1.5, 2.5, 1.25, 0.93), "fixture.mt_ruler": None,
+PART_SHADOWS: dict[str, tuple[float, float, float, float]] = {
+    "fixture.health_disc": (2.8, 2.3, 0.9, 0.70), "fixture.fatigue_disc": (2.8, 2.3, 0.9, 0.70), "fixture.stat_oval": (1.5, 2.5, 1.25, 0.93), "fixture.mt_ruler": (1.9, 1.7, 0.4, 0.9),
     "fixture.sheet_name_box": (0.8, 3.8, 1.3, 0.24), "fixture.sheet_derived_box": (2.5, 2.95, 1.9, 0.72),
 }
+STUDS = ((28.5, 56.0), (185.0, 57.0), (28.5, 1133.0), (184.5, 1133.0))  # the ruler's studs in its master, px
+STUD_RADIUS = 11.5
+# The health disc's ring held a dark brown piece on its upper right edge, too warm for the rule above: above y (px) the part ends at the ring's own circle (centre and radius fitted to its brass edge, px).
+UPPER_ARC: dict[str, tuple[float, tuple[float, float, float]]] = {"fixture.health_disc": (40.0, (153.4, 114.87, 99.8))}
 DIAL_CIRCLE = (191.86, 190.11, 175.3)
 
 NEEDLE = "fixture.align_needle"
@@ -413,14 +418,19 @@ def build_part(frame: pngio.Image, part: SolidPart) -> pngio.Image:
     master_w, master_h = fixtures.snap(part.width), fixtures.snap(part.height)
     small = label_parts.area_resample(planes, master_w, master_h, (pad + wx0, pad + wx1, pad + wy0, pad + wy1))
     master = straight(small, master_w, master_h)
-    return cut_round(master, DIAL_CIRCLE) if part.ident == DIAL else clean_edge(master, PART_SHADOWS[part.ident])
+    if part.ident == DIAL:
+        return cut_round(master, DIAL_CIRCLE)
+    if part.ident in UPPER_ARC:
+        below, circle = UPPER_ARC[part.ident]
+        master = cut_round(master, circle, below)
+    return clean_edge(master, PART_SHADOWS[part.ident], STUDS if part.ident == "fixture.mt_ruler" else None)
 
 
-def cut_round(image: pngio.Image, circle: tuple[float, float, float]) -> pngio.Image:
-    """The picture inside the circle (px), unchanged, with a one px soft edge; clear outside."""
+def cut_round(image: pngio.Image, circle: tuple[float, float, float], below: float = math.inf) -> pngio.Image:
+    """The picture inside the circle (px), unchanged, with a one px soft edge; clear outside. From the row `below` down nothing is cut."""
     cx, cy, radius = circle
     out = pngio.Image(image.w, image.h, bytearray(image.data))
-    for y in range(image.h):
+    for y in range(min(image.h, math.ceil(below)) if below < math.inf else image.h):
         for x in range(image.w):
             cover = min(max(radius + 0.5 - math.hypot(x + 0.5 - cx, y + 0.5 - cy), 0.0), 1.0)
             if cover < 1.0:
@@ -457,15 +467,17 @@ def core_of(image: pngio.Image) -> list[list[bool]]:
     return fill_holes([[v == largest for v in row] for row in label])
 
 
-def clean_edge(image: pngio.Image, shadow: tuple[float, float, float, float] | None) -> pngio.Image:
-    """The master cut again at its core with an even soft edge, its colours unchanged, over the shadow by rule (`PART_SHADOWS`), which fades at the picture's border."""
+def clean_edge(image: pngio.Image, shadow: tuple[float, float, float, float] | None, casting: tuple[tuple[float, float], ...] | None = None) -> pngio.Image:
+    """The master cut again at its core with an even soft edge, its colours unchanged, over the shadow by rule (`PART_SHADOWS`), which fades at the picture's border. With `casting` (px) only
+    what lies within `STUD_RADIUS` of these places casts it."""
     width, height = image.w, image.h
     soft = label_parts.blur([[1.0 if v else 0.0 for v in row] for row in core_of(image)], 1.5)
     cover = [[min(max((v - 0.3) / 0.4, 0.0), 1.0) for v in row] for row in soft]
     shade = [[0.0] * width for _ in range(height)]
     if shadow is not None:
         dx, dy, sigma, dark = round(shadow[0] * 3.6), round(shadow[1] * 3.6), shadow[2] * 3.6, shadow[3]
-        cast = label_parts.blur([[cover[y - dy][x - dx] if x >= dx and y >= dy else 0.0 for x in range(width)] for y in range(height)], sigma)
+        caster = cover if casting is None else [[v if any(math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= STUD_RADIUS for cx, cy in casting) else 0.0 for x, v in enumerate(row)] for y, row in enumerate(cover)]
+        cast = label_parts.blur([[caster[y - dy][x - dx] if x >= dx and y >= dy else 0.0 for x in range(width)] for y in range(height)], sigma)
         shade = [[dark * v * min(1.0, min(x, width - 1 - x, y, height - 1 - y) / EDGE_FADE) for x, v in enumerate(row)] for y, row in enumerate(cast)]
     out = pngio.Image.blank(width, height)
     for y in range(height):
