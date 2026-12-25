@@ -136,16 +136,14 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
     }
 
     /// <summary>
-    /// Builds the group over the session as it is now (the viewer's <c>BindAreaCompanions</c>): the templates become the moving actors of <paramref name="grid"/>'s map at the PC's time, then
-    /// <paramref name="beforeHomes"/> runs (ARC-SCRIPT-4131: the lists of the dead or destroyed NPCs of another window are attached first, so the companions' windows are read last), each carried companion's list is
-    /// attached and the group's callbacks read <see cref="ICompanionBodiesLive"/>; a follower plans and steps over the live doors and opens the closed ones on its way (ARC-AI-4169). The caller adopts the
+    /// Builds the group over the session as it is now (the viewer's <c>BindAreaCompanions</c>): the templates become the moving actors of <paramref name="grid"/>'s map at the PC's time, each carried companion's list is
+    /// attached (the caller attached the lists of the fallen before, <see cref="AreaInventoryHost.AttachFallenHolders"/>, so the companions' windows are read last) and the group's callbacks read <see cref="ICompanionBodiesLive"/>; a follower plans and steps over the live doors and opens the closed ones on its way (ARC-AI-4169). The caller adopts the
     /// frames, binds its portraits and says what was skipped (<see cref="AreaCompanionGroup.Skipped"/>).
     /// </summary>
-    public AreaCompanionGroup Bind(IReadOnlyList<AreaCompanionTemplate> templates, GameSessionOwner session, AreaGridSession grid, SessionMapId map, GaitTiming? timing, Action? beforeHomes = null)
+    public AreaCompanionGroup Bind(IReadOnlyList<AreaCompanionTemplate> templates, GameSessionOwner session, AreaGridSession grid, SessionMapId map, GaitTiming? timing)
     {
         // ARC-UI-039: never the hero body's timing (the caller passes none when the hero's grid has none); ARC-WORLD-5468: each companion's own body's, the human's where that does not read.
         var group = AreaCompanionGroup.Create(templates, grid.Snapshot, grid.Chart, session, map, grid.State.Time, timing);
-        beforeHomes?.Invoke();
         foreach (var companion in group.Companions) live.AttachHome(session, companion.Entity, companion.Template.Home.RuntimeMap);
         group.Removed = live.Removed;
         var chart = grid.Chart;

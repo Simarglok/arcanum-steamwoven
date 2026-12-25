@@ -1329,7 +1329,10 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-WORLD-063: a junk pile the session made on the actor's map is looted as the container it is.
         if (_inventory.Objects.Pile(holder) is { } pile && pile.Map == _actor.Map) return LootJunkPile(pile, item, insertCheck, scripts);
         if (!_inventory.Seeds.TryGetValue(_actor.Map, out var seed)) return RejectItem(GameSessionFailure.InventoryUnavailable);
-        if (!seed.Holders.TryGetValue(holder, out var row)) return RejectItem(GameSessionFailure.UnknownHolder);
+        // ARC-WORLD-5729: the body of a companion that died here away from its home map lists on that map's seed (NpcHolderSeed), and its items keep that map as their origin.
+        var map = _actor.Map;
+        if (!seed.Holders.TryGetValue(holder, out var row) && !(NpcHolderSeed(holder, out map, out seed, out row) && QueryMapChange(map, MapChangeKey.ForEntity(holder, EntityAwayProperty)) == _actor.Map.RuntimeMap))
+            return RejectItem(GameSessionFailure.UnknownHolder);
         // ARC-WORLD-101: a container that did not spill is looted as its window shows it (0x572370 admits it in loot mode 2).
         var container = row.Kind == SessionHolderKind.Container;
         if (container ? SpillCell(_actor.Map, seed, holder) is not null : row.Kind != SessionHolderKind.Npc || !row.Dead && !KilledNpc(holder))
@@ -1339,11 +1342,11 @@ public sealed partial class GameSessionOwner : IDisposable
         if (row.ScriptPoints.Contains(SessionScriptPoint.Use)) return RejectItem(GameSessionFailure.HolderScriptUnsupported);
         // ARC-WORLD-055: a made item the session added to this NPC is in its list too.
         if (_inventory.AddedTo(holder).FirstOrDefault(added => added.Entity == item) is { Entity: not null } made)
-            return Take(seed, new(item, _inventory.Worn(holder, item, _inventory.AddedFacts(made))), holder, insertCheck, scripts, unwield: true, npcWearer: npcWearer);
-        if (!seed.HolderOf.TryGetValue(item, out var of) || of != holder || _inventory.Taken.Contains(item) || DroppedCell(_actor.Map, seed, item) is not null)
+            return Take(seed, new(item, _inventory.Worn(holder, item, _inventory.AddedFacts(made))), holder, insertCheck, scripts, map, unwield: true, npcWearer: npcWearer);
+        if (!seed.HolderOf.TryGetValue(item, out var of) || of != holder || _inventory.Taken.Contains(item) || DroppedCell(map, seed, item) is not null)
             return RejectItem(GameSessionFailure.ItemNotAvailable);
         // ARC-DEV-202 (B03, ARC-WORLD-103): worn as the session's lists show it (a dressed body's record over its map data).
-        return Take(seed, new(item, _inventory.Worn(holder, item, _inventory.WithAmmo(item, seed.Items[item].Facts))), holder, insertCheck, scripts, unwield: true, npcWearer: npcWearer);
+        return Take(seed, new(item, _inventory.Worn(holder, item, _inventory.WithAmmo(item, seed.Items[item].Facts))), holder, insertCheck, scripts, map, unwield: true, npcWearer: npcWearer);
     }
 
     /// <summary>

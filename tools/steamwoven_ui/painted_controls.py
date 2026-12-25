@@ -179,6 +179,7 @@ WINDOWS: dict[str, list[Control]] = {
     "logbook": (_controls((46, 41), (265, "tab_note", 696, 42), (267, "tab_quest", 696, 88), (271, "tab_rep", 696, 134), (266, "tab_blesscurse", 695, 180), (270, "tab_egoinjure", 696, 226),
                           (268, "tab_backgrnd", 696, 272), (269, "tab_keys", 696, 318)) + _controls((18, 22), (272, "pageturn_l", 213, 36), (273, "pageturn_r", 675, 36))
                 + _lens(25, 23)),
+    "reading": _controls((18, 22), (495, "wrtnbooklarro", 213, 36), (496, "wrtnbookrarro", 675, 36)) + _lens(25, 23),
     "world map": (_controls((111, 56), (811, "mapzoombut", 20, 165)) + _controls((106, 56), (812, "mapwholebut", 19, 267)) + _controls((57, 57), (813, "maptravelbut", 698, 312))
                   + _controls((45, 45), (139, "navbutton", 375, 347)) + _lens(11, 9)),
     "schematic": (_controls((18, 22), (372, "schm_larrow", 204, 16), (373, "schm_rarrow", 687, 16)) + _controls((51, 51), (357, "combinebutt", 76, 324))
@@ -202,6 +203,8 @@ BACKGROUNDS: dict[str, tuple[tuple[float, float], list[tuple[str, float, float]]
     "backdrop.char_maint": ((800, 400), [("character", 0, 0)]),
     "backdrop.logbooks_side": ((165, 400), [("logbook", 0, 0)]),
     "backdrop.book_main": ((635, 400), [("logbook", 165, 0)]),
+    "backdrop.writensidebar": ((132, 400), [("reading", 0, 0)]),
+    "backdrop.readingdesk": ((668, 400), [("reading", 132, 0)]),
     "backdrop.mapmain": ((800, 400), [("world map", 0, 0)]),
     "backdrop.schematic_base": ((800, 400), [("schematic", 0, 0)]),
 }
