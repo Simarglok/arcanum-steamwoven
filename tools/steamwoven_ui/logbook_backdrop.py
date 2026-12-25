@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_backdrop as fb  # noqa: E402
 import plank as pk  # noqa: E402
 import schematic_surface as ss  # noqa: E402
-from cast_shadow import Shadow, book_outline, shadow_of  # noqa: E402
+from cast_shadow import Shadow, book_outline, pages_shade, shadow_of  # noqa: E402
 
 K = 3.6                                          # master px per unit
 PACK_K = 4                                       # the HD pack's px per unit
@@ -129,12 +129,15 @@ def compose(wood: np.ndarray, book: np.ndarray) -> np.ndarray:
 
 def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     book, gain = fit_pages(pack_frame(pack_dir, "book_main", (635, 400), "RGB"), original_book(local_root))
+    book = book * pages_shade(book, COVER[:2], PACK_K)[..., None]
     strips = ss.kit_screen(local_root)
     zone = compose(desk(pk.load(local_root), strips), scale_to(book, (2286, 1440)))
     seams = ss.seams_in(strips, zone)
     out.mkdir(parents=True, exist_ok=True)
     images = {ident: fb.crop_piece(zone, *place) for ident, place in PIECES.items()}
-    images[FRAME] = scale_to(clean_frame(pack_frame(pack_dir, "book_quests", FRAME_UNITS, "RGBA")), FRAME_PX)
+    frame = clean_frame(pack_frame(pack_dir, "book_quests", FRAME_UNITS, "RGBA"))
+    frame[..., :3] *= pages_shade(frame, (0, 0), PACK_K)[..., None]
+    images[FRAME] = scale_to(frame, FRAME_PX)
     files = {}
     for ident, image in images.items():
         rgba = image if image.shape[2] == 4 else np.dstack([image, np.full(image.shape[:2], 255.0)])
