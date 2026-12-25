@@ -6,7 +6,7 @@
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, one 2406 x 1440 px master a picture (the art's 668 x 400 units) and `pictures.json`.
 
 - The original art is the measure. A base four times its size gives only what is finer than its pixel: the HD pack's frame of the same art, or (art 803, which the pack lacks) the art enlarged by
-  Real-ESRGAN, pinned by hash. The base is corrected until, brought down to the art's size, it is the art again (`corrected`), so drawing, tone, light and every written name are the original's.
+  Real-ESRGAN, pinned by hash; so enlarged it is also the base at every torn edge and where the pack drew a name or a line beside its place (`drift`). The base is corrected until, brought down to the art's size, it is the art again (`corrected`), so drawing, tone, light and every written name are the original's.
 - The pack misspells names on art 626. There its ink is taken out and the original's words are written in a face of the same cut, each placed by fitting it to the original's own pixels (`Name`);
   the correction then lays the original's strokes over it. The cartouche's lowest line is too small in the original to be read with certainty, so no word of it is guessed: it stays the art's own pixels, enlarged.
 - The original paints these pictures over the very plank of `plank.py`, pixel for pixel. The object is what is not that plank (`object_mask`), and its cast shadow is the art divided by the plank,
@@ -66,7 +66,9 @@ class Picture:
     pack: str | None                             # the pack's file below interface/, or None: the pinned enlargement
     names: tuple[Name, ...] = ()
     own: tuple[tuple[int, int, int, int], ...] = ()   # units: where the art itself, enlarged, stands instead of the pack's invented writing
+    drift: tuple[tuple[int, int, int, int], ...] = ()   # units: where the pack drew a line or a name beside the original's place: the art enlarged by Real-ESRGAN is the base there
     near: float = WOOD_NEAR
+    rough: bool = True                           # look for dark parts too (`rough_mask`); not where the art's own wood is smeared beside the object
     strip_shade: bool = False                    # the art has the upper strip's shade painted into its wood
     lower_wood: bool = False                     # below row 294 the art's wood is another stretch of the same plank (LOWER)
     black: float = 0.0                           # a piece of the object wider than a shadow's core and with less light than this is the object's own black side
@@ -78,17 +80,27 @@ LOWER = ((-188, 1), ((280, 0.0), (282, 0.07), (284, 0.16), (286, 0.34), (288, 0.
 TARANT_NAMES = (Name("Vendigroth Wastes", 458.07, 57.32, 8.37, 8.78), Name("Isle of Despair", 491.15, 122.63, 8.32, 8.26), Name("Morbihan Plains", 356.23, 155.37, 9.83, 9.77),
                 Name("Isle of Thanatos", 373.33, 355.76, 8.43, 8.02), Name("The", 502.26, 318.46, 5.79, 5.55), Name("World of", 496.87, 325.93, 5.38, 5.60))
 PICTURES = {
-    "sheet.tarantsewer": Picture(566, "566-TarantSewer", "world-map/panels/tarantsewer", lower_wood=True),
-    "sheet.tarantmap": Picture(626, "626-TarantMap", "world-map/panels/tarantmap", TARANT_NAMES, own=((470, 343, 76, 8),), lower_wood=True),
+    "sheet.tarantsewer": Picture(566, "566-TarantSewer", "world-map/panels/tarantsewer", drift=((78, 26, 512, 13), (78, 26, 12, 346), (576, 26, 14, 346), (78, 361, 512, 11)), lower_wood=True),
+    "sheet.tarantmap": Picture(626, "626-TarantMap", "world-map/panels/tarantmap", TARANT_NAMES, own=((470, 343, 76, 8),), drift=((276, 48, 112, 21), (164, 150, 48, 110)), lower_wood=True),
     "sheet.saltysmap": Picture(763, "763-SaltysMap", "world-map/panels/saltysmap"),
-    "sheet.tollosmap": Picture(764, "764-TollosMap", "world-map/panels/tollosmap"),
+    "sheet.tollosmap": Picture(764, "764-TollosMap", "world-map/panels/tollosmap", rough=False),
     "sheet.tullamural": Picture(788, "788-TullaMural", "world-map/panels/tullamural", box=(13, 0, 668, 400)),
     "sheet.mazzerinsmystery": Picture(803, "803-MazzerinsMystery", None),
     "sheet.musicboxmap": Picture(806, "806-MusicBoxMap", "world-map/panels/musicboxmap"),
     "sheet.bloodstone": Picture(816, "816-BloodStone", "character-sheet/panels/bloodstone", strip_shade=True, lower_wood=True, black=0.3),
     "sheet.vorman": Picture(829, "829-Vorman", "world-map/panels/vorman", box=(186, 4, 473, 396)),
 }
-ENLARGED = {803: ("outbox/ARC-UI-5793-mazzerin/realesrgan-x4plus.png", "d0ed7f895201fa4e91ef9f73a056e6029d0dbecb2a5f3003d5211adb83ad4390")}
+ENLARGED_IN = "outbox/ARC-UI-5793-enlarged"      # <art>-realesrgan-x4plus.png: `realesrgan-ncnn-vulkan -s 4 -n realesrgan-x4plus` over the art, pinned
+ENLARGED = {
+    566: "c54d2bf579d839bfdfde53f11554286e3ebb106ef10deabbd2512e979915c457",
+    626: "502a47be28f50cf5f9ca1d28d6c7944e42dc424eb7608e1376b74eba711b6d15",
+    763: "abdda6736efc569f6d92829079f12f639dde88a1fc95ed90bf1af3851c50c527",
+    764: "2985582ea89263daef7671bc86cebde0672a8564455085c8203eac903dc6ea5f",
+    803: "d0ed7f895201fa4e91ef9f73a056e6029d0dbecb2a5f3003d5211adb83ad4390",
+    806: "99326399b5c9f7be3f9b2641e1d3711df7b21d233bef8d2d186b8b142ec032de",
+    816: "542363c8ada3ea3fa69b3c7790624ac465f848d47c68183d9e0245e2792d0fb4",
+}
+RIM = 4.0                                        # units: this near the outline the base is the art enlarged, for the pack tears and frays the edge its own way
 FACE = ("outbox/ARC-UI-5793-face/texgyrechorus-mediumitalic.otf", "b26e0f8edc4c56d881be73c871fb3fbeed045873f9a3202ccad967256d192e65")   # TeX Gyre Chorus, GUST Font License
 INK = (24.0, 17.0, 10.0)
 
@@ -181,7 +193,7 @@ def rough_mask(original: np.ndarray, wood: np.ndarray) -> np.ndarray:
     return ndi.binary_erosion(ndi.binary_fill_holes(largest(ndi.binary_opening(ndi.binary_closing(np.pad(differs, 6, mode="edge"), iterations=3), iterations=2))), iterations=2, border_value=1)[6:-6, 6:-6]
 
 
-def object_mask(original: np.ndarray, wood: np.ndarray, near: float = WOOD_NEAR) -> np.ndarray:
+def object_mask(original: np.ndarray, wood: np.ndarray, near: float = WOOD_NEAR, rough: bool = True) -> np.ndarray:
     """What is not the plank: the wood grows from the picture's rim over every pixel that is the plank under the shade of the wood beside it."""
     lo, lw = original @ LUMA, wood @ LUMA
     calm = ndi.gaussian_filter(np.abs(lo - lw), 1.5) < near * 0.6
@@ -200,7 +212,8 @@ def object_mask(original: np.ndarray, wood: np.ndarray, near: float = WOOD_NEAR)
         if not grown.any():
             break
         is_wood |= grown
-    return ndi.binary_fill_holes(largest(ndi.binary_opening(~is_wood, iterations=1) | rough_mask(original, wood)))
+    body = ndi.binary_opening(~is_wood, iterations=1)
+    return ndi.binary_fill_holes(largest(body | rough_mask(original, wood) if rough else body))
 
 
 def matte(original: np.ndarray, wood: np.ndarray, mask: np.ndarray) -> np.ndarray:
@@ -260,28 +273,37 @@ def loaded(path: Path, size: tuple[int, int], digest: str | None = None) -> np.n
     return np.asarray(image, float)
 
 
-def sheet_of(picture: Picture, base: np.ndarray, original: np.ndarray, bare: np.ndarray, face: Path | None) -> tuple[np.ndarray, dict]:
+def boxes_soft(boxes, shape: tuple[int, int], soft: float) -> np.ndarray:
+    out = np.zeros(shape)
+    for x, y, w, h in boxes:
+        out[y * PACK_K:(y + h) * PACK_K, x * PACK_K:(x + w) * PACK_K] = 1
+    return ndi.gaussian_filter(out, soft)[..., None]
+
+
+def sheet_of(picture: Picture, base: np.ndarray, original: np.ndarray, bare: np.ndarray, face: Path | None, enlarged: np.ndarray | None = None) -> tuple[np.ndarray, dict]:
     """RGBA at the base's scale: the object as the original has it over its own shadow."""
     size = (base.shape[1], base.shape[0])
     wood = wood_of(picture, bare)
-    if picture.own:
-        large = resized(original, size, Image.BICUBIC)
-        for x, y, w, h in picture.own:
-            soft = np.zeros(base.shape[:2])
-            soft[y * PACK_K:(y + h) * PACK_K, x * PACK_K:(x + w) * PACK_K] = 1
-            soft = ndi.gaussian_filter(soft, 3)[..., None]
-            base = base * (1 - soft) + large * soft
-    if picture.names:
-        base = written(base, picture.names, face)
-    drawn = corrected(base, original)
     if picture.box:
         mask = np.zeros(original.shape[:2], bool)
         mask[picture.box[1]:picture.box[3], picture.box[0]:picture.box[2]] = True
     else:
-        mask = object_mask(original, wood, picture.near)
+        mask = object_mask(original, wood, picture.near, picture.rough)
         if picture.black:
             deep = fitted_shade(original, wood, np.ones(mask.shape), 1.0) < picture.black
             mask = ndi.binary_fill_holes(largest(mask | ndi.binary_opening(deep, iterations=6)))
+    if enlarged is not None:
+        base = base * (1 - (share := boxes_soft(picture.drift, base.shape[:2], 3))) + enlarged * share
+        if not picture.box:
+            deep = np.where(mask, ndi.distance_transform_edt(np.pad(mask, 1, mode="edge"))[1:-1, 1:-1], 0)
+            share = resized(np.clip((RIM + 1.5 - deep) / 1.5, 0, 1), size, Image.BICUBIC)[..., None]
+            base = base * (1 - share) + enlarged * share
+    if picture.own:
+        share = boxes_soft(picture.own, base.shape[:2], 3)
+        base = base * (1 - share) + resized(original, size, Image.BICUBIC) * share
+    if picture.names:
+        base = written(base, picture.names, face)
+    drawn = corrected(base, original)
     cover = cover_of(mask.astype(float) if picture.box else matte(original, wood, mask), size)
     dark = shade_field(original, wood, mask, size)
     alpha = cover + (1 - cover) * dark
@@ -309,9 +331,10 @@ def build(local_root: Path, pack_dir: Path, out: Path, only: set[int] | None = N
     def one(item):
         ident, picture = item
         big = (UNITS[0] * PACK_K, UNITS[1] * PACK_K)
-        base = loaded(pack_dir / "interface" / f"{picture.pack}-f000.png", big) if picture.pack else loaded(local_root / ENLARGED[picture.art][0], big, ENLARGED[picture.art][1])
+        enlarged = loaded(local_root / ENLARGED_IN / f"{picture.art}-realesrgan-x4plus.png", big, ENLARGED[picture.art]) if picture.art in ENLARGED else None
+        base = loaded(pack_dir / "interface" / f"{picture.pack}-f000.png", big) if picture.pack else enlarged
         original = loaded(local_root / "census" / "frames" / picture.frame / "f0.png", UNITS)
-        image, record = sheet_of(picture, base, original, bare, face)
+        image, record = sheet_of(picture, base, original, bare, face, enlarged)
         Image.fromarray(lb.scale_to(image, SHEET_PX).astype(np.uint8), "RGBA").save(out / f"{ident}.png")
         return ident, record | {"sha256": hashlib.sha256((out / f"{ident}.png").read_bytes()).hexdigest()}
 
