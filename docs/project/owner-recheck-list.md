@@ -2038,3 +2038,12 @@ A walking animal, undead, monster or machine no longer makes the footstep of a p
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | Bessie Toone's mine (ailing wolves), the Tarant sewers (sewer rats) or the Black Mountain Clan caves (kites): let the creature walk up to you, then listen to a human follower walk. | The creature's steps are silent, its barks sound; the human's steps are heard. | open |
+
+## ARC-COMBAT-5673 — a companion's stun away from its home map (2026-12-25)
+
+A follower stunned on another map than its own shook the stun off at once; it is now stunned for as long as on its home map, with its animation (issue #5673). Fights are a little harder for the hero's side.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the Crash Site cave or a later dungeon and fight until a critical hit stuns him. | He sways in his stunned pose and does nothing for some seconds, then fights on. | open |
+| 2 | Let a follower fall unconscious or die in a dungeon. | The fall, the get-up and the death play at their natural speed. | open |

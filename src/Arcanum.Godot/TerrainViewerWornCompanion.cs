@@ -49,9 +49,10 @@ public partial class TerrainViewerApp
             found.Add(entity);
             if (_wornCompanions.TryGetValue(entity, out var held) && held.Art == aid && ReferenceEquals(held.Visual, visual)) continue;
             _wornCompanions[entity] = new(aid, visual, pose);
+            RedrawFallen(area, area.Snapshot.RuntimeMap, entity); _fallenStamp = null;
             GD.Print($"ARC-RENDER-4174 worn-companion entity={entity} art=0x{aid:X8}");
         }
-        foreach (var gone in _wornCompanions.Keys.Where(entity => !found.Contains(entity)).ToArray()) _wornCompanions.Remove(gone);
+        foreach (var gone in _wornCompanions.Keys.Where(entity => !found.Contains(entity)).ToArray()) { _wornCompanions.Remove(gone); RedrawFallen(area, area.Snapshot.RuntimeMap, gone); _fallenStamp = null; }
     }
 
     /// <summary>The body of <paramref name="companion"/> with the art of what it wears now, in place of its template's one (<paramref name="command"/>, of the visual <paramref name="was"/>); null when its body stands as the template draws it.</summary>

@@ -91,7 +91,7 @@ public partial class ViewerToolsApp
             if (_areaSession is not null && !pending.SameMap) RunAreaTransitionFadeSmoke(pending);
             await RunAreaMapJumpSmokeAsync();
             // ARC-DEV-116 (MIG11 S5, B09): only when named, the companion carried here is released and goes home on the fold's forced pass.
-            if (MapSmokeStages()?.Contains("follower-home") == true) SendAreaMapFormerFollowerHome();
+            if (MapSmokeStages()?.Contains("follower-home") == true) await SendAreaMapFormerFollowerHomeAsync();
             // ARC-WORLD-038: on the destination (after its jump smoke), F8 loads the save's map again and stands the actor on
             // the saved cell.
             if (saved && !pending.SameMap && _areaSession is { } carried)
