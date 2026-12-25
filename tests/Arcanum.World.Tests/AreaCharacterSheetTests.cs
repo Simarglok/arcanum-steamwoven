@@ -6,6 +6,7 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Skills;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -83,6 +84,55 @@ public sealed class AreaCharacterSheetTests
         Assert.AreEqual("Resistances normal 0%, magick 0%, fire 0%, poison 20%, electrical 0% (worn armour, constitution and effect changes)", lines[^1]);
         using var good = Start(Definition(alignment: 255));
         Assert.AreEqual(25, Sheet(good).Alignment);
+    }
+
+    private static int MaxFollowers(GameSessionOwner session)
+    {
+        var line = Sheet(session).Secondary.Single(value => value.Label == AreaCharacterSheet.Label(CharacterStat.MaxFollowers)).Value;
+        Assert.AreEqual(session.QueryHeroPartySide()!.MaxFollowers, line, "the sheet and the party rules give one number");
+        return line;
+    }
+
+    // Persuasion is basic skill 11; its training stands in bits 6 and 7 of the stored value.
+    private static SessionHeroDefinition Persuader(int points, SkillTraining training, int charisma) => Definition() with
+    {
+        Stats = [8, 8, 8, 8, 8, 8, 8, charisma, 0, 0],
+        Advancement = SessionHeroAdvancement.None with { BasicSkills = [.. new int[11], points | (int)training << 6] },
+    };
+
+    /// <summary>ARC-COMBAT-5702 (0x4B0490, ledger AP4): the getter adds one follower at Persuasion training Expert or Master, then the effects, then the range 1..7.</summary>
+    [TestMethod]
+    public void The_max_followers_line_counts_the_heros_expert_persuasion()
+    {
+        foreach (var (training, expected) in new[] { (SkillTraining.None, 2), (SkillTraining.Apprentice, 2), (SkillTraining.Expert, 3), (SkillTraining.Master, 3) })
+        {
+            using var session = Start(Persuader(5, training, 11));
+            Assert.AreEqual(expected, MaxFollowers(session), $"charisma 11 / 4 at {training}");
+            Assert.AreEqual(GameSessionFailure.None, session.AddHeroEffect(session.Version, Effect(140, 15, 1), EffectCause.Item).Failure);
+            Assert.AreEqual(expected + 1, MaxFollowers(session), $"an effect's follower at {training}");
+            Assert.AreEqual(GameSessionFailure.None, session.AddHeroEffect(session.Version, Effect(141, 15, 9), EffectCause.Item).Failure);
+            Assert.AreEqual(7, MaxFollowers(session), "the range's maximum");
+        }
+    }
+
+    /// <summary>ARC-COMBAT-5702: the line of an open sheet follows the training to Expert and the + and - of charisma before the points are accepted; each moves the revision, on which the window rebuilds.</summary>
+    [TestMethod]
+    public void The_max_followers_line_follows_the_training_and_the_charisma_presses_of_an_open_sheet()
+    {
+        using var session = Start(Persuader(3, SkillTraining.Apprentice, 11));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.OpenHeroEditor().Disposition);
+        Assert.AreEqual(2, MaxFollowers(session));
+        var revision = session.Version.Revision;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetHeroSkillTraining(session.Version, Skill.Persuasion, SkillTraining.Expert).Disposition);
+        Assert.AreNotEqual(revision, revision = session.Version.Revision);
+        Assert.AreEqual(3, MaxFollowers(session));
+        var row = AreaStatsPage.StatOrder.ToList().IndexOf(CharacterStat.Charisma) + 2;
+        Assert.IsTrue(AreaStatsPage.Spend(session, row).Changed);
+        Assert.AreNotEqual(revision, revision = session.Version.Revision);
+        Assert.AreEqual(4, MaxFollowers(session), "charisma 12 / 4 + 1");
+        Assert.IsTrue(AreaStatsPage.Refund(session, row).Changed);
+        Assert.AreNotEqual(revision, session.Version.Revision);
+        Assert.AreEqual(3, MaxFollowers(session));
     }
 
     /// <summary>ARC-UI-1145 (0x43D6D0): the resistance lines are the worn armour and the constitution bonus under the durable effects' resistance changes (the doll's armour rating reads the same),
