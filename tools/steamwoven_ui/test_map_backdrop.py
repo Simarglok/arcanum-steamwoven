@@ -51,6 +51,7 @@ def original_art() -> np.ndarray:
     yy, xx = np.mgrid[0:mb.UNITS[1], 0:mb.UNITS[0]] + 0.5
     art[np.hypot(xx - mb.RING_AT[0], yy - mb.RING_AT[1]) <= 35] = GOLD
     art[380:392, 296:372] = GOLD
+    art[377:391, 374:421] = GOLD
     art[8:153, 666:794] = GOLD                                                                          # the rose's metal, wherever the part lies
     return art
 

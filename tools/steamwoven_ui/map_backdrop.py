@@ -76,7 +76,8 @@ ROSE_HOLES = ((729.3, 84.9, 3.3), (729.6, 94.6, 2.4))   # pack: two small holes 
 BRACKET_CAPS = ((298.9, 360.1, 365.2, 391.1), (430.5, 360.1, 496.2, 391.1))   # the two capsules, units
 BRACKET_PLATE = (330.0, 366.0, 465.0, 391.0)
 BRACKET_RING = (397.1, 369.0, 25.7)
-BRACKET_HOLE = (397.55, 369.45, 21.2)            # clear: the wood passes behind it, seen in the continent view, which has no compass button
+BRACKET_HOLE = (398.56, 369.2, 20.25)            # clear: the wood passes behind it, seen in the continent view, which has no compass button
+BRACKET_RIM = 1.0                                # units: the bright edge round the opening, in the original's colours along it
 BRACKET_ENDS = ((293.0, 373.0, 300.0, 380.5), (494.5, 373.0, 502.0, 380.5))
 GRAIN = 0.03                                     # a bare badge's grain, the share of its light
 # Each shadow as layers (dx, dy, softness in units, strength), fitted to art 138 over the bare plank; the original's gilt lines cast none.
@@ -308,6 +309,20 @@ def dome_centre(plate: np.ndarray) -> tuple[float, float]:
     return DOME_AT[0] + (columns.min() + columns.max() + 1) / 2 / K, DOME_AT[1] + (rows.min() + rows.max() + 1) / 2 / K
 
 
+def rim_layer(original: np.ndarray, x: float, y: float, r: float) -> np.ndarray:
+    """The bright edge round the bracket's opening below the view, premultiplied RGBA: the original's colour by angle."""
+    yy, xx = np.mgrid[0:UNITS[1], 0:UNITS[0]] + 0.5
+    away, angle = np.hypot(xx - x, yy - y) - r, np.degrees(np.arctan2(yy - y, xx - x))
+    seen = (away > -0.3) & (away < BRACKET_RIM) & (yy > VIEW[3] + 1) & (original.max(-1) > 40)
+    steps = np.arange(10, 171, 5)
+    share = np.exp(-0.5 * ((angle[seen][None] - steps[:, None]) / 7) ** 2)
+    colours = share @ original[seen] / np.maximum(share.sum(1, keepdims=True), 1e-9)
+    yy, xx = (np.mgrid[0:ss.ZONE[1], 0:ss.ZONE[0]] + 0.5) / K
+    cover = disc(ss.ZONE[::-1], x * K, y * K, (r + BRACKET_RIM) * K) * (1 - disc(ss.ZONE[::-1], x * K, y * K, r * K)) * (yy > VIEW[3])
+    turn = np.degrees(np.arctan2(yy - y, xx - x))
+    return np.dstack([np.interp(turn, steps, colours[:, c]) * cover for c in range(3)] + [cover])
+
+
 def compose(plane: np.ndarray, frame: np.ndarray, original: np.ndarray, plate: np.ndarray) -> tuple[np.ndarray, dict]:
     """The frame on the wood. `frame` the pack's 3200 x 1600 RGBA, `original` art 138's 800 x 400 RGB, `plate` the Travel dome's RGBA master."""
     colour, alpha = frame[..., :3], frame[..., 3] / 255
@@ -368,6 +383,7 @@ def compose(plane: np.ndarray, frame: np.ndarray, original: np.ndarray, plate: n
     floor = np.zeros(plane.shape[:2])
     floor[round((VIEW[3] + LINE) * K):] = 1
     plane = put(plane, followed(lay(painted, below, x0, y0, here), original, np.ones((UNITS[1], UNITS[0]), bool), BRACKET_SOFT), SHADOWS["bracket"], floor, lay(painted, cover, x0, y0, here)[..., 3])
+    plane = put(plane, rim_layer(original, BRACKET_HOLE[0] + BRACKET_MOVE[0], BRACKET_HOLE[1] + BRACKET_MOVE[1], BRACKET_HOLE[2]))
     return np.clip(np.rint(plane), 0, 255), record
 
 
