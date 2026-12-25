@@ -1064,19 +1064,22 @@ def recess_edges(image: pngio.Image, original: tuple[int, int], rows: tuple) -> 
     x0, x1, y0, pitch, count, height = rows
     d, w = image.data, image.w
 
-    def mean(cells) -> float:
+    def mean(cells) -> float | None:
         total, n = 0.0, 0
         for x, y in cells:
             i = (y * w + x) * 4
             if d[i + 3] == 255:
                 total += lum(d[i], d[i + 1], d[i + 2])
                 n += 1
-        return total / n if n else 0.0
+        return total / n if n else None              # an opening of art 292: no iron to read
 
     def edge(profile, limit: int, at: float, inward: int) -> float:
         steps = range(max(0, round((at - 4) * k)), min(limit, round((at + 4) * k)))
         places = list(steps) if inward < 0 else list(reversed(steps))          # from inside the recess to its outside
-        values = [profile(p) for p in places]
+        read = [(p, v) for p in places if (v := profile(p)) is not None]
+        if len(read) < 4:
+            return math.inf
+        places, values = [p for p, _ in read], [v for _, v in read]
         half = (min(values[:len(values) // 2]) + sorted(values[len(values) // 2:])[len(values) // 4]) / 2
         for n in range(1, len(values)):
             if values[n] >= half > values[n - 1]:
@@ -1090,10 +1093,10 @@ def recess_edges(image: pngio.Image, original: tuple[int, int], rows: tuple) -> 
         ys = range(int((top + 4) * k), int((top + height - 3) * k))
         xs = range(int((x0 + 24) * k), int((x0 + 194) * k), 2)
 
-        def column(x: int) -> float:
+        def column(x: int) -> float | None:
             return mean((x, y) for y in ys)
 
-        def line(y: int) -> float:
+        def line(y: int) -> float | None:
             return mean((x, y) for x in xs)
 
         found.append((edge(column, w, x0, 1), edge(line, image.h, top, 1), edge(column, w, x1, -1), edge(line, image.h, top + height, -1)))

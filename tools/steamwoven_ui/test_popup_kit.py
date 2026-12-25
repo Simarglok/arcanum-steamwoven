@@ -191,6 +191,17 @@ class PopupKitTests(unittest.TestCase):
         self.assertEqual(popup_kit.gates(spec, moved, (908, 608), original, rule_build=False), ["size 908x608 is not on the 6 px grid"])
         self.assertEqual(sum("the left edge of the recessed row" in f for f in popup_kit.gates(spec, frame, (908, 608), original, rule_build=False)), count)
 
+    def test_an_opening_beside_a_recess_is_not_read_as_its_dark_inside(self):
+        """#5806: the openings of art 292 end 1 px before the recess's right edge; read as black they hid an edge that stood too far out."""
+        rows = (6, 242, 20, 36, 1, 16)
+        for right in (242.0, 243.0):
+            image = pngio.Image.blank(1000, 200, (44, 42, 40, 255))
+            for y in range(80, 144):
+                for x in range(24, int(right * 4) + 3):
+                    inside = x < right * 4
+                    image.data[(y * 1000 + x) * 4:(y * 1000 + x) * 4 + 4] = bytes((0, 0, 0, 0) if 892 <= x < 964 else (24, 24, 24, 255) if inside else (80, 76, 70, 255))
+            self.assertAlmostEqual(popup_kit.recess_edges(image, (250, 50), rows)[0][2], right, delta=0.2)
+
     def test_a_piece_keeps_its_clip_and_gain(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
