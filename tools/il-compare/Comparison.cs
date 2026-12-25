@@ -112,7 +112,7 @@ internal static partial class Comparison
         // What a caller sees: the parameters with their defaults. The attributes went with the code.
         static string Signature(Member m) => string.Join('\n', m.Text.Split("\nlocals ")[0].Split('\n').Where(l => !l.StartsWith("attribute ", StringComparison.Ordinal)));
         // What a field is besides its access and `readonly`: static or not, its type, and the attributes that the compiler does not write itself.
-        static string FieldKind(params Member[] parts) => string.Join('\n', new[] { $"{(parts[0].Text.Split('\n')[0].Contains("Static", StringComparison.Ordinal) ? "static " : "")}{Attributes().Replace(parts[0].Text.Split('\n')[0], "")}" }
+        static string FieldKind(params Member[] parts) => string.Join('\n', new[] { $"{(Attributes().Match(parts[0].Text).Value.Contains("Static", StringComparison.Ordinal) ? "static " : "")}{Attributes().Replace(parts[0].Text.Split('\n')[0], "")}" }
             .Concat(parts.SelectMany(p => p.Text.Split('\n')).Where(l => l.StartsWith("attribute ", StringComparison.Ordinal) && !Written().IsMatch(l)).Distinct().Order(StringComparer.Ordinal)));
     }
 

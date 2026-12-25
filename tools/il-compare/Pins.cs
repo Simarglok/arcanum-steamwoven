@@ -80,7 +80,7 @@ internal static class Pins
         var texts = other.Members.Where(m => !m.Method.IsNil).Select(m => m.Text).ToHashSet(StringComparer.Ordinal);
         var all = code.Members.Where(m => !m.Method.IsNil && (!texts.Contains(m.Text) || m.Text.Contains("::add_", StringComparison.Ordinal) || m.Text.Contains("::remove_", StringComparison.Ordinal) || m.Text.Contains("onnect(", StringComparison.Ordinal)))
             .Select(m => (m.Method, Steps: code.StepsOf(m.Method))).ToArray();
-        return all.Where(m => !code.ReadInCallers.Contains(m.Method)).SelectMany(m => m.Steps.Subscriptions.Select(s => (Key: (s.Event!, code.PlacedName(m.Method)), Step: s)))
+        return all.Where(m => !code.ReadInCallers.Contains(m.Method) && !code.IsForwarder(m.Method)).SelectMany(m => m.Steps.Subscriptions.Select(s => (Key: (s.Event!, code.PlacedName(m.Method)), Step: s)))
             .GroupBy(p => p.Key).ToDictionary(g => g.Key, g => g.Select(p => p.Step).ToList());
     }
 
@@ -90,7 +90,7 @@ internal static class Pins
     /// </summary>
     private static IEnumerable<string> Mixed(Dictionary<(string Event, string Method), List<Step>> all) => all.SelectMany(p => p.Value.Select(s => (p.Key.Event, Step: s))).Where(s => s.Step.Handler is not null)
         .GroupBy(s => (s.Event, s.Step.Handler!.Value.Runs))
-        .Select(g => (g.Key, Added: Names(g, " += ", "::Connect("), Removed: Names(g, " -= ", "::Disconnect("))).Where(g => g.Removed.Except(g.Added).Any() && g.Added.Length > 0)
+        .Select(g => (g.Key, Added: Names(g, " += ", "::Connect("), Removed: Names(g, " -= ", "::Disconnect("))).Where(g => g.Added.Length > 0 && g.Removed.Length > 0 && !g.Added.SequenceEqual(g.Removed))
         .Select(g => $"event {g.Key.Event}: {g.Key.Runs} is added as {string.Join(", ", g.Added)} but removed as {string.Join(", ", g.Removed)}, which is another delegate");
 
     private static string[] Names(IEnumerable<(string Event, Step Step)> steps, params string[] signs) => [.. steps.Where(s => signs.Any(sign => s.Step.Text.Contains(sign, StringComparison.Ordinal))).Select(s => s.Step.Handler!.Value.Named).Distinct().Order(StringComparer.Ordinal)];

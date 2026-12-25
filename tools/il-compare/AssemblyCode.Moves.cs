@@ -155,8 +155,8 @@ internal sealed partial class AssemblyCode
         }
     }
 
-    /// <summary>Whether the method stands at an old place of the map and only calls its new one.</summary>
-    public bool IsForwarder(MethodDefinitionHandle handle) => _map.Forwarders.ContainsKey(Bare(_names.Member(handle)));
+    /// <summary>Whether the method stands at an old place of the map and only calls its new one (in the base it is still the code itself).</summary>
+    public bool IsForwarder(MethodDefinitionHandle handle) => !_isBase && _map.Forwarders.ContainsKey(Bare(_names.Member(handle)));
 
     /// <summary>The method that a forwarder calls.</summary>
     public MethodDefinitionHandle Target(MethodDefinitionHandle handle) => ForwarderOf(handle) is { } forwarder && _names.OwnMethod(forwarder.To) is { } to ? to : handle;

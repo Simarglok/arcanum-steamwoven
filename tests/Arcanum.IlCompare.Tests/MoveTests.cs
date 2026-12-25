@@ -252,6 +252,7 @@ public sealed class MoveTests
     [TestMethod]
     [DataRow("_t.Connect(\"a\", Callable.From(On));", "_t.Connect(\"a\", Callable.From(Off));", "event signal \"a\" in App::Frame: only in head", DisplayName = "another handler of a signal")]
     [DataRow("_t.Tick += On;", "if (_n > 1) _t.Tick += On;", "event Timer::Tick in App::Frame: only in head", DisplayName = "a subscription under a condition")]
+    [DataRow("_t.Tick += On;", "if (_n > 1) return; _t.Tick += On;", "event Timer::Tick in App::Frame: only in head", DisplayName = "a subscription behind an early return")]
     [DataRow("_n = 0;", "if (_n > 1) _n = 0;", "reset Reset: App::Clear now does: skip if", DisplayName = "a write of a reset under a condition")]
     [DataRow("_t.Disconnect(\"a\", Callable.From(Off)); }", "}", "event signal \"a\" in App::Clear: only in base", DisplayName = "a signal that is no longer left")]
     [DataRow("A(); if (_n > 5) return; B(); On();", "Part(); On(); } private void Part() { A(); if (_n > 5) return; B();", "order Reset: ", DisplayName = "an early return that leaves only a part of the method")]
@@ -280,6 +281,24 @@ public sealed class MoveTests
         var before = shared + "public class App { private readonly Timer _t = new(); private int _n; public void Ready() { _t.Connect(\"a\", Callable.From(Stop)); } public void Frame() { } public void Reset() { } public void Stop() { _t.Disconnect(\"a\", Callable.From(Stop)); } }";
         var after = shared + "public class Part { private readonly Timer _t; public Part(Timer t) { _t = t; } public void Stop() { _t.Disconnect(\"a\", Callable.From(Stop)); } } public class App { private readonly Timer _t = new(); private int _n; private readonly Part _part; public App() { _part = new(_t); } public void Ready() { _t.Connect(\"a\", Callable.From(Stop)); } public void Frame() { } public void Reset() { } public void Stop() => _part.Stop(); }";
         Assert.Contains("is added as App::Stop but removed as Part::Stop", string.Join('\n', Compare(before, after, ["member\tGame.App.Stop\tGame.Part.Stop", "same\tGame.App._t\tGame.Part._t"]).Differences));
+    }
+
+    [TestMethod]
+    public void A_handler_that_is_added_under_both_names_and_removed_under_one_is_reported()
+    {
+        const string line = "_timer.Connect(\"done\", StopMusic);", shown = "private void Show() { ";
+        var report = Compare(With(With(Before, line, $"{line} _timer.Tick += StopMusic;"), shown, $"{shown}_timer.Tick += StopMusic; "), With(With(After, line, $"{line} _timer.Tick += StopMusic;"), shown, $"{shown}_timer.Tick += _music.Stop; "));
+        Assert.Contains("is added as App::StopMusic, Music::Stop but removed as Music::Stop, which is another delegate", string.Join('\n', report.Differences));
+    }
+
+    [TestMethod]
+    public void An_event_that_moved_behind_plain_accessors_is_the_same()
+    {
+        const string before = "using System; namespace Game; public class App { public event Action? Changed; public void Ready() { } public void Frame() { } public void Reset() { } }";
+        const string after = "using System; namespace Game; public class Part { public event Action? Changed; } public class App { private readonly Part _part = new(); public event Action? Changed { add => _part.Changed += value; remove => _part.Changed -= value; } public void Ready() { } public void Frame() { } public void Reset() { } }";
+        string[] map = ["member\tGame.App.Changed\tGame.Part.Changed"];
+        Assert.IsFalse(Compare(before, after, map).Differences.Any(d => d.StartsWith("event", StringComparison.Ordinal) || d.StartsWith("moved", StringComparison.Ordinal)), string.Join('\n', Compare(before, after, map).Differences));
+        Assert.Contains("does more than pass on: Game.App.remove_Changed", string.Join('\n', Compare(before, With(after, "-= value", "+= value"), map).Differences));
     }
 
     [TestMethod]

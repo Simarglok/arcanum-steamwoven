@@ -17,7 +17,8 @@ anything else means that nothing was compared (a build failed), which is not a p
   viewer's tool project and through it the client, World, Session, Presentation, Data, Simulation, Scripting, Input and
   Executable. Both must pin the same SDK. The temporary folder is removed at the end.
 - **Configuration.** `Debug` by default, because it keeps every `Debug.Assert`. `--configuration ExportRelease` compares the
-  optimized code the player gets, which has no assertions and other `#if` branches.
+  optimized code the player gets, which has no assertions and other `#if` branches. There the pins report a whole body with an early
+  `return` that became a method, although nothing changed; `Debug` does not.
 - **Time.** About 100 s on the owner's Mac with little else running, 150 to 220 s while other lanes build and test
   (2026-12-25). The comparison of 102,000 methods is 5 to 12 s of it, the rest is the two builds.
 
@@ -59,7 +60,8 @@ type	Arcanum.Session.OldRow	Arcanum.Session.NewRow
 
 - `member`: a field, property, event or method. Its lambdas, iterators and the initialiser of a field go with it. The code must be the
   same after the move; its access (`private`, `internal`) may differ, and so may the compiler's notes on null (`string?`). A field may become a plain
-  property of the same type and attributes, static only if the field was. Initialisers that move keep their order.
+  property of the same type and attributes, static only if the field was. Initialisers that move keep their order
+  inside one new class; between two new classes the order is the one in which the old class creates them, which you read in its constructor.
 - `same`: a field, or a property with a field of its own, that the new class has beside the old one and that holds the same object. You check in the constructor that it is given that object.
 - A line that names nothing is an error, not a pass.
 

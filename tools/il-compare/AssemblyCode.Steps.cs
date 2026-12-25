@@ -214,7 +214,7 @@ internal sealed partial class AssemblyCode
                         if (stack.Count > 0) result.Add(Pop());
                         // Inside a caller only the lines of this method are left out, not the rest of the caller.
                         if (at < il.Count - 1 && _inside.Count > 1) Jump(at, il.Count, null);
-                        else if (at < il.Count - 1) steps.Add(new("return", Mark: true));
+                        else if (at < il.Count - 1) { steps.Add(new("return", Mark: true)); _left.Add(steps[^1]); }
                         falls = false;
                         return;
                     case "throw" or "rethrow": steps.Add(new(name == "throw" ? $"throw {Pop()}" : name, Mark: true)); falls = false; return;
