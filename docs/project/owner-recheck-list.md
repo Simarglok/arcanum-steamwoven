@@ -2078,3 +2078,13 @@ a companion that is already loaded keeps its Speed until an item changes its lev
 | 1 | Give a companion heavy items (Sogg Mead Mug: more than 1125 in all; Magnus 750; Gar 825) and look at Speed on its sheet. | Speed is 2 lower with each level passed, and it walks slower. Magnus loses nothing at his first level. | open |
 | 2 | Take the items back. | Speed returns to its value from before. | open |
 | 3 | Load it past 60 % (Sogg 4500, Magnus 3000, Gar 3300) and play for a while. | Its fatigue bar goes down slowly, but the load alone does not make it fall. | open |
+
+## ARC-UI-2930 — the logbook's background and cover (2026-12-24)
+
+The logbook's wood is the one it had, without the old second ring shadow and the dark red stains; the book is the HD pack's sharp one at the original's page colour. The logbook's note tabs are a separate task (issue #5209).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the logbook and look at the round view at the top left. | The brass ring has one short shadow below and a little to the right; no second, soft one round it. | open |
+| 2 | Look at the wood along the top and bottom strips and beside the book. | No dark red stains at the strips or in the book's shadow; the grain runs on under the ring; the book throws one hard shadow to the right and down. | open |
+| 3 | Go through the seven tabs and turn a few pages. | The red cloth cover, the spine's metal pieces and the page edges stand still and sharp; the text is as easy to read as before. | open |
