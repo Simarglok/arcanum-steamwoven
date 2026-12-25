@@ -125,7 +125,7 @@ public sealed class AreaBreakLinesTests
             with
             {
                 ObjectFacts = id => id == Chest ? new AreaAiObjectFacts(1, ChestCell) : null, ObjectAttackTarget = id => id == Chest ? target : null,
-                ObjectStruck = (_, _, _, result) => struck.Add(result),
+                ObjectStruck = (_, _, _, result, _) => struck.Add(result),
             };
         var host = f.Build(scene);
         host.SpellAttacked(Chest, f.B);

@@ -477,6 +477,9 @@ public sealed class AreaAiThrowTests
         Assert.IsTrue(grenadeHost.ThrowItem(grenadier, Entity(2), HeroCell), grenadeHost.TraceOf(grenadier)?.Throw);
         var generic = grenadeHost.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Throw).Throw!.Shots.Single();
         Assert.IsNull(grenadeHost.ShotWeapon(grenadier, generic), "a thrown item that is no weapon object (type 5) asks no weapon");
+        // ARC-UI-5858 (SN41): the strike's sound names the thrown item itself, a weapon or not.
+        Assert.AreEqual(new AreaStrikeWeapon(dagger, DaggerPrototype), host.StrikeWeaponOfShot(npc, shot));
+        Assert.AreEqual(new AreaStrikeWeapon(Entity(2), null), grenadeHost.StrikeWeaponOfShot(grenadier, generic));
     }
 
     // ARC-COMBAT-2725 (ledger PF15, exe 0x4B2870, 0x4B2210, 0x4B4390, 0x45DA20): the original's stray strike never asks whether the thrower lives, and a death does not end its flights.

@@ -75,7 +75,7 @@ public interface IProjectileLive : IHeroAttackLive
     /// <summary>The thrown item's script at its landing (the hero's throw's host).</summary>
     void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target);
     /// <summary>What follows an NPC's shot that struck an object or a wall (floaters, status line, the object's trap and BUST script, redraws).</summary>
-    void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result);
+    void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result, AreaStrikeWeapon? weapon);
 }
 
 /// <summary>
@@ -393,12 +393,13 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     private ProjectileCrossResult NpcShotOnObject(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord struck, AreaAiHost ai, string shooterId, bool turns)
     {
         var owner = projectile.Owner;
+        var weapon = ai.StrikeWeaponOfShot(shooterId, projectile.Shot);
         if (struck.Type == 0)
         {
             var result = ai.LandShotOnObject(shooterId, projectile.Shot, null, wall: true, wallRow: struck);
             Ended(projectile, kind, $"wall:{struck.Key.SourceIndex}", $"an NPC's shot on a wall: disposition={result?.Disposition} failure={result?.Failure} prevented={result?.Resolution?.Damage?.Prevented}");
             NpcShotStrikes.Add((projectile.Shot.Id, $"wall:{struck.Key.SourceIndex}", result?.Disposition ?? GameSessionDisposition.Rejected, null));
-            if (result is { Disposition: not GameSessionDisposition.Rejected }) live.NpcObjectHit(shooterId, struck, null, result);
+            if (result is { Disposition: not GameSessionDisposition.Rejected }) live.NpcObjectHit(shooterId, struck, null, result, weapon);
             return ProjectileCrossResult.Ended;
         }
         if (live.IsCompanion(struck.Key) || (live.ObjectTargets?.Target(owner, struck.Key, live.Trapped) ?? (struck.Key == projectile.Target.Key ? projectile.Object : null)) is not { Refusal: null, Object: { } objectTarget } target || target.Kind is DamageableObjectKind.Item)
@@ -411,7 +412,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         var landed = ai.LandShotOnObject(shooterId, projectile.Shot, objectTarget, wall: false);
         Ended(projectile, kind, target.Entity, $"an NPC's shot on an object: disposition={landed?.Disposition} failure={landed?.Failure} outcome={landed?.Resolution?.Outcome} damage={landed?.Object?.Damage}");
         NpcShotStrikes.Add((projectile.Shot.Id, target.Entity, landed?.Disposition ?? GameSessionDisposition.Rejected, landed?.Object is { } hit ? hit.Damage - hit.DamageBefore : null));
-        if (landed is { Disposition: not GameSessionDisposition.Rejected }) live.NpcObjectHit(shooterId, struck, target, landed);
+        if (landed is { Disposition: not GameSessionDisposition.Rejected }) live.NpcObjectHit(shooterId, struck, target, landed, weapon);
         return ProjectileCrossResult.Ended;
     }
 
@@ -643,25 +644,26 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     /// <summary>
     /// ARC-MAGIC-5714 (PF16; 0x4B4390 at 0x4B4491), Original only: the shot ends on a destroyed target. The weapon's hit scripts (7, and 34 for a critical) and the item event run, a thrown item lands and a boomerang turns back;
     /// the damage step asks the target's taking-damage script (23) and refuses, so nothing of the gone object is written. ARC-MAGIC-5736 (PF17): a door, container, trap or scenery ends it the same way; the attacking NPC's critter-hits script (26)
-    /// follows the weapon's, and the hero's hit on a critter sounds. Not built: the alert of the end (0x4A9650), which repeats the attack event raised for the living target.
+    /// follows the weapon's, and the hit sounds as any other (ARC-UI-5858). Not built: the alert of the end (0x4A9650), which repeats the attack event raised for the living target.
     /// </summary>
     private ProjectileCrossResult EndOnDestroyed(AreaProjectile projectile, AreaObjectRecord struck)
     {
         var entity = (struck.Type is 15 or 16 ? null : live.ObjectTargets?.EntityOfKey(struck.Key)) ?? AreaUseScriptHost.EntityId(struck);
         var events = ShotEndEvents(projectile);
         var scripts = projectile.Owner.QueryShotEndScripts(projectile.Shot);
-        // A trap's shot is its shooter object's: no critter-hits script and no sound of the hero's.
+        // A trap's shot is its shooter object's: no critter-hits script and no sound.
         var trap = projectile.Owner.QueryTrapShot(projectile.Shot);
         Ended(projectile, ProjectileStrikeKind.Target, entity, "the target is destroyed: no damage");
+        var attacker = (projectile.Shooter ?? projectile.Thrower) is { } npc ? AreaConversationState.EntityId(npc) : null;
+        var weapon = attacker is not null ? live.AiBuilt?.StrikeWeaponOfShot(attacker, projectile.Shot) : scripts is { } made ? new AreaStrikeWeapon(made.Weapon, projectile.Weapon?.Item1) : null;
         var end = StruckEnd(projectile, hit: true, entity);
         RunShotEndScripts(projectile, scripts, destination: true);
         if (ReferenceEquals(projectile.Owner, live.Session))
         {
-            var attacker = (projectile.Shooter ?? projectile.Thrower) is { } npc ? AreaConversationState.EntityId(npc) : null;
             if (attacker is not null && trap is null)
                 RunWeaponPoints([Arcanum.Scripting.Scr.ScrPoint.CritterHits], new(live.Map, live.ScriptCodeOfCast(attacker)), new(live.Map, live.ScriptCodeOfCast(entity)), null, $"ARC-MAGIC-5736 critter-hits attacker={attacker} target={entity}");
             live.TakingDamageGoesOn(entity, trap?.Shooter ?? attacker ?? SessionSpellCaster.Hero);
-            if (attacker is null && trap is null && struck.Type is 15 or 16) live.DestroyedCritterHit(struck, entity, scripts?.Critical == true);
+            if (trap is null) live.DestroyedHit(attacker, struck, entity, scripts?.Critical == true, weapon);
         }
         FireShotEnd(projectile, events);
         RunThrownItemScriptAfterStrike();

@@ -602,7 +602,7 @@ public partial class TerrainViewerApp
                     PlayNpcAmmunitionRefusalSound(notice.Npc, AttackRefusal.OutOfAmmunition);
                     break;
                 case AreaAiNoticeKind.Hit:
-                    AiHit(notice);
+                    AiHit(notice, notice.StrikeWeapon, notice.Result!.Shots.Count > 0);
                     redraw = true;
                     break;
                 case AreaAiNoticeKind.HeroAttacksBack:
@@ -734,7 +734,7 @@ public partial class TerrainViewerApp
     private bool RunNpcTilePending() => _npcTilePending.Run(_mapTransfers, TileScripts);
 
     // An NPC's hit: the status line, a stun's end, a killed NPC's fall, the bodies and the inventory.
-    private void AiHit(AreaAiNotice notice)
+    private void AiHit(AreaAiNotice notice, AreaStrikeWeapon? weapon, bool flies)
     {
         var owner = _areaSession!;
         var result = notice.Result!;
@@ -744,6 +744,7 @@ public partial class TerrainViewerApp
             + AreaCombatHost.Describe(result, life?.Status.HitPoints, life?.Status.MaxHitPoints);
         // ARC-COMBAT-1738 (0x4B4390 → 0x4B83E0): a hero whose weapon the strike took (dropped, destroyed or broken by a critical) wields the best weapon it still holds, before anything reads its equipment.
         if (hero) HeroWeaponLostToStrike(result, EntityRow(notice.Npc), false);
+        PlayStrikeSounds(notice.Npc, weapon, hero ? null : EntityRow(notice.Target!), notice.Target!, result.Resolution, flies);
         FloatCritterAttack(result, notice.Npc, hero ? HeroFloater : notice.Target!);
         // ARC-AI-1527 (0x4AEAB0): a follower of the PC an NPC's hit brought below a fifth of its hit points says its near-death line.
         FollowerAttackComments(result, notice.Npc, hero ? HeroFloater : notice.Target!);
@@ -792,7 +793,8 @@ public partial class TerrainViewerApp
         }
         if (notice.Target is not null && notice.Result is not null)
         {
-            AiHit(notice);
+            // ARC-UI-5858 (SN41): the thrown item is the strike's weapon; one that flies sounds when it strikes.
+            AiHit(notice, notice.Item is { } item ? new(item, notice.ThrownPrototype) : null, thrown.Shots.Count > 0);
             return;
         }
         _aiNotice = $"{AiName(notice.Npc)} throws: {(thrown.ScriptDeclined ? "the item's throw script refuses" : thrown.Shots.Count > 0 ? "it flies" : thrown.Landed is null ? $"refused ({thrown.Failure})" : "it lands")}";

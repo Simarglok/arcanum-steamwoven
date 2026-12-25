@@ -172,10 +172,8 @@ public sealed class CarriedCompanionItems5733Tests
         Assert.AreEqual((1, (CellCoord?)PalCell, (CellCoord?)null), (Places(owner), Lies(owner, Exterior), Lies(owner, Cave)));
     }
 
-    [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void A_made_item_and_one_of_a_map_not_attached_drop_or_are_refused(bool unattached)
+    // A loaded session whose other NPC holds the sword of a map that is not attached, or a made item.
+    private static (GameSessionOwner Owner, string Item) HeldByOther(bool unattached)
     {
         using var owner = Owner();
         string item;
@@ -191,10 +189,46 @@ public sealed class CarriedCompanionItems5733Tests
             Done(made);
             item = made.Item!;
         }
-        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(GameSessionFailure.None, restored.AttachMapInventory(Exterior, new([new(Other, SessionHolderKind.Npc, false, false, [], [])], [])).Failure);
+        return (restored, item);
+    }
+
+    // ARC-WORLD-5815: the throw refuses what the drop refuses, before any roll or lift; a host that reads the row lets it fly.
+    [TestMethod]
+    [DataRow(true, false, false)]
+    [DataRow(true, true, false)]
+    [DataRow(true, true, true)]
+    [DataRow(false, false, false)]
+    [DataRow(false, true, false)]
+    public void A_made_item_flies_and_one_of_a_map_not_attached_only_when_its_row_is_read(bool unattached, bool hosted, bool read)
+    {
+        var (restored, item) = HeldByOther(unattached);
+        using var _ = restored;
+        var host = new NpcThrowScriptTests.Host(restored);
+        if (read) host.Carried[item] = [];
+        var before = restored.Version;
+        var result = restored.ThrowByNpc(before, new(NpcThrowStateTests.Combat(Other), item, 15, PalCell, Tile)
+        {
+            ThrowerWorn = new Dictionary<EquipmentSlot, SessionWearItem> { [EquipmentSlot.Weapon] = new(item, new(1000, 0, 0, false)) },
+            Flight = true,
+            Scripts = hosted ? new(host, PalCombat().Target, new int[SessionCritterIndexedWrites.StatCount]) : null,
+        });
+        var refused = unattached && !read;
+        Assert.AreEqual(refused ? (GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 0) : (GameSessionDisposition.Changed, GameSessionFailure.None, 1),
+            (result.Disposition, result.Failure, result.Shots.Count));
+        Assert.AreEqual((refused, refused), (Holds(restored, Other, item), restored.Version == before), "a refused throw rolls and lifts nothing");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_made_item_and_one_of_a_map_not_attached_drop_or_are_refused(bool unattached)
+    {
+        var (restored, item) = HeldByOther(unattached);
+        using var _ = restored;
         var worn = new Dictionary<EquipmentSlot, SessionWearItem> { [EquipmentSlot.Weapon] = new(item, new(1000, 0, 0, false)) };
-        var outcome = restored.SpellWeaponDrop(NpcThrowStateTests.Combat(Other).Target, worn, PalCell, null, out _).Single().Outcome;
+        var outcome = restored.SpellWeaponDrop(NpcThrowStateTests.Combat(Other).Target, worn, PalCell, null, out var _).Single().Outcome;
         Assert.AreEqual(unattached ? SessionCriticalStepOutcome.ScriptUnsupported : SessionCriticalStepOutcome.Dropped, outcome, "the scripts of a row nobody reads are not skipped");
         Assert.AreEqual((unattached, unattached ? 0 : 1), (Holds(restored, Other, item), restored.QueryPlacedItems().Count(placed => placed.Entity == item && placed.Cell == PalCell)));
     }
