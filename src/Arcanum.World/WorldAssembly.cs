@@ -165,7 +165,7 @@ public static class WorldAssembly
     public static void ReleaseReplaced(GameSessionOwner? previous)
     {
         if (previous is null) return;
-        previous.KillNotice = null; previous.DyingScript = null; previous.DangerHookScript = null; previous.NpcLifeTarget = null;
+        previous.KillNotice = null; previous.DyingScript = null; previous.KillStarted = null; previous.DangerHookScript = null; previous.NpcLifeTarget = null;
         previous.Dispose();
     }
 

@@ -16,6 +16,10 @@ The original is the measure: every fitting (brass frames, black fields, knot ban
 - The rings of the sockets are parts of their own (`RINGS`; owner decision 2026-12-11: no ring in a background), round by construction: the original's ring, turned about its fitted middle. `--shown`
   writes the backgrounds once more with the rings (and the kit's lens ring over a black lens) at their places, for a look at the window as it will be when the viewer draws the rings; those files are never masters.
 
+- The brass has the kit's common wear (`brass.py`, SWI-KIT-9) and keeps the original's mean light and dark colours (`brass_toned`).
+- Where no art shows the plank bare, the plank is made up; there a window takes the grain of its own art (`own_figure`).
+- The buttons in the sockets, arts 32, 283 and 284 (`FACES`): a clean dome, the symbol and the states; the piece of ring painted into those arts is left out.
+
 No original or derived pixel is in git. Same inputs give the same bytes.
 """
 from __future__ import annotations
@@ -33,6 +37,8 @@ from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_backdrop as fb  # noqa: E402
+from brass import worn  # noqa: E402
+import disc_kit  # noqa: E402
 import plank  # noqa: E402
 import schematic_surface as ss  # noqa: E402
 
@@ -69,12 +75,14 @@ RINGS = (Ring(DELETE, 745, 131.61, 372.10, 18.47),
          Ring(BAR, 765, 52.42, 351.21, 11.50), Ring(BAR, 765, 266.44, 351.22, 11.50))
 # the ring parts made here: the ring they are taken from, the reach of the brass and of the shadow beyond the inner edge (units)
 RING_PARTS = {DELETE: (RINGS[0], 2.4, 8.0), PORTRAIT: (RINGS[3], 1.9, 5.0), CHOICE: (RINGS[7], 2.1, 9.0), BAR: (RINGS[9], 1.7, 2.5)}
+FACES = ("big_grn_l", "big_grn_r", "cncl_big")     # the buttons in these sockets: `plate.<name>`, remade without the piece of ring painted into arts 283, 284 and 32
+FACE_LIGHT, FACE_SOFT, FACE_WELL = 5.0, 0.2, 0.6   # degrees round the dome; units along the radius; units: the black rim of the face
 RING_LIGHT = 7.0                                 # degrees: the ring's light is smoothed this much round it
 BARS = (30, 226, 292, 384)                       # x0, y0, x1, y1: the three lower bars; art 766 has them without the domes and rings of art 765
 # Rivets, as the art and the middle and radius in units: too small for the enlarger, so each is a round dome whose light is fitted to the original's own pixels.
-RIVETS = {745: ((103.3, 355.9, 1.9), (103.3, 386.9, 1.9), (158.3, 356.9, 1.9), (158.3, 387.9, 1.9)),
-          765: ((85.8, 76.0, 2.8), (85.8, 108.0, 2.8), (233.8, 74.0, 2.8), (233.8, 106.0, 2.8)),
-          322: ((508.3, 14.9, 1.8), (620.3, 15.2, 1.8), (540.3, 15.7, 3.0), (549.6, 15.8, 4.2), (581.6, 15.9, 4.2), (590.6, 15.6, 3.0))}
+RIVETS = {745: ((103.95, 356.0, 2.8), (103.95, 387.0, 2.8), (158.95, 357.0, 2.8), (158.95, 388.0, 2.8)),
+          765: ((85.8, 76.0, 2.8), (85.8, 108.0, 2.8), (233.8, 74.0, 2.8), (233.8, 106.0, 2.8), (317.6, 17.3, 1.7), (769.9, 17.3, 1.7), (317.6, 150.5, 1.7), (769.9, 150.5, 1.7)),
+          322: ((508.3, 14.9, 1.8), (620.3, 15.2, 1.8), (540.3, 15.7, 3.0), (549.6, 15.8, 4.2), (581.6, 15.9, 4.2), (590.6, 15.6, 3.0), (431.6, 16.4, 1.7), (698.9, 16.4, 1.7))}
 RIVETS[766] = RIVETS[765]
 # Plain trims two units wide, x0, y0, x1, y1: the enlarger draws them too thin, so they are laid as the original has them, each line of its pixels at its full width.
 TRIMS = {745: ((31, 109, 230, 111), (31, 343, 230, 345), (31, 109, 33, 345), (209, 109, 211, 345), (228, 109, 230, 345)),
@@ -94,8 +102,8 @@ CELL, JOIN = 6, 24                                 # units: the cell in which th
 OWN_SOFT = 4.0                                    # px: how softly a window's own figure passes into the plank
 SCROLL_GAP = 7                                    # units: the widest gap closed there
 WHOLE = {333: ((469, 38, 486, 368),), 322: ((197, 263, 326, 322),)}      # no plank in a shadow, whatever the colour says: the slate of the slider's track, the black field
+CRISP = (1.8, 5, 1.1)                            # px of the softness taken out, px of the neighbours, how much of it
 FLOW_WIDE, FLOW_STEPS, FLOW_EDGE = 6.0, 14, 40.0  # px: how wide the direction of a line is measured; steps of 2 px to each side along it; the slope (Sobel, luma) from which a place is a line
-GRAIN = (1.1, 0.03)                              # px, share of the light
 STRAIGHT_SOFT = 14.0                             # px along the run
 PICTURES = {333: ((573, 266, 612, 310), (668, 266, 712, 310))}      # the two paper pictures: held closer to the original's pixels, so the face stays the original's
 # the pictures the enlarger made from `inputs`: name and look -> sha256
@@ -322,11 +330,19 @@ def flowed(image: np.ndarray, where: np.ndarray) -> np.ndarray:
     return out
 
 
-def grained(image: np.ndarray) -> np.ndarray:
-    """The brass with a fine grain of its own: smoothing takes a third of the original's away, and flat metal reads as plastic."""
-    noise = ndi.gaussian_filter(np.random.default_rng(2934).standard_normal(image.shape[:2]), GRAIN[0])
-    metal = np.clip((image[..., 0] - image[..., 2] - 12) / 20, 0, 1)
-    return np.clip(image * (1 + noise / noise.std() * GRAIN[1] * metal)[..., None], 0, 255)
+def crisp(picture: np.ndarray) -> np.ndarray:
+    """The edges of the fittings as sharp as new material: the original's softness goes, and no edge gets a halo, because no pixel leaves the range of its neighbours."""
+    low, high = (kind(picture, (CRISP[1], CRISP[1], 1)) for kind in (ndi.minimum_filter, ndi.maximum_filter))
+    soft = np.dstack([ndi.gaussian_filter(picture[..., c], CRISP[0]) for c in range(3)])
+    return np.clip(picture + CRISP[2] * (picture - soft), low, high)
+
+
+def metal_of(picture: np.ndarray, cover: np.ndarray) -> np.ndarray:
+    """0..1: the brass of the fittings, told from wood, slate and black fields by its colour; its white glints lie inside it."""
+    soft = np.dstack([ndi.gaussian_filter(picture[..., c], 1.5) for c in range(3)])
+    warm = np.clip(((soft[..., 0] - soft[..., 2]) / np.maximum(soft[..., 0], 1) - 0.44) / 0.10, 0, 1) * np.clip((soft @ LUMA - 18) / 14, 0, 1)
+    glint = np.clip((soft @ LUMA - 110) / 25, 0, 1)
+    return ndi.gaussian_filter(ndi.grey_closing(np.maximum(warm, glint), (5, 5)), 0.6) * cover
 
 
 def straightened(image: np.ndarray, boxes) -> None:
@@ -411,6 +427,26 @@ def tinted(wood: np.ndarray, light: np.ndarray, clean: np.ndarray, found: np.nda
     return wood
 
 
+def brass_halves(clean: np.ndarray, found: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The darker and the lighter brass of the original, as units."""
+    light = clean @ LUMA
+    where = ndi.binary_erosion(found) & (light > 30)
+    low, high = np.percentile(light[where], (35, 65))
+    return where & (light < low), where & (light > high)
+
+
+def brass_toned(picture: np.ndarray, metal: np.ndarray, clean: np.ndarray, found: np.ndarray, rounds: int = 3) -> np.ndarray:
+    """The brass with a gain and an offset a colour, so that its dark and its light parts keep the original's mean colours under the common wear."""
+    halves = brass_halves(clean, found)
+    for _ in range(rounds):
+        now = plank.at_original_size(picture)
+        both = np.zeros((2, 3))
+        for c in range(3):
+            both[:, c] = np.linalg.solve([[now[q][:, c].mean(), 1.0] for q in halves], [clean[q][:, c].mean() for q in halves])
+        picture = np.clip(picture + metal[..., None] * (picture * both[0] + both[1] - picture), 0, 255)
+    return picture
+
+
 def window(number: int, clean: np.ndarray, bare: np.ndarray, wood: np.ndarray, art: np.ndarray, detail: np.ndarray, made_up: np.ndarray) -> np.ndarray:
     """One background on the master's grid: the plank in the original's shadows, the fittings over it."""
     found = fittings_of(number, clean, bare)
@@ -420,13 +456,18 @@ def window(number: int, clean: np.ndarray, bare: np.ndarray, wood: np.ndarray, a
     ground = own_figure(mended(tinted(wood, light, clean, found) * light, clean, found), picture, detail * light, clean, found, made_up)
     picture = flowed(picture, cover > 0)
     straightened(picture, STRAIGHTS.get(number, ()))
-    picture = grained(picture)
     for x0, y0, x1, y1 in PICTURES.get(number, ()):
         place = np.s_[round(y0 * K):round(y1 * K), round(x0 * K):round(x1 * K)]
         picture[place] = (picture * 0.25 + plank.resized(clean, ZONE) * 0.75)[place]
+    picture = crisp(picture)
+    trimmed(picture, cover, clean, TRIMS.get(number, ()))
+    metal, brass = metal_of(picture, cover), found.copy()
+    for x0, y0, x1, y1 in PICTURES.get(number, ()):
+        metal[round(y0 * K):round(y1 * K), round(x0 * K):round(x1 * K)] = 0
+        brass[y0:y1, x0:x1] = False
+    picture = brass_toned(worn(picture, metal), metal, clean, brass)
     for x, y, radius in RIVETS.get(number, ()):
         dome(picture, clean, x, y, radius)
-    trimmed(picture, cover, clean, TRIMS.get(number, ()))
     return np.clip(ground * (1 - cover[..., None]) + picture * cover[..., None], 0, 255)
 
 
@@ -441,7 +482,7 @@ def strips(local_root: Path) -> np.ndarray:
     return out
 
 
-def ring_part(ring: Ring, brass: float, reach: float, whole: np.ndarray, clean: np.ndarray | None, picture: np.ndarray) -> np.ndarray:
+def ring_part(ring: Ring, width: float, reach: float, whole: np.ndarray, clean: np.ndarray | None, picture: np.ndarray) -> np.ndarray:
     """The ring alone, RGBA at the master's scale, its middle in the middle of the canvas: the enlarged original's ring turned about its middle, so it is round, and the shadow it casts as black (none without `clean`, the ground)."""
     side = int(np.ceil(2 * (ring.radius + reach) * K / 6)) * 6
     far = distance((side, side), side / 2 / K, side / 2 / K, K)
@@ -456,14 +497,63 @@ def ring_part(ring: Ring, brass: float, reach: float, whole: np.ndarray, clean: 
         return np.dstack([ndi.map_coordinates(polar[..., c], at, order=1, mode="grid-wrap") for c in range(polar.shape[2])])
     colour = rolled(unrolled(picture, K))
     edge = 0.5 / K
-    metal = np.clip((far - ring.radius) / (2 * edge) + 0.5, 0, 1) * np.clip((ring.radius + brass - far) / (2 * edge) + 0.5, 0, 1)
+    metal = np.clip((far - ring.radius) / (2 * edge) + 0.5, 0, 1) * np.clip((ring.radius + width - far) / (2 * edge) + 0.5, 0, 1)
+    colour = worn(colour, metal, at=(round(ring.x * K), round(ring.y * K)))
     ground = np.maximum(unrolled(whole if clean is None else clean, 1.0) @ LUMA, 1.0)
     dark = np.clip(1 - (unrolled(whole, 1.0) @ LUMA) / ground, 0, 1)[..., None]
-    dark[steps < ring.radius + brass] = dark[np.searchsorted(steps, ring.radius + brass)]
+    dark[steps < ring.radius + width] = dark[np.searchsorted(steps, ring.radius + width)]
     dark *= np.clip((ring.radius + reach - steps) / 1.5, 0, 1)[:, None, None]
     shadow = rolled(dark)[..., 0] * (far > ring.radius)
     alpha = metal + shadow * (1 - metal)
     return np.dstack([colour * (metal / np.maximum(alpha, 1e-6))[..., None], alpha * 255])
+
+
+def array(image) -> np.ndarray:
+    return np.frombuffer(bytes(image.data), np.uint8).reshape(image.h, image.w, 4).astype(float)
+
+
+def dome_face(fam: disc_kit.Family, plate: np.ndarray) -> np.ndarray:
+    """The clean dome on the plate's canvas, RGBA: the original's empty plate turned about the dome's middle, so its gloss is one smooth arc and its shaded side sinks into the black of the socket."""
+    colour = plate[..., :3] * (plate[..., 3:] > 0)
+    (width, height), (x, y) = fam.master, fam.centre
+    rows, columns = np.mgrid[:height, :width]
+    dx, dy = (columns + 0.5) * fam.units[0] / width - x, (rows + 0.5) * fam.units[1] / height - y
+    far, turn = np.hypot(dx, dy), np.arctan2(dy, dx) % (2 * np.pi)
+    steps, turns = np.arange(0, fam.radius + 0.5, 0.1), np.arange(720) * np.pi / 360
+    at = [y + steps[:, None] * np.sin(turns) - 0.5, x + steps[:, None] * np.cos(turns) - 0.5]
+    polar = np.dstack([ndi.map_coordinates(colour[..., c], at, order=1, mode="nearest") for c in range(3)])
+    even = np.dstack([ndi.gaussian_filter1d(polar[..., c], FACE_LIGHT * 2, axis=1, mode="wrap") for c in range(3)])
+    middle = polar[steps < 1].mean((0, 1))
+    even = middle + (even - middle) * np.clip(steps / 3, 0, 1)[:, None, None]
+    even = ndi.gaussian_filter1d(even, FACE_SOFT * 10, axis=0, mode="nearest") * np.clip((fam.radius - FACE_WELL - steps) / 1.0, 0, 1)[:, None, None]
+    face = np.dstack([ndi.map_coordinates(even[..., c], [far * 10, turn / np.pi * 360], order=1, mode="grid-wrap") for c in range(3)])
+    return np.dstack([face, np.clip((fam.radius - far) * width / fam.units[0] + 0.5, 0, 1) * 255])
+
+
+def symbol_only(layer: np.ndarray) -> np.ndarray:
+    """A layer without the crumbs of the gloss: only the pieces that hold the symbol's red."""
+    labels, _ = ndi.label(layer[..., 3] > 0, np.ones((3, 3)))
+    red = (layer[..., 0] > 90) & (layer[..., 0] > 2.5 * layer[..., 1]) & (layer[..., 3] > 128)
+    out = layer.copy()
+    out[~np.isin(labels, np.setdiff1d(np.unique(labels[red]), 0))] = 0
+    return out
+
+
+def button_parts(local_root: Path, name: str) -> dict[str, np.ndarray]:
+    """The face, the symbol and the two states of a button, with no piece of the socket's ring in any of them."""
+    fam, disc = disc_kit.owner_of(name)
+    frames = local_root / "census" / "frames"
+    layers = {ident: array(image) for ident, image in disc_kit.family_parts(frames, fam, None, {name}).items()}
+    idle = dome_face(fam, array(disc_kit.vote_template(fam, disc_kit.plate_frames(frames, fam))))
+    down = dome_face(fam, np.median([array(disc_kit.read_frame(frames, fam, m.folder, 1)) for m in fam.members], axis=0))
+    lit = symbol_only(layers[f"plate.{name}_hover"])
+    rows, columns = np.mgrid[:fam.master[1], :fam.master[0]]
+    far = np.hypot((columns + 0.5) * fam.units[0] / fam.master[0] - fam.centre[0], (rows + 0.5) * fam.units[1] / fam.master[1] - fam.centre[1])
+    dim = np.clip(1 - (down[..., :3] @ LUMA + 2) / (idle[..., :3] @ LUMA + 2), 0, 1) * np.clip((far - 0.5 * fam.radius) / 2, 0, 1) * idle[..., 3] / 255      # the gloss goes out; the middle is the symbol's
+    over = lit[..., 3] / 255
+    alpha = over + dim * (1 - over)
+    pressed = np.dstack([lit[..., :3] * (over / np.maximum(alpha, 1e-6))[..., None], alpha * 255])
+    return {f"plate.{name}": idle, f"glyph.{name}": symbol_only(layers[f"glyph.{name}"]), f"plate.{name}_hover": lit, f"plate.{name}_pressed": pressed}
 
 
 def laid(ground: np.ndarray, part: np.ndarray, x: float, y: float) -> np.ndarray:
@@ -519,11 +609,14 @@ def build(local_root: Path, out: Path, shown: Path | None) -> dict:
     wood, clean, edge = plank.load(local_root, bare), cleaned(local_root, bare), strips(local_root)
     record: dict = {"schema": "steamwoven-menu-backdrop/1", "outputs": {}, "seams": {}, "likeness": {}}
     rings, detail, made_up = {}, fibres(local_root), unseen(local_root)
-    for name, (ring, brass, reach) in RING_PARTS.items():
+    for name, (ring, width, reach) in RING_PARTS.items():
         whole = with_rings(local_root, ring.art)
         picture = toned(enlarged(local_root, f"{ring.art}-rings", ZONE), whole)
-        rings[name] = ring_part(ring, brass, reach, whole, clean[ring.art] if name != BAR else None, picture)
+        rings[name] = ring_part(ring, width, reach, whole, clean[ring.art] if name != BAR else None, picture)
         record["outputs"][name] = save(rings[name], out / f"{name}.png")
+    for name in FACES:
+        for ident, layer in button_parts(local_root, name).items():
+            record["outputs"][ident] = save(layer, out / f"{ident}.png")
     for number, name in MASTERS.items():
         plane = window(number, clean[number], bare, wood, enlarged(local_root, f"{number}", ZONE), detail, made_up)
         if number == 745:

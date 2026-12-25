@@ -7,8 +7,8 @@ using Arcanum.World;
 
 namespace Arcanum.Presentation;
 
-/// <summary>One attack's or damage step's floaters before their lines are made: the hit (null: none) and who the two ends are.</summary>
-public readonly record struct AreaFloat(CombatFloaterHit? Hit, string Attacker, string Struck);
+/// <summary>One attack's or damage step's floaters before their lines are made: the hit (null: none), who the two ends are and whether the step killed the struck one (the kill 0x45DA20 ran, also when a dying script then stopped it).</summary>
+public readonly record struct AreaFloat(CombatFloaterHit? Hit, string Attacker, string Struck, bool Killed = false);
 
 /// <summary>What one frame's drain of the cast host's damage reads and does (ARC-DEV-4749).</summary>
 public interface IAreaCasterDamageLive
@@ -57,7 +57,7 @@ public static class AreaFloaterDecisions
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(sideOf);
         var hit = AreaCombatFloaters.Of(result, sideOf(attacker), sideOf(target));
-        return new(hit, attacker, result.Recipient == DamageRecipient.Attacker ? attacker : target);
+        return new(hit, attacker, result.Recipient == DamageRecipient.Attacker ? attacker : target, Died(result.Life));
     }
 
     /// <summary>An attack on an object. ARC-COMBAT-1140: an NPC's arrow on an object is that NPC's attack (its side colours the lines); the hero's otherwise
@@ -67,7 +67,7 @@ public static class AreaFloaterDecisions
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(sideOf);
         var hit = AreaCombatFloaters.Of(result, attacker is null ? FloaterSide.Pc : sideOf(attacker));
-        return new(hit, attacker ?? Hero, result.Life is null ? target : attacker ?? Hero);
+        return new(hit, attacker ?? Hero, result.Life is null ? target : attacker ?? Hero, Died(result.Life));
     }
 
     /// <summary>ARC-COMBAT-1138: damage without an attacker (a spell, a trap, a burn, a script) on an object or a ground item.</summary>
@@ -80,7 +80,40 @@ public static class AreaFloaterDecisions
         ArgumentNullException.ThrowIfNull(sideOf);
         var victim = step.Victim == SessionSpellCaster.Hero ? Hero : step.Victim;
         var attacker = step.Attacker is null ? victim : step.Attacker == SessionSpellCaster.Hero ? Hero : step.Attacker;
-        return new(AreaCombatFloaters.Of(step, sideOf(victim)), attacker, victim);
+        return new(AreaCombatFloaters.Of(step, sideOf(victim)), attacker, victim, Died(step.Life));
+    }
+
+    private static bool Died(LifeOutcome? life) => life?.Events.HasFlag(LifeEvents.Died) == true;
+
+    /// <summary>
+    /// Adds one hit's lines to the field in the original's order. ARC-UI-5728 (ledger TB34): the damage step 0x4B4390 makes the struck critter's lines, then the kill drops those still queued below the box, the killing hit's own
+    /// too, then the attacker's wear lines are made. False when a line was refused (the field is full).
+    /// </summary>
+    public static bool AddLines(FloaterField<string> field, AreaFloat line, IReadOnlyList<(string Owner, CombatFloater Floater)> floaters)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(floaters);
+        var added = true;
+        foreach (var (owner, floater) in floaters)
+            if (floater.Over == FloaterOver.Struck) added &= field.Add(owner, floater.Text, floater.Color);
+        if (line.Killed) field.DropQueued(line.Struck);
+        foreach (var (owner, floater) in floaters)
+            if (floater.Over == FloaterOver.Attacker) added &= field.Add(owner, floater.Text, floater.Color);
+        return added;
+    }
+
+    /// <summary>
+    /// ARC-UI-5728 (ledger TB34): whether the object a damage line floats over is destroyed or switched off, so its lines go: a created object the session no longer holds, an item deleted or switched off (<paramref name="itemGone"/>), or one whose map row is gone
+    /// (<paramref name="rowGone"/>). Never the hero. Unlike a bubble's (<see cref="OwnerGone"/> with its watch) it asks no change: a hit's lines are made here after the break the hit made, where the original makes them before it.
+    /// </summary>
+    public static bool LinesGone(string owner, Func<string, bool> createdHeld, Func<string, bool> itemGone, Func<string, bool> rowGone)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(createdHeld);
+        ArgumentNullException.ThrowIfNull(itemGone);
+        ArgumentNullException.ThrowIfNull(rowGone);
+        if (owner == Hero) return false;
+        return SessionCreatedObject.KindOf(owner) is not null && !createdHeld(owner) || itemGone(owner) || rowGone(owner);
     }
 
     /// <summary>The floater lines of one hit at the "text floaters" level, each with its owner.</summary>
@@ -92,8 +125,16 @@ public static class AreaFloaterDecisions
     {
         ArgumentNullException.ThrowIfNull(live);
         if (!live.CasterCurrent) return;
-        foreach (var step in live.TakeDamageSteps()) live.Float(CasterStep(step, live.SideOf));
+        FloatCasterSteps(live);
         foreach (var award in live.TakeExperienceAwards()) live.LevelFollowers(award);
+    }
+
+    /// <summary>ARC-UI-5728 (ledger TB34): floats the damage steps still waiting for the frame's drain and leaves the awards, so that a kill inside the frame drops the queued lines of the steps before it.</summary>
+    public static void FloatCasterSteps(IAreaCasterDamageLive live)
+    {
+        ArgumentNullException.ThrowIfNull(live);
+        if (!live.CasterCurrent) return;
+        foreach (var step in live.TakeDamageSteps()) live.Float(CasterStep(step, live.SideOf));
     }
 
     /// <summary>ARC-AI-1638: whether a landed step asks the victim's near-death line. A script's step asked it already in its answer; the hero has none.</summary>

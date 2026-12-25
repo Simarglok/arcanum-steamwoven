@@ -2749,6 +2749,8 @@ Big round buttons (ARC-UI-5204): with `ARC_STEAMWOVEN_BIGBUTTONS=1` and `ARC_ARE
 
 Logbook looks (ARC-UI-2930): the variant `ARC_STEAMWOVEN_VARIANTS=logbook` of the `bar` stage, with `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` (no `ARC_STEAMWOVEN_KIT_LOOK`), writes the whole window (`-whole.png`) with each of the logbook's seven tabs at every size of `ARC_STEAMWOVEN_SIZES`; look `original` is HD off, `after` is the kit the run was given (run it once for each kit to compare two). The background and page frame masters: `tools/steamwoven_ui/logbook_backdrop.py build`.
 
+World map looks (ARC-UI-2932): the variant `ARC_STEAMWOVEN_VARIANTS=worldmap` of the `bar` stage, with `ARC_AREA_BAR_STEAMWOVEN=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>`, writes the map, continent and town views (`-worldmap-<size>-<look>-<view>.png`, look `kit` or `original`) at every size of `ARC_STEAMWOVEN_SIZES` and checks the readout wells, the gilt line, the compass letters' places, the lens's place and its click. The master: `tools/steamwoven_ui/map_backdrop.py build`.
+
 Reading window looks (ARC-UI-3034): the variant `ARC_STEAMWOVEN_VARIANTS=reading` of the `bar` stage, with the same switches, writes the whole window (`-whole.png`) with each of the six papers and a script-given picture (art 626) at every size, looks `original` and `after`. The synthetic kit of the `kit` variant checks every paper and that a set without the side bar, the desk or the book's sheet leaves the window its own art whole.
 
 Round-part shadow (ARC-UI-3348): the variant `ARC_STEAMWOVEN_VARIANTS=roundshadow` of the `bar` stage, with the two switches above, writes the same pictures and the whole window (`-whole.png`) for one button of every size that casts the shared shadow (`spells-college`, `skills-tab`, `tech-tab`, `inventory-arrange`, `map-travel`, `map-compass`, `quantity-all`, `dialog-accept`); its look `now` is the kit with the one shadow of before the rule. The `menu` stage with `ARC_AREA_MENU_COLUMN=1` and the same switches adds the new character screen's Back (`newcharacter-back`).
@@ -2785,6 +2787,10 @@ python3 -B tools/steamwoven_ui/menu_backdrop.py self-test
 
 Run with the private venv of `schematic.py`; the folders must lie below `local/steamwoven-ui`. `build` reads the enlarged pictures in `outbox/ARC-UI-2934-menus/` (`<name>-photo.png`, `<name>-line.png`), pinned by hash in `ENLARGED`. To make them again, run `realesrgan-ncnn-vulkan -s 4` over the folder of `inputs` with the models `realesrgan-x4plus` (photo) and `realesrgan-x4plus-anime` (line), and pin the new hashes. `build` prints the joins with the menu strips and the likeness to the original, and fails when a join is over 1.5.
 `--shown` is for captures only: its backgrounds have the socket rings, and the save window the kit's lens ring over a black lens, painted in; they are never masters.
+
+## Steamwoven common brass (ARC-UI-2934)
+
+`tools/steamwoven_ui/brass.py` (private venv of `schematic.py`) holds the wear that every brass part of the kit shares (SWI-KIT-9): `worn(picture, cover, at=(x, y))` lays it over a part's own form and light, `cover` says where the brass is, `at` is the picture's corner on the window in px, so parts that meet share one surface. It keeps the mean colour of every place of about 22 px. Check: `python3 -B tools/steamwoven_ui/brass.py self-test`.
 
 ## Steamwoven strip seams and top strip board (ARC-UI-3189)
 

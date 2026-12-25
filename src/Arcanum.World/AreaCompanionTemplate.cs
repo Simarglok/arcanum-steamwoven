@@ -20,6 +20,9 @@ namespace Arcanum.World;
 public sealed record AreaCompanionTemplate(AreaSpeaker Speaker, AreaCompanionFacts Facts, SessionMapId Home, CellCoord HomeOrigin,
     CellCoord HomeWorld, IReadOnlyList<AreaDrawCommand> Commands, IReadOnlyDictionary<AreaVisualKey, AreaVisualRecord> Visuals, bool Created = false)
 {
+    /// <summary>ARC-RENDER-5735: the facing its map data draws it in (<see cref="AreaAiNpc.MapFacing"/>): what it faces while the session records no placement for it.</summary>
+    public NeighborDirection MapFacing => new AreaAiNpc(Entity, Speaker.Row, default).MapFacing;
+
     /// <summary>The first <see cref="AreaSpeaker.Index"/> of a created critter's speaker (the index only names its grid actor: no map has this many dialog NPCs).</summary>
     public const int CreatedIndexBase = 1_000_000;
 

@@ -180,6 +180,45 @@ class RingTests(unittest.TestCase):
         self.assertAlmostEqual(float((out * yy).sum() / out.sum()), 40.3 * 3.6, delta=0.02)
 
 
+class FaceTests(unittest.TestCase):
+    def test_a_face_is_a_clean_dome_without_the_painted_piece_of_ring(self):
+        fam, _ = mb.disc_kit.owner_of("big_grn_l")
+        rows, columns = np.mgrid[:fam.units[1], :fam.units[0]] + 0.5
+        far = np.hypot(columns - fam.centre[0], rows - fam.centre[1])
+        art = np.dstack([np.where(far < 14, 25.0, 0.0)] * 3 + [np.full(far.shape, 255.0)])
+        art[(far > 16.2) & (columns > 20) & (rows > 16), :3] = BRASS
+        face = mb.dome_face(fam, art)
+        self.assertEqual(face.shape, (*fam.master[::-1], 4))
+        self.assertLess((face[..., :3] @ mb.LUMA)[face[..., 3] > 0].max(), 30)
+        rows, columns = np.mgrid[:fam.master[1], :fam.master[0]] + 0.5
+        away = np.hypot(columns * fam.units[0] / fam.master[0] - fam.centre[0], rows * fam.units[1] / fam.master[1] - fam.centre[1])
+        self.assertEqual(face[away > fam.radius + 0.4][:, 3].max(), 0)
+        self.assertEqual(face[away < fam.radius - 0.4][:, 3].min(), 255)
+
+    def test_the_crumbs_of_the_gloss_leave_the_symbol(self):
+        layer = np.zeros((40, 40, 4))
+        layer[10:20, 10:20] = (160, 0, 30, 255)
+        layer[20, 10:20] = (0, 0, 0, 255)
+        layer[2:4, 2:4] = (200, 210, 170, 255)
+        clean = mb.symbol_only(layer)
+        self.assertEqual(clean[2:4, 2:4].max(), 0)
+        self.assertTrue(np.array_equal(clean[10:21, 10:20], layer[10:21, 10:20]))
+
+
+class OwnFigureTests(unittest.TestCase):
+    def test_a_strand_runs_on_where_the_plank_is_made_up(self):
+        clean, found = wood(), np.zeros((400, 800), bool)
+        clean[100:110, 200:400] *= 0.6
+        cut = clean.copy()
+        cut[100:110, 300:400] = clean[90:100, 300:400]
+        where = np.zeros((400, 800), bool)
+        where[80:130, 300:420] = True
+        big = lambda image: mb.plank.resized(image, mb.ZONE)
+        done = mb.plank.at_original_size(mb.own_figure(big(cut), big(clean), big(clean), clean, found, where))
+        self.assertLess(abs(done[102:108, 310:390] - clean[102:108, 310:390]).mean(), 3)
+        self.assertLess(abs(done[200:, :] - cut[200:, :]).mean(), 1)
+
+
 class CoverTests(unittest.TestCase):
     def test_the_cover_is_the_window_s_own_cut_with_an_open_oval(self):
         plane = np.dstack([np.tile(np.linspace(20, 200, 2880), (1440, 1))] * 3)

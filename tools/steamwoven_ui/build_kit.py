@@ -336,7 +336,7 @@ def dome_hud_parts(plates: dict[str, dict]) -> list[dict]:
     the crescent family, Cancel / Done / Clear and the two Big Green arrows: `disc_kit.py`), BY RULE from the original's frames (no Codex). Each part sits where its plate sits (anchor and windows)."""
     parts = []
     rows = [(b.name, b.art, "round_kit.py", f"a {round_kit.ROUND_MASTER} x {round_kit.ROUND_MASTER} canvas") for b in round_kit.SKILL_BUTTONS]
-    rows += [(m.name, m.art, "disc_kit.py", f"a {f.master[0]} x {f.master[1]} canvas") for f in disc_kit.FAMILIES for m in f.members]
+    rows += [(m.name, m.art, "disc_kit.py" if m.here else "menu_backdrop.py", f"a {f.master[0]} x {f.master[1]} canvas") for f in disc_kit.FAMILIES for m in f.members]
     rows += [(t.name, t.art, "school_kit.py", None) for t in school_kit.TABS]  # ARC-UI-3204: the college tabs and the skill-school buttons (coloured domes), the canvas is the plate's size
     for name, art, tool, canvas in rows:
         plate = plates.get(f"plate.{name}")
@@ -564,6 +564,8 @@ READING_WOOD = f"{PLANK}; no kit part and no lens ring shadow in it"
 MENU_PIECES = frozenset({"backdrop.saveloadbackground", "backdrop.pregencharacterbase", "backdrop.createcharacterbase", "backdrop.charrace_base", "backdrop.portname_base"})
 MENU_COVER = "hardware.saveshotcover"
 MENU_WAITS = "menu_backdrop.py, ARC-UI-2934; not installed before #5888"
+# ARC-UI-2932 (BD-E): the world map window's frame; map_backdrop.py holds the places (a test pins the id)
+MAP_FRAME = "backdrop.mapmain"
 
 
 def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindow]) -> dict:
@@ -617,6 +619,10 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"fit:{ident}"
             part["note"] = (f"the dark dome with its brass crescent: the dome is one Codex item ({DISC_PLATES[ident][0].prompt}), fitted to this part; the crescent, the gloss arc, the symbol and the states are made by rule (disc_kit.py, ARC-UI-3203)"
                             + (f"; art {DISC_PLATES[ident][1].twin.split('-')[0]} is the same picture" if DISC_PLATES[ident][1].twin else ""))
+        if ident in DISC_PLATES and not DISC_PLATES[ident][1].here:  # ARC-UI-2934: no piece of the socket's ring in the face
+            part["provenance"] = f"rule:menu_backdrop:{ident}"
+            part["note"] = ("a clean dark dome, no piece of ring painted in; under it lies hardware.delete_ring or "
+                            "hardware.portrait_ring (menu_backdrop.py, ARC-UI-2934)" + (f"; art {DISC_PLATES[ident][1].twin.split('-')[0]} is the same picture" if DISC_PLATES[ident][1].twin else ""))
         if ident in SCHOOL_PLATES:
             part["status"], part["provenance"] = "master", f"rule:school_kit:{ident}"
             part["note"] = ("the pack's own idle frame of the button as it is, cut to the ring's circle by an analytic round alpha (school_kit.py, ARC-UI-3204, owner 2026-11-25); the states are the pack's frames"
@@ -705,6 +711,10 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             what = ("the preview's frame, a cut of the same picture as backdrop.saveloadbackground, the oval open" if ident == MENU_COVER else
                     f"{PLANK} in the art's shadows, the original's brass and black fields; no ring, dome or lens")
             part["note"] = f"{what}; {MENU_WAITS}"
+        if ident == MAP_FRAME:  # ARC-UI-2932 (BD-E): the wood, the wells and gilt lines by rule, art 138's rose and ring enlarged, the letters and the legend by rule, only the bracket from the pack
+            part["status"], part["provenance"] = "master", f"rule:map_backdrop:{ident}"
+            part["note"] = ("the shared plank (plank.py); black wells with gilt lines; art 138's own rose and Travel ring enlarged; letters sunk in, legend soaked into the wood; "
+                            "bracket from the old HD pack (map_backdrop.py, #3112); Travel dome kept (#5491)")
         if lead.kind == "board":
             part["status"], part["provenance"] = "master", f"fit:{part['id']}"
             part["note"] = "strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927: the only heights that bake to the four steps exactly"
