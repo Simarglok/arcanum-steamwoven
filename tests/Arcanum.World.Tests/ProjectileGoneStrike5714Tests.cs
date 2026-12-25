@@ -146,7 +146,7 @@ public sealed class ProjectileGoneStrike5714Tests
             var ends = world.Flights.Ends.ToArray();
             Assert.AreEqual((1, mode == RuleMode.Original), (ends.Length, ends[0].Strike == ProjectileStrikeKind.Target), $"{mode}");
             if (mode == RuleMode.Original) Assert.AreEqual(target, ends[0].Struck);
-            CollectionAssert.AreEqual(mode == RuleMode.Original ? new[] { $"damage {target} {attacker}" } : [], world.Live.Asked, "an NPC's hit has no sound here");
+            CollectionAssert.AreEqual(mode == RuleMode.Original ? new[] { $"damage {target} {attacker}", $"sound {target}" } : [], world.Live.Asked, "ARC-UI-5858: an NPC's hit sounds as the hero's");
             Assert.AreEqual((0, 0, thrown ? 1 : 0), (world.Host.Count, world.Session.QueryShotsInFlight().Count, world.Flights.ThrownLandings.Count));
         }
     }

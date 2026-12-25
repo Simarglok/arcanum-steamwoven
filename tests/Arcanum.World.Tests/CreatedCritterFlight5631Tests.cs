@@ -45,7 +45,7 @@ public sealed class CreatedCritterFlight5631Tests
             "CompanionsAt" => Array.Empty<AreaObjectRecord>(),
             "get_UseScripts" => UseScripts,
             "TakingDamageGoesOn" => Note($"damage {args![0]} {args[1]}", true),
-            "DestroyedCritterHit" => Note($"sound {args![1]}", null),
+            "DestroyedHit" => Note($"sound {args![2]}", null),
             "EventRun" => args![1],
             "ScriptCodeOfCast" => args![0],
             "RunThrownItemScript" => Ran((string)args![1]!, (int)args[3]!),

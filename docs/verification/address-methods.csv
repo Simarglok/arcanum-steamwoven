@@ -104,6 +104,7 @@ src/Arcanum.Godot/TerrainViewerAttack.cs,RepeatAttackClick,exempt,host
 src/Arcanum.Godot/TerrainViewerAttack.cs,TraceLineOfFire,pending,
 src/Arcanum.Godot/TerrainViewerAudioCues.cs,PlayAmmunitionRefusalSound,exempt,host
 src/Arcanum.Godot/TerrainViewerAudioCues.cs,PlayDyingBark,pending,
+src/Arcanum.Godot/TerrainViewerAudioCues.cs,PlayStrikeSounds,exempt,host
 src/Arcanum.Godot/TerrainViewerAutoSwitch.cs,HeroThrowOutOfAmmunition,exempt,host
 src/Arcanum.Godot/TerrainViewerBloodPools.cs,LeaveBloodPoolsForNewDeaths,pending,
 src/Arcanum.Godot/TerrainViewerBodyMoves.cs,ArmedWalk,exempt,host
@@ -606,6 +607,7 @@ src/Arcanum.Session/GameSessionTraps.cs,RollNpcSpotTrap,exempt,host
 src/Arcanum.Session/GameSessionTraps.cs,TrapFlags,exempt,reference
 src/Arcanum.Session/GameSessionWear.cs,ApplyAttackWear,pending,
 src/Arcanum.Session/SessionDialogItemHoldPort.cs,FirstFollowerHolding,exempt,host
+src/Arcanum.Session/SessionSoundCues.cs,Result,exempt,reference
 src/Arcanum.Session/SessionSpellCaster.cs,ArriveMissile,pending,
 src/Arcanum.Session/SessionSpellCaster.cs,ChargeBegin,pending,
 src/Arcanum.Session/SessionSpellCaster.cs,DropQueued,pending,
