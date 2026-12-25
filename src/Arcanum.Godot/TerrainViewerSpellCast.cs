@@ -153,14 +153,18 @@ public partial class TerrainViewerApp
     // the AI walked stand on their cells too (a caster's range and line of fire, a target's tile).
     // ARC-DEV-4420: the placement is the shared AreaSpellCasterHost.Placed, the headless quest kit's too.
     private IReadOnlyDictionary<AreaObjectKey, (long X, long Y)?> SpellPlacedCompanions() =>
-        _readyArea is { } area ? AreaSpellCasterHost.Placed(_aiHost, area.Snapshot.RuntimeMap, SpellCreatedCritters(), _areaCompanions)
+        _readyArea is { } area ? AreaSpellCasterHost.Placed(_aiHost, area.Snapshot.RuntimeMap, SpellCreatedCritters(), _areaCompanions, SpellFallen())
             : new Dictionary<AreaObjectKey, (long X, long Y)?>();
 
     // ARC-DEV-076 (MIG3), ARC-MAGIC-4644: the companions whose rows the shown window does not hold (another window of this map, or their home map): spell targets, casters and party members through their home record.
     private IReadOnlyList<(string Entity, AreaObjectRecord Row)> SpellVisitingCompanions() =>
         [.. (_areaCompanions is { } group && _readyArea is { } area && group.Map.RuntimeMap == area.Snapshot.RuntimeMap
-            ? group.CastVisitors()
-            : []).Concat(SpellCreatedCritters().Select(created => (created.Made.Entity, created.Row)))];
+            // ARC-WORLD-5729: and the dead ones lying here, which the group no longer holds.
+            ? [.. group.CastVisitors(), .. SpellFallen().Where(fallen => !GroupHolds(fallen.Entity))]
+            : Array.Empty<(string Entity, AreaObjectRecord Row)>()).Concat(SpellCreatedCritters().Select(created => (created.Made.Entity, created.Row)))];
+
+    private IReadOnlyList<(string Entity, AreaObjectRecord Row)> SpellFallen() =>
+        _areaSession is { } session && _inventoryHost is { } host ? host.FallenHere(session, CurrentAreaMap) : [];
 
     // ARC-MAGIC-053: the critters the session created on the shown map with their rows (built from their prototypes, by identity): spell targets and party members like a map NPC, found by the cast map as
     // visitors (a created critter is no row of the map's file). None without the module's prototypes or an area session.

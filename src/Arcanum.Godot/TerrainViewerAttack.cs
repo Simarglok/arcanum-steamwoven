@@ -1071,7 +1071,9 @@ public partial class TerrainViewerApp
         // ARC-RENDER-4167: first the bodies redressed for what their NPCs wear now, which the fallen poses are read from.
         SyncWornBodies(area, session, holders);
         var grouped = _areaCompanions?.Companions.Select(c => c.Entity).ToHashSet() ?? [];
-        var poses = holders.Where(h => h.Holder.Kind == SessionHolderKind.Npc).Where(h => !grouped.Contains(h.Holder.Entity)).Where(h => h.Map.TryGetRow(h.Holder.Entity, out _)).Select(h => (h.Map.RuntimeMap, h.Holder.Entity, Row: h.Map.Row(h.Holder.Entity), Dead: h.Holder.Dead, Visitor: (FallenVisitor?)null))
+        var poses = holders.Where(h => h.Holder.Kind == SessionHolderKind.Npc).Where(h => !grouped.Contains(h.Holder.Entity))
+            // ARC-WORLD-5729: a companion of this map that died on another one lies there, not here.
+            .Where(h => session.QueryMapChange(new(CurrentAreaMap), AreaCompanionPlacement.MapKey(h.Holder.Entity)) is not { } away || away == CurrentAreaMap).Where(h => h.Map.TryGetRow(h.Holder.Entity, out _)).Select(h => (h.Map.RuntimeMap, h.Holder.Entity, Row: h.Map.Row(h.Holder.Entity), Dead: h.Holder.Dead, Visitor: (FallenVisitor?)null))
             // ARC-SCRIPT-4864: the dead or knocked-out NPCs of another main-map window stand here with a body of their home map's data (the shown scene has none): the fallen pose is drawn at the cell they were recorded on.
             // ARC-RENDER-4181: a companion the group still holds (knocked out) lies at the cell it stands on, in the body it is drawn with now, not at its T0 cell.
             .Concat(GroupFallenCompanions().Select(v => (map0.RuntimeMap, v.Entity, v.Template.Speaker.Row, Dead: false, Visitor: (FallenVisitor?)v)))
@@ -1137,7 +1139,7 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-SCRIPT-4864 (ledger CW10): the templates of the shown map that the companion group does not hold (a dead companion is left out of it) and whose list the inventory host added
-    /// (<see cref="AreaInventoryHost.AttachFallenWindowHolders"/>), each with its body placed on the cell the session recorded it on (<see cref="AreaCompanionBodies.PlacedBody"/>).
+    /// (<see cref="AreaInventoryHost.AttachFallenHolders"/>; a companion that died on a map of another number too, ARC-WORLD-5729), each with its body placed on the cell the session recorded it on (<see cref="AreaCompanionBodies.PlacedBody"/>).
     /// </summary>
     private IEnumerable<FallenVisitor> FallenVisitors(AreaLoadResult area, GameSessionOwner session, AreaInventoryMap shown)
     {

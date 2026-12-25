@@ -107,9 +107,10 @@ public static class AreaSpellCasterHost
     }
 
     /// <summary>
-    /// Where the cast map finds the shown map's rows that are not on their map cell: the AI host's movers, a created critter on its creation cell until the host moves it (ARC-MAGIC-053) and the hero's companions.
+    /// Where the cast map finds the shown map's rows that are not on their map cell: the AI host's movers, a created critter on its creation cell until the host moves it (ARC-MAGIC-053), the hero's companions and (ARC-WORLD-5729) the <paramref name="fallen"/> the group no longer holds (<see cref="AreaInventoryHost.FallenHere"/>), each where it lies.
     /// </summary>
-    public static Dictionary<AreaObjectKey, (long X, long Y)?> Placed(AreaAiHost? ai, int map, IEnumerable<(SessionCreatedObject Made, AreaObjectRecord Row)> created, AreaCompanionGroup? group)
+    public static Dictionary<AreaObjectKey, (long X, long Y)?> Placed(AreaAiHost? ai, int map, IEnumerable<(SessionCreatedObject Made, AreaObjectRecord Row)> created, AreaCompanionGroup? group,
+        IReadOnlyList<(string Entity, AreaObjectRecord Row)>? fallen = null)
     {
         ArgumentNullException.ThrowIfNull(created);
         var placed = new Dictionary<AreaObjectKey, (long X, long Y)?>();
@@ -117,6 +118,7 @@ public static class AreaSpellCasterHost
             foreach (var mover in ai.Movers.All) placed[mover.Key] = (mover.Cell.X, mover.Cell.Y);
         foreach (var (made, row) in created) if (!placed.ContainsKey(row.Key)) placed[row.Key] = (made.Cell.X, made.Cell.Y);
         if (group is not null && group.Map.RuntimeMap == map) group.PlaceForCast(placed);
+        foreach (var (_, row) in fallen ?? []) if (row is { WorldX: { } x, WorldY: { } y }) placed.TryAdd(row.Key, (x, y));
         return placed;
     }
 }

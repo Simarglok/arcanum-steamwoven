@@ -23,8 +23,9 @@ public sealed class AreaLedMapNpcBodies
         var own = covered.ToHashSet(StringComparer.Ordinal);
         if (_ever is not { } ever || !ReferenceEquals(ever.Session, session) || ever.Map != map)
         {
+            // ARC-WORLD-5729: one that stands, or lies dead, on another map is held too, so the group keeps its stored body out of this map.
             var seeded = session.QueryMapChanges(new SessionMapId(map))
-                .Where(c => c.Key.Scope == MapChangeScope.Entity && c.Key.Property == AreaCompanionPlacement.Property && c.Key.Entity is not null)
+                .Where(c => c.Key.Scope == MapChangeScope.Entity && c.Key.Property is AreaCompanionPlacement.Property or AreaCompanionPlacement.MapProperty && c.Key.Entity is not null)
                 .Select(c => c.Key.Entity!).ToHashSet(StringComparer.Ordinal);
             _ever = ever = (session, map, seeded);
         }
