@@ -1,16 +1,16 @@
-"""ARC-UI-3356: the lit signs of the small stone buttons by rule E: Add and Remove (arts 647, 648) and the follower panel's scroll arrows (506 to 509).
+"""ARC-UI-3356: the lit signs of the small stone buttons by rule E: Add and Remove (arts 647, 648) and the follower panel's buttons (501, 502, 506 to 509).
 
     python3 -B tools/steamwoven_ui/stone_sign.py build --out DIR [--local-root DIR] [--pack DIR] [--scale master|pack]
     python3 -B tools/steamwoven_ui/stone_sign.py compare DIR [--local-root DIR]
 
-Run with the private venv of `schematic.py` (numpy, scipy, Pillow). `build` writes the twelve plates and the two of 501 and 502 into DIR, an ignored `local/` folder: at the kit's master size,
+Run with the private venv of `schematic.py` (numpy, scipy, Pillow). `build` writes the fourteen plates into DIR, an ignored `local/` folder: at the kit's master size,
 or (`--scale pack`) at the HD pack's 4 px a unit, for a preview in the game. `compare` prints the mean colours of the light cells, the dark cells and the stone, the original's beside each plate's, reduced to the original's cells.
 
 A sign is a shape with straight edges (`PLUS`, `MINUS`, `UP`, `DOWN`), fitted to the original's cells, filled with the original's own cells as even squares, one a unit. It lies
 sunk in the stone: the slot's shadow at its upper left, the lit lip at its lower right, both soft and short; the pressed Add and Remove glow instead, as their frames do.
 The stone of 647 and 648 is the old HD pack's frame (the owner kept it, #3206), its old sign filled with stone of the same button and its broad colour the original's;
-the stone of 506 to 509 is the accepted slab of art 568 (`small-sheets/plate-schem-slab.png`) with the original's own light and dark patches; no rivets, the original has none.
-The button beside them (501, 502) keeps the pack's frame, sign and rivets; only its stone takes the original's colour, so the three buttons are one stone.
+the stone of the panel's buttons is the accepted slab of art 568 (`small-sheets/plate-schem-slab.png`) with the original's own light and dark patches; the rivets of 501 and 502 are the old HD pack's,
+the scroll arrows have none, as in the original.
 
 No original or derived pixel is in git. Same inputs give the same bytes.
 """
@@ -60,6 +60,7 @@ class Button:
     shape: tuple
     states: dict
     shade: tuple = ((-0.85, -0.85), (-0.85, 0.0), (0.0, -0.85))   # units: where the slot's shadow lies beside the shape
+    rivets: str | None = None                     # the pack's folder of the frame the rivets are taken from
     screen: str | None = None                     # the pack's folder of the frames; None: the slab
 
 
@@ -69,13 +70,13 @@ BUTTONS = (
     Button("follow_scroll_up", "506-Follow_Scroll_up", (33, 13), (120, 48), tuple(UP), {"": 0, "_pressed": 1}, UP_SHADE),
     Button("follow_scroll_up_off", "507-Follow_Scroll_up_OFF", (33, 13), (120, 48), tuple(UP), {"": 0}, UP_SHADE),
     Button("follow_scroll_dwn", "508-Follow_Scroll_dwn", (34, 13), (120, 48), tuple(DOWN), {"": 0, "_pressed": 1}, DOWN_SHADE),
+    Button("followerarrow_dwn", "501-FollowerArrow_DWN", (67, 13), (240, 48), tuple((x + 17, y) for x, y in DOWN), {"": 0}, DOWN_SHADE, "interface/followers/buttons"),
+    Button("followerarrow_up", "502-FollowerArrow_UP", (67, 13), (240, 48), tuple((x + 15, y + 1) for x, y in UP), {"": 0}, UP_SHADE, "interface/followers/buttons"),
     Button("follow_scroll_dwn_off", "509-Follow_Scroll_dwn_OFF", (34, 13), (120, 48), tuple(DOWN), {"": 0}, DOWN_SHADE),
 )
 
-# The follower panel's show and hide button beside the scroll arrows: the pack's frame with its own sign (its cells are the original's) and rivets; only the stone takes the original's broad colour.
-KEPT = (Button("followerarrow_dwn", "501-FollowerArrow_DWN", (67, 13), (240, 48), ((25.5, 2.0), (39.5, 2.0), (39.5, 4.0), (32.5, 11.0)), {"": 0}, screen="interface/followers/buttons"),
-        Button("followerarrow_up", "502-FollowerArrow_UP", (67, 13), (240, 48), ((32.5, 2.6), (39.5, 9.5), (39.5, 11.0), (25.5, 11.0), (25.5, 9.5)), {"": 0}, screen="interface/followers/buttons"))
-RIVETS = ((6.0, 6.8, 3.6), (59.2, 6.6, 3.6))     # units: middle and reach of each rivet with its shadow
+RIVETS = ((6.1, 7.0), (59.3, 6.8))                # units: the middle of each rivet in the pack's frames of 501 and 502
+RIVET = 2.55                                      # units: how far from its middle a rivet is taken
 
 
 def grid(units, size, samples: int = SAMPLES):
@@ -242,29 +243,48 @@ def pressed_tone(stone: np.ndarray, arts: dict, b: Button, size) -> np.ndarray:
     return toned(framed_pack(stone, b.units, size), art, clear_of(b, 1), size, b.units, TONE)
 
 
-def kept_frame(image: np.ndarray, art: np.ndarray, b: Button, size) -> np.ndarray:
-    """501 and 502: the pack's frame, its stone in the original's broad colour; the sign and the rivets as they are."""
-    def away(units_size):
-        xx, yy = grid(b.units, units_size, 1)
-        held = inside(b.shape, xx, yy)
-        for x, y, reach in RIVETS:
-            held |= np.hypot(xx - x, yy - y) < reach
-        return held
-    cells = ndi.binary_dilation(away(b.units), np.ones((3, 3), bool))
-    cells[0], cells[-1], cells[:, 0], cells[:, -1] = True, True, True, True
-    grey = image.mean(-1, keepdims=True) * np.ones(3)
-    stone = toned(grey, art, cells, size, b.units, 1.6)
-    share = ndi.gaussian_filter(away(size).astype(float), 0.35 * size[0] / b.units[0])[..., None]
-    return stone * (1 - share) + image * share
+def slab_cut(slab: np.ndarray, units, size) -> np.ndarray:
+    """The slab at `size`. A button wider than the slab takes two pieces of it, their soft join in the middle, under the sign."""
+    scale, (x, y) = SLAB[1], SLAB[2]
+    across = slab.shape[1] - 2 * x
+    if units[0] * scale > across:                 # two pieces, each two units over the middle
+        scale = min(scale, across / (units[0] / 2 + 2))
+    wide = min(units[0], across / scale)
+
+    def piece(top: int) -> np.ndarray:
+        cut = slab[top:top + round(units[1] * scale), x:x + round(wide * scale)]
+        return enlarged(cut, (round(size[0] * wide / units[0]), size[1]), Image.LANCZOS)
+    left = piece(y)
+    if left.shape[1] >= size[0]:
+        return left
+    right = piece(y + 500)
+    share = np.clip((np.arange(size[0]) + 0.5 - size[0] / 2) / (3.0 * size[0] / units[0]) + 0.5, 0, 1)[None, :, None]
+    first, second = np.zeros((size[1], size[0], 3)), np.zeros((size[1], size[0], 3))
+    first[:, :left.shape[1]], second[:, -right.shape[1]:] = left, right
+    return first * (1 - share) + second * share
+
+
+def riveted(ground: np.ndarray, frame: np.ndarray, b: Button, size) -> np.ndarray:
+    """The two rivets of the pack's frame on the stone, each with a short soft shadow to the lower right."""
+    xx, yy = grid(b.units, size)
+    px = size[0] / b.units[0]
+    for x, y in RIVETS:
+        shadow = ndi.gaussian_filter(reduced((np.hypot(xx - x - 0.6, yy - y - 0.6) < RIVET).astype(float))[..., 0], 0.45 * px)
+        ground = laid(ground, (8, 8, 8), 0.6 * shadow)
+        cover = reduced((np.hypot(xx - x, yy - y) < RIVET).astype(float))
+        ground = ground * (1 - cover) + frame * cover
+    return ground
 
 
 def slab_stone(slab: np.ndarray, art: np.ndarray, b: Button, size, *, pressed: bool) -> np.ndarray:
-    """506 to 509: the slab with the original's patches, a lit edge at the top and the left and the dark side at the right and the bottom; pressed the dark side is at the top and the left too."""
+    """The panel's buttons: the slab with the original's patches, a lit edge at the top and the left and the dark side at the right and the bottom; pressed the dark side is at the top and the left too."""
     units = b.units
-    scale, corner = SLAB[1], SLAB[2]
-    cut = slab[corner[1]:corner[1] + round(units[1] * scale), corner[0]:corner[0] + round(units[0] * scale)]
-    stone = enlarged(cut, size, Image.LANCZOS)
+    stone = slab_cut(slab, units, size)
     away = clear_of(b, 1)
+    if b.rivets:
+        ux, uy = grid(units, units, 1)
+        for x, y in RIVETS:
+            away |= np.hypot(ux - x, uy - y) < RIVET + 1.4
     away[0], away[-1], away[:, 0], away[:, -1] = True, True, True, True
     soft = blurred(stone, 0.8 * size[0] / units[0])
     stone = np.clip(toned(np.clip(soft + (stone - soft) * GRAIN, 1, 255), art, away, size, units, 1.1), 0, 255)
@@ -310,12 +330,11 @@ def compose(local_root: Path, pack: Path, scale: str = "master") -> dict:
                 image = glowing(ground, art, b, size) if state == "_pressed" else sunk(ground, art, b, size, shadow=0.95, lip=0.7)
             else:
                 ground = slab_stone(slab, art, b, size, pressed=state == "_pressed")
+                if b.rivets:
+                    frame = Image.open(pack / b.rivets / f"{b.name}-f000.png").convert("RGB").resize(size, Image.LANCZOS)
+                    ground = riveted(ground, np.asarray(frame).astype(float), b, size)
                 image = sunk(ground, art, b, size, shadow=0.8, lip=1.0)
             out[f"plate.{b.name}{state}"] = np.clip(np.rint(image), 0, 255).astype(np.uint8)
-    for b in KEPT:
-        size = b.master if scale == "master" else (b.units[0] * 4, b.units[1] * 4)
-        frame = np.asarray(Image.open(pack / b.screen / f"{b.name}-f000.png").convert("RGB").resize(size, Image.LANCZOS)).astype(float)
-        out[f"plate.{b.name}"] = np.clip(np.rint(kept_frame(frame, art_frame(census, b, 0), b, size)), 0, 255).astype(np.uint8)
     return out
 
 

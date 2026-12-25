@@ -92,21 +92,31 @@ class StoneTests(unittest.TestCase):
             self.assertLess(image[y, x].mean(), 10, (x, y))
 
 
-class KeptTests(unittest.TestCase):
-    def test_only_the_stone_of_the_panels_button_takes_the_originals_colour(self):
-        b = ss.KEPT[0]
-        image = np.full((48, 240, 3), (90.0, 80.0, 60.0))
-        image[14:20, 105:125], image[20:26, 18:26] = (255.0, 90.0, 50.0), (150.0, 110.0, 60.0)       # sign and rivet
-        made = ss.kept_frame(image, np.full((13, 67, 3), (60.0, 50.0, 62.0)), b, b.master)
-        self.assertTrue(np.allclose(made[17, 115], (255, 90, 50), atol=1))
-        self.assertTrue(np.allclose(made[23, 21], (150, 110, 60), atol=1))
-        self.assertTrue(np.allclose(made[30, 70], (60, 50, 62), atol=1))
+class PanelTests(unittest.TestCase):
+    def test_a_button_wider_than_the_slab_takes_two_pieces_joined_in_the_middle(self):
+        slab = np.full((1254, 1254, 3), 90.0)
+        slab[500:] = 150.0
+        made = ss.slab_cut(slab, (67, 13), (240, 48))
+        self.assertEqual(made.shape, (48, 240, 3))
+        self.assertTrue(np.allclose(made[24, 5], 90, atol=1) and np.allclose(made[24, 100], 90, atol=1))
+        self.assertGreater(made.min(), 85)                                               # no gap between the two
+        self.assertTrue(np.allclose(made[24, 140], 150, atol=1) and np.allclose(made[24, 235], 150, atol=1))
+
+    def test_the_rivets_stand_on_the_stone_with_a_shadow_at_their_lower_right(self):
+        b = next(b for b in ss.BUTTONS if b.name == "followerarrow_dwn")
+        made = ss.riveted(np.full((48, 240, 3), 60.0), np.full((48, 240, 3), 200.0), b, b.master)
+        k = 240 / 67
+        for x, y in ss.RIVETS:
+            at = lambda dx, dy: made[int((y + dy) * k), int((x + dx) * k)].mean()
+            self.assertGreater(at(0, 0), 190)
+            self.assertLess(at(2.2, 2.2), at(-2.2, -2.2) - 8)
+        self.assertTrue(np.allclose(made[24, 120], 60, atol=1))
 
 
 class ManifestTests(unittest.TestCase):
     def test_the_buttons_agree_with_the_kit(self):
         parts = {part["id"]: part for part in json.loads((Path(ss.__file__).parent / "kit.json").read_text())["parts"]}
-        for b in (*ss.BUTTONS, *ss.KEPT):
+        for b in ss.BUTTONS:
             self.assertEqual(parts[f"plate.{b.name}"]["size"], list(b.master))
             self.assertEqual((small_kit.button_named(b.name).units, small_kit.button_named(b.name).folder), (b.units, b.folder))
             for state in b.states:

@@ -594,7 +594,7 @@ STONE_SIGNS = {  # ARC-UI-3356: the lit signs of the small stone buttons by rule
     **{f"plate.{name}": "the old HD pack's stone (#3206) in the original's broad colour, its old sign filled in" for name in ("spelltech_add", "spelltech_minus")},
     **{f"plate.{name}": "the accepted slab of art 568 with the original's light and dark patches, no rivets" for name in (
         "follow_scroll_up", "follow_scroll_up_off", "follow_scroll_dwn", "follow_scroll_dwn_off")},
-    **{f"plate.{name}": "the old HD pack's frame with its own sign and rivets (#3206), only its stone in the original's broad colour, as the arrows beside it"
+    **{f"plate.{name}": "the accepted slab of art 568 with the original's light and dark patches, the rivets of the old HD pack's frame"
        for name in ("followerarrow_dwn", "followerarrow_up")},
 }
 MAP_COVER = "hardware.nav_cvr"                   # ARC-UI-5674: the live upper half of its bracket (map_cover.py)
@@ -807,8 +807,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         base = part["id"].removesuffix("_hover").removesuffix("_pressed")
         if base in STONE_SIGNS:
             part["status"], part["provenance"] = "master", f"rule:stone_sign:{part['id']}"
-            sign = "" if base.startswith("plate.followerarrow_") else "; the sign a shape with the original's own cells as even squares (rule E)"
-            part["note"] = f"{STONE_SIGNS[base]}{sign}; opaque (stone_sign.py, ARC-UI-3356)"
+            part["note"] = f"{STONE_SIGNS[base]}; the sign a shape with the original's own cells as even squares (rule E); opaque (stone_sign.py, ARC-UI-3356)"
         if base.replace("glyph.", "plate.", 1) in STONE_SIGNS and part["kind"] == "glyph":
             part["note"] = "EMPTY: the sign is in the plate (stone_sign.py, ARC-UI-3356); small_kit.py, so the size is open"
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))
