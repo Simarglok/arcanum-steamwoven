@@ -316,6 +316,9 @@ def cmd_strips(args) -> int:
             if part in kit_fit.TOP_STRIP_PARTS:
                 print(f"FIT {part}: passed by, top_strip_build.py makes it (ARC-UI-3189)")
                 continue
+            if part in kit_fit.BOTTOM_STRIP_PARTS:
+                print(f"FIT {part}: passed by, {kit_fit.BOTTOM_STRIP_PARTS[part]}.py makes it (ARC-UI-5836)")
+                continue
             y = 0 if h == TOP_H else TOP_H + WINDOW_H
             strip, alpha, final = pwork / f"strip-{prompt_id(part)}.png", pwork / f"alpha-{prompt_id(part)}.png", pwork / f"master-{prompt_id(part)}.png"
             run(["magick", str(out), "-crop", f"{w}x{h}+0+{y}", "+repage", "-alpha", "off", str(strip)])

@@ -99,7 +99,7 @@ SMOKE_PASS = ("ARC-DEV-4710 start check launcher PASS", "ARC-DEV-4710 start chec
 # packaged programs opened an installed movie, asked of every commit whose start check has it.
 MOVIE_FOLDERS = {"mac": Path("Contents/Resources/ffmpeg"), "win": Path("ffmpeg")}
 MOVIE_PASS = "ARC-DEV-5788 start check movie PASS"
-START_CHECK = PROJECT / "TerrainViewerStartCheck.cs"
+START_CHECK = "TerrainViewerStartCheck.cs"  # in the folder of its topic, or in PROJECT itself in an older commit
 RENDERER_LINE = re.compile(r"^(?:Metal|OpenGL|Vulkan|D3D)\S*.*$", re.MULTILINE)  # Godot's renderer banner, e.g. "Metal 4.0 - Forward Mobile - ..."
 SMOKE_MINUTES = 10.0
 IMAGE_MINUTES = 10.0  # each step of the disk image
@@ -376,8 +376,7 @@ def check_movie_programs(platform: Platform, product: Path) -> list[str]:
 
 def checks_movie(source: Path) -> bool:
     """Whether the commit's start check opens a movie with the packaged programs (an older commit's does not)."""
-    check = source / START_CHECK
-    return check.is_file() and MOVIE_PASS in check.read_text(encoding="utf-8")
+    return any(MOVIE_PASS in check.read_text(encoding="utf-8") for check in (source / PROJECT).rglob(START_CHECK))
 
 
 def check_smoke_log(text: str, commit: str, user_folder: str = USER_FOLDER, movie: bool = False) -> None:
