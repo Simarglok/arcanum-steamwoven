@@ -5,11 +5,11 @@ reimplementation: it opens the launcher and the original main menu, and much of 
 ([component catalogue](../project/status.md)). It contains **no game content**: it reads the files of your own copy of
 *Arcanum: Of Steamworks and Magick Obscura* (GOG release 1.0.7.4) at run time and never writes into that folder.
 
-Platforms: **macOS** (Apple silicon and Intel, one universal `.app`) and **Windows 11 x64** (a folder with
+Platforms: **macOS on Apple Silicon** (M1 or later; a compressed disk image, `.dmg`) and **Windows 11 x64** (a folder with
 `Arcanum Steamwoven.exe`, delivered as one zip).
 
-The macOS app asks for **macOS 13 or later on Apple silicon and macOS 12 or later on Intel**; .NET 10, which is inside, is supported by
-Microsoft on macOS 15 and later. The build is tried on macOS 27 on Apple silicon only.
+The macOS app needs a Mac with **Apple Silicon** and **macOS 13 or later**; it does not start on an Intel Mac. .NET 10, which is inside, is
+supported by Microsoft on macOS 15 and later. The build is tried on macOS 27 only.
 
 Every key and mouse control of the game, grouped by purpose, is in the repository:
 [Hotkeys](https://github.com/Simarglok/arcanum-steamwoven/blob/main/docs/player/hotkeys.md) (a web link, as this instruction is also copied
@@ -22,8 +22,8 @@ a chosen commit. How to build them, where they land and which commit they come f
 [Packaged builds](https://github.com/Simarglok/arcanum-steamwoven/blob/main/docs/workflow/packaging.md)
 (a web link, as this instruction is also copied beside the build as its `README.md`, next to `BUILD.txt`).
 
-**macOS:** copy `Arcanum Steamwoven.app` wherever you like (for example `/Applications`). It is a self-contained app;
-nothing else is installed.
+**macOS:** copy `Arcanum Steamwoven macOS Apple Silicon.dmg` to the Mac and double-click it. A window opens with the app, a link to the
+Applications folder and a `README.txt` with the steps of section 2. The app is self-contained; nothing else is installed.
 
 **Windows:** copy the zip to the PC (a USB stick, a shared folder or a file transfer). Section 3 says how to unpack and start
 it. The folder in it is self-contained too (the .NET runtime is inside); nothing is installed.
@@ -33,24 +33,35 @@ it. The folder in it is self-contained too (the .NET runtime is inside); nothing
 and that commit's date. `BUILD.txt` has the full commit. A build started from the source instead says
 `not a packaged build`.
 
-## 2. First start on macOS: "Open Anyway"
+## 2. Install and first start on macOS: "Open Anyway"
 
-The app is signed **ad-hoc** (no paid Apple developer account, no notarization). What happens on the first start depends
-on how the app reached the Mac:
+<!-- The part between the two marks is also the README.txt of the disk image (tools/local_dev/mac_image.py): plain ASCII, no command. -->
+<!-- disk-image-readme:start -->
+This build is for a Mac with Apple Silicon (M1 or later) and macOS 13 or later. It does not start on an Intel Mac.
 
-- **Built on this Mac, or copied from a local folder or disk:** it opens with a double click.
-- **Downloaded, received by AirDrop, a messenger or mail** (macOS marks such files as from the internet): macOS refuses
-  the first start with a message that it cannot verify the app or its developer. Then:
-  1. Double-click the app once and close the message with **Done** (not "Move to Bin").
-  2. Open **System Settings → Privacy & Security** and scroll down to **Security**. There is a line saying that
-     "Arcanum Steamwoven" was blocked, with an **Open Anyway** button. Press it and confirm with your password or Touch ID.
-  3. Start the app again and confirm in the last dialog (**Open** or **Open Anyway**). From then on it opens normally.
-     The button in System Settings is shown for a while after the blocked start; if it is gone, start the app once more.
+The app is not notarized by Apple (that needs a paid developer account), so macOS blocks its first start when it was
+downloaded or received by AirDrop, a messenger or mail. You allow it once, for this app only:
 
-  On macOS 15 and later the old "right-click → Open" shortcut no longer skips this check; use System Settings as above.
-  (Advanced, same effect: `xattr -dr com.apple.quarantine "/Applications/Arcanum Steamwoven.app"` in Terminal.)
+1. In the window of the disk image, drag **Arcanum Steamwoven** onto **Applications**. If macOS says that an older copy is
+   there, choose **Replace**. Start the game from Applications, not from the disk image.
+2. Open the **Applications** folder and double-click **Arcanum Steamwoven**. If it opens, you are done. If macOS says
+   "Apple could not verify "Arcanum Steamwoven" is free of malware that may harm your Mac or compromise your privacy",
+   click **Done** (not **Move to Trash**).
+3. Choose **Apple menu > System Settings**, click **Privacy & Security** in the sidebar and scroll down to **Security**.
+   There it says that "Arcanum Steamwoven" was blocked to protect your Mac. Click **Open Anyway**. The button is there for
+   about an hour after step 2; if it is gone, do step 2 again.
+4. macOS asks once more. Click **Open Anyway** (on some versions **Open**) and enter your login password or use Touch ID.
 
-These steps follow Apple's documentation; the build itself was started on the developer's Mac without the download mark.
+From then on the game opens with a double click. This is needed once for each new version of the game.
+
+The names above are those of macOS 27.3 in English, compared on 2026-12-25 with the system's own texts and with Apple's
+support pages: https://support.apple.com/en-us/102445 and
+https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac
+On another version or in another language they may differ a little.
+<!-- disk-image-readme:end -->
+
+A build made on this Mac, or copied from a local folder or disk, carries no download mark and opens at step 2. The steps follow Apple's
+pages; they have not yet been tried with a downloaded copy of this build.
 
 ## 3. First start on Windows 11: unzip, then "Run anyway"
 
@@ -183,7 +194,7 @@ the game as on its first run. The game folder of Arcanum is only read.
 ## 6. Updating
 
 The build does not update itself. A newer build is made on the developer's Mac as section 1 says. On macOS
-copy the new app over the old one; on Windows delete the old `Arcanum Steamwoven` folder and unpack the new zip in its place (do not unpack over it, or files of
+drag the new app from its disk image over the old one and allow it once more (section 2); on Windows delete the old `Arcanum Steamwoven` folder and unpack the new zip in its place (do not unpack over it, or files of
 the old build may stay). Settings and saves stay in the folder above. A newer build loads the saves of older builds (from the first packaged
 build on); an older build refuses a save made by a newer one.
 
@@ -253,7 +264,7 @@ The folder is named after the local date and time of the key press (`_2`, `_3`�
 that place cannot be written (a protected Windows folder such as `C:\Program Files`, a read-only disk, or a Mac app started
 from a downloaded copy that macOS runs from a hidden read-only place), the report goes to the user folder of section 5
 instead, `Arcanum Steamwoven Game/reports/YYYY-MM-DD_HH-MM-SS/`, and the window says so and why. (On a Mac, moving the app
-to another folder once, or removing its quarantine mark as in section 2, lets reports go beside it.) A build started from
+to the Applications folder, as in section 2, lets reports go beside it.) A build started from
 the source writes into its own user folder's `reports`. On a Mac, an app kept in Downloads, Desktop or Documents makes
 macOS ask once, on the first Send, whether Arcanum Steamwoven may use that folder (again after a new build replaces the
 app); if you refuse, the report goes to the user folder as above.

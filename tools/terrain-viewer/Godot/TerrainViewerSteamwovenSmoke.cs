@@ -37,8 +37,8 @@ public partial class ViewerToolsApp
         foreach (var name in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             // ARC-UI-2890: "column" is the fitted column mode; "legacy" is the Original look (its pass takes no layout checks). ARC-UI-3143: the unfitted variant "column-wood" went with the generated wood.
-            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" or "panels" or "sheetcycle" or "roundshadow" or "hexed" or "skillsigns" or "logbook" or "reading" or "schematic" or "roundcentres" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
-            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy, hotkeydrag, panels, sheetcycle, roundshadow, hexed, skillsigns, logbook, reading, schematic or roundcentres");
+            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" or "panels" or "sheetcycle" or "roundshadow" or "hexed" or "skillsigns" or "logbook" or "reading" or "schematic" or "roundcentres" or "experience" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
+            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy, hotkeydrag, panels, sheetcycle, roundshadow, hexed, skillsigns, logbook, reading, schematic, roundcentres or experience");
             list.Add((name, options));
         }
         return list;
@@ -149,6 +149,13 @@ public partial class ViewerToolsApp
                 {
                     // ARC-UI-3335: only the pop-up panels, over the kit the run was given.
                     await CheckKitPanelLooksAsync(panel, window, frames, Require);
+                    SteamwovenHud.Options = options;
+                    continue;
+                }
+                if (variant == "experience")
+                {
+                    // ARC-UI-5805: only the experience strip's lit sections, over the kit the run was given, without one and in the Original look.
+                    await CheckExperienceLooksAsync(panel, window, frames, Require);
                     SteamwovenHud.Options = options;
                     continue;
                 }

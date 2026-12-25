@@ -138,6 +138,14 @@ public static class SteamwovenKitTable
         ]),
     };
 
+    /// <summary>ARC-UI-5805: the lit sections of the experience strip (arts 773 to 782, in the order of <see cref="AreaExperienceStripLayout.Rows"/>): the part, where its top left lies in the bottom strip and its size, master pixels. A part is a clear
+    /// layer over the strip's own unlit unit (<c>hardware.hud_rail</c>): the burning tube and its light, no ground of its own (<c>tools/steamwoven_ui/gauge_kit.py</c>, <c>lit_section</c>, which holds the same places).</summary>
+    public static IReadOnlyDictionary<int, (string Part, int MasterX, int MasterY, int MasterWidth, int MasterHeight)> ExperienceSections { get; } = new Dictionary<int, (string, int, int, int, int)>
+    {
+        [773] = ("gauge.xp_pip1", 762, 132, 138, 36), [774] = ("gauge.xp_pip2", 894, 132, 138, 36), [775] = ("gauge.xp_pip3", 1032, 132, 144, 36), [776] = ("gauge.xp_pip4", 1176, 132, 138, 36), [777] = ("gauge.xp_pip5", 1314, 132, 138, 36),
+        [778] = ("gauge.xp_pip6", 1452, 132, 132, 36), [779] = ("gauge.xp_pip7", 1578, 132, 138, 36), [780] = ("gauge.xp_pip8", 1722, 132, 138, 36), [781] = ("gauge.xp_pip9", 1860, 132, 138, 36), [782] = ("gauge.xp_pip10", 1998, 132, 138, 36),
+    };
+
     /// <summary>ARC-UI-5407: where the 32-unit hotkey slot <paramref name="entry"/> stands in the bottom strip, original units: the anchor of its frame.</summary>
     private static (double X, double Y) HotkeySlot(int entry) => (HotkeyBarRules.SlotX[entry], HotkeyBarRules.SlotTop);
 
@@ -881,6 +889,23 @@ public static class SteamwovenKitComposer
         var frame = new PixelRect(0, 0, plan.Layout.WindowWidth, plan.Layout.WindowHeight);
         SteamwovenKitDraw?[] shadows = [EndShadow(set, spec.ShadowLeft, rect, frame, true), EndShadow(set, spec.ShadowRight, rect, frame, false)];
         return new(new SteamwovenKitStripPlan(Draw(boardPart, rect, rect), placed, [.. shadows.OfType<SteamwovenKitDraw>()]), []);
+    }
+
+    /// <summary>
+    /// ARC-UI-5805: the lit sections of the experience strip over the kit's bottom strip, by art number: each laid by the same rounding as the strip's layers, so its tube stands on the tube of the unit under it. All ten or none (a strip of two
+    /// kinds of lamp is worse than the pack's own): null with the parts that are missing or have another size than the table's.
+    /// </summary>
+    public static SteamwovenKitResult<IReadOnlyDictionary<int, SteamwovenKitDraw>> ExperienceSections(SteamwovenHudPlan plan, SteamwovenKitSet set)
+    {
+        var strip = plan.Column.BottomStrip;
+        var (missing, draws) = (new List<string>(), new Dictionary<int, SteamwovenKitDraw>());
+        foreach (var (art, section) in SteamwovenKitTable.ExperienceSections)
+        {
+            if (Held(set, section.Part, section.MasterWidth, section.MasterHeight) is not { } part) { missing.Add(section.Part); continue; }
+            draws[art] = Draw(part, PixelRect.FromEdges(strip.X + Device(plan, section.MasterX), strip.Y + Device(plan, section.MasterY),
+                strip.X + Device(plan, section.MasterX + section.MasterWidth), strip.Y + Device(plan, section.MasterY + section.MasterHeight)), strip);
+        }
+        return missing.Count > 0 ? new(null, missing) : new(draws, []);
     }
 
     /// <summary>

@@ -277,5 +277,35 @@ class RuleTests(unittest.TestCase):
             self.assertEqual(ramp.pixel(0, 0)[:3], (146, 0, 0))
 
 
+class LitSectionTests(unittest.TestCase):
+    """ARC-UI-5805: the lit sections of the experience strip are clear layers, so no edge of one can show on the strip."""
+
+    def sections(self) -> list[pngio.Image]:
+        manifest = gk.load_manifest()
+        return [gk.lit_section(gk.master_of(f"gauge.xp_pip{n}", manifest), gk.RAIL_LEFT[n - 1] - gk.SECTION_LEFT[n - 1], gk.RAIL_TOP - gk.SECTION_TOP, samples=1) for n in range(1, 11)]
+
+    def test_nothing_is_drawn_at_the_edges_and_only_red_near_them(self) -> None:
+        for number, image in enumerate(self.sections(), 1):
+            border = [image.pixel(x, y) for y in range(image.h) for x in range(image.w) if min(x, y, image.w - 1 - x, image.h - 1 - y) == 0]
+            self.assertLessEqual(max(p[3] for p in border), 4, number)
+            near = [image.pixel(x, y) for y in range(image.h) for x in range(image.w) if min(x, y, image.w - 1 - x, image.h - 1 - y) < 4]
+            self.assertTrue(all(p[3] == 0 or p[0] > 180 and max(p[1:3]) < 40 for p in near), number)
+
+    def test_the_tube_burns_between_the_caps_of_its_own_unit(self) -> None:
+        for n, image in enumerate(self.sections()):
+            row = gk.RAIL_TOP - gk.SECTION_TOP + gk.RAIL_TUBE[2]
+            full = [x for x in range(image.w) if image.pixel(x, row)[3] == 255]
+            left = gk.RAIL_LEFT[n] - gk.SECTION_LEFT[n]
+            self.assertEqual((full[0], full[-1]), (left + gk.RAIL_TUBE[0], left + gk.RAIL_TUBE[1] - 1), n + 1)
+
+    def test_the_viewer_lays_the_sections_and_the_units_at_the_same_places(self) -> None:
+        text = (Path(gk.__file__).resolve().parents[2] / "src/Arcanum.Presentation/SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+        manifest = gk.load_manifest()
+        for n in range(1, 11):
+            w, h = gk.master_of(f"gauge.xp_pip{n}", manifest)
+            self.assertIn(f'[{772 + n}] = ("gauge.xp_pip{n}", {gk.SECTION_LEFT[n - 1]}, {gk.SECTION_TOP}, {w}, {h})', text)
+            self.assertIn(f'new("hardware.hud_rail", {gk.RAIL_LEFT[n - 1]}, {gk.RAIL_TOP})', text)
+
+
 if __name__ == "__main__":
     unittest.main()

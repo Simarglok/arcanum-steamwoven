@@ -2194,7 +2194,7 @@ python3 -B tools/steamwoven_ui/gauge_kit.py refs [--only GROUP,...]      # the e
 python3 -B tools/steamwoven_ui/prompt_library.py inbox B-GAUGES          # the inbox: prompts, collages
 python3 -B tools/steamwoven_ui/codex_batch.py run B-GAUGES               # the owner's Codex subscription (gpt-6.1-sol): eight items, about 1 min each
 python3 -B tools/steamwoven_ui/gauge_kit.py cut [--only GROUP,...] [--dry-run]   # the results -> cells -> fit.py masters (+ the moon and counter composites, the joined chain)
-python3 -B tools/steamwoven_ui/gauge_kit.py rule [--only PART,...]       # the 16 rule parts -> masters/ and provenance/rule/
+python3 -B tools/steamwoven_ui/gauge_kit.py rule [--only PART,...]       # the 26 rule parts -> masters/ and provenance/rule/
 python3 -B tools/steamwoven_ui/gauge_kit.py sheet --out FILE             # the before / after composite (English labels)
 ```
 
@@ -2203,7 +2203,7 @@ picture): `cut` maps the layout onto the result by the bounding box of what is n
 a cut-out is centred on a transparent canvas within 15 %) and fits it; a result the generator refused for its aspect is read from its run folder and the record says so (`accepted`). A moon disc and a counter's picture are layers: scaled and placed by their content box on the original's (the moons by
 one scale, the left edge and the bottom of the whole disc, because the frame cuts the disc's top) and laid over the base master with `over`. A keyed cut-out that the standard halo gate refuses (a bumpy brass rim, a needle a few pixels wide, measured before the safety net) is fitted with the least of the recorded
 overrides `--halo-limits 8,20` or `16,40` (each is under the cap 20,45; the safety net recolours the band as always; the override is in the part's fit record under `limits.halo_override`). The rule parts: the rows (or columns) of one band are replaced by their per-column median and the profile is resampled by the fit tool's
-premultiplied Catmull-Rom; the four small detailed parts the owner wanted free of generated tone shift (`scrllslidem1`, `timepnts`, `mt_apt`, `amo_rol`, axis `smooth`) are the original's frame resampled and nothing else (their cells stay in the collages' layouts but are not used); `gauge.item_dam` is the last of its nine linear-ramp frames.
+premultiplied Catmull-Rom; the four small detailed parts the owner wanted free of generated tone shift (`scrllslidem1`, `timepnts`, `mt_apt`, `amo_rol`, axis `smooth`) are the original's frame resampled and nothing else (their cells stay in the collages' layouts but are not used); the ten lit sections of the experience strip (axis `lit`, ARC-UI-5805) are clear layers over the strip's unlit unit `hardware.hud_rail`: its burning tube and red light by the original's own fall-off, nothing at the edges; `gauge.item_dam` is the last of its nine linear-ramp frames.
 The halo override has a ceiling: `fit.py --halo-limits` takes finite values up to 20,45 and refuses more (the ceiling and the used pair are in `limits.halo_override` of every fit record that used it, 6 parts of this batch); the gate's final edge check is a safety net that recolours the band and always passes, so the ceiling is the real limit (#3073 tracks the gate itself). `kit_check.py` looks at the masters on disk and fails a master that has a visible pixel of the generation ground's colour (magenta): transparency is the alpha channel alone (`--no-masters` skips it); it also fails a socketed part that is off centre or has a fringe ([TRD SWI-VER-8 and 9](../ui/steamwoven-interface-trd.md#verification)). The two chain strips are the same picture. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_gauge_kit` (about 1 s; also in `tools/local_dev/run_tests.py`).
 
 
@@ -2477,7 +2477,7 @@ The original's Bink movies play through `ffmpeg` as a separate program ([Bink mo
 
 ### Own FFmpeg build (ARC-DEV-5787)
 
-`tools/local_dev/ffmpeg_build.py` builds a small FFmpeg of our own for macOS (universal: arm64 from macOS 13.0, x86_64 from 12.0) and Windows (x64), under
+`tools/local_dev/ffmpeg_build.py` builds a small FFmpeg of our own for macOS (arm64, from macOS 13.0; Apple Silicon only since ARC-DEV-5808) and Windows (x64), under
 LGPL-2.1-or-later, that decodes the original's movies and nothing else. It is the program [the packages carry](packaging.md#ffmpeg-in-the-packages-arc-dev-5788)
 (ARC-DEV-5788). What shipping it asks for:
 [Bink movies, section 9](../research/bink-movies.md#9-the-projects-own-ffmpeg-and-what-shipping-it-asks-for-arc-dev-5787).
@@ -2503,17 +2503,16 @@ python3 -B tools/local_dev/ffmpeg_build.py compare --movies FOLDER [--movies FOL
 - **Output.** `out/mac` and `out/win` are each complete: the two programs, the source archive, `COPYING.LGPLv2.1`, FFmpeg's `LICENSE.md`, `SOURCE.txt` (version, source
   archive, configure line), for Windows the two notices of the compiler's runtime, and `build.json` (version, licence, configure line, components, compiler, SHA-256 of
   the source archive and of every file). An unfinished or failed build never replaces an output. A second build from another folder gave the same bytes for all four programs (2026-12-25).
-- **Checks in every build.** The licence and the exact component list that configure chose; no path of this machine in a program; on macOS both architectures, the minimum
-  system, only system libraries, a valid ad-hoc signature and the text of `-L` (of the Intel half too, where Rosetta is there); on Windows the header (x64, console) and an import table of system DLLs only (the C runtime is the
+- **Checks in every build.** The licence and the exact component list that configure chose; no path of this machine in a program; on macOS arm64 and nothing else, the minimum
+  system, only system libraries, a valid ad-hoc signature and the text of `-L`; on Windows the header (x64, console) and an import table of system DLLs only (the C runtime is the
   UCRT of Windows 10 and later). The Windows programs were never started: that is part of the owner's check ([#5624](https://github.com/Simarglok/arcanum-steamwoven/issues/5624)).
-- **Limits.** The Intel half was run under Rosetta only, on no Intel Mac. It and the Windows build use no nasm code (`--disable-x86asm`: nasm is not installed). The build reads `.bik` only, so the unit tests,
+- **Limits.** The Windows build uses no nasm code (`--disable-x86asm`: nasm is not installed). The build reads `.bik` only, so the unit tests,
   which make their test movies with FFmpeg itself, still need a full FFmpeg; the smoke stage `movies` plays installed movies with it instead.
 
 The configure lines (the prefix is fixed, because FFmpeg writes it and the line into the programs):
 
 ```text
 mac arm64: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --arch=arm64 --cc=clang --enable-pthreads --extra-cflags='-mmacosx-version-min=13.0' --extra-ldflags='-mmacosx-version-min=13.0'
-mac x86_64: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --enable-cross-compile --target-os=darwin --arch=x86_64 --cc=clang --disable-x86asm --enable-pthreads --extra-cflags='-arch x86_64 -mmacosx-version-min=12.0' --extra-ldflags='-arch x86_64 -mmacosx-version-min=12.0'
 win x86_64: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --enable-cross-compile --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- --cc=x86_64-w64-mingw32-clang --host-cc=/usr/bin/clang --disable-x86asm --disable-pthreads --enable-w32threads --extra-ldflags='-static -Wl,--no-insert-timestamp'
 ```
 
@@ -2667,6 +2666,8 @@ Logbook looks (ARC-UI-2930): the variant `ARC_STEAMWOVEN_VARIANTS=logbook` of th
 Reading window looks (ARC-UI-3034): the variant `ARC_STEAMWOVEN_VARIANTS=reading` of the `bar` stage, with the same switches, writes the whole window (`-whole.png`) with each of the six papers and a script-given picture (art 626) at every size, looks `original` and `after`. The synthetic kit of the `kit` variant checks every paper and that a set without the side bar, the desk or the book's sheet leaves the window its own art whole.
 
 Round-part shadow (ARC-UI-3348): the variant `ARC_STEAMWOVEN_VARIANTS=roundshadow` of the `bar` stage, with the two switches above, writes the same pictures and the whole window (`-whole.png`) for one button of every size that casts the shared shadow (`spells-college`, `skills-tab`, `tech-tab`, `inventory-arrange`, `map-travel`, `map-compass`, `quantity-all`, `dialog-accept`); its look `now` is the kit with the one shadow of before the rule. The `menu` stage with `ARC_AREA_MENU_COLUMN=1` and the same switches adds the new character screen's Back (`newcharacter-back`).
+
+Experience strip (ARC-UI-5805, arts 772 to 782): the variant `ARC_STEAMWOVEN_VARIANTS=experience` of the `bar` stage shows the strip with 0, 1, 2, 5 and 10 lit sections and a remainder at every size of `ARC_STEAMWOVEN_SIZES`, in the looks `kit` (`ARC_STEAMWOVEN_KIT=<kit>`; left out without one), `own` (no kit) and `original` (HD off, not judged). It fails when a line of pixels along an edge of a lit section turns lighter in green than the unlit track by more than 8 of 255 on average (the red light raises red alone, a grey outline raises green too), or, in the look `own`, when the red light falls by more than 15 at the joint of two lit sections (a dark notch); it prints the lightest edge and the deepest notch of each picture and, with `ARC_AREA_BAR_CAPTURE=<prefix>`, writes `<prefix>-hud-steamwoven-experience-WxH-LOOK-STATE.png`. The lit masters: `gauge_kit.py rule --only gauge.xp_pip1,...`.
 
 Pop-up panels (ARC-UI-3335, arts 292, 565, 822): the variant `ARC_STEAMWOVEN_VARIANTS=panels` of the `bar` stage, with `ARC_STEAMWOVEN_KIT=<kit>`, checks the Fate window, the Sleep window and the quit question's box over the world (the part over the art's rectangle, the shadow's share of black measured in the frame, the art's own frame without a shadow when the part is missing) and, with the two switches above, writes `panel-fate`, `-sleep` and `-quit` in the three looks with the whole window; the `kit` variant runs the same checks on the synthetic kit.
 

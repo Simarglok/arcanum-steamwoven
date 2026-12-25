@@ -38,9 +38,9 @@ public enum SessionCriticalStepOutcome
     Refused,
     /// <summary>Not applied: the hero's item cannot lie on its cell (outside the drop's 24-bit packing).</summary>
     HeroCellUnfit,
-    /// <summary>Not applied, NOT READY: an item the session added to an NPC (ARC-WORLD-055) lies in no map seed, so it cannot go to
-    /// the ground before that store exists.</summary>
-    NotSeedItem,
+    /// <summary>Not applied, a project limit: an NPC's item with no row of the shown map's seed that the session's ground store cannot take (<see cref="GameSessionOwner.QueryNpcItemCanLie"/>:
+    /// no room, no hero, a kind it does not hold) stays with the NPC.</summary>
+    ItemCannotLie,
     /// <summary>Not applied: the item has a drop script that no host ran (<see cref="GameSessionOwner.DropScript"/> unset, or a script it cannot apply); the original runs it and it may veto. A script that skips the default is <see cref="Refused"/>.</summary>
     ScriptUnsupported,
     /// <summary>Not applied: the host passed no item data for the critter (<see cref="SessionWearSide.Worn"/> null) or no cell.</summary>
@@ -92,8 +92,8 @@ public sealed partial class GameSessionOwner
     /// ARC-DEV-262: the NPC seed item <paramref name="entity"/> lying loose where a critical dropped it or its NPC threw it (the
     /// <see cref="ItemDroppedProperty"/> map change), or null: a held, taken or deleted item, or an item that was never an NPC's. The cast host's
     /// lying-item lookup (a thrown grenade of an NPC explodes where it lies, as a hero's) and the item spell lookup read it. An item in flight is
-    /// not lying yet (<see cref="QueryItemInFlight"/>). NOT READY: the change is read under the seed's own map (a companion's items sit in its home map's
-    /// seed while the drop is written under the map it is on), and a critical's drop settled into a junk pile still counts as lying at its cell.
+    /// not lying yet (<see cref="QueryItemInFlight"/>). An item with no row of the map it was dropped on (a companion's own of another map,
+    /// one handed over or made) is a placed item instead (<see cref="QueryPlacedItems"/>, ARC-WORLD-5733). NOT READY: a critical's drop settled into a junk pile still counts as lying at its cell.
     /// </summary>
     public SessionDroppedItem? QueryDroppedItem(string entity)
     {
@@ -188,7 +188,7 @@ public sealed partial class GameSessionOwner
         CriticalDrop(SessionCriticalStepKind.DropWeapon, DamageRecipient.Target, new SessionWearSide { Life = who, Worn = worn }, EquipmentSlot.Weapon, cell, dropMap, steps, ref failure);
         // A drop that drew from the generator and was then refused changed no state a revision covers (an attack's own revision does): the spell's step has none, so the draw is revised here.
         if (failure == GameSessionFailure.None && steps.Any(step => step.Outcome is SessionCriticalStepOutcome.Refused or SessionCriticalStepOutcome.ScriptUnsupported
-            or SessionCriticalStepOutcome.ItemSpellsUnsupported or SessionCriticalStepOutcome.HeroCellUnfit or SessionCriticalStepOutcome.NotSeedItem) && dropMap is not null && _revision != long.MaxValue)
+            or SessionCriticalStepOutcome.ItemSpellsUnsupported or SessionCriticalStepOutcome.HeroCellUnfit or SessionCriticalStepOutcome.ItemCannotLie) && dropMap is not null && _revision != long.MaxValue)
             Revise();
         return steps;
     }
@@ -206,8 +206,8 @@ public sealed partial class GameSessionOwner
 
     // One drop (0x461A90 then 0x461AB0). The slot was checked by the caller. With the host's drop map the distance is drawn first,
     // then the drop's refusals run, then the tries choose the cell (DropPlacementRules); without it the item lands on its holder's
-    // cell and nothing is drawn. The hero's item joins its placed items (ARC-WORLD-059), an NPC's seed item goes to the ground as a
-    // map change.
+    // cell and nothing is drawn. The hero's item joins its placed items (ARC-WORLD-059), an NPC's item of this map's seed goes to the ground as a
+    // map change, any other item of an NPC as a placed item (ARC-WORLD-5733).
     private SessionWearSide Drop(SessionCriticalStepKind kind, DamageRecipient whose, SessionWearSide side, EquipmentSlot slot, CellCoord? cell,
         IDropMap? dropMap, List<SessionCriticalStep> steps, ref GameSessionFailure failure, Func<bool>? beforeRemoval = null)
     {
@@ -238,16 +238,23 @@ public sealed partial class GameSessionOwner
         catch (SessionDropRolls.ExhaustedException) { failure = GameSessionFailure.RandomExhausted; Skip(SessionCriticalStepOutcome.Unknown); return side; }
 
         // The drop's refusals (PI1): the item's drop script (point 5, the holder as triggerer; ARC-SCRIPT-2853: through the host's drop script, skip default refuses), then the no-drop flag.
-        var script = hero ? HeroItemDropScript(item.Entity) : NpcItemSeed(side.Life.Entity!, item.Entity) is { } listed && listed.Facts.HasScript(SessionScriptPoint.Drop);
-        // A session limit, not part of the original's order: checked before the script runs, so a refusal of it repeats no script effects.
+        var held = hero ? null : NpcDropFacts(side.Life.Entity!, item.Entity);
+        var script = hero ? HeroItemDropScript(item.Entity) : held?.HasScript(SessionScriptPoint.Drop) == true;
+        // What a snapshot still names and the NPC no longer holds (dropped, handed over, destroyed since) leaves nothing to drop.
+        if (!hero && held is null) { Skip(SessionCriticalStepOutcome.NoItem); return side; }
+        // Session limits, not part of the original's order: checked before the script runs, so a refusal of one repeats no script effects.
+        // ARC-WORLD-5733: an NPC's item with no row of this map's seed gets a ground record of the session's (as a throw's); one that cannot have it stays with the NPC.
+        if (!hero && !QueryNpcItemCanLie(side.Life.Entity!, item.Entity)) { Skip(SessionCriticalStepOutcome.ItemCannotLie); return side; }
+        // Scripts of a row nobody reads are refused, never skipped, and before the drop script and the unwear executor ran anything.
+        if (!hero && !item.NoDrop && NpcDropRowUnread(side.Life.Entity!, item.Entity, held!)) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
         if (script && hero && _equipment.Worn[slot].ItemSpells) { Skip(SessionCriticalStepOutcome.ItemSpellsUnsupported); return side; }
         if (script)
         {
-            var answer = AskDropScript(item.Entity, hero ? _inventory.Hero.PcItem(item.Entity)!.Value.Origin.RuntimeMap : _actor.Map.RuntimeMap, hero ? SessionSpellCaster.Hero : side.Life.Entity!);
+            var answer = AskDropScript(item.Entity, hero ? _inventory.Hero.PcItem(item.Entity)!.Value.Origin.RuntimeMap : NpcItemRowMap(side.Life.Entity!, item.Entity).RuntimeMap, hero ? SessionSpellCaster.Hero : side.Life.Entity!);
             if (answer == SessionDropScriptAnswer.NotModelled) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
             // The host's run may have written the session: its version is the drop's own from here on. A script that took its own item away (destroyed it, gave it away, unwielded it) leaves nothing to drop.
             revision = _revision;
-            var stillHeld = !Gone(item.Entity) && (hero ? _equipment.Worn.TryGetValue(slot, out var heldNow) && heldNow.Entity == item.Entity : NpcItemSeed(side.Life.Entity!, item.Entity) is not null);
+            var stillHeld = !Gone(item.Entity) && (hero ? _equipment.Worn.TryGetValue(slot, out var heldNow) && heldNow.Entity == item.Entity : NpcDropFacts(side.Life.Entity!, item.Entity) is not null);
             if (!stillHeld) { Skip(SessionCriticalStepOutcome.NoItem); return side; }
             if (answer == SessionDropScriptAnswer.SkipDefault) { Skip(SessionCriticalStepOutcome.Refused); return side; }
         }
@@ -262,8 +269,6 @@ public sealed partial class GameSessionOwner
 
         if (!DropCellFits(landed)) { Skip(SessionCriticalStepOutcome.HeroCellUnfit); return side; }
         // ARC-SCRIPT-4286 (ledger BTO4, PI2): the removal's unwear executor (0x4CBFC0) comes after the checks and before points 25 and 28; the caller's step says whether the item is still there after it.
-        // A session-added NPC item (no seed) skips below, before its removal: nothing has run for it yet.
-        if (beforeRemoval is not null && !hero && NpcItemSeed(side.Life.Entity!, item.Entity) is null) { Skip(SessionCriticalStepOutcome.NotSeedItem, landed); return side; }
         if (beforeRemoval is not null && !beforeRemoval()) { Skip(SessionCriticalStepOutcome.NoItem); return side; }
         if (hero)
         {
@@ -299,30 +304,30 @@ public sealed partial class GameSessionOwner
         }
         else
         {
-            // An item the session added to the NPC (ARC-WORLD-055) lies in no seed: not ready until a store holds it.
-            if (NpcItemSeed(side.Life.Entity!, item.Entity) is not { } seedItem) { Skip(SessionCriticalStepOutcome.NotSeedItem, landed); return side; }
+            // ARC-WORLD-5733: whatever brought the item to the NPC: its own of this map's seed, a companion's own of another map's, one the session added.
+            if (NpcDropFacts(side.Life.Entity!, item.Entity) is not { } facts) { Skip(SessionCriticalStepOutcome.NoItem, landed); return side; }
+            var map = _actor.Map;
             // ARC-SCRIPT-2856 (PI2, VP1, VP6, TQ20; 0x461AB0 → 0x466E00 → 0x467860): the removal runs the wield-off script (25) of the worn item and its remove-item script (28) with the NPC as the triggerer and the wearer, planned here and applied with the drop.
             // ARC-SCRIPT-4451 (ledger IAT31): the item leaves the NPC first (it lies on the chosen cell) and the scripts run at their lines after it.
-            var npcContext = NpcDropContext(side.Life.Entity!, seedItem.Facts);
+            var npcContext = NpcDropContext(side.Life.Entity!, facts);
             // ARC-SCRIPT-4611: whatever map is shown; an item with such a script and no host context is not ready.
-            if (npcContext is null && (seedItem.Facts.HasScript(SessionScriptPoint.WieldOff) || seedItem.Facts.HasScript(SessionScriptPoint.RemoveItem))) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
+            if (npcContext is null && (facts.HasScript(SessionScriptPoint.WieldOff) || facts.HasScript(SessionScriptPoint.RemoveItem))) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
             if (npcContext is not null)
             {
                 var lineScripts = npcContext;
                 if (_revision >= long.MaxValue - 4 - TransferMoveRevisions) { failure = GameSessionFailure.RevisionExhausted; Skip(SessionCriticalStepOutcome.Unknown); return side; }
-                var lifted = ApplyChanges(Version, null, [new(_actor.Map, MapChangeKey.ForEntity(item.Entity, ItemDroppedProperty), DroppedValue(landed))]);
-                if (lifted.Disposition == GameSessionDisposition.Rejected) { failure = lifted.Failure; Skip(SessionCriticalStepOutcome.Unknown); return side; }
-                _inventory.Unwear(item.Entity);
-                var lineRuns = new ItemScriptRuns(this, lineScripts.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = seedItem.Facts.Complexity }) { NpcTriggerer = true };
-                var lineFailure = RunDropRemovalAtLine(lineRuns, item.Entity, side.Life.Entity!, seedItem.Facts.HasScript(SessionScriptPoint.WieldOff), seedItem.Facts.HasScript(SessionScriptPoint.RemoveItem));
+                var lifted = LandNpcItem(side.Life.Entity!, item.Entity, landed);
+                if (lifted != GameSessionFailure.None) { failure = lifted; Skip(SessionCriticalStepOutcome.Unknown); return side; }
+                var lineRuns = new ItemScriptRuns(this, lineScripts.Host, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = facts.Complexity }) { NpcTriggerer = true };
+                var lineFailure = RunDropRemovalAtLine(lineRuns, item.Entity, side.Life.Entity!, facts.HasScript(SessionScriptPoint.WieldOff), facts.HasScript(SessionScriptPoint.RemoveItem));
                 if (lineFailure != GameSessionFailure.None) failure = lineFailure;
                 MarkCheckWield(side.Life.Entity);
-                NoteDropForAi(side.Life.Entity!, seedItem.Facts.Kind.Type);
+                NoteDropForAi(side.Life.Entity!, facts.Kind.Type);
                 // A line that took the item off the ground (a give, a transfer, a destroy) leaves nothing to settle.
-                if (!IsItemDestroyed(item.Entity) && Dropped(item.Entity))
+                if (!IsItemDestroyed(item.Entity) && (Dropped(item.Entity) || _inventory.PlacedItem(item.Entity) is { } lying && lying.Map == map && lying.Cell == landed))
                 {
-                    SettleDrop(item.Entity, _actor.Map, landed);
-                    ScheduleDecay(item.Entity, _actor.Map);
+                    SettleDrop(item.Entity, map, landed);
+                    ScheduleDecay(item.Entity, map);
                 }
                 try { ItemRunOutput?.Invoke(lineRuns.Messages, lineRuns.EyeCandies); }
                 catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
@@ -331,17 +336,14 @@ public sealed partial class GameSessionOwner
                 leftNpc.Remove(slot);
                 return side with { Worn = leftNpc };
             }
-            var written = ApplyChanges(Version, null, [new(_actor.Map, MapChangeKey.ForEntity(item.Entity, ItemDroppedProperty), DroppedValue(landed))]);
-            if (written.Disposition == GameSessionDisposition.Rejected) { failure = written.Failure; Skip(SessionCriticalStepOutcome.Unknown); return side; }
-            // ARC-WORLD-103: a dropped item a dressed NPC wore is worn no more.
-            _inventory.Unwear(item.Entity);
-            // ARC-WORLD-1284 (VPG1): the drop's removal 0x467860 sets NPC flag 0x40 on the NPC.
-            MarkCheckWield(side.Life.Entity);
+            // ARC-WORLD-103: a dropped item a dressed NPC wore is worn no more; ARC-WORLD-1284 (VPG1): the drop's removal 0x467860 sets NPC flag 0x40 on the NPC.
+            var written = LandNpcItem(side.Life.Entity!, item.Entity, landed);
+            if (written != GameSessionFailure.None) { failure = written; Skip(SessionCriticalStepOutcome.Unknown); return side; }
             // ARC-WORLD-1288 (VP6, VPG3): the drop's tail for an NPC owner (0x461AB0): a dropped weapon sets LOOK_FOR_WEAPON, a dropped armour item LOOK_FOR_ARMOR.
-            NoteDropForAi(side.Life.Entity!, seedItem.Facts.Kind.Type);
+            NoteDropForAi(side.Life.Entity!, facts.Kind.Type);
             // ARC-WORLD-063: the placement may put it into a junk pile; ARC-WORLD-062: the dropped item decays (ledger ID4).
-            SettleDrop(item.Entity, _actor.Map, landed);
-            ScheduleDecay(item.Entity, _actor.Map);
+            SettleDrop(item.Entity, map, landed);
+            ScheduleDecay(item.Entity, map);
         }
         steps.Add(new(kind, whose, slot, item.Entity, SessionCriticalStepOutcome.Dropped, landed));
         var left = new Dictionary<EquipmentSlot, SessionWearItem>(side.Worn);
@@ -420,6 +422,34 @@ public sealed partial class GameSessionOwner
     private SessionSeedItem? NpcItemSeed(string npc, string item) =>
         _inventory.Seeds.TryGetValue(_actor.Map, out var seed) && seed.HolderOf.TryGetValue(item, out var holder) && holder == npc &&
         !_inventory.Taken.Contains(item) ? seed.Items[item] : null;
+
+    // ARC-WORLD-5733: the facts and script points of an item the NPC holds now, for its drop, or null. An item with no row of this map's seed asks the wearer context's host for its row's points (a row of a map whose seed is not attached).
+    private SessionItemFacts? NpcDropFacts(string npc, string item)
+    {
+        if (Gone(item)) return null;
+        return NpcItemSeed(npc, item) is { } listed ? listed.Facts : NpcThrownFacts(npc, item, NpcWearerHost(npc));
+    }
+
+    private ISessionItemScriptHost? NpcWearerHost(string npc)
+    {
+        try { return NpcWearerScripts?.Invoke(npc)?.Host; }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { return null; }
+    }
+
+    // ARC-WORLD-5733: whether the drop of an NPC's item would need scripts (drop 5, wield off 25, remove item 28) of another map's row that the wearer context's host does not read, or the item came from a map whose seed is not attached and nobody reads its row, so
+    // its scripts are unknown.
+    private bool NpcDropRowUnread(string npc, string item, SessionItemFacts facts)
+    {
+        if (NpcItemSeed(npc, item) is not null) return false;
+        var host = NpcWearerHost(npc);
+        if (_inventory.NpcOf(item) is not null && _inventory.Hero.GivenOf(item)?.Origin is { } origin && !_inventory.Seeds.ContainsKey(origin)) return !ReadsCarriedRow(item, host);
+        return (facts.HasScript(SessionScriptPoint.Drop) || facts.HasScript(SessionScriptPoint.WieldOff) || facts.HasScript(SessionScriptPoint.RemoveItem)) && RowUnread(item, _actor.Map, host);
+    }
+
+    // The map whose seed row an NPC's item is: this map's, the one a handed-over item came from, else the one that lists the NPC; an item the session made has none (this map).
+    private SessionMapId NpcItemRowMap(string npc, string item) =>
+        NpcItemSeed(npc, item) is not null ? _actor.Map : _inventory.NpcOf(item) is not null ? _inventory.Hero.GivenOf(item)?.Origin ?? _actor.Map
+            : NpcHolderSeed(npc, out var map, out _, out _) ? map : _actor.Map;
 
     // A world item of the hero's whose attached origin seed shows a drop script (the original runs it and it may refuse).
     private bool HeroItemDropScript(string item) =>
