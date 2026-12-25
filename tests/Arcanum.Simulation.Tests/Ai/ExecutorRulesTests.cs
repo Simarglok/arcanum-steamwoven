@@ -208,9 +208,22 @@ public sealed class ExecutorRulesTests
         public int ActionPoints(string id) => Points.GetValueOrDefault(id);
         public int PendingCost { get; set; }
 
+        // ARC-COMBAT-5628: the fast walk; a payment above the points passes the turn, as the session's does.
+        public bool Fast, OneJump, TurnPasses;
+        public readonly HashSet<CellCoord> Living = [], Traps = [], Closed = [], Scripts = [];
+        public bool FastWalk(string id) => Fast && Round && Actor == id;
+        public bool FastWalkIsOneJump => OneJump;
+        public bool JumpTo(string id, CellCoord before, CellCoord to) { Calls.Add($"jump {before.X}>{to.X}"); At[id] = to; return true; }
+        public bool JumpStepOpen(string id, CellCoord from, CellCoord next) => !Closed.Contains(next);
+        public bool LivingCritterAt(string id, CellCoord cell) => Living.Contains(cell);
+        public bool SpotsTrap(string id, CellCoord next) => Traps.Contains(next);
+        public bool EntryActs(string id, CellCoord cell) => Scripts.Contains(cell);
+        public void NextTurnDecides() => Calls.Add($"next decides, mover at {At.Values.First().X}");
+
         public void Consume(string id, int cost)
         {
             Calls.Add($"ap -{cost}");
+            if (TurnPasses && cost > Points.GetValueOrDefault(id)) Actor = Foe;
             Points[id] = Math.Max(Points.GetValueOrDefault(id) - cost, 0);
         }
 
