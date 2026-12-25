@@ -83,6 +83,16 @@ class SheetBackdropTests(unittest.TestCase):
         self.assertGreater(out[mask].min(), 45)
         self.assertLess(out[mask].max(), 155)
 
+    def test_the_missing_shadows_fall_right_and_down_of_the_frames_and_the_tabs(self):
+        dark = s.shadow_of(np.zeros((s.ZONE[1], s.ZONE[0])), s.SHEET_SHADOWS, s.K)
+
+        def at(x, y):
+            return float(dark[int(y * s.K), int(x * s.K)])
+        for x, y in [(300.0, 101.0), (483.0, 80.0), (483.0, 350.0), (300.0, 396.0), (565.0, 49.0), (633.0, 49.0), (701.0, 49.0)]:
+            self.assertGreater(at(x, y), 0.2, (x, y))
+        for x, y in [(110.0, 90.0), (300.0, 3.0), (12.0, 330.0), (300.0, 268.0), (521.0, 14.0), (300.0, 115.0), (499.5, 330.0)]:
+            self.assertLess(at(x, y), 0.06, (x, y))
+
     def test_punch_leaves_a_black_socket_at_the_original_centre_and_a_flat_surround(self):
         page = np.full((1300, 940, 3), 60.0)
         yy, xx = np.mgrid[0:1300, 0:940]

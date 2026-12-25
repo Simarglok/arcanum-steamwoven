@@ -244,10 +244,10 @@ def load(local_root: Path, bare: np.ndarray | None = None) -> np.ndarray:
     return fitted(sum(edges) / 2 * (1 - FIBRE_SHARE) + fibre(*fibres) * FIBRE_SHARE, bare)
 
 
-def shaded(plane: np.ndarray) -> np.ndarray:
-    """The plank under the upper strip's shade."""
+def shaded(plane: np.ndarray, shade=TOP_SHADE) -> np.ndarray:
+    """The plank under the upper strip's shade (light left by row, units)."""
     rows = (np.arange(plane.shape[0]) + 0.5) * UNITS[1] / plane.shape[0] - 0.5
-    return plane * np.interp(rows, *zip(*TOP_SHADE))[:, None, None]
+    return plane * np.interp(rows, *zip(*shade))[:, None, None]
 
 
 def likeness(image: np.ndarray, bare: np.ndarray, where: np.ndarray | None = None) -> dict:

@@ -62,10 +62,11 @@ def ramp_edges(surface: np.ndarray, strips: np.ndarray) -> np.ndarray:
     return out
 
 
-def plank_plane(plank: np.ndarray, strips: np.ndarray) -> tuple[np.ndarray, dict]:
-    """The original's plank (`plank.load`) under the upper strip's shade, its outermost rows leaning to the strips, and the numbers of the joins (ARC-UI-5847)."""
+def plank_plane(plank: np.ndarray, strips: np.ndarray, shade=None) -> tuple[np.ndarray, dict]:
+    """The original's plank (`plank.load`) under the upper strip's shade, its outermost rows leaning to the strips, and the numbers of the joins (ARC-UI-5847); `shade` is
+    an art's own light by row where it differs from `plank.TOP_SHADE`."""
     import plank as pk                            # plank.py takes this module's zone
-    out = np.clip(np.rint(ramp_edges(pk.shaded(plank), strips)), 0, 255)
+    out = np.clip(np.rint(ramp_edges(pk.shaded(plank, shade or pk.TOP_SHADE), strips)), 0, 255)
     seams = ss.seams_in(strips, out)
     return out, {"seams": seams, "seam_target": SEAM_TARGET, "seams_pass": max(seams.values()) <= SEAM_TARGET}
 

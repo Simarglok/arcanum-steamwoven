@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -34,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_backdrop as fb  # noqa: E402
 import plank as pk  # noqa: E402
 import schematic_surface as ss  # noqa: E402
+from cast_shadow import Shadow, shadow_of  # noqa: E402
 
 K = 3.6
 ZONE = fb.ZONE
@@ -70,6 +72,26 @@ TAB_WELL = 19.35                                 # the well's radius (units): th
 DIVIDERS = (116.5, 257.5, 399.5)                 # the engraved lines' dark column centres, rows 115..256
 DIVIDER_ROWS = (115.0, 256.0)
 DIVIDER_PROFILE = ((-1.0, 0.78), (0.0, 0.25), (1.0, 1.28))   # (column offset, ratio of the wood) measured on the original: a dark groove with a lighter lip
+# ARC-UI-5847: the light on the wood, measured in art 22 against the bare plank. The upper strip's shade fades evenly here (the other arts have a flat band), and the two large frames and the three tab
+# rings cast a wider and darker shadow than the kit's parts bring with them: these are the missing shares, fitted over the drawn parts (mean error 0.15 to 0.08 and 0.12 to 0.05 of the light)
+SHEET_SHADE = ((0, 0.57), (5, 0.66), (10, 0.84), (17, 1.0))
+
+
+def frame_outline(x0: float, y0: float, x1: float, y1: float) -> tuple[tuple[float, float], ...]:
+    """A frame's box with the curl that stands out of its right side."""
+    return ((x0, y0), (x1, y0), (x1, y0 + 30), (x1 + 7, y0 + 36), (x1 + 7, y0 + 42), (x1, y0 + 48), (x1, y1), (x0, y1))
+
+
+def moved(polygon, dx: float, dy: float) -> tuple[tuple[float, float], ...]:
+    return tuple((x + dx, y + dy) for x, y in polygon)
+
+
+def circle(cx: float, cy: float, r: float) -> tuple[tuple[float, float], ...]:
+    return tuple((cx + r * math.cos(t), cy + r * math.sin(t)) for t in (2 * math.pi * i / 180 for i in range(180)))
+
+
+SHEET_SHADOWS = (Shadow(0.49, 2.2, polygon=moved(frame_outline(119, 6, 480, 99), 5.3, 5.3)), Shadow(0.62, 3.6, polygon=moved(frame_outline(23, 275, 481, 394), 2.9, 4.75)),
+                 *(Shadow(0.97, 2.8, polygon=moved(circle(x + 0.8, 30.5, 24.5), 2.85, 3.05)) for x, _y in TAB_SOCKETS))
 # the pack's discs of the skills page and the rings of the spells page: erased by inpainting, the black socket at the original's centre
 SKILL_DISC_X = ((31.99, 98.35), (205.75, 98.57))   # row 0 centres (left = minus, right = plus) in panel units; rows 66 apart
 SKILL_DISC_PIT = 14.4
@@ -256,7 +278,8 @@ def resize_area(array: np.ndarray, size: tuple[int, int]) -> np.ndarray:
 
 def backdrop(plank: np.ndarray, strips: np.ndarray, pack_window: np.ndarray | None = None) -> tuple[np.ndarray, dict]:
     """The background as RGB floats and the numbers; with the pack's frame of art 22 the lens carries the knot (ARC-UI-4573), without it the lens is plain wood."""
-    plane, numbers = fb.plank_plane(plank, strips)
+    plane, numbers = fb.plank_plane(plank, strips, SHEET_SHADE)
+    plane = plane * (1 - shadow_of(np.zeros(plane.shape[:2]), SHEET_SHADOWS, K))[..., None]
     plane = plane * divider_ratio(plane.shape[:2])[..., None]
     if pack_window is not None:
         plane, knot = lens_knot(plane, pack_window)
