@@ -2777,6 +2777,17 @@ python3 -B tools/steamwoven_ui/round_centres.py <dir> --out <table.md>     # --b
 
 The second run uses the synthetic kit, because the installed one has no body for the new character, pre-made and save screens yet. With `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>`, `ARC_STEAMWOVEN_KIT=<kit>` and no synthetic kit the `menu` stage also saves the creation editor's Back and Next (`strip-back`, `strip-next`) in the three looks; `now` is the button at the layout's place.
 
+## Steamwoven round bar buttons on their rings (ARC-UI-5869)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/top_round_build.py --out DIR          # the ring, the dome and the pressed part of art 137 from the original's picture, under a second
+./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_STEAMWOVEN_VARIANTS=toprounds --env ARC_STEAMWOVEN_BIGBUTTONS=1 --env ARC_STEAMWOVEN_SIZES=2560x1440,1920x1080,1024x768 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_AREA_BAR_CAPTURE=<dir>/t
+"$SCHEM_PY" -B tools/steamwoven_ui/top_round_measure.py <dir> --kit <kit>     # ring and dome of the top strip's two, each fitted by itself in every picture, about 15 s; exit 1 over 0.05 unit
+```
+
+The variant `toprounds` (about 30 s) saves the six round bar buttons idle, hovered and held in the looks `kit` (the run's own kit) and `original`, and the whole frame at rest. The pictures hold original-derived art: they stay local. Tests: `tools.steamwoven_ui.test_top_round_build` (private venv).
+[What was wrong and how it is built](../ui/steamwoven-interface-trd.md#verification).
+
 ## Steamwoven strip seams and top strip board (ARC-UI-3189)
 
 ```sh
@@ -2792,7 +2803,7 @@ Run the first for a new or changed strip or window background, before its compos
 "$SCHEM_PY" -B tools/steamwoven_ui/clock_fresco.py --out DIR [--check]     # the day strip and the eight night pieces, about 5 s; --check measures both joins for all eight moons at three window sizes, exit 1 on a step
 ```
 
-It needs the census frames of arts 207 to 215, the owner's day picture in the image archive (`archive/ARC-UI-5835/master/fresco-full.png`, `day-strip-b2.png`) and the Codex pictures of the batches `ARC-UI-5921-night` and `ARC-UI-5921-crescents`, all pinned by hash. The nine parts have this one writer: `fit.py` refuses them and `gauge_kit.py cut` passes them by.
+It needs the census frames of arts 207 to 215, the owner's day picture in the image archive (`archive/ARC-UI-5835/master/fresco-full.png`, `day-strip-b2.png`) and the Codex pictures of the batches `ARC-UI-5921-night` and `ARC-UI-5921-crescents`; the five pictures are pinned by hash, the census frames are not. The check fails on one shift of light over 1 level at a join, or on a change over 1.3 times the usual one beside it. The nine parts have this one writer: `fit.py` refuses them and `gauge_kit.py cut` passes them by.
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 

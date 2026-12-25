@@ -11,7 +11,8 @@
 - hills, house and stars: the picture's figures, their slow colour the original's;
 - moons: the second picture of the batch (`moons`), each disc laid on the original's by the best match, its slow light and colour the original's. The ground is the same picture for all eight.
 
-`--check` measures the joins at the three window sizes (`steps`): the mean change from the last column to the first one against the changes between the columns beside it.
+`--check` measures the joins at the three window sizes (`steps`): one shift of light over the join, and the mean change over it against the usual change between the columns beside it.
+It measures the cuts between the masters only; the lines inside the day and the night on which the painted pictures meet are judged by eye.
 Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes.
 """
 from __future__ import annotations
@@ -292,7 +293,7 @@ def crescent(sheet: np.ndarray, right: bool) -> np.ndarray:
     return cell[:, ::-1] if right else cell
 
 
-def disc(cell: np.ndarray, art: np.ndarray, bare: np.ndarray, at: float) -> tuple[np.ndarray, np.ndarray, dict]:
+def disc(cell: np.ndarray, art: np.ndarray, at: float) -> tuple[np.ndarray, np.ndarray, dict]:
     """One moon on the night piece at K px a unit: its picture and its share, laid on the original's moon by the best match."""
     light = cell @ LUMA
     body = ndi.binary_fill_holes(light > 14)
@@ -371,22 +372,24 @@ def shown(day: np.ndarray, night: np.ndarray, scale: float) -> np.ndarray:
     return np.hstack([resized(p[..., :3].astype(float), (at[i + 1] - at[i], high), Image.BOX if p.shape[1] / (at[i + 1] - at[i]) > 1 else Image.BILINEAR) for i, p in enumerate((day, night, day))])
 
 
-def steps(day: np.ndarray, night: np.ndarray, scale: float, beside: int = 12) -> list[dict]:
-    """For both joins: the mean change of light and of colour over the join and the changes between the `beside` columns on each side."""
+def steps(day: np.ndarray, night: np.ndarray, scale: float, beside: float = 6.0) -> list[dict]:
+    """For both joins: `step`, the median signed change of light over the join (an edge shows as one shift of most rows), and the mean change of light and of colour over it against the
+    usual change (the median) between the columns up to `beside` units away on each side."""
     row = shown(day, night, scale)
+    reach = round(beside * scale)
     found = []
     for name, u in (("day-night", DAY), ("night-day", DAY + NIGHT)):
         x = round(u * scale)
-        part = row[:, x - beside - 1:x + beside + 1]
-        light = np.abs(np.diff(part @ LUMA, axis=1)).mean(0)
-        colour = np.sqrt((np.diff(part, axis=1) ** 2).sum(-1)).mean(0)
-        mean = part.mean(0)
-        slow = np.abs(np.diff(mean @ LUMA))
-        rest = np.arange(len(light)) != beside
-        found.append({"join": name, "light": light[beside], "light_beside": np.median(light[rest]), "light_most": light[rest].max(),
-                      "colour": colour[beside], "colour_beside": np.median(colour[rest]), "colour_most": colour[rest].max(),
-                      "column": slow[beside], "column_most": slow[rest].max()})
+        part = row[:, x - reach - 1:x + reach + 1]
+        change = np.diff(part @ LUMA, axis=1)
+        light, colour = np.abs(change).mean(0), np.sqrt((np.diff(part, axis=1) ** 2).sum(-1)).mean(0)
+        rest = np.arange(len(light)) != reach
+        found.append({"join": name, "step": abs(float(np.median(change[:, reach]))), "light": light[reach], "light_beside": np.median(light[rest]),
+                      "colour": colour[reach], "colour_beside": np.median(colour[rest])})
     return found
+
+
+STEP, MORE = 1.0, 1.3                                  # levels of light; how far a join's change may pass the usual one
 
 
 def check(parts: dict[str, np.ndarray]) -> tuple[list[str], bool]:
@@ -394,10 +397,10 @@ def check(parts: dict[str, np.ndarray]) -> tuple[list[str], bool]:
     for window, scale in WINDOWS.items():
         for n in range(1, 9):
             for s in steps(parts["gauge.clk_timestrip"], parts[f"gauge.clk_moon{n}"], scale):
-                ok = s["light"] <= s["light_most"] and s["colour"] <= s["colour_most"] and s["column"] <= s["column_most"]
-                good &= ok
-                lines.append(f"{window} moon{n} {s['join']}: light {s['light']:.2f} (beside {s['light_beside']:.2f}, most {s['light_most']:.2f}), colour {s['colour']:.2f} "
-                             f"(beside {s['colour_beside']:.2f}, most {s['colour_most']:.2f}), column mean {s['column']:.2f} (most {s['column_most']:.2f}) {'ok' if ok else 'STEP'}")
+                ok = s["step"] <= STEP and s["light"] <= MORE * s["light_beside"] and s["colour"] <= MORE * s["colour_beside"]
+                good &= bool(ok)
+                lines.append(f"{window} moon{n} {s['join']}: step {s['step']:.2f}, light {s['light']:.2f} (beside {s['light_beside']:.2f}), colour {s['colour']:.2f} "
+                             f"(beside {s['colour_beside']:.2f}) {'ok' if ok else 'STEP'}")
     return lines, good
 
 
@@ -423,7 +426,7 @@ def build(root: Path) -> tuple[dict[str, np.ndarray], list[dict]]:
     for n in range(7):
         x, y = n % 4 * CELL[0], n // 4 * CELL[1]
         cell = crescent(thin, n == 6) if n in (3, 6) else sheet[y:y + CELL[1], x:x + CELL[0]]
-        face, cover, place = disc(cell, arts[n + 2], arts[1], MOON_AT[n])
+        face, cover, place = disc(cell, arts[n + 2], MOON_AT[n])
         moons.append((face, cover))
         places.append({"part": f"gauge.clk_moon{n + 2}", **place})
     return masters(whole, moons, loaded(root, "day_master")), places

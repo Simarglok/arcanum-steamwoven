@@ -30,11 +30,13 @@ class JoinTests(unittest.TestCase):
         day = cf.masters(whole, [(np.zeros((290, 1280, 3)), np.zeros((290, 1280)))] * 7, np.zeros((102, 1380, 3)))
         return day
 
-    def test_a_closed_picture_has_no_step_and_a_lighter_night_has_one(self):
+    def test_a_closed_picture_has_no_step_and_a_little_lighter_or_darker_night_fails_at_every_size(self):
         self.assertTrue(cf.check(self.parts())[1])
-        lines, good = cf.check(self.parts(25))
-        self.assertFalse(good)
-        self.assertEqual(len(lines), 3 * 8 * 2)
+        for step in (4, -4):
+            lines, good = cf.check(self.parts(step))
+            self.assertFalse(good)
+            self.assertEqual(len(lines), 3 * 8 * 2)
+            self.assertTrue(all(line.endswith("STEP") for line in lines), step)
 
     def test_the_accepted_day_keeps_its_bytes_and_the_night_ground_is_one(self):
         whole = circle()
@@ -70,7 +72,7 @@ class PaintTests(unittest.TestCase):
         art = np.where(np.hypot(xx - 64.0, yy - 9.0) < 10, 180.0, 5.0)[..., None].repeat(3, -1)
         ys, xs = np.mgrid[:512, :384]
         cell = np.where(np.hypot(xs - 192, ys - 256) < 150, 160.0, 0.0)[..., None].repeat(3, -1)
-        face, cover, place = cf.disc(cell, art, art, 65)
+        face, cover, place = cf.disc(cell, art, 65)
         self.assertAlmostEqual(place["middle"][0], 64.0, delta=0.3)
         self.assertAlmostEqual(place["middle"][1], 9.0, delta=0.3)
         self.assertAlmostEqual(place["scale"] * 150 / 14, 10, delta=0.3)
