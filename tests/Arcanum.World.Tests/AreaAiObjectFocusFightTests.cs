@@ -54,7 +54,7 @@ public sealed class AreaAiObjectFocusFightTests
             {
                 ObjectFacts = id => id == Shooter ? world.Facts : null,
                 ObjectAttackTarget = id => id == Shooter ? world.Target : null,
-                ObjectStruck = (who, _, target, result) => world.Struck.Add((who, target, result)),
+                ObjectStruck = (who, _, target, result, _) => world.Struck.Add((who, target, result)),
             };
         return (f, f.Build(scene), world);
     }
@@ -148,7 +148,7 @@ public sealed class AreaAiObjectFocusFightTests
             with
             {
                 ObjectFacts = id => id == Shooter ? new AreaAiObjectFacts(3, ShooterCell) : null, ObjectAttackTarget = id => id == Shooter ? focusTarget : null,
-                LineOfFire = () => new Line(chest, chestCell), ObjectTarget = row => row.Key == chest.Key ? chestTarget : null, ObjectStruck = (_, _, target, _) => struck.Add(target),
+                LineOfFire = () => new Line(chest, chestCell), ObjectTarget = row => row.Key == chest.Key ? chestTarget : null, ObjectStruck = (_, _, target, _, _) => struck.Add(target),
             };
         var host = f.Build(scene);
 

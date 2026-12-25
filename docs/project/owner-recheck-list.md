@@ -2350,6 +2350,16 @@ The body of a companion that dies away from the map it comes from shows the body
 | 2 | Save and load in the cave, then leave it and come back. | The body looks the same each time. | open |
 | 3 | Take the body armour from a body that still wears it. | The body lies without the armour at once, and after a load too. | open |
 
+## ARC-RENDER-5795 — the lamp of a companion that died in a cave (2026-12-25)
+
+The body of a companion that dies away from the map it comes from still lights the ground with the light item it wears (issue #5795). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site, give him a lamp or another light item he can wear and let him die there. | The ground around his body stays lit. | open |
+| 2 | Save and load in the cave, then leave it and come back. | The ground around the body is lit each time. | open |
+| 3 | Take the light item from the body. | The light around the body goes out. | open |
+
 ## ARC-UI-5833 — the original's plank in the reading window, the logbook and the schematics (2026-12-25)
 
 | # | Step | Expected, as in the original | Status |
@@ -2357,3 +2367,15 @@ The body of a companion that dies away from the map it comes from shows the body
 | 1 | With HD on, read a letter and a book, then switch HD off and on again. | The wood keeps its figure at the same places: dark burgundy streaks on olive brown, rough, only sharper with HD on. | open |
 | 2 | Open the logbook and the schematics and compare them in the same way. | The same plank as in the reading window; the book's and the tabs' shadows fall to the right and down. | open |
 | 3 | Look along the upper and the lower edge of the wood and beside the round view. | No light or dark line where the wood meets the strips and no vertical seam. | open |
+
+## ARC-UI-5858 — the hits and misses of NPCs and hits on objects are heard (2026-12-25)
+
+Every attack sounds with its result, whoever strikes and whatever is struck (issue #5858). The sound comes from the attacker and gets quieter with its distance from the middle of the screen. Save the game first, turn the music down.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | At the Crash Site stand still beside a wolf, with the wolf in the middle of the screen, and let it bite. | Each bite that lands gives a dull blow, each miss a swish. Before there was only its growl. | open |
+| 2 | Let Virgil fight beside you and only watch. | His hits and misses are heard too, once each, from where he stands. | open |
+| 3 | Scroll the view away from a fight, then back. | The blows get quieter and come from the side of the fight, then loud again. | open |
+| 4 | Hit a wooden door, a chest and a wall with your fists and with a sword. | Each blow is heard once, and the material is heard: wood is not like stone or flesh. | open |
+| 5 | Let an archer shoot at you from a few steps away. | The bow is heard at the shot. A hit is heard when the arrow arrives; an arrow that misses gives no second sound. | open |

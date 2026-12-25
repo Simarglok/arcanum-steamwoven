@@ -318,7 +318,7 @@ public partial class TerrainViewerApp
 
     /// <summary>What follows an attack on a non-critter object (at once, or when a projectile struck it): the goal's break, the status
     /// line, a stun's end and the inventory.</summary>
-    private void FinishObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged = false, bool byHero = true, string? attacker = null)
+    private void FinishObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged = false, bool byHero = true, string? attacker = null, AreaStrikeWeapon? weapon = null)
     {
         var owner = _areaSession!;
         // ARC-SCRIPT-4548: the lines a broken container's scripts printed, before the wear's re-wield and the trap and BUST steps, which follow the break (a hero's blow and an NPC's alike).
@@ -336,6 +336,8 @@ public partial class TerrainViewerApp
         if (byHero && result.Life is { } self && self.Events.HasFlag(LifeEvents.Stunned)) HeroStunned(owner);
         // ARC-DEV-260: the object's trap and its BUST script (the hero is the breaker; a ranged attack sets the trap off with no triggerer), then the hits their effects dealt.
         RunObjectBreakSteps(target.Row, result.Host, byHero, ranged);
+        // ARC-UI-5858 (SN41): the hit sound follows the damage step, so an object's break sounds first.
+        PlayObjectStrikeSounds(byHero ? null : attacker, weapon, target.Row, result);
         // ARC-AI-2084 (0x4B4390 → 0x4AEE50): after the break, the guards near a portal, container or scenery see or hear the hero's or a player character's follower's attack on it.
         if ((byHero ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : attacker) is { } witnessed) WitnessesOfObjectHit(target.Entity, target.Row, result.Host, witnessed);
         LogObjectHits();
@@ -788,10 +790,11 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>What follows a blow on a wall that is not still flying.</summary>
-    private void FinishWallHit(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine)
+    private void FinishWallHit(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine, AreaStrikeWeapon? weapon)
     {
         _attackNotice = (byLine ? "the line of fire struck a wall: " : "the wall: ") + AreaObjectTargets.Describe(result);
         FloatObjectAttack(result, AttackGoal.WallFloaterId(wall), null);
+        PlayObjectStrikeSounds(null, weapon, wall, result);
         GD.Print($"ARC-COMBAT-015 wall-hit disposition={result.Disposition} failure={result.Failure} outcome={result.Resolution?.Outcome}"
             + $" prevented={result.Resolution?.Damage?.Prevented} ammo={result.Ammunition?.UnitsAfter.ToString() ?? "none"} step={result.StepFailure}");
         if (result.Life is { } self && self.Events.HasFlag(LifeEvents.Stunned)) HeroStunned(_areaSession!);
@@ -801,7 +804,7 @@ public partial class TerrainViewerApp
 
     /// <summary>What follows an attack on an NPC (at once, or when a projectile struck it): the sounds, the status line, a stun's
     /// end, the followers' levels, the death pose and the drawn bodies and inventory.</summary>
-    private void FinishCritterHit(AreaHeroAttackGoal struck, SessionAttackResult result, bool aimed = true, bool selfHitReachesTaunt = false, ValueTuple<int?>? weapon = null)
+    private void FinishCritterHit(AreaHeroAttackGoal struck, SessionAttackResult result, AreaStrikeWeapon? sounding, bool aimed = true, bool selfHitReachesTaunt = false, ValueTuple<int?>? weapon = null)
     {
         var owner = _areaSession!;
         _lastCritterAttackForSelfTest = result;
@@ -816,7 +819,10 @@ public partial class TerrainViewerApp
         // ARC-RENDER-1990: the weapon's own hit effect (0x4377C0) comes first and, when it plays, replaces both: the context's weapon is the thrown item for a throw, else the wielded weapon.
         if (AreaAiHost.HitReached(result)) AreaAiHost.AttackEnd(SpellCasterNow(), struck.Entity, result, weapon is { } atShot ? atShot.Item1 : HeroWeaponPrototype(owner, null));
         if (AreaAiHost.VictimReached(result)) _aiHost?.Struck(struck.Entity);
-        PlayAttackResultSounds(result, struck.Row, struck.Entity);
+        PlayStrikeSounds(null, sounding, struck.Row, struck.Entity, result.Resolution, result.Shots.Count > 0);
+        // ARC-RENDER-042: a death of an NPC lying in its fall (knocked out before the killing blow) plays no dying animation (0x45D730), so no bark either.
+        if (result.Life?.Events.HasFlag(LifeEvents.Died) == true && result.Recipient != DamageRecipient.Attacker && !LyingInFall(struck.Entity))
+            PlayDyingBark(struck.Entity, struck.Row, DeathAnimationOf(result.Life.Death), owner.QueryLifeRecord(struck.Entity)?.DeathTimeMs);
         var life = owner.QueryLife(struck.Combat!.Target).View;
         _attackNotice = AreaCombatHost.Describe(result, life?.Status.HitPoints, life?.Status.MaxHitPoints);
         FloatCritterAttack(result, HeroFloater, struck.Entity);
