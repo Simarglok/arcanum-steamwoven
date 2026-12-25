@@ -151,7 +151,7 @@ public static partial class AiExecutorRules
     private static GoalRunFlags ActionFlags(IAiGoalWorld world, string npc, bool running)
     {
         var mover = world.Mover(npc);
-        return GoalRunFlags.NearOccupied | (running && !mover.Pc && mover.Fatigue > RunFatigue ? GoalRunFlags.Running : GoalRunFlags.None);
+        return GoalRunFlags.NearOccupied | (running && !mover.Pc && mover.Fatigue > RunFatigue && LoadPermitsRun(mover) ? GoalRunFlags.Running : GoalRunFlags.None);
     }
 
     /// <summary>

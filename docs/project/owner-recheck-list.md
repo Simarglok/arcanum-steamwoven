@@ -2211,6 +2211,38 @@ With HD on, the Fate window, the Sleep window and the yes/no box are drawn from 
 | 3 | Press Cmd+Q and look at the question, then answer No. | The box with the brass frame throws a soft shadow; the two round buttons work as before. | open |
 | 4 | Turn HD off and open the three again. | The original's pictures, with no added shadow. | open |
 
+## ARC-COMBAT-5726 — an overloaded companion no longer runs (2026-12-25)
+
+A companion that carries 60 % or more of what it can carry now walks after you, attacks and flees at a walk, as in the original (issue #5726). It holds with both rule sets; a companion you overload while it is already running
+finishes that run with the original rules and walks at once with ours.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Load a companion past 60 % (Sogg Mead Mug 4500, Magnus 3000, Gar 3300) and run away from it. | It walks after you and falls behind; when you stop, it comes up. If you get more than about 30 tiles ahead, it appears beside you. | open |
+| 2 | Take items back until it is below 60 % and run again. | It runs after you again. | open |
+| 3 | Start a fight with the loaded companion some tiles away from the enemy. | It walks to the enemy and attacks. | open |
+
+## ARC-WORLD-5730 — the pocket of a companion in a cave (2026-12-25)
+
+A companion can be robbed on every map, not only on the map it comes from (issue #5730). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site, choose Pick Pocket on the skill bar and click him. | The steal window opens with his portrait and his own things. | open |
+| 2 | Drag one of his things to your side, try again if it fails. | On a success the thing is yours and is gone from him. He stays with you, also when he notices the attempt. | open |
+| 3 | Drag one of your things to his side. | On a success he has it: his inventory shows it in the cave and after you leave the cave. | open |
+| 4 | Save, load and look at both inventories. | Each thing is in one place only, as before the save. | open |
+
+## ARC-MAGIC-5785 — the spell pane keeps its college after a load (2026-12-25)
+
+The college chosen in the spell pane (`M`) is saved with the game (issue #5785).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With a hero who knows spells of two colleges, press `M`, choose the second college, press F7, choose the first college and press F8. Open the pane again. | The second college is chosen and its spells show. | open |
+| 2 | Save, leave the game, start it again and load the save. | The college chosen at the save is chosen. | open |
+| 3 | Load a save made before this change. | The game loads; the pane starts on the first college, Conveyance. | open |
+
 ## ARC-DEV-5808 — the macOS disk image on another Mac (2026-12-25)
 
 The macOS package is for Apple Silicon only and comes as `Arcanum Steamwoven macOS Apple Silicon.dmg` (issue #5808). Take it from `artifacts/packages/macos`

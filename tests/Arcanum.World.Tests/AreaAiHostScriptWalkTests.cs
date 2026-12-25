@@ -1,3 +1,4 @@
+using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
@@ -60,6 +61,30 @@ public sealed class AreaAiHostScriptWalkTests
         host.ScriptWalk(f.A, Farther, run: false);
         var walk = host.RunOf(f.A)!;
         Assert.AreEqual((GoalType.RunNearTile, Farther), (walk.Bottom.Goal, walk.Bottom.Tile!.Value), "a walk to another tile retargets a running goal and keeps goal and gait (GT159)");
+    }
+
+    // ARC-COMBAT-5726: the NPC (strength 20, carry weight 10000) at 5999 and at 6000, through the combat host's own facts.
+    [TestMethod]
+    public void An_overloaded_npc_is_sent_running_and_walks_and_runs_again_unloaded()
+    {
+        var (f, host) = Open();
+        using var fixture = f;
+        var session = host.Session;
+        WorldAssembly.LinkNpcLives(session, () => f.Combat);
+        Assert.AreEqual(0, host.Mover(f.A).Encumbrance);
+        session.AttachItemWeights(prototype => new(prototype));
+        InventoryMutationResult Give(int weight) => session.AddItemToNpc(session.Version, f.A, new(SessionItemType.Generic, weight, 5, 6), _ => SessionInsertVerdict.Accepted);
+        Assert.AreEqual(GameSessionDisposition.Changed, Give(5999).Disposition);
+        Assert.AreEqual(3, host.Mover(f.A).Encumbrance);
+        Assert.AreEqual(GameSessionDisposition.Changed, Give(1).Disposition);
+        Assert.AreEqual((4, 0), (host.Mover(f.A).Encumbrance, host.Mover(f.B).Encumbrance));
+        host.ScriptWalk(f.A, Far, run: true);
+        Assert.AreEqual((GoalType.RunNearTile, GoalRunFlags.None), (host.RunOf(f.A)!.Bottom.Goal, host.RunOf(f.A)!.Flags & GoalRunFlags.Running), "the goal starts and walks");
+
+        var held = session.QueryNpcHolder(f.A)!.Value.Holder.Items[^1].Entity;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.RemoveItemFromNpc(session.Version, f.A, held).Disposition);
+        host.ScriptWalk(f.A, Far, run: true);
+        Assert.AreEqual(GoalRunFlags.Running, host.RunOf(f.A)!.Flags & GoalRunFlags.Running, "unloaded it runs");
     }
 
     [TestMethod]

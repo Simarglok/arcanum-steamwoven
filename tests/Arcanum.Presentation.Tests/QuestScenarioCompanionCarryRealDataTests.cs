@@ -2,9 +2,11 @@ using Arcanum.Presentation.Scenario;
 using Arcanum.Data.Area;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
+using Arcanum.Simulation.Skills;
 using Arcanum.Simulation.Travel;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -70,6 +72,7 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
             Assert.IsNotNull(AreaCompanionPlacement.HomeCell(session, companion.Template.Home, entity), "the transfer recorded the stored cell of its object on its home map");
             Talks(there, entity);
             Gives(there, entity);
+            PicksPocket(there, entity);
             Fights(there, entity);
 
             // A quick load or a fresh run on this map keeps no body: it is read from the home map again, and a fresh record resolver finds its base record there.
@@ -258,6 +261,32 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
             return;
         }
         Assert.Fail("none of the companion's items moves");
+    }
+
+    // ARC-WORLD-5730: the armed skill finds the carried companion by its key, the window lists what it holds with names and its look, and a fated theft and plant move one of its items on this map.
+    private static void PicksPocket(QuestWorld world, string entity)
+    {
+        var (session, companion) = (world.Session, Body(world, entity));
+        var map = world.Inventory.Map(world.MapNumber)!;
+        Assert.IsFalse(map.TryGetRow(entity, out _), "the shown map has no row of it");
+        Assert.AreEqual(entity, AreaPickPocket.Pressed(map, world.Group(), companion.Key)?.Entity, "the press finds the companion");
+        var listed = session.QueryNpcHolder(entity)!.Value;
+        Assert.AreEqual(companion.Template.Home, listed.Map);
+        var view = world.Inventory.View(session, null, world.MapNumber, entity);
+        CollectionAssert.AreEquivalent(listed.Holder.Items.Select(i => i.Entity).ToArray(), view.Loot.Select(line => line.Entity).ToArray(), "the steal window lists its items");
+        Assert.IsFalse(view.Loot.Any(line => line.Text.Contains("[unknown object]", StringComparison.Ordinal)) || view.HolderTitle == "[unknown object]", "every line and the holder read their rows");
+        Assert.IsNotNull(view.HolderImage, "the holder's look reads from its row");
+        var item = listed.Holder.Items.First(i => i.Facts.Kind.Type is not (SessionItemType.Gold or SessionItemType.Ammo or SessionItemType.Key or SessionItemType.KeyRing) && i.Facts.ScriptPoints.Count == 0 && !i.Facts.NoDrop).Entity;
+        foreach (var direction in new[] { PickPocketDirection.Steal, PickPocketDirection.Plant })
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, session.GrantHeroFatePoint(session.Version).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ArmHeroFate(session.Version, FateKind.PickPocket).Disposition);
+            var tried = session.PickPocket(session.Version, new(entity), direction, item, default, world.Inventory.InsertCheck, scripts: world.Inventory.ItemScripts(session));
+            Assert.AreEqual((GameSessionDisposition.Changed, 1), (tried.Disposition, tried.Moved), $"{direction}: {tried.Failure} {tried.Move?.Failure}");
+            Assert.AreEqual(direction == PickPocketDirection.Plant, session.QueryNpcHolder(entity)!.Value.Holder.Items.Any(i => i.Entity == item), $"after the {direction}");
+            Assert.AreEqual(direction == PickPocketDirection.Steal, session.QueryPcInventory().Any(i => i.Entity == item && i.Origin == listed.Map), $"after the {direction}");
+        }
+        Assert.IsTrue(session.QueryCompanion(entity).LedByPc, "it still follows");
     }
 
     // With the AI on, the hero strikes the weakest monstrous NPC of the destination: the visitor is told of the attack, stands in its square and strikes it; the NPC's bite on the hero resolves.

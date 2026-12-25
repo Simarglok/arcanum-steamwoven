@@ -371,6 +371,8 @@ public interface IAiGoalWorld : IItemUseWorld
     /// <summary>A critter that is dead.</summary>
     bool DeadCritter(string id);
     AiMoverFacts Mover(string id);
+    /// <summary>ARC-COMBAT-5726: a run that has the run flag runs whatever the load (the Original setting, <c>NavigationRuleProfile.OverloadedRunnerRunsOn</c>); by default the load is tested at each step.</summary>
+    bool OverloadedRunsOn => false;
     /// <summary>The first step from the object's tile toward <paramref name="toward"/> is clear (the step test of 0x425130, which the
     /// executor asks after its own "within the goal's range" test); with <paramref name="ignoreTarget"/> (0x425840, the flight's
     /// test) the target's own tile is not blocking for the walker and nothing but the target blocks the step. On the object's own tile

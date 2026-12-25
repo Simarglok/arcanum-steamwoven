@@ -91,6 +91,8 @@ public static partial class GameSessionSnapshotCodec
         },
         // ARC-RENDER-5384 (schema 113): the object field npc.offset, an NPC's pixel offset. An older save holds none, which means what it meant then (the map data's offset on the map data's cell, none elsewhere).
         [112] = _ => { },
+        // ARC-MAGIC-5785 (schema 114): the spell pane's chosen college. An older save did not keep it: college 0, the one the original starts on.
+        [113] = root => AddField(root, "$", "spellCollege", 0),
     };
 
     /// <summary>The schemas with an upgrade step to the next one, ascending: every schema from

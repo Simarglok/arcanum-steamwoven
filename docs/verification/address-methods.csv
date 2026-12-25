@@ -191,6 +191,7 @@ src/Arcanum.Godot/TerrainViewerSoundCallers.cs,PlayNpcAttackBark,exempt,host
 src/Arcanum.Godot/TerrainViewerSoundCallers.cs,StopKilledSceneryVoices,exempt,host
 src/Arcanum.Godot/TerrainViewerSoundCallers.cs,StopSceneryVoices,exempt,host
 src/Arcanum.Godot/TerrainViewerSpellBar.cs,SpellBarEntered,pending,
+src/Arcanum.Godot/TerrainViewerSpellBar.cs,SyncSpellCollege,exempt,host
 src/Arcanum.Godot/TerrainViewerSpellCast.cs,ActivateItemSlot,pending,
 src/Arcanum.Godot/TerrainViewerSpellCast.cs,ActivateSpell,pending,
 src/Arcanum.Godot/TerrainViewerSpellCast.cs,CancelSpellCast,pending,

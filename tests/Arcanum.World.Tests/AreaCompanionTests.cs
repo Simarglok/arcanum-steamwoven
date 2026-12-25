@@ -431,7 +431,8 @@ public sealed class AreaCompanionTests
     }
 
     // ARC-RENDER-2564 (0x42EDC0): the gait of a concealed follower the AI host does not hold. The companion is far from the PC (its follow decision is a run).
-    private static IReadOnlyList<StepAssessmentTiming> FarFollowSteps(bool concealed, SkillTraining? training, bool clearAfterFirstFrames = false)
+    private static IReadOnlyList<StepAssessmentTiming> FarFollowSteps(bool concealed, SkillTraining? training, bool clearAfterFirstFrames = false,
+        RuleMode rules = RuleMode.Steamwoven, int load = 0, int loadAfterFirstFrames = 0, bool unloadAfterFirstFrames = false)
     {
         var f = Load();
         using var session = ConversationSessionFixture.CreateWithHero();
@@ -442,17 +443,55 @@ public sealed class AreaCompanionTests
         pc.Advance(SimulationTime.At(9), [new(SimulationTime.At(0), [MovementInput.Set(0, ActorIntent.Toward(NeighborDirection.XPlus))])]);
         pc.Advance(SimulationTime.At(11), [new(SimulationTime.At(19, 2), [MovementInput.Set(1, ActorIntent.Neutral)])]);
         Assert.AreEqual(GameSessionDisposition.Changed, session.JoinParty(session.Version, companion.Entity, AreaCompanionRoster.Facts(AreaCompanionRoster.Virgil, 0, 50), false).Disposition);
+        // ARC-COMBAT-5726: the companion has strength 8 and carries 4000.
+        session.SelectRules(rules);
+        var stats = new int[28];
+        for (var i = 0; i < 8; i++) stats[i] = 8;
+        stats[17] = 1;
+        session.NpcLoadFacts = _ => new(SessionLifeTarget.Critter(companion.Entity, new LifeFacts(), LifeState.Unharmed), stats);
+        session.AttachItemWeights(prototype => new(prototype));
+        Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(new(1), new([new(companion.Entity, SessionHolderKind.Npc, false, false, [], [])], [])).Failure);
+        void Give(int weight)
+        {
+            if (weight > 0) Assert.AreEqual(GameSessionDisposition.Changed, session.AddItemToNpc(session.Version, companion.Entity, new(SessionItemType.Generic, weight, 5, 6), _ => SessionInsertVerdict.Accepted).Disposition);
+        }
+        Give(load);
+        Assert.AreEqual(load switch { 0 => 0, < 2400 => 3, _ => 4 }, session.QueryNpcEncumbranceLevel(companion.Entity));
         if (concealed) session.ToggleHeroConcealment(session.Version);
         Assert.AreEqual(concealed, session.IsConcealed(SessionCombatant.Critter(companion.Entity)), "the hero's concealment flags the follower");
         var permits = new List<StepAssessmentTiming>();
         for (var i = 1; i <= 100; i++)
         {
             if (clearAfterFirstFrames && i == 20) session.ToggleHeroConcealment(session.Version);
+            if (i == 5) Give(loadAfterFirstFrames);
+            if (i == 5 && unloadAfterFirstFrames)
+            {
+                Assert.AreEqual(GameSessionDisposition.Changed, session.RemoveItemFromNpc(session.Version, companion.Entity, session.QueryNpcHolder(companion.Entity)!.Value.Holder.Items.Single().Entity).Disposition);
+                Assert.AreEqual(0, session.QueryNpcEncumbranceLevel(companion.Entity));
+            }
             foreach (var (_, advance) in group.Drive(session, pc.State, SimulationTime.At(110 + i, 10)))
                 permits.AddRange(advance.Movement.Events.Where(e => e.Kind == MovementEventKind.StepStarted).Select(e => e.Assessment!));
         }
         Assert.IsTrue(permits.Count > 3, "the follower walked");
         return permits;
+    }
+
+    // ARC-COMBAT-5726 (0x42B940): a follower far behind the hero walks after it from 60 % of its carry weight on and still comes up to it; one loaded on the way runs on in the Original setting only.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void AFollowerLoadedToSixtyPercentWalksAfterTheHero(RuleMode rules)
+    {
+        static int Runs(IReadOnlyList<StepAssessmentTiming> steps) => steps.Count(s => s.Provenance.Contains(GaitTiming.RunProvenance));
+        var free = FarFollowSteps(false, null, rules: rules, load: 2399);
+        Assert.IsTrue(Runs(free) > 1, "2399 of 4000 is level 3");
+        var loaded = FarFollowSteps(false, null, rules: rules, load: 2400);
+        Assert.AreEqual((0, free.Count), (Runs(loaded), loaded.Count), "it walks the same way to the hero");
+        var unloaded = Runs(FarFollowSteps(false, null, rules: rules, load: 2400, unloadAfterFirstFrames: true));
+        Assert.IsTrue(unloaded > 0 && unloaded < Runs(free), $"unloaded on the way it runs again: {unloaded} of {Runs(free)}");
+        var onTheWay = Runs(FarFollowSteps(false, null, rules: rules, loadAfterFirstFrames: 2400));
+        if (rules == RuleMode.Original) Assert.AreEqual(Runs(free), onTheWay, "the run under way goes on");
+        else Assert.IsTrue(onTheWay > 0 && onTheWay < Runs(free), $"it walks from its next step: {onTheWay} of {Runs(free)} run");
     }
 
     [TestMethod]
