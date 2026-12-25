@@ -38,7 +38,7 @@ and wrap, as in the executable. `FollowConsentRules.MaxFollowers(charisma, persu
 the effective charisma / 4, +1 at Expert or above, clamped to 1..7 (ledger AP4);
 a caller with stat effects passes its own effective value. With a hero the session supplies the PC's persuasion training, effective charisma, level and
 max followers itself, the hero's effects on that stat applied before the clamp (ARC-SKILLS-002, [hero skills](hero-skills-runtime.md));
-the caller's `PartyConsentFacts` values stand only without a hero (the alignment always stays the caller's). With a clamped value `NotAllowed`
+the caller's `PartyConsentFacts` values stand only without a hero (the alignment too: the hero's under its effects, [below](#the-session-hero-as-the-pc-side-arc-world-067)). With a clamped value `NotAllowed`
 is unreachable, as ARC-RES-026 found; the evaluator keeps it for an explicit 0 (a negative
 value, as in the executable, falls through to `LimitReached`).
 `MayLeaveUnforced(leaderCharisma, mindControlled)` is the C6 leave guard (refused at charisma
@@ -308,7 +308,7 @@ uses the hero's persuasion, charisma, level, alignment and max followers instead
 
 With a session hero (`--hero`) every party rule reads the hero as the PC side, in every viewer path (the AREA exterior and cave,
 map mode, the carried companions of ARC-WORLD-048 that the one host lists since ARC-DEV-081) and for every NPC: `GameSessionOwner.QueryHeroPartySide` gives its Persuasion
-training (the hero's skills, ARC-SKILLS-002), its effective charisma (the stat with its effects), its level, its stored alignment
+training (the hero's skills, ARC-SKILLS-002), its effective charisma (the stat with its effects), its level, its alignment as the stat getter gives it (0x4B0490, ledger AP5: the effects over the stored value, clamped; ARC-COMBAT-5721)
 and the max followers they give (ledger AP4: charisma / 4, +1 from expert Persuasion, then the hero's effects on that stat, clamped
 to 1..7). The session itself uses it in the follow check (join, unwait, the orders' follow, the loyalty step), the leave guard
 (an unforced leave is refused for a hero of charisma 20 or more), the wait timer's Persuasion step and charisma cut, and the
@@ -319,6 +319,15 @@ hero's alignment is already saved, no schema change), so the character sheet fol
 diagnostic profile stands in (charisma 8, level 1, no Persuasion, the conversation host's alignment, starting at 0). The HUD's
 companion line names the side: `PC side: hero (charisma …, level …, alignment …, persuasion …, max followers …)` or
 `PC side: diagnostic profile (…)`.
+
+The callers of the stat getter with stat 19 settle which value a rule reads (ARC-COMBAT-5721): the follow check (0x4AD950) and the leader check (0x4ADB50) read the hero's and
+the NPC's alignment under their effects; a change of alignment reads and writes the stored value (0x4B0740, 0x4B0980), and only that change arms the followers (OL17), so
+putting an item on arms no warning, but the loyalty step's follow check meets its effect. The level is the stored one: no installed effect changes stat 17.
+Reached with the helmet 8224: its wield adds effect 216 (alignment −50) several times by the wearer's power ratio, four at full ratio (−200), two on Percival Toone (−100; ledger IV115).
+Census (`The_companions_the_helmets_alignment_moves_are_listed`, 38 companions, one, two and four entries): it moves the answer of 24, each in one band of the hero's stored alignment, as wide as the
+shift. Good companions refuse or leave a wearer whose stored alignment is less than the shift above their limit; the limits: Raven 90, Perriman 100, Magnus and King Loghaire −5, Dante −60, Gar −105,
+Jayna Stiles −160, Virgil after his death −900 (Magnus at four entries: −5..194). Evil ones take a wearer up to the shift above theirs: Torian Kel 200, Z'an Al'urin 100, Geoffrey Tarellond-Ashe 0,
+Kraka-Tur −100, Tollo Underhill −200. Virgil as first met has no alignment gate. In Original mode the unwield leaves every entry on the wearer (`HelmetUnwieldKeepsEffect`), so the shift stays.
 
 ## Tests
 

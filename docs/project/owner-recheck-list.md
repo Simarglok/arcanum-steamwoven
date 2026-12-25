@@ -2137,3 +2137,13 @@ A hero knocked back (by Unseen Force or a grenade's blast) and sent off with a c
 | --- | --- | --- | --- |
 | 1 | Out of combat, throw a grenade close to the hero and click to a side while the hero still slides. | The hero takes one step the way it faces, turns and walks to the clicked place. | open |
 | 2 | Do the same with a wall or a person right in front of the hero. | With the Steamwoven rules the hero walks straight to the clicked place. With the Original rules that click can do nothing, and the next one works. | open |
+
+## ARC-COMBAT-5721 — the alignment line follows a worn helmet (2026-12-25)
+
+The Dark Helm (prototype 8224) lowers alignment while it is worn: by 5 on the character sheet for each effect it adds, up to four of them (20), fewer, or none, when the wearer's magick/tech aptitude weakens the helmet. Use a wearer with a neutral aptitude and, for whole steps of 5, an alignment above 20 on the sheet. Companions judge the hero by the lowered value too.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Note the alignment on the character sheet, put the Dark Helm on and open the sheet again. | The number is lower by 5, 10, 15 or 20. | open |
+| 2 | With the Steamwoven rules, take the helmet off and look again (with the Original rules it stays lowered, the original's bug). | The number from before is back. | open |
+| 3 | Give the helmet to a companion that puts it on and open its sheet. | Its alignment is lower by 5, 10, 15 or 20 while it wears the helmet. | open |

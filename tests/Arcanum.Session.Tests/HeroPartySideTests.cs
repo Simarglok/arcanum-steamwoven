@@ -1,4 +1,5 @@
 using Arcanum.Simulation.Character;
+using Arcanum.Data.Characters;
 using Arcanum.Simulation.Party;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.HeroStateTests;
@@ -121,6 +122,46 @@ public sealed class HeroPartySideTests
         Assert.AreEqual(GameSessionDisposition.Changed, owner.ChangeHeroAlignment(owner.Version, 250).Disposition);
         var step = owner.RunLoyaltyStep(owner.Version, "npc", Diagnostic() with { PcAlignment = 0 }, false).Step!.Value;
         Assert.AreEqual((LoyaltyStepKind.Stayed, (FollowConsent?)FollowConsent.Accepted, LeaderWarning.TooGood), (step.Kind, step.Consent, step.Warning));
+    }
+
+    /// <summary>ARC-COMBAT-5721 (0x4AD950 and 0x4ADB50 through the stat getter 0x4B0490, ledger AP5): the follow check and the leader check read the hero's alignment under its effect list, clamped; a change of alignment
+    /// under the effect writes the stored value, and nothing of the effect is left in it.</summary>
+    [TestMethod]
+    public void The_party_side_reads_the_alignment_under_the_effects_and_a_change_writes_the_stored_one()
+    {
+        static SessionEffectDefinition Shift(int number, int value) => new(number, [new(EffectAttributeKind.Stat, GameSessionOwner.ScriptStatAlignment, EffectChangeOperator.Add, value)]);
+        // "Too bad": an NPC at 0 with a gap of 200 takes a hero at -180, not one at -180 with the invented item's -50 on it.
+        var strict = Diagnostic(thresholds: PartyStateTests.Facts().Thresholds with { MaxAlignmentBelow = 200 });
+        using var owner = Hero(alignment: -180);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.JoinParty(owner.Version, "before", strict, false).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddHeroEffect(owner.Version, Shift(216, -50), EffectCause.Item).Disposition);
+        Assert.AreEqual((-230, -180), (owner.QueryHeroPartySide()!.Alignment, owner.QueryHero()!.Alignment));
+        Assert.AreEqual(FollowConsent.TooBad, owner.JoinParty(owner.Version, "npc", strict, false).Consent);
+
+        // The effect arms nobody (only the stat setter does); the change under it writes -180 + 60, and the armed follower's check reads -120 - 50.
+        Assert.AreEqual(CompanionLoyalty.None, owner.QueryCompanion("before").Loyalty);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ChangeHeroAlignment(owner.Version, owner.QueryHero()!.Alignment - 1).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ChangeHeroAlignment(owner.Version, -120).Disposition);
+        Assert.AreEqual((-170, -120), (owner.QueryHeroPartySide()!.Alignment, owner.QueryHero()!.Alignment));
+        var step = owner.RunLoyaltyStep(owner.Version, "before", strict, false).Step!.Value;
+        Assert.AreEqual((LoyaltyStepKind.Stayed, LeaderWarning.TooBad), (step.Kind, step.Warning), "170 is over 200 - 100; the stored 120 is too, the next case parts them");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RemoveHeroEffectsCausedBy(owner.Version, EffectCause.Item, all: true).Disposition);
+        Assert.AreEqual((-120, -120), (owner.QueryHeroPartySide()!.Alignment, owner.QueryHero()!.Alignment), "no trace of the effect");
+
+        // A stored -90 warns nobody at the gap of 100; -90 - 50 does.
+        foreach (var (worn, warning) in new[] { (false, LeaderWarning.None), (true, LeaderWarning.TooBad) })
+        {
+            using var other = Hero();
+            Assert.AreEqual(GameSessionDisposition.Changed, other.JoinParty(other.Version, "npc", strict, false).Disposition);
+            if (worn) Assert.AreEqual(GameSessionDisposition.Changed, other.AddHeroEffect(other.Version, Shift(216, -50), EffectCause.Item).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, other.ChangeHeroAlignment(other.Version, -90).Disposition);
+            Assert.AreEqual(warning, other.RunLoyaltyStep(other.Version, "npc", strict, false).Step!.Value.Warning, $"worn {worn}");
+        }
+
+        using var evil = Hero(alignment: -980);
+        Assert.AreEqual(GameSessionDisposition.Changed, evil.AddHeroEffect(evil.Version, Shift(216, -50), EffectCause.Item).Disposition);
+        Assert.AreEqual(SessionHeroLimits.MinAlignment, evil.QueryHeroPartySide()!.Alignment, "clamped to the stat's range");
     }
 
     [TestMethod]
