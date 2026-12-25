@@ -2040,3 +2040,11 @@ In its own turn of a turn-based round an NPC or a follower outside combat mode c
 | 1 | In a town choose Turn Based, enter combat mode near people who wander and end a few turns. | Bystanders change their place at once in their own turn, as in the original; the view stays where it is. | open |
 | 2 | With a follower, walk more than four tiles away in your turn and end it. | The follower stands near you at once in its turn. | open |
 | 3 | Choose Fast Turn Based and let an enemy come at you. | It stands beside you at once and attacks with the points it has left. | open |
+
+## ARC-UI-5670 — animals, undead and monsters walk without footsteps (2026-12-25)
+
+A walking animal, undead, monster or machine no longer makes the footstep of a person; the original leaves it out and plays nothing instead (issue #5670). It holds with both rule sets.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Bessie Toone's mine (ailing wolves), the Tarant sewers (sewer rats) or the Black Mountain Clan caves (kites): let the creature walk up to you, then listen to a human follower walk. | The creature's steps are silent, its barks sound; the human's steps are heard. | open |
