@@ -1,0 +1,190 @@
+using System.Collections.Immutable;
+using Arcanum.Data.Traversal;
+using Arcanum.Presentation.Scenario;
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Movement;
+using Arcanum.World;
+using Arcanum.World.Tests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.Presentation.Tests;
+
+/// <summary>
+/// ARC-WORLD-5698 (0x426040 over 0x426560, ledger WO6): the walk of a hero that a cut push left off its tile's centre, over the shared hero adapter, the real grid actor and the goal table. The hero stands at (10, 10), faces +Y and is
+/// sent to +X. Invented evidence, no original data.
+/// </summary>
+[TestClass]
+public sealed class HeroForcedFirstStepTests
+{
+    private static readonly CellCoord Start = new(10, 10), Ahead = new(10, 11), Goal = new(16, 10);
+
+    private static AreaStepSnapshot Steps(CellCoord? blocked)
+    {
+        var terrain = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>();
+        for (var x = 0; x < 32; x++) for (var y = 0; y < 32; y++)
+            terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, blocked == new CellCoord(x, y) ? CardinalTraversalDisposition.Blocked : CardinalTraversalDisposition.Open, AreaStepTerrainSource.TileName, "TEST");
+        return new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
+            new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
+    }
+
+    private sealed class Fixture : IDisposable, IAreaHeroPushLive
+    {
+        public GameSessionOwner Session { get; } = ConversationSessionFixture.CreateWithHero();
+        public DiagnosticGridActor Actor { get; } = new();
+        public QuestHeroLive Live { get; }
+        public List<CellCoord> Trail { get; } = [];
+        public CellCoord? Critter;
+        private readonly FrameStep _step;
+        private int _frame;
+
+        public Fixture(RuleMode rules, (int X, int Y) offset, CellCoord? wall = null, CellCoord? critter = null)
+        {
+            Session.SelectRules(rules);
+            Critter = critter;
+            Actor.AreaOccupancy = () => new AreaOccupancy([], Critter is { } at ? [at] : []);
+            Actor.AreaCrittersPass = () => true;
+            Actor.Configure(Steps(wall), SimulationTime.At(0), StepDuration.Of(1, 4), chart: new AreaChart(0, 0, Start, "TEST"), start: Start, facing: NeighborDirection.YPlus);
+            Live = new QuestHeroLive(Session, Actor, _ => null, _ => false, _ => { if (Trail.Count == 0 ? At != Start : Trail[^1] != At) Trail.Add(At); }) { Push = new AreaHeroPush(this) };
+            _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, null, () => Live.Runs) };
+            if (offset != (0, 0)) Actor.LeaveOffCentre(offset);
+        }
+
+        public CellCoord At => ((AreaGridSession)Actor.Session!).State.CommittedCell;
+        public AiHeroPlan Plan(CellCoord to, bool straight = false) => Live.Adapter.PlanOwnWalk(to, running: false, straight);
+        public bool Walking => Session.QueryGoals().InUseCount > 0;
+        public HeroWalkRunResult Click(CellCoord to) => Live.Runs.Walk(to, false);
+        // Frames of the scenario kit: a twentieth of a second each.
+        public void Run(int frames) { for (var i = 0; i < frames; i++) { _step.AdvanceHost(50); Live.Frame(++_frame); } }
+        public void Dispose() => Session.Dispose();
+
+        DiagnosticGridActor IAreaHeroPushLive.Actor => Actor;
+        bool IAreaHeroPushLive.TransferPending => false;
+        void IAreaHeroPushLive.WriteLocation(AreaGridSession grid, CellCoord chart) { }
+        void IAreaHeroPushLive.Entered(MapEntry entry) { }
+        void IAreaHeroPushLive.Moved() { }
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void OffTheCentreTheFirstStepIsForcedAlongTheFacingInBothModes(RuleMode rules)
+    {
+        using var f = new Fixture(rules, (20, -10));
+        var plan = f.Plan(Goal);
+        Assert.AreEqual((AiHeroPlanOutcome.Found, false), (plan.Outcome, plan.Straight));
+        Assert.AreEqual(Ahead, plan.Steps[0]);
+        Assert.AreNotEqual(Goal, plan.Steps[^1], "the last step falls off");
+        Assert.AreEqual(1, AiExecutorRules.Distance(plan.Steps[^1], Goal));
+        Assert.AreEqual(HeroWalkRunResult.Started, f.Click(Goal));
+        f.Run(100);
+        Assert.AreEqual((Ahead, Goal), (f.Trail[0], f.At), "it plans again one tile short and arrives");
+        Assert.AreEqual((0, 0), f.Actor.Rest);
+        Assert.IsFalse(f.Walking);
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void OnTheCentreThePlanIsThePlainOne(RuleMode rules)
+    {
+        using var f = new Fixture(rules, (0, 0), critter: Ahead);
+        CollectionAssert.AreEqual(Enumerable.Range(11, 6).Select(x => new CellCoord(x, 10)).ToArray(), f.Plan(Goal).Steps.ToArray());
+        CollectionAssert.AreEqual(f.Live.Adapter.PlanWalk(Goal, false, false).Steps.ToArray(), f.Plan(Goal).Steps.ToArray());
+    }
+
+    [TestMethod]
+    public void AnApproachsWalkHasNoForcedStep()
+    {
+        using var f = new Fixture(RuleMode.Original, (20, -10));
+        Assert.AreEqual(new CellCoord(11, 10), f.Live.Adapter.PlanWalk(Goal, false, false).Steps[0]);
+    }
+
+    [TestMethod]
+    public void TheSecondTryIsTheStraightLineFromTheForcedTile()
+    {
+        // The goal's own tile refuses every step onto it: the search finds nothing, the straight line is not tested.
+        using var f = new Fixture(RuleMode.Original, (20, -10), wall: Goal);
+        var plan = f.Plan(Goal);
+        Assert.AreEqual((AiHeroPlanOutcome.Found, true), (plan.Outcome, plan.Straight));
+        Assert.AreEqual(Ahead, plan.Steps[0]);
+        Assert.AreEqual(6, plan.Steps.Length, "six tiles from the forced one, the last fallen off, and the forced step");
+        Assert.IsTrue(f.Plan(new(16, 14), straight: true).Straight, "a run that holds the straight line keeps it");
+    }
+
+    // The forced tile is terrain that refuses the step, or the clicked tile itself: both tries fail.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void UnderOriginalARefusedForcedStepLosesTheClickForASecondAndTheNextClickWalks(bool wall)
+    {
+        using var f = new Fixture(RuleMode.Original, (20, -10), wall ? Ahead : null);
+        var first = wall ? Goal : Ahead;
+        Assert.AreEqual(AiHeroPlanOutcome.NoPath, f.Plan(first).Outcome);
+        f.Click(first);
+        f.Run(10);
+        Assert.AreEqual((Start, true), (f.At, f.Walking), "it stands and waits");
+        f.Click(new(14, 10));
+        f.Run(20);
+        Assert.AreEqual((0, false), (f.Trail.Count, f.Walking), "the click in the wait is lost with it");
+        Assert.AreEqual((0, 0), f.Actor.Rest, "the run's end node centres the hero");
+        Assert.AreEqual(HeroWalkRunResult.Started, f.Click(first));
+        f.Run(100);
+        Assert.AreEqual(first, f.At, "the next click walks plainly");
+    }
+
+    [TestMethod]
+    public void UnderOriginalACritterOnTheForcedTileEndsTheWalkAtOnceAndTheNextClickWalks()
+    {
+        using var f = new Fixture(RuleMode.Original, (20, -10), critter: Ahead);
+        Assert.AreEqual(AiHeroPlanOutcome.StepRefused, f.Plan(Goal).Outcome);
+        Assert.AreEqual(AiHeroPlanOutcome.NoPath, f.Plan(Ahead).Outcome, "on the clicked tile both tries fail");
+        f.Click(Goal);
+        f.Run(2);
+        Assert.AreEqual((false, (0, 0), 0), (f.Walking, f.Actor.Rest, f.Trail.Count), "no wait");
+        f.Click(Goal);
+        f.Run(100);
+        Assert.AreEqual(Goal, f.At);
+    }
+
+    [TestMethod]
+    public void InSteamwovenARefusedForcedStepTakesTheOrdinaryRoute()
+    {
+        foreach (var (wall, critter, goal) in new (CellCoord?, CellCoord?, CellCoord)[] { (Ahead, null, Goal), (null, Ahead, Goal), (null, null, Ahead) })
+        {
+            using var f = new Fixture(RuleMode.Steamwoven, (20, -10), wall, critter);
+            CollectionAssert.AreEqual(f.Live.Adapter.PlanWalk(goal, false, false).Steps.ToArray(), f.Plan(goal).Steps.ToArray());
+            f.Click(goal);
+            f.Run(100);
+            Assert.AreEqual((goal, (0, 0)), (f.At, f.Actor.Rest));
+        }
+    }
+
+    // Ledger WO3, WO6: a retarget at every step (the held button) costs one tile straight on, then the hero turns to where it is sent; the offset is gone at the turn.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void AWalkRetargetedAtEveryStepTurnsAfterTheForcedOne(RuleMode rules)
+    {
+        using var f = new Fixture(rules, (20, -10));
+        f.Click(new(24, 10));
+        for (var i = 0; i < 12; i++) { f.Run(3); f.Click(new(24, 10 + i % 2)); }
+        Assert.AreEqual(Ahead, f.Trail[0]);
+        Assert.IsTrue(f.Trail.Count > 2 && f.Trail[1].X > Ahead.X && f.Trail.All(cell => cell.Y <= Ahead.Y), string.Join(' ', f.Trail));
+        Assert.AreEqual((0, 0), f.Actor.Rest);
+    }
+
+    [TestMethod]
+    public void TheMapsEdgeRefusesTheForcedStep()
+    {
+        foreach (var rules in new[] { RuleMode.Original, RuleMode.Steamwoven })
+        {
+            using var f = new Fixture(rules, (0, 0));
+            Assert.IsTrue(f.Actor.Relocate(new(10, 63), NeighborDirection.YPlus));
+            f.Actor.LeaveOffCentre((20, -10));
+            Assert.IsFalse(f.Live.RouteSource((AreaGridSession)f.Actor.Session!).StepOpenPastCritters(new(10, 63), NeighborDirection.YPlus));
+        }
+    }
+}

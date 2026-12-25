@@ -34,6 +34,15 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
         finally { Release(outer); }
     }
 
+    /// <summary>ARC-WORLD-5698 (ledger WO6): whether the step is open when no living critter counts, whatever the walker's own rule is.</summary>
+    public bool StepOpenPastCritters(CellCoord from, NeighborDirection direction)
+    {
+        if (!Contains(from)) return false;
+        var outer = Hold();
+        try { return AreaOccupancyRules.Route(AreaOccupancyRules.ApplyPassingCritters(Assessment(from, direction, outer), from, direction, occupancy?.Invoke())) == RouteStepVerdict.Open; }
+        finally { Release(outer); }
+    }
+
     /// <summary>ARC-WORLD-073 (ledger DC4): a refused step whose deciding blocker is an object other than a wall or portal (a container,
     /// scenery, a trap, a critter or a live actor), which drops the tile from the request's search on a cardinal step.</summary>
     public bool StepRefusedByObject(CellCoord from, NeighborDirection direction)

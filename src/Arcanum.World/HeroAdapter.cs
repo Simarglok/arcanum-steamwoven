@@ -507,6 +507,30 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         return new(AiHeroPlanOutcome.Found, [.. result.Plan.Cells.Select(cell => WorldTile(grid, cell))], result.Straight);
     }
 
+    /// <summary>
+    /// ARC-WORLD-5698 (ledger WO6): the plan of the hero's own walk. Off its tile's centre (a push cut half way) the first step is forced onto the tile along its facing (<see cref="FacingFirstRoute"/>). The first try
+    /// refuses a living critter there; the second, a straight line (run flag 0x400, path flags 0x78), plans past it and the step start then refuses that step. Terrain, a wall, a blocking object, the map's edge and the walk's own goal there
+    /// refuse both. Original loses the click so (<c>NavigationRuleProfile.OffCentreWalkLosesClick</c>); Steamwoven plans the ordinary route then, as it does toward a goal only a corridor reaches.
+    /// </summary>
+    public AiHeroPlan PlanOwnWalk(CellCoord destination, bool running, bool straight)
+    {
+        if (_live.Push?.OffCentre != true || Grid is not { } grid || _live.RouteOf(grid) is not { } route || HeroTile is not { } here || _live.Entangled) return PlanWalk(destination, running, straight);
+        var (from, to, facing) = (Chart(grid, here), Chart(grid, destination), (NeighborDirection)_live.ActorFacing);
+        var source = _live.RouteSource(grid);
+        var critter = source.StepEntersCritter(from, facing);
+        var line = false;
+        if ((!critter || LosesClick) && FacingFirstRoute.Steps(from, to, facing, _ => source.StepOpenPastCritters(from, facing), ahead =>
+            {
+                var plan = route.PlanWalk(ahead, to, straight || critter);
+                line = plan.Straight;
+                return !plan.Far && plan.Plan.Outcome == RouteOutcome.Found ? [.. plan.Plan.Cells] : null;
+            }) is { } steps)
+            return critter ? new(AiHeroPlanOutcome.StepRefused) : new(AiHeroPlanOutcome.Found, [.. steps.Select(cell => WorldTile(grid, cell))], line);
+        return LosesClick ? new(AiHeroPlanOutcome.NoPath) : PlanWalk(destination, running, straight);
+    }
+
+    private bool LosesClick => _live.Session?.Rules.Navigation.OffCentreWalkLosesClick == true;
+
     // The grid refuses what the terrain, the occupants and the round's action points refuse; the Original setting also ends a walk before a segment's last step onto a living critter (LR5).
     public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment)
     {
@@ -596,6 +620,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public SessionGoalStepAnswer? StepHeroFidget(GoalRun run) => Ports.StepHeroFidget(run);
     public void HeroFidgetEnds() => Ports.HeroFidgetEnds();
     public void HeroCentres() => _live.Push?.Centre();
+    public void HeroCentresAtTurn(CellCoord at, CellCoord next) { if (Arcanum.Simulation.Combat.LineOfFireRules.Rotation(at, next) != _live.ActorFacing) _live.Push?.Centre(); }
     public void HeroFalls(bool on) => Ports.HeroFalls(on);
     public bool HeroFellDown => Ports.HeroFellDown;
     public bool HeroStandsUp => Ports.HeroStandsUp;

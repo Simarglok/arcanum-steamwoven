@@ -2,6 +2,7 @@ using Arcanum.Data.Terrain;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 using Arcanum.World;
 using Godot;
 
@@ -155,12 +156,13 @@ public partial class ViewerToolsApp
         var pc = Arcanum.Simulation.Ai.AiSchedulerRules.Pc;
         CellCoord? start = null;
         async Task Frame() { TechSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        GamepadLab.Core.Vec2? view = null; // the pictures of a walk keep the view of its start
         async Task Shot(string name)
         {
             if (capture.Length == 0) return;
             await WithAreaSmokeCameraHeld(async () =>
             {
-                _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+                _camera!.ResetWorld(view ?? WorldAnchor, WorldViewport, 1);
                 if (_hud is not null) _hud.Visible = false;
                 for (var i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -223,7 +225,59 @@ public partial class ViewerToolsApp
             Require((drawn.AnchorX - _readyActor!.AnchorX, drawn.AnchorY - _readyActor.AnchorY) == ((long)offset.X, (long)offset.Y), $"the body was drawn at {drawn.AnchorX},{drawn.AnchorY}, its centre is {_readyActor.AnchorX},{_readyActor.AnchorY}");
             Require(anchor.X == WorldAnchor.X && anchor.Y == WorldAnchor.Y, "the camera's anchor followed the offset");
             await Shot("centre");
-            GD.Print("ARC-RENDER-5593 native-smoke interrupted-hero-push PASS " + $"{_readyMapName} offset={offset} cell={cell} stunFrames={frames}");
+            // ARC-WORLD-5698 (ledger WO6): the next walk of a hero off the centre steps first onto the tile it faces; from the centre it goes straight to the goal. The nearest tile with free tiles ahead and to a goal beside the facing takes the hero.
+            var facing = (NeighborDirection)_worldActor.State.Facing;
+            var forced = "none";
+            bool Open(CellCoord from, CellCoord to) => host.OnMap(to) && host.PushBlock(pc, from, to) == KnockbackBlock.None;
+            CellCoord? goal = null; CellCoord here = default, ahead = default;
+            foreach (var tile in Enumerable.Range(-20, 41).SelectMany(x => Enumerable.Range(-20, 41).Select(y => new CellCoord(cell!.Value.X + x, cell.Value.Y + y))).Where(host.OnMap)
+                .OrderBy(t => Arcanum.Simulation.Ai.AiExecutorRules.Distance(cell!.Value, t)))
+            {
+                ahead = RoutePlanner.Neighbor(tile, facing);
+                if (!Open(tile, ahead)) continue;
+                foreach (var turn in new[] { 2, 6, 3, 5, 4 })
+                {
+                    var way = (NeighborDirection)(((int)facing + turn) % 8);
+                    var cells = new CellCoord[3]; var at = tile;
+                    for (var i = 0; i < 3; i++) cells[i] = at = RoutePlanner.Neighbor(at, way);
+                    if (Open(tile, cells[0]) && Open(cells[0], cells[1]) && Open(cells[1], cells[2])) { goal = cells[2]; break; }
+                }
+                if (goal is null) continue;
+                here = tile;
+                if (host.Scene.HeroPush!.Jump(here, facing)) break;
+                goal = null;
+            }
+            if (goal is { } to)
+            {
+                // The bandits near the hero would cut the two walks short: no AI while they go, and a whole hero.
+                _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null;
+                StopWorldRoute("smoke: the push's walks");
+                session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+                await Frame();
+                Require(HeroWorldCell() == here && _worldActor.Rest == (0, 0), "the hero is not on the walks' first tile");
+                view = WorldAnchor;
+                async Task<CellCoord?> FirstTile(string name)
+                {
+                    Require(HeroRequests.Apply(new WalkRequest(((AreaGridSession)_worldActor.Session!).Chart.ToChart(new(to.X, to.Y)), Ctrl: false)).Outcome != HeroRequestOutcome.Ignored, "the walk was not taken");
+                    // frames: a step takes a fraction of a second on the smoke clock.
+                    for (var i = 0; i < 80 && HeroWorldCell() == here; i++) await Frame();
+                    var first = HeroWorldCell();
+                    await Shot(name);
+                    for (var i = 0; i < 200 && HeroWorldCell() != to; i++) await Frame();
+                    Require(HeroWorldCell() == to, $"the walk ({name}) stopped at {HeroWorldCell()}, not at {to}");
+                    for (var i = 0; i < 40 && session.QueryGoals().RunsOf(pc).Any(); i++) await Frame();
+                    return first;
+                }
+                var plain = await FirstTile("walk-from-centre");
+                Require(host.Scene.HeroPush!.Jump(here, facing), "the hero could not be put back");
+                await Frame();
+                _worldActor.LeaveOffCentre(offset);
+                var first = await FirstTile("walk-forced");
+                Require(plain != ahead && first == ahead, $"the first tiles are {plain} from the centre and {first} off it, the tile ahead is {ahead}");
+                Require(_worldActor.Rest == (0, 0), "the walk's end left the offset");
+                forced = $"{ahead} plain={plain}";
+            }
+            GD.Print("ARC-RENDER-5593 native-smoke interrupted-hero-push PASS " + $"{_readyMapName} offset={offset} cell={cell} stunFrames={frames} forced={forced}");
         }
         finally
         {

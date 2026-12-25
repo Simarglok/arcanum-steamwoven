@@ -58,6 +58,13 @@ public sealed class HeroWalkGoalsTests
         bool IAiHeroWalkWorld.HeldOnly => HeldOnly;
         bool IAiHeroWalkWorld.InRound => InRound;
 
+        // ARC-WORLD-5698: the forced first step met a critter; the own walks' plans and the centrings (with their count at each own plan).
+        public bool StepRefused;
+        public int OwnPlans, Centres;
+        public readonly List<int> CentresAtPlan = [];
+        public void CentreOnTile() => Centres++;
+        public AiHeroPlan PlanOwnWalk(CellCoord destination, bool running, bool straight) { OwnPlans++; CentresAtPlan.Add(Centres); return StepRefused ? new(AiHeroPlanOutcome.StepRefused) : PlanWalk(destination, running, straight); }
+
         public AiHeroPlan PlanWalk(CellCoord destination, bool running, bool straight)
         {
             Plans.Add((destination, running, straight));
@@ -594,6 +601,28 @@ public sealed class HeroWalkGoalsTests
         var ended = Drive(Run(new(13, 10)), round);
         Assert.AreEqual(1, ended.Count, "in a round it ends in the planning step");
         Assert.AreEqual(AiRunEnd.EndStep, ended[0].Step.End);
+    }
+
+    // ARC-WORLD-5698 (ledger WO3, WO6): a refused forced step ends the run in the planning step, in a round and outside it, and pays nothing; so does a round's refused plan.
+    [TestMethod]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    public void ARefusedForcedStepEndsTheRunAtOnceCentresTheHeroAndPaysNothing(bool inRound, bool critter)
+    {
+        var w = new World { StepRefused = critter, NoPath = !critter, InRound = inRound };
+        var steps = Drive(Run(new(13, 10)), w);
+        Assert.AreEqual((1, AiRunEnd.EndStep, 0L), (steps.Count, steps[0].Step.End, steps[0].At));
+        Assert.AreEqual((Start, 0, 1, 1), (w.At, w.Replans.Count, w.Centres, w.OwnPlans));
+        Assert.IsFalse(w.Log.Any(l => l.StartsWith("walk ", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public void TheEndOfAPathCentresTheHeroBeforeTheNextPlan()
+    {
+        var w = new World { Facing = 5 };
+        Drive(Run(new(30, 10)), w);
+        CollectionAssert.AreEqual(new[] { 0, 1, 2 }, w.CentresAtPlan, "20 tiles in segments of 8");
     }
 
     [TestMethod]

@@ -14,6 +14,8 @@ public enum AiHeroPlanOutcome
     NoPath,
     /// <summary>The destination is beyond the local planner's reach and the host follows a corridor to it (a Steamwoven walk the original does not have): the host's route follower takes the whole goal.</summary>
     Far,
+    /// <summary>ARC-WORLD-5698 (ledger WO6): a path was planned whose first step the step start refuses at once: the run ends without the no-path wait.</summary>
+    StepRefused,
 }
 
 /// <summary>A plan of the hero's walk: the cells the path enters in order (at most one segment is walked before the goal plans again); <see cref="Straight"/> marks the PC's straight-line retry (ledger LR4: the run's flag 0x400, every later plan is the straight line).</summary>
@@ -29,6 +31,8 @@ public interface IAiHeroWalkWorld
     CellCoord? Tile();
     /// <summary>ARC-RENDER-5593 (WO7): the end node of a goal writes the hero's pixel offset 0, 0.</summary>
     void CentreOnTile() { }
+    /// <summary>ARC-WORLD-5698 (ledger WO3): a step ended on <paramref name="at"/> and a retarget drops the rest of its path, whose next cell is <paramref name="next"/>: the pixel offset is written 0, 0 when the path turned there.</summary>
+    void CentreAtTurn(CellCoord at, CellCoord next) { }
     /// <summary>The hero's encumbrance level (the run is refused from <see cref="AiExecutorRules.RunRefusedEncumbrance"/>).</summary>
     int Encumbrance { get; }
     /// <summary>ARC-WORLD-5393: a run that has the run flag runs whatever the load (the Original setting, <c>NavigationRuleProfile.OverloadedRunnerRunsOn</c>); by default the load is tested at each step.</summary>
@@ -46,6 +50,9 @@ public interface IAiHeroWalkWorld
     bool InRound { get; }
     /// <summary>The planner 0x426040 for the walk to <paramref name="destination"/> (the walk's budget, LR2, and the PC's straight-line retry, LR4; <paramref name="straight"/> plans the straight line at once).</summary>
     AiHeroPlan PlanWalk(CellCoord destination, bool running, bool straight);
+    /// <summary>ARC-WORLD-5698 (ledger WO6): <see cref="PlanWalk"/> for the hero's own walk (goals 3 and 4 at the bottom of the run): off its tile's centre the first step is the tile along its facing. An approach's walk
+    /// has no such rule.</summary>
+    AiHeroPlan PlanOwnWalk(CellCoord destination, bool running, bool straight) => PlanWalk(destination, running, straight);
     /// <summary>Whether the step <paramref name="from"/> → <paramref name="next"/> is blocked (the Original setting's critter test before a segment's last step, LR5, <paramref name="lastOfSegment"/>); the terrain and the round's action points are the grid's own refusal.</summary>
     AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment);
     /// <summary>Starts the step <paramref name="from"/> → <paramref name="next"/> on the hero's body: the game milliseconds it takes (at least 1), or 0 when the body cannot take it (the step ends the run).</summary>
@@ -436,7 +443,8 @@ public static partial class AiExecutorRules
                 // ARC-COMBAT-5524: a fast walk plans from where the hero stands (a retarget during a window's vault, the option switched on during a step).
                 if (world.FastWalk && !world.HeroSettled) return new(Move.Restart, Delay: HeroRoutePollMs);
                 var running = HeroRunning(state, world);
-                var plan = world.PlanWalk(tile, running, (state.Flags & GoalRunFlags.Flight) != 0);
+                var straight = (state.Flags & GoalRunFlags.Flight) != 0;
+                var plan = state.OwnWalk ? world.PlanOwnWalk(tile, running, straight) : world.PlanWalk(tile, running, straight);
                 switch (plan.Outcome)
                 {
                     case AiHeroPlanOutcome.Found when !plan.Steps.IsDefaultOrEmpty:
@@ -453,6 +461,10 @@ public static partial class AiExecutorRules
                         world.StartRunSegment(goal.RunSteps);
                         state.PathFlags &= ~(GoalPathFlags.Replan | GoalPathFlags.LoadReplan);
                         return new(Move.Restart, Delay: HeroRoutePollMs, Top: goal with { Flags = goal.Flags | GoalFrameFlags.RouteFollow, PlannedTargetTile = at });
+                    // ARC-WORLD-5698 (ledger WO6): the forced first step meets a living critter: the plan stands and its step is refused.
+                    case AiHeroPlanOutcome.StepRefused:
+                        state.PathFlags &= ~(GoalPathFlags.Replan | GoalPathFlags.LoadReplan);
+                        return End(AiExecutorReason.StepBlocked);
                     default:
                         // The common no-path node: the pause goal 6 in real time (a second, then the run ends), the end at once in a round.
                         state.PathFlags &= ~(GoalPathFlags.Replan | GoalPathFlags.LoadReplan);
@@ -479,6 +491,11 @@ public static partial class AiExecutorRules
         {
             if ((state.PathFlags & GoalPathFlags.LoadReplan) != 0) return new(Move.Pop);
             if (!world.ChargeReplanStep(at, HeroRunning(state, world))) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
+            // ARC-WORLD-5698 (ledger WO3): the step that ended here ended the path, or the old path turned here: the new plan starts from the centre. Straight on the offset stays and the plan forces one more step along the facing.
+            if (index > 0 && goal.Path[index - 1] == at)
+            {
+                if (index >= goal.Path.Length) world.CentreOnTile(); else world.CentreAtTurn(at, goal.Path[index]);
+            }
             state.HandedRunSteps = world.RunSteps;
             return new(Move.Pop);
         }
@@ -496,8 +513,12 @@ public static partial class AiExecutorRules
         }
         // ARC-COMBAT-5524: a step the hero still plays (a window's vault, an option changed under way) ends before the fast walk goes on, and the script of a tile it entered runs first.
         if (world.FastWalk && (!world.HeroSettled || world.EnteredTileWaits)) return new(Move.Restart, Delay: HeroRoutePollMs);
-        // The segment's end: back to goal 3, which plans again.
-        if (index >= goal.Path.Length) return new(Move.Pop);
+        // The segment's end: back to goal 3, which plans again. ARC-WORLD-5698 (ledger WO3): the end of the path writes the pixel offset 0, 0, so that plan starts from the tile's centre.
+        if (index >= goal.Path.Length)
+        {
+            world.CentreOnTile();
+            return new(Move.Pop);
+        }
         // ARC-DEV-181: an attack's walk ends at the first cell it commits to from which the reach test passes (the step under way has ended: the hero stands on the cell).
         if (index > 0 && goal.Target is { } stop && world.AttackWalkInReach(stop)) return new(Move.Pop);
         // ARC-COMBAT-5212 (0x427640 node 6 and 0x4288A0 node 11, F1): the window node runs before the door nodes and before node 9, so a no-walk run jumps the window on its step (goal 14 over a copy of the walk's

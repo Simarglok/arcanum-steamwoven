@@ -32,6 +32,9 @@ public sealed class AreaHeroPush(IAreaHeroPushLive live) : IAreaHeroPush
     /// <summary>ARC-RENDER-5593 (<see cref="IAreaHeroPush.LeaveOffCentre"/>).</summary>
     public void LeaveOffCentre((int X, int Y) offset) => live.Actor.LeaveOffCentre(offset);
 
+    /// <summary>ARC-WORLD-5698 (<see cref="IAreaHeroPush.OffCentre"/>).</summary>
+    public bool OffCentre => live.Actor.Rest != (0, 0);
+
     /// <summary>ARC-RENDER-5593 (<see cref="IAreaHeroPush.Centre"/>).</summary>
     public void Centre() => live.Actor.Centre();
 

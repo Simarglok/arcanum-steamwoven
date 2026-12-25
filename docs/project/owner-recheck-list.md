@@ -2088,3 +2088,12 @@ The logbook's wood is the one it had, without the old second ring shadow and the
 | 1 | With HD on, open the logbook and look at the round view at the top left. | The brass ring has one short shadow below and a little to the right; no second, soft one round it. | open |
 | 2 | Look at the wood along the top and bottom strips and beside the book. | No dark red stains at the strips or in the book's shadow; the grain runs on under the ring; the book throws one hard shadow to the right and down. | open |
 | 3 | Go through the seven tabs and turn a few pages. | The red cloth cover, the spine's metal pieces and the page edges stand still and sharp; the text is as easy to read as before. | open |
+
+## ARC-WORLD-5698 — a click while the hero is being pushed (2026-12-25)
+
+A hero knocked back (by Unseen Force or a grenade's blast) and sent off with a click in the middle of the slide first steps onto the tile it faces and then turns to the clicked place, as in the original (issue #5698).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Out of combat, throw a grenade close to the hero and click to a side while the hero still slides. | The hero takes one step the way it faces, turns and walks to the clicked place. | open |
+| 2 | Do the same with a wall or a person right in front of the hero. | With the Steamwoven rules the hero walks straight to the clicked place. With the Original rules that click can do nothing, and the next one works. | open |
