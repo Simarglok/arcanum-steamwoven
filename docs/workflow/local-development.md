@@ -20,6 +20,7 @@ every identity, artifact-authority and ordinary-launch check stays there.
     ./arcanum run --kind KIND [--timeout MIN] [--label TEXT] [--expect REGEX] [--start-within SEC] [--verbose] -- COMMAND  # run COMMAND through the launch queue (ARC-DEV-033), quiet unless --verbose (ARC-DEV-037), start checked (ARC-DEV-059)
     ./arcanum queue [--history N]                         # the launch queue: runs holding a place and the waiters in order
     ./arcanum merge-turn [take|return]                    # the merge turn of all checkouts: the holder and the line; take blocks until it is this checkout's turn (ARC-DEV-5841, tasks.md#merge-turn)
+    ./arcanum follow-main [on|off]                        # the workspaces that move to origin/main by themselves after every merge-turn return: mark this one, or list them (ARC-DEV-5937, orca.md#a-workspace-that-follows-main)
     ./arcanum il-compare [--base REF] [--head REF] [--move-map FILE]  # proves that a change only moves code: builds two commits and compares every method body (ARC-DEV-5899, il-compare.md)
     ./arcanum smoke pr|full|map NAME|crash-site|self-test [--dry-run]  # the viewer's smokes from this checkout, each queued with its own settings folder and start check (ARC-DEV-061, toolchain.md#smoke-runner-arc-dev-061)
     ./arcanum smoke data-checks         # the generated quest and dialog checks, the headless quest scenarios and the tests of the ARC_AREA_* inputs on the installed game (ARC-DEV-5365, completability-checks.md#the-regular-run-arc-dev-5365)
