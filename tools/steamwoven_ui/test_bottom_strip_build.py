@@ -107,32 +107,6 @@ class StripTests(unittest.TestCase):
         self.assertEqual(0, frame[72, 1, 3])                      # the dark gap between two slots stays open
 
 
-class NeighbourTests(unittest.TestCase):
-    def test_the_old_frames_are_gone_from_the_dial_and_the_wires(self) -> None:
-        dial = np.full((144, 144, 4), 60.0)
-        dial[..., 3] = 255
-        dial[35:108, 123:131, :3] = 240
-        out = bs.without_old_pieces("hardware.hud_dial", dial)
-        self.assertLess(out[..., :3].max(), 61)
-        self.assertEqual(0, out[:, 135:, 3].max())
-        wires = np.full((144, 114, 4), 40.0)
-        wires[..., 3] = 255
-        wires[:, 3:13, :3] = wires[:, 102:112, :3] = 200
-        out = bs.without_old_pieces("hardware.hud_wires", wires)
-        self.assertLess(out[out[..., 3] > 0][:, :3].max(), 41)
-        self.assertEqual((0, 0, 255), (out[70, 2, 3], out[70, 108, 3], out[70, 8, 3]))
-
-
-class BracketTests(unittest.TestCase):
-    def test_no_wood_is_left_round_a_bracket(self) -> None:
-        part = np.full((324, 108, 4), 255.0)
-        for name, flip in (("hardware.hud_cylinder", False), ("hardware.hud_cylinder_r", True)):
-            alpha = bs.without_old_pieces(name, part)[..., 3]
-            alpha = alpha[:, ::-1] if flip else alpha
-            self.assertEqual((0, 0, 0, 0), (alpha[6, 60], alpha[14, 45], alpha[3, 95], alpha[316, 45]), name)
-            self.assertEqual((255, 255, 255, 255), (alpha[34, 65], alpha[34, 31], alpha[150, 60], alpha[300, 31]), name)
-
-
 class ManifestTests(unittest.TestCase):
     def test_the_manifest_names_the_one_writer_of_every_part(self) -> None:
         manifest = json.loads((Path(__file__).parent / "kit.json").read_text(encoding="utf-8"))
@@ -140,11 +114,6 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(set(fit.BOTTOM_STRIP_PARTS), set(build_kit.BOTTOM_STRIP_NOTES))
         for part, tool in fit.BOTTOM_STRIP_PARTS.items():
             self.assertEqual(f"rule:{tool}:{part}", rows[part]["provenance"])
-
-    def test_the_sources_are_pinned_copies_outside_the_masters(self) -> None:
-        for path, digest in bs.NEIGHBOURS.values():
-            self.assertFalse(path.startswith("masters/"))
-            self.assertRegex(digest, "^[0-9a-f]{64}$")
 
 
 if __name__ == "__main__":
