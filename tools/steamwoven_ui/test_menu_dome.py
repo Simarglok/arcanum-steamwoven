@@ -1,0 +1,90 @@
+"""ARC-UI-4481: tests of the menu strips' two round buttons (tools/steamwoven_ui/menu_dome.py) on synthetic frames (no art)."""
+from __future__ import annotations
+
+import math
+import unittest
+
+from . import big_button_kit as bk
+from . import menu_dome as md
+from . import pngio
+
+MASTER = (222, 222)
+FACE, SHADED = (60, 70, 20), (30, 35, 10)
+CELLS = {"nextbut": ((0, 160, 60), (0, 60, 30)), "backbut": ((200, 30, 30), (80, 10, 20))}
+
+
+def frame(name: str, state: str) -> pngio.Image:
+    """A frame as the original has it: an olive dome in black, the arrow in cells of one unit, no lines; pressed: the sign one unit lower and the dome dark outside SHADE."""
+    image = pngio.Image(md.SIZE, md.SIZE, bytearray(md.SIZE * md.SIZE * 4))
+    points, _ = md.arrow(name, state)
+    down = 1 if state == "pressed" else 0
+    for y in range(md.SIZE):
+        for x in range(md.SIZE):
+            u, v = x + 0.5, y + 0.5
+            colour = (0, 0, 0)
+            if math.hypot(u - md.CENTRE[0], v - md.CENTRE[1]) <= md.FACE:
+                colour = SHADED if state == "pressed" and math.hypot(u - md.SHADE[0], v - md.SHADE[1]) > md.SHADE[2] else FACE
+                if md.distance(u, v, points) < 0:
+                    colour = CELLS[name][0 if (x + y - down) % 2 else 1]
+            image.data[(y * md.SIZE + x) * 4:(y * md.SIZE + x) * 4 + 4] = bytes((*colour, 255))
+    return image
+
+
+class MenuDomeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        frames = {name: {state: frame(name, state) for state in ("idle", "pressed")} for name in md.ARROWS}
+        cls.parts = {name: md.parts(name, frames, MASTER, lambda i, j: 1.0) for name in md.ARROWS}
+
+    def at(self, name: str, state: str, u: float, v: float) -> tuple[int, ...]:
+        image = self.parts[name][state]
+        x, y = int(u * MASTER[0] / md.SIZE), int(v * MASTER[1] / md.SIZE)
+        return tuple(image.data[(y * image.w + x) * 4:(y * image.w + x) * 4 + 3])
+
+    def close(self, got, want, delta=6):
+        self.assertTrue(all(abs(a - b) <= delta for a, b in zip(got, want)), (got, want))
+
+    def test_both_buttons_have_one_dome_on_the_originals_circle(self):
+        for name in md.ARROWS:
+            image = self.parts[name]["idle"]
+            cx, cy, r, _ = bk.face_circle(image, MASTER[0] / md.SIZE, md.CENTRE)
+            self.assertAlmostEqual(cx, md.CENTRE[0], delta=0.05)
+            self.assertAlmostEqual(cy, md.CENTRE[1], delta=0.05)
+            self.assertAlmostEqual(r, md.FACE, delta=0.15)
+        a, b = (self.parts[name] for name in ("nextbut", "backbut"))
+        for state in a:
+            for y in range(0, MASTER[1], 3):
+                for x in range(0, MASTER[0], 3):
+                    u, v = (x + 0.5) * md.SIZE / MASTER[0], (y + 0.5) * md.SIZE / MASTER[1]
+                    if all(md.distance(u, v, md.arrow(name, state)[0]) > 2 for name in md.ARROWS):
+                        k = (y * MASTER[0] + x) * 4
+                        self.assertEqual(a[state].data[k:k + 3], b[state].data[k:k + 3], (state, u, v))
+
+    def test_the_cells_are_one_unit_and_keep_their_two_colours(self):
+        for name, (light, dark) in CELLS.items():
+            for x, y in ((24, 27), (25, 27), (25, 28), (34, 30)):
+                self.close(self.at(name, "idle", x + 0.5, y + 0.5), light if (x + y) % 2 else dark)
+                self.close(self.at(name, "pressed", x + 0.5, y + 1.5), light if (x + y) % 2 else dark)
+
+    def test_the_lines_follow_one_light_from_the_upper_left(self):
+        # above a shaft the edge is dark, below it is light, at both buttons; Next's left end is dark, Back's right end light
+        for name in md.ARROWS:
+            for state, down in (("idle", 0), ("pressed", 1)):
+                self.close(self.at(name, state, 28.5 if name == "nextbut" else 32.5, 21.5 + down), md.LINES["dark"])
+                self.close(self.at(name, state, 28.5 if name == "nextbut" else 32.5, 35.5 + down), md.LINES["light"])
+        self.close(self.at("nextbut", "idle", 12.5, 28.5), md.LINES["dark"])
+        self.close(self.at("backbut", "idle", 46.5, 28.5), md.LINES["light"])
+        self.close(self.at("backbut", "idle", 46.5, 35.5), md.LINES["light"])       # two light lines meet round the outer corner
+
+    def test_the_pressed_dome_is_shaded_outside_the_circle_only(self):
+        self.close(self.at("nextbut", "pressed", 16, 14), SHADED)
+        self.close(self.at("nextbut", "pressed", 28.5, 48), FACE)
+        self.close(self.at("nextbut", "idle", 16, 14), FACE)
+
+    def test_frames_of_one_art_are_refused(self):
+        with self.assertRaises(ValueError):
+            md.parts("nextbut", {"nextbut": {"idle": frame("nextbut", "idle")}}, MASTER, lambda i, j: 1.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

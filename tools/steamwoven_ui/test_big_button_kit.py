@@ -119,32 +119,9 @@ class FitTests(unittest.TestCase):
 
 
 class PartTests(unittest.TestCase):
-    def test_an_olive_dome_is_put_onto_the_originals_face_and_cut_round(self):
-        by = {b.name: b for b in bk.BUTTONS}
-        b = by["nextbut"]
-        # the pack redrew the dome 1 unit smaller and a quarter unit off; the part must come out on the original's circle
-        with tempfile.TemporaryDirectory() as folder:
-            root = tree(folder, [b], {b.name: ((28.75, 28.3), 25.6)})
-            master = (222, 222)
-            parts = self.build(root, b)
-            idle = parts["plate.nextbut"]
-            self.assertEqual((idle.w, idle.h), master)
-            ux = b.circle.width / idle.w
-            cx, cy, r, _ = bk.face_circle(idle, idle.w / b.circle.width, (b.face[0], b.face[1]))
-            self.assertAlmostEqual(cx, b.face[0], delta=0.15)
-            self.assertAlmostEqual(cy, b.face[1], delta=0.15)
-            self.assertAlmostEqual(r, b.face[2], delta=0.2)
-            # the alpha is the analytic circle: opaque in the middle, clear outside the cut, a soft edge one pixel wide
-            self.assertEqual(at(idle, int(b.circle.cx / ux), int(b.circle.cy / ux))[3], 255)
-            self.assertEqual(at(idle, 0, 0)[3], 0)
-            self.assertEqual(at(idle, idle.w - 1, idle.h - 1)[3], 0)
-            edge = [at(idle, int((b.circle.cx + b.circle.cut) / ux) + k, int(b.circle.cy / ux))[3] for k in range(-2, 3)]
-            self.assertEqual(edge, sorted(edge, reverse=True))
-
     def test_the_travel_dome_keeps_the_packs_own_grid_and_the_ringed_faces_keep_their_symbol(self):
         # ARC-UI-5204 (owner decision B): no face fit for 813 (the pack's frame is not moved, its face measured only to find the dome the grain smoothing covers), and no glyph is moved on 139 and 808 (the pack's own symbol stays)
         by = {b.name: b for b in bk.BUTTONS}
-        self.assertFalse(by["maptravelbut"].fit)
         self.assertIsNone(by["navbutton"].excess)
         self.assertIsNone(by["takeallbutt"].excess)
         b = by["maptravelbut"]
@@ -169,13 +146,36 @@ class PartTests(unittest.TestCase):
                         self.assertLess(p[0], 150, (x, y, p))      # the old background of the synthetic frame is (200, 40, 200)
 
     def test_the_glyph_is_empty_and_the_states_share_the_size(self):
-        by = {b.name: b for b in bk.BUTTONS}
-        b = by["nextbut"]
+        b = next(x for x in bk.BUTTONS if x.name == "magickweapon_butt")
         with tempfile.TemporaryDirectory() as folder:
-            root = tree(folder, [b], {b.name: ((28.5, 28.05), 26.63)})
+            root = tree(folder, [b], {b.name: ((17.6, 17.6), 16.0)})
             parts = self.build(root, b)
-            self.assertFalse(any(parts["glyph.nextbut"].data[3::4]))
-            self.assertEqual({(p.w, p.h) for p in parts.values()}, {(222, 222)})
+            self.assertFalse(any(parts["glyph.magickweapon_butt"].data[3::4]))
+            self.assertEqual({(p.w, p.h) for p in parts.values()}, {bk.master_of(b)})
+
+    def test_next_and_back_need_no_pack_and_carry_the_tools_cut(self):
+        # ARC-UI-4481: built by menu_dome from the original's frames of both arts; a missing frame is an error, not a silent fallback to the pack
+        pair = [x for x in bk.BUTTONS if x.built]
+        self.assertEqual(sorted(b.name for b in pair), ["backbut", "nextbut"])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for b in pair:
+                for number in b.frames.values():
+                    (root / "census" / "frames" / b.folder).mkdir(parents=True, exist_ok=True)
+                    pngio.write(root / "census" / "frames" / b.folder / f"f{number}.png", olive_frame(b, 1, bk.menu_dome.CENTRE, bk.OLIVE_FACE))
+            b = pair[0]
+            parts = bk.button_parts(root, b)
+            self.assertEqual(list(parts), bk.part_ids(b))
+            idle = parts["plate.nextbut"]
+            self.assertEqual((idle.w, idle.h), bk.master_of(b))
+            unit = b.circle.width / idle.w
+            self.assertEqual(at(idle, int(b.circle.cx / unit), int(b.circle.cy / unit))[3], 255)
+            self.assertEqual((at(idle, 0, 0)[3], at(idle, idle.w - 1, idle.h - 1)[3]), (0, 0))
+            edge = [at(idle, int((b.circle.cx + b.circle.cut) / unit) + k, int(b.circle.cy / unit))[3] for k in range(-2, 3)]
+            self.assertEqual(edge, sorted(edge, reverse=True))
+            (root / "census" / "frames" / pair[1].folder / "f0.png").unlink()
+            with self.assertRaises(bk.BigButtonError):
+                bk.button_parts(root, b)
 
     def test_the_wooden_ring_keeps_the_packs_alpha(self):
         by = {b.name: b for b in bk.BUTTONS}
@@ -198,55 +198,25 @@ class GlyphTests(unittest.TestCase):
         image = pngio.Image(40, 40, bytearray(b"".join(bytes((50, 60, 20, 255)) for _ in range(1600))))
         for y in range(y0, y0 + size):
             for x in range(x0, x0 + size):
-                image.data[(y * 40 + x) * 4:(y * 40 + x) * 4 + 3] = bytes((220, 20, 20))
+                image.data[(y * 40 + x) * 4:(y * 40 + x) * 4 + 3] = bytes((20, 20, 220))
         return image
 
     def test_the_centre_of_a_sign_is_its_weighted_mean(self):
-        b = next(x for x in bk.BUTTONS if x.name == "backbut")
+        b = next(x for x in bk.BUTTONS if x.name == "magickweapon_butt")
         cx, cy, weight = bk.glyph_centre(self.square(10, 20), (40, 40), b.excess)
         self.assertAlmostEqual(cx, 13.0, places=6)
         self.assertAlmostEqual(cy, 23.0, places=6)
         self.assertGreater(weight, 0)
 
     def test_a_sign_moves_as_a_whole_to_the_asked_place_and_leaves_no_ghost(self):
-        b = next(x for x in bk.BUTTONS if x.name == "backbut")
+        b = next(x for x in bk.BUTTONS if x.name == "magickweapon_butt")
         image = self.square(10, 20)
-        moved = bk.moved_glyph(image, image, b, (7.0, -3.5), (40, 40))
+        moved = bk.moved_glyph(image, b, (7.0, -3.5), (40, 40))
         cx, cy, _ = bk.glyph_centre(moved, (40, 40), b.excess)
         self.assertAlmostEqual(cx, 20.0, delta=0.05)
         self.assertAlmostEqual(cy, 19.5, delta=0.05)
         old = at(moved, 12, 22)          # where the sign stood: the face colour again
-        self.assertLess(old[0] - old[1], 30)
-
-
-class RimShiftTests(unittest.TestCase):
-    """ARC-UI-5203 (option A): the pressed NextBut's rim moves, its sign and its alpha stay."""
-
-    def test_only_the_pressed_next_plate_has_a_rim_shift(self):
-        by = {b.name: b.rim for b in bk.BUTTONS}
-        self.assertEqual(by["nextbut"], (("pressed", -0.50, -0.24),))
-        self.assertEqual([name for name, rim in by.items() if rim], ["nextbut"])
-
-    def test_the_colour_moves_by_the_shift_the_sign_and_the_alpha_stay(self):
-        b = next(x for x in bk.BUTTONS if x.name == "nextbut")
-        size = 80                                     # 80 px for the 61-unit art
-        art = (61, 61)
-        image = pngio.Image(size, size, bytearray(size * size * 4))
-        for y in range(size):                         # a vertical edge at x = 40 (dark left, olive right), an opaque alpha with a hole at the edge of the image
-            for x in range(size):
-                colour = (60, 70, 20) if x >= 40 else (10, 10, 4)
-                image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((*colour, 255 if x > 2 else 90))
-        for y in range(36, 46):                       # a green sign
-            for x in range(52, 62):
-                image.data[(y * size + x) * 4:(y * size + x) * 4 + 3] = bytes((20, 200, 60))
-        scale = size / art[0]
-        out = bk.shift_rim(image, b, (-1.0, 0.0), art)    # the colour moves one unit left
-        edge_in = next(x for x in range(size) if image.data[(20 * size + x) * 4] > 30)
-        edge_out = next(x for x in range(size) if out.data[(20 * size + x) * 4] > 30)
-        self.assertAlmostEqual(edge_in - edge_out, scale, delta=0.6)
-        self.assertEqual(bytes(out.data[3::4]), bytes(image.data[3::4]), "the alpha is the part's own")
-        k = (40 * size + 57) * 4
-        self.assertEqual(tuple(out.data[k:k + 3]), (20, 200, 60), "the sign's pixels stay")
+        self.assertLess(old[2] - old[1], 30)
 
 
 class CommandTests(unittest.TestCase):
