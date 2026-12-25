@@ -49,22 +49,6 @@ public static class AreaWorldMapArtLayout
     /// (art 840 <c>NewTimes16Font</c>, WM45).</summary>
     public const int CoverArt = 217, FontArt = 840;
 
-    /// <summary>ARC-UI-3036 (census "Text baked into art": art 138 has the compass letters N E S W): the centres, in window units, of the four letters' text boxes on the kit's compass rose, which has no letters. ARC-UI-3112, measured
-    /// on the rose of ARC-UI-2932: the letters' ink stands in the middle of the four badges (727.6, 36.7), (761.0, 74.2), (693.6, 74.1), (727.6, 108.4), as the art's does within its pixel.</summary>
-    public static readonly IReadOnlyList<(string Letter, (double X, double Y) Centre)> CompassLetters = [("N", (727.6, 37.0)), ("E", (761.2, 74.5)), ("W", (693.8, 74.6)), ("S", (727.5, 108.6))];
-    /// <summary>The red of the art's letters (its full pixels are all this colour).</summary>
-    public static readonly (byte R, byte G, byte B) CompassLetterColour = (105, 0, 0);
-    /// <summary>The letters' size against the window's font 840: the art's capitals are 9 units high, the font's 12.5, wider than the badge's face.</summary>
-    public const double CompassLetterScale = 0.72;
-
-    /// <summary>ARC-UI-2932: how much wider, in window units, each stroke of a compass letter is written: the original's letters are bolder than the font's.</summary>
-    public const double CompassLetterWeight = 0.5;
-
-    /// <summary>ARC-UI-2932: the em, window units, of the compass letters in Cantora One (SIL OFL 1.1, assets/fonts/cantora), the nearest to the plain letters painted in art 138: its capitals are 9 units high.</summary>
-    public const double CompassPlainEm = 12.86;
-    /// <summary>The letters in Cantora One: the centre of each badge in window units, where the middle of the letter's ink stands.</summary>
-    public static readonly IReadOnlyList<(string Letter, (double X, double Y) Centre)> CompassPlainLetters = [("N", (727.46, 36.72)), ("E", (761.12, 74.21)), ("W", (693.69, 74.24)), ("S", (727.5, 108.41))];
-
     public const int WindowWidth = 800, WindowHeight = 400;
     /// <summary>The map view's rectangle in the window: the executable's (150, 52, 501, 365) of the screen minus the window's 41 rows (WM14);
     /// it is the hole of the background art.</summary>

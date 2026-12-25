@@ -76,19 +76,39 @@ class ComposeTests(unittest.TestCase):
                 self.assertGreater(self.at(x, y)[0], 120, (x, y))
             self.assertEqual(self.at(x0 - 4, y0 + 8)[0], WOOD[0])                                         # the original's line casts no shadow
 
-    def test_the_badges_are_bare_brass_on_the_originals_places(self):
-        for name, (x, y) in self.record["badges"].items():
-            patch = self.image[int((y - 5) * K):int((y + 5) * K), int((x - 5) * K):int((x + 5) * K)].reshape(-1, 3)
-            self.assertTrue((patch[:, 0] < 2.2 * patch[:, 1]).all(), f"red is left on the badge {name}")
-            self.assertLess(np.abs(patch.mean(0) - BRASS).max(), 25, name)
+    def test_the_badges_stand_at_the_originals_places(self):
         measured = {"N": (727.46, 36.72), "W": (693.69, 74.24), "E": (761.12, 74.21), "S": (727.5, 108.41)}   # circles fitted to art 138
         for name, place in measured.items():
             self.assertLess(max(abs(a - b) for a, b in zip(self.record["badges"][name], place)), 0.2, name)
 
-    def test_the_legend_is_drawn_whole_in_the_originals_red(self):
-        for x, y in [d[:2] for d in mb.LEGEND_DOTS] + [((a + c) / 2, (b + d) / 2) for a, b, c, d, _ in mb.LEGEND_LINES] + [(x0 + 3, row) for x0, _, _, row, _, _ in mb.LEGEND_ARROWS] + [mb.LEGEND_CROSS[:2]]:
-            self.assertLess(np.abs(self.at(x, y) - RED).max(), 3, (x, y))
-        self.assertLess(self.at(700, 296)[0], WOOD[0])                                                    # its halo darkens the wood
+    def test_the_letters_are_sunk_into_the_badges_with_red_paint_on_the_floor(self):
+        boxes = {"N": (724, 32, 731, 41), "W": (689, 70, 698, 79), "E": (759, 70, 763, 79), "S": (726, 105, 730, 114)}   # the red pixels of art 138
+        for name, box in boxes.items():
+            x, y, r = mb.BADGES[name]
+            y0, x0, half = int(y * K), int(x * K), int(r * 0.8 * K)
+            patch = self.image[y0 - half:y0 + half, x0 - half:x0 + half]
+            red = (patch[..., 0] > 60) & (patch[..., 1] < 0.35 * patch[..., 0])
+            rows, columns = np.nonzero(red)
+            found = ((columns.min() + x0 - half) / K, (rows.min() + y0 - half) / K, (columns.max() + 1 + x0 - half) / K, (rows.max() + 1 + y0 - half) / K)
+            self.assertLess(max(abs(a - b) for a, b in zip(found, box)), 0.6, (name, found))
+            self.assertLess(np.abs(patch[red].mean(0) - np.array((105, 0, 0))).max(), 25, name)
+        metal = self.at(765, 72)
+        self.assertLess(self.at(758.6, 74.0) @ mb.LUMA, 0.55 * (metal @ mb.LUMA))                          # the wall at the left lies in the shadow,
+        self.assertGreater(self.at(760.25, 72.6) @ mb.LUMA, 1.05 * (metal @ mb.LUMA))                      # the right edge takes the light
+
+    def test_the_legend_is_paint_on_the_planks_own_relief(self):
+        plank = np.tile(np.array(WOOD), (1440, 2880, 1))
+        plank[(np.arange(1440) // 3) % 3 == 0] *= 0.45                                                     # furrows along the grain
+        painted, _ = mb.painted_legend(plank, original_art())
+        x0, head, _, row, body, _ = mb.LEGEND_ARROWS[1]
+        arrow = painted[int((row - body + 0.8) * K):int((row + body - 0.8) * K), int((x0 + 1) * K):int((head - 1) * K)]
+        self.assertTrue((arrow[..., 0] > 3 * arrow[..., 1]).all())
+        self.assertGreater(arrow[..., 0].mean(1).std(), 4 * arrow[..., 0].mean(0).std())                    # the stripes run along the grain
+        for x, y, _ in mb.LEGEND_DOTS:
+            self.assertLess(np.abs(self.at(x, y) - RED).max(), 6, (x, y))                                   # an even plank takes even paint
+        self.assertLess(self.at(700, 296)[0], WOOD[0])                                                      # the wood round it is scorched
+        x, y, reach = mb.LEGEND_CROSS[:3]
+        self.assertLess(self.at(x + 3, y - 3) @ mb.LUMA, 0.5 * np.array(WOOD) @ mb.LUMA)
 
     def test_the_ring_stands_at_the_originals_place_round_the_dome(self):
         x, y = mb.RING_AT
@@ -119,11 +139,6 @@ class PinTests(unittest.TestCase):
             self.assertTrue(box[0] <= x and x + width <= box[2] and box[1] <= y and y + height <= box[3], (box, x, y))
         travel = re.search(r"AreaWorldMapArtButton\.Travel => \(TravelArt, (\d+), (\d+)\)", source)
         self.assertEqual(mb.DOME_AT, tuple(map(int, travel.groups())))
-        letters = {m[0]: (float(m[1]), float(m[2])) for m in re.findall(r'\("([NEWS])", \(([\d.]+), ([\d.]+)\)\)', source)}
-        self.assertEqual(set(letters), set(mb.BADGES))
-        for name, place in letters.items():
-            badge = mb.BADGES[name][:2]
-            self.assertLess(max(abs(a - b) for a, b in zip(badge, place)), 0.65, name)
 
     def test_the_kit_knows_the_part(self):
         self.assertEqual(mb.IDENT, build_kit.MAP_FRAME)

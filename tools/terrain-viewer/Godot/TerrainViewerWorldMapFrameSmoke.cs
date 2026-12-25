@@ -12,12 +12,13 @@ public partial class ViewerToolsApp
     /// <summary>ARC-UI-3112: the step, in window units, at which a letter's ink is sampled; its centre may lie off its badge's by one device pixel (a glyph snaps to whole ones) and this step.</summary>
     private const double CompassInkStep = 0.25;
 
-    /// <summary>ARC-UI-2932: the centres of the four badges of the kit's compass rose, window units (map_backdrop.py lays them there; the original's lie within 0.13 unit).</summary>
-    private static readonly IReadOnlyDictionary<string, (double X, double Y)> CompassBadges = new Dictionary<string, (double, double)> { ["N"] = (727.5, 36.7), ["W"] = (693.7, 74.2), ["E"] = (761.1, 74.2), ["S"] = (727.6, 108.4) };
+    /// <summary>The boxes, in window units, of the red pixels of the letters painted in art 138.</summary>
+    private static readonly IReadOnlyDictionary<string, (double X0, double Y0, double X1, double Y1)> CompassLetterBoxes =
+        new Dictionary<string, (double, double, double, double)> { ["N"] = (724, 32, 731, 41), ["W"] = (689, 70, 698, 79), ["E"] = (759, 70, 763, 79), ["S"] = (726, 105, 730, 114) };
 
     /// <summary>
     /// ARC-UI-2932, ARC-UI-3112: the variant "worldmap" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS): the map window alone, in its three views with a route and the readouts, at each size of ARC_STEAMWOVEN_SIZES, over the kit the run was
-    /// given (look <c>kit</c>) and with the HD option off (<c>original</c>, captured and not judged). Over the kit both readouts stand in black wells with a gilt line round them and each of the letters N E S W is written on its badge.
+    /// given (look <c>kit</c>) and with the HD option off (<c>original</c>, captured and not judged). Over the kit both readouts stand in black wells with a gilt line round them and each of the letters N E S W is sunk into its badge at the original's place.
     /// With ARC_AREA_BAR_CAPTURE=PREFIX the pictures are PREFIX-hud-steamwoven-worldmap-WxH-LOOK-VIEW.png.
     /// </summary>
     private async Task CheckWorldMapFrameLooksAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)
@@ -90,12 +91,6 @@ public partial class ViewerToolsApp
                 await WaitFramesResampledAsync(frames);
                 await CaptureHudAsync($"steamwoven-{tag}-{name}", frames);
                 if (!kit) continue;
-                if (kind == AreaWorldMapKind.Map)
-                {
-                    view.CompassInReadoutFont = true; view.Redraw(); await frames(4);
-                    await CaptureHudAsync($"steamwoven-{tag}-{name}-letters-a", frames);
-                    view.CompassInReadoutFont = false; view.Redraw(); await frames(4);
-                }
                 RequireLensPlace(tag, name, view, require);
                 require(view.ReadoutForSelfTest() is not null, $"[{tag}] the {name} view writes the readouts");
                 using var image = GetViewport().GetTexture().GetImage();
@@ -107,25 +102,21 @@ public partial class ViewerToolsApp
                     require(left.V < 0.03f && right.V < 0.03f, $"[{tag}] the {which} readout stands in a black well (left of it {left}, right of it {right})");
                     require(line.R > 0.25f && line.R > line.B * 1.4f, $"[{tag}] a gilt line closes the {which} well (got {line})");
                 }
-                var allowed = CompassInkStep + 1 / (view.WindowPointForSelfTest(1, 0).X - view.WindowPointForSelfTest(0, 0).X);
-                foreach (var (letter, (cx, cy)) in CompassBadges)
+                // The frame's own letters, sunk into the badges: the red paint stands where art 138 has it, and the wall at its left is dark.
+                foreach (var (letter, (x0, y0, x1, y1)) in CompassLetterBoxes)
                 {
                     var ink = new List<(double X, double Y)>();
-                    for (var y = cy - 7; y <= cy + 7; y += CompassInkStep)
-                        for (var x = cx - 7; x <= cx + 7; x += CompassInkStep)
-                            if (Pixel(x, y) is var c && c.R > c.G * 2.6f && c.R > 0.25f) ink.Add((x, y));
-                    var stained = 0;
-                    for (var y = cy - 7; y <= cy + 7; y += CompassInkStep)
-                        for (var x = cx - 7; x <= cx + 7; x += CompassInkStep)
-                            if (Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) < 6 && Pixel(x, y) is var c && c.R > 0.6f && c.G < 0.55f * c.R) stained++;   // the badge's face; its copper rim lies outside
-                    require(stained == 0, $"[{tag}] the brass beside the letter {letter} keeps its colour ({stained} samples turned red)");
-                    require(ink.Count > 40, $"[{tag}] the letter {letter} is written on its badge ({ink.Count} samples of ink)");
-                    var tall = ink.Max(at => at.Y) - ink.Min(at => at.Y);
-                    require(tall is > 7.5 and < 10.5, $"[{tag}] the letter {letter} is about 9 units high (its ink is {tall:F2})");
-                    var (offX, offY) = ((ink.Min(at => at.X) + ink.Max(at => at.X)) / 2 - cx, (ink.Min(at => at.Y) + ink.Max(at => at.Y)) / 2 - cy);
-                    if (kind == AreaWorldMapKind.Map) GD.Print($"ARC-UI-2932 {tag} letter {letter} centre off its badge by ({offX:F2}, {offY:F2}) units");
-                    require(Math.Max(Math.Abs(offX), Math.Abs(offY)) <= allowed, $"[{tag}] the letter {letter} is centred on its badge within {allowed:F2} unit (off {offX:F2}, {offY:F2})");
+                    for (var y = y0 - 2; y <= y1 + 2; y += CompassInkStep)
+                        for (var x = x0 - 1.5; x <= x1 + 1.5; x += CompassInkStep)
+                            if (Pixel(x, y) is var c && c.R > c.G * 2.8f && c.R > 0.25f) ink.Add((x, y));
+                    require(ink.Count > 40, $"[{tag}] the letter {letter} is red on its badge ({ink.Count} samples of paint)");
+                    var allowed = CompassInkStep + 1 / (view.WindowPointForSelfTest(1, 0).X - view.WindowPointForSelfTest(0, 0).X);
+                    var off = new[] { ink.Min(at => at.X) - x0, ink.Min(at => at.Y) - y0, ink.Max(at => at.X) - x1, ink.Max(at => at.Y) - y1 };
+                    if (kind == AreaWorldMapKind.Map) GD.Print($"ARC-UI-2932 {tag} letter {letter} paint off the original's box by ({string.Join(", ", off.Select(v => v.ToString("F2")))}) units");
+                    require(off.All(v => Math.Abs(v) <= allowed), $"[{tag}] the letter {letter} stands in the original's box within {allowed:F2} unit (off {string.Join(", ", off.Select(v => v.ToString("F2")))})");
                 }
+                var (wall, metal) = (Pixel(758.6, 73), Pixel(757, 73));
+                require(wall.V < metal.V * 0.75f, $"[{tag}] the cut of the letter E is dark at its left (wall {wall}, metal {metal})");
             }
             if (kit)
             {

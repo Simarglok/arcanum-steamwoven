@@ -7,8 +7,9 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
 
 - the original's one plank (`plank.py`, ARC-UI-5833, owner 2026-12-25: one wood under all these windows), under the upper strip's shade;
 - the map view's hole (150, 11, 501 x 365 units) as a black well, and round it and round the two readout wells the original's gilt lines, 2 units wide, drawn by rule in the original's own colours along them;
-- the compass rose and the Travel button's ring are the original's own, enlarged by Real-ESRGAN without its letters (a pinned picture, `SIGNS_PICTURE`) and corrected to the art's pixels, on the bare wood; the window writes N E S W by font;
-- the route legend is drawn by its shapes, fitted to the art, in the art's own red;
+- the compass rose and the Travel button's ring are the original's own, enlarged by Real-ESRGAN without its letters (a pinned picture, `SIGNS_PICTURE`) and corrected to the art's pixels, on the bare wood;
+- the letters N E S W are sunk into the badges as in the original: the art's own strokes (`LETTERS`), red paint on the floor, a dark wall at the left and the top, a light lip at the right and the bottom;
+- the route legend is paint soaked into the same plank: its shapes fitted to the art, the paint's light the plank's own furrows and ridges with the art's stripes, a scorched halo round it (`painted_legend`);
 - the bracket at the lower edge is cut from the HD pack's frame (pack first, #3206) and takes the original's place and light; every shadow is fitted to the original's;
 - the Travel button's dome, painted in as in the original (owner 2026-12-24, #5491): the live button's own plate at its own place.
 
@@ -26,9 +27,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
+from scipy.interpolate import make_interp_spline
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_backdrop as fb  # noqa: E402
+from cast_shadow import polygon_cover  # noqa: E402
 import plank as pk  # noqa: E402
 import reading_backdrop as rb  # noqa: E402
 import schematic_surface as ss  # noqa: E402
@@ -67,6 +70,19 @@ ARMS = (((723.3, 46.0), (732.0, 46.0), (732.0, 62.0), (723.3, 62.0)), ((723.0, 8
         ((725.0, 116.0), (730.0, 116.0), (727.5, 150.8)), ((667.8, 74.5), (686.5, 72.7), (686.5, 76.2)), ((789.0, 74.5), (768.5, 72.7), (768.5, 76.2)),
         ((700.5, 70.2), (716.0, 70.2), (716.0, 79.0), (700.5, 79.0)), ((738.5, 70.2), (754.0, 70.2), (754.0, 79.0), (738.5, 79.0)),   # the level arms with their black lower side
         ((717.3, 27.6), (726.0, 30.2), (719.6, 36.4)), ((737.8, 27.3), (736.4, 36.8), (728.4, 29.8)), ((717.7, 47.0), (719.6, 37.6), (726.0, 43.8)), ((737.4, 47.0), (728.9, 43.8), (735.3, 37.6)))   # the four corners of the plate behind N
+# The letters' strokes, units, along the middle of the one-pixel lines painted in art 138: straight pieces, and S as a smooth curve through its points.
+LETTERS = {
+    "N": (((724.5, 32.0), (724.5, 41.0)), ((724.7, 32.2), (730.3, 40.8)), ((730.5, 32.0), (730.5, 41.0))),
+    "W": (((689.4, 70.0), (691.5, 78.7), (693.6, 71.0), (695.7, 78.7), (697.9, 70.0)),),
+    "E": (((759.5, 70.0), (759.5, 79.0)), ((759.0, 70.5), (763.0, 70.5)), ((759.0, 74.5), (763.0, 74.5)), ((759.0, 78.5), (763.0, 78.5))),
+    "S": (((730.0, 105.5), (728.4, 105.45), (727.0, 105.8), (726.5, 107.0), (726.9, 108.4), (728.2, 109.4), (729.3, 110.4), (729.5, 111.8), (728.9, 113.0), (727.6, 113.5), (726.2, 113.15)),),
+}
+LETTER_STROKE = 1.05                             # units
+LETTER_RED = (105, 0, 0)                         # the art's
+LETTER_WALL = ((0.85, 0.28), (0.40, 0.33, 0.26)) # the shaded wall: how far it reaches left and up of the paint, units, and its share of the metal's light (the art's pixels left of a stroke are 49, 33, 12 on metal of 115, 82, 33)
+LETTER_LIP = ((0.36, 0.30), 1.28)                # the lit slope at the right and the bottom, and its light
+LETTER_DEPTH = (0.35, 0.45, 1.06)                # the wall's shadow on the paint: how far it reaches in, units; the paint's light at the wall and at the lit side (the mean stays the art's)
+LETTER_EDGE = 0.05                               # units: how soft the cut's outer edge is
 BADGE_FACE = 0.78                                # the share of a badge's radius that is face: all of the letter, none of the rim
 # The route legend's shapes, units, fitted to the red of art 138: the cross (centre, reach, half width inside and at the ends, how late it widens), the dots, the arrows (left, head, tip, middle row, half
 # height of the body and of the head) and the lines (two ends, width).
@@ -86,10 +102,15 @@ BRACKET_RING = (397.1, 369.0, 25.7)
 BRACKET_HOLE = (398.56, 369.2, 20.25)            # clear: the wood passes behind it, seen in the continent view, which has no compass button
 BRACKET_RIM = 1.0                                # units: the bright edge round the opening, in the original's colours along it
 BRACKET_ENDS = ((293.0, 373.0, 300.0, 380.5), (494.5, 373.0, 502.0, 380.5))
+FACE_SOFT = 0.7                                  # units: how far a badge's bare metal is softened from the art's pixels
 GRAIN = 0.03                                     # a bare badge's grain, the share of its light
 # Each shadow as layers (dx, dy, softness in units, strength), fitted to art 138 over the bare plank; the original's gilt lines cast none.
 SHADOWS = {"rose": ((3.3, 3.9, 1.6, 0.64),), "legend": ((0.0, -0.6, 4.9, 1.95), (0.0, 0.2, 0.6, 0.6)), "ring": ((5.8, 6.1, 1.7, 0.67),), "bracket": ((6.2, 4.2, 1.1, 0.42), (1.2, 2.4, 0.3, 0.95))}
 LEGEND_TINT = (0.75, 1.08, 1.5)                  # the legend's halo is a warm brown
+LEGEND_CHAR = ((0.0, -0.3, 1.9, 2.1), (0.5, 1.0, 1.1))   # the darker, nearly black red scorch close round the cross, half as strong round the dots, and the share each channel takes of it
+LEGEND_RELIEF = 2.2                              # units: the plank's furrows and ridges are its light against the mean of this surround
+LEGEND_PAINT = (0.55, 0.9)                       # how strongly the paint and the scorched wood follow that relief
+LEGEND_SOAK = ((0.5, 0.2), 0.37, 3.2)         # the paint's edge: softened along and across the grain, units; moved by the relief; how sharp it is then
 BRACKET_SOFT = 1.2                               # units: how closely its light follows the original's from place to place
 
 
@@ -145,6 +166,42 @@ def legend_cover() -> np.ndarray:
     return np.maximum.reduce([rb.polygon_cover(shape, K, size) for shape in shapes] + [disc(size, x * K, y * K, r * K) for x, y, r in LEGEND_DOTS])
 
 
+def relief(plane: np.ndarray) -> np.ndarray:
+    """The plank's furrows (below 1) and ridges (above 1): its light against its own surround."""
+    light = plane @ LUMA + 1
+    return np.clip(light / ndi.gaussian_filter(light, LEGEND_RELIEF * K), 0.25, 2.2)
+
+
+def painted_legend(plane: np.ndarray, original: np.ndarray) -> tuple[np.ndarray, list]:
+    """The route legend as paint that soaked into the wood under it: the wood's own relief shows through the red, the red runs along the grain at its edges, and the wood round it is scorched dark."""
+    cover, grain = legend_cover(), relief(plane)
+    whole = np.asarray(Image.fromarray(cover.astype(np.float32), "F").resize(UNITS, Image.BOX), float)
+    red = (original[..., 0] > 100) & (original[..., 1:].max(-1) < original[..., 0] * 0.3) & (whole > 0.4)
+    ramp = original[red][np.argsort(original[red][:, 0])]
+    levels = np.linspace(ramp[0, 0], ramp[-1, 0], 8)
+    colours = np.stack([np.interp(levels, ramp[:, 0], ndi.gaussian_filter1d(ramp[:, c], len(ramp) / 20)) for c in (1, 2)], 1)
+    # The stripes of the art's own paint, a unit fine, where it has paint; the plank's relief gives everything finer.
+    weight = ndi.gaussian_filter(red.astype(float), (0.35, 0.5))
+    rows, columns = ndi.distance_transform_edt(weight < 0.05, return_distances=False, return_indices=True)
+    stripes = (ndi.gaussian_filter(original[..., 0] * red, (0.35, 0.5)) / np.maximum(weight, 1e-6))[rows, columns]
+    tone = np.asarray(Image.fromarray(stripes.astype(np.float32), "F").resize(ss.ZONE, Image.BICUBIC), float) * grain ** LEGEND_PAINT[0]
+    tone = np.clip(tone, 0.45 * levels[0], levels[-1])
+    paint = np.dstack([tone] + [np.interp(tone, levels, colours[:, c]) for c in range(2)])
+    (along, across), push, sharp = LEGEND_SOAK
+    soaked = ndi.gaussian_filter(cover, (across * K, along * K)) - 0.5 + push * (ndi.gaussian_filter(grain, (0.1 * K, 0.5 * K)) - 1)
+    soaked = np.clip(soaked * sharp + 0.5, 0, 1) * (ndi.gaussian_filter(cover, 0.6 * K) > 0.12)
+    x, y, reach = LEGEND_CROSS[:3]
+    near = np.zeros(cover.shape)
+    for cx, cy, r, share in ((x, y, reach + 3, 1), *((a, b, c + 2.5, 0.5) for a, b, c in LEGEND_DOTS)):
+        near = np.maximum(near, share * disc(cover.shape, cx * K, cy * K, r * K))
+    wood = put(plane, np.zeros((*cover.shape, 4)), SHADOWS["legend"], caster=cover, tint=LEGEND_TINT)
+    wood = put(wood, np.zeros((*cover.shape, 4)), LEGEND_CHAR[:1], caster=cover * near, tint=LEGEND_CHAR[1])
+    scorched = np.clip(1 - (wood @ LUMA + 1) / (plane @ LUMA + 1), 0, 1)
+    wood = wood * (np.minimum(grain, 1) ** (2 * LEGEND_PAINT[1] * scorched))[..., None]
+    out = wood * (1 - soaked[..., None]) + paint * soaked[..., None]
+    return out, [[round(float(v), 1) for v in ramp[len(ramp) // 10]], [round(float(v), 1) for v in ramp[-len(ramp) // 10]]]
+
+
 def edge_colour(part: np.ndarray, cover: np.ndarray) -> np.ndarray:
     """The colour of a part's soft rim taken from its nearest whole pixel, so no wood of the pack stays in it."""
     rows, columns = ndi.distance_transform_edt(cover < 0.98, return_distances=False, return_indices=True)
@@ -187,16 +244,69 @@ def signs(big: np.ndarray, small: np.ndarray) -> np.ndarray:
     return frame
 
 
-def smooth_face(part: np.ndarray, x: float, y: float, r: float) -> np.ndarray:
-    """A badge's face without the last traces of its letter: its own light softened, with a fine grain."""
+def smooth_face(part: np.ndarray, x: float, y: float, r: float, original: np.ndarray, x0: float, y0: float) -> np.ndarray:
+    """A badge's face without its letter: the light and the colour of the art's own metal pixels there (none of the letter's or its dark wall's), with a fine grain. `x`, `y`, `r` in the part's pixels, `x0`, `y0` the part's corner in units."""
     yy, xx = np.mgrid[0:part.shape[0], 0:part.shape[1]] + 0.5
-    away = np.hypot(xx - x, yy - y)
-    inside = (away <= r).astype(float)
-    weight = np.maximum(ndi.gaussian_filter(inside, r * 0.3), 1e-6)
+    mix = np.clip((r - np.hypot(xx - x, yy - y)) / (r * 0.15), 0, 1)[..., None]
+    a, b = int(round(x0)), int(round(y0))
+    small = original[b:b + part.shape[0] // PACK_K, a:a + part.shape[1] // PACK_K]
+    metal = (~letters(original))[b:b + small.shape[0], a:a + small.shape[1]].astype(float)
+    weight = np.maximum(ndi.gaussian_filter(metal, FACE_SOFT), 1e-6)
+    soft = np.dstack([np.asarray(Image.fromarray((ndi.gaussian_filter(small[..., c] * metal, FACE_SOFT) / weight).astype(np.float32), "F").resize((part.shape[1], part.shape[0]), Image.BICUBIC), float) for c in range(3)])
     noise = ndi.gaussian_filter(np.random.default_rng(2932).normal(size=part.shape[:2]), (0.7, 1.6))
-    soft = np.dstack([ndi.gaussian_filter(part[..., c] * inside, r * 0.3) for c in range(3)]) / weight[..., None] * (1 + GRAIN * noise / noise.std())[..., None]
-    mix = np.clip((r - away) / (r * 0.15), 0, 1)[..., None]
-    return part * (1 - mix) + soft * mix
+    return part * (1 - mix) + soft * (1 + GRAIN * noise / noise.std())[..., None] * mix
+
+
+def stroke_cover(lines, x0: float, y0: float, scale: float, shape: tuple[int, int], width: float, move: tuple[float, float] = (0.0, 0.0)) -> np.ndarray:
+    """The coverage of a letter's strokes, with straight ends and sharp joins; a line of many points is a smooth curve."""
+    pieces = []
+    for line in lines:
+        points = np.array(line)
+        if len(points) > 5:
+            points = make_interp_spline(np.arange(len(points)), points, k=3)(np.linspace(0, len(points) - 1, 80))
+        step = np.gradient(points, axis=0) if len(points) > 5 else None
+        if step is not None:
+            normal = np.stack([-step[:, 1], step[:, 0]], 1) / np.hypot(*step.T)[:, None] * width / 2
+            pieces.append(np.concatenate([points + normal, (points - normal)[::-1]]))
+            continue
+        for a, b in zip(points[:-1], points[1:]):
+            along = (b - a) / np.hypot(*(b - a)); across = np.array([-along[1], along[0]]) * width / 2
+            if abs(along[0]) > 1e-9 and abs(along[1]) > 1e-9:                                  # a slanting stroke ends level, as the art's do
+                across = np.array([width / 2 / abs(along[1]), 0.0])
+            pieces.append(np.array([a + across, b + across, b - across, a - across]))
+    return np.maximum.reduce([polygon_cover([((x + move[0] - x0) * scale, (y + move[1] - y0) * scale) for x, y in piece], 1, shape) for piece in pieces])
+
+
+def sunk_letters(plane: np.ndarray) -> np.ndarray:
+    """N E S W cut into the badges: the light comes from the upper left, so the cut's left and upper walls are dark, its right and lower edges lit, and the red paint lies on its floor."""
+    out, fine = plane.copy(), 4
+    for name, lines in LETTERS.items():
+        x, y, _ = BADGES[name]
+        x0, y0 = int((x - 8) * K), int((y - 8) * K)
+        size = int(16 * K)
+        shape, scale, corner = (size * fine, size * fine), K * fine, (x0 / K, y0 / K)
+
+        def cover(dx=0.0, dy=0.0, width=LETTER_STROKE):
+            return stroke_cover(lines, *corner, scale, shape, width, (dx, dy))
+
+        def opened(dx, dy):                                                                    # the stroke widened by a box of that reach, so the cut keeps the letter's square ends
+            return np.maximum.reduce([cover(dx * s, dy * t) for s in np.linspace(0, 1, 7) for t in (0, 0.5, 1)])
+        paint = cover()
+        (reach_x, reach_y), wall_light = LETTER_WALL
+        (lip_x, lip_y), lip_light = LETTER_LIP
+        soft = LETTER_EDGE * scale
+        cut = ndi.gaussian_filter(opened(-reach_x, -reach_y), soft)
+        lip = np.clip(ndi.gaussian_filter(opened(lip_x, lip_y), soft) - cut, 0, 1)
+        face = np.repeat(np.repeat(out[y0:y0 + size, x0:x0 + size], fine, 0), fine, 1)
+        face = face * (1 + (lip_light - 1) * lip[..., None])
+        face = face * (1 - cut[..., None] * (1 - np.array(wall_light)))
+        reach, low, high = LETTER_DEPTH
+        lit = np.mean([cover(reach * t, reach * t * 0.6) for t in np.linspace(0.1, 1, 10)], 0)   # 0 close under the left and upper walls, 1 clear of their shadow
+        red = np.array(LETTER_RED, float) * (low + (high - low) * lit)[..., None]
+        edge = ndi.gaussian_filter(paint, soft)[..., None]
+        face = np.clip(face * (1 - edge) + red * edge, 0, 255)
+        out[y0:y0 + size, x0:x0 + size] = face.reshape(size, fine, size, fine, 3).mean((1, 3))
+    return out
 
 
 def bracket_cover(shape: tuple[int, int], x0: int, y0: int, brass: np.ndarray) -> np.ndarray:
@@ -335,17 +445,12 @@ def compose(plane: np.ndarray, frame: np.ndarray, drawn: np.ndarray, original: n
     cover = brass_cover(part, 62, 96, np.maximum.reduce([disc(part.shape[:2], *place) for place in (*rounds.values(), (HUB[0] * PACK_K - x0, HUB[1] * PACK_K - y0, HUB[2] * PACK_K))]
                                                        + [rb.polygon_cover([(x - x0 / PACK_K, y - y0 / PACK_K) for x, y in arm], PACK_K, part.shape[:2]) for arm in ARMS]))
     for x, y, r in rounds.values():
-        part = smooth_face(part, x, y, r * BADGE_FACE)
+        part = smooth_face(part, x, y, r * BADGE_FACE, original, x0 / PACK_K, y0 / PACK_K)
     plane = put(plane, lay(edge_colour(part, cover), cover, x0, y0, own(ROSE)), SHADOWS["rose"])
+    plane = sunk_letters(plane)
     record["badges"] = {n: [x, y] for n, (x, y, _) in BADGES.items()}
 
-    cover = legend_cover()
-    whole = np.asarray(Image.fromarray(cover.astype(np.float32), "F").resize(UNITS, Image.BOX), float) > 0.98
-    reds = original[whole][np.argsort(original[whole][:, 0])]
-    rim, core = reds[len(reds) // 4:len(reds) // 2].mean(0), reds[-len(reds) // 5:].mean(0)       # its darker edges and lines, its clear middles
-    record["legend_red"] = [[round(float(v), 1) for v in red] for red in (rim, core)]
-    depth = np.clip((ndi.distance_transform_edt(cover > 0.5) / K - 0.5) / 0.8, 0, 1)[..., None]
-    plane = put(plane, np.dstack([cover[..., None] * (rim * (1 - depth) + core * depth), cover]), SHADOWS["legend"], tint=LEGEND_TINT)
+    plane, record["legend_red"] = painted_legend(plane, original)
 
     centre = dome_centre(plate)
     ring_box = tuple(round(RING_AT[i % 2] + side * 38) for i, side in enumerate((-1, -1, 1, 1)))
