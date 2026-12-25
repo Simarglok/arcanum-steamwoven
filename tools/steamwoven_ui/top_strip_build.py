@@ -10,11 +10,11 @@ ONE plane, so no edge between them can show:
   enlarged, and between its pixels stands the fibre of a drawn wood as strong as the original's own grain there (the rule of `map_backdrop.py`, #2932);
 - slots: the original's shadow lines, soft inner shadow and brass lips, as the light of the open slot over the same wood under the plug, read along each side;
 - the two curves: a line fitted to the original's stairs; its black line, its steel bevel and its shadow on the wood are read along that line and drawn along it;
-- iron: the original's figure and specks the same way, with the grain of the iron parts there are; where a part of the strip lies (rivets, rings, hourglass,
+- iron: the original's figure and specks the same way, with the grain of the iron plate of before (a kept copy, pinned by hash); where a part of the strip lies (rivets, rings, hourglass,
   counter, clock, slot frames: other masters, #5835) the iron goes on under it;
 - foot: the original's last two rows, black under the iron and dark brown under the wood, with a sharp edge.
 
-The openings (alpha) are those of the board and plates there are, but for the five slots, where the board is whole. Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes.
+The openings (alpha) are those of the board and plates there are, but for the five slots, where the board is whole. Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes, also when the masters read are its own.
 """
 from __future__ import annotations
 
@@ -40,6 +40,8 @@ RIM = 3                                               # units round a slot that 
 FOOT = 39                                             # the first of the two dark rows
 WOOD = "outbox/BD-F/bd-schematic-wood.png"            # the drawn wood that gives the fibre alone (reading_backdrop.py)
 WOOD_SHA = "b6a8fc53eb926252af8546316cb89ed29041bd34040ef4c1fee86b0d431d5562"
+IRON = "archive/ARC-UI-3189/master/iron-grain-source.png"   # the right plate of before this rule, kept for its grain: the rule never reads its own iron
+IRON_SHA = "fbb2ae2b3b190296de6540b37b8923c1788b23b2816ced1336959115b8611416"
 STRETCH = 2.0
 PLATE_W = 948
 PLATE_X = {"left": 0, "right": 1938}
@@ -361,12 +363,14 @@ def rgba(path: Path, size: tuple[int, int]) -> np.ndarray:
 
 def build(local_root: Path, masters: Path, out: Path) -> dict:
     drawn = local_root / WOOD
-    if not drawn.is_file() or sha256(drawn) != WOOD_SHA:
-        raise StripError(f"{drawn} is not the picture this rule was measured on")
+    iron = local_root / IRON
+    for source, digest in ((drawn, WOOD_SHA), (iron, IRON_SHA)):
+        if not source.is_file() or sha256(source) != digest:
+            raise StripError(f"{source} is not the picture this rule was measured on")
     strip, opened, plugged = original_strip(local_root / "census" / "frames")
     board = rgba(masters / "board.inttop.png", SIZE)
     plates = {side: rgba(masters / f"hardware.hud_plate_{side}.png", (PLATE_W, SIZE[1])) for side in ("left", "right")}
-    open_, shut, cover, fits = strip_plane(strip, opened, plugged, fine_wood(drawn), fine_iron(plates["right"]))
+    open_, shut, cover, fits = strip_plane(strip, opened, plugged, fine_wood(drawn), fine_iron(rgba(iron, (PLATE_W, SIZE[1]))))
     out.mkdir(parents=True, exist_ok=True)
     files = {}
 

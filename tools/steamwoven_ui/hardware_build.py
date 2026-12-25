@@ -26,9 +26,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 try:
-    from . import pngio, prompt_library, tone_check
+    from . import fit as kit_fit, pngio, prompt_library, tone_check
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE))
+    import fit as kit_fit  # type: ignore
     import pngio  # type: ignore
     import prompt_library  # type: ignore
     import tone_check  # type: ignore
@@ -796,6 +797,9 @@ def cmd_fit(args) -> int:
     for part_id, info in placements.items():
         if args.only and part_id not in args.only:
             continue
+        if part_id in kit_fit.TOP_STRIP_PARTS:
+            print(f"FIT {part_id}: passed by, top_strip_build.py makes it (ARC-UI-3189)")
+            continue
         sheet = SHEETS[PARTS[PARTS[part_id].get("mirror_of", part_id)]["sheet"]]
         canvas = work / "parts" / f"{part_id}.png"
         record = derived_record(root, part_id, sheet, canvas)
@@ -822,6 +826,9 @@ def cmd_art(args) -> int:
     work = root / "work" / "B-HARDWARE"
     codes = []
     for strip, (folder, _, height) in STRIPS.items():
+        if strip in kit_fit.TOP_STRIP_PARTS:
+            print(f"FIT {strip}: passed by, top_strip_build.py makes it (ARC-UI-3189)")
+            continue
         art = work / "strips" / f"{pid(strip)}-art.png"
         base_record = root / "work" / "B-BOARD" / folder / f"master-{pid(strip)}.provenance.json"
         gen = json.loads(base_record.read_text(encoding="utf-8"))

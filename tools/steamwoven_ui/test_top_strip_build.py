@@ -100,6 +100,11 @@ class ManifestTests(unittest.TestCase):
         named = {p["id"] for p in manifest["parts"] if str(p.get("provenance")).startswith("rule:top_strip_build:")}
         self.assertEqual(set(build_kit.TOP_STRIP_PARTS), named)
 
+    def test_the_drawn_wood_and_the_iron_grain_are_pinned_copies_outside_the_masters(self) -> None:
+        for path, digest in ((ts.WOOD, ts.WOOD_SHA), (ts.IRON, ts.IRON_SHA)):
+            self.assertFalse(path.startswith("masters/"))
+            self.assertRegex(digest, "^[0-9a-f]{64}$")
+
 
 if __name__ == "__main__":
     unittest.main()
