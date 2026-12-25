@@ -224,6 +224,7 @@ public partial class TerrainCanvas
         if (moving is null or { Count: 0 } && _areaMoving is null or { Count: 0 }) return;
         if (_areaMoving is { } old && moving is { } next && old.SequenceEqual(next)) return;
         _areaMoving = moving; _areaMovingKeys = (moving ?? []).Select(command => command.Identity).ToHashSet();
+        if (_areaHeldLight.Count > _areaMovingKeys.Count + 1) _areaHeldLight.Prune(key => key == ActorSentinel || _areaMovingKeys.Contains(key));
         _areaMovingStamp++; InvalidateAreaView();
     }
     // ARC-MAGIC-045: the body styles the object flags a spell wrote ask for (don't-draw, invisible, translucent, shrunk), by body; the actor's own is applied to its marker.
@@ -289,16 +290,31 @@ public partial class TerrainCanvas
     // ARC-RENDER-012: terrain under a light lattice samples it per pixel; bodies take the source's object
     // colour (walls a two-end gradient), the actor its colour at the current placement.
     // ARC-RENDER-2298: Weight is the colour without the carried lights (null: the item's own colour), what the relit night weight reads; the carried lights are the relit look's own light list.
+    // ARC-RENDER-5680: a moved body and the hero are lit at the offsets their colour was last sampled at, as the original keeps it inside a tile.
+    internal readonly AreaHeldLight _areaHeldLight = new();
+    private AreaDrawCommand HeldLight(AreaDrawCommand command)
+    {
+        if (command.Identity is not { } key || _areaAmbient is not { } ambient || (_areaCarriedNow ?? ambient.Local?.Lighting) is not { } lighting) return command;
+        var (x, y) = _areaHeldLight.Offsets(key, command.MapX, command.MapY, command.StepOffsetX, command.StepOffsetY, lighting, ambient.Pair);
+        return (x, y) == (command.StepOffsetX, command.StepOffsetY) ? command : command with { StepOffsetX = x, StepOffsetY = y };
+    }
+    internal ActorDiagnosticPlacementInput HeldLight(ActorDiagnosticPlacementInput placement)
+    {
+        if (placement.MapX is not { } cellX || placement.MapY is not { } cellY || _areaAmbient is not { } ambient || (_areaCarriedNow ?? ambient.Local?.Lighting) is not { } lighting) return placement;
+        var (x, y) = _areaHeldLight.Offsets(ActorSentinel, checked(lighting.Chart.OriginX + cellX), checked(lighting.Chart.OriginY + cellY),
+            placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0, lighting, ambient.Pair);
+        return placement with { InstanceOffsetX = x, InstanceOffsetY = y };
+    }
     private (Color Left, Color Right, AreaLatticeBinding? Lattice, AreaCarriedBinding? Carried, Color? Weight) AreaItemLight(AreaDrawCommand command, bool isActor)
     {
         static Color Lit(AmbientColor color) => new(color.R / 255f, color.G / 255f, color.B / 255f);
         // ARC-RENDER-5610 (0x442520, ledger BL2): an additive body, the hero's too, loses every colour mode: it is drawn unlit, whatever the light of its cell.
         if (command.Additive && command.Identity is not null) return (Colors.White, Colors.White, null, null, null);
         // ARC-WORLD-017: a moved companion body is lit where it stands, by its own visual (it may come from another map).
-        if (!isActor && _areaAmbient?.Moving is { } moving && _areaMovingKeys.Contains(command.Identity) && moving(command, _areaCarriedNow) is { } lit)
+        if (!isActor && _areaAmbient?.Moving is { } moving && _areaMovingKeys.Contains(command.Identity) && HeldLight(command) is var held && moving(held, _areaCarriedNow) is { } lit)
         {
             // ARC-RENDER-4188 (review): with carried lights in the view the colour holds them, so the relit look's weight is the same body without them (ARC-RENDER-2298).
-            var weight = _areaCarriedNow is not null && moving(command, null) is { } plain ? Lit(plain.Left) : (Color?)null;
+            var weight = _areaCarriedNow is not null && moving(held, null) is { } plain ? Lit(plain.Left) : (Color?)null;
             return (Lit(lit.Left), Lit(lit.Right), null, null, weight);
         }
         var ambient = AreaAmbientColor(command, isActor);
@@ -308,8 +324,9 @@ public partial class TerrainCanvas
         var pair = _areaAmbient.Pair;
         if (isActor)
         {
-            var plain = Lit(local.Actor(_areaActorPlacement!));
-            var actor = _areaCarriedNow is { } carriedActor ? Lit(carriedActor.Actor(_areaActorPlacement!, pair)) : plain;
+            var placement = HeldLight(_areaActorPlacement!);
+            var plain = Lit(local.Actor(placement));
+            var actor = _areaCarriedNow is { } carriedActor ? Lit(carriedActor.Actor(placement, pair)) : plain;
             return (actor, actor, null, null, plain);
         }
         if (command.Identity is not null)
@@ -725,7 +742,7 @@ public partial class TerrainCanvas
     }
     private void ClearArea()
     {
-        _area = null; _areaFrames = null; _areaActorPlacement = null; _areaIndex = null; _areaFlat = Array.Empty<AreaDrawCommand>(); _areaAmbient = null; _areaWallFades = null; _areaHidden = null; _areaMoving = null; _areaMovingKeys = new HashSet<AreaObjectKey?>(); _areaAbsent = null; _areaRoofs = null; _areaCoveredTiles = null; _areaCovered = null; DisposeAreaLattice(); DisposeAreaCarried(); _areaCarriedNow = null; _areaCarriedBinding = null;
+        _area = null; _areaFrames = null; _areaActorPlacement = null; _areaIndex = null; _areaFlat = Array.Empty<AreaDrawCommand>(); _areaAmbient = null; _areaWallFades = null; _areaHidden = null; _areaMoving = null; _areaMovingKeys = new HashSet<AreaObjectKey?>(); _areaAbsent = null; _areaRoofs = null; _areaCoveredTiles = null; _areaCovered = null; DisposeAreaLattice(); DisposeAreaCarried(); _areaCarriedNow = null; _areaCarriedBinding = null; _areaHeldLight.Clear();
         _areaView = null; _areaViewStale = false; _areaViewHeld = false; _areaUpright = null; _areaBodyIndex = null; _areaActive = 0;
         // ARC-RENDER-1355: the hover ring's frames live in the repository of the scene just cleared; the viewer sets the ring again from the next scene's own repository.
         _areaRing = null;

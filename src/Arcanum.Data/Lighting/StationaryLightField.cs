@@ -190,6 +190,30 @@ public sealed class StationaryLightField
         return color;
     }
 
+    /// <summary>
+    /// ARC-RENDER-5680: a key of the lights that are on and whose rectangle, widened by <paramref name="padX"/> and <paramref name="padY"/>, touches <paramref name="area"/>, with
+    /// what each shows and where it stands relative to the area; 0 without any. The key changes when such a light moves, takes its next frame, goes on or off, comes near or leaves.
+    /// </summary>
+    public int NearKey(TerrainRect area, int padX, int padY, IReadOnlyDictionary<int, LightPose>? poses = null)
+    {
+        long left = (long)area.X - padX, top = (long)area.Y - padY, right = (long)area.X + area.Width + padX, bottom = (long)area.Y + area.Height + padY;
+        var seen = new HashSet<int>();
+        for (var by = Floor(top); by <= Floor(bottom - 1); by++)
+            for (var bx = Floor(left); bx <= Floor(right - 1); bx++)
+                if (_buckets.TryGetValue((bx, by), out var near)) foreach (var index in near) if (poses is null || !poses.ContainsKey(index)) seen.Add(index);
+        if (poses is not null) seen.UnionWith(poses.Keys);
+        var key = 0;
+        foreach (var index in seen)
+        {
+            var (light, _, rect) = Posed(index, poses);
+            if ((light.Flags & StationaryLightFlags.Off) != 0 || rect.X >= right || rect.Y >= bottom || (long)rect.X + rect.Width <= left || (long)rect.Y + rect.Height <= top) continue;
+            var frame = poses is not null && poses.TryGetValue(index, out var pose) ? pose.Frame : light.Frame;
+            // A sum: the order of the lights does not matter.
+            key = unchecked(key + HashCode.Combine(light, frame, (long)rect.X - area.X, (long)rect.Y - area.Y));
+        }
+        return key;
+    }
+
     /// <summary>The terrain lattice over the union of the active lights' rectangles, or null when no
     /// light is active. Nodes outside it carry no light.</summary>
     public StationaryLightLattice? Lattice(AmbientPair pair, IReadOnlyDictionary<int, LightPose>? poses = null)

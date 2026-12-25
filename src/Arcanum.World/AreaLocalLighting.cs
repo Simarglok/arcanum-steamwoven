@@ -18,7 +18,11 @@ public readonly record struct AreaLitColors(AmbientColor Left, AmbientColor Righ
 /// colour of every body command, keyed by its visual; <see cref="Actor"/> colours the controlled actor
 /// at its current placement.</summary>
 public sealed record AreaLocalLightView(StationaryLightLattice? Lattice, IReadOnlyDictionary<AreaVisualKey, AreaLitColors> Bodies,
-    Func<ActorDiagnosticPlacementInput, AmbientColor> Actor);
+    Func<ActorDiagnosticPlacementInput, AmbientColor> Actor)
+{
+    /// <summary>ARC-RENDER-5680: the lighting this view was made of, for the lights near a body (<see cref="AreaHeldLight"/>).</summary>
+    public AreaLocalLighting? Lighting { get; init; }
+}
 
 /// <summary>
 /// ARC-RENDER-012 local lighting of one map chart: its stationary sector lights (FR-LIGHT-008) and the
@@ -289,6 +293,15 @@ public sealed class AreaLocalLighting
         return new(color, color);
     }
 
+    /// <summary>ARC-RENDER-5680: a key of the sector's and the carried lights that reach the cell's tile (<see cref="StationaryLightField.NearKey"/>): the original asks for a new
+    /// colour of every object on the tiles under a changed light's rectangle, widened by one half tile (0x4DF310, 0x43A6D0).</summary>
+    public int LightsNear(long worldX, long worldY)
+    {
+        var tile = TileScreen(worldX, worldY);
+        var area = new TerrainRect(tile.X, tile.Y, 80, 40);
+        return HashCode.Combine(Field.NearKey(area, 40, 20, _poses), _carried?.NearKey(area, 40, 20) ?? 0);
+    }
+
     /// <summary>The source's non-wall object colour: tile-class ambient plus the lights at the anchor.</summary>
     public AmbientColor Point(long worldX, long worldY, int offsetX, int offsetY, AmbientPair pair)
     {
@@ -364,6 +377,6 @@ public sealed class AreaLocalLighting
         foreach (var command in plan.Commands.Where(command => command.Identity is not null))
             bodies[command.Visual] = Body(command, channels.TryGetValue(command.Visual, out var channel) ? channel
                 : throw new InvalidOperationException("AREA_AMBIENT_VISUAL_REQUIRED"), pair);
-        return new(_hourIndependent ? _lattice : Field.Lattice(pair, _poses), new ReadOnlyDictionary<AreaVisualKey, AreaLitColors>(bodies), placement => Actor(placement, pair));
+        return new(_hourIndependent ? _lattice : Field.Lattice(pair, _poses), new ReadOnlyDictionary<AreaVisualKey, AreaLitColors>(bodies), placement => Actor(placement, pair)) { Lighting = this };
     }
 }

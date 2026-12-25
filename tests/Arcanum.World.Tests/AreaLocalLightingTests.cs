@@ -113,6 +113,79 @@ public sealed class AreaLocalLightingTests
         Assert.IsTrue(carried.AddCarried(stepped, AreaAmbientChannel.Indoor, Pair, plain).Left.R > plain.Left.R, "stepped into the carried light");
     }
 
+    private static readonly AreaObjectKey Walker = new(Digest, 5000, AreaSourceKind.Mobile, 1, 1, 100, "walker", 10);
+
+    [TestMethod]
+    public void A_walking_body_keeps_the_light_of_the_edge_it_entered_its_tile_at()
+    {
+        // ARC-RENDER-5680 (ledger WO13, 0x444270 mode 0): offset writes inside a tile keep the colour; a change of tile samples at the offsets of that moment.
+        var body = AreaCompositionFixture.Body(0);
+        var visual = AreaCompositionFixture.Visual(body, 160, 160, 40, 80);
+        var command = AreaScenePlan.Create([], [body], [visual]).Commands.Single();
+        // A square of 10 x 10 at the centre of the origin tile.
+        var local = Local([visual], Light(92928, 82560, visual.ObjectOffsetX - 5, visual.ObjectOffsetY - 5));
+        var held = new AreaHeldLight();
+        (int, int) At(long x, int offsetX, int offsetY) => held.Offsets(Walker, x, 82560, offsetX, offsetY, local, Pair);
+        AmbientColor Colour((int X, int Y) offsets) => local.Body(command with { MapX = 92928, MapY = 82560, StepOffsetX = offsets.X, StepOffsetY = offsets.Y }, AreaAmbientChannel.Indoor, Pair).Left;
+        Assert.AreEqual((20, -10), At(92928, 20, -10), "entered at the edge");
+        Assert.AreEqual((20, -10), At(92928, 8, -4));
+        Assert.AreEqual((20, -10), At(92928, 0, 0), "a stop at the centre writes offsets alone and keeps the colour");
+        Assert.AreEqual((20, -10), At(92928, -18, 9));
+        Assert.AreEqual(Pair.Indoor, Colour(At(92928, 0, 0)), "dark at the centre under the light, as at the edge");
+        Assert.AreNotEqual(Pair.Indoor, Colour((0, 0)), "where a new sample would be lit");
+        Assert.AreEqual(1, held.Samples);
+        Assert.AreEqual((19, -9), At(92929, 19, -9), "the next tile is a new sample");
+        Assert.AreEqual((0, 0), At(92928, 0, 0), "and so is the way back");
+        Assert.AreEqual(3, held.Samples);
+        held.Prune(key => key != Walker);
+        Assert.AreEqual(0, held.Count);
+        Assert.AreEqual((7, 7), At(92928, 7, 7), "a body not known is sampled where it is");
+        held.Clear();
+        Assert.AreEqual((3, 3), At(92928, 3, 3));
+    }
+
+    [TestMethod]
+    public void A_changed_light_near_the_body_and_a_changed_ambient_ask_for_a_new_sample()
+    {
+        // ARC-RENDER-5680 (ledger WO14): 0x43A6D0 clears the colour of every object on the tiles under a changed light's rectangle, its carrier too; 0x4DDD90 of all of them at an ambient change.
+        var local = Local([]);
+        var frame = AreaStationaryLightSource.Create(5000, [], [Uniform(1, 100, 100, 50, 50, 100)]).Frames[1];
+        AreaLocalLighting Torch(long x, int offsetX) => local.WithCarried(frame, [new CarriedLight(x, 82560, offsetX, 0, CarriedLightSize.Large)]);
+        var held = new AreaHeldLight();
+        (int, int) At(int offset, AreaLocalLighting lighting, AmbientPair pair) => held.Offsets(Walker, 92928, 82560, offset, 0, lighting, pair);
+        Assert.AreEqual((10, 0), At(10, local, Pair));
+        Assert.AreEqual((10, 0), At(9, Torch(92940, 0), Pair), "a light that does not reach the tile changes nothing");
+        Assert.AreEqual((10, 0), At(8, Torch(92940, 5), Pair), "nor does its move");
+        Assert.AreEqual((7, 0), At(7, Torch(92928, 7), Pair), "a light that comes");
+        Assert.AreEqual((7, 0), At(6, Torch(92928, 7), Pair), "stands");
+        Assert.AreEqual((5, 0), At(5, Torch(92928, 5), Pair), "moves with its carrier");
+        Assert.AreEqual((4, 0), At(4, local, Pair), "leaves");
+        var night = new AmbientPair(new(1, 2, 3), new(4, 5, 6));
+        Assert.AreEqual((3, 0), At(3, local, night), "the ambient changed");
+        Assert.AreEqual((3, 0), At(2, local, night));
+        var off = Local([], Light(92928, 82560, 0, 0) with { Flags = StationaryLightFlags.Off });
+        Assert.AreEqual((3, 0), At(1, off, night), "a light that is off is none");
+        Assert.AreEqual((1, 0), At(1, Local([], Light(92928, 82560, 0, 0)), night), "switched on");
+    }
+
+    [TestMethod]
+    public void An_animated_lamp_samples_the_body_at_every_frame_of_it()
+    {
+        // ARC-RENDER-5680 (ledger WO14, LT6): two frames of one size, so only the frame number tells them apart.
+        var mask = Uniform(8, 100, 100, 50, 50, 100).Item6;
+        var later = new StationaryLightFrame(8, "a", "h", 100, 100, 50, 50, mask);
+        var first = new StationaryLightFrame(8, "a", "h", 100, 100, 50, 50, mask, later: [later], framesPerSecond: 10);
+        var objects = new AreaObjectLightSource(5000, null, [new ObjectLight(new(Digest, 5000, AreaSourceKind.Static, 100, 0, 0, Digest, 1), 3, -1,
+            92928, 82560, 0, 0, 0, 8u << 19 | 9u << 28, AmbientColor.Neutral, false, false, false)], new Dictionary<int, StationaryLightFrame> { [8] = first });
+        var animated = AreaLocalLighting.Create(Tiles, [], AreaChart.Exterior, AreaStationaryLightSource.Create(5000, [], []), objects);
+        var held = new AreaHeldLight();
+        (int, int) At(int offset, long ms) => held.Offsets(Walker, 92928, 82560, offset, 0, animated.AtAnimation(ms), Pair);
+        Assert.AreEqual((10, 0), At(10, 0));
+        Assert.AreEqual((10, 0), At(8, 99), "the same frame");
+        Assert.AreEqual((6, 0), At(6, 100), "the next one");
+        Assert.AreEqual((6, 0), At(4, 150));
+    }
+
     [TestMethod]
     public void A_walked_npc_takes_the_tile_class_of_the_next_cell_at_the_half_step()
     {
