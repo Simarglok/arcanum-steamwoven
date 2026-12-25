@@ -3214,9 +3214,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private AreaStrikeWeapon? StrikeWeaponOf(string id) =>
         _scene.Combat.Worn(_session, id)?.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon) is { Entity: { } entity } ? new(entity, WieldedPrototype(id)) : null;
 
-    /// <summary>ARC-UI-5858: the item <paramref name="shot"/> of <paramref name="shooter"/> was made with (the launcher of an arrow, the thrown item), for the sound of its strike; ask before the shot lands.</summary>
+    /// <summary>ARC-UI-5858: the item <paramref name="shot"/> of <paramref name="shooter"/> was made with (the launcher of an arrow, the thrown item), for the sound of its strike; ask before the shot lands. An arrow restored from a save names no weapon: the one the shooter wields now, as its hit effect's (<see cref="ShotWeapon"/>).</summary>
     internal AreaStrikeWeapon? StrikeWeaponOfShot(string shooter, SessionShot shot) =>
-        _session.QueryShotEndScripts(shot) is { Weapon: { } entity } ? new(entity, ShotWeapon(shooter, shot)) : null;
+        _session.QueryShotEndScripts(shot) is { Weapon: { } entity } ? new(entity, ShotWeapon(shooter, shot)) : StrikeWeaponOf(shooter);
 
     private const int WeaponObjectType = 5;
 

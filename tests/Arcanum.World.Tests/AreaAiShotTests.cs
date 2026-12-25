@@ -479,6 +479,16 @@ public sealed class AreaAiShotTests
     private static string? WeaponOf(GameSessionOwner session, AreaAiHost host, string npc) =>
         host.Scene.Combat.Worn(session, npc)!.First(item => item.Slot == EquipmentSlot.Weapon).Entity;
 
+    // ARC-UI-5858: an NPC's arrow restored from a save has no item in the session (SavedFlights keeps none), as a shot it does not name: the strike sounds with the weapon in the shooter's hand, not as bare hands.
+    [TestMethod]
+    public void A_shot_whose_item_the_session_does_not_name_sounds_with_the_shooters_weapon()
+    {
+        var (session, host, npc, _) = Open(null);
+        var restored = new SessionShot(4242);
+        Assert.IsNull(session.QueryShotEndScripts(restored));
+        Assert.AreEqual(WeaponOf(session, host, npc), host.StrikeWeaponOfShot(npc, restored)?.Entity);
+    }
+
     [TestMethod]
     public void A_stray_arrow_on_an_ally_records_nobody_who_hit_it()
     {

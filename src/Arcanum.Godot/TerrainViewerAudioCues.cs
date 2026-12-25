@@ -240,11 +240,12 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-UI-5858 (audio study SN41; 0x4B3770, 0x4B2F60 → 0x4F0BF0, 0x4F0ED0): the result sounds of an attack of the hero (<paramref name="attacker"/> null) or of an NPC, a companion included, on a critter, an object or a wall
-    /// (<see cref="SessionSoundCues.Result"/>): on the attacker, a critical hit's bark on the target. One that <paramref name="flies"/> sounds when its projectile strikes. <paramref name="target"/> is null for the hero.
+    /// (<see cref="SessionSoundCues.Result"/>): on the attacker, a critical hit's bark on the target. One that <paramref name="flies"/> sounds when its projectile strikes. <paramref name="target"/> is null for the hero; a target or an attacker whose row is not found gives no sound.
     /// </summary>
     private void PlayStrikeSounds(string? attacker, AreaStrikeWeapon? weapon, AreaObjectRecord? target, string targetEntity, AttackResolution? resolution, bool flies)
     {
         if (_audio is null || flies || resolution is not { Refusal: AttackRefusal.None }) return;
+        if (target is null && targetEntity != Arcanum.Simulation.Ai.AiSchedulerRules.Pc) return;
         var attackerRow = attacker is null ? null : EntityRow(attacker);
         if (StrikeCell(attacker is null, attackerRow) is not { } from) return;
         var cues = SessionSoundCues.Result(resolution, flies,

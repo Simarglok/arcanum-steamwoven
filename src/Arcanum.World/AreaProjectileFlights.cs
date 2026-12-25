@@ -654,16 +654,16 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         // A trap's shot is its shooter object's: no critter-hits script and no sound.
         var trap = projectile.Owner.QueryTrapShot(projectile.Shot);
         Ended(projectile, ProjectileStrikeKind.Target, entity, "the target is destroyed: no damage");
+        var attacker = (projectile.Shooter ?? projectile.Thrower) is { } npc ? AreaConversationState.EntityId(npc) : null;
+        var weapon = attacker is not null ? live.AiBuilt?.StrikeWeaponOfShot(attacker, projectile.Shot) : scripts is { } made ? new AreaStrikeWeapon(made.Weapon, projectile.Weapon?.Item1) : null;
         var end = StruckEnd(projectile, hit: true, entity);
         RunShotEndScripts(projectile, scripts, destination: true);
         if (ReferenceEquals(projectile.Owner, live.Session))
         {
-            var attacker = (projectile.Shooter ?? projectile.Thrower) is { } npc ? AreaConversationState.EntityId(npc) : null;
             if (attacker is not null && trap is null)
                 RunWeaponPoints([Arcanum.Scripting.Scr.ScrPoint.CritterHits], new(live.Map, live.ScriptCodeOfCast(attacker)), new(live.Map, live.ScriptCodeOfCast(entity)), null, $"ARC-MAGIC-5736 critter-hits attacker={attacker} target={entity}");
             live.TakingDamageGoesOn(entity, trap?.Shooter ?? attacker ?? SessionSpellCaster.Hero);
-            if (trap is null) live.DestroyedHit(attacker, struck, entity, scripts?.Critical == true,
-                scripts is { } made ? new(made.Weapon, attacker is null ? projectile.Weapon?.Item1 : live.AiBuilt?.ShotWeapon(attacker, projectile.Shot)) : null);
+            if (trap is null) live.DestroyedHit(attacker, struck, entity, scripts?.Critical == true, weapon);
         }
         FireShotEnd(projectile, events);
         RunThrownItemScriptAfterStrike();
