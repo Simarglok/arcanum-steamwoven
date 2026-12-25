@@ -12,6 +12,7 @@ World,AreaBeds.cs,Ai
 World,AreaBlessingMessages.cs,Character
 World,AreaBodyMoves.cs,Animation
 World,AreaBodyStand.cs,Animation
+World,AreaBodyStyleChanges.cs,Animation
 World,AreaBodyStyleRules.cs,Animation
 World,AreaBroadcastKeywords.cs,Party
 World,AreaCanSpeak.cs,Ai
@@ -77,6 +78,7 @@ World,AreaInterfaceFrame.cs,Interface
 World,AreaInventory*.cs,Items
 World,AreaItem*.cs,Items
 World,AreaKnockback*.cs,Combat
+World,AreaKnownObjects.cs,Objects
 World,AreaKnownTraps.cs,Navigation
 World,AreaLedMapNpcBodies.cs,Ai
 World,AreaLedMapNpcs.cs,Ai

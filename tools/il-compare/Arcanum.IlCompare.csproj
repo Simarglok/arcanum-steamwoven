@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compares the compiled code of two builds method by method (docs/workflow/il-compare.md, ARC-DEV-5899). It reads the files with
+       System.Reflection.Metadata, which is part of the runtime: nothing is loaded, so no Godot assembly has to resolve. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Arcanum.IlCompare.Tests" />
+  </ItemGroup>
+</Project>

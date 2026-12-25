@@ -2602,6 +2602,11 @@ mac arm64: configure --prefix=/usr/local --disable-everything --disable-autodete
 win x86_64: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --enable-cross-compile --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- --cc=x86_64-w64-mingw32-clang --host-cc=/usr/bin/clang --disable-x86asm --disable-pthreads --enable-w32threads --extra-ldflags='-static -Wl,--no-insert-timestamp'
 ```
 
+## Compiled code of two commits (ARC-DEV-5899)
+
+`./arcanum il-compare` builds a branch and its merge base and compares every method body, the proof of a change that only moves
+code: [what it tolerates and cannot see](il-compare.md).
+
 ## Function oracle
 
 ARC-DEV-007, [`tools/original-oracle`](../../tools/original-oracle/README.md), method in the
@@ -2749,7 +2754,7 @@ Big round buttons (ARC-UI-5204): with `ARC_STEAMWOVEN_BIGBUTTONS=1` and `ARC_ARE
 
 Logbook looks (ARC-UI-2930): the variant `ARC_STEAMWOVEN_VARIANTS=logbook` of the `bar` stage, with `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` (no `ARC_STEAMWOVEN_KIT_LOOK`), writes the whole window (`-whole.png`) with each of the logbook's seven tabs at every size of `ARC_STEAMWOVEN_SIZES`; look `original` is HD off, `after` is the kit the run was given (run it once for each kit to compare two). The background and page frame masters: `tools/steamwoven_ui/logbook_backdrop.py build`.
 
-World map looks (ARC-UI-2932): the variant `ARC_STEAMWOVEN_VARIANTS=worldmap` of the `bar` stage, with `ARC_AREA_BAR_STEAMWOVEN=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>`, writes the map, continent and town views (`-worldmap-<size>-<look>-<view>.png`, look `kit` or `original`) at every size of `ARC_STEAMWOVEN_SIZES` and checks the readout wells, the gilt line, the compass letters' places, the lens's place and its click. The master: `tools/steamwoven_ui/map_backdrop.py build`.
+World map looks (ARC-UI-2932): the variant `ARC_STEAMWOVEN_VARIANTS=worldmap` of the `bar` stage, with `ARC_AREA_BAR_STEAMWOVEN=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>`, writes the map, continent and town views (`-worldmap-<size>-<look>-<view>.png`, look `kit` or `original`) at every size of `ARC_STEAMWOVEN_SIZES` and checks the readout wells, the gilt line, the compass letters' places, the lens's place and its click. The masters: `tools/steamwoven_ui/map_backdrop.py build` and, for the bottom cover, `map_cover.py build` (ARC-UI-5674).
 
 Reading window looks (ARC-UI-3034): the variant `ARC_STEAMWOVEN_VARIANTS=reading` of the `bar` stage, with the same switches, writes the whole window (`-whole.png`) with each of the six papers and a script-given picture (art 626) at every size, looks `original` and `after`. The synthetic kit of the `kit` variant checks every paper and that a set without the side bar, the desk or the book's sheet leaves the window its own art whole.
 
