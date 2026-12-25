@@ -100,11 +100,11 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The round list's name of a participant: the hero, an NPC as the hover names it (its description), else its map number.</summary>
-    private string ParticipantName(SessionCombatant who)
+    private protected string ParticipantName(SessionCombatant who)
     {
         if (who.IsHero) return "Hero";
         var entity = who.Entity!;
-        if (_inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is { } map && map.TryGetRow(entity, out var row)
+        if (KnownObjects()?.Critter(entity) is { } row
             && _hoverIndex is { } index && index.Contains(row.Key) && index.Name(row.Key) is { Length: > 0 } name) return name;
         return AiName(entity);
     }

@@ -825,8 +825,10 @@ public partial class TerrainViewerApp
     }
 
     private string AiName(string entity) =>
-        _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is { } map && map.TryGetRow(entity, out var row)
-            ? $"NPC {row.PrototypeNumber}" : entity;
+        KnownObjects()?.Critter(entity) is { } row ? $"NPC {row.PrototypeNumber}" : entity;
+
+    /// <summary>ARC-WORLD-5877: the lookup of a critter or an item by identity for the shown map; null without a session or its inventory.</summary>
+    private protected IAreaKnownObjects? KnownObjects() => _areaSession is { } session ? _inventoryHost?.Known(session, CurrentAreaMap) : null;
 
     /// <summary>The moved NPCs' bodies: a fallen body where it stands, else its T0 body with the frame of its step and facing
     /// (ARC-WORLD-111).</summary>

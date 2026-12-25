@@ -1495,6 +1495,13 @@ public sealed partial class GameSessionOwner : IDisposable
         return new(GameSessionFailure.None, new(record, LifeRules.Evaluate(record.State, facts!), recorded));
     }
 
+    /// <summary>ARC-WORLD-5877: the critters the session recorded a death time for, on whatever map they lie, in no set order (the hero is not one of them).</summary>
+    public IReadOnlyList<(string Entity, long DeathTimeMs)> QueryCritterDeaths()
+    {
+        ThrowIfDisposed();
+        return [.. _life.Critters.Where(pair => pair.Value.DeathTimeMs is not null).Select(pair => (pair.Key, pair.Value.DeathTimeMs!.Value))];
+    }
+
     /// <summary>The saved life record of an NPC, or null while the session never changed it. An invalid entity id throws.</summary>
     public SessionLifeRecord? QueryLifeRecord(string entity)
     {

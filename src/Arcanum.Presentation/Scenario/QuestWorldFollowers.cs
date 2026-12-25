@@ -92,7 +92,7 @@ public sealed partial class QuestWorld
         if (!Session.QueryCombatMode(SessionCombatant.Hero)) Session.SetCombatMode(Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
         Actions.AttackPorts ??= new KitAttackPorts(this);
         Actions.AttackGoal ??= () => _heroAttack;
-        if (Combat.Build(Session, MapNumber, target.Entity).Combat is not { } combat) return false;
+        if (Combat.Build(Session, target.Entity).Combat is not { } combat) return false;
         _heroAttack = new(target, combat, null);
         if (Actions.Requests.Apply(new ObjectClickRequest(_heroAttack.Name)).Outcome == HeroRequestOutcome.Done) return true;
         _heroAttack = null;
