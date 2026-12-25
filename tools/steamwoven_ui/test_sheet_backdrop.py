@@ -93,6 +93,15 @@ class SheetBackdropTests(unittest.TestCase):
         for x, y in [(110.0, 90.0), (300.0, 3.0), (12.0, 330.0), (300.0, 268.0), (521.0, 14.0), (300.0, 115.0), (499.5, 330.0)]:
             self.assertLess(at(x, y), 0.06, (x, y))
 
+    def test_a_recess_has_a_dark_upper_left_and_a_lit_lower_right_edge(self):
+        ratio = s.recess_edges((s.ZONE[1], s.ZONE[0]))
+        x0, y0, x1, y1 = s.PAGE_PIT
+
+        def at(x, y):
+            return round(float(ratio[int(y * s.K), int(x * s.K)]), 2)
+        self.assertEqual((at(x0 - 0.5, 200), at(600, y0 - 0.5), at(x1 + 0.5, 200), at(600, y1 + 0.5)), (0.49, 0.49, 2.05, 2.05))
+        self.assertEqual((at(x0 - 1.7, 200), at(600, y0 - 1.7), at(x1 + 1.7, 200), at(600, y1 + 1.7), at(300, 200)), (1, 1, 1, 1, 1))
+
     def test_punch_leaves_a_black_socket_at_the_original_centre_and_a_flat_surround(self):
         page = np.full((1300, 940, 3), 60.0)
         yy, xx = np.mgrid[0:1300, 0:940]

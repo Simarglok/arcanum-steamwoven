@@ -91,7 +91,11 @@ def circle(cx: float, cy: float, r: float) -> tuple[tuple[float, float], ...]:
 
 
 SHEET_SHADOWS = (Shadow(0.49, 2.2, polygon=moved(frame_outline(119, 6, 480, 99), 5.3, 5.3)), Shadow(0.62, 3.6, polygon=moved(frame_outline(23, 275, 481, 394), 2.9, 4.75)),
-                 *(Shadow(0.97, 2.8, polygon=moved(circle(x + 0.8, 30.5, 24.5), 2.85, 3.05)) for x, _y in TAB_SOCKETS))
+                 *(Shadow(0.97, 2.8, polygon=moved(circle(x + 0.8, 30.5, 24.5), 2.85, 3.05)) for x, _y in TAB_SOCKETS),
+                 Shadow(0.93, 2.7, polygon=moved(circle(56.3, 180.6, 48.4), 3.3, 4.6)))   # the dial's whole shadow: its part has none
+# the cut edges of the two square recesses in art 22, one unit wide: dark at the left and the top, lit at the right and the bottom (the light comes from the upper left): the recess and the shares of the
+# wood's light (the schemes well's dark edge is inside the black the backdrop has there)
+RECESS_EDGES = ((PAGE_PIT, 0.49, 2.05), (SCHEMES_WELL, 1.0, 1.7))
 # the pack's discs of the skills page and the rings of the spells page: erased by inpainting, the black socket at the original's centre
 SKILL_DISC_X = ((31.99, 98.35), (205.75, 98.57))   # row 0 centres (left = minus, right = plus) in panel units; rows 66 apart
 SKILL_DISC_PIT = 14.4
@@ -151,6 +155,15 @@ def divider_ratio(shape: tuple[int, int]) -> np.ndarray:
             inside = np.clip(0.5 - (np.abs(xs - c) - 0.5) * K, 0, 1)
             line = line * (1 - inside) + value * inside
         ratio = ratio * (1 - row[:, None] * (1 - line[None, :]))
+    return ratio
+
+
+def recess_edges(shape: tuple[int, int]) -> np.ndarray:
+    """The multiplier of the wood for the edges of the square recesses (`RECESS_EDGES`)."""
+    ratio = np.ones(shape)
+    for (x0, y0, x1, y1), dark, light in RECESS_EDGES:
+        for rect, value in (((x0 - 1, y0 - 1, x1, y0), dark), ((x0 - 1, y0, x0, y1), dark), ((x0, y1, x1 + 1, y1 + 1), light), ((x1, y0, x1 + 1, y1), light)):
+            ratio *= 1 + (value - 1) * cov_rect(shape, rect)
     return ratio
 
 
@@ -281,6 +294,7 @@ def backdrop(plank: np.ndarray, strips: np.ndarray, pack_window: np.ndarray | No
     plane, numbers = fb.plank_plane(plank, strips, SHEET_SHADE)
     plane = plane * (1 - shadow_of(np.zeros(plane.shape[:2]), SHEET_SHADOWS, K))[..., None]
     plane = plane * divider_ratio(plane.shape[:2])[..., None]
+    plane = plane * recess_edges(plane.shape[:2])[..., None]
     if pack_window is not None:
         plane, knot = lens_knot(plane, pack_window)
         numbers = {**numbers, "lens_knot": knot}

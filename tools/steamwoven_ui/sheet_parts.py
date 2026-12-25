@@ -100,6 +100,10 @@ PARTS: tuple[SolidPart, ...] = (
               "the magic-technology ruler: parchment strip with its ticks and the divisions 75 50 25 0 25 50 75, the magic sign, the technology gear, the two number caps (ARC-UI-3321)"),
 )
 BY_ID = {part.ident: part for part in PARTS}
+# ARC-UI-5847: the dial's bezel in its master, px: centre and radius of the least squares circle through its outer edge, half a px beyond the brass. The cut held torn pieces of the HD frame's dark wood outside
+# it, so the part ends at this circle; its shadow lies on the wood of the window's background (`sheet_backdrop.SHEET_SHADOWS`).
+DIAL = "fixture.align_dial"
+DIAL_CIRCLE = (191.86, 190.11, 175.3)
 
 NEEDLE = "fixture.align_needle"
 NEEDLE_FRAMES, NEEDLE_COLUMNS, NEEDLE_CELL = 21, 7, 35  # art 254's frames in cells of 35 units, 7 across (the viewer's AreaCharacterSheetArtLayout.NeedleCell)
@@ -399,7 +403,23 @@ def build_part(frame: pngio.Image, part: SolidPart) -> pngio.Image:
             planes[3][y][x] = a * 255.0
     master_w, master_h = fixtures.snap(part.width), fixtures.snap(part.height)
     small = label_parts.area_resample(planes, master_w, master_h, (pad + wx0, pad + wx1, pad + wy0, pad + wy1))
-    return straight(small, master_w, master_h)
+    master = straight(small, master_w, master_h)
+    return cut_round(master, DIAL_CIRCLE) if part.ident == DIAL else master
+
+
+def cut_round(image: pngio.Image, circle: tuple[float, float, float]) -> pngio.Image:
+    """The picture inside the circle (px), unchanged, with a one px soft edge; clear outside."""
+    cx, cy, radius = circle
+    out = pngio.Image(image.w, image.h, bytearray(image.data))
+    for y in range(image.h):
+        for x in range(image.w):
+            cover = min(max(radius + 0.5 - math.hypot(x + 0.5 - cx, y + 0.5 - cy), 0.0), 1.0)
+            if cover < 1.0:
+                r, g, b, a = image.pixel(x, y)
+                a = int(a * cover + 0.5)
+                i = (y * image.w + x) * 4
+                out.data[i:i + 4] = bytes((r, g, b, a) if a else (0, 0, 0, 0))
+    return out
 
 
 # ---------------------------------------------------------------- the needle
