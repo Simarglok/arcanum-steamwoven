@@ -25,7 +25,7 @@ public static class AreaLedMapNpcs
     /// the group or the created critters hold is left out (their own edits carry them), as is one whose home the session cannot name. <paramref name="rowCell"/> answers the stored cell of an NPC row of
     /// the shown map (null when the map lists none). An NPC at home on the shown map stands on its stored cell; one visiting from another map (its away change) has the stored cell recorded
     /// for it there, and one without a record is left behind and named in <paramref name="unresolved"/>.
-    /// ARC-RENDER-5735: <paramref name="facingOf"/> answers the way it faces on the shown map now (null: not known there, so a visitor keeps its recorded one).
+    /// ARC-RENDER-5735: <paramref name="facingOf"/> answers the way it faces on the shown map; a companion placement recorded there comes first (the group stood it so, and the AI host does not know of it).
     /// </summary>
     public static IReadOnlyList<AreaBodylessFollower> Bodyless(GameSessionOwner session, SessionMapId shown, IEnumerable<string> travelling, Func<string, bool> hasBody,
         Func<string, CellCoord?> rowCell, Func<string, NeighborDirection?> facingOf, ICollection<string>? unresolved = null)
@@ -50,9 +50,9 @@ public static class AreaLedMapNpcs
             if (away == shown.RuntimeMap) return null;
             // It must stand on the shown map now (a visitor of a third map is not carried from here).
             if (AreaCompanionPlacement.Where(session, new(away), entity) is not { Error: null } where || where.Map != shown) return null;
-            return AreaCompanionPlacement.HomeCell(session, new(away), entity) is { } stored ? new(entity, new(away), stored, facingOf(entity) ?? where.Placement?.Facing ?? NeighborDirection.XPlus) : null;
+            return AreaCompanionPlacement.HomeCell(session, new(away), entity) is { } stored ? new(entity, new(away), stored, where.Placement?.Facing ?? facingOf(entity) ?? NeighborDirection.XPlus) : null;
         }
-        return rowCell(entity) is { } cell ? new(entity, shown, cell, facingOf(entity) ?? NeighborDirection.XPlus) : null;
+        return rowCell(entity) is { } cell ? new(entity, shown, cell, AreaCompanionPlacement.Where(session, shown, entity).Placement?.Facing ?? facingOf(entity) ?? NeighborDirection.XPlus) : null;
     }
 }
 

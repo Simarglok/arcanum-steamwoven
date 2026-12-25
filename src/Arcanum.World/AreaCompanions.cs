@@ -358,7 +358,7 @@ public sealed class AreaCompanionGroup
                 if (map == template.Home) absent.Add(template.Key);
                 continue;
             }
-            var start = template.HomeOrigin; var facing = template.MapFacing; // ARC-RENDER-5735: one without a record never moved, so it faces as its map data draws it.
+            var start = template.HomeOrigin; var facing = template.MapFacing; // ARC-RENDER-5735: one without a record stands as its map data draws it (the place an NPC with a dialog walked or turned to before it joined is not taken over: #5873).
             if (where.Placement is { } placed) { start = Chart(chart, placed.World.X, placed.World.Y); facing = placed.Facing; }
             if (!Admitted(steps, chart, start)) { skipped.Add(entity + " cell not admitted"); continue; }
             var index = list.Count;

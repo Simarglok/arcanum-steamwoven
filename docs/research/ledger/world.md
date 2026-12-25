@@ -774,8 +774,9 @@ ARC-RENDER-5735 (2026-12-25, a reading of the exports, F1, nothing run): joining
 no rotation (a dialog's own turn, TB26, belongs to its first line). The change of place 0x4D3460 stands every object of the move list 0x4D3760 on one tile with no formation: on the same map through 0x43E770, on another one by writing the
 whole object to its map (0x4D39A0), and the open of the map turns nobody. One exception: the interrupt before the move (0x424070) ends a turn in place (goal 53) at its target (0x42C650), so a follower caught in a turn arrives turned. Action 120
 (0x44C7A0) reads the rotation of its object's current art as it runs, a follower's like any other's. Steamwoven answered x plus for an NPC that joined without having moved and for a follower with no body in the group, and the map data's
-rotation for a companion's eye candy. `AreaCompanionTemplate.MapFacing` is now what a companion without a recorded placement faces (a placement on the stored cell is cleared only in that facing), `AreaBodylessFollower.Facing` is taken
-from `AreaAiHost.FacingOf` as the hero leaves, and the eye candy asks `FacingOf`. Both rule modes, no switch, no save step: an older save's missing placement now reads as the map data's facing.
+rotation for a companion's eye candy. `AreaCompanionTemplate.MapFacing` is now what a companion without a recorded placement faces (a placement on the stored cell is cleared only in that facing), `AreaBodylessFollower.Facing` is the
+placement recorded for it here, else `AreaAiHost.FacingOf` as the hero leaves, and the eye candy asks `FacingOf`. Not covered: an NPC with a dialog that walked or was turned (its
+greeting turns it) before it joined still starts from its map data, cell and facing (#5873). Both rule modes, no switch, no save step: an older save's missing placement now reads as the map data's facing.
 
 ARC-RENDER-5382 (2026-12-23, 0x43B390 read again for WO5, F1): the draw computes one anchor per object, the tile's screen point plus (40, 20) plus fields 3 and 4, and gives it to
 the underlays (field 8) and the background and foreground lists (fields 7 and 6) alike, so eye candy slides with a walking body. Steamwoven: `AreaAiMovers.StandOf` is that anchor for an NPC

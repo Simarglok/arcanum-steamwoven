@@ -1222,6 +1222,13 @@ public sealed class AreaCompanionTests
         CollectionAssert.AreEqual(new[] { Ghost }, unresolved, "one the map lists no row for stays behind and is named");
         Assert.AreEqual(0, AreaLedMapNpcs.Bodyless(session, home, [Leader, Led], e => true, _ => stored, _ => null).Count, "a follower the group holds is carried by its own edits");
 
+        // ARC-RENDER-5735: a placement recorded for it here (the group held it before) comes before what the AI host or an older place says.
+        using (var recorded = ConversationSessionFixture.Create())
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, recorded.ApplyChanges(recorded.Version, null, AreaCompanionPlacement.Edits(Led, home, stored, home, At(8), NeighborDirection.YMinus)).Disposition);
+            Assert.AreEqual(NeighborDirection.YMinus, AreaLedMapNpcs.Bodyless(recorded, home, [Led], _ => false, _ => stored, _ => NeighborDirection.XMinus).Single().Facing);
+        }
+
         // The move list names it before its leader, as the original's walk does.
         var list = session.QueryTransferMoveList(new() { FollowersOf = leader => session.QueryFollowers(leader).Where(follower => follower != Ghost).ToArray() });
         CollectionAssert.AreEqual(new[] { Led, Leader }, list.Travelling.ToArray());
