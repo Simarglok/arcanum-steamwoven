@@ -278,7 +278,7 @@ def riveted(ground: np.ndarray, frame: np.ndarray, b: Button, size) -> np.ndarra
 
 
 def slab_stone(slab: np.ndarray, art: np.ndarray, b: Button, size, *, pressed: bool) -> np.ndarray:
-    """The panel's buttons: the slab with the original's patches, a lit edge at the top and the left and the dark side at the right and the bottom; pressed the dark side is at the top and the left too."""
+    """The panel's buttons: the slab with the original's patches, a lit edge at the top and the left and the dark side at the right and, but for the wide one (501, 502), the bottom; pressed the dark side is at the top and the left too."""
     units = b.units
     stone = slab_cut(slab, units, size)
     away = clear_of(b, 1)
