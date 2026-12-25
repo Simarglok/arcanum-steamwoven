@@ -508,7 +508,8 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
   `--env`, `--no-config-check`, `smoke map NAME`) never counts, since it is not the stage on its own configuration. A battery step (`full`,
   `complete`) asked for `map` and `resources`, so it counts for those two. A step of the journal without `tree` (older lines) does not count. A path no `TRIGGERS` row names selects `complete` (fail closed) and
   is named in the output of both `pr --auto` and `verify-pr`. Exit 0 prints `SMOKE verify-pr PASS`; exit 1 lists the missing or stale units
-  (first twelve) and what to run; exit 2 is a git or stage-list error. Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
+  (first twelve) and what to run; exit 2 is a git or stage-list error. For a diff that is not docs-only it also names the
+  holder of the [merge turn](tasks.md#merge-turn) and exits 1 while another checkout holds it (ARC-DEV-5841). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
 
 #### Viewer tests gate (ARC-DEV-4303)
 
