@@ -1,7 +1,7 @@
 """ARC-UI-5835: the small parts of the play screen's top strip after the original's own picture: the five window buttons with their frames, the counter with the infinity sign, the
 hourglass, the rivet, the day window's frame and the day strip.
 
-    python3 -B tools/steamwoven_ui/top_strip_parts.py --out DIR [--local-root DIR] [--masters DIR] [--only NAME,...]
+    python3 -B tools/steamwoven_ui/top_strip_parts.py --out DIR [--local-root DIR] [--masters DIR] [--only NAME,...] [--day-strip]
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). The measure is the original (owner 2026-12-25), light from the upper left:
 
@@ -14,7 +14,7 @@ hourglass, the rivet, the day window's frame and the day strip.
 - counter and day window: the same lines; the infinity sign is a light wire with its shadow; the stud at the day window's corner is in its frame's part;
 - rivet: a dome lit from the upper left, the mean of the original's four;
 - hourglass: one Codex picture (batch ARC-UI-5835-hourglass) brought to the original's outline and tones;
-- day strip: the painted figures of the master there was, the original's light and colours (`day_strip`).
+- day strip (only with --day-strip: a candidate, not accepted and not in the kit): the painted figures of the master there was, the original's light and colours (`day_strip`).
 
 Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes.
 """
@@ -491,13 +491,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--local-root", type=Path, default=None)
     parser.add_argument("--masters", type=Path, default=None, help="the masters the left plate and the day strip are read from (default <local root>/masters)")
     parser.add_argument("--only", default="", help="names or beginnings of names, by comma")
+    parser.add_argument("--day-strip", action="store_true", help="also draw the day strip, a candidate the owner has not chosen yet")
     args = parser.parse_args(argv)
     if args.local_root is None:
         import fit
         args.local_root = fit.default_local_root()
     masters = args.masters or args.local_root / "masters"
     try:
-        parts = build(args.local_root, masters)
+        parts = build(args.local_root, masters, args.day_strip)
     except PartError as failure:
         print(f"top_strip_parts: {failure}", file=sys.stderr)
         return 2
@@ -516,7 +517,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def build(local_root: Path, masters: Path) -> dict[str, np.ndarray]:
+def build(local_root: Path, masters: Path, day: bool = False) -> dict[str, np.ndarray]:
     frames = local_root / "census" / "frames"
     strip = frame(frames, 185)
     parts: dict[str, np.ndarray] = {}
@@ -532,7 +533,8 @@ def build(local_root: Path, masters: Path) -> dict[str, np.ndarray]:
     parts["hardware.hud_top_clock"] = day_frame(strip)
     parts["hardware.hud_top_rivet"] = rivet(strip)
     parts["hardware.hud_top_hourglass"] = hourglass(strip, pinned(local_root / HOURGLASS, GLASS_SHA))
-    parts["gauge.clk_timestrip"] = day_strip(frame(frames, 207)[..., :3], pinned(local_root / DAY_PAINTED, DAY_SHA))
+    if day:
+        parts["gauge.clk_timestrip"] = day_strip(frame(frames, 207)[..., :3], pinned(local_root / DAY_PAINTED, DAY_SHA))
     return parts
 
 

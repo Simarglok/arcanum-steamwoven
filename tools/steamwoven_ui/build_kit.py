@@ -535,7 +535,6 @@ TOP_STRIP_SMALL_NOTES = {
     "hardware.hud_top_clock": "the day window's frame, two units thick, dark at the top and the left, with its two pointers and the stud at its corner; top_strip_parts.py (ARC-UI-5835)",
     "hardware.hud_top_hourglass": "the hourglass: one Codex picture (batch ARC-UI-5835-hourglass) on the original's outline and tones; top_strip_parts.py (ARC-UI-5835)",
     "hardware.hud_top_rivet": "a dome lit from the upper left, the mean of the original's four; also the menu screens' rivet; top_strip_parts.py (ARC-UI-5835)",
-    "gauge.clk_timestrip": "the day strip: the painted figures of ARC-UI-2483 on the original's sky and colours; not drawn by the viewer yet; top_strip_parts.py (ARC-UI-5835)",
 }
 HARDWARE_RULE_PARTS = frozenset(p.ident for p in hardware_kit.PARTS if p.art)  # the parts made from census arts (the whole lens rings are new parts)
 # ARC-UI-2928 (BD-A): the eight window backgrounds and covers of the inventory family; family_backdrop.PIECES holds their places (that module needs numpy, so the ids are repeated here and a test pins them)

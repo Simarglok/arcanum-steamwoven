@@ -118,7 +118,7 @@ class ManifestTests(unittest.TestCase):
     def test_the_manifest_names_this_rule_for_every_part_it_writes(self) -> None:
         rows = json.loads((Path(__file__).parent / "kit.json").read_text(encoding="utf-8"))["parts"]
         named = {p["id"] for p in rows if str(p.get("provenance")).startswith("rule:top_strip_parts:")}
-        self.assertEqual(40, len(named))
+        self.assertEqual(39, len(named))
         self.assertEqual(set(fit.TOP_STRIP_SMALL), named)
 
     def test_the_bed_is_the_strip_builders(self) -> None:

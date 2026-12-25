@@ -2787,10 +2787,10 @@ Run the first for a new or changed strip or window background, before its compos
 ## Steamwoven top strip small parts (ARC-UI-5835)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/top_strip_parts.py --out DIR [--masters DIR] [--only NAME,...]     # 41 masters: window buttons and their frames, counter, hourglass, rivet, day window; about 10 s
+"$SCHEM_PY" -B tools/steamwoven_ui/top_strip_parts.py --out DIR [--masters DIR] [--only NAME,...]     # 40 masters: window buttons and their frames, counter, hourglass, rivet, day window; about 10 s
 ```
 
-It needs the census frames, the Codex picture `outbox/ARC-UI-5835-hourglass/hourglass.png` and the kept painted day strip in the image archive (`archive/ARC-UI-5835/master/day-strip-painted-source.png`), both pinned by hash, and the `hardware.hud_plate_left` there is, whose pixels outside the four frames it keeps. Run it after `top_strip_build.py`, which writes that plate without the frames. It never writes into the kit. `fit.py` refuses these parts and `button_kit.py build` needs `--out`. A new run of `popup_kit.py` would take its brass tone from the new `hardware.hud_top_clock`: compare its result before installing it. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_top_strip_parts`.
+It needs the census frames, the Codex picture `outbox/ARC-UI-5835-hourglass/hourglass.png` and the kept painted day strip in the image archive (`archive/ARC-UI-5835/master/day-strip-painted-source.png`), both pinned by hash, and the `hardware.hud_plate_left` there is, whose pixels outside the four frames it keeps. Run it after `top_strip_build.py`, which writes that plate without the frames. `--day-strip` also draws `gauge.clk_timestrip`, a candidate that waits for the owner's choice and is not in the kit. The tool never writes into the kit. `fit.py` refuses these parts and `button_kit.py build` needs `--out`. A new run of `popup_kit.py` would take its brass tone from the new `hardware.hud_top_clock`: compare its result before installing it. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_top_strip_parts`.
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 

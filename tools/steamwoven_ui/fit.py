@@ -122,7 +122,7 @@ ID_PATTERN = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9
 # The top strip's masters have one writer, top_strip_build.py (ARC-UI-3189): fit refuses them and the older strip builders pass them by.
 TOP_STRIP_PARTS = frozenset(("board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right", *(f"hardware.{name}{n}" for name in ("splslt", "sp_plugged") for n in range(1, 6))))
 # ARC-UI-5835: the strip's small parts, also with one writer, top_strip_parts.py (it lays the window buttons' frames into the left plate too).
-TOP_STRIP_SMALL = frozenset(("hardware.hud_top_slot", "hardware.hud_top_infinity", "hardware.hud_top_clock", "hardware.hud_top_hourglass", "hardware.hud_top_rivet", "gauge.clk_timestrip",
+TOP_STRIP_SMALL = frozenset(("hardware.hud_top_slot", "hardware.hud_top_infinity", "hardware.hud_top_clock", "hardware.hud_top_hourglass", "hardware.hud_top_rivet",
                              *(f"{kind}.{name}_but{state}" for name in ("char", "log", "tmap", "invn", "wmap")
                                for kind, state in (("plate", ""), ("plate", "_hover"), ("plate", "_pressed"), ("glyph", ""), ("glyph", "_lit"))),
                              *(f"state.{name}_on" for name in ("char", "log", "tmap", "invn", "wmap")), *(f"state.{name}_on_pressed" for name in ("log", "tmap", "invn", "wmap"))))
