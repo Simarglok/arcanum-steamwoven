@@ -1241,6 +1241,20 @@ after the freeze. The rules that follow keep a lane's builds from leaving proces
   order (`ARCANUM_QUEUE queued ... waiting-for=#N`). Godot runs do not count against them. A nested run
   (`./arcanum run --kind dotnet` inside a window run) uses its parent's place. Run every `dotnet restore/build/test`
   through `./arcanum run --kind dotnet`; a `dotnet` started by hand is outside the limit.
+- **One short place** (ARC-DEV-5840, `takes_short_place` in `run_queue.py`, `short_dotnet.py`). When both ordinary places are
+  taken, one more `dotnet` run may start if it is known to be short:
+  - *Its command* is one of two kinds: `build` (only `dotnet restore` and `dotnet build`, as the `smoke build` step) or `test` (one
+    `dotnet test PROJECT --filter ...` whose filter names tests by `FullyQualifiedName`, `ClassName` or `Name`, after builds or not).
+    Give such a command to the queue directly or as `sh -c '... && ...'`; a script file, a loop, `env ...`, a test of a whole project
+    or of the solution has an unknown length and never takes the place.
+  - *The history* shows the kind to be short: of its newest 200 successful runs, at least 20, nine in ten ended within
+    `SHORT_SECONDS` (60 s). The declared estimate is not read. New wrappers write the kind to the history (`dotnetKind`,
+    `shortPlace`), so the place opens after the first 20 runs of a kind.
+  - *The memory* allows it: pressure level normal and at least `MIN_FREE_PERCENT` free (`memory_pressure -Q`). It also stays closed
+    while the owner plays and for a running or draining export or solo run.
+  - A run that is still there after 60 s counts as an ordinary one from then on: it is not stopped, but the next ordinary run
+    waits for it too. The order of the ordinary runs does not change. A wrapper from before this place reads no new field and
+    counts the run as one of the two; with an ordinary place free no run takes the short one, so it waits for one short run at most.
 - **No build server outlives its run.** The environment of every queued command sets `MSBUILDDISABLENODEREUSE=1`
   (no reused MSBuild worker nodes), `DOTNET_CLI_USE_MSBUILD_SERVER=0` and `UseSharedCompilation=false` (no shared
   Roslyn `VBCSCompiler`, about 1 GB and shared by every worktree); a Godot run's own C# build inherits them.

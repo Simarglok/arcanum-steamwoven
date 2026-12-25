@@ -1757,6 +1757,30 @@ class QueueRunTests(unittest.TestCase):
         self.release()
         self.finish()
 
+    def test_a_build_the_history_shows_to_be_short_starts_beside_two_dotnet_runs(self) -> None:  # ARC-DEV-5840
+        history = run_queue.folder() / "history.jsonl"
+        history.parent.mkdir(parents=True, exist_ok=True)
+        history.write_text((json.dumps({"dotnetKind": "build", "exit": 0, "startedAt": 1.0, "endedAt": 20.0}) + "\n") * 20)
+        for name, line in (("dotnet", "short"), ("dotnet-2", "ordinary")):
+            script = self.root / name / "dotnet"
+            script.parent.mkdir()
+            script.write_text(f"#!/bin/sh\necho start {line} 1 >> '{self.log}'\necho end {line} 2 >> '{self.log}'\n")
+            script.chmod(0o755)
+        room = ("import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); from tools.local_dev import short_dotnet; "
+                "short_dotnet.memory_allows = lambda: True; sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
+        self.held("dotnet", "one")
+        self.held("dotnet", "two")
+        self.started("one", "two")
+        self.wrapper("dotnet", "waits", [str(self.root / "dotnet-2" / "dotnet"), "test", "all"], preamble=room)
+        build = self.wrapper("dotnet", "builds", [str(self.root / "dotnet" / "dotnet"), "build", "all"], preamble=room)
+        self.assertEqual(build.wait(HANG_GUARD_SECONDS), 0)
+        self.assertNotIn("start ordinary", self.log.read_text())
+        entry = json.loads(history.read_text().splitlines()[-1])
+        self.assertEqual((entry["label"], entry["dotnetKind"], entry["shortPlace"]), ("builds", "build", True))
+        self.release()
+        self.finish()
+        self.assertIn("end ordinary", self.log.read_text())
+
     def test_a_stop_reaches_the_command_without_the_pause_of_an_interrupted_wait(self) -> None:  # ARC-DEV-3783
         ready = self.root / "ready"
         first = self.wrapper("window", "paused", ["sh", "-c", f": > '{ready}'; exec sleep 600"], preamble=LONG_INTERRUPT_PAUSE)

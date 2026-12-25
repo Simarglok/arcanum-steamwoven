@@ -4,7 +4,7 @@ The rule is docs/workflow/toolchain.md#launch-queue-arc-dev-033. Every Godot run
 single Godot slot in arrival order; an export also runs quiet: once it is next for the slot, new dotnet runs wait and
 running ones finish first. dotnet runs share DOTNET_SLOTS places (ARC-DEV-300): they run side by side with Godot
 runs, wait only for an export and for a free dotnet place, and leave no build servers behind (BUILD_ENVIRONMENT,
-shutdown_build_servers). ARC-DEV-390: the Godot slot is no longer strictly first come first served: every run declares
+shutdown_build_servers); ARC-DEV-5840: one more that is known to be short may start beside them (takes_short_place). ARC-DEV-390: the Godot slot is no longer strictly first come first served: every run declares
 how long it expects to take, and a run counts as having arrived ORDER_WEIGHT of its estimates later than it did, so a
 12 s run is not queued behind a 10 minute run that arrived a minute before it, while no run is passed by runs that arrive
 after that delay; ARC-DEV-400: the Godot slot is three lanes (one heavy lane for a run declared longer than HEAVY_SECONDS,
@@ -34,7 +34,7 @@ import threading
 import time
 from typing import Any, Callable, Sequence
 
-from . import config, crash_report, focus_guard, memory_state, menubar, run_log, sdk as sdk_folder, sleep_state, start_check
+from . import config, crash_report, focus_guard, memory_state, menubar, run_log, sdk as sdk_folder, short_dotnet, sleep_state, start_check
 
 SCHEMA = "arcanum-run-queue-v1"
 KINDS = ("window", "headless", "export", "dotnet", "quick", "solo")
@@ -1094,7 +1094,7 @@ def blocker(mine: dict[str, Any], live: Sequence[dict[str, Any]]) -> dict[str, A
             if ticket["kind"] in GODOT_KINDS | {"quick"} and checkout_of(ticket) == mine_checkout:
                 return ticket
     slots = DOTNET_SLOTS if mine["kind"] == "dotnet" else QUICK_SLOTS
-    holders = [ticket for ticket in running + ahead if ticket["kind"] == mine["kind"]]
+    holders = [ticket for ticket in running + ahead if ticket["kind"] == mine["kind"] and not in_short_place(ticket, now)]
     if mine["kind"] == "quick":
         # a quick run held back by a run of its own checkout fills no place (it does not start before that run ends): it
         # must not keep another checkout's import waiting behind a long window run
@@ -1103,6 +1103,48 @@ def blocker(mine: dict[str, Any], live: Sequence[dict[str, Any]]) -> dict[str, A
     if len(holders) >= slots:
         return holders[len(holders) - slots]  # the one whose end frees the place this run takes
     return None
+
+
+def in_short_place(ticket: dict[str, Any], now: float) -> bool:
+    """Whether a running dotnet run holds the short place (ARC-DEV-5840). One that is still running after SHORT_SECONDS counts as
+    an ordinary run from then on, so the next ordinary run waits for it too."""
+    return bool(ticket.get("shortPlace") and ticket.get("startedAt")) and now - ticket["startedAt"] < short_dotnet.SHORT_SECONDS
+
+
+def takes_short_place(mine: dict[str, Any], live: Sequence[dict[str, Any]], waiting_for: dict[str, Any] | None) -> bool:
+    """ARC-DEV-5840: whether a dotnet run that waits only for a dotnet place (`waiting_for`, from blocker) starts in the short one:
+    it is known to be short, exactly the ordinary places are taken, no run known to be short is ahead of it, the owner does not
+    play and the memory allows it. With an ordinary place free it waits its turn for that one, so the short runs never keep a
+    wrapper from before this place, which counts every running dotnet run, waiting for more than the one that runs."""
+    if not mine.get("short") or waiting_for is None or waiting_for["kind"] != "dotnet":
+        return False
+    others = [ticket for ticket in live if ticket["seq"] != mine["seq"] and ticket["kind"] == "dotnet"]
+    now, order = time.time(), order_of(live)
+    running = [ticket for ticket in others if ticket.get("startedAt")]
+    if len(running) != DOTNET_SLOTS or any(in_short_place(ticket, now) for ticket in running):
+        return False
+    if any(ticket.get("short") and not ticket.get("startedAt") and order(ticket) < order(mine) for ticket in others):
+        return False
+    return not any(is_playing(ticket, now) for ticket in live) and short_dotnet.memory_allows()
+
+
+def _dotnet_kind(kind: str, command: Sequence[str]) -> dict[str, Any]:
+    """The ticket's fields of ARC-DEV-5840: the kind of a dotnet command and whether the history shows it to be short. An older
+    wrapper reads neither. Whatever goes wrong here leaves the run an ordinary one."""
+    if kind != "dotnet":
+        return {}
+    try:
+        found = short_dotnet.kind_of_command(command)
+        if found is None:
+            return {}
+        try:
+            lines = (folder() / "history.jsonl").read_text(errors="replace").splitlines()
+        except FileNotFoundError:
+            lines = []
+        return {"dotnetKind": found, **({"short": True} if short_dotnet.is_short(found, lines) else {})}
+    except Exception as error:  # noqa: BLE001 - a guess about the length must not stop the run
+        say(f"note: the length of this dotnet run is unknown: {error}")
+        return {}
 
 
 TASK_CODE = re.compile(r"ARC-[A-Z]+-[0-9]+")
@@ -1150,7 +1192,7 @@ def _describe(ticket: dict[str, Any]) -> str:
                 f"{playing_hint(ticket)})")
     lane = None if ticket.get("solo") else nature_of(ticket)
     code = task_code(ticket)
-    return (f"#{ticket['seq']} {kind_of(ticket)}{'/' + lane if lane else ''}{' second-step' if ticket.get('second') else ''} {Path(ticket.get('cwd', '?')).name}"
+    return (f"#{ticket['seq']} {kind_of(ticket)}{'/' + lane if lane else ''}{' second-step' if ticket.get('second') else ''}{' short-place' if ticket.get('shortPlace') else ''} {Path(ticket.get('cwd', '?')).name}"
             f"{' ' + code if code else ''} \"{ticket.get('label', '')}\"")
 
 
@@ -1188,6 +1230,7 @@ def _enqueue(kind: str, label: str, command: Sequence[str], priority: int, timeo
              pair: str | None = None) -> tuple[int, Path, dict[str, Any]]:
     """Publish a ticket (`pair`: see run). `published` (ARC-DEV-3762) is called at the moment the ticket becomes visible, with the stop
     signals blocked, so a signal comes either before it (nothing to give up) or after it (recorded by the caller)."""
+    dotnet_kind = _dotnet_kind(kind, command)
     with _QueueLock():
         base = _open_folder()
         counter = base / "counter"
@@ -1209,6 +1252,7 @@ def _enqueue(kind: str, label: str, command: Sequence[str], priority: int, timeo
                   "pidStart": _process_start(os.getpid()), "timeoutMinutes": timeout, "estimateSeconds": estimate,
                   "enqueuedAt": time.time(),
                   "startedAt": None, "childPid": None, "childStart": None}
+        ticket.update(dotnet_kind)
         if kind == SOLO:
             ticket["solo"] = True
         lane = lane_for(kind, estimate)
@@ -1302,6 +1346,9 @@ def _wait_turn(fd: int, ticket: dict[str, Any], sleep: Callable[[float], None], 
                 _write(fd, ticket)
                 live = [ticket if item["seq"] == ticket["seq"] else item for item in live]
             waiting_for = blocker(ticket, live)
+            if ticket["kind"] == "dotnet" and takes_short_place(ticket, live, waiting_for):
+                waiting_for = None
+                ticket["shortPlace"] = True
             # the guard holds the runs with a window or headless (GODOT_KINDS) behind running ones of those kinds only: a
             # `quick` run (an import, a self-test) never waits for a long viewer window because of the load
             limit = None
@@ -1784,6 +1831,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
                 entry["second"] = True
             entry.update({"lane": ticket.get("nature") or ticket.get("lane", kind), "peersStart": ticket.get("peers"),
                           "peersEnd": _peers_now(ticket["seq"]), "loadStart": ticket.get("loadStart"), "loadEnd": _load()})
+        entry.update({name: ticket[name] for name in ("dotnetKind", "shortPlace") if name in ticket})  # ARC-DEV-5840
         if guard is not None:
             entry["focusGuard"] = guard
         if memory is not None:
