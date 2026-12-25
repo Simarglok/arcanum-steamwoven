@@ -55,7 +55,7 @@ public sealed class QuestScenarioNpcThrowRealDataTests
         Console.WriteLine($"npc-throw judged={judged} decidedHit={decidedHit} launches={flights.NpcThrowLaunches.Count}");
     }
 
-    /// <summary>The wielders: free, living NPCs whose worn weapon is a seed item (no item the session added to the NPC, which the AI host does not throw) with no no-drop flag and no scripts.</summary>
+    /// <summary>The wielders: free, living NPCs whose worn weapon is a seed item (it has an object row, whose fields can be lent) with no no-drop flag and no scripts.</summary>
     internal static List<(string Entity, AreaObjectRecord Row, AreaCombatTarget Target, string Dagger)> Throwers(QuestWorld world)
     {
         var session = world.Session;
@@ -145,6 +145,16 @@ public sealed class QuestScenarioNpcThrowRealDataTests
                 }
                 else
                     Assert.IsTrue(obstructed || ProjectileRules.Distance(landing.Tile, launch.To) <= 6, $"throw {index}: a miss lands within its scatter of the hero's tile or where an obstruction stopped its flight (landed {landing.Tile.X},{landing.Tile.Y} aimed {launch.To.X},{launch.To.Y})");
+                // ARC-MAGIC-5723: the thrower takes its dagger up again, an item the session added to it now, wields it at its AI gate and throws it as before.
+                Assert.AreEqual(GameSessionDisposition.Changed, session.PickUpItemByNpc(session.Version, entity, dagger, _ => SessionInsertVerdict.Accepted).Disposition, $"throw {index}: the thrower took it up again");
+                var restock = new AreaRestockHost(session, world.Inventory, world.Barter, new QuestScenarioNpcEncumbranceRealDataTests.Offscreen());
+                var wields = new AreaEventWorld(() => world.Combat, () => null, restock: () => restock, itemScripts: () => world.Inventory.ItemScripts(session));
+                Assert.AreEqual(GameSessionFailure.None, session.RewieldNpc(session.Version, entity, true, wields).Failure);
+                Assert.AreEqual(dagger, host.ThrowableWeapon(entity), $"throw {index}: it wields it again");
+                Assert.IsTrue(host.ThrowItem(entity, dagger, start), $"throw {index}: {host.TraceOf(entity)?.Throw}");
+                Assert.IsFalse(session.QueryHolderItems(entity)!.Any(held => held.Entity == dagger), $"throw {index}: it left the list again");
+                for (var f = 0; f < 600 && world.ProjectilesInFlight > 0; f++) world.Frames(1);
+                Assert.AreEqual(1, session.QueryMapInventory(new(runtime))!.Ground.Count(ground => ground.Item.Entity == dagger), $"throw {index}: one dagger lies there");
                 Console.WriteLine($"npc-throw throw={index} shot={launch.Shot} hit={launch.Hit} from={launch.From.X},{launch.From.Y} to={launch.To.X},{launch.To.Y} strike={end.Strike} landed={landing.Tile.X},{landing.Tile.Y} lost={lost} frames={frames}");
                 return launch.Hit;
             }

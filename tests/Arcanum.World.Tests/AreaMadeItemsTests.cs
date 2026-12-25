@@ -84,16 +84,23 @@ public sealed class AreaMadeItemsTests
         Assert.AreEqual(Product, AreaMadeItems.Kind(session, created.Item!), "a created item reads its prototype");
 
         // The hero's kit parts were used up by the assembly: a hero that still holds its kit drops one.
-        var definition = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 0, 0, null, null, 385,
-            [new(new SessionItemKind(SessionItemType.Generic, 2120, 1, 2))]);
-        var load = new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, definition, 2352, 0, null, "synthetic");
-        using var kitHero = AreaTransitionCoordinator.CreateSession(ConversationSessionFixture.Clock, Guid.NewGuid(), Guid.NewGuid(),
-            AreaGridSession.Cell(AreaGridSession.Spawn), 1, load).Owner!;
+        using var kitHero = KitHero();
         var kit = kitHero.QueryHeroKit().First();
         var dropped = kitHero.DropHeroItem(kitHero.Version, kit.Entity, new SessionGridMoveItem(kit.Kind, false, []));
         Assert.AreEqual(GameSessionDisposition.Changed, dropped.Disposition, dropped.Failure.ToString());
         Assert.AreEqual(SessionPlacedSource.Kit, kitHero.QueryPlacedItems().Single().Source);
         Assert.IsNull(AreaMadeItems.Kind(kitHero, kit.Entity), "a placed kit item is no made item: the kit's reader answers for it");
+        Assert.AreEqual(kit.Kind, AreaMadeItems.ThrownKind(kitHero, kit.Entity), "ARC-MAGIC-5723: a throw of one without a row reads the kind it lies with");
         Assert.IsNull(AreaMadeItems.Kind(session, "made:99", "not an entity id"), "an invalid holder lists nothing");
+    }
+
+    // A hero that still holds its starting kit, one generic part.
+    internal static GameSessionOwner KitHero()
+    {
+        var definition = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 0, 0, null, null, 385,
+            [new(new SessionItemKind(SessionItemType.Generic, 2120, 1, 2))]);
+        var load = new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, definition, 2352, 0, null, "synthetic");
+        return AreaTransitionCoordinator.CreateSession(ConversationSessionFixture.Clock, Guid.NewGuid(), Guid.NewGuid(),
+            AreaGridSession.Cell(AreaGridSession.Spawn), 1, load).Owner!;
     }
 }

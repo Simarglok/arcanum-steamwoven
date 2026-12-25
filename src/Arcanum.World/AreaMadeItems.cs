@@ -36,6 +36,13 @@ public static class AreaMadeItems
         }
     }
 
+    /// <summary>
+    /// ARC-MAGIC-5723: the saved kind of an item in an NPC's throw that has no row on the shown map: an item the session made (<see cref="Kind"/>), or any other the session laid on the ground for the flight (a kit item or one from another map, handed to
+    /// the NPC). Null for an item the session lists nowhere there.
+    /// </summary>
+    public static SessionItemKind? ThrownKind(GameSessionOwner session, string entity, string? holder = null) => Kind(session, entity, holder)
+        ?? session.QueryPlacedItems().FirstOrDefault(item => item.Entity == entity)?.Kind;
+
     /// <summary>The prototype file number of <paramref name="entity"/> when it is an item the session made (<see cref="Kind"/>), else null.</summary>
     public static int? Prototype(GameSessionOwner session, string entity, string? holder = null) => Kind(session, entity, holder)?.Prototype;
 
