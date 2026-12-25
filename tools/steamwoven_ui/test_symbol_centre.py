@@ -151,6 +151,17 @@ class SymbolCentreTests(unittest.TestCase):
         self.assertFalse(row.passed)
         self.assertIn("rule itself", row.note)
 
+    def test_the_strips_four_signs_have_a_wider_limit_of_their_own(self):
+        from unittest import mock
+        from tools.steamwoven_ui import strip_details
+        from tools.steamwoven_ui import symbol_centre as s
+        self.layers()
+        for signs, off, stands in (({self.button.name: None}, 0.3, True), ({self.button.name: None}, 0.5, False), ({}, 0.3, False)):
+            with self.subTest(signs=signs, off=off), mock.patch.object(strip_details, "SIGNS", signs), mock.patch.object(s, "symbol_shift", lambda *_: (off, 0.0)), \
+                    mock.patch.object(s, "rule_layer", lambda frames, symbol: s.tab_render_check.read(self.root / "baked" / "x1" / f"{self.glyph}.png")):
+                row, = self.rows()
+                self.assertEqual(stands, "rule itself" not in row.note)
+
     def test_a_step_baked_off_its_place_fails(self):
         self.layers(step_shift=(0.1, 0.0))
         row, = self.rows()

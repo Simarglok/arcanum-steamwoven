@@ -2119,7 +2119,7 @@ python3 -B tools/steamwoven_ui/hardware_build.py art                       # fit
 ```
 
 Since ARC-UI-3189 `board.inttop` and the two iron ends come from [`top_strip_build.py`](#steamwoven-strip-seams-and-top-strip-board-arc-ui-3189) alone: the commands above pass them by and `fit.py` refuses them. The same holds since ARC-UI-5835 for the button slot, the infinity sign, the day window's frame, the hourglass and the rivet, made by [`top_strip_parts.py`](#steamwoven-top-strip-small-parts-arc-ui-5835) alone.
-Since ARC-UI-5836 the same holds for `board.intbotom`, the slot frame, the dial, the wires, both cylinders and both vials: they come from [`bottom_strip_build.py` and `column_kit.py`](#steamwoven-bottom-strip-board-and-columns-arc-ui-5836) alone.
+Since ARC-UI-5836 the same holds for `board.intbotom`, the slot frame, the dial, the lamps, the wires, both cylinders and both vials: they come from [`bottom_strip_build.py`, `column_kit.py` and `strip_details.py`](#steamwoven-bottom-strip-board-and-columns-arc-ui-5836) alone.
 
 Each part is generated once, on a sheet of details on a transparent ground (the original's muted dusty tone, brass trim, no added ornament, no synthetic stains), and is cut out by the original's own shape; a part that repeats is one master laid at several places, and
 the right vial and cylinder are mirrored in the build (`mirror_of`) and relit: each pixel is multiplied by the slow light (alpha-weighted luminance, box radius 10 px) of the left part over that of its mirror, limited to 0.65 to 1.5, so the light still falls from the top left while the form and the sharp detail stay the mirrored ones. Per-part flags tune a redraw to the original after the tone fit: `gain` (a luminance multiplier), `squeeze` (a nine-slice that thins a frame's border to the original's width) and `solid` with `darken_neutral` (an opaque dark body and a dark rim under a glass that the redraw made pale, as the hourglass). `placements.json` gives each place on the 6 px master grid (the part's canvas corner, up to ±3 px from the original's place); the runtime table `SteamwovenKitTable.Strips` lists the same places in the same draw order
@@ -2292,23 +2292,22 @@ picture): `cut` maps the layout onto the result by the bounding box of what is n
 a cut-out is centred on a transparent canvas within 15 %) and fits it; a result the generator refused for its aspect is read from its run folder and the record says so (`accepted`). A moon disc and a counter's picture are layers: scaled and placed by their content box on the original's (the moons by
 one scale, the left edge and the bottom of the whole disc, because the frame cuts the disc's top) and laid over the base master with `over`. A keyed cut-out that the standard halo gate refuses (a bumpy brass rim, a needle a few pixels wide, measured before the safety net) is fitted with the least of the recorded
 overrides `--halo-limits 8,20` or `16,40` (each is under the cap 20,45; the safety net recolours the band as always; the override is in the part's fit record under `limits.halo_override`). The rule parts: the rows (or columns) of one band are replaced by their per-column median and the profile is resampled by the fit tool's
-premultiplied Catmull-Rom; the four small detailed parts the owner wanted free of generated tone shift (`scrllslidem1`, `timepnts`, `mt_apt`, `amo_rol`, axis `smooth`) are the original's frame resampled and nothing else (their cells stay in the collages' layouts but are not used); the ten lit sections of the experience strip (axis `lit`, ARC-UI-5805) are clear layers over the strip's unlit unit `hardware.hud_rail`: its burning tube and red light by the original's own fall-off, nothing at the edges; `gauge.item_dam` is the last of its nine linear-ramp frames.
+premultiplied Catmull-Rom; the four small detailed parts the owner wanted free of generated tone shift (`scrllslidem1`, `timepnts`, `mt_apt`, `amo_rol`, axis `smooth`) are the original's frame resampled and nothing else (their cells stay in the collages' layouts but are not used); the ten lit sections of the experience strip (axis `lit`, ARC-UI-5805) are clear layers over the strip's unlit tubes (`strip_details.py`, in the canvas of `hardware.hud_dial`; `hardware.hud_rail` is empty since ARC-UI-5889): its burning tube and red light by the original's own fall-off, nothing at the edges; `gauge.item_dam` is the last of its nine linear-ramp frames.
 The halo override has a ceiling: `fit.py --halo-limits` takes finite values up to 20,45 and refuses more (the ceiling and the used pair are in `limits.halo_override` of every fit record that used it, 6 parts of this batch); the gate's final edge check is a safety net that recolours the band and always passes, so the ceiling is the real limit (#3073 tracks the gate itself). `kit_check.py` looks at the masters on disk and fails a master that has a visible pixel of the generation ground's colour (magenta): transparency is the alpha channel alone (`--no-masters` skips it); it also fails a socketed part that is off centre or has a fringe ([TRD SWI-VER-8 and 9](../ui/steamwoven-interface-trd.md#verification)). The two chain strips are the same picture. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_gauge_kit` (about 1 s; also in `tools/local_dev/run_tests.py`).
 
 
 ## Steamwoven round HUD buttons and the ball, batch B-BUTTONS slice 2 (ARC-UI-3202)
 
-The kit parts of the four round buttons of the bottom strip (Combat 470, Schematics 471, Skills 472, Spells 473) and the Fate Points / Sleep ball (art 137), the second slice of B-BUTTONS (same rules as [slice 1](#steamwoven-square-hud-buttons-batch-b-buttons-slice-1-arc-ui-2482)).
+The kit parts of the four round buttons of the bottom strip (Combat 470, Schematics 471, Skills 472, Spells 473; since ARC-UI-5889 made by `strip_details.py` alone, so `fit.py` refuses them and `round_kit.py gloss` and `build` pass them by) and the Fate Points / Sleep ball (art 137), the second slice of B-BUTTONS (same rules as [slice 1](#steamwoven-square-hud-buttons-batch-b-buttons-slice-1-arc-ui-2482)).
 Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick, no Godot and no `dotnet`, so no launch queue:
 
 ```sh
 python3 -B tools/steamwoven_ui/round_kit.py refs                       # references of the two plate prompts: the original face without its symbol (26 x), the ball (44 x), the brass-edge swatch, a round-button cut-out
 python3 -B tools/steamwoven_ui/prompt_library.py inbox B-BUTTONS       # the inbox (three items; the square one is skipped by the runner while its outbox file exists)
 python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS            # two items: plate-round-hud, plate-ball-hud (gpt-6.1-sol)
-for n in combat_button schematics_button skills_button spells_button; do python3 -B tools/steamwoven_ui/fit.py fit plate.$n --masters local/steamwoven-ui/work/B-BUTTONS/fitted --source local/steamwoven-ui/outbox/B-BUTTONS/plate-round-hud.png --provenance local/steamwoven-ui/outbox/B-BUTTONS/plate-round-hud.provenance.json; done
 python3 -B tools/steamwoven_ui/fit.py fit plate.lilgrnbut --masters local/steamwoven-ui/work/B-BUTTONS/fitted --source local/steamwoven-ui/outbox/B-BUTTONS/plate-ball-hud.png --provenance local/steamwoven-ui/outbox/B-BUTTONS/plate-ball-hud.provenance.json
 python3 -B tools/steamwoven_ui/round_kit.py gloss [--dry-run]                                        # the round plates centred (#4220), the original's gloss arc over the fitted plates -> masters/, noted in each fit record
-python3 -B tools/steamwoven_ui/round_kit.py build [--dry-run] [--only combat_button,...,lilgrnbut]   # glyphs, overlays, the empty ball glyphs -> masters/ and provenance/rule/
+python3 -B tools/steamwoven_ui/round_kit.py build [--dry-run] [--only char_common_skills,...,lilgrnbut]   # glyphs, overlays, the empty ball glyphs -> masters/ and provenance/rule/
 python3 -B tools/steamwoven_ui/round_kit.py sheet --out FILE [--zoom N] [--plate-dir DIR]          # the before / after composite (English labels)
 ```
 
@@ -2318,7 +2317,7 @@ Tests: `python3 -B -m unittest tools.steamwoven_ui.test_round_kit` (about 7 s, i
 
 ## Steamwoven dark-dome buttons, batch B-BUTTONS slice 3 (ARC-UI-3203)
 
-Arts 32, 283 and 284 have since moved to [`menu_backdrop.py`](#steamwoven-two-strip-menu-backgrounds-arc-ui-2934) (ARC-UI-2934): `gloss` and `build` of `disc_kit.py` leave them alone, and the commands below hold for the others.
+All these buttons have since moved to [`menu_backdrop.py`](#steamwoven-two-strip-menu-backgrounds-arc-ui-2934) (`buttons`; ARC-UI-2934, ARC-UI-5932): `gloss` and `build` of `disc_kit.py` write nothing for them; the module keeps the families and the vote of the empty plate.
 
 Part one of the third slice of B-BUTTONS (the rest of #3203 is split into issues by plate family): the character sheet's three skill-group buttons (arts 34, 35, 36), which stand on the round plate of [slice 2](#steamwoven-round-hud-buttons-and-the-ball-batch-b-buttons-slice-2-arc-ui-3202), and the crescent family, dark domes with a brass crescent at the lower right in frames that are not square (Cancel / Done 32 and 33 with their twins 202 and 203, Clear 201: 38 x 37 units, 138 x 132 px; Big Green Left / Right 283 and 284: 34 x 33 units, 120 x 120 px).
 Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick, no Godot and no `dotnet`, so no launch queue:
@@ -2332,8 +2331,6 @@ python3 -B tools/steamwoven_ui/disc_kit.py place                               #
 fit.py fit plate.cncl_big|done_big|cler_big  --source work/B-BUTTONS/plate-dome-hud-placed.png --provenance ...-placed.provenance.json     # as slice 2, through the relaxed-limit wrapper
 fit.py fit plate.big_grn_l|big_grn_r         --source work/B-BUTTONS/plate-dome-small-hud-placed.png --provenance ...-placed.provenance.json
 python3 -B tools/steamwoven_ui/round_kit.py gloss && python3 -B tools/steamwoven_ui/round_kit.py build --only char_common_skills,char_tech_skills,char_spells_skills
-python3 -B tools/steamwoven_ui/disc_kit.py gloss [--dry-run] [--ring FILE]      # the original's gloss arc and the brass crescent (the strip's ring, masters/hardware.hud_ring.png) over the five fitted domes -> masters/, noted in each fit record
-python3 -B tools/steamwoven_ui/disc_kit.py build [--dry-run] [--family crescent-big|crescent-small] [--only cncl_big,...]   # glyphs and overlays -> masters/ and provenance/rule/
 python3 -B tools/steamwoven_ui/disc_kit.py sheet --out FILE [--zoom N] [--family KEY] [--only NAME,...]                 # the before / after composite (English labels)
 ```
 
@@ -2794,6 +2791,7 @@ The second run uses the synthetic kit, because the installed one has no body for
 ```sh
 python3 -B tools/steamwoven_ui/menu_backdrop.py inputs --out <dir>                    # the cleaned arts, one pixel a unit
 python3 -B tools/steamwoven_ui/menu_backdrop.py build --out <dir> [--shown <dir>]     # the masters, and the same windows with the socket rings and the kit's lens ring laid on
+python3 -B tools/steamwoven_ui/menu_backdrop.py buttons --out <dir>                   # only the faces, signs and states of Cancel, Done, Clear and the two green arrows, and hardware.delete_ring
 python3 -B tools/steamwoven_ui/menu_backdrop.py self-test
 ```
 
@@ -2803,6 +2801,15 @@ Run with the private venv of `schematic.py`; the folders must lie below `local/s
 ## Steamwoven common brass (ARC-UI-2934)
 
 `tools/steamwoven_ui/brass.py` (private venv of `schematic.py`) holds the wear that every brass part of the kit shares (SWI-KIT-9): `worn(picture, cover, at=(x, y))` lays it over a part's own form and light, `cover` says where the brass is, `at` is the picture's corner on the window in px, so parts that meet share one surface. It keeps the mean colour of every place of about 22 px. Check: `python3 -B tools/steamwoven_ui/brass.py self-test`.
+
+## Steamwoven ring of the bottom strip's round buttons (ARC-UI-5881)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/hud_ring_build.py build --out <dir>                  # hardware.hud_ring from the original's art 184, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/hud_ring_build.py compare <picture> <x> <y> <scale>     # mean luma by sector and radius against the original; the ring's middle in px, px a unit
+```
+
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. Captures: the variant `toprounds` of the section below. Tests: `tools.steamwoven_ui.test_hud_ring_build`.
 
 ## Steamwoven round bar buttons on their rings (ARC-UI-5869)
 
@@ -2843,11 +2850,12 @@ It needs the census frames of arts 207 to 215, the owner's day picture in the im
 ## Steamwoven bottom strip board and columns (ARC-UI-5836)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/bottom_strip_build.py --out DIR     # the bottom strip's board, slot frame, dial, wires and brackets, about 25 s
+"$SCHEM_PY" -B tools/steamwoven_ui/bottom_strip_build.py --out DIR     # the bottom strip's board and slot frame, about 25 s
 "$SCHEM_PY" -B tools/steamwoven_ui/column_kit.py --out DIR             # the health and the fatigue column, about 5 s; reads the new board in DIR, so it runs second
+"$SCHEM_PY" -B tools/steamwoven_ui/strip_details.py build --out DIR   # ARC-UI-5889: the four round buttons with their signs, both brackets, the dial with the row of lamps, the lamp, the wires: 24 parts, about 20 s
 ```
 
-They write eight masters into DIR and never into the kit; `fit.py` refuses these parts and `board_build.py` and `hardware_build.py` pass them by. Inputs, all below `local/steamwoven-ui/`, all but the census frames pinned by hash: the census frames, the drawn wood of batch BD-F, the dial, the wires and the two brackets of before (`archive/ARC-UI-5836/master/`) and the Codex picture `outbox/ARC-UI-5836-columns/columns.png`. Look capture: the `bar` stage with `ARC_STEAMWOVEN_VARIANTS=experience`, `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` saves the whole play screen in the kit's and in the original's look at every size in one run (`ARC_STEAMWOVEN_KIT_LOOK` serves one size a run, with that size's step folder). Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_bottom_strip_build tools.steamwoven_ui.test_column_kit`.
+They write 28 masters into DIR and never into the kit; `fit.py` refuses these parts and `board_build.py` and `hardware_build.py` pass them by. Inputs, all below `local/steamwoven-ui/`, all but the census frames pinned by hash: the census frames, the drawn wood of batch BD-F and the Codex pictures `outbox/ARC-UI-5836-columns/columns.png` and `outbox/ARC-UI-5889-details/details.png` (`strip_details.py batch` writes that batch). The lit sections of the experience strip stand on the lamps' new places: `gauge_kit.py rule --only gauge.xp_pip1,...` (`RAIL_TUBES`). Look capture: the `bar` stage with `ARC_STEAMWOVEN_VARIANTS=experience`, `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` saves the whole play screen in the kit's and in the original's look at every size in one run (`ARC_STEAMWOVEN_KIT_LOOK` serves one size a run, with that size's step folder). Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_bottom_strip_build tools.steamwoven_ui.test_column_kit tools.steamwoven_ui.test_strip_details`.
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 

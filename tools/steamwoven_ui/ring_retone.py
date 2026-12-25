@@ -10,6 +10,8 @@ writes the mean luma by radius (0.1-unit bins, 18.6 to 27 units) of the four, as
 `make` changes a ring part (master, 3.6 px per unit, the opening's centre at `OPENING`): 1. the radius from the opening's edge outward (`R0` = 18.6 units) is scaled by `factor` (< 1 thins the band and shrinks the ring), 2. a gain per radius
 brings the part's own mean luma by radius (pixels of alpha 230 and more) to the target's, so the double level of a generated ring becomes the original's single contour while the angular lighting and the grain stay, 3. the inner
 `GAP` units are darkened by up to `gap-darken` (the dark line between the plate's rim and the brass). Alpha is warped with the colours, so the part's own soft shadow moves with it. Local files only; no art in git.
+
+ARC-UI-5881: `hardware.hud_ring` itself is now made by `hud_ring_build.py`; the measures and the re-toning here stay for the rings that were made from the old one.
 """
 from __future__ import annotations
 
