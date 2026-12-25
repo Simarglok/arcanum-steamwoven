@@ -26,7 +26,7 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-RENDER-041: a death the view sees recorded on the shown map leaves a pool of blood (0x42FED0 → 0x432D90, ledger BP1–BP7):
-    /// an NPC of the map's seed lies at the cell its body is drawn on (a companion's or an AI walker's cell, with no pixel offset; else its
+    /// a critter standing on the map (its own NPC, a companion carried here, a created one) lies at the cell its body is drawn on (a companion's or an AI walker's cell, with no pixel offset; else its recorded or
     /// map cell and offsets), the hero at its committed cell. The deaths recorded when the map and session were first seen leave none
     /// (they were before this view, or a save that predates pools). The NPC's flags come from its map data and the hero's are none; the session lays the
     /// flags it wrote on the critter (stoned, undead, elemental) over them when it leaves the pool (ARC-COMBAT-1928). As the original (0x42FED0 runs when the dying goal has played its
@@ -47,10 +47,8 @@ public partial class TerrainViewerApp
         var deaths = new List<(string Critter, long DeathMs, Func<(CellCoord Cell, int OffsetX, int OffsetY, BloodPoolFacts Facts)?> Where)>();
         if (session.QueryLife(SessionLifeTarget.Hero).View is { Record.DeathTimeMs: { } heroDeath })
             deaths.Add((SessionEventKinds.PlayerEntity, heroDeath, HeroPoolPlace));
-        if (_inventoryHost.Maps.FirstOrDefault(m => m.RuntimeMap == area.Snapshot.RuntimeMap) is { } map)
-            foreach (var holder in map.Seed.Holders)
-                if (holder.Kind == SessionHolderKind.Npc && session.QueryLifeRecord(holder.Entity) is { DeathTimeMs: { } death })
-                    deaths.Add((holder.Entity, death, () => NpcPoolPlace(map, holder.Entity)));
+        // ARC-RENDER-5824, ARC-WORLD-5877 (0x432D90 takes any critter): a companion carried here and a created critter leave one too; a death on another map is only noted.
+        foreach (var (critter, death) in session.QueryCritterDeaths()) deaths.Add((critter, death, () => NpcPoolPlace(critter)));
         var baseline = (area, session, CurrentAreaMap);
         if (!Equals(baseline, _bloodPoolDeathBaseline))
         {
@@ -63,6 +61,7 @@ public partial class TerrainViewerApp
         {
             if (_bloodPoolDeaths.Contains((critter, deathMs)) || DyingPending(CurrentAreaMap, critter, now)) continue;
             _bloodPoolDeaths.Add((critter, deathMs));
+            if (critter != SessionEventKinds.PlayerEntity && KnownObjects()?.StandsHere(critter) != true) continue;
             if (where() is not var (cell, offsetX, offsetY, facts))
             {
                 GD.Print($"ARC-RENDER-041 blood-pool critter={critter} not left: no cell");
@@ -84,16 +83,18 @@ public partial class TerrainViewerApp
         return (cell, _worldActor.Rest.X, _worldActor.Rest.Y, new BloodPoolFacts(0, 0, 0, TileBlocks(cell), _gameSettings.ViolenceFilter));
     }
 
-    // Where an NPC of the shown map lies and what its map data says (null when its row or fields do not read).
-    private protected (CellCoord Cell, int OffsetX, int OffsetY, BloodPoolFacts Facts)? NpcPoolPlace(AreaInventoryMap map, string entity)
+    // Where a critter of the shown map lies and what its data says (null when its row or fields do not read).
+    private protected (CellCoord Cell, int OffsetX, int OffsetY, BloodPoolFacts Facts)? NpcPoolPlace(string entity)
     {
-        if (!map.TryGetRow(entity, out var row) || row.WorldX is not { } x || row.WorldY is not { } y || _combatHost?.Fields(map.RuntimeMap, entity) is not { } fields) return null;
+        if (KnownObjects() is not { } known || known.Critter(entity) is not { WorldX: { } x, WorldY: { } y } row || _combatHost?.Fields(entity) is not { } fields) return null;
         var moved = AreaCompanionCommands()?.FirstOrDefault(c => c.Identity == row.Key) ?? AiMoverCommands().FirstOrDefault(c => c.Identity == row.Key);
-        var cell = moved is not null ? new CellCoord(moved.MapX, moved.MapY) : new CellCoord(checked((int)x), checked((int)y));
+        // The row of a companion carried here has the cell of its home map: the body lies where the session recorded it.
+        var recorded = moved is null ? known.Place(entity) : null;
+        var cell = moved is not null ? new CellCoord(moved.MapX, moved.MapY) : recorded?.Cell ?? new CellCoord(checked((int)x), checked((int)y));
         // ARC-RENDER-5144: an NPC only turned still has its map data's offset; one that walked has none.
         (int X, int Y) rest = _aiHost?.Movers.Of(entity) is { } mover && mover.Key == row.Key ? mover.Rest : _areaCompanions?.Companions.FirstOrDefault(c => c.Key == row.Key)?.Rest ?? (0, 0);
-        var offsetX = moved is null ? (int)(Number(row, OffsetXSlot) ?? 0) : rest.X;
-        var offsetY = moved is null ? (int)(Number(row, OffsetYSlot) ?? 0) : rest.Y;
+        var offsetX = moved is null ? recorded?.OffsetX ?? (int)(Number(row, OffsetXSlot) ?? 0) : rest.X;
+        var offsetY = moved is null ? recorded?.OffsetY ?? (int)(Number(row, OffsetYSlot) ?? 0) : rest.Y;
         return (cell, offsetX, offsetY, new BloodPoolFacts(fields.Critter?.Flags ?? 0, fields.Critter?.Flags2 ?? 0, fields.Object.SpellFlags, TileBlocks(cell), _gameSettings.ViolenceFilter));
     }
 

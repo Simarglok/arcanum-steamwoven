@@ -1142,10 +1142,10 @@ public sealed class AreaAiFollowerTests
     public void The_attack_orders_target_is_the_highlighted_objects_entity()
     {
         var scene = Open();
-        Assert.AreEqual(SessionCombatant.Critter(scene.Enemy), AreaCompanionOrders.Target(scene.Combat, 1, Key(0)));
-        Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, 1, null), "nothing highlighted: no target (FO3)");
-        Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, 1, Key(7)), "an object without a session entity");
-        Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, 2, Key(0)), "another map's");
+        Assert.AreEqual(SessionCombatant.Critter(scene.Enemy), AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, Key(0)));
+        Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, null), "nothing highlighted: no target (FO3)");
+        Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, Key(7)), "an object without a session entity");
+        Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, scene.Session, 2, Key(0)), "another map's");
     }
 
     [TestMethod]
@@ -1153,7 +1153,7 @@ public sealed class AreaAiFollowerTests
     {
         var scene = Open();
         var (session, host, walks, enemy, companion) = scene;
-        var outcome = Order(scene, CompanionOrderType.Attack, AreaCompanionOrders.Target(scene.Combat, 1, Key(0))).Outcomes.Single();
+        var outcome = Order(scene, CompanionOrderType.Attack, AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, Key(0))).Outcomes.Single();
         Assert.AreEqual((CompanionOrderEffect.AttackLocked, true), (outcome.Effect, outcome.Locked), $"{outcome.Effect} {outcome.Failure}");
         var danger = session.QueryDanger(companion);
         Assert.AreEqual((DangerState.CombatFocus, SessionCombatant.Critter(enemy)), (danger.State, danger.Focus), "the ordered attack event's lock (FO3)");

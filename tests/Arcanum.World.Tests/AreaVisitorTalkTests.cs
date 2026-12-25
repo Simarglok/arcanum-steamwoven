@@ -241,7 +241,7 @@ public sealed class AreaVisitorTalkTests
     {
         var template = Template();
         using var session = ConversationSessionFixture.Create(Visited.RuntimeMap);
-        var facing = Arcanum.Simulation.Movement.NeighborDirection.XPlus;
+        var facing = template.MapFacing;
         // Away on another map: the stored cell is kept on the home map, the placement on the visited one.
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null, AreaCompanionGroup.Arrive(template, Home, Visited, new(10, 20), facing)).Disposition);
         Assert.AreEqual(template.HomeWorld, AreaCompanionPlacement.HomeCell(session, Home, template.Entity));
@@ -258,13 +258,13 @@ public sealed class AreaVisitorTalkTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null, AreaCompanionGroup.Arrive(template, Visited, Home, new(10, 20), facing)).Disposition);
         Assert.IsNull(session.QueryMapChange(Home, AreaCompanionPlacement.MapKey(template.Entity)));
         Assert.AreEqual(template.HomeWorld, AreaCompanionPlacement.HomeCell(session, Home, template.Entity));
-        // On its stored cell facing the default: both are cleared, as the placement always was.
+        // On its stored cell in its map facing: both are cleared, as the placement always was.
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null, AreaCompanionPlacement.Edits(template, Home, template.HomeWorld, facing)).Disposition);
         Assert.IsNull(session.QueryMapChange(Home, AreaCompanionPlacement.Key(template.Entity)));
         Assert.IsNull(AreaCompanionPlacement.HomeCell(session, Home, template.Entity));
         // On its stored cell facing another way the placement is recorded, so the stored cell is too.
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null,
-            AreaCompanionPlacement.Edits(template, Home, template.HomeWorld, Arcanum.Simulation.Movement.NeighborDirection.YPlus)).Disposition);
+            AreaCompanionPlacement.Edits(template, Home, template.HomeWorld, (Arcanum.Simulation.Movement.NeighborDirection)(((int)facing + 4) % 8))).Disposition);
         Assert.AreEqual(template.HomeWorld, AreaCompanionPlacement.HomeCell(session, Home, template.Entity));
     }
 

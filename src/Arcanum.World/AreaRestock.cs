@@ -172,7 +172,8 @@ public sealed class AreaRestockHost
         var inventoryMap = found.Map;
         SessionWearableItem? Item(SessionInventoryItem item)
         {
-            if (inventoryMap.TryGetRow(item.Entity, out var row))
+            // ARC-WORLD-5877: an item of another map than the NPC's own (one a companion picked up where it was carried to) is read from its own row too.
+            if ((inventoryMap.TryGetRow(item.Entity, out var own) ? own : _inventory.KnownRow(item.Entity)) is { } row)
                 return _rowFields.GetValue(row, static data => CombatFieldReader.Read(data)).Fields is { } fields ? SessionEquipmentFacts.Wearable(item.Facts.Kind, fields) : null;
             return _data?.Prototype(item.Facts.Kind.Prototype) is { } prototype ? SessionEquipmentFacts.Wearable(item.Facts.Kind, prototype) : null;
         }

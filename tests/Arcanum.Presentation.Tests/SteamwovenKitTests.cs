@@ -211,7 +211,7 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(buttons[k], spec[rings[k]].Button, "ring " + k + " is anchored to its button");
             var draw = composed.Layers[rings[k]].Rect;
             var (openX, openY) = (draw.X + SteamwovenKitComposer.RingOpeningX / 198 * draw.Width, draw.Y + SteamwovenKitComposer.RingOpeningY / 192 * draw.Height);
-            var (centreX, centreY) = (Math.Floor(rect.X + buttons[k].X * unit + 0.5) + 39 * unit / 2, Math.Floor(rect.Y + buttons[k].Y * unit + 0.5) + 39 * unit / 2);
+            var (centreX, centreY) = (rect.X + buttons[k].X * unit + 39 * unit / 2, rect.Y + buttons[k].Y * unit + 39 * unit / 2);
             Assert.IsTrue(Math.Abs(openX - centreX) <= 0.5 + 1e-6 && Math.Abs(openY - centreY) <= 0.5 + 1e-6, $"ring {k} at {width}x{height}: ({openX - centreX:F2}, {openY - centreY:F2}) px off its button");
         }
     }
@@ -244,10 +244,12 @@ public sealed class SteamwovenKitTests
         }
     }
 
-    /// <summary>ARC-UI-4390: the two rings of the top strip (Fate Points 157, 9 and Sleep 605, 9, art 137, 23 units) stand on the dark disc of their buttons to half a device pixel on each axis.</summary>
+    /// <summary>ARC-UI-4390: the two rings of the top strip (Fate Points 157, 9 and Sleep 605, 9, art 137, 23 units) stand at the original's place to half a device pixel on each axis. ARC-UI-5869: they are square rasters (a round master stays round) and the
+    /// button's face stands on the drawn ring exactly, at the ring's scale.</summary>
     [TestMethod]
     [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
     [DataRow(1920, 1080, SteamwovenStep.Half)]
+    [DataRow(1024, 768, SteamwovenStep.Third)]
     [DataRow(1366, 768, SteamwovenStep.Half)]
     public void TopStripRingsStandOnTheirButtons(int width, int height, SteamwovenStep step)
     {
@@ -264,8 +266,33 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(buttons[k], spec[rings[k]].Button, "ring " + k + " is anchored to its button");
             var draw = composed.Layers[rings[k]].Rect;
             var (openX, openY) = (draw.X + SteamwovenKitComposer.TopRingOpeningX / 108 * draw.Width, draw.Y + SteamwovenKitComposer.TopRingOpeningY / 108 * draw.Height);
-            var (centreX, centreY) = (Math.Floor(rect.X + buttons[k].X * unit + 0.5) + (SteamwovenKitComposer.TopRingButtonUnits / 2 + SteamwovenKitComposer.TopRingDiscShiftX) * unit, Math.Floor(rect.Y + buttons[k].Y * unit + 0.5) + (SteamwovenKitComposer.TopRingButtonUnits / 2 + SteamwovenKitComposer.TopRingDiscShiftY) * unit);   // the dark disc of the plate, not its alpha circle
+            var (centreX, centreY) = (rect.X + buttons[k].X * unit + (SteamwovenKitComposer.TopRingButtonUnits / 2 + SteamwovenKitComposer.TopRingDiscShiftX) * unit, rect.Y + buttons[k].Y * unit + (SteamwovenKitComposer.TopRingButtonUnits / 2 + SteamwovenKitComposer.TopRingDiscShiftY) * unit);   // the dark disc of the plate, not its alpha circle
             Assert.IsTrue(Math.Abs(openX - centreX) <= 0.5 + 1e-6 && Math.Abs(openY - centreY) <= 0.5 + 1e-6, $"ring {k} at {width}x{height}: ({openX - centreX:F2}, {openY - centreY:F2}) px off its button");
+            Assert.AreEqual(draw.Width, draw.Height, $"ring {k} at {width}x{height} is round");
+            var face = SteamwovenKitComposer.RingedFace(composed, k == 0 ? AreaBarButton.FatePoints : AreaBarButton.Sleep)!.Value;
+            Assert.AreEqual(openX, face.X + face.Side / 2, 1e-9, $"ring {k} at {width}x{height}: the face across");
+            Assert.AreEqual(openY, face.Y + face.Side / 2, 1e-9, $"ring {k} at {width}x{height}: the face down");
+            Assert.AreEqual(draw.Width * 84 / 108.0, face.Side, 1e-9, $"ring {k} at {width}x{height}: one scale");
+        }
+        Assert.IsNull(SteamwovenKitComposer.RingedFace(composed, AreaBarButton.Character), "a square button has no ring");
+        Assert.IsNull(SteamwovenKitComposer.RingedFace(null, AreaBarButton.Sleep), "no kit strip, no ring");
+    }
+
+    /// <summary>ARC-UI-5869: every ring the bars anchor to a button keeps its master's proportions at every size (the edges rounded one by one made 38 x 39 px of a round ring).</summary>
+    [TestMethod]
+    [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
+    [DataRow(1920, 1080, SteamwovenStep.Half)]
+    [DataRow(1366, 768, SteamwovenStep.Half)]
+    [DataRow(1024, 768, SteamwovenStep.Third)]
+    public void AnchoredRingsHaveOneSize(int width, int height, SteamwovenStep step)
+    {
+        var plan = Plan(width, height);
+        foreach (var strip in new[] { AreaBarStrip.Top, AreaBarStrip.Bottom })
+        {
+            var layers = SteamwovenKitTable.Strips[strip].Layers;
+            var drawn = SteamwovenKitComposer.Strip(plan, Full(step), strip).Value!.Layers;
+            foreach (var group in Enumerable.Range(0, layers.Count).Where(i => layers[i].Button is not null).GroupBy(i => layers[i].Part))
+                Assert.AreEqual(1, group.Select(i => (drawn[i].Rect.Width, drawn[i].Rect.Height)).Distinct().Count(), $"{group.Key} at {width}x{height}");
         }
     }
 

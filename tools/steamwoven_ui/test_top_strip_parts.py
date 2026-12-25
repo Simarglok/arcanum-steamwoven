@@ -105,24 +105,27 @@ class HardwareTests(unittest.TestCase):
         self.assertLess(y, 14)
         self.assertGreater(light[y, x], 180)
 
-    def test_the_hourglass_loses_its_ground_and_its_outline_and_keeps_its_place(self) -> None:
-        picture = np.full((1200, 800, 3), (255.0, 0.0, 255.0))
-        picture[80:1120, 120:680] = 0                                            # the painter's black outline
-        picture[96:1104, 136:664] = (110, 105, 100)
+    def test_the_hourglass_is_round_without_a_dark_line_at_its_place(self) -> None:
+        picture = np.zeros((152, 112, 3))                                        # the drawing's dark surround
+        yy, xx = (np.mgrid[0:152, 0:112] + 0.5) / 4
+        rows, half = np.array(tp.GLASS_HALF).T
+        picture[np.abs(xx + tp.GLASS_FROM - tp.GLASS_MIDDLE) < np.interp(yy, rows, half) - 0.4] = (90, 90, 90)
         strip = np.zeros((41, 800, 4))
-        strip[..., :3] = (110, 105, 100)
+        strip[..., :3] = (120, 85, 50)
         out = tp.hourglass(strip, picture)
         solid = out[..., 3] > 250
-        columns, rows = np.flatnonzero(solid.any(0)), np.flatnonzero(solid.any(1))
+        columns, down = np.flatnonzero(solid.any(0)), np.flatnonzero(solid.any(1))
         x, y = tp.AT["hud_top_hourglass"][:2]
-        for cells, at, ends in ((columns, x, tp.GLASS_BOX[::2]), (rows, y, tp.GLASS_BOX[1::2])):
+        for cells, at, ends in ((columns, x, tp.GLASS_BOX[::2]), (down, y, tp.GLASS_BOX[1::2])):
             self.assertAlmostEqual((cells[0] + cells[-1] + 1) / 2 + at, sum(ends) / 2 * tp.K, delta=1.0)
         light = out[..., :3] @ tp.LUMA
-        side = np.flatnonzero(solid[66])[0]
-        self.assertGreater(light[66, side], 80)                                  # the glass ends in its own tone, not in a black line
-        self.assertGreater(light[rows[0] + 1, 39], light[rows[0] + 7, 39])       # a cap is light above
-        middle = out[40:90, 20:58, :3]
-        self.assertLess((np.minimum(middle[..., 0], middle[..., 2]) - middle[..., 1]).max(), 8)      # nothing of the magenta
+        for units in (10, 27):                                                   # both bulbs end in the glass's own light rim
+            row = round(units * tp.K)
+            self.assertGreater(light[row, np.flatnonzero(solid[row])[0]], 60)
+        width = lambda units: solid[round(units * tp.K)].sum()
+        self.assertGreater(width(9.5), width(13.5))                              # round: widest in the middle of a bulb
+        self.assertGreater(width(13.5), 2 * width(19))
+        self.assertGreater(light[down[0] + 1, 39], light[down[0] + 7, 39])       # a cap is light above
 
 
 class CommandTests(unittest.TestCase):

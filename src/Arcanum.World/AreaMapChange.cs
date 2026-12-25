@@ -73,7 +73,10 @@ public static class AreaMapChange
     {
         var map = live.Inventory?.Maps.FirstOrDefault(m => m.RuntimeMap == live.CurrentMap);
         return AreaLedMapNpcs.Bodyless(session, new(live.CurrentMap), travelling, entity => GroupHolds(live, entity),
-            entity => map is not null && map.TryGetRow(entity, out var row) && row.Type == 16 && row.WorldX is { } x && row.WorldY is { } y ? new CellCoord(checked((int)x), checked((int)y)) : null, unresolved);
+            entity => map is not null && map.TryGetRow(entity, out var row) && row.Type == 16 && row.WorldX is { } x && row.WorldY is { } y ? new CellCoord(checked((int)x), checked((int)y)) : null,
+            // ARC-RENDER-5735: the AI host's one answer; without the host its recorded place, else its map data.
+            entity => live.Ai?.FacingOf(entity) ?? (session.QueryNpcPlace(entity) is { } place && place.Map.RuntimeMap == live.CurrentMap ? place.Facing
+                : map is not null && map.TryGetRow(entity, out var row) ? new AreaAiNpc(entity, row, default).MapFacing : null), unresolved);
     }
 
     private static bool BodylessTravels(IMapChangeLive live, GameSessionOwner session, string follower)
@@ -115,7 +118,7 @@ public static class AreaMapChange
 
     // ARC-WORLD-2161: the followers the shown group held no body for stand on the arrival by placement edits (the move list carries them whole).
     private static IEnumerable<MapChangeEdit> BodylessArrivals(AreaMapChangeCarry carry, SessionMapId here, CellCoord cell) =>
-        carry.Fallback || carry.Bodyless is not { } bodyless ? [] : bodyless.SelectMany(f => AreaCompanionGroup.Arrive(f, new(carry.FromMap), here, cell, NeighborDirection.XPlus));
+        carry.Fallback || carry.Bodyless is not { } bodyless ? [] : bodyless.SelectMany(f => AreaCompanionGroup.Arrive(f, new(carry.FromMap), here, cell));
 
     /// <summary>
     /// The map published for a change of place resumes it: the travellers are written here when this is its destination (a published map that is not
@@ -301,7 +304,7 @@ public static class AreaMapChange
             Travelled = moveList.Travelling;
             // ARC-WORLD-037: the companions that follow the PC are moved to the arrival with it.
             var companions = LeavingCompanions(live, moveList).SelectMany(c => AreaCompanionGroup.Arrive(c.Template, destination, destination, request.Destination, c.Facing))
-                .Concat(BodylessFollowers(live, moveList).SelectMany(f => AreaCompanionGroup.Arrive(f, destination, destination, request.Destination, NeighborDirection.XPlus)));
+                .Concat(BodylessFollowers(live, moveList).SelectMany(f => AreaCompanionGroup.Arrive(f, destination, destination, request.Destination)));
             return new(request.Destination, facing, companions.ToArray());
         }
 

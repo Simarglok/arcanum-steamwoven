@@ -13,7 +13,7 @@ hourglass, the rivet, the day window's frame.
   `hardware.hud_plate_left` at their exact places; the shared layer `hardware.hud_top_slot`, which the viewer lays up to one unit off, is left empty;
 - counter and day window: the same lines; the infinity sign is a light wire with its shadow; the stud at the day window's corner is in its frame's part;
 - rivet: a dome lit from the upper left, the mean of the original's four;
-- hourglass: one Codex picture (batch ARC-UI-5835-hourglass) brought to the original's outline and tones;
+- hourglass: the round glass and the sand of the old HD pack's drawing (owner 2026-12-25) at the original's place and tones, brass caps and a short shadow by rule;
 
 Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes.
 """
@@ -28,6 +28,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
+from scipy.interpolate import PchipInterpolator
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -40,16 +41,18 @@ GRAIN = 0.035                                         # the plate's grain, share
 SLOTS = ((3, 1), (40, 1), (77, 1), (114, 1))          # units: the outer corner of each window button's frame
 SLOT_SIZE = (36, 36)
 BED = (4, 3, 3)                                       # the black between the frames (top_strip_build.BUTTONS_DARK)
-GLASS_ROWS, GLASS_SHIFT = (0.163, 0.835), 0.011          # shares of the Codex picture's height: the rows between the bars, their move to the right
 COUNTER = (189, 16, 26, 15)                           # units: the outer box of the counter's frame
 DAY = (646, 3, 132, 33)                               # units: the outer box of the day window's frame, two units thick
 INFINITY = (202.0, 8.3, 13.6, 2.85)                  # units: middle, half width, half height of the wire's middle line
 AT = {"hud_top_infinity": (672, 12, 108, 108), "hud_top_clock": (2322, 6, 486, 132), "hud_top_hourglass": (2076, 0, 78, 132)}   # master px: SteamwovenKitTable.Strips
 RIVET = 30
-HOURGLASS = "outbox/ARC-UI-5835-hourglass/hourglass.png"
-GLASS_SHA = "a9eb9b0299a27262a8b60190a403ab024fe3c37891545345a7b18a5863897257"
+HOURGLASS = "archive/ARC-UI-5835/master/hourglass-pack-source.png"       # the old HD pack's art 185, units 574 to 602 by 0 to 38, 4 px a unit: kept, the rule never reads the pack itself
+GLASS_SHA = "040563f28fd99de89cf4f03355deff164f4b180c026a256e18c7309bd537fd76"
+GLASS_FROM = 574.0                                       # units: the left edge of that cut
 GLASS_BOX = (579.0, 3.0, 597.0, 35.0)                   # units: the original's hourglass from the edges of its caps, without the shadow round it
 CAPS = ((3.0, 6.0), (32.0, 35.0))                        # units: the rows of its two caps
+GLASS_MIDDLE = 588.55
+GLASS_HALF = ((5.5, 6.45), (7.5, 6.9), (9.5, 7.1), (11.5, 6.95), (13.2, 6.35), (14.8, 5.2), (16.4, 3.5), (17.8, 2.35), (19.0, 2.0), (20.2, 2.4), (21.6, 3.75), (23.2, 5.4), (24.9, 6.5), (26.8, 7.05), (28.8, 7.1), (30.6, 6.85), (32.5, 6.45))     # row, half width of the round glass
 OCHRE = ((142, 92, 33), (118, 84, 47))                   # the original's sand: running, lying
 
 
@@ -385,67 +388,48 @@ def rivet() -> np.ndarray:
 
 
 def hourglass(strip: np.ndarray, picture: np.ndarray) -> np.ndarray:
-    """The painted glass and sand cut from the magenta ground and from the painter's black outline, at the original's place and tones, between two brass caps by rule; a short shadow sets it on the iron."""
-    # The original's glass stands a little to the right between its bars.
-    top, bottom, step = (round(picture.shape[0] * v) for v in (*GLASS_ROWS, GLASS_SHIFT))
-    picture = picture.copy()
-    picture[top:bottom] = np.roll(picture[top:bottom], step, axis=1)
-    ground = np.clip((np.minimum(picture[..., 0], picture[..., 2]) - picture[..., 1] - 60) / 120, 0, 1)
-    solid = ground < 0.5
-    line = ndi.gaussian_filter(picture @ LUMA, 1.5) < 30                                             # the painter's outline: black and next to the ground
-    solid &= ~(line & (ndi.distance_transform_edt(solid) < picture.shape[0] * 0.018))
-    solid = ndi.binary_opening(solid, iterations=4)
-    rows, columns = np.flatnonzero(solid.mean(1) > 0.05), np.flatnonzero(solid.mean(0) > 0.05)
-    box = (float(columns[0]), float(rows[0]), float(columns[-1] + 1), float(rows[-1] + 1))
-    solid = ndi.binary_erosion(solid, iterations=3)
+    """The round glass with its sand and its glints from the kept drawing, without the dark line round it, between two brass caps by rule; a short shadow sets it on the iron."""
     x, y, w, h = AT["hud_top_hourglass"]
-    x0, y0, x1, y1 = (GLASS_BOX[0] * K - x, GLASS_BOX[1] * K - y, GLASS_BOX[2] * K - x, GLASS_BOX[3] * K - y)
-    sx, sy = (box[2] - box[0]) / (x1 - x0), (box[3] - box[1]) / (y1 - y0)
-    source = (box[0] - x0 * sx, box[1] - y0 * sy, box[0] + (w - x0) * sx, box[1] + (h - y0) * sy)
-    pad = 400
-    source = tuple(v + pad for v in source)
-    cover = np.pad(solid.astype(float), pad)
-    colour = np.pad(picture * solid[..., None], ((pad, pad), (pad, pad), (0, 0)))
-
-    def fitted(plane: np.ndarray) -> np.ndarray:
-        planes = plane[..., None] if plane.ndim == 2 else plane
-        return np.dstack([np.asarray(Image.fromarray(planes[..., c].astype(np.float32), "F").resize((w, h), Image.BOX, box=source), float) for c in range(planes.shape[2])])
-
-    alpha = fitted(cover)[..., 0]
-    out = fitted(colour) / np.maximum(alpha, 1e-6)[..., None]
-    units = np.mgrid[0:h, 0:w] + 0.5
-    uy, ux = (units[0] + y) / K, (units[1] + x) / K
-    grid = (np.floor(uy).astype(int), np.floor(ux).astype(int))
-    bars = np.clip((6.3 - uy) * 2, 0, 1) + np.clip((uy - 31.7) * 2, 0, 1)
-    glow = np.clip((out.max(-1) - out.min(-1) - 60) / 60, 0, 1) * (1 - bars)
-    running = np.clip((25.0 - uy) / 1.5, 0, 1)[..., None]
+    big = (h * SS, w * SS)
+    yy, xx = (np.mgrid[0:big[0], 0:big[1]] + 0.5) / (K * SS)
+    yy, xx = yy + y / K, xx + x / K
+    rows, half = np.array(GLASS_HALF).T
+    half = PchipInterpolator(rows, half, extrapolate=False)(np.clip(yy[:, 0], rows[0], rows[-1]))[:, None]
+    side = (xx - GLASS_MIDDLE) / half                                                 # -1 at the left edge of the glass, 1 at the right one
+    slope = np.gradient(half[:, 0], yy[:, 0])[:, None]
+    depth = (half - np.abs(xx - GLASS_MIDDLE)) / np.sqrt(1 + slope ** 2)              # units from the edge of the glass inwards
+    inside = np.clip(depth * K * SS / 2 + 0.5, 0, 1) * ((yy > CAPS[0][1] - 0.2) & (yy < CAPS[1][0] + 0.2))
+    scale = picture.shape[0] / 38
+    # The drawing is read a little further in at the edge, so its dark surround stays out.
+    reach = GLASS_MIDDLE + side * np.maximum(half - 0.55 * np.clip(np.abs(side) * 2 - 1, 0, 1), 0.2)
+    at = (np.clip(yy, 6.3, 31.0) * scale - 0.5, (reach - GLASS_FROM) * scale - 0.5)
+    drawn = np.dstack([ndi.map_coordinates(picture[..., c], at, order=1, mode="nearest") for c in range(3)])
+    light = (drawn @ LUMA)[..., None]
+    sand = np.clip((drawn.max(-1) - drawn.min(-1) - 22) / 22, 0, 1)[..., None]
+    heap = np.clip((yy - 23.6 - 0.62 * np.abs(xx - GLASS_MIDDLE)) * 2, 0, 1) * np.clip((30.8 - yy) * 4, 0, 1)
+    sand = np.maximum(sand, 0.72 * heap[..., None] * np.clip((170 - light) / 60, 0, 1))              # the heap goes on behind the glints
+    running = np.clip((23.5 - yy) / 1.5, 0, 1)[..., None]
     ochre = np.array(OCHRE[0]) * running + np.array(OCHRE[1]) * (1 - running)
-    sand = (out @ LUMA)[..., None] * ochre / (ochre @ LUMA)[..., None]                                # the painter's sand is more orange than the original's
-    out = out * (1 - glow[..., None]) + sand * glow[..., None]
-    for gain in (0.45 * (1 - bars),):                          # the glass takes half of the original's tones: its thin parts lie beside other pixels
-        weight, total = np.zeros(strip.shape[:2]), np.zeros((*strip.shape[:2], 3))
-        np.add.at(weight, grid, alpha)
-        np.add.at(total, grid, out * alpha[..., None])
-        known = weight > K * K * 0.95
-        miss = np.where(known[..., None], strip[..., :3] - total / np.maximum(weight, 1e-6)[..., None], 0)
-        near = ndi.gaussian_filter(known.astype(float), 1.1)
-        slow = np.dstack([ndi.gaussian_filter(miss[..., c], 1.1) for c in range(3)]) / np.maximum(near, 0.05)[..., None]
-        out = np.clip(out + gain[..., None] * np.dstack([ndi.map_coordinates(slow[..., c], (uy - 0.5, ux - 0.5), order=1) for c in range(3)]), 0, 255)
-    # The empty glass is clear: the iron shows through it; its lights, the sand, the outline and the bars stay solid.
-    light, hue = out @ LUMA, out.max(-1) - out.min(-1)
-    within = ndi.gaussian_filter(ndi.binary_erosion(alpha > 0.99, iterations=round(1.1 * K)).astype(float), 0.8)
-    within *= np.clip((uy - 6.3) * K, 0, 1) * np.clip((31.5 - uy) * K, 0, 1)
-    empty = within * np.clip((74 - light) / 30, 0, 1) * np.clip((34 - hue) / 16, 0, 1)
-    alpha = alpha * (1 - 0.7 * ndi.gaussian_filter(empty, 0.7))
-    glass = np.dstack((np.where(alpha[..., None] > 0, out, 0), alpha * 255 * (1 - np.clip((CAPS[0][1] - uy) * K, 0, 1)) * (1 - np.clip((uy - CAPS[1][0]) * K, 0, 1))))
+    sandy = light * ochre / (ochre @ LUMA)[..., None] * 0.94
+    # A body of glass: a little grey and milky towards the sides, thickest at the rim and in the neck, lighter on the side of the light.
+    round_ = np.clip(1 - depth / 1.5, 0, 1) ** 1.6
+    rim = np.exp(-((depth - 0.22) / 0.20) ** 2)
+    neck = np.exp(-((yy - 19.0) / 1.6) ** 2)
+    uneven = 1 + 0.45 * ndi.gaussian_filter(grain(big, 57, (1.6 * SS, 1.0 * SS)), SS)
+    lit = np.where(side < 0, 1.0, 0.62)
+    milk = ((30 * round_ + 14 * neck + 8) * lit + 24 * rim * lit * uneven)[..., None] * np.array((1.0, 0.99, 1.0))
+    glass = light * np.array((0.995, 0.99, 1.01)) * 1.02 + milk * (1 - light / 255)
+    colour = glass * (1 - sand) + (sandy + milk * 0.35) * sand
+    colour *= 1 - 0.5 * np.clip(1 - np.abs(yy - 6.0) / 0.8, 0, 1)[..., None]                       # the upper cap's shadow on the glass
+    clear = np.clip(1 - round_ * 1.2, 0, 1) * (1 - sand[..., 0]) * np.clip((95 - light[..., 0]) / 50, 0, 1)
+    body = np.dstack((np.clip(colour, 0, 255), 255 * inside * (1 - 0.22 * clear)))
+    body = finish(body, 58, 0.012)
     caps = glass_caps(strip)
     cast = np.zeros_like(caps)
     cast[..., :3] = (8, 6, 7)
-    body = np.maximum(ndi.shift(fitted(cover)[..., 0] * (1 - np.clip(bars, 0, 1)), (0.35 * K, 0.75 * K), order=1) * 0.95, ndi.shift(caps[..., 3] / 255, (0.60 * K, 0.45 * K), order=1))
-    cast[..., 3] = np.clip(ndi.gaussian_filter(body, 0.33 * K), 0, 1) * 215
-    under = np.zeros_like(caps)                                                                       # the upper cap's own shadow on the glass
-    under[..., :3], under[..., 3] = (8, 6, 7), glass[..., 3] * np.clip(1 - np.abs(uy - 6.2) / 0.9, 0, 1) * 0.65
-    return lay(lay(cast, lay(glass, np.zeros_like(caps))), lay(under, caps))
+    thrown = np.maximum(ndi.shift(boxed(inside), (0.35 * K, 0.70 * K), order=1) * 0.9, ndi.shift(caps[..., 3] / 255, (0.60 * K, 0.45 * K), order=1))
+    cast[..., 3] = np.clip(ndi.gaussian_filter(thrown, 0.33 * K), 0, 1) * 215
+    return lay(cast, lay(body, caps))
 
 
 def glass_caps(strip: np.ndarray) -> np.ndarray:

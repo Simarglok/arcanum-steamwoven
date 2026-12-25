@@ -76,7 +76,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-WORLD-117: an object of the shown map as the attack order's target, or null.</summary>
     private protected SessionCombatant? OrderTarget(Arcanum.Data.Area.AreaObjectKey? key) =>
-        _combatHost is { } combat ? AreaCompanionOrders.Target(combat, CurrentAreaMap, key) : null;
+        _combatHost is { } combat && _areaSession is { } session ? AreaCompanionOrders.Target(combat, session, CurrentAreaMap, key) : null;
 
     /// <summary>Sends an order (its followers' facts are gathered here) and shows its outcomes. ARC-WORLD-117: through the shown map's
     /// AI host when it runs (the followers' combat facts, the attack event's world, each follower's AI pass).</summary>

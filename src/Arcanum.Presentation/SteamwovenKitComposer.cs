@@ -820,13 +820,13 @@ public static class SteamwovenKitComposer
     public static int Device(SteamwovenHudPlan plan, int master) => (new Ratio(master) * plan.Layout.Scale).RoundHalfUp();
 
     /// <summary>ARC-UI-4226: the centre of the opening of <c>hardware.hud_ring</c> in the part's master pixels (measured on the master: the enclosed transparent pocket), and the side of the round buttons' art in original units.</summary>
-    public const double RingOpeningX = 98.708, RingOpeningY = 95.936, RingButtonUnits = 39;
+    public const double RingOpeningX = 98.708, RingOpeningY = 95.936, RingButtonUnits = 39, RingMasterWidth = 198, RingMasterHeight = 192;
 
-    /// <summary>ARC-UI-4390: the same for <c>hardware.hud_top_ring</c> (108 x 108 master px; the opening centre is the circle fitted to the inner edge of its brass, which stands 0.2 unit up and left of the transparent pocket's centre: the ring's inner shadow is thicker at the top) over the 23-unit art 137 of the top strip's Fate Points and Sleep buttons.</summary>
-    public const double TopRingOpeningX = 53.665, TopRingOpeningY = 52.352, TopRingButtonUnits = 23;
+    /// <summary>ARC-UI-5869: the same for <c>hardware.hud_top_ring</c> (108 x 108 master px, <c>tools/steamwoven_ui/top_round_build.py</c>: the ring is round about the middle of its canvas) over the 23-unit art 137 of the top strip's Fate Points and Sleep buttons.</summary>
+    public const double TopRingOpeningX = 54, TopRingOpeningY = 54, TopRingButtonUnits = 23, TopRingMaster = 108, TopRoundMaster = 84;
 
-    /// <summary>ARC-UI-4390: how far (original units) the visible dome of the top strip's round button plate stands from the plate's centre. The plate's rim is redrawn even all round (<c>tools/steamwoven_ui/plate_rim_even.py</c>), so the dome is concentric with the plate and the shift is 0; with the art's first rim (a brass crescent at the lower right) it was -0.60, -0.20.</summary>
-    public const double TopRingDiscShiftX = 0.0, TopRingDiscShiftY = 0.0;
+    /// <summary>ARC-UI-5869: how far (original units) the middle of the original's dome and ring stands from the middle of the 23-unit art: the circles of the brass's inner and outer edge are fitted at 10.55, 10.37 from the art's corner.</summary>
+    public const double TopRingDiscShiftX = -0.95, TopRingDiscShiftY = -1.13;
 
     /// <summary>ARC-UI-4391: the same for <c>hardware.menu_ring</c> (258 x 258 master px; the opening centre is the circle fitted to the inner edge of its brass, 103.7 px in radius, which stands 0.25 unit left and 0.8 up of the transparent pocket's centroid: the inner shadow is
     /// thick at the bottom) over the 61-unit arts 321 and 323 of the bottom strip of the two-strip screens.</summary>
@@ -849,6 +849,31 @@ public static class SteamwovenKitComposer
         var (shiftX, shiftY) = disc ?? (ring.ShiftX, ring.ShiftY);
         var half = ring.Units * unit / 2;
         return ((int)Math.Floor(buttonX + half + shiftX * unit - ring.X / masterW * width + 0.5), (int)Math.Floor(buttonY + half + shiftY * unit - ring.Y / masterH * height + 0.5));
+    }
+
+    /// <summary>The side of the face a bar's ring stands round, in the ring's master px: the top strip's plate is 84 px about its middle at the ring's scale, the bottom strip's 39-unit faces 3.6 px a unit.</summary>
+    private static double FaceMaster(string ring) => ring == "hardware.hud_top_ring" ? TopRoundMaster : RingButtonUnits * 3.6;
+
+    /// <summary>
+    /// ARC-UI-5869: where the face of the round bar button <paramref name="button"/> is drawn, in device pixels: its middle on the opening of its ring as <paramref name="strip"/> (the button's strip as the kit draws it) has it, at the ring's own scale.
+    /// The ring is whole pixels; the face takes the fraction, so the two are concentric at every window size (rounded each by itself they stood up to half a pixel apart: 0.2 unit at 2560 x 1440, 0.4 at 1024 x 768). Null when the
+    /// strip is not the kit's or the button has no ring: the face then stands on the button's rectangle.
+    /// </summary>
+    public static (double X, double Y, double Side)? RingedFace(SteamwovenKitStripPlan? strip, AreaBarButton button)
+    {
+        if (strip is null) return null;
+        var place = AreaGameBarLayout.Spec(button);
+        var layers = SteamwovenKitTable.Strips[place.Strip].Layers;
+        var (left, top, _, _) = AreaGameBarLayout.StripRect(place.Strip);
+        for (var i = 0; i < layers.Count; i++)
+        {
+            if (layers[i].Part is not ("hardware.hud_top_ring" or "hardware.hud_ring") || layers[i].Button != (place.X - left, place.Y - top)) continue;
+            var (ring, (openX, openY, _, _, _)) = (strip.Layers[i].Rect, RingOf(layers[i].Part));
+            var (masterW, masterH) = layers[i].Part == "hardware.hud_top_ring" ? (TopRingMaster, TopRingMaster) : (RingMasterWidth, RingMasterHeight);
+            var side = FaceMaster(layers[i].Part) * ring.Width / masterW;
+            return (ring.X + openX / masterW * ring.Width - side / 2, ring.Y + openY / masterH * ring.Height - side / 2, side);
+        }
+        return null;
     }
 
     /// <summary>The master length of a part of the set: its baked length over the step, exact.</summary>
@@ -888,9 +913,13 @@ public static class SteamwovenKitComposer
             var (laidLeft, laidTop) = (rect.X + Device(plan, layer.MasterX), rect.Y + Device(plan, layer.MasterY));
             if (layer.Button is { } button)
             {
+                // ARC-UI-5869: a ring's size is its master's alone: with the edges rounded one by one (SWI-LAY-7) the Sleep ring was 38 x 39 px at 1024 x 768, no circle.
+                (width, height) = (Device(plan, masterW), Device(plan, masterH));
                 // The button stands at the strip's corner plus its place in units at the strip's own scale (rect.Width / 800 px a unit), and the engine snaps its top left to whole pixels; the layer's opening is put on its centre.
                 var unit = (double)rect.Width / AreaGameBarLayout.ScreenWidth;
-                var (buttonX, buttonY) = (Math.Floor(rect.X + button.X * unit + 0.5), Math.Floor(rect.Y + button.Y * unit + 0.5));
+                // ARC-UI-5869: a round button's face goes with its ring (RingedFace), so the ring is rounded once, from the original's own place; a hotkey slot's icon stands on its snapped corner, and its frame with it.
+                var (placeX, placeY) = (rect.X + button.X * unit, rect.Y + button.Y * unit);
+                var (buttonX, buttonY) = layer.Part == "hardware.hud_slot" ? (Math.Floor(placeX + 0.5), Math.Floor(placeY + 0.5)) : (placeX, placeY);
                 var ring = RingOf(layer.Part);
                 (laidLeft, laidTop) = AnchoredAt(buttonX, buttonY, unit, ring, layer.Disc, masterW, masterH, width, height);
             }

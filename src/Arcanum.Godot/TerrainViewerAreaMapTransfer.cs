@@ -363,6 +363,8 @@ public partial class TerrainViewerApp
         {
             // ARC-DEV-316: an item taken on another map runs its use script on the row of its home map, read on demand.
             OtherMapRow = inventory is null ? null : obj => inventory.RowOn(obj.Map, obj.Code),
+            // ARC-WORLD-5877: the body of a companion that died here away from its home map.
+            Known = () => inventory?.Known(owner, snapshot.RuntimeMap),
             // ARC-SCRIPT-1594 (VT8): a made or kit item's use script reads its power ratio from the prototype's complexity.
             PrototypeComplexity = inventory is null ? null : inventory.PrototypeComplexity,
             // ARC-SCRIPT-1165 (E5-c): a script's add blessing and add curse take their effect from the module's tables.

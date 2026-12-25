@@ -82,6 +82,9 @@ public sealed class AreaCombatHost : IAreaEventObjects
         Held(runtimeMap, out var map) && map.TryGetRow(entity, out var row) ? row.Key
         : _resolver.CreatedMap(entity) is { } made && made.TryGetRow(entity, out var created) ? created.Key : null;
 
+    /// <summary>ARC-WORLD-5877: the lookup by identity over the records this host reads (<see cref="AreaInventoryHost.Known"/>).</summary>
+    public IAreaKnownObjects Known(GameSessionOwner session, int shownMap) => _inventory.Known(session, shownMap);
+
     /// <summary>ARC-WORLD-039: whether an object of the map's T0 data has this session entity id (a deferred call's role).</summary>
     public bool HasObject(int runtimeMap, string entity) => Held(runtimeMap, out var map) && map.TryGetRow(entity, out _);
 
