@@ -251,6 +251,7 @@ src/Arcanum.Presentation/AreaHoverRing.cs,Colour,exempt,reference
 src/Arcanum.Presentation/AreaHoverRing.cs,ParseColours,exempt,reference
 src/Arcanum.Presentation/AreaHoverWindow.cs,AlignmentBand,pending,
 src/Arcanum.Presentation/AreaHoverWindow.cs,AlignmentImage,pending,
+src/Arcanum.Presentation/AreaHoverWindow.cs,CritterStats,exempt,host
 src/Arcanum.Presentation/AreaHoverWindow.cs,CritterWindow,pending,
 src/Arcanum.Presentation/AreaHoverWindow.cs,Highlighted,pending,
 src/Arcanum.Presentation/AreaHoverWindow.cs,HitPointText,pending,

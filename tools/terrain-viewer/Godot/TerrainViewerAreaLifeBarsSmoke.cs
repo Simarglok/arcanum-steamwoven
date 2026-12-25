@@ -285,7 +285,7 @@ public partial class ViewerToolsApp
             await Capture("bars");
             // ARC-UI-5750 (0x553F70 through the stat getter 0x4B0490): a hero who detects alignment reads the follower's alignment with its effects (the Dark Helm's -50 three times), number and image.
             {
-                AreaMessageEntry? Rehover() { HoverAtForSelfTest(null); HoverAtForSelfTest(followerPoint); return HoverWindowForSelfTest; }
+                AreaMessageEntry? Rehover() { HoverAtForSelfTest(null); HoverAtForSelfTest(barsPoint); return HoverWindowForSelfTest; }
                 var row = companion.Speaker.Row; var plain = AreaHoverWindow.CritterStats(session, row)!.Value.Alignment;
                 const int DetectingAlignment = 0x80;
                 var had = (session.QueryObjectFlags(SessionSpellCaster.Hero).Spell(0) & DetectingAlignment) != 0;
@@ -297,7 +297,7 @@ public partial class ViewerToolsApp
                 await Capture("alignment-plain");
                 const int Helm = 216, Times = 3, Step = -50;
                 var added = session.AddNpcEffect(session.Version, target, new SessionEffectDefinition(Helm, [new(Arcanum.Data.Characters.EffectAttributeKind.Stat, AreaHoverWindow.AlignmentStat, Arcanum.Data.Characters.EffectChangeOperator.Add, Step)]),
-                    Arcanum.Data.Characters.EffectCause.Item, Times);
+                    Arcanum.Simulation.Character.EffectCause.Item, Times);
                 Require(added.Failure == GameSessionFailure.None, "the effect is on the follower: " + added.Failure);
                 var under = Math.Clamp(plain + Times * Step, AreaHoverWindow.AlignmentMinimum, AreaHoverWindow.AlignmentMaximum);
                 Require(under != plain, $"the effect moves the alignment {plain}");
