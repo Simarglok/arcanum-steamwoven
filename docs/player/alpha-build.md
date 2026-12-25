@@ -61,8 +61,8 @@ The Windows build is **not signed** (a code-signing certificate costs money), so
    `C:\Program Files`, which needs administrator rights). Windows proposes a folder named after the zip, so the game
    ends up in `…\Arcanum Steamwoven Windows x64\Arcanum Steamwoven\` (remove the last part of the proposed path to skip the
    outer folder). The game folder `Arcanum Steamwoven` holds
-   `Arcanum Steamwoven.exe`, `Arcanum Steamwoven.pck` and a `data_Arcanum.TerrainViewer_windows_x86_64` folder. Keep the
-   three together: the `.exe` does not start without the other two beside it.
+   `Arcanum Steamwoven.exe`, `Arcanum Steamwoven.pck`, a `data_Arcanum.TerrainViewer_windows_x86_64` folder and an `ffmpeg` folder. Keep them
+   together: the `.exe` does not start without the first two beside it, and plays no movies without `ffmpeg`.
 2. **Start `Arcanum Steamwoven.exe`.** If the zip came from the internet, a messenger or mail, Windows marks the files and
    **Microsoft Defender SmartScreen** stops the first start with a blue window "Windows protected your PC". Press
    **More info**, check that the app is `Arcanum Steamwoven.exe` with "Publisher: Unknown publisher", and press
@@ -150,6 +150,23 @@ movies still play.
 the view scrolls, but the engine warns that it may crash. After **Play** the game then closes and starts once more by itself (a
 few seconds). If it crashes, start the game again with **Shift** held and turn the box off.
 On a Mac the option is not applied, because it leaks memory with Metal; the launcher says so and keeps your choice.
+
+## 4a. The movies
+
+The game plays the original's movies (the logos, the intro, the endings) from your Arcanum folder. **You need to install nothing for them**: the program that
+reads them, FFmpeg, is inside the build. If you installed FFmpeg for an older build, the game no longer needs it.
+
+If a movie does not play, the game goes on without it. Then check:
+
+1. **"Skip the three start-up movies before the main menu"** in the launcher is off (it skips only the logos and the movie before the menu).
+2. The movies are there: the `modules/Arcanum/movies` folder of your Arcanum has files that end in `.bik`. If not, install the game again.
+3. The build is whole. On Windows the `ffmpeg` folder with `ffmpeg.exe` and `ffprobe.exe` lies beside `Arcanum Steamwoven.exe`; an antivirus may have taken them
+   away. Unpack the zip again (macOS: copy the app again).
+4. Still nothing: report it with Ctrl+B (section 9) and say which movie it was.
+
+This software uses libraries from the [FFmpeg](https://ffmpeg.org/) project under the LGPLv2.1. Its licence, its source code and how it was built are in the `ffmpeg` folder
+(macOS: right-click the app → **Show Package Contents** → `Contents/Resources/ffmpeg`). You may replace the two programs with your own; on macOS then sign the app again in Terminal:
+`codesign --force --sign - "/Applications/Arcanum Steamwoven.app"`.
 
 ## 5. Where your settings and saves live
 

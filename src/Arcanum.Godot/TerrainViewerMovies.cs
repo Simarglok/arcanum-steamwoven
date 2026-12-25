@@ -8,7 +8,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // ARC-RENDER-1170 (owner decision 2026-11-12, docs/research/bink-movies.md): the original's movie player (0x531530) in the viewer. A movie
-// is the installed Bink file of the movie table (movies\movies.mes) decoded by the player's own ffmpeg program (FfmpegMovieSource, O1);
+// is the installed Bink file of the movie table (movies\movies.mes) decoded by a separate ffmpeg program, the package's own (FfmpegMovieSource, O1, ARC-DEV-5788);
 // nothing of the movie is written to disk, and without a decoder or a table nothing plays and nothing waits (the failed open of the
 // original: the caller goes on). It covers the whole window, ends on any key press (every shipped movie is skippable, section 2), and the
 // world stands still under it as it does under the death slides (TL25: a movie does not ping). The callers: the start-up (the Sierra and
