@@ -54,7 +54,7 @@ public sealed partial class QuestWorld
     }
 
     /// <summary>The session destroyed or switched off the NPC <paramref name="entity"/>, so no round counts it.</summary>
-    public bool Removed(string entity) => Map.TryGetRow(entity, out var row) && PcOverlay.IsRemoved(row.Key);
+    public bool Removed(string entity) => Known.Gone(entity);
 
     /// <summary>The round's combat world, or null without a round host.</summary>
     internal AreaCombatWorld? RoundWorldOrNull() => _round is null ? null : RoundWorld();

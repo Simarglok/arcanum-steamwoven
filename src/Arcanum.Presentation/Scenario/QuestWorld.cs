@@ -49,7 +49,7 @@ public sealed partial class QuestWorld : IDisposable
     private QuestWorld(ContentStack stack, ScriptContent content, GameSessionOwner session, AreaLoadResult area, AreaStepSnapshot steps, AreaInventoryMap map, AreaInventoryHost inventory,
         AreaCombatHost combat, AreaConversationHost talk, AreaEventWorld events, DiagnosticGridActor hero, TerrainViewerArguments launch)
     {
-        _stack = stack; _content = content; Session = session; Area = area; Steps = steps; Map = map; Inventory = inventory; Combat = combat; Talk = talk;
+        _stack = stack; _content = content; Session = session; Area = area; Steps = steps; Map = map; Inventory = inventory; inventory.PartyRows = () => _bodies?.ScriptRows() ?? []; Combat = combat; Talk = talk;
         Events = events; Hero = hero; Launch = launch;
         // ARC-SCRIPT-4300: a refused run names its reason in the step's events (the record the viewer's log and bug report read, ARC-SCRIPT-4217).
         _refused = NoteRefusals(new(this));
@@ -249,6 +249,7 @@ public sealed partial class QuestWorld : IDisposable
             CanSee: aiHooks.CanSee, CanHear: aiHooks.CanHear, StandardReaction: aiHooks.StandardReaction);
         var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world)
         {
+            Known = () => Known,
             // ARC-DEV-4734: a script's add blessing and add curse take their effect from the module's tables, as the viewer's does.
             BlessingEffects = (kind, number) => AreaLogbook.BlessingEffect(_logbookTexts ??= AreaLogbook.LoadTexts(Module).Texts, _effects, kind, number),
         };

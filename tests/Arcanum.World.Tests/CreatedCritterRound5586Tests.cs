@@ -42,6 +42,8 @@ public sealed class CreatedCritterRound5586Tests
         public AreaCompanionGroup? Group { get; set; }
         public HashSet<AreaObjectKey> Removed { get; } = [];
         public SessionCombatRound Round => Session.QueryCombatRound() ?? throw new AssertFailedException("no round");
+        public IAreaKnownObjects Known(int map) => _f.Inventory.Known(Session, map);
+        public AreaCombatHost Fields => _f.Combat;
         public string[] InRound => [.. Round.Participants.Select(p => p.Entity ?? "hero")];
 
         public static CellCoord Near(int dx, int dy = 0) => new(AreaAiHostRebindTests.HeroCell.X + dx, AreaAiHostRebindTests.HeroCell.Y + dy);
@@ -100,6 +102,27 @@ public sealed class CreatedCritterRound5586Tests
 
     private static AreaObjectRecord Flagged(AreaObjectRecord row, long flags) =>
         row with { EffectiveFields = [.. row.EffectiveFields.Select(f => f.Slot == FlagsSlot ? f with { Number = flags } : f)] };
+
+    /// <summary>ARC-WORLD-5877: the lookup by identity answers for a critter the session created: alive, dead, on its own map only, and gone once destroyed.</summary>
+    [TestMethod]
+    public void The_lookup_by_identity_knows_a_created_critter()
+    {
+        using var world = new World();
+        var critter = world.Make(World.Near(3));
+        var known = world.Known(Map);
+        var row = known.Critter(critter);
+        Assert.IsNotNull(row);
+        Assert.AreEqual(critter, known.CritterOf(row.Key));
+        Assert.AreEqual((World.Near(3), true, false), (known.Place(critter)?.Cell, known.StandsHere(critter), known.Gone(critter)));
+        Assert.IsFalse(world.Known(Map + 1).StandsHere(critter), "it stands on its own map only");
+        Assert.AreEqual(SessionCombatant.Critter(critter), AreaCompanionOrders.Target(world.Fields, world.Session, Map, row.Key), "an attack order takes it");
+        world.Kill(critter);
+        Assert.IsTrue(known.StandsHere(critter), "its body lies there");
+        Assert.AreEqual(critter, world.Session.QueryCritterDeaths().Single().Entity);
+        world.Destroy(critter);
+        Assert.IsTrue(known.Gone(critter));
+        Assert.IsFalse(known.StandsHere(critter));
+    }
 
     [TestMethod]
     public void A_created_critter_that_nobody_attacked_gets_its_subturn_and_nothing_but_the_scan_gives_it_one()
