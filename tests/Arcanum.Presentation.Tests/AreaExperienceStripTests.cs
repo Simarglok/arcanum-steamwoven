@@ -1,4 +1,6 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Steamwoven;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Presentation.Tests;
@@ -83,5 +85,66 @@ public sealed class AreaExperienceStripTests
         Assert.AreEqual(19, AreaExperienceStripLayout.CutWidth(38, 50));
         Assert.AreEqual(0, AreaExperienceStripLayout.CutWidth(38, 1), "a width of 0 draws nothing");
         Assert.AreEqual(37, AreaExperienceStripLayout.CutWidth(38, 99));
+    }
+
+    // ---- ARC-UI-5805: the lit sections over the kit's strip and the pack's frames without their edge line ----
+
+    private static SteamwovenKitSet SectionSet(SteamwovenStep step, string? without = null, string? wrongSize = null) => SteamwovenKitSet.FromParts(step, "/kit",
+        SteamwovenKitTable.ExperienceSections.Values.Where(section => section.Part != without)
+            .Select(section => new SteamwovenKitPart(section.Part, SteamwovenGrid.BakedLength(section.MasterWidth, step) + (section.Part == wrongSize ? 1 : 0), SteamwovenGrid.BakedLength(section.MasterHeight, step))));
+
+    [TestMethod]
+    public void Every_whole_piece_has_a_kit_section_at_the_grid_place_of_its_art()
+    {
+        CollectionAssert.AreEqual(AreaExperienceStripLayout.Rows.Take(10).Select(row => row.Art).ToArray(), SteamwovenKitTable.ExperienceSections.Keys.Order().ToArray());
+        foreach (var (x, y, art) in AreaExperienceStripLayout.Rows.Take(10))
+        {
+            var section = SteamwovenKitTable.ExperienceSections[art];
+            Assert.AreEqual((SteamwovenKitTable.MasterOf(x), SteamwovenKitTable.MasterOf(y)), (section.MasterX, section.MasterY), $"art {art}");
+        }
+    }
+
+    [TestMethod]
+    public void A_kit_section_is_laid_on_whole_pixels_with_the_unit_of_the_strip_under_it()
+    {
+        foreach (var (width, height) in new[] { (3840, 2160), (2560, 1440), (1920, 1080), (1024, 768) })
+        {
+            var plan = SteamwovenHud.Plan(width, height, SteamwovenLayoutOptions.ColumnFitted)!;
+            var draws = SteamwovenKitComposer.ExperienceSections(plan, SectionSet(plan.Layout.Step)).Value!;
+            Assert.AreEqual(10, draws.Count);
+            var strip = plan.Column.BottomStrip;
+            var units = SteamwovenKitTable.Strips[AreaBarStrip.Bottom].Layers.Where(layer => layer.Part == "hardware.hud_rail").ToArray();
+            for (var n = 0; n < 10; n++)
+            {
+                var (draw, section) = (draws[773 + n], SteamwovenKitTable.ExperienceSections[773 + n]);
+                Assert.AreEqual((strip.X + SteamwovenKitComposer.Device(plan, section.MasterX), strip.Y + SteamwovenKitComposer.Device(plan, section.MasterY)), (draw.Rect.X, draw.Rect.Y), $"{width}x{height} section {n + 1}");
+                Assert.AreEqual(draw.Rect, draw.Clip, "the section lies inside the strip");
+                // The tube of the unit (master px 26 to 77 of it) lies inside the section with room for its light on both sides.
+                Assert.IsTrue(units[n].MasterX + 26 - section.MasterX >= 36 && section.MasterX + section.MasterWidth - units[n].MasterX - 77 >= 36, $"section {n + 1}");
+                if (width != 1024) Assert.IsTrue(draw.Exact, $"{width}x{height} section {n + 1} is drawn pixel for pixel");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void The_sections_come_from_the_kit_all_ten_or_none()
+    {
+        var plan = SteamwovenHud.Plan(2560, 1440, SteamwovenLayoutOptions.ColumnFitted)!;
+        var missing = SteamwovenKitComposer.ExperienceSections(plan, SectionSet(plan.Layout.Step, without: "gauge.xp_pip7"));
+        Assert.IsNull(missing.Value);
+        CollectionAssert.AreEqual(new[] { "gauge.xp_pip7" }, missing.Missing.ToArray());
+        Assert.IsNull(SteamwovenKitComposer.ExperienceSections(plan, SectionSet(plan.Layout.Step, wrongSize: "gauge.xp_pip1")).Value);
+    }
+
+    [TestMethod]
+    public void The_packs_frame_loses_its_edge_line_in_whole_device_pixels_and_keeps_its_lower_edge()
+    {
+        foreach (var scale in new[] { 1f, 1.28f, 1.8f, 2.4f, 3.6f, 4f })
+        {
+            var (x, y, width, height) = AreaExperienceStripLayout.PackRegion(38, 10, scale);
+            Assert.AreEqual(MathF.Round(x * scale), x * scale, 1e-3, $"scale {scale}: whole pixels");
+            Assert.IsTrue(x >= AreaExperienceStripLayout.PackEdge - 1e-3 && x < AreaExperienceStripLayout.PackEdge + 1 / scale, $"scale {scale}: {x}");
+            Assert.AreEqual((x, 38 - 2 * x, 10 - x), (y, width, height));
+        }
     }
 }

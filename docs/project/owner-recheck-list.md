@@ -2210,3 +2210,13 @@ With HD on, the Fate window, the Sleep window and the yes/no box are drawn from 
 | 2 | Open the Sleep window. | The same plate and shadow; each line stands in its row. | open |
 | 3 | Press Cmd+Q and look at the question, then answer No. | The box with the brass frame throws a soft shadow; the two round buttons work as before. | open |
 | 4 | Turn HD off and open the three again. | The original's pictures, with no added shadow. | open |
+
+## ARC-UI-5805 — the lit sections of the experience strip (2026-12-25)
+
+With HD on, a filled red section of the strip under the hot-key slots is now the strip's own lamp burning, with a red light round it, and no longer a piece with its own ground and a grey line round it (issue #5805). The unlit strip is not changed.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Play with some experience toward the next level and look at the strip under the hot-key slots. | The filled sections glow red between their steel caps; there is no light or grey outline round any of them, nor between two of them. | open |
+| 2 | Compare a filled section with an empty one beside it. | The caps, the dashes and the wood are the same; only the tube burns and its light falls on them. | open |
+| 3 | Turn HD off. | The original's strip, as before. | open |

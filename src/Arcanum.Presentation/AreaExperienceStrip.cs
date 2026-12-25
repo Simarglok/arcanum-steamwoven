@@ -58,6 +58,20 @@ public static class AreaExperienceStripLayout
         return pieces;
     }
 
+    /// <summary>
+    /// ARC-UI-5805: how much of a whole piece's own edge is left out where the HD pack's frame draws it, original units. The pack's redraws of arts 773 to 782 carry a grey line along their upper edge and at their sides (two to
+    /// three of their four pixels a unit) that the originals do not have; the originals equal the strip's own art there, so the strip under the piece shows in its place.
+    /// </summary>
+    public const float PackEdge = 0.75f;
+
+    /// <summary>ARC-UI-5805: the part of a whole piece <paramref name="width"/> × <paramref name="height"/> units large that is drawn from the pack's frame at <paramref name="scale"/> device pixels a unit: without
+    /// <see cref="PackEdge"/> at the left, the top and the right, in whole device pixels. The lower edge stays: it is clean and lies on the strip's black. In the piece's own units.</summary>
+    public static (float X, float Y, float Width, float Height) PackRegion(int width, int height, float scale)
+    {
+        var edge = scale > 0 ? MathF.Ceiling(PackEdge * scale - 0.001f) / scale : PackEdge;
+        return (edge, edge, Math.Max(0, width - 2 * edge), Math.Max(0, height - edge));
+    }
+
     /// <summary>The width of a piece cut to <paramref name="percent"/> of an art <paramref name="artWidth"/> wide: width × percent / 100
     /// truncated (0x556DD7, an unsigned product).</summary>
     public static int CutWidth(int artWidth, int percent) => (int)((long)artWidth * percent / 100);

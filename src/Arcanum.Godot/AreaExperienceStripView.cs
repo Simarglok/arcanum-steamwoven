@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Steamwoven;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -15,6 +16,21 @@ public partial class AreaExperienceStripView : Control
     private int? _progress;
 
     private Transform2D _drawnDevice;
+    private IReadOnlyDictionary<int, (Texture2D Texture, SteamwovenKitDraw Draw)>? _kit;
+
+    /// <summary>ARC-UI-5805: the kit's lit sections by art number while the kit's strip lies under the view (null: the whole pieces are drawn from their own arts).</summary>
+    internal IReadOnlyDictionary<int, (Texture2D Texture, SteamwovenKitDraw Draw)>? Kit
+    {
+        get => _kit;
+        set
+        {
+            if (_kit is null && value is null) return;
+            _kit = value;
+            // As the kit's strip: the baked pixels are the device pixels, or the parts are scaled smoothly.
+            TextureFilter = value is null ? TextureFilterEnum.ParentNode : value.Values.All(item => item.Draw.Exact) ? TextureFilterEnum.Nearest : TextureFilterEnum.Linear;
+            QueueRedraw();
+        }
+    }
 
     /// <summary>The pieces the last draw put on the strip, with the width each one was cut to, for the self-test.</summary>
     internal IReadOnlyList<(AreaExperiencePiece Piece, int Width)> DrawnForSelfTest { get; private set; } = [];
@@ -75,9 +91,31 @@ public partial class AreaExperienceStripView : Control
                 drawn.Add((piece, width));
                 continue;
             }
+            // ARC-UI-5805: over the kit's strip a lit section is the kit's clear layer, at the device rectangle the composer gives it.
+            if (_kit is not null && _kit.TryGetValue(piece.Art, out var lit))
+            {
+                DrawSetTransformMatrix(GetGlobalTransformWithCanvas().AffineInverse());
+                var rect = Rect(lit.Draw.Rect);
+                if (AreaSourceProbe.On) AreaSourceProbe.Kit(this, rect, lit.Draw.PartId);
+                DrawTextureRect(lit.Texture, rect, false);
+                DrawSetTransformMatrix(Transform2D.Identity);
+                drawn.Add((piece, width));
+                continue;
+            }
+            // ARC-UI-5805: the pack's frames of the sections have a grey line along their edges; it stays off the strip.
+            if (AreaThinBarDraw.Active && piece.WidthPercent >= 100)
+            {
+                _drawnDevice = AreaThinBarDraw.Device(this);
+                var region = AreaExperienceStripLayout.PackRegion(width, texture.GetHeight(), _drawnDevice.Scale.X);
+                DrawTextureRectRegion(texture, new Rect2(piece.X + region.X, piece.Y + region.Y, region.Width, region.Height), new Rect2(region.X, region.Y, region.Width, region.Height));
+                drawn.Add((piece, width));
+                continue;
+            }
             DrawTextureRectRegion(texture, new Rect2(piece.X, piece.Y, width, texture.GetHeight()), new Rect2(0, 0, width, texture.GetHeight()));
             drawn.Add((piece, width));
         }
         DrawnForSelfTest = drawn;
     }
+
+    private static Rect2 Rect(PixelRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
 }
