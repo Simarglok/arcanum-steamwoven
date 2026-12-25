@@ -50,30 +50,37 @@ public partial class ViewerToolsApp
         SelectSimulatedPadForSelfTest();
         for (long until = 0; (SpellCasterNow() is null || AreaAiHostNow() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(SpellCasterNow() is not null && AreaAiHostNow() is not null, "the cast host and the AI host");
-        // A creature that is off, not drawn or invulnerable is no target of the spell, as a click on it would say.
-        var targets = candidates.Where(c => _spellCastMap?.Object(c.Holder.Entity) is { } facts && (facts.ObjectFlags & (SpellTargetObject.Destroyed | SpellTargetObject.Off | SpellTargetObject.DontDraw | SpellTargetObject.Invulnerable)) == 0).ToArray();
-        var target = targets.FirstOrDefault(); CellCoord? start = null;
-        foreach (var candidate in targets.Take(24))
-        {
-            var cell = map.Chart.ToChart(new(candidate.Row.WorldX!.Value, candidate.Row.WorldY!.Value));
-            start = await AreaSmokeFightableStartAsync(map, commands[candidate.Row.Key], cell, 6, 4, false);
-            if (start is not null) { target = candidate; break; }
-        }
-        if (start is null) { GD.Print($"{stage} NO-TARGET map={map.RuntimeMap} targets={targets.Length} of {candidates.Length}"); return; }
-        var entity = target.Holder.Entity;
-        var npc = target.Build.Combat!.Target;
-        var things = target.Items.Select(i => i.Entity).ToArray();
-        AreaSmokePlace(map, start.Value);
-        _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
-        PublishWorldSelection();
-        var caster = SpellCasterNow()!;
         _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
         void Frame()
         {
             _areaSmokeTime++;
             SpellSmokeTick();
             WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
+            SyncAreaInventory(); // the hidden set and the pools of blood, which the game loop syncs each frame
         }
+        // A creature that is off, not drawn or invulnerable is no target of the spell, as a click on it would say.
+        bool Fit(string id) => _spellCastMap?.Object(id) is { } facts
+            && (facts.ObjectFlags & (SpellTargetObject.Destroyed | SpellTargetObject.Off | SpellTargetObject.DontDraw | SpellTargetObject.Invulnerable)) == 0;
+        var targets = candidates.Where(c => Fit(c.Holder.Entity)).ToArray();
+        var target = targets.FirstOrDefault(); CellCoord? start = null;
+        foreach (var candidate in targets.Take(24))
+        {
+            var cell = map.Chart.ToChart(new(candidate.Row.WorldX!.Value, candidate.Row.WorldY!.Value));
+            if (await AreaSmokeFightableStartAsync(map, commands[candidate.Row.Key], cell, 6, 4, false) is not { } beside) continue;
+            // A few frames with the hero beside it: a creature the map's own scripts take away then (prototype 17092 of the crash site) is no target.
+            AreaSmokePlace(map, beside);
+            _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+            PublishWorldSelection();
+            for (var f = 0; f < 8; f++) Frame();
+            if (!Fit(candidate.Holder.Entity)) continue;
+            (target, start) = (candidate, beside);
+            break;
+        }
+        if (start is null) { GD.Print($"{stage} NO-TARGET map={map.RuntimeMap} targets={targets.Length} of {candidates.Length}"); return; }
+        var entity = target.Holder.Entity;
+        var npc = target.Build.Combat!.Target;
+        var things = target.Items.Select(i => i.Entity).ToArray();
+        var caster = SpellCasterNow()!;
         async Task Picture(string name)
         {
             if (string.IsNullOrWhiteSpace(capture)) return;
@@ -84,7 +91,6 @@ public partial class ViewerToolsApp
         }
         bool Drawn() => !_canvas!.AreaHiddenOf(commands[target.Row.Key]);
         SessionBloodPool? Pool() => session.QueryBloodPools(mapId).FirstOrDefault(p => p.Critter == entity);
-        for (var f = 0; f < 4; f++) Frame();
         GD.Print($"ARC-MAGIC-5821 disintegrate target={entity} prototype={target.Row.PrototypeNumber} things={things.Length} targets={targets.Length} of {candidates.Length}");
         Require(Drawn(), $"the target is drawn before the cast");
         await Picture("before");
