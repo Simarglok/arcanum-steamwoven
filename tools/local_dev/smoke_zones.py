@@ -246,7 +246,7 @@ def select_zones(paths: Iterable[str], lines: Callable[[str], Sequence[str]] | N
         origins = [path]
         if path.startswith(_V) and path.endswith("SmokeParts.cs") and path not in REGISTRATIONS:
             name = path[len(_V):-len("SmokeParts.cs")] + ".cs"
-            origins += [_V + name, _C + name]
+            origins += [_V + name, _C + name, *(found.relative_to(ROOT).as_posix() for found in (ROOT / _C).glob(f"[A-Z]*/{name}"))]
         rows = [(pattern, zones) for pattern, zones, _ in TRIGGERS if any(pattern_matches(pattern, origin) for origin in origins)]
         vetoed = any(not zones for _, zones in rows)  # a `none` row beats the generic rows (`*.csproj`, ...)
         hit = [zones for pattern, zones in rows if not (vetoed and pattern.startswith("*"))]

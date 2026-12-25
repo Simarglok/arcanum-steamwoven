@@ -545,6 +545,7 @@ POPUP_PARTS = frozenset(popup_kit.coverage())    # ARC-UI-3278 (B-HARDWARE slice
 TOP_STRIP_PARTS = fit.TOP_STRIP_PARTS
 HUD_RING_NOTE = ("the brass ring round the four round buttons of the bottom strip, round by construction, its light and its double groove read from the original's art 184 (hud_ring_build.py, ARC-UI-5881), no Codex; "
                  "a layer over the strip art; open size")
+CLOCK_SKY_NOTE = "a cut of one Victorian fresco, day | night | day without a visible join, clock_fresco.py (ARC-UI-5921): the owner's day picture B2, the night and both joins one Codex picture, moons on the original's places"
 BOTTOM_STRIP_NOTES = {
     "board.intbotom": "wood, bevels, slot wells and shadows of art 184 by rule (bottom_strip_build.py, ARC-UI-5836), no Codex; strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927",
     "hardware.hud_slot": "the thin brass frame of one hotkey slot (ten of them), by rule from the original (bottom_strip_build.py, ARC-UI-5836); a layer over the strip art (drawn once); open size",
@@ -571,6 +572,14 @@ TOP_ROUND_NOTES = {
     "hardware.hud_top_ring": "the brass ring of the top strip's round sockets (two of them), round about the canvas middle, lit as the original's (top_round_build.py, ARC-UI-5869); a layer over the strip art; open size",
 }
 TOP_STRIP_NOTE = "a cut of the one plane top_strip_build.py makes from art 185 with 188 to 192 and 628 to 632 (ARC-UI-3189): the original's figure, light and shadow enlarged, no Codex"
+TOP_STRIP_BUTTON_NOTE = "a window button of the top strip by top_strip_parts.py (ARC-UI-5835): plate, engraved symbol and states drawn from the original's own frames, no Codex"
+TOP_STRIP_SMALL_NOTES = {
+    "hardware.hud_top_slot": "EMPTY since ARC-UI-5835: the four frames are part of hardware.hud_plate_left at the original's places, because the viewer lays this shared layer up to one unit off; top_strip_parts.py",
+    "hardware.hud_top_infinity": "the infinity sign and the counter's frame and roller, from the original's lines and colours; top_strip_parts.py (ARC-UI-5835)",
+    "hardware.hud_top_clock": "the day window's frame, two units thick, dark at the top and the left, with its two pointers and the stud at its corner; top_strip_parts.py (ARC-UI-5835)",
+    "hardware.hud_top_hourglass": "the hourglass: the round glass and sand of the old HD pack's drawing (owner 2026-12-25) at the original's place and tones, brass caps by rule; top_strip_parts.py (ARC-UI-5835)",
+    "hardware.hud_top_rivet": "a dome lit from the upper left, the mean of the original's four; also the menu screens' rivet; top_strip_parts.py (ARC-UI-5835)",
+}
 HARDWARE_RULE_PARTS = frozenset(p.ident for p in hardware_kit.PARTS if p.art)  # the parts made from census arts (the whole lens rings are new parts)
 # ARC-UI-2928 (BD-A): the eight window backgrounds and covers of the inventory family; family_backdrop.PIECES holds their places (that module needs numpy, so the ids are repeated here and a test pins them)
 FAMILY_BACKDROPS = frozenset({"backdrop.pdoll", "backdrop.loot", "backdrop.barter", "backdrop.barter_follower", "backdrop.inventor", "backdrop.barter_pd", "backdrop.loot_pd", "backdrop.pd_cover4inven"})
@@ -596,6 +605,14 @@ MENU_WAITS = "menu_backdrop.py, ARC-UI-2934; not installed before #5888"
 # ARC-UI-2932 (BD-E): the world map window's frame; map_backdrop.py holds the places (a test pins the id)
 MAP_FRAME = "backdrop.mapmain"
 MAP_COVER = "hardware.nav_cvr"                   # ARC-UI-5674: the live upper half of its bracket (map_cover.py)
+
+# ARC-UI-2935 (BD-H): of the eight full-screen plates only the options window's is drawn from the kit; options_backdrop.py makes it (a test pins the id)
+OPTIONS_PLATE = "backdrop.optionsmenuback"
+SCENE_NOTE = "with HD on the pack's 16:9 main-menu-16x9.png is drawn instead (owner 2026-11-28, #3483), so no kit plate is made (ARC-UI-2935)"
+UNDRAWN_PLATES = {"backdrop.mainmenuback": SCENE_NOTE, "backdrop.singleplayerback": SCENE_NOTE,
+                  "backdrop.intrface": "no window of the game draws art 3, so no kit plate is made (ARC-UI-2935)",
+                  "backdrop.optionsbase": "the game draws art 556 for the options in the menu and in play, never art 669 (the same plate without its strips), so no kit plate is made (ARC-UI-2935)",
+                  "backdrop.splash2": "with HD on the pack's 16:9 splash pictures are drawn, never a kit plate (ARC-UI-2935)"}
 
 
 def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindow]) -> dict:
@@ -749,6 +766,12 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:map_cover:{ident}"
             part["note"] = ("the upper half of backdrop.mapmain's bracket: the same brass (the old HD pack's art 138), place and light, its outline fitted to art 217, "
                             "its edge in the art's own colours, no cast shadow, as in the original (map_cover.py, ARC-UI-5674)")
+        if ident == OPTIONS_PLATE:  # ARC-UI-2935 (BD-H): the plank, the sunk fields, the ring and the message window by rule, the other fittings art 556's own, enlarged
+            part["status"], part["provenance"] = "master", f"rule:options_backdrop:{ident}"
+            part["note"] = ("the shared plank (plank.py) in the art's tone; art 556's own plates, frames and knots enlarged; the upper knot from the lower one, "
+                            "its ring and the message window built by rule (options_backdrop.py)")
+        if ident in UNDRAWN_PLATES:
+            part["note"] = UNDRAWN_PLATES[ident]
         if lead.kind == "board":
             part["status"], part["provenance"] = "master", f"fit:{part['id']}"
             part["note"] = "strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927: the only heights that bake to the four steps exactly"
@@ -778,11 +801,17 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = TOP_STRIP_NOTE
         if part["id"] == fit.HUD_RING:
             part["status"], part["provenance"], part["note"] = "master", f"rule:hud_ring_build:{part['id']}", HUD_RING_NOTE
+        if part["id"] in fit.CLOCK_SKY:  # ARC-UI-5921: the clock window's sky, one picture
+            part["provenance"], part["note"] = f"rule:clock_fresco:{part['id']}", CLOCK_SKY_NOTE
         if part["id"] in BOTTOM_STRIP_NOTES:  # ARC-UI-5836: the bottom strip's likewise
             part["status"], part["provenance"] = "master", f"rule:{fit.BOTTOM_STRIP_PARTS[part['id']]}:{part['id']}"
             part["note"] = BOTTOM_STRIP_NOTES[part["id"]]
         if part["id"] in TOP_ROUND_NOTES:
             part["status"], part["provenance"], part["note"] = "master", f"rule:top_round_build:{part['id']}", TOP_ROUND_NOTES[part["id"]]
+    for part in parts:  # ARC-UI-5835: the strip's small parts, one writer
+        if part["id"] in fit.TOP_STRIP_SMALL:
+            part["status"], part["provenance"] = "master", f"rule:top_strip_parts:{part['id']}"
+            part["note"] = TOP_STRIP_SMALL_NOTES.get(part["id"], TOP_STRIP_BUTTON_NOTE)
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))
     return {"schema": kit_check.SCHEMA,
             "windows": {w.ident: {"name": w.name, "anchor": classes[w.ident]} for w in windows},

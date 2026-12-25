@@ -800,6 +800,9 @@ def cmd_fit(args) -> int:
         if part_id in kit_fit.TOP_STRIP_PARTS:
             print(f"FIT {part_id}: passed by, top_strip_build.py makes it (ARC-UI-3189)")
             continue
+        if part_id in kit_fit.TOP_STRIP_SMALL:
+            print(f"FIT {part_id}: passed by, top_strip_parts.py makes it (ARC-UI-5835)")
+            continue
         if part_id in kit_fit.BOTTOM_STRIP_PARTS:
             print(f"FIT {part_id}: passed by, {kit_fit.BOTTOM_STRIP_PARTS[part_id]}.py makes it (ARC-UI-5836)")
             continue

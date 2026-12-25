@@ -130,7 +130,7 @@ INVENTORY_FLOOR = re.compile(r"Math\.Max\(\s*(\d+)\s*,\s*\(int\)\s*(?:Math\.Roun
 def scan_label_sizes(root: Path = ROOT) -> tuple[list[tuple[str, int, int]], list[str]]:
     """((file, line, size at scale 1) of every Godot text size the scan covers, unresolved sizes as messages)."""
     found, unresolved = [], []
-    for path in sorted((root / "src" / "Arcanum.Godot").glob("*.cs")):
+    for path in sorted(path for depth in ("*.cs", "[A-Z]*/*.cs") for path in (root / "src" / "Arcanum.Godot").glob(depth)):
         if any(word in path.name for word in ("Smoke", "Test")):
             continue
         text = path.read_text(encoding="utf-8")

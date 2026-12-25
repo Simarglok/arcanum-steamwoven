@@ -2091,7 +2091,7 @@ python3 -B tools/steamwoven_ui/board_build.py strips [--dry-run]      # compose 
 python3 -B tools/steamwoven_ui/board_build.py caps --variant plain    # the cap bars keyed from the sheet, the soft shadow, mirror, fit (--soft-shadow)
 ```
 
-Since ARC-UI-3189 `board.inttop` and the two iron ends come from [`top_strip_build.py`](#steamwoven-strip-seams-and-top-strip-board-arc-ui-3189) alone: the commands above pass them by and `fit.py` refuses them. Since ARC-UI-5836 the same holds for `board.intbotom` and [`bottom_strip_build.py`](#steamwoven-bottom-strip-board-and-columns-arc-ui-5836).
+Since ARC-UI-3189 `board.inttop` and the two iron ends come from [`top_strip_build.py`](#steamwoven-strip-seams-and-top-strip-board-arc-ui-3189) alone: the commands above pass them by and `fit.py` refuses them. The same holds since ARC-UI-5835 for the button slot, the infinity sign, the day window's frame, the hourglass and the rivet, made by [`top_strip_parts.py`](#steamwoven-top-strip-small-parts-arc-ui-5835) alone. Since ARC-UI-5836 the same holds for `board.intbotom` and [`bottom_strip_build.py`](#steamwoven-bottom-strip-board-and-columns-arc-ui-5836).
 
 The strip heights are the grid ones, 150 and 570 px (decided by this batch, [TRD](../ui/steamwoven-interface-trd.md#open-questions)). Each strip is one Codex item at the generator's size (method A); the generator draws a 19.2:1 strip at about 20:1 inside a
 padded canvas (the play screen's top strip is therefore asked at 2880 x 144 and resized back to 150 px), so the band is cropped and stretched by a recorded few percent (only the wood is taken from it). `surface_compose.py build` puts the generated wood into the original's wood, every other pixel (metal, rails, sockets, the
@@ -2118,7 +2118,7 @@ python3 -B tools/steamwoven_ui/hardware_build.py strips                    # the
 python3 -B tools/steamwoven_ui/hardware_build.py art                       # fit.py on the two strip arts -> masters/board.inttop.png, board.intbotom.png
 ```
 
-Since ARC-UI-3189 `board.inttop` and the two iron ends come from [`top_strip_build.py`](#steamwoven-strip-seams-and-top-strip-board-arc-ui-3189) alone: the commands above pass them by and `fit.py` refuses them.
+Since ARC-UI-3189 `board.inttop` and the two iron ends come from [`top_strip_build.py`](#steamwoven-strip-seams-and-top-strip-board-arc-ui-3189) alone: the commands above pass them by and `fit.py` refuses them. The same holds since ARC-UI-5835 for the button slot, the infinity sign, the day window's frame, the hourglass and the rivet, made by [`top_strip_parts.py`](#steamwoven-top-strip-small-parts-arc-ui-5835) alone.
 Since ARC-UI-5836 the same holds for `board.intbotom`, the slot frame, the dial, the lamps, the wires, both cylinders and both vials: they come from [`bottom_strip_build.py`, `column_kit.py` and `strip_details.py`](#steamwoven-bottom-strip-board-and-columns-arc-ui-5836) alone.
 
 Each part is generated once, on a sheet of details on a transparent ground (the original's muted dusty tone, brass trim, no added ornament, no synthetic stains), and is cut out by the original's own shape; a part that repeats is one master laid at several places, and
@@ -2254,6 +2254,8 @@ for n in char_but invn_but log_but tmap_but wmap_but; do python3 -B tools/steamw
 python3 -B tools/steamwoven_ui/button_kit.py build [--look crisp|sharp|cells|smooth] [--dry-run]   # crisp (default) = the pilot's symbol rule   # glyphs, lit glyphs, hover / pressed overlays, lit faces -> masters/ and provenance/rule/
 python3 -B tools/steamwoven_ui/button_kit.py sheet --out FILE          # the before / after composite (English labels)
 ```
+
+Since ARC-UI-5835 the five buttons in the kit come from [`top_strip_parts.py`](#steamwoven-top-strip-small-parts-arc-ui-5835): the `fit.py` loop above is refused, and `button_kit.py build` only draws the older looks into an `--out` outside `masters/`, for a comparison.
 
 `build_kit.py` writes the manifest rows (the five plates and the lit faces from the census, the glyphs, lit glyphs and overlays as new rows of batch B-BUTTONS, all `master`). A glyph or an overlay is an original frame over its base frame: the symbol's cells in their own colours with a smooth sharp outline, the glow or darkening a separate soft layer under it; laid over the plate
 it gives the original's frame back (the symbol's cells exactly; the tests check it); the plate is the only generated picture. A glyph layer of high contrast (the lit symbols, the globe) keeps the symbol as the core and lets its soft edge fall off outward as a halo (alpha = distance over the core threshold, no plateau, no rim; constants `CORE_DE`, `CORE_SHARE`, `HALO_*` in `button_kit.py`). Rule E is the glyph rule of the whole #2482 batch, slices included. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_button_kit` (about 7 s, in the batched `tools/local_dev/run_tests.py`).
@@ -2756,6 +2758,8 @@ Logbook looks (ARC-UI-2930): the variant `ARC_STEAMWOVEN_VARIANTS=logbook` of th
 
 World map looks (ARC-UI-2932): the variant `ARC_STEAMWOVEN_VARIANTS=worldmap` of the `bar` stage, with `ARC_AREA_BAR_STEAMWOVEN=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>`, writes the map, continent and town views (`-worldmap-<size>-<look>-<view>.png`, look `kit` or `original`) at every size of `ARC_STEAMWOVEN_SIZES` and checks the readout wells, the gilt line, the compass letters' places, the lens's place and its click. The masters: `tools/steamwoven_ui/map_backdrop.py build` and, for the bottom cover, `map_cover.py build` (ARC-UI-5674).
 
+Options window looks (ARC-UI-2935): `./arcanum smoke pr --stages menu --main-menu` with `ARC_AREA_MENU_COLUMN=1`, `ARC_AREA_MENU_CAPTURE=PATH.png`, `ARC_STEAMWOVEN_SIZES`, `ARC_HD_PACK=<pack>` and `ARC_STEAMWOVEN_KIT=<kit>` writes `PATH-column-options-WxH.png`. The master: `"$SCHEM_PY" -B tools/steamwoven_ui/options_backdrop.py build`.
+
 Reading window looks (ARC-UI-3034): the variant `ARC_STEAMWOVEN_VARIANTS=reading` of the `bar` stage, with the same switches, writes the whole window (`-whole.png`) with each of the six papers and a script-given picture (art 626) at every size, looks `original` and `after`. The synthetic kit of the `kit` variant checks every paper and that a set without the side bar, the desk or the book's sheet leaves the window its own art whole.
 
 Round-part shadow (ARC-UI-3348): the variant `ARC_STEAMWOVEN_VARIANTS=roundshadow` of the `bar` stage, with the two switches above, writes the same pictures and the whole window (`-whole.png`) for one button of every size that casts the shared shadow (`spells-college`, `skills-tab`, `tech-tab`, `inventory-arrange`, `map-travel`, `map-compass`, `quantity-all`, `dialog-accept`); its look `now` is the kit with the one shadow of before the rule. The `menu` stage with `ARC_AREA_MENU_COLUMN=1` and the same switches adds the new character screen's Back (`newcharacter-back`).
@@ -2826,6 +2830,22 @@ python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--bare] [--json O
 ```
 
 Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. Its exit 1 is expected until [#2932](https://github.com/Simarglok/arcanum-steamwoven/issues/2932) and [#5822](https://github.com/Simarglok/arcanum-steamwoven/issues/5822) are done; compare the rows of the changed part. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams` and, in the venv, `tools.steamwoven_ui.test_top_strip_build`.
+
+## Steamwoven top strip small parts (ARC-UI-5835)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/top_strip_parts.py --out DIR [--masters DIR] [--only NAME,...]     # 40 masters: window buttons and their frames, counter, hourglass, rivet, day window; about 10 s
+```
+
+It needs the census frames, the kept drawing of the old HD pack's hourglass `archive/ARC-UI-5835/master/hourglass-pack-source.png`, pinned by hash, and the `hardware.hud_plate_left` there is, whose pixels outside the four frames it keeps. Run it after `top_strip_build.py`, which writes that plate without the frames. The tool refuses the kit's `masters/` as `--out`. `fit.py` refuses these parts and `button_kit.py build` needs `--out`. A new run of `popup_kit.py` would take its brass tone from the new `hardware.hud_top_clock`: compare its result before installing it. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_top_strip_parts`.
+
+## Steamwoven clock window sky (ARC-UI-5921)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/clock_fresco.py --out DIR [--check]     # the day strip and the eight night pieces, about 5 s; --check measures both joins for all eight moons at three window sizes, exit 1 on a step
+```
+
+It needs the census frames of arts 207 to 215, the owner's day picture in the image archive (`archive/ARC-UI-5835/master/fresco-full.png`, `day-strip-b2.png`) and the Codex pictures of the batches `ARC-UI-5921-night` and `ARC-UI-5921-crescents`; the five pictures are pinned by hash, the census frames are not. The check fails on one shift of light or colour over 1 level at a join, or on a change over 1.3 times the usual one beside it. The nine parts have this one writer: `fit.py` refuses them and `gauge_kit.py cut` passes them by.
 
 ## Steamwoven bottom strip board and columns (ARC-UI-5836)
 

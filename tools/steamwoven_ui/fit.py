@@ -130,6 +130,13 @@ BOTTOM_STRIP_PARTS = {"board.intbotom": "bottom_strip_build", "hardware.hud_slot
 TOP_ROUND_PARTS = frozenset(("plate.lilgrnbut", "plate.lilgrnbut_pressed", "hardware.hud_top_ring"))
 HUD_RING = "hardware.hud_ring"     # ARC-UI-5881: made by hud_ring_build.py
 TOP_STRIP_PARTS = frozenset(("board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right", *(f"hardware.{name}{n}" for name in ("splslt", "sp_plugged") for n in range(1, 6))))
+# ARC-UI-5835: the strip's small parts, also with one writer, top_strip_parts.py (it lays the window buttons' frames into the left plate too).
+TOP_STRIP_SMALL = frozenset(("hardware.hud_top_slot", "hardware.hud_top_infinity", "hardware.hud_top_clock", "hardware.hud_top_hourglass", "hardware.hud_top_rivet",
+                             *(f"{kind}.{name}_but{state}" for name in ("char", "log", "tmap", "invn", "wmap")
+                               for kind, state in (("plate", ""), ("plate", "_hover"), ("plate", "_pressed"), ("glyph", ""), ("glyph", "_lit"))),
+                             *(f"state.{name}_on" for name in ("char", "log", "tmap", "invn", "wmap")), *(f"state.{name}_on_pressed" for name in ("log", "tmap", "invn", "wmap"))))
+# ARC-UI-5921: the clock window's sky, day and eight nights, is one picture with one writer, clock_fresco.py.
+CLOCK_SKY = frozenset(("gauge.clk_timestrip", *(f"gauge.clk_moon{n}" for n in range(1, 9))))
 
 
 class FitError(Exception):
@@ -1086,6 +1093,10 @@ def run_fit(args: argparse.Namespace) -> dict:
     part = find_part(args.part, Path(args.manifest) if args.manifest else MANIFEST)
     if part["id"] in TOP_STRIP_PARTS:
         raise FitError(f"{part['id']} is made by top_strip_build.py alone (ARC-UI-3189)")
+    if part["id"] in TOP_STRIP_SMALL:
+        raise FitError(f"{part['id']} is made by top_strip_parts.py alone (ARC-UI-5835)")
+    if part["id"] in CLOCK_SKY:
+        raise FitError(f"{part['id']} is made by clock_fresco.py alone (ARC-UI-5921)")
     if part["id"] in BOTTOM_STRIP_PARTS:
         raise FitError(f"{part['id']} is made by {BOTTOM_STRIP_PARTS[part['id']]}.py alone (ARC-UI-5836, ARC-UI-5889)")
     if part["id"] in TOP_ROUND_PARTS:
