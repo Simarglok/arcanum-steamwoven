@@ -1070,6 +1070,7 @@ public partial class TerrainViewerApp
         var holders = map0.Seed.Holders.Select(h => (Map: map0, Holder: h)).Concat(CreatedCritterMaps().SelectMany(m => m.Seed.Holders.Select(h => (Map: m, Holder: h)))).ToArray();
         // ARC-RENDER-4167: first the bodies redressed for what their NPCs wear now, which the fallen poses are read from.
         SyncWornBodies(area, session, holders);
+        RefreshWornCompanions(_areaCompanions);
         var grouped = _areaCompanions?.Companions.Select(c => c.Entity).ToHashSet() ?? [];
         var poses = holders.Where(h => h.Holder.Kind == SessionHolderKind.Npc).Where(h => !grouped.Contains(h.Holder.Entity))
             // ARC-WORLD-5729: a companion of this map that died on another one lies there, not here.
@@ -1126,7 +1127,7 @@ public partial class TerrainViewerApp
         foreach (var companion in group.Companions)
         {
             if (!live.TryGetValue(companion.Key, out var listed) || !companion.Template.Visuals.TryGetValue(listed.Visual, out var templated)) continue;
-            var (command, visual) = DressedCompanion(companion, listed, templated) ?? (listed, templated);
+            var (command, visual) = DressedCompanion(companion.Entity, companion.Speaker.Row, listed, templated) ?? (listed, templated);
             yield return new(companion.Entity, companion.Template, command, visual);
         }
     }
@@ -1139,9 +1140,20 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-SCRIPT-4864 (ledger CW10): the templates of the shown map that the companion group does not hold (a dead companion is left out of it) and whose list the inventory host added
-    /// (<see cref="AreaInventoryHost.AttachFallenHolders"/>; a companion that died on a map of another number too, ARC-WORLD-5729), each with its body placed on the cell the session recorded it on (<see cref="AreaCompanionBodies.PlacedBody"/>).
+    /// (<see cref="AreaInventoryHost.AttachFallenHolders"/>; a companion that died on a map of another number too, ARC-WORLD-5729), each with its body, in the art of what it wears (ARC-RENDER-5716), placed on the cell the session recorded it on (<see cref="AreaCompanionBodies.PlacedBody"/>).
     /// </summary>
     private IEnumerable<FallenVisitor> FallenVisitors(AreaLoadResult area, GameSessionOwner session, AreaInventoryMap shown)
+    {
+        foreach (var (template, placed) in FallenVisitorsHere(session, shown))
+        {
+            if (AreaCompanionBodies.PlacedBody(template, area.Plan.Chart, placed, session.QueryNpcOffset(template.Entity)) is not var (listed, templated)) continue;
+            var (command, visual) = DressedCompanion(template.Entity, template.Speaker.Row, listed, templated) ?? (listed, templated);
+            yield return new(template.Entity, template, command, visual);
+        }
+    }
+
+    /// <summary>The templates <see cref="FallenVisitors"/> draws, each with the cell the session recorded its body on.</summary>
+    private IEnumerable<(AreaCompanionTemplate Template, CellCoord World)> FallenVisitorsHere(GameSessionOwner session, AreaInventoryMap shown)
     {
         if (_inventoryHost is null || _companionTemplates.Count == 0) yield break;
         foreach (var template in _companionTemplates)
@@ -1149,7 +1161,7 @@ public partial class TerrainViewerApp
             var entity = template.Entity;
             if (template.Created || GroupHolds(entity) || AreaUseScriptHost.Destroyed(session, CurrentAreaMap, entity) || shown.TryGetRow(entity, out _) || _inventoryHost.AddedRow(entity) is null) continue;
             if (session.QueryMapChange(new(CurrentAreaMap), AreaCompanionPlacement.Key(entity)) is not { } value || AreaCompanionPlacement.Decode(value) is not { } placed) continue;
-            if (AreaCompanionBodies.PlacedBody(template, area.Plan.Chart, placed.World, session.QueryNpcOffset(entity)) is { } body) yield return new(entity, template, body.Command, body.Visual);
+            yield return (template, placed.World);
         }
     }
 

@@ -56,7 +56,7 @@ public partial class TerrainViewerApp
         {
             if (group.Companions.FirstOrDefault(c => c.Key == listed.Identity) is not { } companion
                 || !companion.Template.Visuals.TryGetValue(listed.Visual, out var templated)) { drawn.Add(listed); continue; }
-            var (command, visual) = DressedCompanion(companion, listed, templated) ?? (listed, templated);
+            var (command, visual) = DressedCompanion(companion.Entity, companion.Speaker.Row, listed, templated) ?? (listed, templated);
             var state = DiagnosticGridActor.RenderState(companion.Grid.State);
             var companionGrid = companion.Grid;
             // A companion that has not moved keeps the facing of its map art (as AnimateBody keeps its T0 frame); one swinging at a target stands turned to it (the host's FaceTo, ARC-COMBAT-2769).
@@ -240,13 +240,13 @@ public partial class TerrainViewerApp
     }
 
     // The one lookup of the body an NPC's or companion's ARTs are read from (the step timing, the fidget, and since ARC-COMBAT-5673 the stun, fall, get-up and dying clips). A companion's body is its template's or the
-    // redressed one, as AnimateCompanions draws it; any other NPC's the shown map's; a companion of another home map that died here, which the group no longer holds, keeps its template's (FallenVisitors draws it).
+    // redressed one, as AnimateCompanions draws it; any other NPC's the shown map's; a companion of another home map that died here, which the group no longer holds, keeps its template's or the redressed one (FallenVisitors draws it, ARC-RENDER-5716).
     private AreaVisualRecord? BodyVisualOf(AreaLoadResult area, string entity)
     {
         if (_areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion)
-            return AreaCompanionBodies.BodyOf(companion.Template) is { } body ? CompanionBodyVisual(companion, body.Visual) : null;
+            return AreaCompanionBodies.BodyOf(companion.Template) is { } body ? CompanionBodyVisual(entity, body.Visual) : null;
         if (NpcRowOf(area, entity) is { } found) return NpcT0Body(found.Row.Key) is { } command && TryBodyVisual(command.Visual, out var own) ? own : null;
-        return _companionTemplates.FirstOrDefault(t => t.Entity == entity) is { } fallen ? AreaCompanionBodies.BodyOf(fallen)?.Visual : null;
+        return _companionTemplates.FirstOrDefault(t => t.Entity == entity) is { } fallen && AreaCompanionBodies.BodyOf(fallen) is { } lying ? CompanionBodyVisual(entity, lying.Visual) : null;
     }
 
     /// <summary>ARC-RENDER-038: the body's armed ART for an animation, weapon part and shield (read once; the load names the file the
@@ -273,7 +273,7 @@ public partial class TerrainViewerApp
         if (NpcT0Body(npc.Row.Key) is { } command && TryBodyVisual(command.Visual, out var own)) visual = own;
         // ARC-COMBAT-2769: a companion's body is its template's (a visitor of another home map has none among the shown map's), as the drawing reads it (AnimateCompanions).
         else if (_areaCompanions?.Companions.FirstOrDefault(c => c.Entity == npc.Entity) is { } companion
-            && companion.Template.Commands.FirstOrDefault(c => c.Identity == companion.Key) is { } body && companion.Template.Visuals.TryGetValue(body.Visual, out var templated)) visual = CompanionBodyVisual(companion, templated);
+            && companion.Template.Commands.FirstOrDefault(c => c.Identity == companion.Key) is { } body && companion.Template.Visuals.TryGetValue(body.Visual, out var templated)) visual = CompanionBodyVisual(companion.Entity, templated);
         if (visual is null) return null;
         var load = ArmedArt(area, visual, npc.Entity, wanted.Animation, wanted.Weapon, wanted.Shield);
         // ARC-COMBAT-1932: a file that exists nowhere (after the repair and the fallbacks) fails the attack's start; an unreadable one keeps the fixed timing.
