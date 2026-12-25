@@ -8,7 +8,7 @@ public static class AreaBodyStyleChanges
 {
     private const int BlitFlagsSlot = 8;
 
-    /// <summary>Every critter standing here with written flags, a companion carried from another map among them (0x43B390 reads the flags of the object itself, whatever map it came from).</summary>
+    /// <summary>Every critter standing here with written flags, a companion carried from another map among them (the original's draw, <see cref="AreaBodyStyleRules"/>, reads the flags of the object itself, whatever map it came from).</summary>
     /// <param name="storedFlags">The object flags the critter's data stores.</param>
     /// <param name="seesInvisible">Whether the local player sees invisible objects.</param>
     public static Dictionary<AreaObjectKey, AreaBodyStyle> Of(GameSessionOwner session, IAreaKnownObjects known, Func<string, long?> storedFlags, bool seesInvisible)
