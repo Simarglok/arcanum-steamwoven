@@ -75,6 +75,59 @@ public sealed class QuestScenarioNpcShotRealDataTests
         Assert.IsTrue(seenHit && seenMiss, $"a hit and a miss were judged (hit {seenHit}, miss {seenMiss} of {judged} shots)");
     }
 
+    // ARC-MAGIC-5631 (PF1, PF2; 0x4B39B0, 0x4B24F0): the attack step of a real archer at a creature the session created launches its arrow; the arrow is in a save made in flight and flies on after the load.
+    [TestMethod, TestCategory("RealData")]
+    public void An_arrow_at_a_created_creature_flies_and_flies_on_after_a_load()
+    {
+        if (Open() is not { } world) return;
+        using var _ = world;
+        var session = world.Session;
+        world.Frames(2);
+        world.NpcsAct = false; // only the shot asked below
+        var prototype = world.WorldData.Encounters.Tables.SelectMany(rows => rows).SelectMany(row => row.Groups).Select(group => group.Prototype).First();
+        SessionShot? shot = null;
+        string? target = null;
+        foreach (var archer in Archers(world))
+        {
+            if (world.Ai.Tile(archer.Entity) is not { } at) continue;
+            foreach (var cell in QuestScenarioNpcThrowRealDataTests.Starts(at).Take(12))
+            {
+                if (world.Steps.Terrain(new(cell.X, cell.Y))?.Disposition != Arcanum.Data.Traversal.CardinalTraversalDisposition.Open) continue;
+                if (session.CreateObject(session.Version, SessionCreatedKind.Critter, prototype, new(world.MapNumber), cell).Object is not { } made) continue;
+                world.SyncCreatedCritters();
+                var before = world.Flights.NpcShotLaunches.Count;
+                world.Ai.Hit(archer.Entity, made.Entity);
+                if (world.ProjectileHostNow().Projectiles.FirstOrDefault(p => p.Launched?.Target == made.Entity) is { } arrow)
+                {
+                    Assert.IsTrue(world.Flights.NpcShotLaunches.Count > before);
+                    (shot, target) = (arrow.Shot, made.Entity);
+                    break;
+                }
+                session.DestroyCreatedObject(session.Version, made.Entity);
+                world.SyncCreatedCritters();
+            }
+            if (shot is not null) break;
+        }
+        Assert.IsNotNull(shot, "an archer of the town shot at the created creature");
+        world.Frames(2);
+        Assert.IsTrue(world.ProjectileHostNow().Projectiles.Any(p => p.Shot == shot), "it is still in the air");
+        var directory = Directory.CreateTempSubdirectory("quest-created-shot-").FullName;
+        try
+        {
+            world.Load(world.QuickSave(directory));
+            world.StartAi();
+            world.NpcsAct = false;
+            var restored = world.ProjectileHostNow().Projectiles.SingleOrDefault(p => p.Shot == shot);
+            Assert.IsNotNull(restored, "the arrow is adopted after the load");
+            Assert.AreEqual(target, AreaUseScriptHost.EntityId(restored.Target));
+            for (var frame = 0; frame < 600 && Flying(world, shot!.Value); frame++) world.Frames(1);
+            Assert.IsFalse(Flying(world, shot!.Value), "its flight ended");
+            var end = world.Flights.Ends.Single(e => e.Shot == shot);
+            Console.WriteLine($"created target={target} shot={shot} end={end.Strike} struck={end.Struck}");
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
     // ARC-COMBAT-1140 (PF3, PF8, RH5): a missed arrow of the real archer flies on past its destination and strikes the first object that stops its way. A door, container or scenery of the map that the line map names the
     // blocker of the line from three cells before it to three beyond is struck by the archer's session-decided miss, launched from the cell before it to the next cell (so the object lies beyond the destination).
     [TestMethod, TestCategory("RealData")]
