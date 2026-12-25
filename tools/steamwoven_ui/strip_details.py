@@ -426,6 +426,32 @@ CANVAS = {"left": ((588, 204), (108, 330)), "right": ((2190, 204), (108, 330)), 
 SHADE = {"left": (0.75, (1.3, 1.3), 0.7), "right": (0.75, (1.3, 1.3), 0.7), "dial": (0.80, (0.9, 1.1), 0.7), "lamp": (0.80, (0.9, 1.1), 0.7)}
 
 
+DIAL_AT, DIAL_RIBS = (1093.5, 285.5), (76, 160)       # px in the picture: the dial's middle and the reach of its ribs
+DIAL_GAPS = ((-124, -72, 96), (-78, -18, 80), (108, 166, -102))        # degrees: from, to, and how far off lie the clean ribs that go there
+CRISP = 0.45                                          # how much of the finest detail the small size takes back
+
+
+def whole_dial(picture: np.ndarray) -> np.ndarray:
+    """The picture with ribs in the two black gaps of the dial: what is black there in the original is the ring's shadow on them, and the relighting lays it."""
+    out = picture.copy()
+    (cx, cy), reach = DIAL_AT, DIAL_RIBS[1] + 6
+    y0, x0 = int(cy - reach), int(cx - reach)
+    ys, xs = np.mgrid[y0:int(cy + reach), x0:int(cx + reach)]
+    r, turn = np.hypot(xs - cx, ys - cy), np.degrees(np.arctan2(ys - cy, xs - cx))
+    ring = np.clip((r - DIAL_RIBS[0]) / 4, 0, 1) * np.clip((DIAL_RIBS[1] - r) / 3, 0, 1)
+    for first, last, off in DIAL_GAPS:
+        way = np.radians(turn + off)
+        ribs = np.dstack([ndi.map_coordinates(picture[..., c], (cy + r * np.sin(way), cx + r * np.cos(way)), order=1) for c in range(3)])
+        share = (ring * np.clip((turn - first) / 5, 0, 1) * np.clip((last - turn) / 5, 0, 1))[..., None]
+        clamp = np.zeros(r.shape, bool)                # the clamps stand over the ribs
+        for ax, ay, bx, by in ((1012, 55, 1077, 142), (1085, 55, 1152, 142), (1018, 408, 1080, 492), (1090, 408, 1152, 492), (855, 212, 948, 352)):
+            clamp |= (xs > ax) & (xs < bx) & (ys > ay) & (ys < by)
+        share = share * ~clamp[..., None]
+        part = out[y0:y0 + r.shape[0], x0:x0 + r.shape[1]]
+        part[:] = part * (1 - share) + ribs * share
+    return out
+
+
 def bounds(alpha: np.ndarray) -> tuple[float, float, float, float]:
     """The box of a cover, to a part of a pixel."""
     def ends(line):
@@ -468,6 +494,7 @@ def housing(picture: np.ndarray, art: np.ndarray, name: str, plane: Plane, shift
     near = np.dstack([ndi.gaussian_filter(aim[..., c] * both, KX) for c in range(3)]) + 2
     for c in (1, 2):                                  # no colour the original has not there: a gain may not turn a dark groove or a rim blue
         out[..., c] = np.where(both > 0.3, np.minimum(out[..., c], (out[..., 0] + 2) * near[..., c] / near[..., 0] * 1.10 + 2), out[..., c])
+    out = np.clip(out + CRISP * (out - np.dstack([ndi.gaussian_filter(out[..., c], 0.9) for c in range(3)])) * (ndi.minimum_filter(alpha, 3) > 0.98)[..., None], 0, 255)
     yellow = np.clip((out[..., 0] - out[..., 2] - 18) / 30, 0, 1) * alpha
     out = brass.worn(out, ndi.gaussian_filter(yellow, 0.7), at=(round(plane.x[0] * KX), round(plane.y[0] * KY)), strength=0.7, edge=0.5)
     shade, drop, soft = SHADE[name]
@@ -504,7 +531,7 @@ def build(local_root: Path, out: Path) -> dict:
     source = local_root / PICTURE
     if not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != PICTURE_SHA:
         raise bs.StripError(f"{source} is not the picture this rule was measured on")
-    picture = np.asarray(Image.open(source).convert("RGB")).astype(float)
+    picture = whole_dial(np.asarray(Image.open(source).convert("RGB")).astype(float))
     art = bs.original(local_root)[..., :3]
     parts, places = buttons(local_root), {}
     for name, part in (("left", "hud_cylinder"), ("right", "hud_cylinder_r"), ("dial", "hud_dial"), ("lamp", "hud_gem")):
