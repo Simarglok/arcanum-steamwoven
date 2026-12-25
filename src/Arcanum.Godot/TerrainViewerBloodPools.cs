@@ -75,13 +75,13 @@ public partial class TerrainViewerApp
         }
     }
 
-    // Where the hero lies: its committed cell, no pixel offset, no critter flags (null without the hero's grid).
+    // Where the hero lies: its committed cell, the pixel offset an interrupted push left it at (ARC-RENDER-5593), no critter flags (null without the hero's grid).
     private protected (CellCoord Cell, int OffsetX, int OffsetY, BloodPoolFacts Facts)? HeroPoolPlace()
     {
         if (_worldActor.Session is not AreaGridSession hero) return null;
         var world = hero.Chart.ToWorld(hero.State.CommittedCell);
         var cell = new CellCoord(checked((int)world.X), checked((int)world.Y));
-        return (cell, 0, 0, new BloodPoolFacts(0, 0, 0, TileBlocks(cell), _gameSettings.ViolenceFilter));
+        return (cell, _worldActor.Rest.X, _worldActor.Rest.Y, new BloodPoolFacts(0, 0, 0, TileBlocks(cell), _gameSettings.ViolenceFilter));
     }
 
     // Where an NPC of the shown map lies and what its map data says (null when its row or fields do not read).

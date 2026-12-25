@@ -234,6 +234,10 @@ public interface IAreaHeroPush
     bool Slide(CellCoord tile);
     /// <summary>ARC-COMBAT-5524: as <see cref="Slide"/>, for the one relocation of a fast walk (0x42E9B0): the hero then faces <paramref name="facing"/>. False when the body refuses it.</summary>
     bool Jump(CellCoord tile, NeighborDirection facing) => false;
+    /// <summary>ARC-RENDER-5593: a push of the hero was cut half way: <paramref name="offset"/> is added to its pixel offset (<see cref="AreaAiHost.PushInterrupted"/>).</summary>
+    void LeaveOffCentre((int X, int Y) offset) { }
+    /// <summary>ARC-RENDER-5593: writes the hero's pixel offset 0, 0 (<see cref="IAiGoalWorld.CentreOnTile"/>).</summary>
+    void Centre() { }
 }
 
 /// <summary>
@@ -573,7 +577,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <inheritdoc />
     public void CentreOnTile(string id)
     {
-        if (_followers.ContainsKey(id)) _scene.Followers?.Centre(id);
+        if (id == Pc) _scene.HeroPush?.Centre();
+        else if (_followers.ContainsKey(id)) _scene.Followers?.Centre(id);
         else if (_npcs.TryGetValue(id, out var npc) && Movers.Centre(id, npc.Row.Key, npc.Origin, npc.MapFacing, npc.MapOffset)) RecordPlace(id);
     }
 
@@ -2668,9 +2673,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// </summary>
     public void PushBump(string id, int maximum, string? credit = null)
     {
-        if (id == Pc) { PushHeroBump(maximum, credit); return; }
         // ARC-RENDER-5384 (0x42FA50, WO9): a blocked push puts the object back on the tile it left with its pixel offsets 0, 0.
         CentreOnTile(id);
+        if (id == Pc) { PushHeroBump(maximum, credit); return; }
         if (Build(id) is not { } build || Status(id) is not { } status || LifeState(id) is not { } state) return;
         var normal = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
         var fatigue = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
