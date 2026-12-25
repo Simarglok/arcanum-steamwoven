@@ -806,6 +806,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if base in STONE_SIGNS:
             part["status"], part["provenance"] = "master", f"rule:stone_sign:{part['id']}"
             part["note"] = f"{STONE_SIGNS[base]}; the sign a shape with the original's own cells as even squares (rule E); opaque (stone_sign.py, ARC-UI-3356)"
+        if base.replace("glyph.", "plate.", 1) in STONE_SIGNS and part["kind"] == "glyph":
+            part["note"] = "EMPTY: the sign is in the plate (stone_sign.py, ARC-UI-3356); small_kit.py, so the size is open"
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))
     return {"schema": kit_check.SCHEMA,
             "windows": {w.ident: {"name": w.name, "anchor": classes[w.ident]} for w in windows},

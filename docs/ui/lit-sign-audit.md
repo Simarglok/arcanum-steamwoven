@@ -34,7 +34,7 @@ because a smooth outline and the drawing's own scale never fall on whole cells.
 | 359, 360 | cells | the cells | yes | named in rule E |
 | 470 to 473 | cells | the cells | yes | accepted 2026-12-26 ([#5889](https://github.com/Simarglok/arcanum-steamwoven/issues/5889)) |
 | 501, 502 | cells | the cells | yes |  |
-| 506, 507, 508, 509 | cells; no rivets | the arrow one unit off its place, 507 and 509 darker, two rivets added | no, remade by [#3356](https://github.com/Simarglok/arcanum-steamwoven/issues/3356) |  |
+| 506, 507, 508, 509 | cells; no rivets | the arrow off its place (506, 507: 0.7 units left; 508, 509: 1.5 right), 507 and 509 darker, two rivets added | no, remade by [#3356](https://github.com/Simarglok/arcanum-steamwoven/issues/3356) |  |
 | 563 | cells | the cells | yes | accepted 2026-12-21 ([#3271](https://github.com/Simarglok/arcanum-steamwoven/issues/3271)) |
 | 568 | solid | solid | yes |  |
 | 624, 625, 667, 668 | cells | the cells | yes | accepted 2026-12-24 ([#5666](https://github.com/Simarglok/arcanum-steamwoven/issues/5666)) |

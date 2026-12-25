@@ -168,12 +168,17 @@ def button_named(name: str) -> Small:
     raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS)]}")
 
 
-# ARC-UI-3356: `stone_sign.py` makes the kit's plates of these; here they are built only when named (`--only`), for a comparison with the old look
+# ARC-UI-3356: `stone_sign.py` makes the kit's plates of these; here only their empty glyph layers are the kit's, the plates are the older look, written only outside masters/
 SIGNED = ("spelltech_add", "spelltech_minus", "follow_scroll_up", "follow_scroll_up_off", "follow_scroll_dwn", "follow_scroll_dwn_off")
 
 
+def kit_owned(parts: dict[str, Image]) -> dict[str, Image]:
+    """The parts this tool may write into the shared masters/: all but the plates of `SIGNED`."""
+    return {ident: image for ident, image in parts.items() if ident.startswith("glyph.") or owner_of(ident).name not in SIGNED}
+
+
 def selected(only: str | None) -> list[Small]:
-    return [button_named(n) for n in only.split(",")] if only else [b for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS) if b.name not in SIGNED]
+    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS]
 
 
 # --- the pack's frames -------------------------------------------------------------------------------------------------------
@@ -1844,6 +1849,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     records = local / "provenance" / "rule" if args.out is None else out / "records"
     buttons = selected(args.only)
     parts, sources = build_parts(args, buttons)
+    if out.resolve() == (local / "masters").resolve():
+        parts = kit_owned(parts)
     for ident, image in parts.items():
         covered = sum(1 for i in range(3, len(image.data), 4) if image.data[i] > 0) / (image.w * image.h)
         print(f"{ident:36s} {image.w} x {image.h}  covered {covered * 100:5.1f} %")

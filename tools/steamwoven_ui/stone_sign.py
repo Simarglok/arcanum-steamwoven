@@ -4,7 +4,7 @@
     python3 -B tools/steamwoven_ui/stone_sign.py compare DIR [--local-root DIR]
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). `build` writes the twelve plates into DIR, an ignored `local/` folder: at the kit's master size,
-or (`--scale pack`) at the HD pack's 4 px a unit, for a preview in the game. `compare` prints each plate's difference from the original after both are reduced to the original's cells.
+or (`--scale pack`) at the HD pack's 4 px a unit, for a preview in the game. `compare` prints the mean colours of the light cells, the dark cells and the stone, the original's beside each plate's, reduced to the original's cells.
 
 A sign is a shape with straight edges (`PLUS`, `MINUS`, `UP`, `DOWN`), fitted to the original's cells, filled with the original's own cells as even squares, one a unit. It lies
 sunk in the stone: the slot's shadow at its upper left, the lit lip at its lower right, both soft and short; the pressed Add and Remove glow instead, as their frames do.
@@ -163,7 +163,7 @@ def sunk(ground: np.ndarray, art: np.ndarray, b: Button, size, *, shadow: float,
 
 
 def glowing(ground: np.ndarray, art: np.ndarray, b: Button, size) -> np.ndarray:
-    """The pressed sign: its cells, and round it the red light the original's frame throws on the stone (the frame less the unlit stone, broad)."""
+    """The pressed sign: its cells, and round it the red light the original's frame throws on the stone (what its red has over its green and blue, broad)."""
     cells = sign_cells(b.shape, b.units)
     colour, cover = sign_picture(art, b.shape, b.units, size)
     red = np.clip(art[..., 0] - art[..., 1:].mean(-1), 0, None) * ~cells
@@ -218,7 +218,7 @@ def framed_pack(image: np.ndarray, units, size) -> np.ndarray:
 
 
 def pack_stone(b: Button, state: str, frames: dict, arts: dict, size) -> np.ndarray:
-    """647 and 648: the pack's rim of this state, the clean field of the idle one, both read as light only and given the original's broad colour (the pack's brown goes)."""
+    """647 and 648: the pack's rim (the pressed one of its own frame, hover the idle one, as in the original), the clean field of the idle one, both read as light only and given the original's broad colour (the pack's brown goes)."""
     bare = frames["bare"][b.name]
     stone = mixed(frames[b.name, state], bare, PANEL, b.units, size, 0.5) if state == "_pressed" else bare
     return toned(framed_pack(stone, b.units, size), arts[""], clear_of(b, 1), size, b.units, TONE) if state != "_pressed" else pressed_tone(stone, arts, b, size)
@@ -270,7 +270,7 @@ def compose(local_root: Path, pack: Path, scale: str = "master") -> dict:
     square = (114, 114) if scale == "master" else (128, 128)
     for b in BUTTONS:
         if b.screen:
-            for state, number in b.states.items():
+            for state, number in ((s, n) for s, n in b.states.items() if s != "_hover"):
                 stones[b.name, state] = np.asarray(Image.open(pack / b.screen / f"{b.name}-f{number:03d}.png").convert("L").convert("RGB").resize(square, Image.LANCZOS)).astype(float)
     stones["bare"] = bare_stones(stones["spelltech_add", ""], stones["spelltech_minus", ""], square)
     slab = np.asarray(Image.open(local_root / SLAB[0]).convert("RGB")).astype(float)
@@ -290,7 +290,7 @@ def compose(local_root: Path, pack: Path, scale: str = "master") -> dict:
 
 
 def differences(image: np.ndarray, art: np.ndarray, b: Button) -> dict:
-    """The plate reduced to the original's cells against the original: the mean colours of the light cells, the dark cells and the stone, and the sign's centre."""
+    """The plate reduced to the original's cells against the original: the mean colours of the light cells, the dark cells and the stone."""
     small = np.asarray(Image.fromarray(image).resize(b.units, Image.BOX)).astype(float)
     cells = sign_cells(b.shape, b.units)
     yy, xx = np.indices(cells.shape)

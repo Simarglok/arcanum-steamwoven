@@ -52,6 +52,11 @@ ARGS = type("Args", (), {})
 
 
 class PartTest(unittest.TestCase):
+    def test_the_plates_of_stone_sign_are_never_written_into_the_masters(self):
+        parts = {ident: None for ident in ("plate.spelltech_add", "plate.spelltech_add_hover", "glyph.spelltech_add", "plate.follow_scroll_dwn_off", "plate.scrllup")}
+        self.assertEqual(set(sk.kit_owned(parts)), {"glyph.spelltech_add", "plate.scrllup"})
+        self.assertTrue({b.name for b in sk.selected(None)} >= set(sk.SIGNED))        # their empty glyph layers are still made here
+
     def test_resample_is_exact_on_a_flat_frame_and_keeps_the_colour_of_a_half_covered_pixel(self):
         part = sk.resample(flat_frame(48, 24, (10, 20, 30)), 36, 18)
         self.assertEqual((part.w, part.h), (36, 18))
