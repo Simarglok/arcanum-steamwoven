@@ -87,6 +87,11 @@ STRAIGHTS = {766: ((346, 11, 748, 22), (340, 130, 758, 140), (346, 145, 748, 156
                    (60, 176, 270, 212), (60, 232, 270, 268), (60, 283, 270, 318), (60, 333, 270, 368)),
              322: ((434, 62, 441, 345), (699, 62, 706, 345)), 333: ((548, 207, 745, 240),)}
 STRAIGHTS[765] = STRAIGHTS[766]
+# The curled corners of the frames: between their two thin strokes the picture is the enlarged one, or the plank would cut a stroke.
+SCROLLS = {766: ((306, 6, 352, 62), (742, 6, 790, 62), (306, 100, 352, 200), (742, 100, 790, 200), (306, 345, 352, 392), (742, 345, 790, 392)), 322: ((424, 2, 480, 70), (662, 2, 716, 70), (424, 335, 480, 396), (662, 335, 716, 396))}
+SCROLLS[765] = SCROLLS[766]
+SCROLL_GAP = 7                                    # units: the widest gap closed there
+WHOLE = {333: ((469, 38, 486, 368),), 322: ((197, 263, 326, 322),)}      # no plank in a shadow, whatever the colour says: the slate of the slider's track, the black field
 FLOW_WIDE, FLOW_STEPS, FLOW_EDGE = 6.0, 14, 40.0  # px: how wide the direction of a line is measured; steps of 2 px to each side along it; the slope (Sobel, luma) from which a place is a line
 GRAIN = (1.1, 0.03)                              # px, share of the light
 STRAIGHT_SOFT = 14.0                             # px along the run
@@ -187,7 +192,7 @@ def cleaned(local_root: Path, bare: np.ndarray) -> dict[int, np.ndarray]:
     return out
 
 
-def fittings(clean: np.ndarray, bare: np.ndarray, runs=()) -> np.ndarray:
+def fittings(clean: np.ndarray, bare: np.ndarray, runs=(), scrolls=(), whole=()) -> np.ndarray:
     """1 where the unit picture shows something else than the plank in a shadow: a shadow takes the same share of each colour, brass does not, and a black field leaves nothing."""
     soft, ground = (np.dstack([ndi.gaussian_filter(image[..., c], 0.6) for c in range(3)]) for image in (clean, bare))
     share = (soft + 1.0) / (ground + 1.0)
@@ -202,7 +207,15 @@ def fittings(clean: np.ndarray, bare: np.ndarray, runs=()) -> np.ndarray:
     for x0, y0, x1, y1 in runs:                  # along a straight run a rim is whole: its darkest places have the wood's own colour
         axis = 1 if x1 - x0 > y1 - y0 else 0
         found[y0:y1, x0:x1] |= found[y0:y1, x0:x1].mean(axis, keepdims=True) > 0.5
+    for x0, y0, x1, y1 in scrolls:
+        found[y0:y1, x0:x1] |= ndi.binary_closing(found[y0:y1, x0:x1], np.ones((SCROLL_GAP, SCROLL_GAP)))
+    for x0, y0, x1, y1 in whole:
+        found[y0:y1, x0:x1] = True
     return found
+
+
+def fittings_of(number: int, clean: np.ndarray, bare: np.ndarray) -> np.ndarray:
+    return fittings(clean, bare, STRAIGHTS.get(number, ()), SCROLLS.get(number, ()), WHOLE.get(number, ()))
 
 
 def shade_of(clean: np.ndarray, bare: np.ndarray, found: np.ndarray) -> np.ndarray:
@@ -336,7 +349,7 @@ def mended(ground: np.ndarray, clean: np.ndarray, found: np.ndarray) -> np.ndarr
 
 def window(number: int, clean: np.ndarray, bare: np.ndarray, wood: np.ndarray, art: np.ndarray) -> np.ndarray:
     """One background on the master's grid: the plank in the original's shadows, the fittings over it."""
-    found = fittings(clean, bare, STRAIGHTS.get(number, ()))
+    found = fittings_of(number, clean, bare)
     light = plank.resized(shade_of(clean, bare, found)[..., None], ZONE)
     cover = ndi.gaussian_filter(plank.resized(ndi.binary_dilation(found, np.ones((3, 3))).astype(float)[..., None], ZONE, Image.NEAREST)[..., 0], 1.6)
     picture = flowed(toned(art, clean), cover > 0)
@@ -451,7 +464,7 @@ def build(local_root: Path, out: Path, shown: Path | None) -> dict:
             record["outputs"][COVER] = save(cover_part(plane, enlarged(local_root, "oval", ZONE)[..., 0]), out / f"{COVER}.png")
         plane = np.clip(np.rint(fb.ramp_edges(plane, edge)), 0, 255)
         record["seams"][name] = ss.seams_in(edge, plane)
-        found = fittings(clean[number], bare, STRAIGHTS.get(number, ())) & (clean[number] @ LUMA > 30)       # the brass, not the black fields
+        found = fittings_of(number, clean[number], bare) & (clean[number] @ LUMA > 30)       # the brass, not the black fields
         record["likeness"][name] = {"original": plank.likeness(clean[number], clean[number], found), "result": plank.likeness(plane, clean[number], found)}
         record["outputs"][name] = save(plane, out / f"{name}.png")
         if shown:

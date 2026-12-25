@@ -44,13 +44,23 @@ class PlaceTests(unittest.TestCase):
             self.assertTrue(brass < reach and ring.radius + brass < min(ring.x, ring.y, 800 - ring.x, 400 - ring.y))
 
     def test_the_boxes_lie_in_the_window(self):
-        for table in (mb.TRIMS, mb.STRAIGHTS, mb.PICTURES):
+        for table in (mb.TRIMS, mb.STRAIGHTS, mb.PICTURES, mb.SCROLLS, mb.WHOLE):
             for boxes in table.values():
                 for x0, y0, x1, y1 in boxes:
                     self.assertTrue(0 <= x0 < x1 <= 800 and 0 <= y0 < y1 <= 400, (x0, y0, x1, y1))
 
 
 class WoodTests(unittest.TestCase):
+    def test_a_gap_between_two_strokes_is_closed_and_a_whole_place_is_a_fitting(self):
+        bare = wood()
+        clean = bare.copy()
+        clean[100:104, 100:200] = clean[109:113, 100:200] = BRASS
+        self.assertFalse(mb.fittings(clean, bare)[106, 110:190].any())
+        self.assertTrue(mb.fittings(clean, bare, scrolls=((90, 90, 210, 125),))[106, 110:190].all())
+        found = mb.fittings(clean, bare, whole=((300, 50, 320, 90),))
+        self.assertTrue(found[50:90, 300:320].all())
+        self.assertFalse(found[50:90, 330:340].any())
+
     def test_a_shadow_is_wood_and_brass_and_black_are_fittings(self):
         bare = wood()
         clean = bare.copy()
