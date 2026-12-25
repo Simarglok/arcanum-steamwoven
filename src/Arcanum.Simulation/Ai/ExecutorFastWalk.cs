@@ -61,6 +61,6 @@ public static partial class AiExecutorRules
         if (!plansAgain) return End(AiExecutorReason.StepBlocked);
         // The charge may have passed the turn: the goal that plans again waits for the next pass, which sees it.
         if (frames.Count > 1) frames[^2] = frames[^2] with { RunSteps = count };
-        return new(Move.Pop, Delay: 1, Reason: AiExecutorReason.StepBlocked);
+        return new(Move.Pop, Delay: 1, Reason: AiExecutorReason.StepBlocked, Flags: flags);
     }
 }

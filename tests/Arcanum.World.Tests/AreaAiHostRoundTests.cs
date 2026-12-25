@@ -274,6 +274,47 @@ public sealed class AreaAiHostRoundTests
         Assert.IsFalse(host.FastWalk(f.A), "combat mode");
     }
 
+    // ARC-COMBAT-5628 (0x4B7690 → 0x4B7010, GT230): 7 points pay three tiles and refuse the fourth: in Original the next NPC's hook is played inside that payment with the mover on its old tile, then the mover is relocated and its run is over.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void A_failed_payment_plays_the_next_npcs_hook_before_the_relocation_in_Original_alone(RuleMode mode)
+    {
+        var f = AreaAiHostRebindTests.Open();
+        using var fixture = f;
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, f.Session.SelectRules(mode));
+        AreaAiHost host = null!;
+        var world = RoundWorld(f);
+        var seen = new List<(SessionCombatant Actor, CellCoord Mover)>();
+        host = new AreaAiHost(f.Session, f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, new CellCoord(50, 40))]) with
+        {
+            NextTurnDecides = () =>
+            {
+                seen.Add((f.Session.QueryCombatRound()!.Actor, host.Tile(f.A)!.Value));
+                AreaTurnBased.Step(f.Session, world, true, host, AreaTurnBased.MaxSubturnsPerFrame, eventFired: false);
+            },
+        }, new AreaEventWorld(() => f.Combat, () => null, ai: () => host), world);
+        var from = host.Tile(f.A)!.Value;
+        BeginRound(f);
+        host.ObserveRound();
+        host.HookedSubturn = f.Session.QueryCombatSubturnStarts();
+        var started = f.Session.StartGoal(new(f.A, GoalStarters.NoInterrupt, new GoalFrame(GoalType.MoveNearTile, tile: new(from.X, from.Y + 7))), new Ports());
+        Assert.IsTrue(started.Started);
+
+        for (var i = 0; i < 40 && Alive(host, started.Handle!.Value); i++) host.Frames().AdvanceHost(50);
+
+        Assert.IsFalse(Alive(host, started.Handle!.Value), host.TraceOf(f.A)?.Step);
+        Assert.AreEqual(new CellCoord(from.X, from.Y + 3), host.Tile(f.A), host.TraceOf(f.A)?.Step);
+        if (mode == RuleMode.Original)
+        {
+            CollectionAssert.AreEqual(new[] { (SessionCombatant.Critter(f.B), from) }, seen);
+            Assert.AreEqual(1, host.FastMoves);
+            Assert.AreNotEqual(SessionCombatant.Critter(f.A), f.Session.QueryCombatRound()!.Actor);
+        }
+        else Assert.AreEqual((0, 3), (seen.Count, host.FastMoves));
+        Assert.AreEqual(0, host.OffTurnSteps);
+    }
+
     // ARC-COMBAT-5628 (0x43E770): the relocation tests no occupant, writes the last step's facing, plays no step and tells the entry of its tile.
     [TestMethod]
     public void A_jump_stands_the_npc_on_the_tile_at_once_and_two_may_share_one()
