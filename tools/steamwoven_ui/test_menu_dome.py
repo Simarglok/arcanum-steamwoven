@@ -10,6 +10,7 @@ from . import pngio
 
 MASTER = (222, 222)
 FACE, SHADED = (60, 70, 20), (30, 35, 10)
+LIT = {"nextbut": ((0, 230, 80), (0, 62, 35)), "backbut": ((250, 60, 60), (80, 11, 25))}
 CELLS = {"nextbut": ((0, 160, 60), (0, 60, 30)), "backbut": ((200, 30, 30), (80, 10, 20))}
 
 
@@ -25,7 +26,7 @@ def frame(name: str, state: str) -> pngio.Image:
             if math.hypot(u - md.CENTRE[0], v - md.CENTRE[1]) <= md.FACE:
                 colour = SHADED if state == "pressed" and math.hypot(u - md.SHADE[0], v - md.SHADE[1]) > md.SHADE[2] else FACE
                 if md.distance(u, v, points) < 0:
-                    colour = CELLS[name][0 if (x + y - down) % 2 else 1]
+                    colour = (LIT if state == "hover" else CELLS)[name][0 if (x + y - down) % 2 else 1]
             image.data[(y * md.SIZE + x) * 4:(y * md.SIZE + x) * 4 + 4] = bytes((*colour, 255))
     return image
 
@@ -33,7 +34,7 @@ def frame(name: str, state: str) -> pngio.Image:
 class MenuDomeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        frames = {name: {state: frame(name, state) for state in ("idle", "pressed")} for name in md.ARROWS}
+        frames = {name: {state: frame(name, state) for state in ("idle", "pressed", "hover")} for name in md.ARROWS}
         cls.parts = {name: md.parts(name, frames, MASTER, lambda i, j: 1.0) for name in md.ARROWS}
 
     def at(self, name: str, state: str, u: float, v: float) -> tuple[int, ...]:
@@ -65,6 +66,24 @@ class MenuDomeTests(unittest.TestCase):
             for x, y in ((24, 27), (25, 27), (25, 28), (34, 30)):
                 self.close(self.at(name, "idle", x + 0.5, y + 0.5), light if (x + y) % 2 else dark)
                 self.close(self.at(name, "pressed", x + 0.5, y + 1.5), light if (x + y) % 2 else dark)
+
+    def test_the_hover_picture_is_made_from_the_hover_frame(self):
+        for name, (light, dark) in LIT.items():
+            for x, y in ((24, 27), (25, 27)):
+                self.close(self.at(name, "hover", x + 0.5, y + 0.5), light if (x + y) % 2 else dark)
+
+    def test_a_narrow_highlight_keeps_its_strength(self):
+        # a light band one unit wide on the rim, read back as pixels of one unit: the kernel alone smears it, the corrections bring it back
+        samples = []
+        for y in range(md.SIZE):
+            for x in range(md.SIZE):
+                share = sum(1 for i in range(8) for j in range(8) if abs(math.hypot(x + (i + 0.5) / 8 - md.CENTRE[0], y + (j + 0.5) / 8 - md.CENTRE[1]) - 24.5) < 0.5) / 64
+                if math.hypot(x + 0.5 - md.CENTRE[0], y + 0.5 - md.CENTRE[1]) <= md.FACE + 0.2:
+                    samples.append((x + 0.5, y + 0.5, (40 + 200 * share,) * 3))
+        table, plain = md._polar(samples), md._splat(samples)
+        for angle in range(0, 360, 15):
+            self.assertGreater(md._polar_at(table, 24.5, angle)[0], md._polar_at(plain, 24.5, angle)[0] + 20, angle)
+            self.assertLess(md._polar_at(table, 22.8, angle)[0], 70, angle)
 
     def test_the_lines_follow_one_light_from_the_upper_left(self):
         # above a shaft the edge is dark, below it is light, at both buttons; Next's left end is dark, Back's right end light

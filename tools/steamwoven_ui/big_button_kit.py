@@ -573,8 +573,9 @@ def frames_of(args: argparse.Namespace) -> Path:
 def cmd_check(args: argparse.Namespace) -> int:
     for b in selected(args):
         master_of(b)
-        for number in sorted(b.frames.values()):
-            original_frame(frames_of(args), b, number)
+        for source in (o for o in BUTTONS if o is b or (b.built and o.built)):      # a built button is made from the frames of both arts
+            for number in sorted(source.frames.values()):
+                original_frame(frames_of(args), source, number)
         for state in () if b.built else b.frames:
             pack_frame(school_kit.pack_local(args.local_root), b, state)
     print(f"BIG BUTTON KIT check PASS ({len(selected(args))} arts)")

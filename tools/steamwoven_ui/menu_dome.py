@@ -32,7 +32,8 @@ SHADE = (40.5, 40.0, 30.0)      # the edge of the ring's shadow on the pressed d
 SHADE_SOFT = 0.9                # units the shadow's edge takes
 RIM_FROM, RIM_FULL = 20.5, 22.5     # the face's field fades into the rim's polar map between these radii
 STEP_R, STEP_A = 0.1, 2.0       # the polar map's grid: units, degrees
-SIGMA_R, SIGMA_A = 0.27, 4.0    # its kernel
+SIGMA_R, SIGMA_A = 0.27, 6.0    # its kernel
+RIM_PASSES = 5                  # corrections of the map by what its own pixels lack against the original's: one kernel alone dims the narrow highlight by a quarter
 FIELD_SIGMA = 1.4               # units: the face's smooth field
 CELL_SIGMA = 1.5                # units: the sign's fields
 SIGN_MARGIN = 2.0               # units round the sign that do not feed the dome's field
@@ -113,8 +114,8 @@ def _at(field: list[list[Colour]], u: float, v: float) -> Colour:
     return tuple((a[k] * (1 - fx) + b[k] * fx) * (1 - fy) + (c[k] * (1 - fx) + d[k] * fx) * fy for k in range(3))  # type: ignore[return-value]
 
 
-def _polar(samples: list[tuple[float, float, Colour]]) -> list[list[Colour]]:
-    """[radius step][angle step] -> colour."""
+def _splat(samples: list[tuple[float, float, Colour]]) -> list[list[Colour]]:
+    """The kernel mean of the samples: [radius step][angle step] -> colour."""
     nr, na = int(FACE / STEP_R) + 4, int(360 / STEP_A)
     acc = [[[0.0, 0.0, 0.0, 0.0] for _ in range(na)] for _ in range(nr)]
     reach_r, reach_a = int(4 * SIGMA_R / STEP_R), int(3 * SIGMA_A / STEP_A)
@@ -133,6 +134,33 @@ def _polar(samples: list[tuple[float, float, Colour]]) -> list[list[Colour]]:
                     cell[k] += w * c[k]
                 cell[3] += w
     return [[(c[0] / c[3], c[1] / c[3], c[2] / c[3]) if c[3] > 1e-9 else (0.0, 0.0, 0.0) for c in row] for row in acc]
+
+
+def _polar(samples: list[tuple[float, float, Colour]]) -> list[list[Colour]]:
+    """The rim's polar map. RIM_PASSES times the map is read back as pixels of the original (their mean over a pixel, black outside the face) and what they lack is added through the same kernel."""
+    merged: dict[tuple[float, float], list[Colour]] = {}
+    for x, y, c in samples:
+        if RIM_FROM - 1 <= math.hypot(x - CENTRE[0], y - CENTRE[1]) <= FACE - 0.4:       # beyond it a pixel is mostly the black gap
+            merged.setdefault((x, y), []).append(c)
+    pixels = [(x, y, tuple(sum(c[k] for c in cs) / len(cs) for k in range(3))) for (x, y), cs in merged.items()]
+    table = _splat(pixels)  # type: ignore[arg-type]
+    inside = []
+    for x, y, _ in pixels:
+        places = []
+        for dx in (-0.375, -0.125, 0.125, 0.375):
+            for dy in (-0.375, -0.125, 0.125, 0.375):
+                r = math.hypot(x + dx - CENTRE[0], y + dy - CENTRE[1])
+                if r <= FACE:
+                    places.append((r, math.degrees(math.atan2(y + dy - CENTRE[1], x + dx - CENTRE[0]))))
+        inside.append(places)
+    for _ in range(RIM_PASSES):
+        lacks = []
+        for (x, y, c), places in zip(pixels, inside):
+            read = [_polar_at(table, r, a) for r, a in places]
+            lacks.append((x, y, tuple(c[k] - sum(v[k] for v in read) / 16 for k in range(3))))
+        more = _splat(lacks)  # type: ignore[arg-type]
+        table = [[tuple(min(255.0, max(0.0, a[k] + b[k])) for k in range(3)) for a, b in zip(row, extra)] for row, extra in zip(table, more)]  # type: ignore[misc]
+    return table
 
 
 def _polar_at(table: list[list[Colour]], r: float, angle: float) -> Colour:
