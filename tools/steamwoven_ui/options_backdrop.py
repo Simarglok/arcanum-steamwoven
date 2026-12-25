@@ -12,7 +12,7 @@ The original is the measure. Every fitting stands at the original's own place, 3
 - The eight sunk fields are one and the same in the original: the light it takes from the wood (`field_shade`) is the mean of all eight, a channel at a time, and their lit lower and right edge is a line of one unit in the art's own light.
 - The iron plates, brass frames, message window, dark wood and the two lower knots come from the art enlarged by Real-ESRGAN (`realesrgan-ncnn-vulkan -s 4 -n realesrgan-x4plus`, pinned by hash),
   corrected toward the art's tone (`toned`). The dark wood takes a fine grain from the plank, so it is not flat.
-- All brass has the kit's common surface (`brassed`): the spots and scratches of the accepted map frame's bracket and a crisp light edge to the upper left; its form and tone are the art's.
+- All brass has the kit's common surface (`brassed`): the spots and scratches of the accepted map frame's bracket and, by rule, a crisp light edge to the upper left and a dark one to the lower right; its form and tone are the art's.
 - The upper knot is too small for the enlarger. It is the lower left knot, 1.2 times smaller (`KNOT_FIT`): its relief is taken from there and laid into the light wood, then toned to the art.
 - The brass ring round the upper knot has no live part of its own; it is turned about its fitted middle, so it is round.
 
@@ -51,8 +51,8 @@ KNOT_FIT = (94.5, 522.0, 1.2003)                 # the same point of the lower l
 RING = (128.0, 109.83, 47.13)                    # the ring's middle and the radius of its ridge, fitted on the art
 RING_IN, RING_OUT = 45.8, 48.9
 RIVETS = ((239.85, 4.2, 3.0), (221.15, 33.25, 2.9), (556.55, 4.15, 3.0), (573.9, 35.0, 2.9))     # middle and radius
-BRASS_BOXES = FRAMES + ((76, 58, 180, 162), (192, 488, 610, 600))     # where brass is looked for: the two frames, the ring, the message window
 BRASS_DEPTH, BRASS_EDGE = 1.6, (0.30, 0.22)      # the strength of its spots and scratches; how much the edges to the light rise and those away from it fall
+BRASS_BOXES = FRAMES + ((76, 58, 180, 162), (192, 488, 610, 600)) + tuple((x - r - 1, max(y - r - 1, 0), x + r + 1, y + r + 1) for x, y, r in RIVETS)     # where brass is looked for: the two frames, the ring, the message window, the rivets
 GRAIN = 0.35                                     # share of the plank's fine grain the dark wood takes
 ROUNDS = 3
 
