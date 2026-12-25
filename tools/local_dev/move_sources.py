@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MAP = "docs/architecture/source-folders.csv"
 PROJECTS = ("World", "Session", "Godot")
 AT_ROOT = "."
+SORTED = "docs/verification/address-methods.csv"  # its test wants the rows in the order of file and member
 Rules = Mapping[str, tuple[tuple[str, str], ...]]  # project -> (name pattern, folder)
 
 CITED = re.compile(r"(?P<head>\bArcanum\.(?P<project>World|Session|Godot)/)(?P<folder>(?:[A-Za-z]+|\*)/)?(?P<name>[A-Za-z_][A-Za-z0-9_.]*\*?)")
@@ -103,6 +104,14 @@ def rewrite(path: str, text: str, targets: Mapping[str, Mapping[str, str]]) -> s
     return text
 
 
+def in_order(text: str) -> str:
+    """The lines of the SORTED register by file and member, as its test compares them; another shape stays as it is."""
+    header, *lines = text.splitlines(keepends=True)
+    if header.split(",")[:2] != ["file", "member"]:
+        return text
+    return "".join([header, *sorted(lines, key=lambda line: next(csv.reader([line]))[:2])])
+
+
 def git(root: Path, *arguments: str) -> str:
     done = subprocess.run(("git", "-C", str(root), *arguments), capture_output=True, text=True, check=False)
     if done.returncode != 0:
@@ -136,6 +145,7 @@ def run(root: Path, projects: Iterable[str], dry_run: bool = False) -> tuple[int
             continue
         changed = rewrite(path, text, targets)
         if changed != text:
+            changed = in_order(changed) if path == SORTED else changed
             texts[path] = changed
     if not dry_run:
         by_folder: dict[str, list[str]] = {}

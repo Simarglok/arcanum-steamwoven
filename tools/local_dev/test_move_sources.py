@@ -116,6 +116,13 @@ class SyntheticTests(unittest.TestCase):
         self.assertEqual((1, 1), self.run_all())
         self.assertEqual(f"{WORLD}/Magic/OrbGlow.cs {WORLD}/Magic/Orb.cs {WORLD}/Magic/Orb.cs {WORLD}/Traps/OrbTrap.cs\n", self.text(PAGE))
 
+    def test_the_sorted_register_stays_sorted(self):
+        rows = [f"{WORLD}/Hub.cs,A.B,1\n", f"{WORLD}/OrbCast.cs,C,2\n", f'{WORLD}/OrbCast.cs,"D, E",3\n', f"{WORLD}/OrbTrap.cs,A,4\n", f"{WORLD}/Pit.cs,A,5\n"]
+        self.add(move_sources.SORTED, "file,member,x\n" + "".join(rows))
+        self.run_all()
+        self.assertEqual(["file,member,x", f"{WORLD}/Hub.cs,A.B,1", f"{WORLD}/Magic/OrbCast.cs,C,2", f'{WORLD}/Magic/OrbCast.cs,"D, E",3',
+                          f"{WORLD}/Pit.cs,A,5", f"{WORLD}/Traps/OrbTrap.cs,A,4"], self.text(move_sources.SORTED).splitlines())
+
     def test_one_project_leaves_the_others_and_a_dry_run_everything(self):
         before = self.tree()
         self.assertEqual((4, 3), self.run_all(dry_run=True))
