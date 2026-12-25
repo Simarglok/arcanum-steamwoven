@@ -282,7 +282,7 @@ public partial class AreaSchematicWindowView : Control
     {
         var (art, place) = Place(hit);
         var frame = Frame(art, hit);
-        if (controls is not null && AreaKitRoundPartsLayer.KitItem(art, controls.Buttons[(art, frame == 1 ? 1 : 0)], place) is { } ring) 
+        if (controls is not null && AreaKitRoundPartsLayer.KitItem(art, controls.Buttons[(art, frame == 1 ? 1 : 0)], place) is { } ring)
         {
             rings.Add(hit.Kind == Kind.Assemble ? ring with { Rect = ring.Rect.Grow(DomeOverlap) } : ring);
             return;
