@@ -38,17 +38,17 @@ public sealed partial class GameSessionOwner
         _inventory.Seeds.TryGetValue(map, out var seed) && seed.Holders.TryGetValue(npc, out var holder) && holder.Kind == SessionHolderKind.Npc
             ? [.. _inventory.Current(seed, holder, item => DroppedCell(map, seed, item)).Select(item => Incoming(item.Entity, item.Facts))] : null;
 
-    // The effective carry weight and the aptitude (in the equipment rules' range) of an NPC with that base strength, under its effect list and life state; null for stats the character rules refuse.
-    private (int CarryWeight, int Aptitude)? NpcCarryStats(SessionLifeTarget target, IReadOnlyList<int> stored, int strength)
+    // The effective carry weight, aptitude (in the equipment rules' range) and strength of an NPC with that base strength, under its effect list and life state; null for stats the character rules refuse.
+    private (int CarryWeight, int Aptitude, int Strength)? NpcCarryStats(SessionLifeTarget target, IReadOnlyList<int> stored, int strength)
     {
         var life = _life.Critters.TryGetValue(target.Entity!, out var record) ? record.State : target.Loaded;
         var context = new CharacterStatContext(Math.Clamp(NpcSectorAptitude?.Invoke(target.Entity!) ?? 0, -CharacterStatRules.MaxSectorAptitudeAdjustment, CharacterStatRules.MaxSectorAptitudeAdjustment), Math.Clamp(life.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel), life.Conditions.HasFlag(LifeConditions.CrippledLegsBoth));
         if (NpcStats(target, stored, CharacterStat.Strength, strength) is not { } owner || owner.Query(context).Snapshot is not { } snapshot) return null;
-        return (snapshot.GetEffective(CharacterStat.CarryWeight), Math.Clamp(snapshot.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude));
+        return (snapshot.GetEffective(CharacterStat.CarryWeight), Math.Clamp(snapshot.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude), snapshot.GetEffective(CharacterStat.Strength));
     }
 
     // The load of a list for those stats; null for an item the weight rules refuse.
-    private static SessionNpcCarry? NpcCarry(IReadOnlyList<CarriedItem> items, (int CarryWeight, int Aptitude) stats)
+    private static SessionNpcCarry? NpcCarry(IReadOnlyList<CarriedItem> items, (int CarryWeight, int Aptitude, int Strength) stats)
     {
         try
         {

@@ -1,4 +1,5 @@
 using Arcanum.Simulation;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Items;
 
@@ -93,6 +94,31 @@ public sealed partial class GameSessionOwner
             if (stored.Count == 0 || NpcCarryStats(facts.Target, stored, stored[0]) is not { } stats || NpcCarry(mark.Before, stats) is not { } before || NpcCarry(now, stats) is not { } after) continue;
             if (before.Level != after.Level && EncumbranceRule() is { } rule) RecalculateNpcEncumbrance(facts.Target, NpcTimerMap(npc, listed), rule, after.Level, revise: false);
         }
+    }
+
+    // Whether a change of an effect list can move the strength: the rule it adds, or one of those it may remove (by number, else any the list has).
+    private static bool TouchesStrength(NpcEffectOp op, IReadOnlyDictionary<int, SessionEffectDefinition> definitions)
+    {
+        static bool Touches(SessionEffectDefinition rule) => EffectDomain.Stats(rule) is { } stats && stats.Modifiers.Any(modifier => modifier.Stat == CharacterStat.Strength);
+        return op.Add is { } rule ? Touches(rule) : op.RemoveNumber is { } number ? definitions.TryGetValue(number, out var known) && Touches(known) : definitions.Values.Any(Touches);
+    }
+
+    // An NPC's effective strength and encumbrance level now, or null when the host or the seeds cannot give them.
+    private (int Strength, int Level, SessionMapId Listed)? NpcStrengthLoad(SessionLifeTarget target)
+    {
+        if (NpcLoadFacts is not { } ask || target.Entity is not { } npc) return null;
+        var listed = NpcCarryMap(_actor.Map, npc);
+        if (NpcCarriedItems(listed, npc) is not { } items || ask(npc) is not { } facts) return null;
+        var stored = NpcStatsOverSheet(npc, facts.Stored);
+        if (stored.Count == 0 || NpcCarryStats(target, stored, stored[0]) is not { } stats || NpcCarry(items, stats) is not { } carry) return null;
+        return (stats.Strength, carry.Level, listed);
+    }
+
+    // The effect add and removal's own recalculation (0x4E9F70, 0x4EA520): only when the effective strength moved, and then as an item's. An effect on the carry weight or the aptitude alone recalculates nothing. Effect 158 changes the speed, so it calls no second one.
+    private void SettleNpcStrength(SessionLifeTarget target, (int Strength, int Level, SessionMapId Listed) before)
+    {
+        if (NpcStrengthLoad(target) is not { } after || after.Strength == before.Strength || after.Level == before.Level || EncumbranceRule() is not { } rule) return;
+        RecalculateNpcEncumbrance(target, NpcTimerMap(target.Entity!, after.Listed), rule, after.Level, revise: false);
     }
 
     private static bool SameLoad(CarriedItem[] before, CarriedItem[] now) => before.Where(Weighs).SequenceEqual(now.Where(Weighs));

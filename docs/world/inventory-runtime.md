@@ -895,8 +895,33 @@ rule of effect 158 and the seven message lines.
 
 The speed effects of the level slow the hero's walk from its next tile step ([pace by Speed](gait-runtime.md#pace-by-speed-arc-world-5458)).
 
-**Not ready.** An NPC's level and its consequences; the level's display in the
-inventory window (N6).
+**Not ready.** The level's display in the inventory window (N6).
+
+### Encumbrance of an NPC (ARC-COMBAT-5707)
+
+The original has one rule for the hero and an NPC (0x466640, 0x467860, 0x4E9F70, 0x4EA520, 0x4B0980 into 0x45F820; ledger WE7, WE11), so both rule
+modes have it. The host gives the session an NPC's life target and stored stats (`NpcLoadFacts`, linked with the NPC lives by `WorldAssembly.LinkNpcLives`).
+
+- **Items.** The inventory's stores name the NPC just before its list changes: the added lists, the taken map items and the dropped ones. Every move passes one of
+  the three (give, take, barter, pickup, hand-over, loot, restock, a script's move, a critical's drop, a throw, a decaying or destroyed body, an assembly), so no caller asks for the
+  recalculation itself. At the revision the level of the list before is compared with the level now; only a changed level writes. No revision of its own.
+- **Stacks.** Units that join a held stack follow the switch above (WEA1), as the hero's.
+- **Effects.** An add or a removal compares the effective strength, then the level. An effect on the carry weight or the aptitude alone recalculates nothing.
+- **Cost.** The host is read once per NPC and revision, and only when the weight of the list changed. Restocking all of a Shrouded Hills window at once (68 NPCs, 30 containers) reads 32 NPCs, slows none and takes
+  92 ms with the restock itself (`QuestScenarioNpcEncumbranceRealDataTests`). A container, a merchant's substitute among them, has no encumbrance.
+- **Old saves.** A load recalculates nothing, as in the original, and no field is saved for it. A companion that was loaded in an older build keeps its full speed until a move, a strength point or an effect changes its
+  level; then it gets every entry that is due. A move within the level writes nothing: the original compares the levels, not the entries.
+
+What an installed companion carries as recruited (`LevelledCombatStatsCensusRealDataTests`, all 37 printed; speed is at least 1). The fatigue drains from level 4 on.
+
+| Companion | Carries | Level 1 from | 2 | 3 | 4 (tires) | 5 | 6 | Speed at levels 0 to 6 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sogg Mead Mug | 7500 | 1125 | 2250 | 3375 | 4500 | 5625 | 6750 | 10, 8, 6, 4, 2, 1, 1 |
+| Magnus | 5000 | 750 | 1500 | 2250 | 3000 | 3750 | 4500 | 7, 7, 5, 3, 1, 1, 1 (his map data stores one entry at level 0) |
+| Gar | 5500 | 825 | 1650 | 2475 | 3300 | 4125 | 4950 | 12, 10, 8, 6, 4, 2, 1 |
+
+Not reached: an NPC no attached seed lists (its load cannot be read), one the host has no combat values of, and a session without the rule of effect 158. The original rebuilds the entries when a wear move
+takes out and puts back an item heavy enough to cross a level; here, as for the hero, a revision that ends with the same list writes nothing.
 
 ## Hero inventory grid (ARC-UI-019)
 
