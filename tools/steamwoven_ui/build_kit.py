@@ -163,6 +163,13 @@ def schematic_page_parts() -> list[dict]:
     return parts
 
 
+def reading_desk_part() -> dict:
+    """ARC-UI-2931: the desk under the reading window's sheets. No original art is the bare desk: it is painted into every sheet's art."""
+    part = new_part(READING_DESK, "backdrop", "zone", ["G16"], "BD-D", "BD-D", f"{READING_WOOD}; the sheets lie on it", master=True, provenance=f"codex:reading_backdrop:{READING_DESK}")
+    part["size"], part["size_basis"] = list(READING_DESK_SIZE), "rule"
+    return part
+
+
 def new_parts() -> list[dict]:
     parts = [
         new_part(f"cap.{strip}_strip_{side}", "cap", f"{strip}-strip-{side}-end", [window], "BOARD", "B-BOARD",
@@ -528,6 +535,10 @@ SHEET_PAGES = frozenset({"sheet.skills_window", "sheet.disciplines_window", "she
 # ARC-UI-2930 (BD-C): the logbook's two background pieces and its page frame; logbook_backdrop.py holds the places (a test pins the ids)
 LOGBOOK_PIECES = frozenset({"backdrop.logbooks_side", "backdrop.book_main"})
 LOGBOOK_FRAME = "sheet.book_quests"
+# ARC-UI-2931 (BD-D): the reading window's side bar and the six sheets; the desk between them is a new part (`reading_desk_part`); reading_backdrop.py holds the places (a test pins the ids and sizes)
+READING_SIDE, READING_DESK, READING_DESK_SIZE = "backdrop.writensidebar", "backdrop.readingdesk", (2406, 1440)
+READING_SHEETS = frozenset({"sheet.bookbackground", "sheet.newsbackground", "sheet.notebackground", "sheet.telebackground", "sheet.stone_plaque", "sheet.vendnewsback"})
+READING_WOOD = "method A: the wood of the schematic window (batch BD-F, bd-schematic-wood) in the tone of the logbook's wood (reading_backdrop.py); no kit part and no lens ring shadow in it"
 
 
 def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindow]) -> dict:
@@ -659,11 +670,18 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident == LOGBOOK_FRAME:  # ARC-UI-2930 (BD-C): the cloth cover round the pages
             part["status"], part["provenance"] = "master", f"rule:logbook_backdrop:{ident}"
             part["note"] = "pack first (#3206): the old HD pack's frame resampled by area to the master, the pages' hole open (logbook_backdrop.py, ARC-UI-2930)"
+        if ident == READING_SIDE:  # ARC-UI-2931 (BD-D): the left 132 units of the one desk
+            part["status"], part["provenance"], part["note"] = "master", f"codex:reading_backdrop:{ident}", READING_WOOD
+        if ident in READING_SHEETS:  # ARC-UI-2931 (BD-D): the sheet alone with its shadow, clear round it
+            part["status"], part["provenance"] = "master", f"rule:reading_backdrop:{ident}"
+            part["note"] = ("pack first (#3206): the sheet of the old HD pack's frame cut from its desk, in the original's tone, over the shadow the original casts there; "
+                            "clear round it, so backdrop.readingdesk shows (reading_backdrop.py)")
         if lead.kind == "board":
             part["status"], part["provenance"] = "master", f"fit:{part['id']}"
             part["note"] = "strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927: the only heights that bake to the four steps exactly"
         parts.append(part)
     parts.extend(new_parts())
+    parts.append(reading_desk_part())
     parts.extend(dome_hud_parts({p["id"]: p for p in parts if p["id"] in SKILL_PLATES or p["id"] in DISC_PLATES or p["id"] in SCHOOL_PLATES}))
     parts.extend(page_button_parts({p["id"]: p for p in parts if p["id"] in PAGE_PLATES}))
     parts.extend(small_parts({p["id"]: p for p in parts if p["id"] in SMALL_PLATES}))

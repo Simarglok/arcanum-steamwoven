@@ -964,7 +964,7 @@ The rules are in the [ledger BD1–BD7](../research/ledger/npc-ai.md#body-decay-
 Known differences (documented, not bugs):
 
 - The hero's own death queues no decay event here (the game is over); the original queues one for a PC too.
-- The items of a dead follower that died away from its home map stay with the destroyed critter (a seed other than the body's map is not read).
+- The body of a follower that died away from its home map does not decay: it stays there with its items (issue #5752).
 - Whether any installed creature carries the "no decay" critter flag (0x40 of critter flags 2) is read from the data when each creature is built: such a body is never removed, as in the original.
 
 ## ARC-INPUT-1123 — Lockpicks need 4 action points to start (2026-11-12)
@@ -2122,6 +2122,18 @@ With HD on, the schematic window's two list buttons, the big assemble dome and t
 | 2 | Hold down a list button, then the big dome. | The held button goes darker and does not move. | open |
 | 3 | Page through schematics you can make, whose parts are missing, and whose skill you lack. | The lamps beside the dome are green arrows, yellow arrows and plain red. | open |
 
+## ARC-WORLD-5729 — the body of a companion that died away from its home map (2026-12-25)
+
+A companion that died in a cave or a house, away from the map you met it on, left a body that could not be looted and that moved along when you left the map. It now stays where it died and is looted like any other body, with both rule sets (issue #5729). Known difference: the body does not decay after a day (issue #5752).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into a cave or a house and let him die there. Click his body. | It lies where he fell; the loot window opens with what he carried. | open |
+| 2 | Take one item, leave the map and come back. | The body lies on the same spot; the item you took is not in it, everything else is. | open |
+| 3 | Save beside the body, load, and open it again. | The same body and list. | open |
+| 4 | Go to the place where you first met him. | No second body of him lies there. | open |
+| 5 | Raise him after you took his things. | He stands up where he lay, with only what you left. | open |
+
 ## ARC-UI-5209 — the logbook's side tabs (2026-12-25)
 
 | # | Step | Expected, as in the original | Status |
@@ -2177,6 +2189,16 @@ Needs two monitors attached to the Mac. Hold Shift while the game starts to open
 | 2 | Choose the other monitor and press Play. Quit and start the game again. | Both times the game opens in fullscreen on the chosen monitor. | open |
 | 3 | Press F11, quit in the window and start again. | The window opens in the middle of the chosen monitor, its title bar below the menu bar. | open |
 | 4 | Quit, unplug the chosen monitor and start the game; then plug it in again and start once more. | Without it the game opens on the other monitor with no error; with it back the game opens on the chosen one again. | open |
+
+## ARC-UI-2931 — the reading window's desk and sheets (2026-12-25)
+
+The parts are in the kit; the window draws them only after issue #3034, so check then.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, read a book, a letter, a telegram, a newspaper and a plaque. | The same wooden desk, the wood of the logbook and of the schematic window, lies under each of them and runs on from the round view to the right edge with no vertical seam. | open |
+| 2 | Look at the edges of the sheets. | Clean torn or straight edges with no dark or light rim; the shadow falls to the right and down. | open |
+| 3 | Read the text. | It is as easy to read as before; the newspaper's and the telegram's rules and boxes stand where the text expects them. | open |
 
 ## ARC-MAGIC-5785 — the spell pane keeps its college after a load (2026-12-25)
 

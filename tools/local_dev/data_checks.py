@@ -51,6 +51,7 @@ SECONDS: dict[str, float] = {
     "QuestScenarioWindowWalkRealDataTests": 48,
     "QuestScenarioShroudedHillsRealDataTests": 22,
     "QuestScenarioMapChangeRealDataTests": 15,
+    "QuestScenarioFallenCompanionRealDataTests": 15,
     "QuestScenarioAiCastPassRealDataTests": 15,
     "QuestScenarioCompanionCarryRealDataTests": 15,
     "QuestScenarioInventoryRealDataTests": 12,

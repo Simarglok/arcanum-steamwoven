@@ -51,8 +51,9 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(facts);
         // ARC-SCRIPT-4278: a follower that stands on another map is left out as one with the WAIT bit is.
+        // ARC-WORLD-5729 (ledger CW12, CW13): a dead follower left the leader's array at its death, so its body stays where it died; the session keeps it in the party order, so it is left out here.
         var list = TransferMoveListRules.Build(_party.Order, facts.NoFatigue ?? (_ => false), facts.FollowersOf, facts.NoWaitOrders,
-            entity => _party.Get(entity).WaitFlag || facts.Elsewhere?.Invoke(entity) == true);
+            entity => _party.Get(entity).WaitFlag || facts.Elsewhere?.Invoke(entity) == true || KilledNpc(entity));
         return new(list.Waiting.Select(entity => new SessionWaitOrder(entity, facts.WaitFacts?.Invoke(entity))).ToArray(), list.Travelling) { Left = list.Left };
     }
 
