@@ -145,7 +145,7 @@ Both ran on 2026-12-26 in a clean checkout of `f796abcf0`.
 
 - `./arcanum smoke complete`: **32 of 33 steps passed.** The step `ruins` (the default stages on the elven ruins) failed in the `ranged` stage:
   "the target died before the arrow arrived, without blood" (`AREA_RANGED_SMOKE_FAILED`). Its process ended there, so its `resources` stage did not run.
-  Run once more alone (`./arcanum smoke map "elven ruins"`) it failed at the same shot, so it is a failure of main, not a chance one
+  Run once more alone (`./arcanum smoke map "elven ruins"`) it failed at the same shot, so it looks repeatable rather than a chance failure
   ([#5967](https://github.com/Simarglok/arcanum-steamwoven/issues/5967)).
 - `./arcanum smoke data-checks`: **passed**, 208 of 209 tests, no finding and no known failure. The skipped one, `Complete_original_owner_matches_independent_full_area_oracle_and_repeats`,
   needs a private manifest.
