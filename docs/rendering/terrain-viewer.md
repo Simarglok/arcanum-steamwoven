@@ -1864,7 +1864,8 @@ area (exterior, cave and `--area-map`). It shows what the original sheet of the 
   effects" when the base value adjusted by the effects that are not innate (race, background, class, gender) differs
   from the base value, as the original draws them green or red;
 - the eight derived stats (carry weight, damage bonus, AC adjustment, speed, heal rate, poison recovery, reaction
-  modifier, max followers) at their effective value;
+  modifier, max followers) at their effective value; max followers is the party rules' value (`QueryHeroPartySide`), with
+  the follower the stat getter (0x4B0490, ledger AP4) adds at Persuasion training Expert or Master (ARC-COMBAT-5702);
 - the five resistances (normal, magick, fire, poison, electrical) clamped to 0..95: worn armour and the constitution
   bonus to poison `5 × (CN − 4)` only. **Partial:** the session has no base resistance field, effect changes of
   resistances (a half-orc's +10 poison, a half-ogre's +10 normal) are inert in the session, and every worn item counts as
