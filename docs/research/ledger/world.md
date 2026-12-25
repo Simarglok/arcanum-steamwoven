@@ -725,9 +725,24 @@ view (0x4B8CE0, 0x4B8940) reads the tile alone. Built: `DiagnosticGridActor.Rest
 
 - **Not saved** (beside WO10): the original saves the player character's offset; ours has no field for it, so a load puts the hero on the centre of its tile, at most half a tile away. The offset lasts until a walk, an action, a stun's end,
   a get-up or a fidget (the event comes every 4 s and picks one critter in view): on a dead hero for good, in combat mode or a round until the next such action. Coordinator decision 2026-12-25, [#5697](https://github.com/Simarglok/arcanum-steamwoven/issues/5697).
-- The forced first step of WO6 is not built for the hero, whose plan also has a second try that ignores critters on the forced tile (0x426040 with run flag 0x400 and path flags 0x78): [#5698](https://github.com/Simarglok/arcanum-steamwoven/issues/5698). The offset is carried over the
-  straight steps of the plain route and dropped at its first turn.
 - Text bubbles and floaters stand at the body's anchor since ARC-UI-5699 ([TB33](ui-audio.md#text-bubbles-arc-ui-1997)).
+
+ARC-WORLD-5698 (2026-12-25, one reader, F1, nothing run) read WO6 for the player character and built the forced first step for the hero's own walk (goals 3 and 4; the approaches have none):
+
+- **First try** (0x426560 through 0x41F570 and 0x43FE00): the tile ahead refuses for terrain, a wall, a blocking object, a door the hero cannot open, the map's edge, the walk's own goal, or any living PC or NPC on it or beside a diagonal step, in combat and out of it: the
+  bit that ignores critters (0x10 by 0x425BF0) is added after this test and holds only for the route beyond the tile. 0x4257E0 is not on the planner's path: it serves the step tests 0x425760 and 0x425840 and sets no bit for critters.
+- **Second try** (0x426040, run flag 0x400, path flags 0x78): the forced step stays, only critters are forgiven on its tile, and the route from there is the untested straight line. A living critter there therefore passes the plan, and the step
+  start 0x42E9B0 (0x425760) refuses: the run ends at once with 0, 0 and no wait. The step start asks 0x4B7790 for 2 action points before that test in a round (0x4B7790 not opened).
+- **Both refused**: goal 6 waits 1000 ms and the run ends; its end node writes 0, 0. A walk click in that second only retargets the run (0x433640, 0x44E830) and is lost with it; an attack click or a right release ends it at once (0x44E2C0).
+  In a round the run ends at once. The next click plans plainly.
+- **Length**: a route of N tiles from the tile ahead is stored as N and walks the forced step and N - 1 of them.
+- **Retarget** (0x425430 node 5, 0x4305D0): the new plan is made at the next tile centre. When the old path turned or ended there the offset is 0, 0 first (0x430E23, 0x430DCF), else it stays and one more step is forced, so a new direction
+  costs at most one tile straight on.
+- **Reached**: Unseen Force or a grenade pushes the hero and a click cuts the slide (a quarter of a second), or a round's start cuts it and a click follows. A fidget, a get-up, a stun's end or an unconceal in between writes 0, 0 first.
+
+Built: `HeroAdapter.PlanOwnWalk` over `FacingFirstRoute`, which the NPCs' `AreaAiHost.PlanFacingFirst` uses too, and the 0, 0 at a path's end and at a retarget on a turn (`IAiHeroWalkWorld.CentreOnTile`, `CentreAtTurn`). Original loses the
+click when the forced step is refused (`OffCentreWalkLosesClick`); Steamwoven plans the ordinary route then. Known differences: a refused walk spends no action points in a round, a critter on the tile ahead included (coordinator decision
+2026-12-25); an ordinary retargeted walk has no offset in ours, while the original's may keep a rest of its frame deltas at the centre and take one tile more (not measured, [#5747](https://github.com/Simarglok/arcanum-steamwoven/issues/5747)).
 **Not built**: the hero's interrupted slide ([#5593](https://github.com/Simarglok/arcanum-steamwoven/issues/5593); the hero's body has no pixel offset of its own).
 
 ARC-RENDER-5552 (2026-12-24, one reader of the exports, F1, the reads of byte 0 and of the index checked a second time, nothing run) added WO11 and WO12. Built: `AreaAiHost.StepsBack`. Reached by a push cut half way, shown by host tests

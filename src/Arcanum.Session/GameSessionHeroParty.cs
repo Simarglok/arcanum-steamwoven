@@ -5,7 +5,7 @@ namespace Arcanum.Session;
 
 /// <summary>
 /// The session hero as the PC side of the party rules (ARC-WORLD-067): its Persuasion training, its effective charisma (the stat
-/// with its effects), its level and alignment, and the max followers they give (ledger AP4: charisma / 4, +1 from expert Persuasion,
+/// with its effects), its stored level, its alignment as the stat getter gives it (the effects over the stored value, ledger AP5), and the max followers they give (ledger AP4: charisma / 4, +1 from expert Persuasion,
 /// then the hero's effects on that stat, clamped to 1..7). One value the follow check, the orders' follow check, the loyalty step,
 /// the wait timer, its expiry and the leave guard all read while the session has a hero.
 /// </summary>
@@ -29,7 +29,10 @@ public sealed partial class GameSessionOwner
         var unclamped = charisma / 4 + (persuasion >= PersuasionTraining.Expert ? 1 : 0);
         var maxFollowers = Math.Clamp(CharacterStatRules.ApplyModifiers(CharacterStat.MaxFollowers, unclamped, snapshot.AppliedEffects),
             FollowConsentRules.MinMaxFollowers, FollowConsentRules.MaxMaxFollowers);
-        return new(persuasion, charisma, hero.State.Level, hero.State.Alignment, maxFollowers);
+        // ARC-COMBAT-5721: the follow check (0x4AD950) and the leader check (0x4ADB50) read the alignment through the stat getter (0x4B0490, stat 19, ledger AP5): the
+        // stored value under the effect list. ChangeHeroAlignment writes, and arms the followers by, the stored value (0x4B0740, 0x4B0980).
+        var alignment = HeroStoredStat(ScriptStatAlignment, _effects.Entries, _effects.Definitions)!.Value;
+        return new(persuasion, charisma, hero.State.Level, alignment, maxFollowers);
     }
 
     /// <summary>

@@ -32,7 +32,7 @@ public sealed record AreaNpcSheetPages(string Entity, AreaCharacterSheetView Vie
 public static class AreaNpcSheet
 {
     // The original's stat numbers of the stored base stats (obj_f_critter_stat_base_idx).
-    private const int ExperienceStat = 18, AlignmentStat = 19, GenderStat = 26;
+    private const int ExperienceStat = 18, GenderStat = 26;
 
     /// <summary>The sheet of an NPC, or null when its fields give no admissible sheet.</summary>
     /// <param name="loaded">The NPC's sheet and effects as <see cref="AreaAdvancement.Npc(GameSessionOwner, string, CombatFields, Func{int, Arcanum.Data.Characters.EffectRule})"/> reads them now (ARC-COMBAT-5703: under the effect list and poison the session holds, so the skills page shows the fight's levels); the session's saved record replaces the sheet.</param>
@@ -76,6 +76,8 @@ public static class AreaNpcSheet
             : stat == CharacterStat.MaxFollowers ? fighter.MaxFollowers(state, (PersuasionTraining)(int)npcSkills[Skill.Persuasion].Training) : stats.GetEffective(stat);
         // ARC-WORLD-5002 (AQ3, AQ5): the aptitude line adds the adjustment of the sector the NPC stands in (the getter does; read once, as the sheet opens).
         var aptitude = stats?.GetEffective(CharacterStat.MagickTechAptitude) ?? AutoLevelRules.DerivedStat(sheet, modifiers, CharacterStat.MagickTechAptitude, sectorAptitude: session.NpcSectorAptitude?.Invoke(entity) ?? 0);
+        // ARC-COMBAT-5721 (0x55EC90, ledger CS7, AP5): the value the follow checks read, the NPC's effect list over its stored alignment.
+        var alignment = AreaAiHost.AlignmentUnder(critter, fighter is null ? null : session.QueryNpcEffects(fighter.Target));
         // The stored resistances (normal, fire, electrical, poison, magic) and the constitution bonus, as 0x43D6D0 shows them; the worn armour of an NPC is not read (CHW24).
         var resist = fields.Object.Resistances;
         int Resist(int index) => index < resist.Count ? resist[index] : 0;
@@ -94,7 +96,7 @@ public static class AreaNpcSheet
         var led = session.QueryPcLeader(entity) is not null;
         var view = new AreaCharacterSheetView(name, sheet.Race, Stored(GenderStat) == 0 ? CharacterGender.Female : CharacterGender.Male, sheet.Level, experience,
             table is null ? null : ExperienceRules.ToNextLevel(table, Math.Clamp(sheet.Level, 1, ExperienceRules.MaxLevel), experience), sheet.UnspentPoints,
-            Stored(AlignmentStat) / 10, Math.Max(0, aptitude), Math.Max(0, -aptitude), life?.Health ?? 0, life?.MaxHealth ?? 0, life?.Fatigue ?? 0, life?.MaxFatigue ?? 0,
+            alignment / 10, Math.Max(0, aptitude), Math.Max(0, -aptitude), life?.Health ?? 0, life?.MaxHealth ?? 0, life?.Fatigue ?? 0, life?.MaxFatigue ?? 0,
             primary, secondary, resistances)
         {
             ShowRaceGender = !sheet.Monstrous,
