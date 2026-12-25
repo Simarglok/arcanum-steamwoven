@@ -696,7 +696,7 @@ Agent-checkable (acceptance criteria of the slices):
   on the masters: on a smaller baked step a reading differs (step x1-3 on 2026-12-08: `plate.thieving_but` idle and hover 20.2 light, no fringe on its master or the other steps).
   A part that lies on another master (`Socketed.under`, ARC-UI-5930) has that master's nearly opaque pixels as its ground, pixel by pixel. So far this is the round top ball on `hardware.hud_top_ring`: the pressed ball ends inside the
   ring's band where the brass still rises to its crest, so its edge read 22.6 against its own interior while at that place it is within 1.3 luma of the ring under it; the original has the same lit band there. With the ring it reads 4.8
-  (step x1-3 on 2026-12-26: 31.3 at the lower right, where the press lights the ring in the original too). Without the ring's master in the folder the interior alone is compared.
+  (step x1-3 on 2026-12-26: 31.3 at the right edge, where the press lights the ring in the original too). Without the ring's master in the folder the interior alone is compared.
 
 `kit_check.py` runs both on the masters folder and fails naming id, state and number; `kit_install.py` (the package's kit step) prints the same findings as warnings and does not fail on them; `socket_check.py --masters` takes a baked step too.
 Baseline of 2026-12-08 over the 555 installed masters: 52 socketed parts, 148 faces, no fringe, 10 parts off centre ([#4219](https://github.com/Simarglok/arcanum-steamwoven/issues/4219), [#4220](https://github.com/Simarglok/arcanum-steamwoven/issues/4220)); until they are fixed `kit_check.py` fails on a machine that has these masters.

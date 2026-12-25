@@ -23,7 +23,8 @@ without it the interior alone is the reference). The excess outside that range, 
 `LIGHT_LIMIT` is a light fringe, above `DARK_LIMIT` a dark one. Lightness is the Rec. 601 luma, 0 to 255; a fringe of hue alone is not seen.
 
 A part that lies on another master (`Socketed.under`, ARC-UI-5930: the round top ball on its ring) has that master as the ground, pixel by pixel. The pressed ball ends inside the ring's band, where the brass still rises to its
-crest, so its last pixels are lighter than its own interior while they are the ring's own colour (at the top within 1.3 luma of it): no fringe shows. Only the ring's nearly opaque pixels count, and without the ring's master the
+crest, so its last pixels are lighter than its own interior while they are the ring's own colour (at the top within 1.3 luma of it): no fringe shows. On the right and lower right the press lights the brass, as in the original, and
+the interior beside the edge is as light. Only the ring's nearly opaque pixels count, and without the ring's master the
 interior alone is the reference.
 """
 from __future__ import annotations
