@@ -92,6 +92,8 @@ class MenuDomeTests(unittest.TestCase):
                 self.close(self.at(name, state, 28.5 if name == "nextbut" else 32.5, 21.5 + down), md.LINES["dark"])
                 self.close(self.at(name, state, 28.5 if name == "nextbut" else 32.5, 35.5 + down), md.LINES["light"])
         self.close(self.at("nextbut", "idle", 12.5, 28.5), md.LINES["dark"])
+        self.close(self.at("nextbut", "idle", 40.75, 20.75), md.LINES["glint"], 8)
+        self.close(self.at("backbut", "idle", 18.25, 36.25), md.LINES["shade"], 8)
         self.close(self.at("backbut", "idle", 46.5, 28.5), md.LINES["light"])
         self.close(self.at("backbut", "idle", 46.5, 35.5), md.LINES["light"])       # two light lines meet round the outer corner
 

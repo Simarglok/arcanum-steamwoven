@@ -35,15 +35,16 @@ STEP_R, STEP_A = 0.1, 2.0       # the polar map's grid: units, degrees
 SIGMA_R, SIGMA_A = 0.27, 6.0    # its kernel
 RIM_PASSES = 5                  # corrections of the map by what its own pixels lack against the original's: one kernel alone dims the narrow highlight by a quarter
 FIELD_SIGMA = 1.4               # units: the face's smooth field
-CELL_SIGMA = 1.5                # units: the sign's fields
+CELL_SIGMA = 0.75               # units: the sign's fields; narrow, so the shadow under the arrow's upper edges stays in the first rows of cells
+FIELD_TO = 21.0                 # units: pixels further out belong to the rim and do not feed the face's field
 SIGN_MARGIN = 2.0               # units round the sign that do not feed the dome's field
 
-# The arrows, idle: the outline (clockwise on the screen), and per edge (from vertex i to i + 1) the line outside it: "dark" (turned to the light), "light" (turned away) or None.
-ARROWS: dict[str, tuple[tuple[tuple[float, float], ...], tuple[str | None, ...]]] = {
-    "nextbut": (((13, 22), (33, 22), (33, 13.5), (48, 28.5), (33, 43.5), (33, 35), (13, 35)), ("dark", "dark", None, "light", "dark", "light", "dark")),
-    "backbut": (((11, 28.5), (26, 13.5), (26, 22), (46, 22), (46, 35), (26, 35), (26, 43.5)), ("dark", "light", "dark", "light", "light", "light", None)),
+# The arrows, idle: the outline (clockwise on the screen), and per edge (from vertex i to i + 1) the line outside it: "dark" (turned to the light), "light" (turned away), and on the two edges along the light's own direction a faint "glint" or "shade" (dashes of single pixels in the original, here an even line of their mean).
+ARROWS: dict[str, tuple[tuple[tuple[float, float], ...], tuple[str, ...]]] = {
+    "nextbut": (((13, 22), (33, 22), (33, 13.5), (48, 28.5), (33, 43.5), (33, 35), (13, 35)), ("dark", "dark", "glint", "light", "dark", "light", "dark")),
+    "backbut": (((11, 28.5), (26, 13.5), (26, 22), (46, 22), (46, 35), (26, 35), (26, 43.5)), ("dark", "light", "dark", "light", "light", "light", "shade")),
 }
-LINES: dict[str, Colour] = {"dark": (10.0, 10.0, 1.5), "light": (81.0, 77.0, 10.5)}
+LINES: dict[str, Colour] = {"dark": (10.0, 10.0, 1.5), "light": (81.0, 77.0, 10.5), "glint": (50.0, 47.0, 7.0), "shade": (35.0, 33.0, 4.0)}
 LINE_WIDTH = 1.0
 
 
@@ -51,7 +52,7 @@ def _pixels(frame: Image) -> list[list[Colour]]:
     return [[tuple(float(v) for v in frame.data[(y * frame.w + x) * 4:(y * frame.w + x) * 4 + 3]) for x in range(frame.w)] for y in range(frame.h)]  # type: ignore[misc]
 
 
-def arrow(name: str, state: str) -> tuple[tuple[tuple[float, float], ...], tuple[str | None, ...]]:
+def arrow(name: str, state: str) -> tuple[tuple[tuple[float, float], ...], tuple[str, ...]]:
     points, lines = ARROWS[name]
     down = PRESS if state == "pressed" else 0.0
     return tuple((x, y + down) for x, y in points), lines
@@ -194,7 +195,7 @@ class Dome:
             groups = [[s for s in samples if side * (math.hypot(s[0] - SHADE[0], s[1] - SHADE[1]) - SHADE[2]) > 0.8] for side in (-1, 1)]
         else:
             groups = [samples]
-        self.sides = [(_field(g, FIELD_SIGMA), _polar(g)) for g in groups]
+        self.sides = [(_field([s for s in g if math.hypot(s[0] - CENTRE[0], s[1] - CENTRE[1]) <= FIELD_TO], FIELD_SIGMA), _polar(g)) for g in groups]
 
     def _side(self, side: int, u: float, v: float, r: float, angle: float) -> Colour:
         field, polar = self.sides[side]
@@ -257,7 +258,7 @@ def render(dome: Dome, frame: Image, name: str, state: str, master: tuple[int, i
     light, dark = _cells(frame, name, state)
     unit = SIZE / master[0]
     down = PRESS if state == "pressed" else 0.0
-    edges = [(points[i], points[(i + 1) % len(points)], kind) for i, kind in enumerate(lines) if kind]
+    edges = [(points[i], points[(i + 1) % len(points)], kind) for i, kind in enumerate(lines)]
     normals = []
     for a, b, kind in edges:     # outwards: the outline runs clockwise on the screen
         length = math.hypot(b[0] - a[0], b[1] - a[1])
@@ -278,7 +279,7 @@ def render(dome: Dome, frame: Image, name: str, state: str, master: tuple[int, i
                 colour = tuple(c * face for c in dome.at(u, v))  # type: ignore[assignment]
                 sd = distance(u, v, points)
                 if sd < 1.5 * LINE_WIDTH + unit:
-                    for want in ("light", "dark"):       # the dark lines lie over the light ones at a corner
+                    for want in ("glint", "shade", "light", "dark"):       # the stronger line lies over the weaker one at a corner
                         best = 0.0
                         for a, b, kind, nx, ny, length, width, before, after in normals:
                             if kind != want:
