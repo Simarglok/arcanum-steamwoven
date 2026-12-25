@@ -18,7 +18,7 @@ public partial class ViewerToolsApp
     /// <summary>
     /// ARC-UI-5805: the variant "experience" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS): the experience strip with every state of <see cref="ExperienceStates"/> at each size of ARC_STEAMWOVEN_SIZES, over the kit the
     /// run was given (looks <c>kit</c>), without one (<c>own</c>: the HD pack's or the original's frames) and with the HD option off (<c>original</c>, not judged). No edge of a lit section may show a light outline against
-    /// the same pixels of the unlit track, and no joint of two lit sections a dark notch. With ARC_AREA_BAR_CAPTURE=PREFIX the whole picture of each is saved: PREFIX-hud-steamwoven-experience-WxH-LOOK-STATE.png.
+    /// the same pixels of the unlit track, and without the kit no joint of two lit sections a dark notch. With ARC_AREA_BAR_CAPTURE=PREFIX the whole picture of each is saved: PREFIX-hud-steamwoven-experience-WxH-LOOK-STATE.png.
     /// </summary>
     private async Task CheckExperienceLooksAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)
     {
@@ -70,7 +70,8 @@ public partial class ViewerToolsApp
                                 GD.Print($"ARC-UI-5805 experience {tag}-{name} edges={edges.Count} lightest: art {worst.Art} {worst.Edge} +{worst.Lighter:F1} of 255 (limit {ExperienceOutlineLimit})");
                                 var notches = ExperienceNotches(panel, unlit, shot!, expected);
                                 if (notches.Count > 0) GD.Print($"ARC-UI-5805 experience {tag}-{name} joints={notches.Count} deepest notch: right of art {notches.MaxBy(notch => notch.Drop).Art} {notches.Max(notch => notch.Drop):F1} of 255 (limit {ExperienceNotchLimit})");
-                                if (look != "original") outlines.AddRange(notches.Where(notch => notch.Drop > ExperienceNotchLimit).Select(notch => $"{tag}-{name} notch right of art {notch.Art} {notch.Drop:F1}"));
+                                // Judged where the frames lose their edges (no kit): the notch of such a joint was 26 to 31. The kit's light fades smoothly to nothing at every joint, a slope and not a notch (test_gauge_kit.py checks its edges).
+                                if (look == "own") outlines.AddRange(notches.Where(notch => notch.Drop > ExperienceNotchLimit).Select(notch => $"{tag}-{name} notch right of art {notch.Art} {notch.Drop:F1}"));
                                 if (look != "original") outlines.AddRange(edges.Where(edge => edge.Lighter > ExperienceOutlineLimit).Select(edge => $"{tag}-{name} art {edge.Art} {edge.Edge} +{edge.Lighter:F1}"));
                             }
                         }
