@@ -245,6 +245,8 @@ public sealed class AreaCarriedCompanionScriptTests
             var body = host.Target(session, Visited.RuntimeMap, companion.Key);
             Assert.AreEqual((AreaInventoryTargetKind.DeadNpc, template.Entity), (body?.Kind ?? default, body?.Entity));
             Assert.IsTrue(host.IsDeadNpc(session, Visited.RuntimeMap, companion.Key));
+            Assert.AreEqual(((long?)13, (long?)20), (body!.Row.WorldX, body.Row.WorldY), "the hero walks to where it lies, not to its stored cell at home");
+            Assert.AreEqual((template.Entity, (long?)13, (long?)20), host.FallenHere(session, Visited.RuntimeMap).Select(f => (f.Entity, f.Row.WorldX, f.Row.WorldY)).Single());
             Assert.AreEqual(AreaContainerOpenOutcome.Opened, AreaContainerLoot.Body(session, Visited.RuntimeMap, template.Entity, body!.Row, null).Outcome);
             CollectionAssert.AreEqual(items, host.View(session, null, Visited.RuntimeMap, template.Entity).Loot.Select(line => line.Entity).ToArray());
             // The home map holds no body of it: neither its stored row nor its list there is one to loot.

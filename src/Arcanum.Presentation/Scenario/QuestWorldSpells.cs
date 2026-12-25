@@ -81,8 +81,8 @@ public sealed partial class QuestWorld
         var grid = (AreaGridSession)Hero.Session!;
         var runtimeMap = Area.Snapshot.RuntimeMap;
         var map = new AreaSpellCastMap(owner, runtimeMap, grid.Snapshot, Area.Snapshot.Objects, Combat, () => HeroCell, LineOfFireNow, key => PcOverlay.IsRemoved(key),
-            placed: () => AreaSpellCasterHost.Placed(_ai, runtimeMap, CreatedCrittersForCast(), _bodies.Group),
-            visitors: () => [.. _bodies.Group?.CastVisitors() ?? [], .. CreatedCrittersForCast().Select(made => (made.Made.Entity, made.Row))], held: id => Held().Contains(id),
+            placed: () => AreaSpellCasterHost.Placed(_ai, runtimeMap, CreatedCrittersForCast(), _bodies.Group, Inventory.FallenHere(Session, runtimeMap)),
+            visitors: () => [.. _bodies.Group?.CastVisitors() ?? [], .. Inventory.FallenHere(Session, runtimeMap), .. CreatedCrittersForCast().Select(made => (made.Made.Entity, made.Row))], held: id => Held().Contains(id),
             objects: row => ObjectTargetsNow()?.Target(owner, row.Key, trapped => Use.IsTrap(trapped) == true), dropMap: () => DropMap());
         // ARC-TECHNOLOGY-5471: a laid trap marker takes damage as in the viewer; the kit runs no break steps (a hit's trap and the marker's end are the caller's, AreaObjectBreakHost).
         // ARC-MAGIC-5489: and a created scenery.

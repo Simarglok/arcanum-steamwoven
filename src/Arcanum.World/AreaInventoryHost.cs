@@ -467,13 +467,26 @@ public sealed class AreaInventoryHost
         };
     }
 
-    /// <summary>ARC-SCRIPT-4864, ARC-WORLD-5729: the dead NPC of another window or map number lying on the shown map (<see cref="AttachFallenHolders"/>) whose row has <paramref name="key"/>, with its row; null for any other key.</summary>
+    /// <summary>ARC-SCRIPT-4864, ARC-WORLD-5729: the dead NPC of another window or map number lying on the shown map (<see cref="AttachFallenHolders"/>) whose row has <paramref name="key"/>, with its row where it lies (<see cref="Lying"/>); null for any other key.</summary>
     private (string Entity, AreaObjectRecord Row)? AddedDeadNpc(GameSessionOwner session, int runtimeMap, AreaObjectKey key)
     {
         foreach (var (entity, row) in _added)
-            if (row.Key == key && LiesDead(session, runtimeMap, HolderOn(session, runtimeMap, entity))) return (entity, row);
+            if (row.Key == key && LiesDead(session, runtimeMap, HolderOn(session, runtimeMap, entity))) return (entity, Lying(session, runtimeMap, entity, row));
         return null;
     }
+
+    /// <summary>ARC-WORLD-5729: the dead NPCs of another window or map number that lie on the shown map, with their rows where they lie: a cast finds and places them by these, since the companion group no longer holds them.</summary>
+    public IReadOnlyList<(string Entity, AreaObjectRecord Row)> FallenHere(GameSessionOwner session, int runtimeMap)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return _added.Count == 0 ? [] : [.. _added.Where(added => session.QueryNpcKilled(added.Key) && LiesDead(session, runtimeMap, HolderOn(session, runtimeMap, added.Key)))
+            .Select(added => (added.Key, Lying(session, runtimeMap, added.Key, added.Value)))];
+    }
+
+    // The row's own cell is its stored place in its home window; the body lies on the cell recorded here (the walk to it, its distance and a cast read the row's cell).
+    private static AreaObjectRecord Lying(GameSessionOwner session, int runtimeMap, string entity, AreaObjectRecord row) =>
+        session.QueryMapChange(new(runtimeMap), AreaCompanionPlacement.Key(entity)) is { } value && AreaCompanionPlacement.Decode(value) is { } placed
+            ? row with { WorldX = placed.World.X, WorldY = placed.World.Y } : row;
 
     /// <summary>ARC-RENDER-3362: whether <see cref="Target"/> answers a dead NPC for <paramref name="key"/>, read from its one holder. A frame asks this of every speaker of the map, and
     /// <see cref="Target"/> makes the whole map's inventory each time.</summary>

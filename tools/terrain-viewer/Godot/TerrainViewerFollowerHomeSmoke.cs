@@ -106,6 +106,22 @@ public partial class ViewerToolsApp
                     $"the dead visitor's body is drawn on the cell it died on (shown as new: {asNew})");
                 require(AreaInventoryTargetOf(key) is { Kind: AreaInventoryTargetKind.DeadNpc } target && target.Entity == entity, "a press on the body targets its list");
             }
+            // The click on the body is the hero's walk to where it lies and then its loot window; a cast's pick finds it there.
+            require(SpellCasterNow() is not null && _spellCastMap?.IdOf(key) == entity && _spellCastMap.Object(entity)?.Location == AreaSpellCastMap.Location(died!.Value), "a cast finds the body where it lies");
+            _worldFocused = true;
+            var grid = (AreaGridSession)_worldActor.Session!;
+            AreaSmokePlace(new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart), grid.State.CommittedCell);
+            SyncAreaCombatBodies();
+            _canvas!.SetAreaMovingBodies(AreaMovingCommands());
+            var point = await HoverPointAsync(this, _fallenBodies[key]);
+            require(point is { } seen && AreaObjectAtScreen(seen) == key, "the body is picked where it is drawn");
+            // ARC-INPUT-1937: the kill brought the hero into a fight, where a press without Alt goes through a corpse; out of combat mode Alt would pull the body (ARC-INPUT-1946), so it is held only there.
+            var fighting = session.QueryCombatMode(SessionCombatant.Hero);
+            _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = point!.Value, GlobalPosition = point.Value, AltPressed = fighting });
+            require(_inventoryStatus.Contains("goal 81 started", StringComparison.Ordinal), "the click on the body is the loot: " + _inventoryStatus);
+            for (var frame = 0; frame < 100 && !InventoryOpen; frame++) AreaSmokeFrame();
+            require(InventoryOpen && _inventoryPanel!.Holder == entity, $"the loot window opened on the body: {_inventoryStatus} {_lastContainerOpen?.Outcome}");
+            EndInventory();
             GD.Print($"ARC-WORLD-5729 native-smoke visitor-body PASS visitor={entity} map={CurrentAreaMap} cell={died} items={_inventoryHost!.View(session, null, CurrentAreaMap, entity).Loot.Count}");
             GD.Print($"ARC-COMBAT-5673 native-smoke visitor-stun PASS visitor={entity} map={CurrentAreaMap} home={companion.Template.Home.RuntimeMap} stunFrames={stunned.Count} dyingFrames={dying.Count}");
         }

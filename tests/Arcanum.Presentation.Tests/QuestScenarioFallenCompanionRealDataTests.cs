@@ -66,6 +66,13 @@ public sealed class QuestScenarioFallenCompanionRealDataTests
         again.Frames(2);
         CheckBody(again, "after the decay was due", left);
 
+        var lies = AreaCompanionPlacement.Decode(again.Session.QueryMapChange(new(away), AreaCompanionPlacement.Key(entity))!.Value)!.Value.World;
+        var shown = again.Inventory.Target(again.Session, away, body)!.Row;
+        Assert.AreEqual(((long?)lies.X, (long?)lies.Y), (shown.WorldX, shown.WorldY), "the hero walks to where it lies");
+        // A cast finds the body where it lies (the raise is a spell on it).
+        Assert.AreEqual(entity, again.AimLive.CastMap!.IdOf(body));
+        Assert.AreEqual(AreaSpellCastMap.Location(lies), again.AimLive.CastMap!.Object(entity)?.Location);
+
         // Raised after the loot: the living companion is no target and holds what was left, once.
         Assert.AreEqual(GameSessionDisposition.Changed, again.Session.Heal(again.Session.Version, again.Combat.Build(again.Session, entity).Combat!.Target,
             new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }).Disposition);

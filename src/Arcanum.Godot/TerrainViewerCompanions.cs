@@ -104,12 +104,16 @@ public partial class TerrainViewerApp
     /// </summary>
     private void RebuildGroupOnCompanionDeath(GameSessionOwner session)
     {
-        if (_rebuildingOnDeath || _areaCompanions is not { Companions.Count: > 0 } group) return;
+        if (_rebuildingOnDeath || _areaCompanions is not { } group) return;
         var stamp = (session, session.Version.Revision);
         if (_companionDeathChecked == stamp) return;
         _companionDeathChecked = stamp;
         // A dead companion the rebuilt group still holds (a group kept without the dead filter) is rebuilt for once, not at every revision.
         var fallen = group.Companions.Where(c => CompanionFallen(session, c)).Select(c => c.Entity).ToHashSet(StringComparer.Ordinal);
+        // ARC-WORLD-5729: a body of another window or map raised here is a companion of the group again.
+        foreach (var template in _companionTemplates)
+            if (!GroupHolds(template.Entity) && _inventoryHost?.AddedRow(template.Entity) is not null && !session.QueryNpcKilled(template.Entity)
+                && AreaCompanionPlacement.Where(session, template.Home, template.Entity).Map.RuntimeMap == CurrentAreaMap) fallen.Add(template.Entity);
         _rebuiltForDeath.IntersectWith(fallen);
         if (fallen.All(_rebuiltForDeath.Contains)) return;
         _rebuiltForDeath.UnionWith(fallen);
