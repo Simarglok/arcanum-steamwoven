@@ -13,7 +13,7 @@ public sealed class AreaWorldMapLensTests
         // WM140: the build registers art 198 with the view-window mode over the rectangle at 0x5C9AB8; the art is no condition of the window.
         Assert.AreEqual(198, AreaWorldMapArtLayout.LoadedArtNumbers[^1]);
         CollectionAssert.DoesNotContain(AreaWorldMapArtLayout.ArtNumbers.ToList(), AreaWorldMapArtLayout.LensArt);
-        CollectionAssert.AreEqual(AreaWorldMapArtLayout.ArtNumbers.Append(AreaWorldMapArtLayout.CompassFontArt).Append(198).ToArray(), AreaWorldMapArtLayout.LoadedArtNumbers.ToArray());
+        CollectionAssert.AreEqual(AreaWorldMapArtLayout.ArtNumbers.Append(198).ToArray(), AreaWorldMapArtLayout.LoadedArtNumbers.ToArray());
     }
 
     [TestMethod]

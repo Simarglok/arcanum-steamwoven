@@ -34,7 +34,7 @@ def pack_frame() -> np.ndarray:
         frame[round(y0 * P):round(y1 * P), round(x0 * P):round(x1 * P), :3] = BRASS
     for x, y, r in mb.BADGES.values():
         round_(x, y, r, BRASS)
-    round_(*mb.RING, BRASS)
+    round_(*mb.RING_AT, mb.RING_RADIUS + 1, BRASS)
     for x0, y0, x1, y1 in (*mb.BRACKET_CAPS, mb.BRACKET_PLATE):
         frame[round(y0 * P):round(y1 * P), round(x0 * P):round(x1 * P), :3] = BRASS
     return frame

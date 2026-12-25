@@ -144,7 +144,7 @@ public partial class TerrainViewerApp
         var content = task.Result;
         if (!content.Ready) { GD.Print($"ARC-UI-073 world-map art not ready: {content.Detail}"); return null; }
         // The font's glyph frames stay as they are for the art text draw, not as textures.
-        var art = content.Art.Values.Where(load => load.Status == AreaInterfaceArtStatus.Ready && load.Frames.Count > 0 && load.Number is not (AreaWorldMapArtLayout.FontArt or AreaWorldMapArtLayout.CompassFontArt))
+        var art = content.Art.Values.Where(load => load.Status == AreaInterfaceArtStatus.Ready && load.Frames.Count > 0 && load.Number != AreaWorldMapArtLayout.FontArt)
             .ToDictionary(load => load.Number, load => load.Frames.Select(frame => (Texture2D)InterfaceHd.Texture(frame, premultipliedAlpha: load.Number != AreaWorldMapArtLayout.BackgroundArt)).ToArray());
         // ARC-RENDER-3079: a tile or the continent picture is a texture of the bitmap's own size that draws the pack's redraw (HD option on, entry present) into the same rectangle.
         var decoded = _worldMapFramesTask is { IsCompletedSuccessfully: true } done && ReferenceEquals(done.Result.Content, content) ? done.Result : DecodeWorldMapFrames(content);
@@ -166,7 +166,7 @@ public partial class TerrainViewerApp
         _worldMapArtLook = new(art, tiles, zoomedTexture, new AreaArtFontFace(content.Art[AreaWorldMapArtLayout.FontArt].Frames), content) 
         {
             MessageFont = TextFonts()?.Text,
-            CompassFont = content.Art.TryGetValue(AreaWorldMapArtLayout.CompassFontArt, out var letters) && letters.Status == AreaInterfaceArtStatus.Ready ? new AreaArtFontFace(letters.Frames) : null,
+            CompassFont = AreaWorldMapArtView.ReadCompassFont(),
         };
         GD.Print($"ARC-UI-073 world-map art ready {content.Detail}");
         GD.Print("ARC-UI-105 world-map marker art sizes " + string.Join(" ", new[] { 204, 205, 206, 143, 814 }.Where(art.ContainsKey).Select(n => $"{n}={art[n][0].GetWidth()}x{art[n][0].GetHeight()}x{art[n].Length}")));

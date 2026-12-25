@@ -1,5 +1,6 @@
 using Arcanum.Data.Hd;
 using Arcanum.Presentation;
+using Arcanum.Session.Launcher;
 using Arcanum.Simulation.Travel;
 using Arcanum.World;
 using Godot;
@@ -14,8 +15,8 @@ public sealed record AreaWorldMapArtLook(IReadOnlyDictionary<int, Texture2D[]> A
     /// <summary>ARC-UI-2795: the font of the window's status note (art 229 <c>Flare12Font</c>, white: the original's message font, exe 0x64C498), null when it did not read.</summary>
     public AreaArtFontFace? MessageFont { get; init; }
 
-    /// <summary>ARC-UI-2932: the font of the compass letters over the kit's rose (art 490), null when it did not read: the readouts' font writes them then.</summary>
-    public AreaArtFontFace? CompassFont { get; init; }
+    /// <summary>ARC-UI-2932: the font of the compass letters over the kit's rose (Cantora One), null when its file did not read: the readouts' font writes them then.</summary>
+    public FontFile? CompassFont { get; init; }
 }
 
 /// <summary>ARC-UI-084: the town map the window shows (kind 2): its files, its plan, the party's location and which tiles are revealed. A whole map
@@ -44,6 +45,27 @@ public partial class AreaWorldMapArtView : Control
 {
     /// <summary>ARC-UI-2932: the smoke's look A of the compass letters, the readouts' font instead of <see cref="AreaWorldMapArtLook.CompassFont"/>.</summary>
     internal bool CompassInReadoutFont { get; set; }
+
+    /// <summary>The compass letters' font file (one of the free fonts the packages carry, ARC-UI-4332), null when it does not read.</summary>
+    internal static FontFile? ReadCompassFont() =>
+        AreaHdTextFont.ReadFile(AreaHdTextFontSpec.For(HdTextFontChoice.CantoraOne)) is { } data
+            ? new FontFile { Data = data, Hinting = TextServer.Hinting.None, SubpixelPositioning = TextServer.SubpixelPositioning.Disabled, Antialiasing = TextServer.FontAntialiasing.Gray, ForceAutohinter = false }
+            : null;
+
+    /// <summary>Each letter is rendered at the screen's own size, so its strokes are sharp at every resolution, and its ink stands in the middle of its badge.</summary>
+    private static void DrawCompassLetters(CanvasItem canvas, FontFile font)
+    {
+        var device = Math.Max(canvas.GetScreenTransform().Scale.X, 0.1f);
+        var size = Math.Max((int)Math.Round(AreaWorldMapArtLayout.CompassPlainEm * device), 1);
+        var unit = (float)(AreaWorldMapArtLayout.CompassPlainEm / size);
+        var (r, g, b) = AreaWorldMapArtLayout.CompassLetterColour;
+        foreach (var (letter, centre, ink) in AreaWorldMapArtLayout.CompassPlainLetters)
+        {
+            var pen = new Vector2((float)(centre.X - ink.X * AreaWorldMapArtLayout.CompassPlainEm), (float)(centre.Y - ink.Y * AreaWorldMapArtLayout.CompassPlainEm));
+            canvas.DrawSetTransform(pen, 0, new Vector2(unit, unit));
+            canvas.DrawString(font, Vector2.Zero, letter, HorizontalAlignment.Left, -1, size, Color.Color8(r, g, b));
+        }
+    }
 
     internal AreaWorldMapArtLook? _look;
     internal AreaWorldMap? _map;
@@ -1193,12 +1215,7 @@ public partial class AreaWorldMapArtView : Control
         if (KitBackgroundShown)
         {
             if (_look.CompassFont is { } plain && !CompassInReadoutFont)
-                foreach (var (letter, centre, ink) in AreaWorldMapArtLayout.CompassPlainLetters)
-                {
-                    const float size = (float)AreaWorldMapArtLayout.CompassPlainScale;
-                    canvas.DrawSetTransform(new Vector2((float)(centre.X - ink.X * size), (float)(centre.Y - ink.Y * size)), 0, new Vector2(size, size));
-                    AreaArtTextDraw.Text(canvas, plain, letter, 0, 0, AreaWorldMapArtLayout.CompassLetterColour, drawSetScale: size);
-                }
+                DrawCompassLetters(canvas, plain);
             else
                 foreach (var (letter, (cx, cy)) in AreaWorldMapArtLayout.CompassLetters)
                 {

@@ -7,9 +7,9 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
 
 - the original's one plank (`plank.py`, ARC-UI-5833, owner 2026-12-25: one wood under all these windows), under the upper strip's shade;
 - the map view's hole (150, 11, 501 x 365 units) as a black well, and round it and round the two readout wells the original's gilt lines, 2 units wide, drawn by rule in the original's own colours along them;
-- the compass rose is the original's own, enlarged by Real-ESRGAN without its letters (a pinned picture, `SIGNS_PICTURE`) and corrected to the art's pixels, on the bare wood; the window writes N E S W by font;
+- the compass rose and the Travel button's ring are the original's own, enlarged by Real-ESRGAN without its letters (a pinned picture, `SIGNS_PICTURE`) and corrected to the art's pixels, on the bare wood; the window writes N E S W by font;
 - the route legend is drawn by its shapes, fitted to the art, in the art's own red;
-- the Travel button's ring and the bracket at the lower edge are cut from the HD pack's frame (pack first, #3206) and take the original's place and light; every shadow is fitted to the original's;
+- the bracket at the lower edge is cut from the HD pack's frame (pack first, #3206) and takes the original's place and light; every shadow is fitted to the original's;
 - the Travel button's dome, painted in as in the original (owner 2026-12-24, #5491): the live button's own plate at its own place.
 
 No lens ring, zoom button or view button is in it: those are live parts. No original or derived pixel is in git. Same inputs give the same bytes.
@@ -56,9 +56,9 @@ class Place:
     scale: tuple[float, float]
 
 
-# The rose is art 138's own, enlarged four times (`upscale_input`, Real-ESRGAN, pinned) and corrected to the art's pixels: places are the original's.
-SIGNS = (656, 0, 800, 316)                       # units: the crop of the pinned picture
-SIGNS_PICTURE = ("outbox/ARC-UI-2932-signs/realesrgan-x4plus.png", "d1f768f3dfc7c45ff38cae75c655ed94d676c101df84bc3853e271bce95f322e")
+# The rose and the Travel button's ring are art 138's own, enlarged four times (`upscale_input`, Real-ESRGAN, pinned) and corrected to the art's pixels: places are the original's.
+SIGNS = (656, 0, 800, 400)                       # units: the crop of the pinned picture
+SIGNS_PICTURE = ("outbox/ARC-UI-2932-signs/realesrgan-x4plus.png", "b0e30c85a32bc2ae75a932a21986801bdcf209b89edbf10c10cb9d7079fbee22")
 SIGNS_ROUNDS = 3                                 # corrections of the enlarged crop toward the original
 ROSE = (664, 8, 794, 154)
 BADGES = {"N": (727.46, 36.72, 10.3), "W": (693.69, 74.24, 8.2), "E": (761.12, 74.21, 8.2), "S": (727.5, 108.41, 8.3)}   # centre and radius, circles fitted to art 138
@@ -70,13 +70,11 @@ ARMS = (((723.3, 46.0), (732.0, 46.0), (732.0, 62.0), (723.3, 62.0)), ((723.0, 8
 BADGE_FACE = 0.78                                # the share of a badge's radius that is face: all of the letter, none of the rim
 # The route legend's shapes, units, fitted to the red of art 138: the cross (centre, reach, half width inside and at the ends, how late it widens), the dots, the arrows (left, head, tip, middle row, half
 # height of the body and of the head) and the lines (two ends, width).
-LEGEND_CROSS = (683.99, 279.92, 7.6, 0.8, 4.56, 3.8)
+LEGEND_CROSS = (683.99, 279.92, 7.7, 1.0, 4.5, 6.0)
 LEGEND_DOTS = ((710.27, 296.06, 3.5), (745.67, 277.99, 3.7), (776.06, 303.21, 3.6))
 LEGEND_ARROWS = ((706.41, 713.43, 719.75, 279.76, 2.8, 6.51), (765.48, 772.48, 779.38, 282.48, 2.88, 6.61), (737.67, 744.7, 751.13, 295.64, 2.95, 6.41))
 LEGEND_LINES = ((690.6, 284.45, 706.4, 293.5, 1.7), (714.4, 293.9, 741.4, 280.0, 1.7), (749.2, 280.8, 773.2, 300.8, 1.7))
-RING = (728.08, 340.76, 35.98)                   # pack: the Travel button's ring
-RING_SCALE = 0.975                               # to the original's outer radius, 35.1
-RING_AT = (726.1, 340.99)                        # the original's ring, a little lower than the dome in it: the gap is wider below
+RING_AT, RING_RADIUS = (726.1, 340.99), 35.0       # the original's ring, a little lower than the dome in it: the gap is wider below
 RING_HOLE = 28.6                                 # units: black inside the ring's metal
 DOME = "plate.maptravelbut"
 DOME_AT = (698, 312)                             # AreaWorldMapArtLayout.Button(Travel)
@@ -92,7 +90,7 @@ GRAIN = 0.03                                     # a bare badge's grain, the sha
 # Each shadow as layers (dx, dy, softness in units, strength), fitted to art 138 over the bare plank; the original's gilt lines cast none.
 SHADOWS = {"rose": ((3.3, 3.9, 1.6, 0.64),), "legend": ((0.0, -0.6, 4.9, 2.05),), "ring": ((5.8, 6.1, 1.7, 0.67),), "bracket": ((6.2, 4.2, 1.1, 0.42), (1.2, 2.4, 0.3, 0.95))}
 LEGEND_TINT = (0.75, 1.08, 1.5)                  # the legend's halo is a warm brown
-RING_SOFT, BRACKET_SOFT = 0.7, 1.2               # units: how closely their light follows the original's from place to place
+BRACKET_SOFT = 1.2                               # units: how closely its light follows the original's from place to place
 
 
 
@@ -326,7 +324,7 @@ def rim_layer(original: np.ndarray, x: float, y: float, r: float) -> np.ndarray:
 
 
 def compose(plane: np.ndarray, frame: np.ndarray, drawn: np.ndarray, original: np.ndarray, plate: np.ndarray) -> tuple[np.ndarray, dict]:
-    """The frame on the wood. `frame` the pack's 3200 x 1600 RGBA, `drawn` the rose at the same size (`signs`), `original` art 138's 800 x 400 RGB, `plate` the Travel dome's RGBA master."""
+    """The frame on the wood. `frame` the pack's 3200 x 1600 RGBA, `drawn` the rose and the ring at the same size (`signs`), `original` art 138's 800 x 400 RGB, `plate` the Travel dome's RGBA master."""
     colour, alpha = frame[..., :3], frame[..., 3] / 255
     record: dict = {}
     for box in READOUTS:
@@ -348,12 +346,10 @@ def compose(plane: np.ndarray, frame: np.ndarray, drawn: np.ndarray, original: n
     plane = put(plane, np.dstack([cover[..., None] * red, cover]), SHADOWS["legend"], tint=LEGEND_TINT)
 
     centre = dome_centre(plate)
-    ring_box = (RING[0] - 38, RING[1] - 38, RING[0] + 38, RING[1] + 38)
-    place = Place(ring_box, RING[:2], RING_AT, (RING_SCALE, RING_SCALE))
-    part, x0, y0 = crop(colour, ring_box)
-    cover = disc(part.shape[:2], RING[0] * PACK_K - x0, RING[1] * PACK_K - y0, RING[2] * PACK_K - 1)
-    band = disc((UNITS[1], UNITS[0]), *RING_AT, 34.8) * (1 - disc((UNITS[1], UNITS[0]), *RING_AT, 29)) > 0.98
-    plane = put(plane, followed(lay(part, cover, x0, y0, place), original, band, RING_SOFT), SHADOWS["ring"])
+    ring_box = tuple(round(RING_AT[i % 2] + side * 38) for i, side in enumerate((-1, -1, 1, 1)))
+    part, x0, y0 = crop(drawn, ring_box)
+    cover = disc(part.shape[:2], RING_AT[0] * PACK_K - x0, RING_AT[1] * PACK_K - y0, RING_RADIUS * PACK_K)
+    plane = put(plane, lay(edge_colour(part, cover), cover, x0, y0, own(ring_box)), SHADOWS["ring"])
     plane = plane * (1 - disc(plane.shape[:2], RING_AT[0] * K, RING_AT[1] * K, RING_HOLE * K))[..., None]
     dome = np.zeros((*plane.shape[:2], 4))
     dx, dy = round(DOME_AT[0] * K), round(DOME_AT[1] * K)
