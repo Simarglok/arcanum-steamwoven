@@ -46,6 +46,8 @@ public partial class AreaGameBarPanel : CanvasLayer
     /// <summary>ARC-UI-5240: the centre of the hot key lamp's socket in window pixels, or null while the kit does not draw the bottom strip.</summary>
     internal Vector2? KitLampSocket => SteamwovenKitComposer.LampSocketCentre(_kitStrips[AreaBarStrip.Bottom]) is { } at ? new Vector2((float)at.X, (float)at.Y) : null;
     private SteamwovenKitWindow? _kitWindow;
+    // ARC-UI-3034: the background art of the paper the reading window shows: its kit sheet is loaded with the desk and the side bar or none of them is.
+    private int? _kitPaper;
     internal IReadOnlyList<SteamwovenKitDraw> _kitBackground = [];
     private readonly Dictionary<string, AreaKitOverlay> _kitOverlays = [];
     private AreaKitBackdrop? _kitWindowBackdrop;
@@ -593,17 +595,18 @@ public partial class AreaGameBarPanel : CanvasLayer
 
     /// <summary>ARC-UI-4215: what the panel draws from the kit now, for the source overlay's summary: the Steamwoven plan (null: none, or the bars are hidden), which strips are the kit's, the covered window asked for under an
     /// open menu (null: none) and whether its kit background shows.</summary>
-    internal (SteamwovenHudPlan? Plan, bool Top, bool Bottom, SteamwovenKitWindow? Window, bool WindowShown) SourceState =>
+    internal (SteamwovenHudPlan? Plan, bool Top, bool Bottom, SteamwovenKitWindow? Window, bool WindowShown, int? Sheet) SourceState =>
         (Visible ? _plan : null, _kitStrips.GetValueOrDefault(AreaBarStrip.Top) is not null, _kitStrips.GetValueOrDefault(AreaBarStrip.Bottom) is not null,
-            _backdropFamily is null ? null : _kitWindow, _backdropLayer.Visible && _kitBackground.Count > 0);
+            _backdropFamily is null ? null : _kitWindow, _backdropLayer.Visible && _kitBackground.Count > 0, _kitPaper);
     /// <summary>The scale the strips are drawn at, the same in both strips (the whole <see cref="Factor"/> unless the Steamwoven layout is on).</summary>
     public float StripScale => _strips[AreaBarStrip.Top].Scale.X;
 
-    /// <summary>ARC-UI-2452, ARC-UI-2576: an open menu window of a family gets the dim of the world beside it and, where the kit has its background, that background over the middle band (layer 3, under the windows); null for no menu window. The host says it every frame.</summary>
-    public void SetMenuBackdrop(SteamwovenBackdropFamily? family, SteamwovenKitWindow? kitWindow = null)
+    /// <summary>ARC-UI-2452, ARC-UI-2576: an open menu window of a family gets the dim of the world beside it and, where the kit has its background, that background over the middle band (layer 3, under the windows); null for no menu window. The host says it every frame. <paramref name="readingPaper"/> is the background art of the reading window's paper (ARC-UI-3034).</summary>
+    public void SetMenuBackdrop(SteamwovenBackdropFamily? family, SteamwovenKitWindow? kitWindow = null, int? readingPaper = null)
     {
-        if (_backdropFamily == family && _kitWindow == kitWindow) return;
-        _backdropFamily = family; _kitWindow = kitWindow;
+        var paper = kitWindow == SteamwovenKitWindow.Reading ? readingPaper : null;
+        if (_backdropFamily == family && _kitWindow == kitWindow && _kitPaper == paper) return;
+        _backdropFamily = family; _kitWindow = kitWindow; _kitPaper = paper;
         if (_plan is { } plan) UpdateSteamwovenParts(plan); else _backdropLayer.Visible = false;
     }
 
@@ -765,7 +768,8 @@ public partial class AreaGameBarPanel : CanvasLayer
                         if (SteamwovenKitComposer.Cover(set, art) is { } part && SteamwovenKitStore.Texture(set, part.Id) is { } texture) { (covers ??= [])[art] = texture; held.Add(part.Id); }
                 // ARC-UI-3035: the character sheet's pages lay the kit's sheets over this background where the set has them at the table's size; a sheet missing or not loading leaves the page's own art, the background stays.
                 // ARC-UI-2930: the logbook lays its page frame the same way.
-                foreach (var art in SteamwovenKitTable.SheetsOf(window).Keys)
+                // ARC-UI-3034: the reading window lays one paper, so only the one on show is read (each is as large as the desk).
+                foreach (var art in window == SteamwovenKitWindow.Reading ? _kitPaper is { } paper ? [paper] : [] : SteamwovenKitTable.SheetsOf(window).Keys)
                     if (SteamwovenKitComposer.Sheet(set, art) is { } part && SteamwovenKitStore.Texture(set, part.Id) is { } texture) { (sheets ??= [])[art] = texture; held.Add(part.Id); }
                 // ARC-UI-3320: the round buttons of the pages (college rings, skill groups, disciplines): the idle, pressed and hover face of each button the set holds (#3204; plates stay loaded like the bar buttons' faces, the store drops only
                 // backdrops, sheets, fixtures and grids); a button whose idle face is missing or does not load keeps the art's own frame.
@@ -781,6 +785,13 @@ public partial class AreaGameBarPanel : CanvasLayer
                 // ARC-UI-3296: the lens ring parts the set holds; without one the window draws its old lens art.
                 foreach (var id in new[] { AreaKitLens.RingPart, AreaKitLens.FilledRingPart })
                     if (SteamwovenKitComposer.LensRing(set, id) is { } part && SteamwovenKitStore.Texture(set, part.Id) is { } texture) { (lensRings ??= [])[id] = texture; held.Add(part.Id); }
+                // ARC-UI-3034: the desk, the side bar and the paper come from the kit together or not at all: the window's own paper art carries the old wood.
+                if (window == SteamwovenKitWindow.Reading && _kitPaper is { } wanted && sheets?.ContainsKey(wanted) != true)
+                {
+                    SteamwovenKitStore.PrintOnce($"Steamwoven kit: the reading window keeps its original art, the set lacks {SteamwovenKitTable.ReadingSheets.GetValueOrDefault(wanted)?.Part ?? $"a sheet of art {wanted}"}");
+                    (loaded, fixtures, covers, sheets, rounds, faces, lensRings) = (null, null, null, null, null, null, null);
+                    _kitBackground = []; _kitOverlays.Clear(); held.Clear();
+                }
                 // ARC-UI-3321: the character window is drawn from the kit whole or not at all: with one of its fixtures or sheet button layers missing, its old art stands (no sheet half cut, half stand-in).
                 if (SteamwovenKitTable.NeedsEveryPart(window) && SteamwovenKitTable.PartsOf(window).Where(id => fixtures?.ContainsKey(id) != true).ToArray() is { Length: > 0 } missing)
                 {

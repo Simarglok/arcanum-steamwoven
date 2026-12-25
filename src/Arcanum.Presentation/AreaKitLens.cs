@@ -36,6 +36,7 @@ public static class AreaKitLens
         [SteamwovenKitWindow.BarterFollower] = (11, 8),
         [SteamwovenKitWindow.Character] = (12, 9),
         [SteamwovenKitWindow.Logbook] = (25, 23),
+        [SteamwovenKitWindow.Reading] = (25, 23),
         [SteamwovenKitWindow.Schematic] = (50, 25),
     };
 
