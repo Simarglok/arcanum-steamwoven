@@ -683,7 +683,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:reading_backdrop:{ident}"
             part["note"] = ("pack first (#3206): the sheet of the old HD pack's frame cut from its desk, in the original's tone, over the shadow the original casts there; "
                             "clear round it, so backdrop.readingdesk shows (reading_backdrop.py)")
-        if ident == MAP_FRAME:  # ARC-UI-2932 (BD-E): the wood, the wells and gilt lines by rule, the pack's rose, legend, ring and bracket
+        if ident == MAP_FRAME:  # ARC-UI-2932 (BD-E): the wood, the wells and gilt lines by rule, art 138's rose and ring enlarged, the letters and the legend by rule, only the bracket from the pack
             part["status"], part["provenance"] = "master", f"rule:map_backdrop:{ident}"
             part["note"] = ("the shared plank (plank.py); black wells with gilt lines; art 138's own rose and Travel ring enlarged; letters sunk in, legend soaked into the wood; "
                             "bracket from the old HD pack (map_backdrop.py, #3112); Travel dome kept (#5491)")

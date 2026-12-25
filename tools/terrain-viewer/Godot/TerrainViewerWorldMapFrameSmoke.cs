@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    /// <summary>ARC-UI-3112: the step, in window units, at which a letter's ink is sampled; its centre may lie off its badge's by one device pixel (a glyph snaps to whole ones) and this step.</summary>
+    /// <summary>ARC-UI-3112: the step, in window units, at which a letter's red paint in the frame's picture is sampled; an edge of the paint may lie off its box by this step and one device pixel.</summary>
     private const double CompassInkStep = 0.25;
 
     /// <summary>The boxes, in window units, of the red pixels of the letters painted in art 138.</summary>
@@ -29,7 +29,7 @@ public partial class ViewerToolsApp
         {
             foreach (var look in new[] { "kit", "original" })
             {
-                if (look == "kit" && SteamwovenKitStore.Root is null) { GD.Print("ARC-UI-2932 worldmap: no kit in this run, the look kit is left out"); continue; }
+                require(look != "kit" || SteamwovenKitStore.Root is not null, "the variant worldmap judges the kit's frame: give the run a kit (ARC_STEAMWOVEN_KIT)");
                 _gameSettings = _gameSettings with { HdInterface = look != "original" };
                 SyncInterfaceHd();
                 foreach (var size in SteamwovenSizes())

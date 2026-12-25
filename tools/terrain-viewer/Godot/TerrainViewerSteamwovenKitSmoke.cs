@@ -658,7 +658,9 @@ public partial class ViewerToolsApp
             require(!Near(inLens, KitMap), $"[{tag}] the lens's hole is clear of the kit's colour (got {inLens})");
             // The letters N E S W are in the frame's picture (ARC-UI-2932): the window writes nothing over it, so the synthetic frame keeps its colour there.
             foreach (var (x, y) in new[] { (724.5, 36.5), (693.6, 73.0), (759.5, 74.5), (728.2, 109.4) })
-                require(KitLookCapture || Near(Pixel(view.WindowPointForSelfTest(x, y)), KitMap), $"[{tag}] the {name} writes no compass letter over the kit's frame at ({x}, {y})");
+                for (var dy = -6.0; dy <= 6; dy += 0.5)
+                    for (var dx = -6.0; dx <= 6; dx += 0.5)
+                        require(KitLookCapture || Near(Pixel(view.WindowPointForSelfTest(x + dx, y + dy)), KitMap), $"[{tag}] the {name} writes no compass letter over the kit's frame at ({x + dx}, {y + dy})");
             // ARC-UI-5204: the compass (not in the continent view) and the Travel button (the walkable map and the town map) are the kit's faces where the window shows them.
             require(view._rings._shown.Contains(AreaWorldMapArtLayout.CompassArt) == view.Shown(AreaWorldMapArtButton.Compass) && view._rings._shown.Contains(AreaWorldMapArtLayout.TravelArt) == view.Shown(AreaWorldMapArtButton.Travel),
                 $"[{tag}] the {name}'s compass and Travel buttons are the kit's faces where shown (the layer shows {string.Join(",", view._rings._shown)}, Travel shown {view.Shown(AreaWorldMapArtButton.Travel)})");

@@ -76,15 +76,15 @@ public sealed class AreaLensPlaceTests
         Assert.IsFalse(AreaInventoryHole.Contains(AreaInventoryMode.Own, left + 89, top));
     }
 
-    /// <summary>ARC-UI-3296: the lens of a composed surface stands on the ring the original paints in its window art (circle fit of the brass, window units), within 0.2 units.</summary>
+    /// <summary>ARC-UI-3296: the lens of a composed surface stands on the ring the original paints in its window art (circle fit of the brass, window units), within 0.15 units; the world map's stands on whole units 0.17 off in y.</summary>
     [TestMethod]
     public void A_composed_surfaces_lens_stands_on_the_originals_painted_ring()
     {
         foreach (var (window, x, y) in new[] { (SteamwovenKitWindow.Inventory, 55.57, 52.60), (SteamwovenKitWindow.Character, 56.48, 53.40), (SteamwovenKitWindow.Logbook, 69.57, 67.58), (SteamwovenKitWindow.Schematic, 94.59, 69.58), (SteamwovenKitWindow.WorldMap, 69.51, 67.67) })
         {
             var corner = AreaKitLens.CornerOf(window) ?? throw new AssertFailedException(window.ToString());
-            Assert.AreEqual(x, corner.X + AreaLensPlace.Side / 2.0, 0.2, window + " x");
-            Assert.AreEqual(y, corner.Y + AreaLensPlace.Side / 2.0, 0.2, window + " y");
+            Assert.AreEqual(x, corner.X + AreaLensPlace.Side / 2.0, 0.15, window + " x");
+            Assert.AreEqual(y, corner.Y + AreaLensPlace.Side / 2.0, window == SteamwovenKitWindow.WorldMap ? 0.2 : 0.15, window + " y");
         }
     }
 

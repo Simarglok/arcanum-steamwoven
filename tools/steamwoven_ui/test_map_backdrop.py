@@ -77,9 +77,20 @@ class ComposeTests(unittest.TestCase):
             self.assertEqual(self.at(x0 - 4, y0 + 8)[0], WOOD[0])                                         # the original's line casts no shadow
 
     def test_the_badges_stand_at_the_originals_places(self):
-        measured = {"N": (727.46, 36.72), "W": (693.69, 74.24), "E": (761.12, 74.21), "S": (727.5, 108.41)}   # circles fitted to art 138
-        for name, place in measured.items():
-            self.assertLess(max(abs(a - b) for a, b in zip(self.record["badges"][name], place)), 0.2, name)
+        measured = {"N": (727.46, 36.72, 10.3), "W": (693.69, 74.24, 8.2), "E": (761.12, 74.21, 8.2), "S": (727.5, 108.41, 8.3)}   # circles fitted to art 138
+        for name, (x, y, r) in measured.items():
+            rim = []
+            for angle in np.radians(np.arange(0, 360, 3)):
+                along = np.arange(r + 2.5, r - 2.5, -0.05)                                                # from outside in: the first brass is the disc's edge, or an arm's
+                brass = [self.at(x + d * np.cos(angle), y + d * np.sin(angle))[0] > 110 for d in along]
+                if any(brass) and not brass[0]:
+                    rim.append((x + along[brass.index(True)] * np.cos(angle), y + along[brass.index(True)] * np.sin(angle)))
+            rim = np.array([at for at in rim if abs(np.hypot(at[0] - x, at[1] - y) - r) < 0.8])           # an arm or a corner of the plate reaches farther out
+            self.assertGreater(len(rim), 25, name)
+            fit = np.linalg.lstsq(np.column_stack((2 * rim, np.ones(len(rim)))), (rim ** 2).sum(1), rcond=None)[0]
+            radius = np.sqrt(fit[2] + fit[0] ** 2 + fit[1] ** 2)
+            self.assertLess(max(abs(fit[0] - x), abs(fit[1] - y)), 0.2, (name, fit))
+            self.assertLess(abs(radius - r), 0.4, (name, radius))
 
     def test_the_letters_are_sunk_into_the_badges_with_red_paint_on_the_floor(self):
         boxes = {"N": (724, 32, 731, 41), "W": (689, 70, 699, 79), "E": (759, 70, 763, 79), "S": (726, 105, 730, 114)}   # the red pixels of art 138
