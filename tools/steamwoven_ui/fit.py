@@ -120,6 +120,9 @@ ID_PATTERN = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9
 
 
 # The top strip's masters have one writer, top_strip_build.py (ARC-UI-3189): fit refuses them and the older strip builders pass them by.
+# The bottom strip's board, slot frame, two columns and the slots' two neighbours likewise (ARC-UI-5836): part -> its one writer.
+BOTTOM_STRIP_PARTS = {"board.intbotom": "bottom_strip_build", "hardware.hud_slot": "bottom_strip_build", "hardware.hud_dial": "bottom_strip_build", "hardware.hud_wires": "bottom_strip_build",
+                      "hardware.hud_vial": "column_kit", "hardware.hud_vial_r": "column_kit"}
 TOP_STRIP_PARTS = frozenset(("board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right", *(f"hardware.{name}{n}" for name in ("splslt", "sp_plugged") for n in range(1, 6))))
 
 
@@ -1077,6 +1080,8 @@ def run_fit(args: argparse.Namespace) -> dict:
     part = find_part(args.part, Path(args.manifest) if args.manifest else MANIFEST)
     if part["id"] in TOP_STRIP_PARTS:
         raise FitError(f"{part['id']} is made by top_strip_build.py alone (ARC-UI-3189)")
+    if part["id"] in BOTTOM_STRIP_PARTS:
+        raise FitError(f"{part['id']} is made by {BOTTOM_STRIP_PARTS[part['id']]}.py alone (ARC-UI-5836)")
     want = master_size(part, parse_size(args.size) if args.size else None)
     source_path, source, generator = load_source(args, local_root)
     try:

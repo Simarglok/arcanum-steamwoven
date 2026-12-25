@@ -2763,6 +2763,15 @@ python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--bare] [--json O
 
 Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. Its exit 1 is expected until [#2932](https://github.com/Simarglok/arcanum-steamwoven/issues/2932) and [#5822](https://github.com/Simarglok/arcanum-steamwoven/issues/5822) are done; compare the rows of the changed part. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams` and, in the venv, `tools.steamwoven_ui.test_top_strip_build`.
 
+## Steamwoven bottom strip board and columns (ARC-UI-5836)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/bottom_strip_build.py --out DIR     # the bottom strip's board, slot frame, dial and wires, about 25 s
+"$SCHEM_PY" -B tools/steamwoven_ui/column_kit.py --out DIR             # the health and the fatigue column, about 5 s; reads the new board in DIR, so it runs second
+```
+
+They write six masters into DIR and never into the kit; `fit.py` refuses these parts and `board_build.py` and `hardware_build.py` pass them by. Inputs, all below `local/steamwoven-ui/`, all but the census frames pinned by hash: the census frames, the drawn wood of batch BD-F, the dial and the wires of before (`archive/ARC-UI-5836/master/`) and the Codex picture `outbox/ARC-UI-5836-columns/columns.png`. Look capture: the `bar` stage with `ARC_STEAMWOVEN_VARIANTS=experience`, `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` saves the whole play screen in the kit's and in the original's look at every size in one run (`ARC_STEAMWOVEN_KIT_LOOK` serves one size a run, with that size's step folder). Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_bottom_strip_build tools.steamwoven_ui.test_column_kit`.
+
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 
 No window background of the kit may have a button, an arrow, a tab, a lens or socket ring or another brass fitting painted in ([TRD SWI-VER-12](../ui/steamwoven-interface-trd.md#verification)). The check lays every face of a window's controls (the kit's parts and the original's

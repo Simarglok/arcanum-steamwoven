@@ -53,7 +53,7 @@ MANUAL_TESTS: dict[str, str] = {
 # (one that skips without them would otherwise pass under the host Python having run nothing).
 VENV_MODULES = frozenset(f"tools.steamwoven_ui.test_{name}" for name in (
     "family_backdrop", "logbook_backdrop", "painted_controls", "plank", "pressed_centre", "reading_backdrop", "schematic", "schematic_surface",
-    "sheet_backdrop", "symbol_centre", "tab_fit", "tab_render_check", "top_strip_build")) | frozenset((
+    "sheet_backdrop", "symbol_centre", "tab_fit", "tab_render_check", "top_strip_build", "bottom_strip_build", "column_kit")) | frozenset((
     "tools.hd_pack.test_town_render",
     "tools.hd_pack.res095.test_fit_guard", "tools.hd_pack.res095.test_lens_ring"))
 # Modules that run in their own locked venv (not the schematic one): hd_font through its own self-test command, font_pilot in `font_pilot_venv`.
