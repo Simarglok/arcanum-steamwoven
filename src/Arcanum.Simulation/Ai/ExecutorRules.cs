@@ -373,6 +373,8 @@ public static partial class AiExecutorRules
     public static bool RunPermitted(AiMoverFacts mover) => LoadPermitsRun(mover) && GaitPermitsRun(mover);
 
     /// <summary>ARC-COMBAT-5726 (0x42B940, 0x434400, 0x436AB0; ledger WE9): whether the load lets a critter, the PC or an NPC, begin to run: an encumbrance level below <see cref="RunRefusedEncumbrance"/>. A refusal refuses no goal, it goes on as a walk.</summary>
+    [OriginalFunction(0x42B940, OriginalFunctionScope.Partial)]
+    [OriginalFunction(0x436AB0, OriginalFunctionScope.Partial)]
     public static bool LoadPermitsRun(AiMoverFacts mover) => mover.Encumbrance < RunRefusedEncumbrance;
 
     /// <summary>ARC-COMBAT-5726: whether a run with the run flag goes on running: the concealment's test, and the load's unless <paramref name="overloadedRunsOn"/> (the Original setting: nothing in the original clears the run flag for the load,

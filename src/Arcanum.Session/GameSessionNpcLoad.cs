@@ -83,7 +83,8 @@ public sealed partial class GameSessionOwner
         _maps.DropChanging = item => { _itemMoves++; MarkSeedHolder(item); };
         _inventory.Ammo.Writing = stack =>
         {
-            _itemMoves++;
+            // The hero's own shots and stacks change no NPC's load.
+            if (NpcHolding(stack.Entity) is not null) _itemMoves++;
             // Only a stack that grows: units spent or split off recalculate nothing (WEA1), as with the hero's.
             if (NpcLoadFacts is not null && NpcHolding(stack.Entity) is { } npc && stack.Units > HeldUnits(stack.Entity)) MarkNpcList(npc, listed: false);
         };

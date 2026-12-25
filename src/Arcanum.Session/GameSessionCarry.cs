@@ -65,6 +65,8 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         _itemWeights = weights;
+        // ARC-COMBAT-5726: the backfill below writes weights without an item move.
+        _npcLevels.Clear();
         if (weights is not null) BackfillMadeWeights();
     }
 

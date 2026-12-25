@@ -432,7 +432,7 @@ public sealed class AreaCompanionTests
 
     // ARC-RENDER-2564 (0x42EDC0): the gait of a concealed follower the AI host does not hold. The companion is far from the PC (its follow decision is a run).
     private static IReadOnlyList<StepAssessmentTiming> FarFollowSteps(bool concealed, SkillTraining? training, bool clearAfterFirstFrames = false,
-        RuleMode rules = RuleMode.Steamwoven, int load = 0, int loadAfterFirstFrames = 0)
+        RuleMode rules = RuleMode.Steamwoven, int load = 0, int loadAfterFirstFrames = 0, bool unloadAfterFirstFrames = false)
     {
         var f = Load();
         using var session = ConversationSessionFixture.CreateWithHero();
@@ -464,6 +464,11 @@ public sealed class AreaCompanionTests
         {
             if (clearAfterFirstFrames && i == 20) session.ToggleHeroConcealment(session.Version);
             if (i == 5) Give(loadAfterFirstFrames);
+            if (i == 5 && unloadAfterFirstFrames)
+            {
+                Assert.AreEqual(GameSessionDisposition.Changed, session.RemoveItemFromNpc(session.Version, companion.Entity, session.QueryNpcHolder(companion.Entity)!.Value.Holder.Items.Single().Entity).Disposition);
+                Assert.AreEqual(0, session.QueryNpcEncumbranceLevel(companion.Entity));
+            }
             foreach (var (_, advance) in group.Drive(session, pc.State, SimulationTime.At(110 + i, 10)))
                 permits.AddRange(advance.Movement.Events.Where(e => e.Kind == MovementEventKind.StepStarted).Select(e => e.Assessment!));
         }
@@ -482,6 +487,8 @@ public sealed class AreaCompanionTests
         Assert.IsTrue(Runs(free) > 1, "2399 of 4000 is level 3");
         var loaded = FarFollowSteps(false, null, rules: rules, load: 2400);
         Assert.AreEqual((0, free.Count), (Runs(loaded), loaded.Count), "it walks the same way to the hero");
+        var unloaded = Runs(FarFollowSteps(false, null, rules: rules, load: 2400, unloadAfterFirstFrames: true));
+        Assert.IsTrue(unloaded > 0 && unloaded < Runs(free), $"unloaded on the way it runs again: {unloaded} of {Runs(free)}");
         var onTheWay = Runs(FarFollowSteps(false, null, rules: rules, loadAfterFirstFrames: 2400));
         if (rules == RuleMode.Original) Assert.AreEqual(Runs(free), onTheWay, "the run under way goes on");
         else Assert.IsTrue(onTheWay > 0 && onTheWay < Runs(free), $"it walks from its next step: {onTheWay} of {Runs(free)} run");

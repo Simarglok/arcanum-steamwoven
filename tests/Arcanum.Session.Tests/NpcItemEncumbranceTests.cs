@@ -117,6 +117,12 @@ public sealed class NpcItemEncumbranceTests
         Assert.AreEqual(0, places, "a list without magic weight asks no sector");
         Assert.AreEqual(GameSessionDisposition.Changed, owner.AddNpcEffect(owner.Version, bench.World.Target, Weak, EffectCause.Spell).Disposition);
         Assert.AreEqual(5, owner.QueryNpcEncumbranceLevel(Guard), "2399 of 3000");
+        var reads = owner.NpcLevelReads;
+        owner.NpcEffectRules = null;
+        owner.QueryNpcEncumbranceLevel(Guard);
+        owner.AttachItemWeights(null);
+        owner.QueryNpcEncumbranceLevel(Guard);
+        Assert.AreEqual(reads + 2, owner.NpcLevelReads, "other effect rules or item weights: read again");
         owner.NpcLoadFacts = null;
         Assert.AreEqual(0, owner.QueryNpcEncumbranceLevel(Guard), "no host, no level");
     }
