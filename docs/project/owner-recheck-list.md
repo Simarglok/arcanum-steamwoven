@@ -2124,7 +2124,7 @@ With HD on, the schematic window's two list buttons, the big assemble dome and t
 
 ## ARC-WORLD-5729 — the body of a companion that died away from its home map (2026-12-25)
 
-A companion that died in a cave or a house, away from the map you met it on, left a body that vanished from view and could not be looted. It now lies where it died and is looted like any other body, with both rule sets (issue #5729). Known difference: the body does not decay after a day (issue #5752).
+A companion that died in a cave or a house, away from the map you met it on, left a body that could not be looted and that moved along when you left the map. It now stays where it died and is looted like any other body, with both rule sets (issue #5729). Known difference: the body does not decay after a day (issue #5752).
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
