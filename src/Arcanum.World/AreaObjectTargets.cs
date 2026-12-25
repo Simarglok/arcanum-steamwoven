@@ -256,6 +256,14 @@ public sealed class AreaObjectTargets
             || _npcs.TryGetValue(key, out var npc) && NpcGone(session, npc.Entity, npc.Flags);
     }
 
+    /// <summary>ARC-MAGIC-5736 (PF17): how the door, window, container, scenery or trap <paramref name="key"/> is gone (destroyed, or switched off by its break or a script); null when it stands or is none of them.</summary>
+    public AreaProjectileFlights.CritterPresence? GoneAs(GameSessionOwner session, AreaObjectKey key)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (!_objects.TryGetValue(key, out var found) || !ObjectGone(session, found)) return null;
+        return session.QueryObjectCondition(_map, found.Entity, found.Kind) == SessionObjectCondition.Destroyed ? AreaProjectileFlights.CritterPresence.Destroyed : AreaProjectileFlights.CritterPresence.Off;
+    }
+
     private bool ObjectGone(GameSessionOwner session, (AreaObjectRecord Row, string Entity, DamageableObjectKind Kind) found) =>
         session.QueryObjectCondition(_map, found.Entity, found.Kind) is SessionObjectCondition.Destroyed or SessionObjectCondition.Off || SceneryOff(session, found);
 

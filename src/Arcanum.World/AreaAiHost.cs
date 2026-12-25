@@ -1004,7 +1004,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public static void AttackEnd(SessionSpellCaster? caster, string victim, SessionAttackResult? result, int? weapon = null)
     {
         if (caster is null || AttackEndOf(result) is not { } end) return;
-        caster.AttackEnd(victim, end.Damage, end.Critical, weapon);
+        caster.AttackEnd(victim, end.Damage, end.Critical, weapon, result!.Corpse);
     }
 
     /// <summary>
@@ -1040,14 +1040,17 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     /// <summary>ARC-DEV-303: whether an attack result is a hit that reached its victim (<see cref="VictimReached"/> with the hit or critical-hit outcome): the attack end's hit flag (0x4B6930 tests it).</summary>
     public static bool HitReached(SessionAttackResult? result) =>
-        VictimReached(result) && result!.Resolution!.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
+        Reached(result) && result!.Resolution!.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
 
     /// <summary>
     /// ARC-DEV-292: whether an attack result is one that reached the victim's hit or miss path (<see cref="Struck"/>): the attack was resolved (not refused), no shot is still in flight (its strike is the damage step), the victim's
     /// taking-damage script did not cancel the victim's damage step, the session's steps did not fail, and the damage to the victim was not prevented (an invulnerable one or a wall ends the damage step before the pass). A miss
     /// has no damage and always reaches it. A critical miss strikes the attacker, not the victim (ledger BP3): its pass is <see cref="SelfHitReached"/>'s, and this answer for it only tells whether the attack was resolved.
     /// </summary>
-    public static bool VictimReached(SessionAttackResult? result) =>
+    public static bool VictimReached(SessionAttackResult? result) => Reached(result) && !result!.Corpse;
+
+    // ARC-MAGIC-5736 (PF17): a corpse has the attack end (0x4B6930) but no pass: the damage step left at its dead test before it.
+    private static bool Reached(SessionAttackResult? result) =>
         result is { Disposition: not GameSessionDisposition.Rejected, Resolution: { Refusal: AttackRefusal.None } resolution } && result.Shots.Count == 0
         && (resolution.Damage is not { Recipient: DamageRecipient.Target } ? true : !result.Vetoed && result.StepFailure == GameSessionFailure.None && resolution.Damage.Prevented == DamagePrevention.None);
 

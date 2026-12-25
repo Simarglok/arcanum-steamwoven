@@ -188,7 +188,91 @@ public sealed class ProjectileStateTests
         var second = owner.LandShot(owner.Version, hit.Shots[1], new(rat));
         Assert.IsTrue(first.Life!.Events.HasFlag(LifeEvents.Died));
         Assert.IsNotNull(first.KillAward);
-        Assert.AreEqual((AttackRefusal.TargetDead, true, 1), (second.Resolution!.Refusal, second.KillAward is null && second.HitAward is null, dying));
+        Assert.AreEqual((AttackRefusal.None, true, 1), (second.Resolution!.Refusal, second.KillAward is null && second.HitAward is null, dying));
+        Assert.AreEqual((true, null), (second.Corpse, second.Life));
+    }
+
+    // ARC-MAGIC-5736 (PF17): the second arrow of a master meets the corpse the first made. Original runs the hit's scripts and rolls its damage without applying any; Steamwoven refuses it whole.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void TheSecondArrowOnACorpseRunsItsScriptsInOriginalOnly(RuleMode mode)
+    {
+        using var owner = Owner(training: SkillTraining.Master);
+        owner.SelectRules(mode);
+        var rat = Rat();
+        var hit = ShootUntil(owner, rat, hit: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyDamage(owner.Version, rat.Target, new LifeDamage { HitPoints = 100_000 }).Disposition);
+        var life = owner.QueryLife(rat.Target).View!.Status;
+        var asked = new List<string>();
+        var late = owner.LandShot(owner.Version, hit.Shots[0], new(rat)
+        {
+            HitScripts = e => asked.Add($"hit {e.Weapon} {e.Critical}"), TakingDamage = who => { asked.Add($"damage {who}"); return true; },
+        });
+        var original = mode == RuleMode.Original;
+        Assert.AreEqual((original, original ? AttackRefusal.None : AttackRefusal.TargetDead, GameSessionDisposition.NoChange), (late.Corpse, late.Resolution!.Refusal, late.Disposition));
+        CollectionAssert.AreEqual(original ? new[] { $"hit kit:1 {hit.Resolution!.Outcome == AttackOutcome.CriticalHit}", "damage Target" } : [], asked);
+        Assert.AreEqual(original, late.Resolution.Damage is { HitPointDamage: > 0 }, "rolled for the blood");
+        Assert.AreEqual((null, null, null), (late.Life, late.Wear, late.HitAward));
+        Assert.AreEqual(life, owner.QueryLife(rat.Target).View!.Status);
+        Assert.AreEqual(1, owner.QueryShotsInFlight().Count, "that arrow is gone");
+    }
+
+    // ARC-MAGIC-5736 (PF17): the same for an NPC's arrows: a corpse, and a scenery the first arrow switched off.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void AnNpcsArrowMeetsACorpseAndASwitchedOffSceneryInOriginalOnly(RuleMode mode)
+    {
+        using var owner = NpcShotFlightStateTests.Owner();
+        owner.SelectRules(mode);
+        var original = mode == RuleMode.Original;
+        var archer = NpcShotFlightStateTests.Combat(NpcShotFlightStateTests.Archer, NpcShotFlightStateTests.BowFields());
+        var victim = NpcShotFlightStateTests.Combat(NpcShotFlightStateTests.Other);
+        var (shot, _) = NpcShotFlightStateTests.Next(owner, NpcShotFlightStateTests.Shoot(archer, target: victim), hit: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyDamage(owner.Version, victim.Target, new LifeDamage { HitPoints = 100_000 }).Disposition);
+        var life = owner.QueryLife(victim.Target).View!.Status;
+        var asked = new List<string>();
+        var late = owner.LandNpcShot(owner.Version, shot.Shot!.Value, NpcShotFlightStateTests.Shoot(archer, target: victim) with
+        {
+            Distance = 1, HitScripts = e => asked.Add($"hit {e.Weapon}"), TakingDamage = who => { asked.Add($"damage {who}"); return true; },
+        });
+        Assert.AreEqual((original, original ? AttackRefusal.None : AttackRefusal.TargetDead, GameSessionDisposition.NoChange), (late.Corpse, late.Resolution!.Refusal, late.Disposition));
+        CollectionAssert.AreEqual(original ? new[] { $"hit {NpcShotFlightStateTests.Bow}", "damage Target" } : [], asked);
+        Assert.AreEqual((null, life), (late.Life, owner.QueryLife(victim.Target).View!.Status));
+
+        var barrel = new SessionObjectTarget(Exterior, "barrel", new() { Kind = DamageableObjectKind.Scenery, Points = 1, Respawning = true, RespawnDelay = 10 });
+        var strike = new SessionNpcObjectAttack(archer) { Target = barrel, Distance = 6, AttackerWorn = NpcShotFlightStateTests.Worn(), Flight = true };
+        SessionShot[] shots = [owner.AttackObjectByNpc(owner.Version, strike).Shot!.Value, owner.AttackObjectByNpc(owner.Version, strike).Shot!.Value];
+        Assert.AreEqual(ObjectBreak.SceneryRespawns, owner.LandNpcShotOnObject(owner.Version, shots[0], strike).Object!.Break);
+        var second = owner.LandNpcShotOnObject(owner.Version, shots[1], strike);
+        Assert.AreEqual((original ? GameSessionFailure.None : GameSessionFailure.ObjectUnavailable, original), (second.Failure, second.Object?.Break == ObjectBreak.SceneryRespawns));
+        Assert.AreEqual(1, owner.QueryEvents().Count(e => e.Kind == SessionEventKinds.ObjectRespawn));
+    }
+
+    // ARC-MAGIC-5736 (PF17; 0x4B4390, 0x43F1C0): the first arrow's break switches a respawning scenery off; Original's second damages it again, breaks it again and leaves one respawn event. A destroyed one is refused.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void TheSecondArrowBreaksASwitchedOffSceneryAgainInOriginalOnly(RuleMode mode)
+    {
+        foreach (var respawning in new[] { true, false })
+        {
+            using var owner = Owner(training: SkillTraining.Master);
+            owner.SelectRules(mode);
+            var kind = respawning ? DamageableObjectKind.Scenery : DamageableObjectKind.Trap;
+            var target = new SessionObjectTarget(Exterior, "barrel", new() { Kind = kind, Points = 1, Respawning = respawning, RespawnDelay = respawning ? 10 : 0 });
+            var shot = owner.AttackObject(owner.Version, new() { Target = target, Distance = 3, Flight = true });
+            Assert.AreEqual(2, shot.Shots.Count, $"{shot.Failure}");
+            Assert.IsTrue(owner.LandShotOnObject(owner.Version, shot.Shots[0], new() { Target = target }).Object!.Broken);
+            var second = owner.LandShotOnObject(owner.Version, shot.Shots[1], new() { Target = target });
+            var again = respawning && mode == RuleMode.Original;
+            Assert.AreEqual(again ? GameSessionFailure.None : GameSessionFailure.ObjectUnavailable, second.Failure);
+            Assert.AreEqual(again, second.Object?.Break == ObjectBreak.SceneryRespawns && second.Host.HasFlag(SessionObjectHostSteps.BustScript));
+            Assert.AreEqual(respawning ? SessionObjectCondition.Off : SessionObjectCondition.Destroyed, owner.QueryObject(target).Condition);
+            Assert.AreEqual(respawning ? 1 : 0, owner.QueryEvents().Count(e => e.Kind == SessionEventKinds.ObjectRespawn));
+            if (again) Assert.AreEqual(GameSessionFailure.ObjectUnavailable, owner.AttackObject(owner.Version, new() { Target = target, Distance = 3, Flight = true }).Failure, "a new attack finds nothing");
+        }
     }
 
     [TestMethod]
