@@ -2274,3 +2274,12 @@ With HD on, a filled red section of the strip under the hot-key slots is now the
 | 1 | Play with some experience toward the next level and look at the strip under the hot-key slots. | The filled sections glow red between their steel caps; there is no light or grey outline round any of them, nor between two of them. | open |
 | 2 | Compare a filled section with an empty one beside it. | The caps, the dashes and the wood are the same; only the tube burns and its light falls on them. | open |
 | 3 | Turn HD off. | The original's strip, as before. | open |
+
+## ARC-UI-3189 — the lower edge of the top strip's centre slots (2026-12-25)
+
+With HD on, the thin brass line under the first, third and fifth of the five spell slots in the middle of the top strip is now whole, like the line under the second and fourth (issue #3189).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | In play, look closely at the lower edge of the five slots in the middle of the top strip. | One thin brass line under each slot; no lighter piece of wood over it with a step at its ends, and no light specks above it. | open |
+| 2 | Turn HD off. | The original's strip, as before. | open |

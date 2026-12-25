@@ -2687,6 +2687,15 @@ python3 -B tools/steamwoven_ui/round_centres.py <dir> --out <table.md>     # --b
 
 The second run uses the synthetic kit, because the installed one has no body for the new character, pre-made and save screens yet. With `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>`, `ARC_STEAMWOVEN_KIT=<kit>` and no synthetic kit the `menu` stage also saves the creation editor's Back and Next (`strip-back`, `strip-next`) in the three looks; `now` is the button at the layout's place.
 
+## Steamwoven strip seams and slot lips (ARC-UI-3189)
+
+```sh
+python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--bare] [--json OUT]     # SWI-VER-5 at both strip joins of every kit window and two-strip screen, about 10 s; exit 1 while a join fails
+python3 -B tools/steamwoven_ui/slot_lip_repair.py IN.png OUT.png                        # the lower brass lip of the five centre slots of board.inttop, from the fourth slot
+```
+
+Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. Its exit 1 is expected until [#2932](https://github.com/Simarglok/arcanum-steamwoven/issues/2932) and [#5822](https://github.com/Simarglok/arcanum-steamwoven/issues/5822) are done; compare the rows of the changed part. The second is the repair of the wood patches the generation left under slots 1, 3 and 5: it copies the clean lip by the slots' pitch of 180 px, keeps the alpha and refuses a strip of another shape. Both are standard library only; tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams tools.steamwoven_ui.test_slot_lip_repair`.
+
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 
 No window background of the kit may have a button, an arrow, a tab, a lens or socket ring or another brass fitting painted in ([TRD SWI-VER-12](../ui/steamwoven-interface-trd.md#verification)). The check lays every face of a window's controls (the kit's parts and the original's
