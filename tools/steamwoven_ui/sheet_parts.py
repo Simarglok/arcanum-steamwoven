@@ -20,6 +20,8 @@ for a solid part that sits on the wood with a cast shadow instead of lettering t
      the sectors). The two are one RGBA picture: part over shadow. Over the kit's own wood the part keeps its shading and shape and its shadow darkens the new grain the way the old one darkened the old wood.
   4. **Master.** The part's box (sheet units, in the HD frame's own coordinates, at 4 px per unit) is reduced by an exact area average of the premultiplied picture to the master size on the 6 px grid
      (`kit_check.snap`), written to `local/steamwoven-ui/masters/<id>.png` (ignored by git: derived from the player's own pack, SWI-PRV-1), ready for `bake.py`.
+  5. **Clean edge** (ARC-UI-5847). The measured shadow layer of steps 2 and 3 held torn pieces of the HD frame's wood, so a sheet part does not keep it (`window_parts.py` does): `clean_edge` takes the dark pieces off and
+     draws one even shadow (`PART_SHADOWS`, none for the ruler), and the dial ends at its bezel's circle (`DIAL_CIRCLE`), its shadow on the window's background. Tune a sheet shadow there, not in `shadow_profile`.
 
 **Sockets.** The HD frame draws the + and − sockets of the ovals and discs a fraction of a unit off the original's; those parts are cut over a slightly narrower, shifted window so that each socket lands on the original's place (`fit_window`).
 
