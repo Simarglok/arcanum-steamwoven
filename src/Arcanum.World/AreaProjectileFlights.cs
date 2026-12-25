@@ -636,7 +636,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         return end;
     }
 
-    /// <summary>The shown map as a projectile crosses it: the shot's target where it stands, the living PCs and NPCs on a tile, and the obstruction of a free flight's step.</summary>
+    /// <summary>The shown map as a projectile crosses it: the shot's target where it stands, the living PCs and NPCs on a tile that are not gone (destroyed, switched off, on another map), and the obstruction of a free flight's step.</summary>
     private sealed class ProjectileMap(IProjectileLive live, GameSessionOwner owner, AreaProjectile projectile, AreaLineOfFire lineMap) : IProjectileMap<AreaObjectRecord>
     {
         // ARC-MAGIC-5630: the hosts' test of a gone object knows the map's rows only; a created critter destroyed or switched off while the shot flies is on no tile either.
@@ -646,13 +646,16 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         public IEnumerable<AreaObjectRecord> LivingCritters(CellCoord tile)
         {
             if (live.HeroCell == tile) yield return HeroRow;
-            foreach (var companion in live.CompanionsAt(tile)) yield return Same(companion);
+            // ARC-MAGIC-5632 (0x4407C0, ledger DC7): the list leaves out the destroyed and the switched-off. A companion may come from another map, whose rows the shown map's test does not know: its state is kept by its home map.
+            foreach (var companion in live.CompanionsAt(tile))
+                if (!AreaCreatedCritters.Gone(owner, companion.Key.RuntimeMap, AreaUseScriptHost.EntityId(companion), companion)) yield return Same(companion);
             var map = live.Map;
+            var targets = live.ObjectTargets;
             foreach (var row in live.Rows)
             {
                 // ARC-DEV-282: an NPC the AI walked stands on its own cell, not on its map data's.
                 if (row.Type is not (15 or 16) || row.WorldX is null || row.WorldY is null || live.IsCompanion(row.Key) || live.NpcCell(row) != tile) continue;
-                if (!live.CritterDead(owner, map, row)) yield return Same(row);
+                if (targets?.IsGone(owner, row.Key) != true && !live.CritterDead(owner, map, row)) yield return Same(row);
             }
             // ARC-MAGIC-5585 (PF6, 0x4407C0): the tile's list asks no test for created objects, so a critter the session created is on it like a map NPC; it has no map row, the line of fire knows where it stands.
             foreach (var made in lineMap.LivingCreatedCritters(tile))
