@@ -49,6 +49,19 @@ public sealed class SpellTargetRulesTests
         SpellTargetRules.Test(new(new(mask), self ?? Mage, self ?? Mage, Here, candidate, Other: other), new World(), profile ?? MagicAnomalyProfile.Steamwoven).Passes;
 
     [TestMethod]
+    public void Mg50AnObjectAreaThatSaysNoPcWithoutTheCritterBitTakesThePcOnlyInTheOriginal()
+    {
+        const ulong noPc = Object | NoSelf | 0x20000000 | NotInvulnerable;   // record 34's area without its no-wall bit
+        var caster = new SpellTargetObject("elf", 16, Here, HitPoints: 30);
+        foreach (var profile in MagicAnomalyProfile.All)
+        {
+            Assert.AreEqual(profile.NoPcNeedsCritterBit, Passes(noPc, new("pc", 15, Here, HitPoints: 30), caster, profile: profile), profile.Name);
+            Assert.IsTrue(Passes(noPc, new("orc", 16, Here, HitPoints: 30), caster, profile: profile), profile.Name);
+            Assert.IsFalse(Passes(noPc | Critter, new("pc", 15, Here, HitPoints: 30), caster, profile: profile), "with the critter bit both read it");
+        }
+    }
+
+    [TestMethod]
     public void Mg18TheNotDeadNameSparesEveryLivingObjectAsTheOriginalIntends()
     {
         const ulong bolt = Object | NoSelf | NoDead | NotInvulnerable;   // record 33's areas
@@ -307,7 +320,7 @@ public sealed class SpellTargetRulesTests
         Assert.AreEqual(poisoned | Critter, Failing(Critter | poisoned, wolf), "a cure asks for a poisoned target (the critter bit holds that test, so removing it passes too)");
         Assert.AreEqual(Self, Failing(Self | NotInvulnerable, hero), "a self-only area refuses a target that is not the caster");
         Assert.AreEqual(0UL, Failing(Self | NotInvulnerable, new SpellObjectFacts("shaman", 16, new(10, 10))), "and takes the caster itself");
-        Assert.AreEqual(notPc | Critter, Failing(Critter | notPc, hero), "an area that excludes PCs refuses the hero (the object bit too: it removes the whole test)");
+        Assert.AreEqual(notPc | Object, Failing(Critter | notPc, hero), "an area that excludes PCs refuses the hero, with the critter bit or without it (MG50; the object bit too: it removes the whole test)");
         Assert.AreEqual(AllParty, Failing(AllParty, wolf), "a party-only area refuses an NPC with no PC leader: the party bit fails, and so do the critter and object bits that hold its test");
     }
 

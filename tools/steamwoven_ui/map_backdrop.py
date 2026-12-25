@@ -5,8 +5,7 @@
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, `backdrop.mapmain.png` (2880 x 1440 px, 3.6 px a unit) and `map.json`:
 
-- the wood of art 138 itself (owner 2026-12-25: the figure, the rough grain and both colours of the original, not another window's wood): the same plank lies, pixel for pixel, under arts 264 and 489, so it is put together
-  clean of every part from those two; its figure and its burgundy and olive are the original's, enlarged, and the fine fibre between two of its pixels is that of a drawn wood (`FIBRE`), as strong as the original's own grain at each place;
+- the original's one plank (`plank.py`, ARC-UI-5833, owner 2026-12-25: one wood under all these windows), under the upper strip's shade;
 - the map view's hole (150, 11, 501 x 365 units) as a black well, and round it and round the two readout wells the original's gilt lines, 2 units wide, drawn by rule in the original's own colours along them;
 - the compass rose, the route legend, the Travel button's ring and the bracket at the lower edge, cut from the HD pack's frame (pack first, #3206) and laid on the original's places;
 - the rose's four badges bare: the pack's letters are filled in from the brass round them, the window writes N E S W by font;
@@ -29,6 +28,7 @@ from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import family_backdrop as fb  # noqa: E402
+import plank as pk  # noqa: E402
 import reading_backdrop as rb  # noqa: E402
 import schematic_surface as ss  # noqa: E402
 
@@ -77,59 +77,8 @@ GRAIN = 0.03                                     # a bare badge's grain, the sha
 SHADOWS = {"rose": (2.2, 2.4, 1.5, 0.65), "legend": (0.4, 0.6, 1.8, 0.85), "ring": (3.0, 3.4, 2.2, 0.8), "bracket": (0.6, 3.0, 1.8, 0.6), "line": (0.6, 0.8, 0.8, 0.45)}   # dx, dy, softness (units), strength
 
 
-SIDE_ART, SHEET_ART = ("264-LogBooks_Side", (165, 400)), ("489-NoteBackground", (668, 400))
-SHEET_X = 132                                    # units: art 489 lies this far right on the plank; its paper lies under the map view
-LENS_BOX = (14, 14, 126, 124)                    # units: the lens in art 264; the live round view covers it, the wood of a repeat below stands in
-REPEAT = 189                                     # units: the plank's figure comes again this much lower
-TOP_SHADE = ((0, 0.62), (13, 0.62), (14, 0.70), (15, 0.88), (16, 0.97), (17, 1.0))   # art 138's light over art 489's by row, units: the shade under the upper strip, which art 264 has of its own
-FIBRE, FIBRE_SHA = rb.WOOD, rb.WOOD_SHA          # the drawn wood that gives the fibre alone
-FIGURE_SOFT = (0.72, 1.08)                       # units (down, along): what is finer than this is grain, not figure
-FIBRE_REACH = (5.0, 10.0)                        # master px: the fibre is what of the drawn wood is finer than this
-OWN_GRAIN = 0.55                                 # the share of the original's own pixels' grain left in, enlarged
-
-
 class MapError(Exception):
     """An input that cannot be used."""
-
-
-def resized(image: np.ndarray, size: tuple[int, int]) -> np.ndarray:
-    planes = image[..., None] if image.ndim == 2 else image
-    out = np.dstack([np.asarray(Image.fromarray(planes[..., c].astype(np.float32), "F").resize(size, Image.BICUBIC), float) for c in range(planes.shape[2])])
-    return out[..., 0] if image.ndim == 2 else out
-
-
-def plank(side: np.ndarray, sheet: np.ndarray) -> np.ndarray:
-    """The bare wood of the window, 800 x 400 units, from the left part of art 264 and the desk of art 489."""
-    out = np.zeros((UNITS[1], UNITS[0], 3))
-    out[:, SHEET_X:] = sheet * np.interp(np.arange(UNITS[1]), *zip(*TOP_SHADE))[:, None, None]
-    out[:, :side.shape[1]] = side
-    x0, y0, x1, y1 = LENS_BOX
-    out[y0:y1, x0:x1] = out[y0 + REPEAT:y1 + REPEAT, x0:x1]
-    return out
-
-
-def wood_plane(bare: np.ndarray, drawn: np.ndarray) -> np.ndarray:
-    """The plank at the master's size: its own figure and colours, the drawn wood's fibre at the strength of the plank's own grain."""
-    figure = np.dstack([ndi.gaussian_filter(bare[..., c], FIGURE_SOFT) for c in range(3)])
-    grain = bare - figure
-    strength = resized(np.sqrt(ndi.gaussian_filter((grain @ LUMA) ** 2, 6)), ss.ZONE)
-    light = drawn @ LUMA
-    fibre = light - ndi.gaussian_filter(light, FIBRE_REACH)
-    fibre = fibre / np.maximum(np.sqrt(ndi.gaussian_filter(fibre ** 2, 22)), 1) * strength
-    base = resized(figure, ss.ZONE)
-    return np.clip(base * (1 + fibre / np.maximum(base @ LUMA, 4))[..., None] + OWN_GRAIN * resized(grain, ss.ZONE), 0, 255)
-
-
-def two_colours(image: np.ndarray, bare: np.ndarray, boxes=((2, 130, 146, 160), (2, 226, 146, 262), (2, 328, 146, 398), (656, 222, 798, 262))) -> dict:
-    """The mean colour of the dark figure and of the light ground, told apart on the original plank's own light, and the strength of the fine grain; at the original's pixels."""
-    small = image if image.shape[:2] == bare.shape[:2] else np.dstack([np.asarray(Image.fromarray(image[..., c].astype(np.float32), "F").resize(UNITS, Image.BOX), float) for c in range(3)])
-    key, light = ndi.gaussian_filter(bare @ LUMA, 1.5), small @ LUMA
-    def of(array):
-        return np.concatenate([array[y0:y1, x0:x1].reshape(-1, *array.shape[2:]) for x0, y0, x1, y1 in boxes])
-    low, high = np.percentile(of(key), (35, 65))
-    colours = of(small)
-    return {"dark": [round(float(v), 1) for v in colours[of(key) < low].mean(0)], "light": [round(float(v), 1) for v in colours[of(key) > high].mean(0)],
-            "grain": round(float(of(light - ndi.gaussian_filter(light, 1.5)).std()), 2)}
 
 
 def largest(mask: np.ndarray) -> np.ndarray:
@@ -348,17 +297,12 @@ def rgba(path: Path, size: tuple[int, int]) -> np.ndarray:
 
 
 def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
-    drawn = local_root / FIBRE
-    if not drawn.is_file():
-        raise MapError(f"{drawn} not found")
-    if ss.sha256(drawn) != FIBRE_SHA:
-        raise MapError(f"{drawn} is not the picture this rule was measured on (sha256 {FIBRE_SHA[:12]}...)")
     frames = local_root / "census" / "frames"
-    bare = plank(*(rgba(frames / name / "f0.png", size)[..., :3] for name, size in (SIDE_ART, SHEET_ART)))
+    bare = pk.bare_plank(local_root)
+    wood = pk.load(local_root, bare)
     strips = ss.kit_screen(local_root)
-    plane = wood_plane(bare, np.asarray(Image.open(drawn).convert("RGB").resize(ss.ZONE, Image.LANCZOS), float))
-    numbers = {"wood": {"original": two_colours(bare, bare), "master": two_colours(plane, bare)}}
-    plane = fb.ramp_edges(plane, strips)
+    numbers = {"likeness": {"original": pk.likeness(bare, bare), "plank": pk.likeness(wood, bare)}}
+    plane = fb.ramp_edges(pk.shaded(wood), strips)
     original = rgba(frames / ART / "f0.png", UNITS)[..., :3]
     frame = rgba(pack_dir / PACK_FRAME, (UNITS[0] * PACK_K, UNITS[1] * PACK_K))
     plate = rgba(local_root / "masters" / f"{DOME}.png", (204, 204))
@@ -366,7 +310,7 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
     seams = ss.seams_in(strips, image)
     out.mkdir(parents=True, exist_ok=True)
     fb.save_rgba(image, out / f"{IDENT}.png")
-    record = {"schema": "steamwoven-map-backdrop/1", "fibre_sha256": FIBRE_SHA, **numbers, "seams": seams, "seams_pass": max(seams.values()) <= fb.SEAM_TARGET, **record,
+    record = {"schema": "steamwoven-map-backdrop/1", **numbers, "seams": seams, "seams_pass": max(seams.values()) <= fb.SEAM_TARGET, **record,
               "outputs": {IDENT: hashlib.sha256((out / f"{IDENT}.png").read_bytes()).hexdigest()}}
     (out / "map.json").write_text(json.dumps(record, indent=1) + "\n")
     return record
@@ -397,10 +341,10 @@ def main(argv: list[str] | None = None) -> int:
     pack = args.pack or Path.home() / "Library" / "Application Support" / "Arcanum Steamwoven Game" / "hd-packs" / "interface-redraw-4x"
     try:
         record = build(root, pack, out)
-    except (MapError, rb.ReadingError, fb.FamilyError, ss.SurfaceError) as error:
+    except (MapError, rb.ReadingError, pk.PlankError, fb.FamilyError, ss.SurfaceError) as error:
         print(f"map_backdrop: {error}", file=sys.stderr)
         return 2
-    print(json.dumps({k: record[k] for k in ("wood", "seams", "seams_pass", "badges", "travel_centre", "legend_gain")}, indent=1))
+    print(json.dumps({k: record[k] for k in ("likeness", "seams", "seams_pass", "badges", "travel_centre", "legend_gain")}, indent=1))
     return 0 if record["seams_pass"] else 1
 
 

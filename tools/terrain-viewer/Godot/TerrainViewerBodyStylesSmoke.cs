@@ -13,7 +13,7 @@ public partial class ViewerToolsApp
 
     /// <summary>
     /// ARC-MAGIC-045 (E4-a2) native observation (stage "body-styles", only when named, with --hero, on a map window with the inventory active): the object flags a spell writes change how the first living NPC the
-    /// AI host holds is drawn (<see cref="AreaBodyStyleRules"/>). Translucent (0x40) draws its body at constant alpha 128, shrunk (0x80) at half size about its hotspot, don't-draw (0x100) not at all (nor picked),
+    /// AI host holds is drawn (<see cref="AreaBodyStyleRules"/>). Translucent (0x40) draws its body at constant alpha 128, shrunk (0x80) at half size about its hotspot and picked there only (ARC-INPUT-5724), don't-draw (0x100) not at all,
     /// invisible (0x200) not at all unless the hero detects invisible, then at alpha 128; clearing the flag draws it as before. Shield of Protection (spell 30) cast at it and a hit that reaches it plays the
     /// run spell's hit eye candy (entry 6 × 30 + 5, 0x459A30) through the eye-candy host. The flags are written through the session as a run's ObjFlag component does (the spell path is the cast stage's). The
     /// map's own state is left as it was. ARC_AREA_BODY_STYLES_CAPTURE=PREFIX saves the window plain, translucent, shrunk and hidden as PREFIX-plain.png, -translucent.png, -shrunk.png and -hidden.png,
@@ -108,17 +108,43 @@ public partial class ViewerToolsApp
             await Settle(3);
             Require(Drawn() is { Alpha: 255 } back && Math.Abs(Ratio(back) - plainRatio) < 0.05, "clearing translucent draws the body plain again");
 
+            // ARC-INPUT-5724: over the opaque pixels of the full-size body, how many the pick answers for it outside and inside the half-size rectangle.
+            (int Outside, int Inside, int Opaque, Vector2? Point) Picks()
+            {
+                if ((AreaMovingCommands()?.FirstOrDefault(c => c.Identity == key) ?? HoverIndex()!.Bodies.FirstOrDefault(c => c.Identity == key)) is not { } whole) return default;
+                var transform = AreaDrawItem.RasterTransform(GetViewport()); var size = GetViewport().GetVisibleRect().Size; var half = AreaBodyStyleRules.Shrink(whole);
+                int outside = 0, inside = 0, opaque = 0; Vector2? point = null;
+                for (var y = Math.Max(0, (int)(transform.Origin.Y + transform.Y.Y * whole.Destination.Y)); y < Math.Min(size.Y, transform.Origin.Y + transform.Y.Y * (whole.Destination.Y + whole.Destination.Height)); y++)
+                for (var x = Math.Max(0, (int)(transform.Origin.X + transform.X.X * whole.Destination.X)); x < Math.Min(size.X, transform.Origin.X + transform.X.X * (whole.Destination.X + whole.Destination.Width)); x++)
+                {
+                    var p = new Vector2(x + .5f, y + .5f);
+                    var hit = _hud?.Rect.HasPoint(p) != true && AreaObjectAtScreen(p) == key;
+                    if (AreaAlphaAt(half, AreaFrames(), transform, x, y) != 0) { if (hit) inside++; continue; }
+                    if (AreaAlphaAt(whole, AreaFrames(), transform, x, y) == 0) { Require(!hit, $"the pick finds the body at {p}, where neither size has a pixel"); continue; }
+                    opaque++;
+                    if (hit) { outside++; point ??= p; }
+                }
+                return (outside, inside, opaque, point);
+            }
+            var fullPicks = Picks();
+            Require(fullPicks is { Outside: > 0, Inside: > 0 }, $"the full-size body is picked inside and outside its half-size pixels ({fullPicks})");
+
             // Shrunk: half the frame about the hotspot.
             Write(entity, SessionObjectFlagField.Object, AreaBodyStyleRules.Shrunk, true);
             await Settle(3);
             var shrunk = Drawn();
             Require(shrunk is not null && Math.Abs(Ratio(shrunk) - plainRatio / 2) < 0.05, $"shrunk draws half the frame ({shrunk?.Destination} of {shrunk?.Source})");
+            // The pick follows the drawn size (0x43D9F0, 0x43DFD0): the pixels only the full-size body has find something else or nothing.
+            var shrunkPicks = Picks();
+            Require(shrunkPicks is { Outside: 0, Inside: > 0, Opaque: > 0 }, $"the shrunk body is picked where it is drawn and not beside it ({shrunkPicks})");
+            GD.Print($"ARC-INPUT-5724 body-styles pick full={fullPicks} shrunk={shrunkPicks}");
             await Shot("shrunk");
             Write(entity, SessionObjectFlagField.Object, AreaBodyStyleRules.Shrunk, false);
             await Settle(3);
             Require(Drawn() is { } full && Math.Abs(Ratio(full) - plainRatio) < 0.05, "clearing shrunk draws the body full size again");
+            Require(Picks() is { Outside: > 0, Inside: > 0 }, "and picks it at its full size again");
 
-            // Don't-draw: no body (the eye candy and overlays stay), and the pick finds nothing there.
+            // Don't-draw: no body (the eye candy and overlays stay).
             Write(entity, SessionObjectFlagField.Object, AreaBodyStyleRules.DontDraw, true);
             await Settle(3);
             Require(Drawn() is null, "don't-draw draws no body");

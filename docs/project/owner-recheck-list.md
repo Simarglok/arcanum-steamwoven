@@ -336,7 +336,7 @@ Compare in both games with the same hero and spells; a spell that also has a not
 | 5 | Cast Bonds of Magick (43) on yourself and try to cast another spell. | The cast is refused at the invocation check while the flag holds. | open |
 | 6 | Cast Reflection Shield (44) on yourself and let a creature cast a hostile spell at you. | The spell is reflected to its caster. | open |
 | 7 | Cast Sanctuary (63) on yourself near a hostile creature that has not seen you yet. | The hostility rules read the enshrouded flag; compare which creatures still attack. | open |
-| 8 | Cast Disintegrate (34) on a creature. | The creature takes 30000 electrical damage and dies; the original sets don't-draw on it. Ours writes the flag (and the paralysed bit); since ARC-MAGIC-045 the viewer draws no body for it either (the eye candy stays), and the AI and the spell target rules treat it as gone. | open |
+| 8 | Cast Disintegrate (34) on a creature. | The creature takes 30000 electrical damage and dies; the original sets don't-draw on it. Ours writes the flag (and the paralysed bit) at the end of the effect; since ARC-MAGIC-5821 the target is then destroyed with its things (section ARC-MAGIC-5821). | open |
 
 Known differences (reading only, no game step):
 
@@ -918,7 +918,7 @@ The rules and what is built are in [the cast host](../world/spell-cast-host.md#h
 | 2 | Cast Invisibility (69) on yourself. | You are drawn half transparent (not gone). | open |
 | 3 | Cast Invisibility (69) on a friendly companion or NPC. | Without detection the creature is not drawn at all (a creature of high perception, 20 or more, or a Detect Invisible effect shows it half transparent). | open |
 | 4 | Cast the spell that shrinks a creature (the one with the shrunk flag; the player's spell list names it) on a creature. | It is drawn at half size, standing on its tile. | open |
-| 5 | Cast Disintegrate (34) on a creature that stands near an eye candy (a burning or magic overlay). | The body is gone at once; any overlay of the spell still plays there. | open |
+| 5 | Cast Disintegrate (34) on a creature that stands near an eye candy (a burning or magic overlay). | The body lies there while the effect plays and is gone at its end (ARC-MAGIC-5821); the overlay on the neighbour goes on. | open |
 
 Known differences (documented, not bugs):
 
@@ -964,7 +964,7 @@ The rules are in the [ledger BD1–BD7](../research/ledger/npc-ai.md#body-decay-
 Known differences (documented, not bugs):
 
 - The hero's own death queues no decay event here (the game is over); the original queues one for a PC too.
-- The body of a follower that died away from its home map does not decay: it stays there with its items (issue #5752).
+- The body of a follower that died away from its home map goes a game day after its death, its items lie where it lay (issue #5752).
 - Whether any installed creature carries the "no decay" critter flag (0x40 of critter flags 2) is read from the data when each creature is built: such a body is never removed, as in the original.
 
 ## ARC-INPUT-1123 — Lockpicks need 4 action points to start (2026-11-12)
@@ -2160,6 +2160,14 @@ The Dark Helm (prototype 8224) lowers alignment while it is worn: by 5 on the ch
 | 2 | With the Steamwoven rules, take the helmet off and look again (with the Original rules it stays lowered, the original's bug). | The number from before is back. | open |
 | 3 | Give the helmet to a companion that puts it on and open its sheet. | Its alignment is lower by 5, 10, 15 or 20 while it wears the helmet. | open |
 
+## ARC-UI-5750 — the detected alignment follows a worn helmet (2026-12-25)
+
+A hero under a spell that detects alignment sees the alignment of the character under the pointer. The number, and the picture beside the name, now count what the character wears.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Cast the spell that shows alignment, point at a companion and note the number. Give it the Dark Helm, let it put it on and point at it again. | The number is lower by 5, 10, 15 or 20 and equals the alignment on the companion's sheet. | open |
+
 ## ARC-UI-4287 — Back and Next stand in the middle of their rings (2026-12-25)
 
 With HD on, the round Back and Next buttons of the creation screens are drawn in the middle of their brass rings (issue #4287). The move is at most half a pixel of the screen, so it is hard to see.
@@ -2276,6 +2284,18 @@ of the first daily package after the merge and send it to another Mac with Apple
 | 3 | Follow its four steps. Compare the names of the buttons and panes with what macOS shows. | The names are the same, and the game opens after Open Anyway. | open |
 | 4 | Quit and start the game again from Applications. | It opens with a double click and no question. | open |
 
+## ARC-WORLD-5752 — the body of a companion that died away from its home map goes after a day (2026-12-25)
+
+The body of a companion that died in a cave or a house stayed there for good. It now goes one game day after the death, like any other body, and its things lie on the ground there (issue #5752). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Let Virgil die in the cave at the Crash Site. Note what he holds, take one thing from him and leave the rest. Wait more than a day beside the body. | The body is gone. What he still held lies where he lay; what you took is still yours. | open |
+| 2 | Pick everything up. | Each thing comes once. Coins and ammunition have the same count as before. | open |
+| 3 | Load the save, let him die there again, leave the cave, wait more than a day outside and go in. | The body is gone and his things lie there, once. | open |
+| 4 | Save, load and look at the ground again. | The same things, once. | open |
+| 5 | Load the save, let him die, raise him with a spell within the day and wait more than a day. | He lives and keeps his things. | open |
+
 ## ARC-UI-5805 — the lit sections of the experience strip (2026-12-25)
 
 With HD on, a filled red section of the strip under the hot-key slots is now the strip's own lamp burning, with a red light round it, and no longer a piece with its own ground and a grey line round it (issue #5805). The unlit strip is not changed.
@@ -2285,3 +2305,44 @@ With HD on, a filled red section of the strip under the hot-key slots is now the
 | 1 | Play with some experience toward the next level and look at the strip under the hot-key slots. | The filled sections glow red between their steel caps; there is no light or grey outline round any of them, nor between two of them. | open |
 | 2 | Compare a filled section with an empty one beside it. | The caps, the dashes and the wood are the same; only the tube burns and its light falls on them. | open |
 | 3 | Turn HD off. | The original's strip, as before. | open |
+
+## ARC-MAGIC-5821 — Disintegrate destroys its target with everything it carries (2026-12-25)
+
+Disintegrate (Force, 5) now ends as in the original: at the end of its effect, about two seconds after the cast, the target is gone for good (issue #5821).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Cast it on a creature that carries things and look at the place afterwards, and again after a game day. | It dies and gives experience as at any kill, the body vanishes at the end of the effect, a pool of blood stays (none from undead, machines and elementals). Its things are gone: nothing lies there, also a day later. | open |
+| 2 | Cast it on a closed door, a barrel or an item on the ground. | A free passage instead of the door; the barrel is gone and its contents lie there; the item is gone. | open |
+| 3 | Save during the effect and load. | The effect goes on and the target is gone at its end. | open |
+| 4 | Steamwoven rules: cast it on a creature and leave the map during the effect, then come back. The same with the Original rules. | Steamwoven: the body and its things are gone. Original: the dead body lies there with its things. | open |
+| 5 | Steamwoven rules: cast it on a petrified creature. The same with the Original rules. | Steamwoven: it stays, still petrified. Original: it vanishes and gives no experience. | open |
+| 6 | Steamwoven rules: fight a mage who knows it (the Dark Elf wizard, the Elf Bandit in the Tarant sewers). | They never cast it on the hero. With the Original rules they may, and the hero dies. | open |
+
+## ARC-WORLD-5810 — the things of a companion in a cave look and sound like at home (2026-12-25)
+
+A thing taken from a companion away from its home map keeps its own description, icon and sound, and is seen when it lies on the ground (issue #5810). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site, take one of his things and rest the pointer on it in your inventory. | The message window describes the thing as it does outside the cave. | open |
+| 2 | Put the thing on the hotkey bar, leave the cave, save and load. | The icon on the bar stays the same. | open |
+| 3 | In the cave, drop the thing on the ground and rest the pointer on it. | The thing is seen on the ground, with its name and the same description; you can pick it up again. | open |
+
+## ARC-RENDER-5716 — a dead companion in a cave lies in what it wore (2026-12-25)
+
+The body of a companion that dies away from the map it comes from shows the body armour it wore (issue #5716). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Give Virgil other body armour or take his robe off, go into the cave at the Crash Site and let him die there. | He falls and lies in what he wore at that moment. | open |
+| 2 | Save and load in the cave, then leave it and come back. | The body looks the same each time. | open |
+| 3 | Take the body armour from a body that still wears it. | The body lies without the armour at once, and after a load too. | open |
+
+## ARC-UI-5833 — the original's plank in the reading window, the logbook and the schematics (2026-12-25)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, read a letter and a book, then switch HD off and on again. | The wood keeps its figure at the same places: dark burgundy streaks on olive brown, rough, only sharper with HD on. | open |
+| 2 | Open the logbook and the schematics and compare them in the same way. | The same plank as in the reading window; the book's and the tabs' shadows fall to the right and down. | open |
+| 3 | Look along the upper and the lower edge of the wood and beside the round view. | No light or dark line where the wood meets the strips and no vertical seam. | open |

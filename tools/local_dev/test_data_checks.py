@@ -16,15 +16,16 @@ TRX = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"
 RED = data_checks.Known("DeadEndsRealDataTests.M", re.compile("two cells"), "ARC-WORLD-5416", "2026-12-23")
 
 
-def trx(results: list[tuple[str, str, str]], error: str = "") -> str:
+def trx(results: list[tuple[str, str, str]], error: str = "", ran: int = 10) -> str:
     """A result file of (class, outcome, message); each class has the one test M."""
     tests = "".join(f'<UnitTest id="{i}"><TestMethod className="{data_checks.NAMESPACE}{name}" name="M" /></UnitTest>'
                     for i, (name, *_) in enumerate(results))
-    rows = "".join(f'<UnitTestResult testId="{i}" testName="M" outcome="{outcome}"><Output><ErrorInfo><Message>{message}</Message>'
+    rows = "".join(f'<UnitTestResult testId="{i}" testName="M" outcome="{outcome}" duration="00:00:06.5000000"><Output><ErrorInfo><Message>{message}</Message>'
                    f'</ErrorInfo></Output></UnitTestResult>' for i, (_, outcome, message) in enumerate(results))
     info = f'<RunInfos><RunInfo outcome="Error"><Text>{error}</Text></RunInfo></RunInfos>' if error else ""
     info = f'<ResultSummary outcome="Completed">{info}</ResultSummary>'
-    return f'<TestRun xmlns="{TRX}"><Results>{rows}</Results><TestDefinitions>{tests}</TestDefinitions>{info}</TestRun>'
+    times = f'<Times start="2026-12-25T12:00:00.1234567+03:00" finish="2026-12-25T12:{ran // 60:02}:{ran % 60:02}.1234567+03:00" />'
+    return f'<TestRun xmlns="{TRX}">{times}<Results>{rows}</Results><TestDefinitions>{tests}</TestDefinitions>{info}</TestRun>'
 
 
 class SelectionTests(unittest.TestCase):
@@ -145,7 +146,7 @@ class ScriptTests(unittest.TestCase):
 class VerdictTests(unittest.TestCase):
     def go(self, change: dict[str, tuple[str, str]] | None = None, *, known=(), is_open=lambda number: True, drop: str = "",
            error: str = "", code: int | None = None, ends: str | None = None, game: bool = True,
-           area: bool = False, lacks: str = "") -> tuple[int, str]:
+           area: bool = False, lacks: str = "", ran: tuple[int, ...] = ()) -> tuple[int, str]:
         """Runs `execute` over fake result files: every class passes but the ones `change` names."""
         change = change or {}
         said: list[str] = []
@@ -158,7 +159,7 @@ class VerdictTests(unittest.TestCase):
                 number, _, text = line.split(" ")
                 names = [name for name in re.findall(r"FullyQualifiedName~[\w.]*?\.?(\w+)\.(?=[|)]|$)", text) if name != drop]
                 rows = [(name, *change.get(name, ("Passed", ""))) for name in names]
-                (out / f"part{number}.trx").write_text(trx(rows, error if number == "1" else ""))
+                (out / f"part{number}.trx").write_text(trx(rows, error if number == "1" else "", dict(enumerate(ran, 1)).get(int(number), 10)))
                 red = any(outcome == "Failed" for _, outcome, _ in rows)
                 if ends != "":
                     (out / f"part{number}.exit").write_text(ends or str(code if code is not None else int(red)))
@@ -178,6 +179,17 @@ class VerdictTests(unittest.TestCase):
         code, text = self.go()
         self.assertEqual(code, data_checks.PASS, text)
         self.assertIn("0 known, 0 skipped, 0 findings", text)
+
+    def test_the_run_prints_the_seconds_of_its_parts_and_asks_for_new_rows_only_when_they_are_unbalanced(self) -> None:
+        code, text = self.go(ran=(100, 110, 150, 900))
+        self.assertEqual(code, data_checks.PASS, text)
+        self.assertIn("the parts took 100, 110, 150 s", text)
+        self.assertNotIn("UNBALANCED", text)
+        code, text = self.go(ran=(74, 168, 153))
+        self.assertEqual(code, data_checks.PASS, "the balance is no verdict: " + text)
+        self.assertRegex(text, r"UNBALANCED: .*update SECONDS in data_checks.py.*DialogWalkRealDataTests 6")
+        self.assertNotIn("the parts took", self.go(area=True)[1])
+        self.assertNotIn("the parts took", self.go(ran=(5, 168, 153), error="aborted")[1], "a cut-off part gives no rows")
 
     def test_no_installed_game_is_not_a_pass_and_starts_nothing(self) -> None:
         code, text = self.go(game=False)

@@ -99,33 +99,6 @@ class ComposeTests(unittest.TestCase):
         self.assertGreater(self.at(332, 385)[0], 150)
 
 
-class WoodTests(unittest.TestCase):
-    def setUp(self):
-        random = np.random.default_rng(1)
-        yy = np.arange(400)[:, None]
-        dark = np.sin(2 * np.pi * yy / mb.REPEAT * 7 + np.arange(800) / 90) > 0.2
-        self.bare = np.where(dark[..., None], (54.0, 34, 29), (78.0, 62, 45)) + random.normal(0, 8, (400, 800, 1))
-        self.drawn = np.repeat(random.uniform(20, 90, (1440, 2880, 1)), 3, 2)
-
-    def test_the_plank_is_the_two_arts_and_no_lens(self):
-        side = np.tile(np.arange(400.0)[:, None, None], (1, 165, 3))
-        sheet = np.full((400, 668, 3), 500.0)
-        out = mb.plank(side, sheet)
-        self.assertEqual(out[200, 164, 0], 200)
-        self.assertEqual(out[200, 165, 0], 500)
-        self.assertEqual(out[5, 400, 0], 310)                                                             # the shade under the upper strip
-        self.assertEqual(out[60, 60, 0], 60 + mb.REPEAT)
-        self.assertEqual(out[60, 130, 0], 60)
-
-    def test_the_wood_keeps_both_colours_and_has_grain(self):
-        plane = mb.wood_plane(self.bare, self.drawn)
-        before, after = mb.two_colours(self.bare, self.bare), mb.two_colours(plane, self.bare)
-        for name in ("dark", "light"):
-            self.assertLess(max(abs(a - b) for a, b in zip(before[name], after[name])), 2.5, name)
-        soft = mb.two_colours(mb.resized(np.dstack([mb.ndi.gaussian_filter(self.bare[..., c], mb.FIGURE_SOFT) for c in range(3)]), mb.ss.ZONE), self.bare)
-        self.assertGreater(after["grain"], 1.3 * soft["grain"])
-
-
 class PinTests(unittest.TestCase):
     def test_the_places_are_the_windows_own(self):
         source = LAYOUT.read_text(encoding="utf-8")

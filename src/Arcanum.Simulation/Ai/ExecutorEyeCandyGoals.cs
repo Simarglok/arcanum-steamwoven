@@ -26,6 +26,8 @@ public interface IAiOverlayWorld : IAiFireWorld
     void EyeCandyCallback(string owner, int tag, int phase);
     /// <summary>The hover's step on the owner's pixel offset y (0x43EAF0): added to the object's own offset, so the offset stays when the run is ended from outside.</summary>
     void HoverShift(string owner, int deltaY);
+    /// <summary>ARC-MAGIC-5821 (DZ2): goal 32 (0x424D00), left alone on the stack once the eye candy above it finished by itself: the owner goes off and is destroyed (0x43CCA0).</summary>
+    void DestroyOwner(string owner);
 }
 
 public static partial class AiExecutorRules
@@ -40,8 +42,8 @@ public static partial class AiExecutorRules
     public static bool IsEyeCandyGoal(GoalType goal) => goal is GoalType.EyeCandy or GoalType.EyeCandyReverse or GoalType.EyeCandyCallback or GoalType.EyeCandyReverseCallback
         or GoalType.EyeCandyEndCallback or GoalType.EyeCandyReverseEndCallback or GoalType.EyeCandyFireDamage or GoalType.EyeCandyReverseFireDamage;
 
-    /// <summary>The goals the overlay stepper interprets: the eye candy's and the hover (44).</summary>
-    public static bool IsOverlayGoal(GoalType goal) => IsEyeCandyGoal(goal) || goal == GoalType.Floating;
+    /// <summary>The goals the overlay stepper interprets: the eye candy's, the hover (44) and the destroy an eye candy with <see cref="PlayDestroy"/> has under it (32, ARC-MAGIC-5821).</summary>
+    public static bool IsOverlayGoal(GoalType goal) => IsEyeCandyGoal(goal) || goal is GoalType.Floating or GoalType.DestroyObject;
 
     /// <summary>The goals an overlay run starts with (they are the same: an eye candy queued under another eye candy's run becomes the bottom goal).</summary>
     public static bool IsOverlayRunGoal(GoalType goal) => IsOverlayGoal(goal);
@@ -81,6 +83,8 @@ public static partial class AiExecutorRules
     public static GoalRun? CarriedOverlay(GoalRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
+        // ARC-MAGIC-5821 (DZ7): the carry test reads the bottom goal, and goal 32 has no carry flag: such a run ends with the map and destroys nothing.
+        if (run.Bottom.Goal == GoalType.DestroyObject) return null;
         var top = run.Top;
         if (!IsEyeCandyGoal(top.Goal) || top.EyeCandy is not { } eye || (top.Flags & GoalFrameFlags.Begun) == 0) return run;
         if ((top.Flags & GoalFrameFlags.NotCounted) != 0 && top.Goal is not (GoalType.EyeCandyEndCallback or GoalType.EyeCandyReverseEndCallback))
@@ -109,7 +113,15 @@ public static partial class AiExecutorRules
     }
 
     private static Transition OverlayNode(string owner, GoalFrame goal, IAiOverlayWorld world) =>
-        goal.Goal == GoalType.Floating ? HoverNode(owner, goal, world) : IsEyeCandyGoal(goal.Goal) && goal.EyeCandy is not null ? EyeCandyNode(owner, goal, world) : new(Move.Kill);
+        goal.Goal == GoalType.DestroyObject ? DestroyNode(owner, world) : goal.Goal == GoalType.Floating ? HoverNode(owner, goal, world) : IsEyeCandyGoal(goal.Goal) && goal.EyeCandy is not null ? EyeCandyNode(owner, goal, world) : new(Move.Kill);
+
+    // ARC-MAGIC-5821 (DZ2): the one node of goal 32; it answers done whatever the destroy did (a destroy script may keep the object).
+    [OriginalFunction(0x424D00, OriginalFunctionScope.Partial)]
+    private static Transition DestroyNode(string owner, IAiOverlayWorld world)
+    {
+        world.DestroyOwner(owner);
+        return new(Move.Pop);
+    }
 
     private static Transition HoverNode(string owner, GoalFrame goal, IAiOverlayWorld world)
     {

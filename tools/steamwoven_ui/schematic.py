@@ -1,6 +1,7 @@
 """ARC-UI-4229: the schematic record constructor (TRD "Schematic record constructor (ARC-UI-3152)").
 
     python3 -B tools/steamwoven_ui/schematic.py build --record ART=DRAWING.png [--record ...] [--out DIR] [--local-root DIR] [--pack DIR] [--key border|#RRGGBB] [--note ART=TEXT ...]
+    python3 -B tools/steamwoven_ui/schematic.py plank --out DIR [--local-root DIR]
     python3 -B tools/steamwoven_ui/schematic.py tab-shadow --masters DIR --out DIR
     python3 -B tools/steamwoven_ui/schematic.py page-tail --masters DIR --out DIR
     python3 -B tools/steamwoven_ui/schematic.py surface --wood WOOD.png --paper PAPER.png [--tone original|accepted] [--out DIR] [--local-root DIR]
@@ -118,6 +119,19 @@ def surface_command(args: argparse.Namespace) -> int:
     return 0 if record["wood"]["seams_pass"] else 1
 
 
+def plank_command(args: argparse.Namespace) -> int:
+    import plank
+    import schematic_surface
+    try:
+        local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
+        record = schematic_surface.plank_background(local_root, checked_out_dir(Path(args.out)))
+    except (ValueError, OSError, plank.PlankError, schematic_surface.SurfaceError) as error:
+        print(f"schematic: {error}", file=sys.stderr)
+        return 2
+    print(json.dumps(record))
+    return 0 if record["seams_pass"] else 1
+
+
 def tab_shadow_command(args: argparse.Namespace) -> int:
     import schematic_surface
     try:
@@ -162,6 +176,9 @@ def main(argv: list[str] | None = None) -> int:
     surface.add_argument("--tone", choices=("original", "accepted"), default="original", help="the sheet's tone: the original page (default) or the accepted fixture.schem_page")
     surface.add_argument("--out", help="default: <local root>/work/schematic-surface")
     surface.add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui")
+    wood = sub.add_parser("plank", help="the window's background of the original's own plank (ARC-UI-5833, plank.py)")
+    wood.add_argument("--out", required=True, help="an ignored local folder")
+    wood.add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui")
     shadow = sub.add_parser("tab-shadow", help="the discipline tabs' cast shadow into accepted background and page masters (ARC-UI-4352)")
     shadow.add_argument("--masters", required=True, help="the folder with the accepted backdrop.schematic_base.png and fixture.schem_paper.png, not yet shaded")
     shadow.add_argument("--out", required=True, help="an ignored local folder")
@@ -177,6 +194,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if result.wasSuccessful() and result.testsRun else 1
     if args.command == "surface":
         return surface_command(args)
+    if args.command == "plank":
+        return plank_command(args)
     if args.command == "tab-shadow":
         return tab_shadow_command(args)
     if args.command == "page-tail":

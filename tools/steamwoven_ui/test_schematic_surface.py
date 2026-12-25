@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np  # noqa: E402
@@ -49,6 +50,20 @@ class SchematicSurfaceTests(unittest.TestCase):
         self.assertAlmostEqual(s.seam_ratio(flat, 20), 1.0, places=3)
         flat[20:] += 50
         self.assertGreater(s.seam_ratio(flat, 20), 10)
+
+    def test_the_background_of_the_plank_is_the_plank_with_the_strips_shade_and_the_tabs_shadow(self):
+        import plank
+        wood = np.full((1440, 2880, 3), 80.0)
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(plank, "load", return_value=wood), \
+                mock.patch.object(s, "kit_screen", return_value=np.full((2160, 2880, 3), 50.0)):
+            record = s.plank_background(Path(folder), Path(folder))
+            with s.Image.open(Path(folder) / "backdrop.schematic_base.png") as image:
+                out = np.asarray(image)
+        self.assertEqual(set(record["seams"]), {"y=148", "y=1588"})
+        self.assertEqual(out.shape, (1440, 2880, 4))
+        self.assertTrue((out[100:1400, :2300, :3] == 80).all())
+        self.assertEqual(out[20, 100, 0], 50)                                                   # 0.62 of the light under the upper strip
+        self.assertLess(out[700, 2300:2700, 0].min(), 75)                                       # beside the tabs
 
     def test_tab_shadow_darkens_beside_the_tabs_and_not_far_from_them(self):
         field = s.sample(s.tab_field(), (1440, 2880))

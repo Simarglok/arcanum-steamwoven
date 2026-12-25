@@ -5,13 +5,14 @@ from __future__ import annotations
 import argparse
 from contextlib import redirect_stdout
 import io
+import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import smoke, smoke_history, smoke_verify, smoke_zones
+from tools.local_dev import merge_turn, smoke, smoke_history, smoke_verify, smoke_zones
 
 KNOWN = ("map", "resources", "cast", "ai", "walk", "container-click", "census")
 CHECKOUT = "mine"
@@ -156,6 +157,36 @@ class VerifyTests(unittest.TestCase):
 
 
 class RunTests(unittest.TestCase):
+    def setUp(self) -> None:  # ARC-DEV-5841: verify-pr reads the merge turn, never the real one of this Mac in a test
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        env = mock.patch.dict(os.environ, {"ARCANUM_LOCAL_HOME": str(Path(self.temp.name) / "home")})
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("ARCANUM_QUEUE_TICKET", None)  # the root checks run the tests inside a queued run
+
+    def test_another_checkouts_merge_turn_fails_a_covered_diff_and_is_named(self) -> None:
+        covered = (["tools/local_dev/smoke_zones.py"], [entry(1, "map", "resources", "cast", "ai")])
+        other = Path(self.temp.name) / "other-lane"
+        other.mkdir()
+        with redirect_stdout(io.StringIO()):
+            merge_turn.take(other)
+        code, text = self.go(*covered)
+        self.assertEqual(code, 1)
+        self.assertIn("SMOKE verify-pr FAIL: the merge turn is held by other-lane", text)
+        self.assertNotIn("verify-pr PASS", text)
+        code, text = self.go(["tests/X.cs"], [])  # no smoke is required, the turn still is
+        self.assertEqual(code, 1)
+        code, text = self.go(["NOTES.md"], [])
+        self.assertEqual(code, 0)
+        self.assertIn("not needed (docs-only)", text)
+        with redirect_stdout(io.StringIO()):
+            merge_turn.give_back(other)
+            merge_turn.take()
+        code, text = self.go(*covered)
+        self.assertEqual(code, 0)
+        self.assertIn("held by this checkout", text)
+
     def go(self, files: list[str], entries: list[dict], tree: str = "T1") -> tuple[int, str]:
         output = io.StringIO()
         with mock.patch.object(smoke_zones, "changed_files", return_value=("abcdef0123", tuple(files))), \

@@ -16,7 +16,7 @@ namespace Arcanum.Session.Tests;
 [TestClass]
 public sealed class EffectRealDataTests
 {
-    /// <summary>ARC-WORLD-5079: of the 310 installed effect rules none changes the level (stat 17) and 4 change the alignment (stat 19), so
+    /// <summary>ARC-WORLD-5079: of the 310 installed effect rules none changes the level (stat 17) and 4 change the alignment (stat 19), and none the poison level (24) or the race (27) (ARC-UI-5750), so
     /// the kill log (0x4F5330, ledger AQ9) reads the alignment through the getter and the level needs no effect read. Counts only.</summary>
     [TestMethod, TestCategory("RealData")]
     public void Installed_effect_rules_on_level_and_alignment_are_counted()
@@ -40,7 +40,7 @@ public sealed class EffectRealDataTests
         }
         var effects = Table("rules/effect.mes");
         var module = Table("rules/gameeffect.mes");
-        int rules = 0, level = 0, alignment = 0;
+        int rules = 0, level = 0, alignment = 0, poison = 0, race = 0;
         for (var number = 0; number <= SessionEffectLimits.LastNumber; number++)
         {
             var rule = EffectRules.ReadLoaded(effects, module, number);
@@ -48,9 +48,11 @@ public sealed class EffectRealDataTests
             rules++;
             if (rule.Changes.Any(c => c.Kind == EffectAttributeKind.Stat && c.Attribute == 17)) level++;
             if (rule.Changes.Any(c => c.Kind == EffectAttributeKind.Stat && c.Attribute == 19)) alignment++;
+            if (rule.Changes.Any(c => c.Kind == EffectAttributeKind.Stat && c.Attribute == 24)) poison++;
+            if (rule.Changes.Any(c => c.Kind == EffectAttributeKind.Stat && c.Attribute == 27)) race++;
         }
-        Console.WriteLine($"effect rules {rules}, changing level {level}, changing alignment {alignment}");
-        Assert.AreEqual((310, 0, 4), (rules, level, alignment));
+        Console.WriteLine($"effect rules {rules}, changing level {level}, changing alignment {alignment}, changing poison {poison}, changing race {race}");
+        Assert.AreEqual((310, 0, 4, 0, 0), (rules, level, alignment, poison, race));
     }
 
     [TestMethod, TestCategory("RealData")]

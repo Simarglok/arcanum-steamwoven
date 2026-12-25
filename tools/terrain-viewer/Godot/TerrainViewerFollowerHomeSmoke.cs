@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // ARC-DEV-4418: the stage "follower-home" is the visitor's barter window, bubble and (ARC-COMBAT-5673) drawn stun and death alone (the homecoming of the follower and, ARC-DEV-4527, of the led NPC runs headless).
+    // ARC-DEV-4418: the stage "follower-home" is the visitor's barter window, bubble and (ARC-COMBAT-5673, ARC-RENDER-5716) drawn stun, death and corpse alone (the homecoming of the follower and, ARC-DEV-4527, of the led NPC runs headless).
     // ARC-DEV-116 (MIG11 S5, B09, smoke plan SM29) native observation (only when named, inside the transfer stage's carry, with --hero): the companion the follow smoke carried to the destination is a visitor there.
     private async Task SendAreaMapFormerFollowerHomeAsync()
     {
@@ -33,9 +33,10 @@ public partial class ViewerToolsApp
         await CheckVisitorPickPocketSmokeAsync(companion, session, Require);
         companion = _areaCompanions!.Companions.Single(c => c.Entity == entity);
         await CheckVisitorStunSmokeAsync(companion, session, Require);
+        await CheckVisitorWornBodySmokeAsync(entity, companion.Key, Require);
     }
 
-    // ARC-COMBAT-5673 native observation (last in the follower-home stage; F8 brings the companion back after it): the carried companion, which has no row on the shown map, is drawn with the frames of its stunned ART while
+    // ARC-COMBAT-5673 native observation (late in the follower-home stage; F8 brings the companion back after it): the carried companion, which has no row on the shown map, is drawn with the frames of its stunned ART while
     // its stun runs, and with those of its dying one when it dies there. How long they last is headless (QuestScenarioHeroKnockdownRealDataTests). ARC_VISITOR_STUN_CAPTURE (a path prefix) saves views; they stay local.
     private async Task CheckVisitorStunSmokeAsync(AreaCompanion companion, GameSessionOwner session, Action<bool, string> require)
     {

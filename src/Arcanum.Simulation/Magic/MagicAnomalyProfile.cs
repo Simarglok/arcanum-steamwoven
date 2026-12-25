@@ -157,6 +157,24 @@ public sealed record MagicAnomalyProfile
     /// </summary>
     public bool ElementalFlagsAssigned { get; init; }
 
+    /// <summary>
+    /// MG49 (ARC-MAGIC-5821, ledger DZ4; the owner's bug rule of 2026-10-28: fix in Steamwoven): nothing between the Damage component and the eye candy with the play flag <c>Destroy</c> (Disintegrate) looks whether the target died, so a creature the damage
+    /// did not kill (stoned, hurt only by magic weapons, its dying script refused) is hidden and destroyed all the same, with no kill and no experience. Steamwoven leaves a creature that is alive at that moment as it is: visible, able to act, with its things.
+    /// </summary>
+    public bool EyeCandyDestroysTheLiving { get; init; }
+
+    /// <summary>
+    /// MG50 (ARC-MAGIC-5821, ledger DZ5; the same rule): the area test (0x4F2D20) reads the "no PC" bit only when the area's critter bit is set too, so an object area that says "no PC" without it (Disintegrate's) accepts the hero, and an NPC may cast it on
+    /// the hero. Steamwoven honours the bit of an object area as it is written.
+    /// </summary>
+    public bool NoPcNeedsCritterBit { get; init; }
+
+    /// <summary>
+    /// MG51 (ARC-MAGIC-5821, ledger DZ7; owner decision 2026-12-25): the hero's change of map interrupts every goal run, so an eye candy that would destroy its object at its end (Disintegrate, about 1.9 s) destroys nothing when the hero leaves first: the
+    /// dead body stays there with its things, and the hero may come back for them. Steamwoven finishes the destroy as the hero leaves.
+    /// </summary>
+    public bool LeavingTheMapLosesTheDestroy { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly MagicAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -168,6 +186,7 @@ public sealed record MagicAnomalyProfile
         FreeKeepsOtherEvents = true, DifficultyScalesKillDamage = true, SpellDamageUsesCastersWeapon = true, MarginTakesFromNoDamage = true,
         AcidIgnoresBodyArmour = true, ResistedReflectionKeepsSwap = true, GoalRefusalChargesBegin = true, GoalEndChargesAnyRun = true,
         ItemRunDamageFiresHooks = true, AiItemCastClearsAnySource = true, ReResistReadsCachedTargetType = true, ElementalFlagsAssigned = true,
+        EyeCandyDestroysTheLiving = true, NoPcNeedsCritterBit = true, LeavingTheMapLosesTheDestroy = true,
     };
 
     /// <summary>Both settings, default first.</summary>

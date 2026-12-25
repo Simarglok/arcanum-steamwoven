@@ -70,6 +70,12 @@ public sealed partial class SessionSpellCaster
         var recordedBlind = !data.On && which == SessionObjectFlagField.Critter && (mask & BlindedCritterFlag) != 0 && id != Hero && _owner.QueryLifeRecord(id) is not null;
         if (id == Hero ? _owner.QueryHero() is null : (data.On ? _dataMap.Critter(id) is null : !CritterKnown(id) && !recordedBlind)) return false;
         if (id != Hero && !id.StartsWith(ObjectStateVocabulary.EntityPrefix, StringComparison.Ordinal)) return false;
+        // ARC-MAGIC-5821 (MG49): the creature the record's eye candy is about to destroy is hidden only when it died.
+        if (data.On && which == SessionObjectFlagField.Object && (mask & ObjectDontDraw) != 0 && id != Hero && !Profile.EyeCandyDestroysTheLiving && DestroysByEyeCandy(run.Spell) && !_owner.QueryNpcDeadByLife(id))
+        {
+            _log.Add(new(SpellCastEventKind.ObjectFlagKept, run.Id, mask, id, FlagDetail(which, true)));
+            return true;
+        }
         var count = ProvidingRuns(id, which, mask, data.On);
         // 0x455100 first: setting a bit another active run already provides does nothing; clearing keeps a bit more than one run provides.
         if (data.On ? count > 0 : count > 1)
@@ -84,6 +90,9 @@ public sealed partial class SessionSpellCaster
         SideEffects(run, id, which, mask, data.On);
         return true;
     }
+
+    // Whether a record holds an eye candy that destroys its object at its end (play flag 0x4).
+    private bool DestroysByEyeCandy(int spell) => _records(spell)?.Components.Any(c => c.EyeCandy is { Add: true } eye && (eye.Play & PlayDestroy) != 0) == true;
 
     // A critter this host knows: on its map, or one the session holds written flags for (it left the map after a spell wrote them).
     private bool CritterKnown(string id) => _dataMap.Critter(id) is not null || !_owner.QueryObjectFlags(id).IsEmpty;

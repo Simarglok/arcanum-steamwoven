@@ -35,8 +35,9 @@ public partial class TerrainViewerApp
             string Name(AreaObjectKey? key) => key is { } k && index.Contains(k) ? $"{index.Row(k).Type}:{k.SourceIndex}" : "none";
             var moving = AreaMovingCommands() ?? [];
             var near = new List<string>();
-            foreach (var command in moving.Concat(index.Bodies))
+            foreach (var body in moving.Concat(index.Bodies))
             {
+                var command = _canvas?.AreaPickedBody(body) ?? body;
                 if (command.Identity is not { } key || !index.Contains(key) || index.Row(key).Type != AreaHoverIndex.NpcType) continue;
                 if (!frames.ContainsKey(command.Frame)) continue;
                 var left = transform.Origin.X + transform.X.X * command.Destination.X; var top = transform.Origin.Y + transform.Y.Y * command.Destination.Y;
@@ -45,7 +46,7 @@ public partial class TerrainViewerApp
                 var distance = Math.Sqrt(dx * dx + dy * dy);
                 if (distance > 60) continue;
                 var mover = _aiHost?.Scene.Npcs.FirstOrDefault(n => n.Row.Key == key) is { } npc ? _aiHost.Movers.Of(npc.Entity) : null;
-                near.Add($"npc {key.SourceIndex} {(moving.Contains(command) ? "moving" : "t0")} dist={distance:0} alpha={(distance == 0 ? AreaAlphaAt(command, frames, transform, sx, sy) : -1)}"
+                near.Add($"npc {key.SourceIndex} {(moving.Contains(body) ? "moving" : "t0")} dist={distance:0} alpha={(distance == 0 ? AreaAlphaAt(command, frames, transform, sx, sy) : -1)}"
                     + $" fallen={_fallenBodies.ContainsKey(key)} stepping={(mover is null ? "-" : mover.Stepping(_aiHost!.NowMs))}");
             }
             var chart = _canvas is null ? default : _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;

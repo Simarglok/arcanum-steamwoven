@@ -8,6 +8,8 @@ measurement or the diagnosis of a failed run. The rules themselves are in
 ## Merging
 
 - Run the merge as a command of its own, not chained after other commands.
+- Final checks run before the [merge turn](tasks.md#merge-turn) is taken are often
+  thrown away: on 2026-12-25 `main` overtook four full runs of one PR in a row.
 - Claude Code's auto mode may block a merge or the reads after it ("merge without
   review"). An owner answer relayed by your parent coordinator counts
   ([relayed owner answers](orca.md#relayed-owner-answers)); an approval from any

@@ -51,6 +51,10 @@ public partial class TerrainViewerApp
         DescribeObject(hit, panel, pointer: true);
     }
 
+    // ARC-WORLD-5810: an item lying here without a row of this map is picked under a key of its own (PlacedKey); its examine script runs for the item itself (its own row and slot, or its prototype's), as in every other window.
+    private bool ExamineObjectAllows(AreaObjectKey hit, AreaObjectRecord row) =>
+        row.Type is >= 5 and <= 14 && _areaSession is { } session && _groundOnly.TryGetValue(hit, out var lying) ? ItemExamineAllows(session, lying.Entity, out _) : ExamineAllows(row);
+
     /// <summary>
     /// The object window of <paramref name="hit"/> (0x57CCF0 → 0x553BE0). <paramref name="panel"/> is null when the viewer draws no bars (the window is then only held in the message log, or drawn in the popup over a bar F10 hid, ARC-UI-3912); <paramref name="pointer"/> is the pointer entering the object (the bars' panel or the popup is then there): the window is
     /// remembered for the redraws and goes when the pointer leaves. ARC-UI-1411 (ledger XR4): an Identify that names a portal or scenery draws the same
@@ -64,7 +68,7 @@ public partial class TerrainViewerApp
         // ARC-DEV-326 (B18, OH1): the pointer entering an object describes it for the hero (0x57CCF0 → 0x57CD60), whose first step is the object's
         // examine script; one that answers skip default leaves the window without a description (the highlight stays: it is drawn after, 0x43C270).
         // ARC-UI-1281: a follower the pointer rests on by his portrait was examined when it entered (once); the answer is kept for the redraws.
-        if (!(pointer && hit == _portraitHoverKey && _portraitAllows is { } examined ? examined : ExamineAllows(row))) return false;
+        if (!(pointer && hit == _portraitHoverKey && _portraitAllows is { } examined ? examined : ExamineObjectAllows(hit, row))) return false;
         var kind = AreaHoverWindow.Kind(row.Type);
         var name = index.Name(hit);
         if (kind == AreaHoverWindowKind.None || string.IsNullOrEmpty(name)) return false;
@@ -96,9 +100,9 @@ public partial class TerrainViewerApp
             var critterLife = HoverLife(hit);
             var facts = HoverCritterFacts(hit, row, critterLife);
             portrait = facts is { ViewerDetectsAlignment: true } ? null : HoverPortrait(hit);
-            // ARC-MAGIC-1551: the race of the image is the stored stat 27 with the entries a TraitIdx spell wrote over it.
-            var image = portrait is not null ? null : AreaWrittenCritterFields.Read(_areaSession, row) is { Critter: { } critter } fields
-                ? AreaLootArtLayout.HolderImage(fields.Object.Type, critter.Flags, AreaHoverWindow.CritterStats(fields, null).Race, 0) : null;
+            // The race of the image is the stat getter's (stat 27, 0x553D10).
+            var image = portrait is not null ? null : CombatFieldReader.Read(row).Fields is { Critter: { } critter } fields && AreaHoverWindow.CritterStats(_areaSession, row) is { } shown
+                ? AreaLootArtLayout.HolderImage(fields.Object.Type, critter.Flags, shown.Race, 0) : null;
             entry = facts is { } critterFacts ? AreaHoverWindow.CritterWindow(name, image, critterFacts, _gameBarContent?.Texts) : AreaHoverWindow.Window(kind, name, image);
             _hoverWindowDead = facts is { Dead: true };
             // ARC-UI-124 (OH7, OH11, OH19): with the hero in combat mode the combat panel takes the image's place on a living critter's window.
@@ -178,24 +182,22 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-UI-109 (OH7, OH11): the facts of a hovered critter's second line, read when the pointer enters it (the original draws the window
-    /// once): its type, whether it is dead (hit points 0 or less, <paramref name="life"/>), its level (a follower's saved sheet first, else
-    /// the stored stat 17), its alignment (stat 19), its effective reaction toward the hero and how well the hero hides from it (the AI host's
+    /// once): its type, whether it is dead (hit points 0 or less, <paramref name="life"/>), its level (stat 17) and its alignment
+    /// (stat 19) as the stat getter gives them (<see cref="AreaHoverWindow.CritterStats(GameSessionOwner, AreaObjectRecord)"/>), its effective reaction toward the hero and how well the hero hides from it (the AI host's
     /// sight and hearing checks), and the hero's own state (concealed; spell flag 0x80, detecting alignment). Null for an object with no
     /// critter fields.
     /// </summary>
     private AreaHoverCritter? HoverCritterFacts(AreaObjectKey key, AreaObjectRecord row, (AreaLife Life, bool PcSide)? life)
     {
-        // ARC-MAGIC-1551: the stored level and alignment with the entries a TraitIdx spell wrote over them.
-        if (_areaSession is not { } session || AreaWrittenCritterFields.Read(session, row) is not { Critter: not null } fields) return null;
+        if (_areaSession is not { } session || AreaHoverWindow.CritterStats(session, row) is not { } stats) return null;
         var entity = HoverEntity(key);
-        var (level, alignment, _) = AreaHoverWindow.CritterStats(fields, entity is not null && session.QueryNpcAdvancement(entity) is { } saved ? saved.Sheet.Level : null);
-        var type = fields.Object.Type;
+        var type = row.Type;
         var sneaks = session.IsConcealed(SessionCombatant.Hero);
         var npc = type == AreaHoverWindow.NpcType && entity is not null;
         int? reaction = npc ? _aiHost?.StandardReaction(entity!) : null;
         int? excess = sneaks && npc && _aiHost is { } ai ? ai.SneakExcess(entity!) : null;
         var detects = SpellCasterNow()?.PlayerSpellFlags is { } flags && (flags & HoverDetectingAlignment) != 0;
-        return new(type, life is { Life.Health: <= 0 }, level, alignment, reaction, sneaks, excess, detects);
+        return new(type, life is { Life.Health: <= 0 }, stats.Level, stats.Alignment, reaction, sneaks, excess, detects);
     }
 
     private const int HoverDetectingAlignment = 0x80;

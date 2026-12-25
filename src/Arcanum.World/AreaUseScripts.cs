@@ -1476,7 +1476,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private AreaObjectRecord? Row(ScrObjectRef obj)
     {
-        if (obj.Map == _shownMap && _clicked is { } clicked && clicked.Entity == obj.Code) return clicked.Row;
+        // ARC-WORLD-5810: the row of the run answers under its own map too: an item of a companion carried here (or taken from it) is named by its home map, where its slot is kept.
+        if (_clicked is { } clicked && clicked.Entity == obj.Code && (obj.Map == _shownMap || obj.Map == clicked.Row.Key.RuntimeMap)) return clicked.Row;
         if (obj.Map == _shownMap && _shown.TryGetValue(obj.Code, out var shown)) return shown;
         if (_maps.FirstOrDefault(map => map.RuntimeMap == obj.Map) is { } map && map.TryGetRow(obj.Code, out var row)) return row;
         // ARC-DEV-371: a critter created at run time is in none of the maps' rows.
@@ -2450,7 +2451,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             case DestroyPointFate.Failed: return false;
             case DestroyPointFate.Kept: return true;
         }
-        if (AlreadyDestroyed(obj)) return true;
+        return AlreadyDestroyed(obj) || DestroyStanding(obj);
+    }
+
+    // The destroy itself of a scenery, container, trap or (ARC-MAGIC-5821) door of the shown map, its destroy point asked already.
+    private bool DestroyStanding(ScrObjectRef obj)
+    {
         // ARC-WORLD-2502 (0x43CCA0 → 0x4639E0): a container's invulnerable items are dropped on its cell with the destroy (a junk pile only destroyed, a never generated 0x200 container regenerated first).
         var applied = ShownContainer(obj) && Place(obj) is { } cell
             ? NotedRemoval(_session.DestroyMapContainer(_session.Version, new SessionMapId(obj.Map), obj.Code, cell, IsJunkPile(obj), ItemScripts)).Disposition != GameSessionDisposition.Rejected
@@ -2531,6 +2537,91 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         obj = new ScrObjectRef(_shownMap, EntityId(row));
         if (_nesting.IsRunning(ScrPoint.Destroy, obj.Code)) return true;
         return RunDestroyPointGate(obj, true) == DestroyPointFate.Proceed;
+    }
+
+    /// <summary>
+    /// ARC-MAGIC-5821 (ledger DZ2–DZ5): goal 32 (0x424D00 → 0x43CCA0) on an object of the shown map, the end of an eye candy that destroys its object (Disintegrate): an NPC, a companion held here from any map, a created critter, a door, a scenery,
+    /// a container, a trap or an item on the ground. Its destroy point (2) runs first (the run is kept for <see cref="TakeDestroyPointRuns"/>); the answer 0 keeps the object, which stays off, as goal 32 set it before the call. Otherwise the object
+    /// is destroyed as a script's destroy does it: the invulnerable items on its tile, everything else it holds gone with it, its party links, goal runs and spell runs ended. The hero is not destroyed (its death stands).
+    /// Limit: a companion carried here from another map has no row its destroy point could run on (no installed companion has one).
+    /// </summary>
+    public AreaGoalDestroy DestroyByGoal(string entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        var obj = new ScrObjectRef(_shownMap, entity);
+        if (_session.IsItemDestroyed(obj.Code)) return new(AreaGoalDestroyOutcome.Gone);
+        if (!IsPc(obj) && _session.QueryItemLies(new SessionMapId(_shownMap), obj.Code)) return DestroyLyingByGoal(obj);
+        if (IsPc(obj) || Row(obj) is not { } row) return new(AreaGoalDestroyOutcome.NoObject);
+        obj = new ScrObjectRef(_shownMap, EntityId(row));
+        if (AlreadyDestroyed(obj) || _session.IsItemDestroyed(obj.Code) || _nesting.IsRunning(ScrPoint.Destroy, obj.Code)) return new(AreaGoalDestroyOutcome.Gone);
+        // MG49: nothing in the original asks whether the creature died; Steamwoven leaves a living one alone.
+        if (row.Type == NpcType && !_session.Rules.Magic.EyeCandyDestroysTheLiving && !_session.QueryNpcDeadByLife(obj.Code)) return new(AreaGoalDestroyOutcome.Alive);
+        var away = CarriedFromAway(obj);
+        if (!away)
+        {
+            var fate = RunDestroyPointGate(obj, true);
+            if (fate == DestroyPointFate.Failed) return new(AreaGoalDestroyOutcome.Refused);
+            if (fate == DestroyPointFate.Kept)
+            {
+                SwitchOffByGoal(obj, row);
+                return new(AreaGoalDestroyOutcome.Kept);
+            }
+            if (AlreadyDestroyed(obj) || _session.IsItemDestroyed(obj.Code)) return new(AreaGoalDestroyOutcome.Destroyed);
+        }
+        var mark = _removalMessages.Count;
+        var destroyed = row.Type is PortalObjectType or ContainerObjectType or Arcanum.Data.Combat.CombatFieldReader.SceneryType or Arcanum.Data.Combat.CombatFieldReader.TrapType ? DestroyStanding(obj)
+            : row.Type == NpcType && (CreatedCritter(obj) ? RemoveCreatedCritter(obj, Place(obj)) : DestroyNpcByGoal(obj, away));
+        var lines = _removalMessages.GetRange(mark, _removalMessages.Count - mark);
+        _removalMessages.RemoveRange(mark, lines.Count);
+        return new(destroyed ? AreaGoalDestroyOutcome.Destroyed : AreaGoalDestroyOutcome.Refused) { Messages = lines };
+    }
+
+    // An item on the ground, whatever laid it there. One made at run time or of the hero's kit has no row (and no destroy point); one brought from another map reads its origin's row, which stands as the row of the run (as in ItemMayDestroy).
+    private AreaGoalDestroy DestroyLyingByGoal(ScrObjectRef item)
+    {
+        if (_nesting.IsRunning(ScrPoint.Destroy, item.Code)) return new(AreaGoalDestroyOutcome.Gone);
+        var carried = Row(item) is null ? CarriedItemRow(item) : null;
+        if ((carried ?? Row(item)) is { } row)
+        {
+            var previous = _clicked;
+            if (carried is not null) _clicked = (item.Code, carried);
+            DestroyPointFate fate;
+            try { fate = RunDestroyPointGate(item, true); }
+            finally { _clicked = previous; }
+            if (fate == DestroyPointFate.Failed) return new(AreaGoalDestroyOutcome.Refused);
+            if (fate == DestroyPointFate.Kept)
+            {
+                SwitchOffByGoal(item, row);
+                return new(AreaGoalDestroyOutcome.Kept);
+            }
+            if (_session.IsItemDestroyed(item.Code)) return new(AreaGoalDestroyOutcome.Destroyed);
+        }
+        return new(DestroyLying(item) ? AreaGoalDestroyOutcome.Destroyed : AreaGoalDestroyOutcome.Refused);
+    }
+
+    private bool DestroyLying(ScrObjectRef item)
+    {
+        if (_session.DestroyLyingItem(_session.Version, item.Code).Disposition == GameSessionDisposition.Rejected) return false;
+        _world?.ObjectDestroyed?.Invoke(item);
+        return true;
+    }
+
+    // The NPC leaves its leader, of whichever kind, and frees its own followers (0x45E180), before its invulnerable items drop where it stands.
+    private bool DestroyNpcByGoal(ScrObjectRef npc, bool away)
+    {
+        if (Place(npc) is not { } cell) return false;
+        if (NotedRemoval(_session.DestroyMapNpc(_session.Version, new SessionMapId(StateMap(npc)), npc.Code, cell, leaveLeaders: true, scripts: ItemScripts, dropMap: DropMapOfCarried(npc))).Disposition == GameSessionDisposition.Rejected) return false;
+        NpcDestroyed(away ? new(_shownMap, npc.Code) : npc);
+        return true;
+    }
+
+    // 0x43D0E0: goal 32 writes "off" before it asks the destroy. A respawning scenery its break switched off already is left to its respawn.
+    private void SwitchOffByGoal(ScrObjectRef obj, AreaObjectRecord row)
+    {
+        var map = new SessionMapId(StateMap(obj));
+        if (row.Type == Arcanum.Data.Combat.CombatFieldReader.SceneryType
+            && _session.QueryObjectCondition(map, obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Scenery) == SessionObjectCondition.Off) return;
+        _session.ApplyChanges(_session.Version, null, [new(map, MapChangeKey.ForEntity(obj.Code, OffProperty), 1)]);
     }
 
     /// <summary>
@@ -4030,7 +4121,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         Row(obj) is { } row && (((Number(row, ObjectFlagsSlot) ?? 0) & DestroyedObjectFlag) != 0
             || row.Type == Arcanum.Data.Combat.CombatFieldReader.SceneryType && !IsPc(obj) && _session.QueryObjectCondition(new SessionMapId(obj.Map), obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Scenery) == SessionObjectCondition.Destroyed
             || row.Type == Arcanum.Data.Combat.CombatFieldReader.TrapType && !IsPc(obj) && _session.QueryObjectCondition(new SessionMapId(obj.Map), obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Trap) == SessionObjectCondition.Destroyed
-            || row.Type == Arcanum.Data.Combat.CombatFieldReader.ContainerType && !IsPc(obj) && _session.QueryObjectCondition(new SessionMapId(obj.Map), obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Container) == SessionObjectCondition.Destroyed)
+            || row.Type == Arcanum.Data.Combat.CombatFieldReader.ContainerType && !IsPc(obj) && _session.QueryObjectCondition(new SessionMapId(obj.Map), obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Container) == SessionObjectCondition.Destroyed
+            || row.Type == PortalObjectType && !IsPc(obj) && _session.QueryObjectCondition(new SessionMapId(obj.Map), obj.Code, Arcanum.Simulation.Combat.DamageableObjectKind.Portal) == SessionObjectCondition.Destroyed)
         || Destroyed(_session, StateMap(obj), obj.Code);
 
     // ARC-SCRIPT-052 (TD3): the NPCs a stop attacking of the object reaches (the PC's whole follower tree for the PC (0x4AA4A0, ARC-WORLD-2119)) with the world's facts for each.

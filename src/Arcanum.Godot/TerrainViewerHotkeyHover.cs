@@ -111,13 +111,9 @@ public partial class TerrainViewerApp
     private static SessionItemKind? RowlessItemKind(GameSessionOwner session, string item) =>
         session.QueryPrototypeItemKind(item);
 
-    /// <summary>The map row of an item any held map lists (an item lying on the map, one an NPC or container holds, one the hero took); null for none.</summary>
-    private protected AreaObjectRecord? ItemMapRow(string item)
-    {
-        foreach (var map in _inventoryHost?.Maps ?? [])
-            if (map.TryGetRow(item, out var found)) return found;
-        return null;
-    }
+    /// <summary>The map row of an item (one lying on the map, one an NPC or container holds, one the hero took), wherever its map is (ARC-WORLD-5810: <see cref="AreaInventoryHost.KnownRow"/>,
+    /// so an item of a companion carried here from another map reads as at home); null for none.</summary>
+    private protected AreaObjectRecord? ItemMapRow(string item) => _inventoryHost?.KnownRow(item);
 
     /// <summary>The first step of an item's description (<see cref="ExamineAllows"/> for an item with a row, <see cref="ExamineAllowsMade"/> for one the
     /// session made): false when the item's examine script answered skip default. <paramref name="row"/> is the item's map row, null for a made item.</summary>

@@ -35,11 +35,13 @@ public sealed class DatArchiveTests
             CollectionAssert.AreEqual(first.ReadEntry(first.Entries[0]), second.ReadEntry(second.Entries[0]));
             second.Dispose();
             CollectionAssert.AreEqual(new byte[] { 7 }, first.ReadEntry(first.Entries[0]));
-            // Another length is parsed again.
+            // Another length is parsed again (the handle is closed first: Windows does not let an open archive be rewritten).
+            var directory = first.Directory;
+            first.Dispose();
             File.WriteAllBytes(path, Fixture.Create((new byte[] { (byte)'A', 0 }, 1u, 1u, new byte[] { 7 }, new byte[] { 1, 2, 3, 4 }),
                 (new byte[] { (byte)'B', 0 }, 1u, 1u, new byte[] { 8 }, new byte[] { 5, 6, 7, 8 })));
             using var changed = DatArchive.OpenShared(path);
-            Assert.AreNotSame(first.Directory, changed.Directory);
+            Assert.AreNotSame(directory, changed.Directory);
             Assert.AreEqual(2, changed.Entries.Count);
         }
         finally { File.Delete(path); }

@@ -1188,7 +1188,7 @@ public partial class ViewerToolsApp
             var inventory = _inventoryHost!;
             // ARC-UI-1740: the copy's merchant gambles (3 points, level 12) with the fallback lines (the generated ones draw from the live session).
             var model = new AreaBarter(copy, inventory, data, buysAll, () => 50, _ => true,
-                (item, kind) => inventory.Maps.Any(map => map.TryGetRow(item, out _)) ? inventory.Name(item, _hoverNames?.Catalog) : AreaInventoryHost.KindName(kind, _hoverNames?.Catalog),
+                (item, kind) => inventory.KnownRow(item) is not null ? inventory.Name(item, _hoverNames?.Catalog) : AreaInventoryHost.KindName(kind, _hoverNames?.Catalog),
                 merchantGambling: () => new(Arcanum.Simulation.Skills.Skill.Gambling, 3, 3, 12, Arcanum.Simulation.Combat.SkillTraining.None));
             var before = model.View();
             var sellable = before.Hero.FirstOrDefault(line => line.Quote.Price > 0);
@@ -1223,7 +1223,7 @@ public partial class ViewerToolsApp
                 using var gamblerSession = detached!;
                 Require(inventory.Attach(gamblerSession) == GameSessionFailure.None, $"the real seeds attached to the {label} gambler's session");
                 var gambler = new AreaBarter(gamblerSession, inventory, data, buysAll, () => 50, _ => true,
-                    (item, kind) => inventory.Maps.Any(map => map.TryGetRow(item, out _)) ? inventory.Name(item, _hoverNames?.Catalog) : AreaInventoryHost.KindName(kind, _hoverNames?.Catalog),
+                    (item, kind) => inventory.KnownRow(item) is not null ? inventory.Name(item, _hoverNames?.Catalog) : AreaInventoryHost.KindName(kind, _hoverNames?.Catalog),
                     merchantGambling: () => new(Arcanum.Simulation.Skills.Skill.Gambling, 3, 3, merchantLevel, Arcanum.Simulation.Combat.SkillTraining.None));
                 var wares = gambler.View().Wares;
                 if (wares.FirstOrDefault(line => !line.Stack && gambler.CheckGamble(line.Entity).Allowed) is not { } stake)
