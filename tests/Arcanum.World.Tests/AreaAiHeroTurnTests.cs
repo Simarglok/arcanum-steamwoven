@@ -166,7 +166,7 @@ public sealed class AreaAiHeroTurnTests
         Assert.AreEqual(SessionCombatant.Hero, Round(f).Actor);
     }
 
-    // An aggressive spell's notice enters the hero into combat mode from inside the spell run, where the goal table refuses every call; the busy flag is the session's own, set here by reflection.
+    // An aggressive spell's notice enters the hero into combat mode from inside the spell run, where the goal table refuses every call; the test stands inside the spell system.
     [TestMethod]
     public void A_round_start_met_with_a_busy_goal_table_is_followed_at_the_next_observation()
     {
@@ -174,11 +174,10 @@ public sealed class AreaAiHeroTurnTests
         using var fixture = f;
         f.Session.SelectRules(RuleMode.Original);
         Assert.IsTrue(f.Session.StartGoal(new(f.A, GoalStarters.NoInterrupt, new GoalFrame(GoalType.MoveToTile)), new Ports()).Started);
-        var busy = typeof(GameSessionOwner).GetField("_spellRunsBusy", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
 
-        busy.SetValue(f.Session, true);
-        var entered = f.Session.SetCombatMode(f.Session.Version, SessionCombatant.Hero, true, new SessionCombatModeContext { TurnBased = true, World = world, Entry = host });
-        busy.SetValue(f.Session, false);
+        SessionCombatModeResult entered;
+        using (f.Session.InsideSpellSystemForTests())
+            entered = f.Session.SetCombatMode(f.Session.Version, SessionCombatant.Hero, true, new SessionCombatModeContext { TurnBased = true, World = world, Entry = host });
 
         Assert.AreEqual((GameSessionFailure.None, SessionCombatant.Hero), (entered.Failure, Round(f).Actor));
         Assert.AreEqual(1, f.Session.QueryGoals().RunsOf(f.A).Length, "the table was busy");
