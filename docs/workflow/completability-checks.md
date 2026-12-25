@@ -87,7 +87,10 @@ What the run does about it, with no check, limit or assertion changed:
 - **Dropped worlds are collected.** The process-wide script refusal record held every `QuestWorld` a scenario did not dispose, with its map; it now holds it weakly.
 - **Balance.** `SECONDS` in `data_checks.py` holds the measured seconds of the slow classes; a class without a row counts 2 s. Update the rows when one part runs much longer than the others.
 
-The longest single test (`NpcThrow`) bounds the run. `AreaObjectTargets.Gone` took 27 to 47 % of its frame, in the game too, until ARC-DEV-5515 ([kept sets](../world/object-damage-runtime.md)).
+Until ARC-DEV-5515 `AreaObjectTargets.Gone` took 27 to 47 % of the `NpcThrow` frame, in the game too ([kept sets](../world/object-damage-runtime.md)).
+
+On 2026-12-25 (.NET 10) `NpcThrow` takes about 6 s and no longer bounds the run: the longest single test is the full route of `WindowWalk`, 34 s, and the three parts take 74, 168 and 153 s. In the frame-heavy scenarios
+the largest cost was the kit's own scan for a walking body's visual, 13 to 14 % of `AiCastPass` and `ShroudedHills`; since ARC-DEV-5579 `QuestWorld` keeps the bodies of its area by object, and it is 0.1 % or less.
 
 ## Quest states (ARC-SCRIPT-5362)
 
