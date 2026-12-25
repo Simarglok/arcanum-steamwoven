@@ -30,9 +30,15 @@ internal static class LauncherPanelProbes
         "HD text font: " + (self._hdTextFont.Visible ? self._hdTextFont.GetItemText(self._hdTextFont.Selected) : "hidden"),
         // ARC-DEV-3519: appended, so the numbers above stay.
         "Steam status: " + self._steamStatus.Text, self._steamTargetLabel.Text, "Steam remark: " + self._steamRemark.Text,
+        // ARC-UI-5789: appended, so the numbers above stay; hidden with one monitor attached.
+        "Monitor: " + (self._monitor.Visible ? self._monitor.GetItemText(self._monitor.Selected) : "hidden"),
     ];
 
     internal static void OpenHdTextFontForSelfTest(this LauncherPanel self) => self._hdTextFont.ShowPopup();
+
+    internal static void OpenMonitorsForSelfTest(this LauncherPanel self) => self._monitor.ShowPopup();
+    internal static void CloseMonitorsForSelfTest(this LauncherPanel self) => self._monitor.GetPopup().Hide();
+    internal static IReadOnlyList<string> MonitorsForSelfTest(this LauncherPanel self) => [.. Enumerable.Range(0, self._monitor.ItemCount).Select(self._monitor.GetItemText)];
 
     internal static bool HdEnabledForSelfTest(this LauncherPanel self) => !self._hd1.GetChildren().OfType<Button>().First().Disabled;
 

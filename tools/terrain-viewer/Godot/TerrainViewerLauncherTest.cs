@@ -67,6 +67,9 @@ public partial class ViewerToolsApp
         TerrainViewerArguments? started = null;
         (_launcherPathResolved, _launcherPath, _launcherStartForSelfTest) = (true, settingsPath, arguments => started = arguments);
         _launcherPlatformForSelfTest = new(GameFolderPlatformKind.MacOS, System.IO.Path.Combine(directory, "home"), System.IO.Path.Combine(directory, "Applications"), null, null, _ => null);
+        // ARC-UI-5789: made-up monitors, never the machine's own; one is attached until the monitor section.
+        IReadOnlyList<LauncherScreenInfo> screens = [LauncherScreenInfo.Create(0, "Built-in Display", 0, 0, 2, new(0, 50, 3024, 1800))];
+        _launcherScreensForSelfTest = () => screens;
         string[] Lines() => [.. _launcherPanel!.LinesForSelfTest()];
         LauncherSettings Stored() => LauncherSettingsFile.Load(settingsPath).Settings;
         async Task Start(bool requested) { _launcherRead = null; started = null; await StartFromGameFolderAsync(requested); }
@@ -295,6 +298,29 @@ public partial class ViewerToolsApp
         Require(LauncherSettingsFile.Load(settingsPath) is { Status: LauncherSettingsReadStatus.Read } reset && reset.Settings == LauncherSettings.Defaults
                 && Lines()[5] == "Settings reset to the defaults.", "Reset wrote the defaults over it: " + Lines()[5]);
 
+        // ARC-UI-5789: the monitor list is hidden with one monitor, lists two by name, and Play stores the choice; a monitor taken away stays
+        // chosen and stored, and Reset keeps it.
+        Require(Lines()[19] == "Monitor: hidden", "one monitor: " + Lines()[19]);
+        var two = screens = [screens[0], LauncherScreenInfo.Create(1, "DELL U2720Q", 3024, 0, 2, new(3024, 50, 3840, 2110))];
+        await Start(true);
+        Require(_launcherPanel.MonitorsForSelfTest().SequenceEqual([LauncherMonitors.SystemText, "Built-in Display", "DELL U2720Q"]) && Lines()[19] == "Monitor: " + LauncherMonitors.SystemText,
+            "two monitors: " + string.Join(" | ", _launcherPanel.MonitorsForSelfTest()));
+        _launcherPanel.MonitorForSelfTest(2);
+        Require(Lines()[19] == "Monitor: DELL U2720Q" && Stored().Display.Monitor.IsSystem, "the choice shows and waits for Play: " + Lines()[19]);
+        _launcherPanel.ChooseForSelfTest(game);
+        await Play();
+        Require(started is not null && Stored().Display.Monitor == two[1].Choice, "Play stored the monitor: " + Stored().Display);
+        screens = [two[0], LauncherScreenInfo.Create(1, "LG", 3024, 0, 2, new(3024, 50, 3840, 2110))];
+        await Start(true);
+        Require(Lines()[19] == "Monitor: DELL U2720Q (not attached)", "a monitor taken away stays chosen: " + Lines()[19]);
+        await Play();
+        Require(Stored().Display.Monitor == two[1].Choice, "and stays stored");
+        screens = two;
+        await Start(true);
+        _launcherPanel.ResetForSelfTest();
+        Require(Stored() == LauncherSettings.DefaultsKeeping(two[1].Choice) && Lines()[19] == "Monitor: DELL U2720Q", "Reset keeps the monitor: " + Lines()[19]);
+        GD.Print("ARC-UI-5789 launcher monitors: one hidden, two listed, stored by Play, kept when taken away and by Reset");
+
         // ARC-UI-143, ARC-UI-2174: the HD lines on the launcher: defaults Off / Auto / Off, each choice saved at once in the settings file the
         // start reads (the one hd line), shown again by the next launcher, Custom's folder, and Reset leaving them alone. HD Off/On is one value.
         var hdFolder = System.IO.Directory.CreateDirectory(System.IO.Path.Combine(directory, "hd")).FullName;
@@ -321,7 +347,7 @@ public partial class ViewerToolsApp
                     "the second H over the launcher came back: " + string.Join(" | ", Lines()));
                 GD.Print("ARC-UI-4919 H over the launcher: toggled both ways, open, lines unchanged");
             }
-            Require(Lines().Length == 19 && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
+            Require(Lines().Length == 20 && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
                 "the launcher has one HD row, no HD graphics, HD interface or HD lighting line: " + Lines().Length);
             Require(Lines()[15] == "HD text font: hidden", "the HD text font row is hidden while HD is Off: " + Lines()[15]);
             if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } offShot)
@@ -333,6 +359,24 @@ public partial class ViewerToolsApp
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using var offImage = offWindow.GetTexture().GetImage();
                 Require(offImage.SavePng(System.IO.Path.ChangeExtension(offShot, null) + "-hd-off.png") == Error.Ok, "the HD Off launcher screenshot was not written");
+                // ARC-UI-5789: the same screen with one monitor attached, and with two and the list open.
+                async Task MonitorShot(string name)
+                {
+                    for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var image = offWindow.GetTexture().GetImage();
+                    Require(image.SavePng(System.IO.Path.ChangeExtension(offShot, null) + name) == Error.Ok, "a monitor screenshot was not written");
+                }
+                screens = [two[0]];
+                await Start(true);
+                await MonitorShot("-monitor-one.png");
+                screens = two;
+                await Start(true);
+                offWindow.GuiEmbedSubwindows = true; // the open list is a window of its own, drawn into the picture only when embedded
+                _launcherPanel.OpenMonitorsForSelfTest();
+                await MonitorShot("-monitor-two-open.png");
+                _launcherPanel.CloseMonitorsForSelfTest();
+                offWindow.GuiEmbedSubwindows = false;
                 offWindow.Size = offWas;
             }
             _launcherPanel.HdForSelfTest(true);
@@ -408,6 +452,7 @@ public partial class ViewerToolsApp
         }
         _launcher = null; _launcherPanel.CloseView();
         _launcherProvisionForSelfTest = null;
+        _launcherScreensForSelfTest = null;
         PrototypeCacheMount.Use(null);
         return "first run without a folder, a non-game folder in words, Play storing folder/identity/Original/show at start, show at start "
                + "reopening it, a stored folder going straight on, --launcher, the Rules line writing the file, the GOG installer unpacked by a stand-in "

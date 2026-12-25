@@ -42,6 +42,8 @@ public partial class TerrainViewerApp
     private protected Task? _prepareTask;
     /// <summary>The self-test's stand-in for the preparation (a synthetic folder holds no real archives to build from).</summary>
     private protected Func<GameFolderCheck, Action<PrototypeProvisionProgress>, CancellationToken, PrototypeProvisionResult>? _launcherProvisionForSelfTest;
+    /// <summary>The self-test's made-up monitors instead of the attached ones.</summary>
+    private protected Func<IReadOnlyList<LauncherScreenInfo>>? _launcherScreensForSelfTest;
     /// <summary>The self-test's platform (synthetic candidate folders) instead of this machine's.</summary>
     private protected GameFolderPlatform? _launcherPlatformForSelfTest;
 
@@ -151,6 +153,7 @@ public partial class TerrainViewerApp
             _launcherPanel.RenderThreadRequested += on => LauncherChange(launcher => launcher.SetSeparateRenderThread(on));
             _launcherPanel.SkipStartupMoviesRequested += on => LauncherChange(launcher => launcher.SetSkipStartupMovies(on));
             _launcherPanel.HdTextFontRequested += choice => LauncherChange(launcher => launcher.SetHdTextFont(choice));
+            _launcherPanel.MonitorRequested += monitor => LauncherChange(launcher => launcher.SetMonitor(monitor));
             // ARC-UI-143: the HD lines, saved at once in the settings files.
             _launcherPanel.HdRequested += LauncherHd;
             _launcherPanel.HdWorldZoomRequested += LauncherHdWorldZoom;
@@ -165,6 +168,7 @@ public partial class TerrainViewerApp
         }
         LauncherHdLoad();
         _launcherPanel.Render(screen);
+        ShowLauncherMonitors(screen);
         GD.Print($"ARC-UI-014 launcher open reason={screen.Reason} file={screen.FileStatus} folder={screen.Folder?.Status.ToString() ?? "none"} canPlay={screen.CanPlay}");
     }
 
@@ -173,6 +177,13 @@ public partial class TerrainViewerApp
         if (_launcher is not { } launcher) return;
         change(launcher);
         _launcherPanel?.Render(launcher);
+        ShowLauncherMonitors(launcher);
+    }
+
+    /// <summary>ARC-UI-5789: the attached monitors, read again at every change of the screen (one may come or go while it is open).</summary>
+    private void ShowLauncherMonitors(LauncherScreen launcher)
+    {
+        if (_launcherPanel is { } panel) panel.Monitors = LauncherMonitors.List(launcher.Settings.Display.Monitor, (_launcherScreensForSelfTest ?? ViewerScreens.Attached)());
     }
 
     private void LauncherReset(LauncherScreen launcher)
@@ -180,7 +191,7 @@ public partial class TerrainViewerApp
         if (launcher.Busy) return;
         var defaults = launcher.Reset();
         var path = LauncherSettingsPath();
-        var status = path is null ? (LauncherSettingsSaveStatus?)null : LauncherSettingsFile.Reset(path);
+        var status = path is null ? (LauncherSettingsSaveStatus?)null : LauncherSettingsFile.Reset(path, defaults.Display.Monitor);
         launcher.ResetDone(status == LauncherSettingsSaveStatus.Saved);
         if (status == LauncherSettingsSaveStatus.Saved || path is null) _launcherSettings = defaults;
         GD.Print($"ARC-UI-014 launcher reset save={status?.ToString() ?? "skipped (automated run)"}");
@@ -252,8 +263,21 @@ public partial class TerrainViewerApp
     {
         if (ViewerAutomatedStorage.Automated) return;
         var fullscreen = display.WindowMode == LauncherWindowMode.Fullscreen;
+        ApplyMonitor(display.Monitor); // before the mode: fullscreen takes the monitor the window is on, and leaves back to that place
         ViewerWindowMode.Set(GetWindow(), fullscreen);
         GD.Print($"ARC-UI-2771 window mode applied={(fullscreen ? "fullscreen" : "windowed")} os={OS.GetName()} mode={GetWindow().Mode}");
+    }
+
+    /// <summary>ARC-UI-5789: puts the window on the chosen monitor. The system's choice, and a monitor that is not attached, leave the window
+    /// where it is; the stored choice is never changed here.</summary>
+    private void ApplyMonitor(LauncherMonitor choice)
+    {
+        if (ViewerAutomatedStorage.Automated || choice.IsSystem) return;
+        var screens = ViewerScreens.Attached();
+        var found = LauncherMonitors.Find(choice, screens);
+        if (found is not null) ViewerScreens.MoveTo(GetWindow(), found);
+        GD.Print($"ARC-UI-5789 monitor attached={screens.Count} chosen={(found is null ? "not attached, the system's choice" : (found.Number + 1).ToString(System.Globalization.CultureInfo.InvariantCulture))} "
+                 + $"window={GetWindow().Position}+{GetWindow().Size} usable={found?.Usable}");
     }
 
     /// <summary>ARC-UI-2771: F11 and Escape switch the window; the choice is stored as the display at the next start (the launcher has no line for it
@@ -283,6 +307,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-014 launcher play folder={settings.GameRoot} rules={RuleModeNames.Name(settings.Rules)} showAtStart={settings.ShowAtStart} "
                  + $"debugMode={settings.DebugMode} skipStartupMovies={settings.SkipStartupMovies} hdTextFont={HdTextFontChoices.Name(settings.HdTextFont)} save={saved?.ToString() ?? "skipped (automated run)"}");
         _launcherSettings = settings;
+        ApplyMonitor(settings.Display.Monitor);
         // ARC-RENDER-3420: the restarted game reads the setting from the file, so a start that could not save it goes on in this process.
         _renderThreadWanted = settings.SeparateRenderThread && saved == LauncherSettingsSaveStatus.Saved;
         // ARC-DEV-069: the screen stays open (busy) while the game data is checked and, on a first start, prepared; it closes when the game starts.
