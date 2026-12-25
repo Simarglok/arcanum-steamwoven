@@ -698,6 +698,88 @@ public sealed class AreaCarriedCompanionScriptTests
         });
     }
 
+    [TestMethod]
+    [DataRow(1, 926)]
+    [DataRow(2, 926)]
+    [DataRow(1, 927)]
+    [DataRow(2, 927)]
+    public void An_item_of_a_companion_reads_its_own_row_and_runs_its_examine_script_wherever_it_is(int shownMap, int script)
+    {
+        // ARC-WORLD-5810 (HK24): in the companion's list, in the hero's, over a map change, on the ground and after a load; at home and on the visited map.
+        WithContent(content =>
+        {
+            var (template, _) = AreaVisitorTalkTests.Load();
+            var companion = Record(template);
+            var item = "oid:" + new string('d', 64);
+            AreaObjectRecord ItemRow(int examine) => companion with
+            {
+                Key = companion.Key with { ObjectIdSha256 = new string('d', 64) }, Type = 14, WorldX = null, WorldY = null,
+                EffectiveFields = [.. companion.EffectiveFields.Where(f => f.Slot != 31), new AreaFieldValue(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new AreaSparseElement(ScrPoint.Examine, [0, 0, examine])], null)],
+            };
+            var itemRow = ItemRow(script);
+            var kind = new SessionItemKind(SessionItemType.Generic, 15199, 6000, 6001);
+            var home = new AreaInventoryMap(Home.RuntimeMap, new([new SessionSeedHolder(template.Entity, SessionHolderKind.Npc, false, false, [], [item])], [new(item, new(kind, 1, 0, 0, null, []), null)]),
+                new Dictionary<string, AreaObjectRecord> { [template.Entity] = companion, [item] = itemRow });
+            AreaInventoryHost Stand(GameSessionOwner on, int map, AreaInventoryCarry? carry = null)
+            {
+                var host = new AreaInventoryHost([map == Home.RuntimeMap ? home : new AreaInventoryMap(map, new([], []), new Dictionary<string, AreaObjectRecord>())], records: new HomeMap(home));
+                Assert.AreEqual(GameSessionFailure.None, host.Attach(on));
+                carry?.Hand(host);
+                host.ReadCarriedRows(on);
+                host.AttachCompanionHome(on, template.Entity, Home.RuntimeMap);
+                return host;
+            }
+            void Check(GameSessionOwner on, AreaInventoryHost host, int map, string where)
+            {
+                Assert.AreEqual(itemRow, host.KnownRow(item), where);
+                var uses = new AreaUseScriptHost(on, map, [], [], content, new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null));
+                var ran = uses.RunExamine(host.KnownRow(item)!, on.Rules.Scripts);
+                Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, where + " " + ran.Detail);
+                Assert.IsNotNull(ran.Run, where + ": the script ran");
+                Assert.IsTrue(Flag(on, RanFlag), where);
+                Assert.AreEqual(script == 927, AreaUseScriptHost.ExamineSkips(ran), where);
+                Assert.AreEqual(script == 927, uses.ProbeExamine(host.KnownRow(item)!, on.Rules.Scripts)?.Skips, where);
+            }
+
+            using var session = ConversationSessionFixture.CreateWithHero(shownMap);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, template.Entity).Disposition);
+            var inventory = Stand(session, shownMap);
+            Check(session, inventory, shownMap, "in the companion's list");
+            Assert.AreEqual(GameSessionFailure.None, session.TakeItemFromNpc(session.Version, template.Entity, item, _ => SessionInsertVerdict.Accepted).Failure);
+            Check(session, inventory, shownMap, "just taken");
+
+            Assert.AreEqual(GameSessionDisposition.Changed, session.PlaceActor(session.Version, session.QueryActor() with { Map = new(3) }).Disposition);
+            inventory = Stand(session, 3, AreaInventoryCarry.Of(inventory, session));
+            Check(session, inventory, 3, "after a map change");
+            using (var loaded = ConversationSessionFixture.SaveAndLoad(session)) Check(loaded, Stand(loaded, 3), 3, "after a load");
+
+            Assert.AreEqual(GameSessionFailure.None, session.DropHeroItem(session.Version, item, new(kind, false, [])).Failure);
+            Assert.AreEqual(item, session.QueryMapInventory(new(3))!.Ground.Single().Item.Entity);
+            Check(session, inventory, 3, "on the ground");
+            using var again = ConversationSessionFixture.SaveAndLoad(session);
+            Check(again, Stand(again, 3), 3, "on the ground after a load");
+        });
+    }
+
+    [TestMethod]
+    public void The_examine_slot_of_a_carried_companions_item_is_kept_on_its_home_map()
+    {
+        // ARC-WORLD-5810: what the script writes on the visited map is what it reads at home.
+        WithContent(content =>
+        {
+            var (template, _) = AreaVisitorTalkTests.Load();
+            var row = Record(template, ScrPoint.Examine) with { Type = 14 };
+            using var session = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
+            var world = new AreaScriptWorld(() => new(12, 20), _ => false, _ => null, () => null);
+            var ran = new AreaUseScriptHost(session, Visited.RuntimeMap, [], [], content, world).RunExamine(row, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            var key = MapChangeKey.ForEntity(template.Entity, AreaUseScriptHost.SlotProperty(ScrPoint.Examine, "lf"));
+            Assert.IsNotNull(session.QueryObjectChange(Home, key));
+            Assert.AreEqual(2u, new AreaUseScriptHost(session, Home.RuntimeMap, [row], [], content, world).Slot(new(Home.RuntimeMap, template.Entity), ScrPoint.Examine)?.LocalFlags, "read at home");
+            Assert.IsNull(new AreaUseScriptHost(session, Visited.RuntimeMap, [], [], content, world).Slot(new(Home.RuntimeMap, template.Entity), ScrPoint.Examine), "outside the run the visited map's host knows no such row");
+        });
+    }
+
     private sealed class OpenDrop : Arcanum.Simulation.Items.IDropMap
     {
         private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];

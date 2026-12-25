@@ -1476,7 +1476,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private AreaObjectRecord? Row(ScrObjectRef obj)
     {
-        if (obj.Map == _shownMap && _clicked is { } clicked && clicked.Entity == obj.Code) return clicked.Row;
+        // ARC-WORLD-5810: the row of the run answers under its own map too: an item of a companion carried here (or taken from it) is named by its home map, where its slot is kept.
+        if (_clicked is { } clicked && clicked.Entity == obj.Code && (obj.Map == _shownMap || obj.Map == clicked.Row.Key.RuntimeMap)) return clicked.Row;
         if (obj.Map == _shownMap && _shown.TryGetValue(obj.Code, out var shown)) return shown;
         if (_maps.FirstOrDefault(map => map.RuntimeMap == obj.Map) is { } map && map.TryGetRow(obj.Code, out var row)) return row;
         // ARC-DEV-371: a critter created at run time is in none of the maps' rows.
