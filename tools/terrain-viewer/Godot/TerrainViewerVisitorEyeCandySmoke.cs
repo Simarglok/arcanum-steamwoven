@@ -44,7 +44,8 @@ public partial class ViewerToolsApp
             // Opposite to its map data; rotation 0 would leave the entry's art as it is.
             var wanted = (NeighborDirection)(((int)map + 4) % 8);
             if (wanted == 0) wanted = (NeighborDirection)1;
-            // A step it is on ends first: only a settled companion turns. frames: the synthetic world clock
+            // A step it is on ends first: only a settled companion turns.
+            // frames: each iteration steps the synthetic world clock
             for (var i = 0; i < 100 && Companion().Grid.State.Phase != MovementPhase.Settled; i++) await Settle();
             _areaCompanions!.FaceTo(entity, RoutePlanner.Neighbor(Companion().Grid.State.CommittedCell, wanted));
             var facing = Companion().Grid.State.Facing;
@@ -72,6 +73,7 @@ public partial class ViewerToolsApp
             {
                 // What it was before: the map data's rotation.
                 EyeCandyHostNow()?.PlayScriptSounded(entity, number, (int)map);
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 40 && !Shown(); i++) await Settle();
                 for (var i = 0; i < 4; i++) await Settle();
                 await Shot("map");
