@@ -82,7 +82,7 @@ class PressedCentreTests(unittest.TestCase):
         if pressed:
             layers.append((t.read(self.kit / "x1" / f"{PLATE.name}_pressed.png"), face_at, SIDE, face_px))
         for texture, at, side, shift in layers:
-            top = t.sampled(texture, (math.floor(at[0] + 0.5) + shift[0] - CORNER[0], math.floor(at[1] + 0.5) + shift[1] - CORNER[1]), (side, side), xs.ravel(), ys.ravel())
+            top = t.sampled(texture, (at[0] + shift[0] - CORNER[0], at[1] + shift[1] - CORNER[1]), (side, side), xs.ravel(), ys.ravel())
             top[:, :3] *= top[:, 3:4] / 255.0
             out = top + out * (1 - top[:, 3:4] / 255.0)
         self.save(self.root / "pressed" / "one.png", out.reshape(112, 112, 4))
