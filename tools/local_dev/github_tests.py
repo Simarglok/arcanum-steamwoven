@@ -23,9 +23,10 @@ from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 from . import github_compare, merge_turn, tooling_places
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOW, WINDOWS = ".github/workflows/tests.yml", ".github/workflows/windows.yml"
+WORKFLOW, DAILY = ".github/workflows/tests.yml", ".github/workflows/daily.yml"
 ROOT_TESTS, VIEWER_TESTS, DOCS, SELF_TEST = "root-tests", "viewer-tests", "docs", "headless-self-test"
 JOBS = {ROOT_TESTS: "dotnet", VIEWER_TESTS: "dotnet-viewer", DOCS: "tooling", **{place: place for place in tooling_places.GITHUB}, SELF_TEST: "dotnet-viewer"}  # check -> job of the workflow
+DAILY_JOBS = {tooling_places.DAILY_MACOS: "tooling-macos"}  # only in DAILY; its .NET jobs have the names of JOBS
 STEPS = frozenset(("Restore", "Build", "Test", "Documentation check", "Probe self-test", "Oracle self-test", "Tooling tests",
                    "Restore the viewer", "Build the viewer", "Import", "Self-test"))  # the steps whose failure says something about the commit
 # The lines a self-test ends with when it passed (ARC-DEV-5856); a green job without them did not run it.
@@ -38,7 +39,7 @@ FAILURE = re.compile(r"^\s*Failed \S|\berror [A-Z]+\d+|Test host process crashed
                      r"|^FAIL tools\.|^(?:FAIL|ERROR): test_|self-test FAIL|^ERROR: |Unhandled exception")
 CUT_OFF_SECONDS = 19 * 60.0  # the jobs' timeout-minutes is 20, and GitHub calls a job that passed it cancelled; an ordinary run ends within 5 minutes
 POLL_SECONDS, NO_RUN_SECONDS, LIMIT_SECONDS = 20.0, 180.0, 45 * 60.0
-WINDOWS_HOURS = 30.0  # a day, and the hours GitHub may start a scheduled run late
+DAILY_HOURS = 30.0  # a day, and the hours GitHub may start a scheduled run late
 Call = Callable[..., str]
 
 
@@ -77,6 +78,8 @@ def missing_results(found: github_compare.Counts, wanted: Sequence[str]) -> list
 
 def wanted_results(check: str, root: Path = ROOT) -> tuple[str, ...]:
     """What the log of the check's job must show as passed: test projects, modules of run_tests.py, or the last lines of the self-tests."""
+    if check == tooling_places.DAILY_MACOS:
+        return tuple(tooling_places.ALSO_DAILY)
     return projects(check, root) + tooling_places.PLACES.get(check, ()) + ENDS.get(check, ())
 
 
@@ -88,8 +91,12 @@ def missing_modules(text: str, wanted: Sequence[str]) -> list[str]:
             if name in failed or name not in passed and (name.startswith("tools.") or not re.search(rf"^{re.escape(name)}", text, re.MULTILINE))]
 
 
+def job_of(check: str) -> str:
+    return JOBS.get(check) or DAILY_JOBS[check]
+
+
 def log_text(run: Run, check: str, call: Call = github_compare.call) -> str:
-    text = call("gh", "api", "--allow-escape-sequences", f"repos/{{owner}}/{{repo}}/actions/jobs/{run.jobs[JOBS[check]]['id']}/logs")
+    text = call("gh", "api", "--allow-escape-sequences", f"repos/{{owner}}/{{repo}}/actions/jobs/{run.jobs[job_of(check)]['id']}/logs")
     return "\n".join(line.partition(" ")[2] for line in text.splitlines())  # each line starts with its time
 
 
@@ -116,8 +123,8 @@ def judge(run: Run | None, check: str, wanted: Sequence[str], call: Call = githu
     """What the run says about one check."""
     if run is None:
         return Answer(NONE, f"GitHub has no run of this commit ({PUSHED})")
-    name = f"GitHub run {run.number}, " + (f"attempt {run.attempt}, " if run.attempt > 1 else "") + f"job {JOBS[check]}"
-    job = run.jobs.get(JOBS[check])
+    name = f"GitHub run {run.number}, " + (f"attempt {run.attempt}, " if run.attempt > 1 else "") + f"job {job_of(check)}"
+    job = run.jobs.get(job_of(check))
     if job is None:
         return Answer(NONE, f"{name}: " + ("the run has no such job" if run.status == "completed" else "not started"))
     if job["status"] != "completed":
@@ -236,22 +243,27 @@ def wait(sha: str, call: Call = github_compare.call, say: Callable[[str], None] 
     return 0 if good else 1
 
 
-def windows_line(call: Call = github_compare.call, now: Callable[[], float] = time.time) -> str:
-    """ARC-DEV-5856: the last run of main's .NET tests on Windows, for the report of `./arcanum daily`. It decides nothing."""
+def daily_lines(call: Call = github_compare.call, now: Callable[[], float] = time.time) -> list[str]:
+    """ARC-DEV-5856: the last scheduled run for main, for the report of `./arcanum daily`: the .NET tests on Windows and the tooling tests on
+    macOS. It decides nothing."""
+    parts = {"windows-tests": (ROOT_TESTS, VIEWER_TESTS), "macos-tooling-tests": (tooling_places.DAILY_MACOS,)}
     try:
-        listed = json.loads(call("gh", "api", f"repos/{{owner}}/{{repo}}/actions/workflows/{Path(WINDOWS).name}/runs?branch=main&event=schedule&per_page=1"))
+        listed = json.loads(call("gh", "api", f"repos/{{owner}}/{{repo}}/actions/workflows/{Path(DAILY).name}/runs?branch=main&event=schedule&per_page=1"))
         if not listed["workflow_runs"]:
-            return "windows-tests NONE: no scheduled run yet"
+            return [f"{name} NONE: no scheduled run yet" for name in parts]
         last = listed["workflow_runs"][0]
-        run = next(attempts(last["head_sha"], call, WINDOWS))
-        answers = [judge(run, check, projects(check), call) for check in (ROOT_TESTS, VIEWER_TESTS)]
+        run = next(attempts(last["head_sha"], call, DAILY))
         hours = (now() - datetime.fromisoformat(last["run_started_at"]).timestamp()) / 3600
-    except Exception as error:  # noqa: BLE001  a line of the report, which must never stop a day
-        return f"windows-tests NONE: GitHub did not answer: {error!r}"
-    states = {answer.state for answer in answers}
-    state = "FAIL" if RED in states else "PASS" if states == {OK} else "NONE"
-    late = f", {hours:.0f} hours ago: the daily run on GitHub is LATE" if hours > WINDOWS_HOURS else ""
-    return f"windows-tests {state} commit {last['head_sha'][:10]} {last['run_started_at']}{late}: " + "; ".join(answer.detail for answer in answers)
+        late = f", {hours:.0f} hours ago: the daily run on GitHub is LATE" if hours > DAILY_HOURS else ""
+        lines = []
+        for name, checks in parts.items():
+            answers = [judge(run, check, wanted_results(check), call) for check in checks]
+            states = {answer.state for answer in answers}
+            state = "FAIL" if RED in states else "PASS" if states == {OK} else "NONE"
+            lines.append(f"{name} {state} commit {last['head_sha'][:10]} {last['run_started_at']}{late}: " + "; ".join(answer.detail for answer in answers))
+        return lines
+    except Exception as error:  # noqa: BLE001  lines of the report, which must never stop a day
+        return [f"{name} NONE: GitHub did not answer: {error!r}" for name in parts]
 
 
 def run(_: argparse.Namespace) -> int:

@@ -576,9 +576,10 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         say("fetch origin main")
         package.git(root, "fetch", "origin", "main")
     commit, date = package.resolve(root, "origin/main")
-    if not dry_run:  # ARC-DEV-5856: GitHub runs main's .NET tests on Windows once a day; named on every day, also one without a build
-        windows = github_tests.windows_line()
-        say(windows)
+    if not dry_run:  # ARC-DEV-5856: what GitHub runs for main once a day (Windows, macOS); named on every day, also one without a build
+        on_github = github_tests.daily_lines()
+        for line in on_github:
+            say(line)
     folders = {key: output / platform.folder for key, platform in package.PLATFORMS.items()}
     current = {key: packaged_commit(folder) for key, folder in folders.items()}
     say(f"origin/main {commit} ({date}); packaged by daily: "
@@ -634,7 +635,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
             package.git(root, "worktree", "add", "--detach", str(checkout), commit)
             added.append(checkout)
         day.note(f"checkout {checkout}")
-        day.report.append(windows)
+        day.report += on_github
         codes = {step.name: day.run(step)[0] for step in [*check_steps(python), viewer_step(), data_step()]}
         failed = [name for name, value in codes.items() if value != 0]
         if any(value >= smoke.STOPPED for value in codes.values()):

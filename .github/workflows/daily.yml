@@ -1,6 +1,7 @@
-# ARC-DEV-5856: Windows is a player's system, so main's .NET tests run there once a day. It counts for no merge; `./arcanum daily` names its
-# last result (docs/workflow/toolchain.md#tests-on-github-arc-dev-5855). The only workflow with a schedule.
-name: windows
+# ARC-DEV-5856: what is too long, or waits too long for a machine, for every push runs for main once a day: the .NET tests on Windows, a player's
+# system, and the tooling tests that need macOS. It counts for no merge; `./arcanum daily` names its last results
+# (docs/workflow/toolchain.md#tests-on-github-arc-dev-5855). The only workflow with a schedule.
+name: daily
 
 on:
   schedule:
@@ -55,3 +56,13 @@ jobs:
         run: >-
           dotnet test tests/Arcanum.TerrainViewer.Tests --no-build --filter "TestCategory!=RealData"
           --logger "console;verbosity=minimal" --blame-hang-timeout 3m --blame-hang-dump-type none
+
+  tooling-macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tooling tests
+        run: python3.14 -B tools/local_dev/run_tests.py --on daily-macos

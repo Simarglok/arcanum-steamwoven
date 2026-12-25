@@ -1787,7 +1787,7 @@ machines for every push to `main` and to a task branch (`ARC-*`, `arc-*`), `ubun
 A failure in a job makes every check of that job red, and `github-tests` names the step.
 
 **The Mac's half** is `./arcanum smoke mac-tests` (about 48 s): the 12 modules that need macOS or this Mac. Nine of them pass on GitHub's macOS too, but on
-2026-12-25 four of five pushes waited there more than 11 minutes for a machine, and on the Mac the nine add 5 s. With the smoke, original data and packages it is what the Mac still does.
+2026-12-25 four of five pushes waited there more than 11 minutes for a machine, and on the Mac the nine add 5 s: GitHub runs them once a day (owner decision 2026-12-25). With the smoke, original data and packages it is what the Mac still does.
 
 **Where a module runs** (ARC-DEV-5856) is written in `tools/local_dev/tooling_places.py`, for every module and with the reason for each that is not on Linux.
 `run_tests.py --on PLACE` runs one place. It refuses while a module has no place or two, so a new test module turns every tooling job red until it has one.
@@ -1836,13 +1836,13 @@ packages an earlier run left.
 the latter holds for a public repository the page does not say. The workflow uploads no artifact: the failing tests are in the logs, which do not count against that storage
 and stay 90 days. On 2026-12-25 37 runs had started by 17:34, with 3 to 23 s of waiting for a runner.
 
-**Windows, once a day** (ARC-DEV-5856): `.github/workflows/windows.yml` runs the .NET tests of `main` on `windows-latest` by a schedule, because Windows is a
-player's system and the run is too long for every push. It counts for no merge; `./arcanum daily` names its last result (`windows-tests PASS|FAIL|NONE`, and
-`LATE` when it is older than 30 hours: GitHub stops the schedules of a repository without activity). A red one becomes an issue. Besides the skips the tests name themselves, a test
+**Once a day** (ARC-DEV-5856): `.github/workflows/daily.yml` runs, by a schedule and for `main`, the .NET tests on `windows-latest`, because Windows is a
+player's system and the run is too long for every push, and the nine tooling modules above on `macos-latest`. It counts for no merge; `./arcanum daily` names the last
+results (`windows-tests` and `macos-tooling-tests`, each `PASS|FAIL|NONE`, and `LATE` when it is older than 30 hours: GitHub stops the schedules of a repository without activity). A red one becomes an issue. Besides the skips the tests name themselves, a test
 there meets three differences: a file we hold open cannot be rewritten, replaced or deleted (close it first; an archive under an open `ContentStack` never changes),
 a checkout has CRLF line ends (`ReplaceLineEndings` on a repository text a test compares), and `/opt/...` is not a full path.
 
-The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger (`windows.yml` only a daily `schedule`), `contents: read`, no secret, GitHub's own runners and
+The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger (`daily.yml` only a daily `schedule`), `contents: read`, no secret, GitHub's own runners and
 actions pinned to a commit hash. A download has a fixed version and its SHA-256 checked in the next line (Godot), Python packages come only through the
 `requirements.lock` files with their hashes, .NET packages through the lock files; FFmpeg and ImageMagick are the signed packages of the runner's Ubuntu.
 A step runs only the commands `tools.local_dev.test_github_compare` lists; it

@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 TOOLING, UI, MAC = "tooling", "tooling-ui", "mac"
+DAILY_MACOS = "daily-macos"  # ALSO_DAILY, by .github/workflows/daily.yml
 ALL = "all"  # every place, for the time GitHub gives no answer (`smoke tooling-tests`)
 GITHUB = (TOOLING, UI)  # each is also the name of its job in .github/workflows/tests.yml; both on Linux
 
@@ -18,12 +19,9 @@ def _in(folder: str, names: str) -> tuple[str, ...]:
     return tuple(f"tools.{folder}.test_{name}" for name in names.split())
 
 
-# The Mac only: module -> why not GitHub's Linux.
-MAC_ONLY = {
-    "tools.local_dev.test_run_queue": "lockf and libproc; on GitHub's macOS its waits time out (5 of 6 parts, twice)",
-    "tools.local_dev.test_run_log": "one test runs the export gates with the pinned Godot of /Applications",
-    "tools.local_dev.test_launcher_sync": "one test reads old commits, and a checkout on GitHub has no history",
-    # These pass on GitHub's macOS too, but its few machines let a push wait for more than 11 minutes (2026-12-25), and here they add 5 s.
+# Module -> why not GitHub's Linux. These pass on GitHub's macOS too, but its few machines let a push wait for more than 11 minutes (2026-12-25)
+# and on the Mac they add 5 s: they count for a merge from the Mac, and GitHub runs them once a day (owner decision 2026-12-25).
+ALSO_DAILY = {
     "tools.local_dev.test_clean_failed": "the boot session of macOS",
     "tools.local_dev.test_focus_guard_queue": "the queue's run wrapper of macOS and its signed programs",
     "tools.local_dev.test_local_sweep": "macOS's rename that never replaces",
@@ -33,6 +31,13 @@ MAC_ONLY = {
     "tools.local_dev.test_package": "lockf",
     "tools.local_dev.test_run_tests": "lockf",
     "tools.local_dev.test_sleep_state": "macOS's clocks",
+}
+# The Mac only: module -> why not GitHub's Linux.
+MAC_ONLY = {
+    "tools.local_dev.test_run_queue": "lockf and libproc; on GitHub's macOS its waits time out (5 of 6 parts, twice)",
+    "tools.local_dev.test_run_log": "one test runs the export gates with the pinned Godot of /Applications",
+    "tools.local_dev.test_launcher_sync": "one test reads old commits, and a checkout on GitHub has no history",
+    **ALSO_DAILY,
 }
 PLACES: dict[str, tuple[str, ...]] = {
     TOOLING: (
@@ -71,6 +76,11 @@ SKIPS: dict[str, tuple[int, str]] = {
     "tools.hd_pack.res095.test_fit_guard": (4, "scikit-image is in no locked environment"),
     "tools.steamwoven_ui.test_idle_centre": (2, "opt-in: frames of the owner's own kit"),
 }
+
+
+def modules(place: str, known: Iterable[str]) -> list[str]:
+    """The modules `run_tests.py --on place` runs; `known` are all there are."""
+    return list(known) if place == ALL else list(ALSO_DAILY) if place == DAILY_MACOS else list(PLACES[place])
 
 
 def problems(modules: Iterable[str]) -> list[str]:

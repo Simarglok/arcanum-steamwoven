@@ -147,7 +147,7 @@ class DailyTests(unittest.TestCase):
         self.smoke_text = SMOKE_PASS
         self.texts: dict[str, str] = {}
         quiet = mock.patch.object(daily, "say"); quiet.start(); self.addCleanup(quiet.stop)
-        windows = mock.patch.object(daily.github_tests, "windows_line", return_value="windows-tests PASS commit w"); windows.start(); self.addCleanup(windows.stop)
+        windows = mock.patch.object(daily.github_tests, "daily_lines", return_value=["windows-tests PASS commit w", "macos-tooling-tests PASS commit w"]); windows.start(); self.addCleanup(windows.stop)
         self.power_log: str | None = AWAKE_LOG  # ARC-DEV-3739: never the live power log or a real assertion
         self.released = 0
         for name, fake in (("read_log", lambda: self.power_log), ("hold", self.hold)):
@@ -191,9 +191,9 @@ class DailyTests(unittest.TestCase):
         (self.output / folder / "BUILD.txt").write_text(f"commit {commit}\ndate 2026-10-29\nproduct x\nsmoke PASS\n"
                                                         f"map-smoke {map_smoke}\n")
 
-    def test_the_report_names_the_last_run_on_windows(self) -> None:  # ARC-DEV-5856
+    def test_the_report_names_the_last_scheduled_run_on_github(self) -> None:  # ARC-DEV-5856
         self.run_daily()
-        self.assertIn("\nwindows-tests PASS commit w\n", self.report())
+        self.assertIn("\nwindows-tests PASS commit w\nmacos-tooling-tests PASS commit w\n", self.report())
 
     def test_main_already_packaged_by_daily_on_both_platforms_is_skipped(self) -> None:
         self.write_build("macos", self.commit)

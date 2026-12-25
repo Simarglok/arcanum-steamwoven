@@ -189,14 +189,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--jobs", type=int, default=min(DEFAULT_JOBS, os.cpu_count() or 1))
     parser.add_argument("names", nargs="*", help="test modules (default: all of them)")
-    parser.add_argument("--on", choices=(*tooling_places.PLACES, tooling_places.ALL), help="the modules of this place, or of all; a skipped test that has no reason there fails")
+    parser.add_argument("--on", choices=(*tooling_places.PLACES, tooling_places.DAILY_MACOS, tooling_places.ALL), help="the modules of this place, or of all; a skipped test that has no reason there fails")
     args = parser.parse_args(argv)
     if args.on:
         wrong = tooling_places.problems(modules())
         if wrong or args.names:
             parser.error("; ".join(wrong) or "--on takes no module names")
         os.environ.setdefault("TMPDIR", tempfile.gettempdir())  # macOS always sets it, and some tests hand it on
-    names = modules() if args.on == tooling_places.ALL else list(tooling_places.PLACES[args.on]) if args.on else [resolve(n) for n in args.names] or modules()
+    names = tooling_places.modules(args.on, modules()) if args.on else [resolve(n) for n in args.names] or modules()
     started = time.monotonic()
     failed: list[str] = []
     skips: Counter[str] = Counter()

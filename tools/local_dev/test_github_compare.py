@@ -22,14 +22,14 @@ VALUES = {  # what the keys that decide about security may say
     "uses": re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+"), "shell": re.compile(r"bash"),
 }
 EXPRESSIONS = frozenset(("group: tests-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}",))
-SCHEDULED = "windows.yml"  # ARC-DEV-5856: the one workflow that runs by the clock, and by nothing else; it counts for no merge
+SCHEDULED = "daily.yml"  # ARC-DEV-5856: the one workflow that runs by the clock, and by nothing else; it counts for no merge
 CRON = re.compile(r"'\d+ \d+ \* \* \*'")  # once a day
 DOWNLOAD = re.compile(r'curl -sSfL --retry \d+ -o ("\$RUNNER_TEMP/[\w.-]+") https://github\.com/[\w./-]+')  # the only form, a line of its own, checked in the next one
 COMMANDS = tuple(map(re.compile, (  # the only commands a step runs, `&&` between them: whatever else could fetch something or hide a failure
     r"sudo apt-get update -q", r"sudo apt-get install -q -y --no-install-recommends (?:ffmpeg|imagemagick)",
     r"dotnet restore [\w./-]+ --locked-mode -v q", r"dotnet build [\w./-]+ --no-restore -v q",
     r'dotnet test [\w./-]+ --no-build --filter "TestCategory!=RealData" --logger "console;verbosity=minimal" --blame-hang-timeout 3m --blame-hang-dump-type none',
-    r"python3 -B tools/(?:[\w-]+/)*\w+\.py(?: --[\w-]+(?: [\w-]+)?)?", r'echo "[0-9a-f]{64}  \$RUNNER_TEMP/[\w.-]+" \| sha256sum -c -',
+    r"python3(?:\.14)? -B tools/(?:[\w-]+/)*\w+\.py(?: --[\w-]+(?: [\w-]+)?)?", r'echo "[0-9a-f]{64}  \$RUNNER_TEMP/[\w.-]+" \| sha256sum -c -',
     r'unzip -q "\$RUNNER_TEMP/[\w.-]+" -d "\$RUNNER_TEMP"', r'mv "\$RUNNER_TEMP/[\w./-]+" "\$RUNNER_TEMP/[\w./-]+"',
     r"""'"\$RUNNER_TEMP/godot/godot" --headless --path tools/terrain-viewer/Godot (?:--import|-- --self-test)'""")))
 HIDDEN = re.compile(r"\|\||\bexit 0\b|\bset \+|;\s*(?:true|:)")  # a script that passes although its command failed
@@ -146,7 +146,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn(old, good)
             self.assertNotEqual(findings(good.replace(old, new, 1)), [], new)
 
-    def test_only_the_windows_file_runs_by_the_clock_and_by_nothing_else(self) -> None:  # ARC-DEV-5856
+    def test_only_the_daily_file_runs_by_the_clock_and_by_nothing_else(self) -> None:  # ARC-DEV-5856
         text = (FOLDER / SCHEDULED).read_text(encoding="utf-8")
         self.assertEqual(findings(text, SCHEDULED), [])
         self.assertNotEqual(findings(text, "tests.yml"), [])

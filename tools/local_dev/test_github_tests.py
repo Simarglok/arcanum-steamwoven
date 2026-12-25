@@ -67,7 +67,7 @@ class Hub:
             return "o/r"
         path = command[-1]
         if "/runs?" in path:
-            assert f"head_sha={SHA}" in path or "/windows.yml/runs?branch=main&event=schedule" in path
+            assert f"head_sha={SHA}" in path or "/daily.yml/runs?branch=main&event=schedule" in path
             return json.dumps({"workflow_runs": self.runs})
         if path.endswith("/logs"):
             return self.logs[path.split("/")[-2]]
@@ -90,6 +90,12 @@ class AnswerTests(unittest.TestCase):
         text = (github_tests.ROOT / github_tests.WORKFLOW).read_text()
         self.assertEqual(set(github_tests.JOBS.values()), set(re.findall(r"^  ([\w-]+):\n    runs-on", text, re.MULTILINE)))
         self.assertLessEqual(github_tests.STEPS, set(re.findall(r"- name: (.+)", text)))
+
+    def test_the_daily_jobs_are_the_daily_workflows(self) -> None:  # ARC-DEV-5856
+        text = (github_tests.ROOT / github_tests.DAILY).read_text()
+        self.assertEqual({github_tests.job_of(check) for check in ("root-tests", "viewer-tests", "daily-macos")}, set(re.findall(r"^  ([\w-]+):\n    runs-on", text, re.MULTILINE)))
+        self.assertIn("--on daily-macos\n", text)
+        self.assertLessEqual(set(tooling_places.ALSO_DAILY), set(tooling_places.PLACES["mac"]))
 
     def test_a_finished_green_run_of_exactly_this_commit_counts(self) -> None:
         self.assertEqual(set(self.states().values()), {"ok"})
@@ -175,16 +181,22 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(set(self.states().values()), {"none"})
 
 
-class WindowsTests(unittest.TestCase):  # ARC-DEV-5856
+class DailyTests(unittest.TestCase):  # ARC-DEV-5856
+    without: tuple[str, ...] = ()
+
     def line(self, hub: Hub, hours: float = 1.0) -> str:
         start = datetime.fromisoformat("2026-12-25T12:00:07Z").timestamp()
-        return github_tests.windows_line(hub, lambda: start + hours * 3600)
+        hub.jobs, hub.logs["9"] = [*hub.jobs[:2], job("tooling-macos", 9)], ends("daily-macos", *self.without)
+        return "\n".join(github_tests.daily_lines(hub, lambda: start + hours * 3600))
 
     def test_the_last_scheduled_run_is_named_with_its_result_and_age(self) -> None:
         hub = Hub()
-        hub.runs = [hub.a_run(7, path=github_tests.WINDOWS)]
+        hub.runs = [hub.a_run(7, path=github_tests.DAILY)]
         self.assertRegex(self.line(hub), r"^windows-tests PASS commit aaaaaaaaaa 2026-12-25T12:00:07Z: GitHub run 7, job dotnet: ")
-        self.assertIn("LATE", self.line(hub, 48))
+        self.assertRegex(self.line(hub), r"\nmacos-tooling-tests PASS commit aaaaaaaaaa .* job tooling-macos: 9 results$")
+        self.assertEqual(self.line(hub, 48).count("LATE"), 2)
+        with mock.patch.object(self, "without", (next(iter(tooling_places.ALSO_DAILY)),)):
+            self.assertRegex(self.line(hub), r"windows-tests PASS(.|\n)*macos-tooling-tests FAIL")
         hub.logs["2"] = ""
         self.assertIn("windows-tests FAIL", self.line(hub))
         hub.jobs[1] = job("dotnet-viewer", 2, None)
@@ -199,7 +211,7 @@ class WindowsTests(unittest.TestCase):  # ARC-DEV-5856
         hub.down, hub.runs = False, [hub.a_run(7, path=None)]
         self.assertIn("did not answer", self.line(hub))
         with mock.patch.dict(os.environ, {"PATH": "/nowhere"}):  # no gh
-            self.assertIn("did not answer", github_tests.windows_line())
+            self.assertIn("did not answer", "".join(github_tests.daily_lines()))
 
 
 class CallTests(unittest.TestCase):
