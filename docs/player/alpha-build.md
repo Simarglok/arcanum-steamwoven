@@ -160,7 +160,8 @@ If a movie does not play, the game goes on without it. Then check:
 4. Still nothing: report it with Ctrl+B (section 9) and say which movie it was.
 
 This software uses libraries from the [FFmpeg](https://ffmpeg.org/) project under the LGPLv2.1. Its licence, its source code and how it was built are in the `ffmpeg` folder
-(macOS: right-click the app → **Show Package Contents** → `Contents/Resources/ffmpeg`). You may replace the two programs with your own.
+(macOS: right-click the app → **Show Package Contents** → `Contents/Resources/ffmpeg`). You may replace the two programs with your own; on macOS then sign the app again in Terminal:
+`codesign --force --sign - "/Applications/Arcanum Steamwoven.app"`.
 
 ## 5. Where your settings and saves live
 
