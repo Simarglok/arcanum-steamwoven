@@ -14,8 +14,8 @@ game's larger pictures of the same objects (arts 398 to 401, in the installed pa
 
 - **Object and wood apart.** Art 221 paints the common plank under the signs, so `plank.bare_plank` shows the wood without them; what differs is the sign and its shadow.
 - **Place** (`PLACES`): each sign's scale and corner are fitted to the original's (`fit` searches them; the numbers are kept here).
-- **Light and colour**: brought down to the original's size, a sign is corrected softly (`SMOOTH`) to the original's own colours, so the light from the upper left and the dark right sides are the original's.
-  What is finer than its pixel stays the sheet's, and the original's dither does not come back.
+- **Light and colour**: each paint of a sign (grey, red, yellow and brown, blue) gets the original's hue as a whole, then the brightness alone is moved softly (`SMOOTH`) to the original's, so the light from the
+  upper left and the dark right sides are the original's and no hue spills over an edge. What is finer than its pixel stays the sheet's, and the original's dither does not come back.
 - **Shadow** (`SHADOW`): the original has a soft dark rim round every sign; its width, strength and shift are measured, one rule for all five.
 
 No original or derived pixel is in git. Same inputs give the same bytes.
@@ -64,8 +64,9 @@ PLACES = {
 }
 FINE = 12                                        # px a unit while a sign is placed
 KEY = (0.10, 0.75)                               # share of magenta: solid below, ground above
-SMOOTH = 1.0                                     # units: the softness of the colour correction
+SMOOTH = 0.7                                     # units: the softness of the brightness correction
 ROUNDS = 4
+HUE = (0.75, 1.33)                               # the most a paint's channel is moved
 SHADOW = (1.9, 0.86, 0.11, 0.03)                    # units of softness, strength, shift right and down
 LUMA = np.array([0.299, 0.587, 0.114])
 
@@ -109,20 +110,44 @@ def over(sign: np.ndarray, shade: np.ndarray, wood: np.ndarray) -> np.ndarray:
     return sign[..., :3] + wood * ((1 - shade) * (1 - sign[..., 3]))[..., None]
 
 
+def materials(colour: np.ndarray) -> list[np.ndarray]:
+    """The picture's paints as masks: grey, red, yellow and brown, blue-violet."""
+    high, low = colour.max(-1), colour.min(-1)
+    r, g, b = np.moveaxis(colour, -1, 0)
+    grey = (high - low) < 0.22 * np.maximum(high, 1)
+    blue = ~grey & (b >= g) & (b >= 0.9 * r)
+    red = ~grey & ~blue & ((g - b) < 0.35 * (r - b))
+    return [grey, red, ~grey & ~blue & ~red, blue]
+
+
+def hued(colour: np.ndarray, alpha: np.ndarray, original: np.ndarray) -> np.ndarray:
+    """Every paint brought as a whole to the original's hue there: one gain a channel for the paint, none for a paint the original shows too little of."""
+    out = colour.copy()
+    for paint in materials(colour):
+        cover = reduced((paint * alpha)[..., None])[..., 0]
+        weight = np.maximum(cover - 0.6, 0)
+        if weight.sum() < 1.5:
+            continue
+        own = (reduced(colour * alpha[..., None] * paint[..., None]) / np.maximum(cover, 1e-3)[..., None] * weight[..., None]).sum((0, 1))
+        aim = (original * weight[..., None]).sum((0, 1))
+        gain = np.clip((aim / (aim @ LUMA)) / (own / (own @ LUMA)), *HUE)
+        share = np.clip(ndi.gaussian_filter(paint.astype(float), FINE / 6), 0, 1)[..., None]
+        out *= 1 + (gain - 1) * share
+    return out
+
+
 def corrected(sign: np.ndarray, original: np.ndarray, wood: np.ndarray, shade: np.ndarray) -> np.ndarray:
-    """The sign's colours moved softly until, at the original's size, it has the original's light and dark (only where it covers the pixel well)."""
+    """The sign with the original's light and dark: hue by paint (`hued`), then brightness alone moved softly, one gain for the three channels, so no colour spills over a paint's edge."""
     alpha = sign[..., 3]
     cover = reduced(alpha[..., None])[..., 0]
-    trust = np.clip((cover - 0.4) / 0.5, 0, 1)
-    weight = np.kron(trust, np.ones((FINE, FINE)))
+    weight = np.kron(np.clip((cover - 0.4) / 0.5, 0, 1), np.ones((FINE, FINE)))
     spread = np.maximum(ndi.gaussian_filter(weight, SMOOTH * FINE), 1e-3)
     colour = np.where(alpha[..., None] > 1e-3, sign[..., :3] / np.maximum(alpha, 1e-3)[..., None], 0)
+    colour = hued(colour, alpha, original)
     for _ in range(ROUNDS):
-        now = reduced(over(np.dstack([colour * alpha[..., None], alpha]), shade, wood))
-        miss = np.kron(original - now, np.ones((FINE, FINE, 1)))
-        for c in range(3):
-            colour[..., c] += ndi.gaussian_filter(miss[..., c] * weight, SMOOTH * FINE) / spread
-        colour = np.clip(colour, 0, 255)
+        now = reduced(over(np.dstack([colour * alpha[..., None], alpha]), shade, wood)) @ LUMA
+        ratio = np.log(np.maximum(original @ LUMA, 4) / np.maximum(now, 4))
+        colour = np.clip(colour * np.exp(ndi.gaussian_filter(np.kron(ratio, np.ones((FINE, FINE))) * weight, SMOOTH * FINE) / spread)[..., None], 0, 255)
     return np.dstack([colour * alpha[..., None], alpha])
 
 
@@ -217,7 +242,7 @@ def master(plane: np.ndarray, shade: np.ndarray) -> Image.Image:
     """The signs over their shadow, premultiplied while reduced to the master's size, straight again."""
     alpha = plane[..., 3] + shade * (1 - plane[..., 3])
     size = (fixtures.snap(BOX[2]), fixtures.snap(BOX[3]))
-    small = plank.resized(np.dstack([plane[..., :3], alpha * 255]), size, Image.BOX)
+    small = np.clip(plank.resized(np.dstack([plane[..., :3], alpha * 255]), size, Image.LANCZOS), 0, 255)
     colour = np.where(small[..., 3:] > 0.5, small[..., :3] * 255 / np.maximum(small[..., 3:], 0.5), 0)
     return Image.fromarray(np.round(np.clip(np.dstack([colour, small[..., 3]]), 0, 255)).astype(np.uint8), "RGBA")
 
@@ -246,9 +271,22 @@ def measure(image: Image.Image, local_root: Path) -> dict[str, dict]:
         report = {"match": round(float(np.corrcoef((a @ LUMA)[on], (b @ LUMA)[on])[0, 1]), 3)}
         for label, where in (("dark", dark), ("light", light)):
             report[label] = ([round(float(v)) for v in a[where].mean(0)], [round(float(v)) for v in b[where].mean(0)])
+        report["false hue, px"] = false_hue(rgba, name)
         report["box"] = [box_of(np.abs(v - w).max(2), columns[0], rows.start) for v in (a, b)]
         out[name] = report
     return out
+
+
+def false_hue(rgba: np.ndarray, name: str) -> int:
+    """Solid pixels of the master with a blue or teal the original has not (the feathers are blue, so only teal counts there)."""
+    _, _, columns, (first, last) = SIGNS[name]
+    down, across = rgba.shape[0] / BOX[3], rgba.shape[1] / BOX[2]
+    part = rgba[int(max(first - 1, 0) * down):int((last + 3) * down), int(columns[0] * across):int(columns[1] * across)]
+    r, g, b = np.moveaxis(part[..., :3], -1, 0)
+    wrong = np.minimum(g, b) - r > 12
+    if name != "arrows":
+        wrong |= b - np.maximum(r, g) > 15
+    return int((wrong & (part[..., 3] > 200)).sum())
 
 
 def box_of(change: np.ndarray, left: int, first: int, level: float = 30.0) -> list[float]:

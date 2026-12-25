@@ -78,6 +78,23 @@ class ToneTests(unittest.TestCase):
         self.assertTrue(solid.any())
         self.assertLess(np.abs(near - aim)[solid].max(), 3)
 
+    def test_no_colour_spills_from_one_paint_to_the_next(self):
+        picture = drawing((60, 60, 60))
+        picture[10:30, 28:32] = (200, 180, 20)
+        plane = ci.placed(ci.keyed(picture), (0.2, 0.2, 0.0, 0.0), (12, 8))
+        aim = ci.reduced(ci.over(np.dstack([plane[..., :3] * (0.8, 0.7, 1.0), plane[..., 3]]), self.shade, self.wood))
+        out = ci.corrected(plane, aim, self.wood, self.shade)
+        grey = out[4 * ci.FINE, int(5.0 * ci.FINE), :3]
+        before = np.array((0.8, 0.7, 1.0)) * 60
+        np.testing.assert_allclose(grey / (grey @ ci.LUMA), before / (before @ ci.LUMA), atol=0.12)
+
+    def test_a_false_blue_is_counted(self):
+        rgba = np.zeros((426, 138, 4))
+        rgba[260:320, 40:80] = (60, 60, 60, 255)
+        self.assertEqual(ci.false_hue(rgba, "charges"), 0)
+        rgba[270:275, 50:54] = (40, 40, 70, 255)
+        self.assertEqual(ci.false_hue(rgba, "charges"), 20)
+
     def test_the_shadow_darkens_the_wood_and_fades(self):
         shade = ci.reduced(self.shade[..., None])[..., 0]
         self.assertGreater(shade[4, 8], shade[4, 10])
