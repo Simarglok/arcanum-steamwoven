@@ -297,17 +297,20 @@ public partial class TerrainViewerApp
         var window = GetWindow();
         try
         {
-            ViewerWindowMode.Set(window, false);
-            var end = Time.GetTicksMsec() + MonitorMoveLimitMsec;
+            var start = Time.GetTicksMsec();
+            var left = ViewerScreens.LeaveFullscreen(window);
+            // One frame more than the end of the transition: the engine's own handling of it has run by then.
             do await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            while (ViewerWindowMode.IsFullscreen(window) && Time.GetTicksMsec() < end && !_exiting);
+            while (!left.IsCompleted && Time.GetTicksMsec() - start < MonitorMoveLimitMsec && !_exiting);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (_exiting) return;
-            if (!ViewerWindowMode.IsFullscreen(window)) ViewerScreens.MoveTo(window, screen);
-            GD.Print($"ARC-UI-5789 fullscreen moved={!ViewerWindowMode.IsFullscreen(window)} to={screen.Number + 1} now={window.CurrentScreen + 1}");
+            if (left.IsCompleted) ViewerScreens.MoveTo(window, screen);
+            GD.Print($"ARC-UI-5789 fullscreen move left={left.IsCompleted} after={Time.GetTicksMsec() - start}ms wanted={screen.Number + 1} now={window.CurrentScreen + 1} "
+                     + $"window={window.Position}+{window.Size}");
             ViewerWindowMode.Set(window, true);
         }
         catch (Exception error) when (error is not OperationCanceledException) { GD.PrintErr($"ARC-UI-5789 fullscreen move FAILED: {error.GetType().Name}: {error.Message}"); }
-        finally { _monitorMove = null; }
+        finally { ViewerScreens.EndLeaveFullscreen(); _monitorMove = null; }
     }
 
     /// <summary>ARC-UI-2771: F11 and Escape switch the window; the choice is stored as the display at the next start (the launcher has no line for it
@@ -448,6 +451,7 @@ public partial class TerrainViewerApp
             if (result.Succeeded)
             {
                 if (_monitorMove is { } move) await move; // ARC-UI-5789: the game opens (or restarts) once the window is on its monitor
+                if (_exiting || launcher is not null && _launcher != launcher) return; // a quit during the move
                 PrototypeCacheMount.Use(result.MountFolder);
                 if (launcher is not null) { _launcher = null; _launcherPanel?.CloseView(); }
                 // ARC-RENDER-3420: only now, so a first start's preparation of the game data shows its progress and can be cancelled.

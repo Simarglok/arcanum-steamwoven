@@ -41,6 +41,46 @@ public static class ViewerScreens
         window.Position = new(place.X, place.Y);
     }
 
+    private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
+    private delegate void Notified(IntPtr center, IntPtr observer, IntPtr name, IntPtr subject, IntPtr info);
+    private static readonly Notified OnExit = (_, _, _, _, _) => _exited?.TrySetResult();
+    private static TaskCompletionSource? _exited;
+
+    /// <summary>Takes a fullscreen window out of the mode; the task ends when it is out. On macOS that is AppKit's
+    /// <c>NSWindowDidExitFullScreenNotification</c>: the engine's own window mode says "windowed" as soon as it is asked, while the transition still
+    /// runs. Elsewhere the mode changes at once. Main thread only, one window at a time.</summary>
+    public static Task LeaveFullscreen(Window window)
+    {
+        if (!OperatingSystem.IsMacOS()) { ViewerWindowMode.Set(window, false); return Task.CompletedTask; }
+        var exited = _exited = new TaskCompletionSource();
+        // The local centre is the one NSNotificationCenter's default centre posts to.
+        var center = CFNotificationCenterGetLocalCenter();
+        var name = CFStringCreateWithCString(IntPtr.Zero, "NSWindowDidExitFullScreenNotification", Utf8);
+        var native = (IntPtr)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle, window.GetWindowId());
+        CFNotificationCenterAddObserver(center, ObserverId, Marshal.GetFunctionPointerForDelegate(OnExit), name, native, DeliverImmediately);
+        CFRelease(name);
+        ViewerWindowMode.Set(window, false);
+        return exited.Task;
+    }
+
+    /// <summary>Ends the watch of <see cref="LeaveFullscreen"/>.</summary>
+    public static void EndLeaveFullscreen()
+    {
+        if (_exited is null) return;
+        CFNotificationCenterRemoveEveryObserver(CFNotificationCenterGetLocalCenter(), ObserverId);
+        _exited = null;
+    }
+
+    private const uint Utf8 = 0x08000100;
+    private const nint DeliverImmediately = 4;
+    private const nint ObserverId = 5789; // any value that is ours: the centre only compares it
+
+    [DllImport(CoreFoundation)] private static extern IntPtr CFNotificationCenterGetLocalCenter();
+    [DllImport(CoreFoundation)] private static extern IntPtr CFStringCreateWithCString(IntPtr allocator, [MarshalAs(UnmanagedType.LPUTF8Str)] string text, uint encoding);
+    [DllImport(CoreFoundation)] private static extern void CFNotificationCenterAddObserver(IntPtr center, IntPtr observer, IntPtr callback, IntPtr name, IntPtr subject, nint behavior);
+    [DllImport(CoreFoundation)] private static extern void CFNotificationCenterRemoveEveryObserver(IntPtr center, IntPtr observer);
+    [DllImport(CoreFoundation)] private static extern void CFRelease(IntPtr value);
+
     private const string ObjC = "/usr/lib/libobjc.A.dylib";
 
     [DllImport(ObjC, EntryPoint = "objc_getClass")]
