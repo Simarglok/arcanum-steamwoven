@@ -46,6 +46,17 @@ public sealed class LauncherMonitorsTests
     }
 
     [TestMethod]
+    public void A_monitor_added_or_removed_on_the_left_does_not_move_the_others()
+    {
+        // The engine's places count from the corner of all monitors together; the host takes the primary monitor's place off them.
+        static LauncherScreenInfo[] Desk(int primary, params int[] places) => [.. places.Select((x, i) => LauncherScreenInfo.Create(i, "", x - places[primary], 0, 1, new(x, 0, 1920, 1080)))];
+        var stored = Desk(0, 0, 1920)[1].Choice;
+        var three = Desk(1, 0, 1920, 3840);
+        Assert.AreEqual(three[2], LauncherMonitors.Find(stored, three), "one more on the left");
+        Assert.IsNull(LauncherMonitors.Find(three[0].Choice, Desk(0, 0, 1920)), "the left one was taken away: no other is taken for it");
+    }
+
+    [TestMethod]
     public void Another_scale_factor_does_not_move_a_monitor()
     {
         // With a Retina screen attached macOS gives every place twice as large; the monitors here share a name, so only the place tells them apart.

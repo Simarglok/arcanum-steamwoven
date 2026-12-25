@@ -14,10 +14,11 @@ public static class ViewerScreens
         var count = Math.Clamp(DisplayServer.GetScreenCount(), 0, LauncherMonitor.MaxNumber + 1);
         var names = OperatingSystem.IsMacOS() && DisplayServer.GetName() != "headless" ? MacNames() : [];
         var scale = DisplayServer.ScreenGetMaxScale();
+        var primary = DisplayServer.ScreenGetPosition(DisplayServer.GetPrimaryScreen());
         var screens = new LauncherScreenInfo[count];
         for (var i = 0; i < count; i++)
         {
-            var place = DisplayServer.ScreenGetPosition(i);
+            var place = DisplayServer.ScreenGetPosition(i) - primary;
             var usable = DisplayServer.ScreenGetUsableRect(i);
             screens[i] = LauncherScreenInfo.Create(i, names.Length == DisplayServer.GetScreenCount() ? names[i] : null, place.X, place.Y, scale,
                 new(usable.Position.X, usable.Position.Y, usable.Size.X, usable.Size.Y));
@@ -25,15 +26,10 @@ public static class ViewerScreens
         return screens;
     }
 
-    /// <summary>A window goes to the middle of the monitor's usable area, made smaller where it does not fit; a fullscreen window changes its
-    /// monitor and stays fullscreen (the engine leaves and enters the mode itself).</summary>
+    /// <summary>A window goes to the middle of the monitor's usable area, made smaller where it does not fit. A fullscreen window
+    /// must have left the mode first: macOS drops a move until its exit transition has ended.</summary>
     public static void MoveTo(Window window, LauncherScreenInfo screen)
     {
-        if (ViewerWindowMode.IsFullscreen(window))
-        {
-            if (window.CurrentScreen != screen.Number) window.CurrentScreen = screen.Number;
-            return;
-        }
         // A maximised window cannot be placed.
         if (window.Mode != Window.ModeEnum.Windowed) window.Mode = Window.ModeEnum.Windowed;
         var frame = window.GetPositionWithDecorations();

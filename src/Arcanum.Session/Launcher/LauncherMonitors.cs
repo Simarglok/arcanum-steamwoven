@@ -1,7 +1,7 @@
 namespace Arcanum.Session.Launcher;
 
 /// <summary>ARC-UI-5789: the monitor the player chose, stored so that it can be found again: a monitor has no stable number, so its
-/// <see cref="Name"/> (empty where the system gives none) and its place on the desktop (<see cref="X"/>, <see cref="Y"/> of its top left corner, in
+/// <see cref="Name"/> (empty where the system gives none) and its place (<see cref="X"/>, <see cref="Y"/>: its top left corner from the primary monitor's, in
 /// units free of the scale factor) are kept with the <see cref="Number"/> it had. <see cref="System"/> is the system's choice.</summary>
 public sealed record LauncherMonitor(int Number, string Name = "", int? X = null, int? Y = null)
 {
@@ -29,11 +29,12 @@ public readonly record struct ScreenArea(int X, int Y, int Width, int Height)
     public bool Contains(ScreenArea other) => other.X >= X && other.Y >= Y && other.Right <= Right && other.Bottom <= Bottom;
 }
 
-/// <summary>One attached monitor as the engine lists it: its number, its name (empty when unknown), its place free of the scale factor and its
+/// <summary>One attached monitor as the engine lists it: its number, its name (empty when unknown), its place from the primary monitor, free of the scale factor, and its
 /// <paramref name="Usable"/> area (without the menu bar, the Dock or a task bar) in window units.</summary>
 public sealed record LauncherScreenInfo(int Number, string Name, int X, int Y, ScreenArea Usable)
 {
-    /// <summary>A monitor at <paramref name="x"/>, <paramref name="y"/> in window units. macOS multiplies every place by the largest scale factor
+    /// <summary>A monitor whose top left corner is <paramref name="x"/>, <paramref name="y"/> window units from the primary monitor's: the engine
+    /// counts places from the corner of all attached monitors together, so one more on the left would shift every other. macOS multiplies every place by the largest scale factor
     /// attached (<paramref name="desktopScale"/>), so a Retina screen coming or going would move all others; the division takes that out.</summary>
     public static LauncherScreenInfo Create(int number, string? name, int x, int y, double desktopScale, ScreenArea usable)
     {

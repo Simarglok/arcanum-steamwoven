@@ -231,14 +231,16 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
 - **Monitor** (ARC-UI-5789): with two or more monitors attached the HD row ends in a list of "The system's choice" (the
   default) and the monitors by name; with one it is hidden, there is nothing to choose. The number of a monitor is not
   stable, so the `display` object stores `monitor` (the number, -1 for the system's choice), `monitorName` and
-  `monitorX`/`monitorY` (its place divided by the largest scale factor, by which macOS multiplies all places).
+  `monitorX`/`monitorY` (its place from the primary monitor's corner, divided by the largest scale factor, by which macOS multiplies all places).
   `LauncherMonitors.Find` looks by name; of several with one name it takes the one at the stored place, else with the
-  stored number, else the first. A monitor without a name is found by its place only. The engine gives no names: on
+  stored number, else the first. A monitor without a name is found by its place only, so making another
+  monitor the primary one loses such a choice. The engine gives no names: on
   macOS they come from `NSScreen`, in the engine's order; elsewhere the list says "Monitor N"
   ([#5796](https://github.com/Simarglok/arcanum-steamwoven/issues/5796)). The macOS name is in the
   system's language, so after a language change a built-in display has to be chosen again.
   Play stores the choice and moves the window; every start does so before the window mode: a window goes to the middle of
-  the usable area and is made smaller if it does not fit. A monitor that is not attached is listed as "(not attached)",
+  the usable area and is made smaller if it does not fit. A window that is already fullscreen (Play, Reset) leaves fullscreen, waits up to 5 s for the end of
+  the system's transition, moves and enters it again. A monitor that is not attached is listed as "(not attached)",
   stays stored, and the window stays where the system put it. F11, Escape, a window dragged to another monitor and the
   restart for the rendering thread leave the stored choice alone. The log line is `ARC-UI-5789 monitor attached=… chosen=…`.
   An automated run never moves its window. The `uiScale` of older files is ignored and no longer written; an older

@@ -42,6 +42,10 @@ public partial class TerrainViewerApp
     private protected Task? _prepareTask;
     /// <summary>The self-test's stand-in for the preparation (a synthetic folder holds no real archives to build from).</summary>
     private protected Func<GameFolderCheck, Action<PrototypeProvisionProgress>, CancellationToken, PrototypeProvisionResult>? _launcherProvisionForSelfTest;
+    /// <summary>ARC-UI-5789: how long a fullscreen window may take to leave the mode before its move to another monitor is given up.</summary>
+    private const ulong MonitorMoveLimitMsec = 5000;
+    /// <summary>The move of a fullscreen window to another monitor while it runs, else null.</summary>
+    private Task? _monitorMove;
     /// <summary>The self-test's made-up monitors instead of the attached ones.</summary>
     private protected Func<IReadOnlyList<LauncherScreenInfo>>? _launcherScreensForSelfTest;
     /// <summary>The self-test's platform (synthetic candidate folders) instead of this machine's.</summary>
@@ -264,7 +268,7 @@ public partial class TerrainViewerApp
         if (ViewerAutomatedStorage.Automated) return;
         var fullscreen = display.WindowMode == LauncherWindowMode.Fullscreen;
         ApplyMonitor(display.Monitor); // before the mode: fullscreen takes the monitor the window is on, and leaves back to that place
-        ViewerWindowMode.Set(GetWindow(), fullscreen);
+        if (_monitorMove is null) ViewerWindowMode.Set(GetWindow(), fullscreen); // a move under way ends in fullscreen by itself
         GD.Print($"ARC-UI-2771 window mode applied={(fullscreen ? "fullscreen" : "windowed")} os={OS.GetName()} mode={GetWindow().Mode}");
     }
 
@@ -275,15 +279,42 @@ public partial class TerrainViewerApp
         if (ViewerAutomatedStorage.Automated || choice.IsSystem) return;
         var screens = ViewerScreens.Attached();
         var found = LauncherMonitors.Find(choice, screens);
-        if (found is not null) ViewerScreens.MoveTo(GetWindow(), found);
+        if (found is not null)
+        {
+            if (!ViewerWindowMode.IsFullscreen(GetWindow())) ViewerScreens.MoveTo(GetWindow(), found);
+            else if (_monitorMove is null && GetWindow().CurrentScreen != found.Number) _monitorMove = MoveFullscreenAsync(found);
+        }
         GD.Print($"ARC-UI-5789 monitor attached={screens.Count} chosen={(found is null ? "not attached, the system's choice" : (found.Number + 1).ToString(System.Globalization.CultureInfo.InvariantCulture))} "
                  + $"window={GetWindow().Position}+{GetWindow().Size} usable={found?.Usable}");
+    }
+
+    /// <summary>ARC-UI-5789: a fullscreen window changes its monitor (Play or Reset on the launcher screen): it leaves fullscreen, waits for the
+    /// end of the system's transition (macOS takes no move before it), moves and enters fullscreen again. A window that does not leave in time stays
+    /// where it is; the next start opens on the monitor.</summary>
+    private async Task MoveFullscreenAsync(LauncherScreenInfo screen)
+    {
+        await Task.Yield(); // the field is set before any of this runs
+        var window = GetWindow();
+        try
+        {
+            ViewerWindowMode.Set(window, false);
+            var end = Time.GetTicksMsec() + MonitorMoveLimitMsec;
+            do await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            while (ViewerWindowMode.IsFullscreen(window) && Time.GetTicksMsec() < end && !_exiting);
+            if (_exiting) return;
+            if (!ViewerWindowMode.IsFullscreen(window)) ViewerScreens.MoveTo(window, screen);
+            GD.Print($"ARC-UI-5789 fullscreen moved={!ViewerWindowMode.IsFullscreen(window)} to={screen.Number + 1} now={window.CurrentScreen + 1}");
+            ViewerWindowMode.Set(window, true);
+        }
+        catch (Exception error) when (error is not OperationCanceledException) { GD.PrintErr($"ARC-UI-5789 fullscreen move FAILED: {error.GetType().Name}: {error.Message}"); }
+        finally { _monitorMove = null; }
     }
 
     /// <summary>ARC-UI-2771: F11 and Escape switch the window; the choice is stored as the display at the next start (the launcher has no line for it
     /// yet). An automated run neither stores nor switches the player's file.</summary>
     private void SwitchWindowMode(bool? fullscreen)
     {
+        if (_monitorMove is not null) return; // ARC-UI-5789: the window is between two modes for a moment
         var window = GetWindow();
         var now = fullscreen ?? !ViewerWindowMode.IsFullscreen(window);
         ViewerWindowMode.Set(window, now);
@@ -416,6 +447,7 @@ public partial class TerrainViewerApp
             if (launcher is not null && _launcher != launcher) return; // the screen closed (a quit)
             if (result.Succeeded)
             {
+                if (_monitorMove is { } move) await move; // ARC-UI-5789: the game opens (or restarts) once the window is on its monitor
                 PrototypeCacheMount.Use(result.MountFolder);
                 if (launcher is not null) { _launcher = null; _launcherPanel?.CloseView(); }
                 // ARC-RENDER-3420: only now, so a first start's preparation of the game data shows its progress and can be cancelled.

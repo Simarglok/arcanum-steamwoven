@@ -149,6 +149,7 @@ movies still play.
 **Separate rendering thread (experimental)** is off by default. Turned on, it gives more frames per second when the hero walks or
 the view scrolls, but the engine warns that it may crash. After **Play** the game then closes and starts once more by itself (a
 few seconds). If it crashes, start the game again with **Shift** held and turn the box off.
+On a Mac the option is not applied, because it leaks memory with Metal; the launcher says so and keeps your choice.
 
 ## 5. Where your settings and saves live
 
