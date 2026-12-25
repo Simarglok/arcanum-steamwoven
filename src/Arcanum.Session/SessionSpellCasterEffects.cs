@@ -167,13 +167,13 @@ public sealed partial class SessionSpellCaster
     /// eye candy of the weapon list's hit entry plays on the victim, the attack end ends there (no blood, no hit effect, so no re-resistance of an entangled victim). Otherwise a hit with a positive slot runs the damage effect of kind
     /// 1 + the slot's type (<see cref="HitGoreRules.AttackEndKind"/>: the blood of the hit, then the hit effect); a hit with none, and a critical hit, calls the hit effect (<see cref="CritterHit"/>) directly. The caller has made the gates that
     /// come before it (a hit that reached its victim). Returns whether the critter's entangle ended now. Not modelled: the second add of the weapon effect (its index is the next weapon's begin entry, empty in the installed data), the packet flag
-    /// 0x80 that skips the damage effect, the multiplayer client gate.
+    /// 0x80 that skips the damage effect, the multiplayer client gate. ARC-MAGIC-5736 (PF17): on a <paramref name="corpse"/> the packet's dealt damage is still 0, so the blood is the smallest.
     /// </summary>
-    public bool AttackEnd(string victim, AttackDamage? damage, bool critical, int? weapon = null)
+    public bool AttackEnd(string victim, AttackDamage? damage, bool critical, int? weapon = null, bool corpse = false)
     {
         ArgumentNullException.ThrowIfNull(victim);
         if (weapon is { } prototype && WeaponHitEffect(victim, prototype)) return false;
-        return damage is not null && HitGoreRules.AttackEndKind(critical, damage.Final) is { } kind ? DamageEffect(victim, kind, damage.HitPointDamage) : CritterHit(victim);
+        return damage is not null && HitGoreRules.AttackEndKind(critical, damage.Final) is { } kind ? DamageEffect(victim, kind, corpse ? 0 : damage.HitPointDamage) : CritterHit(victim);
     }
 
     /// <summary>

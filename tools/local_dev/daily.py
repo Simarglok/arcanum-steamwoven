@@ -40,7 +40,7 @@ import threading
 import time
 from typing import IO, Callable, Iterator, Sequence
 
-from . import data_checks, package, run_queue, sleep_state, smoke
+from . import data_checks, package, run_queue, sleep_state, smoke, viewer_tests
 
 DOTNET_CHECKS = ('dotnet restore Arcanum.Steamwoven.sln --locked-mode && dotnet build --no-restore && '
                  'dotnet test --no-build --filter "TestCategory!=RealData"')
@@ -251,6 +251,11 @@ def data_step() -> Step:
     """ARC-DEV-5365: the quest and dialog checks on the installed data, which the command finds itself. Too long for a PR, so
     it is a check of the daily only and not one of the root checks of AGENTS.md."""
     return Step(data_checks.STEP, ("./arcanum", "smoke", data_checks.STEP), "checks")
+
+
+def viewer_step() -> Step:
+    """ARC-DEV-5855: the viewer tests on the Mac. For a merge GitHub runs them on Linux, and the tool code's tests are not in the solution."""
+    return Step(viewer_tests.STEP, ("./arcanum", "smoke", viewer_tests.STEP), "checks")
 
 
 def smoke_step() -> Step:
@@ -592,7 +597,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
             f"nothing is recorded; it builds when the mode has ended ({run_queue.playing_hint(playing)})")
         return PASS
     if dry_run:
-        for step in [*check_steps(python), data_step(), smoke_step(), export_step(Path("<new folder>"), Path("<temporary folder>")),
+        for step in [*check_steps(python), viewer_step(), data_step(), smoke_step(), export_step(Path("<new folder>"), Path("<temporary folder>")),
                      *(package_step(key, commit, "<map smoke result>") for key in package.PLATFORMS)]:
             print(f"{step.name} [{step.environment} environment] {smoke.shown(step.command)}")
         say(f"dry run: would check out {commit[:10]} into a fresh worktree and run the steps above there; logs and "
@@ -626,7 +631,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
             package.git(root, "worktree", "add", "--detach", str(checkout), commit)
             added.append(checkout)
         day.note(f"checkout {checkout}")
-        codes = {step.name: day.run(step)[0] for step in [*check_steps(python), data_step()]}
+        codes = {step.name: day.run(step)[0] for step in [*check_steps(python), viewer_step(), data_step()]}
         failed = [name for name, value in codes.items() if value != 0]
         if any(value >= smoke.STOPPED for value in codes.values()):
             # A check that was stopped (a signal, not a red or slow check) says the day was cut short: no smoke is started.

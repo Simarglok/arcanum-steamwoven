@@ -8,7 +8,7 @@ from pathlib import Path
 import unittest
 from unittest import mock
 
-from tools.local_dev import own_home, smoke, smoke_history, smoke_verify, smoke_zones, viewer_tests
+from tools.local_dev import github_tests, own_home, smoke, smoke_history, smoke_verify, smoke_zones, viewer_tests
 
 own_home.use()  # ARC-DEV-5841: verify-pr reads the merge turn, never the machine's
 
@@ -74,7 +74,7 @@ class GateTests(unittest.TestCase):
             self.assertEqual(viewer_tests.gated_files(["src/C/a.cs", "src/Unrelated/a.cs", "t/Tests/b.cs"], prefixes), ("src/C/a.cs", "t/Tests/b.cs"))
 
     def test_the_command_runs_the_projects_without_real_data(self) -> None:
-        command = viewer_tests.command()
+        command = viewer_tests.own_command()
         for project in viewer_tests.PROJECTS:
             self.assertIn(project, command)
         self.assertIn('--filter "TestCategory!=RealData"', command[2])
@@ -118,6 +118,8 @@ class VerifyTests(unittest.TestCase):
 
 
 class RunTests(unittest.TestCase):
+    github = {check: github_tests.Answer("ok", "GitHub run 7") for check in ("root-tests", "docs")}
+
     def go(self, files, entries):
         out = io.StringIO()
         with mock.patch.object(smoke_zones, "changed_files", return_value=("abcdef0123", tuple(files))), \
@@ -125,6 +127,7 @@ class RunTests(unittest.TestCase):
                 mock.patch.object(smoke, "map_stages", return_value=KNOWN), \
                 mock.patch.object(smoke_history, "recent", return_value=entries), \
                 mock.patch.object(smoke_history, "work_tree", return_value="T1"), \
+                mock.patch.object(github_tests, "Github", return_value=mock.Mock(answer=lambda check: self.github.get(check, github_tests.Answer("none", "no run")))), \
                 mock.patch.object(smoke, "ROOT", Path("/x") / CHECKOUT), redirect_stdout(out):
             code = smoke.run(argparse.Namespace(target="verify-pr", base=None))
         return code, out.getvalue()
@@ -135,6 +138,9 @@ class RunTests(unittest.TestCase):
         self.assertIn("./arcanum smoke viewer-tests", text)
         code, text = self.go(["tools/terrain-viewer/Core/X.cs"], [SMOKE_RUN, viewer()])
         self.assertEqual(code, 0, text)
+        for state, wanted in (("ok", 0), ("red", 1)):  # ARC-DEV-5855: GitHub's answer comes first, a red one also over a run here
+            with mock.patch.object(self, "github", {**self.github, "viewer-tests": github_tests.Answer(state, "GitHub")}):
+                self.assertEqual(self.go(["tools/terrain-viewer/Core/X.cs"], [SMOKE_RUN] + [viewer()] * wanted)[0], wanted)
 
     def test_the_target_is_in_the_parser(self) -> None:
         parser = argparse.ArgumentParser()

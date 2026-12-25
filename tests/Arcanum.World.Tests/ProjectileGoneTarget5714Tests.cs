@@ -117,4 +117,35 @@ public sealed class ProjectileGoneTarget5714Tests
         flight.SendAway();
         Assert.IsNull(flight.Leaves(Spot));
     }
+
+    // ARC-MAGIC-5736 (PF17): the crossing asks no object type. The arrow after the one that broke a container ends on its tile and only asks its taking-damage script; a scenery its break switched off is struck; Steamwoven lets both fly on.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void An_object_gone_in_flight_keeps_its_tile_in_original_only(RuleMode mode)
+    {
+        foreach (var (type, condition) in new[] { (2, SessionObjectCondition.Destroyed), (17, SessionObjectCondition.Destroyed), (3, SessionObjectCondition.Off) })
+        {
+            using var shot = new CreatedCritterCrossing5585Tests.Shot();
+            var session = shot.World.Session;
+            session.SelectRules(mode);
+            var row = AreaAiHostRebindTests.NpcWith(new(new('c', 64), Map, AreaSourceKind.Mobile, 1, 5, 500, new('d', 64), 100), Spot, (1, 1)) with { Type = type };
+            shot.Live.Targets = new(Map, [row], new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null);
+            var entity = shot.Live.Targets.EntityOfKey(row.Key)!;
+            var projectile = new AreaProjectile
+            {
+                Shot = new(77), Owner = session, Map = Map, Target = row, Destination = Spot, Art = null, Flight = ProjectileRules.Launch(From, Spot)!,
+                State = new(true, false, 100), Thrower = AreaProjectileFlights.TrapShooterStandIn,
+            };
+            ProjectileCrossResult Leave(CellCoord tile) => shot.Flights.CrossTile(projectile, new(tile, new(tile.X, tile.Y + 1), 1), session, shot.World.Line());
+            Assert.AreEqual(ProjectileCrossResult.Flies, Leave(Near));
+            Assert.AreEqual(GameSessionDisposition.Changed,
+                session.ApplyChanges(session.Version, null, [new(new(Map), MapChangeKey.ForEntity(entity, GameSessionOwner.ObjectConditionProperty), (long)condition)]).Disposition);
+            var left = Leave(Spot);
+            var original = mode == RuleMode.Original;
+            Assert.AreEqual(original ? ProjectileCrossResult.Ended : ProjectileCrossResult.Flies, left, $"{type}");
+            if (original) Assert.AreEqual((ProjectileStrikeKind.Target, condition == SessionObjectCondition.Destroyed), (shot.Flights.Ends[^1].Strike, shot.Flights.Ends[^1].Struck == entity));
+            Assert.AreEqual(original && condition == SessionObjectCondition.Destroyed ? 1 : 0, shot.Live.Asked.Count);
+        }
+    }
 }
