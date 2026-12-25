@@ -42,7 +42,7 @@ class JoinTests(unittest.TestCase):
         cover = np.zeros((290, 1280))
         cover[20:200, 550:760] = 1
         parts = cf.masters(whole, [(np.full((290, 1280, 3), 200.0), cover)] * 7, accepted)
-        inner = slice(round(cf.EDGE * 1380 / 384) + 6, round((384 - cf.EDGE) * 1380 / 384) - 6)
+        inner = slice(int(cf.EDGE * 1380 / 384) + 1, int((384 - cf.EDGE) * 1380 / 384))
         np.testing.assert_array_equal(parts["gauge.clk_timestrip"][:, inner, :3], accepted[:, inner])
         for n in range(2, 9):
             np.testing.assert_array_equal(parts[f"gauge.clk_moon{n}"][:, :180], parts["gauge.clk_moon1"][:, :180])
@@ -82,9 +82,23 @@ class PaintTests(unittest.TestCase):
         ring = (np.hypot(xx - 384, yy - 512) < 300) & (np.hypot(xx - 430, yy - 480) > 270)
         sheet = np.hstack([ring, ring[:, ::-1]])[..., None].repeat(3, -1) * 150.0
         left, right = cf.crescent(sheet, False), cf.crescent(sheet, True)
-        self.assertEqual(left[300:, 192 + int(cf.HORN) + 1:].max(), 0)
-        self.assertGreater(left[300:, 192:200].max(), 100)
+        self.assertLess(left[300:, 192 + 30:].max(), 1)          # the horn is cut off soon after the middle
+        row = 256 + 4 * cf.MOON_K                                 # a row of the jaw stands on the original's edges
+        lit = np.nonzero(left[row, :, 0] > 75)[0]
+        self.assertAlmostEqual((lit[-1] - 192) / cf.MOON_K, -3.5, delta=0.3)
         np.testing.assert_allclose(right[:, ::-1], left, atol=1e-6)
+
+
+    def test_a_hill_is_lifted_and_the_sky_above_stays(self):
+        units = (np.arange(200 * cf.K) + 0.5) / cf.K - 40
+        picture = np.zeros((cf.HIGH * cf.K, len(units), 3))
+        picture[180:] = 100
+        out = cf.outline(picture, units)
+        top = lambda u: int(np.argmax(out[:, round((u + 40) * cf.K), 0] > 50))
+        self.assertEqual(top(60), 180)
+        self.assertLess(top(14), 171)
+        self.assertGreater(top(112), 189)
+        np.testing.assert_array_equal(out[:140], picture[:140])
 
 
 class OwnerTests(unittest.TestCase):

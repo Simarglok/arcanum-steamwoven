@@ -47,7 +47,13 @@ CUTS = ((-14.0, -3.0), (140.5, 154.0))                 # units: where the night 
 CELL, MOON_K = (384, 512), 14                          # px of a moon's cell, px of a unit in it
 MOON_AT = (65, 65, 65, 65, 62.3, 65.3, 55.5)           # units: the middle of the cell on the piece
 HORN = 16.0                                            # px of a cell: how far past its middle the lower horn of a crescent reaches (the original's)
+GRAIN = 75.0                                           # the light whose grain the night sky gets
 NOSE = (167, 256, 17)                                  # px of a cell: the tip of the painted nose and how much further the original's reaches
+JAW = ((-1.0, None), (0.6, None), (2.4, -3.4), (4.0, -3.5), (5.0, -3.3), (6.0, -2.6), (6.6, -1.8), (7.2, -0.5), (7.8, 0.6), (8.4, 1.0), (9.0, 0.9), (9.8, None))
+"""Units from the middle of the disc: rows of the waning crescent below the nose and where the original's inner edge stands (None: the painted one). The outer edge stays the circle."""
+HILLS = ((9, 0), (12, 1.2), (16, 1.2), (18, 0.6), (21, 0.4), (22.5, 0), (109, 0), (112, -1.3), (114, -0.8), (122, -0.9), (125, 0))
+"""Units of the night: how much higher the original's outline stands than the painted one."""
+ROOF = (23, 46, 17, 26)                                # units: left, right, top, bottom of the house's roofs
 WINDOWS = {"2560x1440": 2.4, "1920x1080": 1.8, "1024x768": 1.28}
 
 
@@ -168,6 +174,7 @@ def panorama(day: np.ndarray, night: np.ndarray, art_day: np.ndarray, art_night:
     a[:, :ROW_SIZE[0]], b[:, (ROWS[1][0] + near) * K:(ROWS[1][0] + near) * K + ROW_SIZE[0]] = rows
     new = joined(a, b, (ROWS[1][0] + near) * K + 10, (ROWS[0][1] + near) * K - 10)
 
+    new = outline(new, units)
     share = sky_share(new)
     figures = 1 - share
     old_share = np.hstack([sky_share(day[:, -near * K:]), np.ones((HIGH * K, NIGHT * K)), sky_share(day[:, :near * K])])
@@ -186,13 +193,15 @@ def panorama(day: np.ndarray, night: np.ndarray, art_day: np.ndarray, art_night:
     to_own = smooth(inside, 4, EDGE - 2)[None, :, None]
     target = course * (1 - to_own) + own * to_own
     light = (target @ LUMA)
-    ground = target + plaster(light.shape, light)[..., None]
+    # the night's plaster shows as clearly as in the original's black sky, rising from the joins inwards
+    night = smooth(np.minimum(units, NIGHT - units), -4, 10)[None]
+    ground = target + plaster(light.shape, light + (GRAIN - light).clip(0) * night)[..., None]
 
     # figures over the new sky
-    new = slow_match(new, original, figures, (2.5, 3.5))
+    new = roofs(slow_match(new, original, figures, (2.5, 3.5)), original, near)
     drawn = new * figures[..., None] + ground * share[..., None]
     crack = cracks(light.shape, (((near + 30.5) * K, 9), ((near + 92) * K, 12))) * share
-    drawn = drawn * (1 - 0.6 * crack[..., None]) + ndi.shift(crack, (2, 2), order=1)[..., None] * np.array([13, 12, 11])
+    drawn = drawn * (1 - 0.6 * crack[..., None]) + ndi.shift(crack, (2, 2), order=1)[..., None] * np.array([26, 24, 22])
 
     # the day's sky takes the same course at its ends; its grain and figures stay
     change = (target - own) * old_share[..., None] * (inside > 0)[None, :, None]
@@ -207,6 +216,55 @@ def panorama(day: np.ndarray, night: np.ndarray, art_day: np.ndarray, art_night:
     whole[:, :EDGE * K] = out[:, (near + NIGHT) * K:(near + NIGHT + EDGE) * K]
     whole[:, (DAY - EDGE) * K:] = out[:, (near - EDGE) * K:(near + NIGHT) * K]
     return whole
+
+
+def jaw(cell: np.ndarray) -> np.ndarray:
+    """The rows below the nose stretched sideways to the original's jaw, chin and lower limb."""
+    body = (cell @ LUMA) > 14
+    out = cell.copy()
+    rows = np.array([256 + y * MOON_K for y, _ in JAW])
+    spans = []
+    for y in range(int(rows[0]), int(rows[-1]) + 1):
+        own = np.nonzero(body[y])[0]
+        if len(own):
+            spans.append((y, own[0], own[-1] + 1))
+    ys, left, right = (np.array(v, float) for v in zip(*spans))
+    left, right = soft(left[None], (0, 4))[0], soft(right[None], (0, 4))[0]
+    marks = [192 + edge * MOON_K if edge is not None else np.interp(at, ys, right) for (_, edge), at in zip(JAW, rows)]
+    want = right + np.interp(ys, rows, np.array(marks) - np.interp(rows, ys, right))
+    xs = np.arange(cell.shape[1]) + 0.5
+    for y, start, end, new in zip(ys.astype(int), left, right, want):
+        source = start + (xs - start) * (end - start) / max(new - start, 1)
+        for c in range(3):
+            out[y, :, c] = np.interp(source, xs, cell[y, :, c])
+    return out
+
+
+def outline(picture: np.ndarray, units: np.ndarray) -> np.ndarray:
+    """The night's hills moved up or down to the original's outline; the sky above and the lower edge stay."""
+    lift = np.interp(units, [u for u, _ in HILLS], [v for _, v in HILLS])
+    lift = ndi.gaussian_filter1d(lift, 8) * K
+    ys, xs = np.mgrid[:picture.shape[0], :picture.shape[1]].astype(float)
+    high = ys / K
+    weight = smooth(high, 14.5, 17) * (1 - smooth(high, 20.5, HIGH))
+    return np.dstack([ndi.map_coordinates(picture[..., c], [ys + lift[None] * weight, xs], order=1, mode="nearest") for c in range(3)])
+
+
+def roofs(picture: np.ndarray, original: np.ndarray, near: int) -> np.ndarray:
+    """The roofs at the original's mean colour: they are too small for the hills' slow match."""
+    left, right, top, bottom = ROOF
+    area = (slice(top * K, bottom * K), slice((left + near) * K, (right + near) * K))
+    part = picture[area]
+    red = soft(((part[..., 0] - part[..., 2] > 12) & (part @ LUMA > 40)).astype(float), 1.5)
+    cells = resized(red, (right - left, bottom - top), Image.BOX)
+    pure = cells > 0.85
+    if pure.sum() < 4:
+        return picture
+    own = resized(part, (right - left, bottom - top), Image.BOX)[pure].mean(0)
+    gain = original[top:bottom, left + near:right + near][pure].mean(0) / own
+    out = picture.copy()
+    out[area] = part * (1 + red[..., None] * (np.clip(gain, 0.7, 1.3) - 1))
+    return out
 
 
 def crescent(sheet: np.ndarray, right: bool) -> np.ndarray:
@@ -230,7 +288,7 @@ def crescent(sheet: np.ndarray, right: bool) -> np.ndarray:
             continue
         mid, thick = (rows[0] + rows[-1]) / 2, (rows[-1] - rows[0] + 1) / 2 * reach ** 0.5
         share[300:, x] = np.clip(thick + 0.5 - np.abs(ys[300:] - mid), 0, 1)
-    cell = cell * share[..., None]
+    cell = jaw(cell * share[..., None])
     return cell[:, ::-1] if right else cell
 
 
@@ -292,8 +350,9 @@ def masters(whole: np.ndarray, moons: list[tuple[np.ndarray, np.ndarray]], day_m
         box = ((start - reach + pad) * K, 0, (start + units + reach + pad) * K, HIGH * K)
         return crisp(resized(picture, (size[0] + 2 * margin, size[1]), Image.LANCZOS, box))[:, margin:-margin]
     day = cut(circle, 0, DAY, DAY_SIZE)
-    first, last = round(EDGE * DAY_SIZE[0] / DAY) + 6, round((DAY - EDGE) * DAY_SIZE[0] / DAY) - 6
-    day[:, first:last] = day_master[:, first:last]      # the accepted day, to the byte
+    at = (np.arange(DAY_SIZE[0]) + 0.5) * DAY / DAY_SIZE[0]
+    kept = smooth(np.minimum(at, DAY - at), EDGE - 3, EDGE - 0.2)[None, :, None]
+    day = np.rint(day.clip(0, 255)) * (1 - kept) + day_master * kept      # the accepted day, to the byte from EDGE units in
     out = {"gauge.clk_timestrip": day}
     for n in range(8):
         picture = circle.copy()
