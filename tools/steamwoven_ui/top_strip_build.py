@@ -199,7 +199,8 @@ def slot_light(opened: np.ndarray, plugged: np.ndarray, slot: int) -> tuple[np.n
     pixels = crisp(crisp(own.reshape(n, -1), KY, h, top / KY - y0).reshape(h, n, 3).transpose(1, 0, 2).reshape(n, -1), KX, w, left / KX - x0).reshape(w, h, 3).transpose(1, 0, 2)
     corner = ((1 - lit(ys, near, far))[:, None] * (1 - lit(xs, near, far))[None])[..., None]
     gain = gain * (1 - corner) + pixels * corner
-    rim = (lit(ys, 0.6, n - 0.6)[:, None] * lit(xs, 0.6, n - 0.6)[None])[..., None]
+    end = n - 1.2                                                               # the plug covers all but the last unit: no light of the lip stands beside it
+    rim = (lit(ys, 0.6, end)[:, None] * lit(xs, 0.6, end)[None])[..., None]
     gain = 1 + (gain - 1) * rim
     inside = (lit(ys, RIM, n - RIM)[:, None] * lit(xs, RIM, n - RIM)[None])[..., None]
     return gain * (1 + (face - 1) * inside), (left, top)
