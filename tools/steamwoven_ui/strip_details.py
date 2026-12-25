@@ -179,17 +179,19 @@ def circle(x, y, r, n=72):
 
 def key():
     head = [(11.05 + 6.7 * np.cos(a), 19.7 + 6.5 * np.sin(a)) for a in np.radians(np.arange(40, 337, 6))]
-    return head + [(18.0, 17.0), (36.0, 17.0), (36.3, 18.4), (35.6, 20.6), (34.9, 22.4), (34.2, 25.0), (31.6, 25.0), (31.5, 21.9), (29.5, 21.9), (29.2, 25.0), (26.2, 25.0), (25.0, 22.4), (23.6, 22.0), (19.6, 22.0), (18.2, 22.6), (17.0, 23.5)]
+    return head + [(18.0, 17.0), (36.0, 17.0), (36.3, 18.4), (35.6, 20.6), (34.9, 22.4), (34.2, 25.0), (32.0, 25.0), (31.9, 21.9), (29.3, 21.9), (29.0, 25.0), (26.1, 25.0), (25.5, 22.4), (24.6, 22.0), (19.6, 22.0), (18.2, 22.6), (17.0, 23.5)]
 
 
 # sign -> (its outlines, the holes in it), units of the frame
 SIGNS = {
-    "combat_button": (470, [[(11, 9), (30, 9), (30, 9.7), (11.9, 24.2), (11, 24.2)],
+    "combat_button": (470, [[(11, 9), (29.8, 9), (29.8, 9.2), (11.3, 24.0), (11, 24.0)],
                             [(30, 14.3), (30, 26.3), (29.4, 28.4), (28.1, 30.4), (26.2, 32.2), (23.8, 33.5), (21.2, 34.0), (18.8, 33.0), (16.4, 31.0), (14.4, 28.9), (13.2, 27.2)]], []),
     "schematics_button": (471, [gear()], [circle(19.55, 20.0, 4.6)]),
     "skills_button": (472, [key()], [circle(8.8, 20.3, 1.55)]),
     "spells_button": (473, [sigil()], []),
 }
+
+SIGN_SHIFT = {"combat_button": 0.25, "schematics_button": 0.35}      # units to the right: the game lays the middle of the art, not of the dome, on the ring; these two signs stood 0.4 and 0.5 left of the original's
 
 
 def button_frame(local_root: Path, number: int, state: int) -> np.ndarray:
@@ -258,7 +260,8 @@ def sign_layer(local_root: Path, name: str, state: int) -> np.ndarray:
     """A sign sunk into the dome: clean outline, the original's two colours in its own cells, a dark edge toward the light and a light one away from it (RGBA, alpha 0..1)."""
     number, outlines, holes = SIGNS[name]
     frame = button_frame(local_root, number, state)
-    face, whole = cover(outlines, holes), cover(outlines, holes, 39, 1.0, corner=(0, 0))
+    move = SIGN_SHIFT.get(name, 0.0)
+    face, whole = cover(outlines, holes, shift=(move, 0)), cover(outlines, holes, 39, 1.0, corner=(0, 0))
     ys, xs = np.mgrid[:39, :39]
     inside = (whole > 0.6) & (np.ptp(frame[..., :3], axis=2) > (34 if name == "skills_button" else 40))        # the sign's own pixels, none of its grey edge
     ux, uy = units_of_face()
@@ -267,12 +270,12 @@ def sign_layer(local_root: Path, name: str, state: int) -> np.ndarray:
         known = inside & ((xs + ys) % 2 == odd)
         weight = ndi.gaussian_filter(known.astype(float), 0.8) + 1e-3 * ndi.gaussian_filter(known.astype(float), 3) + 1e-9
         plane = [(ndi.gaussian_filter(frame[..., c] * known, 0.8) + 1e-3 * ndi.gaussian_filter(frame[..., c] * known, 3)) / weight for c in range(3)]
-        planes.append(np.dstack([ndi.map_coordinates(p, (uy - 0.5, ux - 0.5), order=1, mode="nearest") for p in plane]))
-    mesh = np.clip(0.5 + MESH * 0.5 * np.cos(np.pi * (ux - 0.5)) * np.cos(np.pi * (uy - 0.5)), 0, 1)[..., None]
+        planes.append(np.dstack([ndi.map_coordinates(p, (uy - 0.5, ux - 0.5 - move), order=1, mode="nearest") for p in plane]))
+    mesh = np.clip(0.5 + MESH * 0.5 * np.cos(np.pi * (ux - 0.5 - move)) * np.cos(np.pi * (uy - 0.5)), 0, 1)[..., None]
     colour = planes[0] * mesh + planes[1] * (1 - mesh)
-    light, dark = cover(outlines, holes, shift=(EDGE, EDGE)), cover(outlines, holes, shift=(-EDGE, -EDGE))
+    light, dark = cover(outlines, holes, shift=(EDGE + move, EDGE)), cover(outlines, holes, shift=(move - EDGE, -EDGE))
     if name == "combat_button":
-        light = light * (ux < 30.1)                   # the shield's straight right side has no light edge
+        light = light * (ux < 30.1 + move)                   # the shield's straight right side has no light edge
     out = flat(EDGE_DARK[:3], ndi.gaussian_filter(dark, 0.9) * EDGE_DARK[3])
     out = over(out, flat(EDGE_LIGHT[:3], ndi.gaussian_filter(light, 0.6) * EDGE_LIGHT[3]))
     return over(out, np.dstack([colour, face]))
@@ -303,9 +306,12 @@ KX = KY = 3.6                                         # master px a unit: so the
 HEADS = ((217, 221.7), (236.8, 241), (256, 260.4), (275.2, 279.7), (295, 299), (315, 319), (334.3, 338.8), (354, 358), (373.3, 377.8), (393, 397), (407, 411), (428, 432), (446, 450), (466, 470), (484.5, 489), (505, 509), (523.4, 528), (544, 548), (562.4, 567), (583, 587))
 PINS = (244, 248, 252, 282, 286.4, 291, 322, 326, 330, 360, 364, 369, 434, 438, 443, 473, 477, 481, 511, 515, 520, 550, 554, 558.5)
 SCREWS = ((211, 215), (588, 592))
-ROW = dict(head=(40.1, 44.2), tube=(41.45, 44.35), pin=(41.1, 46.7), screw=(44.1, 48.1))
+ROW = dict(head=(40.1, 44.2), tube=(41.05, 45.0), pin=(41.1, 46.7), screw=(44.1, 48.1))
 RODS = (7.75, 11.9, 19.55, 31.6)                       # the middles of the four rods between the fifth and the sixth slot
 WIRE = ((386, 23.3), (390, 23.2), (392.5, 23.9), (395.5, 24.5), (398, 23.6), (399.6, 21.9), (401.5, 21.3), (403.2, 20.4), (404.6, 18.7), (406.5, 16.6), (408.3, 15.3), (409.7, 14.4), (410.8, 14.3), (412.2, 15.5), (413.7, 16.9), (415, 17.6), (417, 17.8))
+
+
+TUBE_EDGE = (66, 19, 19)                              # the dark red above and below a tube's stripe
 
 
 class Plane:
@@ -354,17 +360,21 @@ def lamps(plane: Plane, art: np.ndarray, grain: np.ndarray) -> None:
         across = np.interp(plane.x, np.linspace(left + 1, right - 1, len(line)), np.arange(len(line)))
         mean = np.dstack([np.interp(across, np.arange(len(line)), line[:, c]) for c in range(3)])
         v = (plane.y - (y0 + y1) / 2) / ((y1 - y0) / 2)
-        body = np.interp(v, (-1, -0.7, -0.1, 0.5, 1), (0.35, 0.80, 1.05, 0.95, 0.40))[:, None, None]
-        glint = (0.85 * np.exp(-((v + 0.28) / 0.17) ** 2))[:, None, None]
-        ends = np.clip(np.minimum(plane.x - left, right - plane.x) / 1.2, 0, 1)[None, :, None] * 0.45 + 0.55
-        tube = (mean * (1.04, 0.86, 0.82) * body * (1 + 0.04 * grain)[..., None] + mean * (1.15, 1.35, 1.30) * glint) * ends
+        core = np.interp(np.abs(v + 0.02), (0, 0.42, 0.62, 1), (1, 1, 0, 0))[:, None, None]       # a pale stripe between two dark red edges
+        glint = (0.30 * np.exp(-((v + 0.22) / 0.16) ** 2))[:, None, None]
+        round_ = np.interp(v, (-1, -0.75, 0.5, 1), (0.75, 1.1, 1.0, 0.75))[:, None, None]
+        ends = np.clip(np.minimum(plane.x - left, right - plane.x) / 1.2, 0, 1)[None, :, None] * 0.35 + 0.65
+        tube = ((mean * core * (1 + glint) + np.array(TUBE_EDGE) * (1 - core)) * round_ * (1 + 0.04 * grain)[..., None]) * ends
         plane.put(tube, np.clip(inside + 0.5, 0, 1), 0.7)
-    pieces = [(x0, x1, *ROW["head"], 0.75) for x0, x1 in HEADS] + [(x0, x1, *ROW["screw"], 1.0) for x0, x1 in SCREWS]
+    pieces = [(x0, x1, *ROW["head"], 1.15) for x0, x1 in HEADS] + [(x0, x1, *ROW["screw"], 1.7) for x0, x1 in SCREWS]
     for x0, x1, t, b, r in pieces:
         seen = np.zeros(art.shape[:2])
         seen[round(t):round(b), round(x0 + 0.2):round(x1 - 0.1)] = 1
         inside = plane.box(x0, x1, t, b, r)
-        plane.put(steel(plane, plane.aim(art, 0.55, seen) * 1.04, inside, grain), np.clip(inside + 0.5, 0, 1), 0.85)
+        dx, dy = (plane.x - (x0 + x1) / 2)[None] / (x1 - x0) * 2, (plane.y - (t + b) / 2)[:, None] / (b - t) * 2
+        bulge = 1.02 - 0.33 * (dx + dy) + 0.45 * np.exp(-((dx + 0.42) ** 2 + (dy + 0.42) ** 2) / 0.10) - 0.12       # a polished head: light falls off to the lower right, one small glint
+        tone = plane.aim(art, 1.4, seen) * np.clip(bulge, 0.35, 2)[..., None]
+        plane.put(steel(plane, tone, inside, 0.3 * grain, 1.8), np.clip(inside + 0.5, 0, 1), 0.85)
     for x in PINS:
         seen = np.zeros(art.shape[:2])
         seen[41:47, int(x)] = 1
@@ -423,11 +433,12 @@ GAIN = (0.30, 3.2)
 LAMP_SHIFT = (1.51, 0.83)                             # units: where the game still puts the lens against the original's place (SteamwovenKitTable.LampSocketX/Y, #5941); the housing goes with it until the code has the original's place
 LAMP_SOCKET = (64.23, 72.58)                          # master px in the housing's canvas: the same constants
 CANVAS = {"left": ((588, 204), (108, 330)), "right": ((2190, 204), (108, 330)), "dial": ((576, 0), (1566, 180)), "lamp": ((2184, 6), (138, 144))}
-SHADE = {"left": (0.75, (1.3, 1.3), 0.7), "right": (0.75, (1.3, 1.3), 0.7), "dial": (0.80, (0.9, 1.1), 0.7), "lamp": (0.80, (0.9, 1.1), 0.7)}
+SHADE = {"left": (0.75, (1.3, 1.3), 0.7), "right": (0.75, (1.3, 1.3), 0.7), "dial": (0.92, (0.9, 1.3), 0.7), "lamp": (0.80, (0.9, 1.1), 0.7)}
 
 
 DIAL_AT, DIAL_RIBS = (1093.5, 285.5), (76, 160)       # px in the picture: the dial's middle and the reach of its ribs
 DIAL_GAPS = ((-124, -72, 96), (-78, -18, 80), (108, 166, -102))        # degrees: from, to, and how far off lie the clean ribs that go there
+DIAL_CLAMP = ((1097, 1148), 421, 415, 455)            # px: its columns, its top as drawn and as wanted, the row from which it stays
 CRISP = 0.45                                          # how much of the finest detail the small size takes back
 
 
@@ -449,6 +460,10 @@ def whole_dial(picture: np.ndarray) -> np.ndarray:
         share = share * ~clamp[..., None]
         part = out[y0:y0 + r.shape[0], x0:x0 + r.shape[1]]
         part[:] = part * (1 - share) + ribs * share
+    low, high, foot = DIAL_CLAMP[1:]                  # the lower right clamp was drawn a little short: its top goes level with its neighbour's
+    rows = foot - (foot - np.arange(high, foot)) * (foot - low) / (foot - high)
+    columns = slice(*DIAL_CLAMP[0])
+    out[high:foot, columns] = np.dstack([ndi.map_coordinates(picture[:, columns, c], np.meshgrid(rows, np.arange(columns.stop - columns.start), indexing="ij"), order=1) for c in range(3)])
     return out
 
 

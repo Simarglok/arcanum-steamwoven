@@ -165,7 +165,7 @@ RAIL_LEFT = (780, 918, 1056, 1200, 1338, 1464, 1602, 1740, 1884, 2022)
 RAIL_TOP = 132
 # ARC-UI-5889: the unlit tubes stand at the original's own places in `hardware.hud_dial` (strip_details.py), not at the rail units' 6 px grid: left and right end of each, and the middle of their height, master px of the strip
 RAIL_TUBES = ((798, 852), (937, 991), (1076, 1134), (1220, 1274), (1360, 1415), (1480, 1541), (1620, 1678), (1760, 1818), (1901, 1958), (2041, 2099))
-RAIL_MIDDLE = 154
+RAIL_MIDDLE = 155
 UNIT = 3.6                    # master px of an original unit
 # parts that are the same picture as another part (the original's two chain strips differ in 5 of 7800 pixels; ON is unused by any window)
 COPIES = {"gauge.scrllsld_on": "gauge.scrllsld_off"}

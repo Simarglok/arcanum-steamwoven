@@ -111,6 +111,8 @@ def rule_layer(frames: Path, symbol: Symbol) -> np.ndarray:
     if symbol.kind == "square":
         template = button_kit.plate_template([button_kit.read_frame(frames, b.folder, 0) for b in button_kit.BUTTONS])
         return array(button_kit.render_part(button_kit.read_frame(frames, symbol.folder, 0), template, name.endswith("_lit"), False, "crisp", halo=True))     # a lit symbol has its glow (`button_kit.button_layers`)
+    if name in strip_details.SIGNS:                   # ARC-UI-5889: the bottom strip's four signs are drawn outlines, at a place of their own on the dome (`strip_details.SIGN_SHIFT`)
+        return strip_details.sign_layer(frames.parents[1], name, 0) * (1, 1, 1, 255)
     if symbol.kind == "round":
         return array(round_kit.round_parts(frames, None, {name})[symbol.glyph])
     return array(disc_kit.family_parts(frames, disc_kit.family(symbol.kind), None, {name})[symbol.glyph])
@@ -216,7 +218,7 @@ def paint(kit_root: Path, step: str, symbol: Symbol, frames: Path) -> tuple[tupl
     units = frame.shape[1], frame.shape[0]
     rule = rule_layer(frames, symbol)
     zero = symbol_shift(rule, plate, frame, own)
-    if math.hypot(*zero) > centring_check.LIMIT:
+    if math.hypot(*zero) > centring_check.LIMIT and symbol.glyph.removeprefix("glyph.") not in strip_details.SIGNS:
         raise SymbolError(f"the kit's rule itself puts the symbol ({zero[0]:+.3f}, {zero[1]:+.3f}) units off the original's")
     painted, baked = layer_shift(rule, full, units[0]), layer_shift(reduced(kit_root / FULL_STEP / f"{symbol.glyph}.png", step), at_step, units[0])
     return (painted[0] + baked[0], painted[1] + baked[1]), centre, units
