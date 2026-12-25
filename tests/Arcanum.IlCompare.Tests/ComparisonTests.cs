@@ -250,7 +250,7 @@ public sealed class ComparisonTests
         Assert.AreEqual("only in base: Game.World/Nested (type)", Fixture.Compare(Fixture.Files, files).Differences.Single());
     }
 
-    [TestMethod]
+    [TestMethod, DoNotParallelize]
     public void The_program_says_pass_fail_or_not_compared()
     {
         var root = Directory.CreateTempSubdirectory("arc-il-compare-").FullName;

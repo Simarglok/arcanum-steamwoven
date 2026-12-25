@@ -1725,7 +1725,7 @@ wrapper runs).
 two folders needs no shim or list), one process per module, four at a time (`--jobs N`; module names after the options run only
 those, `test_run_queue` or `tools.local_dev.test_run_queue`). The numpy, scipy and Pillow tests (`VENV_MODULES` in the runner)
 run in the private venv of `tools/steamwoven_ui/schematic.py`, made from its lock on first use (needs the network then; a failed
-install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot` and
+install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot`, `tools/code_questions`, `tools/load_scenario` and
 `tools/terrain-viewer/Godot/tools/test_hostfxr_validate.py`: the numpy/Pillow ones in the schematic venv, `test_hd_font` through
 `hd_font.py self-test` (its locked venv, in the main checkout's `local/hd-font/venvs/<lock hash>`) and `test_font_pilot` in its own locked venv in the main checkout's `local/font-pilot/venvs/<lock hash>`
 (`ARCANUM_FONT_PILOT_VENV`; ARC-DEV-4808: no worktree keeps a venv of its own, and the schematic venv shares the lock helper `tools/steamwoven_ui/venv_guard.py`). A venv is immutable once complete (a changed lock is another folder) and is installed from one read of the lock into a private staging folder under a lock file `<venv>.lock`, then renamed into place (`tools/steamwoven_ui/venv_guard.py`, shared by the schematic, `hd_font` and `font_pilot` venvs): concurrent runs never remove a venv in use, an interrupted install leaves only an ignored staging folder, and an existing destination that is no complete venv for the lock (a stale `ARCANUM_*_VENV` override, a relative one anchored to the repository) is refused, never replaced. An override pointed by hand at another hash's default folder is not a supported setup (about 15 s the first time, in parallel with the other modules).
@@ -2607,7 +2607,7 @@ win x86_64: configure --prefix=/usr/local --disable-everything --disable-autodet
 ## Compiled code of two commits (ARC-DEV-5899)
 
 `./arcanum il-compare` builds a branch and its merge base and compares every method body, the proof of a change that only moves
-code: [what it tolerates and cannot see](il-compare.md).
+code, also into another class (`--move-map`); it pins the client's order of calls, its resets and its event subscriptions: [what it tolerates and cannot see](il-compare.md).
 
 ## Function oracle
 

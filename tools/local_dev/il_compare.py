@@ -2,10 +2,12 @@
 
     ./arcanum il-compare                            HEAD with its merge base with origin/main
     ./arcanum il-compare --base REF --head REF      two commits; the same one twice checks the comparison itself
+    ./arcanum il-compare --move-map FILE            members that moved to another class are compared with their origin
 
 Both commits are taken from git (never from the working tree) into a temporary folder and built in one run of the launch queue, with one
 SDK, one configuration and one path map, so that their folders leave no trace. The comparison is tools/il-compare. A Godot script that
-moved (a rename git sees between the two commits) must carry the new res:// path. The rules: docs/workflow/il-compare.md.
+moved (a rename git sees between the two commits) must carry the new res:// path. It also pins the client's order of calls (ORDER), what
+its resets write (RESETS) and every event subscription. The rules: docs/workflow/il-compare.md.
 """
 from __future__ import annotations
 
@@ -26,6 +28,10 @@ PROJECT = f"{VIEWER}/Arcanum.TerrainViewer.Tools.csproj"
 SCRIPT_FOLDERS = ("src/Arcanum.Godot/", f"{VIEWER}/")  # res:// of each Godot project
 REQUIRED = ("Arcanum.Session", "Arcanum.World", "Arcanum.Presentation", "Arcanum.TerrainViewer", "Arcanum.TerrainViewer.Core", "Arcanum.TerrainViewer.Tools")
 CONFIGURATIONS = ("Debug", "ExportRelease")
+# The methods of the client whose steps keep their order, and of them those that must go on to reset the same fields.
+CLIENT = "Arcanum.TerrainViewer.TerrainViewerApp"
+RESETS = tuple(f"{CLIENT}.{name}" for name in ("ClearReadyMetrics", "StopAreaTransitions", "ReplaceAreaSession", "_ExitTree"))
+ORDER = (*(f"{CLIENT}.{name}" for name in ("ProcessViewerFrame", "AdvanceWorldGrid", "_Ready")), *RESETS)
 SHOWN_LINES = 60
 PASS, DIFFERENT, NOT_COMPARED = 0, 1, 2
 # $0 dotnet, $1 the checkout with the comparison, $2 the work folder, then the comparison's arguments. The report also goes to the run's log.
@@ -41,6 +47,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--head", metavar="REF", default="HEAD", help="the commit after it (default HEAD; uncommitted changes are never compared)")
     parser.add_argument("--configuration", choices=CONFIGURATIONS, default=CONFIGURATIONS[0],
                         help="Debug (default) keeps every assertion; ExportRelease is the optimized code the player gets")
+    parser.add_argument("--move-map", type=Path, metavar="FILE", help="what moved to another class: type|member|same<tab>OLD<tab>NEW per line")
     parser.add_argument("--script-map", type=Path, metavar="FILE", help="more moved Godot scripts than git sees as renames: OLD<tab>NEW res:// path per line")
 
 
@@ -83,6 +90,8 @@ def compare(args: argparse.Namespace, root: Path = ROOT, runner: Callable[..., i
     scripts = moved_scripts(root, base, head)
     if args.script_map:
         scripts.update(line.split("\t", 1) for line in args.script_map.read_text(encoding="utf-8").splitlines() if line)
+    if args.move_map and not args.move_map.is_file():
+        raise ValueError(f"no move map {args.move_map}")
     say(f"il-compare base {base[:10]} head {head[:10]} {args.configuration}, {len(scripts)} moved Godot scripts")
     work = Path(tempfile.mkdtemp(prefix="arcanum-il-compare-")).resolve()
     logs: list[Path] = []
@@ -93,7 +102,8 @@ def compare(args: argparse.Namespace, root: Path = ROOT, runner: Callable[..., i
         (work / "scripts.tsv").write_text("".join(f"{old}\t{new}\n" for old, new in sorted(scripts.items())), encoding="utf-8")
         built = [str(work / side / VIEWER / ".godot" / "mono" / "temp" / "bin" / args.configuration) for side in ("base", "head")]
         dotnet = os.environ.get("DOTNET") or str(sdk.folder(version=versions[head]) / "dotnet")
-        code = runner("dotnet", ["/bin/sh", "-c", SCRIPT, dotnet, str(root), str(work), *built, "--script-map", str(work / "scripts.tsv"), "--require", ",".join(REQUIRED)],
+        code = runner("dotnet", ["/bin/sh", "-c", SCRIPT, dotnet, str(root), str(work), *built, "--script-map", str(work / "scripts.tsv"), "--require", ",".join(REQUIRED),
+                                 "--order", ",".join(ORDER), "--resets", ",".join(RESETS), *(["--move-map", str(args.move_map.resolve())] if args.move_map else [])],
                       label="il-compare", quiet=True, log_sink=logs.append)
         report = work / "report.txt"
         lines = report.read_text(encoding="utf-8").splitlines() if report.is_file() else []
@@ -104,7 +114,7 @@ def compare(args: argparse.Namespace, root: Path = ROOT, runner: Callable[..., i
     if (code, verdict[:15]) not in ((PASS, "il-compare PASS"), (DIFFERENT, "il-compare FAIL")):
         say(f"il-compare NOT COMPARED: a build or the comparison did not finish (exit {code}){where}")
         return code if code > DIFFERENT else NOT_COMPARED
-    shown = [line for line in lines[:-1] if not line.startswith("same ") and (code == DIFFERENT) != line.startswith("  tolerated")]
+    shown = [line for line in lines[:-1] if not line.startswith("same ") and (args.move_map or line.startswith("  pins: ") or (code == DIFFERENT) != line.startswith("  tolerated"))]
     for line in shown[:SHOWN_LINES]:
         say(line)
     if len(shown) > SHOWN_LINES:

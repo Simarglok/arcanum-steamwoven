@@ -79,7 +79,9 @@ class SourceScanTests(unittest.TestCase):
         # check and the Steamwoven bake lock's (os.kill with signal 0 signals nothing), the queue's lock holder, a single process it started itself, and the Codex batch runner's
         # time-out (ARC-DEV-3001), which kills the group of the `codex exec` child it started with start_new_session, and the daily's
         # step stop (ARC-DEV-2243, also main-smoke), which signals the group of the step it started with start_new_session, and a two-step
-        # smoke's stop (ARC-DEV-5512), which passes the signal to the worker it started, by its Popen handle (test below).
+        # smoke's stop (ARC-DEV-5512), which passes the signal to the worker it started, by its Popen handle (test below),
+        # and the load scenario's time-out (ARC-DEV-5905), which kills the one game process it started, by its Popen handle (test below). That game stays in
+        # the queue's group, so that a stop of the queue's run still reaches it.
         allowed = {
             "tools/local_dev/run_queue.py": {"os.killpg(pid, number)", "os.kill(pid, 0)", "holder.kill()"},
             "tools/terrain-viewer/Godot/tools/world_validate.py": {"os.killpg(child.pid, signal.SIGTERM)", "os.killpg(child.pid, signal.SIGKILL)"},
@@ -88,6 +90,7 @@ class SourceScanTests(unittest.TestCase):
             "tools/steamwoven_ui/codex_batch.py": {"os.killpg(process.pid, signal.SIGKILL)"},
             "tools/local_dev/daily.py": {"os.killpg(child.pid, number)"},
             "tools/local_dev/smoke_pair.py": {"child.send_signal(number)"},
+            "tools/load_scenario/scenario.py": {"game.kill()"},
         }
         seen: dict[str, set[str]] = {}
         for path in sources():
@@ -113,6 +116,12 @@ class SourceScanTests(unittest.TestCase):
                 and ast.unparse(node.targets[0]).startswith("self._children[")]
         self.assertEqual(["child"], kept)  # the table a stop goes through holds only that worker
         self.assertEqual(1, sum(ast.unparse(node.func).endswith(".send_signal") for node in calls))
+
+    def test_the_load_scenario_kills_only_the_game_it_started(self) -> None:  # ARC-DEV-5905
+        tree = ast.parse((REPO / "tools/load_scenario/scenario.py").read_text(encoding="utf-8"))
+        given = [ast.unparse(node.value) for node in ast.walk(tree) if isinstance(node, ast.Assign) and ast.unparse(node.targets[0]) == "game"]
+        self.assertEqual(1, len(given))
+        self.assertTrue(given[0].startswith("subprocess.Popen([str(app), "), given[0])
 
     def test_every_command_the_queue_signals_leads_its_own_session(self) -> None:
         # The gamepad export gates signal their command's group through the queue's helper (ARC-DEV-4051).
