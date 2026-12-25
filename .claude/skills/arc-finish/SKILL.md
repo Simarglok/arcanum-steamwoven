@@ -30,7 +30,11 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    for docs-only, "docs-only, no checks run except docs_check". A slice of a
    [stack](../../../docs/workflow/tasks.md#stacked-prs) opens against the lower
    branch (`gh pr create --base <lower-branch>`) and says `Stacked on #P`.
-6. **Update**: merge a fresh `origin/main`, check the diff lists only your files,
+6. **Update**: for code first take the
+   [merge turn](../../../docs/workflow/tasks.md#merge-turn): `./arcanum merge-turn
+   take` blocks until it is this checkout's (run it in the background; start no full
+   run while it waits). A check that fails, or an update that needs a new review:
+   `./arcanum merge-turn return`, fix, take it again. Then merge a fresh `origin/main`, check the diff lists only your files,
    rerun what the update touches and push; for code `./arcanum smoke verify-pr`
    must print `SMOKE verify-pr PASS`; when the diff touches `src/Arcanum.World`,
    `src/Arcanum.Session` or `tools/terrain-viewer`, run `./arcanum smoke
@@ -48,7 +52,8 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    `gh pr merge <url> --merge --match-head-commit <sha>`, where `<sha>` is the
    pushed head whose task diff was reviewed (after a clean update, the update's
    merge commit). Read back the
-   merged state and the closed issue; list issues it unblocks.
+   merged state, give the turn back at once (`./arcanum merge-turn return`), then
+   check the closed issue; list issues it unblocks.
 8. **Close**: image archive statuses for the task, new issues for found needs,
    handoff of at most 40 lines, then the report: Implemented, Not implemented,
    Remaining work, every planned item with its status, checks, uncertainties.

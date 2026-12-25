@@ -508,7 +508,8 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
   `--env`, `--no-config-check`, `smoke map NAME`) never counts, since it is not the stage on its own configuration. A battery step (`full`,
   `complete`) asked for `map` and `resources`, so it counts for those two. A step of the journal without `tree` (older lines) does not count. A path no `TRIGGERS` row names selects `complete` (fail closed) and
   is named in the output of both `pr --auto` and `verify-pr`. Exit 0 prints `SMOKE verify-pr PASS`; exit 1 lists the missing or stale units
-  (first twelve) and what to run; exit 2 is a git or stage-list error. Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
+  (first twelve) and what to run; exit 2 is a git or stage-list error. For a diff that is not docs-only it also names the
+  holder of the [merge turn](tasks.md#merge-turn) and exits 1 while another checkout holds it (ARC-DEV-5841). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
 
 #### Viewer tests gate (ARC-DEV-4303)
 
@@ -1765,6 +1766,29 @@ instead of sleeping) or the PR says why it is slow. The daily build runs its own
 unqueued step of its own there, so the report names it). `tools/docs_check.py` fails (`root-checks`, ARC-DEV-3821) when that
 copy and the block in AGENTS.md or the one under [root solution synthetic checks](#root-solution-synthetic-checks) differ,
 so a docs-only PR cannot change a block alone; `tools.local_dev.test_daily` holds the same comparison for code changes.
+
+## Tests on GitHub, pilot (ARC-DEV-5845)
+
+**These results count for no merge.** The checks on the Mac stay as they are until the owner decides after the comparison
+(owner decision 2026-12-25). `.github/workflows/tests.yml` runs on GitHub's own `ubuntu-latest` for every push to `main` and to a task branch
+(`ARC-*`, `arc-*`), in three parallel jobs: the restore, build and `TestCategory!=RealData` tests of the root solution; the tool code's tests
+(`tests/Arcanum.TerrainViewer.Tests`, the third project of the [viewer tests gate](#viewer-tests-gate-arc-dev-4303)); `tools/docs_check.py`.
+A newer push to a branch cancels its older run; a run on `main` is never cancelled. No cache is used, so a build never passes on
+packages an earlier run left. The `.trx` files stay 7 days as artifacts.
+
+```sh
+python3 -B tools/local_dev/github_compare.py 10    # the last 10 tested commits: GitHub beside the Mac
+```
+
+The script prints both results, the run and waiting times and every project whose passed, skipped or failed numbers differ. A Mac run belongs to the git tree
+its checkout had at its start, so a merge commit finds the run of the same files on its branch; uncommitted edits at a root run's start are not seen. The queue keeps
+only about 200 logs, so run it a few times a day during the comparison: each call copies what it finds into `github-tests.jsonl` in the queue folder.
+
+Expected differences on Linux (same tests, no original data): the three `FfmpegMovieSourceTests` skip (no ffmpeg on the runner), and
+`ContentStackTests.Discover_refuses_names_that_differ_only_in_case` runs there and is skipped on the Mac, whose file system ignores case.
+
+The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger, `contents: read`, no secret, GitHub's own runners and
+actions pinned to a commit hash; `tools.local_dev.test_github_compare` fails for a workflow file that breaks one of these. Never print the environment in a step.
 
 ## Godot script ids (ARC-DEV-3837)
 
