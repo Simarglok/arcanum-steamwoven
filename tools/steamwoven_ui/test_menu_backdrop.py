@@ -51,6 +51,17 @@ class PlaceTests(unittest.TestCase):
 
 
 class WoodTests(unittest.TestCase):
+    def test_the_wood_takes_the_colours_of_the_originals_dark_and_light_grain(self):
+        clean, found = wood(), np.zeros((400, 800), bool)
+        plane = mb.plank.resized(clean * (0.95, 0.9, 0.8) + (1, 0, 2), mb.ZONE)
+        light = np.ones((*plane.shape[:2], 1))
+        light[720:] = 0.5
+        clean[200:] *= 0.5
+        done = mb.plank.at_original_size(mb.mended(mb.tinted(plane, light, clean, found) * light, clean, found))
+        for where in mb.quarters(clean, found):
+            miss = mb.cells(done)[where].mean(0) - mb.cells(clean)[where].mean(0)
+            self.assertLess(abs(miss).max(), 0.5, miss)
+
     def test_a_gap_between_two_strokes_is_closed_and_a_whole_place_is_a_fitting(self):
         bare = wood()
         clean = bare.copy()

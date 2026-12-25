@@ -14,7 +14,7 @@ The original is the measure: every fitting (brass frames, black fields, knot ban
   light the art leaves on the plank (`shade_of`). So nothing of the wood is enlarged art, and each shadow has the original's place, shape and depth.
 - `hardware.saveshotcover` (art 748) is a cut of the same picture as `backdrop.saveloadbackground`; the oval is open.
 - The rings of the sockets are parts of their own (`RINGS`; owner decision 2026-12-11: no ring in a background), round by construction: the original's ring, turned about its fitted middle. `--shown`
-  writes the backgrounds once more with the rings at their places, for a look at the window as it will be when the viewer draws the rings; those files are never masters.
+  writes the backgrounds once more with the rings (and the kit's lens ring over a black lens) at their places, for a look at the window as it will be when the viewer draws the rings; those files are never masters.
 
 No original or derived pixel is in git. Same inputs give the same bytes.
 """
@@ -90,6 +90,7 @@ STRAIGHTS[765] = STRAIGHTS[766]
 # The curled corners of the frames: between their two thin strokes the picture is the enlarged one, or the plank would cut a stroke.
 SCROLLS = {766: ((306, 6, 352, 62), (742, 6, 790, 62), (306, 100, 352, 200), (742, 100, 790, 200), (306, 345, 352, 392), (742, 345, 790, 392)), 322: ((424, 2, 480, 70), (662, 2, 716, 70), (424, 335, 480, 396), (662, 335, 716, 396))}
 SCROLLS[765] = SCROLLS[766]
+CELL, JOIN = 6, 24                                 # units: the cell in which the wood's colour is measured, and the rows beside each strip left out
 SCROLL_GAP = 7                                    # units: the widest gap closed there
 WHOLE = {333: ((469, 38, 486, 368),), 322: ((197, 263, 326, 322),)}      # no plank in a shadow, whatever the colour says: the slate of the slider's track, the black field
 FLOW_WIDE, FLOW_STEPS, FLOW_EDGE = 6.0, 14, 40.0  # px: how wide the direction of a line is measured; steps of 2 px to each side along it; the slope (Sobel, luma) from which a place is a line
@@ -347,6 +348,40 @@ def mended(ground: np.ndarray, clean: np.ndarray, found: np.ndarray) -> np.ndarr
     return ground + np.dstack([ndi.gaussian_filter(miss[..., c], plank.SMOOTH) for c in range(3)])
 
 
+def cells(image: np.ndarray) -> np.ndarray:
+    """Means over cells of `CELL` units: the wood's tones without its grain."""
+    rows, columns = image.shape[0] // CELL, image.shape[1] // CELL
+    return image[:rows * CELL, :columns * CELL].reshape(rows, CELL, columns, CELL, -1).mean((1, 3))
+
+
+def bare_cells(found: np.ndarray) -> np.ndarray:
+    """The cells that show wood only, clear of the fittings and of the joins with the strips."""
+    wood = ~ndi.binary_dilation(found, np.ones((3, 3)))
+    wood[:JOIN], wood[-JOIN:] = False, False
+    return cells(wood[..., None].astype(float))[..., 0] == 1
+
+
+def quarters(clean: np.ndarray, found: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The darkest and the lightest quarter of the original's bare wood, as cells."""
+    where, tone = bare_cells(found), cells(clean) @ LUMA
+    low, high = np.percentile(tone[where], (25, 75))
+    return where & (tone <= low), where & (tone >= high)
+
+
+def tinted(wood: np.ndarray, light: np.ndarray, clean: np.ndarray, found: np.ndarray, rounds: int = 3) -> np.ndarray:
+    """The plank with a gain and an offset a colour, so that its dark and its light grain have the original's colours in this window; a shadow scales both, so it stays as deep."""
+    dark, bright = quarters(clean, found)
+    goal, shade = cells(clean), cells(plank.at_original_size(light))[..., 0]
+    for _ in range(rounds):
+        now = cells(plank.at_original_size(np.clip(mended(wood * light, clean, found), 0, 255)))
+        both = np.zeros((2, 3))
+        for c in range(3):
+            system = [[now[q][:, c].mean(), shade[q].mean()] for q in (dark, bright)]
+            both[:, c] = np.linalg.solve(system, [goal[q][:, c].mean() for q in (dark, bright)])
+        wood = wood * both[0] + both[1]
+    return wood
+
+
 def window(number: int, clean: np.ndarray, bare: np.ndarray, wood: np.ndarray, art: np.ndarray) -> np.ndarray:
     """One background on the master's grid: the plank in the original's shadows, the fittings over it."""
     found = fittings_of(number, clean, bare)
@@ -361,7 +396,7 @@ def window(number: int, clean: np.ndarray, bare: np.ndarray, wood: np.ndarray, a
     for x, y, radius in RIVETS.get(number, ()):
         dome(picture, clean, x, y, radius)
     trimmed(picture, cover, clean, TRIMS.get(number, ()))
-    return np.clip(mended(wood * light, clean, found) * (1 - cover[..., None]) + picture * cover[..., None], 0, 255)
+    return np.clip(mended(tinted(wood, light, clean, found) * light, clean, found) * (1 - cover[..., None]) + picture * cover[..., None], 0, 255)
 
 
 def strips(local_root: Path) -> np.ndarray:
@@ -472,7 +507,9 @@ def build(local_root: Path, out: Path, shown: Path | None) -> dict:
                 if ring.art == number and ring.part in rings:
                     plane = laid(plane, rings[ring.part], ring.x, ring.y)
             lens = local_root / "masters" / f"{LENS_RING[0]}.png"
-            if number == 745 and lens.is_file():
+            if number == 745:
+                if not lens.is_file():
+                    raise MenuError(f"the lens ring for the shown picture is missing: {lens.name}")
                 rows, columns = np.mgrid[:plane.shape[0], :plane.shape[1]]
                 plane = np.where((np.hypot((columns + .5) / K - LENS_RING[1], (rows + .5) / K - LENS_RING[2]) < 46)[..., None], 0, plane)       # the black of the lens reaches under its ring
                 plane = laid(plane, np.asarray(Image.open(lens).convert("RGBA"), float), *LENS_RING[1:])
