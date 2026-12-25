@@ -40,7 +40,7 @@ public sealed class AreaKnownObjects(AreaInventoryHost inventory, GameSessionOwn
     private readonly AreaInventoryHost _inventory = inventory ?? throw new ArgumentNullException(nameof(inventory));
     private readonly GameSessionOwner _session = session ?? throw new ArgumentNullException(nameof(session));
 
-    public AreaObjectRecord? Critter(string entity) => _inventory.KnownRow(entity) is { Type: CombatFieldReader.PcType or CombatFieldReader.NpcType } row ? row : null;
+    public AreaObjectRecord? Critter(string entity) => _inventory.KnownOrPartyRow(entity) is { Type: CombatFieldReader.PcType or CombatFieldReader.NpcType } row ? row : null;
 
     public AreaObjectRecord? Item(string entity) => _inventory.KnownRow(entity) is { Type: >= FirstItemType and <= LastItemType } row ? row : null;
 

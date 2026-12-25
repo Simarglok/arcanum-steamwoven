@@ -56,10 +56,18 @@ class EntityLookupCensusTests(unittest.TestCase):
             "scene-npc": "        return host.Scene.Npcs.FirstOrDefault(one => one.Entity == npc);",
             "snapshot-by-entity": "        return _snapshot.Objects.FirstOrDefault(one => State.EntityId(one) == npc);",
             "actor-seed": "        return _inventory.Seeds.TryGetValue(_actor.Map, out var seed);",
+            "record-of-map": "        return session.QueryMapChange(new(shownMap), AreaCompanionPlacement.MapKey(npc)) is not null;",
             "actor-record": "        return _maps.Get(_actor.Map, Key(npc)) == 1;",
         }
         self.assertEqual({name for name, _ in census.LOOKUPS}, set(lines))
         for kind, line in lines.items():
+            text = "    private object Reader(string npc)\n    {\n" + line + "\n    }\n"
+            self.assertEqual({("Reader", kind): 1}, dict(census.scan_text(text)), line)
+
+    def test_the_forms_a_review_found_missing_are_found(self):
+        for kind, line in (("seed-holder", "        return _session.QueryMapInventory(_session.QueryActor().Map)?.Holders.Any();"),
+                           ("combat-by-map", "        return Combat.Fields(area.Snapshot.RuntimeMap, npc);"),
+                           ("combat-by-map", "        return combat.Build(session.QueryActor().Map.RuntimeMap, npc);")):
             text = "    private object Reader(string npc)\n    {\n" + line + "\n    }\n"
             self.assertEqual({("Reader", kind): 1}, dict(census.scan_text(text)), line)
 

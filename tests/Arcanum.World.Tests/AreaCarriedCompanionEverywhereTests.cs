@@ -62,6 +62,11 @@ public sealed class AreaCarriedCompanionEverywhereTests
             // The attachee of an item script carries the shown map's number, whatever map lists the item.
             var scripts = new AreaItemScriptHost(Session, [Contents], null) { CarriedRows = entity => Inventory.CarriedItemRow(Session, entity) };
             yield return $"{when}: identified {scripts.IsIdentified(new(Shown, Torch))}";
+            // A script that names the companion, alive or dead: its record, its list, its combat values and what it wears.
+            var uses = new AreaUseScriptHost(Session, Shown, Contents.RuntimeMap == Home.RuntimeMap ? [NpcRow] : [], [Contents], null) { Known = () => known };
+            var self = new Arcanum.Scripting.Scr.ScrObjectRef(Shown, Companion);
+            yield return $"{when}: script knows {uses.KnowsObject(self)} type {uses.ObjectType(self)} holds {uses.HoldsItemNamed(self, 6000)}";
+            yield return $"{when}: script build {WorldAssembly.ScriptNpcBuild(Combat, Session, Shown, Companion, false).Combat is not null} worn {WorldAssembly.ScriptNpcWorn(Combat, Session, Shown, Companion, false)?.Count}";
             yield return $"{when}: look {string.Join(" ", AreaBodyStyleChanges.Of(Session, known, entity => Combat.Fields(entity)?.Object.Flags, false).Select(one => $"{one.Key == NpcRow.Key} {one.Value}"))}";
             yield return $"{when}: deaths {string.Join(" ", Session.QueryCritterDeaths().Where(one => known.StandsHere(one.Entity)).Select(one => one.Entity))}";
             yield return $"{when}: holds {string.Join(" ", Inventory.View(Session, null, Shown, Companion).Loot.Select(line => line.Text))}";
@@ -142,6 +147,12 @@ public sealed class AreaCarriedCompanionEverywhereTests
         Assert.AreEqual($"joined: row 28359 item 15199 pressed {Companion} here True gone False", Line("joined: row"));
         Assert.AreEqual($"joined: order target {SessionCombatant.Critter(Companion)}", Line("joined: order"));
         Assert.AreEqual("joined: identified True", Line("joined: identified"));
+        foreach (var when in new[] { "joined", "dead, loaded" })
+        {
+            Assert.AreEqual($"{when}: script knows True type 16 holds True", Line($"{when}: script knows"));
+            StringAssert.StartsWith(Line($"{when}: script build"), $"{when}: script build True");
+        }
+        Assert.AreEqual("looted: script knows True type 16 holds False", Line("looted: script knows"));
         Assert.AreEqual("joined: look ", Line("joined: look"));
         StringAssert.Contains(Line("translucent: look"), "True ");
         Assert.AreEqual("joined: deaths ", Line("joined: deaths"));
@@ -165,6 +176,38 @@ public sealed class AreaCarriedCompanionEverywhereTests
         Assert.AreEqual((Stood, 7, -3), new Stand(session, Visited.RuntimeMap).Known.Place(Companion));
         Assert.IsNull(new Stand(session, Home.RuntimeMap).Known.Place(Companion), "the home map asks its own row and movers");
         Assert.IsNull(new Stand(session, 3).Known.Place(Companion));
+    }
+
+    // Review of ARC-WORLD-5877: the map a companion comes from is remembered as another window, which does not list it; its own window is kept beside it.
+    private sealed class TwoWindows(bool own) : IMapRecordSource
+    {
+        internal static AreaInventoryMap Other() => new(Home.RuntimeMap, new([], []) { Window = true }, new Dictionary<string, AreaObjectRecord>());
+        public MapRecordsLoad Load(int runtimeMap, CancellationToken token) => new(Other(), string.Empty);
+        public MapRecordsLoad LoadAround(int runtimeMap, string entity, CancellationToken token) => own ? new(HomeMap(), string.Empty) : new(null, "not read");
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void A_companion_of_another_window_of_its_home_map_is_found_by_its_key(bool windowRead)
+    {
+        using var session = ConversationSessionFixture.CreateWithHero(Home.RuntimeMap);
+        Done(session.ForceJoinParty(session.Version, Companion).Disposition);
+        var before = new AreaInventoryHost([TwoWindows.Other()], records: new TwoWindows(true));
+        Assert.AreEqual(GameSessionFailure.None, before.Attach(session));
+        before.AttachCompanionHome(session, Companion, Home.RuntimeMap);
+        Done(session.PlaceActor(session.Version, session.QueryActor() with { Map = Visited }).Disposition);
+        Done(session.ApplyChanges(session.Version, null,
+            [.. AreaCompanionPlacement.Edits(Companion, Home, new(10, 20), Visited, Stood, NeighborDirection.XPlus), new(Home, AreaCompanionPlacement.MapKey(Companion), Visited.RuntimeMap)]).Disposition);
+        // A window the resolver no longer keeps is not read here; the group's record answers then.
+        var inventory = new AreaInventoryHost([new AreaInventoryMap(Visited.RuntimeMap, new([], []), new Dictionary<string, AreaObjectRecord>())], records: new TwoWindows(windowRead))
+            { PartyRows = () => windowRead ? [] : [new(Companion, NpcRow, Home.RuntimeMap)] };
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        inventory.AttachCompanionHome(session, Companion, Home.RuntimeMap);
+        var known = inventory.Known(session, Visited.RuntimeMap);
+        Assert.IsNotNull(known.Critter(Companion));
+        Assert.AreEqual(Companion, known.CritterOf(NpcRow.Key));
+        Assert.AreEqual(SessionCombatant.Critter(Companion), AreaCompanionOrders.Target(new(inventory, session: () => session), session, Visited.RuntimeMap, NpcRow.Key));
     }
 
     [TestMethod]

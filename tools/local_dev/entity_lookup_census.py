@@ -31,17 +31,19 @@ OWNERS = ("src/Arcanum.World/RecordResolver.cs", "src/Arcanum.World/AreaInventor
           "src/Arcanum.World/AreaInventoryMap.cs", "src/Arcanum.World/AreaCombat.cs",
           "src/Arcanum.World/AreaKnownObjects.cs")
 
-_SHOWN = r"(?:app\.)?(?:CurrentAreaMap|_shownMap|MapNumber|live\.Map|_scene\.RuntimeMap|shownMap)"
+_SHOWN = r"(?:app\.)?(?:CurrentAreaMap|_shownMap|MapNumber|live\.Map|_scene\.RuntimeMap|shownMap|(?:area\.)?[sS]napshot\.RuntimeMap|(?:_?session\.)?QueryActor\(\)\.Map\.RuntimeMap)"
 LOOKUPS = (
     ("row", re.compile(r"\.TryGetRow\(|\b[mM]ap\.Row\(|[iI]nventory(?:Map)?\.Row\(")),
     ("entity-of-key", re.compile(r"\.TryGetEntity\(|[cC]ombat\??\.Entity\(")),
-    ("seed-holder", re.compile(r"\.Seed\.Holders\b|\.QueryMapHolder\(|(?<![\w.])QueryMapHolder\((?!SessionMapId )|QueryMapInventory\([^)]*\)+\??!?\.Holders")),
+    ("seed-holder", re.compile(r"\.Seed\.Holders\b|\.QueryMapHolder\(|(?<![\w.])QueryMapHolder\((?!SessionMapId )|QueryMapInventory\(.*\)\??!?\.Holders")),
     ("combat-by-map", re.compile(
         r"[cC]ombat(?:Host)?!?\??\.(?:Build|Fields|Facts|Critter|HasObject|RowKey|Worn|WornItems|WornArmor|WornArmorEntity|"
         r"Target|NpcItems|NpcItemFields|NpcItemSpells|NpcHolder|HeldItemFields)\((?:\w+, )?(?:" + _SHOWN + r"|map\.RuntimeMap|runtimeMap|map(?!\w|\.))")),
     ("scene-npc", re.compile(r"[sS]cene\.Npcs\.(?:FirstOrDefault|Any|SingleOrDefault)\(")),
     ("snapshot-by-entity", re.compile(r"[sS]napshot\.Objects\.(?:First|FirstOrDefault|Single|SingleOrDefault)\([^;]*EntityId\(")),
     ("actor-seed", re.compile(r"Seeds(?:\.TryGetValue\(|\[)(?:_actor\.Map|map|runMap|home)\b")),
+    # Any record of an entity asked under a named map: right only when the map is the home or the caller compares it with one.
+    ("record-of-map", re.compile(r"QueryMapChange\([^;]*?(?:ForEntity\(|MapKey\(|HomeKey\(|Placement\.Key\(|SessionNpcName\.Key\(|(?<![\w.])Key\()")),
     ("actor-record", re.compile(r"_maps\.Get\((?:new SessionMapId\(_actor|_actor\.Map)")),
 )
 _MEMBER = re.compile(

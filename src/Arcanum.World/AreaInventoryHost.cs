@@ -697,15 +697,22 @@ public sealed class AreaInventoryHost
     /// <summary>ARC-WORLD-5877: the lookup of critters and items by identity for the shown map <paramref name="shownMap"/> (<see cref="IAreaKnownObjects"/>), what a reader asks instead of one map's rows.</summary>
     public IAreaKnownObjects Known(GameSessionOwner session, int shownMap) => new AreaKnownObjects(this, session, shownMap);
 
-    /// <summary>ARC-WORLD-5877: the entity drawn under <paramref name="key"/> among everything this host knows: the held maps, the created critters, the added NPCs of another window or map, the maps the resolver read; null when none lists it.</summary>
+    /// <summary>ARC-WORLD-5877: the entity drawn under <paramref name="key"/> among everything this host knows: the held maps, the created critters, the added NPCs of another window or map, the maps and windows the resolver read, the party (<see cref="PartyRows"/>); null when none lists it.</summary>
     internal string? EntityOf(AreaObjectKey key)
     {
         foreach (var map in _maps.Values) if (map.TryGetEntity(key, out var own)) return own;
         if (key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source)
             return _resolver.CreatedMap("oid:" + key.ObjectIdSha256) is { } created && created.TryGetEntity(key, out var made) ? made : null;
         foreach (var (entity, row) in _added) if (row.Key == key) return entity;
-        return _resolver.Held(key.RuntimeMap)?.TryGetEntity(key, out var read) == true ? read : null;
+        if (_resolver.Held(key.RuntimeMap)?.TryGetEntity(key, out var read) == true) return read;
+        return _resolver.WindowEntity(key) ?? PartyRows?.Invoke().FirstOrDefault(companion => companion.Row.Key == key)?.Entity;
     }
+
+    /// <summary>ARC-WORLD-5877: the stored row of an object this host knows (<see cref="KnownRow"/>), else that of a companion the party holds here: the resolver keeps a few windows only, the group keeps every record.</summary>
+    internal AreaObjectRecord? KnownOrPartyRow(string entity) => KnownRow(entity) ?? PartyRows?.Invoke().FirstOrDefault(companion => companion.Entity == entity)?.Row;
+
+    /// <summary>ARC-WORLD-5877: the companions the party holds on the shown map, each with its record (<see cref="AreaCompanionBodies.ScriptRows"/>); null: none.</summary>
+    public Func<IReadOnlyList<AreaScriptCompanion>>? PartyRows { get; set; }
 
     /// <summary>ARC-DEV-354: the row this host knows for <paramref name="entity"/> without reading anything: a held map's, else a carried item's
     /// (<see cref="Retain"/>, <see cref="ReadCarriedRows"/>), else one of a map the resolver read already (ARC-WORLD-5730: a carried companion's item); null when it knows none.</summary>

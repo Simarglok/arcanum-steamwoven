@@ -19,6 +19,8 @@ The mistake has three forms: the row is looked up in the shown map only, the see
 | combat fields and worn items | `AreaCombatHost.Build`, `Fields`, `Worn`, `WornItems`, `HeldItemFields` without a map number |
 | the list a critter holds | `GameSessionOwner.QueryNpcHolder`; inside the session `NpcHolderSeed` |
 
+The resolver keeps a few windows of a map only, so a companion of the party is also known by the record its group holds (`AreaInventoryHost.PartyRows`).
+
 The row's cell is the one of the home map's data. Where the critter stands now is told by the AI host's movers, the companion group or `Place`.
 
 ## The census and its guard
@@ -48,10 +50,12 @@ another method under a new name, or a list walked by hand, is not found.
 | a refused hand-over in a dialog | the item of a companion had no cell to lie on |
 | `AreaRestockHost.Wielder` | an item the companion picked up on another map was judged by its type, not by its own state |
 | `GameSessionOwner.PlacedDestroyed` | the goals of a destroyed companion ran on |
+| `AreaUseScriptHost.Companion`, `WorldAssembly.ScriptNpcBuild`, `ScriptNpcWorn` | a script that named the body of a dead companion found no record, no list and no combat values |
+| `AreaCreatedCritters.SummonOf` | a creature a companion summoned took the companion's stored faction, not the one a script had set |
 | `AreaPickPocket.Pressed`, `RowOf` | right for companions (ARC-WORLD-5730), but a created critter could not be robbed; both are replaced by the query |
 
 Not repaired here: the flights of arrows and throws ([#5823](https://github.com/Simarglok/arcanum-steamwoven/issues/5823)), and three readers that miss a follower at home as well
-([#5886](https://github.com/Simarglok/arcanum-steamwoven/issues/5886): barks, polymorphed body, script facing). The laid item of a refused hand-over at home is [#5887](https://github.com/Simarglok/arcanum-steamwoven/issues/5887).
+([#5886](https://github.com/Simarglok/arcanum-steamwoven/issues/5886): barks, polymorphed body, script facing). A companion dismissed on another map is never restocked there ([#5892](https://github.com/Simarglok/arcanum-steamwoven/issues/5892)). The laid item of a refused hand-over at home is [#5887](https://github.com/Simarglok/arcanum-steamwoven/issues/5887).
 
 ## Tests
 
