@@ -241,7 +241,7 @@ The two Mac reads of section 6 are done (2026-11-12, [ARC-RES-1107](https://gith
 | Slice | Content | Size | Needs |
 | --- | --- | --- | --- |
 | E9-a | Gamepad in the game UI (inventory, logbook, dialogs, map), on the lab's input framework | L | owner's device check later |
-| E9-b | Adaptive UI layout and UI scale in game windows (`UiScalePercent` is stored, not applied) | M–L | — |
+| E9-b | Adaptive UI layout and UI scale in game windows (the stored, never applied `UiScalePercent` was removed by ARC-UI-5789) | M–L | — |
 | E9-c | Windows validation of the packaged build on a Windows machine; Linux and handheld presets | M | owner's hardware |
 | E9-d | One settings file as the original's `arcanum.cfg` (done: ARC-UI-1130, [issue #1130](https://github.com/Simarglok/arcanum-steamwoven/issues/1130)) | S | — |
 
