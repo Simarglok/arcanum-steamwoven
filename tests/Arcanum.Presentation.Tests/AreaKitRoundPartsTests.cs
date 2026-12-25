@@ -196,7 +196,7 @@ public sealed class AreaKitRoundPartsTests
             var part = AreaKitRoundParts.Of(art)!.Value;
             Assert.AreEqual((29, 30, 14.5f, 14.5f), (part.Width, part.Height, part.Cx, part.Cy));
             Assert.AreEqual(14.2f, part.CutRadius, 1e-4f, "small_kit.DOME_OUTER");
-            Assert.IsTrue(part.Uncut && part.Shadowless, "the plate's own alpha is its edge; its shadow is #3324's");
+            Assert.IsTrue(part.Uncut && part.Shadowless, "the plate's own alpha is its edge; it casts no shadow (owner, #3324)");
         }
     }
 
