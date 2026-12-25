@@ -2156,3 +2156,14 @@ With HD on, the round Back and Next buttons of the creation screens are drawn in
 | --- | --- | --- | --- |
 | 1 | Start a new game up to the skills screen and look at the round Back and Next buttons at the bottom. | The dark gap at the left and the right of the Back dome is the same. The gap of Next is narrower at the left: that is its picture, issue #4481. | open |
 | 2 | Point at each button, then hold it down. | The button lights up and darkens in its ring and its shadow stays with it. | open |
+
+## ARC-UI-3335 — the pop-up windows on the kit's panels (2026-12-25)
+
+With HD on, the Fate window, the Sleep window and the yes/no box are drawn from the interface kit and throw a soft shadow on what is behind them (issue #3335). The follower's order menu (#5802) and the panels in the bottom strip (#5803) are not changed yet.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Open the Fate window (F). | A dark plate with a soft shadow on its right and lower side; the twelve buttons fill their openings and the lines stand in their rows. | open |
+| 2 | Open the Sleep window. | The same plate and shadow; each line stands in its row. | open |
+| 3 | Press Cmd+Q and look at the question, then answer No. | The box with the brass frame throws a soft shadow; the two round buttons work as before. | open |
+| 4 | Turn HD off and open the three again. | The original's pictures, with no added shadow. | open |
