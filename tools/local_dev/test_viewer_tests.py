@@ -8,7 +8,9 @@ from pathlib import Path
 import unittest
 from unittest import mock
 
-from tools.local_dev import smoke, smoke_history, smoke_verify, smoke_zones, viewer_tests
+from tools.local_dev import own_home, smoke, smoke_history, smoke_verify, smoke_zones, viewer_tests
+
+own_home.use()  # ARC-DEV-5841: verify-pr reads the merge turn, never the machine's
 
 CHECKOUT = "mine"
 KNOWN = ("map", "resources", "cast", "ai")
