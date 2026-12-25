@@ -1122,6 +1122,7 @@ src/Arcanum.World/AreaPortals.cs,Passages,exempt,host
 src/Arcanum.World/AreaPortals.cs,WalkerKind,exempt,host
 src/Arcanum.World/AreaProjectileFlights.cs,BoomerangReturned,exempt,host
 src/Arcanum.World/AreaProjectileFlights.cs,CrossTile,pending,
+src/Arcanum.World/AreaProjectileFlights.cs,EndOnDestroyed,exempt,host
 src/Arcanum.World/AreaProjectileFlights.cs,EndOnTile,pending,
 src/Arcanum.World/AreaProjectileFlights.cs,EndProjectile,pending,
 src/Arcanum.World/AreaProjectileFlights.cs,FinishTurnedAtOnce,exempt,reference
