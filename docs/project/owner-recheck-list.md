@@ -2254,3 +2254,13 @@ of the first daily package after the merge and send it to another Mac with Apple
 | 2 | Double-click `README.txt`. | It opens in TextEdit and is easy to read. | open |
 | 3 | Follow its four steps. Compare the names of the buttons and panes with what macOS shows. | The names are the same, and the game opens after Open Anyway. | open |
 | 4 | Quit and start the game again from Applications. | It opens with a double click and no question. | open |
+
+## ARC-WORLD-5810 — the things of a companion in a cave look and sound like at home (2026-12-25)
+
+A thing taken from a companion away from its home map keeps its own description, icon and sound, and is seen when it lies on the ground (issue #5810). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site, take one of his things and rest the pointer on it in your inventory. | The message window describes the thing as it does outside the cave. | open |
+| 2 | Put the thing on the hotkey bar, leave the cave, save and load. | The icon on the bar stays the same. | open |
+| 3 | In the cave, drop the thing on the ground and rest the pointer on it. | The thing is seen on the ground, with its name and the same description; you can pick it up again. | open |
