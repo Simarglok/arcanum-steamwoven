@@ -132,6 +132,7 @@ SLOT_BRUSHED = 0.045
 # The two neighbours of the slots as they were before this rule: a strip of the old wide slot frames is painted into them, which the narrow frame of the original no longer hides.
 NEIGHBOURS = {"hardware.hud_dial": ("archive/ARC-UI-5836/master/hud-dial-source.png", "18dfaf276feb6aa6021a2521f19e6cad59bfab0bea7806921e12f3e8985df601"),
               "hardware.hud_wires": ("archive/ARC-UI-5836/master/hud-wires-source.png", "cf74350517ed88eebb5aa9ea1e257ec7e137f02d3f186f443e44f93632ca7632")}
+DIAL_MIDDLE, DIAL_CLEAN = (72.5, 72.0), (39, 58)        # master px; degrees from the level: the dial's steel without the strip or a clamp
 AROUND = 13                                           # units round a part whose wood is carried on under it
 WELL = (2, 4, 33, 35)                                 # the well inside a slot's frame, from the frame's left column and the strip's top
 
@@ -313,9 +314,19 @@ def without_old_frames(name: str, part: np.ndarray) -> np.ndarray:
     """The dial or the wires (RGBA, master px) without the pieces of the old slot frames in them."""
     out = part.copy()
     if name == "hardware.hud_dial":
-        first, last = 121, 133                            # px beside the brass strip: the dial's steel runs on between them; from 135 on lies the well of the first slot
-        share = np.linspace(0, 1, last - first + 1)[None, :, None]
-        out[30:112, first:last + 1, :3] = (part[30:112, first - 1:first, :3] * (1 - share) + part[30:112, last:last + 1, :3] * share)
+        ys, xs = np.mgrid[30:112, 118:135].astype(float)
+        dx, dy = xs + 0.5 - DIAL_MIDDLE[0], ys + 0.5 - DIAL_MIDDLE[1]
+        far, angle = np.hypot(dx, dy), np.degrees(np.arctan2(dy, dx))
+        first, last = DIAL_CLEAN                          # the dial is round: what the strip hides is laid over with the steel of the clean arcs above and below it, their nearer ends first
+        away = last - np.clip(np.abs(angle) / first, 0, 1) * (last - first)
+        steel = []
+        for side in (-1, 1):
+            way = np.radians(np.where(np.abs(angle) > first, np.abs(angle), away)) * side
+            at = (DIAL_MIDDLE[1] + far * np.sin(way) - 0.5, DIAL_MIDDLE[0] + far * np.cos(way) - 0.5)
+            steel.append(np.dstack([ndi.map_coordinates(part[..., c], at, order=1, mode="nearest") for c in range(3)]))
+        lower = np.clip(angle / 30 + 0.5, 0, 1)[..., None]
+        share = np.clip((xs - 118) / 3, 0, 1)[..., None]
+        out[30:112, 118:135, :3] = part[30:112, 118:135, :3] * (1 - share) + (steel[0] * (1 - lower) + steel[1] * lower) * share
         out[:, 135:, 3] = 0
         return out
     x = np.arange(part.shape[1])
