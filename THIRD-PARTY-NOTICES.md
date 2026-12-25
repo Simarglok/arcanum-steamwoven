@@ -4,9 +4,9 @@
 
 Arcanum.Data references SharpZipLib 1.4.2 solely for its low-level `Inflater` API, which exposes completion, remaining-input, dictionary, and output state needed by bounded zlib handling. SharpZipLib is MIT licensed. No third-party DAT parser code, archive, or game data is included.
 
-## FFmpeg (external program, not shipped)
+## FFmpeg 9.0.3 (separate program in the packages)
 
-Arcanum Steamwoven plays the original's Bink movies by running a separate `ffmpeg` program that the player installs (for example with Homebrew). Nothing of FFmpeg is linked into, copied into or shipped with the project, its packages or its repository. FFmpeg's Bink demuxer and decoder are LGPL 2.1 or later (https://ffmpeg.org/legal.html); a build with GPL options is GPL as a whole, which does not matter for a program run as a separate process. The licence reading is an engineering reading, not legal advice ([Bink movies](docs/research/bink-movies.md), section 4).
+Arcanum Steamwoven plays the original's Bink movies by running `ffmpeg` and `ffprobe` as separate programs. This software uses libraries from the FFmpeg project (https://ffmpeg.org/) under the LGPLv2.1. The macOS and Windows packages carry an unmodified build of FFmpeg 9.0.3 without its GPL, version 3 and non-free parts, licensed under the GNU Lesser General Public License version 2.1 or later; FFmpeg belongs to its authors and is not covered by the project's MIT licence. The licence text, the configure lines and the exact source archive are in the same folder of the package (`ffmpeg`); you may examine, change and replace the programs. The Windows programs also hold small parts of the mingw-w64 and LLVM runtimes, whose texts are there too. Nothing of FFmpeg is linked into the game or is in this repository. The licence reading is an engineering reading, not legal advice ([Bink movies](docs/research/bink-movies.md), sections 4 and 9).
 
 ## Godot Engine 4.7.2
 

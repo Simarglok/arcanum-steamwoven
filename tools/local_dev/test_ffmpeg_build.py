@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+from dataclasses import replace
 import hashlib
 import io
 import json
@@ -46,12 +47,12 @@ def member(name: str, kind: bytes = tarfile.REGTYPE, link: str = "") -> tarfile.
 
 class ConfigureTests(unittest.TestCase):
     def test_no_platform_asks_for_a_gpl_nonfree_or_version3_part_or_a_library(self):
-        for platform in fb.PLATFORMS.values():
-            line = fb.configure_line(platform)
+        for build in (build for platform in fb.PLATFORMS.values() for build in platform.builds):
+            line = fb.configure_line(build)
             for option in (*fb.FORBIDDEN_OPTIONS, "--enable-lib"):
                 self.assertNotIn(option, line)
             for option in ("--disable-everything", "--disable-autodetect", "--disable-network", "--disable-doc"):
-                self.assertIn(option, platform.configure)
+                self.assertIn(option, build.configure)
             self.assertNotIn("/Users/", line)
 
     def test_the_formats_the_game_asks_for_are_the_ones_built(self):
@@ -65,7 +66,8 @@ class ConfigureTests(unittest.TestCase):
     def test_the_documents_hold_the_same_configure_lines_and_pins(self):
         text = (fb.REPO / "docs/workflow/toolchain.md").read_text(encoding="utf-8")
         for platform in fb.PLATFORMS.values():
-            self.assertTrue(fb.configure_line(platform) in text, f"toolchain.md lacks the {platform.name} configure line")
+            for arch, line in fb.configure_lines(platform).items():
+                self.assertTrue(f"{platform.name} {arch}: configure {line}\n" in text, f"toolchain.md lacks the {platform.name} {arch} configure line")
         for pin in (fb.SOURCE.sha256, fb.COMPILER.sha256):
             self.assertTrue(pin in text, f"toolchain.md lacks {pin}")
 
@@ -153,7 +155,7 @@ class ProgramTests(unittest.TestCase):
                 fb.check_windows_program(bad)
 
     def words(self, program: str) -> bytes:
-        return b"\0".join((b"", fb.LICENSE_TEXT.encode(), fb.configure_line(fb.PLATFORMS["win"]).encode(), fb.VERSION.encode(), fb.PROGRAM_WORDS[Path(program).stem], b""))
+        return b"\0".join((b"", fb.LICENSE_TEXT.encode(), fb.configure_lines(fb.PLATFORMS["win"])["x86_64"].encode(), fb.VERSION.encode(), fb.PROGRAM_WORDS[Path(program).stem], b""))
 
     def output(self, folder: Path) -> None:
         platform = fb.PLATFORMS["win"]
@@ -162,22 +164,24 @@ class ProgramTests(unittest.TestCase):
         for name in fb.LICENSE_SHA256:
             (folder / name).write_text(name)
         (folder / "SOURCE.txt").write_text(fb.source_note(platform))
+        (folder / fb.SOURCE.name).write_bytes(b"source")
         self.manifest(folder)
 
     def manifest(self, folder: Path, **changes) -> None:
         platform = fb.PLATFORMS["win"]
-        document = {"format": fb.MANIFEST_FORMAT, "platform": "win", "version": fb.VERSION, "license": fb.LICENSE_TEXT, "configure": fb.configure_line(platform),
+        document = {"format": fb.MANIFEST_FORMAT, "platform": "win", "version": fb.VERSION, "license": fb.LICENSE_TEXT, "configure": fb.configure_lines(platform),
                     "source": {"sha256": fb.SOURCE.sha256}, "compiler": {"sha256": fb.COMPILER.sha256}, "components": fb.expected_components(), "programs": list(platform.programs),
                     "files": {path.name: {"bytes": path.stat().st_size, "sha256": fb.sha256(path)} for path in folder.iterdir() if path.name != fb.MANIFEST}}
         (folder / fb.MANIFEST).write_text(json.dumps(document | changes))
 
     def test_an_output_folder_is_accepted_only_whole_and_of_this_build(self):
         texts = {name: hashlib.sha256(name.encode()).hexdigest() for name in fb.LICENSE_SHA256}
-        with mock.patch.object(fb, "LICENSE_SHA256", texts), tempfile.TemporaryDirectory() as name:
+        source = replace(fb.SOURCE, sha256=hashlib.sha256(b"source").hexdigest())
+        with mock.patch.object(fb, "LICENSE_SHA256", texts), mock.patch.object(fb, "SOURCE", source), tempfile.TemporaryDirectory() as name:
             folder = Path(name)
             self.output(folder)
             self.assertEqual(fb.verify_output(folder, "win")["version"], fb.VERSION)
-            for change in ({"version": "1.0"}, {"configure": "--enable-gpl"}, {"source": {"sha256": "0"}}, {"compiler": {}}, {"files": {}}, {"format": 2}, {"files": None}):
+            for change in ({"version": "1.0"}, {"configure": "--enable-gpl"}, {"source": {"sha256": "0"}}, {"compiler": {}}, {"files": {}}, {"format": 1}, {"files": None}):
                 self.manifest(folder, **change)
                 with self.assertRaises(fb.BuildError, msg=str(change)):
                     fb.verify_output(folder, "win")
@@ -198,7 +202,7 @@ class ProgramTests(unittest.TestCase):
                 with self.assertRaises(fb.BuildError):
                     fb.verify_output(folder, "win")
             program.write_bytes(whole)
-            for file in ("SOURCE.txt", "COPYING.LGPLv2.1"):
+            for file in ("SOURCE.txt", "COPYING.LGPLv2.1", source.name):
                 text = (folder / file).read_bytes()
                 (folder / file).write_bytes(b"")
                 self.manifest(folder)
@@ -215,6 +219,59 @@ class ProgramTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name, contextlib.redirect_stderr(io.StringIO()) as errors:
             self.assertEqual(fb.main(["check", "--root", str(Path(name).resolve() / "none")]), 1)
         self.assertIn("no usable build.json", errors.getvalue())
+
+
+class StoreTests(unittest.TestCase):  # ARC-DEV-5788
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.store = Path(temporary.name).resolve() / "store"
+        self.built: list[str] = []
+        for patch in (mock.patch.dict(fb.os.environ, {fb.STORE_VARIABLE: str(self.store)}), mock.patch.object(fb, "build", self.build),
+                      mock.patch.object(fb, "verify_output", self.verify)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def build(self, names, root, _jobs, _say) -> None:
+        self.built += names
+        for name in names:
+            (root / "out" / name).mkdir(parents=True)
+            (root / "out" / name / "whole").touch()
+
+    def verify(self, folder, _name) -> dict[str, object]:
+        if not (folder / "whole").is_file():
+            raise fb.BuildError("not whole")
+        return {"version": fb.VERSION}
+
+    def get(self) -> Path:
+        return fb.stored("win", lambda _line: None)[0]
+
+    def test_it_is_built_once_and_again_only_when_it_is_damaged(self):
+        folder = self.get()
+        self.assertEqual(folder, self.store / fb.store_key() / "win")
+        self.assertEqual((self.get(), self.built), (folder, ["win"]))
+        (folder / "whole").unlink()
+        self.get()
+        self.assertEqual(self.built, ["win", "win"])
+        self.assertEqual([path.name for path in self.store.iterdir()], [fb.store_key()])  # no work folder stays
+
+    def test_a_build_that_fails_leaves_no_folder(self):
+        with mock.patch.object(fb, "build", side_effect=fb.BuildError("no network")), self.assertRaisesRegex(fb.BuildError, "no network"):
+            self.get()
+        self.assertEqual(list(self.store.iterdir()), [])
+
+    def test_another_pin_or_configure_line_is_another_folder(self):
+        key = fb.store_key()
+        self.assertTrue(key.startswith(fb.VERSION + "-"))
+        with mock.patch.object(fb, "SOURCE", replace(fb.SOURCE, sha256="0" * 64)):
+            self.assertNotEqual(fb.store_key(), key)
+        with mock.patch.object(fb, "COMMON_OPTIONS", (*fb.COMMON_OPTIONS, "--enable-x")):
+            self.assertNotEqual(fb.store_key(), key)
+
+    def test_the_standard_folder_is_in_the_home_outside_every_worktree(self):
+        with mock.patch.dict(fb.os.environ):
+            del fb.os.environ[fb.STORE_VARIABLE]
+            self.assertEqual(fb.store_folder(), Path.home() / ".local/share/arcanum-steamwoven-ffmpeg")
 
 
 class CompareTests(unittest.TestCase):

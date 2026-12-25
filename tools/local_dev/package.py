@@ -19,6 +19,9 @@ rebuild command when the installed profiling package holds neither the commit it
 ARC-DEV-3949: with --hold-while-playing (`./arcanum daily`) the playing mode is read right before the installed build would
 be replaced; while it is on, nothing is replaced and the run ends with HELD_EXIT. ARC-DEV-4053: it is also read right before
 the native smoke starts the exported app; while it is on, the app is not started and the run ends the same way.
+
+ARC-DEV-5788: every package carries the project's own FFmpeg (ffmpeg_build.py) as a separate program with its licence texts and source archive,
+from this machine's stored build. Without it, or with another build in the package, nothing is installed: a player's package never lacks the movies silently.
 """
 from __future__ import annotations
 
@@ -33,13 +36,15 @@ import signal
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 from typing import Callable, Sequence
 import zipfile
 
 try:  # imported by the launcher modules, or run as a script (python3 package.py)
-    from . import focus_guard, sdk as sdk_folder
+    from . import ffmpeg_build, focus_guard, sdk as sdk_folder
 except ImportError:
+    import ffmpeg_build  # type: ignore[no-redef]
     import focus_guard  # type: ignore[no-redef]
     import sdk as sdk_folder  # type: ignore[no-redef]
 
@@ -84,6 +89,11 @@ CANDIDATE_NOTE = f"candidate build for a check, not the player's: its user folde
 DEBUG_ENTITLEMENT = "com.apple.security.get-task-allow"
 # The game's own answer to --native-smoke: a start check of the launcher and the main menu (TerrainViewerStartCheck.cs).
 SMOKE_PASS = ("ARC-DEV-4710 start check launcher PASS", "ARC-DEV-4710 start check main menu PASS")
+# ARC-DEV-5788: the FFmpeg folder inside the product (FfmpegLocator.PackageFolder names the same two), and the start check's line that the
+# packaged programs opened an installed movie, asked of every commit whose start check has it.
+MOVIE_FOLDERS = {"mac": Path("Contents/Resources/ffmpeg"), "win": Path("ffmpeg")}
+MOVIE_PASS = "ARC-DEV-5788 start check movie PASS"
+START_CHECK = PROJECT / "TerrainViewerStartCheck.cs"
 RENDERER_LINE = re.compile(r"^(?:Metal|OpenGL|Vulkan|D3D)\S*.*$", re.MULTILINE)  # Godot's renderer banner, e.g. "Metal 4.0 - Forward Mobile - ..."
 SMOKE_MINUTES = 10.0
 HELD_EXIT = 119  # ARC-DEV-3949/4053: not installed because the owner was playing; no failure of the commit
@@ -308,8 +318,34 @@ def check_renderer(text: str) -> str:
     return line
 
 
-def check_smoke_log(text: str, commit: str, user_folder: str = USER_FOLDER) -> None:
-    """The exported app started as the packaged build of `commit`, in its own user folder, and passed the menu."""
+def movie_programs(key: str) -> Path:
+    """This machine's stored FFmpeg of the platform, built when it is missing. A failure fails the package."""
+    try:
+        return ffmpeg_build.stored(key, say)[0]
+    except (ffmpeg_build.BuildError, OSError, subprocess.SubprocessError, tarfile.TarError) as error:
+        raise PackageError(f"no FFmpeg for the {key} package, which would play no movie: {error}") from error
+
+
+def check_movie_programs(platform: Platform, product: Path) -> list[str]:
+    """The FFmpeg inside the product is whole and the build this commit pins; its version, configure lines and SHA-256 for BUILD.txt."""
+    try:
+        manifest = ffmpeg_build.verify_output(product / MOVIE_FOLDERS[platform.key], platform.key)
+    except (ffmpeg_build.BuildError, OSError) as error:
+        raise PackageError(f"the package's FFmpeg is missing or another build: {error}") from error
+    return [f"ffmpeg {manifest['version']} ({manifest['license']}) in {MOVIE_FOLDERS[platform.key]}",
+            *(f"ffmpeg configure {arch}: {line}" for arch, line in manifest["configure"].items()),
+            *(f"ffmpeg sha256 {name} {manifest['files'][name]['sha256']}" for name in (*manifest["programs"], manifest["source"]["name"]))]
+
+
+def checks_movie(source: Path) -> bool:
+    """Whether the commit's start check opens a movie with the packaged programs (an older commit's does not)."""
+    check = source / START_CHECK
+    return check.is_file() and MOVIE_PASS in check.read_text(encoding="utf-8")
+
+
+def check_smoke_log(text: str, commit: str, user_folder: str = USER_FOLDER, movie: bool = False) -> None:
+    """The exported app started as the packaged build of `commit`, in its own user folder, and passed the menu (and, with `movie`, opened
+    an installed movie with the packaged programs)."""
     marker = f"ARC-DEV-047 build {PLAYER_NAME} alpha · main {commit[:10]}"
     if marker not in text:
         raise PackageError(f"the app did not report itself as the package of {commit[:10]}")
@@ -317,7 +353,7 @@ def check_smoke_log(text: str, commit: str, user_folder: str = USER_FOLDER) -> N
     folder = line.split(" user=", 1)[1].rstrip("/\\") if " user=" in line else ""
     if Path(folder).name != user_folder:
         raise PackageError(f"the app's user folder is {folder!r}, not its own {user_folder!r}")
-    for needed in SMOKE_PASS:
+    for needed in (*SMOKE_PASS, *([MOVIE_PASS] if movie else [])):
         if needed not in text:
             raise PackageError(f"the native smoke did not print {needed!r}")
 
@@ -547,6 +583,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             say("kit: a candidate build does not touch the baked sets")
         else:
             kit_step(root, source, environment, logs, runner)  # before the build: a missing kit part fails early
+        programs = movie_programs(platform.key)  # before the build too
         product = work / "out" / platform.product
         platform.export_target(product).parent.mkdir(parents=True)  # Godot refuses a Windows export path whose folder is missing
         for name, command in steps(platform, source, product, environment):
@@ -560,6 +597,13 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             raise PackageError(f"the export has no executable {platform.executable}")
         runtime = check_runtime(platform, product, version)
         say(runtime)
+        shutil.copytree(programs, product / MOVIE_FOLDERS[platform.key])
+        if platform.key == "mac":
+            # The added folder is sealed as Godot sealed the .NET folder beside it: the same ad-hoc signature, name and entitlements.
+            step("codesign-app", ["/usr/bin/codesign", "--force", "--sign", "-", "--preserve-metadata=identifier,entitlements,flags,runtime", str(product)],
+                 source, environment, logs, runner)
+        movies = check_movie_programs(platform, product)
+        say(movies[0])
         if platform.key == "mac":
             step("codesign-verify", ["/usr/bin/codesign", "--verify", "--deep", "--strict", "--verbose=2", str(product)],
                  source, environment, logs, runner)
@@ -596,7 +640,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
                     smoke_environment[focus_guard.INSERT] = str(library)
             # ARC-DEV-2285: the smoke's own engine log, so it does not rotate the player's godot.log in the user folder.
             text = step("smoke-menu", [str(executable), "--log-file", str(work / "smoke-godot.log"), "--", "--native-smoke"], source, smoke_environment, logs, runner, SMOKE_MINUTES)
-            check_smoke_log(text, commit, platform.user_folder)
+            check_smoke_log(text, commit, platform.user_folder, checks_movie(source))
             say(f"renderer {check_renderer(text)}")
             smoked = f"PASS (launcher and main menu, own user folder {platform.user_folder})"
             say(f"smoke {smoked}")
@@ -606,7 +650,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             zip_folder(product, built)
             product = built
         try:
-            notes = [runtime, *([CANDIDATE_NOTE] if platform.candidate else [])]
+            notes = [runtime, *movies, *([CANDIDATE_NOTE] if platform.candidate else [])]
             notes += (["profiling debug export with get-task-allow: for this Mac's own measurements, never distributed"]
                      if platform.profiling else [])
             installed = install(product, output / platform.folder, commit, date, smoked, source / platform.instruction, map_smoke, notes,

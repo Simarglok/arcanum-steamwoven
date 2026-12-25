@@ -2178,3 +2178,14 @@ A light item a companion wears lights the ground around it on every map, not onl
 | 1 | Take Virgil into the cave at the Crash Site, open his inventory there and give him a lamp or another light item he can wear, then close the window. | Once he wears it, the ground around him is lit, and the light goes with him as he walks. | open |
 | 2 | Leave the cave and enter it again. | He is still lit on both maps. | open |
 | 3 | Take the light item back. | The light around him goes out. | open |
+
+## ARC-UI-5789 — the launcher chooses the monitor (2026-12-25)
+
+Needs two monitors attached to the Mac. Hold Shift while the game starts to open the launcher. With one monitor the list is not shown.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Open the launcher with both monitors attached and look at the right end of the HD row. | "Monitor:" with a list of "The system's choice" and both monitors by name. | open |
+| 2 | Choose the other monitor and press Play. Quit and start the game again. | Both times the game opens in fullscreen on the chosen monitor. | open |
+| 3 | Press F11, quit in the window and start again. | The window opens in the middle of the chosen monitor, its title bar below the menu bar. | open |
+| 4 | Quit, unplug the chosen monitor and start the game; then plug it in again and start once more. | Without it the game opens on the other monitor with no error; with it back the game opens on the chosen one again. | open |

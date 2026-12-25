@@ -23,7 +23,7 @@ public sealed class LauncherSettingsTests
         [new("tig.dat", 3), new("arcanum1.dat", 5), new("modules/Arcanum.dat", 11)]);
 
     private static readonly LauncherSettings Full = new(Path.Combine(Path.GetTempPath(), "Arcanum"), GameSource.Gog, Identity, true, RuleMode.Original,
-        new(LauncherWindowMode.Fullscreen, 1, 150)) { DebugMode = true };
+        new(LauncherWindowMode.Fullscreen, new(1, "DELL U2720Q", 1512, -20))) { DebugMode = true };
 
     private static string Game(string folder, int terrainBytes = 7)
     {
@@ -146,8 +146,8 @@ public sealed class LauncherSettingsTests
                      """{"gog":true,"archives":[{"name":"a","bytes":-1}]}""", """{"gog":true,"exeBytes":"1","archives":[]}""", """{"gog":true,"version":"","archives":[]}""",
                      "{\"gog\":true,\"archives\":[" + string.Join(',', Enumerable.Repeat("""{"name":"a","bytes":1}""", LauncherSettingsCodec.MaxArchives + 1)) + "]}" })
             CollectionAssert.AreEqual(new[] { "gameIdentity" }, LauncherSettingsCodec.Deserialize($$"""{"schema":1,"gameIdentity":{{identity}}}""").Defaulted.ToArray(), identity);
-        foreach (var display in new[] { """{"window":"windowed","monitor":-2,"uiScale":100}""", """{"window":"windowed","monitor":0,"uiScale":49}""",
-                     """{"window":"windowed","monitor":0,"uiScale":301}""", """{"window":"borderless","monitor":0,"uiScale":100}""", """{"window":"windowed","monitor":0}""" })
+        foreach (var display in new[] { """{"window":"windowed","monitor":-2,"uiScale":100}""", """{"window":"windowed","monitor":16}""",
+                     """{"window":"borderless","monitor":0}""", """{"window":"windowed"}""", """{"window":"windowed","monitor":"1"}""" })
             CollectionAssert.AreEqual(new[] { "display" }, LauncherSettingsCodec.Deserialize($$"""{"schema":1,"display":{{display}}}""").Defaulted.ToArray(), display);
     }
 
@@ -162,8 +162,31 @@ public sealed class LauncherSettingsTests
         Assert.AreEqual("original", (string)root["rules"]!["active"]!);
         Assert.AreEqual("mix", (string)root["rules"]!["custom"]![0]!["name"]!);
         Assert.IsTrue((bool)root["display"]!["hdr"]!);
-        Assert.AreEqual(100, (int)root["display"]!["uiScale"]!);
+        Assert.AreEqual(0, (int)root["display"]!["monitor"]!);
+        Assert.IsFalse(root["display"]!.AsObject().ContainsKey("uiScale"), "ARC-UI-5789: the unused UI scale is not written again");
         Assert.IsFalse(JsonNode.Parse(LauncherSettingsCodec.Serialize(read.Settings))!.AsObject().ContainsKey("future"), "only a read passed in is kept");
+    }
+
+    [TestMethod]
+    public void The_monitor_is_stored_with_its_name_and_place_and_an_old_scale_is_ignored()
+    {
+        Assert.AreEqual(Full.Display, Read(LauncherSettingsCodec.Serialize(Full)).Display);
+        var system = JsonNode.Parse(LauncherSettingsCodec.Serialize(LauncherSettings.Defaults))!["display"]!.AsObject();
+        CollectionAssert.AreEqual(new[] { "window", "monitor" }, system.Select(property => property.Key).ToArray(), "the system's choice has no name or place");
+        // An older build's file: any scale reads, even one that build would have refused.
+        foreach (var scale in new[] { "100", "49", "\"big\"", "null" })
+        {
+            var old = LauncherSettingsCodec.Deserialize("{\"schema\":1,\"display\":{\"window\":\"windowed\",\"monitor\":1,\"uiScale\":" + scale + "}}");
+            Assert.AreEqual((0, 0), (old.Defaulted.Count, old.UnknownKeys.Count), scale);
+            Assert.AreEqual(new LauncherDisplay(LauncherWindowMode.Windowed, new(1)), old.Settings.Display, scale);
+        }
+        // A name or a place that cannot be one costs the monitor only, not the window mode.
+        foreach (var bad in new[] { "\"monitorName\":5", "\"monitorName\":\"a\\u0007\"", "\"monitorX\":1", "\"monitorX\":1,\"monitorY\":1e9", "\"monitorX\":\"1\",\"monitorY\":1" })
+        {
+            var read = LauncherSettingsCodec.Deserialize("{\"schema\":1,\"display\":{\"window\":\"windowed\",\"monitor\":1," + bad + "}}");
+            Assert.AreEqual(new LauncherDisplay(LauncherWindowMode.Windowed, LauncherMonitor.System), read.Settings.Display, bad);
+            CollectionAssert.AreEqual(new[] { "display.monitor" }, read.Defaulted.ToArray(), bad);
+        }
     }
 
     [TestMethod]
@@ -171,7 +194,7 @@ public sealed class LauncherSettingsTests
     {
         foreach (var settings in new[]
                  {
-                     Full with { GameRoot = "a\nb" }, Full with { GameRoot = " " }, Full with { GameRoot = "relative" }, Full with { Display = Full.Display with { UiScalePercent = 10 } },
+                     Full with { GameRoot = "a\nb" }, Full with { GameRoot = " " }, Full with { GameRoot = "relative" }, Full with { Display = Full.Display with { Monitor = new(16) } },
                      Full with { GameSource = (GameSource)7 }, Full with { GameIdentity = Identity with { ExeSha256 = "x" } },
                      Full with { GameIdentity = Identity with { Archives = Enumerable.Repeat(new GameArchiveSize("a.dat", 1), GameFolderLocator.MaxArchives + 1).ToArray() } },
                  })
