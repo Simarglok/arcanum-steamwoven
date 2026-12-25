@@ -10,7 +10,7 @@ namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-WORLD-5729 scenario (<c>DAT_ROOT</c>, the game folder): a companion of the main map follows the hero through an exit to a map of another number and dies there. Its body is one object lying there: it is a loot
-/// target with its own list, which no way of leaving and coming back, saving, raising or waiting loses or doubles. Ids and counts only; no game text is read or printed. (The drawn body is the windowed stage <c>follower-home</c>.)
+/// target with its own list, which no way of leaving and coming back, saving, raising or waiting loses or doubles, and a game day after the death it is gone and its items lie on its tile (ARC-WORLD-5752). Ids and counts only; no game text is read or printed. (The drawn body is the windowed stage <c>follower-home</c>.)
 /// </summary>
 [TestClass]
 public sealed class QuestScenarioFallenCompanionRealDataTests
@@ -58,14 +58,6 @@ public sealed class QuestScenarioFallenCompanionRealDataTests
         var again = QuestScenarioMapChangeRealDataTests.UseExit(back, site => site.DestinationRuntime == away) ?? throw new AssertFailedException("the town window has the exit again");
         CheckBody(again, "after the map was left and entered again", left);
 
-        // A game day on (the body's decay is due): nothing of the list is lost.
-        again.StartAi();
-        again.Frames(1);
-        var clock = again.Session.QueryClockSnapshot();
-        again.Session.AdvanceGameTime(clock.Token, 25L * 3600 * 1000, Arcanum.Simulation.Clock.ClockAdvanceReason.OrdinaryAdvance);
-        again.Frames(2);
-        CheckBody(again, "after the decay was due", left);
-
         var lies = AreaCompanionPlacement.Decode(again.Session.QueryMapChange(new(away), AreaCompanionPlacement.Key(entity))!.Value)!.Value.World;
         var shown = again.Inventory.Target(again.Session, away, body)!.Row;
         Assert.AreEqual(((long?)lies.X, (long?)lies.Y), (shown.WorldX, shown.WorldY), "the hero walks to where it lies");
@@ -81,6 +73,46 @@ public sealed class QuestScenarioFallenCompanionRealDataTests
         CollectionAssert.AreEquivalent(left, Items(again.Session, entity));
         Assert.IsTrue(again.Group()?.Companions.Any(c => c.Entity == entity) == true, "it stands where it died");
 
+        // ARC-WORLD-5752: raised, it has no decay; a day after its second death the body is gone and what was left lies on its tile once, through a save, a load and the way to its home map and back.
+        again.StartAi();
+        again.Frames(1);
+        Day(again);
+        Assert.IsFalse(AreaUseScriptHost.Destroyed(again.Session, home, entity), "a raised companion does not decay");
+        var fell = AreaCompanionPlacement.Decode(again.Session.QueryMapChange(new(away), AreaCompanionPlacement.Key(entity))!.Value)!.Value.World;
+        Assert.AreEqual(GameSessionDisposition.Changed, again.Session.Kill(again.Session.Version, again.Combat.Build(again.Session, entity).Combat!.Target).Disposition);
+        again.BindFollowers();
+        var held = again.Session.QueryNpcHolder(entity)!.Value.Holder.Items;
+        var (things, coins) = (held.Where(i => i.Facts.Kind.Type != SessionItemType.Gold).Select(i => i.Entity).ToArray(), held.Sum(i => i.Facts.Kind.Type == SessionItemType.Gold ? i.Facts.Quantity ?? 0 : 0));
+        Assert.IsTrue(things.Length > 0);
+        Day(again);
+        CheckGone(again, "after the day");
+        again.SaveAndLoad();
+        again.BindFollowers();
+        CheckGone(again, "after a save and a load");
+        var homeAgain = QuestScenarioMapChangeRealDataTests.UseExit(again, site => site.DestinationRuntime == home) ?? throw new AssertFailedException("the other map has an exit back");
+        Assert.IsNull(homeAgain.Inventory.Target(homeAgain.Session, home, body));
+        var last = QuestScenarioMapChangeRealDataTests.UseExit(homeAgain, site => site.DestinationRuntime == away) ?? throw new AssertFailedException("the town window has the exit again");
+        CheckGone(last, "after the map was left and entered again");
+
+        void Day(QuestWorld world)
+        {
+            world.Session.AdvanceGameTime(world.Session.QueryClockSnapshot().Token, 25L * 3600 * 1000, Arcanum.Simulation.Clock.ClockAdvanceReason.OrdinaryAdvance);
+            world.Frames(2);
+        }
+
+        void CheckGone(QuestWorld world, string when)
+        {
+            var session = world.Session;
+            Assert.IsTrue(AreaUseScriptHost.Destroyed(session, home, entity), when);
+            Assert.IsNull(world.Inventory.Target(session, away, body), $"no body is there {when}");
+            Assert.AreEqual(0, session.QueryNpcHolder(entity)?.Holder.Items.Count ?? 0, when);
+            var view = session.QueryMapInventory(new(away))!;
+            var ground = view.Ground.Where(lying => lying.Cell == fell).Select(lying => lying.Item).Concat(view.JunkPiles.Where(pile => pile.Cell == fell).SelectMany(pile => pile.Items)).ToArray();
+            foreach (var thing in things) Assert.AreEqual(1, ground.Count(lying => lying.Entity == thing), $"{thing} lies on the tile once {when}");
+            Assert.AreEqual(coins, ground.Where(lying => lying.Facts.Kind.Type == SessionItemType.Gold).Sum(lying => lying.Facts.Quantity ?? 0), when);
+            Assert.IsTrue(things.All(thing => thing.StartsWith("made:", StringComparison.Ordinal) || world.Inventory.KnownRow(thing) is not null), $"every item has the row that names it {when}");
+        }
+
         void CheckBody(QuestWorld world, string when, string[] expected)
         {
             var session = world.Session;
@@ -95,6 +127,44 @@ public sealed class QuestScenarioFallenCompanionRealDataTests
             Assert.AreEqual(expected.Length, view.Loot.Count, $"the window lists the body's items {when}");
             Assert.IsTrue(expected.All(e => e.StartsWith("made:", StringComparison.Ordinal) || world.Inventory.KnownRow(e) is not null), $"every item has the row that names it {when}");
         }
+    }
+
+    /// <summary>ARC-WORLD-5752: the one joinable companion of the map data that holds keys (two) dies away from home: the one a window shows lies there after the decay, through a save, a load and a way back, and the hero picks it up once; the hidden one (item flag 0x10, no display) goes with the body, as 0x463860 destroys it.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_keys_of_a_companion_that_decayed_on_another_map_are_picked_up_there()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var main = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
+        var home = main.MapNumber;
+        var entity = main.AddCompanion(1066);
+        var there = QuestScenarioMapChangeRealDataTests.UseExit(main, site => site.DestinationRuntime != home) ?? throw new AssertFailedException("the town window has an exit to another map");
+        var away = there.MapNumber;
+        var keys = there.Session.QueryNpcHolder(entity)!.Value.Holder.Items.Where(item => item.Facts.Kind.Type == SessionItemType.Key).ToArray();
+        Assert.AreEqual((2, 1), (keys.Length, keys.Count(key => key.Facts.NoDisplay)));
+        Assert.AreEqual(GameSessionDisposition.Changed, there.Session.Kill(there.Session.Version, there.Combat.Build(there.Session, entity).Combat!.Target).Disposition);
+        there.BindFollowers();
+        there.StartAi();
+        there.Session.AdvanceGameTime(there.Session.QueryClockSnapshot().Token, 25L * 3600 * 1000, Arcanum.Simulation.Clock.ClockAdvanceReason.OrdinaryAdvance);
+        there.Frames(2);
+        Assert.IsTrue(AreaUseScriptHost.Destroyed(there.Session, home, entity));
+        there.SaveAndLoad();
+        there.BindFollowers();
+        var back = QuestScenarioMapChangeRealDataTests.UseExit(there, site => site.DestinationRuntime == home) ?? throw new AssertFailedException("the other map has an exit back");
+        var again = QuestScenarioMapChangeRealDataTests.UseExit(back, site => site.DestinationRuntime == away) ?? throw new AssertFailedException("the town window has the exit again");
+        again.BindFollowers();
+        Assert.IsTrue(again.Session.IsItemDestroyed(keys.Single(key => key.Facts.NoDisplay).Entity));
+        var shown = keys.Where(key => !key.Facts.NoDisplay).ToArray();
+        foreach (var key in shown)
+        {
+            Assert.AreEqual(1, again.Session.QueryPlacedItems().Count(item => item.Entity == key.Entity && item.Map.RuntimeMap == away));
+            var pile = again.Session.QueryJunkPiles().FirstOrDefault(pile => pile.Items.Any(entry => entry.Entity == key.Entity));
+            var scripts = again.Inventory.ItemScripts(again.Session);
+            var took = pile is null ? again.Session.PickUpItem(again.Session.Version, key.Entity, AreaInventoryHost.DiagnosticInsertCheck, scripts)
+                : again.Session.LootItem(again.Session.Version, pile.Entity, key.Entity, AreaInventoryHost.DiagnosticInsertCheck, scripts);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (took.Disposition, took.Failure));
+        }
+        CollectionAssert.AreEqual(shown.Select(key => key.Facts.KeyId!.Value).ToArray(), again.Session.QueryHeroKeys()!.ToArray(), "each key is on the ring once");
+        Assert.IsFalse(again.Session.QueryPlacedItems().Any(item => item.Kind.Type == SessionItemType.Key));
     }
 
     private static string[] Items(GameSessionOwner session, string npc) => session.QueryNpcHolder(npc)!.Value.Holder.Items.Select(item => item.Entity).ToArray();

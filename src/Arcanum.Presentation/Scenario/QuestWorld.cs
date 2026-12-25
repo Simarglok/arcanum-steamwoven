@@ -136,10 +136,10 @@ public sealed partial class QuestWorld : IDisposable
         session.AttachItemScripts(prototype => prototypes.Item(prototype)?.Scripts);
         session.AttachItemWeights(prototype => prototypes.Item(prototype)?.Weight);
         // ARC-DEV-4456: what the host of the window the run left hands on (the record maps, the held items' rows, the unread list), as the viewer's BindAreaInventory takes it.
-        // An item the hero holds has no stored cell of its own: the map's mobile aggregate gives it one (ARC-DEV-354), as the viewer's source falls back to it; any other entity is read around the arrival.
+        // An item the hero holds or that lies placed on a map (ARC-WORLD-5752) has no stored cell of its own: the map's mobile aggregate gives it one (ARC-DEV-354), as the viewer's source falls back to it; any other entity is read around the arrival.
         // Read at use time (current.Value), so a load's replaced session is not held by the record source.
         GameSessionOwner? opening = session; // only until the world exists: the record source must not hold the session a later load replaces
-        var plainRecords = new AreaMapRecords(launch, nearEntity: (map, entity) => (current.Value?.Session ?? opening)!.QueryPcInventory().Any(item => item.Entity == entity) ? null : AreaCompanionPlacement.HomeCell((current.Value?.Session ?? opening)!, new(map), entity) ?? near.Cell); // ARC-DEV-4527: a companion's window is read around its own stored cell, as the viewer's (B52)
+        var plainRecords = new AreaMapRecords(launch, nearEntity: (map, entity) => (current.Value?.Session ?? opening)! is var asked && (asked.QueryPcInventory().Any(item => item.Entity == entity) || asked.QueryPlacedItems().Any(item => item.Entity == entity)) ? null : AreaCompanionPlacement.HomeCell((current.Value?.Session ?? opening)!, new(map), entity) ?? near.Cell); // ARC-DEV-4527: a companion's window is read around its own stored cell, as the viewer's (B52)
         var inventory = new AreaInventoryHost([records], scripts: content, records: carry is null ? plainRecords : new AreaRememberedRecords(carry.RecordMaps, plainRecords), prototypeFields: prototype => prototypes.Fields(prototype));
         carry?.Hand(inventory);
         if (WorldAssembly.AdoptLoaded(inventory, null, session).Refusal != WorldAssembly.LoadRefusal.None) throw new InvalidOperationException("QUEST_INVENTORY"); // the viewer's load adoption (ARC-SCRIPT-4323)
