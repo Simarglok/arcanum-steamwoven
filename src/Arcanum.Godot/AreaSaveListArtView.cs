@@ -278,7 +278,7 @@ public partial class AreaSaveListArtView : Control
             var (art, x, y) = AreaSaveListArtLayout.Button(button);
             var frame = Frame(button);
             if (Art(art, frame) is not { } texture) continue;
-            if (AreaKitRingFaces.Face(art, frame, GetViewportRect().Size) is { } face && AreaKitRoundPartsLayer.KitItem(art, face, (x, y)) is { } ring) rings.Add(ring);
+            if (AreaKitRingFaces.Face(art, frame, GetViewportRect().Size) is { } face && AreaKitRoundPartsLayer.KitItem(art, face, (x, y)) is { } ring) rings.Add(_kit.Seat(ring, Position, Scale));
             else DrawTextureRect(texture, new Rect2(x, y, texture.GetWidth(), texture.GetHeight()), false);
         }
         _rings.Show(rings);
