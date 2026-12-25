@@ -487,7 +487,7 @@ def marker_parts(bases: dict[str, dict]) -> list[dict]:
 
 
 RING_METHOD_TEXT = {  # method of `ring_kit.py` -> (provenance prefix, what the face is)
-    "codex": ("codex", "the generated ring and dome, the sign by rule"),
+    "codex": ("codex", "the generated dome in the original's thin ring (4567), the sign by rule"),
     "marker": ("codex", "the #3207 marker symbol on the socket dome"),
     "wedge": ("codex", "a triangle by rule on the socket dome, lit frames glow (4801)"),
     "arrow": ("codex", "the arrow by rule E on the set's plate"),

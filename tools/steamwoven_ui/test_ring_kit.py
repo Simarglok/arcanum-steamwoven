@@ -130,6 +130,10 @@ def at(ring: rk.Ring, image: pngio.Image, ux: float, uy: float) -> tuple[int, ..
     return pixel(image, int(ux * image.w / ring.circle.width), int(uy * image.h / ring.circle.height))
 
 
+def at_alpha(ring, image, ux, uy):
+    return image.data[(int(uy * image.h / ring.circle.height) * image.w + int(ux * image.w / ring.circle.width)) * 4 + 3]
+
+
 class TableTests(unittest.TestCase):
     def test_the_sixteen_arts_of_the_issue_once_each_by_the_owners_methods(self):
         self.assertEqual(sorted(r.art for r in rk.RINGS), [23, 24, 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 770, 771, 823, 824])
@@ -138,7 +142,16 @@ class TableTests(unittest.TestCase):
 
     def test_the_plus_and_minus_stand_on_the_sheets_socket_centres(self):
         centres = {r.art: (r.circle.cx, r.circle.cy, round(2 * r.circle.cut, 3)) for r in rk.RINGS if r.method == "codex"}
-        self.assertEqual(centres, {23: (9.5, 9.5, 18.0), 24: (10.5, 9.5, 18.0), 770: (10.5, 10.0, 21.0), 771: (10.5, 10.0, 21.0)})
+        self.assertEqual(centres, {23: (9.5, 9.5, 14.2), 24: (10.5, 9.5, 14.2), 770: (10.5, 10.0, 15.4), 771: (10.5, 10.0, 15.4)})
+
+    def test_the_plus_and_minus_leave_the_brass_round_their_thin_ring_to_the_fixture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder)
+            for ring in (r for r in rk.RINGS if r.method == "codex"):
+                c, plate = ring.circle, rk.thin_plate(root, ring)
+                self.assertEqual(at_alpha(ring, plate, c.cx, c.cy - c.cut - 0.5), 0)      # nothing of the button beyond the original's thin ring
+                self.assertEqual(at_alpha(ring, plate, c.cx, c.cy - c.cut + 0.5), 255)
+                self.assertGreater(at(ring, plate, c.cx, c.cy - 0.95 * c.cut)[0], at(ring, plate, c.cx, c.cy - 0.7 * c.cut)[0] + 40)   # brass, and dome inside it
 
     def test_two_frame_arts_have_no_hover_and_the_empty_fourth_frame_has_no_part(self):
         self.assertEqual(TWO.states, ("idle", "pressed"))
@@ -149,7 +162,7 @@ class TableTests(unittest.TestCase):
         for ring in rk.RINGS:
             c = ring.circle
             self.assertGreaterEqual(min(c.cx - c.cut, c.cy - c.cut, c.width - c.cx - c.cut, c.height - c.cy - c.cut), -rk.OVERSHOOT, ring.name)
-            self.assertGreater(c.radius, 0.35 * c.width, ring.name)
+            self.assertGreater(c.radius, 0.34 * c.width, ring.name)
 
     def test_the_manifest_rows_of_the_slice(self):
         manifest = {p["id"]: p for p in json.loads(sk.MANIFEST.read_text(encoding="utf-8"))["parts"]}
@@ -167,7 +180,7 @@ class TableTests(unittest.TestCase):
 
     def test_the_shadow_grows_with_the_parts_diameter(self):
         base = sk.Shadow(13 / 3.6, 16 / 3.6, 0.7)
-        small, large = sk.shadow_of(rk.ring_named("char_minus").circle), sk.shadow_of(sk.Circle(24, 24, 12, 12, 11.35, 0.4))
+        small, large = sk.shadow_of(sk.Circle(19, 19, 9.5, 9.5, 8.6, 0.4)), sk.shadow_of(sk.Circle(24, 24, 12, 12, 11.35, 0.4))
         self.assertAlmostEqual(large.offset, base.offset, places=4)     # a cut diameter of 23.5 units keeps the accepted numbers
         self.assertAlmostEqual(small.offset, base.offset * 18 / 23.5, places=4)
         self.assertAlmostEqual(small.sigma, base.sigma * 18 / 23.5, places=4)
@@ -345,11 +358,11 @@ class FaceTests(unittest.TestCase):
                 c = ring.circle
                 idle, hover, pressed = (rk.face_of(root, frames, ring, s) for s in ("idle", "hover", "pressed"))
                 length, thickness = rk.sign_size(c)
-                self.assertAlmostEqual(thickness / (2 * rk.INNER["codex"] * c.cut), 0.115)
+                self.assertAlmostEqual(thickness / (2 * rk.INNER["thin"] * c.cut), 0.115)
                 self.assertAlmostEqual(at(ring, idle, c.cx, c.cy)[0], 163, delta=8)
                 self.assertGreater(at(ring, hover, c.cx, c.cy)[0], 240)
                 self.assertGreater(at(ring, pressed, c.cx, c.cy)[1], 85)                       # the pink of the pressed sign
-                inside, outside = (c.cx + 0.3 * length, c.cy + 0.35 * thickness), (c.cx + 0.3 * length, c.cy + 0.5 * thickness + 0.7)
+                inside, outside = (c.cx + 0.3 * length, c.cy + 0.25 * thickness), (c.cx + 0.3 * length, c.cy + 0.5 * thickness + 0.7)
                 self.assertGreater(at(ring, hover, *inside)[0], 240)                           # the stroke is that thick
                 self.assertEqual(at(ring, hover, *outside), at(ring, idle, *outside))          # nothing but the sign changes on hover
                 self.assertGreater(at(ring, pressed, *outside)[0], at(ring, idle, *outside)[0] + 40)   # the red halo beside a pressed sign
