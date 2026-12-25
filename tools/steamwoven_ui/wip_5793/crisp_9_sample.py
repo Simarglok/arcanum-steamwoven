@@ -139,8 +139,6 @@ if KIND:
     thick=ndi.binary_dilation(ndi.binary_propagation(big&ink_,mask=ndi.binary_dilation(big,iterations=3)&(dark<.8)),iterations=1)
     shore=ndi.distance_transform_edt(~(wall&ndi.binary_dilation(sea,iterations=6)))/S; near_=sea&(shore<17)&(uu<569)
     wd=ndi.distance_transform_edt(~(wall&ndi.binary_dilation(sea,iterations=8))); free_=wd>30; ink_=ndi.binary_dilation(ink0,iterations=9,mask=ink0|((dark<.80)&free_))&(free_|thick)
-    disk=np.hypot(*np.mgrid[-3:4,-3:4])<2.9; stem=ndi.binary_opening(dark<.62,structure=disk); hair=(ndi.distance_transform_edt(~stem)>1.6)&(wd<26)&(sea|(ndi.distance_transform_edt(~sea)<9)); ink_&=~hair; thick&=~hair
-    ink_&=~((uu>304)&(uu<332)&(vv>136)&(vv<151)&(dark>.52)&(np.hypot(uu-313.6,(vv-143)*.0)>1.7)&(uu<318))
     worm=near_&~thick; ink_&=~worm; ochre=(hue<.72)&(dark>.40)&~sea&(ndi.distance_transform_edt(~wall)<26)&(((uu>330)&(uu<450)&(vv>310))|((uu>445)&(uu<540)&(vv<90))); ink_&=~ndi.binary_opening(ochre,iterations=1)
     sm2=((dark<.74)&(np.abs(uu-319)<27)&(np.abs(vv-160)<26)&free_)|((dark<.74)&(uu>570)); l2,n2=ndi.label(sm2); ink_|=(np.bincount(l2.ravel())>26)[l2]&sm2&~sea|((np.bincount(l2.ravel())>60)[l2]&sm2&(uu>570))
     gold=(g(hue,.8)<.80)&(dark<.92)&sea; gl,n_=ndi.label(ndi.binary_closing(gold,iterations=2),np.ones((3,3))); sl=ndi.find_objects(gl); ok_=np.zeros(n_+1,bool)
@@ -156,11 +154,10 @@ if KIND:
         for b_ in(0,1):
             here=(low==a_)&(right==b_); m=(ok&nd(o)&(lo==a_)&(ri==b_)&~hd&~vd)
             def lp2(mm,s1,s2): mm=mm.astype(float); w1,w2,w3=g(mm,s1),g(mm,s2),g(mm,40); return np.dstack([(g(o[...,c]*mm,s1)+.03*g(o[...,c]*mm,s2)+1e-4*g(o[...,c]*mm,40))/(w1+.03*w2+1e-4*w3+1e-12) for c in range(3)])
-            wk=((np.arange(668)[None]-421)/27)**2+((np.arange(400)[:,None]-283)/18)**2>1
-            land_=lp2(m&~sea_u,2.0,7); far_=lp2(m&sea_u&wk&(sh_u>13),2.4,12); all_=lp2((ok&(lo==a_)&(ri==b_))&sea_u&wk&(sh_u>1.6),2.0,7)
+            land_=lp2(m&~sea_u,3.2,9); far_=lp2(m&sea_u&(sh_u>13),5,16); all_=lp2((ok&(lo==a_)&(ri==b_))&sea_u&(sh_u>1.6),2.2,8)
             T1=np.dstack([up(land_[...,c]) for c in range(3)]); T2=np.dstack([up(far_[...,c]) for c in range(3)]); T3=np.dstack([up(all_[...,c]) for c in range(3)]); inshore=np.clip((16-shore)/5,0,1)[...,None]
             sea_t=T3*(1-inshore)+np.maximum(T2,T3)*inshore; calm[here]=np.where(sea[...,None],sea_t,T1)[here]; shade[here]=(1-(T3@L)/np.maximum(sea_t@L,1)).clip(0,.7)[here]
-    broad=np.dstack([g(calm[...,c],38) for c in range(3)]); calm=np.clip(broad*1.025+(calm-broad)*1.25,0,250); calm=eased(calm); sm_=g(sea.astype(float),1.2)
+    calm=eased(calm); sm_=g(sea.astype(float),1.2)
     # grain
     if KIND=='A':
         jx,jy=[g(rng.normal(size=OUT),(30,3))*30*.35,g(rng.normal(size=OUT),(3,30))*30*.35]; gx=np.sin(2*np.pi*(xx+jx)/3.4); gy=np.sin(2*np.pi*(yy+jy)/3.4); cloth=.5*(gx+gy)+.55*gx*gy; 
@@ -170,20 +167,20 @@ if KIND:
         def fibres(n_f,a_):
             im=Image.new('L',(OUT[1]*2,OUT[0]*2),0); d=ID.Draw(im)
             for _ in range(n_f):
-                x,y,t,l_,c_=rng.uniform(0,OUT[1]*2),rng.uniform(0,OUT[0]*2),rng.uniform(0,2*np.pi),rng.uniform(10,30),rng.normal(0,.010); pts=[]
+                x,y,t,l_,c_=rng.uniform(0,OUT[1]*2),rng.uniform(0,OUT[0]*2),rng.uniform(0,2*np.pi),rng.uniform(14,60),rng.normal(0,.035); pts=[]
                 for _ in range(8): pts.append((x,y)); x+=l_/8*np.cos(t); y+=l_/8*np.sin(t); t+=c_*l_/8
                 d.line(pts,fill=int(rng.uniform(90,255)),width=1 if rng.random()<.75 else 2)
             return np.asarray(im.resize((OUT[1],OUT[0]),Image.BOX),float)/255
-        grain=.050*fibres(8000,1)-.050*fibres(8000,1)+.012*nz_(.55)+.010*nz_(3.2)
+        grain=.085*fibres(26000,1)-.085*fibres(26000,1)+.012*nz_(.55)+.010*nz_(3.2)
     spots=np.zeros(OUT)
     for _ in range(150):
         cx,cy,rr,a_=rng.uniform(76,592),rng.uniform(22,372),rng.uniform(.22,.75),rng.uniform(.05,.22); b=np.s_[max(int((cy-3)*S),0):int((cy+3)*S),max(int((cx-3)*S),0):int((cx+3)*S)]; spots[b]=np.maximum(spots[b],a_*np.exp(-(((uu[b]-cx)**2+(vv[b]-cy)**2)/rr**2)**1.5))
     flat=calm*(1+grain-grain.mean())[...,None]*(1-spots[...,None]*np.array([.8,1.,1.25]))
     # the shore: fine horizontal strokes that fade out from the coast
-    row=np.floor(vv*S/2.9).astype(int); pos=(vv*S/2.9)%1; per=rng.uniform(0,1,(row.max()+2,400)); brk=ndi.gaussian_filter1d(rng.normal(size=(row.max()+2,OUT[1])),7,axis=1); brk/=brk.std(); lift=ndi.gaussian_filter1d(rng.normal(size=(row.max()+2,OUT[1])),16,axis=1); lift=lift/lift.std()*.07
-    ix=np.minimum(xx.astype(int),OUT[1]-1); endj=ndi.gaussian_filter1d(rng.normal(size=(row.max()+2,OUT[1])),30,axis=1); endj/=endj.std(); want=np.clip((shade*1.55+.05+.35*np.exp(-shore/1.3))*np.clip((13+3*endj[row,ix]-shore)/9,0,1),0,.6)*sm_; wide=np.clip(want+.10*brk[row,ix]*(want>.04),0,.62)
-    hatch=np.clip((wide/2-np.abs(pos-.5-lift[row,ix]))*2.9+.5,0,1)*(want>.045)*np.clip(wide*8,0,1)*(uu<569)
-    flat=flat*(1-hatch[...,None])+flat*np.array([.56,.49,.41])*hatch[...,None]
+    row=np.floor(vv*S/3.7).astype(int); pos=(vv*S/3.7)%1; per=rng.uniform(0,1,(row.max()+2,400)); brk=ndi.gaussian_filter1d(rng.normal(size=(row.max()+2,OUT[1])),7,axis=1); brk/=brk.std(); lift=ndi.gaussian_filter1d(rng.normal(size=(row.max()+2,OUT[1])),16,axis=1); lift=lift/lift.std()*.07
+    ix=np.minimum(xx.astype(int),OUT[1]-1); endj=ndi.gaussian_filter1d(rng.normal(size=(row.max()+2,OUT[1])),30,axis=1); endj/=endj.std(); want=np.clip((shade*1.1+.10)*np.clip((13+3*endj[row,ix]-shore)/9,0,1),0,.6)*sm_; wide=np.clip(want*.95+.10*brk[row,ix]*(want>.04),0,.62)
+    hatch=np.clip((wide/2-np.abs(pos-.5-lift[row,ix]))*3.7+.5,0,1)*(want>.045)*np.clip(wide*8,0,1)*(uu<569)
+    flat=flat*(1-hatch[...,None])+flat*np.array([.50,.44,.36])*hatch[...,None]
     # the torn rim keeps its relief
     rim_=np.clip((4.5-ndi.distance_transform_edt(cover>.5)/S)/3,0,1)[...,None]
     r2=(new@L)/np.maximum(tone@L,1); obj=ndi.binary_erosion(ndi.binary_closing(ink_&(wd>24),iterations=4),iterations=3)|(keep&(uu>449)&(vv>300)&(np.abs(hue-1)+np.abs(red-1)*2>.25)); obj=g(obj.astype(float),1)[...,None]; toP=np.clip((r2-.70)/.20,0,1)[...,None]; lit_=new*(calm/np.maximum(tone,1)).clip(.8,1.25); 
@@ -227,14 +224,9 @@ burn=np.exp(-np.clip(me[:,None]-uu,0,None)/.55)*band*(cover_main>.3)*(uu>583); n
 # the cross: two strokes of a broad brush in the original's red, ink in this paper
 n_l=lambda sg:(lambda q_:q_/q_.std())(g(rng.normal(size=OUT),sg)); jit=.13*n_l(3)+.10*n_l(1.2); BX=np.s_[int(140*S):int(176*S),int(300*S):int(340*S)]; k0=(300,140); 
 def brush(p0,p1,wd): return strokes([(p0[0]-k0[0],p0[1]-k0[1]),((p0[0]+p1[0])/2-k0[0]+.12,(p0[1]+p1[1])/2-k0[1]-.1),(p1[0]-k0[0],p1[1]-k0[1])],wd,new[BX].shape[:2],S,jit[BX])
-s1_=brush((314.4,151.5),(324.6,164.0),2.9); s2_=brush((324.0,151.3),(313.7,164.1),2.75); 
-def dry(p0,p1,s_,seed_):      # the brush lifts: the last fifth of a stroke breaks into bristle streaks
-    ux,uy=p1[0]-p0[0],p1[1]-p0[1]; ln_=np.hypot(ux,uy); al_=((uu[BX]-p0[0])*ux+(vv[BX]-p0[1])*uy)/ln_; ac_=((uu[BX]-p0[0])*-uy+(vv[BX]-p0[1])*ux)/ln_
-    q_=np.random.default_rng(seed_); ln1=ndi.gaussian_filter1d(q_.normal(size=400),2.2); ln1/=ln1.std(); br_=ln1[np.clip(((ac_+4)*40).astype(int),0,399)]; u_=al_/ln_
-    return s_*np.clip(1.0-np.clip((u_-.80)/.24,0,1)*(1.0+.9*br_)-np.clip((.05-u_)/.16,0,1)*(.6+.5*br_),0,1)
-s1_=dry((314.7,151.9),(324.1,163.4),s1_,1); s2_=dry((323.7,151.7),(314.2,163.5),s2_,2); red_=np.maximum(s1_,s2_); inner=g(red_,2.2); edge_=np.clip((.97-inner)*1.6,0,1)*red_
+s1_=brush((314.7,151.9),(324.1,163.4),2.9); s2_=brush((323.7,151.7),(314.2,163.5),2.75); red_=np.maximum(s1_,s2_); inner=g(red_,2.2); edge_=np.clip((.97-inner)*1.6,0,1)*red_
 dens=(.97+.08*edge_+.10*np.minimum(s1_,s2_)+.05*n_l(5)[BX]); dens*=1-.16*np.clip(n_l(.8)[BX]-.9,0,1.5)
-under_=new[BX]; pap=tone[BX]; fac=np.array([120,40,18])/pap; faint=np.clip((under_@L)/np.maximum(pap@L,1),0,1.1); faint=1-(1-faint)*.30
+under_=new[BX]; pap=tone[BX]; fac=np.array([116,31,14])/pap; faint=np.clip((under_@L)/np.maximum(pap@L,1),0,1.1); faint=1-(1-faint)*.55
 inkd=pap*fac*faint[...,None]; m_c=(red_*np.clip(dens,0,1))[...,None]; new[BX]=under_*(1-m_c)+inkd*(1+.0*m_c)*m_c
 # 6 the two folds
 O=o@L; free=(ok&nd(o)).astype(float)
@@ -256,7 +248,7 @@ def ridge(d,A,along0,much,lose=1.0):   # d: units on the lit side of the crease 
     crack=np.exp(-(d/.16)**2)*np.clip(.5+.7*patch+.4*fib,0,1)*np.clip(A+.25,0,1); new=new*(1-.42*crack[...,None])
 dh,dv=hl[None]-vv,vl[:,None]-uu; AH=np.interp(np.arange(OUT[1])/S,np.arange(668)+.5,amount(0)); AV=np.interp(np.arange(OUT[0])/S,np.arange(400)+.5,amount(1)); print('ridge',AH[::200].round(),AV[::120].round())
 ridge(dh,np.clip(.25+.22*((np.arange(OUT[1])>1250)&(np.arange(OUT[1])<1640))+AH/19,0,1.45)[None]*(1-.6*(np.hypot(uu-CX2,vv-CY2)<24.5)),True,.18,.4); below=np.clip((np.arange(OUT[0])/S-np.interp(316,*H.T))/30,0,1)**.7
-ridge(dv,(np.clip(.6+AV/22,0,1.5)*below)[:,None],False,.10,np.clip((vv-262)/8,.08,1))
+ridge(dv,(np.clip(.6+AV/22,0,1.5)*below)[:,None],False,.135,np.clip((vv-262)/8,.08,1))
 qv=np.clip(.55+.5*ns(14,3),.1,1)*np.clip(1-3*below,0,1)[:,None]; new*=(1-.30*np.exp(-(dv/.17)**2)*qv+.07*np.exp(-((dv-.55)/.35)**2)*qv)[...,None]
 new*=(1-.065*np.exp(-np.clip(-dv,0,None)/4.5)*(dv<0)*np.clip((below[:,None]-.55)/.3,0,1))[...,None]
 spot=np.hypot(uu-315,vv-194.5)+.5*ns(2,2); sp=np.clip((3.4-spot)/1.2,0,1)[...,None]*.6; new=new*(1-sp)+tone*(1.10+.07*ns(.8,.8)[...,None])*sp

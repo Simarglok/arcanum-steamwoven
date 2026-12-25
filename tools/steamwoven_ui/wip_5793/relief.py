@@ -13,15 +13,14 @@ def field(o,mask,shape,uu,vv,seed=62):
     f-=g(f,3.2); return f,speck&(free>.5),m1
 def parts(new,o,mask,cover,uu,vv,tone,seed=62):
     f,speck,m1=field(o,mask,new.shape[:2],uu,vv,seed); rng=np.random.default_rng(seed); n=lambda k:(lambda q:q/q.std())(g(rng.normal(size=uu.shape),k))
-    a,b=[.16*n(2.2)+.22*n(5) for _ in(0,1)]                          # the places are kept, the pixel grid of the original is not
-    h=ndi.map_coordinates(f,[vv+a-.5,uu+b-.5],order=3,mode='nearest'); h/=h.std()
-    # the original's light and dark is one number a cell of 3.6 px; here it is a height, and what is seen is its lit slope with the paper's own small breaks in it
-    rough=h+.42*n(1.5)*(.5+np.abs(h)*.5)+.22*n(.9)
-    for _ in range(5):                                              # a shock filter gathers each slope into an edge, it adds no light
-        s_=g(rough,.6); gy,gx=np.gradient(s_); lap=ndi.laplace(g(rough,.9)); rough=rough-.40*np.sign(lap)*np.clip(np.abs(lap)*8,0,1)*np.hypot(gy,gx)
-    gy,gx=np.gradient(g(rough,.55)); lit=-(gx+gy); lit=np.tanh(lit/lit.std()*.8); lit/=lit.std()
-    fine=lit+.55*(rough-g(rough,3))/(rough-g(rough,3)).std(); fine-=g(fine,4); fine=np.tanh(fine/fine.std()*.6); fine/=fine.std(); fine*=.75+.4*np.clip(n(14),-1.2,1.6)
-    coarse=g(np.tanh(rough*.7),3); coarse-=g(coarse,12); coarse/=coarse.std()
+    a,b=[.30*n(2.6)+.30*n(6) for _ in(0,1)]                          # the places are kept, the pixel grid of the original is not
+    # the original's light and dark is the lit slope of its paper: back to the height, along the light from the upper left
+    F=np.fft.fft2(np.pad(f,64,mode='reflect')); ky,kx=[2*np.pi*k for k in np.meshgrid(np.fft.fftfreq(F.shape[0]),np.fft.fftfreq(F.shape[1]),indexing='ij')]; D=1j*(kx+ky); H=np.fft.ifft2(F*np.conj(D)/(np.abs(D)**2+.12)).real[64:-64,64:-64]; H=g(H,.65); H-=g(H,3.2)
+    h=ndi.map_coordinates(H,[vv+a-.5,uu+b-.5],order=3,mode='nearest'); h/=h.std(); h=h+.34*n(2.4)+.12*n(1.2)
+    for _ in range(5):                                               # each bump gets a rim: a shock filter gathers its slope into an edge
+        s_=g(h,.7); gy,gx=np.gradient(s_); lap=ndi.laplace(g(h,1.0)); h=h-.42*np.sign(lap)*np.clip(np.abs(lap)*8,0,1)*np.hypot(gy,gx)
+    gy,gx=np.gradient(g(h,.55)); lit=gx+gy; lit/=lit.std(); lit=np.sign(lit)*np.clip(np.abs(lit)-.30,0,2.1); lit*=np.clip(.62+.62*n(4.5),0,1.7); fine=lit/lit.std()       # bright towards the light, dark behind; between the rims the paper is left alone
+    coarse=g(np.tanh(h*.7),3); coarse-=g(coarse,9); coarse/=coarse.std()
     q=np.clip((new@L)/np.maximum(tone@L,1),0,1); through=.35+.65*np.clip((q-.45)/.4,0,1); edge=np.clip((cover-.9)*10,0,1)
     ys,xs=np.nonzero(speck); s=np.zeros(uu.shape)
     taken=[]

@@ -189,6 +189,8 @@ if KIND:
     spots=np.zeros(OUT)
     for _ in range(150):
         cx,cy,rr,a_=rng.uniform(76,592),rng.uniform(22,372),rng.uniform(.22,.75),rng.uniform(.05,.22); b=np.s_[max(int((cy-3)*S),0):int((cy+3)*S),max(int((cx-3)*S),0):int((cx+3)*S)]; spots[b]=np.maximum(spots[b],a_*np.exp(-(((uu[b]-cx)**2+(vv[b]-cy)**2)/rr**2)**1.5))
+    pz=np.load(W+'/tmp/paper13.npz')         # the very paper of the sample the owner chose: its tone, its fibres, its specks
+    good13=(pz['sea']==sea)&(pz['cover']>.98)&(cover>.98); near13=ndi.distance_transform_edt(good13); ii=ndi.distance_transform_edt(~ndi.binary_erosion(good13,iterations=2),return_distances=False,return_indices=True); c13=pz['calm'].astype(float); fill=c13[ii[0],ii[1]]; wf=g((near13<2).astype(float),1.2)[...,None]; ok13=((pz['sea'][ii[0],ii[1]]==sea))[...,None]; calm=np.where(ok13,c13*(1-wf)+fill*wf,calm); grain=pz['grain'].astype(float); spots=pz['spots'].astype(float)
     flat=calm*(1+grain-grain.mean())[...,None]*(1-spots[...,None]*np.array([.8,1.,1.25]))
     isle=np.zeros(OUT,bool)
     for k_ in('despair','islet','left'): c_=COAST[k_]; isle|=(uu>c_[:,0].min()/S-1)&(uu<c_[:,0].max()/S+1)&(vv>c_[:,1].min()/S-1)&(vv<c_[:,1].max()/S+1)
@@ -259,7 +261,7 @@ bare=new.copy(); printed(505.5,283,1693.8,1438.6,26,19.5,1.0,lambda X,Y:g((((X>-
 r_=(new@L)/np.maximum(bare@L,1); r_=r_*(1-np.clip((r_-.80)/.1,0,1))+np.clip((r_-.80)/.1,0,1); new=bare*np.maximum(r_,.05)[...,None]**np.array([.80,1.08,1.6])
 hx,hy=(382,385.5,388,390,392.5,394.5,396.5,399,401.5,404),(372,370,368.6,367,366.1,366.2,367.2,368.6,370,372); r8=np.random.default_rng(8); w8=lambda k:(lambda q:q/q.std())(ndi.gaussian_filter1d(r8.normal(size=OUT[1]),k)); top=np.interp(uu[0],hx,hy)+.12*w8(3)+.10*w8(8); hm=np.clip((vv-top[None])*S*.8+.5,0,1)*(uu>382)*(uu<404)*(vv>360); hl_=np.clip(1-(vv-top[None])/1.6,0,1)*np.clip((391-uu)/5,0,1); hm=(hm*(.90-.35*hl_)*np.clip(1+.10*ns_(1.1),0,1.1))[...,None]; new=new*(1-hm)+np.array((38,25,14))*hm      # the hill the paper's edge cuts
 r6=np.random.default_rng(6); n6=lambda *k:(lambda q:q/q.std())(g(r6.normal(size=OUT),k if len(k)>1 else k[0])); up_=lowb[None]-vv; deep=.95+.45*n6(3)+.35*n6(1.6,.7); fr=np.clip((deep-up_)*1.6,0,1)*np.clip(np.minimum(uu-368,411-uu)/3,0,1)*(up_>-1); fr=(fr*np.clip(.72+.22*n6(1.4,.6),0,1))[...,None]; fc=np.array((216,192,146))*(1+.10*n6(1.5,.6)[...,None])*(.72+.28*np.clip(up_/.55,0,1))[...,None]; new=new*(1-fr)+fc*fr      # the torn fringe under it, as on the edge beside
-sm_b=g(((uu>349)&(uu<390)&(vv>281)&(vv<310)).astype(float),5)[...,None]; sm_t=np.dstack([g(tone[...,c],1) for c in range(3)]); r5=np.clip(new/np.maximum(sm_t,1),.02,1.1); new=new*(1-sm_b)+sm_t*r5*np.clip(r5/.86,0,1)**.9*sm_b
+sm_b=g(((uu>349)&(uu<390)&(vv>281)&(vv<310)).astype(float),5)[...,None]; sm_t=np.dstack([g(tone[...,c],1) for c in range(3)]); r5=np.clip(new/np.maximum(sm_t,1),.02,1.1); new=new*(1-sm_b)+sm_t*r5*np.clip(r5/.90,0,1)**1.9*sm_b
 for a_,b_,c_,d_ in ((576.2,157.3,579.2,159.1),(580.2,157.6,583.6,159.1),(569.4,143,570.3,170),(575.9,161,577,171)): e9=g(((uu>a_)&(uu<c_)&(vv>b_)&(vv<d_)).astype(float),.8)[...,None]; new=new*(1-e9)+tone*(1+.02*ns_(.8)[...,None])*e9
 ck('after compass')
 t_=np.clip((7-np.hypot((uu-320.3)*1.3,vv-223.5))/2,0,1)*np.clip(((new[...,1]/np.maximum(new[...,0],1))-.93)/.05,0,1); new=new*(1-t_[...,None])+(new@L)[...,None]*np.array([1.09,.99,.79])*t_[...,None]
