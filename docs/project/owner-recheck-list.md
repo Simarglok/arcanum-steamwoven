@@ -2221,3 +2221,13 @@ finishes that run with the original rules and walks at once with ours.
 | 1 | Load a companion past 60 % (Sogg Mead Mug 4500, Magnus 3000, Gar 3300) and run away from it. | It walks after you and falls behind; when you stop, it comes up. If you get more than about 30 tiles ahead, it appears beside you. | open |
 | 2 | Take items back until it is below 60 % and run again. | It runs after you again. | open |
 | 3 | Start a fight with the loaded companion some tiles away from the enemy. | It walks to the enemy and attacks. | open |
+
+## ARC-WORLD-5733 — a companion away from its home map drops and throws its own things (2026-12-25)
+
+A companion you took to another map now loses the things it came with there as it does at home (issue #5733): a critical hit or the Disarm spell makes it drop its weapon, and the weapon lies on the map you are on.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take a companion with its own weapon to another map and fight until a critical hit makes it drop the weapon (or cast Disarm on it). | The weapon lies on the ground near it and is no longer in its list. | open |
+| 2 | Save, load, and look again; then pick the weapon up yourself. | It lies where it fell; after the pickup it is in your pack only. | open |
+| 3 | Give it back and look at the companion's inventory, then go to its home map. | The companion has one such weapon; none lies on the ground or appears a second time. | open |
