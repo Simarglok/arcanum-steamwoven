@@ -2222,6 +2222,16 @@ finishes that run with the original rules and walks at once with ours.
 | 2 | Take items back until it is below 60 % and run again. | It runs after you again. | open |
 | 3 | Start a fight with the loaded companion some tiles away from the enemy. | It walks to the enemy and attacks. | open |
 
+## ARC-WORLD-5733 — a companion away from its home map drops and throws its own things (2026-12-25)
+
+A companion you took to another map now loses the things it came with there as it does at home (issue #5733): a critical hit or the Disarm spell makes it drop its weapon, and the weapon lies on the map you are on.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take a companion with its own weapon to another map and fight until a critical hit makes it drop the weapon (or cast Disarm on it). | The weapon lies on the ground near it and is no longer in its list. | open |
+| 2 | Save, load, and look again; then pick the weapon up yourself. | It lies where it fell; after the pickup it is in your pack only. | open |
+| 3 | Give it back and look at the companion's inventory, then go to its home map. | The companion has one such weapon; none lies on the ground or appears a second time. | open |
+
 ## ARC-WORLD-5730 — the pocket of a companion in a cave (2026-12-25)
 
 A companion can be robbed on every map, not only on the map it comes from (issue #5730). Save the game first.
@@ -2242,6 +2252,18 @@ The college chosen in the spell pane (`M`) is saved with the game (issue #5785).
 | 1 | With a hero who knows spells of two colleges, press `M`, choose the second college, press F7, choose the first college and press F8. Open the pane again. | The second college is chosen and its spells show. | open |
 | 2 | Save, leave the game, start it again and load the save. | The college chosen at the save is chosen. | open |
 | 3 | Load a save made before this change. | The game loads; the pane starts on the first college, Conveyance. | open |
+
+## ARC-DEV-5808 — the macOS disk image on another Mac (2026-12-25)
+
+The macOS package is for Apple Silicon only and comes as `Arcanum Steamwoven macOS Apple Silicon.dmg` (issue #5808). Take it from `artifacts/packages/macos`
+of the first daily package after the merge and send it to another Mac with Apple Silicon by AirDrop or a download, so that macOS marks it.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Double-click the image on the other Mac. | A window with the app, a link to Applications and `README.txt`. | open |
+| 2 | Double-click `README.txt`. | It opens in TextEdit and is easy to read. | open |
+| 3 | Follow its four steps. Compare the names of the buttons and panes with what macOS shows. | The names are the same, and the game opens after Open Anyway. | open |
+| 4 | Quit and start the game again from Applications. | It opens with a double click and no question. | open |
 
 ## ARC-RENDER-5716 — a dead companion in a cave lies in what it wore (2026-12-25)
 
