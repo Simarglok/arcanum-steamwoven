@@ -23,6 +23,7 @@ VALUES = {  # what the keys that decide about security may say
 }
 EXPRESSIONS = frozenset(("if: ${{ !cancelled() }}", "group: tests-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}"))
 HIDDEN = re.compile(r"\|\||\bexit 0\b|\bset \+|;\s*(?:true|:)")  # a script that passes although its command failed
+CLOSED = re.compile(r"'[^']*'|\[(?:[\w*-]+|'[^']*')(?:, (?:[\w*-]+|'[^']*'))*\]")  # a quoted value or list that ends on its line
 BLOCK = re.compile(r"[|>][-+]?")
 
 
@@ -53,7 +54,8 @@ def findings(text: str) -> list[str]:
             block = indent
             if key != "run":
                 found.append(f"a text block outside run: {key}")
-        elif value is not None and (value[0] in "{&*!|>\"" or value[0] == "[" and key != "branches"):
+        elif value is not None and (value[0] in "{&*!|>\"" or value[0] == "[" and key != "branches"
+                                    or value[0] in "'[" and not CLOSED.fullmatch(value)):
             found.append(f"a value that is not plain: {line.strip()}")
         elif key in VALUES and not VALUES[key].fullmatch(value or "") and not (key == "contents" and value is None):
             found.append(f"{key} may not be {value}")
@@ -94,7 +96,8 @@ class WorkflowTests(unittest.TestCase):
         docs = "run: python3 -B tools/docs_check.py"
         steps = [docs + " || true", docs + " || :", docs + "; exit 0", "run: echo ${{ github.ref_name }}", "run : ls", '"run": ls', "continue-on-error: true",
                  "run: |\n          # ${{ github.event.head_commit.message }}", "run: |\n          cat <<X\n          - ${{ github.event.head_commit.message }}\n          X",
-                 "run: |\n          false || true", "env:\n          A: ${{ join(github.*, ',') }}", "script: x", '"\\x75ses": evil/x@main', "if: false", "shell: sh"]
+                 "run: |\n          false || true", "env:\n          A: ${{ join(github.*, ',') }}", "script: x", '"\\x75ses": evil/x@main', "if: false", "shell: sh",
+                 "name: 'x\n  run: |\n    y'\n        uses: evil/x@main", "name: 'x\n  run: |\n    y'\n        continue-on-error: true"]
         jobs = ["mac: {runs-on: my-mac, steps: [{run: ls}]}", "mac:\n    runs-on: my-mac", "mac:\n    runs-on:\n      group: g", "mac:\n    runs-on: [self-hosted, macOS]",
                 "mac:\n    container: evil/image:latest", "mac:\n    permissions: write-all", "mac:\n    steps:\n      -  run: ls", "mac:\n    steps:\n      - {run: ls}",
                 "mac:\n    steps:\n      - ? uses\n        : evil/x@main"]
