@@ -15,7 +15,10 @@ passing run of this checkout on the files as they are now:
 A path no zone row names selects `complete` (fail closed) and is named in the output. A run counts when its recorded
 working-tree hash (taken when the step started) equals the current one, or when no file that chose a zone differs between the two (a later merge of main, a
 rebase, or an edit of a document does not void a smoke; a change to a file of the diff does). It never starts a smoke and
-needs no Godot: it reads git and one file.
+needs no Godot: it reads git, the journal and the merge turn.
+
+ARC-DEV-5841: it names the holder of the merge turn (merge_turn.py) and does not pass while another checkout holds it, nor
+after this checkout lost it, until it takes it again; a docs-only diff needs no turn.
 
     ./arcanum smoke verify-pr [--base REF]
 
@@ -28,7 +31,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
-from . import smoke_history, smoke_zones, viewer_tests
+from . import merge_turn, smoke_history, smoke_zones, viewer_tests
 
 STAGE, CRASH_SITE_STEP, SELF_TEST = "stage", "crash-site", "self-test"
 VIEWER_TESTS = viewer_tests.STEP  # ARC-DEV-4303
@@ -187,6 +190,12 @@ def run(args: argparse.Namespace, say: Callable[[str], None] = lambda line: prin
         return 2
     for line in smoke_zones.describe(selection, mark, base):
         say(line.replace("SMOKE auto:", "SMOKE verify-pr:", 1))
+    refused, turn = merge_turn.refusal(files)
+    say(f"SMOKE verify-pr: {turn}")
+    if refused is not None:
+        say(f"SMOKE verify-pr FAIL: {refused}; run `./arcanum merge-turn take`, merge a fresh origin/main, rerun what it touches "
+            "and run this check again")
+        return 1
     if not needs(selection, known) and not viewer_needs(files):
         say("SMOKE verify-pr PASS: no smoke zone covers this diff, nothing is required")
         return 0
