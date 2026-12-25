@@ -511,6 +511,7 @@ src/Arcanum.Session/GameSessionNpcEffects.cs,RemoveNpcEffectsCausedBy,pending,
 src/Arcanum.Session/GameSessionNpcHandOver.cs,HandItemBetweenNpcs,exempt,host
 src/Arcanum.Session/GameSessionNpcInventory.cs,AddItemToNpc,pending,
 src/Arcanum.Session/GameSessionNpcInventory.cs,RemoveItemFromNpc,pending,
+src/Arcanum.Session/GameSessionNpcLoad.cs,SettleNpcEncumbrance,exempt,host
 src/Arcanum.Session/GameSessionNpcObjectStrike.cs,AttackObjectByNpc,exempt,reference
 src/Arcanum.Session/GameSessionNpcPickPocket.cs,PickPocketByNpc,pending,
 src/Arcanum.Session/GameSessionNpcPickup.cs,PickUpItemByNpc,exempt,host

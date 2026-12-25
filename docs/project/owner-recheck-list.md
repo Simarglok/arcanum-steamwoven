@@ -2057,3 +2057,14 @@ A follower stunned on another map than its own shook the stun off at once; it is
 | --- | --- | --- | --- |
 | 1 | Take Virgil into the Crash Site cave or a later dungeon and fight until a critical hit stuns him. | He sways in his stunned pose and does nothing for some seconds, then fights on. | open |
 | 2 | Let a follower fall unconscious or die in a dungeon. | The fall, the get-up and the death play at their natural speed. | open |
+
+## ARC-COMBAT-5707 — a loaded companion slows down and tires (2026-12-25)
+
+A companion you load past a threshold now loses 2 points of Speed for each encumbrance level at once, and from 60 % of what it can carry its fatigue drains; unloaded, it recovers its Speed (issue #5707). It holds with both rule sets. In a save made before,
+a companion that is already loaded keeps its Speed until an item changes its level.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Give a companion heavy items (Sogg Mead Mug: more than 1125 in all; Magnus 750; Gar 825) and look at Speed on its sheet. | Speed is 2 lower with each level passed, and it walks slower. Magnus loses nothing at his first level. | open |
+| 2 | Take the items back. | Speed returns to its value from before. | open |
+| 3 | Load it past 60 % (Sogg 4500, Magnus 3000, Gar 3300) and play for a while. | Its fatigue bar goes down slowly, but the load alone does not make it fall. | open |

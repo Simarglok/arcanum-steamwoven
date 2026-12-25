@@ -30,6 +30,8 @@ public static class WorldAssembly
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(combat);
         session.NpcLifeTarget = npc => combat()?.Build(session, npc).Combat?.Target;
+        // ARC-COMBAT-5707: and what an item entering or leaving an NPC's list recalculates its encumbrance from.
+        session.NpcLoadFacts = npc => combat() is { } host && host.StoredStats(npc) is { Count: SessionCritterIndexedWrites.StatCount } stored && host.Critter(npc)?.Target is { } target ? new(target, stored) : null;
     }
 
     /// <summary>The talk's guard conditions, random draws, float lines and get area are answered by the shown map's use host (null while none is shown: the viewer's cave swap).</summary>

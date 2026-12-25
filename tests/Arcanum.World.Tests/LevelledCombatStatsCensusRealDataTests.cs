@@ -261,6 +261,58 @@ public sealed class LevelledCombatStatsCensusRealDataTests
         Assert.AreEqual((2, true, loaded), (stored, points > 0, changed > 0));
     }
 
+    /// <summary>Opt-in ARC-COMBAT-5707 census: the installed companions as recruited, with the items they are placed with, picking up weights of a fiftieth of their carry weight one by one: the load at which each encumbrance level begins and the speed it leaves.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_load_that_slows_a_companion_is_counted()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
+        var installed = InstalledCompanions.Read(root);
+        using var measure = InstalledCompanions.Session(root, installed.Hero);
+        const int Weights = 50;
+        var known = installed.All.Where(companion => companion.Fields is not null).Select((companion, index) =>
+        {
+            var entity = $"oid:companion:{index}";
+            var build = SessionCritterCombat.From(entity, companion.Fields!).Combat!;
+            var carry = measure.Levelled(build).EffectiveStat(CharacterStat.CarryWeight, LifeState.Unharmed);
+            var ground = Enumerable.Range(0, Weights).Select(n => new SessionSeedItem($"oid:weight:{index}:{n}", new(new(SessionItemType.Generic, 0, 0, 0), carry / Weights, 0, 0, null, []), new(100, 200))).ToArray();
+            return (companion.Who, Fields: companion.Fields!, companion.Load, Ground: ground, Entity: entity, Build: build);
+        }).ToArray();
+        var facts = known.ToDictionary(c => c.Entity, c => new SessionNpcLoadFacts(c.Build.Target, c.Fields.Critter!.BaseStats));
+        var asked = 0;
+        var picks = 0;
+        // A seed holds 2048 items, so the companions come a few to a session.
+        foreach (var part in known.Chunk(20))
+        {
+            using var session = InstalledCompanions.Session(root, installed.Hero);
+            var map = session.QueryActor().Map;
+            session.NpcLoadFacts = npc => { asked++; return facts.GetValueOrDefault(npc); };
+            Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(map, new([.. part.Select(c => new SessionSeedHolder(c.Entity, SessionHolderKind.Npc, false, false, [], [.. c.Load.Select(item => item.Entity)]))],
+                [.. part.SelectMany(c => c.Load.Concat(c.Ground))])).Failure);
+            foreach (var (who, fields, _, ground, entity, build) in part)
+            {
+                SessionNpcCarry Carry() => session.QueryNpcCarry(map, build.Target, fields.Critter!.BaseStats, fields.Critter.BaseStats[0])!;
+                int Entries() => session.QueryNpcEffects(build.Target)!.Count(158);
+                int Speed() => session.Levelled(build).EffectiveStat(CharacterStat.Speed, LifeState.Unharmed);
+                var last = Carry();
+                var steps = new List<string> { $"level {last.Level} at {last.Weight} speed {Speed()}" };
+                foreach (var weight in ground)
+                {
+                    Assert.AreEqual(GameSessionFailure.None, session.PickUpItemByNpc(session.Version, entity, weight.Entity, _ => SessionInsertVerdict.Accepted).Failure, who);
+                    picks++;
+                    var now = Carry();
+                    if (now.Level == last.Level) continue;
+                    Assert.AreEqual(Arcanum.Simulation.Items.CarryRules.EffectEntries(now.Level), Entries(), who);
+                    steps.Add($"level {now.Level} from {Arcanum.Simulation.Items.CarryRules.Threshold(now.Level - 1, now.CarryWeight)} speed {Speed()}");
+                    last = now;
+                }
+                Assert.AreEqual(6, last.Level, who);
+                Console.WriteLine($"ARC-COMBAT-5707 {who} carries {last.CarryWeight}: {string.Join("; ", steps)}");
+            }
+        }
+        Console.WriteLine($"ARC-COMBAT-5707 companions={known.Length} pickups={picks} host-reads={asked}");
+        Assert.AreEqual(picks, asked, "one read of the host a pickup");
+    }
+
     private readonly record struct Shown(int Damage, int Armour, int Dodge, int Level, int Aptitude, int Intelligence, int Constitution, int Willpower)
     {
         public override string ToString() => $"doll {Damage}/{Armour} dodge {Dodge} level {Level} aptitude {Aptitude} int {Intelligence} con {Constitution} will {Willpower}";
