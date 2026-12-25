@@ -93,6 +93,20 @@ public partial class ViewerToolsApp
             var dying = await Drawn(80, () => AreaAiHostNow()?.DyingRunning(entity) == true, "dying");
             require(NpcAnimationClip(entity, AreaFallenPoses.FallDown) is { Frames: > 2 } && dying.Count > 2,
                 $"the dead visitor is drawn with its dying ART: {dying.Count} frames, clip {NpcAnimationClip(entity, AreaFallenPoses.FallDown)}");
+            // ARC-WORLD-5729: the group bound again no longer holds the dead visitor; its body is still drawn where it died and a press on it targets its list. Shown as new (a load, the map entered again) it lies at once.
+            var died = session.QueryMapChange(new(CurrentAreaMap), AreaCompanionPlacement.Key(entity)) is { } value ? AreaCompanionPlacement.Decode(value)?.World : null;
+            foreach (var asNew in new[] { false, true })
+            {
+                if (asNew) { _lyingShows.Clear(); _lyingBaseline = null; _fallenStamp = null; }
+                BindAreaCompanions();
+                await Settle();
+                await Shot(asNew ? "held" : "dead");
+                require(_areaCompanions?.Companions.Any(c => c.Entity == entity) != true, "the group bound again does not hold the dead visitor");
+                require(_fallenBodies.TryGetValue(key, out var lying) && died is { } at && (lying.MapX, lying.MapY) == (at.X, at.Y) && _canvas!.AreaVisibleCommands.Any(c => c.Identity == key),
+                    $"the dead visitor's body is drawn on the cell it died on (shown as new: {asNew})");
+                require(AreaInventoryTargetOf(key) is { Kind: AreaInventoryTargetKind.DeadNpc } target && target.Entity == entity, "a press on the body targets its list");
+            }
+            GD.Print($"ARC-WORLD-5729 native-smoke visitor-body PASS visitor={entity} map={CurrentAreaMap} cell={died} items={_inventoryHost!.View(session, null, CurrentAreaMap, entity).Loot.Count}");
             GD.Print($"ARC-COMBAT-5673 native-smoke visitor-stun PASS visitor={entity} map={CurrentAreaMap} home={companion.Template.Home.RuntimeMap} stunFrames={stunned.Count} dyingFrames={dying.Count}");
         }
         finally

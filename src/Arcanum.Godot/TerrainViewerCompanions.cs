@@ -56,12 +56,12 @@ public partial class TerrainViewerApp
         lap.Step("visitors");
         if (_readyMapName is not null) RefreshVisitorBodies(session, grid);
         lap.Step("bind");
+        // ARC-SCRIPT-4131, ARC-WORLD-5729: a dead or destroyed NPC of another window or map number is no companion; its list is attached all the same, before the templates are asked who is dead and before the companions' own windows are read (so those are read last).
+        _inventoryHost?.AttachFallenHolders(session, CurrentAreaMap);
         var templates = _readyMapName is null ? _companionTemplates : AreaCompanionBodies.Included(session, _companionTemplates, SpeakerDead);
         var group = CompanionBodies.Bind(templates, session, grid, new(CurrentAreaMap),
             // ARC-UI-039: never the hero body's timing; ARC-WORLD-5468: a companion steps with its own body's (CompanionLive.TimingOf), the human's where that does not read.
-            grid.Timing is null ? null : GaitTiming.HumanFixed,
-            // ARC-SCRIPT-4131: a dead or destroyed NPC of another window of the shown map number is no companion, its list is attached again all the same (first, so the companions' windows are read last).
-            () => _inventoryHost?.AttachFallenWindowHolders(session, CurrentAreaMap));
+            grid.Timing is null ? null : GaitTiming.HumanFixed);
         lap.Step("living");
         NoteLivingCompanions();
         lap.Step("frames");

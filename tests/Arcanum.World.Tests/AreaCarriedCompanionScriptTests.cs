@@ -210,6 +210,59 @@ public sealed class AreaCarriedCompanionScriptTests
         Check(loaded);
     }
 
+    private sealed class HomeMap(AreaInventoryMap home) : IMapRecordSource
+    {
+        public MapRecordsLoad Load(int runtimeMap, CancellationToken token) => runtimeMap == home.RuntimeMap ? new(home, string.Empty) : new(null, "no such map");
+    }
+
+    [TestMethod]
+    public void The_body_of_a_companion_that_died_on_a_map_of_another_number_is_a_loot_target_there_and_not_at_home()
+    {
+        // ARC-WORLD-5729: the list is on the home map's seed, the body on the visited map.
+        var (template, _) = AreaVisitorTalkTests.Load();
+        var companion = Record(template);
+        string taken = "oid:" + new string('d', 64), kept = "oid:" + new string('f', 64);
+        AreaObjectRecord Row(char id) => companion with { Key = companion.Key with { ObjectIdSha256 = new string(id, 64) }, Type = 5 };
+        SessionSeedItem Item(string entity) => new(entity, new SessionItemFacts(new(SessionItemType.Food, 4601, 3601, 33601), 5, 0, 0, null, []), null);
+        var shown = new AreaInventoryMap(Visited.RuntimeMap, new([], []), new Dictionary<string, AreaObjectRecord>());
+        var own = new AreaInventoryMap(Home.RuntimeMap, new([new SessionSeedHolder(template.Entity, SessionHolderKind.Npc, false, false, [], [taken, kept])], [Item(taken), Item(kept)]),
+            new Dictionary<string, AreaObjectRecord> { [template.Entity] = companion, [taken] = Row('d'), [kept] = Row('f') });
+        using var first = ConversationSessionFixture.CreateWithHero(Visited.RuntimeMap);
+        Assert.AreEqual(GameSessionDisposition.Changed, first.ApplyChanges(first.Version, null,
+            [.. AreaCompanionPlacement.Edits(template, Visited, new CellCoord(13, 20), NeighborDirection.XPlus), new(Home, AreaCompanionPlacement.MapKey(template.Entity), Visited.RuntimeMap)]).Disposition);
+        var living = new AreaInventoryHost([shown], records: new HomeMap(own));
+        Assert.AreEqual(GameSessionFailure.None, living.Attach(first));
+        living.AttachFallenHolders(first, Visited.RuntimeMap);
+        Assert.IsNull(living.Target(first, Visited.RuntimeMap, companion.Key), "a living companion is no loot target");
+        Assert.IsNull(living.AddedRow(template.Entity), "and no body of it is drawn");
+        Assert.AreEqual(GameSessionDisposition.Changed, first.Kill(first.Version, SessionLifeTarget.Critter(template.Entity, new LifeFacts(), LifeState.Unharmed)).Disposition);
+
+        AreaInventoryHost Check(GameSessionOwner session, params string[] items)
+        {
+            var host = new AreaInventoryHost([shown], records: new HomeMap(own));
+            Assert.AreEqual(GameSessionFailure.None, host.Attach(session));
+            host.AttachFallenHolders(session, Visited.RuntimeMap);
+            var body = host.Target(session, Visited.RuntimeMap, companion.Key);
+            Assert.AreEqual((AreaInventoryTargetKind.DeadNpc, template.Entity), (body?.Kind ?? default, body?.Entity));
+            Assert.IsTrue(host.IsDeadNpc(session, Visited.RuntimeMap, companion.Key));
+            Assert.AreEqual(AreaContainerOpenOutcome.Opened, AreaContainerLoot.Body(session, Visited.RuntimeMap, template.Entity, body!.Row, null).Outcome);
+            CollectionAssert.AreEqual(items, host.View(session, null, Visited.RuntimeMap, template.Entity).Loot.Select(line => line.Entity).ToArray());
+            // The home map holds no body of it: neither its stored row nor its list there is one to loot.
+            var atHome = new AreaInventoryHost([own]);
+            Assert.IsNull(atHome.Target(session, Home.RuntimeMap, companion.Key));
+            Assert.IsFalse(atHome.IsDeadNpc(session, Home.RuntimeMap, companion.Key));
+            return host;
+        }
+
+        var host = Check(first, taken, kept);
+        Assert.AreEqual(GameSessionDisposition.Changed, host.Loot(first, template.Entity, taken).Disposition);
+        Assert.AreEqual(Home, first.QueryPcInventory().Single().Origin, "the item keeps the map its row is of");
+        Check(first, kept);
+        using var loaded = ConversationSessionFixture.SaveAndLoad(first);
+        Check(loaded, kept);
+        Assert.AreEqual(1, loaded.QueryPcInventory().Count);
+    }
+
     [TestMethod]
     public void A_carried_companions_deferred_call_runs_a_command_of_the_whole_set_over_its_home_record()
     {
