@@ -2477,7 +2477,7 @@ The original's Bink movies play through `ffmpeg` as a separate program ([Bink mo
 
 ### Own FFmpeg build (ARC-DEV-5787)
 
-`tools/local_dev/ffmpeg_build.py` builds a small FFmpeg of our own for macOS (universal: arm64 from macOS 13.0, x86_64 from 12.0) and Windows (x64), under
+`tools/local_dev/ffmpeg_build.py` builds a small FFmpeg of our own for macOS (arm64, from macOS 13.0; Apple Silicon only since ARC-DEV-5808) and Windows (x64), under
 LGPL-2.1-or-later, that decodes the original's movies and nothing else. It is the program [the packages carry](packaging.md#ffmpeg-in-the-packages-arc-dev-5788)
 (ARC-DEV-5788). What shipping it asks for:
 [Bink movies, section 9](../research/bink-movies.md#9-the-projects-own-ffmpeg-and-what-shipping-it-asks-for-arc-dev-5787).
@@ -2503,17 +2503,16 @@ python3 -B tools/local_dev/ffmpeg_build.py compare --movies FOLDER [--movies FOL
 - **Output.** `out/mac` and `out/win` are each complete: the two programs, the source archive, `COPYING.LGPLv2.1`, FFmpeg's `LICENSE.md`, `SOURCE.txt` (version, source
   archive, configure line), for Windows the two notices of the compiler's runtime, and `build.json` (version, licence, configure line, components, compiler, SHA-256 of
   the source archive and of every file). An unfinished or failed build never replaces an output. A second build from another folder gave the same bytes for all four programs (2026-12-25).
-- **Checks in every build.** The licence and the exact component list that configure chose; no path of this machine in a program; on macOS both architectures, the minimum
-  system, only system libraries, a valid ad-hoc signature and the text of `-L` (of the Intel half too, where Rosetta is there); on Windows the header (x64, console) and an import table of system DLLs only (the C runtime is the
+- **Checks in every build.** The licence and the exact component list that configure chose; no path of this machine in a program; on macOS arm64 and nothing else, the minimum
+  system, only system libraries, a valid ad-hoc signature and the text of `-L`; on Windows the header (x64, console) and an import table of system DLLs only (the C runtime is the
   UCRT of Windows 10 and later). The Windows programs were never started: that is part of the owner's check ([#5624](https://github.com/Simarglok/arcanum-steamwoven/issues/5624)).
-- **Limits.** The Intel half was run under Rosetta only, on no Intel Mac. It and the Windows build use no nasm code (`--disable-x86asm`: nasm is not installed). The build reads `.bik` only, so the unit tests,
+- **Limits.** The Windows build uses no nasm code (`--disable-x86asm`: nasm is not installed). The build reads `.bik` only, so the unit tests,
   which make their test movies with FFmpeg itself, still need a full FFmpeg; the smoke stage `movies` plays installed movies with it instead.
 
 The configure lines (the prefix is fixed, because FFmpeg writes it and the line into the programs):
 
 ```text
 mac arm64: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --arch=arm64 --cc=clang --enable-pthreads --extra-cflags='-mmacosx-version-min=13.0' --extra-ldflags='-mmacosx-version-min=13.0'
-mac x86_64: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --enable-cross-compile --target-os=darwin --arch=x86_64 --cc=clang --disable-x86asm --enable-pthreads --extra-cflags='-arch x86_64 -mmacosx-version-min=12.0' --extra-ldflags='-arch x86_64 -mmacosx-version-min=12.0'
 win x86_64: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --enable-cross-compile --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- --cc=x86_64-w64-mingw32-clang --host-cc=/usr/bin/clang --disable-x86asm --disable-pthreads --enable-w32threads --extra-ldflags='-static -Wl,--no-insert-timestamp'
 ```
 

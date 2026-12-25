@@ -4,12 +4,13 @@
   package's own copy of the template holds the arm64 half only and an Info.plist that names no other processor.
 - `check_arm64`: no file of the finished app holds code of another processor (Mach-O files, and .NET assemblies by their PE header).
 - `readme`: the README of the image, taken from the marked part of the player instruction, so the text has one source.
-- `make` and `check`: the image with the app, a link to Applications and the README. It is made without mounting anything, then
-  verified, mounted read-only at a folder of the caller, compared file by file with the app and unmounted, also after a failure.
+- `make` and `check`: the image with the app, a link to Applications and the README. It is mounted
+  only at folders of the caller, without a Finder window; after it is made it is verified, mounted read-only, compared file by file with the app and unmounted, also after a failure.
 Docs: docs/workflow/packaging.md#the-macos-disk-image-arc-dev-5808.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 import os
 from pathlib import Path
@@ -18,7 +19,7 @@ import stat
 import struct
 import subprocess
 import time
-from typing import Callable
+from typing import Callable, Iterator
 import zipfile
 
 LINK, LINK_TARGET = "Applications", "/Applications"
@@ -128,15 +129,17 @@ def readme(instruction: str) -> str:
 # --- the image -------------------------------------------------------------------------------------------------------
 
 def make(app: Path, text: str, image: Path, work: Path, step: Step) -> None:
-    """Writes `image` from the app, the link and the README. Nothing is mounted: `hdiutil create -srcfolder` would mount a volume of
-    its own in /Volumes, and took ten times as long."""
-    content, plain = work / "content", work / "plain.dmg"
-    content.mkdir(parents=True)
-    # A clone: no second copy of the app on the disk.
-    step("image-copy", ["/bin/cp", "-cRp", str(app), str(content / app.name)])
-    (content / LINK).symlink_to(LINK_TARGET)
-    (content / README).write_text(text, encoding="ascii")
-    step("image-make", [HDIUTIL, "makehybrid", "-hfs", "-hfs-volume-name", app.stem, "-o", str(plain), str(content)])
+    """Writes `image` with the app, the link and the README, through a writable image mounted at a folder of `work`. Not with
+    `hdiutil create -srcfolder`, which mounts a volume of its own in /Volumes, nor with `makehybrid`, which gives every file Finder
+    information, so that the app's signature is no longer valid."""
+    plain, mount = work / "plain.dmg", work / "mount"
+    work.mkdir(parents=True)
+    megabytes = sum(path.lstat().st_size // 1024 + 8 for path in app.rglob("*")) // 1024 * 11 // 10 + 20
+    step("image-create", [HDIUTIL, "create", "-size", f"{megabytes}m", "-fs", "HFS+", "-volname", app.stem, str(plain)])
+    with mounted(plain, mount, "image-fill", step):
+        step("image-copy", ["/bin/cp", "-Rp", str(app), str(mount / app.name)])
+        (mount / LINK).symlink_to(LINK_TARGET)
+        (mount / README).write_text(text, encoding="ascii")
     step("image-compress", [HDIUTIL, "convert", str(plain), "-format", FORMAT, "-o", str(image)])
     plain.unlink()
 
@@ -169,14 +172,23 @@ def unmount(mount: Path, sleep: Callable[[float], None] = time.sleep) -> None:
         raise ImageError(f"the disk image is still mounted at {mount}: unmount it with `hdiutil detach`")
 
 
+@contextmanager
+def mounted(image: Path, mount: Path, name: str, step: Step, *options: str) -> Iterator[None]:
+    """The image at exactly this new folder, without a Finder window; unmounted at the end, also after a failure or a stop."""
+    mount.mkdir(parents=True)
+    try:
+        step(name, [HDIUTIL, "attach", *options, "-nobrowse", "-noautoopen", "-mountpoint", str(mount), str(image)])
+        if not os.path.ismount(mount):
+            raise ImageError(f"the disk image was not mounted at {mount}")
+        yield
+    finally:
+        unmount(mount)
+
+
 def check(image: Path, app: Path, text: str, mount: Path, step: Step) -> None:
     """The image is whole, and what it holds is the app, file by file and with a valid signature, the link and the README."""
     step("image-verify", [HDIUTIL, "verify", str(image)])
-    mount.mkdir(parents=True)
-    try:
-        step("image-mount", [HDIUTIL, "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", str(mount), str(image)])
-        if not os.path.ismount(mount):
-            raise ImageError(f"the disk image was not mounted at {mount}")
+    with mounted(image, mount, "image-mount", step, "-readonly"):
         names = {path.name for path in mount.iterdir() if not path.name.startswith(".")}
         if names != {app.name, LINK, README}:
             raise ImageError(f"the disk image holds {sorted(names)}")
@@ -189,5 +201,3 @@ def check(image: Path, app: Path, text: str, mount: Path, step: Step) -> None:
             different = sorted(name for name in ours.keys() | theirs.keys() if ours.get(name) != theirs.get(name))
             raise ImageError(f"the app in the disk image differs in {len(different)} files: {', '.join(different[:5])}")
         step("image-codesign", ["/usr/bin/codesign", "--verify", "--deep", "--strict", str(mount / app.name)])
-    finally:
-        unmount(mount)

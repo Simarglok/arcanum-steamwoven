@@ -5,8 +5,8 @@ folder, started without inputs, so it opens the launcher ([ARC-UI-014](../render
 and the original main menu. It is separate from the developer builds of the export endpoints (`artifacts/world-builds`,
 the build registry, `./arcanum area`/`map`), which it neither reads nor changes. The owner's build instruction
 (prerequisites, `main` or a chosen commit, outputs) is this page; the player
-instruction is [docs/player/alpha-build.md](../player/alpha-build.md). Platforms: **macOS** (universal `.app`, ad-hoc signed, smoked on
-the Mac) and **Windows 11 x64** (exported on the Mac from the installed Godot 4.7.2 .NET Windows templates, unsigned,
+instruction is [docs/player/alpha-build.md](../player/alpha-build.md). Platforms: **macOS** (Apple Silicon only, an ad-hoc signed `.app`, smoked on
+the Mac, and a compressed disk image of it) and **Windows 11 x64** (exported on the Mac from the installed Godot 4.7.2 .NET Windows templates, unsigned,
 checked by its files only, delivered as one zip).
 
 ## Prerequisites on the Mac
@@ -43,14 +43,16 @@ every line, stdout keeps PASS or FAIL). The builder is `tools/local_dev/package.
 3. `restore` (the viewer solution, `--locked-mode`), `build`, `import` (Godot `--headless --import`), `export`
    (`--export-release "macOS package"` or `"Windows package"`), with the canonical toolchain of [toolchain.md](toolchain.md) (the pinned SDK first
    on `PATH`, the Godot shell sentinel). The export log must show the pinned SDK, as for the export endpoints.
+   A macOS export takes the arm64 half of Godot's template ([below](#the-macos-disk-image-arc-dev-5808)).
    Then [FFmpeg](#ffmpeg-in-the-packages-arc-dev-5788) is copied into the product and, on macOS, the bundle signed again.
-4. macOS: the bundle has its executable, `codesign --verify --deep --strict` passes and the signature is ad-hoc.
+4. macOS: the bundle has its executable, `codesign --verify --deep --strict` passes, the signature is ad-hoc, `lipo -archs`
+   says `arm64` and no file in it holds code of another processor (ARC-DEV-5808).
    Windows (no signing step): `Arcanum Steamwoven.exe` is a PE x86-64 GUI executable whose version resource carries the
    product name (the preset's `application/modify_resources`, which Godot 4.7 writes itself without rcedit),
    `Arcanum Steamwoven.pck` is a Godot pack exported with the `steamwoven_package` feature, and one
    `data_*_windows_x86_64` folder holds the game assembly, `GodotSharp.dll` and the .NET runtime (`coreclr.dll`,
    `hostfxr.dll`).
-   Both (ARC-DEV-3856): the data folder of every architecture (macOS arm64 and x86_64, Windows x86_64) carries one .NET runtime, of the
+   Both (ARC-DEV-3856): the data folder (macOS arm64, Windows x86_64) carries one .NET runtime, of the
    major version of the pinned SDK, with every file its own `deps.json` lists; `BUILD.txt` names it (`runtime .NET 10.0.16 (...)`).
 5. Smoke (macOS only: a Windows build cannot start on the Mac, so `BUILD.txt` says `smoke NOT RUN`), when the game is in `/Applications/Arcanum`, `~/Applications/Arcanum` or a CrossOver bottle (the launcher's
    own macOS candidates): the exported app is started with
@@ -66,7 +68,8 @@ every line, stdout keeps PASS or FAIL). The builder is `tools/local_dev/package.
    Without the game the smoke is skipped and the run says so; `--no-smoke` skips it on purpose. `BUILD.txt` and the
    final `PASS` line record whether the smoke passed or was skipped.
 6. Windows: the export folder `Arcanum Steamwoven/` is zipped as `Arcanum Steamwoven Windows x64.zip` (the folder is the
-   zip's top entry), the one file a player copies to the PC.
+   zip's top entry), the one file a player copies to the PC. macOS: the [disk image](#the-macos-disk-image-arc-dev-5808) is made and
+   checked; the profiling package gets none.
 7. Only then the build is installed (below). A failed step installs nothing and prints the step, its exit code, its log
    and the log's last 20 lines. The temporary folder is removed, also when the queue stops the run (`--keep-work` keeps
    it). The owner's opt-in variables (`DAT_ROOT`, `ARC_*`, `ARCANUM_*` but the queue's own, `LAUNCHER_SETTINGS_*`,
@@ -132,6 +135,29 @@ need no installation. The folder is `Contents/Resources/ffmpeg` in the `.app` (b
 - **Size** (candidates of 2026-12-25 against the packages of the night before): the `.app` 24 MB more on disk (465 to 490 MB; the folder is 24 MB, 12 of them the source archive),
   the Windows zip 15 MB more (99 to 114 MB).
 
+### The macOS disk image (ARC-DEV-5808)
+
+Owner decision 2026-12-25: the macOS package is built for Apple Silicon only and comes as a compressed disk image
+([decisions](../architecture/decisions.md)). The code is [`mac_image.py`](../../tools/local_dev/mac_image.py), called by `package.py`.
+
+- **Apple Silicon only.** Godot's macOS template holds one universal program, and an export with the preset's `binary_format/architecture="arm64"` looks for
+  an arm64 one. So each run makes its own copy of the template in the temporary folder: the arm64 half (`lipo -thin`) and an `Info.plist` without the two
+  places that name `x86_64`, and names it as the custom template of the preset in the extracted source. The .NET publish then makes one data folder. The profiling
+  package is made the same way. The installed templates are not changed.
+- **The check** reads every file of the app: a universal program, Mach-O code of another processor, a .NET assembly compiled for one, a second data folder or an
+  `x86_64` in the `Info.plist` fails the package.
+- **The image** holds the app, a link to `/Applications` and `README.txt`. A writable image is mounted without a Finder window at a folder of
+  the run, filled and compressed. Two shorter ways do not serve: `hdiutil create -srcfolder` mounts a volume of its own in `/Volumes`, and `hdiutil makehybrid` gives
+  every file Finder information, after which `codesign` refuses the app.
+- **`README.txt`** is the marked part of [the player instruction](../player/alpha-build.md) of the packaged commit as plain ASCII text, so there is one source; an
+  instruction without the marks, or with another character, fails before the build. A double click opens it in TextEdit.
+- **Checked after it is made:** `hdiutil verify`; mounted read-only and without a Finder window at a folder of the run; exactly the three entries; every file of the app
+  with the same mode and SHA-256; `codesign --verify --deep --strict` of the app in it; then unmounted, also after a failure or a stop. An image that fails, or that
+  stays mounted, ends the run, and the packages of the last run stay as they were.
+- **An older commit** has a universal preset and is refused: build it with its own `./arcanum` in a worktree of that commit.
+
+@@TABLE@@
+
 ### Building another commit
 
 `--ref` is resolved in the main checkout with `git rev-parse` after `git fetch origin main`, so every commit of `main`
@@ -149,9 +175,10 @@ older commit ships its older instruction.
 
 In the **main checkout** (also when the command runs from a worktree):
 
-    artifacts/packages/macos/Arcanum Steamwoven.app
+    artifacts/packages/macos/Arcanum Steamwoven.app                       to start here
+    artifacts/packages/macos/Arcanum Steamwoven macOS Apple Silicon.dmg   to give to a player: the same app
     artifacts/packages/windows/Arcanum Steamwoven Windows x64.zip
-    artifacts/packages/<platform>/BUILD.txt       commit, date, product, smoke result, map-smoke result, .NET runtime, FFmpeg
+    artifacts/packages/<platform>/BUILD.txt       commit, date, product, smoke result, map-smoke result, .NET runtime, disk image, FFmpeg
     artifacts/packages/<platform>/README.md       the player instruction of that commit
     artifacts/packages/<platform>/previous/       the build before, with its BUILD.txt and README.md
     artifacts/packages/logs/<platform>/           the last run's step logs
@@ -337,14 +364,13 @@ replaced while they played: `RESULT SKIP`);
 
 ## What makes the package different from a developer build
 
-- **Oldest macOS** (ARC-DEV-3856): the two macOS presets set `application/min_macos_version_x86_64="12.00"`, because the libraries of .NET 10
-  are built for macOS 12 (.NET 8: 10.15 on Intel, 11 on Apple silicon) and Godot's default for Intel is 11; Apple silicon keeps Godot's 13.
+- **Oldest macOS**: 13, Godot's own minimum for Apple Silicon; the libraries of .NET 10 are built for macOS 12.
 - **Preset** `Windows package` in the same file: Windows Desktop, `x86_64`, the same custom feature, the `.pck` beside
   the `.exe` (not embedded), no console wrapper, `codesign/enable` off, product name `Arcanum Steamwoven` written into the
   executable's version resource, ANGLE exported on Godot's default (auto) and no D3D12 Agility SDK (the project renders
   with the Compatibility renderer).
 - **Preset** `macOS package` in `src/Arcanum.Godot/export_presets.cfg`: bundle id `org.arcanumsteamwoven.game`,
-  custom feature `steamwoven_package`, Godot's default universal binary and built-in ad-hoc signature.
+  custom feature `steamwoven_package`, `binary_format/architecture="arm64"` and Godot's built-in ad-hoc signature.
 - **Feature overrides** in `project.godot`, active only in a build with that feature: `config/name` "Arcanum Steamwoven"
   (the app and its window), and a custom user folder "Arcanum Steamwoven Game", so `user://` is
   `~/Library/Application Support/Arcanum Steamwoven Game/` on macOS and `%APPDATA%\Arcanum Steamwoven Game\` on Windows.
@@ -382,7 +408,7 @@ replaced while they played: `RESULT SKIP`);
   `ARC-DEV-047 build <that line> user=<user folder>` at start.
 - **Precompiled code** (ARC-UI-3419): the release export publishes the viewer's assemblies ReadyToRun
   (`PublishReadyToRun` in the viewer project for the `ExportRelease` configuration), so the first use of a window or a
-  rule does not wait for the JIT compiler. It makes the macOS universal app about 80 MB larger and the first export
+  rule does not wait for the JIT compiler. It made the macOS app, universal then, about 80 MB larger, and the first export
   downloads the matching `Microsoft.NETCore.App.Crossgen2` package from NuGet; a source run is unchanged.
 
 ## Not done

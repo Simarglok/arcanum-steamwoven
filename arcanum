@@ -591,7 +591,7 @@ def parser() -> argparse.ArgumentParser:
     command.set_defaults(func=smoke.run)
     command = commands.add_parser("package", help="build the packaged alpha for a player from a fresh commit of origin/main "
                                   "into artifacts/packages/PLATFORM (ARC-DEV-047/048; through the launch queue as an export)")
-    command.add_argument("platform", choices=("mac", "win"), help="mac: Arcanum Steamwoven.app, ad-hoc signed; win: the Windows "
+    command.add_argument("platform", choices=("mac", "win"), help="mac: Arcanum Steamwoven.app for Apple Silicon, ad-hoc signed, and its disk image; win: the Windows "
                          "11 x64 folder (Arcanum Steamwoven.exe, unsigned) as one zip, file checks only (ARC-DEV-048)")
     command.add_argument("--ref", default="origin/main", help="the commit to package (default origin/main, fetched first)")
     command.add_argument("--profiling", action="store_true", help="mac only: the local profiling package for Instruments and the "

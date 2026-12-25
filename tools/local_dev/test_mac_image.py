@@ -117,7 +117,11 @@ class ImageTests(Case):
         (self.app / "Contents/MacOS").mkdir(parents=True)
         (self.app / "Contents/MacOS/Small Game").write_text("#!/bin/sh\n")
         (self.app / "Contents/MacOS/Small Game").chmod(0o755)
-        (self.app / "Contents/link").symlink_to("MacOS")
+        (self.app / "Contents/Resources").mkdir()
+        (self.app / "Contents/Resources/link").symlink_to("../MacOS")
+        (self.app / "Contents/Info.plist").write_text('<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key>'
+                                                      '<string>Small Game</string><key>CFBundleIdentifier</key><string>org.example.small</string></dict></plist>')
+        subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(self.app)], check=True, capture_output=True)
         self.image, self.mount = self.root / "Small.dmg", self.root / "mount"
         self.steps: list[str] = []
         self.failing: str | None = None
@@ -126,15 +130,14 @@ class ImageTests(Case):
         self.steps.append(name)
         if name == self.failing:
             raise package.PackageError(f"step {name} FAILED")
-        if name == "image-codesign":  # this app has no signature
-            return ""
         done = subprocess.run(command, capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout
 
     def test_a_real_image_is_made_checked_and_unmounted_also_after_a_failure(self) -> None:
         mac_image.make(self.app, "text\n", self.image, self.root / "work", self.step)
-        self.assertEqual(sorted(path.name for path in (self.root / "work").iterdir()), ["content"], "the uncompressed image goes")
+        self.assertEqual(sorted(path.name for path in (self.root / "work").iterdir()), ["mount"], "the uncompressed image goes")
+        self.assertFalse(os.path.ismount(self.root / "work" / "mount"))
 
         def check(app: Path = self.app, text: str = "text\n") -> None:
             try:
@@ -155,6 +158,13 @@ class ImageTests(Case):
         (self.app / "Contents/new").write_text("x")
         with self.assertRaisesRegex(mac_image.ImageError, "differs in 2 files: Contents/MacOS/Small Game, Contents/new"):
             check()
+
+    def test_a_failed_copy_leaves_no_volume(self) -> None:
+        self.failing = "image-copy"
+        with self.assertRaisesRegex(package.PackageError, "image-copy"):
+            mac_image.make(self.app, "text\n", self.image, self.root / "work", self.step)
+        self.assertFalse(os.path.ismount(self.root / "work" / "mount"))
+        self.assertFalse(self.image.exists())
 
     def test_a_volume_that_stays_mounted_is_an_error_after_a_forced_try(self) -> None:
         tried: list[list[str]] = []

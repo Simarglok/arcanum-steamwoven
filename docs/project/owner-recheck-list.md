@@ -2199,3 +2199,15 @@ The parts are in the kit; the window draws them only after issue #3034, so check
 | 1 | With HD on, read a book, a letter, a telegram, a newspaper and a plaque. | The same wooden desk, the wood of the logbook and of the schematic window, lies under each of them and runs on from the round view to the right edge with no vertical seam. | open |
 | 2 | Look at the edges of the sheets. | Clean torn or straight edges with no dark or light rim; the shadow falls to the right and down. | open |
 | 3 | Read the text. | It is as easy to read as before; the newspaper's and the telegram's rules and boxes stand where the text expects them. | open |
+
+## ARC-DEV-5808 — the macOS disk image on another Mac (2026-12-25)
+
+The macOS package is for Apple Silicon only and comes as `Arcanum Steamwoven macOS Apple Silicon.dmg` (issue #5808). Take it from `artifacts/packages/macos`
+of the first daily package after the merge and send it to another Mac with Apple Silicon by AirDrop or a download, so that macOS marks it.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Double-click the image on the other Mac. | A window with the app, a link to Applications and `README.txt`. | open |
+| 2 | Double-click `README.txt`. | It opens in TextEdit and is easy to read. | open |
+| 3 | Follow its four steps. Compare the names of the buttons and panes with what macOS shows. | The names are the same, and the game opens after Open Anyway. | open |
+| 4 | Quit and start the game again from Applications. | It opens with a double click and no question. | open |
