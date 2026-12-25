@@ -204,6 +204,7 @@ class PagesTests(unittest.TestCase):
         name = f"{oc.FOLDER}/ARC-DEV-2.md"
         self.assertEqual([f"{name}:1: section ARC-DEV-3 in the file of ARC-DEV-2"], messages({name: section("ARC-DEV-3")}))
         self.assertIn("no section", messages({name: "text\n"})[0])
+        self.assertIn("no step table", messages({name: "## ARC-DEV-2 — x (2026-12-28)\n\nText.\n"})[0])
         self.assertIn("not a task code", messages({f"{oc.FOLDER}/checks.md": section()})[0])
         self.assertIn(f"{name}:7: unknown status", messages({name: section("ARC-DEV-2", "| 1 | A. | B. | done |\n")})[0])
         twice = oc.parse_pages({oc.LIST_PATH: section("ARC-DEV-2"), name: section("ARC-DEV-2")})
@@ -212,7 +213,7 @@ class PagesTests(unittest.TestCase):
 
     def test_the_list_takes_no_new_section(self) -> None:
         self.assertEqual([], oc.parse_pages({oc.LIST_PATH: section(title=f"x ({oc.LIST_CLOSED})")}).problems)
-        late = oc.parse_pages({oc.LIST_PATH: section(title="x (2026-12-28)")})
+        late = oc.parse_pages({oc.LIST_PATH: section(title="x (2026-12-28, build 2026-12-20)")})
         self.assertEqual(1, len(late.problems))
         self.assertIn(f"{oc.FOLDER}/ARC-DEV-100.md", late.problems[0].message)
 

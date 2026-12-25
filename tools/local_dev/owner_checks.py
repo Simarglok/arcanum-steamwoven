@@ -254,7 +254,7 @@ def parse_pages(pages: dict[str, str]) -> Parsed:
     listed = parse(pages.get(LIST_PATH, ""))
     for section in listed.sections:
         dates = DATE.findall(section.title)
-        if dates and dates[-1] > LIST_CLOSED:
+        if dates and max(dates) > LIST_CLOSED:
             listed.problems.append(Problem(section.line, f"a new section goes into its own file {FOLDER}/{section.code}.md, not into this list"))
     read: list[tuple[tuple[str, int, str], str, Parsed]] = [(("", 0, ""), LIST_PATH, listed)]
     for path, text in pages.items():
@@ -266,6 +266,8 @@ def parse_pages(pages: dict[str, str]) -> Parsed:
             parsed.problems.append(Problem(1, "the file name is not a task code: ARC-TYPE-NNN.md"))
         elif not parsed.sections:
             parsed.problems.append(Problem(1, f"no section '## {name.group(1)} — title'"))
+        elif not parsed.steps and not parsed.problems:
+            parsed.problems.append(Problem(1, "no step table (# | Step | Expected | Status), so the owner would not see the check"))
         for section in parsed.sections:
             if name is not None and section.code != name.group(1):
                 parsed.problems.append(Problem(section.line, f"section {section.code} in the file of {name.group(1)}"))
@@ -334,7 +336,10 @@ def read_ref_pages(ref: str, repo: str | Path | None = None) -> dict[str, str]:
             if done.returncode != 0 or end < 0 or len(header) != 3:
                 raise RuntimeError(f"git cat-file of {ref}:{path} failed: {done.stderr.decode(errors='replace').strip()}")
             size = int(header[2])
-            pages[path] = data[end + 1:end + 1 + size].decode("utf-8")
+            try:
+                pages[path] = data[end + 1:end + 1 + size].decode("utf-8")
+            except UnicodeDecodeError as error:
+                raise RuntimeError(f"{ref}:{path} is not UTF-8: {error}") from error
             at = end + 1 + size + 1
     return pages
 

@@ -735,7 +735,8 @@ turn is shared by every checkout of the Mac, those of the HD lanes too
    turn again at the end of the line. A conflict solved without a change to the task's
    own files (its diff against `origin/main` is what was reviewed, for example two lanes'
    entries in one list kept side by side) needs no new review of the code and keeps
-   the turn; name it in the PR. Any other conflict needs the review. The rerun of a
+   the turn; name it in the PR. Moving the task's unchanged owner check from the old
+   list into [its own file](owner-checks.md#where-a-new-check-goes) counts as no change. Any other conflict needs the review. The rerun of a
    run that was cut off or of a known flake keeps the turn too.
 
 **A silent holder loses it.** A holder whose checkout has no queued or running run in
@@ -774,8 +775,9 @@ names the lower one (`Stacked on #P`). The independent review reads
 
 **Fixes below.** A fix to a lower slice reaches the upper one by a merge of the
 lower branch: `git fetch origin`, then `git merge origin/<lower-branch>`, never a
-rebase or a force-push. A conflict, or any other change to the upper slice's own
-diff, needs a new review of that diff.
+rebase or a force-push. A change to the upper slice's own
+diff needs a new review of that diff; a conflict solved without one does not
+([merge turn](#merge-turn), step 4).
 
 **Merge order.** The PRs of a stack merge one at a time from the bottom, each
 with its own `gh pr merge`. Never use Orca's **Merge through #N** or any other
