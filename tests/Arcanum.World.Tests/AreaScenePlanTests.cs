@@ -97,6 +97,10 @@ public sealed class AreaScenePlanTests
         Assert.AreEqual(data.Hot, halved.Hot);
         Assert.AreEqual((halved.Destination.X + halved.Hot!.Value.X, halved.Destination.Y + halved.Hot.Value.Y), (full.Destination.X + 60, full.Destination.Y + 220), "the hotspot stays on its tile");
         Assert.AreEqual(new TerrainRect(full.Destination.X + 30, full.Destination.Y + 110, 60, 120), halved.Destination);
+        // ARC-INPUT-5724 (0x43D9F0, 0x43DFD0): the pick tests the half-size rectangle; it reads neither don't-draw nor the blend.
+        Assert.AreEqual(halved, AreaBodyStyleRules.Picked(full, new(true, true, 255)), "picked where it is drawn");
+        Assert.AreEqual(halved, AreaBodyStyleRules.Picked(full, new(false, true, 128, Additive: true)), "the size alone, a hidden body too");
+        Assert.AreSame(full, AreaBodyStyleRules.Picked(full, new(false, false, 128)), "a full-size body is left as it is");
         var translucent = AreaBodyStyleRules.Apply(full, new(true, false, 128));
         Assert.AreEqual(128, translucent.Alpha);
         // ARC-RENDER-5619 (0x442520, 0x4DC210, OD3): the object flags 0x40 and 0x200 give the alpha and keep the light; a body that is unlit by its blit flags stays so.
