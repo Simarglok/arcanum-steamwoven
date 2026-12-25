@@ -20,6 +20,34 @@ public sealed class LevelledCombatStatsCensusRealDataTests
         public override string ToString() => $"damage{DamageBonus:+0;-0;+0} speed{Speed:+0;-0;+0} hit{HitChance:+0;-0;+0} heavy{HeavyHitChance:+0;-0;+0} ac{ArmorClass:+0;-0;+0} hp{HitPoints:+0;-0;+0} fatigue{Fatigue:+0;-0;+0}";
     }
 
+    /// <summary>ARC-COMBAT-5721 (0x4AD950, 0x4ADB50): the companions whose AI row can refuse or warn a hero for its alignment, and the stored alignments of the hero at which the helmet 8224 (effect 216, alignment -50) changes the
+    /// answer of the follow check. Numbers only.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_companions_the_helmets_alignment_moves_are_listed()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
+        var installed = InstalledCompanions.Read(root);
+        using var stack = Arcanum.Data.Content.ContentStack.Open(Arcanum.Data.Content.ContentMountPlan.Discover(root).Plan!).Stack!;
+        var table = Arcanum.Data.Characters.AiParameterTable.Open(stack).Table!;
+        var helmet = installed.Hero.Effects!(216)!.Changes.Single(change => change.Attribute == GameSessionOwner.ScriptStatAlignment).Value;
+        Assert.AreEqual(-50, helmet);
+        var lines = new List<string>();
+        foreach (var companion in installed.All)
+        {
+            if (companion.Fields is not { Critter: { } critter, Npc: { } npc } || table.Lookup(npc.AiData).Row is not { } row) continue;
+            var own = critter.BaseStats[GameSessionOwner.ScriptStatAlignment];
+            bool Refuses(int hero) => own < hero ? row.FollowAlignmentAbove < hero - own : row.FollowAlignmentBelow < own - hero;
+            var refused = Enumerable.Range(-1000, 2001).Where(hero => !Refuses(hero) && Refuses(Math.Max(-1000, hero + helmet))).ToArray();
+            var admitted = Enumerable.Range(-1000, 2001).Where(hero => Refuses(hero) && !Refuses(Math.Max(-1000, hero + helmet))).ToArray();
+            if (refused.Length + admitted.Length == 0) continue;
+            static string Range(int[] of) => of.Length == 0 ? "-" : $"{of[0]}..{of[^1]}";
+            lines.Add($"{companion.Who} own={own} refused={Range(refused)} admitted={Range(admitted)}");
+        }
+        foreach (var line in lines) Console.WriteLine("ARC-COMBAT-5721 " + line);
+        Console.WriteLine($"ARC-COMBAT-5721 companions={installed.All.Count} moved={lines.Count}");
+        Assert.AreEqual((38, 24), (installed.All.Count, lines.Count));
+    }
+
     [TestMethod, TestCategory("RealData")]
     public void What_the_bought_stats_points_and_levels_move_in_the_fight_is_counted()
     {

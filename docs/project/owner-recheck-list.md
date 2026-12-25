@@ -2099,3 +2099,13 @@ Use a list with at least three saves. Nothing is loaded, saved or deleted by the
 | 2 | Press on a row, move off the list and release. | The selected row stays as it was. | open |
 | 3 | Press on the Load button, move onto a row and release there. | The game is not loaded; the row under the pointer is selected. | open |
 | 4 | The same three steps in the save window. | The same. | open |
+
+## ARC-COMBAT-5721 — the alignment line follows a worn helmet (2026-12-25)
+
+The Dark Helm (prototype 8224) lowers alignment by 50 while it is worn, which is 5 on the character sheet. Companions judge the hero by the lowered value too.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Note the alignment on the character sheet, put the Dark Helm on and open the sheet again. | The number is 5 lower. | open |
+| 2 | Take the helmet off and look again. | The number from before is back. | open |
+| 3 | Give the helmet to a companion that wears it and open its sheet. | Its alignment is 5 lower while it wears the helmet. | open |

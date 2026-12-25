@@ -86,6 +86,28 @@ public sealed class AreaCharacterSheetTests
         Assert.AreEqual(25, Sheet(good).Alignment);
     }
 
+    /// <summary>ARC-COMBAT-5721 (0x55EC90 through the stat getter 0x4B0490, ledger CS7, AP5): the alignment line is the getter's value divided by ten, with a worn item's effect over the stored value; a change of alignment while
+    /// it is worn writes the stored value, and taking the item off leaves no trace of the effect in it.</summary>
+    [TestMethod]
+    public void The_alignment_line_reads_the_effects_and_leaves_the_stored_value()
+    {
+        using var session = Start(Definition(alignment: 255));
+        void Shows(int line, int stored, string when)
+        {
+            Assert.AreEqual((line, stored), (Sheet(session).Alignment, session.QueryHero()!.Alignment), when);
+            Assert.AreEqual(session.QueryHeroScriptStat(GameSessionOwner.ScriptStatAlignment)!.Value / 10, Sheet(session).Alignment, when);
+        }
+        Shows(25, 255, "nothing worn");
+        Assert.AreEqual(GameSessionFailure.None, session.AddHeroEffect(session.Version, Effect(216, GameSessionOwner.ScriptStatAlignment, -50), EffectCause.Item).Failure);
+        Shows(20, 255, "worn: 205 / 10");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ChangeHeroAlignment(session.Version, session.QueryHero()!.Alignment - 220).Disposition);
+        Shows(-1, 35, "a change while it is worn: -15 / 10, truncated toward zero");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.RemoveHeroEffectsCausedBy(session.Version, EffectCause.Item, all: true).Disposition);
+        Shows(3, 35, "taken off");
+        Assert.AreEqual(GameSessionFailure.None, session.AddHeroEffect(session.Version, Effect(217, GameSessionOwner.ScriptStatAlignment, 3000), EffectCause.Item).Failure);
+        Shows(100, 35, "clamped to the stat's range");
+    }
+
     private static int MaxFollowers(GameSessionOwner session)
     {
         var line = Sheet(session).Secondary.Single(value => value.Label == AreaCharacterSheet.Label(CharacterStat.MaxFollowers)).Value;

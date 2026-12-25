@@ -308,7 +308,7 @@ uses the hero's persuasion, charisma, level, alignment and max followers instead
 
 With a session hero (`--hero`) every party rule reads the hero as the PC side, in every viewer path (the AREA exterior and cave,
 map mode, the carried companions of ARC-WORLD-048 that the one host lists since ARC-DEV-081) and for every NPC: `GameSessionOwner.QueryHeroPartySide` gives its Persuasion
-training (the hero's skills, ARC-SKILLS-002), its effective charisma (the stat with its effects), its level, its stored alignment
+training (the hero's skills, ARC-SKILLS-002), its effective charisma (the stat with its effects), its level, its alignment as the stat getter gives it (0x4B0490, ledger AP5: the effects over the stored value, clamped; ARC-COMBAT-5721)
 and the max followers they give (ledger AP4: charisma / 4, +1 from expert Persuasion, then the hero's effects on that stat, clamped
 to 1..7). The session itself uses it in the follow check (join, unwait, the orders' follow, the loyalty step), the leave guard
 (an unforced leave is refused for a hero of charisma 20 or more), the wait timer's Persuasion step and charisma cut, and the
@@ -319,6 +319,14 @@ hero's alignment is already saved, no schema change), so the character sheet fol
 diagnostic profile stands in (charisma 8, level 1, no Persuasion, the conversation host's alignment, starting at 0). The HUD's
 companion line names the side: `PC side: hero (charisma …, level …, alignment …, persuasion …, max followers …)` or
 `PC side: diagnostic profile (…)`.
+
+The callers of the stat getter with stat 19 settle which value a rule reads (ARC-COMBAT-5721): the follow check (0x4AD950) and the leader check (0x4ADB50) read the hero's and
+the NPC's alignment under their effects; a change of alignment reads and writes the stored value (0x4B0740, 0x4B0980), and only that change arms the followers (OL17), so
+putting an item on arms no warning, but the loyalty step's follow check meets its effect. The level is the stored one: no installed effect changes stat 17.
+Reached with the helmet 8224 (effect 216, alignment −50). Census (`The_companions_the_helmets_alignment_moves_are_listed`, 38 companions): it moves the answer of 24, each in
+one band of 50 of the hero's stored alignment. Good companions refuse or leave a wearer 50 points earlier (Magnus and King Loghaire at −5..44, Raven 90..139, Perriman 100..149,
+Dante −60..−11, Gar −105..−56, Jayna Stiles −160..−111, Virgil after his death −900..−851), evil ones take a wearer 50 points earlier (Geoffrey Tarellond-Ashe 1..50, Z'an Al'urin 101..150,
+Torian Kel 201..250, Tollo Underhill −199..−150, Kraka-Tur −99..−50). Virgil as first met has no alignment gate.
 
 ## Tests
 
