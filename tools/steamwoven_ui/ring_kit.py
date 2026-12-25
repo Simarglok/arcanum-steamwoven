@@ -316,12 +316,34 @@ def thin_ringed(frame: Image, circle: school_kit.Circle) -> Image:
     return out
 
 
+THIN_LIGHT, THIN_LIGHT_SLOPE = 0.86, 0.26   # the thin ring's light from the upper left (SWI-KIT-8): each pixel times THIN_LIGHT + THIN_LIGHT_SLOPE x the cosine of its direction from the upper left; the original's ring is 1.7 times as bright there as at the lower right
+THIN_REFLECTION = 1.35   # the dome's pale arc, weaker than the original's on the generated dome, lifted as on the cycle arrows (the pressed face dims it, `codex_face`)
+
+
+def thin_lit(plate: Image, ring: Ring) -> Image:
+    """The thin-ringed plate with the original's broad light: the dome's reflection lifted, the ring lighter at the upper left and darker at the lower right. Only broad factors, so the ring keeps its own fine drawing."""
+    c = ring.circle
+    out = Image(plate.w, plate.h, bytearray(plate.data))
+    scale_reflection(out, ring, THIN_REFLECTION)
+    for y in range(plate.h):
+        for x in range(plate.w):
+            weight = ring_weight(c, plate.w, plate.h, x, y, INNER["thin"])
+            if weight <= 0:
+                continue
+            u, v = (x + 0.5) * c.width / plate.w - c.cx, (y + 0.5) * c.height / plate.h - c.cy
+            light = THIN_LIGHT - THIN_LIGHT_SLOPE * (u + v) / (math.sqrt(2.0) * math.hypot(u, v))
+            k = (y * plate.w + x) * 4
+            for i in range(3):
+                out.data[k + i] = max(0, min(255, int(round(plate.data[k + i] * light * weight + out.data[k + i] * (1 - weight)))))
+    return out
+
+
 def thin_plate(local_root: Path, ring: Ring) -> Image:
     """The plate of the plus and minus: the generated button with its bar taken out, drawn so large that the outer lip of its ring falls outside the circle (`THIN_RING`), so the ring is one thin band as wide as the original's; in the accepted brass and cut to this circle."""
     c = ring.circle
     large = school_kit.Circle(c.width, c.height, c.cx, c.cy, round(c.cut / THIN_RING - c.trim, 3), c.trim)
     placed = placed_minus(local_root, large)
-    return toned(part_of(ring, thin_ringed(without_bar(centred(placed, large, symbol_offset(placed, large)), large), c)), c, INNER["thin"])
+    return thin_lit(toned(part_of(ring, thin_ringed(without_bar(centred(placed, large, symbol_offset(placed, large)), large), c)), c, INNER["thin"]), ring)
 
 
 def empty_plate(local_root: Path, ring: Ring) -> Image:

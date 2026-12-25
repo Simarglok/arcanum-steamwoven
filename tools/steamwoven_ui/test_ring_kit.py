@@ -134,6 +134,17 @@ def at_alpha(ring, image, ux, uy):
     return image.data[(int(uy * image.h / ring.circle.height) * image.w + int(ux * image.w / ring.circle.width)) * 4 + 3]
 
 
+class ThinRingLightTests(unittest.TestCase):
+    def test_the_thin_ring_is_lit_from_the_upper_left_and_the_dome_keeps_its_shading(self):
+        ring = rk.ring_named("char_minus")
+        c, (w, h) = ring.circle, ring.master
+        flat = pngio.Image(w, h, bytearray(bytes((120, 90, 50, 255)) * (w * h)))
+        lit = rk.thin_lit(flat, ring)
+        at_ring = 0.92 * c.cut / math.sqrt(2)
+        self.assertGreater(at(ring, lit, c.cx - at_ring, c.cy - at_ring)[0], 1.6 * at(ring, lit, c.cx + at_ring, c.cy + at_ring)[0])
+        self.assertEqual(at(ring, lit, c.cx, c.cy)[:3], (120, 90, 50))
+
+
 class TableTests(unittest.TestCase):
     def test_the_sixteen_arts_of_the_issue_once_each_by_the_owners_methods(self):
         self.assertEqual(sorted(r.art for r in rk.RINGS), [23, 24, 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 770, 771, 823, 824])
