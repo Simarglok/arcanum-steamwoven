@@ -2109,3 +2109,12 @@ With HD on, the schematic window's two list buttons, the big assemble dome and t
 | 1 | Open the schematics and look at the two round buttons at the left. | Each has one whole round brass ring and a soft shadow at the lower right. | open |
 | 2 | Hold down a list button, then the big dome. | The held button goes darker and does not move. | open |
 | 3 | Page through schematics you can make, whose parts are missing, and whose skill you lack. | The lamps beside the dome are green arrows, yellow arrows and plain red. | open |
+
+## ARC-UI-4287 — Back and Next stand in the middle of their rings (2026-12-25)
+
+With HD on, the round Back and Next buttons of the creation screens are drawn in the middle of their brass rings (issue #4287). The move is at most half a pixel of the screen, so it is hard to see.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Start a new game up to the skills screen and look at the round Back and Next buttons at the bottom. | The dark gap between the dome and the brass ring is even all round. | open |
+| 2 | Point at each button, then hold it down. | The button lights up and darkens in its ring and its shadow stays with it. | open |

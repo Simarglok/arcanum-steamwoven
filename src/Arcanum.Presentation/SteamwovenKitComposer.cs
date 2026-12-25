@@ -782,7 +782,7 @@ public static class SteamwovenKitComposer
 
     /// <summary>ARC-UI-4391: the same for <c>hardware.menu_ring</c> (258 x 258 master px; the opening centre is the circle fitted to the inner edge of its brass, 103.7 px in radius, which stands 0.25 unit left and 0.8 up of the transparent pocket's centroid: the inner shadow is
     /// thick at the bottom) over the 61-unit arts 321 and 323 of the bottom strip of the two-strip screens.</summary>
-    public const double MenuRingOpeningX = 127.91, MenuRingOpeningY = 126.09, MenuRingButtonUnits = 61;
+    public const double MenuRingOpeningX = 127.91, MenuRingOpeningY = 126.09, MenuRingButtonUnits = 61, MenuRingMaster = 258;
 
     /// <summary>ARC-UI-5407: the same for <c>hardware.hud_slot</c> (138 x 144 master px; the transparent opening is 110 x 114 px from 14, 16) over the 32-unit hotkey slot. The opening is smaller than the slot (115.2 px), so when it
     /// stands on the slot's centre the icon covers its edge and no dark strip of the well shows beside the icon.</summary>

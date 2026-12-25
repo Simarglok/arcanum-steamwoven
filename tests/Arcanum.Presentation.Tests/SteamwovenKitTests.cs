@@ -1942,4 +1942,35 @@ public sealed class SteamwovenKitTests
             }
         }
     }
+
+    // ARC-UI-4287: a round button of a two-strip screen is drawn in the socket as the kit's whole-pixel parts draw it.
+    [TestMethod]
+    [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
+    [DataRow(1920, 1080, SteamwovenStep.Half)]
+    public void RoundButtonsOfATwoStripScreenAreSeatedOnTheDrawnParts(int width, int height, SteamwovenStep step)
+    {
+        var plan = Screen(width, height);
+        var draws = SteamwovenKitComposer.Screen(plan, Full(step), SteamwovenKitScreen.NewCharacter).Value!.AllDraws;
+        var (zone, unit) = (plan.Zone, plan.Factor);
+        var rings = draws.Where(draw => draw.PartId == SteamwovenKitSeat.MenuRing).OrderBy(draw => draw.Rect.X).Select(draw => draw.Rect).ToList();
+        foreach (var (x, ring) in new[] { (69 + 28.5, rings[0]), (675 + 28.5, rings[1]) })
+        {
+            var seat = SteamwovenKitSeat.Centre(draws, x, 441 + 55 + 28.05)!.Value;
+            Assert.AreEqual(ring.X + 127.91 / 258 * ring.Width, seat.X, 1e-6);
+            Assert.AreEqual(ring.Y + 126.09 / 258 * ring.Height, seat.Y, 1e-6);
+            Assert.IsTrue(Math.Abs(seat.X - (zone.X + x * unit)) <= 0.5 + 1e-6, "the seat is within the ring's rounding");
+        }
+        var body = draws.Single(draw => draw.PartId.StartsWith("backdrop.", StringComparison.Ordinal)).Rect;
+        Assert.AreEqual((body.X + body.Width / 2.0, body.Y + body.Height / 4.0), SteamwovenKitSeat.Centre(draws, 400, 141)!.Value);
+        Assert.IsNull(SteamwovenKitSeat.Centre(draws, 400, 20), "no socket is known on the top strip");
+        Assert.IsNull(SteamwovenKitSeat.Centre([.. draws.Where(draw => draw.PartId != SteamwovenKitSeat.MenuRing)], 97.5, 524), "a strip without its rings leaves the button at its place");
+    }
+
+    [TestMethod]
+    public void ABodyInSeveralPiecesSeatsNothing()
+    {
+        var plan = Screen(1920, 1080);
+        var draws = SteamwovenKitComposer.Screen(plan, Full(SteamwovenStep.Half), SteamwovenKitScreen.OpeningShop).Value!.AllDraws;
+        Assert.IsNull(SteamwovenKitSeat.Centre(draws, 100, 141));
+    }
 }
