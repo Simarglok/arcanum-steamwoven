@@ -532,8 +532,8 @@ def ring_idle_note(ring: ring_kit.Ring) -> str:
     return f"art {ring.art}, idle face: {face}; cut to the ring's circle by an analytic round alpha, the ring in the accepted brass, no shadow (a runtime layer, #3249) (ring_kit.py, ARC-UI-3270)"
 
 
-OLIVE_NOTE = ("a plain raised plate without pins, by rule: the original's lit left and top line and dark right and bottom line, one unit wide (pressed: its shadow bands), in the original's colours; the grain of the Codex sheet of #3323; "
-              "the sign by rule at the original's place; opaque (olive_plate.py, ARC-UI-5981)")
+OLIVE_NOTE = ("a plain raised plate by rule, no pins: the original's lit left and top line and dark right and bottom line (pressed: its shadow bands), the grain of #3323's sheet, the sign at the original's place; "
+              "opaque (olive_plate.py, ARC-UI-5981)")
 SMALL_PLATES = {small_kit.idle_part(b): b for b in (*small_kit.SMALL, *small_kit.GENERATED, *small_kit.LAMPS, *small_kit.PICS, *small_kit.ICONS)}
 ROUND_HUD_PLATES = {f"plate.{b.name}": b for b in (*round_kit.ROUND_BUTTONS, round_kit.BALL)}
 SKILL_PLATES = {f"plate.{b.name}": b for b in round_kit.SKILL_BUTTONS}

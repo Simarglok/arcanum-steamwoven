@@ -2271,6 +2271,13 @@ python3 -B tools/steamwoven_ui/small_kit.py sheet --out FILE [--zoom N] [--only 
 python3 -B tools/steamwoven_ui/small_kit.py self-test
 ```
 
+Since ARC-UI-5981 the plates of 804, 805, 827 and 828 come from `olive_plate.py` (plain raised plates without pins, lit as the original's); `small_kit.py build` still makes their empty glyph layers, and their older look only with an `--out` outside `masters/`:
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/olive_plate.py build --out DIR [--scale pack]     # twelve plates; --scale pack: 4 px a unit, for a preview through a copy of the HD pack (the quantity pane draws 804 and 805 from the pack)
+"$SCHEM_PY" -B tools/steamwoven_ui/olive_plate.py compare DIR                        # face, edges, sign and the sign's centre against the original's
+```
+
 The pack is `~/Library/Application Support/Arcanum Steamwoven Game/hd-packs/interface-redraw-4x` (`--pack` names another); it is read, never written. The Codex sheets are `local/steamwoven-ui/small-sheets/<id>.png` (`ol`, `sc`, `fs`, `sp-a`, `sp-b`; the prompt-library batch `B-BUTTONS-PARCHMENT` of ARC-UI-3272 gives `plate-schem-slab`, `plate-schem-paper`, `plate-schem-skills` (only its symbol is used) and `glyph-schem-arrows`, whose arrow-head trim is fixed to that 1605 x 980 sheet) with the runner's provenance record next to each (`--sheets` names another folder); they are made through `codex_batch.py` (items with the original frames enlarged and the neighbouring pack frames as the style sample; a layout of at most about 2:1 per sheet, because the generator returns a wrong aspect for a wide one) and the raw outputs are archived under `ARC-UI-3323`. The scroll arrows are a triangle on a flat magenta ground, cut from it (the ground and 3 px round it are transparent). `sp-a` (grey symbol) and `sp-b` (red checkered symbol) are two looks of the skill-point plus and minus; `--sp-variant` picks one (default `sp-b`, until the owner chooses). Tests: `python3 -B -m unittest tools.steamwoven_ui.test_small_kit` (about 1 s; also in `tools/local_dev/run_tests.py`).
 
 ## Steamwoven gauges and readouts, batch B-GAUGES (ARC-UI-2483)
