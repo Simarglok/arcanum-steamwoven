@@ -93,7 +93,7 @@ TARANT_NAMES = (Name("Vendigroth Wastes", 458.07, 57.32, 8.37, 8.78), Name("Isle
                     (197.37, 184.35), (199.4, 177.63), (201.99, 170.53), (203.38, 163.76)), turn=72.3))
 PICTURES = {
     "sheet.tarantsewer": Picture(566, "566-TarantSewer", "world-map/panels/tarantsewer", drift=((84, 33, 500, 3), (84, 33, 3, 335), (581, 33, 3, 335), (84, 365, 500, 3)), rim=1.0, lower_wood=True),
-    "sheet.tarantmap": Picture(626, "626-TarantMap", "world-map/panels/tarantmap", TARANT_NAMES, drift=((276, 48, 112, 21), (164, 150, 48, 110), (494, 312, 28, 17)), lower_wood=True),
+    "sheet.tarantmap": Picture(626, "626-TarantMap", "world-map/panels/tarantmap", TARANT_NAMES, lower_wood=True),
     "sheet.saltysmap": Picture(763, "763-SaltysMap", "world-map/panels/saltysmap", fades=True),
     "sheet.tollosmap": Picture(764, "764-TollosMap", "world-map/panels/tollosmap", near=15.0, rough=False),
     "sheet.tullamural": Picture(788, "788-TullaMural", "world-map/panels/tullamural", box=(13, 0, 668, 400)),
@@ -114,6 +114,11 @@ ENLARGED = {
 }
 FACE = ("outbox/ARC-UI-5793-face/texgyrechorus-mediumitalic.otf", "b26e0f8edc4c56d881be73c871fb3fbeed045873f9a3202ccad967256d192e65")   # TeX Gyre Chorus, GUST Font License
 INK = (24.0, 17.0, 10.0)
+BLACK_CHROMA = 34.0                              # levels: the pack's letters are black, its mountains brown
+CELL = 20                                        # base px: the pieces the paper's texture is taken in
+MARGIN = 60                                      # base px round a name where clean paper is looked for
+INK_GRAIN = 0.4                                  # how much of the paper's texture shows through the ink
+STRAY = 14                                       # base px: how far the pack's letter may lie from the original's
 
 
 class PictureError(Exception):
@@ -154,6 +159,50 @@ def cover_of_letters(name: Name, font, size: tuple[int, int], corner: tuple[int,
     return resized(out / 255, size, Image.BOX)
 
 
+def ink_mask(part: np.ndarray) -> np.ndarray:
+    light = part @ LUMA
+    return light < ndi.percentile_filter(light, 70, size=33) - 22
+
+
+def stroke_mask(part: np.ndarray, cover: np.ndarray) -> np.ndarray:
+    """The base's own letters beside a spaced name: black, not brown as the mountains are, and lying mostly within a letter's breadth of the name."""
+    black = (part.max(-1) - part.min(-1) < BLACK_CHROMA) & ink_mask(part)
+    near = ndi.binary_dilation(cover > 0.2, iterations=STRAY)
+    labels, count = ndi.label(black, np.ones((3, 3)))
+    if not count:
+        return black
+    share = ndi.mean(near.astype(float), labels, np.arange(count + 1))
+    share[0] = 0
+    return ndi.binary_dilation((share > 0.6)[labels], iterations=1) & ink_mask(part) | (share > 0.6)[labels]
+
+
+def without_ink(part: np.ndarray, ink: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The part with the paper's tone under the ink from round it and the paper's own texture from the nearest clean places, cell by cell; and that texture alone."""
+    ink = ndi.binary_dilation(ink, iterations=3)
+    drawn = ndi.binary_dilation(ink_mask(part), iterations=3) | ink
+
+    def smooth(use, reach):
+        weight = np.maximum(ndi.gaussian_filter(use, reach), 1e-6)
+        return np.dstack([ndi.gaussian_filter(part[..., c] * use, reach) / weight for c in range(3)])
+    tone = smooth((~drawn).astype(float) + (~ink) * 0.02, 5)
+    fine = part - smooth((~drawn).astype(float) + 1e-6, 5)
+    count, rows, columns = np.cumsum(np.cumsum(np.pad(drawn, ((1, 0), (1, 0))).astype(float), 0), 1), *drawn.shape
+    high, wide = min(CELL, rows), min(CELL, columns)
+    ys, xs = np.meshgrid(np.arange(0, rows - high + 1, 3), np.arange(0, columns - wide + 1, 3), indexing="ij")
+    taken = count[ys + high, xs + wide] - count[ys, xs + wide] - count[ys + high, xs] + count[ys, xs]
+    sheet, weight = np.zeros(part.shape), np.zeros(ink.shape)
+    bump = np.minimum.outer(np.minimum(np.arange(high) + 1, high - np.arange(high)), np.minimum(np.arange(wide) + 1, wide - np.arange(wide))) ** 2.0
+    for y in range(0, rows, high // 2):
+        for x in range(0, columns, wide // 2):
+            y0, x0 = min(y, rows - high), min(x, columns - wide)
+            at = np.unravel_index(np.argmin(taken * 20 + np.hypot(ys - y0, xs - x0)), ys.shape)
+            sheet[y0:y0 + high, x0:x0 + wide] += fine[ys[at]:ys[at] + high, xs[at]:xs[at] + wide] * bump[..., None]
+            weight[y0:y0 + high, x0:x0 + wide] += bump ** 2
+    grain = sheet / np.sqrt(weight)[..., None]                                                # overlapping cells add up to the paper's own strength
+    soft = np.clip(ndi.gaussian_filter(ink.astype(float), 1.0), 0, 1)[..., None]
+    return part * (1 - soft) + (tone + grain) * soft, grain
+
+
 def written(base: np.ndarray, names: tuple[Name, ...], face: Path) -> np.ndarray:
     """The base with its own ink taken out round each name (round each letter, where the letters have places) and the name written there."""
     out = base.astype(float).copy()
@@ -165,21 +214,16 @@ def written(base: np.ndarray, names: tuple[Name, ...], face: Path) -> np.ndarray
         else:
             edges = (name.x - 2, name.y - name.down * 0.9, name.x + font.getlength(name.text) / font.size * name.across + 2, name.y + name.down * 0.4)
         x0, y0, x1, y1 = (int(v * PACK_K) for v in edges)
-        cover = cover_of_letters(name, font, (x1 - x0, y1 - y0), (x0, y0))
-        part = out[y0:y1, x0:x1]
-        light = part @ LUMA
-        ink = ndi.binary_dilation(light < ndi.percentile_filter(light, 70, size=33) - 22, iterations=3)
-        if name.letters:
-            ink &= ndi.binary_dilation(cover > 0.2, iterations=5)
-        free = (~ink).astype(float)
-        weight = np.maximum(ndi.gaussian_filter(free, 5), 1e-6)
-        fill = np.dstack([ndi.gaussian_filter(part[..., c] * free, 5) / weight for c in range(3)])
-        grain = np.random.default_rng(5793).permutation((light - ndi.gaussian_filter(light, 3))[~ink])
-        noise = ndi.gaussian_filter(np.resize(grain, light.shape), 0.8)
-        rim = np.minimum.outer(*(np.minimum(np.arange(n) + 0.5, n - 0.5 - np.arange(n)) for n in light.shape))
-        soft = (np.clip(ndi.gaussian_filter(ink.astype(float), 1.0), 0, 1) * np.clip(rim / 5, 0, 1))[..., None]
-        ground = part * (1 - soft) + (fill + noise[..., None]) * soft
-        out[y0:y1, x0:x1] = ground * (1 - cover[..., None]) + np.array(INK) * cover[..., None]
+        box = np.zeros((y1 - y0 + 2 * MARGIN, x1 - x0 + 2 * MARGIN), bool)
+        box[MARGIN:-MARGIN, MARGIN:-MARGIN] = True
+        x0, y0 = x0 - MARGIN, y0 - MARGIN
+        box = box[max(-y0, 0):max(-y0, 0) + base.shape[0] - max(y0, 0), max(-x0, 0):max(-x0, 0) + base.shape[1] - max(x0, 0)]
+        x0, y0 = max(x0, 0), max(y0, 0)
+        place = np.s_[y0:y0 + box.shape[0], x0:x0 + box.shape[1]]
+        cover = cover_of_letters(name, font, (box.shape[1], box.shape[0]), (x0, y0))
+        part = out[place]
+        ground, grain = without_ink(part, (stroke_mask(part, cover) if name.letters else ink_mask(part)) & box)
+        out[place] = ground * (1 - cover[..., None]) + (np.array(INK) + INK_GRAIN * grain) * cover[..., None]
     return out
 
 
