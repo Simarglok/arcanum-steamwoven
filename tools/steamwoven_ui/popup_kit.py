@@ -969,7 +969,7 @@ def stone_back(image: pngio.Image, original: pngio.Image, wells: tuple, size: tu
 
 LABEL_BAND = (1.8, 24.0)                                    # original px: the machinery between the plate's top rim and the field's top rail, where the option's label stands (y + 2, 18 rows)
 LABEL_FIELD = (38.0, 176.0)                                 # original px: the field with its end fittings; beside it the machinery goes on below the band
-LABEL_FADE = (18.0, 30.0)                                   # original px: beside the field the tone fades out over these rows (the arrows and their rings cover most of them)
+LABEL_FADE = (15.0, 24.8)                                   # original px: beside the field the tone fades out over these rows, above the brass rails at the sides
 LABEL_QUANTILES = (0.05, 0.25, 0.5, 0.75, 0.9, 0.97)
 
 
