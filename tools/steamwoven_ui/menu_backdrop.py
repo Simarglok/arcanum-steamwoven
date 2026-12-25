@@ -41,6 +41,8 @@ FRAMES = {322: "322-CharRace_Base", 333: "333-PortName_Base", 745: "745-SaveLoad
 MASTERS = {322: "backdrop.charrace_base", 333: "backdrop.portname_base", 745: "backdrop.saveloadbackground", 765: "backdrop.createcharacterbase", 766: "backdrop.pregencharacterbase"}
 COVER, COVER_FRAME, COVER_AT, COVER_UNITS, COVER_PX = "hardware.saveshotcover", "748-SaveShotCover", (281, 55), (468, 300), (1686, 1080)
 LENS = (128.5, 54.5, 50.0)                       # art 745's lens: middle and the radius its ring and shadow reach, units
+LENS_RING = ("hardware.lens_ring", 128.39, 53.45)     # the kit's ring and the middle of the original's, fitted on art 745
+SPECK = (766, 193, 770, 197)                    # x0, y0, x1, y1: a stray light pixel on the preview frame's right clasp in art 745
 MOUTH = 1.2                                      # units: how far a socket's black reaches under its ring
 
 
@@ -97,8 +99,8 @@ ENLARGED: dict[str, str] = {
     "333-photo": "2934e46798598ccf7a0b4b91ac4aadc61d14725c78be74e45d4371e65dbf386b",
     "333-rings-line": "06b58f8c7f97d55941e8eacc00ea3f9159f7bf1ba65172989fbe880215e46a6b",
     "333-rings-photo": "9095c0978a02664e3e9bdabfd41f95c65cf29327f8a56a2eaa0239e12ea16ed4",
-    "745-line": "c2c4ce7f88df79b9aaca3d6454098d036203cb8bba8ab0b1f1d7992f77194d1a",
-    "745-photo": "1235208bb7f9ce19b50aa9e9a4085b6916ab77c852d79beea4142e33ebb820ef",
+    "745-line": "226426303c2396af62fafee9dd7d9db4b909bfe8e01162e7d7e4237dc4dd5d1e",
+    "745-photo": "3c204a3ef8bc0378da85bea913134bb37cffc13a94c77b7289ee8940ac679def",
     "745-rings-line": "c86fbb3f87707190b556f6db428660232e06fa4ba269a92f109f5bb16d762647",
     "745-rings-photo": "3ab75bdf0ff643664e11246b17ddf1fc2a34d2fd1af97f9026488df266753179",
     "765-line": "a022a27b5b6cd3f1f41e7aeab427b445395fb5fcfda707aa2d7085323b261a08",
@@ -175,6 +177,8 @@ def cleaned(local_root: Path, bare: np.ndarray) -> dict[int, np.ndarray]:
     out[745][y:y + height, x:x + width] = opened(cover)
     lens = distance(bare.shape[:2], LENS[0], LENS[1]) < LENS[2]
     out[745][lens] = (bare * shade_rows())[lens]
+    x0, y0, x1, y1 = SPECK
+    out[745][y0:y1, x0:x1] = np.median(out[745][y0 - 2:y1 + 2, x0 - 2:x1 + 2].reshape(-1, 3), axis=0)
     x0, y0, x1, y1 = BARS
     out[765][y0:y1, x0:x1] = out[766][y0:y1, x0:x1]
     for ring in RINGS:
@@ -454,6 +458,9 @@ def build(local_root: Path, out: Path, shown: Path | None) -> dict:
             for ring in RINGS:
                 if ring.art == number and ring.part in rings:
                     plane = laid(plane, rings[ring.part], ring.x, ring.y)
+            lens = local_root / "masters" / f"{LENS_RING[0]}.png"
+            if number == 745 and lens.is_file():
+                plane = laid(plane, np.asarray(Image.open(lens).convert("RGBA"), float), *LENS_RING[1:])
             save(plane, shown / f"{name}.png")
     (out / "menu.json").write_text(json.dumps(record, indent=1) + "\n")
     return record
