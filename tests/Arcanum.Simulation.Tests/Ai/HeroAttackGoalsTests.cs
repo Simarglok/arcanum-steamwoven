@@ -53,7 +53,8 @@ public sealed class HeroAttackGoalsTests
         public bool InAttackReach(string target) => AiExecutorRules.Distance(At, Target) <= Reach;
         public CellCoord? AttackApproachTile(string target) => NoApproach ? null : new(Target.X - 1, Target.Y);
         public bool AttackWalkInReach(string target) => StopOnReach && InAttackReach(target);
-        public AiAttackSwing? HeroBeginAttack(string target) { Log.Add("swing"); return Unpaid ? null : new(300, 200); }
+        public AiAttackSwing? HeroBeginAttack(string target) { Log.Add("swing"); return Unpaid ? null : new AiAttackSwing(300, 200) { NoHit = NoHit }; }
+        public bool NoHit;
         public void HeroAttackHit(string target) => Log.Add("hit");
         public bool HeroAttackRepeats(string target) { Log.Add("repeat?"); return Repeat; }
         public void AttackEnds(string target, AiExecutorReason reason) => Ends.Add(reason);
@@ -121,6 +122,18 @@ public sealed class HeroAttackGoalsTests
         CollectionAssert.AreEqual(new[] { 300, 200, RealTimeCombatRules.RepeatDelayMs, 300 }, delays);
         Assert.AreEqual(GoalType.AttemptAttack, run!.Bottom.Goal, "the new attack ran node 1 of goal 18 and replaced itself by goal 19 again");
         CollectionAssert.AreEqual(new[] { "swing", "hit", "repeat?", "swing" }, w.Log, "the new attack starts from node 1 with the reach test and the swing");
+    }
+
+    [TestMethod]
+    public void ASwingWithoutAHitPlaysToItsEndAndRepeatsWithoutTheHitStep()
+    {
+        // ARC-COMBAT-5606 (RT13): the original's action frame past the last frame; the repeat test does not ask whether a hit happened.
+        var w = new World { Target = new(11, 10), Repeat = true, NoHit = true };
+        GoalRun? run = Run();
+        var delays = new List<int>();
+        for (var i = 0; i < 3; i++) { var step = AiExecutorRules.StepHeroWalk(run!, w); run = step.Run; delays.Add(step.DelayMs); }
+        CollectionAssert.AreEqual(new[] { 500, RealTimeCombatRules.RepeatDelayMs, 500 }, delays);
+        CollectionAssert.AreEqual(new[] { "swing", "repeat?", "swing" }, w.Log);
     }
 
     [TestMethod]

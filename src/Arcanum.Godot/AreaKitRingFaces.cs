@@ -22,6 +22,18 @@ internal static class AreaKitRingFaces
         var state = frame switch { 1 => face.Pressed, 2 => face.Hover, _ => null };
         return state is { } held && SteamwovenKitStore.Texture(set, held.Id) is { } texture ? texture : idle;
     }
+
+    /// <summary>
+    /// ARC-UI-5666: the textures of the round button <paramref name="art"/> whose kit face is layers (<see cref="SteamwovenKitTable.LayeredFaces"/>: plate, symbol and the overlay of the look), bottom first, for the original's frame <paramref name="frame"/> as in
+    /// <see cref="Face"/>; null when the set lacks the plate or the symbol or one does not load (the art's own frame is drawn).
+    /// </summary>
+    internal static IReadOnlyList<Texture2D>? Layers(int art, int frame, Vector2 viewport)
+    {
+        if (SuppressedForSelfTest.Contains(art) || !SteamwovenKitTable.LayeredFaces.ContainsKey(art) || AreaGameBarPanel.ColumnMenuPlan(viewport) is not { } plan || SteamwovenKitStore.SetFor(plan.Layout.Step) is not { } set) return null;
+        var look = frame switch { 1 => AreaBarButtonLook.Down, 2 => AreaBarButtonLook.Hovered, _ => AreaBarButtonLook.Idle };
+        var loaded = SteamwovenKitComposer.LayeredFace(set, art, look).Select(layer => SteamwovenKitStore.Texture(set, layer.Id)).ToList();
+        return loaded.Count > 0 && loaded.All(texture => texture is not null) ? [.. loaded.Select(texture => texture!)] : null;
+    }
 }
 
 /// <summary>

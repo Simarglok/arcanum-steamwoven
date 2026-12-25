@@ -602,8 +602,8 @@ public sealed class SteamwovenKitTests
     [TestMethod]
     public void The_round_faces_are_the_round_parts_art_for_art_and_each_has_its_own_plate()
     {
-        // ARC-UI-3320: the sixteen college rings, the four skill groups and the eight disciplines; ARC-UI-3347: the twelve small ringed buttons: together the arts of the round-part table, no more and no less, one plate each.
-        CollectionAssert.AreEquivalent(AreaKitRoundParts.ArtNumbers.ToArray(), SteamwovenKitTable.RoundFaces.Keys.Concat(SteamwovenKitTable.RingFaces.Keys).ToArray());
+        // ARC-UI-3320: the sixteen college rings, the four skill groups and the eight disciplines; ARC-UI-3347: the twelve small ringed buttons; ARC-UI-5666: the two buttons of layers: together the arts of the round-part table, no more and no less, one plate each.
+        CollectionAssert.AreEquivalent(AreaKitRoundParts.ArtNumbers.ToArray(), SteamwovenKitTable.RoundFaces.Keys.Concat(SteamwovenKitTable.RingFaces.Keys).Concat(SteamwovenKitTable.LayeredFaces.Keys).ToArray());
         Assert.AreEqual(28, SteamwovenKitTable.RoundFaces.Values.Distinct().Count());
         Assert.IsTrue(SteamwovenKitTable.RoundFaces.Values.All(id => id.StartsWith("plate.", StringComparison.Ordinal) && SteamwovenKitSet.ValidId(id)));
         // The names are those of #3204's manifest rows (a college is s_<college>, a school <name>_but).
@@ -611,6 +611,32 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual("plate.s_temporal", SteamwovenKitTable.RoundFaces[122]);
         Assert.AreEqual("plate.social_but", SteamwovenKitTable.RoundFaces[304]);
         Assert.AreEqual("plate.therapeutics_but", SteamwovenKitTable.RoundFaces[313]);
+    }
+
+    [TestMethod]
+    public void The_skills_signs_are_their_plate_their_symbol_and_the_overlay_of_the_look()
+    {
+        // ARC-UI-5666 (#3323): the arts the views show and the names of their layers.
+        CollectionAssert.AreEquivalent(new[] { AreaCharacterSheetPagesLayout.SkillPlusArt, AreaCharacterSheetPagesLayout.SkillMinusArt }, SteamwovenKitTable.LayeredFaces.Keys.ToArray());
+        static string[] Ids(IReadOnlyList<SteamwovenKitPart> layers) => [.. layers.Select(part => part.Id)];
+        var manifest = System.IO.File.ReadAllText(FindKit());
+        foreach (var (art, name) in SteamwovenKitTable.LayeredFaces)
+        {
+            var ids = SteamwovenKitTable.SheetButtonLayers(name);
+            foreach (var id in new[] { ids.Plate, ids.Glyph, ids.Hover, ids.Pressed }) Assert.IsTrue(SteamwovenKitSet.ValidId(id) && manifest.Contains($"\"id\": \"{id}\""), id);
+            SteamwovenKitPart[] whole = [new(ids.Plate, 51, 54), new(ids.Glyph, 51, 54), new(ids.Hover, 51, 54), new(ids.Pressed, 51, 54)];
+            var set = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", whole);
+            CollectionAssert.AreEqual(new[] { ids.Plate, ids.Glyph }, Ids(SteamwovenKitComposer.LayeredFace(set, art, AreaBarButtonLook.Idle)));
+            CollectionAssert.AreEqual(new[] { ids.Plate, ids.Glyph, ids.Hover }, Ids(SteamwovenKitComposer.LayeredFace(set, art, AreaBarButtonLook.Hovered)));
+            CollectionAssert.AreEqual(new[] { ids.Plate, ids.Glyph, ids.Pressed }, Ids(SteamwovenKitComposer.LayeredFace(set, art, AreaBarButtonLook.Down)));
+            // Without the plate or the symbol the art's own frame stays; a missing or odd overlay leaves the plate and the symbol.
+            foreach (var gone in new[] { ids.Plate, ids.Glyph })
+                Assert.AreEqual(0, SteamwovenKitComposer.LayeredFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [.. whole.Where(part => part.Id != gone)]), art, AreaBarButtonLook.Down).Count, gone);
+            Assert.AreEqual(0, SteamwovenKitComposer.LayeredFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [whole[0], new(ids.Glyph, 30, 30)]), art, AreaBarButtonLook.Idle).Count);
+            Assert.AreEqual(2, SteamwovenKitComposer.LayeredFace(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [whole[0], whole[1], new(ids.Hover, 30, 30)]), art, AreaBarButtonLook.Hovered).Count);
+            Assert.IsNull(SteamwovenKitComposer.RoundFace(set, art), "no full face per state");
+        }
+        Assert.AreEqual(0, SteamwovenKitComposer.LayeredFace(Full(SteamwovenStep.Half), 302, AreaBarButtonLook.Idle).Count);
     }
 
     [TestMethod]
@@ -758,12 +784,14 @@ public sealed class SteamwovenKitTests
     {
         // ARC-UI-5230 (#3311): the Fate toggle (two frames, no hover row) and the End Turn button (idle, hover, pressed); no window of the game draws the choose scrolls 320, 324 and 325, so they have no face.
         var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
-        // ARC-UI-5253 (#3306): the seven hexed icons (one look) and the inventory's stat buttons 676 and 677; the original draws the trap button 289 nowhere, so it has no face.
-        int[] icons = [791, 792, 793, 794, 795, 796, 797];
+        // ARC-UI-5253 (#3306), ARC-UI-5389: the eight hexed icons (one look) and the inventory's stat buttons 676 and 677; the original draws the trap button 289 nowhere, so it has no face.
+        int[] icons = [440, 791, 792, 793, 794, 795, 796, 797];
         // ARC-UI-5368 (#3205): the parchment boxes, an art (and a part) for each state.
         int[] boxes = [224, 225, 348, 342, 343, 347, 345, 344, 346];
         CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).Concat(boxes).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(289));
+        // ARC-UI-5389: the plain hexed icon is a curse's message icon as well.
+        Assert.AreEqual("picture.hexedicon", SteamwovenKitTable.FlatFaces[AreaMessageLayout.Icon(AreaMessageKind.Curse)].Part);
         CollectionAssert.AreEqual(new[] { "plate.totalattack", "plate.totaldefens" }, Arcanum.World.AreaStatHotSpots.ArtNumbers.Select(art => SteamwovenKitTable.FlatFaces[art].Part).ToArray());
         foreach (var id in new[] { "plate.totalattack_hover", "plate.totaldefens_hover" }) Assert.IsTrue(parts.ContainsKey(id), id);
         foreach (var (art, spec) in SteamwovenKitTable.FlatFaces)
@@ -1495,6 +1523,35 @@ public sealed class SteamwovenKitTests
         }
     }
 
+    /// <summary>ARC-UI-3338: every marker art of the world map but the party's (204, its look is #5672) has its kit part, at the art's size on the manifest, held by the world map and by no other window; no second frame is wired (the original draws none).</summary>
+    [TestMethod]
+    public void Every_map_marker_but_the_partys_has_a_kit_part_in_the_world_map_alone()
+    {
+        var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
+        int[] drawn = [.. AreaWorldMapArtLayout.NoteTypeArts, AreaWorldMapArtLayout.AreaArt, AreaWorldMapArtLayout.WaypointArt, AreaWorldMapArtLayout.NewAreaArt];
+        CollectionAssert.AreEquivalent(drawn, SteamwovenKitTable.MapMarkers.Keys.ToArray());
+        CollectionAssert.AreEquivalent(SteamwovenKitTable.MapMarkers.Values.ToArray(), SteamwovenKitTable.MapMarkerUnits.Keys.ToArray());
+        foreach (var (art, id) in SteamwovenKitTable.MapMarkers)
+        {
+            var units = SteamwovenKitTable.MapMarkerUnits[id];
+            Assert.AreEqual(units, SteamwovenKitTable.PartUnits(id), id);
+            Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), parts[id].GetProperty("source_arts")[0].GetString(), id);
+            Assert.AreEqual((SteamwovenKitTable.MasterOf(units.Width), SteamwovenKitTable.MasterOf(units.Height)), (parts[id].GetProperty("size")[0].GetInt32(), parts[id].GetProperty("size")[1].GetInt32()), id);
+            Assert.IsNull(SteamwovenKitTable.PartUnits(id + "_lit"), id);
+        }
+        foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
+            Assert.AreEqual(window == SteamwovenKitWindow.WorldMap ? 7 : 0, SteamwovenKitTable.PartsOf(window).Count(SteamwovenKitTable.MapMarkerUnits.ContainsKey), window.ToString());
+        Assert.IsFalse(SteamwovenKitTable.NeedsEveryPart(SteamwovenKitWindow.WorldMap), "a missing marker leaves its art, the kit's background stays");
+        // A set without one marker, or with one of a wrong size, gives none for it.
+        var step = SteamwovenStep.Half;
+        int B(int units) => SteamwovenGrid.BakedLength(SteamwovenKitTable.MasterOf(units), step);
+        var set = SteamwovenKitSet.FromParts(step, "/kit/x1-2", [new("glyph.mm_locnew", B(11), B(11)), new("glyph.mm_loc", B(9), B(9) + 1)]);
+        Assert.IsNotNull(SteamwovenKitComposer.Fixture(set, "glyph.mm_locnew"));
+        Assert.IsNull(SteamwovenKitTable.PartUnits("glyph.mm_cross"), "the party's marker is not wired");
+        Assert.IsNull(SteamwovenKitComposer.Fixture(set, "glyph.mm_loc"));
+        Assert.IsNull(SteamwovenKitComposer.Fixture(set, "glyph.mm_wayp"));
+    }
+
     /// <summary>ARC-UI-5414: the loot and barter windows hold the hero's doll parts, and lay them with the hero's toggle on the doll at the places art 341 paints them, none on the bag.</summary>
     [TestMethod]
     public void The_heros_doll_frames_belong_to_the_doll_view_of_the_loot_and_barter_windows()
@@ -1802,7 +1859,7 @@ public sealed class SteamwovenKitTests
         foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
         {
             Assert.AreEqual(window == SteamwovenKitWindow.Character, SteamwovenKitTable.NeedsEveryPart(window), window.ToString());
-            if (window is not (SteamwovenKitWindow.Character or SteamwovenKitWindow.BarterFollower)) CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(window).ToArray(), SteamwovenKitTable.PartsOf(window).Except(SteamwovenKitTable.SlotCoverUnits.Keys).ToArray(), window.ToString());
+            if (window is not (SteamwovenKitWindow.Character or SteamwovenKitWindow.BarterFollower)) CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(window).ToArray(), SteamwovenKitTable.PartsOf(window).Except(SteamwovenKitTable.SlotCoverUnits.Keys).Except(SteamwovenKitTable.MapMarkerUnits.Keys).ToArray(), window.ToString());
         }
         var step = SteamwovenStep.Half;
         int B(int units) => SteamwovenGrid.BakedLength(SteamwovenKitTable.MasterOf(units), step);

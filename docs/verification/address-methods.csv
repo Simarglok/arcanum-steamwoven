@@ -6,6 +6,7 @@ src/Arcanum.Data/Characters/AutoLevelTables.cs,NamedSchemes,exempt,host
 src/Arcanum.Data/Characters/BackgroundTable.cs,Block,pending,
 src/Arcanum.Data/Characters/InventorySourceBuyRules.cs,LootLineCoins,pending,
 src/Arcanum.Data/Lighting/ObjectLights.cs,IsDayHour,pending,
+src/Arcanum.Data/Lighting/StationaryLightField.cs,HoldsTile,exempt,reference
 src/Arcanum.Data/Magic/SpellEyeCandy.cs,Read,pending,
 src/Arcanum.Data/Messages/GeneratedDialogFiles.cs,NpcLineFile,pending,
 src/Arcanum.Data/Messages/GeneratedDialogFiles.cs,PcLineFile,pending,
@@ -510,6 +511,7 @@ src/Arcanum.Session/GameSessionNpcEffects.cs,RemoveNpcEffectsCausedBy,pending,
 src/Arcanum.Session/GameSessionNpcHandOver.cs,HandItemBetweenNpcs,exempt,host
 src/Arcanum.Session/GameSessionNpcInventory.cs,AddItemToNpc,pending,
 src/Arcanum.Session/GameSessionNpcInventory.cs,RemoveItemFromNpc,pending,
+src/Arcanum.Session/GameSessionNpcLoad.cs,SettleNpcEncumbrance,exempt,host
 src/Arcanum.Session/GameSessionNpcObjectStrike.cs,AttackObjectByNpc,exempt,reference
 src/Arcanum.Session/GameSessionNpcPickPocket.cs,PickPocketByNpc,pending,
 src/Arcanum.Session/GameSessionNpcPickup.cs,PickUpItemByNpc,exempt,host
@@ -586,6 +588,7 @@ src/Arcanum.Session/GameSessionSpellRuns.cs,DestroyUsedItemWithLines,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,MaintainBarTakes,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,PaySpellFatigue,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,QueryMaintainBarOpenSlots,pending,
+src/Arcanum.Session/GameSessionSpellRuns.cs,QueryMindController,exempt,host
 src/Arcanum.Session/GameSessionSpellRuns.cs,SpendItemCharge,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,StartSpellRun,pending,
 src/Arcanum.Session/GameSessionSpellRuns.cs,StopMaintainedSpell,pending,
@@ -666,6 +669,7 @@ src/Arcanum.Simulation/Ai/ExecutorDoorGoals.cs,UseDoor,pending,
 src/Arcanum.Simulation/Ai/ExecutorEyeCandyGoals.cs,EyeCandyFrame,pending,
 src/Arcanum.Simulation/Ai/ExecutorEyeCandyGoals.cs,HoverFrame,pending,
 src/Arcanum.Simulation/Ai/ExecutorEyeCandyGoals.cs,StepOverlay,pending,
+src/Arcanum.Simulation/Ai/ExecutorFastWalk.cs,NpcJump,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,AttackPossible,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,AttackTarget,pending,
 src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs,BeginTestedStep,exempt,host
@@ -703,8 +707,12 @@ src/Arcanum.Simulation/Ai/ExecutorTypes.cs,CanAct,pending,
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,ClosedDoorOn,pending,
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,CountRunStep,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,DyingFinished,exempt,reference
+src/Arcanum.Simulation/Ai/ExecutorTypes.cs,JumpStepOpen,exempt,host
+src/Arcanum.Simulation/Ai/ExecutorTypes.cs,JumpTo,exempt,host
+src/Arcanum.Simulation/Ai/ExecutorTypes.cs,NextTurnDecides,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,RunsOf,pending,
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,ShownAnimation,pending,
+src/Arcanum.Simulation/Ai/ExecutorTypes.cs,SpotsTrap,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,StartPleaseMove,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,StepClear,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,StepMeetsTrap,exempt,host
@@ -1006,6 +1014,7 @@ src/Arcanum.World/AreaConversation.cs,PickClassLine,exempt,host
 src/Arcanum.World/AreaConversation.cs,PickLine,exempt,host
 src/Arcanum.World/AreaConversation.cs,SayFollowerLine,exempt,host
 src/Arcanum.World/AreaCreatedPieces.cs,Blocks,exempt,host
+src/Arcanum.World/AreaCritterFlags.cs,FootstepSounds,exempt,host
 src/Arcanum.World/AreaDialogFlow.cs,BeginConversation,exempt,host
 src/Arcanum.World/AreaDialogFlow.cs,BeginDeadTalk,exempt,host
 src/Arcanum.World/AreaDialogFlow.cs,CannotSpeak,exempt,host

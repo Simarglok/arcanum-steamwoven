@@ -66,7 +66,7 @@ public sealed record AreaAiScene
     public IReadOnlyCollection<string> LedOut { get; init; } = [];
     public required AreaCombatHost Combat { get; init; }
     /// <summary>ARC-DEV-137 (MIG13 S6): the ART of an NPC's animation (frames and rate) for the critter-state goals' timing; null (the provider, or its answer) when the header does not read or
-    /// the viewer cannot read that animation (the stun's 23 is not read yet: the stun then ends at once, GT26).</summary>
+    /// the viewer cannot read that animation (a stun then ends at once, GT26; a body with no stunned ART answers its stand's clip, ARC-COMBAT-5605).</summary>
     public Func<string, int, AiAnimationClip?>? AnimationClip { get; init; }
     /// <summary>ARC-AI-1486 (the item system's pickup switch 0x5E8800, lowered by 0x468190 when an inventory window opens in loot or See Contents mode on a container, 0x5727B0; raised by 0x468180 at its close,
     /// 0x573440): whether such a window is open now (a container of the map or a junk pile). While it is, no NPC starts a pickup (<see cref="AreaAiHost.NpcPickupsOn"/>); null: no window is ever open.</summary>
@@ -220,6 +220,12 @@ public sealed record AreaAiScene
     public Func<AreaTraps?>? Traps { get; init; }
     /// <summary>ARC-DEV-287 (MIG13 tail T6): the hero's body for the knockback (its art rotation and its relocation onto a tile); null: the hero cannot be pushed here.</summary>
     public IAreaHeroPush? HeroPush { get; init; }
+    /// <summary>ARC-COMBAT-5628: the player's "fast turn-based" setting (0x5FC228), read at every step of a round; null is off.</summary>
+    public Func<bool>? FastTurnBased { get; init; }
+    /// <summary>ARC-COMBAT-5628: <see cref="AreaHeroCombatHost.StepNextTurn"/>, asked inside an NPC's failed payment (Original); null: the round's next frame plays the turn.</summary>
+    public Action? NextTurnDecides { get; init; }
+    /// <summary>ARC-COMBAT-5628: whether the world tile has a script an NPC's entry runs; null: none has.</summary>
+    public Func<CellCoord, bool>? TileScriptOn { get; init; }
 }
 
 /// <summary>
@@ -234,6 +240,10 @@ public interface IAreaHeroPush
     bool Slide(CellCoord tile);
     /// <summary>ARC-COMBAT-5524: as <see cref="Slide"/>, for the one relocation of a fast walk (0x42E9B0): the hero then faces <paramref name="facing"/>. False when the body refuses it.</summary>
     bool Jump(CellCoord tile, NeighborDirection facing) => false;
+    /// <summary>ARC-RENDER-5593: a push of the hero was cut half way: <paramref name="offset"/> is added to its pixel offset (<see cref="AreaAiHost.PushInterrupted"/>).</summary>
+    void LeaveOffCentre((int X, int Y) offset) { }
+    /// <summary>ARC-RENDER-5593: writes the hero's pixel offset 0, 0 (<see cref="IAiGoalWorld.CentreOnTile"/>).</summary>
+    void Centre() { }
 }
 
 /// <summary>
@@ -254,6 +264,8 @@ public interface IAreaAiFollowers
     /// <summary>ARC-DEV-105 (MIG9 S5): moves the companion onto the world cell <paramref name="cell"/> at once (the follower catch-up, 0x4AD4D0);
     /// false when it is not here or its walk refuses the cell. A follower source without the move refuses it.</summary>
     bool Jump(string entity, CellCoord cell) => false;
+    /// <summary>ARC-COMBAT-5628: as <see cref="Jump(string, CellCoord)"/>, the companion then facing <paramref name="facing"/> (a fast walk of a round).</summary>
+    bool Jump(string entity, CellCoord cell, NeighborDirection facing) => Jump(entity, cell);
     /// <summary>ARC-RENDER-5384: moves the companion as <see cref="Jump"/> does for a push, which keeps its pixel offset (0x42FA50, ledger WO9).</summary>
     bool Push(string entity, CellCoord cell) => Jump(entity, cell);
     /// <summary>ARC-RENDER-5384: writes the companion's pixel offset 0, 0 (<see cref="IAiGoalWorld.CentreOnTile"/>).</summary>
@@ -573,7 +585,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <inheritdoc />
     public void CentreOnTile(string id)
     {
-        if (_followers.ContainsKey(id)) _scene.Followers?.Centre(id);
+        if (id == Pc) _scene.HeroPush?.Centre();
+        else if (_followers.ContainsKey(id)) _scene.Followers?.Centre(id);
         else if (_npcs.TryGetValue(id, out var npc) && Movers.Centre(id, npc.Row.Key, npc.Origin, npc.MapFacing, npc.MapOffset)) RecordPlace(id);
     }
 
@@ -1903,7 +1916,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // ARC-RENDER-1126: the alerted sound of this pass's setter call goes into the attack goal (the approach node plays it once).
         int? alerted = _passSounds.Remove(npc, out var bark) ? bark : null;
         var result = AiExecutorRules.Perform(this, npc, target, choice, alerted, current);
-        if (_followers.ContainsKey(npc) && result.Kind == AiPerformKind.Follow)
+        // ARC-COMBAT-5628: the party's walk stands still in a round, so there the follow goal 24 is a run of the follower's own turn, as every goal of the original's is.
+        if (_followers.ContainsKey(npc) && result.Kind == AiPerformKind.Follow && !InRound)
         {
             // A run left from the fight (a flight, a back-off) is interrupted as the follow starter's own interrupt would (level 3, the table's rule: a spell attempt, priority 4,
             // goes on), so the walk is no longer held by it. ARC-DEV-135: it was a drop at the highest level.
@@ -2668,9 +2682,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// </summary>
     public void PushBump(string id, int maximum, string? credit = null)
     {
-        if (id == Pc) { PushHeroBump(maximum, credit); return; }
         // ARC-RENDER-5384 (0x42FA50, WO9): a blocked push puts the object back on the tile it left with its pixel offsets 0, 0.
         CentreOnTile(id);
+        if (id == Pc) { PushHeroBump(maximum, credit); return; }
         if (Build(id) is not { } build || Status(id) is not { } status || LifeState(id) is not { } state) return;
         var normal = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
         var fatigue = _session.AiRolls.Roll(AiRollPurpose.KnockbackBump, 1, Math.Max(maximum, 1));
@@ -3025,13 +3039,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             ? (FixedAttackArt.Frames, FixedAttackArt.ActionFrame, RealTimeCombatRules.AttackFramesPerSecond(AttackAnimation.Attack, AttackArtWeapon.Unarmed,
                 Math.Clamp(values.Speed, 1, RealTimeCombatRules.MaxStat), FixedAttackArt.RawFramesPerSecond), AttackArtWeapon.Unarmed)
             : (art.Frames, art.ActionFrame, AreaAiAttackArtRules.FramesPerSecond(art, wanted.Animation, values.Speed), AreaAiAttackArtRules.ClipWeapon(art));
-        var clip = new AttackClip(frames, actionFrame, RealTimeCombatRules.AttackFramePauseMs(rate, Math.Clamp(values.WeaponSpeed, -RealTimeCombatRules.MaxStat, RealTimeCombatRules.MaxStat)),
-            weapon);
+        var clip = AttackClip.Of(frames, actionFrame, RealTimeCombatRules.AttackFramePauseMs(rate, Math.Clamp(values.WeaponSpeed, -RealTimeCombatRules.MaxStat, RealTimeCombatRules.MaxStat)),
+            weapon, _session.Rules.Combat);
         var moments = RealTimeCombatRules.Schedule(clip);
-        var hit = moments.FirstOrDefault(m => m.Kind == AttackUpdateKind.Hit);
-        var end = moments[^1];
-        var action = (int)Math.Max(1, hit.Kind == AttackUpdateKind.Hit ? hit.AtMs : end.AtMs);
-        var swing = new AiAttackSwing(action, (int)Math.Max(1, end.AtMs - action));
+        var swing = AiAttackSwing.Of(clip, moments);
         var play = new AreaAiAttackPlay(id, _nowMs, wanted, art, moments);
         _attackPlays[id] = play;
         // ARC-RENDER-1126 (0x432700): every attacking PC or NPC rolls 1..4 at the attack's start and barks on 1; the roll comes from the session's generator here, so a headless host draws it as the viewer's does.

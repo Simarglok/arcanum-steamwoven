@@ -69,6 +69,7 @@ public partial class TerrainViewerApp
         public bool ChargeGetUp(int actionPoints) => app.ChargeHeroAction(actionPoints, "get up");
         public void StopHeroForKnockdown() => app.StopHeroForKnockdown();
         public void ClearHeroArt() => app._aiHost?.ClearHeroArt();
+        public void GotUp() => app._worldActor.Centre();
         public void Log(string line) => GD.Print(line);
     }
 }

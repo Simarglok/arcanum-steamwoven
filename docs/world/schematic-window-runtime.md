@@ -116,10 +116,10 @@ text and hears its sound. Both modes do the same; any NPC on any map.
   Script action 129 for an NPC with a PC leader opens the same window (the table above). `su` together with JO, UW, FL, ET or an
   insult in one reply is offered blocked, and `su` in an NPC line's own action stops at an unsupported-operation frontier (NC8, F1).
 - **Crafter facts.** `SessionNpcCrafter`: the NPC's sheet and scheme from its home-map fields (instance over prototype, the whole
-  field, NC4) unless the session keeps an advancement record of it, and the stat changes of its effects there
-  (`AreaAdvancement.Npc`). `GameSessionOwner.QueryNpcTechnology` gives its degrees, counting degrees and expertise (effective
+  field, NC4) unless the session keeps an advancement record of it, and the stat changes of its effects
+  (`AreaAdvancement.Npc`); each query reads the effect list and poison the session holds then, so an open window follows a spell (ARC-COMBAT-5703). `GameSessionOwner.QueryNpcTechnology` gives its degrees, counting degrees and expertise (effective
   intelligence through those changes). The "expertise in discipline" effects the original applies to every critter are not modelled
-  for NPCs (the session keeps no NPC effects).
+  for NPCs.
 - **The window.** The learned tab lists the first "degree" records of each discipline by the NPC's stored degrees; the found tab is
   empty (the original builds it for a PC crafter only, NC5); every NPC open resets the tab, discipline and page. The page searches
   the NPC's current list: its seed items still there, then the made items the session added to it
@@ -134,7 +134,7 @@ text and hears its sound. Both modes do the same; any NPC on any map.
 | --- | --- |
 | Action 129 calls a pointer the game never fills (TC2). | The PC opens its window; an NPC with a PC leader opens the NPC crafter's window. |
 | A product the NPC cannot take stays on the ground at the crafter, with a floating refusal text, and the assembly still completes (NC7). | The session does the same since ARC-WORLD-070 (the host gives the NPC's tile); the viewer's insert check for an NPC accepts, so its products always enter the list. The status line names a hero's products left on the ground with the refusal (no floating text). |
-| An NPC crafter's expertise includes the "expertise in discipline" effects of its effect list (NC4). | Not modelled: the session keeps no NPC effects. |
+| An NPC crafter's expertise includes the "expertise in discipline" effects of its effect list (NC4). | Not modelled. |
 | `su` in an NPC line's own action also opens the window (NC8, F1). | Not admitted (an unsupported-operation frontier). |
 | When the open refuses (a dead NPC or PC), the dialog text was cleared and later picks are ignored (NC2, inferred). | The schematic port refuses and the conversation fails with a rejected command (nothing applied). |
 | `T` with another window open: the mode change closes that window and opens the schematics. | The open window owns the keys; `T` acts from the world only. |

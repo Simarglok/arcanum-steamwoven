@@ -313,7 +313,8 @@ public partial class TerrainViewerApp
     // ARC-MAGIC-1229: a signature of the live eye candy lights is part of the key, so a glow that starts or ends hands the canvas a source that has it or not.
     private (CarriedLightSize Size, AreaLightingPlan? Lighting, bool Lit, int EyeCandy, int Npcs)? _carriedKey;
 
-    private void ResetCarriedLight() => _carriedKey = null;
+    // ARC-RENDER-5680: a map's start and a load make every object's colour anew.
+    private void ResetCarriedLight() { _carriedKey = null; _canvas?._areaHeldLight.Clear(); }
 
     // ARC-MAGIC-1561 (ledger RM3c, IE5): the carried light of an NPC whose worn items the session recalculated (its best-items wield, a magick or tech point write): the size the recalculation
     // 0x467E80 gives (None: no light), at the NPC's T0 cell with the offsets of its row, where the AI host's step or the companion group stands it elsewhere. Read again when the session changes.

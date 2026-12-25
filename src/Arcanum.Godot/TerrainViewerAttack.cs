@@ -675,7 +675,7 @@ public partial class TerrainViewerApp
         var weapon = Enum.IsDefined(weaponPart) ? weaponPart : AttackArtWeapon.NoWeapon;
         var rate = RealTimeCombatRules.AttackFramesPerSecond(rateTable, weapon, Math.Clamp(hero.Speed, 1, RealTimeCombatRules.MaxStat),
             art.RawFramesPerSecond);
-        var clip = new AttackClip(art.FramesPerGroup, art.ActionFrame, RealTimeCombatRules.AttackFramePauseMs(rate, hero.WeaponSpeed), weapon);
+        var clip = AttackClip.Of(art.FramesPerGroup, art.ActionFrame, RealTimeCombatRules.AttackFramePauseMs(rate, hero.WeaponSpeed), weapon, _areaSession!.Rules.Combat);
         var sound = replay ? new SessionRollResult(null, GameSessionFailure.None) : _areaSession!.Roll("combat.AttackSound", 1, RealTimeCombatRules.AttackSoundSides);
         var session = (AreaGridSession)_worldActor.Session!;
         var (tx, ty) = LiveWorldCell(goal.Row);
@@ -690,11 +690,7 @@ public partial class TerrainViewerApp
             + $" sound={sound.Roll?.Value.ToString() ?? (replay ? "replay" : sound.Failure.ToString())} aim={goal.Aim?.ToString() ?? "none"}");
         PublishWorldSelection();
         // The goal's swing (the table waits for the action frame, the hit step, then the rest of the animation): the same schedule the player follows.
-        var moments = RealTimeCombatRules.Schedule(clip);
-        var hit = moments.FirstOrDefault(m => m.Kind == AttackUpdateKind.Hit);
-        var end = moments[^1];
-        var actionMs = (int)Math.Max(1, hit.Kind == AttackUpdateKind.Hit ? hit.AtMs : end.AtMs);
-        return new Arcanum.Simulation.Ai.AiAttackSwing(actionMs, (int)Math.Max(1, end.AtMs - actionMs));
+        return Arcanum.Simulation.Ai.AiAttackSwing.Of(clip, RealTimeCombatRules.Schedule(clip));
     }
 
     /// <summary>Per frame, before the actor advances: the attack's guards (a window, the hero's state, combat mode) and its animation's pose. The walk, the hit and the repeat are the goal's.</summary>
@@ -902,6 +898,7 @@ public partial class TerrainViewerApp
     private void ShowFollowerRewields(SessionFollowerLevelResult result)
     {
         if (result.RewieldFailure != GameSessionFailure.None) GD.Print($"ARC-SCRIPT-4021 follower-rewield refused entity={result.Record!.Entity} failure={result.RewieldFailure}");
+        if (result.EncumbranceFailure != GameSessionFailure.None) GD.Print($"ARC-COMBAT-5649 follower-encumbrance not recalculated entity={result.Record!.Entity} failure={result.EncumbranceFailure}");
         PostScriptLines(result.Messages);
         QueueScriptEyeCandies(result.EyeCandies);
     }
@@ -966,7 +963,8 @@ public partial class TerrainViewerApp
     // frame its animation shows, ARC-RENDER-040), the poses read so far, the dying animation each kill chose, and the frame repository
     // with the poses added.
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _fallenBodies = [];
-    private readonly Dictionary<(int Map, string Entity, int Animation), AreaFallenLoad> _fallenPoses = [];
+    private protected readonly Dictionary<(int Map, string Entity, int Animation), AreaFallenLoad> _fallenPoses = [];
+    private GameSessionOwner? _fallenPosesOf;
     private protected readonly Dictionary<(int Map, string Entity), int> _deathAnimations = [];
     private protected (AreaLoadResult Area, AreaFrameOverlay Frames, Dictionary<AreaObjectKey, AreaDrawCommand> Bodies, Dictionary<AreaVisualKey, AreaVisualRecord> Visuals)? _areaOverlay;
     private protected object? _fallenStamp;
@@ -1064,6 +1062,8 @@ public partial class TerrainViewerApp
         _fallenVisitorVisuals.Clear();
         // ARC-RENDER-040: the bodies lying when the map and session are first seen hold their last frame; the ones that stood up go.
         var firstSight = !Equals((area, session), _lyingBaseline);
+        // ARC-COMBAT-5605: another session can hold another body under the same identity (a created critter's), so the poses read for the last one go.
+        if (!ReferenceEquals(_fallenPosesOf, session)) { _fallenPoses.Clear(); _fallenPosesOf = session; }
         if (firstSight) { _lyingBaseline = (area, session); _lyingShows.Clear(); _dyingBarked.Clear(); _livingBeforeRebind.Clear(); NoteLivingCompanions(); }
         var lying = new HashSet<(int Map, string Entity)>();
         // ARC-DEV-370: the critters the session created on this map lie fallen like a map NPC (each has a one-row map of its own).
@@ -1167,20 +1167,23 @@ public partial class TerrainViewerApp
     /// since ARC-COMBAT-1741) or when the pose does not read.</summary>
     private protected Arcanum.Simulation.Ai.AiAnimationClip? NpcAnimationClip(string entity, int animation)
     {
-        // ARC-COMBAT-1741: the hero's stunned ART is the clip the stun nodes read for the hero (the body's own; no ART, no clip: the stun ends at once).
+        // ARC-COMBAT-1741: the hero's stunned ART is the clip the stun nodes read for the hero (the body's own, else its stand: ARC-COMBAT-5605).
         // ARC-COMBAT-3979: the timed random fidget plays the stand ART.
+        // ARC-COMBAT-5673: the body is BodyVisualOf's, so a companion away from its home map, which has no row on the shown one, has its clips too (a null clip ends its stun at once).
         if (animation == Arcanum.Simulation.Ai.TimedFidgetRules.StandAnimation) return FidgetStandClip(entity);
         if (entity == Arcanum.Simulation.Ai.AiSchedulerRules.Pc)
-            return animation == AreaFallenPoses.Stunned && _worldActor.Profile.Stunned is { } stunned ? new(stunned.FramesPerGroup, stunned.RawFramesPerSecond) : null;
+            return animation == AreaFallenPoses.Stunned && _worldActor.Profile.StunArt.Resource is var stunned ? new(stunned.FramesPerGroup, stunned.RawFramesPerSecond) : null;
         if (animation is not (AreaFallenPoses.FallDown or AreaFallenPoses.GetUp or AreaFallenPoses.Stunned or (>= AreaFallenPoses.Decapitation and <= AreaFallenPoses.SeveredLeg))) return null;
-        if (_readyArea is not { } area || NpcRowOf(area, entity) is not { } found || NpcT0Body(found.Row.Key) is not { } command || !TryBodyVisual(command.Visual, out var visual)) return null;
-        var key = (found.Map.RuntimeMap, entity, animation);
+        if (_readyArea is not { } area || BodyVisualOf(area, entity) is not { } visual) return null;
+        var key = (area.Snapshot.RuntimeMap, entity, animation);
         if (!_fallenPoses.TryGetValue(key, out var load))
         {
             load = AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), animation, _bodyArchives);
             _fallenPoses[key] = load;
             GD.Print($"ARC-COMBAT-005 fallen-pose entity={entity} animation={animation} status={load.Status} used={load.Pose?.Animation} detail={load.Detail}");
         }
+        // ARC-COMBAT-5605: a stun of a body with no stunned ART plays its stand (drawn by FidgetBody).
+        if (AreaFallenPoses.StandsIn(animation, load)) return FidgetStandClip(entity);
         return load.Pose is null ? null : new(load.Frames.Count, load.FramesPerSecond);
     }
 

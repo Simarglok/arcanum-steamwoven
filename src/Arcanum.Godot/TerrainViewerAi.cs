@@ -208,7 +208,7 @@ public partial class TerrainViewerApp
             SectorsTouched = area.Snapshot.Window is not null ? RequestSectorChart : null,
             // ARC-AI-1605 (AW18, VBG9): the hero's and a companion's sight and sound lines start at the rest of the step they are walking (their anchor's offset inside the committed cell).
             ObserverStep = id => id == Arcanum.Simulation.Ai.AiSchedulerRules.Pc
-                ? _worldActor.Session is AreaGridSession walker ? AreaCritterLights.StepOffset(walker.State.Anchor.U, walker.State.Anchor.V, walker.State.CommittedCell) : null
+                ? _worldActor.Session is AreaGridSession walker ? HeroSightOffset(walker) : null
                 : _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == id) is { } follower
                     ? AreaCompanionGroup.OffsetOf(follower) : null,
             // ARC-SCRIPT-1773 (CS5): obj can see obj with the hero as the observer reads the hero's drawn facing (the octant of the object rotation, as the knockback host reads it).
@@ -223,6 +223,10 @@ public partial class TerrainViewerApp
             HeroCombatMode = CombatModeContext,
             HeroTurnBased = () => _turnBasedSetting,
             HeroAutoAttack = () => _gameSettings.AutoAttack,
+            // ARC-COMBAT-5628: the fast walk of an NPC or a follower in its own turn of a round.
+            FastTurnBased = () => _gameSettings.FastTurnBased,
+            NextTurnDecides = () => HeroCombat.StepNextTurn(),
+            TileScriptOn = cell => _mapTransfers?.TileScript(new(cell.X, cell.Y)) is not null,
             // ARC-DEV-287 (MIG13 tail T6): the hero is pushed by the knockback through its grid actor.
             HeroPush = new AreaHeroPush(new ViewerHeroPush(this)),
             // ARC-DEV-126 (MIG12 S7): a dialog is no pause, so the NPC the hero talks with is the AI gate's conversation partner and stands still (TL: the gate's Conversation stop).

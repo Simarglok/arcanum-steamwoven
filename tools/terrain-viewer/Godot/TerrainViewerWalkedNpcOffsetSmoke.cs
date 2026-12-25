@@ -41,6 +41,7 @@ public partial class ViewerToolsApp
             {
                 host.Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, npc.Origin, before?.Facing ?? NeighborDirection.XPlus, npc.MapOffset, keepOffset);
                 _camera!.ResetWorld(new GamepadLab.Core.Vec2(tile.X + 40d, tile.Y + 20d), WorldViewport, 2);
+                _canvas._areaHeldLight.Clear(); // ARC-RENDER-5680: the stage's jump inside the tile is a new place, not a walk
                 _canvas.SetAreaMovingBodies(AreaMovingCommands());
                 for (var i = 0; i < 6; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 var command = AiMoverCommands().FirstOrDefault(c => c.Identity == npc.Row.Key);

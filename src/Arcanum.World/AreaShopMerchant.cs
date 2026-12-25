@@ -212,7 +212,7 @@ public sealed class AreaShopSession : IDisposable
         var lines = new AreaShopLines(owner, row, state, scriptContent, npcName is null ? merchantName : AreaDialogNames.NpcName(npcName, row)!);
         var barter = new AreaBarter(owner, inventory, data, merchant, () => state.Reaction(0),
             delta => owner.AdjustReaction(owner.Version, map.Merchant, state.NpcFactsFor(0), state.PcFactsFor(0), delta).Disposition == GameSessionDisposition.Changed, name,
-            merchantGambling: () => effects is not null && AreaAdvancement.Npc(map.Merchant, map.MerchantFields, effects) is { } sheet
+            merchantGambling: () => effects is not null && AreaAdvancement.Npc(owner, map.Merchant, map.MerchantFields, effects) is { } sheet
                 ? owner.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[Arcanum.Simulation.Skills.Skill.Gambling] : null,
             npcLine: category => lines.Pick(GamblingRules.LineRange(category)));
         var opened = barter.Open();

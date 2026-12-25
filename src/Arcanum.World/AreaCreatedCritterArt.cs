@@ -24,7 +24,8 @@ public sealed record AreaCreatedCritterArtLoad(AreaCreatedCritterArtStatus Statu
 /// read from the first archive of the window's art sources that holds it, as the visual and the pose a map NPC's body has at T0. The visual stands for the body's archive entry exactly as the loader's
 /// does (the entry identity the move ARTs find the body's other animations by, <see cref="AreaBodyMoveArt.Load"/>), so the walk, run, armed and fallen poses read for a created critter the way they do for a
 /// map NPC. The visual is a map NPC's: the art id's own facing and frame, the frame's unmirrored hotspot, and <see cref="AreaVisualRecord.Mirrored"/> for a facing of 1 to 3 (the plan's command flips by it, the
-/// pose's own hotspot is the mirrored one). Not done: the missing-art repair (N2, MA1) of the art id, which needs the masks of the game's file list: a name whose file is missing is reported, not repaired.
+/// pose's own hotspot is the mirrored one). ARC-RENDER-5618: the file is the one the original's missing-art repair names (N2, MA1, <see cref="AreaDataOwner.RepairedCritterArt"/>), so the air elemental, which has no
+/// stand with weapon part 0, stands on the one with part 1; the visual keeps the art id it was asked for. A name whose file is missing after the repair is reported.
 /// Godot-free; reads files (the archives' indexes and one entry), so it is called once per art id and kept.
 /// </summary>
 public static class AreaCreatedCritterArt
@@ -49,24 +50,37 @@ public static class AreaCreatedCritterArt
     {
         ArgumentNullException.ThrowIfNull(artSources); ArgumentNullException.ThrowIfNull(name);
         if (aid >> 28 is not (2 or 12 or 13)) return Refused(AreaCreatedCritterArtStatus.NotACritterArt, $"art class {aid >> 28}");
-        string path;
-        try { path = AreaDataOwner.CritterArtPath(aid, name); }
+        using var own = archives is null ? new AreaArtArchives() : null;
+        var held = archives ?? own!;
+        string path; uint drawn;
+        string? reading = null;
+        bool Holds(string file)
+        {
+            foreach (var source in artSources.Values)
+                if (File.Exists(reading = source) && held.Get(source).Named.ContainsKey(file)) return true;
+            return false;
+        }
+        try { drawn = AreaDataOwner.RepairedCritterArt(aid, name, Holds); path = AreaDataOwner.CritterArtPath(drawn, name); }
         catch (AreaException error) { return Refused(AreaCreatedCritterArtStatus.NameUnresolved, $"art 0x{aid:X8} {error.Message}"); }
-        var nominal = (int)((aid >> 11) & 7); var frame = (int)((aid >> 14) & 31); var palette = (int)((aid >> 4) & 3); var animation = (int)((aid >> 6) & 31);
+        catch (Exception error) when (error is DatException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or OverflowException)
+        {
+            if (error is IOException && reading is not null) archives?.Forget(reading);
+            return Refused(AreaCreatedCritterArtStatus.Unreadable, $"art 0x{aid:X8} {error.GetType().Name} {error.Message}");
+        }
+        var nominal = (int)((aid >> 11) & 7); var frame = (int)((aid >> 14) & 31); var palette = (int)((aid >> 4) & 3); var animation = (int)((drawn >> 6) & 31);
         foreach (var (key, archivePath) in artSources)
         {
             if (!File.Exists(archivePath)) continue;
             try
             {
-                using var own = archives is null ? new AreaArtArchives() : null;
-                var open = (archives ?? own!).Get(archivePath);
+                var open = held.Get(archivePath);
                 var archive = open.Archive;
                 // The table holds each file record's name once (null when held twice): a miss is the common case, so the scan runs only for a hit.
                 if (!open.Named.TryGetValue(path, out var single)) continue;
-                var held = single is not null ? [single]
+                var entries = single is not null ? [single]
                     : archive.Entries.Where(e => (e.Flags & (DirectoryRecord | IgnoredRecord)) == 0 && string.Equals(AreaFallenPoses.Name(e), path, StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (held.Length > 1) return Refused(AreaCreatedCritterArtStatus.Unreadable, $"{path} is held {held.Length} times by {key}");
-                var entry = held[0];
+                if (entries.Length > 1) return Refused(AreaCreatedCritterArtStatus.Unreadable, $"{path} is held {entries.Length} times by {key}");
+                var entry = entries[0];
                 var identity = new AreaEntryIdentity(key, entry.Ordinal, entry.Flags, entry.StoredSize, entry.DeclaredOutputSize, entry.Offset, AreaBodyArt.Digest(entry.RawNameBytes.ToArray()));
                 var art = new AreaBodyArt(animation, AreaFallenPoses.Name(entry), archive.ReadEntry(entry), identity, palette);
                 var pose = art.Pose(nominal, frame);

@@ -29,6 +29,9 @@ public partial class ViewerToolsApp
         /// <summary>The units kept round the art box in the crop.</summary>
         internal int Margin { get; init; } = BigButtonMargin;
 
+        /// <summary>ARC-UI-5666: the looks taken; a look of another name than "now" and "original" is the kit's with what <see cref="Posed"/> changes.</summary>
+        internal IReadOnlyList<string> Looks { get; init; } = ["after", "now", "original"];
+
         /// <summary>ARC-UI-3348: run with the look's name after the view drew the state, right before the picture.</summary>
         internal Func<string, Task>? Posed { get; init; }
     }
@@ -48,7 +51,7 @@ public partial class ViewerToolsApp
             var original = look == "original";
             AreaKitRingFaces.SuppressedForSelfTest.Clear();
             AreaKitFlatFaces.SuppressedForSelfTest.Clear();
-            if (look == "now" && !target.KitFaceNow) { AreaKitRingFaces.SuppressedForSelfTest.Add(target.Art); AreaKitFlatFaces.SuppressedForSelfTest.UnionWith([target.Art, .. target.OtherArts]); }
+            if (look == "now" && !target.KitFaceNow) { AreaKitRingFaces.SuppressedForSelfTest.UnionWith([target.Art, .. target.OtherArts]); AreaKitFlatFaces.SuppressedForSelfTest.UnionWith([target.Art, .. target.OtherArts]); }
             _gameSettings = _gameSettings with { HdInterface = !original };
             SteamwovenHud.Suspended = original ? false : savedSuspended;
             SyncInterfaceHd();
@@ -75,7 +78,7 @@ public partial class ViewerToolsApp
         }
         try
         {
-            foreach (var look in new[] { "after", "now", "original" })
+            foreach (var look in target.Looks)
             {
                 await SetLookAsync(look);
                 var centre = target.Units.GetCenter();

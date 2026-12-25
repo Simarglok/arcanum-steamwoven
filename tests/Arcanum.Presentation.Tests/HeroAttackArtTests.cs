@@ -134,9 +134,12 @@ public sealed class HeroAttackArtTests
         Assert.AreEqual((100, 100), (both.Profile.DistinctKeys, both.Textures.Count));
         Assert.AreEqual(ActorDiagnosticAction.Throw, both.Plan(new ActorDiagnosticPlacementInput(6, 1, 0, 0, 0, 0, ActorDiagnosticRenderBranch.NormalUncached,
             100, false, ActorDiagnosticAction.Throw, 5, 5, 0, 0, 0, 0, 0, 0)).Current.Action);
-        // Missing (the repair's attack plays the low attack), unreadable or with an action frame outside its frames: loaded without.
+        // ARC-COMBAT-5606 (RT13): a low attack whose action frame lies past its last frame is read as it is; a throw with one, or a negative one, is not.
+        var past = AreaHeroKnockdownTests.LoadWoman(("art/critter/HMF/HMFUWXBv.art", AreaHeroKnockdownTests.Art(4, actionFrame: 4)), ("art/critter/HMF/HMFUWXAo.art", AreaHeroKnockdownTests.Art(6, actionFrame: 6)));
+        Assert.AreEqual((4, 4), (past.Profile.LowAttack!.FramesPerGroup, past.Profile.LowAttack.ActionFrame)); Assert.IsNull(past.Profile.Throw);
+        // Missing (the repair's attack plays the low attack), unreadable or with a negative action frame: loaded without.
         foreach (var load in new[] { AreaHeroKnockdownTests.LoadWoman(),
-            AreaHeroKnockdownTests.LoadWoman(("art/critter/HMF/HMFUWXBv.art", AreaHeroKnockdownTests.Art(4, actionFrame: 4)),
+            AreaHeroKnockdownTests.LoadWoman(("art/critter/HMF/HMFUWXBv.art", AreaHeroKnockdownTests.Art(4, actionFrame: -1)),
                 ("art/critter/HMF/HMFUWXAo.art", AreaHeroKnockdownTests.Art(6, palette: false))) })
         {
             Assert.IsNull(load.Profile.LowAttack); Assert.IsNull(load.Profile.Throw);

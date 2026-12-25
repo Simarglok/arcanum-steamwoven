@@ -12,7 +12,7 @@ namespace Arcanum.World;
 /// ARC-AI-5567: the NPC's side of its reaction to the hero, the one read of the dialog, barter, the loyalty step, the wait timer and the AI host. The original has one
 /// reaction function (0x4C0D00) that takes only the two objects and reads the NPC's facts itself: the base reaction (field 0x127,
 /// 0x4C12D0), and for the race term (0x4C1500) the aloof flag (NPC flag 0x20000), the monstrous test (0x45F730) and the race (stat 27).
-/// The hero's mind control (<see cref="ReactionNpcFacts.MindControlledByPc"/>) is not read here yet (#5608).
+/// ARC-AI-5608: with them whether the hero is its mind controller (0x459040, mask 0x8000000), which the read (0x4C0D00) and the change (0x4C0DE0) both ask.
 /// </summary>
 public static class AreaReactionFacts
 {
@@ -31,7 +31,8 @@ public static class AreaReactionFacts
         var race = (CharacterRace)critter.BaseStats[RaceStat];
         var written = session.QueryObjectFlags(entity);
         var facts = new ReactionNpcFacts(npc.ReactionBase, race, (unchecked((uint)written.Npc(unchecked((int)npc.Flags))) & AloofNpc) != 0,
-            SoundCueRules.IsMonstrous(unchecked((uint)written.Critter(unchecked((int)critter.Flags)))));
+            SoundCueRules.IsMonstrous(unchecked((uint)written.Critter(unchecked((int)critter.Flags)))),
+            MindControlledByPc: session.QueryMindController(entity, written.Spell(unchecked((int)fields.Object.SpellFlags))) == SessionSpellCaster.Hero);
         return ReactionRules.IsValid(facts) ? facts : null;
     }
 

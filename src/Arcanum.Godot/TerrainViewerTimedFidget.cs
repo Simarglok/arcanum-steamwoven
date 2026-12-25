@@ -54,10 +54,15 @@ public partial class TerrainViewerApp
             () => ArmedArt(area, visual, entity, AreaBodyMoveArt.Stand, shown.Weapon, shown.Shield), () => BodyMovesOf(area, visual).Stand);
     }
 
-    /// <summary>The body of a critter whose fidget shows a later stand frame, drawn with that frame; null when it shows none or its ART does not read.</summary>
+    /// <summary>Whether the art the AI host shows for the critter is its stand played frame by frame: a fidget, or (ARC-COMBAT-5605) the stun of a body with no stunned ART.</summary>
+    private bool PlaysStand(AreaAiHost host, string entity) => host.ArtOf(entity) is { } art && (art.Animation == TimedFidgetRules.StandAnimation
+        || art.Animation == AreaFallenPoses.Stunned && _readyArea is { } area
+            && _fallenPoses.TryGetValue((area.Snapshot.RuntimeMap, entity, art.Animation), out var load) && AreaFallenPoses.StandsIn(art.Animation, load));
+
+    /// <summary>The body of a critter whose fidget or stun (<see cref="PlaysStand"/>) shows a later stand frame, drawn with that frame; null when it shows none or its ART does not read.</summary>
     private AreaDrawCommand? FidgetBody(AreaAiHost host, string entity, AreaObjectRecord row, AreaDrawCommand command, AreaVisualRecord visual, int octant)
     {
-        if (host.ArtOf(entity) is not { Animation: TimedFidgetRules.StandAnimation } art || FidgetStandArt(host, entity, visual) is not { } stand) return null;
+        if (!PlaysStand(host, entity) || host.ArtOf(entity) is not { } art || FidgetStandArt(host, entity, visual) is not { } stand) return null;
         try
         {
             if (AreaBodyMoveArt.Pose(command, row, visual, stand, octant, Math.Clamp(art.Frame, 0, Math.Max(stand.FramesPerGroup - 1, 0))) is not { } posed) return null;
@@ -76,14 +81,7 @@ public partial class TerrainViewerApp
     private protected AiAnimationClip? FidgetStandClip(string entity)
     {
         if (entity == AiSchedulerRules.Pc) return new(_worldActor.Profile.Idle.FramesPerGroup, _worldActor.Profile.Idle.RawFramesPerSecond);
-        if (_aiHost is not { } host || _readyArea is not { } area || FidgetVisual(area, entity) is not { } visual || FidgetStandArt(host, entity, visual) is not { } stand) return null;
+        if (_aiHost is not { } host || _readyArea is not { } area || BodyVisualOf(area, entity) is not { } visual || FidgetStandArt(host, entity, visual) is not { } stand) return null;
         return new(stand.FramesPerGroup, stand.FramesPerSecond);
-    }
-
-    private AreaVisualRecord? FidgetVisual(AreaLoadResult area, string entity)
-    {
-        if (NpcRowOf(area, entity) is { } found && NpcT0Body(found.Row.Key) is { } command && TryBodyVisual(command.Visual, out var own)) return own;
-        return _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion
-            && companion.Template.Commands.FirstOrDefault(c => c.Identity == companion.Key) is { } body && companion.Template.Visuals.TryGetValue(body.Visual, out var templated) ? CompanionBodyVisual(companion, templated) : null;
     }
 }

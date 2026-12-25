@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -94,10 +95,9 @@ class DomeTest(unittest.TestCase):
         self.assertTrue(cells[14 * 29 + 14])
         self.assertFalse(cells[0])
 
-    def test_symbol_shape_takes_the_symbol_out_of_the_frame(self):
+    def test_the_symbols_cells_are_taken_out_of_the_frame(self):
         frame = self.frame()
-        mask, base = sk.symbol_shape(frame, [])
-        self.assertEqual(sum(mask), 9)
+        base = sk.inpaint(frame, sk.symbol_cells(frame))
         self.assertEqual(base.pixel(14, 14)[:3], (35, 36, 3))   # inpainted from the dome round it
         self.assertEqual(base.pixel(14, 1), frame.pixel(14, 1))   # the rest is the frame as it is
 
@@ -117,7 +117,18 @@ class DomeTest(unittest.TestCase):
         self.assertEqual(clean.pixel(4, 3)[3], 0)
         relief = sk.with_relief(clean)
         self.assertEqual(relief.pixel(3, 3), (120, 0, 0, 255))
-        self.assertTrue(any(relief.data[i * 4 + 3] > 0 for i in range(64) if i != 3 * 8 + 3))   # a soft relief round it
+        self.assertTrue(any(relief.data[i * 4 + 3] > 0 for i in range(64) if i != 3 * 8 + 3))   # the relief round it
+        self.assertEqual(relief.pixel(1, 1), (0, 0, 0, 255))   # the black edge of the slot, up and left
+        self.assertEqual(relief.pixel(3, 1)[3], 0)   # along the diagonal only
+        self.assertEqual(sk.with_relief(clean, straight=True).pixel(3, 1), (0, 0, 0, 255))
+
+    def test_squared_cuts_the_sign_along_its_cells(self):
+        frame = flat_frame(3, 3, (100, 0, 0))
+        cells = [i == 4 for i in range(9)]
+        cut = sk.squared(pngio.Image.blank(8, 8), frame, cells)   # 2.67 px to the cell
+        self.assertEqual(cut.pixel(3, 3), (100, 0, 0, 255))
+        self.assertEqual(cut.pixel(2, 3)[3], 85)    # a third of the pixel is the cell's
+        self.assertEqual(cut.pixel(1, 3)[3], 0)
 
     def test_dome_parts_and_their_records_on_synthetic_frames(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -144,22 +155,62 @@ class DomeTest(unittest.TestCase):
             self.assertEqual(len(record["source"]["face_sha256"]), 64)
             self.assertEqual(len(record["source"]["ring_sha256"]), 64)
 
-    def test_dome_plate_puts_the_ring_over_the_face(self):
+    def dome_sources(self, local):
+        """A flat olive face with a bright spot up and left, and a flat brass ring, at the sizes of the real masters."""
+        (local / "masters").mkdir()
+        face = flat_frame(138, 138, (30, 40, 10))
+        for y in range(20, 40):
+            for x in range(20, 40):
+                face.data[(y * 138 + x) * 4:(y * 138 + x) * 4 + 3] = bytes((200, 200, 160))
+        pngio.write(local / "masters" / f"{sk.DOME_PLATE}.png", face)
+        ring = pngio.Image.blank(198, 192)
+        inner, outer = sk.DOME_RING_RADII
+        for y in range(192):
+            for x in range(198):
+                if inner <= math.hypot(x + .5 - sk.DOME_RING_MIDDLE[0], y + .5 - sk.DOME_RING_MIDDLE[1]) <= outer:
+                    ring.data[(y * 198 + x) * 4:(y * 198 + x) * 4 + 4] = bytes((180, 140, 60, 255))
+        pngio.write(local / "masters" / f"{sk.DOME_RING}.png", ring)
+
+    def test_the_dome_plate_is_a_true_circle_in_the_arts_units(self):
+        # ARC-UI-5666 (owner 2026-12-24: the ring round the button must be a ring, not stretched).
         with tempfile.TemporaryDirectory() as tmp:
             local = Path(tmp)
-            (local / "masters").mkdir()
-            pngio.write(local / "masters" / f"{sk.DOME_PLATE}.png", flat_frame(138, 138, (30, 40, 10)))
-            ring = pngio.Image.blank(198, 192)
-            for y in range(192):
-                for x in range(198):
-                    if sk.dome_radius(x, y, 198, 192) > 85:
-                        ring.data[(y * 198 + x) * 4:(y * 198 + x) * 4 + 4] = bytes((180, 140, 60, 255))
-            pngio.write(local / "masters" / f"{sk.DOME_RING}.png", ring)
+            self.dome_sources(local)
             plate = sk.dome_plate(local, (102, 108))
-            self.assertEqual((plate.w, plate.h), (102, 108))
-            self.assertEqual(plate.pixel(51, 54)[:3], (30, 40, 10))
-            self.assertEqual(plate.pixel(2, 54)[:3], (180, 140, 60))
-            self.assertEqual(plate.pixel(0, 0)[3], 0)
+        self.assertEqual((plate.w, plate.h), (102, 108))
+        alpha = [a / 255 for a in plate.data[3::4]]
+        cx, cy = sk.DOME_CENTRE[0] * 102 / 29, sk.DOME_CENTRE[1] * 108 / 30
+        width = sum(alpha[int(cy) * 102:int(cy) * 102 + 102]) * 29 / 102
+        height = sum(alpha[int(cx)::102]) * 30 / 108
+        self.assertAlmostEqual(width, 2 * sk.DOME_OUTER, delta=0.05)
+        self.assertAlmostEqual(width, height, delta=0.05)
+        total = sum(alpha)
+        self.assertAlmostEqual(sum(a * (i % 102 + .5) for i, a in enumerate(alpha)) / total * 29 / 102, sk.DOME_CENTRE[0], delta=0.01)
+        self.assertAlmostEqual(sum(a * (i // 102 + .5) for i, a in enumerate(alpha)) / total * 30 / 108, sk.DOME_CENTRE[1], delta=0.01)
+        self.assertEqual(plate.pixel(51, 52)[:3], (30, 40, 10))      # the dome
+        self.assertEqual(plate.pixel(5, 52)[:3], (180, 140, 60))     # the ring
+        self.assertEqual(plate.pixel(0, 0)[3], 0)
+
+    def test_the_pressed_part_darkens_the_dome_puts_out_the_arc_and_leaves_the_ring(self):
+        # ARC-UI-5669: the original's ring keeps its brightness when the button is held.
+        with tempfile.TemporaryDirectory() as tmp:
+            local = Path(tmp)
+            self.dome_sources(local)
+            group = [b for b in sk.SMALL if b.name == "skiladdbut"]
+            (local / "frames" / group[0].folder).mkdir(parents=True)
+            for k in (0, 1, 2):
+                pngio.write(local / "frames" / group[0].folder / f"f{k}.png", self.frame())
+            parts = sk.dome_parts(local, local / "frames", group)
+        plate, pressed = parts["plate.skiladdbut"], parts["plate.skiladdbut_pressed"]
+        reach = sk.DOME_FACE + sk.DOME_LIP + 0.3
+        for i in range(102 * 108):
+            r = math.hypot((i % 102 + .5) * 29 / 102 - sk.DOME_CENTRE[0], (i // 102 + .5) * 30 / 108 - sk.DOME_CENTRE[1])
+            if r > reach:
+                self.assertEqual(pressed.data[i * 4 + 3], 0, "nothing of the pressed part lies on the ring")
+            elif 7 < r < 10:
+                self.assertEqual(pressed.data[i * 4 + 3], 255)
+                self.assertLess(sum(pressed.data[i * 4:i * 4 + 3]), sum(plate.data[i * 4:i * 4 + 3]))
+                self.assertLessEqual(max(pressed.data[i * 4:i * 4 + 3]), 60)
 
 
 class SheetTest(unittest.TestCase):
@@ -386,6 +437,57 @@ class PicFamilyTest(unittest.TestCase):
         self.assertTrue(all(b.family == "pic" for b in sk.PICS))
 
 
+class IconPictureTest(unittest.TestCase):
+    """ARC-UI-5389: the plain hexed icon is a picture part of the kit: no plate, no glyph."""
+
+    def test_the_icon_is_a_picture_row_of_the_manifest_at_its_size(self):
+        manifest = {r["id"]: r for r in json.loads(sk.MANIFEST.read_text(encoding="utf-8"))["parts"]}
+        for b in sk.ICONS:
+            row = manifest[sk.idle_part(b)]
+            self.assertEqual((row["kind"], row["status"], row["size"], row["source_arts"]), ("picture", "master", list(b.master), [str(b.art)]))
+            self.assertNotIn(f"plate.{b.name}", manifest)
+            self.assertNotIn(f"glyph.{b.name}", manifest)
+        self.assertEqual(sk.idle_part(sk.PICS[0]), "plate.hexedmeleeicon")
+
+    def test_the_build_gives_one_opaque_picture_and_its_owner(self):
+        b = sk.ICONS[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "frames" / b.folder).mkdir(parents=True)
+            (root / "sheets").mkdir()
+            pngio.write(root / "sheets" / f"pic-{b.name}.png", flat_frame(256, 256, (120, 80, 40)))
+            pngio.write(root / "frames" / b.folder / "f0.png", flat_frame(64, 64, (140, 95, 45)))
+            parts, sources = sk.pic_parts(root / "sheets", root / "frames", [b])
+        self.assertEqual(set(parts), {"picture.hexedicon"})
+        self.assertEqual(set(sources), set(parts))
+        image = parts["picture.hexedicon"]
+        self.assertEqual((image.w, image.h), b.master)
+        self.assertEqual(set(image.data[3::4]), {255})
+        self.assertIs(sk.owner_of("picture.hexedicon"), b)
+
+    def test_the_record_names_the_icon_s_own_references(self):
+        b = sk.ICONS[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / f"pic-{b.name}.png"
+            pngio.write(sheet, flat_frame(8, 8, (1, 2, 3)))
+            record = sk.record_of("picture.hexedicon", b, sheet, sheet, ARGS())
+        self.assertIn("792 and 796", record["rule"])
+        self.assertNotIn("pack", record["rule"])
+
+
+class ToneCurveTest(unittest.TestCase):
+    def test_each_channel_goes_through_its_own_points_and_the_alpha_stays(self):
+        out = sk.tone_curve(flat_frame(2, 2, (50, 100, 255)), (((0, 0), (100, 200), (255, 255)), ((0, 0), (255, 255)), ((0, 0), (255, 255))))
+        self.assertEqual(out.pixel(1, 1), (100, 100, 255, 255))
+
+    def test_the_curves_rise_from_0_to_255(self):
+        for curves in sk.PIC_CURVE.values():
+            self.assertEqual(len(curves), 3)
+            for points in curves:
+                self.assertEqual((points[0], points[-1]), ((0, 0), (255, 255)))
+                self.assertTrue(all(a[0] < b[0] and a[1] < b[1] for a, b in zip(points, points[1:])))
+
+
 class ToneMatchTest(unittest.TestCase):
     def test_the_mean_colour_and_the_bright_end_move_to_the_originals(self):
         picture = pngio.Image(20, 20, bytearray(b"".join(bytes((60 + (x * 4), 40, 30, 255)) for y in range(20) for x in range(20))))
@@ -439,7 +541,7 @@ class PicFixesTest(unittest.TestCase):
         self.assertEqual(out.pixel(0, 0)[:3], (110, 90, 60))
 
     def test_the_shifts_are_small_and_named_for_the_pictures(self):
-        names = {b.name for b in sk.PICS}
+        names = {b.name for b in (*sk.PICS, *sk.ICONS)}
         for key, (dx, dy) in sk.PIC_SHIFT.items():
             self.assertIn(key if isinstance(key, str) else key[0], names)
             self.assertLess(max(abs(dx), abs(dy)), 1.6)

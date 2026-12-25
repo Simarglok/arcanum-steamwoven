@@ -11,11 +11,11 @@ public partial class ViewerToolsApp
     private static readonly int[] HexedIcons =
     [
         HotkeyBarRules.HexedMeleeIcon, HotkeyBarRules.HexedBowIcon, HotkeyBarRules.HexedShieldIcon, HotkeyBarRules.HexedClothesIcon, HotkeyBarRules.HexedMedallionIcon, HotkeyBarRules.HexedRingIcon,
-        HotkeyBarRules.HexedRobesIcon,
+        HotkeyBarRules.HexedRobesIcon, HotkeyBarRules.HexedIcon,
     ];
 
     /// <summary>
-    /// ARC-UI-5253: the inventory window's stat buttons (676, 677) in their three states, and the hexed items' icons (791 to 797) in the hotkey slots (the bar and the hidden bar's window) and in the message window, draw the kit's part while the
+    /// ARC-UI-5253: the inventory window's stat buttons (676, 677) in their three states, and the hexed items' icons (791 to 797, ARC-UI-5389: 440) in the hotkey slots (the bar and the hidden bar's window) and in the message window, draw the kit's part while the
     /// set holds it (<paramref name="kitFaces"/>) and the art's own frame otherwise, each in the art's own place; a slot shows the top-left 32 x 32 of the 64 x 64 units. The smoke's hero holds no hexed item, so the slots are a hotkey view of
     /// their own over the real strip, bound as the game binds it. With ARC_STEAMWOVEN_BIGBUTTONS=1 every picture is captured in the three looks (<see cref="CaptureBigButtonStatesAsync"/>).
     /// </summary>
@@ -23,8 +23,6 @@ public partial class ViewerToolsApp
     {
         var variant = kitFaces ? "-kit" : "-own";
         var from = kitFaces ? "from the kit" : "from the art's own frame";
-        Texture2D? Idle(int art) => Art(art) is { Length: > 0 } shown ? shown[0] : null;
-        var looks = BigButtonsOn && kitFaces && size != default;
         if (AnyWindowOpen) { CloseOtherInterfaceWindows(); await frames(2); }
 
         OpenInventory(); await frames(6);
@@ -32,7 +30,42 @@ public partial class ViewerToolsApp
         await CheckKitStatButtonsAsync("inventory", tag, size, panel, _inventoryPanel!._area, frames, require, kitFaces);
         await CheckKitOvalBoxesAsync("inventory", tag, size, panel, _inventoryPanel!._area, frames, require, kitFaces);
         EndInventory(); await frames(4);
+        await CheckKitHexedIconsAsync(tag, size, panel, frames, require, kitFaces);
+        GD.Print($"ARC-UI-5253 native-smoke hexed PASS {tag}{variant}");
+    }
 
+    // ARC-UI-5389: the run's kit is the real one (the variant "hexed"), so no flat colour is read.
+    private bool _hexedRealKit;
+
+    /// <summary>ARC-UI-5389: the variant "hexed" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS): only the hexed icons' three looks at each size of ARC_STEAMWOVEN_SIZES, over the kit of ARC_STEAMWOVEN_KIT, with ARC_STEAMWOVEN_BIGBUTTONS=1 and ARC_AREA_BAR_CAPTURE.</summary>
+    private async Task CaptureHexedLooksAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)
+    {
+        require(BigButtonsOn, "the variant hexed needs ARC_STEAMWOVEN_BIGBUTTONS=1");
+        var hudWasShown = _hud?.Visible ?? false;
+        if (_hud is not null) _hud.Visible = false;
+        _hexedRealKit = true;
+        try
+        {
+            foreach (var size in SteamwovenSizes())
+            {
+                window.ContentScaleSize = size;
+                await FitWindowToRenderTargetAsync(panel, window, size, frames, require);
+                for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
+                panel.Relayout();
+                await WaitFramesResampledAsync(frames);
+                await CheckKitHexedIconsAsync($"kit-{size.X}x{size.Y}", size, panel, frames, require, kitFaces: true);
+            }
+        }
+        finally { _hexedRealKit = false; if (_hud is not null) _hud.Visible = hudWasShown; }
+    }
+
+    // The icons in the slots of the bar and of the hidden bar's window, and in the message window for an item and for a curse; the message log is left as it was.
+    private async Task CheckKitHexedIconsAsync(string tag, Vector2I size, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require, bool kitFaces)
+    {
+        var variant = kitFaces ? "-kit" : "-own";
+        var from = kitFaces ? "from the kit" : "from the art's own frame";
+        Texture2D? Idle(int art) => Art(art) is { Length: > 0 } shown ? shown[0] : null;
+        var looks = BigButtonsOn && kitFaces && size != default;
         // The same message under the slots in every picture.
         _messageLog.ShowItem(AreaHoverDescriptions.ItemWindow(new AreaItemDescription(HexedIcons[0], "Hexed item", AreaMessageColour.White)));
         panel.MessageLog.Render();
@@ -68,7 +101,7 @@ public partial class ViewerToolsApp
                 {
                     var target = new BigButtonTarget("slot", "art" + HexedIcons[i], HexedIcons[i], new Rect2(HotkeyBarRules.SlotX[i], HotkeyBarRules.SlotTop, 32, 32), point => view.GetGlobalTransform() * point, _ => { }, (_, _) => { },
                         () => view.Bind(bound));
-                    await CaptureBigButtonStatesAsync(tag, size, panel, target, frames, require, ["idle"], whole: i == 0);
+                    await CaptureBigButtonStatesAsync(tag, size, panel, target, frames, require, ["idle"], whole: i == 0 || HexedIcons[i] == HotkeyBarRules.HexedIcon);
                 }
             }
             finally { view.QueueFree(); await frames(2); }
@@ -88,13 +121,26 @@ public partial class ViewerToolsApp
             await CaptureHudAsync($"steamwoven-{tag}-hexed-message-{art}{variant}", frames);
             if (!looks) continue;
             var target = new BigButtonTarget("message", "art" + art, art, new Rect2(log._icon.Position, new Vector2(64, 64)), point => log.GetGlobalTransform() * point, _ => { }, (_, _) => { }, log.Render);
-            await CaptureBigButtonStatesAsync(tag, size, panel, target, frames, require, ["idle"], whole: art == HexedIcons[0]);
+            await CaptureBigButtonStatesAsync(tag, size, panel, target, frames, require, ["idle"], whole: art == HexedIcons[0] || art == HotkeyBarRules.HexedIcon);
         }
         _messageLog.ClearHover();
         log.Render();
         await frames(2);
         require(log._kitFaces.ShownForSelfTest().Count == 0, $"[{tag}] the kit's icon goes with the message");
-        GD.Print($"ARC-UI-5253 native-smoke hexed PASS {tag}{variant}");
+        // ARC-UI-5389: a curse's message takes the plain hexed icon by its kind, not by an item.
+        var restore = _messageLog.Keep();
+        _messageLog.Post(AreaMessageEntry.Text(AreaMessageKind.Curse, "A curse"), MessageLogNow);
+        log.Render();
+        await frames(3);
+        require(log.IconForSelfTest() == HotkeyBarRules.HexedIcon && log._kitFaces.ShownForSelfTest().Select(item => item.Art).SequenceEqual(kitFaces ? [HotkeyBarRules.HexedIcon] : []),
+            $"[{tag}] a curse's message draws icon 440 {from} (got {log.IconForSelfTest()})");
+        await CaptureHudAsync($"steamwoven-{tag}-hexed-curse{variant}", frames);
+        if (looks) await CaptureBigButtonStatesAsync(tag, size, panel, new BigButtonTarget("curse", "art" + HotkeyBarRules.HexedIcon, HotkeyBarRules.HexedIcon, new Rect2(log._icon.Position, new Vector2(64, 64)),
+            point => log.GetGlobalTransform() * point, _ => { }, (_, _) => { }, log.Render), frames, require, ["idle"], whole: true);
+        restore();
+        log.Render();
+        await frames(2);
+        require(log._kitFaces.ShownForSelfTest().Count == 0, $"[{tag}] the curse's icon goes with its message");
     }
 
     /// <summary>ARC-UI-5253: the two stat buttons of the open <paramref name="window"/>, wherever its mode puts them: the inventory's own places, or beside the hero's doll in the loot window.</summary>
@@ -139,7 +185,7 @@ public partial class ViewerToolsApp
     // The synthetic kit's flat colour at a viewport point (a look capture has the real masters, so it reads none).
     private void KitHexedColour(string tag, string what, Vector2 at, Color colour, bool kitFaces, Action<bool, string> require)
     {
-        if (KitLookCapture) return;
+        if (KitLookCapture || _hexedRealKit) return;
         using var shot = GetViewport().GetTexture().GetImage();
         var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
         var pixel = shot.GetPixel(Math.Clamp((int)(at.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(at.Y * ratio.Y), 0, shot.GetHeight() - 1));

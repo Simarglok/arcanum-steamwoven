@@ -411,7 +411,7 @@ cleared (TT2) does not arise: the session refuses before the item leaves.
   drawn, lit and picked as a moved body (`AreaScenePlan.Repose`). A pose that cannot be read leaves the standing body and is
   logged. Reading a pose opens that archive's index on the main thread (a few milliseconds on the installed archives).
 - The status line names a critical's injuries and drops; the log line `ARC-COMBAT-005 attack-hit` adds the table's effects and
-  each critical item step (`crit=`). Since ARC-COMBAT-1741 the viewer plays stun animation 23 for the hero and the NPC (goal 57 over the stunned ART, the hero's body and the NPC's art); only a body with no such ART ends the stun at once
+  each critical item step (`crit=`). Since ARC-COMBAT-1741 the viewer plays stun animation 23 for the hero and the NPC (goal 57 over the stunned ART, the hero's body and the NPC's art); a body with no such ART plays its stand for the whole countdown (ARC-COMBAT-5605, the missing-art repair MA1; `AreaFallenPoses.StandsIn`, `ActorDiagnosticProfile.StunArt`), a companion away from its home map has its stun, fall, get-up and dying clips from its template's body (ARC-COMBAT-5673, `BodyVisualOf`), and only an NPC body whose ART does not read ends the stun at once
   (`ClearStun`, the contract for an animation that could not start; `ARC-COMBAT-009 stun-ended`); a blow on the stunned hero does not cut its stun short (ARC-COMBAT-2172: the viewer's hero-down route stop leaves the stun goal's run alone); a critical knockout is drawn in
   the fallen pose like any knockout. `TargetCell` is the NPC's map-data cell (NPCs do not move in the viewer); the drop's map is
   `AreaDropMap` over the shown map (ARC-COMBAT-010), and each hit first places the session's actor on the walking hero's committed
@@ -498,6 +498,11 @@ swaps the body at the next frame, after a playing attack (its ARTs read once a r
 entry into combat mode with a new weapon decodes its nine ARTs in one frame; each weapon and shield variant keeps its own copy of
 every frame for the run). An armed body whose ARTs do not read is drawn without the shield, then unarmed, logged. The attack clip takes the drawn attack ART's frames, action frame and weapon slot, so the rate follows the weapon
 (`RealTimeCombatRules.AttackFramesPerSecond`); the log line `ARC-COMBAT-005 attack-start` names `weapon=`, `animation=`, `drawn=` and `art=`.
+An attack ART whose action frame lies past its last frame (ARC-COMBAT-5606, [RT13](../research/ledger/combat.md#real-time-combat-arc-combat-004); installed: only the
+elf man's in chain mail with an axe) loads as any other. In Steamwoven its hit comes on the last frame; in the Original setting
+(`ActionFramePastLastNeverHits`) the swing is paid, plays to its end and never hits, for the hero and for NPCs.
+A game loaded during such a swing without a hit does not draw the rest of the swing (`AdoptRestoredAttack` replays only a swing that still
+waits for its hit); the saved wait runs on and nothing is charged twice.
 
 Low attack and throw (ARC-RENDER-039): the hero body also reads its low attack (21, with weapon and shield) and throw (14, without
 them; MA2) when they read (`HeroBodyArt`, `ActorDiagnosticProfile.LowAttack`/`Throw`; a low attack the repair turns into the attack is

@@ -36,6 +36,8 @@ public interface IHeroKnockdownLive
     void StopHeroForKnockdown();
     /// <summary>The hero shows its standing art again (the stun nodes wrote the stunned art).</summary>
     void ClearHeroArt();
+    /// <summary>ARC-RENDER-5593 (WO7): the hero stands on its feet again: the get-up's end node writes the hero's pixel offset 0, 0.</summary>
+    void GotUp() { }
     /// <summary>One diagnostic line.</summary>
     void Log(string line);
 }
@@ -175,6 +177,8 @@ public sealed class AreaHeroKnockdownHost
         _knockdown.Tick(elapsed, down, settled, MayGetUp, fall, getUp);
         if (!wasLying && down) _live.StopHeroForKnockdown();
         if (_knockdown.Stage != stage) LogStage(status, profile, "tick");
+        // A conscious hero gets up by this machine with no goal 63 on the table, so the get-up's end is told here (a body without a get-up ART stands up at once).
+        if (wasLying && !_knockdown.Lying) _live.GotUp();
         (ActorDiagnosticAction, int, int)? pose = _knockdown.Stage switch
         {
             // ARC-COMBAT-1793: a dead hero shows the bloody dying ART its goal named when this body has it, else the plain fall.
@@ -183,8 +187,8 @@ public sealed class AreaHeroKnockdownHost
             _ => null,
         };
         // ARC-COMBAT-1741: the hero's stun run writes the stunned art (animation 23) frame by frame; a hero standing in it is drawn in that pose, facing where it stood.
-        if (pose is null && profile.Stunned is not null && _live.HeroArt is { Animation: AreaFallenPoses.Stunned } stunnedArt && settled)
-            pose = (ActorDiagnosticAction.Stunned, body.StandingFacing, Math.Clamp(stunnedArt.Frame, 0, profile.Stunned.FramesPerGroup - 1));
+        if (pose is null && _live.HeroArt is { Animation: AreaFallenPoses.Stunned } stunnedArt && settled)
+            pose = (profile.StunArt.Action, body.StandingFacing, Math.Clamp(stunnedArt.Frame, 0, profile.StunArt.Resource.FramesPerGroup - 1));
         // ARC-COMBAT-3979: the hero's timed random fidget plays its stand ART frame by frame.
         if (pose is null && settled && _live.HeroArt is { Animation: TimedFidgetRules.StandAnimation } fidgetArt)
             pose = (ActorDiagnosticAction.Idle, body.StandingFacing, Math.Clamp(fidgetArt.Frame, 0, profile.Idle.FramesPerGroup - 1));

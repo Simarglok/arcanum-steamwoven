@@ -136,8 +136,26 @@ of 820 placed NPCs with a dialog script 380 are not the human of base 50, and 12
 hero with no reputation: 21 pass another `RE` gate, 74 greet from another category, 27 ask another price and 15 are lifted
 to 41 when their quest is accepted. The gates come in pairs (`re 41` and `re -40`), so such a talk takes its other branch.
 
+### The hero's mind control (ARC-AI-5608)
+
+`AreaReactionFacts` also says whether the hero is the NPC's mind controller: `GameSessionOwner.QueryMindController` asks the cast host
+for the caster of the run that holds the NPC (0x459040, spell flag 0x8000000), and only the hero counts. Another NPC's control, or a
+flag with no run behind it, changes nothing, unlike the follow check, which also accepts the leader chain. Read in the executable
+again (0x4C0D00, 0x4C0DE0, 0x454A10); the same in both rule modes:
+
+- While it lasts, an effective reaction below 50 reads 50, in the talk, the price and the AI; one of 50 or more stays. The enemy list
+  still gives 0, because it is tested first. A price at 50 has no bad-reaction surcharge (0x4C1150).
+- The floor is not stored, and every reaction change toward the hero is dropped, not queued. Only the start and end of a talk still
+  move the stored value between its slots (and an armed "force good reaction" raises it to 100).
+- When it ends, the stored value counts again. It includes the −50 of the spell's start, which comes before the flag and is not given
+  back.
+- Spells with the flag on their target: Dominate Will, Control Beast, Create Undead, Hypnotic Suggestion and the Necromizer. The
+  creatures of the summoning spells and items carry it too. Charm and Charm Beast do not (they use flag 0x800000).
+
 ## Tests
 
+- `Arcanum.World.Tests/AreaAiHeroLedMindControlTests`: the hero's control raises a low reaction to 50 for the talk and the AI and stops
+  its changes until it ends, leaves a high one, and another controller or a flag without a run changes nothing.
 - `Arcanum.Simulation.Tests/Reaction/ReactionRulesTests`: the race table (cells and the sum of all 88), each term of the
   effective value varied alone, aloof and monstrous, enemy list, mind-control floor after the PC's effects, the
   hostility floor, category boundaries, every skip of `Adjust` and the effect sign, set-to and the fate point, the hit
@@ -164,6 +182,6 @@ to 41 when their quest is accepted. The gates come in pairs (`re 41` and `re -40
 - The fate window that arms "force good reaction" (the fate itself is ARC-WORLD-054), the AI's speak refusal and hostile end at the dialog start and pick, the
   insult phrase and the NPC's generated replies (generated text), `ME` operands other than 0 and 1.
 - The PC's `reaction`, good and bad adjustment effects of real data (the hero keeps none), enemy lists,
-  mind control, charm (A4, decision D2 open), barter prices, gifts, hover colour, AI consumers (KOS at parameter 10; the
+  charm (A4, decision D2 open), barter prices, gifts, hover colour, AI consumers (KOS at parameter 10; the
   follower loyalty step that reads the leader check is ARC-WORLD-045, the follow check after a hit has no caller yet).
 - The source's ten-slot memory for several PCs.

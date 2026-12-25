@@ -1,6 +1,8 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
 using Arcanum.Data.Objects;
+using Arcanum.Presentation;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
 using Arcanum.Session;
 using Arcanum.World;
@@ -80,6 +82,8 @@ public partial class ViewerToolsApp
             var point = await HoverPointAsync(this, body);
             Require(point is { } at && AreaObjectAtScreen(at) == key, "the pick over the critter's own pixels is its key");
             Require(AreaTargetOf(key) is { } target && target.Build.Combat is not null, "the combat host reads the critter as a target");
+            // ARC-MAGIC-5630 (TT6): a press on it with an item on the cursor throws at it, not at the tile behind the pixel.
+            Require(_worldActor.Session is AreaGridSession thrower && HeldThrowPressAt(point!.Value, thrower) == (cell, key), "a held item's press on the critter names it at its cell");
 
             // The movers: one step to the next cell is drawn with a walk frame and the critter's cell (no AI plan is asked for: the step is given to the host's movers).
             var walkBefore = _bodyWalkDraws;
@@ -103,13 +107,14 @@ public partial class ViewerToolsApp
             Require(host.Scene.Npcs.All(n => n.Entity != made.Entity), "the AI host dropped it");
 
             // ARC-RENDER-5610 (0x443170): a created fire, water or air elemental is drawn with its prototype's additive blit flag, standing and walking. ARC_AREA_CREATED_CRITTER_CAPTURE=PREFIX saves the
-            // window as PREFIX-elemental-SPECIES.png (a local, ignored path).
+            // window as PREFIX-elemental-SPECIES.png and, walking, PREFIX-elemental-SPECIES-walk.png (a local, ignored path).
             foreach (var species in new uint[] { 26, 27, 28 })
             {
                 var number = _createdPrototypeNumbers.FirstOrDefault(n => ObjectSoundReader.ReadPrototype(read, n).Fields is { } fields && fields.Type == Arcanum.Data.Combat.CombatFieldReader.NpcType
                     && fields.CurrentArt >> 28 == 12 && (fields.CurrentArt >> 23 & 31) == species && (fields.BlitFlags & AreaBodyStyleRules.AdditiveBlit) != 0
                     && AreaCreatedCritterArt.Load(fields.CurrentArt, area.ArtSources, extra.MappedName).Status == AreaCreatedCritterArtStatus.Ready);
-                if (number == 0) { GD.Print($"ARC-RENDER-5610 created-critter species={species} NONE (no additive prototype whose body reads)"); continue; }
+                // ARC-RENDER-5618 (MA1): the air elemental (28) has no stand with weapon part 0 and stands on the one the missing-art repair names, so every one of the three reads.
+                Require(number != 0, $"an additive prototype of species {species} reads its body");
                 made = session.CreateObject(session.Version, SessionCreatedKind.Critter, number, map, cell).Object;
                 Require(made is not null, $"the session created an elemental of species {species}");
                 await Settle(6);
@@ -118,14 +123,21 @@ public partial class ViewerToolsApp
                 var burningKey = elemental!.Row.Key;
                 host.Movers.Step(made!.Entity, burningKey, elemental.Origin, next, host.NowMs, 4000);
                 Require(AiMoverCommands().FirstOrDefault(c => c.Identity == burningKey) is { Additive: true, Unlit: true }, $"species {species} walks additive");
+                await CaptureElemental("-walk");
                 host.Movers.Remove(made.Entity);
                 var burningPoint = await HoverPointAsync(this, _groundBodies[burningKey]);
                 Require(burningPoint is { } over && AreaObjectAtScreen(over) == burningKey, $"species {species}: the pick over its pixels is its key");
-                if (System.Environment.GetEnvironmentVariable("ARC_AREA_CREATED_CRITTER_CAPTURE") is { Length: > 0 } prefix)
+                Require(TryBodyVisual(_groundBodies[burningKey].Visual, out var elementalBody), $"species {species}: its body has a visual");
+                var fall = AreaFallenPoses.Load(elementalBody, area.ArtSources.GetValueOrDefault(elementalBody.Entry.Source), AreaFallenPoses.FallDown);
+                Require(fall.Status == AreaFallenStatus.Ready, $"species {species}: its fall reads beside its stand ({fall.Detail})");
+                await CaptureElemental("");
+                async Task CaptureElemental(string pose)
                 {
+                    if (System.Environment.GetEnvironmentVariable("ARC_AREA_CREATED_CRITTER_CAPTURE") is not { Length: > 0 } prefix) return;
+                    await Settle(2);
                     for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     using var image = GetViewport().GetTexture().GetImage();
-                    Require(image.SavePng($"{prefix}-elemental-{species}.png") == Error.Ok, "the capture was saved");
+                    Require(image.SavePng($"{prefix}-elemental-{species}{pose}.png") == Error.Ok, "the capture was saved");
                 }
                 GD.Print($"ARC-RENDER-5610 created-critter species={species} prototype={number} additive standing and walking, picked");
                 Require(session.DestroyCreatedObject(session.Version, made.Entity).Disposition == GameSessionDisposition.Changed, "the elemental is destroyed");
@@ -181,6 +193,8 @@ public partial class ViewerToolsApp
             Require(session.DestroyCreatedObject(session.Version, made.Entity).Disposition == GameSessionDisposition.Changed, "the released critter is destroyed");
             await Settle(6);
             Require(AreaAiHostNow() is { } standing && !standing.Knows(made.Entity) && !standing.RunCompanions.Contains(made.Entity) && standing.Scene.Npcs.All(n => n.Entity != made.Entity), "the standing AI host dropped it");
+            await CreatedCritterSizeAsync(session, cell, read, extra, area, () => Settle(6), Require);
+            await CreatedCritterArrowAsync(session, new(hero.Cell.X, hero.Cell.Y), read, () => Settle(6), Require);
             GD.Print("ARC-DEV-370 native-smoke created-critter PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Prototype = found.Number, Art = $"0x{found.Art:X8}" }));
         }
         finally
@@ -191,6 +205,144 @@ public partial class ViewerToolsApp
             SyncAreaInventory();
             _aiForSmoke = aiBefore;
             if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
+        }
+    }
+
+    // ARC-RENDER-5700: a created critter whose prototype has an object scale of its own stands at that size before its first animation, as a map NPC's T0 body does. Each scale is taken once, from the first prototype that
+    // stores it (the ailing wolf and the small spider first, which a player meets on the world map). The stand is compared with the mover's frame at the start of a step: the drawn size over the frame's own size and the
+    // place of the hotspot are the same. ARC_AREA_CREATED_CRITTER_CAPTURE=PREFIX saves the window as PREFIX-size-NUMBER-stand.png and PREFIX-size-NUMBER-first.png.
+    private async Task CreatedCritterSizeAsync(GameSessionOwner session, CellCoord cell, Func<int, Arcanum.Data.Characters.PrototypeFile> read, AreaExtraArt extra, AreaLoadResult area, Func<Task> settle, Action<bool, string> require)
+    {
+        const int scaleSlot = 11;
+        var map = new SessionMapId(CurrentAreaMap);
+        var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_CREATED_CRITTER_CAPTURE");
+        var chosen = new SortedDictionary<int, int>();
+        foreach (var number in new[] { 28359, 28365 }.Where(_createdPrototypeNumbers.Contains).Concat(_createdPrototypeNumbers))
+        {
+            if (CreatedObjectRows.Critter(read, number, "oid:critter:1", area.Snapshot.RuntimeMap, 1, 1).Row is not { } row || Number(row, scaleSlot) is not { } scale || scale == 100 || chosen.ContainsKey((int)scale)) continue;
+            if (Number(row, CurrentArtSlot) is { } art && AreaCreatedCritterArt.Load(art, area.ArtSources, extra.MappedName).Status == AreaCreatedCritterArtStatus.Ready) chosen[(int)scale] = number;
+        }
+        require(chosen.Count > 1, $"the module holds critter prototypes of several scales ({string.Join(",", chosen.Keys)})");
+        foreach (var (scale, number) in chosen)
+        {
+            var name = $"prototype {number} of scale {scale}";
+            SessionCreatedObject? made = null;
+            try
+            {
+                made = session.CreateObject(session.Version, SessionCreatedKind.Critter, number, map, cell).Object;
+                require(made is not null, $"the session created {name}");
+                await settle();
+                var host = AreaAiHostNow()!;
+                var npc = host.Scene.Npcs.FirstOrDefault(n => n.Entity == made!.Entity);
+                require(npc is not null, $"the AI host holds {name}");
+                var key = npc!.Row.Key;
+                require(_groundBodies.TryGetValue(key, out var stand), $"{name} is drawn");
+                var photographed = capture is { Length: > 0 } && number is 28359 or 28365;
+                if (photographed) await Capture("stand");
+                // The first step begins this moment, so the frame stands where the stand does; a capture is taken as the step begins.
+                host.Movers.Step(made!.Entity, key, npc.Origin, new(cell.X + 1, cell.Y), host.NowMs, 4000);
+                var first = AiMoverCommands().FirstOrDefault(c => c.Identity == key);
+                if (photographed) await Capture("first");
+                host.Movers.Remove(made.Entity);
+                require(first is not null && first.Frame != stand!.Frame, $"{name} is drawn with a frame of its walk");
+                foreach (var (body, when) in new[] { (stand!, "stands"), (first!, "walks") })
+                    require(Scaled(body.Source.Width, body.Destination.Width) && Scaled(body.Source.Height, body.Destination.Height), $"{name} {when} at its scale ({body.Destination.Width}x{body.Destination.Height} of {body.Source.Width}x{body.Source.Height})");
+                var (from, to) = (Foot(stand!), Foot(first!));
+                require(Math.Abs(from.X - to.X) <= 2 && Math.Abs(from.Y - to.Y) <= 2, $"{name} does not jump at its first frame ({from} to {to})");
+                var point = await HoverPointAsync(this, stand!);
+                require(point is { } at && AreaObjectAtScreen(at) == key, $"the pick over the pixels of {name} is its key");
+                GD.Print($"ARC-RENDER-5700 created-critter-size prototype={number} scale={scale} stand={stand!.Destination.Width}x{stand.Destination.Height} of {stand.Source.Width}x{stand.Source.Height} foot={from.X},{from.Y} first={to.X},{to.Y}");
+            }
+            finally
+            {
+                if (made is not null)
+                {
+                    AreaAiHostNow()?.Movers.Remove(made.Entity);
+                    if (session.QueryCreatedObject(made.Entity) is not null) session.DestroyCreatedObject(session.Version, made.Entity);
+                }
+                await settle();
+            }
+
+            bool Scaled(int own, int drawn) => drawn == Math.Max(1, own * scale / 100);
+            static (int X, int Y) Foot(AreaDrawCommand body) => (body.Destination.X + body.Hot!.Value.X, body.Destination.Y + body.Hot!.Value.Y);
+            async Task Capture(string what)
+            {
+                _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+                PublishWorldSelection();
+                for (var i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var image = GetViewport().GetTexture().GetImage();
+                require(image.SavePng($"{capture}-size-{number}-{what}.png") == Error.Ok, "the size capture was saved");
+            }
+        }
+    }
+
+    // ARC-MAGIC-5631 (0x4B39B0, 0x4B24F0; ledger PF1, PF2): the arrow of a created critter at the hero is launched and drawn as a map NPC's. The archer is the first critter prototype whose own generated inventory gives it a
+    // weapon with a projectile art; its attack step is asked of the AI host. ARC_AREA_CREATED_CRITTER_CAPTURE=PREFIX saves the window as PREFIX-flight.png with the arrow on its way.
+    private async Task CreatedCritterArrowAsync(GameSessionOwner session, CellCoord hero, Func<int, Arcanum.Data.Characters.PrototypeFile> read, Func<Task> settle, Action<bool, string> require)
+    {
+        var map = new SessionMapId(CurrentAreaMap);
+        var cell = new CellCoord(hero.X + 6, hero.Y);
+        var before = session.QueryHeroLife()!.Record.State;
+        SessionCreatedObject? archer = null;
+        string[] Ground() => [.. session.QueryMapInventory(map)!.Ground.Select(lying => lying.Item.Entity).Order(StringComparer.Ordinal)];
+        var ground = Ground();
+        try
+        {
+            var tried = 0;
+            foreach (var number in _createdPrototypeNumbers)
+            {
+                if (ObjectSoundReader.ReadPrototype(read, number).Fields is not { } fields || fields.Type != Arcanum.Data.Combat.CombatFieldReader.NpcType) continue;
+                if (session.CreateObject(session.Version, SessionCreatedKind.Critter, number, map, cell).Object is not { } made) continue;
+                archer = made; tried++;
+                AreaAiHostNow();
+                QueueCreatedInventory(made.Entity);
+                for (long until = 0; _createdInventoryPending.Contains(made.Entity) && SmokeWaiting(ref until);)
+                {
+                    ProcessAreaAi();
+                    if (_createdInventoryPending.Contains(made.Entity)) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+                if (_combatHost!.WornItems(session, CurrentAreaMap, made.Entity)?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt is not null) break;
+                session.DestroyCreatedObject(session.Version, made.Entity);
+                archer = null;
+            }
+            require(archer is not null, $"one of the {tried} critter prototypes gets a weapon with a projectile art from its own inventory");
+            await settle();
+            var launches = Flights.NpcShotLaunches.Count;
+            AreaAiHostNow()!.Hit(archer!.Entity, Arcanum.Simulation.Ai.AiSchedulerRules.Pc);
+            var hit = AreaAiHostNow()!.TraceOf(archer.Entity)?.Hit;
+            var arrows = _projectiles.Where(p => p.Shooter is { } by && AreaUseScriptHost.EntityId(by) == archer.Entity).Select(p => p.Shot).ToHashSet();
+            var drawn = _projectileBodies.Count;
+            var hostMs = 40_000_000L;
+            TickAreaClock(hostMs);
+            var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_CREATED_CRITTER_CAPTURE");
+            // frames: ticks of the stage's own clock (20 ms each, given here), no wait on real time.
+            for (var tick = 0; tick < 400 && (_projectiles.Any(p => arrows.Contains(p.Shot)) || tick < 8); tick++)
+            {
+                TickAreaClock(hostMs += 20);
+                if (tick != 7 || capture is not { Length: > 0 }) continue;
+                await CaptureArrowAsync(capture);
+                capture = null;
+            }
+            require(Flights.NpcShotLaunches.Count > launches && arrows.Count > 0 && drawn > 0, $"the created archer's arrow is launched ({arrows.Count}) and drawn in flight ({drawn}); prototype {archer.Prototype}, the attack: {hit}");
+            require(!session.QueryShotsInFlight().Any(arrows.Contains), "its flight ended");
+            GD.Print($"ARC-MAGIC-5631 created-critter-arrow PASS archer={archer.Entity} prototype={archer.Prototype} tried={tried} from={cell.X},{cell.Y} to={hero.X},{hero.Y} ends={string.Join(",", Flights.Ends.Where(e => arrows.Contains(e.Shot)).Select(e => e.Strike))}");
+        }
+        finally
+        {
+            ClearAreaProjectiles("the arrow part ended");
+            RestoreHeroForSmoke(session, before);
+            if (archer is not null && session.QueryCreatedObject(archer.Entity) is not null) session.DestroyCreatedObject(session.Version, archer.Entity);
+            await settle();
+        }
+        require(Ground().SequenceEqual(ground), $"nothing of the tried critters is left on the ground: {string.Join(",", Ground().Except(ground))}");
+
+        async Task CaptureArrowAsync(string prefix)
+        {
+            _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+            PublishWorldSelection();
+            for (var i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            require(image.SavePng($"{prefix}-flight.png") == Error.Ok, "the flight capture was saved");
         }
     }
 

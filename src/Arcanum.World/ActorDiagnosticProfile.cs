@@ -128,7 +128,7 @@ public sealed class ActorDiagnosticProfile
     public ActorDiagnosticResource? LowAttack { get; }
     /// <summary>ARC-RENDER-039: the throw ART (animation 14) a hero body attacks with a returning weapon (a boomerang), or null.</summary>
     public ActorDiagnosticResource? Throw { get; }
-    /// <summary>ARC-COMBAT-1741: the stunned ART (animation 23) a hero body plays while its stun goal (57) runs, or null (missing, or left out over the key cap: the stun then ends at once, as an NPC's does without it).</summary>
+    /// <summary>ARC-COMBAT-1741: the stunned ART (animation 23) a hero body plays while its stun goal (57) runs, or null (missing, or left out over the key cap: <see cref="StunArt"/>).</summary>
     public ActorDiagnosticResource? Stunned { get; }
     /// <summary>ARC-COMBAT-1793: the bloody dying ARTs (animations 17, 18, 19) a hero body plays when the killing blow names one, or null each (missing, or left out over the key cap: the hero then falls plain, animation 7).</summary>
     public ActorDiagnosticResource? Decapitation { get; }
@@ -136,6 +136,9 @@ public sealed class ActorDiagnosticProfile
     public ActorDiagnosticResource? SeveredLeg { get; }
     /// <summary>ARC-RENDER-2539: the stealth walk ART (animation 3) a hero body draws a concealed step below prowling expert with, or null (missing, or left out over the key cap: the step then draws the walk ART at the stealth rate, the repair of ledger MA1).</summary>
     public ActorDiagnosticResource? Sneak { get; }
+
+    /// <summary>ARC-COMBAT-5605: the action and ART a stun of this body plays: its stunned ART, else its stand (the missing-art repair of ledger MA1, pair 23 to 0).</summary>
+    public (ActorDiagnosticAction Action, ActorDiagnosticResource Resource) StunArt => Stunned is { } art ? (ActorDiagnosticAction.Stunned, art) : (ActorDiagnosticAction.Idle, Idle);
 
     /// <summary>ARC-COMBAT-1793: the action and ART a hero body shows for the dying animation the dying goal (31) names (7, 17, 18 or 19): the bloody one when this body loaded it, else the plain fall (null when the body has no fall either).</summary>
     public (ActorDiagnosticAction Action, ActorDiagnosticResource Resource)? DyingArt(int animation) => animation switch

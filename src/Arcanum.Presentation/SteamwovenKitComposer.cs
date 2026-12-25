@@ -443,7 +443,8 @@ public static class SteamwovenKitTable
     /// </summary>
     public static IReadOnlyList<string> PartsOf(SteamwovenKitWindow window) => window == SteamwovenKitWindow.Character ? [.. CharacterFixtures, .. SheetButtonParts.Keys, SheetTabRing]
         : window == SteamwovenKitWindow.BarterFollower ? [.. FixturesOf(window), CycleRing, .. SlotCoverUnits.Keys]
-        : (window is SteamwovenKitWindow.Inventory or SteamwovenKitWindow.Loot or SteamwovenKitWindow.Barter) ? [.. FixturesOf(window), .. SlotCoverUnits.Keys] : FixturesOf(window);
+        : (window is SteamwovenKitWindow.Inventory or SteamwovenKitWindow.Loot or SteamwovenKitWindow.Barter) ? [.. FixturesOf(window), .. SlotCoverUnits.Keys]
+        : window == SteamwovenKitWindow.WorldMap ? [.. FixturesOf(window), .. MapMarkerUnits.Keys] : FixturesOf(window);
 
     /// <summary>ARC-UI-5480: the kit's covers of the empty worn slots by the art each replaces (241 to 249, kit.json <c>glyph.cvr_*</c>, <c>tools/steamwoven_ui/marker_kit.py</c>). A cover is the silhouette alone, translucent and with no grid and no ground, so the
     /// lines seen in the slot are the doll's own; the old HD pack's covers hold lines of their own, up to 2.5 device pixels off the doll's.</summary>
@@ -460,12 +461,26 @@ public static class SteamwovenKitTable
         ["glyph.cvr_ring1"] = (32, 32), ["glyph.cvr_ring2"] = (32, 32), ["glyph.cvr_shield"] = (95, 127), ["glyph.cvr_weapon"] = (96, 129),
     };
 
+    /// <summary>ARC-UI-3338: the kit's map markers by the art each replaces (kit.json <c>glyph.mm_*</c>, <c>tools/steamwoven_ui/marker_kit.py</c>): the notes' four (141 to 144), the area, waypoint and newest-area markers. The party's (204) keeps its art: the owner did not accept the look of <c>glyph.mm_cross</c> (<a href="https://github.com/Simarglok/arcanum-steamwoven/issues/5672">#5672</a>). The second frames (<c>_lit</c>) have no place here: the original draws none.</summary>
+    public static IReadOnlyDictionary<int, string> MapMarkers { get; } = new Dictionary<int, string>
+    {
+        [141] = "glyph.mm_chest", [142] = "glyph.mm_note", [143] = "glyph.mm_ques", [144] = "glyph.mm_skull",
+        [AreaWorldMapArtLayout.AreaArt] = "glyph.mm_loc", [AreaWorldMapArtLayout.WaypointArt] = "glyph.mm_wayp", [AreaWorldMapArtLayout.NewAreaArt] = "glyph.mm_locnew",
+    };
+
+    /// <summary>ARC-UI-3338: the sizes of <see cref="MapMarkers"/> in original units, those of the arts.</summary>
+    public static IReadOnlyDictionary<string, (int Width, int Height)> MapMarkerUnits { get; } = new Dictionary<string, (int, int)>
+    {
+        ["glyph.mm_chest"] = (16, 18), ["glyph.mm_note"] = (13, 17), ["glyph.mm_ques"] = (11, 14), ["glyph.mm_skull"] = (19, 18),
+        ["glyph.mm_loc"] = (9, 9), ["glyph.mm_wayp"] = (9, 9), ["glyph.mm_locnew"] = (11, 11),
+    };
+
     /// <summary>Whether a window keeps its old art whole when one of <see cref="PartsOf"/> is missing (the others draw a plain stand-in for a missing fixture).</summary>
     public static bool NeedsEveryPart(SteamwovenKitWindow window) => window == SteamwovenKitWindow.Character;
 
     /// <summary>The size in original units of a part of <see cref="PartsOf"/>, or null for an unknown id.</summary>
     public static (int Width, int Height)? PartUnits(string id) =>
-        FixtureUnits.TryGetValue(id, out var units) ? units : SlotCoverUnits.TryGetValue(id, out var slot) ? slot : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : id == SheetTabRing ? (SheetTabRingWidth, SheetTabRingHeight) : id == CycleRing ? (CycleRingUnits, CycleRingUnits) : SchematicRecordIds.Contains(id) ? SchematicRecordUnits : null;
+        FixtureUnits.TryGetValue(id, out var units) ? units : SlotCoverUnits.TryGetValue(id, out var slot) ? slot : MapMarkerUnits.TryGetValue(id, out var marker) ? marker : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : id == SheetTabRing ? (SheetTabRingWidth, SheetTabRingHeight) : id == CycleRing ? (CycleRingUnits, CycleRingUnits) : SchematicRecordIds.Contains(id) ? SchematicRecordUnits : null;
 
     private static readonly HashSet<string> SchematicRecordIds = [.. SchematicRecords.Values];
 
@@ -624,6 +639,16 @@ public static class SteamwovenKitTable
     };
 
     /// <summary>
+    /// ARC-UI-5666 (#3323, the <c>dome</c> family of <c>tools/steamwoven_ui/small_kit.py</c>): the round buttons whose kit part is layers, not one full face per state, by the art they show: the plus and minus of the skills page (624, 625). (The
+    /// options arrows 667 and 668 have such masters too; they are drawn when the option plates lose their painted ring, #3279 and #5671.) The name stands for the layers of <see cref="SheetButtonLayers"/>: the plate, the symbol over it and over both the overlay of the look, laid as the bar buttons' and the sheet buttons' are
+    /// (<see cref="SteamwovenKitComposer.LayeredFace"/>), here through the round-part layer (<see cref="AreaKitRoundParts"/>).
+    /// </summary>
+    public static IReadOnlyDictionary<int, string> LayeredFaces { get; } = new Dictionary<int, string>
+    {
+        [624] = "skiladdbut", [625] = "skilminusbut",
+    };
+
+    /// <summary>
     /// ARC-UI-3341 (#3272, <c>tools/steamwoven_ui/small_kit.py</c>): the flat small controls a window draws whole from the kit, by the art the window shows: the window, the plate part and its master size. <c>plate.&lt;name&gt;</c> is the idle face,
     /// <c>plate.&lt;name&gt;_pressed</c> and <c>plate.&lt;name&gt;_hover</c> the other two; each face takes the art's place alone (never over the idle face: the ink of the schematic arrows has a soft edge that would double). The arts are the schematics
     /// tab of the character sheet (568), the NPC sheet's follower arrows (827, 828, ARC-UI-3364), the schematic window's page arrows (372, 373) and its eight discipline tabs (ARC-UI-4331).
@@ -664,6 +689,8 @@ public static class SteamwovenKitTable
         [AreaReadingArtLayout.NextArt] = new("plate.wrtnbookrarro", 66, 78),
         // ARC-UI-5253 (#3306, small_kit.py): the hexed items' type icons (one look; the message window draws the 64 x 64 units whole, a hotkey slot their top-left 32 x 32) and the inventory window's two stat buttons
         // (idle, pressed, hover). Art 289 (Trap_Button) has a master too, but the original draws it nowhere.
+        // ARC-UI-5389: the plain hexed icon 440, of the other hexed items and of a curse's message (0x5C7094).
+        [Hud.HotkeyBarRules.HexedIcon] = new("picture.hexedicon", 228, 228),
         [Hud.HotkeyBarRules.HexedMeleeIcon] = new("plate.hexedmeleeicon", 228, 228),
         [Hud.HotkeyBarRules.HexedBowIcon] = new("plate.hexedbowicon", 228, 228),
         [Hud.HotkeyBarRules.HexedShieldIcon] = new("plate.hexedshieldicon", 228, 228),
@@ -1122,7 +1149,23 @@ public static class SteamwovenKitComposer
     public static IReadOnlyList<SteamwovenKitPart> ButtonLayers(SteamwovenKitSet set, int art, AreaBarButtonLook look, AreaBarButton? button = null)
     {
         if (!SteamwovenKitTable.ButtonFaces.TryGetValue(art, out var face) || Held(set, face) is not { } plate) return [];
-        if (SteamwovenKitTable.GlyphOf(button, art) is not { } glyphId || Held(set, glyphId) is not { } glyph) return [];
+        return SteamwovenKitTable.GlyphOf(button, art) is { } glyph ? Layers(set, face, plate, glyph, look) : [];
+    }
+
+    /// <summary>
+    /// ARC-UI-5666: the layers of the round button shown with <paramref name="art"/> (<see cref="SteamwovenKitTable.LayeredFaces"/>), bottom first, by the rules of <see cref="ButtonLayers"/>: the plate, the symbol and the overlay of
+    /// <paramref name="look"/> when the set has one; empty when the set has no plate or no symbol of its size (the view draws the art's own frame).
+    /// </summary>
+    public static IReadOnlyList<SteamwovenKitPart> LayeredFace(SteamwovenKitSet set, int art, AreaBarButtonLook look)
+    {
+        if (!SteamwovenKitTable.LayeredFaces.TryGetValue(art, out var name)) return [];
+        var ids = SteamwovenKitTable.SheetButtonLayers(name);
+        return Held(set, ids.Plate) is { } plate ? Layers(set, ids.Plate, plate, ids.Glyph, look) : [];
+    }
+
+    private static IReadOnlyList<SteamwovenKitPart> Layers(SteamwovenKitSet set, string face, SteamwovenKitPart plate, string glyphId, AreaBarButtonLook look)
+    {
+        if (Held(set, glyphId) is not { } glyph) return [];
         if (glyph.Width != plate.Width || glyph.Height != plate.Height) { set.Skips?.Report(glyphId, set.Step, "not the face's size"); return []; }
         var layers = new List<SteamwovenKitPart> { plate, glyph };
         var suffix = look switch { AreaBarButtonLook.Hovered => "_hover", AreaBarButtonLook.Down => "_pressed", _ => null };

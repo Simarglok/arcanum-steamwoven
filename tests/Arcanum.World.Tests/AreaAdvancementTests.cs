@@ -118,11 +118,11 @@ public sealed class AreaAdvancementTests
         Assert.IsTrue(Monstrous(0x4 | 0x8), "the animal bit still counts");
     }
 
-    private static GameSessionOwner Session(RuleMode rules = RuleMode.Steamwoven)
+    private static GameSessionOwner Session(RuleMode rules = RuleMode.Steamwoven, SessionAutoLevelRules? schemes = null)
     {
         var flags = AreaStartingHero.NewGameFlags(new(new(Guid.NewGuid()), new(Guid.NewGuid())), new(Guid.NewGuid()), null);
         return GameSessionOwner.Create(new(ConversationSessionFixture.Clock, flags,
-            new(new(1), new(1, 1), Arcanum.Simulation.Movement.NeighborDirection.XPlus), AutoLevel: Rules()) { Rules = rules }).Owner!;
+            new(new(1), new(1, 1), Arcanum.Simulation.Movement.NeighborDirection.XPlus), AutoLevel: schemes ?? Rules()) { Rules = rules }).Owner!;
     }
 
     private static (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)? Sheet(string entity) =>
@@ -143,6 +143,55 @@ public sealed class AreaAdvancementTests
         Assert.AreEqual(2, AreaAdvancement.Level(session, "virgil", 1));
         Assert.AreEqual(7, AreaAdvancement.Level(session, "nobody", 7));
         Assert.AreEqual(0, AreaAdvancement.LevelFollowers(session, award with { Followers = null }, Sheet, _ => new(false, null)).Raised.Count);
+    }
+
+    /// <summary>ARC-COMBAT-5703 (0x4A76B0, 0x4C5EB0): a level step's purchases read the effect list the session holds now, as the skill checks do: a melee spell on the follower satisfies the scheme's melee step, so the point goes to the next one;
+    /// the step after the spell buys the melee it left out.</summary>
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void AStepsPurchasesReadTheEffectsTheSessionHoldsNow(RuleMode mode)
+    {
+        const string entity = "oid:virgil";
+        using var session = Session(mode, AreaAdvancement.Rules(Mes("{62}{melee 4, dx 9, in 9}\n{70}{cn 9}\n"), Mes(""), Mes(""), out _)!);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, entity).Disposition);
+        var fields = Follower();
+        fields = fields with { Npc = new CombatNpcFields(0, 0, 0, 0, 0, 0, 0, [new(0, 0), new(0, 0), new(0, 0), new(0, 0), new(0, 0)]) };
+        var target = SessionCritterCombat.From(entity, fields).Combat!.Target;
+        (int Melee, int Dexterity) Step(int from)
+        {
+            var report = AreaAdvancement.LevelFollowers(session, new(2100, 1, 1, new(from, from + 1)), id => AreaAdvancement.Npc(session, id, fields, Effect), _ => new(false, null));
+            Assert.AreEqual(1, report.Raised.Count);
+            var sheet = session.QueryNpcAdvancement(entity)!.Sheet;
+            return (sheet.BasicSkills[2] & 63, sheet.Stats[1]);
+        }
+        var spell = new SessionEffectDefinition(40, [new(EffectAttributeKind.BasicSkill, 2, EffectChangeOperator.Add, 4)]);
+        Assert.AreEqual(GameSessionFailure.None, session.AddNpcEffect(session.Version, target, spell, EffectCause.Spell).Failure);
+        Assert.AreEqual((0, 9), Step(1), "melee 0 + 4 is enough: the point buys dexterity");
+        Assert.AreEqual(GameSessionFailure.None, session.RemoveNpcEffect(session.Version, target, 40).Failure);
+        Assert.AreEqual((0, 9), (session.QueryNpcAdvancement(entity)!.Sheet.BasicSkills[2] & 63, session.QueryNpcAdvancement(entity)!.Sheet.Stats[1]), "the point stays where it went when the spell ends");
+        Assert.AreEqual((1, 9), Step(2), "without the spell the scheme buys the melee point");
+    }
+
+    /// <summary>ARC-COMBAT-5703 (0x4A76B0, 0x4C5F70): the poison of the follower's life record lowers the key stat a skill point is tested against, so the step raises dexterity instead; the point stays there after the cure.</summary>
+    [TestMethod]
+    public void AStepsPurchasesReadThePoisonOfTheLifeRecord()
+    {
+        const string entity = "oid:virgil";
+        (int Melee, int Dexterity) Step(bool poisoned)
+        {
+            using var session = Session(schemes: AreaAdvancement.Rules(Mes("{62}{melee 4}\n{70}{cn 9}\n"), Mes(""), Mes(""), out _)!);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, entity).Disposition);
+            var fields = Follower() with { Npc = new CombatNpcFields(0, 0, 0, 0, 0, 0, 0, [new(0, 0), new(0, 0), new(0, 0), new(0, 0), new(0, 0)]) };
+            var target = SessionCritterCombat.From(entity, fields).Combat!.Target;
+            if (poisoned) Assert.AreEqual(GameSessionDisposition.Changed, session.SetPoisonLevel(session.Version, target, 300).Disposition);
+            Assert.AreEqual(1, AreaAdvancement.LevelFollowers(session, new(2100, 1, 1, new(1, 2)), id => AreaAdvancement.Npc(session, id, fields, Effect), _ => new(false, null)).Raised.Count);
+            if (poisoned) Assert.AreEqual(GameSessionDisposition.Changed, session.SetPoisonLevel(session.Version, target, 0).Disposition);
+            var sheet = session.QueryNpcAdvancement(entity)!.Sheet;
+            return (sheet.BasicSkills[2] & 63, sheet.Stats[1]);
+        }
+        Assert.AreEqual((1, 8), Step(false));
+        Assert.AreEqual((0, 9), Step(true), "dexterity 8 - 3 does not carry the point");
     }
 
     [TestMethod]

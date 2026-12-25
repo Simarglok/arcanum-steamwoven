@@ -1978,6 +1978,23 @@ Known difference: in a short list a held scroll track of the original flips back
 | 4 | On the character sheet's auto-level page press a scheme. | The scheme at the top changes when the button goes down, not when it comes up. | open |
 | 5 | Move a stack of gold and hold the small up button of the quantity box. | The count goes up by one at once and by about four each second; it stops at 0 and at the whole stack, with the click going on. | open |
 
+## ARC-UI-5666 — kit plus and minus of the skills page (2026-12-24)
+
+HD on. The original's places, sounds and hit areas are kept; only the picture of the two round buttons is the kit's. The original here is its own picture of the same button.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Open the character sheet, the skills page. Look at the round plus and minus of the four rows. | Each stands in the middle of its hole, a green dome with a bright arc and a red sign, in a brass ring that is a true circle. | open |
+| 2 | Point at a plus and at a minus, then hold one down. | Pointed at, only the sign lights up; held, the dome goes dark, the sign glows a little lower and the brass ring stays as bright as it was. | open |
+
+## ARC-UI-5389 — the plain hexed icon from the kit (2026-12-24)
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With the HD interface on, hold an identified cursed (hexed) item that is neither armour nor a sword, axe, bow or other weapon with an icon of its own, whose picture is larger than a hotkey slot, and point at it in the inventory. | The message window shows the bare pentagram on parchment, whole, as the accepted redraw. | open |
+| 2 | Put the same item on a hotkey slot. | The slot shows the top-left quarter of the same picture. | open |
+| 3 | Get a curse (its message appears at the bottom). | The message has the same pentagram picture on its left. | open |
+
 ## ARC-UI-4574 — the skill group buttons in their sockets (2026-12-24)
 
 The four round buttons at the top of the sheet's Skills page (combat, thieving, social, technological) stood 0.18 to 0.25 units up and left of the middle of their black sockets; they now stand in the middle (issue #4574).
@@ -1985,6 +2002,72 @@ The four round buttons at the top of the sheet's Skills page (combat, thieving, 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
 | 1 | Open the character sheet on the Skills page with the HD interface and look at the four round buttons; press each in turn. | Every button fills its socket evenly on all sides, idle and pressed. | open |
+
+## ARC-UI-3338 — the world map's markers in the new look (2026-12-24)
+
+With HD on, the markers of the world map and the town map (places, waypoints, the newest place, the four note signs) are the redrawn ones, at the places and sizes of the original's. The party's cross keeps its earlier picture until #5672.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the world map from the open country, set a waypoint and make a note of each of the four kinds. | Every marker stands where the original's does, with smooth round dots; the skull, chest, page and question mark are clear. | open |
+| 2 | Click a waypoint to choose it, and hold the pointer over a place and over a note. | The same spots answer as before. | open |
+| 3 | Open the whole-world view and a town map. | The notes and the town's waypoints have the same new look. | open |
+
+## ARC-COMBAT-5606 — the elf man in chain mail with an axe (2026-12-25)
+
+An elf man in chain mail with an axe and no shield was drawn with another body in combat mode; he now has his own (issue #5606). The original's attack picture of this body puts the hit after its last frame, so there the swing never hits; Steamwoven hits on the last frame, the Original rules never hit.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | As an elf man wear chain mail, wield an axe without a shield and enter combat mode. | He stands in his chain mail with the axe in hand, as in the original. | open |
+| 2 | Attack a standing human-sized target. | Steamwoven rules: the blow can hit at the end of the swing. In the original, and with the Original rules, it never does damage. | open |
+
+## ARC-MAGIC-5646 — whom a script or a round meets first (2026-12-25)
+
+The critters near are now taken in the order the original has: who entered the sector last comes first, whether it walked in or was just created (issue #5646). A follower behind the hero therefore stands before the hero.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Bedokaan Village, with a follower: free the lost elven hunter for Mr. Winde's quest and let him walk out of the village with you near. | Steamwoven rules: the quest is completed. With the Original rules a follower who came in behind the hero keeps it from being completed, as in the original. | open |
+| 2 | Summon a creature, let it fight beside the hero and play a turn-based round. | A creature made after the hero came takes its place before the critters that were there. | open |
+
+## ARC-COMBAT-5628 — walks of NPCs and followers in a round (2026-12-25)
+
+In its own turn of a turn-based round an NPC or a follower outside combat mode covers its tiles at once, without a walk animation, also in plain Turn Based; with Fast Turn Based everybody does (issue #5628). The hero's own walk does so with Fast Turn Based only.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | In a town choose Turn Based, enter combat mode near people who wander and end a few turns. | Bystanders change their place at once in their own turn, as in the original; the view stays where it is. | open |
+| 2 | With a follower, walk more than four tiles away in your turn and end it. | The follower stands near you at once in its turn. | open |
+| 3 | Choose Fast Turn Based and let an enemy come at you. | It stands beside you at once and attacks with the points it has left. | open |
+
+## ARC-UI-5670 — animals, undead and monsters walk without footsteps (2026-12-25)
+
+A walking animal, undead, monster or machine no longer makes the footstep of a person; the original leaves it out and plays nothing instead (issue #5670). It holds with both rule sets.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Bessie Toone's mine (ailing wolves), the Tarant sewers (sewer rats) or the Black Mountain Clan caves (kites): let the creature walk up to you, then listen to a human follower walk. | The creature's steps are silent, its barks sound; the human's steps are heard. | open |
+
+## ARC-COMBAT-5673 — a companion's stun away from its home map (2026-12-25)
+
+A follower stunned on another map than its own shook the stun off at once; it is now stunned for as long as on its home map, with its animation (issue #5673). Fights are a little harder for the hero's side.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the Crash Site cave or a later dungeon and fight until a critical hit stuns him. | He sways in his stunned pose and does nothing for some seconds, then fights on. | open |
+| 2 | Let a follower fall unconscious or die in a dungeon. | The fall, the get-up and the death play at their natural speed. | open |
+
+## ARC-COMBAT-5707 — a loaded companion slows down and tires (2026-12-25)
+
+A companion you load past a threshold now loses 2 points of Speed for each encumbrance level at once, and from 60 % of what it can carry its fatigue drains; unloaded, it recovers its Speed (issue #5707). It holds with both rule sets. In a save made before,
+a companion that is already loaded keeps its Speed until an item changes its level.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Give a companion heavy items (Sogg Mead Mug: more than 1125 in all; Magnus 750; Gar 825) and look at Speed on its sheet. | Speed is 2 lower with each level passed, and it walks slower. Magnus loses nothing at his first level. | open |
+| 2 | Take the items back. | Speed returns to its value from before. | open |
+| 3 | Load it past 60 % (Sogg 4500, Magnus 3000, Gar 3300) and play for a while. | Its fatigue bar goes down slowly, but the load alone does not make it fall. | open |
 
 ## ARC-UI-2930 — the logbook's background and cover (2026-12-24)
 

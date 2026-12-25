@@ -1,0 +1,43 @@
+{
+  "batch": "B-ICONS-5389",
+  "after": null,
+  "parts": [
+    {
+      "id": "pic-hexedicon",
+      "kind": "picture",
+      "size": [
+        1020,
+        1020
+      ],
+      "title": "Hexed icon 440: the bare pentagram on parchment",
+      "note": "art 440, the plain hexed icon: no item on it. Redraw this icon of the message window and the hot key bar: a square scrap of scorched, torn parchment with a faded red pentagram in a circle and red marks. Keep the ORIGINAL (the image to edit, the layout truth) exactly in layout: the dark burnt torn corners and edges, the circle and the five-pointed star at the same place, size and orientation, the same red marks at the sides at the same places. There is NO item: the whole pentagram is visible, the parchment inside it is as light as in the ORIGINAL. Keep the muted dusty palette and contrast of the ORIGINAL: the ring and the star are dark dried red-brown, soft and slightly uneven strokes, not bright red. The SHEET reference shows two finished icons of the same family, already accepted: paint the parchment, its burnt edges, the ring and the red marks in the same hand, sharpness, tone and light as those two, but do not copy their bow or their gold ring. The whole square is filled, no border, no frame, no transparent area, no extra ornament, no text, no object.",
+      "references": [
+        {
+          "slot": "original",
+          "name": "original",
+          "cells": [
+            {
+              "file": "census/frames/440-HexedIcon/f0.png",
+              "scale": 16
+            }
+          ]
+        },
+        {
+          "slot": "sheet",
+          "name": "accepted-icons",
+          "cells": [
+            {
+              "file": "masters/plate.hexedbowicon.png",
+              "scale": 4
+            },
+            {
+              "file": "masters/plate.hexedringicon.png",
+              "scale": 4
+            }
+          ],
+          "gap": 16
+        }
+      ]
+    }
+  ]
+}

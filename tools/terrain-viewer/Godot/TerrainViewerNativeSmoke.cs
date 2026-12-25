@@ -87,6 +87,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("critter-fall") == true) await RunAreaCritterFallSmokeAsync(result);
                         // ARC-COMBAT-3979: only when named, the timed random fidget: the chain's event, an NPC's stand frames and a Wine drinker hero's stunned art (AI on, start map, --hero).
                         if (only?.Contains("fidget") == true) await RunAreaTimedFidgetSmokeAsync();
+                        // ARC-COMBAT-5605: only when named, a stunned NPC whose body has no stunned ART is drawn with its stand's frames (AI on, --hero; it makes a lizard man).
+                        if (only?.Contains("stun-stand") == true) await RunStunStandSmokeAsync();
                         // ARC-AI-1315 (VA4, VAG4): only when named, two NPCs put on one tile are separated by the attack starter's tile-sharer test and by the step apart (goal 68) (AI on, --hero).
                         if (only?.Contains("please-move") == true) await RunAreaPleaseMoveSmokeAsync();
                         // ARC-DEV-308 (B07, SM07): only when named, the map's NPC rows against the AI host's NPCs before a tick and after F7 and F8, read-only (AI on, start map, --hero).
@@ -113,13 +115,15 @@ public partial class ViewerToolsApp
                         if (only?.Contains("critter-light") == true) await RunAreaCritterLightSmokeAsync();
                         if (only?.Contains("critter-light") == true) await RunWalkedNpcTintSmokeAsync();
                         // ARC-RENDER-5144: only when named, an NPC with a pixel offset in its map data stands on its tile's centre after a walk (AI on, --hero, a map with such an NPC).
-                        if (only?.Contains("walked-offset") == true) await RunWalkedNpcOffsetSmokeAsync();
+                        if (only?.Contains("walked-offset") == true) { await RunWalkedNpcOffsetSmokeAsync(); await RunWalkedLightSmokeAsync(); }
                         // ARC-RENDER-5382: and the blood on an NPC the AI walks keeps its body's anchor through the step.
                         if (only?.Contains("walked-offset") == true) await RunWalkedNpcEyeCandySmokeAsync(result);
                         // ARC-RENDER-5383: and its footsteps sound the ground under its body across a border of two ground kinds.
                         if (only?.Contains("walked-offset") == true) await RunWalkedNpcFootstepSmokeAsync(result);
                         // ARC-RENDER-5551: and an NPC stunned in the middle of a knockback's slide stays at the slide's last sample.
                         if (only?.Contains("walked-offset") == true) await RunInterruptedPushSmokeAsync(result);
+                        // ARC-RENDER-5593: and so does the hero.
+                        if (only?.Contains("walked-offset") == true) await RunInterruptedHeroPushSmokeAsync(result);
                         // ARC-RENDER-5421: and the blood on the walking hero.
                         if (only?.Contains("walked-offset") == true) await RunWalkedHeroEyeCandySmokeAsync(result);
                         // ARC-DEV-362 (technology audit T-a): only when named, degrees bought on the sheet, a Herbology heal and a Gun Smithy gun assembled, used and loaded again (--hero, best on the map "crash site cave").

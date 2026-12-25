@@ -275,8 +275,12 @@ public sealed class AreaCombatTests
                 entry.Offset, Convert.ToHexString(SHA256.HashData(entry.RawNameBytes.ToArray())).ToLowerInvariant());
             archive.Dispose();
             Assert.AreEqual(AreaFallenStatus.PoseMissing, AreaFallenPoses.Load(Visual(Body(), identity), lonely, 7).Status);
-            // ARC-COMBAT-1741: a stunned ART that is missing is a typed refusal, not the fall (the stun then ends at once).
-            Assert.AreEqual(AreaFallenStatus.PoseMissing, AreaFallenPoses.Load(Visual(Body(), identity), lonely, AreaFallenPoses.Stunned).Status);
+            // ARC-COMBAT-1741: a stunned ART that is missing is a typed refusal, not the fall; ARC-COMBAT-5605: the stun then plays the stand (MA1 pair 23 to 0), and only the stun.
+            var missing = AreaFallenPoses.Load(Visual(Body(), identity), lonely, AreaFallenPoses.Stunned);
+            Assert.AreEqual(AreaFallenStatus.PoseMissing, missing.Status);
+            Assert.IsTrue(AreaFallenPoses.StandsIn(AreaFallenPoses.Stunned, missing));
+            Assert.IsFalse(AreaFallenPoses.StandsIn(AreaFallenPoses.FallDown, missing));
+            Assert.IsFalse(AreaFallenPoses.StandsIn(AreaFallenPoses.Stunned, missing with { Status = AreaFallenStatus.PoseUnreadable }));
         }
         finally { File.Delete(lonely); }
     }

@@ -422,6 +422,29 @@ public sealed class AreaNewCharacterTests
         Assert.IsFalse(started.HeroEditorOpen);
     }
 
+    /// <summary>ARC-COMBAT-5702: the creation window's sheet is the draft hero's, so its Max followers line is the party rules' value after every charisma press.</summary>
+    [TestMethod]
+    public void The_editor_s_max_followers_line_is_the_party_rules_value_under_the_charisma_presses()
+    {
+        var (creation, hero) = ElfWoman();
+        var draft = Session(hero);
+        Assert.IsNull(creation.ApplyChoices(draft, Effect));
+        using var editor = new AreaCreationEditor(creation, draft);
+        int Line()
+        {
+            var line = editor.Sheet()!.Secondary.Single(value => value.Label == "Max followers").Value;
+            Assert.AreEqual(draft.QueryHeroPartySide()!.MaxFollowers, line);
+            return line;
+        }
+        var first = Line();
+        var row = AreaStatsPage.StatOrder.ToList().IndexOf(CharacterStat.Charisma) + 2;
+        var presses = 0;
+        for (; editor.PressStat(row, spend: true).Changed; presses++) Line();
+        Assert.IsTrue(presses >= 4 && Line() > first, "four points of charisma give a follower more");
+        for (; presses > 0; presses--) { Assert.IsTrue(editor.PressStat(row, spend: false).Changed); Line(); }
+        Assert.AreEqual(first, Line());
+    }
+
     private static bool Did(SessionPointResult result) => result.Disposition == GameSessionDisposition.Changed;
 
     [TestMethod]

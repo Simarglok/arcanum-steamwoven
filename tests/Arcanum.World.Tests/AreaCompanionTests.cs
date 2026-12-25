@@ -707,6 +707,9 @@ public sealed class AreaCompanionTests
         var channel = AreaAmbientPolicy.Channel(templates[0].Visuals[drawn.Visual].RawArt);
         var ambient = AreaLocalLighting.Ambient(channel, pair);
         Assert.AreEqual(new AreaLitColors(ambient, ambient), visit.Light(drawn, pair, null));
+        // ARC-RENDER-5619: made translucent it keeps that light; an additive (elemental) body is unlit.
+        Assert.AreEqual(new AreaLitColors(ambient, ambient), visit.Light(AreaBodyStyleRules.Apply(drawn, new(true, false, AreaBodyStyleRules.TranslucentAlpha)), pair, null));
+        Assert.AreEqual(AreaLitColors.Neutral, visit.Light(AreaBodyStyleRules.Apply(drawn, new(true, false, 255, Additive: true)), pair, null));
         Assert.IsNull(visit.Light(t0 with { Identity = null }, pair, null), "only the group's companion bodies");
 
         // Its cell on map 2 survives a save and load.

@@ -117,7 +117,7 @@ public partial class TerrainViewerApp
         var drawn = new List<AreaDrawCommand>();
         // ARC-COMBAT-3979: and the ones whose fidget shows a later stand frame.
         var armed = UnmovedArmedNpcs(host);
-        var fidgeting = host.Scene.Npcs.Where(npc => host.ArtOf(npc.Entity) is { Animation: TimedFidgetRules.StandAnimation } && host.Movers.Of(npc.Entity) is null);
+        var fidgeting = host.Scene.Npcs.Where(npc => PlaysStand(host, npc.Entity) && host.Movers.Of(npc.Entity) is null);
         foreach (var npc in armed.Concat(fidgeting).DistinctBy(npc => npc.Entity))
         {
             if (_fallenBodies.ContainsKey(npc.Row.Key) || _traitBodies.ContainsKey(npc.Row.Key)
@@ -239,13 +239,14 @@ public partial class TerrainViewerApp
         return BodyMovesOf(area, visual).Timing(visual.RawArt, armed);
     }
 
-    // A companion's body is its template's or the redressed one, as AnimateCompanions draws it; any other NPC's the shown map's.
+    // The one lookup of the body an NPC's or companion's ARTs are read from (the step timing, the fidget, and since ARC-COMBAT-5673 the stun, fall, get-up and dying clips). A companion's body is its template's or the
+    // redressed one, as AnimateCompanions draws it; any other NPC's the shown map's; a companion of another home map that died here, which the group no longer holds, keeps its template's (FallenVisitors draws it).
     private AreaVisualRecord? BodyVisualOf(AreaLoadResult area, string entity)
     {
         if (_areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion)
-            return companion.Template.Commands.FirstOrDefault(c => c.Identity == companion.Key) is { } body && companion.Template.Visuals.TryGetValue(body.Visual, out var templated)
-                ? CompanionBodyVisual(companion, templated) : null;
-        return NpcRowOf(area, entity) is { } found && NpcT0Body(found.Row.Key) is { } command && TryBodyVisual(command.Visual, out var own) ? own : null;
+            return AreaCompanionBodies.BodyOf(companion.Template) is { } body ? CompanionBodyVisual(companion, body.Visual) : null;
+        if (NpcRowOf(area, entity) is { } found) return NpcT0Body(found.Row.Key) is { } command && TryBodyVisual(command.Visual, out var own) ? own : null;
+        return _companionTemplates.FirstOrDefault(t => t.Entity == entity) is { } fallen ? AreaCompanionBodies.BodyOf(fallen)?.Visual : null;
     }
 
     /// <summary>ARC-RENDER-038: the body's armed ART for an animation, weapon part and shield (read once; the load names the file the

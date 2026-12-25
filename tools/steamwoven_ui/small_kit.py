@@ -8,7 +8,8 @@ ARC-UI-3272: the schematics skill button and arrows and the follower cycle arrow
 * `ink` (372, 373, the schematics page arrows): Codex draws the ink alone on white; it is cut out, put where the original has it, and the states are made by rule.
 * `wedge` (827, 828, the follower cycle arrows): the olive Codex plate of #3323 without its symbol, cut to the button's shape, and a straight-edged triangle by rule, one full face per state.
 * `dome` (624, 625, 667, 668): by rule, no pack and no Codex: the accepted round face of the bottom strip's buttons (#3202) reduced under the brass ring of the sockets (#2481), the symbol (red checkered cells) by rule E from the original's own frames,
-  the hover and pressed overlays as in `round_kit.py`; all four buttons share the plate, so every such button looks the same.
+  laid out as true circles in the art's units (ARC-UI-5666: the dome as large as the original's, the ring as narrow, whatever the master's pixels to the unit across and down); the hover part is the lit symbol, the pressed part the dark dome with the glowing
+  symbol one cell lower, never the ring (ARC-UI-5669); all four buttons share the plate, so every such button looks the same.
 * `lamp` (182, 183, the 14 x 14 unit shift lamps of the hot key bar, ARC-UI-3305): a lens, not a button: no glyph, no hover, no pressed. The unlit lens plate (182) is one Codex item (a dark red octagon on a flat ground, the sheet `lamp`), fitted so that its
   lattice is exactly the original's 14 x 14 cells, its cell colours are the original's and its octagon is the original's (corner cut 4 cells); the lit lens (183) is the unlit one lit by rule: the original's own gain by the distance from the original's glow middle (rule E, a lamp is a fine lattice).
 * `codex` (804, 805, 317, 318, 506 to 509, 257, 258): generated. One sheet of cells per family (the original frames enlarged and the neighbouring pack frames as the style sample are the input; the sheet is generated large), each cell cut by equal
@@ -53,7 +54,7 @@ except ImportError:  # run as a script
     import prompt_library  # type: ignore
 
 Image = pngio.Image
-TOOL_VERSION = 2
+TOOL_VERSION = 3
 MANIFEST = HERE / "kit.json"
 PACK_ROOT = Path.home() / "Library" / "Application Support" / "Arcanum Steamwoven Game" / "hd-packs" / "interface-redraw-4x"   # the installed pack (read, never written)
 PACK_SCALE = 4               # an HD pack frame is this many times the original
@@ -131,15 +132,24 @@ PACKED = (
 # ARC-UI-3306 (owner, 2026-12-22: the pack's frames were not accepted, Codex redraws the pictures): the same ten plates as PACKED, family `pic`: a Codex picture per look
 # (one cell of a sheet in `small-sheets/pic-<name>.png`), reduced to the master size; the cut-out ones (676, 677) take the alpha of the original's own cell mask, smoothed (`analytic_mask`)
 PICS = tuple(Small(b.name, b.art, b.folder, "pic", b.units, b.master, frames=b.frames) for b in PACKED)
+# ARC-UI-5389: the plain hexed icon (440), a picture of the kit and not a button's plate: the part is `picture.<name>`, one look, no glyph
+ICONS = (Small("hexedicon", 440, "440-HexedIcon", "pic", (64, 64), (228, 228), frames={"idle": 0}),)
 PIC_ITEM_SPLIT = ("totalattack", "totaldefens")   # an art whose glow is one colour: the tone is fitted to the object and to the glow separately (a red glow must not tint the metal)
 # the Codex picture's item, moved to the original's place (units; the shift that aligns the picture's edges with the original's, measured by `pic_centre.py` on the master and refined until its residual is within 0.05 units)
 PIC_SHIFT: dict = {
     "hexedmeleeicon": (0.20, 0.14), "hexedbowicon": (0.17, 0.26), "hexedshieldicon": (0.06, 0.50), "hexedclothesicon": (-0.09, 1.37),
-    "hexedmedalionicon": (0.19, 0.19), "hexedringicon": (0.74, 0.27), "hexedrobesicon": (0.06, 0.17),
+    "hexedmedalionicon": (0.19, 0.19), "hexedringicon": (0.74, 0.27), "hexedrobesicon": (0.06, 0.17), "hexedicon": (0.66, 0.38),
     "trap_button": (-0.07, 0.06), ("trap_button", "pressed"): (-0.13, 0.97),   # the original's pressed frame sits one unit lower
     "totalattack": (0.33, 1.16), "totaldefens": (0.03, 0.07), ("totaldefens", "idle"): (-0.01, 0.02),
 }
 # the item patch of an icon whose item colour is judged by the patch's mean colour: (x0, y0, x1, y1) in units; the colour inside moves to the original's patch mean (gain per channel, the edge feathered)
+# ARC-UI-5389: the tone curve of a picture (one per channel, straight lines between the points): the parchment of 440 has the levels of the accepted icons' parchment. The points are the 2 to 98 % levels of the
+# side strips (x below 12 and above 53 units, no item there) of the fitted 440 against the mean of 791, 792, 795 and 796; the middle points (up to 136 red, 90 green) are lower, so the paint of the ring, star and marks is as dark as on those icons
+PIC_CURVE = {"hexedicon": (
+    ((0, 0), (21, 21), (89, 84), (136, 134), (175, 188), (201, 211), (224, 229), (255, 255)),
+    ((0, 0), (4, 5), (29, 24), (62, 50), (90, 92), (129, 148), (164, 184), (195, 212), (255, 255)),
+    ((0, 0), (21, 23), (60, 80), (97, 126), (133, 165), (255, 255)),
+)}
 PIC_PATCH = {"hexedclothesicon": (14, 8, 50, 58), "hexedshieldicon": (14, 8, 50, 58)}
 PIC_CELLS = {"totalattack": {"idle": 0, "pressed": 1, "hover": 1}, "totaldefens": {"idle": 0, "pressed": 1, "hover": 1}}   # state -> cell of the sheet (a lit look serves hover and pressed)
 
@@ -152,14 +162,14 @@ LAMPS = (
 
 
 def button_named(name: str) -> Small:
-    for b in (*SMALL, *GENERATED, *LAMPS, *PICS):
+    for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS):
         if b.name == name:
             return b
-    raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS, *PICS)]}")
+    raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS)]}")
 
 
 def selected(only: str | None) -> list[Small]:
-    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED, *LAMPS, *PICS]
+    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS]
 
 
 # --- the pack's frames -------------------------------------------------------------------------------------------------------
@@ -327,7 +337,22 @@ DOME_FLAT = 10.5      # cells from the middle: the symbol is looked for inside i
 DOME_OWN = 11.5       # cells: what a symbol or a glow may take
 DOME_PLATE = "plate.combat_button"     # the accepted round face of the bottom strip (#3202, glossy arc baked in), 138 x 138 px
 DOME_RING = "hardware.hud_ring"        # the brass setting of the round sockets (#2481), 198 x 192 px
-DOME_SIZE = 84                         # px: the face's diameter inside the ring (the ring's lip covers its edge)
+DOME_CENTRE = (14.5, 14.5)             # units: the middle of the button, where the original's plus and minus have theirs
+DOME_OUTER, DOME_FACE = 14.2, 11.5     # units: the radius of the brass ring's outer edge and of the dome (the original's dome is 23 units across; ARC-UI-5666, owner 2026-12-24: a true circle, the dome as large as the original's)
+DOME_RING_RADII = (66.9, 91.0)         # px of the ring's master: its opening and its outer edge (the alpha's equal-area circles); the band between them is laid over DOME_FACE to DOME_OUTER, angle by angle
+DOME_RING_MIDDLE = (98.8, 95.9)        # px of the ring's master
+DOME_FACE_RADIUS = 68.4                # px of the face's master (138 px)
+DOME_LIP = 0.25                        # units the face reaches under the ring's lip
+DOME_GRID = 4                          # samples of a master pixel, each way
+SQUARE_SIGNS = ("skiladdbut", "skilminusbut")     # signs of straight bars, cut along their cells (`squared`); an arrow keeps rule E's smooth slopes
+SYMBOL_IDLE_GAIN = 1.2                 # ARC-UI-5666 (owner 2026-12-24): the resting sign a little lighter than the original's cells, still well under the hover's
+DOME_ARC_GAIN = 1.9                    # the face's bright arc above the dome's own tone (`DOME_TONE`, luma), stronger: the original's arc is near white
+DOME_TONE = 38.0
+PRESSED_GLOW = ((150, 24, 8), 0.75, 3)  # the pressed sign's halo: colour, strength and blur radius (px, twice), as wide as the original's two cells
+RELIEF_DARK = 1.0                      # the strength of the dark slot up and left of the sign (the original's is black)
+PRESSED_DOME = 0.62                    # what a pressed dome keeps of its colour (the original's: 0.45 up and left to 0.8 down and right, `PRESSED_TILT`)
+PRESSED_TILT = 0.17
+PRESSED_LIGHT = 24.0                   # no pixel of a pressed dome is lighter than this (the original's bright arc goes out)
 
 
 def dome_radius(x: int, y: int, w: int, h: int) -> float:
@@ -352,16 +377,82 @@ def over(dst: Image, src: Image, ox: int, oy: int) -> None:
             dst.data[do + 3] = int(round(oa * 255))
 
 
-def dome_plate(local: Path, master: tuple[int, int]) -> Image:
-    """The plate of a dome button: the accepted round face of the bottom strip, reduced and centred, the brass ring of the sockets over it."""
+def sampled(image: Image, x: float, y: float) -> tuple[float, float, float, float]:
+    """The picture at (`x`, `y`) px (a pixel's middle at +0.5), linear between pixels, premultiplied, 0 to 1; nothing outside."""
+    fx, fy = x - 0.5, y - 0.5
+    x0, y0 = math.floor(fx), math.floor(fy)
+    out = [0.0, 0.0, 0.0, 0.0]
+    for yy, wy in ((y0, 1 - (fy - y0)), (y0 + 1, fy - y0)):
+        for xx, wx in ((x0, 1 - (fx - x0)), (x0 + 1, fx - x0)):
+            if wx * wy <= 0 or not (0 <= xx < image.w and 0 <= yy < image.h):
+                continue
+            o = (yy * image.w + xx) * 4
+            alpha = image.data[o + 3] / 255.0 * wx * wy
+            for k in range(3):
+                out[k] += image.data[o + k] / 255.0 * alpha
+            out[3] += alpha
+    return tuple(out)
+
+
+def dome_units(master: tuple[int, int], units: tuple[int, int] = (29, 30)) -> list[list[tuple[float, float]]]:
+    """For every master pixel its samples as (radius, angle) round `DOME_CENTRE`, in units. The master has another number of pixels to the unit across (102 / 29) than down (108 / 30), so a circle is laid out in units, never in pixels:
+    the game stretches the master to the art's 29 x 30 units and the button comes out round."""
+    rows = []
+    for y in range(master[1]):
+        for x in range(master[0]):
+            pixel = []
+            for j in range(DOME_GRID):
+                for i in range(DOME_GRID):
+                    dx = (x + (i + .5) / DOME_GRID) * units[0] / master[0] - DOME_CENTRE[0]
+                    dy = (y + (j + .5) / DOME_GRID) * units[1] / master[1] - DOME_CENTRE[1]
+                    pixel.append((math.hypot(dx, dy), math.atan2(dy, dx)))
+            rows.append(pixel)
+    return rows
+
+
+def from_samples(master: tuple[int, int], colour_at) -> Image:
+    """A master whose pixels are the mean of `colour_at(radius, angle)` (premultiplied, 0 to 1) over their samples."""
+    out = Image.blank(*master)
+    for i, pixel in enumerate(dome_units(master)):
+        total = [0.0] * 4
+        for r, angle in pixel:
+            for k, v in enumerate(colour_at(r, angle)):
+                total[k] += v
+        if total[3] > 0:
+            out.data[i * 4:i * 4 + 4] = bytes([*(min(255, round(255 * total[k] / total[3])) for k in range(3)), round(255 * total[3] / len(pixel))])
+    return out
+
+
+def dome_plate(local: Path, master: tuple[int, int], pressed: bool = False) -> Image:
+    """The plate of a dome button: the accepted round face of the bottom strip (its glossy arc with it) as wide as the original's dome, and the brass ring of the sockets round it, its band made as narrow as the original's; both true circles in the art's units.
+    With `pressed` the dome is dark, its arc out, and the ring stays as it is (ARC-UI-5669: the original darkens the dome alone)."""
     face = pngio.read(local / "masters" / f"{DOME_PLATE}.png")
     ring = pngio.read(local / "masters" / f"{DOME_RING}.png")
-    mw, mh = master
-    out = Image.blank(mw, mh)
-    over(out, resample(face, DOME_SIZE, DOME_SIZE), (mw - DOME_SIZE) // 2, (mh - DOME_SIZE) // 2)
-    rh = round(ring.h * mw / ring.w)
-    over(out, resample(ring, mw, rh), 0, (mh - rh) // 2)
-    return out
+    inner, outer = DOME_RING_RADII
+
+    def at(r: float, angle: float) -> tuple[float, float, float, float]:
+        if r > DOME_OUTER:
+            return 0.0, 0.0, 0.0, 0.0
+        q = r / (DOME_FACE + DOME_LIP) * DOME_FACE_RADIUS
+        low = sampled(face, face.w / 2 + min(q, DOME_FACE_RADIUS - 1) * math.cos(angle), face.h / 2 + min(q, DOME_FACE_RADIUS - 1) * math.sin(angle)) if q <= DOME_FACE_RADIUS else (0.0, 0.0, 0.0, 1.0)
+        low = tuple(v / low[3] for v in low[:3]) if low[3] > 0 else (0.0, 0.0, 0.0)
+        light = 255 * (0.2126 * low[0] + 0.7152 * low[1] + 0.0722 * low[2])
+        if light > DOME_TONE:
+            low = tuple(min(1.0, v * (DOME_TONE + (light - DOME_TONE) * DOME_ARC_GAIN) / light) for v in low)
+        if pressed:
+            keep = PRESSED_DOME + PRESSED_TILT * r / DOME_FACE * math.cos(angle - math.pi / 4)
+            low = tuple(v * keep for v in low)
+            light = 255 * (0.2126 * low[0] + 0.7152 * low[1] + 0.0722 * low[2])
+            if light > PRESSED_LIGHT:
+                low = tuple(v * PRESSED_LIGHT / light for v in low)
+        if r <= DOME_FACE - 1:
+            return *low, 1.0
+        q = inner + (r - DOME_FACE) / (DOME_OUTER - DOME_FACE) * (outer - inner)
+        q = min(q, outer - 1.5)          # the ring's own soft edge is left out: the circle's edge is this one's
+        high = sampled(ring, DOME_RING_MIDDLE[0] + q * math.cos(angle), DOME_RING_MIDDLE[1] + q * math.sin(angle))
+        return *(high[k] + low[k] * (1 - high[3]) for k in range(3)), 1.0
+
+    return from_samples(master, at)
 
 
 RED_DE = 25           # a cell whose red exceeds its green by this much is the (checkered red) symbol; the olive dome is the other way round
@@ -395,14 +486,9 @@ def inpaint(frame: Image, hole: list[bool]) -> Image:
     return out
 
 
-def symbol_shape(frame: Image, others: list[Image]) -> tuple[list[bool], Image]:
-    """(the symbol's mask: the red cells of this frame and of the other states; the frame with the symbol taken out, the dome's own shading and the relief round the symbol kept, so only the symbol differs from it)."""
-    red = [any(v) for v in zip(*(symbol_cells(f) for f in [frame, *others]))]
-    return red, inpaint(frame, red)
-
-
-RELIEF_SHIFT = 1.0    # px: the soft relief of the symbol's slot, a shadow up and to the left, a light edge down and to the right (the original's slot, drawn smooth instead of in black and grey cells)
-RELIEF_BLUR = 2       # box-blur radius (twice) in px
+RELIEF_SHIFT = 2.0    # px: the light edge of the symbol's slot, down and to the right
+RELIEF_EDGE = 5       # px: the black edge of the slot, up and to the left, hard as in the original (1.4 cells: the black covers as much as the original's one to two cells; its staircase drawn as it is made the plus look like a 4)
+RELIEF_BLUR = 1       # box-blur radius (twice) in px
 
 
 def blurred(plane: list[float], w: int, h: int, radius: int, shift: tuple[float, float]) -> list[float]:
@@ -439,13 +525,15 @@ def only_symbol(glyph: Image) -> Image:
     return out
 
 
-def with_relief(glyph: Image) -> Image:
-    """The symbol with the soft relief of its recess under it (shadow at the upper left, a faint light edge at the lower right), so the slot is smooth and not a staircase of dark and light cells."""
+def with_relief(glyph: Image, straight: bool = False) -> Image:
+    """The symbol in its slot: a hard black edge at the upper left (ARC-UI-5666: a soft one left the sign looking printed on the dome) and a faint soft light edge at the lower right. The black is the symbol
+    drawn out by `RELIEF_EDGE`: along the diagonal, or, for a sign of `straight` bars, up and left as well, so that its corners stay square."""
     w, h = glyph.w, glyph.h
     plane = [glyph.data[i * 4 + 3] / 255.0 for i in range(w * h)]
+    steps = [(i, k) for i in range(RELIEF_EDGE + 1) for k in range(RELIEF_EDGE + 1) if straight or i == k]
+    black = [max(plane[(y + k) * w + x + i] for i, k in steps if x + i < w and y + k < h) for y in range(h) for x in range(w)]
     out = Image.blank(w, h)
-    for colour, shift, strength in (((150, 145, 90), (RELIEF_SHIFT, RELIEF_SHIFT), 0.10), ((0, 0, 0), (-RELIEF_SHIFT, -RELIEF_SHIFT), 0.55)):
-        soft = blurred(plane, w, h, RELIEF_BLUR, shift)
+    for colour, soft, strength in (((150, 145, 90), blurred(plane, w, h, RELIEF_BLUR, (RELIEF_SHIFT, RELIEF_SHIFT)), 0.30), ((0, 0, 0), black, RELIEF_DARK)):
         layer = Image.blank(w, h)
         for i, a in enumerate(soft):
             layer.data[i * 4:i * 4 + 4] = bytes((*colour, int(round(min(1.0, a) * strength * 255))))
@@ -454,19 +542,80 @@ def with_relief(glyph: Image) -> Image:
     return out
 
 
+def squared(image: Image, frame: Image, cells: list[bool]) -> Image:
+    """The symbol cut along the edges of its cells (the plus and the minus have straight ends; rule E rounds them): the alpha is the part of the pixel the cells cover, and a pixel rule E left weak takes the colour of its cell in `frame`."""
+    out = Image.blank(image.w, image.h)
+    sx, sy = frame.w / image.w, frame.h / image.h
+    for y in range(image.h):
+        for x in range(image.w):
+            cover, best, colour = 0.0, 0.0, b""
+            for cy in range(int(y * sy), min(frame.h, math.ceil((y + 1) * sy))):
+                for cx in range(int(x * sx), min(frame.w, math.ceil((x + 1) * sx))):
+                    i = cy * frame.w + cx
+                    if cells[i]:
+                        part = (min((x + 1) * sx, cx + 1) - max(x * sx, cx)) * (min((y + 1) * sy, cy + 1) - max(y * sy, cy)) / (sx * sy)
+                        cover += part
+                        if part > best:
+                            best, colour = part, bytes(frame.data[i * 4:i * 4 + 3])
+            if best > 0:
+                o = (y * image.w + x) * 4
+                own = image.data[o + 3] >= 200
+                out.data[o:o + 4] = (bytes(image.data[o:o + 3]) if own else colour) + bytes((min(255, round(cover * 255)),))
+    return out
+
+
+def near_cells(image: Image, mask: list[bool], units: tuple[int, int]) -> Image:
+    """The picture without what lies more than half a cell off the cells of `mask` (specks of the relief that rule E takes for the symbol)."""
+    out = Image(image.w, image.h, bytearray(image.data))
+    for y in range(image.h):
+        for x in range(image.w):
+            ux, uy = (x + .5) * units[0] / image.w, (y + .5) * units[1] / image.h
+            if not any(0 <= xx < units[0] and 0 <= yy < units[1] and mask[yy * units[0] + xx] for yy in {math.floor(uy - .4), math.floor(uy + .4)} for xx in {math.floor(ux - .4), math.floor(ux + .4)}):
+                out.data[(y * image.w + x) * 4 + 3] = 0
+    return out
+
+
+def lighter(image: Image, gain: float) -> Image:
+    """The picture with its colours times `gain`."""
+    out = Image(image.w, image.h, bytearray(image.data))
+    for i in range(image.w * image.h):
+        for k in range(3):
+            out.data[i * 4 + k] = min(255, round(image.data[i * 4 + k] * gain))
+    return out
+
+
 def dome_parts(local: Path, frames: Path, group: list[Small]) -> dict[str, Image]:
     """`plate.<name>` (shared), `glyph.<name>`, `plate.<name>_hover`, `plate.<name>_pressed` of every dome button, the last three by rule E from the original's own frames (as `round_kit.round_parts`): the symbol is the
-    red checkered cells and their dark outline (a mask read from the three states), over the dome with the symbol taken out, so the dome's own shading is not mistaken for symbol."""
+    red checkered cells and their dark outline (a mask read from the three states), over the dome with the symbol taken out, so the dome's own shading is not mistaken for symbol. The pressed part is the pressed dome inside the ring (never the ring,
+    ARC-UI-5669) and on it the pressed symbol with its glow."""
     plate = dome_plate(local, group[0].master)
+    dark = dome_plate(local, group[0].master, pressed=True)
+    disc = from_samples(group[0].master, lambda r, _: (0.0, 0.0, 0.0, 1.0) if r <= DOME_FACE + DOME_LIP else (0.0, 0.0, 0.0, 0.0))
+    for i in range(dark.w * dark.h):
+        dark.data[i * 4 + 3] = disc.data[i * 4 + 3]
     parts: dict[str, Image] = {}
     for b in group:
         idle, pressed, hover = (read_frame(frames, b, k) for k in (0, 1, 2))
-        mask, base = symbol_shape(idle, [hover, pressed])
-        own = lambda everything: (lambda x, y: idle.data[(y * idle.w + x) * 4 + 3] > 0 and (everything or dome_radius(x, y, idle.w, idle.h) <= DOME_OWN))  # noqa: E731
+        sign = symbol_cells(idle)
+        own = lambda x, y: idle.data[(y * idle.w + x) * 4 + 3] > 0 and dome_radius(x, y, idle.w, idle.h) <= DOME_OWN  # noqa: E731
+
+        def drawn(frame: Image, cells: list[bool]) -> Image:
+            layer = near_cells(only_symbol(button_kit.render_crisp(frame, inpaint(frame, cells), False, pixels=b.master, owned_cell=own, silhouette_mask=cells)), cells, b.units)
+            return squared(layer, frame, cells) if b.name in SQUARE_SIGNS else layer
+
         parts[f"plate.{b.name}"] = plate
-        parts[f"glyph.{b.name}"] = with_relief(only_symbol(button_kit.render_crisp(idle, base, False, pixels=b.master, owned_cell=own(False), silhouette_mask=mask)))
-        parts[f"plate.{b.name}_hover"] = button_kit.render_crisp(hover, idle, True, pixels=b.master, owned_cell=own(False), clip=plate)
-        parts[f"plate.{b.name}_pressed"] = button_kit.render_crisp(pressed, idle, True, pixels=b.master, owned_cell=own(True), shade=hover, clip=plate, solid_cell=own(False))
+        parts[f"glyph.{b.name}"] = with_relief(lighter(drawn(idle, sign), SYMBOL_IDLE_GAIN), b.name in SQUARE_SIGNS)
+        parts[f"plate.{b.name}_hover"] = drawn(hover, sign)
+        lit = Image(dark.w, dark.h, bytearray(dark.data))
+        sunk = [i >= idle.w and sign[i - idle.w] for i in range(idle.w * idle.h)]   # the original's pressed sign stands one cell lower
+        symbol = drawn(pressed, sunk)
+        colour, strength, radius = PRESSED_GLOW
+        glow = Image.blank(*b.master)
+        for i, a in enumerate(blurred([v / 255.0 for v in symbol.data[3::4]], *b.master, radius, (0, 0))):
+            glow.data[i * 4:i * 4 + 4] = bytes((*colour, round(min(1.0, a * 1.6) * strength * 255)))
+        over(lit, glow, 0, 0)
+        over(lit, symbol, 0, 0)
+        parts[f"plate.{b.name}_pressed"] = lit
     return parts
 
 
@@ -1121,6 +1270,20 @@ def codex_parts(sheets: Path, buttons: list[Small], sp_variant: str = SP_VARIANT
     return parts, sources
 
 
+def tone_curve(image: Image, curves: tuple) -> Image:
+    """Each channel through its own curve: straight lines between the (from, to) points."""
+    out = Image(image.w, image.h, bytearray(image.data))
+    for c, points in enumerate(curves):
+        table = bytes(int(round(next(y0 + (v - x0) * (y1 - y0) / (x1 - x0) for (x0, y0), (x1, y1) in zip(points, points[1:]) if v <= x1))) for v in range(256))
+        out.data[c::4] = out.data[c::4].translate(table)
+    return out
+
+
+def idle_part(b: Small) -> str:
+    """The part id of the idle look: the button's plate, or the picture of an icon of `ICONS`."""
+    return f"picture.{b.name}" if b in ICONS else f"plate.{b.name}"
+
+
 def pic_cell(sheet: Image, count: int, k: int, units: tuple[int, int]) -> Image:
     """Cell `k` of `count` equal cells side by side, cut to the original's aspect about its middle (the generator's pixel size is not exact)."""
     cw = sheet.w // count
@@ -1338,7 +1501,7 @@ def pic_parts(sheets: Path, frames: Path, buttons: list[Small]) -> tuple[dict[st
         cells = PIC_CELLS.get(b.name) or {state: i for i, state in enumerate(b.frames)}
         count = max(cells.values()) + 1
         for state, number in b.frames.items():
-            ident = f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"
+            ident = idle_part(b) if state == "idle" else f"plate.{b.name}_{state}"
             image = resample(pic_cell(sheet, count, cells[state], b.units), *b.master)
             shift = PIC_SHIFT.get((b.name, state)) or PIC_SHIFT.get(b.name)
             if shift:
@@ -1358,9 +1521,12 @@ def pic_parts(sheets: Path, frames: Path, buttons: list[Small]) -> tuple[dict[st
                 image = bevel_fit(image, original)
             if b.name in PIC_PATCH:
                 image = patch_tone(image, original, PIC_PATCH[b.name])
+            if b.name in PIC_CURVE:
+                image = tone_curve(image, PIC_CURVE[b.name])
             parts[ident] = image
             sources[ident] = path
-        parts[f"glyph.{b.name}"] = Image.blank(*b.master)
+        if b not in ICONS:
+            parts[f"glyph.{b.name}"] = Image.blank(*b.master)
     return parts, sources
 
 
@@ -1586,7 +1752,7 @@ def owner_of(ident: str) -> Small:
     """The button a part id (`plate.<name>`, `plate.<name>_hover`, `plate.<name>_pressed`, `glyph.<name>`) belongs to."""
     name = ident.split(".", 1)[1]
     for suffix in ("_hover", "_pressed"):
-        if name.endswith(suffix) and any(b.name == name[:-len(suffix)] for b in (*SMALL, *GENERATED, *LAMPS, *PICS)):
+        if name.endswith(suffix) and any(b.name == name[:-len(suffix)] for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS)):
             name = name[:-len(suffix)]
     return button_named(name)
 
@@ -1599,11 +1765,15 @@ RULES = {
     "paper": "Codex and rules (owner 2026-11-26, ARC-UI-3272): Codex stone, on it the Codex torn parchment (cut from magenta, toned by rule) and the Codex symbol; hover = the lit symbol, solid as in the original; pressed = the hover look one original cell lower inside a black line, its top row dimmed as the original's; the visible stone has the original's mean colour",
     "ink": "Codex and rules (owner 2026-11-26, ARC-UI-3272): the arrow's ink drawn on white, the alpha taken from it, put in the place of the original's ink; each state in the colour of the original's ink cells",
     "wedge": "by rule (owner 2026-11-26, ARC-UI-3272): the olive Codex plate of #3323 without its symbol, cut to the button's shape (pressed in by the original's own darkening), and a straight-edged triangle of the original's red cells",
-    "dome": "by rule (owner 2026-11-25): the accepted round face of #3202 + the brass ring of the sockets (#2481) + the symbol by rule E from the original's own frames, states as in #3202",
+    "dome": "by rule (owner 2026-11-25): the accepted round face of #3202 + the brass ring of the sockets (#2481) as true circles in units (ARC-UI-5666) + the symbol by rule E from the original's own frames; the pressed part is the dark dome and the lit symbol, never the ring",
     "lamp": "Codex and rules (ARC-UI-3305): the unlit lens plate is one Codex item cut to the original's 14 x 14 lattice, in the original's cell colours and octagon; the lit lens is the unlit one times the original's gain by the distance from the middle",
     "pic": "Codex redraw (owner 2026-12-22, ARC-UI-3306): the original as the image to edit and the old HD pack's frame as a hint, the picture of each look cut from its sheet and reduced to the master size; a cut-out art has the alpha of the original's own cell mask, smoothed",
     "codex": "generated (owner 2026-11-25): a sheet of cells from Codex, original and neighbouring pack frames as input, cut and reduced to the master size",
 }
+
+
+ICON_RULE = ("Codex redraw (ARC-UI-5389): the original as the image to edit and the accepted icons 792 and 796 as the sample of the hand and tone, reduced to the master size, moved to the original's place, "
+             "fitted in tone to the original and then by a curve per channel to the parchment and paint of the accepted icons; opaque")
 
 
 def sheet_record(sheet: Path) -> dict:
@@ -1624,7 +1794,7 @@ def record_of(ident: str, b: Small, source: Path | None, image_path: Path, args:
         "id": ident,
         "tool": "small_kit.py",
         "tool_version": TOOL_VERSION,
-        "rule": "an empty glyph layer at the plate's size: the symbol is in the plate" if empty else RULES[b.family],
+        "rule": "an empty glyph layer at the plate's size: the symbol is in the plate" if empty else ICON_RULE if b in ICONS else RULES[b.family],
         "source_art": b.art,
         "source": None,
         "sha256": button_kit.sha256_file(image_path),
@@ -1654,13 +1824,13 @@ def cmd_plan(args: argparse.Namespace) -> int:
     manifest = {r["id"]: r for r in json.loads(MANIFEST.read_text(encoding="utf-8"))["parts"]}
     rows = pack_index(args.pack) if args.pack.joinpath("index.tsv").is_file() or any(b.family in ("rect", "pack") for b in (*SMALL, *PACKED)) else {}
     bad = 0
-    for b in (*SMALL, *GENERATED, *LAMPS, *PICS):
-        row = manifest.get(f"plate.{b.name}")
+    for b in (*SMALL, *GENERATED, *LAMPS, *PICS, *ICONS):
+        row = manifest.get(idle_part(b))
         have = [state for state, number in b.frames.items() if (b.name, number) in rows]
         ok = row is not None and row["size"] == list(b.master) and (len(have) == len(b.frames) if b.family in ("rect", "pack") else True)
         bad += 0 if ok else 1
-        print(f"plate.{b.name:24s} art {b.art}  {b.family:6s} {b.units[0]:>2} x {b.units[1]:<2} -> {b.master[0]} x {b.master[1]}  states {','.join(b.frames):22s} {'ok' if ok else 'CHECK'}")
-    print(f"SMALL KIT plan {'PASS' if not bad else 'FAIL'} ({len(SMALL)} pack, rule and cut-out buttons, {len(GENERATED)} sheet buttons, {len(LAMPS)} lamps, {len(PICS)} Codex pictures)")
+        print(f"{idle_part(b):30s} art {b.art}  {b.family:6s} {b.units[0]:>2} x {b.units[1]:<2} -> {b.master[0]} x {b.master[1]}  states {','.join(b.frames):22s} {'ok' if ok else 'CHECK'}")
+    print(f"SMALL KIT plan {'PASS' if not bad else 'FAIL'} ({len(SMALL)} pack, rule and cut-out buttons, {len(GENERATED)} sheet buttons, {len(LAMPS)} lamps, {len(PICS) + len(ICONS)} Codex pictures)")
     return 0 if not bad else 1
 
 
@@ -1701,7 +1871,7 @@ def upscaled(frame: Image, size: tuple[int, int]) -> Image:
 def face(parts: dict[str, Image], b: Small, state: str) -> Image:
     """The button as the runtime shows it: the plate, the glyph over it, over both the overlay of the state (a full frame of a pack or sheet part replaces the idle plate)."""
     out = Image.blank(*b.master)
-    over(out, parts[f"plate.{b.name}"], 0, 0)
+    over(out, parts[idle_part(b)], 0, 0)
     if f"glyph.{b.name}" in parts:                       # a lamp has no glyph layer
         over(out, parts[f"glyph.{b.name}"], 0, 0)
     if state != "idle":

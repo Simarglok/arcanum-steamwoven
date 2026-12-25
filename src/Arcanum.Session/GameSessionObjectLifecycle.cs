@@ -258,6 +258,8 @@ public sealed partial class GameSessionOwner
     /// <summary>The deletion of an item: out of its wear slot and the PC's lists, hidden from every seed, its record dropped.</summary>
     private void RemoveItemRecords(string entity, bool keepScript = false)
     {
+        // ARC-COMBAT-5707: the NPC that holds it is marked while the item still has its units and weight.
+        MarkNpcHolderOf(entity);
         if (_equipment.SlotOf(entity) is { } slot) _equipment.Worn.Remove(slot);
         _inventory.Hero.Remove(entity);
         _inventory.Hero.ForgetLastDrop(entity);

@@ -17,7 +17,7 @@ public sealed class CreatedCritterRound5586Tests
     private const int Map = 1, Prototype = 28359, FlagsSlot = 18, Off = 0x2;
 
     /// <summary>One map with the hero, the map NPC A beside it, the AI host and the critters the session created.</summary>
-    private sealed class World : IDisposable
+    internal sealed class World : IDisposable
     {
         private readonly AreaAiHostRebindTests.Fixture _f;
         private readonly AreaCreatedCritters _created;
@@ -33,6 +33,7 @@ public sealed class CreatedCritterRound5586Tests
             Host = _f.Build(_f.Scene(0, steps, [AreaAiHostRebindTests.NpcA(_f)]));
             _grid = new(steps, SimulationTime.At(0), StepDuration.Of(1), chart: Host.Scene.Chart, start: AreaAiHostRebindTests.HeroCell);
             Sync();
+            Observe();
         }
 
         public AreaAiHost Host { get; }
@@ -61,7 +62,18 @@ public sealed class CreatedCritterRound5586Tests
             Host.Movers.Settle(1000);
         }
 
-        public IReadOnlyList<AreaScanCritter> Scan() => AreaRoundScan.Critters(_grid, _f.Contents, Removed, Group, Host, _entries);
+        /// <summary>The record of sector entries as the host brings it up to now (ARC-MAGIC-5646).</summary>
+        public AreaSectorEntries Observe(int map = Map)
+        {
+            _entries.Sync(Session, map, Hero, AreaRoundScan.Companions(_grid, Group).Select(c => (c.Entity, c.World)), Host);
+            return _entries;
+        }
+        /// <summary>Where the record sees the hero (the scan's grid stays on its start cell).</summary>
+        public CellCoord Hero { get; set; } = AreaAiHostRebindTests.HeroCell;
+        public AreaObjectRecord MapRow => _f.RowA;
+        public AreaObjectRecord? Row(string entity) => _created.Row(new(Map), entity);
+        public IReadOnlyList<AreaScanCritter> Scan() => ScanWith(Observe());
+        public IReadOnlyList<AreaScanCritter> ScanWith(AreaSectorEntries entries) => AreaRoundScan.Critters(_grid, _f.Contents, Removed, Group, Host, entries);
         public string[] Scanned => [.. Scan().Select(c => c.Combatant.Entity ?? "hero")];
         public SessionCombatantFacts? Facts(string entity) => AreaRoundScan.Facts(Session, _f.Combat, _f.Contents, Removed.Contains, entity);
         public AreaCombatWorld Combat => new(Map, Scan, Facts);
@@ -83,6 +95,8 @@ public sealed class CreatedCritterRound5586Tests
         public World Reload() => new(fixture: _f.Reload());
         public void Dispose() => _f.Dispose();
     }
+
+    private static void Same(string[] expected, string[] actual) => Assert.AreEqual(string.Join(", ", expected), string.Join(", ", actual));
 
     private static AreaObjectRecord Flagged(AreaObjectRecord row, long flags) =>
         row with { EffectiveFields = [.. row.EffectiveFields.Select(f => f.Slot == FlagsSlot ? f with { Number = flags } : f)] };
@@ -107,9 +121,9 @@ public sealed class CreatedCritterRound5586Tests
         var first = world.Make(World.Near(3));
         var second = world.Make(World.Near(-3));
         world.Begin();
-        CollectionAssert.AreEqual(new[] { second, first, world.MapNpc, "hero" }, world.InRound);
-        CollectionAssert.AreEqual(new[] { second, first, world.MapNpc, "hero" }, world.PlayRound());
-        CollectionAssert.AreEqual(new[] { second, first, world.MapNpc, "hero" }, world.InRound, "the next round's scan adds nobody twice");
+        Same(new[] { second, first, world.MapNpc, "hero" }, world.InRound);
+        Same(new[] { second, first, world.MapNpc, "hero" }, world.PlayRound());
+        Same(new[] { second, first, world.MapNpc, "hero" }, world.InRound);
     }
 
     [TestMethod]
@@ -159,7 +173,7 @@ public sealed class CreatedCritterRound5586Tests
         CollectionAssert.IsSubsetOf(new[] { dead, world.MapNpc }, world.Scanned);
         world.Begin();
         Assert.AreEqual(SessionCombatant.Critter(living), world.Round.Actor, "the dead at the head is skipped");
-        CollectionAssert.AreEqual(new[] { living, "hero" }, world.PlayRound());
+        Same(new[] { living, "hero" }, world.PlayRound());
     }
 
     [TestMethod]
@@ -171,13 +185,13 @@ public sealed class CreatedCritterRound5586Tests
         var ends = world.Make(World.Near(3));
         var first = world.Make(World.Near(4));
         world.Begin();
-        CollectionAssert.AreEqual(new[] { first, ends, world.MapNpc, "hero" }, world.InRound);
+        Same(new[] { first, ends, world.MapNpc, "hero" }, world.InRound);
         Assert.IsNotNull(world.Facts(ends));
         world.Destroy(ends);
         if (synced) world.Sync();
         Assert.IsNull(world.Facts(ends));
         CollectionAssert.DoesNotContain(world.Scanned, ends);
-        CollectionAssert.AreEqual(new[] { first, world.MapNpc, "hero" }, world.PlayRound());
+        Same(new[] { first, world.MapNpc, "hero" }, world.PlayRound());
     }
 
     [TestMethod]
@@ -203,8 +217,8 @@ public sealed class CreatedCritterRound5586Tests
         Assert.AreEqual(SessionCombatant.Critter(first), world.Round.Actor);
         using var loaded = world.Reload();
         Assert.AreEqual(SessionCombatant.Critter(first), loaded.Round.Actor);
-        CollectionAssert.AreEqual(new[] { first, loaded.MapNpc, "hero" }, loaded.PlayRound());
-        CollectionAssert.AreEqual(new[] { second, first, loaded.MapNpc, "hero" }, loaded.InRound);
+        Same(new[] { first, loaded.MapNpc, "hero" }, loaded.PlayRound());
+        Same(new[] { second, first, loaded.MapNpc, "hero" }, loaded.InRound);
     }
 
     [TestMethod]

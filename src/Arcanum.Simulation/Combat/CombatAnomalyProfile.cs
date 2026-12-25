@@ -264,6 +264,12 @@ public sealed record CombatAnomalyProfile
     /// </summary>
     public bool RoundRebuiltOnLoad { get; init; }
 
+    /// <summary>
+    /// ARC-COMBAT-5606, ledger RT13 (0x432990): an attack ART whose action frame lies past its last frame never hits: the step ends the swing on the last frame before it can mark the hit, and nothing hits later, so the attacker (hero or
+    /// NPC) pays its action points and does no damage. The one installed ART is the elf man's in chain mail with an axe (7 frames, action frame 7). Steamwoven hits on the last frame. A gameplay bug (owner rule 2026-10-28; coordinator 2026-12-25).
+    /// </summary>
+    public bool ActionFramePastLastNeverHits { get; init; }
+
     /// <summary>The original with every recorded D2 fix; the default setting.</summary>
     public static readonly CombatAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -310,6 +316,7 @@ public sealed record CombatAnomalyProfile
         NpcBoomerangEndsDialog = true,
         FlightRestartMovesDestination = true,
         TurningTickKeepsStepping = true,
+        ActionFramePastLastNeverHits = true,
     };
 
     /// <summary>Both settings, default first.</summary>

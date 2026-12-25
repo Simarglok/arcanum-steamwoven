@@ -1,6 +1,7 @@
 using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Sound;
 using Arcanum.World;
@@ -83,7 +84,7 @@ public static class HeroBodyArt
                 if (action == ActorDiagnosticAction.LowAttack && ((selector >> 6) & 31) != WeaponArtRules.LowAttackAnimation) continue;
                 // ARC-RENDER-2539: a stealth walk the repair turned into the walk (MA1 pair 3 to 1) is the walk's ART, already read.
                 if (action == ActorDiagnosticAction.Sneak && ((selector >> 6) & 31) != HeroBody.SneakAnimation) continue;
-                // ARC-COMBAT-1741: a stun the repair turned into the stand (MA1 pair 23 -> 0) is not a stunned ART: the stun then ends at once, as an unreadable header ends it (GT26).
+                // ARC-COMBAT-1741: a stun the repair turned into the stand (MA1 pair 23 -> 0) is the stand's ART, already read (ActorDiagnosticProfile.StunArt, ARC-COMBAT-5605).
                 if (action == ActorDiagnosticAction.Stunned && ((selector >> 6) & 31) != HeroBody.StunnedAnimation) continue;
                 if (entries.Length != 1)
                 {
@@ -96,7 +97,7 @@ public static class HeroBodyArt
                 catch (ArtException) when (optional) { continue; }
                 var h = metadata.Header;
                 if (h.PhysicalGroupCount != 8 || h.FramesPerGroup <= 0 || h.FramesPerSecond <= 0 || h.PalettePresenceWords.Count <= palette
-                    || h.PalettePresenceWords[palette] == 0 || (Attacks(action) && (h.ActionFrame < 0 || h.ActionFrame >= h.FramesPerGroup)))
+                    || h.PalettePresenceWords[palette] == 0 || (Attacks(action) && !ActionFrameReads(action, h)))
                 {
                     if (optional) continue;
                     throw Failure(TerrainViewerErrorCode.ActorMetadata, TerrainViewerFailureStage.ActorMetadata);
@@ -210,7 +211,7 @@ public static class HeroBodyArt
                 (ActorDiagnosticAction.Idle, 0, false), (ActorDiagnosticAction.Walk, 1, false), (ActorDiagnosticAction.Run, 6, false),
                 (ActorDiagnosticAction.Vault, 13, false), (ActorDiagnosticAction.Attack, WeaponArtRules.AttackAnimation, false),
                 (ActorDiagnosticAction.FallDown, 7, true), (ActorDiagnosticAction.GetUp, 8, true), (ActorDiagnosticAction.LowAttack, WeaponArtRules.LowAttackAnimation, true),
-                // ARC-COMBAT-1865: the stunned ART (23, unarmed, N1) and the bloody dying ARTs (17 decapitation, 18 blown-out chunk, 19 severed leg), each optional: a species without one stuns at once / falls plain.
+                // ARC-COMBAT-1865: the stunned ART (23, unarmed, N1) and the bloody dying ARTs (17 decapitation, 18 blown-out chunk, 19 severed leg), each optional: a species without one plays its stand / falls plain.
                 (ActorDiagnosticAction.Stunned, (int)HeroBody.StunnedAnimation, true), (ActorDiagnosticAction.Decapitation, 17, true),
                 (ActorDiagnosticAction.BlownOutChunk, 18, true), (ActorDiagnosticAction.SeveredLeg, 19, true),
                 // ARC-RENDER-2564: the stealth walk ART (animation 3, the body's weapon part), optional: a species without one draws the walk at the stealth rate (MA1 pair 3 to 1, as the human body without it).
@@ -244,7 +245,7 @@ public static class HeroBodyArt
                     // PR5: the palette the art id asks for, else palette 0 (the original's lookup reads palette 0's table when the requested one is absent).
                     var palette = Holds(h, body.Palette) ? body.Palette : Holds(h, 0) ? 0 : -1;
                     if (h.PhysicalGroupCount != 8 || h.FramesPerGroup <= 0 || h.FramesPerSecond <= 0 || palette < 0
-                        || (Attacks(action) && real && (h.ActionFrame < 0 || h.ActionFrame >= h.FramesPerGroup))) continue;
+                        || (Attacks(action) && real && !ActionFrameReads(action, h))) continue;
                     var descriptor = new ActorDiagnosticResource(action, real ? selector : own | 0xFu, entries[0].Ordinal, palette, 8, h.FramesPerGroup, h.FramesPerSecond)
                     {
                         Stride = action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? GaitStride.Of(metadata) : null,
@@ -272,6 +273,10 @@ public static class HeroBodyArt
 
     private static bool Attacks(ActorDiagnosticAction action) =>
         action is ActorDiagnosticAction.Attack or ActorDiagnosticAction.LowAttack or ActorDiagnosticAction.Throw;
+
+    // ARC-COMBAT-5606 (RT13): an attack's action frame past the last frame is read as it is (the swing's clip decides by the rule mode); a throw's is still refused (no installed ART has one).
+    private static bool ActionFrameReads(ActorDiagnosticAction action, ArtHeader h) =>
+        h.ActionFrame >= 0 && h.ActionFrame <= RealTimeCombatRules.MaxFrames && (action != ActorDiagnosticAction.Throw || h.ActionFrame < h.FramesPerGroup);
 
     private static DatEntry[] Named(DatArchive resource, string path) =>
         resource.Entries.Where(entry => string.Equals(Name(entry), path, StringComparison.OrdinalIgnoreCase)).ToArray();

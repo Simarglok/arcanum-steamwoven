@@ -75,6 +75,19 @@ public sealed record AttackClip
         Frames = frames; ActionFrame = actionFrame; PauseMs = pauseMs; Weapon = weapon;
     }
 
+    /// <summary>
+    /// The clip of an attack ART under the rule mode (ARC-COMBAT-5606, ledger RT13): an action frame past the last frame is never shown,
+    /// so the original's swing plays to its end without a hit (<see cref="CombatAnomalyProfile.ActionFramePastLastNeverHits"/>); Steamwoven takes the last frame.
+    /// </summary>
+    public static AttackClip Of(int frames, int actionFrame, int pauseMs, AttackArtWeapon weapon, CombatAnomalyProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return new(frames, profile.ActionFramePastLastNeverHits || actionFrame < frames ? actionFrame : Math.Max(frames - 1, 0), pauseMs, weapon);
+    }
+
+    /// <summary>True when the action frame lies past the last frame (0..<see cref="Frames"/> − 1): the swing never hits.</summary>
+    public bool NeverHits => ActionFrame >= Frames;
+
     public int Frames { get; }
     public int ActionFrame { get; }
     public int PauseMs { get; }

@@ -13,7 +13,7 @@ public sealed class AreaKitRoundPartsTests
     {
         // The sixteen colleges, the four skill group buttons, the eight discipline buttons and the twelve small ringed buttons (ARC-UI-3347): nothing else, nothing twice (the lens rings are not round parts of the pages).
         var arts = AreaKitRoundParts.ArtNumbers;
-        Assert.AreEqual(16 + 4 + 8 + 12 + 4 + 2, arts.Count);   // + Travel 813, compass 139, weapon 563, Take all 808 (ARC-UI-5204) and the menu strips' Next 321, Back 323 (ARC-UI-5203)
+        Assert.AreEqual(16 + 4 + 8 + 12 + 4 + 2 + 2, arts.Count);   // + Travel 813, compass 139, weapon 563, Take all 808 (ARC-UI-5204) and the menu strips' Next 321, Back 323 (ARC-UI-5203), the skills page's 624, 625 (ARC-UI-5666)
         foreach (var ring in new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824 }) Assert.IsNotNull(AreaKitRoundParts.Of(ring), $"ringed button {ring}");
         // The character sheet's plus and minus stand in the sheet's sockets, not as round parts.
         foreach (var socket in new[] { 23, 24, 770, 771 }) Assert.IsNull(AreaKitRoundParts.Of(socket), $"sheet button {socket}");
@@ -156,7 +156,7 @@ public sealed class AreaKitRoundPartsTests
         foreach (var art in AreaKitRoundParts.ArtNumbers)
         {
             Assert.AreEqual(art is 145 or 146 or 147 or 148 or 757 or 758, AreaKitRoundParts.IsSocketDome(art), $"art {art}");
-            if (!AreaKitRoundParts.IsSocketDome(art) && !AreaKitRoundParts.IsPageSocket(art)) Assert.AreEqual((0f, 0f), AreaKitRoundParts.SocketShift(art, 42, 281), $"art {art}");
+            if (!AreaKitRoundParts.IsSocketDome(art) && !AreaKitRoundParts.IsPageSocket(art) && art is not (AreaCharacterSheetPagesLayout.SkillPlusArt or AreaCharacterSheetPagesLayout.SkillMinusArt)) Assert.AreEqual((0f, 0f), AreaKitRoundParts.SocketShift(art, 42, 281), $"art {art}");
         }
         // ARC-UI-3182: a page's round button stands in its page master's socket (the skill group 302 at its tab (21, 17)), whatever the part table's dome centre says.
         AssertCentre(302, 21, 17, (38.12f, 34.45f));   // ARC-UI-4574: the socket of the skills page as #3182 left it
@@ -172,6 +172,31 @@ public sealed class AreaKitRoundPartsTests
             var (dx, dy) = AreaKitRoundParts.SocketShift(art, x, y);
             Assert.AreEqual(socket.X, x + dx + part.Cx, .005f, $"art {art} at {x},{y}: across");
             Assert.AreEqual(socket.Y, y + dy + part.Cy, .005f, $"art {art} at {x},{y}: down");
+        }
+    }
+
+    [TestMethod]
+    public void The_skills_signs_stand_in_the_pages_sockets()
+    {
+        // ARC-UI-5666: every row's − and + is centred on the socket of the kit's page; the art's place (and the hit area) is the original's.
+        for (var row = 0; row < AreaCharacterSheetPagesLayout.GroupRows; row++)
+            foreach (var plus in new[] { false, true })
+            {
+                var art = plus ? AreaCharacterSheetPagesLayout.SkillPlusArt : AreaCharacterSheetPagesLayout.SkillMinusArt;
+                var (x, y) = plus ? AreaCharacterSheetPagesLayout.SkillPlus(row) : AreaCharacterSheetPagesLayout.SkillMinus(row);
+                var part = AreaKitRoundParts.Of(art)!.Value;
+                var (dx, dy) = AreaKitRoundParts.SocketShift(art, x, y);
+                var socket = AreaSheetPlainDomes.Socket(row, plus);
+                Assert.AreEqual(socket.X, x + dx + part.Cx, 0.001f, $"{art} row {row}");
+                Assert.AreEqual(socket.Y, y + dy + part.Cy, 0.001f, $"{art} row {row}");
+                Assert.IsTrue(MathF.Abs(dx) < 1f && MathF.Abs(dy) < 1f, "the socket is where the art's dome is, to a unit");
+            }
+        foreach (var art in new[] { AreaCharacterSheetPagesLayout.SkillPlusArt, AreaCharacterSheetPagesLayout.SkillMinusArt })
+        {
+            var part = AreaKitRoundParts.Of(art)!.Value;
+            Assert.AreEqual((29, 30, 14.5f, 14.5f), (part.Width, part.Height, part.Cx, part.Cy));
+            Assert.AreEqual(14.2f, part.CutRadius, 1e-4f, "small_kit.DOME_OUTER");
+            Assert.IsTrue(part.Uncut && part.Shadowless, "the plate's own alpha is its edge; its shadow is #3324's");
         }
     }
 

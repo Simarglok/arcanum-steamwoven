@@ -345,6 +345,8 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         _map = new FlagCastMap(_dataMap, _owner);
         // ARC-DEV-301: the session tells the host of the shown map when a critter's life step ends its runs (death, loss of consciousness).
         _owner.CritterRunEnd = QueueRunEnd;
+        // ARC-AI-5608: and asks it who mind-controls an NPC (the reaction facts of the talk, the barter, the loyalty step and the AI).
+        _owner.MindControllerLookup = AiMindController;
         // ARC-DEV-289 (MIG14 S8): the session's missiles carry the run each releases (SessionMissileFlight.Run): a host built while they fly (after a load, or a host rebuilt for
         // the map) knows their release and missile marks as the one that launched them did, so the casting goal's end frees nothing and the arrival begins the run.
         foreach (var missile in _owner.QueryMissiles())
