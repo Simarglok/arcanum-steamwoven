@@ -2,6 +2,7 @@
 
     python3 -B tools/steamwoven_ui/menu_backdrop.py inputs --out DIR [--local-root DIR]
     python3 -B tools/steamwoven_ui/menu_backdrop.py build [--out DIR] [--shown DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/menu_backdrop.py buttons --out DIR [--local-root DIR]
     python3 -B tools/steamwoven_ui/menu_backdrop.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Everything is written only into an ignored `local/` folder.
@@ -75,7 +76,8 @@ RINGS = (Ring(DELETE, 745, 131.61, 372.10, 18.47),
          Ring(BAR, 765, 52.42, 351.21, 11.50), Ring(BAR, 765, 266.44, 351.22, 11.50))
 # the ring parts made here: the ring they are taken from, the reach of the brass and of the shadow beyond the inner edge (units)
 RING_PARTS = {DELETE: (RINGS[0], 2.4, 8.0), PORTRAIT: (RINGS[3], 1.9, 5.0), CHOICE: (RINGS[7], 2.1, 9.0), BAR: (RINGS[9], 1.7, 2.5)}
-FACES = ("big_grn_l", "big_grn_r", "cncl_big")     # the buttons in these sockets: `plate.<name>`, remade without the piece of ring painted into arts 283, 284 and 32
+TOUCH = {DELETE: 2.0}                             # units: see `ring_part` (ARC-UI-5932)
+FACES = ("big_grn_l", "big_grn_r", "cncl_big", "done_big", "cler_big")     # the buttons in these sockets and in those of the bottom strip's panes (arts 298 and 200, ARC-UI-5932): `plate.<name>`, remade without the piece of ring painted into arts 283, 284, 32, 33 and 201
 # The signs, units of the button's frame, read from the original's pixels: the outline, the lit sign's glow (middle and reach) and brighter red, and how far the sign sinks when pressed.
 ARROW = ((8.0, 15.5), (15.0, 8.5), (15.0, 12.0), (22.0, 12.0), (22.0, 19.0), (15.0, 19.0), (15.0, 22.5))
 BAR_LONG, BAR_WIDE = 5.75, 1.9                   # half the length and half the width of a bar of the cross along each axis
@@ -83,11 +85,33 @@ CROSS = tuple((17.5 + x, 17.5 + y) for x, y in (
     (-BAR_LONG + BAR_WIDE, -BAR_LONG - BAR_WIDE), (0, -2 * BAR_WIDE), (BAR_LONG - BAR_WIDE, -BAR_LONG - BAR_WIDE), (BAR_LONG + BAR_WIDE, -BAR_LONG + BAR_WIDE), (2 * BAR_WIDE, 0),
     (BAR_LONG + BAR_WIDE, BAR_LONG - BAR_WIDE), (BAR_LONG - BAR_WIDE, BAR_LONG + BAR_WIDE), (0, 2 * BAR_WIDE), (-BAR_LONG + BAR_WIDE, BAR_LONG + BAR_WIDE),
     (-BAR_LONG - BAR_WIDE, BAR_LONG - BAR_WIDE), (-2 * BAR_WIDE, 0), (-BAR_LONG - BAR_WIDE, -BAR_LONG + BAR_WIDE)))
-SIGNS = {"big_grn_l": ((ARROW, (15.5, 15.5, 4.6), (255, 0, 0)), 0.0), "big_grn_r": ((tuple((31.0 - x, y) for x, y in ARROW), (15.5, 15.5, 4.6), (255, 59, 59)), 0.0), "cncl_big": ((CROSS, (17.5, 17.5, 5.2), (255, 0, 0)), 1.0)}
 SIGN_EDGE, SIGN_MESH, SIGN_FINE = (0.35, 0.65), 0.75, 8     # units: how far the dark and the light edge reach, the mesh's step; the drawing's own scale
-SIGN_REDS = (((118, 0, 24), (154, 0, 31)), (152, 0, 20))     # at rest two reds with the mean of the original's two; lit the darker one, the brighter is in `SIGNS`
-SIGN_GLOW = ((190, 70, 84), (255, 160, 160))
-SIGN_DARK, SIGN_LIGHT = {False: (5, 3, 0), True: (58, 0, 0)}, {False: (108, 104, 72), True: (160, 92, 73)}
+
+
+@dataclass(frozen=True)
+class Inks:
+    """A sign's colours, read from the original's pixels: two at rest (of the mean of the original's two), the lit sign's darker one (the brighter is in `SIGNS`), its glow in the middle, and the dark and the light edge at rest and lit."""
+    rest: tuple
+    lit: tuple
+    glow: tuple
+    dark: tuple
+    light: tuple
+
+
+RED = Inks(((118, 0, 24), (154, 0, 31)), (152, 0, 20), ((190, 70, 84), (255, 160, 160)), ((5, 3, 0), (58, 0, 0)), ((108, 104, 72), (160, 92, 73)))
+GREEN = Inks(((10, 61, 11), (17, 84, 17)), (20, 74, 18), ((96, 134, 80), (166, 222, 142)), ((5, 5, 0), (12, 34, 6)), ((92, 98, 62), (56, 92, 40)))
+YELLOW = Inks(((78, 75, 0), (94, 90, 0)), (78, 75, 0), ((86, 82, 0), (156, 150, 0)), ((5, 5, 0), (14, 13, 0)), ((75, 77, 44), (75, 80, 36)))
+
+
+def arc(x: float, y: float, radius: float, start: float, end: float) -> tuple:
+    """The points of an arc, degrees, y down."""
+    return tuple((x + radius * np.cos(t), y + radius * np.sin(t)) for t in np.radians(np.linspace(start, end, max(3, int(abs(end - start) / 5)))))
+
+
+BUTTON = arc(16.5, 17.5, 6.7, 0, 355)                                       # Done: a round lamp; lit it is half a unit wider
+BENT = ((8.0, 13.0), (11.4, 16.1), *arc(18.6, 18.1, 7.3, 197, 370), (24.6, 22.8), (22.0, 27.0), (19.0, 23.4), (20.8, 21.3), *arc(18.7, 18.1, 3.2, 368, 218), (13.9, 18.5), (17.3, 22.0), (8.0, 22.0))     # Clear: the arrow turned back
+SIGNS = {"big_grn_l": ((ARROW, (15.5, 15.5, 4.6), (255, 0, 0)), 0.0), "big_grn_r": ((tuple((31.0 - x, y) for x, y in ARROW), (15.5, 15.5, 4.6), (255, 59, 59)), 0.0), "cncl_big": ((CROSS, (17.5, 17.5, 5.2), (255, 0, 0)), 1.0),
+         "done_big": ((BUTTON, (16.5, 17.5, 7.2), (46, 112, 15), GREEN, 0.5), 1.0), "cler_big": ((BENT, (17.0, 17.5, 9.0), (130, 125, 0), YELLOW), 1.0)}
 FACE_LIGHT, FACE_SOFT, FACE_WELL = 4.0, 0.12, 0.6   # degrees round the dome; units along the radius; units: the black rim of the face
 RING_LIGHT = 7.0                                 # degrees: the ring's light is smoothed this much round it
 BARS = (30, 226, 292, 384)                       # x0, y0, x1, y1: the three lower bars; art 766 has them without the domes and rings of art 765
@@ -502,8 +526,9 @@ def strips(local_root: Path) -> np.ndarray:
     return out
 
 
-def ring_part(ring: Ring, width: float, reach: float, whole: np.ndarray, clean: np.ndarray | None, picture: np.ndarray) -> np.ndarray:
-    """The ring alone, RGBA at the master's scale, its middle in the middle of the canvas: the enlarged original's ring turned about its middle, so it is round, and the shadow it casts as black (none without `clean`, the ground)."""
+def ring_part(ring: Ring, width: float, reach: float, whole: np.ndarray, clean: np.ndarray | None, picture: np.ndarray, touch: float = 0.0) -> np.ndarray:
+    """The ring alone, RGBA at the master's scale, its middle in the middle of the canvas: the enlarged original's ring turned about its middle, so it is round, and the shadow it casts as black (none without `clean`, the ground).
+    `touch`: units beyond the brass in which the shadow is as deep as it gets there: the brass's own pixel steps hide its beginning in the original, which left a light slit between ring and shadow."""
     side = int(np.ceil(2 * (ring.radius + reach) * K / 6)) * 6
     far = distance((side, side), side / 2 / K, side / 2 / K, K)
     yy, xx = np.mgrid[0:side, 0:side]
@@ -522,6 +547,10 @@ def ring_part(ring: Ring, width: float, reach: float, whole: np.ndarray, clean: 
     ground = np.maximum(unrolled(whole if clean is None else clean, 1.0) @ LUMA, 1.0)
     dark = np.clip(1 - (unrolled(whole, 1.0) @ LUMA) / ground, 0, 1)[..., None]
     dark[steps < ring.radius + width] = dark[np.searchsorted(steps, ring.radius + width)]
+    if touch:
+        near = (steps >= ring.radius + width) & (steps <= ring.radius + width + touch)
+        dark[near] = np.maximum.accumulate(dark[near][::-1], axis=0)[::-1]
+        dark[steps < ring.radius + width] = dark[np.argmax(near)]
     dark *= np.clip((ring.radius + reach - steps) / 1.5, 0, 1)[:, None, None]
     shadow = rolled(dark)[..., 0] * (far > ring.radius)
     alpha = metal + shadow * (1 - metal)
@@ -557,9 +586,12 @@ def dome_face(fam: disc_kit.Family, plate: np.ndarray) -> np.ndarray:
 
 
 def sign(fam: disc_kit.Family, shape: tuple, down: float, lit: bool) -> np.ndarray:
-    """A sign sunk into the dome, RGBA on the plate's canvas, `down` units lower than idle: straight sides, one dark edge toward the light, one light edge away from it, the original's reds in a soft fine mesh."""
+    """A sign sunk into the dome, RGBA on the plate's canvas, `down` units lower than idle: straight sides, one dark edge toward the light, one light edge away from it, the original's colours in a soft fine mesh."""
     (width, height), (units_x, units_y) = fam.master, fam.units
-    points, glow, bright = shape
+    points, glow, bright, *more = shape          # more: its inks (red without), how much wider it is lit, units
+    inks, wider = more[0] if more else RED, more[1] if lit and len(more) > 1 else 0.0
+    if wider:
+        points = tuple((x + (x - glow[0]) / np.hypot(x - glow[0], y - glow[1]) * wider, y + (y - glow[1]) / np.hypot(x - glow[0], y - glow[1]) * wider) for x, y in points)
     def cover(dx: float, dy: float) -> np.ndarray:
         big = Image.new("L", (width * SIGN_FINE, height * SIGN_FINE))
         ImageDraw.Draw(big).polygon([((x + dx) * width / units_x * SIGN_FINE, (y + dy + down) * height / units_y * SIGN_FINE) for x, y in points], fill=255)
@@ -568,13 +600,13 @@ def sign(fam: disc_kit.Family, shape: tuple, down: float, lit: bool) -> np.ndarr
     rows, columns = np.mgrid[:height, :width] + 0.5
     x, y = columns * units_x / width - 0.5, rows * units_y / height - 0.5 - down
     mesh = np.clip(0.5 + 0.8 * np.cos(np.pi * x / SIGN_MESH) * np.cos(np.pi * y / SIGN_MESH), 0, 1)[..., None]
-    low, high = (np.array(colour, float) for colour in ((SIGN_REDS[1], bright) if lit else SIGN_REDS[0]))
+    low, high = (np.array(colour, float) for colour in ((inks.lit, bright) if lit else inks.rest))
     colour = low + (high - low) * mesh
     if lit:                                      # the original's glow in the middle of the lit sign
         near = np.clip(1 - np.hypot(x + 0.5 - glow[0], y + 0.5 - glow[1]) / glow[2], 0, 1)[..., None]
-        colour = colour * (1 - near) + (np.array(SIGN_GLOW[0]) + (np.array(SIGN_GLOW[1]) - SIGN_GLOW[0]) * mesh) * near
+        colour = colour * (1 - near) + (np.array(inks.glow[0]) + (np.array(inks.glow[1]) - inks.glow[0]) * mesh) * near
     out = np.zeros((height, width, 4))
-    for ink, part in ((np.array(SIGN_LIGHT[lit], float), light), (np.array(SIGN_DARK[lit], float), dark), (colour, face)):
+    for ink, part in ((np.array(inks.light[lit], float), light), (np.array(inks.dark[lit], float), dark), (colour, face)):
         alpha = part + out[..., 3] * (1 - part)
         out[..., :3] = (ink * part[..., None] + out[..., :3] * (out[..., 3] * (1 - part))[..., None]) / np.maximum(alpha, 1e-6)[..., None]
         out[..., 3] = alpha
@@ -607,6 +639,19 @@ def button_parts(local_root: Path, name: str) -> dict[str, np.ndarray]:
     shape, sinks = SIGNS[name]
     rest, lit, low = sign(fam, shape, 0, False), sign(fam, shape, 0, True), sign(fam, shape, sinks, True)
     return {f"plate.{name}": idle, f"glyph.{name}": rest, f"plate.{name}_hover": lit, f"plate.{name}_pressed": pressed_part(fam, idle, down, rest, low, sinks)}
+
+
+def ring_of(local_root: Path, name: str, clean: dict[int, np.ndarray]) -> np.ndarray:
+    """A ring part from its art."""
+    ring, width, reach = RING_PARTS[name]
+    whole = with_rings(local_root, ring.art)
+    picture = toned(enlarged(local_root, f"{ring.art}-rings", ZONE), whole)
+    return ring_part(ring, width, reach, whole, clean[ring.art] if name != BAR else None, picture, TOUCH.get(name, 0.0))
+
+
+def build_buttons(local_root: Path, out: Path, names=FACES) -> dict[str, str]:
+    """The parts of the buttons alone, with the hash of each file."""
+    return {ident: save(layer, out / f"{ident}.png") for name in names for ident, layer in button_parts(local_root, name).items()}
 
 
 def laid(ground: np.ndarray, part: np.ndarray, x: float, y: float) -> np.ndarray:
@@ -662,14 +707,10 @@ def build(local_root: Path, out: Path, shown: Path | None) -> dict:
     wood, clean, edge = plank.load(local_root, bare), cleaned(local_root, bare), strips(local_root)
     record: dict = {"schema": "steamwoven-menu-backdrop/1", "outputs": {}, "seams": {}, "likeness": {}}
     rings, detail, made_up = {}, fibres(local_root), unseen(local_root)
-    for name, (ring, width, reach) in RING_PARTS.items():
-        whole = with_rings(local_root, ring.art)
-        picture = toned(enlarged(local_root, f"{ring.art}-rings", ZONE), whole)
-        rings[name] = ring_part(ring, width, reach, whole, clean[ring.art] if name != BAR else None, picture)
+    for name in RING_PARTS:
+        rings[name] = ring_of(local_root, name, clean)
         record["outputs"][name] = save(rings[name], out / f"{name}.png")
-    for name in FACES:
-        for ident, layer in button_parts(local_root, name).items():
-            record["outputs"][ident] = save(layer, out / f"{ident}.png")
+    record["outputs"].update(build_buttons(local_root, out))
     for number, name in MASTERS.items():
         plane = window(number, clean[number], bare, wood, enlarged(local_root, f"{number}", ZONE), detail, made_up)
         if number == 745:
@@ -705,9 +746,9 @@ def self_test() -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("inputs", "build"):
+    for name in ("inputs", "build", "buttons"):
         command = sub.add_parser(name)
-        command.add_argument("--out", type=Path, required=name == "inputs")
+        command.add_argument("--out", type=Path, required=name != "build")
         command.add_argument("--local-root", type=Path)
         if name == "build":
             command.add_argument("--shown", type=Path)
@@ -724,6 +765,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "inputs":
             inputs(root, out)
+            return 0
+        if args.command == "buttons":
+            build_buttons(root, out)
+            save(ring_of(root, DELETE, cleaned(root, plank.bare_plank(root))), out / f"{DELETE}.png")
             return 0
         record = build(root, out, shown)
     except (MenuError, plank.PlankError, fb.FamilyError, ss.SurfaceError) as error:

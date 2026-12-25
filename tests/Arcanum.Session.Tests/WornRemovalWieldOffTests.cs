@@ -248,34 +248,18 @@ public sealed class WornRemovalWieldOffTests
         Assert.AreEqual((SessionBodyDecayOutcome.Removed, 2, 0), (fired.Outcome, fired.Removals.Scripts.Count, fired.Removals.Skipped), "the wrapper forwards the wearer context");
     }
 
-    // The break's own write (ItemBreakStep.Broken) is the durability record this marks; a session test has no other door to it from outside.
-    private static void MarkBroken(GameSessionOwner owner, string item)
-    {
-        var durability = typeof(GameSessionOwner).GetField("_durability", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(owner)!;
-        var records = (SortedDictionary<string, ItemCondition>)durability.GetType().GetProperty("Records", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(durability)!;
-        records[item] = new ItemCondition(15, 0, 0, false) with { Broken = true };
-    }
-
     [TestMethod]
     public void A_broken_body_armour_the_break_took_off_runs_no_25_again()
     {
         using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new(
             [new("smith", SessionHolderKind.Npc, false, true, [], ["plate"])], [new("plate", Both(SessionItemType.Armor, 2809, 1006) with { Invulnerable = true }, null)])).Failure);
-        MarkBroken(owner, "plate");
+        owner.MarkItemBrokenForTests("plate");
         var host = Hosted(owner);
         owner.NpcWearerScripts = _ => throw new AssertFailedException("the broken armour is no longer worn: no 25, no context");
         var result = owner.DestroyMapNpc(owner.Version, Exterior, "smith", new CellCoord(101, 202), scripts: host);
         Assert.AreEqual(GameSessionDisposition.Changed, result.Disposition);
         CollectionAssert.AreEqual(new[] { $"slot plate {SessionScriptPoint.RemoveItem}" }, Slots(host));
-    }
-
-    // The session's own record of what a dressed NPC wears (ARC-WORLD-103), set directly: a session test has no other door to it from outside.
-    private static SortedDictionary<EquipmentSlot, string> Dress(GameSessionOwner owner, string npc)
-    {
-        var inventory = typeof(GameSessionOwner).GetField("_inventory", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(owner)!;
-        var worn = (SortedDictionary<string, SortedDictionary<EquipmentSlot, string>>)inventory.GetType().GetProperty("NpcWorn", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(inventory)!;
-        return worn[npc] = [];
     }
 
     [TestMethod]
@@ -284,11 +268,11 @@ public sealed class WornRemovalWieldOffTests
         using var owner = Owner();
         var host = Hosted(owner);
         // The record says the NPC wears nothing: the map data's helm is in the pack, so no 25 and no context asked; a made-up record that names the sack as worn makes the sack run 25.
-        var record = Dress(owner, "smith");
+        owner.SetNpcWornForTests("smith");
         owner.NpcWearerScripts = _ => throw new AssertFailedException("nothing the NPC wears has a wield-off point");
         var dry = owner.DestroyMapNpcRefusal(Exterior, "smith", new CellCoord(101, 202), host);
         Assert.IsNull(dry);
-        record[EquipmentSlot.Armor] = "sack";
+        owner.SetNpcWornForTests("smith", (EquipmentSlot.Armor, "sack"));
         Wear(owner, host, "smith");
         host.Asked.Clear();
         Assert.AreEqual(GameSessionDisposition.Changed, owner.DestroyMapNpc(owner.Version, Exterior, "smith", new CellCoord(101, 202), scripts: host).Disposition);

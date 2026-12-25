@@ -173,7 +173,7 @@ def reading_desk_part() -> dict:
 
 def menu_ring_parts() -> list[dict]:
     """ARC-UI-2934: the rings of the two-strip menus' sockets, which the original paints into its backgrounds; the backgrounds carry none (owner 2026-12-11)."""
-    rows = (("hardware.delete_ring", ["M05", "M06"], "the ring round the Delete button (art 32), from arts 745 and 32"),
+    rows = (("hardware.delete_ring", ["H05", "H09", "M05", "M06"], "the ring round the Delete button (art 32), from arts 745 and 32; also round Done, Clear and Cancel of the panes 298 and 200 (ARC-UI-5932)"),
             ("hardware.portrait_ring", ["M07", "M08"], "the ring round the two portrait arrows (arts 283, 284), from art 766"),
             ("hardware.bar_ring", ["M08"], "the ring round the six arrows on the bars (arts 757, 758), from art 765"),
             ("hardware.choice_ring", [], "the ring round the two buttons of arts 322 and 333, from art 333"))
@@ -181,6 +181,8 @@ def menu_ring_parts() -> list[dict]:
     for ident, windows, note in rows:
         part = new_part(ident, "hardware", "window", windows, "BD-G", "BD-G", f"{note}; round by construction, its cast shadow with it; {MENU_WAITS}", provenance=f"rule:menu_backdrop:{ident}")
         part["status"] = "generated"
+        if ident == "hardware.delete_ring":       # ARC-UI-5932: in the kit before the panes of the bottom strip are wired
+            part["status"], part["note"] = "master", part["note"].replace(MENU_WAITS, "menu_backdrop.py, ARC-UI-2934")
         parts.append(part)
     return parts
 
@@ -541,17 +543,29 @@ SQUARE_HUD_STATES = {f"state.{b.on_name}": b for b in button_kit.BUTTONS}
 GAUGE_PARTS = frozenset(gauge_kit.coverage())
 POPUP_PARTS = frozenset(popup_kit.coverage())    # ARC-UI-3278 (B-HARDWARE slice 4): the pop-up panel bases and frames
 TOP_STRIP_PARTS = fit.TOP_STRIP_PARTS
+HUD_RING_NOTE = ("the brass ring round the four round buttons of the bottom strip, round by construction, its light and its double groove read from the original's art 184 (hud_ring_build.py, ARC-UI-5881), no Codex; "
+                 "a layer over the strip art; open size")
 CLOCK_SKY_NOTE = "a cut of one Victorian fresco, day | night | day without a visible join, clock_fresco.py (ARC-UI-5921): the owner's day picture B2, the night and both joins one Codex picture, moons on the original's places"
 BOTTOM_STRIP_NOTES = {
     "board.intbotom": "wood, bevels, slot wells and shadows of art 184 by rule (bottom_strip_build.py, ARC-UI-5836), no Codex; strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927",
     "hardware.hud_slot": "the thin brass frame of one hotkey slot (ten of them), by rule from the original (bottom_strip_build.py, ARC-UI-5836); a layer over the strip art (drawn once); open size",
-    "hardware.hud_dial": "the gear / dial housing at the left end of the slot panel; a layer over the strip art (drawn once); the part of ARC-UI-2481 without the piece of the old slot frame in it (bottom_strip_build.py, ARC-UI-5836); open size",
-    "hardware.hud_wires": "the wired gap between the fifth and the sixth slot; a layer over the strip art (drawn once); the part of ARC-UI-2481 without the old slot frames at its sides (bottom_strip_build.py, ARC-UI-5836); open size",
-    "hardware.hud_cylinder": "the glass cylinder housing with clamps beside the message window (left); a layer over the strip art (drawn once); the part of ARC-UI-2481 without the wood round it (bottom_strip_build.py, ARC-UI-5836); open size",
-    "hardware.hud_cylinder_r": "the glass cylinder housing with clamps beside the message window (right); a layer over the strip art (mirror of hud_cylinder); the part of ARC-UI-2481 without the wood round it (bottom_strip_build.py, ARC-UI-5836); open size",
+    "hardware.hud_dial": "the dial at the left end of the slot panel and, in the same clear layer, the ten lamp tubes, their steel caps, the pins and the two screws under the slots, each at the original's own place; strip_details.py, ARC-UI-5889; open size",
+    "hardware.hud_rail": "an empty layer: the lamp units under the slots stand in hardware.hud_dial, since one repeated part on the 6 px grid cannot stand at the original's places nor leave out the pins after units 5 and 10 (strip_details.py, ARC-UI-5889); open size",
+    "hardware.hud_wires": "the four steel rods and the thin red and green wire between the fifth and the sixth slot on the bar's dark wood, by rule from the original (strip_details.py, ARC-UI-5889); open size",
+    "hardware.hud_cylinder": "the bracket with the glass tubes left of the message window; one Codex picture for outline and detail, the original for place, light and colour, the common brass (strip_details.py, ARC-UI-5889); open size",
+    "hardware.hud_cylinder_r": "the bracket right of the message window: its own picture, lit from the upper left, no mirror of the left one (strip_details.py, ARC-UI-5889); open size",
+    "hardware.hud_gem": "the lamp's housing at the right end of the slot panel, its lens place black (the lamp's own art 182 or 183 lies there); one Codex picture relit to the original (strip_details.py, ARC-UI-5889); open size",
+    "plate.hktshoff": "art 182: the unlit round glass of the hot key lamp, by rule from the original (strip_details.py, ARC-UI-5889); no glyph, no hover or pressed look",
+    "plate.hktshon": "art 183: the lit round glass of the hot key lamp, by rule from the original (strip_details.py, ARC-UI-5889); no glyph, no hover or pressed look",
     "hardware.hud_vial": "the health column's housing with its nozzles and its glass; a layer over the strip art (drawn once); one Codex picture relit to the original's light, the glass the original's own (column_kit.py, ARC-UI-5836); open size",
     "hardware.hud_vial_r": "the fatigue column's housing: the same column, not mirrored, with nozzles of its own (one left, two right); a layer over the strip art (drawn once); column_kit.py, ARC-UI-5836; open size",
 }
+for _name, _art in (("combat_button", 470), ("schematics_button", 471), ("skills_button", 472), ("spells_button", 473)):  # ARC-UI-5889: by rule from the original's frames, no Codex
+    BOTTOM_STRIP_NOTES.update({
+        f"plate.{_name}": f"the round dome of art {_art}, no sign and no ring on it, read along its circles from the four buttons' frames (strip_details.py, ARC-UI-5889)",
+        f"glyph.{_name}": f"the sign of art {_art} sunk into the dome: a drawn outline, the idle frame's two colours in its own cells, a dark edge up left and a light one down right (strip_details.py, ARC-UI-5889); a 138 x 138 canvas, so the size is open",
+        f"plate.{_name}_hover": f"overlay of art {_art}'s hover frame: the same sign lit (strip_details.py, ARC-UI-5889); a 138 x 138 canvas, so the size is open",
+        f"plate.{_name}_pressed": f"overlay of art {_art}'s pressed frame: the sign lit, the dome darkened where the original's is (strip_details.py, ARC-UI-5889); a 138 x 138 canvas, so the size is open"})
 TOP_ROUND_NOTES = {
     "plate.lilgrnbut": "the ball of the Fate Points and Sleep buttons: a dome with no rim of its own about the canvas middle, the original's own light enlarged (top_round_build.py, ARC-UI-5869), no Codex",
     "plate.lilgrnbut_pressed": "the ball pressed: the pressed frame's dome and the ring's inner side with the light it takes, a whole disc about the canvas middle (top_round_build.py, ARC-UI-5869); 84 x 84, size open",
@@ -655,7 +669,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident in DISC_PLATES and not DISC_PLATES[ident][1].here:  # ARC-UI-2934: no piece of the socket's ring in the face
             part["provenance"] = f"rule:menu_backdrop:{ident}"
             part["note"] = ("a clean dark dome, no piece of ring painted in: it needs a whole ring under it, here "
-                            + ("hardware.delete_ring; H05 and H09 have none yet, #5932" if ident == "plate.cncl_big" else "hardware.portrait_ring") + " (menu_backdrop.py, ARC-UI-2934)" + (f"; art {DISC_PLATES[ident][1].twin.split('-')[0]} is the same picture" if DISC_PLATES[ident][1].twin else ""))
+                            + ("hardware.delete_ring" if DISC_PLATES[ident][0].key == "crescent-big" else "hardware.portrait_ring") + f" (menu_backdrop.py, {'ARC-UI-5932' if ident in ('plate.done_big', 'plate.cler_big') else 'ARC-UI-2934'})" + (f"; art {DISC_PLATES[ident][1].twin.split('-')[0]} is the same picture" if DISC_PLATES[ident][1].twin else ""))
         if ident in SCHOOL_PLATES:
             part["status"], part["provenance"] = "master", f"rule:school_kit:{ident}"
             part["note"] = ("the pack's own idle frame of the button as it is, cut to the ring's circle by an analytic round alpha (school_kit.py, ARC-UI-3204, owner 2026-11-25); the states are the pack's frames"
@@ -785,6 +799,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if part["id"] in TOP_STRIP_PARTS:
             part["status"], part["provenance"] = "master", f"rule:top_strip_build:{part['id']}"
             part["note"] = TOP_STRIP_NOTE
+        if part["id"] == fit.HUD_RING:
+            part["status"], part["provenance"], part["note"] = "master", f"rule:hud_ring_build:{part['id']}", HUD_RING_NOTE
         if part["id"] in fit.CLOCK_SKY:  # ARC-UI-5921: the clock window's sky, one picture
             part["provenance"], part["note"] = f"rule:clock_fresco:{part['id']}", CLOCK_SKY_NOTE
         if part["id"] in BOTTOM_STRIP_NOTES:  # ARC-UI-5836: the bottom strip's likewise

@@ -282,7 +282,7 @@ class LitSectionTests(unittest.TestCase):
 
     def sections(self) -> list[pngio.Image]:
         manifest = gk.load_manifest()
-        return [gk.lit_section(gk.master_of(f"gauge.xp_pip{n}", manifest), gk.RAIL_LEFT[n - 1] - gk.SECTION_LEFT[n - 1], gk.RAIL_TOP - gk.SECTION_TOP, samples=1) for n in range(1, 11)]
+        return [gk.lit_section(gk.master_of(f"gauge.xp_pip{n}", manifest), *gk.lit_tube(n - 1), samples=1) for n in range(1, 11)]
 
     def test_nothing_is_drawn_at_the_edges_and_only_red_near_them(self) -> None:
         for number, image in enumerate(self.sections(), 1):
@@ -293,10 +293,10 @@ class LitSectionTests(unittest.TestCase):
 
     def test_the_tube_burns_between_the_caps_of_its_own_unit(self) -> None:
         for n, image in enumerate(self.sections()):
-            row = gk.RAIL_TOP - gk.SECTION_TOP + gk.RAIL_TUBE[2]
+            left, right, middle = gk.lit_tube(n)
+            row = int(middle)
             full = [x for x in range(image.w) if image.pixel(x, row)[3] == 255]
-            left = gk.RAIL_LEFT[n] - gk.SECTION_LEFT[n]
-            self.assertEqual((full[0], full[-1]), (left + gk.RAIL_TUBE[0], left + gk.RAIL_TUBE[1] - 1), n + 1)
+            self.assertEqual((full[0], full[-1]), (left, right - 1), n + 1)
 
     def test_the_viewer_lays_the_sections_and_the_units_at_the_same_places(self) -> None:
         text = (Path(gk.__file__).resolve().parents[2] / "src/Arcanum.Presentation/SteamwovenKitComposer.cs").read_text(encoding="utf-8")

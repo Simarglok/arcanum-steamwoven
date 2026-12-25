@@ -34,7 +34,7 @@ class PlaceTests(unittest.TestCase):
         parts = {part["id"]: part for part in json.loads(build_kit.MANIFEST.read_text())["parts"]}
         self.assertEqual(tuple(parts[mb.COVER]["size"]), mb.COVER_PX)
         for ident in (*mb.MASTERS.values(), mb.COVER, *mb.RING_PARTS):
-            self.assertEqual(parts[ident]["status"], "generated", ident)      # not installed before the viewer draws the rings (#5888)
+            self.assertEqual(parts[ident]["status"], "master" if ident == mb.DELETE else "generated", ident)      # not installed before the viewer draws the rings (#5888); the Delete ring is also that of the panes in the bottom strip (#5932)
 
     def test_every_ring_lies_in_its_window_and_has_a_part(self):
         for ring in mb.RINGS:
@@ -223,15 +223,29 @@ class FaceTests(unittest.TestCase):
         for name, (shape, sinks) in mb.SIGNS.items():
             fam, _ = mb.disc_kit.owner_of(name)
             middles = []
+            strong = {"done_big": lambda c: (c[..., 1] > 72) & (c[..., 2] < c[..., 1] * 0.8), "cler_big": lambda c: (c[..., 0] > 70) & (c[..., 2] < 12)}.get(name, lambda c: (c[..., 0] > 130) & (c[..., 1] < c[..., 0] * 0.7))
             for down in (0, sinks):
                 part = mb.sign(fam, shape, down, True)
-                rows, columns = np.nonzero((part[..., 0] > 130) & (part[..., 3] > 250) & (part[..., 1] < part[..., 0] * 0.7))
+                rows, columns = np.nonzero(strong(part) & (part[..., 3] > 250))
                 middles.append((np.array([columns.min() + columns.max() + 1, rows.min() + rows.max() + 1]) / 2 * np.array(fam.units) / np.array(fam.master)))
             self.assertAlmostEqual(middles[1][1] - middles[0][1], sinks, delta=0.3)
-            across, up, sunk = {"cncl_big": (17.5, 17.5, 1.0)}.get(name, (15.5, 15.5, 0.0))      # read from the original's frames
+            across, up, sunk = {"cncl_big": (17.5, 17.5, 1.0), "done_big": (16.5, 17.5, 1.0), "cler_big": (17.0, 19.0, 1.0)}.get(name, (15.5, 15.5, 0.0))      # read from the original's frames
             self.assertEqual(sinks, sunk)
             self.assertAlmostEqual(middles[0][0], across, delta=0.7, msg=name)
             self.assertAlmostEqual(middles[0][1], up, delta=0.4, msg=name)
+
+    def test_the_shadow_of_the_delete_ring_begins_under_its_brass(self):
+        ring, width, reach = mb.Ring("r", 745, 40.0, 40.0, 18.47), 2.4, 8.0
+        rows, columns = np.mgrid[:80, :80] + 0.5
+        far, right = np.hypot(columns - 40, rows - 40), columns > 40
+        whole = np.dstack([np.where(far < 18.47, 0.0, np.where(far < 21.6, 150.0, np.where(right & (far < 25), 40.0, 80.0)))] * 3)      # the brass's last pixels lie on the shadow's first
+        picture = np.repeat(np.repeat(whole, 4, 0), 4, 1)[:288, :288]
+        alpha = {touch: mb.ring_part(ring, width, reach, whole, np.full((80, 80, 3), 80.0), picture, touch)[..., 3] for touch in (0.0, 2.0)}
+        middle = alpha[0.0].shape[0] // 2
+        just_outside = middle + round((18.47 + 2.4 + 0.5) * mb.K)
+        self.assertLess(alpha[0.0][middle, just_outside], 40)
+        self.assertGreater(alpha[2.0][middle, just_outside], 100)
+        self.assertLess(alpha[2.0][middle, 2 * middle - just_outside], 5)
 
     def test_the_sign_at_rest_is_hidden_under_the_sunk_one(self):
         fam, _ = mb.disc_kit.owner_of("cncl_big")
