@@ -1787,7 +1787,7 @@ Expected differences on Linux (same tests, no original data): the three `FfmpegM
 `ContentStackTests.Discover_refuses_names_that_differ_only_in_case` runs there and is skipped on the Mac, whose file system ignores case.
 
 The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger, `contents: read`, no secret, GitHub's own runners and
-actions pinned to a commit hash; `tools.local_dev.test_github_tests` fails for a workflow file that breaks one of these. Never print the environment in a step.
+actions pinned to a commit hash; `tools.local_dev.test_github_compare` fails for a workflow file that breaks one of these. Never print the environment in a step.
 
 ## Godot script ids (ARC-DEV-3837)
 
