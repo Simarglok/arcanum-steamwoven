@@ -201,8 +201,8 @@ the largest of the worn items' light sizes, each shrinking with its effective po
 - **The dead and the undressed away from home (ARC-RENDER-5795).** The body of a companion that died away from its home map is in neither the AI scene nor the group; it is asked by the list attached for its loot
   (`AreaInventoryHost.FallenStands`), and its light stands where the body lies, with the body's recorded pixel offset, until the item is looted or the body decays. The saved primary light of a visitor whose worn items the session never
   recalculated comes from its own row (`ObjectLightReader.CritterPrimary`, `AreaCritterLights.Visitors`) and stands on its body, alive or dead. Census of the installed data: 57 placed NPCs have a saved light and none of them can be
-  joined by a dialog; such an NPC follows the hero to another map only under Dominate Will. A light whose ART the shown map did not load is left out (ART 1, the carried lights' own, is always there).
-  The stage `follower-home` kills the visitor with a lamp in its hand and loots it (`fallen-light`); the saved light is proved by `AreaCarriedCompanionLightTests` only.
+  joined by a dialog; such an NPC follows the hero to another map under Dominate Will (the original takes it along with its spell run and its light, RM3d; `QuestScenarioDominatedLightRealDataTests` casts the spell on one and takes it through a real exit). A light whose ART the shown map did not load is left out (ART 1, the carried lights' own, is always there).
+  The stage `follower-home` kills the visitor with a lamp in its hand and loots it (`fallen-light`); the saved light has headless checks only.
 - **Not drawn yet:** the saved light of a created critter (#5857), shadows; the NPC's light after the other callers of the recalculation (a barter, give or loot that moves a worn light item).
 
 ### Live light of a lit eye candy (ARC-MAGIC-1229, FR-LIGHT-011, ledger IW2–IW6)

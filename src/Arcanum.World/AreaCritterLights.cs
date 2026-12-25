@@ -46,14 +46,15 @@ public static class AreaCritterLights
         ArgumentNullException.ThrowIfNull(scene); ArgumentNullException.ThrowIfNull(npcs); ArgumentNullException.ThrowIfNull(fallen); ArgumentNullException.ThrowIfNull(recalculated);
         // WithCarried hands the scene itself back when nobody is carried here.
         if (ReferenceEquals(scene, npcs) && fallen.Count == 0) return [];
-        var known = scene.Select(npc => npc.Entity).Concat(recalculated).ToHashSet(StringComparer.Ordinal);
+        // The carried ones follow the scene's own there, so the scene is not walked: this runs at every revision of the session.
+        var known = new HashSet<string>(recalculated, StringComparer.Ordinal);
         var lights = new List<(ObjectLight, bool)>();
         void Add(AreaAiNpc npc, int offsetX, int offsetY, bool lies)
         {
             if (!known.Add(npc.Entity) || SessionCreatedObject.KindOf(npc.Entity) == SessionCreatedKind.Critter || ObjectLightReader.CritterPrimary(npc.Row) is not { } light) return;
             lights.Add((light with { X = npc.Origin.X, Y = npc.Origin.Y, OffsetX = offsetX, OffsetY = offsetY }, lies));
         }
-        foreach (var npc in npcs) Add(npc, npc.MapOffset.X, npc.MapOffset.Y, false);
+        for (var i = scene.Count; i < npcs.Count; i++) Add(npcs[i], npcs[i].MapOffset.X, npcs[i].MapOffset.Y, false);
         foreach (var (npc, offsetX, offsetY) in fallen) Add(npc, offsetX, offsetY, true);
         return lights;
     }
