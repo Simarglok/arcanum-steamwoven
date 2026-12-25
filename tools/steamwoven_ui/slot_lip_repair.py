@@ -6,8 +6,9 @@ The wood generated for the strip left pieces of the original's pixels in the lip
 band stands in the dark gap above the line for most of its length, with a step where it starts and ends, and under the third small light specks sit in
 that gap. The openings stand PITCH master px apart to the pixel, so the lip of the fourth slot, a clean one, is laid over the bad ones, shifted by whole
 pitches: no generation and no resampling. The painted side bars stand a pixel or two off that pitch (`left`, `right` of a piece), so the copy shifts by
-that much toward its ends and meets the slot's own bars. Its tone follows the slot it is laid on: one gain per colour channel, the ratio of the two lips'
-means. The piece fades into the slot's own picture over FEATHER px on every side but the strip's foot. The alpha and every pixel outside the pieces are
+that much toward its ends and meets the slot's own bars. Its tone follows the slot it is laid on, by gains per colour channel read from the slot's own
+picture against the source's: one for the brass line, one for each side bar (from the bar above the piece), and for the wood and the dark foot below the
+line a gain per row that runs from the wood just left of the piece to the wood just right of it. The piece fades into the slot's own picture over FEATHER px on every side but the strip's foot. The alpha and every pixel outside the pieces are
 unchanged. Reads and writes local files only; no art in git.
 """
 from __future__ import annotations
@@ -28,6 +29,8 @@ FIRST, PITCH, OPENING_W = 1012, 180, 115    # the first opening's left column, t
 OPENING_FOOT = 127                          # the first row below the opening
 TOP = 118                                   # the piece fades in down the side bars and is whole at the opening's foot
 LINE = (133, 136)                           # rows of the brass line, for the gain
+BAR_ROWS = (106, 118)                       # rows of the side bars above the piece, for their gain
+WOOD = 10                                   # px beside the piece the wood's gain is read over
 LEFT, RIGHT = 12, 18                        # px of the piece beyond the opening's columns
 FEATHER = 8
 
@@ -53,10 +56,41 @@ def opening_x(slot: int) -> int:
     return FIRST + PITCH * slot
 
 
-def _mean(image: pngio.Image, slot: int, channel: int) -> float:
-    x0 = opening_x(slot)
-    values = [image.data[(y * image.w + x) * 4 + channel] for y in range(*LINE) for x in range(x0 + 16, x0 + OPENING_W - 8)]
-    return sum(values) / len(values)
+def _mean(image: pngio.Image, slot: int, channel: int, columns: tuple[int, int], rows: tuple[int, int]) -> float:
+    """The mean of a channel over columns (from the opening's left) and rows, the transparent pixels left out."""
+    x0, total, count = opening_x(slot), 0, 0
+    for y in range(max(0, rows[0]), min(image.h, rows[1])):
+        for x in range(x0 + columns[0], x0 + columns[1]):
+            i = (y * image.w + x) * 4
+            if image.data[i + 3]:
+                total, count = total + image.data[i + channel], count + 1
+    return total / count if count else 1.0
+
+
+class Tone:
+    """The gains of one piece."""
+
+    def __init__(self, image: pngio.Image, piece: Piece):
+        def ratio(channel: int, columns: tuple[int, int], rows: tuple[int, int], shift: int = 0) -> float:
+            moved = (columns[0] - shift, columns[1] - shift)
+            return _mean(image, piece.slot, channel, columns, rows) / max(1.0, _mean(image, piece.source, channel, moved, rows))
+
+        self.line = [ratio(c, (16, OPENING_W - 8), LINE) for c in range(3)]
+        self.bars = ([ratio(c, (-7, 0), BAR_ROWS, piece.left) for c in range(3)], [ratio(c, (OPENING_W, OPENING_W + 7), BAR_ROWS, piece.right) for c in range(3)])
+        self.wood = {y: ([ratio(c, (-LEFT - WOOD, -LEFT), (y - 1, y + 2)) for c in range(3)],
+                         [ratio(c, (OPENING_W + RIGHT, OPENING_W + RIGHT + WOOD), (y - 1, y + 2)) for c in range(3)]) for y in range(LINE[1], piece.foot)}
+
+    def gain(self, x: int, y: int, channel: int) -> float:
+        line = self.line[channel]
+        if y >= LINE[1]:
+            left, right = self.wood[y]
+            across = min(1.0, max(0.0, (x + LEFT) / (OPENING_W + LEFT + RIGHT)))
+            share, other = min(1.0, (y - LINE[1] + 1) / 3), left[channel] * (1 - across) + right[channel] * across
+        elif 0 <= x < OPENING_W:
+            return line
+        else:
+            share, other = min(1.0, max(0, LINE[0] - y) / 6), self.bars[x >= OPENING_W][channel]
+        return line * (1 - share) + other * share
 
 
 def weight(piece: Piece, x: int, y: int) -> float:
@@ -80,7 +114,7 @@ def repair(image: pngio.Image, pieces=PIECES) -> pngio.Image:
         raise LipError(f"the strip is {image.w} x {image.h}, {SIZE[0]} x {SIZE[1]} is needed")
     out = pngio.Image(image.w, image.h, bytearray(image.data), image.source_alpha)
     for piece in pieces:
-        gain = [_mean(image, piece.slot, c) / max(1.0, _mean(image, piece.source, c)) for c in range(3)]
+        tone = Tone(image, piece)
         x0, shift = opening_x(piece.slot), PITCH * (piece.source - piece.slot)
         for y in range(TOP, piece.foot):
             for x in range(-LEFT, OPENING_W + RIGHT):
@@ -92,7 +126,7 @@ def repair(image: pngio.Image, pieces=PIECES) -> pngio.Image:
                     continue
                 w = weight(piece, x, y)
                 for c in range(3):
-                    out.data[t + c] = max(0, min(255, round(image.data[t + c] * (1 - w) + image.data[s + c] * gain[c] * w)))
+                    out.data[t + c] = max(0, min(255, round(image.data[t + c] * (1 - w) + image.data[s + c] * tone.gain(x, y, c) * w)))
     return out
 
 

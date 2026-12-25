@@ -57,6 +57,16 @@ class LipRepairTests(unittest.TestCase):
         for slot in (0, 4):
             self.assertEqual((100 + 4 * slot, 80, 50), fixed.pixel(slr.opening_x(slot) + 50, 134)[:3])
 
+    def test_the_wood_below_keeps_the_tone_beside_it(self) -> None:
+        image = strip()
+        for x in range(slr.opening_x(3) - 40, slr.opening_x(3) + 150):   # the source's wood is darker and has a bright line of its own
+            for y in range(137, 150):
+                put(image, x, y, 30, 22, 15)
+        fixed = slr.repair(image)
+        for slot in (0, 4):
+            for y in (141, 149):
+                self.assertEqual((60, 45, 30), fixed.pixel(slr.opening_x(slot) + 60, y)[:3])
+
     def test_the_copy_meets_the_slots_own_bars(self) -> None:
         for piece in slr.PIECES:
             moves = [slr.offset(piece, x) for x in range(-slr.LEFT, slr.OPENING_W + slr.RIGHT)]
