@@ -21,6 +21,10 @@ alpha is read: a symbol drawn off the middle inside a rightly cut disc is not se
 **Edge.** The partly transparent pixels (alpha `EDGE_LOW` to `SOLID` - 1) against the lightness range of the nearly opaque pixels within `REACH` px, and of the ground when one is given (`--ground`; the masters carry none, so
 without it the interior alone is the reference). The excess outside that range, weighted by the alpha (what shows on screen), is averaged over the edge pixels of a `WINDOW`-px neighbourhood; the worst place above
 `LIGHT_LIMIT` is a light fringe, above `DARK_LIMIT` a dark one. Lightness is the Rec. 601 luma, 0 to 255; a fringe of hue alone is not seen.
+
+A part that lies on another master (`Socketed.under`, ARC-UI-5930: the round top ball on its ring) has that master as the ground, pixel by pixel. The pressed ball ends inside the ring's band, where the brass still rises to its
+crest, so its last pixels are lighter than its own interior while they are the ring's own colour (at the top within 1.3 luma of it): no fringe shows. Only the ring's nearly opaque pixels count, and without the ring's master the
+interior alone is the reference.
 """
 from __future__ import annotations
 
@@ -72,6 +76,7 @@ class Socketed:
     overlay: bool                          # True: `_hover` and `_pressed` are layers over the plate
     art: int = 0                           # the original art the part stands for
     seat: tuple[float, float] = (0.0, 0.0) # units: the socket's centre minus the middle of the art, for a face made about the middle of its own canvas (the viewer lays it on its ring)
+    under: str = ""                        # the master the face lies on, middle on middle at the same px a unit: the ground of its edge
 
 
 @dataclass(frozen=True)
@@ -96,6 +101,7 @@ class Report:
 
 # ARC-UI-5869: the original's dome and ring stand at 10.55, 10.37 units in the 23 unit art 137 (`top_round_build.CENTRE`; `SteamwovenKitComposer.TopRingDiscShiftX/Y`; a test holds the three equal).
 BALL_SOCKET = (-0.95, -1.13)
+BALL_RING = "hardware.hud_top_ring"      # the ring the ball lies on, middle on middle (`SteamwovenKitComposer.RingedFace`)
 
 
 def socketed() -> list[Socketed]:
@@ -117,7 +123,8 @@ def socketed() -> list[Socketed]:
         raise school_kit.SchoolError(f"AreaKitRoundParts has arts no kit tool names: {unnamed}")
     for button in (*round_kit.ALL_ROUND, round_kit.BALL):
         units = round_kit.BALL_UNITS if button == round_kit.BALL else round_kit.ROUND_UNITS
-        out[button.name] = Socketed(f"plate.{button.name}", (units, units), None, True, button.art, BALL_SOCKET if button == round_kit.BALL else (0.0, 0.0))
+        ball = button == round_kit.BALL
+        out[button.name] = Socketed(f"plate.{button.name}", (units, units), None, True, button.art, BALL_SOCKET if ball else (0.0, 0.0), BALL_RING if ball else "")
     ring_units = hardware_kit.RING_WHOLE[0] / 3.6      # the viewer draws the ring's master at 3.6 px a unit (`AreaKitLens.RingSide`)
     for ident in ("hardware.lens_ring", "hardware.lens_ring_filled"):
         out[ident] = Socketed(ident, (ring_units, ring_units), None, False, 0)
@@ -166,8 +173,8 @@ def luma(r: int, g: int, b: int) -> float:
     return (299 * r + 587 * g + 114 * b) / 1000.0
 
 
-def worst_fringe(image: pngio.Image, ground: tuple[int, int, int] | None = None) -> tuple[tuple[float, int, int], tuple[float, int, int]]:
-    """((light excess, x, y), (dark excess, x, y)) of the worst neighbourhood of the alpha edge; an excess of 0 where there is none."""
+def worst_fringe(image: pngio.Image, ground: tuple[int, int, int] | None = None, under: pngio.Image | None = None) -> tuple[tuple[float, int, int], tuple[float, int, int]]:
+    """((light excess, x, y), (dark excess, x, y)) of the worst neighbourhood of the alpha edge; an excess of 0 where there is none. `under` is the master the face lies on, middle on middle."""
     w, h, data = image.w, image.h, image.data
     alpha = data[3::4]
     light = [luma(*data[i:i + 3]) for i in range(0, len(data), 4)]
@@ -182,6 +189,10 @@ def worst_fringe(image: pngio.Image, ground: tuple[int, int, int] | None = None)
             continue
         if base is not None:
             near.append(base)
+        if under is not None:
+            ux, uy = x + (under.w - w) // 2, y + (under.h - h) // 2
+            if 0 <= ux < under.w and 0 <= uy < under.h and under.data[(uy * under.w + ux) * 4 + 3] >= SOLID:
+                near.append(luma(*under.data[(uy * under.w + ux) * 4:(uy * under.w + ux) * 4 + 3]))
         value, low, high = light[i], min(near), max(near)
         excess[(x, y)] = (value - high if value > high else value - low if value < low else 0.0) * a / 255.0
     best_light, best_dark = (0.0, 0, 0), (0.0, 0, 0)
@@ -212,7 +223,8 @@ def dome_offset(part: Socketed, idle: pngio.Image) -> tuple[float, float] | None
     return None if fit is None else ((fit[0] - idle.w / 2.0) * part.units[0] / idle.w, (fit[1] - idle.h / 2.0) * part.units[1] / idle.h)
 
 
-def check_face(part: Socketed, state: str, image: pngio.Image, ground: tuple[int, int, int] | None = None, centre: tuple[float, float] | None = None) -> list[Finding]:
+def check_face(part: Socketed, state: str, image: pngio.Image, ground: tuple[int, int, int] | None = None, centre: tuple[float, float] | None = None,
+               under: pngio.Image | None = None) -> list[Finding]:
     offset = centre if centre is not None else centre_offset(part, image)
     if offset is None:
         return [Finding(part.name, state, "input", 0.0, "the face has no visible pixel")]
@@ -220,10 +232,21 @@ def check_face(part: Socketed, state: str, image: pngio.Image, ground: tuple[int
     distance = math.hypot(*offset)
     if distance > CENTRE_LIMIT:
         found.append(Finding(part.name, state, "centre", distance, f"centre {distance:.3f} units off the socket ({offset[0]:+.3f}, {offset[1]:+.3f}), limit {CENTRE_LIMIT}"))
-    for kind, (value, x, y), limit in zip(("light fringe", "dark fringe"), worst_fringe(image, ground), (LIGHT_LIMIT, DARK_LIMIT)):
+    for kind, (value, x, y), limit in zip(("light fringe", "dark fringe"), worst_fringe(image, ground, under), (LIGHT_LIMIT, DARK_LIMIT)):
         if value > limit:
             found.append(Finding(part.name, state, kind, value, f"{kind} of {value:.1f} luma on the alpha edge at {x},{y} px, limit {limit:.0f}"))
     return found
+
+
+def under_of(part: Socketed, folder: Path) -> pngio.Image | None:
+    """The master `part` lies on, None when it lies on none or the folder does not hold it."""
+    path = folder / f"{part.under}.png"
+    if not part.under or not path.is_file():
+        return None
+    try:
+        return pngio.read(path)
+    except pngio.PngError as error:
+        raise ValueError(f"{path.name} cannot be read: {error}") from error
 
 
 def faces(part: Socketed, folder: Path) -> list[tuple[str, pngio.Image | str]]:
@@ -271,6 +294,7 @@ def check_folder(folder: Path, ids: set[str] | None = None, ground: tuple[int, i
             absent += 1
             continue
         parts += 1
+        under = under_of(part, folder)
         centre = None
         if part.name in DOME_PLATES:
             idle = next((image for state, image in states if state == "idle" and not isinstance(image, str)), None)
@@ -282,7 +306,7 @@ def check_folder(folder: Path, ids: set[str] | None = None, ground: tuple[int, i
                 findings.append(Finding(part.name, state, "input", 0.0, image))
                 continue
             seen += 1
-            findings += check_face(part, state, image, ground, centre)
+            findings += check_face(part, state, image, ground, centre, under)
     return Report(findings, parts, seen, absent)
 
 
@@ -313,10 +337,11 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError(f"no socketed part {sorted(unknown)}")
         if args.all:
             for part in socketed():
+                under = under_of(part, folder)
                 for state, image in faces(part, folder) if ids is None or part.name in ids else []:
                     if isinstance(image, str) or (offset := centre_offset(part, image)) is None:
                         continue
-                    bright, dark = worst_fringe(image, ground)
+                    bright, dark = worst_fringe(image, ground, under)
                     print(f"{part.name} ({state}): centre {math.hypot(*offset):.3f} units, light {bright[0]:.1f}, dark {dark[0]:.1f}")
         report = check_folder(folder, ids, ground)
     except (OSError, ValueError, school_kit.SchoolError) as error:
