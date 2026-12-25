@@ -477,9 +477,38 @@ def chips(specks: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     return out.reshape(height, big, width, big).mean((1, 3))[..., None] * np.array((1.0, 1.0, 0.92))
 
 
+def shorter_ray(painted: np.ndarray) -> np.ndarray:
+    """The morning sun's top ray ends where the original's does: the painter made it more than a unit too long."""
+    out, k = painted.copy(), painted.shape[1] / 384
+    left, right, top, new, foot = (round(v * k) for v in (59.0, 66.5, 5.2, 6.6, 11.6))
+    for y in range(top, foot):
+        at = top + (y - new) * (foot - top) / (foot - new) if y >= new else top - 1
+        low = int(at)
+        out[y, left:right] = painted[low, left:right] * (1 - at + low) + painted[low + 1, left:right] * (at - low)
+    return out
+
+
+def sun_figures(painted: np.ndarray) -> np.ndarray:
+    """2 inside the painted suns, stars and rays, closed over the light lines in them; 1 on weak yellow marks; 0 elsewhere."""
+    k = painted.shape[1] / 384
+    top = np.array([np.median(painted[:round(11 * k), max(0, x - 18):x + 19].reshape(-1, 3), 0) for x in range(painted.shape[1])])
+    x = np.arange(painted.shape[1])
+    noon = (x > 153 * k) & (x < 222 * k)
+    top = np.dstack([np.interp(x, x[~noon], top[~noon, c]) for c in range(3)])[0]
+    more = (painted[..., 0] - painted[..., 2]) - (top[:, 0] - top[:, 2])
+    marks, count = ndi.label(ndi.binary_closing(np.pad(more > 26, 12, mode="edge"), iterations=2)[12:-12, 12:-12])
+    peak = ndi.maximum(more, marks, np.arange(1, count + 1))
+    strong = np.isin(marks, 1 + np.flatnonzero(peak > 75))
+    closed = ndi.binary_closing(np.pad(strong, 12, mode="edge"), iterations=3)[12:-12, 12:-12]
+    holes = ndi.label(~closed)[0]
+    closed |= np.isin(holes, np.flatnonzero(np.bincount(holes.ravel()) < 90))          # a gap between two rays is sky
+    return np.where(closed, 2, np.where(marks > 0, 1, 0))
+
+
 def day_strip(original: np.ndarray, painted: np.ndarray) -> np.ndarray:
     """The day strip: the painted figures of `painted`, on the sky of the original. The long cracks the painter put into the plaster go, the original's own light and dark specks come back, and the slow
     colour is the original's everywhere."""
+    painted = shorter_ray(painted)
     height, width = painted.shape[:2]
     size, units = (width, height), (original.shape[1], original.shape[0])
     light = painted @ LUMA
@@ -496,11 +525,14 @@ def day_strip(original: np.ndarray, painted: np.ndarray) -> np.ndarray:
     for mark in np.unique(found[whole]):                        # nor a mark the original has not
         if there[found == mark].mean() < 14:
             whole[found == mark] = False
+    figures = sun_figures(painted)
+    whole &= ~(ndi.binary_dilation(whole & (figures == 1), iterations=3))          # a yellow mark that is no star and no ray
     gold = np.clip((yellow - 6) / 20, 0, 1) * ndi.binary_dilation(whole, iterations=2)
     plain = sky * (1 - ndi.gaussian_filter(ndi.maximum_filter(gold, 7), 1.0))
     bare = np.maximum(ndi.gaussian_filter(plain, 8), 1e-3)[..., None]
     clean = np.dstack([ndi.gaussian_filter(painted[..., c] * plain, 8) for c in range(3)]) / bare       # the sky's own colour, nothing of a ray in it
-    sky = sky * (1 - gold)
+    sun = ndi.gaussian_filter((figures == 2).astype(float), 0.7)
+    sky = sky * (1 - np.maximum(gold, sun))
     fibre = grain((height, width), 207, (0.5, 0.5))[..., None] * 0.022
     steady = 1 - np.clip(sized(ndi.maximum_filter(gold, 9), units, Image.BOX) * 2, 0, 1)          # a star is no measure of the sky round it
     near = np.maximum(ndi.gaussian_filter(steady, 1.1), 0.02)
