@@ -47,6 +47,7 @@ MINUS = [(9.0, 14.0), (10.15, 13.0), (10.85, 13.0), (11.3, 14.0), (19.7, 14.0), 
          (22.0, 17.0), (20.85, 18.0), (20.15, 18.0), (19.7, 17.0), (11.3, 17.0), (10.85, 18.0), (10.15, 18.0), (9.0, 17.0)]
 UP = [(17.5, 3.0), (23.5, 9.0), (11.5, 9.0)]
 DOWN = [(9.5, 4.0), (21.5, 4.0), (15.5, 10.0)]
+UP_SHADE, DOWN_SHADE = ((-0.8, 0.0),), ((0.0, -0.8), (-0.35, 0.0))      # one slope in shadow; the shadow under the slot's upper edge
 
 
 @dataclass(frozen=True)
@@ -57,16 +58,17 @@ class Button:
     master: tuple[int, int]
     shape: tuple
     states: dict
+    shade: tuple = ((-0.85, -0.85), (-0.85, 0.0), (0.0, -0.85))   # units: where the slot's shadow lies beside the shape
     screen: str | None = None                     # the pack's folder of the frames; None: the slab
 
 
 BUTTONS = (
-    Button("spelltech_add", "647-SpellTech_Add", (32, 32), (114, 114), tuple(PLUS), {"": 0, "_pressed": 1, "_hover": 2}, "interface/character-sheet/panels"),
-    Button("spelltech_minus", "648-SpellTech_Minus", (32, 32), (114, 114), tuple(MINUS), {"": 0, "_pressed": 1, "_hover": 2}, "interface/character-sheet/buttons"),
-    Button("follow_scroll_up", "506-Follow_Scroll_up", (33, 13), (120, 48), tuple(UP), {"": 0, "_pressed": 1}),
-    Button("follow_scroll_up_off", "507-Follow_Scroll_up_OFF", (33, 13), (120, 48), tuple(UP), {"": 0}),
-    Button("follow_scroll_dwn", "508-Follow_Scroll_dwn", (34, 13), (120, 48), tuple(DOWN), {"": 0, "_pressed": 1}),
-    Button("follow_scroll_dwn_off", "509-Follow_Scroll_dwn_OFF", (34, 13), (120, 48), tuple(DOWN), {"": 0}),
+    Button("spelltech_add", "647-SpellTech_Add", (32, 32), (114, 114), tuple(PLUS), {"": 0, "_pressed": 1, "_hover": 2}, screen="interface/character-sheet/panels"),
+    Button("spelltech_minus", "648-SpellTech_Minus", (32, 32), (114, 114), tuple(MINUS), {"": 0, "_pressed": 1, "_hover": 2}, screen="interface/character-sheet/buttons"),
+    Button("follow_scroll_up", "506-Follow_Scroll_up", (33, 13), (120, 48), tuple(UP), {"": 0, "_pressed": 1}, UP_SHADE),
+    Button("follow_scroll_up_off", "507-Follow_Scroll_up_OFF", (33, 13), (120, 48), tuple(UP), {"": 0}, UP_SHADE),
+    Button("follow_scroll_dwn", "508-Follow_Scroll_dwn", (34, 13), (120, 48), tuple(DOWN), {"": 0, "_pressed": 1}, DOWN_SHADE),
+    Button("follow_scroll_dwn_off", "509-Follow_Scroll_dwn_OFF", (34, 13), (120, 48), tuple(DOWN), {"": 0}, DOWN_SHADE),
 )
 
 
@@ -154,7 +156,7 @@ def sunk(ground: np.ndarray, art: np.ndarray, b: Button, size, *, shadow: float,
     beside = ~cells & (np.roll(cells, (0, 1), (0, 1)) | np.roll(cells, (1, 0), (0, 1)) | np.roll(cells, (1, 1), (0, 1)))
     lit = enlarged(blurred(art, 0.7, beside), size)
     ground = ground + (lit - ground) * (lip * below)[..., None]
-    above = np.maximum(coverage(b.shape, b.units, size, (-0.85, -0.85)), np.maximum(coverage(b.shape, b.units, size, (-0.85, 0.0)), coverage(b.shape, b.units, size, (0.0, -0.85))))
+    above = np.maximum.reduce([coverage(b.shape, b.units, size, move) for move in b.shade])
     above = ndi.gaussian_filter(above, 0.22 * px)
     ground = laid(ground, (8, 8, 8), shadow * above * (1 - np.clip(below * 1.2, 0, 1)))
     # the slot's wall throws a short shade on the sign's own upper left edge
@@ -196,6 +198,7 @@ def bare_stones(add: np.ndarray, minus: np.ndarray, size) -> dict:
 
 
 PANEL = (4.6, 4.6, 27.2, 27.2)                   # units: the sunk field of 647 and 648
+GRAIN = 1.35                                     # the slab's fine relief is this much stronger: its own light and dark patches are taken out for the original's
 TONE = 2.4                                       # units: how broad the original's colour is laid on a stone
 
 
@@ -241,7 +244,8 @@ def slab_stone(slab: np.ndarray, art: np.ndarray, b: Button, size, *, pressed: b
     stone = enlarged(cut, size, Image.LANCZOS)
     away = clear_of(b, 1)
     away[0], away[-1], away[:, 0], away[:, -1] = True, True, True, True
-    stone = np.clip(toned(stone, art, away, size, units, 1.5), 0, 255)
+    soft = blurred(stone, 0.8 * size[0] / units[0])
+    stone = np.clip(toned(np.clip(soft + (stone - soft) * GRAIN, 1, 255), art, away, size, units, 1.1), 0, 255)
     xx, yy = grid(units, size, 1)
     left, top, right, bottom = xx, yy, units[0] - xx, units[1] - yy
     # the lit edge: the original's own colours along it, the slab's grain in it, its inner side soft
