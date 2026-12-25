@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 import numpy as np
+from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_kit  # noqa: E402
@@ -85,6 +86,18 @@ class OptionsTests(unittest.TestCase):
             self.assertGreater(picture[round(y * ob.K), round(x * ob.K), 0], 120)
             np.testing.assert_allclose(picture[round((y + 5) * ob.K), round(x * ob.K)], (45, 45, 50), atol=1)
 
+    def test_brass_takes_the_common_surface_and_wood_does_not(self):
+        image = np.full((2160, 2880, 3), (54.0, 37.0, 23.0))
+        x0, y0, x1, y1 = (round(v * ob.K) for v in (380, 60, 600, 66))
+        image[y0:y1, x0:x1] = (140, 100, 45)
+        sample = 60 + ndi.gaussian_filter(np.random.default_rng(1).standard_normal((68, 180)), 1.5)[..., None] * 20 * np.ones(3)
+        out = ob.brassed(image, sample)
+        middle = out[y0 + 6:y1 - 6, x0 + 6:x1 - 6]
+        self.assertGreater(middle[..., 0].std(), 2)
+        np.testing.assert_allclose(middle.mean((0, 1)), (140, 100, 45), rtol=0.03)
+        self.assertGreater(out[y0:y0 + 2, x0 + 9:x1 - 9].mean(), out[y1 - 2:y1, x0 + 9:x1 - 9].mean() * 1.2)
+        np.testing.assert_allclose(out[y1 + 6:y1 + 30, x0:x1], image[y1 + 6:y1 + 30, x0:x1], atol=1e-6)
+
     def test_the_ring_is_round(self):
         far = ob.distance(*ob.RING[:2])
         picture = np.repeat((np.exp(-((far - ob.RING[2]) ** 2)) * 200)[..., None], 3, 2)
@@ -107,13 +120,13 @@ class OptionsTests(unittest.TestCase):
             root = Path(folder)
             with self.assertRaises(ob.OptionsError):
                 ob.inputs(root)
-            for name in (f"census/frames/{ob.ART}/f0.png", ob.ENLARGED[0]):
-                (root / name).parent.mkdir(parents=True)
+            for name in (f"census/frames/{ob.ART}/f0.png", ob.ENLARGED[0], ob.BRASS[0]):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
                 ob.Image.new("RGB", (8, 6)).save(root / name)
             with self.assertRaisesRegex(ob.OptionsError, "not the picture"):
                 ob.inputs(root)
-            pinned = (ob.ENLARGED[0], hashlib.sha256((root / ob.ENLARGED[0]).read_bytes()).hexdigest())
-            with mock.patch.object(ob, "ENLARGED", pinned), self.assertRaisesRegex(ob.OptionsError, "8 x 6"):
+            sha = hashlib.sha256((root / ob.ENLARGED[0]).read_bytes()).hexdigest()
+            with mock.patch.multiple(ob, ENLARGED=(ob.ENLARGED[0], sha), BRASS=(ob.BRASS[0], sha)), self.assertRaisesRegex(ob.OptionsError, "8 x 6"):
                 ob.inputs(root)
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(ob.main(["build", "--local-root", str(root / "a"), "--out", str(root / "b")]), 2)

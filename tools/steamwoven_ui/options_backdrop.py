@@ -12,6 +12,7 @@ The original is the measure. Every fitting stands at the original's own place, 3
 - The eight sunk fields are one and the same in the original: the light it takes from the wood (`field_shade`) is the mean of all eight, a channel at a time, and their lit lower and right edge is a line of one unit in the art's own light.
 - The iron plates, brass frames, message window, dark wood and the two lower knots come from the art enlarged by Real-ESRGAN (`realesrgan-ncnn-vulkan -s 4 -n realesrgan-x4plus`, pinned by hash),
   corrected toward the art's tone (`toned`). The dark wood takes a fine grain from the plank, so it is not flat.
+- All brass has the kit's common surface (`brassed`): the spots and scratches of the accepted map frame's bracket and a crisp light edge to the upper left; its form and tone are the art's.
 - The upper knot is too small for the enlarger. It is the lower left knot, 1.2 times smaller (`KNOT_FIT`): its relief is taken from there and laid into the light wood, then toned to the art.
 - The brass ring round the upper knot has no live part of its own; it is turned about its fitted middle, so it is round.
 
@@ -37,6 +38,7 @@ PART, ART = "backdrop.optionsmenuback", "556-OptionsMenuBack"
 K, LUMA = plank.K, plank.LUMA
 UNITS, SIZE = (800, 600), (2880, 2160)
 ENLARGED = ("outbox/ARC-UI-2935-options/556-photo.png", "5f102c859ed60b690ad8981350ebad834cb05a66b31fb08e63b5a2a8c3501b53")
+BRASS = ("outbox/ARC-UI-2935-options/brass.png", "1c62fd632e0a664336a85f478d0c493dc54891aac78a183ccd31021d1b48ec69")     # the two capsule faces of the bracket in backdrop.mapmain: the kit's common brass
 TOP, BOTTOM = 41, 441                            # rows of the art that hold the light plank
 FIELDS = tuple((x, y) for x in (261, 531) for y in (122, 197, 272, 347))     # corners of the sunk fields
 FIELD = (213, 56)                                # units, the lit last row and column included
@@ -49,6 +51,8 @@ KNOT_FIT = (94.5, 522.0, 1.2003)                 # the same point of the lower l
 RING = (128.0, 109.83, 47.13)                    # the ring's middle and the radius of its ridge, fitted on the art
 RING_IN, RING_OUT = 45.8, 48.9
 RIVETS = ((239.85, 4.2, 3.0), (221.15, 33.25, 2.9), (556.55, 4.15, 3.0), (573.9, 35.0, 2.9))     # middle and radius
+BRASS_BOXES = FRAMES + ((76, 58, 180, 162), (192, 488, 610, 600))     # where brass is looked for: the two frames, the ring, the message window
+BRASS_DEPTH, BRASS_EDGE = 1.6, (0.30, 0.22)      # the strength of its spots and scratches; how much the edges to the light rise and those away from it fall
 GRAIN = 0.35                                     # share of the plank's fine grain the dark wood takes
 ROUNDS = 3
 
@@ -212,7 +216,28 @@ def fibre(wood: np.ndarray) -> np.ndarray:
     return np.concatenate([fine[::-1][-148:], fine, fine[::-1][:SIZE[1] - 148 - fine.shape[0]]], 0)
 
 
-def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndarray) -> np.ndarray:
+def brassed(image: np.ndarray, sample: np.ndarray) -> np.ndarray:
+    """The brass with the kit's common surface (owner 2026-12-25: one style of brass, no smooth metal): the spots and scratches of `sample` as a share of its light, a crisp light edge at the
+    upper left and a dark one at the lower right. Form, light and tone stay the original's."""
+    light = sample @ LUMA
+    half = light.shape[0] // 2
+    faces = [face / ndi.gaussian_filter(face, 14, mode="nearest") for face in (light[:half], light[half:])]
+    row = np.concatenate([faces[0], faces[1], faces[0][:, ::-1], faces[1][:, ::-1]], 1)
+    tile = np.concatenate([row, row[::-1]], 0)
+    surface = np.tile(tile, (SIZE[1] // tile.shape[0] + 1, SIZE[0] // tile.shape[1] + 1))[:SIZE[1], :SIZE[0]]
+    where = np.zeros(SIZE[::-1])
+    for x0, y0, x1, y1 in BRASS_BOXES:
+        place = np.s_[round(y0 * K):round(y1 * K), round(x0 * K):round(x1 * K)]
+        red, blue, luma = image[place][..., 0], image[place][..., 2], image[place] @ LUMA
+        where[place] = np.clip((red - blue - 0.4 * red) / (0.1 * np.maximum(red, 1)), 0, 1) * np.clip((luma - 52) / 22, 0, 1)
+    where = ndi.gaussian_filter(where, 0.6)
+    beside = ndi.shift(where, (2.2, 2.2), order=1), ndi.shift(where, (-2.2, -2.2), order=1)
+    rise, fall = (np.clip(where - other, 0, 1) for other in beside)
+    share = 1 + (np.clip(surface, 0.78, 1.25) - 1) * BRASS_DEPTH * where + BRASS_EDGE[0] * rise - BRASS_EDGE[1] * fall
+    return np.clip(image * share[..., None], 0, 255)
+
+
+def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndarray, brass: np.ndarray) -> np.ndarray:
     hidden = fittings(art)
     small, large = light_plank(art, bare, wood, hidden)
     ground = large * sized(shade_of(art, small, hidden), SIZE)
@@ -250,20 +275,21 @@ def plate(art: np.ndarray, bare: np.ndarray, wood: np.ndarray, enlarged: np.ndar
     for _ in range(ROUNDS):                      # the ring's light brought to the art's, still round
         now = out * (1 - ring[..., None]) + rolled * ring[..., None]
         rolled = np.clip(rolled + turned_ring(sized(art - sized(now, UNITS, Image.BOX), SIZE)), 0, 255)
-    return np.clip(out * (1 - ring[..., None]) + rolled * ring[..., None], 0, 255)
+    return brassed(out * (1 - ring[..., None]) + rolled * ring[..., None], brass)
 
 
-def inputs(local_root: Path) -> tuple[np.ndarray, np.ndarray]:
-    art, enlarged = local_root / "census" / "frames" / ART / "f0.png", local_root / ENLARGED[0]
-    for path in (art, enlarged):
+def inputs(local_root: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    art, enlarged, brass = local_root / "census" / "frames" / ART / "f0.png", local_root / ENLARGED[0], local_root / BRASS[0]
+    for path in (art, enlarged, brass):
         if not path.is_file():
             raise OptionsError(f"{path} not found")
-    if hashlib.sha256(enlarged.read_bytes()).hexdigest() != ENLARGED[1]:
-        raise OptionsError(f"{enlarged} is not the picture this rule was measured on")
+    for path, (_, sha) in ((enlarged, ENLARGED), (brass, BRASS)):
+        if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
+            raise OptionsError(f"{path} is not the picture this rule was measured on")
     picture = Image.open(art).convert("RGB")
     if picture.size != UNITS:
         raise OptionsError(f"{art} is {picture.width} x {picture.height}, not {UNITS[0]} x {UNITS[1]}")
-    return np.asarray(picture, float), sized(np.asarray(Image.open(enlarged).convert("RGB"), float), SIZE, Image.LANCZOS)
+    return np.asarray(picture, float), sized(np.asarray(Image.open(enlarged).convert("RGB"), float), SIZE, Image.LANCZOS), np.asarray(Image.open(brass).convert("RGB"), float)
 
 
 def tones(image: np.ndarray, art: np.ndarray) -> dict:
@@ -280,9 +306,9 @@ def tones(image: np.ndarray, art: np.ndarray) -> dict:
 
 
 def build(local_root: Path, out: Path) -> dict:
-    art, enlarged = inputs(local_root)
+    art, enlarged, brass = inputs(local_root)
     bare = plank.bare_plank(local_root)
-    image = plate(art, bare, plank.load(local_root, bare), enlarged)
+    image = plate(art, bare, plank.load(local_root, bare), enlarged, brass)
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"{PART}.png"
     Image.fromarray(np.dstack([np.rint(image), np.full(image.shape[:2], 255.0)]).astype(np.uint8), "RGBA").save(path)
