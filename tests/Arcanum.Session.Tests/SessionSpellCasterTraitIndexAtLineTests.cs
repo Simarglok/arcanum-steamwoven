@@ -37,6 +37,28 @@ public sealed partial class SessionSpellCasterTraitIndexTests
     }
 
     [TestMethod]
+    public void The_points_of_an_npc_away_from_its_home_map_rewield_it_over_its_home_list_ARC_SCRIPT_5708()
+    {
+        var ring = new SessionSeedItem("ring", Facts(SessionItemType.Armor, 3803, 1003, 40, null, SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff), null);
+        foreach (var (spell, index, value) in new[] { (MagickPlus, 22, 7), (TechPlus, 23, 9) })
+        {
+            var (owner, caster) = Dressed(ring);
+            using var _ = owner;
+            Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Cave, new([], [])).Failure);
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, Start with { Map = Cave }).Disposition);
+            var host = new GuardHost();
+            host.Slots[("ring", SessionScriptPoint.WieldOff)] = Say;
+            host.Slots[("ring", SessionScriptPoint.WieldOn)] = Say;
+            host.Carried["ring"] = [SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff];
+            var lines = 0;
+            host.Printed = () => lines++;
+            caster.ItemScripts = () => host;
+            Assert.AreEqual(SpellComponentOutcome.None, caster.Apply(Run(spell), 0, At(Rat, SpellTargetObject.Npc)));
+            Assert.AreEqual((RatFields().Critter!.BaseStats[index] + value, 2), (owner.QueryCritterIndexedWrites(Rat).Stats[index], lines), $"stat {index}: stored, then wield off and wield on");
+        }
+    }
+
+    [TestMethod]
     public void The_points_of_the_hero_are_stored_before_the_rewield_runs_the_wield_scripts_ARC_SCRIPT_4486()
     {
         foreach (var (spell, index) in new[] { (HeroPointsPlus, 22), (HeroTechPlus, 23) })

@@ -2022,6 +2022,16 @@ An elf man in chain mail with an axe and no shield was drawn with another body i
 | 1 | As an elf man wear chain mail, wield an axe without a shield and enter combat mode. | He stands in his chain mail with the axe in hand, as in the original. | open |
 | 2 | Attack a standing human-sized target. | Steamwoven rules: the blow can hit at the end of the swing. In the original, and with the Original rules, it never does damage. | open |
 
+## ARC-UI-5671 — the options screen's new plates and arrows (2026-12-25)
+
+With HD on, the options screen's controls have plates without a ring painted under the arrows, and the redrawn round arrows (issue #5671).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Open Options and look at the Game, Video and Sound pages. | Every arrow has one round brass ring; no second ring and no ragged edge shows round it. | open |
+| 2 | Point at an arrow, then hold it down. | Pointed at, the red sign lights up; held, the dome goes dark and the sign glows; the ring does not move or change. | open |
+| 3 | Change a slider and a list with the arrows. | The values change and the arrows answer at the same places as before. | open |
+
 ## ARC-MAGIC-5646 — whom a script or a round meets first (2026-12-25)
 
 The critters near are now taken in the order the original has: who entered the sector last comes first, whether it walked in or was just created (issue #5646). A follower behind the hero therefore stands before the hero.
