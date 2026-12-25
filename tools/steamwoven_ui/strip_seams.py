@@ -81,8 +81,6 @@ HERO_DOLL, MERCHANT_DOLL = ("backdrop.pd_cover4inven", 1300, 0), ("backdrop.bart
 SHOP = "OpeningShop (two strips)"
 COVERS = (("Loot", "body's doll", ("backdrop.loot_pd", 0, 480)), ("Loot", "hero's doll", HERO_DOLL), ("Barter", "merchant's doll", MERCHANT_DOLL),
           ("Barter", "hero's doll", HERO_DOLL), (SHOP, "merchant's doll", MERCHANT_DOLL), (SHOP, "hero's doll", HERO_DOLL))
-# Accepted backgrounds the viewer does not name yet (#3034 wires them); the composer's own row replaces this one.
-WAITING = {"Reading": (("backdrop.writensidebar", 0, 0), ("backdrop.readingdesk", 474, 0))}
 
 
 def screens(source: str) -> list[Screen]:
@@ -102,8 +100,6 @@ def screens(source: str) -> list[Screen]:
             raise SeamError(f"{COMPOSER.name}: the pieces of {name} are {x} px wide together, not {WIDTH}")
         windows[name] = tuple(pieces)
     _whole("windows", len(windows), table.count("[SteamwovenKitWindow."))
-    for name, pieces in WAITING.items():
-        windows.setdefault(name, pieces)
     out = [Screen(name, top, pieces, bottom) for name, pieces in windows.items()]
     menu_top, menu_bottom = _layers(_block(source, "MenuTopLayers { get; }")), _layers(_block(source, "MenuBottomLayers { get; }"))
     table = _block(source, "SteamwovenKitScreenSpec> Screens")
