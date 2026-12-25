@@ -40,14 +40,22 @@ public partial class AreaFateView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_kitPanel);
         AddChild(_kitFaces);
     }
 
     // ARC-UI-5230: the toggles of the kit (plate.fatebut) over the art's rectangles, through the face layer.
     internal readonly AreaKitFaceLayer _kitFaces = new();
+    // ARC-UI-3335: the window's panel of the kit and its soft shadow, behind the lines and the toggles.
+    internal readonly AreaKitPanelLayer _kitPanel = new();
+    private Vector2 _placedIn;
 
     // ARC-UI-2510: the window keeps its own whole scale; where the strips put the screen is what moves it. Subscribed on entering the tree, as _ExitTree lets go.
-    public override void _EnterTree() => AreaGameBarPanel.TopScreenChanged += Place;
+    public override void _EnterTree()
+    {
+        AreaGameBarPanel.TopScreenChanged += Place;
+        InterfaceHd.Changed += QueueRedraw;
+    }
 
     public void SetArt(IReadOnlyDictionary<int, Texture2D[]> art, AreaArtFontFace font, AreaFateTexts texts)
     {
@@ -89,6 +97,10 @@ public partial class AreaFateView : Control
         var (position, scale) = AreaGameBarPanel.OwnScaleWindow(GetViewportRect().Size, AreaFateLayout.ScreenX, AreaFateLayout.ScreenY);
         Scale = new Vector2(scale, scale);
         Position = position;
+        // ARC-UI-3335: another window size can be another step of the kit. The host places the window every frame, so only a change redraws it.
+        if (_placedIn == GetViewportRect().Size) return;
+        _placedIn = GetViewportRect().Size;
+        QueueRedraw();
     }
 
     /// <summary>Sets every button from the hero's armed kinds and redraws when one changed.</summary>
@@ -112,9 +124,9 @@ public partial class AreaFateView : Control
 
     public override void _Draw()
     {
-        if (_font is not { } font) { _kitFaces.Show([]); return; }
+        if (_font is not { } font) { _kitFaces.Show([]); _kitPanel.Visible = false; return; }
         Claim.Claim(_art, AreaFateLayout.BackgroundArt, AreaFateLayout.ButtonArt);
-        if (AreaCharacterArtDraw.Art(_art, AreaFateLayout.BackgroundArt) is { } window)
+        if (!_kitPanel.Show(AreaFateLayout.BackgroundArt, Size) && AreaCharacterArtDraw.Art(_art, AreaFateLayout.BackgroundArt) is { } window)
             DrawTextureRect(window, new Rect2(0, 0, window.GetWidth(), window.GetHeight()), false);
         var frames = ButtonFrames();
         var width = (int)Size.X;
@@ -138,6 +150,7 @@ public partial class AreaFateView : Control
     public override void _ExitTree()
     {
         AreaGameBarPanel.TopScreenChanged -= Place;
+        InterfaceHd.Changed -= QueueRedraw;
         _claim?.Release();
     }
 

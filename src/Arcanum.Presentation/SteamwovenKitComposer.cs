@@ -1169,6 +1169,10 @@ public static class SteamwovenKitComposer
         SteamwovenKitTable.FlatFaces.TryGetValue(art, out var spec) && Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) is { } idle && Faces(set, spec.Part, idle) is var faces
         && (!spec.EveryState || faces is { Pressed: not null, Hover: not null }) ? faces : null;
 
+    /// <summary>ARC-UI-3335: the kit's panel of the pop-up art <paramref name="art"/> (<see cref="AreaKitPanels.Table"/>), or null when the set lacks it at the table's size.</summary>
+    public static SteamwovenKitPart? Panel(SteamwovenKitSet set, int art) =>
+        AreaKitPanels.Table.TryGetValue(art, out var spec) ? Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) : null;
+
     /// <summary>ARC-UI-5240: the centre of the lamp's socket in window pixels, in the housing as the kit's bottom strip draws it (its rectangle is rounded to whole pixels, so the units alone would miss it by up to half a pixel), or null without
     /// a housing in <paramref name="strip"/>.</summary>
     public static (double X, double Y)? LampSocketCentre(SteamwovenKitStripPlan? strip)

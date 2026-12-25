@@ -49,6 +49,8 @@ public partial class ViewerToolsApp
         ("hardware.hud_vial_r", 204, 558, KitHardware), ("hardware.hud_cylinder", 108, 324, KitHardware), ("hardware.hud_cylinder_r", 108, 324, KitHardware),
         ("hardware.hud_wires", 114, 144, KitHardware), ("hardware.hud_ring", 198, 192, KitHardware), ("hardware.hud_dial", 144, 144, KitHardware), ("hardware.hud_gem", 138, 144, KitHardware),
         ("hardware.hud_slot", 138, 144, KitHardware), ("hardware.hud_rail", 144, 48, KitHardware),
+        // ARC-UI-3335: the pop-up panels over the world.
+        ("hardware.fate_base", 900, 852, KitHardware), ("hardware.sleep_base", 816, 546, KitHardware), ("hardware.dialoguebox", 1170, 492, KitHardware),
         // ARC-UI-3260: the hardware layers of the two-strip menu screens' strips (the top strip's rivets are the HUD's own part).
         ("hardware.menu_plate_left", 966, 150, KitHardware), ("hardware.menu_plate_right", 966, 150, KitHardware), ("hardware.menu_window", 1476, 384, KitHardware), ("hardware.menu_ring", 258, 258, KitHardware),
         ("backdrop.pdoll", 1290, 1440, KitDoll), ("backdrop.inventor", 1590, 1440, KitInventory),
@@ -2105,6 +2107,7 @@ public partial class ViewerToolsApp
                 await CheckKitWorldMapAsync(tag, plan, panel, frames, require, first ? () => { Ensure("nomap", noMapRoot, step, "backdrop.mapmain"); SteamwovenKitStore.UseRoot(noMapRoot); } : null, () => SteamwovenKitStore.UseRoot(root), size,
                     first ? () => { Ensure("markerless", markerlessRoot, step, [.. SteamwovenKitTable.MapMarkerUnits.Keys]); SteamwovenKitStore.UseRoot(markerlessRoot); } : null);
                 if (BigButtonsOn) await CheckKitWeaponButtonAsync(tag, size, panel, frames, require);
+                await CheckKitPanelsAsync(tag, size, panel, frames, require);
                 await CaptureHudAsync("steamwoven-" + tag, frames);
                 if (size == new Vector2I(2560, 1440))
                 {

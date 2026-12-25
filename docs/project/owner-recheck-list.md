@@ -2201,3 +2201,14 @@ The window draws the parts since ARC-UI-3034 (#3034).
 | 3 | Read the text. | It is as easy to read as before; the newspaper's and the telegram's rules and boxes stand where the text expects them. | open |
 | 4 | Open a map or a mural a script shows (for example a map found as an item). | It opens and looks as before ARC-UI-3034: the picture with its own wood, the old side bar beside it (its kit part is #5793). | open |
 | 5 | Switch HD off and read a book. | The original's picture, unchanged. | open |
+
+## ARC-UI-3335 — the pop-up windows on the kit's panels (2026-12-25)
+
+With HD on, the Fate window, the Sleep window and the yes/no box are drawn from the interface kit and throw a soft shadow on what is behind them (issue #3335). The follower's order menu (#5802) and the panels in the bottom strip (#5803) are not changed yet.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Open the Fate window (F). | A dark plate with a soft shadow on its right and lower side; the twelve buttons fill their openings and the lines stand in their rows. | open |
+| 2 | Open the Sleep window. | The same plate and shadow; each line stands in its row. | open |
+| 3 | Press Cmd+Q and look at the question, then answer No. | The box with the brass frame throws a soft shadow; the two round buttons work as before. | open |
+| 4 | Turn HD off and open the three again. | The original's pictures, with no added shadow. | open |
