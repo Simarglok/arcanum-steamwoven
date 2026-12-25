@@ -75,7 +75,7 @@ LETTERS = {
     "N": (((724.5, 32.0), (724.5, 41.0)), ((724.7, 32.2), (730.3, 40.8)), ((730.5, 32.0), (730.5, 41.0))),
     "W": (((689.4, 70.0), (691.5, 78.7), (693.6, 71.0), (695.7, 78.7), (697.9, 70.0)),),
     "E": (((759.5, 70.0), (759.5, 79.0)), ((759.0, 70.5), (763.0, 70.5)), ((759.0, 74.5), (763.0, 74.5)), ((759.0, 78.5), (763.0, 78.5))),
-    "S": (((730.0, 105.5), (728.4, 105.45), (727.0, 105.8), (726.5, 107.0), (726.9, 108.4), (728.2, 109.4), (729.3, 110.4), (729.5, 111.8), (728.9, 113.0), (727.6, 113.5), (726.2, 113.15)),),
+    "S": (((730.0, 105.5), (728.4, 105.45), (727.0, 105.8), (726.5, 107.0), (726.9, 108.4), (728.2, 109.4), (729.3, 110.4), (729.5, 111.8), (728.9, 113.0), (727.5, 113.5), (726.0, 113.0)),),
 }
 LETTER_STROKE = 1.05                             # units
 LETTER_RED = (105, 0, 0)                         # the art's
@@ -110,7 +110,8 @@ LEGEND_TINT = (0.75, 1.08, 1.5)                  # the legend's halo is a warm b
 LEGEND_CHAR = ((0.0, -0.3, 1.9, 2.1), (0.5, 1.0, 1.1))   # the darker, nearly black red scorch close round the cross, half as strong round the dots, and the share each channel takes of it
 LEGEND_RELIEF = 2.2                              # units: the plank's furrows and ridges are its light against the mean of this surround
 LEGEND_PAINT = (0.55, 0.9)                       # how strongly the paint and the scorched wood follow that relief
-LEGEND_SOAK = ((0.5, 0.2), 0.37, 3.2)         # the paint's edge: softened along and across the grain, units; moved by the relief; how sharp it is then
+LEGEND_LINE_GRAIN = 1.9                          # the thin route lines cross the grain: how much more strongly they follow the relief
+LEGEND_SOAK = ((0.4, 0.16), 0.37, 3.2, 0.14)         # the paint's edge: softened along and across the grain, units; moved by the relief; how sharp it is then; how far it runs out, which keeps the tips
 BRACKET_SOFT = 1.2                               # units: how closely its light follows the original's from place to place
 
 
@@ -148,6 +149,13 @@ def brass_cover(part: np.ndarray, low: float, high: float, known: np.ndarray | N
     return np.where(core, 1.0, soft * ndi.binary_dilation(body, iterations=1))
 
 
+def line_shape(line: tuple, width: float) -> list:
+    """A route line's rectangle, units."""
+    ax, ay, bx, by, _ = line
+    nx, ny = np.array([ay - by, bx - ax]) / np.hypot(bx - ax, by - ay) * width / 2
+    return [(ax + nx, ay + ny), (bx + nx, by + ny), (bx - nx, by - ny), (ax - nx, ay - ny)]
+
+
 def legend_cover() -> np.ndarray:
     """The route legend at the master's size, by its shapes."""
     x, y, reach, inner, outer, late = LEGEND_CROSS
@@ -159,9 +167,7 @@ def legend_cover() -> np.ndarray:
     shapes = [cross]
     for x0, head, tip, row, body, wing in LEGEND_ARROWS:
         shapes.append([(x0, row - body), (head, row - body), (head, row - wing), (tip, row), (head, row + wing), (head, row + body), (x0, row + body)])
-    for ax, ay, bx, by, width in LEGEND_LINES:
-        nx, ny = np.array([ay - by, bx - ax]) / np.hypot(bx - ax, by - ay) * width / 2
-        shapes.append([(ax + nx, ay + ny), (bx + nx, by + ny), (bx - nx, by - ny), (ax - nx, ay - ny)])
+    shapes += [line_shape(line, line[4]) for line in LEGEND_LINES]
     size = ss.ZONE[::-1]
     return np.maximum.reduce([rb.polygon_cover(shape, K, size) for shape in shapes] + [disc(size, x * K, y * K, r * K) for x, y, r in LEGEND_DOTS])
 
@@ -180,15 +186,17 @@ def painted_legend(plane: np.ndarray, original: np.ndarray) -> tuple[np.ndarray,
     ramp = original[red][np.argsort(original[red][:, 0])]
     levels = np.linspace(ramp[0, 0], ramp[-1, 0], 8)
     colours = np.stack([np.interp(levels, ramp[:, 0], ndi.gaussian_filter1d(ramp[:, c], len(ramp) / 20)) for c in (1, 2)], 1)
+    lines = np.maximum.reduce([rb.polygon_cover(line_shape(line, line[4] + 1), K, cover.shape) for line in LEGEND_LINES])
+    more = 1 + (LEGEND_LINE_GRAIN - 1) * ndi.gaussian_filter(lines, 0.3 * K)
     # The stripes of the art's own paint, a unit fine, where it has paint; the plank's relief gives everything finer.
     weight = ndi.gaussian_filter(red.astype(float), (0.35, 0.5))
     rows, columns = ndi.distance_transform_edt(weight < 0.05, return_distances=False, return_indices=True)
     stripes = (ndi.gaussian_filter(original[..., 0] * red, (0.35, 0.5)) / np.maximum(weight, 1e-6))[rows, columns]
-    tone = np.asarray(Image.fromarray(stripes.astype(np.float32), "F").resize(ss.ZONE, Image.BICUBIC), float) * grain ** LEGEND_PAINT[0]
+    tone = np.asarray(Image.fromarray(stripes.astype(np.float32), "F").resize(ss.ZONE, Image.BICUBIC), float) * grain ** (LEGEND_PAINT[0] * more)
     tone = np.clip(tone, 0.45 * levels[0], levels[-1])
     paint = np.dstack([tone] + [np.interp(tone, levels, colours[:, c]) for c in range(2)])
-    (along, across), push, sharp = LEGEND_SOAK
-    soaked = ndi.gaussian_filter(cover, (across * K, along * K)) - 0.5 + push * (ndi.gaussian_filter(grain, (0.1 * K, 0.5 * K)) - 1)
+    (along, across), push, sharp, run = LEGEND_SOAK
+    soaked = ndi.gaussian_filter(cover, (across * K, along * K)) - 0.5 + run + push * more * (ndi.gaussian_filter(grain, (0.1 * K, 0.5 * K)) - 1)
     soaked = np.clip(soaked * sharp + 0.5, 0, 1) * (ndi.gaussian_filter(cover, 0.6 * K) > 0.12)
     x, y, reach = LEGEND_CROSS[:3]
     near = np.zeros(cover.shape)
