@@ -356,6 +356,7 @@ public partial class ViewerToolsApp
             Require(!BubbleOwnerGone(entity), "the NPC stands again: neither off nor destroyed");
             layer.Bubbles.Clear();
             GD.Print($"ARC-UI-2034 bubbles removed by off flag and teardown PASS npc={entity}");
+            await FloatersEndSmokeAsync(session, entity, combat!, result, texts, Require, string.IsNullOrWhiteSpace(capture) ? null : Capture);
             // ARC-UI-2048 (TB29, TB30): a dialog speaker with no cell on the shown map still gets its bubble (the original checks no location), which draws nothing, never expires while it is persistent,
             // ages by time after the end, and goes with the scene; a final line shown with the default life and restarted by the close lives one life from the close.
             {

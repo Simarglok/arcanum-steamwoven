@@ -59,6 +59,8 @@ src/Arcanum.Godot/TerrainViewerAreaFate.cs,FateToggled,exempt,host
 src/Arcanum.Godot/TerrainViewerAreaFate.cs,HandleFateKey,exempt,reference
 src/Arcanum.Godot/TerrainViewerAreaFate.cs,RouteFateKey,exempt,reference
 src/Arcanum.Godot/TerrainViewerAreaFate.cs,ToggleFate,exempt,host
+src/Arcanum.Godot/TerrainViewerAreaFloaters.cs,DropQueuedFloaters,exempt,host
+src/Arcanum.Godot/TerrainViewerAreaFloaters.cs,RemoveFloatersOfGoneObjects,exempt,host
 src/Arcanum.Godot/TerrainViewerAreaHoverWindow.cs,DescribeObject,exempt,host
 src/Arcanum.Godot/TerrainViewerAreaHoverWindow.cs,HoverCombatPanel,pending,
 src/Arcanum.Godot/TerrainViewerAreaInventory.cs,ArmLockpick,pending,
@@ -238,6 +240,7 @@ src/Arcanum.Presentation/AreaDialogBox.cs,Buttons,pending,
 src/Arcanum.Presentation/AreaFateWindow.cs,Decide,exempt,reference
 src/Arcanum.Presentation/AreaFateWindow.cs,Load,exempt,reference
 src/Arcanum.Presentation/AreaFateWindow.cs,TextAt,exempt,reference
+src/Arcanum.Presentation/AreaFloaterDecisions.cs,AddLines,exempt,host
 src/Arcanum.Presentation/AreaFollowerPanelRules.cs,RowState,exempt,reference
 src/Arcanum.Presentation/AreaFollowerPanelRules.cs,ToggleShown,exempt,reference
 src/Arcanum.Presentation/AreaGameBar.cs,Exit,pending,
