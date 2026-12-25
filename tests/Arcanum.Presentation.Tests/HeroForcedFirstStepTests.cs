@@ -88,6 +88,23 @@ public sealed class HeroForcedFirstStepTests
     [TestMethod]
     [DataRow(RuleMode.Original)]
     [DataRow(RuleMode.Steamwoven)]
+    public void TheNextWalkAfterALoadIsTheOneBeforeTheSave(RuleMode rules)
+    {
+        // ARC-WORLD-5697: the loaded hero's first step is forced as the saved one's would be.
+        using var before = new Fixture(rules, (20, -10));
+        AreaHeroOffset.Record(before.Session, before.Actor, null);
+        using var loaded = ConversationSessionFixture.SaveAndLoad(before.Session);
+        using var after = new Fixture(rules, (0, 0));
+        AreaHeroOffset.Restore(loaded, after.Actor);
+        CollectionAssert.AreEqual(before.Plan(Goal).Steps.ToArray(), after.Plan(Goal).Steps.ToArray());
+        Assert.AreEqual(HeroWalkRunResult.Started, after.Click(Goal));
+        after.Run(100);
+        Assert.AreEqual((Ahead, Goal, (0, 0)), (after.Trail[0], after.At, after.Actor.Rest));
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
     public void OnTheCentreThePlanIsThePlainOne(RuleMode rules)
     {
         using var f = new Fixture(rules, (0, 0), critter: Ahead);

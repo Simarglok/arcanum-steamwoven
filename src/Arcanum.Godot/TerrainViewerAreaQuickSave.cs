@@ -127,6 +127,7 @@ public partial class TerrainViewerApp
         // ARC-UI-1542: a light the session's changes of this frame (an input handler, the attempt just made) cause is recorded before the capture, or a load would take the new stamps as its baseline and lose it.
         SyncBarLights();
         SyncSpellCollege(); // ARC-MAGIC-5785
+        AreaHeroOffset.Record(_areaSession!, _worldActor, ShownKnockbackHost); // ARC-WORLD-5697
         // ARC-DEV-318 (MIG14 S9c): the hero's casting goal and the casts queued beneath it are saved with their runs (the gate ARC-MAGIC-015 set is gone).
         var grid = (AreaGridSession)_worldActor.Session!;
         var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
@@ -403,6 +404,7 @@ public partial class TerrainViewerApp
         var grid = (AreaGridSession)_worldActor.Session!;
         var actor = loaded.QueryActor();
         var origin = _arguments!;
+        AreaHeroOffset.Record(_areaSession!, _worldActor, ShownKnockbackHost); // ARC-WORLD-5697: the running game comes back with it when the other map does not load
         _mapHandoff = new(loaded, _readyArea!.Snapshot.RuntimeMap, map.Name, actor.Facing, origin, grid.Chart.ToWorld(grid.State.CommittedCell), map.Name,
             Previous: _areaSession, Kind: MapHandoffKind.QuickLoad, OriginFacing: grid.State.Facing, LoadMessages: messages);
         var next = origin with { AreaMapName = map.Name, AreaMapArrival = new(actor.Cell.X, actor.Cell.Y), AreaMapSector = null };
@@ -442,6 +444,7 @@ public partial class TerrainViewerApp
         var runtime = maps[actor.Map.RuntimeMap];
         _readyArea = _caveLoad is { } cave && runtime.RuntimeMap == cave.Area.Snapshot.RuntimeMap ? cave.Area : _exteriorArea ?? _readyArea;
         ConfigureAreaActor(runtime, runtime.Chart.ToChart(new AreaStepCell(actor.Cell.X, actor.Cell.Y)), actor.Facing);
+        AreaHeroOffset.Restore(loaded, _worldActor); // ARC-WORLD-5697
         // ARC-DEV-351: a game loaded on this map opens it again (a quick load to another map goes through StartMapTransfers): marks the save holds here are taken.
         if (_mapTransfers is not null) TakeTeleportedMarks(loaded, actor.Map);
         _camera!.SetAreaPlan(_readyArea!.Plan, WorldViewport, window: _mapWindowCentre is not null, _mapOverview);

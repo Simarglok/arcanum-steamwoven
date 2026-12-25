@@ -211,7 +211,7 @@ public enum GameSessionFailure
 {
     None, InvalidDescriptor, ClockRejected, FlagsRejected, InvalidActor, InvalidMap, InvalidChangeKey,
     BudgetExceeded, StaleVersion, RevisionExhausted, UnsupportedSchema, WrongWorld, WrongModule,
-    IncompatibleClockProfile, InvalidSnapshot, InvalidQuest, InvalidQuestState, InvalidRumor, InvalidReputation, InvalidLighting, InvalidBarLights, InvalidGamblingRoll, InvalidSpellCollege,
+    IncompatibleClockProfile, InvalidSnapshot, InvalidQuest, InvalidQuestState, InvalidRumor, InvalidReputation, InvalidLighting, InvalidBarLights, InvalidGamblingRoll, InvalidSpellCollege, InvalidHeroOffset,
     // Party domain (ARC-WORLD-013).
     InvalidCompanion, InvalidConsentFacts, ConsentRefused, LeaveRefused, NotInParty, NotWaiting,
     // Inventory domain (ARC-WORLD-014).
@@ -699,15 +699,16 @@ public sealed class GameSessionSnapshot
     /// Schema 100 adds the native traps' shots in flight to the flights section (<see cref="SessionFlightState.TrapShots"/>, ARC-TECHNOLOGY-1635).
     /// Schema 101 adds the saved gambling roll (<see cref="GamblingRoll"/>, ARC-UI-1740). Schema 102 adds the followers of NPC leaders (<see cref="SessionPartyState.NpcLed"/>, ARC-WORLD-1840).
     /// Schema 103 adds the changed mana stores of worn items to the durability section (ARC-MAGIC-2371). Schema 104 gives each pending recharge event (<c>item.recharge</c>) the map it is parked or scheduled on instead of a placeholder (ARC-MAGIC-2400). Schema 105 adds the inventory's last-drop tiles (ARC-SCRIPT-2594). Schema 106 adds the silent-move adjustments of worn armour (ARC-AI-1578). Schema 107 drops the pending <c>effect.hero.end</c> events: the kind is removed (ARC-DEV-3605).
-    /// Schemas 1..55 are refused, not migrated; schemas 56 to 105 are below the floor (ARC-DEV-3409); schemas 106 to 113 are upgraded on decode (ARC-UI-037).
+    /// Schemas 1..55 are refused, not migrated; schemas 56 to 105 are below the floor (ARC-DEV-3409); schemas 106 to 114 are upgraded on decode (ARC-UI-037).
     /// Schema 108 adds the boomerang and returning marks of an NPC's shot in flight (ARC-COMBAT-3848).
     /// Schema 109 adds the hexed mark and the unknown description number of an item to its weight row (ARC-WORLD-4191).
     /// Schema 110 adds the NPCs whose body art the wield hooks wrote (<see cref="SessionInventoryState.NpcBodyArt"/>, ARC-RENDER-4176).
     /// Schema 111 adds the spell flags and item flags of an item to its weight row (the summon's mark, ARC-MAGIC-1834).
     /// Schema 112 adds the hero's "item stolen" mark (critter flags 2 bit 0x01, <see cref="SessionHeroState.ItemStolen"/>, ARC-AI-5088).
     /// Schema 113 adds the object field <c>npc.offset</c>, the pixel offset an NPC stands at inside its tile (<see cref="SessionNpcOffset"/>, ARC-RENDER-5384).
-    /// Schema 114 adds the spell pane's chosen college (<see cref="SpellCollege"/>, ARC-MAGIC-5785).</summary>
-    public const int CurrentSchemaVersion = 114;
+    /// Schema 114 adds the spell pane's chosen college (<see cref="SpellCollege"/>, ARC-MAGIC-5785).
+    /// Schema 115 adds the hero's pixel offset inside its tile (<see cref="HeroOffset"/>, ARC-WORLD-5697).</summary>
+    public const int CurrentSchemaVersion = 115;
 
     internal GameSessionSnapshot(int schemaVersion, GlobalFlagIdentity identity, long revision,
         SessionClockState clock, SessionFlagState flags, ActorPlacement actor, SessionMapState[] maps, SessionStoryState story,
@@ -715,7 +716,7 @@ public sealed class GameSessionSnapshot
         SessionEffectState effects, SessionExperienceState experience, SessionAdvancementState advancement, SessionRandomState random,
         SessionLifeState life, SessionReactionState reactions, SessionCombatRound? combat, SessionCombatModeState combatMode,
         SessionConcealmentState concealment, SessionDangerState danger, SessionEventState events, SessionLightingState? lighting, SessionSoundState sound,
-        SessionHotkeyState? hotkeys = null, SessionObjectRecords? objects = null, SessionScriptState? scripts = null, SessionResidencyState? residency = null, SessionGoalState? goals = null, SessionSpellState? spells = null, SessionNewspaperState? newspaper = null, SessionFlightState? flights = null, SessionGeneratorState? generators = null, SessionEncounterState? encounters = null, SessionBarLightsState? barLights = null, int? gamblingRoll = null, int? spellCollege = null)
+        SessionHotkeyState? hotkeys = null, SessionObjectRecords? objects = null, SessionScriptState? scripts = null, SessionResidencyState? residency = null, SessionGoalState? goals = null, SessionSpellState? spells = null, SessionNewspaperState? newspaper = null, SessionFlightState? flights = null, SessionGeneratorState? generators = null, SessionEncounterState? encounters = null, SessionBarLightsState? barLights = null, int? gamblingRoll = null, int? spellCollege = null, (int X, int Y)? heroOffset = null)
     {
         SchemaVersion = schemaVersion; Identity = identity; Revision = revision;
         Clock = clock; Flags = flags; Actor = actor; Maps = Array.AsReadOnly(maps); Story = story; Party = party;
@@ -733,6 +734,7 @@ public sealed class GameSessionSnapshot
         BarLights = barLights;
         GamblingRoll = gamblingRoll;
         SpellCollege = spellCollege;
+        HeroOffset = heroOffset;
     }
 
     public int SchemaVersion { get; }
@@ -809,6 +811,9 @@ public sealed class GameSessionSnapshot
 
     /// <summary>The college 0..15 chosen in the spell pane (the original's 0x64C530, saved by 0x54A1A0 and read back by 0x54A220, ledger SPN4), or null when the host recorded none. A save of schema 113 or older loads as college 0 (ARC-MAGIC-5785).</summary>
     public int? SpellCollege { get; }
+
+    /// <summary>The hero's pixel offset inside its tile (object fields 3 and 4 of the original's player character, ledger WO10; <see cref="SessionHeroOffset"/>), or null on the tile's centre, as in a save of schema 114 or older.</summary>
+    public (int X, int Y)? HeroOffset { get; }
 }
 
 internal static class SessionValidation
