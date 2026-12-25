@@ -193,8 +193,12 @@ the largest of the worn items' light sizes, each shrinking with its effective po
   light flags, each shrunk by its power ratio against the NPC's aptitude (`AreaRestockHost.NpcLight`, `EquipmentRules.Light`), drawn like the hero's: light ART 1 frame 0, the size's colour, flags 0
   (`CarriedLightRules`), at the NPC's place with the NPC's pose. It replaces the saved primary light and is read again when the session changes (`TerrainViewerApp.NpcCarriedLights`, part of the
   carried-light key); a size of none removes the light (the torch left the NPC). It applies only when an item with light flags is worn now or was worn at load, so a light that comes from no worn item stays as saved.
-  Differs from the original, which stores the size at the event: the aptitude of the moment is used. The stage `critter-light` writes a magick point of the NPC and sees its light still at its place.
-- **Not drawn yet:** a visiting companion's light on another map, shadows; the NPC's light after the other callers of the recalculation (a barter, give or loot that moves a worn light item).
+  The size is derived when the worn items or the two points changed (ARC-RENDER-5731, `GameSessionOwner.QueryNpcWearStamp`), with the aptitude then, as the original stores it at the event; a map change or a load derives it
+  again. The stage `critter-light` writes a magick point of the NPC and sees its light still at its place.
+- **A companion on another map (ARC-RENDER-5731).** The light belongs to the object (0x467E80 takes only the holder and the item), so a companion carried to a map of another number, or to another window of its own, is asked
+  too (`AreaCompanionGroup.WithCarried`). Its worn items are read from the attached map that lists it, the shown map's first (`GameSessionOwner.QueryNpcHolder`), and the light stands on its body, never on its home cell.
+  The stage `follower-home` hands the visitor a light item of the installed data, walks with it and takes the item back (`visitor-light`): the carried light is not bound again and no worn item is read while it walks.
+- **Not drawn yet:** the saved light of a visiting companion the session never dressed, a companion that died away from its home map, shadows; the NPC's light after the other callers of the recalculation (a barter, give or loot that moves a worn light item).
 
 ### Live light of a lit eye candy (ARC-MAGIC-1229, FR-LIGHT-011, ledger IW2–IW6)
 

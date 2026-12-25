@@ -2148,6 +2148,25 @@ The Dark Helm (prototype 8224) lowers alignment while it is worn: by 5 on the ch
 | 2 | With the Steamwoven rules, take the helmet off and look again (with the Original rules it stays lowered, the original's bug). | The number from before is back. | open |
 | 3 | Give the helmet to a companion that puts it on and open its sheet. | Its alignment is lower by 5, 10, 15 or 20 while it wears the helmet. | open |
 
+## ARC-UI-4287 — Back and Next stand in the middle of their rings (2026-12-25)
+
+With HD on, the round Back and Next buttons of the creation screens are drawn in the middle of their brass rings (issue #4287). The move is at most half a pixel of the screen, so it is hard to see.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | Start a new game up to the skills screen and look at the round Back and Next buttons at the bottom. | The dark gap at the left and the right of the Back dome is the same. The gap of Next is narrower at the left: that is its picture, issue #4481. | open |
+| 2 | Point at each button, then hold it down. | The button lights up and darkens in its ring and its shadow stays with it. | open |
+
+## ARC-RENDER-5731 — the lamp of a companion in a cave (2026-12-25)
+
+A light item a companion wears lights the ground around it on every map, not only on the map the companion comes from (issue #5731).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site, open his inventory there and give him a lamp or another light item he can wear, then close the window. | Once he wears it, the ground around him is lit, and the light goes with him as he walks. | open |
+| 2 | Leave the cave and enter it again. | He is still lit on both maps. | open |
+| 3 | Take the light item back. | The light around him goes out. | open |
+
 ## ARC-UI-5789 — the launcher chooses the monitor (2026-12-25)
 
 Needs two monitors attached to the Mac. Hold Shift while the game starts to open the launcher. With one monitor the list is not shown.

@@ -96,6 +96,21 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
         return true;
     }
 
+    /// <summary>ARC-UI-4287: true while a look capture shows the buttons where the layout alone put them (the picture of before the seat).</summary>
+    internal static bool UnseatedForSelfTest;
+
+    /// <summary>ARC-UI-4287: the round part <paramref name="item"/> of the view (its corner at <paramref name="position"/>, <paramref name="scale"/> px a unit) moved into its socket as the kit's parts draw it (<see cref="SteamwovenKitSeat"/>), with its shadow;
+    /// as it is where the kit is not the backdrop or draws no socket there.</summary>
+    internal AreaKitRoundPartsLayer.Item Seat(AreaKitRoundPartsLayer.Item item, Vector2 position, Vector2 scale)
+    {
+        if (UnseatedForSelfTest || _parts is not { } parts || AreaKitRoundParts.Of(item.Art) is not { } part) return item;
+        var centre = item.Rect.Position + new Vector2(part.Cx, part.Cy);
+        // The socket is looked up by the button's place of the layout; a socket dome's own shift is part of it.
+        if (SteamwovenKitSeat.Centre([.. parts.Select(entry => entry.Draw)], centre.X, centre.Y) is not { } socket) return item;
+        var move = (new Vector2((float)socket.X, (float)socket.Y) - position) / scale - centre;
+        return item with { Rect = new Rect2(item.Rect.Position + move, item.Rect.Size), Shift = item.Shift + move };
+    }
+
     /// <summary>Draws the parts (the strips, the body, then the hardware layers), each into its device rectangle: the view is placed at the plate's corner and scale, so the rectangle is taken back into the view's own units; a part is sampled nearest only where its draw is exact (the
     /// baked pixels are the device pixels, SWI-LAY-5), else linear.</summary>
     internal void Draw(CanvasItem canvas, Vector2 position, Vector2 scale)
