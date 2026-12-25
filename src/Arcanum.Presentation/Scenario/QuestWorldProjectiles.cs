@@ -123,7 +123,7 @@ public sealed partial class QuestWorld
         public bool CritterDead(GameSessionOwner owner, int map, AreaObjectRecord row) => AreaPcOverlay.CritterDead(world.Combat, owner, map, row.Key);
 
         public CellCoord? LiveCell(GameSessionOwner owner, AreaObjectRecord row) =>
-            AreaProjectileFlights.LiveCellOf(row, world._bodies?.Group, () => world.HeroCell, () => world.ObjectTargetsNow()?.IsGone(owner, row.Key) == true, NpcCell);
+            AreaProjectileFlights.LiveCellOf(row, world._bodies?.Group, () => world.HeroCell, () => AreaProjectileFlights.GoneNow(owner, Map, world.ObjectTargetsNow(), IsCompanion(row.Key), row), NpcCell);
 
         // Without the spells of a scenario there is no cast host: a shot's end item event fires nothing and a trap fires no shot.
         public SessionSpellCaster? Caster => world._spellsAsked ? world.SpellCaster : null;
