@@ -108,14 +108,14 @@ public sealed class AreaTraitIdxReadersTests
     public void The_hover_windows_level_alignment_and_race_see_a_written_stat()
     {
         using var f = AreaAiHostRebindTests.Open();
-        Assert.AreEqual((1, 0, 0), AreaHoverWindow.CritterStats(AreaWrittenCritterFields.Read(f.Session, f.RowA)!, null));
+        Assert.AreEqual((1, 0, 0), AreaHoverWindow.CritterStats(f.Session, f.RowA));
         Write(f, 17, 9);
         Write(f, 19, -40);
         Write(f, 27, 3);
         var fields = AreaWrittenCritterFields.Read(f.Session, f.RowA)!;
-        Assert.AreEqual((9, -40, 3), AreaHoverWindow.CritterStats(fields, null), "the written stats over the stored ones");
-        Assert.AreEqual(12, AreaHoverWindow.CritterStats(fields, 12).Level, "a follower's saved level still wins");
-        Assert.AreEqual((1, 0, 0), AreaHoverWindow.CritterStats(AreaWrittenCritterFields.Read(null, f.RowA)!, null), "no session: the stored stats");
+        Assert.AreEqual((9, -40, 3), AreaHoverWindow.CritterStats(f.Session, f.RowA), "the written stats over the stored ones");
+        Assert.AreEqual(12, AreaHoverWindow.CritterStats(fields, 12, null).Level, "a follower's saved level still wins");
+        Assert.AreEqual((1, 0, 0), AreaHoverWindow.CritterStats(null, f.RowA), "no session: the stored stats");
     }
 
     [TestMethod]
