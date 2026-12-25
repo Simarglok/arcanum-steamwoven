@@ -9,8 +9,8 @@
 Where each part comes from is the owner's pick (2026-11-26):
   pack    the covers of the helmet, boots, gauntlets, medallion and both rings: the old HD pack's frame with its baked grid lines and black ground removed;
   codex   the covers of the armour, shield and weapon (the pack drew solid objects there, #3105): a flat grey silhouette with a light engraving, the shape of
-          the original, in the style of the accepted pack covers; and the markers 141 to 144 and 204, drawn together on one sheet;
-  rule    the round markers 205, 206 and 814 (true circles of the original's radii and colours), and the second frame of arts 204, 205 and 206: the first
+          the original, in the style of the accepted pack covers; and the markers 141 to 144, drawn together on one sheet (its fifth cell, art 204, is not used);
+  rule    the round markers 205, 206 and 814 (true circles of the original's radii and colours), the party's cross 204 (`CROSS`, #5672), and the second frame of arts 204, 205 and 206: the first
           frame with a yellow contour of one thickness round it. The two frames of art 814 are one picture in the original, so its second part is the first.
 The skull of art 144 on the accepted sheet frowned; the owner asked for the original's neutral hollow eyes, so it is redrawn by an item of its own
 (`skull-neutral`, an edit of the sheet's cell) and read from that picture.
@@ -42,7 +42,7 @@ except ImportError:  # run as a script
     import small_kit  # type: ignore
 
 Image = pngio.Image
-TOOL_VERSION = 3
+TOOL_VERSION = 4
 PACK_SCALE = small_kit.PACK_SCALE
 SS = 4                      # the analytic shapes are sampled SS x SS times per master pixel
 YELLOW = (255, 246, 0)      # the original's highlight
@@ -85,7 +85,7 @@ ARTS = (
     _a("mm_note", 142, "mm_note", "marker", "codex", (13, 17)),
     _a("mm_ques", 143, "mm_ques", "marker", "codex", (11, 14)),
     _a("mm_skull", 144, "mm_skull", "marker", "codex", (19, 18)),
-    _a("mm_cross", 204, "MM_Cross", "marker", "codex", (11, 11), 2),
+    _a("mm_cross", 204, "MM_Cross", "marker", "rule", (11, 11), 2),
     _a("mm_loc", 205, "MM_Loc", "marker", "rule", (9, 9), 2),
     _a("mm_wayp", 206, "MM_WayP", "marker", "rule", (9, 9), 2),
     _a("mm_locnew", 814, "MM_LocNew", "marker", "rule", (11, 11), 2),
@@ -152,6 +152,8 @@ def note_of(ident: str) -> str:
         how = "frame 1: one picture with frame 0, as in the original"
     elif part.frame:
         how = "highlighted: the first frame with a yellow contour round it, by rule"
+    elif art.name == "mm_cross":
+        return f"{what}: by rule: the original's red cross with notched corners and hollowed ends, in its colours (marker_kit.py, ARC-UI-5672)"
     elif part.source == "rule":
         how = "by rule: true circles of the original's radii and colours"
     elif part.source == "pack":
@@ -161,7 +163,7 @@ def note_of(ident: str) -> str:
     elif art.name in REDRAWN:
         how = "redrawn by Codex from the marker sheet's cell with neutral eyes, placed on the original's outline"
     else:
-        how = "one Codex sheet for arts 141 to 144 and 204, placed on the original's outline"
+        how = "one Codex sheet for arts 141 to 144, placed on the original's outline"
     return f"{what}: {how} (marker_kit.py, ARC-UI-3207)"
 
 
@@ -257,6 +259,91 @@ def round_marker(frame: Image, size: tuple[int, int]) -> Image:
             if hits:
                 o = (py * w + px) * 4
                 out.data[o:o + 4] = bytes((*(int(round(acc[k] / hits)) for k in range(3)), int(round(255 * hits / (SS * SS)))))
+    return out
+
+
+@dataclass(frozen=True)
+class NotchedCross:
+    """The party marker (art 204, #5672) in original units from its centre, read from the red share of the original's cells: four red arms, narrow at the
+    middle and widening straight to a hollowed end, on a black cross with open notched corners; a dark red edge where the red meets the black."""
+    half: float = 5.5         # the frame's half
+    neck: float = 0.55        # half the arm's width at the middle
+    neck_end: float = 1.95    # where it starts to widen
+    tip: tuple[float, float] = (3.50, 4.95)   # the arm's corner: (half width, distance)
+    end: float = 4.50         # the distance of the arm's end on its axis: hollowed against the corners
+    rim: float = 0.26         # the width of the dark red edge, outside the red
+    side: float = 3.78        # half the width of the black cross's end
+    notch: float = 6.55       # the notch's bottom: where |x| + |y| ends on the diagonal
+    round: float = 0.35       # the radius of the black cross's corners
+
+
+CROSS = NotchedCross()
+CROSS_RED, CROSS_RIM = (255, 0, 0), (110, 0, 0)   # the original's red; its edge cells are 96,0,0 and 74,0,0
+
+
+def cross_outline(c: NotchedCross) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
+    """The red cross and the black one under it, as closed polygons round the centre."""
+    steps = 12
+    arm = [(-c.neck, c.neck), (-c.neck, c.neck_end), (-c.tip[0], c.tip[1])]
+    arm += [(c.tip[0] * t, c.end + (c.tip[1] - c.end) * t * t) for t in (k / steps for k in range(1 - steps, steps))]
+    arm += [(c.tip[0], c.tip[1]), (c.neck, c.neck_end)]
+    r = c.round
+    corner = [(c.side - r + r * math.sin(a), c.half - r + r * math.cos(a)) for a in (math.pi / 2 * k / steps for k in range(steps + 1))]
+    black = [(-x, y) for x, y in reversed(corner)] + corner + [(c.notch / 2, c.notch / 2)]
+    red: list[tuple[float, float]] = []
+    under: list[tuple[float, float]] = []
+    for turn in range(4):
+        def turned(point: tuple[float, float]) -> tuple[float, float]:
+            x, y = point
+            for _ in range(turn):
+                x, y = y, -x
+            return x, y
+        red += [turned(point) for point in arm]
+        under += [turned(point) for point in black]
+    return red, under
+
+
+def inside_polygon(points: list[tuple[float, float]], x: float, y: float) -> bool:
+    inside = False
+    for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
+        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+            inside = not inside
+    return inside
+
+
+def distance_to(points: list[tuple[float, float]], x: float, y: float) -> float:
+    best = math.inf
+    for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
+        dx, dy = x1 - x0, y1 - y0
+        length = dx * dx + dy * dy
+        t = min(1.0, max(0.0, ((x - x0) * dx + (y - y0) * dy) / length)) if length else 0.0
+        best = min(best, math.hypot(x - x0 - t * dx, y - y0 - t * dy))
+    return best
+
+
+def cross_marker(size: tuple[int, int], c: NotchedCross = CROSS) -> Image:
+    """The party marker drawn by rule. One quarter is sampled and mirrored: the original is the same in all four."""
+    red, under = cross_outline(c)
+    w, h = size
+    out = Image.blank(w, h)
+    for py in range((h + 1) // 2):
+        for px in range((w + 1) // 2):
+            acc = [0, 0, 0]
+            hits = 0
+            for sy in range(SS):
+                y = (py + (sy + 0.5) / SS) * 2 * c.half / h - c.half
+                for sx in range(SS):
+                    x = (px + (sx + 0.5) / SS) * 2 * c.half / w - c.half
+                    if not inside_polygon(under, x, y):
+                        continue
+                    hits += 1
+                    colour = CROSS_RED if inside_polygon(red, x, y) else CROSS_RIM if distance_to(red, x, y) <= c.rim else (0, 0, 0)
+                    for k in range(3):
+                        acc[k] += colour[k]
+            if hits:
+                cell = bytes((*(int(round(v / hits)) for v in acc), int(round(255 * hits / (SS * SS)))))
+                for qx, qy in {(px, py), (w - 1 - px, py), (px, h - 1 - py), (w - 1 - px, h - 1 - py)}:
+                    out.data[(qy * w + qx) * 4:(qy * w + qx) * 4 + 4] = cell
     return out
 
 
@@ -778,7 +865,8 @@ def build_parts(args: argparse.Namespace, arts: list[Art]) -> list[Made]:
                 image = toned(image, silhouette_mask(read_original(frames, art), first.size), level)
             made.append(Made(first, image, source))
         elif first.source == "rule":
-            made.append(Made(first, round_marker(read_original(frames, art), first.size), None))
+            frame = read_original(frames, art)
+            made.append(Made(first, cross_marker(first.size) if art.name == "mm_cross" else round_marker(frame, first.size), None))
         else:
             source = generated(args.local_root, first)
             if art.family == "cover":
