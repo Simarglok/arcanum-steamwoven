@@ -41,16 +41,17 @@ GRAIN = 0.035                                         # the plate's grain, share
 SLOTS = ((3, 1), (40, 1), (77, 1), (114, 1))          # units: the outer corner of each window button's frame
 SLOT_SIZE = (36, 36)
 BED = (4, 3, 3)                                       # the black between the frames (top_strip_build.BUTTONS_DARK)
+GLASS_ROWS, GLASS_SHIFT = (0.163, 0.835), 0.011          # shares of the Codex picture's height: the rows between the bars, their move to the right
 COUNTER = (189, 16, 26, 15)                           # units: the outer box of the counter's frame
 DAY = (646, 3, 132, 33)                               # units: the outer box of the day window's frame, two units thick
-INFINITY = (201.8, 8.0, 13.2, 2.85)                  # units: middle, half width, half height of the wire's middle line
+INFINITY = (202.0, 8.3, 13.6, 2.85)                  # units: middle, half width, half height of the wire's middle line
 AT = {"hud_top_infinity": (672, 12, 108, 108), "hud_top_clock": (2322, 6, 486, 132), "hud_top_hourglass": (2076, 0, 78, 132)}   # master px: SteamwovenKitTable.Strips
 RIVET = 30
 HOURGLASS = "outbox/ARC-UI-5835-hourglass/hourglass.png"
 DAY_PAINTED = "archive/ARC-UI-5835/master/day-strip-painted-source.png"      # the master of before this rule (Codex, ARC-UI-2483), kept: the rule never reads its own picture
 DAY_SHA = "182fd6eaa36a57c47f8875b3107fab5408a864a0be2e8ec57beb4852f5d1fb2f"
 GLASS_SHA = "a9eb9b0299a27262a8b60190a403ab024fe3c37891545345a7b18a5863897257"
-GLASS_BOX = (578.6, 2.0, 597.6, 36.0)                 # units: the original's hourglass with its black outline
+GLASS_BOX = (578.76, 2.66, 597.28, 35.48)                # units: the original's hourglass with its black outline
 
 
 class PartError(Exception):
@@ -232,17 +233,18 @@ def along(cells: np.ndarray, soft: float) -> np.ndarray:
     return np.dstack([ndi.gaussian_filter1d(cells[None, :, c], soft, axis=1, mode="nearest") for c in range(3)])[0]
 
 
-def draw_frame(canvas: np.ndarray, strip: np.ndarray, box: tuple[int, int, int, int], thick: int, origin: tuple[float, float], soft: float = 1.3) -> None:
-    """A frame of lines one unit wide each into a large RGBA drawing (origin: the drawing's upper left corner in units): the colour runs along the side as in the original, the corners are mitred."""
+def draw_frame(canvas: np.ndarray, strip: np.ndarray, box: tuple[int, int, int, int], thick: int, origin: tuple[float, float], soft: float = 1.3, whole: tuple[str, ...] = ()) -> None:
+    """A frame of lines one unit wide each into a large RGBA drawing (origin: the drawing's upper left corner in units): the colour runs along the side as in the original, the corners are mitred; the sides named in `whole` keep the corner pixels, as the original's dark sides do."""
     x0, y0, w, h = box
     step = K * SS
     yy, xx = np.mgrid[0:canvas.shape[0], 0:canvas.shape[1]]
     ux, uy = origin[0] + (xx + 0.5) / step, origin[1] + (yy + 0.5) / step
     sides = {"top": uy - y0, "left": ux - x0, "bottom": y0 + h - uy, "right": x0 + w - ux}
-    nearest = np.minimum.reduce(list(sides.values()))
+    order = {name: depth - 0.5 * (name in whole) for name, depth in sides.items()}
+    nearest = np.minimum.reduce(list(order.values()))
     for name, depth in sides.items():
         for line in range(thick):
-            own = (depth == nearest) & (depth >= line) & (depth < line + 1)
+            own = (order[name] == nearest) & (depth >= line) & (depth < line + 1)
             if not own.any():
                 continue
             if name in ("top", "bottom"):
@@ -278,7 +280,7 @@ def slot_frames(strip: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     """The four frames of the window buttons as a layer of the left plate's size."""
     canvas = np.zeros((size[1] * SS, size[0] * SS, 4))
     for corner in SLOTS:
-        draw_frame(canvas, strip, (*corner, *SLOT_SIZE), 1, (0, 0))
+        draw_frame(canvas, strip, (*corner, *SLOT_SIZE), 1, (0, 0), whole=("right", "bottom"))
     return finish(canvas, 1)
 
 
@@ -295,7 +297,7 @@ def wire(origin: tuple[float, float], size: tuple[int, int], shift: tuple[float,
     """The cover of the infinity sign's wire in a large drawing."""
     cx, cy, a, b = INFINITY
     t = np.linspace(0, 2 * np.pi, 2400)
-    px = cx + a * np.sin(t)
+    px = cx + a * np.sin(t) + 0.45 * np.cos(t) ** 2          # the original's sign crosses right of its middle
     py = cy + b * np.tanh(1.1 * np.sin(2 * t)) / np.tanh(1.1)
     step = K * SS
     mark = np.ones((size[1] * SS, size[0] * SS), bool)
@@ -330,7 +332,7 @@ def infinity(strip: np.ndarray) -> np.ndarray:
     colours = np.dstack([ndi.map_coordinates(field[..., c], (gy, gx), order=1) for c in range(3)])
     sign = np.zeros_like(canvas)
     sign[..., :3], sign[..., 3] = (16, 13, 18), ndi.gaussian_filter(shade, 1.6) * 205
-    body = np.dstack((np.clip(colours * 1.04, 0, 255), line * 255))
+    body = np.dstack((np.clip(colours * 1.12, 0, 255), line * 255))
     return finish(lay(canvas, lay(sign, body)), 2, 0.03)
 
 
@@ -341,12 +343,12 @@ def day_frame(strip: np.ndarray) -> np.ndarray:
     clean = strip.copy()
     clean[3:5, 707:713] = clean[3:5, 700:706]                  # the two pointers are drawn on their own
     clean[34:36, 706:713] = clean[34:36, 714:721]
-    draw_frame(canvas, clean, DAY, 2, origin, 2.0)
+    draw_frame(canvas, clean, DAY, 2, origin, 2.0, ("top", "left"))
     yy, xx = np.mgrid[0:canvas.shape[0], 0:canvas.shape[1]]
     ux, uy = origin[0] + (xx + 0.5) / (K * SS), origin[1] + (yy + 0.5) / (K * SS)
     dx = ux - 710.5
     for tip, base, half, foot in ((3.0, 5.0, 2.6, 8.0), (31.0, 34.6, 3.3, 34.6)):
-        up = np.clip((uy - tip) / (base - tip), 0, 1) * half
+        up = np.clip((uy - tip) / (base - tip), 0, 1) * half if foot == base else np.where(uy < base, 0.62, half)      # the upper pointer hangs on a pin
         down = np.clip((foot - uy) / max(foot - base, 1e-6), 0, 1) * half if foot > base else half
         inside = (np.abs(dx) < np.minimum(up, down)) & (uy > tip) & (uy < foot)
         light = np.clip(0.5 - dx / 2.0, 0, 1)[..., None]
@@ -385,6 +387,10 @@ def rivet(strip: np.ndarray) -> np.ndarray:
 
 def hourglass(strip: np.ndarray, picture: np.ndarray) -> np.ndarray:
     """The painted hourglass cut from its magenta ground, laid on the original's outline, its slow colours the original's."""
+    # The original's glass stands a little to the right between its bars.
+    top, bottom, step = (round(picture.shape[0] * v) for v in (*GLASS_ROWS, GLASS_SHIFT))
+    picture = picture.copy()
+    picture[top:bottom] = np.roll(picture[top:bottom], step, axis=1)
     ground = np.clip((np.minimum(picture[..., 0], picture[..., 2]) - picture[..., 1] - 60) / 120, 0, 1)
     solid = ground < 0.5
     rows, columns = np.flatnonzero(solid.mean(1) > 0.05), np.flatnonzero(solid.mean(0) > 0.05)
@@ -408,7 +414,10 @@ def hourglass(strip: np.ndarray, picture: np.ndarray) -> np.ndarray:
     units = np.mgrid[0:h, 0:w] + 0.5
     uy, ux = (units[0] + y) / K, (units[1] + x) / K
     grid = (np.floor(uy).astype(int), np.floor(ux).astype(int))
-    for _ in range(1):
+    bars = np.clip((6.3 - uy) * 2, 0, 1) + np.clip((uy - 31.7) * 2, 0, 1)
+    glow = np.clip((out.max(-1) - out.min(-1) - 60) / 60, 0, 1) * (1 - bars)
+    out = out + (out @ LUMA - out.transpose(2, 0, 1)).transpose(1, 2, 0) * 0.16 * glow[..., None]      # the painter's sand is more orange than the original's
+    for gain in (0.55 + 0.35 * bars, 0.9 * bars):              # the bars take the original's tones whole, the glass half (its thin parts lie beside other pixels)
         weight, total = np.zeros(strip.shape[:2]), np.zeros((*strip.shape[:2], 3))
         np.add.at(weight, grid, alpha)
         np.add.at(total, grid, out * alpha[..., None])
@@ -416,7 +425,7 @@ def hourglass(strip: np.ndarray, picture: np.ndarray) -> np.ndarray:
         miss = np.where(known[..., None], strip[..., :3] - total / np.maximum(weight, 1e-6)[..., None], 0)
         near = ndi.gaussian_filter(known.astype(float), 1.1)
         slow = np.dstack([ndi.gaussian_filter(miss[..., c], 1.1) for c in range(3)]) / np.maximum(near, 0.05)[..., None]
-        out = np.clip(out + 0.55 * np.dstack([ndi.map_coordinates(slow[..., c], (uy - 0.5, ux - 0.5), order=1) for c in range(3)]), 0, 255)
+        out = np.clip(out + gain[..., None] * np.dstack([ndi.map_coordinates(slow[..., c], (uy - 0.5, ux - 0.5), order=1) for c in range(3)]), 0, 255)
     # The empty glass is clear: the iron shows through it; its lights, the sand, the outline and the bars stay solid.
     light, hue = out @ LUMA, out.max(-1) - out.min(-1)
     within = ndi.gaussian_filter(ndi.binary_erosion(alpha > 0.99, iterations=round(1.1 * K)).astype(float), 0.8)
@@ -435,14 +444,14 @@ def pinned(path: Path, digest: str) -> np.ndarray:
 def chips(specks: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     """The original's light and dark specks as chips and scratches of the plaster with a clear, uneven edge: drawn larger, cut where the speck is half as strong as its middle, brought down."""
     width, height = size
-    light = sized(specks @ LUMA, (width * 3, height * 3))
+    light = sized(specks @ LUMA, (width * 3, height * 3), Image.BILINEAR)
     unit = width * 3 / specks.shape[1]
     rough = grain(light.shape, 2070, (1.6, 1.6))
     out = np.zeros_like(light)
     for sign in (1, -1):
         part = np.maximum(sign * light, 0)
         top = ndi.gaussian_filter(ndi.maximum_filter(part, round(1.3 * unit) | 1), 0.25 * unit)
-        chip = np.clip((part - top * (0.52 + 0.07 * rough)) * 1.2 + 0.5, 0, 1) * np.clip((top - 5) / 5, 0, 1)
+        chip = np.clip((part - top * (0.52 + 0.10 * rough)) * 3 + 0.5, 0, 1) * np.clip((top - 2) / 3, 0, 1)
         out += sign * chip * top * 1.15
     out = out.reshape(height, 3, width, 3).mean((1, 3))
     return out[..., None] * np.array((1.0, 1.0, 0.92))
@@ -465,6 +474,9 @@ def day_strip(original: np.ndarray, painted: np.ndarray) -> np.ndarray:
     fibre = grain((height, width), 207, (0.5, 0.5))[..., None] * 0.022
     specks = original - np.dstack([ndi.gaussian_filter(original[..., c], 1.1) for c in range(3)])
     relief = chips(specks, size)
+    # As strong as the original's own specks, zone by zone.
+    aim, got = (np.sqrt(ndi.gaussian_filter(v ** 2, 4)) for v in (specks @ LUMA, sized(relief, units, Image.BOX) @ LUMA))
+    relief = relief * sized(np.clip(1.15 * aim / np.maximum(got, 1), 0.8, 2.8), size)[..., None]
     own = clean * (1 + fibre) + relief
     out = painted * (1 - sky[..., None]) + own * sky[..., None]
     for soft in (3.0, 1.4):
