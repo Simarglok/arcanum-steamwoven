@@ -73,13 +73,20 @@ public sealed record ScrRuleProfile
     /// </summary>
     public bool DialogEndStoreOverwritesFirstLine { get; init; }
 
+    /// <summary>
+    /// ARC-MAGIC-5646 (gameplay bug in the installed data, ledger VL11): the tile script 1387 completes quest 1079 only for a PC its loop over the critters in vicinity meets before any NPC, and the list has the critter that entered the
+    /// sector last first, so a follower that walks behind the hero into the sector keeps the quest from being completed. The original lists them so in every run (0x440B40, 0x4E3A70); Steamwoven puts the PC first of its sector in the
+    /// run of a tile script (for the other 21 installed tile scripts that read the list the PC's place changes nothing). Every other run keeps the original's order in both modes.
+    /// </summary>
+    public bool TileVicinityKeepsEntryOrder { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly ScrRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail behaviour.</summary>
     public static readonly ScrRuleProfile Original = new() { Name = "original", GlobalFlagWriteSpills = true, TileScriptChangesDiscarded = true, CallDelayWraps = true,
         VicinityListCapped = true, CreatedItemsUnbounded = true, HelmetUnwieldKeepsEffect = true,
-        CreatureRunTileNeverRuns = true, DialogEndStoreOverwritesFirstLine = true };
+        CreatureRunTileNeverRuns = true, DialogEndStoreOverwritesFirstLine = true, TileVicinityKeepsEntryOrder = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ScrRuleProfile> All { get; } = new[] { Steamwoven, Original };

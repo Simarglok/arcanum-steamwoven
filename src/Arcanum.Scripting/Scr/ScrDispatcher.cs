@@ -86,6 +86,7 @@ public static class ScrDispatcher
         options ??= new();
         options.Validate(host);
         if (e.Triggerer.Code is null) return Ended(ScrOutcome.SkipDefault, ScrStop.InvalidEvent);
+        if (!options.Rules.TileVicinityKeepsEntryOrder) options = options with { PcFirstInVicinity = true };
         return RunPlaced(ScrSource.Tile, e.Slot, new(e.Triggerer, null, null), host, options, discard: options.Rules.TileScriptChangesDiscarded);
     }
 
