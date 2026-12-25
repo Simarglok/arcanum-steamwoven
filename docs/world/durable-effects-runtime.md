@@ -281,7 +281,11 @@ Slice E1-d of the [missing-systems plan](../project/missing-systems-plan.md) (ma
   (encumbrance's speed) and the stat ranges, and read the map data's effects and poison where the session holds its own. The Max followers line adds the getter's follower at Persuasion training Expert or Master (ledger AP4). The skills page still reads the map data's effects.
   Census (`LevelledCombatStatsCensusRealDataTests`, unharmed), before and now: speed of Magnus 9 and 7 as recruited, 18 and 16 at level 50, of Doc Roberts 12 and 10, 18 and 16; the maximum of the range for carry weight 10000 (Chukka 11000 before, 13000 at level 50; Thorvald, Murgo, Sogg Mead Mug and an orc thug), heal rate 6
   (five companions at level 50, 7 before) and poison recovery 20 (Jormund, 21 before); the minimum 1 of max followers (Gorgoth, the Warven and the Black Defiler, 0 before). No primary stat, damage bonus, armour class adjustment, reaction modifier or aptitude line moves. The resistance lines are unchanged.
-- Tests: `NpcEffectStateTests`, `EffectConsumerStateTests`, `LevelledCombatStatsTests`, `AreaNpcSheetTests`, `QuestScenarioNpcStoredEffectsRealDataTests`.
+- **Encumbrance of bought strength (ARC-COMBAT-5649).** Each strength point a companion's scheme buys recalculates its entries of effect 158 when it changes the encumbrance level ([auto-level session](advancement-runtime.md), ledger AL15), so its speed on the sheet, in a fight and on a walk follows at once.
+  Census (the same test class, 37 companions, 94 strength points up to level 50). With the items they are placed with, nothing changes: every companion is at level 0, and Magnus and Doc Roberts keep the one entry their map data stores, as in the original, which compares levels and not the list.
+  Loaded to half of the recruit's carry weight (level 3, three entries), 12 lose entries. The changes of three, speed before and after the step: Sogg Mead Mug at level 5 (3 to 2 entries, speed 4 to 6), Gar at levels 12 and 29 (3 to 2 to 1; 6 to 8, 14 to 16), Magnus at 23 and 45 (3 to 2 to 1; 6 to 8, 14 to 16).
+  Not built: an item entering or leaving an NPC's list recalculates nothing yet ([#5707](https://github.com/Simarglok/arcanum-steamwoven/issues/5707)), so a companion the hero loads gets its entries only at its next strength write that changes the level.
+- Tests: `NpcEffectStateTests`, `EffectConsumerStateTests`, `LevelledCombatStatsTests`, `FollowerEncumbranceTests`, `AreaNpcSheetTests`, `QuestScenarioNpcStoredEffectsRealDataTests`.
 
 ## Consumers of resistance and stat changes (ARC-MAGIC-027)
 

@@ -155,6 +155,8 @@ public sealed record SessionFollowerLevelResult(GameSessionDisposition Dispositi
 {
     /// <summary>ARC-SCRIPT-4021: the first rewield (0x465530) of the scheme's magick and tech point writes that could not run (None when every one ran or there were none); the level stands either way.</summary>
     public GameSessionFailure RewieldFailure { get; init; }
+    /// <summary>ARC-COMBAT-5649: the first strength write of the scheme whose encumbrance recalculation (0x45F820) could not run, although the original's cannot fail (None when every one ran, none changed the level or there were none); the level stands either way.</summary>
+    public GameSessionFailure EncumbranceFailure { get; init; }
     /// <summary>ARC-SCRIPT-4021: the lines the rewielded items' wield scripts printed, in order (the NPC triggerer's reading).</summary>
     public IReadOnlyList<SessionScriptMessage> Messages { get; init; } = [];
     /// <summary>ARC-SCRIPT-4021: the eye candy the same scripts made, in order.</summary>
@@ -285,7 +287,7 @@ public sealed partial class GameSessionOwner
     /// changes and poison now. A level that would not rise changes nothing. Refused, in order: no scheme data
     /// (<see cref="GameSessionFailure.AdvancementUnavailable"/>); an invalid entity, sheet, scheme, modifiers or step
     /// (<see cref="GameSessionFailure.InvalidAdvancement"/>); the version; a new record beyond the budget; the revision.
-    /// ARC-SCRIPT-4021: each magick or tech point write of the scheme rewields the NPC on the shown map through <paramref name="wield"/> (<see cref="RewieldAutoLevel"/>).
+    /// ARC-SCRIPT-4021: each magick or tech point write of the scheme rewields the NPC on the shown map through <paramref name="wield"/>, and each strength write that changes its encumbrance level recalculates it (ARC-COMBAT-5649; <see cref="RunAutoLevelWrites"/>).
     /// </summary>
     public SessionFollowerLevelResult LevelFollower(GameSessionVersion expected, SessionNpcAdvancement loaded, AdvancementModifiers modifiers,
         FollowerLevelStep step, SessionNpcWieldScripts? wield = null)
@@ -300,13 +302,13 @@ public sealed partial class GameSessionOwner
         if (up.Level == record.Sheet.Level) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, up, null, record, Version);
         if (!_advancement.Npcs.ContainsKey(next.Entity) && _advancement.Npcs.Count >= _limits.MaxAdvancementRecords)
             return RejectFollower(GameSessionFailure.BudgetExceeded);
-        var writes = outcome?.PointWrites ?? [];
+        var writes = outcome?.Writes ?? [];
         if (!RevisionsLeft(writes.Length)) return RejectFollower(GameSessionFailure.RevisionExhausted);
-        var rewields = RewieldAutoLevel(record, writes, wield);
+        var ran = RunAutoLevelWrites(record, writes, wield);
         _advancement.Npcs[next.Entity] = next;
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, up, outcome, next, Version)
-        { RewieldFailure = rewields.Failure, Messages = rewields.Messages, EyeCandies = rewields.EyeCandies };
+        { RewieldFailure = ran.Failure, Messages = ran.Messages, EyeCandies = ran.EyeCandies, EncumbranceFailure = ran.Encumbrance };
     }
 
     // One follower update (0x4A6CB0): the new level and points, then the NPC's scheme after a rise (rule 70 after it completes).
@@ -324,19 +326,27 @@ public sealed partial class GameSessionOwner
         return (up, outcome, record with { Sheet = outcome.Sheet });
     }
 
-    // The revisions of a level update: one, and two for each rewield of the scheme's point writes (the write and the runs' changes).
+    // The revisions of a level update: one, and two for each write of the scheme (a point write and its rewield's changes; a strength write's removal and add of effect 158).
     private bool RevisionsLeft(int writes) => _revision <= long.MaxValue - 1 - 2L * writes;
 
     // ARC-SCRIPT-4021 (0x4B0980 cases 22 and 23, then 0x465530): the rewields of an NPC's auto-level, one after each magick or tech point write of its scheme, planned and applied in order on the shown map with the record's
     // sheet as that write left it. One that cannot be planned (no host, an NPC the shown map does not list, a script the session cannot apply) changes nothing and is reported; the level stands. The caller writes the final record.
-    private (GameSessionFailure Failure, IReadOnlyList<SessionScriptMessage> Messages, IReadOnlyList<ScrEyeCandy> EyeCandies) RewieldAutoLevel(SessionNpcAdvancement record,
-        IReadOnlyList<AdvancementSheet> writes, SessionNpcWieldScripts? wield)
+    // ARC-COMBAT-5649 (0x4B0980 case 0, then 0x45F820): a strength write among them recalculates the NPC's encumbrance the same way, at its place in the run, with the level read before and after that one point (PlanNpcStrengthWrite, as a spell's write).
+    // It belongs to the writes of this step only: a load restores the record and the effect list and writes nothing.
+    private (GameSessionFailure Failure, GameSessionFailure Encumbrance, IReadOnlyList<SessionScriptMessage> Messages, IReadOnlyList<ScrEyeCandy> EyeCandies) RunAutoLevelWrites(SessionNpcAdvancement record,
+        IReadOnlyList<AutoLevelWrite> writes, SessionNpcWieldScripts? wield)
     {
-        var failure = GameSessionFailure.None;
+        var (failure, encumbrance) = (GameSessionFailure.None, GameSessionFailure.None);
         var messages = new List<SessionScriptMessage>();
         var candies = new List<ScrEyeCandy>();
-        foreach (var sheet in writes)
+        foreach (var (sheet, strengthBefore) in writes)
         {
+            if (strengthBefore is { } strength)
+            {
+                var refused = WriteAutoLevelStrength(record with { Sheet = sheet }, strength, wield);
+                if (encumbrance == GameSessionFailure.None) encumbrance = refused;
+                continue;
+            }
             _advancement.Npcs[record.Entity] = record with { Sheet = sheet };
             Revise();
             var map = QueryActor().Map;
@@ -350,7 +360,19 @@ public sealed partial class GameSessionOwner
             messages.AddRange(done.Messages);
             candies.AddRange(done.EyeCandies);
         }
-        return (failure, messages.AsReadOnly(), candies.AsReadOnly());
+        return (failure, encumbrance, messages.AsReadOnly(), candies.AsReadOnly());
+    }
+
+    // ARC-COMBAT-5649: one strength point of a scheme: the level before the store, the store, the recalculation when the level changed. Without the NPC's combat values (no wield context) its load cannot be read.
+    private GameSessionFailure WriteAutoLevelStrength(SessionNpcAdvancement written, int before, SessionNpcWieldScripts? wield)
+    {
+        _advancement.Npcs[written.Entity] = written;
+        if (wield is null) return GameSessionFailure.InventoryUnavailable;
+        var map = QueryActor().Map;
+        var (failure, change) = PlanNpcStrengthWrite(wield.Target, map, NpcStatsOverSheet(written.Entity, wield.Stored), before, written.Sheet.Stats[0]);
+        if (change is null) return failure;
+        var result = RecalculateNpcEncumbrance(wield.Target, map, change.Rule, change.Level);
+        return result.Disposition == GameSessionDisposition.Rejected ? result.Failure : GameSessionFailure.None;
     }
 
     /// <summary>A waiting follower's missed level steps, or null when it has none (ARC-WORLD-047). An invalid entity id throws.</summary>
@@ -412,25 +434,25 @@ public sealed partial class GameSessionOwner
         FollowerLevelUp? last = null;
         AutoLevelOutcome? lastOutcome = null;
         var now = record;
-        var writes = new List<AdvancementSheet>();
+        var writes = new List<AutoLevelWrite>();
         foreach (var entry in steps)
             for (var i = 0; i < entry.Times; i++)
             {
                 var (up, outcome, next) = StepFollower(rules, now, modifiers, entry.Step);
                 last = up;
-                if (outcome is not null) { lastOutcome = outcome; writes.AddRange(outcome.PointWrites); }
+                if (outcome is not null) { lastOutcome = outcome; writes.AddRange(outcome.Writes); }
                 now = next;
             }
         var levelled = !ReferenceEquals(now, record);
         if (levelled && !_advancement.Npcs.ContainsKey(now.Entity) && _advancement.Npcs.Count >= _limits.MaxAdvancementRecords)
             return RejectFollower(GameSessionFailure.BudgetExceeded);
         if (!RevisionsLeft(writes.Count)) return RejectFollower(GameSessionFailure.RevisionExhausted);
-        var rewields = RewieldAutoLevel(record, writes, wield);
+        var ran = RunAutoLevelWrites(record, writes, wield);
         if (levelled) _advancement.Npcs[now.Entity] = now;
         _advancement.Missed.Remove(loaded.Entity);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, last, lastOutcome, now, Version)
-        { RewieldFailure = rewields.Failure, Messages = rewields.Messages, EyeCandies = rewields.EyeCandies };
+        { RewieldFailure = ran.Failure, Messages = ran.Messages, EyeCandies = ran.EyeCandies, EncumbranceFailure = ran.Encumbrance };
     }
 
     private SessionDeferLevelResult RejectDefer(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, null, new(_identity, _revision));

@@ -116,6 +116,71 @@ public sealed class LevelledCombatStatsCensusRealDataTests
         Assert.IsTrue(sheets > 0, "the installed companions give sheets");
     }
 
+    /// <summary>Opt-in ARC-COMBAT-5649 census: the installed companions' entries of effect 158 (encumbrance) and speed, level by level up to 50 under their own schemes: with the items they are placed with, and loaded by the hero to half of the
+    /// recruit's carry weight (level 3, with the three entries the original's insertion gives); the numbers of the PR and the docs.</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void The_encumbrance_a_levelled_companion_loses_is_counted(bool loaded)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
+        var installed = InstalledCompanions.Read(root);
+        using var session = InstalledCompanions.Session(root, installed.Hero);
+        var map = session.QueryActor().Map;
+        var known = installed.All.Where(companion => companion.Fields is not null).Select((companion, index) =>
+        {
+            var entity = $"oid:companion:{index}";
+            var build = SessionCritterCombat.From(entity, companion.Fields!).Combat!;
+            var half = session.Levelled(build).EffectiveStat(CharacterStat.CarryWeight, LifeState.Unharmed) / 2;
+            IReadOnlyList<SessionSeedItem> load = loaded ? [new($"oid:pack:{index}", new(new(SessionItemType.Generic, 0, 0, 0), half, 0, 0, null, []), null)] : companion.Load;
+            return (companion.Who, Fields: companion.Fields!, Load: load, Entity: entity, Build: build);
+        }).ToArray();
+        Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(map, new(
+            [.. known.Select(c => new SessionSeedHolder(c.Entity, SessionHolderKind.Npc, false, false, [], [.. c.Load.Select(item => item.Entity)]))], [.. known.SelectMany(c => c.Load)])).Failure);
+        var kind = loaded ? "loaded" : "placed";
+        int stored = 0, changed = 0, points = 0;
+        foreach (var (who, fields, _, entity, build) in known)
+        {
+            var input = AreaAdvancement.Npc(entity, fields, installed.Hero.Effects!)!.Value;
+            var wield = new SessionNpcWieldScripts(new AreaAiShotTests.PickupScripts(), build.Target, fields.Critter!.BaseStats);
+            if (session.QueryNpcEffects(build.Target)!.Count(158) > 0) stored++;
+            (int Entries, int Speed, int Strength, SessionNpcCarry Carry) Read()
+            {
+                var strength = session.QueryNpcAdvancement(input.Loaded).Sheet.Stats[0];
+                return (session.QueryNpcEffects(build.Target)!.Count(158), session.Levelled(build).EffectiveStat(CharacterStat.Speed, LifeState.Unharmed), strength,
+                    session.QueryNpcCarry(map, build.Target, session.NpcStatsOverSheet(entity, fields.Critter.BaseStats), strength)!);
+            }
+            var last = Read();
+            if (loaded)
+            {
+                Assert.AreEqual(3, last.Carry.Level, who);
+                Assert.AreNotEqual(GameSessionDisposition.Rejected, session.RecalculateNpcEncumbrance(build.Target, map, session.EncumbranceRule()!, 3).Disposition, who);
+                last = Read();
+            }
+            Console.WriteLine($"ARC-COMBAT-5649 {kind} recruit {who} level={input.Loaded.Sheet.Level} st={last.Strength} load={last.Carry.Weight}/{last.Carry.CarryWeight} encumbrance={last.Carry.Level} entries={last.Entries} speed={last.Speed}");
+            var any = false;
+            for (var level = input.Loaded.Sheet.Level; level < 50; level++)
+            {
+                var up = session.LevelFollower(session.Version, input.Loaded, input.Modifiers, new(level, level + 1), wield);
+                if (up.Disposition != GameSessionDisposition.Changed) break;
+                Assert.AreEqual(GameSessionFailure.None, up.EncumbranceFailure, who);
+                points += up.Scheme!.Writes.Count(write => write.StrengthBefore is not null);
+                var now = Read();
+                Assert.AreEqual(now.Carry.Level == last.Carry.Level ? last.Entries : Arcanum.Simulation.Items.CarryRules.EffectEntries(now.Carry.Level), now.Entries, $"{who} {level + 1}");
+                if (now.Entries != last.Entries)
+                {
+                    any = true;
+                    Console.WriteLine($"ARC-COMBAT-5649 {kind} level={level + 1} {who} st {last.Strength} -> {now.Strength} load {now.Carry.Weight}/{now.Carry.CarryWeight} entries {last.Entries} -> {now.Entries} speed {last.Speed} -> {now.Speed}");
+                }
+                last = now;
+            }
+            if (any) changed++;
+        }
+        Console.WriteLine($"ARC-COMBAT-5649 {kind} total companions={known.Length} stored-entries={stored} changed={changed} strength-points={points}");
+        // Placed: two companions store one entry each at level 0, and the original keeps it too, since their level does not change.
+        Assert.AreEqual((2, true, loaded), (stored, points > 0, changed > 0));
+    }
+
     private readonly record struct Shown(int Damage, int Armour, int Dodge, int Level, int Aptitude, int Intelligence, int Constitution, int Willpower)
     {
         public override string ToString() => $"doll {Damage}/{Armour} dodge {Dodge} level {Level} aptitude {Aptitude} int {Intelligence} con {Constitution} will {Willpower}";
