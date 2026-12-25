@@ -341,7 +341,7 @@ public sealed class NpcWearStateTests
         const string Saved = "\"npcWorn\":[{\"npc\":\"guard\",\"worn\":[{\"slot\":1000,\"item\":\"helmet\"},{\"slot\":1001,\"item\":\"ring\"}," +
             "{\"slot\":1004,\"item\":\"made:2\"},{\"slot\":1006,\"item\":\"made:3\"}]}]";
         StringAssert.Contains(text, ",\"generated\":[]," + Saved + ",\"itemFields\":[],\"holderSlots\":[],\"lastDrops\":[],\"npcBodyArt\":[\"guard\"]},\"objects\":{\"junkPiles\":[],\"bloodPools\":[],\"lastJunkNumber\":0,\"lastPoolNumber\":0,\"state\":[],\"links\":[],\"created\":[],\"lastCreatedNumber\":0}");
-        StringAssert.Contains(text, "\"schemaVersion\":113");
+        StringAssert.Contains(text, "\"schemaVersion\":114");
         using (var restored = Restore(Decode(text)))
         {
             Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
@@ -353,9 +353,9 @@ public sealed class NpcWearStateTests
         CollectionAssert.AreEqual(new[] { "guard" }, owner.Capture().Inventory.NpcBodyArt.ToArray());
         using (var restored = Restore(Decode(text))) CollectionAssert.AreEqual(new[] { "guard" }, restored.Capture().Inventory.NpcBodyArt.ToArray());
         // A save of schema 109 holds no mark (the map art stood): it loads with none and writes the field.
-        var older = text.Replace("\"schemaVersion\":113", "\"schemaVersion\":109", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[\"guard\"]", "", StringComparison.Ordinal).Replace(",\"itemStolen\":false", "", StringComparison.Ordinal);
+        var older = text.Replace("\"schemaVersion\":114", "\"schemaVersion\":109", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[\"guard\"]", "", StringComparison.Ordinal).Replace(",\"itemStolen\":false", "", StringComparison.Ordinal).Replace(NoSpellCollege, "", StringComparison.Ordinal);
         Assert.AreEqual(0, Decode(older).Inventory.NpcBodyArt.Count);
-        Assert.AreEqual(text.Replace(",\"npcBodyArt\":[\"guard\"]", ",\"npcBodyArt\":[]", StringComparison.Ordinal), GameSessionSnapshotCodec.Encode(Decode(older)));
+        Assert.AreEqual(text.Replace(",\"npcBodyArt\":[\"guard\"]", ",\"npcBodyArt\":[]", StringComparison.Ordinal).Replace(NoSpellCollege, ",\"spellCollege\":0", StringComparison.Ordinal), GameSessionSnapshotCodec.Encode(Decode(older)));
         // A mark of an NPC the session holds no worn record for is no save of this session: refused.
         Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(Decode(text.Replace("[\"guard\"]}", "[\"chest\"]}", StringComparison.Ordinal)), RestoreOptions()).Failure);
         // Marks repeated or naming no holder are refused.
