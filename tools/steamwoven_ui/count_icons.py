@@ -14,7 +14,7 @@ game's larger pictures of the same objects (arts 398 to 401, in the installed pa
 
 - **Object and wood apart.** Art 221 paints the common plank under the signs, so `plank.bare_plank` shows the wood without them; what differs is the sign and its shadow.
 - **Place** (`PLACES`): each sign's scale and corner are fitted to the original's (`fit` searches them; the numbers are kept here).
-- **Light and colour**: each paint of a sign (grey, red, yellow and brown, blue) gets the original's hue as a whole, then the brightness alone is moved softly (`SMOOTH`) to the original's, so the light from the
+- **Light and colour**: each paint of each sign (grey, red, brown, yellow, blue) gets the original's hue as a whole, then the brightness alone is moved softly (`SMOOTH`) to the original's, so the light from the
   upper left and the dark right sides are the original's and no hue spills over an edge. What is finer than its pixel stays the sheet's, and the original's dither does not come back.
 - **Shadow** (`SHADOW`): the original has a soft dark rim round every sign; its width, strength and shift are measured, one rule for all five.
 
@@ -111,13 +111,13 @@ def over(sign: np.ndarray, shade: np.ndarray, wood: np.ndarray) -> np.ndarray:
 
 
 def materials(colour: np.ndarray) -> list[np.ndarray]:
-    """The picture's paints as masks: grey, red, yellow and brown, blue-violet."""
+    """The picture's paints as masks: grey, red, brown, yellow, blue-violet."""
     high, low = colour.max(-1), colour.min(-1)
     r, g, b = np.moveaxis(colour, -1, 0)
     grey = (high - low) < 0.22 * np.maximum(high, 1)
     blue = ~grey & (b >= g) & (b >= 0.9 * r)
-    red = ~grey & ~blue & ((g - b) < 0.35 * (r - b))
-    return [grey, red, ~grey & ~blue & ~red, blue]
+    warm = np.where(grey | blue, np.nan, (g - b) / np.maximum(r - b, 1))      # 0 red, 1 yellow
+    return [grey, warm < 0.2, (warm >= 0.2) & (warm < 0.55), warm >= 0.55, blue]
 
 
 def hued(colour: np.ndarray, alpha: np.ndarray, original: np.ndarray) -> np.ndarray:
@@ -125,7 +125,7 @@ def hued(colour: np.ndarray, alpha: np.ndarray, original: np.ndarray) -> np.ndar
     out = colour.copy()
     for paint in materials(colour):
         cover = reduced((paint * alpha)[..., None])[..., 0]
-        weight = np.maximum(cover - 0.6, 0)
+        weight = np.maximum(cover - 0.5, 0)
         if weight.sum() < 1.5:
             continue
         own = (reduced(colour * alpha[..., None] * paint[..., None]) / np.maximum(cover, 1e-3)[..., None] * weight[..., None]).sum((0, 1))
@@ -136,14 +136,16 @@ def hued(colour: np.ndarray, alpha: np.ndarray, original: np.ndarray) -> np.ndar
     return out
 
 
-def corrected(sign: np.ndarray, original: np.ndarray, wood: np.ndarray, shade: np.ndarray) -> np.ndarray:
-    """The sign with the original's light and dark: hue by paint (`hued`), then brightness alone moved softly, one gain for the three channels, so no colour spills over a paint's edge."""
+def corrected(sign: np.ndarray, original: np.ndarray, wood: np.ndarray, shade: np.ndarray, areas=((slice(0, None), slice(0, None)),)) -> np.ndarray:
+    """The sign with the original's light and dark: hue by paint in each of the `areas` (`hued`), then brightness alone moved softly, one gain for the three channels, so no colour spills over a paint's edge."""
     alpha = sign[..., 3]
     cover = reduced(alpha[..., None])[..., 0]
     weight = np.kron(np.clip((cover - 0.4) / 0.5, 0, 1), np.ones((FINE, FINE)))
     spread = np.maximum(ndi.gaussian_filter(weight, SMOOTH * FINE), 1e-3)
     colour = np.where(alpha[..., None] > 1e-3, sign[..., :3] / np.maximum(alpha, 1e-3)[..., None], 0)
-    colour = hued(colour, alpha, original)
+    for rows, columns in areas:
+        big = tuple(slice(part.start * FINE, part.stop and part.stop * FINE) for part in (rows, columns))
+        colour[big] = hued(colour[big], alpha[big], original[rows, columns])
     for _ in range(ROUNDS):
         now = reduced(over(np.dstack([colour * alpha[..., None], alpha]), shade, wood)) @ LUMA
         ratio = np.log(np.maximum(original @ LUMA, 4) / np.maximum(now, 4))
@@ -251,7 +253,8 @@ def build(local_root: Path) -> Image.Image:
     original, wood = ground(local_root)
     plane = composed(signs(local_root))
     shade = shadow_of(plane[..., 3])
-    return master(corrected(plane, original, np.kron(wood, np.ones((FINE, FINE, 1))), shade), shade)
+    areas = [(slice(max(first - 2, 0), last + 3), slice(*columns)) for _, _, columns, (first, last) in SIGNS.values()]
+    return master(corrected(plane, original, np.kron(wood, np.ones((FINE, FINE, 1))), shade, areas), shade)
 
 
 def measure(image: Image.Image, local_root: Path) -> dict[str, dict]:
