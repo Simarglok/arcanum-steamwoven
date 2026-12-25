@@ -190,9 +190,9 @@ public sealed class LevelledCombatStatsCensusRealDataTests
             Console.WriteLine($"ARC-COMBAT-5703 total {name}: companions={companions} skills-moved={moved} step-buys-otherwise={bought} still-at-25={later}");
             foreach (var line in lines) Console.WriteLine($"ARC-COMBAT-5703 {name} {line}");
         }
-        // The purchases read the unspent points (stat 21) through the effective getter too: it matters only if an installed effect changes them.
+        // The purchases read the unspent points (stat 21) and the level (stat 17) through the effective getter too: it matters only if an installed effect changes them.
         Assert.IsFalse(Enumerable.Range(0, 400).Select(number => installed.Hero.Effects!(number)).OfType<Arcanum.Data.Characters.EffectRule>()
-            .Any(rule => rule.Changes.Any(c => c.Kind == Arcanum.Data.Characters.EffectAttributeKind.Stat && c.Attribute == 21)), "no installed effect changes the unspent points");
+            .Any(rule => rule.Changes.Any(c => c.Kind == Arcanum.Data.Characters.EffectAttributeKind.Stat && c.Attribute is 17 or 21)), "no installed effect changes the level or the unspent points");
         Assert.IsTrue(rules.Length > 0, "the installed spells add effects");
     }
 

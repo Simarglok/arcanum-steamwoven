@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Arcanum.Data.Technology;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Technology;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -57,6 +58,21 @@ public sealed class NpcAssemblyStateTests
 
     private static string[] List(GameSessionOwner owner, string npc) =>
         owner.QueryMapInventory(Exterior)!.Holders.Single(h => h.Entity == npc).Items.Select(i => i.Entity).ToArray();
+
+    /// <summary>ARC-COMBAT-5703: the crafter facts a window keeps follow the effect list the session holds now.</summary>
+    [TestMethod]
+    public void The_crafters_counting_degree_follows_the_sessions_effects()
+    {
+        using var owner = Owner();
+        var crafter = Crafter("oid:smith", intelligence: 8, gearDegree: 1);
+        var target = SessionLifeTarget.Critter("oid:smith", new LifeFacts(), LifeState.Unharmed);
+        int Counting() => owner.QueryNpcTechnology(crafter)!.Value[3].CountingDegree;
+        Assert.AreEqual(1, Counting());
+        Assert.AreEqual(GameSessionFailure.None, owner.AddNpcEffect(owner.Version, target, new SessionEffectDefinition(150, [new(Arcanum.Data.Characters.EffectAttributeKind.Stat, 4, Arcanum.Data.Characters.EffectChangeOperator.Add, -4)]), EffectCause.Spell).Failure);
+        Assert.AreEqual(0, Counting(), "intelligence 4 does not carry degree 1");
+        Assert.AreEqual(GameSessionFailure.None, owner.RemoveNpcEffect(owner.Version, target, 150).Failure);
+        Assert.AreEqual(1, Counting());
+    }
 
     [TestMethod]
     public void The_npc_crafter_uses_its_own_list_and_expertise_and_keeps_the_product()
