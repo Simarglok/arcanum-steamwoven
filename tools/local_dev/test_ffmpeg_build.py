@@ -47,13 +47,28 @@ def member(name: str, kind: bytes = tarfile.REGTYPE, link: str = "") -> tarfile.
 
 class ConfigureTests(unittest.TestCase):
     def test_no_platform_asks_for_a_gpl_nonfree_or_version3_part_or_a_library(self):
-        for build in (build for platform in fb.PLATFORMS.values() for build in platform.builds):
+        for build in (platform.build for platform in fb.PLATFORMS.values()):
             line = fb.configure_line(build)
             for option in (*fb.FORBIDDEN_OPTIONS, "--enable-lib"):
                 self.assertNotIn(option, line)
             for option in ("--disable-everything", "--disable-autodetect", "--disable-network", "--disable-doc"):
                 self.assertIn(option, build.configure)
             self.assertNotIn("/Users/", line)
+
+    def test_the_mac_programs_are_for_apple_silicon_only(self):  # ARC-DEV-5808
+        self.assertEqual(list(fb.configure_lines(fb.PLATFORMS["mac"])), ["arm64"])
+        answers = {"-archs": "arm64", "-l": "    minos 13.0\n", "-L": f"x:\n /usr/lib/libSystem.B.dylib (x)\n",
+                   "own": "GNU Lesser General Public License either version 2.1 of the License, or (at your option) any later version"}
+
+        def run(command, **_options) -> str:
+            tool = Path(command[0]).name
+            return "" if tool == "codesign" else answers["own" if tool == "ffmpeg" else command[1]]
+        with mock.patch.object(fb, "run", run):
+            fb.check_mac_program(Path("/x/ffmpeg"))
+            for key, bad, error in (("-archs", "x86_64 arm64", "architectures"), ("-l", "    minos 12.0\n", "minimum macOS"),
+                                    ("-L", "x:\n /opt/lib/a.dylib (x)\n", "outside the system"), ("own", "GPL", "does not say")):
+                with mock.patch.dict(answers, {key: bad}), self.assertRaisesRegex(fb.BuildError, error):
+                    fb.check_mac_program(Path("/x/ffmpeg"))
 
     def test_the_formats_the_game_asks_for_are_the_ones_built(self):
         source = (fb.REPO / "src/Arcanum.Presentation/Movies/FfmpegMovieSource.cs").read_text(encoding="utf-8")
