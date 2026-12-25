@@ -116,7 +116,7 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
         var grid = (AreaGridSession)world.Hero.Session!;
         var runtimeMap = world.Area.Snapshot.RuntimeMap;
         var map = new AreaSpellCastMap(owner, runtimeMap, grid.Snapshot, world.Area.Snapshot.Objects, world.Combat, () => world.HeroCell, () => null, key => world.PcOverlay.IsRemoved(key),
-            placed: () => CompanionPlaces(runtimeMap), visitors: () => Companions(runtimeMap)?.CastVisitors() ?? [],
+            placed: () => CompanionPlaces(runtimeMap), visitors: () => [.. Companions(runtimeMap)?.CastVisitors() ?? [], .. world.Inventory.FallenHere(world.Session, runtimeMap)],
             held: Holds, objects: row => world.ObjectTargetsOrNull()?.Target(owner, row.Key, trapped => world.Use.IsTrap(trapped) == true), dropMap: () => world.DropMap());
         var sceneries = world.CreatedSceneryTargets();
         map.CreatedTarget = entity => world.TrapsOrNull()?.LaidTarget(entity) ?? sceneries.Target(entity);
@@ -140,6 +140,7 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
     {
         var placed = new Dictionary<AreaObjectKey, (long X, long Y)?>();
         Companions(runtimeMap)?.PlaceForCast(placed);
+        foreach (var (_, row) in world.Inventory.FallenHere(world.Session, runtimeMap)) placed.TryAdd(row.Key, (row.WorldX!.Value, row.WorldY!.Value));
         return placed;
     }
 

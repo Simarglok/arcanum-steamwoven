@@ -48,6 +48,20 @@ public sealed class SingleHolderQueryTests
 
     private static string[] ItemsOf(GameSessionOwner owner, string holder) => owner.QueryMapHolder(Exterior, holder)!.Items.Select(item => item.Entity).ToArray();
 
+    [TestMethod]
+    public void ABodyOfAnotherMapIsLootedOnlyWhereItLies_ARC_WORLD_5729()
+    {
+        using var owner = Create();
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Cave, InventoryStateTests.Seed()).Failure);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new([], [])).Failure);
+        InventoryMutationResult Loot() => owner.LootItem(owner.Version, "corpse", "note", _ => SessionInsertVerdict.Accepted);
+        Assert.AreEqual(GameSessionFailure.UnknownHolder, Loot().Failure, "the corpse lies on its own map");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, null, [new(Cave, MapChangeKey.ForEntity("corpse", "npc.map"), Exterior.RuntimeMap)]).Disposition);
+        Assert.AreEqual((GameSessionDisposition.Changed, "note"), (Loot().Disposition, owner.QueryPcInventory().Single().Entity));
+        Assert.AreEqual(Cave, owner.QueryPcInventory().Single().Origin);
+        Assert.AreEqual(GameSessionFailure.ItemNotAvailable, Loot().Failure, "it is taken once");
+    }
+
     // ARC-DEV-3363: the changes a holder's view depends on besides the moves of an item between lists.
     [TestMethod]
     public void AKilledNpcIsListedDeadByBoth()

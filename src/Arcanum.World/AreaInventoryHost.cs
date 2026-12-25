@@ -398,6 +398,43 @@ public sealed class AreaInventoryHost
         }
     }
 
+    /// <summary>
+    /// ARC-WORLD-5729: attaches again the lists of the dead NPCs that lie on <paramref name="runtimeMap"/> and that its own seed does not list: those of another window of the map number
+    /// (<see cref="AttachFallenWindowHolders"/>) and those of another map number (a companion that died away from its home map). The list of such a body stays on its home map's seed, where every reader of a
+    /// companion's list finds it (<see cref="GameSessionOwner.QueryNpcHolder"/>); its row and its items' rows are kept with the added ones, so its body is drawn and picked under its own key and its items are named.
+    /// For the caller after every attach of a map, before the companion templates are asked who is dead. Costs a read of the home map for each such body the resolver has not read; none when there is none.
+    /// </summary>
+    public void AttachFallenHolders(GameSessionOwner session, int runtimeMap)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        AttachFallenWindowHolders(session, runtimeMap);
+        foreach (var (entity, home, _) in AreaVisitors.Here(session, new(runtimeMap), []))
+        {
+            if (home == runtimeMap || !session.QueryNpcKilled(entity) || _added.ContainsKey(entity) && session.QueryNpcHolder(entity) is not null) continue;
+            AttachCompanionHome(session, entity, home);
+            if (_resolver.Resolve(entity, home).Record is not { } found) continue;
+            _added[entity] = found.Row;
+            foreach (var item in found.Map.Seed.Holders.FirstOrDefault(holder => holder.Entity == entity)?.Items ?? [])
+                if (found.Map.TryGetRow(item, out var row)) _added[item] = row;
+        }
+    }
+
+    /// <summary>
+    /// ARC-WORLD-5729: the holder <paramref name="entity"/> as the session lists it for a reader on <paramref name="runtimeMap"/>: the map's own, else an NPC of another map number that stands here
+    /// (its away change names this map), whose list is on its home map's seed (<see cref="GameSessionOwner.QueryNpcHolder"/>). Null when neither lists it.
+    /// </summary>
+    public static SessionHolderInventory? HolderOn(GameSessionOwner session, int runtimeMap, string entity)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(entity);
+        if (session.QueryMapHolder(new(runtimeMap), entity) is { } own) return own;
+        return session.QueryNpcHolder(entity) is { } listed && AreaCompanionPlacement.Where(session, listed.Map, entity).Map.RuntimeMap == runtimeMap ? listed.Holder : null;
+    }
+
+    /// <summary>ARC-WORLD-5729: whether <paramref name="holder"/> is a dead NPC whose body lies on the map: one of the map's data that died on another map left no body here.</summary>
+    private static bool LiesDead(GameSessionOwner session, int runtimeMap, SessionHolderInventory? holder) =>
+        holder is { Kind: SessionHolderKind.Npc, Dead: true } && !(session.QueryMapChange(new(runtimeMap), AreaCompanionPlacement.MapKey(holder.Entity)) is { } away && away != runtimeMap);
+
     /// <summary>The ground item, dead NPC or (ARC-WORLD-101) standing container a press on <paramref name="key"/> acts on; null for
     /// anything else (a taken item, a living NPC, a broken container, an object of a map without a seed). A ground item the session will
     /// refuse (gold, ammunition, a key ring, a pickup or insert script) is still a target: the click reports the refusal, as a locked container's
@@ -413,7 +450,7 @@ public sealed class AreaInventoryHost
             map = _resolver.CreatedMapsOn(runtimeMap).FirstOrDefault(created => created.TryGetEntity(key, out _));
             if (map is null || !map.TryGetEntity(key, out entity!))
             {
-                // ARC-SCRIPT-4864 (CW7): the body of a dead NPC of another window is picked under its own row's key; its list was added to the session by the attach.
+                // ARC-SCRIPT-4864 (CW7), ARC-WORLD-5729: the body of a dead NPC of another window or map number is picked under its own row's key; its list was attached with it.
                 if (AddedDeadNpc(session, runtimeMap, key) is not { } fallen) return null;
                 return new(AreaInventoryTargetKind.DeadNpc, fallen.Entity, fallen.Row);
             }
@@ -424,19 +461,36 @@ public sealed class AreaInventoryHost
         if (current.Ground.FirstOrDefault(ground => ground.Item.Entity == entity) is { } lying) return session.QueryItemOff(new(runtimeMap), entity, lying.Item.Facts.OffInData) ? null : new(AreaInventoryTargetKind.GroundItem, entity, map.Row(entity));
         return current.Holders.FirstOrDefault(holder => holder.Entity == entity) switch
         {
-            { Kind: SessionHolderKind.Npc, Dead: true } => new(AreaInventoryTargetKind.DeadNpc, entity, map.Row(entity)),
+            { Kind: SessionHolderKind.Npc } npc when LiesDead(session, runtimeMap, npc) => new(AreaInventoryTargetKind.DeadNpc, entity, map.Row(entity)),
             { Kind: SessionHolderKind.Container } when AreaContainerLoot.Lootable(session, map, entity) => new(AreaInventoryTargetKind.Container, entity, map.Row(entity)),
             _ => null,
         };
     }
 
-    /// <summary>ARC-SCRIPT-4864: the dead NPC of another window of the shown map number (<see cref="AttachFallenWindowHolders"/>) whose row has <paramref name="key"/>, with its row; null for any other key.</summary>
+    /// <summary>ARC-SCRIPT-4864, ARC-WORLD-5729: the dead NPC of another window or map number lying on the shown map (<see cref="AttachFallenHolders"/>) whose row has <paramref name="key"/>, with its row where it lies (<see cref="Lying"/>); null for any other key.</summary>
     private (string Entity, AreaObjectRecord Row)? AddedDeadNpc(GameSessionOwner session, int runtimeMap, AreaObjectKey key)
     {
         foreach (var (entity, row) in _added)
-            if (row.Key == key && session.QueryMapHolder(new(runtimeMap), entity) is { Kind: SessionHolderKind.Npc, Dead: true }) return (entity, row);
+            if (row.Key == key && AddedLies(session, runtimeMap, entity)) return (entity, Lying(session, runtimeMap, entity, row));
         return null;
     }
+
+    /// <summary>ARC-WORLD-5729: the dead NPCs of another window or map number that lie on the shown map, with their rows where they lie: a cast finds and places them by these, since the companion group no longer holds them.</summary>
+    public IReadOnlyList<(string Entity, AreaObjectRecord Row)> FallenHere(GameSessionOwner session, int runtimeMap)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return _added.Count == 0 ? [] : [.. _added.Where(added => session.QueryNpcKilled(added.Key) && AddedLies(session, runtimeMap, added.Key))
+            .Select(added => (added.Key, Lying(session, runtimeMap, added.Key, added.Value)))];
+    }
+
+    // A body a script destroyed (the mark is on the map that keeps its record) lies nowhere, though its list is attached for what it dropped (CW6).
+    private static bool AddedLies(GameSessionOwner session, int runtimeMap, string entity) => LiesDead(session, runtimeMap, HolderOn(session, runtimeMap, entity))
+        && !AreaUseScriptHost.Destroyed(session, session.QueryNpcHolder(entity)?.Map.RuntimeMap ?? runtimeMap, entity);
+
+    // The row's own cell is its stored place in its home window; the body lies on the cell recorded here (the walk to it, its distance and a cast read the row's cell).
+    private static AreaObjectRecord Lying(GameSessionOwner session, int runtimeMap, string entity, AreaObjectRecord row) =>
+        session.QueryMapChange(new(runtimeMap), AreaCompanionPlacement.Key(entity)) is { } value && AreaCompanionPlacement.Decode(value) is { } placed
+            ? row with { WorldX = placed.World.X, WorldY = placed.World.Y } : row;
 
     /// <summary>ARC-RENDER-3362: whether <see cref="Target"/> answers a dead NPC for <paramref name="key"/>, read from its one holder. A frame asks this of every speaker of the map, and
     /// <see cref="Target"/> makes the whole map's inventory each time.</summary>
@@ -450,7 +504,7 @@ public sealed class AreaInventoryHost
             map = _resolver.CreatedMapsOn(runtimeMap).FirstOrDefault(created => created.TryGetEntity(key, out _));
             if (map is null || !map.TryGetEntity(key, out entity!)) return AddedDeadNpc(session, runtimeMap, key) is not null;
         }
-        return session.QueryMapHolder(new(runtimeMap), entity) is { Kind: SessionHolderKind.Npc, Dead: true };
+        return LiesDead(session, runtimeMap, session.QueryMapHolder(new(runtimeMap), entity));
     }
 
     /// <summary>The drawn objects of this map the PC has taken: they are neither drawn nor picked any more. ARC-WORLD-123: so are the seed
@@ -637,7 +691,7 @@ public sealed class AreaInventoryHost
 
     /// <summary>
     /// ARC-SCRIPT-4140 (ledger CW6, CW9): the row of an NPC of another window of the shown map number that this host added to the session's seed (<see cref="AttachHolderMap"/>,
-    /// <see cref="AttachFallenWindowHolders"/>), or of an item such an NPC lists or dropped; null for any other entity. The shown scene has no body for it, so the viewer draws what lies
+    /// <see cref="AttachFallenWindowHolders"/>), or of a dead one of another map number lying here (ARC-WORLD-5729, <see cref="AttachFallenHolders"/>), or of an item such an NPC lists or dropped; null for any other entity. The shown scene has no body for it, so the viewer draws what lies
     /// on the ground from this row's art and picks it under its own key.
     /// </summary>
     public AreaObjectRecord? AddedRow(string entity) => _added.GetValueOrDefault(entity ?? throw new ArgumentNullException(nameof(entity)));
@@ -730,7 +784,9 @@ public sealed class AreaInventoryHost
         var current = session.QueryMapInventory(new(runtimeMap));
         // ARC-WORLD-063: a junk pile the session made lists its items in the pile's order.
         var pile = current?.JunkPiles.FirstOrDefault(p => p.Entity == holder);
-        var list = pile?.Items ?? current?.Holders.FirstOrDefault(h => h.Entity == holder)?.Items ?? [];
+        // ARC-WORLD-5729: the body of a companion of another map number lists on its home map's seed.
+        var listed = pile is not null ? null : current?.Holders.FirstOrDefault(h => h.Entity == holder) ?? HolderOn(session, runtimeMap, holder);
+        var list = pile?.Items ?? listed?.Items ?? [];
         // ARC-WORLD-055: a made item the session added to the NPC has no area row; its kind names it (so does a kit or made item of the
         // hero's in a junk pile, ARC-WORLD-063).
         var kit = session.QueryPlacedItems().Where(item => item.Source == SessionPlacedSource.Kit).Select(item => item.Entity).ToHashSet(StringComparer.Ordinal);
@@ -750,7 +806,7 @@ public sealed class AreaInventoryHost
                 Rowless(row.Entry.Entity) is not null ? KindName(row.Entry.Facts.Kind, catalog) : Name(row.Entry.Entity, catalog), row.Entry.Facts.Kind)
                 { Quantity = row.Entry.Facts.Kind.Type == SessionItemType.Gold ? row.Entry.Facts.Quantity : null }).ToArray()).Where(item => !IsOff(session, runtimeMap, item.Entity)).ToArray();
         // ARC-UI-072: the body's worn items by slot (its record over its map data, ARC-WORLD-103: the session's lists show it).
-        var bodyDoll = pile is not null || current?.Holders.FirstOrDefault(h => h.Entity == holder) is not { } wearer || wearer.Kind != SessionHolderKind.Npc
+        var bodyDoll = listed is not { } wearer || wearer.Kind != SessionHolderKind.Npc
             ? Array.Empty<AreaDollSlot>()
             : Enum.GetValues<EquipmentSlot>().Select(slot => wearer.Items.FirstOrDefault(item => item.Facts.Worn && item.Facts.InventoryLocation == (int)slot && !IsOff(session, runtimeMap, item.Entity)) is { } worn
                 ? new AreaDollSlot(slot, worn.Entity, Rowless(worn.Entity) is not null ? KindName(worn.Facts.Kind, catalog) : Name(worn.Entity, catalog)) { Kind = worn.Facts.Kind } : new AreaDollSlot(slot, null, null)).ToArray();
@@ -793,7 +849,7 @@ public sealed class AreaInventoryHost
     private AreaObjectRecord? HolderRow(int runtimeMap, string holder)
     {
         if (_maps.TryGetValue(runtimeMap, out var map) && map.TryGetRow(holder, out var own)) return own;
-        return _resolver.CreatedMap(holder) is { } created && created.RuntimeMap == runtimeMap && created.TryGetRow(holder, out var made) ? made : null;
+        return _resolver.CreatedMap(holder) is { } created && created.RuntimeMap == runtimeMap && created.TryGetRow(holder, out var made) ? made : _added.GetValueOrDefault(holder);
     }
 
     /// <summary>ARC-UI-052: the loot window's image of a seed holder (<see cref="AreaLootArtLayout.HolderImage"/>) from its object row: a
