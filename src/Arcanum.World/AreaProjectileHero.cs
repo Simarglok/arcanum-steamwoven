@@ -164,11 +164,13 @@ public sealed partial class AreaProjectileFlights
         if (thrown.Aimed is { } aimed && result.Attack is { } attack && (result.Shots.Count == 0 || attack.Life is not null)) live.CritterHit(aimed, attack, aimed: true, selfHitReachesTaunt: false, ValueTuple.Create(weaponPrototype));
     }
 
-    /// <summary>The entity a save keeps for a projectile's row: the hero's <c>pc</c>, an NPC's or item's of the shown map, an attackable object's; null for a row the session names by no entity (a wall).</summary>
+    /// <summary>The entity a save keeps for a projectile's row: the hero's <c>pc</c>, an NPC's or item's of the shown map, a created critter's, an attackable object's; null for a row the session names by no entity (a wall).</summary>
     public string? RowEntity(AreaObjectRecord row)
     {
         if (row.Key == HeroRow.Key) return AiSchedulerRules.Pc;
         if (live.MapRows is { } map && map.TryGetEntity(row.Key, out var entity)) return entity;
+        // ARC-MAGIC-5631: a critter the session created has no map row; its row's key names it (CritterRow reads it back).
+        if (row.Type is 15 or 16 && row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source) return AreaConversationState.EntityId(row);
         return live.ObjectTargets?.EntityOfKey(row.Key);
     }
 
