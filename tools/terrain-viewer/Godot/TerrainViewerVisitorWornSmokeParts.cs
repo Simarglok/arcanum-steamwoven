@@ -39,9 +39,11 @@ public partial class ViewerToolsApp
             {
                 _camera!.ResetWorld(new GamepadLab.Core.Vec2(drawn.Destination.X + drawn.Destination.Width / 2d, drawn.Destination.Y + drawn.Destination.Height / 2d), WorldViewport, 2);
                 if (_hud is not null) _hud.Visible = false;
+                _canvas.SetActorVisibilityForReadback(false); // the hero stands on the body after the loot walk
                 for (var i = 0; i < 3; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using var image = GetViewport().GetTexture().GetImage();
                 if (_hud is not null) _hud.Visible = hudWas;
+                _canvas.SetActorVisibilityForReadback(true);
                 require(image is not null && image.SavePng($"{capture}-{name}.png") == Error.Ok, "the view was not saved: " + name);
             }
             var visual = drawn is null ? null : template.Visuals.GetValueOrDefault(drawn.Visual) ?? (TryBodyVisual(drawn.Visual, out var shown) ? shown : null);
@@ -66,13 +68,6 @@ require(animation is not null && (falling || animation != AreaFallenPoses.GetUp)
         {
             var armour = _areaSession!.QueryNpcHolder(entity)?.Holder.Items.FirstOrDefault(item => item.Facts.InventoryLocation == (int)EquipmentSlot.Armor);
             require(armour is not null && Wanted() == stored, $"the dead visitor wears its map data's armour ({armour?.Entity ?? "none"})");
-            if (capture is { Length: > 0 })
-            {
-                // The hero stands on the body after the loot walk: for the views it steps aside, to the right on the screen.
-                var grid = (AreaGridSession)_worldActor.Session!;
-                AreaSmokePlace(new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart), new(grid.State.CommittedCell.X - 3, grid.State.CommittedCell.Y + 3));
-                _worldFocused = false;
-            }
             await Lies(stored, "own");
             var looted = _inventoryHost!.Loot(_areaSession, entity, armour!.Entity);
             require(AreaInventoryHost.Moved(looted), $"the armour was looted from the body: {looted.Failure}");
