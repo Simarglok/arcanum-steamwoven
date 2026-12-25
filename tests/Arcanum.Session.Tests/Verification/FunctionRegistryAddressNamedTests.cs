@@ -13,15 +13,15 @@ namespace Arcanum.Session.Tests.Verification;
 public sealed partial class FunctionRegistryTests
 {
     private const string AddressMethodsFile = "docs/verification/address-methods.csv";
-    private const string AddressMethodsHeader = "file,member,state,class";
+    private const string AddressMethodsHeader = "project,member,type,state,class";
     private static readonly string[] AddressMethodStates = ["exempt", "pending"];
     private static readonly string[] AddressMethodClasses = ["host", "reference"];
 
     /// <summary>Number of <c>pending</c> rows in the file; lower it when a row is closed, never raise it (a new address-naming method is marked or exempt).</summary>
-    private const int PendingCeiling = 716;
+    private const int PendingCeiling = 715;
 
-    /// <summary>A method (or, for overloads, the member name in one file) whose summary names a census function.</summary>
-    private sealed record AddressMethod(string File, string Member, bool Marked, int Line, IReadOnlyList<uint> Addresses);
+    /// <summary>A method whose summary names a census function, with the type that declares it.</summary>
+    private sealed record AddressMethod(string File, string Type, string Member, bool Marked, int Line, IReadOnlyList<uint> Addresses);
 
     [TestMethod]
     public void AddressNamedMethodDetectorFollowsItsRules()
@@ -33,6 +33,7 @@ public sealed partial class FunctionRegistryTests
         var found = Scan("class A {\n    /// <summary>Port of 0x4B7080.</summary>\n    public static int Roll(int x)\n    {\n        return x;\n    }\n}\n");
         Assert.AreEqual(1, found.Count);
         Assert.AreEqual("Roll", found[0].Member);
+        Assert.AreEqual("A", found[0].Type);
         Assert.IsFalse(found[0].Marked);
         Assert.AreEqual(3, found[0].Line);
 
@@ -53,6 +54,8 @@ public sealed partial class FunctionRegistryTests
         Assert.AreEqual(0, Scan("/// <summary>0x4B7080</summary>\npublic Roll(int x) { }\n").Count);
         Assert.AreEqual(0, Scan("/// <summary>0x4B7080</summary>\npublic int Roll => 1;\n").Count);
         Assert.AreEqual(0, Scan("/// <summary>0x4B7080</summary>\nprivate static readonly Roll Table = Make(1);\n").Count);
+
+        Assert.AreEqual(0, Scan("class A\n{\n    /// <summary>0x4B7080</summary>\n    public (int X, int Y) Rest { get; private set; }\n}\n").Count);
 
         // A tuple return type, a generic method and a method with no modifier.
         Assert.AreEqual("Pair", Scan("/// <summary>0x4B7080</summary>\ninternal static (int A, int B) Pair(int x) => (x, x);\n").Single().Member);
@@ -81,58 +84,121 @@ public sealed partial class FunctionRegistryTests
     {
         var census = CensusAddresses();
         Assert.IsTrue(census.Count > 5000, "the census lists the executable's functions");
-        var found = new Dictionary<(string File, string Member), AddressMethod>();
+        var methods = new List<(SourceMember Name, AddressMethod Method)>();
         foreach (var file in TrackedFiles(Root(), ["src", "tools", "experiments"]).Where(f => f.EndsWith(".cs", StringComparison.Ordinal)))
         {
             var path = Path.Combine(Root(), file);
             if (!File.Exists(path)) continue; // deleted in the working tree, not yet in the index
-            foreach (var method in AddressNamedMethods(file, File.ReadAllText(path), census))
-            {
-                var key = (method.File, method.Member);
-                // Overloads share one row: the member counts as marked only when every overload is.
-                found[key] = found.TryGetValue(key, out var earlier) && !earlier.Marked ? earlier : method;
-            }
+            var found = AddressNamedMethods(file, File.ReadAllText(path), census);
+            if (found.Count == 0) continue;
+            var project = SourceMembers.Project(Root(), file);
+            methods.AddRange(found.Select(m => (new SourceMember(project, m.Type, m.Member), m)));
         }
 
-        var rows = AddressMethodRows();
-        var unmarked = found.Values.Where(m => !m.Marked).ToList();
-        var missing = unmarked.Where(m => !rows.ContainsKey((m.File, m.Member))).ToList();
+        var rows = AddressMethodRows(System.IO.File.ReadAllLines(Path.Combine(Root(), AddressMethodsFile)));
+        // Overloads share one row: the member counts as marked only when every overload is.
+        var unmarked = methods.Where(m => !m.Method.Marked).ToLookup(m => m.Name, m => m.Method);
+        var (missing, stale, ambiguous) = SourceMembers.Compare(rows.Keys, unmarked.Select(m => m.Key).ToList());
         Assert.AreEqual(0, missing.Count,
             $"{missing.Count} method(s) name an executable function in their summary but have no OriginalFunction mark and no row in {AddressMethodsFile}: "
             + "mark the method and add its registry row, or add an exempt row (class host: it only calls a marked rule; class reference: it cites the address and implements none). "
-            + string.Join("; ", missing.Take(20).Select(m => $"{m.File}:{m.Line} {m.Member}")));
-
-        var stale = rows.Keys.Where(k => !unmarked.Any(m => (m.File, m.Member) == k)).ToList();
+            + string.Join("; ", missing.Take(20).Select(m => $"{m} at {unmarked[m].First().File}:{unmarked[m].First().Line}")));
         Assert.AreEqual(0, stale.Count,
             $"{stale.Count} row(s) of {AddressMethodsFile} name a member that is marked now, no longer names an executable function or no longer exists: remove them. "
-            + string.Join("; ", stale.Take(20).Select(k => $"{k.File} {k.Member}")));
+            + string.Join("; ", stale.Take(20)));
+        Assert.AreEqual(0, ambiguous.Count,
+            $"{ambiguous.Count} row(s) of {AddressMethodsFile} have no type, but more than one type of the project has such a method: write one row for each type. "
+            + string.Join("; ", ambiguous.Take(20).Select(n => $"{n} in {string.Join(", ", unmarked.Where(m => m.Key with { Type = "" } == n).Select(m => m.Key.Type))}")));
 
         var pending = rows.Values.Count(r => r.State == "pending");
         Assert.AreEqual(PendingCeiling, pending, $"{pending} pending rows, {nameof(PendingCeiling)} is {PendingCeiling}: a new address-naming method is marked or exempt, never pending, and a closed row lowers the constant");
     }
 
-    private sealed record AddressMethodRow(string File, string Member, string State, string Class);
-
-    private static Dictionary<(string File, string Member), AddressMethodRow> AddressMethodRows()
+    [TestMethod]
+    public void AddressMethodRowsAndMethodsMatchOneToOne()
     {
-        var lines = System.IO.File.ReadAllLines(Path.Combine(Root(), AddressMethodsFile)).Where(l => l.Length > 0).ToList();
+        static SourceMember Name(string type, string member = "Step") => new("P", type, member);
+        static string Faults(SourceMember[] rows, SourceMember[] methods)
+        {
+            var (missing, stale, ambiguous) = SourceMembers.Compare(rows, methods);
+            return $"missing: {string.Join(' ', missing)}; stale: {string.Join(' ', stale)}; ambiguous: {string.Join(' ', ambiguous)}";
+        }
+        const string None = "missing: ; stale: ; ambiguous: ";
+
+        // A row needs no type while one type has the method, whichever type that is.
+        Assert.AreEqual(None, Faults([Name("")], [Name("A")]));
+        Assert.AreEqual(None, Faults([Name("")], [Name("B.Inner")]));
+        Assert.AreEqual(None, Faults([Name("A"), Name("B")], [Name("A"), Name("B")]));
+        // A method without a row and a row without a method.
+        Assert.AreEqual("missing: P/A#Step; stale: ; ambiguous: ", Faults([], [Name("A")]));
+        Assert.AreEqual("missing: P/B#Step; stale: ; ambiguous: ", Faults([Name("A")], [Name("A"), Name("B")]));
+        Assert.AreEqual("missing: ; stale: P#Step; ambiguous: ", Faults([Name("")], []));
+        Assert.AreEqual("missing: ; stale: P/B#Step; ambiguous: ", Faults([Name("A"), Name("B")], [Name("A")]));
+        // The same member name in another project is another member.
+        Assert.AreEqual("missing: Q/A#Step; stale: P#Step; ambiguous: ", Faults([Name("")], [new("Q", "A", "Step")]));
+        // One row never covers two types, and a row without a type is not kept beside one with it.
+        Assert.AreEqual("missing: ; stale: ; ambiguous: P#Step", Faults([Name("")], [Name("A"), Name("B")]));
+        Assert.AreEqual("missing: ; stale: ; ambiguous: P#Step", Faults([Name(""), Name("A")], [Name("A")]));
+
+        // A double row, a row out of order and a row of the wrong shape.
+        Assert.AreEqual(2, AddressMethodRows([AddressMethodsHeader, "P,Step,A,pending,", "P,Step,B,exempt,host"]).Count);
+        foreach (var bad in new[] { "P,Step,A,pending,", "P,Roll,,pending,", "P,Walk,,pending,host", "P,Walk,,exempt,", "P,Walk,,done,", "P,Walk,pending," })
+            Assert.ThrowsExactly<AssertFailedException>(() => AddressMethodRows([AddressMethodsHeader, "P,Step,A,pending,", bad]), bad);
+    }
+
+    [TestMethod]
+    public void EnclosingTypesFollowTheIndentation()
+    {
+        const string Source = """
+            namespace N;
+            /// <summary>class Not</summary>
+            public sealed partial class A(int x)
+                : object
+            {
+                int One() => 1;
+                private readonly record struct B(int X)
+                {
+                    int Two() => 2;
+                }
+                int Three() => 3;
+                record D(int X);
+                // note
+                int Five() => 5;
+            }
+            [Flags] internal interface C
+            {
+                int Four() => 4;
+            }
+            record E(
+                int X
+            )
+            {
+                int Six() => 6;
+            }
+            """;
+        CollectionAssert.AreEqual(new[] { "", "", "A", "A", "A", "A", "A.B", "A.B", "A.B", "A", "A", "A.D", "A.D", "A", "", "C", "C", "C", "", "E", "E", "E", "E", "E", "" }, SourceMembers.EnclosingTypes(Source.Split('\n')));
+    }
+
+    private sealed record AddressMethodRow(SourceMember Name, string State, string Class);
+
+    private static Dictionary<SourceMember, AddressMethodRow> AddressMethodRows(string[] file)
+    {
+        var lines = file.Where(l => l.Length > 0).ToList();
         Assert.AreEqual(AddressMethodsHeader, lines[0], "address-methods header");
-        var rows = new Dictionary<(string File, string Member), AddressMethodRow>();
-        AddressMethodRow? previous = null;
+        var rows = new Dictionary<SourceMember, AddressMethodRow>();
+        string? previous = null;
         foreach (var line in lines.Skip(1))
         {
             var f = Csv(line);
-            Assert.AreEqual(4, f.Count, $"address-methods line '{line}'");
-            var row = new AddressMethodRow(f[0], f[1], f[2], f[3]);
-            CollectionAssert.Contains(AddressMethodStates, row.State, $"{row.File} {row.Member}: state");
-            if (row.State == "exempt") CollectionAssert.Contains(AddressMethodClasses, row.Class, $"{row.File} {row.Member}: an exempt row names its class");
-            else Assert.AreEqual(0, row.Class.Length, $"{row.File} {row.Member}: a pending row has no class");
-            Assert.IsTrue(System.IO.File.Exists(Path.Combine(Root(), row.File)), $"{row.File}: no such file");
-            if (previous is not null)
-                Assert.IsTrue(string.CompareOrdinal(previous.File + "\u0001" + previous.Member, row.File + "\u0001" + row.Member) < 0,
-                    $"{row.File} {row.Member}: rows are sorted by file and member, one row per member");
-            Assert.IsTrue(rows.TryAdd((row.File, row.Member), row), $"{row.File} {row.Member}: duplicate row");
-            previous = row;
+            Assert.AreEqual(5, f.Count, $"address-methods line '{line}'");
+            var row = new AddressMethodRow(new SourceMember(f[0], f[2], f[1]), f[3], f[4]);
+            CollectionAssert.Contains(AddressMethodStates, row.State, $"{row.Name}: state");
+            if (row.State == "exempt") CollectionAssert.Contains(AddressMethodClasses, row.Class, $"{row.Name}: an exempt row names its class");
+            else Assert.AreEqual(0, row.Class.Length, $"{row.Name}: a pending row has no class");
+            var key = string.Join('\u0001', f.Take(3));
+            Assert.IsTrue(previous is null || string.CompareOrdinal(previous, key) < 0, $"{row.Name}: rows are sorted by project, member and type, one row per member");
+            Assert.IsTrue(rows.TryAdd(row.Name, row), $"{row.Name}: duplicate row");
+            previous = key;
         }
         return rows;
     }
@@ -148,6 +214,7 @@ public sealed partial class FunctionRegistryTests
     private static List<AddressMethod> AddressNamedMethods(string file, string source, HashSet<uint> census)
     {
         var lines = source.Split('\n');
+        var types = SourceMembers.EnclosingTypes(lines);
         var found = new List<AddressMethod>();
         var i = 0;
         while (i < lines.Length)
@@ -198,7 +265,7 @@ public sealed partial class FunctionRegistryTests
             if (addresses.Count == 0) continue;
             var declaration = MethodDeclaration().Match(declarationText.Length > 0 ? declarationText : lines[k]);
             if (!declaration.Success || TypeKeyword().IsMatch(declaration.Groups["type"].Value) || ModifiersOnly().IsMatch(declaration.Groups["type"].Value) || !HasBody(lines, k, declarationText)) continue;
-            found.Add(new AddressMethod(file, declaration.Groups["name"].Value, attributes.Any(a => a.Contains("OriginalFunction", StringComparison.Ordinal)), k + 1, addresses));
+            found.Add(new AddressMethod(file, types[k], declaration.Groups["name"].Value, attributes.Any(a => a.Contains("OriginalFunction", StringComparison.Ordinal)), k + 1, addresses));
         }
         return found;
     }
@@ -219,7 +286,7 @@ public sealed partial class FunctionRegistryTests
     [GeneratedRegex(@"0x([0-9A-Fa-f]{6})\b")]
     private static partial Regex SummaryAddress();
 
-    [GeneratedRegex(@"^\s*(?:(?:public|private|internal|protected|static|sealed|override|virtual|async|unsafe|partial|readonly|extern|new|abstract)\s+)*(?<type>[\w<>\[\],.?()\s]+?)\s+(?<name>\w+)\s*(?:<[^>]*>)?\s*\(")]
+    [GeneratedRegex(@"^\s*(?:(?:public|private|internal|protected|static|sealed|override|virtual|async|unsafe|partial|readonly|extern|new|abstract)\s+)*(?<type>[\w<>\[\],.?()\s]+?)\s+(?<name>(?!(?:public|private|internal|protected|static|sealed|override|virtual|async|unsafe|partial|readonly|extern|new|abstract)\b)\w+)\s*(?:<[^>]*>)?\s*\(")]
     private static partial Regex MethodDeclaration();
 
     // A constructor has no return type: its modifiers would otherwise be read as one.
