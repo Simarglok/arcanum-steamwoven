@@ -105,7 +105,7 @@ public sealed partial class GameSessionOwner
                 // ARC-COMBAT-5590: a levelled follower carries by the strength of its saved sheet.
                 var stats = NpcStatsOverSheet(at.Code, stored);
                 reason = SessionNpcEncumbranceEndReason.LevelUnreadable;
-                if (QueryNpcCarry(map, target, stats, stats[0]) is { } carry)
+                if (QueryNpcCarry(NpcCarryMap(map, at.Code), target, stats, stats[0]) is { } carry)
                 {
                     if (CarryRules.DrainIntervalMs(carry.Level) is not { } delay) return GameEventHandlerOutcome.Completed;
                     ScheduleNpcEncumbranceDrain(target, map, delay);
