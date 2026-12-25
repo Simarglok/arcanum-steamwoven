@@ -135,7 +135,7 @@ public partial class ViewerToolsApp
                 await SaveListArtForSmoke(Require);
                 EndSaveList(); // inspect only; the temporary auto-save is the only save written
             }
-            // ARC-UI-062: Load Game shows the load window in the original's look with the auto-save listed; a press on its row selects
+            // ARC-UI-062: Load Game shows the load window in the original's look with the auto-save listed; a click on its row selects
             // it, and Previous Screen pressed and released over itself gives the menu back.
             OpenMainMenu(texts);
             Choose(10); Choose(51);
@@ -158,7 +158,7 @@ public partial class ViewerToolsApp
             }
             var (rowX, rowY, _, _) = AreaSaveListArtLayout.Row(0);
             await Click(saveArt.ScreenPointForSelfTest(rowX + 10, rowY + 10));
-            Require(SaveListOpen && _saveList!.Selected == 0, "a press on the auto-save's row selects it: " + _saveList?.Selected);
+            Require(SaveListOpen && _saveList!.Selected == 0, "a click on the auto-save's row selects it: " + _saveList?.Selected);
             await SaveInfoForSmoke(Require, Click);
             var (_, backX, backY) = AreaSaveListArtLayout.Button(AreaSaveListArtButton.Back);
             await Click(saveArt.ScreenPointForSelfTest(backX + 30, backY + 30));
