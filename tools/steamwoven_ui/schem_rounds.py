@@ -49,7 +49,7 @@ class Circle:
 # Window units (art 365). TAB_AT and the others are the places of AreaSchematicWindowLayout.
 TAB_AT, TAB_UNITS, TAB_MASTER = (29, 160), (37, 36), (132, 132)
 TAB_RING = Circle(47.2, 177.95, 18.37)           # the original's ring, fitted on the window: middle and outer edge
-TAB_WIDTH = 2.35                                 # its brass
+TAB_WIDTH = 2.6                                  # its brass, with the darkened edges
 TAB = Circle(18.2, 17.9, 17.9)                   # the master's, units of the art: the largest whole circle of the viewer's cut (AreaKitRoundParts, art 6)
 TAB_LIGHT = 6.0                                  # degrees: smoothing round the ring
 LENS = (6.3, 7.3, 14.7)                          # pressed: the lit lens' circle, units from the tab's middle, and its radius
@@ -142,6 +142,7 @@ def tab(local_root: Path, down: int) -> np.ndarray:
     across = np.clip((far - inner) / TAB_WIDTH, 0, 1) * 2 - 1                 # -1 the inner edge, 1 the outer one
     facing = -(x + y) / np.maximum(far, 1e-6) / np.sqrt(2)                    # 1 at the upper left
     ring *= (0.96 + 0.16 * facing * across - 0.24 * across ** 2)[..., None]
+    ring *= (1 - down * 0.09 * smooth(-facing / 0.6))[..., None]              # the lines taken crisp stand brighter than one pixel of the original there
     metal = np.clip((far - inner) / fine + 0.5, 0, 1)
     dome = dome_of(local_root)
     if down:
@@ -193,6 +194,10 @@ def plate(image: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     for well in WELLS:                           # the rim's own light runs out into the face
         far = np.hypot(x - well.x, y - well.y)
         rim = turned(image, well, 11.1, 13.6, 9.0, 0.9, x - well.x, y - well.y, far)
+        # the socket's dark edge stays at the upper left only: elsewhere the picture in the well has a dark wall of its own, and two make a double ring
+        facing = -(x - well.x + y - well.y) / np.maximum(far, 1e-6) / np.sqrt(2)
+        low = np.maximum(1, 0.95 * (wide @ LUMA) / np.maximum(rim @ LUMA, 1)) - 1
+        rim = rim * (1 + low * smooth((0.75 - facing) / 0.35))[..., None]
         share = smooth((13.9 - far) / 1.6)[..., None]
         wide = wide * (1 - share) + rim * share
     # the edge: read at its depth under the outline, smoothed along it
@@ -245,7 +250,7 @@ def bar(local_root: Path) -> np.ndarray:
     cup = np.clip((CUP_R - far) / fine + 0.5, 0, 1)
     metal = np.maximum(under, cup)
     picture = plate(image, x, y)
-    ring = turned(image, DOME, 25.9, CUP_R - 0.4, 3.0, 1.2, x - DOME.x, y - DOME.y, far)
+    ring = turned(image, DOME, 25.9, CUP_R - 0.4, 3.0, 1.0, x - DOME.x, y - DOME.y, far)
     picture = picture * (1 - cup[..., None]) + ring * cup[..., None]
     hole = np.clip((DOME.radius - far) / fine + 0.5, 0, 1)
     for well in WELLS:
@@ -255,9 +260,11 @@ def bar(local_root: Path) -> np.ndarray:
     colour = boxed(picture * solid[..., None]) / np.maximum(cover, 1e-6)[..., None]
     colour = brass.worn(colour * (cover > 0)[..., None], cover, at=(520, 410), edge=0.35)
     unit = BAR_MASTER[0] / BAR_UNITS[0]
-    shadow = sum(share * ndi.gaussian_filter(ndi.shift(whole, (down * unit, side * unit), order=1), soft * unit)
-                 for share, side, down, soft in ((0.80, 0.5, 1.1, 0.55), (0.35, 1.8, 2.4, 1.6)))
-    shadow = np.clip(shadow, 0, 0.88) * (1 - whole)
+    # the plate's shadow is the original's dark strip, softly ended; the cup's is weak
+    clear = np.ones(whole.shape)
+    for shape, share, side, down, soft in ((under, 0.80, 0.4, 0.8, 0.7), (cup, 0.42, 0.7, 0.8, 0.9), (metal, 0.22, 1.8, 2.4, 1.6)):
+        clear *= 1 - share * ndi.gaussian_filter(ndi.shift(boxed(shape[..., None]), (down * unit, side * unit), order=1), soft * unit)
+    shadow = (1 - clear) * (1 - whole)
     alpha = cover + shadow                       # the holes are empty: the parts in them are wider
     return np.dstack([colour * (cover / np.maximum(alpha, 1e-6))[..., None], alpha * 255])
 
