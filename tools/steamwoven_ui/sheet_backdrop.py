@@ -291,8 +291,8 @@ def resize_area(array: np.ndarray, size: tuple[int, int]) -> np.ndarray:
 
 def backdrop(plank: np.ndarray, strips: np.ndarray, pack_window: np.ndarray | None = None) -> tuple[np.ndarray, dict]:
     """The background as RGB floats and the numbers; with the pack's frame of art 22 the lens carries the knot (ARC-UI-4573), without it the lens is plain wood."""
-    plane, numbers = fb.plank_plane(plank, strips, SHEET_SHADE)
-    plane = plane * (1 - shadow_of(np.zeros(plane.shape[:2]), SHEET_SHADOWS, K))[..., None]
+    shadowed = plank * (1 - shadow_of(np.zeros(plank.shape[:2]), SHEET_SHADOWS, K))[..., None]
+    plane, numbers = fb.plank_plane(shadowed, strips, SHEET_SHADE)     # the edges lean to the strips last, so the join numbers are the picture's own
     plane = plane * divider_ratio(plane.shape[:2])[..., None]
     plane = plane * recess_edges(plane.shape[:2])[..., None]
     if pack_window is not None:

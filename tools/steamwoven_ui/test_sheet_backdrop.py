@@ -93,6 +93,13 @@ class SheetBackdropTests(unittest.TestCase):
         for x, y in [(110.0, 90.0), (300.0, 3.0), (12.0, 330.0), (300.0, 268.0), (521.0, 14.0), (300.0, 115.0), (499.5, 330.0)]:
             self.assertLess(at(x, y), 0.06, (x, y))
 
+    def test_the_join_numbers_are_those_of_the_returned_picture(self):
+        rng = np.random.default_rng(5)
+        plank, strips = rng.uniform(40, 80, (s.ZONE[1], s.ZONE[0], 3)), rng.uniform(40, 80, (2160, s.ZONE[0], 3))
+        out, numbers = s.backdrop(plank, strips)
+        for key, value in s.ss.seams_in(strips, out).items():
+            self.assertAlmostEqual(numbers["seams"][key], value, delta=0.02)
+
     def test_a_recess_has_a_dark_upper_left_and_a_lit_lower_right_edge(self):
         ratio = s.recess_edges((s.ZONE[1], s.ZONE[0]))
         x0, y0, x1, y1 = s.PAGE_PIT

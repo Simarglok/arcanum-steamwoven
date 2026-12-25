@@ -137,9 +137,10 @@ def main(argv: list[str] | None = None) -> int:
     if root.resolve() not in out.resolve().parents:
         print("the output folder must lie below the ignored local/steamwoven-ui folder", file=sys.stderr)
         return 2
+    import plank as pk                            # as a script this module is not the one plank.py takes its error from
     try:
         record = build(root, out)
-    except (FamilyError, ss.SurfaceError) as error:
+    except (FamilyError, pk.PlankError, ss.SurfaceError) as error:
         print(f"family_backdrop: {error}", file=sys.stderr)
         return 2
     print(json.dumps({k: record[k] for k in ("likeness", "seams", "seams_pass")}, indent=1))
