@@ -103,8 +103,9 @@ class IlCompareTests(unittest.TestCase):
         self.assertEqual("il-compare FAIL: 65 differences; the whole report: /logs/run-1.log", self.said[-1])
 
     def test_a_pass_names_what_it_tolerated(self) -> None:
-        self.assertEqual(0, self.compare("--base", "HEAD", report="same A: 1\n  tolerated, order: X\nil-compare PASS: 1 tolerated\n"))
+        self.assertEqual(0, self.compare("--base", "HEAD", report="same A: 1\n  pins: 7 steps: equal\n  tolerated, order: X\nil-compare PASS: 1 tolerated\n"))
         self.assertIn("  tolerated, order: X", self.said)
+        self.assertIn("  pins: 7 steps: equal", self.said)
 
     def test_the_order_of_the_client_is_pinned_in_every_run(self) -> None:
         self.compare("--base", "HEAD")

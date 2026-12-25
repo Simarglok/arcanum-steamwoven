@@ -114,7 +114,7 @@ def compare(args: argparse.Namespace, root: Path = ROOT, runner: Callable[..., i
     if (code, verdict[:15]) not in ((PASS, "il-compare PASS"), (DIFFERENT, "il-compare FAIL")):
         say(f"il-compare NOT COMPARED: a build or the comparison did not finish (exit {code}){where}")
         return code if code > DIFFERENT else NOT_COMPARED
-    shown = [line for line in lines[:-1] if not line.startswith("same ") and (args.move_map or (code == DIFFERENT) != line.startswith("  tolerated"))]
+    shown = [line for line in lines[:-1] if not line.startswith("same ") and (args.move_map or line.startswith("  pins: ") or (code == DIFFERENT) != line.startswith("  tolerated"))]
     for line in shown[:SHOWN_LINES]:
         say(line)
     if len(shown) > SHOWN_LINES:
