@@ -924,7 +924,10 @@ public sealed class AreaCompanionGroup
     /// </summary>
     public (long CellX, long CellY, int OffsetX, int OffsetY)? StandOf(AreaObjectKey key, (int X, int Y) mapOffset = default)
     {
-        if (_companions.FirstOrDefault(c => c.Key == key) is not { } companion) return null;
+        // ARC-UI-5699: asked every frame by the floating text, so no closure here.
+        AreaCompanion? companion = null;
+        foreach (var one in _companions) if (one.Key == key) { companion = one; break; }
+        if (companion is null) return null;
         var pose = PoseOf(companion);
         var cell = companion.Grid.State.CommittedCell;
         // The pose's shift is from the home cell in chart cells, also for a visitor whose map has another chart.

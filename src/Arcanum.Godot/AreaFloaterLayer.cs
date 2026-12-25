@@ -36,7 +36,7 @@ public partial class AreaFloaterLayer : CanvasLayer
     /// <summary>ARC-UI-1997: the text bubbles over objects (the original's TB table of eight), drawn under the floating lines.</summary>
     public TextBubbleField<string> Bubbles { get; } = new();
     public int BubbleLineHeight { get; }
-    /// <summary>The screen point an owner's bubble anchors on (its tile centre, with the original's (40, 20), no draw offset), or null when it is not on the shown map.</summary>
+    /// <summary>The screen point an owner's bubble anchors on (its drawn body's: the tile, its pixel offsets and the original's (40, 20)), or null when it is not on the shown map.</summary>
     public Func<string, Vector2?> BubbleAnchor { get; set; } = _ => null;
     /// <summary>The view's rectangle the bubbles are placed in; the whole layer when null.</summary>
     public Func<Rect2>? BubbleView { get; set; }
@@ -53,7 +53,7 @@ public partial class AreaFloaterLayer : CanvasLayer
 
     public int LineHeight { get; }
     public FloaterField<string> Field { get; }
-    /// <summary>ARC-UI-2289: the owner's tile centre on the screen (with the original's (40, 20), no draw offset), or null when it is not on the shown map; the layer
+    /// <summary>ARC-UI-2289: the owner's drawn body's anchor on the screen (the tile, its pixel offsets and the original's (40, 20)), or null when it is not on the shown map; the layer
     /// takes the 90 px rise itself, in the original's pixels.</summary>
     public Func<string, Vector2?> Anchor { get; set; } = _ => null;
     /// <summary>The "text floaters" level: 0 draws nothing.</summary>

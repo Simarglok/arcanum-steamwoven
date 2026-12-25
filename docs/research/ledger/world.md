@@ -727,7 +727,7 @@ view (0x4B8CE0, 0x4B8940) reads the tile alone. Built: `DiagnosticGridActor.Rest
   a get-up or a fidget (the event comes every 4 s and picks one critter in view): on a dead hero for good, in combat mode or a round until the next such action. Coordinator decision 2026-12-25, [#5697](https://github.com/Simarglok/arcanum-steamwoven/issues/5697).
 - The forced first step of WO6 is not built for the hero, whose plan also has a second try that ignores critters on the forced tile (0x426040 with run flag 0x400 and path flags 0x78): [#5698](https://github.com/Simarglok/arcanum-steamwoven/issues/5698). The offset is carried over the
   straight steps of the plain route and dropped at its first turn.
-- Text bubbles and floaters stand at the tile of any critter: [#5699](https://github.com/Simarglok/arcanum-steamwoven/issues/5699).
+- Text bubbles and floaters stand at the body's anchor since ARC-UI-5699 ([TB33](ui-audio.md#text-bubbles-arc-ui-1997)).
 **Not built**: the hero's interrupted slide ([#5593](https://github.com/Simarglok/arcanum-steamwoven/issues/5593); the hero's body has no pixel offset of its own).
 
 ARC-RENDER-5552 (2026-12-24, one reader of the exports, F1, the reads of byte 0 and of the index checked a second time, nothing run) added WO11 and WO12. Built: `AreaAiHost.StepsBack`. Reached by a push cut half way, shown by host tests

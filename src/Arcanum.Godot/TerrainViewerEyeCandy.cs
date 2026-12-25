@@ -338,11 +338,10 @@ public partial class TerrainViewerApp
             return (cell, heroX, heroY, (heroX, heroY));
         }
         var row = _spellCastMap?.Row(obj);
-        var map = row is { Type: 16 } ? new AreaAiNpc(obj, row, default).MapOffset : (X: 0, Y: 0);
-        if (row is not null && _areaCompanions?.StandOf(row.Key, map) is { } led)
-            return (new CellCoord(checked((int)led.CellX), checked((int)led.CellY)), led.OffsetX, led.OffsetY, _areaCompanions.Companions.First(c => c.Key == row.Key).Rest);
-        if (AreaAiHostNow() is { } ai && ReferenceEquals(ai.Session, owner) && ai.Movers.StandOf(obj, ai.NowMs) is { } moved)
-            return (new CellCoord(checked((int)moved.CellX), checked((int)moved.CellY)), moved.OffsetX, moved.OffsetY, ai.Movers.Of(obj)!.RestPixels(ai.NowMs));
+        var map = row is { Type: 16 } ? AreaBodyStand.MapOffset(row) : (X: 0, Y: 0);
+        var ai = AreaAiHostNow() is { } host && ReferenceEquals(host.Session, owner) ? host : null;
+        if (AreaBodyStand.Moved(obj, _areaCompanions, ai?.Movers, ai?.NowMs ?? 0) is { } moved)
+            return (new CellCoord(checked((int)moved.CellX), checked((int)moved.CellY)), moved.OffsetX, moved.OffsetY, moved.Carried);
         if (row is { Type: 16 } && row.WorldX == cell.X && row.WorldY == cell.Y) return (cell, map.X, map.Y, map);
         var (x, y) = EyeCandyObjectOffset(obj, cell) ?? (0, 0);
         return (cell, x, y, (0, 0));

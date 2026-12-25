@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     // ARC-RENDER-5382 (part of stage "walked-offset", only when named; ledger WO5): the blood of a hit on an NPC the AI walks keeps the body's anchor in every frame of the step, before and after the half-step,
-    // and is ordered at the body's cell. ARC_WALKED_OFFSET_CAPTURE (an absolute directory) keeps one PNG early in the step; it stays local (derived from the player's art).
+    // and is ordered at the body's cell. ARC_WALKED_OFFSET_CAPTURE (an absolute directory) keeps three PNGs of the step; they stay local (derived from the player's art).
     private async Task RunWalkedNpcEyeCandySmokeAsync(TerrainLoadResult? mapMode)
     {
         const string Name = "ARC-RENDER-5382 native-smoke walked-eye-candy ";
@@ -43,6 +43,8 @@ public partial class ViewerToolsApp
         // The NPC with the largest map offset (its parts must take it too), else any with a body.
         var npc = host.Scene.Npcs.Where(n => NpcT0Body(n.Row.Key) is not null).OrderByDescending(n => Math.Abs(n.MapOffset.X) + Math.Abs(n.MapOffset.Y)).FirstOrDefault();
         AreaAiMover? before = null;
+        using var text = WithTextClockHeld();
+        var shots = 0;
         // The session's place of the NPC, which the host's own step records with the mover's.
         void Place(CellCoord cell, NeighborDirection facing)
         {
@@ -83,6 +85,8 @@ public partial class ViewerToolsApp
                     var body = AiMoverCommands().FirstOrDefault(c => c.Identity == npc.Row.Key);
                     Require(body is not null, "no moving body");
                     var hot = body!.Hot ?? (0, 0); var (bodyX, bodyY) = (body.Destination.X + hot.X, body.Destination.Y + hot.Y);
+                    // ARC-UI-5699: and so do its bubble and its damage line.
+                    if (TextOffBody(npc.Entity, bodyX, bodyY) is { } off) { failures++; if (worst.Length == 0) worst = $"at {progress:0.00} {off}"; }
                     foreach (var part in parts)
                     {
                         // A scaled part's hot spot is scaled with it (rounded once more than the drawn rectangle).
@@ -92,10 +96,11 @@ public partial class ViewerToolsApp
                         if (worst.Length == 0) worst = $"at {progress:0.00} the part is at ({x:0.0}, {y:0.0}) cell ({part.MapX}, {part.MapY}), the body at ({bodyX}, {bodyY}) cell ({body.MapX}, {body.MapY})";
                     }
                     if (progress < 0.5) first++; else second++;
-                    if (captured || progress < 0.12) continue;
-                    captured = true;
+                    // Early in the step, right before the half where the tile changes, and right after it.
+                    if (captured || progress < (shots switch { 0 => 0.12, 1 => 0.4, _ => 0.52 })) continue;
+                    captured = ++shots == 3;
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                    GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(capture, "walked-eye-candy.png"));
+                    GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(capture, $"walked-eye-candy-{shots}.png"));
                 }
                 return true;
             });

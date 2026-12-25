@@ -92,6 +92,13 @@ public partial class ViewerToolsApp
             var walked = AiMoverCommands().FirstOrDefault(c => c.Identity == key);
             // ARC-RENDER-5143: the tile changes when the anchor passes the border, half way along the step.
             Require(walked is not null && walked.MapX == cell.X && walked.MapY == cell.Y, "the mover draws the critter at the cell it leaves in the first half of the step");
+            // ARC-UI-5699: a created critter has its text over its body too.
+            using (WithTextClockHeld())
+            {
+                var hot = walked!.Hot ?? (0, 0);
+                var off = TextOffBody(made.Entity, walked.Destination.X + hot.X, walked.Destination.Y + hot.Y);
+                Require(off is null, off ?? "");
+            }
             host.Movers.Remove(made.Entity);
             host.Movers.Step(made.Entity, key, npc.Origin, next, host.NowMs - 3000, 4000);
             walked = AiMoverCommands().FirstOrDefault(c => c.Identity == key);
