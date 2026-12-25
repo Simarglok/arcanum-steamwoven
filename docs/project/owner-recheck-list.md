@@ -2422,3 +2422,12 @@ A companion that follows the hero to another map keeps its name, its look and it
 | 2 | Start a turn-based fight in the cave with Virgil beside you and read the list of the round. | His name is in the list, not a long code. | open |
 | 3 | In the cave cast a spell on him that changes how he is drawn, such as Invisibility. | He is drawn half see-through, as he would be outside. | open |
 | 4 | With two companions in the cave, order one to attack while the pointer is on the other. | The order is taken with that target, as it is outside. | open |
+
+## ARC-UI-5674 — the world map's bottom brass cover in the kit (2026-12-25)
+
+The cover itself shows in the game after [#5916](https://github.com/Simarglok/arcanum-steamwoven/issues/5916); until then the old HD pack's one is drawn there.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the world map and look at the brass bracket at the bottom of the map with the compass in it, then press Z for the continent view. | It is one piece of metal: no line across it where the map ends, a smooth outline, a round opening. | open |
+| 2 | Look at the bracket's left and right ends. | A small bright pin sits on the gilt line at each end. | open |
