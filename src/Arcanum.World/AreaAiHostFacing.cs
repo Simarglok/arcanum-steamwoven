@@ -8,13 +8,13 @@ public sealed partial class AreaAiHost
 {
     /// <summary>
     /// The way <paramref name="id"/> faces now, as it is drawn (the original reads the rotation of the object's current art): the hero's by the scene; a companion's by its own walk; an NPC's by its mover (it walked, turned or was
-    /// loaded with a recorded place), else by its map data (<see cref="AreaAiNpc.MapFacing"/>). Null for one the host does not hold and for a hero whose facing the scene does not give.
+    /// loaded with a recorded place), else by its map data (<see cref="AreaAiNpc.MapFacing"/>), a follower led outside the companion group (ARC-COMBAT-4127) alike. Null for one the host does not hold and for a hero whose facing the scene does not give.
     /// </summary>
     public NeighborDirection? FacingOf(string id)
     {
         if (id == Pc) return _scene.HeroRotation?.Invoke() is { } hero ? (NeighborDirection)(hero & 7) : null;
         if (_followers.TryGetValue(id, out var follower)) return _scene.Followers?.Stance(id)?.Facing ?? follower.MapFacing;
-        return _npcs.TryGetValue(id, out var npc) ? FacingOf(npc) : null;
+        return _npcs.TryGetValue(id, out var npc) || _ledOutRows.TryGetValue(id, out npc) ? FacingOf(npc) : Movers.Of(id)?.Facing;
     }
 
     private NeighborDirection FacingOf(AreaAiNpc npc) => Movers.Of(npc.Entity)?.Facing ?? npc.MapFacing;

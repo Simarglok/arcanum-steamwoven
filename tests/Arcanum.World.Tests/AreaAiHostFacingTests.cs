@@ -65,6 +65,19 @@ public sealed class AreaAiHostFacingTests
         Assert.AreEqual(new CellCoord(Home.X, Home.Y - 4), PushedTo(scene));
     }
 
+    // ARC-COMBAT-4127: a follower outside the companion group leaves the host's lists; its mover or its held row still answers.
+    [TestMethod]
+    public void A_follower_led_outside_the_group_keeps_its_facing()
+    {
+        var scene = AreaAiRouteTests.Open(Row());
+        var npc = scene.Host.Scene.Npcs.Single();
+        scene.Host.Reroster([], [scene.Npc]);
+        Assert.AreEqual(0, scene.Host.Scene.Npcs.Count, "the host dropped it");
+        Assert.AreEqual(NeighborDirection.XMinus, scene.Host.FacingOf(scene.Npc), "never moved");
+        scene.Host.Movers.Face(npc.Entity, npc.Row.Key, npc.Origin, new(Home.X, Home.Y + 1));
+        Assert.AreEqual(NeighborDirection.YPlus, scene.Host.FacingOf(scene.Npc), "turned");
+    }
+
     [TestMethod]
     public void A_relocation_keeps_the_map_facing()
     {
