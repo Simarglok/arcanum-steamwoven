@@ -703,6 +703,8 @@ public static partial class AiExecutorRules
                 // re-planning onto a step that cannot start does not spin within one step.
                 return new(Move.Wait, BlockedNode, Reason: AiExecutorReason.StepBlocked);
             case AiStepBlock.Held:
+                // ARC-AI-5715 (GT213, GT231): a step that cannot start leads goal 5 to node 10, which ends the run; the run near does so. The other plain walks still wait (issue #5882).
+                if (goal.Goal == GoalType.AttemptMove && frames.Count > 1 && frames[^2].Goal == GoalType.RunNear) return new(Move.Wait, BlockedNode, Reason: AiExecutorReason.StepBlocked);
                 // ARC-DEV-302 (GT148): node 9's false answer is "restart" with delay 0: the walk stays at this node (no cost, no step) and asks again in the next frame.
                 return new(Move.Wait, goal.Node, Reason: AiExecutorReason.StepHeld);
             case AiStepBlock.Replan:
@@ -869,8 +871,8 @@ public static partial class AiExecutorRules
         var walk = distance <= range + FollowWalkMargin;
         var near = new GoalFrame(walk ? GoalType.MoveNear : GoalType.RunNear, leader, range: range);
         var reason = walk ? AiExecutorReason.FollowWalk : AiExecutorReason.FollowRun;
-        // The follow goal becomes the walk or run near; the spread-out goal keeps itself under it (inference).
-        return goal.Goal == GoalType.Follow ? new(Move.Replace, Frame: near, Reason: reason) : new(Move.Push, Frame: near, Reason: reason);
+        // ARC-AI-5715 (goal table 0x5B03D0, node 4 of goals 24 and 69): both become the walk or run near, so nothing of them is left under it and its arrival ends the run.
+        return new(Move.Replace, Frame: near, Reason: reason);
     }
 
     private static Transition MoveNearNode(string owner, GoalFrame goal, GoalRunFlags flags, IAiGoalWorld world)
@@ -879,13 +881,16 @@ public static partial class AiExecutorRules
         if (leader is null || world.Tile(leader) is not { } there || world.Tile(owner) is not { } at) return End(AiExecutorReason.ObjectGone);
         if (Distance(at, there) <= goal.Range && world.FirstStepClear(owner, leader, false)) return new(Move.Pop, Reason: AiExecutorReason.FollowInRange);
         // The run near runs unless encumbered; the walk near keeps the run's gait (an item-use run an NPC above 8 fatigue started
-        // runs, AG16; a follower's walks; a spread-out run walks near running after a run near).
+        // runs, AG16; a follower's walks).
         var runNear = goal.Goal == GoalType.RunNear;
         var running = runNear && RunPermitted(world.Mover(owner)) || Running(world, owner, flags);
         var gait = runNear ? running ? flags | GoalRunFlags.Running : flags & ~GoalRunFlags.Running : flags;
         var path = Plan(world, owner, new(AiPathKind.Near, leader, null, goal.Range, false, running) { NearOccupied = (flags & GoalRunFlags.NearOccupied) != 0 });
         if (path is null) return NoPath(owner, world, AiExecutorReason.NoPath);
-        return new(Move.Push, Frame: Child(GoalType.MeleeApproach, goal) with { Path = path.Steps, PlannedTargetTile = there }, Flags: gait,
+        // ARC-AI-5715 (goal table 0x5B03D0): the run near walks with goal 5, which asks nothing of the leader before its segment ends and ends the whole run at a blocked step; the walk near walks with goal 61, which
+        // plans again at the next step when the leader moved and after a blocked step.
+        var walk = runNear ? Child(GoalType.AttemptMove, goal) with { Path = path.Steps } : Child(GoalType.MeleeApproach, goal) with { Path = path.Steps, PlannedTargetTile = there };
+        return new(Move.Push, Frame: walk, Flags: gait,
             Reason: running ? AiExecutorReason.FollowRun : AiExecutorReason.FollowWalk);
     }
 

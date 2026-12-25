@@ -632,7 +632,9 @@ public sealed class AreaInventoryHost
     /// <summary>ARC-DEV-199: the dialog's non-negative <c>IN</c> action through the session (<see cref="SessionDialogItemTakePort"/>): the hero's item goes to the speaker under the diagnostic NPC insert check
     /// (every item fits, as the barter's sales do); a follower carried from another map has its home map's seed attached before its list is read.</summary>
     public SessionDialogItemTakePort TakeItemDialogPort(GameSessionOwner session, Func<DialogParticipantId, string?> entityOf) =>
-        new(session, AreaConversationState.PcParticipant, entityOf, DiagnosticInsertCheck, entity => AttachHolderMap(session, entity), NpcCell, ItemScripts(session), entity => NpcWearer?.Invoke(session.QueryActor().Map, entity));
+        new(session, AreaConversationState.PcParticipant, entityOf, DiagnosticInsertCheck, entity => AttachHolderMap(session, entity),
+            // ARC-WORLD-5877: a companion carried here has no row of the shown maps; its item is laid where it stands.
+            entity => NpcCell(entity) ?? HolderCell(session, entity), ItemScripts(session), entity => NpcWearer?.Invoke(session.QueryActor().Map, entity));
 
     // ARC-DEV-238: the cell of an NPC on the shown maps (its map row's), for the item a refused hand-over lays down.
     private CellCoord? NpcCell(string npc)
@@ -691,6 +693,26 @@ public sealed class AreaInventoryHost
             return AreaHoverIndex.Text(row, catalog, recognition?.Invoke(row) ?? CritterRecognition.NotRecognized) ?? $"[{AreaHoverIndex.TypeName(row.Type)}: unnamed]";
         return "[unknown object]";
     }
+
+    /// <summary>ARC-WORLD-5877: the lookup of critters and items by identity for the shown map <paramref name="shownMap"/> (<see cref="IAreaKnownObjects"/>), what a reader asks instead of one map's rows.</summary>
+    public IAreaKnownObjects Known(GameSessionOwner session, int shownMap) => new AreaKnownObjects(this, session, shownMap);
+
+    /// <summary>ARC-WORLD-5877: the entity drawn under <paramref name="key"/> among everything this host knows: the held maps, the created critters, the added NPCs of another window or map, the maps and windows the resolver read, the party (<see cref="PartyRows"/>); null when none lists it.</summary>
+    internal string? EntityOf(AreaObjectKey key)
+    {
+        foreach (var map in _maps.Values) if (map.TryGetEntity(key, out var own)) return own;
+        if (key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source)
+            return _resolver.CreatedMap("oid:" + key.ObjectIdSha256) is { } created && created.TryGetEntity(key, out var made) ? made : null;
+        foreach (var (entity, row) in _added) if (row.Key == key) return entity;
+        if (_resolver.Held(key.RuntimeMap)?.TryGetEntity(key, out var read) == true) return read;
+        return _resolver.WindowEntity(key) ?? PartyRows?.Invoke().FirstOrDefault(companion => companion.Row.Key == key)?.Entity;
+    }
+
+    /// <summary>ARC-WORLD-5877: the stored row of an object this host knows (<see cref="KnownRow"/>), else that of a companion the party holds here: the resolver keeps a few windows only, the group keeps every record.</summary>
+    internal AreaObjectRecord? KnownOrPartyRow(string entity) => KnownRow(entity) ?? PartyRows?.Invoke().FirstOrDefault(companion => companion.Entity == entity)?.Row;
+
+    /// <summary>ARC-WORLD-5877: the companions the party holds on the shown map, each with its record (<see cref="AreaCompanionBodies.ScriptRows"/>); null: none.</summary>
+    public Func<IReadOnlyList<AreaScriptCompanion>>? PartyRows { get; set; }
 
     /// <summary>ARC-DEV-354: the row this host knows for <paramref name="entity"/> without reading anything: a held map's, else a carried item's
     /// (<see cref="Retain"/>, <see cref="ReadCarriedRows"/>), else one of a map the resolver read already (ARC-WORLD-5730: a carried companion's item); null when it knows none.</summary>
@@ -1264,7 +1286,9 @@ public sealed class AreaInventoryHost
     {
         foreach (var map in _maps.Values)
             if (map.Seed.Items.FirstOrDefault(item => item.Entity == entity) is { } found) return found.Facts.Weight;
-        return _held.TryGetValue(entity, out var held) ? held.Weight : null;
+        if (_held.TryGetValue(entity, out var held)) return held.Weight;
+        // ARC-WORLD-5877: an item taken from a companion carried here is listed by its home map or window, as its row (KnownRow).
+        return (_resolver.HeldHome(entity) is { } home ? _resolver.Held(home) : _resolver.Window(entity))?.Seed.Items.FirstOrDefault(item => item.Entity == entity)?.Facts.Weight;
     }
 
     private static string Line(string name, SessionItemType type, int? weight) =>

@@ -168,6 +168,13 @@ public sealed class RecordResolver
         return _windowIndex.GetValueOrDefault(entity);
     }
 
+    /// <summary>ARC-WORLD-5877: the entity an extra window (<see cref="Window"/>) draws under <paramref name="key"/>, or null; it reads nothing.</summary>
+    public string? WindowEntity(AreaObjectKey key)
+    {
+        foreach (var window in _windows) if (window.TryGetEntity(key, out var entity)) return entity;
+        return null;
+    }
+
     /// <summary>
     /// The entity's base record. It is found among the held maps first; otherwise, with <paramref name="home"/> (the map the session
     /// names as the entity's home) the resolver reads that map from its source, holds it, and looks the entity up in it.

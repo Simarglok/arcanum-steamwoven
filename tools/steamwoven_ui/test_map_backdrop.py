@@ -135,6 +135,16 @@ class ComposeTests(unittest.TestCase):
         self.assertLess(self.at(x, mb.VIEW[3] + 1.4)[0], 1.05 * WOOD[0])                                  # no gilt line is seen through it
         self.assertGreater(self.at(332, 385)[0], 150)
 
+    def test_the_brackets_two_pins_lie_whole_on_the_gilt_line(self):
+        art = np.tile(np.array(WOOD), (mb.UNITS[1], mb.UNITS[0], 1))
+        art[373:378, 294:299] = art[374:378, 492:501] = (240, 220, 120)
+        pins = mb.pin_layer(art)
+        for x0, y0, x1, y1, _ in mb.BRACKET_PINS:
+            middle = pins[int((y0 + y1) / 2 * K), int((x0 + x1) / 2 * K)]
+            self.assertLess(np.abs(middle - (240, 220, 120, 1)).max(), 1)
+            self.assertGreater(y1, mb.VIEW[3] + 1)                                                          # each reaches below the view, into this part
+            self.assertEqual(pins[int((y1 + 0.6) * K), int((x0 + x1) / 2 * K), 3], 0)
+
 
 class PinTests(unittest.TestCase):
     def test_the_places_are_the_windows_own(self):

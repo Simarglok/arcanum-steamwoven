@@ -2368,6 +2368,16 @@ The body of a companion that dies away from the map it comes from still lights t
 | 2 | Open the logbook and the schematics and compare them in the same way. | The same plank as in the reading window; the book's and the tabs' shadows fall to the right and down. | open |
 | 3 | Look along the upper and the lower edge of the wood and beside the round view. | No light or dark line where the wood meets the strips and no vertical seam. | open |
 
+## ARC-UI-5869 — the round buttons of the bars on their rings (2026-12-25)
+
+[#5869](https://github.com/Simarglok/arcanum-steamwoven/issues/5869). Known difference: the ring of the Fate Points button is even all round; in the original it is one pixel wider on the right and thinner on the left.
+
+| # | Step | Expected (original) | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, look at the Fate Points and Sleep buttons of the top strip, then switch HD off and on again. | The dark dome stands in the middle of its ring and both stay at the same place; one ring, bright above and at the upper left, dark at the lower right. | open |
+| 2 | Hold each of the two buttons down. | The dome darkens at the upper left and the ring's inner edge lights up at the lower right; nothing moves. | open |
+| 3 | Look at the four round buttons of the bottom strip at rest, under the pointer and held. | Each stands in the middle of its ring in every state. | open |
+
 ## ARC-UI-5858 — the hits and misses of NPCs and hits on objects are heard (2026-12-25)
 
 Every attack sounds with its result, whoever strikes and whatever is struck (issue #5858). The sound comes from the attacker and gets quieter with its distance from the middle of the screen. Save the game first, turn the music down.
@@ -2389,3 +2399,23 @@ Every attack sounds with its result, whoever strikes and whatever is struck (iss
 | 3 | Move the pointer over the map and set a route. | The coordinates stand inside the two black readouts; the route has the legend's red. | open |
 | 4 | Look at the shadows of the rose, of the Travel button's ring and of the lower bracket. | They fall to the right and down. | open |
 | 5 | Look at the round view of the hero in each of the three views and click it. | It stands lower and further right than in the inventory, clear of the upper strip; the click closes the window. | open |
+
+## ARC-WORLD-5877 — a companion on a map it was taken to is like one at home (2026-12-25)
+
+A companion that follows the hero to another map keeps its name, its look and its body there (issue #5877, with #5824). Save the game first.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site and let him die there. | A pool of blood spreads under the body once, and stays after a save and a load. | open |
+| 2 | Start a turn-based fight in the cave with Virgil beside you and read the list of the round. | His name is in the list, not a long code. | open |
+| 3 | In the cave cast a spell on him that changes how he is drawn, such as Invisibility. | He is drawn half see-through, as he would be outside. | open |
+| 4 | With two companions in the cave, order one to attack while the pointer is on the other. | The order is taken with that target, as it is outside. | open |
+
+## ARC-UI-5674 — the world map's bottom brass cover in the kit (2026-12-25)
+
+The cover itself shows in the game after [#5916](https://github.com/Simarglok/arcanum-steamwoven/issues/5916); until then the old HD pack's one is drawn there.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, open the world map and look at the brass bracket at the bottom of the map with the compass in it, then press Z for the continent view. | It is one piece of metal: no line across it where the map ends, a smooth outline, a round opening. | open |
+| 2 | Look at the bracket's left and right ends. | A small bright pin sits on the gilt line at each end. | open |
