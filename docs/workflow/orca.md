@@ -188,7 +188,8 @@ orca orchestration worker-start --environment local --spec-file FILE \
   `-review`; its agent and model are [below](#review-worker).
 - `MODEL` and `EFFORT` follow the [token rules](tasks.md#token-rules):
   `--model opus --effort low` by default, `--model opus --effort medium` for a
-  task that is an executable reading or audit. Always pass both.
+  task that is an executable reading or audit, `medium` or `high` for another task
+  that needs it. Always pass both.
 - `--keep-open` (task workers only) leaves the chat open for the owner after the worker reports.
 - Workers merge one after another by the [merge turn](tasks.md#merge-turn): each takes
   it itself after its review and gives it back after the merge or a failed check. The

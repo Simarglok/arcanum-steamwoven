@@ -42,7 +42,9 @@ MAC_ONLY = {
 }
 PLACES: dict[str, tuple[str, ...]] = {
     TOOLING: (
+        "tools.code_questions.test_code_questions",
         "tools.font_pilot.test_font_pilot",
+        "tools.load_scenario.test_scenario",
         "tools.hd_font.test_hd_font",
         "tools.hd_pack.res095.test_fit_guard",
         "tools.hd_pack.res095.test_hd_paths",
@@ -65,10 +67,11 @@ PLACES: dict[str, tuple[str, ...]] = {
     tab_fit
     """),
     UI: _in("steamwoven_ui", """
-    assemble big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit cutouts doll_rim family_backdrop flat_button_kit hardware_build icon_rule image_archive
-    logbook_backdrop map_backdrop map_cover menu_backdrop note_tab_kit options_backdrop pack_plan parchment_kit part_batch pit_rim popup_kit pressed_centre prompt_library reading_backdrop reflection_meter
-    ring_kit round_kit school_kit sheet_parts socket_check surface_compose symbol_centre tab_kit tab_render_check tone_check top_round_build
-    top_strip_build top_strip_parts venv_guard wide_button_kit window_parts
+    assemble big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit count_icons cutouts doll_rim family_backdrop
+    flat_button_kit follower_frame
+    hardware_build hud_ring_build icon_rule image_archive logbook_backdrop map_backdrop map_cover menu_backdrop note_tab_kit options_backdrop pack_plan parchment_kit
+    part_batch pit_rim popup_kit pressed_centre prompt_library reading_backdrop reflection_meter ring_kit round_kit school_kit sheet_parts socket_check strip_details
+    surface_compose symbol_centre tab_kit tab_render_check tone_check top_round_build top_strip_build top_strip_parts venv_guard wide_button_kit window_parts
     """),
     MAC: tuple(MAC_ONLY),
 }

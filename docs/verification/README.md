@@ -5,6 +5,9 @@ it implements, marks the implementing methods in code, keeps the receipts of the
 reference to the source reconstruction it no longer uses ([plan](../research/original-oracle-research.md#plan)). Root
 tests in `tests/Arcanum.Session.Tests/Verification` keep all four consistent.
 
+The numbers from before the code split (finding code, frame time, smoke) are not about functions; they are in
+[baselines before the code split](split-baselines.md).
+
 ## Registry
 
 [`functions.csv`](functions.csv), one row per executable address, sorted by address:

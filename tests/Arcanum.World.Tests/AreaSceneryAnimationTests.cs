@@ -418,13 +418,13 @@ public sealed class AreaSceneryAnimationTests
         var ends = Ends(f, () => null, []);
         var entity = f.Loop.Entity;
         f.Host.Start();
-        // The session refuses goal calls while its spell runs are being stepped; only a destroy from inside that pass meets it, so the flag is set here.
-        var busy = typeof(GameSessionOwner).GetField("_spellRunsBusy", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        busy.SetValue(f.Session, true);
-        ends.Destroyed(new ScrObjectRef(1, entity));
-        ends.Retry();
-        Assert.AreEqual(1, f.Session.QueryGoals().RunsOf(entity).Count(r => !r.Done), "still inside the pass: kept for later");
-        busy.SetValue(f.Session, false);
+        // The session refuses goal calls while its spell runs are being stepped; only a destroy from inside that pass meets it, so the test stands inside it.
+        using (f.Session.InsideSpellSystemForTests())
+        {
+            ends.Destroyed(new ScrObjectRef(1, entity));
+            ends.Retry();
+            Assert.AreEqual(1, f.Session.QueryGoals().RunsOf(entity).Count(r => !r.Done), "still inside the pass: kept for later");
+        }
         ends.Retry();
         Assert.AreEqual(0, f.Session.QueryGoals().RunsOf(entity).Count(r => !r.Done));
     }

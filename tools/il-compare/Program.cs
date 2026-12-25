@@ -1,8 +1,9 @@
 using Arcanum.IlCompare;
 
-// Arcanum.IlCompare BASE HEAD [--script-map FILE] [--require NAME,...]
+// Arcanum.IlCompare BASE HEAD [--script-map FILE] [--require NAME,...] [--move-map FILE] [--order METHOD,...] [--resets METHOD,...]
 //   BASE and HEAD are folders with the built assemblies and their PDBs; every Arcanum.*.dll of either is compared.
 //   FILE has one moved Godot script per line: the old and the new res:// path, with a tab between them.
+//   The move map names what went to another class (MoveMap). A method, Namespace.Type.Name, is one whose steps, or the fields written from it, stay.
 //   A required assembly that is missing on both sides is an error. Exit code: 0 the same code, 1 differences, 2 not compared.
 try
 {
@@ -14,16 +15,21 @@ try
     var names = args[..2].SelectMany(folder => Directory.EnumerateFiles(folder, "Arcanum.*.dll")).Select(Path.GetFileName).OfType<string>().Distinct().Order(StringComparer.Ordinal).ToArray();
     if (names.Length == 0) throw new InvalidDataException("no Arcanum.*.dll in the folders");
     if (Option("--require")?.Split(',').FirstOrDefault(n => !names.Contains($"{n}.dll")) is { } missing) throw new InvalidDataException($"{missing}.dll is in neither build");
-    var reports = names.AsParallel().AsOrdered().Select(name => (Name: name[..^4], Report: One(args[0], args[1], name, scripts))).ToArray();
-    foreach (var (name, report) in reports)
+    var map = Option("--move-map") is { } moves ? MoveMap.Read(moves) : new MoveMap([]);
+    string[] Methods(string option) => Option(option)?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
+    var roots = new PinRoots(Methods("--order"), Methods("--resets"));
+    var pairs = names.AsParallel().AsOrdered().WithDegreeOfParallelism(names.Length).Select(name => Pair.Open(args[0], args[1], name, scripts, map)).ToArray();
+    try
     {
-        Console.WriteLine($"{(report.Differences.Count == 0 ? "same" : "DIFFERENT")} {name}: {report.Methods} methods, {report.Members} members, {report.Differences.Count} differences, {report.Tolerated.Count} tolerated");
-        foreach (var line in report.Differences) Console.WriteLine($"  {line}");
-        foreach (var line in report.Tolerated) Console.WriteLine($"  tolerated, {line}");
+        if (!map.IsEmpty)
+        {
+            map.Check(pairs.SelectMany(p => p.Base?.AllNames() ?? []).ToHashSet(), pairs.SelectMany(p => p.Head?.AllNames() ?? []).ToHashSet());
+            pairs.AsParallel().ForAll(p => { p.Base?.Fill(); p.Head?.Fill(); });
+        }
+        if (roots.Order.Concat(roots.Resets).FirstOrDefault(root => !pairs.Any(p => p.Base is { } code && Pins.Has(code, root))) is { } unknown) throw new InvalidDataException($"no method {unknown} in the base");
+        return Say(pairs.AsParallel().AsOrdered().Select(pair => (pair.Name, Report: pair.Compare(map, roots))).ToArray());
     }
-    var differences = reports.Sum(r => r.Report.Differences.Count);
-    Console.WriteLine($"il-compare {(differences == 0 ? "PASS" : "FAIL")}: {reports.Sum(r => r.Report.Methods)} methods in {reports.Length} assemblies, {differences} differences, {reports.Sum(r => r.Report.Tolerated.Count)} tolerated");
-    return differences == 0 ? 0 : 1;
+    finally { foreach (var pair in pairs) pair.Dispose(); }
 }
 catch (Exception error) when (error is ArgumentException or IOException or InvalidDataException or BadImageFormatException or AggregateException)
 {
@@ -31,12 +37,36 @@ catch (Exception error) when (error is ArgumentException or IOException or Inval
     return 2;
 }
 
-static Report One(string before, string after, string name, IReadOnlyDictionary<string, string> scripts)
+static int Say((string Name, Report Report)[] reports)
 {
-    if (new[] { before, after }.FirstOrDefault(folder => !File.Exists(Path.Combine(folder, name))) is { } folder) return new([$"the assembly is not in {folder}"], [], 0, 0);
-    using var left = Open(Path.Combine(before, name), scripts);
-    using var right = Open(Path.Combine(after, name), new Dictionary<string, string>());
-    return Comparison.Compare(left, right);
+    foreach (var (name, report) in reports)
+    {
+        Console.WriteLine($"{(report.Differences.Count == 0 ? "same" : "DIFFERENT")} {name}: {report.Methods} methods, {report.Members} members, {report.Differences.Count} differences, {report.Tolerated.Count} tolerated");
+        if (report.Pins.Length > 0) Console.WriteLine($"  {report.Pins}");
+        foreach (var line in report.Differences) Console.WriteLine($"  {line}");
+        foreach (var line in report.Tolerated) Console.WriteLine($"  tolerated, {line}");
+    }
+    var differences = reports.Sum(r => r.Report.Differences.Count);
+    Console.WriteLine($"il-compare {(differences == 0 ? "PASS" : "FAIL")}: {reports.Sum(r => r.Report.Methods)} methods in {reports.Length} assemblies, {differences} differences, {reports.Sum(r => r.Report.Tolerated.Count)} tolerated");
+    return differences == 0 ? 0 : 1;
 }
 
-static AssemblyCode Open(string path, IReadOnlyDictionary<string, string> scripts) => new(File.OpenRead(path), File.OpenRead(Path.ChangeExtension(path, ".pdb")), scripts);
+/// <summary>One assembly of both builds; a side is null when that build does not have it.</summary>
+internal sealed record Pair(string Name, AssemblyCode? Base, AssemblyCode? Head, string? Missing) : IDisposable
+{
+    public static Pair Open(string before, string after, string name, IReadOnlyDictionary<string, string> scripts, MoveMap map)
+    {
+        if (new[] { before, after }.FirstOrDefault(folder => !File.Exists(Path.Combine(folder, name))) is { } folder) return new(name[..^4], null, null, $"the assembly is not in {folder}");
+        AssemblyCode Code(string side, bool isBase) => new(File.OpenRead(Path.Combine(side, name)), File.OpenRead(Path.ChangeExtension(Path.Combine(side, name), ".pdb")), isBase ? scripts : null, map, isBase);
+        var sides = new[] { true, false }.AsParallel().AsOrdered().WithDegreeOfParallelism(2).Select(isBase => Code(isBase ? before : after, isBase)).ToArray();
+        return new(name[..^4], sides[0], sides[1], null);
+    }
+
+    public Report Compare(MoveMap map, PinRoots roots) => Base is null || Head is null ? new([Missing!], [], 0, 0, "") : Comparison.Compare(Base, Head, map, roots);
+
+    public void Dispose()
+    {
+        Base?.Dispose();
+        Head?.Dispose();
+    }
+}
