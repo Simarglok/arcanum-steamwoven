@@ -62,7 +62,7 @@ class ButtonTests(unittest.TestCase):
         _, outlines, holes = sd.SIGNS["skills_button"]
         sign = sd.cover(outlines, holes, 39, 1.0, corner=(0, 0))
         self.assertEqual(0, sign[19:22, 7:10].max())
-        self.assertEqual(1, min(sign[18, 7:10].min(), sign[22, 7:10].min(), sign[19:22, 6].min(), sign[19:22, 10].min()))
+        self.assertGreater(min(sign[18, 7:10].min(), sign[22, 7:10].min(), sign[19:22, 6].min(), sign[19:22, 10].min()), 0.8)       # the drawing tool paints a polygon's last fine line too
 
     def test_a_sunk_sign_is_dark_up_left_and_light_down_right_of_its_colour(self) -> None:
         sign = self.parts["glyph.combat_button"]

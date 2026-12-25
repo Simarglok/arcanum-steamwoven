@@ -231,6 +231,39 @@ class GlyphCellsTest(unittest.TestCase):
                     self.assertLess(max(alpha_at(image, x, y) for x in range(left + 1, right - 1)), 40, "the notch is open at its full width")
                     self.assertEqual((alpha_at(image, left - 5, y), alpha_at(image, right + 5, y)), (255, 255), "both teeth stand")
 
+    def drawn(self, inside) -> pngio.Image:
+        """A checker glyph of the cells `inside(x, y)` names, on the dome."""
+        image = pngio.Image(39, 39, bytearray(bytes((*DOME, 255)) * (39 * 39)))
+        for y in range(39):
+            for x in range(39):
+                if inside(x, y):
+                    image.data[(y * 39 + x) * 4:(y * 39 + x) * 4 + 3] = bytes(BRIGHT if (x + y) % 2 == 0 else DARK)
+        return image
+
+    def open_share(self, image: pngio.Image, cells) -> float:
+        """The mean alpha at the middles of the cells."""
+        cells = list(cells)
+        return sum(alpha_at(image, x * 4 + 2, y * 4 + 2) for x, y in cells) / len(cells)
+
+    def test_shield_gear_and_arrows_keep_their_cut_outs(self) -> None:
+        """ARC-UI-3138: the slanted slit of the shield, the gaps between the gear's teeth, the slot between the arrow and its arc."""
+        def far(x, y):
+            return ((x - 19) ** 2 + (y - 19) ** 2) ** 0.5
+        shield, _ = gc.render(self.drawn(lambda x, y: 11 <= x < 28 and 9 <= y < 30 and x + y not in (37, 38)), "flat", 4)
+        self.assertLess(self.open_share(shield, ((37 - y, y) for y in range(12, 25))), 128)
+        gear, info = gc.render(self.drawn(lambda x, y: 4.6 < far(x, y) < 10 or (10 <= far(x, y) < 13.5 and x not in (18, 19) and y not in (18, 19))), "flat", 4, round_holes=True)
+        self.assertEqual(len(info["round_holes"]), 1, "the round hole is a circle")
+        self.assertLess(self.open_share(gear, ((x, y) for x in (18, 19) for y in (7, 8))), 20)
+        arrows, _ = gc.render(self.drawn(lambda x, y: 9 <= y < 30 and (10 <= x < 14 or 15 <= x < 25)), "flat", 4)
+        self.assertLess(self.open_share(arrows, ((14, y) for y in range(10, 29))), 20)
+
+    def test_a_dark_cell_of_a_shaded_area_is_no_hole(self) -> None:
+        image = frame(radius=8.0)
+        for (x, y), colour in (((22, 18), (27, 37, 29)), ((23, 18), (22, 25, 20)), ((23, 17), (24, 28, 22))):
+            image.data[(y * 39 + x) * 4:(y * 39 + x) * 4 + 3] = bytes(colour)
+        labs = gc.lab_grid(image)
+        self.assertFalse(gc.drawn_hole([18 * 39 + 22], labs, [(30.0, 0.0, 0.0)] * len(labs)))
+
     def test_a_slanted_edge_is_no_cut_out(self) -> None:
         mask, _ = gc.glyph_mask(gc.lab_grid(frame()))
         self.assertFalse(any(gc.cut_cells(mask)))

@@ -175,25 +175,30 @@ def square_holes(mask: list[bool]) -> list[bool]:
     return out
 
 
-def gap_cells(mask: list[bool]) -> list[bool]:
-    """The cells of every gap of at most CUT_CELLS cells with glyph on both sides in a row or a column."""
+def gap_cells(mask: list[bool], straight: bool = False) -> list[bool]:
+    """The cells of every gap of at most CUT_CELLS cells with glyph on both sides in a row or a column. With `straight` only a gap that lies in the same place in two or more lines side by side (a notch or a slot with
+    straight sides): the narrow end of a V, a dent one cell deep and a slanted slit are left to the smoothing."""
     out = [False] * len(mask)
-    lines = [[y * GRID + x for x in range(GRID)] for y in range(GRID)] + [[y * GRID + x for y in range(GRID)] for x in range(GRID)]
-    for line in lines:
-        last = None  # the place of the last glyph cell in the line
-        for k, i in enumerate(line):
-            if mask[i]:
-                if last is not None and 1 <= k - last - 1 <= CUT_CELLS:
-                    for j in line[last + 1:k]:
-                        out[j] = True
-                last = k
+    for down in (False, True):
+        gaps = set()  # (line, first cell, cell after the last)
+        for line in range(GRID):
+            last = None  # the place of the last glyph cell in the line
+            for k in range(GRID):
+                if mask[k * GRID + line if down else line * GRID + k]:
+                    if last is not None and 1 <= k - last - 1 <= CUT_CELLS:
+                        gaps.add((line, last + 1, k))
+                    last = k
+        for line, start, end in gaps:
+            if not straight or (line - 1, start, end) in gaps or (line + 1, start, end) in gaps:
+                for k in range(start, end):
+                    out[k * GRID + line if down else line * GRID + k] = True
     return out
 
 
 def cut_cells(mask: list[bool]) -> list[bool]:
-    """The cells of the glyph's small cut-outs, which smoothing must keep: the enclosed holes under ROUND_HOLE_MIN_CELLS cells, and the gaps of at most CUT_CELLS cells with glyph on both sides in a row or a column.
-    A step of a slanted edge has glyph on one side only, so an edge stays smooth."""
-    out = gap_cells(mask)
+    """The cells of the glyph's small cut-outs, which smoothing must keep: the enclosed holes under ROUND_HOLE_MIN_CELLS cells, and the straight notches and slots of at most CUT_CELLS cells
+    (`gap_cells`). A step of a slanted edge has glyph on one side only, so an edge stays smooth."""
+    out = gap_cells(mask, straight=True)
     outside = outside_cells(mask)
     for part in components([not m and not o for m, o in zip(mask, outside)]):
         for i in part:
@@ -202,14 +207,15 @@ def cut_cells(mask: list[bool]) -> list[bool]:
 
 
 def drawn_hole(part: list[int], labs: list, reference: list) -> bool:
-    """Whether an enclosed hole is drawn: every cell darker than the dome by HOLE_DARKER, and a lone cell darker than its diagonal neighbours too (they are the checker's dark cells, and it is no more than one of them)."""
+    """Whether an enclosed hole is drawn: every cell darker than the dome by HOLE_DARKER, and a lone cell darker by as much than each of the eight cells round it too (else it is a dark cell of the checker, or a part of
+    a shaded area)."""
     if any(labs[i][0] >= reference[i][0] - HOLE_DARKER for i in part):
         return False
     if len(part) > 1:
         return True
     x, y = part[0] % GRID, part[0] // GRID
-    corners = sorted(labs[(y + dy) * GRID + x + dx][0] for dx in (-1, 1) for dy in (-1, 1) if 0 <= x + dx < GRID and 0 <= y + dy < GRID)
-    return labs[part[0]][0] < corners[len(corners) // 2] - HOLE_DARKER
+    around = [labs[yy * GRID + xx][0] for yy in range(max(0, y - 1), min(GRID, y + 2)) for xx in range(max(0, x - 1), min(GRID, x + 2)) if (xx, yy) != (x, y)]
+    return labs[part[0]][0] < min(around) - HOLE_DARKER
 
 
 def glyph_mask(labs: list[tuple[float, float, float]], radius: float = DOME_RADIUS) -> tuple[list[bool], float]:
