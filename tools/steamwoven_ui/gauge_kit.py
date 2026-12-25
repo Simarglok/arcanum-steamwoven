@@ -163,7 +163,9 @@ SECTION_LEFT = (762, 894, 1032, 1176, 1314, 1452, 1578, 1722, 1860, 1998)
 SECTION_TOP = 132
 RAIL_LEFT = (780, 918, 1056, 1200, 1338, 1464, 1602, 1740, 1884, 2022)
 RAIL_TOP = 132
-RAIL_TUBE = (26, 77, 21)      # the unlit tube of a rail unit between its two steel caps: left, right, the middle of its height, master px of the unit
+# ARC-UI-5889: the unlit tubes stand at the original's own places in `hardware.hud_dial` (strip_details.py), not at the rail units' 6 px grid: left and right end of each, and the middle of their height, master px of the strip
+RAIL_TUBES = ((798, 852), (937, 991), (1076, 1134), (1220, 1274), (1360, 1415), (1480, 1541), (1620, 1678), (1760, 1818), (1901, 1958), (2041, 2099))
+RAIL_MIDDLE = 154
 UNIT = 3.6                    # master px of an original unit
 # parts that are the same picture as another part (the original's two chain strips differ in 5 of 7800 pixels; ON is unused by any window)
 COPIES = {"gauge.scrllsld_on": "gauge.scrllsld_off"}
@@ -869,11 +871,16 @@ LIT_ASIDE_ROW = 2.4                                                            #
 LIT_BORDER = 1.6                                                               # within this of the layer's own edge the light goes to nothing, so no edge can show
 
 
-def lit_section(size: tuple[int, int], rail_x: int, rail_y: int, samples: int = 4) -> pngio.Image:
+def lit_tube(n: int) -> tuple[int, int, float]:
+    """The ends and the middle row of tube `n` (from 0) in the layer of its lit section, master px."""
+    left, right = RAIL_TUBES[n]
+    return left - SECTION_LEFT[n], right - SECTION_LEFT[n], RAIL_MIDDLE - SECTION_TOP + 0.5
+
+
+def lit_section(size: tuple[int, int], left: int, right: int, middle: float, samples: int = 4) -> pngio.Image:
     """ARC-UI-5805: a lit section of the experience strip as a clear layer: the tube of the rail's unit burning between its caps (the original's bright line along it, dark red at its lower edge) and its red light on what is round
-    it, both gone before the layer's edges. The unit starts `rail_x`, `rail_y` master px from the layer's corner."""
+    it, both gone before the layer's edges. The tube lies from `left` to `right` about the row `middle`, master px from the layer's corner."""
     w, h = size
-    left, right, middle = rail_x + RAIL_TUBE[0], rail_x + RAIL_TUBE[1], rail_y + RAIL_TUBE[2] + 0.5
     out = pngio.Image.blank(w, h)
     for y in range(h):
         for x in range(w):
@@ -922,7 +929,7 @@ def rule_part(part: str, frames: Path, manifest: dict) -> tuple[pngio.Image, dic
         return out, {"ramp_linear": ramp_ok, "colour": [r, g, b]}
     if axis == "lit":
         n = int(part.removeprefix("gauge.xp_pip")) - 1
-        return lit_section(want, RAIL_LEFT[n] - SECTION_LEFT[n], RAIL_TOP - SECTION_TOP), {"axis": axis, "source_size": [image.w, image.h]}
+        return lit_section(want, *lit_tube(n)), {"axis": axis, "source_size": [image.w, image.h]}
     if axis == "smooth":
         return fit.resample_image(image, (0, 0, image.w, image.h), want[0], want[1]), {"axis": axis, "source_size": [image.w, image.h]}
     cleaned = denoise(image, axis)
