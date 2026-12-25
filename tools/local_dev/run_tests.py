@@ -10,10 +10,12 @@ The root check "all launcher tests" (docs/workflow/toolchain.md#all-launcher-tes
 side by side (the measured time is on that page). A module that mostly waits runs as several processes (`SPLIT_MODULES`, ARC-DEV-5511). Quiet: a passing module prints one line, a failing one its whole output; exit 0 only when every module passed.
 
     python3 -B tools/local_dev/run_tests.py [--jobs N] [MODULE ...]    (MODULE: test_run_queue or tools.local_dev.test_run_queue)
+    python3 -B tools/local_dev/run_tests.py --on PLACE                 the modules of one place (ARC-DEV-5856, tooling_places.py)
 """
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
@@ -36,7 +38,7 @@ DEFAULT_JOBS = 4
 sys.path.insert(0, str(ROOT))
 
 import tools.local_dev  # noqa: E402,F401  ARC-DEV-3829: drops a caller's GIT_DIR before the test processes inherit it
-from tools.local_dev import own_home  # noqa: E402
+from tools.local_dev import own_home, tooling_places  # noqa: E402
 from tools.steamwoven_ui import prompt_library, schematic  # noqa: E402
 from tools.steamwoven_ui import venv_guard  # noqa: E402
 
@@ -161,7 +163,8 @@ def run_module(name: str, python: str, tests: Sequence[str] = ()) -> tuple[int, 
         python = font_pilot_venv()
     command, cwd = command_for(name, python, tests)
     with tempfile.TemporaryDirectory(prefix="arcanum-test-home-", ignore_cleanup_errors=True) as home:  # ARC-DEV-5658: never the machine's own
-        environment = {**own_home.environment(Path(home), os.environ), "PYTHONDONTWRITEBYTECODE": "1"}
+        environment = {**own_home.environment(Path(home), os.environ), "PYTHONDONTWRITEBYTECODE": "1", "NO_COLOR": "1"}
+        environment.pop("FORCE_COLOR", None)  # skipped() reads the plain last line
         done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env=environment)  # hd_font picks its venv from its own lock read and the inherited override
     code, output = done.returncode, done.stdout + done.stderr
     if tests and code == 0 and not re.search(rf"^Ran {len(tests)} tests? in ", output, re.MULTILINE):
@@ -176,24 +179,44 @@ def run_job(name: str, python: str) -> list[tuple[str, int, float, str]]:
         return [(label, *result) for (label, _), result in zip(parts, pool.map(lambda part: run_module(name, python, part[1]), parts))]
 
 
+def skipped(output: str) -> int:
+    """How many tests a process skipped, from unittest's last line."""
+    found = re.findall(r"^(?:OK|FAILED) \(.*?skipped=(\d+)", output, re.MULTILINE)
+    return int(found[-1]) if found else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--jobs", type=int, default=min(DEFAULT_JOBS, os.cpu_count() or 1))
     parser.add_argument("names", nargs="*", help="test modules (default: all of them)")
+    parser.add_argument("--on", choices=(*tooling_places.PLACES, tooling_places.DAILY_MACOS, tooling_places.ALL), help="the modules of this place, or of all; a skipped test that has no reason there fails")
     args = parser.parse_args(argv)
-    names = [resolve(n) for n in args.names] or modules()
+    if args.on:
+        wrong = tooling_places.problems(modules())
+        if wrong or args.names:
+            parser.error("; ".join(wrong) or "--on takes no module names")
+        os.environ.setdefault("TMPDIR", tempfile.gettempdir())  # macOS always sets it, and some tests hand it on
+    names = tooling_places.modules(args.on, modules()) if args.on else [resolve(n) for n in args.names] or modules()
     started = time.monotonic()
     failed: list[str] = []
+    skips: Counter[str] = Counter()
     venv_python = str(schematic.venv_python()) if VENV_MODULES.intersection(names) else ""  # once, before the pool
     python_of = lambda n: venv_python if n in VENV_MODULES else sys.executable  # noqa: E731
     names.sort(key=lambda n: SLOW_FIRST.index(n) if n in SLOW_FIRST else len(SLOW_FIRST))
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
         for label, code, seconds, output in chain.from_iterable(pool.map(lambda n: run_job(n, python_of(n)), names)):
+            if args.on:  # ARC-DEV-5856: a test that cannot run in its place must not pass there
+                skips[label.split("[")[0]] += skipped(output)
             tail = output.strip().splitlines()[-1] if output.strip() else ""
             print(f"{'ok  ' if code == 0 else 'FAIL'} {label} {seconds:.1f}s {tail if code == 0 else ''}".rstrip(), flush=True)
             if code != 0:
                 failed.append(label)
                 print(output, flush=True)
+    for name, count in sorted(skips.items()):
+        allowed = tooling_places.SKIPS.get(name, (0, ""))[0]
+        if count > allowed:
+            print(f"FAIL {name} skipped {count} tests, {allowed} may (tools/local_dev/tooling_places.py)", flush=True)
+            failed.append(name)
     total = time.monotonic() - started
     used = resource.getrusage(resource.RUSAGE_CHILDREN)
     failed_modules = {label.split("[")[0] for label in failed}
