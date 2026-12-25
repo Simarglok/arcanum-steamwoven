@@ -227,7 +227,7 @@ public partial class TerrainViewerApp
             if (app._areaCompanions is not { } group) return new(request.Destination, grid.State.Facing, []);
             var carry = group.Carry(destination, request.Destination, moveList);
             Carried = carry.Carried;
-            return new(request.Destination, grid.State.Facing, [.. carry.Changes, .. app.BodylessFollowers(moveList).SelectMany(f => AreaCompanionGroup.Arrive(f, group.Map, destination, request.Destination, NeighborDirection.XPlus))]);
+            return new(request.Destination, grid.State.Facing, [.. carry.Changes, .. app.BodylessFollowers(moveList).SelectMany(f => AreaCompanionGroup.Arrive(f, group.Map, destination, request.Destination))]);
         }
 
         // The open is the coordinator's map switch; the scene swap follows once the run returns (ProcessAreaTransition). No step fails, so

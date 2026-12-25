@@ -34,9 +34,6 @@ public interface IScriptHooksLive
     /// <summary>The id a script's object handle holds for a cast's object id (a killer of a dying request is a cast id).</summary>
     string CastCode(string castId);
 
-    /// <summary>The record of an object of the shown map itself (no created critter, no companion), null when there is none.</summary>
-    Arcanum.Data.Area.AreaObjectRecord? MapRowOf(string entity);
-
     /// <summary>A missed swing or instant shot's weapon scripts, run through the path of the shot ends; <paramref name="label"/> starts its trace lines.</summary>
     void WeaponMissScripts(IReadOnlyList<int> points, ScrObjectRef weapon, ScrObjectRef attacker, ScrObjectRef victim, string label);
 

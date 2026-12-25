@@ -22,29 +22,6 @@ public sealed class AreaCarriedCompanionPickPocketTests
         return group;
     }
 
-    private static AreaInventoryMap Map(string npc, AreaObjectRecord row, SessionHolderKind kind = SessionHolderKind.Npc) =>
-        new(1, new([new(npc, kind, false, false, [], [])], []), new Dictionary<string, AreaObjectRecord> { [npc] = row });
-
-    private static readonly AreaInventoryMap Empty = new(1, new([], []), new Dictionary<string, AreaObjectRecord>());
-
-    [TestMethod]
-    public void The_press_and_the_run_find_a_companion_the_shown_map_does_not_list()
-    {
-        using var session = ConversationSessionFixture.Create();
-        var group = Group(session, out var companion);
-        var row = companion.Speaker.Row;
-        Assert.AreEqual((companion.Entity, row), AreaPickPocket.Pressed(Empty, group, companion.Key)!.Value, "carried here: known by its own key");
-        Assert.AreSame(row, AreaPickPocket.RowOf(Empty, group, companion.Entity));
-        Assert.AreEqual(companion.Entity, AreaPickPocket.Pressed(Map(companion.Entity, row), group, companion.Key)!.Value.Entity, "at home: the map's own row");
-        Assert.AreEqual(companion.Entity, AreaPickPocket.Pressed(Map(companion.Entity, row), null, companion.Key)!.Value.Entity, "an NPC of the map needs no group");
-
-        Assert.IsNull(AreaPickPocket.Pressed(Empty, null, companion.Key), "no such object here");
-        Assert.IsNull(AreaPickPocket.Pressed(Empty, group, companion.Key with { ObjectIdSha256 = new string('9', 64) }), "another object");
-        Assert.IsNull(AreaPickPocket.Pressed(Map("box", row, SessionHolderKind.Container), null, companion.Key), "a container is no victim");
-        Assert.IsNull(AreaPickPocket.RowOf(Empty, group, "nobody"));
-        Assert.IsNull(AreaPickPocket.RowOf(Empty, null, companion.Entity));
-    }
-
     private sealed class HomeRecords(AreaInventoryMap home) : IMapRecordSource
     {
         public MapRecordsLoad Load(int runtimeMap, CancellationToken token) => runtimeMap == home.RuntimeMap ? new(home, string.Empty) : new(null, "only the home map is read");
@@ -71,6 +48,13 @@ public sealed class AreaCarriedCompanionPickPocketTests
         Assert.AreEqual(GameSessionFailure.None, host.Attach(session));
         host.AttachCompanionHome(session, npc, 1);
 
+        var known = host.Known(session, shown);
+        Assert.AreEqual(npc, known.CritterOf(npcRow.Key), "the press finds it by its own key");
+        Assert.AreEqual(npcRow, known.Critter(npc), "the run reads its row");
+        Assert.IsNull(known.CritterOf(npcRow.Key with { ObjectIdSha256 = new string('9', 64) }), "another object");
+        Assert.IsNull(known.CritterOf(torchRow.Key), "an item is no victim");
+        Assert.IsNull(host.Known(session, 3).CritterOf(npcRow.Key), "it does not stand on a third map");
+
         Assert.IsNotNull(host.HolderItemWearable(session, torch, kind), "a drop on the hero's doll reads its wear facts");
         Assert.AreEqual(torchRow, host.KnownRow(torch), "its own row gives its art");
         CollectionAssert.AreEqual(new[] { torch }, host.View(session, null, shown, npc).Loot.Select(line => line.Entity).ToArray(), "an item switched off in its data is not shown");
@@ -82,7 +66,7 @@ public sealed class AreaCarriedCompanionPickPocketTests
     {
         using var session = ConversationSessionFixture.Create();
         var group = Group(session, out var companion);
-        var row = AreaPickPocket.RowOf(Empty, group, companion.Entity)!;
+        var row = group.Companions.Single().Speaker.Row;
         var attacked = new List<string>();
         Assert.IsTrue(AreaPickPocket.Caught(session, row, companion.Entity, null, attacked.Add).AttackEvent, "nobody leads it yet");
         Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, companion.Entity).Disposition);

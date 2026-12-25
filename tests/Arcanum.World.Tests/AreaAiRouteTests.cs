@@ -949,11 +949,11 @@ public sealed class AreaAiRouteTests
         Assert.AreEqual(led.Npc, led.Session.QueryNpcLink(Entity(1))!.Value.Leader, "the link stays");
     }
 
-    private sealed class Live(GameSessionOwner session, AreaAiHost ai) : IMapChangeLive
+    internal sealed class Live(GameSessionOwner session, AreaAiHost? ai, AreaInventoryHost? inventory = null) : IMapChangeLive
     {
         public GameSessionOwner? Session => session;
         public AreaCombatHost? Combat => null;
-        public AreaInventoryHost? Inventory => null;
+        public AreaInventoryHost? Inventory => inventory;
         public AreaCompanionGroup? Group => null;
         public AreaAiHost? Ai => ai;
         public int CurrentMap => Map;

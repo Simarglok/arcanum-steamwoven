@@ -436,10 +436,10 @@ within the range with a clear step and handle a missing path as above.
 | Question of O5 | Answer |
 | --- | --- |
 | stopping distance | within 2 tiles of the leader (5 spread out), with the first step toward it clear |
-| walk or run | walk while within 4 (7), run beyond, both re-tested after each segment |
+| walk or run | walk while within 4 (7), run beyond, chosen once, when the follow goal becomes goal 8 or 56 (ARC-AI-5715 corrects "both re-tested after each segment": only the range is, so a run lasts until the leader is in range) |
 | speed recalculation | joining marks the follower's running animation to recompute its frame time on its next step (0x436FA0 → run flag 0x80); no stat changes ([companion C5](companion-follow-evidence.md#findings)) |
 | in combat | the follow goal starts only from non-combat perform, so a fighting follower does not follow |
-| turn-based | the in-range check charges 2 action points every 100 ms; a following NPC standing in range spends its whole subturn this way until it cannot pay, which ends its subturn (TB9) |
+| turn-based | the in-range check charges 2 action points every 100 ms; a following NPC standing in range (goal 24 itself in range; a run or walk that arrives ends) spends its whole subturn this way until it cannot pay, which ends its subturn (TB9) |
 | spread out | the spread-out order's goal (69) follows the same way with range 5 and moves away from a leader closer than 3 tiles, which can set NO_FLEE ([section 4](#4-flight-and-moving-away), EX12) |
 
 ## 6. Real time and turn-based compared

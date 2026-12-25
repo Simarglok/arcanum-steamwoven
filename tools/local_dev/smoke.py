@@ -144,7 +144,9 @@ STAGE_PASS = {
 # counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
 STAGE_ALSO_PASS = {"transfer": ("ARC-WORLD-037 native-smoke carry PASS",),
                    "follower-home": ("ARC-COMBAT-5673 native-smoke visitor-stun PASS", "ARC-WORLD-5729 native-smoke visitor-body PASS", "ARC-RENDER-5716 native-smoke visitor-worn PASS",
-                                     "ARC-RENDER-5731 native-smoke visitor-light PASS", "ARC-RENDER-5795 native-smoke fallen-light PASS", "ARC-WORLD-5730 native-smoke visitor-steal PASS", "ARC-WORLD-5810 native-smoke visitor-item PASS"),
+                                     "ARC-RENDER-5731 native-smoke visitor-light PASS", "ARC-RENDER-5735 native-smoke visitor-eye-candy PASS",
+                                     "ARC-RENDER-5795 native-smoke fallen-light PASS", "ARC-WORLD-5730 native-smoke visitor-steal PASS", "ARC-WORLD-5810 native-smoke visitor-item PASS",
+                                     "ARC-WORLD-5877 native-smoke visitor-known PASS", "ARC-RENDER-5824 native-smoke visitor-pool PASS"),
                    "stream": ("ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=stream",),
                    "roundtrip": ("ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=roundtrip",),
                    "report": ("ARC-DEV-2190 native-smoke owner-qa PASS", "ARC-DEV-3389 native-smoke perf-overlay PASS"),

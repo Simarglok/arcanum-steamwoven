@@ -33,7 +33,7 @@ public static partial class AiExecutorRules
 
     /// <summary>
     /// ARC-COMBAT-5628 (Original): the jump of an NPC or a follower. After it goals 5 and 80 end the whole run, which costs 2 action points at node 10 (0x433270) and the last asked step again at the end step (0x423560,
-    /// <see cref="CombatAnomalyProfile.EndStepRechargesPendingCost"/>); goal 61 pays the 2 and goes back to the goal that planned it. The run near (goal 56) walks with goal 5 in the original, so its walk ends as goal 5's does. A failed payment
+    /// <see cref="CombatAnomalyProfile.EndStepRechargesPendingCost"/>); goal 61 pays the 2 and goes back to the goal that planned it. The run near (goal 56) walks with goal 5 (ARC-AI-5715). A failed payment
     /// ends the run at once with neither charge, and the next participant decides with the mover on its old tile. A row of no tile turns nobody (fixed in both modes).
     /// </summary>
     private static Transition NpcJump(string owner, GoalFrame goal, CellCoord start, ImmutableArray<GoalFrame>.Builder frames, GoalRunFlags flags, IAiGoalWorld world)
@@ -57,8 +57,7 @@ public static partial class AiExecutorRules
         if (!row.Paid) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
         if (world.Mover(owner).CannotTurn) return new(Move.Kill, Reason: AiExecutorReason.StepBlocked);
         ChargeSmall(world, owner);
-        var plansAgain = goal.Goal == GoalType.MeleeApproach && (frames.Count < 2 || frames[^2].Goal != GoalType.RunNear);
-        if (!plansAgain) return End(AiExecutorReason.StepBlocked);
+        if (goal.Goal != GoalType.MeleeApproach) return End(AiExecutorReason.StepBlocked);
         // The charge may have passed the turn: the goal that plans again waits for the next pass, which sees it.
         if (frames.Count > 1) frames[^2] = frames[^2] with { RunSteps = count };
         return new(Move.Pop, Delay: 1, Reason: AiExecutorReason.StepBlocked, Flags: flags);
