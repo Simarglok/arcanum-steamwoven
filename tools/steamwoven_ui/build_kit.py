@@ -527,6 +527,16 @@ SQUARE_HUD_STATES = {f"state.{b.on_name}": b for b in button_kit.BUTTONS}
 GAUGE_PARTS = frozenset(gauge_kit.coverage())
 POPUP_PARTS = frozenset(popup_kit.coverage())    # ARC-UI-3278 (B-HARDWARE slice 4): the pop-up panel bases and frames
 TOP_STRIP_PARTS = fit.TOP_STRIP_PARTS
+BOTTOM_STRIP_NOTES = {
+    "board.intbotom": "wood, bevels, slot wells and shadows of art 184 by rule (bottom_strip_build.py, ARC-UI-5836), no Codex; strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927",
+    "hardware.hud_slot": "the thin brass frame of one hotkey slot (ten of them), by rule from the original (bottom_strip_build.py, ARC-UI-5836); a layer over the strip art (drawn once); open size",
+    "hardware.hud_dial": "the gear / dial housing at the left end of the slot panel; a layer over the strip art (drawn once); the part of ARC-UI-2481 without the piece of the old slot frame in it (bottom_strip_build.py, ARC-UI-5836); open size",
+    "hardware.hud_wires": "the wired gap between the fifth and the sixth slot; a layer over the strip art (drawn once); the part of ARC-UI-2481 without the old slot frames at its sides (bottom_strip_build.py, ARC-UI-5836); open size",
+    "hardware.hud_cylinder": "the glass cylinder housing with clamps beside the message window (left); a layer over the strip art (drawn once); the part of ARC-UI-2481 without the wood round it (bottom_strip_build.py, ARC-UI-5836); open size",
+    "hardware.hud_cylinder_r": "the glass cylinder housing with clamps beside the message window (right); a layer over the strip art (mirror of hud_cylinder); the part of ARC-UI-2481 without the wood round it (bottom_strip_build.py, ARC-UI-5836); open size",
+    "hardware.hud_vial": "the health column's housing with its nozzles and its glass; a layer over the strip art (drawn once); one Codex picture relit to the original's light, the glass the original's own (column_kit.py, ARC-UI-5836); open size",
+    "hardware.hud_vial_r": "the fatigue column's housing: the same column, not mirrored, with nozzles of its own (one left, two right); a layer over the strip art (drawn once); column_kit.py, ARC-UI-5836; open size",
+}
 TOP_ROUND_NOTES = {
     "plate.lilgrnbut": "the ball of the Fate Points and Sleep buttons: a dome with no rim of its own about the canvas middle, the original's own light enlarged (top_round_build.py, ARC-UI-5869), no Codex",
     "plate.lilgrnbut_pressed": "the ball pressed: the pressed frame's dome and the ring's inner side with the light it takes, a whole disc about the canvas middle (top_round_build.py, ARC-UI-5869); 84 x 84, size open",
@@ -723,6 +733,9 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if part["id"] in TOP_STRIP_PARTS:
             part["status"], part["provenance"] = "master", f"rule:top_strip_build:{part['id']}"
             part["note"] = TOP_STRIP_NOTE
+        if part["id"] in BOTTOM_STRIP_NOTES:  # ARC-UI-5836: the bottom strip's likewise
+            part["status"], part["provenance"] = "master", f"rule:{fit.BOTTOM_STRIP_PARTS[part['id']]}:{part['id']}"
+            part["note"] = BOTTOM_STRIP_NOTES[part["id"]]
         if part["id"] in TOP_ROUND_NOTES:
             part["status"], part["provenance"], part["note"] = "master", f"rule:top_round_build:{part['id']}", TOP_ROUND_NOTES[part["id"]]
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))
