@@ -45,6 +45,18 @@ public sealed class HolderGridArrangeStateTests
     }
 
     [TestMethod]
+    public void AFollowerAwayFromItsHomeMapIsArrangedInItsHomeList_ARC_SCRIPT_5708()
+    {
+        var guard = new SessionSeedHolder("guard", SessionHolderKind.Npc, false, false, [], ["a", "b"]);
+        using var owner = Owner(new([guard, new("chest", SessionHolderKind.Container, false, false, [], ["c"])], [Item("a", 5001, 1, 3, 40), Item("b", 5002, 1, 1, 77), Item("c", 5003, 1, 1, 66)]));
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Cave, new([], [])).Failure);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, Start with { Map = Cave }).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ArrangeHolderGrid(owner.Version, "guard").Disposition);
+        Assert.AreEqual("a@0 b@1", Slots(owner, "guard"));
+        Assert.AreEqual(GameSessionFailure.UnknownHolder, owner.ArrangeHolderGrid(owner.Version, "chest").Failure, "a container stays on its own map");
+    }
+
+    [TestMethod]
     public void AColumnByColumnLayoutAndAnUnknownLayoutOfTheBarterButton()
     {
         // ARC-UI-3198 (IW38): the barter button arranges the follower's list in the layout of its press, which alternates with the hero's.

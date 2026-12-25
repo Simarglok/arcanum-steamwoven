@@ -584,7 +584,7 @@ public sealed class SteamwovenKitTests
     [TestMethod]
     public void The_round_faces_are_the_round_parts_art_for_art_and_each_has_its_own_plate()
     {
-        // ARC-UI-3320: the sixteen college rings, the four skill groups and the eight disciplines; ARC-UI-3347: the twelve small ringed buttons; ARC-UI-5666: the two buttons of layers: together the arts of the round-part table, no more and no less, one plate each.
+        // ARC-UI-3320: the sixteen college rings, the four skill groups and the eight disciplines; ARC-UI-3347: the twelve small ringed buttons; ARC-UI-5666, ARC-UI-5671: the four buttons of layers: together the arts of the round-part table, no more and no less, one plate each.
         CollectionAssert.AreEquivalent(AreaKitRoundParts.ArtNumbers.ToArray(), SteamwovenKitTable.RoundFaces.Keys.Concat(SteamwovenKitTable.RingFaces.Keys).Concat(SteamwovenKitTable.LayeredFaces.Keys).ToArray());
         Assert.AreEqual(28, SteamwovenKitTable.RoundFaces.Values.Distinct().Count());
         Assert.IsTrue(SteamwovenKitTable.RoundFaces.Values.All(id => id.StartsWith("plate.", StringComparison.Ordinal) && SteamwovenKitSet.ValidId(id)));
@@ -596,10 +596,10 @@ public sealed class SteamwovenKitTests
     }
 
     [TestMethod]
-    public void The_skills_signs_are_their_plate_their_symbol_and_the_overlay_of_the_look()
+    public void The_skills_signs_and_the_options_arrows_are_their_plate_their_symbol_and_the_overlay_of_the_look()
     {
         // ARC-UI-5666 (#3323): the arts the views show and the names of their layers.
-        CollectionAssert.AreEquivalent(new[] { AreaCharacterSheetPagesLayout.SkillPlusArt, AreaCharacterSheetPagesLayout.SkillMinusArt }, SteamwovenKitTable.LayeredFaces.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { AreaCharacterSheetPagesLayout.SkillPlusArt, AreaCharacterSheetPagesLayout.SkillMinusArt, AreaMenuArtLayout.LessArt, AreaMenuArtLayout.MoreArt }, SteamwovenKitTable.LayeredFaces.Keys.ToArray());
         static string[] Ids(IReadOnlyList<SteamwovenKitPart> layers) => [.. layers.Select(part => part.Id)];
         var manifest = System.IO.File.ReadAllText(FindKit());
         foreach (var (art, name) in SteamwovenKitTable.LayeredFaces)
@@ -619,6 +619,23 @@ public sealed class SteamwovenKitTests
             Assert.IsNull(SteamwovenKitComposer.RoundFace(set, art), "no full face per state");
         }
         Assert.AreEqual(0, SteamwovenKitComposer.LayeredFace(Full(SteamwovenStep.Half), 302, AreaBarButtonLook.Idle).Count);
+    }
+
+    [TestMethod]
+    public void The_options_plates_and_arrows_are_the_kit_s_together_or_not_at_all()
+    {
+        // ARC-UI-5671: a set without any one of the ten parts, or with one of another size, keeps the old plates and the old arrows.
+        SteamwovenKitPart[] whole = [new("hardware.optionmultichoice", 384, 102), new("hardware.optionslider", 384, 102),
+            .. new[] { "sldrbutt_l_arrow", "sldrbutt_r_arrow" }.Select(SteamwovenKitTable.SheetButtonLayers).SelectMany(ids => new[] { ids.Plate, ids.Glyph, ids.Hover, ids.Pressed }).Select(id => new SteamwovenKitPart(id, 51, 54))];
+        static bool Shown(IEnumerable<SteamwovenKitPart> parts) => SteamwovenKitComposer.OptionControls(SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [.. parts]));
+        Assert.AreEqual(10, whole.Length);
+        Assert.IsTrue(Shown(whole));
+        foreach (var part in whole)
+        {
+            Assert.IsFalse(Shown(whole.Where(other => other.Id != part.Id)), "without " + part.Id);
+            Assert.IsFalse(Shown(whole.Select(other => other.Id == part.Id ? other with { Width = 30, Height = 30 } : other)), "odd " + part.Id);
+        }
+        CollectionAssert.AreEqual(new[] { AreaOptionsControlLayout.Background(AreaOptionKind.List), AreaOptionsControlLayout.Background(AreaOptionKind.Slider) }, SteamwovenKitTable.OptionPlateArts.ToArray());
     }
 
     [TestMethod]
@@ -770,7 +787,9 @@ public sealed class SteamwovenKitTests
         int[] icons = [440, 791, 792, 793, 794, 795, 796, 797];
         // ARC-UI-5368 (#3205): the parchment boxes, an art (and a part) for each state.
         int[] boxes = [224, 225, 348, 342, 343, 347, 345, 344, 346];
-        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).Concat(boxes).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        // ARC-UI-5671 (#3279): the options controls' plates, one look each.
+        int[] plates = [671, 688];
+        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 676, 677 }.Concat(icons).Concat(boxes).Concat(plates).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(289));
         // ARC-UI-5389: the plain hexed icon is a curse's message icon as well.
         Assert.AreEqual("picture.hexedicon", SteamwovenKitTable.FlatFaces[AreaMessageLayout.Icon(AreaMessageKind.Curse)].Part);
@@ -782,7 +801,7 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), part.GetProperty("source_arts")[0].GetString(), spec.Part);
             Assert.AreEqual(spec.MasterWidth, part.GetProperty("size")[0].GetInt32(), spec.Part + " width");
             Assert.AreEqual(spec.MasterHeight, part.GetProperty("size")[1].GetInt32(), spec.Part + " height");
-            Assert.AreEqual(!icons.Contains(art) && !boxes.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon or a box none");
+            Assert.AreEqual(!icons.Contains(art) && !boxes.Contains(art) && !plates.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon, a box or an options plate none");
         }
         Assert.IsTrue(parts.ContainsKey("plate.endturn_but_hover"));
         Assert.IsFalse(parts.ContainsKey("plate.fatebut_hover"));
