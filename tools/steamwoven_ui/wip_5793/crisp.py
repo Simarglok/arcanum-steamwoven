@@ -88,7 +88,7 @@ ys_=np.arange(OUT[0])/S; ue=np.interp(ys_,*UE.T)+np.where(np.interp(ys_,*UE.T)>5
 band=((vv>42)&(vv<374)); main=np.clip((me[:,None]-uu)*S+.5,0,1); under=np.clip((ue[:,None]-uu)*S+.5,0,1)*(uu>580)*np.clip((vv-55)/2,0,1)
 cover=np.where(band,cover*main,cover); FIX=((291.5,302.5,29.4,40),(413.5,419.6,29.0,39))
 for a_,b_,c_,d_ in FIX: cover=np.maximum(cover,((uu>a_)&(uu<b_))*np.clip((vv-c_-.35*np.sin(uu*1.9)-.2*np.sin(uu*4.3))*S+.5,0,1)*(vv<d_))
-lowb=np.interp(uu[0],(366,374,383,392,402,412),(371.2,370.6,370.3,370.5,370.9,371.4))+.3*np.sin(uu[0]*1.7)+.17*np.sin(uu[0]*4.1)+wob(OUT[1],(.10,),2.2); HB=np.clip(np.minimum(uu-366,412-uu)/2,0,1)*(vv>360); cover=cover*(1-HB)+np.clip((lowb[None]-vv)*S+.5,0,1)*HB; under=under*band*(1-cover)*~((vv>195)&(vv<224)&(uu<585.2)); cover_main=cover.copy(); cover=np.clip(cover+under,0,1)
+r9=np.random.default_rng(9); w9=lambda k:(lambda q:q/q.std())(ndi.gaussian_filter1d(r9.normal(size=OUT[1]),k)); lowb=np.interp(uu[0],(366,374,383,392,402,412),(371.2,370.8,370.6,370.8,371.0,371.4))+0*wob(OUT[1],(.10,),2.2)+.22*w9(22)+.12*w9(6)+.06*w9(2); HB=np.clip(np.minimum(uu-366,412-uu)/2,0,1)*(vv>360); cover=cover*(1-HB)+np.clip((lowb[None]-vv)*S+.5,0,1)*HB; under=under*band*(1-cover)*~((vv>195)&(vv<224)&(uu<585.2)); cover_main=cover.copy(); cover=np.clip(cover+under,0,1)
 cu=rp.resized(cover,(668,400),Image.BOX)>.5
 f=lambda z,ax:(z.argmax(ax),z.shape[ax]-1-np.flip(z,ax).argmax(ax))
 for n,ax,s in (('top/bottom',0,slice(90,575)),('left/right',1,slice(40,360))):
@@ -255,6 +255,9 @@ def olive(cx,cy):
 for (cx,cy),(wx,wy) in zip(CACTI,((1547,486),(1658,455),(1753,440),(1710,492),(1517,540))): printed(cx,cy,wx,wy,5,6,1.08,lambda X,Y:g(((np.abs(X)<3.5)&(Y>-5.1)&(Y<3.9)).astype(float),.7)); olive(cx,cy)
 bare=new.copy(); printed(505.5,283,1693.8,1438.6,26,19.5,1.0,lambda X,Y:g((((X>-19)&(X<24))&((Y<15)|((np.abs(X+.5)<4)&(Y<18.6)))).astype(float),1.))      # the figure on the title frame
 r_=(new@L)/np.maximum(bare@L,1); r_=r_*(1-np.clip((r_-.80)/.1,0,1))+np.clip((r_-.80)/.1,0,1); new=bare*np.maximum(r_,.05)[...,None]**np.array([.80,1.08,1.6])
+hx,hy=(382,385.5,388,390,392.5,394.5,396.5,399,401.5,404),(372,370,368.6,367,366.1,366.2,367.2,368.6,370,372); r8=np.random.default_rng(8); w8=lambda k:(lambda q:q/q.std())(ndi.gaussian_filter1d(r8.normal(size=OUT[1]),k)); top=np.interp(uu[0],hx,hy)+.12*w8(3)+.10*w8(8); hm=np.clip((vv-top[None])*S*.8+.5,0,1)*(uu>382)*(uu<404)*(vv>360); hl_=np.clip(1-(vv-top[None])/1.6,0,1)*np.clip((391-uu)/5,0,1); hm=(hm*(.90-.35*hl_)*np.clip(1+.10*ns_(1.1),0,1.1))[...,None]; new=new*(1-hm)+np.array((38,25,14))*hm      # the hill the paper's edge cuts
+sm_b=g(((uu>349)&(uu<390)&(vv>281)&(vv<310)).astype(float),5)[...,None]; sm_t=np.dstack([g(tone[...,c],1) for c in range(3)]); new=new*(1-sm_b)+sm_t*np.clip(new/np.maximum(sm_t,1),.02,1.1)**(1.9)*sm_b
+for a_,b_,c_,d_ in ((576.2,157.3,579.2,159.1),(580.2,157.6,583.6,159.1),(569.4,143,570.3,170),(575.9,161,577,171)): e9=g(((uu>a_)&(uu<c_)&(vv>b_)&(vv<d_)).astype(float),.8)[...,None]; new=new*(1-e9)+tone*(1+.02*ns_(.8)[...,None])*e9
 ck('after compass')
 t_=np.clip((7-np.hypot((uu-320.3)*1.3,vv-223.5))/2,0,1)*np.clip(((new[...,1]/np.maximum(new[...,0],1))-.93)/.05,0,1); new=new*(1-t_[...,None])+(new@L)[...,None]*np.array([1.09,.99,.79])*t_[...,None]
 gr=ns_(1.2); fib_=ns_((1.0,.6)) if False else gr
