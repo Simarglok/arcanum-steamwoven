@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import signal
 import struct
 import subprocess
 import sys
@@ -166,12 +167,43 @@ class ImageTests(Case):
         self.assertFalse(os.path.ismount(self.root / "work" / "mount"))
         self.assertFalse(self.image.exists())
 
+    def test_a_stop_while_a_busy_volume_is_unmounted_still_unmounts_it(self) -> None:
+        mac_image.make(self.app, "text\n", self.image, self.root / "work", self.step)
+
+        class Stopped(Exception):
+            pass
+
+        def stop(_number, _frame) -> None:
+            raise Stopped
+        before = signal.signal(signal.SIGTERM, stop)
+        self.addCleanup(signal.signal, signal.SIGTERM, before)
+        real, forced = subprocess.run, []
+
+        def run(command, **options):
+            forced.append("-force" in command)
+            if len(forced) == 1:
+                signal.raise_signal(signal.SIGTERM)
+            return real(command, **options)
+        held = None
+        try:
+            with self.assertRaises(Stopped), mac_image.mounted(self.image, self.mount, "image-mount", self.step, "-readonly"):
+                held = (self.mount / mac_image.README).open()  # busy: an ordinary detach fails
+                patch = mock.patch.object(mac_image.subprocess, "run", run)
+                patch.start()
+                self.addCleanup(patch.stop)
+        finally:
+            if held is not None:
+                held.close()
+        self.assertFalse(os.path.ismount(self.mount))
+        self.assertEqual(forced, [False, True])
+        self.assertIs(signal.getsignal(signal.SIGTERM), stop)
+
     def test_a_volume_that_stays_mounted_is_an_error_after_a_forced_try(self) -> None:
         tried: list[list[str]] = []
         with mock.patch.object(mac_image.os.path, "ismount", return_value=True), \
                 mock.patch.object(mac_image.subprocess, "run", lambda command, **_options: tried.append(command)), \
                 self.assertRaisesRegex(mac_image.ImageError, "still mounted at"):
-            mac_image.unmount(self.mount, lambda _seconds: None)
+            mac_image.unmount(self.mount, sleep=lambda _seconds: None)
         self.assertEqual({command[-1] for command in tried}, {str(self.mount)})
         self.assertEqual(["-force" in command for command in tried], [False] * 5 + [True] * 5)
 

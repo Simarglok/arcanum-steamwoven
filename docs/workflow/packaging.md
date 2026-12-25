@@ -152,7 +152,7 @@ Owner decision 2026-12-25: the macOS package is built for Apple Silicon only and
 - **`README.txt`** is the marked part of [the player instruction](../player/alpha-build.md) of the packaged commit as plain ASCII text, so there is one source; an
   instruction without the marks, or with another character, fails before the build. A double click opens it in TextEdit.
 - **Checked after it is made:** `hdiutil verify`; mounted read-only and without a Finder window at a folder of the run; exactly the three entries; every file of the app
-  with the same mode and SHA-256; `codesign --verify --deep --strict` of the app in it; then unmounted, also after a failure or a stop. An image that fails, or that
+  with the same mode and SHA-256; `codesign --verify --deep --strict` of the app in it; then unmounted, also after a failure or a stop (a stop waits for it, by force). An image that fails, or that
   stays mounted, ends the run, and the packages of the last run stay as they were.
 - **An older commit** has a universal preset and is refused: build it with its own `./arcanum` in a worktree of that commit.
 

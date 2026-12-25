@@ -469,6 +469,20 @@ class PackageTests(unittest.TestCase):
             self.run_package()
         self.assertEqual(state(), before, "the app's .incoming- goes too")
 
+    def test_nothing_is_deleted_under_an_image_that_stays_mounted(self) -> None:  # ARC-DEV-5808
+        self.image_error = mac_image.ImageError("still mounted")
+        works: list[Path] = []
+        real = package.tempfile.mkdtemp
+
+        def mkdtemp(**options) -> str:
+            works.append(Path(real(dir=self.root, **options)).resolve())
+            return str(works[-1])
+        with mock.patch.object(package.tempfile, "mkdtemp", mkdtemp), mock.patch.object(package.os.path, "ismount", lambda path: Path(path).name == "mount"), \
+                mock.patch.object(package, "say") as said, self.assertRaisesRegex(package.PackageError, "still mounted"):
+            self.run_package()
+        self.assertTrue((works[0] / "source").is_dir())
+        self.assertIn("WARNING a disk image is still mounted", said.call_args.args[0])
+
     def test_an_instruction_without_the_marked_part_is_refused_before_the_build(self) -> None:  # ARC-DEV-5808
         (self.repo / package.INSTRUCTION).write_text("instruction\n")
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "old"], cwd=self.repo, check=True)

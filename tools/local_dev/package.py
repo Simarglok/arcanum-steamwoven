@@ -746,8 +746,11 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
         say(f"PASS {installed} (main {commit[:10]}, {date}, smoke {smoked.split(' (', 1)[0]})")
         return installed
     finally:
+        mounted = [place for place in (work / "image" / "mount", work / "mount") if os.path.ismount(place)]
         if keep_work:
             say(f"work kept at {work}")
+        elif mounted:  # nothing is deleted under a mounted volume
+            say(f"WARNING a disk image is still mounted at {mounted[0]}: unmount it with `hdiutil detach`, then remove {work}")
         else:
             shutil.rmtree(work, ignore_errors=True)
 

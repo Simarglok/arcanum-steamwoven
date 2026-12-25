@@ -15,9 +15,11 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import signal
 import stat
 import struct
 import subprocess
+import threading
 import time
 from typing import Callable, Iterator
 import zipfile
@@ -29,6 +31,7 @@ README_START, README_END = "<!-- disk-image-readme:start -->", "<!-- disk-image-
 FORMAT = "ULMO"
 HDIUTIL = "/usr/bin/hdiutil"
 DETACH_TRIES = 10
+DETACH_SECONDS = 30
 
 TEMPLATE_APP = "macos_template.app"
 # What the template's Info.plist says of Intel: exactly these lines go.
@@ -160,29 +163,54 @@ def files(folder: Path) -> dict[str, tuple[object, ...]]:
     return found
 
 
-def unmount(mount: Path, sleep: Callable[[float], None] = time.sleep) -> None:
-    """Unmounts exactly this folder. The volume may be busy for a moment (an indexer), so it is tried again, the last times by force."""
-    for attempt in range(DETACH_TRIES):
-        if not os.path.ismount(mount):
-            return
-        subprocess.run([HDIUTIL, "detach", *(["-force"] if attempt >= DETACH_TRIES // 2 else []), str(mount)], capture_output=True)
+@contextmanager
+def stops_held() -> Iterator[list[int]]:
+    """Gives the stop signals that arrive inside the block; they are raised when it has ended. Only the main thread gets signals."""
+    pending: list[int] = []
+    if threading.current_thread() is not threading.main_thread():
+        yield pending
+        return
+    before = {number: signal.signal(number, lambda number, _frame: pending.append(number)) for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
+    try:
+        yield pending
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+        for number in pending:
+            signal.raise_signal(number)
+
+
+def unmount(mount: Path, force: bool = False, sleep: Callable[[float], None] = time.sleep) -> None:
+    """Unmounts exactly this folder. The volume may be busy for a moment (an indexer), so it is tried again, the last times by force. A stop
+    does not cut it short: from then on it is forced, as after a failure (`force`), since the launch queue kills a stopped run after 10 s."""
+    with stops_held() as stops:
+        for attempt in range(DETACH_TRIES):
+            if not os.path.ismount(mount):
+                return
+            forced = force or bool(stops) or attempt >= DETACH_TRIES // 2
+            try:  # a session of its own: a stop of this process group does not end it half-way
+                subprocess.run([HDIUTIL, "detach", *(["-force"] if forced else []), str(mount)], capture_output=True, start_new_session=True, timeout=DETACH_SECONDS)
+            except subprocess.TimeoutExpired:
+                pass
+            if os.path.ismount(mount) and not stops:
+                sleep(0.5)
         if os.path.ismount(mount):
-            sleep(1.0)
-    if os.path.ismount(mount):
-        raise ImageError(f"the disk image is still mounted at {mount}: unmount it with `hdiutil detach`")
+            raise ImageError(f"the disk image is still mounted at {mount}: unmount it with `hdiutil detach`")
 
 
 @contextmanager
 def mounted(image: Path, mount: Path, name: str, step: Step, *options: str) -> Iterator[None]:
     """The image at exactly this new folder, without a Finder window; unmounted at the end, also after a failure or a stop."""
     mount.mkdir(parents=True)
+    failed = True
     try:
         step(name, [HDIUTIL, "attach", *options, "-nobrowse", "-noautoopen", "-mountpoint", str(mount), str(image)])
         if not os.path.ismount(mount):
             raise ImageError(f"the disk image was not mounted at {mount}")
         yield
+        failed = False
     finally:
-        unmount(mount)
+        unmount(mount, force=failed)
 
 
 def check(image: Path, app: Path, text: str, mount: Path, step: Step) -> None:
