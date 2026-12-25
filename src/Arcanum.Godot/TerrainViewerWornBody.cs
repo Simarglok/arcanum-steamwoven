@@ -64,8 +64,14 @@ public partial class TerrainViewerApp
     private void RedrawBody(AreaLoadResult area, int runtimeMap, string entity, AreaObjectKey key)
     {
         _bodyCycles.Remove(key);
-        foreach (var stale in _fallenPoses.Keys.Where(k => k.Map == runtimeMap && k.Entity == entity).ToArray()) _fallenPoses.Remove(stale);
-        if (!_lyingShows.TryGetValue((runtimeMap, entity), out var show) || NpcT0Body(key) is not { } command || !TryBodyVisual(command.Visual, out var visual)) return;
+        RedrawFallen(area, runtimeMap, entity);
+    }
+
+    // The fallen half of it, also for a companion of another home map (ARC-COMBAT-5673): its poses go for every map it was shown on.
+    private void RedrawFallen(AreaLoadResult area, int runtimeMap, string entity)
+    {
+        foreach (var stale in _fallenPoses.Keys.Where(k => k.Entity == entity).ToArray()) _fallenPoses.Remove(stale);
+        if (!_lyingShows.TryGetValue((runtimeMap, entity), out var show) || BodyVisualOf(area, entity) is not { } visual) return;
         var load = AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), show.Load.Pose!.Animation, _bodyArchives);
         if (load.Pose is null) { GD.Print($"ARC-RENDER-4167 worn-body entity={entity} fallen pose not read, kept: {load.Detail}"); return; }
         _lyingShows[(runtimeMap, entity)] = show with { Load = load };
