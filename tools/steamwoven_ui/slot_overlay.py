@@ -75,7 +75,7 @@ def specks(art: np.ndarray) -> np.ndarray:
 
 
 def fibres() -> np.ndarray:
-    """Thin paper fibres by rule, lighter and darker, in every direction: mean near 0, spread 1, at most 3."""
+    """Thin paper fibres by rule, lighter and darker, in every direction: mean near 0, scaled to a spread of 1 and then cut at 3."""
     rng, height, width = np.random.default_rng(SEED + 1), SIZE[1] * 2, SIZE[0] * 2
     unit, out = width / (DRAWN[2] - DRAWN[0]), np.zeros((SIZE[1] * 2, SIZE[0] * 2))
     count, shortest, longest = FIBRES

@@ -1,6 +1,6 @@
 ## ARC-UI-5676 — the red and green component boxes of the schematic window (2026-12-26)
 
-With HD on, the two component boxes of the schematic window show red (the component is missing) or green (it is in the pack) paper made from the window's own sheet (issue #5676). The pictures are ready; the game draws them after the wiring issue named there.
+With HD on, the two component boxes of the schematic window show red (the component is missing) or green (it is in the pack) paper with the original picture's own specks, drawn crisp (issue #5676). The pictures are ready; the game draws them after the wiring issue named there.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
