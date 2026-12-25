@@ -38,7 +38,7 @@ and wrap, as in the executable. `FollowConsentRules.MaxFollowers(charisma, persu
 the effective charisma / 4, +1 at Expert or above, clamped to 1..7 (ledger AP4);
 a caller with stat effects passes its own effective value. With a hero the session supplies the PC's persuasion training, effective charisma, level and
 max followers itself, the hero's effects on that stat applied before the clamp (ARC-SKILLS-002, [hero skills](hero-skills-runtime.md));
-the caller's `PartyConsentFacts` values stand only without a hero (the alignment always stays the caller's). With a clamped value `NotAllowed`
+the caller's `PartyConsentFacts` values stand only without a hero (the alignment too: the hero's under its effects, [below](#the-session-hero-as-the-pc-side-arc-world-067)). With a clamped value `NotAllowed`
 is unreachable, as ARC-RES-026 found; the evaluator keeps it for an explicit 0 (a negative
 value, as in the executable, falls through to `LimitReached`).
 `MayLeaveUnforced(leaderCharisma, mindControlled)` is the C6 leave guard (refused at charisma
@@ -323,10 +323,11 @@ companion line names the side: `PC side: hero (charisma …, level …, alignmen
 The callers of the stat getter with stat 19 settle which value a rule reads (ARC-COMBAT-5721): the follow check (0x4AD950) and the leader check (0x4ADB50) read the hero's and
 the NPC's alignment under their effects; a change of alignment reads and writes the stored value (0x4B0740, 0x4B0980), and only that change arms the followers (OL17), so
 putting an item on arms no warning, but the loyalty step's follow check meets its effect. The level is the stored one: no installed effect changes stat 17.
-Reached with the helmet 8224 (effect 216, alignment −50). Census (`The_companions_the_helmets_alignment_moves_are_listed`, 38 companions): it moves the answer of 24, each in
-one band of 50 of the hero's stored alignment. Good companions refuse or leave a wearer 50 points earlier (Magnus and King Loghaire at −5..44, Raven 90..139, Perriman 100..149,
-Dante −60..−11, Gar −105..−56, Jayna Stiles −160..−111, Virgil after his death −900..−851), evil ones take a wearer 50 points earlier (Geoffrey Tarellond-Ashe 1..50, Z'an Al'urin 101..150,
-Torian Kel 201..250, Tollo Underhill −199..−150, Kraka-Tur −99..−50). Virgil as first met has no alignment gate.
+Reached with the helmet 8224: its wield adds effect 216 (alignment −50) several times by the wearer's power ratio, four at full ratio (−200), two on Percival Toone (−100; ledger IV115).
+Census (`The_companions_the_helmets_alignment_moves_are_listed`, 38 companions, one, two and four entries): it moves the answer of 24, each in one band of the hero's stored alignment, as wide as the
+shift. Good companions refuse or leave a wearer whose stored alignment is less than the shift above their limit; the limits: Raven 90, Perriman 100, Magnus and King Loghaire −5, Dante −60, Gar −105,
+Jayna Stiles −160, Virgil after his death −900 (Magnus at four entries: −5..194). Evil ones take a wearer up to the shift above theirs: Torian Kel 200, Z'an Al'urin 100, Geoffrey Tarellond-Ashe 0,
+Kraka-Tur −100, Tollo Underhill −200. Virgil as first met has no alignment gate. In Original mode the unwield leaves every entry on the wearer (`HelmetUnwieldKeepsEffect`), so the shift stays.
 
 ## Tests
 

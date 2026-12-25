@@ -2102,10 +2102,10 @@ Use a list with at least three saves. Nothing is loaded, saved or deleted by the
 
 ## ARC-COMBAT-5721 — the alignment line follows a worn helmet (2026-12-25)
 
-The Dark Helm (prototype 8224) lowers alignment by 50 while it is worn, which is 5 on the character sheet. Companions judge the hero by the lowered value too.
+The Dark Helm (prototype 8224) lowers alignment while it is worn: by 5 on the character sheet for each effect it adds, up to four of them (20), fewer when the wearer's magick/tech aptitude weakens the helmet. Companions judge the hero by the lowered value too.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
-| 1 | Note the alignment on the character sheet, put the Dark Helm on and open the sheet again. | The number is 5 lower. | open |
-| 2 | Take the helmet off and look again. | The number from before is back. | open |
-| 3 | Give the helmet to a companion that wears it and open its sheet. | Its alignment is 5 lower while it wears the helmet. | open |
+| 1 | Note the alignment on the character sheet, put the Dark Helm on and open the sheet again. | The number is lower by 5, 10, 15 or 20. | open |
+| 2 | With the Steamwoven rules, take the helmet off and look again (with the Original rules it stays lowered, the original's bug). | The number from before is back. | open |
+| 3 | Give the helmet to a companion that puts it on and open its sheet. | Its alignment is lower by 5, 10, 15 or 20 while it wears the helmet. | open |
