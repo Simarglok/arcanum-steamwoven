@@ -149,7 +149,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         var atObject = targetRow.Type != 15 && targetRow.Type != 16;
         var projectile = new AreaProjectile
         {
-            Shot = shot, Owner = owner, Map = live.Map, Target = targetRow, Object = obj, Shooter = shooterRow, Destination = destination, Art = faced,
+            Shot = shot, Owner = owner, Map = live.Map, Target = targetRow, TargetSeen = live.LiveCell(owner, targetRow), Object = obj, Shooter = shooterRow, Destination = destination, Art = faced,
             // ARC-COMBAT-3848: an NPC's boomerang turns back at its first end, as the hero's.
             Flight = new(from, from, [(0, 0)], 1, from, 0, 0, 0), State = new(facts.Hit, false, facts.Range), Returns = owner.QueryShotReturns(shot),
             // ARC-RENDER-2035 (PF4): the shot's pace is the launcher's projectile-speed entry of the weapon list.
@@ -216,7 +216,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         if (weapon && !generic && decided!.Value.ThrownArt is { } missile) art = ProjectileRules.FacedArt(missile, direction) ?? art;
         var projectile = new AreaProjectile
         {
-            Shot = shot, Owner = owner, Map = live.Map, Target = aimed, Thrower = row, Shooter = weapon ? row : null, Destination = destination, Art = art,
+            Shot = shot, Owner = owner, Map = live.Map, Target = aimed, TargetSeen = live.LiveCell(owner, aimed), Thrower = row, Shooter = weapon ? row : null, Destination = destination, Art = art,
             Flight = new(from, from, [(0, 0)], 1, from, 0, 0, 0), State = new(hit, targetless, thrown.Range), Thrown = thrown, Targetless = targetless, SizeArc = !isWeapon,
             // ARC-RENDER-2035 (PF4): a thrown weapon (type 5) flies at the pace of its own projectile-speed entry; any other thrown item at the default.
             StepsPerTick = live.WeaponFlightSteps(!isWeapon ? null : map.TryGetRow(thrown.Item, out var paced) ? paced.Type == 5 ? paced.PrototypeNumber : null
@@ -640,7 +640,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
 
     /// <summary>
     /// ARC-MAGIC-5714 (PF16; 0x4B4390 at 0x4B4491), Original only: the shot ends on a destroyed target. The weapon's hit scripts (7, and 34 for a critical) and the item event run, a thrown item lands and a boomerang turns back;
-    /// the damage step refuses, so nothing of the gone object is asked or written. Not built: the hit sound, and the points of the two critters (26 and 23).
+    /// the damage step refuses, so nothing of the gone object is asked or written. Not built (#5736): the alert of the end (0x4A9650), the hit sound, and the points of the two critters (26 and 23).
     /// </summary>
     private ProjectileCrossResult EndOnDestroyed(AreaProjectile projectile, AreaObjectRecord struck)
     {
