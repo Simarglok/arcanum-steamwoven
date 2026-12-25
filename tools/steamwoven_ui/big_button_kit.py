@@ -15,8 +15,8 @@ Two cuts, by the art:
   centre and the gold's or the dome's radius in units from the art's corner, plus the half unit `Trim`), measured on the original's frames and checked on the pack's (`measure`). The olive domes' circle is the dome's face plus its black outline
   (1.5 units); the old drop shadow that the original paints lower right inside its frame lies outside the cut and is dropped. NextBut and BackBut are ONE picture in the original (the two frames are identical apart from the arrow), but the pack
   redrew them at two sizes (the dome's face is 1.0 unit smaller in the pack's NextBut, TRD `MenuBackButton`), so each pack frame of the three olive domes is put onto the ORIGINAL's face circle (a similarity: shift and scale, Catmull-Rom) before the cut.
-TakeAllButt has a cut of its own: the original paints a ragged disc of its wood round the gold ring, redder than the window's. The part ends at the ring's outer edge and casts a soft short shadow to the lower right, baked in because the
-runtime's round-part layer does not know this art (ARC-UI-5847, owner 2026-12-26).
+TakeAllButt has a cut of its own: the original paints a ragged disc of its wood round the gold ring, redder than the window's. The part ends at the ring's outer edge and casts a soft short shadow to the lower right, baked in because the runtime draws this art `Uncut` and
+`Shadowless` (ARC-UI-5847, owner 2026-12-26).
 * `pack` (no art now): the pack's own alpha, resampled to the master (bilinear), no circle; the colour beyond the alpha is carried outwards.
 
 The parts follow the runtime's convention (`SteamwovenKitComposer.ButtonLayers`): `plate.<name>` the idle face, `glyph.<name>` EMPTY (the symbol is in the frame), `plate.<name>_hover` and `_pressed` the other states' whole faces (a state the art has no frame for has
