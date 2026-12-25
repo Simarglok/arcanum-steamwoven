@@ -48,7 +48,9 @@ AT = {"hud_top_infinity": (672, 12, 108, 108), "hud_top_clock": (2322, 6, 486, 1
 RIVET = 30
 HOURGLASS = "outbox/ARC-UI-5835-hourglass/hourglass.png"
 GLASS_SHA = "a9eb9b0299a27262a8b60190a403ab024fe3c37891545345a7b18a5863897257"
-GLASS_BOX = (578.76, 2.66, 597.28, 35.48)                # units: the original's hourglass with its black outline
+GLASS_BOX = (579.0, 3.0, 597.0, 35.0)                   # units: the original's hourglass from the edges of its caps, without the shadow round it
+CAPS = ((3.0, 6.0), (32.0, 35.0))                        # units: the rows of its two caps
+OCHRE = ((142, 92, 33), (118, 84, 47))                   # the original's sand: running, lying
 
 
 class PartError(Exception):
@@ -383,16 +385,19 @@ def rivet() -> np.ndarray:
 
 
 def hourglass(strip: np.ndarray, picture: np.ndarray) -> np.ndarray:
-    """The painted hourglass cut from its magenta ground, laid on the original's outline, its slow colours the original's."""
+    """The painted glass and sand cut from the magenta ground and from the painter's black outline, at the original's place and tones, between two brass caps by rule; a short shadow sets it on the iron."""
     # The original's glass stands a little to the right between its bars.
     top, bottom, step = (round(picture.shape[0] * v) for v in (*GLASS_ROWS, GLASS_SHIFT))
     picture = picture.copy()
     picture[top:bottom] = np.roll(picture[top:bottom], step, axis=1)
     ground = np.clip((np.minimum(picture[..., 0], picture[..., 2]) - picture[..., 1] - 60) / 120, 0, 1)
     solid = ground < 0.5
+    line = ndi.gaussian_filter(picture @ LUMA, 1.5) < 30                                             # the painter's outline: black and next to the ground
+    solid &= ~(line & (ndi.distance_transform_edt(solid) < picture.shape[0] * 0.018))
+    solid = ndi.binary_opening(solid, iterations=4)
     rows, columns = np.flatnonzero(solid.mean(1) > 0.05), np.flatnonzero(solid.mean(0) > 0.05)
     box = (float(columns[0]), float(rows[0]), float(columns[-1] + 1), float(rows[-1] + 1))
-    solid = ndi.binary_erosion(solid, iterations=2)
+    solid = ndi.binary_erosion(solid, iterations=3)
     x, y, w, h = AT["hud_top_hourglass"]
     x0, y0, x1, y1 = (GLASS_BOX[0] * K - x, GLASS_BOX[1] * K - y, GLASS_BOX[2] * K - x, GLASS_BOX[3] * K - y)
     sx, sy = (box[2] - box[0]) / (x1 - x0), (box[3] - box[1]) / (y1 - y0)
@@ -413,8 +418,11 @@ def hourglass(strip: np.ndarray, picture: np.ndarray) -> np.ndarray:
     grid = (np.floor(uy).astype(int), np.floor(ux).astype(int))
     bars = np.clip((6.3 - uy) * 2, 0, 1) + np.clip((uy - 31.7) * 2, 0, 1)
     glow = np.clip((out.max(-1) - out.min(-1) - 60) / 60, 0, 1) * (1 - bars)
-    out = out + (out @ LUMA - out.transpose(2, 0, 1)).transpose(1, 2, 0) * 0.16 * glow[..., None]      # the painter's sand is more orange than the original's
-    for gain in (0.55 + 0.35 * bars, 0.9 * bars):              # the bars take the original's tones whole, the glass half (its thin parts lie beside other pixels)
+    running = np.clip((25.0 - uy) / 1.5, 0, 1)[..., None]
+    ochre = np.array(OCHRE[0]) * running + np.array(OCHRE[1]) * (1 - running)
+    sand = (out @ LUMA)[..., None] * ochre / (ochre @ LUMA)[..., None]                                # the painter's sand is more orange than the original's
+    out = out * (1 - glow[..., None]) + sand * glow[..., None]
+    for gain in (0.45 * (1 - bars),):                          # the glass takes half of the original's tones: its thin parts lie beside other pixels
         weight, total = np.zeros(strip.shape[:2]), np.zeros((*strip.shape[:2], 3))
         np.add.at(weight, grid, alpha)
         np.add.at(total, grid, out * alpha[..., None])
@@ -429,7 +437,37 @@ def hourglass(strip: np.ndarray, picture: np.ndarray) -> np.ndarray:
     within *= np.clip((uy - 6.3) * K, 0, 1) * np.clip((31.5 - uy) * K, 0, 1)
     empty = within * np.clip((74 - light) / 30, 0, 1) * np.clip((34 - hue) / 16, 0, 1)
     alpha = alpha * (1 - 0.7 * ndi.gaussian_filter(empty, 0.7))
-    return np.dstack((np.where(alpha[..., None] > 0, out, 0), alpha * 255))
+    glass = np.dstack((np.where(alpha[..., None] > 0, out, 0), alpha * 255 * (1 - np.clip((CAPS[0][1] - uy) * K, 0, 1)) * (1 - np.clip((uy - CAPS[1][0]) * K, 0, 1))))
+    caps = glass_caps(strip)
+    cast = np.zeros_like(caps)
+    cast[..., :3] = (8, 6, 7)
+    body = np.maximum(ndi.shift(fitted(cover)[..., 0] * (1 - np.clip(bars, 0, 1)), (0.35 * K, 0.75 * K), order=1) * 0.95, ndi.shift(caps[..., 3] / 255, (0.60 * K, 0.45 * K), order=1))
+    cast[..., 3] = np.clip(ndi.gaussian_filter(body, 0.33 * K), 0, 1) * 215
+    under = np.zeros_like(caps)                                                                       # the upper cap's own shadow on the glass
+    under[..., :3], under[..., 3] = (8, 6, 7), glass[..., 3] * np.clip(1 - np.abs(uy - 6.2) / 0.9, 0, 1) * 0.65
+    return lay(lay(cast, lay(glass, np.zeros_like(caps))), lay(under, caps))
+
+
+def glass_caps(strip: np.ndarray) -> np.ndarray:
+    """The hourglass's two caps: brass bars three units thick with the original's tone along them, a thin light edge above and at the left, a darker side below and at the right, fine wear."""
+    x, y, w, h = AT["hud_top_hourglass"]
+    canvas = np.zeros((h * SS, w * SS, 4))
+    yy, xx = (np.mgrid[0:h * SS, 0:w * SS] + 0.5) / (K * SS)
+    yy, xx = yy + y / K, xx + x / K
+    left, right = GLASS_BOX[0], GLASS_BOX[2]
+    for number, (top, bottom) in enumerate(CAPS):
+        cells = strip[int(top):int(bottom), int(left):int(right), :3].mean(0)
+        slow = ndi.gaussian_filter1d(cells, 1.6, axis=0, mode="nearest")
+        slow = slow + ((slow @ LUMA)[:, None] * (1.0, 0.80, 0.50) / 0.8256 - slow) * 0.45       # worn brass, without the rust's spots
+        tone = np.dstack([np.interp(xx, np.arange(len(slow)) + left + 0.5, slow[:, c]) for c in range(3)])
+        dx, dy = np.maximum(np.maximum(left + 0.3 - xx, xx - right + 0.3), 0), np.maximum(np.maximum(top + 0.3 - yy, yy - bottom + 0.3), 0)
+        inside = np.hypot(dx, dy) < 0.3
+        down, along_ = (yy - top) / (bottom - top), xx
+        shade = np.interp(down, (0, 0.06, 0.13, 0.22, 0.62, 0.80, 0.90, 1.0), (1.35, 1.95, 1.75, 1.05, 1.08, 0.82, 0.55, 0.40))
+        shade *= np.interp(along_ - left, (0, 0.12, 0.35, 0.6), (1.2, 1.3, 1.15, 1.0)) * np.interp(right - along_, (0, 0.35, 0.8), (0.55, 0.75, 1.0))
+        wear = 1 + grain(shade.shape, 40 + number, (0.30 * SS, 0.55 * SS)) * 0.05
+        canvas = np.where(inside[..., None], np.dstack((np.clip(tone * (shade * wear)[..., None], 0, 255), np.full(shade.shape, 255.0))), canvas)
+    return finish(canvas, 41, 0.04)
 
 
 def pinned(path: Path, digest: str) -> np.ndarray:

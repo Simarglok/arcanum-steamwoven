@@ -105,17 +105,24 @@ class HardwareTests(unittest.TestCase):
         self.assertLess(y, 14)
         self.assertGreater(light[y, x], 180)
 
-    def test_the_hourglass_loses_its_ground_and_keeps_its_place(self) -> None:
-        picture = np.full((300, 200, 3), (255.0, 0.0, 255.0))
-        picture[20:280, 30:170] = (90, 60, 30)
+    def test_the_hourglass_loses_its_ground_and_its_outline_and_keeps_its_place(self) -> None:
+        picture = np.full((1200, 800, 3), (255.0, 0.0, 255.0))
+        picture[80:1120, 120:680] = 0                                            # the painter's black outline
+        picture[96:1104, 136:664] = (110, 105, 100)
         strip = np.zeros((41, 800, 4))
-        strip[..., :3] = (90, 60, 30)
+        strip[..., :3] = (110, 105, 100)
         out = tp.hourglass(strip, picture)
-        solid = out[..., 3] > 128
-        columns = np.nonzero(solid.any(0))[0]
-        x = tp.AT["hud_top_hourglass"][0]
-        self.assertAlmostEqual((columns[0] + columns[-1] + 1) / 2 + x, (tp.GLASS_BOX[0] + tp.GLASS_BOX[2]) / 2 * tp.K, delta=0.8)
-        self.assertLess(np.abs(out[solid][:, :3] - (90, 60, 30)).max(), 3)      # no magenta at the edge
+        solid = out[..., 3] > 250
+        columns, rows = np.flatnonzero(solid.any(0)), np.flatnonzero(solid.any(1))
+        x, y = tp.AT["hud_top_hourglass"][:2]
+        for cells, at, ends in ((columns, x, tp.GLASS_BOX[::2]), (rows, y, tp.GLASS_BOX[1::2])):
+            self.assertAlmostEqual((cells[0] + cells[-1] + 1) / 2 + at, sum(ends) / 2 * tp.K, delta=1.0)
+        light = out[..., :3] @ tp.LUMA
+        side = np.flatnonzero(solid[66])[0]
+        self.assertGreater(light[66, side], 80)                                  # the glass ends in its own tone, not in a black line
+        self.assertGreater(light[rows[0] + 1, 39], light[rows[0] + 7, 39])       # a cap is light above
+        middle = out[40:90, 20:58, :3]
+        self.assertLess((np.minimum(middle[..., 0], middle[..., 2]) - middle[..., 1]).max(), 8)      # nothing of the magenta
 
 
 class CommandTests(unittest.TestCase):
