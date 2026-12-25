@@ -13,13 +13,17 @@ Findings (each is an error, the exit code is 1 when there is one):
 * ``anchor``  a link to ``file#anchor`` (or ``#anchor``) whose heading does not exist in the target.
 * ``path``    a ``docs/...`` path named in a code, test, script or table file, or in backticks in a page, that does not
               exist (a path with a placeholder such as ``<area>`` or ``*`` is skipped).
+* ``source``  a source file (``src/``, ``tests/``, ``tools/`` or ``experiments/`` and a suffix of SOURCE_PATH) named in any of those files
+              that does not exist, neither from the root nor from a folder above the naming file; a permalink to a commit is not read.
+              KNOWN_MISSING_SOURCES lists what a page may still name (ARC-DEV-5904).
 * ``orphan``  a page under ``docs/`` that no other page links to and no code file names (a path in backticks does not
               count as a link).
 * ``owner``   a row of the owner re-check list (``docs/project/owner-recheck-list.md``) with a bad step id, a missing
               column or an unknown status (the parser is ``tools/local_dev/owner_checks.py``, ARC-DEV-2186).
 * ``conflict`` a line of a page that starts with a merge-conflict marker (``<<<<<<<`` or ``>>>>>>>`` plus a space or the
               line end), outside fenced code (ARC-DEV-3220).
-* ``stale``   an entry of ``KNOWN_ORPHANS`` that no longer exists or is no longer an orphan.
+* ``stale``   an entry of ``KNOWN_ORPHANS`` that no longer exists or is no longer an orphan, or of ``KNOWN_MISSING_SOURCES`` that
+              counts more than the page names.
 * ``root-checks`` the root check block of ``AGENTS.md`` or of ``docs/workflow/toolchain.md`` is missing or differs from
               the commands of the daily build (``check_steps`` in ``tools/local_dev/daily.py``, ARC-DEV-3821; importing
               it needs Python 3.10+).
@@ -46,10 +50,22 @@ HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 HTML_ID = re.compile(r"""<a\s[^>]*?(?:id|name)=["']([^"']+)["']""", re.IGNORECASE)
 INLINE_CODE = re.compile(r"(`+)(?:(?!\1).)+?\1", re.DOTALL)
 DOC_PATH = re.compile(r"(?<![A-Za-z0-9_./-])((?:\.\./)*docs/[A-Za-z0-9_./-]*[A-Za-z0-9_-]\.(?:md|csv|json|tsv))")
+SOURCE_PATH = re.compile(r"(?<![A-Za-z0-9_./*<>-])((?:\.\./)*(?:src|tests|tools|experiments)/[A-Za-z0-9_./-]*[A-Za-z0-9_-]\.(?:csproj|cs|py|sh|tscn))\b")
 CODE_SUFFIXES = (".cs", ".py", ".sh", ".csproj", ".props", ".json", ".csv", ".yml", ".yaml", ".md")
 SKIP_PATH_PREFIXES = ("docs/verification/receipts/",)
 # pages that may have no inbound link (none now); a stale entry is a finding
 KNOWN_ORPHANS: tuple[str, ...] = ()
+# (page, source path) -> how often the page names a file that is gone: reports of what was found or removed then. The numbers only fall:
+# a page that names a file less often lowers its line, and a new page names files that exist.
+KNOWN_MISSING_SOURCES: dict[tuple[str, str], int] = {
+    ("docs/architecture/disputed-code-adr.md", "tools/steamwoven_ui/image_rescue.py"): 2,
+    ("docs/rendering/hd-pack-4x3-audit.md", "tools/terrain-viewer/Core/InterfaceChrome.cs"): 1,
+    ("docs/requirements/story-social-ai.md", "src/Arcanum.Scripting/Dialog/DialogOperationParser.cs"): 1,
+    ("docs/requirements/story-social-ai.md", "tests/Arcanum.Scripting.Tests/Dialog/DialogTransitionRuntimeTests.cs"): 1,
+    ("docs/research/dead-code-audit-2026-11-26.md", "tools/area_motion_oracle.py"): 1,
+    ("docs/research/dead-code-audit-2026-11-26.md", "tools/area_owner_seam_oracle.py"): 1,
+    ("docs/research/dead-code-audit-2026-11-26.md", "tools/steamwoven_ui/image_rescue.py"): 1,
+}
 # files whose docs/ paths are synthetic test data, not references
 SYNTHETIC_PATH_FILES = ("tools/local_dev/test_smoke_zones.py", "tools/docs_check.py")
 
@@ -184,6 +200,24 @@ def link_targets(body: str) -> list[tuple[int, str]]:
     return found
 
 
+def source_problems(present: set[str], texts: dict[str, str], known: dict[tuple[str, str], int]) -> list[str]:
+    """The source files that `texts` name and nobody has, past the counts of `known`; the Python tests name invented ones."""
+    missing: dict[tuple[str, str], list[int]] = {}
+    for f, text in texts.items():
+        if f in SYNTHETIC_PATH_FILES or f.startswith(SKIP_PATH_PREFIXES) or (Path(f).name.startswith("test_") and f.endswith(".py")):
+            continue
+        folders = [parent.as_posix() for parent in Path(f).parents]
+        for number, line in enumerate(text.split("\n"), 1):
+            for named in SOURCE_PATH.findall(line):
+                path = re.sub(r"^(?:\.\./)+", "", named)
+                if path not in present and not any(os.path.normpath(f"{folder}/{named}") in present for folder in folders):
+                    missing.setdefault((f, path), []).append(number)
+    problems = [f"{f}:{number}: source: {path} does not exist" for (f, path), numbers in missing.items() if len(numbers) > known.get((f, path), 0)
+                for number in numbers]
+    return problems + [f"{f}: stale: KNOWN_MISSING_SOURCES counts {count} of {path}, the page names it {len(missing.get((f, path), ()))} times"
+                       for (f, path), count in known.items() if len(missing.get((f, path), ())) < count]
+
+
 def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = None) -> list[str]:
     known = KNOWN_ORPHANS if known_orphans is None else known_orphans
     present = set(files)
@@ -263,6 +297,7 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
             problems.append(f"{page}: stale: it is in KNOWN_ORPHANS but does not exist")
     if "AGENTS.md" in present:  # the synthetic trees of the self-test have no agent rules
         problems += root_check_problems(texts)
+    problems += source_problems(present, texts, KNOWN_MISSING_SOURCES if known_orphans is None else {})
     return problems
 
 
@@ -335,6 +370,16 @@ def self_test() -> int:
         if [line.split(": conflict:")[0] for line in found] != ["docs/m.md:3", "docs/m.md:7"]:
             print("self-test: conflict markers wrong:", found)
             return 1
+    texts = {"docs/a.md": "`src/A/X.cs` [x](../src/A/X.cs) src/A/Gone.cs:12 src/A/Gone.cs tools/lab.py\nhttps://host/blob/0123abc/src/A/Old.cs src/A/*.cs\n",
+             "experiments/lab/README.md": "tools/run.sh tools/none.sh\n", "tools/test_x.py": "src/Invented.cs\n"}
+    found = source_problems({"src/A/X.cs", "experiments/lab/tools/run.sh", *texts}, texts, {("docs/a.md", "src/A/Gone.cs"): 2, ("docs/a.md", "src/A/X.cs"): 1})
+    if [line.split(" does not")[0].split(" of ")[0] for line in found] != [
+            "docs/a.md:1: source: tools/lab.py", "experiments/lab/README.md:1: source: tools/none.sh", "docs/a.md: stale: KNOWN_MISSING_SOURCES counts 1"]:
+        print("self-test: missing source files are wrong:", found)
+        return 1
+    if len(source_problems({"docs/a.md"}, {"docs/a.md": "src/A/Gone.cs src/A/Gone.cs"}, {("docs/a.md", "src/A/Gone.cs"): 1})) != 2:
+        print("self-test: a page may name a missing file more often than its line counts")
+        return 1
     good_list = ("## ARC-DEV-1 — x\n\n| # | Step | Expected | Status |\n| --- | --- | --- | --- |\n"
                  "| 1 | A. | B. | open |\n| 2 | C. | D. | same (note) |\n")
     if owner_list_problems(OWNER_LIST, good_list):

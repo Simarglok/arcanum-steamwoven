@@ -54,7 +54,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     ) + _in("local_dev", """
     area_full_comparator area_metadata area_runner area_validation clean_dev copy_hang_reports crash_report daily data_checks ffmpeg_build focus_guard
     foreign_kill_guard gamepad_export_gates gamepad_matrix_authority git_env github_compare github_tests godot_uids grid_authority grid_dev human_dev
-    launcher_bytecode local_audit local_dev log_watchdog memory_state merge_turn owner_checks perf_correlate qa render007_dev sdk smoke smoke_history
+    launcher_bytecode local_audit local_dev log_watchdog memory_state merge_turn move_sources owner_checks perf_correlate qa render007_dev sdk smoke smoke_history
     smoke_pair smoke_verify smoke_waits smoke_zones start_check tidy universal_dev viewer_projects viewer_tests windowserver_report world_clock_sync
     world_dev world_runner world_zoom_dev
     """) + _in("steamwoven_ui", """
