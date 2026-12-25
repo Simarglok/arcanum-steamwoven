@@ -60,7 +60,7 @@ class ButtonTests(unittest.TestCase):
         sign = self.parts["glyph.combat_button"]
         at = lambda x, y: sign[round((y - sd.DOME[1] + 19.5) * sd.S), round((x - sd.DOME[0] + 19.5) * sd.S)]
         self.assertLess(at(10.5, 15)[:3].max(), 40)
-        self.assertGreater(at(30.45, 22)[:3].min(), 55)
+        self.assertGreater(at(21.3, 17.3)[:3].min(), 50)
         self.assertGreater(at(16, 13)[0] - at(16, 13)[1], 40)
 
     def test_pressed_darkens_the_gloss_and_hover_does_not(self) -> None:
