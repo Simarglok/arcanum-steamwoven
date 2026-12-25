@@ -2137,3 +2137,13 @@ A hero knocked back (by Unseen Force or a grenade's blast) and sent off with a c
 | --- | --- | --- | --- |
 | 1 | Out of combat, throw a grenade close to the hero and click to a side while the hero still slides. | The hero takes one step the way it faces, turns and walks to the clicked place. | open |
 | 2 | Do the same with a wall or a person right in front of the hero. | With the Steamwoven rules the hero walks straight to the clicked place. With the Original rules that click can do nothing, and the next one works. | open |
+
+## ARC-RENDER-5731 — the lamp of a companion in a cave (2026-12-25)
+
+A light item a companion wears lights the ground around it on every map, not only on the map the companion comes from (issue #5731).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | Take Virgil into the cave at the Crash Site, open his inventory there and give him a lamp or another light item he can wear, then close the window. | Once he wears it, the ground around him is lit, and the light goes with him as he walks. | open |
+| 2 | Leave the cave and enter it again. | He is still lit on both maps. | open |
+| 3 | Take the light item back. | The light around him goes out. | open |

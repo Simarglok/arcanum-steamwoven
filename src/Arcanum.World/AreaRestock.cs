@@ -231,46 +231,65 @@ public sealed class AreaRestockHost
     /// ARC-MAGIC-1561 (ledger RM3c, IE5, EQ12): the carried light of an NPC whose worn items the session recalculated, as the light recalculation 0x467E80 leaves it: the largest size of its worn items' light flags, each shrunk by its power ratio against the
     /// NPC's aptitude (<see cref="Arcanum.Simulation.Equipment.EquipmentRules.Light"/>); <see cref="Arcanum.Data.Lighting.CarriedLightSize.None"/> when no worn item gives any. The original recalculates when an item with light flags is wielded or unwielded
     /// and in the rewield a magick or tech point write runs (0x465530), and leaves the light as saved for any other item. Steamwoven reads the NPC as recalculated when the session dressed it (its worn record: the regeneration's and the AI gate's wields)
-    /// or wrote its magick or tech points (TraitIdx stat 22 or 23), and then only when a worn item has light flags now, or one worn at load had (a light that comes from no worn item stays as saved). The light is derived at the question, with the NPC's aptitude now (the original
-    /// stores the size it computed at the event: the difference is an aptitude that moved since, which the hero's light follows as well). Null: the saved light stands (the NPC was not recalculated, or has no light item now or at load), and for an NPC the
-    /// restock does not know (no wielder).
+    /// or wrote its magick or tech points (TraitIdx stat 22 or 23), and then only when a worn item has light flags now, or one worn at load had (a light that comes from no worn item stays as saved). The light is derived once for each such change (ARC-RENDER-5731:
+    /// <see cref="GameSessionOwner.QueryNpcWearStamp"/>), with the NPC's aptitude then, as the original stores the size it computed at the event; a host made anew (a map change, a load) derives it again. Null: the saved light stands (the NPC was not recalculated, or has no light item now or at load), and for an NPC the
+    /// restock does not know (no wielder). ARC-RENDER-5731: the light belongs to the object, so its list is the one of the attached map that lists it (<see cref="GameSessionOwner.QueryNpcHolder"/>: the shown map's first, else the home map's of a companion
+    /// carried here).
     /// </summary>
-    public Arcanum.Data.Lighting.CarriedLightSize? NpcLight(SessionMapId map, string npc, IAreaEventObjects? objects)
+    public Arcanum.Data.Lighting.CarriedLightSize? NpcLight(string npc, IAreaEventObjects? objects)
     {
         if (objects is null) return null;
-        // The cheap test first: the viewer asks for every NPC of the shown map each time the session changes.
-        var recalculated = _session.QueryNpcWorn(npc) is not null || _session.QueryCritterIndexedWrites(npc).Stats.Keys.Any(index => index is 22 or 23);
-        if (!recalculated) return null;
-        if (Wielder(map, npc, objects.Critter(npc)) is not { } wielder || Holder(map.RuntimeMap, npc) is not { } found) return null;
-        // ARC-RENDER-3418: the one holder, not the view of the whole map.
-        if (_session.QueryMapHolder(map, npc) is not { Kind: SessionHolderKind.Npc } listed) return null;
+        // The cheap test first: the viewer asks for every NPC of the shown map and every companion each time the session changes, which every AI tick does.
+        if (_session.QueryNpcWearStamp(npc) is not { } stamp) return null;
+        if (!ReferenceEquals(_lightObjects, objects)) { _lights.Clear(); _lightObjects = objects; }
+        if (_lights.TryGetValue(npc, out var kept) && kept.Stamp == stamp) return kept.Size;
+        var (known, size) = RecalculatedLight(npc, objects);
+        // An answer from facts that are not there yet (a list not attached, prototypes still loading) is not kept.
+        if (known) _lights[npc] = (stamp, size); else _lights.Remove(npc);
+        LightReads++;
+        return size;
+    }
+
+    private readonly Dictionary<string, (int Stamp, Arcanum.Data.Lighting.CarriedLightSize? Size)> _lights = new(StringComparer.Ordinal);
+    private IAreaEventObjects? _lightObjects;
+
+    /// <summary>ARC-RENDER-5731: how often <see cref="NpcLight"/> read an NPC's worn items to answer, for the checks of what a walk costs.</summary>
+    public long LightReads { get; private set; }
+
+    private (bool Known, Arcanum.Data.Lighting.CarriedLightSize? Size) RecalculatedLight(string npc, IAreaEventObjects objects)
+    {
+        // ARC-RENDER-3418: the one holder, not the view of the whole map. The combat values are asked first: they read a home map nothing has read yet.
+        var combat = objects.Critter(npc);
+        if (_session.QueryNpcHolder(npc) is not var (map, listed)) return (false, null);
+        if (Wielder(map, npc, combat) is not { } wielder || Holder(map.RuntimeMap, npc) is not { } found) return (false, null);
         // What it wears now: the host's worn items (a broken or destroyed item is taken off), each with the wear facts of its list entry.
-        if (objects.Worn(_session, map.RuntimeMap, npc) is not { } wornNow) return null;
+        if (objects.Worn(_session, map.RuntimeMap, npc) is not { } wornNow) return (false, null);
         var worn = new List<Arcanum.Simulation.Equipment.EquipmentItem>();
         foreach (var item in wornNow)
         {
             // A worn item the host cannot describe leaves the light as saved: the recalculation would not know its flags.
-            if (listed.Items.FirstOrDefault(entry => entry.Entity == item.Entity) is not { } entry || wielder.Items(entry) is not { } facts) return null;
+            if (listed.Items.FirstOrDefault(entry => entry.Entity == item.Entity) is not { } entry || wielder.Items(entry) is not { } facts) return (false, null);
             worn.Add(facts.Item);
         }
+        var known = listed.Items.Count(item => item.Facts.Worn) == wornNow.Count;
         var carries = worn.Any(item => item.Light != 0);
         if (!carries)
         {
             // The light the load gave from a worn item (the seed's worn rows) is cleared when that item left; a light of no worn item stays.
             var atLoad = found.Holder.Items.Any(entity => found.Map.Seed.Items.FirstOrDefault(row => row.Entity == entity) is { Facts.Worn: true } row &&
                 wielder.Items(new(row.Entity, row.Facts)) is { } facts && facts.Item.Light != 0);
-            if (!atLoad) return null;
+            if (!atLoad) return (known, null);
         }
-        return Size(Arcanum.Simulation.Equipment.EquipmentRules.Light(worn, wielder.Chooser.MagickTechAptitude));
+        return (known, Size(Arcanum.Simulation.Equipment.EquipmentRules.Light(worn, wielder.Chooser.MagickTechAptitude)));
     }
 
-    /// <summary>ARC-MAGIC-1561: <see cref="NpcLight(SessionMapId, string, IAreaEventObjects?)"/> for each of <paramref name="npcs"/>.</summary>
-    public IReadOnlyDictionary<string, Arcanum.Data.Lighting.CarriedLightSize> NpcLights(SessionMapId map, IEnumerable<string> npcs, IAreaEventObjects? objects)
+    /// <summary>ARC-MAGIC-1561: <see cref="NpcLight"/> for each of <paramref name="npcs"/>.</summary>
+    public IReadOnlyDictionary<string, Arcanum.Data.Lighting.CarriedLightSize> NpcLights(IEnumerable<string> npcs, IAreaEventObjects? objects)
     {
         ArgumentNullException.ThrowIfNull(npcs);
         var lights = new Dictionary<string, Arcanum.Data.Lighting.CarriedLightSize>(StringComparer.Ordinal);
         foreach (var npc in npcs)
-            if (NpcLight(map, npc, objects) is { } size) lights[npc] = size;
+            if (NpcLight(npc, objects) is { } size) lights[npc] = size;
         return lights;
     }
 

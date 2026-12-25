@@ -75,7 +75,7 @@ public sealed class AreaNpcCarriedLightTests
     }
 
     private static CarriedLightSize? Light(AreaRestockHost restock, AreaCombatHost combat) =>
-        restock.NpcLight(Map, Entity(0), combat);
+        restock.NpcLight(Entity(0), combat);
 
     [TestMethod]
     public void The_saved_light_stands_until_the_session_recalculates()
@@ -85,7 +85,7 @@ public sealed class AreaNpcCarriedLightTests
         Assert.IsNull(Light(restock, combat), "a guard the session did not dress or write points of keeps its saved light");
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Map, Entity(0), 22, 10).Disposition);
         Assert.AreEqual(CarriedLightSize.Large, Light(restock, combat), "a magick point write runs the rewield: the torch's size");
-        Assert.IsNull(restock.NpcLight(Map, Entity(2), combat), "an item is no NPC");
+        Assert.IsNull(restock.NpcLight(Entity(2), combat), "an item is no NPC");
     }
 
     // Each light flag of the item (0x200 small, 0x400 medium, 0x800 large, 0x1000 extra large) gives its own size to a neutral item (no power shift), and the batch the viewer asks gives the same answers.
@@ -100,7 +100,7 @@ public sealed class AreaNpcCarriedLightTests
         using var _ = session;
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Map, Entity(0), 23, 10).Disposition);
         Assert.AreEqual(size, Light(restock, combat));
-        var batch = restock.NpcLights(Map, [Entity(0), Entity(2)], combat);
+        var batch = restock.NpcLights([Entity(0), Entity(2)], combat);
         Assert.AreEqual(1, batch.Count, "the item is no NPC");
         Assert.AreEqual(size, batch[Entity(0)]);
     }

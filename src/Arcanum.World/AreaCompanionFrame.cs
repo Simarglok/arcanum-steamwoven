@@ -71,7 +71,7 @@ public static class AreaCompanionFrame
 /// </summary>
 public sealed class AreaAiFollowers(AreaCompanionGroup group, Func<AreaCompanionGroup?> now, AreaChart chart) : IAreaAiFollowers
 {
-    public IReadOnlyList<AreaAiNpc> Npcs { get; } = group.Companions.Select(c => new AreaAiNpc(c.Entity, c.Speaker.Row, World(chart.ToWorld(c.Origin)))).ToArray();
+    public IReadOnlyList<AreaAiNpc> Npcs { get; } = group.Npcs();
 
     public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) =>
         now()?.StepTo(entity, chart.ToChart(new(next.X, next.Y)), running, sneaking, passesCritters) == true;

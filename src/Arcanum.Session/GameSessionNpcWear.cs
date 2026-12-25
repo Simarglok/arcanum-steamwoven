@@ -73,6 +73,41 @@ public sealed partial class GameSessionOwner
             .Select(pair => new SessionNpcWornItem(pair.Key, pair.Value)).ToArray()));
     }
 
+    // The base stats whose write rewields a critter (0x4B0980 cases 22 and 23).
+    private const int ScriptStatMagickPoints = 22, ScriptStatTechPoints = 23;
+
+    /// <summary>
+    /// ARC-RENDER-5731 (0x467E80 and its callers 0x465530, 0x4677B0, 0x467CB0; ledger RM3d): what a light recalculation of the NPC ran for, as one value that changes with it: the items it wears that are still its own and
+    /// whole, by slot, and its magick and tech points (stats 22 and 23, a spell's or script's write and its own sheet's). Null for an NPC whose worn items the session never recalculated: it was never dressed and none of its two
+    /// points was written, so its saved light stands. The session's revision moves with every AI tick; this value does not, so a reader keeps its answer while it is equal. Builds no list. Throws for an invalid entity id.
+    /// </summary>
+    public int? QueryNpcWearStamp(string npc)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(npc)) throw new ArgumentException("Invalid entity id.", nameof(npc));
+        var dressed = _inventory.NpcWorn.TryGetValue(npc, out var record);
+        var stamp = new HashCode();
+        var written = false;
+        if (_maps.MayHaveIndexedWrites(npc))
+            for (var stat = ScriptStatMagickPoints; stat <= ScriptStatTechPoints; stat++)
+                foreach (var (_, value) in QueryEntityChanges(npc, SessionCritterIndexedWrites.StatProperty(stat))) { written = true; stamp.Add(stat); stamp.Add(value); }
+        if (!dressed && !written) return null;
+        if (_advancement.Npcs.TryGetValue(npc, out var level)) { stamp.Add(SheetStat(level.Sheet, ScriptStatMagickPoints)); stamp.Add(SheetStat(level.Sheet, ScriptStatTechPoints)); }
+        void Add(int slot, string item)
+        {
+            if (_durability.Destroyed.Contains(item) || _durability.Records.TryGetValue(item, out var condition) && condition.Broken) return;
+            stamp.Add(slot); stamp.Add(item, StringComparer.Ordinal);
+        }
+        if (dressed)
+        {
+            foreach (var (slot, item) in record!) if (_inventory.NpcOf(item) == npc || SeedListing(npc, item) is not null) Add((int)slot, item);
+        }
+        else if (NpcHolderSeed(npc, out var map, out var seed, out var row))
+            foreach (var item in row.Items)
+                if (seed.Items[item].Facts is { Worn: true } facts && !_inventory.Taken.Contains(item) && DroppedCell(map, seed, item) is null) Add(facts.InventoryLocation, item);
+        return stamp.ToHashCode();
+    }
+
     /// <summary>
     /// ARC-SCRIPT-2351 (ledger AR8): whether the body armour (slot 1006) the NPC's map data wears has been taken off since, for an NPC the session never dressed (no <see cref="QueryNpcWorn"/> record): a seed item of the NPC at
     /// slot 1006 is no longer in its current list (a script take by name or a steal, ARC-SCRIPT-1987; the loot of its body; a second break that deletes it; a barter take writes a worn record and so answers through the dressed branch) or no longer worn there, or the session's durability record of it says broken (the first break takes a worn item off, ItemDamageOutcome.TakeOffAndRunBust). The original's removal and its wield-off hook (ledger AR2) then set the armour part of the NPC's
