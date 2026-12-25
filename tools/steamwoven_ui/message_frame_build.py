@@ -35,6 +35,9 @@ PACK = "dialoguewindow-f000"
 OUTER = (5.0, 3.0, 404.0, 104.0)                      # units: the brass's outer edge (x0, y0, x1, y1)
 WIDE = 5                                              # units: the brass
 FIELD = (10.0, 8.0, 399.0, 99.0)                      # units: the black field
+CLEAR = 2                                             # units beyond a corner where the side's own colours start
+GLINT = (6.6, 4.9, 1.5, 0.75)                         # units, share: the white glint on the lit corner (x, y, reach, strength)
+WEAR = 0.75                                           # of the common wear: the moulding's lines are one unit wide and stay lines
 ROUND = 2.6                                           # units: the radius of the brass's outer corners
 CORNER = 1.2                                          # units: the radius of the plate's one open corner, the upper left
 BLACK = np.array([4.0, 0.0, 8.0])                     # the original's field
@@ -67,7 +70,7 @@ def original(local_root: Path) -> np.ndarray:
 
 
 def sides(art: np.ndarray) -> dict[str, np.ndarray]:
-    """Per side the five tones from the outer edge inward: (5, length, 3), softened along the side; a corner's own pixels are the side's next to it."""
+    """Per side the five tones from the outer edge inward: (5, length, 3), softened along the side; a corner's own pixels are the side's a little farther on: a dark step pixel stands in the inner corner of the original."""
     x0, y0, x1, y1 = (int(v) for v in OUTER)
     rgb = art[..., :3]
     cut = {"top": rgb[y0:y0 + WIDE], "bottom": rgb[y1 - WIDE:y1][::-1], "left": rgb[:, x0:x0 + WIDE].transpose(1, 0, 2), "right": rgb[:, x1 - WIDE:x1][:, ::-1].transpose(1, 0, 2)}
@@ -75,8 +78,8 @@ def sides(art: np.ndarray) -> dict[str, np.ndarray]:
     for name, strip in cut.items():
         first, last = (x0, x1) if name in ("top", "bottom") else (y0, y1)
         strip = strip.copy()
-        strip[:, :first + WIDE] = strip[:, first + WIDE:first + WIDE + 1]
-        strip[:, last - WIDE:] = strip[:, last - WIDE - 1:last - WIDE]
+        near, far = first + WIDE + CLEAR, last - WIDE - CLEAR
+        strip[:, :near], strip[:, far:] = strip[:, near:near + 1], strip[:, far - 1:far]
         out[name] = np.dstack([ndi.gaussian_filter1d(strip[..., c], SLOW, axis=1, mode="nearest") for c in range(3)])
     return out
 
@@ -146,11 +149,13 @@ def frame(art: np.ndarray, iron_fine: np.ndarray, size: tuple[int, int]) -> np.n
     iron = iron * (1 - shade[..., None]) + BLACK * shade[..., None]
 
     cover = np.clip(metal - inside, 0, 1)
-    laid = brass.worn(tone, cover, at=(0, 0), edge=EDGE)
+    laid = brass.worn(tone, cover, at=(0, 0), strength=WEAR, edge=EDGE)
     change = (laid @ ts.LUMA + 1) / (tone @ ts.LUMA + 1)
     laid = toned(tone * change[..., None] ** np.array(AGED), art)
     deep = np.clip(2 * (laid[..., 0] - laid[..., 2]) / np.maximum(laid[..., 0], 1), 0, 1)      # a white glint stays white
     laid[..., 1] -= LESS * deep * np.maximum(laid[..., 1] - LEMON * laid[..., 0], 0)
+    glint = GLINT[3] * np.exp(-((x - GLINT[0]) ** 2 + (y - GLINT[1]) ** 2) / GLINT[2] ** 2) * np.clip(laid @ ts.LUMA / 190 - 0.35, 0, 1)
+    laid = laid + (255 - laid) * glint[..., None]
     picture = iron * (1 - metal[..., None]) + laid * metal[..., None]
     picture = picture * (1 - inside[..., None]) + BLACK * inside[..., None]
     corner = np.where((x < CORNER) & (y < CORNER), CORNER - np.hypot(CORNER - x, CORNER - y), CORNER)
