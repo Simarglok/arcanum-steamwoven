@@ -213,7 +213,8 @@ public static class AttackResolver
     /// (a hit or critical hit without a damage packet, from <see cref="Resolve"/> with <see cref="AttackRequest.DeferHit"/>, or
     /// <see cref="ForcedHit"/>) on <paramref name="request"/>'s target as it is now, with the carried location, aim, critical and
     /// weapon magic, and the attack's wear; only the damage's rolls are made. The request's check inputs (distance, cover, ammunition)
-    /// are not read. A target that is dead now is refused (<see cref="AttackRefusal.TargetDead"/>, nothing rolled), except for a thrown item (ARC-COMBAT-2392: the carried hit stands, no damage).
+    /// are not read. A target that is dead now is refused (<see cref="AttackRefusal.TargetDead"/>, nothing rolled), except for a thrown item (ARC-COMBAT-2392: the carried hit stands, no damage) and in
+    /// Original (<see cref="CombatAnomalyProfile.ShotStrikesGoneTarget"/>: the hit is resolved, and the caller applies none of its damage).
     /// </summary>
     public static AttackResolution LandHit(AttackRequest request, AttackResolution carried, ICombatRollSource rollSource,
         ICriticalEffects? criticalEffects = null, CombatAnomalyProfile? profile = null)
@@ -231,8 +232,9 @@ public static class AttackResolver
         if (request.TargetKind == AttackTargetKind.Critter && request.Target.Conditions.HasFlag(CombatantConditions.Dead))
         {
             // ARC-COMBAT-2392 (TW8): a thrown item that lands on a corpse (it died in flight, or was one at the throw) hits it without damage: the outcome step runs its scripts and returns before the critter's hit points (0x4B4390).
-            if (request.Skill == CombatSkill.Throwing) return carried with { Rolls = rolls.Rolls.ToArray() };
-            return Refused(AttackRefusal.TargetDead, rolls);
+            // ARC-MAGIC-5736 (PF17), Original: any projectile's hit rolls its amounts on the corpse too (0x4B6680 comes before the damage step's dead test); the session writes nothing of them.
+            if (!profile.ShotStrikesGoneTarget)
+                return request.Skill == CombatSkill.Throwing ? carried with { Rolls = rolls.Rolls.ToArray() } : Refused(AttackRefusal.TargetDead, rolls);
         }
         var critical = carried.Outcome == AttackOutcome.CriticalHit;
         var damage = Damage(request, DamageRecipient.Target, request.Target, request.TargetKind, critical, carried.HitLocation, carried.Aimed,

@@ -18,12 +18,26 @@ public partial class AreaMaintainBarView : Control
 {
     internal readonly TextureRect[] _slots = new TextureRect[MaintainBarRules.Slots];
     internal readonly TextureRect[] _plugs = new TextureRect[MaintainBarRules.Slots];
+    // ARC-UI-3189: the kit's slot and plug pictures (SteamwovenKitTable.FlatFaces), over the arts' own places; the arts' rects keep the pointer and draw nothing while the kit holds the picture.
+    internal readonly AreaKitFaceLayer _kitFaces = new();
     private AreaMaintainBarLook? _look;
     private int? _held;
 
     public event Action<int>? SlotPressed;
     public event Action<int, bool>? SlotReleased;
     public event Action<int>? SlotEntered, SlotLeft;
+
+    public override void _EnterTree()
+    {
+        InterfaceHd.Changed += ShowKitFaces;
+        GetViewport().SizeChanged += ShowKitFaces;
+    }
+
+    public override void _ExitTree()
+    {
+        InterfaceHd.Changed -= ShowKitFaces;
+        GetViewport().SizeChanged -= ShowKitFaces;
+    }
 
     public override void _Ready()
     {
@@ -43,6 +57,7 @@ public partial class AreaMaintainBarView : Control
             _plugs[i] = new TextureRect { Name = "Plugged" + i, Position = new Vector2(px, py), MouseFilter = MouseFilterEnum.Ignore, Visible = false };
             AddChild(_plugs[i]);
         }
+        AddChild(_kitFaces);
         Render();
     }
 
@@ -91,6 +106,24 @@ public partial class AreaMaintainBarView : Control
             var plug = closed && _look?.Art(AreaMaintainBarLayout.PluggedArt(i)) is { Length: > 0 } plugged ? plugged[0] : null;
             _plugs[i].Texture = plug;
             _plugs[i].Visible = plug is not null;
+        }
+        ShowKitFaces();
+    }
+
+    // The slots first, then the plugs over them. A spell's icon is no kit picture and stays the art's own.
+    internal void ShowKitFaces()
+    {
+        if (!IsNodeReady() || !IsInsideTree()) return;
+        var faces = new List<AreaKitFaceLayer.Item>();
+        for (var i = 0; i < MaintainBarRules.Slots; i++) Face(_slots[i], _slots[i].Texture is null ? null : _look?.Slots.ElementAtOrDefault(i)?.Art);
+        for (var i = 0; i < MaintainBarRules.Slots; i++) Face(_plugs[i], _plugs[i].Visible ? AreaMaintainBarLayout.PluggedArt(i) : null);
+        _kitFaces.Show([.. faces]);
+
+        void Face(TextureRect rect, int? art)
+        {
+            var face = art is { } number && rect.Texture is { } texture ? AreaKitFlatFaces.Item(number, 0, new Rect2(rect.Position, texture.GetSize()), this) : null;
+            rect.SelfModulate = face is null ? Colors.White : new Color(1, 1, 1, 0);
+            if (face is { } shown) faces.Add(shown);
         }
     }
 }

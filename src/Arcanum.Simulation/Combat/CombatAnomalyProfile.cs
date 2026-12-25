@@ -273,6 +273,7 @@ public sealed record CombatAnomalyProfile
     /// <summary>
     /// ARC-MAGIC-5714, ledger PF16 (0x4B2870, 0x4B2F60, 0x4B4390): a shot decided a hit compares only its target's location with the tile it leaves, so a critter switched off while the shot flies is struck in full, unseen, and one destroyed
     /// ends the shot on it with the weapon's hit scripts and no damage. Steamwoven strikes neither: the shot flies on as a miss. A gameplay bug (owner rule 2026-10-28).
+    /// ARC-MAGIC-5736, ledger PF17: the same holds for a door, container, trap or scenery (one switched off by its break is damaged again), and a hit on a critter that died in the meantime runs its scripts and its sound; Steamwoven refuses that one.
     /// </summary>
     public bool ShotStrikesGoneTarget { get; init; }
 

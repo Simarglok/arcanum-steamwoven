@@ -1396,6 +1396,16 @@ public partial class ViewerToolsApp
             require(Near(Pixel(at), colour) == kitFaces, $"[{tag}] {what} is {(kitFaces ? "" : "not ")}the kit part's colour (got {Pixel(at)})");
         }
         if (AnyWindowOpen) { CloseOtherInterfaceWindows(); await frames(2); }
+        // ARC-UI-3189: the maintain bar draws the kit's slot under every slot without a spell and the kit's plug over every closed one, else the arts' own frames.
+        if (_maintainBarView is { } maintain)
+        {
+            maintain.ShowKitFaces(); // the smoke swaps the set under the view; in the game the set changes with the HD option or the window's size, which the view hears
+            var shown = maintain.KitFacesForSelfTest();
+            var plugged = Enumerable.Range(0, Arcanum.Simulation.Magic.MaintainBarRules.Slots).Where(maintain.PluggedForSelfTest).Select(AreaMaintainBarLayout.PluggedArt).ToArray();
+            require(kitFaces ? plugged.All(art => shown.Any(face => face.Art == art)) && shown.Any(face => face.Art < AreaMaintainBarLayout.FirstPluggedArt)
+                && shown.All(face => ReferenceEquals(face.Texture, AreaKitFlatFaces.Face(face.Art, 0, GetViewport().GetVisibleRect().Size))) : shown.Length == 0,
+                $"[{tag}] the maintain bar draws {(kitFaces ? "the kit's slots and plugs" : "the arts' own frames")} (kit faces {string.Join(",", shown.Select(face => face.Art))}, plugs {string.Join(",", plugged)})");
+        }
         ToggleFate("kit flat faces");
         await frames(6);
         require(FateOpen && FateViewForSelfTest is { ArtSet: true }, $"[{tag}] the Fate window opened for the flat faces");

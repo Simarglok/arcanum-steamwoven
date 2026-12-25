@@ -44,7 +44,8 @@ public sealed class CreatedCritterFlight5631Tests
             "NpcCell" => World.CellOf((AreaObjectRecord)args![0]!) ?? new CellCoord((int)((AreaObjectRecord)args[0]!).WorldX!.Value, (int)((AreaObjectRecord)args[0]!).WorldY!.Value),
             "CompanionsAt" => Array.Empty<AreaObjectRecord>(),
             "get_UseScripts" => UseScripts,
-            "TakingDamageGoesOn" => true,
+            "TakingDamageGoesOn" => Note($"damage {args![0]} {args[1]}", true),
+            "DestroyedCritterHit" => Note($"sound {args![1]}", null),
             "EventRun" => args![1],
             "ScriptCodeOfCast" => args![0],
             "RunThrownItemScript" => Ran((string)args![1]!, (int)args[3]!),
@@ -56,6 +57,9 @@ public sealed class CreatedCritterFlight5631Tests
         /// <summary>ARC-WORLD-5810: the rows whose own art was asked for, and the weapon prototypes whose pace was.</summary>
         internal readonly List<AreaObjectRecord> ItemArts = [];
         internal readonly List<int?> Paces = [];
+        /// <summary>ARC-MAGIC-5736: the taking-damage scripts asked and the hits on a destroyed critter that sounded, in order.</summary>
+        internal readonly List<string> Asked = [];
+        private object? Note(string what, object? answer) { Asked.Add(what); return answer; }
         private object? Drawn(AreaObjectRecord row) { ItemArts.Add(row); return null; }
         private object Paced(int? prototype) { Paces.Add(prototype); return ProjectileRules.DefaultStepsPerTick; }
         private object? Ran(string item, int point) { ThrownScripts.Add((item, point)); return null; }
