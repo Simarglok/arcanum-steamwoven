@@ -1,0 +1,91 @@
+"""ARC-DEV-5856: where each module of run_tests.py runs for a merge: a job on GitHub, or the owner's Mac.
+
+`run_tests.py --on PLACE` runs the modules of one place. It refuses to run while a module is in no place or in two, so a new test module
+gets its place here, and it fails when a module skips more tests than `SKIPS` names. github_tests.py reads the same lists to know which
+results a job's log must hold. Everything that Linux can run runs there; the two jobs share the image modules by their seconds.
+The rule and the seconds are in docs/workflow/toolchain.md#tests-on-github-arc-dev-5855.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+TOOLING, UI, MAC = "tooling", "tooling-ui", "mac"
+DAILY_MACOS = "daily-macos"  # ALSO_DAILY, by .github/workflows/daily.yml
+ALL = "all"  # every place, for the time GitHub gives no answer (`smoke tooling-tests`)
+GITHUB = (TOOLING, UI)  # each is also the name of its job in .github/workflows/tests.yml; both on Linux
+
+
+def _in(folder: str, names: str) -> tuple[str, ...]:
+    return tuple(f"tools.{folder}.test_{name}" for name in names.split())
+
+
+# Module -> why not GitHub's Linux. These pass on GitHub's macOS too, but its few machines let a push wait for more than 11 minutes (2026-12-25)
+# and on the Mac they add 5 s: they count for a merge from the Mac, and GitHub runs them once a day (owner decision 2026-12-25).
+ALSO_DAILY = {
+    "tools.local_dev.test_clean_failed": "the boot session of macOS",
+    "tools.local_dev.test_focus_guard_queue": "the queue's run wrapper of macOS and its signed programs",
+    "tools.local_dev.test_local_sweep": "macOS's rename that never replaces",
+    "tools.local_dev.test_mac_image": "hdiutil",
+    "tools.local_dev.test_main_smoke": "launchd's shell and caffeinate",
+    "tools.local_dev.test_menubar": "the menu bar app",
+    "tools.local_dev.test_package": "lockf",
+    "tools.local_dev.test_run_tests": "lockf",
+    "tools.local_dev.test_sleep_state": "macOS's clocks",
+}
+# The Mac only: module -> why not GitHub's Linux.
+MAC_ONLY = {
+    "tools.local_dev.test_run_queue": "lockf and libproc; on GitHub's macOS its waits time out (5 of 6 parts, twice)",
+    "tools.local_dev.test_run_log": "one test runs the export gates with the pinned Godot of /Applications",
+    "tools.local_dev.test_launcher_sync": "one test reads old commits, and a checkout on GitHub has no history",
+    **ALSO_DAILY,
+}
+PLACES: dict[str, tuple[str, ...]] = {
+    TOOLING: (
+        "tools.font_pilot.test_font_pilot",
+        "tools.hd_font.test_hd_font",
+        "tools.hd_pack.res095.test_fit_guard",
+        "tools.hd_pack.res095.test_hd_paths",
+        "tools.hd_pack.res095.test_lens_ring",
+        "tools.hd_pack.test_gap_census",
+        "tools.hd_pack.test_hd_pack",
+        "tools.hd_pack.test_town_render",
+        "tools.research.audio_resource_probe_tests",
+        "tools.terrain-viewer.Godot.tools.test_hostfxr_validate",
+    ) + _in("local_dev", """
+    area_full_comparator area_metadata area_runner area_validation clean_dev copy_hang_reports crash_report daily data_checks ffmpeg_build focus_guard
+    foreign_kill_guard gamepad_export_gates gamepad_matrix_authority git_env github_compare github_tests godot_uids grid_authority grid_dev human_dev
+    launcher_bytecode local_audit local_dev log_watchdog memory_state merge_turn owner_checks perf_correlate qa render007_dev sdk smoke smoke_history
+    smoke_pair smoke_verify smoke_waits smoke_zones start_check tidy universal_dev viewer_projects viewer_tests windowserver_report world_clock_sync
+    world_dev world_runner world_zoom_dev
+    """) + _in("steamwoven_ui", """
+    bake button_kit codex_batch disc_kit fit fixtures follower_plate gauge_kit glyph_cells glyph_tone hardware_kit idle_centre idle_frames kit_check
+    kit_install label_parts lamp_socket marker_kit painted_controls plank plate_rim_even ring_button_kit ring_centre ring_grain ring_retone
+    round_centres schematic schematic_surface sheet_backdrop sheet_tab_kit small_kit socket_arc_clean strip_seams surface_metrics surface_study
+    tab_fit
+    """),
+    UI: _in("steamwoven_ui", """
+    assemble big_button_kit board_build centring_check cutouts doll_rim family_backdrop flat_button_kit hardware_build icon_rule image_archive
+    logbook_backdrop note_tab_kit pack_plan parchment_kit part_batch pit_rim popup_kit pressed_centre prompt_library reading_backdrop reflection_meter
+    ring_kit round_kit school_kit sheet_parts socket_check surface_compose symbol_centre tab_kit tab_render_check tone_check top_strip_build
+    venv_guard wide_button_kit window_parts
+    """),
+    MAC: tuple(MAC_ONLY),
+}
+# The tests that may skip themselves: module -> how many and why. The Mac skips the same ones.
+SKIPS: dict[str, tuple[int, str]] = {
+    "tools.hd_pack.res095.test_fit_guard": (4, "scikit-image is in no locked environment"),
+    "tools.steamwoven_ui.test_idle_centre": (2, "opt-in: frames of the owner's own kit"),
+}
+
+
+def modules(place: str, known: Iterable[str]) -> list[str]:
+    """The modules `run_tests.py --on place` runs; `known` are all there are."""
+    return list(known) if place == ALL else list(ALSO_DAILY) if place == DAILY_MACOS else list(PLACES[place])
+
+
+def problems(modules: Iterable[str]) -> list[str]:
+    """The modules without a place or with two, and the places' names that are no module: every line must be gone before a place runs."""
+    known, placed = set(modules), [name for names in PLACES.values() for name in names]
+    return ([f"{name} has no place in tools/local_dev/tooling_places.py" for name in sorted(known - set(placed))]
+            + [f"{name} is in two places" for name in sorted({name for name in placed if placed.count(name) > 1})]
+            + [f"{name} is no test module" for name in sorted((set(placed) | set(SKIPS)) - known)])

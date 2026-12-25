@@ -620,10 +620,12 @@ committed files. Do not copy the game or the full vault into each worktree.
   PASS` (the smoke the diff requires, [PR floor](#smoke-scope)); on a FAIL run the
   named smoke, never a narrower one, and run the check again. A docs-only PR is
   exempt.
-- `verify-pr` takes the root .NET tests, the viewer tests and `docs_check.py` from
-  GitHub's run of exactly the pushed head: `./arcanum smoke github-tests` waits for it.
-  Do not run them on the Mac for the merge too; the Mac's runs count when GitHub gives
-  no answer ([tests on GitHub](toolchain.md#tests-on-github-arc-dev-5855), ARC-DEV-5855).
+- `verify-pr` takes the root .NET tests, the viewer tests, the tooling tests, the
+  self-tests and `docs_check.py` from GitHub's run of exactly the pushed head:
+  `./arcanum smoke github-tests` waits for it. The tooling tests that need macOS are
+  `./arcanum smoke mac-tests`, on the same files. Do not run the others on the Mac for the
+  merge too; the Mac's runs count when GitHub gives no answer
+  ([tests on GitHub](toolchain.md#tests-on-github-arc-dev-5855), ARC-DEV-5855, ARC-DEV-5856).
 - A diff that touches a project the viewer test projects reference (derived from
   their project references, transitively, ARC-DEV-4306), `src/Arcanum.Godot`,
   `tools/terrain-viewer` or one of those test projects also needs passing viewer tests, from that run or `./arcanum smoke viewer-tests`
@@ -725,7 +727,7 @@ turn is shared by every checkout of the Mac, those of the HD lanes too
    `smoke data-checks`): the merge of `main` in its turn would repeat it.
 3. **In the turn**: merge a fresh `origin/main`, run the final checks on that head
    (none is dropped or shortened because of the turn), push, wait with
-   `./arcanum smoke github-tests` while the Mac's checks run,
+   `./arcanum smoke github-tests` while the Mac's checks (`./arcanum smoke mac-tests`, the smoke) run,
    `./arcanum smoke verify-pr`, then the merge as a command of its own.
 4. **Give it back** right after the merge is read back as MERGED, and as soon as a
    check fails or the update needs a new review (a conflict): fix it, then take the
