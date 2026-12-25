@@ -271,6 +271,8 @@ def sign_layer(local_root: Path, name: str, state: int) -> np.ndarray:
     mesh = np.clip(0.5 + MESH * 0.5 * np.cos(np.pi * (ux - 0.5)) * np.cos(np.pi * (uy - 0.5)), 0, 1)[..., None]
     colour = planes[0] * mesh + planes[1] * (1 - mesh)
     light, dark = cover(outlines, holes, shift=(EDGE, EDGE)), cover(outlines, holes, shift=(-EDGE, -EDGE))
+    if name == "combat_button":
+        light = light * (ux < 30.1)                   # the shield's straight right side has no light edge
     out = flat(EDGE_DARK[:3], ndi.gaussian_filter(dark, 0.9) * EDGE_DARK[3])
     out = over(out, flat(EDGE_LIGHT[:3], ndi.gaussian_filter(light, 0.6) * EDGE_LIGHT[3]))
     return over(out, np.dstack([colour, face]))
@@ -297,7 +299,7 @@ def buttons(local_root: Path) -> dict[str, np.ndarray]:
 
 # ---- the strip of lamps under the slots and the wires, by rule on the original's places
 
-KX, KY = bs.KX, bs.KY
+KX = KY = 3.6                                         # master px a unit: so the game lays the layers; only the board (570 px) is stretched to its 159 units
 HEADS = ((217, 221.7), (236.8, 241), (256, 260.4), (275.2, 279.7), (295, 299), (315, 319), (334.3, 338.8), (354, 358), (373.3, 377.8), (393, 397), (407, 411), (428, 432), (446, 450), (466, 470), (484.5, 489), (505, 509), (523.4, 528), (544, 548), (562.4, 567), (583, 587))
 PINS = (244, 248, 252, 282, 286.4, 291, 322, 326, 330, 360, 364, 369, 434, 438, 443, 473, 477, 481, 511, 515, 520, 550, 554, 558.5)
 SCREWS = ((211, 215), (588, 592))
@@ -418,7 +420,7 @@ PICTURE = f"outbox/{BATCH}/details.png"
 PICTURE_SHA = "bff36c1d0457c2de9e2da10af78180f2e04d60a4769bbf8a2c808dca0a81d951"
 RELIGHT = ((2.4, 2), (1.2, 2), (0.75, 1))                        # softness in units and passes: the tone is taken broadly, no pixel of the original shows
 GAIN = (0.30, 3.2)
-LAMP_SHIFT = (1.51, 0.92)                             # units: where the game still puts the lens against the original's place (SteamwovenKitTable.LampSocketX/Y, #5941); the housing goes with it until the code has the original's place
+LAMP_SHIFT = (1.51, 0.83)                             # units: where the game still puts the lens against the original's place (SteamwovenKitTable.LampSocketX/Y, #5941); the housing goes with it until the code has the original's place
 LAMP_SOCKET = (64.23, 72.58)                          # master px in the housing's canvas: the same constants
 CANVAS = {"left": ((588, 204), (108, 330)), "right": ((2190, 204), (108, 330)), "dial": ((576, 0), (1566, 180)), "lamp": ((2184, 6), (138, 144))}
 SHADE = {"left": (0.75, (1.3, 1.3), 0.7), "right": (0.75, (1.3, 1.3), 0.7), "dial": (0.80, (0.9, 1.1), 0.7), "lamp": (0.80, (0.9, 1.1), 0.7)}
@@ -493,7 +495,7 @@ def lens(local_root: Path, number: int) -> np.ndarray:
     turn = np.degrees(np.arctan2(py, px))
     bend = np.exp(-0.5 * ((r - 4.7) / 0.55) ** 2) * np.exp(-0.5 * (((turn + 135 + 180) % 360 - 180) / 26) ** 2)
     low = np.exp(-0.5 * ((r - 5.3) / 0.6) ** 2) * np.exp(-0.5 * (((turn - 45 + 180) % 360 - 180) / 34) ** 2)
-    lit = 1.0 if number == 183 else 0.62
+    lit = 1.0 if number == 183 else 0.85
     colour = colour * (1 - 0.55 * np.clip((r - 5.2) / 1.3, 0, 1) ** 1.5)[..., None] + lit * (bend[..., None] * (120, 88, 84) + low[..., None] * (60, 14, 14))
     return np.dstack([np.clip(colour, 0, 255), np.clip((radius - r) * 3.6 + 0.5, 0, 1) * 255])
 
