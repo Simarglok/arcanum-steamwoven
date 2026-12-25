@@ -34,7 +34,7 @@ Rules = Mapping[str, tuple[tuple[str, str], ...]]  # project -> (name pattern, f
 CITED = re.compile(r"(?P<head>\bArcanum\.(?P<project>World|Session|Godot)/)(?P<folder>(?:[A-Za-z]+|\*)/)?(?P<name>[A-Za-z_][A-Za-z0-9_.]*\*?)")
 PINNED = re.compile(r"(?:(?:blob|tree)/[0-9a-f]{7,40}/|\b[0-9a-f]{7,40}:)(?:src/)?$")  # what stands before a path of a named commit
 SCENE = re.compile(r"(?P<head>res://)(?P<folder>[A-Za-z]+/)?(?P<name>[A-Za-z_][A-Za-z0-9_.]*\.cs)\b")
-CONSTANT_PATH = re.compile(r"(?P<head>(?:\b_C \+|\bPROJECT /|\bCLIENT /|\"Arcanum\.Godot\" /) \")(?P<folder>(?:[A-Za-z]+|\*)/)?(?P<name>[A-Za-z_][A-Za-z0-9_.]*\*?)(?=\")")
+CONSTANT_PATH = re.compile(r"(?P<head>(?:\b_C \+|\bPROJECT /|\b(?:CLIENT|client) [/+]|\"Arcanum\.Godot\" /) \")(?P<folder>(?:[A-Za-z]+|\*)/)?(?P<name>[A-Za-z_][A-Za-z0-9_.]*\*?)(?=\")")
 
 
 class MoveError(Exception):

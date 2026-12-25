@@ -70,7 +70,7 @@ class SyntheticTests(unittest.TestCase):
             self.add(f"{GAME}/{name}.cs", f"class {name};\n")
             self.add(f"{GAME}/{name}.cs.uid", f"uid://{name}\n")
         self.add(f"{GAME}/Main.tscn", 'path="res://Frame.cs" path="res://Lamp.cs"\n')
-        self.add("tools/zones.py", '_C = "src/Arcanum.Godot/"\nROWS = (_C + "Lamp.cs", _C + "Lamp*", _C + "Frame.cs", _V + "Lamp.cs")\n')
+        self.add("tools/zones.py", '_C = "src/Arcanum.Godot/"\nROWS = (_C + "Lamp.cs", _C + "Lamp*", _C + "Frame.cs", _V + "Lamp.cs", client + "Lamp.cs")\n')
         self.add(PAGE, CITES)
 
     def git(self, *arguments: str) -> str:
@@ -100,7 +100,7 @@ class SyntheticTests(unittest.TestCase):
         self.assertEqual("class Orb;\r\n", tree[f"{WORLD}/Magic/Orb.cs"], "a moved file keeps its bytes")
         self.assertEqual(MOVED, tree[PAGE])
         self.assertEqual('path="res://Frame.cs" path="res://Lighting/Lamp.cs"\n', tree[f"{GAME}/Main.tscn"])
-        self.assertIn('(_C + "Lighting/Lamp.cs", _C + "*/Lamp*", _C + "Frame.cs", _V + "Lamp.cs")', tree["tools/zones.py"])
+        self.assertIn('(_C + "Lighting/Lamp.cs", _C + "*/Lamp*", _C + "Frame.cs", _V + "Lamp.cs", client + "Lighting/Lamp.cs")', tree["tools/zones.py"])
 
     def test_the_second_run_changes_nothing(self):
         self.run_all()
