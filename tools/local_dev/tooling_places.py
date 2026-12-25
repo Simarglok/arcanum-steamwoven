@@ -52,7 +52,7 @@ PLACES: dict[str, tuple[str, ...]] = {
         "tools.research.audio_resource_probe_tests",
         "tools.terrain-viewer.Godot.tools.test_hostfxr_validate",
     ) + _in("local_dev", """
-    area_full_comparator area_metadata area_runner area_validation clean_dev copy_hang_reports crash_report daily data_checks entity_lookup_census ffmpeg_build focus_guard
+    area_full_comparator area_metadata area_runner area_validation clean_dev copy_hang_reports crash_report daily data_checks entity_lookup_census ffmpeg_build focus_guard follow_main
     foreign_kill_guard gamepad_export_gates gamepad_matrix_authority git_env github_compare github_tests godot_uids grid_authority grid_dev human_dev
     il_compare launcher_bytecode local_audit local_dev log_watchdog memory_state merge_turn move_sources owner_checks perf_correlate qa render007_dev sdk smoke smoke_history
     smoke_pair smoke_verify smoke_waits smoke_zones start_check tidy universal_dev viewer_projects viewer_tests windowserver_report world_clock_sync
