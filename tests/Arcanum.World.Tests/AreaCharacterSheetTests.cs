@@ -119,20 +119,20 @@ public sealed class AreaCharacterSheetTests
     [TestMethod]
     public void The_max_followers_line_follows_the_training_and_the_charisma_presses_of_an_open_sheet()
     {
-        using var session = Start(Persuader(3, SkillTraining.Apprentice, 11));
+        using var session = Start(Persuader(3, SkillTraining.Apprentice, 15));
         Assert.AreEqual(GameSessionDisposition.Changed, session.OpenHeroEditor().Disposition);
-        Assert.AreEqual(2, MaxFollowers(session));
+        Assert.AreEqual(3, MaxFollowers(session));
         var revision = session.Version.Revision;
         Assert.AreEqual(GameSessionDisposition.Changed, session.SetHeroSkillTraining(session.Version, Skill.Persuasion, SkillTraining.Expert).Disposition);
         Assert.AreNotEqual(revision, revision = session.Version.Revision);
-        Assert.AreEqual(3, MaxFollowers(session));
+        Assert.AreEqual(4, MaxFollowers(session));
         var row = AreaStatsPage.StatOrder.ToList().IndexOf(CharacterStat.Charisma) + 2;
         Assert.IsTrue(AreaStatsPage.Spend(session, row).Changed);
         Assert.AreNotEqual(revision, revision = session.Version.Revision);
-        Assert.AreEqual(4, MaxFollowers(session), "charisma 12 / 4 + 1");
+        Assert.AreEqual(5, MaxFollowers(session), "charisma 16 / 4 + 1");
         Assert.IsTrue(AreaStatsPage.Refund(session, row).Changed);
         Assert.AreNotEqual(revision, session.Version.Revision);
-        Assert.AreEqual(3, MaxFollowers(session));
+        Assert.AreEqual(4, MaxFollowers(session));
     }
 
     /// <summary>ARC-UI-1145 (0x43D6D0): the resistance lines are the worn armour and the constitution bonus under the durable effects' resistance changes (the doll's armour rating reads the same),
