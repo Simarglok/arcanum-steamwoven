@@ -2189,3 +2189,13 @@ Needs two monitors attached to the Mac. Hold Shift while the game starts to open
 | 2 | Choose the other monitor and press Play. Quit and start the game again. | Both times the game opens in fullscreen on the chosen monitor. | open |
 | 3 | Press F11, quit in the window and start again. | The window opens in the middle of the chosen monitor, its title bar below the menu bar. | open |
 | 4 | Quit, unplug the chosen monitor and start the game; then plug it in again and start once more. | Without it the game opens on the other monitor with no error; with it back the game opens on the chosen one again. | open |
+
+## ARC-UI-2931 — the reading window's desk and sheets (2026-12-25)
+
+The parts are in the kit; the window draws them only after issue #3034, so check then.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With HD on, read a book, a letter, a telegram, a newspaper and a plaque. | The same wooden desk, the wood of the logbook and of the schematic window, lies under each of them and runs on from the round view to the right edge with no vertical seam. | open |
+| 2 | Look at the edges of the sheets. | Clean torn or straight edges with no dark or light rim; the shadow falls to the right and down. | open |
+| 3 | Read the text. | It is as easy to read as before; the newspaper's and the telegram's rules and boxes stand where the text expects them. | open |
