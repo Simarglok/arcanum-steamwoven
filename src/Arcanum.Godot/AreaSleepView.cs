@@ -52,6 +52,7 @@ public partial class AreaSleepView : Control
     internal readonly AreaKitFaceLayer _kitFaces = new();
     // ARC-UI-3335: the window's panel of the kit and its soft shadow, behind the lines and the toggles.
     internal readonly AreaKitPanelLayer _kitPanel = new();
+    private Vector2 _placedIn;
 
     // ARC-UI-2510: the window keeps its own whole scale; where the strips put the screen is what moves it. Subscribed on entering the tree, as _ExitTree lets go.
     public override void _EnterTree()
@@ -101,7 +102,10 @@ public partial class AreaSleepView : Control
         var (position, scale) = AreaGameBarPanel.OwnScaleWindow(GetViewportRect().Size, AreaSleepLayout.ScreenX, AreaSleepLayout.ScreenY);
         Scale = new Vector2(scale, scale);
         Position = position;
-        QueueRedraw(); // ARC-UI-3335: another window size can be another step of the kit
+        // ARC-UI-3335: another window size can be another step of the kit. The host places the window every frame, so only a change redraws it.
+        if (_placedIn == GetViewportRect().Size) return;
+        _placedIn = GetViewportRect().Size;
+        QueueRedraw();
     }
 
     /// <summary>The controller's focus row (PROJECT; drawn lit); null none.</summary>

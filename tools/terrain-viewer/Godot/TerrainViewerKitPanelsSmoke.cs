@@ -59,8 +59,13 @@ public partial class ViewerToolsApp
         var reach = AreaKitPanels.ShadowReach;
         require(kit._shadow.Position == new Vector2(-reach, -reach) && kit._shadow.Size == units.Size + new Vector2(2 * reach, 2 * reach), $"[{tag}] the {name} panel's shadow lies round it (got {kit._shadow.GetRect()})");
 
-        // The picture beside the lower edge with the shadow and without it: the rule's share of black, the median over the points (the world behind may move in a few of them).
+        // The picture beside the lower edge with the shadow and without it: the rule's share of black, the median over the points, over a light sheet of the check's own just under the pop-up's layer (the world may be dark or move).
         async Task<Image> Shot() { await frames(3); return GetViewport().GetTexture().GetImage(); }
+        var sheet = new CanvasLayer { Name = "KitPanelsSheet", Layer = view.GetCanvasLayerNode().Layer - 1 };
+        var light = new ColorRect { Color = new Color(.8f, .8f, .8f), MouseFilter = Control.MouseFilterEnum.Ignore };
+        light.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        sheet.AddChild(light);
+        AddChild(sheet);
         using (var with = await Shot())
         {
             kit._shadow.Visible = false;
@@ -78,9 +83,11 @@ public partial class ViewerToolsApp
             }
             ratios.Sort();
             var share = 1f - AreaKitPanels.ShadowAt(units.Size.X, units.Size.Y, units.Size.X / 2, y);
-            if (ratios.Count >= 10) require(Math.Abs(ratios[ratios.Count / 2] - share) < .05f, $"[{tag}] the {name} panel's shadow leaves {share:F3} of the picture 2 units under it (got {ratios[ratios.Count / 2]:F3} of {ratios.Count} points)");
-            GD.Print($"ARC-UI-3335 {tag} {name} shadow share={share:F3} measured={(ratios.Count > 0 ? ratios[ratios.Count / 2] : -1):F3} points={ratios.Count}");
+            require(ratios.Count >= 10, $"[{tag}] the {name} panel's shadow is measured at 10 points or more (got {ratios.Count})");
+            require(Math.Abs(ratios[ratios.Count / 2] - share) < .03f, $"[{tag}] the {name} panel's shadow leaves {share:F3} of the picture 2 units under it (got {ratios[ratios.Count / 2]:F3} of {ratios.Count} points)");
+            GD.Print($"ARC-UI-3335 {tag} {name} shadow share={share:F3} measured={ratios[ratios.Count / 2]:F3} points={ratios.Count}");
         }
+        sheet.QueueFree();
 
         AreaKitFlatFaces.SuppressedForSelfTest.Add(art);
         try { redraw(); await frames(3); require(!kit.Visible, $"[{tag}] without the kit's part the {name} panel is the art's own frame with no shadow"); }
