@@ -8,7 +8,9 @@ namespace Arcanum.TerrainViewer;
 /// With the separate rendering thread the engine's command queue holds the image until that thread has run the upload. Godot
 /// 4.7.2 drops the wrapper's reference in <c>godotsharp_internal_refcounted_disposed</c> and then still reads the object, so a
 /// <c>Dispose</c> while the queue holds it races the rendering thread's own release: the object is gone in between and the process
-/// aborts ("mutex lock failed: Invalid argument") or its heap is damaged. An image only the wrapper holds has no such race.</summary>
+/// aborts ("mutex lock failed: Invalid argument") or its heap is damaged. With a count of one the wrapper's
+/// release is the last: it takes the engine's delete branch, which reads nothing afterwards and first waits until the other thread has
+/// left <c>RefCounted::unreference</c>, so a count read while that thread is still inside is safe too.</summary>
 internal readonly struct HeldImage(Image value) : IDisposable
 {
     private static readonly SoleOwnerRelease<Image> Owners = new(static image => image.GetReferenceCount() <= 1, static image => image.Dispose());

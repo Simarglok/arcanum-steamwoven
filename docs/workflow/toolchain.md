@@ -1623,7 +1623,8 @@ a fault of .NET 10.
   By the rule of three the last row excludes, at 95 %, more than about one abort in a million updates per runtime.
 - **The rule.** An image that goes to a texture and is let go is a `HeldImage` (`using HeldImage image = ...`), never a plain
   `using` or `Dispose()`. It is disposed when only its wrapper holds it, else in a later frame. `SoleOwnerReleaseTests` fails on a
-  client member that breaks the rule. An image left to the finalizer is safe from this race: the engine keeps its wrapper
+  client member that both hands an image to a texture (or to the transition panel's `SetStill`) and releases it plainly; an
+  image handed on through another method it does not see. An image left to the finalizer is safe from this race: the engine keeps its wrapper
   alive while anything else holds it.
 - **Not explained:** the abort at process end, on the finalizer thread during the teardown's `WaitForPendingFinalizers`. The
   same race can damage the heap before (the hung run above), but that it did so there is not shown; the case stays with

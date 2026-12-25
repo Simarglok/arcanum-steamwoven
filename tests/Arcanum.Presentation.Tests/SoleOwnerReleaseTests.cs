@@ -64,13 +64,17 @@ public sealed class SoleOwnerReleaseTests
         Assert.AreEqual(1, Faults("{ using (ready) hd = ImageTexture.CreateFromImage(ready); }").Count());
         Assert.AreEqual(1, Faults("{ var a = new Image(); var t = ImageTexture.CreateFromImage(a); a.Dispose(); }").Count());
         Assert.AreEqual(1, Faults("{ using var image = Make(); var t = _createTexture(image); }").Count());
+        Assert.AreEqual(1, Faults("{ using Image image = Make(); texture.Update(image); }").Count());
+        Assert.AreEqual(1, Faults("{ using (var image = Make()) texture.Update(image); }").Count());
+        Assert.AreEqual(1, Faults("{ using var frame = Read(); TransitionPanel().SetStill(frame); }").Count());
         Assert.AreEqual(0, Faults("{ using HeldImage image = Make(); texture.Update(image); }").Count());
         Assert.AreEqual(0, Faults("{ using var image = Read(); Look(image); }\n    }\n    { texture.Update(image); }").Count());
     }
 
-    // One member at a time: a name is a fault when the member both gives it to a texture and releases it plainly.
+    // One member at a time: a name is a fault when the member both gives it to a texture (or to the transition panel, which makes one)
+    // and releases it plainly. An image handed on through any other method is not seen.
     private static IEnumerable<string> Faults(string source) =>
         Regex.Split(source, @"\r?\n    \}\r?\n").SelectMany(member =>
-            Regex.Matches(member, @"(?:CreateFromImage|_createTexture|\.Update|\.SetImage)\((\w+)\)").Select(match => match.Groups[1].Value).Distinct()
-                .Where(name => Regex.IsMatch(member, $@"using var {name}\b|using \({name}\)|using \(var {name}\b|\b{name}\??\.Dispose\(\)")));
+            Regex.Matches(member, @"(?:CreateFromImage|_createTexture|\.Update|\.SetImage|\.SetStill)\((\w+)(?:\.Value)?\)").Select(match => match.Groups[1].Value).Distinct()
+                .Where(name => Regex.IsMatch(member, $@"using \(?(?:var|Image\??) {name}\b|using \({name}\)|\b{name}\??\.Dispose\(\)")));
 }
