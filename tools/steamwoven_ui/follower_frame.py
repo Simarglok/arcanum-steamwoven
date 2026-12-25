@@ -12,9 +12,9 @@ about twice as light as the original's; the dark right and bottom bevel is light
 
 How: every band of the plate (BANDS, in original units) is read by itself, so no colour runs over an edge. The original gives each band's light, taken broadly
 along it, and one cool tint for all the metal: its single light and coloured pixels are palette noise and are not enlarged. The bands meet at straight crisp
-edges and in mitred corners. Over the quiet iron lie, placed by a fixed seed in units (so every size shows the same picture): fine engraved scratches lit from
-the upper left, a few nicks in the light bevel, a thin broken glint on the lit edges and the weak grain of the kit's accepted iron (the kept plate of
-ARC-UI-3189, pinned by hash). `--size` renders the same rule at another size (for a capture through a copy of the HD pack).
+edges and in mitred corners. Over the quiet iron lie, placed by a fixed seed in units (so every size shows the same marks): fine engraved scratches lit from
+the upper left, a few nicks in the light bevel and a thin broken glint on the lit edges; and, pixel for pixel, the weak grain of the kit's accepted iron (the
+kept plate of ARC-UI-3189, pinned by hash). `--size` renders the same rule at another size (for a capture through a copy of the HD pack).
 Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes.
 """
 from __future__ import annotations
@@ -48,7 +48,7 @@ LIP_WEAR = 0.45                                 # the slots' thin light lips are
 GLINT = 0.32                                    # share of light the glint adds on the inner edge of a lit band
 GRAIN = 3.0                                     # luma levels (sd) of the fine grain at luma 45
 EDGE_LIMIT = 0.05                               # units: how far an edge may lie from its place
-DIFFERENCE_LIMIT = 8.0                          # luma levels, mean, at the original's size: its single specks (about 5 levels) are left out on purpose
+DIFFERENCE_LIMIT = 8.0                          # luma levels, mean, at the original's size: its single specks (about 6 levels) are left out on purpose
 LUMA = strip.LUMA
 
 
@@ -250,7 +250,7 @@ def openings(size: tuple[int, int] = SIZE) -> dict:
 
 
 def likeness(picture: np.ndarray, art: np.ndarray) -> dict:
-    """How the part, brought down to the original's size, differs from it: luma mean, light tenth and dark tenth of the metal, mean difference and correlation."""
+    """How the part, brought down to the original's size, differs from it: dark tenth, middle and light tenth of the metal, mean difference and correlation."""
     small = shrunk(picture.astype(float))
     metal = (art[..., 3] > 0) & ((art[..., :3] @ LUMA) > 8)
     a, b = art[..., :3][metal] @ LUMA, small[..., :3][metal] @ LUMA

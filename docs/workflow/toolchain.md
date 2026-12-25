@@ -2803,7 +2803,7 @@ Run the first for a new or changed strip or window background, before its compos
 "$SCHEM_PY" -B tools/steamwoven_ui/follower_frame.py --out DIR [--size W H]     # hardware.followerframe from art 503, a few seconds
 ```
 
-Reads the census frame of art 503 and the kept iron plate of ARC-UI-3189 (pinned by hash). It prints the part brought down to the original's size against the original (light, middle and dark tenth, mean difference) and where the
+Reads the census frame of art 503 and the kept iron plate of ARC-UI-3189 (pinned by hash). It prints the part brought down to the original's size against the original (dark tenth, middle and light tenth, mean difference) and where the
 opening and the two bar slots end, in units (limit 0.05). `--size 160 196` renders it at the old HD pack's frame size, for a capture through a private copy of the pack until the viewer draws the part from the kit. Tests:
 `tools.steamwoven_ui.test_follower_frame` (private venv). [How it is built](../ui/steamwoven-interface-trd.md#asset-kit).
 
