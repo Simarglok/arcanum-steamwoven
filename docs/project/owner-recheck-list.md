@@ -2286,11 +2286,13 @@ With HD on, a filled red section of the strip under the hot-key slots is now the
 | 2 | Compare a filled section with an empty one beside it. | The caps, the dashes and the wood are the same; only the tube burns and its light falls on them. | open |
 | 3 | Turn HD off. | The original's strip, as before. | open |
 
-## ARC-UI-3189 — the lower edge of the top strip's centre slots (2026-12-25)
+## ARC-UI-3189 — the board of the top strip after the original (2026-12-25)
 
-With HD on, the thin brass line under the first, third and fifth of the five spell slots in the middle of the top strip is now whole, like the line under the second and fourth (issue #3189).
+With HD on, the wood, the five spell slots, the two metal ends with their curves and the dark foot of the top strip are made from the original's own picture (issue #3189).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
-| 1 | In play, look closely at the lower edge of the five slots in the middle of the top strip. | One thin brass line under each slot; no lighter piece of wood over it with a step at its ends, and no light specks above it. | open |
-| 2 | Turn HD off. | The original's strip, as before. | open |
+| 1 | In play, look at the right metal curve of the top strip. | An unbroken black shadow on the wood under the upper part, and a bright steel bevel down to the lower edge; the metal's tip stands where the original has it. | open |
+| 2 | Look at the left curve. | A deep black line along the whole curve. | open |
+| 3 | Look at the five slots in the middle. | The strip's wood runs on through them; soft shadow inside at the left and the top, a thin light lip at the right and the bottom. A closed slot cannot be told from the wood. | open |
+| 4 | Turn HD off and on. | The same shapes, light and colours in both. | open |

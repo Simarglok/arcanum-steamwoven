@@ -54,7 +54,8 @@ class PlanTests(unittest.TestCase):
         rows = {r["id"]: r for r in hk.load_manifest()["parts"]}
         for part in hk.PARTS:
             self.assertEqual(rows[part.ident]["status"], "master")
-            self.assertEqual(rows[part.ident]["provenance"], hk.provenance_of(part.ident))
+            self.assertEqual(rows[part.ident]["provenance"], f"rule:top_strip_build:{part.ident}" if part.ident in hk.ELSEWHERE else hk.provenance_of(part.ident))
+        self.assertEqual({*hk.ELSEWHERE, "board.inttop", "hardware.hud_plate_left", "hardware.hud_plate_right"}, set(build_kit.TOP_STRIP_PARTS))
 
     def test_build_kit_covers_exactly_these_parts(self) -> None:
         self.assertEqual(build_kit.HARDWARE_RULE_PARTS, frozenset(p.ident for p in hk.PARTS if p.art))
