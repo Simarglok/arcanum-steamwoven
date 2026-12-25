@@ -168,7 +168,6 @@ UNIT = 3.6                    # master px of an original unit
 # parts that are the same picture as another part (the original's two chain strips differ in 5 of 7800 pixels; ON is unused by any window)
 COPIES = {"gauge.scrllsld_on": "gauge.scrllsld_off"}
 # composites: part -> (base part, layer cell id, the layer's place: centre in original units of the base, and the layer's cell size in units)
-MOON_PARTS = {f"gauge.clk_moon{n}": f"moon{n - 1}" for n in range(2, 9)}
 AMMO_PARTS = {f"gauge.amocnt_{n}": f"pic_{n}" for n in AMMO_PICTURES}
 
 
@@ -189,8 +188,6 @@ def coverage(manifest: dict | None = None) -> dict[str, str]:
             for c in row:
                 if c.part:
                     how[c.part] = f"codex:{g.gid}"
-    for part in MOON_PARTS:
-        how[part] = "composite:gauge-clock+gauge-clock-moons"
     for part in AMMO_PARTS:
         how[part] = "composite:gauge-ammo"
     how["gauge.scrllsld_off"] = "codex:gauge-scroll (six chain segments joined)"

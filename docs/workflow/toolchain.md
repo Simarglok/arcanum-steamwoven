@@ -2803,7 +2803,7 @@ Run the first for a new or changed strip or window background, before its compos
 "$SCHEM_PY" -B tools/steamwoven_ui/clock_fresco.py --out DIR [--check]     # the day strip and the eight night pieces, about 5 s; --check measures both joins for all eight moons at three window sizes, exit 1 on a step
 ```
 
-It needs the census frames of arts 207 to 215, the owner's day picture in the image archive (`archive/ARC-UI-5835/master/fresco-full.png`, `day-strip-b2.png`) and the Codex pictures of the batches `ARC-UI-5921-night` and `ARC-UI-5921-crescents`; the five pictures are pinned by hash, the census frames are not. The check fails on one shift of light over 1 level at a join, or on a change over 1.3 times the usual one beside it. The nine parts have this one writer: `fit.py` refuses them and `gauge_kit.py cut` passes them by.
+It needs the census frames of arts 207 to 215, the owner's day picture in the image archive (`archive/ARC-UI-5835/master/fresco-full.png`, `day-strip-b2.png`) and the Codex pictures of the batches `ARC-UI-5921-night` and `ARC-UI-5921-crescents`; the five pictures are pinned by hash, the census frames are not. The check fails on one shift of light or colour over 1 level at a join, or on a change over 1.3 times the usual one beside it. The nine parts have this one writer: `fit.py` refuses them and `gauge_kit.py cut` passes them by.
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 

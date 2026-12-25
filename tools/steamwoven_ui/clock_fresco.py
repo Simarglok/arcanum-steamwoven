@@ -11,7 +11,7 @@
 - hills, house and stars: the picture's figures, their slow colour the original's;
 - moons: the second picture of the batch (`moons`), each disc laid on the original's by the best match, its slow light and colour the original's. The ground is the same picture for all eight.
 
-`--check` measures the joins at the three window sizes (`steps`): one shift of light over the join, and the mean change over it against the usual change between the columns beside it.
+`--check` measures the joins at the three window sizes (`steps`): one shift of light or colour over the join, and the mean change over it against the usual change between the columns beside it.
 It measures the cuts between the masters only; the lines inside the day and the night on which the painted pictures meet are judged by eye.
 Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes.
 """
@@ -373,7 +373,7 @@ def shown(day: np.ndarray, night: np.ndarray, scale: float) -> np.ndarray:
 
 
 def steps(day: np.ndarray, night: np.ndarray, scale: float, beside: float = 6.0) -> list[dict]:
-    """For both joins: `step`, the median signed change of light over the join (an edge shows as one shift of most rows), and the mean change of light and of colour over it against the
+    """For both joins: `step`, the largest median signed change of a colour channel over the join (an edge shows as one shift of most rows), and the mean change of light and of colour over it against the
     usual change (the median) between the columns up to `beside` units away on each side."""
     row = shown(day, night, scale)
     reach = round(beside * scale)
@@ -384,12 +384,12 @@ def steps(day: np.ndarray, night: np.ndarray, scale: float, beside: float = 6.0)
         change = np.diff(part @ LUMA, axis=1)
         light, colour = np.abs(change).mean(0), np.sqrt((np.diff(part, axis=1) ** 2).sum(-1)).mean(0)
         rest = np.arange(len(light)) != reach
-        found.append({"join": name, "step": abs(float(np.median(change[:, reach]))), "light": light[reach], "light_beside": np.median(light[rest]),
+        found.append({"join": name, "step": float(np.abs(np.median(part[:, reach + 1] - part[:, reach], axis=0)).max()), "light": light[reach], "light_beside": np.median(light[rest]),
                       "colour": colour[reach], "colour_beside": np.median(colour[rest])})
     return found
 
 
-STEP, MORE = 1.0, 1.3                                  # levels of light; how far a join's change may pass the usual one
+STEP, MORE = 1.0, 1.3                                  # levels of a channel; how far a join's change may pass the usual one
 
 
 def check(parts: dict[str, np.ndarray]) -> tuple[list[str], bool]:
