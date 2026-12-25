@@ -306,10 +306,10 @@ public sealed class EffectStateTests
         var end = $"{{\"sequence\":2,\"kind\":\"effect.hero.end\",\"deadlineMs\":{T0 + 8000},\"entities\":[],\"values\":[{T0},8000,120,1]}}";
         var at = current.IndexOf('}', current.IndexOf("\"values\":", current.IndexOf("\"kind\":\"scr.call\"", StringComparison.Ordinal), StringComparison.Ordinal)) + 1;
         var withEnd = current.Insert(at, "," + end);
-        var old = withEnd.Replace("\"schemaVersion\":113", "\"schemaVersion\":106", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[]", "", StringComparison.Ordinal).Replace(",\"itemStolen\":false", "", StringComparison.Ordinal);
+        var old = withEnd.Replace("\"schemaVersion\":114", "\"schemaVersion\":106", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[]", "", StringComparison.Ordinal).Replace(",\"itemStolen\":false", "", StringComparison.Ordinal).Replace(NoSpellCollege, "", StringComparison.Ordinal);
 
         var decoded = Decode(old);
-        Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(decoded));
+        Assert.AreEqual(current.Replace(NoSpellCollege, ",\"spellCollege\":0", StringComparison.Ordinal), GameSessionSnapshotCodec.Encode(decoded));
         using var restored = Restore(decoded);
         // The entries the END would have removed stay; the other pending event is kept.
         CollectionAssert.AreEqual(Effects(owner), Effects(restored));

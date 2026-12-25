@@ -126,6 +126,7 @@ public partial class TerrainViewerApp
         if (unsettled is not null) { SetQuickStatus(prefix + "save refused: " + unsettled); return null; }
         // ARC-UI-1542: a light the session's changes of this frame (an input handler, the attempt just made) cause is recorded before the capture, or a load would take the new stamps as its baseline and lose it.
         SyncBarLights();
+        SyncSpellCollege(); // ARC-MAGIC-5785
         // ARC-DEV-318 (MIG14 S9c): the hero's casting goal and the casts queued beneath it are saved with their runs (the gate ARC-MAGIC-015 set is gone).
         var grid = (AreaGridSession)_worldActor.Session!;
         var cell = grid.Chart.ToWorld(grid.State.CommittedCell);

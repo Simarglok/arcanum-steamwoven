@@ -2232,3 +2232,13 @@ A companion can be robbed on every map, not only on the map it comes from (issue
 | 2 | Drag one of his things to your side, try again if it fails. | On a success the thing is yours and is gone from him. He stays with you, also when he notices the attempt. | open |
 | 3 | Drag one of your things to his side. | On a success he has it: his inventory shows it in the cave and after you leave the cave. | open |
 | 4 | Save, load and look at both inventories. | Each thing is in one place only, as before the save. | open |
+
+## ARC-MAGIC-5785 — the spell pane keeps its college after a load (2026-12-25)
+
+The college chosen in the spell pane (`M`) is saved with the game (issue #5785).
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | With a hero who knows spells of two colleges, press `M`, choose the second college, press F7, choose the first college and press F8. Open the pane again. | The second college is chosen and its spells show. | open |
+| 2 | Save, leave the game, start it again and load the save. | The college chosen at the save is chosen. | open |
+| 3 | Load a save made before this change. | The game loads; the pane starts on the first college, Conveyance. | open |
