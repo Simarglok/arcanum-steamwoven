@@ -155,7 +155,16 @@ RULE_PARTS = {
     # small detailed parts the owner wanted built from the original itself (the generated ones shifted the tone by dE 11 to 35): the frame resampled smoothly, nothing redrawn
     "gauge.scrllslidem1": ("787-ScrllSlideM1", 0, "smooth"), "gauge.timepnts": ("216-TimePnts", 0, "smooth"), "gauge.mt_apt": ("255-MT_Apt", 0, "smooth"),
     "gauge.amo_rol": ("167-Amo_Rol", 0, "smooth"),
+    # ARC-UI-5805: a lit section of the experience strip is a clear layer over the strip's own unlit unit: the burning tube and its red light, no ground, brass or steel of its own (`lit_section`)
+    **{f"gauge.xp_pip{_n}": (FOLDER[f"xp_pip{_n}"], 0, "lit") for _n in range(1, 11)},
 }
+# ARC-UI-5805: where the ten sections and the ten units of the rail under them (`hardware.hud_rail`) start, master px of the bottom strip; the viewer lays both at these places (SteamwovenKitTable.ExperienceSections and Strips)
+SECTION_LEFT = (762, 894, 1032, 1176, 1314, 1452, 1578, 1722, 1860, 1998)
+SECTION_TOP = 132
+RAIL_LEFT = (780, 918, 1056, 1200, 1338, 1464, 1602, 1740, 1884, 2022)
+RAIL_TOP = 132
+RAIL_TUBE = (26, 77, 21)      # the unlit tube of a rail unit between its two steel caps: left, right, the middle of its height, master px of the unit
+UNIT = 3.6                    # master px of an original unit
 # parts that are the same picture as another part (the original's two chain strips differ in 5 of 7800 pixels; ON is unused by any window)
 COPIES = {"gauge.scrllsld_on": "gauge.scrllsld_off"}
 # composites: part -> (base part, layer cell id, the layer's place: centre in original units of the base, and the layer's cell size in units)
@@ -204,6 +213,7 @@ def note_of(part: str, frames: int = 1) -> str:
         folder, frame, axis = RULE_PARTS[part]
         text = ("the original's flat colour of the last damage frame; the nine frames are a linear ramp the runtime draws from the value" if axis == "flat"
                 else "by rule from the original's frame, resampled smoothly, nothing redrawn or added; no Codex" if axis == "smooth"
+                else "a clear layer over the rail's unlit unit: its burning tube and red light, read off the original's frame, no ground of its own; no Codex" if axis == "lit"
                 else "by rule from the original's frame: dither replaced by the band median, resampled smoothly; no Codex, nothing added")
         text += " (gauge_kit.py rule)"
     elif how.startswith("composite:"):
@@ -842,6 +852,60 @@ def denoise(image: pngio.Image, axis: str) -> pngio.Image:
     return out
 
 
+def curve(points: tuple[tuple[float, float], ...], v: float) -> float:
+    """The value at `v` of the straight line through `points` (rising first coordinate), held at both ends."""
+    if v <= points[0][0]:
+        return points[0][1]
+    for (a, x), (b, y) in zip(points, points[1:]):
+        if v <= b:
+            return x + (y - x) * (v - a) / (b - a)
+    return points[-1][1]
+
+
+# ARC-UI-5805: the light of arts 773 to 782 against the unlit strip (art 184), read off the original's frames: distances in original units, the share of full red.
+LIT_ABOVE = ((2.0, 1.0), (2.6, 0.72), (3.5, 0.34), (4.5, 0.10), (5.4, 0.0))   # above and below the tube's middle: its four full rows, then the rows that fade
+LIT_ASIDE = ((0.0, 0.20), (2.0, 0.26), (4.5, 0.34), (8.0, 0.30), (11.5, 0.0))  # past the tube's ends: over the steel caps, then over the ground and the dashes
+LIT_ASIDE_ROW = 2.4                                                            # the spread of that light above and below
+LIT_BORDER = 1.6                                                               # within this of the layer's own edge the light goes to nothing, so no edge can show
+
+
+def lit_section(size: tuple[int, int], rail_x: int, rail_y: int, samples: int = 4) -> pngio.Image:
+    """ARC-UI-5805: a lit section of the experience strip as a clear layer: the tube of the rail's unit burning between its caps (the original's bright line along it, dark red at its lower edge) and its red light on what is round
+    it, both gone before the layer's edges. The unit starts `rail_x`, `rail_y` master px from the layer's corner."""
+    w, h = size
+    left, right, middle = rail_x + RAIL_TUBE[0], rail_x + RAIL_TUBE[1], rail_y + RAIL_TUBE[2] + 0.5
+    out = pngio.Image.blank(w, h)
+    for y in range(h):
+        for x in range(w):
+            total = [0.0, 0.0, 0.0, 0.0]
+            for j in range(samples):
+                for i in range(samples):
+                    px, py = x + (i + 0.5) / samples, y + (j + 0.5) / samples
+                    v = (py - middle) / UNIT
+                    aside = max(left - px, px - right, 0.0) / UNIT
+                    if aside == 0.0:
+                        round_end = max(0.0, 1.0 - min(px - left, right - px) / UNIT / 2.0)      # the light above and below the tube ends round, not square, at the caps
+                        alpha = curve(LIT_ABOVE, abs(v) + 0.9 * round_end * round_end)
+                        shine = math.exp(-((v + 0.45) / 0.62) ** 2) * min(1.0, min(px - left, right - px) / 4.0)
+                        red = 255.0 - 64.0 * min(1.0, max(0.0, v - 1.5))
+                        side = 16.0 * (1.0 - min(1.0, max(0.0, v - 0.8)))
+                        green = blue = side + 125.0 * shine
+                    else:
+                        alpha = curve(LIT_ASIDE, aside) * math.exp(-(v / LIT_ASIDE_ROW) ** 2)
+                        red, green, blue = 255.0, 16.0, 16.0
+                    edge = min(px, w - px, py, h - py) / UNIT / LIT_BORDER
+                    if edge < 1.0:
+                        alpha *= edge * edge * (3.0 - 2.0 * edge)
+                    for k, c in enumerate((red, green, blue)):
+                        total[k] += c * alpha
+                    total[3] += alpha
+            if total[3] <= 0:
+                continue
+            colour = [min(255, round(total[k] / total[3])) for k in range(3)] + [round(255 * total[3] / samples ** 2)]
+            out.data[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes(colour)
+    return out
+
+
 def rule_part(part: str, frames: Path, manifest: dict) -> tuple[pngio.Image, dict]:
     folder, frame, axis = RULE_PARTS[part]
     want = master_of(part, manifest)
@@ -856,6 +920,9 @@ def rule_part(part: str, frames: Path, manifest: dict) -> tuple[pngio.Image, dic
         r, g, b, a = last.pixel(0, 0)
         out = pngio.Image(want[0], want[1], bytearray(bytes((r, g, b, 255)) * (want[0] * want[1])))
         return out, {"ramp_linear": ramp_ok, "colour": [r, g, b]}
+    if axis == "lit":
+        n = int(part.removeprefix("gauge.xp_pip")) - 1
+        return lit_section(want, RAIL_LEFT[n] - SECTION_LEFT[n], RAIL_TOP - SECTION_TOP), {"axis": axis, "source_size": [image.w, image.h]}
     if axis == "smooth":
         return fit.resample_image(image, (0, 0, image.w, image.h), want[0], want[1]), {"axis": axis, "source_size": [image.w, image.h]}
     cleaned = denoise(image, axis)
